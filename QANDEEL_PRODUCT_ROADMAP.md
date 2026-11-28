@@ -28,6 +28,7 @@
 >   - The H-6 residual stalls are `QAN-BL-MOB-06` (`MEDIUM`, deferred, owned by S8B-07, investigated before production
 >     release). The budgets are unchanged.
 >   - No deployment.
+> - **2026-11-28, CP2-A.2 CP-α (status only; authorizes nothing further):** the PO reviewed the CP2-A.2 contract and authorized CP-α only. CP-α is delivered for review (SPIKE-03T, VG-CP2A, READ-01; [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §22). Sequence unchanged: the PO's CP-α review → CP-β (not authorized) → CP-γ → CP2-B.
 >
 >   Sequence: **CP2-A.2, continuous Replay video** (R-4, R-5 in video, R-6, R-8, the applicable R-7). Its contract
 >   reconciliation is for the PO's review, and its execution is not authorized. → CP2-B, distribution. The release

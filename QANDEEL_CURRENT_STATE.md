@@ -1,5 +1,7 @@
 # QANDEEL — Current State
 
+> **S8B-07 CP2-A.2 — CONTINUOUS REPLAY VIDEO — CP-α DELIVERED / READY FOR PO REVIEW — CP-β NOT AUTHORIZED — 2026-11-28 (status only; a dated addendum; the entries below are kept as written):** the PO reviewed the contract and authorized CP-α only (record §22.1). CP-α delivered SPIKE-03T (best candidate K1 at weights 500 / 400: probe 5 / 6, production stages 4 / 5; the large major Arabic label still about 7 px light, because React Native Skia drops `fontVariations`), VG-CP2A (production frames in Arabic and English, the closing display, causality 0 early frames, camera peak 41.2 px/frame) and READ-01 (the narrow label-readability candidates; F2 recommended) — [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §22. No product code, migration, deployment, push, CI cycle or merge. Every release blocker, deferred finding (`QAN-BL-MOB-06`) and exception is unchanged.
+
 > **S8B-07 CP2-A.1 — CONTINUOUS IN-APP REPLAY — CLOSED / MERGED 2026-11-28 AS `3a6384b7` (PR #418, ACCEPTED HEAD `07c32aa8`; PR #417 CARRIED) WITH PO-APPROVED EXCEPTIONS — NO DEPLOYMENT — NEXT: S8B-07 CP2-A.2, CONTINUOUS REPLAY VIDEO — CONTRACT RECONCILIATION FOR PO REVIEW, EXECUTION NOT AUTHORIZED — 2026-11-28 (status only; a dated addendum; the entries below are kept as written):**
 > - **Authority:**
 >   - the Product Owner's explicit merge authorization (2026-11-28). The merge commit `3a6384b7`'s message is the final disposition;

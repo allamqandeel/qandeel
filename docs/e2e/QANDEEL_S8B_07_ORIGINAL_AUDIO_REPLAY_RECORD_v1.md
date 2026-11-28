@@ -1,5 +1,7 @@
 # QANDEEL S8B-07 — Original Audio Replay, Media Rendering & Distribution: Implementation Record v1
 
+**Slice (2026-11-28, CP2-A.2 CP-α):** S8B-07 CP2-A.2, continuous Replay video — **CP-α DELIVERED / READY FOR PO REVIEW** (§22.6: SPIKE-03T best candidate K1 at 500 / 400, probe 5 / 6 and stages 4 / 5, the major Arabic weight still open; VG-CP2A frames in Arabic and English with the closing display; READ-01 readability candidates, F2 recommended). **CP-β is not authorized.** No product code, migration, deployment, push or merge. *(The lines below are kept as written.)*
+
 **Slice (2026-11-28):** S8B-07 CP2-A.1 — continuous in-app Replay — **CLOSED / MERGED** through PR #418 (accepted head
 `07c32aa8`; PR #417 carried in it) as `3a6384b7`, on the Product Owner's explicit authorization, **with PO-approved
 exceptions** (§21.13, "Merge and closure"): the iOS Replay gate's small-iPhone C-SEEK-PLAYING NOT TESTED, the iOS World
@@ -2980,7 +2982,7 @@ Replay player is a protected surface.
   CP2-A.2 carries the closing-display requirement. Its contract reconciliation is delivered for the PO's review, and its
   execution is not authorized. CP2-B, the distribution, follows.
 
-## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α AUTHORIZED; CP-β and CP-γ NOT AUTHORIZED)
+## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α DELIVERED for the PO's review; CP-β and CP-γ NOT AUTHORIZED)
 
 CP2-A.2 covers:
 - **R-4:** the original user and QANDEEL audio;
@@ -3209,7 +3211,7 @@ at all"). It is not proposed.
   - it is measured under the amended V-24a in CP-β / CP-γ.
 - For comparison, a 60-minute listening file took 34.8 s against the 128 s cap (§13).
 
-### 22.6 CP-α — SPIKE-03T and VG-CP2A (AUTHORIZED 2026-11-28; in progress)
+### 22.6 CP-α — SPIKE-03T, VG-CP2A and READ-01 (AUTHORIZED 2026-11-28; DELIVERED for the PO's review 2026-11-28)
 
 **Why SPIKE-03T is first.** WP0 v0.3.1 C.6 says a G-text FAIL blocks Gate 3 until SPIKE-03T re-passes. REPLAY-LOCAL-02's G-text
 check FAILED 0/6 with the production `SYSTEM_LIVE_WEIGHTS` path. The root cause is in code, in two parts:
@@ -3250,7 +3252,81 @@ durationMs, and 0.5 / 1 / 2 s after.
 - It uploads its outputs to a loopback server on the PC.
 - It uses synthetic data only.
 
-**Results:** *(pending the HONOR session. CP-α stops for the PO's review after it.)*
+**Results (HONOR ALI-NX1, 2026-11-28; DELIVERED for the PO's review — CP-α stops here).** The evidence is outside the
+repository, in `QANDEEL_REPORTS/S8B-07/CP2-A.2/cp-alpha/`: `out/` holds the runs, `out/board/` the boards, and `apk/` six
+proof builds with their hashes. Only explicit-component deep links to the proof package were used: no taps, no setting
+changed. The device reads `font_weight_scale = 80` and `font_scale = 1.0`. `zen_mode` read 0 although the PO had enabled Do
+Not Disturb; no screenshot was taken while a notification was showing.
+
+*SPIKE-03T.* The comparison is G-text, with each ink edge within 2 px.
+
+| Candidate | Probe set (6) | Production stage sets (S5, S12, S18: 5 labels) | Worst |
+|---|---|---|---|
+| K0 — production (`SYSTEM_LIVE_WEIGHTS`, 700 / 500) | 1 / 6 | 1 / 5 | 8 px |
+| K3 — default collection, 500 / 400 | 2 / 6 | — | 6 px |
+| K3 + strut (Latin) / + primary-ascent baseline rule | 1 – 2 / 6 | — | 8 px (both overcorrect the vertical) |
+| K2 — the system manager's `sans-serif` (axes applied), 500 / 400 | 2 / 6 | — | 6 px |
+| **K1 — the compact Arabic file (`HONORSansVFArabicUI.ttf`) + `HONORSansVFNormal.ttf`, 500 / 400** | **5 / 6** | **4 / 5** | **4 – 5 px (P1); 3 px (S12 T3)** |
+
+What the measurements establish:
+- **Horizontal: weight.** Skia drew heavier than the platform; at 700 / 500 the Arabic was about 2.5 % wider. At 500 / 400 every
+  width matches within 2 px (the platform applies `font_weight_scale = 80`). The system manager applies the fonts.xml weight
+  axis for Latin `sans-serif` (advances 1108 / 1115 / 1131 at 400 / 500 / 700).
+- **Vertical: the Arabic face.** With the default collection, Arabic labels sat lower in proportion to size (about 0.15 ×
+  the font size). Neither a Latin strut nor a primary-ascent baseline rule corrects it; both overcorrect, by a ratio that is
+  not constant. Registering the compact Arabic file explicitly (K1) removes the offset: every dy is within 1 px.
+- **The remaining failure is weight on the large major Arabic label** (P1, 23 pt): 7 – 8 px narrower. A font loaded from a
+  file gives only its default instance; requesting 700 does not thicken it. React Native Skia 2.7.0 maps `fontFeatures` but
+  never `fontVariations`, and exposes no typeface-variation API. Its `FontMgr.matchFamilyStyle` returns a wrapped NULL for an
+  unknown family, which crashes on the next method call, so only listed families are safe. The unnamed `und-Arab` fallback
+  families are reachable only through Skia's internal `%.2x##fallback` names; that route was not taken.
+- **Proposal (for the PO; nothing adopted):** K1 at 500 / 400, plus one of the following for the major Arabic weight:
+  - (a) a minimal patch of React Native Skia that maps `fontVariations` in the text style, so the compact file can be drawn
+    at fonts.xml's own `wght`;
+  - (b) K4, platform text rasterization through a native module.
+
+  Live COSMOS typography is not touched by either. iOS G-text is **NOT TESTED** (it needs a CI cycle).
+
+*VG-CP2A.* The production `replayCosmosFrame` renders the `replay02-long` fixture with the production timeline, camera plan
+and stages: 89 frames each in Arabic / RTL (`out/vg/long-ar`) and English / LTR (`out/vg/long-en`), plus the closing scenario
+(`out/vg/long-ar-closing`). The fixture's topic names are mixed Arabic and English, so the English board is the same content
+in LTR.
+- **Causality (F2).** Over all 9,000 frames of each run, 0 frames show knowledge before its disclosure frame.
+- **Closing display.** With the last moment available at t = durationMs, frame 8999 shows moment 17. Moment 18 appears only
+  from t = 300,000 ms, and the frames 0.5 / 1 / 2 s later are identical in composition (`board/vg-3-closing-tail.png`).
+  How long the player holds it is the Visual Gate's decision.
+- **Camera (REPLAY-LOCAL-02's own `camera-metrics.mjs`, unchanged).** Production plan: 25 segments (6 APPROACH_TOPIC,
+  8 REVEAL_CONNECTION, 8 FOLLOW_CONNECTION, 2 FRAME_ESTABLISHED_TOPICS, 1 CLOSING_OVERVIEW); peak 41.2 px/frame; boundary
+  ≤ 0.06 px/frame; 0 hold frames moved; 0 future violations. V-B's v1 plan, for comparison: 27 segments; peak 58.2;
+  boundary ≤ 0.44.
+- **Static scene.** Inside the longest hold (frames 3229 – 3686), consecutive frames differ in 0.44 % of channel values, at
+  most 2 / 255: the atmosphere's drift. Holds are therefore not bit-identical; B′0's frame reuse needs the VG's decision on
+  drift during holds.
+- **Production vs the recovered V-B** at seven identical instants (`board/vg-1-ar-production-vs-vb.png`): the same
+  composition, palette and framing. The differences are timing only (RL02's v1 plan), plus RL02's own marker square on V-B
+  frame 8037.
+- **Reading areas.** In the crowded closing overview the labels are small and some lose contrast against same-hued nodes,
+  which led to READ-01 below.
+- Informational: `drawAsImage` of a production frame takes a median of 59 ms (p95 83 ms) on the JS thread. D-1's off-thread
+  imperative export is CP-β.
+
+*READ-01 — the narrow readability fix (PO direction 2026-11-28: keep the colourful topic / world look; fix contrast only).*
+The production frame is drawn without labels, and its labels are then re-drawn by a replica of `frame.tsx`'s label pass. The
+replica in the production style differs from the production frame by **0 bytes on all 10 frames checked**. Two candidates,
+neither changing a world colour, a position or a size:
+- **F1:** the text colour unchanged, plus a tight dark halo (two 2.5-pt shadows under the existing glow);
+- **F2:** the text lifted 60 % toward white, keeping its hue, plus the same halo.
+
+The boards show current / F1 / F2 in Arabic and English, on bright (gold) and dark (magenta, purple) backgrounds, and in the
+crowded multi-topic overview:
+- `board/read-ar-current-F1-F2.png` and `board/read-en-current-F1-F2.png`;
+- `board/read-closing-current-F1-F2.png`;
+- full-resolution crops: `board/read-crops-crowded.png` and `board/read-crops-bright-dark.png`.
+
+F1 helps modestly. F2 makes every label legible, including the purple «العمل والقلق» that the current rendering nearly loses
+in the crowded overview. **Recommendation: F2** (the PO's "dynamic contrasting text colour + subtle halo"), applied to the
+Replay label pass only. Whether the live `LabelLayer` adopts the same treatment, for consistency, is a PO decision outside
+CP-α. Nothing is implemented in product code.
 
 ### 22.7 Not done in CP-α, and kept
 
