@@ -1,5 +1,41 @@
 # QANDEEL — Current State
 
+> **S8B-07 CP2-A.1 — CONTINUOUS IN-APP REPLAY — CLOSED / MERGED 2026-11-28 AS `3a6384b7` (PR #418, ACCEPTED HEAD `07c32aa8`; PR #417 CARRIED) WITH PO-APPROVED EXCEPTIONS — NO DEPLOYMENT — NEXT: S8B-07 CP2-A.2, CONTINUOUS REPLAY VIDEO — CONTRACT RECONCILIATION FOR PO REVIEW, EXECUTION NOT AUTHORIZED — 2026-11-28 (status only; a dated addendum; the entries below are kept as written):**
+> - **Authority:**
+>   - the Product Owner's explicit merge authorization (2026-11-28). The merge commit `3a6384b7`'s message is the final disposition;
+>   - "S8B-07 — CP2-A.2 CONTEXT RECOVERY & CONTRACT RECONCILIATION" (2026-11-28), which orders this documentation reconciliation.
+>
+>   The [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §21.13 ("Merge and closure") is the primary account.
+> - **The CI on `07c32aa8`, read once.** The PO accepts these as scoped limitations, **not PASS**:
+>   - API 46148649045 and Mobile 46148649088: PASS.
+>   - The iOS Replay gate 46148649046: iPhone 17 ar 8 / 8 and en 8 / 8. The small iPhone is 7 / 8: C-SEEK-PLAYING is NOT TESTED after a late Maestro touch.
+>   - The iOS World gate 46148649104: iPhone 17 ar and the small iPhone 31 / 31. iPhone 17 en was CANCELLED, with 5 NOT TESTED.
+>   - The native iOS audio is NOT TESTED.
+> - **H-6:** five residual stalls across four runs, 66.6 – 99.9 ms, 0 – 2 per run, with the cause unknown.
+>   - They are `QAN-BL-MOB-06`: `MEDIUM`, `DEFERRED — OWNED` by S8B-07, to be investigated before production release.
+>   - There is no freeze over 100 ms outside the intentional closing display. The budgets are unchanged.
+> - **H-4:** the acoustic figure is an estimate from RB-1's calibration.
+> - **Recovered:** the local documentation commit `1f746e55` (the H-6 disposition) was outside the tested head. It is carried onto `main` with this merge status. This is documentation only: no product code, and no CI cycle of its own.
+> - **Protected for CP2-A.2:**
+>   - the accepted HONOR experience: the one timeline, continuous playback, precise seeking, the fixed reading room with internal scrolling, the stable COSMOS viewport, the compact UI;
+>   - RB-1's presentation clock as the only timing authority;
+>   - §19.2's closing display.
+> - **Kept:**
+>   - `QAN-BL-INTEL-07` (CRITICAL) is a mandatory production release blocker, and `QAN-BL-VOICE-10` is a TTS release-readiness blocker. Neither blocks Replay development.
+>   - HONOR-CORR-01 stays suspended.
+>   - `QAN-BL-INTEL-06` stays `VALIDATION — OPEN`.
+>   - `QAN-BL-VIS-02` stays `OPEN — UNASSIGNED`.
+>   - The iOS exceptions keep their exact scope.
+> - **Counts:** the backlog has 117 items (56 / 5 / 19 / 37; 66 / 47 / 4). The next migration is `0206`.
+> - **Next:** CP2-A.2, continuous Replay video:
+>   - R-4: the original user and QANDEEL audio;
+>   - R-5: the map and audio in the video;
+>   - R-6: the production on-device video generation, in the CA-RL-01 direction;
+>   - R-8: COSMOS visual fidelity;
+>   - the applicable R-7 validation.
+>
+>   Its contract reconciliation awaits the PO's review. No implementation, paid experiment, migration, deployment, standalone CI run or merge is authorized. CP2-B, the distribution, follows.
+
 > **S8B-07 CP2-A.1 — CONTINUOUS IN-APP REPLAY — DELIVERED / READY FOR PO REVIEW — NOT MERGED — COPY GATE CLOSED — FINAL VALIDATION AND CORRECTION APPLIED — HONOR ACCEPTANCE RUN 2026-11-28: H-2, H-3, H-4, H-6 FAIL — CORRECTION ROUND DELIVERED 2026-11-28 — HONOR RE-ACCEPTANCE 2026-11-28: ACCEPTED BY THE PO (record §21.12) — FINAL CLOSURE VALIDATION 2026-11-28: READY FOR THE PO'S MERGE DECISION, H-6 STALLS DISPOSED AS A BOUNDED EXCEPTION, `QAN-BL-MOB-06` (record §21.13) — 2026-11-27 (status only; a dated addendum; the entries below are kept as written):**
 > - **Authority:**
 >   - the Product Owner's "EXECUTION AUTHORIZATION — S8B-07 CP2-A.1" (2026-11-27). Replay resumes at CP2-A, split into three tasks: CP2-A.1, CP2-A.2 and CP2-B;

@@ -4344,7 +4344,9 @@ Admitted at the Product Owner's explicit direction (2026-11-27). Nothing here au
 - **Status:** `DEFERRED — OWNED`
 
 Admitted by `S8B-07` CP2-A.1 (2026-11-28, Draft PR #418) under BG-06 / BG-08, at the Product Owner's explicit
-disposition. Nothing here authorizes implementation (BG-07).
+disposition. Nothing here authorizes implementation (BG-07). Recorded in the local documentation commit `1f746e55`,
+outside the tested head, and carried onto `main` by the documentation-only reconciliation after PR #418 merged as
+`3a6384b7` (2026-11-28).
 
 ## 6. Tombstones
 
@@ -6952,8 +6954,8 @@ merge).**
   it is inside the resumed Replay scope (record §20.3).
 - **Index after this directive: 116 items; 55 / 5 / 19 / 37 by status, 66 / 46 / 4 by severity.**
 
-**S8B-07 CP2-A.1 — continuous in-app Replay, the execution checkpoint (2026-11-27; one Draft PR from `main` at `b842fd0d`,
-not merged; effective from its merge).**
+**S8B-07 CP2-A.1 — continuous in-app Replay, the execution checkpoint (2026-11-27; one PR from `main` at `b842fd0d`,
+MERGED on 2026-11-28 as `3a6384b7`; effective from that merge).**
 
 - **Authority:** the Product Owner's "EXECUTION AUTHORIZATION — S8B-07 CP2-A.1", "CP2-A.1 COPY GATE APPROVED" and
   "CP2-A.1 FINAL VALIDATION AND CORRECTION" (2026-11-27). The
@@ -6987,6 +6989,25 @@ not merged; effective from its merge).**
   MERGE DECISION, not merged.
 - **Index after S8B-07 CP2-A.1: 117 items (CP2-A.1 adds `QAN-BL-MOB-06` and removes none); 56 / 5 / 19 / 37 by status,
   66 / 47 / 4 by severity.** PR #417 still holds the 116 items it carries; this PR adds one to them.
+- **Merge and closure (2026-11-28; record §21.13, "Merge and closure"), reconciled again (BG-08):**
+  - PR #418 (accepted head `07c32aa8`) and PR #417 (carried in it) are **MERGED** as `3a6384b7`, on the Product Owner's
+    explicit authorization with PO-approved exceptions. The merge commit's message is the final disposition. No
+    deployment.
+  - The H-6 disposition above was made in the local documentation commit `1f746e55`, which is not part of the tested head.
+    It is carried onto `main` unchanged in substance, by the documentation-only reconciliation that follows the merge.
+    `main` therefore holds the 117 items.
+  - `QAN-BL-MOB-06` is unchanged: `MEDIUM`, `DEFERRED — OWNED` by S8B-07, to be investigated before production release.
+    Five residual stalls across four runs, 66.6 – 99.9 ms, 0 – 2 per run, cause unknown. No freeze over 100 ms outside the
+    intentional closing display. The budgets are unchanged.
+  - No item is admitted or closed by the merge. The PO's scoped CI exceptions on `07c32aa8` are inside CP2-A.1's own
+    scope, not items: the Replay gate's small-iPhone C-SEEK-PLAYING is NOT TESTED; the World gate's iPhone 17 en is
+    CANCELLED, with 5 NOT TESTED; the native iOS audio is NOT TESTED. NOT TESTED is not PASS.
+  - Read and unchanged: `QAN-BL-INTEL-07` (CRITICAL; mandatory production release blocker) and `QAN-BL-VOICE-10` (TTS
+    release-readiness blocker), neither blocking Replay development; `QAN-BL-INTEL-06` `VALIDATION — OPEN`; `QAN-BL-VIS-02`
+    `OPEN — UNASSIGNED`, whose close condition is the exported video (CP2-A.2 / CP2-B); HONOR-CORR-01 suspended.
+  - **BG-09:** CP2-A.1 is **CLOSED / MERGED**. S8B-07 is not closed. CP2-A.2, continuous video, and CP2-B follow, each
+    under its own authorization.
+- **Index after S8B-07 CP2-A.1's merge: 117 items; 56 / 5 / 19 / 37 by status, 66 / 47 / 4 by severity.**
 
 ## 8. What is deliberately not in this backlog
 
@@ -7106,7 +7127,7 @@ Inherited after T-12 closure reconciliation:
 | `S8B-08 — Voice Cost, Privacy & Launch Evidence` | `QAN-BL-VOICE-02`, `QAN-BL-VOICE-03`, `QAN-BL-VOICE-04` (admitted by S8B-03's closing change, 2026-10-31); `QAN-BL-VOICE-05` (admitted by S8B-04's closing change, 2026-11-02); `QAN-BL-VOICE-08` (admitted by S8B-06's closing change, 2026-11-04) |
 | `GCR-01 — Growth & Capacity Readiness` | `QAN-BL-VOICE-07` (admitted by S8B-05's closing change, 2026-11-03) |
 | `INTEL-04 — Thread Lifecycle Derivation Correction` | `QAN-BL-INTEL-04` (admitted by S8B-06 CP3 under PO Review R1, 2026-11-04; owned by the Product Owner's decision of the same day); *the closing change (2026-11-04, the INTEL-04 Draft PR from `main` at `8e590234`; effective from its merge):* BG-08 reconciled: `QAN-BL-INTEL-04` tombstoned (`0194`, not hosted); admitted `QAN-BL-INTEL-05` (`UNASSIGNED`) |
-| `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | none owned by its own name at kickoff (BG-05, 2026-11-05, from `main` at `e9311ca1`); it works `QAN-BL-VOICE-01` for Stage 8B (`DEFERRED — OWNED`, `HIGH`; worked, not delivered); *CP1-A (2026-11-05, a Draft PR from `s8b/s8b-07-cp1a`; effective from its merge):* admitted `QAN-BL-NAV-03` (`UNASSIGNED`, D-01(a)); tombstoned nothing; *CP1-B (2026-11-08, Draft PR #385; effective from its merge):* admitted `QAN-BL-MOB-03`, `QAN-BL-PROD-11` (HOSTED-DEPLOY-01), `QAN-BL-MOB-04` and `QAN-BL-MOB-05`; at the Product Owner's order of 2026-11-08, re-owned and tombstoned `QAN-BL-MOB-04` and `QAN-BL-MOB-05` (`0a614db5`); S8B-07 not closed; *CP1-B merged through PR #385 as `a4b30517` (2026-11-08)*; *R-5, the post-merge governance reconciliation (2026-11-09, a Draft PR from `s8b/s8b-07-post-merge-reconciliation`; effective from its merge):* carried the accessibility decision of 2026-11-08 (`9c0fe867`, not pushed before the merge); recorded CP2-A WP0 v0.3.1 `FINAL APPROVED — NOT APPROVED FOR EXECUTION`; admitted `QAN-BL-PRIV-06` (`AUTH-SUBJ-01`) and `QAN-BL-PROD-12` (HOSTED-DEPLOY-01); narrowed `QAN-BL-PROD-11`; tombstoned nothing; S8B-07 not closed |
+| `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | none owned by its own name at kickoff (BG-05, 2026-11-05, from `main` at `e9311ca1`); it works `QAN-BL-VOICE-01` for Stage 8B (`DEFERRED — OWNED`, `HIGH`; worked, not delivered); *CP1-A (2026-11-05, a Draft PR from `s8b/s8b-07-cp1a`; effective from its merge):* admitted `QAN-BL-NAV-03` (`UNASSIGNED`, D-01(a)); tombstoned nothing; *CP1-B (2026-11-08, Draft PR #385; effective from its merge):* admitted `QAN-BL-MOB-03`, `QAN-BL-PROD-11` (HOSTED-DEPLOY-01), `QAN-BL-MOB-04` and `QAN-BL-MOB-05`; at the Product Owner's order of 2026-11-08, re-owned and tombstoned `QAN-BL-MOB-04` and `QAN-BL-MOB-05` (`0a614db5`); S8B-07 not closed; *CP1-B merged through PR #385 as `a4b30517` (2026-11-08)*; *R-5, the post-merge governance reconciliation (2026-11-09, a Draft PR from `s8b/s8b-07-post-merge-reconciliation`; effective from its merge):* carried the accessibility decision of 2026-11-08 (`9c0fe867`, not pushed before the merge); recorded CP2-A WP0 v0.3.1 `FINAL APPROVED — NOT APPROVED FOR EXECUTION`; admitted `QAN-BL-PRIV-06` (`AUTH-SUBJ-01`) and `QAN-BL-PROD-12` (HOSTED-DEPLOY-01); narrowed `QAN-BL-PROD-11`; tombstoned nothing; S8B-07 not closed; *CP2-A.1 (2026-11-27, PR #418; merged with PR #417 as `3a6384b7`, 2026-11-28, with PO-approved exceptions):* admitted `QAN-BL-MOB-06` (`MEDIUM`, `DEFERRED — OWNED` by S8B-07; the H-6 disposition, recorded in `1f746e55` and carried onto `main` by the post-merge documentation reconciliation); tombstoned nothing; CP2-A.1 CLOSED / MERGED; S8B-07 not closed |
 | `AUTH-SUBJ-01 — Protected-Human Analytical Subject-Authority Producer` | `QAN-BL-PRIV-06` (admitted by S8B-07 R-5, 2026-11-09, at the Product Owner's designation; owner name APPROVED by the Product Owner, R-4, 2026-11-09). A named future engineering task, **not authorized**; Stage 9 / CW2-08 guarantees the item's closure before any production Replay distribution and does not own its implementation |
 | `INTEL-LIVE-01 — Incremental In-Speech Understanding & Living Map Attention` | `QAN-BL-INTEL-06` (assigned by the Product Owner, 2026-11-25; transferred from Draft PR #410 and admitted `DEFERRED — OWNED` at CP1, 2026-11-25); *CP4, the closing change (2026-11-26, Draft PR #415; effective from its merge):* BG-08 reconciled: `QAN-BL-INTEL-06` → `VALIDATION — OPEN` (validation set V-1 – V-8, close condition the HONOR Live + Replay proof); `QAN-BL-VOICE-07` gains the GCR-01 carry-forwards; nothing admitted, nothing tombstoned |
 

@@ -1,5 +1,14 @@
 # QANDEEL S8B-07 — Original Audio Replay, Media Rendering & Distribution: Implementation Record v1
 
+**Slice (2026-11-28):** S8B-07 CP2-A.1 — continuous in-app Replay — **CLOSED / MERGED** through PR #418 (accepted head
+`07c32aa8`; PR #417 carried in it) as `3a6384b7`, on the Product Owner's explicit authorization, **with PO-approved
+exceptions** (§21.13, "Merge and closure"): the iOS Replay gate's small-iPhone C-SEEK-PLAYING NOT TESTED, the iOS World
+gate's iPhone 17 en CANCELLED (5 NOT TESTED), the native iOS audio NOT TESTED, the H-6 residual stalls deferred as
+`QAN-BL-MOB-06` with the budgets unchanged, and H-4's acoustic figure an estimate. No deployment; next migration `0206`.
+**Next: CP2-A.2, continuous Replay video** (R-4, R-5 in video, R-6, R-8 and the applicable R-7 validation). Its contract
+reconciliation is delivered for the PO's review, and its execution is **not authorized**. CP2-B follows. S8B-07 is not
+closed. *(The lines below are kept as written.)*
+
 **Slice (2026-11-27):** S8B-07 CP2-A.1 — continuous in-app Replay (R-1 / O-3, R-2 / O-4, R-3 / O-5, R-5 in-app, and the iOS
 Replay gate) — **DELIVERED — FINAL VALIDATION DONE — READY FOR THE PO'S MERGE DECISION — NOT MERGED** (§21; §21.13, 2026-11-28: the long message a PO-verified PASS, the end hold §19.2's intentional closing display, H-6 stalls over 50 ms NOT MET and awaiting the PO's disposition, H-4's stage-to-sound figure an estimate from RB-1's calibration, the iOS gate's readout fixed, validation only). The HONOR acceptance session ran on 2026-11-28: H-1 PASS; H-2, H-3, H-4 and H-6 FAIL (§21.10). The Product Owner's correction round (F-1 – F-4, the Replay UI final correction, the H-6 diagnosis) is delivered in this PR (§21.11). The consolidated HONOR re-acceptance ran on 2026-11-28 and the Product Owner ACCEPTED it, after a held-step defect it found was fixed (`5417d12f`); the end-of-part stage hold (H-6, ≈ 0.3 s) is recorded for the PO (§21.12). The CP2-A.1 Copy Gate is CLOSED (§21.5). CP2-A.2
 and CP2-B are not started. S8B-07 is not closed. *(The lines below are kept as written.)*
@@ -2122,7 +2131,7 @@ It is tested on fixtures and the C8 evidence, with real iOS simulator interactio
 Product Owner's execution authorization and a Copy Gate for R-1's wording. Then **CP2-A.2, video (R-4 – R-6, R-8)**, after
 the CA-RL-01 decisions; R-7's measurements join the checkpoint each one belongs to. S8B-07 is not closed.
 
-## 21. S8B-07 CP2-A.1 — Continuous In-App Replay (DELIVERED / READY FOR PO REVIEW, 2026-11-27; final validation 2026-11-28, §21.13; NOT MERGED)
+## 21. S8B-07 CP2-A.1 — Continuous In-App Replay (CLOSED / MERGED 2026-11-28 as `3a6384b7`, with PO-approved exceptions, §21.13; delivered 2026-11-27)
 
 **Authority:**
 - the Product Owner's "EXECUTION AUTHORIZATION — S8B-07 CP2-A.1" (2026-11-27). CP2-A is split into three tasks:
@@ -2778,7 +2787,7 @@ package, and no paid call was made.
 - CP2-A.1 stays open;
 - merge only on «ادمج».
 
-### 21.13 Final closure validation (2026-11-28: the evidence complete; READY FOR THE PO'S MERGE DECISION; one technical finding awaits the PO; NOT MERGED)
+### 21.13 Final closure validation (2026-11-28: the evidence complete; the H-6 finding disposed as `QAN-BL-MOB-06`; MERGED as `3a6384b7` with PO-approved exceptions)
 
 **Authority:** the Product Owner's "PO AUTHORIZATION — CP2-A.1 FINAL CLOSURE VALIDATION" (2026-11-28). It asks for the
 final evidence from the measurements already taken (§21.12), the iOS Replay gate's readout fix, one consolidated push and
@@ -2911,9 +2920,62 @@ Replay player is a protected surface.
 - The HONOR proof app stays installed until CP2-A.1 is formally closed.
 - No migration; the next one is still `0206`.
 
-**State:**
+**State (at the push of `07c32aa8`; kept as written):**
 - CP2-A.1 is **DELIVERED, its final validation done, and READY FOR THE PO'S MERGE DECISION**. It is not merged.
 - It is not called CLOSED here. The H-6 stall finding is disposed (`QAN-BL-MOB-06`). The CI on the consolidated head
   (`07c32aa8`) is read once after the push and classified under the Product Owner's exception policy of 2026-11-28.
 - CP2-A.2 does not start before CP2-A.1 is formally closed.
 - Merge only on «ادمج».
+
+**Merge and closure (2026-11-28) — CP2-A.1 CLOSED / MERGED with PO-approved exceptions:**
+- **The merge:** the Product Owner explicitly authorized the merge after the HONOR re-acceptance and an independent CI
+  review. PR #418 (accepted head `07c32aa8`) merged as `3a6384b7` on `main` (parents `b842fd0d`, `07c32aa8`). PR #417 is
+  carried in it and is merged by the same commit. The merge commit's message is the authoritative final disposition;
+  CP2-A.1 is not reopened. No deployment. No migration: the next is still `0206`.
+- **The CI on `07c32aa8`, read once.** The PO accepts these as scoped limitations, **not as PASS**:
+
+  | Run | Workflow result | Disposition |
+  |---|---|---|
+  | API CI 46148649045 | success | PASS |
+  | Mobile CI 46148649088 | success | PASS |
+  | iOS Replay gate 46148649046 | failure | iPhone 17 ar 8 / 8 and en 8 / 8. The small iPhone is 7 / 8: C-SEEK-PLAYING is NOT TESTED. Its precondition failed on a late Maestro touch: the actual seeks were at 5.7 / 20.2 s, continuity was OK, and `end=1`. This is a scoped exception, not a PASS |
+  | iOS World gate 46148649104 | cancelled | iPhone 17 ar and the small iPhone 31 / 31. iPhone 17 en was CANCELLED after the simulator boot bound, with its navigation and native tests incomplete: 11 / 16 Maestro PASS, 5 NOT TESTED. This is a scoped exception, not a PASS |
+
+  - The native iOS audio stays **NOT TESTED**. The iOS exceptions keep their exact scope.
+- **H-6:** five residual stalls across four runs, 66.6 – 99.9 ms, 0 – 2 per run, with the cause unknown. They are the
+  accepted deferred finding `QAN-BL-MOB-06` (`MEDIUM`, `DEFERRED — OWNED` by S8B-07), to be investigated before
+  production release.
+  - There is no freeze over 100 ms outside the intentional closing display, and that closing allowance is excluded.
+  - The original budgets are unchanged.
+- **H-4:** the acoustic stage-to-sound figure is an estimate from RB-1's calibration, not a fresh measurement.
+- **The documentation reconciliation:** the local documentation commit `1f746e55` (the H-6 disposition above) was not part
+  of the tested head. The PO's "S8B-07 — CP2-A.2 CONTEXT RECOVERY & CONTRACT RECONCILIATION" (2026-11-28) recovers it onto
+  `main`, unchanged in substance, together with this merge status. It is documentation only: no product code, and no CI
+  cycle of its own.
+- **Preserved, and protected for CP2-A.2:** the accepted HONOR experience:
+  - the one unified timeline;
+  - continuous playback and precise seeking;
+  - the fixed reading room with internal scrolling;
+  - the stable COSMOS viewport;
+  - the compact UI.
+
+  RB-1's presentation clock stays the only timing authority, and §19.2's closing display is unchanged.
+- **Kept:**
+  - `QAN-BL-INTEL-07` (INTEL-SEMANTIC-REVIEW-01) stays CRITICAL and a mandatory production release blocker.
+  - `QAN-BL-VOICE-10` stays a TTS release-readiness blocker.
+  - Neither of them blocks Replay development.
+  - HONOR-CORR-01 stays suspended.
+  - `QAN-BL-INTEL-06` stays `VALIDATION — OPEN`.
+  - `QAN-BL-VIS-02` stays `OPEN — UNASSIGNED`. Its close condition is the exported video.
+  - The existing semantic and TTS release blockers remain.
+  - The HONOR proof app, `com.qandeel.mobile.s807cp2a1h`, was left installed until the formal closure (above). Removing
+    it is a device action that awaits the PO's instruction; it is not done here and its current state is not re-checked.
+- **State:** CP2-A.1 is **CLOSED / MERGED**. S8B-07 is not closed. Next is **CP2-A.2, continuous Replay video**:
+  - R-4: the original user and QANDEEL audio;
+  - R-5: the historical map and audio synchronized in the video;
+  - R-6: the production video generation;
+  - R-8: COSMOS visual fidelity;
+  - the applicable R-7 validation.
+
+  CP2-A.2 carries the closing-display requirement. Its contract reconciliation is delivered for the PO's review, and its
+  execution is not authorized. CP2-B, the distribution, follows.
