@@ -1,0 +1,196 @@
+// S8B-07 CP2-A.2 CP-β — Continuous Replay Video, the contract of what CP-β.1 ships (record §22.10):
+//   - option (a): React Native Skia 2.7.0's `fontVariations` patch, applied reproducibly at install (root postinstall),
+//     fail-closed on any other version or content, idempotent, and native-impacting (built and fingerprinted);
+//   - live COSMOS typography untouched: only the Replay frame and its calibrator use the patched path;
+//   - the in-app Replay draws K1V + READ-01 F2; the frozen-hold drift and the two-second closing are the export's alone.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { NATIVE_PATCHES, applyNativePatch, applyUnifiedDiff } from '../apps/mobile/scripts/apply-native-patches.mjs';
+import { isNativeImpactPath } from '../scripts/classify-mobile-native-impact.mjs';
+import { classifyBuildInput } from '../scripts/phase-m/native-build-fingerprint.mjs';
+import { createHarnessMirror, removeHarnessMirror } from './harness-temp-dir.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (path) => readFileSync(join(root, path), 'utf8');
+const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
+const files = (dir) => readdirSync(join(root, dir)).flatMap((name) => {
+  const path = `${dir}/${name}`;
+  return statSync(join(root, path)).isDirectory() ? files(path) : [path];
+});
+const [SKIA] = NATIVE_PATCHES;
+const SKIA_DIR = join(root, 'node_modules', '@shopify', 'react-native-skia');
+
+/** A throwaway install holding the given header (and the installed package.json, or a version of our choosing). */
+function sandbox(header, version = SKIA.version) {
+  const dir = createHarnessMirror('qandeel-native-patch-');
+  const pkg = join(dir, 'node_modules', '@shopify', 'react-native-skia');
+  mkdirSync(join(pkg, 'cpp', 'api'), { recursive: true });
+  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: SKIA.pkg, version }));
+  writeFileSync(join(pkg, 'cpp', 'api', 'JsiSkTextStyle.h'), header);
+  return { dir, header: join(pkg, 'cpp', 'api', 'JsiSkTextStyle.h') };
+}
+/** The original header, whether or not this install's postinstall already patched it. */
+function originalHeader() {
+  const installed = readFileSync(join(SKIA_DIR, SKIA.file), 'utf8');
+  if (sha(installed) === SKIA.originalSha256) return installed;
+  assert.equal(sha(installed), SKIA.patchedSha256, 'the installed header is the original or the patched file, nothing else');
+  // Reverse the one add-only hunk: the original is the patched file without the added lines.
+  const added = readFileSync(SKIA.patch, 'utf8').replace(/\r\n/g, '\n').split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1));
+  const out = installed.replace(`${added.join('\n')}\n`, '');
+  assert.equal(sha(out), SKIA.originalSha256);
+  return out;
+}
+
+test('option (a) is installed reproducibly: the root postinstall applies it, pinned to the installed RN Skia version', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.scripts.postinstall, 'node apps/mobile/scripts/apply-native-patches.mjs');
+  assert.equal(NATIVE_PATCHES.length, 1, 'one native patch: option (a) only');
+  assert.equal(JSON.parse(read('apps/mobile/package.json')).dependencies[SKIA.pkg], SKIA.version, 'the mobile app pins the version the patch is for');
+  assert.equal(JSON.parse(read('package-lock.json')).packages[`node_modules/${SKIA.pkg}`].version, SKIA.version, 'the lockfile installs it');
+  // CI installs with `npm ci`, so its postinstall must have run; a local install may be shared with another checkout.
+  const state = applyNativePatch(SKIA, root, { check: true }).state;
+  if (process.env.CI === 'true') assert.equal(state, 'patched', 'the CI install carries the patched header');
+  else assert.ok(['patched', 'unpatched'].includes(state));
+});
+
+test('the patch is the smallest correction: one add-only hunk in JsiSkTextStyle.h, behind fontVariations, onto setFontArguments', () => {
+  const diff = readFileSync(SKIA.patch, 'utf8').replace(/\r\n/g, '\n');
+  assert.deepEqual(diff.split('\n').filter((l) => /^(---|\+\+\+) /u.test(l)), ['--- a/cpp/api/JsiSkTextStyle.h', '+++ b/cpp/api/JsiSkTextStyle.h']);
+  assert.equal((diff.match(/^@@ /gmu) ?? []).length, 1);
+  assert.equal(diff.split('\n').filter((l) => l.startsWith('-') && !l.startsWith('---')).length, 0, 'nothing of the library is removed or changed');
+  const added = diff.split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).join('\n');
+  assert.match(added, /if \(object\.hasProperty\(runtime, "fontVariations"\)\) \{/u, 'a style without fontVariations is built as before');
+  assert.match(added, /arguments\.setVariationDesignPosition\(/u);
+  assert.match(added, /retVal\.setFontArguments\(arguments\);/u);
+  assert.match(added, /if \(axis\.size\(\) != 4\) \{\n\+\s+throw jsi::JSError/u, 'a malformed axis tag is refused, never read out of bounds');
+});
+
+test('the applier: original → patched by exact context; patched → unchanged; anything else fails closed and is left untouched', () => {
+  const original = originalHeader();
+  const a = sandbox(original);
+  try {
+    assert.equal(applyNativePatch(SKIA, a.dir, { check: true }).state, 'unpatched');
+    assert.equal(readFileSync(a.header, 'utf8'), original, '--check never writes');
+    assert.equal(applyNativePatch(SKIA, a.dir).state, 'applied');
+    assert.equal(sha(readFileSync(a.header, 'utf8')), SKIA.patchedSha256);
+    assert.equal(applyNativePatch(SKIA, a.dir).state, 'patched', 'idempotent');
+    assert.equal(sha(readFileSync(a.header, 'utf8')), SKIA.patchedSha256);
+  } finally { removeHarnessMirror(a.dir); }
+
+  const tampered = original.replace('retVal.setFontSize(propValue.asNumber());', 'retVal.setFontSize(propValue.asNumber() * 2);');
+  const b = sandbox(tampered);
+  try {
+    assert.throws(() => applyNativePatch(SKIA, b.dir), /neither the original nor the patched file/u);
+    assert.equal(readFileSync(b.header, 'utf8'), tampered);
+  } finally { removeHarnessMirror(b.dir); }
+
+  const c = sandbox(original, '2.7.1');
+  try {
+    assert.throws(() => applyNativePatch(SKIA, c.dir), /re-decide the patch/u);
+    assert.equal(readFileSync(c.header, 'utf8'), original);
+  } finally { removeHarnessMirror(c.dir); }
+
+  const d = createHarnessMirror('qandeel-native-patch-');
+  try { assert.equal(applyNativePatch(SKIA, d).state, 'absent', 'an install without the mobile workspace is skipped'); } finally { removeHarnessMirror(d); }
+
+  assert.throws(() => applyUnifiedDiff('a\nb\n', readFileSync(SKIA.patch, 'utf8')), /does not match its context/u);
+});
+
+test('the patch is native build input: the gate classifies it native-impacting and the build fingerprint includes it', () => {
+  for (const path of ['apps/mobile/patches/react-native-skia-2.7.0-fontVariations.patch', 'apps/mobile/scripts/apply-native-patches.mjs']) {
+    assert.equal(isNativeImpactPath(path), true, path);
+    assert.equal(classifyBuildInput(path).included, true, path);
+  }
+});
+
+test('live COSMOS typography is untouched: only the Replay frame and its calibrator use the patched path', () => {
+  const shipped = files('apps/mobile/src').filter((p) => /\.tsx?$/u.test(p) && !/\/__(tests|fixtures|validation)__\//u.test(p));
+  const users = shipped.filter((p) => /fontVariations/u.test(read(p)));
+  assert.deepEqual(users.sort(), ['apps/mobile/src/replay-cosmos/ReplayLabelCalibrator.tsx', 'apps/mobile/src/replay-cosmos/frame.tsx', 'apps/mobile/src/replay-cosmos/label-typography.ts']);
+  for (const p of shipped.filter((x) => x.startsWith('apps/mobile/src/cosmos/'))) {
+    assert.doesNotMatch(read(p), /fontVariations|READ_LIFT|liftTowardWhite|PLATFORM_CALIBRATED|ReplayLabel|replay-cosmos/u, `${p} carries no Replay typography`);
+  }
+});
+
+test('the in-app Replay draws K1V + F2; the frozen-hold drift and the two-second closing are the export\'s alone', () => {
+  assert.match(read('apps/mobile/src/replay-composite/ReplayMomentComposite.tsx'), /<ReplayCosmosWorld [^>]*typography="PLATFORM_CALIBRATED"/u);
+  const world = read('apps/mobile/src/replay-cosmos/ReplayCosmosWorld.tsx');
+  // The PO's clarification (2026-11-28): the accepted opening speed is protected. The faces are prepared ahead, with the
+  // always-mounted player; a Replay reads what is settled when it opens, never waits, and never switches while shown.
+  assert.match(world, /const faces = useReplayLabelFaces\(typography === 'PLATFORM_CALIBRATED'\);/u);
+  assert.match(world, /if \(timeline === null \|\| stages === null \|\| prepared === null\) return null;/u, 'the first frame waits for nothing new');
+  const calibrator = read('apps/mobile/src/replay-cosmos/ReplayLabelCalibrator.tsx');
+  assert.match(calibrator, /const \[faces\] = useState\(\(\) => \(enabled \? settledReplayLabelFaces\(\) \?\? null : null\)\);/u, 'read once, at open, and kept');
+  assert.doesNotMatch(calibrator, /setTimeout|CALIBRATION_TIMEOUT/u, 'no timeout stands between an open and its first frame');
+  assert.match(calibrator, /const idle = requestIdleCallback\(\(\) => setReady\(true\)\);/u, 'the warm-up waits for an idle JS thread, never a timer');
+  assert.match(read('apps/mobile/src/replay-player/ReplayPlayer.tsx'), /if \(open === null\) return <ReplayLabelWarmup \/>;/u, 'prepared while no Replay is open');
+  const frame = read('apps/mobile/src/replay-cosmos/frame.tsx');
+  assert.match(frame, /const color = liftTowardWhite\(label\.color, READ_LIFT\); color\[3\] \*= alpha;/u);
+  assert.match(frame, /const shadows = \[halo, halo, glow\];/u);
+  assert.match(frame, /export const READ_LIFT = 0\.6;/u);
+  assert.match(frame, /labels = true, driftMs = t\): ReactElement \{/u, 'the app\'s drift clock is presentation time');
+  assert.match(read('apps/mobile/src/replay-cosmos/ReplayCosmosStage.tsx'), /\{replayCosmosFrame\(scene, images, t, width, height\)\}/u, 'the app passes no drift clock of its own');
+  const schedule = read('apps/mobile/src/replay-cosmos/export-schedule.ts');
+  assert.match(schedule, /export const CLOSING_HOLD_MS = 2000;/u);
+  assert.match(schedule, /if \(!reuse && previous !== null\) drawn \+= 1;/u);
+  const shipped = files('apps/mobile/src').filter((x) => /\.tsx?$/u.test(x) && !/\/__tests__\//u.test(x));
+  const exportOwn = (x) => x.startsWith('apps/mobile/src/replay-export/');
+  for (const p of shipped.filter((x) => !exportOwn(x) && x !== 'apps/mobile/src/replay-cosmos/index.ts' && x !== 'apps/mobile/src/replay-cosmos/export-schedule.ts')) {
+    assert.doesNotMatch(read(p), /replayExportSchedule|CLOSING_HOLD_MS/u, `${p}: the export schedule reaches no app surface (CP2-B owns any save / share)`);
+  }
+  for (const p of shipped.filter((x) => !exportOwn(x))) {
+    assert.doesNotMatch(read(p), /replay-export['/]|QandeelReplayExport|startReplayVideoExport/u, `${p}: no product surface starts an export (CP2-B; QAN-BL-PRIV-06)`);
+  }
+});
+
+const EXPORT_MODULE = 'apps/mobile/modules/qandeel-replay-export';
+const EXPORT_KOTLIN = `${EXPORT_MODULE}/android/src/main/java/expo/modules/qandeelreplayexport`;
+
+test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server audio\'s own delay, and keeps only a verified file', () => {
+  assert.deepEqual(JSON.parse(read(`${EXPORT_MODULE}/expo-module.config.json`)).platforms, ['android'], 'Android now; iOS\'s writer is CP-β.4\'s');
+  const encoder = read(`${EXPORT_KOTLIN}/ReplayVideoEncoder.kt`);
+  assert.match(encoder, /it\.isEncoder && it\.supportedTypes\.contains\(AVC\) && it\.isHardwareAccelerated && !it\.isSoftwareOnly/u, 'hardware only');
+  assert.match(encoder, /if \(Build\.VERSION\.SDK_INT < Build\.VERSION_CODES\.Q\) return null/u, 'no name-based hardware guess before API 29');
+  assert.doesNotMatch(encoder, /allowSoftware|createEncoderByType|OMX\.google|c2\.android/u, 'never a software encoder');
+  assert.match(encoder, /BITRATE_MODE_VBR/u);
+  assert.doesNotMatch(encoder, /BITRATE_MODE_CBR|BITRATE_MODE_CQ/u, '§22.3: never CBR');
+  assert.match(encoder, /KEY_PROFILE, MediaCodecInfo\.CodecProfileLevel\.AVCProfileMain\)/u, 'WP0 §5: Main');
+  assert.match(encoder, /KEY_LEVEL, MediaCodecInfo\.CodecProfileLevel\.AVCLevel4\)/u, 'WP0 §5: Level 4.0');
+  assert.match(encoder, /const val KEY_ENCODER_DELAY = "encoder-delay"/u);
+  assert.match(encoder, /AacPriming\.delayOf\(if \(f\.containsKey\(KEY_ENCODER_DELAY\)\) f\.getInteger\(KEY_ENCODER_DELAY\) else null, audioRate\)/u, 'the delay is read from the file');
+  assert.match(read(`${EXPORT_KOTLIN}/AacPriming.kt`), /if \(stated == null\) throw IllegalStateException/u, 'never guessed');
+  assert.doesNotMatch(encoder, /MediaCodec\.createEncoderByType\("audio|KEY_AAC_PROFILE/u, 'the audio is copied, never re-encoded');
+  assert.match(encoder, /val fine = ended && error == null && stopped && started && framesIn > 0 && framesOut == framesIn/u);
+  assert.match(encoder, /Faststart\.apply\(partial, ready\)/u);
+  const module = read(`${EXPORT_KOTLIN}/QandeelReplayExportModule.kt`);
+  assert.match(module, /ctx\.noBackupFilesDir/u, 'app-private and never backed up');
+  assert.match(module, /OnCreate \{ try \{ ReplayExportFiles\.sweep\(root\) \}/u, 'a crash leaves nothing: swept at app start');
+  assert.match(module, /ReplayExportFiles\.inside\(root, it\)/u, 'it reads nothing outside its own folder');
+  for (const p of files(`${EXPORT_MODULE}/android/src/main`)) {
+    const code = read(p);
+    assert.doesNotMatch(code, /MediaStore|getExternalFilesDir|Environment\.getExternal|ACTION_SEND|Intent\(/u, `${p}: no gallery, shared storage or share (CP2-B)`);
+    assert.doesNotMatch(code, /\bLog\.[deiwv]\(|println\(|printStackTrace\(/u, `${p}: nothing is logged`);
+  }
+  assert.equal(isNativeImpactPath(`${EXPORT_KOTLIN}/ReplayVideoEncoder.kt`), true);
+  const native = read('.github/workflows/s8b-07-replay-export-native-tests.yml');
+  assert.match(native, /\.\/gradlew :qandeel-replay-export:testDebugUnitTest --no-daemon/u);
+  assert.match(native, /- 'apps\/mobile\/modules\/qandeel-replay-export\/\*\*'/u);
+});
+
+test('CP-β.2: the engine yields to Live Voice, the heat and the server\'s re-check, and deletes everything it does not commit', () => {
+  const engine = read('apps/mobile/src/replay-export/export-engine.ts');
+  assert.match(engine, /if \(liveCall\.isLive\(\)\) return \{ kind: 'REFUSED', reasons: \['LIVE_CALL'\] \};/u, 'D-5: none during a call');
+  assert.match(engine, /liveCall\.subscribe\(\(\) => \{ if \(liveCall\.isLive\(\)\) halt\('LIVE_CALL'\); \}\)/u, 'D-5: a call that begins stops it');
+  assert.match(engine, /if \(!capability\.capable\) return \{ kind: 'REFUSED', reasons: capability\.reasons \};/u, 'D-7');
+  assert.match(engine, /native\.thermal\(\) >= REPLAY_EXPORT_STOP_THERMAL\) halt\('THERMAL'\)/u);
+  assert.match(engine, /if \(frame\.reuse && texture !== null\) reused \+= 1;\n\s+else texture = renderer\.draw\(frame\);/u, 'B′0');
+  assert.match(engine, /const current = await ports\.revalidate\(\)\.catch\(\(\) => false\);/u, 'PRIV-02: re-checked before the commit');
+  assert.ok(engine.indexOf('ports.revalidate()') < engine.indexOf('native.commit()'));
+  assert.match(engine, /if \(begun && !committed\) \{ try \{ native\.discard\(\); \}/u, 'PRIV-03 / PRIV-05: nothing uncommitted is kept');
+  assert.doesNotMatch(engine, /console\.|setTimeout|setInterval|Date\.now|performance\.now/u, 'no log, no timer, no wall clock');
+});

@@ -13,12 +13,18 @@
  * carries the same labels the app shows), with the live label's size, colour, weight, opacity, shadow and direction.
  * The typeface is a PO decision (`LabelTypography`); the default keeps the live weights (700 major / 500 ordinary).
  *
+ * S8B-07 CP2-A.2 (the PO's CP-α decisions, 2026-11-28, record §22.8): every Replay label is drawn READ-01 F2 — its colour
+ * lifted 60 % toward white keeping its hue, under a thin dark halo beneath the live glow — in the app and in the video
+ * alike; live COSMOS is not changed. `PLATFORM_CALIBRATED` draws the labels in K1V's faces (`label-typography.ts`) and
+ * falls back to the live weights when the scene carries none. Only the export passes a drift clock of its own
+ * (`driftMs`): the atmosphere is frozen in a genuinely unchanged hold (`export-schedule.ts`).
+ *
  * INTEL-LIVE-01 CP3 (Lane B): a scene MAY carry the calls' attention (`attention`). Then the stage drawn at t is the
  * same Lane A stage with the attention state at t (`attentionAt`) folded over it — the scene's own prepared variant —
  * and the facts name that state. Without it (every Replay whose calls attended to nothing, or whose answer is not bound)
  * the frame and its facts are exactly Lane A's.
  */
-import { Fill, Group, Paragraph, Skia, TextAlign, TextDirection, type SkImage, type SkPaint, type SkParagraph, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
+import { Fill, Group, Paragraph, Skia, TextAlign, TextDirection, type SkImage, type SkPaint, type SkParagraph, type SkTextStyle, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
 import type { ReactElement } from 'react';
 
 import type { NasijCamera } from '../cosmos/core/camera';
@@ -30,6 +36,7 @@ import { depthOfLs, layerAlphaAt, plateMotions, plateOffsetOf, unheldMaskOf } fr
 import type { ReplayAttentionPayload, ReplayAttentionTimeline } from './attention-lane';
 import { cameraAt, type ReplayCameraPlan } from './camera-plan';
 import { attentionAt, type ReplayAttentionState } from './event-track';
+import { replayLabelFontSize, replayLabelScriptRuns, type ReplayLabelFaces } from './label-typography';
 import type { ReplayMomentStage } from './stages';
 import { knowledgeAt, type ReplayCosmosTimeline } from './timeline';
 
@@ -40,6 +47,9 @@ const ARABIC = /[؀-ۿ]/u;
 /** PROPOSED (VG-CP2A): a disclosure fades in over 0.6 s from its own disclosure time, starting visible (never at 0). */
 export const REVEAL_MS = 600;
 const REVEAL_FLOOR = 0.1;
+/** READ-01 F2 (APPROVED 2026-11-28): the share of the way to white the text is lifted (its hue kept), and the halo. */
+export const READ_LIFT = 0.6;
+export const READ_HALO_BLUR = 2.5;
 
 /**
  * The label typeface — a PO decision (guardrail 1, 2026-11-22), so both are drawable for the side-by-side:
@@ -47,8 +57,10 @@ const REVEAL_FLOOR = 0.1;
  *  - ESTEDAD_REGULAR_MEDIUM: the bundled QANDEEL Estedad v8.5 statics, Medium 500 for the major label and Regular 400
  *    for the ordinary one — the distinction kept with the two files already shipped (a SemiBold 600 static would be a
  *    NEW asset, identified in the report and not added).
+ *  - PLATFORM_CALIBRATED (S8B-07 CP2-A.2, K1V, APPROVED 2026-11-28): the platform's label faces at the calibrated weight
+ *    of the live 700 / 500 (`scene.faces`); without faces, exactly SYSTEM_LIVE_WEIGHTS.
  */
-export type LabelTypography = 'SYSTEM_LIVE_WEIGHTS' | 'ESTEDAD_REGULAR_MEDIUM';
+export type LabelTypography = 'SYSTEM_LIVE_WEIGHTS' | 'ESTEDAD_REGULAR_MEDIUM' | 'PLATFORM_CALIBRATED';
 export const ESTEDAD_FAMILY_REGULAR = 'QandeelEstedad-Regular';
 export const ESTEDAD_FAMILY_MEDIUM = 'QandeelEstedad-Medium';
 
@@ -73,6 +85,8 @@ export interface ReplayCosmosScene {
   readonly typography: LabelTypography;
   /** Required for ESTEDAD_REGULAR_MEDIUM; ignored otherwise. */
   readonly fonts: SkTypefaceFontProvider | null;
+  /** PLATFORM_CALIBRATED's faces (absent or null: the live weights); ignored otherwise. */
+  readonly faces?: ReplayLabelFaces | null;
   /** INTEL-LIVE-01 CP3: Lane B (absent: none — the frame is exactly Lane A's). */
   readonly attention?: ReplayFrameAttention;
 }
@@ -131,28 +145,60 @@ function cachedPass(stage: ReplayMomentStage, anchor: NasijCamera, width: number
 }
 
 const paragraphs = new Map<string, SkParagraph>();
-const providers = new WeakMap<SkTypefaceFontProvider, number>();
+const providers = new WeakMap<object, number>();
 let providerSerial = 0;
+const serialOf = (x: object | null): number => {
+  if (x === null) return 0;
+  let id = providers.get(x) ?? 0;
+  if (id === 0) { providerSerial += 1; id = providerSerial; providers.set(x, id); }
+  return id;
+};
+/** The K1V faces a scene's labels are drawn in, or null (the live weights). */
+const facesOf = (scene: ReplayCosmosScene): ReplayLabelFaces | null => (scene.typography === 'PLATFORM_CALIBRATED' ? scene.faces ?? null : null);
+
+/** READ-01 F2's colour: each channel lifted `k` of the way to white, alpha kept (so the hue is kept). */
+export function liftTowardWhite(color: string, k: number): Float32Array {
+  const c = Skia.Color(color);
+  return Float32Array.of(c[0] + (1 - c[0]) * k, c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k, c[3]);
+}
+
 function paragraphOf(label: PlacedLabel, scene: ReplayCosmosScene): SkParagraph {
   const fonts = scene.typography === 'ESTEDAD_REGULAR_MEDIUM' ? scene.fonts : null;
-  let pid = 0;
-  if (fonts !== null) { pid = providers.get(fonts) ?? 0; if (pid === 0) { providerSerial += 1; pid = providerSerial; providers.set(fonts, pid); } }
-  const key = `${scene.typography}|${pid}|${label.text}|${label.size}|${label.color}|${label.major}|${scene.fontScale}`;
+  const faces = facesOf(scene);
+  const key = `${scene.typography}|${serialOf(fonts)}|${serialOf(faces)}|${label.text}|${label.size}|${label.color}|${label.major}|${scene.fontScale}`;
   let p = paragraphs.get(key);
   if (p === undefined) {
     const rtl = ARABIC.test(label.text);
     const style = { textAlign: TextAlign.Center, textDirection: rtl ? TextDirection.RTL : TextDirection.LTR, maxLines: 1, ellipsis: '…' };
-    const builder = fonts === null ? Skia.ParagraphBuilder.Make(style) : Skia.ParagraphBuilder.Make(style, fonts);
+    const provider = faces?.provider ?? fonts;
+    const builder = provider === null ? Skia.ParagraphBuilder.Make(style) : Skia.ParagraphBuilder.Make(style, provider);
     const alpha = label.major ? 1 : 0.95;
-    const color = Skia.Color(label.color); color[3] *= alpha;
+    const color = liftTowardWhite(label.color, READ_LIFT); color[3] *= alpha;
     const shadow = Skia.Color(SHADOW); shadow[3] *= alpha;
-    const face = fonts === null
-      ? { fontStyle: { weight: label.major ? 700 : 500 } }
-      : { fontFamilies: [label.major ? ESTEDAD_FAMILY_MEDIUM : ESTEDAD_FAMILY_REGULAR] };
-    builder.pushStyle({ ...face, color, fontSize: label.size * scene.fontScale, shadows: [{ color: shadow, blurRadius: label.major ? 12 : 7, offset: { x: 0, y: 0 } }] });
-    builder.addText(label.text);
+    const u = faces?.unit ?? 1;
+    const glow = { color: shadow, blurRadius: (label.major ? 12 : 7) * u, offset: { x: 0, y: 0 } };
+    const halo = { color: shadow, blurRadius: READ_HALO_BLUR * u, offset: { x: 0, y: 0 } };
+    const shadows = [halo, halo, glow];
+    if (faces === null) {
+      const face = fonts === null
+        ? { fontStyle: { weight: label.major ? 700 : 500 } }
+        : { fontFamilies: [label.major ? ESTEDAD_FAMILY_MEDIUM : ESTEDAD_FAMILY_REGULAR] };
+      builder.pushStyle({ ...face, color, fontSize: label.size * scene.fontScale, shadows });
+      builder.addText(label.text);
+    } else {
+      // K1V: one run per script, each at its calibrated `wght` (RN Skia's fontVariations, option (a)), sized by the
+      // platform's own text-size rule and laid out in device pixels (drawn at 1 / unit by `labelElements`).
+      const weight = label.major ? faces.major : faces.ordinary;
+      const base: SkTextStyle = { fontFamilies: [...faces.families], fontStyle: { weight: label.major ? 700 : 500 }, color, shadows,
+        fontSize: replayLabelFontSize(label.size, scene.fontScale, faces.platform, faces.density) * u };
+      for (const run of replayLabelScriptRuns(label.text)) {
+        builder.pushStyle({ ...base, fontVariations: [{ axis: 'wght', value: run.arabic ? weight.arabic : weight.latin }, ...(run.arabic ? faces.arabicAxes : faces.latinAxes)] });
+        builder.addText(run.text);
+        builder.pop();
+      }
+    }
     p = builder.build();
-    p.layout(LABEL_WIDTH);
+    p.layout(LABEL_WIDTH * u);
     paragraphs.set(key, p);
   }
   return p;
@@ -171,6 +217,7 @@ function labelElements(key: string, scene: ReplayCosmosScene, stage: ReplayMomen
   const pass = cachedPass(stage, anchor, width, height, scene.fontScale, scene.rtl);
   const s = camera.scale; const depth = depthOfLs(Math.log(s)); const unheld = unheldMaskOf(stage.held);
   const focusX = width / 2; const focusY = height / 2;
+  const unit = facesOf(scene)?.unit ?? 1;
   const out: ReactElement[] = [];
   for (const layout of pass.layouts) {
     const opacity = layerAlphaAt(depth, RUNGS, unheld, layout.rung) * alpha;
@@ -182,7 +229,13 @@ function labelElements(key: string, scene: ReplayCosmosScene, stage: ReplayMomen
     out.push(
       <Group key={`${key}:${layout.rung}`} transform={[{ translateX: width / 2 + tx }, { translateY: height / 2 + ty }, { scale: sc }, { translateX: -width / 2 }, { translateY: -height / 2 }]}
         layer={opacity < 0.999 ? layerPaint(opacity) : undefined}>
-        {layout.labels.map((label) => <Paragraph key={label.id} paragraph={paragraphOf(label, scene)} x={label.left} y={label.top} width={LABEL_WIDTH} />)}
+        {layout.labels.map((label) => (unit === 1
+          ? <Paragraph key={label.id} paragraph={paragraphOf(label, scene)} x={label.left} y={label.top} width={LABEL_WIDTH} />
+          : (
+            <Group key={label.id} transform={[{ translateX: label.left }, { translateY: label.top }, { scale: 1 / unit }]}>
+              <Paragraph paragraph={paragraphOf(label, scene)} x={0} y={0} width={LABEL_WIDTH * unit} />
+            </Group>
+          )))}
       </Group>,
     );
   }
@@ -201,8 +254,10 @@ function rungsOf(key: string, frame: ReplayFrameStage, depth: number, alpha: num
 /**
  * The element tree of frame t, in points, for a `width` × `height` world. `labels: false` draws the world alone (the
  * proof's label-free comparisons). The same call renders in the app's `<Canvas>` and in the export's offscreen root.
+ * `driftMs` is the atmosphere's drift clock: presentation time itself in the app; in the export, the frozen-hold clock
+ * of `export-schedule.ts`, which never runs ahead of presentation time.
  */
-export function replayCosmosFrame(scene: ReplayCosmosScene, images: ReplayFrameImages | null, t: number, width: number, height: number, labels = true): ReactElement {
+export function replayCosmosFrame(scene: ReplayCosmosScene, images: ReplayFrameImages | null, t: number, width: number, height: number, labels = true, driftMs = t): ReactElement {
   const facts = replayFrameFacts(scene, t);
   const { camera, anchor } = facts;
   const base = facts.knowledge === null ? scene.empty : scene.stages.get(facts.knowledge) ?? scene.empty;
@@ -215,7 +270,7 @@ export function replayCosmosFrame(scene: ReplayCosmosScene, images: ReplayFrameI
   const prev = before === null ? null : marked(before);
   if (images === null) return <Fill color={VOID} />;
   const motions = plateMotions(RUNGS);
-  const clock = t / 1000; // the atmosphere's drift clock, in seconds — presentation time, never the wall clock
+  const clock = driftMs / 1000; // the atmosphere's drift clock, in seconds — presentation time, never the wall clock
   const ls = Math.log(camera.scale);
   const depth = depthOfLs(ls);
   const focusX = width / 2; const focusY = height / 2;

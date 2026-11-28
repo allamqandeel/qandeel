@@ -486,7 +486,9 @@ const PLANTED = [
   ['a stage drawn without T-04 context', 'rendererViolations', edit('composite', 'ReplayMomentComposite.tsx', 'context === null || !context.ok || request === null ? null', 'request === null ? null')],
   ['a painter of its own', 'cosmosViolations', add('cosmos', 'painter.ts', 'export const p = (canvas) => canvas.drawAtlas(a, b, c, d);')],
   ['a gesture on the Replay camera', 'cosmosViolations', add('cosmos', 'pan.tsx', "import { Gesture, GestureDetector } from 'react-native-gesture-handler';")],
-  ['a frame reading the wall clock', 'cosmosViolations', edit('cosmos', 'frame.tsx', 'const clock = t / 1000;', 'const clock = Date.now() / 1000;')],
+  // S8B-07 CP2-A.2 CP-β RE-ANCHOR (the PO's CP-α decisions, 2026-11-28, record §22.8: the export's frozen-hold drift): the
+  // drift clock is the frame's `driftMs` input, presentation time `t` by default. Previous plant anchor: 'const clock = t / 1000;'.
+  ['a frame reading the wall clock', 'cosmosViolations', edit('cosmos', 'frame.tsx', 'const clock = driftMs / 1000;', 'const clock = Date.now() / 1000;')],
   ['the live Personal owner in the Replay', 'cosmosViolations', add('cosmos', 'owner.ts', "import { createPersonalCosmosOwner } from '../cosmos/product/owners/personal';")],
   ['a disclosure at its moment, not its availability', 'cosmosViolations', edit('cosmos', 'timeline.ts', 'Math.max(available, m.windowStartMs, m.completeAtMs, previous)', 'Math.max(m.windowStartMs, m.completeAtMs, previous)')],
   // PR #404 RB-1 plants: each must be caught.

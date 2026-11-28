@@ -208,7 +208,7 @@ function ReadyComposite({ controller, version, moments, ordinal, language, inset
         top={top}
         world={(frame) => (context === null || !context.ok || request === null ? null : (
           <ReplayCosmosWorld controller={controller} version={version} moments={moments} sessionId={request.sessionId} ordinal={moment?.ordinal ?? ordinal}
-            playing={playing} windowMs={windowMs} stageClock={stageClock} {...(pacedElapsed === undefined ? {} : { pacedElapsed })} scope={FULL_SCOPE} rtl={language === 'ar'} typography="SYSTEM_LIVE_WEIGHTS"
+            playing={playing} windowMs={windowMs} stageClock={stageClock} {...(pacedElapsed === undefined ? {} : { pacedElapsed })} scope={FULL_SCOPE} rtl={language === 'ar'} typography="PLATFORM_CALIBRATED"
             width={frame.width} height={frame.height} />
         ))}
         timeline={null}

@@ -1,7 +1,7 @@
 export { REPLAY_COSMOS_FPS, ReplayCosmosWorld, useReplayCosmosImages, type ReplayCosmosWorldProps } from './ReplayCosmosWorld';
 export { REPLAY_COSMOS_TEST_ID, ReplayCosmosStage } from './ReplayCosmosStage';
 export { CAMERA_PLAN_VERSION, buildReplayCameraPlan, cameraAt, planFutureViolations, type CameraSegment, type ReplayCameraPlan, type ReplayView, type ShotKind } from './camera-plan';
-export { ESTEDAD_FAMILY_MEDIUM, ESTEDAD_FAMILY_REGULAR, REVEAL_MS, replayCosmosFrame, replayFrameFacts, type LabelTypography, type ReplayCosmosScene, type ReplayFrameAttention, type ReplayFrameFacts, type ReplayFrameImages, type ReplayFrameStage } from './frame';
+export { ESTEDAD_FAMILY_MEDIUM, ESTEDAD_FAMILY_REGULAR, READ_HALO_BLUR, READ_LIFT, REVEAL_MS, liftTowardWhite, replayCosmosFrame, replayFrameFacts, type LabelTypography, type ReplayCosmosScene, type ReplayFrameAttention, type ReplayFrameFacts, type ReplayFrameImages, type ReplayFrameStage } from './frame';
 export { replayMomentScenes, type ReplayMomentScenes } from './history';
 export {
   REPLAY_STAGE_AUDIO_LAG_MS, replayExportAudio, replayPresentationClock, replayStageTime, replayTimelinePosition, replayTimelineTarget, withReplayAvailability,
@@ -21,3 +21,6 @@ export {
   replayAttentionKey, replayAttentionLane, replayAttentionMarks, replayAttentionOf, replayAttentionTrack,
   type ReplayAttentionLaneInput, type ReplayAttentionPayload, type ReplayAttentionTimeline,
 } from './attention-lane';
+export { CLOSING_HOLD_MS, EXPORT_FPS, replayExportFrameCount, replayExportSchedule, replayExportTime, replayFrameStateKey, type ReplayExportFrame } from './export-schedule';
+export { replayLabelFontSize, replayLabelScriptRuns, type ReplayLabelAxis, type ReplayLabelFaces, type ReplayLabelWeight } from './label-typography';
+export { ReplayLabelWarmup, settledReplayLabelFaces, useReplayLabelFaces } from './ReplayLabelCalibrator';

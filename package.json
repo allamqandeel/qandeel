@@ -5,6 +5,7 @@
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "preflight": "node scripts/preflight.mjs",
+    "postinstall": "node apps/mobile/scripts/apply-native-patches.mjs",
     "build:api": "npm run build --workspace @qandeel/api",
     "start:api": "npm run start:dev --workspace @qandeel/api",
     "test:api": "npm run test --workspace @qandeel/api",
@@ -395,6 +396,7 @@
     "test:s8b-07-cp1b-first-audio-isolation-contract": "node --test tests/s8b-07-cp1b-first-audio-isolation-contract.test.mjs",
     "test:s8b-07-cp1b-mobile-playback-contract": "node --test tests/s8b-07-cp1b-mobile-playback-contract.test.mjs",
     "test:s8b-07-cp2a1-continuous-replay-contract": "node --test tests/s8b-07-cp2a1-continuous-replay-contract.test.mjs",
+    "test:s8b-07-cp2a2-continuous-video-contract": "node --test tests/s8b-07-cp2a2-continuous-video-contract.test.mjs",
     "test:s8b-06-cp3-call-ui-contract": "node --test tests/s8b-06-cp3-call-ui-contract.test.mjs",
     "verify:ci-01:intelligence-reality:local": "node scripts/ci-01/local-db.mjs run-baseline",
     "test:forward-safety-contract": "node --test tests/forward-safety-contract.test.mjs",

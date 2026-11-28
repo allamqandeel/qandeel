@@ -1,0 +1,56 @@
+name: S8B-07 Replay export native tests
+# S8B-07 CP2-A.2 CP-β.2 — the Replay video export module's own JUnit tests, on every change to the module or this
+# workflow. VALIDATION ONLY: no credential, no provider, no network service, nothing paid.
+#
+#   kotlin-unit   the Android module's JUnit tests (`:qandeel-replay-export:testDebugUnitTest`) in the generated project:
+#                 the export folder (swept, bounded to itself), the AAC encoder delay (read, never guessed), the
+#                 capability gate (D-7) and faststart.
+#
+# A GitHub runner has no hardware H.264 encoder and no GPU: the encode itself is NOT DEVICE-VERIFIED here (CP-γ, HONOR).
+# Nothing here retries.
+on:
+  pull_request:
+    paths:
+      - 'apps/mobile/modules/qandeel-replay-export/**'
+      - '.github/workflows/s8b-07-replay-export-native-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/modules/qandeel-replay-export/**'
+      - '.github/workflows/s8b-07-replay-export-native-tests.yml'
+  workflow_dispatch:
+concurrency:
+  group: s8b-07-replay-export-native-tests-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CI: 1
+  EXPO_NO_TELEMETRY: 1
+jobs:
+  kotlin-unit:
+    name: Replay export module JUnit (Kotlin)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - {name: Checkout, uses: actions/checkout@v4}
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm}
+      - name: Setup Temurin JDK 17
+        uses: actions/setup-java@v6
+        with: {distribution: temurin, java-version: '17'}
+      - {name: Install dependencies from the root lockfile, run: npm ci}
+      - {name: Generate the Android project (CNG), run: npm run prebuild:android --workspace @qandeel/mobile}
+      - name: Run the module's JUnit tests
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :qandeel-replay-export:testDebugUnitTest --no-daemon
+      - name: Upload the JUnit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s8b-07-replay-export-kotlin-unit-reports
+          path: apps/mobile/modules/qandeel-replay-export/android/build/reports/tests/
+          if-no-files-found: warn

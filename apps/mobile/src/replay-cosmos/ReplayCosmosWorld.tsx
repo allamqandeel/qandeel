@@ -55,6 +55,7 @@ import type { LabelTypography, ReplayCosmosScene, ReplayFrameAttention, ReplayFr
 import { replayMomentScenes } from './history';
 import { REPLAY_STAGE_AUDIO_LAG_MS, replayPresentationClock, replayStageTime, type ReplayPresentationClock, type ReplayStageClock, type ReplayStageTime } from './presentation-clock';
 import { ReplayCosmosStage } from './ReplayCosmosStage';
+import { useReplayLabelFaces } from './ReplayLabelCalibrator';
 import { emptyReplayStage, replayAttentionStage, type ReplayMomentStage } from './stages';
 import { replayStageTimeline } from './stage-timeline';
 import { UNRECORDED_AVAILABILITY, type ReplayCosmosMomentInput, type ReplayScope } from './timeline';
@@ -176,13 +177,16 @@ export function ReplayCosmosWorld(props: ReplayCosmosWorldProps) {
   const attention = useAttentionStages(attentionTimeline, rtl);
   const prepared = usePrepared(stages);
   const images = useReplayCosmosImages();
+  // S8B-07 CP2-A.2 K1V: the label faces prepared ahead (ReplayLabelWarmup), read once when the Replay opens and kept
+  // for its life — the first frame never waits for them and the typeface never switches while shown.
+  const faces = useReplayLabelFaces(typography === 'PLATFORM_CALIBRATED');
   const scene = useMemo((): ReplayCosmosScene | null => {
     if (timeline === null || stages === null || prepared === null) return null;
     return {
       timeline, plan: buildReplayCameraPlan(timeline, stages, { width, height }), stages: prepared.byOrdinal, empty: prepared.empty,
-      rtl, fontScale: PixelRatio.getFontScale(), typography, fonts: null, ...(attention === null ? {} : { attention }),
+      rtl, fontScale: PixelRatio.getFontScale(), typography, fonts: null, faces, ...(attention === null ? {} : { attention }),
     };
-  }, [timeline, stages, prepared, width, height, rtl, typography, attention]);
+  }, [timeline, stages, prepared, width, height, rtl, typography, faces, attention]);
 
   const startMs = timeline?.startMs ?? 0;
   const durationMs = timeline?.durationMs ?? 0;

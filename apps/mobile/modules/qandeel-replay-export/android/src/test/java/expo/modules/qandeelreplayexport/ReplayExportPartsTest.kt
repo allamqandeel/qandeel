@@ -1,0 +1,130 @@
+package expo.modules.qandeelreplayexport
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.file.Files
+
+/**
+ * S8B-07 CP2-A.2 CP-β.2 — the export's pure parts: the intermediates folder (swept, bounded to itself), the AAC encoder
+ * delay (read, never guessed), the capability gate (D-7) and faststart (moov first, every chunk offset shifted).
+ */
+class ReplayExportPartsTest {
+  private fun tmp(): File = Files.createTempDirectory("qandeel-replay-export-test").toFile()
+
+  @Test fun `the sweep empties the export folder, nested files included, and keeps the folder`() {
+    val root = tmp()
+    try {
+      val d = ReplayExportFiles.dir(root).also { it.mkdirs() }
+      File(d, "a.mp4.partial").writeText("x"); File(d, "a.mp4.ready").writeText("x"); File(d, "audio.m4a").writeText("x")
+      File(d, "nested").mkdirs(); File(d, "nested/b").writeText("x")
+      assertEquals(4, ReplayExportFiles.sweep(root))
+      assertTrue(d.isDirectory)
+      assertEquals(0, d.listFiles()!!.size)
+      assertEquals(0, ReplayExportFiles.sweep(root))
+      File(root, "other").writeText("kept")
+      ReplayExportFiles.sweep(root)
+      assertTrue("nothing outside the export folder is touched", File(root, "other").isFile)
+    } finally { root.deleteRecursively() }
+  }
+
+  @Test fun `an export id is a token, never a path, and an input must sit directly in the export folder`() {
+    val root = tmp()
+    try {
+      assertEquals(File(ReplayExportFiles.dir(root), "abc-1.mp4"), ReplayExportFiles.output(root, "abc-1"))
+      for (bad in listOf("", "../x", "a/b", "a.b", "x".repeat(65))) {
+        try { ReplayExportFiles.output(root, bad); fail("accepted $bad") } catch (e: IllegalArgumentException) {}
+      }
+      val d = ReplayExportFiles.dir(root).also { it.mkdirs() }
+      val audio = File(d, "audio.m4a").also { it.writeText("x") }
+      assertEquals(audio.canonicalFile, ReplayExportFiles.inside(root, audio.path))
+      val outside = File(root, "secret.m4a").also { it.writeText("x") }
+      for (p in listOf(outside.path, File(d, "../secret.m4a").path, File(d, "missing.m4a").path, d.path)) {
+        try { ReplayExportFiles.inside(root, p); fail("read $p") } catch (e: IllegalArgumentException) {}
+      }
+    } finally { root.deleteRecursively() }
+  }
+
+  @Test fun `the AAC encoder delay is read from the file, never guessed, and priming units are dropped`() {
+    try { AacPriming.delayOf(null, 48_000); fail("a missing delay was guessed") } catch (e: IllegalStateException) {}
+    try { AacPriming.delayOf(48_000, 48_000); fail("an implausible delay was accepted") } catch (e: IllegalArgumentException) {}
+    assertEquals(1024, AacPriming.delayOf(1024, 48_000))
+    // 1024 samples at 48 kHz = 21 333 us: the first unit is wholly priming, the second starts at 0.
+    assertNull(AacPriming.retimedUs(0, 1024, 48_000))
+    assertEquals(0L, AacPriming.retimedUs(21_333, 1024, 48_000))
+    assertEquals(1_000_000L - 21_333, AacPriming.retimedUs(1_000_000, 1024, 48_000))
+    assertEquals(500_000L, AacPriming.retimedUs(500_000, 0, 24_000))
+  }
+
+  private val capable = ExportCapability.Facts("c2.qti.avc.encoder", true, true, true, false, 2L shl 30, 0, 8L shl 30)
+
+  @Test fun `the capability gate names every reason, and stops a running export at SEVERE heat`() {
+    assertEquals(emptyList<String>(), ExportCapability.reasons(capable, 300_000))
+    assertEquals(listOf("NO_HARDWARE_ENCODER"), ExportCapability.reasons(capable.copy(hardwareEncoder = null, mainProfileLevel4 = false), 300_000))
+    assertEquals(listOf("NO_MAIN_PROFILE_LEVEL_4", "NO_SURFACE_INPUT", "SIZE_NOT_SUPPORTED"),
+      ExportCapability.reasons(capable.copy(mainProfileLevel4 = false, surfaceInput = false, sizeSupported = false), 300_000))
+    assertEquals(listOf("LOW_MEMORY"), ExportCapability.reasons(capable.copy(lowMemory = true), 300_000))
+    assertEquals(listOf("LOW_MEMORY"), ExportCapability.reasons(capable.copy(availableMemory = ExportCapability.MIN_AVAILABLE_MEMORY - 1), 300_000))
+    assertEquals(emptyList<String>(), ExportCapability.reasons(capable.copy(thermalStatus = 1), 300_000))
+    assertEquals(listOf("THERMAL"), ExportCapability.reasons(capable.copy(thermalStatus = 2), 300_000))
+    // No duration cap: a longer Replay needs more room, never a refusal of its own.
+    val hour = 3_600_000L
+    assertEquals(emptyList<String>(), ExportCapability.reasons(capable.copy(freeBytes = ExportCapability.storageNeeded(hour)), hour))
+    assertEquals(listOf("LOW_STORAGE"), ExportCapability.reasons(capable.copy(freeBytes = ExportCapability.storageNeeded(hour) - 1), hour))
+    assertFalse(ExportCapability.mustStop(2))
+    assertTrue(ExportCapability.mustStop(3))
+  }
+
+  private fun box(type: String, body: ByteArray): ByteArray {
+    val b = ByteBuffer.allocate(8 + body.size); b.putInt(8 + body.size); b.put(type.toByteArray(Charsets.US_ASCII)); b.put(body); return b.array()
+  }
+  private fun cat(vararg parts: ByteArray): ByteArray = ByteArrayOutputStream().also { o -> parts.forEach { o.write(it) } }.toByteArray()
+  private fun stco(offsets: IntArray): ByteArray {
+    val b = ByteBuffer.allocate(8 + 4 * offsets.size); b.putInt(0); b.putInt(offsets.size); offsets.forEach { b.putInt(it) }; return box("stco", b.array())
+  }
+
+  @Test fun `faststart moves moov before mdat and shifts every chunk offset by moov's size`() {
+    val root = tmp()
+    try {
+      val ftyp = box("ftyp", "isom\u0000\u0000\u0002\u0000".toByteArray(Charsets.US_ASCII))
+      val payload = ByteArray(100) { it.toByte() }
+      val mdat = box("mdat", payload)
+      val first = ftyp.size + 8 // the first sample's offset, as MediaMuxer writes it
+      val moov = box("moov", box("trak", box("mdia", box("minf", box("stbl", stco(intArrayOf(first, first + 40)))))))
+      val src = File(root, "a.partial").also { it.writeBytes(cat(ftyp, mdat, moov)) }
+      val dst = File(root, "a.ready")
+      assertEquals(2, Faststart.apply(src, dst))
+      assertFalse(src.exists())
+      val out = dst.readBytes()
+      assertEquals("ftyp", String(out, 4, 4, Charsets.US_ASCII))
+      assertEquals("moov", String(out, ftyp.size + 4, 4, Charsets.US_ASCII))
+      val mdatAt = ftyp.size + moov.size
+      assertEquals("mdat", String(out, mdatAt + 4, 4, Charsets.US_ASCII))
+      assertArrayEquals(payload, out.copyOfRange(mdatAt + 8, mdatAt + 8 + payload.size))
+      // The patched offsets point at the same sample bytes in the new file.
+      val o = ByteBuffer.wrap(out)
+      val stcoAt = ftyp.size + 8 * 5 + 8 // moov, trak, mdia, minf, stbl headers, then stco's own header
+      assertEquals(first + moov.size, o.getInt(stcoAt + 8))
+      assertEquals(first + 40 + moov.size, o.getInt(stcoAt + 12))
+      assertEquals(payload[0], out[o.getInt(stcoAt + 8)])
+      assertEquals(payload[40], out[o.getInt(stcoAt + 12)])
+    } finally { root.deleteRecursively() }
+  }
+
+  @Test fun `faststart refuses a damaged file`() {
+    val root = tmp()
+    try {
+      val src = File(root, "a.partial").also { it.writeBytes(cat(box("ftyp", ByteArray(8)), byteArrayOf(0, 0, 0, 99, 'm'.code.toByte(), 'd'.code.toByte(), 'a'.code.toByte(), 't'.code.toByte()))) }
+      try { Faststart.apply(src, File(root, "a.ready")); fail("a damaged file was accepted") } catch (e: IllegalStateException) {}
+      val noMoov = File(root, "b.partial").also { it.writeBytes(cat(box("ftyp", ByteArray(8)), box("mdat", ByteArray(4)))) }
+      try { Faststart.apply(noMoov, File(root, "b.ready")); fail("a file without moov was accepted") } catch (e: IllegalStateException) {}
+    } finally { root.deleteRecursively() }
+  }
+}
