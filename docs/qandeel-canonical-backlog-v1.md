@@ -315,6 +315,7 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-CI-05` | Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database | `UNASSIGNED` | `LOW` | `OPEN — UNASSIGNED` |
 | `QAN-BL-INTEL-07` | Semantic Understanding & Knowledge Formation Review: Topics Are Lost or Fragmented, and an Earlier Unanswered Turn Is Merged Into the Current Intent (H-3, O-2) — CRITICAL, Mandatory Release Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review (PROPOSED)` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-10` | Live-Call Spoken Reply Capacity: Vertex TTS Answers 429 Under Load and a Failed Reply Is Silent (F-01 Not Installed) (H-TTS) — Mandatory Release-Readiness Blocker | `UNASSIGNED` | `HIGH` | `OPEN — UNASSIGNED` |
+| `QAN-BL-MOB-06` | Replay Stage Residual Stalls: 0 – 2 Stage Stalls of 66.6 – 99.9 ms per Playthrough on HONOR During Audio Playback (H-6, Cause Not Established) | `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | `MEDIUM` | `DEFERRED — OWNED` |
 
 ---
 
@@ -4309,6 +4310,42 @@ Admitted at the Product Owner's explicit direction (2026-11-27). Nothing here au
 
 Admitted at the Product Owner's explicit direction (2026-11-27). Nothing here authorizes implementation (BG-07).
 
+### `QAN-BL-MOB-06` — Replay Stage Residual Stalls: 0 – 2 Stage Stalls of 66.6 – 99.9 ms per Playthrough on HONOR During Audio Playback (H-6, Cause Not Established)
+
+- **Title / Finding:** on HONOR ALI-NX1 (the CP2-A.1 corrected build `5417d12f`), the Replay's COSMOS stage layer shows
+  0 – 2 stalls over 50 ms per playthrough, of 66.6 – 99.9 ms, outside the intentional closing display. Without Lane B:
+  99.9 ms at 2.03 s and 66.6 ms at 3.83 s; 66.6 ms at 2.10 s and 66.6 ms at 12.06 s. With Lane B: 66.6 ms at 16.52 s; none.
+  The H-6 budget is "no stall over 50 ms, no freeze over 100 ms"; the stall part is **NOT MET**. The rest is met: 58.0 –
+  58.4 fps, p95 16.7 ms, and no freeze over 100 ms outside §19.2's 300 ms closing display, which is intentional.
+- **Source:** [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §21.10 (round 1: 2 – 8 stalls during
+  audio playback, none in written-only playback), §21.12 and §21.13 (the final measurement). The evidence is kept outside
+  the repository in `QANDEEL_REPORTS/S8B-07/CP2-A.1/honor/run/` (`h6-*.stage.intervals`, `h6-*.summary`).
+- **Why not current work:** the Product Owner's "PO DISPOSITION — H-6 RESIDUAL PERFORMANCE FINDING" (2026-11-28) accepts it
+  as a bounded, documented exception for CP2-A.1's closure. The basis is the physical HONOR acceptance, the stable viewport,
+  no trembling seen, the measured rate and p95, and zero unintended freezes. It must not block CP2-A.1's closure or
+  CP2-A.2. It is not an infrastructure failure, and the budget is not met.
+- **Owner task:** `S8B-07 — Original Audio Replay, Media Rendering & Distribution`, at the Product Owner's direction ("an owned, deferred performance finding to be investigated
+  before production release").
+- **Severity:** `MEDIUM` — a measured frame-budget miss with no defect the Product Owner saw. No user can reach it today:
+  the Replay is not released.
+- **Reopen condition:** before any production release of the Replay; any task that changes the Replay stage, the
+  audio engine or the player's audio start; a report of visible trembling or a pause during Replay playback.
+- **Required future properties:**
+  - the cause is found;
+  - the stalls near 2.0 – 2.1 s and 3.8 s fall close to the audio player's creation and start, a coincidence in time
+    that is not yet a proof;
+  - the H-6 budget is met, or the Product Owner disposes it again;
+  - proven on HONOR on the same stage-layer measurement;
+  - the thresholds are preserved, and this exception never weakens them;
+  - the 300 ms closing display (§19.2) is unchanged.
+- **Anti-duplication:** checked against all 116 earlier IDs and every tombstone. `QAN-BL-VIS-01` is density and LOD,
+  `QAN-BL-VIS-02` the Replay renderer, `QAN-BL-MOB-04` / `QAN-BL-MOB-05` closed Android defects. No item held the Replay
+  stage's frame budget.
+- **Status:** `DEFERRED — OWNED`
+
+Admitted by `S8B-07` CP2-A.1 (2026-11-28, Draft PR #418) under BG-06 / BG-08, at the Product Owner's explicit
+disposition. Nothing here authorizes implementation (BG-07).
+
 ## 6. Tombstones
 
 ### `QAN-BL-INTEL-01` — Personal Evidence Invalidation → Derived Understanding Re-evaluation (PG-02)
@@ -5184,16 +5221,16 @@ Tombstoned by `S8B-07` CP1-B under the Product Owner's order of 2026-11-08 (BG-0
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 55 |
+| `DEFERRED — OWNED` | 56 |
 | `VALIDATION — OPEN` | 5 |
 | `OPEN — UNASSIGNED` | 19 |
 | `CLOSED — TOMBSTONE` | 37 |
-| **Total** | **116** |
+| **Total** | **117** |
 
 | Severity | Count |
 | --- | ---: |
 | `HIGH` | 66 |
-| `MEDIUM` | 46 |
+| `MEDIUM` | 47 |
 | `LOW` | 4 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
@@ -6937,16 +6974,19 @@ not merged; effective from its merge).**
   locators are updated in the same change.
 - **The iOS Replay gate's first run (46007215812):** the failures belong to the proof harness and are corrected without
   weakening any criterion (record §21.9). They are inside CP2-A.1's own scope, not items.
-- **Final closure validation (2026-11-28, record §21.13):** reconciled again, and still no item admitted (BG-06 / BG-08).
-  What stays open is inside S8B-07's own scope, in the record:
-  - the H-6 stalls over 50 ms (NOT MET, cause not established), for the Product Owner's disposition;
+- **Final closure validation (2026-11-28, record §21.13):** reconciled again (BG-08).
+  - **One item admitted (BG-06), at the Product Owner's "PO DISPOSITION — H-6 RESIDUAL PERFORMANCE FINDING":**
+    `QAN-BL-MOB-06`, the Replay stage's residual stalls (H-6, NOT MET, cause not established). It is `DEFERRED — OWNED`
+    by S8B-07, to be investigated before production release. It is a bounded exception for CP2-A.1's closure, not a
+    PASS and not infrastructure, and it blocks neither CP2-A.1's closure nor CP2-A.2.
+  - What else stays open is inside S8B-07's own scope, in the record:
   - the native audio on iOS, NOT TESTED (the limited exception);
   - the closing-display requirement, carried into CP2-A.2.
   The items read above are unchanged: `QAN-BL-INTEL-06` `VALIDATION — OPEN`; `QAN-BL-INTEL-07` and `QAN-BL-VOICE-10`
   mandatory release blockers; HONOR-CORR-01 suspended. BG-09: S8B-07 is not closed, and CP2-A.1 is READY FOR THE PO'S
   MERGE DECISION, not merged.
-- **Index after S8B-07 CP2-A.1: 116 items, unchanged by CP2-A.1 (it adds and removes none); 55 / 5 / 19 / 37 by status,
-  66 / 46 / 4 by severity.**
+- **Index after S8B-07 CP2-A.1: 117 items (CP2-A.1 adds `QAN-BL-MOB-06` and removes none); 56 / 5 / 19 / 37 by status,
+  66 / 47 / 4 by severity.** PR #417 still holds the 116 items it carries; this PR adds one to them.
 
 ## 8. What is deliberately not in this backlog
 

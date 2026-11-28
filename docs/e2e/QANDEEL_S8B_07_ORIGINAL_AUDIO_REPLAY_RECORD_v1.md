@@ -2834,7 +2834,7 @@ budgets unchanged):
 | H-6 freezes over 100 ms | **MET** outside the closing allowance | 0 in every run. The only interval over 100 ms is §19.2's closing display, one per run, 266.4 – 299.7 ms |
 | H-6 stalls over 50 ms | **NOT MET** | see the finding below |
 
-**The remaining technical finding — H-6 stalls over 50 ms (NOT MET; it awaits the Product Owner's disposition):**
+**The remaining technical finding — H-6 stalls over 50 ms (NOT MET; disposed by the Product Owner on 2026-11-28 as a bounded exception, `QAN-BL-MOB-06`):**
 - The budget is "no stall over 50 ms, no freeze over 100 ms" (§21.10). It is unchanged.
 - Stalls over 50 ms on the stage layer, outside the closing allowance (times from the first sampled frame):
 
@@ -2851,8 +2851,14 @@ budgets unchanged):
   start. That is a coincidence in time, not a proof.
 - The Product Owner saw no trembling. That acceptance is recorded as the user-experience result, and it is **not** a PASS
   of this budget.
-- What would settle it: the Product Owner's disposition. Either accept it as a known finding of CP2-A.1, or carry it, by
-  name, into a later S8B-07 checkpoint with its cause to be found. Nothing is changed here, and no budget is changed.
+- **The Product Owner's disposition ("PO DISPOSITION — H-6 RESIDUAL PERFORMANCE FINDING", 2026-11-28):**
+  - accepted as a bounded, documented exception for CP2-A.1's closure;
+  - the basis: the physical HONOR acceptance, the stable viewport, no trembling seen, 58 – 58.4 fps, p95 16.7 ms, zero
+    unintended freezes over 100 ms, and only 0 – 2 stalls of 66.6 – 99.9 ms per playthrough;
+  - not an infrastructure failure, and the budget is **not** met. The cause stays unestablished;
+  - admitted as `QAN-BL-MOB-06` (`DEFERRED — OWNED` by S8B-07), to be investigated before production release;
+  - the thresholds are preserved and not weakened. The 300 ms closing display stays accepted and unchanged;
+  - it blocks neither CP2-A.1's closure nor CP2-A.2. No product correction, HONOR session or CI cycle follows from it.
 - The app's UI layer is not the stage. It redraws only when something changes (the timeline's 100 ms line), so its counts
   (24 – 25 fps) are not frame drops. It is not a finding.
 
@@ -2890,7 +2896,7 @@ Replay player is a protected surface.
 | Cell | Result | Classification |
 |---|---|---|
 | iPhone 17 en | cancelled: the job reached its 2 h limit (annotation: macOS arm64 capacity); no case log | infra; NOT TESTED |
-| iPhone 17 ar | one FAIL, `X:testLayoutAtTheReadersTextSize`: "qandeel-shared-band did not appear within 60 s", with the Shared World's title and Overview on screen; every other row PASS (30) | **cause not established; intermittent, not shown to be a product defect.** No file under `cosmos/` or `shared-world/` changed against `main`. The changed Replay files are in the app's module graph through the `integration` barrel, but none is mounted on the Shared World screen: `ReplayPlayer` is mounted only in the Personal world (`DepthComposition.tsx`) and draws nothing without an open Replay. The same test PASSED on the same head on the small iPhone (its Shared band measured), and in Arabic on `5858171f` (31 / 31); this failure text appears in no earlier World gate run of this PR or of INTEL-LIVE-01 / `main` read here |
+| iPhone 17 ar | one FAIL, `X:testLayoutAtTheReadersTextSize`: "qandeel-shared-band did not appear within 60 s", with the Shared World's title and Overview on screen; every other row PASS (30) | **cause not established (UNRESOLVED, intermittent); not shown to be a product defect.** The failure screenshot (`layout-gate-shared`) shows the Shared World list with the labelled fixture world listed: XCUITest synthesized its tap on that row (`qandeel-shared-world-54010001-…`, at 140.36 s, 4.4 s after the app returned to the foreground from the seed link), and the list stayed for the 60 s wait. In the same run the same tap on the same row opened the world in three other tests, all PASS. No file under `cosmos/` or `shared-world/` changed against `main`. The changed Replay files are in the app's module graph through the `integration` barrel, but none is mounted on the Shared World screen: `ReplayPlayer` is mounted only in the Personal world (`DepthComposition.tsx`) and draws nothing without an open Replay. The same test PASSED on the same head on the small iPhone (its Shared band measured), and in Arabic on `5858171f` (31 / 31); this failure text appears in no earlier World gate run of this PR or of INTEL-LIVE-01 / `main` read here |
 | small iPhone | X-PAN-ZOOMED FAIL (expected 0, −60; median 0, −34; worst pair 26 pt) | **pre-existing, not caused by this PR; equivalence of other evidence NOT established.** The same assertion failed the same way (0, −35) on `8b2e171d`, `ecf5ea08` and `78be6ebe`, before RB-2 (CI-SPEED-01), and passed at 0, −44 on `eda0482f` of this PR: a borderline measurement. No COSMOS file changed. The native `testPersonalPinchStepsInAndThePanStillMovesTheWorld` and X-PAN-AFTER-PINCH passed in the same cell; they show the pan works, not the exact 60 pt displacement. COSMOS is not reopened |
 
 - Evidence reused under the impact rule: round 3 on `5858171f`. Arabic 31 / 31; English 2 NOT TESTED; the small iPhone 7
@@ -2907,7 +2913,7 @@ Replay player is a protected surface.
 
 **State:**
 - CP2-A.1 is **DELIVERED, its final validation done, and READY FOR THE PO'S MERGE DECISION**. It is not merged.
-- It is not called CLOSED here. The H-6 stall finding awaits the Product Owner's disposition, and the CI on the
-  consolidated head is read after the push.
+- It is not called CLOSED here. The H-6 stall finding is disposed (`QAN-BL-MOB-06`). The CI on the consolidated head
+  (`07c32aa8`) is read once after the push and classified under the Product Owner's exception policy of 2026-11-28.
 - CP2-A.2 does not start before CP2-A.1 is formally closed.
 - Merge only on «ادمج».
