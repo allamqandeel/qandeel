@@ -2982,7 +2982,7 @@ Replay player is a protected surface.
   CP2-A.2 carries the closing-display requirement. Its contract reconciliation is delivered for the PO's review, and its
   execution is not authorized. CP2-B, the distribution, follows.
 
-## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α visual decisions made (§22.8); G-text PASS on Android and the moving preview delivered (§22.9); CP-β CONDITIONALLY AUTHORIZED, after the PO's final Visual Gate confirmation; CP-γ NOT AUTHORIZED)
+## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α visual decisions made (§22.8); G-text PASS on Android and the moving preview delivered (§22.9); CP-α CLOSED and CP-β AUTHORIZED 2026-11-28; CP-β.1 and CP-β.2 DELIVERED for the PO's review (§22.10); CP-γ NOT AUTHORIZED)
 
 CP2-A.2 covers:
 - **R-4:** the original user and QANDEEL audio;
@@ -3456,3 +3456,161 @@ The five-minute feasibility videos were not repeated (D-11).
 *State.* G-text PASSES on Android (HONOR). Under §22.8, **CP-β starts only after the PO's final Visual Gate confirmation**
 on these clips. Nothing was pushed, merged or deployed. Every release blocker, deferred finding (`QAN-BL-MOB-06`) and
 exception is unchanged.
+
+### 22.10 CP-β — AUTHORIZED 2026-11-28; CP-β.1 (label typography, export schedule) and CP-β.2 (the Android encoder module and the export engine) DELIVERED for the PO's review; the off-thread renderer, CP-β.3 and CP-β.4 open
+
+*The Product Owner's acceptance (2026-11-28, binding):*
+- **CP-α is CLOSED.** The three moving previews and the final Visual Gate are accepted, together with:
+  - K1V and the isolated `fontVariations` correction;
+  - G-text 11 / 11 on HONOR, with the criteria unchanged.
+- **Already confirmed:** READ-01 F2, the camera motion, the frozen drift with B′0 reuse in genuine holds, and the two-second closing hold.
+- **iOS typography validation stays mandatory.** NOT TESTED is not PASS.
+- **CP-β is authorized** within this task, its branch and its single PR:
+  - it reuses the recovered on-device implementation and the completed feasibility proofs, without repeating them;
+  - the video is generated on the user's phone, by its GPU and hardware encoder, preserving visual quality, original-audio fidelity, privacy, historical causality and the absolute priority of Live Voice;
+  - the typography patch is integrated reproducibly, with regression protection, and live COSMOS is unchanged;
+  - the CP2-A.1 experience, every release blocker, deferred finding and scoped exception, and the five local documentation commits are carried forward.
+- **Out of scope:** CP2-B, semantic-understanding corrections, TTS corrections and hosted deployment.
+- **Stop** at the next review checkpoint. No merge or production deployment without the PO's explicit authorization.
+
+*The Product Owner's clarification (2026-11-28, binding):*
+- **The internal split is accepted.** CP-β.1, β.2 and β.3 stay within this task, its approved contract, branch and single PR, with no standalone tasks, contract cycles or CI cycles between them.
+- **The accepted in-app Replay opening speed is protected:** cold 87 – 105 ms, warm 47 ms. A typography fallback timeout must not delay the first visible frame.
+- **Typography calibration is cached or prepared ahead,** with no visible font switch and no layout jump.
+- **Cold and warm opening are measured** in the consolidated device validation (CP-γ). HONOR tests are consolidated wherever practical.
+
+The internal steps:
+- **CP-β.1:** the Replay label typography and the export frame schedule;
+- **CP-β.2:** the Android encoder module, the export engine, and the off-thread renderer with its parity gate;
+- **CP-β.3:** the server's video-grade audio (`0206`);
+- **CP-β.4:** the iOS writer.
+
+*CP-β.1, what ships (mobile only).*
+- **Option (a), reproducibly.**
+  - The 38-line patch is now in the repository: `apps/mobile/patches/react-native-skia-2.7.0-fontVariations.patch`.
+  - The root `postinstall` applies it at every install (`apps/mobile/scripts/apply-native-patches.mjs`). The applier is pinned and fail-closed:
+    - the installed version must be the patch's (2.7.0), or the install FAILS, so an upgrade must re-decide the patch;
+    - an original file (SHA-256 `11b96f43…`) is patched by exact context and must reach `7cee09e9…`, byte-identical to the CP-α proof builds;
+    - an already patched file is left as it is;
+    - any other content FAILS and is left untouched;
+    - an install without the package is skipped.
+  - Both files sit under `apps/mobile/`, so the change-aware gate classifies them as native impact and the native build fingerprint includes them. Android and iOS compile the same patched header.
+- **K1V in production** (`replay-cosmos/label-typography.ts`, `ReplayLabelCalibrator.tsx`). It is the CP-α method, unchanged:
+  - the faces come from fonts.xml;
+  - `wght` is calibrated by bisection against hidden RN `<Text>` references at 700 / 500, per script;
+  - text sizes follow RN Android's rule, and labels are laid out in device pixels.
+- **Prepared ahead, never awaited** (the PO's clarification).
+  - **No timeout.** The first CP-β.1 draft had the Replay wait up to 1.5 s for the calibration; it was removed before delivery.
+  - **The warm-up.** `ReplayLabelWarmup` is mounted with the always-present Replay player while no Replay is open. It calibrates once the JS thread is idle (`requestIdleCallback`, never a timer). Its reference texts are hidden: opacity 0, no touches, hidden from accessibility.
+  - **The result is held for the app's life,** per density and font scale.
+  - **Opening a Replay.** A Replay reads what is settled **when it opens** and keeps it for its whole life:
+    - its first frame waits for nothing new;
+    - its typeface never switches while it is shown;
+    - a Replay opened before the warm-up settles draws the live weights (+ F2) to its end.
+- **Safe failure.** Any failure settles on the live system weights exactly as before, never on a guessed weight. Failures include:
+  - no fonts.xml family, or a face that does not load;
+  - a face that does not respond to `wght`;
+  - a reference outside the face's range.
+- **iOS** draws the live weights (+ F2) until its own validation (below).
+- **READ-01 F2 in the frame** (`frame.tsx`). Every Replay label's colour is lifted 60 % toward white, keeping its hue, under two 2.5-pt dark halos beneath the live glow. This holds in the app and in the video alike. The new label typography `PLATFORM_CALIBRATED` draws K1V's per-script runs; without faces it is exactly the live-weights path.
+- **The in-app Replay.**
+  - `ReplayMomentComposite` asks for `PLATFORM_CALIBRATED`.
+  - The in-app closing policy and the drift clock are unchanged: the app passes no drift clock of its own.
+- **The export's frame schedule** (`replay-cosmos/export-schedule.ts`). It is pure and draws nothing:
+  - every content frame lies on the 30 fps grid, followed by the two-second closing hold at `durationMs + j / 30 s`, so the closing knowledge is held and never shown early;
+  - B′0: a frame whose complete state equals the previous one's resubmits the previous texture;
+  - the drift clock advances one frame per drawn frame only, never ahead of presentation time;
+  - the frame function gains the matching `driftMs` input, which defaults to `t`.
+- **Live COSMOS is untouched.** No file under `src/cosmos/` changed, and only the Replay frame and its calibrator use `fontVariations`. The contract checks both.
+
+*CP-β.2, what ships (no product entry; production stays fail-closed under §22.4 until `QAN-BL-PRIV-06` closes).*
+- **The native module `apps/mobile/modules/qandeel-replay-export` (Android).** It derives from the V-A / V-B proof encoder (§22.2), production-shaped (`ReplayVideoEncoder.kt`).
+  - **Encoder:**
+    - the phone's **hardware** H.264 encoder only; a software fallback is refused;
+    - before Android 10 the platform cannot say which codec is hardware, so no export is offered there (fail-closed, never a name-based guess);
+    - Surface input, **VBR** under a ceiling, **Main@4.0** (WP0 §5 KEEP);
+    - the frame arrives as the renderer's GPU texture, drawn through an EGL context shared with the renderer's: no CPU readback.
+  - **Audio** (`AacPriming.kt`):
+    - the server's AAC file is copied unit by unit, **never re-encoded**;
+    - it is re-timed by the file's **own stated encoder delay**;
+    - a file that does not state a delay is **refused, never guessed** (the T4 / T4b lesson).
+  - **Files** (`ReplayExportFiles.kt`). Everything lives in one folder under `noBackupFilesDir`: app-private, never in a backup or a device transfer.
+    - The folder is swept at app start (a crash leaves nothing), before each export, and on every exit that does not commit.
+    - The module reads nothing outside it.
+  - **Finish and commit:**
+    - the MP4 is written as `.partial`;
+    - `finish` keeps it only if the encoder ended cleanly **and** `framesOut == framesIn`, then faststarts it (`Faststart.kt`, V-B's) into `.ready`;
+    - only `commit`, after the server's revalidation, makes the unsaved MP4.
+  - **Capability** (`ExportCapability.kt`, D-7, by capability and never by a model list). It names every reason:
+    - no hardware encoder, Main@4.0, Surface input or size;
+    - low memory;
+    - heat;
+    - storage, bounded by the VBR ceiling for the Replay's own length (**no duration cap**).
+  - **Kept out of the module:** nothing is logged; there is no gallery, shared storage or share (CP2-B).
+- **The export engine** (`apps/mobile/src/replay-export/`). It walks the schedule, has each drawn frame rendered, resubmits the previous texture for an unchanged frame (B′0), and stamps frame *k* at *k* · 10⁶ / 30 µs.
+  - **D-5, Live Voice first:**
+    - no export starts during a call;
+    - a call that begins stops it at the next frame boundary, even during the drain or the server's re-check;
+    - everything of the export is deleted, the saved Replay is untouched, and the call is never waited on.
+  - **D-7:** an export starts only when the phone is capable, and stops at SEVERE heat. The heat is read once per second of video.
+  - **PRIV-02 / PRIV-03:**
+    - the server re-checks before the commit; a refusal or a failure deletes everything (REVOKED);
+    - any cancel, failure or refusal discards the export.
+  - **No product surface** imports it (contract).
+- **Proposed for the PO's decision** (record values, nothing hidden):
+  - the video settings `REPLAY_EXPORT_VIDEO`: 720 × 1280, 30 fps, VBR under an 8 Mb/s ceiling (§22.3 recommendation), 10 s GOP, Main@4.0 (E-01: V-A measured High@4.0);
+  - the capability thresholds: start at thermal NONE / LIGHT, stop at SEVERE; at least 512 MiB of available memory; storage of 2 × 1000 B per ms + 64 MiB.
+
+*Open, and why this checkpoint stops here:*
+- **D-1, the renderer.**
+  - The export's frames must be drawn from the same frame facts **outside the UI and JS threads**, with **raw-render parity** against the app's element tree.
+  - Drawing the element tree itself costs 32.9 ms / frame (§22.2), which would break D-8's 150 s budget. That path is therefore **not used as a stand-in**: the engine takes the renderer as a port.
+  - The imperative renderer, its off-thread runtime and the parity gate need a device proof. They are the remaining CP-β.2 item; no physical-device test was run.
+- **CP-β.3, the server's video-grade audio (`0206`).**
+  - It needs the PO's open decisions from §22.5: **24 kHz vs 48 kHz** and the **video-grade bitrate**, both NOT MEASURED.
+  - It also needs the incremental cost measurement under the amended V-24a.
+- **CP-β.4, the iOS writer** (AVAssetWriter). It cannot be built on this Windows machine.
+
+*Verification.* Local runs, on the branch's own code:
+- **Jest:**
+  - `replay-cosmos/__tests__/s8b-07-cp2a2-export-typography.test.tsx`: **16 / 16**. It covers F2, the live weights without faces, K1V's runs and units, the pure typography, the warm-up (hidden, idle-only, never holding or switching an open Replay) and the schedule.
+  - `replay-export/__tests__/export-engine.test.ts`: **10 / 10**. It covers the grid timestamps, B′0 resubmission, every D-5 / D-7 / PRIV path, and that nothing uncommitted is kept.
+  - The full mobile suite: **4 111 / 4 113** (330 suites).
+    - The 2 failures are 30 s / 60 s **timeouts** in the replay-player suites, under full-suite load on this machine.
+    - They are not caused by this change. With the one ReplayPlayer change reverted in place, a full run still timed out in the same suites (1 failure; the file was restored byte-exact afterwards).
+    - The replay-player suites pass alone: **61 / 61**.
+- **Kotlin** (`:qandeel-replay-export:testDebugUnitTest`, in a locally generated Android project that was removed afterwards): **6 / 6**. It covers the sweep and the folder bound, the encoder delay, the capability reasons and faststart's offsets. The debug and release Kotlin compile with no warning. CI runs these in the new path-filtered workflow `s8b-07-replay-export-native-tests.yml`.
+- **Negative proofs by in-place revert** (no stash; each file restored and its hash checked): **16 / 16 caught**. Ten are CP-β.1's; six are the engine's:
+  - an export starting during a call;
+  - a call that begins not stopping it;
+  - a commit without the revalidation;
+  - B′0 removed;
+  - heat ignored;
+  - an uncommitted export kept.
+- **The node contract** `tests/s8b-07-cp2a2-continuous-video-contract.test.mjs`: **8 / 8**. It is wired into `mobile-ci.yml`.
+- **Re-anchor.** The S7-03 planted wall-clock edit moves to `const clock = driftMs / 1000;`, with the previous anchor recorded beside it.
+- **An existing golden kept.** The test stand-in for Skia paragraphs now records each run's style. The new fields are not enumerable, so the INTEL-LIVE-01 CP3 golden digest is unchanged (it never covered label style).
+- **Other checks:**
+  - the static contracts that Mobile CI and API CI run as plain `node --test`: **1 858 / 1 858** (129 files);
+  - forward safety: **35 / 35**;
+  - `tsc` and ESLint: clean;
+  - task-closure governance: **25 / 25**.
+
+*NOT TESTED, stated plainly:*
+- **iOS: NOT TESTED.**
+  - iOS typography (K1V's platform faces and size rule on iOS) is mandatory before closure.
+  - So is the iOS simulator interaction this code needs: the in-app Replay with F2, in Arabic and English.
+  - Both need the iOS CI lane or a Mac (CP-γ, with the PO's direction to push).
+- **HONOR: NOT TESTED, to be done in one consolidated device validation (CP-γ):**
+  - the production warm-up calibration;
+  - the cold and warm Replay opening against 87 – 105 ms / 47 ms;
+  - the encoder module end to end;
+  - the renderer's parity and off-thread proof.
+- **The encode itself is NOT DEVICE-VERIFIED.** A CI runner has no hardware encoder.
+
+*Unchanged:*
+- every release blocker: `QAN-BL-INTEL-07`, `QAN-BL-VOICE-10`, `QAN-BL-MOB-06`, `QAN-BL-PRIV-06`, `QAN-BL-VIS-02`;
+- every deferred finding and every scoped exception;
+- COSMOS, CP2-A.1, INTEL-LIVE-01 and CALL-ATTR-01, none of them reopened.
+
+Nothing was pushed, merged or deployed.
