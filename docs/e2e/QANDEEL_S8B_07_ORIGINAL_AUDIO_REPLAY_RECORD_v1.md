@@ -2982,7 +2982,7 @@ Replay player is a protected surface.
   CP2-A.2 carries the closing-display requirement. Its contract reconciliation is delivered for the PO's review, and its
   execution is not authorized. CP2-B, the distribution, follows.
 
-## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α DELIVERED for the PO's review; CP-β and CP-γ NOT AUTHORIZED)
+## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α visual decisions made (§22.8); G-text PASS on Android and the moving preview delivered (§22.9); CP-β CONDITIONALLY AUTHORIZED, after the PO's final Visual Gate confirmation; CP-γ NOT AUTHORIZED)
 
 CP2-A.2 covers:
 - **R-4:** the original user and QANDEEL audio;
@@ -3331,7 +3331,7 @@ CP-α. Nothing is implemented in product code.
 ### 22.7 Not done in CP-α, and kept
 
 - No product code, migration, deployment, paid experiment, standalone CI cycle, push or merge.
-- CP-β (the implementation) and CP-γ (HONOR, the iOS simulator and the closure) are **not authorized**.
+- CP-β (the implementation) and CP-γ (HONOR, the iOS simulator and the closure) are **not authorized** (as written at the first CP-α delivery; §22.8 since authorizes CP-β conditionally, after G-text PASS and the PO's final Visual Gate confirmation).
 - iOS G-text is **NOT TESTED** in CP-α, because it needs a CI cycle, which is not authorized.
 - Kept, not deleted:
   - the feasibility videos;
@@ -3345,3 +3345,114 @@ CP-α. Nothing is implemented in product code.
   - every deferred finding, including `QAN-BL-MOB-06` (MEDIUM, DEFERRED — OWNED by S8B-07; H-6: 5 stalls across 4 runs,
     66.6 – 99.9 ms, cause unknown; the budgets unchanged);
   - every scoped exception.
+
+### 22.8 The Product Owner's CP-α visual decisions and the bounded CP-β authorization (2026-11-28, binding)
+
+| Item | The direction, as given | What it binds |
+|---|---|---|
+| READ-01 | **F2 is approved exactly**: the label text lifted 60 % toward white, keeping its hue, plus the thin dark halo. | Colours, geometry, positions and sizes are preserved; no background cards. Applied **consistently to the in-app Replay and the exported video labels**. Live COSMOS is **not** modified in this task. |
+| SPIKE-03T | **K1 is the direction and option (a) the correction.** | The smallest isolated correction for the missing variable-font weight. Skia's default behaviour is preserved outside the affected Replay typography path. No HONOR-specific weight compensation hardcoded globally; no broad Skia upgrade or fork; no separate native text-rendering architecture. The 4 – 5 px and 7 px discrepancies are reconciled; Arabic shaping, mixed direction, truncation and English rendering are preserved; the G-text criteria are met **without weakening them**. Only the remaining targeted typography validation runs. **If the narrow correction cannot succeed, stop and report the exact limitation before expanding scope.** iOS remains subject to validation. |
+| Camera | The camera motion is **accepted**. | The causal frame rule (F2, §22.1) is preserved. |
+| Holds | Freeze the atmospheric drift during **genuinely unchanged** hold scenes **in the exported video**. | Exact-frame reuse (B′0) where the complete frame state is unchanged; full-quality rendering whenever the camera, the knowledge, the labels or the scene state changes. |
+| Closing | Hold the final valid historical map for **two seconds** after the content ends. | No closing card, logo, music or new element. The in-app closing policy is **not** changed. |
+| Preview | A **short representative moving preview** for the final confirmation of motion and reading composition. | Neither completed five-minute feasibility video is repeated (D-11). |
+| CP-β | **Conditionally authorized**, after **G-text PASS** and the PO's **final Visual Gate confirmation**. | The same task, branch and single PR; no separate engineering task for the typography correction. The on-device rendering and encoding evidence is reused. Video generation stays **on the user's phone, on its GPU and hardware encoder**. Live Voice priority, the privacy gates, historical truth, visual fidelity and the CP2-A.1 experience are preserved. **No production deployment or merge without explicit PO authorization.** |
+
+### 22.9 CP-α continuation — option (a), the remaining G-text validation and the moving preview (2026-11-28; G-text PASS on Android; awaiting the PO's final Visual Gate confirmation)
+
+The evidence is outside the repository, in `QANDEEL_REPORTS/S8B-07/CP2-A.2/cp-alpha/`, on the same terms as §22.6:
+- proof builds 7 – 9 of the separate package `com.qandeel.mobile.s807cp2a2a`, with their hashes in
+  `apk/ALL-BUILDS.SHA256SUMS.txt`;
+- explicit-component deep links only, no taps, no setting changed (the device reads unchanged: `font_weight_scale = 80`,
+  `font_scale = 1.0`).
+
+No product code changed. Live COSMOS typography and the CP2-A.1 experience are untouched.
+
+*Option (a): the smallest correction.*
+- **What it changes.** One file of React Native Skia 2.7.0, `cpp/api/JsiSkTextStyle.h`
+  (`cp-alpha/rnskia-patch/rnskia-2.7.0-fontVariations.patch`, 38 lines). The text style's declared but unmapped
+  `fontVariations` (`{ axis, value }[]`, already in the library's TypeScript type) now maps onto skparagraph's own
+  `TextStyle::setFontArguments`.
+- **What it leaves alone.** A style without `fontVariations` is built exactly as before, and nothing in the product passes it
+  today, so Skia's default behaviour outside the Replay typography path is unchanged. There is no Skia upgrade, fork or new
+  native text architecture.
+- **How the proof used it.** The proof builds applied it to the shared `node_modules` for the build only and restored the
+  original byte for byte (SHA-256 `11b96f43…` before and after every build).
+- **Left to CP-β.** The production mechanism, an in-repository patch applied at install, is CP-β's to implement, on both
+  Android and iOS (iOS compiles the same file).
+
+*K1V: K1 with nothing device-specific hardcoded.* Every input is read from the platform at run time:
+- **Faces.** They come from the platform's `/system/etc/fonts.xml`: Latin is `sans-serif` (with its `opsz` stylevalue), and
+  Arabic is the first `und-Arab` `variant="compact"` family, the one Android's TextView draws. On this phone those are
+  `HONORSansVFNormal.ttf` and `HONORSansVFArabicUI.ttf`.
+- **Weight.** It is calibrated at run time. Reference strings are laid out by RN `<Text>` (the live labels' renderer) at
+  the live weights 700 / 500. Their widths are matched by bisection over the variable font's `wght`, separately for Arabic
+  and Latin.
+  - On this phone: 700 → `wght` 513.2 (Arabic) / 515.9 (Latin); 500 → 375.6 / 377.1.
+  - The patch is shown effective: the Arabic reference widens monotonically from 719.2 pt at `wght` 100 to 853.7 pt at 900.
+  - The values are identical on every run.
+
+Two further platform rules emerged from the measurements. Both are read from the platform, neither is a device
+constant, and K1V now follows both:
+- **RN's own text size.** On Android, React Native 0.86 draws a font at `ceil(size · scaledDensity)` device pixels
+  (`TextAttributes.kt`, `TextAttributeProps.kt`). For S12's 14.22 pt at density 3.25 that is 47 px, not 46.22 (+1.7 %), which
+  matches the measured width ratio of 1.017. iOS draws the size as given.
+- **Rounding unit.** skparagraph rounds its line metrics in its own layout unit (`applyRoundingHack`, on by default and not
+  exposed by RN Skia). Laid out in points under the video's ×2, the baseline moved in whole points (2 video px). The
+  Replay label paragraph is therefore laid out in device pixels and drawn at 1 / density, the unit Android itself rounds in.
+
+*G-text (unchanged criteria: every ink edge ≤ 2 px, same line count).*
+
+| Build | Candidate | Probe (6) | S5 | S12 | S18 | Worst |
+|---|---|---|---|---|---|---|
+| 6 (§22.6) | K1, 500 / 400 | 5 / 6 | 2 / 2 | 1 / 2 | 1 / 1 | 7 – 8 px (P1) |
+| 7 | K1V, calibrated `wght` | 6 / 6 | 2 / 2 | 0 / 2 | 1 / 1 | 3 px (S12) |
+| 8 | + RN's text size rule | 5 / 6 | 2 / 2 | 2 / 2 | 1 / 1 | 3 px (P6) |
+| **9** | **+ device-pixel layout** | **6 / 6** | **2 / 2** | **2 / 2** | **1 / 1** | **2 px — 11 / 11 PASS** |
+
+How the earlier discrepancies reconcile:
+- **The 7 px on P1 (the major Arabic label)** was weight: the calibrated `wght` brings it to 2 px.
+- **The 4 – 5 px** came from the face (vertical) and weight (horizontal).
+- **S12's 3 px** was RN's text size rule.
+- **The size-dependent 2 px steps** were the rounding unit.
+
+What the result covers:
+- **Repeatability.** A repeat of the probe and S12 gives the same PASS and a bit-identical Skia image.
+- **Preserved rendering.** Arabic shaping and mixed direction (P2, P4, S5 / S12 T3) are preserved, as are truncation (P5,
+  P6: the same cut point and ellipsis) and English.
+
+Margins, stated plainly:
+- Five edges sit at exactly 2 px.
+- A measured centroid bias of up to 2.5 px (Skia lower) remains on some Arabic and mixed lines. It is within the gate,
+  whose criteria are unchanged.
+- **iOS G-text is NOT TESTED.** K1V's fonts.xml face selection and RN's ceil rule are Android's. iOS needs its own
+  equivalent, the platform's system faces, and validation in CP-β / CP-γ.
+
+*The short moving preview (the PO's final confirmation of motion and reading composition).*
+
+Three clips, encoded on the HONOR by its hardware encoder from the GPU texture of a Skia offscreen surface:
+- encoder: REPLAY-LOCAL's module, `c2.qti.avc.encoder`, H.264 Main@4.0, VBR 8 Mb/s, MP4 with `moov` before `mdat`;
+- video only: the audio spec is unchanged until CP-β (D-2);
+- files in `cp-alpha/out/preview/`.
+
+The preview draws the production frame through a mechanical replica of `frame.tsx` that only adds a drift-clock input. The
+replica equals the production frame byte for byte (0 differing bytes on 3 frames, checked before each clip). The approved
+behaviour is applied in the proof only:
+- **Labels.** F2, drawn with K1V.
+- **B′0.** A frame whose complete state (camera, anchor, segment, knowledge, reveal mix, attention) equals the previous
+  one's is not re-rendered; the same texture is submitted again.
+- **Drift.** The atmosphere's drift clock advances only on changed frames, so a genuine hold is frozen and the drift
+  resumes without a jump (the largest drift step is one frame, 1 / 30 s).
+- **Closing.** The final valid map is held two seconds after the content ends, with no card, logo, music or new element.
+
+| Clip | Content | Frames | Rendered / reused | On-phone time | SHA-256 |
+|---|---|---|---|---|---|
+| `preview-ar-mid.mp4` | 41 – 64 s, Arabic / RTL: a disclosure, the approach, a 12.8 s frozen hold, two disclosures with camera moves | 690 (23 s) | 237 / 453 | 13.0 s | `160b6076…` |
+| `preview-en-mid.mp4` | The same window, English / LTR | 690 (23 s) | 237 / 453 | 13.1 s | `4e7b3381…` |
+| `preview-ar-closing.mp4` | The last 6 s, the final disclosure (the closing display) and the 2 s hold | 240 (8 s) | 57 / 183 | 4.6 s | `62d612a7…` |
+
+The five-minute feasibility videos were not repeated (D-11).
+
+*State.* G-text PASSES on Android (HONOR). Under §22.8, **CP-β starts only after the PO's final Visual Gate confirmation**
+on these clips. Nothing was pushed, merged or deployed. Every release blocker, deferred finding (`QAN-BL-MOB-06`) and
+exception is unchanged.
