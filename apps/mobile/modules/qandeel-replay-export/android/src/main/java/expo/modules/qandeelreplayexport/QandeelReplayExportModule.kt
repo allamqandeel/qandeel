@@ -11,6 +11,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.typedarray.Uint8Array
 import java.io.File
+import java.net.HttpURLConnection
 import java.util.concurrent.Executors
 
 /**
@@ -28,6 +29,11 @@ class QandeelReplayExportModule : Module() {
   @Volatile private var encoder: ReplayVideoEncoder? = null
   private var heatListener: Any? = null
   private val heatExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "qrx-heat").apply { isDaemon = true } }
+  private val fetchExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "qrx-fetch").apply { isDaemon = true } }
+  /** The audio fetch: a cancel bumps the generation (a fetch of an older one never places its file) and closes it. */
+  private val fetchLock = Any()
+  @Volatile private var fetchGeneration = 0
+  @Volatile private var fetching: HttpURLConnection? = null
 
   override fun definition() = ModuleDefinition {
     Name("QandeelReplayExport")
@@ -36,7 +42,7 @@ class QandeelReplayExportModule : Module() {
 
     OnCreate { try { ReplayExportFiles.sweep(root) } catch (e: Exception) {} }
 
-    OnDestroy { encoder?.cancel(); encoder = null; unlistenHeat() }
+    OnDestroy { cancelFetch(); encoder?.cancel(); encoder = null; unlistenHeat() }
 
     /** D-7: whether this phone can export a Replay of `durationMs` now, and every reason it cannot. */
     Function("capability") { width: Int, height: Int, durationMs: Double ->
@@ -65,6 +71,23 @@ class QandeelReplayExportModule : Module() {
     Function("folder") { ReplayExportFiles.dir(root).also { it.mkdirs() }.path }
 
     Function("thermal") { thermalStatus() }
+
+    /**
+     * Fetches the server's video-grade audio into the export folder on its own thread (qrx-fetch) and resolves with its
+     * path. https only (or this device's loopback); a `discard` cancels it and no file of it remains.
+     */
+    AsyncFunction("fetchAudio") { url: String, headers: Map<String, String>, promise: Promise ->
+      val gen = fetchGeneration
+      if (!AudioFetch.allowed(url)) promise.reject("ERR_REPLAY_EXPORT_AUDIO", "the export's audio is fetched over https only", null)
+      else fetchExecutor.execute {
+        try {
+          val f = AudioFetch.fetch(url, headers, ReplayExportFiles.dir(root), fetchLock, opened = { fetching = it }, isCurrent = { fetchGeneration == gen })
+          promise.resolve(f.path)
+        } catch (e: Exception) {
+          promise.reject("ERR_REPLAY_EXPORT_AUDIO", if (fetchGeneration == gen) "the audio fetch failed" else "cancelled", null)
+        } finally { if (fetchGeneration == gen) fetching = null }
+      }
+    }
 
     Function("begin") { id: String, width: Int, height: Int, fps: Int, bitrateCeiling: Int, iframeSec: Double, audioPath: String? ->
       if (encoder != null) throw IllegalStateException("an export is already running")
@@ -113,12 +136,21 @@ class QandeelReplayExportModule : Module() {
 
     /** Cancels the running export (or discards a finished, uncommitted one) and deletes all of its files, at once. */
     Function("discard") {
+      cancelFetch()
       val e = encoder
       encoder = null
       unlistenHeat()
       e?.cancel()
-      ReplayExportFiles.sweep(root)
+      synchronized(fetchLock) { ReplayExportFiles.sweep(root) }
     }
+  }
+
+  /** Stops the audio fetch at once: its connection is closed and its file is never placed (the caller sweeps). */
+  private fun cancelFetch() {
+    synchronized(fetchLock) { fetchGeneration += 1 }
+    val c = fetching
+    fetching = null
+    if (c != null) Thread({ try { c.disconnect() } catch (e: Exception) {} }, "qrx-fetch-stop").apply { isDaemon = true }.start()
   }
 
   private fun power(): PowerManager = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager

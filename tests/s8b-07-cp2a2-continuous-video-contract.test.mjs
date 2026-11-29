@@ -188,6 +188,19 @@ test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server
   assert.match(module, /power\(\)\.addThermalStatusListener\(heatExecutor, l\)/u, 'PowerManager\'s thermal listener');
   assert.match(module, /Events\("onStop"\)/u);
   assert.match(module, /AsyncFunction\("finish"\)/u, 'the end of stream and faststart never block the JS thread');
+  // The server's audio is fetched natively into the export folder (the JS side cannot write there), off the JS thread,
+  // https only, and a discard (a cancel, a live call, a failure) cancels it and leaves no file of it.
+  assert.match(module, /AsyncFunction\("fetchAudio"\) \{ url: String, headers: Map<String, String>, promise: Promise ->/u);
+  assert.match(module, /Executors\.newSingleThreadExecutor \{ r -> Thread\(r, "qrx-fetch"\)/u, 'on a thread of its own');
+  assert.match(module, /AudioFetch\.fetch\(url, headers, ReplayExportFiles\.dir\(root\), fetchLock, opened = \{ fetching = it \}, isCurrent = \{ fetchGeneration == gen \}\)/u);
+  assert.match(module, /Function\("discard"\) \{\n\s+cancelFetch\(\)/u, 'a discard cancels the fetch first');
+  assert.match(module, /synchronized\(fetchLock\) \{ ReplayExportFiles\.sweep\(root\) \}/u, 'and sweeps under the lock the rename takes');
+  const fetch = read(`${EXPORT_KOTLIN}/AudioFetch.kt`);
+  assert.match(fetch, /"https" -> true\n\s+"http" -> u\.host == "127\.0\.0\.1" \|\| u\.host == "localhost" \|\| u\.host == "\[::1\]" \|\| u\.host == "::1"\n\s+else -> false/u);
+  assert.match(fetch, /require\(allowed\(url\)\)/u);
+  assert.match(fetch, /c\.instanceFollowRedirects = false/u, 'a redirect never leaves https');
+  assert.match(fetch, /synchronized\(lock\) \{\n\s+if \(!isCurrent\(\)\) throw IllegalStateException\("cancelled"\)\n\s+if \(!partial\.renameTo\(done\)\)/u, 'a cancelled fetch never places its file');
+  assert.match(read('apps/mobile/src/replay-export/native.ts'), /fetchAudio\(url: string, headers: Readonly<Record<string, string>>\): Promise<string>;/u);
   for (const p of files(`${EXPORT_MODULE}/android/src/main`)) {
     const code = read(p);
     assert.doesNotMatch(code, /MediaStore|getExternalFilesDir|Environment\.getExternal|ACTION_SEND|Intent\(/u, `${p}: no gallery, shared storage or share (CP2-B)`);
@@ -239,4 +252,10 @@ test('CP-β.2 (Q-5): the frames are drawn off the UI and JS threads, from the on
   assert.match(executor, /import \{ REPLAY_PLATE_DRAWS, type ReplayFramePlan, type ReplayFrameImages \} from '\.\.\/replay-cosmos';/u);
   assert.doesNotMatch(executor, /cameraAt|knowledgeAt|attentionAt|plateOffsetOf|layerAlphaAt|placeLabels/u, 'the executor computes nothing a frame shows');
   assert.doesNotMatch(executor, /\.layout\(/u, 'no paragraph is laid out again off the JS thread');
+  // Raw-render parity is against the app's ON-SCREEN frame: RN Skia's native recorder (an on-screen <Canvas> with
+  // Reanimated 3) samples a plate as `makeShader(sampling)`, linear. (Offscreen `drawAsImage` uses the JS recorder, which
+  // passes a linear sampling's filter / mipmap to makeShaderCubic as B / C: never the parity reference.)
+  assert.match(executor, /image\.makeShaderOptions\(TileMode\.Repeat, TileMode\.Repeat, PLATE_SAMPLING\.filter, PLATE_SAMPLING\.mipmap, lm\)/u);
+  assert.match(read('apps/mobile/src/cosmos/skia/parts.tsx'), /<ImageShader image=\{image\} tx="repeat" ty="repeat" fit="none" transform=\{transform\} sampling=\{PLATE_SAMPLING\} \/>/u);
+  assert.doesNotMatch(executor, /makeShaderCubic/u);
 });

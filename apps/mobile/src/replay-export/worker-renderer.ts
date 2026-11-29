@@ -74,8 +74,8 @@ function end(): void {
 export function createReplayWorkerRenderer(scene: ReplayCosmosScene, images: ReplayFrameImages): ReplayExportRenderer {
   const w = REPLAY_EXPORT_WORLD;
   const pw = w.width * w.scale; const ph = w.height * w.scale;
-  // Its thread is `qrx-render_queue`. Linux keeps a thread name's first 15 characters, so the export's threads are told
-  // apart there (qrx-render_queu, and the encoder's qrx-gl, qrx-codec, qrx-watch): the device proof reads them.
+  // Its own thread. On Android (worklets 0.10.1) that thread is named `mqt_v_js`, like the app's JS thread, so the
+  // device proof tells it apart by its tid (born with the export), beside the encoder's qrx-gl, qrx-codec and qrx-watch.
   const runtime = createWorkletRuntime({ name: 'qrx-render' });
   const cache = createReplayParagraphCache();
   const wires = createReplayWireEncoder();

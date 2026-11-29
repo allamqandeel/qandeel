@@ -136,4 +136,38 @@ class ReplayExportPartsTest {
     assertEquals(null, ExportWatch.verdict(0, 10 * ExportWatch.STALL_MS, false))
     assertTrue(ExportWatch.PERIOD_MS * 4 <= ExportWatch.STALL_MS)
   }
+
+  @Test fun `the export's audio is fetched over https only, or plain http to this device's own loopback`() {
+    assertTrue(AudioFetch.allowed("https://media.example.com/v/a.m4a?sig=x"))
+    assertTrue(AudioFetch.allowed("http://127.0.0.1:8829/get?path=a.m4a"))
+    assertTrue(AudioFetch.allowed("http://localhost:8829/a"))
+    assertTrue(AudioFetch.allowed("http://[::1]:8829/a"))
+    assertFalse(AudioFetch.allowed("http://media.example.com/a.m4a"))
+    assertFalse(AudioFetch.allowed("http://127.0.0.1.example.com/a"))
+    assertFalse(AudioFetch.allowed("http://10.0.2.2:8829/a"))
+    assertFalse(AudioFetch.allowed("https://user:pw@media.example.com/a"))
+    assertFalse(AudioFetch.allowed("file:///data/data/x/a.m4a"))
+    assertFalse(AudioFetch.allowed("content://x/a"))
+    assertFalse(AudioFetch.allowed("ftp://media.example.com/a"))
+    assertFalse(AudioFetch.allowed("not a url"))
+    assertFalse(AudioFetch.allowed("https:///a"))
+  }
+
+  @Test fun `a cancelled audio copy stops at once, and a refused URL opens no connection and leaves no file`() {
+    val root = tmp()
+    try {
+      val d = ReplayExportFiles.dir(root).also { it.mkdirs() }
+      val to = File(d, "${AudioFetch.NAME}.partial")
+      AudioFetch.copy(java.io.ByteArrayInputStream(ByteArray(200_000) { 7 }), to) { true }
+      assertEquals(200_000L, to.length())
+      var asks = 0
+      try { AudioFetch.copy(java.io.ByteArrayInputStream(ByteArray(200_000)), to) { asks += 1; asks < 2 }; fail("a cancelled copy must throw") } catch (e: IllegalStateException) {}
+      assertEquals(2, asks)
+      try {
+        AudioFetch.fetch("http://media.example.com/a.m4a", emptyMap(), d, Any(), opened = { fail("no connection may open") }, isCurrent = { true })
+        fail("a plain-http URL must be refused")
+      } catch (e: IllegalArgumentException) {}
+      assertFalse(File(d, AudioFetch.NAME).exists())
+    } finally { root.deleteRecursively() }
+  }
 }

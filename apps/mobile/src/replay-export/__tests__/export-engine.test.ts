@@ -51,6 +51,7 @@ function harness(opts: {
     sweep: () => { log.calls.push('sweep'); return 0; },
     folder: () => '/data/no_backup/replay-export',
     thermal: () => { thermalReads += 1; return opts.thermalAt?.(log.frames.length) ?? 0; },
+    fetchAudio: (url) => { log.calls.push(`fetchAudio ${url}`); return Promise.resolve('/data/no_backup/replay-export/audio.m4a'); },
     begin: (id, w, h, fps, br, gop, audio) => { log.calls.push(`begin ${id} ${w}x${h}@${fps} ${br} ${gop} ${audio}`); return { encoder: 'c2.fake.avc.encoder' }; },
     ready: () => (opts.readyHangsAt === log.frames.length ? never() : Promise.resolve()),
     frameRgba: (pixels, ptsUs) => { last = pixels[0]; submit('PIXELS', pixels[0], ptsUs); },

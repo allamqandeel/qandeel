@@ -44,6 +44,11 @@ export interface ReplayExportNative {
   folder(): string;
   /** PowerManager's thermal status now (0 NONE … 6 SHUTDOWN). */
   thermal(): number;
+  /**
+   * Fetches the server's video-grade audio into the export folder (natively: the JS side cannot write there) and
+   * resolves with its path. https only (or the device's own loopback); `discard` cancels it and leaves no file.
+   */
+  fetchAudio(url: string, headers: Readonly<Record<string, string>>): Promise<string>;
   begin(id: string, width: number, height: number, fps: number, bitrateCeiling: number, iframeSec: number, audioPath: string | null): { readonly encoder: string };
   /** Resolves when the encoder's bounded frame queue has a free slot (rejects once the export is stopped). */
   ready(): Promise<void>;
@@ -55,7 +60,7 @@ export interface ReplayExportNative {
   finish(): Promise<ReplayExportFinish>;
   /** The verified file becomes the export's unsaved MP4; returns its path. */
   commit(): string;
-  /** Cancels (or discards a finished, uncommitted export) and deletes every file of it. */
+  /** Cancels (or discards a finished, uncommitted export) and the audio fetch, and deletes every file of them. */
   discard(): number;
   /** The native watchdog's stop (heat or a stall), even while a draw or an encode never returns. */
   addListener(event: 'onStop', listener: (event: { readonly reason: ReplayExportStopReason }) => void): { remove(): void };
