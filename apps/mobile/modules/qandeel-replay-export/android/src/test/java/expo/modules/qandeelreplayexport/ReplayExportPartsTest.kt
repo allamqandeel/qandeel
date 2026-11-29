@@ -212,4 +212,24 @@ class ReplayExportPartsTest {
       try { AudioFetch.nameOf(bad); fail("part $bad was named") } catch (e: IllegalArgumentException) {}
     }
   }
+
+  @Test fun `CP-beta-3 a part after a cut states its lead as encoder delay - every unit before its start is dropped, none after`() {
+    // The PO's acceptance of CP-beta-3 (2026-11-29): the server encodes 4 units before a later part's start and states
+    // them with its 1024 priming samples (5120 at 48 kHz). The extractor applies the edit list (unit k at k * 1024 - 5120
+    // samples): nothing more is removed, and exactly the five units wholly before 0 are dropped as priming.
+    assertEquals(5120, AacPriming.delayOf(5120, 48_000))
+    val unitUs = { k: Int -> (k * 1024L - 5120L) * 1_000_000L / 48_000 }
+    val shift = AacPriming.remainingUs(unitUs(0), 5120, 48_000)
+    assertEquals(0L, shift)
+    for (k in 0 until 5) assertNull("unit $k is lead", AacPriming.retimedUs(unitUs(k), shift))
+    assertEquals(0L, AacPriming.retimedUs(unitUs(5), shift))
+    assertEquals(21_333L, AacPriming.retimedUs(unitUs(6), shift))
+    // A file without an edit list states the same 5120: its first unit at 0, the whole delay removed, the same five dropped.
+    val bare = AacPriming.remainingUs(0, 5120, 48_000)
+    assertEquals(106_666L, bare)
+    for (k in 0 until 5) assertNull(AacPriming.retimedUs(k * 1024L * 1_000_000L / 48_000, bare))
+    assertEquals(0L, AacPriming.retimedUs(5 * 1024L * 1_000_000L / 48_000, bare))
+    // A part before a cut ends with its tail unit at exactly the next part's start: dropped by the half-unit rule.
+    assertNull(AacPriming.placedUs(1_200_000_000L, 0, 1_200_000_000L, 48_000))
+  }
 }

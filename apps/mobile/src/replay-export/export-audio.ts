@@ -4,12 +4,13 @@
  *
  *   POST   /voice/transient/export/:packageId/:commandId   { textPaceMs }   the export's set: one file per PART
  *   GET    /voice/transient/:artifactId                                      a part (fetched natively into the export folder)
- *   GET    /voice/transient/:artifactId/status                               the revalidation before the commit (PRIV-02)
+ *   POST   (the same command again)                                          the revalidation before the commit (PRIV-02)
  *   DELETE /voice/transient/:artifactId                                      released after the commit or any stop
  *
  * The server lays the audio out on the phone's OWN presentation clock (`replayPresentationClock`): the phone states each
  * TEXT block's reading pace (no text reaches the server for it), the server adds the boundary pauses and the runs, and
- * cuts parts of at most 20 minutes inside silence. So the parts' lengths must add up to the clock's duration exactly, and
+ * cuts parts of at most 20 minutes (inside silence where there is one; a cut through sound is inaudible). So the parts'
+ * lengths must add up to the clock's duration exactly, and
  * each part starts where the previous one ends; anything else is refused, never stretched or padded.
  *
  * A transport and nothing else: every request goes through the AC-01 authorized seam the caller hands it (the bearer
@@ -63,7 +64,7 @@ export class ReplayExportAudioError extends Error {
 export interface ReplayExportAudio {
   /** The engine's audio port: asks the server, waits for the parts, fetches each into `folder`. */
   prepare(folder: string): Promise<readonly ReplayExportAudioPart[]>;
-  /** The engine's revalidation: every part still READY on the server (its source still CURRENT, the gate still open). */
+  /** The engine's revalidation: the source still authorized, FINALIZED and CURRENT, the gate still open (the same command, asked again). */
   revalidate(): Promise<boolean>;
   /** Releases every part on the server (their erasure due). Whatever the answer, nothing more is asked of them. */
   release(): Promise<void>;
@@ -185,12 +186,17 @@ export function createReplayExportAudio(options: ReplayExportAudioOptions): Repl
 
     async revalidate() {
       if (artifacts.length === 0) return false;
-      for (const id of artifacts) {
-        const answer = await send('GET', `/voice/transient/${encodeURIComponent(id)}/status`);
-        if (answer === null || answer.status !== 200 || !isRecord(answer.body) || answer.body.state !== 'READY'
-            || !isMs(answer.body.readableForMs) || answer.body.readableForMs < 1) return false;
-      }
-      return true;
+      // The SOURCE's truth and currency, not the parts' lifetime (the PO's acceptance of CP-β.3, 2026-11-29: no imposed
+      // maximum duration, no unjustified failure). Asking again under the same command is a pure read in 0206: the
+      // server re-checks the package (AUTHORIZED_FOR_DELIVERY, FINALIZED, CURRENT, the gate) before anything else and
+      // refuses it with 404, then answers the command's own set and makes nothing. The parts are already on the phone,
+      // so their 58-minute life on the server is no bound on an export that renders for longer: EXPIRED or RELEASED is
+      // current; READY must be the very parts fetched.
+      let set: ExportAnswer | null;
+      try { set = await ask(); } catch { return false; }
+      if (set === null) return false;
+      if (set.state === 'EXPIRED' || set.state === 'RELEASED') return true;
+      return set.state === 'READY' && set.parts.length === artifacts.length && set.parts.every((p, i) => p.artifactId === artifacts[i]);
     },
 
     async release() {

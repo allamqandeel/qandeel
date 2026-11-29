@@ -10,6 +10,8 @@
 //       once and immutable; the ledger, the reuse, a different layout refused, the pace errors storing nothing
 //   E2  readability: FINALIZED only, DOWNLOAD / SHARE_EXTERNALLY only, AUTHORIZED_FOR_DELIVERY only, the gate, the
 //       owner only, CURRENT only (the proven reason in DETAIL); a direct 0196 request with no layout; a live call
+//   E5  the revalidation: the same command again answers its own set (READY, or EXPIRED once the parts' 58 minutes
+//        passed) only while the source is current, refuses it first otherwise, and makes nothing
 //   E3  the worker: the 0196 job read answers an export's JOB row only; the export job read names the part, its runs at
 //       their presentation starts, their plan rows and only the intersecting STORED segments; another lease nothing;
 //       completion, read and status; the gate revoked mid-job fails the set and the read
@@ -501,6 +503,7 @@ async function verifyBehaviour(report) {
       const inputs = await exportJob(job.id, job.lease_id);
       const [j] = inputs.filter((x) => x.entry === 'JOB');
       assert.deepEqual([j.run_ordinal, num(j.clock_start_ms), num(j.clock_end_ms), num(j.expected_duration_ms), j.generation], [1, 0, 26500, 26500, 1]);
+      assert.equal(num(j.offset_ms), 26500, 'the JOB row names the presentation\'s end: the last part has no tail');
       assert.match(j.storage_key, /^voice-transient\/[0-9a-f-]{36}$/u);
       assert.deepEqual(inputs.filter((x) => x.entry === 'RUN').map((x) => [x.run_ordinal, num(x.offset_ms), num(x.clock_start_ms), num(x.clock_end_ms)]),
         [[1, 0, 0, 3000], [2, 8500, 1000, 25000], [3, 24500, 500, 2500]], 'every run at its presentation start');
@@ -556,6 +559,15 @@ async function verifyBehaviour(report) {
       const set = await exportAudio(A, await packageOf(ra), []);
       assert.deepEqual(set.map((x) => [x.run_ordinal, num(x.expected_duration_ms)]), [[1, 1_200_000], [2, 300_000]]);
       assert.equal(new Set((await artifactsOf(A)).map((x) => x.plan_digest)).size, 2, 'each part has its own plan digest');
+      // The PO's acceptance of CP-β.3: no silence near the limit is no failure and no loss. The cut goes through the turn;
+      // the parts are the presentation end to end, and BOTH parts read the run that sounds across the cut, so each
+      // encoder runs on through it (the first part's tail, the second's lead) and the junction is never heard.
+      const aj = await claimSet(set[0].set_id);
+      const aReads = await Promise.all(aj.map((x) => exportJob(x.id, x.lease_id)));
+      assert.deepEqual(aReads.map((x) => x.filter((y) => y.entry === 'JOB').map((y) => [num(y.clock_start_ms), num(y.clock_end_ms), num(y.offset_ms)])[0]),
+        [[0, 1_200_000, 1_500_000], [1_200_000, 1_500_000, 1_500_000]], 'the parts end to end, each knowing the presentation\'s end');
+      assert.deepEqual(aReads.map((x) => x.filter((y) => y.entry === 'RUN').map((y) => [y.run_ordinal, num(y.offset_ms)])), [[[1, 0]], [[1, 0]]],
+        'the one run sounding across the cut is read by both parts');
       // Two turns with a 10 s pause between them (presented 1.5 s): the cut is the latest grid point inside it.
       const B = await human();
       const sb = await newSession(B);
@@ -577,6 +589,37 @@ async function verifyBehaviour(report) {
       assert.deepEqual([num(j2.clock_start_ms), num(j2.clock_end_ms)], [701_376, 1_391_500]);
       assert.deepEqual(second.filter((x) => x.entry === 'RUN').map((x) => [x.run_ordinal, num(x.offset_ms)]), [[1, 0]], 'the run overlapping the part');
       assert.deepEqual(second.filter((x) => x.entry === 'HELD').map((x) => num(x.elapsed_ms)), [10_000]);
+    });
+
+    await report.isolated('E5 the revalidation before the commit: the same command asked again re-checks the SOURCE first and makes nothing; the parts\' lifetime is no bound', async () => {
+      const r = await threeRunReplay();
+      const pkg = await packageOf(r);
+      await gate(true);
+      const command = randomUUID();
+      const [part] = await exportAudio(r.user, pkg, PACES, command);
+      const [job] = await claimSet(part.set_id);
+      assert.equal((await tm(`SELECT public.server_complete_transient_media_job_v1($1, $2, 1000, 26500, $3, 10, 5, 100, 3) AS o`,
+        [job.id, job.lease_id, DIGEST('a')]))[0].o, 'READY');
+      const before = (await artifactsOf(r.user)).length;
+      const again = await exportAudio(r.user, pkg, PACES, command);
+      assert.deepEqual(again.map((x) => [x.artifact_id, x.job_state]), [[part.artifact_id, 'READY']], 'the very parts, READY');
+      // A render longer than the parts' 58 minutes on the server: the set has EXPIRED; the same command still answers it
+      // (the source current), and nothing new is made — no artifact, no job, no live-call refusal for a known command.
+      await owner();
+      await q("SET LOCAL session_replication_role = 'replica'");
+      await q('UPDATE voice_private.transient_media_artifacts SET expires_at = created_at + interval \'1 millisecond\' WHERE user_id = $1', [r.user]);
+      await q("SET LOCAL session_replication_role = 'origin'");
+      const expired = await exportAudio(r.user, pkg, PACES, command);
+      assert.deepEqual(expired.map((x) => [x.artifact_id, x.job_state]), [[part.artifact_id, 'EXPIRED']], 'the same set, EXPIRED, still answered');
+      assert.equal((await artifactsOf(r.user)).length, before, 'nothing new is made by the re-ask');
+      // The source no longer current (the gate closed; the package's version superseded or deleted): refused first, 404.
+      await gate(false);
+      const shut = await rejected(() => exportAudio(r.user, pkg, PACES, command), ['P0002'], /TRANSIENT_NOT_AVAILABLE/u);
+      assert.equal(shut.detail, '', 'a closed gate names no cause');
+      await gate(true);
+      await service('SELECT * FROM public.server_delete_voice_recording_v1($1, $2)', [r.user, r.c2.recording]);
+      await rejected(() => exportAudio(r.user, pkg, PACES, command), ['P0002'], /TRANSIENT_NOT_AVAILABLE/u);
+      assert.equal((await artifactsOf(r.user)).length, before, 'and still nothing new');
     });
   } finally {
     await q('ROLLBACK');

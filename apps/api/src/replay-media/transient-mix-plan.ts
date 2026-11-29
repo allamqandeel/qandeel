@@ -62,6 +62,11 @@ export interface MixPlan {
   readonly storageKey: string;
   readonly expectedMs: number;
   readonly totalSamples: number;
+  /**
+   * CP-β.3, an export part after the first: how many of `totalSamples` lie before the part's start. The file states them in
+   * its edit list as encoder delay, so no player hears them (`transient-export-plan.ts`). Playback has none.
+   */
+  readonly leadSamples?: number;
   /** Ordered by the first sample each source writes. */
   readonly sources: readonly SourcePlan[];
 }

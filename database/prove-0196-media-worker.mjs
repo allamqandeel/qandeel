@@ -27,6 +27,10 @@
 //   W11  V-33 runtime  with no worker, a request's rows stay PENDING (no job runs anywhere else)
 //   W12  V-36 (2) – (4)  with every pool instance stopped the watchdog expires, marks late, erases, and reports the pool
 //        heartbeat absent; a stopped watchdog's own heartbeat goes stale; every metric label is content-free
+//   W13  S8B-07 CP-β.3 (0206; the PO's acceptance, 2026-11-29): an export cut on the grid alone, THROUGH sound (no silence
+//        near the 20-minute limit), made by the shipped export plan and mixer and joined as the phone muxes the parts →
+//        the presentation sample for sample (nothing lost, repeated or inserted), each file stating its own delay, and
+//        the junction no louder than the codec's own noise; the same cut encoded cold fails that criterion (the click)
 //   P01  P-5 / D-06  a 60-minute listening file: wall time against the D-06.5 cap, CPU, bytes, store operations, RSS
 //
 // Fixtures are COMMITTED (the worker runs on its own connections as the Replay role) and removed at the end; the Replay
@@ -58,6 +62,9 @@ const { S3TransientAudioStore, SourceTooLargeError } = load('replay-media/transi
 const { assertPinnedFfmpeg, moovBeforeMdat } = load('replay-media/replay-ffmpeg.js');
 const { OpusPacketEncoder, UPLINK_OPUS, DOWNLINK_OPUS } = load('voice/call/codec/opus-codec.js');
 const { muxOggOpus, oggCrc32 } = load('voice/call/codec/ogg-opus.js');
+const { planExportMix, EXPORT_LEAD_SAMPLES, EXPORT_TAIL_SAMPLES, AAC_ENCODER_PRIMING_SAMPLES } = load('replay-media/transient-export-plan.js');
+const { executeMix } = load('replay-media/transient-mixer.js');
+const { editListStart } = load('replay-media/replay-ffmpeg.js');
 
 const POOL = 'qandeel_replay_media';
 const L_MS = 300_000;
@@ -1052,6 +1059,128 @@ async function w12Watchdog(report, ps, worker, watchdog, telemetry) {
   });
 }
 
+// ------------------------------------------------------------------ W13: the export's part junction (CP-β.3)
+/** A voiced, speech-like sound with no silence anywhere: a gliding fundamental and its harmonics, syllable-rate amplitude. */
+function voicedPcm(rate, ms) {
+  const out = new Float32Array((rate * ms) / 1000);
+  let phase = 0;
+  for (let i = 0; i < out.length; i += 1) {
+    const t = i / rate;
+    phase += (2 * Math.PI * (165 + 55 * Math.sin(2 * Math.PI * 0.7 * t))) / rate;
+    let v = 0;
+    for (let h = 1; h <= 12; h += 1) v += Math.sin(h * phase) / h;
+    out[i] = 0.25 * v * (0.55 + 0.45 * Math.sin(2 * Math.PI * 4 * t));
+  }
+  return out;
+}
+/** The phone's mux of the parts (AacPriming): each file's units after its stated delay, a unit with less than half a unit
+ *  left before the next part's start dropped, every other unit as it is; then decoded ONCE as one stream. */
+function phoneJoin(dir, parts) {
+  const units = [];
+  for (const [k, part] of parts.entries()) {
+    const m4a = join(dir, `part-${k}.m4a`);
+    const adts = join(dir, `part-${k}.aac`);
+    writeFileSync(m4a, part.bytes);
+    execFileSync(BIN.ffmpeg, ['-nostdin', '-v', 'error', '-i', m4a, '-c', 'copy', '-f', 'adts', '-y', adts]);
+    const b = readFileSync(adts);
+    const mine = [];
+    for (let o = 0; o + 7 <= b.length;) { const len = ((b[o + 3] & 3) << 11) | (b[o + 4] << 3) | (b[o + 5] >> 5); mine.push(b.subarray(o, o + len)); o += len; }
+    assert.equal(part.delay % 1024, 0, 'a stated delay of whole units');
+    const kept = mine.slice(part.delay / 1024).filter((_, j) => k === parts.length - 1 || (part.samples - j * 1024) * 2 >= 1024);
+    units.push(...kept);
+  }
+  const joined = join(dir, 'joined.aac');
+  writeFileSync(joined, Buffer.concat(units));
+  const raw = execFileSync(BIN.ffmpeg, ['-nostdin', '-v', 'error', '-i', joined, '-f', 'f32le', '-ac', '1', '-ar', '48000', 'pipe:1'], { maxBuffer: 1 << 30 });
+  const out = new Float32Array(raw.length / 4);
+  new Uint8Array(out.buffer).set(raw);
+  return out;
+}
+const errorIn = (got, want, a, b) => {
+  let max = 0; let e = 0; let pw = 0;
+  for (let i = a; i < b; i += 1) { const d = got[i] - want[i]; max = Math.max(max, Math.abs(d)); e += d * d; pw += want[i] * want[i]; }
+  return { max, snrDb: 10 * Math.log10(pw / e) };
+};
+/** The same plan without the encoders' overlap (a cold cut), to show the criterion catches the click. */
+function coldOf(plan, first) {
+  const lead = plan.leadSamples ?? 0;
+  const total = plan.totalSamples - lead - (first ? EXPORT_TAIL_SAMPLES : 0);
+  const sources = plan.sources.map((src) => ({
+    ...src,
+    pieces: src.pieces.map((x) => {
+      const at = x.at - lead;
+      const skip = Math.max(0, -at);
+      return { from: x.from + skip, to: Math.min(x.to, x.from + skip + (total - Math.max(0, at))), at: Math.max(0, at) };
+    }).filter((x) => x.from < x.to),
+  }));
+  return { ...plan, totalSamples: total, leadSamples: 0, sources };
+}
+async function w13ExportJunction(report) {
+  await report.section('W13 CP-β.3: a grid-only cut through sound — the parts end to end are the presentation, the junction inaudible; a cold cut is not', async () => {
+    const RATE = 48_000;
+    const MS = 40_000;
+    const CUT = 20_032; // a point of the 64 ms grid, in the middle of continuous voiced sound
+    const dir = mkdtempSync(join(tmpdir(), 'qandeel-w13-'));
+    try {
+      const source = voicedPcm(RATE, MS);
+      writeFileSync(join(dir, 'source.f32'), Buffer.from(source.buffer));
+      execFileSync(BIN.ffmpeg, ['-nostdin', '-v', 'error', '-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', join(dir, 'source.f32'),
+        '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', '-f', 'mp4', '-y', join(dir, 'note.m4a')]);
+      const note = readFileSync(join(dir, 'note.m4a'));
+      const NOTE_KEY = 'voice-note/00000000-0000-4000-8000-00000000f013';
+      const store = memoryStore(new Map([[NOTE_KEY, note]]));
+      // The reference is the source as the mixer hears it (the note decoded), so only the export's own cut is measured.
+      const reference = await (async () => {
+        const raw = execFileSync(BIN.ffmpeg, ['-nostdin', '-v', 'error', '-i', join(dir, 'note.m4a'), '-f', 'f32le', '-ac', '1', '-ar', String(RATE), 'pipe:1'], { maxBuffer: 1 << 30 });
+        const out = new Float32Array(raw.length / 4);
+        new Uint8Array(out.buffer).set(raw);
+        return out;
+      })();
+      const rowsOf = (from, to) => [
+        { entry: 'JOB', run_ordinal: from === 0 ? 1 : 2, offset_ms: MS, storage_key: `voice-transient/00000000-0000-4000-8000-00000000f01${from === 0 ? 1 : 2}`,
+          expected_duration_ms: to - from, generation: 1, clock_start_ms: from, clock_end_ms: to },
+        { entry: 'RUN', run_ordinal: 1, offset_ms: 0, clock_start_ms: 0, clock_end_ms: MS },
+        { entry: 'AUDIBLE', run_ordinal: 1, track: 'NOTE', clock_start_ms: 0, clock_end_ms: MS },
+        { entry: 'SEGMENT', run_ordinal: 1, storage_key: NOTE_KEY, track: 'NOTE', segment_index: 0, content_type: 'audio/mp4', byte_size: note.length },
+      ].map((r) => ({ track: null, segment_index: null, content_type: null, byte_size: null, elapsed_ms: null, gap_kind: null,
+        window_ordinal: null, selected_ordinal: null, storage_key: null, offset_ms: null, expected_duration_ms: null, generation: null,
+        clock_start_ms: null, clock_end_ms: null, ...r }));
+      const mix = async (plan, name) => {
+        const scratchDir = mkdtempSync(join(dir, `${name}-`));
+        const out = await executeMix(plan, { bin: BIN, store, scratchDir, meter: { ops: 0, bytesRead: 0 }, signal: new AbortController().signal, minFreeBytes: 0 });
+        return { bytes: readFileSync(out.path), delay: await editListStart(out.path), durationMs: out.durationMs };
+      };
+      const plans = [planExportMix(rowsOf(0, CUT)), planExportMix(rowsOf(CUT, MS))];
+      const made = [await mix(plans[0], 'a'), await mix(plans[1], 'b')];
+      assert.deepEqual(made.map((m) => m.delay), [AAC_ENCODER_PRIMING_SAMPLES, AAC_ENCODER_PRIMING_SAMPLES + EXPORT_LEAD_SAMPLES],
+        'each file states the encoder priming, plus the lead for the part after the cut');
+      assert.ok(Math.abs(made[0].durationMs - CUT) <= 43 && Math.abs(made[1].durationMs - (MS - CUT)) <= 43, 'inside 0196\'s completion tolerance');
+      const lengths = [CUT * 48, (MS - CUT) * 48];
+      const joined = phoneJoin(dir, made.map((m, k) => ({ ...m, samples: lengths[k] })));
+      const N = MS * 48;
+      assert.ok(joined.length >= N && joined.length - N < 1024, `the presentation's length, to the last unit (${joined.length - N} samples of the final unit's padding)`);
+      const W = 2048;
+      const at = CUT * 48;
+      const junction = errorIn(joined, reference, at - W, at + W);
+      const elsewhere = [errorIn(joined, reference, 4096, at - 4 * W), errorIn(joined, reference, at + 4 * W, N - 4096)];
+      const noise = Math.max(...elsewhere.map((x) => x.max));
+      const snr = Math.min(...elsewhere.map((x) => x.snrDb));
+      assert.ok(junction.max <= noise, `the junction's largest error ${junction.max.toFixed(4)} is the codec's noise elsewhere (${noise.toFixed(4)}) at most`);
+      assert.ok(junction.snrDb >= snr - 3, `the junction SNR ${junction.snrDb.toFixed(1)} dB is within 3 dB of the rest (${snr.toFixed(1)} dB)`);
+      // The criterion catches a click: the same cut, the encoders cold at it (no lead, no tail).
+      const cold = [await mix(coldOf(plans[0], true), 'c'), await mix(coldOf(plans[1], false), 'd')];
+      const coldJoined = phoneJoin(dir, cold.map((m, k) => ({ ...m, samples: lengths[k] })));
+      const coldJunction = errorIn(coldJoined, reference, at - W, at + W);
+      assert.ok(coldJunction.max > noise && coldJunction.snrDb < snr - 3, `a cold cut is heard (largest error ${coldJunction.max.toFixed(4)}, SNR ${coldJunction.snrDb.toFixed(1)} dB)`);
+      w13Facts = { junctionMax: +junction.max.toFixed(5), junctionSnrDb: +junction.snrDb.toFixed(1), noiseMax: +noise.toFixed(5), snrDb: +snr.toFixed(1),
+        coldMax: +coldJunction.max.toFixed(5), coldSnrDb: +coldJunction.snrDb.toFixed(1), paddingSamples: joined.length - N };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+let w13Facts = null;
+
 async function p01Performance(report, ps, worker) {
   let facts = null;
   await report.section('P01 P-5 / D-06: a 60-minute listening file inside the D-06.5 wall cap; resources measured', async () => {
@@ -1173,6 +1302,7 @@ runVerifier('prove-0196-media-worker', async (setStage) => {
     await w10Generations(report, ps, worker, scratchRoot);
     await w11NoWorker(report, ps);
     await w12Watchdog(report, ps, worker, watchdog, telemetry);
+    await w13ExportJunction(report);
     if (process.env.REPLAY_PROOF_SKIP_PERF !== '1') perf = await p01Performance(report, ps, worker);
     await report.section('V-18: nothing the Replay pool printed while it worked names an id, a key or a digest', async () => {
       const text = printedDuringWork.join('');
@@ -1190,6 +1320,7 @@ runVerifier('prove-0196-media-worker', async (setStage) => {
   console.log(`prove-0196 store: ${STORE_MODE}`);
   console.log(`prove-0196 measurement: max absent amplitude ${measured.maxAbsent.toFixed(5)} (≤ ${ABSENT}), min present ${measured.minPresent.toFixed(4)}`);
   for (const o of measured.onsets) console.log(`prove-0196 onset: ${o.label}: ${o.at} ms (expected ${o.expectedMs} ± ${AAC_FRAME_MS})`);
+  if (w13Facts) console.log(`prove-0196 W13 junction: ${JSON.stringify(w13Facts)}`);
   if (perf) console.log(`prove-0196 P01 facts: ${JSON.stringify(perf)}`);
   report.print();
   report.assertAllPassed();

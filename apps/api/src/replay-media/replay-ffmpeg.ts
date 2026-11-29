@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { open } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import type { Writable } from 'node:stream';
 import { MixFailure, OUTPUT_RATE, PLAYBACK_AUDIO, type AudioFormat } from './transient-mix-plan';
 
@@ -108,10 +108,18 @@ export interface Encoder {
   readonly done: Promise<void>;
 }
 
-export function startEncoder(bin: FfmpegBinaries, outputPath: string, signal: AbortSignal, format: AudioFormat = PLAYBACK_AUDIO): Encoder {
+/**
+ * `leadSamples` (CP-β.3, an export part after the first): the first samples written are stated in the file's edit list as
+ * encoder delay, on top of the encoder's own priming, so no player hears them (`transient-export-plan.ts`). The written
+ * edit list is checked afterwards (`editListStart`), never assumed.
+ */
+export function startEncoder(bin: FfmpegBinaries, outputPath: string, signal: AbortSignal, format: AudioFormat = PLAYBACK_AUDIO,
+                             leadSamples = 0): Encoder {
+  if (!Number.isSafeInteger(leadSamples) || leadSamples < 0) throw new MixFailure('DECODE_FAILED');
+  const lead = leadSamples > 0 ? ['-output_ts_offset', (-leadSamples / format.rate).toFixed(6)] : [];
   const child = spawn(bin.ffmpeg, [
     ...QUIET, ...BOUNDS, '-f', 'f32le', '-ar', String(format.rate), '-ac', '1', '-i', 'pipe:0',
-    '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', format.bitrate, '-ar', String(format.rate), '-ac', '1',
+    '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', format.bitrate, '-ar', String(format.rate), '-ac', '1', ...lead,
     '-map_metadata', '-1', '-map_chapters', '-1', ...BITEXACT, '-movflags', '+faststart', '-f', 'mp4', '-y', outputPath,
   ], { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
   let stderrBytes = 0;
@@ -161,6 +169,37 @@ export async function probeOutput(bin: FfmpegBinaries, path: string, signal: Abo
   if (!Number.isFinite(seconds) || seconds <= 0) throw new MixFailure('DECODE_FAILED');
   if (!(await moovBeforeMdat(path))) throw new MixFailure('DECODE_FAILED');
   return { durationMs: Math.round(seconds * 1000) };
+}
+
+/**
+ * CP-β.3: the media time (in samples) at which the file's one audio track is presented, from its one edit (`moov/trak/edts/elst`):
+ * the samples every player drops before the first it plays. null: no single such edit (the caller refuses the file).
+ */
+export async function editListStart(path: string): Promise<number | null> {
+  const bytes = await readFile(path);
+  const find = (from: number, to: number, type: string): [number, number] | null => {
+    for (let at = from; at + 8 <= to;) {
+      let size = bytes.readUInt32BE(at);
+      let header = 8;
+      if (size === 1) { size = Number(bytes.readBigUInt64BE(at + 8)); header = 16; }
+      if (size < header || at + size > to) return null;
+      if (bytes.toString('latin1', at + 4, at + 8) === type) return [at + header, at + size];
+      at += size;
+    }
+    return null;
+  };
+  const moov = find(0, bytes.length, 'moov');
+  const trak = moov && find(moov[0], moov[1], 'trak');
+  if (trak === null || (moov && find(trak[1], moov[1], 'trak') !== null)) return null;
+  const edts = find(trak[0], trak[1], 'edts');
+  const elst = edts && find(edts[0], edts[1], 'elst');
+  if (elst === null || elst[1] - elst[0] < 8) return null;
+  const version = bytes.readUInt8(elst[0]);
+  if (bytes.readUInt32BE(elst[0] + 4) !== 1) return null;
+  const entry = elst[0] + 8;
+  if (version === 0 && entry + 12 <= elst[1]) return bytes.readInt32BE(entry + 4);
+  if (version === 1 && entry + 20 <= elst[1]) return Number(bytes.readBigInt64BE(entry + 8));
+  return null;
 }
 
 /** Walks the top-level MP4 boxes: `moov` must come before `mdat`. */

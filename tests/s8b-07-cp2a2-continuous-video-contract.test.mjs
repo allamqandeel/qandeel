@@ -315,3 +315,37 @@ test('CP-β.3 (0206): the server makes the video\'s audio in parts on the phone\
   const code = port.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, '');
   assert.doesNotMatch(code, /console\.|setTimeout|setInterval|Date\.now|\/replay\/|Platform\.|from 'react-native'/u, 'no log, no timer, no Replay route, no platform branch');
 });
+
+test('CP-β.3 acceptance (the PO, 2026-11-29): a cut through sound is inaudible and loses nothing; no imposed maximum duration', () => {
+  // The encoders' overlap at every cut: a later part's lead, stated as encoder delay; an earlier part's tail, dropped.
+  const plan = read('apps/api/src/replay-media/transient-export-plan.ts');
+  assert.match(plan, /export const EXPORT_LEAD_SAMPLES = 4 \* AAC_UNIT_SAMPLES;/u);
+  assert.match(plan, /export const EXPORT_TAIL_SAMPLES = 1 \* AAC_UNIT_SAMPLES;/u);
+  assert.match(plan, /const lead = partFrom > 0 \? EXPORT_LEAD_SAMPLES : 0;\n\s+const tail = partTo < presentationEnd \? EXPORT_TAIL_SAMPLES : 0;/u);
+  assert.match(plan, /at: \(shift \+ timeline\.fileMs\(a\)\) \* spm \+ lead \}, totalSamples\)/u);
+  const ffmpeg = read('apps/api/src/replay-media/replay-ffmpeg.ts');
+  assert.match(ffmpeg, /const lead = leadSamples > 0 \? \['-output_ts_offset', \(-leadSamples \/ format\.rate\)\.toFixed\(6\)\] : \[\];/u);
+  // The stated delay is read back from the written file, never assumed from the arguments.
+  assert.match(read('apps/api/src/replay-media/transient-mixer.ts'),
+    /if \(plan\.ownerKind === 'REPLAY_EXPORT' && await editListStart\(output\) !== AAC_ENCODER_PRIMING_SAMPLES \+ \(plan\.leadSamples \?\? 0\)\) \{/u);
+  // 0206 F reads every run reaching into the encoded span, and names the presentation's end.
+  const sql = read('database/migrations/0206_s8b_07_replay_export_audio_v1.sql');
+  assert.match(sql, /WHERE o\.off < v_to \+ 22 AND o\.off \+ r\.expected_duration_ms > v_from - 86/u);
+  assert.match(sql, /SELECT 'JOB'::text, v_job\.run_ordinal, v_layout\.part_ends_ms\[cardinality\(v_layout\.part_ends_ms\)\], v_job\.storage_key,/u);
+  assert.match(plan, /EXPORT_LEAD_MS_CEIL = Math\.ceil\(EXPORT_LEAD_SAMPLES \/ EXPORT_SAMPLES_PER_MS\);/u);
+  // The proofs that hold it: the plan's property test, the verifier's grid-only cut and re-ask, the real-ffmpeg junction.
+  assert.match(read('apps/api/src/replay-media/transient-export-plan.spec.ts'), /at any cut on the grid, the kept samples of the parts are the presentation exactly, end to end/u);
+  const verifier = read('database/verify-migration-0206.mjs');
+  assert.match(verifier, /'the one run sounding across the cut is read by both parts'/u);
+  assert.match(verifier, /E5 the revalidation before the commit/u);
+  const worker = read('database/prove-0196-media-worker.mjs');
+  assert.match(worker, /await w13ExportJunction\(report\);/u);
+  assert.match(worker, /assert\.ok\(coldJunction\.max > noise && coldJunction\.snrDb < snr - 3,/u, 'the criterion is shown to catch a click');
+  // The phone is unchanged: a stated delay of any whole number of units is dropped as priming (JUnit), the tail by the half-unit rule.
+  assert.match(read(`${EXPORT_KOTLIN.replace('/main/', '/test/')}/ReplayExportPartsTest.kt`), /CP-beta-3 a part after a cut states its lead as encoder delay/u);
+  // No imposed maximum: the revalidation re-asks the SOURCE under the same command; the parts' lifetime is no criterion.
+  const port = read('apps/mobile/src/replay-export/export-audio.ts');
+  assert.match(port, /try \{ set = await ask\(\); \} catch \{ return false; \}/u);
+  assert.match(port, /if \(set\.state === 'EXPIRED' \|\| set\.state === 'RELEASED'\) return true;/u);
+  assert.doesNotMatch(port.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, ''), /\/status/u, 'no status read decides the commit');
+});

@@ -11,10 +11,34 @@ import {
  * file starts at its presentation start (the database's layout), and everything between the runs (the reading time of a
  * text item, the boundary pause) is silence materialized in the file. Inside a run, the placement is playback's exactly
  * (`RunTimeline`: only the AUDIBLE spans are heard, a HELD span over 3000 ms is presented as 1500 ms), moved by the run's
- * start and cut to the part. A cut lies in silence (0206 D), so nothing audible is ever split; the clipping below is exact
- * regardless.
+ * start and cut to the part. The clipping is exact.
+ *
+ * THE CUT (the PO's acceptance of CP-β.3, 2026-11-29: no loss, duplication or inserted sound, no audible discontinuity at a
+ * part boundary, even where no silence lies near the 20-minute limit and the cut falls through sound). Each part is
+ * encoded alone, and an AAC unit's samples are overlapped with its neighbours' (MDCT): a part that ends or starts cold at
+ * its cut decodes wrongly over the unit next to it (measured on the desktop, ffmpeg 9.0.2, a cut through a voiced sound:
+ * SNR 7.2 dB there against 32.1 dB for one continuous encode — a click). So each encoder runs on past its part:
+ *   - a part after the first also encodes the EXPORT_LEAD_SAMPLES before its start, and its file STATES them in its edit
+ *     list as encoder delay (`-output_ts_offset`): every player, the phone's muxer too (`AacPriming`: a unit wholly before
+ *     0 is dropped), drops them as priming, so none of them is heard and its first kept unit is a warm encoder's;
+ *   - a part before the last also encodes the EXPORT_TAIL_SAMPLES after its end: its last kept unit is encoded with the
+ *     sound that follows it, and the extra unit starts exactly at the next part's start, which the phone's half-unit rule
+ *     drops (`AacPriming.placedUs`).
+ * The kept samples are exactly the part's span, so the parts end to end are the presentation, sample for sample (measured:
+ * SNR 30.3 dB at the cut, the junction's largest error 0.023 against 0.033 elsewhere).
  */
 export const EXPORT_SAMPLES_PER_MS = EXPORT_AUDIO.rate / 1000;
+/** Samples per AAC-LC unit. */
+export const AAC_UNIT_SAMPLES = 1024;
+/** The ffmpeg 9.0.2 native AAC encoder's own priming (its initial padding): one unit. */
+export const AAC_ENCODER_PRIMING_SAMPLES = 1024;
+/** Four units (85.333 ms) before a part's start; stated as encoder delay, never heard. */
+export const EXPORT_LEAD_SAMPLES = 4 * AAC_UNIT_SAMPLES;
+/** One unit (21.333 ms) after a part's end; dropped by the phone, and inside 0196's 43 ms completion tolerance. */
+export const EXPORT_TAIL_SAMPLES = 1 * AAC_UNIT_SAMPLES;
+/** 0206 F reads every run that reaches into [from − 86, to + 22) ms: the lead and the tail, rounded up to whole ms. */
+export const EXPORT_LEAD_MS_CEIL = Math.ceil(EXPORT_LEAD_SAMPLES / EXPORT_SAMPLES_PER_MS);
+export const EXPORT_TAIL_MS_CEIL = Math.ceil(EXPORT_TAIL_SAMPLES / EXPORT_SAMPLES_PER_MS);
 
 /** One row of `server_read_transient_export_job_v1`: the JOB row, the RUN rows, their plan rows and their SEGMENT rows. */
 export interface ExportJobRow {
@@ -42,7 +66,7 @@ const num = (value: string | number | null | undefined): number => {
   return n;
 };
 
-/** Cuts a piece to the part's samples [0, total): what lies outside is another part's. */
+/** Cuts a piece to the samples the part's file encodes, [0, total): what lies outside is another part's. */
 function clip(piece: Piece, total: number): Piece | null {
   const lead = Math.max(0, -piece.at);
   const at = piece.at + lead;
@@ -51,16 +75,20 @@ function clip(piece: Piece, total: number): Piece | null {
   return from < to && at < total ? { from, to, at } : null;
 }
 
-/** The part's plan, or a MixFailure. `rows` is `server_read_transient_export_job_v1` in full. */
+/** The part's plan, or a MixFailure. `rows` is `server_read_transient_export_job_v1` in full (its JOB row's offset_ms is the
+ * presentation's end, so the last part is known). */
 export function planExportMix(rows: readonly ExportJobRow[]): MixPlan {
   const job = rows.find((r) => r.entry === 'JOB');
   if (job === undefined || job.storage_key === null) throw new MixFailure('DECODE_FAILED');
   const partFrom = num(job.clock_start_ms);
   const partTo = num(job.clock_end_ms);
   const expectedMs = num(job.expected_duration_ms);
-  if (!(0 <= partFrom && partFrom < partTo) || partTo - partFrom !== expectedMs) throw new MixFailure('LENGTH_MISMATCH');
+  const presentationEnd = num(job.offset_ms);
+  if (!(0 <= partFrom && partFrom < partTo && partTo <= presentationEnd) || partTo - partFrom !== expectedMs) throw new MixFailure('LENGTH_MISMATCH');
   const spm = EXPORT_SAMPLES_PER_MS;
-  const totalSamples = expectedMs * spm;
+  const lead = partFrom > 0 ? EXPORT_LEAD_SAMPLES : 0;
+  const tail = partTo < presentationEnd ? EXPORT_TAIL_SAMPLES : 0;
+  const totalSamples = expectedMs * spm + lead + tail;
   const runs = rows.filter((r) => r.entry === 'RUN');
   if (new Set(runs.map((r) => r.run_ordinal)).size !== runs.length) throw new MixFailure('DECODE_FAILED');
   const sources: SourcePlan[] = [];
@@ -71,7 +99,8 @@ export function planExportMix(rows: readonly ExportJobRow[]): MixPlan {
       mine.filter((r) => r.entry === 'HELD').map((r) => ({ a: num(r.clock_start_ms), b: num(r.clock_end_ms) })));
     // The run's file starts at its presentation start; the part starts at partFrom.
     const shift = num(run.offset_ms) - partFrom;
-    if (shift + timeline.fileLengthMs <= 0 || shift >= expectedMs) throw new MixFailure('DECODE_FAILED');
+    // The database read exactly the runs reaching into the encoded span; any other is not this part's.
+    if (shift + timeline.fileLengthMs <= -EXPORT_LEAD_MS_CEIL || shift >= expectedMs + EXPORT_TAIL_MS_CEIL) throw new MixFailure('DECODE_FAILED');
     const audible = mine.filter((r) => r.entry === 'AUDIBLE').map((r) => {
       if (r.track !== 'USER' && r.track !== 'QANDEEL' && r.track !== 'NOTE') throw new MixFailure('DECODE_FAILED');
       return { track: r.track, a: num(r.clock_start_ms), b: num(r.clock_end_ms) };
@@ -90,7 +119,7 @@ export function planExportMix(rows: readonly ExportJobRow[]): MixPlan {
         const a = Math.max(span.a, start);
         const b = Math.min(span.b, end);
         if (a >= b) continue;
-        const cut = clip({ from: (a - start) * spm, to: (b - start) * spm, at: (shift + timeline.fileMs(a)) * spm }, totalSamples);
+        const cut = clip({ from: (a - start) * spm, to: (b - start) * spm, at: (shift + timeline.fileMs(a)) * spm + lead }, totalSamples);
         if (cut !== null) pieces.push(cut);
       }
       if (pieces.length === 0) continue;
@@ -104,6 +133,6 @@ export function planExportMix(rows: readonly ExportJobRow[]): MixPlan {
   }
   return {
     ownerKind: 'REPLAY_EXPORT', format: EXPORT_AUDIO, generation: num(job.generation), storageKey: job.storage_key, expectedMs,
-    totalSamples, sources: sources.sort((x, y) => x.pieces[0]!.at - y.pieces[0]!.at),
+    totalSamples, leadSamples: lead, sources: sources.sort((x, y) => x.pieces[0]!.at - y.pieces[0]!.at),
   };
 }

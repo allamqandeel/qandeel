@@ -27,14 +27,18 @@
 --      inside the 0196 byte bound (25 MiB; 20 min at 96 kb/s is 14.4 MB) and the D-06.5 wall cap. A cut is a point of
 --      the 64 ms grid (3 × 1024 samples at 48 kHz, so every AAC unit of one part abuts the next part's) inside silence
 --      (a reading pause, a boundary pause or a held span, with 64 ms of silence on each side), the latest one within
---      the 20 minutes; only a stretch of 20 minutes with no such silence is cut on the grid alone.
+--      the 20 minutes; only a stretch of 20 minutes with no such silence is cut on the grid alone. That cut never fails
+--      the export and never loses, repeats or inserts a sample: the parts end to end are the presentation exactly, and
+--      the encoders' overlap at every cut (F) keeps a cut through sound inaudible.
 --   E. public.server_request_transient_export_audio_v1: validates the package and the paces, records the layout (a
 --      different layout for the same package is refused), then asks the ONE request path of 0196 for the set, so the
 --      ledger, the live-call refusal (RT-1, INFRA-07-04), the backpressure, the generations, the 58-minute cap and the
 --      erasure ledger are the same code. It inserts no artifact itself: 0196's request stays the only writer.
---   F. public.server_read_transient_export_job_v1: a part's inputs under a live lease and a readable source — the part,
---      every run that overlaps it with its presentation start, those runs' plan rows, and only their STORED segments
---      that intersect a selected track's AUDIBLE span (C-B4, as playback).
+--   F. public.server_read_transient_export_job_v1: a part's inputs under a live lease and a readable source — the part
+--      and the presentation's end, every run that reaches into the part's ENCODED span (the part, 86 ms before it and
+--      22 ms after it: the encoders' overlap at a cut, so a cut through sound is never heard; the PO's acceptance of
+--      CP-β.3, 2026-11-29) with its presentation start, those runs' plan rows, and only their STORED segments that
+--      intersect a selected track's AUDIBLE span (C-B4, as playback).
 --
 -- ## What 0196 functions are replaced (CREATE OR REPLACE, the same signatures; every LISTENING and REPLAY_PLAYBACK path
 --    is kept as it was, byte for byte where nothing changes)
@@ -678,12 +682,15 @@ BEGIN
              o.off
         FROM voice_private.transient_plan_runs_v1(v_job.user_id, v_job.replay_version_id) r
         JOIN unnest(v_layout.run_offsets_ms) WITH ORDINALITY AS o(off, k) ON o.k = r.run_ordinal
-       WHERE o.off < v_to AND o.off + r.expected_duration_ms > v_from
+       -- The encoded span: the part, its lead and its tail (transient-export-plan.ts, EXPORT_LEAD_MS_CEIL / _TAIL_):
+       -- each encoder runs on past its cut, so the junction decodes as one stream (the PO's acceptance of CP-β.3).
+       WHERE o.off < v_to + 22 AND o.off + r.expected_duration_ms > v_from - 86
     ), plan AS (
       SELECT p.*, r.n FROM public.resolve_replay_version_audio_plan_v1(v_job.user_id, v_job.replay_version_id) p
         JOIN runs r ON r.e = p.entry_ordinal
     )
-    SELECT 'JOB'::text, v_job.run_ordinal, NULL::bigint, v_job.storage_key, v_job.expected_duration_ms, v_job.generation,
+    -- The JOB row's offset_ms is the presentation's end: the last part has no tail.
+    SELECT 'JOB'::text, v_job.run_ordinal, v_layout.part_ends_ms[cardinality(v_layout.part_ends_ms)], v_job.storage_key, v_job.expected_duration_ms, v_job.generation,
            NULL::text, NULL::integer, NULL::text, NULL::bigint, v_from, v_to, NULL::bigint, NULL::text, NULL::integer,
            NULL::integer
     UNION ALL

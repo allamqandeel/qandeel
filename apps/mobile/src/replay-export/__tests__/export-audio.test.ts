@@ -90,15 +90,26 @@ describe('the export audio port', () => {
     await expect(bad.prepare('/folder')).rejects.toEqual(new ReplayExportAudioError('INVALID'));
   });
 
-  it('revalidates every part (READY and readable) and releases every part once', async () => {
-    let state = 'READY';
-    const w = world([READY], { status: () => ({ status: 200, body: { state, failure: null, readableForMs: 10_000, reason: null } }) });
-    expect(await w.audio.revalidate()).toBe(false); // nothing prepared yet
+  it('revalidates the SOURCE under the same command (never the parts\' 58-minute life) and releases every part once', async () => {
+    const OTHER = answer('READY', [{ artifactId: A2, durationMs: 701_376 }, { artifactId: A1, durationMs: 690_124 }]);
+    const w = world([READY, READY, answer('EXPIRED', [], 0), answer('RELEASED', [], 0), { status: 404, body: { outcome: 'NOT_FOUND', reason: '' } },
+      'NETWORK', OTHER, answer('FAILED', [], 0), { status: 409, body: { outcome: 'LAYOUT_MISMATCH' } }]);
+    expect(await w.audio.revalidate()).toBe(false); // nothing prepared yet: nothing asked
+    expect(w.sent).toEqual([]);
     await w.audio.prepare('/folder');
+    expect(await w.audio.revalidate()).toBe(true); // the very parts, still READY
+    // A render longer than the parts' life on the server: the set EXPIRED (or released) while the source stayed current.
     expect(await w.audio.revalidate()).toBe(true);
-    expect(w.sent.filter((s) => s.method === 'GET').map((s) => s.url)).toEqual([`${BASE}/voice/transient/${A1}/status`, `${BASE}/voice/transient/${A2}/status`]);
-    state = 'FAILED';
-    expect(await w.audio.revalidate()).toBe(false);
+    expect(await w.audio.revalidate()).toBe(true);
+    // The server's source check refused (revoked, deleted, no longer CURRENT, the gate closed), no answer, other parts, a failure.
+    for (let n = 0; n < 5; n += 1) expect(await w.audio.revalidate()).toBe(false);
+    const posts = w.sent.filter((s) => s.method === 'POST');
+    expect(posts).toHaveLength(9); // one prepare, eight revalidations
+    for (const p of posts) {
+      expect(p.url).toBe(`${BASE}/voice/transient/export/${PKG}/${CMD}`);
+      expect(JSON.parse(p.body!)).toEqual({ textPaceMs: [4000, 5000] });
+    }
+    expect(w.sent.filter((s) => s.method === 'GET')).toEqual([]); // no status read: the lifetime is no criterion
     await w.audio.release();
     await w.audio.release();
     expect(w.sent.filter((s) => s.method === 'DELETE').map((s) => s.url)).toEqual([`${BASE}/voice/transient/${A1}`, `${BASE}/voice/transient/${A2}`]);

@@ -3,7 +3,8 @@ import { rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { VOICE_OBJECT_MAX_BYTES } from '../voice-media/private-audio-object.store';
 import { checkOggOpusPages } from './ogg-page-check';
-import { decodeToFloat, pcmDigestOf, probeOutput, startEncoder, type FfmpegBinaries } from './replay-ffmpeg';
+import { AAC_ENCODER_PRIMING_SAMPLES } from './transient-export-plan';
+import { decodeToFloat, editListStart, pcmDigestOf, probeOutput, startEncoder, type FfmpegBinaries } from './replay-ffmpeg';
 import { SourceTooLargeError, type StoreMeter, type TransientAudioStore } from './transient-audio.store';
 import { MixFailure, SAMPLES_PER_MS, type MixPlan, type SourcePlan } from './transient-mix-plan';
 
@@ -92,7 +93,7 @@ export async function executeMix(plan: MixPlan, ctx: MixContext): Promise<MixedF
   if (free.bavail * free.bsize < (ctx.minFreeBytes ?? SCRATCH_MIN_FREE_BYTES)) throw new MixFailure('SCRATCH_CAP');
   const budget = new ScratchBudget(ctx.maxScratchBytes ?? SCRATCH_JOB_MAX_BYTES);
   const output = join(ctx.scratchDir, 'out.m4a');
-  const encoder = startEncoder(ctx.bin, output, ctx.signal, plan.format);
+  const encoder = startEncoder(ctx.bin, output, ctx.signal, plan.format, plan.leadSamples ?? 0);
   // If the encoder fails mid-way, the block loop must stop at once, with the encoder's own failure.
   let encoderFailure: unknown = null;
   encoder.done.catch((error: unknown) => {
@@ -140,6 +141,11 @@ export async function executeMix(plan: MixPlan, ctx: MixContext): Promise<MixedF
   budget.set(0, size);
   if (size <= 0 || size > VOICE_OBJECT_MAX_BYTES) throw new MixFailure('SCRATCH_CAP');
   const probed = await probeOutput(ctx.bin, output, ctx.signal, plan.format.rate);
+  // CP-β.3: an export part's file states exactly the encoder's priming and the part's lead as its delay, or the phone would
+  // place its audio off by the difference; never assumed from the arguments.
+  if (plan.ownerKind === 'REPLAY_EXPORT' && await editListStart(output) !== AAC_ENCODER_PRIMING_SAMPLES + (plan.leadSamples ?? 0)) {
+    throw new MixFailure('DECODE_FAILED');
+  }
   const pcmDigest = await pcmDigestOf(ctx.bin, output, plan.totalSamples + 2 * plan.format.rate, ctx.signal, plan.format.rate);
   return { path: output, byteSize: size, durationMs: probed.durationMs, pcmDigest };
 }
