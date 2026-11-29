@@ -2984,7 +2984,7 @@ Replay player is a protected surface.
   CP2-A.2 carries the closing-display requirement. Its contract reconciliation is delivered for the PO's review, and its
   execution is not authorized. CP2-B, the distribution, follows.
 
-## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α visual decisions made (§22.8); G-text PASS on Android and the moving preview delivered (§22.9); CP-α CLOSED and CP-β AUTHORIZED 2026-11-28; CP-β.1 and CP-β.2 DELIVERED for the PO's review (§22.10); CP-β continued under the PO's Q-1 – Q-5 and CP-β.2 proven on HONOR (§22.11); CP-γ NOT AUTHORIZED)
+## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α visual decisions made (§22.8); G-text PASS on Android and the moving preview delivered (§22.9); CP-α CLOSED and CP-β AUTHORIZED 2026-11-28; CP-β.1 and CP-β.2 DELIVERED for the PO's review (§22.10); CP-β continued under the PO's Q-1 – Q-5 and CP-β.2 proven on HONOR (§22.11); CP-β.3 DELIVERED (§22.12); CP-γ NOT AUTHORIZED)
 
 CP2-A.2 covers:
 - **R-4:** the original user and QANDEEL audio;
@@ -3720,3 +3720,70 @@ Nothing was pushed, merged or deployed.
 - COSMOS, CP2-A.1, INTEL-LIVE-01 and CALL-ATTR-01, none of them reopened.
 
 Nothing was pushed, merged or deployed.
+
+### 22.12 CP-β.3 — DELIVERED: the server's video-grade audio (`0206`), in parts, muxed on the phone without re-encoding; the targeted HONOR proof (2026-11-29)
+
+*Under:* the PO's Q-1 / Q-2 (§22.11), the bounded-execution direction and the portability constraint. No new task or checkpoint.
+
+*What changed (local commit `93439c24`, not pushed; migration `0206` not hosted):*
+- **The server (`0206`, `database/README.md`).**
+  - A third transient owner kind, `REPLAY_EXPORT`. Its subject is the creator's own I-06C DOWNLOAD / SHARE_EXTERNALLY package, AUTHORIZED_FOR_DELIVERY, whose version is FINALIZED V2 and still CURRENT, behind the `REPLAY_AUDIO_DISTRIBUTION` gate (seeded DISABLED; no migration opens it). Every 0196 read, heartbeat, completion, status check and stream re-check asks it again.
+  - `voice_private.export_audio_layouts`: the presentation, once per package and immutable (numbers only).
+  - The layout is the phone's own presentation clock. Each TEXT item takes the phone's stated pace, within [3500, 12000] ms; no text reaches the server. Each later run takes its boundary pause (SAME_RECORDING ≤ 3000 ms real, otherwise 1500 ms) and each run its 0196 file length. The pauses and the reading time are materialized as silence.
+  - **AR-07 (split, not refuse; no duration cap).** The audio is one file per part of at most 20 minutes. This replaces §22.11's "one file for the whole presentation". Each part stays inside the 0196 byte bound (20 min at 96 kb/s is 14.4 MB, against 25 MiB) and the wall cap. A cut is a point of the 64 ms grid (3 AAC units at 48 kHz) inside silence, with 64 ms on each side; only a stretch with no such silence is cut on the grid alone.
+  - `server_request_transient_export_audio_v1` records the layout and then asks 0196's one request path. The ledger, `LIVE_CALL_ACTIVE`, backpressure, generations and erasure are therefore the same code, and it inserts no artifact itself. A direct 0196 request of the kind with no layout is refused (`TRANSIENT_NOT_AVAILABLE`).
+- **The API.** `EXPORT_AUDIO` is 48 kHz AAC-LC 96 kb/s mono (Q-1 / Q-2); playback stays 24 kHz / 32 kb/s. `transient-export-plan.ts` mixes a part from its runs. The route is `POST voice/transient/export/:packageId/:commandId` (rate-limit census updated). The conversion is server-side only, and upsampling is not claimed as a quality gain.
+- **The phone (Android module, behind `native.ts`).**
+  - `fetchAudio(url, headers, part)` writes one file per part (`audio-NNN.m4a`).
+  - Each AAC unit is placed at its part's start plus its own retimed time, each part with its own encoder delay. A part's trailing flush unit is dropped when less than half a unit is left before the next part. The parts must be one stream (rate, channels, `csd-0`), and audio must be monotonic. Every part is muxed to its end (`mux audio` otherwise), and each is deleted once muxed.
+  - The engine returns FAILED `AUDIO` unless every part was muxed. Nothing is re-encoded.
+- **The export audio port** (`replay-export/export-audio.ts`; the s7-01 contract keeps `/export` out of `original-audio`):
+  - it asks with the clock's own TEXT paces under the caller's command id and polls until READY;
+  - it refuses parts whose lengths are not the presentation end to end (`LENGTH_MISMATCH`);
+  - it fetches each part natively with the bearer in a header, revalidates every part, and releases every part;
+  - it has no log, no timer, no Replay route and no platform branch (pinned).
+
+*Desktop verification (local, on `93439c24`):*
+- `verify-migration-0206`: **9 / 9** on PostgreSQL 17 with all 206 migrations. It covers:
+  - the catalogue, the ACL, one writer, census 36, and the gates closed;
+  - the layout recomputed independently in JS;
+  - the refusals: closed gate, PREVIEW_READY, PUBLISH, unauthorized, another person, a direct request, a live call, not CURRENT;
+  - the gate revoked mid-job (FAILED SOURCE_UNAVAILABLE);
+  - a 25-minute call cut into parts [1 200 000, 300 000] ms, and a gap call cut inside its silence.
+- The dependent verifiers 0183 / 0185 / 0186 / 0194 / 0195 / 0196 re-run and exit 0 (declared re-anchors).
+- Root node tests **3277 / 3277**.
+- Mobile jest `replay-export` **29 / 29**: the port 5, and the engine's every-part-muxed test.
+- Mobile `tsc` is clean, including with the proof harness.
+- API `replay-media` jest **91 / 91**, with the export plan 7.
+- **Kotlin JUnit** (`:qandeel-replay-export:testDebugUnitTest`, in the b9 build): **10 / 10**. The new case covers placement at a part's start, the half-unit tail rule, one stream, and one file per part.
+- The encode cost of a 20-minute part at 48 kHz / 96 kb/s is about 10 s plus about 1.3 s of decode per track, against the 56 s cap.
+- The full jest suite was not rerun (Q-direction).
+
+*HONOR targeted proof (Q-5; ALI-NX1, Android 15, USB power; the proof package only; APK b9 `80fd6096…` from `93439c24`; synthetic):*
+- **The input:** two parts cut from the β.2 tone track at 38 016 ms (594 × 64 ms, in the silence between the beeps at 36 s and 41 s), each encoded with the production arguments (`EXPORT_AUDIO`): 1 783 and 1 763 units. These are PC-made, not the server's own output, because `0206` is not hosted.
+
+| Check | Result |
+|---|---|
+| Export with two audio parts | DONE: 2328 frames (1671 reused), 8.36 MB, H.264 Main@4.0, 720 × 1280, CFR 30, faststart; AAC-LC mono 48 kHz ~96 kb/s; wall **48.96 s**; MP4 `50001315…` |
+| Decoded A/V sync | 15 / 15 onsets within ±1 ms (min −0.5, max 0, mean −0.07 ms). The −0.5 ms readings fall in part 0, a re-encode of the decoded source, not at the cut |
+| Units muxed (payload hashes) | each part one contiguous run of its own units, in order: **1 782 / 1 783** and **1 762 / 1 763** (only each part's priming unit dropped); every MP4 unit accounted for; never re-encoded |
+| The junction (± 64 ms of the cut) | no louder against the source than the codec's own noise elsewhere (max 0.0247 against 0.0354); decoded length within one unit of the presentation (+256 samples: the last part's end trim, as in β.2) |
+| Files after DONE | the MP4 only; both parts deleted |
+| Memory / heat | peak RSS (VmHWM) 328.5 MB; thermal status 0 before and after |
+
+- **The checker** (`QANDEEL_REPORTS/…/cp-beta/tools/check-junction.mjs`) was calibrated first. The β.2 single-file MP4 against its source passes. The same MP4 against the two parts fails (`unitsAreTheParts: false`).
+- Decoded PCM is not compared for equality. The decoder's noise substitution carries state from the first unit decoded: the β.2 MP4 against its own source differs for the first 8 s, then is exactly 0.
+
+*NOT TESTED, stated plainly:*
+- **iOS: NOT TESTED.** The writer is CP-β.4's (it cannot be built on this Windows host), and it goes to CP-γ under the portability constraint.
+- **The server's own parts on a device:** `0206` is not hosted, so the phone muxed PC-made parts with the production arguments.
+- **A dropped trailing flush unit on a device:** neither proof part needed one (JUnit covers the rule).
+- **The native `finish` counts:** not logged by the harness. A DONE outcome implies them, because the engine refuses DONE unless `audioParts` equals the parts.
+
+*Open:* CP-β.4 (iOS writer), then CP-γ.
+
+*Unchanged:*
+- every release blocker (`QAN-BL-INTEL-07`, `QAN-BL-VOICE-10`, `QAN-BL-MOB-06`, `QAN-BL-PRIV-06`, `QAN-BL-VIS-02`), deferred finding and scoped exception;
+- COSMOS, CP2-A.1, INTEL-LIVE-01 and CALL-ATTR-01, none of them reopened.
+
+Nothing was pushed, merged, hosted or deployed.
