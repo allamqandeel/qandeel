@@ -37,11 +37,11 @@ final class ReplayVideoWriterTests: XCTestCase {
     return try ReplayVideoWriter(out: try ReplayExportFiles.output(root, id: "test-1"), options: options, thermal: { 0 }, onStop: stops)
   }
 
-  private func ready(_ w: ReplayVideoWriter) -> String? {
+  private func ready(_ w: ReplayVideoWriter, _ note: String = "") -> String? {
     let done = DispatchSemaphore(value: 0)
     var reason: String?
     w.whenFree { reason = $0; done.signal() }
-    XCTAssertEqual(done.wait(timeout: .now() + 10), .success, "a slot frees within the bound")
+    XCTAssertEqual(done.wait(timeout: .now() + 10), .success, "a slot frees within the bound \(note)")
     return reason
   }
 
@@ -60,8 +60,10 @@ final class ReplayVideoWriterTests: XCTestCase {
     let b = try place("part-1", as: "audio-001.m4a")
     let w = try writer([.init(file: a, startUs: 0), .init(file: b, startUs: 1_024_000)])
     let frames = 62 // 2048 ms at 30 fps (the last frame at 2033 ms)
+    let began = Date()
     for k in 0..<frames {
-      XCTAssertNil(ready(w))
+      // CP-γ: on a timeout, which frame and how long since the start (the simulator's encoder speed is evidence, not a guess).
+      XCTAssertNil(ready(w, "frame \(k) of \(frames), \(String(format: "%.1f", Date().timeIntervalSince(began))) s in"))
       if k % 3 == 2 { try w.repeatFrame(pts(k)) } // B′0: the last frame again, exactly
       else { try frame(k).withUnsafeBytes { try w.frameRgba($0.baseAddress!, byteLength: $0.count, ptsUs: pts(k)) } }
     }
@@ -91,7 +93,9 @@ final class ReplayVideoWriterTests: XCTestCase {
     let muxed = try Mp4.aacTrack(bytes)
     XCTAssertEqual(muxed.config, src0.config, "the server's stream, described as it is")
     XCTAssertTrue(muxed.statedDelay == nil || muxed.statedDelay == 0, "nothing of the priming is left to remove: \(String(describing: muxed.statedDelay))")
-    XCTAssertEqual(muxed.units.count, expected.count)
+    // CP-γ: on a mismatch, which source unit each muxed unit is (-1: none) — the evidence of an inserted or a missing unit.
+    let which = muxed.units.map { u in expected.firstIndex(of: Array(bytes[u.offset..<(u.offset + u.size)])) ?? -1 }
+    XCTAssertEqual(muxed.units.count, expected.count, "muxed units as source indices: \(Array(which.prefix(8))) … \(Array(which.suffix(4)))")
     XCTAssertEqual(muxed.units.map { Array(bytes[$0.offset..<($0.offset + $0.size)]) }, expected)
     XCTAssertEqual(muxed.units.map(\.mediaTime), (0..<96).map { Int64($0) * 1024 }, "part 1's first unit at exactly 1024 ms (49152 samples)")
     // The video: H.264 Main at Level 4.0.

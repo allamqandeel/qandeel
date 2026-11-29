@@ -388,6 +388,18 @@ test('CP-γ (HONOR, 2026-11-29): a part whose edit list carries the lead states 
 });
 function AacPrimingDelayRule() { return read(`${EXPORT_KOTLIN}/AacPriming.kt`); }
 
+test('CP-γ (CI, macOS host): iOS\'s first audio unit states nothing to trim, so AVAssetWriter adds no priming of its own', () => {
+  // Unstated, AVAssetWriter assumed its AAC priming (2112): it repeated the first unit three times and wrote an edit at 960.
+  const writer = read(`${EXPORT_MODULE}/ios/Core/ReplayVideoWriter.swift`);
+  assert.match(writer, /if lastAudioUs < 0 \{ try Self\.statesNoPriming\(sample\) \}\n\s+guard waitReady\(input\), writer\.status == \.writing, input\.append\(sample\)/u);
+  assert.match(writer, /CMSetAttachment\(sample, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart, value: zero, attachmentMode: kCMAttachmentMode_ShouldPropagate\)/u);
+  assert.match(writer, /private var lastAudioUs: Int64 = -1\n/u, 'the first unit is the one with no unit before it');
+  // The writer test still requires the muxed track to be the source units exactly (no unit added, none stated as priming).
+  const test = read(`${EXPORT_MODULE}/ios/Tests/ReplayVideoWriterTests.swift`);
+  assert.match(test, /XCTAssertTrue\(muxed\.statedDelay == nil \|\| muxed\.statedDelay == 0,/u);
+  assert.match(test, /XCTAssertEqual\(muxed\.units\.map \{ Array\(bytes\[\$0\.offset\.\.<\(\$0\.offset \+ \$0\.size\)\]\) \}, expected\)/u);
+});
+
 const EXPORT_SWIFT = `${EXPORT_MODULE}/ios`;
 
 test('CP-β.4 (the PO, 2026-11-29): iOS\'s writer implements the same interface with the same rules; the platform stays behind it', () => {

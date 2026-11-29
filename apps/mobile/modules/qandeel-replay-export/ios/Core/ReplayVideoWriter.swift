@@ -425,6 +425,7 @@ final class ReplayVideoWriter {
       guard localSamples >= 0 else { throw Refused(reason: "mux audio") }
       let at = part.startUs * rate / 1_000_000 + localSamples
       let sample = try Self.audioSample(currentBytes, unit, format, at: at, rate: audioRate)
+      if lastAudioUs < 0 { try Self.statesNoPriming(sample) }
       guard waitReady(input), writer.status == .writing, input.append(sample) else { throw Refused(reason: "mux audio") }
       lastAudioUs = t
       unitIndex += 1
@@ -444,6 +445,15 @@ final class ReplayVideoWriter {
       currentPart = track
       currentBytes = bytes
     }
+  }
+
+  /// CP-γ (CI, macOS host 2026-11-29): with nothing stated, AVAssetWriter assumed its own AAC priming (2112 samples) on a
+  /// passthrough track: it repeated the first unit three times and wrote an edit list at 960, so the first unit sounded
+  /// four times and every sound was late. The server's priming and lead are already dropped here, so the track's first
+  /// unit states it plainly: nothing to trim at its start.
+  static func statesNoPriming(_ sample: CMSampleBuffer) throws {
+    guard let zero = CMTimeCopyAsDictionary(.zero, allocator: kCFAllocatorDefault) else { throw Refused(reason: "mux audio") }
+    CMSetAttachment(sample, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart, value: zero, attachmentMode: kCMAttachmentMode_ShouldPropagate)
   }
 
   /// One access unit as a sample of the writer's audio track (its bytes copied, never decoded).
