@@ -163,7 +163,8 @@ test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server
   assert.match(encoder, /KEY_PROFILE, MediaCodecInfo\.CodecProfileLevel\.AVCProfileMain\)/u, 'WP0 §5: Main');
   assert.match(encoder, /KEY_LEVEL, MediaCodecInfo\.CodecProfileLevel\.AVCLevel4\)/u, 'WP0 §5: Level 4.0');
   assert.match(encoder, /const val KEY_ENCODER_DELAY = "encoder-delay"/u);
-  assert.match(encoder, /AacPriming\.delayOf\(if \(f\.containsKey\(KEY_ENCODER_DELAY\)\) f\.getInteger\(KEY_ENCODER_DELAY\) else null, audioRate\)/u, 'the delay is read from the file');
+  // Re-anchored at CP-γ (HONOR): the extractor's statement, else the file's own edit list (AacEditList); never a guess.
+  assert.match(encoder, /val stated = if \(f\.containsKey\(KEY_ENCODER_DELAY\)\) f\.getInteger\(KEY_ENCODER_DELAY\) else AacEditList\.delaySamples\(part\.file, audioRate\)\n\s+val audioDelay = AacPriming\.delayOf\(stated, audioRate\)/u, 'the delay is read from the file');
   assert.match(read(`${EXPORT_KOTLIN}/AacPriming.kt`), /if \(stated == null\) throw IllegalStateException/u, 'never guessed');
   // Only what the extractor has not already applied from the file's edit list is removed (HONOR: twice = 21.5 ms early).
   // RE-ANCHORED by CP-β.3 (the PO's Q-1 / Q-2, 2026-11-29; 0206 D: the audio in parts; a declared re-anchor, the same rule): each part's own delay, each part's own shift.
@@ -369,6 +370,23 @@ test('CP-γ (the PO, 2026-11-29): the parts\' naming imposes no duration limit �
   assert.match(read(`${EXPORT_KOTLIN.replace('/main/', '/test/')}/ReplayExportPartsTest.kt`), /assertEquals\("audio-123456\.m4a", AudioFetch\.nameOf\(123_456\)\)/u);
   assert.match(read(`${EXPORT_MODULE}/ios/Tests/ReplayExportRulesTests.swift`), /XCTAssertEqual\(try AudioFetch\.nameOf\(123_456\), "audio-123456\.m4a"\)/u);
 });
+
+test('CP-γ (HONOR, 2026-11-29): a part whose edit list carries the lead states its delay in the file; the extractor\'s silence is no guess', () => {
+  // The platform extractor states no `encoder-delay` for the lead part (elst 5120): the delay is then read from the
+  // file's own edit list — only the one sound track's single edit, in its own rate — and still checked against the
+  // first unit; anything else stays null and is refused as before.
+  const encoder = read(`${EXPORT_KOTLIN}/ReplayVideoEncoder.kt`);
+  assert.match(encoder, /val stated = if \(f\.containsKey\(KEY_ENCODER_DELAY\)\) f\.getInteger\(KEY_ENCODER_DELAY\) else AacEditList\.delaySamples\(part\.file, audioRate\)\n\s+val audioDelay = AacPriming\.delayOf\(stated, audioRate\)\n\s+shifts\[k\] = AacPriming\.remainingUs\(x\.sampleTime, audioDelay, audioRate\)/u);
+  const list = read(`${EXPORT_KOTLIN}/AacEditList.kt`);
+  assert.match(list, /val trak = sound\.singleOrNull\(\) \?: return null/u, 'exactly one sound track');
+  assert.match(list, /if \(timescale != sampleRate\.toLong\(\)\) return null/u, 'in the track\'s own rate');
+  assert.match(list, /moov\.getInt\(elst\.start \+ 4\) != 1\) return null/u, 'exactly one edit');
+  assert.match(list, /return if \(mediaTime in 0\.\.Int\.MAX_VALUE\.toLong\(\)\) mediaTime\.toInt\(\) else null/u, 'no empty edit');
+  assert.doesNotMatch(list.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, ''), /Log\.|println|\b5120\b|\b4096\b/u, 'no log line, no assumed delay');
+  assert.match(read(`${EXPORT_KOTLIN.replace('/main/', '/test/')}/AacEditListTest.kt`), /the server's own lead part \(the iOS fixture, made with the server's flags\) states 5120, the first part 1024/u);
+  assert.match(AacPrimingDelayRule(), /if \(stated == null\) throw IllegalStateException\("the audio states no encoder delay \(refused: never guessed\)"\)/u);
+});
+function AacPrimingDelayRule() { return read(`${EXPORT_KOTLIN}/AacPriming.kt`); }
 
 const EXPORT_SWIFT = `${EXPORT_MODULE}/ios`;
 

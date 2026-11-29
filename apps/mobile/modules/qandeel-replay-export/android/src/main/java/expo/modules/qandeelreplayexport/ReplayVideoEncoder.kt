@@ -138,7 +138,9 @@ class ReplayVideoEncoder(
         try {
           val f = x.getTrackFormat(x.sampleTrackIndex)
           val audioRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-          val audioDelay = AacPriming.delayOf(if (f.containsKey(KEY_ENCODER_DELAY)) f.getInteger(KEY_ENCODER_DELAY) else null, audioRate)
+          // CP-γ (HONOR): the extractor states no delay for a part whose edit list carries the lead; the file's own edit list does.
+          val stated = if (f.containsKey(KEY_ENCODER_DELAY)) f.getInteger(KEY_ENCODER_DELAY) else AacEditList.delaySamples(part.file, audioRate)
+          val audioDelay = AacPriming.delayOf(stated, audioRate)
           shifts[k] = AacPriming.remainingUs(x.sampleTime, audioDelay, audioRate)
           val head = first
           if (head == null) { first = f; rate = audioRate; delay = audioDelay }
