@@ -3,114 +3,151 @@ import CoreMedia
 import XCTest
 @testable import QandeelReplayExportCore
 
-/// CP-γ DIAGNOSTIC (temporary; removed with the fix): how AVAssetWriter writes the server's AAC part 0 in passthrough,
-/// variant by variant, and how AVAssetReader hands the server's own file out. It asserts nothing; it prints.
+/// CP-γ DIAGNOSTIC (temporary; removed with the fix): how AVAssetWriter writes the server's AAC parts in passthrough.
+/// Round 4 showed Apple's own AVAssetReader passthrough copy written exactly (elst 1024, 50 units, sgpd/sbgp) and every
+/// hand-made buffer variant padded (elst 960, two extra units). Round 5: which property of the reader's buffers matters,
+/// and whether it survives splitting and retiming. It asserts nothing; it prints.
 final class AudioPrimingDiagnosticTests: XCTestCase {
-  private func src() throws -> (bytes: [UInt8], track: Mp4.AacTrack, url: URL, format: CMFormatDescription) {
-    let bytes = try ReplayExportRulesTests.fixture("part-0")
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("diag-src-\(UUID().uuidString).m4a")
+  private func srcFile(_ name: String) throws -> (bytes: [UInt8], track: Mp4.AacTrack, url: URL, format: CMFormatDescription) {
+    let bytes = try ReplayExportRulesTests.fixture(name)
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("diag-\(name)-\(UUID().uuidString).m4a")
     try Data(bytes).write(to: url)
     return (bytes, try Mp4.aacTrack(bytes), url, try ReplayVideoWriter.platformFormat(url))
   }
 
-  private func describeFile(_ name: String, _ bytes: [UInt8], _ srcUnits: [[UInt8]]) {
+  private func readerBuffers(_ url: URL) throws -> [CMSampleBuffer] {
+    let asset = AVURLAsset(url: url)
+    let reader = try AVAssetReader(asset: asset)
+    let out = AVAssetReaderTrackOutput(track: asset.tracks(withMediaType: .audio)[0], outputSettings: nil)
+    reader.add(out)
+    reader.startReading()
+    var all: [CMSampleBuffer] = []
+    while let b = out.copyNextSampleBuffer() { all.append(b) }
+    return all
+  }
+
+  private func split(_ buffers: [CMSampleBuffer]) -> [CMSampleBuffer] {
+    var out: [CMSampleBuffer] = []
+    for b in buffers {
+      for i in 0..<CMSampleBufferGetNumSamples(b) {
+        var one: CMSampleBuffer?
+        if CMSampleBufferCopySampleBufferForRange(allocator: nil, sampleBuffer: b, sampleRange: CFRange(location: i, length: 1), sampleBufferOut: &one) == noErr, let one { out.append(one) }
+      }
+    }
+    return out
+  }
+
+  private func retimed(_ b: CMSampleBuffer, at: Int64) -> CMSampleBuffer? {
+    var timing = CMSampleTimingInfo(duration: CMTime(value: 1024, timescale: 48_000), presentationTimeStamp: CMTime(value: at, timescale: 48_000), decodeTimeStamp: .invalid)
+    var out: CMSampleBuffer?
+    guard CMSampleBufferCreateCopyWithNewTiming(allocator: nil, sampleBuffer: b, sampleTimingEntryCount: 1, sampleTimingArray: &timing, sampleBufferOut: &out) == noErr else { return nil }
+    return out
+  }
+
+  private func trimOf(_ b: CMSampleBuffer) -> String {
+    CMGetAttachment(b, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart, attachmentModeOut: nil).map { String(CMTimeMakeFromDictionary(($0 as! CFDictionary)).seconds * 48_000) } ?? "-"
+  }
+
+  private func setTrim(_ b: CMSampleBuffer, _ samples: Int64) {
+    CMSetAttachment(b, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart, value: CMTimeCopyAsDictionary(CMTime(value: samples, timescale: 48_000), allocator: kCFAllocatorDefault)!, attachmentMode: kCMAttachmentMode_ShouldPropagate)
+  }
+
+  private func describe(_ name: String, _ bytes: [UInt8], _ srcUnits: [[UInt8]]) {
     var line = "CPG-DIAG \(name):"
-    for tag in ["elst", "sgpd", "sbgp", "iTunSMPB"] {
+    for tag in ["elst", "sgpd", "sbgp"] {
       let t = Array(tag.utf8)
       var at: [Int] = []
       var i = 0
       while i + t.count <= bytes.count { if Array(bytes[i..<(i + t.count)]) == t { at.append(i) }; i += 1 }
       line += " \(tag)×\(at.count)"
       if tag == "elst", let p = at.first, p + 24 <= bytes.count {
-        let v = bytes[p + 4]
         func u32(_ o: Int) -> UInt32 { bytes[o..<(o + 4)].reduce(0) { $0 << 8 | UInt32($1) } }
         let n = u32(p + 8)
         var entries: [String] = []
         var o = p + 12
-        for _ in 0..<min(n, 3) {
-          if v == 0 { entries.append("(\(u32(o)), \(Int32(bitPattern: u32(o + 4))))"); o += 12 } else { entries.append("(v1)"); o += 20 }
-        }
-        line += "[v\(v) n=\(n) \(entries.joined(separator: " "))]"
+        for _ in 0..<min(n, 3) { entries.append("(\(u32(o)), \(Int32(bitPattern: u32(o + 4))))"); o += 12 }
+        line += "[n=\(n) \(entries.joined(separator: " "))]"
+      }
+      if tag == "sgpd", let p = at.first, p + 28 <= bytes.count {
+        line += "[\(bytes[(p + 4)..<min(bytes.count, p + 28)].map { String(format: "%02x", $0) }.joined())]"
       }
     }
     if let t = try? Mp4.aacTrack(bytes) {
       let which = t.units.map { u in srcUnits.firstIndex(of: Array(bytes[u.offset..<(u.offset + u.size)])) ?? -1 }
-      line += " units=\(t.units.count) which=\(Array(which.prefix(6)))…\(Array(which.suffix(2))) firstTimes=\(t.units.prefix(4).map(\.mediaTime))"
+      line += " units=\(t.units.count) which=\(Array(which.prefix(6)))…\(Array(which.suffix(3)))"
     } else { line += " (parser refused)" }
     print(line)
   }
 
-  private func readBack(_ name: String, _ url: URL) {
-    let asset = AVURLAsset(url: url)
-    guard let track = asset.tracks(withMediaType: .audio).first, let reader = try? AVAssetReader(asset: asset) else { print("CPG-DIAG \(name) read: none"); return }
-    let out = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
-    reader.add(out)
-    reader.startReading()
-    var lines: [String] = []
-    var n = 0
-    while let s = out.copyNextSampleBuffer() {
-      if n < 4 {
-        let trim = CMGetAttachment(s, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart, attachmentModeOut: nil).map { CMTimeMakeFromDictionary(($0 as! CFDictionary)).seconds * 48_000 }
-        lines.append("pts=\(CMSampleBufferGetPresentationTimeStamp(s).seconds * 48_000) n=\(CMSampleBufferGetNumSamples(s)) trim=\(trim.map { String($0) } ?? "-")")
+  private func write(_ name: String, _ format: CMFormatDescription, _ buffers: [CMSampleBuffer], _ srcUnits: [[UInt8]]) {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("diag-\(name)-\(UUID().uuidString).mp4")
+    defer { try? FileManager.default.removeItem(at: url) }
+    do {
+      let w = try AVAssetWriter(outputURL: url, fileType: .mp4)
+      let input = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: format)
+      input.expectsMediaDataInRealTime = false
+      w.add(input)
+      guard w.startWriting() else { throw NSError(domain: "start \(String(describing: w.error))", code: 1) }
+      w.startSession(atSourceTime: .zero)
+      for b in buffers {
+        while !input.isReadyForMoreMediaData { usleep(1000) }
+        guard input.append(b) else { throw NSError(domain: "append \(String(describing: w.error))", code: 2) }
       }
-      n += CMSampleBufferGetNumSamples(s)
-    }
-    print("CPG-DIAG \(name) read: \(lines.joined(separator: " | ")) total=\(n) timeRange=\(track.timeRange.start.seconds * 48_000)+\(track.timeRange.duration.seconds * 48_000)")
+      input.markAsFinished()
+      let done = DispatchSemaphore(value: 0)
+      w.finishWriting { done.signal() }
+      _ = done.wait(timeout: .now() + 20)
+      guard w.status == .completed else { throw NSError(domain: "finish \(String(describing: w.error))", code: 3) }
+      describe(name, [UInt8](try Data(contentsOf: url)), srcUnits)
+      let rb = (try? readerBuffers(url)) ?? []
+      print("CPG-DIAG \(name) read: buffers=\(rb.count) first pts=\(rb.first.map { CMSampleBufferGetPresentationTimeStamp($0).seconds * 48_000 } ?? -1) trim=\(rb.first.map(trimOf) ?? "-") samples=\(rb.reduce(0) { $0 + CMSampleBufferGetNumSamples($1) })")
+    } catch { print("CPG-DIAG \(name): error \(error)") }
   }
 
-  private enum Variant: String, CaseIterable { case v1NegTrim, v2NoPropagate, v3SessionNeg, v4ZeroBasedTrim, v5Mov, v6NoPriming, v7NoFill, v8ReaderCopy }
+  func testDiagnoseAacPassthroughPrimingRound5() throws {
+    let a = try srcFile("part-0"), b = try srcFile("part-1")
+    defer { try? FileManager.default.removeItem(at: a.url); try? FileManager.default.removeItem(at: b.url) }
+    let unitsA = a.track.units.map { Array(a.bytes[$0.offset..<($0.offset + $0.size)]) }
+    let unitsB = b.track.units.map { Array(b.bytes[$0.offset..<($0.offset + $0.size)]) }
+    let ra = try readerBuffers(a.url), rb = try readerBuffers(b.url)
+    let readerFormat = CMSampleBufferGetFormatDescription(ra[0])!
+    print("CPG-DIAG part-1 statedDelay=\(String(describing: b.track.statedDelay)) units=\(b.track.units.count) reader buffers=\(rb.count) trim=\(rb.first.map(trimOf) ?? "-")")
+    print("CPG-DIAG formats equal=\(CMFormatDescriptionEqual(readerFormat, otherFormatDescription: a.format))")
+    print("CPG-DIAG track format ext=\(String(describing: CMFormatDescriptionGetExtensions(a.format)))")
+    print("CPG-DIAG reader format ext=\(String(describing: CMFormatDescriptionGetExtensions(readerFormat)))")
+    print("CPG-DIAG reader buffer attachments(propagate)=\(String(describing: CMCopyDictionaryOfAttachments(allocator: nil, target: ra[0], attachmentMode: kCMAttachmentMode_ShouldPropagate)))")
+    print("CPG-DIAG reader buffer attachments(not)=\(String(describing: CMCopyDictionaryOfAttachments(allocator: nil, target: ra[0], attachmentMode: kCMAttachmentMode_ShouldNotPropagate)))")
+    print("CPG-DIAG reader sample attachments=\(String(describing: CMSampleBufferGetSampleAttachmentsArray(ra[0], createIfNecessary: false)))")
 
-  func testDiagnoseAacPassthroughPriming() throws {
-    let s = try src()
-    let srcUnits = s.track.units.map { Array(s.bytes[$0.offset..<($0.offset + $0.size)]) }
-    print("CPG-DIAG source units=\(s.track.units.count) statedDelay=\(String(describing: s.track.statedDelay))")
-    describeFile("source", s.bytes, srcUnits)
-    readBack("source", s.url)
-    for v in Variant.allCases {
-      let url = FileManager.default.temporaryDirectory.appendingPathComponent("diag-\(v.rawValue)-\(UUID().uuidString).\(v == .v5Mov ? "mov" : "mp4")")
-      do {
-        let w = try AVAssetWriter(outputURL: url, fileType: v == .v5Mov ? .mov : .mp4)
-        let input = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: s.format)
-        input.expectsMediaDataInRealTime = false
-        w.add(input)
-        guard w.startWriting() else { throw NSError(domain: "start \(String(describing: w.error))", code: 1) }
-        w.startSession(atSourceTime: v == .v3SessionNeg ? CMTime(value: -1024, timescale: 48_000) : .zero)
-        var samples: [CMSampleBuffer] = []
-        if v == .v8ReaderCopy {
-          let asset = AVURLAsset(url: s.url)
-          let reader = try AVAssetReader(asset: asset)
-          let out = AVAssetReaderTrackOutput(track: asset.tracks(withMediaType: .audio)[0], outputSettings: nil)
-          reader.add(out)
-          reader.startReading()
-          while let b = out.copyNextSampleBuffer() { samples.append(b) }
-        } else {
-          for (k, unit) in s.track.units.enumerated() {
-            if v == .v6NoPriming && k == 0 { continue }
-            let at: Int64 = v == .v4ZeroBasedTrim ? unit.mediaTime : unit.mediaTime - 1024
-            let b = try ReplayVideoWriter.audioSample(s.bytes, unit, s.format, at: at, rate: 48_000)
-            if k == 0 {
-              let trim = CMTimeCopyAsDictionary(CMTime(value: 1024, timescale: 48_000), allocator: kCFAllocatorDefault)!
-              CMSetAttachment(b, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart, value: trim,
-                              attachmentMode: v == .v2NoPropagate ? kCMAttachmentMode_ShouldNotPropagate : kCMAttachmentMode_ShouldPropagate)
-            }
-            if v == .v7NoFill { CMSetAttachment(b, key: kCMSampleBufferAttachmentKey_FillDiscontinuitiesWithSilence, value: kCFBooleanFalse, attachmentMode: kCMAttachmentMode_ShouldPropagate) }
-            samples.append(b)
-          }
-        }
-        for b in samples {
-          while !input.isReadyForMoreMediaData { usleep(1000) }
-          guard input.append(b) else { throw NSError(domain: "append \(String(describing: w.error))", code: 2) }
-        }
-        input.markAsFinished()
-        let done = DispatchSemaphore(value: 0)
-        w.finishWriting { done.signal() }
-        _ = done.wait(timeout: .now() + 20)
-        guard w.status == .completed else { throw NSError(domain: "finish \(String(describing: w.error))", code: 3) }
-        describeFile(v.rawValue, [UInt8](try Data(contentsOf: url)), srcUnits)
-        readBack(v.rawValue, url)
-      } catch { print("CPG-DIAG \(v.rawValue): error \(error)") }
-      try? FileManager.default.removeItem(at: url)
+    // R1: the reader's buffer split one packet per buffer, as split (no other change).
+    let sa = split(ra)
+    print("CPG-DIAG split: count=\(sa.count) first pts=\(CMSampleBufferGetPresentationTimeStamp(sa[0]).seconds * 48_000) trim0=\(trimOf(sa[0])) trim1=\(trimOf(sa[1]))")
+    write("R1split", a.format, sa, unitsA)
+    // R1b: split, the trim (re)stated on the first packet.
+    let sb = split(ra); setTrim(sb[0], 1024)
+    write("R1bSplitTrim", a.format, sb, unitsA)
+    // R2: hand-made per-unit buffers in the READER's format, unit 0 at 0 with a trim of 1024.
+    let r2 = a.track.units.compactMap { u in try? ReplayVideoWriter.audioSample(a.bytes, u, readerFormat, at: u.mediaTime, rate: 48_000) }
+    setTrim(r2[0], 1024)
+    write("R2readerFormatAt0", readerFormat, r2, unitsA)
+    // R3: hand-made, the track's format, unit 0 at 0 with a trim of 1024 (round 4's v4 used the same; control).
+    let r3 = a.track.units.compactMap { u in try? ReplayVideoWriter.audioSample(a.bytes, u, a.format, at: u.mediaTime, rate: 48_000) }
+    setTrim(r3[0], 1024)
+    write("R3trackFormatAt0", a.format, r3, unitsA)
+    // R4: the reader's split packets retimed (each at its own media time) — does the retiming keep it?
+    let r4 = split(ra).enumerated().compactMap { k, s in retimed(s, at: Int64(k) * 1024) }
+    if let f = r4.first { setTrim(f, 1024) }
+    write("R4splitRetimed", a.format, r4, unitsA)
+    // R5: the two parts as production places them: part 0 packets 0…48 at k·1024 (the first trimmed 1024), part 1's
+    // packets 5…52 at 49152 + (k − 5)·1024 + 1024 (its start 1024 ms, on the same pre-roll clock), all from the reader.
+    let p0 = split(ra), p1 = split(rb)
+    var r5: [CMSampleBuffer] = []
+    for k in 0...48 where k < p0.count { if let s = retimed(p0[k], at: Int64(k) * 1024) { r5.append(s) } }
+    if let f = r5.first { setTrim(f, 1024) }
+    for k in 5..<p1.count where k <= 52 {
+      // Every packet after the first stated trims nothing.
+      if let s = retimed(p1[k], at: 49_152 + Int64(k - 5) * 1024 + 1024) { CMRemoveAttachment(s, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart); r5.append(s) }
     }
-    try? FileManager.default.removeItem(at: s.url)
+    write("R5twoPartsFromReader", a.format, r5, unitsA + unitsB)
   }
 }
