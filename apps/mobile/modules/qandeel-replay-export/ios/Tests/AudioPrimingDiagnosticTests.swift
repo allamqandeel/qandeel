@@ -74,7 +74,8 @@ final class AudioPrimingDiagnosticTests: XCTestCase {
     }
     if let t = try? Mp4.aacTrack(bytes) {
       let which = t.units.map { u in srcUnits.firstIndex(of: Array(bytes[u.offset..<(u.offset + u.size)])) ?? -1 }
-      line += " units=\(t.units.count) which=\(Array(which.prefix(6)))…\(Array(which.suffix(3)))"
+      line += " units=\(t.units.count) which=\(Array(which.prefix(6)))…\(Array(which.suffix(3))) exact=\(which == Array(0..<srcUnits.count))"
+      line += " delay=\(String(describing: t.statedDelay)) timesK1024=\(t.units.enumerated().allSatisfy { $0.element.mediaTime == Int64($0.offset) * 1024 })"
     } else { line += " (parser refused)" }
     print(line)
   }
@@ -102,6 +103,48 @@ final class AudioPrimingDiagnosticTests: XCTestCase {
       let rb = (try? readerBuffers(url)) ?? []
       print("CPG-DIAG \(name) read: buffers=\(rb.count) first pts=\(rb.first.map { CMSampleBufferGetPresentationTimeStamp($0).seconds * 48_000 } ?? -1) trim=\(rb.first.map(trimOf) ?? "-") samples=\(rb.reduce(0) { $0 + CMSampleBufferGetNumSamples($1) })")
     } catch { print("CPG-DIAG \(name): error \(error)") }
+  }
+
+  private func timing(_ b: CMSampleBuffer) -> String {
+    var t = CMSampleTimingInfo()
+    _ = CMSampleBufferGetSampleTimingInfo(b, at: 0, timingInfoOut: &t)
+    let f = { (c: CMTime) in c.isValid ? String(Int((c.seconds * 48_000).rounded())) : "inv" }
+    return "pts=\(f(t.presentationTimeStamp)) dts=\(f(t.decodeTimeStamp)) dur=\(f(t.duration)) out=\(f(CMSampleBufferGetOutputPresentationTimeStamp(b)))"
+  }
+
+  private func roll(_ b: CMSampleBuffer) {
+    CMSetAttachment(b, key: kCMSampleBufferAttachmentKey_GradualDecoderRefresh, value: 1 as CFNumber, attachmentMode: kCMAttachmentMode_ShouldPropagate)
+    CMSetAttachment(b, key: "IsGradualDecoderRefreshAuthoritative" as CFString, value: kCFBooleanTrue, attachmentMode: kCMAttachmentMode_ShouldPropagate)
+  }
+
+  /// Round 6: hand-made buffers carrying the reader's pre-roll attachments, on both timing conventions, one part and two.
+  func testDiagnoseAacPassthroughPrimingRound6() throws {
+    let a = try srcFile("part-0"), b = try srcFile("part-1")
+    defer { try? FileManager.default.removeItem(at: a.url); try? FileManager.default.removeItem(at: b.url) }
+    let unitsA = a.track.units.map { Array(a.bytes[$0.offset..<($0.offset + $0.size)]) }
+    let unitsB = b.track.units.map { Array(b.bytes[$0.offset..<($0.offset + $0.size)]) }
+    let sa = split(try readerBuffers(a.url)), sb = split(try readerBuffers(b.url))
+    print("CPG-DIAG6 reader part-0 timings: \((0..<3).map { timing(sa[$0]) }.joined(separator: " | ")) … \(timing(sa[sa.count - 1]))")
+    print("CPG-DIAG6 reader part-1 timings: \((0..<7).map { timing(sb[$0]) }.joined(separator: " | ")) trim0=\(trimOf(sb[0])) trim1=\(trimOf(sb[1]))")
+    for c in [Int64(0), -1024] {
+      // One part: unit k at k·1024 + c, every buffer stating the pre-roll, the first its trim of 1024.
+      let one = a.track.units.compactMap { u in try? ReplayVideoWriter.audioSample(a.bytes, u, a.format, at: u.mediaTime + c, rate: 48_000) }
+      one.forEach(roll); setTrim(one[0], 1024)
+      print("CPG-DIAG6 H1(c=\(c)) first: \(timing(one[0]))")
+      write("H1onePart(c=\(c))", a.format, one, unitsA)
+      // Two parts as production places them: part 0 units 0…48, part 1 units 5…52 from 49·1024, on the same clock.
+      var two: [CMSampleBuffer] = []
+      for k in 0...48 { if let s = try? ReplayVideoWriter.audioSample(a.bytes, a.track.units[k], a.format, at: Int64(k) * 1024 + c, rate: 48_000) { two.append(s) } }
+      for k in 5...52 { if let s = try? ReplayVideoWriter.audioSample(b.bytes, b.track.units[k], a.format, at: Int64(49 + k - 5) * 1024 + c, rate: 48_000) { two.append(s) } }
+      two.forEach(roll); setTrim(two[0], 1024)
+      write("H2twoParts(c=\(c))", a.format, two, Array(unitsA[0...48]) + Array(unitsB[5...52]))
+      // The same with the pre-roll stated on the first buffer only.
+      var first: [CMSampleBuffer] = []
+      for k in 0...48 { if let s = try? ReplayVideoWriter.audioSample(a.bytes, a.track.units[k], a.format, at: Int64(k) * 1024 + c, rate: 48_000) { first.append(s) } }
+      for k in 5...52 { if let s = try? ReplayVideoWriter.audioSample(b.bytes, b.track.units[k], a.format, at: Int64(49 + k - 5) * 1024 + c, rate: 48_000) { first.append(s) } }
+      roll(first[0]); setTrim(first[0], 1024)
+      write("H3rollFirstOnly(c=\(c))", a.format, first, Array(unitsA[0...48]) + Array(unitsB[5...52]))
+    }
   }
 
   func testDiagnoseAacPassthroughPrimingRound5() throws {
