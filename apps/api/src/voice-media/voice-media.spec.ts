@@ -28,7 +28,7 @@ const statusOf = async (p: Promise<unknown>) => p.then(() => 0, (e: unknown) => 
 function harness(overrides: Partial<Record<keyof VoiceMediaRepository, jest.Mock>> = {}) {
   const repository = {
     beginNote: jest.fn().mockResolvedValue({ outcome: 'BEGUN', recording_id: RECORDING, storage_key: NOTE_KEY, upload_deadline: new Date(Date.now() + 600_000).toISOString() }),
-    acceptNote: jest.fn().mockResolvedValue({ outcome: 'ACCEPTED', accepted_at: '2026-10-30T10:00:00.123456+00:00', retention_expires_at: '2026-11-29T10:00:00.123456+00:00' }),
+    acceptNote: jest.fn().mockResolvedValue({ outcome: 'ACCEPTED', accepted_at: '2026-10-30T10:00:00.123456+00:00', retention_expires_at: '2099-11-29T10:00:00.123456+00:00' }),
     deleteRecording: jest.fn().mockResolvedValue({ outcome: 'DELETED' }),
     readObjects: jest.fn().mockResolvedValue([]),
     listRecordings: jest.fn().mockResolvedValue([]),
@@ -119,7 +119,7 @@ describe('S8B-02 CP2 — the Voice Note upload', () => {
   it('streams, accepts and answers without a key; the expiry is the database\'s', async () => {
     const { service, store, repository } = harness();
     const answer = await upload(service);
-    expect(answer).toEqual({ outcome: 'ACCEPTED', recordingId: RECORDING, acceptedAt: '2026-10-30T10:00:00.123Z', availableUntil: '2026-11-29T10:00:00.123Z' });
+    expect(answer).toEqual({ outcome: 'ACCEPTED', recordingId: RECORDING, acceptedAt: '2026-10-30T10:00:00.123Z', availableUntil: '2099-11-29T10:00:00.123Z' });
     expect(JSON.stringify(answer)).not.toMatch(/voice-note|voice-call/u);
     expect(store.objects.get(NOTE_KEY)?.contentType).toBe('audio/mp4');
     expect(repository.acceptNote).toHaveBeenCalledWith(USER, RECORDING, 2048);
@@ -280,7 +280,7 @@ describe('S8B-02 CP2 — reads, deletion and export', () => {
 
   it('the export manifest names files only; a file no longer listed is NO_LONGER_AVAILABLE', async () => {
     const fileName = 'qandeel-voice-note-20261030T100000123456Z.m4a';
-    const listed = { recording_id: RECORDING, recording_kind: 'VOICE_NOTE', recorded_at: '2026-10-30T10:00:00.123456+00:00', retention_expires_at: '2026-11-29T10:00:00.123456+00:00',
+    const listed = { recording_id: RECORDING, recording_kind: 'VOICE_NOTE', recorded_at: '2026-10-30T10:00:00.123456+00:00', retention_expires_at: '2099-11-29T10:00:00.123456+00:00',
       track: 'NOTE', segment_index: 0, content_type: 'audio/mp4', byte_size: '10', clock_start_ms: null, clock_end_ms: null, file_name: fileName };
     const h = harness({ listRecordings: jest.fn().mockResolvedValue([listed]), readObjects: jest.fn().mockResolvedValue([object]) });
     const manifest = await h.service.exportManifest(USER);
@@ -408,7 +408,7 @@ describe('S8B-04 CP2 — a Voice Note upload with a live transcript', () => {
       openReply: jest.fn(), attachExchange: jest.fn(),
     };
     const h = harness({
-      acceptLiveNote: jest.fn().mockResolvedValue({ outcome: 'ACCEPTED', accepted_at: '2026-11-01T10:00:00+00:00', retention_expires_at: '2026-12-01T10:00:00+00:00', transcript_state: 'READY' }),
+      acceptLiveNote: jest.fn().mockResolvedValue({ outcome: 'ACCEPTED', accepted_at: '2026-11-01T10:00:00+00:00', retention_expires_at: '2099-12-01T10:00:00+00:00', transcript_state: 'READY' }),
     } as never);
     const moduleRef = { get: jest.fn().mockReturnValue(path) };
     const service = new VoiceMediaService(h.repository, h.store, h.telemetry as never, moduleRef as never);
