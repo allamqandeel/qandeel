@@ -27,7 +27,7 @@ jest.mock('../frame-executor', () => ({
   drawReplayWireFrame: (_skia: unknown, _canvas: unknown, _store: unknown, frame: { labels: unknown[]; unit: number }) => { mockCalls.push(`draw labels=${frame.labels.length > 0} unit=${frame.unit}`); },
 }));
 
-const image = () => ({ width: () => 1024, height: () => 1024, makeNonTextureImage() { mockCalls.push('raster'); return this; }, dispose: () => { mockCalls.push('image disposed'); } });
+const image = (texture = false) => ({ width: () => 1024, height: () => 1024, isTextureBacked: () => texture, makeNonTextureImage() { mockCalls.push('raster'); return this; }, dispose: () => { mockCalls.push('image disposed'); } });
 const images = { deep: image(), gas: image(), veil: image(), atlas: image() } as never;
 const moments: ReplayCosmosMomentInput[] = [1, 2, 3].map((ordinal) => ({ ordinal, tc: ordinal, windowStartMs: (ordinal - 1) * 4000, windowEndMs: ordinal * 4000, completeAtMs: (ordinal - 1) * 4000, availability: { kind: 'RECORDED', atMs: (ordinal - 1) * 4000 + 1500 } }));
 const built = buildReplayCosmosTimeline(moments, { kind: 'FULL' }, { fps: 30, mode: 'UNESTABLISHED_PRESENTATION_GUARDS_ONLY' });
@@ -73,12 +73,20 @@ describe('the export renderer: the frames drawn on a worklet runtime of the expo
     expect(mockCalls.filter((c) => c.startsWith('runtime'))).toEqual(['runtime qrx-render']);
     expect(mockCalls.filter((c) => c.startsWith('on '))).toEqual(['on qrx-render: begin', 'on qrx-render: drawOnWorker', 'on qrx-render: drawOnWorker']);
     expect(mockCalls).toContain('offscreen 720x1280');
-    expect(mockCalls.filter((c) => c === 'raster')).toHaveLength(4);
+    // The app's images are not textures: drawn as they are, never copied (a copy filtered up to 3 / 255 apart on HONOR).
+    expect(mockCalls.filter((c) => c === 'raster')).toHaveLength(0);
     // Each frame is recorded, played onto the cleared surface (the app's path) and flushed before it is read back.
     const frameSteps = ['record', 'draw labels=true unit=1', 'recorder disposed', 'clear', 'play picture', 'picture disposed', 'flush'];
     expect(mockCalls.filter((c) => frameSteps.includes(c) || c.startsWith('draw'))).toEqual([...frameSteps, ...frameSteps]);
     // The calibration fallback: no faces, so the live weights in points (unit 1), as the in-app Replay draws them.
     expect(mockCalls.filter((c) => c.startsWith('draw'))).toEqual(['draw labels=true unit=1', 'draw labels=true unit=1']);
+  });
+
+  it('only a texture of another context is copied to raster', async () => {
+    const r = createReplayWorkerRenderer(scene(null), { deep: image(true), gas: image(), veil: image(), atlas: image(true) } as never);
+    await r.draw([...replayExportSchedule(scene(null))].find((f) => !f.reuse && f.t > 9000)!);
+    expect(mockCalls.filter((c) => c === 'raster')).toHaveLength(2);
+    r.dispose();
   });
 
   it('the in-app Replay\'s calibrated faces reach the export\'s frames (K1V\'s device-pixel unit)', async () => {

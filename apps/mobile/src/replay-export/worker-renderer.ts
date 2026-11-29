@@ -11,7 +11,7 @@
  *  - The labels are the in-app Replay's: the same scene, so the same faces — K1V's calibrated faces when the scene has
  *    them, the live weights when it has none (the calibration fallback) — laid out once in the export's own paragraph
  *    cache, so no paragraph is ever shared with the app's thread.
- *  - The plates and the atlas are the app's images, made raster (never another context's texture) on the worker.
+ *  - The plates and the atlas are the app's images, drawn as they are (a texture of another context alone is copied).
  */
 import { AlphaType, ColorType, Skia, type SkImage, type SkRect, type SkSurface } from '@shopify/react-native-skia';
 import { createWorkletRuntime, runOnRuntimeAsync } from 'react-native-worklets';
@@ -29,6 +29,9 @@ export const REPLAY_EXPORT_WORLD = { width: 360, height: 640, scale: 2 } as cons
  */
 type SkImageInto = { readPixels(srcX: number, srcY: number, info: object, dest: Uint8Array, bytesPerRow: number): Uint8Array | null };
 
+/** RN Skia 2.7.0's native SkImage exports isTextureBacked (cpp/api/JsiSkImage.h); its TypeScript declaration omits it. */
+type SkImageTexture = { isTextureBacked(): boolean };
+
 interface WorkerState { readonly surface: SkSurface; readonly store: ReplayExecutorStore; readonly bounds: SkRect }
 const KEY = '__qandeelReplayExport';
 
@@ -36,10 +39,16 @@ function begin(images: ReplayFrameImages, width: number, height: number): void {
   'worklet';
   const surface = Skia.Surface.MakeOffscreen(width, height);
   if (surface === null) throw new Error('NO_GPU_SURFACE');
-  // A raster image is itself; a texture of another context is copied to raster, never drawn across contexts.
-  const raster = (image: ReplayFrameImages['deep']) => { const r = image.makeNonTextureImage(); if (r === null) throw new Error('NO_RASTER_IMAGE'); return r; };
-  const own = { deep: raster(images.deep), gas: raster(images.gas), veil: raster(images.veil), atlas: raster(images.atlas) };
-  (globalThis as unknown as Record<string, WorkerState>)[KEY] = { surface, store: createReplayExecutorStore(own), bounds: Skia.XYWHRect(0, 0, width, height) };
+  // An image that is not a texture (the app's plates and atlas: encoded, decoded on use) is drawn as it is, as the app
+  // draws it. Only a texture of another context is copied to raster, never drawn across contexts. (RN Skia's
+  // makeNonTextureImage is makeRasterImage: a decoded COPY, which the GPU filtered up to 3 / 255 away from the app's
+  // image on HONOR 2026-11-29.)
+  const own = (image: ReplayFrameImages['deep']) => {
+    if (!(image as unknown as SkImageTexture).isTextureBacked()) return image;
+    const r = image.makeNonTextureImage(); if (r === null) throw new Error('NO_RASTER_IMAGE'); return r;
+  };
+  const mine = { deep: own(images.deep), gas: own(images.gas), veil: own(images.veil), atlas: own(images.atlas) };
+  (globalThis as unknown as Record<string, WorkerState>)[KEY] = { surface, store: createReplayExecutorStore(mine), bounds: Skia.XYWHRect(0, 0, width, height) };
 }
 
 /**
