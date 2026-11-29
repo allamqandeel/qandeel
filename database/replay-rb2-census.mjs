@@ -69,3 +69,24 @@ export async function callAttentionApplied(rows) {
   const [{ applied }] = await rows("SELECT to_regprocedure('public.server_settle_due_call_attention_v1(integer)') IS NOT NULL AS applied");
   return applied;
 }
+
+// S8B-07 CP2-A.2 CP-β.3 (migration 0206, the PO's "CP-β CONTINUATION / Q-1 – Q-5", 2026-11-29): the export's audio adds two
+// voice_private internals (the layout's guard and the layout rule), created there and named first in its function ACL
+// block, executable by no role; it replaces four 0196 functions in place (CREATE OR REPLACE, not new). Its two public
+// server_* functions are not voice_private. verify-migration-0206 proves their shape.
+export const MIGRATION_0206 = '0206_s8b_07_replay_export_audio_v1.sql';
+
+/** The voice_private functions 0206 adds, as regprocedure text. */
+export function voiceInternals0206() {
+  const text = readFileSync(new URL(MIGRATION_0206, MIGRATIONS), 'utf8');
+  const names = created(MIGRATION_0206);
+  const acl = text.indexOf('  FOREACH fn IN ARRAY ARRAY[');
+  return [...text.slice(acl, text.indexOf('] LOOP', acl)).matchAll(/'(voice_private\.([a-z_0-9]+)\([^']*\))'/gu)]
+    .filter((m) => names.includes(`voice_private.${m[2]}`)).map((m) => m[1]);
+}
+
+/** Whether migration 0206 is applied to the database `rows` reads. */
+export async function exportAudioApplied(rows) {
+  const [{ applied }] = await rows("SELECT to_regprocedure('public.server_request_transient_export_audio_v1(uuid,uuid,uuid,integer[])') IS NOT NULL AS applied");
+  return applied;
+}

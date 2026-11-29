@@ -170,17 +170,46 @@ class ReplayExportPartsTest {
     val root = tmp()
     try {
       val d = ReplayExportFiles.dir(root).also { it.mkdirs() }
-      val to = File(d, "${AudioFetch.NAME}.partial")
+      val to = File(d, "${AudioFetch.nameOf(0)}.partial")
       AudioFetch.copy(java.io.ByteArrayInputStream(ByteArray(200_000) { 7 }), to) { true }
       assertEquals(200_000L, to.length())
       var asks = 0
       try { AudioFetch.copy(java.io.ByteArrayInputStream(ByteArray(200_000)), to) { asks += 1; asks < 2 }; fail("a cancelled copy must throw") } catch (e: IllegalStateException) {}
       assertEquals(2, asks)
       try {
-        AudioFetch.fetch("http://media.example.com/a.m4a", emptyMap(), d, Any(), opened = { fail("no connection may open") }, isCurrent = { true })
+        AudioFetch.fetch("http://media.example.com/a.m4a", emptyMap(), d, AudioFetch.nameOf(0), Any(), opened = { fail("no connection may open") }, isCurrent = { true })
         fail("a plain-http URL must be refused")
       } catch (e: IllegalArgumentException) {}
-      assertFalse(File(d, AudioFetch.NAME).exists())
+      assertFalse(File(d, AudioFetch.nameOf(0)).exists())
     } finally { root.deleteRecursively() }
+  }
+
+  @Test fun `CP-beta-3 audio parts - each unit at its part's start, a trailing flush unit dropped, one stream, one file per part`() {
+    // A 64 ms grid part (3 units of 1024 samples at 48 kHz): units at 0, 21 333 and 42 666 us are kept, at its start.
+    val len = 64_000L
+    assertEquals(1_200_000_000L, AacPriming.placedUs(0, 1_200_000_000L, len, 48_000))
+    assertEquals(1_200_042_666L, AacPriming.placedUs(42_666, 1_200_000_000L, len, 48_000))
+    // The encoder's flush unit starts where the next part begins (64 000 us, or a microsecond before, rounded): dropped.
+    assertNull(AacPriming.placedUs(64_000, 0, len, 48_000))
+    assertNull(AacPriming.placedUs(63_999, 0, len, 48_000))
+    // Half a unit (10 667 us) before the end is still a unit's start; less than half is not.
+    assertEquals(53_333L, AacPriming.placedUs(53_333, 0, len, 48_000))
+    assertNull(AacPriming.placedUs(53_334, 0, len, 48_000))
+    // The last part has no end of its own: every unit is kept.
+    assertEquals(4_000_000_000L, AacPriming.placedUs(2_800_000_000L, 1_200_000_000L, null, 48_000))
+    try { AacPriming.placedUs(-1, 0, len, 48_000); fail("a priming unit was placed") } catch (e: IllegalArgumentException) {}
+    // The parts are one stream: the same rate, channels and AudioSpecificConfig, or refused.
+    val asc = byteArrayOf(0x11, 0x88.toByte())
+    assertTrue(AacPriming.sameStream(48_000, 1, asc, 48_000, 1, asc.copyOf()))
+    assertFalse(AacPriming.sameStream(48_000, 1, asc, 24_000, 1, asc))
+    assertFalse(AacPriming.sameStream(48_000, 1, asc, 48_000, 2, asc))
+    assertFalse(AacPriming.sameStream(48_000, 1, asc, 48_000, 1, byteArrayOf(0x12, 0x10)))
+    assertFalse(AacPriming.sameStream(48_000, 1, null, 48_000, 1, null))
+    // One file per part, named by its index only.
+    assertEquals("audio-000.m4a", AudioFetch.nameOf(0))
+    assertEquals("audio-002.m4a", AudioFetch.nameOf(2))
+    for (bad in intArrayOf(-1, 1000)) {
+      try { AudioFetch.nameOf(bad); fail("part $bad was named") } catch (e: IllegalArgumentException) {}
+    }
   }
 }

@@ -10,13 +10,14 @@ import { newStoreMeter, type StoreMeter, type TransientAudioStore } from './tran
 import { ERASURE_CLAIM_LIMIT, SWEEP_LIMIT, eraseClaimed } from './transient-erasure';
 import type { CompletionOutcome, TransientMediaRepository } from './transient-media.repository';
 import { executeMix } from './transient-mixer';
+import { planExportMix } from './transient-export-plan';
 import { MixFailure, planMix } from './transient-mix-plan';
 
 /**
  * S8B-07 CP1-B (contract §9, §10, §17, §18; D-06.1, D-06.3, D-06.5; P-5) — the media worker of the Replay pool.
  *
  *   jobs       claim (FOR UPDATE SKIP LOCKED) up to the concurrency (1 per process, configurable 1 – 2), read the job's
- *              inputs, plan, mix inside the job's own scratch directory, probe, upload with an exact-length PUT, HEAD
+ *              inputs (an export part's through its own read, CP-β.3), plan, mix inside the job's own scratch directory, probe, upload with an exact-length PUT, HEAD
  *              the size, then complete: the database revalidates the source, the cap, the length and the generation's
  *              PCM. A heartbeat every 20 s extends the lease and aborts the job (SIGKILL) the moment the database
  *              refuses it. The wall cap per job is 20 s + 0.03 × media seconds, at most 150 s.
@@ -158,14 +159,16 @@ export class MediaWorkerService {
     let cap: NodeJS.Timeout | null = null;
     try {
       const rows = await this.repository.readJob(jobId, leaseId);
-      if (rows.length === 0) {
+      // CP-β.3: an export part answers its JOB row alone; its inputs are the export read's (0206 F), planned at 48 kHz.
+      const exportRows = rows[0]?.owner_kind === 'REPLAY_EXPORT' ? await this.repository.readExportJob(jobId, leaseId) : null;
+      if (rows.length === 0 || exportRows?.length === 0) {
         // The source is gone, the file reached its cap, or the lease moved on: the heartbeat lets the database say which
         // and end the set itself.
         await this.repository.heartbeat(jobId, leaseId);
         this.signal('job', 'expired');
         return 'EXPIRED';
       }
-      const plan = planMix(rows);
+      const plan = exportRows === null ? planMix(rows) : planExportMix(exportRows);
       cap = setTimeout(() => controller.abort(), Math.min(jobWallCapMs(plan.expectedMs), this.options.wallCapMs ?? JOB_CAP_MAX_MS));
       heartbeat = setInterval(() => {
         void this.repository.heartbeat(jobId, leaseId).then((alive) => {

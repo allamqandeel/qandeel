@@ -10,12 +10,16 @@ import java.net.URL
  * S8B-07 CP2-A.2 CP-β.2 — fetches the server's video-grade audio into the export folder, natively. (HONOR 2026-11-29:
  * expo-file-system cannot write into `noBackupFilesDir`, so the JS side cannot place the file where the export reads it.)
  *
- * The file goes to `audio.m4a.partial` and becomes `audio.m4a` only once complete, and only while the fetch is still the
+ * The file goes to `audio-NNN.m4a.partial` (NNN: the part, CP-β.3) and becomes `audio-NNN.m4a` only once complete, and only while the fetch is still the
  * current one: a cancel (the module's `discard`) closes the connection and makes `isCurrent` false, so a fetch the user
  * or a live call stopped never leaves a file. The URL, its headers and the bytes are never logged.
  */
 object AudioFetch {
-  const val NAME = "audio.m4a"
+  /** CP-β.3: the server's audio comes in parts (0206 D, at most 20 minutes each), each its own file. */
+  fun nameOf(part: Int): String {
+    require(part in 0..999) { "bad audio part" }
+    return "audio-%03d.m4a".format(part)
+  }
   private const val CONNECT_MS = 15_000
   private const val READ_MS = 30_000
 
@@ -34,11 +38,11 @@ object AudioFetch {
    * Downloads `url` into `dir`; returns the finished file. `opened` receives the connection (so a cancel can close it);
    * `isCurrent` is asked before the rename, under `lock`, the same lock the cancel's sweep takes.
    */
-  fun fetch(url: String, headers: Map<String, String>, dir: File, lock: Any, opened: (HttpURLConnection) -> Unit, isCurrent: () -> Boolean): File {
+  fun fetch(url: String, headers: Map<String, String>, dir: File, name: String, lock: Any, opened: (HttpURLConnection) -> Unit, isCurrent: () -> Boolean): File {
     require(allowed(url)) { "the export's audio is fetched over https only" }
     dir.mkdirs()
-    val partial = File(dir, "$NAME.partial")
-    val done = File(dir, NAME)
+    val partial = File(dir, "$name.partial")
+    val done = File(dir, name)
     val c = URL(url).openConnection() as HttpURLConnection
     try {
       c.instanceFollowRedirects = false

@@ -38,8 +38,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  *    `whenFree` says when one is free), then uploaded and drawn into the encoder's input Surface on this encoder's OWN
  *    render thread, with its own EGL context — never the UI thread, never the JS thread, never another thread's context;
  *  - B′0: `repeat` draws the last uploaded frame again, exactly (the same texture), at a later presentation time;
- *  - the audio is the server's video-grade AAC file, copied access unit by access unit (never re-encoded), re-timed by
- *    the file's own stated encoder delay (`AacPriming`);
+ *  - the audio is the server's video-grade AAC, copied access unit by access unit (never re-encoded), re-timed by each
+ *    file's own stated encoder delay (`AacPriming`); CP-β.3: it comes in PARTS (0206 D, at most 20 minutes each), read
+ *    one after another, each unit placed at its part's start on the presentation clock, each part deleted once muxed;
  *  - a watchdog thread of its own (and PowerManager's thermal listener, through `heat`) stops the export at SEVERE heat
  *    or when no frame was accepted or encoded for `ExportWatch.STALL_MS` — even while a draw, an upload or the encoder
  *    never returns: it deletes the files at once, says why (`onStop`), and releases the codec from a thread of its own;
@@ -54,7 +55,9 @@ class ReplayVideoEncoder(
   private val thermal: () -> Int,
   private val onStop: (String) -> Unit,
 ) {
-  data class Options(val width: Int, val height: Int, val fps: Int, val bitrateCeiling: Int, val iframeSec: Float, val audio: File?)
+  /** CP-β.3: one part of the server's audio, and where it starts on the video's timeline. */
+  data class AudioPart(val file: File, val startUs: Long)
+  data class Options(val width: Int, val height: Int, val fps: Int, val bitrateCeiling: Int, val iframeSec: Float, val audio: List<AudioPart>)
 
   private val partial = ReplayExportFiles.partialOf(out)
   private val ready = ReplayExportFiles.readyOf(out)
@@ -75,13 +78,18 @@ class ReplayVideoEncoder(
   private val eos = CountDownLatch(1)
   @Volatile private var error: String? = null
 
-  private val extractor: MediaExtractor?
+  /** The part being muxed (the next one is opened on the codec thread once this one ends), or null. */
+  @Volatile private var extractor: MediaExtractor? = null
+  private var audioPart = 0
   private val audioFormat: MediaFormat?
   private val audioRate: Int
+  /** The first part's stated delay (each part states its own, and each is checked against its own). */
   private val audioDelay: Int
-  /** What is left of the delay to remove on the video's timeline, after what the extractor has already applied. */
-  private val audioShiftUs: Long
+  /** Per part: what is left of its delay to remove on the video's timeline, after what the extractor has applied. */
+  private val audioShiftsUs: LongArray
   private val audioBuffer: ByteBuffer
+  private var lastAudioUs = -1L
+  private var tailDropped = 0
   /** The unit read but not yet written (it belongs after the video written so far), or -1. */
   private var audioPendingSize = -1
   private var audioUnits = 0
@@ -116,21 +124,34 @@ class ReplayVideoEncoder(
 
   init {
     require(o.width > 0 && o.height > 0 && o.fps > 0 && o.bitrateCeiling > 0) { "bad export options" }
-    // The audio first: a file that does not state its encoder delay is refused before anything is encoded.
-    if (o.audio != null) {
-      val x = MediaExtractor()
-      x.setDataSource(o.audio.path)
-      val track = (0 until x.trackCount).firstOrNull { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == "audio/mp4a-latm" }
-        ?: run { x.release(); throw IllegalStateException("the audio is not AAC") }
-      x.selectTrack(track)
-      val f = x.getTrackFormat(track)
-      audioRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-      audioDelay = AacPriming.delayOf(if (f.containsKey(KEY_ENCODER_DELAY)) f.getInteger(KEY_ENCODER_DELAY) else null, audioRate)
-      audioShiftUs = try { AacPriming.remainingUs(x.sampleTime, audioDelay, audioRate) } catch (e: Exception) { x.release(); throw e }
-      audioBuffer = ByteBuffer.allocateDirect(if (f.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 64 * 1024)
-      extractor = x; audioFormat = f
+    // The audio first: every part is opened and checked before anything is encoded — a part that does not state its
+    // encoder delay, or is not the first part's stream, is refused (CP-β.3). Only the first part stays open.
+    require(o.audio.isEmpty() || (o.audio[0].startUs == 0L && o.audio.zipWithNext().all { (a, b) -> b.startUs > a.startUs })) { "bad audio parts" }
+    if (o.audio.isNotEmpty()) {
+      var first: MediaFormat? = null
+      var rate = 0
+      var delay = 0
+      var maxInput = 64 * 1024
+      val shifts = LongArray(o.audio.size)
+      for ((k, part) in o.audio.withIndex()) {
+        val x = openAudio(part.file)
+        try {
+          val f = x.getTrackFormat(x.sampleTrackIndex)
+          val audioRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+          val audioDelay = AacPriming.delayOf(if (f.containsKey(KEY_ENCODER_DELAY)) f.getInteger(KEY_ENCODER_DELAY) else null, audioRate)
+          shifts[k] = AacPriming.remainingUs(x.sampleTime, audioDelay, audioRate)
+          val head = first
+          if (head == null) { first = f; rate = audioRate; delay = audioDelay }
+          else if (!AacPriming.sameStream(rate, head.getInteger(MediaFormat.KEY_CHANNEL_COUNT), configOf(head),
+              audioRate, f.getInteger(MediaFormat.KEY_CHANNEL_COUNT), configOf(f))) throw IllegalStateException("the audio parts are not one stream")
+          if (f.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) maxInput = maxOf(maxInput, f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE))
+        } catch (e: Exception) { x.release(); extractor?.release(); throw e }
+        if (k == 0) extractor = x else x.release()
+      }
+      audioFormat = first; audioRate = rate; audioDelay = delay; audioShiftsUs = shifts
+      audioBuffer = ByteBuffer.allocateDirect(maxInput)
     } else {
-      extractor = null; audioFormat = null; audioRate = 0; audioDelay = 0; audioShiftUs = 0; audioBuffer = ByteBuffer.allocate(0)
+      audioFormat = null; audioRate = 0; audioDelay = 0; audioShiftsUs = LongArray(0); audioBuffer = ByteBuffer.allocate(0)
     }
 
     codecInfo = hardwareAvcEncoder() ?: throw IllegalStateException("no hardware H.264 encoder (software fallback refused)")
@@ -338,12 +359,18 @@ class ReplayVideoEncoder(
     val ended = signalled && eos.await(EOS_WAIT_S, TimeUnit.SECONDS)
     if (ended && error == null && stopped == null) {
       val audio = CountDownLatch(1)
-      codecHandler.post { try { writeAudioUpTo(Long.MAX_VALUE) } catch (e: Exception) { error = "mux audio" } finally { audio.countDown() } }
+      codecHandler.post {
+        try {
+          writeAudioUpTo(Long.MAX_VALUE)
+          // Every part, to its end (CP-β.3): an audio that stopped short is no file.
+          if (audioPart != o.audio.size) error = "mux audio"
+        } catch (e: Exception) { error = "mux audio" } finally { audio.countDown() }
+      }
       if (!audio.await(GL_WAIT_S, TimeUnit.SECONDS)) error = "mux audio"
     }
     val muxed = release()
-    // The server's audio is an intermediate: deleted once muxed, whatever the outcome (§22.4).
-    o.audio?.delete()
+    // The server's audio is an intermediate: deleted once muxed, whatever the outcome (§22.4), every part of it.
+    o.audio.forEach { it.file.delete() }
     stopped?.let { return failed(it) }
     val fine = ended && error == null && muxed && started && framesIn > 0 && framesOut == framesIn
     val partialBytes = if (partial.isFile) partial.length() else 0L
@@ -356,6 +383,7 @@ class ReplayVideoEncoder(
     return mapOf(
       "ok" to ok, "encoder" to codecInfo.name, "framesIn" to framesIn, "framesOut" to framesOut, "videoBytes" to bytesOut,
       "audioUnits" to audioUnits, "primingDropped" to primingDropped, "encoderDelay" to audioDelay, "audioRate" to audioRate,
+      "audioParts" to o.audio.size, "tailDropped" to tailDropped,
       "nonMonotonic" to nonMonotonic, "error" to (if (ok) null else (error ?: if (!ended) "no end of stream" else "incomplete")),
       "bytes" to bytes, "partialBytes" to partialBytes,
       // Faststart's copy holds the `.partial` and the `.ready` at once; a rename (moov already first) holds one file.
@@ -366,6 +394,7 @@ class ReplayVideoEncoder(
   private fun failed(reason: String): Map<String, Any?> = mapOf(
     "ok" to false, "encoder" to codecInfo.name, "framesIn" to framesIn, "framesOut" to framesOut, "videoBytes" to bytesOut,
     "audioUnits" to audioUnits, "primingDropped" to primingDropped, "encoderDelay" to audioDelay, "audioRate" to audioRate,
+    "audioParts" to o.audio.size, "tailDropped" to tailDropped,
     "nonMonotonic" to nonMonotonic, "error" to reason, "bytes" to 0L, "partialBytes" to 0L, "peakBytes" to 0L,
   )
 
@@ -405,21 +434,26 @@ class ReplayVideoEncoder(
     win = EGL14.EGL_NO_SURFACE; eglCtx = EGL14.EGL_NO_CONTEXT
   }
 
-  /** The server audio, unit by unit, up to the video's `ptsUs` (on the codec thread). */
+  /** The server audio, unit by unit and part after part, up to the video's `ptsUs` (on the codec thread). */
   private fun writeAudioUpTo(ptsUs: Long) {
-    val x = extractor ?: return
     if (audioTrack < 0) return
     val info = MediaCodec.BufferInfo()
     while (true) {
+      val x = extractor ?: return
       if (audioPendingSize < 0) {
         audioBuffer.clear()
         val size = x.readSampleData(audioBuffer, 0)
-        if (size < 0) return
+        if (size < 0) { nextAudioPart(); continue }
         audioPendingSize = size
       }
-      val t = AacPriming.retimedUs(x.sampleTime, audioShiftUs)
-      if (t == null) { primingDropped += 1; audioPendingSize = -1; x.advance(); continue }
+      val local = AacPriming.retimedUs(x.sampleTime, audioShiftsUs[audioPart])
+      if (local == null) { primingDropped += 1; audioPendingSize = -1; x.advance(); continue }
+      val part = o.audio[audioPart]
+      val t = AacPriming.placedUs(local, part.startUs, o.audio.getOrNull(audioPart + 1)?.let { it.startUs - part.startUs }, audioRate)
+      if (t == null) { tailDropped += 1; audioPendingSize = -1; x.advance(); continue }
       if (t > ptsUs) return
+      if (t <= lastAudioUs) throw IllegalStateException("audio out of order")
+      lastAudioUs = t
       val sync = (x.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0
       info.set(0, audioPendingSize, t, if (sync) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
       audioBuffer.position(0); audioBuffer.limit(audioPendingSize)
@@ -428,6 +462,30 @@ class ReplayVideoEncoder(
     }
   }
 
+  /** The part just muxed is deleted at once (its storage is the next part's); the next one, if any, is opened. */
+  private fun nextAudioPart() {
+    try { extractor?.release() } catch (e: Exception) {}
+    extractor = null
+    o.audio[audioPart].file.delete()
+    audioPart += 1
+    if (audioPart < o.audio.size) extractor = openAudio(o.audio[audioPart].file)
+  }
+
+  /** A part's extractor with its AAC track selected, or a refusal. */
+  private fun openAudio(file: File): MediaExtractor {
+    val x = MediaExtractor()
+    try {
+      x.setDataSource(file.path)
+      val track = (0 until x.trackCount).firstOrNull { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == "audio/mp4a-latm" }
+        ?: throw IllegalStateException("the audio is not AAC")
+      x.selectTrack(track)
+      return x
+    } catch (e: Exception) { x.release(); throw e }
+  }
+
+  /** The stream's AudioSpecificConfig: every part must carry the first part's. */
+  private fun configOf(f: MediaFormat): ByteArray? = f.getByteBuffer("csd-0")?.let { b -> ByteArray(b.remaining()).also { b.duplicate().get(it) } }
+
   /** The verified file becomes the export's unsaved MP4 (only after the server's revalidation). */
   fun commit(): File {
     if (stopped != null || !ready.isFile) throw IllegalStateException("nothing to commit")
@@ -435,7 +493,7 @@ class ReplayVideoEncoder(
     return out
   }
 
-  fun discardFiles() { partial.delete(); ready.delete(); out.delete(); o.audio?.delete() }
+  fun discardFiles() { partial.delete(); ready.delete(); out.delete(); o.audio.forEach { it.file.delete() } }
 
   companion object {
     const val AVC = "video/avc"

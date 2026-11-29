@@ -30,6 +30,9 @@ export interface ReplayExportFinish {
   readonly primingDropped: number;
   readonly encoderDelay: number;
   readonly audioRate: number;
+  /** CP-β.3: how many parts of the server's audio were muxed, and the encoders' trailing flush units dropped at their ends. */
+  readonly audioParts: number;
+  readonly tailDropped: number;
   readonly error: string | null;
   /** The committed-to-be file's size (the faststarted MP4). */
   readonly bytes: number;
@@ -46,16 +49,21 @@ export interface ReplayExportNative {
   capability(width: number, height: number, durationMs: number): ReplayExportCapability;
   /** Empties the app-private, not-backed-up export folder; returns how many files went. */
   sweep(): number;
-  /** The export folder: the only place the export's own inputs (the server's audio file) may be written. */
+  /** The export folder: the only place the export's own inputs (the server's audio files) may be written. */
   folder(): string;
   /** PowerManager's thermal status now (0 NONE … 6 SHUTDOWN). */
   thermal(): number;
   /**
-   * Fetches the server's video-grade audio into the export folder (natively: the JS side cannot write there) and
-   * resolves with its path. https only (or the device's own loopback); `discard` cancels it and leaves no file.
+   * Fetches one part of the server's video-grade audio (CP-β.3: 0206 cuts it into parts of at most 20 minutes; `part` is
+   * its index) into the export folder (natively: the JS side cannot write there) and resolves with its path. https only
+   * (or the device's own loopback); `discard` cancels it and leaves no file.
    */
-  fetchAudio(url: string, headers: Readonly<Record<string, string>>): Promise<string>;
-  begin(id: string, width: number, height: number, fps: number, bitrateCeiling: number, iframeSec: number, audioPath: string | null): { readonly encoder: string };
+  fetchAudio(url: string, headers: Readonly<Record<string, string>>, part: number): Promise<string>;
+  /**
+   * Starts the encode. The audio is the server's parts in order (none: a silent video), each at its start on the video's
+   * timeline (µs, the first at 0); every one is copied, never re-encoded, and deleted once muxed.
+   */
+  begin(id: string, width: number, height: number, fps: number, bitrateCeiling: number, iframeSec: number, audioPaths: readonly string[], audioStartsUs: readonly number[]): { readonly encoder: string };
   /** Resolves when the encoder's bounded frame queue has a free slot (rejects once the export is stopped). */
   ready(): Promise<void>;
   /** One drawn frame: its RGBA pixels (copied at once), at a strictly increasing presentation time (µs). */

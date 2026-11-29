@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { open } from 'node:fs/promises';
 import type { Writable } from 'node:stream';
-import { MixFailure, OUTPUT_RATE } from './transient-mix-plan';
+import { MixFailure, OUTPUT_RATE, PLAYBACK_AUDIO, type AudioFormat } from './transient-mix-plan';
 
 /**
  * S8B-07 CP1-B (D-06.6, contract §4 – §5, §20 point 4) — the pinned ffmpeg, spawned with the D-06 bounds.
@@ -17,6 +17,7 @@ import { MixFailure, OUTPUT_RATE } from './transient-mix-plan';
  *     or kept beyond the failure decision, and it never leaves this process.
  */
 export interface FfmpegBinaries { readonly ffmpeg: string; readonly ffprobe: string }
+
 
 export const REQUIRED_FFMPEG_LINE = /^ffmpeg version (?:n)?9\.0\.2[-\s]/u;
 
@@ -87,9 +88,10 @@ export async function assertPinnedFfmpeg(bin: FfmpegBinaries, signal: AbortSigna
  * Decodes one source file (Ogg Opus or a Voice Note M4A) alone to mono 32-bit float at 24 kHz. Placement and trimming
  * are the caller's, by the database clock: the container's own timestamps never place anything.
  */
-export async function decodeToFloat(bin: FfmpegBinaries, inputPath: string, maxSamples: number, signal: AbortSignal): Promise<Float32Array> {
+export async function decodeToFloat(bin: FfmpegBinaries, inputPath: string, maxSamples: number, signal: AbortSignal,
+  rate: number = OUTPUT_RATE): Promise<Float32Array> {
   const result = await run(bin.ffmpeg, [
-    ...QUIET, ...BOUNDS, '-i', inputPath, '-map', '0:a:0', '-vn', '-sn', '-dn', '-ac', '1', '-ar', String(OUTPUT_RATE),
+    ...QUIET, ...BOUNDS, '-i', inputPath, '-map', '0:a:0', '-vn', '-sn', '-dn', '-ac', '1', '-ar', String(rate),
     '-c:a', 'pcm_f32le', ...BITEXACT, '-f', 'f32le', 'pipe:1',
   ], signal, maxSamples * 4);
   if (result.code !== 0 || result.stderrBytes > 0 || result.stdout.length % 4 !== 0) throw new MixFailure('DECODE_FAILED');
@@ -99,17 +101,17 @@ export async function decodeToFloat(bin: FfmpegBinaries, inputPath: string, maxS
   return samples;
 }
 
-/** The encoder: mono float PCM at 24 kHz on stdin → AAC-LC, mono, 24 kHz, 32 kbps, faststart (D-C2), bit-exact. */
+/** The encoder: mono float PCM on stdin → AAC-LC, mono, at the format's rate and bitrate (by default 24 kHz, 32 kbps), faststart (D-C2), bit-exact. */
 export interface Encoder {
   readonly stdin: Writable;
   /** Resolves when the file is complete; rejects with a MixFailure. */
   readonly done: Promise<void>;
 }
 
-export function startEncoder(bin: FfmpegBinaries, outputPath: string, signal: AbortSignal): Encoder {
+export function startEncoder(bin: FfmpegBinaries, outputPath: string, signal: AbortSignal, format: AudioFormat = PLAYBACK_AUDIO): Encoder {
   const child = spawn(bin.ffmpeg, [
-    ...QUIET, ...BOUNDS, '-f', 'f32le', '-ar', String(OUTPUT_RATE), '-ac', '1', '-i', 'pipe:0',
-    '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '32k', '-ar', String(OUTPUT_RATE), '-ac', '1',
+    ...QUIET, ...BOUNDS, '-f', 'f32le', '-ar', String(format.rate), '-ac', '1', '-i', 'pipe:0',
+    '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', format.bitrate, '-ar', String(format.rate), '-ac', '1',
     '-map_metadata', '-1', '-map_chapters', '-1', ...BITEXACT, '-movflags', '+faststart', '-f', 'mp4', '-y', outputPath,
   ], { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
   let stderrBytes = 0;
@@ -137,10 +139,10 @@ export function startEncoder(bin: FfmpegBinaries, outputPath: string, signal: Ab
 export interface ProbedFile { readonly durationMs: number }
 
 /**
- * ffprobe: AAC LC, one channel, 24000 Hz, and the duration (ms, rounded); then the container: `moov` before `mdat`
+ * ffprobe: AAC LC, one channel, the format's rate (24000 Hz by default), and the duration (ms, rounded); then the container: `moov` before `mdat`
  * (faststart). Anything else fails the job.
  */
-export async function probeOutput(bin: FfmpegBinaries, path: string, signal: AbortSignal): Promise<ProbedFile> {
+export async function probeOutput(bin: FfmpegBinaries, path: string, signal: AbortSignal, rate: number = OUTPUT_RATE): Promise<ProbedFile> {
   const result = await run(bin.ffprobe, [
     '-v', 'error', '-show_entries', 'stream=codec_type,codec_name,profile,channels,sample_rate:format=duration,format_name', '-of', 'json', path,
   ], signal, 1 << 20);
@@ -152,7 +154,7 @@ export async function probeOutput(bin: FfmpegBinaries, path: string, signal: Abo
   const streams = probed.streams ?? [];
   const audio = streams[0];
   if (streams.length !== 1 || audio?.codec_type !== 'audio' || audio.codec_name !== 'aac' || audio.profile !== 'LC'
-      || audio.channels !== 1 || audio.sample_rate !== String(OUTPUT_RATE)) {
+      || audio.channels !== 1 || audio.sample_rate !== String(rate)) {
     throw new MixFailure('DECODE_FAILED');
   }
   const seconds = Number(probed.format?.duration);
@@ -185,10 +187,10 @@ export async function moovBeforeMdat(path: string): Promise<boolean> {
 }
 
 /**
- * The file's PCM digest (§20 point 4): the output decoded back, bit-exact, to 16-bit mono 24 kHz, hashed. Internal: it
+ * The file's PCM digest (§20 point 4): the output decoded back, bit-exact, to 16-bit mono at its rate, hashed. Internal: it
  * goes to the database and nowhere else, never on the wire and never logged.
  */
-export function pcmDigestOf(bin: FfmpegBinaries, path: string, maxSamples: number, signal: AbortSignal): Promise<string> {
+export function pcmDigestOf(bin: FfmpegBinaries, path: string, maxSamples: number, signal: AbortSignal, rate: number = OUTPUT_RATE): Promise<string> {
   // Streamed into the hash: a 60-minute file is never held decoded in memory.
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
@@ -196,7 +198,7 @@ export function pcmDigestOf(bin: FfmpegBinaries, path: string, maxSamples: numbe
       return;
     }
     const child = spawn(bin.ffmpeg, [
-      ...QUIET, ...BOUNDS, '-i', path, '-map', '0:a:0', '-ac', '1', '-ar', String(OUTPUT_RATE), '-c:a', 'pcm_s16le', ...BITEXACT,
+      ...QUIET, ...BOUNDS, '-i', path, '-map', '0:a:0', '-ac', '1', '-ar', String(rate), '-c:a', 'pcm_s16le', ...BITEXACT,
       '-f', 's16le', 'pipe:1',
     ], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     const hash = createHash('sha256');

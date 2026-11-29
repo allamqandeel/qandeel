@@ -82,6 +82,26 @@ describe('the media worker (contract §9, §10)', () => {
     expect(readdirSync(root)).toEqual([]);
   });
 
+  it('CP-β.3: an export part is read through its own read (0206 F) and planned at 48 kHz; withheld inputs go back to the database', async () => {
+    const store = fakeStore({ putTransient: async () => {
+      throw new Error('must not upload');
+    } });
+    const exportJob = { entry: 'JOB', owner_kind: 'REPLAY_EXPORT', generation: 1, storage_key: null, expected_duration_ms: 1000 };
+    const { repository, calls } = fakeRepository({ readJob: [exportJob], readExportJob: [
+      { entry: 'JOB', run_ordinal: 1, storage_key: KEY, generation: 1, expected_duration_ms: 1000, clock_start_ms: 0, clock_end_ms: 1000 },
+      { entry: 'RUN', run_ordinal: 1, offset_ms: 0, clock_start_ms: 0, clock_end_ms: 1000 },
+      { entry: 'AUDIBLE', run_ordinal: 1, track: 'USER', clock_start_ms: 0, clock_end_ms: 1000 },
+      { entry: 'SEGMENT', run_ordinal: 1, storage_key: 'voice-call/00000000-0000-4000-8000-000000000002', track: 'USER', content_type: 'audio/wav', byte_size: 1, clock_start_ms: 0, clock_end_ms: 1000 },
+    ] });
+    // The export plan refuses the unknown container: the export read was used, never the playback rows.
+    expect(await worker(repository, store).processJob('j', 'l')).toBe('FAILED');
+    expect(calls.map((c) => c[0]).slice(0, 3)).toEqual(['readJob', 'readExportJob', 'fail']);
+    expect(calls.find((c) => c[0] === 'fail')!.slice(1, 4)).toEqual(['j', 'l', 'DECODE_FAILED']);
+    const withheld = fakeRepository({ readJob: [exportJob], readExportJob: [] });
+    expect(await worker(withheld.repository).processJob('j', 'l')).toBe('EXPIRED');
+    expect(withheld.calls.map((c) => c[0])).toEqual(['readJob', 'readExportJob', 'heartbeat']);
+  });
+
   it('a transport failure (the database unreachable) changes nothing: no fail, the lease lapses and the job is retried', async () => {
     const { repository, calls } = fakeRepository({ readJob: () => {
       throw new Error('ECONNRESET');

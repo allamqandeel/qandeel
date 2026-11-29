@@ -16,6 +16,14 @@ import type { JobInputRow } from './transient-media.repository';
  */
 export const OUTPUT_RATE = 24_000;
 export const SAMPLES_PER_MS = OUTPUT_RATE / 1000;
+/**
+ * An output's audio format: the sample rate every source is decoded to and the file is encoded at, and the AAC-LC
+ * bitrate. Listening and playback are 0196's (24 kHz, 32 kb/s); the video's audio is CP-β.3's (Q-1 / Q-2: 48 kHz,
+ * 96 kb/s). 48 kHz is the container's rate, not a quality claim: no source is recorded above 24 kHz (record §22.5).
+ */
+export interface AudioFormat { readonly rate: number; readonly bitrate: string }
+export const PLAYBACK_AUDIO: AudioFormat = Object.freeze({ rate: OUTPUT_RATE, bitrate: '32k' });
+export const EXPORT_AUDIO: AudioFormat = Object.freeze({ rate: 48_000, bitrate: '96k' });
 /** D-05.1: a held interval up to this is kept real; a longer one is presented as HELD_SHORTENED_MS. */
 export const HELD_REAL_MAX_MS = 3000;
 export const HELD_SHORTENED_MS = 1500;
@@ -47,7 +55,9 @@ export interface SourcePlan {
 }
 
 export interface MixPlan {
-  readonly ownerKind: 'LISTENING' | 'REPLAY_PLAYBACK';
+  readonly ownerKind: 'LISTENING' | 'REPLAY_PLAYBACK' | 'REPLAY_EXPORT';
+  /** The output's format: every source is decoded to its rate, and the file is encoded at it. */
+  readonly format: AudioFormat;
   readonly generation: number;
   readonly storageKey: string;
   readonly expectedMs: number;
@@ -139,7 +149,7 @@ export function planMix(rows: readonly JobInputRow[]): MixPlan {
   const segments = rows.filter((r) => r.entry === 'SEGMENT');
   const sources = job.owner_kind === 'LISTENING' ? listeningSources(segments, expectedMs) : replaySources(rows, job, segments, expectedMs);
   return {
-    ownerKind: job.owner_kind, generation: num(job.generation), storageKey: job.storage_key, expectedMs,
+    ownerKind: job.owner_kind, format: PLAYBACK_AUDIO, generation: num(job.generation), storageKey: job.storage_key, expectedMs,
     totalSamples: expectedMs * SAMPLES_PER_MS,
     sources: sources.filter((s) => s.pieces.length > 0).sort((x, y) => x.pieces[0]!.at - y.pieces[0]!.at),
   };

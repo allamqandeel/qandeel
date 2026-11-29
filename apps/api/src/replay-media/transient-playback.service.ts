@@ -20,6 +20,8 @@ import { boundedRecheck, type OpenedTransient } from './transient-stream';
  *   POST   /voice/listening/:callId/:commandId                   → { artifactId, state, durationMs, readableForMs, reason }
  *   POST   /replay/:replayId/versions/:versionId/playback/:commandId
  *                                                               → { state, runs[], boundaries[], readableForMs, reason }
+ *   POST   /voice/transient/export/:packageId/:commandId         → CP-β.3: { state, parts[{ artifactId?, durationMs }],
+ *                                                                  readableForMs, reason } (body { textPaceMs[] })
  *   GET    /voice/transient/:artifactId/status                   → { state, failure, readableForMs, reason }
  *   GET    /voice/transient/:artifactId                          → the audio, whole (200) or one Range (206)
  *   DELETE /voice/transient/:artifactId                          → { state } (released; never read or reused again)
@@ -49,6 +51,17 @@ export interface ListeningAnswer {
   readonly readableForMs: number;
   readonly reason: Reason;
 }
+
+/** CP-β.3: the export's audio, one file per part, in presentation order; a part's id once it is READY. */
+export interface ExportAudioAnswer {
+  readonly state: JobState;
+  readonly parts: ReadonlyArray<{ readonly artifactId?: string; readonly durationMs: number }>;
+  readonly readableForMs: number;
+  readonly reason: Reason;
+}
+
+/** The V1 reading-pace bounds the database holds the stated paces to (0206), and at most this many text items. */
+const EXPORT_PACES_MAX = 10_000;
 
 export interface ReplayRunAnswer {
   readonly artifactId?: string;
@@ -219,7 +232,7 @@ export class TransientPlaybackService {
 
   async requestListening(userId: string, callId: string, commandId: string): Promise<ListeningAnswer> {
     if (!UUID.test(callId)) throw this.refused('request', notFound());
-    const rows = await this.request(userId, 'LISTENING', callId, commandId);
+    const rows = await this.request(commandId, () => this.repository.request(userId, 'LISTENING', callId, commandId));
     const [row] = rows;
     if (rows.length !== 1 || row === undefined || row.run_ordinal !== 0) throw this.refused('request', busy(), 'integrity_failure');
     this.signal('request', 'success');
@@ -231,7 +244,7 @@ export class TransientPlaybackService {
 
   async requestReplay(userId: string, replayId: string, versionId: string, commandId: string): Promise<ReplayPlaybackAnswer> {
     if (!UUID.test(replayId) || !UUID.test(versionId)) throw this.refused('request', notFound());
-    const rows = await this.request(userId, 'REPLAY_PLAYBACK', versionId, commandId);
+    const rows = await this.request(commandId, () => this.repository.request(userId, 'REPLAY_PLAYBACK', versionId, commandId));
     if (rows.length === 0 || rows.some((r, i) => r.run_ordinal !== i + 1)) throw this.refused('request', busy(), 'integrity_failure');
     const state = setStateOf(rows);
     const readableForMs = Math.min(...rows.map((r) => count(r.readable_for_ms)));
@@ -258,6 +271,30 @@ export class TransientPlaybackService {
         ...(rows[i]!.job_state === 'READY' ? { artifactId: rows[i]!.artifact_id } : {}), durationMs: run.durationMs, spans: run.spans,
       })),
       boundaries: map.boundaries, readableForMs, reason,
+    };
+  }
+
+  /**
+   * S8B-07 CP2-A.2 CP-β.3 (0206): the video's audio for an I-06C package, as parts in presentation order. The phone states
+   * the reading pace of each text item (numbers only, in moment order); the database lays the presentation out, refuses a
+   * package that is not authorized, a closed gate, a live call, a full queue, and anything else 0196's request refuses.
+   */
+  async requestExportAudio(userId: string, packageId: string, commandId: string, body: unknown): Promise<ExportAudioAnswer> {
+    if (!UUID.test(packageId)) throw this.refused('request', notFound());
+    const paces = (body as { textPaceMs?: unknown } | null)?.textPaceMs;
+    if (!Array.isArray(paces) || paces.length > EXPORT_PACES_MAX || paces.some((p) => !Number.isSafeInteger(p))
+        || Object.keys(body as object).length !== 1) {
+      throw this.refused('request', new BadRequestException({ outcome: 'INVALID_REQUEST' }));
+    }
+    const rows = await this.request(commandId, () => this.repository.requestExportAudio(userId, packageId, commandId, paces as number[]));
+    if (rows.length === 0 || rows.some((r, i) => r.run_ordinal !== i + 1)) throw this.refused('request', busy(), 'integrity_failure');
+    const state = setStateOf(rows);
+    this.signal('request', 'success');
+    if (!LIVE.has(state)) return { state, parts: [], readableForMs: 0, reason: reasonOf(rows[0]!.reason) };
+    return {
+      state,
+      parts: rows.map((r) => ({ ...(r.job_state === 'READY' ? { artifactId: r.artifact_id } : {}), durationMs: count(r.expected_duration_ms) })),
+      readableForMs: Math.min(...rows.map((r) => count(r.readable_for_ms))), reason: reasonOf(rows[0]!.reason),
     };
   }
 
@@ -438,9 +475,9 @@ export class TransientPlaybackService {
     this.signal('stream', outcome);
   }
 
-  private async request(userId: string, kind: 'LISTENING' | 'REPLAY_PLAYBACK', subject: string, commandId: string): Promise<TransientSetRow[]> {
+  private async request(commandId: string, ask: () => Promise<TransientSetRow[]>): Promise<TransientSetRow[]> {
     if (!UUID.test(commandId)) throw this.refused('request', new BadRequestException({ outcome: 'INVALID_REQUEST' }));
-    const answer = await settle(this.repository.request(userId, kind, subject, commandId));
+    const answer = await settle(ask());
     if (answer.ok) return answer.value;
     const { code, message, detail } = answer.error;
     if (code === 'P0002' && message === 'TRANSIENT_NOT_AVAILABLE') throw this.refused('request', notFound(reasonOf(detail)));
@@ -450,6 +487,10 @@ export class TransientPlaybackService {
     }
     if (code === 'P0001' && message === 'LIVE_CALL_ACTIVE') {
       throw this.refused('request', new ConflictException({ outcome: 'LIVE_CALL_ACTIVE' }), 'live_call_active');
+    }
+    if (code === 'P0001' && message === 'EXPORT_LAYOUT_MISMATCH') {
+      // CP-β.3: the package keeps its first layout; the phone's clock and the server's disagree, so nothing is made.
+      throw this.refused('request', new ConflictException({ outcome: 'LAYOUT_MISMATCH' }), 'layout_mismatch');
     }
     if (code === '22023') throw this.refused('request', new BadRequestException({ outcome: 'INVALID_REQUEST' }));
     // BUSY (the queue), TRANSIENT_GENERATION_LIMIT (fail-closed), a timeout or a lost connection: never a live host.

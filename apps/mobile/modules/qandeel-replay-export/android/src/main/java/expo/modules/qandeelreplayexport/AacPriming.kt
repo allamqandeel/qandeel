@@ -40,4 +40,24 @@ object AacPriming {
     val t = ptsUs - shiftUs
     return if (t >= 0) t else null
   }
+
+  /**
+   * CP-β.3 (0206 D) — a unit of one audio PART on the video's timeline: the part's start plus the unit's own re-timed time
+   * (`retimedUs`), or null when less than half a unit of the part is left at its start. The server cuts the parts on a
+   * grid of whole units, so a part's last true unit ends exactly where the next part's first begins; an encoder's trailing
+   * flush unit starts there too (at most a microsecond off, the extractor rounds), and would overlap the next part.
+   * The last part has no end here (`lengthUs` null): the video's own end bounds it.
+   */
+  fun placedUs(localUs: Long, startUs: Long, lengthUs: Long?, sampleRate: Int): Long? {
+    require(localUs >= 0 && startUs >= 0 && sampleRate > 0) { "bad audio unit" }
+    if (lengthUs != null && (lengthUs - localUs) * sampleRate < UNIT_SAMPLES / 2 * 1_000_000L) return null
+    return startUs + localUs
+  }
+
+  /** CP-β.3: every part is the same stream (the server's one format), so the muxer's one audio track describes them all. */
+  fun sameStream(rateA: Int, channelsA: Int, configA: ByteArray?, rateB: Int, channelsB: Int, configB: ByteArray?): Boolean =
+    rateA == rateB && channelsA == channelsB && configA != null && configB != null && configA.contentEquals(configB)
+
+  /** Samples per AAC-LC access unit. */
+  const val UNIT_SAMPLES = 1024L
 }

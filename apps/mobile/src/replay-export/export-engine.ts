@@ -21,6 +21,12 @@ import type { LiveCallSignal } from '../original-audio';
 import { EXPORT_FPS, replayExportSchedule, type ReplayCosmosScene, type ReplayExportFrame } from '../replay-cosmos';
 import type { ReplayExportNative, ReplayExportStopReason } from './native';
 
+/** CP-β.3: one part of the server's audio in the export folder, and where it starts on the video's timeline (µs). */
+export interface ReplayExportAudioPart {
+  readonly path: string;
+  readonly startUs: number;
+}
+
 /**
  * The video, as the feasibility proofs made it and the PO approved it (Q-3, 2026-11-29): 720 × 1280 at 30 fps, H.264
  * Main@4.0, VBR under an 8 Mb/s ceiling with a 10 s GOP, faststart, no duration cap. The ceiling bounds quality, it is
@@ -53,10 +59,11 @@ export interface ReplayExportPorts {
   readonly renderer: ReplayExportRenderer;
   readonly liveCall: LiveCallSignal;
   /**
-   * Fetches the server's video-grade audio into `folder` (the export folder, just swept) and returns its path; null: the
-   * video has no audio. Called after the capability check and raced like everything else: a stop never waits on it.
+   * Fetches the server's video-grade audio into `folder` (the export folder, just swept) and returns its parts in order,
+   * each at its start (CP-β.3); none: the video has no audio. Called after the capability check and raced like everything
+   * else: a stop never waits on it.
    */
-  readonly audio: (folder: string) => Promise<string | null>;
+  readonly audio: (folder: string) => Promise<readonly ReplayExportAudioPart[]>;
   /** The server's truth-and-currency re-check before the commit; false (or a failure): everything is deleted. */
   readonly revalidate: () => Promise<boolean>;
   /** Lets the app run between frames (the call signal, a cancel). */
@@ -107,10 +114,11 @@ export function startReplayVideoExport(request: ReplayExportRequest, ports: Repl
     if (!capability.capable) return { kind: 'REFUSED', reasons: capability.reasons };
     try {
       touched = true;
-      const audioPath = await until(ports.audio(native.folder()).catch((): typeof AUDIO_FAILED => AUDIO_FAILED));
-      if (audioPath === STOPPED || stop !== null) return stopNow();
-      if (audioPath === AUDIO_FAILED) return { kind: 'FAILED', reason: 'AUDIO' };
-      const { encoder } = native.begin(request.id, v.width, v.height, v.fps, v.bitrateCeiling, v.iframeSec, audioPath);
+      const audioParts = await until(ports.audio(native.folder()).catch((): typeof AUDIO_FAILED => AUDIO_FAILED));
+      if (audioParts === STOPPED || stop !== null) return stopNow();
+      if (audioParts === AUDIO_FAILED) return { kind: 'FAILED', reason: 'AUDIO' };
+      const { encoder } = native.begin(request.id, v.width, v.height, v.fps, v.bitrateCeiling, v.iframeSec,
+        audioParts.map((p) => p.path), audioParts.map((p) => p.startUs));
       let drawn = false;
       let frames = 0;
       let reused = 0;
@@ -136,6 +144,8 @@ export function startReplayVideoExport(request: ReplayExportRequest, ports: Repl
       const finish = await until(native.finish());
       if (finish === STOPPED) return stopNow();
       if (!finish.ok || finish.framesOut !== frames) return { kind: 'FAILED', reason: finish.error ?? 'INCOMPLETE' };
+      // Every part of the audio was muxed (CP-β.3), or the file is not the Replay's.
+      if (finish.audioParts !== audioParts.length || (audioParts.length > 0 && finish.audioUnits === 0)) return { kind: 'FAILED', reason: 'AUDIO' };
       if (stop !== null) return stop;
       const current = await until(ports.revalidate().catch(() => false));
       if (current === STOPPED || stop !== null) return stopNow();

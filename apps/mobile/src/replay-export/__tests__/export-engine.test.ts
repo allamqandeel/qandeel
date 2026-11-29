@@ -7,7 +7,7 @@
 import { EXPORT_FPS, replayExportFrameCount, replayExportSchedule, type ReplayExportFrame } from '../../replay-cosmos';
 import { buildReplayCosmosTimeline, UNRECORDED_AVAILABILITY, type ReplayCosmosMomentInput } from '../../replay-cosmos/timeline';
 import { sceneOf } from '../../replay-cosmos/__fixtures__/synthetic-history';
-import { REPLAY_EXPORT_STOP_THERMAL, REPLAY_EXPORT_VIDEO, startReplayVideoExport, type ReplayExportPorts } from '../export-engine';
+import { REPLAY_EXPORT_STOP_THERMAL, REPLAY_EXPORT_VIDEO, startReplayVideoExport, type ReplayExportAudioPart, type ReplayExportPorts } from '../export-engine';
 import type { ReplayExportFinish, ReplayExportNative, ReplayExportStopReason } from '../native';
 
 const moments: ReplayCosmosMomentInput[] = [1, 2, 3, 4, 5, 6].map((ordinal) => ({
@@ -24,11 +24,16 @@ const FRAMES = replayExportFrameCount(scene.timeline.durationMs);
 interface Submitted { readonly kind: 'PIXELS' | 'REPEAT'; readonly drawn: number; readonly ptsUs: number }
 interface Log { readonly calls: string[]; readonly frames: Submitted[]; readonly drawn: ReplayExportFrame[]; readonly audio: string[] }
 const never = <T,>(): Promise<T> => new Promise<T>(() => undefined);
-const AUDIO = '/data/no_backup/replay-export/audio.m4a';
+// CP-β.3: the server's audio in parts, each at its start on the video's timeline.
+const AUDIO: readonly ReplayExportAudioPart[] = [
+  { path: '/data/no_backup/replay-export/audio-000.m4a', startUs: 0 },
+  { path: '/data/no_backup/replay-export/audio-001.m4a', startUs: 1_200_000_000 },
+];
+const BEGUN = '/data/no_backup/replay-export/audio-000.m4a|/data/no_backup/replay-export/audio-001.m4a @ 0|1200000000';
 
 function harness(opts: {
   capable?: readonly string[]; thermalAt?: (n: number) => number; finishOk?: boolean; frameThrowsAt?: number; revalidate?: () => Promise<boolean>;
-  onFrame?: (n: number) => void; drawHangsAt?: number; readyHangsAt?: number; finishHangs?: boolean; audio?: (folder: string) => Promise<string | null>;
+  onFrame?: (n: number) => void; drawHangsAt?: number; readyHangsAt?: number; finishHangs?: boolean; audio?: (folder: string) => Promise<readonly ReplayExportAudioPart[]>; audioPartsMuxed?: number;
 } = {}) {
   // `audio` records where the audio port was asked to write, and what had happened before it was.
   const log: Log = { calls: [], frames: [], drawn: [], audio: [] };
@@ -37,6 +42,7 @@ function harness(opts: {
   const stops = new Set<(e: { readonly reason: ReplayExportStopReason }) => void>();
   let thermalReads = 0;
   let last = -1;
+  let begun = 0;
   const submit = (kind: Submitted['kind'], drawn: number, ptsUs: number) => {
     if (opts.frameThrowsAt === log.frames.length) throw new Error('codec');
     log.frames.push({ kind, drawn, ptsUs });
@@ -44,15 +50,15 @@ function harness(opts: {
   };
   const finish = (): ReplayExportFinish => {
     const n = log.frames.length;
-    return { ok: opts.finishOk ?? true, encoder: 'c2.fake.avc.encoder', framesIn: n, framesOut: n, videoBytes: 1, audioUnits: 0, primingDropped: 0, encoderDelay: 0, audioRate: 0, error: opts.finishOk === false ? 'incomplete' : null, bytes: 1234, partialBytes: 1240, peakBytes: 2474 };
+    return { ok: opts.finishOk ?? true, encoder: 'c2.fake.avc.encoder', framesIn: n, framesOut: n, videoBytes: 1, audioUnits: begun * 1000, primingDropped: begun, encoderDelay: begun > 0 ? 1024 : 0, audioRate: begun > 0 ? 48_000 : 0, audioParts: opts.audioPartsMuxed ?? begun, tailDropped: begun, error: opts.finishOk === false ? 'incomplete' : null, bytes: 1234, partialBytes: 1240, peakBytes: 2474 };
   };
   const native: ReplayExportNative = {
     capability: (w, h, d) => { log.calls.push(`capability ${w}x${h} ${d}`); const reasons = opts.capable ?? []; return { capable: reasons.length === 0, reasons, encoder: 'c2.fake.avc.encoder' }; },
     sweep: () => { log.calls.push('sweep'); return 0; },
     folder: () => '/data/no_backup/replay-export',
     thermal: () => { thermalReads += 1; return opts.thermalAt?.(log.frames.length) ?? 0; },
-    fetchAudio: (url) => { log.calls.push(`fetchAudio ${url}`); return Promise.resolve('/data/no_backup/replay-export/audio.m4a'); },
-    begin: (id, w, h, fps, br, gop, audio) => { log.calls.push(`begin ${id} ${w}x${h}@${fps} ${br} ${gop} ${audio}`); return { encoder: 'c2.fake.avc.encoder' }; },
+    fetchAudio: (url, _headers, part) => { log.calls.push(`fetchAudio ${url} ${part}`); return Promise.resolve(`/data/no_backup/replay-export/audio-00${part}.m4a`); },
+    begin: (id, w, h, fps, br, gop, paths, starts) => { begun = paths.length; log.calls.push(`begin ${id} ${w}x${h}@${fps} ${br} ${gop} ${paths.join('|')} @ ${starts.join('|')}`); return { encoder: 'c2.fake.avc.encoder' }; },
     ready: () => (opts.readyHangsAt === log.frames.length ? never() : Promise.resolve()),
     frameRgba: (pixels, ptsUs) => { last = pixels[0]; submit('PIXELS', pixels[0], ptsUs); },
     repeat: (ptsUs) => submit('REPEAT', last, ptsUs),
@@ -91,7 +97,7 @@ describe('the Replay video export engine', () => {
     expect(outcome).toEqual({ kind: 'DONE', path: '/data/no_backup/replay-export/x.mp4', frames: FRAMES, reused: schedule.filter((f) => f.reuse).length, bytes: 1234, peakBytes: 2474, encoder: 'c2.fake.avc.encoder' });
     expect(h.log.calls[0]).toBe('sweep');
     expect(h.log.calls[1]).toBe(`capability 720x1280 ${scene.timeline.durationMs}`);
-    expect(h.log.calls[2]).toBe(`begin export-1 720x1280@${EXPORT_FPS} 8000000 10 /data/no_backup/replay-export/audio.m4a`);
+    expect(h.log.calls[2]).toBe(`begin export-1 720x1280@${EXPORT_FPS} 8000000 10 ${BEGUN}`);
     expect(h.log.calls.slice(3)).toEqual(['finish', 'revalidate', 'commit', 'dispose']);
     expect(h.log.frames).toHaveLength(FRAMES);
     h.log.frames.forEach((f, i) => expect(f.ptsUs).toBe(Math.round((i * 1e6) / EXPORT_FPS)));
@@ -153,10 +159,10 @@ describe('the Replay video export engine', () => {
     const h = harness();
     expect((await startReplayVideoExport(request, h.ports).done).kind).toBe('DONE');
     expect(h.log.audio).toEqual([`/data/no_backup/replay-export after sweep, capability 720x1280 ${scene.timeline.durationMs}`]);
-    expect(h.log.calls[2]).toBe(`begin export-1 720x1280@${EXPORT_FPS} 8000000 10 ${AUDIO}`);
-    const silent = harness({ audio: () => Promise.resolve(null) });
+    expect(h.log.calls[2]).toBe(`begin export-1 720x1280@${EXPORT_FPS} 8000000 10 ${BEGUN}`);
+    const silent = harness({ audio: () => Promise.resolve([]) });
     expect((await startReplayVideoExport(request, silent.ports).done).kind).toBe('DONE');
-    expect(silent.log.calls[2]).toBe(`begin export-1 720x1280@${EXPORT_FPS} 8000000 10 null`);
+    expect(silent.log.calls[2]).toBe(`begin export-1 720x1280@${EXPORT_FPS} 8000000 10  @ `);
   });
 
   it('D-5 (Q-5): a call stops the export while its audio is still being fetched — nothing is begun, the folder is emptied', async () => {
@@ -166,6 +172,12 @@ describe('the Replay video export engine', () => {
     h.callStarts();
     expect(await run.done).toEqual({ kind: 'CANCELLED', cause: 'LIVE_CALL' });
     expect(h.log.calls.slice(2)).toEqual(['discard', 'dispose']);
+  });
+
+  it('CP-β.3: every audio part must be muxed — an encode that muxed fewer parts is never committed', async () => {
+    const h = harness({ audioPartsMuxed: 1 });
+    expect(await startReplayVideoExport(request, h.ports).done).toEqual({ kind: 'FAILED', reason: 'AUDIO' });
+    expect(h.log.calls.slice(3)).toEqual(['finish', 'discard', 'dispose']);
   });
 
   it('an audio fetch that fails fails the export before anything is encoded, and empties the folder', async () => {

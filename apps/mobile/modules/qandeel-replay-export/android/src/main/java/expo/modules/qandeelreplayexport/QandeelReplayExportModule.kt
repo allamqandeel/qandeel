@@ -73,15 +73,17 @@ class QandeelReplayExportModule : Module() {
     Function("thermal") { thermalStatus() }
 
     /**
-     * Fetches the server's video-grade audio into the export folder on its own thread (qrx-fetch) and resolves with its
-     * path. https only (or this device's loopback); a `discard` cancels it and no file of it remains.
+     * Fetches one part of the server's video-grade audio (CP-β.3: `audio-NNN.m4a`) into the export folder on its own
+     * thread (qrx-fetch) and resolves with its path. https only (or this device's loopback); a `discard` cancels it and
+     * no file of it remains.
      */
-    AsyncFunction("fetchAudio") { url: String, headers: Map<String, String>, promise: Promise ->
+    AsyncFunction("fetchAudio") { url: String, headers: Map<String, String>, part: Int, promise: Promise ->
       val gen = fetchGeneration
-      if (!AudioFetch.allowed(url)) promise.reject("ERR_REPLAY_EXPORT_AUDIO", "the export's audio is fetched over https only", null)
+      if (part !in 0..999) promise.reject("ERR_REPLAY_EXPORT_AUDIO", "bad audio part", null)
+      else if (!AudioFetch.allowed(url)) promise.reject("ERR_REPLAY_EXPORT_AUDIO", "the export's audio is fetched over https only", null)
       else fetchExecutor.execute {
         try {
-          val f = AudioFetch.fetch(url, headers, ReplayExportFiles.dir(root), fetchLock, opened = { fetching = it }, isCurrent = { fetchGeneration == gen })
+          val f = AudioFetch.fetch(url, headers, ReplayExportFiles.dir(root), AudioFetch.nameOf(part), fetchLock, opened = { fetching = it }, isCurrent = { fetchGeneration == gen })
           promise.resolve(f.path)
         } catch (e: Exception) {
           promise.reject("ERR_REPLAY_EXPORT_AUDIO", if (fetchGeneration == gen) "the audio fetch failed" else "cancelled", null)
@@ -89,9 +91,11 @@ class QandeelReplayExportModule : Module() {
       }
     }
 
-    Function("begin") { id: String, width: Int, height: Int, fps: Int, bitrateCeiling: Int, iframeSec: Double, audioPath: String? ->
+    Function("begin") { id: String, width: Int, height: Int, fps: Int, bitrateCeiling: Int, iframeSec: Double, audioPaths: List<String>, audioStartsUs: List<Double> ->
       if (encoder != null) throw IllegalStateException("an export is already running")
-      val audio = audioPath?.let { ReplayExportFiles.inside(root, it) }
+      // CP-β.3: the server's audio parts, each a file of the export folder, each at its start on the video's timeline.
+      require(audioPaths.size == audioStartsUs.size && audioStartsUs.all { it >= 0 && it == Math.floor(it) && it < 9.0e15 }) { "bad audio parts" }
+      val audio = audioPaths.map { ReplayExportFiles.inside(root, it) }.zip(audioStartsUs) { file, startUs -> ReplayVideoEncoder.AudioPart(file, startUs.toLong()) }
       val e = ReplayVideoEncoder(
         ReplayExportFiles.output(root, id), ReplayVideoEncoder.Options(width, height, fps, bitrateCeiling, iframeSec.toFloat(), audio),
         thermal = { thermalStatus() },

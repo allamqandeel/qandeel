@@ -165,12 +165,14 @@ test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server
   assert.match(encoder, /AacPriming\.delayOf\(if \(f\.containsKey\(KEY_ENCODER_DELAY\)\) f\.getInteger\(KEY_ENCODER_DELAY\) else null, audioRate\)/u, 'the delay is read from the file');
   assert.match(read(`${EXPORT_KOTLIN}/AacPriming.kt`), /if \(stated == null\) throw IllegalStateException/u, 'never guessed');
   // Only what the extractor has not already applied from the file's edit list is removed (HONOR: twice = 21.5 ms early).
-  assert.match(encoder, /audioShiftUs = try \{ AacPriming\.remainingUs\(x\.sampleTime, audioDelay, audioRate\) \}/u);
-  assert.match(encoder, /val t = AacPriming\.retimedUs\(x\.sampleTime, audioShiftUs\)/u);
+  // RE-ANCHORED by CP-β.3 (the PO's Q-1 / Q-2, 2026-11-29; 0206 D: the audio in parts; a declared re-anchor, the same rule): each part's own delay, each part's own shift.
+  assert.match(encoder, /shifts\[k\] = AacPriming\.remainingUs\(x\.sampleTime, audioDelay, audioRate\)/u);
+  assert.match(encoder, /val local = AacPriming\.retimedUs\(x\.sampleTime, audioShiftsUs\[audioPart\]\)/u);
   assert.match(read(`${EXPORT_KOTLIN}/AacPriming.kt`), /firstUnitUs == 0L -> delayUs\n\s+kotlin\.math\.abs\(firstUnitUs \+ delayUs\) <= oneSampleUs -> 0L\n\s+else -> throw IllegalStateException/u);
   // §22.4: the server's audio is an intermediate, deleted once muxed whatever the outcome (HONOR: it outlived a DONE).
-  assert.match(encoder, /val muxed = release\(\)\n(\s+\/\/.*\n)?\s+o\.audio\?\.delete\(\)/u);
-  assert.match(encoder, /fun discardFiles\(\) \{ partial\.delete\(\); ready\.delete\(\); out\.delete\(\); o\.audio\?\.delete\(\) \}/u);
+  // RE-ANCHORED by CP-β.3 (the PO's Q-1 / Q-2, 2026-11-29; 0206 D: the audio in parts; a declared re-anchor, the same rule): every part is deleted.
+  assert.match(encoder, /val muxed = release\(\)\n(\s+\/\/.*\n)?\s+o\.audio\.forEach \{ it\.file\.delete\(\) \}/u);
+  assert.match(encoder, /fun discardFiles\(\) \{ partial\.delete\(\); ready\.delete\(\); out\.delete\(\); o\.audio\.forEach \{ it\.file\.delete\(\) \} \}/u);
   assert.doesNotMatch(encoder, /MediaCodec\.createEncoderByType\("audio|KEY_AAC_PROFILE/u, 'the audio is copied, never re-encoded');
   assert.match(encoder, /val fine = ended && error == null && muxed && started && framesIn > 0 && framesOut == framesIn/u);
   // Q-5: the frames are uploaded and encoded on the encoder's OWN render thread, in a context shared with nothing.
@@ -197,9 +199,10 @@ test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server
   assert.match(module, /AsyncFunction\("finish"\)/u, 'the end of stream and faststart never block the JS thread');
   // The server's audio is fetched natively into the export folder (the JS side cannot write there), off the JS thread,
   // https only, and a discard (a cancel, a live call, a failure) cancels it and leaves no file of it.
-  assert.match(module, /AsyncFunction\("fetchAudio"\) \{ url: String, headers: Map<String, String>, promise: Promise ->/u);
+  // RE-ANCHORED by CP-β.3 (the PO's Q-1 / Q-2, 2026-11-29; 0206 D: the audio in parts; a declared re-anchor, the same rule): one file per part.
+  assert.match(module, /AsyncFunction\("fetchAudio"\) \{ url: String, headers: Map<String, String>, part: Int, promise: Promise ->/u);
   assert.match(module, /Executors\.newSingleThreadExecutor \{ r -> Thread\(r, "qrx-fetch"\)/u, 'on a thread of its own');
-  assert.match(module, /AudioFetch\.fetch\(url, headers, ReplayExportFiles\.dir\(root\), fetchLock, opened = \{ fetching = it \}, isCurrent = \{ fetchGeneration == gen \}\)/u);
+  assert.match(module, /AudioFetch\.fetch\(url, headers, ReplayExportFiles\.dir\(root\), AudioFetch\.nameOf\(part\), fetchLock, opened = \{ fetching = it \}, isCurrent = \{ fetchGeneration == gen \}\)/u);
   assert.match(module, /Function\("discard"\) \{\n\s+cancelFetch\(\)/u, 'a discard cancels the fetch first');
   assert.match(module, /synchronized\(fetchLock\) \{ ReplayExportFiles\.sweep\(root\) \}/u, 'and sweeps under the lock the rename takes');
   const fetch = read(`${EXPORT_KOTLIN}/AudioFetch.kt`);
@@ -207,7 +210,7 @@ test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server
   assert.match(fetch, /require\(allowed\(url\)\)/u);
   assert.match(fetch, /c\.instanceFollowRedirects = false/u, 'a redirect never leaves https');
   assert.match(fetch, /synchronized\(lock\) \{\n\s+if \(!isCurrent\(\)\) throw IllegalStateException\("cancelled"\)\n\s+if \(!partial\.renameTo\(done\)\)/u, 'a cancelled fetch never places its file');
-  assert.match(read('apps/mobile/src/replay-export/native.ts'), /fetchAudio\(url: string, headers: Readonly<Record<string, string>>\): Promise<string>;/u);
+  assert.match(read('apps/mobile/src/replay-export/native.ts'), /fetchAudio\(url: string, headers: Readonly<Record<string, string>>, part: number\): Promise<string>;/u);
   for (const p of files(`${EXPORT_MODULE}/android/src/main`)) {
     const code = read(p);
     assert.doesNotMatch(code, /MediaStore|getExternalFilesDir|Environment\.getExternal|ACTION_SEND|Intent\(/u, `${p}: no gallery, shared storage or share (CP2-B)`);
@@ -233,7 +236,8 @@ test('CP-β.2: the engine yields to Live Voice, the heat and the server\'s re-ch
   assert.ok(engine.indexOf('ports.revalidate()') < engine.indexOf('native.commit()'));
   assert.match(engine, /if \(touched && !committed\) \{ try \{ native\.discard\(\); \}/u, 'PRIV-03 / PRIV-05: nothing uncommitted is kept');
   // The server audio is fetched into the export folder only after its sweep (which would delete it), raced like the rest.
-  assert.match(engine, /const audioPath = await until\(ports\.audio\(native\.folder\(\)\)\.catch\(/u, 'the audio fetch is raced');
+  // RE-ANCHORED by CP-β.3 (the PO's Q-1 / Q-2, 2026-11-29; 0206 D: the audio in parts; a declared re-anchor, the same rule): the port answers the parts.
+  assert.match(engine, /const audioParts = await until\(ports\.audio\(native\.folder\(\)\)\.catch\(/u, 'the audio fetch is raced');
   assert.ok(engine.indexOf('native.sweep();') < engine.indexOf('ports.audio(native.folder())'), 'the audio is fetched after the sweep');
   assert.ok(engine.indexOf('ports.audio(native.folder())') < engine.indexOf('native.begin('), 'and before the encode begins');
   assert.doesNotMatch(engine, /audioPath: string/u, 'no audio written before the sweep');
@@ -274,4 +278,40 @@ test('CP-β.2 (Q-5): the frames are drawn off the UI and JS threads, from the on
   assert.match(executor, /image\.makeShaderOptions\(TileMode\.Repeat, TileMode\.Repeat, PLATE_SAMPLING\.filter, PLATE_SAMPLING\.mipmap, lm\)/u);
   assert.match(read('apps/mobile/src/cosmos/skia/parts.tsx'), /<ImageShader image=\{image\} tx="repeat" ty="repeat" fit="none" transform=\{transform\} sampling=\{PLATE_SAMPLING\} \/>/u);
   assert.doesNotMatch(executor, /makeShaderCubic/u);
+});
+
+test('CP-β.3 (0206): the server makes the video\'s audio in parts on the phone\'s clock; the phone muxes every part as it is', () => {
+  // The server: a third transient kind, 48 kHz AAC-LC 96 kb/s (Q-1 / Q-2), behind the export gate, through the one request path.
+  const sql = read('database/migrations/0206_s8b_07_replay_export_audio_v1.sql');
+  assert.match(sql, /owner_kind = 'REPLAY_EXPORT' AND recording_id IS NULL AND replay_version_id IS NOT NULL/u);
+  assert.match(sql, /voice_private\.capability_enabled_v1\('REPLAY_AUDIO_DISTRIBUTION'\)/u, 'behind the export gate');
+  assert.match(sql, /z\.distribution_state = 'AUTHORIZED_FOR_DELIVERY'/u, 'an I-06C package authorized for delivery');
+  assert.match(sql, /p\.destination_action IN \('DOWNLOAD', 'SHARE_EXTERNALLY'\)/u);
+  assert.match(sql, /c_part_max bigint := 1200000;\n\s+c_grid bigint := 64;/u, 'AR-07: parts of at most 20 minutes, cut on the 64 ms grid');
+  assert.match(sql, /RETURN QUERY SELECT \* FROM public\.server_request_transient_media_v1\(p_user_id, 'REPLAY_EXPORT', p_package_id, p_command_id\);/u, 'the one request path');
+  const plan = read('apps/api/src/replay-media/transient-mix-plan.ts');
+  assert.match(plan, /export const EXPORT_AUDIO: AudioFormat = Object\.freeze\(\{ rate: 48_000, bitrate: '96k' \}\);/u);
+  assert.match(plan, /export const OUTPUT_RATE = 24_000;/u);
+  assert.match(plan, /export const PLAYBACK_AUDIO: AudioFormat = Object\.freeze\(\{ rate: OUTPUT_RATE, bitrate: '32k' \}\);/u, 'playback unchanged');
+  assert.match(read('apps/api/src/replay-media/replay-ffmpeg.ts'), /'-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', format\.bitrate, '-ar', String\(format\.rate\), '-ac', '1'/u);
+  assert.match(read('apps/api/src/replay-media/transient-media.controller.ts'), /@Post\('voice\/transient\/export\/:packageId\/:commandId'\)/u);
+  // The phone: one file per part, each at its start; a part's trailing flush unit dropped; every part to its end, deleted once muxed.
+  const encoder = read(`${EXPORT_KOTLIN}/ReplayVideoEncoder.kt`);
+  assert.match(encoder, /val t = AacPriming\.placedUs\(local, part\.startUs, o\.audio\.getOrNull\(audioPart \+ 1\)\?\.let \{ it\.startUs - part\.startUs \}, audioRate\)/u);
+  assert.match(encoder, /if \(t <= lastAudioUs\) throw IllegalStateException\("audio out of order"\)/u);
+  assert.match(encoder, /if \(audioPart != o\.audio\.size\) error = "mux audio"/u, 'every part, to its end');
+  assert.match(encoder, /private fun nextAudioPart\(\) \{\n\s+try \{ extractor\?\.release\(\) \} catch \(e: Exception\) \{\}\n\s+extractor = null\n\s+o\.audio\[audioPart\]\.file\.delete\(\)/u, 'a muxed part is deleted at once');
+  assert.match(encoder, /AacPriming\.sameStream\(/u, 'the parts are one stream');
+  assert.doesNotMatch(encoder, /MediaCodec\.createEncoderByType\("audio|KEY_AAC_PROFILE/u, 'never re-encoded');
+  assert.match(read(`${EXPORT_KOTLIN}/AacPriming.kt`), /if \(lengthUs != null && \(lengthUs - localUs\) \* sampleRate < UNIT_SAMPLES \/ 2 \* 1_000_000L\) return null/u);
+  const engine = read('apps/mobile/src/replay-export/export-engine.ts');
+  assert.match(engine, /if \(finish\.audioParts !== audioParts\.length \|\| \(audioParts\.length > 0 && finish\.audioUnits === 0\)\) return \{ kind: 'FAILED', reason: 'AUDIO' \};/u);
+  // The port: the phone's own paces, the parts end to end or nothing, the bearer in a header, nothing logged, no Replay route.
+  const port = read('apps/mobile/src/replay-export/export-audio.ts');
+  assert.match(port, /\/voice\/transient\/export\/\$\{encodeURIComponent\(options\.packageId\)\}\/\$\{encodeURIComponent\(options\.commandId\)\}/u);
+  assert.match(port, /JSON\.stringify\(\{ textPaceMs: presentation\.textPaceMs \}\)/u);
+  assert.match(port, /if \(set\.parts\.reduce\(\(sum, p\) => sum \+ p\.durationMs, 0\) !== presentation\.durationMs\) throw new ReplayExportAudioError\('LENGTH_MISMATCH'\);/u);
+  assert.match(port, /textPaceMs: clock\.blocks\.filter\(\(b\) => b\.kind === 'TEXT'\)\.map\(\(b\) => b\.endMs - b\.startMs\)/u, 'the paces are the clock\'s own');
+  const code = port.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, '');
+  assert.doesNotMatch(code, /console\.|setTimeout|setInterval|Date\.now|\/replay\/|Platform\.|from 'react-native'/u, 'no log, no timer, no Replay route, no platform branch');
 });
