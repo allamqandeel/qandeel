@@ -5,7 +5,7 @@
 //   - the in-app Replay draws K1V + READ-01 F2; the frozen-hold drift and the two-second closing are the export's alone.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -389,10 +389,16 @@ test('CP-γ (HONOR, 2026-11-29): a part whose edit list carries the lead states 
 function AacPrimingDelayRule() { return read(`${EXPORT_KOTLIN}/AacPriming.kt`); }
 
 test('CP-γ (CI, macOS host): iOS carries the first part\'s priming as the pre-roll, its trim stated; AVAssetWriter adds none of its own', () => {
-  // Left out, or stated as a zero trim, AVAssetWriter assumed its AAC priming (2112): it repeated the first unit three
-  // times and wrote an edit at 960 (CI 2026-11-29, both rounds). The server's own priming unit is now the pre-roll with a
-  // positive trim, so the edit is the server's delay; a later part's priming and lead are still dropped.
+  // Left out, or stated as a zero or a positive trim alone, AVAssetWriter assumed its AAC priming (2112): it added units
+  // and wrote an edit at 960 (CI 2026-11-29, three rounds). The CI diagnostic (rounds 4-6) found what Apple's own
+  // passthrough copy carries: every unit states AAC's one-unit pre-roll (GradualDecoderRefresh 1, authoritative). With
+  // it and the server's priming unit as the pre-roll (a positive trim), the track is the server's units exactly and the
+  // edit is the server's delay; a later part's priming and lead are still dropped.
   const writer = read(`${EXPORT_MODULE}/ios/Core/ReplayVideoWriter.swift`);
+  assert.match(writer, /CMSetAttachment\(sample, key: kCMSampleBufferAttachmentKey_GradualDecoderRefresh, value: 1 as CFNumber, attachmentMode: kCMAttachmentMode_ShouldPropagate\)/u);
+  assert.match(writer, /static let preRollKey = "IsGradualDecoderRefreshAuthoritative" as CFString/u);
+  assert.match(writer, /packetDescriptions: &packet, sampleBufferOut: &sample\) == noErr, let sample else \{ throw Refused\(reason: "mux audio"\) \}\n\s+statesPreRoll\(sample\)\n\s+return sample/u, 'every unit states its pre-roll');
+  assert.ok(!existsSync(join(root, `${EXPORT_MODULE}/ios/Tests/AudioPrimingDiagnosticTests.swift`)), 'the CI diagnostic is gone');
   assert.match(writer, /if audioPart == 0 \{\n\s+let before = unit\.mediaTime - Int64\(partDelays\[0\]\)\n\s+let sample = try Self\.audioSample\(currentBytes, unit, format, at: before, rate: audioRate\)\n\s+try Self\.statesTrim\(sample, samples: min\(AacPriming\.unitSamples, -before\), rate: audioRate\)/u);
   assert.match(writer, /\} else \{\n\s+lock\.lock\(\); primingDropped \+= 1; lock\.unlock\(\)\n\s+\}/u, 'a later part\'s priming and lead are dropped');
   assert.match(writer, /guard samples > 0, let trim = CMTimeCopyAsDictionary\(CMTime\(value: samples, timescale: CMTimeScale\(rate\)\), allocator: kCFAllocatorDefault\)/u, 'never a zero trim');

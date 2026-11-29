@@ -8,7 +8,7 @@ import XCTest
 /// encoder, so these tests alone set `hardwareOnly: false` (the module never does): every other rule is the app's.
 ///
 /// Proven here: two server parts (`part-0.m4a`, `part-1.m4a`: the server's own encoder flags, a cut at 1024 ms) muxed
-/// without re-encode — every kept unit is the source unit byte for byte, in order, part 0's priming carried as the pre-roll with its trim stated (the edit at 1024, CP-γ), part 1's priming and lead dropped (1 + 4),
+/// without re-encode — every kept unit is the source unit byte for byte, in order, part 0's priming carried as the pre-roll with its trim stated and every unit its AAC pre-roll (the edit at 1024, CP-γ), part 1's priming and lead dropped (1 + 4),
 /// the tail unit dropped (1), each part placed at its start; Main@4.0; faststart; every frame put in came out; the parts
 /// deleted once muxed; and a cancel, the heat and the refusals leave no file. NOT proven here: a hardware encoder, a
 /// device's speed, memory and heat, and the audible sync on a phone (CP-γ; a device is NOT TESTED until authorised).

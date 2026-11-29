@@ -408,9 +408,9 @@ final class ReplayVideoWriter {
       if unitIndex >= track.units.count { try nextAudioPart(); continue }
       let unit = track.units[unitIndex]
       guard let local = AacPriming.retimedUs(unit.mediaTime * 1_000_000 / rate, shiftUs: audioShiftsUs[audioPart]) else {
-        // CP-γ (CI, macOS host): the first part's priming is the track's pre-roll, carried before 0 with its trim stated.
-        // Left out, or stated as a zero trim, AVAssetWriter assumed its own AAC priming (2112) and repeated the first unit
-        // three times (an edit at 960). A later part's priming and lead are dropped, as on Android.
+        // CP-γ (CI, macOS host): the first part's priming is the track's pre-roll, carried before 0 with its trim stated
+        // (and every unit states AAC's one-unit pre-roll, `audioSample`). A later part's priming and lead are dropped, as on
+        // Android.
         if audioPart == 0 {
           let before = unit.mediaTime - Int64(partDelays[0])
           let sample = try Self.audioSample(currentBytes, unit, format, at: before, rate: audioRate)
@@ -458,8 +458,8 @@ final class ReplayVideoWriter {
     }
   }
 
-  /// CP-γ: a pre-roll unit states how much of its start is priming, so AVAssetWriter writes the server's own delay as the
-  /// track's edit (as the server's file states it) and adds no priming of its own.
+  /// CP-γ: the pre-roll unit states how much of its start is priming, so AVAssetWriter writes the server's own delay as
+  /// the track's edit, as the server's file states it.
   static func statesTrim(_ sample: CMSampleBuffer, samples: Int64, rate: Int) throws {
     guard samples > 0, let trim = CMTimeCopyAsDictionary(CMTime(value: samples, timescale: CMTimeScale(rate)), allocator: kCFAllocatorDefault) else {
       throw Refused(reason: "mux audio")
@@ -467,7 +467,17 @@ final class ReplayVideoWriter {
     CMSetAttachment(sample, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart, value: trim, attachmentMode: kCMAttachmentMode_ShouldPropagate)
   }
 
-  /// One access unit as a sample of the writer's audio track (its bytes copied, never decoded).
+  /// CP-γ (CI, macOS host): AAC's pre-roll — one unit decoded before the next is heard — stated as AVFoundation's own
+  /// reading of the server's file states it (`GradualDecoderRefresh` 1, authoritative). Without it AVAssetWriter assumed priming of its
+  /// own (2112) and added units (an edit at 960) whatever the trim; with it, the track is the server's units exactly, its
+  /// edit the server's delay and its pre-roll the file's `roll` group, as Apple's own passthrough copy writes it.
+  static let preRollKey = "IsGradualDecoderRefreshAuthoritative" as CFString
+  static func statesPreRoll(_ sample: CMSampleBuffer) {
+    CMSetAttachment(sample, key: kCMSampleBufferAttachmentKey_GradualDecoderRefresh, value: 1 as CFNumber, attachmentMode: kCMAttachmentMode_ShouldPropagate)
+    CMSetAttachment(sample, key: preRollKey, value: kCFBooleanTrue, attachmentMode: kCMAttachmentMode_ShouldPropagate)
+  }
+
+  /// One access unit as a sample of the writer's audio track (its bytes copied, never decoded), its pre-roll stated.
   static func audioSample(_ bytes: [UInt8], _ unit: Mp4.AacUnit, _ format: CMFormatDescription, at: Int64, rate: Int) throws -> CMSampleBuffer {
     var made: CMBlockBuffer?
     guard CMBlockBufferCreateWithMemoryBlock(allocator: kCFAllocatorDefault, memoryBlock: nil, blockLength: unit.size, blockAllocator: kCFAllocatorDefault,
@@ -482,6 +492,7 @@ final class ReplayVideoWriter {
     guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: kCFAllocatorDefault, dataBuffer: block, formatDescription: format, sampleCount: 1,
                                                                presentationTimeStamp: CMTime(value: at, timescale: CMTimeScale(rate)),
                                                                packetDescriptions: &packet, sampleBufferOut: &sample) == noErr, let sample else { throw Refused(reason: "mux audio") }
+    statesPreRoll(sample)
     return sample
   }
 
