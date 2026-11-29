@@ -164,6 +164,13 @@ test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server
   assert.match(encoder, /const val KEY_ENCODER_DELAY = "encoder-delay"/u);
   assert.match(encoder, /AacPriming\.delayOf\(if \(f\.containsKey\(KEY_ENCODER_DELAY\)\) f\.getInteger\(KEY_ENCODER_DELAY\) else null, audioRate\)/u, 'the delay is read from the file');
   assert.match(read(`${EXPORT_KOTLIN}/AacPriming.kt`), /if \(stated == null\) throw IllegalStateException/u, 'never guessed');
+  // Only what the extractor has not already applied from the file's edit list is removed (HONOR: twice = 21.5 ms early).
+  assert.match(encoder, /audioShiftUs = try \{ AacPriming\.remainingUs\(x\.sampleTime, audioDelay, audioRate\) \}/u);
+  assert.match(encoder, /val t = AacPriming\.retimedUs\(x\.sampleTime, audioShiftUs\)/u);
+  assert.match(read(`${EXPORT_KOTLIN}/AacPriming.kt`), /firstUnitUs == 0L -> delayUs\n\s+kotlin\.math\.abs\(firstUnitUs \+ delayUs\) <= oneSampleUs -> 0L\n\s+else -> throw IllegalStateException/u);
+  // §22.4: the server's audio is an intermediate, deleted once muxed whatever the outcome (HONOR: it outlived a DONE).
+  assert.match(encoder, /val muxed = release\(\)\n(\s+\/\/.*\n)?\s+o\.audio\?\.delete\(\)/u);
+  assert.match(encoder, /fun discardFiles\(\) \{ partial\.delete\(\); ready\.delete\(\); out\.delete\(\); o\.audio\?\.delete\(\) \}/u);
   assert.doesNotMatch(encoder, /MediaCodec\.createEncoderByType\("audio|KEY_AAC_PROFILE/u, 'the audio is copied, never re-encoded');
   assert.match(encoder, /val fine = ended && error == null && muxed && started && framesIn > 0 && framesOut == framesIn/u);
   // Q-5: the frames are uploaded and encoded on the encoder's OWN render thread, in a context shared with nothing.
@@ -241,6 +248,11 @@ test('CP-β.2 (Q-5): the frames are drawn off the UI and JS threads, from the on
   // Recorded as a picture and played, as the app's on-screen Canvas (RN Skia's native recorder) draws its frame: the
   // export's pixels are the app's exactly (HONOR 2026-11-29: drawn straight onto the surface, up to 3 / 255 apart).
   assert.match(worker, /drawReplayWireFrame\(Skia, recorder\.beginRecording\(state\.bounds\), state\.store, frame, scale\);\n\s+const picture = recorder\.finishRecordingAsPicture\(\);\n\s+recorder\.dispose\(\);\n\s+const canvas = state\.surface\.getCanvas\(\);\n\s+canvas\.clear\(Float32Array\.of\(0, 0, 0, 0\)\);\n\s+canvas\.drawPicture\(picture\);\n\s+picture\.dispose\(\);\n\s+state\.surface\.flush\(\);\n\s+const snapshot = state\.surface\.makeImageSnapshot\(\);\n\s+const raster = snapshot\.makeNonTextureImage\(\);\n\s+snapshot\.dispose\(\);/u, 'drawn and read back from the GPU on the worker');
+  // Portability (the PO, 2026-11-29): the shared export code has no platform branch; the platform is the native module.
+  for (const p of ['export-engine.ts', 'frame-executor.ts', 'worker-renderer.ts']) {
+    const code = read(`apps/mobile/src/replay-export/${p}`).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, '');
+    assert.doesNotMatch(code, /Platform\.|from 'react-native'|requireOptionalNativeModule|NativeModules|'android'|'ios'/u, `${p}: shared, no platform branch`);
+  }
   // The app's own images, drawn as they are: RN Skia's makeNonTextureImage is makeRasterImage, a decoded copy.
   assert.match(worker, /if \(!\(image as unknown as SkImageTexture\)\.isTextureBacked\(\)\) return image;/u);
   // Q-4 memory (HONOR 2026-11-29: a typed array per frame was never collected, +2.7 GB): one buffer for the export's life.

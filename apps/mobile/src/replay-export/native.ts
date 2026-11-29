@@ -2,6 +2,12 @@
  * S8B-07 CP2-A.2 CP-β.2 — the Replay video export's native half, as the JS export engine sees it
  * (`modules/qandeel-replay-export`, Android). `null` off Android, under Jest, and on any build where it is not linked:
  * then no export is offered at all (iOS's writer is CP-β.4's).
+ *
+ * THE PLATFORM BOUNDARY. Everything platform-specific lives behind this interface: the encoder and its own render
+ * thread and GPU context, the app-private not-backed-up folder, the audio fetch, the heat listener and the watchdog.
+ * The engine, the frame executor and the worker renderer are shared and contain no platform branch. A platform's
+ * module takes each frame as RGBA_8888, premultiplied, 720 × 1280 rows of 2880 bytes (the shared renderer's readback),
+ * and converts it to its encoder's own input itself; iOS's AVAssetWriter implements this same interface (CP-β.4).
  */
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';

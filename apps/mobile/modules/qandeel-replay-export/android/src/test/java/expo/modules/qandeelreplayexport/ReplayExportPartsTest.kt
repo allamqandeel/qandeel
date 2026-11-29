@@ -56,11 +56,24 @@ class ReplayExportPartsTest {
     try { AacPriming.delayOf(null, 48_000); fail("a missing delay was guessed") } catch (e: IllegalStateException) {}
     try { AacPriming.delayOf(48_000, 48_000); fail("an implausible delay was accepted") } catch (e: IllegalArgumentException) {}
     assertEquals(1024, AacPriming.delayOf(1024, 48_000))
-    // 1024 samples at 48 kHz = 21 333 us: the first unit is wholly priming, the second starts at 0.
-    assertNull(AacPriming.retimedUs(0, 1024, 48_000))
-    assertEquals(0L, AacPriming.retimedUs(21_333, 1024, 48_000))
-    assertEquals(1_000_000L - 21_333, AacPriming.retimedUs(1_000_000, 1024, 48_000))
-    assertEquals(500_000L, AacPriming.retimedUs(500_000, 0, 24_000))
+    // A file without an edit list: its first unit at 0, so the whole delay (1024 samples at 48 kHz = 21 333 us) is left
+    // to remove: the first unit is wholly priming, the second starts at 0.
+    val whole = AacPriming.remainingUs(0, 1024, 48_000)
+    assertEquals(21_333L, whole)
+    assertNull(AacPriming.retimedUs(0, whole))
+    assertEquals(0L, AacPriming.retimedUs(21_333, whole))
+    assertEquals(1_000_000L - 21_333, AacPriming.retimedUs(1_000_000, whole))
+    // A file whose edit list the extractor already applied (its priming unit at −delay): nothing is left; only that unit
+    // is dropped. (HONOR 2026-11-29: removing the delay again dropped two units, every sound 21.5 ms early.)
+    val none = AacPriming.remainingUs(-21_333, 1024, 48_000)
+    assertEquals(0L, none)
+    assertNull(AacPriming.retimedUs(-21_333, none))
+    assertEquals(0L, AacPriming.retimedUs(0, none))
+    assertEquals(500_000L, AacPriming.retimedUs(500_000, AacPriming.remainingUs(0, 0, 24_000)))
+    // Facts that disagree are refused, never reconciled by a guess.
+    for (first in longArrayOf(-42_666, -10_000, 5_000)) {
+      try { AacPriming.remainingUs(first, 1024, 48_000); fail("first unit $first us was accepted") } catch (e: IllegalStateException) {}
+    }
   }
 
   private val capable = ExportCapability.Facts("c2.qti.avc.encoder", true, true, true, false, 2L shl 30, 0, 8L shl 30)

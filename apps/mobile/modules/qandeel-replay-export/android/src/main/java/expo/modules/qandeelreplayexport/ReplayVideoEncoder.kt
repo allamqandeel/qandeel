@@ -79,6 +79,8 @@ class ReplayVideoEncoder(
   private val audioFormat: MediaFormat?
   private val audioRate: Int
   private val audioDelay: Int
+  /** What is left of the delay to remove on the video's timeline, after what the extractor has already applied. */
+  private val audioShiftUs: Long
   private val audioBuffer: ByteBuffer
   /** The unit read but not yet written (it belongs after the video written so far), or -1. */
   private var audioPendingSize = -1
@@ -124,10 +126,11 @@ class ReplayVideoEncoder(
       val f = x.getTrackFormat(track)
       audioRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
       audioDelay = AacPriming.delayOf(if (f.containsKey(KEY_ENCODER_DELAY)) f.getInteger(KEY_ENCODER_DELAY) else null, audioRate)
+      audioShiftUs = try { AacPriming.remainingUs(x.sampleTime, audioDelay, audioRate) } catch (e: Exception) { x.release(); throw e }
       audioBuffer = ByteBuffer.allocateDirect(if (f.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 64 * 1024)
       extractor = x; audioFormat = f
     } else {
-      extractor = null; audioFormat = null; audioRate = 0; audioDelay = 0; audioBuffer = ByteBuffer.allocate(0)
+      extractor = null; audioFormat = null; audioRate = 0; audioDelay = 0; audioShiftUs = 0; audioBuffer = ByteBuffer.allocate(0)
     }
 
     codecInfo = hardwareAvcEncoder() ?: throw IllegalStateException("no hardware H.264 encoder (software fallback refused)")
@@ -339,6 +342,8 @@ class ReplayVideoEncoder(
       if (!audio.await(GL_WAIT_S, TimeUnit.SECONDS)) error = "mux audio"
     }
     val muxed = release()
+    // The server's audio is an intermediate: deleted once muxed, whatever the outcome (§22.4).
+    o.audio?.delete()
     stopped?.let { return failed(it) }
     val fine = ended && error == null && muxed && started && framesIn > 0 && framesOut == framesIn
     val partialBytes = if (partial.isFile) partial.length() else 0L
@@ -412,7 +417,7 @@ class ReplayVideoEncoder(
         if (size < 0) return
         audioPendingSize = size
       }
-      val t = AacPriming.retimedUs(x.sampleTime, audioDelay, audioRate)
+      val t = AacPriming.retimedUs(x.sampleTime, audioShiftUs)
       if (t == null) { primingDropped += 1; audioPendingSize = -1; x.advance(); continue }
       if (t > ptsUs) return
       val sync = (x.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0
@@ -430,7 +435,7 @@ class ReplayVideoEncoder(
     return out
   }
 
-  fun discardFiles() { partial.delete(); ready.delete(); out.delete() }
+  fun discardFiles() { partial.delete(); ready.delete(); out.delete(); o.audio?.delete() }
 
   companion object {
     const val AVC = "video/avc"
