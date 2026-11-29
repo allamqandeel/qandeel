@@ -1,5 +1,7 @@
 # QANDEEL S8B-07 — Original Audio Replay, Media Rendering & Distribution: Implementation Record v1
 
+**Slice (2026-11-29, CP2-A.2 CP-β):** S8B-07 CP2-A.2, continuous Replay video — **CP-β.2 DELIVERED** under the PO's Q-1 – Q-5 (§22.11): the off-thread renderer with raw-render parity **0 px, 14 / 14** against the on-screen frame on HONOR, the native audio fetch, decoded A/V sync **0.00 ms**, cancels in 2 – 27 ms leaving nothing, the native stall stop. **CP-β.3** (`0206`, the server's video-grade audio) and **CP-β.4** (iOS) are open; **iOS NOT TESTED**. No push, migration, deployment or merge.
+
 **Slice (2026-11-28, CP2-A.2 CP-α):** S8B-07 CP2-A.2, continuous Replay video — **CP-α DELIVERED / READY FOR PO REVIEW** (§22.6: SPIKE-03T best candidate K1 at 500 / 400, probe 5 / 6 and stages 4 / 5, the major Arabic weight still open; VG-CP2A frames in Arabic and English with the closing display; READ-01 readability candidates, F2 recommended). **CP-β is not authorized.** No product code, migration, deployment, push or merge. *(The lines below are kept as written.)*
 
 **Slice (2026-11-28):** S8B-07 CP2-A.1 — continuous in-app Replay — **CLOSED / MERGED** through PR #418 (accepted head
@@ -2982,7 +2984,7 @@ Replay player is a protected surface.
   CP2-A.2 carries the closing-display requirement. Its contract reconciliation is delivered for the PO's review, and its
   execution is not authorized. CP2-B, the distribution, follows.
 
-## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α visual decisions made (§22.8); G-text PASS on Android and the moving preview delivered (§22.9); CP-α CLOSED and CP-β AUTHORIZED 2026-11-28; CP-β.1 and CP-β.2 DELIVERED for the PO's review (§22.10); CP-γ NOT AUTHORIZED)
+## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α visual decisions made (§22.8); G-text PASS on Android and the moving preview delivered (§22.9); CP-α CLOSED and CP-β AUTHORIZED 2026-11-28; CP-β.1 and CP-β.2 DELIVERED for the PO's review (§22.10); CP-β continued under the PO's Q-1 – Q-5 and CP-β.2 proven on HONOR (§22.11); CP-γ NOT AUTHORIZED)
 
 CP2-A.2 covers:
 - **R-4:** the original user and QANDEEL audio;
@@ -3607,6 +3609,110 @@ The internal steps:
   - the encoder module end to end;
   - the renderer's parity and off-thread proof.
 - **The encode itself is NOT DEVICE-VERIFIED.** A CI runner has no hardware encoder.
+
+*Unchanged:*
+- every release blocker: `QAN-BL-INTEL-07`, `QAN-BL-VOICE-10`, `QAN-BL-MOB-06`, `QAN-BL-PRIV-06`, `QAN-BL-VIS-02`;
+- every deferred finding and every scoped exception;
+- COSMOS, CP2-A.1, INTEL-LIVE-01 and CALL-ATTR-01, none of them reopened.
+
+Nothing was pushed, merged or deployed.
+
+### 22.11 CP-β continuation (the PO's Q-1 – Q-5, 2026-11-29) — CP-β.2 DELIVERED: the off-thread renderer, its parity gate and the Android export proven on HONOR; CP-β.3 and CP-β.4 open
+
+*The Product Owner's direction "CP-β CONTINUATION / Q-1 – Q-5" (2026-11-29, binding):*
+- CP-β.2, β.3 and β.4 continue in this task, its branch and its single PR. No new task, no CP2-B, no deployment or merge without the PO's authorization.
+- **Q-1:** the output is 48 kHz; the conversion is server-side only, and upsampling is never claimed as a quality gain.
+- **Q-2:** AAC-LC 96 kb/s mono, muxed directly without re-encoding; the encoder delay and the decoded A/V sync are verified.
+- **Q-3:** 720 × 1280, 30 fps, Main@4.0, VBR under 8 Mb/s, a 10 s GOP, faststart, no duration cap, exact-frame reuse.
+- **Q-4:** the safeguards are accepted; 512 MiB is provisional until measured; storage is checked against the measured peak; heat and cancellation must work even while rendering or encoding stalls.
+- **Q-5:** a targeted HONOR proof (off-thread execution, raw-frame parity, exact reuse, a safe cancel that never delays Live Voice), desktop first, without rerunning the five-minute experiments.
+- Tests are not weakened, the full jest suite is not rerun to get green, and CI failures are classified.
+
+*The PO's "Bounded execution and scope control" (2026-11-29, binding):* finish the identified plate-parity and audio-download corrections against the approved criteria; do not pursue bit-identical decoded H.264 frames when the differences are legitimate encoding artifacts; establish sufficient off-thread and responsiveness evidence; stop micro-optimizing once the thresholds are met; reuse evidence and consolidate the device tests; no new checkpoint, task or research branch unless a mandatory blocker appears.
+
+*The PO's portability constraint (2026-11-29, binding; not a new task or checkpoint):* the shared rendering engine carries no Android assumption; the GPU context, image ownership, threading and encoder behaviour stay behind platform interfaces; iOS parity, typography, memory, cancellation and encoding validation stay mandatory under CP-β.4 and CP-γ.
+
+*What changed (mobile and the Android module; local commits `fb38a752`, `d6a95736`, `9f6b54d3`, `4b724143`, `0a1881aa`, `9c78b1c6`, not pushed):*
+- **The off-thread renderer** (`replay-export/worker-renderer.ts`, `frame-executor.ts`):
+  - the JS thread makes the frame plan (`replayFramePlan`, the same plan the in-app element tree draws) and sends it as a wire frame;
+  - the export's own worklet runtime records it as a picture, plays it on its own offscreen GPU surface, and reads it back as a raster image;
+  - the app's plate and atlas images are drawn as they are; only a texture of another context would be copied.
+- **Memory (Q-4).** One pixel buffer serves the whole export; each frame's image is released at once. (A typed array per frame was never collected by either runtime: +2.7 GB over a 77 s export.)
+- **The native watchdog (Q-4).** `ExportWatch` every 500 ms on its own thread; STALL after 15 s without progress (PROPOSED); heat at SEVERE; the codec is released off the caller.
+- **The audio port.** The server's audio is fetched after the folder's sweep, raced against every stop. Every outcome but DONE deletes every file.
+- **The native audio fetch** (`QandeelReplayExport.fetchAudio`, `AudioFetch.kt`).
+  - expo-file-system cannot write into `noBackupFilesDir`, so the module fetches the file on its own thread (`qrx-fetch`): https only (or the device's own loopback), into a `.partial` file renamed once complete.
+  - A discard closes the connection and sweeps under the lock the rename takes, so a cancelled fetch never leaves a file.
+- **The encoder delay (Q-2), corrected.**
+  - The platform extractor already applies the file's edit list. `AacPriming.remainingUs` therefore removes only what is left (a first unit at 0: the whole delay; at −delay: nothing).
+  - A file whose first unit contradicts its stated delay is refused; nothing is guessed.
+- **The audio intermediate.** It is deleted once muxed, whatever the outcome, and on every discard (§22.4).
+- **The platform boundary.** `native.ts` names it:
+  - the platform side owns the encoder and its thread and GPU context, the private folder, the fetch, the heat listener and the watchdog;
+  - a platform's module takes RGBA_8888 premultiplied 720 × 1280 frames;
+  - iOS's writer implements the same interface (CP-β.4).
+  - The contract pins that the engine, the executor and the worker renderer contain no platform branch.
+
+*How the parity gap was found and closed (bounded; HONOR `cmd=pdiag` / `pplate` / `pnative`):*
+- **The reference was wrong first.** An on-screen `<Canvas>` (Reanimated 3) records with RN Skia's native recorder, whose image shader samples linearly, as the executor does.
+  - Offscreen `drawAsImage` uses the JS recorder instead. It passes a linear sampling's filter and mipmap to `makeShaderCubic` as B and C, which made the max-38 difference.
+  - The parity reference is therefore the production tree through the native recorder, drawn on the UI runtime.
+- **The remaining up to 3 / 255** (on about 28 % of the pixels) came from the worker's copies of the plates. RN Skia's `makeNonTextureImage` is `makeRasterImage`, a decoded copy of the app's lazily decoded images.
+- **The proof:** the native-recorder tree and the executor are 0 px apart on the JS, UI and worker GPU contexts, and so are the contexts among themselves.
+
+*Device proof (HONOR ALI-NX1, Android 15, AC power, the proof package `com.qandeel.mobile.s807cp2a2a` only; synthetic data and a PC-made tone track; APKs b5 – b8):*
+
+| Check | Result |
+|---|---|
+| Raw-render parity (export vs the production on-screen frame) | **0 px** at 7 times × calibrated and fallback faces: **14 / 14** (b7). `pnative`: tree = executor = export, 0 px, on every context |
+| Full export with audio (b8, 75.6 s content + the 2 s closing) | DONE: 2328 frames (1671 reused), 8.36 MB, H.264 Main@4.0, 720 × 1280, CFR 30, faststart; AAC-LC mono 48 kHz 96 kb/s; wall **51.1 s** |
+| Decoded A/V sync (Q-2) | 15 / 15 tone onsets at **0.00 ms**; 3 544 of 3 545 source units (only the wholly priming unit dropped). b7, before the correction: −21.5 ms, two units dropped |
+| Exact-frame reuse (decoded) | 1 349 reused frames decode identical; 318 differ (289 of them by 1 luma level, max 33, against up to 191 for drawn frames): the encoder refining static pictures after key frames. Not pursued, per the PO |
+| Files after DONE | the committed MP4 only (b7 had also left the 925 509-byte audio: corrected) |
+| Cancel by the user / a live call at frame 600 | CANCELLED in **21.6 ms** / **26.3 ms**; discard 2.9 / 2.3 ms on the JS thread; folder empty |
+| A live call 1 s into a trickled audio fetch | CANCELLED (LIVE_CALL) in **2.1 ms**; the server saw the phone close the connection after 24 576 B; folder empty |
+| A stalled draw (Q-4) | the native watchdog stopped it on its own: FAILED STALL at 15.2 s; folder empty |
+| Off-thread (Q-5) | the export's worker runtime 7.9 s CPU, `qrx-gl` 6.6 s, `qrx-codec` 2.2 s over 56 s; the UI thread 4.39 s against an idle 4.43 s over 54 s; the JS thread 6.8 s (the plan's synchronous part p50 0.21 ms, the frame hand-off p50 1.2 ms per drawn frame) |
+| JS-thread lag (20 ms sampler) | export p50 13.3 / p95 15.3 / p99 19.8 / max 96 ms; idle p50 13.3 / p95 14.4 / p99 14.7 / max 15.6 ms |
+| Memory (Q-4) | b8 RSS 243 – 323 MB; b7 peak 449 MB (PSS 433), about 88 MB above the export's start. The 512 MiB available-memory gate is kept (not lowered) |
+| Storage (Q-4) | measured peak 16.7 MB (the `.partial` and its faststarted copy) + 0.9 MB of audio, against the gate of 2 × 1000 B/ms + 64 MiB (the 8 Mb/s ceiling's worst case). Kept |
+| Heat | thermal status 0 before and after every run |
+
+*Verification (local, on the branch's own code):*
+- **Jest:**
+  - `replay-export`: **23 / 23**. The engine has 16 tests:
+    - audio after the sweep;
+    - a call during the fetch and during a hanging finish;
+    - a failed fetch.
+  - The worker has 4: the picture path, the image ownership, one buffer, and dispose.
+  - Parity has 3.
+- **Kotlin JUnit** (`:qandeel-replay-export:testDebugUnitTest`, in the b8 build): **9 / 9**. It covers:
+  - the fetch URL rule;
+  - a cancelled copy;
+  - a refused URL opening nothing;
+  - the remaining-delay rule and its refusals.
+- **The node contract:** **9 / 9**. `tsc` is clean.
+- **Negative proofs by in-place revert** (no stash; each file restored and its hash checked):
+  - 25 / 26, then N20 fixed; the engine 12 / 12;
+  - the direct-draw revert fails the contract and the worker test;
+  - always copying the images fails the worker test.
+- **The full jest suite was not rerun** (the PO's Q-direction).
+
+*NOT TESTED, stated plainly:*
+- **iOS: NOT TESTED.** The iOS writer is CP-β.4's, and iOS typography, parity, memory, cancellation and encoding stay mandatory before closure (CP-γ).
+- **The cold and warm Replay opening** (87 – 105 ms / 47 ms) is measured in CP-γ.
+- **The server's video-grade audio** (CP-β.3, `0206`) is not built. The device proofs used a PC-made tone track.
+
+*Open:*
+- **CP-β.3,** the server's video-grade audio (`0206`):
+  - its own owner kind;
+  - one file for the whole presentation, the pauses materialized;
+  - 48 kHz AAC-LC at 96 kb/s on the Replay pool;
+  - `LIVE_CALL_ACTIVE`;
+  - FINALIZED V2 and the package binding, fail-closed;
+  - the revalidation read before the commit.
+- **CP-β.4,** the iOS writer;
+- **CP-γ.**
 
 *Unchanged:*
 - every release blocker: `QAN-BL-INTEL-07`, `QAN-BL-VOICE-10`, `QAN-BL-MOB-06`, `QAN-BL-PRIV-06`, `QAN-BL-VIS-02`;
