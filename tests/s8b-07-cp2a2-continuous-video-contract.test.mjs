@@ -238,7 +238,9 @@ test('CP-β.2 (Q-5): the frames are drawn off the UI and JS threads, from the on
   assert.match(worker, /createWorkletRuntime\(\{ name: 'qrx-render' \}\)/u, 'a worklet runtime of its own');
   assert.doesNotMatch(worker, /scheduleOnUI|runOnUI|getUIRuntime|UIRuntimeId/u, 'never the UI runtime');
   assert.match(worker, /runOnRuntimeAsync\(runtime, drawOnWorker, wire, w\.scale\)/u);
-  assert.match(worker, /drawReplayWireFrame\(Skia, state\.surface\.getCanvas\(\), state\.store, frame, scale\);\n\s+state\.surface\.flush\(\);\n\s+const snapshot = state\.surface\.makeImageSnapshot\(\);\n\s+const raster = snapshot\.makeNonTextureImage\(\);\n\s+snapshot\.dispose\(\);/u, 'drawn and read back from the GPU on the worker');
+  // Recorded as a picture and played, as the app's on-screen Canvas (RN Skia's native recorder) draws its frame: the
+  // export's pixels are the app's exactly (HONOR 2026-11-29: drawn straight onto the surface, up to 3 / 255 apart).
+  assert.match(worker, /drawReplayWireFrame\(Skia, recorder\.beginRecording\(state\.bounds\), state\.store, frame, scale\);\n\s+const picture = recorder\.finishRecordingAsPicture\(\);\n\s+recorder\.dispose\(\);\n\s+const canvas = state\.surface\.getCanvas\(\);\n\s+canvas\.clear\(Float32Array\.of\(0, 0, 0, 0\)\);\n\s+canvas\.drawPicture\(picture\);\n\s+picture\.dispose\(\);\n\s+state\.surface\.flush\(\);\n\s+const snapshot = state\.surface\.makeImageSnapshot\(\);\n\s+const raster = snapshot\.makeNonTextureImage\(\);\n\s+snapshot\.dispose\(\);/u, 'drawn and read back from the GPU on the worker');
   // Q-4 memory (HONOR 2026-11-29: a typed array per frame was never collected, +2.7 GB): one buffer for the export's life.
   assert.match(worker, /const pixels = new Uint8Array\(pw \* ph \* 4\);\n/u);
   assert.match(worker, /if \(\(image as SkImageInto\)\.readPixels\(0, 0, info, pixels, pw \* 4\) === null\) throw new Error\('READBACK'\);\n\s+return pixels;\n\s+\} finally \{ image\.dispose\(\); \}/u, 'each frame image released at once');

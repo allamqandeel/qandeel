@@ -45,7 +45,11 @@ beforeAll(() => {
   // The frame is read back on the worker as a raster image; the JS side copies it into its one buffer (`dest`).
   const frameImage = { readPixels: (_x: number, _y: number, info: { width: number; height: number }, dest: Uint8Array) => { mockCalls.push(`read ${info.width}x${info.height} into ${dest.byteLength}`); dest[0] += 1; return dest; }, dispose: () => { mockCalls.push('frame image disposed'); } };
   const snapshot = { makeNonTextureImage: () => { mockCalls.push('raster frame'); return frameImage; }, dispose: () => { mockCalls.push('snapshot disposed'); } };
-  const surface = { getCanvas: () => ({}), makeImageSnapshot: () => snapshot, flush: () => { mockCalls.push('flush'); }, dispose: () => { mockCalls.push('surface disposed'); } };
+  const canvas = { clear: () => { mockCalls.push('clear'); }, drawPicture: () => { mockCalls.push('play picture'); } };
+  const surface = { getCanvas: () => canvas, makeImageSnapshot: () => snapshot, flush: () => { mockCalls.push('flush'); }, dispose: () => { mockCalls.push('surface disposed'); } };
+  // The frame is recorded as a picture and played, as the app's on-screen Canvas does.
+  const picture = { dispose: () => { mockCalls.push('picture disposed'); } };
+  skia.Skia.PictureRecorder = () => ({ beginRecording: () => { mockCalls.push('record'); return {}; }, finishRecordingAsPicture: () => picture, dispose: () => { mockCalls.push('recorder disposed'); } });
   skia.Skia.Surface = { ...skia.Skia.Surface, MakeOffscreen: (w: number, h: number) => { mockCalls.push(`offscreen ${w}x${h}`); return surface; } };
 });
 
@@ -70,8 +74,9 @@ describe('the export renderer: the frames drawn on a worklet runtime of the expo
     expect(mockCalls.filter((c) => c.startsWith('on '))).toEqual(['on qrx-render: begin', 'on qrx-render: drawOnWorker', 'on qrx-render: drawOnWorker']);
     expect(mockCalls).toContain('offscreen 720x1280');
     expect(mockCalls.filter((c) => c === 'raster')).toHaveLength(4);
-    // Each frame's GPU work is flushed before its pixels are read back.
-    expect(mockCalls.filter((c) => c.startsWith('draw') || c === 'flush')).toEqual(['draw labels=true unit=1', 'flush', 'draw labels=true unit=1', 'flush']);
+    // Each frame is recorded, played onto the cleared surface (the app's path) and flushed before it is read back.
+    const frameSteps = ['record', 'draw labels=true unit=1', 'recorder disposed', 'clear', 'play picture', 'picture disposed', 'flush'];
+    expect(mockCalls.filter((c) => frameSteps.includes(c) || c.startsWith('draw'))).toEqual([...frameSteps, ...frameSteps]);
     // The calibration fallback: no faces, so the live weights in points (unit 1), as the in-app Replay draws them.
     expect(mockCalls.filter((c) => c.startsWith('draw'))).toEqual(['draw labels=true unit=1', 'draw labels=true unit=1']);
   });

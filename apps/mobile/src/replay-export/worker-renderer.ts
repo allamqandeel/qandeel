@@ -4,7 +4,8 @@
  *
  *  - The JS thread plans each drawn frame (`replayFramePlan`: numbers, and the scene's prepared parts) and sends it as a
  *    wire frame; nothing is drawn, rasterised or read back there.
- *  - The worker draws it with the executor on its own GPU surface at the video's 720 × 1280 (2 px/pt), flushes it, and
+ *  - The worker records it with the executor as a picture and plays it on its own GPU surface (as the app's on-screen
+ *    Canvas plays its recorded picture) at the video's 720 × 1280 (2 px/pt), flushes it, and
  *    reads it back as a raster image; the JS thread copies that into one reused buffer for the native encoder, whose
  *    own render thread uploads and encodes it.
  *  - The labels are the in-app Replay's: the same scene, so the same faces — K1V's calibrated faces when the scene has
@@ -12,7 +13,7 @@
  *    cache, so no paragraph is ever shared with the app's thread.
  *  - The plates and the atlas are the app's images, made raster (never another context's texture) on the worker.
  */
-import { AlphaType, ColorType, Skia, type SkImage, type SkSurface } from '@shopify/react-native-skia';
+import { AlphaType, ColorType, Skia, type SkImage, type SkRect, type SkSurface } from '@shopify/react-native-skia';
 import { createWorkletRuntime, runOnRuntimeAsync } from 'react-native-worklets';
 
 import { createReplayParagraphCache, disposeReplayParagraphCache, replayFramePlan, type ReplayCosmosScene, type ReplayExportFrame, type ReplayFrameImages } from '../replay-cosmos';
@@ -28,7 +29,7 @@ export const REPLAY_EXPORT_WORLD = { width: 360, height: 640, scale: 2 } as cons
  */
 type SkImageInto = { readPixels(srcX: number, srcY: number, info: object, dest: Uint8Array, bytesPerRow: number): Uint8Array | null };
 
-interface WorkerState { readonly surface: SkSurface; readonly store: ReplayExecutorStore }
+interface WorkerState { readonly surface: SkSurface; readonly store: ReplayExecutorStore; readonly bounds: SkRect }
 const KEY = '__qandeelReplayExport';
 
 function begin(images: ReplayFrameImages, width: number, height: number): void {
@@ -38,7 +39,7 @@ function begin(images: ReplayFrameImages, width: number, height: number): void {
   // A raster image is itself; a texture of another context is copied to raster, never drawn across contexts.
   const raster = (image: ReplayFrameImages['deep']) => { const r = image.makeNonTextureImage(); if (r === null) throw new Error('NO_RASTER_IMAGE'); return r; };
   const own = { deep: raster(images.deep), gas: raster(images.gas), veil: raster(images.veil), atlas: raster(images.atlas) };
-  (globalThis as unknown as Record<string, WorkerState>)[KEY] = { surface, store: createReplayExecutorStore(own) };
+  (globalThis as unknown as Record<string, WorkerState>)[KEY] = { surface, store: createReplayExecutorStore(own), bounds: Skia.XYWHRect(0, 0, width, height) };
 }
 
 /**
@@ -50,7 +51,17 @@ function drawOnWorker(frame: ReplayWireFrame, scale: number): SkImage {
   'worklet';
   const state = (globalThis as unknown as Record<string, WorkerState | undefined>)[KEY];
   if (state === undefined) throw new Error('NOT_BEGUN');
-  drawReplayWireFrame(Skia, state.surface.getCanvas(), state.store, frame, scale);
+  // Recorded as a picture and played, as the app's on-screen <Canvas> draws (RN Skia's native recorder plays its
+  // picture on the view): the export's pixels are then the app's exactly. (HONOR 2026-11-29: drawn straight onto the
+  // surface, the plates' filtering differed from the app's picture by up to 3 / 255 on ~28 % of the pixels.)
+  const recorder = Skia.PictureRecorder();
+  drawReplayWireFrame(Skia, recorder.beginRecording(state.bounds), state.store, frame, scale);
+  const picture = recorder.finishRecordingAsPicture();
+  recorder.dispose();
+  const canvas = state.surface.getCanvas();
+  canvas.clear(Float32Array.of(0, 0, 0, 0));
+  canvas.drawPicture(picture);
+  picture.dispose();
   state.surface.flush();
   const snapshot = state.surface.makeImageSnapshot();
   const raster = snapshot.makeNonTextureImage();
