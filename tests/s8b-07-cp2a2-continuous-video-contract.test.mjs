@@ -388,16 +388,22 @@ test('CP-γ (HONOR, 2026-11-29): a part whose edit list carries the lead states 
 });
 function AacPrimingDelayRule() { return read(`${EXPORT_KOTLIN}/AacPriming.kt`); }
 
-test('CP-γ (CI, macOS host): iOS\'s first audio unit states nothing to trim, so AVAssetWriter adds no priming of its own', () => {
-  // Unstated, AVAssetWriter assumed its AAC priming (2112): it repeated the first unit three times and wrote an edit at 960.
+test('CP-γ (CI, macOS host): iOS carries the first part\'s priming as the pre-roll, its trim stated; AVAssetWriter adds none of its own', () => {
+  // Left out, or stated as a zero trim, AVAssetWriter assumed its AAC priming (2112): it repeated the first unit three
+  // times and wrote an edit at 960 (CI 2026-11-29, both rounds). The server's own priming unit is now the pre-roll with a
+  // positive trim, so the edit is the server's delay; a later part's priming and lead are still dropped.
   const writer = read(`${EXPORT_MODULE}/ios/Core/ReplayVideoWriter.swift`);
-  assert.match(writer, /if lastAudioUs < 0 \{ try Self\.statesNoPriming\(sample\) \}\n\s+guard waitReady\(input\), writer\.status == \.writing, input\.append\(sample\)/u);
-  assert.match(writer, /CMSetAttachment\(sample, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart, value: zero, attachmentMode: kCMAttachmentMode_ShouldPropagate\)/u);
-  assert.match(writer, /private var lastAudioUs: Int64 = -1\n/u, 'the first unit is the one with no unit before it');
-  // The writer test still requires the muxed track to be the source units exactly (no unit added, none stated as priming).
+  assert.match(writer, /if audioPart == 0 \{\n\s+let before = unit\.mediaTime - Int64\(partDelays\[0\]\)\n\s+let sample = try Self\.audioSample\(currentBytes, unit, format, at: before, rate: audioRate\)\n\s+try Self\.statesTrim\(sample, samples: min\(AacPriming\.unitSamples, -before\), rate: audioRate\)/u);
+  assert.match(writer, /\} else \{\n\s+lock\.lock\(\); primingDropped \+= 1; lock\.unlock\(\)\n\s+\}/u, 'a later part\'s priming and lead are dropped');
+  assert.match(writer, /guard samples > 0, let trim = CMTimeCopyAsDictionary\(CMTime\(value: samples, timescale: CMTimeScale\(rate\)\), allocator: kCFAllocatorDefault\)/u, 'never a zero trim');
+  assert.match(writer, /CMSetAttachment\(sample, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart, value: trim, attachmentMode: kCMAttachmentMode_ShouldPropagate\)/u);
+  assert.doesNotMatch(writer, /statesNoPriming/u);
+  // The writer test requires the muxed track to be the server's units exactly, its edit the server's delay.
   const test = read(`${EXPORT_MODULE}/ios/Tests/ReplayVideoWriterTests.swift`);
-  assert.match(test, /XCTAssertTrue\(muxed\.statedDelay == nil \|\| muxed\.statedDelay == 0,/u);
+  assert.match(test, /XCTAssertEqual\(muxed\.statedDelay, 1024, "the server's delay, stated as its file states it"\)/u);
+  assert.match(test, /let expected = src0\.units\[0\.\.\.48\]\.map .* \+ src1\.units\[5\.\.\.52\]\.map/u);
   assert.match(test, /XCTAssertEqual\(muxed\.units\.map \{ Array\(bytes\[\$0\.offset\.\.<\(\$0\.offset \+ \$0\.size\)\]\) \}, expected\)/u);
+  assert.match(test, /XCTAssertEqual\(r\["primingCarried"\] as\? Int, 1,/u);
 });
 
 const EXPORT_SWIFT = `${EXPORT_MODULE}/ios`;

@@ -121,6 +121,7 @@ final class ReplayVideoWriter {
   private var bytesOut = 0
   private var audioUnits = 0
   private var primingDropped = 0
+  private var primingCarried = 0
   private var tailDropped = 0
 
   init(out: URL, options o: Options, thermal: @escaping () -> Int, onStop: @escaping (String) -> Void) throws {
@@ -407,7 +408,18 @@ final class ReplayVideoWriter {
       if unitIndex >= track.units.count { try nextAudioPart(); continue }
       let unit = track.units[unitIndex]
       guard let local = AacPriming.retimedUs(unit.mediaTime * 1_000_000 / rate, shiftUs: audioShiftsUs[audioPart]) else {
-        lock.lock(); primingDropped += 1; lock.unlock()
+        // CP-γ (CI, macOS host): the first part's priming is the track's pre-roll, carried before 0 with its trim stated.
+        // Left out, or stated as a zero trim, AVAssetWriter assumed its own AAC priming (2112) and repeated the first unit
+        // three times (an edit at 960). A later part's priming and lead are dropped, as on Android.
+        if audioPart == 0 {
+          let before = unit.mediaTime - Int64(partDelays[0])
+          let sample = try Self.audioSample(currentBytes, unit, format, at: before, rate: audioRate)
+          try Self.statesTrim(sample, samples: min(AacPriming.unitSamples, -before), rate: audioRate)
+          guard waitReady(input), writer.status == .writing, input.append(sample) else { throw Refused(reason: "mux audio") }
+          lock.lock(); primingCarried += 1; lastProgressNs = DispatchTime.now().uptimeNanoseconds; lock.unlock()
+        } else {
+          lock.lock(); primingDropped += 1; lock.unlock()
+        }
         unitIndex += 1
         continue
       }
@@ -425,7 +437,6 @@ final class ReplayVideoWriter {
       guard localSamples >= 0 else { throw Refused(reason: "mux audio") }
       let at = part.startUs * rate / 1_000_000 + localSamples
       let sample = try Self.audioSample(currentBytes, unit, format, at: at, rate: audioRate)
-      if lastAudioUs < 0 { try Self.statesNoPriming(sample) }
       guard waitReady(input), writer.status == .writing, input.append(sample) else { throw Refused(reason: "mux audio") }
       lastAudioUs = t
       unitIndex += 1
@@ -447,13 +458,13 @@ final class ReplayVideoWriter {
     }
   }
 
-  /// CP-γ (CI, macOS host 2026-11-29): with nothing stated, AVAssetWriter assumed its own AAC priming (2112 samples) on a
-  /// passthrough track: it repeated the first unit three times and wrote an edit list at 960, so the first unit sounded
-  /// four times and every sound was late. The server's priming and lead are already dropped here, so the track's first
-  /// unit states it plainly: nothing to trim at its start.
-  static func statesNoPriming(_ sample: CMSampleBuffer) throws {
-    guard let zero = CMTimeCopyAsDictionary(.zero, allocator: kCFAllocatorDefault) else { throw Refused(reason: "mux audio") }
-    CMSetAttachment(sample, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart, value: zero, attachmentMode: kCMAttachmentMode_ShouldPropagate)
+  /// CP-γ: a pre-roll unit states how much of its start is priming, so AVAssetWriter writes the server's own delay as the
+  /// track's edit (as the server's file states it) and adds no priming of its own.
+  static func statesTrim(_ sample: CMSampleBuffer, samples: Int64, rate: Int) throws {
+    guard samples > 0, let trim = CMTimeCopyAsDictionary(CMTime(value: samples, timescale: CMTimeScale(rate)), allocator: kCFAllocatorDefault) else {
+      throw Refused(reason: "mux audio")
+    }
+    CMSetAttachment(sample, key: kCMSampleBufferAttachmentKey_TrimDurationAtStart, value: trim, attachmentMode: kCMAttachmentMode_ShouldPropagate)
   }
 
   /// One access unit as a sample of the writer's audio track (its bytes copied, never decoded).
@@ -587,7 +598,7 @@ final class ReplayVideoWriter {
     defer { lock.unlock() }
     return [
       "ok": false, "encoder": encoderName, "framesIn": framesIn, "framesOut": framesOut, "videoBytes": bytesOut,
-      "audioUnits": audioUnits, "primingDropped": primingDropped, "encoderDelay": audioDelay, "audioRate": audioRate,
+      "audioUnits": audioUnits, "primingDropped": primingDropped, "primingCarried": primingCarried, "encoderDelay": audioDelay, "audioRate": audioRate,
       "audioParts": o.audio.count, "tailDropped": tailDropped, "nonMonotonic": nonMonotonic, "error": reason,
       "bytes": 0, "partialBytes": 0, "peakBytes": 0,
     ]

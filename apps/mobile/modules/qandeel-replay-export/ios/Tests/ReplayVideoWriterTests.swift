@@ -8,7 +8,7 @@ import XCTest
 /// encoder, so these tests alone set `hardwareOnly: false` (the module never does): every other rule is the app's.
 ///
 /// Proven here: two server parts (`part-0.m4a`, `part-1.m4a`: the server's own encoder flags, a cut at 1024 ms) muxed
-/// without re-encode — every kept unit is the source unit byte for byte, in order, the priming and lead dropped (1 + 5),
+/// without re-encode — every kept unit is the source unit byte for byte, in order, part 0's priming carried as the pre-roll with its trim stated (the edit at 1024, CP-γ), part 1's priming and lead dropped (1 + 4),
 /// the tail unit dropped (1), each part placed at its start; Main@4.0; faststart; every frame put in came out; the parts
 /// deleted once muxed; and a cancel, the heat and the refusals leave no file. NOT proven here: a hardware encoder, a
 /// device's speed, memory and heat, and the audible sync on a phone (CP-γ; a device is NOT TESTED until authorised).
@@ -73,7 +73,8 @@ final class ReplayVideoWriterTests: XCTestCase {
     XCTAssertEqual(r["framesOut"] as? Int, frames, "every frame put in came out")
     XCTAssertEqual(r["audioParts"] as? Int, 2)
     XCTAssertEqual(r["audioUnits"] as? Int, 96, "48 kept units per 1024 ms part")
-    XCTAssertEqual(r["primingDropped"] as? Int, 6, "part 0's priming unit, part 1's priming and four-unit lead")
+    XCTAssertEqual(r["primingCarried"] as? Int, 1, "part 0's priming unit: the track's pre-roll, its trim stated")
+    XCTAssertEqual(r["primingDropped"] as? Int, 5, "part 1's priming and four-unit lead")
     XCTAssertEqual(r["tailDropped"] as? Int, 1, "part 0's tail unit, at part 1's start")
     XCTAssertEqual(r["encoderDelay"] as? Int, 1024)
     XCTAssertEqual(r["audioRate"] as? Int, 48_000)
@@ -89,15 +90,16 @@ final class ReplayVideoWriterTests: XCTestCase {
     let src0 = try Mp4.aacTrack(ReplayExportRulesTests.fixture("part-0"))
     let src1 = try Mp4.aacTrack(ReplayExportRulesTests.fixture("part-1"))
     let s0 = try ReplayExportRulesTests.fixture("part-0"), s1 = try ReplayExportRulesTests.fixture("part-1")
-    let expected = src0.units[1...48].map { Array(s0[$0.offset..<($0.offset + $0.size)]) } + src1.units[5...52].map { Array(s1[$0.offset..<($0.offset + $0.size)]) }
+    let expected = src0.units[0...48].map { Array(s0[$0.offset..<($0.offset + $0.size)]) } + src1.units[5...52].map { Array(s1[$0.offset..<($0.offset + $0.size)]) }
     let muxed = try Mp4.aacTrack(bytes)
     XCTAssertEqual(muxed.config, src0.config, "the server's stream, described as it is")
-    XCTAssertTrue(muxed.statedDelay == nil || muxed.statedDelay == 0, "nothing of the priming is left to remove: \(String(describing: muxed.statedDelay))")
+    // CP-γ: the server's own delay is the track's edit (the pre-roll unit's stated trim), and no priming of AVAssetWriter's own.
+    XCTAssertEqual(muxed.statedDelay, 1024, "the server's delay, stated as its file states it")
     // CP-γ: on a mismatch, which source unit each muxed unit is (-1: none) — the evidence of an inserted or a missing unit.
     let which = muxed.units.map { u in expected.firstIndex(of: Array(bytes[u.offset..<(u.offset + u.size)])) ?? -1 }
     XCTAssertEqual(muxed.units.count, expected.count, "muxed units as source indices: \(Array(which.prefix(8))) … \(Array(which.suffix(4)))")
     XCTAssertEqual(muxed.units.map { Array(bytes[$0.offset..<($0.offset + $0.size)]) }, expected)
-    XCTAssertEqual(muxed.units.map(\.mediaTime), (0..<96).map { Int64($0) * 1024 }, "part 1's first unit at exactly 1024 ms (49152 samples)")
+    XCTAssertEqual(muxed.units.map(\.mediaTime), (0..<97).map { Int64($0) * 1024 }, "after the 1024-sample edit, part 1's first unit at exactly 1024 ms (49152 samples)")
     // The video: H.264 Main at Level 4.0.
     let track = try XCTUnwrap(AVURLAsset(url: out).tracks(withMediaType: .video).first)
     let format = track.formatDescriptions[0] as! CMFormatDescription
