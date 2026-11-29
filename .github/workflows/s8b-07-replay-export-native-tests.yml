@@ -1,13 +1,21 @@
 name: S8B-07 Replay export native tests
-# S8B-07 CP2-A.2 CP-β.2 — the Replay video export module's own JUnit tests, on every change to the module or this
+# S8B-07 CP2-A.2 CP-β.2 / CP-β.4 — the Replay video export module's own tests, on every change to the module or this
 # workflow. VALIDATION ONLY: no credential, no provider, no network service, nothing paid.
 #
 #   kotlin-unit   the Android module's JUnit tests (`:qandeel-replay-export:testDebugUnitTest`) in the generated project:
 #                 the export folder (swept, bounded to itself), the AAC encoder delay (read, never guessed), the
 #                 capability gate (D-7) and faststart.
+#   swift-host    CP-β.4: `swift test` on the macOS host: the same rules case for case (`ReplayExportRulesTests`), the
+#                 server's part read from its own sample tables, and the writer end to end with the real VideoToolbox and
+#                 AVAssetWriter (`ReplayVideoWriterTests`: two server parts muxed unit for unit, Main@4.0, faststart,
+#                 every frame out; a cancel, the heat and the refusals leave nothing).
+#   swift-ios-simulator
+#                 the same package built for iOS and tested on the iOS simulator (`xcodebuild test`).
 #
-# A GitHub runner has no hardware H.264 encoder and no GPU: the encode itself is NOT DEVICE-VERIFIED here (CP-γ, HONOR).
-# Nothing here retries.
+# A GitHub runner has no hardware H.264 encoder and no GPU, so the writer's tests alone lift the hardware requirement
+# (the app never does): the hardware encode itself is NOT DEVICE-VERIFIED here (CP-γ; HONOR for Android, an iPhone NOT
+# TESTED until authorised). The iOS RELEASE simulator build of the whole app (this pod through CocoaPods) is Mobile CI's
+# `build-ios`. Nothing here retries.
 on:
   pull_request:
     paths:
@@ -53,4 +61,70 @@ jobs:
         with:
           name: s8b-07-replay-export-kotlin-unit-reports
           path: apps/mobile/modules/qandeel-replay-export/android/build/reports/tests/
+          if-no-files-found: warn
+
+  swift-host:
+    name: iOS export rules + writer (swift test, macOS host)
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - {name: Checkout, uses: actions/checkout@v4}
+      - name: Select Xcode 26.6 explicitly (never the runner default)
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          xcodebuild -version | grep -x 'Xcode 26.6'
+      - name: swift test
+        working-directory: apps/mobile/modules/qandeel-replay-export/ios
+        run: swift test 2>&1 | tee "$RUNNER_TEMP/swift-host.log"; test "${PIPESTATUS[0]}" -eq 0
+        shell: bash
+      - name: Upload the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: s8b-07-replay-export-swift-host-log, path: '${{ runner.temp }}/swift-host.log', if-no-files-found: warn}
+
+  swift-ios-simulator:
+    name: iOS export rules + writer (xcodebuild test, iOS simulator)
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - {name: Checkout, uses: actions/checkout@v4}
+      - name: Select Xcode 26.6 explicitly (never the runner default)
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          xcodebuild -version | grep -x 'Xcode 26.6'
+      - name: Pick an available iPhone simulator
+        id: sim
+        shell: bash
+        run: |
+          udid="$(xcrun simctl list devices available -j | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
+            const ios = Object.keys(d).filter((k) => k.includes("iOS")).sort().reverse();
+            for (const k of ios) { const p = d[k].find((x) => /^iPhone/.test(x.name)); if (p) { console.log(p.udid); process.exit(0); } }
+            process.exit(1);')"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices | grep "$udid"
+      - name: xcodebuild test on the simulator
+        working-directory: apps/mobile/modules/qandeel-replay-export/ios
+        shell: bash
+        run: |
+          scheme="$(xcodebuild -list -json | node -e '
+            const j = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            const s = (j.workspace || j.project).schemes;
+            console.log(s.find((x) => x.endsWith("-Package")) || s.find((x) => x === "QandeelReplayExport") || s[0]);')"
+          echo "scheme: $scheme"
+          xcodebuild test -scheme "$scheme" -destination "id=${{ steps.sim.outputs.udid }}" -skipPackagePluginValidation \
+            -resultBundlePath "$RUNNER_TEMP/s807-export-ios.xcresult" 2>&1 | tee "$RUNNER_TEMP/swift-ios.log"
+          test "${PIPESTATUS[0]}" -eq 0
+      - name: Upload the log and the result bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s8b-07-replay-export-swift-ios-simulator
+          path: |
+            ${{ runner.temp }}/swift-ios.log
+            ${{ runner.temp }}/s807-export-ios.xcresult
           if-no-files-found: warn

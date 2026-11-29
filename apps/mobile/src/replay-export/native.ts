@@ -1,13 +1,14 @@
 /**
  * S8B-07 CP2-A.2 CP-β.2 — the Replay video export's native half, as the JS export engine sees it
- * (`modules/qandeel-replay-export`, Android). `null` off Android, under Jest, and on any build where it is not linked:
- * then no export is offered at all (iOS's writer is CP-β.4's).
+ * (`modules/qandeel-replay-export`: Android's MediaCodec writer; CP-β.4, iOS's VideoToolbox / AVAssetWriter writer).
+ * `null` on any other platform, under Jest, and on any build where it is not linked: then no export is offered at all.
  *
  * THE PLATFORM BOUNDARY. Everything platform-specific lives behind this interface: the encoder and its own render
  * thread and GPU context, the app-private not-backed-up folder, the audio fetch, the heat listener and the watchdog.
  * The engine, the frame executor and the worker renderer are shared and contain no platform branch. A platform's
  * module takes each frame as RGBA_8888, premultiplied, 720 × 1280 rows of 2880 bytes (the shared renderer's readback),
- * and converts it to its encoder's own input itself; iOS's AVAssetWriter implements this same interface (CP-β.4).
+ * and converts it to its encoder's own input itself; iOS's writer implements this same interface (CP-β.4), with the same
+ * reasons, the same heat scale and the same rules for the audio parts.
  */
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
@@ -51,7 +52,7 @@ export interface ReplayExportNative {
   sweep(): number;
   /** The export folder: the only place the export's own inputs (the server's audio files) may be written. */
   folder(): string;
-  /** PowerManager's thermal status now (0 NONE … 6 SHUTDOWN). */
+  /** The heat now, on Android's PowerManager scale (0 NONE … 6 SHUTDOWN); iOS maps its thermal state onto it (CP-β.4). */
   thermal(): number;
   /**
    * Fetches one part of the server's video-grade audio (CP-β.3: 0206 cuts it into parts of at most 20 minutes; `part` is
@@ -81,5 +82,5 @@ export interface ReplayExportNative {
 }
 
 export function loadReplayExportNative(): ReplayExportNative | null {
-  return Platform.OS === 'android' ? requireOptionalNativeModule<ReplayExportNative>('QandeelReplayExport') : null;
+  return Platform.OS === 'android' || Platform.OS === 'ios' ? requireOptionalNativeModule<ReplayExportNative>('QandeelReplayExport') : null;
 }

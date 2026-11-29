@@ -152,7 +152,8 @@ const EXPORT_MODULE = 'apps/mobile/modules/qandeel-replay-export';
 const EXPORT_KOTLIN = `${EXPORT_MODULE}/android/src/main/java/expo/modules/qandeelreplayexport`;
 
 test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server audio\'s own delay, and keeps only a verified file', () => {
-  assert.deepEqual(JSON.parse(read(`${EXPORT_MODULE}/expo-module.config.json`)).platforms, ['android'], 'Android now; iOS\'s writer is CP-β.4\'s');
+  // RE-ANCHORED by CP-β.4 (the PO's authorization, 2026-11-29: the iOS writer behind the same interface; a declared re-anchor): both platforms.
+  assert.deepEqual(JSON.parse(read(`${EXPORT_MODULE}/expo-module.config.json`)).platforms, ['android', 'apple'], 'Android, and iOS\'s writer (CP-β.4)');
   const encoder = read(`${EXPORT_KOTLIN}/ReplayVideoEncoder.kt`);
   assert.match(encoder, /it\.isEncoder && it\.supportedTypes\.contains\(AVC\) && it\.isHardwareAccelerated && !it\.isSoftwareOnly/u, 'hardware only');
   assert.match(encoder, /if \(Build\.VERSION\.SDK_INT < Build\.VERSION_CODES\.Q\) return null/u, 'no name-based hardware guess before API 29');
@@ -348,4 +349,94 @@ test('CP-β.3 acceptance (the PO, 2026-11-29): a cut through sound is inaudible 
   assert.match(port, /try \{ set = await ask\(\); \} catch \{ return false; \}/u);
   assert.match(port, /if \(set\.state === 'EXPIRED' \|\| set\.state === 'RELEASED'\) return true;/u);
   assert.doesNotMatch(port.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, ''), /\/status/u, 'no status read decides the commit');
+});
+
+const EXPORT_SWIFT = `${EXPORT_MODULE}/ios`;
+
+test('CP-β.4 (the PO, 2026-11-29): iOS\'s writer implements the same interface with the same rules; the platform stays behind it', () => {
+  const config = JSON.parse(read(`${EXPORT_MODULE}/expo-module.config.json`));
+  assert.deepEqual(config.apple, { modules: ['QandeelReplayExportModule'], podspecPath: ['ios/QandeelReplayExport.podspec'], swiftModuleName: 'QandeelReplayExport' });
+  assert.match(read(`${EXPORT_SWIFT}/QandeelReplayExport.podspec`), /s\.source_files = 'Core\/\*\*\/\*\.swift', 'Expo\/\*\*\/\*\.swift'/u);
+  // The boundary opens to iOS and nowhere else; the shared engine still has no platform branch (the CP-β.2 pin above).
+  assert.match(read('apps/mobile/src/replay-export/native.ts'), /return Platform\.OS === 'android' \|\| Platform\.OS === 'ios' \? requireOptionalNativeModule<ReplayExportNative>\('QandeelReplayExport'\) : null;/u);
+  const writer = read(`${EXPORT_SWIFT}/Core/ReplayVideoWriter.swift`);
+  // Hardware only: required, then read back; before iOS 17.4 the platform cannot say, so there is none (as Android < API 29).
+  assert.match(writer, /guard #available\(iOS 17\.4, macOS 10\.9, \*\) else \{ throw Refused\(reason: "no hardware H\.264 encoder \(software fallback refused\)"\) \}\n\s+spec\[kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder as String\] = true/u);
+  assert.match(writer, /VTSessionCopyProperty\(session, key: kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder, allocator: kCFAllocatorDefault, valueOut: &using\)/u, 'read back, never assumed');
+  assert.match(writer, /try set\(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_Main_4_0, /u, 'Main@4.0');
+  assert.match(writer, /try set\(kVTCompressionPropertyKey_AverageBitRate, NSNumber\(value: o\.bitrateCeiling\)/u, 'VBR at the ceiling');
+  assert.doesNotMatch(writer, /ConstantBitRate|kVTCompressionPropertyKey_Quality\b/u, '§22.3: never CBR');
+  assert.match(writer, /try set\(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, NSNumber\(value: o\.iframeSec\)/u, 'the GOP');
+  // The audio is the server's AAC, read from each part's own tables, its delay stated by the file, copied, never re-encoded.
+  assert.match(writer, /let delay = try AacPriming\.delayOf\(stated: track\.statedDelay, sampleRate: track\.sampleRate\)/u);
+  assert.match(writer, /AVAssetWriterInput\(mediaType: \.audio, outputSettings: nil, sourceFormatHint: audioFormat\)/u, 'passthrough');
+  assert.doesNotMatch(writer, /AVAudioConverter|AudioConverterNew|AVAssetReader|kAudioFormatLinearPCM|AVAudioPCMBuffer/u, 'the audio is copied, never decoded or re-encoded');
+  assert.match(writer, /guard let local = AacPriming\.retimedUs\(unit\.mediaTime \* 1_000_000 \/ rate, shiftUs: audioShiftsUs\[audioPart\]\)/u);
+  assert.match(writer, /guard let t = try AacPriming\.placedUs\(localUs: local, startUs: part\.startUs, lengthUs: length, sampleRate: audioRate\)/u);
+  assert.match(writer, /if audioPart != o\.audio\.count \{ audioError = true \}/u, 'every part, to its end');
+  assert.match(writer, /let muxed = release\(\)\n(\s+\/\/.*\n)?\s+o\.audio\.forEach \{ try\? FileManager\.default\.removeItem\(at: \$0\.file\) \}/u, '§22.4: every part deleted');
+  // Only a verified file is kept, faststarted by the same rule as Android's (AVAssetWriter's own network optimisation is off).
+  assert.match(writer, /let fine = ended && clean && muxed && started && counts\.0 > 0 && counts\.1 == counts\.0/u);
+  assert.match(writer, /assetWriter\.shouldOptimizeForNetworkUse = false/u);
+  assert.match(writer, /chunks = try Faststart\.apply\(src: partial, dst: ready\)/u);
+  // Q-4 / Q-5: its own queues, a bounded slot queue, a repeat of the same buffer, a watchdog of its own, a stop off the caller.
+  assert.match(writer, /private let videoQueue = DispatchQueue\(label: "qrx-video"\)/u);
+  assert.match(writer, /static let slots = 3/u);
+  assert.match(writer, /guard let slot = free\.popLast\(\) else \{ throw Refused\(reason: "no free slot \(await ready\)"\) \}/u);
+  assert.match(writer, /guard let buffer = lastBuffer else \{ fail\("render"\); return \}\n\s+do \{ try encode\(buffer, ptsUs\) \}/u, 'B′0: the same buffer again');
+  assert.match(writer, /timer\.schedule\(deadline: \.now\(\) \+ \.milliseconds\(Int\(ExportWatch\.periodMs\)\), repeating: \.milliseconds\(Int\(ExportWatch\.periodMs\)\)\)/u);
+  assert.match(writer, /ExportWatch\.verdict\(thermalStatus: status, sinceProgressMs: since, expectingFrames: expectingFrames\)/u);
+  assert.match(writer, /let t = Thread \{ \[self\] in _ = release\(\); discardFiles\(\) \}\n\s+t\.name = "qrx-stop"/u);
+  // The same rules, the same numbers.
+  const kotlin = (name) => read(`${EXPORT_KOTLIN}/${name}`);
+  const swift = (name) => read(`${EXPORT_SWIFT}/Core/${name}`);
+  assert.match(kotlin('ExportCapability.kt'), /MIN_AVAILABLE_MEMORY = 512L \* 1024 \* 1024/u);
+  assert.match(swift('ExportCapability.swift'), /static let minAvailableMemory: Int64 = 512 \* 1024 \* 1024/u);
+  assert.match(swift('ExportCapability.swift'), /static let startThermalMax = 1/u);
+  assert.match(swift('ExportCapability.swift'), /static let stopThermalAt = 3/u);
+  assert.match(swift('ExportCapability.swift'), /static let bytesPerMsBound: Int64 = 2 \* 1000/u);
+  assert.match(swift('ExportWatch.swift'), /static let stallMs: Int64 = 15_000/u);
+  assert.match(swift('ExportWatch.swift'), /static let periodMs: Int64 = 500/u);
+  assert.match(swift('ExportCapability.swift'), /case 2: return 3\n\s+default: return 4/u, 'serious stops it; an unknown state is never cool');
+  assert.match(swift('AacPriming.swift'), /guard let stated else \{ throw Refusal\.noEncoderDelay \} \/\/ never guessed/u);
+  assert.match(swift('AacPriming.swift'), /if firstUnitUs == 0 \{ return delayUs \}\n\s+if abs\(firstUnitUs \+ delayUs\) <= oneSampleUs \{ return 0 \}\n\s+throw Refusal\.delayDisagrees/u);
+  assert.match(swift('AacPriming.swift'), /if let lengthUs, \(lengthUs - localUs\) \* Int64\(sampleRate\) < unitSamples \/ 2 \* 1_000_000 \{ return nil \}/u);
+  assert.match(swift('Mp4.swift'), /guard objectType == 2 else \{ throw Refusal\.bad\("not AAC-LC"\) \}/u);
+  assert.match(swift('AudioFetch.swift'), /case "https": return true\n\s+case "http": return host == "127\.0\.0\.1" \|\| host == "localhost" \|\| host == "\[::1\]" \|\| host == "::1"\n\s+default: return false/u);
+  assert.match(swift('AudioFetch.swift'), /newRequest request: URLRequest, completionHandler: @escaping \(URLRequest\?\) -> Void\) \{\n\s+completionHandler\(nil\)/u, 'a redirect never leaves https');
+  assert.match(swift('AudioFetch.swift'), /let config = URLSessionConfiguration\.ephemeral/u, 'no cookie, no URL cache');
+  assert.match(swift('AudioFetch.swift'), /lock\.lock\(\)\n\s+defer \{ lock\.unlock\(\) \}\n\s+guard isCurrent\(\) else \{ throw AudioFetch\.Refusal\.cancelled \}/u, 'a cancelled fetch never places its file');
+  assert.match(swift('ReplayExportFiles.swift'), /values\.isExcludedFromBackup = true/u, 'never in a backup');
+  // The module: the same functions and event; app-private; swept at start; the heat heard; a discard cancels the fetch first.
+  const module = read(`${EXPORT_SWIFT}/Expo/QandeelReplayExportModule.swift`);
+  for (const fn of ['capability', 'sweep', 'folder', 'thermal', 'begin', 'frameRgba', 'repeat', 'commit', 'discard']) assert.match(module, new RegExp(`Function\\("${fn}"\\)`, 'u'), fn);
+  for (const fn of ['fetchAudio', 'ready', 'finish']) assert.match(module, new RegExp(`AsyncFunction\\("${fn}"\\)`, 'u'), fn);
+  assert.match(module, /Events\("onStop"\)/u);
+  assert.match(module, /FileManager\.default\.urls\(for: \.applicationSupportDirectory, in: \.userDomainMask\)\[0\]/u);
+  assert.match(module, /OnCreate \{ _ = try\? ReplayExportFiles\.sweep\(self\.root\) \}/u);
+  assert.match(module, /ProcessInfo\.thermalStateDidChangeNotification/u);
+  assert.match(module, /Function\("discard"\) \{ \(\) throws -> Int in\n\s+self\.cancelFetch\(\)/u);
+  assert.match(module, /self\.fetchLock\.lock\(\)\n\s+defer \{ self\.fetchLock\.unlock\(\) \}\n\s+return try ReplayExportFiles\.sweep\(self\.root\)/u);
+  assert.match(module, /try ReplayExportFiles\.inside\(self\.root, path: path\)/u, 'it reads nothing outside its own folder');
+  assert.doesNotMatch(module, /hardwareOnly/u, 'the app never lifts the hardware requirement');
+  for (const p of files(EXPORT_SWIFT).filter((x) => /\.swift$/u.test(x) && !x.includes('/Tests/'))) {
+    const code = read(p);
+    assert.doesNotMatch(code, /PHPhotoLibrary|UIActivityViewController|UIDocumentInteractionController|\.documentDirectory|UISaveVideoAtPathToSavedPhotosAlbum/u, `${p}: no gallery, shared folder or share (CP2-B)`);
+    assert.doesNotMatch(code, /\bprint\(|NSLog\(|os_log\(|\bLogger\(|debugPrint\(/u, `${p}: nothing is logged`);
+  }
+  assert.equal(isNativeImpactPath(`${EXPORT_SWIFT}/Core/ReplayVideoWriter.swift`), true);
+  // Its tests: the Kotlin cases mirrored, the writer end to end, on the host and on the simulator.
+  const tests = read(`${EXPORT_SWIFT}/Tests/ReplayExportRulesTests.swift`);
+  for (const name of ['testTheAacEncoderDelayIsReadFromTheFileNeverGuessedAndPrimingUnitsAreDropped', 'testCPBeta3APartAfterACutStatesItsLeadAsEncoderDelayEveryUnitBeforeItsStartIsDroppedNoneAfter',
+    'testTheServersPartIsReadFromItsOwnSampleTablesWithItsStatedDelay', 'testFaststartMovesMoovBeforeMdatAndShiftsEveryChunkOffsetByMoovsSize']) assert.match(tests, new RegExp(`func ${name}\\(`, 'u'), name);
+  const writerTests = read(`${EXPORT_SWIFT}/Tests/ReplayVideoWriterTests.swift`);
+  assert.match(writerTests, /func testTwoServerPartsAreMuxedUnitForUnitWithoutReencodeAtTheirStartsAndEveryFrameCameOut\(\)/u);
+  assert.match(writerTests, /XCTAssertEqual\(muxed\.units\.map \{ Array\(bytes\[\$0\.offset\.\.<\(\$0\.offset \+ \$0\.size\)\]\) \}, expected\)/u, 'byte for byte');
+  const fixtures = { 'part-0.m4a': 'e2a74fdd3ccd44b9e7173a59f1bf5317895f9b6da2f2a4272f2c1e14399a73f0', 'part-1.m4a': '9c71f3d3f98d8c5ab241e41b2cb116d85ad7d3b68b83b663a97e1133da61a373' };
+  for (const [name, sha] of Object.entries(fixtures)) {
+    assert.equal(createHash('sha256').update(readFileSync(join(root, `${EXPORT_SWIFT}/Tests/Fixtures/${name}`))).digest('hex'), sha, `${name}: the server-format fixture is unchanged`);
+  }
+  const workflow = read('.github/workflows/s8b-07-replay-export-native-tests.yml');
+  assert.match(workflow, /working-directory: apps\/mobile\/modules\/qandeel-replay-export\/ios\n\s+run: swift test 2>&1/u);
+  assert.match(workflow, /xcodebuild test -scheme "\$scheme" -destination "id=\$\{\{ steps\.sim\.outputs\.udid \}\}"/u);
 });
