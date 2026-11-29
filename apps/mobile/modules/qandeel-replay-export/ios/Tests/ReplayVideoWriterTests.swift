@@ -16,6 +16,33 @@ final class ReplayVideoWriterTests: XCTestCase {
   private let width = 720, height = 1280, fps = 30
   private var root: URL!
 
+  /// CP-γ (CI, both rounds): the simulator's first encoder session in a fresh test process starts slowly. Only the first
+  /// writer test stalled (15 s and more); the later ones, and the same test on the macOS host (~1 s), did not. So one
+  /// warm-up encode runs once per process, and each test measures its own rule, not the simulator's start. The writer's
+  /// STALL bound and its hardware rule are unchanged, and the warm-up's time and outcome are logged as evidence.
+  private static var warmed = false
+  override class func setUp() {
+    super.setUp()
+    guard !warmed else { return }
+    warmed = true
+    let began = Date()
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("qandeel-replay-writer-warmup-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    var outcome = "not started"
+    do {
+      _ = try ReplayExportFiles.ensure(dir)
+      var options = ReplayVideoWriter.Options(width: 720, height: 1280, fps: 30, bitrateCeiling: 8_000_000, iframeSec: 10, audio: [])
+      options.hardwareOnly = false
+      let w = try ReplayVideoWriter(out: try ReplayExportFiles.output(dir, id: "warmup"), options: options, thermal: { 0 }, onStop: { _ in })
+      let px = [UInt8](repeating: 128, count: 720 * 1280 * 4)
+      try px.withUnsafeBytes { try w.frameRgba($0.baseAddress!, byteLength: $0.count, ptsUs: 0) }
+      let r = w.finish()
+      outcome = (r["ok"] as? Bool) == true ? "ok" : "not ok: \(String(describing: r["error"] ?? nil))"
+      w.cancel()
+    } catch { outcome = "refused: \(error)" }
+    print("CP-γ encoder warm-up: \(String(format: "%.1f", Date().timeIntervalSince(began))) s, \(outcome)")
+  }
+
   override func setUpWithError() throws {
     root = FileManager.default.temporaryDirectory.appendingPathComponent("qandeel-replay-writer-test-\(UUID().uuidString)", isDirectory: true)
     _ = try ReplayExportFiles.ensure(root)
