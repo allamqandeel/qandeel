@@ -5,13 +5,14 @@
  *  - The JS thread plans each drawn frame (`replayFramePlan`: numbers, and the scene's prepared parts) and sends it as a
  *    wire frame; nothing is drawn, rasterised or read back there.
  *  - The worker draws it with the executor on its own GPU surface at the video's 720 × 1280 (2 px/pt), flushes it, and
- *    reads its RGBA pixels back; the native encoder's own render thread uploads and encodes them.
+ *    reads it back as a raster image; the JS thread copies that into one reused buffer for the native encoder, whose
+ *    own render thread uploads and encodes it.
  *  - The labels are the in-app Replay's: the same scene, so the same faces — K1V's calibrated faces when the scene has
  *    them, the live weights when it has none (the calibration fallback) — laid out once in the export's own paragraph
  *    cache, so no paragraph is ever shared with the app's thread.
  *  - The plates and the atlas are the app's images, made raster (never another context's texture) on the worker.
  */
-import { AlphaType, ColorType, Skia, type SkSurface } from '@shopify/react-native-skia';
+import { AlphaType, ColorType, Skia, type SkImage, type SkSurface } from '@shopify/react-native-skia';
 import { createWorkletRuntime, runOnRuntimeAsync } from 'react-native-worklets';
 
 import { createReplayParagraphCache, disposeReplayParagraphCache, replayFramePlan, type ReplayCosmosScene, type ReplayExportFrame, type ReplayFrameImages } from '../replay-cosmos';
@@ -20,6 +21,12 @@ import { createReplayExecutorStore, createReplayWireEncoder, drawReplayWireFrame
 
 /** The video's world: 360 × 640 points at 2 pixels per point (720 × 1280). */
 export const REPLAY_EXPORT_WORLD = { width: 360, height: 640, scale: 2 } as const;
+
+/**
+ * RN Skia 2.7.0's native `SkImage.readPixels(srcX, srcY, info, dest, bytesPerRow)` writes into `dest` and returns it
+ * (cpp/api/JsiSkImage.h, Android and iOS alike); its TypeScript declaration omits the last two parameters.
+ */
+type SkImageInto = { readPixels(srcX: number, srcY: number, info: object, dest: Uint8Array, bytesPerRow: number): Uint8Array | null };
 
 interface WorkerState { readonly surface: SkSurface; readonly store: ReplayExecutorStore }
 const KEY = '__qandeelReplayExport';
@@ -34,16 +41,22 @@ function begin(images: ReplayFrameImages, width: number, height: number): void {
   (globalThis as unknown as Record<string, WorkerState>)[KEY] = { surface, store: createReplayExecutorStore(own) };
 }
 
-function drawOnWorker(frame: ReplayWireFrame, scale: number, width: number, height: number): Uint8Array {
+/**
+ * Draws one frame and reads it back from the GPU ON THE WORKER, as a raster image. The image crosses to the JS thread by
+ * reference (a host object, never copied); no typed array is made per frame on either runtime. (HONOR 2026-11-29: a
+ * typed array per frame was never collected by either runtime's GC — 3.7 MB a frame, +2.7 GB over a 77 s export.)
+ */
+function drawOnWorker(frame: ReplayWireFrame, scale: number): SkImage {
   'worklet';
   const state = (globalThis as unknown as Record<string, WorkerState | undefined>)[KEY];
   if (state === undefined) throw new Error('NOT_BEGUN');
-  const canvas = state.surface.getCanvas();
-  drawReplayWireFrame(Skia, canvas, state.store, frame, scale);
+  drawReplayWireFrame(Skia, state.surface.getCanvas(), state.store, frame, scale);
   state.surface.flush();
-  const pixels = canvas.readPixels(0, 0, { width, height, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Premul });
-  if (pixels === null) throw new Error('READBACK');
-  return pixels as Uint8Array;
+  const snapshot = state.surface.makeImageSnapshot();
+  const raster = snapshot.makeNonTextureImage();
+  snapshot.dispose();
+  if (raster === null) throw new Error('READBACK');
+  return raster;
 }
 
 function end(): void {
@@ -67,12 +80,22 @@ export function createReplayWorkerRenderer(scene: ReplayCosmosScene, images: Rep
   const cache = createReplayParagraphCache();
   const wires = createReplayWireEncoder();
   const ready = runOnRuntimeAsync(runtime, begin, images, pw, ph);
+  // ONE buffer for the export's whole life: each frame's raster image is copied into it and disposed at once. The
+  // pixels a draw resolves with are therefore valid until the next draw resolves (the engine hands them to the
+  // encoder, which copies them, before it asks for another frame).
+  const pixels = new Uint8Array(pw * ph * 4);
+  const info = { width: pw, height: ph, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Premul };
   let disposed = false;
   return {
     draw(frame: ReplayExportFrame) {
       if (disposed) return Promise.reject(new Error('DISPOSED'));
       const wire = wires.wire(replayFramePlan(scene, images, frame.t, w.width, w.height, true, frame.driftMs, cache));
-      return ready.then(() => runOnRuntimeAsync(runtime, drawOnWorker, wire, w.scale, pw, ph));
+      return ready.then(() => runOnRuntimeAsync(runtime, drawOnWorker, wire, w.scale)).then((image) => {
+        try {
+          if ((image as SkImageInto).readPixels(0, 0, info, pixels, pw * 4) === null) throw new Error('READBACK');
+          return pixels;
+        } finally { image.dispose(); }
+      });
     },
     dispose() {
       if (disposed) return;

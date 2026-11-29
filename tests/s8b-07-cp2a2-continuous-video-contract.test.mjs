@@ -224,8 +224,12 @@ test('CP-β.2 (Q-5): the frames are drawn off the UI and JS threads, from the on
   const worker = read('apps/mobile/src/replay-export/worker-renderer.ts');
   assert.match(worker, /createWorkletRuntime\(\{ name: 'qrx-render' \}\)/u, 'a worklet runtime of its own');
   assert.doesNotMatch(worker, /scheduleOnUI|runOnUI|getUIRuntime|UIRuntimeId/u, 'never the UI runtime');
-  assert.match(worker, /runOnRuntimeAsync\(runtime, drawOnWorker, wire, w\.scale, pw, ph\)/u);
-  assert.match(worker, /drawReplayWireFrame\(Skia, canvas, state\.store, frame, scale\);\n\s+state\.surface\.flush\(\);\n\s+const pixels = canvas\.readPixels/u, 'drawn and read back on the worker');
+  assert.match(worker, /runOnRuntimeAsync\(runtime, drawOnWorker, wire, w\.scale\)/u);
+  assert.match(worker, /drawReplayWireFrame\(Skia, state\.surface\.getCanvas\(\), state\.store, frame, scale\);\n\s+state\.surface\.flush\(\);\n\s+const snapshot = state\.surface\.makeImageSnapshot\(\);\n\s+const raster = snapshot\.makeNonTextureImage\(\);\n\s+snapshot\.dispose\(\);/u, 'drawn and read back from the GPU on the worker');
+  // Q-4 memory (HONOR 2026-11-29: a typed array per frame was never collected, +2.7 GB): one buffer for the export's life.
+  assert.match(worker, /const pixels = new Uint8Array\(pw \* ph \* 4\);\n/u);
+  assert.match(worker, /if \(\(image as SkImageInto\)\.readPixels\(0, 0, info, pixels, pw \* 4\) === null\) throw new Error\('READBACK'\);\n\s+return pixels;\n\s+\} finally \{ image\.dispose\(\); \}/u, 'each frame image released at once');
+  assert.equal((worker.match(/new Uint8Array\(/gu) ?? []).length, 1, 'no typed array per frame');
   // Typography: the scene the in-app Replay draws, so the same faces — or the live weights in both, the fallback.
   assert.match(worker, /replayFramePlan\(scene, images, frame\.t, w\.width, w\.height, true, frame\.driftMs, cache\)/u);
   assert.doesNotMatch(worker, /faces:|typography:|settledReplayLabelFaces|useReplayLabelFaces/u, 'the export never picks faces of its own');

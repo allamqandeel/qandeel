@@ -42,7 +42,10 @@ const scene = (faces: ReplayCosmosScene['faces']): ReplayCosmosScene => ({
 // The setup's Skia stand-in, given an offscreen surface that reads back a frame's worth of pixels.
 beforeAll(() => {
   const skia = jest.requireMock<Record<string, any>>('@shopify/react-native-skia');
-  const surface = { getCanvas: () => ({ readPixels: (_x: number, _y: number, info: { width: number; height: number }) => new Uint8Array(info.width * info.height * 4) }), flush: () => { mockCalls.push('flush'); }, dispose: () => { mockCalls.push('surface disposed'); } };
+  // The frame is read back on the worker as a raster image; the JS side copies it into its one buffer (`dest`).
+  const frameImage = { readPixels: (_x: number, _y: number, info: { width: number; height: number }, dest: Uint8Array) => { mockCalls.push(`read ${info.width}x${info.height} into ${dest.byteLength}`); dest[0] += 1; return dest; }, dispose: () => { mockCalls.push('frame image disposed'); } };
+  const snapshot = { makeNonTextureImage: () => { mockCalls.push('raster frame'); return frameImage; }, dispose: () => { mockCalls.push('snapshot disposed'); } };
+  const surface = { getCanvas: () => ({}), makeImageSnapshot: () => snapshot, flush: () => { mockCalls.push('flush'); }, dispose: () => { mockCalls.push('surface disposed'); } };
   skia.Skia.Surface = { ...skia.Skia.Surface, MakeOffscreen: (w: number, h: number) => { mockCalls.push(`offscreen ${w}x${h}`); return surface; } };
 });
 
@@ -52,8 +55,17 @@ describe('the export renderer: the frames drawn on a worklet runtime of the expo
   it('one runtime, never the UI runtime; the plan made on the JS thread, drawn and read back on the worker', async () => {
     const r = createReplayWorkerRenderer(scene(null), images);
     const frames = [...replayExportSchedule(scene(null))].filter((f) => !f.reuse && f.t > 9000).slice(0, 2);
-    const pixels = await Promise.all(frames.map((f) => r.draw(f)));
-    for (const p of pixels) expect(p.byteLength).toBe(REPLAY_EXPORT_WORLD.width * REPLAY_EXPORT_WORLD.scale * REPLAY_EXPORT_WORLD.height * REPLAY_EXPORT_WORLD.scale * 4);
+    const first = await r.draw(frames[0]); const n0 = first[0];
+    const second = await r.draw(frames[1]);
+    const bytes = REPLAY_EXPORT_WORLD.width * REPLAY_EXPORT_WORLD.scale * REPLAY_EXPORT_WORLD.height * REPLAY_EXPORT_WORLD.scale * 4;
+    expect(second.byteLength).toBe(bytes);
+    // One buffer for the export's life (HONOR: a typed array per frame was never collected): the same array, refilled.
+    expect(second).toBe(first);
+    expect(second[0]).toBe(n0 + 1);
+    expect(mockCalls.filter((c) => c.startsWith('read '))).toEqual([`read 720x1280 into ${bytes}`, `read 720x1280 into ${bytes}`]);
+    // Each frame's GPU snapshot and raster image are released as soon as they are read.
+    expect(mockCalls.filter((c) => c === 'snapshot disposed')).toHaveLength(2);
+    expect(mockCalls.filter((c) => c === 'frame image disposed')).toHaveLength(2);
     expect(mockCalls.filter((c) => c.startsWith('runtime'))).toEqual(['runtime qrx-render']);
     expect(mockCalls.filter((c) => c.startsWith('on '))).toEqual(['on qrx-render: begin', 'on qrx-render: drawOnWorker', 'on qrx-render: drawOnWorker']);
     expect(mockCalls).toContain('offscreen 720x1280');

@@ -33,7 +33,10 @@ export const REPLAY_EXPORT_STOP_THERMAL = 3;
 export const REPLAY_EXPORT_THERMAL_EVERY = EXPORT_FPS;
 
 export interface ReplayExportRenderer {
-  /** Draws `frame` (its plan at `frame.t`, the atmosphere at `frame.driftMs`) off the UI and JS threads: its RGBA pixels. */
+  /**
+   * Draws `frame` (its plan at `frame.t`, the atmosphere at `frame.driftMs`) off the UI and JS threads: its RGBA pixels,
+   * valid until the next draw resolves (a renderer may reuse one buffer; the engine submits them before the next draw).
+   */
   draw(frame: ReplayExportFrame): Promise<Uint8Array>;
   dispose(): void;
 }
