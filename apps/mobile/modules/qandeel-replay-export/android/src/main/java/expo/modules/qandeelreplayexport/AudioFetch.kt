@@ -15,9 +15,12 @@ import java.net.URL
  * or a live call stopped never leaves a file. The URL, its headers and the bytes are never logged.
  */
 object AudioFetch {
-  /** CP-β.3: the server's audio comes in parts (0206 D, at most 20 minutes each), each its own file. */
+  /**
+   * CP-β.3: the server's audio comes in parts (0206 D, at most 20 minutes each), each its own file. The name has no
+   * upper bound (CP-γ, the PO): past 999 it only grows a digit, so the count of parts never limits a Replay's duration.
+   */
   fun nameOf(part: Int): String {
-    require(part in 0..999) { "bad audio part" }
+    require(part >= 0) { "bad audio part" }
     return "audio-%03d.m4a".format(part)
   }
   private const val CONNECT_MS = 15_000

@@ -11,9 +11,10 @@ import Foundation
 enum AudioFetch {
   enum Refusal: Error, Equatable { case badPart, notAllowed, cancelled, http(Int), notPlaced }
 
-  /// CP-β.3: the server's audio comes in parts (0206 D, at most 20 minutes each), each its own file.
+  /// CP-β.3: the server's audio comes in parts (0206 D, at most 20 minutes each), each its own file. The name has no
+  /// upper bound (CP-γ, the PO): past 999 it only grows a digit, so the count of parts never limits a Replay's duration.
   static func nameOf(_ part: Int) throws -> String {
-    guard (0...999).contains(part) else { throw Refusal.badPart }
+    guard part >= 0 else { throw Refusal.badPart }
     return String(format: "audio-%03d.m4a", part)
   }
 

@@ -79,7 +79,7 @@ class QandeelReplayExportModule : Module() {
      */
     AsyncFunction("fetchAudio") { url: String, headers: Map<String, String>, part: Int, promise: Promise ->
       val gen = fetchGeneration
-      if (part !in 0..999) promise.reject("ERR_REPLAY_EXPORT_AUDIO", "bad audio part", null)
+      if (part < 0) promise.reject("ERR_REPLAY_EXPORT_AUDIO", "bad audio part", null)
       else if (!AudioFetch.allowed(url)) promise.reject("ERR_REPLAY_EXPORT_AUDIO", "the export's audio is fetched over https only", null)
       else fetchExecutor.execute {
         try {

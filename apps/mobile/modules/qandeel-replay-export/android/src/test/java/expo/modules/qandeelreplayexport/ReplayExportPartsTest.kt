@@ -205,12 +205,12 @@ class ReplayExportPartsTest {
     assertFalse(AacPriming.sameStream(48_000, 1, asc, 48_000, 2, asc))
     assertFalse(AacPriming.sameStream(48_000, 1, asc, 48_000, 1, byteArrayOf(0x12, 0x10)))
     assertFalse(AacPriming.sameStream(48_000, 1, null, 48_000, 1, null))
-    // One file per part, named by its index only.
+    // One file per part, named by its index only, with no upper bound: the count of parts never limits the duration.
     assertEquals("audio-000.m4a", AudioFetch.nameOf(0))
     assertEquals("audio-002.m4a", AudioFetch.nameOf(2))
-    for (bad in intArrayOf(-1, 1000)) {
-      try { AudioFetch.nameOf(bad); fail("part $bad was named") } catch (e: IllegalArgumentException) {}
-    }
+    assertEquals("audio-1000.m4a", AudioFetch.nameOf(1000))
+    assertEquals("audio-123456.m4a", AudioFetch.nameOf(123_456))
+    try { AudioFetch.nameOf(-1); fail("part -1 was named") } catch (e: IllegalArgumentException) {}
   }
 
   @Test fun `CP-beta-3 a part after a cut states its lead as encoder delay - every unit before its start is dropped, none after`() {

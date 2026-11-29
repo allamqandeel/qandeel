@@ -89,7 +89,7 @@ CREATE TABLE voice_private.export_audio_layouts (
     CONSTRAINT export_audio_layouts_pk PRIMARY KEY (user_id, package_id),
     CONSTRAINT export_audio_layouts_user_fk FOREIGN KEY (user_id) REFERENCES public.users (id) ON DELETE CASCADE,
     CONSTRAINT export_audio_layouts_shape_check CHECK (
-        cardinality(run_offsets_ms) >= 1 AND cardinality(part_ends_ms) BETWEEN 1 AND 1000
+        cardinality(run_offsets_ms) >= 1 AND cardinality(part_ends_ms) >= 1
         AND array_position(run_offsets_ms, NULL) IS NULL AND array_position(part_ends_ms, NULL) IS NULL
         AND array_position(text_pace_ms, NULL) IS NULL),
     CONSTRAINT export_audio_layouts_digest_check CHECK (layout_digest ~ '^sha256:[0-9a-f]{64}$')

@@ -226,7 +226,9 @@ final class ReplayExportRulesTests: XCTestCase {
     XCTAssertFalse(AacPriming.sameStream(rateA: 48_000, channelsA: 1, configA: nil, rateB: 48_000, channelsB: 1, configB: nil))
     XCTAssertEqual(try AudioFetch.nameOf(0), "audio-000.m4a")
     XCTAssertEqual(try AudioFetch.nameOf(2), "audio-002.m4a")
-    for bad in [-1, 1000] { XCTAssertThrowsError(try AudioFetch.nameOf(bad), "part \(bad) was named") }
+    XCTAssertEqual(try AudioFetch.nameOf(1000), "audio-1000.m4a", "no upper bound: the count of parts never limits the duration")
+    XCTAssertEqual(try AudioFetch.nameOf(123_456), "audio-123456.m4a")
+    XCTAssertThrowsError(try AudioFetch.nameOf(-1), "part -1 was named")
   }
 
   func testCPBeta3APartAfterACutStatesItsLeadAsEncoderDelayEveryUnitBeforeItsStartIsDroppedNoneAfter() throws {

@@ -351,6 +351,25 @@ test('CP-β.3 acceptance (the PO, 2026-11-29): a cut through sound is inaudible 
   assert.doesNotMatch(port.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, ''), /\/status/u, 'no status read decides the commit');
 });
 
+test('CP-γ (the PO, 2026-11-29): the parts\' naming imposes no duration limit — no cap on the count of parts, server or phone', () => {
+  const sql = read('database/migrations/0206_s8b_07_replay_export_audio_v1.sql');
+  assert.match(sql, /cardinality\(run_offsets_ms\) >= 1 AND cardinality\(part_ends_ms\) >= 1\n/u);
+  assert.doesNotMatch(sql, /cardinality\(part_ends_ms\) (BETWEEN|<|<=)/u, 'the layout caps no count of parts');
+  const kotlin = read(`${EXPORT_KOTLIN}/AudioFetch.kt`);
+  const kmodule = read(`${EXPORT_KOTLIN}/QandeelReplayExportModule.kt`);
+  const swiftFetch = read(`${EXPORT_MODULE}/ios/Core/AudioFetch.swift`);
+  const smodule = read(`${EXPORT_MODULE}/ios/Expo/QandeelReplayExportModule.swift`);
+  assert.match(kotlin, /require\(part >= 0\) \{ "bad audio part" \}\n\s+return "audio-%03d\.m4a"\.format\(part\)/u);
+  assert.match(kmodule, /if \(part < 0\) promise\.reject\("ERR_REPLAY_EXPORT_AUDIO", "bad audio part", null\)/u);
+  assert.match(swiftFetch, /guard part >= 0 else \{ throw Refusal\.badPart \}\n\s+return String\(format: "audio-%03d\.m4a", part\)/u);
+  assert.match(smodule, /guard part >= 0 else \{ promise\.reject\("ERR_REPLAY_EXPORT_AUDIO", "bad audio part"\); return \}/u);
+  for (const [name, text] of [['AudioFetch.kt', kotlin], ['module.kt', kmodule], ['AudioFetch.swift', swiftFetch], ['module.swift', smodule]]) {
+    assert.doesNotMatch(text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, ''), /0\.\.999|0\.\.\.999|\b999\b/u, `${name} caps the part index`);
+  }
+  assert.match(read(`${EXPORT_KOTLIN.replace('/main/', '/test/')}/ReplayExportPartsTest.kt`), /assertEquals\("audio-123456\.m4a", AudioFetch\.nameOf\(123_456\)\)/u);
+  assert.match(read(`${EXPORT_MODULE}/ios/Tests/ReplayExportRulesTests.swift`), /XCTAssertEqual\(try AudioFetch\.nameOf\(123_456\), "audio-123456\.m4a"\)/u);
+});
+
 const EXPORT_SWIFT = `${EXPORT_MODULE}/ios`;
 
 test('CP-β.4 (the PO, 2026-11-29): iOS\'s writer implements the same interface with the same rules; the platform stays behind it', () => {

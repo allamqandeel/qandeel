@@ -92,7 +92,7 @@ public class QandeelReplayExportModule: Module {
     /// of it remains.
     AsyncFunction("fetchAudio") { (url: String, headers: [String: String], part: Int, promise: Promise) in
       let gen = self.generation()
-      guard (0...999).contains(part) else { promise.reject("ERR_REPLAY_EXPORT_AUDIO", "bad audio part"); return }
+      guard part >= 0 else { promise.reject("ERR_REPLAY_EXPORT_AUDIO", "bad audio part"); return }
       guard AudioFetch.allowed(url) else { promise.reject("ERR_REPLAY_EXPORT_AUDIO", "the export's audio is fetched over https only"); return }
       self.fetchQueue.async {
         do {
