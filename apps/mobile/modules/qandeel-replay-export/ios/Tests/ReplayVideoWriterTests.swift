@@ -26,9 +26,8 @@ final class ReplayVideoWriterTests: XCTestCase {
   }
 
   private func place(_ name: String, as target: String) throws -> URL {
-    let src = try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: "m4a", subdirectory: "Fixtures"))
     let dst = ReplayExportFiles.dir(root).appendingPathComponent(target)
-    try FileManager.default.copyItem(at: src, to: dst)
+    try Data(ReplayExportRulesTests.fixture(name)).write(to: dst)
     return try ReplayExportFiles.inside(root, path: dst.path)
   }
 

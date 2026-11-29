@@ -433,8 +433,10 @@ test('CP-β.4 (the PO, 2026-11-29): iOS\'s writer implements the same interface 
   assert.match(writerTests, /func testTwoServerPartsAreMuxedUnitForUnitWithoutReencodeAtTheirStartsAndEveryFrameCameOut\(\)/u);
   assert.match(writerTests, /XCTAssertEqual\(muxed\.units\.map \{ Array\(bytes\[\$0\.offset\.\.<\(\$0\.offset \+ \$0\.size\)\]\) \}, expected\)/u, 'byte for byte');
   const fixtures = { 'part-0.m4a': 'e2a74fdd3ccd44b9e7173a59f1bf5317895f9b6da2f2a4272f2c1e14399a73f0', 'part-1.m4a': '9c71f3d3f98d8c5ab241e41b2cb116d85ad7d3b68b83b663a97e1133da61a373' };
+  // Kept as base64 text: no audio file ships under the app (the S8B-06 CP3 rule; the call module's text fixture precedent).
   for (const [name, sha] of Object.entries(fixtures)) {
-    assert.equal(createHash('sha256').update(readFileSync(join(root, `${EXPORT_SWIFT}/Tests/Fixtures/${name}`))).digest('hex'), sha, `${name}: the server-format fixture is unchanged`);
+    const bytes = Buffer.from(read(`${EXPORT_SWIFT}/Tests/Fixtures/${name}.base64.txt`).replace(/\s/gu, ''), 'base64');
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), sha, `${name}: the server-format fixture is unchanged`);
   }
   const workflow = read('.github/workflows/s8b-07-replay-export-native-tests.yml');
   assert.match(workflow, /working-directory: apps\/mobile\/modules\/qandeel-replay-export\/ios\n\s+run: swift test 2>&1/u);

@@ -13,9 +13,11 @@ final class ReplayExportRulesTests: XCTestCase {
     return d
   }
 
+  /// A server-format part, kept as base64 text (no audio file ships under the app; the call module's precedent).
   static func fixture(_ name: String) throws -> [UInt8] {
-    let url = try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: "m4a", subdirectory: "Fixtures"))
-    return [UInt8](try Data(contentsOf: url))
+    let url = try XCTUnwrap(Bundle.module.url(forResource: "\(name).m4a.base64", withExtension: "txt", subdirectory: "Fixtures"))
+    let data = try XCTUnwrap(Data(base64Encoded: try String(contentsOf: url, encoding: .utf8), options: .ignoreUnknownCharacters))
+    return [UInt8](data)
   }
 
   func testTheSweepEmptiesTheExportFolderNestedFilesIncludedAndKeepsTheFolder() throws {
