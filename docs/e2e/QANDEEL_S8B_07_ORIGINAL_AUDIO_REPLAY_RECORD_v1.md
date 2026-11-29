@@ -2984,7 +2984,7 @@ Replay player is a protected surface.
   CP2-A.2 carries the closing-display requirement. Its contract reconciliation is delivered for the PO's review, and its
   execution is not authorized. CP2-B, the distribution, follows.
 
-## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α visual decisions made (§22.8); G-text PASS on Android and the moving preview delivered (§22.9); CP-α CLOSED and CP-β AUTHORIZED 2026-11-28; CP-β.1 and CP-β.2 DELIVERED for the PO's review (§22.10); CP-β continued under the PO's Q-1 – Q-5 and CP-β.2 proven on HONOR (§22.11); CP-β.3 DELIVERED (§22.12); CP-γ NOT AUTHORIZED)
+## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α visual decisions made (§22.8); G-text PASS on Android and the moving preview delivered (§22.9); CP-α CLOSED and CP-β AUTHORIZED 2026-11-28; CP-β.1 and CP-β.2 DELIVERED for the PO's review (§22.10); CP-β continued under the PO's Q-1 – Q-5 and CP-β.2 proven on HONOR (§22.11); CP-β.3 DELIVERED (§22.12); CP-β.3 ACCEPTED with binding conditions, the conditions met, and CP-β.4 DELIVERED (§22.13); CP-γ NOT AUTHORIZED)
 
 CP2-A.2 covers:
 - **R-4:** the original user and QANDEEL audio;
@@ -3784,6 +3784,137 @@ Nothing was pushed, merged or deployed.
 
 *Unchanged:*
 - every release blocker (`QAN-BL-INTEL-07`, `QAN-BL-VOICE-10`, `QAN-BL-MOB-06`, `QAN-BL-PRIV-06`, `QAN-BL-VIS-02`), deferred finding and scoped exception;
+- COSMOS, CP2-A.1, INTEL-LIVE-01 and CALL-ATTR-01, none of them reopened.
+
+Nothing was pushed, merged, hosted or deployed.
+
+### 22.13 CP-β.3 ACCEPTED with binding conditions, and the conditions met; CP-β.4 — DELIVERED: the iOS writer behind the same interface (2026-11-29)
+
+*The Product Owner's acceptance (2026-11-29, binding).* The CP-β.3 report and its HONOR proof are accepted for
+continuation. Commits `93439c24` and `fe09a871` are preserved. The multipart audio is accepted under these conditions:
+- no loss, duplication or artificial insertion of speech or silence;
+- no audible discontinuity at a part boundary;
+- no imposed maximum Replay or video duration;
+- the absence of a suitable silence near the 20-minute limit can cause neither content loss nor an unjustified
+  export failure, and that case is covered by the existing contract and unit tests, without restarting the device
+  proof program.
+
+The 48 kHz / AAC-LC / 96 kb/s mono specification and the direct mux without re-encoding are preserved. CP-β.4 is
+authorized in the same task, branch and PR: the iOS native writer, on the shared, platform-neutral renderer and
+export engine, with all platform behaviour isolated. iOS build and simulator verification are consolidated into
+CP-γ, and the hosted audio integration and every untested case stay NOT TESTED until proven in an authorized
+environment. Completed Android work is not reopened; no feasibility proof is repeated.
+
+*The conditions, and how they are met (local commit `55494b80`, not pushed; no device proof restarted):*
+- **The audible-cut gap, closed.** A cut on the grid alone, through sound, clicked: each part was encoded alone, so
+  the unit next to the cut decoded against an encoder that had heard only silence there. On the desktop (ffmpeg
+  9.0.2) that measured an SNR of 7.2 dB at the cut, against 32.1 dB for one continuous encode. Now each encoder runs
+  on through the cut:
+  - a later part also encodes 4 units (85.3 ms) before its start, stated in its edit list as encoder delay
+    (`-output_ts_offset`, read back from the written file and refused otherwise); the phone's existing priming rule
+    drops them;
+  - an earlier part encodes 1 unit (21.3 ms) past its end, which the phone's existing half-unit rule drops;
+  - `0206` F reads every run reaching into that encoded span, and the JOB row names the presentation's end.
+  - The phone is unchanged. Measured: tail 1 + lead 4 gives 30.3 dB against 32.1 dB continuous; the codec's noise
+    elsewhere is the bound.
+- **The duration bound, removed.** The revalidation before the commit read each part's status. The parts expire 58
+  minutes after they are made, so an export rendering for longer ended REVOKED: the artifact's lifetime had become
+  a duration bound. The port now re-asks the same command, which is a pure read in `0206`. The source is re-checked
+  first (404 if it is no longer authorized, FINALIZED or CURRENT, or the gate is closed), and nothing is made.
+  The only numeric bounds left are resources: the storage gate (D-7), and the part index (`audio-000` …
+  `audio-999`, that is 1 000 parts × 20 minutes ≈ 333 hours). That index is a file-naming bound, not a product
+  limit, and is stated for the PO.
+- **No content loss and no unjustified failure without silence.** A grid-only cut never fails and never loses: the
+  overlap above makes it inaudible, and the parts end to end are the presentation, sample for sample.
+- **Coverage, in the existing suites:**
+  - the export-plan spec, including a property test (at every grid cut, the kept samples of the parts are the
+    presentation exactly) and an edit-list reader spec;
+  - `verify-migration-0206` **10 / 10**: E3/E4 (the grid-only 25-minute cut, read by both parts) and new E5 (the re-ask
+    gives READY, gives EXPIRED after the lifetime, is refused once the source is not current, and makes nothing);
+  - `prove-0196-media-worker` W13, with the shipped plan and mixer on the real ffmpeg, joined as the phone muxes:
+    - the presentation is sample-exact;
+    - the junction SNR is 27.7 dB against 26.9 dB elsewhere;
+    - the same cut encoded cold measures 7.6 dB and fails the criterion;
+  - a Kotlin JUnit case for the stated 5 120-sample delay (**11 / 11** in the CP-β.4 build, `36607282`);
+  - the contract pins.
+- **Local results:**
+  - API `replay-media` jest 96 / 96;
+  - mobile jest `replay-export` 29 / 29;
+  - the worker proof 21 / 22 (W13 PASS). W01 fails only because this worktree's compiled `main.js` cannot load the
+    `openai` module, which is not installed here; that is environmental.
+
+*CP-β.4 — what changed (local commits `36607282` and `fcaf51bd`, not pushed):*
+- **`modules/qandeel-replay-export/ios`**, a SwiftPM package (`Core/`, `Tests/`) and a pod (`Core/` + `Expo/`).
+  `expo-module.config.json` adds `apple`, and `native.ts` loads the module on iOS too.
+  - **The shared rules:** `AacPriming`, `ExportCapability`, `ExportWatch`, `ReplayExportFiles` and `AudioFetch` are the
+    Kotlin rules, case for case, with the same numbers and the same reasons (pinned against each other).
+  - **`Mp4`** reads a server part from its own sample tables. It yields every unit, the stated delay (the edit list's
+    `media_time`: refused when absent, never guessed) and the AudioSpecificConfig, and it accepts AAC-LC only;
+    anything else is refused. `Faststart` is Android's.
+  - **`ReplayVideoWriter`:**
+    - **video:** VideoToolbox H.264, hardware required and read back. Before iOS 17.4 the platform cannot say which
+      encoder is hardware, so there is none: fail-closed, as Android before API 29. Main@4.0, VBR at the ceiling's
+      average, the 10 s GOP, no reordering.
+    - **frames:** the RGBA frames are copied into three fixed slots and converted to BGRA on the writer's own queue
+      (`qrx-video`). B′0 encodes the same pixel buffer again.
+    - **audio:** the server's AAC units are copied into AVAssetWriter's passthrough track, each placed at its part's
+      start by the shared rules. Every part is muxed to its end and deleted once muxed.
+    - **safeguards:** a watchdog queue of its own (heat, STALL 15 s), a stop released off the caller, and only a
+      verified file kept (`framesOut == framesIn`), then faststarted. AVAssetWriter's own network optimisation is
+      off.
+  - **The Expo module** has the same functions and `onStop` event as Android. Its folder lives in Application
+    Support, excluded from backup and read back. It is swept at start, and the thermal notification is forwarded. A
+    discard cancels the fetch first and sweeps under its lock. Nothing is logged, and there is no gallery or share
+    (CP2-B).
+- **Unchanged and shared:** the frame plan, the worker renderer (its readback is RGBA_8888 premultiplied on both
+  platforms) and the export engine. They still have no platform branch (pinned).
+- **Tests (XCTest):**
+  - `ReplayExportRulesTests` mirrors `ReplayExportPartsTest.kt`, and adds the parser on two fixtures made with the
+    server's own ffmpeg flags (a 1 024 ms cut, delays 1 024 and 5 120; sha pinned).
+    They are kept as base64 text (`fcaf51bd`): the S8B-06 CP3 rule ships no audio file under the app, and the call
+    module set that precedent. The rule was kept as it is; the root suite caught the first, binary form.
+  - `ReplayVideoWriterTests` runs the writer end to end with the real VideoToolbox and AVAssetWriter:
+    - two parts muxed byte for byte at their starts (priming 6, tail 1, 96 units on one clock);
+    - Main@4.0, faststart, every frame out;
+    - a cancel, the heat and the refusals leave nothing.
+  - Only these tests lift the hardware requirement (a runner has none). The module never does (pinned).
+- **CI:**
+  - `s8b-07-replay-export-native-tests.yml` gains `swift-host` (`swift test`) and `swift-ios-simulator`
+    (`xcodebuild test`), the same shape as the call module's;
+  - Mobile CI's `build-ios` now compiles this pod;
+  - the iOS World gate classifies the module's Swift as RUN.
+- **PROPOSED for the PO** (iOS only, new):
+  - **the heat mapping:** ProcessInfo nominal / fair / serious / critical map to 0 / 1 / 3 / 4 on the shared scale, so
+    serious stops a running export, and an unknown state counts as the most severe;
+  - **the memory fact:** the process's own headroom, `os_proc_available_memory` (iOS has no low-memory flag to
+    read), against the same 512 MiB;
+  - **fail-closed below iOS 17.4.**
+
+*Verification (local, on `36607282` + `fcaf51bd`):*
+- The CP2-A.2 contract passes **12 / 12**: a new CP-β.4 test, and one declared re-anchor (the platforms are now
+  android + apple). Five in-place negatives were each caught, and each file was restored by hash: the module lifting
+  the hardware requirement, a log line, a file kept with frames missing, serious heat no longer stopping the export,
+  and a platform branch in the shared engine.
+- Root node tests **1 910 / 1 921 on `36607282`: the 11 failures were one S8B-06 CP3 test ("no audio file") and the ten forward-safety scenarios that mirror it, all caused by the binary fixtures; on `fcaf51bd` the S8B-06 CP3 and CP2-A.2 contracts pass 20 / 20 and forward-safety 35 / 35**.
+- Mobile jest `replay-export` **29 / 29**; mobile `tsc` is clean.
+- Kotlin JUnit **11 / 11**.
+- The full jest suite was not rerun (Q-direction).
+
+*NOT TESTED, stated plainly:*
+- **iOS, all of it: NOT TESTED.** This Windows host has no Swift toolchain, so no Swift in CP-β.4 has been compiled
+  or run. `swift test`, `xcodebuild test`, the app's iOS build and real simulator interaction are CP-γ's consolidated
+  CI and simulator verification. Every iOS parity, typography, memory, cancellation and encoding validation stays
+  mandatory there.
+- **An iPhone:** its hardware encoder, speed, memory, heat and audible sync are NOT TESTED until proven in an
+  authorized environment.
+- **The hosted `0206` audio integration** (`0206` is not hosted), **the server's own parts on a device**, **a dropped
+  trailing flush unit on a device** and **a lead-delay part on a device** (JUnit and XCTest cover the rules).
+
+*Open:* CP-γ: consolidated CI review, iOS build and simulator verification, and the remaining CP-γ scope; then CP2-B.
+
+*Unchanged:*
+- every release blocker (`QAN-BL-INTEL-07`, `QAN-BL-VOICE-10`, `QAN-BL-MOB-06`, `QAN-BL-PRIV-06`, `QAN-BL-VIS-02`),
+  privacy gate, deferred finding and previously approved exception;
 - COSMOS, CP2-A.1, INTEL-LIVE-01 and CALL-ATTR-01, none of them reopened.
 
 Nothing was pushed, merged, hosted or deployed.
