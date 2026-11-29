@@ -127,4 +127,13 @@ class ReplayExportPartsTest {
       try { Faststart.apply(noMoov, File(root, "b.ready")); fail("a file without moov was accepted") } catch (e: IllegalStateException) {}
     } finally { root.deleteRecursively() }
   }
+
+  @Test fun `the watchdog stops at SEVERE heat at any time, and on a stall only while frames are expected`() {
+    assertEquals("THERMAL", ExportWatch.verdict(3, 0, true))
+    assertEquals("THERMAL", ExportWatch.verdict(4, 0, false))
+    assertEquals(null, ExportWatch.verdict(2, ExportWatch.STALL_MS - 1, true))
+    assertEquals("STALL", ExportWatch.verdict(2, ExportWatch.STALL_MS, true))
+    assertEquals(null, ExportWatch.verdict(0, 10 * ExportWatch.STALL_MS, false))
+    assertTrue(ExportWatch.PERIOD_MS * 4 <= ExportWatch.STALL_MS)
+  }
 }

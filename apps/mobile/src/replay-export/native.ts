@@ -25,8 +25,16 @@ export interface ReplayExportFinish {
   readonly encoderDelay: number;
   readonly audioRate: number;
   readonly error: string | null;
+  /** The committed-to-be file's size (the faststarted MP4). */
   readonly bytes: number;
+  /** The encode's own `.partial` before faststart. */
+  readonly partialBytes: number;
+  /** The most the export held on storage at once: the `.partial` and its faststarted copy, both present while copied. */
+  readonly peakBytes: number;
 }
+
+/** Why the native watchdog stopped an export: heat at SEVERE, no progress (a stalled draw or encode), or the encoder. */
+export type ReplayExportStopReason = 'THERMAL' | 'STALL' | 'ENCODER';
 
 export interface ReplayExportNative {
   capability(width: number, height: number, durationMs: number): ReplayExportCapability;
@@ -37,13 +45,20 @@ export interface ReplayExportNative {
   /** PowerManager's thermal status now (0 NONE … 6 SHUTDOWN). */
   thermal(): number;
   begin(id: string, width: number, height: number, fps: number, bitrateCeiling: number, iframeSec: number, audioPath: string | null): { readonly encoder: string };
-  /** One frame: the renderer's GPU texture, at a strictly increasing presentation time (µs). */
-  frame(texture: number, ptsUs: number): void;
-  finish(): ReplayExportFinish;
+  /** Resolves when the encoder's bounded frame queue has a free slot (rejects once the export is stopped). */
+  ready(): Promise<void>;
+  /** One drawn frame: its RGBA pixels (copied at once), at a strictly increasing presentation time (µs). */
+  frameRgba(pixels: Uint8Array, ptsUs: number): void;
+  /** B′0: the last frame's pixels again, exactly, at a later presentation time (µs). */
+  repeat(ptsUs: number): void;
+  /** Ends the encode off the JS thread; the file is kept only when every frame put in came out. */
+  finish(): Promise<ReplayExportFinish>;
   /** The verified file becomes the export's unsaved MP4; returns its path. */
   commit(): string;
   /** Cancels (or discards a finished, uncommitted export) and deletes every file of it. */
   discard(): number;
+  /** The native watchdog's stop (heat or a stall), even while a draw or an encode never returns. */
+  addListener(event: 'onStop', listener: (event: { readonly reason: ReplayExportStopReason }) => void): { remove(): void };
 }
 
 export function loadReplayExportNative(): ReplayExportNative | null {

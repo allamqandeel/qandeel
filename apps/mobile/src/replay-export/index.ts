@@ -6,4 +6,6 @@ export {
   REPLAY_EXPORT_STOP_THERMAL, REPLAY_EXPORT_THERMAL_EVERY, REPLAY_EXPORT_VIDEO, startReplayVideoExport,
   type ReplayExportCancelCause, type ReplayExportOutcome, type ReplayExportPorts, type ReplayExportRenderer, type ReplayExportRequest, type ReplayExportRun,
 } from './export-engine';
-export { loadReplayExportNative, type ReplayExportCapability, type ReplayExportFinish, type ReplayExportNative } from './native';
+export { loadReplayExportNative, type ReplayExportCapability, type ReplayExportFinish, type ReplayExportNative, type ReplayExportStopReason } from './native';
+export { createReplayExecutorStore, createReplayWireEncoder, drawReplayWireFrame, replayLayerAlpha, type ReplayExecutorStore, type ReplayWireFrame } from './frame-executor';
+export { REPLAY_EXPORT_WORLD, createReplayWorkerRenderer } from './worker-renderer';

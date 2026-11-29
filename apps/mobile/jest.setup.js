@@ -233,6 +233,9 @@ jest.mock('@shopify/react-native-skia', () => {
     StrokeCap: { Butt: 0, Round: 1, Square: 2 },
     BlurStyle: { Normal: 0, Solid: 1, Outer: 2, Inner: 3 },
     TileMode: { Clamp: 0, Repeat: 1, Mirror: 2, Decal: 3 },
+    // S8B-07 CP2-A.2 CP-β.2: the export worker reads its frame back as RGBA_8888, premultiplied.
+    ColorType: { RGBA_8888: 4 },
+    AlphaType: { Unknown: 0, Opaque: 1, Premul: 2, Unpremul: 3 },
     vec: (x, y) => ({ x, y }),
   };
 });

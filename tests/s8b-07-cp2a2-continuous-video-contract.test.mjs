@@ -165,12 +165,29 @@ test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server
   assert.match(encoder, /AacPriming\.delayOf\(if \(f\.containsKey\(KEY_ENCODER_DELAY\)\) f\.getInteger\(KEY_ENCODER_DELAY\) else null, audioRate\)/u, 'the delay is read from the file');
   assert.match(read(`${EXPORT_KOTLIN}/AacPriming.kt`), /if \(stated == null\) throw IllegalStateException/u, 'never guessed');
   assert.doesNotMatch(encoder, /MediaCodec\.createEncoderByType\("audio|KEY_AAC_PROFILE/u, 'the audio is copied, never re-encoded');
-  assert.match(encoder, /val fine = ended && error == null && stopped && started && framesIn > 0 && framesOut == framesIn/u);
+  assert.match(encoder, /val fine = ended && error == null && muxed && started && framesIn > 0 && framesOut == framesIn/u);
+  // Q-5: the frames are uploaded and encoded on the encoder's OWN render thread, in a context shared with nothing.
+  assert.match(encoder, /private val glThread = HandlerThread\("qrx-gl"\)/u);
+  assert.match(encoder, /eglCreateContext\(dpy, cfgs\[0\], EGL14\.EGL_NO_CONTEXT,/u, 'its own EGL context');
+  assert.doesNotMatch(encoder, /eglGetCurrentContext|eglGetCurrentDisplay/u, 'never the calling thread\'s GL context');
+  assert.match(encoder, /slot\.clear\(\); slot\.put\(pixels\.toDirectBuffer\(\)\); slot\.flip\(\)/u, 'the pixels are copied at once into a fixed slot');
+  assert.match(encoder, /private val slots = ArrayBlockingQueue<ByteBuffer>\(SLOTS\)/u, 'a bounded queue');
+  assert.match(encoder, /if \(!gl\.post \{ try \{ if \(!closing\) draw\(ptsUs\) \}/u, 'B′0: a repeat draws the last frame again, never a new upload');
+  // Q-4: heat and a stall stop the export from a thread of its own, whatever the render thread or the codec is doing.
+  assert.match(encoder, /watch\.scheduleAtFixedRate\(\{ check\(\) \}, ExportWatch\.PERIOD_MS, ExportWatch\.PERIOD_MS, TimeUnit\.MILLISECONDS\)/u);
+  assert.match(encoder, /ExportWatch\.verdict\(status, \(System\.nanoTime\(\) - lastProgressNs\) \/ 1_000_000, expecting && stopped == null\)\?\.let \{ stop\(it\) \}/u);
+  assert.match(encoder, /Thread\(\{ release\(\); discardFiles\(\) \}, "qrx-stop"\)\.start\(\)/u, 'the codec is released off the caller');
+  const watchRule = read(`${EXPORT_KOTLIN}/ExportWatch.kt`);
+  assert.match(watchRule, /ExportCapability\.mustStop\(thermalStatus\) -> "THERMAL"/u);
+  assert.match(watchRule, /expectingFrames && sinceProgressMs >= STALL_MS -> "STALL"/u);
   assert.match(encoder, /Faststart\.apply\(partial, ready\)/u);
   const module = read(`${EXPORT_KOTLIN}/QandeelReplayExportModule.kt`);
   assert.match(module, /ctx\.noBackupFilesDir/u, 'app-private and never backed up');
   assert.match(module, /OnCreate \{ try \{ ReplayExportFiles\.sweep\(root\) \}/u, 'a crash leaves nothing: swept at app start');
   assert.match(module, /ReplayExportFiles\.inside\(root, it\)/u, 'it reads nothing outside its own folder');
+  assert.match(module, /power\(\)\.addThermalStatusListener\(heatExecutor, l\)/u, 'PowerManager\'s thermal listener');
+  assert.match(module, /Events\("onStop"\)/u);
+  assert.match(module, /AsyncFunction\("finish"\)/u, 'the end of stream and faststart never block the JS thread');
   for (const p of files(`${EXPORT_MODULE}/android/src/main`)) {
     const code = read(p);
     assert.doesNotMatch(code, /MediaStore|getExternalFilesDir|Environment\.getExternal|ACTION_SEND|Intent\(/u, `${p}: no gallery, shared storage or share (CP2-B)`);
@@ -188,9 +205,34 @@ test('CP-β.2: the engine yields to Live Voice, the heat and the server\'s re-ch
   assert.match(engine, /liveCall\.subscribe\(\(\) => \{ if \(liveCall\.isLive\(\)\) halt\('LIVE_CALL'\); \}\)/u, 'D-5: a call that begins stops it');
   assert.match(engine, /if \(!capability\.capable\) return \{ kind: 'REFUSED', reasons: capability\.reasons \};/u, 'D-7');
   assert.match(engine, /native\.thermal\(\) >= REPLAY_EXPORT_STOP_THERMAL\) halt\('THERMAL'\)/u);
-  assert.match(engine, /if \(frame\.reuse && texture !== null\) reused \+= 1;\n\s+else texture = renderer\.draw\(frame\);/u, 'B′0');
-  assert.match(engine, /const current = await ports\.revalidate\(\)\.catch\(\(\) => false\);/u, 'PRIV-02: re-checked before the commit');
+  assert.match(engine, /if \(frame\.reuse && drawn\) \{\n\s+if \(await until\(native\.ready\(\)\) === STOPPED\) return stopNow\(\);\n\s+native\.repeat\(ptsUs\);/u, 'B′0: the encoder repeats the last frame');
+  assert.match(engine, /const pixels = await until\(renderer\.draw\(frame\)\);/u);
+  assert.match(engine, /Promise\.race\(\[work, stopped\]\)/u, 'Q-4 / Q-5: a stop never waits on a draw, a slot or an encode');
+  assert.match(engine, /native\.addListener\('onStop', \(event\) => onStop\(event\.reason\)\)/u, 'the native watchdog stops it');
+  assert.match(engine, /const current = await until\(ports\.revalidate\(\)\.catch\(\(\) => false\)\);/u, 'PRIV-02: re-checked before the commit');
   assert.ok(engine.indexOf('ports.revalidate()') < engine.indexOf('native.commit()'));
-  assert.match(engine, /if \(begun && !committed\) \{ try \{ native\.discard\(\); \}/u, 'PRIV-03 / PRIV-05: nothing uncommitted is kept');
+  assert.match(engine, /if \(touched && !committed\) \{ try \{ native\.discard\(\); \}/u, 'PRIV-03 / PRIV-05: nothing uncommitted is kept');
+  // The server audio is fetched into the export folder only after its sweep (which would delete it), raced like the rest.
+  assert.match(engine, /const audioPath = await until\(ports\.audio\(native\.folder\(\)\)\.catch\(/u, 'the audio fetch is raced');
+  assert.ok(engine.indexOf('native.sweep();') < engine.indexOf('ports.audio(native.folder())'), 'the audio is fetched after the sweep');
+  assert.ok(engine.indexOf('ports.audio(native.folder())') < engine.indexOf('native.begin('), 'and before the encode begins');
+  assert.doesNotMatch(engine, /audioPath: string/u, 'no audio written before the sweep');
   assert.doesNotMatch(engine, /console\.|setTimeout|setInterval|Date\.now|performance\.now/u, 'no log, no timer, no wall clock');
+});
+
+test('CP-β.2 (Q-5): the frames are drawn off the UI and JS threads, from the one frame plan, with the in-app Replay\'s faces', () => {
+  const worker = read('apps/mobile/src/replay-export/worker-renderer.ts');
+  assert.match(worker, /createWorkletRuntime\(\{ name: 'qrx-render' \}\)/u, 'a worklet runtime of its own');
+  assert.doesNotMatch(worker, /scheduleOnUI|runOnUI|getUIRuntime|UIRuntimeId/u, 'never the UI runtime');
+  assert.match(worker, /runOnRuntimeAsync\(runtime, drawOnWorker, wire, w\.scale, pw, ph\)/u);
+  assert.match(worker, /drawReplayWireFrame\(Skia, canvas, state\.store, frame, scale\);\n\s+state\.surface\.flush\(\);\n\s+const pixels = canvas\.readPixels/u, 'drawn and read back on the worker');
+  // Typography: the scene the in-app Replay draws, so the same faces — or the live weights in both, the fallback.
+  assert.match(worker, /replayFramePlan\(scene, images, frame\.t, w\.width, w\.height, true, frame\.driftMs, cache\)/u);
+  assert.doesNotMatch(worker, /faces:|typography:|settledReplayLabelFaces|useReplayLabelFaces/u, 'the export never picks faces of its own');
+  const frame = read('apps/mobile/src/replay-cosmos/frame.tsx');
+  assert.match(frame, /const plan = replayFramePlan\(scene, images, t, width, height, labels, driftMs\);/u, 'the app draws the same plan');
+  const executor = read('apps/mobile/src/replay-export/frame-executor.ts');
+  assert.match(executor, /import \{ REPLAY_PLATE_DRAWS, type ReplayFramePlan, type ReplayFrameImages \} from '\.\.\/replay-cosmos';/u);
+  assert.doesNotMatch(executor, /cameraAt|knowledgeAt|attentionAt|plateOffsetOf|layerAlphaAt|placeLabels/u, 'the executor computes nothing a frame shows');
+  assert.doesNotMatch(executor, /\.layout\(/u, 'no paragraph is laid out again off the JS thread');
 });

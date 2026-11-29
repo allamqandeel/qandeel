@@ -31,7 +31,7 @@ import type { NasijCamera } from '../cosmos/core/camera';
 import { rungScale } from '../cosmos/core/stage';
 import { Lens, PlateFill, RungDraws, VOID } from '../cosmos/skia/parts';
 import { placeLabels, type PlacedLabel } from '../cosmos/skia/CosmosCanvas';
-import type { PreparedStage } from '../cosmos/skia/prepare';
+import type { PreparedRung, PreparedStage } from '../cosmos/skia/prepare';
 import { depthOfLs, layerAlphaAt, plateMotions, plateOffsetOf, unheldMaskOf } from '../cosmos/skia/worklets';
 import type { ReplayAttentionPayload, ReplayAttentionTimeline } from './attention-lane';
 import { cameraAt, type ReplayCameraPlan } from './camera-plan';
@@ -144,7 +144,7 @@ function cachedPass(stage: ReplayMomentStage, anchor: NasijCamera, width: number
   return pass;
 }
 
-const paragraphs = new Map<string, SkParagraph>();
+const paragraphs: ReplayParagraphCache = new Map();
 const providers = new WeakMap<object, number>();
 let providerSerial = 0;
 const serialOf = (x: object | null): number => {
@@ -162,11 +162,11 @@ export function liftTowardWhite(color: string, k: number): Float32Array {
   return Float32Array.of(c[0] + (1 - c[0]) * k, c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k, c[3]);
 }
 
-function paragraphOf(label: PlacedLabel, scene: ReplayCosmosScene): SkParagraph {
+function paragraphOf(label: PlacedLabel, scene: ReplayCosmosScene, cache: ReplayParagraphCache): SkParagraph {
   const fonts = scene.typography === 'ESTEDAD_REGULAR_MEDIUM' ? scene.fonts : null;
   const faces = facesOf(scene);
   const key = `${scene.typography}|${serialOf(fonts)}|${serialOf(faces)}|${label.text}|${label.size}|${label.color}|${label.major}|${scene.fontScale}`;
-  let p = paragraphs.get(key);
+  let p = cache.get(key);
   if (p === undefined) {
     const rtl = ARABIC.test(label.text);
     const style = { textAlign: TextAlign.Center, textDirection: rtl ? TextDirection.RTL : TextDirection.LTR, maxLines: 1, ellipsis: '…' };
@@ -199,7 +199,7 @@ function paragraphOf(label: PlacedLabel, scene: ReplayCosmosScene): SkParagraph 
     }
     p = builder.build();
     p.layout(LABEL_WIDTH * u);
-    paragraphs.set(key, p);
+    cache.set(key, p);
   }
   return p;
 }
@@ -212,13 +212,57 @@ function layerPaint(alpha: number): SkPaint {
   return paint;
 }
 
-function labelElements(key: string, scene: ReplayCosmosScene, stage: ReplayMomentStage, camera: NasijCamera, anchor: NasijCamera, width: number, height: number, alpha: number): ReactElement[] {
+// ── the frame plan ────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** One atmosphere plate's shader placement (the production `plateOffsetOf` at the frame's camera and drift clock). */
+export interface ReplayPlatePlan { readonly x: number; readonly y: number; readonly k: number }
+/** CosmosCanvas's own three plate draws: DEEP opaque, GAS added at 0.9, the VEIL added in front. */
+export const REPLAY_PLATE_DRAWS = { deep: { additive: false, alpha: 1 }, gas: { additive: true, alpha: 0.9 }, veil: { additive: true, alpha: 1 } } as const;
+export interface ReplayRungPlan { readonly key: string; readonly layer: PreparedRung; readonly opacity: number }
+export interface ReplayLabelPlan { readonly id: string; readonly paragraph: SkParagraph; readonly left: number; readonly top: number }
+/** One rung's labels: the live LabelLayer's transform about the view's centre, under one layer opacity. */
+export interface ReplayLabelLayerPlan { readonly key: string; readonly tx: number; readonly ty: number; readonly sc: number; readonly opacity: number; readonly labels: readonly ReplayLabelPlan[] }
+
+/**
+ * Everything frame t draws, as numbers and the scene's prepared parts, in draw order — the ONE description of the
+ * frame. `replayCosmosFrame` turns it into the production parts' element tree (the app); the export's executor
+ * (`../replay-export`) turns the same plan into the same draws off the UI and JS threads, and is held to raw-frame
+ * parity with the element tree. Nothing here draws.
+ */
+export interface ReplayFramePlan {
+  readonly facts: ReplayFrameFacts;
+  readonly width: number;
+  readonly height: number;
+  readonly deep: ReplayPlatePlan;
+  readonly gas: ReplayPlatePlan;
+  readonly veil: ReplayPlatePlan;
+  /** The one camera matrix every rung is drawn under. */
+  readonly matrix: readonly number[];
+  /** One point in world units (1 / scale): the horizon's hairline. */
+  readonly hair: number;
+  /** The previous stage's rungs (while a reveal mixes), then the current stage's. */
+  readonly rungs: readonly ReplayRungPlan[];
+  /** The previous stage's labels, then the current stage's (none when drawn without labels). */
+  readonly labels: readonly ReplayLabelLayerPlan[];
+  /** K1V's device-pixel unit: a paragraph is laid out at `LABEL_WIDTH · unit` and drawn at 1 / unit (1: the points). */
+  readonly unit: number;
+}
+
+/** A frame's paragraphs, by their typography and text. The export keeps its own, so no thread shares the app's. */
+export type ReplayParagraphCache = Map<string, SkParagraph>;
+export const createReplayParagraphCache = (): ReplayParagraphCache => new Map();
+export function disposeReplayParagraphCache(cache: ReplayParagraphCache): void {
+  for (const p of cache.values()) p.dispose();
+  cache.clear();
+}
+export const REPLAY_LABEL_WIDTH = LABEL_WIDTH;
+
+function labelPlansOf(key: string, scene: ReplayCosmosScene, stage: ReplayMomentStage, camera: NasijCamera, anchor: NasijCamera, width: number, height: number, alpha: number, cache: ReplayParagraphCache): ReplayLabelLayerPlan[] {
   if (alpha <= 0) return [];
   const pass = cachedPass(stage, anchor, width, height, scene.fontScale, scene.rtl);
   const s = camera.scale; const depth = depthOfLs(Math.log(s)); const unheld = unheldMaskOf(stage.held);
   const focusX = width / 2; const focusY = height / 2;
-  const unit = facesOf(scene)?.unit ?? 1;
-  const out: ReactElement[] = [];
+  const out: ReplayLabelLayerPlan[] = [];
   for (const layout of pass.layouts) {
     const opacity = layerAlphaAt(depth, RUNGS, unheld, layout.rung) * alpha;
     if (opacity <= 0.001) continue;
@@ -226,38 +270,23 @@ function labelElements(key: string, scene: ReplayCosmosScene, stage: ReplayMomen
     const sc = s / layout.scale;
     const tx = focusX + (pass.anchor.cx - camera.cx) * s - width / 2;
     const ty = focusY + (pass.anchor.cy - camera.cy) * s + (height / 2 - focusY) * sc - height / 2;
-    out.push(
-      <Group key={`${key}:${layout.rung}`} transform={[{ translateX: width / 2 + tx }, { translateY: height / 2 + ty }, { scale: sc }, { translateX: -width / 2 }, { translateY: -height / 2 }]}
-        layer={opacity < 0.999 ? layerPaint(opacity) : undefined}>
-        {layout.labels.map((label) => (unit === 1
-          ? <Paragraph key={label.id} paragraph={paragraphOf(label, scene)} x={label.left} y={label.top} width={LABEL_WIDTH} />
-          : (
-            <Group key={label.id} transform={[{ translateX: label.left }, { translateY: label.top }, { scale: 1 / unit }]}>
-              <Paragraph paragraph={paragraphOf(label, scene)} x={0} y={0} width={LABEL_WIDTH * unit} />
-            </Group>
-          )))}
-      </Group>,
-    );
+    out.push({ key: `${key}:${layout.rung}`, tx, ty, sc, opacity, labels: layout.labels.map((label) => ({ id: label.id, paragraph: paragraphOf(label, scene, cache), left: label.left, top: label.top })) });
   }
   return out;
 }
 
-// ── the frame ─────────────────────────────────────────────────────────────────────────────────────────────────────
-
-function rungsOf(key: string, frame: ReplayFrameStage, depth: number, alpha: number, atlas: SkImage, hair: number): ReactElement[] {
+function rungPlansOf(key: string, frame: ReplayFrameStage, depth: number, alpha: number): ReplayRungPlan[] {
   const unheld = unheldMaskOf(frame.stage.held);
-  return frame.prepared.rungs.map((layer) => (
-    <RungDraws key={`${key}:${layer.rung}`} layer={layer} atlas={atlas} mode="FULL" opacity={layerAlphaAt(depth, RUNGS, unheld, layer.rung) * alpha} hair={hair} />
-  ));
+  return frame.prepared.rungs.map((layer) => ({ key: `${key}:${layer.rung}`, layer, opacity: layerAlphaAt(depth, RUNGS, unheld, layer.rung) * alpha }));
 }
 
 /**
- * The element tree of frame t, in points, for a `width` × `height` world. `labels: false` draws the world alone (the
- * proof's label-free comparisons). The same call renders in the app's `<Canvas>` and in the export's offscreen root.
- * `driftMs` is the atmosphere's drift clock: presentation time itself in the app; in the export, the frozen-hold clock
- * of `export-schedule.ts`, which never runs ahead of presentation time.
+ * The plan of frame t, in points, for a `width` × `height` world. `labels: false` plans the world alone. `driftMs` is
+ * the atmosphere's drift clock: presentation time itself in the app; in the export, the frozen-hold clock of
+ * `export-schedule.ts`, which never runs ahead of presentation time. `cache` holds the paragraphs (the app's own by
+ * default; the export passes its own).
  */
-export function replayCosmosFrame(scene: ReplayCosmosScene, images: ReplayFrameImages | null, t: number, width: number, height: number, labels = true, driftMs = t): ReactElement {
+export function replayFramePlan(scene: ReplayCosmosScene, images: ReplayFrameImages, t: number, width: number, height: number, labels = true, driftMs = t, cache: ReplayParagraphCache = paragraphs): ReplayFramePlan {
   const facts = replayFrameFacts(scene, t);
   const { camera, anchor } = facts;
   const base = facts.knowledge === null ? scene.empty : scene.stages.get(facts.knowledge) ?? scene.empty;
@@ -268,35 +297,69 @@ export function replayCosmosFrame(scene: ReplayCosmosScene, images: ReplayFrameI
   const marked = (stage: ReplayFrameStage): ReplayFrameStage => (lane === undefined || state === null || state.size === 0 ? stage : lane.stageOf(stage, state));
   const cur = marked(base);
   const prev = before === null ? null : marked(before);
-  if (images === null) return <Fill color={VOID} />;
   const motions = plateMotions(RUNGS);
   const clock = driftMs / 1000; // the atmosphere's drift clock, in seconds — presentation time, never the wall clock
   const ls = Math.log(camera.scale);
   const depth = depthOfLs(ls);
   const focusX = width / 2; const focusY = height / 2;
-  const plate = (image: SkImage, m: (typeof motions)['deep']) => {
+  const plate = (image: SkImage, m: (typeof motions)['deep']): ReplayPlatePlan => {
     const o = plateOffsetOf(camera.cx, camera.cy, ls, focusX, focusY, clock, m.zExp, m.pan, m.driftX, m.driftY, image.width());
-    return [{ translateX: o.x }, { translateY: o.y }, { scale: o.k }] as const;
+    return { x: o.x, y: o.y, k: o.k };
   };
   const s = camera.scale;
-  const matrix = [s, 0, focusX - camera.cx * s, 0, s, focusY - camera.cy * s, 0, 0, 1];
-  const hair = 1 / s;
+  return {
+    facts, width, height,
+    deep: plate(images.deep, motions.deep), gas: plate(images.gas, motions.gas), veil: plate(images.veil, motions.veil),
+    matrix: [s, 0, focusX - camera.cx * s, 0, s, focusY - camera.cy * s, 0, 0, 1],
+    hair: 1 / s,
+    rungs: [...(prev === null ? [] : rungPlansOf('prev', prev, depth, 1 - facts.mix)), ...rungPlansOf('cur', cur, depth, facts.mix)],
+    labels: !labels ? [] : [
+      ...(prev === null ? [] : labelPlansOf('prev', scene, prev.stage, camera, anchor, width, height, 1 - facts.mix, cache)),
+      ...labelPlansOf('cur', scene, cur.stage, camera, anchor, width, height, facts.mix, cache),
+    ],
+    unit: facesOf(scene)?.unit ?? 1,
+  };
+}
+
+// ── the frame ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const plateTransform = (p: ReplayPlatePlan) => [{ translateX: p.x }, { translateY: p.y }, { scale: p.k }];
+
+function labelElements(plan: ReplayFramePlan): ReactElement[] {
+  const unit = plan.unit;
+  return plan.labels.map((layer) => (
+    <Group key={layer.key} transform={[{ translateX: plan.width / 2 + layer.tx }, { translateY: plan.height / 2 + layer.ty }, { scale: layer.sc }, { translateX: -plan.width / 2 }, { translateY: -plan.height / 2 }]}
+      layer={layer.opacity < 0.999 ? layerPaint(layer.opacity) : undefined}>
+      {layer.labels.map((label) => (unit === 1
+        ? <Paragraph key={label.id} paragraph={label.paragraph} x={label.left} y={label.top} width={LABEL_WIDTH} />
+        : (
+          <Group key={label.id} transform={[{ translateX: label.left }, { translateY: label.top }, { scale: 1 / unit }]}>
+            <Paragraph paragraph={label.paragraph} x={0} y={0} width={LABEL_WIDTH * unit} />
+          </Group>
+        )))}
+    </Group>
+  ));
+}
+
+/**
+ * The element tree of frame t, in points, for a `width` × `height` world: its plan (`replayFramePlan`) drawn by the
+ * production parts. `labels: false` draws the world alone (the proof's label-free comparisons). The same call renders
+ * in the app's `<Canvas>` and in the proofs' offscreen roots. `driftMs`: see the plan.
+ */
+export function replayCosmosFrame(scene: ReplayCosmosScene, images: ReplayFrameImages | null, t: number, width: number, height: number, labels = true, driftMs = t): ReactElement {
+  if (images === null) return <Fill color={VOID} />;
+  const plan = replayFramePlan(scene, images, t, width, height, labels, driftMs);
+  const d = REPLAY_PLATE_DRAWS;
   return (
     <Group>
-      <PlateFill image={images.deep} transform={[...plate(images.deep, motions.deep)]} additive={false} alpha={1} />
-      <PlateFill image={images.gas} transform={[...plate(images.gas, motions.gas)]} additive alpha={0.9} />
-      <Group matrix={matrix}>
-        {prev === null ? null : rungsOf('prev', prev, depth, 1 - facts.mix, images.atlas, hair)}
-        {rungsOf('cur', cur, depth, facts.mix, images.atlas, hair)}
+      <PlateFill image={images.deep} transform={plateTransform(plan.deep)} additive={d.deep.additive} alpha={d.deep.alpha} />
+      <PlateFill image={images.gas} transform={plateTransform(plan.gas)} additive={d.gas.additive} alpha={d.gas.alpha} />
+      <Group matrix={[...plan.matrix]}>
+        {plan.rungs.map((r) => <RungDraws key={r.key} layer={r.layer} atlas={images.atlas} mode="FULL" opacity={r.opacity} hair={plan.hair} />)}
       </Group>
-      <PlateFill image={images.veil} transform={[...plate(images.veil, motions.veil)]} additive alpha={1} />
+      <PlateFill image={images.veil} transform={plateTransform(plan.veil)} additive={d.veil.additive} alpha={d.veil.alpha} />
       <Lens width={width} height={height} />
-      {!labels ? null : (
-        <Group>
-          {prev === null ? null : labelElements('prev', scene, prev.stage, camera, anchor, width, height, 1 - facts.mix)}
-          {labelElements('cur', scene, cur.stage, camera, anchor, width, height, facts.mix)}
-        </Group>
-      )}
+      {!labels ? null : <Group>{labelElements(plan)}</Group>}
     </Group>
   );
 }

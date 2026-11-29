@@ -6,26 +6,37 @@ import android.media.MediaCodecInfo
 import android.os.Build
 import android.os.PowerManager
 import android.os.StatFs
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.typedarray.Uint8Array
 import java.io.File
+import java.util.concurrent.Executors
 
 /**
- * S8B-07 CP2-A.2 CP-β.2 — the Replay video export's native half (Android). The JS export engine drives it frame by frame
- * on the thread whose GPU context renders the frames; this module never decides what is drawn, never reads anything
- * outside its own app-private folder, and never makes a file the user keeps (CP2-B owns any save or share).
+ * S8B-07 CP2-A.2 CP-β.2 — the Replay video export's native half (Android). The JS export engine hands it each frame's
+ * pixels (drawn by the export's worklet runtime); its encoder's own render thread uploads and encodes them. This module
+ * never decides what is drawn, never reads anything outside its own app-private folder, and never makes a file the
+ * user keeps (CP2-B owns any save or share).
  *
- * At its creation (app start) the export folder is swept: an export a crash or a kill interrupted leaves nothing.
+ * At its creation (app start) the export folder is swept: an export a crash or a kill interrupted leaves nothing. While
+ * an export runs, PowerManager's thermal listener and the encoder's watchdog can stop it on their own (`onStop`).
  */
 class QandeelReplayExportModule : Module() {
   private val ctx: Context get() = appContext.reactContext ?: throw IllegalStateException("no context")
   private val root: File get() = ctx.noBackupFilesDir
-  private var encoder: ReplayVideoEncoder? = null
+  @Volatile private var encoder: ReplayVideoEncoder? = null
+  private var heatListener: Any? = null
+  private val heatExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "qrx-heat").apply { isDaemon = true } }
 
   override fun definition() = ModuleDefinition {
     Name("QandeelReplayExport")
 
+    Events("onStop")
+
     OnCreate { try { ReplayExportFiles.sweep(root) } catch (e: Exception) {} }
+
+    OnDestroy { encoder?.cancel(); encoder = null; unlistenHeat() }
 
     /** D-7: whether this phone can export a Replay of `durationMs` now, and every reason it cannot. */
     Function("capability") { width: Int, height: Int, durationMs: Double ->
@@ -58,18 +69,37 @@ class QandeelReplayExportModule : Module() {
     Function("begin") { id: String, width: Int, height: Int, fps: Int, bitrateCeiling: Int, iframeSec: Double, audioPath: String? ->
       if (encoder != null) throw IllegalStateException("an export is already running")
       val audio = audioPath?.let { ReplayExportFiles.inside(root, it) }
-      val e = ReplayVideoEncoder(ReplayExportFiles.output(root, id), ReplayVideoEncoder.Options(width, height, fps, bitrateCeiling, iframeSec.toFloat(), audio))
+      val e = ReplayVideoEncoder(
+        ReplayExportFiles.output(root, id), ReplayVideoEncoder.Options(width, height, fps, bitrateCeiling, iframeSec.toFloat(), audio),
+        thermal = { thermalStatus() },
+        onStop = { reason -> sendEvent("onStop", mapOf("reason" to reason)) },
+      )
       encoder = e
+      listenHeat(e)
       mapOf("encoder" to e.encoderName)
     }
 
-    Function("frame") { texId: Int, ptsUs: Double ->
-      val e = encoder ?: throw IllegalStateException("no export is running")
-      try { e.frame(texId, ptsUs.toLong()) } catch (x: Exception) { encoder = null; e.abort(); throw x }
+    /** Resolves once the encoder's bounded frame queue has a free slot; rejects once the export is stopped. */
+    AsyncFunction("ready") { promise: Promise ->
+      val e = encoder
+      if (e == null) promise.reject("ERR_REPLAY_EXPORT", "no export is running", null)
+      else e.whenFree { stopped -> if (stopped == null) promise.resolve(null) else promise.reject("ERR_REPLAY_EXPORT_STOPPED", stopped, null) }
     }
 
-    Function("finish") {
+    Function("frameRgba") { pixels: Uint8Array, ptsUs: Double ->
       val e = encoder ?: throw IllegalStateException("no export is running")
+      try { e.frameRgba(pixels, ptsUs.toLong()) } catch (x: Exception) { encoder = null; unlistenHeat(); e.cancel(); throw x }
+    }
+
+    Function("repeat") { ptsUs: Double ->
+      val e = encoder ?: throw IllegalStateException("no export is running")
+      try { e.repeat(ptsUs.toLong()) } catch (x: Exception) { encoder = null; unlistenHeat(); e.cancel(); throw x }
+    }
+
+    /** Ends the encode off the JS thread (the end of stream, the last audio, faststart). */
+    AsyncFunction("finish") {
+      val e = encoder ?: throw IllegalStateException("no export is running")
+      unlistenHeat()
       val result = e.finish()
       if (result["ok"] != true) { encoder = null; e.discardFiles() }
       result
@@ -81,15 +111,30 @@ class QandeelReplayExportModule : Module() {
       try { e.commit().path } catch (x: Exception) { e.discardFiles(); throw x }
     }
 
-    /** Cancels the running export (or discards a finished, uncommitted one) and deletes all of its files. */
+    /** Cancels the running export (or discards a finished, uncommitted one) and deletes all of its files, at once. */
     Function("discard") {
       val e = encoder
       encoder = null
-      e?.abort()
+      unlistenHeat()
+      e?.cancel()
       ReplayExportFiles.sweep(root)
     }
   }
 
-  private fun thermalStatus(): Int =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus else 0
+  private fun power(): PowerManager = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+
+  private fun thermalStatus(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) power().currentThermalStatus else 0
+
+  private fun listenHeat(e: ReplayVideoEncoder) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+    val l = PowerManager.OnThermalStatusChangedListener { status -> e.heat(status) }
+    power().addThermalStatusListener(heatExecutor, l)
+    heatListener = l
+  }
+
+  private fun unlistenHeat() {
+    val l = heatListener ?: return
+    heatListener = null
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) try { power().removeThermalStatusListener(l as PowerManager.OnThermalStatusChangedListener) } catch (e: Exception) {}
+  }
 }
