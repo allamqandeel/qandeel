@@ -42,7 +42,9 @@ const M0207 = '0207_s8b_07_replay_distribution_delivery_v1.sql';
 const POOL = 'qandeel_replay_media';
 const GATE = 'REPLAY_AUDIO_DISTRIBUTION';
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
-const { q, rows, asRole } = rt;
+const { asRole } = rt;
+const q = (sql, values) => { progress.step = sql.slice(0, 120).replace(/s+/gu, ' '); return rt.q(sql, values); };
+const rows = (sql, values) => { progress.step = sql.slice(0, 120).replace(/s+/gu, ' '); return rt.rows(sql, values); };
 const owner = () => asRole('postgres');
 
 const RELATIONS = Object.freeze(['voice_private.export_audio_fingerprints', 'voice_private.distribution_delivery_evidence',
@@ -74,6 +76,9 @@ const NO_KEY = /storage_key|object_key|url|path|bucket|recording_id|transcript|c
 const DIGEST = (c) => `sha256:${c.repeat(64)}`;
 const num = (v) => (v === null || v === undefined ? v : Number(v));
 const HOUR = 3_600_000;
+/** The scenario and the last step under way, for the watchdog's report (a verifier never hangs silently). */
+const progress = { scenario: 'catalogue', step: '' };
+const step = (label) => { progress.step = label; };
 
 async function rejected(operation, codes, message = null) {
   await q('SAVEPOINT rj');
@@ -441,6 +446,8 @@ async function verifyBehaviour(report) {
   await owner();
   const [{ n: before }] = await rows(LEFT);
   const scenario = async (name, body) => {
+    progress.scenario = name;
+    progress.step = '';
     await owner();
     await q('BEGIN');
     try {
@@ -772,6 +779,7 @@ async function simulateSeams() {
 }
 
 async function d07() {
+  step('d07 fixture');
   const r = await noteReplay();
   await gate(true);
   await simulateSeams();
@@ -789,8 +797,10 @@ async function d07() {
     assert.ok(p, `I-06C prepared the ${destination} package`);
     return pkg;
   };
+  step('d07 prepare DOWNLOAD');
   const download = await prep('DOWNLOAD');
   const pub = { experience, manifest: randomUUID(), version: randomUUID(), item: randomUUID() };
+  step('d07 prepare PUBLISH');
   const publish = await prep('PUBLISH_TO_PUBLIC_WORLD', pub);
   await owner();
   const [descriptor] = await rows('SELECT * FROM public.replay_distribution_export_descriptors WHERE distribution_package_version_id = $1', [publish]);
@@ -815,6 +825,7 @@ async function d07() {
   const viewer = await human();
   assert.deepEqual(await tm('SELECT * FROM public.server_resolve_public_media_v1($1, $2)', [ref, viewer]), [], 'AC-15: nothing is served before the publication');
   await rt.actAs(r.user);
+  step('d07 authorize PUBLISH');
   const [published] = await rows('SELECT * FROM public.authorize_replay_distribution_v1($1, $2, $3)', [randomUUID(), publish, randomUUID()]);
   assert.equal(published.distribution_state, 'PUBLIC_PUBLICATION_COMMITTED');
   await owner();
@@ -887,6 +898,12 @@ async function d07() {
 }
 
 runVerifier('0207', async (setStage) => {
+  // The watchdog: a scenario still running after 5 minutes is reported with its last step, and the run fails.
+  setTimeout(() => {
+    process.stdout.write(`0207 WATCHDOG: no end after 300 s in "${progress.scenario}", last step "${progress.step}"
+`);
+    process.exit(2);
+  }, 300_000).unref();
   await rt.client.connect();
   await q("SET lock_timeout = '10s'");
   await q("SET statement_timeout = '120s'");
