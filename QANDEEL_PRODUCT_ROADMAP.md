@@ -2,6 +2,8 @@
 
 > **2026-11-30, later (status only; authorizes no implementation):** within CP2-B, the Product Owner's R2 decisions and G-1 (the creator's own path: «إنشاء فيديو» in the Replay Player) are implemented on Draft PR #420, not merged ([S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.13). CP2-B still needs the one HONOR session and the focused iOS simulator proof. G-2 (`QAN-BL-REPLAY-PUB-01`) comes before S8B-07 closes. The sequence after CP2-B is unchanged.
 >
+> **2026-11-30, latest (status only; authorizes no implementation):** S8B-07 CP2-B's product acceptance is not met (no topic names in the video; a Replay with QANDEEL's replies cannot be exported). The Product Owner approved D-1 … D-6 and Q-1 … Q-5. The corrective slice `REPLAY-DIST-01` is **CONTRACT AND PLAN ONLY, for PO review** (candidate amendment; [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.20 – §23.21). The Stage 9 continuity obligations and closure gate are recorded in §5.1 below and in `QAN-BL-REPLAY-S9-01`. Smart topic naming is added to `INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`). Nothing is implemented, pushed or merged, and Stage 9 is not started.
+
 > **2026-11-30 (status only; authorizes no implementation):** in the RETURN TO REPLAY sequence, **CP2-A.2 is CLOSED / MERGED** (PR #419 → `06c6398b`). **CP2-B is IMPLEMENTED / READY FOR PO REVIEW** on Draft PR #420, not merged and not closed ([S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23); its HONOR evidence is NOT TESTED. Next in the sequence: **INTEL-SEMANTIC-REVIEW-01** (`QAN-BL-INTEL-07`), still a mandatory release blocker with `QAN-BL-VOICE-10`. CP3 (Shared Voice Notes) stays S8B-07's and is not started. Publishing in PUBLIC WORLD has no product caller yet (`QAN-BL-REPLAY-PUB-01`, pre-production).
 
 > **PO SEQUENCING — RETURN TO REPLAY (2026-11-27; status only; authorizes no implementation):** the Product Owner's directive "RETURN TO REPLAY / SEMANTIC RELEASE BLOCKER" ([INTEL-LIVE-01 record](docs/e2e/QANDEEL_INTEL_LIVE_01_IN_SPEECH_UNDERSTANDING_RECORD_v1.md) §12.11).
@@ -459,6 +461,50 @@ The final roadmap layer is release readiness, including the scopes already owned
 - performance and heavy-history stress validation;
 - final launch-capability matrix and fail-closed verification.
 Architecture/design freeze never equals public-launch readiness.
+
+### 5.1 Stage 9 — Replay integration obligations and the no-regression closure gate (Product Owner, 2026-11-30)
+
+The Product Owner's "MANDATORY STAGE 9 CONTINUITY AND NON-REGRESSION ADDENDUM" makes the following part of Stage 9's
+formal scope, acceptance criteria and closure. It is recorded in full, with every obligation's identifier, owner, status,
+dependencies, acceptance criterion and blocking effect, in
+[`QAN-BL-REPLAY-S9-01`](docs/qandeel-canonical-backlog-v1.md). This roadmap section links that item and does not
+authorize, schedule or start any of it.
+
+- **Scope (A-1 … A-10):**
+  - Public World publishing completed for every source (Public topics, "Publish from QANDEEL", Replay videos);
+  - CW2-08's Public gates completed (Safety, moderation, entitlement, availability, launch) per the approved decisions;
+  - full integration with Replay without rebuilding its approved functions;
+  - publishing, viewing from another account, withdrawal, cleanup and permissions;
+  - project-wide account erasure, including all Replay, distribution and publication data;
+  - every user right approved in `REPLAY-DIST-01` preserved;
+  - no Replay-specific restriction, added approval or hidden content without a new Product Owner decision;
+  - Replay media, upload and distribution resources isolated from live calls;
+  - live-call priority, with no effect on QANDEEL's speed or call quality;
+  - integrated Stage 9 ↔ Replay regression tests.
+- **Closure gate (B):** Stage 9 is not complete until it is proven that nothing regressed in any of these Replay
+  functions:
+  - original voices, visual analysis and historical topic names;
+  - video quality and sync;
+  - save, share and publish;
+  - viewing a published video and withdrawal;
+  - account erasure;
+  - privacy and permissions;
+  - live-call priority.
+
+  A regression blocks closure until it is fixed or the Product Owner decides explicitly.
+- **Production release gates kept (D), owners unchanged:**
+  - `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`, now including smart topic naming);
+  - HONOR-CORR-01 (suspended);
+  - `QAN-BL-MOB-06`, `QAN-BL-VIS-02`, `QAN-BL-CI-04` / `QAN-BL-CI-06`, `QAN-BL-REPLAY-LIM-01`;
+  - `QAN-BL-REPLAY-PUB-01` / G-2;
+  - `QAN-BL-PRIV-06` / `AUTH-SUBJ-01`, `QAN-BL-ACCT-01` / `QAN-BL-ACCT-03`, `QAN-BL-PROD-11` / `QAN-BL-PROD-12`;
+  - full physical iOS validation;
+  - real concurrent-call priority evidence;
+  - the response-latency targets (`QAN-BL-VOICE-07` / GCR-01-A);
+  - QANDEEL REAL EXPERIENCE 01, which has no repository identifier yet (see the item).
+- **Stage 9's earlier Replay entry is kept:** (5) above, Replay in the unified Credit balance. Whether it stands beside
+  D-3 ("no new commercial conditions or usage limits") and A-7 is put to the Product Owner (S8B-07 record §23.21, N-4). It
+  is not reinterpreted here.
 ---
 ## 6. Immediate next step
 P1, P2, P3 and P4 are `CLOSED / FROZEN` as Product / design contracts. P4 is merged through PR #280 at

@@ -4951,3 +4951,125 @@ choice made.
 - the HONOR affected cases only, with the gates opened by the operator functions alone.
 
 Engines, COSMOS, the Video Writer, the sanitizer and the CP2-B delivery path are unchanged. Nothing is implemented.
+
+### 23.21 Q-1 … Q-5, the Stage 9 continuity addendum, and the final `REPLAY-DIST-01` candidate (2026-11-30; CONTRACT AND PLAN ONLY)
+
+**The Product Owner's resolutions ("FINAL PO RESOLUTIONS Q-1 THROUGH Q-5", all explicit, added to D-1 … D-6 and D-1b):**
+- **Q-1, historical topic names.** Replay's responsibility is separated from QANDEEL's intelligence.
+  - Renaming (`0198`) is kept and not rebuilt.
+  - Replay shows the name actually known and shown at the historical moment: the user's alias or the grounding wording.
+  - No current name is projected backwards, and no alias is shown before it was known. A topic with no known name is
+    unnamed.
+  - The player and the video match, and nothing is invented or improved after the fact.
+  - The timing is bound by the smallest engineering change, and old data without temporal evidence is explained.
+  - Smart, meaningful naming is added explicitly to `INTEL-SEMANTIC-REVIEW-01` (CRITICAL, a mandatory production
+    release blocker), and the name mechanism must accept it without a Replay rebuild. No N4 in CP2-B.
+- **Q-2, S-1 modified.** Save and share of one's own Personal conversation need no further content-safety evaluation:
+  - no new runtime, model cost, acknowledgement or human approval;
+  - a policy decision, recorded in the contract and in `clearance_basis` with its correct meaning;
+  - no claim of a prior Safety evaluation unless it is proven to exist.
+  
+  Publishing follows the shared Public rules. Ownership, isolation, authorization, privacy and file security are kept.
+- **Q-3, complete Replay-side readiness now; production integration in Stage 9.**
+  - Ready now: upload, publish and the Public link; access and viewing rights; withdrawal and cleanup; one file for every
+    destination.
+  - Constraints: the shared Public path only, with no separate Replay publishing system and no uncontrolled exception;
+    production publishing is not opened.
+  - A design for proving the integrated path locally, with real authorization and no function-body replacement, no
+    fabricated approvals and no gate bypass. If a part of the Public system is needed for that proof, it is to be named
+    precisely, sized, and put up for review first.
+  - Stage 9 is committed explicitly to include Replay.
+  - Local acceptance is not release, and an unproven publishing function is never PASS. G-2 and
+    `QAN-BL-REPLAY-PUB-01` are kept.
+- **Q-4, E-1, Replay-scoped.** Covered:
+  - personal distribution packages, approvers, authorizations and delivery records;
+  - working copies;
+  - uploads in progress or stopped;
+  - published videos, keys and rights.
+  
+  No orphan may remain, and no other user may be affected. Videos already saved on the phone or shared outside the app
+  are not touched. Project-wide erasure stays in Stage 9.
+- **Q-5, R-1.** A Replay covers the whole call or one contiguous part; several independent Replays are allowed, and there
+  is no joining of disjoint parts. No change to the audio engine, the player, the Timeline or the video engine. Both
+  voices are tested in the whole call and in a part.
+- **Required corrections and evidence:**
+  - service availability vs individual entitlement, with no new commercial entitlement system;
+  - names proven, with their source, and unchanged between preview and export;
+  - V-b with real topic names;
+  - V-c on the USER and QANDEEL tracks;
+  - V-d kept truthful, with a plan to close it or an explicit decision;
+  - one delivered file, with no claim over external re-encoding;
+  - erasure tested in the save, share, publish and in-flight-upload cases;
+  - G-2 per its approved scope;
+  - live-call priority;
+  - H-8 not a real call;
+  - the physical iOS requirement;
+  - no earlier gate-bypassing proof counted as production authorization.
+- **Boundaries:** inside S8B-07 CP2-B. No rebuild of COSMOS, the audio engine, the Video Writer, the MP4 sanitizer, the
+  Replay Player or the proven distribution services. `2717d78a`, `be74f66c` and `2865991d` are kept. `0208` stays a
+  proposal, forward-only.
+- **Authorization:** contract and plan update only. No implementation, push, CI rerun, merge, deployment, hosting, paid
+  resources, CP3, `INTEL-SEMANTIC-REVIEW-01` or Stage 9.
+
+**"MANDATORY STAGE 9 CONTINUITY AND NON-REGRESSION ADDENDUM":**
+- A-1 … A-10, the Stage 9 integration obligations.
+- B, the no-regression closure gate.
+- C, recording in the governing records, each obligation with its identifier, owner, scope, status, dependencies,
+  acceptance criterion and blocking effect, using existing identifiers and creating no duplicate.
+- D, every open release blocker kept, with no owner changed.
+- E, a continuity matrix with the list of updated files.
+
+**Recorded where:**
+- `QAN-BL-REPLAY-S9-01`: new, admitted by the PO's explicit designation. It is the one place that holds A-1 … A-10, B
+  and D, and it references the existing items.
+- Roadmap §5.1, plus banners in the Project Map and Current State.
+- `REPLAY-DIST-01` §11.
+- Notes on `QAN-BL-INTEL-07` (smart naming), `QAN-BL-PRIV-06`, `QAN-BL-ACCT-03`, `QAN-BL-ACCT-01`,
+  `QAN-BL-REPLAY-PUB-01` and `QAN-BL-VIS-02`, none changing a status.
+- Stage 9 has no scope document of its own: it is an owner label in the backlog and the roadmap's §5 layer. The item and
+  §5.1 therefore carry its scope and closure criteria.
+
+**The final candidate:**
+[`REPLAY-DIST-01`](../canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_REPLAY_DIST_01_CONTROLLED_AMENDMENT_v1.0.md),
+NOT EFFECTIVE. The consolidated Arabic report, with the plan, the test matrix and the continuity matrix, is
+`E:\QANDEEL_REPORTS\S8B-07\CP2-B\REPLAY-DIST-01\S8B-07_CP2-B_REPLAY-DIST-01_FINAL_CANDIDATE_AND_PLAN_AR.md`.
+
+**Design of the historical alias binding (the smallest change).** `set_conversation_thread_alias_v1` is replaced forward
+with the same signature, outputs and grants.
+- First, before it reads or locks anything else, it takes `FOR SHARE` on every semantic clock of the caller, in a fixed
+  order.
+- It then records each Session's committed position, as an append-only child row of the alias.
+- In a Session with a bound, the alias is known after that position. A Session with no bound began after the alias.
+
+The one uncovered boundary is a Session created, with its first message committed, inside the alias's own commit window.
+It is declared, with the lock-order and concurrency analysis required at implementation.
+
+Old aliases without a bound are never shown in a Replay. None is hosted, since `0197` – `0200` are not hosted. The
+grounding wording needs no new evidence.
+
+**Plan (proposed `0208`; nothing implemented):**
+- M-1, the source half;
+- M-2a, the analytical seam;
+- M-2b, the CW2-08 Replay seam on the real gates, with the Q-2 policy basis and PUBLISH delegated to the shared Public
+  seam;
+- M-2c, the availability hint v2, with a truthful "Public publication not available yet" state and the button shown;
+- M-3, the alias binding, `resolve_thread_name_at_v1` and `read_my_replay_moment_analysis_v2`;
+- M-4, the Replay-scoped erasure.
+
+Replacing either seam's body changes the live text that verifiers 0105 / 0107 / 0121 / 0169 / 0207, their support and
+two static tests assert. Those assertions are re-anchored and declared: from the text to the behavior in the closed
+state. This is not a weakening.
+
+**New facts put to the Product Owner (none was known when the decisions were taken):**
+- **N-1:** PUBLISHED cannot be reached without replacing a body, because the Public CW2-08 seam always answers
+  `NOT_EVALUATED`. The exact part that would make it provable is `PUB-GATE`: a closed operator gate, and a forward
+  replacement of the Public seam that applies to every Public source equally. Size: about 250 – 350 lines of SQL, a
+  re-anchor of 17 Public verifiers' `captureSeam`, about 20 static tests, and a new verifier. Option (a): do it, closed,
+  in CP2-B. Option (b): do not, prove up to the seam, and leave PUBLISHED and what follows NOT TESTED until Stage 9.
+- **N-2:** how a second account reaches a published Replay (G-2). Option (a): a link inside the app and the publisher's
+  list, with no semantic-field placement. Option (b): semantic placement, which is larger and goes to Stage 9.
+- **N-3:** a PUBLISH preparation creates Public-side rows (Identity, Experience, commands) in the `PUBLIC` erasure class
+  (`0169:1306-1317`, `QAN-BL-ACCT-01`), which Q-4's Replay-scoped coverage does not include.
+- **N-4:** the roadmap's Stage 9 entry (5), Replay in the unified Credit balance, beside D-3 and A-7. It is kept as
+  recorded and not reinterpreted.
+- **N-5:** "QANDEEL REAL EXPERIENCE 01" has no identifier in the repository. None was created.

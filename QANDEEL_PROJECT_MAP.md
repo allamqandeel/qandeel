@@ -1,5 +1,27 @@
 # QANDEEL — Project Map
 
+> **S8B-07 CP2-B — Q-1 … Q-5 APPROVED BY THE PRODUCT OWNER; `REPLAY-DIST-01` FINAL CANDIDATE AND THE CORRECTIVE PLAN FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED); STAGE 9 CONTINUITY RECORDED — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.21. Where it differs from the entries below, it binds.
+> - **Approved:**
+>   - Q-1: historical names, alias or grounding wording, as known at the moment; smart naming goes to `INTEL-SEMANTIC-REVIEW-01`;
+>   - Q-2: S-1 modified, a policy basis that never claims an evaluation;
+>   - Q-3: complete Replay-side PUBLISH readiness, with no production publishing and no Replay exception;
+>   - Q-4: E-1, Replay-scoped erasure;
+>   - Q-5: R-1, the whole call or one contiguous part per Replay.
+> - **The candidate amendment:** [`REPLAY-DIST-01`](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_REPLAY_DIST_01_CONTROLLED_AMENDMENT_v1.0.md). NOT EFFECTIVE.
+> - **Stage 9 and production-release continuity:**
+>   - `QAN-BL-REPLAY-S9-01` (new; obligations A-1 … A-10; the no-regression closure gate B; the kept release blockers);
+>   - [Roadmap §5.1](QANDEEL_PRODUCT_ROADMAP.md);
+>   - notes on `QAN-BL-INTEL-07`, `QAN-BL-PRIV-06`, `QAN-BL-ACCT-01`, `QAN-BL-ACCT-03`, `QAN-BL-REPLAY-PUB-01` and `QAN-BL-VIS-02`;
+>   - Backlog: 121 items.
+> - **Open for the PO (record §23.21):**
+>   - N-1: the `PUB-GATE` slice needed to prove PUBLISHED without replacing a function body;
+>   - N-2: how a second account reaches a published Replay (G-2);
+>   - N-3: the Public-side erasure class a PUBLISH preparation creates;
+>   - N-4: the Stage 9 Credit entry beside D-3;
+>   - N-5: the identifier of QANDEEL REAL EXPERIENCE 01.
+>
+> No implementation, push, rerun, merge, deployment, hosting or opened gate. Stage 9 and `INTEL-SEMANTIC-REVIEW-01` are not started. Physical iPhone and the real call are NOT TESTED.
+>
 > **S8B-07 CP2-B — REPLAY ACCEPTANCE NOT MET; THE PRODUCT OWNER'S FINAL PRODUCT DECISIONS D-1 … D-6 RECORDED; `REPLAY-DIST-01` CONTRACT AND PLAN FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED) — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.19 – §23.20. Where it differs from the entries below, it binds.
 > - The HONOR session passed H-1 – H-12 and VIS-02 V-a / V-b / V-c. H-8 was a call stand-in only. V-d is NOT TESTED.
 > - Two local fixes are not pushed: `2717d78a` (the Media Service survives a cancelled upload) and `be74f66c` (an opaque shared file name).
