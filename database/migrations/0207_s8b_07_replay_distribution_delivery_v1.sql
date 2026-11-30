@@ -102,9 +102,10 @@ CREATE TABLE voice_private.export_audio_fingerprints (
     created_at timestamptz NOT NULL,
     valid_until timestamptz NOT NULL,
     deliver_until timestamptz,
+    -- artifact_id names the part's artifact but is NOT a foreign key: 0196's law V-16 is that no relation references a
+    -- transient file. The row is written under the part's own lease (the artifact is checked there), lives only to its
+    -- own deadlines (<= 6 h, while an artifact row outlives its erasure by 24 h) and goes with the account (user_fk).
     CONSTRAINT export_audio_fingerprints_pk PRIMARY KEY (artifact_id),
-    CONSTRAINT export_audio_fingerprints_artifact_fk FOREIGN KEY (artifact_id)
-        REFERENCES voice_private.transient_media_artifacts (id) ON DELETE CASCADE,
     CONSTRAINT export_audio_fingerprints_user_fk FOREIGN KEY (user_id) REFERENCES public.users (id) ON DELETE CASCADE,
     CONSTRAINT export_audio_fingerprints_set_part_key UNIQUE (set_id, part_ordinal),
     CONSTRAINT export_audio_fingerprints_digest_check CHECK (
