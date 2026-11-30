@@ -440,9 +440,17 @@ const LEFT = `SELECT (SELECT count(*) FROM voice_private.export_audio_fingerprin
 async function verifyBehaviour(report) {
   await owner();
   const [{ n: before }] = await rows(LEFT);
-  await q('BEGIN');
-  try {
-    await report.isolated('F1 the fingerprint: the layout\'s parts, the coverage rule, part 1\'s priming, the lease; none → never READY', async () => {
+  const scenario = async (name, body) => {
+    await owner();
+    await q('BEGIN');
+    try {
+      await scenario(name, body);
+    } finally {
+      await q('ROLLBACK').catch(() => undefined);
+    }
+  };
+  {
+    await scenario('F1 the fingerprint: the layout\'s parts, the coverage rule, part 1\'s priming, the lease; none → never READY', async () => {
       const r = await longReplay();
       await gate(true);
       const pkg = await packageOf(r);
@@ -482,7 +490,7 @@ async function verifyBehaviour(report) {
       assert.equal(await complete(j1, 1_200_000), 'READY');
     });
 
-    await report.isolated('F2 the deadlines: the release stamps both (1 h), only ever earlier; a failed set ends them now; a lost source in the sweep', async () => {
+    await scenario('F2 the deadlines: the release stamps both (1 h), only ever earlier; a failed set ends them now; a lost source in the sweep', async () => {
       const r = await noteReplay();
       await gate(true);
       const pkg = await packageOf(r);
@@ -518,14 +526,12 @@ async function verifyBehaviour(report) {
       // A lost source (the note deleted by its owner): the sweep ends both.
       await owner();
       await q("UPDATE voice_private.recordings SET recording_state = 'DELETED', deleted_reason = 'OWNER', terminal_at = clock_timestamp() WHERE id = $1", [r.note]);
-      await sweep();
-      [fp] = await fingerprintsOf(part.set_id);
-      const [{ now3 }] = await rows('SELECT clock_timestamp() now3');
-      assert.ok(new Date(fp.valid_until) <= new Date(now3) && new Date(fp.deliver_until) <= new Date(now3), 'a lost source: both now');
+      assert.ok((await sweep()).fingerprints >= 1, 'a lost source: both deadlines end now, and the row past both goes');
+      assert.deepEqual(await fingerprintsOf(part.set_id), []);
       assert.deepEqual(await destinations(r.user, part.set_id), [], 'and no destination is offered');
     });
 
-    await report.isolated('E1 the check before a delivery and the evidence after it: every refusal, the four words, idempotent', async () => {
+    await scenario('E1 the check before a delivery and the evidence after it: every refusal, the four words, idempotent', async () => {
       const f = await publishable();
       const share = await packageOf(f, { destination: 'SHARE_EXTERNALLY' });
       const B = await human();
@@ -575,7 +581,7 @@ async function verifyBehaviour(report) {
         ['42501'], /DELIVERY_EVIDENCE_IMMUTABLE/u);
     });
 
-    await report.isolated('U1 reserve and attempt: idempotent, refusals, the key ledgered before its first byte, one attempt, never after VERIFIED', async () => {
+    await scenario('U1 reserve and attempt: idempotent, refusals, the key ledgered before its first byte, one attempt, never after VERIFIED', async () => {
       const f = await publishable();
       const command = randomUUID();
       const b = await begin(f.user, command, f.publish, f.set);
@@ -633,7 +639,7 @@ async function verifyBehaviour(report) {
         'and the end stands');
     });
 
-    await report.isolated('U2 commit: everything asked again; a retry after success answers the same object without fingerprints; cancel, expiry, withdrawal', async () => {
+    await scenario('U2 commit: everything asked again; a retry after success answers the same object without fingerprints; cancel, expiry, withdrawal', async () => {
       const f = await publishable();
       const v = await verifiedUpload(f);
       // A live call refuses the commit.
@@ -702,11 +708,11 @@ async function verifyBehaviour(report) {
       assert.ok((await claim()).some((k) => k.storage_key === za.storage_key), 'an abandoned attempt\'s key is erased once its hold has passed');
     });
 
-    await report.isolated('P1 D-07 end to end through the real I-06C chain: prepare, approve, export, verify, attach, publish, serve, withdraw', async () => {
+    await scenario('P1 D-07 end to end through the real I-06C chain: prepare, approve, export, verify, attach, publish, serve, withdraw', async () => {
       await d07();
     });
 
-    await report.isolated('A1 account erasure: every row goes with the account, every key it held due now', async () => {
+    await scenario('A1 account erasure: every row goes with the account, every key it held due now', async () => {
       const f = await publishable();
       const v = await verifiedUpload(f);
       const done = await commit(f.user, v.upload);
@@ -728,8 +734,6 @@ async function verifyBehaviour(report) {
       [RELATIONS.filter((x) => !x.endsWith('erasures'))]);
       assert.equal(cascades, 4, 'ON DELETE CASCADE from the account row on all four');
     });
-  } finally {
-    await q('ROLLBACK').catch(() => undefined);
   }
   await report.section('S1 after the rolled-back scenarios: the production seam bodies are unchanged; nothing is left behind', async () => {
     await owner();

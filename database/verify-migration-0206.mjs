@@ -383,7 +383,8 @@ async function verifyCatalogue(report) {
     const files = readdirSync(new URL('./migrations/', import.meta.url)).filter((f) => f.endsWith('.sql')).sort();
     const at = files.indexOf(M0206);
     assert.equal(files[at - 1], M0205, 'exactly 0206 follows 0205');
-    assert.deepEqual(files.slice(at + 1), [], 'nothing follows 0206');
+    // RE-ANCHORED by S8B-07 CP2-B (the PO's FINAL EXECUTION AUTHORIZATION, 2026-11-30): 0207 follows 0206.
+    assert.equal(files[at + 1], '0207_s8b_07_replay_distribution_delivery_v1.sql', 'exactly 0207 follows 0206');
     const sql = readFileSync(new URL(`./migrations/${M0206}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
     const code = sql.replace(/^\s*--.*$/gmu, '');
     const outside = code.replace(/\$\$[\s\S]*?\$\$/gu, '$$$$');
