@@ -47,7 +47,7 @@ import { liveCallTurnsApplied, substitutedBody as liveCallBody, voiceInternals01
 import { liveCallHalvesApplied, substitutedBody as liveCallHalfBody, voiceInternals0191 } from './live-call-0191-substitutions.mjs';
 import { liveCallTextTurnApplied, voiceInternals0192 } from './live-call-0192-substitutions.mjs';
 import { transientMediaApplied, voiceInternals0196 } from './transient-media-0196-census.mjs';
-import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206 } from './replay-rb2-census.mjs';
+import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207 } from './replay-rb2-census.mjs';
 
 // S8B-03 re-anchor (migration 0186): the approved consent text 0186 installs, and the one current text after any run.
 const NOTES_CONSENT_VERSION = 'VOICE_RECORDING_V1';
@@ -476,6 +476,14 @@ async function verifyCatalogue(report) {
     if (await exportAudioApplied(rows)) {
       const internals = voiceInternals0206();
       assert.equal(internals.length, 2, 'S0b 0206 names two new voice_private internals');
+      declared.push(...internals);
+    }
+    // RE-ANCHORED by S8B-07 CP2-B (migration 0207, the PO's "FINAL EXECUTION AUTHORIZATION", 2026-11-30): 0207 adds fifteen
+    // voice_private internals (guards, triggers and helpers of the video's delivery), executable by no role, held to the same
+    // rules; verify-migration-0207 proves their shape.
+    if (await distributionDeliveryApplied(rows)) {
+      const internals = voiceInternals0207();
+      assert.equal(internals.length, 15, 'S0b 0207 names fifteen new voice_private internals');
       declared.push(...internals);
     }
     const functions = await rows(`SELECT p.oid::regprocedure::text AS sig, n.nspname AS schema, p.proname AS name, p.prosecdef AS definer,

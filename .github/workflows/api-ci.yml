@@ -1487,6 +1487,11 @@ jobs:
       # AUTHORIZED_FOR_DELIVERY / the gate / the owner / CURRENT; the worker's export read; the 20-minute parts cut in silence.
       - name: Verify S8B-07 CP-β.3 Replay export audio (0206) against real PostgreSQL
         run: npm run verify:replay-export-audio:integration
+      # S8B-07 CP2-B (the PO's FINAL EXECUTION AUTHORIZATION, 2026-11-30, P-1 - P-9 and controls A - F): migration 0207, the
+      # finished video's delivery - the export audio fingerprint and its two deadlines, the check before a delivery and its
+      # bounded evidence, the public video's upload / verify / commit / withdraw / erase, D-07 through the real I-06C chain.
+      - name: Verify S8B-07 CP2-B Replay distribution delivery (0207) against real PostgreSQL
+        run: npm run verify:replay-distribution-delivery:integration
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

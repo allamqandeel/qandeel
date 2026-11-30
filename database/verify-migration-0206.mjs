@@ -27,6 +27,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { fixtureCall } from './live-call-0189-anchor.mjs';
+import { distributionDeliveryApplied } from './replay-rb2-census.mjs';
 
 const M0205 = '0205_intel_live_01_replay_attention_read_v1.sql';
 const M0206 = '0206_s8b_07_replay_export_audio_v1.sql';
@@ -229,6 +230,14 @@ async function gate(open) {
   await rows(`SELECT * FROM voice_private.set_voice_launch_capability_v1($1, $2, $3, 'verify-0206', 'real-PostgreSQL proof')`,
     [GATE, open ? 'ENABLED' : 'DISABLED', open ? 'SATISFIED' : 'UNSATISFIED']);
 }
+// RE-ANCHORED by S8B-07 CP2-B (migration 0207 B, the PO's "FINAL EXECUTION AUTHORIZATION", 2026-11-30; a declared
+// re-anchor): a REPLAY_EXPORT part becomes READY only with its audio fingerprint, which the worker records under the lease
+// before the completion. The 26 500 ms last part is covered by 1243 AAC units (verify-migration-0207 proves the rule).
+async function fingerprinted(job, keptUnits = 1243) {
+  if (!(await distributionDeliveryApplied(rows))) return;
+  assert.equal((await tm('SELECT public.server_record_export_audio_fingerprint_v1($1, $2, $3, $4, $5, 1, $6) AS ok',
+    [job.id, job.lease_id, keptUnits, DIGEST('b'), DIGEST('c'), DIGEST('d')]))[0].ok, true, 'the part is fingerprinted');
+}
 const exportAudio = (user, pkg, paces, command = randomUUID()) =>
   tm('SELECT * FROM public.server_request_transient_export_audio_v1($1, $2, $3, $4::integer[])', [user, pkg, command, paces]);
 async function layoutOf(user, pkg) {
@@ -305,7 +314,10 @@ async function verifyCatalogue(report) {
     assert.equal(enabled, 'O', 'the immutability guard is enabled');
     const reg = await rows(`SELECT relation, coverage FROM account_erasure_private.coverage_registry
                              WHERE relation LIKE 'voice_private.transient%' OR relation LIKE 'voice_private.export%' ORDER BY 1`);
-    assert.deepEqual(reg.map((r) => [r.relation, r.coverage]), [['voice_private.export_audio_layouts', 'ACCOUNT_CASCADE'],
+    // RE-ANCHORED by S8B-07 CP2-B (migration 0207, 2026-11-30; a declared re-anchor): 0207's export fingerprints share the
+    // prefix and go with the account row as well (verify-migration-0207 proves its four registry rows).
+    const fingerprints = await distributionDeliveryApplied(rows) ? [['voice_private.export_audio_fingerprints', 'ACCOUNT_CASCADE']] : [];
+    assert.deepEqual(reg.map((r) => [r.relation, r.coverage]), [ ...fingerprints, ['voice_private.export_audio_layouts', 'ACCOUNT_CASCADE'],
       ['voice_private.transient_media_artifacts', 'ACCOUNT_CASCADE'], ['voice_private.transient_media_requests', 'ACCOUNT_CASCADE']]);
     for (const name of ['transient_media_artifacts_kind_check', 'transient_media_requests_kind_check']) {
       const [{ def }] = await rows('SELECT pg_get_constraintdef(oid) def FROM pg_constraint WHERE conname = $1', [name]);
@@ -524,6 +536,7 @@ async function verifyBehaviour(report) {
       assert.ok((await tm('SELECT * FROM public.server_read_transient_media_job_v1($1, $2)', [pj.id, pj.lease_id])).some((x) => x.entry === 'SEGMENT'),
         'playback\'s job read is unchanged');
       // Completion, read, status.
+      await fingerprinted(job);
       assert.equal((await tm(`SELECT public.server_complete_transient_media_job_v1($1, $2, 1000, 26500, $3, 10, 5, 100, 3) AS o`,
         [job.id, job.lease_id, DIGEST('a')]))[0].o, 'READY');
       const [read] = await readOf(r.user, part.artifact_id);
@@ -598,6 +611,7 @@ async function verifyBehaviour(report) {
       const command = randomUUID();
       const [part] = await exportAudio(r.user, pkg, PACES, command);
       const [job] = await claimSet(part.set_id);
+      await fingerprinted(job);
       assert.equal((await tm(`SELECT public.server_complete_transient_media_job_v1($1, $2, 1000, 26500, $3, 10, 5, 100, 3) AS o`,
         [job.id, job.lease_id, DIGEST('a')]))[0].o, 'READY');
       const before = (await artifactsOf(r.user)).length;

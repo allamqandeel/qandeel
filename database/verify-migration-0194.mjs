@@ -584,7 +584,9 @@ async function verifyStatic() {
       // RE-ANCHORED by INTEL-LIVE-01 CP3 (2026-11-26, D-CP3, a declared re-anchor): exactly 0205, the Replay attention read, follows 0204.
       '0205_intel_live_01_replay_attention_read_v1.sql',
       // RE-ANCHORED by S8B-07 CP2-A.2 CP-β.3 (2026-11-29, the PO's Q-1 – Q-5, D-4: the reserved number; a declared re-anchor): exactly 0206, the export's audio, follows 0205.
-      '0206_s8b_07_replay_export_audio_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206'));
+      '0206_s8b_07_replay_export_audio_v1.sql',
+      // RE-ANCHORED by S8B-07 CP2-B (2026-11-30, the PO's FINAL EXECUTION AUTHORIZATION: 0207 verified free; a declared re-anchor): exactly 0207, the video's delivery, follows 0206.
+      '0207_s8b_07_replay_distribution_delivery_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207'));
   const m0194 = readFileSync(`database/migrations/${M0194}`, 'utf8');
   const executable = m0194.replace(/^\s*--.*$/gmu, '');
   ok(!/GRANT /u.test(executable), '0194 grants nothing');

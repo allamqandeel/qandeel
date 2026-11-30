@@ -90,3 +90,24 @@ export async function exportAudioApplied(rows) {
   const [{ applied }] = await rows("SELECT to_regprocedure('public.server_request_transient_export_audio_v1(uuid,uuid,uuid,integer[])') IS NOT NULL AS applied");
   return applied;
 }
+
+// S8B-07 CP2-B (migration 0207, the PO's "FINAL EXECUTION AUTHORIZATION", 2026-11-30): the delivery of the finished video
+// adds fifteen voice_private internals (guards, the set-end and removal triggers, the delivery and publication helpers),
+// created there and named first in its function ACL block, executable by no role; it replaces two 0196 functions in place
+// (CREATE OR REPLACE, not new). Its public server_* functions are not voice_private. verify-migration-0207 proves them.
+export const MIGRATION_0207 = '0207_s8b_07_replay_distribution_delivery_v1.sql';
+
+/** The voice_private functions 0207 adds, as regprocedure text. */
+export function voiceInternals0207() {
+  const text = readFileSync(new URL(MIGRATION_0207, MIGRATIONS), 'utf8');
+  const names = created(MIGRATION_0207);
+  const acl = text.indexOf('  FOREACH fn IN ARRAY ARRAY[');
+  return [...text.slice(acl, text.indexOf('] LOOP', acl)).matchAll(/'(voice_private.([a-z_0-9]+)([^']*))'/gu)]
+    .filter((m) => names.includes(`voice_private.${m[2]}`)).map((m) => m[1]);
+}
+
+/** Whether migration 0207 is applied to the database `rows` reads. */
+export async function distributionDeliveryApplied(rows) {
+  const [{ applied }] = await rows("SELECT to_regprocedure('public.server_commit_public_media_v1(uuid,uuid)') IS NOT NULL AS applied");
+  return applied;
+}
