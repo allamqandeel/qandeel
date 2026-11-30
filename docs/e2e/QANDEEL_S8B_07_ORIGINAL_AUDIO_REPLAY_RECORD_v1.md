@@ -2984,7 +2984,7 @@ Replay player is a protected surface.
   CP2-A.2 carries the closing-display requirement. Its contract reconciliation is delivered for the PO's review, and its
   execution is not authorized. CP2-B, the distribution, follows.
 
-## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α visual decisions made (§22.8); G-text PASS on Android and the moving preview delivered (§22.9); CP-α CLOSED and CP-β AUTHORIZED 2026-11-28; CP-β.1 and CP-β.2 DELIVERED for the PO's review (§22.10); CP-β continued under the PO's Q-1 – Q-5 and CP-β.2 proven on HONOR (§22.11); CP-β.3 DELIVERED (§22.12); CP-β.3 ACCEPTED with binding conditions, the conditions met, and CP-β.4 DELIVERED (§22.13); CP-γ NOT AUTHORIZED)
+## 22. S8B-07 CP2-A.2 — Continuous Replay Video (contract reviewed by the PO 2026-11-28; CP-α visual decisions made (§22.8); G-text PASS on Android and the moving preview delivered (§22.9); CP-α CLOSED and CP-β AUTHORIZED 2026-11-28; CP-β.1 and CP-β.2 DELIVERED for the PO's review (§22.10); CP-β continued under the PO's Q-1 – Q-5 and CP-β.2 proven on HONOR (§22.11); CP-β.3 DELIVERED (§22.12); CP-β.3 ACCEPTED with binding conditions, the conditions met, and CP-β.4 DELIVERED (§22.13); CP-γ AUTHORIZED 2026-11-29 and its consolidated CI validation DELIVERED, every mandatory gate green (§22.14))
 
 CP2-A.2 covers:
 - **R-4:** the original user and QANDEEL audio;
@@ -3918,3 +3918,128 @@ environment. Completed Android work is not reopened; no feasibility proof is rep
 - COSMOS, CP2-A.1, INTEL-LIVE-01 and CALL-ATTR-01, none of them reopened.
 
 Nothing was pushed, merged, hosted or deployed.
+
+### 22.14 CP-γ — AUTHORIZED 2026-11-29: the consolidated CI validation on Draft PR #419, iOS proven on the macOS host and the iOS simulator, and the remaining HONOR proof (2026-11-29 – 2026-11-30)
+
+*The Product Owner's direction (2026-11-29, "PO ACCEPTANCE — CP-β / AUTHORIZE CP-γ", binding).* The CP-β.3 acceptance
+corrections and the CP-β.4 implementation are accepted for progression to CP-γ. Approved:
+- the iOS thermal-state mapping and fail-closed handling;
+- the provisional 512 MiB available-memory threshold;
+- iOS 17.4 as the minimum for the hardware-verified video export only, not for the app;
+- the multipart audio corrections, the source-based revalidation and the seamless junction handling.
+
+Part naming must impose no artificial duration limit (a trivial correction only; the multipart architecture is not
+redesigned). Pushing the branch and one Draft PR are authorized for the consolidated GitHub CI. Every mandatory gate
+runs: API, Mobile, Android native, Swift, iOS native and the relevant iOS simulator gates. Hardware-only production
+requirements are never weakened for a simulator PASS. Simulator functional evidence is kept apart from iPhone hardware
+evidence. W01 and the Jest timeouts are verified through CI. Valid HONOR evidence is reused, and no successful
+feasibility experiment or unnecessary local full suite is repeated. No new task, research branch or contract cycle.
+Merge and production deployment are not authorized.
+
+*The PO's mid-course direction (2026-11-29, "Bound the remaining iOS diagnosis").* Before another speculative
+correction, isolate AVAssetWriter's AAC passthrough behaviour in a minimal diagnostic on the existing fixtures: the
+source format description, the sample-buffer timing, the trim attachments and the resulting sample tables. Do not
+weaken synchronization, byte-level audio integrity, hardware-only production or the acceptance criteria. Do not
+reopen Android, the shared renderer or the server's audio preparation. Present evidence before any architectural
+change. The diagnosis below was run exactly so; no architectural change was needed.
+
+*What changed (Draft PR #419, branch `replay/s8b-07-cp2a2-continuous-video`, head `744ed62b`):*
+- **Part naming, no duration limit (`44999211`).** A part index is any `part >= 0` on both platforms (`audio-1000.m4a`
+  and `audio-123456.m4a` are named; −1 is refused), and `0206` checks `cardinality(part_ends_ms) >= 1`. The
+  `audio-000` … `audio-999` naming bound stated in §22.13 is gone; the only bounds left are resources.
+- **Android: a lead part's delay read from its own edit list (`a95d5e47`).** HONOR found it (below): Android's
+  MediaExtractor states `encoder-delay` for an edit at 1 024 but states none for the accepted 4-unit lead (an edit at
+  5 120), so every multipart export failed closed at its start. `AacEditList` reads the delay from the part's own
+  `elst` only when the extractor states none, and only for exactly one sound track with one edit at the normal rate on
+  the sample rate's timescale; otherwise it is still refused. JUnit 14 / 14 (`AacEditListTest` 3, the parts 11).
+- **API: a date time bomb in a fixture (`a3b1e081`).** The `voice-media.spec` fixture's `retention_expires_at` was
+  2026-11-29T10:00Z: the spec failed from that hour, on `main` too. It is moved to 2099. Because API CI runs its Jest
+  step before W01 and `verify-0206`, it had hidden both.
+- **iOS: the server's AAC muxed exactly (`ac59b96d`, `744ed62b`).** On the macOS host and the iOS simulator alike,
+  AVAssetWriter's passthrough padded the track: 99 units for 97, the first kept unit repeated, an edit at 960 instead
+  of the server's 1 024. That is about 44 ms of offset, which the sync requirement does not allow. Neither a zero trim
+  (`5384d1f9`) nor the server's priming unit carried as a pre-roll with a positive trim (`ac59b96d`) stopped it.
+  - **The bounded diagnosis** (rounds 4–6, one temporary test-only file, now removed):
+    - Round 4, eight ways of writing part 0: Apple's own passthrough copy of the server's file was written exactly
+      (edit 1 024, 50 units, the `sgpd` / `sbgp` roll group). Every hand-made variant was padded the same way: a
+      negative-time or a zero-based trim, no propagation, a session before 0, `.mov`, no priming, no silence fill.
+    - Round 5: the format descriptions are equal. What differs is the buffers' attachments: AVFoundation's reading of
+      the server's file states `GradualDecoderRefresh` = 1, authoritative (AAC's one-unit pre-roll), beside the trim.
+    - Round 6, hand-made buffers carrying that statement on the production layout (part 0's priming unit at −1 024 with
+      a trim of 1 024; part 1's units 5–52 from 49 × 1 024): edit 1 024, 97 units byte for byte in order, media times
+      k × 1 024, the roll group. Buffers placed at 0 instead of −1 024 gave an empty edit, so the production timing is
+      the right one.
+  - **The correction (`744ed62b`):** `audioSample` states the one-unit pre-roll on every unit. Nothing else changes:
+    the units, their places, the trim, the parts and the junction are as approved, and the audio is never decoded or
+    re-encoded (pinned).
+- **iOS simulator: a test-only encoder warm-up (`acb5b2a9`).** In the first two rounds only the first writer test
+  stalled (the simulator's first VideoToolbox session in a fresh test process). One warm-up encode per test process now
+  runs before the tests, and its time and outcome are logged (0.6 – 8.5 s on the simulator, 0.8 s on the host). The
+  writer's 15 s STALL bound and the hardware-only rule are unchanged. Only the writer tests lift hardware-only (a
+  runner has no hardware encoder); the module never does (pinned).
+- **Mobile Jest: the player's play tests hold the display frames (`8f1ffb68`).** Mobile CI found
+  `replay-player.test.tsx` timing out at 60 s in "play steps at the declared pace", and the seven tests after it failed
+  in its wake (8 failed / 4 124). While a Replay plays, the world redraws on every display frame; on a loaded runner a
+  redraw outlasts the frame, so `act()` never drains. With every core busy, `main`'s own code hangs the same test the
+  same way (an in-place checkout of `3a6384b7`'s `apps/mobile/src`, restored, status clean), so this is the CP-β
+  report's local timeout, now explained. The two play tests hold `requestAnimationFrame` (the idiom of
+  `conversation/__tests__/surface.test.tsx`), restored in `finally`. Under the same load: before, 8 failed / 12 and 1
+  failed / 26 (30 s); after, 45 / 45 across both files and `s7-04-replay-player`. No assertion is removed or loosened.
+
+*HONOR (the PO's phone, Android, APK `a95d5e47`; inputs and evidence outside the repository):*
+- **The finding.** A cut through sound (38 016 ms) with the corrected lead part: the export refused at its start
+  ("the audio states no encoder delay"). Isolation runs located it: the earlier control and a new tail part passed,
+  and the new lead part alone failed. That is the MediaExtractor fact above.
+- **After the correction:** DONE in 50.4 s, 2 328 frames. Sync 15 / 15 (−0.5 – 0 ms). The units are exactly the
+  parts: part 0 1 784 units, priming 1 and tail 1 dropped, 1 782 muxed; part 1 1 767 units, priming and lead 5
+  dropped, 1 762 muxed. The length, the units and the junction all pass. Junction vs the parts: max difference
+  0.0203; vs the source: 0.0286 (codec noise). VmHWM 328 MB, heat 0, and only the MP4 left.
+- **Reused, not repeated:** every earlier HONOR proof (CP-β.2, CP-β.3). Nothing Android or shared changed after
+  `a95d5e47`, only iOS, tests and the API fixture, so this proof stands for the head.
+
+*CI on head `744ed62b` (every mandatory gate GREEN):*
+- **S8B-07 Replay export native tests** `46294106100`: Kotlin JUnit; `swift test` on the macOS host **21 / 21**;
+  `xcodebuild test` on the iOS simulator **21 / 21** (the two-part mux exact, Main@4.0, faststart, every frame out; a
+  cancel, the heat and the refusals leave nothing).
+- **API CI** `46294106074`: SUCCESS. W01 (the media worker proof) passes in CI: its local failure was environmental
+  (`openai` not installed in that worktree), as classified in §22.13. `verify-0206` passes against real PostgreSQL. The
+  Jest step passes since `a3b1e081`.
+- **Mobile CI** `46294106157`: SUCCESS. Jest **4 132 / 4 132** (333 suites); the Android Release APK and the iOS Release
+  simulator app built (the new pod compiles); both boot smokes passed.
+- **iOS World gate** `46294106094`: SUCCESS (iPhone 17 en, iPhone 17 ar, the small iPhone en).
+- **iOS Replay gate** `46294106064`, attempt 2: SUCCESS on all three phones, every case PASS but IOS-NATIVE-AUDIO (NOT
+  TESTED by construction). Attempt 1: iPhone 17 en C-SEEK-PLAYING NOT TESTED by the gate's own rule (the touches came
+  late); the same case passed on the other two phones.
+- **iOS Targeted Gate (live call)** `46294106077`, attempt 2: SUCCESS, ITG-01 – ITG-09 PASS; ITG-03 PASS AFTER RECOVERY
+  (4005 OVERLOADED, the class already recorded). Attempt 1: ITG-02 FAIL (the start ran, the server held no ACTIVE call)
+  on a runner at load 114 – 180 with 197 MB free. This branch changes nothing on the call path.
+  - The gate's separate UI-touch checks (not functional evidence): UT-1 FAIL, UT-2 and UT-3 NOT TESTED. This is the
+    class CALL-ATTR-01 recorded and kept.
+- **The reruns:** only the failed jobs of the two gates, once, with no code change; both are classified
+  INFRASTRUCTURE (runner load / touch timing).
+
+*Simulator evidence and iPhone evidence, kept apart:*
+- **Simulator functional evidence (PROVEN):** the iOS writer end to end on VideoToolbox and AVAssetWriter, with
+  hardware-only lifted in the writer tests alone; the app's iOS build with the new pod; the Replay, World and live-call
+  gates with real simulator interaction.
+- **iPhone hardware evidence: NOT TESTED.** That covers a hardware H.264 encoder read back, the opening speed, memory,
+  heat, visual parity and the audible sync on an iPhone. The production rules are unchanged: hardware only, fail-closed
+  below iOS 17.4, the 512 MiB threshold, the heat stop and Live Voice priority.
+
+*Verification (local):* the CP2-A.2 contract **15 / 15**; mobile `tsc` clean; the task-closure governance contract
+**25 / 25**; the 16 record and locator contracts **295 / 295**.
+
+*NOT TESTED, stated plainly:*
+- an iPhone (above);
+- the hosted `0206` audio integration (`0206` is not hosted);
+- the native iOS audio in the app (IOS-NATIVE-AUDIO, by construction).
+
+*Unchanged:*
+- every release blocker (`QAN-BL-INTEL-07`, `QAN-BL-VOICE-10`, `QAN-BL-MOB-06`, `QAN-BL-PRIV-06`, `QAN-BL-VIS-02`),
+  privacy gate, deferred finding and approved exception;
+- COSMOS, CP2-A.1, INTEL-LIVE-01 and CALL-ATTR-01, none of them reopened;
+- no surface imports `replay-export`; the gallery and share are CP2-B.
+
+*Open:* the PO's review of the CP-γ results; the closure of CP2-A.2 (BG-08 / BG-09) is the PO's decision. Then CP2-B.
+
+Pushed to the Draft PR only. Nothing was merged, hosted or deployed.
