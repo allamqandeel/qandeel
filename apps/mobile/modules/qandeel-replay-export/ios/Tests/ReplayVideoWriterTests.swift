@@ -108,7 +108,7 @@ final class ReplayVideoWriterTests: XCTestCase {
     XCTAssertFalse(FileManager.default.fileExists(atPath: a.path), "a part is deleted once muxed")
     XCTAssertFalse(FileManager.default.fileExists(atPath: b.path))
     let out = try w.commit()
-    XCTAssertEqual(filesLeft(), ["test-1.mp4"], "only the committed MP4 is left")
+    XCTAssertEqual(filesLeft().sorted(), ["test-1.mp4", "test-1.mp4.sanitized"], "only the committed, sanitized MP4 and its CP2-B marker are left")
     XCTAssertEqual(r["bytes"] as? Int, ReplayVideoWriter.size(out))
 
     let bytes = [UInt8](try Data(contentsOf: out))

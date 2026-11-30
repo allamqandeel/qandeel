@@ -29,6 +29,7 @@ import {
   introductionWorldCopy, myPhotoOf, type PhotoChoice, type PhotoSource,
 } from '..';
 import { voiceNoteText } from '../../voice-note/voice-note-copy';
+import { REPLAY_DISTRIBUTION_COPY_ROWS } from '../../replay-distribution/copy';
 
 jest.mock('react-native/Libraries/ReactNative/RendererProxy', () => ({
   ...jest.requireActual<object>('react-native/Libraries/ReactNative/RendererProxy'),
@@ -191,7 +192,10 @@ describe('S6-06 — the approved copy', () => {
     expect(picker[1]).toEqual({ photosPermission: INTRODUCTION_SHARING_COPY_ROWS.photosPurpose.en, cameraPermission: false, microphonePermission: voiceNoteText('C-12', 'en') });
     for (const lang of ['ar', 'en'] as const) {
       const locale = JSON.parse(readFileSync(join(__dirname, `../../../locales/${lang}.json`), 'utf8'));
-      expect(locale).toEqual({ ios: { NSPhotoLibraryUsageDescription: INTRODUCTION_SHARING_COPY_ROWS.photosPurpose[lang], NSMicrophoneUsageDescription: voiceNoteText('C-12', lang) } });
+      // S8B-07 CP2-B RE-ANCHOR (2026-11-30, contract v0.2 FINAL §10): saving the finished Replay video to Photos asks
+      // ADD-ONLY access, under the CP2-B gate's own purpose row; the introduction's read purpose (PD-83) is unchanged.
+      expect(locale).toEqual({ ios: { NSPhotoLibraryUsageDescription: INTRODUCTION_SHARING_COPY_ROWS.photosPurpose[lang], NSMicrophoneUsageDescription: voiceNoteText('C-12', lang),
+        NSPhotoLibraryAddUsageDescription: REPLAY_DISTRIBUTION_COPY_ROWS.photosAddPurpose[lang] } });
     }
     expect(APP.expo.android.blockedPermissions).toEqual(['android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE']);
   });

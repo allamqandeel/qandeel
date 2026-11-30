@@ -88,6 +88,8 @@ const expectedDependencies = {
   // package is reachable from exactly one module and that no canonical state is ever written.
   'expo-sqlite': '~57.0.2',
   'expo-status-bar': '~57.0.1',
+  // S8B-07 CP2-B (PO FINAL EXECUTION AUTHORIZATION, 2026-11-30): the Replay video preview, the SDK 57 bundled version.
+  'expo-video': '~57.0.3',
   react: '19.2.3',
   'react-native': '0.86.3',
   // Mechanically required by the approved container: expo-router@57 depends on

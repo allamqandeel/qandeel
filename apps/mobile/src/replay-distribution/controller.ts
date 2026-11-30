@@ -158,8 +158,8 @@ export function createReplayDistribution(request: ReplayDistributionRequest, por
   };
 
   const afterActivity = () => {
-    // The deadline may have passed while a delivery ran: it is applied the moment the delivery ends.
-    if (state.phase === 'READY' && expired()) tick();
+    // The deadline may have passed while a delivery ran (or stopped it): it is applied the moment the delivery ends.
+    if (!gone && expired()) tick();
   };
 
   const tick = (): boolean => {
