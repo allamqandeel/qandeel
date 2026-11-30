@@ -155,6 +155,27 @@ export function createReplayDistributionRuntime(databaseUrl) {
 
   // ---- seam simulation, captured and restored
   /**
+   * RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (0208, Product Owner D-2 / D-3 / Q-2), declared: the production text each
+   * seam capture checks. Before 0208 the analytical seam is UNRESOLVED-only and the prerequisite seam NOT_EVALUATED-only.
+   * From 0208 the analytical seam resolves exactly the creator's own MY_WORLD analysis (and is UNRESOLVED for everything
+   * else), and the prerequisite seam reads the two real operator gates and the creator's entitlement and REFUSES
+   * otherwise; neither is ever a verifier probe. A capture still refuses a weakened or simulated body either way.
+   */
+  async function productionSeam(kind) {
+    const [{ applied }] = await rows(
+      "SELECT to_regprocedure('replay_private.resolve_thread_name_at_v1(uuid,uuid,uuid,integer)') IS NOT NULL AS applied");
+    const probe = ['I-06C VERIFIER PROBE'];
+    if (kind === 'analytical') {
+      return applied
+        ? { expect: ['UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT', 'RESOLVED_EXACT_HUMAN_REQUIREMENT', 'REPLAY-DIST-01 D-2', "m.source_class = 'MY_WORLD'"], forbid: probe }
+        : { expect: ['UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'], forbid: ['RESOLVED_EXACT_HUMAN_REQUIREMENT', ...probe] };
+    }
+    assert.equal(kind, 'prerequisite', 'a seam is analytical or prerequisite');
+    return applied
+      ? { expect: ["'PERSONAL_REPLAY'", "'REPLAY_AUDIO_DISTRIBUTION'", "ELSE 'REFUSED'", 'no evaluation claimed', 'shared Public publication seam'], forbid: ['NOT_EVALUATED', ...probe] }
+      : { expect: ['NOT_EVALUATED'], forbid: ['SAFETY_ALLOW', "'CLEARED'", ...probe] };
+  }
+  /**
    * The production body of one seam, recorded so a scenario can prove it back.
    *
    * `expect` is the exact text the PRODUCTION body must contain and `forbid` the
@@ -423,7 +444,7 @@ export function createReplayDistributionRuntime(databaseUrl) {
     requiredApprovers, packageAuthority, approvalState, effectiveApprovals, exportDescriptor,
     analyticalAuthority, distributionPrerequisites, resolvePackage, resolvePublicArtifact,
     freshPackage, freshPublic,
-    captureSeamDefinition, restoreSeamDefinition,
+    productionSeam, captureSeamDefinition, restoreSeamDefinition,
     simulateAnalyticalAuthority, simulateDistributionPrerequisites,
     provisionFinalizedReplay, provisionControlledExperience, removeCommittedDistributions,
   };

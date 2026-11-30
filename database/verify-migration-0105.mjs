@@ -100,11 +100,11 @@ const COMMAND_TABLES = [D.PREPARE_COMMANDS, D.WITHDRAWAL_COMMANDS, D.AUTHORIZATI
 const AUDIENCE_RELATIONS = [T.PUBLICATION_STATE, T.PUBLISH_COMMANDS, D.AUTHORIZATIONS,
   D.AUTHORIZATION_COMMANDS];
 
-const seamsOf = () => Promise.all([
-  rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM,
-    { expect: ['UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'], forbid: ['RESOLVED_EXACT_HUMAN_REQUIREMENT'] }),
-  rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM,
-    { expect: ['NOT_EVALUATED'], forbid: ['SAFETY_ALLOW', "'CLEARED'"] }),
+// RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (0208), declared: the production text of each seam is the one support
+// helper's (`rt.productionSeam`), before and after 0208; a capture still refuses a weakened or simulated body.
+const seamsOf = async () => Promise.all([
+  rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM, await rt.productionSeam('analytical')),
+  rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM, await rt.productionSeam('prerequisite')),
 ]);
 
 async function audienceCounts() {
@@ -995,9 +995,8 @@ async function verifyPublicBridge(report, f, base) {
  */
 async function verifyConcurrency(report, f, base) {
   await asRole('postgres');
-  const analytical = await rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM,
-    { expect: ['UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'] });
-  const gate = await rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM, { expect: ['NOT_EVALUATED'] });
+  const analytical = await rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM, await rt.productionSeam('analytical'));
+  const gate = await rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM, await rt.productionSeam('prerequisite'));
 
   const withdrawal = rt.freshPackage(base.replay, base.version, 'SHARE_EXTERNALLY');
   const sourceRace = rt.freshPackage(base.replay, base.version, 'DOWNLOAD');

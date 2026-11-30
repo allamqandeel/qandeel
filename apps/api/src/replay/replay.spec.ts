@@ -66,6 +66,11 @@ function analysisOf(overrides: Record<string, unknown> = {}): Record<string, unk
   const readings = (families.readings as Record<string, unknown>[]).map(({ evidenceChange: _c, ...reading }) => reading);
   return { ...families, threads, readings, materials, ...overrides };
 }
+/** REPLAY-DIST-01 M-3 (0208): the names the database resolved at TC, one per Thread of `analysisOf()`, in its order. */
+const STOOD_NAME = { text: 'حديقتي الصغيرة', source: 'USER_ALIAS' };
+function namesOf(name: Record<string, unknown> = STOOD_NAME): Record<string, unknown>[] {
+  return (analysisOf().threads as { id: string }[]).map((thread) => ({ threadId: thread.id, name }));
+}
 
 describe('S7-01 - ReplayService', () => {
   let repository: Record<keyof ReplayRepository, jest.Mock>;
@@ -84,8 +89,8 @@ describe('S7-01 - ReplayService', () => {
       replay: jest.fn().mockResolvedValue([replayRow()]),
       version: jest.fn().mockResolvedValue([versionRow()]),
       moments: jest.fn().mockResolvedValue([momentRow(1), momentRow(2)]),
-      momentAnalysis: jest.fn().mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf() }]),
-      videoAvailability: jest.fn().mockResolvedValue([{ create_available: false, share_available: false, publish_available: false }]),
+      momentAnalysis: jest.fn().mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: namesOf() }]),
+      videoAvailability: jest.fn().mockResolvedValue([{ create_available: false, share_available: false, publish_state: 'NOT_AVAILABLE' }]),
       prepareVideoPackage: jest.fn().mockResolvedValue([{ outcome: 'PREPARED', package_id: PACKAGE, destination_action: 'DOWNLOAD' }]),
       publishVideo: jest.fn().mockResolvedValue([{ outcome: 'PUBLISHED', package_id: PACKAGE }]),
       unpublishVideo: jest.fn().mockResolvedValue([{ outcome: 'UNPUBLISHED', package_id: PACKAGE }]),
@@ -205,19 +210,29 @@ describe('S7-01 - ReplayService', () => {
   // the PUBLISH confirmation is the human's own and is required in the request; no identity crosses.
   describe('G-1 - the creator\'s video path', () => {
     it('answers the closed-by-default availability exactly, and nothing for a malformed path', async () => {
-      await expect(service.videoAvailability('token', REPLAY, VERSION)).resolves.toEqual({ createAvailable: false, shareAvailable: false, publishAvailable: false });
+      await expect(service.videoAvailability('token', REPLAY, VERSION)).resolves.toEqual({ createAvailable: false, shareAvailable: false, publishState: 'NOT_AVAILABLE' });
       expect(repository.videoAvailability).toHaveBeenCalledWith('token', REPLAY, VERSION);
-      repository.videoAvailability.mockResolvedValue([{ create_available: true, share_available: true, publish_available: false }]);
-      await expect(service.videoAvailability('token', REPLAY.toUpperCase(), VERSION)).resolves.toEqual({ createAvailable: true, shareAvailable: true, publishAvailable: false });
-      expect(repository.videoAvailability).toHaveBeenLastCalledWith('token', REPLAY, VERSION);
+      // REPLAY-DIST-01 M-2c (0208): the truthful hint v2 - each publication state crosses exactly as the database answers it.
+      for (const state of ['PUBLIC_PUBLICATION_NOT_OPEN', 'AVAILABLE', 'NOT_AVAILABLE']) {
+        repository.videoAvailability.mockResolvedValue([{ create_available: true, share_available: true, publish_state: state }]);
+        await expect(service.videoAvailability('token', REPLAY.toUpperCase(), VERSION)).resolves.toEqual({ createAvailable: true, shareAvailable: true, publishState: state });
+        expect(repository.videoAvailability).toHaveBeenLastCalledWith('token', REPLAY, VERSION);
+      }
       repository.videoAvailability.mockClear();
-      await expect(service.videoAvailability('token', 'nope', VERSION)).resolves.toEqual({ createAvailable: false, shareAvailable: false, publishAvailable: false });
+      await expect(service.videoAvailability('token', 'nope', VERSION)).resolves.toEqual({ createAvailable: false, shareAvailable: false, publishState: 'NOT_AVAILABLE' });
       expect(repository.videoAvailability).not.toHaveBeenCalled();
     });
     it.each([
-      [[]], [[{ create_available: 'yes', share_available: false, publish_available: false }]],
-      [[{ create_available: false, share_available: true, publish_available: false }]], [[{ create_available: false, share_available: false, publish_available: true }]],
-      [[{ create_available: true, share_available: true, publish_available: true, audience: 'PUBLIC' }]],
+      [[]], [[{ create_available: 'yes', share_available: false, publish_state: 'NOT_AVAILABLE' }]],
+      [[{ create_available: false, share_available: true, publish_state: 'NOT_AVAILABLE' }]],
+      [[{ create_available: false, share_available: false, publish_state: 'AVAILABLE' }]],
+      [[{ create_available: false, share_available: false, publish_state: 'PUBLIC_PUBLICATION_NOT_OPEN' }]],
+      [[{ create_available: true, share_available: true, publish_state: 'OPEN' }]],
+      [[{ create_available: true, share_available: true, publish_state: true }]],
+      [[{ create_available: true, share_available: true, publish_state: null }]],
+      // The v1 column is not the v2 hint: a stale shape is refused, never read as "not open".
+      [[{ create_available: true, share_available: true, publish_available: false }]],
+      [[{ create_available: true, share_available: true, publish_state: 'AVAILABLE', audience: 'PUBLIC' }]],
     ])('fails the availability closed on %j', async (rows) => {
       repository.videoAvailability.mockResolvedValue(rows);
       await expect(service.videoAvailability('token', REPLAY, VERSION)).rejects.toBeInstanceOf(ServiceUnavailableException);
@@ -415,7 +430,7 @@ describe('S7-01 - ReplayService', () => {
       const families = analysisOf();
       const [reading] = families.readings as Record<string, unknown>[];
       const earlier = { ...reading, id: '66666666-6666-4666-8666-666666666666', scope: `CONVERSATION_SESSION:${EARLIER}` };
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [reading, earlier] } }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [reading, earlier] }, thread_names: namesOf() }]);
       const deep = await service.momentAnalysis('token', REPLAY, VERSION, '2', 'SOURCE_PROVENANCE');
       if (deep.outcome !== 'AVAILABLE' || deep.analyticalObject.status !== 'DISCLOSED') throw new Error('expected a disclosed analysis');
       expect(deep.analyticalObject.value.readings.map((item) => item.scope)).toEqual(['CONVERSATION_SESSION', 'CONVERSATION_SESSION']);
@@ -424,7 +439,7 @@ describe('S7-01 - ReplayService', () => {
       expect(wire).not.toContain('CONVERSATION_SESSION:');
       // Everything else is exactly what the T-03C mapper and depth law disclose: each Reading differs in its scope alone,
       // and every other rung and family is untouched.
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [reading, earlier] } }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [reading, earlier] }, thread_names: namesOf() }]);
       const again = await service.momentAnalysis('token', REPLAY, VERSION, '2', 'SOURCE_PROVENANCE');
       expect(again).toEqual(deep);
       const unscoped = (items: readonly Record<string, unknown>[]) => items.map(({ scope: _scope, ...rest }) => rest);
@@ -443,19 +458,53 @@ describe('S7-01 - ReplayService', () => {
     ])('S7-05 F-2: refuses %s whole — never repaired, never passed on', async (_label, scope) => {
       const families = analysisOf();
       const [reading] = families.readings as Record<string, unknown>[];
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [{ ...reading, scope }] } }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [{ ...reading, scope }] }, thread_names: namesOf() }]);
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SOURCE_PROVENANCE')).rejects.toBeInstanceOf(ServiceUnavailableException);
       // Below the rung that carries Readings nothing of them is disclosed, so nothing about their scope is answered.
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'WORLD')).resolves.toMatchObject({ outcome: 'AVAILABLE', analyticalObject: { status: 'DEPTH_WITHHELD' } });
     });
 
     it('never lets the analysis stand in for a version that is not viewable', async () => {
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_VIEWABLE', selected_ordinal: 2, tc: 2, analysis: null }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_VIEWABLE', selected_ordinal: 2, tc: 2, analysis: null, thread_names: null }]);
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).resolves.toEqual({ outcome: 'NOT_VIEWABLE', ordinal: 2, tc: 2 });
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_VIEWABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf() }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_VIEWABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: null }]);
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'ANALYSIS_NOT_CURRENTLY_AVAILABLE', selected_ordinal: 2, tc: 2, analysis: null }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'ANALYSIS_NOT_CURRENTLY_AVAILABLE', selected_ordinal: 2, tc: 2, analysis: null, thread_names: null }]);
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).resolves.toEqual({ outcome: 'ANALYSIS_NOT_CURRENTLY_AVAILABLE', ordinal: 2, tc: 2 });
+      // REPLAY-DIST-01 M-3: a name never stands in for an analysis either.
+      for (const outcome of ['NOT_VIEWABLE', 'ANALYSIS_NOT_CURRENTLY_AVAILABLE']) {
+        repository.momentAnalysis.mockResolvedValue([{ outcome, selected_ordinal: 2, tc: 2, analysis: null, thread_names: namesOf() }]);
+        await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      }
+    });
+
+    it('REPLAY-DIST-01 M-3: each topic carries its name as it stood at TC, exactly as the database resolved it, and still no origin', async () => {
+      for (const name of [STOOD_NAME, { text: 'the garden', source: 'GROUNDING_WORDING' }, { text: null, source: 'NONE' }, { text: 'ا'.repeat(80), source: 'GROUNDING_WORDING' }]) {
+        repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: namesOf(name) }]);
+        const answer = await service.momentAnalysis('token', REPLAY, VERSION, '2', undefined);
+        if (answer.outcome !== 'AVAILABLE') throw new Error('expected an analysis');
+        expect(answer.world.threads.map((thread) => [thread.id, thread.name])).toEqual([[THREAD, name]]);
+        expect(answer.world.threads.every((thread) => !('origin' in thread))).toBe(true);
+        expect(JSON.stringify(answer)).not.toContain(PROJECTION_SESSION);
+      }
+    });
+
+    it.each([
+      ['no names at all', null],
+      ['no name for the topic', []],
+      ['a name for another topic', [{ threadId: '77777777-7777-4777-8777-777777777777', name: STOOD_NAME }]],
+      ['two names for one topic', [...namesOf(), ...namesOf()]],
+      ['an extra key', namesOf().map((entry) => ({ ...entry, origin: { sessionId: PROJECTION_SESSION, sp: 1 } }))],
+      ['a name with an extra key', namesOf({ ...STOOD_NAME, at: 1 })],
+      ['an unknown source', namesOf({ text: 'x', source: 'AI_TITLE' })],
+      ['NONE with text', namesOf({ text: 'x', source: 'NONE' })],
+      ['an alias with no text', namesOf({ text: null, source: 'USER_ALIAS' })],
+      ['a blank wording', namesOf({ text: '   ', source: 'GROUNDING_WORDING' })],
+      ['a name beyond the stored bound', namesOf({ text: 'ا'.repeat(81), source: 'USER_ALIAS' })],
+      ['a non-uuid topic', [{ threadId: 'thread-1', name: STOOD_NAME }]],
+    ])('REPLAY-DIST-01 M-3: refuses the whole moment on %s, never a guessed or present-day name', async (_label, names) => {
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: names }]);
+      await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', undefined)).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
 
     it.each([
@@ -464,7 +513,7 @@ describe('S7-01 - ReplayService', () => {
       ['a missing family', (() => { const { gaps: _g, ...rest } = analysisOf(); return rest; })()],
       ['an attention beyond TC', analysisOf({ emerging_focuses: [{ id: 'f', startedSp: 3, lastAttentionSp: null, promotedThreadId: null }] })],
     ])('fails closed on an analysis with %s, never an empty understanding', async (_label, analysis) => {
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis, thread_names: namesOf() }]);
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SOURCE_PROVENANCE')).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
 
@@ -497,13 +546,13 @@ describe('S7-01 - ReplayRepository', () => {
       ['t', 'rpc/read_my_replay_capability_v1'], ['t', 'rpc/list_my_conversation_replays_v1'], ['t', 'rpc/create_my_replay_draft_v1'],
       ['t', 'rpc/revise_my_replay_draft_v1'], ['t', 'rpc/prepare_my_replay_preview_v1'], ['t', 'rpc/finalize_my_replay_version_v1'],
       ['t', 'rpc/reopen_my_replay_for_revision_v1'], ['t', 'rpc/read_my_replay_v1'], ['t', 'rpc/read_my_replay_version_v1'],
-      ['t', 'rpc/read_my_replay_moments_v1'], ['t', 'rpc/read_my_replay_moment_analysis_v1'],
+      ['t', 'rpc/read_my_replay_moments_v1'], ['t', 'rpc/read_my_replay_moment_analysis_v2'],
     ]);
     expect(JSON.parse(request.mock.calls[2][2].body)).toEqual({ p_command_id: COMMAND, p_session_id: SESSION, p_first_tc: 1, p_last_tc: 2 });
     for (const [, , init] of request.mock.calls) expect(Object.keys(JSON.parse(init.body)).some((key) => /user|owner|actor|source_class|unit/u.test(key))).toBe(false);
   });
 
-  it('S8B-07 CP2-B G-1: the creator\'s path calls exactly the four 0207 wrappers on the caller\'s token, never a frozen I-06C core', async () => {
+  it('S8B-07 CP2-B G-1: the creator\'s path calls exactly the four creator wrappers (0207; the hint\'s v2 from 0208) on the caller\'s token, never a frozen I-06C core', async () => {
     const request = jest.fn().mockResolvedValue([]);
     const repository = new ReplayRepository({ request } as unknown as SupabaseDataApiService);
     await repository.videoAvailability('t', REPLAY, VERSION);
@@ -511,7 +560,7 @@ describe('S7-01 - ReplayRepository', () => {
     await repository.publishVideo('t', COMMAND, PACKAGE);
     await repository.unpublishVideo('t', COMMAND, PACKAGE);
     expect(request.mock.calls.map(([token, path, init]) => [token, path, init.method, JSON.parse(init.body)])).toEqual([
-      ['t', 'rpc/read_my_replay_video_availability_v1', 'POST', { p_replay_id: REPLAY, p_replay_version_id: VERSION }],
+      ['t', 'rpc/read_my_replay_video_availability_v2', 'POST', { p_replay_id: REPLAY, p_replay_version_id: VERSION }],
       ['t', 'rpc/prepare_my_replay_video_package_v1', 'POST', { p_command_id: COMMAND, p_replay_id: REPLAY, p_replay_version_id: VERSION, p_destination_action: 'PUBLISH_TO_PUBLIC_WORLD' }],
       ['t', 'rpc/publish_my_replay_video_v1', 'POST', { p_command_id: COMMAND, p_package_id: PACKAGE }],
       ['t', 'rpc/withdraw_my_replay_video_publication_v1', 'POST', { p_command_id: COMMAND, p_package_id: PACKAGE }],
@@ -548,8 +597,10 @@ describe('S7-01 - the Replay module is graphics-independent and isolated', () =>
     // RE-ANCHORED by S8B-07 CP2-B G-1 (the Product Owner's "G-1 FINAL AUTHORIZATION", 2026-11-30): exactly the four 0207
     // creator wrappers, their `publish_available` column and the three frozen I-06C destination words are admitted; every other export, publication,
     // distribution or download name - a frozen I-06C core above all - stays refused, as before.
-    const admitted = code.replace(/'(?:read_my_replay_video_availability_v1|prepare_my_replay_video_package_v1|publish_my_replay_video_v1|withdraw_my_replay_video_publication_v1)'/gu, "''")
-      .replace(/\b(?:DOWNLOAD|SHARE_EXTERNALLY|PUBLISH_TO_PUBLIC_WORLD|publish_available)\b/gu, '');
+    // RE-ANCHORED again by REPLAY-DIST-01 M-2c (0208): the hint is read through its truthful v2 wrapper and `publish_state`
+    // column INSTEAD of v1's - still exactly four names and one column, and the v1 hint is no longer admitted at all.
+    const admitted = code.replace(/'(?:read_my_replay_video_availability_v2|prepare_my_replay_video_package_v1|publish_my_replay_video_v1|withdraw_my_replay_video_publication_v1)'/gu, "''")
+      .replace(/\b(?:DOWNLOAD|SHARE_EXTERNALLY|PUBLISH_TO_PUBLIC_WORLD|publish_state)\b/gu, '');
     expect(admitted).not.toMatch(/export_|publish_|distribut|replay_packages|public_bridge|download/iu);
     expect(code).not.toMatch(/prepare_replay_distribution|approve_replay_distribution|authorize_replay_distribution|withdraw_replay_distribution|public_media|service_role/iu);
   });

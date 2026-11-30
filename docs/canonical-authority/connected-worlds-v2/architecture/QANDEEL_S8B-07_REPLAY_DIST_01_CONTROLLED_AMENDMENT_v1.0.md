@@ -2,7 +2,8 @@
 ## S8B-07 CP2-B — `REPLAY-DIST-01` — Distribution of the Personal Replay Video (Save, Share Externally, Publish) — Controlled Amendment v1.0
 
 **Status:** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT DECISIONS APPROVED BY THE PRODUCT OWNER (D-1 … D-6 incl. D-1b; Q-1 …
-Q-5; N-1 … N-5; 2026-11-30) — FINAL CONTRACT AND PLAN, CORRECTED, FOR PO REVIEW — NOT EFFECTIVE — NOTHING IMPLEMENTED`.
+Q-5; N-1 … N-5; C-1; 2026-11-30) — IMPLEMENTED LOCALLY UNDER THE PO'S FINAL IMPLEMENTATION AUTHORIZATION (migration `0208`, the
+API and the mobile app; local commits only, not pushed) — NOT MERGED — NOT EFFECTIVE`. Record §23.23.
 The text binds only after two things: the Product Owner approves this final candidate, and the S8B-07 CP2-B pull request
 that implements it (Draft PR #420) merges. Until then nothing below is in force.
 
@@ -20,7 +21,8 @@ that implements it (Draft PR #420) merges. Until then nothing below is in force.
 - CW2-08 §19 and §22 (§8 keeps both);
 - CW2-08A (no human review of private conversation content);
 - the Public World's own rules, gates and runtime (§9). The Public World's publication philosophy and the
-  publisher-selected placement of a Replay video (N-2-C) are recorded in the Public World's own amendment,
+  publisher-selected placement (N-2-C; extended by C-1 to every Public content type: directly written topics, "Publish
+  from QANDEEL" topics and Replay videos) are recorded in the Public World's own amendment,
   [`PUB-SEL-01`](QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md), not here;
 - every other part of A-3.
 
@@ -286,8 +288,10 @@ it through that cluster. No profile page, no public list of a person's posts, no
 Shared World, no new channel of personal contact, and no disclosure beyond what the person chose to publish.
 
 This is recorded in the Public World's own contract,
-[`PUB-SEL-01`](QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md). Choosing the cluster,
-listing the video in it, discovery and viewing are completed in Stage 9. CP2-B builds no placement, no profile surface and
+[`PUB-SEL-01`](QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md). By the Product Owner's
+C-1 (2026-11-30) it governs every Public content type alike, not Replay videos alone: the person chooses the visible idea
+cluster, QANDEEL may suggest one, and QANDEEL's semantic engine may organize only inside the chosen cluster. Choosing the
+cluster, listing the video in it, discovery and viewing are completed in Stage 9. CP2-B builds no placement, no profile surface and
 no interim personal page.
 
 **G-2, as re-scoped by N-1-B and N-2-C (`QAN-BL-REPLAY-PUB-01`):**

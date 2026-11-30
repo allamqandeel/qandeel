@@ -333,9 +333,15 @@ async function wire(uid, fn, args = []) {
   return result;
 }
 
+/**
+ * S8B-07 CP2-B REPLAY-DIST-01 M-3 (0208): the API reads a moment through 0208's v2 wrapper - 0169's own row plus each
+ * topic's name as it stood at TC - so the capture records exactly that wrapper's answer.
+ */
+const ANALYSIS_V2 = 'public.read_my_replay_moment_analysis_v2(uuid,uuid,integer)';
+
 async function readVersion(uid, replay, version, ordinals) {
   const analysis = {};
-  for (const ordinal of ordinals) analysis[String(ordinal)] = await wire(uid, W.ANALYSIS, [replay, version, ordinal]);
+  for (const ordinal of ordinals) analysis[String(ordinal)] = await wire(uid, ANALYSIS_V2, [replay, version, ordinal]);
   return {
     replayId: replay,
     versionId: version,

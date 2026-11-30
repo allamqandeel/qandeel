@@ -30,6 +30,7 @@ import type {
   DisclosedMaterial,
   DisclosedQuestionAppearance,
   DisclosedSourceProvenanceRung,
+  DisclosedThreadName,
   DisclosedThreadRung,
   DisclosedWorldRung,
   HistoricalRung,
@@ -290,10 +291,25 @@ function liveFocusValue(raw: unknown, path: string): LiveFocusWireValue {
   }
 }
 
+/** M-3: the largest stored name - an alias is at most 60 characters (0198), a grounding wording at most 80. */
+const REPLAY_THREAD_NAME_MAX = 80;
+/**
+ * REPLAY-DIST-01 M-3: a closed pair, text exactly when the source is not NONE; never blank, never beyond the stored bound,
+ * never a source outside the closed set (no AI title, no count). Anything else refuses the whole moment.
+ */
+function replayThreadName(raw: unknown, path: string): DisclosedThreadName {
+  const name = shape(raw, path, ['text', 'source']);
+  const source = vocabulary(name.source, `${path}.source`, ['USER_ALIAS', 'GROUNDING_WORDING', 'NONE'] as const);
+  if (source === 'NONE') return name.text === null ? Object.freeze({ text: null, source }) : refuse(`${path}: NONE carries no text`);
+  const value = text(name.text, `${path}.text`);
+  if (value.trim().length === 0 || value.length > REPLAY_THREAD_NAME_MAX) return refuse(`${path}.text: a stored name`);
+  return Object.freeze({ text: value, source });
+}
+
 function decodeWorld(raw: unknown, tc: number): DisclosedWorldRung {
   const world = shape(raw, 'world', ['threads', 'liveFocus']);
   const threads = list(world.threads, 'world.threads', (entry, path) => {
-    const thread = shape(entry, path, ['id', 'establishmentPath', 'establishedInSession', 'establishedSp', 'groundingEmergingFocusId', 'home', 'state']);
+    const thread = shape(entry, path, ['id', 'establishmentPath', 'establishedInSession', 'establishedSp', 'groundingEmergingFocusId', 'home', 'state', 'name']);
     const home = shape(thread.home, `${path}.home`, ['x', 'y']);
     const establishedInSession = flag(thread.establishedInSession, `${path}.establishedInSession`);
     const establishedSp = spOrNull(thread.establishedSp, `${path}.establishedSp`, tc);
@@ -306,9 +322,10 @@ function decodeWorld(raw: unknown, tc: number): DisclosedWorldRung {
       groundingEmergingFocusId: identityOrNull(thread.groundingEmergingFocusId, `${path}.groundingEmergingFocusId`),
       home: Object.freeze({ x: integerText(home.x, `${path}.home.x`), y: integerText(home.y, `${path}.home.y`) }),
       state: vocabulary(thread.state, `${path}.state`, THREAD_STATES),
-      // COSMOS E-2 Slice A: the frozen Replay wire (0102 render contracts) predates D-4 — it names no Thread and carries no
-      // origin, and this decoder says so rather than inventing either.
-      name: Object.freeze({ text: null, source: 'NONE' as const }),
+      // S8B-07 CP2-B REPLAY-DIST-01 M-3 (0208; D-4 / Q-1): the topic's name AS IT STOOD at this moment's TC, resolved by the
+      // database from append-only evidence - the player, the preview and the video all draw it from this one disclosure.
+      name: replayThreadName(thread.name, `${path}.name`),
+      // Still no origin: it names a Session, which never crosses a Replay (S7-05 F-2). The decoder says so, never invents one.
       origin: null,
     });
   });

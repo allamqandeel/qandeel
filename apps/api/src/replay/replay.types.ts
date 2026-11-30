@@ -164,13 +164,19 @@ export type ReplayAnalyticalObjectRung =
   & { readonly readings: readonly ReplayReading[] };
 
 /**
- * A Replay's World rung keeps the shape it had before COSMOS E-2 Slice A (0198, Projection V2): a Thread's `origin` names a
- * Session, which never crosses a Replay (S7-01; S7-05 F-2), and its `name` (a grounding wording or the owner's private
- * alias) is not part of the frozen Replay wire, whose readers accept exactly the V1 Thread keys.
+ * A Replay's World rung: a Thread's `origin` names a Session, which never crosses a Replay (S7-01; S7-05 F-2). Its `name`
+ * crosses since S8B-07 CP2-B REPLAY-DIST-01 M-3 (0208; Product Owner D-2), and only AS IT STOOD at the moment's TC.
  */
 export interface ReplayMomentWorldRung extends Omit<DisclosedWorldRung, 'threads'> {
-  readonly threads: readonly Omit<DisclosedThread, 'name' | 'origin'>[];
+  readonly threads: readonly ReplayMomentThread[];
 }
+
+/**
+ * M-3: a topic's name at the moment's TC - the owner's own alias known before that moment, or the grounding wording bounded
+ * by the establishing Session Position - never the name it carries today. `NONE` carries no text, and the player says so
+ * honestly. A later rename never reaches an older moment.
+ */
+export type ReplayMomentThread = Omit<DisclosedThread, 'origin'>;
 
 export type ReplayMomentAnalysisView =
   | {
@@ -236,11 +242,17 @@ export type ReplayFinalizeView =
  */
 export type ReplayVideoDestination = 'DOWNLOAD' | 'SHARE_EXTERNALLY' | 'PUBLISH_TO_PUBLIC_WORLD';
 
+/**
+ * REPLAY-DIST-01 M-2c (0208): the publication's truthful state. `PUBLIC_PUBLICATION_NOT_OPEN` says the shared Public gate
+ * itself is closed (N-1-B), not that this video is refused: the app shows the act as not open yet and prepares nothing.
+ */
+export type ReplayVideoPublishState = 'AVAILABLE' | 'PUBLIC_PUBLICATION_NOT_OPEN' | 'NOT_AVAILABLE';
+
 /** Whether «إنشاء فيديو», «مشاركة» and the publication would be admitted now, for this version. A hint; every act re-checks. */
 export interface ReplayVideoAvailabilityView {
   readonly createAvailable: boolean;
   readonly shareAvailable: boolean;
-  readonly publishAvailable: boolean;
+  readonly publishState: ReplayVideoPublishState;
 }
 
 export type ReplayVideoRefusal = 'NOT_AVAILABLE_NOW' | 'SOURCE_CHANGED' | 'COMMAND_CONFLICT';

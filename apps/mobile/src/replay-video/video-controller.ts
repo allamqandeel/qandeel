@@ -206,7 +206,7 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
         newCommandId: ports.newCommandId, authorization: ports.authorization,
         liveCall: { active: () => ports.liveCall.isLive(), subscribe: (listener) => ports.liveCall.subscribe(() => listener(ports.liveCall.isLive())) },
         video: {
-          offer: { share: shown?.share === true, publish: shown?.publish === true },
+          offer: { share: shown?.share === true, publish: shown?.publish === 'AVAILABLE', publishNotOpen: shown?.publish === 'PUBLIC_PUBLICATION_NOT_OPEN' },
           async prepare(destination) {
             const answer = await ports.api.prepare(ports.newCommandId(), at.replayId, at.versionId, destination);
             return answer.kind === 'PACKAGE' ? answer.packageId : null;

@@ -837,9 +837,41 @@ async function verifyBehaviour(report) {
       const live = await rows(`SELECT n.nspname || '.' || p.proname AS name, p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
           WHERE n.nspname IN ('public', 'replay_private') AND (p.proname ~ 'distribution' OR n.nspname || '.' || p.proname = ANY($1::text[]))`, [in0104]);
       assert.ok(live.length >= in0104.length, 'A5s the distribution surface exists');
+      // RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (0208), declared: a later, approved migration changes exactly these
+      // I-06C bodies. A5s still proves what it is about - 0183 / 0184 re-create none of them - and every other body is still
+      // one defined before 0183. 0208's three re-created functions must be 0208's own body exactly; its narrowed guard must
+      // be its pre-0183 body with exactly 0169's erasure prefix after BEGIN, and nothing else.
+      const by0208 = new Map();
+      const text0208 = migration('0208');
+      for (const m of text0208.matchAll(/CREATE (?:OR REPLACE )?FUNCTION ([a-z_]+\.[a-z_0-9]+)\(/gu)) {
+        const tail = text0208.slice(m.index);
+        const open = /\bAS\s+(\$[A-Za-z_]*\$)/u.exec(tail);
+        const start = open.index + open[0].length;
+        by0208.set(m[1], tail.slice(start, tail.indexOf(open[1], start)));
+      }
+      const RECREATED_BY_0208 = ['public.derive_replay_distribution_required_approvers_v1', 'public.resolve_replay_analytical_distribution_authority_v1',
+        'public.resolve_replay_distribution_prerequisites_v1'];
+      const NARROWED_BY_0208 = ['public.reject_replay_distribution_mutation_v1'];
+      const ERASURE_PREFIX = "\n  -- S7-01 (0169): the governed account erasure alone may DELETE; nothing else changes.\n"
+        + "  IF TG_OP = 'DELETE' THEN\n"
+        + "    IF pg_catalog.current_setting('qandeel.account_erasure', true) = pg_catalog.txid_current()::text THEN\n"
+        + '      IF account_erasure_private.erasure_authorized_v1() THEN RETURN OLD; END IF;\n'
+        + '    END IF;\n'
+        + '  END IF;';
+      for (const name of RECREATED_BY_0208) assert.ok(by0208.has(name), `A5s 0208 re-creates ${name}`);
       for (const f of live) {
         assert.equal(new RegExp(`FUNCTION ${f.name.replace('.', '\\.')}\\(`, 'u').test(ours), false, `A5s 0183 / 0184 never re-create ${f.name}`);
-        assert.ok(bodies.get(f.name)?.has(f.prosrc.replace(/\r\n/gu, '\n')), `A5s ${f.name} is a body defined before 0183`);
+        const body = f.prosrc.replace(/\r\n/gu, '\n');
+        if (RECREATED_BY_0208.includes(f.name)) {
+          assert.equal(body, by0208.get(f.name), `A5s ${f.name} is exactly 0208's body`);
+        } else if (NARROWED_BY_0208.includes(f.name)) {
+          const at = body.indexOf(ERASURE_PREFIX);
+          assert.ok(at > 0 && body.indexOf(ERASURE_PREFIX, at + 1) === -1, `A5s ${f.name} carries 0169's erasure prefix exactly once`);
+          assert.ok(bodies.get(f.name)?.has(body.slice(0, at) + body.slice(at + ERASURE_PREFIX.length)),
+            `A5s ${f.name} is a body defined before 0183 with exactly 0169's erasure prefix (0208 M-4)`);
+        } else {
+          assert.ok(bodies.get(f.name)?.has(body), `A5s ${f.name} is a body defined before 0183`);
+        }
       }
     });
 

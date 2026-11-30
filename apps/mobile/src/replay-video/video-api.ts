@@ -5,7 +5,8 @@
  * AC-01 authorized seam (the bearer decided per request, never in a URL); every answer is decoded EXACTLY (an unknown
  * or extra key is refused); the identity is the token's, never a field; nothing here is logged.
  *
- *   GET  /replay/:replayId/versions/:versionId/video                  { createAvailable, shareAvailable, publishAvailable }
+ *   GET  /replay/:replayId/versions/:versionId/video                  { createAvailable, shareAvailable, publishState }
+ *        publishState: AVAILABLE | PUBLIC_PUBLICATION_NOT_OPEN | NOT_AVAILABLE (REPLAY-DIST-01 M-2c, 0208)
  *   POST /replay/:replayId/versions/:versionId/video-packages         { commandId, destination[, confirmed: true] }
  *   POST /replay/video-packages/:packageId/publish                    { commandId }
  *   POST /replay/video-packages/:packageId/unpublish                  { commandId }   (never gated)
@@ -14,10 +15,16 @@ import type { RuntimeHttpFetch } from '../runtime-entry';
 
 export type ReplayVideoDestination = 'DOWNLOAD' | 'SHARE_EXTERNALLY' | 'PUBLISH_TO_PUBLIC_WORLD';
 
+/**
+ * REPLAY-DIST-01 M-2c (0208): the publication's truthful state. PUBLIC_PUBLICATION_NOT_OPEN: the shared Public gate itself is
+ * closed (N-1-B), not this video refused; the sheet says so and prepares nothing.
+ */
+export type ReplayVideoPublishState = 'AVAILABLE' | 'PUBLIC_PUBLICATION_NOT_OPEN' | 'NOT_AVAILABLE';
+
 export interface ReplayVideoAvailability {
   readonly create: boolean;
   readonly share: boolean;
-  readonly publish: boolean;
+  readonly publish: ReplayVideoPublishState;
 }
 
 /** A bounded answer: the package, one refusal word, or no readable answer (UNKNOWN: the same command may be asked again). */
@@ -57,14 +64,15 @@ const exactly = (v: unknown, keys: readonly string[]): v is Record<string, unkno
 };
 const sameId = (v: unknown, id: string): boolean => typeof v === 'string' && UUID.test(v) && v.toLowerCase() === id.toLowerCase();
 const id = (v: string) => encodeURIComponent(v);
+const PUBLISH_STATES: readonly ReplayVideoPublishState[] = ['AVAILABLE', 'PUBLIC_PUBLICATION_NOT_OPEN', 'NOT_AVAILABLE'];
 
 export function decodeVideoAvailability(body: unknown): ReplayVideoAvailability | null {
-  if (!exactly(body, ['createAvailable', 'shareAvailable', 'publishAvailable'])) return null;
-  const { createAvailable: create, shareAvailable: share, publishAvailable: publish } = body;
-  if (typeof create !== 'boolean' || typeof share !== 'boolean' || typeof publish !== 'boolean') return null;
-  // Sharing and publishing are offered only where creating is (0207 10b).
-  if ((share || publish) && !create) return null;
-  return { create, share, publish };
+  if (!exactly(body, ['createAvailable', 'shareAvailable', 'publishState'])) return null;
+  const { createAvailable: create, shareAvailable: share, publishState: publish } = body;
+  if (typeof create !== 'boolean' || typeof share !== 'boolean' || !PUBLISH_STATES.includes(publish as ReplayVideoPublishState)) return null;
+  // Sharing, and any publication state but NOT_AVAILABLE, exist only where creating does (0207 10b; 0208 M-2c).
+  if ((share || publish !== 'NOT_AVAILABLE') && !create) return null;
+  return { create, share, publish: publish as ReplayVideoPublishState };
 }
 
 export function decodeVideoPackage(body: unknown, destination: ReplayVideoDestination): ReplayVideoPackageAnswer {

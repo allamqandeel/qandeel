@@ -3086,6 +3086,14 @@ An identity used by independent Public activity is kept and stays with `QAN-BL-A
 lasting `BLOCKED` (`REPLAY-DIST-01` §10). The earlier "Not covered" paragraph (N-3) is superseded by this, from the
 merge. The status and owner are unchanged.
 
+*Progress note (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL IMPLEMENTATION AUTHORIZATION — REPLAY-DIST-01";
+record §23.23; local commits only, not merged; not a disposition):* M-4 is implemented in `0208`
+(`account_erasure_private.erase_replay_distribution_v1`, the five distribution guards narrowed in place, nine census
+probes) and proven against real PostgreSQL 17 (`verify-migration-0208` T-DB-10a – T-DB-11). What remains in this item
+after the merge: non-Personal Replay sources, and a publication that really took place (Stage 9, `PUB-GATE`; until
+then no Replay video can be `PUBLISHED`). Project-wide erasure stays `QAN-BL-REPLAY-S9-01` A-5. The status and owner
+are unchanged.
+
 ### `QAN-BL-PROD-09` — No World Opens in Production Without an Automated Account-Deletion Coverage Check
 
 Admitted under BG-06 / BG-08 by ACCT-DEL-01 at its closing change (2026-10-17; PR #345, not merged; effective from its
@@ -4578,6 +4586,15 @@ to the Product Owner (N-2).
 G-1 and G-2 stay open, and this item is not closed before both meet their approved scope. Stage 9's obligations are in
 `QAN-BL-REPLAY-S9-01`.
 
+*Progress note (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL IMPLEMENTATION AUTHORIZATION — REPLAY-DIST-01";
+record §23.23; local commits only, not merged; not a disposition):* the Replay side of publishing is implemented and
+proven as far as the closed shared Public gate (N-1-B, AC-R3a): one export for save, share and publish, the upload
+verified and attached, the publish refused at the gate with nothing of it surviving the rollback, and cleanup with no
+orphan (`verify-migration-0208` T-DB-06). The hint v2 says the truth (`PUBLIC_PUBLICATION_NOT_OPEN`) and the sheet
+offers no press. `PUBLISHED`, viewing from another account through the chosen idea cluster (`PUB-SEL-01`, C-1) and
+withdrawal after a real publication are AC-R3b, Stage 9, NOT TESTED. G-2 and this item stay open. The status is
+unchanged.
+
 
 *Decision (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO RESOLUTIONS N-1 THROUGH N-5"; record §23.22; not a disposition):*
 - **N-1-B:** no `PUB-GATE` in CP2-B. CP2-B proves Replay's real path as far as the closed Public gate, with no bypass and
@@ -4708,7 +4725,7 @@ result. The run was not repeated.
   | A-8 | Video production, upload and distribution resources operationally isolated from live calls | `QAN-BL-PROD-12`, `QAN-BL-PROD-11` | not proven on hosted infrastructure | HOSTED-DEPLOY-01 | the hosted pool-isolation and monitoring proofs pass | production release |
   | A-9 | Live-call priority: those services never slow QANDEEL or degrade a call. Three cases (`REPLAY-DIST-01` §12): starting Replay / export / upload during a call is refused; a new call cancels a running export; a new call stops a running upload | `QAN-BL-PROD-12` (INFRA-07-01); `QAN-BL-VOICE-07` / GCR-01-A (latency) | local engineering evidence only (CP2-B proves the three cases locally); a simulated call is never a real call | A-8 | real concurrent-call evidence shows no regression in the call's latency targets | production release |
   | A-10 | Integrated regression tests between Stage 9 and Replay | this item | none | A-1 … A-9 | publish; view from another account; withdraw; permissions; Public moderation once it exists; account erasure; privacy; video integrity; live-call priority | Stage 9 closure |
-  | A-11 | Publication of a Replay video in the idea cluster the publisher chooses; its listing, discovery and viewing there; the Public World's privacy rules (no public personal pages, no public list of a person's publications, no path into another person's Personal or Shared World, no new means of personal contact, no disclosure beyond the published material, no automatic place imposed) | `PUB-SEL-01` (N-2-C); `QAN-BL-REPLAY-PUB-01` (G-2) | decided, not designed; no COSMOS redesign, no Replay rebuild, no interim personal page | A-1, the Product Owner's answer on extending it to other sources (record §23.22) | a second account finds and watches the video only through its chosen cluster; no surface lists a person's publications | Stage 9 closure; production release |
+  | A-11 | Publication in the idea cluster the publisher chooses, for EVERY Public content type (directly written topics, "Publish from QANDEEL" topics and Replay videos; C-1, 2026-11-30); QANDEEL may suggest a cluster and its semantic engine may organize only inside the chosen one; listing, discovery and viewing there; the Public World's privacy rules (no public personal pages, no public list of a person's publications, no path into another person's Personal or Shared World, no new means of personal contact, no disclosure beyond the published material, no automatic place imposed) | `PUB-SEL-01` (N-2-C); `QAN-BL-REPLAY-PUB-01` (G-2) | decided (N-2-C; extended to every content type by C-1, record §23.23), not designed; no Public engine or COSMOS change now, no Replay rebuild, no interim personal page | A-1 | for each content type, a second account finds and reads or watches a publication only through the cluster its publisher chose; no cluster is chosen automatically; no surface lists a person's publications | Stage 9 closure; production release |
   | A-12 | Replay joins the unified Credit balance (roadmap Stage 9 (5); N-4). The real resource consumption and cost of every Replay stage stay measured | roadmap §5.1; `REPLAY-DIST-01` §11 | not implemented; D-3 bars new commercial terms in CP2-B and does not cancel this | the Product Owner's pricing, quota and limit decisions | Replay is metered in the shared Credits system with no price, quota or limit the Product Owner did not approve | Stage 9 closure |
 
 - **Closure gate (B):** Stage 9 may not be declared complete or closed until it is proven that its changes caused no

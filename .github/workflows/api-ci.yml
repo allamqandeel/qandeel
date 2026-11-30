@@ -1492,6 +1492,12 @@ jobs:
       # bounded evidence, the public video's upload / verify / commit / withdraw / erase, D-07 through the real I-06C chain.
       - name: Verify S8B-07 CP2-B Replay distribution delivery (0207) against real PostgreSQL
         run: npm run verify:replay-distribution-delivery:integration
+      # S8B-07 CP2-B REPLAY-DIST-01 (the PO's FINAL IMPLEMENTATION AUTHORIZATION, 2026-11-30, M-1 - M-4, N-1-B, C-1):
+      # migration 0208 - the source half for the creator's own material (QANDEEL's included), the analytical and CW2-08
+      # seams bound to the two real gates with no seam body replaced, the hint v2, the historical topic names with their
+      # concurrency and performance proof on real connections, and the Replay-scoped account erasure.
+      - name: Verify S8B-07 CP2-B REPLAY-DIST-01 (0208) against real PostgreSQL
+        run: npm run verify:replay-dist-01:integration
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

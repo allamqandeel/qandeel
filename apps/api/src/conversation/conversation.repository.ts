@@ -4,7 +4,7 @@ import type {
   ConversationExchange, ConversationSession, ConversationSessionCatalogEntry, ConversationSessionTitle,
   ConversationThreadAlias, ConversationTurn,
 } from './conversation.types';
-import { SupabaseDataApiService } from './supabase-data-api.service';
+import { DataApiError, readDataApiUpstreamIdentity, SupabaseDataApiService } from './supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from './supabase-service-role-api.service';
 import { CorrelationService } from '../observability/correlation.service';
 import type { RuntimeRoutePair } from '../intelligence-runtime/fast-deep-routing-contract';
@@ -14,7 +14,11 @@ import {
 } from '../interaction-preferences/interaction-preferences.types';
 
 const SESSION_FIELDS = 'id,status,channel,created_at,updated_at,last_activity_at,closed_at';
-const TURN_FIELDS = 'id,session_id,role,status,content,processing_path,routing_reason,source_turn_id,idempotency_key,created_at,updated_at,completed_at';
+/** REPLAY-DIST-01 M-3 (0208): a rename that gave way to the person's own commits (lock_not_available), and its bound. */
+const THREAD_ALIAS_GAVE_WAY = '55P03';
+const THREAD_ALIAS_ATTEMPTS = 3;
+const THREAD_ALIAS_RETRY_DELAY_MS = 50;
+const TURN_FIELDS ='id,session_id,role,status,content,processing_path,routing_reason,source_turn_id,idempotency_key,created_at,updated_at,completed_at';
 
 @Injectable()
 export class ConversationRepository {
@@ -66,13 +70,26 @@ export class ConversationRepository {
     return rows[0];
   }
 
-  /** Slice A: append the caller's alias for one owned Thread (0198 definer; 42501 for a Thread the caller does not own). */
+  /**
+   * Slice A: append the caller's alias for one owned Thread (0198 definer; 42501 for a Thread the caller does not own).
+   * S8B-07 CP2-B REPLAY-DIST-01 M-3 (0208): the rename waits at most 500 ms for the person's own conversation commits and
+   * then gives way (55P03) rather than hold them up. An attempt that gave way wrote nothing, so it is retried a bounded
+   * number of times, briefly; a rename that still cannot run fails as before.
+   */
   async setThreadAlias(accessToken: string, threadId: string, alias: string): Promise<ConversationThreadAlias> {
-    const rows = await this.dataApi.request<ConversationThreadAlias[]>(accessToken, 'rpc/set_conversation_thread_alias_v1', {
-      method: 'POST',
-      body: JSON.stringify({ p_thread_id: threadId, p_alias: alias }),
-    });
-    return rows[0];
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const rows = await this.dataApi.request<ConversationThreadAlias[]>(accessToken, 'rpc/set_conversation_thread_alias_v1', {
+          method: 'POST',
+          body: JSON.stringify({ p_thread_id: threadId, p_alias: alias }),
+        });
+        return rows[0];
+      } catch (error) {
+        const gaveWay = error instanceof DataApiError && readDataApiUpstreamIdentity(error).databaseCode === THREAD_ALIAS_GAVE_WAY;
+        if (!gaveWay || attempt >= THREAD_ALIAS_ATTEMPTS) throw error;
+        await new Promise((resolve) => setTimeout(resolve, THREAD_ALIAS_RETRY_DELAY_MS * attempt));
+      }
+    }
   }
 
   async findSession(accessToken: string, id: string, userId: string): Promise<ConversationSession | undefined> {

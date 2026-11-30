@@ -631,9 +631,8 @@ async function verifyReconciliation(report, f, base) {
 // ------------------------------------------------------------ 6. concurrency
 async function verifyConcurrency(report, f, base) {
   await asRole('postgres');
-  const analytical = await rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM,
-    { expect: ['UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'] });
-  const gate = await rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM, { expect: ['NOT_EVALUATED'] });
+  const analytical = await rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM, await rt.productionSeam('analytical'));
+  const gate = await rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM, await rt.productionSeam('prerequisite'));
 
   let sourceRace = null;
   let withdrawalRace = null;

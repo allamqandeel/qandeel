@@ -67,6 +67,10 @@ export function ReplayDistributionSheet({ controller, language, preview, onClose
       {live && !busy && state.offered.share ? action('share', () => void controller.share(), 'qandeel-replay-distribution-share') : null}
       {live && !busy && state.offered.publish && !state.published && !confirming
         ? action('publish', () => setConfirming(true), 'qandeel-replay-distribution-publish') : null}
+      {live && !busy && state.offered.publishNotOpen && !state.published
+        ? <View testID="qandeel-replay-distribution-publish-not-open" accessible accessibilityLabel={`${copy.publish}. ${copy.publishNotOpen}`}>
+            {text('publish', 'supporting')}{text('publishNotOpen')}
+          </View> : null}
       {live && !busy && confirming ? (
         <View testID="qandeel-replay-distribution-confirm" style={{ gap: 8 }}>
           {text('publishConfirmText')}

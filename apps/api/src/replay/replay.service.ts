@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
-import type { DisclosedReading, HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { DisclosedReading, DisclosedThreadName, HistoricalSemanticDepth, ThreadNameSource } from '@qandeel/runtime';
 import { DataApiError, readDataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
 import { discloseAnalyticalRungs, isHistoricalSemanticDepth } from '../historical-projection/historical-disclosure';
 import { mapHistoricalAnalyticalFamilies } from '../historical-projection/historical-projection-mapper';
@@ -8,7 +8,7 @@ import type {
   ReplayCapabilityView, ReplayCoverageClass, ReplayDraftCommandView, ReplayFinalizeView, ReplayLifecycle, ReplayMoment,
   ReplayMomentAnalysisView, ReplayMomentsView, ReplayNotViewableClass, ReplayPreviewView, ReplayReading, ReplayRefusal, ReplayReopenView,
   ReplaySummary, ReplayVersionView, ReplayVideoAvailabilityView, ReplayVideoDestination, ReplayVideoPackageView, ReplayVideoPublishView,
-  ReplayVideoUnpublishView, ReplayView,
+  ReplayVideoPublishState, ReplayVideoUnpublishView, ReplayView,
 } from './replay.types';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -40,7 +40,8 @@ const VIDEO_DESTINATIONS: readonly ReplayVideoDestination[] = ['DOWNLOAD', 'SHAR
 const VIDEO_PACKAGE_REFUSALS = ['NOT_AVAILABLE_NOW', 'SOURCE_CHANGED', 'COMMAND_CONFLICT'] as const;
 const VIDEO_PUBLICATION_REFUSALS = ['NOT_AVAILABLE_NOW', 'SOURCE_CHANGED', 'COMMAND_CONFLICT', 'VIDEO_NOT_ATTACHED'] as const;
 const VIDEO_WITHDRAWAL_REFUSALS = ['NOT_AVAILABLE_NOW', 'COMMAND_CONFLICT'] as const;
-const VIDEO_AVAILABILITY_KEYS = ['create_available', 'share_available', 'publish_available'];
+const VIDEO_AVAILABILITY_KEYS = ['create_available', 'share_available', 'publish_state'];
+const VIDEO_PUBLICATION_STATES: readonly ReplayVideoPublishState[] = ['AVAILABLE', 'PUBLIC_PUBLICATION_NOT_OPEN', 'NOT_AVAILABLE'];
 const VIDEO_PACKAGE_KEYS = ['outcome', 'package_id', 'destination_action'];
 const VIDEO_PUBLICATION_KEYS = ['outcome', 'package_id'];
 
@@ -84,7 +85,12 @@ const VERSION_KEYS = ['replay_id', 'replay_version_id', 'replay_version_revision
   'moment_count', 'temporal_discontinuity_count', 'first_tc', 'last_tc', 'render_contract_revision', 'render_contract_schema', 'source_medium_class',
   ...Object.values(POLICY_COLUMNS), 'source_layer', 'analytical_layer', 'viewing_state', 'not_viewable_class'];
 const MOMENT_KEYS = ['selected_ordinal', 'tc', 'source_role', 'original_medium', 'omitted_before', 'source_text'];
-const ANALYSIS_KEYS = ['outcome', 'selected_ordinal', 'tc', 'analysis'];
+const ANALYSIS_KEYS = ['outcome', 'selected_ordinal', 'tc', 'analysis', 'thread_names'];
+/** REPLAY-DIST-01 M-3: one name per Thread of the moment, a closed pair; an alias is at most 60 characters, a wording 80. */
+const THREAD_NAME_ENTRY_KEYS = ['threadId', 'name'];
+const THREAD_NAME_KEYS = ['text', 'source'];
+const THREAD_NAME_SOURCES: readonly ThreadNameSource[] = ['USER_ALIAS', 'GROUNDING_WORDING', 'NONE'];
+const THREAD_NAME_MAX = 80;
 
 const invalid = (): never => { throw new BadRequestException({ outcome: 'INVALID_REQUEST' }); };
 const unavailable = (): never => { throw new ServiceUnavailableException({ outcome: 'UNAVAILABLE' }); };
@@ -152,6 +158,27 @@ function summaryOf(row: unknown): ReplaySummary {
   if (versionId === null ? row.current_version_finalized !== false : !isUuid(versionId) || typeof finalized !== 'boolean') return unavailable();
   return { replayId: lower(row.replay_id), lifecycle: row.replay_lifecycle, createdAt: row.created_at,
     currentVersionId: versionId === null ? null : lower(versionId as string), currentVersionFinalized: finalized as boolean | null };
+}
+
+/**
+ * REPLAY-DIST-01 M-3 (0208): the names the database resolved at the moment's TC, one per Thread of the analysis, in the
+ * analysis's own order - exactly the same Thread set, each a closed pair (text exactly when the source is not NONE, never
+ * blank, never longer than the stored bound). Anything else is transport corruption: the whole moment is UNAVAILABLE,
+ * never a moment shown with a guessed, missing or present-day name.
+ */
+function threadNamesOf(raw: unknown, threadIds: readonly string[]): ReadonlyMap<string, DisclosedThreadName> {
+  if (!Array.isArray(raw) || raw.length !== threadIds.length) return unavailable();
+  const names = new Map<string, DisclosedThreadName>();
+  raw.forEach((entry: unknown, index) => {
+    if (!isRow(entry, THREAD_NAME_ENTRY_KEYS) || !isUuid(entry.threadId) || lower(entry.threadId) !== lower(threadIds[index])) return unavailable();
+    const name = entry.name;
+    if (!isRow(name, THREAD_NAME_KEYS) || !isOneOf(name.source, THREAD_NAME_SOURCES)) return unavailable();
+    const text = name.text;
+    if (name.source === 'NONE' ? text !== null
+      : typeof text !== 'string' || text.trim().length === 0 || text.length > THREAD_NAME_MAX) return unavailable();
+    names.set(lower(entry.threadId), { text: text as string | null, source: name.source });
+  });
+  return names.size === threadIds.length ? names : unavailable();
 }
 
 function momentOf(row: unknown, index: number): ReplayMoment {
@@ -259,14 +286,15 @@ export class ReplayService {
   }
 
   async videoAvailability(token: string, replayId: string, versionId: string): Promise<ReplayVideoAvailabilityView> {
-    const none = { createAvailable: false, shareAvailable: false, publishAvailable: false };
+    const none = { createAvailable: false, shareAvailable: false, publishState: 'NOT_AVAILABLE' as const };
     if (!isUuid(replayId) || !isUuid(versionId)) return none;
     const row = oneRow(await this.guard(() => this.repository.videoAvailability(token, lower(replayId), lower(versionId))), VIDEO_AVAILABILITY_KEYS);
-    const { create_available: create, share_available: share, publish_available: publish } = row;
-    if (typeof create !== 'boolean' || typeof share !== 'boolean' || typeof publish !== 'boolean') return unavailable();
-    // Sharing and publishing are offered only where creating is (0207 10b): anything else is a contradiction.
-    if ((share || publish) && !create) return unavailable();
-    return { createAvailable: create, shareAvailable: share, publishAvailable: publish };
+    const { create_available: create, share_available: share, publish_state: publish } = row;
+    if (typeof create !== 'boolean' || typeof share !== 'boolean' || !isOneOf(publish, VIDEO_PUBLICATION_STATES)) return unavailable();
+    // Sharing and any publication state but NOT_AVAILABLE exist only where creating does (0207 10b; 0208 M-2c): anything
+    // else is a contradiction.
+    if ((share || publish !== 'NOT_AVAILABLE') && !create) return unavailable();
+    return { createAvailable: create, shareAvailable: share, publishState: publish };
   }
 
   async prepareVideoPackage(token: string, replayId: string, versionId: string, body: unknown): Promise<ReplayVideoPackageView> {
@@ -386,7 +414,7 @@ export class ReplayService {
     if (row.selected_ordinal !== ordinal || !isPosition(row.tc)) return unavailable();
     const tc = row.tc;
     if (row.outcome === 'NOT_VIEWABLE' || row.outcome === 'ANALYSIS_NOT_CURRENTLY_AVAILABLE') {
-      return row.analysis === null ? { outcome: row.outcome, ordinal, tc } : unavailable();
+      return row.analysis === null && row.thread_names === null ? { outcome: row.outcome, ordinal, tc } : unavailable();
     }
     if (row.outcome !== 'AVAILABLE') return unavailable();
     let rungs;
@@ -405,9 +433,12 @@ export class ReplayService {
     const analyticalObject: ReplayMomentAnalysisObject = rungs.analyticalObject.status === 'DISCLOSED'
       ? { status: 'DISCLOSED', value: { ...rungs.analyticalObject.value, readings: rungs.analyticalObject.value.readings.map(readingOf) } }
       : { status: 'DEPTH_WITHHELD' };
-    // Nor does a Thread (COSMOS E-2 Slice A added `name` and `origin` to the projection's Threads): the World leaves in the
-    // frozen V1 Thread shape, so no Session identity and no private name crosses a Replay.
-    const world = { ...rungs.world, threads: rungs.world.threads.map(({ name: _name, origin: _origin, ...thread }) => thread) };
+    // Nor does a Thread's origin (COSMOS E-2 Slice A): it names a Session. Its name crosses only as it stood at this TC
+    // (REPLAY-DIST-01 M-3, 0208), from the database's historical resolution - never the frozen V1 analysis's absence of
+    // one, and never the name the topic carries today.
+    const names = threadNamesOf(row.thread_names, rungs.world.threads.map((thread) => thread.id));
+    const world = { ...rungs.world, threads: rungs.world.threads.map(({ name: _name, origin: _origin, ...thread }) =>
+      ({ ...thread, name: names.get(lower(thread.id)) ?? unavailable() })) };
     return { outcome: 'AVAILABLE', ordinal, tc, depth, world, thread: rungs.thread, session,
       analyticalObject, sourceProvenance: rungs.sourceProvenance };
   }

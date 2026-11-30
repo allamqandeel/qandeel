@@ -59,6 +59,16 @@ const G1_DEFINERS = [
   'replay_private.withdraw_my_replay_video_publication_v1(uuid,uuid)',
 ];
 const g1Applied = async () => (await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [G1_DEFINERS[0]]))[0].applied;
+// RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (migration 0208, Product Owner approved): 0208 adds, in the same S7-01 pattern,
+// two v2 reads (their public INVOKER wrappers and replay_private definers: the moment read with the topic names as they
+// stood at TC, M-3, and the truthful hint, M-2c) and ONE private helper no role executes (the historical-name resolver).
+// They are named here exactly: nothing else joins, and every rule below holds for them too.
+const DIST01_DEFINERS = [
+  'replay_private.read_my_replay_moment_analysis_v2(uuid,uuid,integer)',
+  'replay_private.read_my_replay_video_availability_v2(uuid,uuid)',
+];
+const DIST01_HELPERS = ['replay_private.resolve_thread_name_at_v1(uuid,uuid,uuid,integer)'];
+const dist01Applied = async () => (await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [DIST01_DEFINERS[0]]))[0].applied;
 const NOBODY = [P.SET_GATE, P.BIND_GATE, P.IDENTITY, P.RANGE, P.VIEWING, P.EVIDENCE_GUARD, P.MODULE, P.MODULE_RESIDUE,
   'account_erasure_private.erase_account_v1(uuid)', 'account_erasure_private.residue_classes_v1(uuid,uuid[])'];
 const GUARDS = ['public.reject_replay_component_mutation_v1()', 'public.reject_replay_version_component_mutation_v1()'];
@@ -173,8 +183,12 @@ async function verifyPosture(report) {
   await report.section('A02 replay_private: every definer pinned, auth.uid()-derived, no dynamic SQL; authenticated reaches only the eleven', async () => {
     const fns = await rows(`SELECT pr.oid::regprocedure::text sig, pr.proname, pr.prosecdef, pr.proconfig, pr.prosrc
                               FROM pg_proc pr JOIN pg_namespace n ON n.oid = pr.pronamespace WHERE n.nspname = 'replay_private'`);
-    const definers = [...PRIVATE_DEFINERS, ...((await g1Applied()) ? G1_DEFINERS : [])];
-    assert.equal(fns.length, definers.length + 6, 'A02 the private schema holds exactly the eleven definers (and 0207’s four, G-1) and six helpers');
+    const dist01 = await dist01Applied();
+    const definers = [...PRIVATE_DEFINERS, ...((await g1Applied()) ? G1_DEFINERS : []), ...(dist01 ? DIST01_DEFINERS : [])];
+    const helpers = 6 + (dist01 ? DIST01_HELPERS.length : 0);
+    assert.equal(fns.length, definers.length + helpers,
+      'A02 the private schema holds exactly the eleven definers (and 0207’s four, G-1; 0208’s two, REPLAY-DIST-01) and six helpers (and 0208’s one)');
+    if (dist01) for (const fn of DIST01_HELPERS) assert.ok(fns.some((x) => x.sig === fn), `A02 0208's helper is exactly ${fn}`);
     for (const f of fns) {
       assert.ok((f.proconfig ?? []).some((c) => c === 'search_path=' || c === 'search_path=""'), `A02 ${f.sig} pins search_path`);
       assert.doesNotMatch(f.prosrc.replace(/--[^\n]*/gu, ''), /\bEXECUTE\s/u, `A02 ${f.sig} runs no dynamic SQL`);
@@ -186,7 +200,7 @@ async function verifyPosture(report) {
       assert.match(p.prosrc, /auth\.uid\(\)/u, `A02 ${fn} derives the human from auth.uid()`);
       assert.equal(await rt.canExecute('authenticated', fn), true, `A02 authenticated executes ${fn} (the INVOKER wrapper runs as it)`);
     }
-    for (const fn of NOBODY) {
+    for (const fn of [...NOBODY, ...(dist01 ? DIST01_HELPERS : [])]) {
       for (const role of ['public', 'anon', 'authenticated', 'service_role']) assert.equal(await rt.canExecute(role, fn), false, `A02 ${role} must not execute ${fn}`);
     }
     const [{ usage }] = await rows("SELECT has_schema_privilege('service_role', 'replay_private', 'USAGE') usage");
@@ -195,7 +209,8 @@ async function verifyPosture(report) {
 
   await report.section('A03 nothing frozen was granted: no I-06 function is client-executable; the creator resolvers stay service_role-only', async () => {
     const wrappers = new Set([...Object.values(W).map((fn) => fn.slice('public.'.length, fn.indexOf('('))),
-      ...((await g1Applied()) ? G1_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : [])]);
+      ...((await g1Applied()) ? G1_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
+      ...((await dist01Applied()) ? DIST01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : [])]);
     const frozen = await rows(`SELECT pr.oid::regprocedure::text sig, pr.proname FROM pg_proc pr
                                  JOIN pg_namespace n ON n.oid = pr.pronamespace
                                 WHERE n.nspname = 'public' AND pr.proname ~ 'replay' AND pr.prokind = 'f'`);
@@ -278,7 +293,17 @@ async function verifyPosture(report) {
       ['FROM public.replay_source_manifest_versions x WHERE x.shared_world_id = ANY (p_worlds)) THEN v := v || ', 'C5']]) {
       census = once(census, `${probe}'REPLAY'::text; END IF;`, `${probe}${out}; END IF;`, label);
     }
-    const liveCensus = await live('account_erasure_private.residue_classes_v1(uuid,uuid[])');
+    let liveCensus = await live('account_erasure_private.residue_classes_v1(uuid,uuid[])');
+    // RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (0208 M-4 (e)), declared: 0208 narrows exactly nine probes so they no longer
+    // count what its Replay-scoped erasure removes. Each of 0208's own (from, to) pairs, read from 0208 itself, is undone
+    // exactly once; what remains must be byte for byte the census this scenario has always proved.
+    if (await dist01Applied()) {
+      const block = migration('0208').split('-- (e) The residue census')[1].split('-- (f) Coverage')[0];
+      const literal = "'((?:[^']|'')*)'";
+      const pairs = [...block.matchAll(new RegExp(`ARRAY\\[${literal},\\s*${literal}\\]`, 'gu'))].map((m) => [m[1].replace(/''/gu, "'"), m[2].replace(/''/gu, "'")]);
+      assert.equal(pairs.length, 9, 'A07 0208 declares exactly nine census edits');
+      for (const [from, to] of pairs) liveCensus = once(liveCensus, to, from, `0208 ${from.slice(0, 40)}`);
+    }
     const added = liveCensus.slice(liveCensus.indexOf('  -- S7-01 (0169): an own Replay'), liveCensus.indexOf(`${out}; END IF;\n`, liveCensus.indexOf('  -- S7-01 (0169): an own Replay')) + `${out}; END IF;\n`.length);
     assert.ok(added.startsWith('  -- S7-01 (0169)'), 'A07 the census carries the one added probe');
     assert.equal(liveCensus.replace(added, ''), census, 'A07 the census is 0164 plus C1-C5 and nothing else');
@@ -322,9 +347,18 @@ async function verifyPosture(report) {
   });
 
   await report.section('A09 CW2-08 stays closed: the Replay distribution prerequisite seam answers NOT_EVALUATED', async () => {
+    // RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (0208 M-2b, Product Owner D-3 / Q-2), declared: the seam is now bound to
+    // the two real operator gates and the creator's own entitlement. Nothing here is the creator's finalized MY_WORLD
+    // package, so it still clears nothing: REFUSED (never CLEARED), NOT_ENTITLED, and a basis that claims no evaluation
+    // (save / share) or names the shared Public seam (PUBLISH). Before 0208 it is NOT_EVALUATED, as before.
+    const dist01 = await dist01Applied();
     for (const destination of ['SHARE_EXTERNALLY', 'DOWNLOAD', 'PUBLISH_TO_PUBLIC_WORLD']) {
       const [seam] = await rows('SELECT * FROM public.resolve_replay_distribution_prerequisites_v1(gen_random_uuid(), $1)', [destination]);
-      assert.equal(seam.clearance, 'NOT_EVALUATED', `A09 ${destination} is NOT_EVALUATED`);
+      if (!dist01) { assert.equal(seam.clearance, 'NOT_EVALUATED', `A09 ${destination} is NOT_EVALUATED`); continue; }
+      assert.equal(seam.clearance, 'REFUSED', `A09 ${destination} clears nothing that is not the creator's own package`);
+      assert.equal(seam.entitlement_state, 'NOT_ENTITLED', `A09 ${destination} has no entitlement`);
+      assert.match(seam.clearance_basis, destination === 'PUBLISH_TO_PUBLIC_WORLD' ? /shared Public publication seam/u : /no evaluation claimed/u,
+        `A09 ${destination} records its true basis`);
     }
   });
 }

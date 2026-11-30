@@ -1,5 +1,7 @@
 # QANDEEL S8B-07 — Original Audio Replay, Media Rendering & Distribution: Implementation Record v1
 
+**Slice (2026-11-30, CP2-B, REPLAY-DIST-01):** S8B-07 CP2-B — **NOT CLOSED — NOT MERGED.** `REPLAY-DIST-01` (M-1 … M-4, migration `0208`) and C-1 are implemented and validated LOCALLY under the Product Owner's FINAL IMPLEMENTATION AUTHORIZATION; local commits only, nothing pushed (§23.23). AC-R3b (`PUBLISHED`, another account, withdrawal after a real publication), AC-R5 (`QANDEEL-REAL-EXPERIENCE-01`), a real call and the physical iPhone are NOT TESTED.
+
 **Slice (2026-11-30, CP2-B):** S8B-07 CP2-B — save, share and publish the finished Replay video — **IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED** on Draft PR #420 (§23). Migration `0207` (not hosted); `QANDEEL_REPLAY_EXPORT_SANITIZATION_V1` on both phones and the server; the proxied checked public upload (control B); the one working copy and its server deadline; the one sheet after DONE (not mounted: no product entry starts an export). **NOT TESTED:** the HONOR session H-1 – H-12, VIS-02 V-b / V-c, the SEI scan of iOS output, on-phone sanitization time and memory (a real HONOR export, sanitized by the reference on this PC, shows no SEI, every metadata tag removed and `mdat` and the decode unchanged: §23.11), physical iPhone. The Copy Gate is PROPOSED. `REPLAY_AUDIO_DISTRIBUTION` stays DISABLED; I-06C refuses. No merge, deployment, hosting or opened gate. S8B-07 is not closed (CP3 stays its own, not started). *(Later the same day, §23.13: the Product Owner's R2 decisions — the Copy Gate CLOSED, 26 rows; D1 and D2 (a) — and G-1, the creator's own path: «إنشاء فيديو» in the Replay Player's bar now starts the export and mounts the sheet. Still IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED.)*
 
 **Slice (2026-11-30, CP2-A.2 closure):** S8B-07 CP2-A.2, continuous Replay video — **CLOSED / MERGED** through PR #419 as `06c6398b`, with the PO's scoped exception (§22.15; BG-08 / BG-09 reconciled in CP2-B's change, as the merge asked).
@@ -5167,3 +5169,64 @@ picks a region" and "Nothing but the reviewed dominant sub-region chooses the pl
 publisher choose. `PUB-SEL-01` narrows A-4 for Replay videos only, as N-2-C directs. A-4 stays effective for directly
 written topics and "Publish from QANDEEL" topics. Whether publisher-selected placement extends to them is put to the
 Product Owner. It does not block CP2-B.
+
+### 23.23 C-1, and `REPLAY-DIST-01` implemented locally (2026-11-30; LOCAL COMMITS ONLY — NOT PUSHED, NOT MERGED, NOT EFFECTIVE)
+
+**The Product Owner's authorization ("S8B-07 CP2-B FINAL IMPLEMENTATION AUTHORIZATION — REPLAY-DIST-01", PO APPROVED;
+local implementation and validation only).** Push, CI rerun, merge, deployment, hosting, paid AI or paid resources, Stage
+9, `PUB-GATE`, CP3, `INTEL-SEMANTIC-REVIEW-01` and S8B-08 stay NOT AUTHORIZED. No approved product decision changes.
+
+**C-1, a product decision (answers the conflict §23.22 put to the Product Owner).** The publisher chooses the idea
+cluster for EVERY Public content type: directly written topics, "Publish from QANDEEL" topics and Replay videos.
+- QANDEEL may suggest a cluster; the person decides. Nothing is placed automatically.
+- The engine may organize semantically only INSIDE the chosen cluster. The visible cluster is distinct from the internal
+  placement.
+- The privacy rules stay mandatory for all three types.
+- The mechanism is Stage 9's. No Public engine or COSMOS change now.
+- Recorded in [`PUB-SEL-01`](../canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md)
+  (rewritten for all three types: §3 – §4 bind alike, §6 narrows S8A-05 A-4(a) / A-4(c) for all three, the hash-pinned
+  originals stay byte-identical, the earlier §3 vs §4/§6 conflict is removed), the `REPLAY-DIST-01` amendment (two
+  edits), the canonical authority index and `QAN-BL-REPLAY-S9-01` A-11.
+
+**What is implemented (migration `0208_s8b_07_replay_dist_01_v1.sql`, the API and the mobile app).**
+- **M-1, the approvers (D-1, D-1b).** `derive_replay_distribution_required_approvers_v1` admits every SELECTED item that
+  is a `MY_WORLD` Personal unit of the manifest's Session, `USER` or `ASSISTANT`, owned by the creator: the person's
+  voice, QANDEEL's voice and QANDEEL's analysis. The creator is the sole approver. Another person's unit, a unit of another
+  Session, an item without a unit, a role mismatch and anything outside the creator's rights keep 0105's refusal.
+- **M-2a, the analytical seam (D-2).** The creator alone, for a projection wholly the creator's `MY_WORLD`; everything
+  else answers 0105's `UNRESOLVED`, which fails preparation closed.
+- **M-2b, the prerequisites seam.** `CLEARED` only when `PERSONAL_REPLAY` and `REPLAY_AUDIO_DISTRIBUTION` are both open
+  (feature AND launch, as the operator functions set them) AND the entitlement holds (the creator's own finalized
+  `MY_WORLD` Replay, its package's own destination); otherwise `REFUSED`. Service availability is kept separate from
+  entitlement. The basis states the truth (Q-2): "no evaluation claimed" for save and share, "the shared Public
+  publication seam" for publishing. No migration opens a gate, and no safety result is invented.
+- **M-2c, the hint v2.** `read_my_replay_video_availability_v2` answers `create_available`, `share_available` and a
+  `publish_state` (`AVAILABLE` / `PUBLIC_PUBLICATION_NOT_OPEN` / `NOT_AVAILABLE`) read from the shared Public seam
+  itself. Reading writes nothing and creates no Public row. The API decodes it strictly; the sheet says «النشر في العالم
+  العام غير مفتوح بعد.» / "Publishing in Public World is not open yet." (a PROPOSED Copy Gate row) and offers no press.
+- **M-3, the historical names (§7.2 – §7.4).** The per-person naming lock, the Session baseline, the alias bound and the
+  resolver `replay_private.resolve_thread_name_at_v1`, read through `read_my_replay_moment_analysis_v2` (the v1 answer
+  byte for byte, plus one `{text, source}` name per analysis Thread: `USER_ALIAS` ≤ 60, `GROUNDING_WORDING` ≤ 80, or
+  `NONE`). The rename keeps its signature, outputs, grants, ledger and refusals; its own `lock_timeout` (500 ms → `55P03`)
+  is retried by the API at most three times. The mobile decoder carries the name to the Replay COSMOS, which already drew
+  `name.text`, so the player, the preview and the video share one scene. No N4 and no smart naming.
+- **M-4, Replay-scoped erasure (Q-4, N-3-B).** `account_erasure_private.erase_replay_distribution_v1` erases what the
+  Replay bridge itself created, including a Public Identity used by nothing else; an identity also used independently is
+  kept (`BLOCKED` for that class alone, nothing deleted); every storage key becomes due. The five distribution guards are
+  narrowed in place by the same erasure prefix 0169 uses, and the census gains nine probes in place.
+
+**Declared re-anchors (equal or stronger; none removes a refusal).**
+- `verify-migration-0105`, `0107`, `0121`: each seam capture reads its production text from the one support helper
+  (`productionSeam`), before and after 0208; a weakened or simulated body is still refused.
+- `0150` (the one Replay deleter), `0164` A06 (the `REPLAY_OUTSIDE_PERSONAL` owner text), `0169` A02 / A03 / A07 / A09,
+  `0175` (the two v2 reads classified `EXCLUDES`), `0183` A5s (the bodies 0208 recreates or narrows, pinned to 0208's
+  literal text).
+- `0194`, `0195`, `0196`: exactly 0208 follows 0207.
+- `0207`: C1c and S1 read the production seams through one helper (before 0208 as pinned; after, 0208's rules and no
+  probe); its migration order admits 0208; G1's production posture now proves that the PRODUCTION seams offer the
+  creator «إنشاء فيديو» and sharing, the hint v2 says `PUBLIC_PUBLICATION_NOT_OPEN`, a stranger is offered nothing and a
+  closed gate offers nothing; G1's QANDEEL step proves the derivation now resolves QANDEEL's reply to exactly the
+  creator (the voiced case is verify-0208 T-DB-02a). Its "the key is due now" checks are read on the database clock (as
+  its own end check already was): a Windows JavaScript clock advances in ~15.6 ms steps and failed locally.
+- API `replay.spec` isolation guard: admits the v2 reads in place of v1. Mobile tests: the v2 shapes.
+- No `PUB-GATE` test is touched (N-1-B).

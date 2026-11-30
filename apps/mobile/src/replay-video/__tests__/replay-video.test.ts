@@ -10,7 +10,7 @@
  * The engine and the sheet's controller are their own suites' (export-engine, replay-distribution); here they are
  * replaced at their module boundary to observe what the video controller hands them.
  */
-import { createReplayVideoApi, decodeVideoAvailability, decodeVideoPackage, decodeVideoPublish, decodeVideoUnpublish, type ReplayVideoApi } from '../video-api';
+import { createReplayVideoApi, decodeVideoAvailability, decodeVideoPackage, decodeVideoPublish, decodeVideoUnpublish, type ReplayVideoApi, type ReplayVideoAvailability } from '../video-api';
 import { createReplayVideoController, mintReplayVideoFileId, type ReplayVideoPorts } from '../video-controller';
 import type { ReplayVideoScene } from '../scene';
 import type { ReplayDistributionPorts } from '../../replay-distribution/controller';
@@ -31,12 +31,21 @@ const S = 'dddddddd-0000-4000-8000-000000000004';
 const flush = async () => { for (let i = 0; i < 8; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 
 describe('G-1: the exact decoders', () => {
-  it('the hint: exactly its three booleans; sharing or publishing never without creating', () => {
-    expect(decodeVideoAvailability({ createAvailable: true, shareAvailable: true, publishAvailable: false })).toEqual({ create: true, share: true, publish: false });
-    expect(decodeVideoAvailability({ createAvailable: false, shareAvailable: false, publishAvailable: false })).toEqual({ create: false, share: false, publish: false });
-    expect(decodeVideoAvailability({ createAvailable: false, shareAvailable: true, publishAvailable: false })).toBeNull();
-    expect(decodeVideoAvailability({ createAvailable: true, shareAvailable: false, publishAvailable: false, extra: 1 })).toBeNull();
-    expect(decodeVideoAvailability({ createAvailable: 'true', shareAvailable: false, publishAvailable: false })).toBeNull();
+  it('the hint: exactly its three keys (REPLAY-DIST-01 M-2c: the truthful publish state); sharing or publishing never without creating', () => {
+    // REPLAY-DIST-01 M-2c (0208): the truthful hint v2 - each publication state exactly as the API answers it.
+    for (const state of ['AVAILABLE', 'PUBLIC_PUBLICATION_NOT_OPEN', 'NOT_AVAILABLE'] as const) {
+      expect(decodeVideoAvailability({ createAvailable: true, shareAvailable: true, publishState: state })).toEqual({ create: true, share: true, publish: state });
+    }
+    expect(decodeVideoAvailability({ createAvailable: false, shareAvailable: false, publishState: 'NOT_AVAILABLE' })).toEqual({ create: false, share: false, publish: 'NOT_AVAILABLE' });
+    expect(decodeVideoAvailability({ createAvailable: false, shareAvailable: true, publishState: 'NOT_AVAILABLE' })).toBeNull();
+    expect(decodeVideoAvailability({ createAvailable: false, shareAvailable: false, publishState: 'AVAILABLE' })).toBeNull();
+    expect(decodeVideoAvailability({ createAvailable: false, shareAvailable: false, publishState: 'PUBLIC_PUBLICATION_NOT_OPEN' })).toBeNull();
+    expect(decodeVideoAvailability({ createAvailable: true, shareAvailable: false, publishState: 'NOT_AVAILABLE', extra: 1 })).toBeNull();
+    expect(decodeVideoAvailability({ createAvailable: 'true', shareAvailable: false, publishState: 'NOT_AVAILABLE' })).toBeNull();
+    expect(decodeVideoAvailability({ createAvailable: true, shareAvailable: false, publishState: 'OPEN' })).toBeNull();
+    expect(decodeVideoAvailability({ createAvailable: true, shareAvailable: false, publishState: true })).toBeNull();
+    // The v1 shape is not the v2 hint: refused, never read as "not open".
+    expect(decodeVideoAvailability({ createAvailable: true, shareAvailable: true, publishAvailable: false })).toBeNull();
     expect(decodeVideoAvailability(null)).toBeNull();
   });
 
@@ -78,10 +87,10 @@ describe('G-1: the API client', () => {
   }
 
   it('asks exactly the four routes; the identity is the seam\'s, never a field; only PUBLISH carries the confirmation', async () => {
-    const { api, asked } = server((url) => url.endsWith('/video') ? { status: 200, body: { createAvailable: true, shareAvailable: false, publishAvailable: false } }
+    const { api, asked } = server((url) => url.endsWith('/video') ? { status: 200, body: { createAvailable: true, shareAvailable: false, publishState: 'NOT_AVAILABLE' } }
       : url.endsWith('/video-packages') ? { status: 200, body: { outcome: 'PREPARED', packageId: P, destination: 'DOWNLOAD' } }
         : url.endsWith('/publish') ? { status: 200, body: { outcome: 'PUBLISHED', packageId: P } } : { status: 200, body: { outcome: 'UNPUBLISHED', packageId: P } });
-    expect(await api.availability(R, V)).toEqual({ create: true, share: false, publish: false });
+    expect(await api.availability(R, V)).toEqual({ create: true, share: false, publish: 'NOT_AVAILABLE' });
     expect(await api.prepare('c1', R, V, 'DOWNLOAD')).toEqual({ kind: 'PACKAGE', packageId: P, again: false });
     await api.prepare('c2', R, V, 'PUBLISH_TO_PUBLIC_WORLD');
     expect(await api.publish('c3', P)).toEqual({ kind: 'PUBLISHED', again: false });
@@ -112,13 +121,13 @@ describe('G-1: the API client', () => {
 describe('G-1: «إنشاء فيديو» — the video controller', () => {
   beforeEach(() => { mockStart.mockReset(); mockDistribution.mockReset(); });
 
-  function harness(over: { hint?: { create: boolean; share: boolean; publish: boolean } | null; native?: boolean; live?: boolean;
+  function harness(over: { hint?: ReplayVideoAvailability | null; native?: boolean; live?: boolean;
     prepare?: (destination: string) => unknown; outcome?: ReplayExportOutcome; capable?: boolean } = {}) {
     const log: string[] = [];
     let live = over.live ?? false;
     let seq = 0;
     const api: ReplayVideoApi = {
-      availability: jest.fn(async () => (over.hint === undefined ? { create: true, share: true, publish: true } : over.hint)),
+      availability: jest.fn(async () => (over.hint === undefined ? { create: true, share: true, publish: 'AVAILABLE' as const } : over.hint)),
       prepare: jest.fn(async (commandId: string, _r: string, _v: string, destination: string) => {
         log.push(`prepare ${destination} ${commandId}`);
         return (over.prepare?.(destination) ?? { kind: 'PACKAGE', packageId: P, again: false }) as never;
@@ -164,7 +173,7 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
     h.controller.observe(null);
     expect(h.controller.getState().phase).toBe('IDLE');
 
-    for (const hint of [null, { create: false, share: false, publish: false }]) {
+    for (const hint of [null, { create: false, share: false, publish: 'NOT_AVAILABLE' as const }]) {
       const closed = harness({ hint });
       closed.controller.observe({ replayId: R, versionId: V });
       await flush();
@@ -200,7 +209,7 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
     expect(JSON.stringify(h.controller.getState())).not.toContain('/private/x.mp4');
     const [request, ports] = mockDistribution.mock.calls[0] as [{ path: string; setId: string }, ReplayDistributionPorts];
     expect(request).toMatchObject({ path: '/private/x.mp4', setId: S });
-    expect(ports.video.offer).toEqual({ share: true, publish: true });
+    expect(ports.video.offer).toEqual({ share: true, publish: true, publishNotOpen: false });
 
     // The sheet's packages, publication and withdrawal are G-1's own routes.
     expect(await ports.video.prepare('SHARE_EXTERNALLY')).toBe(P);

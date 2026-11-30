@@ -34,7 +34,7 @@ export const UPLOAD_RESUMES = 2;
 /** G-1: the creator's own packages and publication, on the API, bound to the export's Replay version. */
 export interface ReplayDistributionVideo {
   /** What the server offered for this version when the video was made (a hint; every act re-checks). */
-  readonly offer: { readonly share: boolean; readonly publish: boolean };
+  readonly offer: { readonly share: boolean; readonly publish: boolean; readonly publishNotOpen: boolean };
   /** Prepares, or finds, this destination's own package; null: not now. PUBLISH only after the explicit confirmation. */
   prepare(destination: 'SHARE_EXTERNALLY' | 'PUBLISH_TO_PUBLIC_WORLD'): Promise<string | null>;
   /** The publication, once the video is attached. UNKNOWN: no answer (the same command is asked again). */
@@ -78,7 +78,11 @@ export type ReplayDistributionNotice =
 
 export interface ReplayDistributionState {
   readonly phase: ReplayDistributionPhase;
-  readonly offered: { readonly save: boolean; readonly share: boolean; readonly publish: boolean };
+  /**
+   * REPLAY-DIST-01 M-2c: `publishNotOpen` - the act is shown as not open yet, because the shared Public gate is closed (never
+   * hidden, never prepared); it is exclusive with `publish`.
+   */
+  readonly offered: { readonly save: boolean; readonly share: boolean; readonly publish: boolean; readonly publishNotOpen: boolean };
   readonly published: boolean;
   readonly activity: ReplayDistributionActivity;
   readonly notice: ReplayDistributionNotice;
@@ -103,7 +107,7 @@ export interface ReplayDistributionController {
   dispose(): void;
 }
 
-const EMPTY_OFFER = Object.freeze({ save: false, share: false, publish: false });
+const EMPTY_OFFER = Object.freeze({ save: false, share: false, publish: false, publishNotOpen: false });
 
 export function createReplayDistribution(request: ReplayDistributionRequest, ports: ReplayDistributionPorts): ReplayDistributionController {
   const { client, native, evidence, now } = ports;
@@ -307,6 +311,7 @@ export function createReplayDistribution(request: ReplayDistributionRequest, por
           // The hint offers more only beside the export's own DOWNLOAD package: no row, nothing is deliverable.
           share: packageOf('SHARE_EXTERNALLY') !== null || (packageOf('DOWNLOAD') !== null && ports.video.offer.share),
           publish: publishRow !== null || (packageOf('DOWNLOAD') !== null && ports.video.offer.publish),
+          publishNotOpen: publishRow === null && packageOf('DOWNLOAD') !== null && !ports.video.offer.publish && ports.video.offer.publishNotOpen,
         },
         published: publishRow?.state === 'PUBLISHED',
       });

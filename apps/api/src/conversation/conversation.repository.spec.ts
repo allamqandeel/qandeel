@@ -1,5 +1,5 @@
 import { ConversationRepository } from './conversation.repository';
-import { SupabaseDataApiService } from './supabase-data-api.service';
+import { DataApiError, SupabaseDataApiService } from './supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from './supabase-service-role-api.service';
 import type { ConversationTurn } from './conversation.types';
 import { CorrelationService } from '../observability/correlation.service';
@@ -106,6 +106,32 @@ describe('ConversationRepository write authority', () => {
     expect(token).toBe('user-token');
     expect(path).toBe('rpc/set_conversation_thread_alias_v1');
     expect(JSON.parse((init as RequestInit).body as string)).toEqual({ p_thread_id: 'thread-1', p_alias: 'My manager' });
+  });
+
+  it('retries a rename that gave way to the person\'s own commits (55P03), a bounded number of times (REPLAY-DIST-01 M-3)', async () => {
+    const row = { thread_id: 'thread-1', alias: 'My manager', created_at: 'now' };
+    const gaveWay = () => new DataApiError(409, { databaseCode: '55P03' });
+    const dataApi = { request: jest.fn().mockRejectedValueOnce(gaveWay()).mockRejectedValueOnce(gaveWay()).mockResolvedValue([row]) } as unknown as jest.Mocked<SupabaseDataApiService>;
+    const repository = new ConversationRepository(dataApi, serviceApiMock(), new CorrelationService());
+    await expect(repository.setThreadAlias('user-token', 'thread-1', 'My manager')).resolves.toEqual(row);
+    expect(dataApi.request).toHaveBeenCalledTimes(3);
+    for (const [, path, init] of dataApi.request.mock.calls) {
+      expect(path).toBe('rpc/set_conversation_thread_alias_v1');
+      expect(JSON.parse((init as RequestInit).body as string)).toEqual({ p_thread_id: 'thread-1', p_alias: 'My manager' });
+    }
+  });
+
+  it('stops after three attempts that gave way, and never retries any other refusal (REPLAY-DIST-01 M-3)', async () => {
+    const gaveWay = new DataApiError(409, { databaseCode: '55P03' });
+    const exhausted = { request: jest.fn().mockRejectedValue(gaveWay) } as unknown as jest.Mocked<SupabaseDataApiService>;
+    await expect(new ConversationRepository(exhausted, serviceApiMock(), new CorrelationService()).setThreadAlias('t', 'thread-1', 'x')).rejects.toBe(gaveWay);
+    expect(exhausted.request).toHaveBeenCalledTimes(3);
+    for (const code of ['42501', '25000', '23514', undefined]) {
+      const refusal = new DataApiError(403, code === undefined ? undefined : { databaseCode: code });
+      const dataApi = { request: jest.fn().mockRejectedValue(refusal) } as unknown as jest.Mocked<SupabaseDataApiService>;
+      await expect(new ConversationRepository(dataApi, serviceApiMock(), new CorrelationService()).setThreadAlias('t', 'thread-1', 'x')).rejects.toBe(refusal);
+      expect(dataApi.request).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('appends a manual title through the 0197 command with the session id and the title only', async () => {

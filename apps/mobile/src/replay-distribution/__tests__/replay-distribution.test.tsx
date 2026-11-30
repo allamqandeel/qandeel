@@ -30,7 +30,7 @@ const MIN = 60_000;
 function world(over: { deliverableForMs?: number; check?: (pkg: string) => Answer<{ allowed: boolean; reason: string | null; deliverableForMs: number }>;
   publishState?: string; uploads?: { status: number; body: string }[]; live?: boolean;
   /** G-1: the export starts with its DOWNLOAD package alone; SHARE and PUBLISH are prepared by the sheet. */
-  downloadOnly?: boolean; offer?: { share: boolean; publish: boolean };
+  downloadOnly?: boolean; offer?: { share: boolean; publish: boolean; publishNotOpen: boolean };
   prepare?: (destination: string) => string | null;
   publication?: () => 'PUBLISHED' | 'NOT_ATTACHED' | 'REFUSED' | 'UNKNOWN';
   unpublication?: () => 'UNPUBLISHED' | 'REFUSED' | 'UNKNOWN' } = {}) {
@@ -73,7 +73,7 @@ function world(over: { deliverableForMs?: number; check?: (pkg: string) => Answe
   };
   const evidence = createEvidenceQueue(client, () => t);
   const video = {
-    offer: over.offer ?? { share: true, publish: true },
+    offer: over.offer ?? { share: true, publish: true, publishNotOpen: false },
     prepare: jest.fn(async (destination: 'SHARE_EXTERNALLY' | 'PUBLISH_TO_PUBLIC_WORLD') => {
       calls.push(`prepare ${destination}`);
       const id = over.prepare !== undefined ? over.prepare(destination) : destination === 'SHARE_EXTERNALLY' ? SH : PB;
@@ -107,7 +107,7 @@ describe('the working copy\'s deadline (P-1, annex C)', () => {
     expect(w.d.tick()).toBe(false);
     w.advance(MIN);
     expect(w.d.tick()).toBe(true);
-    expect(w.d.getState()).toMatchObject({ phase: 'EXPIRED', notice: 'EXPIRED', offered: { save: false, share: false, publish: false } });
+    expect(w.d.getState()).toMatchObject({ phase: 'EXPIRED', notice: 'EXPIRED', offered: { save: false, share: false, publish: false, publishNotOpen: false } });
     expect(w.native.discardWorkingCopy).toHaveBeenCalledWith(PATH);
     await w.d.save();
     expect(w.native.saveToLibrary).not.toHaveBeenCalled();
@@ -217,7 +217,7 @@ describe('G-1: the creator\'s own packages, from a video made under DOWNLOAD alo
   it('offers sharing and publishing from the hint; «مشاركة» prepares its own SHARE package on the first press, then checks it', async () => {
     const w = world({ downloadOnly: true });
     await w.d.open();
-    expect(w.d.getState().offered).toEqual({ save: true, share: true, publish: true });
+    expect(w.d.getState().offered).toEqual({ save: true, share: true, publish: true, publishNotOpen: false });
     await w.d.share();
     await w.d.share();
     expect(w.calls.filter((c) => c.startsWith('prepare') || c.startsWith('check'))).toEqual(['prepare SHARE_EXTERNALLY', `check ${SH}`, `check ${SH}`]);
@@ -225,9 +225,9 @@ describe('G-1: the creator\'s own packages, from a video made under DOWNLOAD alo
   });
 
   it('nothing is offered the hint withholds; a refused preparation shares nothing and says UNAVAILABLE', async () => {
-    const closed = world({ downloadOnly: true, offer: { share: false, publish: false } });
+    const closed = world({ downloadOnly: true, offer: { share: false, publish: false, publishNotOpen: false } });
     await closed.d.open();
-    expect(closed.d.getState().offered).toEqual({ save: true, share: false, publish: false });
+    expect(closed.d.getState().offered).toEqual({ save: true, share: false, publish: false, publishNotOpen: false });
     const w = world({ downloadOnly: true, prepare: () => null });
     await w.d.open();
     await w.d.share();
@@ -374,10 +374,11 @@ describe('the sheet and its words (the CP2-B Copy Gate)', () => {
     for (const row of Object.values(REPLAY_DISTRIBUTION_COPY_ROWS)) {
       expect(`${row.ar} ${row.en}`).not.toMatch(/أُرسل|أرسل|استُلم|sent\b|received|delivered|erased everywhere|deleted everywhere/iu);
     }
-    // The gate is CLOSED (R2 FINAL, 2026-11-30): 26 rows, every one approved; the two S7-02 rows reused verbatim.
+    // The gate is CLOSED (R2 FINAL, 2026-11-30) for its 26 rows, every one approved; the two S7-02 rows reused verbatim.
+    // REPLAY-DIST-01 M-2c adds exactly ONE row, PROPOSED until the Product Owner's Copy Gate: `publishNotOpen`.
     const rows = Object.values(REPLAY_DISTRIBUTION_COPY_ROWS);
-    expect(rows).toHaveLength(26);
-    expect(rows.filter((r) => r.status !== 'APPROVED')).toEqual([]);
+    expect(rows).toHaveLength(27);
+    expect(Object.entries(REPLAY_DISTRIBUTION_COPY_ROWS).filter(([, r]) => r.status !== 'APPROVED').map(([k]) => k)).toEqual(['publishNotOpen']);
     expect(rows.filter((r) => r.source.startsWith('S7-02')).map((r) => r.ar)).toEqual(['هذا غير متاح الآن.', 'تعذّر ذلك الآن.']);
     // Unpublishing is «إلغاء النشر», never «سحب»; Public World is «العالم العام» in Arabic, never a Latin name.
     for (const row of rows) expect(row.ar).not.toMatch(/سحب|سُحب|PUBLIC|WORLD/u);
@@ -404,5 +405,25 @@ describe('the sheet and its words (the CP2-B Copy Gate)', () => {
     expect(screen.queryByTestId('qandeel-replay-distribution-save')).toBeNull();
     expect(screen.queryByTestId('qandeel-replay-distribution-share')).toBeNull();
     expect(screen.queryByTestId('qandeel-replay-distribution-publish')).toBeNull();
+    expect(screen.queryByTestId('qandeel-replay-distribution-publish-not-open')).toBeNull();
+  });
+
+  it('REPLAY-DIST-01 M-2c: Public publication not open - the act is SHOWN as not open yet, never prepared, never pressable', async () => {
+    const w = world({ downloadOnly: true, offer: { share: true, publish: false, publishNotOpen: true } });
+    const screen = await render(<ReplayDistributionSheet controller={w.d} language="ar" onClose={() => undefined} />);
+    await act(flush);
+    expect(w.d.getState().offered).toEqual({ save: true, share: true, publish: false, publishNotOpen: true });
+    const notOpen = screen.getByTestId('qandeel-replay-distribution-publish-not-open');
+    expect(notOpen.props.accessibilityLabel).toBe('نشر في العالم العام. النشر في العالم العام غير مفتوح بعد.');
+    expect(screen.queryByTestId('qandeel-replay-distribution-publish')).toBeNull();
+    expect(screen.getByTestId('qandeel-replay-distribution-save')).toBeTruthy();
+    expect(screen.getByTestId('qandeel-replay-distribution-share')).toBeTruthy();
+    // Its normal path creates no Public row for a publication that cannot happen.
+    expect(w.video.prepare).not.toHaveBeenCalledWith('PUBLISH_TO_PUBLIC_WORLD');
+    expect(w.client.beginUpload).not.toHaveBeenCalled();
+    // The two are exclusive: an AVAILABLE publication is the act itself, never the "not open" line.
+    const open = world({ downloadOnly: true, offer: { share: true, publish: true, publishNotOpen: true } });
+    await open.d.open();
+    expect(open.d.getState().offered).toMatchObject({ publish: true, publishNotOpen: false });
   });
 });

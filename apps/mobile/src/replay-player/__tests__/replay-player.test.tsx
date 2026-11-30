@@ -17,7 +17,7 @@ import { replayEntryCopy } from '../../replay-entry';
 import { resize } from '../../responsive/__fixtures__/composition';
 import { REPLAY_PLAYER_COPY_GATE, REPLAY_PLAYER_COPY_ROWS, REPLAY_PLAYER_TEST_ID, ReplayPlayer, createReplayPlayerController, type ReplayPlayerController, type ReplayPlayerScheduler, type ReplayPlayerVideo } from '..';
 import { replayDistributionCopy } from '../../replay-distribution/copy';
-import { REPLAY_VIDEO_CREATE_TEST_ID, createReplayVideoController, useReplayVideoEntry, type ReplayVideoPorts } from '../../replay-video';
+import { REPLAY_VIDEO_CREATE_TEST_ID, createReplayVideoController, useReplayVideoEntry, type ReplayVideoAvailability, type ReplayVideoPorts } from '../../replay-video';
 import { PLAYER_IDS, PLAYER_WIRE, capturedHandoff, capturedIds, playerClients, playerServer, type PlayerServerOptions } from '../__fixtures__/player-wire';
 
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
@@ -318,7 +318,7 @@ describe('S7-04 — the Product Copy Gate is CLOSED (Product Owner, 2026-10-20)'
 // export, in the player's own bar, offered only on the server's hint for the FINALIZED version shown. The real hook and the
 // real video controller, over the same player wire; the export itself is the export-engine suite's.
 describe('S8B-07 CP2-B G-1 — «إنشاء فيديو» in the player bar', () => {
-  function videoEntry(hint: { create: boolean; share: boolean; publish: boolean } | null) {
+  function videoEntry(hint: ReplayVideoAvailability | null) {
     const asked: string[] = [];
     const ports: ReplayVideoPorts = {
       api: {
@@ -337,7 +337,7 @@ describe('S8B-07 CP2-B G-1 — «إنشاء فيديو» in the player bar', () 
   }
 
   it('a draft offers nothing and asks nothing; the finalized version is asked once, offered on the server hint, and the press asks DOWNLOAD alone', async () => {
-    const offered = videoEntry({ create: true, share: false, publish: false });
+    const offered = videoEntry({ create: true, share: false, publish: 'NOT_AVAILABLE' });
     const { view, server } = await mount('ar', ['finalize'], {}, offered.video);
     expect(offered.asked).toEqual([]);
     expect(view.queryByTestId(REPLAY_VIDEO_CREATE_TEST_ID)).toBeNull();
@@ -355,7 +355,7 @@ describe('S8B-07 CP2-B G-1 — «إنشاء فيديو» in the player bar', () 
   });
 
   it.each(['ar', 'en'] as const)('%s: the lifecycle sentence follows the acts (under them when the row wraps, at the far side), and the way back is level with the acts (PO UI fixes, 2026-11-30)', async (language) => {
-    const offered = videoEntry({ create: true, share: false, publish: false });
+    const offered = videoEntry({ create: true, share: false, publish: 'NOT_AVAILABLE' });
     const { view } = await mount(language, ['finalize'], {}, offered.video);
     await press(view, 'qandeel-replay-player-finalize');
     await flush();
@@ -376,7 +376,7 @@ describe('S8B-07 CP2-B G-1 — «إنشاء فيديو» in the player bar', () 
   });
 
   it('a closed gate (the server says no video now) offers nothing for the finalized version', async () => {
-    const closed = videoEntry({ create: false, share: false, publish: false });
+    const closed = videoEntry({ create: false, share: false, publish: 'NOT_AVAILABLE' });
     const second = await mount('ar', ['finalize'], {}, closed.video);
     await press(second.view, 'qandeel-replay-player-finalize');
     await flush();

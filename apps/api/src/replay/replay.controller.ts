@@ -21,7 +21,8 @@ import { ReplayService } from './replay.service';
  *
  *
  * S8B-07 CP2-B G-1 (0207 section 10b) - the creator's own path to a finished video, through I-06C unchanged:
- *   GET  /replay/:replayId/versions/:versionId/video                     -> { createAvailable, shareAvailable, publishAvailable }
+ *   GET  /replay/:replayId/versions/:versionId/video                     -> { createAvailable, shareAvailable, publishState }
+ *        publishState: AVAILABLE | PUBLIC_PUBLICATION_NOT_OPEN | NOT_AVAILABLE (REPLAY-DIST-01 M-2c, 0208: the truthful hint v2)
  *   POST /replay/:replayId/versions/:versionId/video-packages
  *        { commandId, destination: DOWNLOAD | SHARE_EXTERNALLY }                       -> PREPARED | ALREADY_PREPARED | a bounded refusal
  *        { commandId, destination: PUBLISH_TO_PUBLIC_WORLD, confirmed: true }          (the human's explicit confirmation)

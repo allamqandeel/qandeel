@@ -330,6 +330,15 @@ const commit = async (user, upload) => (await tm('SELECT * FROM public.server_co
 const status = async (user, upload) => (await tm('SELECT * FROM public.server_read_public_media_upload_v1($1, $2)', [user, upload]))[0];
 const sweep = async () => (await tm('SELECT * FROM public.server_sweep_public_media_v1(100)'))[0];
 const claim = () => tm('SELECT * FROM public.server_claim_public_media_erasures_v1(100, 0)');
+/**
+ * Is the key due, on the database clock that owns it. Declared by S8B-07 CP2-B REPLAY-DIST-01 (equal strength): a
+ * JavaScript clock on Windows advances in ~15.6 ms steps and can trail PostgreSQL's, so a due_at compared with the JavaScript clock
+ * failed locally on keys made due a moment earlier.
+ */
+async function dueNow(key) {
+  await owner();
+  return (await rows('SELECT due_at <= clock_timestamp() AS due FROM voice_private.public_media_erasures WHERE storage_key = $1', [key]))[0]?.due === true;
+}
 async function ledger(key) {
   await owner();
   return (await rows('SELECT * FROM voice_private.public_media_erasures WHERE storage_key = $1', [key]))[0] ?? null;
@@ -473,10 +482,8 @@ async function verifyCatalogue(report) {
     const [{ sanitization }] = await rows(`SELECT pg_get_constraintdef(oid) sanitization FROM pg_constraint
                                             WHERE conname = 'replay_distribution_export_descriptors_sanitization_check'`);
     assert.match(sanitization, /QANDEEL_REPLAY_EXPORT_SANITIZATION_V1/u, 'the sanitization id is unchanged');
-    const analytical = (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [ANALYTICAL_SEAM]))[0].prosrc;
-    const prerequisites = (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [PREREQUISITE_SEAM]))[0].prosrc;
-    assert.ok(analytical.includes('UNRESOLVED') && !analytical.includes('VERIFIER PROBE'), 'the analytical seam answers UNRESOLVED');
-    assert.ok(prerequisites.includes("'NOT_EVALUATED'") && !prerequisites.includes("'CLEARED'"), 'the prerequisite seam answers NOT_EVALUATED, never CLEARED');
+    const dist01 = await assertProductionSeams('C1c');
+    await owner();
     const writers = (await rows(`SELECT p.proname FROM pg_proc p WHERE p.prosrc ~* 'INSERT\\s+INTO\\s+voice_private\\.transient_media_artifacts'`)).map((x) => x.proname);
     assert.deepEqual(writers, ['server_request_transient_media_v1'], 'one artifact writer');
     const src = (await rows(`SELECT string_agg(p.prosrc, E'\\n') s FROM pg_proc p
@@ -495,8 +502,12 @@ async function verifyCatalogue(report) {
                                       WHERE feature_flag_state = 'DISABLED' AND launch_requirements_state = 'UNSATISFIED'`);
     assert.equal(closed, 4, 'every voice scope closed');
     const files = readdirSync(new URL('./migrations/', import.meta.url)).filter((x) => /^\d{4}_.*\.sql$/u.test(x)).sort();
-    assert.equal(files.at(-1), M0207, '0207 is the last migration');
-    assert.equal(files.at(-2), M0206, '0207 follows 0206');
+    if (dist01) {
+      assert.deepEqual(files.slice(-3), [M0206, M0207, '0208_s8b_07_replay_dist_01_v1.sql'], '0207 follows 0206; exactly 0208 follows 0207');
+    } else {
+      assert.equal(files.at(-1), M0207, '0207 is the last migration');
+      assert.equal(files.at(-2), M0206, '0207 follows 0206');
+    }
     const text = readFileSync(new URL(`./migrations/${M0207}`, import.meta.url), 'utf8').replace(/^\s*--.*$/gmu, '');
     assert.doesNotMatch(text, /set_voice_launch_capability|ENABLED'\s*,\s*'SATISFIED/u, '0207 opens no gate');
     assert.doesNotMatch(text, /CREATE (OR REPLACE )?FUNCTION public\.(resolve_replay|authorize_replay|prepare_replay|approve_replay|withdraw_replay|publish_public|resolve_public)/u,
@@ -701,7 +712,7 @@ async function verifyBehaviour(report) {
       await endFixtureCall(q, rows, call);
       // INTERRUPTED: the reservation stands, the key is due; a new attempt has a new key.
       assert.equal(await finish(a.attempt_id, 'INTERRUPTED'), 'RESERVED');
-      assert.ok(new Date((await ledger(a.storage_key)).due_at) <= new Date(), 'the interrupted key is due');
+      assert.ok(await dueNow(a.storage_key), 'the interrupted key is due');
       const [a2] = await start(f.user, b.upload_id);
       assert.notEqual(a2.storage_key, a.storage_key, 'no key is ever written by two attempts');
       assert.equal(await finish(a.attempt_id, 'VERIFIED'), 'LEASE_LOST', 'a stale attempt cannot verify');
@@ -715,7 +726,7 @@ async function verifyBehaviour(report) {
       const [ca] = await start(f.user, c.upload_id);
       assert.equal(await finish(ca.attempt_id, 'AUDIO_MISMATCH'), 'REFUSED');
       assert.deepEqual([(await status(f.user, c.upload_id)).upload_state, (await status(f.user, c.upload_id)).refusal], ['REFUSED', 'AUDIO_MISMATCH']);
-      assert.ok(new Date((await ledger(ca.storage_key)).due_at) <= new Date(), 'a refused key is due now');
+      assert.ok(await dueNow(ca.storage_key), 'a refused key is due now');
       const d = await begin(f.user, randomUUID(), f.publish, f.set);
       for (let i = 0; i < 5; i += 1) {
         const [x] = await start(f.user, d.upload_id);
@@ -774,12 +785,12 @@ async function verifyBehaviour(report) {
       const w = await verifiedUpload(g);
       assert.equal((await tm('SELECT public.server_cancel_public_media_upload_v1($1, $2) AS s', [g.user, w.upload]))[0].s, 'CANCELLED');
       await rejected(() => commit(g.user, w.upload), ['55000'], /PUBLIC_MEDIA_STATE/u);
-      assert.ok(new Date((await ledger(w.key)).due_at) <= new Date(), 'the cancelled verified key is due now');
+      assert.ok(await dueNow(w.key), 'the cancelled verified key is due now');
       const x = await verifiedUpload(g);
       await age('voice_private.public_media_uploads', UPLOAD_TIMES, 'id = $1', [x.upload], 31 * 60_000);
       assert.deepEqual(Object.values(await commit(g.user, x.upload)), ['EXPIRED', null], 'an expired upload commits nothing');
       assert.equal((await status(g.user, x.upload)).upload_state, 'EXPIRED', 'and the end stands');
-      assert.ok(new Date((await ledger(x.key)).due_at) <= new Date(), 'its key due now');
+      assert.ok(await dueNow(x.key), 'its key due now');
       const y = await verifiedUpload(g);
       await replica(() => q(`INSERT INTO public.replay_distribution_authorizations (distribution_package_version_id, destination_action, replay_id,
                  replay_version_id, authorized_by_user_id, authority_request_fingerprint, effective_approval_count, distribution_state,
@@ -822,8 +833,8 @@ async function verifyBehaviour(report) {
       await q('DELETE FROM voice_private.public_media_uploads WHERE user_id = $1', [g.user]);
       const k1 = await ledger(v.key);
       const k2 = await ledger(ga.storage_key);
-      assert.ok(k1 && new Date(k1.due_at) <= new Date(), 'the attached key re-enters the ledger, due now');
-      assert.ok(k2 && new Date(k2.due_at) <= new Date(), 'the attempt key is due now');
+      assert.ok(k1 && await dueNow(k1.storage_key), 'the attached key re-enters the ledger, due now');
+      assert.ok(k2 && await dueNow(k2.storage_key), 'the attempt key is due now');
       assert.equal(done.outcome, 'COMMITTED');
       const [{ cascades }] = await rows(`SELECT count(*)::int cascades FROM pg_constraint
           WHERE contype = 'f' AND confdeltype = 'c' AND confrelid = 'public.users'::regclass AND conrelid = ANY($1::regclass[])`,
@@ -833,11 +844,10 @@ async function verifyBehaviour(report) {
   }
   await report.section('S1 after the rolled-back scenarios: the production seam bodies are unchanged; nothing is left behind', async () => {
     await owner();
-    const analytical = (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [ANALYTICAL_SEAM]))[0].prosrc;
+    await assertProductionSeams('AC-20');
+    await owner();
     const prerequisites = (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [PREREQUISITE_SEAM]))[0].prosrc;
     const publicSeam = (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [PUBLIC_SEAM]))[0].prosrc;
-    assert.ok(analytical.includes('UNRESOLVED') && !analytical.includes('VERIFIER PROBE'), 'AC-20: the analytical seam is production\'s');
-    assert.ok(prerequisites.includes("'NOT_EVALUATED'") && !prerequisites.includes("'CLEARED'"), 'AC-20: NOT_EVALUATED, never CLEARED');
     assert.ok(!prerequisites.includes('VERIFIER PROBE') && !publicSeam.includes('VERIFIER PROBE') && publicSeam.includes('NOT_EVALUATED'),
       'no probe body survives');
     const [{ n }] = await rows(LEFT);
@@ -846,6 +856,33 @@ async function verifyBehaviour(report) {
 }
 
 /** VERIFIER-ONLY seam probes, inside the scenario's transaction (verify-0105's, replay-distribution-verifier-support). */
+// RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (2026-11-30, the PO's FINAL IMPLEMENTATION AUTHORIZATION; declared, equal or
+// stronger): 0208 replaces both I-06C seams with production bodies (D-2 analytical; the gated prerequisites with a true
+// basis, M-2b) and the approvers (M-1). Before 0208 each pin holds as 0207 wrote it; after 0208 the production bodies must
+// carry 0208's own rules and no verifier probe, and the creator's own Personal conversation (QANDEEL's voice and analysis
+// included) is offered, never another person's.
+async function dist01Applied() {
+  await owner();
+  return (await rows(`SELECT to_regprocedure('replay_private.resolve_thread_name_at_v1(uuid,uuid,uuid,integer)') IS NOT NULL AS on`))[0].on;
+}
+async function assertProductionSeams(label) {
+  const analytical = (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [ANALYTICAL_SEAM]))[0].prosrc;
+  const prerequisites = (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [PREREQUISITE_SEAM]))[0].prosrc;
+  assert.ok(!analytical.includes('VERIFIER PROBE') && !prerequisites.includes('VERIFIER PROBE'), `${label}: no verifier probe`);
+  if (!(await dist01Applied())) {
+    assert.ok(analytical.includes('UNRESOLVED'), `${label}: the analytical seam answers UNRESOLVED`);
+    assert.ok(prerequisites.includes("'NOT_EVALUATED'") && !prerequisites.includes("'CLEARED'"), `${label}: NOT_EVALUATED, never CLEARED`);
+    return false;
+  }
+  for (const t of ['UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT', 'RESOLVED_EXACT_HUMAN_REQUIREMENT', 'REPLAY-DIST-01 D-2', "m.source_class = 'MY_WORLD'"]) {
+    assert.ok(analytical.includes(t), `${label}: the 0208 analytical seam holds ${t}`);
+  }
+  for (const t of ["'PERSONAL_REPLAY'", "'REPLAY_AUDIO_DISTRIBUTION'", "ELSE 'REFUSED'", 'no evaluation claimed', 'shared Public publication seam']) {
+    assert.ok(prerequisites.includes(t), `${label}: the 0208 prerequisite seam holds ${t}`);
+  }
+  assert.ok(!prerequisites.includes("'NOT_EVALUATED'"), `${label}: 0208 claims no NOT_EVALUATED state`);
+  return true;
+}
 async function simulateSeams() {
   await owner();
   await q(`CREATE OR REPLACE FUNCTION public.resolve_replay_analytical_distribution_authority_v1(p_analytical_projection_version_id uuid)
@@ -940,7 +977,7 @@ async function d07() {
   // The owner's withdrawal: the next read refuses; the key is due now (DELETE → HEAD 404 is the reaper's, U2).
   assert.equal((await tm('SELECT public.server_withdraw_public_media_v1($1, $2) AS ok', [r.user, publish]))[0].ok, true);
   assert.deepEqual(await tm('SELECT * FROM public.server_resolve_public_media_v1($1, $2)', [ref, viewer]), [], 'AC-15: the withdrawal is immediate');
-  assert.ok(new Date((await ledger(v.key)).due_at) <= new Date(), 'the withdrawn key is due now');
+  assert.ok(await dueNow(v.key), 'the withdrawn key is due now');
   // P2: a publication that ends — an approval withdrawn through I-06C — is withdrawn by the sweep.
   const s = await noteReplay();
   await simulateSeams();
@@ -1013,8 +1050,22 @@ async function g1() {
   assert.deepEqual(await hint(A, r.replay, r.version), [false, false, false], 'a closed gate: no «إنشاء فيديو»');
   assert.equal((await prepare(randomUUID(), 'DOWNLOAD')).outcome, 'NOT_AVAILABLE_NOW', 'a closed gate refuses');
   await gate(true);
-  assert.deepEqual(await hint(A, r.replay, r.version), [false, false, false], 'the analytical seam as production: no «إنشاء فيديو»');
-  assert.equal((await prepare(randomUUID(), 'DOWNLOAD')).outcome, 'NOT_AVAILABLE_NOW', 'the production seam refuses');
+  if (await dist01Applied()) {
+    await owner();
+    assert.deepEqual(await hint(A, r.replay, r.version), [true, true, true],
+      'after 0208 the PRODUCTION seams offer the creator «إنشاء فيديو», sharing and the Replay half of publishing');
+    const v2 = (await rt.call(A, 'public.read_my_replay_video_availability_v2(uuid,uuid)', [r.replay, r.version]))[0];
+    assert.deepEqual([v2.create_available, v2.share_available, v2.publish_state], [true, true, 'PUBLIC_PUBLICATION_NOT_OPEN'],
+      'after 0208 the hint v2 says the truth: publishing waits on the closed shared Public gate (N-1-B)');
+    const stranger = await human();
+    assert.deepEqual(await hint(stranger, r.replay, r.version), [false, false, false], 'after 0208 a stranger is offered nothing');
+    await gate(false);
+    assert.deepEqual(await hint(A, r.replay, r.version), [false, false, false], 'after 0208 a closed gate still offers nothing');
+    await gate(true);
+  } else {
+    assert.deepEqual(await hint(A, r.replay, r.version), [false, false, false], 'the analytical seam as production: no «إنشاء فيديو»');
+    assert.equal((await prepare(randomUUID(), 'DOWNLOAD')).outcome, 'NOT_AVAILABLE_NOW', 'the production seam refuses');
+  }
   assert.deepEqual(await packagesOf(), [], 'nothing was prepared');
 
   step('g1 create video');
@@ -1056,9 +1107,29 @@ async function g1() {
   await conversation(A, qs, withTail([{ role: 'USER', units: 1 }, { role: 'ASSISTANT', units: 1 }]));
   const withQandeel = await replayOf(A, qs, 1, 2);
   await owner();
-  assert.deepEqual(await hint(A, withQandeel.replay, withQandeel.version), [false, false, false], 'QANDEEL-authored material: no «إنشاء فيديو»');
-  assert.equal((await prepare(randomUUID(), 'DOWNLOAD', A, withQandeel.replay, withQandeel.version)).outcome, 'NOT_AVAILABLE_NOW',
-    'QANDEEL-authored material: nothing prepared');
+  if (await dist01Applied()) {
+    // After 0208 (M-1) the source half admits QANDEEL's reply in the creator's own Personal conversation: the ONE
+    // derivation resolves it to exactly the creator, where 0207 pinned the refusal. This fixture's version is typed only:
+    // it binds no source window (no audio digest), so «إنشاء فيديو» is still not offered for IT and nothing is prepared.
+    // The voiced case (A's voice and QANDEEL's, both selected, prepared and approved by the creator alone) is
+    // verify-0208's T-DB-02a.
+    await owner();
+    const [derived] = await rows('SELECT * FROM public.derive_replay_distribution_required_approvers_v1($1)', [withQandeel.version]);
+    assert.deepEqual([derived.source_authority_resolution, derived.required_approvers, derived.required_approver_count],
+      ['RESOLVED_EXACT_HUMAN_REQUIREMENT', [A], 1], 'after 0208 (M-1) QANDEEL\'s reply resolves to exactly the creator');
+    const [{ windowless }] = await rows(`SELECT c.source_window_binding_digest IS NULL AS windowless FROM public.replay_versions v
+                                           JOIN public.replay_render_contract_versions c ON c.id = v.render_contract_version_id
+                                          WHERE v.id = $1`, [withQandeel.version]);
+    assert.equal(windowless, true, 'this typed version binds no source window');
+    assert.deepEqual(await hint(A, withQandeel.replay, withQandeel.version), [false, false, false], 'a version with no source window: no «إنشاء فيديو»');
+    assert.equal((await prepare(randomUUID(), 'DOWNLOAD', A, withQandeel.replay, withQandeel.version)).outcome, 'NOT_AVAILABLE_NOW',
+      'a version with no source window: nothing prepared');
+    assert.deepEqual(await hint(B, withQandeel.replay, withQandeel.version), [false, false, false], 'a stranger is still offered nothing');
+  } else {
+    assert.deepEqual(await hint(A, withQandeel.replay, withQandeel.version), [false, false, false], 'QANDEEL-authored material: no «إنشاء فيديو»');
+    assert.equal((await prepare(randomUUID(), 'DOWNLOAD', A, withQandeel.replay, withQandeel.version)).outcome, 'NOT_AVAILABLE_NOW',
+      'QANDEEL-authored material: nothing prepared');
+  }
   assert.deepEqual(await hint(A, r.replay, r.version), [true, true, true], 'the creator\'s own material is still offered');
 
   step('g1 one working copy');
