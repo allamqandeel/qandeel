@@ -1320,6 +1320,16 @@ BEGIN
         IS NOT DISTINCT FROM 'CURRENT'
     AND coalesce((SELECT s.resolution_state ~ '^RESOLVED'
                     FROM public.resolve_replay_analytical_distribution_authority_v1(v_projection) s), false);
+  -- The source half too, as I-06C's preparation derives it (the ONE derivation, frozen, unchanged): a version whose
+  -- selection carries material whose protected-human authority is unresolved (QANDEEL-authored Personal material today)
+  -- would be refused at the press; the hint offers nothing the server would then refuse (the HONOR dry run, 2026-11-30).
+  IF v_ok THEN
+    BEGIN
+      PERFORM 1 FROM public.derive_replay_distribution_required_approvers_v1(p_replay_version_id);
+    EXCEPTION WHEN SQLSTATE '55000' OR SQLSTATE 'P0001' OR SQLSTATE 'P0002' THEN
+      v_ok := false;
+    END;
+  END IF;
   RETURN QUERY SELECT v_ok, v_ok,
     v_ok AND EXISTS (SELECT 1 FROM public.resolve_public_audience_admission_v1(v_user) a
                       WHERE a.admission = 'ADMITTED' AND a.viewer_class = 'REGISTERED');

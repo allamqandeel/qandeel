@@ -4587,3 +4587,50 @@ were the host's clock skew alone.
 - every earlier exception, which is not PASS.
 
 CP2-B is **IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED**. S8B-07 is not closed.
+
+### 23.14 HONOR preparation: a defect in G-1's hint, a product finding, and the local stand-in for the session (2026-11-30; NOT MERGED)
+
+**A defect found and fixed in G-1's hint (`0207` §10b).** The first local run of the HONOR environment offered
+«إنشاء فيديو» on a Replay that included QANDEEL's replies, and the press was then refused with `NOT_AVAILABLE_NOW`.
+- **Cause:** `read_my_replay_video_availability_v1` checked the Replay's own half (the owner, a finalized version,
+  the gates) but not the source half that I-06C's preparation derives.
+- **Fix:** the hint now asks the same frozen derivation, `derive_replay_distribution_required_approvers_v1` (`0105`,
+  unchanged), and offers nothing when it refuses (`55000`, `P0001`, `P0002`). It does not re-implement the rule.
+- **Proof:** `verify-migration-0207` gains the step "g1 QANDEEL material". The creator's Replay of a conversation with a
+  QANDEEL reply is offered nothing, and its preparation answers `NOT_AVAILABLE_NOW`. The creator's other Replay, of their
+  own messages, is still offered all three. It passes locally; the Linux run is due with this head.
+
+**A product finding for the Product Owner (not decided here).** I-06C's frozen rule refuses every Replay whose
+selection includes anything QANDEEL said (`personal_source_role` other than `USER`). «إنشاء فيديو» is therefore
+available only for a Replay of the user's own messages, which is a narrower product than "a video of my Replay". Nothing
+in CP2-B changes I-06C. The finding is recorded in `QAN-BL-REPLAY-PUB-01` (G-1); the PO decides whether QANDEEL's
+material may ever be distributed and under which contract.
+
+**The local stand-in for the HONOR session (outside the repository, `QANDEEL_REPORTS/S8B-07/CP2-B/honor/`).** This PC
+has no Supabase, PostgREST or Docker. The session runs on loopback only, reached from the phone through `adb reverse`:
+- **The database:** this project's own local PostgreSQL 17 (`:55490`), migrated through `0207`. The two gates and the
+  two seams are opened in this database alone, and synthetic users A (creator) and B (viewer) are seeded.
+- **A Data API stand-in** answers `/auth/v1/user` and `/rest/v1/rpc/:fn` as `authenticated` with the caller's claims,
+  so `auth.uid()` is the only identity, as in production. It maps SQLSTATEs to HTTP like PostgREST.
+  *Declared deviation:* it is not PostgREST.
+- **The API** runs `ReplayModule` alone with the production HTTP security. *Declared deviation:* not the whole app.
+- **The Replay Media Service** is its own bootstrap step for step, bound to `127.0.0.1` instead of `0.0.0.0`
+  (*declared deviation*), with the real media worker, ffmpeg, and `rclone serve s3` as the object store.
+- **The media role** logs in with a fresh password for the session and is set back to `NOLOGIN` when it stops.
+
+Nothing is hosted or deployed, and no paid resource is used.
+
+**The PC-side dry run** over the phone's own HTTP routes passed **15 / 15** (synthetic data):
+- the hint offers all three to the creator;
+- «إنشاء فيديو» prepares the DOWNLOAD package alone; SHARE prepares its own;
+- PUBLISH without the confirmation is refused, and with it is prepared;
+- the export's audio is READY in about 2 s, as one AAC part of 42.5 s. All fifteen synthetic beeps are found on the
+  presentation clock at their laid-out places, each with the detector's constant +6.54 ms;
+- B, the viewer, is offered nothing, cannot prepare A's package and cannot ask A's export audio (404);
+- after the parts are released, D2 (a) opens the working copy's window: DOWNLOAD and SHARE are allowed, for 60 minutes.
+
+The publication's upload is not part of the PC run: a file not made by the phone's writer is refused by the fingerprint,
+as intended. It is proven on the phone in the session.
+
+**Still open:** the device proof root and its dry run, then the one HONOR session (AC-24, H-1 – H-12, VIS-02 V-b – V-d),
+the focused iOS simulator proof, G-2, and physical iPhone (NOT TESTED). CP2-B stays **NOT MERGED — NOT CLOSED**.

@@ -1049,6 +1049,18 @@ async function g1() {
   assert.equal((await unpublish(randomUUID(), download, B)).outcome, 'NOT_AVAILABLE_NOW');
   assert.equal((await packagesOf()).length, 1, 'the stranger changed nothing');
 
+  step('g1 QANDEEL material');
+  // A Replay that includes QANDEEL's own reply: I-06C's source half is unresolved (fail-closed), so the hint offers nothing
+  // and the press prepares nothing (the HONOR dry run found the hint offering what the server then refused).
+  const qs = await newSession(A);
+  await conversation(A, qs, withTail([{ role: 'USER', units: 1 }, { role: 'ASSISTANT', units: 1 }]));
+  const withQandeel = await replayOf(A, qs, 1, 2);
+  await owner();
+  assert.deepEqual(await hint(A, withQandeel.replay, withQandeel.version), [false, false, false], 'QANDEEL-authored material: no «إنشاء فيديو»');
+  assert.equal((await prepare(randomUUID(), 'DOWNLOAD', A, withQandeel.replay, withQandeel.version)).outcome, 'NOT_AVAILABLE_NOW',
+    'QANDEEL-authored material: nothing prepared');
+  assert.deepEqual(await hint(A, r.replay, r.version), [true, true, true], 'the creator\'s own material is still offered');
+
   step('g1 one working copy');
   const set = await finishedExport(r, download);
   await owner();

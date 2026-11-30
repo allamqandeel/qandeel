@@ -4431,6 +4431,14 @@ Owner's control B and E. Nothing here authorizes implementation (BG-07).
 
   G-1 is proven on real PostgreSQL locally (`verify-migration-0207` G0, G1) and in the API and app tests. Linux CI and the
   HONOR session are still to come.
+
+  *Finding for the Product Owner (HONOR preparation, 2026-11-30; record §23.14).* I-06C's frozen source-half derivation
+  (`derive_replay_distribution_required_approvers_v1`, `0105`) refuses any selected item whose source is not the
+  user's own (`REPLAY_DISTRIBUTION_SOURCE_AUTHORITY_UNRESOLVED`). A Replay that includes anything QANDEEL said
+  therefore cannot be distributed, and «إنشاء فيديو» is offered only for a Replay of the user's own messages. G-1 now
+  hides the button in that case instead of offering a press the server would refuse. Whether QANDEEL's own material may
+  ever be distributed is a product decision (I-06C's rule is frozen). It is kept inside this item, as part of G-1's
+  scope, until the PO decides whether it becomes its own item or stays out of scope; it is not lost in a report.
 - **G-2 — the Public World's viewing surface for a published Replay video, and the in-app audience binding. Deadline:
   before S8B-07 closes, and in any case before any production release that offers PUBLISH.** Not started. It needs a
   small contract of its own, and no Public World redesign. `QAN-BL-NAV-03` stays its own item and is not duplicated.
