@@ -4730,3 +4730,72 @@ Static contracts: `s7-01` 32 / 32, `s7-04` 66 / 66, `cp2a1` 8 / 8, `cp2a2` 15 / 
 **The video's length (the PO's §3).** The ready sheet showed 00:42 for a Replay whose timeline reads 0:40. CP2-A.2's
 approved closing scene of 2 s would account for exactly that difference. It is checked on the saved file in the HONOR
 dry run (D-4), with the beeps' sync. Nothing about the closing scene is changed.
+
+### 23.17 HONOR dry run on 32e04fa9, the iOS writer diagnosis and the CI ledger (2026-11-30; NOT MERGED, NOT PUSHED)
+
+**HONOR device dry run** (proof APK `2ec0117e…` built from 32e04fa9; proof package only; every tap guarded; Do Not Disturb
+on). All PASS:
+- D-2: the Replay with QANDEEL's reply offers no «إنشاء فيديو».
+- D-3: offered, pressed BEFORE any Play, READY in 27 s. The build event: `played` false, no played plan, phase IDLE
+  and place unchanged across the create.
+- D-4: a new Gallery file with an opaque name; a clean container (no metadata box, times zero, faststart, one video and
+  one audio track); 15 / 15 beeps within ±1 ms of one offset (6.54 ms, spread 0.02 ms).
+- D-5: published, read by viewer B (200 whole, 206 range), withdrawn, then the next range and HEAD answer 404.
+- D-6: after a seek to the middle (the screen shows 0:20 / 0:40), with no Play: the SAME presentation and timeline
+  prints and the same 40 000 ms as D-3. The clock's `place()` reads null before the first Play, so the seek is evidenced
+  by the screen, not by the clock.
+- D-7: after a seek to the middle and a Play to the end: `played` true, availability BOUND, and again the SAME prints
+  and length as D-3; the place (DONE at 40 000 ms) unchanged across the create. The first attempt paused during play;
+  the pause did not take, the UI dumps failed while playing, and the guard refused the create tap. The re-run plays to
+  the end instead of pausing.
+- H-12 pre-check: the proof app's log names no path, bearer or content.
+
+**The video's length (the PO's §3), on the saved file.** The video track is 42.000 s, 1 260 frames at 30 fps. The audio
+track is 40.000 s. 40 000 ms × 30 fps = 1 200 frames, plus `CLOSING_HOLD_MS` = 2 000 ms (`replay-cosmos/export-schedule.ts`,
+the PO's closing decision) = 60 frames. The 2 s is the approved closing scene, after the audio ends. Unchanged.
+
+**iOS writer diagnosis (PO-approved, separate branch `diag/s8b-07-cp2b-writer-probe`, run 46442875848; the focused
+workflow only, the Kotlin job off; never PR #420; no engine, timeout or quality change).** Test-only probes, asserting no
+speed:
+
+| | iOS simulator | macOS host |
+|---|---|---|
+| A, `audio.platformFormat` | 5 239.9 ms | 35.2 ms |
+| A, the next longest steps | `mux.finishWriting` 1 319.1 ms, `mux.writer` 595.6 ms, `mux.startWriting` 542.5 ms, one `EncodeFrame` 282.4 ms | one `EncodeFrame` 286.9 ms, `vt.makeSession` 220.8 ms; each append ≤ 0.1 ms |
+| B, the engine with two audio parts | STALL at frame 7: one slot wait of 15 388.5 ms; framesIn 4, framesOut 0, audioUnits 0 | 62 / 62 out, 96 audio units, max slot wait 0.0 ms |
+| C, the engine without audio | 62 / 62 out; one slot wait of 7 060.3 ms (frame 5), all others ≤ 621.6 ms | 62 / 62 out, max slot wait 0.0 ms |
+| D, avc1 child boxes the writer writes | `avcC` `pasp` (no `chrm`); VideoToolbox's format carries no chroma location | `avcC` `fiel` `chrm(0,0)`; chroma Left / Left |
+
+No cause is asserted. The facts: on the simulator a single slot wait can exceed the engine's 10 s bound (15.4 s with
+audio), and the same slot wait without audio was 7.1 s; the macOS host never waits.
+
+**The chrm failures (8fd20dfd).**
+- macOS host: `chrm byte 0 = 255 is read as DV 4:2:0, a location the sanitizer refuses`. CoreMedia reads the value 255
+  as `kCMFormatDescriptionChromaLocation_DV420` in EITHER byte: top `255=DV 4:2:0/Left`, bottom `255=Left/DV 4:2:0`.
+  Values 6–254 read as Left in the top byte and as nothing in the bottom byte. The test's comment (8fd20dfd) exempted
+  255 for byte 1 only: the TEST is wrong, not the sanitizer. The allow-list (0–5) is unchanged: the writer writes (0,0)
+  and never 255, so 255 only comes from foreign input and is refused, fail-closed. The proposed correction (the test's
+  exemption covers both bytes) awaits the PO's approval of a push.
+- iOS simulator: `XCTUnwrap failed … AVAssetWriter wrote chrm`. Probe D shows the simulator's writer writes no `chrm`
+  box at all. Not corrected; for the PO.
+
+**CI ledger, PR #420 (every run, as GitHub reports it; no cause assumed).**
+- 8fd20dfd (pushed head):
+  - API CI 46421953274 FAILURE: `verify-migration-0175` condition 9 (an unclassified function that can reach a Shared
+    text body). Fixed locally in ae64c575 (G-1's three DEFINERs classified); the local replica runs it PASS.
+  - Native 46421953593 FAILURE: Kotlin PASS; macOS host chrm (above); simulator chrm (above) and
+    `a slot frees within the bound frame 15 of 62, 9.4 s in` → `Refused(reason: "no free slot (await ready)")`.
+  - iOS Replay gate 46421953218 FAILURE: `iPhone 17 en` failed with 7 PASS and 2 NOT TESTED (C-SEEK-PLAYING:
+    precondition, "Maestro delivered the touches too late…"; IOS-NATIVE-AUDIO: by construction). `ar` and SE / 16e en
+    SUCCESS.
+  - S8B-06 native call tests 46421953212 and iOS Targeted Gate 46421953204: the iOS jobs CANCELLED, annotated by GitHub
+    "The job was not acquired by Runner of type hosted even after multiple attempts".
+  - Mobile CI 46421953342 and iOS World gate 46421953229: SUCCESS.
+- 7eb4202c: API CI and Native FAILURE; the other five CANCELLED when 8fd20dfd superseded them; one dispatched Native run
+  CANCELLED likewise.
+- Earlier heads (3c37e628, 1a75da3a, abedd4ef, e792f1e2) are recorded as GitHub lists them; no rerun was made.
+
+**Local CI replica (PG17 :55491, isolated):** 183 PASS, 5 FAIL, 4 TIMEOUT, 15 NOT RUN LOCALLY. FAIL: Runtime Event
+Publisher startup recovery (no Redis here), W3-MEGA-S export and account deletion (the 7-day grace assertion,
+unexplained, outside this diff), PROD-SEC-01 (`psql` not on PATH), the two CP1-B media proofs (`FFMPEG_BIN` not set).
+TIMEOUT (900 s each): Redis Streams dispatch, A2 smoke, Full Intelligence smoke, Integrated Brain v2. 0175 PASS.
