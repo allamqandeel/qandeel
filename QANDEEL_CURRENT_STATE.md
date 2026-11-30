@@ -1,5 +1,28 @@
 # QANDEEL — Current State
 
+> **S8B-07 CP2-B — C-1 RECORDED; `REPLAY-DIST-01` IMPLEMENTED LOCALLY AND VALIDATED (migration `0208`) UNDER THE PRODUCT OWNER'S "FINAL IMPLEMENTATION AUTHORIZATION" — LOCAL COMMITS ONLY: NOT PUSHED, NOT MERGED, NOT EFFECTIVE, NOT CLOSED — DRAFT PR #420 (remote head unchanged) — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.23.
+> - **C-1 (product decision):** for every Public content type (written topics, "Publish from QANDEEL", Replay videos), the publisher chooses the idea cluster, and QANDEEL may suggest one. The engine organizes only inside the chosen cluster. The privacy rules are mandatory. The mechanism is Stage 9's ([`PUB-SEL-01`](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md)).
+> - **Implemented (`0208`, API, mobile):**
+>   - M-1: the creator is the sole approver of their own voice, QANDEEL's voice and the analysis;
+>   - M-2a: the analytical seam;
+>   - M-2b: the prerequisites seam, bound to `PERSONAL_REPLAY` and `REPLAY_AUDIO_DISTRIBUTION` with a true basis. No migration opens a gate;
+>   - M-2c: the hint v2, with `PUBLIC_PUBLICATION_NOT_OPEN` (a PROPOSED Copy Gate row);
+>   - M-3: historical topic names. The naming lock and alias bound are applied, with no N4 and no smart naming;
+>   - M-4: Replay-scoped erasure.
+> - **Validated locally:**
+>   - PG17 verify-0208 29/29 (×3);
+>   - the CI replica's 0208-related steps pass, with 7 environmental FAILs left (Redis ×5, `psql`, the 0130 Windows clock);
+>   - the grouped steps 52/52; API, mobile, contracts;
+>   - HONOR H-R1 … H-R10b PASS, with V-c 15/15 per track and V-b player = video.
+> - **Not met or not tested:**
+>   - Arabic names in the video are PARTIAL: only the focused Thread's name is drawn;
+>   - H-R10c is NOT TESTED on the device;
+>   - V-d is impossible on the device (the sanitizer works in place);
+>   - AC-R3b (`PUBLISHED`) is Stage 9;
+>   - the real call and iOS are NOT TESTED.
+>
+> No push, CI rerun, merge, deployment, hosting or opened gate. Stage 9, `PUB-GATE`, CP3, `INTEL-SEMANTIC-REVIEW-01` and S8B-08 are not started. The next migration number is `0209`.
+>
 > **S8B-07 CP2-B — N-1 … N-5 APPROVED BY THE PRODUCT OWNER; `REPLAY-DIST-01` FINAL CONTRACT AND PLAN CORRECTED FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED) — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.22. Where it differs from the entries below, it binds. The N-1 … N-5 questions in the next entry are answered here.
 > - **N-1-B:** no `PUB-GATE` in CP2-B.
 >   - CP2-B proves Replay's real path as far as the closed Public gate, with no bypass.

@@ -4242,6 +4242,14 @@ beside the sanitized Gallery file; both are pulled through `run-as`, and `sha256
 compared on the host. If that is not possible, the Product Owner decides explicitly. Until then V-d is not PASS. The
 status is unchanged.
 
+*Progress (S8B-07 CP2-B, 2026-11-30; the PO's "FINAL IMPLEMENTATION AUTHORIZATION — REPLAY-DIST-01"; record §23.23; local commits only; not a disposition):* VIS-02 on HONOR, world v3 (7 moments, both voices):
+- V-b: 7 / 7 distinct instants, min SSIM(Y) 0.99097; the video after the post-call rename is identical (SSIM 1.000000).
+- V-c: USER 15 / 15 and QANDEEL 15 / 15, spreads 0.02 / 0.00 ms.
+- Arabic names in the video: PARTIAL. «أحمد» is drawn and legible. The manager's Thread, and its alias from TC 6, is never drawn in the sampled frames.
+- **V-d is impossible on the phone.** The sanitizer rewrites the one ready file in place after faststart, so no raw copy exists, and the release proof build is not debuggable. V-d stays not PASS, for the Product Owner's explicit decision.
+
+The status is unchanged.
+
 ### `QAN-BL-NAV-04` — No Full Personal Detail Surface Beyond the PEEK (PERSONAL-DETAIL-01)
 
 - **Title / Finding:** the Personal Detail Sheet is PEEK-only (G-7, V1). There is no full Personal detail surface for a

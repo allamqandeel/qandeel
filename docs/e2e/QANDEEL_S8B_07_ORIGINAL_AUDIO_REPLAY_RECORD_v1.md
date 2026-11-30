@@ -5230,3 +5230,95 @@ cluster for EVERY Public content type: directly written topics, "Publish from QA
   its own end check already was): a Windows JavaScript clock advances in ~15.6 ms steps and failed locally.
 - API `replay.spec` isolation guard: admits the v2 reads in place of v1. Mobile tests: the v2 shapes.
 - No `PUB-GATE` test is touched (N-1-B).
+
+**Further declared re-anchors (equal or stronger; validation, 2026-11-30).**
+- `verify-migration-0105` X01 / X02 / X03 / X09 and `0107` g2. Before 0208 each pin is exactly the original. After 0208:
+  - X02: the creator's own projection resolves to the creator, and an unknown projection is still UNRESOLVED and names
+    nobody.
+  - X03: an unknown package is REFUSED / NOT_ENTITLED, with the true basis.
+  - X01: still refused with `REPLAY_DISTRIBUTION_ANALYTICAL_AUTHORITY_UNRESOLVED` once the Session is not the creator's.
+  - X09: QANDEEL's material prepares, with the creator as the sole approver.
+  - g2: the source gate is proven with a changed text, and another person's unit is refused (`AUTHORITY_UNRESOLVED`)
+    even with the source gate removed.
+- The S7-03 / S7-04 proof rows and wires were re-captured, exactly as their headers document, on a fresh database through
+  0208 and through the real `ReplayService`. They now carry `thread_names`.
+- Root contracts, on exact terms pinned by count:
+  - `acct-del-01`: 0208 only READS `qandeel.account_erasure`, in its one guard read and its one check;
+  - `canonical-home-placement-engine`: 0208 reads one Thread by id and owner, writes no Thread or Home and defines no
+    placement. The 0208 verifier's one fixture Home carries the scheme id and engine version once each, as values;
+  - `conversation-focus` typed transport: the conversation repository reads the identity once, for exactly `55P03`, with
+    at most three attempts.
+
+**Validation (local only; no push, no CI rerun).** All numbers are real runs on 2026-11-30.
+- **PG17, a fresh database with every migration through 0208 (209 files).** `verify-migration-0208` passed 29/29 in three
+  runs. The T-DB-09 measurements:
+  - Commit latency p50 / p95 / max, in ms:
+
+    | Run | Baseline | During renames |
+    |---|---|---|
+    | 1 | 3.72 / 6.05 / 6.28 | 3.66 / 7.37 / 10.38 |
+    | 2 | 2.49 / 3.74 / 5.13 | 2.76 / 4.62 / 6.95 |
+    | 3 | 2.92 / 3.82 / 5.00 | 2.77 / 4.55 / 5.50 |
+
+    0 renames gave way.
+  - A commit behind a rename waited 183 – 197 ms. Another person's commit took 3.6 – 7.7 ms.
+  - Stress: 2537 – 4024 commits and 823 – 1324 renames in 8 s, with 0 deadlocks and 0 writer errors.
+  - Rename cost at p50: 10 Sessions 2.3 – 4.7 ms; 100 Sessions 7.4 – 16.5 ms; 1000 Sessions 44 – 182 ms. Run 1 and run 3
+    ran beside the mobile test suite.
+- **The CI replica (`api-ci.yml`, single-line steps): 173 PASS / 20 FAIL / 14 NOT RUN LOCALLY.** 13 of the 20 FAILs were
+  0208 re-anchors and pass on re-run: QAN-CW-REM-03, PROD-RETRY-01, ACCT-DEL-01, S7-01, S8A-04, S8B-02, INTEL-04, 0195,
+  0196, 0207, 0208, the media worker and the media service. The 7 that remain are environmental:
+  - five need Redis, which is not installed here;
+  - PROD-SEC-01 needs `psql` on the PATH;
+  - W3-MEGA-S (0130) compares a database `final_at` with the JavaScript clock (`grace <= 7` days). This is the same
+    Windows clock class as 0207's, and 0130 is not touched.
+- **The grouped CI steps: 52 / 52 PASS** (0105 and 0107 after their re-anchors).
+- **API:**
+  - `tsc` passes;
+  - the full Jest suite: 8001 passed and 13 failed. All 13 were the S7-03 / S7-04 proof specs with the stale wires, and
+    they pass 13/13 after the re-capture.
+- **Mobile:**
+  - `tsc` passes. Expo lint shows 0 errors (121 pre-existing warnings; the touched files are clean);
+  - the full Jest suite: 4171 / 4173. The 2 failures are 5-second timeouts in `cosmos-personal-centring` under parallel
+    load, and the suite passes alone, together with replay-player and replay-composite (111 / 111).
+- **Root contracts:** ROOTNUM. The task-closure governance contract passes 25 / 25.
+- **Copy Gate:** the one new row («النشر في العالم العام غير مفتوح بعد.» / "Publishing in Public World is not open yet.")
+  is PROPOSED and awaits the Product Owner.
+
+**HONOR ALI-NX1** (a release proof APK built at `7a0fb333`; the v3 world on a fresh database; production seams only; the
+gates opened only through the operator functions; Do Not Disturb on). The first attempt stopped at H-R2a: the local
+stack served an `apps/api/dist` built before 0208, a setup error that was corrected by rebuilding.
+- **H-R1** PASS: no probe in any seam; no Public identity.
+- **H-R2a / H-R2b** PASS: «إنشاء فيديو» is offered for R (TC 1 – 7: A's voice, QANDEEL's voice and analysis) and for P
+  (TC 1 – 5).
+- **H-R3 / V-c** PASS: the USER and QANDEEL tracks each have 15 / 15 tones, with spreads of 0.02 ms and 0.00 ms. The
+  container is clean (no metadata box, times zero, faststart).
+- **Spec, preserved:** H.264 Main@4.0, 720×1280, 30 fps, AAC-LC 48 kHz mono, 69.2 s (67 s + the 2 s end scene).
+- **H-R4a / V-b** PASS: the player references match the delivered video at 7 distinct instants (minimum SSIM(Y) 0.99097).
+- **H-R4b** PASS: after the post-call rename every moment keeps its names.
+- **H-R4c** PASS: the video made after the rename equals the first (SSIM 1.000000 over every frame).
+- **Arabic legibility, V-b names: PARTIAL.** «أحمد» is drawn, correctly joined and legible, from about 40 s. «المدير»,
+  and the alias «مديري في الشغل» (served from TC 6 as the contract says), are not drawn in any of the 7 sampled frames,
+  because the scene focuses Ahmed there. The COSMOS drawing is unchanged by decision.
+- **H-R6a / H-R6b** PASS: saved (SAVED_TO_DEVICE) and shared (HANDED_TO_SHARE_SHEET) from one working copy, with one
+  export set.
+- **H-R7** PASS: the sheet shows the not-open notice and offers no publish press. The path to the closed gate is
+  verify-0208 T-DB-06.
+- **H-R10a** PASS: a press during a call is refused with LIVE_CALL, and nothing is created. With only an ACTIVE call row
+  in the database and the client signal idle, the press ends as n=FAILED, and still nothing is created (INFO).
+- **H-R10b** PASS: a call during the export cancels it, and the folder has 0 files. PSS was 245,293 → 301,006 KB, against a
+  baseline export of 48 s, peak 346,510 KB, +0.0 °C.
+- **H-R10c NOT TESTED** on the device: no upload is reachable while the Public gate is closed. Its server path is
+  verify-0207 U1 / U2 and verify-0208 T-DB-06 / T-DB-10b.
+- **H-R9** PASS: the log carries no path, bearer, id or content.
+- **H-R8** PASS: ERASED, with every footprint count 0. The resume script's own call failed ("facts: command not found"),
+  so the same `db-facts erase` was run by hand. It is the account's only erasure.
+- **Observation:** the export's progress value reaches only 10 before READY (24 s at 0, then 1 … 10 in 16 s). It is not
+  changed here.
+
+**V-d (raw against sanitized `sha256(mdat)`) is not possible on the device.** The sanitizer rewrites the one ready file
+in place after faststart, so no raw copy exists, and a release build is not debuggable. It is not PASS. A simulated call
+is not a real call, and the real call stays AC-R5. iOS is NOT TESTED: there is no simulator on Windows, and macOS CI is
+not authorized.
+
+CP2-B is not closed. Nothing is pushed or merged.
