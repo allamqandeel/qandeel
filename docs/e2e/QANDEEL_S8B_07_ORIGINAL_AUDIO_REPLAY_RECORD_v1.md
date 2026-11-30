@@ -5281,7 +5281,7 @@ cluster for EVERY Public content type: directly written topics, "Publish from QA
   - `tsc` passes. Expo lint shows 0 errors (121 pre-existing warnings; the touched files are clean);
   - the full Jest suite: 4171 / 4173. The 2 failures are 5-second timeouts in `cosmos-personal-centring` under parallel
     load, and the suite passes alone, together with replay-player and replay-composite (111 / 111).
-- **Root contracts:** ROOTNUM. The task-closure governance contract passes 25 / 25.
+- **Root contracts:** 1926 / 1926 PASS (`node --test tests/*.test.mjs`, 780 s), after eight declared re-anchors on exact terms: `acct-del-01`, `canonical-home-placement-engine`, `conversation-focus` typed transport, `s7-01` (the two v2 wrappers in place of v1), `s7-03` / `s7-04` (the Replay API and replay-history-api hash pins, previous pins recorded; 0208 the sixth approved later Replay migration), `s8b-05` (0208 follows 0207) and `thread-establishment-evaluator` (as the engine contract). The task-closure governance contract passes 25 / 25.
 - **Copy Gate:** the one new row («النشر في العالم العام غير مفتوح بعد.» / "Publishing in Public World is not open yet.")
   is PROPOSED and awaits the Product Owner.
 
