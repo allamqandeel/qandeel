@@ -11,7 +11,7 @@
  * replaced at their module boundary to observe what the video controller hands them.
  */
 import { createReplayVideoApi, decodeVideoAvailability, decodeVideoPackage, decodeVideoPublish, decodeVideoUnpublish, type ReplayVideoApi } from '../video-api';
-import { createReplayVideoController, type ReplayVideoPorts } from '../video-controller';
+import { createReplayVideoController, mintReplayVideoFileId, type ReplayVideoPorts } from '../video-controller';
 import type { ReplayVideoScene } from '../scene';
 import type { ReplayDistributionPorts } from '../../replay-distribution/controller';
 import type { ReplayExportOutcome } from '../../replay-export';
@@ -184,7 +184,14 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
     const pressed = h.controller.create(h.build);
     await flush();
     expect(h.controller.getState()).toMatchObject({ phase: 'CREATING', percent: 0 });
-    expect(h.log).toEqual(['prepare DOWNLOAD cmd-1', `audio ${P}`, `export video-${P}`]);
+    expect(h.log.slice(0, 2)).toEqual(['prepare DOWNLOAD cmd-1', `audio ${P}`]);
+    // HONOR H-3: the working copy's id is its shared file name; opaque, nothing of the package (nor any of its parts).
+    const exported = /^export (.+)$/u.exec(h.log[2] ?? '')?.[1] ?? '';
+    expect(exported).toMatch(/^QANDEEL-[0-9a-f]{8}$/u);
+    expect(exported).toMatch(/^[A-Za-z0-9-]{1,64}$/u);
+    expect(exported).not.toContain(P.slice(0, 8));
+    expect(exported).not.toContain('video');
+    expect(mintReplayVideoFileId()).not.toBe(mintReplayVideoFileId());
     h.finish({ kind: 'DONE', path: '/private/x.mp4', frames: 1, reused: 0, bytes: 1, peakBytes: 1, encoder: 'e' });
     await pressed;
     expect(h.log.slice(3)).toEqual(['scene disposed', 'release']);
