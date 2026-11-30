@@ -154,7 +154,19 @@ final class ReplayVideoWriterTests: XCTestCase {
     let out = try w.commit()
     let real = [UInt8](try Data(contentsOf: out))
     let fourcc = [UInt8]("chrm".utf8)
-    let at = try XCTUnwrap((0...(real.count - 4)).first { Array(real[$0..<$0 + 4]) == fourcc }, "AVAssetWriter wrote chrm") - 4
+    let found = (0...(real.count - 4)).first { Array(real[$0..<$0 + 4]) == fourcc }
+    #if targetEnvironment(simulator)
+    // `chrm` is allowed in avc1, not required. The iOS simulator's AVAssetWriter writes none (avcC and pasp only; the
+    // diagnosis run 46442875848, 2026-11-30), so there it proves only that a file without one is kept as it is. The
+    // content and refusal checks run on the macOS host's real chrm below and on ExportSanitizerTests' fixtures everywhere.
+    if found == nil {
+      _ = try ExportSanitizer.apply(out)
+      XCTAssertEqual([UInt8](try Data(contentsOf: out)), real, "a file without chrm is kept as it is")
+      print("CP2-B D1 the simulator's AVAssetWriter wrote no chrm; the file without one is kept as it is")
+      return
+    }
+    #endif
+    let at = try XCTUnwrap(found, "AVAssetWriter wrote chrm") - 4
     XCTAssertEqual(Mp4.u32(real, at), ExportSanitizer.chrmBytes, "chrm is ten bytes")
     let named = Set([
       kCMFormatDescriptionChromaLocation_Left, kCMFormatDescriptionChromaLocation_Center,
@@ -182,9 +194,12 @@ final class ReplayVideoWriterTests: XCTestCase {
     // What CoreMedia does with each value (the first run of this test, macOS host, run 46416367620, 2026-11-30): codes 0…5
     // are each a location of their own (Left, Center, TopLeft, Top, BottomLeft, Bottom: H.273's chroma_sample_loc_type);
     // any other value of the top field reads as its fallback, Left, exactly like 0, so "read as a named location" cannot
-    // tell it apart; any other value of the bottom field is dropped, except 255, DV 4:2:0, a DV-only location AVAssetWriter
-    // never writes for H.264. So the codes that carry a location of their own are exactly 0…5, and they are the only ones
-    // kept. A value outside them that CoreMedia ever reads as a location other than its fallback fails this test.
+    // tell it apart; any other value of the bottom field is dropped. The one exception, in EITHER field, is 255: CoreMedia
+    // reads it as DV 4:2:0 (run 46416367620: top `255=DV 4:2:0/Left`, bottom `255=Left/DV 4:2:0`), a DV-only location
+    // AVAssetWriter never writes for H.264, which the sanitizer refuses (corrected 2026-11-30, the Product Owner's approval;
+    // the set 0…5 unchanged). So the codes that carry a location of their own are exactly 0…5, and they are the only ones
+    // kept. A value outside them that CoreMedia ever reads as a location other than its fallback or DV 4:2:0 at 255 fails
+    // this test.
     let own = [
       kCMFormatDescriptionChromaLocation_Left, kCMFormatDescriptionChromaLocation_Center,
       kCMFormatDescriptionChromaLocation_TopLeft, kCMFormatDescriptionChromaLocation_Top,
@@ -204,7 +219,7 @@ final class ReplayVideoWriterTests: XCTestCase {
           XCTAssertEqual(byte == 0 ? got.bottom : got.top, byte == 0 ? mine.bottom : mine.top, "chrm byte \(byte) = \(v) leaves the other field as written")
         } else {
           let noneOfItsOwn = field == nil || field == own[0]
-            || (byte == 1 && v == 255 && field == (kCMFormatDescriptionChromaLocation_DV420 as String))
+            || (v == 255 && field == (kCMFormatDescriptionChromaLocation_DV420 as String))
           XCTAssertTrue(noneOfItsOwn, "chrm byte \(byte) = \(v) is read as \(field ?? "-"), a location the sanitizer refuses")
         }
       }

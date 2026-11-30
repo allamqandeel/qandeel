@@ -4214,7 +4214,8 @@ also writes `chrm` inside `avc1`. CP2-B's sanitization removes or neutralizes al
 
 ### 23.4 Declared deviations and decisions for the PO's review
 
-1. **`avc1/chrm` is kept at exactly 10 bytes** (PROPOSED). AVAssetWriter writes it in every iOS export. It is a decoder
+1. **`avc1/chrm` is kept at exactly 10 bytes** (PROPOSED). AVAssetWriter writes it in every iOS export *(CORRECTED
+   2026-11-30, §23.18: on the macOS host; the iOS simulator's writes none. It is allowed, not required)*. It is a decoder
    colour parameter with no metadata, so it is allow-listed at its exact size in all three sanitizers. Any other size is
    `UNKNOWN_BOX`. Stripping it would change the sample description that the decoder reads. Found in CI by the writer tests
    on AVAssetWriter's real output.
@@ -4799,3 +4800,39 @@ audio), and the same slot wait without audio was 7.1 s; the macOS host never wai
 Publisher startup recovery (no Redis here), W3-MEGA-S export and account deletion (the 7-day grace assertion,
 unexplained, outside this diff), PROD-SEC-01 (`psql` not on PATH), the two CP1-B media proofs (`FFMPEG_BIN` not set).
 TIMEOUT (900 s each): Redis Streams dispatch, A2 smoke, Full Intelligence smoke, Integrated Brain v2. 0175 PASS.
+
+### 23.18 The Product Owner's consolidated decisions, and the chrm test correction (2026-11-30; NOT MERGED)
+
+**Decisions ("CP2-B — CONSOLIDATED PO DECISIONS"):**
+- HONOR: the dry run is accepted, with D-6's and D-7's reservations kept. The unified session is approved.
+- chrm: the test's exemption of 255 is corrected for both bytes; the allow-list 0–5 is unchanged; the simulator's
+  missing `chrm` is to be checked against the contract, keeping the presence, content and refusal tests.
+- iOS STALL: the diagnosis is accepted. No engine, timeout or quality change, and no more probes. A limited exception for
+  the simulator's STALL is approved in principle at the final merge review, provided the other required evidence passes.
+  The difference between the simulator and the macOS host is recorded as measured. Neither a root cause nor an iPhone's
+  performance is claimed. **Exporting a video with audio on a physical iPhone stays a mandatory condition before
+  production.**
+- GitHub: one push to PR #420 (3edcc74a, ae64c575, 32e04fa9, 12f44f23 and this correction), then every run is left to
+  finish.
+- CP2-B is not closed before the acceptance evidence, VIS-02 and the user's real path are proven.
+
+**The chrm test correction (`ReplayVideoWriterTests.testChrmHoldsOnlyAChromaLocationAsCoreMediaReadsIt`):**
+- 255 reads as DV 4:2:0 in either byte (§23.17), so the exemption covers both bytes. `ExportSanitizer.chrmCodes` stays
+  0…5 in all three sanitizers. 255 is still refused in both bytes by the same test's refusal loop.
+- **The missing `chrm` on the simulator, against the contract.** The sanitizers' allow-list permits `chrm` in `avc1`
+  and constrains it only when present (exactly 10 bytes, both bytes in 0…5). Nothing requires it. So on the simulator
+  alone, a writer output without `chrm` is accepted only after proving the sanitizer keeps that file byte for byte.
+  Everywhere else (the macOS host, a device) the test still requires the real `chrm` and reads its content through
+  CoreMedia. The fixture tests in `ExportSanitizerTests` (the 36 kept pairs and the refusals) run unchanged on both
+  host and simulator. No privacy check is relaxed.
+
+**The local 0130 failure, compared with the previous head (the PO's limited comparison; Account Deletion's code not
+touched, no task opened).** `verify-migration-0130.mjs` and migration 0130 are byte-identical on `main`, 8fd20dfd and
+this head. CP2-B only adds 0206 and 0207, and neither names account deletion. The SAME verifier was run on the isolated
+cluster (:55491), each time on a freshly built database:
+- with main's migrations (205, without 0206 / 0207): 2 of 8 runs failed;
+- with this head's (207): 3 of 8 runs failed.
+Every failure is the same assertion: `a short grace period (7 days) before the final deletion` (`grace > 6.9 && grace <= 7`,
+from the database's `final_at` against the test process's `Date.now()`). It is intermittent and reproduces without
+CP2-B's migrations. No cause is asserted; on GitHub, API CI's own run of it is the reference. The evidence is kept
+outside the repository (`evidence/ci-consolidated/0130-compare/`).
