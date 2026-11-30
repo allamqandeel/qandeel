@@ -1,5 +1,27 @@
 # QANDEEL — Project Map
 
+> **S8B-07 CP2-B — REPLAY ACCEPTANCE NOT MET; THE PRODUCT OWNER'S FINAL PRODUCT DECISIONS D-1 … D-6 RECORDED; `REPLAY-DIST-01` CONTRACT AND PLAN FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED) — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.19 – §23.20. Where it differs from the entries below, it binds.
+> - The HONOR session passed H-1 – H-12 and VIS-02 V-a / V-b / V-c. H-8 was a call stand-in only. V-d is NOT TESTED.
+> - Two local fixes are not pushed: `2717d78a` (the Media Service survives a cancelled upload) and `be74f66c` (an opaque shared file name).
+> - **The product acceptance fails.** The video has no topic names (N-1). A Replay that includes QANDEEL's replies cannot be exported (the I-06C source half). Both I-06C seams refuse in production.
+> - The Product Owner decided D-1 … D-6 (§23.20):
+>   - the user alone approves their own and QANDEEL's words;
+>   - all three destinations;
+>   - an A-3 exception for the visual analysis in Replay videos;
+>   - one identical video;
+>   - historical names only, never projected backward;
+>   - no extra moderation and no commercial condition;
+>   - real gates only.
+> - **Open, for the PO, nothing chosen:**
+>   - Q-1, the name source: the grounding wording is temporally exact but not shown to be a topic name;
+>   - Q-2, Safety: no runtime;
+>   - Q-3, PUBLISH: every Public publication is still closed in production by the Public CW2-08 seam;
+>   - Q-4, account erasure: it becomes `BLOCKED` for a distributor, `QAN-BL-ACCT-03`;
+>   - Q-5, several disjoint parts.
+> - Plan: one forward migration `0208`, then the API and mobile name path, then the HONOR affected cases only.
+>
+> No implementation, push, rerun, merge, deployment, hosting or opened gate. Physical iPhone and the real call are NOT TESTED. S8B-07 is not closed.
+>
 > **S8B-07 CP2-B — R2 DECISIONS AND G-1, THE CREATOR'S OWN PATH — IMPLEMENTED / READY FOR PO REVIEW ON DRAFT PR #420 (NOT MERGED, NOT CLOSED) — 2026-11-30, later the same day (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.13. Authority for the creator's path: `0207` §10b and the record's §23.13. Where it differs from the CP2-B entry below, it binds.
 > - The Copy Gate is CLOSED: 26 rows APPROVED.
 > - D1: `avc1/chrm` is checked by content. D2 (a): the working copy's deadline has its own row, and the fingerprint goes at the publication's commit.

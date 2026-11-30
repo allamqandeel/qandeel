@@ -4836,3 +4836,118 @@ Every failure is the same assertion: `a short grace period (7 days) before the f
 from the database's `final_at` against the test process's `Date.now()`). It is intermittent and reproduces without
 CP2-B's migrations. No cause is asserted; on GitHub, API CI's own run of it is the reference. The evidence is kept
 outside the repository (`evidence/ci-consolidated/0130-compare/`).
+
+### 23.19 The HONOR session and the affected-cases pass (2026-11-30; NOT MERGED, NOT PUSHED)
+
+**Run.** The unified HONOR session ran on the local stand-in (PG17 :55490 `cp2b_honor`, the local Replay Media Service,
+the throttle relay), with every tap guarded, on the device's own app only. After the PO's "CP2-B — HONOR FINAL ACCEPTANCE
+REVIEW", only the affected cases were redone. Evidence is kept outside the repository
+(`E:\QANDEEL_REPORTS\S8B-07\CP2-B\honor\out\` and `evidence\`).
+
+**Two product fixes, local commits, not pushed:**
+- `2717d78a` (H-7): a client that cancels a public upload after the store stopped reading crashed the Replay Media
+  Service with an unhandled stream `'error'`. The tee now absorbs it and the abort listener is removed. A new test proves
+  the cancelled upload is INTERRUPTED and the process survives; it failed without the fix. The PO approved the direction.
+- `be74f66c` (H-3): the shared video's file name was `video-<package id>`. It is now an opaque `QANDEEL-<8 hex>`, minted
+  per export from the platform's random source. It names no package, Replay or internal id. A new test asserts the shape,
+  the absence of any id, and that two mints differ; it failed without the fix.
+
+**Results:**
+- H-1 … H-12 pass. H-8 is a call **stand-in** only: the real call is NOT TESTED.
+- The final affected-cases pass (`out/final/20261130-183719`): 7 PASS.
+- VIS-02:
+  - V-a by diff;
+  - V-b: 7 / 7 **distinct** frames (36, 204, 396, 600, 804, 1020, 1224), minimum similarity 0.99089. A first V-b run
+    counted one frame several times; it is invalid and is not counted. The picker now takes the last drawn frame at or
+    before each instant, and the comparison requires 7 distinct frame indices;
+  - V-c: 15 / 15 within ±1 ms;
+  - V-d on the phone: NOT TESTED; indirect evidence only.
+- The share chooser shows the opaque name only.
+- Cleanup of the stopped H-8 / H-9 uploads: EXPIRED within 7 s; 8 ledger keys, 0 unerased; 3 objects WITHDRAWN; the store
+  is empty; no live upload.
+
+**Findings, not fixed:**
+- A late-erasure stamp can be written although the erasure was on time: the sweep runs before the claim, and erasure
+  happens ≤ 9 s after a key becomes claimable.
+- The export module sweeps its folder at app launch, as well as at export start.
+
+**The acceptance failure raised by the PO.** The whole-call Replay video had no topic names. Exporting a Replay that
+includes QANDEEL's replies was refused. Diagnosis:
+- A: the I-06C source half refuses every non-USER unit (`0105:580-590`).
+- A2: both I-06C seams always refuse in production. HONOR replaced them in its own local database only, which proves
+  nothing about production.
+- B (N-1): names are removed in three layers: SQL V1 projection, API, mobile decoder.
+The diagnosis was sent to the PO outside the repository (`S8B-07_CP2-B_REPLAY_ACCEPTANCE_DIAGNOSIS_AR.md`).
+
+### 23.20 The Product Owner's final product decisions, and `REPLAY-DIST-01` for review (2026-11-30; CONTRACT AND PLAN ONLY)
+
+**Decisions ("S8B-07 CP2-B — FINAL PO PRODUCT DECISIONS", all explicit):**
+- **D-1:** In their own Personal conversation, the user alone approves their own words and QANDEEL's. They may make a
+  Replay of the whole call or of selected parts, and export it with both original voices. QANDEEL gives no independent
+  approval, and no disclosure acknowledgement is added: performing save, share or publish is the consent.
+- **D-1b:** All three destinations (DOWNLOAD, SHARE_EXTERNALLY, PUBLISH), with identical admissible content.
+- **D-2:** The visual analysis is essential and may be exported, saved, shared and published, even with personal
+  information or project names. This is an explicit A-3 exception for Replay videos, with no further approval.
+- **D-3 (CW2-08):** An eligible Replay user can create, save and share externally. PUBLISH follows the usual Public
+  rules. There is no extra Replay moderation and no new commercial condition or usage limit. Verification binds to the
+  real permission, entitlement and availability gates; no fake approval and no test-environment bypass proves production
+  readiness. An unimplemented condition goes to the PO, with its impact and options, before any decision.
+- **D-4:** Replay shows each topic's historical name, from the moment it was known, never projected backward, in the
+  player and the video. Prove that the stored grounding wording works as that name; if it does not, present the problem
+  and the options without choosing.
+- **D-5:** One identical video for all three destinations, with every historical name and the visual analysis.
+- **D-6:** A topic is unnamed until its name is actually determined. No guessed or temporary label.
+- **Acceptance:** the original audio with both voices; a picture showing the analysis, topics, relations and names
+  evolving over time; a synchronized high-quality video that can be saved, shared and published. **CP2-B is not complete
+  until this works.** The PO will make a free real call and its Replay and video after Replay is complete. That does not
+  replace engineering tests.
+- **Governance:** any change to product behavior, permissions, scope or acceptance goes to the PO first, with options.
+  Required functions are not deferred or hidden.
+- **Authorization:** contract and plan only. No implementation, push, rerun, merge, deployment, hosting or paid
+  resources.
+
+**Delivered for review (outside the repository).** One integrated contract and a limited plan:
+`E:\QANDEEL_REPORTS\S8B-07\CP2-B\REPLAY-DIST-01\S8B-07_CP2-B_REPLAY-DIST-01_CONTRACT_AND_PLAN_AR.md`.
+
+The contract text (its §2) binds nothing until the PO approves it and the change that carries it merges. It defines
+`REPLAY-DIST-01`, which `CA-S8A05-A3` §1 names but no document defined:
+- the scope is the creator's own `MY_WORLD` Replay;
+- every selected unit is admissible, the user's and QANDEEL's;
+- the approver set is the creator alone, by CW2-02 §26 / CW2-05 §23 and A-3 §4;
+- performing the action is the consent, with no acknowledgement;
+- the A-3 §3 exception covers Replay videos only;
+- one identical file goes to all three destinations;
+- names are historical only and absent until known;
+- distribution is gated by the real operator gates `PERSONAL_REPLAY` and `REPLAY_AUDIO_DISTRIBUTION`, which no migration
+  opens.
+
+**The D-4 proof did not hold.** The grounding wording is temporally exact: it is bounded by the Thread's establishing
+Session Position, over immutable resolutions. It is not shown to be a topic name. In INTEL-LIVE-01's real-model h3
+runs, a scripted Arabic scenario, 3 of 15 valid new-focus grounding anchors read as topic names. The others were generic
+words, a bare verb, or QANDEEL's own name as heard by ASR. In HONOR, both names are mentions of people. Aliases carry no
+Session Position, so no alias can be proven current at a past moment. Options N-A … N-D are put to the PO, with no
+choice made.
+
+**Unimplemented conditions put to the PO (no default implemented):**
+- Q-1 the name source (D-4).
+- Q-2 Safety: CW2-08 §19 requires "Safety allow", and no Safety runtime exists.
+- Q-3 PUBLISH: the usual Public rule today is that no Public publication is possible in production. The Public CW2-08
+  seam `resolve_public_publication_prerequisites_v1` answers `NOT_EVALUATED`, there is no Public publish operator gate,
+  and there is no moderation runtime.
+- Q-4 account erasure: once save or share opens, I-06C authorization and approver rows put the creator in the uncovered
+  `REPLAY_OUTSIDE_PERSONAL` class (`0169:1318-1319`), so their account erasure is `BLOCKED` (`QAN-BL-ACCT-03`).
+- Q-5 "selected parts": a Replay covers the whole call or one contiguous part (`resolve_personal_range_v1`). Several
+  disjoint parts are not supported.
+
+**Plan, subject to the answers:**
+- one forward migration `0208`:
+  - M-1, the source half;
+  - M-2a / M-2b, both seams replaced forward and bound to the real gates;
+  - M-2c, only for a Public choice that needs it;
+  - M-3, `read_my_replay_moment_analysis_v2`, with V1's analysis byte-identical and no `origin`;
+  - M-4, only for erasure option E-1;
+- the API and mobile name path;
+- tests with no seam replaced in the proof;
+- the HONOR affected cases only, with the gates opened by the operator functions alone.
+
+Engines, COSMOS, the Video Writer, the sanitizer and the CP2-B delivery path are unchanged. Nothing is implemented.

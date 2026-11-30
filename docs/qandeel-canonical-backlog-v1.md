@@ -3033,6 +3033,17 @@ change.
 The item stays `DEFERRED — OWNED` by Stage 9. CP2-B covers neither `REPLAY_OUTSIDE_PERSONAL` nor the other humans' rights:
 another approver's account erasure, `ON DELETE RESTRICT` on approvers, and `0104`'s tables.
 
+*Progress note (S8B-07 CP2-B, 2026-11-30; record §23.20; not a disposition):* D-1 makes the creator the only approver of
+their own Personal Replay. Once save or share is open, the creator's own I-06C rows place them in the uncovered
+`REPLAY_OUTSIDE_PERSONAL` class (`0169:1318-1319`), and their account erasure is `BLOCKED`. `0207` §11 covers only
+CP2-B's new relations.
+
+The `REPLAY-DIST-01` contract puts this to the Product Owner as Q-4:
+- E-1: cover the creator's own distribution rows in `0208`;
+- E-2: keep this item deferred.
+
+Nothing is chosen. The status is unchanged.
+
 ### `QAN-BL-PROD-09` — No World Opens in Production Without an Automated Account-Deletion Coverage Check
 
 Admitted under BG-06 / BG-08 by ACCT-DEL-01 at its closing change (2026-10-17; PR #345, not merged; effective from its
@@ -3976,6 +3987,17 @@ Nothing here authorizes implementation (BG-07).
 Admitted by `S8B-07` R-5 (the post-merge governance reconciliation, 2026-11-09) under BG-06's fourth route, the
 Product Owner's explicit designation (D-AUTH-01, 2026-11-09). Nothing here authorizes implementation (BG-07).
 
+*Progress note (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO PRODUCT DECISIONS" D-1 / D-2; record §23.20;
+not a disposition):* For the creator's own `MY_WORLD` Replay, the Product Owner decided that the creator alone approves
+QANDEEL's words and the visual analysis. This is an explicit A-3 exception for Replay videos, with no other approval.
+
+The `REPLAY-DIST-01` contract, for review, would therefore:
+- answer the analytical seam with `RESOLVED_EXACT_HUMAN_REQUIREMENT` and the creator, for that scope only;
+- narrow this item to every non-personal source.
+
+That re-scoping takes effect only when the Product Owner approves the contract and the change that carries it merges.
+Until then the status and severity are unchanged, and the CW2-08 seam stays a separate gate (property 5).
+
 ### `QAN-BL-PROD-12` — Hosted Replay Pool Isolation & Monitoring Proofs
 
 - **Title / Finding:** the Replay Media Compute Pool's separation from the Live Voice Compute Pool, and its monitoring, are
@@ -4445,6 +4467,18 @@ Owner's control B and E. Nothing here authorizes implementation (BG-07).
 
 The status stays `DEFERRED — OWNED` by S8B-07 while G-2 is open. The title states the finding at admission.
 
+*Progress note (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO PRODUCT DECISIONS"; record §23.20; not a
+disposition):* D-1b keeps PUBLISH among the three destinations, and D-3 says it follows the usual Public rules. The usual
+rule today is that no Public publication is possible in production:
+- `publish_public_experience_v1` requires the Public CW2-08 seam `resolve_public_publication_prerequisites_v1`, which
+  answers `NOT_EVALUATED`;
+- there is no Public publish operator gate;
+- there is no moderation runtime.
+
+The `REPLAY-DIST-01` contract and plan (outside the repository) put this to the Product Owner as Q-3, with three
+options: P-1 stays closed like every Public publication; P-2 opens Public publication generally; P-3 gives a
+Replay-only clearance. Nothing is chosen or implemented. The status is unchanged.
+
 ### `QAN-BL-REPLAY-LIM-01` — Replay Video Distribution Resource Limits for Pre-Production Review: Fingerprint 6 h, Public Upload 4 GiB in One PUT, `moov` 16 MiB
 
 - **Title / Finding:** CP2-B bounds the video's delivery with three named limits. None is a limit on a Replay's length.
@@ -4507,6 +4541,22 @@ Owner's control A. Nothing here authorizes implementation (BG-07).
 
 Admitted by `S8B-07` CP2-B (2026-11-30, Draft PR #420; effective from its merge) under BG-06 / BG-08, at the Product
 Owner's R2 approval. Nothing here authorizes implementation (BG-07).
+
+*Progress note (S8B-07 CP2-B, 2026-11-30; "CONSOLIDATED PO DECISIONS"; not a disposition):* case 3 was diagnosed once,
+on a throwaway branch (run `46442875848`; the branch deleted, its patch and logs kept outside the repository), and the
+Product Owner accepted the diagnosis with no more probes. Measured, not explained:
+- on the iOS simulator, opening the audio input's platform format took 5239.9 ms against 35.2 ms on the macOS host;
+- a writer STALLed at frame 7 after one 15.4 s wait with no frame out, while another wrote 62 / 62 with one 7.06 s wait;
+- on the macOS host every case wrote 62 / 62 with no wait.
+
+No root cause and no iPhone performance is claimed. No engine, timeout or quality change was made. A limited exception
+for the simulator's STALL is approved in principle at the final merge review, if the other required evidence passes.
+**Exporting a video with audio on a physical iPhone stays mandatory before production.**
+
+On CP2-B's pushed head `b8021406` (run `46447416771`), the simulator's `testChrmHoldsOnlyAChromaLocationAsCoreMediaReadsIt`
+failed on the same writer's `finish` ("no end of stream", after 30.6 s) before any `chrm` check ran. The other 24
+simulator tests passed, and the macOS host's and the Kotlin tests passed. Recorded as case 3's symptom, not as a `chrm`
+result. The run was not repeated.
 
 ## 6. Tombstones
 
