@@ -51,6 +51,8 @@ export interface OpenedTransient {
   readonly body: Readable;
   /** `serve_until − db_now`, read by this request. */
   readonly serveForMs: number;
+  /** S8B-07 CP2-B: a published Replay video is `video/mp4`; every processing file is `audio/mp4`. */
+  readonly contentType?: 'audio/mp4' | 'video/mp4';
 }
 
 function boundedInteger(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number, max: number): number {
@@ -127,7 +129,7 @@ export async function streamTransient(response: ServerResponse, opened: OpenedTr
   };
 
   response.statusCode = opened.status;
-  response.setHeader('Content-Type', 'audio/mp4');
+  response.setHeader('Content-Type', opened.contentType ?? 'audio/mp4');
   response.setHeader('Content-Length', String(opened.contentLength));
   response.setHeader('Accept-Ranges', 'bytes');
   if (opened.contentRange !== null) response.setHeader('Content-Range', opened.contentRange);

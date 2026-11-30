@@ -136,10 +136,11 @@ describe('S8B-07 CP-β.3: the export audio request (POST /voice/transient/export
   const PACKAGE = randomUUID();
   it('answers the parts in presentation order, the id of a part only once READY; the paces reach the database as they are', async () => {
     const a = setRow({ run_ordinal: 1, job_state: 'READY', expected_duration_ms: '1199936' });
-    const b = setRow({ run_ordinal: 2, job_state: 'RUNNING', expected_duration_ms: '300000', readable_for_ms: '3000000' });
+    const b = setRow({ set_id: a.set_id, run_ordinal: 2, job_state: 'RUNNING', expected_duration_ms: '300000', readable_for_ms: '3000000' });
     const h = harness({ requestExportAudio: jest.fn().mockResolvedValue([a, b]) });
     const answer = await h.service.requestExportAudio(USER, PACKAGE, COMMAND, { textPaceMs: [3500, 12000] });
-    expect(answer).toEqual({ state: 'RUNNING', parts: [{ artifactId: a.artifact_id, durationMs: 1_199_936 }, { durationMs: 300_000 }],
+    // S8B-07 CP2-B: the set's id, which the delivery routes name.
+    expect(answer).toEqual({ setId: a.set_id, state: 'RUNNING', parts: [{ artifactId: a.artifact_id, durationMs: 1_199_936 }, { durationMs: 300_000 }],
       readableForMs: 3_000_000, reason: null });
     expect(h.repository.requestExportAudio).toHaveBeenCalledWith(USER, PACKAGE, COMMAND, [3500, 12000]);
     expect(JSON.stringify(answer)).not.toMatch(/voice-|key|set_id|recording|package/u);
@@ -167,8 +168,10 @@ describe('S8B-07 CP-β.3: the export audio request (POST /voice/transient/export
   });
 
   it('a terminal set answers its state with no part; parts out of order fail closed', async () => {
-    const failed = harness({ requestExportAudio: jest.fn().mockResolvedValue([setRow({ run_ordinal: 1, job_state: 'FAILED', failure_class: 'TIME_CAP' })]) });
-    expect(await failed.service.requestExportAudio(USER, PACKAGE, COMMAND, { textPaceMs: [] })).toEqual({ state: 'FAILED', parts: [], readableForMs: 0, reason: null });
+    const ended = setRow({ run_ordinal: 1, job_state: 'FAILED', failure_class: 'TIME_CAP' });
+    const failed = harness({ requestExportAudio: jest.fn().mockResolvedValue([ended]) });
+    expect(await failed.service.requestExportAudio(USER, PACKAGE, COMMAND, { textPaceMs: [] }))
+      .toEqual({ setId: ended.set_id, state: 'FAILED', parts: [], readableForMs: 0, reason: null });
     const shuffled = harness({ requestExportAudio: jest.fn().mockResolvedValue([setRow({ run_ordinal: 2 }), setRow({ run_ordinal: 1 })]) });
     expect(await failureOf(shuffled.service.requestExportAudio(USER, PACKAGE, COMMAND, { textPaceMs: [] }))).toEqual([503, { outcome: 'BUSY' }]);
   });

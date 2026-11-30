@@ -54,6 +54,8 @@ export interface ListeningAnswer {
 
 /** CP-β.3: the export's audio, one file per part, in presentation order; a part's id once it is READY. */
 export interface ExportAudioAnswer {
+  /** S8B-07 CP2-B: the export set, which the delivery routes name (the destinations, the check, the publish). */
+  readonly setId: string;
   readonly state: JobState;
   readonly parts: ReadonlyArray<{ readonly artifactId?: string; readonly durationMs: number }>;
   readonly readableForMs: number;
@@ -290,8 +292,9 @@ export class TransientPlaybackService {
     if (rows.length === 0 || rows.some((r, i) => r.run_ordinal !== i + 1)) throw this.refused('request', busy(), 'integrity_failure');
     const state = setStateOf(rows);
     this.signal('request', 'success');
-    if (!LIVE.has(state)) return { state, parts: [], readableForMs: 0, reason: reasonOf(rows[0]!.reason) };
+    if (!LIVE.has(state)) return { setId: rows[0]!.set_id, state, parts: [], readableForMs: 0, reason: reasonOf(rows[0]!.reason) };
     return {
+      setId: rows[0]!.set_id,
       state,
       parts: rows.map((r) => ({ ...(r.job_state === 'READY' ? { artifactId: r.artifact_id } : {}), durationMs: count(r.expected_duration_ms) })),
       readableForMs: Math.min(...rows.map((r) => count(r.readable_for_ms))), reason: reasonOf(rows[0]!.reason),

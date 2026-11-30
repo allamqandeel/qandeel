@@ -359,6 +359,19 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   // S8B-07 CP2-A.2 CP-β.3 (the PO's Q-1 – Q-5, 2026-11-29): the export's audio request, a set request like the playback
   // request (the queue bounds it; a retried command is idempotent); no new class.
   'POST /voice/transient/export/:packageId/:commandId': 'AUTHENTICATED',
+  // S8B-07 CP2-B (the PO's FINAL EXECUTION AUTHORIZATION, 2026-11-30; 0207): the finished video's delivery. Bounded
+  // database reads and idempotent commands like the set requests; the one upload is one bounded PUT (≤ 4 GiB, its own
+  // store cap) and the public read is the Range read of a processing file; no new class.
+  'GET /voice/transient/export-sets/:setId/destinations': 'AUTHENTICATED',
+  'POST /voice/transient/export-sets/:setId/checks/:packageId': 'AUTHENTICATED',
+  'POST /voice/transient/deliveries/:commandId': 'AUTHENTICATED',
+  'POST /voice/transient/public-uploads/:commandId': 'AUTHENTICATED',
+  'PUT /voice/transient/public-uploads/:uploadId/content': 'AUTHENTICATED',
+  'GET /voice/transient/public-uploads/:uploadId': 'AUTHENTICATED',
+  'POST /voice/transient/public-uploads/:uploadId/commit': 'AUTHENTICATED',
+  'DELETE /voice/transient/public-uploads/:uploadId': 'AUTHENTICATED',
+  'DELETE /voice/transient/public-videos/:packageId': 'AUTHENTICATED',
+  'GET /public/replay-videos/:reference': 'AUTHENTICATED',
 });
 
 const segments = (path: unknown): string[] =>

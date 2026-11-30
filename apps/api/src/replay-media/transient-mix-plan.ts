@@ -67,6 +67,8 @@ export interface MixPlan {
    * its edit list as encoder delay, so no player hears them (`transient-export-plan.ts`). Playback has none.
    */
   readonly leadSamples?: number;
+  /** S8B-07 CP2-B (0207 B): an export part's place, for its fingerprint (its length, first and last of the set). */
+  readonly exportPart?: { readonly lengthMs: number; readonly first: boolean; readonly last: boolean };
   /** Ordered by the first sample each source writes. */
   readonly sources: readonly SourcePlan[];
 }
