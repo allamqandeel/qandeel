@@ -587,8 +587,16 @@ final class ReplayVideoWriter {
     let fine = ended && clean && muxed && started && counts.0 > 0 && counts.1 == counts.0
     let partialBytes = Self.size(partial)
     var chunks = -1
+    var sanitized: ExportSanitizer.Report? = nil
     if fine {
       do { chunks = try Faststart.apply(src: partial, dst: ready) } catch { try? FileManager.default.removeItem(at: partial); try? FileManager.default.removeItem(at: ready) }
+      // CP2-B (P-3): the privacy sanitization, in place, before the file can be committed; a refusal keeps no file.
+      if chunks >= 0 {
+        do { sanitized = try ExportSanitizer.apply(ready) } catch let failure {
+          lock.lock(); self.error = "sanitize " + ((failure as? ExportSanitizer.Refused)?.refusal ?? "IO"); lock.unlock()
+          try? FileManager.default.removeItem(at: ready); chunks = -1
+        }
+      }
     } else { try? FileManager.default.removeItem(at: partial) }
     lock.lock()
     let ok = fine && chunks >= 0 && FileManager.default.fileExists(atPath: ready.path) && stopped == nil
@@ -601,6 +609,9 @@ final class ReplayVideoWriter {
     result["partialBytes"] = partialBytes
     // Faststart's copy holds the `.partial` and the `.ready` at once; a rename (moov already first) holds one file.
     result["peakBytes"] = ok && chunks > 0 ? partialBytes + bytes : partialBytes
+    result["sanitizeMs"] = sanitized?.millis ?? 0
+    result["sanitizedBoxes"] = sanitized?.freedBoxes ?? 0
+    result["moovBytes"] = sanitized?.moovBytes ?? 0
     return result
   }
 

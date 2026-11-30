@@ -41,6 +41,14 @@ export interface ReplayExportFinish {
   readonly partialBytes: number;
   /** The most the export held on storage at once: the `.partial` and its faststarted copy, both present while copied. */
   readonly peakBytes: number;
+  /**
+   * CP2-B (P-3): QANDEEL_REPLAY_EXPORT_SANITIZATION_V1, applied natively in place to the faststarted file before it can be
+   * committed (a refusal keeps no file: `ok` false, `error` "sanitize <WORD>"): its time, the boxes it turned into `free`,
+   * and the movie header's size. Never anything of the Replay's content.
+   */
+  readonly sanitizeMs?: number;
+  readonly sanitizedBoxes?: number;
+  readonly moovBytes?: number;
 }
 
 /** Why the native watchdog stopped an export: heat at SEVERE, no progress (a stalled draw or encode), or the encoder. */
