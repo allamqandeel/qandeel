@@ -167,6 +167,7 @@ export class ExportDeliveryService {
       }, () => stop.abort());
     }, this.heartbeatMs);
     let outcome: 'VERIFIED' | 'INTERRUPTED' | PublishCheckError['refusal'] = 'INTERRUPTED';
+    let stopStream: (() => void) | null = null;
     try {
       const check = new PublishedVideoCheck(expected);
       const tee = new Transform({
@@ -180,9 +181,13 @@ export class ExportDeliveryService {
         },
       });
       const fed = request.pipe(tee);
+      // HONOR H-7 (2026-11-30): the stream's error is answered by the store's rejection and the outcome below; once the
+      // store has stopped listening, a late one must not escape as an unhandled 'error' and end the whole service.
+      tee.on('error', () => undefined);
       request.once('error', (error) => tee.destroy(error));
       // Stopped (a refused heartbeat: a live call, the gate, the reservation's end; or the client gone): no byte more.
-      signal.addEventListener('abort', () => tee.destroy(new Error('public video upload stopped')), { once: true });
+      stopStream = () => tee.destroy(new Error('public video upload stopped'));
+      signal.addEventListener('abort', stopStream, { once: true });
       await this.store.putPublicVideo(attempt.storage_key, fed, expected.byteSize, signal);
       check.finish();
       const stored = await this.store.headPublicVideo(attempt.storage_key, AbortSignal.timeout(PUBLIC_STORE_OPEN_MS));
@@ -193,6 +198,7 @@ export class ExportDeliveryService {
       request.resume();
     } finally {
       clearInterval(beat);
+      if (stopStream !== null) signal.removeEventListener('abort', stopStream);
     }
     const finished = await this.ask('content', () => this.repository.finishAttempt(attempt.attempt_id, outcome));
     const state: UploadState = finished === 'VERIFIED' ? 'VERIFIED' : finished === 'REFUSED' ? 'REFUSED' : 'RESERVED';

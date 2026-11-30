@@ -89,6 +89,31 @@ describe('S8B-07 CP2-B: the public video upload (PUT /voice/transient/public-upl
     expect(h.repository.finishAttempt).toHaveBeenCalledWith(ATTEMPT, 'INTERRUPTED');
   });
 
+  it('HONOR H-7: a client that cancels mid-upload, after the store stopped reading, is INTERRUPTED and the process survives', async () => {
+    // The object store's client rejects on the abort and leaves the body unread, with no listener of its own (as the S3
+    // client did on HONOR, 2026-11-30, when the stopped stream's error escaped and ended the Replay Media Service).
+    const h = harness({});
+    (h.store.putPublicVideo as jest.Mock).mockImplementation((_key: string, _body: Readable, _size: number, signal: AbortSignal) =>
+      new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true })));
+    const escaped: unknown[] = [];
+    const onEscape = (error: unknown) => { escaped.push(error); };
+    process.prependListener('uncaughtException', onEscape);
+    try {
+      const slow = new PassThrough();
+      slow.write(Buffer.alloc(4));
+      const gone = new AbortController();
+      const pending = h.service.receiveUpload(USER, UPLOAD, request(slow), gone.signal);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      gone.abort();
+      expect(await pending).toEqual({ state: 'RESERVED', refusal: null });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(h.repository.finishAttempt).toHaveBeenCalledWith(ATTEMPT, 'INTERRUPTED');
+      expect(escaped).toEqual([]);
+    } finally {
+      process.removeListener('uncaughtException', onEscape);
+    }
+  });
+
   it('an upload the database ended (no attempt row) answers its status; a wrong type is refused; refusals are bounded words', async () => {
     const ended = harness({ startAttempt: jest.fn().mockResolvedValue([]), status: jest.fn().mockResolvedValue({ upload_state: 'REFUSED', refusal: 'ATTEMPTS', expires_in_ms: 0, media_state: null }) });
     expect(await ended.service.receiveUpload(USER, UPLOAD, request(Buffer.alloc(10)), new AbortController().signal)).toEqual({ state: 'REFUSED', refusal: 'ATTEMPTS' });
