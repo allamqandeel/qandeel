@@ -364,9 +364,8 @@ async function verifyCatalogue(report) {
     assert.deepEqual(fks.map((x) => [x.rel, x.ref, x.del]), [
       ['voice_private.distribution_delivery_evidence', 'users', 'c'],
       ['voice_private.export_audio_fingerprints', 'users', 'c'],
-      ['voice_private.export_audio_fingerprints', 'voice_private.transient_media_artifacts', 'c'],
       ['voice_private.public_media_objects', 'users', 'c'],
-      ['voice_private.public_media_uploads', 'users', 'c']], 'the account cascades; no reference into I-06C or Public relations');
+      ['voice_private.public_media_uploads', 'users', 'c']], 'the account cascades; no reference into I-06C, Public or transient relations (0196 V-16)');
     const into = await rows(`SELECT conrelid::regclass::text rel FROM pg_constraint WHERE contype = 'f' AND confrelid = ANY($1::regclass[])`, [RELATIONS]);
     assert.deepEqual(into, [], 'nothing references the new relations');
     for (const t of ['export_audio_fingerprints_guard', 'distribution_delivery_evidence_guard', 'public_media_objects_guard',
