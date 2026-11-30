@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
+import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Base64
@@ -71,5 +72,38 @@ class ExportSanitizerTest {
     val late = DIRTY.copyOfRange(0, moovAt) + DIRTY.copyOfRange(MDAT_AT, DIRTY.size) + DIRTY.copyOfRange(moovAt, MDAT_AT)
     assertEquals("NOT_FASTSTART", refusal(late))
     if (refusal(DIRTY.copyOfRange(0, 20)) == null) fail("a truncated file was accepted")
+  }
+
+  /** DIRTY with a `chrm` box (8-byte header, then [hi, lo], then size - 10 more bytes) appended to the video sample
+   *  entry: avc1 and each of its ancestors grow by its size (the sanitizer reads no chunk offset). */
+  private fun withChrm(hi: Int, lo: Int, size: Int = 10): ByteArray {
+    val s = String(DIRTY, Charsets.ISO_8859_1)
+    val heads = listOf("moov", "trak", "mdia", "minf", "stbl", "stsd", "avc1")
+      .fold(listOf<Int>()) { acc, t -> acc + (s.indexOf(t, (acc.lastOrNull() ?: 0) + 4) - 4) }
+    val bb = ByteBuffer.wrap(DIRTY)
+    val end = heads.last() + bb.getInt(heads.last())
+    val out = DIRTY.copyOf()
+    val ob = ByteBuffer.wrap(out)
+    heads.forEach { ob.putInt(it, ob.getInt(it) + size) }
+    val chrm = ByteBuffer.allocate(size).putInt(size).put("chrm".toByteArray(Charsets.ISO_8859_1))
+      .put(hi.toByte()).put(lo.toByte()).array()
+    return out.copyOfRange(0, end) + chrm + out.copyOfRange(end, out.size)
+  }
+
+  @Test fun `chrm is kept only at ten bytes holding two chroma-location codes (D1)`() {
+    for (hi in ExportSanitizer.CHRM_CODES) for (lo in ExportSanitizer.CHRM_CODES) {
+      val dirty = withChrm(hi, lo)
+      val f = file(dirty)
+      ExportSanitizer.apply(f)
+      val clean = f.readBytes()
+      assertEquals(dirty.size, clean.size)
+      val at = String(clean, Charsets.ISO_8859_1).indexOf("chrm")
+      assertEquals("chrm kept with its two codes ($hi, $lo)", listOf(hi, lo), listOf(clean[at + 4].toInt() and 0xff, clean[at + 5].toInt() and 0xff))
+    }
+    for ((hi, lo) in listOf(8 to 0, 0 to 8, 0xff to 0xff, 0x51 to 0x41, 0x80 to 1, 1 to 0x7f)) {
+      try { ExportSanitizer.apply(file(withChrm(hi, lo))); fail("chrm ($hi, $lo) was accepted") }
+      catch (e: ExportSanitizer.Refused) { assertEquals("UNKNOWN_BOX", e.refusal); assertEquals("avc1/chrm", e.at) }
+    }
+    assertEquals("UNKNOWN_BOX", refusal(withChrm(0, 0, size = 12)))
   }
 }

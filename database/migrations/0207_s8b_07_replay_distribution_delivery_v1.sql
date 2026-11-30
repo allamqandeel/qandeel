@@ -12,11 +12,19 @@
 --   B. voice_private.export_audio_fingerprints (contract §6, P-4): per part of an export's audio, written by the media
 --      worker from the file it just encoded (no decode, ~200 bytes): the kept AAC units' count and chained digest, the
 --      AudioSpecificConfig's digest and (part 1) the priming unit's digest, bound to the set, the export package, the
---      version and the layout. Two deadlines, each moving only EARLIER (the guard, as 0196's due_at):
+--      version and the layout. ONE deadline, moving only EARLIER (the guard, as 0196's due_at):
 --        valid_until    the publish check's: least(created + 6 h, first release + 1 h); now on a failed set or a lost
---                       source. The sweep deletes a row past both deadlines (a committed video's anchor is its sha256).
+--                       source. The sweep deletes a row past it. A COMMITTED publish deletes its set's fingerprints in
+--                       the same transaction (contract §6): the object's sha256 is then its anchor, and no other
+--                       PUBLISH package can take that set (a new publish needs a new export).
+--   B′. voice_private.export_delivery_windows (the Product Owner's D2 decision (a), 2026-11-30): the working copy's
+--      deadline, kept APART from the fingerprints so a publish's commit can delete them while the copy may still be saved
+--      or shared. One row per export set, written with its first fingerprint and bound to the same owner, export package,
+--      version and layout (a mismatch refuses the fingerprint); no content.
 --        deliver_until  the working copy's (P-1): the first release + 1 h (the release is the phone's DONE); now on a
 --                       failed set or a lost source. NULL before the release: there is no finished video to deliver.
+--                       Moves only EARLIER and never back to NULL (its guard). The sweep deletes the row past it, or
+--                       6 h after its creation if never released.
 --      The 0196 completion is replaced (CREATE OR REPLACE, the same signature) so a REPLAY_EXPORT part with no
 --      fingerprint never becomes READY (its set FAILS DECODE_FAILED); the 0196 release is replaced so an export set's
 --      release (even after its parts' 58 minutes) stamps both deadlines.
@@ -43,6 +51,12 @@
 --      remove a published video (PRIV-06, §7).
 --   E. The live call first (control D): no reservation, attempt, heartbeat or commit while the person has a live call;
 --      an attempt's heartbeat refuses the moment one starts, so the upload stops.
+--   F. The creator's own path (G-1; the Product Owner's "G-1 FINAL AUTHORIZATION", 2026-11-30; section 10b): four
+--      public SECURITY INVOKER wrappers for `authenticated`, each one line into a replay_private SECURITY DEFINER that
+--      calls the frozen I-06C / I-05A primitives unchanged, the human from auth.uid() alone (S7-01's pattern): the
+--      availability hint; a package per destination (DOWNLOAD for «إنشاء فيديو», SHARE_EXTERNALLY for «مشاركة», PUBLISH
+--      after the explicit confirmation, its Public draft through S5-02, READY through I-05A); the publication, only once the
+--      video is attached; and «إلغاء النشر», never gated. No grant on a frozen primitive changes; no service role.
 --
 -- ## What 0196 functions are replaced (CREATE OR REPLACE, the same signatures; every other path byte for byte as it was)
 --
@@ -52,10 +66,10 @@
 -- ## What is deliberately NOT here
 --
 --   No gate is opened; neither I-06C seam, no I-06C function and no Public function is changed; no trigger on any
---   public relation; no public replay* relation (the Replay census stays 36) and no public function named replay; no
---   advisory or table lock; no dynamic SQL in a function; no signed URL, multipart upload or hosted bucket; no PUBLISH
---   caller (the I-06C commit stays executable by no role: QAN-BL-REPLAY-PUB-01, the backlog's owner and closure
---   criterion).
+--   public relation; no public replay* relation (the Replay census stays 36) and no public function named replay but F's four; no
+--   advisory or table lock; no dynamic SQL in a function; no signed URL, multipart upload or hosted bucket; no grant
+--   on any frozen I-06C or I-05A primitive (the creator reaches them only through F); no audience choice and no viewing
+--   surface in Public World (G-2: QAN-BL-REPLAY-PUB-01, before S8B-07 closes).
 
 BEGIN;
 
@@ -101,7 +115,6 @@ CREATE TABLE voice_private.export_audio_fingerprints (
     preroll_digest text,
     created_at timestamptz NOT NULL,
     valid_until timestamptz NOT NULL,
-    deliver_until timestamptz,
     -- artifact_id names the part's artifact but is NOT a foreign key: 0196's law V-16 is that no relation references a
     -- transient file. The row is written under the part's own lease (the artifact is checked there), lives only to its
     -- own deadlines (<= 6 h, while an artifact row outlives its erasure by 24 h) and goes with the account (user_fk).
@@ -117,12 +130,41 @@ CREATE TABLE voice_private.export_audio_fingerprints (
         AND ((part_ordinal = 1) = (preroll_digest IS NOT NULL)) AND preroll_units >= 0
         AND (part_ordinal = 1 OR preroll_units = 0)),
     -- EXPORT_FINGERPRINT_MAX_AGE (control A): 6 h, a pre-production review item, never a Replay length limit.
-    CONSTRAINT export_audio_fingerprints_age_check CHECK (
-        valid_until <= created_at + interval '6 hours'
-        AND (deliver_until IS NULL OR deliver_until > created_at))
+    CONSTRAINT export_audio_fingerprints_age_check CHECK (valid_until <= created_at + interval '6 hours')
 );
 CREATE INDEX export_audio_fingerprints_user_idx ON voice_private.export_audio_fingerprints (user_id);
 CREATE INDEX export_audio_fingerprints_live_idx ON voice_private.export_audio_fingerprints (valid_until);
+
+-- B′. The working copy's deadline, one row per export set (D2 (a)): no content, only its binding and its deadline.
+CREATE TABLE voice_private.export_delivery_windows (
+    set_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    package_id uuid NOT NULL,
+    replay_version_id uuid NOT NULL,
+    layout_digest text NOT NULL,
+    created_at timestamptz NOT NULL,
+    deliver_until timestamptz,
+    -- set_id names the transient set but is NOT a foreign key (0196's V-16, as the fingerprints above).
+    CONSTRAINT export_delivery_windows_pk PRIMARY KEY (set_id),
+    CONSTRAINT export_delivery_windows_user_fk FOREIGN KEY (user_id) REFERENCES public.users (id) ON DELETE CASCADE,
+    CONSTRAINT export_delivery_windows_digest_check CHECK (layout_digest ~ '^sha256:[0-9a-f]{64}$'),
+    CONSTRAINT export_delivery_windows_deadline_check CHECK (deliver_until IS NULL OR deliver_until > created_at)
+);
+CREATE INDEX export_delivery_windows_user_idx ON voice_private.export_delivery_windows (user_id);
+
+CREATE FUNCTION voice_private.guard_export_delivery_window_v1() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NEW.set_id <> OLD.set_id OR NEW.user_id <> OLD.user_id OR NEW.package_id <> OLD.package_id
+     OR NEW.replay_version_id <> OLD.replay_version_id OR NEW.layout_digest <> OLD.layout_digest
+     OR NEW.created_at <> OLD.created_at
+     OR (OLD.deliver_until IS NOT NULL AND (NEW.deliver_until IS NULL OR NEW.deliver_until > OLD.deliver_until)) THEN
+    RAISE EXCEPTION 'EXPORT_DELIVERY_WINDOW_IMMUTABLE' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END$$;
+CREATE TRIGGER export_delivery_windows_guard BEFORE UPDATE ON voice_private.export_delivery_windows
+    FOR EACH ROW EXECUTE FUNCTION voice_private.guard_export_delivery_window_v1();
 
 CREATE FUNCTION voice_private.guard_export_audio_fingerprint_v1() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -134,8 +176,7 @@ BEGIN
      OR NEW.presentation_ms <> OLD.presentation_ms OR NEW.kept_units <> OLD.kept_units
      OR NEW.kept_digest <> OLD.kept_digest OR NEW.asc_digest <> OLD.asc_digest OR NEW.preroll_units <> OLD.preroll_units
      OR NEW.preroll_digest IS DISTINCT FROM OLD.preroll_digest OR NEW.created_at <> OLD.created_at
-     OR NEW.valid_until > OLD.valid_until
-     OR (OLD.deliver_until IS NOT NULL AND (NEW.deliver_until IS NULL OR NEW.deliver_until > OLD.deliver_until)) THEN
+     OR NEW.valid_until > OLD.valid_until THEN
     RAISE EXCEPTION 'EXPORT_FINGERPRINT_IMMUTABLE' USING ERRCODE = '42501';
   END IF;
   RETURN NEW;
@@ -152,9 +193,11 @@ BEGIN
           OR (NEW.job_state = 'EXPIRED'
               AND NOT voice_private.transient_source_readable_v1(NEW.user_id, NEW.owner_kind, NEW.subject_id))) THEN
     UPDATE voice_private.export_audio_fingerprints f
-       SET valid_until = least(f.valid_until, clock_timestamp()),
-           deliver_until = least(coalesce(f.deliver_until, clock_timestamp()), clock_timestamp())
+       SET valid_until = least(f.valid_until, clock_timestamp())
      WHERE f.set_id = NEW.set_id;
+    UPDATE voice_private.export_delivery_windows w
+       SET deliver_until = least(coalesce(w.deliver_until, clock_timestamp()), clock_timestamp())
+     WHERE w.set_id = NEW.set_id;
   END IF;
   RETURN NEW;
 END$$;
@@ -355,16 +398,30 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT EXISTS (SELECT 1 FROM voice_private.calls c WHERE c.user_id = p_user_id AND c.state <> 'ENDED');
 $$;
 
--- The export set's facts, when every part has its fingerprint: the export package, the version and the two deadlines.
+-- The export set's publish facts, when every part has its fingerprint and they agree with the set's window: the export
+-- package, the version, the publish deadline and the presentation length. No row once a publish committed (its
+-- fingerprints are gone), so nothing can publish that set again.
 CREATE FUNCTION voice_private.export_set_fingerprints_v1(p_user_id uuid, p_set_id uuid)
-RETURNS TABLE (package_id uuid, replay_version_id uuid, valid_until timestamptz, deliver_until timestamptz, presentation_ms bigint)
+RETURNS TABLE (package_id uuid, replay_version_id uuid, valid_until timestamptz, presentation_ms bigint)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT min(f.package_id::text)::uuid, min(f.replay_version_id::text)::uuid, min(f.valid_until),
-         CASE WHEN bool_and(f.deliver_until IS NOT NULL) THEN min(f.deliver_until) END, min(f.presentation_ms)
+  SELECT min(f.package_id::text)::uuid, min(f.replay_version_id::text)::uuid, min(f.valid_until), min(f.presentation_ms)
     FROM voice_private.export_audio_fingerprints f
+    JOIN voice_private.export_delivery_windows w
+      ON w.set_id = f.set_id AND w.user_id = f.user_id AND w.package_id = f.package_id
+     AND w.replay_version_id = f.replay_version_id AND w.layout_digest = f.layout_digest
    WHERE f.user_id = p_user_id AND f.set_id = p_set_id
   HAVING count(*) > 0 AND count(*) = min(f.part_count) AND count(DISTINCT f.package_id) = 1
      AND count(DISTINCT f.layout_digest) = 1 AND count(DISTINCT f.presentation_ms) = 1;
+$$;
+
+-- The working copy's facts (P-1): the export package, the version and the delivery deadline, from the set's window
+-- alone, so saving and sharing outlive a publish's commit. NULL deadline before the release.
+CREATE FUNCTION voice_private.export_delivery_window_v1(p_user_id uuid, p_set_id uuid)
+RETURNS TABLE (package_id uuid, replay_version_id uuid, deliver_until timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT w.package_id, w.replay_version_id, w.deliver_until
+    FROM voice_private.export_delivery_windows w
+   WHERE w.user_id = p_user_id AND w.set_id = p_set_id;
 $$;
 
 -- A DOWNLOAD / SHARE_EXTERNALLY package the person may deliver to: the creator's own, AUTHORIZED_FOR_DELIVERY (I-06C),
@@ -494,13 +551,25 @@ BEGIN
      OR ((v_job.run_ordinal = 1) <> (p_preroll_digest IS NOT NULL)) OR (v_job.run_ordinal > 1 AND p_preroll_units <> 0) THEN
     RAISE EXCEPTION 'EXPORT_FINGERPRINT_MISMATCH' USING ERRCODE = 'P0001';
   END IF;
+  -- The set's one window (B′): written with its first fingerprint; any later part must name the same owner, package,
+  -- version and layout, or the fingerprint is refused.
+  INSERT INTO voice_private.export_delivery_windows (set_id, user_id, package_id, replay_version_id, layout_digest,
+      created_at, deliver_until)
+  VALUES (v_job.set_id, v_job.user_id, v_job.subject_id, v_job.replay_version_id, v_layout.layout_digest, v_now, NULL)
+  ON CONFLICT (set_id) DO NOTHING;
+  IF NOT EXISTS (SELECT 1 FROM voice_private.export_delivery_windows w
+                  WHERE w.set_id = v_job.set_id AND w.user_id = v_job.user_id AND w.package_id = v_job.subject_id
+                    AND w.replay_version_id = v_job.replay_version_id AND w.layout_digest = v_layout.layout_digest
+                    AND w.deliver_until IS NULL) THEN
+    RAISE EXCEPTION 'EXPORT_FINGERPRINT_MISMATCH' USING ERRCODE = 'P0001';
+  END IF;
   DELETE FROM voice_private.export_audio_fingerprints f WHERE f.artifact_id = v_job.id;
   INSERT INTO voice_private.export_audio_fingerprints (artifact_id, user_id, package_id, set_id, part_ordinal, part_count,
       replay_version_id, layout_digest, part_start_ms, part_length_ms, presentation_ms, kept_units, kept_digest, asc_digest,
-      preroll_units, preroll_digest, created_at, valid_until, deliver_until)
+      preroll_units, preroll_digest, created_at, valid_until)
   VALUES (v_job.id, v_job.user_id, v_job.subject_id, v_job.set_id, v_job.run_ordinal, v_count, v_job.replay_version_id,
           v_layout.layout_digest, v_start, v_end - v_start, v_layout.part_ends_ms[v_count], p_kept_units, p_kept_digest,
-          p_asc_digest, p_preroll_units, p_preroll_digest, v_now, v_now + interval '6 hours', NULL);
+          p_asc_digest, p_preroll_units, p_preroll_digest, v_now, v_now + interval '6 hours');
   RETURN true;
 END$$;
 
@@ -615,9 +684,11 @@ BEGIN
   PERFORM voice_private.end_transient_set_v1(v_a.set_id, 'RELEASED', NULL, NULL);
   IF v_a.owner_kind = 'REPLAY_EXPORT' THEN
     UPDATE voice_private.export_audio_fingerprints f
-       SET valid_until = least(f.valid_until, clock_timestamp() + interval '1 hour'),
-           deliver_until = least(coalesce(f.deliver_until, clock_timestamp() + interval '1 hour'), clock_timestamp() + interval '1 hour')
+       SET valid_until = least(f.valid_until, clock_timestamp() + interval '1 hour')
      WHERE f.set_id = v_a.set_id AND f.user_id = p_user_id;
+    UPDATE voice_private.export_delivery_windows w
+       SET deliver_until = least(coalesce(w.deliver_until, clock_timestamp() + interval '1 hour'), clock_timestamp() + interval '1 hour')
+     WHERE w.set_id = v_a.set_id AND w.user_id = p_user_id;
   END IF;
   RETURN QUERY SELECT a.job_state FROM voice_private.transient_media_artifacts a WHERE a.id = p_artifact_id;
 END$$;
@@ -633,13 +704,16 @@ RETURNS TABLE (package_id uuid, destination_action text, destination_state text,
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_set record;
+  v_valid timestamptz;
   v_for bigint;
 BEGIN
   IF p_user_id IS NULL OR p_set_id IS NULL THEN
     RAISE EXCEPTION 'PUBLIC_MEDIA_REQUEST_INVALID' USING ERRCODE = '22023';
   END IF;
-  SELECT s.* INTO v_set FROM voice_private.export_set_fingerprints_v1(p_user_id, p_set_id) s;
-  IF NOT FOUND OR v_set.package_id IS NULL OR v_set.deliver_until IS NULL OR v_set.deliver_until <= clock_timestamp()
+  SELECT s.* INTO v_set FROM voice_private.export_delivery_window_v1(p_user_id, p_set_id) s;
+  -- A new PUBLISH is offered only while the set's fingerprints stand (none after a committed publish).
+  SELECT s.valid_until INTO v_valid FROM voice_private.export_set_fingerprints_v1(p_user_id, p_set_id) s;
+  IF v_set.package_id IS NULL OR v_set.deliver_until IS NULL OR v_set.deliver_until <= clock_timestamp()
      OR NOT voice_private.capability_enabled_v1('REPLAY_AUDIO_DISTRIBUTION')
      OR NOT voice_private.transient_source_readable_v1(p_user_id, 'REPLAY_EXPORT', v_set.package_id) THEN
     RETURN;
@@ -660,7 +734,7 @@ BEGIN
              AND voice_private.delivery_package_authorized_v1(p_user_id, p.id, v_set.replay_version_id) IS NOT NULL)
          OR (p.destination_action = 'PUBLISH_TO_PUBLIC_WORLD'
              AND ((m.media_state = 'ATTACHED')
-                  OR (m.id IS NULL AND v_set.valid_until > clock_timestamp()
+                  OR (m.id IS NULL AND v_valid IS NOT NULL AND v_valid > clock_timestamp()
                       AND voice_private.public_media_publishable_v1(p_user_id, p.id, v_set.replay_version_id)))))
      ORDER BY p.destination_action, p.package_revision DESC;
 END$$;
@@ -673,16 +747,18 @@ RETURNS TABLE (allowed boolean, reason text, deliverable_for_ms bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_set record;
+  v_valid timestamptz;
   v_now timestamptz := clock_timestamp();
 BEGIN
   IF p_user_id IS NULL OR p_set_id IS NULL OR p_package_id IS NULL THEN
     RAISE EXCEPTION 'PUBLIC_MEDIA_REQUEST_INVALID' USING ERRCODE = '22023';
   END IF;
-  SELECT s.* INTO v_set FROM voice_private.export_set_fingerprints_v1(p_user_id, p_set_id) s;
+  SELECT s.* INTO v_set FROM voice_private.export_delivery_window_v1(p_user_id, p_set_id) s;
   IF NOT FOUND OR v_set.package_id IS NULL THEN
     RETURN QUERY SELECT false, 'NOT_AUTHORIZED'::text, 0::bigint;
     RETURN;
   END IF;
+  SELECT s.valid_until INTO v_valid FROM voice_private.export_set_fingerprints_v1(p_user_id, p_set_id) s;
   IF v_set.deliver_until IS NULL OR v_set.deliver_until <= v_now
      OR NOT voice_private.transient_source_readable_v1(p_user_id, 'REPLAY_EXPORT', v_set.package_id) THEN
     RETURN QUERY SELECT false,
@@ -692,7 +768,7 @@ BEGIN
     RETURN;
   END IF;
   IF voice_private.delivery_package_authorized_v1(p_user_id, p_package_id, v_set.replay_version_id) IS NULL
-     AND NOT (v_set.valid_until > v_now
+     AND NOT (v_valid IS NOT NULL AND v_valid > v_now
               AND voice_private.public_media_publishable_v1(p_user_id, p_package_id, v_set.replay_version_id)) THEN
     RETURN QUERY SELECT false, 'NOT_AUTHORIZED'::text, 0::bigint;
     RETURN;
@@ -912,9 +988,9 @@ BEGIN
 END$$;
 
 -- The person's explicit publish of the verified video: everything asked again in one transaction, then the object is
--- attached to the PUBLISH package and its key leaves the ledger (the object row holds it). The fingerprints stay until
--- their own deadlines (the working copy may still be saved or shared within its hour); the object's sha256 is its anchor,
--- so the same upload asked again answers the same object whether the fingerprints are gone or not.
+-- attached to the PUBLISH package and its key leaves the ledger (the object row holds it). The set's fingerprints are
+-- deleted in the same transaction (contract §6; D2 (a)): the object's sha256 is its anchor, so the same upload asked
+-- again answers the same object, and the working copy keeps its own window (B′) for saving and sharing.
 CREATE FUNCTION public.server_commit_public_media_v1(p_user_id uuid, p_upload_id uuid)
 RETURNS TABLE (outcome text, media_id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
@@ -963,6 +1039,9 @@ BEGIN
   UPDATE voice_private.public_media_uploads u
      SET upload_state = 'COMMITTED', media_id = v_media, terminal_at = v_now WHERE u.id = v_u.id;
   DELETE FROM voice_private.public_media_erasures e WHERE e.storage_key = v_u.storage_key AND e.erased_at IS NULL;
+  -- Contract §6 (D2 (a)): the set's fingerprints go in this very transaction; the object's sha256 is now the anchor.
+  -- The set's window stays (the copy may still be saved or shared within its deadline); no PUBLISH can take the set again.
+  DELETE FROM voice_private.export_audio_fingerprints f WHERE f.set_id = v_u.set_id AND f.user_id = p_user_id;
   RETURN QUERY SELECT 'COMMITTED'::text, v_media;
 END$$;
 
@@ -1095,19 +1174,30 @@ BEGIN
       v_withdrawn := v_withdrawn + 1;
     END IF;
   END LOOP;
-  -- Fingerprints: a lost source ends both deadlines now; past both, the row goes.
+  -- Fingerprints: a lost source ends the publish deadline now; past it, the row goes.
   UPDATE voice_private.export_audio_fingerprints f
-     SET valid_until = least(f.valid_until, v_now), deliver_until = least(coalesce(f.deliver_until, v_now), v_now)
+     SET valid_until = least(f.valid_until, v_now)
    WHERE f.artifact_id IN (SELECT x.artifact_id FROM voice_private.export_audio_fingerprints x
-                            WHERE (x.valid_until > v_now OR x.deliver_until IS NULL OR x.deliver_until > v_now)
+                            WHERE x.valid_until > v_now
                               AND NOT voice_private.transient_source_readable_v1(x.user_id, 'REPLAY_EXPORT', x.package_id)
                             LIMIT p_limit);
   DELETE FROM voice_private.export_audio_fingerprints f
    WHERE f.artifact_id IN (SELECT x.artifact_id FROM voice_private.export_audio_fingerprints x
-                            WHERE x.valid_until <= v_now AND (x.deliver_until IS NULL OR x.deliver_until <= v_now)
-                              AND (x.deliver_until IS NOT NULL OR x.created_at + interval '6 hours' <= v_now)
-                            LIMIT p_limit);
+                            WHERE x.valid_until <= v_now LIMIT p_limit);
   GET DIAGNOSTICS v_fingerprints = ROW_COUNT;
+  -- Windows (B′): a lost source ends the copy's deadline now; past it (or 6 h after creation if never released), the
+  -- row goes.
+  UPDATE voice_private.export_delivery_windows w
+     SET deliver_until = least(coalesce(w.deliver_until, v_now), v_now)
+   WHERE w.set_id IN (SELECT x.set_id FROM voice_private.export_delivery_windows x
+                       WHERE (x.deliver_until IS NULL OR x.deliver_until > v_now)
+                         AND NOT voice_private.transient_source_readable_v1(x.user_id, 'REPLAY_EXPORT', x.package_id)
+                       LIMIT p_limit);
+  DELETE FROM voice_private.export_delivery_windows w
+   WHERE w.set_id IN (SELECT x.set_id FROM voice_private.export_delivery_windows x
+                       WHERE x.deliver_until <= v_now
+                          OR (x.deliver_until IS NULL AND x.created_at + interval '6 hours' <= v_now)
+                       LIMIT p_limit);
   -- erase_by = due_at + 120 s missed: recorded once.
   UPDATE voice_private.public_media_erasures e SET erasure_late_at = v_now
    WHERE e.erased_at IS NULL AND e.erasure_late_at IS NULL AND e.due_at + interval '120 seconds' < v_now
@@ -1179,11 +1269,297 @@ BEGIN
 END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
+-- 10b. THE CREATOR'S OWN PATH (F, G-1): the Product Owner's "S8B-07 CP2-B — G-1 FINAL AUTHORIZATION" (2026-11-30). The
+--      S7-01 pattern exactly: a public SECURITY INVOKER wrapper, one line into a replay_private SECURITY DEFINER, which
+--      calls the FROZEN I-06C / I-05A primitives unchanged. The human is auth.uid() alone (no identity parameter); no
+--      grant on any frozen primitive changes; no service role takes part. Every act is the creator's own, separately:
+--        read      a presentation hint only (both gates open, the creator's own FINALIZED V2 version, CURRENT, the
+--                  analytical seam resolved; publish also needs the I-05A registered admission). Every act re-checks.
+--        prepare   «إنشاء فيديو» prepares, approves and authorizes a DOWNLOAD package and nothing else; «مشاركة» its own
+--                  SHARE_EXTERNALLY package; the explicit publish confirmation its own PUBLISH package: the creator's
+--                  Public draft (S5-02's own path: the registered admission and the one Public identity), the package
+--                  prepared and approved (the ONE consent act writes both approvals), the draft READY_FOR_REVIEW
+--                  (the canonical I-05A primitive). A PUBLISH package is NOT authorized here: the upload proves the video first.
+--                  One standing package per destination and version: a fresh command reuses it, never a duplicate draft.
+--        publish   the I-06C commit (publish_public_experience_v1 inside it), only once the video is ATTACHED to exactly
+--                  this PUBLISH package by the upload's commit (section 8). A DOWNLOAD or SHARE package never publishes.
+--        withdraw  «إلغاء النشر»: the creator's own approval taken back through I-06C (the Public half with it), and the
+--                  attached video withdrawn at once (its key due now). Never gated: unpublishing stays possible while
+--                  new distributions are closed.
+--      Each identity of a chain is derived from (purpose, human, command) by S7-01's ONE derivation, so a retried command
+--      re-runs the chain idempotently and answers what it committed; the same command id for another request conflicts.
+-- ---------------------------------------------------------------------------------------------------------------------
+
+CREATE FUNCTION replay_private.read_my_replay_video_availability_v1(p_replay_id uuid, p_replay_version_id uuid)
+RETURNS TABLE (create_available boolean, share_available boolean, publish_available boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_user uuid := (SELECT auth.uid());
+  v_projection uuid;
+  v_ok boolean;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'REPLAY_AUTHENTICATION_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  IF p_replay_id IS NULL OR p_replay_version_id IS NULL THEN
+    RAISE EXCEPTION 'REPLAY_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  SELECT v.analytical_projection_version_id INTO v_projection
+    FROM public.replay_versions v
+    JOIN public.replays r ON r.id = v.replay_id AND r.created_by_user_id = v_user
+    JOIN public.replay_version_finalizations f ON f.replay_version_id = v.id AND f.replay_id = v.replay_id
+    JOIN public.replay_render_contract_versions c
+      ON c.id = v.render_contract_version_id AND c.source_window_binding_digest IS NOT NULL
+   WHERE v.id = p_replay_version_id AND v.replay_id = p_replay_id;
+  v_ok := FOUND
+    AND voice_private.capability_enabled_v1('REPLAY_AUDIO_DISTRIBUTION')
+    AND EXISTS (SELECT 1 FROM replay_private.replay_launch_capability_states s
+                 WHERE s.capability_scope = 'PERSONAL_REPLAY' AND s.feature_flag_state = 'ENABLED'
+                   AND s.launch_requirements_state IN ('SATISFIED', 'WAIVED_BY_AUTHORIZED_GOVERNANCE'))
+    AND (SELECT a.availability_state FROM public.derive_replay_version_current_availability_v1(p_replay_id, p_replay_version_id) a)
+        IS NOT DISTINCT FROM 'CURRENT'
+    AND coalesce((SELECT s.resolution_state ~ '^RESOLVED'
+                    FROM public.resolve_replay_analytical_distribution_authority_v1(v_projection) s), false);
+  RETURN QUERY SELECT v_ok, v_ok,
+    v_ok AND EXISTS (SELECT 1 FROM public.resolve_public_audience_admission_v1(v_user) a
+                      WHERE a.admission = 'ADMITTED' AND a.viewer_class = 'REGISTERED');
+END$$;
+
+CREATE FUNCTION replay_private.prepare_my_replay_video_package_v1(
+  p_command_id uuid, p_replay_id uuid, p_replay_version_id uuid, p_destination_action text
+) RETURNS TABLE (outcome text, package_id uuid, destination_action text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_user uuid := (SELECT auth.uid());
+  v_publish boolean := p_destination_action = 'PUBLISH_TO_PUBLIC_WORLD';
+  v_package uuid;
+  v_existing uuid;
+  v_experience uuid;
+  v_retry boolean;
+  v_hint record;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'REPLAY_AUTHENTICATION_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  IF p_command_id IS NULL OR p_replay_id IS NULL OR p_replay_version_id IS NULL OR p_destination_action IS NULL
+     OR p_destination_action NOT IN ('DOWNLOAD', 'SHARE_EXTERNALLY', 'PUBLISH_TO_PUBLIC_WORLD') THEN
+    RAISE EXCEPTION 'REPLAY_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  v_package := replay_private.derive_identity_v1('REPLAY_VIDEO_PACKAGE', v_user, p_command_id);
+  -- A committed command of this human re-runs its chain from history (each step answers what it committed), gate or no.
+  SELECT EXISTS (SELECT 1 FROM public.replay_distribution_prepare_commands c
+                  WHERE c.id = p_command_id AND c.actor_user_id = v_user) INTO v_retry;
+  IF NOT v_retry THEN
+    SELECT h.* INTO v_hint FROM replay_private.read_my_replay_video_availability_v1(p_replay_id, p_replay_version_id) h;
+    IF NOT v_hint.create_available OR (v_publish AND NOT v_hint.publish_available) THEN
+      RETURN QUERY SELECT 'NOT_AVAILABLE_NOW'::text, NULL::uuid, p_destination_action;
+      RETURN;
+    END IF;
+    -- One standing package per destination and version: the creator's own, approved by them and every approval still
+    -- effective; a delivery package AUTHORIZED, a PUBLISH package not withdrawn and, once committed, still standing.
+    SELECT p.id INTO v_existing
+      FROM public.replay_distribution_package_versions p
+      JOIN public.replays r ON r.id = p.replay_id AND r.created_by_user_id = v_user
+     WHERE p.replay_id = p_replay_id AND p.replay_version_id = p_replay_version_id
+       AND p.destination_action = p_destination_action
+       AND EXISTS (SELECT 1 FROM public.replay_distribution_approvals a
+                    WHERE a.distribution_package_version_id = p.id AND a.approver_user_id = v_user)
+       AND NOT EXISTS (SELECT 1 FROM public.derive_replay_distribution_effective_approvals_v1(p.id) s
+                        WHERE s.effective_state <> 'EFFECTIVE')
+       AND CASE WHEN v_publish THEN
+             NOT EXISTS (SELECT 1 FROM voice_private.public_media_objects m
+                          WHERE m.package_id = p.id AND m.media_state = 'WITHDRAWN')
+             AND (NOT EXISTS (SELECT 1 FROM public.replay_distribution_authorizations z
+                               WHERE z.distribution_package_version_id = p.id)
+                  OR voice_private.public_media_publication_stands_v1(p.id))
+           ELSE EXISTS (SELECT 1 FROM public.replay_distribution_authorizations z
+                         WHERE z.distribution_package_version_id = p.id
+                           AND z.distribution_state = 'AUTHORIZED_FOR_DELIVERY') END
+     ORDER BY p.package_revision DESC
+     LIMIT 1;
+    IF v_existing IS NOT NULL THEN
+      RETURN QUERY SELECT 'ALREADY_PREPARED'::text, v_existing, p_destination_action;
+      RETURN;
+    END IF;
+  END IF;
+
+  BEGIN
+    IF v_publish THEN
+      SELECT d.experience_id INTO v_experience
+        FROM public_authoring_private.start_own_public_experience_draft_v1(
+               replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_DRAFT', v_user, p_command_id)) d;
+    END IF;
+    PERFORM 1 FROM public.prepare_replay_distribution_package_v1(
+      p_command_id, p_replay_id, p_replay_version_id, v_package, p_destination_action, v_experience,
+      CASE WHEN v_publish THEN replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_MANIFEST', v_user, p_command_id) END,
+      CASE WHEN v_publish THEN replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_VERSION', v_user, p_command_id) END,
+      CASE WHEN v_publish THEN replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_ITEM', v_user, p_command_id) END);
+    PERFORM 1 FROM public.approve_replay_distribution_v1(
+      replay_private.derive_identity_v1('REPLAY_VIDEO_APPROVAL', v_user, p_command_id), v_package,
+      CASE WHEN v_publish THEN replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_APPROVAL', v_user, p_command_id) END);
+    IF v_publish THEN
+      -- READY through the canonical I-05A primitive (it checks the controller and the approvals and raises on any
+      -- refusal); S5-02's own READY reads text bodies, which a video item does not have.
+      PERFORM 1 FROM public.commit_public_experience_ready_for_review_v1(
+        replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_READY', v_user, p_command_id), v_experience,
+        replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_VERSION', v_user, p_command_id));
+    ELSE
+      PERFORM 1 FROM public.authorize_replay_distribution_v1(
+        replay_private.derive_identity_v1('REPLAY_VIDEO_AUTHORIZE', v_user, p_command_id), v_package, NULL);
+    END IF;
+  EXCEPTION
+    WHEN SQLSTATE '40001' OR SQLSTATE 'PT409' THEN
+      RETURN QUERY SELECT 'SOURCE_CHANGED'::text, NULL::uuid, p_destination_action;
+      RETURN;
+    WHEN SQLSTATE '55000' OR SQLSTATE 'P0002' OR SQLSTATE '42501' OR SQLSTATE '0A000' THEN
+      RETURN QUERY SELECT 'NOT_AVAILABLE_NOW'::text, NULL::uuid, p_destination_action;
+      RETURN;
+    WHEN SQLSTATE '23505' THEN
+      RETURN QUERY SELECT 'COMMAND_CONFLICT'::text, NULL::uuid, p_destination_action;
+      RETURN;
+  END;
+  RETURN QUERY SELECT CASE WHEN v_retry THEN 'ALREADY_PREPARED' ELSE 'PREPARED' END::text, v_package, p_destination_action;
+END$$;
+
+CREATE FUNCTION replay_private.publish_my_replay_video_v1(p_command_id uuid, p_package_id uuid)
+RETURNS TABLE (outcome text, package_id uuid)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_user uuid := (SELECT auth.uid());
+  v_retry boolean;
+  v_hint record;
+  v_package public.replay_distribution_package_versions;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'REPLAY_AUTHENTICATION_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  IF p_command_id IS NULL OR p_package_id IS NULL OR p_command_id = p_package_id THEN
+    RAISE EXCEPTION 'REPLAY_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  SELECT p.* INTO v_package FROM public.replay_distribution_package_versions p
+    JOIN public.replays r ON r.id = p.replay_id AND r.created_by_user_id = v_user
+   WHERE p.id = p_package_id AND p.destination_action = 'PUBLISH_TO_PUBLIC_WORLD';
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT 'NOT_AVAILABLE_NOW'::text, NULL::uuid;
+    RETURN;
+  END IF;
+  SELECT EXISTS (SELECT 1 FROM public.replay_distribution_authorization_commands c
+                  WHERE c.id = p_command_id AND c.actor_user_id = v_user) INTO v_retry;
+  IF NOT v_retry THEN
+    IF EXISTS (SELECT 1 FROM public.replay_distribution_authorizations z WHERE z.distribution_package_version_id = p_package_id) THEN
+      RETURN QUERY SELECT CASE WHEN voice_private.public_media_publication_stands_v1(p_package_id)
+                               THEN 'ALREADY_PUBLISHED' ELSE 'NOT_AVAILABLE_NOW' END::text,
+                          p_package_id;
+      RETURN;
+    END IF;
+    SELECT h.* INTO v_hint FROM replay_private.read_my_replay_video_availability_v1(v_package.replay_id, v_package.replay_version_id) h;
+    IF NOT v_hint.publish_available THEN
+      RETURN QUERY SELECT 'NOT_AVAILABLE_NOW'::text, NULL::uuid;
+      RETURN;
+    END IF;
+    -- The upload's completion and commit come first: the verified video attached to exactly this package.
+    IF NOT EXISTS (SELECT 1 FROM voice_private.public_media_objects m
+                    WHERE m.package_id = p_package_id AND m.user_id = v_user AND m.media_state = 'ATTACHED') THEN
+      RETURN QUERY SELECT 'VIDEO_NOT_ATTACHED'::text, p_package_id;
+      RETURN;
+    END IF;
+  END IF;
+  BEGIN
+    PERFORM 1 FROM public.authorize_replay_distribution_v1(
+      p_command_id, p_package_id, replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_PUBLISH', v_user, p_command_id));
+  EXCEPTION
+    WHEN SQLSTATE '40001' OR SQLSTATE 'PT409' THEN
+      RETURN QUERY SELECT 'SOURCE_CHANGED'::text, p_package_id;
+      RETURN;
+    WHEN SQLSTATE '55000' OR SQLSTATE 'P0002' OR SQLSTATE '42501' THEN
+      RETURN QUERY SELECT 'NOT_AVAILABLE_NOW'::text, p_package_id;
+      RETURN;
+    WHEN SQLSTATE '23505' THEN
+      RETURN QUERY SELECT 'COMMAND_CONFLICT'::text, NULL::uuid;
+      RETURN;
+  END;
+  RETURN QUERY SELECT CASE WHEN v_retry THEN 'ALREADY_PUBLISHED' ELSE 'PUBLISHED' END::text, p_package_id;
+END$$;
+
+CREATE FUNCTION replay_private.withdraw_my_replay_video_publication_v1(p_command_id uuid, p_package_id uuid)
+RETURNS TABLE (outcome text, package_id uuid)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_user uuid := (SELECT auth.uid());
+  v_approval uuid;
+  v_media uuid;
+  v_outcome text;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'REPLAY_AUTHENTICATION_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  IF p_command_id IS NULL OR p_package_id IS NULL OR p_command_id = p_package_id THEN
+    RAISE EXCEPTION 'REPLAY_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  -- Never gated. The creator's own approval of their own PUBLISH package, and nobody else's.
+  SELECT a.id INTO v_approval
+    FROM public.replay_distribution_approvals a
+    JOIN public.replay_distribution_package_versions p
+      ON p.id = a.distribution_package_version_id AND p.destination_action = 'PUBLISH_TO_PUBLIC_WORLD'
+    JOIN public.replays r ON r.id = p.replay_id AND r.created_by_user_id = v_user
+   WHERE a.distribution_package_version_id = p_package_id AND a.approver_user_id = v_user
+   ORDER BY a.approved_at DESC
+   LIMIT 1;
+  IF v_approval IS NULL THEN
+    RETURN QUERY SELECT 'NOT_AVAILABLE_NOW'::text, NULL::uuid;
+    RETURN;
+  END IF;
+  BEGIN
+    SELECT w.outcome INTO v_outcome FROM public.withdraw_replay_distribution_approval_v1(
+      p_command_id, v_approval, replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_WITHDRAW', v_user, p_command_id)) w;
+  EXCEPTION
+    WHEN SQLSTATE '23505' THEN
+      RETURN QUERY SELECT 'COMMAND_CONFLICT'::text, NULL::uuid;
+      RETURN;
+  END;
+  -- The video is no longer served from this instant, and its key is due now.
+  SELECT m.id INTO v_media FROM voice_private.public_media_objects m
+   WHERE m.package_id = p_package_id AND m.user_id = v_user AND m.media_state = 'ATTACHED' FOR UPDATE;
+  IF v_media IS NOT NULL THEN
+    PERFORM voice_private.withdraw_public_media_v1(v_media, 'OWNER');
+  END IF;
+  RETURN QUERY SELECT CASE WHEN v_outcome = 'REPLAY_DISTRIBUTION_APPROVAL_WITHDRAWN' THEN 'UNPUBLISHED'
+                           ELSE 'ALREADY_UNPUBLISHED' END::text, p_package_id;
+END$$;
+
+-- The exposed wrappers: SECURITY INVOKER, each a one-line call into its definer (S7-01's form).
+CREATE FUNCTION public.read_my_replay_video_availability_v1(p_replay_id uuid, p_replay_version_id uuid)
+RETURNS TABLE (create_available boolean, share_available boolean, publish_available boolean)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+  SELECT r.create_available, r.share_available, r.publish_available FROM replay_private.read_my_replay_video_availability_v1(p_replay_id, p_replay_version_id) r;
+$$;
+
+CREATE FUNCTION public.prepare_my_replay_video_package_v1(
+  p_command_id uuid, p_replay_id uuid, p_replay_version_id uuid, p_destination_action text
+) RETURNS TABLE (outcome text, package_id uuid, destination_action text)
+LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path = '' AS $$
+  SELECT r.outcome, r.package_id, r.destination_action FROM replay_private.prepare_my_replay_video_package_v1(p_command_id, p_replay_id, p_replay_version_id, p_destination_action) r;
+$$;
+
+CREATE FUNCTION public.publish_my_replay_video_v1(p_command_id uuid, p_package_id uuid)
+RETURNS TABLE (outcome text, package_id uuid)
+LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path = '' AS $$
+  SELECT r.outcome, r.package_id FROM replay_private.publish_my_replay_video_v1(p_command_id, p_package_id) r;
+$$;
+
+CREATE FUNCTION public.withdraw_my_replay_video_publication_v1(p_command_id uuid, p_package_id uuid)
+RETURNS TABLE (outcome text, package_id uuid)
+LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path = '' AS $$
+  SELECT r.outcome, r.package_id FROM replay_private.withdraw_my_replay_video_publication_v1(p_command_id, p_package_id) r;
+$$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
 -- 11. ACCOUNT ERASURE COVERAGE (ACCT-03 progress, §9): every new relation goes with the account row; the ledger holds no
 --     user id, and each key the cascade removes is due at once (the triggers above).
 -- ---------------------------------------------------------------------------------------------------------------------
 INSERT INTO account_erasure_private.coverage_registry (relation, coverage) VALUES
     ('voice_private.export_audio_fingerprints', 'ACCOUNT_CASCADE'),
+    ('voice_private.export_delivery_windows', 'ACCOUNT_CASCADE'),
     ('voice_private.distribution_delivery_evidence', 'ACCOUNT_CASCADE'),
     ('voice_private.public_media_uploads', 'ACCOUNT_CASCADE'),
     ('voice_private.public_media_objects', 'ACCOUNT_CASCADE');
@@ -1198,7 +1574,8 @@ DECLARE
   t text;
   r text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['voice_private.export_audio_fingerprints', 'voice_private.distribution_delivery_evidence',
+  FOREACH t IN ARRAY ARRAY['voice_private.export_audio_fingerprints', 'voice_private.export_delivery_windows',
+                           'voice_private.distribution_delivery_evidence',
                            'voice_private.public_media_uploads', 'voice_private.public_media_objects',
                            'voice_private.public_media_erasures'] LOOP
     EXECUTE format('ALTER TABLE %s OWNER TO postgres', t);
@@ -1212,6 +1589,7 @@ BEGIN
   FOREACH fn IN ARRAY ARRAY[
     'voice_private.guard_export_audio_fingerprint_v1()',
     'voice_private.export_fingerprint_on_set_end_v1()',
+    'voice_private.guard_export_delivery_window_v1()',
     'voice_private.guard_distribution_delivery_evidence_v1()',
     'voice_private.guard_public_media_object_v1()',
     'voice_private.guard_public_media_erasure_v1()',
@@ -1220,6 +1598,7 @@ BEGIN
     'voice_private.public_media_upload_removed_v1()',
     'voice_private.public_media_live_call_v1(uuid)',
     'voice_private.export_set_fingerprints_v1(uuid,uuid)',
+    'voice_private.export_delivery_window_v1(uuid,uuid)',
     'voice_private.delivery_package_authorized_v1(uuid,uuid,uuid)',
     'voice_private.public_media_publishable_v1(uuid,uuid,uuid)',
     'voice_private.public_media_publication_stands_v1(uuid)',
@@ -1240,7 +1619,15 @@ BEGIN
     'public.server_resolve_public_media_v1(text,uuid)',
     'public.server_sweep_public_media_v1(integer)',
     'public.server_claim_public_media_erasures_v1(integer,integer)',
-    'public.server_complete_public_media_erasure_v1(text,uuid)'] LOOP
+    'public.server_complete_public_media_erasure_v1(text,uuid)',
+    'replay_private.read_my_replay_video_availability_v1(uuid,uuid)',
+    'replay_private.prepare_my_replay_video_package_v1(uuid,uuid,uuid,text)',
+    'replay_private.publish_my_replay_video_v1(uuid,uuid)',
+    'replay_private.withdraw_my_replay_video_publication_v1(uuid,uuid)',
+    'public.read_my_replay_video_availability_v1(uuid,uuid)',
+    'public.prepare_my_replay_video_package_v1(uuid,uuid,uuid,text)',
+    'public.publish_my_replay_video_v1(uuid,uuid)',
+    'public.withdraw_my_replay_video_publication_v1(uuid,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', fn);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
     FOREACH r IN ARRAY ARRAY['anon', 'authenticated', 'service_role', 'qandeel_replay_media'] LOOP
@@ -1252,6 +1639,19 @@ BEGIN
   END LOOP;
 END$$;
 
+-- The creator's path (10b): the INVOKER wrappers run as `authenticated` (0169 gave it USAGE on replay_private), which
+-- executes exactly these four wrappers and their four definers, and nothing frozen.
+GRANT EXECUTE ON FUNCTION
+  replay_private.read_my_replay_video_availability_v1(uuid, uuid),
+  replay_private.prepare_my_replay_video_package_v1(uuid, uuid, uuid, text),
+  replay_private.publish_my_replay_video_v1(uuid, uuid),
+  replay_private.withdraw_my_replay_video_publication_v1(uuid, uuid),
+  public.read_my_replay_video_availability_v1(uuid, uuid),
+  public.prepare_my_replay_video_package_v1(uuid, uuid, uuid, text),
+  public.publish_my_replay_video_v1(uuid, uuid),
+  public.withdraw_my_replay_video_publication_v1(uuid, uuid)
+  TO authenticated;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 13. DEPLOY SELF-ASSERTIONS.
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -1259,6 +1659,8 @@ DO $$
 DECLARE
   v_writers text[];
   v_def text;
+  v_proc record;
+  v_count integer := 0;
 BEGIN
   -- Every voice scope closed, REPLAY_AUDIO_DISTRIBUTION with them.
   IF (SELECT count(*) FROM voice_private.voice_launch_capability_states s
@@ -1301,6 +1703,48 @@ BEGIN
      OR (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE c.relkind = 'r' AND ((n.nspname = 'public' AND c.relname ~ '^replay') OR n.nspname = 'replay_private')) <> 36 THEN
     RAISE EXCEPTION 'S8B-07 CP2-B: no public replay function or relation may be added';
+  END IF;
+  -- G-1 (10b): the four wrappers postgres-owned, SECURITY INVOKER, pinned, `authenticated` only, no human identity in;
+  -- their four definers SECURITY DEFINER, pinned, the human from auth.uid(), `authenticated` only.
+  FOR v_proc IN SELECT p.oid, p.oid::regprocedure::text AS sig, n.nspname, p.prosecdef, p.proconfig, p.prosrc, p.proowner
+                  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                 WHERE n.nspname IN ('public', 'replay_private')
+                   AND p.proname IN ('read_my_replay_video_availability_v1', 'prepare_my_replay_video_package_v1',
+                                     'publish_my_replay_video_v1', 'withdraw_my_replay_video_publication_v1') LOOP
+    v_count := v_count + 1;
+    IF pg_get_userbyid(v_proc.proowner) <> 'postgres' OR NOT (v_proc.proconfig @> ARRAY['search_path=""'])
+       OR v_proc.prosecdef <> (v_proc.nspname = 'replay_private')
+       OR (v_proc.nspname = 'replay_private' AND v_proc.prosrc !~ 'auth\.uid\(\)')
+       OR has_function_privilege('public', v_proc.oid, 'EXECUTE')
+       OR NOT has_function_privilege('authenticated', v_proc.oid, 'EXECUTE')
+       OR EXISTS (SELECT 1 FROM pg_roles x WHERE x.rolname IN ('anon', 'service_role', 'qandeel_replay_media')
+                     AND has_function_privilege(x.rolname, v_proc.oid, 'EXECUTE'))
+       OR EXISTS (SELECT 1 FROM pg_proc p, unnest((p.proargnames)[1:p.pronargs]) a WHERE p.oid = v_proc.oid
+                     AND a ~* '(user|owner|actor|creator|author|approver|member|audience|manifest|digest|authority)') THEN
+      RAISE EXCEPTION 'S8B-07 CP2-B: % breaks the creator path posture', v_proc.sig;
+    END IF;
+    -- The two that reach a frozen 40001 (prepare, publish) answer it, and PT409, with one bounded word (0150, S7-01).
+    IF v_proc.nspname = 'replay_private' AND v_proc.sig ~ '(prepare_my_replay_video_package_v1|publish_my_replay_video_v1)'
+       AND v_proc.prosrc !~ 'WHEN SQLSTATE ''40001'' OR SQLSTATE ''PT409''' THEN
+      RAISE EXCEPTION 'S8B-07 CP2-B: % must absorb the frozen 40001 refusals (and PT409) into a bounded answer', v_proc.sig;
+    END IF;
+  END LOOP;
+  IF v_count <> 8 THEN
+    RAISE EXCEPTION 'S8B-07 CP2-B: the creator path is exactly four wrappers and four definers (found %)', v_count;
+  END IF;
+  -- Nothing frozen was granted: the I-06C acts stay executable by no application role.
+  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace CROSS JOIN pg_roles x
+              WHERE n.nspname = 'public'
+                AND p.proname IN ('prepare_replay_distribution_package_v1', 'approve_replay_distribution_v1',
+                                  'withdraw_replay_distribution_approval_v1', 'authorize_replay_distribution_v1')
+                AND x.rolname IN ('anon', 'authenticated', 'service_role', 'qandeel_replay_media')
+                AND has_function_privilege(x.rolname, p.oid, 'EXECUTE'))
+     OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                 WHERE n.nspname = 'public'
+                   AND p.proname IN ('prepare_replay_distribution_package_v1', 'approve_replay_distribution_v1',
+                                     'withdraw_replay_distribution_approval_v1', 'authorize_replay_distribution_v1')
+                   AND has_function_privilege('public', p.oid, 'EXECUTE')) THEN
+    RAISE EXCEPTION 'S8B-07 CP2-B: a frozen I-06C act became executable by an application role';
   END IF;
 END$$;
 

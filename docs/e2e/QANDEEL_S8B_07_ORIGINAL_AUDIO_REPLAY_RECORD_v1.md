@@ -1,5 +1,9 @@
 # QANDEEL S8B-07 — Original Audio Replay, Media Rendering & Distribution: Implementation Record v1
 
+**Slice (2026-11-30, CP2-B):** S8B-07 CP2-B — save, share and publish the finished Replay video — **IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED** on Draft PR #420 (§23). Migration `0207` (not hosted); `QANDEEL_REPLAY_EXPORT_SANITIZATION_V1` on both phones and the server; the proxied checked public upload (control B); the one working copy and its server deadline; the one sheet after DONE (not mounted: no product entry starts an export). **NOT TESTED:** the HONOR session H-1 – H-12, VIS-02 V-b / V-c, the SEI scan of iOS output, on-phone sanitization time and memory (a real HONOR export, sanitized by the reference on this PC, shows no SEI, every metadata tag removed and `mdat` and the decode unchanged: §23.11), physical iPhone. The Copy Gate is PROPOSED. `REPLAY_AUDIO_DISTRIBUTION` stays DISABLED; I-06C refuses. No merge, deployment, hosting or opened gate. S8B-07 is not closed (CP3 stays its own, not started).
+
+**Slice (2026-11-30, CP2-A.2 closure):** S8B-07 CP2-A.2, continuous Replay video — **CLOSED / MERGED** through PR #419 as `06c6398b`, with the PO's scoped exception (§22.15; BG-08 / BG-09 reconciled in CP2-B's change, as the merge asked).
+
 **Slice (2026-11-29, CP2-A.2 CP-β):** S8B-07 CP2-A.2, continuous Replay video — **CP-β.2 DELIVERED** under the PO's Q-1 – Q-5 (§22.11): the off-thread renderer with raw-render parity **0 px, 14 / 14** against the on-screen frame on HONOR, the native audio fetch, decoded A/V sync **0.00 ms**, cancels in 2 – 27 ms leaving nothing, the native stall stop. **CP-β.3** (`0206`, the server's video-grade audio) and **CP-β.4** (iOS) are open; **iOS NOT TESTED**. No push, migration, deployment or merge.
 
 **Slice (2026-11-28, CP2-A.2 CP-α):** S8B-07 CP2-A.2, continuous Replay video — **CP-α DELIVERED / READY FOR PO REVIEW** (§22.6: SPIKE-03T best candidate K1 at 500 / 400, probe 5 / 6 and stages 4 / 5, the major Arabic weight still open; VG-CP2A frames in Arabic and English with the closing display; READ-01 readability candidates, F2 recommended). **CP-β is not authorized.** No product code, migration, deployment, push or merge. *(The lines below are kept as written.)*
@@ -3140,7 +3144,7 @@ at all"). It is not proposed.
 | A playback artifact is never a render input (CP0 5b, §C.4) | Enforced | **The video-grade audio needs its own owner kind**. `0196` allows only `LISTENING` / `REPLAY_PLAYBACK`; this is `0206`'s candidate content (D-4) |
 | No file written on the device (CA-07B-1 point 1; CP1-B A-2) | Enforced | A narrow exemption for the export kind only: one app-private audio file, deleted after the mux |
 | No private video library (AR-06, PRIV-04) | — | An unsaved device MP4 is a bounded temporary file, deleted at source end and on failure, cancel or crash. It becomes the user's copy only through an explicit save or share (CP2-B) |
-| Sanitization | — | CP2-B. The device-written MP4 carries no metadata |
+| Sanitization | — | CP2-B. The device-written MP4 carries no metadata *(CORRECTED 2026-11-30 by CP2-B, §23.3: this was wrong. Both platforms' muxers write creation and modification times, handler names, a language and, on iOS, `avc1`'s `chrm`. CP2-B's `QANDEEL_REPLAY_EXPORT_SANITIZATION_V1` rewrites the file in place after faststart, before it is kept, without changing a byte from `mdat` on. The row is kept as written.)* |
 
 ### 22.5 D-10 — the affected WP0 v0.3.1 clauses (on-device picture, server audio)
 
@@ -4043,3 +4047,395 @@ change. The diagnosis below was run exactly so; no architectural change was need
 *Open:* the PO's review of the CP-γ results; the closure of CP2-A.2 (BG-08 / BG-09) is the PO's decision. Then CP2-B.
 
 Pushed to the Draft PR only. Nothing was merged, hosted or deployed.
+
+### 22.15 Merge and closure (2026-11-30): CP2-A.2 CLOSED / MERGED through PR #419 as `06c6398b`, with the PO's scoped exception
+
+*Recorded by CP2-B (control F; CL-03), in CP2-B's change, as the merge commit's message asked: "BG-08/09 closure
+documentation to reconcile within next authorized change without standalone documentation push".*
+
+- **Merged:** PR #419, merge head `4e768cba`, as `06c6398b` on `main` (2026-11-30), on the Product Owner's explicit
+  authorization with a scoped exception. No deployment; no gate was opened.
+- **Acceptance rests on the executable head `744ed62b`** (§22.14): all six workflows passed. The native tests ran as
+  `46294106100`, API CI as `46294106074`, Mobile CI as `46294106157`, the World gate as `46294106094`, the Replay gate
+  as `46294106064` and the Targeted gate as `46294106077`.
+  - The Replay and Targeted gates passed after one rerun of their failed jobs, with no code change.
+  - ITG-03 is PASS AFTER RECOVERY (4005 OVERLOADED, unresolved). UT-1 FAIL; UT-2 and UT-3 NOT TESTED.
+- **The scoped exception:** the merge head `4e768cba` differs from `744ed62b` in four documentation files only. On it, API,
+  Mobile, World, Kotlin and macOS Swift passed. The iOS native simulator run `46340287684` (job `141590074535`) failed at
+  frame 5 / 62 with a slot timeout after a 9.9 s warm-up.
+  - It is classified as intermittent simulator / infrastructure evidence, not a proven product regression.
+  - The PO accepted this specific failure, and merging without waiting for Replay `46340287545` and Targeted
+    `46340287698`. Any later genuine regression stays actionable.
+- **NOT TESTED, kept:** physical iPhone hardware, performance, visual fidelity, audible sync, and native in-app audio; the
+  hosted `0206` and the hosted parts on a device. **The MP4 metadata correction was owned by CP2-B:** see the dated
+  correction in §22.4 and §23.3.
+- **Preserved:** every release blocker, privacy gate, hardware-only constraint and Live Voice priority.
+- **BG-08:** reconciled in the Backlog's change log under "S8B-07 CP2-A.2". No item is admitted and none is closed.
+  `QAN-BL-VIS-02` stays `OPEN — UNASSIGNED`: its delivered-video conditions are CP2-B's (§23.9).
+- **BG-09:** CP2-A.2 is **CLOSED / MERGED**. S8B-07 is not closed.
+
+## 23. S8B-07 CP2-B — Save, Share and Publish the Finished Replay Video (IMPLEMENTED ON DRAFT PR #420, 2026-11-30; NOT CLOSED, NOT MERGED; device evidence NOT TESTED)
+
+**Slice:** `S8B-07 CP2-B — IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED`. One branch,
+`replay/s8b-07-cp2b-distribution`, and one Draft PR, #420. Migration `0207` is not hosted. Nothing is deployed, and no
+production gate is opened: `REPLAY_AUDIO_DISTRIBUTION` stays DISABLED, and I-06C refuses.
+
+### 23.1 Authority
+
+- **The contract:** `S8B-07 CP2-B` v0.2 FINAL, with its binding annex §16, controls A – F (the PO's "FINAL EXECUTION
+  AUTHORIZATION", 2026-11-30). It is kept outside the repository in
+  `QANDEEL_REPORTS/S8B-07/CP2-B/S8B-07_CP2-B_EXECUTION_PLAN_AR.md`. Where the annex differs from the body, the annex binds.
+- **Authorized:** CP2-B only. **Not authorized:** merge (only an explicit «ادمج»), production deployment, hosting, paid
+  resources, or opening any production gate.
+- **The PO's order of 2026-11-30, mid-task:** the authorization's mandatory shutdown step is cancelled, and the GitHub
+  failures are to be reviewed (§23.10).
+
+### 23.2 What CP2-B delivers
+
+**CP-1: the server (`0207`, the Replay Media Service, the media worker).**
+- **Migration `0207_s8b_07_replay_distribution_delivery_v1`** (one for the task).
+  - The export's audio fingerprints, stamped by the worker under its lease. Completing a `REPLAY_EXPORT` part without
+    one is refused.
+  - Two deadlines, each moving only earlier (control B):
+    - `valid_until = least(created + 6 h, first release + 1 h)`;
+    - `deliver_until = first release + 1 h`.
+  - The check before every delivery (P-1).
+  - The delivery evidence: the four words `SAVED_TO_DEVICE`, `SHARE_COMPLETED`, `HANDED_TO_SHARE_SHEET` and the
+    server's own `PUBLISHED`. It is idempotent, and nothing else is stored.
+  - The public upload, its attempts and its commit. The public media, its erasure ledger, and the sweep.
+  - The ACCT-03 coverage of every new relation.
+  - Fifteen `voice_private` internals, executable by no role.
+- **The Replay Media Service.** Its routes:
+  - the destinations;
+  - the check;
+  - the evidence;
+  - PUBLISH, as reserve, the one PUT of the content, status, commit, cancel and withdraw;
+  - the public read, `video/mp4` with ranges.
+  
+  The bearer travels in a header, never in a URL. No answer carries a storage key or a URL. Nothing is logged.
+- **Control B, the proxied checked upload (a declared deviation from §7):** there is no signed PUT. The phone streams the
+  sanitized file to the Replay Media Service. In the same pass, the service checks it and writes it once, under
+  `replay-public/<attempt>`, a key no client knows.
+  - The key is ledgered before its first byte and held while the lease lives (60 s, renewed every 20 s).
+  - There is no attempt after `VERIFIED`, and an attempt id is never reused. No key is claimed for erasure until
+    120 s after its hold ends.
+  - What is checked:
+    - the size and `sha256`;
+    - the structure and faststart;
+    - sanitization V1;
+    - H.264 Main@4.0 at 720 × 1280, 30 fps, with frames = the presentation + 60;
+    - AAC-LC at 48 kHz mono, its ASC, and 1 024-sample units;
+    - the sample tables inside `mdat`, without overlap;
+    - each part's audio against its fingerprint.
+- **The fingerprint (P-4(a)), on the presentation clock, from the file as encoded:** each part's kept units are counted
+  and digested; its ASC is digested; and part 1's priming is digested. The server accepts `P ∈ {0, 1}`: Android writes
+  none, and iOS writes one unit of priming, which is carried and trimmed. Any difference is `AUDIO_MISMATCH`.
+- **PUBLISH (the annex's correction to §7):** in I-06C a PUBLISH package goes straight to
+  `PUBLIC_PUBLICATION_COMMITTED`.
+  1. The media is attached first, to a prepared PUBLISH package.
+  2. The publication is then committed through I-06C itself.
+  3. The media is served only when three things hold:
+     - `resolve_public_replay_artifact_v1` returns a row for the viewer;
+     - the publication stands;
+     - the object is `ATTACHED`.
+  4. This is checked again on every range, and every 5 s while streaming.
+  
+  The sweep runs every 10 s:
+  - it writes `PUBLISHED` at its first sight of a standing publication;
+  - it withdraws for `PUBLICATION_ENDED`, or for `NOT_PUBLISHED` an hour after attachment;
+  - it makes the erasure due, then proves it with `DELETE → HEAD 404`.
+- **Control D (Live Voice priority):** public keys have an operation ceiling of their own (2). Begin, the attempt and the
+  commit are refused during a live call. The heartbeat is refused the moment a call starts, so the stream stops and
+  the attempt is `INTERRUPTED`.
+
+**CP-1: the phones' sanitization.**
+- **`QANDEEL_REPLAY_EXPORT_SANITIZATION_V1`** runs in place after faststart, before the file is kept, on Android
+  (`ExportSanitizer.kt`) and on iOS (`ExportSanitizer.swift`). The server's reference is `export-sanitization.ts`, with
+  the same rules, the same refusal words and one shared dirty fixture.
+  - It zeroes the times and replaces the handler names. It sets the language to `und` and frees `udta` / `meta` and
+    every other metadata box. Every top-level `free` is zero.
+  - **It never re-encodes.** The file keeps its size, and every byte from `mdat` on is untouched.
+  - It refuses rather than guessing: `moov` after `mdat`, an unknown box in the sample table (each named by its type
+    only), or a `moov` over 16 MiB.
+  - A refusal deletes the export and keeps nothing.
+- **The working copy:** the committed MP4 and its `.sanitized` marker (`CONTRACT_ID`, synced). A file without the marker
+  is never delivered, and a discard deletes both. The writer's result now also states `sanitizeMs`, `sanitizedBoxes`
+  and `moovBytes`.
+
+**CP-2: the phones' delivery, from the one working copy (no re-render).**
+- **Android:**
+  - the Gallery, through MediaStore `Movies/QANDEEL` on API 29+, with no permission. The copy has an opaque name
+    (`QANDEEL_` and 8 hex) and is `IS_PENDING` until written; a pending row is deleted on cancel or failure;
+  - the share: `ACTION_SEND` and `createChooser` through a `FileProvider`, as a temporary read grant (authority
+    `${applicationId}.qandeel.replayexport`, only `no_backup/replay-export/`). Its word is `HANDED_TO_SHARE_SHEET`;
+  - the upload: a fixed-length PUT with progress and a 64 KiB answer cap, https or loopback only.
+  
+  The module adds `workingCopy`, `saveToLibrary`, `share`, `upload`, `cancelDelivery` and `discardWorkingCopy`, the
+  event `onUploadProgress`, and a delivery executor of its own.
+- **iOS:**
+  - Photos, through `PHPhotoLibrary.requestAuthorization(for: .addOnly)` and `PHAssetCreationRequest` with an opaque
+    `originalFilename`;
+  - the share: `UIActivityViewController`, whose completion is the word `SHARE_COMPLETED`, or nothing on cancel;
+  - the upload: `URLSession`'s `uploadTask(fromFile:)`, with no redirect.
+  
+  The pod adds `Photos` and `CryptoKit`. `app.json` gains `NSPhotoLibraryAddUsageDescription`.
+- **JS (`apps/mobile/src/replay-distribution/`):**
+  - the client, with exact decoders (an unknown or extra key is refused);
+  - the evidence queue, with ids and words only and backoff from 5 s to 30 min, which gives up after 24 h and is never
+    shown;
+  - the controller;
+  - the one sheet after DONE, built from QANDEEL's existing components;
+  - the `expo-video` preview.
+  
+  `expo-video ~57.0.3` is the one new dependency (P-7), pinned in the toolchain contract.
+- **The controller (P-1, control C):**
+  - **The deadline** is `least(DONE + 1 h, asked-at + the server's deliverableForMs)`. It runs on the monotonic clock
+    and only ever moves earlier. A retry or a later answer never extends it.
+  - **Every delivery** is checked by the server first. `SOURCE_UNAVAILABLE` deletes the copy.
+  - **At the deadline,** a running save is cancelled at its nearest safe point. A copy handed to Android's chooser is
+    kept for at most `SHARE_GRACE_MS` (10 min) past the deadline, then deleted.
+  - **PUBLISH:**
+    1. the explicit confirmation;
+    2. the check;
+    3. the copy's facts;
+    4. reserve, under ONE command, reused on resume (`UPLOAD_RESUMES` = 2);
+    5. the native PUT;
+    6. the commit, which answers `COMMITTED` or `ALREADY_COMMITTED`.
+    
+    A live call cancels a running upload, and no publish starts during one.
+
+### 23.3 The dated correction (CL-02)
+
+§22.4's row "The device-written MP4 carries no metadata" was wrong, and is corrected in place with a dated note. Android's
+MediaMuxer and iOS's AVAssetWriter both write creation and modification times, handler names and a language. AVAssetWriter
+also writes `chrm` inside `avc1`. CP2-B's sanitization removes or neutralizes all of it (§23.2).
+
+### 23.4 Declared deviations and decisions for the PO's review
+
+1. **`avc1/chrm` is kept at exactly 10 bytes** (PROPOSED). AVAssetWriter writes it in every iOS export. It is a decoder
+   colour parameter with no metadata, so it is allow-listed at its exact size in all three sanitizers. Any other size is
+   `UNKNOWN_BOX`. Stripping it would change the sample description that the decoder reads. Found in CI by the writer tests
+   on AVAssetWriter's real output.
+2. **Android below API 29 offers no save** (`UNAVAILABLE`). P-7 allowed `WRITE_EXTERNAL_STORAGE` with
+   `maxSdkVersion="28"`. It is not declared, because no working copy can exist there: CP2-A.2's hardware-only export is
+   fail-closed below API 29 (`ReplayVideoEncoder.kt`). This is stricter than P-7, and it asks for no permission.
+3. **The fingerprint's preroll digest** covers every priming unit of part 1, where the contract named the last one. With
+   AAC's 1 024-sample delay there is one unit, so the two are the same.
+4. **The fingerprint is not deleted at commit** (annex B binds over P-4(a)). The sweep deletes it past both deadlines. A
+   commit retried after success answers the same object without it.
+5. **Control B's proxied upload** replaces §7's signed PUT, as the annex declares.
+6. **The sheet is not mounted in the product.** No product surface starts an export (CP2-A.2's rule, kept), so nothing
+   opens the sheet yet. It is proven by its tests. A product entry is a later, separately authorized step, recorded in
+   the Backlog's change log; it is not an item while the PO decides its form.
+7. **The Copy Gate is not closed (AC-23).** Every row of `copy.ts` is PROPOSED, except two reused verbatim from the closed
+   S7-02 gate. This includes the iOS Photos purpose: «يحفظ قنديل في الصور الفيديو الذي يُطلب حفظه فقط.» / "Qandeel saves
+   to Photos only the video you ask it to save."
+
+### 23.5 Declared re-anchors (each stated in the PR body)
+
+- **The migration order and the census:** 0207 follows 0206 in verifiers `0183`, `0185`, `0186` and `0194` – `0196`, in
+  `0206`'s order, and in the S8B-05 and S7-04 contracts. `0183`'s census declares the fifteen new `voice_private`
+  internals, which `verify-migration-0207` proves.
+- **CP2-A.2's contract, on the pins that waited for CP2-B:**
+  - the delivery code may name the export module's types only, and never starts an export. Every other shipped surface
+    still names nothing of it;
+  - a discard also deletes the marker;
+  - `Events("onStop", "onUploadProgress")`;
+  - the gallery and share are confined to `ReplayDelivery.kt` and the iOS module. Shared external storage, the
+    document directory and the legacy save stay forbidden everywhere.
+- **The toolchain contract:** the `expo-video` pin. **The introduction-photo verifier:** `NSCameraUsageDescription` is
+  still absent, and the add-only Photos purpose is CP2-B's.
+- **The Swift writer test:** the committed MP4 and its marker are the two files left.
+
+### 23.6 Acceptance (AC-01 … AC-24)
+
+| AC | State | Evidence |
+| --- | --- | --- |
+| AC-01 three destinations from one export, no re-render | PASS in tests; **NOT TESTED on HONOR / the simulator UI** | controller tests (save, share, publish from one working copy) |
+| AC-02 the check before every delivery, every refusal | PASS | `0207` E1; controller "a refusal delivers nothing" |
+| AC-03 the copy's deadline, never extended | PASS | controller deadline tests (injected clock) |
+| AC-04 the sweep: crash, partial, unmarked | PASS (unit) / **NOT TESTED on device (H-9)** | the native sweep and marker; Kotlin and Swift tests |
+| AC-05 the four words, no forbidden field, idempotent, invisible failure | PASS | `0207` E1; evidence-queue tests |
+| AC-06 sanitization V1 passes the HONOR and simulator files; an unknown `stbl` box is refused | PASS on AVAssetWriter's real writer file (the writer tests, §23.10), on a real HONOR export file with the server's reference rewrite (§23.11), and on the shared fixture on all three implementations. **The Kotlin sanitizer running on HONOR: NOT TESTED** (byte-identical to the reference by the parity fixture) | the writer tests; the fixture parity; §23.11 |
+| AC-07 `mdat` and timing identical; a full decode | PASS on the HONOR export: `mdat` unchanged (8 355 303 bytes), and ffmpeg's frame checksums of the full decode identical before and after (2 328 video frames, 3 544 audio units, the same pts / dts) | §23.11 |
+| AC-08 the SEI scan | PASS on the HONOR encoder's output: no SEI (NAL type 6) in 2 328 frames. **VideoToolbox (iOS) output: NOT TESTED** | §23.11 |
+| AC-09 sanitization time and memory, off the UI thread | off the UI thread by construction (the writer's `finish`). The reference rewrite of the HONOR file takes 0.40 ms on this PC and touches only `moov`. **The time and memory on the phone: NOT TESTED** | the result's `sanitizeMs`; §23.11 |
+| AC-10 the fingerprint matches the HONOR and simulator files, P = 0 and P = 1 | PASS for P = 0 on the HONOR export (two parts, a cut through sound; the check accepts it in every chunking, and refuses its unsanitized original with `PUBLISH_SANITIZATION`), and for P = 0 and P = 1 on fixtures. **The iOS simulator's file: NOT TESTED** | `export-distribution-check.spec.ts`; §23.11 |
+| AC-11 one changed byte, a missing or extra unit, another ASC ⇒ `AUDIO_MISMATCH` | PASS | the same spec |
+| AC-12 a part without a fingerprint cannot complete | PASS | `0207` F1 |
+| AC-13 `valid_until` never later; erased after it | PASS | `0207` F2 |
+| AC-14 every upload state on real PostgreSQL | PASS | `0207` U1, U2 (run `46355771970`) |
+| AC-15 nothing public before commit; withdrawal immediate | PASS | `0207` P1; the delivery service spec |
+| AC-16 every refused, abandoned or withdrawn object erased, `DELETE → HEAD 404` | PASS (service and ledger) | `0207` U2, P1; the worker's reaper spec |
+| AC-17 the source's end does not remove the published video | PASS | `0207` P1 |
+| AC-18 a live call cancels the upload; `begin` refused during one | PASS | the delivery service spec (control D); controller test; `0207` U1 |
+| AC-19 ACCT-03 (§9) | PASS | `0207` A1 |
+| AC-20 D-07 end to end; the production seam bodies unchanged | PASS | `0207` P1 and its static check |
+| AC-21 the descriptor's V2 extension exact; V1 unchanged | PASS | `0207` |
+| AC-22 the minimum permissions | PASS (static: manifest and plist) | the CP2-A.2 contract (re-anchored), the photo verifier |
+| AC-23 the Copy Gate closed | **OPEN: PROPOSED, the PO's review** | `copy.ts` |
+| AC-24 the HONOR session H-1 … H-12 and the iOS simulator | **NOT TESTED** | no HONOR attached to this host during CP2-B (`adb devices` empty); no simulator UI flow, because no product entry |
+
+### 23.7 Closure criteria (CL-01 … CL-08)
+
+| CL | State |
+| --- | --- |
+| CL-01 every mandatory GitHub gate green on the candidate head | §23.10 |
+| CL-02 this section, its banner, the dated correction | DONE (this change) |
+| CL-03 CP2-A.2's BG-08 / BG-09 | DONE (§22.15; the Backlog) |
+| CL-04 the Backlog | DONE: the ACCT-03 progress note; VIS-02 OPEN with its missing parts; `QAN-BL-REPLAY-PUB-01` and `QAN-BL-REPLAY-LIM-01` admitted; PRIV-06, INTEL-07, VOICE-10 and MOB-06 unchanged |
+| CL-05 the locators and the Roadmap | DONE (this change) |
+| CL-06 `npm run test:task-closure-governance-contract` | §23.10 |
+| CL-07 S8B-07 not closed | KEPT: CP3 (Shared Voice Notes) stays S8B-07's, not started |
+| CL-08 no merge without «ادمج», no deployment, no hosting | KEPT |
+
+### 23.8 Public World (control E)
+
+- **No redesign.** Publishing and a second user's viewing are proven on the local path: D-07 in `verify-migration-0207`
+  P1 (prepare, approve, export, verify, attach, publish, serve, withdraw), and the service's public read.
+- **The in-app audience binding is not implemented.** I-06C's PUBLISH path is `auth.uid()`, and no application role owns
+  it, so there is no product caller. This is admitted as `QAN-BL-REPLAY-PUB-01`, a pre-production requirement with an
+  owner and a close condition, and it is in the Project Map. An upload's success alone is not completion.
+
+### 23.9 `QAN-BL-VIS-02` (P-9): stays OPEN
+
+- **V-a:** reusable from CP-β.2 (b7: 0 px, 14 / 14) only if no shared or Android renderer file changed since `a95d5e47`.
+  CP2-B changes no renderer file. Since `a95d5e47`, `replay-cosmos` and `cosmos` are unchanged; in `replay-export`, CP2-B
+  changes only the audio answer's `setId` and the native types. Whether V-a is reused is the PO's decision.
+- **V-b** (the delivered, sanitized Gallery file against the in-app Replay at 7 instants, SSIM(Y) ≥ 0.95): **NOT TESTED**.
+- **V-c** (the delivered file's sync, 15 / 15 within ±1 ms): **NOT TESTED**.
+- **V-d** (`sha256(mdat)` before = after, timing tables identical): PASS on a real HONOR export with the reference rewrite
+  (§23.11: `mdat` unchanged; the full decode's frame checksums and timestamps identical), and on the shared fixture on all
+  three implementations. **The rewrite by the Kotlin sanitizer on the phone, on a Gallery copy: NOT TESTED.**
+- **iPhone hardware:** NOT TESTED; it stays under the pre-production hardware requirement.
+
+VIS-02 therefore stays `OPEN — UNASSIGNED`, its missing parts named in the Backlog.
+
+### 23.10 Verification
+
+*Local:*
+- mobile Jest: the distribution tests 14 / 14, and with `replay-export` and `introductions` 68 / 68;
+- the CP2-A.2 contract 15 / 15;
+- the fast mobile gate's node contracts, all passing but one. The exception is `qan-inf-03`'s `expo install --check`,
+  which fails locally only because the shared local `node_modules` lacks `expo-video`; CI installs it.
+
+*GitHub, focused database verification:*
+- `verify-migration-0207`: run `46355771970` (F1, F2, E1, U1, U2, P1, A1) and, after the correction below, run
+  `46365337244`. Both **SUCCESS**.
+- `verify-migration-0196`: run `46365042437`, **SUCCESS**.
+
+*The failures reviewed at the PO's order (2026-11-30), with their fixes:*
+- the macOS host's writer test expected only the MP4; it now expects the MP4 and its marker (`0bc00b2b`);
+- the fast gate's toolchain contract lacked the `expo-video` pin (`0bc00b2b`);
+- on `0bc00b2b`, the fast gate's CP2-A.2 contract held pins written for "until CP2-B", re-anchored and declared (§23.5,
+  `3c37e628`); VAL-01's evidence followed from that failure alone;
+- the iOS sanitizer test's temporary name had lost its interpolation (`1a75da3a`, test only);
+- **`verify-api` found `0207` breaking `0196`'s law V-16** (no relation references a transient file): the fingerprint's
+  `artifact_id` had a foreign key to `transient_media_artifacts`.
+  - The fix: the foreign key is removed (`abedd4ef`), and the 0207 verifier's census follows it (`e792f1e2`).
+  - Why nothing is lost: the fingerprint stays bound to its source by its key `artifact_id` and `UNIQUE (set_id,
+    part_ordinal)`, by `package_id`, `replay_version_id` and `layout_digest`, by its immutability guard, by the worker's
+    insert under the part's own job lease, and by the completion check, which refuses a `REPLAY_EXPORT` completion
+    without a fingerprint.
+  - Its life is its own deadlines (≤ 6 h); the account's deletion cascades (`user_fk`).
+  - So the fingerprint depends on no transient file, and the transient file's erasure does not depend on it.
+
+*The PO's correction directive (2026-11-30): no more push / CI cycles; diagnosis before any rerun.*
+- **Candidate head `e792f1e2`, GitHub runs.**
+  - **Green:**
+    - Fast mobile contract gate;
+    - Android API 36 boot and Release APK;
+    - iOS Release simulator app and the iPhone 17 boot;
+    - Kotlin JUnit (export, S8B-06);
+    - the export's swift tests on the macOS host;
+    - the S8B-06 engine and adapters (xcodebuild);
+    - the Targeted gate (live call);
+    - `verify-api` `46365344165` (the full API and database verification, 0196's V-16 included);
+    - VAL-01.
+  - **iOS export rules + writer (xcodebuild, simulator), run `46365344243`:**
+    - attempt 1 STALL at frame 5 / 62;
+    - attempt 2 PASS (23 / 23; warm-up 5.4 s, the 62-frame test 21.9 s).
+  - **The Replay gate, run `46365344169`:** iPhone 17 en PASS.
+    - **iPhone 17 ar:** attempt 1 C-SEEK-PLAYING NOT TESTED (late touches); attempt 2 PASS, every case.
+    - **iPhone SE:** attempt 1 C-SEEK-PLAYING FAIL. In attempt 2 C-SEEK-PLAYING PASSED, but J-SAVED-LINE and J-OPEN-ACTION FAILED, with J-OPENS-SAVED NOT TESTED.
+  - **The World gate, run `46365344287`:** iPhone SE PASS.
+    - iPhone 17 en: U-TAP and U-LAND NOT TESTED (a Maestro launch stopped at its bound, exit 124).
+    - iPhone 17 ar: after five PASS, every Maestro launch stopped at its bound.
+  - **Reruns:** each attempt 2 was asked for before the directive. Nothing was rerun or pushed after it.
+- **The writer's STALL:**
+  - **Where:** on the iOS simulator, with an audio-bearing writer. It predates CP2-B (the same failure on `4e768cba`, run `46340287684`).
+  - **Mechanism:** a slot is returned only when `EncodeFrame` returns. The encoder's output callback runs the mux start and the audio passthrough synchronously, so a slow first mux start holds all three slots.
+  - **Thin margin:** in the passing run, 5 frames take 17.1 s. A simulator that is slower overall in one run (3x on tests with no encoder) crosses the 10 s slot bound.
+  - **Not established:** which call is slow. The PO allowed test-only probes only if the STALL repeated, and it did not. A pass on retry is not proof of a root cause; the risk remains.
+- **C-SEEK-PLAYING, the app separated from the tool.** The player's position is wall-clock (`player-controller.ts:788`).
+  - **The app:** the back step took effect during the touch itself (since ≈ 33.26 s, inside the touch at 33.06 – 33.40), and both steps landed where they were asked.
+  - **The tool:**
+    - **What held the main thread:** the simulator's own log shows the test driver's accessibility snapshot, taken right after each touch, holding the app's MAIN run loop for 1.59 s and 1.09 s. Every other snapshot took 0.01 s, and in the passing run 0.01 – 0.05 s.
+    - **What followed:** the readout's 100 ms timer could not fire, giving a late landing (7.4) and a jump judged as a step (`max=12.1`).
+  - **Verdict:** not a Replay Player defect, and nothing changed. Why the post-touch snapshot was slow in that run is not established.
+- **The journey on the iPhone SE (attempt 2):**
+  - **The facts:** both touches were delivered as commands, yet the selection held message 4 alone ("1 message"). By the toggle rule, the touch on message 1 had no effect.
+  - **The save:** the proof world answers only the captured request (messages 1 – 4), so the save of one message was refused (RS-04), a consequence of the selection.
+  - **Not established:** whether the first touch was not delivered or not applied. The step-level logs are not kept for the journey.
+  - **Elsewhere:** the same journey passed on that phone in attempt 1 and on every other run.
+- **The World gate:**
+  - **The pattern:** only Maestro launch timeouts, and no FAIL row. Main's merge head `06c6398b` (run `46343660090`, without CP2-B) failed the same way.
+  - **The app was not stuck:** on iPhone 17 ar, the native XCUITest suite on the same simulator and build ran 12 / 12 after the stalled launches, the Shared cases included.
+  - **The diff:** CP2-B changes no World, Public, COSMOS or Maestro file.
+- **Not changed, by the directive:** the closed video engine, the Replay Player, the gate tools, any timeout, assertion, quality setting or AAC priming.
+
+### 23.11 Evidence on a real HONOR export file (host-side, from CP2-A.2's evidence)
+
+No HONOR was attached during CP2-B. The file below was produced on HONOR ALI-NX1 by CP2-A.2 CP-β. Its encoder path is
+unchanged in CP2-B, which adds the sanitization after it. Every step below ran on this PC, not on the phone.
+
+- **The file:** `g2-cutsound.mp4`, 8 355 303 bytes, two parts with a cut through sound. Its sanitized copy is
+  `g2-sanitized.mp4`.
+- **Its metadata, as ffprobe reads it:**
+  - before: `creation_time`, the language `eng`, the handler names `VideoHandle` / `SoundHandle`, and
+    `com.android.version=15`;
+  - after the reference rewrite: only `language=und`, with no time, no handler name and no version.
+- **`mdat` and the decode:**
+  - `mdat` is unchanged;
+  - ffmpeg 9.0.2's `framemd5` of the full decode is identical before and after: 5 872 lines, 2 328 video frames and
+    3 544 audio units, with the same pts and dts.
+- **The SEI scan:** `trace_headers` counts, the same before and after:
+  - 2 320 non-IDR slices and 8 IDR slices;
+  - 1 SPS and 1 PPS;
+  - **no SEI**.
+- **The publish check:**
+  - **Fingerprints:** computed from the file's two parts (1 782 + 1 762 kept units, part 1 with one priming unit).
+  - **Acceptance:** the server's check accepts the sanitized file, with P = 0, in every chunking (7 B, 4 KiB, 64 KiB,
+    1 MiB).
+  - **Refusal:** it refuses the unsanitized original with `PUBLISH_SANITIZATION`.
+  - **Timing:** the reference rewrite takes 0.40 ms; it reads and writes `moov` only.
+
+The local evidence is kept outside the repository, in `QANDEEL_REPORTS/S8B-07/CP2-B/evidence/sanitization/`:
+`g2-reference-probe.txt`, `orig.md5` / `san.md5` and `sei-and-tags.txt`.
+
+**What this is not:**
+- not the on-phone Kotlin sanitizer, which is byte-identical to the reference by the shared parity fixture but did not
+  run on HONOR;
+- not a Gallery copy;
+- not H-1 – H-12.
+
+### 23.12 Open, and for the Product Owner
+
+- **NOT TESTED:**
+  - the HONOR session H-1 – H-12, the iOS simulator's Photos / share / publish flow, and physical iPhone;
+  - VIS-02 V-b and V-c;
+  - the SEI scan of VideoToolbox's output;
+  - on-phone sanitization time and memory.
+- **For review:**
+  - the Copy Gate (AC-23);
+  - `avc1/chrm` at 10 bytes;
+  - V-a's reuse;
+  - the form of the product entry that opens the sheet.
+- **Kept:**
+  - `QAN-BL-PRIV-06`, `QAN-BL-INTEL-07`, `QAN-BL-VOICE-10` and `QAN-BL-MOB-06`;
+  - `INTEL-SEMANTIC-REVIEW-01`, the mandatory release blocker and the next review;
+  - CP3 (Shared Voice Notes), S8B-07's and not started.
+- **Kept apart:**
+  - closing the current Replay scope (CP2-A, CP2-B) is not closing S8B-07;
+  - CP2-B is not closed;
+  - merge only on «ادمج».

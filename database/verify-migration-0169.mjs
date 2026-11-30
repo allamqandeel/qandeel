@@ -48,6 +48,17 @@ const PRIVATE_DEFINERS = [
   'replay_private.read_my_replay_moment_analysis_v1(uuid,uuid,integer)',
   'replay_private.list_my_conversation_replays_v1(uuid)',
 ];
+// RE-ANCHORED by S8B-07 CP2-B G-1 (migration 0207, the Product Owner's "G-1 FINAL AUTHORIZATION", 2026-11-30): 0207 adds
+// the creator's video path in S7-01's own pattern, four public INVOKER wrappers and their four replay_private definers
+// (verify-0207 G0 / G1 prove their posture and behaviour). They are named here exactly: nothing else joins the eleven, and
+// every rule below holds for them too.
+const G1_DEFINERS = [
+  'replay_private.read_my_replay_video_availability_v1(uuid,uuid)',
+  'replay_private.prepare_my_replay_video_package_v1(uuid,uuid,uuid,text)',
+  'replay_private.publish_my_replay_video_v1(uuid,uuid)',
+  'replay_private.withdraw_my_replay_video_publication_v1(uuid,uuid)',
+];
+const g1Applied = async () => (await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [G1_DEFINERS[0]]))[0].applied;
 const NOBODY = [P.SET_GATE, P.BIND_GATE, P.IDENTITY, P.RANGE, P.VIEWING, P.EVIDENCE_GUARD, P.MODULE, P.MODULE_RESIDUE,
   'account_erasure_private.erase_account_v1(uuid)', 'account_erasure_private.residue_classes_v1(uuid,uuid[])'];
 const GUARDS = ['public.reject_replay_component_mutation_v1()', 'public.reject_replay_version_component_mutation_v1()'];
@@ -162,13 +173,14 @@ async function verifyPosture(report) {
   await report.section('A02 replay_private: every definer pinned, auth.uid()-derived, no dynamic SQL; authenticated reaches only the eleven', async () => {
     const fns = await rows(`SELECT pr.oid::regprocedure::text sig, pr.proname, pr.prosecdef, pr.proconfig, pr.prosrc
                               FROM pg_proc pr JOIN pg_namespace n ON n.oid = pr.pronamespace WHERE n.nspname = 'replay_private'`);
-    assert.equal(fns.length, PRIVATE_DEFINERS.length + 6, 'A02 the private schema holds exactly the eleven definers and six helpers');
+    const definers = [...PRIVATE_DEFINERS, ...((await g1Applied()) ? G1_DEFINERS : [])];
+    assert.equal(fns.length, definers.length + 6, 'A02 the private schema holds exactly the eleven definers (and 0207’s four, G-1) and six helpers');
     for (const f of fns) {
       assert.ok((f.proconfig ?? []).some((c) => c === 'search_path=' || c === 'search_path=""'), `A02 ${f.sig} pins search_path`);
       assert.doesNotMatch(f.prosrc.replace(/--[^\n]*/gu, ''), /\bEXECUTE\s/u, `A02 ${f.sig} runs no dynamic SQL`);
       for (const role of ['public', 'anon', 'service_role']) assert.equal(await rt.canExecute(role, f.sig), false, `A02 ${role} must not execute ${f.sig}`);
     }
-    for (const fn of PRIVATE_DEFINERS) {
+    for (const fn of definers) {
       const p = await rt.functionPosture(fn);
       assert.equal(p.secdef, true, `A02 ${fn} is SECURITY DEFINER`);
       assert.match(p.prosrc, /auth\.uid\(\)/u, `A02 ${fn} derives the human from auth.uid()`);
@@ -182,7 +194,8 @@ async function verifyPosture(report) {
   });
 
   await report.section('A03 nothing frozen was granted: no I-06 function is client-executable; the creator resolvers stay service_role-only', async () => {
-    const wrappers = new Set(Object.values(W).map((fn) => fn.slice('public.'.length, fn.indexOf('('))));
+    const wrappers = new Set([...Object.values(W).map((fn) => fn.slice('public.'.length, fn.indexOf('('))),
+      ...((await g1Applied()) ? G1_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : [])]);
     const frozen = await rows(`SELECT pr.oid::regprocedure::text sig, pr.proname FROM pg_proc pr
                                  JOIN pg_namespace n ON n.oid = pr.pronamespace
                                 WHERE n.nspname = 'public' AND pr.proname ~ 'replay' AND pr.prokind = 'f'`);

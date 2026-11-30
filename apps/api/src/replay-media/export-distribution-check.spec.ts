@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { fingerprintExportPart, FingerprintError, PublishCheckError, PublishedVideoCheck, type ExpectedExport } from './export-audio-fingerprint';
-import { sanitizeFileHeadInPlace, sanitizedLayout, SanitizationError } from './export-sanitization';
+import { readBoxes } from './export-mp4';
+import { CHRM_CODES, sanitizeFileHeadInPlace, sanitizedLayout, SanitizationError, validateSanitizedMovie } from './export-sanitization';
 
 /**
  * S8B-07 CP2-B (contract v0.2 FINAL §5 – §7; 0207 B) — the three pure modules on synthetic ISO BMFF files built here, byte
@@ -32,8 +33,8 @@ interface TrackSpec {
   readonly avc?: { profile: number; level: number };
   readonly width?: number;
   readonly height?: number;
-  /** AVAssetWriter's `chrm` inside avc1: its payload length (2 is the real box). */
-  readonly chrm?: number;
+  /** AVAssetWriter's `chrm` inside avc1: its payload length (2 is the real box), or its exact payload bytes. */
+  readonly chrm?: number | Buffer;
 }
 interface Dirty { readonly times?: boolean; readonly names?: boolean; readonly language?: string; readonly udta?: boolean; readonly ascii0Free?: boolean }
 
@@ -53,7 +54,7 @@ function trak(id: number, t: TrackSpec, dirty: Dirty, chunkOffset: number): Buff
     const avc = t.avc ?? { profile: 77, level: 40 };
     entry = box('avc1', zeros(6), u16(1), zeros(16), u16(t.width ?? 720), u16(t.height ?? 1280), u32(0x00480000), u32(0x00480000), zeros(4), u16(1),
       zeros(32), u16(0x18), u16(0xffff), box('avcC', Buffer.from([1, avc.profile, 0x40, avc.level, 0xff, 0xe0, 0])),
-      t.chrm === undefined ? Buffer.alloc(0) : box('chrm', zeros(t.chrm)));
+      t.chrm === undefined ? Buffer.alloc(0) : box('chrm', typeof t.chrm === 'number' ? zeros(t.chrm) : t.chrm));
   } else {
     const asc = t.asc ?? ASC_48K_MONO;
     const dsi = Buffer.concat([u8(0x05), u8(asc.length), asc]);
@@ -251,7 +252,7 @@ describe("S8B-07 CP2-B: the phones' sanitizers are this rewrite (ExportSanitizer
 });
 
 describe('S8B-07 CP2-B: the AVAssetWriter chroma location (avc1/chrm, the macOS-host writer test 2026-11-30)', () => {
-  const withChrm = (n: number) => movie([{ kind: 'vide', timescale: 15360, deltas: [512, 512], sizes: [32, 32], mediaTime: 0, width: 720, height: 1280, chrm: n }],
+  const withChrm = (n: number | Buffer) => movie([{ kind: 'vide', timescale: 15360, deltas: [512, 512], sizes: [32, 32], mediaTime: 0, width: 720, height: 1280, chrm: n }],
     [[frame(0), frame(1)]]);
   it('is kept at its exact ten bytes, and refused at any other size', () => {
     const ok = withChrm(2);
@@ -259,6 +260,33 @@ describe('S8B-07 CP2-B: the AVAssetWriter chroma location (avc1/chrm, the macOS-
     for (const n of [0, 3, 8]) {
       const odd = withChrm(n);
       expect(refusalOf(() => sanitizeFileHeadInPlace(Buffer.from(odd), odd.length))).toBe('UNKNOWN_BOX');
+    }
+  });
+
+  // The Product Owner's D1 control (2026-11-30): its CONTENT too. Each of its two bytes must be a chroma-location code
+  // (CHRM_CODES, the set the iOS test derives from CoreMedia); any other value is refused by the phone's rewrite AND by
+  // the server's check of a file the phone sanitized, so nothing but a chroma location can ride in it.
+  const serverCheck = (file: Buffer): string | null => {
+    const layout = sanitizedLayout(file, file.length);
+    const [moov] = readBoxes(file, layout.moov.start, layout.moov.start + layout.moov.size);
+    return refusalOf(() => validateSanitizedMovie(file, moov!));
+  };
+  it('holds only chroma-location codes: every code pair is kept, every other byte value is refused on the phone and by the server', () => {
+    expect(CHRM_CODES).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    for (const top of CHRM_CODES) for (const bottom of CHRM_CODES) {
+      const ok = Buffer.from(withChrm(Buffer.from([top, bottom])));
+      expect(() => sanitizeFileHeadInPlace(ok, ok.length)).not.toThrow();
+      expect(serverCheck(ok)).toBeNull();
+    }
+    for (const bad of [[8, 0], [0, 8], [0xff, 0xff], [0x51, 0x41], [0x80, 0x01], [1, 0x7f]]) {
+      const odd = withChrm(Buffer.from(bad));
+      expect(refusalOf(() => sanitizeFileHeadInPlace(Buffer.from(odd), odd.length))).toBe('UNKNOWN_BOX');
+      // A file whose chrm was changed after the phone's rewrite: the server refuses it too.
+      const rewritten = Buffer.from(withChrm(Buffer.from([1, 1])));
+      sanitizeFileHeadInPlace(rewritten, rewritten.length);
+      const at = rewritten.indexOf(Buffer.from('chrm', 'latin1'));
+      rewritten[at + 4] = bad[0]!; rewritten[at + 5] = bad[1]!;
+      expect(serverCheck(rewritten)).toBe('UNKNOWN_BOX');
     }
   });
 });

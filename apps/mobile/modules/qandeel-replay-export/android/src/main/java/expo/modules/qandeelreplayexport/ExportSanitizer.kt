@@ -42,12 +42,15 @@ object ExportSanitizer {
     "dref" to setOf("url "),
     "stbl" to setOf("stsd", "stts", "ctts", "stss", "sdtp", "cslg", "stsz", "stsc", "stco", "co64", "sgpd", "sbgp"),
     "stsd" to VISUAL + AUDIO,
-    // `chrm`: Apple's two-byte chroma location (a decoding parameter, no metadata), kept only at exactly CHRM_BYTES.
+    // `chrm`: Apple's chroma location (a decoding parameter, no metadata): an 8-byte header and one 16-bit field (GPAC's
+    // ChromaInfoBox), kept only at exactly CHRM_BYTES and only when each of its two bytes is a code in CHRM_CODES (D1).
     "avc1" to setOf("avcC", "colr", "pasp", "btrt", "fiel", "clap", "chrm"),
     "mp4a" to setOf("esds", "btrt", "chan"),
   )
   private val REMOVABLE_UNDER = setOf("moov", "trak", "mdia", "minf")
   const val CHRM_BYTES = 10
+  /** The chroma-location codes a `chrm` byte may hold (the iOS test derives them from CoreMedia on every run). */
+  val CHRM_CODES = 0..7
   private val HANDLER_NAMES = mapOf("vide" to "VideoHandler", "soun" to "SoundHandler")
   /** ISO 639-2/T 'und', packed. */
   val MDHD_UND = (('u'.code - 0x60) shl 10) or (('n'.code - 0x60) shl 5) or ('d'.code - 0x60)
@@ -112,7 +115,8 @@ object ExportSanitizer {
           return
         }
       }
-      if (box.type == "chrm" && box.size != CHRM_BYTES) { unknown.add("avc1/chrm"); return }
+      if (box.type == "chrm" && (box.size != CHRM_BYTES || (b[box.body].toInt() and 0xff) !in CHRM_CODES
+            || (b[box.body + 1].toInt() and 0xff) !in CHRM_CODES)) { unknown.add("avc1/chrm"); return }
       if (box.type == "mvhd" || box.type == "tkhd" || box.type == "mdhd") zeroTimes(b, box)
       if (box.type == "mdhd") {
         val at = box.body + 4 + if ((b[box.body].toInt() and 0xff) == 1) 28 else 16

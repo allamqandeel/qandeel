@@ -483,7 +483,7 @@ async function verifyCatalogue(report) {
     // rules; verify-migration-0207 proves their shape.
     if (await distributionDeliveryApplied(rows)) {
       const internals = voiceInternals0207();
-      assert.equal(internals.length, 15, 'S0b 0207 names fifteen new voice_private internals');
+      assert.equal(internals.length, 17, 'S0b 0207 names seventeen new voice_private internals'); // RE-ANCHORED by S8B-07 CP2-B D2 (a) (the window guard and its read, 2026-11-30)
       declared.push(...internals);
     }
     const functions = await rows(`SELECT p.oid::regprocedure::text AS sig, n.nspname AS schema, p.proname AS name, p.prosecdef AS definer,

@@ -41,14 +41,22 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   stbl: new Set(['stsd', 'stts', 'ctts', 'stss', 'sdtp', 'cslg', 'stsz', 'stsc', 'stco', 'co64', 'sgpd', 'sbgp']),
   stsd: new Set([...VISUAL_ENTRIES, ...AUDIO_ENTRIES]),
   // `chrm`: Apple's chroma sample location (two bytes, a decoding parameter, no metadata), written by AVAssetWriter
-  // (the CP2-B macOS-host writer test, 2026-11-30); kept only at its exact size (CHRM_BYTES), refused otherwise.
+  // (the CP2-B macOS-host writer test, 2026-11-30); kept only at its exact size (CHRM_BYTES) and only when each of its two
+  // bytes is a chroma-location code (CHRM_CODES, the Product Owner's D1 control), refused otherwise.
   avc1: new Set(['avcC', 'colr', 'pasp', 'btrt', 'fiel', 'clap', 'chrm']),
   mp4a: new Set(['esds', 'btrt', 'chan']),
 };
 /** A disallowed box under one of these is turned into `free`; under any other it refuses the file. */
 const REMOVABLE_UNDER = new Set(['moov', 'trak', 'mdia', 'minf']);
-/** `chrm` is an 8-byte header and two bytes (top-field and bottom-field chroma location), nothing more. */
+/** `chrm` is an 8-byte header and one 16-bit field (GPAC's ChromaInfoBox), nothing more. */
 export const CHRM_BYTES = 10;
+/**
+ * The chroma-location codes a `chrm` byte may hold: CoreMedia's seven named locations and the unspecified code, as Apple's
+ * own parser decodes them (the iOS sanitizer test derives the set from CoreMedia on every run and fails if it differs).
+ */
+export const CHRM_CODES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7];
+const chrmHolds = (b: Buffer, box: { start: number; size: number }): boolean =>
+  box.size === CHRM_BYTES && CHRM_CODES.includes(b[box.start + 8]) && CHRM_CODES.includes(b[box.start + 9]);
 
 export type SanitizationRefusal =
   | 'STRUCTURE' | 'NOT_FASTSTART' | 'MOOV_TOO_LARGE' | 'UNKNOWN_BOX' | 'METADATA_PRESENT' | 'TIMES_NOT_ZERO' | 'LANGUAGE'
@@ -131,7 +139,7 @@ export function sanitizeMovieInPlace(b: Buffer, moovStart: number, moovSize: num
         throw new SanitizationError('UNKNOWN_BOX');
       }
     }
-    if (box.type === 'chrm' && box.size !== CHRM_BYTES) throw new SanitizationError('UNKNOWN_BOX');
+    if (box.type === 'chrm' && !chrmHolds(b, box)) throw new SanitizationError('UNKNOWN_BOX');
     if (box.type === 'mvhd' || box.type === 'tkhd' || box.type === 'mdhd') zeroTimes(b, box);
     if (box.type === 'mdhd') b.writeUInt16BE(MDHD_UND, mdhdLanguageAt(b, box));
     if (box.type === 'hdlr') {
@@ -184,7 +192,7 @@ export function validateSanitizedMovie(b: Buffer, moov: Mp4Box): void {
       if ((text !== '' && text !== name) || (nul >= 0 && bytes.subarray(nul).some((x) => x !== 0))) throw new SanitizationError('HANDLER_NAME');
     }
     if (box.type === 'url ' && (u32(b, box.body) & 0x00ffffff) !== 1) throw new SanitizationError('DATA_REFERENCE');
-    if (box.type === 'chrm' && box.size !== CHRM_BYTES) throw new SanitizationError('UNKNOWN_BOX');
+    if (box.type === 'chrm' && !chrmHolds(b, box)) throw new SanitizationError('UNKNOWN_BOX');
     if (box.type === 'free' || box.type === 'skip') {
       if (b.subarray(box.start + box.headerSize, box.start + box.size).some((x) => x !== 0)) throw new SanitizationError('METADATA_PRESENT');
     }

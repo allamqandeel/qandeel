@@ -230,6 +230,33 @@ export type ReplayFinalizeView =
   | { readonly outcome: 'FINALIZED'; readonly replayId: string; readonly versionId: string; readonly versionRevision: number }
   | { readonly outcome: ReplayRefusal };
 
+/**
+ * S8B-07 CP2-B G-1 (0207 section 10b; the Product Owner's "G-1 FINAL AUTHORIZATION", 2026-11-30) - the creator's own path
+ * to a finished Replay video. A destination is one of the three frozen I-06C actions; nothing else crosses.
+ */
+export type ReplayVideoDestination = 'DOWNLOAD' | 'SHARE_EXTERNALLY' | 'PUBLISH_TO_PUBLIC_WORLD';
+
+/** Whether «إنشاء فيديو», «مشاركة» and the publication would be admitted now, for this version. A hint; every act re-checks. */
+export interface ReplayVideoAvailabilityView {
+  readonly createAvailable: boolean;
+  readonly shareAvailable: boolean;
+  readonly publishAvailable: boolean;
+}
+
+export type ReplayVideoRefusal = 'NOT_AVAILABLE_NOW' | 'SOURCE_CHANGED' | 'COMMAND_CONFLICT';
+
+export type ReplayVideoPackageView =
+  | { readonly outcome: 'PREPARED' | 'ALREADY_PREPARED'; readonly packageId: string; readonly destination: ReplayVideoDestination }
+  | { readonly outcome: ReplayVideoRefusal };
+
+export type ReplayVideoPublishView =
+  | { readonly outcome: 'PUBLISHED' | 'ALREADY_PUBLISHED'; readonly packageId: string }
+  | { readonly outcome: ReplayVideoRefusal | 'VIDEO_NOT_ATTACHED' };
+
+export type ReplayVideoUnpublishView =
+  | { readonly outcome: 'UNPUBLISHED' | 'ALREADY_UNPUBLISHED'; readonly packageId: string }
+  | { readonly outcome: 'NOT_AVAILABLE_NOW' | 'COMMAND_CONFLICT' };
+
 export type ReplayReopenView =
   | { readonly outcome: 'REOPENED'; readonly replayId: string; readonly lifecycle: ReplayLifecycle; readonly reopenedFromVersionId: string }
   | { readonly outcome: ReplayRefusal };

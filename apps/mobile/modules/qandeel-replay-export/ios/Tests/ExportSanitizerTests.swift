@@ -73,4 +73,46 @@ final class ExportSanitizerTests: XCTestCase {
     XCTAssertEqual(try refusal(late), "NOT_FASTSTART")
     XCTAssertNotNil(try refusal(Array(d[0..<20])), "a truncated file was accepted")
   }
+
+  /// The fixture with a `chrm` (8-byte header, [hi, lo], then size - 10 zero bytes) appended to the video sample entry:
+  /// avc1 and each of its ancestors grow by its size (the sanitizer reads no chunk offset).
+  private func withChrm(_ hi: UInt8, _ lo: UInt8, size: Int = 10) -> [UInt8] {
+    let d = Self.dirty
+    var heads: [Int] = []
+    for t in ["moov", "trak", "mdia", "minf", "stbl", "stsd", "avc1"] {
+      let from = (heads.last ?? 0) + 4, n = [UInt8](t.utf8)
+      heads.append((from...(d.count - 4)).first { Array(d[$0..<$0 + 4]) == n }! - 4)
+    }
+    let end = heads.last! + Mp4.u32(d, heads.last!)
+    var out = d
+    for h in heads {
+      let v = Mp4.u32(out, h) + size
+      for i in 0..<4 { out[h + i] = UInt8(truncatingIfNeeded: v >> (24 - 8 * i)) }
+    }
+    let chrm: [UInt8] = [0, 0, 0, UInt8(size)] + [UInt8]("chrm".utf8) + [hi, lo] + [UInt8](repeating: 0, count: size - 10)
+    return Array(out[0..<end]) + chrm + Array(out[end...])
+  }
+
+  /// S8B-07 CP2-B D1: `chrm` is kept only at ten bytes holding two chroma-location codes (the set itself is derived from
+  /// CoreMedia on the real AVAssetWriter output: ReplayVideoWriterTests.testChrmHoldsOnlyAChromaLocationAsCoreMediaReadsIt).
+  func testChrmIsKeptOnlyAtTenBytesHoldingTwoChromaLocationCodes() throws {
+    for hi in ExportSanitizer.chrmCodes { for lo in ExportSanitizer.chrmCodes {
+      let d = withChrm(hi, lo)
+      let url = try file(d)
+      defer { try? FileManager.default.removeItem(at: url) }
+      _ = try ExportSanitizer.apply(url)
+      let clean = [UInt8](try Data(contentsOf: url))
+      XCTAssertEqual(clean.count, d.count)
+      let at = index(clean, "chrm")
+      XCTAssertEqual([clean[at + 4], clean[at + 5]], [hi, lo], "chrm kept with its two codes")
+    } }
+    for (hi, lo) in [(8, 0), (0, 8), (0xff, 0xff), (0x51, 0x41), (0x80, 1), (1, 0x7f)] as [(UInt8, UInt8)] {
+      let url = try file(withChrm(hi, lo))
+      defer { try? FileManager.default.removeItem(at: url) }
+      XCTAssertThrowsError(try ExportSanitizer.apply(url), "chrm (\(hi), \(lo))") {
+        XCTAssertEqual($0 as? ExportSanitizer.Refused, ExportSanitizer.Refused(refusal: "UNKNOWN_BOX", at: "avc1/chrm"))
+      }
+    }
+    XCTAssertEqual(try refusal(withChrm(0, 0, size: 12)), "UNKNOWN_BOX")
+  }
 }

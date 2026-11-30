@@ -166,6 +166,11 @@ const ABSORBED = [
   // contract); each answers one bounded word from a handler that names PT409 too, and raises neither itself.
   'create_my_replay_draft_v1', 'revise_my_replay_draft_v1', 'prepare_my_replay_preview_v1',
   'finalize_my_replay_version_v1', 'reopen_my_replay_for_revision_v1',
+  // RE-ANCHORED by S8B-07 CP2-B G-1 (migration 0207, 2026-11-30): the creator's package preparation and publication reach
+  // the frozen I-06C / S5-02 / Public primitives' 40001 refusals (stale source, stale experience); each answers the bounded
+  // SOURCE_CHANGED from a handler that names PT409 too, and raises neither itself. Where 0207 is not applied they are no
+  // entry point. The availability hint and «إلغاء النشر» reach no 40001 raise and are not listed.
+  'prepare_my_replay_video_package_v1', 'publish_my_replay_video_v1',
 ];
 /** PT409 before 0150: 0135's AI-usage ledger conflicts. */
 const PRIOR_PT409 = ['public.begin_ai_provider_call_v1', 'public.settle_ai_provider_call_v1',
@@ -470,7 +475,8 @@ async function verifyGuard(analysis = null) {
   const absorbed = [...entries.values()].filter((e) => e.reachesRetryableRaise && e.retryable.length === 0 && !(e.name in DETERMINISTIC));
   const writerV2 = entries.has('complete_shared_semantic_place_v2');
   const expectedAbsorbed = ABSORBED.filter((name) => name !== (writerV2 ? 'complete_shared_semantic_place_v1' : 'complete_shared_semantic_place_v2'))
-    .filter((name) => name !== 'complete_shared_world_qandeel_reply_v2' || entries.has(name));
+    .filter((name) => name !== 'complete_shared_world_qandeel_reply_v2' || entries.has(name))
+    .filter((name) => !['prepare_my_replay_video_package_v1', 'publish_my_replay_video_v1'].includes(name) || entries.has(name));
   assert.deepEqual(absorbed.map((e) => e.name).sort(), [...expectedAbsorbed].sort(), 'every other entry point that reaches a 40001 absorbs it');
   for (const e of absorbed) assert.ok(e.absorbed.length > 0, `${e.name} names its handler`);
   assert.deepEqual(raiseCensus(a).filter((r) => r.code === '40P01'), [], 'nothing raises 40P01');

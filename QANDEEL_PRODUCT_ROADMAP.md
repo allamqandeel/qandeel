@@ -1,5 +1,7 @@
 # QANDEEL — Product Roadmap
 
+> **2026-11-30 (status only; authorizes no implementation):** in the RETURN TO REPLAY sequence, **CP2-A.2 is CLOSED / MERGED** (PR #419 → `06c6398b`). **CP2-B is IMPLEMENTED / READY FOR PO REVIEW** on Draft PR #420, not merged and not closed ([S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23); its HONOR evidence is NOT TESTED. Next in the sequence: **INTEL-SEMANTIC-REVIEW-01** (`QAN-BL-INTEL-07`), still a mandatory release blocker with `QAN-BL-VOICE-10`. CP3 (Shared Voice Notes) stays S8B-07's and is not started. Publishing in PUBLIC WORLD has no product caller yet (`QAN-BL-REPLAY-PUB-01`, pre-production).
+
 > **PO SEQUENCING — RETURN TO REPLAY (2026-11-27; status only; authorizes no implementation):** the Product Owner's directive "RETURN TO REPLAY / SEMANTIC RELEASE BLOCKER" ([INTEL-LIVE-01 record](docs/e2e/QANDEEL_INTEL_LIVE_01_IN_SPEECH_UNDERSTANDING_RECORD_v1.md) §12.11).
 > - **Sequence:** S8B-07 CP2-A (CP2-A.1 in-app Replay correctness → CP2-A.2 video; [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §20.3) → CP2-B → **INTEL-SEMANTIC-REVIEW-01** (`QAN-BL-INTEL-07`). The Product Owner defines its semantic philosophy before any implementation is authorized.
 > - **Release:**

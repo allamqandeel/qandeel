@@ -276,8 +276,26 @@ describe('the sheet and its words (the CP2-B Copy Gate)', () => {
     for (const row of Object.values(REPLAY_DISTRIBUTION_COPY_ROWS)) {
       expect(`${row.ar} ${row.en}`).not.toMatch(/أُرسل|أرسل|استُلم|sent\b|received|delivered|erased everywhere|deleted everywhere/iu);
     }
-    expect(Object.values(REPLAY_DISTRIBUTION_COPY_ROWS).filter((r) => r.status === 'APPROVED').map((r) => r.ar)).toEqual(['هذا غير متاح الآن.', 'تعذّر ذلك الآن.']);
-    expect(replayDistributionCopy('ar').handed).toBe('فُتحت قائمة المشاركة.');
+    // The gate is CLOSED (R2 FINAL, 2026-11-30): 26 rows, every one approved; the two S7-02 rows reused verbatim.
+    const rows = Object.values(REPLAY_DISTRIBUTION_COPY_ROWS);
+    expect(rows).toHaveLength(26);
+    expect(rows.filter((r) => r.status !== 'APPROVED')).toEqual([]);
+    expect(rows.filter((r) => r.source.startsWith('S7-02')).map((r) => r.ar)).toEqual(['هذا غير متاح الآن.', 'تعذّر ذلك الآن.']);
+    // Unpublishing is «إلغاء النشر», never «سحب»; Public World is «العالم العام» in Arabic, never a Latin name.
+    for (const row of rows) expect(row.ar).not.toMatch(/سحب|سُحب|PUBLIC|WORLD/u);
+    const ar = replayDistributionCopy('ar'), en = replayDistributionCopy('en');
+    expect([ar.createVideo, en.createVideo]).toEqual(['إنشاء فيديو', 'Create video']);
+    expect(ar.handed).toBe('فُتحت قائمة المشاركة.');
+    // The Product Owner's own wording, exactly.
+    expect([ar.shareDone, en.shareDone]).toEqual(['اكتملت عملية المشاركة.', 'Sharing completed.']);
+    expect([ar.withdraw, en.withdraw]).toEqual(['إلغاء النشر', 'Unpublish']);
+    expect([ar.withdrawn, en.withdrawn]).toEqual(['تم إلغاء نشر الفيديو في العالم العام.', 'The video has been unpublished from Public World.']);
+    expect([ar.publishConfirmText, en.publishConfirmText]).toEqual([
+      'سيُعرض هذا الفيديو في العالم العام وفق صلاحيات العرض. يمكنك إلغاء نشره لاحقًا.',
+      'This video will be shown in Public World according to its viewing permissions. You can unpublish it later.']);
+    expect([ar.expired, en.expired]).toEqual([
+      'انتهت مدة هذه النسخة. يمكنك إنشاء فيديو جديد إذا كانت الإعادة لا تزال متاحة.',
+      'This copy has expired. You can create a new video if the replay is still available.']);
   });
 
   it('a gate closed (production): the server offers nothing, so the sheet offers nothing', async () => {

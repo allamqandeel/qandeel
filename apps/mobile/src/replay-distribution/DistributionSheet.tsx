@@ -1,8 +1,8 @@
 /**
  * S8B-07 CP2-B (contract v0.2 FINAL §2, §10) — the ONE sheet after DONE, with QANDEEL's existing components (no new
  * design system, no share engine of its own): the preview, then in any order and as often as wanted — save to the phone,
- * share, publish in PUBLIC WORLD after an explicit confirmation (then the upload's progress and its cancel, then
- * «published» with withdrawal). Only the destinations the server authorizes are offered: behind REPLAY_AUDIO_DISTRIBUTION
+ * share, publish in Public World after an explicit confirmation (then the upload's progress and its cancel, then
+ * «published» with unpublishing, «إلغاء النشر»). Only the destinations the server authorizes are offered: behind REPLAY_AUDIO_DISTRIBUTION
  * and I-06C, so in production (both closed) it offers nothing. Every word is the copy gate's (`copy.ts`).
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';

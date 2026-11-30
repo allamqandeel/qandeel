@@ -36,13 +36,19 @@ enum ExportSanitizer {
     "dref": ["url "],
     "stbl": ["stsd", "stts", "ctts", "stss", "sdtp", "cslg", "stsz", "stsc", "stco", "co64", "sgpd", "sbgp"],
     "stsd": visual.union(audio),
-    // `chrm`: Apple's two-byte chroma location (AVAssetWriter writes it; a decoding parameter, no metadata), kept only
-    // at exactly chrmBytes.
+    // `chrm`: Apple's chroma location (AVAssetWriter writes it; a decoding parameter, no metadata): an 8-byte header and
+    // one 16-bit field (GPAC's ChromaInfoBox), kept only at exactly chrmBytes and only when each of its two bytes is a
+    // chroma-location code in chrmCodes (the Product Owner's D1 control, 2026-11-30).
     "avc1": ["avcC", "colr", "pasp", "btrt", "fiel", "clap", "chrm"],
     "mp4a": ["esds", "btrt", "chan"],
   ]
   private static let removableUnder: Set<String> = ["moov", "trak", "mdia", "minf"]
   static let chrmBytes = 10
+  /// The chroma-location codes a `chrm` byte may hold: CoreMedia's seven named locations (Left, Center, TopLeft, Top,
+  /// BottomLeft, Bottom, DV420) and the unspecified code, as Apple's own parser decodes them
+  /// (`ReplayVideoWriterTests.testChrmHoldsOnlyAChromaLocationAsCoreMediaReadsIt` derives the set from CoreMedia on the
+  /// real AVAssetWriter output on every run and fails if it differs). Anything else is UNKNOWN_BOX.
+  static let chrmCodes: ClosedRange<UInt8> = 0...7
   private static let handlerNames = ["vide": "VideoHandler", "soun": "SoundHandler"]
   /// ISO 639-2/T 'und', packed.
   static let mdhdUnd = ((Int(Character("u").asciiValue!) - 0x60) << 10) | ((Int(Character("n").asciiValue!) - 0x60) << 5) | (Int(Character("d").asciiValue!) - 0x60)
@@ -110,7 +116,10 @@ enum ExportSanitizer {
         unknown.append("\(parent.type)/\(box.type)")
         return
       }
-      if box.type == "chrm" && box.size != chrmBytes { unknown.append("avc1/chrm"); return }
+      if box.type == "chrm"
+        && (box.size != chrmBytes || !chrmCodes.contains(b[box.body]) || !chrmCodes.contains(b[box.body + 1])) {
+        unknown.append("avc1/chrm"); return
+      }
       if box.type == "mvhd" || box.type == "tkhd" || box.type == "mdhd" { try zeroTimes(&b, box) }
       if box.type == "mdhd" {
         let at = box.body + 4 + (b[box.body] == 1 ? 28 : 16)

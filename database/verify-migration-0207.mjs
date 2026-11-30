@@ -1,7 +1,7 @@
 // Real-PostgreSQL verifier for migration 0207 (S8B-07 CP2-B, delivering the finished Replay video; the PO's "FINAL EXECUTION
 // AUTHORIZATION", 2026-11-30, P-1 – P-9 and controls A – F; contract v0.2 FINAL with its annex).
 //
-//   C1  catalogue: the five relations (keys, cascades, guards, no grant to any role, the registry), the definers the Replay
+//   C1  catalogue: the six relations (keys, cascades, guards, no grant to any role, the registry), the definers the Replay
 //       pool role's only and pinned, the internals nobody's, the descriptor pin (V1 unchanged, V2 exact), both I-06C seams
 //       still fail-closed, the 0196 rules (one artifact writer, no lock, no dynamic SQL), no public replay function, the
 //       Replay census 36, every gate closed, 0207 follows 0206
@@ -22,6 +22,14 @@
 //       the publication; a second person is served the key; the sweep writes PUBLISHED; the owner's withdrawal stops the
 //       next read and makes the key due; the source's end does not remove a published video
 //   P2  a publication that ends (an approval withdrawn) is withdrawn by the sweep; one never published within an hour
+//   G0  the creator's path (G-1; the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30): four INVOKER wrappers, four
+//       replay_private definers, `authenticated` only, auth.uid() alone; the four frozen I-06C acts still nobody's
+//   G1  the creator's path end to end, as the human under the `authenticated` role: a closed gate or a production seam
+//       hides and refuses everything; «إنشاء فيديو» authorizes a DOWNLOAD package alone; «مشاركة» its own SHARE package;
+//       the publish confirmation its own PUBLISH package (S5-02's Public draft, READY, not authorized); retries and fresh
+//       commands never duplicate a package, a draft or a publication; a stranger reaches nothing; no DOWNLOAD or SHARE
+//       package publishes; the publication only after the video is attached; saving and sharing go on after it;
+//       «إلغاء النشر» is never gated, stops the serving at once and makes the key due
 //   A1  account erasure: every row goes with the account; every key it held is due now
 //   S1  after every scenario rolled back: the production seam bodies are byte for byte what they were
 //
@@ -56,7 +64,8 @@ const q = (sql, values) => noted(sql, () => rt.q(sql, values));
 const rows = (sql, values) => noted(sql, () => rt.rows(sql, values));
 const owner = () => asRole('postgres');
 
-const RELATIONS = Object.freeze(['voice_private.export_audio_fingerprints', 'voice_private.distribution_delivery_evidence',
+const RELATIONS = Object.freeze(['voice_private.export_audio_fingerprints', 'voice_private.export_delivery_windows',
+  'voice_private.distribution_delivery_evidence',
   'voice_private.public_media_uploads', 'voice_private.public_media_objects', 'voice_private.public_media_erasures']);
 const F = Object.freeze({
   FINGERPRINT: 'public.server_record_export_audio_fingerprint_v1(uuid,uuid,integer,text,text,integer,text)',
@@ -76,6 +85,15 @@ const F = Object.freeze({
   CLAIM: 'public.server_claim_public_media_erasures_v1(integer,integer)',
   ERASED: 'public.server_complete_public_media_erasure_v1(text,uuid)',
 });
+const G = Object.freeze({
+  READ: 'public.read_my_replay_video_availability_v1(uuid,uuid)',
+  PREPARE: 'public.prepare_my_replay_video_package_v1(uuid,uuid,uuid,text)',
+  PUBLISH: 'public.publish_my_replay_video_v1(uuid,uuid)',
+  WITHDRAW: 'public.withdraw_my_replay_video_publication_v1(uuid,uuid)',
+});
+const G_DEFINERS = Object.freeze(Object.values(G).map((fn) => fn.replace(/^public\./u, 'replay_private.')));
+const FROZEN_I06C = Object.freeze(['public.prepare_replay_distribution_package_v1', 'public.approve_replay_distribution_v1',
+  'public.withdraw_replay_distribution_approval_v1', 'public.authorize_replay_distribution_v1']);
 const REPLACED = Object.freeze(['public.server_complete_transient_media_job_v1(uuid,uuid,bigint,bigint,text,bigint,bigint,bigint,integer)',
   'public.server_release_transient_media_v1(uuid,uuid)']);
 const ANALYTICAL_SEAM = 'public.resolve_replay_analytical_distribution_authority_v1(uuid)';
@@ -281,6 +299,11 @@ const record = async (job, kept, { asc = DIGEST('c'), preroll = job.run_ordinal 
 const complete = async (job, ms) => (await tm(`SELECT public.server_complete_transient_media_job_v1($1, $2, 1000, $3, $4, 10, 5, 100, 3) AS o`,
   [job.id, job.lease_id, ms, DIGEST('a')]))[0].o;
 const release = (user, artifact) => tm('SELECT * FROM public.server_release_transient_media_v1($1, $2)', [user, artifact]);
+/** The set's working-copy window (B′, D2 (a)). */
+async function windowOf(set) {
+  await owner();
+  return (await rows('SELECT * FROM voice_private.export_delivery_windows WHERE set_id = $1', [set]))[0] ?? null;
+}
 async function fingerprintsOf(set) {
   await owner();
   return rows('SELECT * FROM voice_private.export_audio_fingerprints WHERE set_id = $1 ORDER BY part_ordinal', [set]);
@@ -346,7 +369,7 @@ async function verifiedUpload(f, command = randomUUID()) {
 
 // ------------------------------------------------------------------ catalogue
 async function verifyCatalogue(report) {
-  await report.section('C1a the five relations: owner postgres, no grant, the account cascades, the guards, the registry', async () => {
+  await report.section('C1a the six relations: owner postgres, no grant, the account cascades, the guards, the registry', async () => {
     await owner();
     for (const rel of RELATIONS) {
       const [{ owner: o }] = await rows('SELECT pg_get_userbyid(c.relowner) AS owner FROM pg_class c WHERE c.oid = $1::regclass', [rel]);
@@ -364,11 +387,12 @@ async function verifyCatalogue(report) {
     assert.deepEqual(fks.map((x) => [x.rel, x.ref, x.del]), [
       ['voice_private.distribution_delivery_evidence', 'users', 'c'],
       ['voice_private.export_audio_fingerprints', 'users', 'c'],
+      ['voice_private.export_delivery_windows', 'users', 'c'],
       ['voice_private.public_media_objects', 'users', 'c'],
       ['voice_private.public_media_uploads', 'users', 'c']], 'the account cascades; no reference into I-06C, Public or transient relations (0196 V-16)');
     const into = await rows(`SELECT conrelid::regclass::text rel FROM pg_constraint WHERE contype = 'f' AND confrelid = ANY($1::regclass[])`, [RELATIONS]);
     assert.deepEqual(into, [], 'nothing references the new relations');
-    for (const t of ['export_audio_fingerprints_guard', 'distribution_delivery_evidence_guard', 'public_media_objects_guard',
+    for (const t of ['export_audio_fingerprints_guard', 'export_delivery_windows_guard', 'distribution_delivery_evidence_guard', 'public_media_objects_guard',
       'public_media_erasures_guard', 'public_media_objects_removed', 'public_media_uploads_removed', 'transient_media_artifacts_export_end']) {
       const [{ enabled }] = await rows('SELECT tgenabled enabled FROM pg_trigger WHERE tgname = $1', [t]);
       assert.equal(enabled, 'O', `${t} is enabled`);
@@ -380,7 +404,7 @@ async function verifyCatalogue(report) {
     assert.deepEqual(publicTriggers, [], 'no 0207 trigger on any public relation');
     const reg = await rows(`SELECT relation, coverage FROM account_erasure_private.coverage_registry WHERE relation = ANY($1::text[]) ORDER BY 1`, [RELATIONS]);
     assert.deepEqual(reg.map((x) => [x.relation, x.coverage]), RELATIONS.filter((x) => !x.endsWith('erasures')).sort().map((x) => [x, 'ACCOUNT_CASCADE']),
-      'ACCT-03 progress: four relations go with the account row; the key ledger holds no user id');
+      'ACCT-03 progress: five relations go with the account row; the key ledger holds no user id');
   });
 
   await report.section('C1b ACL: every definer the Replay pool role\'s only and pinned; the internals nobody\'s; the reads name no key but the server\'s', async () => {
@@ -397,11 +421,44 @@ async function verifyCatalogue(report) {
         assert.equal(await rt.canExecute(role, fn), role === POOL && pool, `${role} on ${fn}`);
       }
     }
-    assert.equal(voiceInternals0207().length, 15, 'fifteen internals, named in the ACL block');
+    assert.equal(voiceInternals0207().length, 17, 'seventeen internals, named in the ACL block (D2 (a): the window guard and its read)');
     for (const fn of [F.DESTINATIONS, F.CHECK, F.BEGIN, F.STATUS]) {
       assert.deepEqual((await rt.resultColumns(fn)).filter((c) => NO_KEY.test(c)), [], `${fn} names no key, URL, path or content`);
     }
     assert.deepEqual(await rt.resultColumns(F.RESOLVE), ['storage_key', 'byte_size', 'sha256'], 'the public read names the key, server side only');
+  });
+
+  await report.section('G0 the creator path: four INVOKER wrappers and four definers, authenticated only; nothing frozen granted', async () => {
+    await owner();
+    for (const fn of Object.values(G)) {
+      const p = await rt.functionPosture(fn);
+      assert.equal(p.owner, 'postgres', `G0 ${fn} is postgres-owned`);
+      assert.equal(p.secdef, false, `G0 ${fn} is SECURITY INVOKER`);
+      assert.ok((p.config ?? []).some((c) => c === 'search_path=' || c === 'search_path=""'), `G0 ${fn} pins search_path`);
+      assert.match(p.prosrc.trim(), /^SELECT [^;]+ FROM replay_private\.\w+\([^;]*\) [a-z]+;$/su, `G0 ${fn} is one call into its definer`);
+      assert.deepEqual((await rt.inputParameters(fn)).filter((n) => /user|owner|actor|creator|author|approver|member|audience|manifest|digest|authority/u.test(n)), [],
+        `G0 ${fn} takes no human identity, audience or authority`);
+    }
+    for (const fn of G_DEFINERS) {
+      const p = await rt.functionPosture(fn);
+      assert.equal(p.secdef, true, `G0 ${fn} is SECURITY DEFINER`);
+      assert.ok((p.config ?? []).some((c) => c === 'search_path=' || c === 'search_path=""'), `G0 ${fn} pins search_path`);
+      assert.match(p.prosrc, /auth\.uid\(\)/u, `G0 ${fn} derives the human from auth.uid()`);
+      assert.doesNotMatch(p.prosrc.replace(/--[^\n]*/gu, ''), /\bEXECUTE\s/u, `G0 ${fn} runs no dynamic SQL`);
+    }
+    for (const fn of [...Object.values(G), ...G_DEFINERS]) {
+      for (const role of ['public', 'anon', 'authenticated', 'service_role', POOL]) {
+        assert.equal(await rt.canExecute(role, fn), role === 'authenticated', `G0 ${role} on ${fn}`);
+      }
+    }
+    const frozen = await rows(`SELECT p.oid::regprocedure::text sig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                                WHERE n.nspname || '.' || p.proname = ANY($1::text[])`, [FROZEN_I06C]);
+    assert.equal(frozen.length, 4, 'G0 the four I-06C acts exist');
+    for (const f of frozen) {
+      for (const role of ['public', 'anon', 'authenticated', 'service_role', POOL]) {
+        assert.equal(await rt.canExecute(role, f.sig), false, `G0 nothing frozen was granted: ${role} on ${f.sig}`);
+      }
+    }
   });
 
   await report.section('C1c the descriptor pin: V1 unchanged, V2 exactly 0195\'s; both seams fail closed; 0196 rules; census 36; gates closed; order', async () => {
@@ -492,7 +549,10 @@ async function verifyBehaviour(report) {
       assert.ok(fp.every((x) => x.package_id === pkg && x.replay_version_id === r.version && x.user_id === r.user), 'bound to the export package, the version, the owner');
       const [{ digest }] = await rows('SELECT layout_digest digest FROM voice_private.export_audio_layouts WHERE package_id = $1', [pkg]);
       assert.ok(fp.every((x) => x.layout_digest === digest), 'bound to the layout');
-      assert.ok(fp.every((x) => x.deliver_until === null), 'no deliverable copy before the release');
+      assert.ok(fp.every((x) => !('deliver_until' in x)), 'D2 (a): the fingerprint carries no working-copy deadline');
+      const w = await windowOf(set[0].set_id);
+      assert.deepEqual([w.user_id, w.package_id, w.replay_version_id, w.layout_digest, w.deliver_until], [r.user, pkg, r.version, digest, null],
+        'D2 (a): one window per set, bound to the owner, the export package, the version and the layout; no deliverable copy before the release');
       assert.ok(fp.every((x) => new Date(x.valid_until) - new Date(x.created_at) === 6 * HOUR), 'valid_until = created + 6 h (EXPORT_FINGERPRINT_MAX_AGE)');
       // A part with no fingerprint never becomes READY.
       const s = await noteReplay();
@@ -516,18 +576,26 @@ async function verifyBehaviour(report) {
       assert.equal(await record(job, 141), true);
       assert.equal(await complete(job, 3000), 'READY');
       await release(r.user, part.artifact_id);
-      let [fp] = await fingerprintsOf(part.set_id);
+      const [fp] = await fingerprintsOf(part.set_id);
+      let w = await windowOf(part.set_id);
       const [{ now }] = await rows('SELECT clock_timestamp() now');
-      assert.ok(Math.abs(new Date(fp.deliver_until) - (new Date(now).getTime() + HOUR)) < 5_000, 'deliver_until = release + 1 h');
-      assert.ok(new Date(fp.valid_until) <= new Date(fp.deliver_until), 'valid_until ≤ release + 1 h');
-      const first = fp.deliver_until;
+      assert.ok(Math.abs(new Date(w.deliver_until) - (new Date(now).getTime() + HOUR)) < 5_000, 'deliver_until = release + 1 h (the window)');
+      assert.ok(new Date(fp.valid_until) <= new Date(w.deliver_until), 'valid_until ≤ release + 1 h');
+      const first = w.deliver_until;
       await release(r.user, part.artifact_id);
-      [fp] = await fingerprintsOf(part.set_id);
-      assert.equal(new Date(fp.deliver_until).getTime(), new Date(first).getTime(), 'a second release keeps the first deadline');
+      w = await windowOf(part.set_id);
+      assert.equal(new Date(w.deliver_until).getTime(), new Date(first).getTime(), 'a second release keeps the first deadline');
       await rejected(() => q(`UPDATE voice_private.export_audio_fingerprints SET valid_until = valid_until + interval '1 second' WHERE set_id = $1`,
         [part.set_id]), ['42501'], /EXPORT_FINGERPRINT_IMMUTABLE/u);
-      await rejected(() => q(`UPDATE voice_private.export_audio_fingerprints SET deliver_until = NULL WHERE set_id = $1`,
-        [part.set_id]), ['42501'], /EXPORT_FINGERPRINT_IMMUTABLE/u);
+      await rejected(() => q(`UPDATE voice_private.export_delivery_windows SET deliver_until = NULL WHERE set_id = $1`,
+        [part.set_id]), ['42501'], /EXPORT_DELIVERY_WINDOW_IMMUTABLE/u);
+      await rejected(() => q(`UPDATE voice_private.export_delivery_windows SET deliver_until = deliver_until + interval '1 second' WHERE set_id = $1`,
+        [part.set_id]), ['42501'], /EXPORT_DELIVERY_WINDOW_IMMUTABLE/u);
+      for (const [col, v] of [['package_id', randomUUID()], ['replay_version_id', randomUUID()], ['user_id', r.user], ['layout_digest', DIGEST('9')]]) {
+        if (col === 'user_id') continue;
+        await rejected(() => q(`UPDATE voice_private.export_delivery_windows SET ${col} = $2 WHERE set_id = $1`, [part.set_id, v]),
+          ['42501'], /EXPORT_DELIVERY_WINDOW_IMMUTABLE/u);
+      }
       await rejected(() => q(`UPDATE voice_private.export_audio_fingerprints SET kept_digest = $2 WHERE set_id = $1`,
         [part.set_id, DIGEST('9')]), ['42501'], /EXPORT_FINGERPRINT_IMMUTABLE/u);
       // A failed set: now.
@@ -538,13 +606,15 @@ async function verifyBehaviour(report) {
       assert.equal(await record(sj, 141), true);
       await tm(`SELECT public.server_fail_transient_media_job_v1($1, $2, 'DECODE_FAILED', 1, 1, 1, 1)`, [sj.id, sj.lease_id]);
       const [failed] = await fingerprintsOf(sp.set_id);
+      const failedWindow = await windowOf(sp.set_id);
       const [{ now2 }] = await rows('SELECT clock_timestamp() now2');
-      assert.ok(new Date(failed.valid_until) <= new Date(now2) && new Date(failed.deliver_until) <= new Date(now2), 'a failed set: both now');
+      assert.ok(new Date(failed.valid_until) <= new Date(now2) && new Date(failedWindow.deliver_until) <= new Date(now2), 'a failed set: both now');
       // A lost source (the note deleted by its owner): the sweep ends both.
       await owner();
       await q("UPDATE voice_private.recordings SET recording_state = 'DELETED', deleted_reason = 'OWNER', terminal_at = clock_timestamp() WHERE id = $1", [r.note]);
       assert.ok((await sweep()).fingerprints >= 1, 'a lost source: both deadlines end now, and the row past both goes');
       assert.deepEqual(await fingerprintsOf(part.set_id), []);
+      assert.equal(await windowOf(part.set_id), null, 'and its window: a lost source ends the copy now, and the row past it goes');
       assert.deepEqual(await destinations(r.user, part.set_id), [], 'and no destination is offered');
     });
 
@@ -669,11 +739,17 @@ async function verifyBehaviour(report) {
       const done = await commit(f.user, v.upload);
       assert.equal(done.outcome, 'COMMITTED');
       assert.equal(await ledger(v.key), null, 'the object row holds the key; it left the ledger');
-      assert.equal((await fingerprintsOf(f.set)).length, 1, 'the fingerprints stay: the working copy keeps its hour');
+      assert.deepEqual(await fingerprintsOf(f.set), [], 'D2 (a): the commit deleted the set’s fingerprints in its own transaction (contract §6)');
+      assert.ok((await windowOf(f.set))?.deliver_until, 'D2 (a): the working copy keeps its own window');
       assert.deepEqual((await destinations(f.user, f.set)).map((x) => [x.destination_action, x.destination_state]).sort(),
-        [['DOWNLOAD', 'AUTHORIZED'], ['PUBLISH_TO_PUBLIC_WORLD', 'ATTACHED']], 'saving still offered; the video attached');
-      await owner();
-      await q('DELETE FROM voice_private.export_audio_fingerprints WHERE set_id = $1', [f.set]);
+        [['DOWNLOAD', 'AUTHORIZED'], ['PUBLISH_TO_PUBLIC_WORLD', 'ATTACHED']], 'saving still offered after the publish; the video attached');
+      const kept = await check(f.user, f.set, f.download);
+      assert.equal(kept.allowed, true, 'D2 (a): saving and sharing continue after the publish, within the copy’s deadline');
+      // The set cannot publish again: a second PUBLISH package of the same version is neither offered nor reservable.
+      const second = await packageOf(f, { destination: 'PUBLISH_TO_PUBLIC_WORLD' });
+      assert.ok(!(await destinations(f.user, f.set)).some((x) => x.package_id === second), 'D2 (a): no fingerprint, no second PUBLISH offered');
+      assert.equal((await check(f.user, f.set, second)).allowed, false, 'and its check refuses');
+      await rejected(() => begin(f.user, randomUUID(), second, f.set), ['P0001', '55000', 'P0002', '42501'], null);
       const again = await commit(f.user, v.upload);
       assert.deepEqual([again.outcome, again.media_id], ['ALREADY_COMMITTED', done.media_id], 'a retried commit: the same object');
       await owner();
@@ -729,6 +805,9 @@ async function verifyBehaviour(report) {
       await d07();
     });
 
+    await scenario('G1 the creator path, as the human: create, share, publish, unpublish; gates, strangers, retries, no reuse', async () => {
+      await g1();
+    });
     await scenario('A1 account erasure: every row goes with the account, every key it held due now', async () => {
       const f = await publishable();
       const v = await verifiedUpload(f);
@@ -749,7 +828,7 @@ async function verifyBehaviour(report) {
       const [{ cascades }] = await rows(`SELECT count(*)::int cascades FROM pg_constraint
           WHERE contype = 'f' AND confdeltype = 'c' AND confrelid = 'public.users'::regclass AND conrelid = ANY($1::regclass[])`,
       [RELATIONS.filter((x) => !x.endsWith('erasures'))]);
-      assert.equal(cascades, 4, 'ON DELETE CASCADE from the account row on all four');
+      assert.equal(cascades, 5, 'ON DELETE CASCADE from the account row on all five (D2 (a): the window too)');
     });
   }
   await report.section('S1 after the rolled-back scenarios: the production seam bodies are unchanged; nothing is left behind', async () => {
@@ -905,6 +984,171 @@ async function d07() {
   await owner();
   const [m3] = await rows('SELECT media_state, withdrawal_reason FROM voice_private.public_media_objects WHERE id = $1', [gm.media_id]);
   assert.deepEqual([m3.media_state, m3.withdrawal_reason], ['WITHDRAWN', 'NOT_PUBLISHED']);
+}
+
+/** G-1: the creator's own path through the four wrappers, as the human under the authenticated role (rt.call). */
+async function g1() {
+  step('g1 fixture');
+  const r = await noteReplay();
+  const A = r.user;
+  const read = async (user = A, replay = r.replay, version = r.version) => (await rt.call(user, G.READ, [replay, version]))[0];
+  const prepare = async (command, destination, user = A, replay = r.replay, version = r.version) =>
+    (await rt.call(user, G.PREPARE, [command, replay, version, destination]))[0];
+  const publish = async (command, pkg, user = A) => (await rt.call(user, G.PUBLISH, [command, pkg]))[0];
+  const unpublish = async (command, pkg, user = A) => (await rt.call(user, G.WITHDRAW, [command, pkg]))[0];
+  const hint = async (user, replay, version) => { const h = await read(user, replay, version); return [h.create_available, h.share_available, h.publish_available]; };
+  const packagesOf = async () => {
+    await owner();
+    return rows(`SELECT p.id, p.destination_action, z.distribution_state FROM public.replay_distribution_package_versions p
+                   LEFT JOIN public.replay_distribution_authorizations z ON z.distribution_package_version_id = p.id
+                  WHERE p.replay_id = $1 ORDER BY p.package_revision`, [r.replay]);
+  };
+  const drafts = async () => {
+    await owner();
+    return Number((await rows(`SELECT count(*) n FROM public.public_experience_controllers c WHERE c.controller_user_id = $1`, [A]))[0].n);
+  };
+
+  step('g1 production posture');
+  // Production: REPLAY_AUDIO_DISTRIBUTION closed and both seams fail closed. Nothing is offered and nothing is prepared.
+  assert.deepEqual(await hint(A, r.replay, r.version), [false, false, false], 'a closed gate: no «إنشاء فيديو»');
+  assert.equal((await prepare(randomUUID(), 'DOWNLOAD')).outcome, 'NOT_AVAILABLE_NOW', 'a closed gate refuses');
+  await gate(true);
+  assert.deepEqual(await hint(A, r.replay, r.version), [false, false, false], 'the analytical seam as production: no «إنشاء فيديو»');
+  assert.equal((await prepare(randomUUID(), 'DOWNLOAD')).outcome, 'NOT_AVAILABLE_NOW', 'the production seam refuses');
+  assert.deepEqual(await packagesOf(), [], 'nothing was prepared');
+
+  step('g1 create video');
+  await simulateSeams();
+  await rt.actAs(A);
+  await rt.ensureIdentity(randomUUID(), randomUUID(), 'PSEUDONYM', 'video creator');
+  await owner();
+  const h = await hint(A, r.replay, r.version);
+  assert.deepEqual(h, [true, true, true], 'the hint offers «إنشاء فيديو», sharing and publishing');
+  // «إنشاء فيديو»: a DOWNLOAD package, prepared, approved by the creator and authorized; nothing else.
+  const c1 = randomUUID();
+  const made = await prepare(c1, 'DOWNLOAD');
+  assert.deepEqual([made.outcome, made.destination_action], ['PREPARED', 'DOWNLOAD']);
+  const download = made.package_id;
+  assert.deepEqual((await packagesOf()).map((x) => [x.id, x.destination_action, x.distribution_state]),
+    [[download, 'DOWNLOAD', 'AUTHORIZED_FOR_DELIVERY']], '«إنشاء فيديو» is no consent to share or publish: a DOWNLOAD package alone');
+  const [appr] = await rows('SELECT approver_user_id FROM public.replay_distribution_approvals WHERE distribution_package_version_id = $1', [download]);
+  assert.equal(appr.approver_user_id, A, 'approved by the creator, as auth.uid()');
+  assert.deepEqual([(await prepare(c1, 'DOWNLOAD')).outcome, (await prepare(c1, 'DOWNLOAD')).package_id], ['ALREADY_PREPARED', download], 'a retried command answers its package');
+  assert.deepEqual([(await prepare(randomUUID(), 'DOWNLOAD')).outcome, (await prepare(randomUUID(), 'DOWNLOAD')).package_id], ['ALREADY_PREPARED', download],
+    'a fresh command reuses the standing package: no duplicate');
+  const reused = await prepare(c1, 'SHARE_EXTERNALLY');
+  assert.deepEqual([reused.outcome, reused.package_id], ['COMMAND_CONFLICT', null], 'a command id names one request: the bounded word, no raw 23505');
+  assert.equal((await packagesOf()).length, 1, 'a conflicting command wrote nothing');
+
+  step('g1 stranger');
+  const B = await human();
+  assert.deepEqual(await hint(B, r.replay, r.version), [false, false, false], 'a stranger is offered nothing on another\'s Replay');
+  assert.equal((await prepare(randomUUID(), 'DOWNLOAD', B)).outcome, 'NOT_AVAILABLE_NOW', 'a stranger prepares nothing');
+  assert.equal((await prepare(c1, 'DOWNLOAD', B)).outcome, 'NOT_AVAILABLE_NOW', 'another human\'s command id answers a stranger nothing');
+  assert.equal((await publish(randomUUID(), download, B)).outcome, 'NOT_AVAILABLE_NOW');
+  assert.equal((await unpublish(randomUUID(), download, B)).outcome, 'NOT_AVAILABLE_NOW');
+  assert.equal((await packagesOf()).length, 1, 'the stranger changed nothing');
+
+  step('g1 one working copy');
+  const set = await finishedExport(r, download);
+  await owner();
+  const [{ n: artifacts }] = await rows("SELECT count(*)::int n FROM voice_private.transient_media_artifacts WHERE user_id = $1", [A]);
+  assert.deepEqual((await destinations(A, set)).map((x) => [x.destination_action, x.destination_state]), [['DOWNLOAD', 'AUTHORIZED']]);
+  // «مشاركة»: its own package, its own approval and authorization, on the export's very version; the same working copy.
+  const shared = await prepare(randomUUID(), 'SHARE_EXTERNALLY');
+  assert.equal(shared.outcome, 'PREPARED', '«مشاركة» prepares its own package');
+  assert.notEqual(shared.package_id, download, 'sharing has its own package');
+  assert.deepEqual((await destinations(A, set)).map((x) => [x.destination_action, x.destination_state]).sort(),
+    [['DOWNLOAD', 'AUTHORIZED'], ['SHARE_EXTERNALLY', 'AUTHORIZED']]);
+  assert.equal((await check(A, set, shared.package_id)).allowed, true, 'the working copy may be shared');
+  await owner();
+  const bound = await rows(`SELECT p.id, p.replay_id, p.replay_version_id, p.source_manifest_version_id FROM public.replay_distribution_package_versions p
+                             WHERE p.id = ANY($1::uuid[]) ORDER BY p.package_revision`, [[download, shared.package_id]]);
+  assert.ok(bound.every((x) => x.replay_id === r.replay && x.replay_version_id === r.version && x.source_manifest_version_id === bound[0].source_manifest_version_id),
+    'both packages bind the same Replay, version and source');
+  assert.equal((await windowOf(set)).package_id, download, 'the export set stays bound to its own package');
+  assert.equal(Number((await rows("SELECT count(*)::int n FROM voice_private.transient_media_artifacts WHERE user_id = $1", [A]))[0].n), artifacts,
+    'sharing produced nothing again');
+
+  step('g1 no reuse to publish');
+  assert.equal((await publish(randomUUID(), download)).outcome, 'NOT_AVAILABLE_NOW', 'a DOWNLOAD package never publishes');
+  assert.equal((await publish(randomUUID(), shared.package_id)).outcome, 'NOT_AVAILABLE_NOW', 'a SHARE package never publishes');
+  await rejected(() => begin(A, randomUUID(), download, set), ['P0001', '55000', 'P0002', '42501']);
+
+  step('g1 publish prepare');
+  const drafted = await drafts();
+  const cp = randomUUID();
+  const prepared = await prepare(cp, 'PUBLISH_TO_PUBLIC_WORLD');
+  assert.equal(prepared.outcome, 'PREPARED', 'the publish confirmation prepares its own package');
+  const pub = prepared.package_id;
+  assert.equal(await drafts(), drafted + 1, 'one Public draft, the creator\'s own (S5-02)');
+  await owner();
+  const [life] = await rows(`SELECT e.current_lifecycle FROM public.replay_public_distribution_artifacts a
+                               JOIN public.public_experiences e ON e.id = a.public_experience_id WHERE a.distribution_package_version_id = $1`, [pub]);
+  assert.equal(life.current_lifecycle, 'READY_FOR_REVIEW', 'the draft is READY through S5-02\'s own check');
+  assert.equal((await rows('SELECT 1 FROM public.replay_distribution_authorizations WHERE distribution_package_version_id = $1', [pub])).length, 0,
+    'preparing a PUBLISH package publishes nothing');
+  assert.deepEqual((await destinations(A, set)).filter((x) => x.destination_action === 'PUBLISH_TO_PUBLIC_WORLD').map((x) => [x.package_id, x.destination_state]),
+    [[pub, 'PUBLISHABLE']]);
+  assert.deepEqual([(await prepare(cp, 'PUBLISH_TO_PUBLIC_WORLD')).outcome, (await prepare(randomUUID(), 'PUBLISH_TO_PUBLIC_WORLD')).package_id],
+    ['ALREADY_PREPARED', pub], 'a retry or a fresh command: the same package');
+  assert.equal(await drafts(), drafted + 1, 'no duplicate draft');
+
+  step('g1 publish after attach');
+  const cx = randomUUID();
+  assert.equal((await publish(cx, pub)).outcome, 'VIDEO_NOT_ATTACHED', 'the publication waits for the attached video');
+  await owner();
+  assert.equal((await rows('SELECT 1 FROM public.replay_distribution_authorizations WHERE distribution_package_version_id = $1', [pub])).length, 0);
+  const v = await verifiedUpload({ user: A, publish: pub, set });
+  assert.equal((await commit(A, v.upload)).outcome, 'COMMITTED');
+  const done = await publish(cx, pub);
+  assert.deepEqual([done.outcome, done.package_id], ['PUBLISHED', pub]);
+  await owner();
+  const [z] = await rows('SELECT distribution_state, authorized_by_user_id FROM public.replay_distribution_authorizations WHERE distribution_package_version_id = $1', [pub]);
+  assert.deepEqual([z.distribution_state, z.authorized_by_user_id], ['PUBLIC_PUBLICATION_COMMITTED', A]);
+  const [{ ref }] = await rows('SELECT audience_safe_reference ref FROM public.replay_distribution_export_descriptors WHERE distribution_package_version_id = $1', [pub]);
+  const viewer = await human();
+  const [served] = await tm('SELECT * FROM public.server_resolve_public_media_v1($1, $2)', [ref, viewer]);
+  assert.equal(served?.storage_key, v.key, 'a second person is served the published video');
+  assert.equal((await publish(cx, pub)).outcome, 'ALREADY_PUBLISHED', 'a retried publish');
+  assert.equal((await publish(randomUUID(), pub)).outcome, 'ALREADY_PUBLISHED', 'a fresh publish: no second publication');
+  assert.deepEqual([(await prepare(randomUUID(), 'PUBLISH_TO_PUBLIC_WORLD')).outcome], ['ALREADY_PREPARED'], 'no duplicate publication');
+  // Saving and sharing go on after the publication, within the working copy's own deadline (D2 (a)).
+  assert.equal((await check(A, set, download)).allowed, true, 'saving after the publication');
+  assert.equal((await check(A, set, shared.package_id)).allowed, true, 'sharing after the publication');
+  assert.deepEqual(await fingerprintsOf(set), [], 'the publication deleted the fingerprints');
+
+  step('g1 unpublish');
+  // «إلغاء النشر» with every new distribution closed.
+  await gate(false);
+  assert.deepEqual(await hint(A, r.replay, r.version), [false, false, false], 'a closed gate: nothing new is offered');
+  assert.equal((await prepare(randomUUID(), 'SHARE_EXTERNALLY')).outcome, 'NOT_AVAILABLE_NOW', 'a closed gate prepares nothing, not even the standing package');
+  const cw = randomUUID();
+  const off = await unpublish(cw, pub);
+  assert.deepEqual([off.outcome, off.package_id], ['UNPUBLISHED', pub], '«إلغاء النشر» is never gated');
+  assert.deepEqual(await tm('SELECT * FROM public.server_resolve_public_media_v1($1, $2)', [ref, viewer]), [], 'the serving stops at once');
+  await owner();
+  const [m] = await rows('SELECT media_state, withdrawal_reason FROM voice_private.public_media_objects WHERE package_id = $1', [pub]);
+  assert.deepEqual([m.media_state, m.withdrawal_reason], ['WITHDRAWN', 'OWNER']);
+  const [{ due }] = await rows('SELECT due_at <= clock_timestamp() AS due FROM voice_private.public_media_erasures WHERE storage_key = $1', [v.key]);
+  assert.equal(due, true, 'the key is due now, on the database clock that owns it');
+  assert.equal((await unpublish(cw, pub)).outcome, 'ALREADY_UNPUBLISHED', 'a retried unpublish');
+  assert.equal((await unpublish(randomUUID(), pub)).outcome, 'ALREADY_UNPUBLISHED', 'a fresh unpublish');
+  assert.equal((await unpublish(randomUUID(), download)).outcome, 'NOT_AVAILABLE_NOW', 'a DOWNLOAD package has nothing to unpublish');
+  // A new publication needs a new video: this set's fingerprints are gone.
+  await gate(true);
+  const again = await prepare(randomUUID(), 'PUBLISH_TO_PUBLIC_WORLD');
+  assert.equal(again.outcome, 'PREPARED', 'the unpublished package is not reused');
+  assert.notEqual(again.package_id, pub);
+  assert.deepEqual((await destinations(A, set)).filter((x) => x.package_id === again.package_id), [], 'the same set cannot publish again');
+  // A command id names one request: reused on another package, publish and «إلغاء النشر» answer the bounded word and act on nothing.
+  assert.deepEqual(Object.values(await publish(cx, again.package_id)), ['COMMAND_CONFLICT', null], 'a publish command reused on another package');
+  assert.deepEqual(Object.values(await unpublish(cw, again.package_id)), ['COMMAND_CONFLICT', null], 'an unpublish command reused on another package');
+  await owner();
+  assert.equal((await rows('SELECT 1 FROM public.replay_distribution_authorizations WHERE distribution_package_version_id = $1', [again.package_id])).length, 0, 'nothing was published');
+  assert.equal((await rows(`SELECT 1 FROM public.replay_distribution_approvals a WHERE a.distribution_package_version_id = $1
+                               AND EXISTS (SELECT 1 FROM public.derive_replay_distribution_effective_approvals_v1($1) e WHERE e.effective_state <> 'EFFECTIVE')`, [again.package_id])).length, 0,
+    'nothing was withdrawn');
 }
 
 runVerifier('0207', async (setStage) => {

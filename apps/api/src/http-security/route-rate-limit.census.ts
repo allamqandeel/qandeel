@@ -338,6 +338,13 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'GET /replay/:replayId/versions/:versionId': 'AUTHENTICATED',
   'GET /replay/:replayId/versions/:versionId/moments': 'AUTHENTICATED',
   'GET /replay/:replayId/versions/:versionId/moments/:ordinal/analysis': 'AUTHENTICATED',
+  // S8B-07 CP2-B G-1 (the Product Owner's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 10b): the creator's video path. A
+  // bounded read and three idempotent commands (one standing package per destination and version; a retried command
+  // answers its own history), like finalize; no new class.
+  'GET /replay/:replayId/versions/:versionId/video': 'AUTHENTICATED',
+  'POST /replay/:replayId/versions/:versionId/video-packages': 'AUTHENTICATED',
+  'POST /replay/video-packages/:packageId/publish': 'AUTHENTICATED',
+  'POST /replay/video-packages/:packageId/unpublish': 'AUTHENTICATED',
 
   // S8B-07 CP1-B (INFRA-07 P-1): the Replay Media Service's routes, served by the Replay pool's own process
   // (replay-media/replay-media-service.main.ts), never by the API; its `/health` is the probe above. No new class. The

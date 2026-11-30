@@ -396,7 +396,7 @@ async function verifyCatalogue(report) {
       + (await clockMarksApplied(rows) ? voiceInternals0203().length : 0) // RE-ANCHORED by S8B-07 RB-2 / M-2 (0203's three)
       + (await callAttentionApplied(rows) ? voiceInternals0204().length : 0) // RE-ANCHORED by INTEL-LIVE-01 CP1 (0204's seven, 2026-11-25)
       + (await exportAudioApplied(rows) ? voiceInternals0206().length : 0) // RE-ANCHORED by S8B-07 CP-β.3 (0206's two, 2026-11-29)
-      + (await distributionDeliveryApplied(rows) ? voiceInternals0207().length : 0); // RE-ANCHORED by S8B-07 CP2-B (0207's fifteen, 2026-11-30)
+      + (await distributionDeliveryApplied(rows) ? voiceInternals0207().length : 0); // RE-ANCHORED by S8B-07 CP2-B (0207's seventeen after D2 (a), 2026-11-30)
     // RE-ANCHORED by S8B-07 RB-2 / S3 (migration 0202, 2026-11-24): plus the one 0202 internal (verify-migration-0202).
     // S8B-05 CP3 re-anchor (migration 0191): plus 0191's eight internals (verify-migration-0191 proves their shape).
     // S8B-05 CP4 re-anchor (migration 0192): plus 0192's one internal (verify-migration-0192 proves its shape).

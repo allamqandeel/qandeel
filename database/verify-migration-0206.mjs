@@ -315,9 +315,12 @@ async function verifyCatalogue(report) {
     const reg = await rows(`SELECT relation, coverage FROM account_erasure_private.coverage_registry
                              WHERE relation LIKE 'voice_private.transient%' OR relation LIKE 'voice_private.export%' ORDER BY 1`);
     // RE-ANCHORED by S8B-07 CP2-B (migration 0207, 2026-11-30; a declared re-anchor): 0207's export fingerprints share the
-    // prefix and go with the account row as well (verify-migration-0207 proves its four registry rows).
-    const fingerprints = await distributionDeliveryApplied(rows) ? [['voice_private.export_audio_fingerprints', 'ACCOUNT_CASCADE']] : [];
-    assert.deepEqual(reg.map((r) => [r.relation, r.coverage]), [ ...fingerprints, ['voice_private.export_audio_layouts', 'ACCOUNT_CASCADE'],
+    // prefix and go with the account row as well (verify-migration-0207 proves its five registry rows; the delivery window
+    // joined them at the Product Owner's D2 (a), 2026-11-30).
+    const delivery = await distributionDeliveryApplied(rows);
+    const fingerprints = delivery ? [['voice_private.export_audio_fingerprints', 'ACCOUNT_CASCADE']] : [];
+    const windows = delivery ? [['voice_private.export_delivery_windows', 'ACCOUNT_CASCADE']] : [];
+    assert.deepEqual(reg.map((r) => [r.relation, r.coverage]), [ ...fingerprints, ['voice_private.export_audio_layouts', 'ACCOUNT_CASCADE'], ...windows,
       ['voice_private.transient_media_artifacts', 'ACCOUNT_CASCADE'], ['voice_private.transient_media_requests', 'ACCOUNT_CASCADE']]);
     for (const name of ['transient_media_artifacts_kind_check', 'transient_media_requests_kind_check']) {
       const [{ def }] = await rows('SELECT pg_get_constraintdef(oid) def FROM pg_constraint WHERE conname = $1', [name]);
