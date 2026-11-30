@@ -6,20 +6,20 @@
     "scenario": "the frozen T-03D Session 1 (verify-migration-0072.mjs) + one quiet exchange; Readings staged as SP-native events",
     "states": "E05 MOMENT_NOT_SEALED, E06 ANALYSIS_UNAVAILABLE, E07 NOT_VIEWABLE (SOURCE_NOT_CURRENTLY_AVAILABLE), E08 ANALYSIS_NOT_CURRENTLY_AVAILABLE",
     "transaction": "ROLLED BACK: the database is left exactly as it was",
-    "capturedAt": "2026-10-19T14:52:27.144Z",
+    "capturedAt": "2026-11-30T20:47:58.868Z",
     "mappedBy": "apps/api/src/replay/replay.service.ts (ReplayService), unchanged"
   },
   "scenes": {
     "main": {
       "scene": "main",
-      "replayId": "5a314eef-bff3-4715-8e5d-6e86b762b4b5",
-      "versionId": "6d430355-bd77-4f10-8f42-7c0f3d13bab8",
+      "replayId": "7b954809-693a-439d-8367-3b2ffe181887",
+      "versionId": "54fd1e01-175e-44a0-894b-3fb70463a6c1",
       "version": {
         "outcome": "FOUND",
-        "replayId": "5a314eef-bff3-4715-8e5d-6e86b762b4b5",
-        "versionId": "6d430355-bd77-4f10-8f42-7c0f3d13bab8",
+        "replayId": "7b954809-693a-439d-8367-3b2ffe181887",
+        "versionId": "54fd1e01-175e-44a0-894b-3fb70463a6c1",
         "revision": 1,
-        "createdAt": "2026-10-19T17:52:26.940267+03:00",
+        "createdAt": "2026-11-30T22:47:58.551011+02:00",
         "isCurrent": true,
         "finalized": false,
         "coverageClass": "SELECTED_EXCERPT",
@@ -116,22 +116,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -157,22 +161,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -201,22 +209,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -232,10 +244,10 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -257,22 +269,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -288,10 +304,10 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -321,22 +337,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -352,10 +372,10 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -390,22 +410,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -431,22 +455,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -475,22 +503,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -506,10 +538,10 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -531,22 +563,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -562,10 +598,10 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -577,7 +613,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -618,22 +654,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -649,10 +689,10 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -664,7 +704,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -710,34 +750,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -763,34 +811,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -819,34 +875,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -862,17 +926,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 3,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -894,34 +958,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -937,17 +1009,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 3,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -959,7 +1031,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -1000,34 +1072,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -1043,17 +1123,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 3,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -1065,7 +1145,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -1111,34 +1191,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -1164,34 +1252,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -1220,34 +1316,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -1263,17 +1367,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 4,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -1295,34 +1399,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -1338,17 +1450,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 4,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -1360,7 +1472,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "34b708b6-650c-4ac5-8ac0-66afd26bb367",
+                    "id": "9f1c39e6-c8a7-478f-9854-abb2b670f871",
                     "statement": "قلق المتحدث من أحمد أصبح هو الموضوع الأقرب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -1382,7 +1494,7 @@
                     "subjectGroundings": []
                   },
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -1423,34 +1535,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -1466,17 +1586,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 4,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -1488,7 +1608,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "34b708b6-650c-4ac5-8ac0-66afd26bb367",
+                    "id": "9f1c39e6-c8a7-478f-9854-abb2b670f871",
                     "statement": "قلق المتحدث من أحمد أصبح هو الموضوع الأقرب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -1510,7 +1630,7 @@
                     "subjectGroundings": []
                   },
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -1556,34 +1676,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -1609,34 +1737,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -1665,34 +1801,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -1708,17 +1852,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 5,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -1740,34 +1884,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -1783,17 +1935,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 5,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -1805,7 +1957,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "34b708b6-650c-4ac5-8ac0-66afd26bb367",
+                    "id": "9f1c39e6-c8a7-478f-9854-abb2b670f871",
                     "statement": "قلق المتحدث من أحمد أصبح هو الموضوع الأقرب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -1827,7 +1979,7 @@
                     "subjectGroundings": []
                   },
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -1868,34 +2020,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -1911,17 +2071,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 5,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -1933,7 +2093,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "34b708b6-650c-4ac5-8ac0-66afd26bb367",
+                    "id": "9f1c39e6-c8a7-478f-9854-abb2b670f871",
                     "statement": "قلق المتحدث من أحمد أصبح هو الموضوع الأقرب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -1955,7 +2115,7 @@
                     "subjectGroundings": []
                   },
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -2001,34 +2161,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -2054,34 +2222,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -2110,34 +2286,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -2153,17 +2337,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 5,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -2185,34 +2369,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -2228,17 +2420,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 5,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -2250,7 +2442,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "34b708b6-650c-4ac5-8ac0-66afd26bb367",
+                    "id": "9f1c39e6-c8a7-478f-9854-abb2b670f871",
                     "statement": "قلق المتحدث من أحمد أصبح هو الموضوع الأقرب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -2272,7 +2464,7 @@
                     "subjectGroundings": []
                   },
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -2320,34 +2512,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -2363,17 +2563,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 5,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -2385,7 +2585,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "34b708b6-650c-4ac5-8ac0-66afd26bb367",
+                    "id": "9f1c39e6-c8a7-478f-9854-abb2b670f871",
                     "statement": "قلق المتحدث من أحمد أصبح هو الموضوع الأقرب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -2407,7 +2607,7 @@
                     "subjectGroundings": []
                   },
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -2455,14 +2655,14 @@
     },
     "part": {
       "scene": "part",
-      "replayId": "a14e0d22-05d7-4285-8e32-299433eebe63",
-      "versionId": "f262cd0b-738d-4d01-8549-7f879797161b",
+      "replayId": "14fa854d-c7ac-4a7d-8b79-755cc63768ba",
+      "versionId": "ff8fc535-ede3-4697-89fd-f3027721aab2",
       "version": {
         "outcome": "FOUND",
-        "replayId": "a14e0d22-05d7-4285-8e32-299433eebe63",
-        "versionId": "f262cd0b-738d-4d01-8549-7f879797161b",
+        "replayId": "14fa854d-c7ac-4a7d-8b79-755cc63768ba",
+        "versionId": "ff8fc535-ede3-4697-89fd-f3027721aab2",
         "revision": 1,
-        "createdAt": "2026-10-19T17:52:27.047338+03:00",
+        "createdAt": "2026-11-30T22:47:58.721625+02:00",
         "isCurrent": true,
         "finalized": false,
         "coverageClass": "SELECTED_EXCERPT",
@@ -2535,34 +2735,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -2588,34 +2796,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -2644,34 +2860,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -2687,17 +2911,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 4,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -2719,34 +2943,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -2762,17 +2994,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 4,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -2784,7 +3016,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "34b708b6-650c-4ac5-8ac0-66afd26bb367",
+                    "id": "9f1c39e6-c8a7-478f-9854-abb2b670f871",
                     "statement": "قلق المتحدث من أحمد أصبح هو الموضوع الأقرب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -2806,7 +3038,7 @@
                     "subjectGroundings": []
                   },
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -2847,34 +3079,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -2890,17 +3130,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 4,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -2912,7 +3152,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "34b708b6-650c-4ac5-8ac0-66afd26bb367",
+                    "id": "9f1c39e6-c8a7-478f-9854-abb2b670f871",
                     "statement": "قلق المتحدث من أحمد أصبح هو الموضوع الأقرب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -2934,7 +3174,7 @@
                     "subjectGroundings": []
                   },
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -2980,34 +3220,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -3033,34 +3281,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -3089,34 +3345,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -3132,17 +3396,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 5,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -3164,34 +3428,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -3207,17 +3479,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 5,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -3229,7 +3501,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "34b708b6-650c-4ac5-8ac0-66afd26bb367",
+                    "id": "9f1c39e6-c8a7-478f-9854-abb2b670f871",
                     "statement": "قلق المتحدث من أحمد أصبح هو الموضوع الأقرب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -3251,7 +3523,7 @@
                     "subjectGroundings": []
                   },
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -3292,34 +3564,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -3335,17 +3615,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 5,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -3357,7 +3637,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "34b708b6-650c-4ac5-8ac0-66afd26bb367",
+                    "id": "9f1c39e6-c8a7-478f-9854-abb2b670f871",
                     "statement": "قلق المتحدث من أحمد أصبح هو الموضوع الأقرب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -3379,7 +3659,7 @@
                     "subjectGroundings": []
                   },
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -3425,34 +3705,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -3478,34 +3766,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -3534,34 +3830,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -3577,17 +3881,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 5,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -3609,34 +3913,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -3652,17 +3964,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 5,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -3674,7 +3986,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "34b708b6-650c-4ac5-8ac0-66afd26bb367",
+                    "id": "9f1c39e6-c8a7-478f-9854-abb2b670f871",
                     "statement": "قلق المتحدث من أحمد أصبح هو الموضوع الأقرب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -3696,7 +4008,7 @@
                     "subjectGroundings": []
                   },
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -3744,34 +4056,42 @@
             "world": {
               "threads": [
                 {
-                  "id": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "establishedSp": 3,
-                  "groundingEmergingFocusId": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
-                  "home": {
-                    "x": "719128",
-                    "y": "1344956"
-                  },
-                  "state": "ESTABLISHED_ACTIVE"
-                },
-                {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_DORMANT"
+                  "state": "ESTABLISHED_DORMANT",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
+                },
+                {
+                  "id": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "establishedSp": 3,
+                  "groundingEmergingFocusId": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
+                  "home": {
+                    "x": "619426",
+                    "y": "-88937"
+                  },
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "أحمد",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355"
+                  "threadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4"
                 },
                 "atSp": 3
               }
@@ -3787,17 +4107,17 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   },
                   {
-                    "id": "e50888e3-3eae-43db-aa29-a9ede6e9014d",
+                    "id": "d49c8f7f-b0e7-4cf3-ac83-445c97942341",
                     "startedSp": 3,
                     "lastAttentionSp": 5,
-                    "promotedThreadId": "2a7079f0-77be-5c6b-92d5-ec421ea01355",
+                    "promotedThreadId": "def3e01b-3b55-5773-a4dd-b7c5d29582a4",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -3809,7 +4129,7 @@
               "value": {
                 "readings": [
                   {
-                    "id": "34b708b6-650c-4ac5-8ac0-66afd26bb367",
+                    "id": "9f1c39e6-c8a7-478f-9854-abb2b670f871",
                     "statement": "قلق المتحدث من أحمد أصبح هو الموضوع الأقرب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -3831,7 +4151,7 @@
                     "subjectGroundings": []
                   },
                   {
-                    "id": "e1123096-376e-4620-95fc-852a78f6e0ce",
+                    "id": "e8e7b576-5561-4970-8176-2d209e2c400f",
                     "statement": "تعامل المدير تغيّر منذ وقت قريب.",
                     "type": "CAUSAL",
                     "domain": "GENERAL",
@@ -3879,14 +4199,14 @@
     },
     "notViewable": {
       "scene": "notViewable",
-      "replayId": "2188aa42-e48b-4420-8c19-c30cca038a91",
-      "versionId": "3098e360-5dda-4f42-8656-e60d4d1d641b",
+      "replayId": "ecbff15a-3266-4a92-8dbc-fb1cd10f69d9",
+      "versionId": "c9d09990-04fa-4f61-8155-e10af5a74d36",
       "version": {
         "outcome": "FOUND",
-        "replayId": "2188aa42-e48b-4420-8c19-c30cca038a91",
-        "versionId": "3098e360-5dda-4f42-8656-e60d4d1d641b",
+        "replayId": "ecbff15a-3266-4a92-8dbc-fb1cd10f69d9",
+        "versionId": "c9d09990-04fa-4f61-8155-e10af5a74d36",
         "revision": 1,
-        "createdAt": "2026-10-19T17:52:27.09766+03:00",
+        "createdAt": "2026-11-30T22:47:58.78572+02:00",
         "isCurrent": true,
         "finalized": true,
         "coverageClass": "SELECTED_EXCERPT",
@@ -3981,14 +4301,14 @@
     },
     "analysisMoved": {
       "scene": "analysisMoved",
-      "replayId": "5a314eef-bff3-4715-8e5d-6e86b762b4b5",
-      "versionId": "6d430355-bd77-4f10-8f42-7c0f3d13bab8",
+      "replayId": "7b954809-693a-439d-8367-3b2ffe181887",
+      "versionId": "54fd1e01-175e-44a0-894b-3fb70463a6c1",
       "version": {
         "outcome": "FOUND",
-        "replayId": "5a314eef-bff3-4715-8e5d-6e86b762b4b5",
-        "versionId": "6d430355-bd77-4f10-8f42-7c0f3d13bab8",
+        "replayId": "7b954809-693a-439d-8367-3b2ffe181887",
+        "versionId": "54fd1e01-175e-44a0-894b-3fb70463a6c1",
         "revision": 1,
-        "createdAt": "2026-10-19T17:52:26.940267+03:00",
+        "createdAt": "2026-11-30T22:47:58.551011+02:00",
         "isCurrent": true,
         "finalized": false,
         "coverageClass": "SELECTED_EXCERPT",
@@ -4085,22 +4405,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -4126,22 +4450,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -4170,22 +4498,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -4201,10 +4533,10 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -4226,22 +4558,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -4257,10 +4593,10 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
@@ -4290,22 +4626,26 @@
             "world": {
               "threads": [
                 {
-                  "id": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                  "id": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
                   "establishedSp": 1,
-                  "groundingEmergingFocusId": "6fce56e2-56d3-4982-a481-7851749da716",
+                  "groundingEmergingFocusId": "015b3b72-7432-416a-89b4-6eac10b83673",
                   "home": {
-                    "x": "-220740",
-                    "y": "500000"
+                    "x": "-340861",
+                    "y": "789302"
                   },
-                  "state": "ESTABLISHED_ACTIVE"
+                  "state": "ESTABLISHED_ACTIVE",
+                  "name": {
+                    "text": "المدير",
+                    "source": "GROUNDING_WORDING"
+                  }
                 }
               ],
               "liveFocus": {
                 "value": {
                   "kind": "THREAD",
-                  "threadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3"
+                  "threadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c"
                 },
                 "atSp": 1
               }
@@ -4321,10 +4661,10 @@
               "value": {
                 "emergingFocuses": [
                   {
-                    "id": "6fce56e2-56d3-4982-a481-7851749da716",
+                    "id": "015b3b72-7432-416a-89b4-6eac10b83673",
                     "startedSp": 1,
                     "lastAttentionSp": 1,
-                    "promotedThreadId": "42cc2e94-401d-5d4b-a7dc-1bef71aa7cb3",
+                    "promotedThreadId": "62bfc720-46ae-56e2-8bd2-9ac42079f18c",
                     "state": "EMERGING_PREGEOGRAPHIC"
                   }
                 ],
