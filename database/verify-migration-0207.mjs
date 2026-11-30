@@ -241,8 +241,9 @@ async function packageOf(r, { destination = 'DOWNLOAD', authorized = destination
     [id, r.version, destination, DIGEST('f'), `rdx1_${randomBytes(16).toString('hex')}`]);
     if (destination === 'PUBLISH_TO_PUBLIC_WORLD') {
       await q(`INSERT INTO public.replay_public_distribution_artifacts (package_item_id, public_manifest_version_id, public_experience_id,
+                 public_body_form, public_source_class,
                  distribution_package_version_id, destination_action, replay_version_id, audience_safe_reference, created_at)
-               SELECT gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), p.id, p.destination_action, p.replay_version_id,
+               SELECT gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'RESERVED', 'REPLAY_ARTIFACT', p.id, p.destination_action, p.replay_version_id,
                       p.audience_safe_reference, clock_timestamp()
                  FROM public.replay_distribution_package_versions p WHERE p.id = $1`, [id]);
     }
