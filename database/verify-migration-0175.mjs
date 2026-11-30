@@ -749,6 +749,12 @@ const CLASSIFICATION = Object.freeze({
   'replay_private.read_my_replay_v1': EXCLUDES,
   'replay_private.read_my_replay_version_v1': EXCLUDES,
   'replay_private.revise_my_replay_draft_v1': EXCLUDES,
+  // RE-ANCHORED by S8B-07 CP2-B G-1 / 0207 §10b: the creator's own video path reaches a body only through I-06C's frozen
+  // primitives over the creator's MY_WORLD version (a Shared Replay is refused, 0105 REPLAY_DISTRIBUTION_CONTRADICTORY_STATE),
+  // and answers a hint, an outcome and ids only, never a body. «إلغاء النشر» reaches none.
+  'replay_private.read_my_replay_video_availability_v1': EXCLUDES,
+  'replay_private.prepare_my_replay_video_package_v1': EXCLUDES,
+  'replay_private.publish_my_replay_video_v1': EXCLUDES,
 });
 const PUBLIC_WRAPPER_OF = (name) => `public.${name.split('.')[1]}`;
 

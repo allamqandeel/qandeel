@@ -170,6 +170,10 @@ function ReadyComposite({ controller, version, moments, ordinal, language, inset
   // The moment shown is the one the store is AT — so the text, the Map and the sentences can never name two moments.
   const moment = request === null ? null : moments.find((candidate) => candidate.tc === request.tc) ?? null;
   const viewable = version.viewing.state === 'VIEWABLE';
+  // CP2-B (PO, "UI FIXES FROM HONOR VIDEO PROOF", 2026-11-30): a Replay whose EVERY moment is read by its own sound, with
+  // no text and nothing left out before it, reads a speaker's card and at most one pause frame — its fixed room is that,
+  // not a three-line message's. Decided once for the version, so the room is still ONE height for all its moments (F-4).
+  const spoken = viewable && moments.every((each) => each.text === null && each.originalMedium === 'ORIGINAL_AUDIO' && each.omittedBefore === 0);
 
   useEffect(() => {
     if (moment !== null && request !== null && viewable) controller.ensureAnalysis(moment.ordinal, request.depth);
@@ -215,7 +219,7 @@ function ReadyComposite({ controller, version, moments, ordinal, language, inset
         chrome={(composition) => (
           <Band bottomInset={composition.bottomInset}>
             {moment === null ? <Refusal language={language} text={replayEntryCopy(language).notAvailable} testID="qandeel-replay-not-available" /> : (
-              <MomentPanel controller={controller} store={store} version={version} moment={moment} count={moments.length} language={language}
+              <MomentPanel controller={controller} store={store} version={version} moment={moment} count={moments.length} language={language} spoken={spoken}
                 controls={controls} room={bandCap === null ? null : bandCap - bandPadding(composition.bottomInset)}
                 analysis={analysis} drawn={context !== null && context.ok} refusedByAdapter={disclosed !== null && disclosed.status === 'REFUSED'} />
             )}
@@ -226,10 +230,11 @@ function ReadyComposite({ controller, version, moments, ordinal, language, inset
   );
 }
 
-function MomentPanel({ controller, store, version, moment, count, language, controls, room, analysis, drawn, refusedByAdapter }: {
+function MomentPanel({ controller, store, version, moment, count, language, spoken, controls, room, analysis, drawn, refusedByAdapter }: {
   readonly controller: ReplayCompositeController; readonly store: CanonicalStore; readonly version: ReplayHistoryVersion;
   readonly moment: ReplayHistoryMoment; readonly count: number; readonly language: ChromeLanguage; readonly controls: ReplayMomentControls | null;
   readonly room: number | null; readonly analysis: ReplayAnalysisState | null; readonly drawn: boolean; readonly refusedByAdapter: boolean;
+  readonly spoken: boolean;
 }) {
   const palette = usePalette();
   const words = replayCompositeCopy(language);
@@ -264,7 +269,7 @@ function MomentPanel({ controller, store, version, moment, count, language, cont
   // The reading's room is what the band can hold under the controls (T-11's cap), and never more than its fixed room
   // (CP2-A.1 correction round, F-4): the band — and the world's frame above it — keeps one height while the Replay plays.
   const bound = room === null || held === null ? null : Math.floor(room - held - CONTROLS_GAP) - 1;
-  const fixed = readingRoom(fontScale);
+  const fixed = readingRoom(fontScale, spoken);
   const readingHeight = bound !== null && bound >= MIN_READING ? Math.min(fixed, bound) : fixed;
   return (
     <View testID="qandeel-replay-moment" accessibilityLanguage={language} style={{ rowGap: CONTROLS_GAP }}>
@@ -455,10 +460,17 @@ const MIN_READING = 44;
 /** CP2-A.1 correction round (F-4): the reading's fixed room holds a message card of this many body lines. */
 const READING_BODY_LINES = 3;
 const CARD_PADDING = 12;
+/** A pause frame's own chrome around its one line: two 1-point rules and 6 points of padding above and below. */
+const FRAME_CHROME = 14;
 
-/** The fixed room of the moment's reading: one message card (its speaker line and three body lines) at this text size. */
-export function readingRoom(fontScale: number): number {
+/**
+ * The fixed room of the moment's reading: one message card (its speaker line and three body lines) at this text size — or,
+ * for a Replay read only by its own sound (`spoken`), one speaker's card and one pause frame (S8B-07 CP1-B's frame: two
+ * dashed rules, 6 above and below, one supporting line) under it. Anything longer scrolls inside the room, as before.
+ */
+export function readingRoom(fontScale: number, spoken = false): number {
   const scale = Number.isFinite(fontScale) && fontScale > 0 ? fontScale : 1;
+  if (spoken) return Math.ceil(2 * CARD_PADDING + MOMENT_GAP + FRAME_CHROME + (typeStyle('metadata').lineHeight + typeStyle('supporting').lineHeight) * scale);
   return Math.ceil(2 * CARD_PADDING + 4 + (typeStyle('metadata').lineHeight + READING_BODY_LINES * typeStyle('body').lineHeight) * scale);
 }
 

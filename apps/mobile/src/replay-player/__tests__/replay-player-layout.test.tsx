@@ -36,6 +36,7 @@ import { replayScene, replayWireClient } from '../../replay-composite/__fixtures
 import { replayEntryCopy } from '../../replay-entry';
 import { ReplayPlayer, createReplayPlayerController, type ReplayPlayerScheduler } from '..';
 import { readingRoom } from '../../replay-composite/ReplayMomentComposite';
+import { REPLAY_RENDER_CONTRACT_V2 } from '../../replay-composite/projection-adapter';
 import { REPLAY_TIMELINE_INSET } from '../ReplayTimelineBar';
 import { PLAYER_IDS, PLAYER_WIRE, capturedHandoff, capturedIds, playerClients, playerServer, type PlayerAnswer } from '../__fixtures__/player-wire';
 
@@ -71,10 +72,23 @@ const changedMoments = (change: (moment: WireMoment, index: number) => WireMomen
 };
 const longMoments = changedMoments((moment, index) => (index === 0 ? { ...moment, text: LONG } : moment));
 
-async function mount(language: 'ar' | 'en', options: { width?: number; height?: number; fontScale?: number; long?: boolean; omitBefore?: number } = {}) {
+/** CP2-B: the captured version as a V2 one (as the server answers it, S8B-07 CP1-B F-1), with the moments `audio` picks
+ * read by their own sound — an original-audio moment carries no text (0183 R-1). */
+const spokenVersion = (audio: (index: number) => boolean) => (request: { method: string; path: string }): PlayerAnswer | undefined => {
+  if (request.method === 'GET' && request.path.endsWith(`/versions/${PLAYER_IDS.v1}`)) {
+    const body = PLAYER_WIRE.scenes.preview.version as { renderContract: Record<string, unknown> };
+    return { status: 200, body: { ...body, renderContract: { ...body.renderContract, schema: REPLAY_RENDER_CONTRACT_V2.schema,
+      sourceMediumClass: REPLAY_RENDER_CONTRACT_V2.sourceMediumClass, policies: { ...REPLAY_RENDER_CONTRACT_V2.policies } } } };
+  }
+  return changedMoments((moment, index) => (audio(index) ? { ...moment, originalMedium: 'ORIGINAL_AUDIO', text: null } as unknown as WireMoment : moment))(request);
+};
+
+async function mount(language: 'ar' | 'en', options: { width?: number; height?: number; fontScale?: number; long?: boolean; omitBefore?: number;
+  audio?: (index: number) => boolean; } = {}) {
   Object.assign(windowSize, { width: options.width ?? 390, height: options.height ?? 844, fontScale: options.fontScale ?? 1 });
   const omitted = options.omitBefore;
-  const server = playerServer(options.long === true ? { intercept: longMoments }
+  const server = playerServer(options.audio !== undefined ? { intercept: spokenVersion(options.audio) }
+    : options.long === true ? { intercept: longMoments }
     : omitted !== undefined ? { intercept: changedMoments((moment, index) => (index === omitted - 1 ? { ...moment, omittedBefore: 2 } : moment)) } : {});
   const scheduler: ReplayPlayerScheduler = { set: () => 0, clear: () => undefined };
   const player = createReplayPlayerController({
@@ -245,6 +259,27 @@ describe('S7-04 review — the controls stay in place while a long message scrol
     expect(typeof rooms[0]).toBe('number');
     expect(new Set(controls).size).toBe(1);
     expect(style(view.getByTestId('qandeel-replay-moment-reading')).minHeight).toBeUndefined();
+  });
+
+  it.each([1, 2] as const)('CP2-B (PO UI fixes, 2026-11-30), text × %d: a Replay read only by its own sound holds a speaker card and one pause frame — ONE room for every moment; one text moment keeps the message room', async (fontScale) => {
+    const rooms = async (audio: (index: number) => boolean) => {
+      const { view, player } = await mount('ar', { fontScale, audio });
+      await settle(view, 70);
+      const seen: unknown[] = [];
+      for (const ordinal of [1, 2, 3, 4, 5, 6, 1]) {
+        await go(player, ordinal);
+        seen.push(style(view.getByTestId('qandeel-replay-moment-reading')).height);
+      }
+      await cleanup();
+      return seen;
+    };
+    const audio = await rooms(() => true);
+    expect(new Set(audio)).toEqual(new Set([readingRoom(fontScale, true)]));
+    expect(readingRoom(fontScale, true)).toBeLessThan(readingRoom(fontScale));
+    expect(readingRoom(fontScale, true)).toBeGreaterThanOrEqual(44);
+    // A Replay with any moment of text keeps the three-line message room, for every moment (F-4 unchanged).
+    const mixed = await rooms((index) => index !== 0);
+    expect(new Set(mixed)).toEqual(new Set([readingRoom(fontScale)]));
   });
 
   it('controls that alone need nearly the whole band keep the reading at its fixed room, and the band’s own scroller reaches all of it', async () => {

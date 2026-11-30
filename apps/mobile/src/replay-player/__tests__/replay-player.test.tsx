@@ -354,6 +354,27 @@ describe('S8B-07 CP2-B G-1 — «إنشاء فيديو» in the player bar', () 
     expect(text(view, 'qandeel-replay-video-notice')).toBe(replayDistributionCopy('ar').unavailable);
   });
 
+  it.each(['ar', 'en'] as const)('%s: the lifecycle sentence follows the acts (under them when the row wraps, at the far side), and the way back is level with the acts (PO UI fixes, 2026-11-30)', async (language) => {
+    const offered = videoEntry({ create: true, share: false, publish: false });
+    const { view } = await mount(language, ['finalize'], {}, offered.video);
+    await press(view, 'qandeel-replay-player-finalize');
+    await flush();
+    const seen: string[] = [];
+    const walk = (node: unknown): void => {
+      if (node === null || typeof node !== 'object') return;
+      if (Array.isArray(node)) { node.forEach(walk); return; }
+      const { props, children } = node as { props?: { testID?: string }; children?: unknown };
+      const id = props?.testID;
+      if (id !== undefined && ['qandeel-replay-player-reopen', REPLAY_VIDEO_CREATE_TEST_ID, 'qandeel-replay-player-sentence'].includes(id) && !seen.includes(id)) seen.push(id);
+      walk(children);
+    };
+    walk(view.toJSON());
+    expect(seen).toEqual(['qandeel-replay-player-reopen', REPLAY_VIDEO_CREATE_TEST_ID, 'qandeel-replay-player-sentence']);
+    expect(flat(view.getByTestId('qandeel-replay-player-sentence').props.style).textAlign).toBe(language === 'ar' ? 'left' : 'right');
+    const row = view.getByTestId('qandeel-replay-player-bar').children[0] as unknown as { props: { style: unknown } };
+    expect(flat(row.props.style).alignItems).toBe('flex-start');
+  });
+
   it('a closed gate (the server says no video now) offers nothing for the finalized version', async () => {
     const closed = videoEntry({ create: false, share: false, publish: false });
     const second = await mount('ar', ['finalize'], {}, closed.video);

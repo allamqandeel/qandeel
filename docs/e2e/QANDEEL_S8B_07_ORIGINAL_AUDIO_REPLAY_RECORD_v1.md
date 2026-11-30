@@ -4634,3 +4634,52 @@ as intended. It is proven on the phone in the session.
 
 **Still open:** the device proof root and its dry run, then the one HONOR session (AC-24, H-1 – H-12, VIS-02 V-b – V-d),
 the focused iOS simulator proof, G-2, and physical iPhone (NOT TESTED). CP2-B stays **NOT MERGED — NOT CLOSED**.
+
+### 23.15 UI fixes from the HONOR video proof (Product Owner, "CP2-B — UI FIXES FROM HONOR VIDEO PROOF", 2026-11-30; NOT MERGED)
+
+The PO reviewed a screenshot of the proof build's Replay screen on HONOR and asked for three small fixes, with no wider
+redesign and no change to the player's behavior.
+
+**1. The empty space under the player.** The screenshot showed a Replay of the user's own voice message (Replay R).
+- **Cause:** the reading under the timeline keeps a FIXED room (CP2-A.1 correction round, F-4), sized for a message card
+  of three body lines: 124 pt at text size 1. An original-audio moment has no text (0183 R-1, CP1-B F-1), so only the
+  speaker's card (42 pt) was drawn and about 82 pt stayed empty under it.
+- **Fix (`ReplayMomentComposite.tsx`):** when EVERY moment of the version is read by its own sound — no text, nothing
+  left out before it, and the version viewable — the fixed room is one speaker's card plus one pause frame (CP1-B's
+  RA-04 / RA-05 frame: two rules, 12 pt of padding, one supporting line). That is 88 pt at text size 1.
+  - The room is decided once per version, so it is still ONE height for all of the version's moments. F-4 holds.
+  - A Replay with any text moment keeps the three-line room, so the CP2-A.1 layout is unchanged there.
+  - Anything longer still scrolls inside the room, as before; nothing is removed or clipped away.
+  - The world's frame gains the difference (36 pt at text size 1).
+- **Tests:** `replay-player-layout.test.tsx`, text × 1 and × 2. An all-audio V2 version holds `readingRoom(scale, true)`
+  for every moment. The same version with one text moment holds `readingRoom(scale)` for every moment.
+
+**2. The debug line `v=OFFERED - n=-- d=--`.** It was never Product code: the HONOR proof root (outside the repository)
+drew it into the player's status line. It is removed from the screen.
+- The state now goes only to the evidence server, as phases and words (never a path, a token or any content).
+- The device dry run reads the state from that evidence file, not from the screen.
+- The R-H10 proof scene keeps its one proof-only control (+61 min), on that proof scene only.
+
+**3. "Private copy saved" in the bar (`ReplayPlayer.tsx`).**
+- **Before:** the lifecycle sentence came before the acts. With «تعديل إعادة العرض» and «إنشاء فيديو» both shown, the
+  row wrapped and the sentence sat ABOVE the acts, against the system status bar.
+- **Now:** the sentence follows the acts. When the row wraps, it settles UNDER them at the far side, aligned to that
+  edge. The way back is aligned with the top of the acts' row while the bar carries acts or a sentence; the title-only
+  bar is unchanged.
+- **Test:** `replay-player.test.tsx`, Arabic and English. It checks the order (acts, then sentence), the far-side
+  alignment, and the row's alignment.
+- *Declared:* a screen reader now reaches the acts before the sentence. The sentence keeps its polite live region.
+- *Declared:* where the sentence fits beside the acts (one act, a short sentence), it now stands after them at the far
+  side instead of before them. Nothing is removed and every act keeps its 44 pt target.
+
+**Proven fail-without-fix:** the room and bar assertions were checked by reverting each fix in place. The four new tests
+fail without them and pass with them.
+
+**Verification (local):**
+- `tsc` clean and `eslint` clean on the changed files.
+- `jest` over `replay-player`, `replay-composite`, `integration`, `original-audio`, `replay-video`, `replay-cosmos` and
+  `replay-distribution`: 81 / 81 suites, 847 / 847 tests.
+- Static contracts: `s7-03` 62 / 62, `s7-04` 66 / 66, `cp2a1` 8 / 8, `cp2a2` 15 / 15 and `cp1b-mobile-playback` 11 / 11.
+  Neither changed file is sha-pinned.
+
+The updated HONOR screenshot is for the PO's review. The video UI is not accepted until the PO reviews it.
