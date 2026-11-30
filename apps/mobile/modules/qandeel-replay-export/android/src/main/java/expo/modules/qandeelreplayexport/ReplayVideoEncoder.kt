@@ -383,7 +383,7 @@ class ReplayVideoEncoder(
       // CP2-B (P-3): the privacy sanitization, in place, before the file can be committed; a refusal keeps no file.
       if (chunks >= 0) {
         try { sanitized = ExportSanitizer.apply(ready) } catch (e: Exception) {
-          error = "sanitize " + ((e as? ExportSanitizer.Refused)?.refusal ?: "IO"); ready.delete(); chunks = -1
+          error = "sanitize " + ((e as? ExportSanitizer.Refused)?.let { if (it.at.isEmpty()) it.refusal else "${it.refusal} ${it.at}" } ?: "IO"); ready.delete(); chunks = -1
         }
       }
     } else partial.delete()

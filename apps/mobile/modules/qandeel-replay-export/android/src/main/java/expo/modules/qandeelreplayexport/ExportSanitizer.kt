@@ -19,7 +19,8 @@ object ExportSanitizer {
   /** The movie header is read whole into memory: never more than this (CP2-B annex A). */
   const val MOOV_MAX_BYTES = 16 * 1024 * 1024
 
-  class Refused(val refusal: String) : Exception("SANITIZATION_$refusal")
+  /** `at`: the parent and box types of an UNKNOWN_BOX (structure names only, never content). */
+  class Refused(val refusal: String, val at: String = "") : Exception("SANITIZATION_$refusal")
 
   /** What the rewrite did: sizes and counts only. */
   data class Report(val moovBytes: Int, val freedBoxes: Int, val zeroedFreeBytes: Long, val millis: Long)
@@ -94,6 +95,7 @@ object ExportSanitizer {
     if (to - from > MOOV_MAX_BYTES) throw Refused("MOOV_TOO_LARGE")
     val moov = read(b, from, to).singleOrNull()?.takeIf { it.type == "moov" } ?: throw Refused("STRUCTURE")
     var freed = 0
+    val unknown = mutableListOf<String>()
     fun visit(box: Box, parent: Box?) {
       if (parent != null) {
         val allowed = ALLOWED[parent.type]
@@ -104,7 +106,8 @@ object ExportSanitizer {
             freed++
             return
           }
-          throw Refused("UNKNOWN_BOX")
+          unknown.add("${parent.type}/${box.type}")
+          return
         }
       }
       if (box.type == "mvhd" || box.type == "tkhd" || box.type == "mdhd") zeroTimes(b, box)
@@ -122,6 +125,8 @@ object ExportSanitizer {
       box.children?.forEach { visit(it, box) }
     }
     visit(moov, null)
+    // Every unknown box is named at once (types only), then the file is refused.
+    if (unknown.isNotEmpty()) throw Refused("UNKNOWN_BOX", unknown.joinToString(","))
     return freed
   }
 

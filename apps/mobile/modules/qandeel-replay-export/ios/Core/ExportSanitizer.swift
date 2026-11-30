@@ -14,7 +14,8 @@ enum ExportSanitizer {
   /// The movie header is read whole into memory: never more than this (CP2-B annex A).
   static let moovMaxBytes = 16 * 1024 * 1024
 
-  struct Refused: Error, Equatable { let refusal: String }
+  /// `at`: the parent and box types of an UNKNOWN_BOX (structure names only, never content).
+  struct Refused: Error, Equatable { let refusal: String; var at: String = "" }
   /// What the rewrite did: sizes and counts only.
   struct Report: Equatable { let moovBytes: Int; let freedBoxes: Int; let zeroedFreeBytes: Int; let millis: Int }
 
@@ -94,6 +95,7 @@ enum ExportSanitizer {
     let boxes = try read(b, from, to)
     guard boxes.count == 1, let moov = boxes.first, moov.type == "moov" else { throw Refused(refusal: "STRUCTURE") }
     var freed = 0
+    var unknown: [String] = []
     func visit(_ box: Box, _ parent: Box?) throws {
       if let parent = parent, let ok = allowed[parent.type], !ok.contains(box.type) {
         if removed.contains(box.type) || removableUnder.contains(parent.type) {
@@ -102,7 +104,8 @@ enum ExportSanitizer {
           freed += 1
           return
         }
-        throw Refused(refusal: "UNKNOWN_BOX")
+        unknown.append("\(parent.type)/\(box.type)")
+        return
       }
       if box.type == "mvhd" || box.type == "tkhd" || box.type == "mdhd" { try zeroTimes(&b, box) }
       if box.type == "mdhd" {
@@ -119,6 +122,8 @@ enum ExportSanitizer {
       for c in box.children ?? [] { try visit(c, box) }
     }
     try visit(moov, nil)
+    // Every unknown box is named at once (types only), then the file is refused.
+    if !unknown.isEmpty { throw Refused(refusal: "UNKNOWN_BOX", at: unknown.joined(separator: ",")) }
     return freed
   }
 

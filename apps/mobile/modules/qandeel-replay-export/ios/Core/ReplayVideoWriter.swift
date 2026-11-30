@@ -593,7 +593,7 @@ final class ReplayVideoWriter {
       // CP2-B (P-3): the privacy sanitization, in place, before the file can be committed; a refusal keeps no file.
       if chunks >= 0 {
         do { sanitized = try ExportSanitizer.apply(ready) } catch let failure {
-          lock.lock(); self.error = "sanitize " + ((failure as? ExportSanitizer.Refused)?.refusal ?? "IO"); lock.unlock()
+          lock.lock(); self.error = "sanitize " + ((failure as? ExportSanitizer.Refused).map { $0.at.isEmpty ? $0.refusal : "\($0.refusal) \($0.at)" } ?? "IO"); lock.unlock()
           try? FileManager.default.removeItem(at: ready); chunks = -1
         }
       }
