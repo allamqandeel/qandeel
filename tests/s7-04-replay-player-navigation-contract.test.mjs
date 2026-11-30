@@ -62,9 +62,12 @@ const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 // approved 0206 export audio is the fourth, named by its whole file name. Still not a pattern.
 // RE-ANCHORED by S8B-07 CP2-B (the PO's "FINAL EXECUTION AUTHORIZATION", 2026-11-30; 0207 verified free): the approved 0207
 // delivery of the video is the fifth, named by its whole file name. Still not a pattern.
+// RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208 verified
+// free): the approved 0208 distribution made true is the sixth, named by its whole file name. Still not a pattern.
 const APPROVED_LATER_REPLAY_MIGRATIONS = Object.freeze(['0195_s8b_07_replay_original_audio_source_truth_v1.sql',
   '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
-  '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql']);
+  '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql',
+  '0208_s8b_07_replay_dist_01_v1.sql']);
 
 const PLAYER = 'apps/mobile/src/replay-player';
 const CLIENT = 'apps/mobile/src/runtime-entry/replay-lifecycle-api.ts';
@@ -99,11 +102,15 @@ const G1_DECODE = [
 const FROZEN = [
   // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
   // re-anchor): the creator's own video path: four routes (the hint, prepare, publish, unpublish) on the user's JWT, additive only; every existing read, decoder and route is unchanged. Previous pin: f7fb49fd.
-  ['apps/api/src/replay/replay.controller.ts', '876cc5df5a87c2376e20c56881c51f80baa606d34f53f8e661a1529e4cc7f5fa'],
+  // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
+  // declared re-anchor): its route comment names the v2 hint's publish state; no code changed. Previous pin: 876cc5df.
+  ['apps/api/src/replay/replay.controller.ts', 'ac7c8c1f48285ce48f244af22145aae35ca2656b571e2ac874bbbd248425217c'],
   ['apps/api/src/replay/replay.module.ts', '76d7012b0a76cfea0bad39d264e1d011a3b4c0089231538b31f50381a6e0e985'],
   // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
   // re-anchor): the four public INVOKER wrappers called by name through the Data API, additive only; every existing read, decoder and route is unchanged. Previous pin: 5921784c.
-  ['apps/api/src/replay/replay.repository.ts', '9d260016625d3ced85390b92aee31be0200312eee2a754ef2a0a6ef9ef15673d'],
+  // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
+  // declared re-anchor): the moment read and the hint call their v2 wrappers (M-3, M-2c) and the rename retries 55P03 at most three times; nothing else changed. Previous pin: 9d260016.
+  ['apps/api/src/replay/replay.repository.ts', 'b14851bc9b5c5c3ef45a4df914897b7b7c14b9d407c9b77a1b90c9ac558f0810'],
   // S7-04 RE-ANCHOR (2026-10-20, Product Owner decision G-1): the conversation list's summary decoder reads 0169's
   // EXISTS answer `false` beside a null version as "no version yet" and leaves it as the wire's null; a contradiction
   // stays refused. Nothing else in the service changed; 0169 and the wire are unchanged.
@@ -118,13 +125,17 @@ const FROZEN = [
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): a Replay moment is V1 again (PR #402 CI): its Threads leave without the V2 name / origin, and a Reading leaves without `evidenceChange` (a Reading carrying one, or no statement, is refused whole); the F-2 narrowing line, G-1 and the version decoders are unchanged. Previous pin: c473807a.
   // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
   // re-anchor): the four G-1 answers decoded exactly (bounded words, no service role), additive only; every existing read, decoder and route is unchanged. Previous pin: fd6f2f85.
-  ['apps/api/src/replay/replay.service.ts', '5dc774a6f8b566461d99bcbd0a38cd7985446d623d4c3a71f1e000047f3405c8'],
+  // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
+  // declared re-anchor): the moment answer carries each World Thread's historical name ({text, source}, decoded exactly, one per Thread or the moment is refused whole) and the hint v2's publish state is decoded strictly; every other read, decoder and route is unchanged. Previous pin: 5dc774a6.
+  ['apps/api/src/replay/replay.service.ts', 'fe23127c0ba32625415ebccf75c554524c0d44d35e3ee7dc05386c60a8b81240'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D1, F-2 Option B: the Replay Reading's scope is typed as its class alone).
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay World rung keeps V1 Threads (no name / origin) and a Replay Reading omits `evidenceChange`; the scope is still typed as its class alone. Previous pin: 165fc747.
   // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
   // re-anchor): the four G-1 answer types, additive only; every existing read, decoder and route is unchanged. Previous pin: c5854aa5.
-  ['apps/api/src/replay/replay.types.ts', 'b6a16a465c16f89015ceb50bc731184fd41be03442e48371a6314f500337d5df'],
+  // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
+  // declared re-anchor): the historical name and the v2 hint's types (bounded words), additive only. Previous pin: b6a16a46.
+  ['apps/api/src/replay/replay.types.ts', '94e9240f069175a71bf9454c587dbadfb58064e95dff033051bc3bb2dda9f911'],
   ['database/migrations/0169_replay_personal_secure_integration_erasure_v1.sql', '319435d8514b8d4621667d75dbd62efb645ed4beb38e769fcc479066eb52fa2d'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D2: the English of every S7-02 row and of the count APPROVED word for word; no Arabic changed).
   ['apps/mobile/src/replay-entry/copy.ts', 'e3afc223476941ce0e7d060947a3138da2a2eefee1d0ebfb31b7773f88d6aeaa'],
@@ -149,7 +160,9 @@ const FROZEN = [
   // every frozen field and the depth law are unchanged. Previous pins: replay-history-api f8996117, wire 7bc8f628.
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay history decoder states a Reading's `evidenceChange` honestly as null (the frozen Replay wire carries none, and no key is accepted); the moments and scope decoders are unchanged. Previous pin: 06c0ae49.
-  ['apps/mobile/src/runtime-entry/replay-history-api.ts', 'cb36df37cd2c1c0d026832c2d04c228369ca9f9c87448838aab3a3bff8262ab8'],
+  // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
+  // declared re-anchor): the moment decoder carries the historical name to the Replay COSMOS (which already drew `name.text`); the routes are unchanged. Previous pin: cb36df37.
+  ['apps/mobile/src/runtime-entry/replay-history-api.ts', '71a89e863de92932c0d03c6005376165b214506074edcfcc24631ec440486bc7'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   ['apps/mobile/src/projection/historical-projection-wire.ts', 'f25513003b8caa515594614bfa1ea44d575e7a8e88ae0f8d19d1915b3932d266'],
@@ -560,7 +573,8 @@ test('S8B-07 CP1-A: the S-1 re-anchor admits exactly the approved 0195, and the 
   const w = shipped();
   assert.deepEqual([...APPROVED_LATER_REPLAY_MIGRATIONS], ['0195_s8b_07_replay_original_audio_source_truth_v1.sql',
     '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
-  '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql']);
+  '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql',
+  '0208_s8b_07_replay_dist_01_v1.sql']);
   for (const name of APPROVED_LATER_REPLAY_MIGRATIONS) assert.ok(w.migrations.includes(name), name + ' is in the repository');
   assert.deepEqual(DETECTORS.apiViolations(w), [], 'the approved 0195 is admitted');
   const later = w.migrations.filter((name) => name.slice(0, 4) > '0169' && /replay/iu.test(name));

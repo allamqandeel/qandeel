@@ -484,7 +484,19 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   const attention = read(`database/migrations/${ATTENTION_MIGRATION}`);
   assert.doesNotMatch(attention, /(?:CREATE|ALTER|DROP)s+TABLEs+public.conversation_thread|(?:INSERTs+INTO|UPDATE|DELETEs+FROM)s+public.conversation_thread|conversation_thread_homes|thread_home|osdap|home_placement|home_anchor|canonical_spatial|thread_establish/iu,
     `${ATTENTION_MIGRATION} creates, writes or restructures no Thread / Home table and computes no placement`);
-  for (const name of migrations.filter((candidate) => candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // S8B-07 CP2-B REPLAY-DIST-01 (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
+  // declared re-anchor): 0208 re-creates 0198's alias command (the per-person naming lock and the alias's Session bound,
+  // M-3) and adds the historical-name resolver. Each READS one Thread by id AND owner, and nothing else of the Thread
+  // table: it creates, alters, writes or deletes no Thread / Home row, names no Home and defines no placement; its writes
+  // are 0198's alias ledger and its own name-evidence relations (keyed by thread_id). Exempt on exactly those terms.
+  const DIST01_MIGRATION = '0208_s8b_07_replay_dist_01_v1.sql';
+  const dist01 = read(`database/migrations/${DIST01_MIGRATION}`);
+  assert.doesNotMatch(dist01, /(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.conversation_threads\b|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_threads\b|conversation_thread_homes|thread_home|osdap|home_placement|home_anchor|canonical_spatial|thread_establish|ThreadEstablished/iu,
+    `${DIST01_MIGRATION} creates, writes or restructures no Thread / Home table and computes no placement`);
+  assert.equal((dist01.match(/conversation_threads/gu) ?? []).length, 3, `${DIST01_MIGRATION} names the Thread table exactly three times`);
+  assert.match(dist01, /FROM public\.conversation_threads t WHERE t\.id = p_thread_id AND t\.user_id = caller/u, `${DIST01_MIGRATION} the alias command reads the caller's own Thread`);
+  assert.match(dist01, /FROM public\.conversation_threads t WHERE t\.id = p_thread_id AND t\.user_id = p_user_id/u, `${DIST01_MIGRATION} the resolver reads that person's own Thread`);
+  for (const name of migrations.filter((candidate) => candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       // (0191's half coordinator checks and reads the World Thread-identity clock exactly as the FINAL 0071 coordinator
       // does - its stale-token contract - and touches no Thread or Home row; that clock's name is all it carries.)

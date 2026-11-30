@@ -84,6 +84,12 @@ const S8B_07_REPLAY_MEDIA_CLIENT = 'apps/mobile/src/original-audio/transient-med
  * re-anchor): the ONE client of the creator's own video path: exactly G-1's four routes (the hint by GET; prepare, publish
  * and «إلغاء النشر» by POST), and nothing else of Replay. */
 const S8B_07_REPLAY_VIDEO_CLIENT = 'apps/mobile/src/replay-video/video-api.ts';
+/** S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
+ * declared re-anchor): the moment read and the hint call their v2 wrappers (M-3, M-2c), each IN PLACE of its v1 - the v2
+ * answers are the v1 answers plus the historical names / the publish state. The set is otherwise exactly the eleven and
+ * G-1's four; 0169 still exposes exactly the eleven. */
+const DIST01_V2 = Object.freeze({ read_my_replay_moment_analysis_v1: 'read_my_replay_moment_analysis_v2',
+  read_my_replay_video_availability_v1: 'read_my_replay_video_availability_v2' });
 const API_FILES = ['replay.controller.ts', 'replay.module.ts', 'replay.repository.ts', 'replay.service.ts', 'replay.types.ts'];
 
 const shipped = () => ({
@@ -168,7 +174,7 @@ const DETECTORS = {
     const out = [];
     const repository = tsCode(w.api['replay.repository.ts']);
     const called = [...repository.matchAll(/this\.rpc\(token, '([a-z0-9_]+)'/gu)].map((m) => m[1]);
-    if (JSON.stringify([...called].sort()) !== JSON.stringify([...WRAPPERS, ...G1_WRAPPERS].sort())) out.push('the repository calls exactly the eleven wrappers');
+    if (JSON.stringify([...called].sort()) !== JSON.stringify([...WRAPPERS, ...G1_WRAPPERS].map((name) => DIST01_V2[name] ?? name).sort())) out.push('the repository calls exactly the eleven wrappers');
     if (/service[-_]?role|ServiceRole/iu.test(Object.values(w.api).map(tsCode).join('\n'))) out.push('the Replay module holds no service_role path');
     if (/p_user|p_owner|p_actor|p_source_class|unit_ids/u.test(repository)) out.push('the repository sends no human identity or source-internal identity');
     const service = tsCode(w.api['replay.service.ts']);
