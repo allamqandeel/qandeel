@@ -43,8 +43,8 @@ const POOL = 'qandeel_replay_media';
 const GATE = 'REPLAY_AUDIO_DISTRIBUTION';
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { asRole } = rt;
-const q = (sql, values) => { progress.step = sql.slice(0, 120).replace(/s+/gu, ' '); return rt.q(sql, values); };
-const rows = (sql, values) => { progress.step = sql.slice(0, 120).replace(/s+/gu, ' '); return rt.rows(sql, values); };
+const q = (sql, values) => { progress.step = sql.slice(0, 120).replace(/\s+/gu, ' '); return rt.q(sql, values); };
+const rows = (sql, values) => { progress.step = sql.slice(0, 120).replace(/\s+/gu, ' '); return rt.rows(sql, values); };
 const owner = () => asRole('postgres');
 
 const RELATIONS = Object.freeze(['voice_private.export_audio_fingerprints', 'voice_private.distribution_delivery_evidence',
@@ -451,7 +451,7 @@ async function verifyBehaviour(report) {
     await owner();
     await q('BEGIN');
     try {
-      await scenario(name, body);
+      await report.isolated(name, body);
     } finally {
       await q('ROLLBACK').catch(() => undefined);
     }
