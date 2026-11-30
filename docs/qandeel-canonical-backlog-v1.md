@@ -7224,7 +7224,8 @@ change, as the merge commit asked; [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_A
   - D2 (a): the working copy's deadline lives in its own set-level row, and the fingerprint is deleted when the
     publication commits;
   - D1: `avc1/chrm`'s content is checked (two chroma-location codes, 0 – 7), not only its size. The native tests run in
-    CI.
+    CI. *(After their first run, the set is tightened to 0 – 5: CoreMedia gives 6 and 7 no location of their own. Record
+    §23.13.)*
 - **Unchanged:** `QAN-BL-REPLAY-LIM-01`, `QAN-BL-PRIV-06`, `QAN-BL-ACCT-03`, `QAN-BL-VIS-02` (OPEN), `QAN-BL-INTEL-07`,
   `QAN-BL-VOICE-10`, `QAN-BL-MOB-06`, `QAN-BL-CW-08`, `QAN-BL-PROD-12`; physical iPhone NOT TESTED.
 - **BG-09:** CP2-B stays **IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED**. S8B-07 is not closed.

@@ -151,9 +151,13 @@ const FROZEN = [
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): DisclosedReading gains `evidenceChange` (null only where the serving projection is the frozen V1 a Replay moment reads) and its `statement` is null exactly when withheld; every other field is unchanged. Previous pin: 8a7dd96e.
   ['packages/runtime/src/historical-projection.d.ts', 'de40d62c6ab9deeacb39a95ed7d6278b5b536f72c0fd2911492815a409b0e943'],
-  ['apps/api/src/replay/replay.controller.ts', 'f7fb49fdfbcc2d936b3c4a9dea89bfe24a0466acd861600959312d53452c4a0a'],
+  // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
+  // re-anchor): the creator's own video path: four routes (the hint, prepare, publish, unpublish) on the user's JWT, additive only; every existing read, decoder and route is unchanged. Previous pin: f7fb49fd.
+  ['apps/api/src/replay/replay.controller.ts', '876cc5df5a87c2376e20c56881c51f80baa606d34f53f8e661a1529e4cc7f5fa'],
   ['apps/api/src/replay/replay.module.ts', '76d7012b0a76cfea0bad39d264e1d011a3b4c0089231538b31f50381a6e0e985'],
-  ['apps/api/src/replay/replay.repository.ts', '5921784cd2e14323304ea5b5d37b5f5c201b1f6915950d467f527dcb3f6df874'],
+  // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
+  // re-anchor): the four public INVOKER wrappers called by name through the Data API, additive only; every existing read, decoder and route is unchanged. Previous pin: 5921784c.
+  ['apps/api/src/replay/replay.repository.ts', '9d260016625d3ced85390b92aee31be0200312eee2a754ef2a0a6ef9ef15673d'],
   // S7-04 RE-ANCHOR (2026-10-20, Product Owner decision G-1): the conversation list's summary decoder reads 0169's
   // EXISTS answer `false` beside a null version as "no version yet" and leaves it as the wire's null; a contradiction
   // stays refused. Nothing else in the service changed; 0169 and the wire are unchanged.
@@ -166,11 +170,15 @@ const FROZEN = [
   // text, or the version is refused whole. MIXED, V1 and the wire are unchanged; nothing else in the service changed.
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): a Replay moment is V1 again (PR #402 CI): its Threads leave without the V2 name / origin, and a Reading leaves without `evidenceChange` (a Reading carrying one, or no statement, is refused whole); the F-2 narrowing line, G-1 and the version decoders are unchanged. Previous pin: c473807a.
-  ['apps/api/src/replay/replay.service.ts', 'fd6f2f855145706ff304889ec80153721775b372db5d58db6469fd080f082fb0'],
+  // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
+  // re-anchor): the four G-1 answers decoded exactly (bounded words, no service role), additive only; every existing read, decoder and route is unchanged. Previous pin: fd6f2f85.
+  ['apps/api/src/replay/replay.service.ts', '5dc774a6f8b566461d99bcbd0a38cd7985446d623d4c3a71f1e000047f3405c8'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D1, F-2 Option B: the Replay Reading's scope is typed as its class alone).
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay World rung keeps V1 Threads (no name / origin) and a Replay Reading omits `evidenceChange`; the scope is still typed as its class alone. Previous pin: 165fc747.
-  ['apps/api/src/replay/replay.types.ts', 'c5854aa5a00353d47df84001c1916d391591d6dd1ad18b028081dcbfb8fb9cb5'],
+  // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
+  // re-anchor): the four G-1 answers' types (bounded words), additive only; every existing read, decoder and route is unchanged. Previous pin: c5854aa5.
+  ['apps/api/src/replay/replay.types.ts', 'b6a16a465c16f89015ceb50bc731184fd41be03442e48371a6314f500337d5df'],
   ['database/migrations/0169_replay_personal_secure_integration_erasure_v1.sql', '319435d8514b8d4621667d75dbd62efb645ed4beb38e769fcc479066eb52fa2d'],
   // S7-04 RE-ANCHOR (2026-10-19): the S7-02 Replay read keeps the current version the S7-01 read already answered
   // (`currentVersion`: its id, its revision, whether it is the private copy) - no new server field, no new route.

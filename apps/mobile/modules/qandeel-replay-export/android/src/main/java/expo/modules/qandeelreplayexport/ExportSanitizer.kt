@@ -49,8 +49,12 @@ object ExportSanitizer {
   )
   private val REMOVABLE_UNDER = setOf("moov", "trak", "mdia", "minf")
   const val CHRM_BYTES = 10
-  /** The chroma-location codes a `chrm` byte may hold (the iOS test derives them from CoreMedia on every run). */
-  val CHRM_CODES = 0..7
+  /**
+   * The chroma-location codes a `chrm` byte may hold: the six CoreMedia reads as a location of its own (H.273's
+   * chroma_sample_loc_type 0..5; the iOS writer test checks them against CoreMedia on every run). Tightened from 0..7 after
+   * that test's first run (2026-11-30): 6 and 7 carry no location of their own. DV 4:2:0 (255) is refused too.
+   */
+  val CHRM_CODES = 0..5
   private val HANDLER_NAMES = mapOf("vide" to "VideoHandler", "soun" to "SoundHandler")
   /** ISO 639-2/T 'und', packed. */
   val MDHD_UND = (('u'.code - 0x60) shl 10) or (('n'.code - 0x60) shl 5) or ('d'.code - 0x60)

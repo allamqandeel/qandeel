@@ -139,8 +139,8 @@ final class ReplayVideoWriterTests: XCTestCase {
   /// S8B-07 CP2-B D1 (the Product Owner, 2026-11-30): what a `chrm` byte may hold, derived from CoreMedia itself, on the
   /// real AVAssetWriter output. Its `chrm` (exactly ExportSanitizer.chrmBytes) must read back as CoreMedia’s named chroma
   /// locations; then each of its two bytes in turn is set to every value 0…255, the other kept, and the file read back by
-  /// AVFoundation: the values CoreMedia reads as a named location in BOTH fields, plus 0 (the unspecified code), must be
-  /// exactly ExportSanitizer.chrmCodes (the same set as Android’s CHRM_CODES and the server’s). Equal bytes across two
+  /// AVFoundation: the values CoreMedia reads as a location of their own must be exactly ExportSanitizer.chrmCodes (the
+  /// same set as Android’s CHRM_CODES and the server’s), and no other value may read as one. Equal bytes across two
   /// exports would prove nothing about metadata: this reads what the box means. The sanitizer then keeps the real file as it
   /// is and refuses it, naming avc1/chrm, once either byte holds a value outside the set.
   func testChrmHoldsOnlyAChromaLocationAsCoreMediaReadsIt() throws {
@@ -179,26 +179,42 @@ final class ReplayVideoWriterTests: XCTestCase {
     print("CP2-B D1 \(summary)")
     XCTAssertTrue(mine.top.map(named.contains) == true && mine.bottom.map(named.contains) == true, "the real chrm is a named location: \(summary)")
     XCTAssertTrue(ExportSanitizer.chrmCodes.contains(real[at + 8]) && ExportSanitizer.chrmCodes.contains(real[at + 9]), summary)
+    // What CoreMedia does with each value (the first run of this test, macOS host, run 46416367620, 2026-11-30): codes 0…5
+    // are each a location of their own (Left, Center, TopLeft, Top, BottomLeft, Bottom: H.273's chroma_sample_loc_type);
+    // any other value of the top field reads as its fallback, Left, exactly like 0, so "read as a named location" cannot
+    // tell it apart; any other value of the bottom field is dropped, except 255, DV 4:2:0, a DV-only location AVAssetWriter
+    // never writes for H.264. So the codes that carry a location of their own are exactly 0…5, and they are the only ones
+    // kept. A value outside them that CoreMedia ever reads as a location other than its fallback fails this test.
+    let own = [
+      kCMFormatDescriptionChromaLocation_Left, kCMFormatDescriptionChromaLocation_Center,
+      kCMFormatDescriptionChromaLocation_TopLeft, kCMFormatDescriptionChromaLocation_Top,
+      kCMFormatDescriptionChromaLocation_BottomLeft, kCMFormatDescriptionChromaLocation_Bottom,
+    ].map { $0 as String }
+    XCTAssertEqual(ExportSanitizer.chrmCodes.map { Int($0) }, Array(own.indices), "the kept codes are exactly CoreMedia's own locations")
     for byte in 0..<2 {
-      var derived: Set<UInt8> = [0]
       var table: [String] = []
       for v in 0...255 {
         var b = real
         b[at + 8 + byte] = UInt8(v)
         let got = try read(b, "b\(byte)-v\(v)")
-        if got.top.map(named.contains) == true && got.bottom.map(named.contains) == true {
-          derived.insert(UInt8(v))
-          table.append("\(v)=\(got.top!)/\(got.bottom!)")
+        let field = byte == 0 ? got.top : got.bottom
+        table.append("\(v)=\(got.top ?? "-")/\(got.bottom ?? "-")")
+        if v < own.count {
+          XCTAssertEqual(field, own[v], "chrm byte \(byte) = \(v) is its own location")
+          XCTAssertEqual(byte == 0 ? got.bottom : got.top, byte == 0 ? mine.bottom : mine.top, "chrm byte \(byte) = \(v) leaves the other field as written")
+        } else {
+          let noneOfItsOwn = field == nil || field == own[0]
+            || (byte == 1 && v == 255 && field == (kCMFormatDescriptionChromaLocation_DV420 as String))
+          XCTAssertTrue(noneOfItsOwn, "chrm byte \(byte) = \(v) is read as \(field ?? "-"), a location the sanitizer refuses")
         }
       }
-      print("CP2-B D1 chrm byte \(byte), the values CoreMedia reads as a named location: \(table.joined(separator: " "))")
-      XCTAssertEqual(derived, Set(ExportSanitizer.chrmCodes), "chrm byte \(byte) as CoreMedia reads it: \(table)")
+      print("CP2-B D1 chrm byte \(byte), as CoreMedia reads every value (top/bottom): \(table.joined(separator: " "))")
     }
     // The sanitizer keeps the real output byte for byte, and refuses it once either byte leaves the set.
     _ = try ExportSanitizer.apply(out)
     XCTAssertEqual([UInt8](try Data(contentsOf: out)), real, "the real (already sanitized) file is kept as it is")
     for byte in 0..<2 {
-      for v in [8, 0x0f, 0x7f, 0x80, 0xff] where !ExportSanitizer.chrmCodes.contains(UInt8(v)) {
+      for v in [6, 7, 8, 0x0f, 0x7f, 0x80, 0xff] where !ExportSanitizer.chrmCodes.contains(UInt8(v)) {
         var b = real
         b[at + 8 + byte] = UInt8(v)
         let url = probe.appendingPathComponent("refuse-\(byte)-\(v).mp4")

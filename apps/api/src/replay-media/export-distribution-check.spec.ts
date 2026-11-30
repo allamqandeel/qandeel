@@ -272,13 +272,13 @@ describe('S8B-07 CP2-B: the AVAssetWriter chroma location (avc1/chrm, the macOS-
     return refusalOf(() => validateSanitizedMovie(file, moov!));
   };
   it('holds only chroma-location codes: every code pair is kept, every other byte value is refused on the phone and by the server', () => {
-    expect(CHRM_CODES).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(CHRM_CODES).toEqual([0, 1, 2, 3, 4, 5]);
     for (const top of CHRM_CODES) for (const bottom of CHRM_CODES) {
       const ok = Buffer.from(withChrm(Buffer.from([top, bottom])));
       expect(() => sanitizeFileHeadInPlace(ok, ok.length)).not.toThrow();
       expect(serverCheck(ok)).toBeNull();
     }
-    for (const bad of [[8, 0], [0, 8], [0xff, 0xff], [0x51, 0x41], [0x80, 0x01], [1, 0x7f]]) {
+    for (const bad of [[6, 0], [0, 7], [8, 0], [0, 8], [0, 0xff], [0xff, 0xff], [0x51, 0x41], [0x80, 0x01], [1, 0x7f]]) {
       const odd = withChrm(Buffer.from(bad));
       expect(refusalOf(() => sanitizeFileHeadInPlace(Buffer.from(odd), odd.length))).toBe('UNKNOWN_BOX');
       // A file whose chrm was changed after the phone's rewrite: the server refuses it too.

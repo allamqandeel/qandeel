@@ -4466,6 +4466,7 @@ None of them authorizes a merge, a deployment, hosting or a paid resource.
   closed set 0 – 7, and any other value is `UNKNOWN_BOX`. This holds in all three sanitizers (TS, Kotlin, Swift). The iOS
   writer test reads the bytes from AVAssetWriter's real output and asserts they are the same across two exports. The
   native Kotlin and Swift tests run in the focused native-tests workflow. §23.4 (1) stays PROPOSED until they pass.
+  *(Tightened after the first native run, below: the closed set is 0 – 5.)*
 - **D2 (a): the working copy's deadline is separate from the fingerprint.**
   - `voice_private.export_delivery_windows` holds one row per export set, with `deliver_until` alone: no content, erased
     with the account.
@@ -4527,6 +4528,44 @@ None of them authorizes a merge, a deployment, hosting or a paid resource.
    are re-anchored. G-1 is additive there, and every existing read, decoder and route is unchanged.
 5. **`0150`'s census** admits the G-1 entry points that absorb I-06C (ABSORBED, with a conditional filter).
 6. **Jest:** `expo-video` has no native player under Jest, so the delivery suite's stand-in is now global.
+7. **`0150`'s list shape, in S6-04 / S6-05 / S6-06 / S6-07's static contracts.** The Replay absorbers after the forward
+   dispatcher may come in groups, each under its own comment (S7-01's five, then G-1's two). Still only `_my_replay_` names
+   may follow it.
+8. **The Public World's "no route publishes" guard** (S5-02, S5-03A, S5-03B, S8A-05 CP1 API specs) now admits exactly the
+   two G-1 routes: `POST /replay/video-packages/:packageId/publish` and `…/unpublish`. No Public World route publishes.
+9. **S7-01's contract.**
+   - The repository calls exactly 0169's eleven wrappers and G-1's four.
+   - The only publication routes are G-1's two. A third one is caught by a new planted defect.
+   - `replay-video/video-api.ts` is the one more Replay client, calling exactly G-1's four routes. A fifth route is caught by
+     a new planted defect.
+   - 0169 still exposes exactly the eleven.
+10. **S7-03's criterion 12 pins** on the same four API files are re-pinned to the same hashes as S7-04's (item 4).
+
+**The four `0207` scenarios on Linux:** the Focused Database Verification run 46416370626 (target 7eb4202c,
+`migration-0207`) passed **13 / 13**, U1, U2, P1, A1, G0 and G1 included, with their criteria unchanged. The local failures
+were the host's clock skew alone.
+
+**D1 on the native tests** (run 46416367620, 7eb4202c):
+- **Kotlin:** the Replay export module's JUnit passed, the 64-pair `chrm` fixture included.
+- **Swift, on the macOS host,** read AVAssetWriter's real output. Its `chrm` is (0, 0), which CoreMedia reads as Left /
+  Left.
+- **Setting each byte to every value 0 – 255** showed:
+  - codes 0 – 5 are each a location of their own (Left, Center, TopLeft, Top, BottomLeft, Bottom: H.273's
+    `chroma_sample_loc_type`);
+  - any other top-field value reads as CoreMedia's fallback, Left, exactly like 0;
+  - any other bottom-field value is dropped, except 255, which reads as DV 4:2:0.
+
+  The test's derivation, "read as a named location", therefore could not tell an unknown top-field value from 0, and it
+  failed.
+- **The closed set is tightened from 0 – 7 to 0 – 5 in all three sanitizers.** That is stricter: 6, 7 and 255 are refused.
+- **The test now checks** that:
+  - each code 0 – 5 is read as its own location, with the other field unchanged;
+  - no other value is read as a location other than CoreMedia's fallback, or, for the bottom field only, 255 as
+    DV 4:2:0, which is refused.
+
+  Nothing was weakened, and the sanitizer still keeps the real file byte for byte.
+- **Swift on the iOS simulator** stopped earlier, at the known writer stall: a slot did not free within its bound, and
+  `finish` reported "no end of stream". This is the stall the PO accepted on attempt 2 for `e792f1e2`. It is not softened.
 
 **Verification (local; Linux CI is the verdict where stated):**
 - `verify-migration-0207`: G0 and G1 pass locally.

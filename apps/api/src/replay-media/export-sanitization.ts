@@ -51,10 +51,12 @@ const REMOVABLE_UNDER = new Set(['moov', 'trak', 'mdia', 'minf']);
 /** `chrm` is an 8-byte header and one 16-bit field (GPAC's ChromaInfoBox), nothing more. */
 export const CHRM_BYTES = 10;
 /**
- * The chroma-location codes a `chrm` byte may hold: CoreMedia's seven named locations and the unspecified code, as Apple's
- * own parser decodes them (the iOS sanitizer test derives the set from CoreMedia on every run and fails if it differs).
+ * The chroma-location codes a `chrm` byte may hold: the six CoreMedia reads as a location of its own (Left, Center,
+ * TopLeft, Top, BottomLeft, Bottom: H.273's chroma_sample_loc_type 0..5), as Apple's own parser decodes them (the iOS
+ * writer test checks the set against CoreMedia on every run and fails if it differs). Tightened from 0..7 after that test's
+ * first run (2026-11-30): CoreMedia gives 6 and 7 no location of their own. DV 4:2:0 (255) is refused too.
  */
-export const CHRM_CODES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7];
+export const CHRM_CODES: readonly number[] = [0, 1, 2, 3, 4, 5];
 const chrmHolds = (b: Buffer, box: { start: number; size: number }): boolean =>
   box.size === CHRM_BYTES && CHRM_CODES.includes(b[box.start + 8]) && CHRM_CODES.includes(b[box.start + 9]);
 

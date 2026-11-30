@@ -119,7 +119,9 @@ function censusViolations(w) {
     out.push('0149 f17 probes every one of the three cores');
   }
   // RE-ANCHORED by S6-07 CP2 (migration 0166): the forward dispatcher's absorber follows the boundary's.
-  if (!/ {2}'enroll_my_matching_setup_v1',\n(?: {2}\/\/[^\n]*\n)* {2}'server_forward_approved_matching_proposals_v1',\n(?: {2}\/\/[^\n]*\n)*(?: {2}'[a-z_]+_my_replay_[a-z_]+_v1',(?: '[a-z_]+_my_replay_[a-z_]+_v1',)*\n)*\];/u.test(w.verify0150)) out.push('0150 ABSORBED names the boundary');
+  // RE-ANCHORED by S8B-07 CP2-B G-1 (migration 0207, 2026-11-30; a declared re-anchor): the Replay absorbers after it may
+  // come in groups, each under its own comment (S7-01's five, then G-1's two); still only `_my_replay_` names follow it.
+  if (!/ {2}'enroll_my_matching_setup_v1',\n(?: {2}\/\/[^\n]*\n)* {2}'server_forward_approved_matching_proposals_v1',\n(?:(?: {2}\/\/[^\n]*\n)*(?: {2}'[a-z_]+_my_replay_[a-z_]+_v1',(?: '[a-z_]+_my_replay_[a-z_]+_v1',)*\n)+)*\];/u.test(w.verify0150)) out.push('0150 ABSORBED names the boundary');
   if (!w.verify0156.includes("['enroll_my_matching_setup_v1(uuid,text,bigint,text,text,text)']")) out.push('0156 A02 admits exactly the boundary as the writer\'s one wrapper');
   return out;
 }

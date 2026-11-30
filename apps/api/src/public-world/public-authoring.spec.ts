@@ -162,6 +162,11 @@ describe('S5-02 routes', () => {
     expect(ROUTE_RATE_LIMIT_CENSUS['GET /public/authoring/approvals']).toBe('AUTHENTICATED');
     expect(ROUTE_RATE_LIMIT_CENSUS['POST /public/authoring/approvals/:manifestId/approve']).toBe('AUTHENTICATED');
     expect(ROUTE_RATE_LIMIT_CENSUS['POST /public/authoring/approvals/:manifestId/withdraw']).toBe('AUTHENTICATED');
-    expect(Object.keys(ROUTE_RATE_LIMIT_CENSUS).filter((route) => /publish/u.test(route))).toEqual([]);
+    // RE-ANCHORED by S8B-07 CP2-B G-1 (migration 0207, 2026-11-30; a declared re-anchor): the creator's own Replay video
+    // publication and «إلغاء النشر» are the only routes that name it; no Public World route publishes.
+    expect(Object.keys(ROUTE_RATE_LIMIT_CENSUS).filter((route) => /publish/u.test(route))).toEqual([
+      'POST /replay/video-packages/:packageId/publish',
+      'POST /replay/video-packages/:packageId/unpublish',
+    ]);
   });
 });

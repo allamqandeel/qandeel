@@ -100,7 +100,7 @@ class ExportSanitizerTest {
       val at = String(clean, Charsets.ISO_8859_1).indexOf("chrm")
       assertEquals("chrm kept with its two codes ($hi, $lo)", listOf(hi, lo), listOf(clean[at + 4].toInt() and 0xff, clean[at + 5].toInt() and 0xff))
     }
-    for ((hi, lo) in listOf(8 to 0, 0 to 8, 0xff to 0xff, 0x51 to 0x41, 0x80 to 1, 1 to 0x7f)) {
+    for ((hi, lo) in listOf(6 to 0, 0 to 7, 8 to 0, 0 to 8, 0 to 0xff, 0xff to 0xff, 0x51 to 0x41, 0x80 to 1, 1 to 0x7f)) {
       try { ExportSanitizer.apply(file(withChrm(hi, lo))); fail("chrm ($hi, $lo) was accepted") }
       catch (e: ExportSanitizer.Refused) { assertEquals("UNKNOWN_BOX", e.refusal); assertEquals("avc1/chrm", e.at) }
     }

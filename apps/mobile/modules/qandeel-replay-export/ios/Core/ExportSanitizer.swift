@@ -44,11 +44,12 @@ enum ExportSanitizer {
   ]
   private static let removableUnder: Set<String> = ["moov", "trak", "mdia", "minf"]
   static let chrmBytes = 10
-  /// The chroma-location codes a `chrm` byte may hold: CoreMedia's seven named locations (Left, Center, TopLeft, Top,
-  /// BottomLeft, Bottom, DV420) and the unspecified code, as Apple's own parser decodes them
-  /// (`ReplayVideoWriterTests.testChrmHoldsOnlyAChromaLocationAsCoreMediaReadsIt` derives the set from CoreMedia on the
-  /// real AVAssetWriter output on every run and fails if it differs). Anything else is UNKNOWN_BOX.
-  static let chrmCodes: ClosedRange<UInt8> = 0...7
+  /// The chroma-location codes a `chrm` byte may hold: the six CoreMedia reads as a location of its own (Left, Center,
+  /// TopLeft, Top, BottomLeft, Bottom: H.273's chroma_sample_loc_type 0…5), as Apple's own parser decodes them
+  /// (`ReplayVideoWriterTests.testChrmHoldsOnlyAChromaLocationAsCoreMediaReadsIt` checks the set against CoreMedia on the
+  /// real AVAssetWriter output on every run and fails if it differs). Anything else is UNKNOWN_BOX, DV 4:2:0 (255) included.
+  /// Tightened from 0…7 after that test's first run (2026-11-30): CoreMedia gives 6 and 7 no location of their own.
+  static let chrmCodes: ClosedRange<UInt8> = 0...5
   private static let handlerNames = ["vide": "VideoHandler", "soun": "SoundHandler"]
   /// ISO 639-2/T 'und', packed.
   static let mdhdUnd = ((Int(Character("u").asciiValue!) - 0x60) << 10) | ((Int(Character("n").asciiValue!) - 0x60) << 5) | (Int(Character("d").asciiValue!) - 0x60)

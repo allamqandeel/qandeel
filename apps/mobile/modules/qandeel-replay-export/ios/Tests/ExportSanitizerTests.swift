@@ -106,7 +106,7 @@ final class ExportSanitizerTests: XCTestCase {
       let at = index(clean, "chrm")
       XCTAssertEqual([clean[at + 4], clean[at + 5]], [hi, lo], "chrm kept with its two codes")
     } }
-    for (hi, lo) in [(8, 0), (0, 8), (0xff, 0xff), (0x51, 0x41), (0x80, 1), (1, 0x7f)] as [(UInt8, UInt8)] {
+    for (hi, lo) in [(6, 0), (0, 7), (8, 0), (0, 8), (0, 0xff), (0xff, 0xff), (0x51, 0x41), (0x80, 1), (1, 0x7f)] as [(UInt8, UInt8)] {
       let url = try file(withChrm(hi, lo))
       defer { try? FileManager.default.removeItem(at: url) }
       XCTAssertThrowsError(try ExportSanitizer.apply(url), "chrm (\(hi), \(lo))") {
