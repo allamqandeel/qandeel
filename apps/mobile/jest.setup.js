@@ -211,9 +211,19 @@ jest.mock('@shopify/react-native-skia', () => {
       Color: () => [1, 1, 1, 1],
       Paint: () => ({ setAlphaf: () => undefined, dispose: () => undefined }),
       ParagraphBuilder: {
-        Make: () => {
-          let text = '';
-          const b = { pushStyle: () => b, addText: (t) => { text += t; return b; }, build: () => ({ text, layout: () => undefined, dispose: () => undefined }) };
+        // S8B-07 CP2-A.2: the stand-in also keeps each run's style (K1V draws one run per script) and the layout width,
+        // so a test can read the typography the frame asked for — without changing what a serialised tree sees.
+        Make: (paragraphStyle, provider) => {
+          let style = null;
+          const p = { text: '', layout: (w) => { p.layoutWidth = w; }, dispose: () => undefined };
+          // Not enumerable: a serialised tree (the existing goldens) sees exactly the paragraph it saw before.
+          Object.defineProperties(p, { runs: { value: [] }, paragraphStyle: { value: paragraphStyle }, provider: { value: provider ?? null }, layoutWidth: { value: null, writable: true } });
+          const b = {
+            pushStyle: (s) => { style = s; return b; },
+            pop: () => { style = null; return b; },
+            addText: (t) => { p.text += t; p.runs.push({ text: t, style }); return b; },
+            build: () => p,
+          };
           return b;
         },
       },
@@ -223,6 +233,9 @@ jest.mock('@shopify/react-native-skia', () => {
     StrokeCap: { Butt: 0, Round: 1, Square: 2 },
     BlurStyle: { Normal: 0, Solid: 1, Outer: 2, Inner: 3 },
     TileMode: { Clamp: 0, Repeat: 1, Mirror: 2, Decal: 3 },
+    // S8B-07 CP2-A.2 CP-β.2: the export worker reads its frame back as RGBA_8888, premultiplied.
+    ColorType: { RGBA_8888: 4 },
+    AlphaType: { Unknown: 0, Opaque: 1, Premul: 2, Unpremul: 3 },
     vec: (x, y) => ({ x, y }),
   };
 });

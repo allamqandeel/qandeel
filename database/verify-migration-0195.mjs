@@ -411,7 +411,9 @@ async function verifyCatalogue(report) {
       // RE-ANCHORED by INTEL-LIVE-01 CP1 (2026-11-25, a declared re-anchor): exactly 0204, the call's provisional attention, follows 0203.
       '0204_intel_live_01_call_attention_v1.sql',
       // RE-ANCHORED by INTEL-LIVE-01 CP3 (2026-11-26, D-CP3, a declared re-anchor): exactly 0205, the Replay attention read, follows 0204.
-      '0205_intel_live_01_replay_attention_read_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205');
+      '0205_intel_live_01_replay_attention_read_v1.sql',
+      // RE-ANCHORED by S8B-07 CP2-A.2 CP-β.3 (2026-11-29, the PO's Q-1 – Q-5, D-4: the reserved number; a declared re-anchor): exactly 0206, the export's audio, follows 0205.
+      '0206_s8b_07_replay_export_audio_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206');
     const sql = readFileSync(new URL(`./migrations/${M0195}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
     const code = sql.replace(/^\s*--.*$/gmu, '').replace(/\$\$[\s\S]*?\$\$/gu, '$$$$');
     assert.equal((code.match(/^BEGIN;$/gmu) ?? []).length, 1);

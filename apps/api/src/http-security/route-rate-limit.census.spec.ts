@@ -67,6 +67,7 @@ describe('the route census covers the real applications exactly', () => {
       'GET /replay/:replayId/versions/:versionId/availability', 'GET /replay/:replayId/versions/:versionId/map',
       'GET /voice/transient/:artifactId', 'GET /voice/transient/:artifactId/status',
       'POST /replay/:replayId/versions/:versionId/playback/:commandId', 'POST /voice/listening/:callId/:commandId',
+      'POST /voice/transient/export/:packageId/:commandId',
     ]);
     // The two applications share only the probe; no API route is served by the Replay pool, nor the reverse.
     const api = new Set(apiRoutes.map((route) => route.key));

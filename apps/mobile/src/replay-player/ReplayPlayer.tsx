@@ -36,7 +36,7 @@ import { Control, Glyph, MIN_TARGET, conversationCopy, readerDirection, readerSi
 import { LivingAnalysisSurface, type LivingAnalysisTopBand } from '../living-analysis';
 import type { ChromeLanguage } from '../orientation-chrome';
 import { ReplayMomentComposite, ReplayPreviewLimit, replayCompositeCopy, type ReplayCompositeController, type ReplayMomentControls } from '../replay-composite';
-import type { ReplayStageClock } from '../replay-cosmos';
+import { ReplayLabelWarmup, type ReplayStageClock } from '../replay-cosmos';
 import { replayPresentationClock, replayTimelinePosition, replayTimelineTarget, type ReplayPresentationPlan, type ReplayStageAudioState } from '../replay-cosmos/presentation-clock';
 import { replayEntryCopy, replaySaveCopy, type ReplayEntryController } from '../replay-entry';
 import type { ReplayHistoryMoment } from '../runtime-entry';
@@ -153,7 +153,9 @@ export function ReplayPlayer({ controller, language, insets, surface = NO_SURFAC
     return () => subscription.remove();
   }, [controller, shown]);
 
-  if (open === null) return null;
+  // S8B-07 CP2-A.2: while no Replay is open, the Replay label typography is prepared ahead (Android; nothing visible),
+  // so a Replay never waits for it when it opens.
+  if (open === null) return <ReplayLabelWarmup />;
   const top: LivingAnalysisTopBand = {
     content: <PlayerBar view={open} controller={controller} language={language} insets={insets} onHeight={setBarHeight} />,
     height: barHeight,

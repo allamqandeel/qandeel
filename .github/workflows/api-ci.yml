@@ -1482,6 +1482,11 @@ jobs:
       # settlement placement, C10, ownership, deletion and erasure, V1, MVCC and 6 planted defects of the read.
       - name: Verify INTEL-LIVE-01 Replay attention read (0205) against real PostgreSQL
         run: npm run verify:replay-attention-read:integration
+      # S8B-07 CP2-A.2 CP-β.3 (the PO's Q-1 – Q-5, 2026-11-29): migration 0206, the server's video-grade audio for a private
+      # Replay export - the layout as the phone's presentation clock, once and immutable; FINALIZED / DOWNLOAD / SHARE_EXTERNALLY /
+      # AUTHORIZED_FOR_DELIVERY / the gate / the owner / CURRENT; the worker's export read; the 20-minute parts cut in silence.
+      - name: Verify S8B-07 CP-β.3 Replay export audio (0206) against real PostgreSQL
+        run: npm run verify:replay-export-audio:integration
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

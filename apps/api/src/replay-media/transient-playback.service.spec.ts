@@ -132,6 +132,48 @@ describe('the Replay playback request (POST /replay/:replayId/versions/:versionI
   });
 });
 
+describe('S8B-07 CP-β.3: the export audio request (POST /voice/transient/export/:packageId/:commandId)', () => {
+  const PACKAGE = randomUUID();
+  it('answers the parts in presentation order, the id of a part only once READY; the paces reach the database as they are', async () => {
+    const a = setRow({ run_ordinal: 1, job_state: 'READY', expected_duration_ms: '1199936' });
+    const b = setRow({ run_ordinal: 2, job_state: 'RUNNING', expected_duration_ms: '300000', readable_for_ms: '3000000' });
+    const h = harness({ requestExportAudio: jest.fn().mockResolvedValue([a, b]) });
+    const answer = await h.service.requestExportAudio(USER, PACKAGE, COMMAND, { textPaceMs: [3500, 12000] });
+    expect(answer).toEqual({ state: 'RUNNING', parts: [{ artifactId: a.artifact_id, durationMs: 1_199_936 }, { durationMs: 300_000 }],
+      readableForMs: 3_000_000, reason: null });
+    expect(h.repository.requestExportAudio).toHaveBeenCalledWith(USER, PACKAGE, COMMAND, [3500, 12000]);
+    expect(JSON.stringify(answer)).not.toMatch(/voice-|key|set_id|recording|package/u);
+  });
+
+  it('refuses a malformed body, package or command before the database; maps the layout mismatch and every 0196 refusal', async () => {
+    const h = harness({ requestExportAudio: jest.fn() });
+    for (const body of [null, {}, { textPaceMs: 'x' }, { textPaceMs: [1.5] }, { textPaceMs: [], other: 1 }, { textPaceMs: new Array(10_001).fill(4000) }]) {
+      expect(await failureOf(h.service.requestExportAudio(USER, PACKAGE, COMMAND, body))).toEqual([400, { outcome: 'INVALID_REQUEST' }]);
+    }
+    expect(await failureOf(h.service.requestExportAudio(USER, 'not-a-package', COMMAND, { textPaceMs: [] }))).toEqual([404, { outcome: 'NOT_FOUND', reason: null }]);
+    expect(await failureOf(h.service.requestExportAudio(USER, PACKAGE, 'not-a-command', { textPaceMs: [] }))).toEqual([400, { outcome: 'INVALID_REQUEST' }]);
+    expect(h.repository.requestExportAudio).not.toHaveBeenCalled();
+    const cases: Array<[Error, number, Record<string, unknown>]> = [
+      [pgError('P0002', 'TRANSIENT_NOT_AVAILABLE', ''), 404, { outcome: 'NOT_FOUND', reason: null }],
+      [pgError('P0001', 'EXPORT_LAYOUT_MISMATCH'), 409, { outcome: 'LAYOUT_MISMATCH' }],
+      [pgError('P0001', 'LIVE_CALL_ACTIVE'), 409, { outcome: 'LIVE_CALL_ACTIVE' }],
+      [pgError('P0001', 'BUSY'), 503, { outcome: 'BUSY' }],
+      [pgError('22023', 'TRANSIENT_REQUEST_INVALID'), 400, { outcome: 'INVALID_REQUEST' }],
+    ];
+    for (const [error, status, body] of cases) {
+      const r = harness({ requestExportAudio: jest.fn().mockRejectedValue(error) });
+      expect(await failureOf(r.service.requestExportAudio(USER, PACKAGE, COMMAND, { textPaceMs: [] }))).toEqual([status, body]);
+    }
+  });
+
+  it('a terminal set answers its state with no part; parts out of order fail closed', async () => {
+    const failed = harness({ requestExportAudio: jest.fn().mockResolvedValue([setRow({ run_ordinal: 1, job_state: 'FAILED', failure_class: 'TIME_CAP' })]) });
+    expect(await failed.service.requestExportAudio(USER, PACKAGE, COMMAND, { textPaceMs: [] })).toEqual({ state: 'FAILED', parts: [], readableForMs: 0, reason: null });
+    const shuffled = harness({ requestExportAudio: jest.fn().mockResolvedValue([setRow({ run_ordinal: 2 }), setRow({ run_ordinal: 1 })]) });
+    expect(await failureOf(shuffled.service.requestExportAudio(USER, PACKAGE, COMMAND, { textPaceMs: [] }))).toEqual([503, { outcome: 'BUSY' }]);
+  });
+});
+
 describe('status, release and the per-request read', () => {
   it('status: the database\'s state, its failure class only when FAILED, the time left, the proven reason; another person\'s → 404', async () => {
     const h = harness({ check: jest.fn().mockResolvedValue({ readable: false, job_state: 'EXPIRED', failure_class: null, readable_for_ms: '0', reason: 'DELETED' }) });

@@ -364,16 +364,23 @@ describe('S8B-07 CP2-A.1 correction round — the Replay’s ONE timeline (Produ
     expect(CANONICAL_VISUAL.glyphs.play.mirrorsInRtl).toBe(false);
     expect(CANONICAL_VISUAL.glyphs.pause.mirrorsInRtl).toBe(false);
     expect(CANONICAL_VISUAL.glyphs.pause.rects).toHaveLength(2);
-    const { view, player } = await mount('ar');
-    const play = view.getByTestId('qandeel-replay-play');
-    expect(style(play).width).toBe(44);
-    expect(style(play).minHeight).toBe(44);
-    expect(within(view, 'qandeel-replay-play', 'qandeel-glyph-play')).toBe(true);
-    await act(async () => player.play());
-    await flush();
-    expect(within(view, 'qandeel-replay-play', 'qandeel-glyph-pause')).toBe(true);
-    expect(view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('إيقاف مؤقت');
-    expect(style(view.getByTestId('qandeel-glyph-pause', ALL)).transform).toBeUndefined();
+    // S8B-07 CP2-A.2 CP-γ: while it plays, the world redraws on every display frame; on a loaded runner a redraw outlasts
+    // the frame and act() never drains (30 s timeout, main's code too). The marks are the test; the frames are held.
+    const raf = jest.spyOn(global, 'requestAnimationFrame').mockImplementation(() => 0);
+    try {
+      const { view, player } = await mount('ar');
+      const play = view.getByTestId('qandeel-replay-play');
+      expect(style(play).width).toBe(44);
+      expect(style(play).minHeight).toBe(44);
+      expect(within(view, 'qandeel-replay-play', 'qandeel-glyph-play')).toBe(true);
+      await act(async () => player.play());
+      await flush();
+      expect(within(view, 'qandeel-replay-play', 'qandeel-glyph-pause')).toBe(true);
+      expect(view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('إيقاف مؤقت');
+      expect(style(view.getByTestId('qandeel-glyph-pause', ALL)).transform).toBeUndefined();
+    } finally {
+      raf.mockRestore();
+    }
   });
 
   it('Reduced Motion: the same timeline, the same moment and the same routes; the timeline has no motion to cut', async () => {

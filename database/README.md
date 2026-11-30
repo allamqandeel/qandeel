@@ -5447,3 +5447,46 @@ guards (a stranger, another Replay id or an unknown version read zero rows alike
 read zero rows; a V1 version reads the VERSION row alone; another Session's call is never read; no client role executes
 it), that it writes nothing and sees no uncommitted row, and six planted defects caught (floor at the anchor, track rule removed, run end removed, non-`DEVELOPMENTS` admitted, foreign session,
 owner check removed); fixtures are removed by account erasure.
+
+## S8B-07 CP2-A.2 CP-β.3 - Replay export audio (migration 0206)
+
+`0206_s8b_07_replay_export_audio_v1.sql` is the server's video-grade audio for a private Replay export, under the Product
+Owner's "CP-β CONTINUATION / Q-1 – Q-5" (2026-11-29: 48 kHz server-side only, AAC-LC 96 kb/s mono muxed on the phone
+without re-encoding) and the CP-α decisions D-2 / D-3 / D-4 / D-10. Record: the [S8B-07 record](../docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §22.12.
+
+- **A third transient owner kind, `REPLAY_EXPORT`** (a playback artifact is never a render input, §22.4). Its subject is a
+  `DOWNLOAD` / `SHARE_EXTERNALLY` I-06C package version, readable only while the package is the creator's own and
+  `AUTHORIZED_FOR_DELIVERY`, its version FINALIZED, V2 and CURRENT, and the `REPLAY_AUDIO_DISTRIBUTION` voice gate open
+  (seeded DISABLED; no migration opens it). Every 0196 read, heartbeat, completion, status check and stream re-check asks
+  it again. The two kind CHECKs are widened by that one value.
+- **`voice_private.export_audio_layouts`**: once per package and immutable (an UPDATE is refused, 42501), numbers only -
+  the stated reading paces, each run's start on the presentation clock and the ends of the parts. `ACCOUNT_CASCADE`.
+- **The layout is the phone's presentation clock** (`replayPresentationClock`): in entry order a TEXT item for its stated
+  pace (within [3500, 12000] ms; no text reaches the server), the boundary pause before every later run, each run's 0196
+  file length. The pauses and the reading time are silence in the file.
+- **AR-07 parts** (split, never refuse; no duration cap): at most 20 minutes each, cut on the 64 ms grid (3 AAC units at
+  48 kHz) inside silence with 64 ms on each side, else on the grid alone.
+- **`public.server_request_transient_export_audio_v1`** records the layout (a different one for the same package is
+  refused, `EXPORT_LAYOUT_MISMATCH`), then asks the ONE 0196 request path for the set, so the ledger, the live-call refusal,
+  the backpressure, the generations, the 58-minute cap and the erasure ledger are the same code; 0196's request stays the
+  only writer of an artifact. **`public.server_read_transient_export_job_v1`** gives a part's inputs (the part, its runs at
+  their presentation starts, their plan rows, only the intersecting STORED segments) under a live lease. Both are the
+  Replay pool role's only.
+- **Replaced** (CREATE OR REPLACE, same signatures, every LISTENING and REPLAY_PLAYBACK path kept): the 0196 readability,
+  proven reason, request and job read.
+- **Earlier verifiers re-anchored** (declared; no assertion removed): the migration order in 0194, 0195 and 0196, the voice
+  internals census in 0183, 0185 and 0186 (`replay-rb2-census.mjs`), `tests/s8b-05-live-call-contract.test.mjs` (the last
+  18 migrations) and the S7-04 contract (0206 by its whole file name).
+- **Not here.** No gate opened, no I-06C function changed, no public replay relation (census 36) or function named replay,
+  no lock but the request's admission lock, no dynamic SQL, no delivery (CP2-B). **Deployment:** not deployed. **The next
+  migration is 0207.**
+
+```sh
+npm run verify:replay-export-audio:integration
+```
+
+The verifier needs `DATABASE_URL` pointing at a FULLY migrated database. It proves the catalogue and ACL; the layout equal
+to the phone's clock recomputed independently from the plan; the ledger, reuse and layout mismatch; the pace errors storing
+nothing; every readability refusal (gate, PREVIEW_READY, PUBLISH, unauthorized, another person, no package, a direct 0196
+request with no layout, not CURRENT with its proven reason) and the live-call refusal; the worker's reads, completion, read
+and status, the gate revoked mid-job; and the 20-minute grid cut and the cut inside a pause. Everything is rolled back.

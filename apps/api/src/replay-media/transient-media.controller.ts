@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Header, HttpCode, Inject, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
@@ -51,6 +51,18 @@ export class TransientMediaController {
   requestReplay(@Req() request: AuthenticatedRequest, @Param('replayId') replayId: string, @Param('versionId') versionId: string,
     @Param('commandId') commandId: string) {
     return this.playback.requestReplay(request.authenticatedUser.userId, replayId, versionId, commandId);
+  }
+
+  /**
+   * S8B-07 CP2-A.2 CP-β.3: the video's audio for an I-06C package (0206), as parts; the body states each text item's reading
+   * pace. Fail-closed in production: the package cannot be authorized and the gate is closed (QAN-BL-PRIV-06).
+   */
+  @Post('voice/transient/export/:packageId/:commandId')
+  @HttpCode(200)
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  requestExportAudio(@Req() request: AuthenticatedRequest, @Param('packageId') packageId: string, @Param('commandId') commandId: string,
+    @Body() body: unknown) {
+    return this.playback.requestExportAudio(request.authenticatedUser.userId, packageId, commandId, body);
   }
 
   /** S8B-07 CP2-A.1: the version's playback map alone (no set is asked for), so the timeline is drawn before the first Play. */

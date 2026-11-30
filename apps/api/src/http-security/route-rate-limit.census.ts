@@ -356,6 +356,9 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   // S8B-07 CP2-A.1 (PO final validation, 2026-11-27): the map read before the first Play, a bounded database read like
   // the availability read (0196's owner-scoped map; no set, no job); no new class.
   'GET /replay/:replayId/versions/:versionId/map': 'AUTHENTICATED',
+  // S8B-07 CP2-A.2 CP-β.3 (the PO's Q-1 – Q-5, 2026-11-29): the export's audio request, a set request like the playback
+  // request (the queue bounds it; a retried command is idempotent); no new class.
+  'POST /voice/transient/export/:packageId/:commandId': 'AUTHENTICATED',
 });
 
 const segments = (path: unknown): string[] =>

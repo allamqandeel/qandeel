@@ -5,6 +5,7 @@
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "preflight": "node scripts/preflight.mjs",
+    "postinstall": "node apps/mobile/scripts/apply-native-patches.mjs",
     "build:api": "npm run build --workspace @qandeel/api",
     "start:api": "npm run start:dev --workspace @qandeel/api",
     "test:api": "npm run test --workspace @qandeel/api",
@@ -324,6 +325,7 @@
     "verify:live-call-clock-marks:integration": "node --env-file-if-exists=.env database/verify-migration-0203.mjs",
     "verify:live-call-attention:integration": "node --env-file-if-exists=.env database/verify-migration-0204.mjs",
     "verify:replay-attention-read:integration": "node --env-file-if-exists=.env database/verify-migration-0205.mjs",
+    "verify:replay-export-audio:integration": "node --env-file-if-exists=.env database/verify-migration-0206.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",
     "test:cosmos-e2-current-personal-world-contract": "node --test database/tests/cosmos-e2-current-personal-world-v1.test.mjs",
     "test:cosmos-e2-reading-reliance-contract": "node --test database/tests/cosmos-e2-reading-reliance-gate-v1.test.mjs",
@@ -395,6 +397,7 @@
     "test:s8b-07-cp1b-first-audio-isolation-contract": "node --test tests/s8b-07-cp1b-first-audio-isolation-contract.test.mjs",
     "test:s8b-07-cp1b-mobile-playback-contract": "node --test tests/s8b-07-cp1b-mobile-playback-contract.test.mjs",
     "test:s8b-07-cp2a1-continuous-replay-contract": "node --test tests/s8b-07-cp2a1-continuous-replay-contract.test.mjs",
+    "test:s8b-07-cp2a2-continuous-video-contract": "node --test tests/s8b-07-cp2a2-continuous-video-contract.test.mjs",
     "test:s8b-06-cp3-call-ui-contract": "node --test tests/s8b-06-cp3-call-ui-contract.test.mjs",
     "verify:ci-01:intelligence-reality:local": "node scripts/ci-01/local-db.mjs run-baseline",
     "test:forward-safety-contract": "node --test tests/forward-safety-contract.test.mjs",

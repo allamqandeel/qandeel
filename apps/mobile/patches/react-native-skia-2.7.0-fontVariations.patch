@@ -1,0 +1,38 @@
+--- a/cpp/api/JsiSkTextStyle.h
++++ b/cpp/api/JsiSkTextStyle.h
+@@ -100,6 +100,35 @@
+         retVal.addFontFeature(SkString(name), value);
+       }
+     }
++    // S8B-07 CP2-A.2: map the declared SkTextStyle.fontVariations (e.g. the
++    // 'wght' axis of a variable font) onto skparagraph's per-style font
++    // arguments. A style without fontVariations is unchanged.
++    if (object.hasProperty(runtime, "fontVariations")) {
++      auto propValue = object.getProperty(runtime, "fontVariations")
++                           .asObject(runtime)
++                           .asArray(runtime);
++      auto size = propValue.size(runtime);
++      std::vector<SkFontArguments::VariationPosition::Coordinate> coordinates;
++      coordinates.reserve(size);
++      for (size_t i = 0; i < size; ++i) {
++        auto element = propValue.getValueAtIndex(runtime, i).asObject(runtime);
++        auto axis = element.getProperty(runtime, "axis")
++                        .asString(runtime)
++                        .utf8(runtime);
++        if (axis.size() != 4) {
++          throw jsi::JSError(runtime,
++                             "fontVariations axis must be a 4-character tag");
++        }
++        auto value = element.getProperty(runtime, "value").asNumber();
++        coordinates.push_back(
++            {SkSetFourByteTag(axis[0], axis[1], axis[2], axis[3]),
++             static_cast<float>(value)});
++      }
++      SkFontArguments arguments;
++      arguments.setVariationDesignPosition(
++          {coordinates.data(), static_cast<int>(coordinates.size())});
++      retVal.setFontArguments(arguments);
++    }
+     if (object.hasProperty(runtime, "fontSize")) {
+       auto propValue = object.getProperty(runtime, "fontSize");
+       retVal.setFontSize(propValue.asNumber());

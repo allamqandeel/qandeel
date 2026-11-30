@@ -150,18 +150,26 @@ describe('S7-04 — the passage', () => {
   });
 
   it('play steps at the declared pace and says Pause while it plays; no sound or video exists anywhere', async () => {
-    const { view, clock } = await mount('ar');
-    await press(view, 'qandeel-replay-play');
-    expect(view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('إيقاف مؤقت');
-    expect(clock.pending.size).toBe(1);
-    await act(async () => clock.fire());
-    await flush();
-    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[1].text);
-    await press(view, 'qandeel-replay-play');
-    expect(clock.pending.size).toBe(0);
-    expect(view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('تشغيل');
-    const said = readerFacing(view.toJSON()).join(' ');
-    for (const word of ['صوت', 'فيديو', 'استماع', 'audio', 'Audio', 'video', 'Video']) expect(said).not.toContain(word);
+    // S8B-07 CP2-A.2 CP-γ (CI, 2026-11-29): while it plays, the world redraws on every display frame. On a loaded runner
+    // a redraw outlasts the frame, so act() never drained and the test timed out at 60 s (main's own code hangs the same
+    // way under the same load). The pace is the manual scheduler's; the display frames are held here, never fired.
+    const raf = jest.spyOn(global, 'requestAnimationFrame').mockImplementation(() => 0);
+    try {
+      const { view, clock } = await mount('ar');
+      await press(view, 'qandeel-replay-play');
+      expect(view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('إيقاف مؤقت');
+      expect(clock.pending.size).toBe(1);
+      await act(async () => clock.fire());
+      await flush();
+      expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[1].text);
+      await press(view, 'qandeel-replay-play');
+      expect(clock.pending.size).toBe(0);
+      expect(view.getByTestId('qandeel-replay-play').props.accessibilityLabel).toBe('تشغيل');
+      const said = readerFacing(view.toJSON()).join(' ');
+      for (const word of ['صوت', 'فيديو', 'استماع', 'audio', 'Audio', 'video', 'Video']) expect(said).not.toContain(word);
+    } finally {
+      raf.mockRestore();
+    }
   });
 
   it('finalize says the copy is private and offers no share, publish or export of any kind', async () => {

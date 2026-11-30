@@ -1,4 +1,5 @@
 import type { ReplayDatabase } from './replay-database';
+import type { ExportJobRow } from './transient-export-plan';
 
 /**
  * S8B-07 CP1-B — the transient media definers of migration 0196, called by the Replay pool only, as its own database
@@ -16,7 +17,7 @@ export interface ClaimedJob { readonly job_id: string; readonly lease_id: string
 /** One row of `server_read_transient_media_job_v1`: the JOB row first, then plan rows and SEGMENT rows. */
 export interface JobInputRow {
   readonly entry: 'JOB' | 'SEGMENT' | 'GAP' | 'WINDOW' | 'AUDIBLE' | 'MIX' | 'HELD';
-  readonly owner_kind: 'LISTENING' | 'REPLAY_PLAYBACK' | null;
+  readonly owner_kind: 'LISTENING' | 'REPLAY_PLAYBACK' | 'REPLAY_EXPORT' | null;
   readonly generation: number | null;
   readonly storage_key: string | null;
   readonly expected_duration_ms: string | number | null;
@@ -152,6 +153,16 @@ export class TransientMediaRepository {
       [userId, ownerKind, subjectRef, commandId]);
   }
 
+  /**
+   * S8B-07 CP-β.3 (0206): the export's audio of an I-06C package — the layout from the phone's stated reading paces, then
+   * the one request path. The database refuses everything 0196's request refuses, and a package that is not the creator's
+   * own DOWNLOAD / SHARE_EXTERNALLY package AUTHORIZED_FOR_DELIVERY, of a FINALIZED V2 version, with the gate open.
+   */
+  requestExportAudio(userId: string, packageId: string, commandId: string, textPaceMs: readonly number[]): Promise<TransientSetRow[]> {
+    return this.db.query<TransientSetRow>('SELECT * FROM public.server_request_transient_export_audio_v1($1, $2, $3, $4::integer[])',
+      [userId, packageId, commandId, textPaceMs]);
+  }
+
   map(userId: string, replayId: string, versionId: string): Promise<TransientMapRow[]> {
     return this.db.query<TransientMapRow>('SELECT * FROM public.server_read_transient_media_map_v1($1, $2, $3)', [userId, replayId, versionId]);
   }
@@ -190,6 +201,11 @@ export class TransientMediaRepository {
 
   readJob(jobId: string, leaseId: string): Promise<JobInputRow[]> {
     return this.db.query<JobInputRow>('SELECT * FROM public.server_read_transient_media_job_v1($1, $2)', [jobId, leaseId]);
+  }
+
+  /** S8B-07 CP-β.3 (0206): an export part's inputs (the JOB row, its runs, their plan and segment rows). */
+  readExportJob(jobId: string, leaseId: string): Promise<ExportJobRow[]> {
+    return this.db.query<ExportJobRow>('SELECT * FROM public.server_read_transient_export_job_v1($1, $2)', [jobId, leaseId]);
   }
 
   async heartbeat(jobId: string, leaseId: string): Promise<boolean> {

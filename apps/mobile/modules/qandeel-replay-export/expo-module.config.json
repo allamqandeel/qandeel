@@ -1,0 +1,11 @@
+{
+  "platforms": ["android", "apple"],
+  "android": {
+    "modules": ["expo.modules.qandeelreplayexport.QandeelReplayExportModule"]
+  },
+  "apple": {
+    "modules": ["QandeelReplayExportModule"],
+    "podspecPath": ["ios/QandeelReplayExport.podspec"],
+    "swiftModuleName": "QandeelReplayExport"
+  }
+}

@@ -3,12 +3,14 @@ import { rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { VOICE_OBJECT_MAX_BYTES } from '../voice-media/private-audio-object.store';
 import { checkOggOpusPages } from './ogg-page-check';
-import { decodeToFloat, pcmDigestOf, probeOutput, startEncoder, type FfmpegBinaries } from './replay-ffmpeg';
+import { AAC_ENCODER_PRIMING_SAMPLES } from './transient-export-plan';
+import { decodeToFloat, editListStart, pcmDigestOf, probeOutput, startEncoder, type FfmpegBinaries } from './replay-ffmpeg';
 import { SourceTooLargeError, type StoreMeter, type TransientAudioStore } from './transient-audio.store';
 import { MixFailure, SAMPLES_PER_MS, type MixPlan, type SourcePlan } from './transient-mix-plan';
 
 /**
- * S8B-07 CP1-B (contract §4 – §5, §9, §10; D-06.3) — executes one MixPlan inside one job's scratch directory.
+ * S8B-07 CP1-B (contract §4 – §5, §9, §10; D-06.3) — executes one MixPlan inside one job's scratch directory, at the plan's
+ * format (playback's 24 kHz / 32 kb/s, or the export's 48 kHz / 96 kb/s, CP-β.3).
  *
  * The output is built block by block (10 s of samples at a time): each block is the unity-gain float sum of every
  * piece that falls in it (no normalization, no compression, no limiter), written to the encoder's stdin with
@@ -59,7 +61,7 @@ class ScratchBudget {
   }
 }
 
-async function decodeSource(source: SourcePlan, index: number, ctx: MixContext, budget: ScratchBudget): Promise<Float32Array> {
+async function decodeSource(source: SourcePlan, index: number, ctx: MixContext, budget: ScratchBudget, rate: number): Promise<Float32Array> {
   // The database recorded each object's exact size: a larger body is refused while it streams, a different one after.
   let bytes: Buffer | null;
   try {
@@ -77,7 +79,7 @@ async function decodeSource(source: SourcePlan, index: number, ctx: MixContext, 
   budget.charge(bytes.length);
   await writeFile(path, bytes);
   try {
-    const decoded = await decodeToFloat(ctx.bin, path, source.expectedSamples + source.toleranceSamples, ctx.signal);
+    const decoded = await decodeToFloat(ctx.bin, path, source.expectedSamples + source.toleranceSamples, ctx.signal, rate);
     if (Math.abs(decoded.length - source.expectedSamples) > source.toleranceSamples) throw new MixFailure('LENGTH_MISMATCH');
     return decoded;
   } finally {
@@ -91,7 +93,7 @@ export async function executeMix(plan: MixPlan, ctx: MixContext): Promise<MixedF
   if (free.bavail * free.bsize < (ctx.minFreeBytes ?? SCRATCH_MIN_FREE_BYTES)) throw new MixFailure('SCRATCH_CAP');
   const budget = new ScratchBudget(ctx.maxScratchBytes ?? SCRATCH_JOB_MAX_BYTES);
   const output = join(ctx.scratchDir, 'out.m4a');
-  const encoder = startEncoder(ctx.bin, output, ctx.signal);
+  const encoder = startEncoder(ctx.bin, output, ctx.signal, plan.format, plan.leadSamples ?? 0);
   // If the encoder fails mid-way, the block loop must stop at once, with the encoder's own failure.
   let encoderFailure: unknown = null;
   encoder.done.catch((error: unknown) => {
@@ -106,7 +108,7 @@ export async function executeMix(plan: MixPlan, ctx: MixContext): Promise<MixedF
       const blockEnd = Math.min(plan.totalSamples, blockStart + BLOCK_SAMPLES);
       // Fetch and decode every source whose first piece starts before this block ends.
       while (next < plan.sources.length && plan.sources[next]!.pieces[0]!.at < blockEnd) {
-        decoded.set(next, await decodeSource(plan.sources[next]!, next, ctx, budget));
+        decoded.set(next, await decodeSource(plan.sources[next]!, next, ctx, budget, plan.format.rate));
         next += 1;
       }
       const block = new Float32Array(blockEnd - blockStart);
@@ -138,7 +140,12 @@ export async function executeMix(plan: MixPlan, ctx: MixContext): Promise<MixedF
   const { size } = await stat(output);
   budget.set(0, size);
   if (size <= 0 || size > VOICE_OBJECT_MAX_BYTES) throw new MixFailure('SCRATCH_CAP');
-  const probed = await probeOutput(ctx.bin, output, ctx.signal);
-  const pcmDigest = await pcmDigestOf(ctx.bin, output, plan.totalSamples + 48_000, ctx.signal);
+  const probed = await probeOutput(ctx.bin, output, ctx.signal, plan.format.rate);
+  // CP-β.3: an export part's file states exactly the encoder's priming and the part's lead as its delay, or the phone would
+  // place its audio off by the difference; never assumed from the arguments.
+  if (plan.ownerKind === 'REPLAY_EXPORT' && await editListStart(output) !== AAC_ENCODER_PRIMING_SAMPLES + (plan.leadSamples ?? 0)) {
+    throw new MixFailure('DECODE_FAILED');
+  }
+  const pcmDigest = await pcmDigestOf(ctx.bin, output, plan.totalSamples + 2 * plan.format.rate, ctx.signal, plan.format.rate);
   return { path: output, byteSize: size, durationMs: probed.durationMs, pcmDigest };
 }
