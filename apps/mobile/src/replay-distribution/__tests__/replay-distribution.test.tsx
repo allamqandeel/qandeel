@@ -28,17 +28,25 @@ const ok = <T,>(value: T): Answer<T> => ({ ok: true, value });
 const MIN = 60_000;
 
 function world(over: { deliverableForMs?: number; check?: (pkg: string) => Answer<{ allowed: boolean; reason: string | null; deliverableForMs: number }>;
-  publishState?: string; uploads?: { status: number; body: string }[]; live?: boolean } = {}) {
+  publishState?: string; uploads?: { status: number; body: string }[]; live?: boolean;
+  /** G-1: the export starts with its DOWNLOAD package alone; SHARE and PUBLISH are prepared by the sheet. */
+  downloadOnly?: boolean; offer?: { share: boolean; publish: boolean };
+  prepare?: (destination: string) => string | null;
+  publication?: () => 'PUBLISHED' | 'NOT_ATTACHED' | 'REFUSED' | 'UNKNOWN';
+  unpublication?: () => 'UNPUBLISHED' | 'REFUSED' | 'UNKNOWN' } = {}) {
   let t = 1_000_000;
   let seq = 0;
   let live = over.live ?? false;
   const callListeners = new Set<(a: boolean) => void>();
   const calls: string[] = [];
   const uploads = [...(over.uploads ?? [{ status: 200, body: '{"state":"VERIFIED","refusal":null}' }])];
+  type Row = { packageId: string; destination: 'DOWNLOAD' | 'SHARE_EXTERNALLY' | 'PUBLISH_TO_PUBLIC_WORLD'; state: string };
+  const rows: Row[] = [{ packageId: DL, destination: 'DOWNLOAD', state: 'AUTHORIZED' }];
+  const shareRow: Row = { packageId: SH, destination: 'SHARE_EXTERNALLY', state: 'AUTHORIZED' };
+  const publishRow: Row = { packageId: PB, destination: 'PUBLISH_TO_PUBLIC_WORLD', state: over.publishState ?? 'PUBLISHABLE' };
+  if (!over.downloadOnly) rows.push(shareRow, publishRow);
   const client: ReplayDistributionClient = {
-    destinations: jest.fn(async () => ok({ deliverableForMs: over.deliverableForMs ?? WORKING_COPY_MAX_MS,
-      destinations: [{ packageId: DL, destination: 'DOWNLOAD' as const, state: 'AUTHORIZED' }, { packageId: SH, destination: 'SHARE_EXTERNALLY' as const, state: 'AUTHORIZED' },
-        { packageId: PB, destination: 'PUBLISH_TO_PUBLIC_WORLD' as const, state: over.publishState ?? 'PUBLISHABLE' }] })),
+    destinations: jest.fn(async () => ok({ deliverableForMs: over.deliverableForMs ?? WORKING_COPY_MAX_MS, destinations: [...rows] })),
     check: jest.fn(async (_s: string, pkg: string) => { calls.push(`check ${pkg}`); return over.check?.(pkg) ?? ok({ allowed: true, reason: null, deliverableForMs: WORKING_COPY_MAX_MS }); }),
     recordDelivery: jest.fn(async (cmd: string, pkg: string, outcome: string) => { calls.push(`evidence ${pkg} ${outcome} ${cmd}`); return ok('RECORDED'); }),
     beginUpload: jest.fn(async (cmd: string) => { calls.push(`begin ${cmd}`); return ok({ uploadId: UP, state: 'RESERVED' as const, refusal: null, expiresInMs: 1_800_000 }); }),
@@ -64,14 +72,25 @@ function world(over: { deliverableForMs?: number; check?: (pkg: string) => Answe
     addListener: jest.fn(() => ({ remove: () => undefined })),
   };
   const evidence = createEvidenceQueue(client, () => t);
+  const video = {
+    offer: over.offer ?? { share: true, publish: true },
+    prepare: jest.fn(async (destination: 'SHARE_EXTERNALLY' | 'PUBLISH_TO_PUBLIC_WORLD') => {
+      calls.push(`prepare ${destination}`);
+      const id = over.prepare !== undefined ? over.prepare(destination) : destination === 'SHARE_EXTERNALLY' ? SH : PB;
+      if (id !== null && !rows.some((r) => r.packageId === id)) rows.push(destination === 'SHARE_EXTERNALLY' ? shareRow : publishRow);
+      return id;
+    }),
+    publish: jest.fn(async (cmd: string, pkg: string) => { calls.push(`g1-publish ${pkg} ${cmd}`); return over.publication?.() ?? 'PUBLISHED' as const; }),
+    unpublish: jest.fn(async (cmd: string, pkg: string) => { calls.push(`g1-unpublish ${pkg} ${cmd}`); return over.unpublication?.() ?? 'UNPUBLISHED' as const; }),
+  };
   const ports: ReplayDistributionPorts = {
-    client, native, evidence, now: () => t, newCommandId: () => `c0000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`,
+    client, native, evidence, video, now: () => t, newCommandId: () => `c0000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`,
     authorization: () => ({ Authorization: 'Bearer t' }),
     liveCall: { active: () => live, subscribe: (l) => { callListeners.add(l); return () => callListeners.delete(l); } },
   };
   const d = createReplayDistribution({ path: PATH, setId: SET, doneAt: t }, ports);
   return {
-    d, client, native, calls,
+    d, client, native, calls, video,
     advance: (ms: number) => { t += ms; },
     startCall: () => { live = true; for (const l of callListeners) l(true); },
   };
@@ -194,6 +213,80 @@ describe('every delivery is checked first; the evidence (P-2)', () => {
   });
 });
 
+describe('G-1: the creator\'s own packages, from a video made under DOWNLOAD alone (0207 10b)', () => {
+  it('offers sharing and publishing from the hint; «مشاركة» prepares its own SHARE package on the first press, then checks it', async () => {
+    const w = world({ downloadOnly: true });
+    await w.d.open();
+    expect(w.d.getState().offered).toEqual({ save: true, share: true, publish: true });
+    await w.d.share();
+    await w.d.share();
+    expect(w.calls.filter((c) => c.startsWith('prepare') || c.startsWith('check'))).toEqual(['prepare SHARE_EXTERNALLY', `check ${SH}`, `check ${SH}`]);
+    expect(w.native.share).toHaveBeenCalledTimes(2);
+  });
+
+  it('nothing is offered the hint withholds; a refused preparation shares nothing and says UNAVAILABLE', async () => {
+    const closed = world({ downloadOnly: true, offer: { share: false, publish: false } });
+    await closed.d.open();
+    expect(closed.d.getState().offered).toEqual({ save: true, share: false, publish: false });
+    const w = world({ downloadOnly: true, prepare: () => null });
+    await w.d.open();
+    await w.d.share();
+    expect(w.native.share).not.toHaveBeenCalled();
+    expect(w.client.check).not.toHaveBeenCalled();
+    expect(w.d.getState()).toMatchObject({ phase: 'READY', notice: 'UNAVAILABLE', activity: null });
+  });
+
+  it('PUBLISH is prepared only after the explicit confirmation, never from the DOWNLOAD or SHARE authority; then upload, commit, publish', async () => {
+    const w = world({ downloadOnly: true });
+    await w.d.open();
+    await w.d.save();
+    await w.d.publish(false);
+    expect(w.video.prepare).not.toHaveBeenCalled();
+    await w.d.publish(true);
+    expect(w.calls.filter((c) => !c.startsWith('evidence') && c !== `check ${DL}`)).toEqual(['prepare PUBLISH_TO_PUBLIC_WORLD', `check ${PB}`,
+      expect.stringMatching(/^begin /u), 'put', 'commit', expect.stringMatching(new RegExp(`^g1-publish ${PB} `, 'u'))]);
+    expect(w.client.beginUpload).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ packageId: PB }));
+    expect(w.d.getState()).toMatchObject({ published: true, notice: 'PUBLISHED' });
+    // Saving and sharing go on after the publication (D2 (a)).
+    await w.d.save();
+    await w.d.share();
+    expect(w.native.saveToLibrary).toHaveBeenCalledTimes(2);
+    expect(w.native.share).toHaveBeenCalledTimes(1);
+  });
+
+  it('a publication refused after the commit publishes nothing; asking again asks the publication alone, never a second upload', async () => {
+    let answer: 'REFUSED' | 'PUBLISHED' = 'REFUSED';
+    const w = world({ downloadOnly: true, publication: () => answer });
+    await w.d.open();
+    await w.d.publish(true);
+    expect(w.d.getState()).toMatchObject({ published: false, notice: 'UNAVAILABLE', activity: null });
+    answer = 'PUBLISHED';
+    await w.d.publish(true);
+    expect(w.calls.filter((c) => c === 'put')).toHaveLength(1);
+    expect(w.calls.filter((c) => c.startsWith('g1-publish'))).toHaveLength(2);
+    expect(w.d.getState()).toMatchObject({ published: true, notice: 'PUBLISHED' });
+  });
+
+  it('no answer to the publication or to «إلغاء النشر» asks again under the SAME command', async () => {
+    const answers: ('UNKNOWN' | 'PUBLISHED')[] = ['UNKNOWN', 'PUBLISHED'];
+    const offs: ('UNKNOWN' | 'UNPUBLISHED')[] = ['UNKNOWN', 'UNPUBLISHED'];
+    const w = world({ downloadOnly: true, publication: () => answers.shift() ?? 'PUBLISHED', unpublication: () => offs.shift() ?? 'UNPUBLISHED' });
+    await w.d.open();
+    await w.d.publish(true);
+    const pubs = w.calls.filter((c) => c.startsWith('g1-publish'));
+    expect(pubs).toHaveLength(2);
+    expect(new Set(pubs).size).toBe(1);
+    await w.d.withdraw();
+    expect(w.d.getState()).toMatchObject({ published: true, notice: 'FAILED' });
+    await w.d.withdraw();
+    const unpubs = w.calls.filter((c) => c.startsWith('g1-unpublish'));
+    expect(unpubs).toHaveLength(2);
+    expect(new Set(unpubs).size).toBe(1);
+    expect(w.d.getState()).toMatchObject({ published: false, notice: 'WITHDRAWN' });
+    expect(w.client.withdraw).not.toHaveBeenCalled();
+  });
+});
+
 describe('PUBLISH (§7, annex B / D)', () => {
   it('needs the explicit confirmation; reserves, uploads the working copy, commits; withdrawal stops it', async () => {
     const w = world();
@@ -201,11 +294,16 @@ describe('PUBLISH (§7, annex B / D)', () => {
     await w.d.publish(false);
     expect(w.client.beginUpload).not.toHaveBeenCalled();
     await w.d.publish(true);
-    expect(w.calls.filter((c) => !c.startsWith('evidence'))).toEqual([`check ${PB}`, expect.stringMatching(/^begin /u), 'put', 'commit']);
+    // G-1: the upload's completion and commit first; the publication is then its own request to the API.
+    expect(w.calls.filter((c) => !c.startsWith('evidence'))).toEqual([`check ${PB}`, expect.stringMatching(/^begin /u), 'put', 'commit',
+      expect.stringMatching(new RegExp(`^g1-publish ${PB} `, 'u'))]);
     expect(w.native.upload).toHaveBeenCalledWith(`https://media.test/voice/transient/public-uploads/${UP}/content`, { Authorization: 'Bearer t' }, PATH);
     expect(w.d.getState()).toMatchObject({ published: true, notice: 'PUBLISHED', activity: null });
     await w.d.withdraw();
     expect(w.d.getState()).toMatchObject({ published: false, notice: 'WITHDRAWN' });
+    // «إلغاء النشر» is G-1's (the approval, then the video), never the Media Service's bytes-only stop.
+    expect(w.calls.filter((c) => c.startsWith('g1-unpublish'))).toHaveLength(1);
+    expect(w.client.withdraw).not.toHaveBeenCalled();
   });
 
   it('an interrupted upload resumes under the SAME command (the same reservation), never a new one', async () => {

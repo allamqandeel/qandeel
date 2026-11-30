@@ -146,10 +146,23 @@ test('the in-app Replay draws K1V + F2; the frozen-hold drift and the two-second
   // RE-ANCHORED by S8B-07 CP2-B (the PO's execution authorization, 2026-11-30; a declared re-anchor): CP2-B's delivery code
   // (`src/replay-distribution/`) may name the export module's TYPES, nothing more — it delivers a finished copy and never
   // starts an export. Every other shipped surface still names nothing of it.
+  // RE-ANCHORED again by S8B-07 CP2-B G-1 (the PO's "G-1 FINAL AUTHORIZATION" and the order to wire «إنشاء فيديو» end to
+  // end, 2026-11-30; record §23.4 (6), a declared re-anchor): ONE product entry starts an export, the Replay Player's
+  // «إنشاء فيديو» (`src/replay-video/`), and only its controller calls the engine; its runtime factory assembles the
+  // export's ports. The runtime entry names the audio seam's type only. Every other shipped surface (the integration
+  // owner included: it obtains the controller from `replay-video`) still names nothing of it.
   const deliveryOwn = (x) => x.startsWith('apps/mobile/src/replay-distribution/');
-  for (const p of shipped.filter((x) => !exportOwn(x) && !deliveryOwn(x))) {
+  const videoOwn = (x) => x.startsWith('apps/mobile/src/replay-video/');
+  const ENTRY = 'apps/mobile/src/runtime-entry/mobile-runtime-entry.ts';
+  for (const p of shipped.filter((x) => !exportOwn(x) && !deliveryOwn(x) && !videoOwn(x) && x !== ENTRY)) {
     assert.doesNotMatch(read(p), /replay-export['/]|QandeelReplayExport|startReplayVideoExport/u, `${p}: no product surface starts an export (CP2-B; QAN-BL-PRIV-06)`);
   }
+  const starters = shipped.filter((x) => !exportOwn(x) && /startReplayVideoExport\(/u.test(read(x)));
+  assert.deepEqual(starters, ['apps/mobile/src/replay-video/video-controller.ts'], 'the ONE product entry that starts an export');
+  const entry = read(ENTRY);
+  assert.doesNotMatch(entry, /startReplayVideoExport|loadReplayExportNative|QandeelReplayExport/u, 'the runtime entry starts no export');
+  for (const line of entry.split('\n').filter((l) => /replay-export['/]/u.test(l))) assert.match(line, /^import type /u, `${ENTRY}: types only from the export module`);
+  for (const p of shipped.filter(videoOwn)) assert.doesNotMatch(read(p), /QandeelReplayExport|requireOptionalNativeModule/u, `${p}: the native module only through the export module's loader`);
   for (const p of shipped.filter(deliveryOwn)) {
     const text = read(p);
     assert.doesNotMatch(text, /startReplayVideoExport|loadReplayExportNative|QandeelReplayExport/u, `${p}: the delivery code never starts an export`);

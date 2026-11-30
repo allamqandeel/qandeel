@@ -1,5 +1,26 @@
 # QANDEEL — Current State
 
+> **S8B-07 CP2-B — R2 DECISIONS AND G-1, THE CREATOR'S OWN PATH — IMPLEMENTED / READY FOR PO REVIEW ON DRAFT PR #420 (NOT MERGED, NOT CLOSED) — 2026-11-30, later the same day (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.13. Where it differs from the CP2-B entry below, it binds.
+> - The Copy Gate is CLOSED: 26 rows APPROVED.
+> - D1: `avc1/chrm` is checked by content. D2 (a): the working copy's deadline has its own row, and the fingerprint goes at the publication's commit.
+> - G-1 is implemented in `0207` §10b: four INVOKER wrappers over `replay_private` DEFINERs and the frozen I-06C / I-05A primitives. The identity comes from `auth.uid()` alone; there is no service role and no frozen grant change.
+> - The API has four routes.
+> - «إنشاء فيديو» is in the Replay Player's bar, offered only on the server's hint. It is the one product entry that starts an export, a declared re-anchor of CP2-A.2's rule.
+> - «إلغاء النشر» uses G-1's route.
+>
+> **Pending:**
+> - the four `0207` scenarios U1 / U2 / P1 / A1 on Linux (they fail locally only from the host's clock skew, and their criteria are unchanged);
+> - the native D1 tests;
+> - the one HONOR session (AC-24, H-1 – H-12, VIS-02);
+> - the focused iOS simulator proof.
+>
+> Physical iPhone is NOT TESTED. **Backlog (120 items):**
+> - `QAN-BL-CI-06` is admitted (owner `CI-IOS-01`);
+> - `QAN-BL-REPLAY-PUB-01` is widened into G-1 (before CP2-B closes; implemented) and G-2 (the Public World's viewing and audience binding; before S8B-07 closes and before any production PUBLISH; open);
+> - `QAN-BL-CI-04` gains a progress note.
+>
+> No merge without «ادمج». No deployment, hosting or opened gate. S8B-07 is not closed.
+>
 > **S8B-07 CP2-B — SAVE, SHARE AND PUBLISH THE FINISHED REPLAY VIDEO — IMPLEMENTED / READY FOR PO REVIEW ON DRAFT PR #420 (NOT MERGED, NOT CLOSED); CP2-A.2 CLOSED / MERGED — 2026-11-30 (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §22.15, §23. **CP2-A.2 is CLOSED / MERGED** through PR #419 as `06c6398b`, with the PO's scoped exception; its BG-08 / BG-09 are reconciled in this change, as the merge asked. **CP2-B (Draft PR #420):**
 > - migration `0207` (not hosted);
 > - `QANDEEL_REPLAY_EXPORT_SANITIZATION_V1` on both phones and the server, in place, with no re-encode and `mdat` untouched;

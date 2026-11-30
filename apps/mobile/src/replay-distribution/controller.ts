@@ -14,6 +14,11 @@
  *    upload at once (its connection closed; the server's heartbeat refuses it as well).
  *  - The evidence (P-2) is queued with its command id made before the delivery; its failure is never shown.
  *  - The copy's words are the sheet's; this holds no text, no path in its state, and logs nothing.
+ *  - G-1 (0207 section 10b; the Product Owner's "G-1 FINAL AUTHORIZATION", 2026-11-30): «مشاركة» prepares its own SHARE
+ *    package when first pressed, and the publication prepares its own PUBLISH package only after the explicit
+ *    confirmation — never by reusing the DOWNLOAD or SHARE authority. The upload's completion and commit come first; the
+ *    publication is then asked of the API, separately. «إلغاء النشر» is the API's G-1 route (the approval withdrawn, then
+ *    the video), never the Media Service's bytes-only stop.
  */
 import type { ReplayDeliveryNative } from '../replay-export/native';
 import type { ReplayDistributionClient, ReplayDestinationRow, ReplayDeliveryOutcome } from './client';
@@ -26,8 +31,21 @@ export const SHARE_GRACE_MS = 10 * 60_000;
 /** An interrupted upload is resumed under the same command this many more times before it is given up. */
 export const UPLOAD_RESUMES = 2;
 
+/** G-1: the creator's own packages and publication, on the API, bound to the export's Replay version. */
+export interface ReplayDistributionVideo {
+  /** What the server offered for this version when the video was made (a hint; every act re-checks). */
+  readonly offer: { readonly share: boolean; readonly publish: boolean };
+  /** Prepares, or finds, this destination's own package; null: not now. PUBLISH only after the explicit confirmation. */
+  prepare(destination: 'SHARE_EXTERNALLY' | 'PUBLISH_TO_PUBLIC_WORLD'): Promise<string | null>;
+  /** The publication, once the video is attached. UNKNOWN: no answer (the same command is asked again). */
+  publish(commandId: string, packageId: string): Promise<'PUBLISHED' | 'NOT_ATTACHED' | 'REFUSED' | 'UNKNOWN'>;
+  /** «إلغاء النشر», never gated. */
+  unpublish(commandId: string, packageId: string): Promise<'UNPUBLISHED' | 'REFUSED' | 'UNKNOWN'>;
+}
+
 export interface ReplayDistributionPorts {
   readonly client: ReplayDistributionClient;
+  readonly video: ReplayDistributionVideo;
   readonly native: ReplayDeliveryNative;
   readonly evidence: EvidenceQueue;
   /** The phone's monotonic clock, ms (never the wall clock). */
@@ -96,6 +114,10 @@ export function createReplayDistribution(request: ReplayDistributionRequest, por
   let shareHandedAt: number | null = null;
   let publishCommand: string | null = null;
   let uploadId: string | null = null;
+  /** G-1: the video is attached to its PUBLISH package (committed); only the publication is left to ask. */
+  let attached = false;
+  let publicationCommand: string | null = null;
+  let unpublishCommand: string | null = null;
   let userCancelled = false;
   let callStopped = false;
   let gone = false;
@@ -130,6 +152,28 @@ export function createReplayDistribution(request: ReplayDistributionRequest, por
     callStopped = true;
     native.cancelDelivery();
   });
+
+  /** Reads the destinations again (a package was just prepared); the deadline only ever comes earlier. */
+  const refresh = async (): Promise<boolean> => {
+    const askedAt = now();
+    const answer = await client.destinations(request.setId);
+    if (gone || !answer.ok) return false;
+    bound(answer.value.deliverableForMs, askedAt);
+    rows = answer.value.destinations;
+    return true;
+  };
+
+  /** G-1: this destination's own package, prepared when first needed; false: not now (said as UNAVAILABLE). */
+  const ensure = async (destination: 'SHARE_EXTERNALLY' | 'PUBLISH_TO_PUBLIC_WORLD', kind: 'SHARE' | 'PUBLISH'): Promise<boolean> => {
+    if (packageOf(destination) !== null) return true;
+    if (state.phase !== 'READY' || state.activity !== null || expired()) return false;
+    set({ activity: kind === 'SHARE' ? { kind: 'SHARE' } : { kind: 'PUBLISH', sent: 0, total: 0 }, notice: null });
+    const packageId = await ports.video.prepare(destination);
+    const read = packageId !== null && await refresh();
+    set({ activity: null });
+    if (!read || packageOf(destination)?.packageId !== packageId) { set({ notice: packageId === null ? 'UNAVAILABLE' : 'FAILED' }); return false; }
+    return true;
+  };
 
   /** The check before a delivery: the package's own authority now; SOURCE_UNAVAILABLE deletes the copy. */
   const checked = async (destination: ReplayDestinationRow['destination']): Promise<string | null> => {
@@ -226,6 +270,20 @@ export function createReplayDistribution(request: ReplayDistributionRequest, por
     return 'FAILED';
   };
 
+  /** G-1: the publication of the attached video, under one command (reused when no answer came). */
+  const publication = async (): Promise<void> => {
+    const pkg = packageOf('PUBLISH_TO_PUBLIC_WORLD');
+    if (pkg === null || state.activity !== null) return;
+    set({ activity: { kind: 'PUBLISH', sent: 0, total: 0 }, notice: null });
+    publicationCommand ??= ports.newCommandId();
+    let answer = await ports.video.publish(publicationCommand, pkg.packageId);
+    if (answer === 'UNKNOWN') answer = await ports.video.publish(publicationCommand, pkg.packageId);
+    if (answer !== 'UNKNOWN') publicationCommand = null;
+    set({ activity: null, published: answer === 'PUBLISHED' || state.published,
+      notice: answer === 'PUBLISHED' ? 'PUBLISHED' : answer === 'REFUSED' || answer === 'NOT_ATTACHED' ? 'UNAVAILABLE' : 'FAILED' });
+    afterActivity();
+  };
+
   return {
     getState: () => state,
     subscribe(listener) {
@@ -244,7 +302,12 @@ export function createReplayDistribution(request: ReplayDistributionRequest, por
       const publishRow = packageOf('PUBLISH_TO_PUBLIC_WORLD');
       set({
         phase: 'READY',
-        offered: { save: packageOf('DOWNLOAD') !== null, share: packageOf('SHARE_EXTERNALLY') !== null, publish: publishRow !== null },
+        offered: {
+          save: packageOf('DOWNLOAD') !== null,
+          // The hint offers more only beside the export's own DOWNLOAD package: no row, nothing is deliverable.
+          share: packageOf('SHARE_EXTERNALLY') !== null || (packageOf('DOWNLOAD') !== null && ports.video.offer.share),
+          publish: publishRow !== null || (packageOf('DOWNLOAD') !== null && ports.video.offer.publish),
+        },
         published: publishRow?.state === 'PUBLISHED',
       });
       tick();
@@ -264,6 +327,7 @@ export function createReplayDistribution(request: ReplayDistributionRequest, por
 
     async share() {
       const commandId = ports.newCommandId();
+      if (!(await ensure('SHARE_EXTERNALLY', 'SHARE'))) return;
       const packageId = await checked('SHARE_EXTERNALLY');
       if (packageId === null) return;
       set({ activity: { kind: 'SHARE' }, notice: null });
@@ -277,6 +341,8 @@ export function createReplayDistribution(request: ReplayDistributionRequest, por
     async publish(confirmed) {
       if (confirmed !== true || state.published) return;
       if (ports.liveCall.active()) { set({ notice: 'LIVE_CALL' }); return; }
+      if (!(await ensure('PUBLISH_TO_PUBLIC_WORLD', 'PUBLISH'))) return;
+      if (attached) { await publication(); return; }
       const packageId = await checked('PUBLISH_TO_PUBLIC_WORLD');
       if (packageId === null) return;
       userCancelled = false;
@@ -287,9 +353,14 @@ export function createReplayDistribution(request: ReplayDistributionRequest, por
         if (expired() || userCancelled) break;
         outcome = await publishOnce(packageId);
       }
-      if (outcome === 'PUBLISHED') { publishCommand = null; uploadId = null; }
-      set({ activity: null, published: outcome === 'PUBLISHED' || state.published,
-        notice: outcome === 'PUBLISHED' ? 'PUBLISHED' : outcome === 'RESUME' ? 'FAILED' : state.phase === 'EXPIRED' ? 'EXPIRED' : outcome });
+      if (outcome === 'PUBLISHED') {
+        // The upload is complete and committed: the video is attached. The publication is its own request (G-1).
+        publishCommand = null; uploadId = null; attached = true;
+        set({ activity: null });
+        await publication();
+        return;
+      }
+      set({ activity: null, notice: outcome === 'RESUME' ? 'FAILED' : state.phase === 'EXPIRED' ? 'EXPIRED' : outcome });
       afterActivity();
     },
 
@@ -311,8 +382,11 @@ export function createReplayDistribution(request: ReplayDistributionRequest, por
       const pkg = packageOf('PUBLISH_TO_PUBLIC_WORLD');
       if (pkg === null || !state.published || state.activity !== null) return;
       set({ activity: { kind: 'WITHDRAW' }, notice: null });
-      const answer = await client.withdraw(pkg.packageId);
-      set({ activity: null, published: !(answer.ok && answer.value), notice: answer.ok && answer.value ? 'WITHDRAWN' : 'FAILED' });
+      // G-1's «إلغاء النشر» (the approval, then the video): one command, reused when no answer came.
+      unpublishCommand ??= ports.newCommandId();
+      const answer = await ports.video.unpublish(unpublishCommand, pkg.packageId);
+      if (answer !== 'UNKNOWN') unpublishCommand = null;
+      set({ activity: null, published: answer !== 'UNPUBLISHED', notice: answer === 'UNPUBLISHED' ? 'WITHDRAWN' : answer === 'REFUSED' ? 'UNAVAILABLE' : 'FAILED' });
     },
 
     tick,

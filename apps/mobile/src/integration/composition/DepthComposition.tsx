@@ -105,7 +105,8 @@ import { GlobalSwitcher, globalSwitcherHeight, SharedWorldArea, type WorldArea }
 import { PublicWorldArea } from '../../public-world';
 import { PublicShareEntry, usePublicShareSelection } from '../../public-share';
 import { ReplayEntryControl, ReplayEntryMenu, ReplayNoticeLine, useReplaySelection } from '../../replay-entry';
-import { ReplayAnalysisEntry, ReplayPlayer, ReplayPreviewAction } from '../../replay-player';
+import { ReplayAnalysisEntry, ReplayPlayer, ReplayPreviewAction, type ReplayPlayerVideo } from '../../replay-player';
+import { useReplayVideoEntry } from '../../replay-video';
 import type { DirectEntryDestination, ExportVoiceSet } from '../../runtime-entry';
 import type { ResponsiveInsets } from '../../responsive';
 import type { ProductLocale } from '../locale/product-locale';
@@ -192,6 +193,10 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   const replayPlayer = runtime.replayPlayer;
   // S8B-07 CP1-B (Sheet B): the player's original-audio surface, for the versions its clock source times.
   const replayAudioSurface = useMemo(() => createReplayAudioSurface(runtime.replayAudio, replayPlayer), [runtime.replayAudio, replayPlayer]);
+  // S8B-07 CP2-B G-1: «إنشاء فيديو» in the player bar; absent (no Replay Media origin): exactly the CP2-A player.
+  const replayVideo = runtime.replayVideo;
+  const replayVideoEntry = useMemo((): ReplayPlayerVideo | undefined => (replayVideo === null ? undefined
+    : { useEntry: (view, stageClock, language) => useReplayVideoEntry(replayVideo, view, stageClock, language) }), [replayVideo]);
   const playerOpen = useSyncExternalStore(replayPlayer.subscribe, () => replayPlayer.getState().open !== null);
   const reduceMotion = useReduceMotion();
   const incoming = useSharedValue(1);
@@ -931,7 +936,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
           S7-04 — the Replay passage, over whichever depth opened it (the Personal world only). The depth beneath stays
           mounted and out of reach; Back, and the passage's own way back, return to it exactly as it was.
         */}
-        {onSignOut !== undefined && area === 'MY_WORLD' ? <ReplayPlayer controller={replayPlayer} language={locale.language} insets={edges} surface={replayAudioSurface} /> : null}
+        {onSignOut !== undefined && area === 'MY_WORLD' ? <ReplayPlayer controller={replayPlayer} language={locale.language} insets={edges} surface={replayAudioSurface} {...(replayVideoEntry === undefined ? {} : { video: replayVideoEntry })} /> : null}
         {/*
           A3-01 — the one ordinary Attention Strip, attached under the non-Analysis upper chrome. Never at the Analysis
           depth: the presentation law never presents ordinary attention there, and this host never mounts it there.

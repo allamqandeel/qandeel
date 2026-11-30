@@ -1,6 +1,6 @@
 # QANDEEL S8B-07 — Original Audio Replay, Media Rendering & Distribution: Implementation Record v1
 
-**Slice (2026-11-30, CP2-B):** S8B-07 CP2-B — save, share and publish the finished Replay video — **IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED** on Draft PR #420 (§23). Migration `0207` (not hosted); `QANDEEL_REPLAY_EXPORT_SANITIZATION_V1` on both phones and the server; the proxied checked public upload (control B); the one working copy and its server deadline; the one sheet after DONE (not mounted: no product entry starts an export). **NOT TESTED:** the HONOR session H-1 – H-12, VIS-02 V-b / V-c, the SEI scan of iOS output, on-phone sanitization time and memory (a real HONOR export, sanitized by the reference on this PC, shows no SEI, every metadata tag removed and `mdat` and the decode unchanged: §23.11), physical iPhone. The Copy Gate is PROPOSED. `REPLAY_AUDIO_DISTRIBUTION` stays DISABLED; I-06C refuses. No merge, deployment, hosting or opened gate. S8B-07 is not closed (CP3 stays its own, not started).
+**Slice (2026-11-30, CP2-B):** S8B-07 CP2-B — save, share and publish the finished Replay video — **IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED** on Draft PR #420 (§23). Migration `0207` (not hosted); `QANDEEL_REPLAY_EXPORT_SANITIZATION_V1` on both phones and the server; the proxied checked public upload (control B); the one working copy and its server deadline; the one sheet after DONE (not mounted: no product entry starts an export). **NOT TESTED:** the HONOR session H-1 – H-12, VIS-02 V-b / V-c, the SEI scan of iOS output, on-phone sanitization time and memory (a real HONOR export, sanitized by the reference on this PC, shows no SEI, every metadata tag removed and `mdat` and the decode unchanged: §23.11), physical iPhone. The Copy Gate is PROPOSED. `REPLAY_AUDIO_DISTRIBUTION` stays DISABLED; I-06C refuses. No merge, deployment, hosting or opened gate. S8B-07 is not closed (CP3 stays its own, not started). *(Later the same day, §23.13: the Product Owner's R2 decisions — the Copy Gate CLOSED, 26 rows; D1 and D2 (a) — and G-1, the creator's own path: «إنشاء فيديو» in the Replay Player's bar now starts the export and mounts the sheet. Still IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED.)*
 
 **Slice (2026-11-30, CP2-A.2 closure):** S8B-07 CP2-A.2, continuous Replay video — **CLOSED / MERGED** through PR #419 as `06c6398b`, with the PO's scoped exception (§22.15; BG-08 / BG-09 reconciled in CP2-B's change, as the merge asked).
 
@@ -4078,7 +4078,9 @@ documentation to reconcile within next authorized change without standalone docu
 
 **Slice:** `S8B-07 CP2-B — IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED`. One branch,
 `replay/s8b-07-cp2b-distribution`, and one Draft PR, #420. Migration `0207` is not hosted. Nothing is deployed, and no
-production gate is opened: `REPLAY_AUDIO_DISTRIBUTION` stays DISABLED, and I-06C refuses.
+production gate is opened: `REPLAY_AUDIO_DISTRIBUTION` stays DISABLED, and I-06C refuses. §23.13 records the Product
+Owner's R2 decisions and G-1 (later the same day); where it differs from §23.2 – §23.12, it binds, and the earlier text
+is kept as written.
 
 ### 23.1 Authority
 
@@ -4226,10 +4228,11 @@ also writes `chrm` inside `avc1`. CP2-B's sanitization removes or neutralizes al
 5. **Control B's proxied upload** replaces §7's signed PUT, as the annex declares.
 6. **The sheet is not mounted in the product.** No product surface starts an export (CP2-A.2's rule, kept), so nothing
    opens the sheet yet. It is proven by its tests. A product entry is a later, separately authorized step, recorded in
-   the Backlog's change log; it is not an item while the PO decides its form.
+   the Backlog's change log; it is not an item while the PO decides its form. *(Superseded, §23.13: the PO chose the
+   form — «إنشاء فيديو» in the player bar — and ordered it wired end to end; CP2-A.2's rule is re-anchored to exactly it.)*
 7. **The Copy Gate is not closed (AC-23).** Every row of `copy.ts` is PROPOSED, except two reused verbatim from the closed
    S7-02 gate. This includes the iOS Photos purpose: «يحفظ قنديل في الصور الفيديو الذي يُطلب حفظه فقط.» / "Qandeel saves
-   to Photos only the video you ask it to save."
+   to Photos only the video you ask it to save." *(Superseded, §23.13: the Copy Gate is CLOSED, 26 rows APPROVED.)*
 
 ### 23.5 Declared re-anchors (each stated in the PR body)
 
@@ -4273,8 +4276,8 @@ also writes `chrm` inside `avc1`. CP2-B's sanitization removes or neutralizes al
 | AC-20 D-07 end to end; the production seam bodies unchanged | PASS | `0207` P1 and its static check |
 | AC-21 the descriptor's V2 extension exact; V1 unchanged | PASS | `0207` |
 | AC-22 the minimum permissions | PASS (static: manifest and plist) | the CP2-A.2 contract (re-anchored), the photo verifier |
-| AC-23 the Copy Gate closed | **OPEN: PROPOSED, the PO's review** | `copy.ts` |
-| AC-24 the HONOR session H-1 … H-12 and the iOS simulator | **NOT TESTED** | no HONOR attached to this host during CP2-B (`adb devices` empty); no simulator UI flow, because no product entry |
+| AC-23 the Copy Gate closed | **CLOSED** (§23.13): 26 rows APPROVED by the PO, R2; earlier: OPEN, PROPOSED | `copy.ts`; its test pins every row |
+| AC-24 the HONOR session H-1 … H-12 and the iOS simulator | **NOT TESTED** | no HONOR attached to this host during CP2-B (`adb devices` empty); no simulator UI flow, because no product entry. *(§23.13: the product entry now exists; the one HONOR session and the focused iOS simulator proof are still to come.)* |
 
 ### 23.7 Closure criteria (CL-01 … CL-08)
 
@@ -4439,3 +4442,109 @@ The local evidence is kept outside the repository, in `QANDEEL_REPORTS/S8B-07/CP
   - closing the current Replay scope (CP2-A, CP2-B) is not closing S8B-07;
   - CP2-B is not closed;
   - merge only on «ادمج».
+- *(Later the same day, §23.13: the Copy Gate and the entry's form are decided; `avc1/chrm` is now content-checked (D1);
+  V-a's reuse stands for the PO's confirmation.)*
+
+### 23.13 The Product Owner's R2 decisions and G-1, the creator's own path (2026-11-30, the same Draft PR; NOT MERGED)
+
+**Authority, in order:**
+- the PO's R2 acceptance decisions on the review package. They are kept outside the repository, in
+  `QANDEEL_REPORTS/S8B-07/CP2-B/S8B-07_CP2-B_ACCEPTANCE_DECISIONS_R2_AR.md`;
+- the PO's "S8B-07 CP2-B — G-1 FINAL AUTHORIZATION";
+- the PO's "RESUME FROM SAFE POINT", which ordered the button wired end to end, unpublish on G-1's own route, the four
+  `0207` scenarios verified on Linux without changing their criteria, the native D1 tests completed, the local
+  environment and dry run prepared, and the PO notified when the one HONOR session is ready.
+
+None of them authorizes a merge, a deployment, hosting or a paid resource.
+
+**Decided (R2):**
+- **The Copy Gate is CLOSED (AC-23).** `copy.ts` holds 26 rows, all APPROVED in the PO's wording. «إلغاء النشر» is used,
+  never «سحب», and «العالم العام» throughout.
+- **The entry's form.** The button is «إنشاء فيديو» / "Create video", in the Replay Player's bar. It is hidden unless the
+  server confirms, and every later step is still checked by the server.
+- **D1: `avc1/chrm` is checked by content, not only by size.** The two bytes are each a chroma-location code from the
+  closed set 0 – 7, and any other value is `UNKNOWN_BOX`. This holds in all three sanitizers (TS, Kotlin, Swift). The iOS
+  writer test reads the bytes from AVAssetWriter's real output and asserts they are the same across two exports. The
+  native Kotlin and Swift tests run in the focused native-tests workflow. §23.4 (1) stays PROPOSED until they pass.
+- **D2 (a): the working copy's deadline is separate from the fingerprint.**
+  - `voice_private.export_delivery_windows` holds one row per export set, with `deliver_until` alone: no content, erased
+    with the account.
+  - `destinations` and the check before every save or share read that row.
+  - The fingerprint is deleted inside the publication's commit transaction.
+  - Verifiers `0183`, `0185`, `0186`, `0206` and `0207` are re-anchored; there are now 17 internals.
+- **D3 – D7** as the review recorded them. D5 keeps the app's API 24 floor; no video is offered below API 29.
+- **The Backlog:**
+  - `QAN-BL-CI-06` is admitted (owner `CI-IOS-01`, three separate cases);
+  - `QAN-BL-CI-04` gains a progress note;
+  - `QAN-BL-REPLAY-PUB-01` is widened into G-1 and G-2, each with its deadline.
+
+**G-1, implemented (not merged):**
+- **`0207` §10b, the S7-01 pattern.** Four public `SECURITY INVOKER` wrappers each call one `replay_private`
+  `SECURITY DEFINER`, which calls the frozen I-06C / I-05A primitives unchanged:
+  - `read_my_replay_video_availability_v1`;
+  - `prepare_my_replay_video_package_v1`;
+  - `publish_my_replay_video_v1`;
+  - `withdraw_my_replay_video_publication_v1`.
+
+  The rules:
+  - the human is `auth.uid()` alone;
+  - no frozen grant changes, and no service role takes part; default-deny;
+  - DOWNLOAD and SHARE never publish, and their authority is not reused for PUBLISH;
+  - PUBLISH needs the explicit confirmation;
+  - the upload's completion and commit stay separate from the publication;
+  - a retried command answers what it committed;
+  - the same command id for another request is `COMMAND_CONFLICT` (23505);
+  - a serialization or `PT409` race is `SOURCE_CHANGED`;
+  - «إلغاء النشر» is never gated;
+  - I-05A's existing audience rules apply.
+- **The API.** Four routes on the user's JWT through the Data API: `GET /replay/:replayId/versions/:versionId/video`,
+  `POST …/video-packages` (PUBLISH only with `confirmed: true`), and `POST /replay/video-packages/:packageId/publish` and
+  `…/unpublish`. Every answer is decoded exactly. The route census grows by four.
+- **The app.** `src/replay-video/`:
+  - The video controller asks the hint once per finalized version shown. It offers nothing without the hint, a phone that
+    can export, and the delivery module.
+  - The press prepares the DOWNLOAD package alone; «إنشاء فيديو» is no consent to share or publish.
+  - It then exports through CP2-A.2's engine, unchanged. A live call stops it.
+  - The export's audio parts are released whatever the outcome.
+  - DONE hands the one working copy to the sheet, with the preview.
+  - The sheet prepares its own SHARE and PUBLISH packages on G-1's route, publishes after the commit, and withdraws on
+    G-1's route. The Replay Media Service's `DELETE public-videos/:packageId` withdraws bytes only, and the product no
+    longer calls it.
+- **The runtime.** The runtime entry gains an optional `replayVideoFor`, null without a Replay Media origin. The
+  integration owner obtains the controller per generation and disposes it on retire. It starts no export itself.
+
+**Declared deviations and re-anchors (each also in the PR body):**
+1. **CP2-A.2's "no product surface starts an export" is re-anchored to exactly one entry.** Only
+   `replay-video/video-controller.ts` calls the engine. The runtime entry names the export module's types only. Every
+   other shipped surface still names nothing of it (`s8b-07-cp2a2-continuous-video-contract`).
+2. **The Replay Player gains one optional prop, `video`.** It adds the act to the bar beside the lifecycle's acts and the
+   overlay over the stage. Without it, the player is exactly the CP2-A player, and every existing player test passes
+   unchanged. The S7-04 "passage of the Personal world only" pin admits exactly this prop. No COSMOS file, no part of
+   the Replay engine, the video writer or the video's quality changes.
+3. **The video's scene is laid out at the export's size** (`REPLAY_EXPORT_WORLD`, 720 × 1280), from COSMOS's own exported
+   functions. Lane B's attention is not drawn into the video, as in the accepted CP-β export.
+4. **S7-04's frozen pins on `replay.controller.ts`, `replay.repository.ts`, `replay.service.ts` and `replay.types.ts`**
+   are re-anchored. G-1 is additive there, and every existing read, decoder and route is unchanged.
+5. **`0150`'s census** admits the G-1 entry points that absorb I-06C (ABSORBED, with a conditional filter).
+6. **Jest:** `expo-video` has no native player under Jest, so the delivery suite's stand-in is now global.
+
+**Verification (local; Linux CI is the verdict where stated):**
+- `verify-migration-0207`: G0 and G1 pass locally.
+  - U1, U2, P1 and A1 fail on this host only at their "due now" comparisons, because the database's clock runs about
+    15 ms ahead of Node (+14.3 to +15.3 ms measured; evidence in `QANDEEL_REPORTS/S8B-07/CP2-B/g1/`).
+  - Their criteria are not changed. They are to be run on Linux in the Focused Database Verification.
+- `0150` 28 / 28; `0169` 35 / 35.
+- API (`src/replay`, `src/http-security`, `src/replay-media`): 303 / 303.
+- The app: the whole mobile Jest suite, 335 suites and 4 163 tests; among them `replay-video` (10) and the player (14,
+  two of them new); `tsc` clean. The
+  touched contract suites: 459 / 459.
+
+**Still open, kept:**
+- the one HONOR session (AC-24, H-1 – H-12, VIS-02 V-b – V-d);
+- the focused iOS simulator proof;
+- the native D1 tests' run;
+- G-2 (`QAN-BL-REPLAY-PUB-01`);
+- physical iPhone, NOT TESTED;
+- every earlier exception, which is not PASS.
+
+CP2-B is **IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED**. S8B-07 is not closed.

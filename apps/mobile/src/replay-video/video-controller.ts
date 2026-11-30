@@ -1,0 +1,221 @@
+/**
+ * S8B-07 CP2-B G-1 — «إنشاء فيديو» inside the Replay Player: the ONE product entry that starts an export (the Product
+ * Owner's "G-1 FINAL AUTHORIZATION" and the order to wire the button end to end, 2026-11-30; it re-anchors CP2-A.2's
+ * "no product surface starts an export" and the record's §23.4 (6)).
+ *
+ *  1. The server's hint first: nothing is offered unless the API says a video can be made for THIS finalized version
+ *     now (in production the gate and the seam are closed, so nothing is ever offered), and the phone can export.
+ *  2. The press prepares the DOWNLOAD package — «إنشاء فيديو» is no consent to share or publish — then exports through
+ *     CP2-A.2's engine, unchanged: the server's audio for that package, the scene the in-app Replay draws, the native
+ *     encoder and sanitizer. A live call stops it at once (the engine's own rule).
+ *  3. DONE hands the one working copy to the distribution sheet (save, share, publish, «إلغاء النشر»), whose SHARE and
+ *     PUBLISH packages are their own (G-1); the export's audio parts are released (the set's deadline then runs).
+ *
+ * Nothing here holds a path in its visible state, writes a word of its own, or logs anything.
+ */
+import type { ReplayDeliveryNative } from '../replay-export/native';
+import type { ReplayExportAudio, ReplayExportNative, ReplayExportOutcome, ReplayExportPresentation, ReplayExportRenderer, ReplayExportRun } from '../replay-export';
+import { startReplayVideoExport, REPLAY_EXPORT_VIDEO } from '../replay-export';
+import { replayExportFrameCount } from '../replay-cosmos';
+import type { ReplayCosmosScene, ReplayFrameImages } from '../replay-cosmos/frame';
+import { createEvidenceQueue } from '../replay-distribution/evidence-queue';
+import { createReplayDistribution, type ReplayDistributionController } from '../replay-distribution/controller';
+import type { ReplayDistributionClient } from '../replay-distribution/client';
+import type { LiveCallSignal } from '../original-audio';
+import type { ReplayVideoApi, ReplayVideoAvailability } from './video-api';
+import type { ReplayVideoScene } from './scene';
+
+export interface ReplayVideoPorts {
+  readonly api: ReplayVideoApi;
+  /** The Replay Media Service's delivery routes (the working copy's destinations, checks, upload). */
+  readonly distribution: ReplayDistributionClient;
+  /** The native export, or null where it cannot export (Android below API 29, or no module): nothing is offered. */
+  readonly native: ReplayExportNative | null;
+  /** The native delivery (save, share, upload); null: nothing is offered. */
+  readonly delivery: ReplayDeliveryNative | null;
+  readonly audio: (packageId: string, commandId: string, presentation: ReplayExportPresentation) => ReplayExportAudio;
+  readonly renderer: (scene: ReplayCosmosScene, images: ReplayFrameImages) => ReplayExportRenderer;
+  readonly liveCall: LiveCallSignal;
+  readonly authorization: () => Record<string, string> | null;
+  readonly newCommandId: () => string;
+  /** The phone's monotonic clock, ms. */
+  readonly now: () => number;
+  readonly yieldToApp: () => Promise<void>;
+}
+
+export interface ReplayVideoTarget {
+  readonly replayId: string;
+  readonly versionId: string;
+}
+
+export type ReplayVideoPhase = 'IDLE' | 'OFFERED' | 'PREPARING' | 'CREATING' | 'READY';
+export type ReplayVideoNotice = null | 'UNAVAILABLE' | 'FAILED' | 'LIVE_CALL' | 'CANCELLED';
+
+export interface ReplayVideoState {
+  readonly phase: ReplayVideoPhase;
+  /** CREATING: how much of the video is drawn (0 – 100), or null before the first frame. */
+  readonly percent: number | null;
+  readonly notice: ReplayVideoNotice;
+  /** READY: the finished video's sheet. */
+  readonly distribution: ReplayDistributionController | null;
+}
+
+export interface ReplayVideoController {
+  getState(): ReplayVideoState;
+  subscribe(listener: () => void): () => void;
+  /** The finalized version the player shows (null: none): its hint is asked once per version. */
+  observe(target: ReplayVideoTarget | null): void;
+  /** «إنشاء فيديو». `build` lays out the scene from what the player holds now; null refuses the video whole. */
+  create(build: () => { readonly scene: ReplayVideoScene; readonly presentation: ReplayExportPresentation; readonly images: ReplayFrameImages } | null): Promise<void>;
+  cancel(): void;
+  /** The notice has been shown long enough. */
+  clearNotice(): void;
+  /** READY: the working copy's file, for the sheet's preview only (never in the visible state); null otherwise. */
+  copyPath(): string | null;
+  /** The sheet is closed (its copy discarded); the button is offered again. */
+  close(): void;
+  dispose(): void;
+}
+
+const IDLE: ReplayVideoState = Object.freeze({ phase: 'IDLE', percent: null, notice: null, distribution: null });
+
+export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVideoController {
+  let state: ReplayVideoState = IDLE;
+  const listeners = new Set<() => void>();
+  let target: ReplayVideoTarget | null = null;
+  let hint: ReplayVideoAvailability | null = null;
+  let asked = 0;
+  let run: ReplayExportRun | null = null;
+  let copy: string | null = null;
+  let disposed = false;
+
+  const set = (patch: Partial<ReplayVideoState>) => {
+    state = { ...state, ...patch };
+    for (const l of [...listeners]) l();
+  };
+  const offered = () => hint !== null && hint.create && ports.native !== null && ports.delivery !== null;
+  const same = (a: ReplayVideoTarget | null, b: ReplayVideoTarget | null) => a?.replayId === b?.replayId && a?.versionId === b?.versionId;
+
+  const counting = (renderer: ReplayExportRenderer, total: number): ReplayExportRenderer => {
+    let drawn = 0;
+    return {
+      async draw(frame) {
+        const pixels = await renderer.draw(frame);
+        drawn += 1;
+        const percent = Math.min(99, Math.floor((drawn * 100) / Math.max(1, total)));
+        if (state.phase === 'CREATING' && percent !== state.percent) set({ percent });
+        return pixels;
+      },
+      dispose: () => renderer.dispose(),
+    };
+  };
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+
+    observe(next) {
+      if (same(next, target)) return;
+      target = next;
+      hint = null;
+      asked += 1;
+      const ask = asked;
+      if (state.phase === 'OFFERED' || state.phase === 'IDLE') set({ phase: 'IDLE', notice: null });
+      if (next === null || ports.native === null || ports.delivery === null) return;
+      void ports.api.availability(next.replayId, next.versionId).then((answer) => {
+        if (disposed || ask !== asked) return;
+        hint = answer;
+        if (state.phase === 'IDLE') set({ phase: offered() ? 'OFFERED' : 'IDLE' });
+      });
+    },
+
+    async create(build) {
+      const native = ports.native;
+      const delivery = ports.delivery;
+      const at = target;
+      if (state.phase !== 'OFFERED' || native === null || delivery === null || at === null || hint === null) return;
+      if (ports.liveCall.isLive()) { set({ notice: 'LIVE_CALL' }); return; }
+      set({ phase: 'PREPARING', percent: null, notice: null });
+      const prepared = await ports.api.prepare(ports.newCommandId(), at.replayId, at.versionId, 'DOWNLOAD');
+      if (disposed) return;
+      if (prepared.kind !== 'PACKAGE') { set({ phase: 'OFFERED', notice: prepared.kind === 'REFUSED' ? 'UNAVAILABLE' : 'FAILED' }); return; }
+      const built = build();
+      if (built === null) { set({ phase: 'OFFERED', notice: 'UNAVAILABLE' }); return; }
+      const { scene, presentation, images } = built;
+      const capability = native.capability(REPLAY_EXPORT_VIDEO.width, REPLAY_EXPORT_VIDEO.height, scene.scene.timeline.durationMs);
+      if (!capability.capable) { scene.dispose(); set({ phase: 'OFFERED', notice: 'UNAVAILABLE' }); return; }
+      const audio = ports.audio(prepared.packageId, ports.newCommandId(), presentation);
+      const total = replayExportFrameCount(scene.scene.timeline.durationMs);
+      set({ phase: 'CREATING', percent: 0 });
+      run = startReplayVideoExport({ id: `video-${prepared.packageId}`.slice(0, 64), scene: scene.scene }, {
+        native, renderer: counting(ports.renderer(scene.scene, images), total), liveCall: ports.liveCall,
+        audio: (folder) => audio.prepare(folder), revalidate: () => audio.revalidate(), yieldToApp: ports.yieldToApp,
+      });
+      let outcome: ReplayExportOutcome;
+      try { outcome = await run.done; } finally { run = null; scene.dispose(); }
+      const setId = audio.setId();
+      // The parts are released whatever the outcome: the set's own deadline (first release + 1 h) then runs.
+      void audio.release().catch(() => undefined);
+      if (disposed) return;
+      if (outcome.kind !== 'DONE' || setId === null) {
+        const notice: ReplayVideoNotice = outcome.kind === 'CANCELLED'
+          ? (outcome.cause === 'LIVE_CALL' ? 'LIVE_CALL' : outcome.cause === 'USER' ? 'CANCELLED' : 'UNAVAILABLE')
+          : outcome.kind === 'REFUSED' || outcome.kind === 'REVOKED' ? 'UNAVAILABLE' : 'FAILED';
+        set({ phase: offered() ? 'OFFERED' : 'IDLE', percent: null, notice });
+        return;
+      }
+      const shown = hint;
+      const distribution = createReplayDistribution({ path: outcome.path, setId, doneAt: ports.now() }, {
+        client: ports.distribution, native: delivery, evidence: createEvidenceQueue(ports.distribution, ports.now), now: ports.now,
+        newCommandId: ports.newCommandId, authorization: ports.authorization,
+        liveCall: { active: () => ports.liveCall.isLive(), subscribe: (listener) => ports.liveCall.subscribe(() => listener(ports.liveCall.isLive())) },
+        video: {
+          offer: { share: shown?.share === true, publish: shown?.publish === true },
+          async prepare(destination) {
+            const answer = await ports.api.prepare(ports.newCommandId(), at.replayId, at.versionId, destination);
+            return answer.kind === 'PACKAGE' ? answer.packageId : null;
+          },
+          async publish(commandId, packageId) {
+            const answer = await ports.api.publish(commandId, packageId);
+            return answer.kind === 'PUBLISHED' ? 'PUBLISHED' : answer.kind === 'UNKNOWN' ? 'UNKNOWN' : answer.word === 'VIDEO_NOT_ATTACHED' ? 'NOT_ATTACHED' : 'REFUSED';
+          },
+          async unpublish(commandId, packageId) {
+            const answer = await ports.api.unpublish(commandId, packageId);
+            return answer.kind === 'UNPUBLISHED' ? 'UNPUBLISHED' : answer.kind === 'UNKNOWN' ? 'UNKNOWN' : 'REFUSED';
+          },
+        },
+      });
+      copy = outcome.path;
+      set({ phase: 'READY', percent: null, notice: null, distribution });
+    },
+
+    cancel() {
+      run?.cancel();
+    },
+
+    clearNotice() {
+      if (state.notice !== null) set({ notice: null });
+    },
+
+    copyPath: () => (state.phase === 'READY' ? copy : null),
+
+    close() {
+      copy = null;
+      const d = state.distribution;
+      if (d !== null) { d.discard(); d.dispose(); }
+      set({ phase: offered() ? 'OFFERED' : 'IDLE', distribution: null, notice: null });
+    },
+
+    dispose() {
+      disposed = true;
+      copy = null;
+      run?.cancel();
+      const d = state.distribution;
+      if (d !== null) { d.discard(); d.dispose(); }
+      listeners.clear();
+    },
+  };
+}
