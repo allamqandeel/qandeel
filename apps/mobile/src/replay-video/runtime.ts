@@ -3,7 +3,8 @@
  * API's creator path and the Replay Media Service, each bound to the bundle's auth generation) and the live call that
  * outranks it. The integration owner obtains it per generation and disposes it on retire; it builds nothing itself.
  */
-import type { LiveCallSignal } from '../original-audio';
+import { TransientMediaApiClient, type LiveCallSignal } from '../original-audio';
+import type { TransientMediaFetch } from '../original-audio/transient-media-api';
 import { createReplayDistributionClient } from '../replay-distribution/client';
 import { createReplayExportAudio, createReplayWorkerRenderer, loadReplayExportNative, type ReplayExportAudioFetch } from '../replay-export';
 import { loadReplayDeliveryNative } from '../replay-export/native';
@@ -27,6 +28,8 @@ export function createReplayVideoRuntime(transports: ReplayVideoTransports | nul
   newCommandId: () => string): ReplayVideoController | null {
   if (transports === null) return null;
   const native = loadReplayExportNative();
+  // RB-2 / S4's own client on the same origin and seam: for a video made before the first Play only (PO option (a)).
+  const transient = new TransientMediaApiClient({ baseUrl: transports.media.baseUrl, fetch: transports.media.fetch as unknown as TransientMediaFetch });
   return createReplayVideoController({
     api: transports.api,
     distribution: createReplayDistributionClient(transports.media),
@@ -44,5 +47,6 @@ export function createReplayVideoRuntime(transports: ReplayVideoTransports | nul
     newCommandId,
     now: () => performance.now(),
     yieldToApp: () => new Promise((resolve) => setTimeout(resolve, 0)),
+    historical: (replayId, versionId) => transient.availability(replayId, versionId),
   });
 }

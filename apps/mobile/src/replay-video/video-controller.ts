@@ -22,6 +22,7 @@ import { createEvidenceQueue } from '../replay-distribution/evidence-queue';
 import { createReplayDistribution, type ReplayDistributionController } from '../replay-distribution/controller';
 import type { ReplayDistributionClient } from '../replay-distribution/client';
 import type { LiveCallSignal } from '../original-audio';
+import type { TransientAvailabilityResult } from '../original-audio/transient-media-api';
 import type { ReplayVideoApi, ReplayVideoAvailability } from './video-api';
 import type { ReplayVideoScene } from './scene';
 
@@ -41,6 +42,18 @@ export interface ReplayVideoPorts {
   /** The phone's monotonic clock, ms. */
   readonly now: () => number;
   readonly yieldToApp: () => Promise<void>;
+  /**
+   * CP2-B (PO option (a), 2026-11-30): RB-2 / S4's own historical-availability GET, on the Replay Media Service, for a video
+   * made before the first Play (the player's stage has then asked none). Absent: such a video is laid out without one.
+   */
+  readonly historical?: (replayId: string, versionId: string) => Promise<TransientAvailabilityResult>;
+}
+
+/** What `create` lays the video out from: the scene, its presentation and the images. */
+export interface ReplayVideoBuilt {
+  readonly scene: ReplayVideoScene;
+  readonly presentation: ReplayExportPresentation;
+  readonly images: ReplayFrameImages;
 }
 
 export interface ReplayVideoTarget {
@@ -65,8 +78,13 @@ export interface ReplayVideoController {
   subscribe(listener: () => void): () => void;
   /** The finalized version the player shows (null: none): its hint is asked once per version. */
   observe(target: ReplayVideoTarget | null): void;
-  /** «إنشاء فيديو». `build` lays out the scene from what the player holds now; null refuses the video whole. */
-  create(build: () => { readonly scene: ReplayVideoScene; readonly presentation: ReplayExportPresentation; readonly images: ReplayFrameImages } | null): Promise<void>;
+  /**
+   * «إنشاء فيديو». `build` lays out the scene from what the player holds now; null refuses the video whole. It may wait
+   * (CP2-B: before the first Play it reads the historical availability for the version's whole map, once).
+   */
+  create(build: () => ReplayVideoBuilt | null | Promise<ReplayVideoBuilt | null>): Promise<void>;
+  /** The historical availability for a video made before the first Play (`ReplayVideoPorts.historical`); null: none. */
+  historical(replayId: string, versionId: string): Promise<TransientAvailabilityResult> | null;
   cancel(): void;
   /** The notice has been shown long enough. */
   clearNotice(): void;
@@ -142,7 +160,8 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
       const prepared = await ports.api.prepare(ports.newCommandId(), at.replayId, at.versionId, 'DOWNLOAD');
       if (disposed) return;
       if (prepared.kind !== 'PACKAGE') { set({ phase: 'OFFERED', notice: prepared.kind === 'REFUSED' ? 'UNAVAILABLE' : 'FAILED' }); return; }
-      const built = build();
+      const built = await build();
+      if (disposed) { built?.scene.dispose(); return; }
       if (built === null) { set({ phase: 'OFFERED', notice: 'UNAVAILABLE' }); return; }
       const { scene, presentation, images } = built;
       const capability = native.capability(REPLAY_EXPORT_VIDEO.width, REPLAY_EXPORT_VIDEO.height, scene.scene.timeline.durationMs);
@@ -191,6 +210,8 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
       copy = outcome.path;
       set({ phase: 'READY', percent: null, notice: null, distribution });
     },
+
+    historical: (replayId, versionId) => ports.historical?.(replayId, versionId) ?? null,
 
     cancel() {
       run?.cancel();

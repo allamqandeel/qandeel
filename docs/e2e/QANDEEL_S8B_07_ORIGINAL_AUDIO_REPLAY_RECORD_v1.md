@@ -4683,3 +4683,50 @@ fail without them and pass with them.
   Neither changed file is sha-pinned.
 
 The updated HONOR screenshot is for the PO's review. The video UI is not accepted until the PO reviews it.
+
+### 23.16 «إنشاء فيديو» before the first Play (Product Owner, "HONOR REVIEW & REMAINING FIXES", option (a), 2026-11-30; NOT MERGED)
+
+**The defect, as found on HONOR.** Pressed before any Play, «إنشاء فيديو» answered "unavailable":
+- the package was prepared, but the video's build read the stage clock's `plan`;
+- `plan` is the played set's map, which the clock holds only after the first Play;
+- the device's own evidence showed: composite READY, stage clock present, `plan` absent, nothing built.
+
+Pressed after Play, the same build gave a 40 s scene. The encoder (`c2.qti.avc.encoder`) reported capable, and the video
+was READY in about 23 s.
+
+**The PO's decision: option (a).** The video uses the full timing map that is available before Play. It must match the
+plan used after Play. It must start no sound and move no place.
+
+**What changed (CP2-B's own module only; the audio engine, the clock and RB-2's source are unchanged):**
+- **`videoPlan`** (`ReplayVideo.tsx`): the played set's map once held; before it, the version's map read alone.
+  - That map is the clock's `timelinePlan`, already drawn by the timeline since CP2-A.1 R-3.
+  - The server answers both from the same plan rows and the same `buildPresentationMap`. The played set only adds file
+    ids, which the phone drops before planning (`transient-playback.service.ts`).
+- **Availability before Play.** The stage binds RB-2 / S4's historical availability to the played set's map only, so
+  before Play it is PENDING. Laid out from it, the video would have placed the analysis by source order: not the video
+  made after Play.
+  - Before Play, the video path now reads the same GET once and binds it with the SAME source
+    (`createReplayAvailabilitySource`) to the map it is laid out on (`historicalFor`).
+  - The port is `ReplayVideoPorts.historical`, wired by the runtime from the Replay Media transports on the same seam.
+  - A bare clock (no availability) stays without one, as before.
+- **The build may wait.** The controller awaits the build (`create(build)` accepts a promise) and drops the scene if it
+  was disposed meanwhile.
+
+**Proof (`replay-video-before-play.test.ts`, the real clock and owner over the fake media server, 5 tests):**
+- before Play, the version's map gives the SAME presentation as the played set's map after Play: its data, its place
+  and time read every 50 ms across the whole length, its run starts, and its map digest;
+- played from the middle (a step to the last moment first), the played set's map is still the WHOLE Replay: the same
+  presentation, starting at 0;
+- the video's availability read binds exactly the answer the stage binds once played. It asks no set, plays nothing,
+  and leaves the moment, the phase and the place as they were;
+- with no read, or an answer for another map, the video is neutral, as the stage would be;
+- `videoPlan` takes the version's map before Play and the played set's after it. Proven fail-without-fix: reverted in
+  place, the test fails.
+
+**Verification (local):** `tsc` and `eslint` clean. `jest` over the Replay suites: 86 / 86 suites, 881 / 881 tests.
+Static contracts: `s7-01` 32 / 32, `s7-04` 66 / 66, `cp2a1` 8 / 8, `cp2a2` 15 / 15, `cp1b-mobile-playback` 11 / 11 and
+`historical-projection` 9 / 9.
+
+**The video's length (the PO's §3).** The ready sheet showed 00:42 for a Replay whose timeline reads 0:40. CP2-A.2's
+approved closing scene of 2 s would account for exactly that difference. It is checked on the saved file in the HONOR
+dry run (D-4), with the beeps' sync. Nothing about the closing scene is changed.

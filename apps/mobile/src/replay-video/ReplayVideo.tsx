@@ -18,6 +18,9 @@ import { ReplayDistributionSheet } from '../replay-distribution/DistributionShee
 import { ReplayVideoPreview } from '../replay-distribution/preview';
 import { exportAudioPresentation } from '../replay-export';
 import { replayMomentPaceMs, type ReplayPlayerView } from '../replay-player/player-controller';
+import { createReplayAvailabilitySource, type ReplayAvailabilitySourceState } from '../original-audio/replay-availability-source';
+import type { ReplayAudioPlan } from '../original-audio/replay-audio-clock';
+import type { ReplayHistoryMoment, ReplayHistoryVersion } from '../runtime-entry';
 import { buildReplayVideoScene } from './scene';
 import type { ReplayVideoController, ReplayVideoNotice } from './video-controller';
 
@@ -42,6 +45,41 @@ export const REPLAY_VIDEO_CREATE_TEST_ID = 'qandeel-replay-player-create-video';
 /** How long a notice stays over the player. */
 export const REPLAY_VIDEO_NOTICE_MS = 6000;
 
+/**
+ * CP2-B (PO option (a)): the map a video is laid out on — the played set's once held (`played`), before it the version's
+ * map read alone, which the timeline already draws (`timelinePlan`; the same rows and the same derivation). Null: none.
+ */
+export function videoPlan(stageClock: ReplayStageClock | null): { readonly plan: ReplayAudioPlan | null; readonly played: boolean } {
+  const detail = stageClock?.detail() as { readonly plan: ReplayAudioPlan | null; readonly timelinePlan?: ReplayAudioPlan | null } | undefined;
+  const played = detail?.plan ?? null;
+  return { plan: played ?? detail?.timelinePlan ?? null, played: played !== null };
+}
+
+/**
+ * CP2-B: RB-2 / S4's historical availability for a video made before the first Play — one GET, decoded and bound by the
+ * SAME source the stage uses (`createReplayAvailabilitySource`), to the map the video is laid out on. No session pin is
+ * carried here: the first answer of an opening is bound the same way. Anything but BOUND lays the stage out neutral, as it
+ * would on the player.
+ */
+export function historicalFor(controller: Pick<ReplayVideoController, 'historical'>, version: ReplayHistoryVersion,
+  moments: readonly ReplayHistoryMoment[], plan: ReplayAudioPlan): Promise<ReplayAvailabilitySourceState> {
+  return new Promise((resolve) => {
+    const source = createReplayAvailabilitySource({
+      replayId: version.replayId, versionId: version.versionId, revision: version.revision, ordinals: moments.map((moment) => moment.ordinal),
+      fetch: () => controller.historical(version.replayId, version.versionId) ?? Promise.resolve({ kind: 'UNAVAILABLE' as const }),
+      pinned: () => null, pin: () => undefined,
+    });
+    const off = source.subscribe(() => {
+      const state = source.getState();
+      if (state.kind === 'PENDING') return;
+      off();
+      source.retire();
+      resolve(state);
+    });
+    source.observe(plan);
+  });
+}
+
 /** The entry for the view shown. Always called (with no open view it offers nothing). */
 export function useReplayVideoEntry(controller: ReplayVideoController, view: ReplayPlayerView | null, stageClock: ReplayStageClock | null,
   language: ChromeLanguage): ReplayVideoEntry {
@@ -62,17 +100,24 @@ export function useReplayVideoEntry(controller: ReplayVideoController, view: Rep
     return () => clearTimeout(timer);
   }, [controller, state.notice]);
 
-  const create = () => void controller.create(() => {
+  const create = () => void controller.create(async () => {
     const composite = view?.composite ?? null;
     const held = composite?.state();
-    const plan = stageClock?.detail().plan ?? null;
+    // CP2-B (PO option (a), 2026-11-30): the video is always the WHOLE Replay. Before the first Play the clock holds only
+    // the version's map read alone (`timelinePlan`: the same server rows and `buildPresentationMap` as the played set's,
+    // and the played set's own map once held), so a video asks for no Play, plays no sound and moves no place.
+    const { plan, played } = videoPlan(stageClock);
     if (composite === null || composite === undefined || held === undefined || held.status !== 'READY' || plan === null || images === null) return null;
     if (held.version.versionId !== versionId) return null;
     const presentation = replayPresentationClock(plan, held.moments, replayMomentPaceMs);
     if (presentation === null) return null;
+    // The stage binds RB-2 / S4's availability to the played set's map only; before the first Play the video reads the same
+    // answer once, bound by the same source to the map it is laid out on. A bare clock (no availability) stays without.
+    const availability = played || stageClock?.availability === undefined ? stageClock?.availability?.() ?? null
+      : await historicalFor(controller, held.version, held.moments, plan);
     const scene = buildReplayVideoScene({
       version: held.version, moments: held.moments, sessionId: replayViewpointKey(held.version), analysis: composite.analysis, presentation,
-      availability: stageClock?.availability?.() ?? null, rtl: language === 'ar', faces: settledReplayLabelFaces() ?? null,
+      availability, rtl: language === 'ar', faces: settledReplayLabelFaces() ?? null,
     });
     return scene === null ? null : { scene, presentation: exportAudioPresentation(presentation), images };
   });
