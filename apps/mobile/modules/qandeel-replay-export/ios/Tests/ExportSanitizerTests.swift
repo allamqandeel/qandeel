@@ -33,7 +33,7 @@ final class ExportSanitizerTests: XCTestCase {
 
   private func sha(_ b: [UInt8]) -> String { SHA256.hash(data: Data(b)).map { String(format: "%02x", $0) }.joined() }
   private func file(_ b: [UInt8]) throws -> URL {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("sanitize-(UUID().uuidString).mp4")
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("sanitize-\(UUID().uuidString).mp4")
     try Data(b).write(to: url)
     return url
   }
