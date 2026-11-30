@@ -16,7 +16,8 @@
  * A transport and nothing else: every request goes through the AC-01 authorized seam the caller hands it (the bearer
  * in a header, never in a URL), the command id is the caller's (a retry asks with the same one, which the server answers
  * with the same set), the waiting between polls is the caller's, no file is written by JS (the native fetch writes into
- * the export folder), and nothing here is logged. No product surface imports it (CP2-B owns save and share).
+ * the export folder), and nothing here is logged. CP2-B: the answer names its export set (`setId`, 0207), which the
+ * delivery routes (`src/replay-distribution`) are addressed by.
  */
 import type { ReplayPresentationClock } from '../replay-cosmos';
 import type { ReplayExportAudioPart } from './export-engine';
@@ -68,10 +69,14 @@ export interface ReplayExportAudio {
   revalidate(): Promise<boolean>;
   /** Releases every part on the server (their erasure due). Whatever the answer, nothing more is asked of them. */
   release(): Promise<void>;
+  /** CP2-B: the export set the fetched parts belong to (null before `prepare` found them READY). */
+  setId(): string | null;
 }
 
 type ExportState = 'PENDING' | 'RUNNING' | 'READY' | 'FAILED' | 'RELEASED' | 'EXPIRED';
 interface ExportAnswer {
+  /** CP2-B (0207): the export set the parts belong to; the delivery routes are addressed by it. */
+  readonly setId: string;
   readonly state: ExportState;
   readonly parts: readonly { readonly artifactId: string | null; readonly durationMs: number }[];
 }
@@ -98,7 +103,9 @@ export function exportAudioPresentation(clock: ReplayPresentationClock): ReplayE
 
 /** The export answer, exactly: a live set's parts (each READY part with its file), or a terminal set with none. */
 export function decodeExportAudioAnswer(body: unknown): ExportAnswer | null {
-  if (!isRecord(body) || !hasExactly(body, ['state', 'parts', 'readableForMs', 'reason'])) return null;
+  if (!isRecord(body) || !hasExactly(body, ['setId', 'state', 'parts', 'readableForMs', 'reason'])) return null;
+  if (!(typeof body.setId === 'string' && UUID.test(body.setId))) return null;
+  const setId = body.setId.toLowerCase();
   const state = (STATES as readonly unknown[]).includes(body.state) ? (body.state as ExportState) : null;
   if (state === null || !isMs(body.readableForMs) || !(body.reason === null || body.reason === 'EXPIRED' || body.reason === 'DELETED')) return null;
   if (!Array.isArray(body.parts)) return null;
@@ -110,16 +117,17 @@ export function decodeExportAudioAnswer(body: unknown): ExportAnswer | null {
     if ('artifactId' in part && !(typeof part.artifactId === 'string' && UUID.test(part.artifactId))) return null;
     parts.push({ artifactId: 'artifactId' in part ? (part.artifactId as string).toLowerCase() : null, durationMs: part.durationMs });
   }
-  if (!LIVE.includes(state)) return parts.length === 0 && body.readableForMs === 0 ? { state, parts } : null;
+  if (!LIVE.includes(state)) return parts.length === 0 && body.readableForMs === 0 ? { setId, state, parts } : null;
   if (parts.length === 0) return null;
   if (state === 'READY' && parts.some((p) => p.artifactId === null)) return null;
-  return { state, parts };
+  return { setId, state, parts };
 }
 
 export function createReplayExportAudio(options: ReplayExportAudioOptions): ReplayExportAudio {
   const { presentation } = options;
   const url = (path: string) => `${options.baseUrl}${path}`;
   let artifacts: readonly string[] = [];
+  let preparedSet: string | null = null;
 
   const send = async (method: string, path: string, body?: string): Promise<{ status: number; body: unknown } | null> => {
     try {
@@ -170,6 +178,7 @@ export function createReplayExportAudio(options: ReplayExportAudioOptions): Repl
       }
       if (set === null || set.state !== 'READY') throw new ReplayExportAudioError('NOT_READY');
       artifacts = set.parts.map((p) => p.artifactId!);
+      preparedSet = set.setId;
       // The parts are the clock, end to end: their lengths add up to its duration exactly, or the audio is not used.
       if (set.parts.reduce((sum, p) => sum + p.durationMs, 0) !== presentation.durationMs) throw new ReplayExportAudioError('LENGTH_MISMATCH');
       const headers = options.authorization();
@@ -204,5 +213,7 @@ export function createReplayExportAudio(options: ReplayExportAudioOptions): Repl
       artifacts = [];
       for (const id of ids) await send('DELETE', `/voice/transient/${encodeURIComponent(id)}`);
     },
+
+    setId: () => preparedSet,
   };
 }

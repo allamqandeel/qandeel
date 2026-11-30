@@ -89,6 +89,35 @@ export interface ReplayExportNative {
   addListener(event: 'onStop', listener: (event: { readonly reason: ReplayExportStopReason }) => void): { remove(): void };
 }
 
+/** CP2-B (contract v0.2 FINAL §3, §4, §10): what a delivery of the working copy did, as the platform states it. */
+export type ReplaySaveOutcome = 'SAVED' | 'DENIED' | 'CANCELLED' | 'UNAVAILABLE' | 'NOT_DELIVERABLE' | 'FAILED';
+/** Android: HANDED (the chooser has the file: nothing was sent); iOS: COMPLETED / CANCELLED from the activity sheet. */
+export type ReplayShareOutcome = 'HANDED' | 'COMPLETED' | 'CANCELLED' | 'NOT_DELIVERABLE' | 'FAILED';
+
+/**
+ * CP2-B — the finished video's deliveries, natively, from the ONE sanitized working copy (the committed MP4 and its
+ * `.sanitized` marker in the export folder; anything else is NOT_DELIVERABLE). Never re-rendered for a destination.
+ */
+export interface ReplayDeliveryNative {
+  /** The working copy's size and SHA-256 (read natively, off the JS thread); null when it is not deliverable. */
+  workingCopy(path: string): Promise<{ readonly bytes: number; readonly sha256: string } | null>;
+  /** DOWNLOAD: Android MediaStore `Movies/QANDEEL` (API 29+, no permission); iOS Photos with add-only access. */
+  saveToLibrary(path: string): Promise<ReplaySaveOutcome>;
+  share(path: string): Promise<ReplayShareOutcome>;
+  /** PUBLISH: the working copy as the reservation's one PUT; `status` 0 when cancelled or unreachable. */
+  upload(url: string, headers: Readonly<Record<string, string>>, path: string): Promise<{ readonly status: number; readonly body: string }>;
+  /** Cancels a running save (its pending row deleted) or upload (its connection closed), at once. */
+  cancelDelivery(): void;
+  /** Revokes the share's grants and deletes the working copy and its marker. */
+  discardWorkingCopy(path: string): boolean;
+  /** The upload's progress (bytes of the working copy sent so far, and its length). */
+  addListener(event: 'onUploadProgress', listener: (event: { readonly sent: number; readonly total: number }) => void): { remove(): void };
+}
+
+export function loadReplayDeliveryNative(): ReplayDeliveryNative | null {
+  return Platform.OS === 'android' || Platform.OS === 'ios' ? requireOptionalNativeModule<ReplayDeliveryNative>('QandeelReplayExport') : null;
+}
+
 export function loadReplayExportNative(): ReplayExportNative | null {
   return Platform.OS === 'android' || Platform.OS === 'ios' ? requireOptionalNativeModule<ReplayExportNative>('QandeelReplayExport') : null;
 }

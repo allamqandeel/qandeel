@@ -670,12 +670,24 @@ final class ReplayVideoWriter {
       try? FileManager.default.removeItem(at: ready)
       throw Refused(reason: "commit failed")
     }
+    // CP2-B (P-1): the marker says this file passed the sanitization in `finish` (written only after the move, synced).
+    let marker = ReplayExportFiles.markerOf(out)
+    do {
+      FileManager.default.createFile(atPath: marker.path, contents: nil)
+      let h = try FileHandle(forWritingTo: marker)
+      try h.write(contentsOf: Data(ExportSanitizer.contractId.utf8))
+      try h.synchronize()
+      try h.close()
+    } catch {
+      try? FileManager.default.removeItem(at: out); try? FileManager.default.removeItem(at: marker)
+      throw Refused(reason: "commit failed")
+    }
     return out
   }
 
   func discardFiles() {
     let fm = FileManager.default
-    for f in [partial, ready, out] { try? fm.removeItem(at: f) }
+    for f in [partial, ready, out, ReplayExportFiles.markerOf(out)] { try? fm.removeItem(at: f) }
     o.audio.forEach { try? fm.removeItem(at: $0.file) }
   }
 }

@@ -20,5 +20,7 @@ android {
 }
 
 dependencies {
+  // CP2-B: FileProvider (the share's temporary read grant on the working copy).
+  implementation 'androidx.core:core:1.13.1'
   testImplementation 'junit:junit:4.13.2'
 }

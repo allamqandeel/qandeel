@@ -38,6 +38,8 @@ object ReplayExportFiles {
 
   fun partialOf(out: File): File = File(out.path + ".partial")
   fun readyOf(out: File): File = File(out.path + ".ready")
+  /** CP2-B (P-1): written (and synced) once the committed MP4 is the sanitized one; no delivery without it. */
+  fun markerOf(out: File): File = File(out.path + ".sanitized")
 
   /** An input the export may read: a plain file directly inside the export folder, never anything else on the device. */
   fun inside(root: File, path: String): File {

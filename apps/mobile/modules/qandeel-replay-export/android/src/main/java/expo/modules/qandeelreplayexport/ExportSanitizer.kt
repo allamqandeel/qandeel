@@ -42,10 +42,12 @@ object ExportSanitizer {
     "dref" to setOf("url "),
     "stbl" to setOf("stsd", "stts", "ctts", "stss", "sdtp", "cslg", "stsz", "stsc", "stco", "co64", "sgpd", "sbgp"),
     "stsd" to VISUAL + AUDIO,
-    "avc1" to setOf("avcC", "colr", "pasp", "btrt", "fiel", "clap"),
+    // `chrm`: Apple's two-byte chroma location (a decoding parameter, no metadata), kept only at exactly CHRM_BYTES.
+    "avc1" to setOf("avcC", "colr", "pasp", "btrt", "fiel", "clap", "chrm"),
     "mp4a" to setOf("esds", "btrt", "chan"),
   )
   private val REMOVABLE_UNDER = setOf("moov", "trak", "mdia", "minf")
+  const val CHRM_BYTES = 10
   private val HANDLER_NAMES = mapOf("vide" to "VideoHandler", "soun" to "SoundHandler")
   /** ISO 639-2/T 'und', packed. */
   val MDHD_UND = (('u'.code - 0x60) shl 10) or (('n'.code - 0x60) shl 5) or ('d'.code - 0x60)
@@ -110,6 +112,7 @@ object ExportSanitizer {
           return
         }
       }
+      if (box.type == "chrm" && box.size != CHRM_BYTES) { unknown.add("avc1/chrm"); return }
       if (box.type == "mvhd" || box.type == "tkhd" || box.type == "mdhd") zeroTimes(b, box)
       if (box.type == "mdhd") {
         val at = box.body + 4 + if ((b[box.body].toInt() and 0xff) == 1) 28 else 16

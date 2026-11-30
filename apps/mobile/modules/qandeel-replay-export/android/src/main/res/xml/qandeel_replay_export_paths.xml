@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- S8B-07 CP2-B: only the export folder under noBackupFilesDir (filesDir/../no_backup/replay-export), nothing else. -->
+<paths>
+  <files-path name="replay-export" path="../no_backup/replay-export/" />
+</paths>

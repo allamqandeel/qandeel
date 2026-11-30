@@ -500,10 +500,14 @@ class ReplayVideoEncoder(
   fun commit(): File {
     if (stopped != null || !ready.isFile) throw IllegalStateException("nothing to commit")
     if (!ready.renameTo(out)) { ready.delete(); throw IllegalStateException("commit failed") }
+    // CP2-B (P-1): the marker says this file passed the sanitization in `finish` (written only after the rename, synced).
+    val marker = ReplayExportFiles.markerOf(out)
+    try { java.io.FileOutputStream(marker).use { it.write(ExportSanitizer.CONTRACT_ID.toByteArray(Charsets.US_ASCII)); it.fd.sync() } }
+    catch (e: Exception) { out.delete(); marker.delete(); throw IllegalStateException("commit failed") }
     return out
   }
 
-  fun discardFiles() { partial.delete(); ready.delete(); out.delete(); o.audio.forEach { it.file.delete() } }
+  fun discardFiles() { partial.delete(); ready.delete(); out.delete(); ReplayExportFiles.markerOf(out).delete(); o.audio.forEach { it.file.delete() } }
 
   companion object {
     const val AVC = "video/avc"

@@ -36,10 +36,13 @@ enum ExportSanitizer {
     "dref": ["url "],
     "stbl": ["stsd", "stts", "ctts", "stss", "sdtp", "cslg", "stsz", "stsc", "stco", "co64", "sgpd", "sbgp"],
     "stsd": visual.union(audio),
-    "avc1": ["avcC", "colr", "pasp", "btrt", "fiel", "clap"],
+    // `chrm`: Apple's two-byte chroma location (AVAssetWriter writes it; a decoding parameter, no metadata), kept only
+    // at exactly chrmBytes.
+    "avc1": ["avcC", "colr", "pasp", "btrt", "fiel", "clap", "chrm"],
     "mp4a": ["esds", "btrt", "chan"],
   ]
   private static let removableUnder: Set<String> = ["moov", "trak", "mdia", "minf"]
+  static let chrmBytes = 10
   private static let handlerNames = ["vide": "VideoHandler", "soun": "SoundHandler"]
   /// ISO 639-2/T 'und', packed.
   static let mdhdUnd = ((Int(Character("u").asciiValue!) - 0x60) << 10) | ((Int(Character("n").asciiValue!) - 0x60) << 5) | (Int(Character("d").asciiValue!) - 0x60)
@@ -107,6 +110,7 @@ enum ExportSanitizer {
         unknown.append("\(parent.type)/\(box.type)")
         return
       }
+      if box.type == "chrm" && box.size != chrmBytes { unknown.append("avc1/chrm"); return }
       if box.type == "mvhd" || box.type == "tkhd" || box.type == "mdhd" { try zeroTimes(&b, box) }
       if box.type == "mdhd" {
         let at = box.body + 4 + (b[box.body] == 1 ? 28 : 16)

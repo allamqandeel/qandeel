@@ -34,15 +34,78 @@ class QandeelReplayExportModule : Module() {
   private val fetchLock = Any()
   @Volatile private var fetchGeneration = 0
   @Volatile private var fetching: HttpURLConnection? = null
+  /** CP2-B: one delivery at a time (save or upload) on its own thread; a cancel bumps the generation and closes the upload. */
+  private val deliverExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "qrx-deliver").apply { isDaemon = true } }
+  @Volatile private var deliveryGeneration = 0
+  @Volatile private var uploading: HttpURLConnection? = null
 
   override fun definition() = ModuleDefinition {
     Name("QandeelReplayExport")
 
-    Events("onStop")
+    Events("onStop", "onUploadProgress")
 
     OnCreate { try { ReplayExportFiles.sweep(root) } catch (e: Exception) {} }
 
-    OnDestroy { cancelFetch(); encoder?.cancel(); encoder = null; unlistenHeat() }
+    OnDestroy { cancelFetch(); cancelDelivery(); encoder?.cancel(); encoder = null; unlistenHeat() }
+
+    // ---- CP2-B: the finished video's deliveries, from the one sanitized working copy (ReplayDelivery) ----
+
+    /** The working copy's size and SHA-256, or null when it is not deliverable (not the folder's marked MP4). */
+    AsyncFunction("workingCopy") { path: String, promise: Promise ->
+      val f = ReplayDelivery.deliverable(root, path)
+      if (f == null) promise.resolve(null)
+      else deliverExecutor.execute {
+        try { val (bytes, sha) = ReplayDelivery.facts(f); promise.resolve(mapOf("bytes" to bytes.toDouble(), "sha256" to sha)) }
+        catch (e: Exception) { promise.resolve(null) }
+      }
+    }
+
+    /** DOWNLOAD: "SAVED", "CANCELLED", "UNAVAILABLE", "NOT_DELIVERABLE" or "FAILED". */
+    AsyncFunction("saveToLibrary") { path: String, promise: Promise ->
+      val f = ReplayDelivery.deliverable(root, path)
+      if (f == null) { promise.resolve("NOT_DELIVERABLE"); return@AsyncFunction }
+      val gen = deliveryGeneration
+      deliverExecutor.execute {
+        val outcome = try { ReplayDelivery.saveToGallery(ctx, f) { deliveryGeneration != gen } } catch (e: Exception) { "FAILED" }
+        promise.resolve(outcome)
+      }
+    }
+
+    /** SHARE_EXTERNALLY: the system chooser with the file; "HANDED" (it proves nothing was sent), "NOT_DELIVERABLE" or "FAILED". */
+    AsyncFunction("share") { path: String, promise: Promise ->
+      val f = ReplayDelivery.deliverable(root, path)
+      val activity = appContext.currentActivity
+      if (f == null) promise.resolve("NOT_DELIVERABLE")
+      else if (activity == null) promise.resolve("FAILED")
+      else activity.runOnUiThread { promise.resolve(try { ReplayDelivery.share(activity, f) } catch (e: Exception) { "FAILED" }) }
+    }
+
+    /** PUBLISH: the working copy as the upload's one PUT; resolves { status, body } ({ status: 0 } when cancelled or unreachable). */
+    AsyncFunction("upload") { url: String, headers: Map<String, String>, path: String, promise: Promise ->
+      val f = ReplayDelivery.deliverable(root, path)
+      if (f == null || !AudioFetch.allowed(url)) { promise.resolve(mapOf("status" to 0, "body" to "")); return@AsyncFunction }
+      val gen = deliveryGeneration
+      deliverExecutor.execute {
+        val (status, body) = try {
+          ReplayDelivery.upload(url, headers, f, opened = { uploading = it }, cancelled = { deliveryGeneration != gen },
+            progress = { sent, total -> sendEvent("onUploadProgress", mapOf("sent" to sent.toDouble(), "total" to total.toDouble())) })
+        } catch (e: Exception) { 0 to "" } finally { if (deliveryGeneration == gen) uploading = null }
+        promise.resolve(mapOf("status" to status, "body" to body))
+      }
+    }
+
+    /** Cancels a running save (its pending row deleted) or upload (its connection closed), at once. */
+    Function("cancelDelivery") { cancelDelivery() }
+
+    /** Revokes the share's grants and deletes the working copy and its marker. Whether a file went. */
+    Function("discardWorkingCopy") { path: String ->
+      val f = try { ReplayExportFiles.inside(root, path) } catch (e: Exception) { null }
+      if (f == null) false else {
+        ReplayDelivery.revoke(ctx, f)
+        ReplayExportFiles.markerOf(f).delete()
+        f.delete()
+      }
+    }
 
     /** D-7: whether this phone can export a Replay of `durationMs` now, and every reason it cannot. */
     Function("capability") { width: Int, height: Int, durationMs: Double ->
@@ -147,6 +210,13 @@ class QandeelReplayExportModule : Module() {
       e?.cancel()
       synchronized(fetchLock) { ReplayExportFiles.sweep(root) }
     }
+  }
+
+  private fun cancelDelivery() {
+    deliveryGeneration += 1
+    val c = uploading
+    uploading = null
+    if (c != null) Thread({ try { c.disconnect() } catch (e: Exception) {} }, "qrx-upload-stop").apply { isDaemon = true }.start()
   }
 
   /** Stops the audio fetch at once: its connection is closed and its file is never placed (the caller sweeps). */

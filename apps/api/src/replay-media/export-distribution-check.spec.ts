@@ -32,6 +32,8 @@ interface TrackSpec {
   readonly avc?: { profile: number; level: number };
   readonly width?: number;
   readonly height?: number;
+  /** AVAssetWriter's `chrm` inside avc1: its payload length (2 is the real box). */
+  readonly chrm?: number;
 }
 interface Dirty { readonly times?: boolean; readonly names?: boolean; readonly language?: string; readonly udta?: boolean; readonly ascii0Free?: boolean }
 
@@ -50,7 +52,8 @@ function trak(id: number, t: TrackSpec, dirty: Dirty, chunkOffset: number): Buff
   if (t.kind === 'vide') {
     const avc = t.avc ?? { profile: 77, level: 40 };
     entry = box('avc1', zeros(6), u16(1), zeros(16), u16(t.width ?? 720), u16(t.height ?? 1280), u32(0x00480000), u32(0x00480000), zeros(4), u16(1),
-      zeros(32), u16(0x18), u16(0xffff), box('avcC', Buffer.from([1, avc.profile, 0x40, avc.level, 0xff, 0xe0, 0])));
+      zeros(32), u16(0x18), u16(0xffff), box('avcC', Buffer.from([1, avc.profile, 0x40, avc.level, 0xff, 0xe0, 0])),
+      t.chrm === undefined ? Buffer.alloc(0) : box('chrm', zeros(t.chrm)));
   } else {
     const asc = t.asc ?? ASC_48K_MONO;
     const dsi = Buffer.concat([u8(0x05), u8(asc.length), asc]);
@@ -244,5 +247,18 @@ describe("S8B-07 CP2-B: the phones' sanitizers are this rewrite (ExportSanitizer
     const clean = Buffer.from(dirty);
     expect(sanitizeFileHeadInPlace(clean, clean.length).mdat.start).toBe(1310);
     expect(sha(clean)).toBe('sha256:9f3dee61ed519a4624014c07a648f8c9fb9596dc8083d57a1f7d7b4c78921b2c');
+  });
+});
+
+describe('S8B-07 CP2-B: the AVAssetWriter chroma location (avc1/chrm, the macOS-host writer test 2026-11-30)', () => {
+  const withChrm = (n: number) => movie([{ kind: 'vide', timescale: 15360, deltas: [512, 512], sizes: [32, 32], mediaTime: 0, width: 720, height: 1280, chrm: n }],
+    [[frame(0), frame(1)]]);
+  it('is kept at its exact ten bytes, and refused at any other size', () => {
+    const ok = withChrm(2);
+    expect(() => sanitizeFileHeadInPlace(Buffer.from(ok), ok.length)).not.toThrow();
+    for (const n of [0, 3, 8]) {
+      const odd = withChrm(n);
+      expect(refusalOf(() => sanitizeFileHeadInPlace(Buffer.from(odd), odd.length))).toBe('UNKNOWN_BOX');
+    }
   });
 });
