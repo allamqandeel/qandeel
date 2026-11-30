@@ -43,8 +43,17 @@ const POOL = 'qandeel_replay_media';
 const GATE = 'REPLAY_AUDIO_DISTRIBUTION';
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { asRole } = rt;
-const q = (sql, values) => { progress.step = sql.slice(0, 120).replace(/\s+/gu, ' '); return rt.q(sql, values); };
-const rows = (sql, values) => { progress.step = sql.slice(0, 120).replace(/\s+/gu, ' '); return rt.rows(sql, values); };
+/** Every query error of the running scenario (code, first line, the statement), so a failure names its FIRST cause. */
+const noted = (sql, run) => {
+  progress.step = sql.slice(0, 120).replace(/\s+/gu, ' ');
+  const step = progress.step;
+  return run().catch((error) => {
+    if (progress.errors.length < 8) progress.errors.push(`${error?.code ?? '?'} ${String(error?.message ?? error).split('\n')[0]} [${step}]`);
+    throw error;
+  });
+};
+const q = (sql, values) => noted(sql, () => rt.q(sql, values));
+const rows = (sql, values) => noted(sql, () => rt.rows(sql, values));
 const owner = () => asRole('postgres');
 
 const RELATIONS = Object.freeze(['voice_private.export_audio_fingerprints', 'voice_private.distribution_delivery_evidence',
@@ -77,7 +86,7 @@ const DIGEST = (c) => `sha256:${c.repeat(64)}`;
 const num = (v) => (v === null || v === undefined ? v : Number(v));
 const HOUR = 3_600_000;
 /** The scenario and the last step under way, for the watchdog's report (a verifier never hangs silently). */
-const progress = { scenario: 'catalogue', step: '' };
+const progress = { scenario: 'catalogue', step: '', errors: [] };
 const step = (label) => { progress.step = label; };
 
 async function rejected(operation, codes, message = null) {
@@ -448,10 +457,11 @@ async function verifyBehaviour(report) {
   const scenario = async (name, body) => {
     progress.scenario = name;
     progress.step = '';
+    progress.errors = [];
     await owner();
     await q('BEGIN');
     try {
-      await report.isolated(name, body);
+      if (!(await report.isolated(name, body))) for (const e of progress.errors) console.log(`0207 DIAG ${name.slice(0, 2)}: ${e}`);
     } finally {
       await q('ROLLBACK').catch(() => undefined);
     }
