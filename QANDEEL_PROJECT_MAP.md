@@ -1,6 +1,27 @@
 # QANDEEL — Project Map
 
-> **S8B-07 CP2-B — Q-1 … Q-5 APPROVED BY THE PRODUCT OWNER; `REPLAY-DIST-01` FINAL CANDIDATE AND THE CORRECTIVE PLAN FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED); STAGE 9 CONTINUITY RECORDED — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.21. Where it differs from the entries below, it binds.
+> **S8B-07 CP2-B — N-1 … N-5 APPROVED BY THE PRODUCT OWNER; `REPLAY-DIST-01` FINAL CONTRACT AND PLAN CORRECTED FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED) — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.22. Where it differs from the entries below, it binds. The N-1 … N-5 questions in the next entry are answered here.
+> - **N-1-B:** no `PUB-GATE` in CP2-B.
+>   - CP2-B proves Replay's real path as far as the closed Public gate, with no bypass.
+>   - `PUB-GATE`, `PUBLISHED`, viewing from another account and withdrawal after a real publication move to Stage 9.
+>   - AC-R3 is split: AC-R3a is engineering acceptance now; AC-R3b is production acceptance in Stage 9.
+> - **N-2-C:** the Public World is a world of topics, not a social network.
+>   - The publisher chooses the idea cluster, and others discover and watch the video there.
+>   - There are no public personal pages.
+>   - Recorded in the Public World's own candidate amendment, [`PUB-SEL-01`](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md).
+>   - Its mechanism is Stage 9's.
+> - **N-3-B:** Replay's erasure covers the Public rows the Replay bridge itself created, including an identity used by nothing else.
+> - **N-4:** unified Credits stay a Stage 9 decision. No Credits, prices or limits now.
+> - **N-5:** `QANDEEL-REAL-EXPERIENCE-01` is registered in the Project Map (§5, its first entry).
+> - **Corrections:**
+>   - the historical-name binding now uses positive evidence only, with no uncovered window (`REPLAY-DIST-01` §7.2 – §7.4);
+>   - live-call priority is stated in three cases (§12).
+> - **Backlog:** still 121 items. `QAN-BL-REPLAY-S9-01` now has A-1 … A-12.
+> - **One new conflict for the PO (record §23.22):** S8A-05 A-4's "a person never picks a region" stays effective for written topics. `PUB-SEL-01` narrows it for Replay videos only.
+>
+> No implementation, push, rerun, merge, deployment, hosting or opened gate. Stage 9, CP3 and `INTEL-SEMANTIC-REVIEW-01` are not started. Physical iPhone and the real call are NOT TESTED.
+>
+> **S8B-07 CP2-B — Q-1 … Q-5 APPROVED BY THE PRODUCT OWNER; `REPLAY-DIST-01` FINAL CANDIDATE AND THE CORRECTIVE PLAN FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED); STAGE 9 CONTINUITY RECORDED — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, earlier the same day (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.21. Where it differs from the entries below, it binds.
 > - **Approved:**
 >   - Q-1: historical names, alias or grounding wording, as known at the moment; smart naming goes to `INTEL-SEMANTIC-REVIEW-01`;
 >   - Q-2: S-1 modified, a policy basis that never claims an evaluation;
@@ -903,6 +924,58 @@ any of them closed.
 ---
 
 ## 5. Current forward roadmap
+
+### `QANDEEL-REAL-EXPERIENCE-01` — the Product Owner's real experience of QANDEEL and Replay (a mandatory product-acceptance milestone; registered 2026-11-30)
+
+**Registered by** the Product Owner's "FINAL PO RESOLUTIONS N-1 THROUGH N-5", N-5 (2026-11-30;
+[S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.22). This is a permanent identifier. It is a
+product-acceptance milestone, not a new software task and not a backlog item.
+
+| Field | Value |
+|---|---|
+| Identifier | `QANDEEL-REAL-EXPERIENCE-01` |
+| Owner | the Product Owner |
+| Technical support | Claude Code |
+| Review and analysis | ChatGPT |
+| Timing | after Replay is complete in its current approved scope (S8B-07 CP2-B, `REPLAY-DIST-01`), and before production launch. It is not deferred past Stage 9 because public publishing's production activation is |
+| Status | **NOT STARTED.** Never PASS before it actually happens |
+| Depends on | `REPLAY-DIST-01` implemented and accepted on device; the Product Owner's separate prior approval for any paid AI resources |
+| Blocks | production launch (with the release gates of `QAN-BL-REPLAY-S9-01` D) |
+
+**The experience:**
+- a real, natural call between the Product Owner and QANDEEL;
+- no script, no imposed sentences or topics, and no artificial length;
+- no intervention by the implementer during the conversation;
+- the Product Owner ends the call when they wish.
+
+Afterwards the Product Owner:
+- explores the topics, the relations and the analysis QANDEEL produced;
+- plays the call's Replay;
+- hears their own original voice and QANDEEL's;
+- watches the visual analysis and how the names and topics evolve;
+- produces the video themself, previews it, saves it, and shares it externally if they wish.
+
+Public publishing does not count as tried in this experience before its gate is completed in Stage 9.
+
+**Measured:**
+- QANDEEL's response latency;
+- audio quality;
+- interruption and the continuity of the conversation;
+- understanding of colloquial speech and of context;
+- the quality of topic proposal and grounding;
+- the quality of topic naming;
+- knowledge relations;
+- Replay accuracy;
+- audio-picture sync;
+- video production speed;
+- heat and memory;
+- the real cost.
+
+**Acceptance criterion:** the Product Owner's own judgement, after the real call, that the experience meets the product.
+The measurements above are recorded with it.
+- It does not replace any engineering test.
+- Its results may feed `INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`) only after the Product Owner approves using that
+  call's content for it.
 
 ### S8A-01 — 2026-10-21 (MERGED through PR #353 as `d566a7e7`; within the 2026-10-20 direction below)
 

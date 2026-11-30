@@ -5073,3 +5073,97 @@ state. This is not a weakening.
 - **N-4:** the roadmap's Stage 9 entry (5), Replay in the unified Credit balance, beside D-3 and A-7. It is kept as
   recorded and not reinterpreted.
 - **N-5:** "QANDEEL REAL EXPERIENCE 01" has no identifier in the repository. None was created.
+
+### 23.22 N-1 … N-5, the corrected names design and live-call priority (2026-11-30; FINAL CONTRACT AND PLAN CORRECTION ONLY)
+
+**The Product Owner's resolutions ("FINAL PO RESOLUTIONS N-1 THROUGH N-5", all explicit, added to D-1 … D-6, D-1b, Q-1 …
+Q-5 and the Stage 9 addendum):**
+- **N-1-B. No `PUB-GATE` in CP2-B.**
+  - CP2-B proves Replay's real path as far as the closed Public gate, with no gate bypass and no function body replaced.
+    It proves: authorization, the package, file integrity, the upload and attachment, reaching the gate, the correct
+    refusal there, and rollback and cleanup with no orphan.
+  - To Stage 9: `PUB-GATE`, `PUBLISHED`, viewing from another account, withdrawal after a real publication, and the
+    Safety / moderation / entitlement / launch integration. None of these is PASS before it is proven.
+  - AC-R3 is split into AC-R3a (engineering acceptance now) and AC-R3b (production acceptance in Stage 9).
+  - Publishing stays in the product's scope. G-2 and `QAN-BL-REPLAY-PUB-01` stay open.
+- **N-2-C. A new product decision; N-2-A and N-2-B are rejected as stated.** The Public World is a world of topics, ideas
+  and interests, not a social network of people.
+  - The publisher chooses the idea cluster, and others discover and watch the video there.
+  - Privacy rules: no public personal pages; no public list of a person's publications; no path into another person's
+    Personal or Shared World; no new means of personal contact; no disclosure beyond the published material; the person
+    decides the place; no automatic place is imposed.
+  - It is recorded in the Public World's own contract. The mechanism is Stage 9's: no COSMOS redesign, no Replay rebuild,
+    and no interim personal page.
+- **N-3-B. Replay-scoped Public data erasure.**
+  - Covered: the Public rows the Replay bridge itself created, including a Public Identity created by it and used by
+    nothing else. The identity is analysed and never ignored.
+  - Kept: independent Public data, and a shared identity.
+  - There is no project-wide claim. `ACCT-01`, `ACCT-03` and `ACCT-DEL-02` keep their scope and owners.
+- **N-4. The existing Stage 9 commercial decision is kept.** Replay joins the unified Credits in Stage 9.
+  - Real consumption and cost stay measured.
+  - D-3 does not cancel this.
+  - No prices, quotas or limits without the Product Owner, and no Credits now.
+- **N-5. `QANDEEL-REAL-EXPERIENCE-01`,** a mandatory product-acceptance milestone.
+  - Ownership: owner the Product Owner; technical support Claude Code; review ChatGPT.
+  - Timing: after Replay is complete in its approved scope, and before production launch. It is not deferred past
+    Stage 9.
+  - Conduct: a real, unscripted call with no intervention. Public publishing is not counted.
+  - Measurements: twelve.
+  - Data use: it may feed `INTEL-SEMANTIC-REVIEW-01` only with the Product Owner's consent.
+  - Never PASS before it happens. Paid AI needs separate prior approval.
+- **Authorization:** final contract and plan corrections, and governance documentation. Not authorized: implementation,
+  push, CI rerun, merge, deployment, hosting, paid resources, Stage 9, CP3, `INTEL-SEMANTIC-REVIEW-01`.
+
+**§6.1, the historical-name design, corrected (`REPLAY-DIST-01` §7.2 – §7.4).** §23.21's design read "no bound" as "the
+alias came first" and declared one uncovered window. Both are removed.
+- **Three parts:**
+  - a per-person, transaction-scoped naming lock: exclusive in the alias function, shared at Session creation, and never
+    taken by a semantic commit;
+  - a Session baseline (`alias_high_water`), written by the forward-replaced clock-provisioning trigger (`0065`);
+  - the alias bound (`known_after_sp` per Session), written under `FOR SHARE` on the person's clocks.
+- **Exactly one piece of evidence per pair:** the lock orders every Session creation against every alias, so every
+  (alias, Session) pair has exactly one.
+- **The resolver shows an alias only on positive evidence:** a baseline high-water mark that covers it, or a bound below
+  the position. A missing row is never evidence.
+- **Evidence classes:** `BASELINE` / `BOUND` / `GROUNDING_RESOLUTION` / `NONE`. An old alias in an old Session is the
+  explicit "no temporal evidence" class and is never shown.
+- **Other properties:**
+  - the API's isolation is `READ COMMITTED`, and the function refuses any other level;
+  - the lock is per person, so other people are never affected;
+  - lock order: naming lock, then the clocks;
+  - the rename's own `lock_timeout` is below `deadlock_timeout`, so a conversation transaction is never a deadlock victim;
+  - a rename after a Session ends is bound at its sealed end, so preview, player and export can never differ.
+- Renaming keeps its signature, outputs, grants, ledger and refusals.
+
+**§6.2, live-call priority (`REPLAY-DIST-01` §12):** three cases, from the existing rules:
+1. Starting Replay, an export or an upload during a call: refused with `LIVE_CALL_ACTIVE`.
+2. A call during production: the call cancels the export (D-5), and the intermediates are deleted.
+3. A call during an upload: the upload is stopped (control D, AC-18), the attempt ends `INTERRUPTED`, the partial
+   object is cleaned up, and no publish starts.
+
+The local proofs measure each case, and the call's own latency against a baseline. They are engineering evidence only. A
+simulated call is never a real call, and real concurrent-call and pool-isolation evidence stays mandatory before launch
+(`QAN-BL-REPLAY-S9-01` A-8 / A-9).
+
+**§6.3:** tests are not weakened. The re-anchors described in §23.21 add positive and negative behavioural tests and keep
+every refusal with the gates closed. Because of N-1-B, no `PUB-GATE` re-anchoring is planned.
+
+**Recorded where:**
+- [`REPLAY-DIST-01`](../canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_REPLAY_DIST_01_CONTROLLED_AMENDMENT_v1.0.md):
+  status line, §7.2 – §7.4, §9 – §13.
+- New: the Public World's own candidate amendment,
+  [`PUB-SEL-01`](../canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md).
+  The Public World Product Definition v1 is hash-pinned and stays byte-identical, as earlier Public amendments left it.
+- The canonical authority index.
+- The backlog: `QAN-BL-REPLAY-S9-01` A-1 / A-4 / A-5 / A-9 sharpened, A-11 / A-12 added and gate B extended; notes on
+  `QAN-BL-REPLAY-PUB-01`, `QAN-BL-ACCT-03`, `QAN-BL-ACCT-01` and `QAN-BL-INTEL-07`; still 121 items.
+- Roadmap banner and §5.1.
+- Project Map banner, and §5's first entry `QANDEEL-REAL-EXPERIENCE-01`.
+- Current State banner.
+- Outside the repository: the CP2-B Execution Plan annex and the Arabic final review.
+
+**One new conflict, proven, for the Product Owner.** The effective S8A-05 Public placement amendment says "a person never
+picks a region" and "Nothing but the reviewed dominant sub-region chooses the place" (A-4(a), A-4(c)). N-2-C has the
+publisher choose. `PUB-SEL-01` narrows A-4 for Replay videos only, as N-2-C directs. A-4 stays effective for directly
+written topics and "Publish from QANDEEL" topics. Whether publisher-selected placement extends to them is put to the
+Product Owner. It does not block CP2-B.

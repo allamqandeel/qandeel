@@ -2,7 +2,9 @@
 
 > **2026-11-30, later (status only; authorizes no implementation):** within CP2-B, the Product Owner's R2 decisions and G-1 (the creator's own path: «إنشاء فيديو» in the Replay Player) are implemented on Draft PR #420, not merged ([S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.13). CP2-B still needs the one HONOR session and the focused iOS simulator proof. G-2 (`QAN-BL-REPLAY-PUB-01`) comes before S8B-07 closes. The sequence after CP2-B is unchanged.
 >
-> **2026-11-30, latest (status only; authorizes no implementation):** S8B-07 CP2-B's product acceptance is not met (no topic names in the video; a Replay with QANDEEL's replies cannot be exported). The Product Owner approved D-1 … D-6 and Q-1 … Q-5. The corrective slice `REPLAY-DIST-01` is **CONTRACT AND PLAN ONLY, for PO review** (candidate amendment; [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.20 – §23.21). The Stage 9 continuity obligations and closure gate are recorded in §5.1 below and in `QAN-BL-REPLAY-S9-01`. Smart topic naming is added to `INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`). Nothing is implemented, pushed or merged, and Stage 9 is not started.
+> **2026-11-30, final resolutions (status only; authorizes no implementation):** the Product Owner approved N-1 … N-5. N-1-B: no `PUB-GATE` in CP2-B; Replay's path is proven as far as the closed Public gate, and real publication moves to Stage 9. N-2-C: the publisher chooses the idea cluster, with no public personal pages ([`PUB-SEL-01`](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md), candidate). N-3-B: Replay-scoped Public data erasure. N-4: unified Credits kept for Stage 9. N-5: `QANDEEL-REAL-EXPERIENCE-01`, a mandatory product-acceptance milestone before production launch ([Project Map](QANDEEL_PROJECT_MAP.md)). §5.1 updated ([S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.22). Nothing is implemented, pushed or merged; Stage 9, CP3 and `INTEL-SEMANTIC-REVIEW-01` are not started.
+>
+> **2026-11-30, earlier the same day (status only; authorizes no implementation):** S8B-07 CP2-B's product acceptance is not met (no topic names in the video; a Replay with QANDEEL's replies cannot be exported). The Product Owner approved D-1 … D-6 and Q-1 … Q-5. The corrective slice `REPLAY-DIST-01` is **CONTRACT AND PLAN ONLY, for PO review** (candidate amendment; [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.20 – §23.21). The Stage 9 continuity obligations and closure gate are recorded in §5.1 below and in `QAN-BL-REPLAY-S9-01`. Smart topic naming is added to `INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`). Nothing is implemented, pushed or merged, and Stage 9 is not started.
 
 > **2026-11-30 (status only; authorizes no implementation):** in the RETURN TO REPLAY sequence, **CP2-A.2 is CLOSED / MERGED** (PR #419 → `06c6398b`). **CP2-B is IMPLEMENTED / READY FOR PO REVIEW** on Draft PR #420, not merged and not closed ([S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23); its HONOR evidence is NOT TESTED. Next in the sequence: **INTEL-SEMANTIC-REVIEW-01** (`QAN-BL-INTEL-07`), still a mandatory release blocker with `QAN-BL-VOICE-10`. CP3 (Shared Voice Notes) stays S8B-07's and is not started. Publishing in PUBLIC WORLD has no product caller yet (`QAN-BL-REPLAY-PUB-01`, pre-production).
 
@@ -501,10 +503,22 @@ authorize, schedule or start any of it.
   - full physical iOS validation;
   - real concurrent-call priority evidence;
   - the response-latency targets (`QAN-BL-VOICE-07` / GCR-01-A);
-  - QANDEEL REAL EXPERIENCE 01, which has no repository identifier yet (see the item).
-- **Stage 9's earlier Replay entry is kept:** (5) above, Replay in the unified Credit balance. Whether it stands beside
-  D-3 ("no new commercial conditions or usage limits") and A-7 is put to the Product Owner (S8B-07 record §23.21, N-4). It
-  is not reinterpreted here.
+  - `QANDEEL-REAL-EXPERIENCE-01` (N-5), registered in the [Project Map](QANDEEL_PROJECT_MAP.md): the Product Owner's own real
+    call and its Replay, a mandatory product-acceptance milestone after Replay is complete and before production launch.
+- **Stage 9's earlier Replay entry is kept (N-4, approved):** (5) above, Replay in the unified Credit balance. D-3 bars
+  inventing commercial terms or usage limits inside CP2-B. It does not cancel this decision. The real resource
+  consumption and cost of Replay stay measured. No price, quota or limit is set without the Product Owner, and Credits
+  are not implemented now (`QAN-BL-REPLAY-S9-01` A-12).
+- **Added by the Product Owner's N-1 … N-5 (2026-11-30):**
+  - `PUB-GATE` and proving a real publication (N-1-B; not built in CP2-B);
+  - publication of a Replay video in the idea cluster the publisher chooses, with discovery and viewing there, and no
+    public personal pages and no path into another person's worlds (N-2-C;
+    [`PUB-SEL-01`](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md));
+  - account erasure completed, with Replay's own Public rows covered by CP2-B (N-3-B);
+  - unified Credits (N-4).
+  
+  Neither Stage 9's closure nor a production launch approval may stand while a Replay function deferred to Stage 9 is
+  incomplete or any approved Replay function has regressed.
 ---
 ## 6. Immediate next step
 P1, P2, P3 and P4 are `CLOSED / FROZEN` as Product / design contracts. P4 is merged through PR #280 at

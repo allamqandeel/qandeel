@@ -1,6 +1,27 @@
 # QANDEEL — Current State
 
-> **S8B-07 CP2-B — Q-1 … Q-5 APPROVED BY THE PRODUCT OWNER; `REPLAY-DIST-01` FINAL CANDIDATE AND THE CORRECTIVE PLAN FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED); STAGE 9 CONTINUITY RECORDED — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.21. Where it differs from the entries below, it binds.
+> **S8B-07 CP2-B — N-1 … N-5 APPROVED BY THE PRODUCT OWNER; `REPLAY-DIST-01` FINAL CONTRACT AND PLAN CORRECTED FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED) — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.22. Where it differs from the entries below, it binds. The N-1 … N-5 questions in the next entry are answered here.
+> - **N-1-B:** no `PUB-GATE` in CP2-B.
+>   - CP2-B proves Replay's real path as far as the closed Public gate, with no bypass.
+>   - `PUB-GATE`, `PUBLISHED`, viewing from another account and withdrawal after a real publication move to Stage 9.
+>   - AC-R3 is split: AC-R3a is engineering acceptance now; AC-R3b is production acceptance in Stage 9.
+> - **N-2-C:** the Public World is a world of topics, not a social network.
+>   - The publisher chooses the idea cluster, and others discover and watch the video there.
+>   - There are no public personal pages.
+>   - Recorded in the Public World's own candidate amendment, [`PUB-SEL-01`](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md).
+>   - Its mechanism is Stage 9's.
+> - **N-3-B:** Replay's erasure covers the Public rows the Replay bridge itself created, including an identity used by nothing else.
+> - **N-4:** unified Credits stay a Stage 9 decision. No Credits, prices or limits now.
+> - **N-5:** `QANDEEL-REAL-EXPERIENCE-01` is registered in the Project Map (§5, its first entry).
+> - **Corrections:**
+>   - the historical-name binding now uses positive evidence only, with no uncovered window (`REPLAY-DIST-01` §7.2 – §7.4);
+>   - live-call priority is stated in three cases (§12).
+> - **Backlog:** still 121 items. `QAN-BL-REPLAY-S9-01` now has A-1 … A-12.
+> - **One new conflict for the PO (record §23.22):** S8A-05 A-4's "a person never picks a region" stays effective for written topics. `PUB-SEL-01` narrows it for Replay videos only.
+>
+> No implementation, push, rerun, merge, deployment, hosting or opened gate. Stage 9, CP3 and `INTEL-SEMANTIC-REVIEW-01` are not started. Physical iPhone and the real call are NOT TESTED.
+>
+> **S8B-07 CP2-B — Q-1 … Q-5 APPROVED BY THE PRODUCT OWNER; `REPLAY-DIST-01` FINAL CANDIDATE AND THE CORRECTIVE PLAN FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED); STAGE 9 CONTINUITY RECORDED — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, earlier the same day (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.21. Where it differs from the entries below, it binds.
 > - **Approved:**
 >   - Q-1: historical names, alias or grounding wording, as known at the moment; smart naming goes to `INTEL-SEMANTIC-REVIEW-01`;
 >   - Q-2: S-1 modified, a policy basis that never claims an evaluation;
