@@ -31,7 +31,6 @@ import {
 } from '../../appearance';
 import { createReplayAudioSurface } from '../../original-audio/ReplayAudioViews';
 import { REPLAY, SESSION, world } from '../../original-audio/__fixtures__/replay-audio-world';
-import type { ReplayDraftHandoff } from '../../replay-entry';
 import { ReplayPlayer, type ReplayPlayerSurface } from '../../replay-player';
 import { deviceProductLanguage } from '../locale/device-locale';
 import { createCp2a1ProofMonitor, formatCp2a1Reading, type Cp2a1ProofMonitor } from './cp2a1-proof-monitor';
@@ -77,9 +76,7 @@ function Continuous() {
   const [language] = useState(deviceProductLanguage);
   useEffect(() => {
     const stop = built.monitor.start();
-    built.w.player.openSaved({
-      sessionId: SESSION, replayId: REPLAY, draftRevision: 1, coverage: 'SELECTED_EXCERPT', selectedMomentCount: 6,
-    } as unknown as ReplayDraftHandoff);
+    built.w.player.openSaved({ sessionId: SESSION, replayId: REPLAY });
     return stop;
   }, [built]);
   return (

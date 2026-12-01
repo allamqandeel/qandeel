@@ -503,7 +503,9 @@ async function verifyCatalogue(report) {
     assert.equal(closed, 4, 'every voice scope closed');
     const files = readdirSync(new URL('./migrations/', import.meta.url)).filter((x) => /^\d{4}_.*\.sql$/u.test(x)).sort();
     if (dist01) {
-      assert.deepEqual(files.slice(-3), [M0206, M0207, '0208_s8b_07_replay_dist_01_v1.sql'], '0207 follows 0206; exactly 0208 follows 0207');
+      // RE-ANCHORED by REPLAY-RECOVERY-01 (2026-12-01, a declared re-anchor): exactly 0209, the source-first Replay, follows 0208.
+      assert.deepEqual(files.slice(-4), [M0206, M0207, '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql'],
+        '0207 follows 0206; exactly 0208 follows 0207, and 0209 follows 0208');
     } else {
       assert.equal(files.at(-1), M0207, '0207 is the last migration');
       assert.equal(files.at(-2), M0206, '0207 follows 0206');

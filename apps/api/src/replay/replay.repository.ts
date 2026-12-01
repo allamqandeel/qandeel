@@ -26,27 +26,16 @@ export class ReplayRepository {
     return this.rpc(token, 'list_my_conversation_replays_v1', { p_session_id: sessionId });
   }
 
-  createDraft(token: string, commandId: string, sessionId: string, firstTc: number, lastTc: number) {
-    return this.rpc(token, 'create_my_replay_draft_v1', { p_command_id: commandId, p_session_id: sessionId, p_first_tc: firstTc, p_last_tc: lastTc });
-  }
-
-  reviseDraft(token: string, commandId: string, replayId: string, expectedDraftRevision: number, firstTc: number, lastTc: number) {
-    return this.rpc(token, 'revise_my_replay_draft_v1', {
-      p_command_id: commandId, p_replay_id: replayId, p_expected_draft_revision: expectedDraftRevision, p_first_tc: firstTc, p_last_tc: lastTc,
+  // REPLAY-RECOVERY-01 (0209 section 5): the one open act. The caller names its conversation and, optionally, one call
+  // and / or the two ends of a part, by the ids it already holds; the database decides everything else.
+  open(token: string, commandId: string, sessionId: string, callId: string | null, firstTurnId: string | null, lastTurnId: string | null) {
+    return this.rpc(token, 'open_my_replay_selection_v1', {
+      p_command_id: commandId, p_session_id: sessionId, p_call_id: callId, p_first_turn_id: firstTurnId, p_last_turn_id: lastTurnId,
     });
   }
 
-  preparePreview(token: string, commandId: string, replayId: string, expectedDraftRevision: number) {
-    return this.rpc(token, 'prepare_my_replay_preview_v1', { p_command_id: commandId, p_replay_id: replayId, p_expected_draft_revision: expectedDraftRevision });
-  }
-
-  finalize(token: string, commandId: string, replayId: string, expectedVersionId: string) {
-    return this.rpc(token, 'finalize_my_replay_version_v1', { p_command_id: commandId, p_replay_id: replayId, p_expected_replay_version_id: expectedVersionId });
-  }
-
-  reopen(token: string, commandId: string, replayId: string, expectedVersionId: string) {
-    return this.rpc(token, 'reopen_my_replay_for_revision_v1', { p_command_id: commandId, p_replay_id: replayId, p_expected_replay_version_id: expectedVersionId });
-  }
+  // REPLAY-RECOVERY-01 (0209 section 7b): the five step-by-step commands are retired; the one open act above supersedes
+  // them, and no application role may execute them.
 
   replay(token: string, replayId: string) {
     return this.rpc(token, 'read_my_replay_v1', { p_replay_id: replayId });
@@ -56,8 +45,9 @@ export class ReplayRepository {
     return this.rpc(token, 'read_my_replay_version_v1', { p_replay_id: replayId, p_replay_version_id: versionId });
   }
 
+  // REPLAY-RECOVERY-01 (0209 section 6): the same moments, each with its analytical state (OWN / HELD / ABSENT).
   moments(token: string, replayId: string, versionId: string) {
-    return this.rpc(token, 'read_my_replay_moments_v1', { p_replay_id: replayId, p_replay_version_id: versionId });
+    return this.rpc(token, 'read_my_replay_moments_v2', { p_replay_id: replayId, p_replay_version_id: versionId });
   }
 
   // S8B-07 CP2-B REPLAY-DIST-01 M-3 (0208): the same moment read, with each topic's name as it stood at the moment's TC.

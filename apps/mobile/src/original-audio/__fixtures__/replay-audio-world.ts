@@ -8,7 +8,6 @@ import type { HistoricalSemanticDepth } from '@qandeel/runtime';
 import { createReplayPlayerController, readingPaceMs, type ReplayPlayerController } from '../../replay-player';
 import { REPLAY_RENDER_CONTRACT_V1, REPLAY_RENDER_CONTRACT_V2 } from '../../replay-composite';
 import { createManualForegroundSignal, type ReplayHistoryMoment, type ReplayHistoryVersion } from '../../runtime-entry';
-import type { ReplayDraftHandoff } from '../../replay-entry';
 import { createPlaybackOwner, type LiveCallSignal } from '../playback-owner';
 import type { PresentationBoundary, PresentationSpan } from '../presentation-map';
 import { createReplayAudio } from '../replay-audio';
@@ -27,7 +26,7 @@ const commandId = () => {
 };
 
 export const moment = (ordinal: number, originalMedium: 'ORIGINAL_TEXT' | 'ORIGINAL_AUDIO', text: string | null, sourceRole: 'USER' | 'ASSISTANT' = 'USER'): ReplayHistoryMoment =>
-  ({ ordinal, tc: ordinal, sourceRole, originalMedium, omittedBefore: 0, text });
+  ({ ordinal, tc: ordinal, analysisState: 'OWN', analysisTc: ordinal, sourceRole, originalMedium, omittedBefore: 0, text });
 
 /**
  * 1 text · 2 audio · 3 audio (a turn of two units: 3 and 4) · 5 text · 6 audio (another recording). An original-audio moment
@@ -128,11 +127,7 @@ export function world(options: WorldOptions = {}) {
     reads: {
       replay: async () => ({ kind: 'FOUND', replay: { replayId: REPLAY, lifecycle: 'FINALIZED', revision: 1, coverage: 'SELECTED_EXCERPT', firstTc: 1, lastTc: moments.length,
         sourceState: 'CURRENT', currentVersion: { versionId: VERSION, revision: 1, finalized: true } } }),
-      conversationReplays: async () => ({ kind: 'UNAVAILABLE' }),
     },
-    commands: {
-      preview: async () => ({ kind: 'OUTCOME_UNKNOWN' }), finalize: async () => ({ kind: 'OUTCOME_UNKNOWN' }), reopen: async () => ({ kind: 'OUTCOME_UNKNOWN' }),
-    } as never,
     history: {
       version: async () => ({ kind: 'FOUND', version: version(options.contract ?? REPLAY_RENDER_CONTRACT_V2, moments) }),
       moments: async () => ({ kind: 'FOUND', moments }),
@@ -142,7 +137,6 @@ export function world(options: WorldOptions = {}) {
       },
     },
     isCurrent: () => true,
-    newCommandId: commandId,
     momentClock: audio.clockSource,
   });
   // The composite's own reads, as its view asks them: one rung for the moment shown, so a paced moment is settled.
@@ -151,7 +145,8 @@ export function world(options: WorldOptions = {}) {
     open?.composite?.ensureAnalysis(open.ordinal, 'WORLD');
   });
   const open = async () => {
-    player.openSaved({ sessionId: SESSION, replayId: REPLAY, draftRevision: 1, coverage: 'SELECTED_EXCERPT', selectedMomentCount: moments.length } as unknown as ReplayDraftHandoff);
+    // A FINALIZED Replay, opened by its id (REPLAY-RECOVERY-01: the retired draft handoff is gone).
+    player.openSaved({ sessionId: SESSION, replayId: REPLAY });
     await run(0);
     await run(0);
   };

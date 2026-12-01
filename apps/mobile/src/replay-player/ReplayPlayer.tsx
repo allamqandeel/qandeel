@@ -6,15 +6,16 @@
  *                 reach: the conversation's loaded position, the composer's words, the live Analysis and its camera and
  *                 the Timeline's own position are exactly where the reader left them when it closes. It is modal for
  *                 assistive technology; Android Back, and the way back at the START edge, close it;
- *   the screen    the ONE Living Analysis surface, through the S7-03 `ReplayMomentComposite` (or its preview limit):
+ *   the screen    the ONE Living Analysis surface, through the S7-03 `ReplayMomentComposite`:
  *                 the historical message, the Map at that moment, and every honest state are the composite's. The
- *                 player adds only its top band (the way back, the title, the private lifecycle) and its moment
+ *                 player adds only its top band (the way back, the title, what cannot be shown now) and its moment
  *                 controls, which the composite stands beside the moment's own position inside the band its chrome
  *                 measures (Product Owner visual direction, 2026-10-20: option (b); the surface stays CHROME_ONLY and
  *                 the Live Timeline is not used). It draws no map, no graphic and no motion of its own;
- *   the entries   the draft just saved, from the Conversation's saved line (S8B-07 CP2-A.1: its RS-02 «فتح إعادة العرض»,
- *                 which opens that exact Replay); and the Analysis's END edge,
- *                 the same quiet 44 × 44 Replay glyph the Conversation's upper chrome has.
+ *   the entries   REPLAY-RECOVERY-01 (2026-12-01): the Replay the reader opens - the whole conversation, a part, a
+ *                 message or a call, by the S7-02 entry's one act - is shown and played at once; and the Analysis's
+ *                 END edge, the same quiet 44 × 44 Replay glyph the Conversation's upper chrome has, which opens the
+ *                 whole conversation the same way.
  *
  * The Replay is navigated on ONE timeline of the whole selected part (`ReplayTimelineBar`), beside P2's own `play` /
  * `pause` (the signature family's media transport, `sig.mjs`, through the generated canonical glyphs; never the Call
@@ -26,8 +27,14 @@
  * and the second line are gone from the Replay; the one timeline carries the moment starts as P2's rest notches. The
  * declaration of the pace (S7-04 `pacing`, RA-01 / RA-02) is no longer a paragraph on the screen: it is the timeline's
  * accessibility hint, and each shortened or crossed pause is still said where it happens (RA-04 / RA-05). The top band
- * is one row: the way back, then the private lifecycle's sentence and acts in quieter type (the title when there are
- * none). `ReplaySpine` stays in this module, no longer drawn by the player.
+ * is one row: the way back, then its sentence and acts in quieter type (the title when there are none). `ReplaySpine`
+ * stays in this module, no longer drawn by the player.
+ *
+ * REPLAY-RECOVERY-01 (0209 section 7b; the Product Owner's architectural clarification, 2026-12-01: one engine, no
+ * competing path, no fallback to a mandatory draft or a sealed moment): the S7-04 private lifecycle in the band -
+ * Preview, Finalize, the saved-draft line, the command's progress and its notices - and the preview limit (a moment not
+ * sealed, no analysis to replay) are RETIRED. The band says only what cannot be shown now, and offers only Try again
+ * after a read that failed, beside the video's own act.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AccessibilityInfo, BackHandler, StyleSheet, Text, View, findNodeHandle, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
@@ -35,10 +42,10 @@ import { AccessibilityInfo, BackHandler, StyleSheet, Text, View, findNodeHandle,
 import { Control, Glyph, MIN_TARGET, conversationCopy, readerDirection, readerSide, typeStyle, usePalette } from '../conversation';
 import { LivingAnalysisSurface, type LivingAnalysisTopBand } from '../living-analysis';
 import type { ChromeLanguage } from '../orientation-chrome';
-import { ReplayMomentComposite, ReplayPreviewLimit, replayCompositeCopy, type ReplayCompositeController, type ReplayMomentControls } from '../replay-composite';
+import { ReplayMomentComposite, replayCompositeCopy, type ReplayCompositeController, type ReplayMomentControls } from '../replay-composite';
 import { ReplayLabelWarmup, type ReplayStageClock } from '../replay-cosmos';
 import { replayPresentationClock, replayTimelinePosition, replayTimelineTarget, type ReplayPresentationPlan, type ReplayStageAudioState } from '../replay-cosmos/presentation-clock';
-import { replayEntryCopy, replaySaveCopy, type ReplayEntryController } from '../replay-entry';
+import { replayEntryCopy, type ReplayEntryController } from '../replay-entry';
 import type { ReplayHistoryMoment } from '../runtime-entry';
 import { replayPlayerCopy } from './copy';
 import { replayMomentPaceMs, type ReplayPlayerController, type ReplayPlayerTransportView, type ReplayPlayerView } from './player-controller';
@@ -47,7 +54,6 @@ import { ReplayTimelineBar } from './ReplayTimelineBar';
 export const REPLAY_PLAYER_TEST_ID = 'qandeel-replay-player';
 /** The top band's height under the safe area: the Analysis return band's own (W1A-01). */
 const BAR_MIN_HEIGHT = 48;
-const DISABLED_OPACITY = 0.45;
 
 type Edges = { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
 
@@ -183,10 +189,8 @@ export function ReplayPlayer({ controller, language, insets, surface = NO_SURFAC
   if (open.composite !== null) {
     body = <ReplayMomentComposite controller={open.composite} ordinal={open.ordinal} language={language} insets={insets} top={top} controls={controls}
       playing={open.playing} windowMs={momentPaceMs} stageClock={added?.stageClock ?? null} pacedElapsed={(ordinal) => pacedElapsedOf(controller, ordinal)} />;
-  } else if (open.problem === 'MOMENT_NOT_SEALED' || open.problem === 'ANALYSIS_UNAVAILABLE') {
-    body = <ReplayPreviewLimit outcome={open.problem} language={language} insets={insets} top={top} />;
   } else {
-    body = <PlayerStage view={open} language={language} insets={insets} top={top} />;
+    body = <PlayerStage view={open} insets={insets} top={top} />;
   }
   return (
     <View testID={REPLAY_PLAYER_TEST_ID} style={StyleSheet.absoluteFill} accessibilityViewIsModal accessibilityLanguage={language}>
@@ -203,14 +207,13 @@ function useSurfaceControls(surface: ReplayPlayerSurface, open: ReplayPlayerView
 }
 
 const CLOSED: ReplayPlayerView = Object.freeze({
-  origin: 'CONVERSATION', replayId: null, reading: false, lifecycle: null, draftRevision: null, version: null, composite: null,
-  ordinal: 1, playing: false, command: null, problem: null, notice: null,
+  origin: 'CONVERSATION', replayId: null, reading: false, lifecycle: null, version: null, composite: null,
+  ordinal: 1, playing: false, problem: null,
 });
 
-/** No version to show yet (reading, previewing) or none at all: the same surface, with nothing drawn in its world. */
-function PlayerStage({ view, language, insets, top }: { readonly view: ReplayPlayerView; readonly language: ChromeLanguage; readonly insets: Edges; readonly top: LivingAnalysisTopBand }) {
+/** No version to show yet (reading) or none at all: the same surface, with nothing drawn in its world. */
+function PlayerStage({ view, insets, top }: { readonly view: ReplayPlayerView; readonly insets: Edges; readonly top: LivingAnalysisTopBand }) {
   const screen = useWindowDimensions();
-  const busy = view.reading || view.command?.phase === 'SENDING';
   return (
     <LivingAnalysisSurface
       insets={insets}
@@ -221,19 +224,10 @@ function PlayerStage({ view, language, insets, top }: { readonly view: ReplayPla
       timeline={null}
       chrome={(composition) => (
         <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: composition.bottomInset + 10 }}>
-          {busy ? <Busy /> : view.lifecycle === 'DRAFT' && view.version === null ? <DraftLine language={language} /> : null}
+          {view.reading ? <Busy /> : null}
         </View>
       )}
     />
-  );
-}
-
-function DraftLine({ language }: { readonly language: ChromeLanguage }) {
-  const palette = usePalette();
-  return (
-    <Text testID="qandeel-replay-player-draft" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: readerDirection(language), textAlign: readerSide(language) }}>
-      {replayEntryCopy(language).savedDraft}
-    </Text>
   );
 }
 
@@ -245,50 +239,24 @@ function Busy() {
 // -------------------------------------------------------------------------------------------------- the top band
 type Action = { readonly label: string; readonly onPress: () => void; readonly testID: string };
 
-/** What the band says about the Replay now. Every sentence is a copy owner's; a limit is said by its own surface. */
+/**
+ * What the band says about the Replay now - only what cannot be shown. Every sentence is a copy owner's.
+ * REPLAY-RECOVERY-01: an opened Replay says nothing of its lifecycle; the band names the Replay.
+ */
 function sentenceOf(view: ReplayPlayerView, language: ChromeLanguage): string | null {
   const entry = replayEntryCopy(language);
-  const words = replayPlayerCopy(language);
-  if (view.command?.phase === 'UNCONFIRMED') return view.command.act === 'FINALIZE' ? entry.unconfirmed : words.commandUnconfirmed;
-  switch (view.problem) {
-    case 'READ_FAILED':
-    case 'FAILED':
-      return entry.failed;
-    case 'NOT_FOUND':
-    case 'NONE':
-    case 'NOT_AVAILABLE_NOW':
-      return entry.notAvailable;
-    case 'CHANGED':
-      return entry.changed;
-    case 'ANALYSIS_CHANGED':
-      return words.analysisChanged;
-    default:
-      break;
-  }
-  if (view.notice === 'FINALIZED') return words.finalizedNotice;
-  if (view.notice === 'DRAFT_AGAIN') return words.reopenedNotice;
-  if (view.lifecycle === 'FINALIZED') return words.finalized;
+  if (view.problem === 'READ_FAILED') return entry.failed;
+  if (view.problem === 'NOT_FOUND') return entry.notAvailable;
+  // Read, and nothing to watch: a Replay made before 0209 that never had a version (an earlier draft). It is kept, and
+  // is not shown as anything it is not.
+  if (!view.reading && view.lifecycle !== null && view.version === null) return entry.notAvailable;
   return null;
 }
 
-/** The acts the band offers now. None while a command is in flight; only Try again while one is unconfirmed. */
+/** The one act the band offers itself: Try again, after a read that failed. */
 function actionsOf(view: ReplayPlayerView, controller: ReplayPlayerController, language: ChromeLanguage): readonly Action[] {
-  const entry = replayEntryCopy(language);
-  const words = replayPlayerCopy(language);
-  if (view.command?.phase === 'SENDING' || view.reading) return [];
-  if (view.command?.phase === 'UNCONFIRMED' || view.problem === 'READ_FAILED') {
-    return [{ label: entry.tryAgain, onPress: () => controller.retry(), testID: 'qandeel-replay-player-retry' }];
-  }
-  if (view.problem === 'NOT_FOUND' || view.problem === 'NONE') return [];
-  if (view.lifecycle === 'DRAFT' && view.draftRevision !== null) return [{ label: words.preview, onPress: () => controller.preview(), testID: 'qandeel-replay-player-preview' }];
-  if (view.lifecycle === 'PREVIEW_READY' && view.version !== null) {
-    return [
-      { label: words.finalize, onPress: () => controller.finalize(), testID: 'qandeel-replay-player-finalize' },
-      { label: words.reopen, onPress: () => controller.reopen(), testID: 'qandeel-replay-player-reopen' },
-    ];
-  }
-  if (view.lifecycle === 'FINALIZED' && view.version !== null) return [{ label: words.reopen, onPress: () => controller.reopen(), testID: 'qandeel-replay-player-reopen' }];
-  return [];
+  if (view.reading || view.problem !== 'READ_FAILED') return [];
+  return [{ label: replayEntryCopy(language).tryAgain, onPress: () => controller.retry(), testID: 'qandeel-replay-player-retry' }];
 }
 
 function PlayerBar({ view, controller, language, insets, onHeight, extra = null }: {
@@ -309,18 +277,17 @@ function PlayerBar({ view, controller, language, insets, onHeight, extra = null 
   const backLabel = view.origin === 'ANALYSIS' ? turns.doorLabel : turns.backLabel;
   const backName = view.origin === 'ANALYSIS' ? turns.doorName : turns.backName;
   const sentence = sentenceOf(view, language);
-  const busy = view.command?.phase === 'SENDING';
-  // G-1: the video's act follows the lifecycle's, never while a command is in flight or the Replay is being read.
+  // G-1: the video's act follows the band's own, never while the Replay is being read.
   const own = actionsOf(view, controller, language);
-  const actions = extra === null || busy || view.reading ? own : [...own, extra];
+  const actions = extra === null || view.reading ? own : [...own, extra];
 
   // CP2-A.1 correction round ("REPLAY UI FINAL CORRECTION" §4): ONE row — the way back, then, at the far side, the
-  // private lifecycle's sentence and its acts in the quieter metadata type, or the title when there are none. Every act
+  // band's sentence and its acts in the quieter metadata type, or the title when there are none. Every act
   // keeps its full 44 pt target; on a narrow screen or at a large text size the row wraps, and nothing is removed.
   // CP2-B (PO, "UI FIXES FROM HONOR VIDEO PROOF", 2026-11-30): the sentence follows the acts, so when the row wraps it
   // settles UNDER them at the far side, never above them against the system's status bar; the way back stays level with
   // the acts' row.
-  const quiet = sentence !== null || actions.length > 0 || busy;
+  const quiet = sentence !== null || actions.length > 0;
   return (
     <View
       testID="qandeel-replay-player-bar"
@@ -363,7 +330,6 @@ function PlayerBar({ view, controller, language, insets, onHeight, extra = null 
             </Text>
             <View testID="qandeel-replay-player-status"
               style={{ flex: 1, direction: 'ltr', flexDirection: start === 'right' ? 'row-reverse' : 'row', justifyContent: 'flex-end', flexWrap: 'wrap', alignItems: 'center', columnGap: 4 }}>
-              {busy ? <Busy /> : null}
               {actions.map((action) => (
                 <Control key={action.testID} palette={palette} language={language} accessibilityLabel={action.label} onPress={action.onPress} testID={action.testID} style={{ paddingHorizontal: 8 }}>
                   <Text style={{ ...typeStyle('metadata'), color: palette.primary, writingDirection: direction }}>{action.label}</Text>
@@ -398,7 +364,6 @@ function Transport({ controller, view, transport, language, added }: {
   const direction = readerDirection(language);
   const source = added?.timeline ?? TEXT_ONLY_TIMELINE;
   useSyncExternalStore(source.subscribe, source.revision);
-  const blocked = view.command !== null;
   const read = view.composite?.state() ?? null;
   const moments = read === null || read.status !== 'READY' ? NO_MOMENTS : read.moments;
   const sentences = replayCompositeCopy(language);
@@ -419,10 +384,9 @@ function Transport({ controller, view, transport, language, added }: {
       palette={palette}
       language={language}
       accessibilityLabel={playLabel}
-      accessibilityState={{ disabled: blocked }}
-      onPress={blocked ? () => undefined : () => (view.playing ? controller.pause() : controller.play())}
+      onPress={() => (view.playing ? controller.pause() : controller.play())}
       testID="qandeel-replay-play"
-      style={{ width: MIN_TARGET, alignItems: 'center', opacity: blocked ? DISABLED_OPACITY : 1 }}
+      style={{ width: MIN_TARGET, alignItems: 'center' }}
     >
       <Glyph name={view.playing ? 'pause' : 'play'} color={palette.primary} direction={direction} />
     </Control>
@@ -434,7 +398,7 @@ function Transport({ controller, view, transport, language, added }: {
       totalMs={presentation === null ? null : presentation.durationMs}
       positionMs={positionMs}
       marks={marks}
-      disabled={blocked || added?.withheld === true || presentation === null}
+      disabled={added?.withheld === true || presentation === null}
       label={replayEntryCopy(language).replayName}
       hint={added?.hint ?? words.pacing}
       where={sentences.position(view.ordinal, moments.length)}
@@ -450,34 +414,6 @@ function Transport({ controller, view, transport, language, added }: {
 const NO_MOMENTS: readonly ReplayHistoryMoment[] = Object.freeze([]);
 
 // ---------------------------------------------------------------------------------------------------- the entries
-export interface ReplayPreviewActionProps {
-  readonly player: ReplayPlayerController;
-  readonly entry: ReplayEntryController;
-  readonly language: ChromeLanguage;
-}
-
-/**
- * The saved line's one action: open the exact Replay just saved (S8B-07 CP2-A.1, RS-02 «فتح إعادة العرض»; it is read first,
- * and a draft is previewed, so what was saved is what is shown). Not offered when the draft reaches the open Live Head —
- * the line already says it can be shown only after the conversation continues.
- */
-export function ReplayPreviewAction({ player, entry, language }: ReplayPreviewActionProps) {
-  const { saved } = useSyncExternalStore(entry.subscribe, entry.getState);
-  const palette = usePalette();
-  const ref = useReturnFocus(player, 'CONVERSATION');
-  if (saved === null || saved.reachesOpenHead) return null;
-  const label = replaySaveCopy(language).openReplay;
-  return (
-    <Control palette={palette} language={language} accessibilityLabel={label} onPress={() => player.openSaved(saved)} testID="qandeel-replay-preview"
-      controlRef={(node) => {
-        ref.current = node;
-      }}
-      style={{ alignSelf: 'flex-start', paddingHorizontal: 12, marginTop: 2 }}>
-      <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: readerDirection(language) }}>{label}</Text>
-    </Control>
-  );
-}
-
 export interface ReplayAnalysisEntryProps {
   readonly player: ReplayPlayerController;
   readonly entry: ReplayEntryController;
@@ -486,7 +422,8 @@ export interface ReplayAnalysisEntryProps {
 
 /**
  * The Analysis's END-edge entry: the same box and glyph as the Conversation's, under the same hint. Nothing while the
- * hint is closed; an empty held slot until something is committed. It opens this conversation's newest Replay.
+ * hint is closed; an empty held slot until the conversation shows a message. It opens the whole conversation, at once
+ * (REPLAY-RECOVERY-01: the entry's one act; the player shows and plays what opened).
  */
 export function ReplayAnalysisEntry({ player, entry, language }: ReplayAnalysisEntryProps) {
   const state = useSyncExternalStore(entry.subscribe, entry.getState);
@@ -500,7 +437,7 @@ export function ReplayAnalysisEntry({ player, entry, language }: ReplayAnalysisE
     return <View testID="qandeel-replay-analysis-entry-slot" style={{ width: MIN_TARGET, height: MIN_TARGET }} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />;
   }
   return (
-    <Control palette={palette} language={language} accessibilityLabel={replayEntryCopy(language).replayName} onPress={() => player.openLatest(state.saved)}
+    <Control palette={palette} language={language} accessibilityLabel={replayEntryCopy(language).replayName} onPress={() => entry.openWhole('ANALYSIS')}
       controlRef={(node) => {
         ref.current = node;
       }}

@@ -324,9 +324,19 @@ async function stageReadings(owner, session) {
  * The sub-select keeps a one-column `RETURNS TABLE` a row (`{creation_available: true}`): a bare
  * `FROM fn() r` makes `r` that single column's scalar, which PostgREST never sends.
  */
+// RE-ANCHORED by REPLAY-RECOVERY-01 (migration 0209 section 7b): the five step-by-step commands are retired - no
+// application role reaches them. The --player journey below records that retired lifecycle (S7-04, captured before 0209);
+// regenerated after 0209 it runs the SAME definers as the SAME human, so the rows it records are the engine's own.
+const RETIRED_STEPS = new Set([W.CREATE, W.REVISE, W.PREVIEW, W.FINALIZE, W.REOPEN]);
+let stepsRetired = null;
 async function wire(uid, fn, args = []) {
-  await identity('authenticated', uid);
-  const name = fn.replace(/\(.*$/u, '');
+  if (stepsRetired === null) {
+    await identity('postgres');
+    stepsRetired = !(await rows("SELECT has_function_privilege('authenticated', $1, 'EXECUTE') AS reachable", [W.CREATE]))[0].reachable;
+  }
+  const viaDefiner = stepsRetired && RETIRED_STEPS.has(fn);
+  await identity(viaDefiner ? 'postgres' : 'authenticated', uid);
+  const name = (viaDefiner ? fn.replace(/^public\./u, 'replay_private.') : fn).replace(/\(.*$/u, '');
   const params = args.map((_, i) => `$${i + 1}`).join(', ');
   const result = (await rows(`SELECT to_jsonb(r) AS row FROM (SELECT * FROM ${name}(${params})) r`, args)).map((r) => r.row);
   await identity('postgres');
@@ -338,6 +348,14 @@ async function wire(uid, fn, args = []) {
  * topic's name as it stood at TC - so the capture records exactly that wrapper's answer.
  */
 const ANALYSIS_V2 = 'public.read_my_replay_moment_analysis_v2(uuid,uuid,integer)';
+/**
+ * REPLAY-RECOVERY-01 (0209 section 6): the API reads the moments through 0209's v2 wrapper - 0169's own rows plus each
+ * moment's analytical state (OWN / HELD / ABSENT) and the sealed position it shows - so the capture records that answer.
+ */
+const MOMENTS_V2 = 'public.read_my_replay_moments_v2(uuid,uuid)';
+/** REPLAY-RECOVERY-01 (0209 section 5): the one open act - the whole conversation, a call, a part or one message. */
+const OPEN = 'public.open_my_replay_selection_v1(uuid,uuid,uuid,uuid,uuid)';
+const ordinalsOf = (count) => Array.from({ length: count }, (_, index) => index + 1);
 
 async function readVersion(uid, replay, version, ordinals) {
   const analysis = {};
@@ -346,7 +364,7 @@ async function readVersion(uid, replay, version, ordinals) {
     replayId: replay,
     versionId: version,
     version: await wire(uid, W.VERSION, [replay, version]),
-    moments: await wire(uid, W.MOMENTS, [replay, version]),
+    moments: await wire(uid, MOMENTS_V2, [replay, version]),
     analysis,
   };
 }
@@ -414,10 +432,26 @@ async function playerJourney(owner, world, readings) {
   await step('versionFirstAfterSecond', W.VERSION, [replay, first]);
   journey.scenes.second = await readVersion(owner, replay, second.replay_version_id, ALL);
 
-  // E05 — the open Live Head: a preview of the whole conversation, SP7 not sealed.
+  // E05 — the open Live Head: a preview of the whole conversation, SP7 not sealed. REPLAY-RECOVERY-01 (0209; the
+  // Product Owner's D-02 / D-03): no longer refused - SP7's moment HOLDS the sealed SP6, and the preview is ready.
   const open = await step('openHeadDraft', W.CREATE, [randomUUID(), world.session, 1, 7]);
-  await step('openHeadPreview', W.PREVIEW, [randomUUID(), open.replay_id, open.draft_revision]);
+  const openPreview = await step('openHeadPreview', W.PREVIEW, [randomUUID(), open.replay_id, open.draft_revision]);
   await step('readOpenHead', W.READ, [open.replay_id]);
+  // Its version, as a player reads it: the open head's moment HOLDS the last sealed analysis (0209 section 6).
+  journey.scenes.openHead = await readVersion(owner, open.replay_id, openPreview.replay_version_id, ordinalsOf(openPreview.moment_count));
+
+  // REPLAY-RECOVERY-01 (0209 section 5; the Product Owner's D-01 / D-05 / D-06): the ONE act the production player is now
+  // reached by - the whole conversation opened at once, finalized, with no draft, no preview and no second decision -
+  // its retry under the SAME command id (answered from committed history), and what the player then reads. Taken here,
+  // before the source and analysis surgeries below, so it is the conversation exactly as the reader has it.
+  const openCommand = randomUUID();
+  const opened = await step('open', OPEN, [openCommand, world.session, null, null, null]);
+  assert.equal(opened.outcome, 'OPENED', `the whole conversation opens (${opened.outcome})`);
+  const openedAgain = await step('openRetry', OPEN, [openCommand, world.session, null, null, null]);
+  assert.equal(openedAgain.replay_id, opened.replay_id, 'a retry under the same command id answers the same Replay');
+  await step('readOpened', W.READ, [opened.replay_id]);
+  await step('listOpened', W.LIST, [world.session]);
+  journey.scenes.opened = await readVersion(owner, opened.replay_id, opened.replay_version_id, ordinalsOf(opened.moment_count));
 
   // A source changed after the preview: the finalization refuses, and a moment read while viewing withdraws the viewing.
   const changing = await step('sourceDraft', W.CREATE, [randomUUID(), world.session, 1, 3]);
@@ -479,9 +513,9 @@ async function main() {
       journey.provenance = {
         task: 'S7-04',
         generator: 'database/replay-composite-proof-world.mjs --player',
-        migrations: '0001 .. 0169 (the merged main), applied to a fresh PostgreSQL 17 database',
+        migrations: '0001 .. 0209 (REPLAY-RECOVERY-01), applied to a fresh PostgreSQL 17 database',
         scenario: 'the S7-03 history (the frozen T-03D Session 1 + one quiet exchange; Readings staged as SP-native events)',
-        journey: 'draft -> preview (retry, conflict, again) -> finalize (stale, retry, again) -> reopen (retry) -> preview again; E05 open head; source changed; analysis moved -> reopen -> preview again',
+        journey: 'draft -> preview (retry, conflict, again) -> finalize (stale, retry, again) -> reopen (retry) -> preview again; E05 open head (held since 0209); REPLAY-RECOVERY-01 the one open act (whole conversation, retry under the same id); source changed; analysis moved -> reopen -> preview again',
         transaction: 'ROLLED BACK: the database is left exactly as it was',
         capturedAt: new Date().toISOString(),
       };
@@ -510,7 +544,8 @@ async function main() {
     assert.equal(partPreview.outcome, 'PREVIEW_READY', `the part previews (${partPreview.outcome})`);
     capture.scenes.part = await readVersion(owner, part.replay_id, partPreview.replay_version_id, [1, 2, 3]);
 
-    // E05 — the open Live Head: the whole conversation includes SP7, which is not sealed.
+    // E05 — the open Live Head: the whole conversation includes SP7, which is not sealed. REPLAY-RECOVERY-01 (0209; the
+    // Product Owner's D-02 / D-03): no longer refused - SP7's moment HOLDS the sealed SP6, and the preview is ready.
     const open = await command('openHeadDraft', W.CREATE, [randomUUID(), world.session, 1, 7]);
     await command('openHeadPreview', W.PREVIEW, [randomUUID(), open.replay_id, open.draft_revision]);
 
@@ -519,6 +554,16 @@ async function main() {
     await identity('postgres');
     const legacyDraft = await command('legacyDraft', W.CREATE, [randomUUID(), legacy.session, 1, 2]);
     await command('legacyPreview', W.PREVIEW, [randomUUID(), legacyDraft.replay_id, legacyDraft.draft_revision]);
+
+    // REPLAY-RECOVERY-01 (0209 section 5): the one open act, as the user meets it. The whole conversation opens with its
+    // open Live Head - every message, SP7's moment HELD at the sealed SP6 - and the legacy uncovered conversation opens
+    // too, every moment ABSENT: no analysis is claimed and none invented, and no message is removed for it.
+    const opened = await command('openWhole', OPEN, [randomUUID(), world.session, null, null, null]);
+    assert.equal(opened.outcome, 'OPENED', `the whole conversation opens (${opened.outcome})`);
+    capture.scenes.opened = await readVersion(owner, opened.replay_id, opened.replay_version_id, ordinalsOf(opened.moment_count));
+    const unanalyzed = await command('openUnanalyzed', OPEN, [randomUUID(), legacy.session, null, null, null]);
+    assert.equal(unanalyzed.outcome, 'OPENED', `the unanalyzed conversation opens (${unanalyzed.outcome})`);
+    capture.scenes.unanalyzed = await readVersion(owner, unanalyzed.replay_id, unanalyzed.replay_version_id, ordinalsOf(unanalyzed.moment_count));
 
     // E07 — a changed source: a FINALIZED version of the first message becomes NOT_VIEWABLE, with no text and no
     // analysis; the source is restored afterwards.
@@ -559,9 +604,9 @@ async function main() {
     capture.provenance = {
       task: 'S7-03',
       generator: 'database/replay-composite-proof-world.mjs',
-      migrations: '0001 .. 0169 (the merged main), applied to a fresh PostgreSQL 17 database',
+      migrations: '0001 .. 0209 (REPLAY-RECOVERY-01), applied to a fresh PostgreSQL 17 database',
       scenario: 'the frozen T-03D Session 1 (verify-migration-0072.mjs) + one quiet exchange; Readings staged as SP-native events',
-      states: 'E05 MOMENT_NOT_SEALED, E06 ANALYSIS_UNAVAILABLE, E07 NOT_VIEWABLE (SOURCE_NOT_CURRENTLY_AVAILABLE), E08 ANALYSIS_NOT_CURRENTLY_AVAILABLE',
+      states: 'E05 PREVIEW_READY with the open head HELD (0209), E06 ANALYSIS_UNAVAILABLE on the unit path, the one open act (whole conversation: OWN + HELD; unanalyzed: ABSENT), E07 NOT_VIEWABLE (SOURCE_NOT_CURRENTLY_AVAILABLE), E08 ANALYSIS_NOT_CURRENTLY_AVAILABLE',
       transaction: 'ROLLED BACK: the database is left exactly as it was',
       capturedAt: new Date().toISOString(),
     };

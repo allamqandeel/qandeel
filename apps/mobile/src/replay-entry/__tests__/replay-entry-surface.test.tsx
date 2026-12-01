@@ -2,6 +2,11 @@
  * S7-02 — the Replay entry inside the REAL Conversation surface: the END-edge control and its ASIDE, the selection
  * mode over the conversation's own messages, Arabic and English sides, accessibility, and a conversation (the
  * composer's words, the depth control) that is exactly where it was after the mode ends.
+ *
+ * RE-ANCHORED by REPLAY-RECOVERY-01 (0209; the Product Owner's D-01 / D-05 / D-07 / D-09 and the architectural
+ * clarification of 2026-12-01): Replay → the whole conversation or a part → watch, in ONE act that opens a finalized
+ * version. There is no Save, no saved line and no draft; a part is opened exactly as chosen. The earlier tests of the
+ * save asserted the retired draft flow and no longer describe the product.
  */
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
@@ -9,8 +14,8 @@ import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { ConversationSurface, createConversationController, type ConversationController } from '../../conversation';
 import { exchange, page, scriptedTransport } from '../../conversation/__fixtures__/conversation';
 import type { ChromeLanguage } from '../../orientation-chrome';
-import { REPLAY_ENTRY_COPY_GATE, REPLAY_ENTRY_COPY_ROWS, REPLAY_SAVE_COPY_GATE, REPLAY_SAVE_COPY_ROWS, REPLAY_SAVE_REUSED_ROWS, ReplayEntryControl, ReplayEntryMenu, ReplayNoticeLine, createReplayEntryController, replayEntryCopy, replaySaveCopy, useReplaySelection, type ReplayEntryController } from '..';
-import { REPLAY_ID, SESSION, fakeReplayTransport, flush, timeline, type FakeReplayTransport } from '../__fixtures__/replay';
+import { REPLAY_ENTRY_COPY_GATE, REPLAY_ENTRY_COPY_ROWS, REPLAY_SAVE_COPY_GATE, REPLAY_SAVE_COPY_ROWS, REPLAY_SAVE_REUSED_ROWS, ReplayEntryControl, ReplayEntryMenu, ReplayNoticeLine, createReplayEntryController, replayEntryCopy, replaySaveCopy, useReplaySelection, type ReplayEntryController, type ReplayOpenHandoff } from '..';
+import { SESSION, fakeReplayTransport, flush, openedAnswer, timeline, type FakeReplayTransport } from '../__fixtures__/replay';
 
 // The test renderer has no native node handles; the precedent (introductions.test.tsx) stands one in.
 jest.mock('react-native/Libraries/ReactNative/RendererProxy', () => ({
@@ -46,14 +51,19 @@ async function mounted(language: ChromeLanguage, options: { open?: boolean; comm
     newSubmissionKey: () => 'key-1', setTimer: () => null, clearTimer: () => undefined,
   });
   const replayTransport: FakeReplayTransport = fakeReplayTransport({ events: options.committed === false ? [] : timeline(history), open: options.open });
-  const replay = createReplayEntryController({ sessionId: SESSION, transport: replayTransport, conversation, isCurrent: () => true, newCommandId: () => 'cmd-1' });
+  const handed: ReplayOpenHandoff[] = [];
+  let n = 0;
+  const replay = createReplayEntryController({
+    sessionId: SESSION, transport: replayTransport, conversation, isCurrent: () => true, newCommandId: () => `cmd-${(n += 1)}`,
+    onOpened: (handoff) => handed.push(handoff),
+  });
   const opened = { count: 0 };
   const view = await render(<Composed conversation={conversation} replay={replay} language={language} onOpenAnalysis={() => { opened.count += 1; }} />);
   await act(async () => {
     turns.answerRead(page(options.committed === false ? [] : history));
     await flush();
   });
-  return { view, conversation, replay, replayTransport, history, opened };
+  return { view, conversation, replay, replayTransport, history, opened, handed };
 }
 
 async function press(view: RenderResult, testID: string) {
@@ -146,43 +156,51 @@ describe('S7-02 — the selection mode over the conversation’s own messages', 
     expect(opened.count).toBe(1);
   });
 
-  it('English: the whole conversation is shown, not chosen; Save creates ONE draft and the saved line says what the server saved', async () => {
-    const { view, history, replayTransport } = await mounted('en');
-    const copy = replayEntryCopy('en');
+  it('English: the whole conversation opens in ONE act from the ASIDE - no selection, no Save - and is handed to the player', async () => {
+    const { view, replayTransport, handed } = await mounted('en');
     await press(view, 'qandeel-replay-entry');
     await press(view, 'qandeel-replay-choose-whole');
-    const message = view.getByTestId(`qandeel-selectable-${history[1].reply!.id}`);
-    expect(message.props.accessibilityState).toMatchObject({ checked: true, disabled: true });
-    expect(view.getByText(copy.count(4))).toBeTruthy();
-    // The newest message is inside, and the open-head limit is said, never hidden.
-    expect(view.getByTestId('qandeel-replay-open-head')).toBeTruthy();
-    // The mark is in the END gutter: the right for English.
-    expect(style(view.getByTestId(`qandeel-selection-mark-${history[1].reply!.id}`)).right).toBeDefined();
-    await press(view, 'qandeel-replay-save');
+    expect(view.queryByTestId('qandeel-selection-title')).toBeNull();
+    expect(view.queryByTestId('qandeel-replay-menu')).toBeNull();
     expect(replayTransport.commands).toHaveLength(1);
-    expect(view.getByTestId('qandeel-replay-save').props.accessibilityState).toMatchObject({ busy: true });
+    expect(replayTransport.commands[0].target).toEqual({ kind: 'WHOLE' });
+    // Busy while it opens, said to assistive technology only: there is no saving sentence.
+    expect(view.getByTestId('qandeel-replay-notice-opening').props.accessibilityState).toMatchObject({ busy: true });
     await act(async () => {
-      replayTransport.commands[0].answer({ kind: 'ANSWERED', answer: { outcome: 'CREATED', replayId: REPLAY_ID, lifecycle: 'DRAFT', draftRevision: 1, coverage: 'FULL_SOURCE', selectedMomentCount: 8 } });
+      replayTransport.commands[0].answer(openedAnswer());
       await flush();
     });
+    expect(handed).toHaveLength(1);
+    expect(view.queryByTestId('qandeel-replay-notice-opening')).toBeNull();
+    expect(view.queryByTestId('qandeel-replay-notice')).toBeNull();
     expect(view.getByTestId('qandeel-conversation-composer')).toBeTruthy();
-    expect(view.getByText(copy.savedWhole)).toBeTruthy();
-    expect(view.getByTestId('qandeel-replay-notice-open-head')).toBeTruthy();
+    for (const retired of ['qandeel-replay-save', 'qandeel-replay-notice-open-head']) expect(view.queryByTestId(retired)).toBeNull();
   });
 
-  it('an unconfirmed save offers Try again, and Try again re-sends the same command', async () => {
+  it('an act that did not work says so on one line with Try again, which re-sends the SAME command', async () => {
     const { view, replayTransport } = await mounted('en');
     const copy = replayEntryCopy('en');
     await press(view, 'qandeel-replay-entry');
     await press(view, 'qandeel-replay-choose-whole');
-    await press(view, 'qandeel-replay-save');
     await act(async () => {
       replayTransport.commands[0].answer({ kind: 'OUTCOME_UNKNOWN' });
       await flush();
     });
-    expect(view.getByText(copy.unconfirmed)).toBeTruthy();
-    await press(view, 'qandeel-replay-try-again');
+    expect(view.getByText(copy.failed)).toBeTruthy();
+    await press(view, 'qandeel-replay-notice-try-again');
     expect(replayTransport.commands.map((c) => c.commandId)).toEqual(['cmd-1', 'cmd-1']);
+  });
+
+  it('not available is said plainly, with nothing to try again', async () => {
+    const { view, replayTransport } = await mounted('ar');
+    await press(view, 'qandeel-replay-entry');
+    await press(view, 'qandeel-replay-choose-whole');
+    await act(async () => {
+      replayTransport.commands[0].answer({ kind: 'REFUSED_BY_SERVER', refusal: 'RECORDING_UNAVAILABLE' });
+      await flush();
+    });
+    expect(view.getByText(replayEntryCopy('ar').notAvailable)).toBeTruthy();
+    expect(view.queryByTestId('qandeel-replay-notice-try-again')).toBeNull();
   });
 });
 
@@ -205,30 +223,39 @@ describe('S8B-07 CP2-A.1 — saving is said, and a save not done offers Try agai
     for (const row of Object.values(REPLAY_SAVE_COPY_ROWS)) expect(shipped).not.toContain(row.ar);
   });
 
-  it('Arabic: RS-03 while saving; a save not admitted says RS-04 with RS-05, which saves again under a new command', async () => {
-    const { view, replayTransport } = await mounted('ar');
+  it('Arabic: «فتح إعادة العرض» opens exactly the part chosen; busy while it opens; a part that did not work says so, and RS-05 sends it again', async () => {
+    const { view, history, replayTransport, handed } = await mounted('ar');
+    const copy = replayEntryCopy('ar');
     const words = replaySaveCopy('ar');
     await press(view, 'qandeel-replay-entry');
-    await press(view, 'qandeel-replay-choose-whole');
-    await press(view, 'qandeel-replay-save');
-    expect(view.getByTestId('qandeel-replay-selection-what').props.children).toBe(words.saving);
+    await press(view, 'qandeel-replay-choose-part');
+    await press(view, `qandeel-selectable-${history[1].userTurn.id}`);
+    // One human message, alone: its answer is not added (principle 5).
+    expect(view.getByTestId(`qandeel-selectable-${history[1].reply!.id}`).props.accessibilityState).toMatchObject({ checked: false });
+    expect(view.getByText(copy.count(1))).toBeTruthy();
+    expect(view.getByTestId('qandeel-replay-open').props.accessibilityLabel).toBe(words.openReplay);
+    await press(view, 'qandeel-replay-open');
+    const id = history[1].userTurn.id.toLowerCase();
+    expect(replayTransport.commands[0].target).toEqual({ kind: 'PART', firstTurnId: id, lastTurnId: id });
+    expect(view.getByTestId('qandeel-replay-open').props.accessibilityState).toMatchObject({ busy: true });
+    expect(view.queryByText(words.saving)).toBeNull();
     await act(async () => {
       replayTransport.commands[0].answer({ kind: 'NOT_ADMITTED' });
       await flush();
     });
-    expect(view.getByTestId('qandeel-replay-problem').props.children).toBe(words.saveFailed);
-    expect(view.queryByText(words.saving)).toBeNull();
+    expect(view.getByTestId('qandeel-replay-problem').props.children).toBe(copy.failed);
+    expect(view.queryByText(words.saveFailed)).toBeNull();
     expect(view.getByTestId('qandeel-replay-try-again').props.accessibilityLabel).toBe(words.tryAgain);
     expect(view.queryByTestId('qandeel-replay-notice')).toBeNull();
     await press(view, 'qandeel-replay-try-again');
-    expect(replayTransport.commands).toHaveLength(2);
-    expect(view.getByText(words.saving)).toBeTruthy();
+    expect(replayTransport.commands.map((c) => c.commandId)).toEqual(['cmd-1', 'cmd-1']);
     await act(async () => {
-      replayTransport.commands[1].answer({ kind: 'ANSWERED', answer: { outcome: 'CREATED', replayId: REPLAY_ID, lifecycle: 'DRAFT', draftRevision: 1, coverage: 'FULL_SOURCE', selectedMomentCount: 8 } });
+      replayTransport.commands[1].answer(openedAnswer({ coverage: 'SELECTED_EXCERPT', momentCount: 1 }));
       await flush();
     });
-    expect(view.getByText(replayEntryCopy('ar').savedWhole)).toBeTruthy();
-    expect(view.queryByText(words.saveFailed)).toBeNull();
+    expect(handed).toHaveLength(1);
+    expect(view.queryByTestId('qandeel-selection-title')).toBeNull();
+    expect(view.getByTestId('qandeel-conversation-composer')).toBeTruthy();
   });
 });
 

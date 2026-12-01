@@ -1,14 +1,22 @@
 /**
  * S7-02 — the Replay entry client: the S7-01 API used as it is. Strict decoders, the identity is the token's (no user,
  * owner or unit id is ever sent), and a command's outcome is never guessed.
+ *
+ * RE-ANCHORED by REPLAY-RECOVERY-01 (0209 section 7b): the client's one command is the open act (`POST /replay/open`).
+ * The S7-02 draft commands (`createDraft`, `reviseDraft`) are retired with the server routes they called; the tests of
+ * their bodies and outcomes are replaced by the same tests of the open act, and a test pins that they are gone.
  */
 import { CredentialUnavailableError } from '../auth/request-credential';
 import type { RuntimeHttpFetch } from '../conversation/conversation-session-api';
-import { ReplayApiClient, decodeDraftCommand, decodeReplayRead, decodeReplaySummary } from '../replay-api';
+import { ReplayApiClient, decodeOpenCommand, decodeReplayRead, decodeReplaySummary } from '../replay-api';
 import type { TemporalApiClient } from '../../temporal/temporal-api';
 
 const SESSION = '11111111-1111-4111-8111-111111111111';
 const REPLAY = '33333333-3333-4333-8333-333333333333';
+const VERSION = '55555555-5555-4555-8555-555555555555';
+const TURN_A = '66666666-6666-4666-8666-666666666666';
+const TURN_B = '77777777-7777-4777-8777-777777777777';
+const CALL = '88888888-8888-4888-8888-888888888888';
 const BASE = 'https://api.example.test';
 
 interface Sent { url: string; method: string; body: unknown }
@@ -27,25 +35,32 @@ function client(answer: (sent: Sent) => { status: number; body?: unknown } | 'TH
   return { api: new ReplayApiClient({ baseUrl: BASE, fetch, temporal: temporal as TemporalApiClient }), sent };
 }
 
-const CREATED = { outcome: 'CREATED', replayId: REPLAY, lifecycle: 'DRAFT', draftRevision: 1, coverageClass: 'FULL_SOURCE', selectedMomentCount: 12 };
+const OPENED = { outcome: 'OPENED', replayId: REPLAY, versionId: VERSION, momentCount: 12, coverageClass: 'FULL_SOURCE' };
 const FOUND = {
   outcome: 'FOUND', replayId: REPLAY, lifecycle: 'DRAFT', createdAt: '2026-10-19T09:00:00.123456+00:00',
   draft: { revision: 2, coverageClass: 'SELECTED_EXCERPT', selectedMomentCount: 4, firstTc: 5, lastTc: 8, sourceState: 'CURRENT', updatedAt: '2026-10-19T09:01:00Z' },
   currentVersion: null,
 };
 
-describe('S7-02 — the request bodies carry the command and the range, never an identity', () => {
-  it('create: commandId, sessionId, firstTc, lastTc — exactly', async () => {
-    const { api, sent } = client(() => ({ status: 200, body: CREATED }));
-    await api.createDraft('cmd-1', SESSION, { firstTc: 1, lastTc: 12 });
-    expect(sent[0]).toEqual({ url: `${BASE}/replay/drafts`, method: 'POST', body: { commandId: 'cmd-1', sessionId: SESSION, firstTc: 1, lastTc: 12 } });
+describe('REPLAY-RECOVERY-01 — the open act carries the command and what is opened, never an identity', () => {
+  it('the whole conversation: commandId and sessionId - exactly', async () => {
+    const { api, sent } = client(() => ({ status: 200, body: OPENED }));
+    const result = await api.open('cmd-1', SESSION, { kind: 'WHOLE' });
+    expect(sent[0]).toEqual({ url: `${BASE}/replay/open`, method: 'POST', body: { commandId: 'cmd-1', sessionId: SESSION } });
+    expect(result).toEqual({ kind: 'OPENED', answer: { replayId: REPLAY, versionId: VERSION, momentCount: 12, coverage: 'FULL_SOURCE' } });
   });
 
-  it('revise: commandId, expectedDraftRevision, firstTc, lastTc — exactly, on the Replay’s own path', async () => {
-    const { api, sent } = client(() => ({ status: 200, body: { ...CREATED, outcome: 'REVISED', draftRevision: 3 } }));
-    const result = await api.reviseDraft('cmd-2', REPLAY, 2, { firstTc: 5, lastTc: 8 });
-    expect(sent[0]).toEqual({ url: `${BASE}/replay/${REPLAY}/revisions`, method: 'POST', body: { commandId: 'cmd-2', expectedDraftRevision: 2, firstTc: 5, lastTc: 8 } });
-    expect(result).toMatchObject({ kind: 'ANSWERED', answer: { outcome: 'REVISED', draftRevision: 3 } });
+  it('a call, and a part (of the conversation or of a call): only the ids the target names', async () => {
+    const { api, sent } = client(() => ({ status: 200, body: OPENED }));
+    await api.open('cmd-2', SESSION, { kind: 'CALL', callId: CALL });
+    await api.open('cmd-3', SESSION, { kind: 'PART', firstTurnId: TURN_A, lastTurnId: TURN_B });
+    await api.open('cmd-4', SESSION, { kind: 'PART', firstTurnId: TURN_A, lastTurnId: TURN_A, callId: CALL });
+    expect(sent.map((s) => s.body)).toEqual([
+      { commandId: 'cmd-2', sessionId: SESSION, callId: CALL },
+      { commandId: 'cmd-3', sessionId: SESSION, firstTurnId: TURN_A, lastTurnId: TURN_B },
+      { commandId: 'cmd-4', sessionId: SESSION, callId: CALL, firstTurnId: TURN_A, lastTurnId: TURN_A },
+    ]);
+    expect(sent.every((s) => s.url === `${BASE}/replay/open` && s.method === 'POST')).toBe(true);
   });
 
   it('reads: the capability, this conversation’s Replays and one Replay, by GET', async () => {
@@ -56,26 +71,35 @@ describe('S7-02 — the request bodies carry the command and the range, never an
     expect(sent.map((s) => `${s.method} ${s.url.slice(BASE.length)}`)).toEqual(['GET /replay/capability', `GET /replay/conversations/${SESSION}`, `GET /replay/${REPLAY}`]);
     expect(sent.every((s) => s.body === undefined)).toBe(true);
   });
+
+  it('the retired draft commands are gone from the client: no create, no revise, no preview, no finalize, no reopen', () => {
+    const api = client(() => ({ status: 200, body: {} })).api as unknown as Record<string, unknown>;
+    for (const retired of ['createDraft', 'reviseDraft', 'preview', 'finalize', 'reopen']) expect(api[retired]).toBeUndefined();
+  });
 });
 
-describe('S7-02 — a command’s outcome is never guessed', () => {
+describe('REPLAY-RECOVERY-01 — the open act’s outcome is never guessed', () => {
   it.each([
-    ['a 2xx success', () => ({ status: 200, body: CREATED }), 'ANSWERED'],
+    ['a 2xx OPENED', () => ({ status: 200, body: OPENED }), 'OPENED'],
     ['a governed refusal word', () => ({ status: 200, body: { outcome: 'NOT_AVAILABLE_NOW' } }), 'REFUSED_BY_SERVER'],
+    ['RECORDING_UNAVAILABLE (a call whose recording is not kept)', () => ({ status: 200, body: { outcome: 'RECORDING_UNAVAILABLE' } }), 'REFUSED_BY_SERVER'],
     ['400 INVALID_REQUEST (refused before admission)', () => ({ status: 400, body: { outcome: 'INVALID_REQUEST' } }), 'NOT_ADMITTED'],
     ['a request the credential seam never issued', () => 'NOT_ISSUED' as const, 'NOT_ADMITTED'],
     ['503 (the server cannot say)', () => ({ status: 503, body: { outcome: 'UNAVAILABLE' } }), 'OUTCOME_UNKNOWN'],
     ['a network failure', () => 'THROW' as const, 'OUTCOME_UNKNOWN'],
     ['a 2xx body that cannot be read', () => 'BAD_JSON' as const, 'OUTCOME_UNKNOWN'],
     ['an unknown word', () => ({ status: 200, body: { outcome: 'MAYBE' } }), 'OUTCOME_UNKNOWN'],
-    ['a success with an extra key', () => ({ status: 200, body: { ...CREATED, ownerId: 'x' } }), 'OUTCOME_UNKNOWN'],
+    ['a retired word (MOMENT_NOT_SEALED)', () => ({ status: 200, body: { outcome: 'MOMENT_NOT_SEALED' } }), 'OUTCOME_UNKNOWN'],
+    ['a success with an extra key', () => ({ status: 200, body: { ...OPENED, ownerId: 'x' } }), 'OUTCOME_UNKNOWN'],
   ])('%s', async (_name, answer, kind) => {
     const { api } = client(answer as never);
-    expect((await api.createDraft('cmd', SESSION, { firstTc: 1, lastTc: 2 })).kind).toBe(kind);
+    expect((await api.open('cmd', SESSION, { kind: 'WHOLE' })).kind).toBe(kind);
   });
 
-  it('a REVISED body answering a create is not a success', () => {
-    expect(decodeDraftCommand({ ...CREATED, outcome: 'REVISED' }, 'CREATED')).toBeNull();
+  it('a draft-era CREATED body is not an open', () => {
+    expect(decodeOpenCommand({ outcome: 'CREATED', replayId: REPLAY, lifecycle: 'DRAFT', draftRevision: 1, coverageClass: 'FULL_SOURCE', selectedMomentCount: 12 })).toBeNull();
+    expect(decodeOpenCommand({ ...OPENED, momentCount: 0 })).toBeNull();
+    expect(decodeOpenCommand({ ...OPENED, versionId: 'v1' })).toBeNull();
   });
 });
 

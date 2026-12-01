@@ -329,15 +329,16 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
 
   'GET /replay/capability': 'AUTHENTICATED',
   'GET /replay/conversations/:sessionId': 'AUTHENTICATED',
-  'POST /replay/drafts': 'AUTHENTICATED',
-  'POST /replay/:replayId/revisions': 'AUTHENTICATED',
-  'POST /replay/:replayId/preview': 'SECURITY_SENSITIVE',
-  'POST /replay/:replayId/finalize': 'AUTHENTICATED',
-  'POST /replay/:replayId/reopen': 'AUTHENTICATED',
+  // REPLAY-RECOVERY-01 (0209 section 7b; the Product Owner's architectural clarification, 2026-12-01): the five S7-01
+  // step-by-step routes (drafts, revisions, preview, finalize, reopen) are RETIRED - superseded by the one open act below.
   'GET /replay/:replayId': 'AUTHENTICATED',
   'GET /replay/:replayId/versions/:versionId': 'AUTHENTICATED',
   'GET /replay/:replayId/versions/:versionId/moments': 'AUTHENTICATED',
   'GET /replay/:replayId/versions/:versionId/moments/:ordinal/analysis': 'AUTHENTICATED',
+  // REPLAY-RECOVERY-01 (0209, the Product Owner's D-01 / D-05 / D-06, 2026-12-01): the one open act creates, projects and
+  // finalizes in one transaction - the preview's projection work - so it takes the preview's class; a retried command
+  // answers its own history and an unchanged source reuses its Replay.
+  'POST /replay/open': 'SECURITY_SENSITIVE',
   // S8B-07 CP2-B G-1 (the Product Owner's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 10b): the creator's video path. A
   // bounded read and three idempotent commands (one standing package per destination and version; a retried command
   // answers its own history), like finalize; no new class.

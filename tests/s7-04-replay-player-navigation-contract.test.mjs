@@ -35,6 +35,18 @@
 //     word for word as decided, and the S7-02 / S7-03 approved rows are reused, not rewritten (their files are
 //     byte-identical);
 //   - the proof build is validation-only, and the record stops at the final merge review gate.
+// REPLAY-RECOVERY-01 CONTROLLED RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the
+// Product Owner's D-01 / D-05 / D-07 / D-10 and architectural clarification, principles 1, 3, 4 and 6): the player's
+// private lifecycle (preview, finalize, reopen) is RETIRED with the step-by-step commands it sent - revoked in the
+// database, removed from the API, and its mobile client `replay-lifecycle-api.ts` deleted. A Replay is made by ONE act (the
+// S7-02 entry's `POST /replay/open`), which answers a finalized version; the player only READS and plays what was opened,
+// and still reads every Replay the lifecycle made (backward compatibility). Previous pins: the lifecycle client sends the
+// three commands by POST with their captured bodies, on the generation-bound seam; the player takes `commands`; the
+// player imports `ReplayPreviewLimit`; the frozen API, the history client and two composite files at their S8B-07 pins;
+// no Replay migration after 0208. Now: no lifecycle client, no lifecycle seam and no command in the player; the composite
+// import without the retired preview limit; the frozen files re-pinned below, each with its declared change; 0209 is the
+// seventh approved later Replay migration. Every graphics, navigation, live-state, generation, privacy, copy and proof
+// pin is unchanged.
 // Each detector is shown to catch a planted defect.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -64,12 +76,16 @@ const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 // delivery of the video is the fifth, named by its whole file name. Still not a pattern.
 // RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208 verified
 // free): the approved 0208 distribution made true is the sixth, named by its whole file name. Still not a pattern.
+// RE-ANCHORED by REPLAY-RECOVERY-01 (the Product Owner's approval of the RECOVERY-01 roadmap and of REPLAY-RECOVERY-01,
+// 2026-12-01; 0209 verified free): the approved 0209 source-first Replay is the seventh, named by its whole file name.
+// Still not a pattern.
 const APPROVED_LATER_REPLAY_MIGRATIONS = Object.freeze(['0195_s8b_07_replay_original_audio_source_truth_v1.sql',
   '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
   '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql',
-  '0208_s8b_07_replay_dist_01_v1.sql']);
+  '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql']);
 
 const PLAYER = 'apps/mobile/src/replay-player';
+/** REPLAY-RECOVERY-01: the S7-04 lifecycle client, RETIRED. It must not exist; it is read only to prove that. */
 const CLIENT = 'apps/mobile/src/runtime-entry/replay-lifecycle-api.ts';
 const DEPTH = 'apps/mobile/src/integration/composition/DepthComposition.tsx';
 const RUNTIME = 'apps/mobile/src/integration/runtime/integration-runtime.ts';
@@ -104,13 +120,20 @@ const FROZEN = [
   // re-anchor): the creator's own video path: four routes (the hint, prepare, publish, unpublish) on the user's JWT, additive only; every existing read, decoder and route is unchanged. Previous pin: f7fb49fd.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): its route comment names the v2 hint's publish state; no code changed. Previous pin: 876cc5df.
-  ['apps/api/src/replay/replay.controller.ts', 'ac7c8c1f48285ce48f244af22145aae35ca2656b571e2ac874bbbd248425217c'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): the five step-by-step routes (drafts, revisions, preview, finalize, reopen) are removed and the one
+  // open act (`POST /replay/open`) is added; every read, the guard and G-1 are unchanged. Previous pin: ac7c8c1f.
+  ['apps/api/src/replay/replay.controller.ts', '672fe88258f3dc53059f9b9430eb0654374e147d5e5f313fe4c6e9c7d5d28bf3'],
   ['apps/api/src/replay/replay.module.ts', '76d7012b0a76cfea0bad39d264e1d011a3b4c0089231538b31f50381a6e0e985'],
   // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
   // re-anchor): the four public INVOKER wrappers called by name through the Data API, additive only; every existing read, decoder and route is unchanged. Previous pin: 5921784c.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the moment read and the hint call their v2 wrappers (M-3, M-2c) and the rename retries 55P03 at most three times; nothing else changed. Previous pin: 9d260016.
-  ['apps/api/src/replay/replay.repository.ts', 'b14851bc9b5c5c3ef45a4df914897b7b7c14b9d407c9b77a1b90c9ac558f0810'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): the five retired command wrappers are no longer called; the one open act calls
+  // `open_my_replay_selection_v1`, and the moments read calls 0209's v2 (each moment's analytical state) in place of
+  // its v1; every other call is unchanged. Previous pin: b14851bc.
+  ['apps/api/src/replay/replay.repository.ts', 'b5be7e5c7ebf6aa36996a36b332a81d821fe7a24a1eb177b3fac9a640d0a1978'],
   // S7-04 RE-ANCHOR (2026-10-20, Product Owner decision G-1): the conversation list's summary decoder reads 0169's
   // EXISTS answer `false` beside a null version as "no version yet" and leaves it as the wire's null; a contradiction
   // stays refused. Nothing else in the service changed; 0169 and the wire are unchanged.
@@ -127,7 +150,11 @@ const FROZEN = [
   // re-anchor): the four G-1 answers decoded exactly (bounded words, no service role), additive only; every existing read, decoder and route is unchanged. Previous pin: fd6f2f85.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the moment answer carries each World Thread's historical name ({text, source}, decoded exactly, one per Thread or the moment is refused whole) and the hint v2's publish state is decoded strictly; every other read, decoder and route is unchanged. Previous pin: 5dc774a6.
-  ['apps/api/src/replay/replay.service.ts', 'fe23127c0ba32625415ebccf75c554524c0d44d35e3ee7dc05386c60a8b81240'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): the five step-by-step commands are retired and the one open act is decoded strictly (OPENED with its
+  // finalized version, or one bounded word); the moments answer carries each moment's analytical state (OWN, HELD,
+  // ABSENT); G-1, F-2, the render contracts and every other read are unchanged. Previous pin: fe23127c.
+  ['apps/api/src/replay/replay.service.ts', '26c5f355198706a97e96632cec6575b681321f5bfc9031a9aa6e82a7a17c6b45'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D1, F-2 Option B: the Replay Reading's scope is typed as its class alone).
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay World rung keeps V1 Threads (no name / origin) and a Replay Reading omits `evidenceChange`; the scope is still typed as its class alone. Previous pin: 165fc747.
@@ -135,13 +162,23 @@ const FROZEN = [
   // re-anchor): the four G-1 answer types, additive only; every existing read, decoder and route is unchanged. Previous pin: c5854aa5.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the historical name and the v2 hint's types (bounded words), additive only. Previous pin: b6a16a46.
-  ['apps/api/src/replay/replay.types.ts', '94e9240f069175a71bf9454c587dbadfb58064e95dff033051bc3bb2dda9f911'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): the draft and lifecycle command types are retired and the open act's request and answer types added
+  // (bounded words); every read type is unchanged. Previous pin: 94e9240f.
+  ['apps/api/src/replay/replay.types.ts', 'd2efdccf233b4fd6ce6284c34d510715b6bb7748ef8dd199ac8ce971a4428e87'],
   ['database/migrations/0169_replay_personal_secure_integration_erasure_v1.sql', '319435d8514b8d4621667d75dbd62efb645ed4beb38e769fcc479066eb52fa2d'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D2: the English of every S7-02 row and of the count APPROVED word for word; no Arabic changed).
   ['apps/mobile/src/replay-entry/copy.ts', 'e3afc223476941ce0e7d060947a3138da2a2eefee1d0ebfb31b7773f88d6aeaa'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D2: the English of all 14 S7-03 rows APPROVED word for word; no Arabic changed).
-  ['apps/mobile/src/replay-composite/copy.ts', '927c24f51f7e1e2189e315235089b10ce7b670b6b87974df1638813d691f1d7b'],
-  ['apps/mobile/src/replay-composite/viewpoint-store.ts', '56166095f5578bf4789b2552f6c3e21d54bd064573f99aeb423fedbfe1fb23bb'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): one comment marks the S7-03 no-analysis preview row as said by no surface (the preview refusal is
+  // retired); every row, word and status is unchanged. Previous pin: 927c24f5.
+  ['apps/mobile/src/replay-composite/copy.ts', 'efcf3bc9a5fced99a185ee4b3556caf5ecbcfeceea940bbc31fb4665479f7ae9'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): the viewpoint's horizon is the version's last position or a later sealed one a moment holds
+  // (`replayHorizon`), since a message whose analysis never committed has no position of its own; the store, the
+  // depth law and the Replay key are unchanged. Previous pin: 56166095.
+  ['apps/mobile/src/replay-composite/viewpoint-store.ts', '1cd1c3ae79204350c600641d8476866da1c04f919799a36a5668031f8114e8bd'],
   // S8B-07 CP1-B RE-ANCHOR (2026-11-08, step 5; the execution order's "the mobile V2 acceptance (mirror of the API tuple;
   // the S7-04 pin re-anchored, declared)"): the adapter honours exactly the two approved render contracts, V1 unchanged and
   // V2 as 0195 (D-04) value for value, and renders an ORIGINAL_AUDIO moment only under V2; MIXED and any other tuple stay
@@ -149,7 +186,11 @@ const FROZEN = [
   // S8B-07 CP1-B RE-ANCHOR (2026-11-08, step 6, F-1 third place, r11 `feaad0fb`): `hasOwnReading` is added, and a moment
   // is disclosed when it has its own reading: its text, or its original audio (an audio moment carries no text). The
   // two approved render contracts, the depth law and the viewpoint key are unchanged.
-  ['apps/mobile/src/replay-composite/projection-adapter.ts', 'cc4b7a4fddfbd55c8d2f3d603fdac92832b89063a7f478b87bc311587cf31307'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): a moment's analysis is disclosed at `analysisTc` (its own sealed position, OWN, or the sealed one it
+  // holds, HELD); an ABSENT moment discloses nothing; still only sealed analysis, never beyond the moment, never
+  // outside the version; the render contracts and the depth law are unchanged. Previous pin: cc4b7a4f.
+  ['apps/mobile/src/replay-composite/projection-adapter.ts', '79d495a1e881e389ad28d0a6c91ce9aa850ce4576e749d72ba0f5e62d8d64423'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D1, F-2 Option B: a Reading's scope is decoded as exactly its class).
   // S8B-07 CP1-B RE-ANCHOR (2026-11-08, step 6, F-1 `1f82e769`): the moments decoder mirrors the API: the viewing answer
   // covers the text moments, an original-audio moment carries no text, or the answer is refused whole. The scope decoder
@@ -162,7 +203,11 @@ const FROZEN = [
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay history decoder states a Reading's `evidenceChange` honestly as null (the frozen Replay wire carries none, and no key is accepted); the moments and scope decoders are unchanged. Previous pin: 06c0ae49.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the moment decoder carries the historical name to the Replay COSMOS (which already drew `name.text`); the routes are unchanged. Previous pin: cb36df37.
-  ['apps/mobile/src/runtime-entry/replay-history-api.ts', '71a89e863de92932c0d03c6005376165b214506074edcfcc24631ec440486bc7'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): the moments decoder reads each moment's analytical state (OWN, HELD, ABSENT) and `analysisTc`, a
+  // moment may have no position of its own (a version's first and last positions null when none has), and a moment
+  // never analysed reads NOT_ANALYZED; the routes and every other decoder are unchanged. Previous pin: 71a89e86.
+  ['apps/mobile/src/runtime-entry/replay-history-api.ts', 'c961b17b0e4d1a15cc3a7c516263369db43f340658c5732119dfa613c9c5be71'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   ['apps/mobile/src/projection/historical-projection-wire.ts', 'f25513003b8caa515594614bfa1ea44d575e7a8e88ae0f8d19d1915b3932d266'],
@@ -229,7 +274,7 @@ const shipped = () => {
   const player = files(PLAYER).filter((path) => /\.(ts|tsx)$/u.test(path) && !/\/__(tests|fixtures)__\//u.test(path));
   return {
     player: Object.fromEntries(player.map((path) => [path.slice(PLAYER.length + 1), read(path)])),
-    client: read(CLIENT),
+    client: readIfPresent(CLIENT),
     fixture: read(`${PLAYER}/__fixtures__/player-wire.ts`),
     depth: read(DEPTH),
     runtime: read(RUNTIME),
@@ -258,7 +303,9 @@ const DETECTORS = {
     const out = [];
     const view = tsCode(w.player['ReplayPlayer.tsx'] ?? '');
     if (!/import \{ LivingAnalysisSurface, type LivingAnalysisTopBand \} from '\.\.\/living-analysis';/u.test(view)) out.push('the player is the ONE LivingAnalysisSurface');
-    if (!/import \{ ReplayMomentComposite, ReplayPreviewLimit, replayCompositeCopy, type ReplayCompositeController, type ReplayMomentControls \} from '\.\.\/replay-composite';/u.test(view)) out.push('a moment is the S7-03 composite');
+    // REPLAY-RECOVERY-01: without `ReplayPreviewLimit` (the retired preview refusals).
+    if (!/import \{ ReplayMomentComposite, replayCompositeCopy, type ReplayCompositeController, type ReplayMomentControls \} from '\.\.\/replay-composite';/u.test(view)) out.push('a moment is the S7-03 composite');
+    if (/ReplayPreviewLimit/u.test(view)) out.push('no retired preview limit is shown by the player');
     // Option (b): nothing in the surface's temporal slot, from the player or the composite; the controls are the band's.
     const composite = tsCode(w.composite);
     if (/LivingAnalysisTimeline/u.test(view) || /timeline=\{(?!null\})/u.test(view)) out.push('the player puts nothing in the temporal slot');
@@ -308,15 +355,12 @@ const DETECTORS = {
 
   apiViolations(w) {
     const out = [];
-    const code = tsCode(w.client);
-    if (!code.includes("act: 'preview' | 'finalize' | 'reopen', payload")) out.push('the lifecycle client sends the three existing commands and no other');
-    if (/method: '(?!POST')/u.test(code)) out.push('the lifecycle client sends by POST only');
-    if (/\/(drafts|revisions|capability|conversations|versions|moments|analysis|share|export|publish)\b/u.test(code)) out.push('the lifecycle client reads nothing and adds no route');
-    for (const [act, body] of [['preview', '{ commandId, expectedDraftRevision }'], ['finalize', '{ commandId, expectedVersionId }'], ['reopen', '{ commandId, expectedVersionId }']]) {
-      if (!code.includes(`this.command(replayId, '${act}', ${body},`)) out.push(`${act} sends exactly its captured body`);
-    }
-    if (/userId|ownerId|sessionId|accessToken|Authorization/u.test(code)) out.push('the lifecycle client sends no identity of its own');
-    if (!/replayLifecycleFor\(bundle[^)]*\)[^\n]*\n?[^\n]*authorizedFetchFor\(bundle\.authGeneration\)/u.test(w.entry)) out.push('the lifecycle client is built on the generation-bound credential seam');
+    // REPLAY-RECOVERY-01: the lifecycle client, its seam and every command of the player are retired.
+    if (w.client !== null) out.push('the S7-04 lifecycle client is retired (REPLAY-RECOVERY-01)');
+    if (/replayLifecycleFor|ReplayLifecycleApiClient/u.test(tsCode(w.entry))) out.push('the lifecycle seam is retired (REPLAY-RECOVERY-01)');
+    const controller = tsCode(w.player['player-controller.ts'] ?? '');
+    if (/\bcommands\b|\.(?:preview|finalize|reopen)\(|newCommandId|ReplayPlayerCommand/u.test(controller)) out.push('the player sends no command: it reads and plays what was opened (REPLAY-RECOVERY-01)');
+    if (!/openOpened\(handoff\) \{/u.test(controller) || !/openSaved\(handoff\) \{/u.test(controller)) out.push('the player opens what the entry opened, and any Replay made before by its id');
     for (const [path, text] of w.frozen) {
       const expected = FROZEN.find(([candidate]) => candidate === path)?.[1];
       if (sha(text) !== expected) out.push(`${path}: changed`);
@@ -371,7 +415,8 @@ const DETECTORS = {
     const runtime = tsCode(w.runtime);
     // S8B-07 CP1-B RE-ANCHOR (2026-11-08, step 5): the player may also take this generation's original-audio clock source
     // (Sheet B, the clock-source port), and nothing else; its transports are still that generation's own.
-    if (!/replayPlayer: createReplayPlayerController\(\{\n\s+sessionId: bundle\.sessionId, reads: entry\.replayFor\(bundle\), commands: entry\.replayLifecycleFor\(bundle\), history: entry\.replayHistoryFor\(bundle\), isCurrent,\n(?:\s+momentClock: replayAudio\.clockSource,\n)?\s+\}\),/u.test(runtime)) {
+    // REPLAY-RECOVERY-01: without `commands` (the retired lifecycle); the reads and the history are still this generation's.
+    if (!/replayPlayer: createReplayPlayerController\(\{\n\s+sessionId: bundle\.sessionId, reads: entry\.replayFor\(bundle\), history: entry\.replayHistoryFor\(bundle\), isCurrent,\n(?:\s+momentClock: replayAudio\.clockSource,\n)?\s+\}\),/u.test(runtime)) {
       out.push('one player per generation, on that generation\'s transports');
     }
     if (!/session\.replayPlayer\.retire\(\);\n\s+session\.replayEntry\.retire\(\);/u.test(runtime)) out.push('the player is retired with its generation');
@@ -524,9 +569,10 @@ const PLANTED = [
   ['the reading scrolled to a new moment with motion', 'graphicsViolations', edit('composite', '', 'scrollTo({ y: 0, animated: false })', 'scrollTo({ y: 0, animated: true })')],
   ['an S7-03 consumer measured too', 'graphicsViolations', edit('composite', '', 'onLayout={controls === null ? undefined : onRect}', 'onLayout={onRect}')],
   ['a band cap guessed', 'graphicsViolations', edit('composite', '', "recompositionPlan(surface, { support: 'CHROME_ONLY' }).support.chromePoints", 'surface.height / 2')],
-  ['a fourth command', 'apiViolations', edit('client', '', "act: 'preview' | 'finalize' | 'reopen', payload", "act: 'preview' | 'finalize' | 'reopen' | 'share', payload")],
-  ['a GET in the lifecycle client', 'apiViolations', edit('client', '', "method: 'POST',", "method: 'GET',")],
-  ['an identity in a command body', 'apiViolations', edit('client', '', "this.command(replayId, 'preview', { commandId, expectedDraftRevision },", "this.command(replayId, 'preview', { commandId, expectedDraftRevision, sessionId: replayId },")],
+  // REPLAY-RECOVERY-01: the three lifecycle-client plants planted into a client that is retired; they become its return.
+  ['the retired lifecycle client restored', 'apiViolations', () => ({ ...shipped(), client: "export class ReplayLifecycleApiClient { preview() { return this.command(replayId, 'preview', { commandId }, x); } }" })],
+  ['the lifecycle seam restored', 'apiViolations', edit('entry', '', 'replayHistoryFor(bundle', 'replayLifecycleFor(bundle) { return new ReplayLifecycleApiClient(); },\n    replayHistoryFor(bundle')],
+  ['a command back in the player', 'apiViolations', edit('player', 'player-controller.ts', 'openSaved(handoff) {', 'finalizeSaved(handoff) { void commands.finalize(handoff); },\n    openSaved(handoff) {')],
   ['a changed Replay service', 'apiViolations', editList('frozen', 'apps/api/src/replay/replay.service.ts', 'export class ReplayService', 'export class ReplayService2')],
   ['G-1 hidden as a success', 'apiViolations', editList('frozen', 'apps/api/src/replay/replay.service.ts', 'versionId === null ? row.current_version_finalized !== false :', 'versionId === null ? false :')],
   ['G-1 left failing', 'apiViolations', editList('frozen', 'apps/api/src/replay/replay.service.ts', 'versionId === null ? row.current_version_finalized !== false :', 'versionId === null ? finalized !== null :')],
@@ -545,7 +591,7 @@ const PLANTED = [
   ['the live store in the player', 'liveStateViolations', add('player', 'live.ts', "import { useQandeelStore } from '../state';")],
   ['a viewpoint opened by the player', 'liveStateViolations', add('player', 'viewpoint.ts', "import { createReplayViewpointStore } from '../replay-composite/viewpoint-store';")],
   ['a draft written into the Conversation', 'liveStateViolations', add('player', 'quote.ts', 'export const quote = (c: { setDraft(t: string): void }) => c.setDraft("x");')],
-  ['a player shared across generations', 'generationViolations', edit('runtime', '', 'commands: entry.replayLifecycleFor(bundle)', 'commands: sharedLifecycle')],
+  ['a player shared across generations', 'generationViolations', edit('runtime', '', 'reads: entry.replayFor(bundle), history: entry.replayHistoryFor(bundle)', 'reads: sharedReads, history: entry.replayHistoryFor(bundle)')],
   ['a player never retired', 'generationViolations', edit('runtime', '', '    session.replayPlayer.retire();\n', '')],
   ['the Reading scope read', 'privacyViolations', add('player', 'scope.ts', 'export const s = (r: { scope: string }) => r.scope;')],
   ['a log line', 'privacyViolations', add('player', 'log.ts', 'console.log("moment");')],
@@ -574,7 +620,7 @@ test('S8B-07 CP1-A: the S-1 re-anchor admits exactly the approved 0195, and the 
   assert.deepEqual([...APPROVED_LATER_REPLAY_MIGRATIONS], ['0195_s8b_07_replay_original_audio_source_truth_v1.sql',
     '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
   '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql',
-  '0208_s8b_07_replay_dist_01_v1.sql']);
+  '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql']);
   for (const name of APPROVED_LATER_REPLAY_MIGRATIONS) assert.ok(w.migrations.includes(name), name + ' is in the repository');
   assert.deepEqual(DETECTORS.apiViolations(w), [], 'the approved 0195 is admitted');
   const later = w.migrations.filter((name) => name.slice(0, 4) > '0169' && /replay/iu.test(name));

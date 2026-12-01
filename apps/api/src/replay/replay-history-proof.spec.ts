@@ -34,14 +34,13 @@ interface Capture {
 const capture = JSON.parse(readFileSync(join(FIXTURE, 'rows.json'), 'utf8')) as Capture;
 
 /** The repository, answering exactly what the database answered for each scene, and nothing else. */
-function repositoryOf(scene: CapturedScene, preview: Row | null = null): ReplayRepository {
+function repositoryOf(scene: CapturedScene): ReplayRepository {
   const mine = (replayId: string, versionId: string) => replayId === scene.replayId && versionId === scene.versionId;
   return {
     version: async (_token: string, replayId: string, versionId: string) => (mine(replayId, versionId) ? scene.version : []),
     moments: async (_token: string, replayId: string, versionId: string) => (mine(replayId, versionId) ? scene.moments : []),
     momentAnalysis: async (_token: string, replayId: string, versionId: string, ordinal: number) =>
       (mine(replayId, versionId) ? scene.analysis[String(ordinal)] ?? [] : []),
-    preparePreview: async () => (preview === null ? [] : [preview]),
   } as unknown as ReplayRepository;
 }
 
@@ -65,12 +64,9 @@ async function wireOf(name: string, scene: CapturedScene) {
 async function buildWire() {
   const scenes: Record<string, unknown> = {};
   for (const [name, scene] of Object.entries(capture.scenes)) scenes[name] = await wireOf(name, scene);
-  const previewOf = (row: Row) => new ReplayService(repositoryOf(capture.scenes.main, row))
-    .preparePreview(TOKEN, String(capture.commands.mainDraft.replay_id), { commandId: '11111111-1111-4111-8111-111111111111', expectedDraftRevision: 1 });
   return {
     provenance: { ...capture.provenance, mappedBy: 'apps/api/src/replay/replay.service.ts (ReplayService), unchanged' },
     scenes,
-    preview: { openHead: await previewOf(capture.commands.openHeadPreview), legacy: await previewOf(capture.commands.legacyPreview) },
   };
 }
 
@@ -85,14 +81,15 @@ describe('S7-03 - the captured real-path history through the real ReplayService'
     expect(JSON.parse(readFileSync(WIRE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(wire)));
   });
 
-  it('every moment analysis is at its own moment: the same ordinal and the same Session Position', () => {
-    for (const scene of Object.values(wire.scenes) as { moments: { outcome: string; moments?: { ordinal: number; tc: number }[] }; analysis: Record<string, Record<string, { ordinal?: number; tc?: number }>> }[]) {
+  // REPLAY-RECOVERY-01 (0209): a HELD moment's analysis is the sealed one it holds, at that position - never hindsight.
+  it('every moment analysis is at its own moment: the same ordinal and the same Session Position (a held one at the position it holds)', () => {
+    for (const scene of Object.values(wire.scenes) as { moments: { outcome: string; moments?: { ordinal: number; tc: number | null; analysisState: string; analysisTc: number | null }[] }; analysis: Record<string, Record<string, { ordinal?: number; tc?: number | null }>> }[]) {
       const moments = scene.moments.moments ?? [];
       for (const [ordinal, byDepth] of Object.entries(scene.analysis)) {
         const moment = moments.find((entry) => entry.ordinal === Number(ordinal));
         for (const answer of Object.values(byDepth)) {
           expect(answer.ordinal).toBe(Number(ordinal));
-          if (moment !== undefined) expect(answer.tc).toBe(moment.tc);
+          if (moment !== undefined) expect(answer.tc).toBe(moment.analysisState === 'HELD' ? moment.analysisTc : moment.tc);
         }
       }
     }
@@ -128,6 +125,33 @@ describe('S7-03 - the captured real-path history through the real ReplayService'
     expect(scenes.notViewable.analysis['1'].WORLD.outcome).toBe('NOT_VIEWABLE');
     expect(scenes.analysisMoved.analysis['1'].WORLD.outcome).toBe('AVAILABLE');
     expect(scenes.analysisMoved.analysis['2'].WORLD.outcome).toBe('ANALYSIS_NOT_CURRENTLY_AVAILABLE');
-    expect(wire.preview).toEqual({ openHead: { outcome: 'MOMENT_NOT_SEALED' }, legacy: { outcome: 'ANALYSIS_UNAVAILABLE' } });
+    // REPLAY-RECOVERY-01 (0209; the Product Owner's D-02 / D-03): the open Live Head is no longer refused; the legacy unit
+    // path over an uncovered conversation still has no analysis to bind. RE-ANCHORED by REPLAY-RECOVERY-01 (0209 section
+    // 7b; the Product Owner's architectural clarification, 2026-12-01): the step-by-step preview is retired - no route
+    // serves it - so these are the database's own captured answers, and the wire carries no preview.
+    expect(capture.commands.openHeadPreview).toMatchObject({ outcome: 'PREVIEW_READY', moment_count: 7 });
+    expect(capture.commands.legacyPreview).toMatchObject({ outcome: 'ANALYSIS_UNAVAILABLE' });
+    expect(wire).not.toHaveProperty('preview');
+  });
+
+  it('REPLAY-RECOVERY-01: the one open act serves every message, each with the analysis it honestly has', () => {
+    type Scene = { version: { outcome: string; firstTc?: number | null; lastTc?: number | null; renderContract?: { schema: string } };
+      moments: { moments: { ordinal: number; tc: number | null; sourceRole: string; analysisState: string; analysisTc: number | null; text: string | null }[] };
+      analysis: Record<string, Record<string, { outcome: string; tc?: number | null; world?: unknown }>> };
+    const scenes = wire.scenes as Record<string, Scene>;
+    // The whole conversation, its open Live Head included: every message in the order it happened, the newest HELD at
+    // the sealed SP6, each served with its own text and its analysis.
+    const opened = scenes.opened;
+    expect(opened.version).toMatchObject({ outcome: 'FOUND', firstTc: 3, lastTc: 7, renderContract: { schema: 'QANDEEL_REPLAY_RENDER_CONTRACT_V2' } });
+    expect(opened.moments.moments.map((m) => [m.ordinal, m.sourceRole, m.tc, m.analysisState, m.analysisTc])).toEqual([
+      [1, 'USER', 3, 'OWN', 3], [2, 'ASSISTANT', 5, 'OWN', 5], [3, 'USER', 6, 'OWN', 6], [4, 'ASSISTANT', 7, 'HELD', 6]]);
+    expect(opened.moments.moments.every((m) => typeof m.text === 'string' && m.text.length > 0)).toBe(true);
+    for (const ordinal of ['1', '2', '3', '4']) expect(opened.analysis[ordinal].WORLD.outcome).toBe('AVAILABLE');
+    expect(opened.analysis['4'].WORLD.tc).toBe(6);
+    // A conversation whose analysis never committed opens too: its message, its own text, no analysis claimed.
+    const unanalyzed = scenes.unanalyzed;
+    expect(unanalyzed.moments.moments.map((m) => [m.ordinal, m.analysisState, m.analysisTc])).toEqual([[1, 'ABSENT', null]]);
+    expect(unanalyzed.moments.moments[0].text).toEqual(expect.any(String));
+    for (const answer of Object.values(unanalyzed.analysis['1'])) expect(answer).toEqual({ outcome: 'NOT_ANALYZED', ordinal: 1, tc: unanalyzed.moments.moments[0].tc });
   });
 });

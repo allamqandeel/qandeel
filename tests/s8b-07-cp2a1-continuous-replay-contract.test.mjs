@@ -21,6 +21,15 @@
 // by the player (`ReplayTimelineBar` in ReplayPlayer.tsx's transport) from what the audio surface hands it (the map, the
 // place, the pending place) — the same presentation clock functions, the same seek; F-1 prepares the next recording
 // while text is read (`warm`), and F-3 places a started player in place (`inPlace`) when no hand-over can follow.
+//
+// REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the Product
+// Owner's D-05 / D-07 and architectural clarification, principles 3 and 5): there is no Save any more. A part opens in ONE
+// act and plays at once, so the saved line and its own action are retired, and RS-03 / RS-04 are said by no surface (they
+// stay APPROVED in their closed register, as history). Previous pin (`saving`): the saved line stays when the conversation
+// grows; a refused save says RS-04 with RS-05; the saved line's action says RS-02 and opens the saved Replay. Now
+// (`opening`): the not-available line goes only when the conversation moves on (a new message, never an older page); a
+// part that did not open says the S7-02 failure with RS-05; the one action says RS-02 and opens at once; any Replay made
+// before still opens by its id (`openSaved`). Every other pin is unchanged.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -82,14 +91,16 @@ test('copy: RS-02 / RS-03 / RS-04 APPROVED verbatim in the code and the record; 
   assert.match(record, /CP2-A\.1 COPY GATE — CLOSED/u);
 });
 
-test('saving: the saved line stays; a refused save says RS-04 with RS-05; the one action says RS-02 and opens the saved Replay', () => {
-  assert.match(entryController, /if \(grew && state\.notice === 'NOT_AVAILABLE'\) update\(\{ notice: null \}\);/u);
-  assert.ok((entryController.match(/problem: 'SAVE_FAILED'/gu) ?? []).length >= 2, 'NOT_ADMITTED and every other refusal say SAVE_FAILED');
-  assert.match(entryView, /selection\.problem === 'SAVE_FAILED' \? saveCopy\.saveFailed/u);
-  assert.match(entryView, /saving \? saveCopy\.saving/u);
-  assert.match(entryView, /saveCopy\.tryAgain/u);
-  assert.match(player, /const label = replaySaveCopy\(language\)\.openReplay;/u);
-  assert.match(player, /onPress=\{\(\) => player\.openSaved\(saved\)\} testID="qandeel-replay-preview"/u);
+test('opening (REPLAY-RECOVERY-01, was saving): the not-available line goes only when the conversation moves on; a part that did not open says so with RS-05; the one action says RS-02 and opens at once', () => {
+  assert.match(entryController, /const movedOn = newest !== seenNewest;/u);
+  assert.match(entryController, /if \(movedOn && state\.notice === 'NOT_AVAILABLE'\) update\(\{ notice: null \}\);/u);
+  assert.doesNotMatch(entryController, /SAVE_FAILED|'SAVED'|savedPart|reachesOpenHead/u, 'no Save: nothing is kept before it is opened');
+  assert.match(entryView, /selection\.problem === 'FAILED' \? copy\.failed/u);
+  assert.match(entryView, /const primaryLabel = failed \? saveCopy\.tryAgain : saveCopy\.openReplay;/u);
+  assert.match(entryView, /onPress=\{failed \? controller\.retry : controller\.confirm\}/u);
+  assert.doesNotMatch(entryView, /saveCopy\.(?:saving|saveFailed)/u, 'RS-03 and RS-04 are retired with Save');
+  assert.doesNotMatch(player, /qandeel-replay-preview|replaySaveCopy/u, 'the saved line and its own action are retired');
+  assert.match(playerController, /openSaved\(handoff\) \{/u, 'a Replay made before still opens by its id');
 });
 
 test('one clock: the timeline is drawn and stepped by the presentation clock alone, and a step places the engine', () => {

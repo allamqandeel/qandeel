@@ -53,7 +53,6 @@ import { IntroductionWorldsApiClient } from './introduction-worlds-api';
 import { IntroductionAlertsApiClient } from './introduction-alerts-api';
 import { ReplayApiClient } from './replay-api';
 import { ReplayHistoryApiClient } from './replay-history-api';
-import { ReplayLifecycleApiClient } from './replay-lifecycle-api';
 import { IntroductionsEnrollmentApiClient } from './introductions-enrollment-api';
 import { IntroductionSharingApiClient, type IntroductionSharingFetch } from './introduction-sharing-api';
 import { IntroductionContinuationApiClient } from './introduction-continuation-api';
@@ -200,16 +199,16 @@ export interface MobileRuntimeEntry {
   /** S6-07 — the per-Introduction alerts client (0167), on the same AC-01 seam bound to the bundle's own auth generation. */
   introductionAlertsFor(bundle: CanonicalRuntimeBundle): IntroductionAlertsApiClient;
   /**
-   * S7-02 — the Personal Replay entry client (the S7-01 capability, draft and conversation reads, and the committed-unit
-   * events a selection is proven against), on the same AC-01 seam bound to the bundle's own auth generation.
+   * S7-02 — the Personal Replay entry client (the S7-01 capability and conversation reads, REPLAY-RECOVERY-01's one open
+   * act, and the committed-unit events a selection is proven against), on the same AC-01 seam bound to the bundle's own
+   * auth generation.
    */
   replayFor(bundle: CanonicalRuntimeBundle): ReplayApiClient;
   /**
-   * S7-04 — the Personal Replay player's two clients, on the same AC-01 seam bound to the bundle's own auth generation: the
-   * three lifecycle commands (preview, finalize, reopen) and the three S7-01 history reads (version, moments, analysis).
-   * A replaced identity's request is refused before it is issued.
+   * S7-04 — the Personal Replay player's history reads (version, moments, analysis), on the same AC-01 seam bound to the
+   * bundle's own auth generation. A replaced identity's request is refused before it is issued. REPLAY-RECOVERY-01 (0209
+   * section 7b): the player's lifecycle client (preview, finalize, reopen) is RETIRED, superseded by the one open act.
    */
-  replayLifecycleFor(bundle: CanonicalRuntimeBundle): ReplayLifecycleApiClient;
   replayHistoryFor(bundle: CanonicalRuntimeBundle): ReplayHistoryApiClient;
   /** S6-07 — the governed enrollment and the withdrawal of one consent (0165), on the same AC-01 seam bound to the bundle's own auth generation. */
   introductionsEnrollmentFor(bundle: CanonicalRuntimeBundle): IntroductionsEnrollmentApiClient;
@@ -453,9 +452,6 @@ export function createMobileRuntimeEntry(options: MobileRuntimeEntryOptions = {}
         fetch: authorized,
         temporal: new TemporalApiClient({ baseUrl: config.apiBaseUrl, accessToken: NO_CAPTURED_CREDENTIAL, fetch: authorized }),
       });
-    },
-    replayLifecycleFor(bundle) {
-      return new ReplayLifecycleApiClient({ baseUrl: config.apiBaseUrl, fetch: authorizedFetchFor(bundle.authGeneration) });
     },
     replayHistoryFor(bundle) {
       return new ReplayHistoryApiClient({ baseUrl: config.apiBaseUrl, fetch: authorizedFetchFor(bundle.authGeneration) });

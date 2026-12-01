@@ -15,6 +15,16 @@
 //   - the S7-02 Product Copy Gate is CLOSED: the Product Owner approved every Arabic row word for word (2026-10-19), the
 //     approved Arabic is pinned here letter for letter, and no English row is promoted by that approval;
 //   - the record, the locators and the CI wiring exist.
+// REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the Product
+// Owner's D-01 / D-05 / D-07 and architectural clarification, principles 1, 3 and 5): the entry no longer saves a draft.
+// Its ONE command is the open act (`POST /replay/open`), which opens a finalized version at once; the draft and revision
+// routes are retired. Previous pins: the client calls the capability, the list, one Replay, create and revise a draft, and
+// a revision names expectedDraftRevision; a command id is minted when Save is pressed; Try again re-issues the same
+// command; an unresolved attempt is resumed. Now: the client reads the same three and sends only the open act, whose body
+// names the command, the Session and what is opened (a call, the two ends of a part) - never an identity; a command id is
+// minted only when the reader opens; Try again re-issues the SAME command when its outcome is unknown; no second attempt
+// while one is opening; a part is sent as exactly the reader's two ends (principle 5: never extended or shortened); one
+// entry per generation hands what it opened to that generation's player. Every other pin is unchanged.
 // Each detector is shown to catch a planted defect.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -151,15 +161,19 @@ const DETECTORS = {
   clientViolations(w) {
     const out = [];
     const code = tsCode(w.client);
-    const routes = [...code.matchAll(/(?:read|command)\(\s*[`'](\/replay[^`']*)[`']/gu)].map((m) => m[1].replace(/\$\{[^}]+\}/gu, ':id'));
-    const allowed = ['/replay/capability', '/replay/conversations/:id', '/replay/:id', '/replay/drafts', '/replay/:id/revisions'];
+    const routes = [...code.matchAll(/(?:read|command|exchange\('POST',)\(?\s*[`'](\/replay[^`']*)[`']/gu)].map((m) => m[1].replace(/\$\{[^}]+\}/gu, ':id'));
+    // REPLAY-RECOVERY-01: the three reads and the one open act (the draft and revision routes are retired).
+    const allowed = ['/replay/capability', '/replay/conversations/:id', '/replay/:id', '/replay/open'];
     if (routes.sort().join('|') !== [...allowed].sort().join('|')) out.push(`the client calls exactly the entry's routes (got ${routes.join(', ')})`);
     const bodies = [...code.matchAll(/\{ (commandId[^}]*) \}/gu)].map((m) => m[1].split(',').map((part) => part.trim().split(':')[0].trim()));
     const keys = new Set(bodies.flat());
     for (const key of keys) {
-      if (!['commandId', 'sessionId', 'expectedDraftRevision', 'firstTc', 'lastTc'].includes(key)) out.push(`a request body carries ${key}`);
+      if (!['commandId', 'sessionId', '...named'].includes(key)) out.push(`a request body carries ${key}`);
     }
-    if (!keys.has('expectedDraftRevision')) out.push('a revision names expectedDraftRevision');
+    // What the open act names, beyond the command and the Session: a call, and the two ends of a part - nothing else.
+    const named = [...code.matchAll(/(\w+): target\.\w+/gu)].map((m) => m[1]);
+    if (named.length === 0 || named.some((key) => !['callId', 'firstTurnId', 'lastTurnId'].includes(key))) out.push('the open act names only a call and the two ends of a part');
+    if (!keys.has('...named')) out.push('the open act names what it opens');
     if (/userId|ownerId|user_id|owner_id|unitId|unit_id|sourceClass|source_class|Authorization/u.test(code)) out.push('the client sends no identity of its own');
     if (!/if \(exchange\.kind === 'NETWORK' \|\| exchange\.status >= 500\) return \{ kind: 'OUTCOME_UNKNOWN' \};/u.test(code)) out.push('an unreadable command answer is OUTCOME_UNKNOWN, never a guess');
     return out;
@@ -169,17 +183,19 @@ const DETECTORS = {
     const out = [];
     const controller = tsCode(w.entry.find(([path]) => path.endsWith('replay-entry-controller.ts'))?.[1] ?? '');
     const minted = controller.match(/newId\(\)/gu) ?? [];
-    if (minted.length !== 1 || !/save\(\) \{[\s\S]*?issue\(\{ id: newId\(\)/u.test(controller)) out.push('a command id is minted only when Save is pressed');
-    if (!/retry\(\) \{[\s\S]*?issue\(selection\.command\);/u.test(controller)) out.push('Try again re-issues the same command');
-    if (!/if \(unresolved !== null\) \{\s*const attempt = unresolved;\s*enter\(attempt\.scope, attempt\.target/u.test(controller)) out.push('an unresolved attempt is resumed, never replaced');
-    if (!/selection\.range === null \|\| unresolved !== null\) return;/u.test(controller)) out.push('no range that is not proven, and no second attempt while one is unresolved');
+    if (minted.length !== 1 || !/function openNew\([^)]*\): void \{\s*issue\(\{ id: newId\(\)/u.test(controller)) out.push('a command id is minted only when the reader opens');
+    if (!/retry\(\) \{[\s\S]*?if \(attempt\.retrySame\) issue\(attempt\);/u.test(controller)) out.push('Try again re-issues the same command when its outcome is unknown');
+    if (!/openWhole\(origin\) \{\s*if \(!live\(\) \|\| state\.status !== 'AVAILABLE' \|\| state\.command\?\.phase === 'OPENING'\) return;/u.test(controller)) out.push('no second attempt while one is opening');
+    if (!/selection\.command\?\.phase === 'OPENING' \|\| selection\.range === null\) return;/u.test(controller)) out.push('no range that is not proven, and no second attempt while one is opening');
+    if (!/openNew\('PART', 'CONVERSATION', \{ kind: 'PART', firstTurnId: selection\.firstId, lastTurnId: selection\.lastId \}\)/u.test(controller)) out.push('a part is opened as exactly the reader\'s two ends (principle 5)');
     return out;
   },
 
   wiringViolations(w) {
     const out = [];
     const runtime = tsCode(w.runtime);
-    if (!/replayEntry: createReplayEntryController\(\{ sessionId: bundle\.sessionId, transport: entry\.replayFor\(bundle\), conversation, isCurrent \}\)/u.test(runtime)) out.push('one entry per generation, on THIS Session and THIS identity');
+    // REPLAY-RECOVERY-01: what the entry opens is handed to THIS generation's player.
+    if (!/replayEntry: createReplayEntryController\(\{ sessionId: bundle\.sessionId, transport: entry\.replayFor\(bundle\), conversation, isCurrent,\s*onOpened: \(opened\) => built\.replayPlayer\.openOpened\(opened\) \}\)/u.test(runtime)) out.push('one entry per generation, on THIS Session and THIS identity');
     if (!/session\.replayEntry\.retire\(\);/u.test(runtime)) out.push('the entry is retired with the generation');
     if (!/replayFor\(bundle\) \{\n\s*const authorized = authorizedFetchFor\(bundle\.authGeneration\);/u.test(tsCode(w.entryFactory))) out.push('the client is on the AC-01 seam of the bundle’s own auth generation');
     const depth = tsCode(w.depth);
@@ -274,9 +290,14 @@ const PLANTED = [
     const w = shipped();
     return { ...w, entry: [...w.entry, [`${ENTRY}/x.ts`, 'const lastTc = exchanges.length * 2;']] };
   }],
-  ['a player route in the client', 'clientViolations', edit('client', '', "return this.command('/replay/drafts',", "void this.read(`/replay/${id}/preview`); return this.command('/replay/drafts',")],
-  ['an identity in a request body', 'clientViolations', edit('client', '', '{ commandId, sessionId, firstTc: range.firstTc, lastTc: range.lastTc }', '{ commandId, sessionId, userId, firstTc: range.firstTc, lastTc: range.lastTc }')],
-  ['a new command id on retry', 'commandViolations', edit('entry', 'replay-entry-controller.ts', 'issue(selection.command);', 'issue({ ...selection.command, id: newId() });')],
+  // REPLAY-RECOVERY-01: the anchors are the open act (the draft command they used to be is retired).
+  ['a player route in the client', 'clientViolations', edit('client', '', "const exchange = await this.exchange('POST', '/replay/open',", "void this.read(`/replay/${id}/preview`); const exchange = await this.exchange('POST', '/replay/open',")],
+  ['the retired draft route back in the client', 'clientViolations', edit('client', '', "this.exchange('POST', '/replay/open',", "this.exchange('POST', '/replay/drafts',")],
+  ['an identity in a request body', 'clientViolations', edit('client', '', '{ commandId, sessionId, ...named }', '{ commandId, sessionId, userId, ...named }')],
+  ['an identity named as what is opened', 'clientViolations', edit('client', '', '{ callId: target.callId }', '{ callId: target.callId, ownerId: target.callId }')],
+  ['a new command id on retry', 'commandViolations', edit('entry', 'replay-entry-controller.ts', 'if (attempt.retrySame) issue(attempt);', 'if (attempt.retrySame) issue({ ...attempt, id: newId() });')],
+  ['a part extended past the reader\'s end', 'commandViolations', edit('entry', 'replay-entry-controller.ts', 'lastTurnId: selection.lastId }', 'lastTurnId: replyAfter(selection.lastId) }')],
+  ['a second open while one is opening', 'commandViolations', edit('entry', 'replay-entry-controller.ts', "if (!live() || state.status !== 'AVAILABLE' || state.command?.phase === 'OPENING') return;", "if (!live() || state.status !== 'AVAILABLE') return;")],
   ['an entry outside the generation', 'wiringViolations', edit('runtime', '', 'session.replayEntry.retire();', '')],
   ['an entry in every world', 'wiringViolations', edit('depth', '', 'chromeEnd={onSignOut === undefined ? null : ', 'chromeEnd={')],
   ['a reopened Copy Gate', 'copyViolations', edit('copy', '', COPY_GATE_CLOSED, 'S7-02 PRODUCT COPY GATE — OPEN')],

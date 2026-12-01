@@ -7,6 +7,9 @@
  *   GET  /replay/:replayId                                      — FOUND | UNAVAILABLE
  *   POST /replay/drafts              { commandId, sessionId, firstTc, lastTc }              — CREATED | a bounded refusal
  *   POST /replay/:replayId/revisions { commandId, expectedDraftRevision, firstTc, lastTc } — REVISED | a bounded refusal
+ *   POST /replay/open { commandId, sessionId, callId?, firstTurnId?, lastTurnId? }        — OPENED | a bounded refusal
+ *                                    (REPLAY-RECOVERY-01, 0209: the whole conversation, one finished call, or a part of
+ *                                    either - one message when both ends name it - opened and ready to watch in ONE act)
  *   GET  /conversation/sessions/:sessionId/temporal             — the Live Head
  *   GET  /conversation/sessions/:sessionId/temporal/events      — the committed-unit events, by Session Position
  *
@@ -39,17 +42,6 @@ export interface ReplayApiConfig {
 export type ReplayLifecycleView = 'DRAFT' | 'PREVIEW_READY' | 'FINALIZED';
 /** How much of the conversation a draft covers (S7-01 §5): all of it, or one contiguous excerpt of whole messages. */
 export type ReplayCoverageView = 'FULL_SOURCE' | 'SELECTED_EXCERPT' | 'HIGHLIGHT_SELECTION';
-/** The bounded refusal words of the two draft commands (migration 0169 §3). */
-export type ReplayDraftRefusal =
-  | 'NOT_AVAILABLE_NOW'
-  | 'UNAVAILABLE'
-  | 'NOT_WHOLE_MESSAGES'
-  | 'CHANGED'
-  | 'SOURCE_CHANGED'
-  | 'SELECTION_NOT_SUPPORTED'
-  | 'LIFECYCLE_NOT_ELIGIBLE'
-  | 'COMMAND_CONFLICT';
-
 export interface ReplaySummaryView {
   readonly replayId: string;
   readonly lifecycle: ReplayLifecycleView;
@@ -71,8 +63,9 @@ export interface ReplayDraftView {
   readonly lifecycle: ReplayLifecycleView;
   readonly revision: number;
   readonly coverage: ReplayCoverageView;
-  readonly firstTc: number;
-  readonly lastTc: number;
+  /** REPLAY-RECOVERY-01 (0209): both null for a Replay of messages none of which has a Session Position yet. */
+  readonly firstTc: number | null;
+  readonly lastTc: number | null;
   readonly sourceState: 'CURRENT' | 'STALE';
   /** S7-04: the version a player opens; `null` while no preview exists. */
   readonly currentVersion: ReplayCurrentVersionView | null;
@@ -83,28 +76,37 @@ export type ReplayListResult = { readonly kind: 'READ'; readonly replays: readon
 /** NOT_FOUND: not the caller's, or no such Replay — one answer. */
 export type ReplayReadResult = { readonly kind: 'FOUND'; readonly replay: ReplayDraftView } | { readonly kind: 'NOT_FOUND' } | { readonly kind: 'UNAVAILABLE' };
 
-export interface ReplayDraftAnswer {
-  readonly outcome: 'CREATED' | 'REVISED';
+/*
+ * REPLAY-RECOVERY-01 (0209 section 7b; the Product Owner's architectural clarification, 2026-12-01: one engine, no
+ * competing path, no fallback to a mandatory draft): the S7-02 draft commands (create, revise) and their answer and
+ * refusal shapes are RETIRED - superseded by the one open act below; no route serves them.
+ */
+
+/**
+ * REPLAY-RECOVERY-01 (0209): what one open act names - the whole conversation, one finished call (entire), or a part of
+ * either by its first and last message (in either order; one message when both are the same).
+ */
+export type ReplayOpenTarget =
+  | { readonly kind: 'WHOLE' }
+  | { readonly kind: 'CALL'; readonly callId: string }
+  | { readonly kind: 'PART'; readonly firstTurnId: string; readonly lastTurnId: string; readonly callId?: string };
+
+export type ReplayOpenRefusal = 'NOT_AVAILABLE_NOW' | 'UNAVAILABLE' | 'RECORDING_UNAVAILABLE' | 'CHANGED' | 'SOURCE_CHANGED' | 'COMMAND_CONFLICT';
+
+export interface ReplayOpenAnswer {
   readonly replayId: string;
-  readonly lifecycle: ReplayLifecycleView;
-  readonly draftRevision: number;
+  /** The finalized version to watch. */
+  readonly versionId: string;
+  /** The server's count of the messages the Replay holds (never the client's). */
+  readonly momentCount: number;
   readonly coverage: ReplayCoverageView;
-  /** The number of committed units the draft binds (the server's count; never the client's message count). */
-  readonly selectedMomentCount: number;
 }
 
-export type ReplayCommandResult =
-  | { readonly kind: 'ANSWERED'; readonly answer: ReplayDraftAnswer }
-  | { readonly kind: 'REFUSED_BY_SERVER'; readonly refusal: ReplayDraftRefusal }
-  /** Refused before admission (`4xx`), or never issued (the credential seam refused it). Nothing was written. */
+export type ReplayOpenResult =
+  | { readonly kind: 'OPENED'; readonly answer: ReplayOpenAnswer }
+  | { readonly kind: 'REFUSED_BY_SERVER'; readonly refusal: ReplayOpenRefusal }
   | { readonly kind: 'NOT_ADMITTED' }
-  /** The command MAY have committed, and this response cannot say. See the module comment. */
   | { readonly kind: 'OUTCOME_UNKNOWN' };
-
-export interface ReplayRange {
-  readonly firstTc: number;
-  readonly lastTc: number;
-}
 
 export type TemporalHeadResult = { readonly kind: 'READ'; readonly liveHead: number | null } | { readonly kind: 'UNAVAILABLE' };
 export type CommittedEventsResult =
@@ -119,8 +121,7 @@ const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2
 const INT4_MAX = 2147483647;
 const LIFECYCLES: readonly ReplayLifecycleView[] = ['DRAFT', 'PREVIEW_READY', 'FINALIZED'];
 const COVERAGE: readonly ReplayCoverageView[] = ['FULL_SOURCE', 'SELECTED_EXCERPT', 'HIGHLIGHT_SELECTION'];
-const REFUSALS: readonly ReplayDraftRefusal[] = ['NOT_AVAILABLE_NOW', 'UNAVAILABLE', 'NOT_WHOLE_MESSAGES', 'CHANGED', 'SOURCE_CHANGED',
-  'SELECTION_NOT_SUPPORTED', 'LIFECYCLE_NOT_ELIGIBLE', 'COMMAND_CONFLICT'];
+const OPEN_REFUSALS: readonly ReplayOpenRefusal[] = ['NOT_AVAILABLE_NOW', 'UNAVAILABLE', 'RECORDING_UNAVAILABLE', 'CHANGED', 'SOURCE_CHANGED', 'COMMAND_CONFLICT'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const hasExactly = (value: Record<string, unknown>, keys: readonly string[]): boolean => {
@@ -148,8 +149,11 @@ export function decodeReplayRead(value: unknown, replayId: string): ReplayReadRe
   const { draft } = value;
   if (!isUuid(value.replayId) || value.replayId.toLowerCase() !== replayId.toLowerCase() || !isOneOf(value.lifecycle, LIFECYCLES) || !isInstant(value.createdAt)) return { kind: 'UNAVAILABLE' };
   if (!isRecord(draft) || !hasExactly(draft, ['revision', 'coverageClass', 'selectedMomentCount', 'firstTc', 'lastTc', 'sourceState', 'updatedAt'])) return { kind: 'UNAVAILABLE' };
-  if (!isPosition(draft.revision) || !isOneOf(draft.coverageClass, COVERAGE) || !isPosition(draft.selectedMomentCount) || !isPosition(draft.firstTc)
-      || !isPosition(draft.lastTc) || draft.lastTc < draft.firstTc || (draft.sourceState !== 'CURRENT' && draft.sourceState !== 'STALE') || !isInstant(draft.updatedAt)) {
+  // RE-ANCHORED by REPLAY-RECOVERY-01 (0209; the Product Owner's D-04, 2026-12-01): a Replay is of messages, so its range is
+  // two ordered Session Positions, or none at all (both null) when no message it holds has one yet.
+  const ranged = (draft.firstTc === null && draft.lastTc === null) || (isPosition(draft.firstTc) && isPosition(draft.lastTc) && draft.lastTc >= draft.firstTc);
+  if (!isPosition(draft.revision) || !isOneOf(draft.coverageClass, COVERAGE) || !isPosition(draft.selectedMomentCount) || !ranged
+      || (draft.sourceState !== 'CURRENT' && draft.sourceState !== 'STALE') || !isInstant(draft.updatedAt)) {
     return { kind: 'UNAVAILABLE' };
   }
   const version = value.currentVersion;
@@ -162,22 +166,20 @@ export function decodeReplayRead(value: unknown, replayId: string): ReplayReadRe
   return {
     kind: 'FOUND',
     replay: Object.freeze({ replayId: value.replayId.toLowerCase(), lifecycle: value.lifecycle, revision: draft.revision, coverage: draft.coverageClass,
-      firstTc: draft.firstTc, lastTc: draft.lastTc, sourceState: draft.sourceState,
+      firstTc: draft.firstTc as number | null, lastTc: draft.lastTc as number | null, sourceState: draft.sourceState,
       currentVersion }),
   };
 }
 
-/** A draft command's 200 body: the success shape, or exactly one bounded word. Anything else is `null`. */
-export function decodeDraftCommand(value: unknown, success: 'CREATED' | 'REVISED'): ReplayCommandResult | null {
+/** REPLAY-RECOVERY-01: the open act's 200 body - OPENED with its version, or exactly one bounded word. Anything else is `null`. */
+export function decodeOpenCommand(value: unknown): ReplayOpenResult | null {
   if (!isRecord(value)) return null;
-  if (hasExactly(value, ['outcome'])) return isOneOf(value.outcome, REFUSALS) ? { kind: 'REFUSED_BY_SERVER', refusal: value.outcome } : null;
-  if (!hasExactly(value, ['outcome', 'replayId', 'lifecycle', 'draftRevision', 'coverageClass', 'selectedMomentCount']) || value.outcome !== success) return null;
-  if (!isUuid(value.replayId) || !isOneOf(value.lifecycle, LIFECYCLES) || !isPosition(value.draftRevision) || !isOneOf(value.coverageClass, COVERAGE)
-      || !isPosition(value.selectedMomentCount)) return null;
+  if (hasExactly(value, ['outcome'])) return isOneOf(value.outcome, OPEN_REFUSALS) ? { kind: 'REFUSED_BY_SERVER', refusal: value.outcome } : null;
+  if (!hasExactly(value, ['outcome', 'replayId', 'versionId', 'momentCount', 'coverageClass']) || value.outcome !== 'OPENED') return null;
+  if (!isUuid(value.replayId) || !isUuid(value.versionId) || !isPosition(value.momentCount) || !isOneOf(value.coverageClass, COVERAGE)) return null;
   return {
-    kind: 'ANSWERED',
-    answer: Object.freeze({ outcome: success, replayId: value.replayId.toLowerCase(), lifecycle: value.lifecycle, draftRevision: value.draftRevision,
-      coverage: value.coverageClass, selectedMomentCount: value.selectedMomentCount }),
+    kind: 'OPENED',
+    answer: Object.freeze({ replayId: value.replayId.toLowerCase(), versionId: value.versionId.toLowerCase(), momentCount: value.momentCount, coverage: value.coverageClass }),
   };
 }
 
@@ -206,14 +208,19 @@ export class ReplayApiClient {
     return answer === null ? { kind: 'UNAVAILABLE' } : decodeReplayRead(answer, replayId);
   }
 
-  /** Issued exactly once per call. Re-issuing the SAME command under the SAME id is the caller's decision. */
-  createDraft(commandId: string, sessionId: string, range: ReplayRange): Promise<ReplayCommandResult> {
-    return this.command('/replay/drafts', { commandId, sessionId, firstTc: range.firstTc, lastTc: range.lastTc }, 'CREATED');
-  }
-
-  reviseDraft(commandId: string, replayId: string, expectedDraftRevision: number, range: ReplayRange): Promise<ReplayCommandResult> {
-    return this.command(`/replay/${encodeURIComponent(replayId)}/revisions`,
-      { commandId, expectedDraftRevision, firstTc: range.firstTc, lastTc: range.lastTc }, 'REVISED');
+  /**
+   * REPLAY-RECOVERY-01: the one open act. Issued exactly once per call; re-issuing the SAME command under the SAME id is
+   * the caller's decision, and the server answers it from its committed history. Only the ids a target names are sent.
+   */
+  async open(commandId: string, sessionId: string, target: ReplayOpenTarget): Promise<ReplayOpenResult> {
+    const named = target.kind === 'WHOLE' ? {}
+      : target.kind === 'CALL' ? { callId: target.callId }
+        : { ...(target.callId === undefined ? {} : { callId: target.callId }), firstTurnId: target.firstTurnId, lastTurnId: target.lastTurnId };
+    const exchange = await this.exchange('POST', '/replay/open', { commandId, sessionId, ...named });
+    if (exchange.kind === 'NOT_ISSUED') return { kind: 'NOT_ADMITTED' };
+    if (exchange.kind === 'NETWORK' || exchange.status >= 500) return { kind: 'OUTCOME_UNKNOWN' };
+    if (exchange.status >= 400) return { kind: 'NOT_ADMITTED' };
+    return decodeOpenCommand(exchange.body) ?? { kind: 'OUTCOME_UNKNOWN' };
   }
 
   /** The conversation's Live Head (the frozen T-03A2 snapshot), or UNAVAILABLE. */
@@ -239,14 +246,6 @@ export class ReplayApiClient {
   private async read(path: string): Promise<unknown> {
     const exchange = await this.exchange('GET', path);
     return exchange.kind === 'BODY' && exchange.status >= 200 && exchange.status < 300 ? exchange.body : null;
-  }
-
-  private async command(path: string, payload: Record<string, unknown>, success: 'CREATED' | 'REVISED'): Promise<ReplayCommandResult> {
-    const exchange = await this.exchange('POST', path, payload);
-    if (exchange.kind === 'NOT_ISSUED') return { kind: 'NOT_ADMITTED' };
-    if (exchange.kind === 'NETWORK' || exchange.status >= 500) return { kind: 'OUTCOME_UNKNOWN' };
-    if (exchange.status >= 400) return { kind: 'NOT_ADMITTED' };
-    return decodeDraftCommand(exchange.body, success) ?? { kind: 'OUTCOME_UNKNOWN' };
   }
 
   private async exchange(method: 'GET' | 'POST', path: string, payload?: unknown): Promise<Exchange> {

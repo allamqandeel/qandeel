@@ -7,56 +7,53 @@
  * are, so cancelling a selection returns to the live conversation unchanged. It touches no Analysis, map, graphic or
  * motion state.
  *
+ * ## REPLAY-RECOVERY-01 (the Product Owner's D-01 … D-10, 2026-12-01): one act, straight to watching
+ *
+ * A Replay is the conversation's own messages, opened by the reader and watched at once. There is no draft to save, no
+ * preview to prepare and no private copy to finalize first, and nothing waits for the analysis: the whole conversation,
+ * one finished call, or a part of either (one message when both ends are the same) is opened by ONE command,
+ * `POST /replay/open`, whose answer is the finalized version to watch. Its three outcomes are the only ones the reader
+ * sees: it opened (the player is handed the version), it is not available (said plainly), or it did not work (said
+ * plainly, with Try again).
+ *
  * ## The entry is a hint; the command is the permission
  *
  *   - `GET /replay/capability` is read as a HINT. While it is closed (or unreadable), no entry and no reserved slot
  *     exist, so the Conversation looks exactly as it did before S7-02. The Personal Replay gate ships closed.
- *   - With the hint open, the slot is reserved, and the entry is drawn once the conversation holds committed material
- *     (the Live Head the server reports is not null). A brand-new conversation advertises nothing (G1.1-R3 §B7).
+ *   - With the hint open, the slot is reserved, and the entry is drawn as soon as the conversation shows a message - its
+ *     newest one included, whatever the analysis has reached (D-02 / D-03). A brand-new conversation advertises nothing.
  *   - Every command re-binds the gate on the server. `NOT_AVAILABLE_NOW` is answered as such, and the hint is read again.
  *
  * ## The send rules it enforces
  *
- *   - A range is sent only when `replay-anchors.ts` PROVES it from the committed-unit events. A selection that cannot be
- *     proven is shown as such and cannot be saved.
- *   - ONE command id per attempt, minted when the reader presses Save and kept with the exact range it names. An answer
- *     that cannot be read is UNCONFIRMED: "Try again" re-issues the SAME command, which the server answers from its
- *     committed history, so a retry can never create a second draft. While an attempt is unresolved no new attempt is
- *     offered, even after the selection was left: re-entering resumes the same command.
- *   - A revision names the draft revision it was composed against (`expectedDraftRevision`).
+ *   - A part is named by its first and last MESSAGE (their turn ids), never by a position: the server reads the
+ *     conversation as the reader saw it and opens EXACTLY the messages between the two ends - never extended and never
+ *     shortened; a human message chosen alone, or at the end of a part, is opened without QANDEEL's answer to it (the
+ *     Product Owner's architectural clarification, 2026-12-01, principle 5: exact user selection). The marks and the
+ *     count here show exactly that.
+ *   - ONE command id per attempt, minted when the reader opens, and kept with the exact request it names. An answer that
+ *     cannot be read is never success and never failure: "Try again" re-issues the SAME command, which the server answers
+ *     from its committed history, so a retry can never open a second Replay. A command the server refused because the
+ *     conversation moved (CHANGED / SOURCE_CHANGED) or because its id was taken is tried again under a new id.
  *   - The identity is the token's: no user, owner, source class or unit id is ever sent.
  */
 import type {
   CommittedEventsResult,
   ConversationExchangeView,
   ReplayCapabilityResult,
-  ReplayCommandResult,
   ReplayCoverageView,
-  ReplayDraftRefusal,
-  ReplayDraftView,
-  ReplayListResult,
-  ReplayRange,
-  ReplayReadResult,
+  ReplayOpenResult,
+  ReplayOpenTarget,
   TemporalHeadResult,
 } from '../runtime-entry';
 import { MAX_TEMPORAL_EVENT_PAGE as REPLAY_EVENTS_PAGE } from '../temporal';
-import {
-  displayedMessageAt,
-  displayedMessageIds,
-  partRange,
-  proveAnchors,
-  wholeRange,
-  type AnchorProof,
-  type ProvenRange,
-} from './replay-anchors';
+import { displayedMessageIds, proveAnchors, type AnchorProof } from './replay-anchors';
 
 /** The transport this owner needs. Production passes the S7-02 `ReplayApiClient`. */
 export interface ReplayEntryTransport {
   capability(): Promise<ReplayCapabilityResult>;
-  conversationReplays(sessionId: string): Promise<ReplayListResult>;
-  replay(replayId: string): Promise<ReplayReadResult>;
-  createDraft(commandId: string, sessionId: string, range: ReplayRange): Promise<ReplayCommandResult>;
-  reviseDraft(commandId: string, replayId: string, expectedDraftRevision: number, range: ReplayRange): Promise<ReplayCommandResult>;
+  /** REPLAY-RECOVERY-01: the one open act. */
+  open(commandId: string, sessionId: string, target: ReplayOpenTarget): Promise<ReplayOpenResult>;
   liveHead(sessionId: string): Promise<TemporalHeadResult>;
   committedEvents(sessionId: string, afterSp?: number): Promise<CommittedEventsResult>;
 }
@@ -70,92 +67,109 @@ export interface ReplayConversationSource {
 /**
  * UNKNOWN  — not read yet: nothing is drawn.
  * HIDDEN   — the capability hint is closed or unreadable: no entry and no slot.
- * RESERVED — the hint is open, nothing is committed yet: the slot is held, the entry is not drawn.
+ * RESERVED — the hint is open, the conversation shows no message yet: the slot is held, the entry is not drawn.
  * AVAILABLE — the entry is drawn.
  */
 export type ReplayEntryStatus = 'UNKNOWN' | 'HIDDEN' | 'RESERVED' | 'AVAILABLE';
-export type ReplayScope = 'WHOLE' | 'PART';
-export type ReplayTarget =
-  | { readonly kind: 'CREATE' }
-  | { readonly kind: 'REVISE'; readonly replayId: string; readonly expectedDraftRevision: number };
+/** What an open act names: the whole conversation, one finished call, or a part (one message, or more). */
+export type ReplayScope = 'WHOLE' | 'PART' | 'CALL';
+/** Where the reader opened it from: the player's way back names it. */
+export type ReplayOpenOrigin = 'CONVERSATION' | 'ANALYSIS';
 
 /**
- * NOT_PROVABLE — the two ends chosen do not make one provable range;
- * CHANGED      — the server answered CHANGED / SOURCE_CHANGED: choose again;
- * FAILED       — the proof could not be read;
- * SAVE_FAILED  — S8B-07 CP2-A.1 (RS-04): the save was not admitted, or refused for another reason: nothing was saved, and
- *                Try again (RS-05) saves the same selection under a new command;
- * UNCONFIRMED  — the command's answer could not be read: Try again re-issues the same command.
+ * The open act's outcomes other than OPENED, as the reader is told them:
+ *
+ * NOT_AVAILABLE — the gate refused, nothing the reader may replay is there, or an original voice in it can no longer be
+ *                 played (never replaced by synthesis or a transcript): said plainly, with no retry;
+ * FAILED        — it did not work: refused before admission, the conversation moved while it opened, or its answer
+ *                 could not be read. Try again re-issues the same command where the server may hold it, else a new one.
  */
-export type ReplaySelectionProblem = 'NOT_PROVABLE' | 'CHANGED' | 'FAILED' | 'SAVE_FAILED' | 'UNCONFIRMED';
+export type ReplaySelectionProblem = 'NOT_AVAILABLE' | 'FAILED';
 
 export interface ReplayCommandAttempt {
   readonly id: string;
   readonly scope: ReplayScope;
-  readonly target: ReplayTarget;
-  readonly range: ProvenRange;
-  readonly firstId: string | null;
-  readonly lastId: string | null;
-  readonly phase: 'SAVING' | 'UNCONFIRMED';
+  readonly origin: ReplayOpenOrigin;
+  readonly target: ReplayOpenTarget;
+  /** OPENING while in flight; FAILED when it did not work (Try again is offered). */
+  readonly phase: 'OPENING' | 'FAILED';
+  /** FAILED only: whether Try again re-issues THIS command id (the server may hold it) or a new one. */
+  readonly retrySame: boolean;
 }
 
+/** The part being chosen: its two ends, as message ids — never list positions — so new messages move nothing. */
 export interface ReplaySelectionState {
-  readonly scope: ReplayScope;
-  readonly target: ReplayTarget;
-  /** The proof the selection is drawn and resolved against. */
+  readonly scope: 'PART';
+  /**
+   * The committed-unit proof, read only to word a voice message of several units (RA-13 / RA-16). It never decides
+   * what may be opened: a part is opened by its messages, proven or not.
+   */
   readonly proof: 'LOADING' | 'UNAVAILABLE' | AnchorProof;
-  /** The two ends, as message ids — never list positions — so loading older turns or a new reply moves nothing. */
   readonly firstId: string | null;
   readonly lastId: string | null;
-  /** The provable range, when there is one. */
-  readonly range: ProvenRange | null;
+  /** The part as it will open: its ends in the conversation's order, and the messages it holds. */
+  readonly range: ReplayPartView | null;
   readonly problem: ReplaySelectionProblem | null;
   readonly command: ReplayCommandAttempt | null;
 }
 
-/**
- * The S7-03 handoff: a saved draft, by identity, revision and the proven selection. Never a reference to a screen
- * element. The player reads the Replay by its id; the draft revision is what a preview must name.
- */
-export interface ReplayDraftHandoff {
-  readonly sessionId: string;
-  readonly replayId: string;
-  readonly draftRevision: number;
-  readonly coverage: ReplayCoverageView;
-  /** The server's count of bound committed units. */
-  readonly selectedMomentCount: number;
-  readonly firstTc: number;
-  readonly lastTc: number;
-  /** At save time the range reached the open Live Head: a preview answers MOMENT_NOT_SEALED until it is sealed. */
-  readonly reachesOpenHead: boolean;
+export interface ReplayPartView {
+  readonly firstId: string;
+  readonly lastId: string;
+  /** The displayed messages the part holds: exactly those between its two ends, never extended and never shortened. */
+  readonly messageIds: readonly string[];
+  readonly messageCount: number;
 }
 
-export type ReplayNotice = 'SAVED_WHOLE' | 'SAVED_PART' | 'NOT_AVAILABLE';
+/** REPLAY-RECOVERY-01: the player's handoff — the finalized version to watch, by identity. Never a screen element. */
+export interface ReplayOpenHandoff {
+  readonly sessionId: string;
+  readonly replayId: string;
+  readonly versionId: string;
+  readonly coverage: ReplayCoverageView;
+  /** The server's count of the messages it holds. */
+  readonly momentCount: number;
+  readonly origin: ReplayOpenOrigin;
+}
+
+// REPLAY-RECOVERY-01 (0209 section 7b; the Product Owner's architectural clarification, 2026-12-01): the S7-03 / S7-04
+// draft handoff is RETIRED with the draft flow it carried; a Replay made before is opened by its id alone.
+
+/** The one line for an act of the whole conversation or a call: OPENING (busy, no words), NOT_AVAILABLE, FAILED. */
+export type ReplayNotice = 'OPENING' | 'NOT_AVAILABLE' | 'FAILED';
 
 export interface ReplayEntryState {
   readonly status: ReplayEntryStatus;
-  /** The ASIDE, while open: its third choice is the conversation's own saved draft, once it is read. */
-  readonly menu: { readonly savedDraft: 'LOADING' | ReplayDraftView | null } | null;
+  /** The ASIDE, while open: the whole conversation, or a part of it. */
+  readonly menu: { readonly open: true } | null;
   readonly selection: ReplaySelectionState | null;
+  /** The act of the whole conversation or a call, in flight or failed (a part's is its selection's). */
+  readonly command: ReplayCommandAttempt | null;
   readonly notice: ReplayNotice | null;
-  /** The last draft saved here (the S7-03 handoff). */
-  readonly saved: ReplayDraftHandoff | null;
+  /** The last Replay opened here, handed to the player. */
+  readonly opened: ReplayOpenHandoff | null;
 }
 
 export interface ReplayEntryController {
   getState(): ReplayEntryState;
   subscribe(listener: () => void): () => void;
-  /** Read the hint and the Live Head once. Idempotent. */
+  /** Read the hint once. Idempotent. */
   ensure(): void;
   openMenu(): void;
   closeMenu(): void;
-  choose(choice: 'WHOLE' | 'PART' | 'SAVED_DRAFT'): void;
+  /** WHOLE opens the whole conversation at once; PART starts choosing a part. */
+  choose(choice: 'WHOLE' | 'PART'): void;
+  /** The whole conversation, from elsewhere (the Analysis's own entry). */
+  openWhole(origin: ReplayOpenOrigin): void;
+  /** One finished call, entire. */
+  openCall(callId: string): void;
   /** PART only: the first tap names one message; the second makes the range; a third starts again. */
   toggle(messageId: string): void;
-  save(): void;
-  /** Re-issue the unconfirmed command: the same id, the same request. */
+  /** PART only: open the part chosen (one message, or more). */
+  confirm(): void;
+  /** Try again after FAILED: the same command where the server may hold it, else a new one. */
   retry(): void;
-  /** Leave the selection. An unresolved command is kept, and re-entering resumes it. */
+  /** Leave the selection. An act in flight is kept, and its answer still lands. */
   cancel(): void;
   dismissNotice(): void;
   retire(): void;
@@ -168,12 +182,12 @@ export interface ReplayEntryControllerOptions {
   readonly isCurrent: () => boolean;
   /** Mints a command id. Injectable so a test can name ids; production uses the default. */
   readonly newCommandId?: () => string;
+  /** The player's opening: called once for each Replay opened here. */
+  readonly onOpened?: (handoff: ReplayOpenHandoff) => void;
 }
 
 /** At most this many event pages are read for one proof (256 events each). Beyond it the proof is not attempted. */
 export const MAX_PROOF_PAGES = 64;
-/** A Live Head that moves while the proof is read is caught up at most this many times. */
-const MAX_HEAD_CATCH_UPS = 3;
 
 /** A UUID v4 command id. An idempotency key, not a secret; it carries no reader data. */
 export function mintReplayCommandId(): string {
@@ -187,270 +201,190 @@ export function mintReplayCommandId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-const completedReplies = (exchanges: readonly ConversationExchangeView[]) => exchanges.filter((e) => e.reply !== null).length;
+const lower = (id: string) => id.toLowerCase();
+
+/**
+ * The part two ends make, as the server will open it: EXACTLY the displayed messages between them, in the conversation's
+ * order (the ends in either order) - never extended to QANDEEL's answer and never shortened (REPLAY-RECOVERY-01; the
+ * Product Owner's architectural clarification, 2026-12-01, principle 5). Pure.
+ */
+export function partOf(exchanges: readonly ConversationExchangeView[], firstId: string, lastId: string): ReplayPartView | null {
+  const displayed = displayedMessageIds(exchanges);
+  const a = displayed.indexOf(lower(firstId));
+  const b = displayed.indexOf(lower(lastId));
+  if (a < 0 || b < 0) return null;
+  const from = Math.min(a, b);
+  const to = Math.max(a, b);
+  const messageIds = displayed.slice(from, to + 1);
+  return Object.freeze({ firstId: displayed[from]!, lastId: displayed[to]!, messageIds: Object.freeze(messageIds), messageCount: messageIds.length });
+}
+
+type ReplayEventPage = Extract<CommittedEventsResult, { kind: 'READ' }>['events'];
 
 export function createReplayEntryController(options: ReplayEntryControllerOptions): ReplayEntryController {
   const { sessionId, transport, conversation, isCurrent } = options;
   const newId = options.newCommandId ?? mintReplayCommandId;
 
-  let state: ReplayEntryState = Object.freeze({ status: 'UNKNOWN', menu: null, selection: null, notice: null, saved: null });
+  let state: ReplayEntryState = Object.freeze({ status: 'UNKNOWN', menu: null, selection: null, command: null, notice: null, opened: null });
   const listeners = new Set<() => void>();
   let retired = false;
   let ensured = false;
   let hintOpen = false;
-  let headRead: Promise<void> | null = null;
-  /** The command that is still unresolved, kept across leaving the selection. */
-  let unresolved: ReplayCommandAttempt | null = null;
-  let seenReplies = completedReplies(conversation.getState().exchanges);
   /** Bumped whenever a selection is entered or left, so a late proof never lands in another selection. */
   let selectionGeneration = 0;
 
   const live = () => !retired && isCurrent();
-  const displayed = () => displayedMessageIds(conversation.getState().exchanges);
+  const exchanges = () => conversation.getState().exchanges;
+  /** The newest message displayed. The conversation moves on when it changes; an older page loading does not move it. */
+  const newestMessage = (): string | null => displayedMessageIds(exchanges()).at(-1) ?? null;
+  let seenNewest = newestMessage();
 
   function update(patch: Partial<ReplayEntryState>): void {
     state = Object.freeze({ ...state, ...patch });
     for (const listener of Array.from(listeners)) listener();
   }
 
-  /** Re-derive the range from the ends, the proof and what is displayed now. Never moves an end. */
-  function resolved(selection: Omit<ReplaySelectionState, 'range'> & { readonly range?: ProvenRange | null }): ReplaySelectionState {
-    const { proof } = selection;
-    let range: ProvenRange | null = null;
-    let problem = selection.problem;
-    if (typeof proof === 'object') {
-      if (selection.scope === 'WHOLE') range = wholeRange(proof);
-      else if (selection.firstId !== null && selection.lastId !== null) {
-        range = partRange(proof, displayed(), selection.firstId, selection.lastId);
-        if (range === null && problem === null) problem = 'NOT_PROVABLE';
-        if (range !== null && problem === 'NOT_PROVABLE') problem = null;
-      }
-    }
-    return Object.freeze({ ...selection, range, problem });
+  /** Re-derive the part from its ends and what is displayed now. Never moves an end. */
+  function resolved(selection: Omit<ReplaySelectionState, 'range'> & { readonly range?: ReplayPartView | null }): ReplaySelectionState {
+    const range = selection.firstId !== null && selection.lastId !== null ? partOf(exchanges(), selection.firstId, selection.lastId) : null;
+    return Object.freeze({ ...selection, range });
   }
 
   function setSelection(selection: ReplaySelectionState | null): void {
     update({ selection });
   }
 
-  // -------------------------------------------------------------------------------- the hint and the head
-  function readHead(): Promise<void> {
-    if (headRead !== null) return headRead;
-    headRead = transport.liveHead(sessionId).then((head) => {
-      headRead = null;
-      if (!live() || !hintOpen) return;
-      if (head.kind === 'READ') update({ status: head.liveHead === null ? 'RESERVED' : 'AVAILABLE' });
-      // An unreadable head changes nothing: what is drawn stays true until the next committed reply asks again.
-      else if (state.status === 'UNKNOWN') update({ status: 'RESERVED' });
-    });
-    return headRead;
+  // ------------------------------------------------------------------------------------------------ the hint
+  /** The entry is drawn once the conversation shows a message; nothing about its analysis is waited for. */
+  function availability(): ReplayEntryStatus {
+    return exchanges().length > 0 ? 'AVAILABLE' : 'RESERVED';
   }
 
   function readHint(): Promise<void> {
-    return transport.capability().then(async (hint) => {
+    return transport.capability().then((hint) => {
       if (!live()) return;
       hintOpen = hint.kind === 'READ' && hint.creationAvailable;
       if (!hintOpen) {
         update({ status: 'HIDDEN', menu: null });
         return;
       }
-      await readHead();
+      if (state.status !== availability()) update({ status: availability() });
     });
   }
 
   const unsubscribe = conversation.subscribe(() => {
     if (!live()) return;
-    const replies = completedReplies(conversation.getState().exchanges);
-    const grew = replies !== seenReplies;
-    seenReplies = replies;
-    if (grew && hintOpen && state.status !== 'AVAILABLE') void readHead();
-    // The unavailable line belongs to the moment it answered; the conversation moving on takes it away. S8B-07 CP2-A.1
-    // (O-3): a SAVED line stays, with its way to the Replay, until the reader opens the entry again or starts another
-    // selection; a reply arriving after the save never takes it away.
-    if (grew && state.notice === 'NOT_AVAILABLE') update({ notice: null });
+    if (hintOpen && state.status !== availability()) update({ status: availability() });
+    // The unavailable line belongs to the moment it answered; the conversation moving on - any new message, sent or
+    // answered - takes it away. An older page loading is not the conversation moving on.
+    const newest = newestMessage();
+    const movedOn = newest !== seenNewest;
+    seenNewest = newest;
+    if (movedOn && state.notice === 'NOT_AVAILABLE') update({ notice: null });
     const selection = state.selection;
-    if (selection === null) return;
-    // A new committed reply extends the proof; an older page only re-draws. Neither moves an end of the selection.
-    if (grew && typeof selection.proof === 'object') void extendProof(selection.proof);
-    else setSelection(resolved(selection));
+    if (selection !== null) setSelection(resolved(selection));
   });
 
-  // -------------------------------------------------------------------------------------------- the proof
-  async function readEvents(after: number | undefined, held: readonly ReplayEventPage[] = []): Promise<ReplayEventPage[] | null> {
-    const pages = [...held];
-    let cursor = after;
+  // ------------------------------------------------- the words of a voice message of several units (RA-13 / RA-16)
+  async function readEvents(): Promise<ReplayEventPage[] | null> {
+    const pages: ReplayEventPage[] = [];
+    let cursor: number | undefined;
     for (let page = 0; page < MAX_PROOF_PAGES; page += 1) {
       const read = await transport.committedEvents(sessionId, cursor);
       if (read.kind !== 'READ') return null;
       pages.push(read.events);
       if (read.events.length < REPLAY_EVENTS_PAGE) return pages;
-      cursor = read.events[read.events.length - 1].lastSp;
-    }
-    return null;
-  }
-
-  /** Read every committed-unit event and the Live Head, then prove them together. */
-  async function loadProof(events: readonly ReplayEventPage[] = [], after?: number): Promise<AnchorProof | null> {
-    let pages = await readEvents(after, events);
-    for (let attempt = 0; pages !== null && attempt < MAX_HEAD_CATCH_UPS; attempt += 1) {
-      const head = await transport.liveHead(sessionId);
-      if (head.kind !== 'READ') return null;
-      const flat = pages.flat();
-      const end = flat.length === 0 ? null : flat[flat.length - 1].lastSp;
-      if (head.liveHead !== null && end !== null && head.liveHead > end) {
-        // A message was committed between the events and the head: catch up after the last event, then ask again.
-        pages = await readEvents(end, pages);
-        continue;
-      }
-      const proven = proveAnchors(sessionId, flat, head.liveHead);
-      return proven.ok ? proven.proof : null;
+      cursor = read.events[read.events.length - 1]!.lastSp;
     }
     return null;
   }
 
   function startProof(generation: number): void {
-    void loadProof().then((proof) => {
+    void (async () => {
+      const pages = await readEvents();
+      const head = pages === null ? null : await transport.liveHead(sessionId);
+      const proven = pages === null || head === null || head.kind !== 'READ' ? null : proveAnchors(sessionId, pages.flat(), head.liveHead);
       const selection = state.selection;
       if (!live() || selection === null || generation !== selectionGeneration) return;
-      if (proof === null) {
-        setSelection(resolved({ ...selection, proof: 'UNAVAILABLE', problem: selection.problem ?? 'FAILED' }));
-        return;
-      }
-      let { firstId, lastId } = selection;
-      // Re-entry into the saved draft: its ends are marked when both are on screen; otherwise the reader chooses anew.
-      if (selection.target.kind === 'REVISE' && firstId === null && pendingDraftRange !== null) {
-        const shown = displayed();
-        const a = displayedMessageAt(proof, shown, 'first', pendingDraftRange.firstTc);
-        const b = displayedMessageAt(proof, shown, 'last', pendingDraftRange.lastTc);
-        if (a !== null && b !== null) [firstId, lastId] = [a, b];
-        pendingDraftRange = null;
-      }
-      setSelection(resolved({ ...selection, proof, firstId, lastId, problem: selection.problem === 'FAILED' ? null : selection.problem }));
-    });
+      setSelection(Object.freeze({ ...selection, proof: proven !== null && proven.ok ? proven.proof : 'UNAVAILABLE' }));
+    })();
   }
 
-  async function extendProof(held: AnchorProof): Promise<void> {
-    const generation = selectionGeneration;
-    const proof = await loadProof([held.events], held.liveHead);
-    const selection = state.selection;
-    if (!live() || selection === null || generation !== selectionGeneration) return;
-    // An extension that does not keep every earlier block exactly as it was is no proof: fail closed.
-    const kept = proof !== null && [...held.blocks].every(([turn, block]) => {
-      const now = proof.blocks.get(turn);
-      return now !== undefined && now.firstSp === block.firstSp && (now.lastSp === block.lastSp || turn === held.order[held.order.length - 1]);
-    });
-    setSelection(resolved({ ...selection, proof: kept ? proof! : 'UNAVAILABLE', problem: kept ? selection.problem : 'FAILED' }));
-  }
-
-  /** The saved draft's range while its re-entry proof is read. */
-  let pendingDraftRange: ReplayRange | null = null;
-
-  function enter(scope: ReplayScope, target: ReplayTarget, ends: { firstId: string | null; lastId: string | null } = { firstId: null, lastId: null }): void {
+  function enterPart(): void {
     selectionGeneration += 1;
-    setSelection(Object.freeze({ scope, target, proof: 'LOADING', firstId: ends.firstId, lastId: ends.lastId, range: null, problem: null, command: null }));
-    update({ menu: null, notice: null });
+    setSelection(resolved({ scope: 'PART', proof: 'LOADING', firstId: null, lastId: null, problem: null, command: null }));
+    update({ menu: null, notice: null, command: null });
     startProof(selectionGeneration);
   }
 
-  // --------------------------------------------------------------------------------------------- commands
+  // ---------------------------------------------------------------------------------------------- the act
   function issue(attempt: ReplayCommandAttempt): void {
-    const sending = Object.freeze({ ...attempt, phase: 'SAVING' as const });
-    unresolved = sending;
-    const selection = state.selection;
-    if (selection !== null) setSelection(Object.freeze({ ...selection, command: sending, problem: null }));
-    const range = { firstTc: attempt.range.firstTc, lastTc: attempt.range.lastTc };
-    const sent = attempt.target.kind === 'CREATE'
-      ? transport.createDraft(attempt.id, sessionId, range)
-      : transport.reviseDraft(attempt.id, attempt.target.replayId, attempt.target.expectedDraftRevision, range);
-    void sent.then((result) => settle(sending, result));
+    const sending = Object.freeze({ ...attempt, phase: 'OPENING' as const });
+    if (sending.scope === 'PART') {
+      const selection = state.selection;
+      if (selection !== null) setSelection(Object.freeze({ ...selection, command: sending, problem: null }));
+    } else {
+      update({ command: sending, notice: 'OPENING', menu: null });
+    }
+    void transport.open(sending.id, sessionId, sending.target).then(
+      (result) => settle(sending, result),
+      () => settle(sending, { kind: 'OUTCOME_UNKNOWN' }),
+    );
   }
 
-  function settle(attempt: ReplayCommandAttempt, result: ReplayCommandResult): void {
-    if (!live() || unresolved?.id !== attempt.id) return;
-    const selection = state.selection;
-    const mine = selection !== null && selection.command?.id === attempt.id;
+  /** The act this answer belongs to is still the one shown (a part's in its selection, the others' in the line). */
+  function current(attempt: ReplayCommandAttempt): boolean {
+    return attempt.scope === 'PART' ? state.selection?.command?.id === attempt.id : state.command?.id === attempt.id;
+  }
+
+  function failed(attempt: ReplayCommandAttempt, problem: ReplaySelectionProblem, retrySame: boolean): void {
+    const kept = problem === 'FAILED' ? Object.freeze({ ...attempt, phase: 'FAILED' as const, retrySame }) : null;
+    if (attempt.scope === 'PART') {
+      const selection = state.selection;
+      if (selection !== null) setSelection(resolved({ ...selection, command: kept, problem }));
+      return;
+    }
+    update({ command: kept, notice: problem });
+  }
+
+  function settle(attempt: ReplayCommandAttempt, result: ReplayOpenResult): void {
+    if (!live() || !current(attempt)) return;
     switch (result.kind) {
-      case 'ANSWERED': {
-        unresolved = null;
-        const { answer } = result;
-        const saved: ReplayDraftHandoff = Object.freeze({
-          sessionId, replayId: answer.replayId, draftRevision: answer.draftRevision, coverage: answer.coverage,
-          selectedMomentCount: answer.selectedMomentCount, firstTc: attempt.range.firstTc, lastTc: attempt.range.lastTc,
-          reachesOpenHead: attempt.range.reachesOpenHead,
+      case 'OPENED': {
+        const opened: ReplayOpenHandoff = Object.freeze({
+          sessionId, replayId: result.answer.replayId, versionId: result.answer.versionId, coverage: result.answer.coverage,
+          momentCount: result.answer.momentCount, origin: attempt.origin,
         });
-        // The words follow what the SERVER says was saved, never what was asked for.
-        update({ saved, notice: answer.coverage === 'FULL_SOURCE' ? 'SAVED_WHOLE' : 'SAVED_PART', ...(mine ? { selection: null } : {}) });
-        if (mine) selectionGeneration += 1;
+        if (attempt.scope === 'PART') selectionGeneration += 1;
+        update({ opened, command: null, notice: null, ...(attempt.scope === 'PART' ? { selection: null } : {}) });
+        options.onOpened?.(opened);
         return;
       }
       case 'REFUSED_BY_SERVER':
-        unresolved = null;
-        refused(result.refusal, attempt, mine);
+        if (result.refusal === 'NOT_AVAILABLE_NOW') {
+          failed(attempt, 'NOT_AVAILABLE', false);
+          void readHint();
+        } else if (result.refusal === 'UNAVAILABLE' || result.refusal === 'RECORDING_UNAVAILABLE') {
+          failed(attempt, 'NOT_AVAILABLE', false);
+        } else {
+          // CHANGED / SOURCE_CHANGED: the conversation moved while it opened; COMMAND_CONFLICT: the id was taken. Nothing
+          // was opened: Try again opens anew.
+          failed(attempt, 'FAILED', false);
+        }
         return;
       case 'NOT_ADMITTED':
-        unresolved = null;
-        if (mine) setSelection(resolved({ ...selection!, command: null, problem: 'SAVE_FAILED' }));
+        // Refused before anything was written: the same command may be sent again.
+        failed(attempt, 'FAILED', true);
         return;
-      case 'OUTCOME_UNKNOWN': {
-        const unconfirmed = Object.freeze({ ...attempt, phase: 'UNCONFIRMED' as const });
-        unresolved = unconfirmed;
-        if (mine) setSelection(Object.freeze({ ...selection!, command: unconfirmed, problem: 'UNCONFIRMED' }));
+      case 'OUTCOME_UNKNOWN':
+        // It may have opened: only the same command can tell, and the server answers it from its own history.
+        failed(attempt, 'FAILED', true);
         return;
-      }
     }
   }
 
-  function refused(refusal: ReplayDraftRefusal, attempt: ReplayCommandAttempt, mine: boolean): void {
-    if (refusal === 'NOT_AVAILABLE_NOW') {
-      if (mine) selectionGeneration += 1;
-      update({ notice: 'NOT_AVAILABLE', ...(mine ? { selection: null } : {}) });
-      void readHint();
-      return;
-    }
-    if (!mine) return;
-    const selection = state.selection!;
-    if (refusal === 'CHANGED' || refusal === 'SOURCE_CHANGED') {
-      // Something moved since the range was proven: prove again, and the reader chooses again. A revision re-reads
-      // the draft revision it must name.
-      selectionGeneration += 1;
-      const generation = selectionGeneration;
-      setSelection(Object.freeze({ ...selection, proof: 'LOADING', firstId: null, lastId: null, range: null, command: null, problem: 'CHANGED' }));
-      if (attempt.target.kind === 'REVISE') {
-        const replayId = attempt.target.replayId;
-        void transport.replay(replayId).then((read) => {
-          const now = state.selection;
-          if (!live() || now === null || generation !== selectionGeneration) return;
-          if (read.kind === 'FOUND' && read.replay.lifecycle === 'DRAFT') {
-            setSelection(Object.freeze({ ...now, target: { kind: 'REVISE' as const, replayId, expectedDraftRevision: read.replay.revision } }));
-            startProof(generation);
-          } else {
-            setSelection(resolved({ ...now, proof: 'UNAVAILABLE', problem: 'FAILED' }));
-          }
-        });
-      } else {
-        startProof(generation);
-      }
-      return;
-    }
-    // NOT_WHOLE_MESSAGES, UNAVAILABLE, SELECTION_NOT_SUPPORTED, LIFECYCLE_NOT_ELIGIBLE, COMMAND_CONFLICT: nothing was
-    // saved; the reader may try again or choose again, under a new command.
-    setSelection(resolved({ ...selection, command: null, problem: 'SAVE_FAILED' }));
-  }
-
-  // -------------------------------------------------------------------------------------------- the menu
-  function readSavedDraft(): void {
-    void transport.conversationReplays(sessionId).then(async (list) => {
-      if (!live() || state.menu === null) return;
-      const drafts = list.kind === 'READ' ? list.replays.filter((r) => r.lifecycle === 'DRAFT') : [];
-      const newest = drafts.reduce<(typeof drafts)[number] | null>((best, r) => (best === null || r.createdAt > best.createdAt ? r : best), null);
-      if (newest === null) {
-        update({ menu: { savedDraft: null } });
-        return;
-      }
-      const read = await transport.replay(newest.replayId);
-      if (!live() || state.menu === null) return;
-      update({ menu: { savedDraft: read.kind === 'FOUND' && read.replay.lifecycle === 'DRAFT' ? read.replay : null } });
-    });
+  function openNew(scope: ReplayScope, origin: ReplayOpenOrigin, target: ReplayOpenTarget): void {
+    issue({ id: newId(), scope, origin, target, phase: 'OPENING', retrySame: false });
   }
 
   return {
@@ -467,16 +401,8 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
       void readHint();
     },
     openMenu() {
-      if (!live() || state.status !== 'AVAILABLE' || state.selection !== null) return;
-      if (unresolved !== null) {
-        // An unresolved attempt is resumed, never replaced by a new one.
-        const attempt = unresolved;
-        enter(attempt.scope, attempt.target, { firstId: attempt.firstId, lastId: attempt.lastId });
-        setSelection(Object.freeze({ ...state.selection!, command: attempt, problem: attempt.phase === 'UNCONFIRMED' ? 'UNCONFIRMED' : null }));
-        return;
-      }
-      update({ menu: { savedDraft: 'LOADING' }, notice: null });
-      readSavedDraft();
+      if (!live() || state.status !== 'AVAILABLE' || state.selection !== null || state.command?.phase === 'OPENING') return;
+      update({ menu: { open: true }, notice: null, command: null });
       // The hint is read again on every opening; a closed gate takes the entry away.
       void readHint();
     },
@@ -486,45 +412,57 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
     },
     choose(choice) {
       if (!live() || state.menu === null) return;
-      if (choice === 'SAVED_DRAFT') {
-        const draft = state.menu.savedDraft;
-        if (draft === 'LOADING' || draft === null) return;
-        pendingDraftRange = { firstTc: draft.firstTc, lastTc: draft.lastTc };
-        enter('PART', { kind: 'REVISE', replayId: draft.replayId, expectedDraftRevision: draft.revision });
+      if (choice === 'PART') {
+        enterPart();
         return;
       }
-      pendingDraftRange = null;
-      enter(choice, { kind: 'CREATE' });
+      update({ menu: null });
+      openNew('WHOLE', 'CONVERSATION', { kind: 'WHOLE' });
+    },
+    openWhole(origin) {
+      if (!live() || state.status !== 'AVAILABLE' || state.command?.phase === 'OPENING') return;
+      selectionGeneration += 1;
+      update({ menu: null, selection: null });
+      openNew('WHOLE', origin, { kind: 'WHOLE' });
+    },
+    openCall(callId) {
+      if (!live() || !hintOpen || state.command?.phase === 'OPENING') return;
+      selectionGeneration += 1;
+      update({ menu: null, selection: null });
+      openNew('CALL', 'CONVERSATION', { kind: 'CALL', callId: lower(callId) });
     },
     toggle(messageId) {
       const selection = state.selection;
-      if (!live() || selection === null || selection.scope !== 'PART' || selection.command !== null || typeof selection.proof !== 'object') return;
-      const id = messageId.toLowerCase();
-      if (!selection.proof.blocks.has(id)) return;
+      if (!live() || selection === null || selection.command?.phase === 'OPENING') return;
+      const id = lower(messageId);
+      if (!displayedMessageIds(exchanges()).includes(id)) return;
       const { firstId, lastId } = selection;
       const next = firstId === null || firstId !== lastId ? { firstId: id, lastId: id } : { firstId, lastId: id };
-      setSelection(resolved({ ...selection, ...next, problem: null }));
+      setSelection(resolved({ ...selection, ...next, problem: null, command: null }));
     },
-    save() {
+    confirm() {
       const selection = state.selection;
-      if (!live() || selection === null || selection.command !== null || selection.range === null || unresolved !== null) return;
-      issue({ id: newId(), scope: selection.scope, target: selection.target, range: selection.range, firstId: selection.firstId,
-        lastId: selection.lastId, phase: 'SAVING' });
+      if (!live() || selection === null || selection.command?.phase === 'OPENING' || selection.range === null) return;
+      if (selection.firstId === null || selection.lastId === null) return;
+      // The reader's own two ends: the server orders them and opens exactly what lies between them.
+      openNew('PART', 'CONVERSATION', { kind: 'PART', firstTurnId: selection.firstId, lastTurnId: selection.lastId });
     },
     retry() {
-      const selection = state.selection;
-      if (!live() || selection === null || selection.command?.phase !== 'UNCONFIRMED') return;
-      issue(selection.command);
+      if (!live()) return;
+      const attempt = state.selection?.command ?? state.command;
+      if (attempt === null || attempt === undefined || attempt.phase !== 'FAILED') return;
+      if (attempt.retrySame) issue(attempt);
+      else openNew(attempt.scope, attempt.origin, attempt.target);
     },
     cancel() {
       const selection = state.selection;
-      if (!live() || selection === null || selection.command?.phase === 'SAVING') return;
+      if (!live() || selection === null || selection.command?.phase === 'OPENING') return;
       selectionGeneration += 1;
       update({ selection: null });
     },
     dismissNotice() {
-      if (!live() || state.notice === null) return;
-      update({ notice: null });
+      if (!live() || state.notice === null || state.notice === 'OPENING') return;
+      update({ notice: null, command: null });
     },
     retire() {
       if (retired) return;
@@ -534,5 +472,3 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
     },
   };
 }
-
-type ReplayEventPage = Extract<CommittedEventsResult, { kind: 'READ' }>['events'];

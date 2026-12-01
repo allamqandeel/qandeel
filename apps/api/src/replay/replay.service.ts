@@ -5,8 +5,8 @@ import { discloseAnalyticalRungs, isHistoricalSemanticDepth } from '../historica
 import { mapHistoricalAnalyticalFamilies } from '../historical-projection/historical-projection-mapper';
 import { ReplayRepository, type ReplayRow } from './replay.repository';
 import type {
-  ReplayCapabilityView, ReplayCoverageClass, ReplayDraftCommandView, ReplayFinalizeView, ReplayLifecycle, ReplayMoment,
-  ReplayMomentAnalysisView, ReplayMomentsView, ReplayNotViewableClass, ReplayPreviewView, ReplayReading, ReplayRefusal, ReplayReopenView,
+  ReplayAnalysisState, ReplayCapabilityView, ReplayCoverageClass, ReplayLifecycle, ReplayMoment,
+  ReplayMomentAnalysisView, ReplayMomentsView, ReplayNotViewableClass, ReplayOpenRefusal, ReplayOpenView, ReplayReading,
   ReplaySummary, ReplayVersionView, ReplayVideoAvailabilityView, ReplayVideoDestination, ReplayVideoPackageView, ReplayVideoPublishView,
   ReplayVideoPublishState, ReplayVideoUnpublishView, ReplayView,
 } from './replay.types';
@@ -26,14 +26,12 @@ export const REPLAY_CONVERSATION_LIST_LIMIT = 100;
 const LIFECYCLES: readonly ReplayLifecycle[] = ['DRAFT', 'PREVIEW_READY', 'FINALIZED'];
 const COVERAGE: readonly ReplayCoverageClass[] = ['FULL_SOURCE', 'SELECTED_EXCERPT', 'HIGHLIGHT_SELECTION'];
 const NOT_VIEWABLE: readonly ReplayNotViewableClass[] = ['VERSION_SUPERSEDED', 'SOURCE_STATE_CONTRADICTORY', 'SOURCE_NOT_CURRENTLY_AVAILABLE', 'ANALYTICAL_EVIDENCE_INCOMPLETE'];
-/** The refusal words each command can answer (migration 0169 section 3); any other word fails closed. */
-const DRAFT_REFUSALS: readonly ReplayRefusal[] = ['NOT_AVAILABLE_NOW', 'UNAVAILABLE', 'NOT_WHOLE_MESSAGES', 'CHANGED', 'SOURCE_CHANGED',
-  'SELECTION_NOT_SUPPORTED', 'LIFECYCLE_NOT_ELIGIBLE', 'COMMAND_CONFLICT'];
-const PREVIEW_REFUSALS: readonly ReplayRefusal[] = ['NOT_AVAILABLE_NOW', 'UNAVAILABLE', 'CHANGED', 'SOURCE_CHANGED', 'MOMENT_NOT_SEALED',
-  'ANALYSIS_UNAVAILABLE', 'SELECTION_NOT_SUPPORTED', 'LIFECYCLE_NOT_ELIGIBLE', 'COMMAND_CONFLICT'];
-const FINALIZE_REFUSALS: readonly ReplayRefusal[] = ['NOT_AVAILABLE_NOW', 'UNAVAILABLE', 'CHANGED', 'SOURCE_CHANGED', 'ANALYSIS_CHANGED',
-  'SELECTION_NOT_SUPPORTED', 'LIFECYCLE_NOT_ELIGIBLE', 'COMMAND_CONFLICT'];
-const REOPEN_REFUSALS: readonly ReplayRefusal[] = ['NOT_AVAILABLE_NOW', 'UNAVAILABLE', 'CHANGED', 'LIFECYCLE_NOT_ELIGIBLE', 'COMMAND_CONFLICT'];
+/** REPLAY-RECOVERY-01 (0209 section 5): the words the one open act can answer, and its request and answer shapes. */
+const OPEN_REFUSALS: readonly ReplayOpenRefusal[] = ['NOT_AVAILABLE_NOW', 'UNAVAILABLE', 'RECORDING_UNAVAILABLE', 'CHANGED', 'SOURCE_CHANGED',
+  'COMMAND_CONFLICT'];
+const OPEN_BODY_KEYS = ['commandId', 'sessionId', 'callId', 'firstTurnId', 'lastTurnId'];
+const OPEN_KEYS = ['outcome', 'replay_id', 'replay_version_id', 'moment_count', 'coverage_class'];
+const ANALYSIS_STATES: readonly ReplayAnalysisState[] = ['OWN', 'HELD', 'ABSENT'];
 
 /** S8B-07 CP2-B G-1: the three frozen I-06C destinations, and the words each of the creator's acts can answer (0207 10b). */
 const VIDEO_DESTINATIONS: readonly ReplayVideoDestination[] = ['DOWNLOAD', 'SHARE_EXTERNALLY', 'PUBLISH_TO_PUBLIC_WORLD'];
@@ -45,10 +43,6 @@ const VIDEO_PUBLICATION_STATES: readonly ReplayVideoPublishState[] = ['AVAILABLE
 const VIDEO_PACKAGE_KEYS = ['outcome', 'package_id', 'destination_action'];
 const VIDEO_PUBLICATION_KEYS = ['outcome', 'package_id'];
 
-const DRAFT_COMMAND_KEYS = ['outcome', 'replay_id', 'replay_lifecycle', 'draft_revision', 'coverage_class', 'selected_item_count'];
-const PREVIEW_KEYS = ['outcome', 'replay_id', 'replay_version_id', 'replay_version_revision', 'moment_count', 'temporal_discontinuity_count'];
-const FINALIZE_KEYS = ['outcome', 'replay_id', 'replay_version_id', 'replay_version_revision'];
-const REOPEN_KEYS = ['outcome', 'replay_id', 'replay_lifecycle', 'reopened_from_replay_version_id'];
 const SUMMARY_KEYS = ['replay_id', 'replay_lifecycle', 'created_at', 'current_replay_version_id', 'current_version_finalized'];
 const REPLAY_KEYS = ['replay_id', 'replay_lifecycle', 'created_at', 'draft_revision', 'draft_coverage_class', 'draft_selected_item_count',
   'draft_first_tc', 'draft_last_tc', 'draft_source_state', 'draft_updated_at', 'current_replay_version_id', 'current_replay_version_revision',
@@ -84,7 +78,7 @@ const isApprovedRenderContract = (row: ReplayRow): row is ReplayRow & { readonly
 const VERSION_KEYS = ['replay_id', 'replay_version_id', 'replay_version_revision', 'version_created_at', 'is_current', 'finalized', 'coverage_class',
   'moment_count', 'temporal_discontinuity_count', 'first_tc', 'last_tc', 'render_contract_revision', 'render_contract_schema', 'source_medium_class',
   ...Object.values(POLICY_COLUMNS), 'source_layer', 'analytical_layer', 'viewing_state', 'not_viewable_class'];
-const MOMENT_KEYS = ['selected_ordinal', 'tc', 'source_role', 'original_medium', 'omitted_before', 'source_text'];
+const MOMENT_KEYS = ['selected_ordinal', 'tc', 'source_role', 'original_medium', 'omitted_before', 'source_text', 'analysis_state', 'analysis_tc'];
 const ANALYSIS_KEYS = ['outcome', 'selected_ordinal', 'tc', 'analysis', 'thread_names'];
 /** REPLAY-DIST-01 M-3: one name per Thread of the moment, a closed pair; an alias is at most 60 characters, a wording 80. */
 const THREAD_NAME_ENTRY_KEYS = ['threadId', 'name'];
@@ -98,6 +92,12 @@ const isUuid = (value: unknown): value is string => typeof value === 'string' &&
 const isInstant = (value: unknown): value is string => typeof value === 'string' && INSTANT.test(value) && Number.isFinite(Date.parse(value));
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const isPosition = (value: unknown): value is number => isCount(value) && value >= 1 && value <= INT4_MAX;
+/**
+ * REPLAY-RECOVERY-01 (0209): a first / last Session Position pair - both positions in order, or both null (a source-first
+ * selection none of whose messages has an analytical position yet). Anything else is a contradiction.
+ */
+const isPositionRange = (first: unknown, last: unknown): boolean =>
+  (first === null && last === null) || (isPosition(first) && isPosition(last) && last >= first);
 const isOneOf = <T extends string>(value: unknown, allowed: readonly T[]): value is T => typeof value === 'string' && (allowed as readonly string[]).includes(value);
 const isRow = (row: unknown, keys: readonly string[]): row is ReplayRow => {
   if (!row || typeof row !== 'object' || Array.isArray(row)) return false;
@@ -117,12 +117,25 @@ function bodyOf(body: unknown, keys: readonly string[]): Record<string, unknown>
   if (!isUuid(value.commandId)) return invalid();
   return value;
 }
-function rangeOf(value: Record<string, unknown>): { readonly firstTc: number; readonly lastTc: number } {
-  if (!isPosition(value.firstTc) || !isPosition(value.lastTc) || value.lastTc < value.firstTc) return invalid();
-  return { firstTc: value.firstTc, lastTc: value.lastTc };
-}
-function revisionOf(value: unknown): number {
-  return isCount(value) && value >= 1 ? value : invalid();
+/**
+ * REPLAY-RECOVERY-01: the open request - its command and conversation, and optionally one call and / or both ends of a
+ * part. An absent optional key and an explicit null are the same answer; one end of a part alone is the client's error.
+ */
+function openBodyOf(body: unknown): { readonly commandId: string; readonly sessionId: string; readonly callId: string | null;
+  readonly firstTurnId: string | null; readonly lastTurnId: string | null } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid();
+  const value = body as Record<string, unknown>;
+  if (Object.keys(value).some((key) => !OPEN_BODY_KEYS.includes(key)) || !isUuid(value.commandId) || !isUuid(value.sessionId)) return invalid();
+  const optional = (key: string): string | null => {
+    const raw = value[key];
+    if (raw === undefined || raw === null) return null;
+    return isUuid(raw) ? lower(raw) : invalid();
+  };
+  const callId = optional('callId');
+  const firstTurnId = optional('firstTurnId');
+  const lastTurnId = optional('lastTurnId');
+  if ((firstTurnId === null) !== (lastTurnId === null)) return invalid();
+  return { commandId: value.commandId, sessionId: value.sessionId, callId, firstTurnId, lastTurnId };
 }
 function ordinalOf(raw: string): number | null {
   if (!/^[0-9]{1,10}$/u.test(raw)) return null;
@@ -139,7 +152,7 @@ function oneRow(rows: unknown, keys: readonly string[]): ReplayRow {
   return isRow(row, keys) ? row : unavailable();
 }
 /** A command answer: the success shape, or exactly one of the command's refusal words with every other column null. */
-function commandOf<V>(row: ReplayRow, success: string, refusals: readonly ReplayRefusal[], decode: () => V | null): V | { readonly outcome: ReplayRefusal } {
+function commandOf<V, R extends string>(row: ReplayRow, success: string, refusals: readonly R[], decode: () => V | null): V | { readonly outcome: R } {
   if (row.outcome === success) return decode() ?? unavailable();
   if (isOneOf(row.outcome, refusals) && isRefusalRow(row)) return { outcome: row.outcome };
   return unavailable();
@@ -181,11 +194,25 @@ function threadNamesOf(raw: unknown, threadIds: readonly string[]): ReadonlyMap<
   return names.size === threadIds.length ? names : unavailable();
 }
 
+/**
+ * REPLAY-RECOVERY-01 (0209 section 6): each moment with its analytical state, decoded as a closed law. OWN shows its own
+ * sealed analysis, so its analysis position is its own position; HELD shows a sealed position strictly before its own
+ * (or, with none of its own yet, any sealed one); ABSENT shows none. A message with no position of its own is never OWN.
+ */
+function analysisOf(state: unknown, tc: number | null, analysisTc: unknown): boolean {
+  if (state === 'OWN') return tc !== null && analysisTc === tc;
+  if (state === 'HELD') return isPosition(analysisTc) && (tc === null || analysisTc < tc);
+  return state === 'ABSENT' && analysisTc === null;
+}
+
 function momentOf(row: unknown, index: number): ReplayMoment {
-  if (!isRow(row, MOMENT_KEYS) || row.selected_ordinal !== index + 1 || !isPosition(row.tc) || !isOneOf(row.source_role, ['USER', 'ASSISTANT'] as const)
+  if (!isRow(row, MOMENT_KEYS) || row.selected_ordinal !== index + 1 || (row.tc !== null && !isPosition(row.tc))
+      || !isOneOf(row.source_role, ['USER', 'ASSISTANT'] as const)
       || !isOneOf(row.original_medium, ['ORIGINAL_TEXT', 'ORIGINAL_AUDIO', 'MIXED'] as const) || !isCount(row.omitted_before)
-      || (index === 0 && row.omitted_before !== 0) || (row.source_text !== null && typeof row.source_text !== 'string')) return unavailable();
-  return { ordinal: row.selected_ordinal as number, tc: row.tc, sourceRole: row.source_role, originalMedium: row.original_medium,
+      || (index === 0 && row.omitted_before !== 0) || (row.source_text !== null && typeof row.source_text !== 'string')
+      || !isOneOf(row.analysis_state, ANALYSIS_STATES) || !analysisOf(row.analysis_state, row.tc as number | null, row.analysis_tc)) return unavailable();
+  return { ordinal: row.selected_ordinal as number, tc: row.tc as number | null, analysisState: row.analysis_state,
+    analysisTc: row.analysis_tc as number | null, sourceRole: row.source_role, originalMedium: row.original_medium,
     omittedBefore: row.omitted_before, text: row.source_text as string | null };
 }
 
@@ -207,9 +234,10 @@ function readingOf({ evidenceChange, ...reading }: DisclosedReading): ReplayRead
 }
 
 /**
- * S7-01 - the Personal Replay boundary (migration 0169): the caller's own Replay of one of their own text conversations -
- * a draft over one contiguous range of whole messages, a real preview, a private final version, reopening - and the
- * graphics-independent reads a player needs. Identity is the verified token only. Every row is decoded exactly; anything
+ * S7-01 - the Personal Replay boundary (migration 0169): the caller's own Replay of one of their own conversations and the
+ * graphics-independent reads a player needs. REPLAY-RECOVERY-01 (0209 section 7b; the Product Owner's architectural clarification, 2026-12-01: one engine, no competing path, no fallback to a mandatory draft):
+ * a Replay is made by ONE act, `open` (0209 section 5), which SUPERSEDES the S7-01 step-by-step commands (draft, revise,
+ * preview, finalize, reopen); those are retired here and in the database alike, and every Replay they made stays readable. Identity is the verified token only. Every row is decoded exactly; anything
  * else fails closed with nothing of the database's answer passed on. The analysis of a moment is the canonical K(TC),
  * mapped and disclosed by the ONE T-03C mapper and depth law. No retry here: a repeated command is the same command,
  * answered from its committed history. Nothing is logged.
@@ -236,52 +264,20 @@ export class ReplayService {
     return { replays: rows.map(summaryOf) };
   }
 
-  async createDraft(token: string, body: unknown): Promise<ReplayDraftCommandView> {
-    const value = bodyOf(body, ['commandId', 'sessionId', 'firstTc', 'lastTc']);
-    if (!isUuid(value.sessionId)) return invalid();
-    const { firstTc, lastTc } = rangeOf(value);
-    const row = oneRow(await this.guard(() => this.repository.createDraft(token, lower(value.commandId as string), lower(value.sessionId as string), firstTc, lastTc)), DRAFT_COMMAND_KEYS);
-    return commandOf(row, 'CREATED', DRAFT_REFUSALS, () => this.draftCommandOf(row, 'CREATED'));
-  }
-
-  async reviseDraft(token: string, replayId: string, body: unknown): Promise<ReplayDraftCommandView> {
-    const value = bodyOf(body, ['commandId', 'expectedDraftRevision', 'firstTc', 'lastTc']);
-    const expected = revisionOf(value.expectedDraftRevision);
-    const { firstTc, lastTc } = rangeOf(value);
-    if (!isUuid(replayId)) return { outcome: 'UNAVAILABLE' };
-    const row = oneRow(await this.guard(() => this.repository.reviseDraft(token, lower(value.commandId as string), lower(replayId), expected, firstTc, lastTc)), DRAFT_COMMAND_KEYS);
-    return commandOf(row, 'REVISED', DRAFT_REFUSALS, () => this.draftCommandOf(row, 'REVISED'));
-  }
-
-  async preparePreview(token: string, replayId: string, body: unknown): Promise<ReplayPreviewView> {
-    const value = bodyOf(body, ['commandId', 'expectedDraftRevision']);
-    const expected = revisionOf(value.expectedDraftRevision);
-    if (!isUuid(replayId)) return { outcome: 'UNAVAILABLE' };
-    const row = oneRow(await this.guard(() => this.repository.preparePreview(token, lower(value.commandId as string), lower(replayId), expected)), PREVIEW_KEYS);
-    return commandOf(row, 'PREVIEW_READY', PREVIEW_REFUSALS, () => (isUuid(row.replay_id) && isUuid(row.replay_version_id) && isPosition(row.replay_version_revision)
-      && isPosition(row.moment_count) && isCount(row.temporal_discontinuity_count)
-      ? { outcome: 'PREVIEW_READY' as const, replayId: lower(row.replay_id), versionId: lower(row.replay_version_id), versionRevision: row.replay_version_revision,
-        momentCount: row.moment_count, temporalDiscontinuityCount: row.temporal_discontinuity_count }
-      : null));
-  }
-
-  async finalize(token: string, replayId: string, body: unknown): Promise<ReplayFinalizeView> {
-    const value = bodyOf(body, ['commandId', 'expectedVersionId']);
-    if (!isUuid(value.expectedVersionId)) return invalid();
-    if (!isUuid(replayId)) return { outcome: 'UNAVAILABLE' };
-    const row = oneRow(await this.guard(() => this.repository.finalize(token, lower(value.commandId as string), lower(replayId), lower(value.expectedVersionId as string))), FINALIZE_KEYS);
-    return commandOf(row, 'FINALIZED', FINALIZE_REFUSALS, () => (isUuid(row.replay_id) && isUuid(row.replay_version_id) && isPosition(row.replay_version_revision)
-      ? { outcome: 'FINALIZED' as const, replayId: lower(row.replay_id), versionId: lower(row.replay_version_id), versionRevision: row.replay_version_revision }
-      : null));
-  }
-
-  async reopen(token: string, replayId: string, body: unknown): Promise<ReplayReopenView> {
-    const value = bodyOf(body, ['commandId', 'expectedVersionId']);
-    if (!isUuid(value.expectedVersionId)) return invalid();
-    if (!isUuid(replayId)) return { outcome: 'UNAVAILABLE' };
-    const row = oneRow(await this.guard(() => this.repository.reopen(token, lower(value.commandId as string), lower(replayId), lower(value.expectedVersionId as string))), REOPEN_KEYS);
-    return commandOf(row, 'REOPENED', REOPEN_REFUSALS, () => (isUuid(row.replay_id) && isOneOf(row.replay_lifecycle, LIFECYCLES) && isUuid(row.reopened_from_replay_version_id)
-      ? { outcome: 'REOPENED' as const, replayId: lower(row.replay_id), lifecycle: row.replay_lifecycle, reopenedFromVersionId: lower(row.reopened_from_replay_version_id) }
+  /**
+   * REPLAY-RECOVERY-01 (0209 section 5): open a Replay of the caller's own conversation in one act - the whole of it (no
+   * call, no turns), one finished call (its id), a part of either (its first and last message, in either order), or one
+   * message (the same one twice). The messages are named by the ids the caller already holds; the database decides what
+   * the caller may replay. A part is named whole: both ends, or neither.
+   */
+  async open(token: string, body: unknown): Promise<ReplayOpenView> {
+    const value = openBodyOf(body);
+    const row = oneRow(await this.guard(() => this.repository.open(token, lower(value.commandId), lower(value.sessionId), value.callId,
+      value.firstTurnId, value.lastTurnId)), OPEN_KEYS);
+    return commandOf(row, 'OPENED', OPEN_REFUSALS, () => (isUuid(row.replay_id) && isUuid(row.replay_version_id) && isPosition(row.moment_count)
+      && isOneOf(row.coverage_class, COVERAGE)
+      ? { outcome: 'OPENED' as const, replayId: lower(row.replay_id), versionId: lower(row.replay_version_id), momentCount: row.moment_count,
+        coverageClass: row.coverage_class }
       : null));
   }
 
@@ -344,7 +340,7 @@ export class ReplayService {
     const row = oneRow(rows, REPLAY_KEYS);
     if (!isUuid(row.replay_id) || lower(row.replay_id) !== lower(replayId) || !isOneOf(row.replay_lifecycle, LIFECYCLES) || !isInstant(row.created_at)
         || !isPosition(row.draft_revision) || !isOneOf(row.draft_coverage_class, COVERAGE) || !isPosition(row.draft_selected_item_count)
-        || !isPosition(row.draft_first_tc) || !isPosition(row.draft_last_tc) || row.draft_last_tc < row.draft_first_tc
+        || !isPositionRange(row.draft_first_tc, row.draft_last_tc)
         || !isOneOf(row.draft_source_state, ['CURRENT', 'STALE'] as const) || !isInstant(row.draft_updated_at)) return unavailable();
     const versionId = row.current_replay_version_id;
     let currentVersion: { readonly versionId: string; readonly revision: number; readonly finalized: boolean } | null = null;
@@ -357,7 +353,8 @@ export class ReplayService {
     return {
       outcome: 'FOUND', replayId: lower(row.replay_id), lifecycle: row.replay_lifecycle, createdAt: row.created_at,
       draft: { revision: row.draft_revision, coverageClass: row.draft_coverage_class, selectedMomentCount: row.draft_selected_item_count,
-        firstTc: row.draft_first_tc, lastTc: row.draft_last_tc, sourceState: row.draft_source_state, updatedAt: row.draft_updated_at },
+        firstTc: row.draft_first_tc as number | null, lastTc: row.draft_last_tc as number | null, sourceState: row.draft_source_state,
+        updatedAt: row.draft_updated_at },
       currentVersion,
     };
   }
@@ -371,7 +368,7 @@ export class ReplayService {
     if (!isUuid(row.replay_id) || lower(row.replay_id) !== lower(replayId) || !isUuid(row.replay_version_id) || lower(row.replay_version_id) !== lower(versionId)
         || !isPosition(row.replay_version_revision) || !isInstant(row.version_created_at) || typeof row.is_current !== 'boolean' || typeof row.finalized !== 'boolean'
         || !isOneOf(row.coverage_class, COVERAGE) || !isPosition(row.moment_count) || !isCount(row.temporal_discontinuity_count)
-        || !isPosition(row.first_tc) || !isPosition(row.last_tc) || row.last_tc < row.first_tc
+        || !isPositionRange(row.first_tc, row.last_tc)
         || !isPosition(row.render_contract_revision) || !isApprovedRenderContract(row)
         || !isOneOf(row.source_layer, ['DEREFERENCEABLE', 'NOT_DEREFERENCEABLE'] as const)
         || !isOneOf(row.analytical_layer, ['SEALED_HISTORICAL_EVIDENCE', 'SEALED_EVIDENCE_INCOMPLETE'] as const)
@@ -381,7 +378,8 @@ export class ReplayService {
     return {
       outcome: 'FOUND', replayId: lower(row.replay_id), versionId: lower(row.replay_version_id), revision: row.replay_version_revision,
       createdAt: row.version_created_at, isCurrent: row.is_current, finalized: row.finalized, coverageClass: row.coverage_class,
-      momentCount: row.moment_count, temporalDiscontinuityCount: row.temporal_discontinuity_count, firstTc: row.first_tc, lastTc: row.last_tc,
+      momentCount: row.moment_count, temporalDiscontinuityCount: row.temporal_discontinuity_count, firstTc: row.first_tc as number | null,
+      lastTc: row.last_tc as number | null,
       renderContract: { revision: row.render_contract_revision, schema: row.render_contract_schema, sourceMediumClass: row.source_medium_class, policies },
       viewing: { state: row.viewing_state, notViewableClass: (row.not_viewable_class as ReplayNotViewableClass | null), sourceLayer: row.source_layer,
         analyticalLayer: row.analytical_layer },
@@ -397,7 +395,10 @@ export class ReplayService {
     // Canonical chronology, and one viewing answer for the whole version: the text of every moment, or of none. An
     // original-audio moment never carries text (0183 R-1: a transcript is derived, never the source text): it is outside
     // that answer, and one that carries any is refused whole (S8B-07 CP1-B F-1; a V1 version has none, so V1 is unchanged).
-    if (moments.some((moment, index) => index > 0 && moment.tc <= moments[index - 1].tc)) return unavailable();
+    // REPLAY-RECOVERY-01 (0209): the order is the conversation's own (the ordinal); every Session Position a moment has
+    // still rises with it, and a message with none yet is outside that law.
+    const positioned = moments.filter((moment): moment is ReplayMoment & { readonly tc: number } => moment.tc !== null);
+    if (positioned.some((moment, index) => index > 0 && moment.tc <= positioned[index - 1].tc)) return unavailable();
     if (moments.some((moment) => moment.originalMedium === 'ORIGINAL_AUDIO' && moment.text !== null)) return unavailable();
     const others = moments.filter((moment) => moment.originalMedium !== 'ORIGINAL_AUDIO');
     if (new Set(others.map((moment) => moment.text === null)).size > 1) return unavailable();
@@ -411,7 +412,14 @@ export class ReplayService {
     const rows = await this.guard(() => this.repository.momentAnalysis(token, lower(replayId), lower(versionId), ordinal));
     if (Array.isArray(rows) && rows.length === 0) return { outcome: 'UNAVAILABLE' };
     const row = oneRow(rows, ANALYSIS_KEYS);
-    if (row.selected_ordinal !== ordinal || !isPosition(row.tc)) return unavailable();
+    if (row.selected_ordinal !== ordinal) return unavailable();
+    // REPLAY-RECOVERY-01 (0209): a moment with no sealed analysis before it answers NOT_ANALYZED - its own position, where
+    // it has one, and nothing else; a version not viewable now names the moment's position only where it has one.
+    if (row.outcome === 'NOT_ANALYZED' || (row.outcome === 'NOT_VIEWABLE' && row.tc === null)) {
+      return (row.tc === null || isPosition(row.tc)) && row.analysis === null && row.thread_names === null
+        ? { outcome: row.outcome, ordinal, tc: row.tc as number | null } : unavailable();
+    }
+    if (!isPosition(row.tc)) return unavailable();
     const tc = row.tc;
     if (row.outcome === 'NOT_VIEWABLE' || row.outcome === 'ANALYSIS_NOT_CURRENTLY_AVAILABLE') {
       return row.analysis === null && row.thread_names === null ? { outcome: row.outcome, ordinal, tc } : unavailable();
@@ -441,14 +449,6 @@ export class ReplayService {
       ({ ...thread, name: names.get(lower(thread.id)) ?? unavailable() })) };
     return { outcome: 'AVAILABLE', ordinal, tc, depth, world, thread: rungs.thread, session,
       analyticalObject, sourceProvenance: rungs.sourceProvenance };
-  }
-
-  private draftCommandOf(row: ReplayRow, outcome: 'CREATED' | 'REVISED'): ReplayDraftCommandView | null {
-    return isUuid(row.replay_id) && isOneOf(row.replay_lifecycle, LIFECYCLES) && isPosition(row.draft_revision) && isOneOf(row.coverage_class, COVERAGE)
-      && isPosition(row.selected_item_count)
-      ? { outcome, replayId: lower(row.replay_id), lifecycle: row.replay_lifecycle, draftRevision: row.draft_revision, coverageClass: row.coverage_class,
-        selectedMomentCount: row.selected_item_count }
-      : null;
   }
 
   private async guard<T>(call: () => Promise<T>): Promise<T> {

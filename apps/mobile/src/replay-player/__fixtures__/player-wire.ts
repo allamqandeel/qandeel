@@ -1,21 +1,28 @@
 /**
- * S7-04 — the player's proof input: the REAL-PATH Replay lifecycle wire, served to the REAL clients.
+ * S7-04 — the player's proof input: the REAL-PATH Replay wire, served to the REAL clients.
  *
  * `replay-player-wire.json` (beside this file, so it is a mobile build input) is what the real `ReplayService` answered
- * over rows the 0169 wrappers returned on a real PostgreSQL database, for ONE owner's whole journey
+ * over rows the 0169 / 0209 wrappers returned on a real PostgreSQL database, for ONE owner's whole journey
  * (`database/replay-composite-proof-world.mjs --player` → `tests/fixtures/s7-04-replay-player/rows.json` →
  * `apps/api/src/replay/replay-player-proof.spec.ts`). This module serves it as HTTP to the production
- * `ReplayApiClient`, `ReplayLifecycleApiClient` and `ReplayHistoryApiClient`, so every player proof passes through the
- * real decoders and the S7-03 composite.
+ * `ReplayApiClient` and `ReplayHistoryApiClient`, so every player proof passes through the real decoders and the S7-03
+ * composite.
+ *
+ * RE-ANCHORED by REPLAY-RECOVERY-01 (0209 section 7b; the Product Owner's architectural clarification, 2026-12-01: one
+ * engine, no competing path, no fallback to a mandatory draft). The ONE command this wire serves is the open act
+ * (`POST /replay/open`, the whole conversation, captured with its retry under the same id); the S7-04 step-by-step
+ * lifecycle (draft, preview, finalize, reopen) is retired, so no request for it is answered. What that lifecycle made is
+ * still served as READS - a draft, a previewed Replay, a finalized one, one reopened after finalizing, one over the open
+ * Live Head, one whose source changed, one whose analysis moved - so a proof opens any of them by its id
+ * (`readIs` places the captured state its read answers) and sees it exactly as the server keeps it.
  *
  * It answers a request only when the captured journey made EXACTLY that request (method, path and body, command id
- * included), and a Replay read is the one captured after the last command it answered — so a proof that sends a
- * different id, a different expectation or an extra command is answered 404 and recorded in `uncaptured`. Nothing is
- * invented: a state the journey never reached has no answer here.
+ * included); anything else is answered 404 and recorded in `uncaptured`. Nothing is invented: a state the journey never
+ * reached has no answer here.
  */
-import { ReplayApiClient, ReplayHistoryApiClient, ReplayLifecycleApiClient } from '../../runtime-entry';
-import type { ReplayDraftHandoff } from '../../replay-entry';
-import type { ReplayPlayerCommands, ReplayPlayerReads } from '../player-controller';
+import { ReplayApiClient, ReplayHistoryApiClient } from '../../runtime-entry';
+import type { ReplayOpenHandoff, ReplayOpenOrigin } from '../../replay-entry';
+import type { ReplayHandoffIdentity, ReplayPlayerReads } from '../player-controller';
 
 interface WireRequest {
   readonly method: 'GET' | 'POST';
@@ -34,10 +41,11 @@ interface WireScene {
   readonly moments: unknown;
   readonly analysis: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
+type SceneName = 'preview' | 'second' | 'opened' | 'openHead' | 'source' | 'sourceWithdrawn' | 'analysisMoved' | 'analysisSecond';
 interface PlayerWireFixture {
   readonly provenance: Readonly<Record<string, string>>;
   readonly steps: Readonly<Record<string, WireStep>>;
-  readonly scenes: Readonly<Record<'preview' | 'second' | 'source' | 'sourceWithdrawn' | 'analysisMoved' | 'analysisSecond', WireScene>>;
+  readonly scenes: Readonly<Record<SceneName, WireScene>>;
 }
 
 const WIRE = require('./replay-player-wire.json') as PlayerWireFixture;
@@ -48,59 +56,41 @@ const field = (step: string, key: string) => (S[step].body as Record<string, unk
 /** The identities the captured journey produced (a rolled-back database: no real person). */
 export const PLAYER_IDS = Object.freeze({
   session: S.listBefore.request.path.split('/').pop()!,
-  replay: field('draft', 'replayId'),
-  v1: field('preview', 'versionId'),
-  v2: field('previewSecond', 'versionId'),
-  openHead: field('openHeadDraft', 'replayId'),
-  source: field('sourceDraft', 'replayId'),
-  sourceVersion: field('sourcePreview', 'versionId'),
-  moved: field('analysisDraft', 'replayId'),
-  movedVersion: field('analysisPreview', 'versionId'),
-  movedSecond: field('analysisPreviewAgain', 'versionId'),
+  /** The Replay the retired lifecycle made, read in each of its captured states (`readIs`). */
+  replay: field('readDraft', 'replayId'),
+  v1: WIRE.scenes.preview.versionId,
+  v2: WIRE.scenes.second.versionId,
+  openHead: field('readOpenHead', 'replayId'),
+  openHeadVersion: WIRE.scenes.openHead.versionId,
+  source: field('readSourcePreview', 'replayId'),
+  sourceVersion: WIRE.scenes.source.versionId,
+  moved: field('readAnalysisPreview', 'replayId'),
+  movedVersion: WIRE.scenes.analysisMoved.versionId,
+  movedSecond: WIRE.scenes.analysisSecond.versionId,
+  /** REPLAY-RECOVERY-01: the Replay the one open act opened - the whole conversation, finalized at once. */
+  opened: field('open', 'replayId'),
+  openedVersion: field('open', 'versionId'),
 });
 
-/** The command id one captured step sent. A player proof mints exactly these, in the order it presses. */
-export function capturedCommandId(step: string): string {
-  return S[step].request.body!.commandId as string;
-}
-/** Mints the captured ids, one per press, in order. */
-export function capturedIds(...steps: string[]): () => string {
-  const queue = steps.map(capturedCommandId);
-  return () => {
-    const next = queue.shift();
-    if (next === undefined) throw new Error('a command was pressed that the captured journey did not make');
-    return next;
-  };
-}
-
-/** The S7-02 handoff a save in the Conversation produced for one captured draft. */
-export function capturedHandoff(draftStep: 'draft' | 'openHeadDraft' | 'sourceDraft' | 'analysisDraft'): ReplayDraftHandoff {
-  const body = S[draftStep].body as Record<string, unknown>;
-  const sent = S[draftStep].request.body!;
+/** The handoff the S7-02 entry gives the player after the captured open act answered OPENED. */
+export function openedHandoff(origin: ReplayOpenOrigin = 'CONVERSATION'): ReplayOpenHandoff {
+  const body = S.open.body as Record<string, unknown>;
   return Object.freeze({
-    sessionId: PLAYER_IDS.session, replayId: body.replayId as string, draftRevision: body.draftRevision as number,
-    coverage: body.coverageClass as ReplayDraftHandoff['coverage'], selectedMomentCount: body.selectedMomentCount as number,
-    firstTc: sent.firstTc as number, lastTc: sent.lastTc as number, reachesOpenHead: draftStep === 'openHeadDraft',
+    sessionId: PLAYER_IDS.session, replayId: body.replayId as string, versionId: body.versionId as string,
+    coverage: body.coverageClass as ReplayOpenHandoff['coverage'], momentCount: body.momentCount as number, origin,
   });
 }
 
+/** A Replay made before, named by its id alone (a Replay the retired lifecycle made). */
+export function savedReplay(replay: 'replay' | 'openHead' | 'source' | 'moved'): ReplayHandoffIdentity {
+  return Object.freeze({ sessionId: PLAYER_IDS.session, replayId: PLAYER_IDS[replay] });
+}
+
+/** The captured read steps of the Replay the retired lifecycle made, one per state it reached. */
+export type CapturedReplayRead = 'readDraft' | 'readPreview' | 'readFinalized' | 'readAfterReopen' | 'readSecond';
+
 export const PLAYER_BASE = 'https://replay-player-proof.invalid';
 const VERSION_ROUTE = /^\/replay\/([^/]+)\/versions\/([^/?]+)(\/moments(?:\/(\d+)\/analysis\?depth=([A-Z_]+))?)?$/u;
-
-/** The Replay read, and the conversation list, each captured after the command that moved it there. */
-const AFTER: Readonly<Record<string, { readonly read?: string; readonly list?: string }>> = {
-  preview: { read: 'readPreview', list: 'listPreview' },
-  previewRetry: { read: 'readPreview', list: 'listPreview' },
-  finalize: { read: 'readFinalized', list: 'listFinalized' },
-  finalizeRetry: { read: 'readFinalized', list: 'listFinalized' },
-  reopen: { read: 'readAfterReopen', list: 'listAfterReopen' },
-  reopenRetry: { read: 'readAfterReopen', list: 'listAfterReopen' },
-  previewSecond: { read: 'readSecond' },
-  sourceChangedFinalize: { read: 'readSourceAfterRefusal' },
-  analysisChangedFinalize: { read: 'readAnalysisAfterRefusal' },
-  analysisReopen: { read: 'readAnalysisAfterReopen' },
-  analysisPreviewAgain: { read: 'readAnalysisPreviewAgain' },
-};
 
 export type PlayerAnswer = { readonly status: number; readonly body: unknown };
 export interface PlayerServerOptions {
@@ -111,7 +101,7 @@ export interface PlayerServerOptions {
   /**
    * The production composition: its command ids are minted at random and its Session is the harness's, so a request
    * is matched without its `commandId` and `sessionId` (every other field must still be exactly the captured one).
-   * The id discipline itself is proven with exact matching, in the controller proofs.
+   * The id discipline itself is proven with exact matching, in the entry controller's proofs.
    */
   readonly composition?: boolean;
 }
@@ -124,21 +114,23 @@ export interface PlayerServer {
   readonly uncaptured: WireRequest[];
   /** The original message changes (the journey's own source edit): the source Replay's version reads withdrawn. */
   withdrawSource(): void;
-  /** The conversation list the journey captured at this point (by step). */
-  listIs(step: string): void;
+  /** The Replay the retired lifecycle made is read in this captured state from now on. */
+  readIs(step: CapturedReplayRead): void;
 }
 
 export function playerServer(options: PlayerServerOptions = {}): PlayerServer {
   const requests: WireRequest[] = [];
   const uncaptured: WireRequest[] = [];
   const reads = new Map<string, string>([
-    [PLAYER_IDS.replay, 'readDraft'], [PLAYER_IDS.openHead, 'readOpenHead'], [PLAYER_IDS.source, 'readSourcePreview'], [PLAYER_IDS.moved, 'readAnalysisPreview'],
+    [PLAYER_IDS.replay, 'readFinalized'], [PLAYER_IDS.openHead, 'readOpenHead'], [PLAYER_IDS.source, 'readSourcePreview'],
+    [PLAYER_IDS.moved, 'readAnalysisPreview'], [PLAYER_IDS.opened, 'readOpened'],
   ]);
-  let list = 'listDraft';
   let sourceWithdrawn = false;
   const scenes = (): Readonly<Record<string, WireScene>> => ({
     [PLAYER_IDS.v1]: WIRE.scenes.preview,
     [PLAYER_IDS.v2]: WIRE.scenes.second,
+    [PLAYER_IDS.openedVersion]: WIRE.scenes.opened,
+    [PLAYER_IDS.openHeadVersion]: WIRE.scenes.openHead,
     [PLAYER_IDS.sourceVersion]: sourceWithdrawn ? WIRE.scenes.sourceWithdrawn : WIRE.scenes.source,
     [PLAYER_IDS.movedVersion]: WIRE.scenes.analysisMoved,
     [PLAYER_IDS.movedSecond]: WIRE.scenes.analysisSecond,
@@ -168,7 +160,6 @@ export function playerServer(options: PlayerServerOptions = {}): PlayerServer {
     if (!url.startsWith(base)) return miss(request);
 
     if (method === 'GET') {
-      if (path.startsWith('/replay/conversations/')) return path === S[list].request.path || loose ? respond(S[list]) : miss(request);
       if (path === '/replay/capability') return respond(S.capability);
       const version = VERSION_ROUTE.exec(path);
       if (version !== null) {
@@ -183,13 +174,8 @@ export function playerServer(options: PlayerServerOptions = {}): PlayerServer {
       const step = read === null ? undefined : reads.get(read[1]);
       return step === undefined ? miss(request) : respond(S[step]);
     }
-    const name = Object.keys(S).find((candidate) => S[candidate].request.method === 'POST' && same(S[candidate].request, request));
-    if (name === undefined) return miss(request);
-    const replayId = path.split('/')[2];
-    const after = AFTER[name];
-    if (after?.read !== undefined) reads.set(replayId, after.read);
-    if (after?.list !== undefined) list = after.list;
-    return respond(S[name]);
+    // The one command: the open act, exactly as captured (its retry under the same id is the same request).
+    return same(S.open.request, request) ? respond(S.open) : miss(request);
   };
 
   return {
@@ -199,19 +185,18 @@ export function playerServer(options: PlayerServerOptions = {}): PlayerServer {
     withdrawSource() {
       sourceWithdrawn = true;
     },
-    listIs(step) {
-      list = step;
+    readIs(step) {
+      reads.set(PLAYER_IDS.replay, step);
     },
   };
 }
 
-/** The three production clients the player is built over, on one scripted server. */
-export function playerClients(server: PlayerServer): { reads: ReplayPlayerReads; commands: ReplayPlayerCommands; history: ReplayHistoryApiClient } {
+/** The two production clients the player is built over, on one scripted server. */
+export function playerClients(server: PlayerServer): { reads: ReplayPlayerReads; history: ReplayHistoryApiClient } {
   const fetch = server.fetch as never;
   return {
-    // The temporal reads are not the player's: the S7-02 client is used for its Replay reads only.
+    // The temporal reads are not the player's: the S7-02 client is used for its Replay read only.
     reads: new ReplayApiClient({ baseUrl: PLAYER_BASE, fetch, temporal: {} as never }),
-    commands: new ReplayLifecycleApiClient({ baseUrl: PLAYER_BASE, fetch }),
     history: new ReplayHistoryApiClient({ baseUrl: PLAYER_BASE, fetch }),
   };
 }

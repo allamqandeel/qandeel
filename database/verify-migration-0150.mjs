@@ -171,7 +171,21 @@ const ABSORBED = [
   // SOURCE_CHANGED from a handler that names PT409 too, and raises neither itself. Where 0207 is not applied they are no
   // entry point. The availability hint and «إلغاء النشر» reach no 40001 raise and are not listed.
   'prepare_my_replay_video_package_v1', 'publish_my_replay_video_v1',
+  // RE-ANCHORED by REPLAY-RECOVERY-01 (migration 0209, 2026-12-01): the one-act open reaches the same frozen I-06A /
+  // I-06B primitives' 40001 refusals (a stale source or draft while the conversation moves); its one block handler
+  // answers the bounded SOURCE_CHANGED / CHANGED, naming PT409 too and rolling back every write of the act; it raises
+  // neither itself. Where 0209 is not applied it is no entry point.
+  'open_my_replay_selection_v1',
 ];
+/**
+ * RE-ANCHORED by REPLAY-RECOVERY-01 (migration 0209 section 7b; the Product Owner's architectural clarification,
+ * 2026-12-01: one engine, no competing path). The five S7-01 step-by-step commands are RETIRED where 0209 is applied: no
+ * application role may execute them, so they are no Data API entry point. Where the one-act open exists they must NOT
+ * be entries - one still reachable and absorbing a 40001 is reported as unexpected - and where 0209 is not applied they
+ * are classified exactly as before.
+ */
+const RETIRED_REPLAY_STEPS = ['create_my_replay_draft_v1', 'revise_my_replay_draft_v1', 'prepare_my_replay_preview_v1',
+  'finalize_my_replay_version_v1', 'reopen_my_replay_for_revision_v1'];
 /** PT409 before 0150: 0135's AI-usage ledger conflicts. */
 const PRIOR_PT409 = ['public.begin_ai_provider_call_v1', 'public.settle_ai_provider_call_v1',
   // RE-ANCHORED by S8A-04 CP2 (migration 0175, 2026-10-24): the Shared begin raises the same 0135 ledger conflict, PT409.
@@ -486,9 +500,12 @@ async function verifyGuard(analysis = null) {
   }
   const absorbed = [...entries.values()].filter((e) => e.reachesRetryableRaise && e.retryable.length === 0 && !(e.name in DETERMINISTIC));
   const writerV2 = entries.has('complete_shared_semantic_place_v2');
+  const recovered = entries.has('open_my_replay_selection_v1');
   const expectedAbsorbed = ABSORBED.filter((name) => name !== (writerV2 ? 'complete_shared_semantic_place_v1' : 'complete_shared_semantic_place_v2'))
     .filter((name) => name !== 'complete_shared_world_qandeel_reply_v2' || entries.has(name))
-    .filter((name) => !['prepare_my_replay_video_package_v1', 'publish_my_replay_video_v1'].includes(name) || entries.has(name));
+    .filter((name) => !['prepare_my_replay_video_package_v1', 'publish_my_replay_video_v1', 'open_my_replay_selection_v1'].includes(name) || entries.has(name))
+    .filter((name) => !(recovered && RETIRED_REPLAY_STEPS.includes(name)));
+  if (recovered) for (const name of RETIRED_REPLAY_STEPS) assert.ok(!entries.has(name), `${name} is retired (0209 section 7b): no Data API entry point`);
   assert.deepEqual(absorbed.map((e) => e.name).sort(), [...expectedAbsorbed].sort(), 'every other entry point that reaches a 40001 absorbs it');
   for (const e of absorbed) assert.ok(e.absorbed.length > 0, `${e.name} names its handler`);
   assert.deepEqual(raiseCensus(a).filter((r) => r.code === '40P01'), [], 'nothing raises 40P01');

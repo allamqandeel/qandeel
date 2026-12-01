@@ -1,12 +1,17 @@
 /**
- * S7-04 — the Replay player as the production runtime composes it: Select → Saved Draft → Real Preview → Historical
- * Player → Private Finalize → Return (and Reopen), from the Conversation and from the Analysis, over the REAL-PATH
- * captured Replay wire (`replay-player/__fixtures__/replay-player-wire.json`, served route by route with the
- * composition's own random command ids — the id discipline itself is proven exactly in the controller proofs).
+ * S7-04 — the Replay player as the production runtime composes it, over the REAL-PATH captured Replay wire
+ * (`replay-player/__fixtures__/replay-player-wire.json`, served route by route with the composition's own random command
+ * ids — the id discipline itself is proven exactly in the controller proofs).
+ *
+ * RE-ANCHORED by REPLAY-RECOVERY-01 (0209; the Product Owner's D-01 / D-05 / D-07 and the architectural clarification of
+ * 2026-12-01: one engine, one path, no fallback to a mandatory draft). The journey is Replay → the whole conversation →
+ * watch → return, in ONE act: the open command answers a FINALIZED version and the player plays it. The S7-04 journey
+ * these tests used to walk (Select → Saved Draft → Preview → Finalize → Reopen) is retired in the database, the API and
+ * the app; what it made is still READ by its id, exactly as the server keeps it (backward compatibility, below).
  *
  * The conversation on screen is a fixture conversation (its messages are fixture words); the Replay that is played is
  * the captured one. The gate is OPEN here only because the captured capability answer is served — a controlled
- * fixture, exactly like S7-02's; the shipped gate stays closed (last test).
+ * fixture, exactly like S7-02's; the shipped gate stays closed (its own test).
  */
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { BackHandler } from 'react-native';
@@ -16,9 +21,9 @@ import { exchange, historyBody } from '../../conversation/__fixtures__/conversat
 import { MAP_SURFACE_TEST_ID } from '../../map';
 import { REPLAY_COSMOS_TEST_ID } from '../../replay-cosmos';
 import { conversationCopy } from '../../conversation';
-import { replayEntryCopy, replaySaveCopy } from '../../replay-entry';
+import { replayEntryCopy } from '../../replay-entry';
 import { replayCompositeCopy } from '../../replay-composite';
-import { REPLAY_PLAYER_TEST_ID, replayPlayerCopy } from '../../replay-player';
+import { REPLAY_PLAYER_TEST_ID } from '../../replay-player';
 import { PLAYER_IDS, PLAYER_WIRE, playerServer, type PlayerServer } from '../../replay-player/__fixtures__/player-wire';
 import { turnEvent } from '../../replay-entry/__fixtures__/replay';
 import { RESPONSIVE_MAP_FRAME_TEST_ID, RESPONSIVE_SURFACE_TEST_ID } from '../../responsive';
@@ -35,11 +40,15 @@ const METRICS: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, inset
 const HIDDEN = { includeHiddenElements: true } as const;
 /** The harness speaks the device's language (Arabic or English): every expectation reads the shipped words for it. */
 const LANGUAGE = deviceProductLanguage();
-const PLAYER_WORDS = replayPlayerCopy(LANGUAGE);
-const MOMENTS = (PLAYER_WIRE.scenes.preview.moments as { moments: { text: string }[] }).moments;
+/** What the one open act opened: the whole captured conversation, finalized at once (its last moment's analysis HELD). */
+const MOMENTS = (PLAYER_WIRE.scenes.opened.moments as { moments: { text: string }[] }).moments;
+const MOMENT_TEXTS = MOMENTS.map((moment) => moment.text);
+/** The retired S7-04 lifecycle routes: no request of the app ever names one again. */
+const RETIRED_ROUTES = ['/replay/drafts', '/revisions', '/preview', '/finalize', '/reopen'] as const;
+/** The retired player acts: none is drawn again. */
+const RETIRED_ACTS = ['qandeel-replay-player-preview', 'qandeel-replay-player-finalize', 'qandeel-replay-player-reopen', 'qandeel-replay-player-draft', 'qandeel-replay-save'] as const;
 
 const HISTORY = [exchange('fixture: the first words'), exchange('fixture: the second words'), exchange('fixture: the third words')];
-/** The committed units, so the part [first message .. second reply] is SP 1 .. 6 — the captured draft's range. */
 const EVENTS = (sessionId: string) => [
   turnEvent(HISTORY[0].userTurn.id, 1, 2, sessionId), turnEvent(HISTORY[0].reply!.id, 3, 3, sessionId),
   turnEvent(HISTORY[1].userTurn.id, 4, 4, sessionId), turnEvent(HISTORY[1].reply!.id, 5, 6, sessionId),
@@ -54,14 +63,18 @@ async function world(options: { gate?: boolean } = {}): Promise<{ h: Integration
   h.http.on('/temporal/events', () => ({ status: 200, body: { sessionId, events: EVENTS(sessionId) } }));
   h.http.on('/replay', async (call) => {
     if (call.url.endsWith('/replay/capability') && options.gate === false) return { status: 200, body: { creationAvailable: false } };
-    const answer = await server.fetch(call.url, { method: call.method, ...(call.body === null ? {} : { body: call.body }) });
-    return { status: answer.status, body: await answer.json() };
+    return served(server, call);
   });
   const view = await render(<SafeAreaProvider initialMetrics={METRICS}><RuntimePhaseSurface runtime={h.runtime} /></SafeAreaProvider>);
   await act(async () => {
     await settle();
   });
   return { h, server, view };
+}
+
+async function served(server: PlayerServer, call: { url: string; method: string; body: string | null }): Promise<{ status: number; body: unknown }> {
+  const answer = await server.fetch(call.url, { method: call.method, ...(call.body === null ? {} : { body: call.body }) });
+  return { status: answer.status, body: await answer.json() };
 }
 
 async function press(view: RenderResult, testID: string): Promise<void> {
@@ -93,13 +106,15 @@ const text = (view: RenderResult, id: string) => {
   return (Array.isArray(node.props.children) ? node.props.children.join('') : node.props.children) as string;
 };
 
-/** Saves the part [first message .. second reply] through the S7-02 entry, exactly as a reader does. */
-async function savePart(view: RenderResult): Promise<void> {
+/** Replay → the whole conversation, from the Conversation's entry, exactly as a reader does: one act, nothing saved. */
+async function openWhole(view: RenderResult): Promise<void> {
   await press(view, 'qandeel-replay-entry');
-  await press(view, 'qandeel-replay-choose-part');
-  await press(view, `qandeel-selectable-${HISTORY[0].userTurn.id}`);
-  await press(view, `qandeel-selectable-${HISTORY[1].reply!.id}`);
-  await press(view, 'qandeel-replay-save');
+  await press(view, 'qandeel-replay-choose-whole');
+  await layOut(view);
+}
+
+function noRetiredRequest(h: IntegrationHarness) {
+  for (const route of RETIRED_ROUTES) expect(h.http.matching(route)).toHaveLength(0);
 }
 
 function systemBack() {
@@ -122,33 +137,43 @@ function systemBack() {
   };
 }
 
-describe('S7-04 — Select → Saved Draft → Real Preview → Player → Private Finalize → Return, in the production composition', () => {
-  it('plays the captured version over the Conversation, and returns to it exactly as it was', async () => {
+describe('REPLAY-RECOVERY-01 — Replay → the whole conversation → watch → return, in the production composition', () => {
+  it('ONE act opens the captured finalized version over the Conversation; it plays, and returns to the Conversation exactly as it was', async () => {
     const { h, server, view } = await world();
     const runtime = h.ready();
     await fireEvent.changeText(view.getByTestId('qandeel-conversation-input'), 'fixture: words not sent yet');
-    await savePart(view);
-    expect(JSON.parse(h.http.matching('/replay/drafts')[0].body!)).toMatchObject({ firstTc: 1, lastTc: 6 });
-    expect(view.getByTestId('qandeel-replay-notice')).toBeTruthy();
-    // S8B-07 CP2-A.1 (O-3): RS-01 once the server saved it, and RS-02, the way to that exact Replay.
-    expect(view.getByText(replaySaveCopy(LANGUAGE).savedPart)).toBeTruthy();
-    expect(view.getByTestId('qandeel-replay-preview').props.accessibilityLabel).toBe(replaySaveCopy(LANGUAGE).openReplay);
-    expect(view.getByText(replaySaveCopy(LANGUAGE).openReplay)).toBeTruthy();
-
     const conversationBefore = runtime.conversation.getState();
     const storeBefore = runtime.store.getState();
     const generation = runtime.generation;
     const authGeneration = runtime.bundle.authGeneration;
-    await press(view, 'qandeel-replay-preview');
-    await layOut(view);
+    // What the player did, as it did it: its pace runs on the composition's real clock, so a slow host may have read
+    // further (or to the end) by the time the steps below look. What is asserted is what it DID, not where it is.
+    const player = runtime.replayPlayer;
+    const played: boolean[] = [];
+    const unsubscribe = player.subscribe(() => {
+      const open = player.getState().open;
+      if (open !== null && open.replayId === PLAYER_IDS.opened) played.push(open.playing);
+    });
+    await openWhole(view);
+    unsubscribe();
 
-    // A REAL preview: the captured command, then the captured version read through the production clients.
-    const preview = h.http.matching('/preview');
-    expect(preview).toHaveLength(1);
-    expect(preview[0].authorization).toBe('Bearer token-1');
-    expect(JSON.parse(preview[0].body!)).toEqual({ commandId: expect.stringMatching(/^[0-9a-f-]{36}$/u), expectedDraftRevision: 1 });
+    // The one command: the whole conversation, named by the command and this Session only - no range, no identity.
+    const opens = h.http.matching('/replay/open');
+    expect(opens).toHaveLength(1);
+    expect(opens[0].authorization).toBe('Bearer token-1');
+    expect(JSON.parse(opens[0].body!)).toEqual({ commandId: expect.stringMatching(/^[0-9a-f-]{36}$/u), sessionId: runtime.bundle.sessionId });
+    noRetiredRequest(h);
+    // Opened at once: the server's record of it is read, then its finalized version through the production clients.
+    expect(h.http.matching(`/replay/${PLAYER_IDS.opened}/versions/${PLAYER_IDS.openedVersion}`).length).toBeGreaterThan(0);
     expect(view.getByTestId(REPLAY_PLAYER_TEST_ID)).toBeTruthy();
-    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[0].text);
+    // It played at once (D-07: no second act): one of the opened moments is shown, in order.
+    expect(played).toContain(true);
+    expect(player.getState().open).toMatchObject({ replayId: PLAYER_IDS.opened });
+    expect(MOMENT_TEXTS).toContain(text(view, 'qandeel-replay-text'));
+    for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired, HIDDEN)).toBeNull();
+    // Nothing to say while it plays: no saved line, no draft line, no lifecycle sentence.
+    expect(view.queryByTestId('qandeel-replay-player-sentence')).toBeNull();
+    expect(view.queryByTestId('qandeel-replay-notice')).toBeNull();
     // REPLAY-COSMOS-01: the passage's world is the Replay COSMOS stage; the pre-COSMOS renderer is not mounted.
     expect(view.getByTestId(REPLAY_COSMOS_TEST_ID)).toBeTruthy();
     expect(view.queryByTestId(MAP_SURFACE_TEST_ID)).toBeNull();
@@ -157,16 +182,22 @@ describe('S7-04 — Select → Saved Draft → Real Preview → Player → Priva
     expect(view.getByTestId('qandeel-conversation-input', HIDDEN).props.value).toBe('fixture: words not sent yet');
     expect(view.queryByTestId('qandeel-global-switcher')).toBeNull();
 
-    // S8B-07 CP2-A.1 correction round: the Replay's ONE timeline (the Spine is retired); stepped until the next moment.
+    // Paused by its own control (unless it already read to the end) and taken back to the first moment, so every step
+    // below is the reader's alone.
+    if (player.getState().open?.playing === true) await press(view, 'qandeel-replay-play');
+    expect(player.getState().open?.playing).toBe(false);
+    await act(async () => {
+      player.seek(1);
+      await settle();
+    });
+    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[0].text);
+    // The Replay's ONE timeline (S8B-07 CP2-A.1); stepped until the next moment.
     for (let i = 0; i < 60 && text(view, 'qandeel-replay-text') === MOMENTS[0].text; i += 1) {
       await fireEvent(view.getByTestId('qandeel-replay-timeline-line'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
       await act(async () => {
         await settle();
       });
     }
-    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[1].text);
-    await press(view, 'qandeel-replay-player-finalize');
-    expect(text(view, 'qandeel-replay-player-sentence')).toBe(PLAYER_WORDS.finalizedNotice);
     expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[1].text);
 
     await press(view, 'qandeel-replay-player-back');
@@ -179,84 +210,90 @@ describe('S7-04 — Select → Saved Draft → Real Preview → Player → Priva
     expect(h.ready().generation).toBe(generation);
     expect(h.ready().bundle.authGeneration).toBe(authGeneration);
     expect(h.http.creates()).toHaveLength(1);
+    // Nothing was sent to the conversation: D-02 / D-03, no additional message is ever needed.
     expect(h.http.matching('/turns').filter((call) => call.method === 'POST')).toHaveLength(0);
     for (const call of h.http.matching('/replay')) expect(call.authorization).toBe('Bearer token-1');
+    expect(h.http.matching('/replay').filter((call) => call.method === 'POST')).toHaveLength(1);
     expect(server.uncaptured).toEqual([]);
     view.unmount();
     h.dispose();
   });
 
-  it('from the Analysis: the END-edge entry opens the newest Replay; Reopen and a new preview; Android Back returns to the same Analysis', async () => {
+  it('from the Analysis: the END-edge entry opens the whole conversation at once; Android Back returns to the same Analysis', async () => {
     const back = systemBack();
     const { h, server, view } = await world();
     const runtime = h.ready();
-    await savePart(view);
-    await press(view, 'qandeel-replay-preview');
-    await press(view, 'qandeel-replay-player-finalize');
-    await press(view, 'qandeel-replay-player-back');
-
     await press(view, 'qandeel-depth-to-analysis');
     await layOut(view);
     const storeBefore = runtime.store.getState();
     expect(view.getByTestId('qandeel-replay-analysis-entry').props.accessibilityLabel).toBe(replayEntryCopy(LANGUAGE).replayName);
     await press(view, 'qandeel-replay-analysis-entry');
     await layOut(view);
+    expect(h.http.matching('/replay/open')).toHaveLength(1);
     expect(view.getByTestId(REPLAY_PLAYER_TEST_ID)).toBeTruthy();
+    expect(MOMENT_TEXTS).toContain(text(view, 'qandeel-replay-text'));
     expect(view.getByTestId('qandeel-replay-player-back').props.accessibilityLabel).toBe(conversationCopy(LANGUAGE).doorName);
-    expect(text(view, 'qandeel-replay-player-sentence')).toBe(PLAYER_WORDS.finalized);
+    for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired, HIDDEN)).toBeNull();
     // The Analysis beneath keeps its world and its camera; it is out of reach.
     expect(view.queryByTestId('qandeel-depth-to-conversation')).toBeNull();
     expect(view.getByTestId('qandeel-depth-to-conversation', HIDDEN)).toBeTruthy();
-
-    await press(view, 'qandeel-replay-player-reopen');
-    expect(text(view, 'qandeel-replay-player-sentence')).toBe(PLAYER_WORDS.reopenedNotice);
-    await press(view, 'qandeel-replay-player-preview');
-    await layOut(view);
-    expect(h.http.matching('/preview')).toHaveLength(2);
-    expect(text(view, 'qandeel-replay-text')).toBe((PLAYER_WIRE.scenes.second.moments as { moments: { text: string }[] }).moments[0].text);
 
     await back.press();
     expect(view.queryByTestId(REPLAY_PLAYER_TEST_ID)).toBeNull();
     expect(view.getByTestId('qandeel-depth-to-conversation')).toBeTruthy();
     expect(runtime.store.getState()).toBe(storeBefore);
+    noRetiredRequest(h);
     expect(server.uncaptured).toEqual([]);
     back.restore();
     view.unmount();
     h.dispose();
   });
 
-  // G-1 (corrected in S7-04, record §5): the draft was saved before the app restarted, so this generation has none of
-  // its own; the Analysis reaches it through the conversation's list, which now carries a draft with no version.
-  it('G-1: after a restart, the Analysis opens the draft saved before it from the list, and previews it', async () => {
+  // Backward compatibility (principle 4): the Replays the retired lifecycle made are kept and read by their id, through
+  // the same player, exactly as the server keeps them - no competing legacy runtime, and no lifecycle act offered.
+  it('backward compatibility: an earlier draft with no version is said plainly; the finalized one plays; nothing offers to preview, finalize or reopen', async () => {
     const { h, server, view } = await world();
-    server.listIs('listDraft');
-    await press(view, 'qandeel-depth-to-analysis');
+    const player = h.ready().replayPlayer;
+    const saved = { sessionId: h.ready().bundle.sessionId, replayId: PLAYER_IDS.replay };
+    server.readIs('readDraft');
+    await act(async () => {
+      player.openSaved(saved);
+      await settle();
+    });
     await layOut(view);
-    await press(view, 'qandeel-replay-analysis-entry');
-    await layOut(view);
-    expect(h.http.matching('/replay/drafts')).toHaveLength(0);
-    expect(h.http.matching('/replay/conversations/')).toHaveLength(1);
     expect(view.getByTestId(REPLAY_PLAYER_TEST_ID)).toBeTruthy();
-    expect(view.getByTestId('qandeel-replay-player-draft')).toBeTruthy();
-    await press(view, 'qandeel-replay-player-preview');
+    expect(text(view, 'qandeel-replay-player-sentence')).toBe(replayEntryCopy(LANGUAGE).notAvailable);
+    expect(view.queryByTestId('qandeel-replay-text')).toBeNull();
+    for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired, HIDDEN)).toBeNull();
+    await press(view, 'qandeel-replay-player-back');
+
+    server.readIs('readFinalized');
+    await act(async () => {
+      player.openSaved(saved);
+      await settle();
+    });
     await layOut(view);
-    expect(h.http.matching('/preview')).toHaveLength(1);
-    expect(text(view, 'qandeel-replay-text')).toBe(MOMENTS[0].text);
+    expect(text(view, 'qandeel-replay-text')).toBe((PLAYER_WIRE.scenes.preview.moments as { moments: { text: string }[] }).moments[0].text);
+    for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired, HIDDEN)).toBeNull();
+    // Reading a Replay made before is a read: no command at all.
+    expect(h.http.matching('/replay').filter((call) => call.method === 'POST')).toHaveLength(0);
+    noRetiredRequest(h);
     expect(server.uncaptured).toEqual([]);
     view.unmount();
     h.dispose();
   });
 
   it('a sign-out while the passage is open retires it with the generation: nothing of it stays, and a late answer shows nothing', async () => {
-    let release: (() => void) | null = null;
-    const { h, view } = await world();
+    const held: (() => Promise<void>)[] = [];
+    const { h, server, view } = await world();
     const player = h.ready().replayPlayer;
-    await savePart(view);
-    h.http.on('/preview', () => new Promise((resolve) => {
-      release = () => resolve({ status: 200, body: PLAYER_WIRE.steps.preview.body });
+    h.http.on('/versions/', (call) => new Promise((resolve) => {
+      held.push(async () => resolve(await served(server, call)));
     }));
-    await press(view, 'qandeel-replay-preview');
+    await press(view, 'qandeel-replay-entry');
+    await press(view, 'qandeel-replay-choose-whole');
     expect(view.getByTestId(REPLAY_PLAYER_TEST_ID)).toBeTruthy();
+    expect(held.length).toBeGreaterThan(0);
     await act(async () => {
       h.auth.emit(null, 'SIGNED_OUT');
       await settle();
@@ -266,25 +303,25 @@ describe('S7-04 — Select → Saved Draft → Real Preview → Player → Priva
     expect(player.getState().open).toBeNull();
     const before = h.http.calls.length;
     await act(async () => {
-      release?.();
+      for (const release of held) await release();
       await settle();
     });
     expect(player.getState().open).toBeNull();
     expect(h.http.calls.length).toBe(before);
+    for (const moment of MOMENTS) expect(view.queryAllByText(moment.text, { ...HIDDEN, exact: false })).toHaveLength(0);
     view.unmount();
     h.dispose();
   });
 
-  it('the gate ships closed: no preview action and no Analysis entry, and no lifecycle command is ever issued', async () => {
+  it('the gate ships closed: no Replay entry and no Analysis entry, and no Replay command is ever issued', async () => {
     const { h, view } = await world({ gate: false });
     expect(view.queryByTestId('qandeel-replay-entry')).toBeNull();
     await press(view, 'qandeel-depth-to-analysis');
     await layOut(view);
     expect(view.queryByTestId('qandeel-replay-analysis-entry')).toBeNull();
     expect(view.queryByTestId('qandeel-replay-analysis-entry-slot', HIDDEN)).toBeNull();
-    expect(h.http.matching('/preview')).toHaveLength(0);
-    expect(h.http.matching('/finalize')).toHaveLength(0);
-    expect(h.http.matching('/reopen')).toHaveLength(0);
+    expect(h.http.matching('/replay/open')).toHaveLength(0);
+    noRetiredRequest(h);
     expect(h.http.matching('/versions/')).toHaveLength(0);
     view.unmount();
     h.dispose();
@@ -292,26 +329,23 @@ describe('S7-04 — Select → Saved Draft → Real Preview → Player → Priva
 });
 
 /**
- * S7-05 D5 (1) — an account switch after a sign-out. Account A saves, previews and privately finalizes a Replay, then
- * signs out; account B signs in through the explicit path into its own Session. Nothing of A's Replay — its passage,
- * its notice, its conversation, its ids — reaches B's screen or B's requests, and B's Analysis offers B's own (empty)
- * history, never A's. The Replay A made is the captured one; B's server answers B's own reads only.
+ * S7-05 D5 (1) — an account switch after a sign-out. Account A opens a Replay of its conversation, then signs out;
+ * account B signs in through the explicit path into its own Session. Nothing of A's Replay — its passage, its
+ * conversation, its ids — reaches B's screen or B's requests, and B's own Replay entry names B's Session only. The
+ * Replay A opened is the captured one; B's server answers B's own requests only.
  */
 describe('S7-05 D5 — an account switch after a sign-out shows nothing of the previous account', () => {
   const USER_2 = { userId: 'user-2', accessToken: 'token-2' };
   const B = `Bearer ${USER_2.accessToken}`;
 
-  it('A finalizes a Replay and signs out; B signs in: no passage, notice, conversation or id of A appears, and no request of B names A', async () => {
+  it('A opens a Replay and signs out; B signs in: no passage, conversation or id of A appears, and no request of B names A', async () => {
     const { h, server, view } = await world();
-    await savePart(view);
-    await press(view, 'qandeel-replay-preview');
-    await layOut(view);
-    await press(view, 'qandeel-replay-player-finalize');
-    expect(text(view, 'qandeel-replay-player-sentence')).toBe(PLAYER_WORDS.finalizedNotice);
+    await openWhole(view);
+    expect(MOMENT_TEXTS).toContain(text(view, 'qandeel-replay-text'));
     expect(h.ready().bundle.sessionId).toBe(SESSION_A);
 
     // B's own world, routed by B's credential: a new Session with one committed exchange of its own (so B's Analysis
-    // entry is live, not a held slot), and an empty Replay history.
+    // entry is live, not a held slot). B's own open is answered with a governed word by B's fixture server.
     const own = (call: { authorization: string | null }) => call.authorization === B;
     const unexpectedOfB: string[] = [];
     const HISTORY_B = [exchange('fixture: the second account’s words')];
@@ -327,12 +361,11 @@ describe('S7-05 D5 — an account switch after a sign-out shows nothing of the p
     h.http.on('/replay', async (call) => {
       if (own(call)) {
         if (call.url.endsWith('/replay/capability')) return { status: 200, body: { creationAvailable: true } };
-        if (call.url.endsWith(`/replay/conversations/${SESSION_B}`)) return { status: 200, body: { replays: [] } };
+        if (call.url.endsWith('/replay/open') && call.method === 'POST') return { status: 200, body: { outcome: 'UNAVAILABLE' } };
         unexpectedOfB.push(`${call.method} ${call.url}`);
         return { status: 404, body: { code: 'NOT_FOUND' } };
       }
-      const answer = await server.fetch(call.url, { method: call.method, ...(call.body === null ? {} : { body: call.body }) });
-      return { status: answer.status, body: await answer.json() };
+      return served(server, call);
     });
 
     await act(async () => {
@@ -353,21 +386,22 @@ describe('S7-05 D5 — an account switch after a sign-out shows nothing of the p
     expect(second.replayPlayer.getState().open).toBeNull();
     await layOut(view);
 
-    // B's own conversation is on screen; nothing of A, mounted or hidden: no passage, no saved notice, none of A's words.
+    // B's own conversation is on screen; nothing of A, mounted or hidden: no passage, no notice, none of A's words.
     expect(view.getAllByText(HISTORY_B[0].userTurn.content, { exact: false }).length).toBeGreaterThan(0);
     expect(view.queryByTestId(REPLAY_PLAYER_TEST_ID, HIDDEN)).toBeNull();
     expect(view.queryByTestId('qandeel-replay-notice', HIDDEN)).toBeNull();
     for (const exchangeOfA of HISTORY) expect(view.queryAllByText(exchangeOfA.userTurn.content, { ...HIDDEN, exact: false })).toHaveLength(0);
     for (const moment of MOMENTS) expect(view.queryAllByText(moment.text, { ...HIDDEN, exact: false })).toHaveLength(0);
 
-    // B's Analysis: its Replay entry (the gate answers B open) reads B's own empty history, never A's Replay.
+    // B's Analysis: its Replay entry (the gate answers B open) opens B's own conversation, never A's.
     await press(view, 'qandeel-depth-to-analysis');
     await layOut(view);
     await press(view, 'qandeel-replay-analysis-entry');
     await layOut(view);
-    const listsOfB = h.http.calls.slice(signedOutAt).filter((call) => call.url.includes('/replay/conversations/'));
-    expect(listsOfB.length).toBeGreaterThan(0);
-    for (const call of listsOfB) expect(call.url.endsWith(`/replay/conversations/${SESSION_B}`)).toBe(true);
+    const opensOfB = h.http.calls.slice(signedOutAt).filter((call) => call.url.endsWith('/replay/open'));
+    expect(opensOfB).toHaveLength(1);
+    expect(JSON.parse(opensOfB[0].body!)).toEqual({ commandId: expect.stringMatching(/^[0-9a-f-]{36}$/u), sessionId: SESSION_B });
+    expect(view.queryByTestId(REPLAY_PLAYER_TEST_ID, HIDDEN)).toBeNull();
     for (const moment of MOMENTS) expect(view.queryAllByText(moment.text, { ...HIDDEN, exact: false })).toHaveLength(0);
 
     // Every request after the sign-out is B's, and none names A's Session, A's Replay or A's version.
@@ -376,13 +410,13 @@ describe('S7-05 D5 — an account switch after a sign-out shows nothing of the p
     expect(afterSwitch.some((call) => call.url.endsWith('/replay/capability'))).toBe(true);
     for (const call of afterSwitch) {
       if (call.authorization !== null) expect(call.authorization).toBe(B);
-      for (const ofA of [SESSION_A, PLAYER_IDS.replay, PLAYER_IDS.v1, PLAYER_IDS.session]) {
+      for (const ofA of [SESSION_A, PLAYER_IDS.opened, PLAYER_IDS.openedVersion, PLAYER_IDS.session]) {
         expect(call.url).not.toContain(ofA);
         expect(call.body ?? '').not.toContain(ofA);
       }
     }
     expect(unexpectedOfB).toEqual([]);
-    expect(h.http.matching('/replay').filter((call) => call.authorization === B && call.method === 'POST')).toHaveLength(0);
+    noRetiredRequest(h);
     view.unmount();
     h.dispose();
   });
@@ -392,30 +426,34 @@ describe('S7-05 D5 — an account switch after a sign-out shows nothing of the p
  * S7-05 D5 (4) — NOT_VIEWABLE through the real path, in the production composition. The chain is real end to end: the
  * 0169 wrappers' rows on a real PostgreSQL database (verifier E07 proves the same withdrawal there), passed through the
  * REAL ReplayService (`apps/api/src/replay/replay-player-proof.spec.ts`), give the captured wire the production clients
- * read here. The reader saves the captured source part (1 .. 3), previews it, and its original message changes before
- * they save a private copy: the finalization is refused, and the passage reads its version again as NOT_VIEWABLE.
+ * read here. A Replay of the captured source part (1 .. 3), made before, plays; its original message then changes, and
+ * the same Replay read again is NOT_VIEWABLE.
+ *
+ * RE-ANCHORED by REPLAY-RECOVERY-01: the second read used to follow a refused Finalize; that act is retired, so the
+ * reader opens the same Replay again, which reads its version again.
  */
 describe('S7-05 D5 — NOT_VIEWABLE through the real path, in the production composition', () => {
-  it('the source changes after the preview: Finalize is refused, and the passage shows the reason and both layers — no text, no Map, no analysis read', async () => {
+  it('the source changes after a Replay was made: read again, the passage shows the reason and both layers — no text, no Map, no analysis read', async () => {
     const { h, server, view } = await world();
     const COMPOSITE_WORDS = replayCompositeCopy(LANGUAGE);
     const SOURCE_MOMENTS = (PLAYER_WIRE.scenes.source.moments as { moments: { text: string }[] }).moments;
-    await press(view, 'qandeel-replay-entry');
-    await press(view, 'qandeel-replay-choose-part');
-    await press(view, `qandeel-selectable-${HISTORY[0].userTurn.id}`);
-    await press(view, `qandeel-selectable-${HISTORY[0].reply!.id}`);
-    await press(view, 'qandeel-replay-save');
-    expect(JSON.parse(h.http.matching('/replay/drafts')[0].body!)).toMatchObject({ firstTc: 1, lastTc: 3 });
-    await press(view, 'qandeel-replay-preview');
+    const player = h.ready().replayPlayer;
+    const saved = { sessionId: h.ready().bundle.sessionId, replayId: PLAYER_IDS.source };
+    await act(async () => {
+      player.openSaved(saved);
+      await settle();
+    });
     await layOut(view);
     expect(text(view, 'qandeel-replay-text')).toBe(SOURCE_MOMENTS[0].text);
     expect(view.queryByTestId('qandeel-replay-not-viewable')).toBeNull();
+    await press(view, 'qandeel-replay-player-back');
 
     server.withdrawSource();
-    await press(view, 'qandeel-replay-player-finalize');
+    await act(async () => {
+      player.openSaved(saved);
+      await settle();
+    });
     await layOut(view);
-    expect(text(view, 'qandeel-replay-player-sentence')).toBe(replayEntryCopy(LANGUAGE).changed);
-    expect(h.http.matching('/finalize')).toHaveLength(1);
     const analysisReadsBefore = h.http.matching('/analysis').length;
     await layOut(view);
 
@@ -437,6 +475,7 @@ describe('S7-05 D5 — NOT_VIEWABLE through the real path, in the production com
     });
     expect(h.http.matching('/analysis').length).toBe(analysisReadsBefore);
     for (const call of h.http.matching(`/replay/${PLAYER_IDS.source}/versions/`)) expect(call.authorization).toBe('Bearer token-1');
+    expect(h.http.matching('/replay').filter((call) => call.method === 'POST')).toHaveLength(0);
     expect(server.uncaptured).toEqual([]);
     view.unmount();
     h.dispose();

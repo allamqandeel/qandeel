@@ -40,6 +40,7 @@ test('§12 — the public barrel is exactly this surface, and the three private 
   // S7-02 added exactly one: ReplayApiClient, the Personal Replay entry transport (a plain class).
   // S7-03 added exactly one: ReplayHistoryApiClient, the read-only version / moments / moment-analysis transport (a plain class).
   // S7-04 added exactly one: ReplayLifecycleApiClient, the preview / finalize / reopen transport (a plain class).
+  // REPLAY-RECOVERY-01 removed exactly that one: the S7-04 lifecycle is retired (0209 section 7b), superseded by the open act.
   // S8A-05 CP1 added exactly four, deliberately: the Public topic sections and the two text bounds of a topic draft
   // (PUBLIC_TOPIC_SECTIONS, PUBLIC_TOPIC_TEXT_MAX, PUBLIC_TOPIC_TITLE_MAX; server keys and limits, not reader-facing copy)
   // and publicEntryLabel, the one rule that names a Public topic by its human title, else its meaning, so the map, search,
@@ -90,7 +91,6 @@ test('§12 — the public barrel is exactly this surface, and the three private 
     'PushApiClient',
     'ReplayApiClient',
     'ReplayHistoryApiClient',
-    'ReplayLifecycleApiClient',
     'SIGN_UP_METADATA_KEYS',
     'SUPABASE_AUTH_OPTIONS',
     'SharedWorldApiClient',
@@ -138,7 +138,7 @@ test('P55/P57 — the layer exports no React component and no reader-facing copy
     // S6-05's Introduction World transport is a plain class too, and so are S6-06's sharing and continuation transports.
     // S7-02's Replay entry transport is a plain class too, and so is S7-03's read-only Replay history transport, and S7-04's
     // Replay lifecycle transport.
-    if (['ConversationSessionApiClient', 'ConversationTurnApiClient', 'AccountApiClient', 'LoginIdAvailabilityClient', 'UnderstandingApiClient', 'ActivityApiClient', 'PushApiClient', 'SharedWorldApiClient', 'PublicWorldApiClient', 'PublicAuthoringApiClient', 'InteractionPreferencesApiClient', 'IntroductionsApiClient', 'IntroductionProposalsApiClient', 'IntroductionWorldsApiClient', 'IntroductionSharingApiClient', 'IntroductionContinuationApiClient', 'IntroductionAlertsApiClient', 'IntroductionsEnrollmentApiClient', 'ReplayApiClient', 'ReplayHistoryApiClient', 'ReplayLifecycleApiClient', 'CallTruthApiClient', 'ConversationCatalogApiClient', 'CurrentPersonalWorldApiClient'].includes(name)) continue;
+    if (['ConversationSessionApiClient', 'ConversationTurnApiClient', 'AccountApiClient', 'LoginIdAvailabilityClient', 'UnderstandingApiClient', 'ActivityApiClient', 'PushApiClient', 'SharedWorldApiClient', 'PublicWorldApiClient', 'PublicAuthoringApiClient', 'InteractionPreferencesApiClient', 'IntroductionsApiClient', 'IntroductionProposalsApiClient', 'IntroductionWorldsApiClient', 'IntroductionSharingApiClient', 'IntroductionContinuationApiClient', 'IntroductionAlertsApiClient', 'IntroductionsEnrollmentApiClient', 'ReplayApiClient', 'ReplayHistoryApiClient', 'CallTruthApiClient', 'ConversationCatalogApiClient', 'CurrentPersonalWorldApiClient'].includes(name)) continue;
     expect(name[0]).toBe(name[0].toLowerCase());
   }
   // The only strings the layer exports are config KEY NAMES and client option flags — never a

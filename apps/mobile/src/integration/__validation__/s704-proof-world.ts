@@ -3,8 +3,9 @@
  *
  * The S7-04 visual proof renders the PRODUCTION phase surface (`RuntimePhaseSurface`) over a runtime built by the
  * production `createIntegrationRuntime`, exactly as the W1A-01 proof does, so the Replay player is seen where it lives:
- * over the Personal depth composition, entered from the Conversation's saved line and from the Analysis, and closed
- * back to the depth it came from. Two things cannot exist in a proof build, and this file stands in for exactly those:
+ * over the Personal depth composition, entered from the Conversation's Replay entry and from the Analysis, and closed
+ * back to the depth it came from (REPLAY-RECOVERY-01: Replay → the whole conversation → watch, one act; the saved line
+ * and the S7-04 lifecycle it led to are retired). Two things cannot exist in a proof build, and this file stands in for exactly those:
  *
  *   - the identity: an in-memory `SupabaseAuthPort` that is already authenticated, so no credential is entered,
  *     stored or sent anywhere;
@@ -42,7 +43,7 @@ const THREADS = [
   { id: 's704-proof-thread-3', x: '-760000', y: '610000' },
 ];
 
-/** The fixture conversation (fixture words). Its first four committed messages are the captured draft's range. */
+/** The fixture conversation (fixture words). The captured Replay played over it is the whole captured conversation. */
 const HISTORY = [
   exchange('اليوم كان طويل ومش قادر أركّز', { reply: 'واضح إن اليوم كان تقيل. إيه أكتر حاجة شدّت انتباهك؟', order: 1 }),
   exchange('الـdeadline بتاع الـproject اتقدّم يومين', { reply: 'ده تغيير كبير في وقت قصير. إيه اللي لسه ناقص؟', order: 2 }),
@@ -53,7 +54,7 @@ const turnEvent = (turnId: string, firstSp: number, lastSp: number, sessionId: s
   type: CONVERSATIONAL_UNITS_COMMITTED, version: 1, sessionId, batchId: `batch-${firstSp}-${lastSp}`, sourceTurnId: turnId, firstSp, lastSp,
   unitCount: lastSp - firstSp + 1,
 });
-/** The committed units, so the part [first message .. second reply] is SP 1 .. 6 — the captured draft's range. */
+/** The committed units of the fixture conversation, SP 1 .. 8. */
 const EVENTS = [
   turnEvent(HISTORY[0].userTurn.id, 1, 2, SESSION), turnEvent(HISTORY[0].reply!.id, 3, 3, SESSION),
   turnEvent(HISTORY[1].userTurn.id, 4, 4, SESSION), turnEvent(HISTORY[1].reply!.id, 5, 6, SESSION),

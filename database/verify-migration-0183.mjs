@@ -45,6 +45,7 @@ import { fastVoiceApplied, historicalVoiceConsentVersions, VOICE_CONSENT_V3, voi
 import { endFixtureCall, fixtureCall, liveCallApplied, voiceInternals0189 } from './live-call-0189-anchor.mjs';
 import { liveCallTurnsApplied, substitutedBody as liveCallBody, voiceInternals0190 } from './live-call-0190-substitutions.mjs';
 import { liveCallHalvesApplied, substitutedBody as liveCallHalfBody, voiceInternals0191 } from './live-call-0191-substitutions.mjs';
+import { replayRecoveryApplied, replayRecoverySuccessor, substitutedBody as replayRecoveryBody } from './replay-recovery-0209-substitutions.mjs';
 import { liveCallTextTurnApplied, voiceInternals0192 } from './live-call-0192-substitutions.mjs';
 import { transientMediaApplied, voiceInternals0196 } from './transient-media-0196-census.mjs';
 import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207 } from './replay-rb2-census.mjs';
@@ -551,9 +552,14 @@ async function verifyCatalogue(report) {
       // S8B-05 CP3 re-anchor (migration 0191): the batch writer is live as 0191's declared re-statement of this 0183 body,
       // with exactly its INPUT-01 edit (live-call-0191-substitutions.mjs; verify-migration-0191 proves the chain).
       const halfSuccessor = substitution.key === 'live-producer' && await liveCallHalvesApplied(rows);
-      const liveBody = halfSuccessor ? liveCallHalfBody('writer-input-01') : liveCallSuccessor ? liveCallBody('personal-export')
+      // REPLAY-RECOVERY-01 re-anchor (migration 0209): a Replay function 0209 forward-replaces from this 0183 statement is live
+      // as its declared 0209 body (replay-recovery-0209-substitutions.mjs, whose origin is this statement; verify-migration-0209
+      // R00a proves the chain).
+      const recovery = replayRecoverySuccessor(substitution.header, '0183');
+      const liveBody = recovery && await replayRecoveryApplied(rows) ? replayRecoveryBody(recovery)
+        : halfSuccessor ? liveCallHalfBody('writer-input-01') : liveCallSuccessor ? liveCallBody('personal-export')
         : successor && await voiceNotesApplied(rows) ? notesBody(successor.key) : written.body;
-      assert.ok(live.some((r) => r.prosrc === liveBody), `S0d ${substitution.key}: the live body is the 0183 body (or its declared 0186 / 0190 / 0191 successor)`);
+      assert.ok(live.some((r) => r.prosrc === liveBody), `S0d ${substitution.key}: the live body is the 0183 body (or its declared 0186 / 0190 / 0191 / 0209 successor)`);
     }
     // The 0150 coordinator is not re-created: the producer it calls carries VA-3.
     assert.doesNotMatch(text, /FUNCTION public\.commit_finalized_exchange_with_full_semantic_chain_v1\(/u, 'S0d the coordinator is untouched');
@@ -862,7 +868,12 @@ async function verifyBehaviour(report) {
       for (const f of live) {
         assert.equal(new RegExp(`FUNCTION ${f.name.replace('.', '\\.')}\\(`, 'u').test(ours), false, `A5s 0183 / 0184 never re-create ${f.name}`);
         const body = f.prosrc.replace(/\r\n/gu, '\n');
-        if (RECREATED_BY_0208.includes(f.name)) {
+        // REPLAY-RECOVERY-01 (0209), declared: the approvers derivation is 0208's statement plus exactly 0209's 'approvers'
+        // edits (the creator's own conversation TURN is a source item); verify-migration-0209 R00a proves the chain.
+        const recovered = RECREATED_BY_0208.includes(f.name) ? replayRecoverySuccessor(`FUNCTION ${f.name}(`, '0208') : null;
+        if (recovered && await replayRecoveryApplied(rows)) {
+          assert.equal(body, replayRecoveryBody(recovered), `A5s ${f.name} is exactly 0209's declared successor of 0208's body`);
+        } else if (RECREATED_BY_0208.includes(f.name)) {
           assert.equal(body, by0208.get(f.name), `A5s ${f.name} is exactly 0208's body`);
         } else if (NARROWED_BY_0208.includes(f.name)) {
           const at = body.indexOf(ERASURE_PREFIX);

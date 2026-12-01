@@ -11,6 +11,8 @@
  *   NOT_VIEWABLE             the version is not viewable now (its reason and both layers come with the version);
  *   NOT_CURRENTLY_AVAILABLE  this moment's sealed analysis is not available now (ANALYSIS_NOT_CURRENTLY_AVAILABLE);
  *   NOT_FOUND                not this reader's, or no longer there;
+ *   NOT_ANALYZED             REPLAY-RECOVERY-01 (0209): no sealed analysis existed at or before this moment; nothing is
+ *                            claimed for it, and its message is still shown;
  *   FAILED                   nothing usable arrived — a technical failure, retryable, and NEVER an empty history.
  *
  * Cross-read consistency: the version and its moments are two reads, so they are used together only when they agree. A
@@ -56,6 +58,7 @@ export type ReplayAnalysisState =
   | { readonly status: 'FAILED' }
   | { readonly status: 'NOT_FOUND' }
   | { readonly status: 'NOT_CURRENTLY_AVAILABLE' }
+  | { readonly status: 'NOT_ANALYZED' }
   | { readonly status: 'AVAILABLE'; readonly analysis: Extract<ReplayMomentAnalysis, { outcome: 'AVAILABLE' }> };
 
 export interface ReplayCompositeController {
@@ -80,7 +83,9 @@ const keyOf = (ordinal: number, depth: HistoricalSemanticDepth) => `${ordinal} $
  * viewable. An original-audio moment never carries text (0183 R-1), viewable or not (S8B-07 CP1-B F-1, as the API reads it).
  */
 function consistent(version: ReplayHistoryVersion, moments: readonly ReplayHistoryMoment[]): boolean {
-  if (moments.length !== version.momentCount || moments.some((moment) => moment.tc < version.firstTc || moment.tc > version.lastTc)) return false;
+  // REPLAY-RECOVERY-01 (0209): a moment's own Session Position, where it has one, is inside the version's range.
+  const outside = (tc: number | null) => tc !== null && (version.firstTc === null || version.lastTc === null || tc < version.firstTc || tc > version.lastTc);
+  if (moments.length !== version.momentCount || moments.some((moment) => outside(moment.tc))) return false;
   if (moments.some((moment) => moment.originalMedium === 'ORIGINAL_AUDIO' && moment.text !== null)) return false;
   const texts = moments.filter((moment) => moment.originalMedium !== 'ORIGINAL_AUDIO');
   return version.viewing.state === 'VIEWABLE' ? texts.every((moment) => moment.text !== null) : texts.every((moment) => moment.text === null);
@@ -151,6 +156,7 @@ export function createReplayCompositeController(reader: ReplayHistoryReader, rep
       revoke();
       return;
     } else if (answer.analysis.outcome === 'ANALYSIS_NOT_CURRENTLY_AVAILABLE') next = { status: 'NOT_CURRENTLY_AVAILABLE' };
+    else if (answer.analysis.outcome === 'NOT_ANALYZED') next = { status: 'NOT_ANALYZED' };
     else next = { status: 'AVAILABLE', analysis: answer.analysis };
     analyses.set(keyOf(ordinal, depth), next);
     changed();
