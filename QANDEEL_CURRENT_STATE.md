@@ -1,5 +1,20 @@
 # QANDEEL — Current State
 
+> **S8B-07 CP2-B — FINAL CORRECTION AND TARGETED VALIDATION (F-1 … F-7) DONE LOCALLY — LOCAL COMMITS ONLY: NOT PUSHED, NOT MERGED, NOT EFFECTIVE, NOT CLOSED — DRAFT PR #420 (remote head unchanged) — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.24. Where it differs from the entries below, it binds.
+> - **F-1:** the Copy Gate row is APPROVED («النشر في العالم العام غير متاح حاليًا.») and the Copy Gate is CLOSED. While the Public gate is closed, the publish act is a visible disabled button with that line; a press creates nothing. It stays disabled even beside a PUBLISH package an earlier preparation left. In Arabic the sheet reads from the right.
+> - **F-2:** the historical Arabic names are drawn in the video, from their right moments, joined and legible, the same as in the player (world v4; V-b 35/35).
+> - **F-3:** V-d PASS on HONOR (`sha256(mdat)` and every timing table unchanged by the sanitizer).
+> - **F-4:** the export percentage counts every encoded frame.
+> - **F-5:** H-R10c PASS on HONOR (a declared client stand-in reaches the real upload; the gate stays closed).
+> - **AC matrix:**
+>   - AC-R1, AC-R2, AC-R3a, AC-R4: PASS;
+>   - AC-R6: PASS for the simulated call;
+>   - AC-R3b: Stage 9, NOT TESTED;
+>   - AC-R5: not started;
+>   - real call and iOS: NOT TESTED.
+>
+> No push, CI rerun, merge, deployment, hosting or opened gate. Stage 9, `PUB-GATE`, CP3, `INTEL-SEMANTIC-REVIEW-01` and S8B-08 are not started. The next migration number is `0209`.
+>
 > **S8B-07 CP2-B — C-1 RECORDED; `REPLAY-DIST-01` IMPLEMENTED LOCALLY AND VALIDATED (migration `0208`) UNDER THE PRODUCT OWNER'S "FINAL IMPLEMENTATION AUTHORIZATION" — LOCAL COMMITS ONLY: NOT PUSHED, NOT MERGED, NOT EFFECTIVE, NOT CLOSED — DRAFT PR #420 (remote head unchanged) — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.23.
 > - **C-1 (product decision):** for every Public content type (written topics, "Publish from QANDEEL", Replay videos), the publisher chooses the idea cluster, and QANDEEL may suggest one. The engine organizes only inside the chosen cluster. The privacy rules are mandatory. The mechanism is Stage 9's ([`PUB-SEL-01`](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md)).
 > - **Implemented (`0208`, API, mobile):**

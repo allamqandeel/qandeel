@@ -1,5 +1,13 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-01, latest (status only; authorizes no implementation):** the Product Owner's FINAL CORRECTION AND TARGETED VALIDATION for S8B-07 CP2-B is done LOCALLY:
+>   - F-1: the closed-gate publish act is visible and disabled, with the approved line; the Copy Gate is CLOSED;
+>   - F-2: the historical Arabic names are drawn in the video;
+>   - V-d and H-R10c PASS on HONOR;
+>   - the export percentage is corrected.
+>
+> Local commits only; not pushed, not merged, not effective. CP2-B is not closed, and the sequence is unchanged. Push and merge wait for the PO's separate authorization (record §23.24).
+>
 > **2026-11-30, latest (status only; authorizes no implementation):** under the Product Owner's "FINAL IMPLEMENTATION AUTHORIZATION — REPLAY-DIST-01", `REPLAY-DIST-01` (M-1 … M-4, migration `0208`) is implemented and validated LOCALLY: local commits only, not pushed, not merged, not effective; CP2-B is not closed. C-1 (the publisher chooses the idea cluster for every Public content type) is recorded in `PUB-SEL-01`. Its mechanism is Stage 9's. The sequence is unchanged; push and merge wait for the PO's separate authorization (record §23.23).
 
 > **2026-11-30, later (status only; authorizes no implementation):** within CP2-B, the Product Owner's R2 decisions and G-1 (the creator's own path: «إنشاء فيديو» in the Replay Player) are implemented on Draft PR #420, not merged ([S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.13). CP2-B still needs the one HONOR session and the focused iOS simulator proof. G-2 (`QAN-BL-REPLAY-PUB-01`) comes before S8B-07 closes. The sequence after CP2-B is unchanged.

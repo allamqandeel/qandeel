@@ -4250,6 +4250,14 @@ status is unchanged.
 
 The status is unchanged.
 
+*Progress (S8B-07 CP2-B, 2026-12-01; the PO's "FINAL CORRECTION AND TARGETED VALIDATION"; record §23.24; local commits only; not a disposition):* VIS-02 on HONOR, world v4:
+- V-b: 35 / 35 instants every 2 s, min SSIM(Y) 0.98516.
+- V-c: USER 15 / 15 and QANDEEL 15 / 15, for the whole Replay and for a contiguous part (TC 1 – 5).
+- V-d: PASS. A proof build logged read-only digests immediately before and after `ExportSanitizer.apply`. `sha256(mdat)`, every timing and sample table and both decoder configurations are unchanged, and AFTER equals the delivered file.
+- The Arabic names in the video: PASS. «المدير», then the alias «مديري في الشغل» from TC 6 (never before), «أحمد» and «الشغل» are drawn, joined, right to left and legible, the same as in the player.
+
+Closing the item is the Product Owner's decision. The status and owner are unchanged.
+
 ### `QAN-BL-NAV-04` — No Full Personal Detail Surface Beyond the PEEK (PERSONAL-DETAIL-01)
 
 - **Title / Finding:** the Personal Detail Sheet is PEEK-only (G-7, V1). There is no full Personal detail surface for a

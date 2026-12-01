@@ -1,5 +1,7 @@
 # QANDEEL S8B-07 — Original Audio Replay, Media Rendering & Distribution: Implementation Record v1
 
+**Slice (2026-12-01, CP2-B, FINAL CORRECTION):** S8B-07 CP2-B — **NOT CLOSED — NOT MERGED.** The Product Owner's FINAL CORRECTION AND TARGETED VALIDATION (F-1 … F-7) is done LOCALLY; local commits only, nothing pushed (§23.24). F-1 is corrected and its Copy Gate row APPROVED; the historical names, V-d and H-R10c PASS on HONOR; the percentage is corrected. AC-R3b (Stage 9), AC-R5 (`QANDEEL-REAL-EXPERIENCE-01`), a real call and the physical iPhone are NOT TESTED.
+
 **Slice (2026-11-30, CP2-B, REPLAY-DIST-01):** S8B-07 CP2-B — **NOT CLOSED — NOT MERGED.** `REPLAY-DIST-01` (M-1 … M-4, migration `0208`) and C-1 are implemented and validated LOCALLY under the Product Owner's FINAL IMPLEMENTATION AUTHORIZATION; local commits only, nothing pushed (§23.23). AC-R3b (`PUBLISHED`, another account, withdrawal after a real publication), AC-R5 (`QANDEEL-REAL-EXPERIENCE-01`), a real call and the physical iPhone are NOT TESTED.
 
 **Slice (2026-11-30, CP2-B):** S8B-07 CP2-B — save, share and publish the finished Replay video — **IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED** on Draft PR #420 (§23). Migration `0207` (not hosted); `QANDEEL_REPLAY_EXPORT_SANITIZATION_V1` on both phones and the server; the proxied checked public upload (control B); the one working copy and its server deadline; the one sheet after DONE (not mounted: no product entry starts an export). **NOT TESTED:** the HONOR session H-1 – H-12, VIS-02 V-b / V-c, the SEI scan of iOS output, on-phone sanitization time and memory (a real HONOR export, sanitized by the reference on this PC, shows no SEI, every metadata tag removed and `mdat` and the decode unchanged: §23.11), physical iPhone. The Copy Gate is PROPOSED. `REPLAY_AUDIO_DISTRIBUTION` stays DISABLED; I-06C refuses. No merge, deployment, hosting or opened gate. S8B-07 is not closed (CP3 stays its own, not started). *(Later the same day, §23.13: the Product Owner's R2 decisions — the Copy Gate CLOSED, 26 rows; D1 and D2 (a) — and G-1, the creator's own path: «إنشاء فيديو» in the Replay Player's bar now starts the export and mounts the sheet. Still IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED.)*
@@ -5320,5 +5322,122 @@ stack served an `apps/api/dist` built before 0208, a setup error that was correc
 in place after faststart, so no raw copy exists, and a release build is not debuggable. It is not PASS. A simulated call
 is not a real call, and the real call stays AC-R5. iOS is NOT TESTED: there is no simulator on Windows, and macOS CI is
 not authorized.
+
+CP2-B is not closed. Nothing is pushed or merged.
+
+### 23.24 FINAL CORRECTION AND TARGETED VALIDATION, F-1 … F-7 (2026-12-01; LOCAL COMMITS ONLY — NOT PUSHED, NOT MERGED, NOT EFFECTIVE)
+
+**The Product Owner's authorization ("S8B-07 CP2-B — FINAL CORRECTION AND TARGETED VALIDATION", PO APPROVED; local
+correction and validation only).** Push, CI rerun, merge, deployment, hosting, paid AI or paid resources, `PUB-GATE`,
+Stage 9, CP3, `INTEL-SEMANTIC-REVIEW-01` and S8B-08 stay NOT AUTHORIZED. No approved decision is re-opened. Local commits
+`fa4aaaad` and `ed0fadb5` (mobile only; no migration, API, engine, Video Writer, sanitizer or quality change).
+
+**F-1, the closed Public gate on the sheet.**
+- The Copy Gate row is APPROVED in the Product Owner's own wording and the Copy Gate is CLOSED again:
+  «النشر في العالم العام غير متاح حاليًا.» / "Publishing in Public World is not available right now." It replaces the
+  PROPOSED row of §23.23.
+- While the hint says `PUBLIC_PUBLICATION_NOT_OPEN`, the publish act stays VISIBLE as a disabled button («نشر في العالم
+  العام», accessible state disabled, its name carrying the approved line), with the line under it. A press does nothing:
+  no confirmation, no package, no upload. No `PUB-GATE` and no redesign.
+- **Found on HONOR and corrected (`ed0fadb5`).** The controller offered the live act whenever a PUBLISH package row
+  existed, even with the gate closed: a Replay whose PUBLISH package an earlier preparation left (here the H-R10c run)
+  showed the live act again. Now a closed gate always gives the disabled act, beside such a row too, and `publish()`
+  itself does nothing unless the act is offered. An already `PUBLISHED` video keeps its withdrawal.
+- **RTL (the Product Owner's note, 2026-12-01).** In Arabic every line and act of the sheet and of the creating panel now
+  starts from the right edge (`readerSide`, as the Replay entry does), and the preview sits on the right. English is
+  unchanged.
+- Mobile tests: the approved row; the disabled act and the press; the left-over PUBLISH package; the withdrawal kept; the
+  RTL alignment. The left-over-package test and the RTL test fail on the previous code (in-place revert, restored).
+- HONOR (APK built from `ed0fadb5`, sha256 `3a7c58f9…`), on the Replay whose PUBLISH package the H-R10c run left:
+  - in Arabic (the proof app's own locale), the sheet reads from the right and the act is shown disabled (`enabled=false`)
+    with «النشر في العالم العام غير متاح حاليًا.»;
+  - in English, the act is disabled with "Publishing in Public World is not available right now.", and the layout is
+    unchanged;
+  - in both, a press gives no confirmation and leaves the state unchanged, and the package rows are identical before and
+    after.
+
+**F-2, the historical Arabic names in the video (world v4).** The test world was corrected and nothing in the focus or
+drawing rules, COSMOS or Golden S3-R2 changed. A seventh-moment exchange («وكمان الشغل كتير الأيام دي.») establishes a
+new Thread («الشغل») by an explicit focus shift, so the camera moves on naturally and the alias's Thread is in view.
+- The names the creator reads: «المدير» (grounding) at TC 1 – 5; «أحمد» from TC 3; at TC 6 – 7 «الشغل», the alias
+  «مديري في الشغل» (USER_ALIAS) and «أحمد».
+- Frames: at 41 s «المدير» is drawn, the same in the player and the video. From 43 s to 59 s only «أحمد», and frames
+  1799 / 1800 carry no alias. From 60 s (TC 6) the alias appears. At 61 s it is cut at the edge while the camera moves,
+  the same in both. At 62, 64 and 65 s and in the closing hold «مديري في الشغل», «أحمد» and «الشغل» are drawn in full,
+  joined, right to left and legible.
+- The player equals the video: V-b 35 / 35 instants every 2 s, min SSIM(Y) 0.98516 (reported apart from the names).
+- After a post-call rename the Replay's names are unchanged (H-R4b PASS) and a new video equals the first (H-R4c, SSIM
+  1.000000).
+
+**F-3, V-d on HONOR: PASS.** A proof build only (separate package; the hook copied in at build time and removed by git
+at exit, the removal checked) logged read-only digests of the one ready file immediately before and after
+`ExportSanitizer.apply`. No byte was written, no copy was kept, and the production sanitizer and engine are unchanged.
+- AFTER equals the delivered Gallery file: 42 boxes, 4,502,515 bytes.
+- The length and the box layout are unchanged.
+- `sha256(mdat)` is the same before and after, at the same offset and size: `46e6ecb4c44b30e00a7874d6576b6266dfd7439658c9ea6cbd83ceb5ccbe4bb2`,
+  4,476,066 bytes at 26,449.
+- Every timing and sample table and both decoder configurations are byte-identical (avcC, colr, stts, stss, stsz, stsc,
+  co64, esds).
+- Only allowed boxes changed (times, handler names, `meta` → `free`).
+- The host comparison passes its self-test and fails on one flipped `mdat` byte.
+
+**F-4, the export percentage (user app).** The percentage was counted on drawn frames only, so a video of repeated frames
+stopped near 10. It now counts every encoded frame, capped at 99 until READY (`fa4aaaad`; no fake value; no engine,
+Writer, sanitizer or quality change). HONOR: 0 → 4 → … → 98 in steady steps, then READY; the export took 61 s.
+
+**F-5, H-R10c on HONOR: PASS (with a declared stand-in).** The proof scene alone reads the hint's publish as AVAILABLE on
+the client, to reach the real upload. Every server path is production's and the gate stays closed. The call is the
+proof's simulated call.
+- The call stopped the running upload in 18 ms, with the notice «توقف الرفع بسبب المكالمة.».
+- The upload went back to RESERVED with no media, and nothing was published.
+- The stopped attempt's key was erased 6 s after it became claimable, and the store holds no object.
+- After the reservation expired, the upload is `EXPIRED` (04:38:17 UTC), every key is erased, no object is in the store and no upload is live: the cleanup is complete.
+- **Observation for the Product Owner:** the key was stamped `late` at its erasure (6 s after claimable). This is the
+  §23.17 finding again; it is recorded here and is not admitted as an item.
+
+**F-6, the canonical acceptance matrix.**
+| ID | Acceptance | Status |
+|---|---|---|
+| AC-R1 | the two original voices, for the whole call and for a contiguous part | PASS (whole: V-c USER 15 / 15, QANDEEL 15 / 15; the contiguous part TC 1 – 5, exported, saved and pulled on HONOR: USER 15 / 15, QANDEEL 15 / 15, spreads 0.02 / 0.00 ms) |
+| AC-R2 | the analysis and the historical names, the same in the player and the video | PASS (F-2; V-b 35 / 35) |
+| AC-R3a | save, share and the publish path up to the closed gate | PASS (H-R6a / b; F-1; H-R10c; verify-0208 T-DB-06) |
+| AC-R3b | real publication (Stage 9) | DEFERRED — PO APPROVED / NOT TESTED |
+| AC-R4 | real authorization, no bypass | PASS (H-R1; production seams; no probe) |
+| AC-R5 | `QANDEEL-REAL-EXPERIENCE-01` | NOT STARTED (never PASS here) |
+| AC-R6 | live-call priority | PASS for the simulated call (H-R10a / b / c); a real call stays AC-R5 |
+
+**F-7.** The review package lists 0208, its verifier, the `productionSeam` helper, every re-anchor diff and the affected
+tests. No test was rebuilt or weakened, and no timeout or acceptance condition changed.
+
+**Re-runs (targeted, on `ed0fadb5`).**
+- HONOR: F-1 in Arabic and English, and AC-R1 for the contiguous part, on `ed0fadb5`. F-2, F-3, F-4, F-5, V-b and V-c ran on `fa4aaaad` (APK `93f6ee9a…`); `ed0fadb5` changes only the offer of the publish act and the alignment of the sheet.
+- Mobile Replay suites: 314 / 314 (replay-video, distribution, player, export, COSMOS, entry). `tsc` and eslint are
+  clean.
+- Root contracts: `s8b-07-cp2a2` 15 / 15, `lang-01` 13 / 13, `s7-05` 23 / 23, `s8b-07-cp2a1` 8 / 8.
+- The environmental failures of §23.23 stay recorded as they were: Redis, `psql`, the Windows clock, and timeouts under
+  parallel load. No CI exception is granted.
+
+**Setup notes.** The v3 HONOR database was dropped by the setup script (its evidence was already saved), and the local
+store was emptied before world v4 was seeded. The run scripts never tap «إغلاق وحذف النسخة من التطبيق» (it lies below the safe tap band); the app is stopped instead, and the working copy goes at its own deadline. The physical iPhone stays NOT TESTED.
+
+**Continuity.** Every carried item is unchanged in owner and status:
+- S9-01 A-1 … A-12 and gate B;
+- C-1, `PUB-SEL-01`, G-2 / `REPLAY-PUB-01`;
+- Credits;
+- Stage 9 erasure;
+- privacy;
+- idea clusters;
+- `QANDEEL-REAL-EXPERIENCE-01`;
+- `INTEL-SEMANTIC-REVIEW-01`;
+- HONOR-CORR-01;
+- MOB-06, VIS-02, CI-04 / 06, REPLAY-LIM-01;
+- AUTH-SUBJ-01 / PRIV-06, ACCT-01 / 03, PROD-11 / 12;
+- physical iOS;
+- concurrent real calls;
+- latency targets;
+- CP3;
+- S8B-08.
+
+Nothing is closed without proof, and nothing is added.
 
 CP2-B is not closed. Nothing is pushed or merged.
