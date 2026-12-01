@@ -1,5 +1,7 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-01, acceptance (status only; authorizes no implementation):** the Product Owner accepted S8B-07 CP2-B's F-1 … F-7 and authorized one push to Draft PR #420 for review. Merge waits for «ادمج». The `late` stamp is LOW and non-blocking, owned by Stage 9 (`QAN-BL-REPLAY-ERASE-01`). The sequence is unchanged, and no new phase starts (record §23.25).
+>
 > **2026-12-01, latest (status only; authorizes no implementation):** the Product Owner's FINAL CORRECTION AND TARGETED VALIDATION for S8B-07 CP2-B is done LOCALLY:
 >   - F-1: the closed-gate publish act is visible and disabled, with the approved line; the Copy Gate is CLOSED;
 >   - F-2: the historical Arabic names are drawn in the video;

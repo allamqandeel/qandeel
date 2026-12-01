@@ -320,6 +320,7 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-REPLAY-LIM-01` | Replay Video Distribution Resource Limits for Pre-Production Review: Fingerprint 6 h, Public Upload 4 GiB in One PUT, `moov` 16 MiB | `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-06` | iOS Simulator Replay Gate and Native Export Tests: a Slow Accessibility Snapshot, an Undelivered First Tap and the Video Writer's STALL Under `xcodebuild` | `CI-IOS-01 — Maestro / XCTest Driver Startup Reliability` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-REPLAY-S9-01` | Stage 9 Must Complete Public Publishing and CW2-08 for Every Source, Integrate Replay Without Rebuilding It, and Close Only With No Replay Regression | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-REPLAY-ERASE-01` | Transient Media Erasure Ledger Stamps `erasure_late_at` on an On-Time Erasure (the Sweep Runs Before the Claim) | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `LOW` | `DEFERRED — OWNED` |
 
 ---
 
@@ -4258,6 +4259,20 @@ The status is unchanged.
 
 Closing the item is the Product Owner's decision. The status and owner are unchanged.
 
+*Progress (S8B-07 CP2-B, 2026-12-01; the PO's "PO ACCEPTANCE AND PUSH AUTHORIZATION"; record §23.25; not a disposition):*
+- **Accepted by the Product Owner** as Android engineering evidence on HONOR ALI-NX1:
+  - V-b 35 / 35;
+  - V-c for both original voices, the whole call and a contiguous part;
+  - V-d by the direct on-phone proof;
+  - the Arabic historical names in the video.
+- **Not proven, so not closed:**
+  - iOS and the physical iPhone;
+  - audio outputs other than that phone's speaker (Bluetooth, wired, a route change), and other devices;
+  - RB-3 – RB-5, RS-7 and the end-of-Replay policy named in the notes above;
+  - a real call (`QANDEEL-REAL-EXPERIENCE-01`).
+
+The item stays `OPEN — UNASSIGNED`, with its owner and severity unchanged.
+
 ### `QAN-BL-NAV-04` — No Full Personal Detail Surface Beyond the PEEK (PERSONAL-DETAIL-01)
 
 - **Title / Finding:** the Personal Detail Sheet is PEEK-only (G-7, V1). There is no full Personal detail surface for a
@@ -4795,6 +4810,50 @@ result. The run was not repeated.
 Admitted by `S8B-07` CP2-B (2026-11-30, Draft PR #420; effective from its merge) under BG-06's fourth route, the Product
 Owner's explicit designation ("MANDATORY STAGE 9 CONTINUITY AND NON-REGRESSION ADDENDUM"). Nothing here authorizes
 implementation or starts Stage 9 (BG-07).
+
+### `QAN-BL-REPLAY-ERASE-01` — Transient Media Erasure Ledger Stamps `erasure_late_at` on an On-Time Erasure (the Sweep Runs Before the Claim)
+
+- **Title / Finding:** a transient-media erasure key can be stamped `erasure_late_at` although its erasure is on time.
+  - The sweep (`server_sweep_transient_media_v1`, migration `0196`) stamps a key late as soon as it is unerased
+    120 s after it fell due.
+  - The worker claims the same key only from that same moment (`held_until + 120 s <= now`), on its 10 s reaper.
+  - So a key the worker erases a few seconds after it becomes claimable already carries the late stamp. The stamp is
+    written before the erasure, and the erasure itself is on time.
+  - Nothing is left behind: every key is erased, and no object, live upload or permission survives. Only the ledger's
+    lateness signal is wrong, so a monitor reading it would raise a false `TRANSIENT_ERASURE_LATE`.
+- **Source:** the [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md):
+  - §23.17, the H-8 / H-9 cleanup: 8 keys, each erased ≤ 9 s after it became claimable;
+  - §23.24, H-R10c: one key erased 6 s after it became claimable, the store empty, the upload `EXPIRED`.
+  - The evidence is kept outside the repository with the CP2-B HONOR runs (`cleanup-facts` outputs).
+  - The Product Owner's explicit disposition of 2026-12-01 ("S8B-07 CP2-B — PO ACCEPTANCE AND PUSH AUTHORIZATION" §2):
+    LOW; `DEFERRED — OWNED — NON-BLOCKING`; reviewed within Stage 9's cleanup and publishing work.
+- **Why not current work:** the Product Owner ruled that there is no further investigation now, no code change and no
+  re-test for it. The erasure is complete and on time; only the stamp is early.
+- **Owner task:** `Stage 9 — Economy + Launch Closure (release-readiness gate)`, for review within its cleanup and
+  publishing work (`QAN-BL-REPLAY-S9-01` A-1 / A-5 touch the same path).
+- **Severity:** `LOW` — a misleading operational signal, not a functional or security defect: nothing is retained.
+- **Blocking:** none. Per the Product Owner, it blocks no push, merge, CP2-B engineering closure or later task, and it is
+  not a release blocker of its own unless a real functional or security defect is found.
+- **Reopen condition:**
+  - Stage 9's cleanup and publishing work;
+  - any change to the transient-media sweep, the erasure claim or the worker's reaper;
+  - any monitor or alert that reads `erasure_late_at`;
+  - a key found unerased after it became claimable.
+- **Required future properties:**
+  - `erasure_late_at` is written only for a key still unerased after its own claimable time plus the worker's
+    allowance, never before an on-time erasure;
+  - every key is still erased, with no orphan object, upload or permission;
+  - no erasure deadline moves later.
+- **Anti-duplication:** checked against all 121 earlier IDs and every tombstone.
+  - `QAN-BL-PROD-12` is pool isolation and monitoring before hosting.
+  - `QAN-BL-ACCT-03` is account erasure outside the Personal Replay, and `QAN-BL-REPLAY-S9-01` A-5 is project-wide
+    erasure.
+  - `QAN-BL-REPLAY-LIM-01` holds the distribution limits.
+  - No item held the transient ledger's lateness stamp.
+- **Status:** `DEFERRED — OWNED`
+
+Admitted by `S8B-07` CP2-B (2026-12-01, Draft PR #420; effective from its merge) under BG-06's fourth route, the Product
+Owner's explicit disposition. Nothing here authorizes implementation or starts Stage 9 (BG-07).
 
 ## 6. Tombstones
 
@@ -7562,6 +7621,30 @@ stays as recorded.
 - **New candidate:** `PUB-SEL-01` (the Public World's own amendment), NOT EFFECTIVE.
 - **BG-09:** unchanged from the entry above.
 - **Index after this change: 121 items (adds none, removes none); 60 / 5 / 19 / 37 by status, 68 / 49 / 4 by severity.**
+
+**S8B-07 CP2-B — FINAL CORRECTION, and the Product Owner's acceptance and push authorization (2026-12-01, the same Draft
+PR #420; effective from its merge; [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.24 –
+§23.25).** Everything above stays as recorded.
+- **One item admitted (BG-06, the Product Owner's explicit disposition):** `QAN-BL-REPLAY-ERASE-01` (`LOW`,
+  `DEFERRED — OWNED` by `Stage 9 — Economy + Launch Closure (release-readiness gate)`, non-blocking): the transient
+  ledger's early `erasure_late_at` stamp.
+- **Progress note, no status change:** `QAN-BL-VIS-02` (the HONOR proofs accepted; iOS, other outputs and the named
+  residue not proven; it stays `OPEN — UNASSIGNED`).
+- **Unchanged, with their owners:**
+  - `QAN-BL-REPLAY-S9-01` (A-1 … A-12, gate B);
+  - `QAN-BL-REPLAY-PUB-01` (G-2, AC-R3b);
+  - `PUB-SEL-01` (C-1);
+  - `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`, HONOR-CORR-01);
+  - `QAN-BL-MOB-06`, `QAN-BL-CI-04`, `QAN-BL-CI-06`, `QAN-BL-REPLAY-LIM-01`;
+  - `QAN-BL-PRIV-06`, `QAN-BL-ACCT-01`, `QAN-BL-ACCT-03`;
+  - `QAN-BL-PROD-11`, `QAN-BL-PROD-12`;
+  - physical iOS; real concurrent calls; latency targets;
+  - `QANDEEL-REAL-EXPERIENCE-01`.
+
+  None is started, and CP3 and S8B-08 are not started.
+- **BG-09:** CP2-B is **ENGINEERING ACCEPTED BY THE PRODUCT OWNER — PUSHED FOR REVIEW — NOT MERGED — NOT CLOSED**.
+  S8B-07 is not closed.
+- **Index after this change: 122 items (adds one, removes none); 61 / 5 / 19 / 37 by status, 68 / 49 / 5 by severity.**
 
 ## 8. What is deliberately not in this backlog
 

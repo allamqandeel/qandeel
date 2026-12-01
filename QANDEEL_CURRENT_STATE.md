@@ -1,5 +1,17 @@
 # QANDEEL — Current State
 
+> **S8B-07 CP2-B — ENGINEERING ACCEPTED BY THE PRODUCT OWNER (F-1 … F-7) AND PUSH AUTHORIZED — PUSHED TO DRAFT PR #420 FOR REVIEW: NOT MERGED, NOT CLOSED — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.25. Where it differs from the entries below, it binds.
+> - **Accepted:**
+>   - F-1 … F-7, the closed Copy Gate and the RTL correction;
+>   - the Arabic historical names and the percentage fix;
+>   - V-b 35/35, V-c (whole call and contiguous part) and V-d on HONOR;
+>   - the corrected AC matrix;
+>   - H-R10c, as a limited local proof.
+> - **`late` stamp:** `QAN-BL-REPLAY-ERASE-01` (LOW, `DEFERRED — OWNED` by Stage 9, non-blocking).
+> - **`QAN-BL-VIS-02`:** stays `OPEN — UNASSIGNED` with an acceptance note.
+>
+> Merge only on the Product Owner's «ادمج». No deployment, hosting, paid resources or new phase. Stage 9, `PUB-GATE`, CP3, `INTEL-SEMANTIC-REVIEW-01` and S8B-08 are not started.
+>
 > **S8B-07 CP2-B — FINAL CORRECTION AND TARGETED VALIDATION (F-1 … F-7) DONE LOCALLY — LOCAL COMMITS ONLY: NOT PUSHED, NOT MERGED, NOT EFFECTIVE, NOT CLOSED — DRAFT PR #420 (remote head unchanged) — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.24. Where it differs from the entries below, it binds.
 > - **F-1:** the Copy Gate row is APPROVED («النشر في العالم العام غير متاح حاليًا.») and the Copy Gate is CLOSED. While the Public gate is closed, the publish act is a visible disabled button with that line; a press creates nothing. It stays disabled even beside a PUBLISH package an earlier preparation left. In Arabic the sheet reads from the right.
 > - **F-2:** the historical Arabic names are drawn in the video, from their right moments, joined and legible, the same as in the player (world v4; V-b 35/35).

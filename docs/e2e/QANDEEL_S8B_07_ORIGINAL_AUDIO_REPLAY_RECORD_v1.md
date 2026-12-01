@@ -1,5 +1,7 @@
 # QANDEEL S8B-07 — Original Audio Replay, Media Rendering & Distribution: Implementation Record v1
 
+**Slice (2026-12-01, CP2-B, PO ACCEPTANCE):** S8B-07 CP2-B — **ENGINEERING ACCEPTED BY THE PRODUCT OWNER — PUSHED FOR REVIEW — NOT MERGED — NOT CLOSED.** The Product Owner accepted F-1 … F-7 and the corrected acceptance matrix, dispositioned the `late` stamp (`QAN-BL-REPLAY-ERASE-01`, LOW, non-blocking) and authorized one push to Draft PR #420 (§23.25). Merge waits for the Product Owner's explicit «ادمج».
+
 **Slice (2026-12-01, CP2-B, FINAL CORRECTION):** S8B-07 CP2-B — **NOT CLOSED — NOT MERGED.** The Product Owner's FINAL CORRECTION AND TARGETED VALIDATION (F-1 … F-7) is done LOCALLY; local commits only, nothing pushed (§23.24). F-1 is corrected and its Copy Gate row APPROVED; the historical names, V-d and H-R10c PASS on HONOR; the percentage is corrected. AC-R3b (Stage 9), AC-R5 (`QANDEEL-REAL-EXPERIENCE-01`), a real call and the physical iPhone are NOT TESTED.
 
 **Slice (2026-11-30, CP2-B, REPLAY-DIST-01):** S8B-07 CP2-B — **NOT CLOSED — NOT MERGED.** `REPLAY-DIST-01` (M-1 … M-4, migration `0208`) and C-1 are implemented and validated LOCALLY under the Product Owner's FINAL IMPLEMENTATION AUTHORIZATION; local commits only, nothing pushed (§23.23). AC-R3b (`PUBLISHED`, another account, withdrawal after a real publication), AC-R5 (`QANDEEL-REAL-EXPERIENCE-01`), a real call and the physical iPhone are NOT TESTED.
@@ -5441,3 +5443,54 @@ store was emptied before world v4 was seeded. The run scripts never tap «إغل
 Nothing is closed without proof, and nothing is added.
 
 CP2-B is not closed. Nothing is pushed or merged.
+
+### 23.25 The Product Owner's acceptance and push authorization (2026-12-01; PUSHED TO DRAFT PR #420 — NOT MERGED, NOT CLOSED)
+
+**The Product Owner's decision ("S8B-07 CP2-B — PO ACCEPTANCE AND PUSH AUTHORIZATION", PO APPROVED).** Merge, deployment,
+hosting, paid resources and the start of any new phase stay NOT AUTHORIZED. Merge happens only on the Product Owner's
+explicit «ادمج».
+
+**Engineering acceptance.** The Product Owner accepted:
+- F-1 … F-7 (§23.24);
+- the closed Copy Gate;
+- the RTL correction;
+- the Arabic historical names;
+- the percentage fix;
+- V-b 35 / 35;
+- V-c for both voices, the whole call and the contiguous part;
+- V-d by the direct proof on HONOR;
+- the corrected acceptance matrix.
+
+H-R10c is accepted as a limited local engineering proof, bounded by the simulated call and the declared stand-in. VIS-02
+is updated with the accepted proofs, and no unproven scope is closed: it stays `OPEN — UNASSIGNED` (backlog progress note).
+
+**The `late` stamp (§23.17, §23.24).** The Product Owner's disposition: LOW, `DEFERRED — OWNED — NON-BLOCKING`.
+- It was checked first that no backlog item covered the observation. It is admitted as `QAN-BL-REPLAY-ERASE-01`, owned by
+  `Stage 9 — Economy + Launch Closure (release-readiness gate)` for review within its cleanup and publishing work.
+- The earlier and current evidence is kept.
+- There is no further investigation, no code change and no re-test for it now.
+- It blocks no push, merge, CP2-B engineering closure or later task, and it is not a release blocker of its own unless a
+  real functional or security defect is found.
+
+**The push.**
+- One push of every approved local commit to Draft PR #420. The PR stays open for review.
+- The full local test cycle was not repeated before the push, because this change only records the acceptance (the
+  Product Owner's instruction). The governance contract was run for the backlog change.
+- GitHub CI runs under the project's usual gates. A failure is diagnosed from GitHub's logs first, and a real Qandeel
+  defect inside the scope is fixed. A failure proven environmental is brought to the Product Owner with its evidence,
+  under the approved exception policy. No test is weakened.
+
+**Continuity.** Every carried commitment is unchanged and none is started:
+- Stage 9, `QAN-BL-REPLAY-S9-01` A-1 … A-12 and gate B;
+- G-2 and AC-R3b;
+- C-1 and `PUB-SEL-01`;
+- `QANDEEL-REAL-EXPERIENCE-01`;
+- `INTEL-SEMANTIC-REVIEW-01`;
+- HONOR-CORR-01;
+- physical iOS;
+- real concurrent calls;
+- operational isolation (`QAN-BL-PROD-12`);
+- MOB-06 and the other open items;
+- CP3 and S8B-08.
+
+CP2-B is not closed, and S8B-07 is not closed.
