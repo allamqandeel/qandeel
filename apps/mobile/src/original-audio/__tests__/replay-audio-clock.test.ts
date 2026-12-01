@@ -8,7 +8,7 @@
  */
 import { REPLAY_RENDER_CONTRACT_V1 } from '../../replay-composite';
 import { originalAudioLengthText } from '../original-audio-copy';
-import type { PresentationSpan } from '../presentation-map';
+import { momentAt, type PresentationSpan } from '../presentation-map';
 import { planFor } from '../replay-audio-clock';
 import { announcementText, frameText, replayEndedRow } from '../ReplayAudioViews';
 import { CROSS, MOMENTS, MOMENTS_AS_TEXT, RUN0, RUN1, pace, run, until, world } from '../__fixtures__/replay-audio-world';
@@ -280,6 +280,50 @@ describe('fail closed, and V1 unchanged', () => {
     const plan = planFor(MOMENTS, shapes(RUN0, RUN1), [CROSS])!;
     expect(plan.windowOf.get(4)?.window.momentOrdinal).toBe(3);
     expect(plan.throughOf).toEqual([4, 6]);
+  });
+
+  // REPLAY-RECOVERY-01 (the HONOR proof of call 2, 2026-12-01): inside one run, a short USER turn committed while
+  // QANDEEL's reply was already speaking: its window (moment 2) starts INSIDE the reply's (moment 3, and its later unit 4).
+  // Previous rule: refused whole (RA-12, nothing of the call heard). The refusals above are unchanged.
+  const NESTED: readonly PresentationSpan[] = [
+    { kind: 'WINDOW', fromMs: 0, toMs: 9_000, track: 'QANDEEL', momentOrdinal: 3 },
+    { kind: 'WINDOW', fromMs: 4_000, toMs: 4_040, track: 'USER', momentOrdinal: 2 },
+    { kind: 'MIX', fromMs: 4_000, toMs: 4_040 },
+  ];
+
+  it("REPLAY-RECOVERY-01 — overlapping speech: a later turn's window that starts first is accepted, every moment kept", () => {
+    const plan = planFor(MOMENTS, [{ durationMs: 9_000, spans: NESTED }, { durationMs: 5_000, spans: RUN1 }], [CROSS]);
+    expect(plan).not.toBeNull();
+    expect(plan!.windowOf.get(2)?.window.fromMs).toBe(4_000);
+    expect(plan!.windowOf.get(3)?.window.fromMs).toBe(0);
+    expect(plan!.windowOf.get(4)?.window.momentOrdinal).toBe(3);
+    expect(plan!.throughOf).toEqual([4, 6]);
+    // D-05.5 unchanged: the latest-started window at or before the place is current.
+    expect(momentAt(plan!.runs[0]!, 1_000)).toBe(3);
+    expect(momentAt(plan!.runs[0]!, 4_020)).toBe(2);
+    // Still refused: the runs out of the Replay's order, and a moment named twice inside the run.
+    expect(planFor(MOMENTS, [{ durationMs: 5_000, spans: RUN1 }, { durationMs: 9_000, spans: NESTED }], [CROSS])).toBeNull();
+    const twice: readonly PresentationSpan[] = [...NESTED, { kind: 'WINDOW', fromMs: 5_000, toMs: 6_000, track: 'USER', momentOrdinal: 2 }];
+    expect(planFor(MOMENTS, [{ durationMs: 9_000, spans: twice }, { durationMs: 5_000, spans: RUN1 }], [CROSS])).toBeNull();
+  });
+
+  it('REPLAY-RECOVERY-01 — overlapping speech is heard: the run is entered at its file start, never at the nested window', async () => {
+    const w = world({ server: { spans: [NESTED, RUN1] } });
+    await w.open();
+    w.player.play();
+    expect(w.ordinal()).toBe(1);
+    await run(pace('first'));
+    // Moment 2 is the run's opening moment in the Replay's order: the file plays from its start, where the reply speaks.
+    expect(await until(() => w.ordinal() === 3)).toBeLessThanOrEqual(260);
+    await run(4_000);
+    expect(w.ordinal()).toBe(2);
+    await until(() => w.ordinal() === 5);
+    expect(w.clock()!.getState().phase).not.toBe('FAILED');
+    const heard = w.heard().filter((h) => h.run === 0);
+    expect(Math.min(...heard.map((h) => h.from))).toBe(0);
+    const total = heard.reduce((sum, h) => sum + (h.to - h.from), 0);
+    expect(total).toBeGreaterThanOrEqual(8_900);
+    expect(total).toBeLessThanOrEqual(9_000);
   });
 
   it('a V1 version has no clock: the S7-04 pace for every moment, and no request', async () => {

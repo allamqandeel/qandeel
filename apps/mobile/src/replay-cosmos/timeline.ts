@@ -164,8 +164,11 @@ function scopeOf(moments: readonly ReplayCosmosMomentInput[], scope: ReplayScope
     const m = moments[i];
     if (!(m.windowEndMs >= m.windowStartMs) || m.windowStartMs < 0) return { ok: false, reason: `moment ${m.ordinal}: window` };
     if (!(m.completeAtMs >= m.windowStartMs && m.completeAtMs <= m.windowEndMs)) return { ok: false, reason: `moment ${m.ordinal}: completion` };
-    // Windows in the order they START (D-05.5). They may overlap (two speakers); none is dropped or flattened.
-    if (i > 0 && (m.ordinal <= moments[i - 1].ordinal || (m.tc !== null && lastTc !== null && m.tc <= lastTc) || m.windowStartMs < moments[i - 1].windowStartMs)) {
+    // Windows may overlap (two speakers); none is dropped or flattened. REPLAY-RECOVERY-01 (the HONOR proof of call 2,
+    // 2026-12-01): a later moment's window may also START first (a short user turn committed while the reply was already
+    // speaking); the disclosure's running maximum keeps every guard. Previous rule: windows starting in moment order,
+    // which refused such a call's whole stage ("out of order").
+    if (i > 0 && (m.ordinal <= moments[i - 1].ordinal || (m.tc !== null && lastTc !== null && m.tc <= lastTc))) {
       return { ok: false, reason: `moment ${m.ordinal}: out of order` };
     }
     if (m.tc !== null) lastTc = m.tc;
@@ -296,12 +299,16 @@ export function knowledgeOnFrame(timeline: ReplayCosmosTimeline, frame: number):
 /** The scoped time of frame i. */
 export const frameTimeMs = (timeline: ReplayCosmosTimeline, frame: number): number => (frame * 1000) / timeline.fps;
 
-/** The moment current at scoped time t: the latest-started window at or before t (D-05.5), or null before the first. */
+/**
+ * The moment current at scoped time t: the latest-started window at or before t (D-05.5; two starting together, the later
+ * moment), or null before the first. The windows are in moment order, and with overlapping speech a later one may start
+ * first (REPLAY-RECOVERY-01), so every window is read.
+ */
 export function momentAt(timeline: ReplayCosmosTimeline, t: number): number | null {
-  let ordinal: number | null = null;
+  let found: ReplayCosmosTimeline['windows'][number] | null = null;
   for (const w of timeline.windows) {
-    if (w.startMs > t) break;
-    ordinal = w.ordinal;
+    if (w.startMs > t) continue;
+    if (found === null || w.startMs > found.startMs || (w.startMs === found.startMs && w.ordinal > found.ordinal)) found = w;
   }
-  return ordinal;
+  return found === null ? null : found.ordinal;
 }
