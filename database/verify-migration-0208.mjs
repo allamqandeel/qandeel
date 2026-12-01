@@ -930,8 +930,9 @@ async function verifyBehaviour(report) {
     const r = await noteReplay();
     await rt.actAs(r.user);
     await rt.ensureIdentity(randomUUID(), randomUUID(), 'PSEUDONYM', 'writer');
-    const [own] = await rows('SELECT * FROM public.start_own_public_experience_draft_v1($1)', [randomUUID()]).catch(async () =>
-      rt.rows('SELECT * FROM public_authoring_private.start_own_public_experience_draft_v1($1)', [randomUUID()]));
+    // The person's own draft, through the one public entry the person holds (0143); a refusal fails the scenario.
+    const [own] = await rows('SELECT * FROM public.start_own_public_experience_draft_v1($1)', [randomUUID()]);
+    assert.ok(own?.experience_id, `the person's own Public draft exists (${own?.outcome})`);
     await owner();
     await gate(true);
     await distributed(r);
@@ -1019,9 +1020,23 @@ async function createSessionAs(c, user) {
   await as(c, 'postgres');
   return id;
 }
+/**
+ * One rename on its own connection, in AUTOCOMMIT: the statement is its own transaction, so a refusal (55P03, or any
+ * other) is rolled back by the server and never leaves the connection ABORTED (25P02). Proven on every call: the
+ * connection is idle before it (the protocol's ReadyForQuery status 'I', not 'T' in a transaction or 'E' aborted); the
+ * next statement on it (the role reset) runs after it, which an ABORTED connection would refuse with 25P02; and the
+ * status read after that round trip (current, not the one before the refusal) is idle again. The refusal itself is then
+ * re-thrown unchanged, so the caller sees every error code.
+ */
 async function renameAs(c, user, thread, text) {
+  assert.equal(c.getTransactionStatus(), 'I', 'a rename runs in autocommit, outside any open transaction');
   await as(c, 'authenticated', user);
-  try { return (await c.query('SELECT * FROM public.set_conversation_thread_alias_v1($1, $2)', [thread, text])).rows[0]; } finally { await as(c, 'postgres'); }
+  const answer = await c.query('SELECT * FROM public.set_conversation_thread_alias_v1($1, $2)', [thread, text])
+    .then((res) => ({ row: res.rows[0] }), (error) => ({ error }));
+  await as(c, 'postgres');
+  assert.equal(c.getTransactionStatus(), 'I', `the rename's own transaction ended (${answer.error?.code ?? 'committed'}); the connection is idle, never ABORTED`);
+  if (answer.error !== undefined) throw answer.error;
+  return answer.row;
 }
 /** The API's bounded retry for a rename that gave way (55P03). */
 async function renameRetrying(c, user, thread, text, attempts = 20) {

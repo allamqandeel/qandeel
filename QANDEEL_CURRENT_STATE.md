@@ -1,5 +1,12 @@
 # QANDEEL — Current State
 
+> **S8B-07 CP2-B — CONSOLIDATED CI CORRECTION — ONE CORRECTIVE PUSH TO DRAFT PR #420: NOT MERGED, NOT CLOSED — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.26. Where it differs from the entries below, it binds.
+> - **API CI:** the verifier's two H2 hazards in `database/verify-migration-0208.mjs` are corrected without weakening a check. It passes locally: 0 hazards, the contract 33 / 33, and 29 / 29 on PostgreSQL 17.
+> - **iOS Replay and World gates on `79b74467`:** the NOT TESTED cases come from the known Maestro tap classes `QAN-BL-CI-06` / `QAN-BL-CI-04`. There is no product or COSMOS change.
+> - **Backlog:** unchanged.
+>
+> Merge only on the Product Owner's «ادمج». No deployment, hosting, paid resources or new phase.
+>
 > **S8B-07 CP2-B — ENGINEERING ACCEPTED BY THE PRODUCT OWNER (F-1 … F-7) AND PUSH AUTHORIZED — PUSHED TO DRAFT PR #420 FOR REVIEW: NOT MERGED, NOT CLOSED — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.25. Where it differs from the entries below, it binds.
 > - **Accepted:**
 >   - F-1 … F-7, the closed Copy Gate and the RTL correction;

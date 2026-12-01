@@ -1,5 +1,7 @@
 # QANDEEL S8B-07 — Original Audio Replay, Media Rendering & Distribution: Implementation Record v1
 
+**Slice (2026-12-01, CP2-B, CONSOLIDATED CI CORRECTION):** S8B-07 CP2-B — **ENGINEERING ACCEPTED BY THE PRODUCT OWNER — ONE CORRECTIVE PUSH TO DRAFT PR #420 — NOT MERGED — NOT CLOSED.** API CI's two verifier hazards (H2) in `database/verify-migration-0208.mjs` are corrected without weakening any check. The iOS Replay and World gate failures on `79b74467` are diagnosed as the known harness classes `QAN-BL-CI-06` / `QAN-BL-CI-04`, with no product change (§23.26). Merge waits for the Product Owner's explicit «ادمج».
+
 **Slice (2026-12-01, CP2-B, PO ACCEPTANCE):** S8B-07 CP2-B — **ENGINEERING ACCEPTED BY THE PRODUCT OWNER — PUSHED FOR REVIEW — NOT MERGED — NOT CLOSED.** The Product Owner accepted F-1 … F-7 and the corrected acceptance matrix, dispositioned the `late` stamp (`QAN-BL-REPLAY-ERASE-01`, LOW, non-blocking) and authorized one push to Draft PR #420 (§23.25). Merge waits for the Product Owner's explicit «ادمج».
 
 **Slice (2026-12-01, CP2-B, FINAL CORRECTION):** S8B-07 CP2-B — **NOT CLOSED — NOT MERGED.** The Product Owner's FINAL CORRECTION AND TARGETED VALIDATION (F-1 … F-7) is done LOCALLY; local commits only, nothing pushed (§23.24). F-1 is corrected and its Copy Gate row APPROVED; the historical names, V-d and H-R10c PASS on HONOR; the percentage is corrected. AC-R3b (Stage 9), AC-R5 (`QANDEEL-REAL-EXPERIENCE-01`), a real call and the physical iPhone are NOT TESTED.
@@ -5494,3 +5496,89 @@ is updated with the accepted proofs, and no unproven scope is closed: it stays `
 - CP3 and S8B-08.
 
 CP2-B is not closed, and S8B-07 is not closed.
+
+### 23.26 Consolidated CI correction and targeted revalidation (2026-12-01; ONE CORRECTIVE PUSH TO DRAFT PR #420 — NOT MERGED, NOT CLOSED)
+
+**The Product Owner's directive ("S8B-07 CP2-B — CONSOLIDATED CI CORRECTION & TARGETED REVALIDATION", PO AUTHORIZED).**
+- Correct what failed on `79b74467` (§23.25's push) in one consolidated corrective push.
+- Keep every successful gate's evidence, and re-run nothing that the change cannot reach.
+- Not authorized: merge, deployment, hosting, paid resources, weakening a test, re-engineering CI, a new phase.
+
+**FIX-1 — API CI (run `46581643285`, job `142417501557`): two H2 findings of the verifier hazard scanner in
+`database/verify-migration-0208.mjs`.**
+- **What H2 is.** A runtime call whose refusal is caught without a SAVEPOINT. A later statement could then run on an
+  ABORTED connection and report a false result.
+- Both findings were real hazards in the verifier, not in the product, and both are removed.
+- **T-DB-10d (the `.catch` fallback).**
+  - The person's own Public draft was created through `public.start_own_public_experience_draft_v1`, with a catch that
+    fell back to the private function.
+  - The fallback is removed. The scenario now uses only the one public entry the person holds (`0143` grants it to
+    `authenticated`).
+  - A refusal fails the scenario, so nothing is silently swallowed.
+- **`renameAs` (the `try … finally` around the rename).** The rename runs on its own connection in AUTOCOMMIT. The
+  statement is therefore its own transaction: a refusal (55P03 or any other) is rolled back by the server and never leaves
+  the connection ABORTED (25P02). This is now proven on every call, not assumed:
+  - the connection is idle before the rename (the protocol's ReadyForQuery status `I`);
+  - the role reset runs after it, which an ABORTED connection would refuse;
+  - the status read after that round trip is `I` again, never `E`. It is read after the next round trip because a
+    status read at once after a refusal still shows the state before it;
+  - the refusal itself is re-thrown unchanged, so every caller still sees every error code.
+- **Kept unchanged:** the 55P03 proof, the concurrency scenarios, the conversation's priority, the historical evidence and
+  the bounded retry. The hazard scanner and its contract are not touched.
+- **Local evidence (PostgreSQL 17, an isolated cluster):**
+  - `node database/verifier-hazards.mjs`: 0 findings;
+  - the hazard contract (`database/tests/verifier-hazard-contract-v1.test.mjs`): 33 / 33;
+  - `verify-migration-0208.mjs` on a fresh database carrying every migration: 29 / 29 PASS. That run had 40 concurrent
+    renames, 0 retried, 0 deadlocks and 0 renames that gave way, and T-DB-08b's 55P03 path ran through the new assertions;
+  - `npm run verify:him-measurement-preflight` (the CI step that failed): exit 0.
+
+**FIX-2 — iOS Replay gate (run `46581643155`): no product defect; the known harness class `QAN-BL-CI-06`.** iPhone 17
+English (job `142417397254`) passed every case.
+- **iPhone 17 Arabic (job `142417396844`): J-SAVED-LINE, J-OPEN-ACTION, J-OPENS-SAVED and C-SEEK-PLAYING NOT TESTED.**
+  - The tap on the proof chooser's journey choice completed in Maestro, but the conversation never opened. The screenshot
+    and the UI tree still show the chooser, with no error.
+  - That is `QAN-BL-CI-06` case 2, a first tap not delivered.
+  - No file this slice changed reaches the chooser or the conversation path.
+  - The same cases passed in Arabic on `b8021406` (run `46447416787`, job `141948438949`) and on `8fd20dfd` (run
+    `46421953218`, job `141859630831`). They passed in English on `79b74467` itself.
+- **iPhone SE (job `142417397353`) and iPhone 17 Arabic: C-SEEK-PLAYING NOT TESTED.**
+  - This is `QAN-BL-CI-06` case 1: a slow accessibility snapshot delays the touch past the playing window.
+  - The J cases passed on SE.
+- **No tool fix.**
+  - `QAN-BL-CI-06`'s rules forbid a hidden retry, an added wait or a raised timeout, so the harness is not changed.
+  - NOT TESTED is not PASS. These cases are proven again only by the gate's own run on the corrected head.
+
+**World gate (run `46581643231`, finished; not cancelled): no COSMOS change; the known Maestro tap class
+(`QAN-BL-CI-04` / `QAN-BL-CI-06` case 2).**
+- iPhone 17 Arabic (job `142417609379`) and iPhone SE (job `142417609427`) passed.
+- iPhone 17 English (job `142417609452`) failed:
+  - p-door's tap on the Analysis door completed, but the timeline rail never appeared; the screenshot shows the
+    conversation unchanged;
+  - st-worlds' timed wait for the fixture World failed;
+  - so nine cases are NOT TESTED: P-TAP-RAIL, P-TAP, F1-RESOLVED, P-PAN, P-PAN-RAIL, S-TAP, S-EXPANDED, S-SOURCES and
+    S-CONV-ENTRY;
+  - S-FAR-TAP, S-LAND, U-TAP, U-LAND, S-EMPTY, U-EMPTY and P-LAND passed in the same job, where a later door tap opened
+    Personal.
+- The same cell passed on `8fd20dfd` (run `46421953229`) and failed on `b8021406` (run `46447416751`) with different
+  cases. That is a flaky tap, not COSMOS, and COSMOS is not reopened.
+
+**Gate impact, `79b74467` → the corrected head.** The delta is `database/verify-migration-0208.mjs` plus this record
+and the two locators. The backlog is deliberately not edited: a database test reads it, so editing it would re-run Mobile
+CI's contract gate for prose.
+- **API CI:** RUN (`DELTA_TOUCHES_GATE`); it is the gate that failed.
+- **Mobile CI:** the contract gate is CARRY_FORWARD under VAL-01, which re-runs only the root contracts that read the
+  changed paths. The native binary is not rebuilt.
+- **World gate:** runs FULL by its own rule.
+  - Its impact planner answers NOT_AFFECTED for the delta.
+  - Exact-input evidence, though, needs an ancestor run where every cell passed.
+  - The only one is `8fd20dfd`, and protected mobile surfaces changed after it.
+- **Path-triggered, with no carry-forward of their own:** the iOS Replay gate, the iOS Targeted Gate and the two native
+  test workflows start again, because the pull request's cumulative paths reach them.
+- Nothing is re-run by hand, and no workflow is changed.
+- Each result is tied to the head it ran on. A gate that did not run on the corrected head is not called PASS there.
+
+**Backlog.** No item is admitted, changed or closed. These occurrences belong to `QAN-BL-CI-06` (owner `CI-IOS-01`) and
+`QAN-BL-CI-04`, whose status, owner and severity are unchanged.
+
+**Continuity.** Every commitment carried in §23.25 is unchanged and none is started. CP2-B is not closed, and S8B-07 is not
+closed.
