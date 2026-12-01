@@ -118,6 +118,11 @@ export interface ReplayHistoryMoment {
   readonly omittedBefore: number;
   /** The exact committed text while the version is viewable; null otherwise. */
   readonly text: string | null;
+  /**
+   * REPLAY-RECOVERY-01 (the Product Owner's final decision 2, 2026-12-01): the message was spoken, its recording can no
+   * longer be read, and it is shown by its words (ORIGINAL_TEXT), with the approved RA-03 beside them.
+   */
+  readonly voiceUnavailable: boolean;
 }
 
 /** A Question appearance at TC without the Turns it was asked in. */
@@ -273,7 +278,8 @@ export function decodeReplayMoments(value: unknown): ReplayMomentsResult {
     const body = shape(value, 'moments', ['outcome', 'moments']);
     if (body.outcome !== 'FOUND') return refuse('moments.outcome');
     const moments = list(body.moments, 'moments.moments', (entry, path): ReplayHistoryMoment => {
-      const moment = shape(entry, path, ['ordinal', 'tc', 'analysisState', 'analysisTc', 'sourceRole', 'originalMedium', 'omittedBefore', 'text']);
+      const moment = shape(entry, path, ['ordinal', 'tc', 'analysisState', 'analysisTc', 'sourceRole', 'originalMedium', 'omittedBefore', 'text',
+        'voiceUnavailable']);
       if (!isPosition(moment.ordinal) || (moment.tc !== null && !isPosition(moment.tc)) || !isCount(moment.omittedBefore)) return refuse(`${path}: its coordinates`);
       // REPLAY-RECOVERY-01 (0209): the analysis a moment shows, as a closed law - OWN at its own position; HELD at a sealed
       // position before its own (any, when it has none yet); ABSENT at none.
@@ -284,6 +290,10 @@ export function decodeReplayMoments(value: unknown): ReplayMomentsResult {
           : moment.analysisTc === null;
       if (!lawful) return refuse(`${path}: the analysis it shows`);
       if (moment.text !== null && (typeof moment.text !== 'string' || moment.text.length === 0)) return refuse(`${path}.text`);
+      // Only a moment shown by its words can say its voice is no longer available.
+      if (typeof moment.voiceUnavailable !== 'boolean' || (moment.voiceUnavailable && moment.originalMedium !== 'ORIGINAL_TEXT')) {
+        return refuse(`${path}.voiceUnavailable`);
+      }
       return Object.freeze({
         ordinal: moment.ordinal,
         tc: own,
@@ -293,6 +303,7 @@ export function decodeReplayMoments(value: unknown): ReplayMomentsResult {
         originalMedium: vocabulary(moment.originalMedium, `${path}.originalMedium`, ['ORIGINAL_TEXT', 'ORIGINAL_AUDIO', 'MIXED'] as const),
         omittedBefore: moment.omittedBefore,
         text: moment.text as string | null,
+        voiceUnavailable: moment.voiceUnavailable,
       });
     });
     if (moments.length === 0) return refuse('moments: none');

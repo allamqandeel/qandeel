@@ -1,7 +1,8 @@
 /**
  * S8B-07 CP2-B G-1 — the Replay Player's «إنشاء فيديو»: one more quiet act in the player bar (beside the private
  * lifecycle's acts, in the same metadata type and 44 pt target), shown only when the server offers a video for the
- * finalized version shown; while the video is made, its progress and Cancel; then the ONE finished-video sheet. No new
+ * version shown (finalized, or a preview left before 0209, which the server finalizes as it prepares the video); while
+ * the video is made, its progress and Cancel; then the ONE finished-video sheet. No new
  * design: the player's own bar, QANDEEL's existing controls, and the sheet CP2-B already built. Every word is the closed
  * CP2-B / S7-02 Copy Gates' (`replay-distribution/copy.ts`); nothing new is written.
  */
@@ -102,7 +103,12 @@ export function useReplayVideoEntry(controller: ReplayVideoController, view: Rep
   const side = readerSide(language);
   // The COSMOS images the in-app Replay draws with (the live canvas's own files): the video draws with the same.
   const images = useReplayCosmosImages();
-  const versionId = view !== null && view.lifecycle === 'FINALIZED' && view.version?.finalized === true ? view.version.versionId : null;
+  // REPLAY-RECOVERY-01 (the Product Owner's final decision 3, 2026-12-01): every viewable Replay can be made into a video,
+  // a Replay left at preview before 0209 included. The server finalizes such a version inside the one prepare act; the
+  // phone offers it exactly as it offers a finalized one, and the server's hint still decides.
+  const versionId = view === null || view.version === null ? null
+    : view.lifecycle === 'FINALIZED' && view.version.finalized ? view.version.versionId
+      : view.lifecycle === 'PREVIEW_READY' && !view.version.finalized ? view.version.versionId : null;
   const replayId = view?.replayId ?? null;
   const target = useMemo(() => (replayId === null || versionId === null ? null : { replayId, versionId }), [replayId, versionId]);
   useEffect(() => { controller.observe(target); }, [controller, target]);

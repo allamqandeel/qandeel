@@ -37,6 +37,7 @@ import { Control, conversationCopy, paragraphDirection, readerDirection, readerS
 import { LivingAnalysisSurface } from '../living-analysis';
 import type { LivingAnalysisTopBand } from '../living-analysis';
 import { mapInspectionContext, mapProjectionRequest } from '../map';
+import { originalAudioText } from '../original-audio/original-audio-copy';
 import { spatialSentence, temporalLineModel, temporalSentence, type ChromeLanguage } from '../orientation-chrome';
 import { ReplayCosmosWorld } from '../replay-cosmos';
 import type { ReplayStageClock } from '../replay-cosmos';
@@ -333,6 +334,12 @@ function MomentReading({ controller, store, version, moment, language, analysis,
         <PresentedSource moment={moment} text={moment.text} presented={presented} language={language} palette={palette} />
       ) : moment.text !== null ? (
         <SourceMessage moment={moment} text={moment.text} language={language} palette={palette} />
+      ) : null}
+      {/* REPLAY-RECOVERY-01 (the Product Owner's final decision 2, 2026-12-01): a spoken message whose recording can no
+          longer be read is shown by its words, and the reader is told they are not its original audio (the approved
+          RA-03). Its voice is never replaced. */}
+      {readable && moment.voiceUnavailable ? (
+        <Text testID="qandeel-replay-voice-unavailable" style={derived('supporting')}>{originalAudioText('RA-03', language)}</Text>
       ) : null}
 
       {readable && !orientation ? <AnalysisState analysis={analysis} refusedByAdapter={refusedByAdapter} language={language} onRetry={() => controller.retry()} /> : null}

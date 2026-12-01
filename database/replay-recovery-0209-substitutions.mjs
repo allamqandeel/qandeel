@@ -268,7 +268,9 @@ export const SUBSTITUTIONS = [
     edits: [
       ['  IF nontext > 0 THEN\n',
        `  -- ${TAG}, §16): a source-first Replay is always bound to its source windows (V2), a text-only one with\n`
-       + '  -- none, so every source-first Replay plays and exports on the one presentation clock.\n'
+       + '  -- none, so every source-first Replay plays and exports on the one presentation clock. A spoken turn whose\n'
+       + '  -- recording can no longer be read reaches here as its words (final decision 2: 0209 section 2): presented\n'
+       + '  -- as words and said to be so, never as a spoken event, so no window is asked of it.\n'
        + '  IF nontext > 0 OR EXISTS (SELECT 1 FROM public.replay_source_manifest_versions m\n'
        + "                             WHERE m.id = projection.source_manifest_version_id AND m.personal_source_basis = 'SOURCE_TURNS') THEN\n"],
     ],
@@ -415,7 +417,9 @@ export const SUBSTITUTIONS = [
     edits: [
       ['                THEN (SELECT cu.committed_text FROM public.conversation_units cu\n'
        + '                       WHERE cu.id = mi.personal_conversation_unit_id) END\n',
-       `                -- ${TAG}): a source-first item's text is its turn's own text.\n`
+       `                -- ${TAG}): a source-first item's text is its turn's own text. A spoken turn is\n`
+       + '                -- ORIGINAL_TEXT only once its recording can no longer be read (final decision 2): its words are\n'
+       + '                -- then shown, and moments v2 says so (voice_unavailable); they never pass for its voice.\n'
        + '                THEN coalesce((SELECT cu.committed_text FROM public.conversation_units cu\n'
        + '                                WHERE cu.id = mi.personal_conversation_unit_id),\n'
        + '                              (SELECT t.content FROM public.conversation_turns t\n'
@@ -525,6 +529,77 @@ export const SUBSTITUTIONS = [
       ['  IF v_runs = 0 OR v_pending THEN\n',
        `  -- ${TAG}, RR-8): a Replay of written messages alone is laid out on its paces alone; its parts are silence.\n`
        + '  IF (v_runs = 0 AND v_texts = 0) OR v_pending THEN\n'],
+    ],
+  },
+  {
+    // The Product Owner's final decision 1 (2026-12-01): a conversation's Replay list is its NEWEST 100, newest first. The
+    // bound of 100 is approved and kept; nothing saved is deleted to make room, and an older Replay stays readable by id.
+    key: 'conversation-list',
+    origin: '0169_replay_personal_secure_integration_erasure_v1.sql',
+    header: 'FUNCTION replay_private.list_my_conversation_replays_v1(',
+    edits: [
+      ['     ORDER BY r.created_at, r.id\n',
+       `     -- ${TAG}, final decision 1): the newest 100, newest first; an older Replay is kept, only not listed.\n`
+       + '     ORDER BY r.created_at DESC, r.id DESC\n'],
+    ],
+  },
+  {
+    // The Product Owner's final decision 3 (2026-12-01): every viewable Replay can be made into a video, a Replay left at
+    // preview before 0209 included. The hint offers it; the preparation finalizes it through the engine (below).
+    key: 'video-hint',
+    origin: '0207_s8b_07_replay_distribution_delivery_v1.sql',
+    header: 'FUNCTION replay_private.read_my_replay_video_availability_v1(',
+    edits: [
+      ['    JOIN public.replay_version_finalizations f ON f.replay_version_id = v.id AND f.replay_id = v.replay_id\n'
+       + '    JOIN public.replay_render_contract_versions c\n'
+       + '      ON c.id = v.render_contract_version_id AND c.source_window_binding_digest IS NOT NULL\n'
+       + '   WHERE v.id = p_replay_version_id AND v.replay_id = p_replay_id;\n',
+       '    JOIN public.replay_render_contract_versions c\n'
+       + '      ON c.id = v.render_contract_version_id AND c.source_window_binding_digest IS NOT NULL\n'
+       + '   WHERE v.id = p_replay_version_id AND v.replay_id = p_replay_id\n'
+       + `     -- ${TAG}, final decision 3): every viewable Replay can be made into a video: a finalized\n`
+       + '     -- version, or the current version of a Replay left at preview before 0209, which the engine\'s own finalization\n'
+       + '     -- completes when the video is prepared (prepare_my_replay_video_package_v1). No retired command; nothing recreated.\n'
+       + '     AND (EXISTS (SELECT 1 FROM public.replay_version_finalizations f\n'
+       + '                   WHERE f.replay_version_id = v.id AND f.replay_id = v.replay_id)\n'
+       + "          OR (r.current_lifecycle = 'PREVIEW_READY'\n"
+       + '              AND EXISTS (SELECT 1 FROM public.replay_current_version_state cv\n'
+       + '                           WHERE cv.replay_id = v.replay_id AND cv.current_replay_version_id = v.id)));\n'],
+    ],
+  },
+  {
+    // The Product Owner's final decision 3 (2026-12-01): the video of a Replay left at preview before 0209 finalizes its
+    // exact current version first, by the frozen I-06B finalization the one act runs, under the one gate binding and with
+    // its launch evidence, inside the preparation's own block: a refusal at any later step leaves nothing behind.
+    key: 'video-prepare',
+    origin: '0207_s8b_07_replay_distribution_delivery_v1.sql',
+    header: 'FUNCTION replay_private.prepare_my_replay_video_package_v1(',
+    edits: [
+      ['  v_hint record;\nBEGIN\n', '  v_hint record;\n  v_unfinished boolean;\n  v_gate record;\n  v_finalize uuid;\nBEGIN\n'],
+      ['  BEGIN\n    IF v_publish THEN\n      SELECT d.experience_id INTO v_experience\n',
+       `  -- ${TAG}, final decision 3): a Replay left at preview before 0209 is finalized by the engine first.\n`
+       + '  v_unfinished := NOT EXISTS (SELECT 1 FROM public.replay_version_finalizations f\n'
+       + '                               WHERE f.replay_version_id = p_replay_version_id AND f.replay_id = p_replay_id);\n'
+       + '  IF v_unfinished THEN\n'
+       + '    SELECT * INTO v_gate FROM replay_private.bind_replay_launch_gate_v1();\n'
+       + "    IF v_gate.verdict <> 'ALLOW' THEN\n"
+       + "      RETURN QUERY SELECT 'NOT_AVAILABLE_NOW'::text, NULL::uuid, p_destination_action;\n"
+       + '      RETURN;\n'
+       + '    END IF;\n'
+       + '  END IF;\n'
+       + '  BEGIN\n'
+       + '    IF v_unfinished THEN\n'
+       + "      v_finalize := replay_private.derive_identity_v1('REPLAY_VIDEO_FINALIZE', v_user, p_command_id);\n"
+       + '      PERFORM 1 FROM public.finalize_replay_version_v1(v_finalize, p_replay_id, p_replay_version_id);\n'
+       + '      INSERT INTO replay_private.personal_replay_launch_evidence\n'
+       + '        (command_kind, command_id, replay_id, capability_scope, restriction_version, feature_flag_state,\n'
+       + '         launch_requirements_state, bound_at)\n'
+       + "      VALUES ('FINALIZE', v_finalize, p_replay_id, 'PERSONAL_REPLAY', v_gate.restriction_version,\n"
+       + '              v_gate.feature_flag_state, v_gate.launch_requirements_state, clock_timestamp())\n'
+       + '      ON CONFLICT ON CONSTRAINT personal_replay_launch_evidence_pk DO NOTHING;\n'
+       + '    END IF;\n'
+       + '    IF v_publish THEN\n'
+       + '      SELECT d.experience_id INTO v_experience\n'],
     ],
   },
 ];

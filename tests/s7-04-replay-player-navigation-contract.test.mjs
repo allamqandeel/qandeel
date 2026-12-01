@@ -154,7 +154,10 @@ const FROZEN = [
   // re-anchor): the five step-by-step commands are retired and the one open act is decoded strictly (OPENED with its
   // finalized version, or one bounded word); the moments answer carries each moment's analytical state (OWN, HELD,
   // ABSENT); G-1, F-2, the render contracts and every other read are unchanged. Previous pin: fe23127c.
-  ['apps/api/src/replay/replay.service.ts', '26c5f355198706a97e96632cec6575b681321f5bfc9031a9aa6e82a7a17c6b45'],
+  // REPLAY-RECOVERY-01 FINAL-DECISIONS RE-ANCHOR (the Product Owner's final decisions, 2026-12-01; 0209; the controlled
+  // amendment's §7, a declared re-anchor): each moment carries `voiceUnavailable` (a spoken message whose recording can no longer be read,
+  // shown by its words: true only with ORIGINAL_TEXT, or the answer is refused whole); every other read, decoder and route is unchanged. Previous pin: 26c5f355.
+  ['apps/api/src/replay/replay.service.ts', 'a1249cdf2a328224ef9696492653069a7c1a0d9996f0bd936ef0673f5b9b8d9d'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D1, F-2 Option B: the Replay Reading's scope is typed as its class alone).
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay World rung keeps V1 Threads (no name / origin) and a Replay Reading omits `evidenceChange`; the scope is still typed as its class alone. Previous pin: 165fc747.
@@ -165,7 +168,10 @@ const FROZEN = [
   // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the draft and lifecycle command types are retired and the open act's request and answer types added
   // (bounded words); every read type is unchanged. Previous pin: 94e9240f.
-  ['apps/api/src/replay/replay.types.ts', 'd2efdccf233b4fd6ce6284c34d510715b6bb7748ef8dd199ac8ce971a4428e87'],
+  // REPLAY-RECOVERY-01 FINAL-DECISIONS RE-ANCHOR (the Product Owner's final decisions, 2026-12-01; 0209; the controlled
+  // amendment's §7, a declared re-anchor): the moment type adds `voiceUnavailable` (a boolean), additive only; every other type is unchanged.
+  // Previous pin: d2efdccf.
+  ['apps/api/src/replay/replay.types.ts', '1c789bf89b5cde1fe430816cc9def54f8b1c0dacc42268d1d3f9887d6d6d5657'],
   ['database/migrations/0169_replay_personal_secure_integration_erasure_v1.sql', '319435d8514b8d4621667d75dbd62efb645ed4beb38e769fcc479066eb52fa2d'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D2: the English of every S7-02 row and of the count APPROVED word for word; no Arabic changed).
   ['apps/mobile/src/replay-entry/copy.ts', 'e3afc223476941ce0e7d060947a3138da2a2eefee1d0ebfb31b7773f88d6aeaa'],
@@ -207,7 +213,10 @@ const FROZEN = [
   // re-anchor): the moments decoder reads each moment's analytical state (OWN, HELD, ABSENT) and `analysisTc`, a
   // moment may have no position of its own (a version's first and last positions null when none has), and a moment
   // never analysed reads NOT_ANALYZED; the routes and every other decoder are unchanged. Previous pin: 71a89e86.
-  ['apps/mobile/src/runtime-entry/replay-history-api.ts', 'c961b17b0e4d1a15cc3a7c516263369db43f340658c5732119dfa613c9c5be71'],
+  // REPLAY-RECOVERY-01 FINAL-DECISIONS RE-ANCHOR (the Product Owner's final decisions, 2026-12-01; 0209; the controlled
+  // amendment's §7, a declared re-anchor): the moments decoder reads `voiceUnavailable` exactly (a boolean, true only with ORIGINAL_TEXT, or the
+  // answer is refused whole); the routes and every other decoder are unchanged. Previous pin: c961b17b.
+  ['apps/mobile/src/runtime-entry/replay-history-api.ts', 'e1ad5509d2957cfef1e9f64712762cc374850626d873e5f93db4c240024cc7cd'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   ['apps/mobile/src/projection/historical-projection-wire.ts', 'f25513003b8caa515594614bfa1ea44d575e7a8e88ae0f8d19d1915b3932d266'],

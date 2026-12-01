@@ -12,7 +12,7 @@ import type { ReplayHistoryMoment } from '../../runtime-entry';
 import { videoPlan, writtenOnlyPlan } from '../ReplayVideo';
 
 const moment = (ordinal: number, sourceRole: 'USER' | 'ASSISTANT', originalMedium: 'ORIGINAL_TEXT' | 'ORIGINAL_AUDIO', text: string | null): ReplayHistoryMoment => ({
-  ordinal, tc: null, analysisState: 'HELD', analysisTc: 3, sourceRole, originalMedium, omittedBefore: 0, text,
+  ordinal, tc: null, analysisState: 'HELD', analysisTc: 3, sourceRole, originalMedium, omittedBefore: 0, text, voiceUnavailable: false,
 });
 
 describe('REPLAY-RECOVERY-01 — a Replay of written messages alone is made into a video', () => {

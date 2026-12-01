@@ -78,7 +78,8 @@ const isApprovedRenderContract = (row: ReplayRow): row is ReplayRow & { readonly
 const VERSION_KEYS = ['replay_id', 'replay_version_id', 'replay_version_revision', 'version_created_at', 'is_current', 'finalized', 'coverage_class',
   'moment_count', 'temporal_discontinuity_count', 'first_tc', 'last_tc', 'render_contract_revision', 'render_contract_schema', 'source_medium_class',
   ...Object.values(POLICY_COLUMNS), 'source_layer', 'analytical_layer', 'viewing_state', 'not_viewable_class'];
-const MOMENT_KEYS = ['selected_ordinal', 'tc', 'source_role', 'original_medium', 'omitted_before', 'source_text', 'analysis_state', 'analysis_tc'];
+const MOMENT_KEYS = ['selected_ordinal', 'tc', 'source_role', 'original_medium', 'omitted_before', 'source_text', 'analysis_state', 'analysis_tc',
+  'voice_unavailable'];
 const ANALYSIS_KEYS = ['outcome', 'selected_ordinal', 'tc', 'analysis', 'thread_names'];
 /** REPLAY-DIST-01 M-3: one name per Thread of the moment, a closed pair; an alias is at most 60 characters, a wording 80. */
 const THREAD_NAME_ENTRY_KEYS = ['threadId', 'name'];
@@ -210,10 +211,12 @@ function momentOf(row: unknown, index: number): ReplayMoment {
       || !isOneOf(row.source_role, ['USER', 'ASSISTANT'] as const)
       || !isOneOf(row.original_medium, ['ORIGINAL_TEXT', 'ORIGINAL_AUDIO', 'MIXED'] as const) || !isCount(row.omitted_before)
       || (index === 0 && row.omitted_before !== 0) || (row.source_text !== null && typeof row.source_text !== 'string')
-      || !isOneOf(row.analysis_state, ANALYSIS_STATES) || !analysisOf(row.analysis_state, row.tc as number | null, row.analysis_tc)) return unavailable();
+      || !isOneOf(row.analysis_state, ANALYSIS_STATES) || !analysisOf(row.analysis_state, row.tc as number | null, row.analysis_tc)
+      // A spoken message whose voice is gone is presented by its words: only a written moment can say so.
+      || typeof row.voice_unavailable !== 'boolean' || (row.voice_unavailable && row.original_medium !== 'ORIGINAL_TEXT')) return unavailable();
   return { ordinal: row.selected_ordinal as number, tc: row.tc as number | null, analysisState: row.analysis_state,
     analysisTc: row.analysis_tc as number | null, sourceRole: row.source_role, originalMedium: row.original_medium,
-    omittedBefore: row.omitted_before, text: row.source_text as string | null };
+    omittedBefore: row.omitted_before, text: row.source_text as string | null, voiceUnavailable: row.voice_unavailable };
 }
 
 /**

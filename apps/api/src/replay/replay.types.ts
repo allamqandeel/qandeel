@@ -148,6 +148,11 @@ export interface ReplayMoment {
   readonly omittedBefore: number;
   /** The exact committed text, from the source itself, ONLY while the version is viewable; null otherwise. */
   readonly text: string | null;
+  /**
+   * REPLAY-RECOVERY-01 (the Product Owner's final decision 2, 2026-12-01): the message was spoken, its recording can no
+   * longer be read, and it is presented by its words (ORIGINAL_TEXT). The reader is told so; its voice is never replaced.
+   */
+  readonly voiceUnavailable: boolean;
 }
 
 export type ReplayMomentsView =

@@ -584,6 +584,22 @@ const mixedV2 = (edit: (scene: { version: Record<string, any>; moments: { moment
     edit(scene);
   });
 
+describe('REPLAY-RECOVERY-01 (final decision 2) — a spoken message whose recording is gone is shown by its words, said so', () => {
+  const gone = () => cloneScene(replayScene('main'), (scene) => { scene.moments.moments[0]!.voiceUnavailable = true; });
+  it.each([
+    ['ar', 'نص مستخرج آليًا من الصوت، وليس الصوت الأصلي'],
+    ['en', 'Text transcribed from the audio, not the original audio'],
+  ] as const)('its committed text with the approved RA-03 beside it, and nothing on any other moment (%s)', async (language, ra03) => {
+    const { view, controller, show } = await mount(gone(), 1, language);
+    expect(controller.state().status).toBe('READY');
+    expect(view.getByTestId('qandeel-replay-source')).toBeTruthy();
+    expect(text(view, 'qandeel-replay-voice-unavailable')).toBe(ra03);
+    await show(2);
+    expect(view.getByTestId('qandeel-replay-source')).toBeTruthy();
+    expect(view.queryByTestId('qandeel-replay-voice-unavailable')).toBeNull();
+  });
+});
+
 describe('S8B-07 CP1-B F-1 — a mixed V2 version is read as the server gives it', () => {
   it('is READY: the text moments with their text, the audio moment with none, and its analysis read like any other', async () => {
     const { view, controller, reads, show } = await mount(mixedV2(), 2);

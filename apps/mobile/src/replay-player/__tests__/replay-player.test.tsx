@@ -380,7 +380,8 @@ describe('S7-04 — the Product Copy Gate is CLOSED (Product Owner, 2026-10-20)'
 });
 
 // S8B-07 CP2-B G-1 (the PO's order to wire «إنشاء فيديو» end to end, 2026-11-30): the one product entry that starts an
-// export, in the player's own bar, offered only on the server's hint for the FINALIZED version shown. The real hook and the
+// export, in the player's own bar, offered only on the server's hint for the version shown (FINALIZED, or since
+// REPLAY-RECOVERY-01's final decision 3 a version left at PREVIEW_READY before 0209). The real hook and the
 // real video controller, over the same player wire; the export itself is the export-engine suite's.
 describe('S8B-07 CP2-B G-1 — «إنشاء فيديو» in the player bar', () => {
   function videoEntry(hint: ReplayVideoAvailability | null) {
@@ -452,6 +453,19 @@ describe('S8B-07 CP2-B G-1 — «إنشاء فيديو» in the player bar', () 
     expect(flat(view.getByTestId('qandeel-replay-player-sentence').props.style).textAlign).toBe(language === 'ar' ? 'left' : 'right');
     const row = view.getByTestId('qandeel-replay-player-bar').children[0] as unknown as { props: { style: unknown } };
     expect(flat(row.props.style).alignItems).toBe('flex-start');
+  });
+
+  it('REPLAY-RECOVERY-01 (final decision 3): a Replay left at preview before 0209 is offered a video on the server hint, with no other act', async () => {
+    const offered = videoEntry({ create: true, share: false, publish: 'NOT_AVAILABLE' });
+    const { view, server } = await mount('ar', { replay: 'readPreview', video: offered.video });
+    await flush();
+    expect(server.uncaptured).toEqual([]);
+    expect(offered.asked).toEqual([`hint true ${PLAYER_IDS.v1}`]);
+    expect(view.getByTestId(REPLAY_VIDEO_CREATE_TEST_ID)).toBeTruthy();
+    for (const retired of RETIRED_ACTS) expect(view.queryByTestId(retired)).toBeNull();
+    // The press asks the one prepare act (which finalizes it on the server); nothing else is asked.
+    await press(view, REPLAY_VIDEO_CREATE_TEST_ID);
+    expect(offered.asked.slice(1)).toEqual(['prepare DOWNLOAD']);
   });
 
   it('a closed gate (the server says no video now) offers nothing for the finalized version', async () => {

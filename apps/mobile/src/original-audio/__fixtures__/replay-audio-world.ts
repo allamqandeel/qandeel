@@ -26,7 +26,7 @@ const commandId = () => {
 };
 
 export const moment = (ordinal: number, originalMedium: 'ORIGINAL_TEXT' | 'ORIGINAL_AUDIO', text: string | null, sourceRole: 'USER' | 'ASSISTANT' = 'USER'): ReplayHistoryMoment =>
-  ({ ordinal, tc: ordinal, analysisState: 'OWN', analysisTc: ordinal, sourceRole, originalMedium, omittedBefore: 0, text });
+  ({ ordinal, tc: ordinal, analysisState: 'OWN', analysisTc: ordinal, sourceRole, originalMedium, omittedBefore: 0, text, voiceUnavailable: false });
 
 /**
  * 1 text · 2 audio · 3 audio (a turn of two units: 3 and 4) · 5 text · 6 audio (another recording). An original-audio moment

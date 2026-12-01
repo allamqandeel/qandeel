@@ -234,8 +234,8 @@ describe.each(['ar', 'en'] as const)('the V2 player surface (%s)', (language) =>
 describe('V1 is untouched by the surface', () => {
   it.each(['ar', 'en'] as const)('a V1 version keeps its own pacing declaration (on the timeline) and no audio surface (%s)', async (language) => {
     const { view, w } = await mount(language, { contract: REPLAY_RENDER_CONTRACT_V1, moments: [
-      { ordinal: 1, tc: 1, analysisState: 'OWN', analysisTc: 1, sourceRole: 'USER', originalMedium: 'ORIGINAL_TEXT', omittedBefore: 0, text: 'first' },
-      { ordinal: 2, tc: 2, analysisState: 'OWN', analysisTc: 2, sourceRole: 'ASSISTANT', originalMedium: 'ORIGINAL_TEXT', omittedBefore: 0, text: 'second' },
+      { ordinal: 1, tc: 1, analysisState: 'OWN', analysisTc: 1, sourceRole: 'USER', originalMedium: 'ORIGINAL_TEXT', omittedBefore: 0, text: 'first', voiceUnavailable: false },
+      { ordinal: 2, tc: 2, analysisState: 'OWN', analysisTc: 2, sourceRole: 'ASSISTANT', originalMedium: 'ORIGINAL_TEXT', omittedBefore: 0, text: 'second', voiceUnavailable: false },
     ] });
     expect(w.clock()).toBeNull();
     expect(view.getByTestId(TIMELINE).props.accessibilityHint).toBe(replayPlayerCopy(language).pacing);

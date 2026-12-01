@@ -3,7 +3,8 @@
 **Task (2026-12-01):** `REPLAY-RECOVERY-01` — **DELIVERED — CANDIDATE FOR REVIEW — NOT MERGED — NOT CLOSED.** The first
 task of the Product Owner's `RECOVERY-01` roadmap. It is presented on a Draft pull request for ChatGPT's review and the
 Product Owner's explicit merge decision. No automatic merge is authorized. Nothing here deploys, hosts or opens a gate.
-Next migration: `0210`.
+Next migration: `0210`. The Product Owner's final decisions (2026-12-01) are applied in the same pull request (§14; the
+amendment's §7).
 
 **Its controlled amendment:**
 [`QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0.md`](../canonical-authority/connected-worlds-v2/architecture/QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0.md)
@@ -29,7 +30,7 @@ implementation and the evidence.
 
 | Principle | How this task holds it |
 |---|---|
-| 1. One Replay engine | The one open act `open_my_replay_selection_v1` runs the same frozen create, preview and finalize core (I-06A – I-06C). `0209` forward-replaces seventeen functions in place, each its origin statement plus declared edits (`verify-migration-0209` R00a). No parallel engine, table set or runtime exists. |
+| 1. One Replay engine | The one open act `open_my_replay_selection_v1` runs the same frozen create, preview and finalize core (I-06A – I-06C). `0209` forward-replaces twenty functions in place, each its origin statement plus declared edits (`verify-migration-0209` R00a). No parallel engine, table set or runtime exists. |
 | 2. A single source of truth | The conversation's own messages decide what can be selected: its turns, its call turns and their voice sources. Analysis is a separate state on each point. The count and the duration come from the source. |
 | 3. Obsolete paths retired | The five step-by-step commands (draft, revise, preview, finalize, reopen) are revoked from every application role (`0209` §7b). Their five routes are removed, and the mobile lifecycle client is deleted. A guard test pins the Replay commands the app may issue. Nothing falls back to a sealed moment, an extra message or a mandatory draft. |
 | 4. Backward compatibility without a legacy runtime | Every earlier Replay is read, played, exported and shared through the same reads. A unit-keyed manifest is unchanged (`verify-migration-0209` R08). No data is migrated. An earlier unfinished Replay is viewable by its id but gives no video (amendment B-7). |
@@ -64,18 +65,19 @@ Local commits on `replay/replay-recovery-01`, oldest first:
   `PERSONAL_REPLAY` gate is checked first. It answers `OPENED`, `NOT_AVAILABLE_NOW`, `UNAVAILABLE`,
   `RECORDING_UNAVAILABLE`, `SOURCE_CHANGED` / `CHANGED` or `COMMAND_CONFLICT`. It is all or nothing.
 - **The moments read.** `read_my_replay_moments_v2` is v1 plus each moment's analytical state.
-- **The seventeen forward replacements** (`database/replay-recovery-0209-substitutions.mjs`):
+- **The twenty forward replacements** (`database/replay-recovery-0209-substitutions.mjs`; the last three for the
+  Product Owner's final decisions, §14):
 
   | Origin | Functions |
   |---|---|
   | `0101` | `replay_resolve_selection_spec_v1` |
   | `0103` | `build_replay_analytical_projection_v1` |
-  | `0169` | `replay_private.read_my_replay_moment_analysis_v1`, `replay_private.prepare_my_replay_preview_v1` |
+  | `0169` | `replay_private.read_my_replay_moment_analysis_v1`, `replay_private.prepare_my_replay_preview_v1`, `replay_private.list_my_conversation_replays_v1` |
   | `0183` | `replay_capture_source_manifest_v1`, `replay_private.read_my_replay_moments_v1` |
   | `0195` | `build_replay_render_contract_v1`, `derive_replay_version_truth_currency_v1`, `derive_replay_source_manifest_currency_v1`, `replay_lock_source_manifest_v1`, `replay_resolve_source_windows_v1`, `replay_derive_source_window_binding_v1` |
   | `0202` | `server_read_replay_version_availability_v1` |
   | `0206` | `voice_private.transient_unavailable_reason_v1`, `voice_private.transient_export_layout_v1` |
-  | `0207` | `server_complete_transient_media_job_v1` |
+  | `0207` | `server_complete_transient_media_job_v1`, `replay_private.read_my_replay_video_availability_v1`, `replay_private.prepare_my_replay_video_package_v1` |
   | `0208` | `derive_replay_distribution_required_approvers_v1` |
 
 - **The export layout** (`59696b4c`). A Replay of written messages alone has no recording run. Its export audio is laid
@@ -150,18 +152,19 @@ rate-limit census follows. Every other read is unchanged.
 
 ## 5. Product-facing bounds that remain
 
-The amendment's §4 lists them (B-1 … B-7), and `QAN-BL-REPLAY-LIM-02` holds B-1, B-3 and B-6 for the Product Owner's
-decision. The evidence:
+The amendment's §4 lists them (B-1 … B-8). The Product Owner decided them on 2026-12-01 (§14): B-1, B-3, B-6 and B-8
+are approved limits, and B-6 and B-7 are corrected. `QAN-BL-REPLAY-LIM-02` is tombstoned. The evidence:
 
 | Id | Evidence |
 |---|---|
-| B-1 | `verify-migration-0209` R07: an unreadable original voice answers `RECORDING_UNAVAILABLE` and leaves nothing behind. Readability is `0183`'s (R-17). The phone shows the general "This isn't available right now." |
+| B-1 | `verify-migration-0209` R07: a call still recording answers `RECORDING_UNAVAILABLE`, for the call and for the whole conversation, and leaves nothing behind. An expired recording refuses nothing: the call opens whole, by its words, each moment `voice_unavailable`. Readability is `0183`'s (R-17). |
 | B-2 | Call 2 of the experience on the isolated copy: one audio run of 891.5 s for a 919.2 s recording. The saved video's audio track is 891.52 s. |
 | B-3 | `0206` `server_request_transient_export_audio_v1` and the mobile export bound text paces at 10 000. |
 | B-4 | `0206`: parts of at most 20 minutes, internal. |
 | B-5 | `QAN-BL-REPLAY-LIM-01`, unchanged. |
-| B-6 | `0169` `list_my_conversation_replays_v1`: the oldest 100. No surface reads it. |
-| B-7 | The experience's own Replay `a05313bd` (`PREVIEW_READY`, nine unit items) reads as kept and is viewable by id. It gives no video. |
+| B-6 | `verify-migration-0209` R13: after 101 Replays the list holds the newest 100, newest first, and the oldest stays readable by its id. On the isolated copy the experience's six Replays list newest first (§14). |
+| B-7 | Corrected. The experience's own Replay `a05313bd` (`PREVIEW_READY`, nine unit items) reads as kept, is viewable by id, and is exportable (§14). |
+| B-8 | `0183`'s 30-day retention, unchanged; R07 proves what a Replay does after it. |
 
 ### 5.1 The platform limitation (R-28)
 
@@ -260,7 +263,7 @@ The full log, with times, identifiers and bounds only, is in the evidence folder
 | 15 | Save and reopen | PASS | A Replay is kept when it opens. Reopening answers it, with its video sheet. |
 | 16 | A video from the new Replay | PASS | HONOR: call 2 (893.5 s) and a written-only Replay (6.4 s), saved; Share opened the chooser. |
 | 17 | Historical topic names | PASS | `0208` unchanged and its verifier passes. Not looked at on the phone, because they are content. |
-| 18 | The original saved Replay, no regression | PASS, with B-7 | `a05313bd` reads as kept and is viewable by id. It gives no video (B-7). R08. |
+| 18 | The original saved Replay, no regression | PASS | `a05313bd` reads as kept and is viewable by id, and since the final decisions it is exportable: on the isolated copy its hint offers a video and the prepare act finalizes and packages it once (§14). R08, R14. |
 | 19 | Arabic and English | English PASS; Arabic NOT TESTED on HONOR | The phone runs in English, and its language was not changed. Arabic runs in the iOS gate's Arabic cell after the push, and in Mobile Jest. |
 | 20 | Responsive devices | HONOR PASS; iOS NOT YET RUN | One Android size here. The iOS gate's three cells, including a small iPhone, run after the push. |
 
@@ -329,9 +332,11 @@ S8B obligations; and Stage 9.
 - **Inherited at kickoff (BG-05): none.** No open item names this task as its owner.
 - **Admitted (BG-06 / BG-08):** `QAN-BL-REPLAY-LIM-02`, the three bounds kept for the Product Owner's review. Owner
   S8B-07, `MEDIUM`, `DEFERRED — OWNED`.
+- **Tombstoned (BG-08), the Product Owner's final decisions (2026-12-01):** `QAN-BL-REPLAY-LIM-02`, in the same pull
+  request. Cases 1 and 3 are corrected, and the rest are approved limits (§14). No new item is admitted.
 - **Unchanged:** `QAN-BL-REPLAY-LIM-01`, `QAN-BL-REPLAY-S9-01`, `QAN-BL-REPLAY-ERASE-01`, `QAN-BL-CI-06`,
   `QAN-BL-VIS-02`.
-- **Index:** 124 items; 63 / 5 / 19 / 37 by status; 69 / 50 / 5 by severity.
+- **Index:** 124 items; 62 / 5 / 19 / 38 by status; 69 / 50 / 5 by severity.
 - **BG-09:** this record and the amendment carry candidate banners. On the Product Owner's merge authorization, the
   closing change in this same pull request moves both to their final states.
 
@@ -340,7 +345,75 @@ S8B obligations; and Stage 9.
 - Shared and Public Replay are not changed.
 - Replaying a call while it is in progress, and voice commands, stay deferred.
 - No surface lists a person's Replays (B-6, B-7).
-- B-1's general wording is not changed. New wording needs the Copy Gate.
+- The general wording for a call still in progress (B-1) is not changed. New wording needs the Copy Gate.
+- No new wording for a voice that is gone: the approved RA-03 is used unchanged (§14).
 - No `INTEL`, `MAP`, `VOICE` or `IDENTITY & PREFERENCES` work.
 - No deployment, hosting change or opened gate.
 - **Physical iPhone acceptance remains a separate mandatory requirement before production launch.**
+
+## 14. The Product Owner's final decisions (2026-12-01)
+
+Source: the Product Owner's "REPLAY-RECOVERY-01 — Final PO Decisions and Remaining Corrections — PR #422". The amendment's
+§7 states them as rules.
+
+**Approved retained limits, settled and not reopened:** the 30-day audio retention; at most 10 000 written messages per
+video; no Replay of a call until it ends; at most 100 Replays in a conversation's list.
+
+### 14.1 What changed
+
+| Decision | Database (`0209`) | API | Mobile |
+|---|---|---|---|
+| 1. The newest 100 | Replacement "conversation-list" of `0169`: newest first, `LIMIT 100`. Nothing is deleted. | Unchanged | Unchanged (no surface reads the list) |
+| 2. A recording that is gone never refuses | Section 2: a voiced turn is `ORIGINAL_AUDIO` only while its recording is readable, otherwise `ORIGINAL_TEXT`, by its words; the item guard follows the same rule. The open act refuses only a recording still being made (a call in progress). Moments v2 returns `voice_unavailable`. | `ReplayMoment.voiceUnavailable`; a row is refused unless it is a boolean, true only with `ORIGINAL_TEXT` | The decoder reads it exactly. The composite shows the approved RA-03 under the words. The video draws no message text, and such a moment sounds as the silence of its reading pace. |
+| 3. Every viewable Replay is exportable | Replacements "video-hint" and "video-prepare" of `0207`. The hint accepts the current version of a `PREVIEW_READY` Replay. Prepare finalizes it first, in the same transaction, under the `PERSONAL_REPLAY` gate, with `FINALIZE` launch evidence; then it packages it. | Unchanged | The video is offered for a finalized version, or a preview's current version; the server's hint still decides. |
+
+A Replay opened before its recording expired becomes `STALE` (its source moved); opening the same range again gives the
+Replay with the words. RA-03 says "transcribed from the audio". That is exact for the person's spoken messages. For
+QANDEEL's spoken replies the words are the text it voiced. The closed Copy Gate's row is used unchanged (amendment §7).
+
+### 14.2 The GitHub failure, investigated and fixed
+
+PR #422's first run:
+- **`verify-api` failed (a product-repository contract, not infrastructure).** `test:database` failed on
+  `database/tests/verifier-hazard-contract-v1.test.mjs`: hazard H2 (an aborted transaction) at
+  `verify-migration-0209.mjs:295`. An `await rejected(...)` followed by a `ROLLBACK` with `.catch(...)` matched the
+  hazard's pattern. `rejected()` takes its own savepoint, so the transaction was never aborted there. The `ROLLBACK` is
+  now plain, and the hazard contract reports none. `test:database` passes locally, 1 358 / 1 358.
+- **`VAL-01` evidence failed** only as the consequence ("API_HEAVY: decision RUN, gate failure").
+- **The iOS World gate's small-iPhone job was cancelled by GitHub, not by us.** Its annotation reads "The job was not
+  acquired by Runner of type hosted even after multiple attempts", with macOS arm64 capacity notices. No step ran.
+  This is runner capacity, so it is infrastructure. It is reported here, and no exception is claimed until the new
+  run's result is read.
+
+### 14.3 Verification of this round
+
+| Check | Result |
+|---|---|
+| `verify-migration-0209`, fresh database (`0209` over `0208`) | 19 / 19 (R00 … R14; R00a pins twenty replacements). New: R07 (an expired call opens whole by its words; a call in progress refuses), R13 (newest 100), R14 (a legacy preview's video). |
+| Negative proofs, in place (no stash) | All three corrections reverted: exactly R00a, R07, R13 and R14 fail. Only the prepare reverted: R00a and R14 fail; R14 gets the earlier path's `NOT_AVAILABLE_NOW`. |
+| Affected database verifiers (`0100` – `0106`, `0150`, `0155`, `0169`, `0175`, `0183`, `0195`, `0196`, `0202`, `0206` – `0208`) | 18 PASS, 0 FAIL |
+| `test:database` | 1 358 / 1 358 |
+| API | Replay Jest 15 suites, 240 / 240; `tsc` clean; `build:api` clean. The S7-03 / S7-04 rows and wires were recaptured from `0209` on the real path. |
+| Mobile | The Replay, video, audio and entry suites: 42 suites, 643 / 643. Four new tests: the decoder, RA-03 in Arabic and in English, and the legacy preview's video entry. The last one fails with the eligibility reverted in place. `tsc` clean; ESLint clean on the changed files. |
+| Root tests (`node --test tests/*.test.mjs`) | 1 933 / 1 933; the 37 files that read the documents ran again after the documents changed, 641 / 641. The frozen pins of `replay.service.ts`, `replay.types.ts` and `replay-history-api.ts` in the S7-03 / S7-04 contracts are re-anchored, declared, with the reason beside each. |
+| Task-closure governance contract | 25 / 25 |
+
+**Server proof on the isolated copy (decisions 1 and 3, on the real legacy artifact).** The changed `0209` statements
+were applied to `qre1_rr01` in one transaction. `qre1` was never connected. Then, as its owner, in one transaction that
+was rolled back, with metadata only:
+- the conversation's list gives its 6 Replays, newest first;
+- `a05313bd`'s hint offers create and share;
+- prepare `DOWNLOAD` answers `PREPARED`, and the Replay becomes `FINALIZED`: 1 version, 1 finalization, launch evidence
+  3 → 4;
+- the same command again answers `ALREADY_PREPARED`;
+- its 9 moments are all `ORIGINAL_AUDIO`, none `voice_unavailable`, because its recordings are within the 30 days;
+- after the rollback it is `PREVIEW_READY` with no finalization, as before.
+
+Evidence: `E:/QANDEEL_REPORTS/REPLAY-RECOVERY-01/qre-proof/rr-final-decisions-proof.json`, outside the repository.
+
+**Device.** No APK was rebuilt and no HONOR session was run for this round, as the Product Owner asked: only proportionate
+verification. The phone's change is one decoded flag, one approved line under the words and one widened condition. Jest
+proves each over the real-path wires recaptured from `0209`, and the server half is proved on the real legacy artifact.
+No recording on the copy is past its 30 days, so decision 2 cannot be shown on real data without altering it; R07 proves
+it on a recording past retention. The HONOR evidence in §7.3 stands: the open, play and video paths of a readable
+recording are unchanged. The iOS gate runs in CI on the pushed head.

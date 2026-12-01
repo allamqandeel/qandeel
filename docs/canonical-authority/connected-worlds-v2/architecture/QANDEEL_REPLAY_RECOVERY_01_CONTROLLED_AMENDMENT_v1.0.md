@@ -2,8 +2,9 @@
 ## REPLAY-RECOVERY-01 — Source-First Personal Replay — Controlled Amendment v1.0
 
 **Status:** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT DECISIONS APPROVED BY THE PRODUCT OWNER (D-01 … D-10 and the
-Architectural Clarification, 2026-12-01) — IMPLEMENTED (migration `0209`, the API and the mobile app) — NOT MERGED — NOT
-EFFECTIVE`. It binds only when the REPLAY-RECOVERY-01 pull request merges on the Product Owner's explicit authorization.
+Architectural Clarification, 2026-12-01; the FINAL DECISIONS of §7, 2026-12-01) — IMPLEMENTED (migration `0209`, the API
+and the mobile app) — NOT MERGED — NOT EFFECTIVE`. It binds only when the REPLAY-RECOVERY-01 pull request merges on the
+Product Owner's explicit authorization.
 Until then nothing below is in force.
 
 **Task:** `REPLAY-RECOVERY-01`, the first task of the Product Owner's `RECOVERY-01` roadmap (2026-12-01). Its record is
@@ -65,21 +66,26 @@ The capability hint has three outcomes:
   conversation moves on or the menu opens. No app restart is needed.
 
 **RR-7 — The actual experience (D-08).** Original voices play as recorded, never replaced by synthesis or a transcript.
+A spoken message whose recording can no longer be read (after the 30-day retention) is still part of the Replay: it is
+shown by its words, as the conversation shows them, with the approved RA-03 beside it ("Text transcribed from the audio,
+not the original audio"), and no audio is made for it (final decision 2, §7).
 Historical topic names appear as they stood at each moment (`0208`, kept). Overlapping speech in a call is played and
 shown: a later turn's window may start before an earlier one ends, and the presentation follows the latest-started
 window. Overlap never refuses a recording.
 
-**RR-8 — Video for every Replay (D-08, D-09).** Any Replay opened this way can be made into a video, saved and shared
-through the existing path, whatever its analysis states. That includes a Replay of written messages alone: its sound is
-the silence of its reading time. For the creator's own material the creator alone approves (`REPLAY-DIST-01`, kept).
+**RR-8 — Video for every Replay (D-08, D-09; final decision 3).** Every Replay that can be viewed can be made into a
+video, saved and shared through the existing path, whatever its analysis states, up to the approved 10 000 written
+messages. That includes a Replay of written messages alone, and a message whose recording is gone: their sound is the
+silence of their reading time. For the creator's own material the creator alone approves (`REPLAY-DIST-01`, kept).
 
 **RR-9 — One engine (Architectural Clarification 1–4).** The step-by-step commands (create draft, revise, prepare
 preview, finalize, reopen for revision) are retired. No application role can call them, so no fallback exists. They are
 not dropped: the open act runs the same frozen engine, and every Replay they made stays readable, playable, exportable and
 shareable through the same reads. A Replay made before this amendment is shown exactly as the server keeps it. No data is
-migrated. A Replay left unfinished before this amendment (a draft, or a preview never finalized) stays as stored and
-viewable by its id, but it is no longer finished, so no video is made from it. The same content is opened directly by
-the one act instead.
+migrated. A Replay left at preview before this amendment stays as stored and viewable by its id, and a video can be made
+from it without making it again: the one prepare act of the video finalizes its current version first, through the same
+frozen engine, under the `PERSONAL_REPLAY` gate, in the same transaction (final decision 3). No retired command is
+restored. A draft that never had a version has nothing to view.
 
 # 3. What stays
 
@@ -98,13 +104,14 @@ Each is reported here so that none hides behind a technical explanation (brief �
 
 | Id | What the person meets | Why it remains | Disposition |
 |---|---|---|---|
-| B-1 | A selection that includes a spoken message whose recording is no longer kept (after the 30-day retention, or a call still in progress, whose recording is stored only when it ends) is refused as a whole. The phone shows the general "This isn't available right now." Any part without that message stays replayable. | An original voice is played as it was or not at all (D-08). Omitting the message would break the exact selection (RR-2). | Kept. Reported for the Product Owner's decision: `QAN-BL-REPLAY-LIM-02`. |
+| B-1 | A call still in progress cannot be replayed until it ends: its recording is stored only then. The phone shows the general "This isn't available right now." A recording no longer kept (after the 30-day retention) refuses nothing: the message is shown by its words with RA-03 (RR-7). | The recording of a call in progress does not exist yet. | Approved limit (§7). `QAN-BL-REPLAY-LIM-02` tombstoned. |
 | B-2 | A pause longer than 3 seconds inside a recording is presented as 1.5 seconds, with the true elapsed time declared. In call 2 of `QANDEEL-REAL-EXPERIENCE-01`, ten pauses were shortened: 25.9 s of a 919.2 s recording. Every spoken second still plays. | The Product Owner confirmed this S8B-07 presentation rule as written (D-05.1; S8B-07 record, G-6). It limits nothing that can be selected. | Kept. Reported so that the Replay's length is not mistaken for the recording's. |
-| B-3 | A video of more than 10 000 written messages is refused. | A request-size guard on one server call, in three layers. At the shortest pace it is over four hours of written messages. | Kept. Reported: `QAN-BL-REPLAY-LIM-02`. |
+| B-3 | A video of more than 10 000 written messages is refused. | A request-size guard on one server call, in three layers. At the shortest pace it is over four hours of written messages. | Approved limit (§7). |
 | B-4 | None. A long call's audio is cut into parts of at most 20 minutes. | Internal segmentation only. There is no duration cap. | Kept as internal. |
 | B-5 | The distribution limits of `QAN-BL-REPLAY-LIM-01`. | Recorded there for review before production. | Unchanged. |
-| B-6 | None today. The conversation's Replay list read returns the oldest 100, and no surface reads it. | Latent. | Reported: `QAN-BL-REPLAY-LIM-02`. |
-| B-7 | A Replay left at preview before this amendment, like the one saved during `QANDEEL-REAL-EXPERIENCE-01`, can be viewed by its id but no longer finalized, so it gives no video. No surface lists earlier Replays, before or after this amendment. | No fallback to the retired draft path (Architectural Clarification 3). | Kept. The same content opens directly and completely through the one act. |
+| B-6 | The conversation's Replay list read returns the newest 100, newest first. No saved Replay is deleted, and an older one stays readable by its id. No surface reads the list today. | Approved limit (§7). | Corrected (final decision 1). |
+| B-7 | None. A Replay left at preview before this amendment, like the one saved during `QANDEEL-REAL-EXPERIENCE-01`, is viewable by its id and exportable: the video's prepare act finalizes it through the one engine (RR-9). No surface lists earlier Replays, before or after this amendment. | — | Corrected (final decision 3). |
+| B-8 | The 30-day recording retention. After it the original voice is gone; the message stays, by its words (RR-7). | The approved retention of the original recordings. | Approved limit (§7). |
 
 # 5. Supersession
 
@@ -129,6 +136,9 @@ this table is the binding pointer.
 | S8B-07 CP1-B (`0195`) | the original-audio resolver keyed to a unit | RR-1, RR-7. Every other check of the resolver is kept. |
 | S8B-07 `0202` / `REPLAY-DIST-01` §2, §8 (`0207`, `0208`) | availability and the required approvers for unit sources only | RR-8 |
 | S8B-07 CP2-A (mobile presentation clock) | a call's windows in rising order, or the whole recording refused | RR-7 |
+| S8B-01 voice amendment, VA-8 R-4 (`0195`: "nothing is reclassified as text") | an expired or deleted recording refuses a new version | Narrowed (final decision 2). A spoken message whose recording can no longer be read enters a new Replay as `ORIGINAL_TEXT`, said so by `voice_unavailable` and RA-03; an `ORIGINAL_AUDIO` item still needs a readable recording, and the `0195` resolver keeps every check. A recording not yet stored (a call in progress) still refuses. |
+| S8B-07 CP2-B `0207` (the video hint and prepare act) | a video only for a finalized version | RR-8, RR-9 (final decision 3): the current version of a Replay left at `PREVIEW_READY` is offered, and prepare finalizes it first. |
+| `0169` `list_my_conversation_replays_v1` | the oldest 100 | The newest 100, newest first (final decision 1). |
 
 # 6. Does not amend
 

@@ -32,6 +32,14 @@
 --      reopen) are RETIRED: no application role reaches them, so the one act above is the only way a Replay is made.
 --      They are not dropped: the engine the act runs is theirs, and every Replay they made stays readable, playable,
 --      exportable and shareable through the same reads and the same video path.
+--   6. THE PRODUCT OWNER'S FINAL DECISIONS (2026-12-01, on the REPLAY-RECOVERY-01 pull request).
+--      (1) A conversation's Replay list is its newest 100, newest first (0169's list, forward-replaced). Nothing saved
+--      is deleted to make room. (2) A spoken turn whose recording can no longer be read is presented by its words, and
+--      every read says that its original voice is no longer available: the selection is never refused for it (section
+--      2), and no voice is fabricated. Only a call still in progress, whose recording is stored when it ends, waits
+--      (section 5). (3) Every viewable Replay can be made into a video: a Replay left at preview before 0209 is finalized
+--      by the engine's own finalization when its video is prepared (0207's hint and preparation, forward-replaced). No
+--      retired command runs, and nothing is recreated.
 --
 -- Unchanged and still enforced: the owner, the PERSONAL_REPLAY gate, whole items, contiguity, every digest, the
 -- original recording's readability (its 30-day retention is a genuine protection, kept), the tiling of its windows,
@@ -128,6 +136,11 @@ ALTER TABLE voice_private.export_audio_layouts ADD CONSTRAINT export_audio_layou
 -- 2. THE SOURCE-FIRST UNIVERSE: every turn the creator sees in the conversation, in the order they saw it.
 --      Eligible: a human turn that was not superseded or cancelled; a QANDEEL turn that completed. A spoken turn only
 --      when something of it was heard (an anchor with a duration); a typed turn only when it has text.
+--      Medium (the Product Owner's final decision 2, 2026-12-01): a spoken turn is ORIGINAL_AUDIO while its recording can
+--      be read now (0183's readability: stored, before its 30-day expiry, no account erasure). A spoken turn whose
+--      recording can no longer be read is presented by its words (ORIGINAL_TEXT, when it has words) and every read says
+--      that its original voice is no longer available: the selection keeps it, nothing replaces the voice. A recording
+--      not yet stored (a call still in progress) is not this case: the one act refuses it (section 5).
 --      Order: a call is one block at its start, ordered by its turn index; a typed exchange stands at its human turn's
 --      instant; exchanges at the same instant keep their committed order (the earliest Session Position of the exchange)
 --      and stay whole; within either the human turn precedes QANDEEL's; then the creation instant and the id.
@@ -144,7 +157,7 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
          e.role, e.medium, e.call_id, e.call_turn_index, e.exchange_turn_id, e.position, e.heard_ms
     FROM (SELECT x.*, min(x.position) OVER (PARTITION BY x.exchange_turn_id) AS exchange_rank FROM (
       SELECT t.id, t.role, t.created_at,
-             CASE WHEN vs.turn_id IS NULL THEN 'ORIGINAL_TEXT' ELSE 'ORIGINAL_AUDIO' END AS medium,
+             CASE WHEN rv.kept THEN 'ORIGINAL_AUDIO' ELSE 'ORIGINAL_TEXT' END AS medium,
              ct.call_id, ct.call_turn_index,
              CASE WHEN t.role = 'USER' THEN t.id ELSE coalesce(cu2.turn_id, t.source_turn_id) END AS exchange_turn_id,
              CASE WHEN ct.turn_id IS NOT NULL THEN coalesce(c.started_at, c.created_at)
@@ -155,6 +168,8 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
              CASE WHEN vs.turn_id IS NOT NULL THEN vs.anchor_end_ms - vs.anchor_start_ms END AS heard_ms
         FROM public.conversation_turns t
         LEFT JOIN public.conversation_turn_voice_sources vs ON vs.turn_id = t.id AND vs.user_id = t.user_id
+        LEFT JOIN LATERAL (SELECT voice_private.recording_readable_v1(p_user_id, vs.recording_id) AS kept) rv
+          ON vs.turn_id IS NOT NULL
         LEFT JOIN public.conversation_call_turns ct ON ct.turn_id = t.id AND ct.user_id = t.user_id
         LEFT JOIN voice_private.calls c ON c.id = ct.call_id AND c.user_id = t.user_id
         LEFT JOIN public.conversation_call_turns cu2
@@ -172,6 +187,7 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
            OR (t.role = 'ASSISTANT' AND t.status = 'COMPLETED'))
          AND CASE WHEN vs.turn_id IS NOT NULL
                   THEN vs.anchor_start_ms IS NOT NULL AND vs.anchor_end_ms > vs.anchor_start_ms
+                       AND (rv.kept OR length(t.content) > 0)
                   ELSE length(t.content) > 0 END
     ) x) e;
 $$;
@@ -200,7 +216,12 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.conversation_turns t
                   WHERE t.id = NEW.personal_source_turn_id AND t.session_id = NEW.personal_session_id
                     AND t.user_id = v_owner AND t.role = NEW.personal_source_role)
-     OR NEW.original_medium IS DISTINCT FROM voice_private.turn_original_medium_v1(NEW.personal_source_turn_id)
+     -- The universe's medium (section 2): ORIGINAL_AUDIO while the spoken turn's recording can be read, else its words.
+     OR NEW.original_medium IS DISTINCT FROM
+        coalesce((SELECT CASE WHEN voice_private.recording_readable_v1(v_owner, vs.recording_id) THEN 'ORIGINAL_AUDIO'
+                              ELSE 'ORIGINAL_TEXT' END
+                    FROM public.conversation_turn_voice_sources vs WHERE vs.turn_id = NEW.personal_source_turn_id),
+                 'ORIGINAL_TEXT')
      OR NEW.personal_session_position IS DISTINCT FROM
         (SELECT max(u.session_position) FROM public.conversation_units u
           WHERE u.source_turn_id = NEW.personal_source_turn_id AND u.session_id = NEW.personal_session_id
@@ -887,7 +908,9 @@ BEGIN
   -- resolve (anchor, readable recording, the role's track, whole turn, full coverage); there is no V1 fallback, nothing
   -- is reclassified as text, and an absent original medium is never fabricated.
   -- REPLAY-RECOVERY-01 (0209, §16): a source-first Replay is always bound to its source windows (V2), a text-only one with
-  -- none, so every source-first Replay plays and exports on the one presentation clock.
+  -- none, so every source-first Replay plays and exports on the one presentation clock. A spoken turn whose
+  -- recording can no longer be read reaches here as its words (final decision 2: 0209 section 2): presented
+  -- as words and said to be so, never as a spoken event, so no window is asked of it.
   IF nontext > 0 OR EXISTS (SELECT 1 FROM public.replay_source_manifest_versions m
                              WHERE m.id = projection.source_manifest_version_id AND m.personal_source_basis = 'SOURCE_TURNS') THEN
     SELECT b.binding_digest, b.refusal_cause INTO binding, cause
@@ -1589,7 +1612,9 @@ BEGIN
            CASE WHEN v_view.viewing_state = 'VIEWABLE' AND si.anchor_kind = 'WHOLE_ITEM'
                      -- S8B-02 (0183, R-1): a transcript is a derived transcript, never the source text.
                      AND mi.original_medium = 'ORIGINAL_TEXT'
-                -- REPLAY-RECOVERY-01 (0209): a source-first item's text is its turn's own text.
+                -- REPLAY-RECOVERY-01 (0209): a source-first item's text is its turn's own text. A spoken turn is
+                -- ORIGINAL_TEXT only once its recording can no longer be read (final decision 2): its words are
+                -- then shown, and moments v2 says so (voice_unavailable); they never pass for its voice.
                 THEN coalesce((SELECT cu.committed_text FROM public.conversation_units cu
                                 WHERE cu.id = mi.personal_conversation_unit_id),
                               (SELECT t.content FROM public.conversation_turns t
@@ -2255,6 +2280,206 @@ BEGIN
   RETURN QUERY SELECT v_offsets, v_ends;
 END$$;
 
+-- Forward-replaced from 0169_replay_personal_secure_integration_erasure_v1.sql (substitution "conversation-list" in database/replay-recovery-0209-substitutions.mjs).
+CREATE OR REPLACE FUNCTION replay_private.list_my_conversation_replays_v1(p_session_id uuid)
+RETURNS TABLE (replay_id uuid, replay_lifecycle text, created_at timestamptz, current_replay_version_id uuid,
+               current_version_finalized boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_user uuid := (SELECT auth.uid());
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'REPLAY_AUTHENTICATION_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  IF p_session_id IS NULL THEN
+    RAISE EXCEPTION 'REPLAY_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  RETURN QUERY
+    SELECT r.id, r.current_lifecycle, r.created_at, cv.current_replay_version_id,
+           EXISTS (SELECT 1 FROM public.replay_version_finalizations f WHERE f.replay_version_id = cv.current_replay_version_id)
+      FROM public.replays r
+      JOIN public.replay_draft_state s ON s.replay_id = r.id
+      JOIN public.replay_source_manifest_versions m ON m.id = s.current_source_manifest_version_id
+      LEFT JOIN public.replay_current_version_state cv ON cv.replay_id = r.id
+     WHERE r.created_by_user_id = v_user AND m.source_class = 'MY_WORLD' AND m.personal_session_id = p_session_id
+     -- REPLAY-RECOVERY-01 (0209, final decision 1): the newest 100, newest first; an older Replay is kept, only not listed.
+     ORDER BY r.created_at DESC, r.id DESC
+     LIMIT 100;
+END$$;
+
+-- Forward-replaced from 0207_s8b_07_replay_distribution_delivery_v1.sql (substitution "video-hint" in database/replay-recovery-0209-substitutions.mjs).
+CREATE OR REPLACE FUNCTION replay_private.read_my_replay_video_availability_v1(p_replay_id uuid, p_replay_version_id uuid)
+RETURNS TABLE (create_available boolean, share_available boolean, publish_available boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_user uuid := (SELECT auth.uid());
+  v_projection uuid;
+  v_ok boolean;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'REPLAY_AUTHENTICATION_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  IF p_replay_id IS NULL OR p_replay_version_id IS NULL THEN
+    RAISE EXCEPTION 'REPLAY_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  SELECT v.analytical_projection_version_id INTO v_projection
+    FROM public.replay_versions v
+    JOIN public.replays r ON r.id = v.replay_id AND r.created_by_user_id = v_user
+    JOIN public.replay_render_contract_versions c
+      ON c.id = v.render_contract_version_id AND c.source_window_binding_digest IS NOT NULL
+   WHERE v.id = p_replay_version_id AND v.replay_id = p_replay_id
+     -- REPLAY-RECOVERY-01 (0209, final decision 3): every viewable Replay can be made into a video: a finalized
+     -- version, or the current version of a Replay left at preview before 0209, which the engine's own finalization
+     -- completes when the video is prepared (prepare_my_replay_video_package_v1). No retired command; nothing recreated.
+     AND (EXISTS (SELECT 1 FROM public.replay_version_finalizations f
+                   WHERE f.replay_version_id = v.id AND f.replay_id = v.replay_id)
+          OR (r.current_lifecycle = 'PREVIEW_READY'
+              AND EXISTS (SELECT 1 FROM public.replay_current_version_state cv
+                           WHERE cv.replay_id = v.replay_id AND cv.current_replay_version_id = v.id)));
+  v_ok := FOUND
+    AND voice_private.capability_enabled_v1('REPLAY_AUDIO_DISTRIBUTION')
+    AND EXISTS (SELECT 1 FROM replay_private.replay_launch_capability_states s
+                 WHERE s.capability_scope = 'PERSONAL_REPLAY' AND s.feature_flag_state = 'ENABLED'
+                   AND s.launch_requirements_state IN ('SATISFIED', 'WAIVED_BY_AUTHORIZED_GOVERNANCE'))
+    AND (SELECT a.availability_state FROM public.derive_replay_version_current_availability_v1(p_replay_id, p_replay_version_id) a)
+        IS NOT DISTINCT FROM 'CURRENT'
+    AND coalesce((SELECT s.resolution_state ~ '^RESOLVED'
+                    FROM public.resolve_replay_analytical_distribution_authority_v1(v_projection) s), false);
+  -- The source half too, as I-06C's preparation derives it (the ONE derivation, frozen, unchanged): a version whose
+  -- selection carries material whose protected-human authority is unresolved (QANDEEL-authored Personal material today)
+  -- would be refused at the press; the hint offers nothing the server would then refuse (the HONOR dry run, 2026-11-30).
+  IF v_ok THEN
+    BEGIN
+      PERFORM 1 FROM public.derive_replay_distribution_required_approvers_v1(p_replay_version_id);
+    EXCEPTION WHEN SQLSTATE '55000' OR SQLSTATE 'P0001' OR SQLSTATE 'P0002' THEN
+      v_ok := false;
+    END;
+  END IF;
+  RETURN QUERY SELECT v_ok, v_ok,
+    v_ok AND EXISTS (SELECT 1 FROM public.resolve_public_audience_admission_v1(v_user) a
+                      WHERE a.admission = 'ADMITTED' AND a.viewer_class = 'REGISTERED');
+END$$;
+
+-- Forward-replaced from 0207_s8b_07_replay_distribution_delivery_v1.sql (substitution "video-prepare" in database/replay-recovery-0209-substitutions.mjs).
+CREATE OR REPLACE FUNCTION replay_private.prepare_my_replay_video_package_v1(
+  p_command_id uuid, p_replay_id uuid, p_replay_version_id uuid, p_destination_action text
+) RETURNS TABLE (outcome text, package_id uuid, destination_action text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_user uuid := (SELECT auth.uid());
+  v_publish boolean := p_destination_action = 'PUBLISH_TO_PUBLIC_WORLD';
+  v_package uuid;
+  v_existing uuid;
+  v_experience uuid;
+  v_retry boolean;
+  v_hint record;
+  v_unfinished boolean;
+  v_gate record;
+  v_finalize uuid;
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'REPLAY_AUTHENTICATION_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  IF p_command_id IS NULL OR p_replay_id IS NULL OR p_replay_version_id IS NULL OR p_destination_action IS NULL
+     OR p_destination_action NOT IN ('DOWNLOAD', 'SHARE_EXTERNALLY', 'PUBLISH_TO_PUBLIC_WORLD') THEN
+    RAISE EXCEPTION 'REPLAY_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  v_package := replay_private.derive_identity_v1('REPLAY_VIDEO_PACKAGE', v_user, p_command_id);
+  -- A committed command of this human re-runs its chain from history (each step answers what it committed), gate or no.
+  SELECT EXISTS (SELECT 1 FROM public.replay_distribution_prepare_commands c
+                  WHERE c.id = p_command_id AND c.actor_user_id = v_user) INTO v_retry;
+  IF NOT v_retry THEN
+    SELECT h.* INTO v_hint FROM replay_private.read_my_replay_video_availability_v1(p_replay_id, p_replay_version_id) h;
+    IF NOT v_hint.create_available OR (v_publish AND NOT v_hint.publish_available) THEN
+      RETURN QUERY SELECT 'NOT_AVAILABLE_NOW'::text, NULL::uuid, p_destination_action;
+      RETURN;
+    END IF;
+    -- One standing package per destination and version: the creator's own, approved by them and every approval still
+    -- effective; a delivery package AUTHORIZED, a PUBLISH package not withdrawn and, once committed, still standing.
+    SELECT p.id INTO v_existing
+      FROM public.replay_distribution_package_versions p
+      JOIN public.replays r ON r.id = p.replay_id AND r.created_by_user_id = v_user
+     WHERE p.replay_id = p_replay_id AND p.replay_version_id = p_replay_version_id
+       AND p.destination_action = p_destination_action
+       AND EXISTS (SELECT 1 FROM public.replay_distribution_approvals a
+                    WHERE a.distribution_package_version_id = p.id AND a.approver_user_id = v_user)
+       AND NOT EXISTS (SELECT 1 FROM public.derive_replay_distribution_effective_approvals_v1(p.id) s
+                        WHERE s.effective_state <> 'EFFECTIVE')
+       AND CASE WHEN v_publish THEN
+             NOT EXISTS (SELECT 1 FROM voice_private.public_media_objects m
+                          WHERE m.package_id = p.id AND m.media_state = 'WITHDRAWN')
+             AND (NOT EXISTS (SELECT 1 FROM public.replay_distribution_authorizations z
+                               WHERE z.distribution_package_version_id = p.id)
+                  OR voice_private.public_media_publication_stands_v1(p.id))
+           ELSE EXISTS (SELECT 1 FROM public.replay_distribution_authorizations z
+                         WHERE z.distribution_package_version_id = p.id
+                           AND z.distribution_state = 'AUTHORIZED_FOR_DELIVERY') END
+     ORDER BY p.package_revision DESC
+     LIMIT 1;
+    IF v_existing IS NOT NULL THEN
+      RETURN QUERY SELECT 'ALREADY_PREPARED'::text, v_existing, p_destination_action;
+      RETURN;
+    END IF;
+  END IF;
+
+  -- REPLAY-RECOVERY-01 (0209, final decision 3): a Replay left at preview before 0209 is finalized by the engine first.
+  v_unfinished := NOT EXISTS (SELECT 1 FROM public.replay_version_finalizations f
+                               WHERE f.replay_version_id = p_replay_version_id AND f.replay_id = p_replay_id);
+  IF v_unfinished THEN
+    SELECT * INTO v_gate FROM replay_private.bind_replay_launch_gate_v1();
+    IF v_gate.verdict <> 'ALLOW' THEN
+      RETURN QUERY SELECT 'NOT_AVAILABLE_NOW'::text, NULL::uuid, p_destination_action;
+      RETURN;
+    END IF;
+  END IF;
+  BEGIN
+    IF v_unfinished THEN
+      v_finalize := replay_private.derive_identity_v1('REPLAY_VIDEO_FINALIZE', v_user, p_command_id);
+      PERFORM 1 FROM public.finalize_replay_version_v1(v_finalize, p_replay_id, p_replay_version_id);
+      INSERT INTO replay_private.personal_replay_launch_evidence
+        (command_kind, command_id, replay_id, capability_scope, restriction_version, feature_flag_state,
+         launch_requirements_state, bound_at)
+      VALUES ('FINALIZE', v_finalize, p_replay_id, 'PERSONAL_REPLAY', v_gate.restriction_version,
+              v_gate.feature_flag_state, v_gate.launch_requirements_state, clock_timestamp())
+      ON CONFLICT ON CONSTRAINT personal_replay_launch_evidence_pk DO NOTHING;
+    END IF;
+    IF v_publish THEN
+      SELECT d.experience_id INTO v_experience
+        FROM public_authoring_private.start_own_public_experience_draft_v1(
+               replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_DRAFT', v_user, p_command_id)) d;
+    END IF;
+    PERFORM 1 FROM public.prepare_replay_distribution_package_v1(
+      p_command_id, p_replay_id, p_replay_version_id, v_package, p_destination_action, v_experience,
+      CASE WHEN v_publish THEN replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_MANIFEST', v_user, p_command_id) END,
+      CASE WHEN v_publish THEN replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_VERSION', v_user, p_command_id) END,
+      CASE WHEN v_publish THEN replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_ITEM', v_user, p_command_id) END);
+    PERFORM 1 FROM public.approve_replay_distribution_v1(
+      replay_private.derive_identity_v1('REPLAY_VIDEO_APPROVAL', v_user, p_command_id), v_package,
+      CASE WHEN v_publish THEN replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_APPROVAL', v_user, p_command_id) END);
+    IF v_publish THEN
+      -- READY through the canonical I-05A primitive (it checks the controller and the approvals and raises on any
+      -- refusal); S5-02's own READY reads text bodies, which a video item does not have.
+      PERFORM 1 FROM public.commit_public_experience_ready_for_review_v1(
+        replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_READY', v_user, p_command_id), v_experience,
+        replay_private.derive_identity_v1('REPLAY_VIDEO_PUBLIC_VERSION', v_user, p_command_id));
+    ELSE
+      PERFORM 1 FROM public.authorize_replay_distribution_v1(
+        replay_private.derive_identity_v1('REPLAY_VIDEO_AUTHORIZE', v_user, p_command_id), v_package, NULL);
+    END IF;
+  EXCEPTION
+    WHEN SQLSTATE '40001' OR SQLSTATE 'PT409' THEN
+      RETURN QUERY SELECT 'SOURCE_CHANGED'::text, NULL::uuid, p_destination_action;
+      RETURN;
+    WHEN SQLSTATE '55000' OR SQLSTATE 'P0002' OR SQLSTATE '42501' OR SQLSTATE '0A000' THEN
+      RETURN QUERY SELECT 'NOT_AVAILABLE_NOW'::text, NULL::uuid, p_destination_action;
+      RETURN;
+    WHEN SQLSTATE '23505' THEN
+      RETURN QUERY SELECT 'COMMAND_CONFLICT'::text, NULL::uuid, p_destination_action;
+      RETURN;
+  END;
+  RETURN QUERY SELECT CASE WHEN v_retry THEN 'ALREADY_PREPARED' ELSE 'PREPARED' END::text, v_package, p_destination_action;
+END$$;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. ONE ACT: OPEN MY REPLAY (§9 / §10 / §11). The whole conversation (no call, no turns), one finished call (its id),
 --    a part of either (its first and last turn, in either order) or one message (the same turn twice), opened directly.
@@ -2264,7 +2489,8 @@ END$$;
 --    Opening the same unchanged source again answers the Replay already opened (nothing moved, nothing duplicated); a
 --    conversation whose analysis moved since opens a new one, so newly committed analysis enters only on the user's act.
 --    Outcomes: OPENED; NOT_AVAILABLE_NOW (the gate); UNAVAILABLE (nothing the caller may replay there);
---    RECORDING_UNAVAILABLE (an original voice can no longer be played: never replaced by synthesis or a transcript);
+--    RECORDING_UNAVAILABLE (a selected spoken turn's recording is not stored yet: a call still in progress, the bound the
+--    Product Owner approved, 2026-12-01; a recording no longer kept never refuses: section 2);
 --    CHANGED / SOURCE_CHANGED (the conversation moved while opening: open again); COMMAND_CONFLICT.
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE FUNCTION replay_private.open_my_replay_selection_v1(
@@ -2353,12 +2579,14 @@ BEGIN
   v_words := array_fill(NULL::integer, ARRAY[cardinality(v_turns)]);
   v_coverage := CASE WHEN cardinality(v_turns) = v_universe THEN 'FULL_SOURCE' ELSE 'SELECTED_EXCERPT' END;
 
-  -- AN ORIGINAL VOICE IS PLAYED AS IT WAS, OR NOT AT ALL: a selected spoken turn whose recording is no longer kept (its
-  -- 30-day retention is a genuine protection) is never replaced by synthesis or a transcript, and opening again cannot
-  -- bring it back, so it is said plainly rather than as a change to retry.
+  -- A CALL STILL IN PROGRESS (the Product Owner's final decisions, 2026-12-01): its recording is stored only when it ends,
+  -- so a selection that includes one of its turns waits for the end. A recording no longer kept (past its 30-day
+  -- retention, deleted, erased) never refuses the selection: the turn is presented by its words, said to be so, and its
+  -- voice is never replaced (section 2).
   IF EXISTS (SELECT 1 FROM unnest(v_turns) AS t(id)
                JOIN public.conversation_turn_voice_sources vs ON vs.turn_id = t.id
-              WHERE NOT voice_private.recording_readable_v1(v_user, vs.recording_id)) THEN
+               JOIN voice_private.recordings rc ON rc.id = vs.recording_id
+              WHERE rc.recording_state IN ('PENDING_UPLOAD', 'RECORDING')) THEN
     RETURN QUERY SELECT 'RECORDING_UNAVAILABLE'::text, NULL::uuid, NULL::uuid, NULL::integer, NULL::text;
     RETURN;
   END IF;
@@ -2442,12 +2670,13 @@ BEGIN
 END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 6. THE MOMENTS, WITH THEIR ANALYTICAL STATE (§7 / §12). The v1 read, unchanged, plus each moment's state and the
---    sealed position whose analysis it shows (none when ABSENT). The player says honestly what each moment carries.
+-- 6. THE MOMENTS, WITH THEIR ANALYTICAL STATE (§7 / §12). The v1 read, unchanged, plus each moment's state, the
+--    sealed position whose analysis it shows (none when ABSENT) and whether its original voice is no longer available
+--    (final decision 2). The player says honestly what each moment carries.
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE FUNCTION replay_private.read_my_replay_moments_v2(p_replay_id uuid, p_replay_version_id uuid)
 RETURNS TABLE (selected_ordinal integer, tc integer, source_role text, original_medium text, omitted_before integer,
-               source_text text, analysis_state text, analysis_tc integer)
+               source_text text, analysis_state text, analysis_tc integer, voice_unavailable boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_user uuid := (SELECT auth.uid());
@@ -2465,14 +2694,26 @@ BEGIN
   IF NOT FOUND THEN
     RETURN;
   END IF;
+  -- voice_unavailable (the Product Owner's final decision 2, 2026-12-01): the moment was spoken, its recording can no
+  -- longer be read, and it is presented by its words (section 2). The reader is told so; the voice is never replaced.
   RETURN QUERY
+    WITH spoken AS (
+      SELECT si.selected_ordinal AS ord
+        FROM public.replay_versions v
+        JOIN public.replay_selection_spec_items si ON si.selection_spec_version_id = v.selection_spec_version_id
+        JOIN public.replay_source_manifest_items mi
+          ON mi.manifest_version_id = si.source_manifest_version_id AND mi.source_item_ordinal = si.source_item_ordinal
+       WHERE v.id = p_replay_version_id AND mi.original_medium = 'ORIGINAL_TEXT'
+         AND EXISTS (SELECT 1 FROM public.conversation_turn_voice_sources vs WHERE vs.turn_id = mi.personal_source_turn_id))
     SELECT m.selected_ordinal, m.tc, m.source_role, m.original_medium, m.omitted_before, m.source_text,
            pt.analysis_state,
            CASE WHEN pt.analysis_state = 'ABSENT' THEN NULL::integer
-                ELSE coalesce(pt.held_session_position, pt.represented_session_position) END
+                ELSE coalesce(pt.held_session_position, pt.represented_session_position) END,
+           sp.ord IS NOT NULL
       FROM replay_private.read_my_replay_moments_v1(p_replay_id, p_replay_version_id) m
       JOIN public.replay_analytical_projection_points pt
         ON pt.projection_version_id = v_projection AND pt.selected_ordinal = m.selected_ordinal
+      LEFT JOIN spoken sp ON sp.ord = m.selected_ordinal
      ORDER BY m.selected_ordinal;
 END$$;
 
@@ -2487,10 +2728,10 @@ $$;
 
 CREATE FUNCTION public.read_my_replay_moments_v2(p_replay_id uuid, p_replay_version_id uuid)
 RETURNS TABLE (selected_ordinal integer, tc integer, source_role text, original_medium text, omitted_before integer,
-               source_text text, analysis_state text, analysis_tc integer)
+               source_text text, analysis_state text, analysis_tc integer, voice_unavailable boolean)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
   SELECT r.selected_ordinal, r.tc, r.source_role, r.original_medium, r.omitted_before, r.source_text,
-         r.analysis_state, r.analysis_tc
+         r.analysis_state, r.analysis_tc, r.voice_unavailable
     FROM replay_private.read_my_replay_moments_v2(p_replay_id, p_replay_version_id) r;
 $$;
 

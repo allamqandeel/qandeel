@@ -45,10 +45,12 @@ const versionRow = (overrides: Record<string, unknown> = {}) => ({
   source_layer: 'DEREFERENCEABLE', analytical_layer: 'SEALED_HISTORICAL_EVIDENCE', viewing_state: 'VIEWABLE', not_viewable_class: null, ...overrides,
 });
 // REPLAY-RECOVERY-01 (0209): the moments v2 row - 0169's own, plus the moment's analytical state and the sealed position
-// it shows. A row is its own sealed analysis (OWN, at its own position) unless a test says otherwise.
+// it shows, and whether its original voice is no longer available. A row is its own sealed analysis (OWN, at its own
+// position), typed, unless a test says otherwise.
 const momentRow = (ordinal: number, overrides: Record<string, unknown> = {}) => ({
   selected_ordinal: ordinal, tc: ordinal, source_role: ordinal % 2 ? 'USER' : 'ASSISTANT', original_medium: 'ORIGINAL_TEXT', omitted_before: 0,
-  source_text: `message ${ordinal}`, analysis_state: 'OWN', analysis_tc: 'tc' in overrides ? overrides.tc : ordinal, ...overrides,
+  source_text: `message ${ordinal}`, analysis_state: 'OWN', analysis_tc: 'tc' in overrides ? overrides.tc : ordinal, voice_unavailable: false,
+  ...overrides,
 });
 const OPEN_KEYS = ['outcome', 'replay_id', 'replay_version_id', 'moment_count', 'coverage_class'];
 const openedRow = (overrides: Record<string, unknown> = {}) => ({
@@ -377,8 +379,10 @@ describe('S7-01 - ReplayService', () => {
 
     it('reads the moments in canonical chronology, the text of every moment or of none', async () => {
       await expect(service.moments('token', REPLAY, VERSION)).resolves.toEqual({ outcome: 'FOUND', moments: [
-        { ordinal: 1, tc: 1, analysisState: 'OWN', analysisTc: 1, sourceRole: 'USER', originalMedium: 'ORIGINAL_TEXT', omittedBefore: 0, text: 'message 1' },
-        { ordinal: 2, tc: 2, analysisState: 'OWN', analysisTc: 2, sourceRole: 'ASSISTANT', originalMedium: 'ORIGINAL_TEXT', omittedBefore: 0, text: 'message 2' },
+        { ordinal: 1, tc: 1, analysisState: 'OWN', analysisTc: 1, sourceRole: 'USER', originalMedium: 'ORIGINAL_TEXT', omittedBefore: 0, text: 'message 1',
+          voiceUnavailable: false },
+        { ordinal: 2, tc: 2, analysisState: 'OWN', analysisTc: 2, sourceRole: 'ASSISTANT', originalMedium: 'ORIGINAL_TEXT', omittedBefore: 0, text: 'message 2',
+          voiceUnavailable: false },
       ] });
       repository.moments.mockResolvedValue([momentRow(1, { source_text: null }), momentRow(2, { source_text: null })]);
       await expect(service.moments('token', REPLAY, VERSION)).resolves.toMatchObject({ moments: [{ text: null }, { text: null }] });
@@ -434,6 +438,22 @@ describe('S7-01 - ReplayService', () => {
       // an audio moment that carries any text, or text moments that disagree, are refused whole
       for (const bad of [[momentRow(1), audio(2, { source_text: 'a transcript' })], [momentRow(1), audio(2), momentRow(3, { source_text: null })],
         [momentRow(1), momentRow(2, { original_medium: 'MIXED', source_text: null })]]) {
+        repository.moments.mockResolvedValue(bad);
+        await expect(service.moments('token', REPLAY, VERSION)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      }
+    });
+
+    // The Product Owner's final decision 2 (2026-12-01): a spoken message whose recording can no longer be read is
+    // presented by its words, and says so; only a written moment can carry the flag.
+    it('REPLAY-RECOVERY-01: a spoken message whose voice is no longer available is its words, and says so', async () => {
+      repository.moments.mockResolvedValue([momentRow(1), momentRow(2, { voice_unavailable: true })]);
+      await expect(service.moments('token', REPLAY, VERSION)).resolves.toMatchObject({ outcome: 'FOUND', moments: [
+        { ordinal: 1, originalMedium: 'ORIGINAL_TEXT', text: 'message 1', voiceUnavailable: false },
+        { ordinal: 2, originalMedium: 'ORIGINAL_TEXT', text: 'message 2', voiceUnavailable: true },
+      ] });
+      for (const bad of [[momentRow(1, { original_medium: 'ORIGINAL_AUDIO', source_text: null, voice_unavailable: true })],
+        [momentRow(1, { voice_unavailable: null })], [momentRow(1, { voice_unavailable: 'true' })],
+        [(() => { const { voice_unavailable: _v, ...row } = momentRow(1); return row; })()]]) {
         repository.moments.mockResolvedValue(bad);
         await expect(service.moments('token', REPLAY, VERSION)).rejects.toBeInstanceOf(ServiceUnavailableException);
       }

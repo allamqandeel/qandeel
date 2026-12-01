@@ -2,7 +2,7 @@
 // QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0). Every scenario runs through the production bodies 0209 ships,
 // inside a rolled-back transaction, with the PERSONAL_REPLAY gate set through its own operator function.
 //
-//   R00  catalogue: each of the seventeen forward-replaced functions is its origin statement plus exactly the declared
+//   R00  catalogue: each of the twenty forward-replaced functions is its origin statement plus exactly the declared
 //        edits, written in 0209 and live; the additive columns and the replaced CHECKs; the census stays 36; the new
 //        surface is pinned, gated and exactly as wide as reviewed; no function refuses a moment for its analysis; the
 //        five step-by-step commands of S7-01 are retired: kept, and reached by no application role (R00e; the Product
@@ -20,13 +20,19 @@
 //        exchange after it outside the call; the whole conversation holds both
 //   R06  one act: a retry answers the same open; an unchanged source answers the Replay already opened; a moved
 //        analysis opens a new one (nothing inserted retroactively); a conflicting command id; the closed gate
-//   R07  all or nothing: an unreadable original voice refuses as RECORDING_UNAVAILABLE and leaves nothing behind
+//   R07  a recording no longer kept never refuses the selection: each spoken turn by its words, said to be so, no voice
+//        fabricated; a call still in progress waits (RECORDING_UNAVAILABLE) and leaves nothing behind (the Product
+//        Owner's final decision 2 and approved bound, 2026-12-01)
 //   R08  the legacy unit path: an open head now HOLDS instead of refusing; an OWN point's token is 0103's byte for byte;
 //        a legacy uncovered Session still refuses its analysis
 //   R09  video: a source-first Replay with pending or absent analysis is creatable, shareable and packaged with the
 //        creator as the sole approver
 //   R10  the same-row guard of a turn item, and the moments v2 read: isolation, a stranger reads nothing
 //   R11  account erasure removes a source-first Replay with nothing left
+//   R13  the conversation's Replay list: the newest 100, newest first; nothing saved is deleted (final decision 1)
+//   R14  a Replay left at preview before 0209 is made into a video: the engine's own finalization completes its exact
+//        current version when the video is prepared, under the gate, with its evidence; nothing is recreated and the
+//        retired commands stay retired (final decision 3)
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -81,17 +87,22 @@ async function newSession(user, { covered = true } = {}) {
   }
   return id;
 }
-async function callRecording(user, session, tracks, { readable = true } = {}) {
+async function callRecording(user, session, tracks, { readable = true, inProgress = false } = {}) {
   const id = randomUUID();
   await owner();
   const startedAt = readable ? at() : new Date(Date.now() - 31 * 86_400_000).toISOString();
   const call = await fixtureCall(q, rows, { id: randomUUID(), user, session, startedAt });
-  await q(`UPDATE voice_private.calls SET state = 'ENDED', end_reason = 'USER_ENDED', ended_at = clock_timestamp(), grace_until = NULL,
-             seat_lease_until = NULL WHERE id = $1`, [call]);
+  // A call still in progress: its recording is being written (stored only when the call ends).
+  if (!inProgress) {
+    await q(`UPDATE voice_private.calls SET state = 'ENDED', end_reason = 'USER_ENDED', ended_at = clock_timestamp(), grace_until = NULL,
+               seat_lease_until = NULL WHERE id = $1`, [call]);
+  }
   await q(`INSERT INTO voice_private.recordings (id, user_id, session_id, recording_kind, call_id, started_at, retention_expires_at,
-                                                 recording_state, sealed_by)
-           VALUES ($1, $2, $3, 'LIVE_CALL', $4, $5::timestamptz, $5::timestamptz + interval '30 days', 'STORED', 'WRITER')`,
-  [id, user, session, call, startedAt]);
+                                                 recording_state, sealed_by, writer_lease_until)
+           VALUES ($1, $2, $3, 'LIVE_CALL', $4, $5::timestamptz, $5::timestamptz + interval '30 days',
+                   CASE WHEN $6 THEN 'RECORDING' ELSE 'STORED' END, CASE WHEN $6 THEN NULL ELSE 'WRITER' END,
+                   CASE WHEN $6 THEN clock_timestamp() + interval '1 minute' END)`,
+  [id, user, session, call, startedAt, inProgress]);
   for (const [track, pieces] of Object.entries(tracks)) {
     for (const [index, [start, end]] of pieces.entries()) {
       await q(`INSERT INTO voice_private.recording_objects (recording_id, track, segment_index, storage_key, object_state, content_type,
@@ -185,9 +196,9 @@ async function rejected(operation, codes, message = null) {
 
 // ------------------------------------------------------------------ R00 catalogue
 async function verifyCatalogue(report) {
-  await report.section('R00a the seventeen forward replacements: origin + declared edits, written in 0209 and live, one each', async () => {
+  await report.section('R00a the twenty forward replacements: origin + declared edits, written in 0209 and live, one each', async () => {
     const sql = migration('0209');
-    assert.equal(SUBSTITUTIONS.length, 17, 'exactly seventeen forward replacements');
+    assert.equal(SUBSTITUTIONS.length, 20, 'exactly twenty forward replacements');
     for (const s of SUBSTITUTIONS) {
       const statement = substitutedStatement(s);
       assert.ok(statement.includes(TAG) || s.key === 'prepare-wrapper', `${s.key}: each edited body carries the 0209 tag`);
@@ -295,7 +306,8 @@ async function verifyCatalogue(report) {
         await q('SELECT * FROM public.create_my_replay_draft_v1($1, $2, 1, 1)', [randomUUID(), randomUUID()]);
       }, ['42501'], /permission denied/u);
     } finally {
-      await q('ROLLBACK').catch(() => undefined);
+      // rejected() took its own savepoint, so the transaction is not aborted: a plain ROLLBACK ends it (hazard H2).
+      await q('ROLLBACK');
       await owner();
     }
   });
@@ -488,17 +500,50 @@ async function verifyBehaviour(report) {
     assert.equal((await open(A, s, { command })).outcome, 'OPENED', 'a committed open still answers behind the closed gate');
   });
 
-  await scenario('R07 all or nothing: an unreadable original voice is RECORDING_UNAVAILABLE and leaves nothing behind', async () => {
+  await scenario('R07 a recording no longer kept never refuses: its words, said to be so; a call in progress waits, leaving nothing', async () => {
     const A = await human();
     const s = await newSession(A);
+    const typed = await turn(A, s, { role: 'USER', content: 'a typed message', units: 1 });
+    await turn(A, s, { role: 'ASSISTANT', source: typed, content: 'typed answer', units: 1 });
     const c = await callRecording(A, s, { USER: [[0, 3000]], QANDEEL: [[3000, 6000]] }, { readable: false });
-    await turn(A, s, { role: 'USER', voice: { recording: c.recording, a: 0, b: 3000 }, call: { id: c.call, index: 0 } });
-    await turn(A, s, { role: 'ASSISTANT', voice: { recording: c.recording, a: 3000, b: 6000 }, call: { id: c.call, index: 0 } });
+    const spoken = await turn(A, s, { role: 'USER', content: 'spoken words', voice: { recording: c.recording, a: 0, b: 3000 },
+      call: { id: c.call, index: 0 } });
+    await turn(A, s, { role: 'ASSISTANT', content: 'spoken answer', voice: { recording: c.recording, a: 3000, b: 6000 },
+      call: { id: c.call, index: 0 } });
     await rt.setGate();
+    const call = await open(A, s, { call: c.call });
+    assert.deepEqual([call.outcome, call.moment_count], ['OPENED', 2], `the call opens whole past its recording's retention (${call.outcome})`);
+    assert.deepEqual((await moments2(A, call)).map((x) => [x.source_role, x.original_medium, x.source_text, x.voice_unavailable]), [
+      ['USER', 'ORIGINAL_TEXT', 'spoken words', true], ['ASSISTANT', 'ORIGINAL_TEXT', 'spoken answer', true]],
+    'each spoken turn by its words, said to be so; no voice is fabricated');
+    assert.deepEqual(await windows(call), [{ schema: 'QANDEEL_REPLAY_RENDER_CONTRACT_V2', bound: true }], 'V2, asking no window of a voice that is gone');
+    await owner();
+    const [layout] = await rows('SELECT run_offsets_ms, part_ends_ms FROM voice_private.transient_export_layout_v1($1, $2, $3::integer[])',
+      [A, call.replay_version_id, [4000, 5000]]);
+    assert.deepEqual([layout.run_offsets_ms, layout.part_ends_ms.map(Number)], [[], [9000]], 'its video sound is the reading time, as silence');
+    const whole = await open(A, s);
+    assert.deepEqual([whole.outcome, whole.moment_count, whole.coverage_class], ['OPENED', 4, 'FULL_SOURCE'], 'the whole conversation, every message');
+    // The call happened 31 days ago, so it comes first; the typed exchange after it is not flagged.
+    assert.deepEqual((await moments2(A, whole)).map((x) => [x.source_text, x.voice_unavailable]), [
+      ['spoken words', true], ['spoken answer', true], ['a typed message', false], ['typed answer', false]], 'typed messages are not flagged');
+    // The guard holds the same medium: a spoken turn whose recording is gone cannot be bound as its voice.
+    await owner();
+    const [{ manifest }] = await rows('SELECT source_manifest_version_id AS manifest FROM public.replay_versions WHERE id = $1', [call.replay_version_id]);
+    await rejected(() => q(`INSERT INTO public.replay_source_manifest_items
+        (manifest_version_id, source_item_ordinal, source_universe_rank, source_class, original_medium, captured_source_digest,
+         personal_session_id, personal_source_turn_id, personal_session_position, personal_source_role)
+      VALUES ($1, 99, 99, 'MY_WORLD', 'ORIGINAL_AUDIO', $2, $3, $4, NULL, 'USER')`, [manifest, `sha256:${'a'.repeat(64)}`, s, spoken]),
+    ['P0001', '23514', '55000'], /REPLAY_SOURCE_BINDING_NOT_ONE_ROW|replay_/u);
+    // A call still in progress (the approved bound): a selection that includes it waits for its end and leaves nothing.
+    const live = await callRecording(A, s, { USER: [[0, 2000]] }, { inProgress: true });
+    await turn(A, s, { role: 'USER', content: 'said during the call', voice: { recording: live.recording, a: 0, b: 2000 },
+      call: { id: live.call, index: 0 } });
     const before = await footprint(A);
-    const r = await open(A, s, { call: c.call });
-    assert.equal(r.outcome, 'RECORDING_UNAVAILABLE', `an original voice past its retention is never replaced by synthesis or text (${r.outcome})`);
+    const waiting = await open(A, s, { call: live.call });
+    assert.equal(waiting.outcome, 'RECORDING_UNAVAILABLE', `a call in progress is not replayable until it ends (${waiting.outcome})`);
+    assert.equal((await open(A, s)).outcome, 'RECORDING_UNAVAILABLE', 'nor the whole conversation that includes it');
     assert.deepEqual(await footprint(A), before, 'no draft, no half Replay, no evidence');
+    assert.equal((await open(A, s, { call: c.call })).outcome, 'OPENED', 'what is outside the call in progress stays replayable');
   });
 
   await scenario('R08 the legacy unit path: the open head HOLDS; an OWN token is 0103\'s; an uncovered Session still refuses', async () => {
@@ -604,6 +649,82 @@ async function verifyBehaviour(report) {
     await rejected(() => insert(u1, 'USER', 'ORIGINAL_TEXT', null), ['P0001', '23514', '55000'], /REPLAY_SOURCE_BINDING_NOT_ONE_ROW|replay_/u);
     assert.deepEqual(await moments2(B, r), [], 'a stranger reads nothing');
     assert.equal((await moments2(A, r)).length, 2);
+  });
+
+  await scenario('R13 the conversation\'s Replay list: the newest 100, newest first; nothing saved is deleted', async () => {
+    const A = await human();
+    const s = await newSession(A);
+    const ids = [];
+    for (let i = 0; i < 14; i += 1) ids.push(await turn(A, s, { role: 'USER', content: `message ${i + 1}` }));
+    await rt.setGate();
+    const opened = [];
+    for (let i = 0; i < ids.length && opened.length < 101; i += 1) {
+      for (let j = i; j < ids.length && opened.length < 101; j += 1) {
+        const r = await open(A, s, { first: ids[i], last: ids[j] });
+        assert.equal(r.outcome, 'OPENED', `fixture: messages ${i + 1}..${j + 1} open (${r.outcome})`);
+        opened.push(r.replay_id);
+      }
+    }
+    const listed = await rt.list(A, s);
+    assert.equal(listed.length, 100, 'the approved bound of 100 is kept');
+    assert.deepEqual(listed.map((x) => x.replay_id), opened.slice(1).reverse(), 'the newest 100, newest first: only the oldest is not listed');
+    await owner();
+    const [{ kept }] = await rows('SELECT count(*)::int kept FROM public.replays WHERE created_by_user_id = $1', [A]);
+    assert.equal(kept, 101, 'nothing saved is deleted to make room');
+    assert.equal((await rt.read(A, opened[0])).length, 1, 'the oldest stays readable by its id');
+  });
+
+  await scenario('R14 a Replay left at preview before 0209 is made into a video: finalized by the engine, nothing recreated', async () => {
+    const A = await human();
+    const s = await newSession(A);
+    const c = await callRecording(A, s, { USER: [[0, 3000]], QANDEEL: [[3000, 6000]] });
+    await turn(A, s, { role: 'USER', voice: { recording: c.recording, a: 0, b: 3000 }, call: { id: c.call, index: 0 }, units: 1 });
+    await turn(A, s, { role: 'ASSISTANT', voice: { recording: c.recording, a: 3000, b: 6000 }, call: { id: c.call, index: 0 }, units: 1 });
+    await rt.setGate();
+    await owner();
+    await rows(`SELECT * FROM voice_private.set_voice_launch_capability_v1('REPLAY_AUDIO_DISTRIBUTION', 'ENABLED', 'SATISFIED', 'verify-0209', 'real-PostgreSQL proof')`);
+    // The QRE-01 shape: a unit Replay of a call, previewed before 0209 and never finalized (the retired path, as its owner).
+    const legacy = async () => {
+      const created = await rt.create(A, randomUUID(), s, 1, 2);
+      assert.equal(created.outcome, 'CREATED', `fixture: the unit draft (${created.outcome})`);
+      const previewed = await rt.preview(A, randomUUID(), created.replay_id, created.draft_revision);
+      assert.equal(previewed.outcome, 'PREVIEW_READY', `fixture: the preview (${previewed.outcome})`);
+      return { replay_id: created.replay_id, replay_version_id: previewed.replay_version_id };
+    };
+    const state = async (r) => {
+      await owner();
+      return (await rows(`SELECT r.current_lifecycle AS lifecycle,
+          (SELECT count(*)::int FROM public.replay_version_finalizations f WHERE f.replay_version_id = $2) AS finalized,
+          (SELECT count(*)::int FROM public.replay_versions v WHERE v.replay_id = r.id) AS versions,
+          (SELECT count(*)::int FROM replay_private.personal_replay_launch_evidence e
+            WHERE e.replay_id = r.id AND e.command_kind = 'FINALIZE') AS evidence
+        FROM public.replays r WHERE r.id = $1`, [r.replay_id, r.replay_version_id]))[0];
+    };
+    const r = await legacy();
+    assert.deepEqual(await windows(r), [{ schema: 'QANDEEL_REPLAY_RENDER_CONTRACT_V2', bound: true }], 'a V2 preview, as QRE-01\'s');
+    const [hint] = await rt.call(A, VIDEO.READ, [r.replay_id, r.replay_version_id]);
+    assert.deepEqual([hint.create_available, hint.share_available], [true, true], 'the video is offered for the Replay left at preview');
+    const [hint2] = await rt.call(A, VIDEO.READ2, [r.replay_id, r.replay_version_id]);
+    assert.equal(hint2.create_available, true, 'by the v2 hint too');
+    const command = randomUUID();
+    const [made] = await rt.call(A, VIDEO.PREPARE, [command, r.replay_id, r.replay_version_id, 'DOWNLOAD']);
+    assert.equal(made.outcome, 'PREPARED', `the established path (${made.outcome})`);
+    assert.deepEqual(await state(r), { lifecycle: 'FINALIZED', finalized: 1, versions: 1, evidence: 1 },
+      'its exact version finalized by the engine, with its launch evidence; nothing recreated');
+    await owner();
+    const [{ readable }] = await rows("SELECT voice_private.transient_source_readable_v1($1, 'REPLAY_EXPORT', $2) AS readable", [A, made.package_id]);
+    assert.equal(readable, true, 'its export audio source is readable');
+    const [retry] = await rt.call(A, VIDEO.PREPARE, [command, r.replay_id, r.replay_version_id, 'DOWNLOAD']);
+    assert.deepEqual([retry.outcome, retry.package_id], ['ALREADY_PREPARED', made.package_id], 'a retried command answers what it committed');
+    const [share] = await rt.call(A, VIDEO.PREPARE, [randomUUID(), r.replay_id, r.replay_version_id, 'SHARE_EXTERNALLY']);
+    assert.equal(share.outcome, 'PREPARED', 'and shared');
+    assert.deepEqual(await state(r), { lifecycle: 'FINALIZED', finalized: 1, versions: 1, evidence: 1 }, 'finalized once');
+    // The closed gate: nothing is finalized and nothing is packaged.
+    const closed = await legacy();
+    await rt.setGate('DISABLED', 'UNSATISFIED');
+    const [refused] = await rt.call(A, VIDEO.PREPARE, [randomUUID(), closed.replay_id, closed.replay_version_id, 'DOWNLOAD']);
+    assert.equal(refused.outcome, 'NOT_AVAILABLE_NOW', 'the closed gate');
+    assert.deepEqual(await state(closed), { lifecycle: 'PREVIEW_READY', finalized: 0, versions: 1, evidence: 0 }, 'left exactly as it was');
   });
 
   await scenario('R11 account erasure removes a source-first Replay with nothing left', async () => {
