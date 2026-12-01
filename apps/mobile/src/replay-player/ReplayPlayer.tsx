@@ -57,7 +57,19 @@ export interface ReplayPlayerProps {
   readonly insets: Edges;
   /** S8B-07 CP1-B: what the controller's clock source shows for the versions it times. Absent: exactly the S7-04 player. */
   readonly surface?: ReplayPlayerSurface;
+  /** S8B-07 CP2-B G-1: «إنشاء فيديو» for the finalized version shown. Absent: exactly the CP2-A player. */
+  readonly video?: ReplayPlayerVideo;
 }
+
+/**
+ * S8B-07 CP2-B G-1: the video entry, read by a hook so it follows its own state: at most ONE more act in the bar (beside
+ * the private lifecycle's, in the same quiet type) and what it shows over the player (its progress, then its sheet).
+ */
+export interface ReplayPlayerVideo {
+  useEntry(view: ReplayPlayerView | null, stageClock: ReplayStageClock | null, language: ChromeLanguage): { readonly action: Action | null; readonly overlay: ReactNode };
+}
+const NO_VIDEO_ENTRY = Object.freeze({ action: null, overlay: null });
+const NO_VIDEO: ReplayPlayerVideo = { useEntry: () => NO_VIDEO_ENTRY };
 
 /**
  * S8B-07 CP1-B (Sheet B): the moment controls a clock source adds for the version shown, read by a hook so they follow its
@@ -136,12 +148,13 @@ function useCompositeRevision(composite: ReplayCompositeController | null): void
   useSyncExternalStore(composite === null ? noSubscription : composite.subscribe, composite === null ? noRevision : composite.revision);
 }
 
-export function ReplayPlayer({ controller, language, insets, surface = NO_SURFACE }: ReplayPlayerProps) {
+export function ReplayPlayer({ controller, language, insets, surface = NO_SURFACE, video = NO_VIDEO }: ReplayPlayerProps) {
   const { open } = useSyncExternalStore(controller.subscribe, controller.getState);
   const shown = open !== null;
   const [barHeight, setBarHeight] = useState(insets.top + BAR_MIN_HEIGHT);
   useCompositeRevision(open?.composite ?? null);
   const added = useSurfaceControls(surface, open, language);
+  const entry = video.useEntry(open, added?.stageClock ?? null, language);
 
   // Android system Back while the passage is shown is the passage's own way back, and nothing else.
   useEffect(() => {
@@ -157,7 +170,7 @@ export function ReplayPlayer({ controller, language, insets, surface = NO_SURFAC
   // so a Replay never waits for it when it opens.
   if (open === null) return <ReplayLabelWarmup />;
   const top: LivingAnalysisTopBand = {
-    content: <PlayerBar view={open} controller={controller} language={language} insets={insets} onHeight={setBarHeight} />,
+    content: <PlayerBar view={open} controller={controller} language={language} insets={insets} onHeight={setBarHeight} extra={entry.action} />,
     height: barHeight,
   };
   const transport = controller.transport();
@@ -178,6 +191,7 @@ export function ReplayPlayer({ controller, language, insets, surface = NO_SURFAC
   return (
     <View testID={REPLAY_PLAYER_TEST_ID} style={StyleSheet.absoluteFill} accessibilityViewIsModal accessibilityLanguage={language}>
       {body}
+      {entry.overlay}
     </View>
   );
 }
@@ -277,9 +291,9 @@ function actionsOf(view: ReplayPlayerView, controller: ReplayPlayerController, l
   return [];
 }
 
-function PlayerBar({ view, controller, language, insets, onHeight }: {
+function PlayerBar({ view, controller, language, insets, onHeight, extra = null }: {
   readonly view: ReplayPlayerView; readonly controller: ReplayPlayerController; readonly language: ChromeLanguage;
-  readonly insets: Edges; readonly onHeight: (height: number) => void;
+  readonly insets: Edges; readonly onHeight: (height: number) => void; readonly extra?: Action | null;
 }) {
   const palette = usePalette();
   const turns = conversationCopy(language);
@@ -295,12 +309,17 @@ function PlayerBar({ view, controller, language, insets, onHeight }: {
   const backLabel = view.origin === 'ANALYSIS' ? turns.doorLabel : turns.backLabel;
   const backName = view.origin === 'ANALYSIS' ? turns.doorName : turns.backName;
   const sentence = sentenceOf(view, language);
-  const actions = actionsOf(view, controller, language);
   const busy = view.command?.phase === 'SENDING';
+  // G-1: the video's act follows the lifecycle's, never while a command is in flight or the Replay is being read.
+  const own = actionsOf(view, controller, language);
+  const actions = extra === null || busy || view.reading ? own : [...own, extra];
 
   // CP2-A.1 correction round ("REPLAY UI FINAL CORRECTION" §4): ONE row — the way back, then, at the far side, the
   // private lifecycle's sentence and its acts in the quieter metadata type, or the title when there are none. Every act
   // keeps its full 44 pt target; on a narrow screen or at a large text size the row wraps, and nothing is removed.
+  // CP2-B (PO, "UI FIXES FROM HONOR VIDEO PROOF", 2026-11-30): the sentence follows the acts, so when the row wraps it
+  // settles UNDER them at the far side, never above them against the system's status bar; the way back stays level with
+  // the acts' row.
   const quiet = sentence !== null || actions.length > 0 || busy;
   return (
     <View
@@ -308,7 +327,7 @@ function PlayerBar({ view, controller, language, insets, onHeight }: {
       onLayout={(event: LayoutChangeEvent) => onHeight(event.nativeEvent.layout.height)}
       style={{ backgroundColor: palette.world, paddingTop: insets.top, paddingLeft: insets.left + 10, paddingRight: insets.right + 10, minHeight: insets.top + BAR_MIN_HEIGHT }}
     >
-      <View style={{ direction: 'ltr', flexDirection: start === 'right' ? 'row-reverse' : 'row', alignItems: 'center', minHeight: BAR_MIN_HEIGHT, columnGap: 8 }}>
+      <View style={{ direction: 'ltr', flexDirection: start === 'right' ? 'row-reverse' : 'row', alignItems: quiet ? 'flex-start' : 'center', minHeight: BAR_MIN_HEIGHT, columnGap: 8 }}>
         <Control
           palette={palette}
           language={language}
@@ -344,18 +363,18 @@ function PlayerBar({ view, controller, language, insets, onHeight }: {
             </Text>
             <View testID="qandeel-replay-player-status"
               style={{ flex: 1, direction: 'ltr', flexDirection: start === 'right' ? 'row-reverse' : 'row', justifyContent: 'flex-end', flexWrap: 'wrap', alignItems: 'center', columnGap: 4 }}>
-              {sentence === null ? null : (
-                <Text testID="qandeel-replay-player-sentence" accessibilityLiveRegion="polite"
-                  style={{ ...typeStyle('metadata'), color: palette.tertiary, flexShrink: 1, writingDirection: direction, textAlign: readerSide(language) }}>
-                  {sentence}
-                </Text>
-              )}
               {busy ? <Busy /> : null}
               {actions.map((action) => (
                 <Control key={action.testID} palette={palette} language={language} accessibilityLabel={action.label} onPress={action.onPress} testID={action.testID} style={{ paddingHorizontal: 8 }}>
                   <Text style={{ ...typeStyle('metadata'), color: palette.primary, writingDirection: direction }}>{action.label}</Text>
                 </Control>
               ))}
+              {sentence === null ? null : (
+                <Text testID="qandeel-replay-player-sentence" accessibilityLiveRegion="polite"
+                  style={{ ...typeStyle('metadata'), color: palette.tertiary, flexShrink: 1, writingDirection: direction, textAlign: start === 'right' ? 'left' : 'right' }}>
+                  {sentence}
+                </Text>
+              )}
             </View>
           </>
         )}

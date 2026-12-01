@@ -6,7 +6,8 @@
  * ordinal / TC and version range — every guard kept), and the scene is T-04's (`mapInspectionContext`). A moment whose
  * reads are not all answered is NOT ready; a refusal is reported, never drawn around. Thread names are the ones the
  * Replay disclosed for that moment (`disclosure.world.threads[].name.text`), exactly as the live Personal owner reads
- * its own; the frozen Replay wire discloses none today (REPLAY-COSMOS-01 blocker N-1), and none is invented.
+ * its own. Since S8B-07 CP2-B REPLAY-DIST-01 M-3 (0208) the wire carries each name AS IT STOOD at the moment's TC
+ * (REPLAY-COSMOS-01 blocker N-1 resolved); a topic with no known name is unnamed, and none is invented.
  */
 import { PERSONAL_DEPTHS } from '../cosmos/core/adapters';
 import { mapInspectionContext, type MapScene } from '../map';

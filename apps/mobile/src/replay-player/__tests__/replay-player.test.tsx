@@ -15,7 +15,9 @@ import { REPLAY_COSMOS_TEST_ID } from '../../replay-cosmos';
 import { REPLAY_COMPOSITE_TEST_ID } from '../../replay-composite';
 import { replayEntryCopy } from '../../replay-entry';
 import { resize } from '../../responsive/__fixtures__/composition';
-import { REPLAY_PLAYER_COPY_GATE, REPLAY_PLAYER_COPY_ROWS, REPLAY_PLAYER_TEST_ID, ReplayPlayer, createReplayPlayerController, type ReplayPlayerController, type ReplayPlayerScheduler } from '..';
+import { REPLAY_PLAYER_COPY_GATE, REPLAY_PLAYER_COPY_ROWS, REPLAY_PLAYER_TEST_ID, ReplayPlayer, createReplayPlayerController, type ReplayPlayerController, type ReplayPlayerScheduler, type ReplayPlayerVideo } from '..';
+import { replayDistributionCopy } from '../../replay-distribution/copy';
+import { REPLAY_VIDEO_CREATE_TEST_ID, createReplayVideoController, useReplayVideoEntry, type ReplayVideoAvailability, type ReplayVideoPorts } from '../../replay-video';
 import { PLAYER_IDS, PLAYER_WIRE, capturedHandoff, capturedIds, playerClients, playerServer, type PlayerServerOptions } from '../__fixtures__/player-wire';
 
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
@@ -52,13 +54,13 @@ function manual() {
   return { scheduler, pending, fire: () => { const [[h, run]] = [...pending]; pending.delete(h); run(); } };
 }
 
-async function mount(language: 'ar' | 'en', ids: string[] = [], options: PlayerServerOptions = {}) {
+async function mount(language: 'ar' | 'en', ids: string[] = [], options: PlayerServerOptions = {}, video?: ReplayPlayerVideo) {
   const server = playerServer(options);
   const clock = manual();
   const player: ReplayPlayerController = createReplayPlayerController({
     sessionId: PLAYER_IDS.session, ...playerClients(server), isCurrent: () => true, newCommandId: capturedIds('preview', ...ids), scheduler: clock.scheduler,
   });
-  const view: RenderResult = await render(<AppearanceProvider authority={appearance()}><ReplayPlayer controller={player} language={language} insets={INSETS} /></AppearanceProvider>);
+  const view: RenderResult = await render(<AppearanceProvider authority={appearance()}><ReplayPlayer controller={player} language={language} insets={INSETS} {...(video === undefined ? {} : { video })} /></AppearanceProvider>);
   expect(view.queryByTestId(REPLAY_PLAYER_TEST_ID)).toBeNull();
   await act(async () => player.openSaved(capturedHandoff('draft')));
   await flush();
@@ -309,5 +311,76 @@ describe('S7-04 — the Product Copy Gate is CLOSED (Product Owner, 2026-10-20)'
     }
     expect(REPLAY_PLAYER_COPY_GATE.arabicApproved).toEqual(Object.keys(APPROVED_COPY));
     expect(REPLAY_PLAYER_COPY_GATE.englishApproved).toEqual(Object.keys(APPROVED_COPY));
+  });
+});
+
+// S8B-07 CP2-B G-1 (the PO's order to wire «إنشاء فيديو» end to end, 2026-11-30): the one product entry that starts an
+// export, in the player's own bar, offered only on the server's hint for the FINALIZED version shown. The real hook and the
+// real video controller, over the same player wire; the export itself is the export-engine suite's.
+describe('S8B-07 CP2-B G-1 — «إنشاء فيديو» in the player bar', () => {
+  function videoEntry(hint: ReplayVideoAvailability | null) {
+    const asked: string[] = [];
+    const ports: ReplayVideoPorts = {
+      api: {
+        availability: async (replayId, versionId) => { asked.push(`hint ${replayId === PLAYER_IDS.replay} ${versionId}`); return hint; },
+        prepare: async (_c, _r, _v, destination) => { asked.push(`prepare ${destination}`); return { kind: 'REFUSED', word: 'NOT_AVAILABLE_NOW' }; },
+        publish: async () => ({ kind: 'UNKNOWN' }), unpublish: async () => ({ kind: 'UNKNOWN' }),
+      },
+      distribution: {} as ReplayVideoPorts['distribution'], native: {} as ReplayVideoPorts['native'], delivery: {} as ReplayVideoPorts['delivery'],
+      audio: () => { throw new Error('no export here'); }, renderer: () => { throw new Error('no export here'); },
+      liveCall: { isLive: () => false, subscribe: () => () => undefined }, authorization: () => null,
+      newCommandId: () => 'c', now: () => 0, yieldToApp: async () => undefined,
+    };
+    const controller = createReplayVideoController(ports);
+    const video: ReplayPlayerVideo = { useEntry: (view, stageClock, language) => useReplayVideoEntry(controller, view, stageClock, language) };
+    return { video, asked };
+  }
+
+  it('a draft offers nothing and asks nothing; the finalized version is asked once, offered on the server hint, and the press asks DOWNLOAD alone', async () => {
+    const offered = videoEntry({ create: true, share: false, publish: 'NOT_AVAILABLE' });
+    const { view, server } = await mount('ar', ['finalize'], {}, offered.video);
+    expect(offered.asked).toEqual([]);
+    expect(view.queryByTestId(REPLAY_VIDEO_CREATE_TEST_ID)).toBeNull();
+    await press(view, 'qandeel-replay-player-finalize');
+    await flush();
+    expect(server.uncaptured).toEqual([]);
+    expect(offered.asked).toHaveLength(1);
+    expect(offered.asked[0]).toMatch(/^hint true /u);
+    expect(view.getByTestId(REPLAY_VIDEO_CREATE_TEST_ID)).toBeTruthy();
+    expect(view.getByTestId(REPLAY_VIDEO_CREATE_TEST_ID).props.accessibilityLabel).toBe('إنشاء فيديو');
+    // The press asks for the DOWNLOAD package alone; a refusal says the closed gate's own word, and nothing is exported.
+    await press(view, REPLAY_VIDEO_CREATE_TEST_ID);
+    expect(offered.asked.slice(1)).toEqual(['prepare DOWNLOAD']);
+    expect(text(view, 'qandeel-replay-video-notice')).toBe(replayDistributionCopy('ar').unavailable);
+  });
+
+  it.each(['ar', 'en'] as const)('%s: the lifecycle sentence follows the acts (under them when the row wraps, at the far side), and the way back is level with the acts (PO UI fixes, 2026-11-30)', async (language) => {
+    const offered = videoEntry({ create: true, share: false, publish: 'NOT_AVAILABLE' });
+    const { view } = await mount(language, ['finalize'], {}, offered.video);
+    await press(view, 'qandeel-replay-player-finalize');
+    await flush();
+    const seen: string[] = [];
+    const walk = (node: unknown): void => {
+      if (node === null || typeof node !== 'object') return;
+      if (Array.isArray(node)) { node.forEach(walk); return; }
+      const { props, children } = node as { props?: { testID?: string }; children?: unknown };
+      const id = props?.testID;
+      if (id !== undefined && ['qandeel-replay-player-reopen', REPLAY_VIDEO_CREATE_TEST_ID, 'qandeel-replay-player-sentence'].includes(id) && !seen.includes(id)) seen.push(id);
+      walk(children);
+    };
+    walk(view.toJSON());
+    expect(seen).toEqual(['qandeel-replay-player-reopen', REPLAY_VIDEO_CREATE_TEST_ID, 'qandeel-replay-player-sentence']);
+    expect(flat(view.getByTestId('qandeel-replay-player-sentence').props.style).textAlign).toBe(language === 'ar' ? 'left' : 'right');
+    const row = view.getByTestId('qandeel-replay-player-bar').children[0] as unknown as { props: { style: unknown } };
+    expect(flat(row.props.style).alignItems).toBe('flex-start');
+  });
+
+  it('a closed gate (the server says no video now) offers nothing for the finalized version', async () => {
+    const closed = videoEntry({ create: false, share: false, publish: 'NOT_AVAILABLE' });
+    const second = await mount('ar', ['finalize'], {}, closed.video);
+    await press(second.view, 'qandeel-replay-player-finalize');
+    await flush();
+    expect(closed.asked).toHaveLength(1);
+    expect(second.view.queryByTestId(REPLAY_VIDEO_CREATE_TEST_ID)).toBeNull();
   });
 });

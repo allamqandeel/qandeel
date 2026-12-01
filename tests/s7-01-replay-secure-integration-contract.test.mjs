@@ -40,6 +40,12 @@ const files = (dir) => readdirSync(join(root, dir)).flatMap((name) => {
 const WRAPPERS = ['read_my_replay_capability_v1', 'create_my_replay_draft_v1', 'revise_my_replay_draft_v1', 'prepare_my_replay_preview_v1',
   'finalize_my_replay_version_v1', 'reopen_my_replay_for_revision_v1', 'read_my_replay_v1', 'read_my_replay_version_v1', 'read_my_replay_moments_v1',
   'read_my_replay_moment_analysis_v1', 'list_my_conversation_replays_v1'];
+/** S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
+ * re-anchor): the creator's own video path. 0169 still exposes exactly the eleven; 0207's four wrappers are the only
+ * others the repository calls, and its publication and «إلغاء النشر» are the only routes that publish. */
+const G1_WRAPPERS = ['read_my_replay_video_availability_v1', 'prepare_my_replay_video_package_v1', 'publish_my_replay_video_v1',
+  'withdraw_my_replay_video_publication_v1'];
+const G1_ROUTES = ["@Post('video-packages/:packageId/publish')", "@Post('video-packages/:packageId/unpublish')"];
 const COMMANDS = ['create_my_replay_draft_v1', 'revise_my_replay_draft_v1', 'prepare_my_replay_preview_v1', 'finalize_my_replay_version_v1', 'reopen_my_replay_for_revision_v1'];
 const FROZEN_CORES = ['create_replay_draft_v1', 'revise_replay_draft_v1', 'prepare_replay_preview_v1', 'finalize_replay_version_v1', 'reopen_replay_for_revision_v1'];
 /** S7-02 RE-ANCHOR: the ONE mobile client of the Replay routes (the entry and selection's own). */
@@ -74,6 +80,16 @@ const S7_04_REPLAY_LIFECYCLE_CLIENT = 'apps/mobile/src/runtime-entry/replay-life
  * (a FIFTH route now) and two are added (a token in the map URL; the map read as a write).
  */
 const S8B_07_REPLAY_MEDIA_CLIENT = 'apps/mobile/src/original-audio/transient-media-api.ts';
+/** S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
+ * re-anchor): the ONE client of the creator's own video path: exactly G-1's four routes (the hint by GET; prepare, publish
+ * and «إلغاء النشر» by POST), and nothing else of Replay. */
+const S8B_07_REPLAY_VIDEO_CLIENT = 'apps/mobile/src/replay-video/video-api.ts';
+/** S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
+ * declared re-anchor): the moment read and the hint call their v2 wrappers (M-3, M-2c), each IN PLACE of its v1 - the v2
+ * answers are the v1 answers plus the historical names / the publish state. The set is otherwise exactly the eleven and
+ * G-1's four; 0169 still exposes exactly the eleven. */
+const DIST01_V2 = Object.freeze({ read_my_replay_moment_analysis_v1: 'read_my_replay_moment_analysis_v2',
+  read_my_replay_video_availability_v1: 'read_my_replay_video_availability_v2' });
 const API_FILES = ['replay.controller.ts', 'replay.module.ts', 'replay.repository.ts', 'replay.service.ts', 'replay.types.ts'];
 
 const shipped = () => ({
@@ -158,7 +174,7 @@ const DETECTORS = {
     const out = [];
     const repository = tsCode(w.api['replay.repository.ts']);
     const called = [...repository.matchAll(/this\.rpc\(token, '([a-z0-9_]+)'/gu)].map((m) => m[1]);
-    if (JSON.stringify([...called].sort()) !== JSON.stringify([...WRAPPERS].sort())) out.push('the repository calls exactly the eleven wrappers');
+    if (JSON.stringify([...called].sort()) !== JSON.stringify([...WRAPPERS, ...G1_WRAPPERS].map((name) => DIST01_V2[name] ?? name).sort())) out.push('the repository calls exactly the eleven wrappers');
     if (/service[-_]?role|ServiceRole/iu.test(Object.values(w.api).map(tsCode).join('\n'))) out.push('the Replay module holds no service_role path');
     if (/p_user|p_owner|p_actor|p_source_class|unit_ids/u.test(repository)) out.push('the repository sends no human identity or source-internal identity');
     const service = tsCode(w.api['replay.service.ts']);
@@ -180,7 +196,11 @@ const DETECTORS = {
         if (!/import type/u.test(match[0])) out.push(`${name} imports @qandeel/runtime as a type`);
       }
     }
-    const controller = tsCode(w.api['replay.controller.ts']);
+    let controller = tsCode(w.api['replay.controller.ts']);
+    for (const route of G1_ROUTES) {
+      if (controller.split(route).length !== 2) out.push(`G-1 declares ${route} once`);
+      controller = controller.split(route).join('');
+    }
     if (/@(?:Post|Get)\('[^']*(?:export|publish|share|download|distribut|library)/iu.test(controller)) out.push('no route exports, publishes, shares, downloads or lists a library');
     if (!/@Controller\('replay'\)\s*@UseGuards\(SupabaseAuthGuard\)/u.test(controller)) out.push('every Replay route is behind the verified token');
     if (!/ReplayModule\]/u.test(w.account) || !w.account.includes("import { ReplayModule } from '../replay/replay.module';")) out.push('the Account module composes ReplayModule');
@@ -207,8 +227,20 @@ const DETECTORS = {
             || (tsCode(text).match(/\/replay\//gu) ?? []).length !== 4)) {
         out.push(`${path}: the media client asks for a version's playback set, its map, its availability and its attention, and nothing else of Replay`);
       }
-      if (calls && path !== S7_02_REPLAY_CLIENT && path !== S7_03_REPLAY_HISTORY_CLIENT && path !== S7_04_REPLAY_LIFECYCLE_CLIENT && path !== S8B_07_REPLAY_MEDIA_CLIENT) {
+      if (calls && path !== S7_02_REPLAY_CLIENT && path !== S7_03_REPLAY_HISTORY_CLIENT && path !== S7_04_REPLAY_LIFECYCLE_CLIENT && path !== S8B_07_REPLAY_MEDIA_CLIENT && path !== S8B_07_REPLAY_VIDEO_CLIENT) {
         out.push(`${path}: S7-01 has no player or client; the clients are ${S7_02_REPLAY_CLIENT} and ${S7_03_REPLAY_HISTORY_CLIENT}`);
+      }
+      if (calls && path === S8B_07_REPLAY_VIDEO_CLIENT) {
+        const code = tsCode(text);
+        const routes = [...code.matchAll(/exchange\('(GET|POST)', `(\/replay\/[^`]*)`/gu)].map((m) => `${m[1]} ${m[2]}`);
+        if (JSON.stringify(routes) !== JSON.stringify([
+          'GET /replay/${id(replayId)}/versions/${id(versionId)}/video',
+          'POST /replay/${id(replayId)}/versions/${id(versionId)}/video-packages',
+          'POST /replay/video-packages/${id(packageId)}/publish',
+          'POST /replay/video-packages/${id(packageId)}/unpublish',
+        ]) || (code.match(/\/replay\//gu) ?? []).length !== 4 || /`\/replay\/[^`]*(token|bearer|auth|key)/iu.test(text)) {
+          out.push(`${path}: the video client calls exactly G-1's four routes, and nothing else of Replay`);
+        }
       }
       if (calls && path === S7_02_REPLAY_CLIENT && /\/(preview|finalize|reopen|versions|moments|analysis)\b/u.test(tsCode(text))) out.push(`${path}: the history reads are S7-03's client's`);
       // S7-03: the history client reads, by GET only; every command stays S7-04's.
@@ -280,7 +312,10 @@ LANGUAGE sql STABLE SECURITY DEFINER`)],
   ['a read in the S7-04 lifecycle client', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S7_04_REPLAY_LIFECYCLE_CLIENT ? text.replace("method: 'POST',", "method: 'GET',") : text]) })],
   ['a share command in the S7-04 lifecycle client', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S7_04_REPLAY_LIFECYCLE_CLIENT ? text.replace("act: 'preview' | 'finalize' | 'reopen'", "act: 'preview' | 'finalize' | 'reopen' | 'share'") : text]) })],
   // RB-2 / S4 plants (INTEL-LIVE-01 CP3: three routes; S8B-07 CP2-A.1: four now): the media client keeps its routes and nothing more.
-  ['a fifth Replay route in the media client', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S8B_07_REPLAY_MEDIA_CLIENT ? `${text}\nconst v = \`/replay/\${encodeURIComponent(replayId)}/versions/\${encodeURIComponent(versionId)}/frames\`;` : text]) })],
+  // S8B-07 CP2-B G-1: the video client stays exactly G-1's four routes.
+  ['a download route in the G-1 video client', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S8B_07_REPLAY_VIDEO_CLIENT ? `${text}\nexchange('GET', \`/replay/video-packages/\${id(packageId)}/download\`);` : text]) })],
+  ['a third publication route in the controller', 'apiViolations', () => plant('api', "  @Post('video-packages/:packageId/unpublish')", "  @Post('video-packages/:packageId/republish')\n  republish() { return null; }\n\n  @Post('video-packages/:packageId/unpublish')", 'replay.controller.ts')],
+  ['a fifth Replay route in the media client','mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S8B_07_REPLAY_MEDIA_CLIENT ? `${text}\nconst v = \`/replay/\${encodeURIComponent(replayId)}/versions/\${encodeURIComponent(versionId)}/frames\`;` : text]) })],
   ['a token in the availability URL', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S8B_07_REPLAY_MEDIA_CLIENT ? text.replace('/availability`)', '/availability?token=${encodeURIComponent(token)}`)') : text]) })],
   ['a token in the attention URL', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S8B_07_REPLAY_MEDIA_CLIENT ? text.replace('/attention`)', '/attention?token=${encodeURIComponent(token)}`)') : text]) })],
   ['the attention read as a write', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S8B_07_REPLAY_MEDIA_CLIENT ? text.replace("this.send('GET', `/replay/${encodeURIComponent(replayId)}/versions/${encodeURIComponent(versionId)}/attention", "this.send('POST', `/replay/${encodeURIComponent(replayId)}/versions/${encodeURIComponent(versionId)}/attention") : text]) })],

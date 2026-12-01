@@ -34,7 +34,8 @@ function world(replies: Reply[], opts: { status?: (url: string) => Reply; author
   });
   return { audio, sent, fetched, waits: () => waits };
 }
-const answer = (state: string, parts: unknown[], readableForMs = 3_000_000) => ({ status: 200, body: { state, parts, readableForMs, reason: null } });
+const SET = '5e7a0000-0000-4000-8000-000000000001';
+const answer = (state: string, parts: unknown[], readableForMs = 3_000_000) => ({ status: 200, body: { setId: SET, state, parts, readableForMs, reason: null } });
 const PREPARING = answer('PENDING', [{ durationMs: 701_376 }, { durationMs: 690_124 }]);
 const READY = answer('READY', [{ artifactId: A1, durationMs: 701_376 }, { artifactId: A2, durationMs: 690_124 }]);
 
@@ -79,7 +80,7 @@ describe('the export audio port', () => {
       [{ status: 409, body: { outcome: 'COMMAND_REUSED' } }, 'COMMAND_REUSED'],
       [{ status: 503, body: { outcome: 'BUSY' } }, 'BUSY'],
       [{ status: 400, body: { outcome: 'INVALID_REQUEST' } }, 'REFUSED'],
-      [{ status: 200, body: { state: 'READY', parts: [{ durationMs: 1 }], readableForMs: 1, reason: null } }, 'REFUSED'],
+      [{ status: 200, body: { setId: SET, state: 'READY', parts: [{ durationMs: 1 }], readableForMs: 1, reason: null } }, 'REFUSED'],
     ];
     for (const [reply, failure] of cases) await expect(world([reply]).audio.prepare('/folder')).rejects.toEqual(new ReplayExportAudioError(failure as never));
     const bad = createReplayExportAudio({
@@ -110,16 +111,21 @@ describe('the export audio port', () => {
       expect(JSON.parse(p.body!)).toEqual({ textPaceMs: [4000, 5000] });
     }
     expect(w.sent.filter((s) => s.method === 'GET')).toEqual([]); // no status read: the lifetime is no criterion
+    expect(w.audio.setId()).toBe(SET);
     await w.audio.release();
     await w.audio.release();
     expect(w.sent.filter((s) => s.method === 'DELETE').map((s) => s.url)).toEqual([`${BASE}/voice/transient/${A1}`, `${BASE}/voice/transient/${A2}`]);
   });
 
   it('decodes only the exact answer, and reads the presentation from the phone\'s own clock', () => {
-    expect(decodeExportAudioAnswer(READY.body)).toEqual({ state: 'READY', parts: [{ artifactId: A1, durationMs: 701_376 }, { artifactId: A2, durationMs: 690_124 }] });
+    expect(decodeExportAudioAnswer(READY.body)).toEqual({ setId: SET, state: 'READY', parts: [{ artifactId: A1, durationMs: 701_376 }, { artifactId: A2, durationMs: 690_124 }] });
     expect(decodeExportAudioAnswer({ ...READY.body, extra: 1 })).toBeNull();
-    expect(decodeExportAudioAnswer({ state: 'EXPIRED', parts: [], readableForMs: 0, reason: 'EXPIRED' })).toEqual({ state: 'EXPIRED', parts: [] });
-    expect(decodeExportAudioAnswer({ state: 'PENDING', parts: [{ durationMs: 5, storageKey: 'x' }], readableForMs: 1, reason: null })).toBeNull();
+    expect(decodeExportAudioAnswer({ setId: SET, state: 'EXPIRED', parts: [], readableForMs: 0, reason: 'EXPIRED' })).toEqual({ setId: SET, state: 'EXPIRED', parts: [] });
+    expect(decodeExportAudioAnswer({ setId: SET, state: 'PENDING', parts: [{ durationMs: 5, storageKey: 'x' }], readableForMs: 1, reason: null })).toBeNull();
+    // CP2-B (0207): the set is named, exactly; an answer without it (or with a non-uuid) is refused.
+    const { setId: _drop, ...noSet } = READY.body;
+    expect(decodeExportAudioAnswer(noSet)).toBeNull();
+    expect(decodeExportAudioAnswer({ ...READY.body, setId: 'set' })).toBeNull();
     const clock = {
       durationMs: 26_500,
       blocks: [

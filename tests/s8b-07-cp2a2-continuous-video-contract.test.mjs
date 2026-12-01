@@ -143,8 +143,30 @@ test('the in-app Replay draws K1V + F2; the frozen-hold drift and the two-second
   for (const p of shipped.filter((x) => !exportOwn(x) && x !== 'apps/mobile/src/replay-cosmos/index.ts' && x !== 'apps/mobile/src/replay-cosmos/export-schedule.ts')) {
     assert.doesNotMatch(read(p), /replayExportSchedule|CLOSING_HOLD_MS/u, `${p}: the export schedule reaches no app surface (CP2-B owns any save / share)`);
   }
-  for (const p of shipped.filter((x) => !exportOwn(x))) {
+  // RE-ANCHORED by S8B-07 CP2-B (the PO's execution authorization, 2026-11-30; a declared re-anchor): CP2-B's delivery code
+  // (`src/replay-distribution/`) may name the export module's TYPES, nothing more — it delivers a finished copy and never
+  // starts an export. Every other shipped surface still names nothing of it.
+  // RE-ANCHORED again by S8B-07 CP2-B G-1 (the PO's "G-1 FINAL AUTHORIZATION" and the order to wire «إنشاء فيديو» end to
+  // end, 2026-11-30; record §23.4 (6), a declared re-anchor): ONE product entry starts an export, the Replay Player's
+  // «إنشاء فيديو» (`src/replay-video/`), and only its controller calls the engine; its runtime factory assembles the
+  // export's ports. The runtime entry names the audio seam's type only. Every other shipped surface (the integration
+  // owner included: it obtains the controller from `replay-video`) still names nothing of it.
+  const deliveryOwn = (x) => x.startsWith('apps/mobile/src/replay-distribution/');
+  const videoOwn = (x) => x.startsWith('apps/mobile/src/replay-video/');
+  const ENTRY = 'apps/mobile/src/runtime-entry/mobile-runtime-entry.ts';
+  for (const p of shipped.filter((x) => !exportOwn(x) && !deliveryOwn(x) && !videoOwn(x) && x !== ENTRY)) {
     assert.doesNotMatch(read(p), /replay-export['/]|QandeelReplayExport|startReplayVideoExport/u, `${p}: no product surface starts an export (CP2-B; QAN-BL-PRIV-06)`);
+  }
+  const starters = shipped.filter((x) => !exportOwn(x) && /startReplayVideoExport\(/u.test(read(x)));
+  assert.deepEqual(starters, ['apps/mobile/src/replay-video/video-controller.ts'], 'the ONE product entry that starts an export');
+  const entry = read(ENTRY);
+  assert.doesNotMatch(entry, /startReplayVideoExport|loadReplayExportNative|QandeelReplayExport/u, 'the runtime entry starts no export');
+  for (const line of entry.split('\n').filter((l) => /replay-export['/]/u.test(l))) assert.match(line, /^import type /u, `${ENTRY}: types only from the export module`);
+  for (const p of shipped.filter(videoOwn)) assert.doesNotMatch(read(p), /QandeelReplayExport|requireOptionalNativeModule/u, `${p}: the native module only through the export module's loader`);
+  for (const p of shipped.filter(deliveryOwn)) {
+    const text = read(p);
+    assert.doesNotMatch(text, /startReplayVideoExport|loadReplayExportNative|QandeelReplayExport/u, `${p}: the delivery code never starts an export`);
+    for (const line of text.split('\n').filter((l) => /from '\.\.\/replay-export/u.test(l))) assert.match(line, /^import type /u, `${p}: types only from the export module`);
   }
 });
 
@@ -174,7 +196,8 @@ test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server
   // §22.4: the server's audio is an intermediate, deleted once muxed whatever the outcome (HONOR: it outlived a DONE).
   // RE-ANCHORED by CP-β.3 (the PO's Q-1 / Q-2, 2026-11-29; 0206 D: the audio in parts; a declared re-anchor, the same rule): every part is deleted.
   assert.match(encoder, /val muxed = release\(\)\n(\s+\/\/.*\n)?\s+o\.audio\.forEach \{ it\.file\.delete\(\) \}/u);
-  assert.match(encoder, /fun discardFiles\(\) \{ partial\.delete\(\); ready\.delete\(\); out\.delete\(\); o\.audio\.forEach \{ it\.file\.delete\(\) \} \}/u);
+  // RE-ANCHORED by S8B-07 CP2-B (2026-11-30; declared): a discard also deletes the sanitized marker beside the file.
+  assert.match(encoder, /fun discardFiles\(\) \{ partial\.delete\(\); ready\.delete\(\); out\.delete\(\); ReplayExportFiles\.markerOf\(out\)\.delete\(\); o\.audio\.forEach \{ it\.file\.delete\(\) \} \}/u);
   assert.doesNotMatch(encoder, /MediaCodec\.createEncoderByType\("audio|KEY_AAC_PROFILE/u, 'the audio is copied, never re-encoded');
   assert.match(encoder, /val fine = ended && error == null && muxed && started && framesIn > 0 && framesOut == framesIn/u);
   // Q-5: the frames are uploaded and encoded on the encoder's OWN render thread, in a context shared with nothing.
@@ -197,7 +220,8 @@ test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server
   assert.match(module, /OnCreate \{ try \{ ReplayExportFiles\.sweep\(root\) \}/u, 'a crash leaves nothing: swept at app start');
   assert.match(module, /ReplayExportFiles\.inside\(root, it\)/u, 'it reads nothing outside its own folder');
   assert.match(module, /power\(\)\.addThermalStatusListener\(heatExecutor, l\)/u, 'PowerManager\'s thermal listener');
-  assert.match(module, /Events\("onStop"\)/u);
+  // RE-ANCHORED by S8B-07 CP2-B (2026-11-30; declared): the delivery's upload progress is the module's second event.
+  assert.match(module, /Events\("onStop", "onUploadProgress"\)/u);
   assert.match(module, /AsyncFunction\("finish"\)/u, 'the end of stream and faststart never block the JS thread');
   // The server's audio is fetched natively into the export folder (the JS side cannot write there), off the JS thread,
   // https only, and a discard (a cancel, a live call, a failure) cancels it and leaves no file of it.
@@ -213,9 +237,13 @@ test('CP-β.2: the export runs on the phone\'s hardware encoder, with the server
   assert.match(fetch, /c\.instanceFollowRedirects = false/u, 'a redirect never leaves https');
   assert.match(fetch, /synchronized\(lock\) \{\n\s+if \(!isCurrent\(\)\) throw IllegalStateException\("cancelled"\)\n\s+if \(!partial\.renameTo\(done\)\)/u, 'a cancelled fetch never places its file');
   assert.match(read('apps/mobile/src/replay-export/native.ts'), /fetchAudio\(url: string, headers: Readonly<Record<string, string>>, part: number\): Promise<string>;/u);
+  // RE-ANCHORED by S8B-07 CP2-B (the PO's execution authorization, 2026-11-30; declared): CP2-B is the owner this pin
+  // waited for. The gallery (MediaStore) and the share (ACTION_SEND) live in ReplayDelivery.kt alone, and the manifest
+  // only names them; shared external storage stays forbidden everywhere.
+  const deliveryFile = (p) => p.endsWith('/ReplayDelivery.kt') || p.endsWith('/AndroidManifest.xml');
   for (const p of files(`${EXPORT_MODULE}/android/src/main`)) {
     const code = read(p);
-    assert.doesNotMatch(code, /MediaStore|getExternalFilesDir|Environment\.getExternal|ACTION_SEND|Intent\(/u, `${p}: no gallery, shared storage or share (CP2-B)`);
+    assert.doesNotMatch(code, deliveryFile(p) ? /getExternalFilesDir|Environment\.getExternal/u : /MediaStore|getExternalFilesDir|Environment\.getExternal|ACTION_SEND|Intent\(/u, `${p}: no gallery, shared storage or share outside CP2-B's delivery`);
     assert.doesNotMatch(code, /\bLog\.[deiwv]\(|println\(|printStackTrace\(/u, `${p}: nothing is logged`);
   }
   assert.equal(isNativeImpactPath(`${EXPORT_KOTLIN}/ReplayVideoEncoder.kt`), true);
@@ -472,7 +500,8 @@ test('CP-β.4 (the PO, 2026-11-29): iOS\'s writer implements the same interface 
   const module = read(`${EXPORT_SWIFT}/Expo/QandeelReplayExportModule.swift`);
   for (const fn of ['capability', 'sweep', 'folder', 'thermal', 'begin', 'frameRgba', 'repeat', 'commit', 'discard']) assert.match(module, new RegExp(`Function\\("${fn}"\\)`, 'u'), fn);
   for (const fn of ['fetchAudio', 'ready', 'finish']) assert.match(module, new RegExp(`AsyncFunction\\("${fn}"\\)`, 'u'), fn);
-  assert.match(module, /Events\("onStop"\)/u);
+  // RE-ANCHORED by S8B-07 CP2-B (2026-11-30; declared): the delivery's upload progress is the module's second event.
+  assert.match(module, /Events\("onStop", "onUploadProgress"\)/u);
   assert.match(module, /FileManager\.default\.urls\(for: \.applicationSupportDirectory, in: \.userDomainMask\)\[0\]/u);
   assert.match(module, /OnCreate \{ _ = try\? ReplayExportFiles\.sweep\(self\.root\) \}/u);
   assert.match(module, /ProcessInfo\.thermalStateDidChangeNotification/u);
@@ -482,7 +511,11 @@ test('CP-β.4 (the PO, 2026-11-29): iOS\'s writer implements the same interface 
   assert.doesNotMatch(module, /hardwareOnly/u, 'the app never lifts the hardware requirement');
   for (const p of files(EXPORT_SWIFT).filter((x) => /\.swift$/u.test(x) && !x.includes('/Tests/'))) {
     const code = read(p);
-    assert.doesNotMatch(code, /PHPhotoLibrary|UIActivityViewController|UIDocumentInteractionController|\.documentDirectory|UISaveVideoAtPathToSavedPhotosAlbum/u, `${p}: no gallery, shared folder or share (CP2-B)`);
+    // RE-ANCHORED by S8B-07 CP2-B (2026-11-30; declared): the Photos add-only save and the share sheet live in the module
+    // alone (CP2-B's delivery); a shared folder and the legacy save stay forbidden everywhere.
+    assert.doesNotMatch(code, p.endsWith('/Expo/QandeelReplayExportModule.swift')
+      ? /UIDocumentInteractionController|\.documentDirectory|UISaveVideoAtPathToSavedPhotosAlbum/u
+      : /PHPhotoLibrary|UIActivityViewController|UIDocumentInteractionController|\.documentDirectory|UISaveVideoAtPathToSavedPhotosAlbum/u, `${p}: no gallery, shared folder or share outside CP2-B's delivery`);
     assert.doesNotMatch(code, /\bprint\(|NSLog\(|os_log\(|\bLogger\(|debugPrint\(/u, `${p}: nothing is logged`);
   }
   assert.equal(isNativeImpactPath(`${EXPORT_SWIFT}/Core/ReplayVideoWriter.swift`), true);

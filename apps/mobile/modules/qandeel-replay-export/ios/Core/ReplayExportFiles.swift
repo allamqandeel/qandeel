@@ -59,6 +59,8 @@ enum ReplayExportFiles {
 
   static func partialOf(_ out: URL) -> URL { URL(fileURLWithPath: out.path + ".partial") }
   static func readyOf(_ out: URL) -> URL { URL(fileURLWithPath: out.path + ".ready") }
+  /// CP2-B (P-1): written (and synced) once the committed MP4 is the sanitized one; no delivery without it.
+  static func markerOf(_ out: URL) -> URL { URL(fileURLWithPath: out.path + ".sanitized") }
 
   /// An input the export may read: a plain file directly inside the export folder, never anything else on the device.
   static func inside(_ root: URL, path: String) throws -> URL {

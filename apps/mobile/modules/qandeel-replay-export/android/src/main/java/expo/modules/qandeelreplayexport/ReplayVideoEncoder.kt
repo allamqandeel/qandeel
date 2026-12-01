@@ -377,8 +377,15 @@ class ReplayVideoEncoder(
     val fine = ended && error == null && muxed && started && framesIn > 0 && framesOut == framesIn
     val partialBytes = if (partial.isFile) partial.length() else 0L
     var chunks = -1
+    var sanitized: ExportSanitizer.Report? = null
     if (fine) {
       try { chunks = Faststart.apply(partial, ready) } catch (e: Exception) { partial.delete(); ready.delete() }
+      // CP2-B (P-3): the privacy sanitization, in place, before the file can be committed; a refusal keeps no file.
+      if (chunks >= 0) {
+        try { sanitized = ExportSanitizer.apply(ready) } catch (e: Exception) {
+          error = "sanitize " + ((e as? ExportSanitizer.Refused)?.let { if (it.at.isEmpty()) it.refusal else "${it.refusal} ${it.at}" } ?: "IO"); ready.delete(); chunks = -1
+        }
+      }
     } else partial.delete()
     val ok = fine && chunks >= 0 && ready.isFile && stopped == null
     val bytes = if (ok) ready.length() else 0L
@@ -390,6 +397,7 @@ class ReplayVideoEncoder(
       "bytes" to bytes, "partialBytes" to partialBytes,
       // Faststart's copy holds the `.partial` and the `.ready` at once; a rename (moov already first) holds one file.
       "peakBytes" to (if (ok && chunks > 0) partialBytes + bytes else partialBytes),
+      "sanitizeMs" to (sanitized?.millis ?: 0L), "sanitizedBoxes" to (sanitized?.freedBoxes ?: 0), "moovBytes" to (sanitized?.moovBytes ?: 0),
     )
   }
 
@@ -492,10 +500,14 @@ class ReplayVideoEncoder(
   fun commit(): File {
     if (stopped != null || !ready.isFile) throw IllegalStateException("nothing to commit")
     if (!ready.renameTo(out)) { ready.delete(); throw IllegalStateException("commit failed") }
+    // CP2-B (P-1): the marker says this file passed the sanitization in `finish` (written only after the rename, synced).
+    val marker = ReplayExportFiles.markerOf(out)
+    try { java.io.FileOutputStream(marker).use { it.write(ExportSanitizer.CONTRACT_ID.toByteArray(Charsets.US_ASCII)); it.fd.sync() } }
+    catch (e: Exception) { out.delete(); marker.delete(); throw IllegalStateException("commit failed") }
     return out
   }
 
-  fun discardFiles() { partial.delete(); ready.delete(); out.delete(); o.audio.forEach { it.file.delete() } }
+  fun discardFiles() { partial.delete(); ready.delete(); out.delete(); ReplayExportFiles.markerOf(out).delete(); o.audio.forEach { it.file.delete() } }
 
   companion object {
     const val AVC = "video/avc"

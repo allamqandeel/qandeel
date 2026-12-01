@@ -1,5 +1,158 @@
 # QANDEEL — Current State
 
+> **S8B-07 CP2-B — CONSOLIDATED CI CORRECTION — ONE CORRECTIVE PUSH TO DRAFT PR #420: NOT MERGED, NOT CLOSED — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.26. Where it differs from the entries below, it binds.
+> - **API CI:** the verifier's two H2 hazards in `database/verify-migration-0208.mjs` are corrected without weakening a check. It passes locally: 0 hazards, the contract 33 / 33, and 29 / 29 on PostgreSQL 17.
+> - **iOS Replay and World gates on `79b74467`:** the NOT TESTED cases come from the known Maestro tap classes `QAN-BL-CI-06` / `QAN-BL-CI-04`. There is no product or COSMOS change.
+> - **Backlog:** unchanged.
+>
+> Merge only on the Product Owner's «ادمج». No deployment, hosting, paid resources or new phase.
+>
+> **S8B-07 CP2-B — ENGINEERING ACCEPTED BY THE PRODUCT OWNER (F-1 … F-7) AND PUSH AUTHORIZED — PUSHED TO DRAFT PR #420 FOR REVIEW: NOT MERGED, NOT CLOSED — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.25. Where it differs from the entries below, it binds.
+> - **Accepted:**
+>   - F-1 … F-7, the closed Copy Gate and the RTL correction;
+>   - the Arabic historical names and the percentage fix;
+>   - V-b 35/35, V-c (whole call and contiguous part) and V-d on HONOR;
+>   - the corrected AC matrix;
+>   - H-R10c, as a limited local proof.
+> - **`late` stamp:** `QAN-BL-REPLAY-ERASE-01` (LOW, `DEFERRED — OWNED` by Stage 9, non-blocking).
+> - **`QAN-BL-VIS-02`:** stays `OPEN — UNASSIGNED` with an acceptance note.
+>
+> Merge only on the Product Owner's «ادمج». No deployment, hosting, paid resources or new phase. Stage 9, `PUB-GATE`, CP3, `INTEL-SEMANTIC-REVIEW-01` and S8B-08 are not started.
+>
+> **S8B-07 CP2-B — FINAL CORRECTION AND TARGETED VALIDATION (F-1 … F-7) DONE LOCALLY — LOCAL COMMITS ONLY: NOT PUSHED, NOT MERGED, NOT EFFECTIVE, NOT CLOSED — DRAFT PR #420 (remote head unchanged) — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.24. Where it differs from the entries below, it binds.
+> - **F-1:** the Copy Gate row is APPROVED («النشر في العالم العام غير متاح حاليًا.») and the Copy Gate is CLOSED. While the Public gate is closed, the publish act is a visible disabled button with that line; a press creates nothing. It stays disabled even beside a PUBLISH package an earlier preparation left. In Arabic the sheet reads from the right.
+> - **F-2:** the historical Arabic names are drawn in the video, from their right moments, joined and legible, the same as in the player (world v4; V-b 35/35).
+> - **F-3:** V-d PASS on HONOR (`sha256(mdat)` and every timing table unchanged by the sanitizer).
+> - **F-4:** the export percentage counts every encoded frame.
+> - **F-5:** H-R10c PASS on HONOR (a declared client stand-in reaches the real upload; the gate stays closed).
+> - **AC matrix:**
+>   - AC-R1, AC-R2, AC-R3a, AC-R4: PASS;
+>   - AC-R6: PASS for the simulated call;
+>   - AC-R3b: Stage 9, NOT TESTED;
+>   - AC-R5: not started;
+>   - real call and iOS: NOT TESTED.
+>
+> No push, CI rerun, merge, deployment, hosting or opened gate. Stage 9, `PUB-GATE`, CP3, `INTEL-SEMANTIC-REVIEW-01` and S8B-08 are not started. The next migration number is `0209`.
+>
+> **S8B-07 CP2-B — C-1 RECORDED; `REPLAY-DIST-01` IMPLEMENTED LOCALLY AND VALIDATED (migration `0208`) UNDER THE PRODUCT OWNER'S "FINAL IMPLEMENTATION AUTHORIZATION" — LOCAL COMMITS ONLY: NOT PUSHED, NOT MERGED, NOT EFFECTIVE, NOT CLOSED — DRAFT PR #420 (remote head unchanged) — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.23.
+> - **C-1 (product decision):** for every Public content type (written topics, "Publish from QANDEEL", Replay videos), the publisher chooses the idea cluster, and QANDEEL may suggest one. The engine organizes only inside the chosen cluster. The privacy rules are mandatory. The mechanism is Stage 9's ([`PUB-SEL-01`](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md)).
+> - **Implemented (`0208`, API, mobile):**
+>   - M-1: the creator is the sole approver of their own voice, QANDEEL's voice and the analysis;
+>   - M-2a: the analytical seam;
+>   - M-2b: the prerequisites seam, bound to `PERSONAL_REPLAY` and `REPLAY_AUDIO_DISTRIBUTION` with a true basis. No migration opens a gate;
+>   - M-2c: the hint v2, with `PUBLIC_PUBLICATION_NOT_OPEN` (a PROPOSED Copy Gate row);
+>   - M-3: historical topic names. The naming lock and alias bound are applied, with no N4 and no smart naming;
+>   - M-4: Replay-scoped erasure.
+> - **Validated locally:**
+>   - PG17 verify-0208 29/29 (×3);
+>   - the CI replica's 0208-related steps pass, with 7 environmental FAILs left (Redis ×5, `psql`, the 0130 Windows clock);
+>   - the grouped steps 52/52; API, mobile, contracts;
+>   - HONOR H-R1 … H-R10b PASS, with V-c 15/15 per track and V-b player = video.
+> - **Not met or not tested:**
+>   - Arabic names in the video are PARTIAL: only the focused Thread's name is drawn;
+>   - H-R10c is NOT TESTED on the device;
+>   - V-d is impossible on the device (the sanitizer works in place);
+>   - AC-R3b (`PUBLISHED`) is Stage 9;
+>   - the real call and iOS are NOT TESTED.
+>
+> No push, CI rerun, merge, deployment, hosting or opened gate. Stage 9, `PUB-GATE`, CP3, `INTEL-SEMANTIC-REVIEW-01` and S8B-08 are not started. The next migration number is `0209`.
+>
+> **S8B-07 CP2-B — N-1 … N-5 APPROVED BY THE PRODUCT OWNER; `REPLAY-DIST-01` FINAL CONTRACT AND PLAN CORRECTED FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED) — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.22. Where it differs from the entries below, it binds. The N-1 … N-5 questions in the next entry are answered here.
+> - **N-1-B:** no `PUB-GATE` in CP2-B.
+>   - CP2-B proves Replay's real path as far as the closed Public gate, with no bypass.
+>   - `PUB-GATE`, `PUBLISHED`, viewing from another account and withdrawal after a real publication move to Stage 9.
+>   - AC-R3 is split: AC-R3a is engineering acceptance now; AC-R3b is production acceptance in Stage 9.
+> - **N-2-C:** the Public World is a world of topics, not a social network.
+>   - The publisher chooses the idea cluster, and others discover and watch the video there.
+>   - There are no public personal pages.
+>   - Recorded in the Public World's own candidate amendment, [`PUB-SEL-01`](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_PUBLIC_WORLD_USER_SELECTED_PUBLICATION_CONTROLLED_AMENDMENT_v1.0.md).
+>   - Its mechanism is Stage 9's.
+> - **N-3-B:** Replay's erasure covers the Public rows the Replay bridge itself created, including an identity used by nothing else.
+> - **N-4:** unified Credits stay a Stage 9 decision. No Credits, prices or limits now.
+> - **N-5:** `QANDEEL-REAL-EXPERIENCE-01` is registered in the Project Map (§5, its first entry).
+> - **Corrections:**
+>   - the historical-name binding now uses positive evidence only, with no uncovered window (`REPLAY-DIST-01` §7.2 – §7.4);
+>   - live-call priority is stated in three cases (§12).
+> - **Backlog:** still 121 items. `QAN-BL-REPLAY-S9-01` now has A-1 … A-12.
+> - **One new conflict for the PO (record §23.22):** S8A-05 A-4's "a person never picks a region" stays effective for written topics. `PUB-SEL-01` narrows it for Replay videos only.
+>
+> No implementation, push, rerun, merge, deployment, hosting or opened gate. Stage 9, CP3 and `INTEL-SEMANTIC-REVIEW-01` are not started. Physical iPhone and the real call are NOT TESTED.
+>
+> **S8B-07 CP2-B — Q-1 … Q-5 APPROVED BY THE PRODUCT OWNER; `REPLAY-DIST-01` FINAL CANDIDATE AND THE CORRECTIVE PLAN FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED); STAGE 9 CONTINUITY RECORDED — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, earlier the same day (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.21. Where it differs from the entries below, it binds.
+> - **Approved:**
+>   - Q-1: historical names, alias or grounding wording, as known at the moment; smart naming goes to `INTEL-SEMANTIC-REVIEW-01`;
+>   - Q-2: S-1 modified, a policy basis that never claims an evaluation;
+>   - Q-3: complete Replay-side PUBLISH readiness, with no production publishing and no Replay exception;
+>   - Q-4: E-1, Replay-scoped erasure;
+>   - Q-5: R-1, the whole call or one contiguous part per Replay.
+> - **The candidate amendment:** [`REPLAY-DIST-01`](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_REPLAY_DIST_01_CONTROLLED_AMENDMENT_v1.0.md). NOT EFFECTIVE.
+> - **Stage 9 and production-release continuity:**
+>   - `QAN-BL-REPLAY-S9-01` (new; obligations A-1 … A-10; the no-regression closure gate B; the kept release blockers);
+>   - [Roadmap §5.1](QANDEEL_PRODUCT_ROADMAP.md);
+>   - notes on `QAN-BL-INTEL-07`, `QAN-BL-PRIV-06`, `QAN-BL-ACCT-01`, `QAN-BL-ACCT-03`, `QAN-BL-REPLAY-PUB-01` and `QAN-BL-VIS-02`;
+>   - Backlog: 121 items.
+> - **Open for the PO (record §23.21):**
+>   - N-1: the `PUB-GATE` slice needed to prove PUBLISHED without replacing a function body;
+>   - N-2: how a second account reaches a published Replay (G-2);
+>   - N-3: the Public-side erasure class a PUBLISH preparation creates;
+>   - N-4: the Stage 9 Credit entry beside D-3;
+>   - N-5: the identifier of QANDEEL REAL EXPERIENCE 01.
+>
+> No implementation, push, rerun, merge, deployment, hosting or opened gate. Stage 9 and `INTEL-SEMANTIC-REVIEW-01` are not started. Physical iPhone and the real call are NOT TESTED.
+>
+> **S8B-07 CP2-B — REPLAY ACCEPTANCE NOT MET; THE PRODUCT OWNER'S FINAL PRODUCT DECISIONS D-1 … D-6 RECORDED; `REPLAY-DIST-01` CONTRACT AND PLAN FOR PO REVIEW (CONTRACT AND PLAN ONLY; NOTHING IMPLEMENTED) — DRAFT PR #420, NOT MERGED, NOT CLOSED — 2026-11-30, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.19 – §23.20. Where it differs from the entries below, it binds.
+> - The HONOR session passed H-1 – H-12 and VIS-02 V-a / V-b / V-c. H-8 was a call stand-in only. V-d is NOT TESTED.
+> - Two local fixes are not pushed: `2717d78a` (the Media Service survives a cancelled upload) and `be74f66c` (an opaque shared file name).
+> - **The product acceptance fails.** The video has no topic names (N-1). A Replay that includes QANDEEL's replies cannot be exported (the I-06C source half). Both I-06C seams refuse in production.
+> - The Product Owner decided D-1 … D-6 (§23.20):
+>   - the user alone approves their own and QANDEEL's words;
+>   - all three destinations;
+>   - an A-3 exception for the visual analysis in Replay videos;
+>   - one identical video;
+>   - historical names only, never projected backward;
+>   - no extra moderation and no commercial condition;
+>   - real gates only.
+> - **Open, for the PO, nothing chosen:**
+>   - Q-1, the name source: the grounding wording is temporally exact but not shown to be a topic name;
+>   - Q-2, Safety: no runtime;
+>   - Q-3, PUBLISH: every Public publication is still closed in production by the Public CW2-08 seam;
+>   - Q-4, account erasure: it becomes `BLOCKED` for a distributor, `QAN-BL-ACCT-03`;
+>   - Q-5, several disjoint parts.
+> - Plan: one forward migration `0208`, then the API and mobile name path, then the HONOR affected cases only.
+>
+> No implementation, push, rerun, merge, deployment, hosting or opened gate. Physical iPhone and the real call are NOT TESTED. S8B-07 is not closed.
+>
+> **S8B-07 CP2-B — R2 DECISIONS AND G-1, THE CREATOR'S OWN PATH — IMPLEMENTED / READY FOR PO REVIEW ON DRAFT PR #420 (NOT MERGED, NOT CLOSED) — 2026-11-30, later the same day (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.13. Where it differs from the CP2-B entry below, it binds.
+> - The Copy Gate is CLOSED: 26 rows APPROVED.
+> - D1: `avc1/chrm` is checked by content. D2 (a): the working copy's deadline has its own row, and the fingerprint goes at the publication's commit.
+> - G-1 is implemented in `0207` §10b: four INVOKER wrappers over `replay_private` DEFINERs and the frozen I-06C / I-05A primitives. The identity comes from `auth.uid()` alone; there is no service role and no frozen grant change.
+> - The API has four routes.
+> - «إنشاء فيديو» is in the Replay Player's bar, offered only on the server's hint. It is the one product entry that starts an export, a declared re-anchor of CP2-A.2's rule.
+> - «إلغاء النشر» uses G-1's route.
+>
+> **Pending:**
+> - the four `0207` scenarios U1 / U2 / P1 / A1 on Linux (they fail locally only from the host's clock skew, and their criteria are unchanged);
+> - the native D1 tests;
+> - the one HONOR session (AC-24, H-1 – H-12, VIS-02);
+> - the focused iOS simulator proof.
+>
+> Physical iPhone is NOT TESTED. **Backlog (120 items):**
+> - `QAN-BL-CI-06` is admitted (owner `CI-IOS-01`);
+> - `QAN-BL-REPLAY-PUB-01` is widened into G-1 (before CP2-B closes; implemented) and G-2 (the Public World's viewing and audience binding; before S8B-07 closes and before any production PUBLISH; open);
+> - `QAN-BL-CI-04` gains a progress note.
+>
+> No merge without «ادمج». No deployment, hosting or opened gate. S8B-07 is not closed.
+>
+> **S8B-07 CP2-B — SAVE, SHARE AND PUBLISH THE FINISHED REPLAY VIDEO — IMPLEMENTED / READY FOR PO REVIEW ON DRAFT PR #420 (NOT MERGED, NOT CLOSED); CP2-A.2 CLOSED / MERGED — 2026-11-30 (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §22.15, §23. **CP2-A.2 is CLOSED / MERGED** through PR #419 as `06c6398b`, with the PO's scoped exception; its BG-08 / BG-09 are reconciled in this change, as the merge asked. **CP2-B (Draft PR #420):**
+> - migration `0207` (not hosted);
+> - `QANDEEL_REPLAY_EXPORT_SANITIZATION_V1` on both phones and the server, in place, with no re-encode and `mdat` untouched;
+> - control B's proxied, checked public upload under a key no client knows, with the audio fingerprint;
+> - the one working copy and its server deadline (never extended), the share grace and the evidence words;
+> - control D: a live call stops the upload;
+> - the one sheet after DONE, not mounted, because no product entry starts an export.
+>
+> **NOT TESTED:** the HONOR session H-1 – H-12 (no phone attached), VIS-02 V-b / V-c (V-d passes on a real HONOR export with the reference rewrite, which also shows no SEI and every metadata tag removed: record §23.11), the SEI scan of iOS output, on-phone sanitization time and memory, and a physical iPhone. **For the PO:** the Copy Gate (PROPOSED) and `avc1/chrm` kept at 10 bytes. **Backlog:** `QAN-BL-REPLAY-PUB-01` (PUBLISH has no product caller; the in-app audience binding is a pre-production requirement) and `QAN-BL-REPLAY-LIM-01` (6 h / 4 GiB / 16 MiB) are admitted; ACCT-03 and VIS-02 get progress notes, and VIS-02 stays OPEN; 119 items. **Unchanged:** `QAN-BL-PRIV-06`, `QAN-BL-INTEL-07`, `QAN-BL-VOICE-10` and `QAN-BL-MOB-06`, with `REPLAY_AUDIO_DISTRIBUTION` DISABLED. **Kept apart:** closing the current Replay scope is not closing S8B-07, because CP3 (Shared Voice Notes) stays S8B-07's and is not started. INTEL-SEMANTIC-REVIEW-01 stays the mandatory release blocker and the next review. No merge without «ادمج»; no deployment, hosting or opened gate.
+>
 > **S8B-07 CP2-A.2 — CONTINUOUS REPLAY VIDEO — CP-γ AUTHORIZED; THE CONSOLIDATED CI VALIDATION DELIVERED, EVERY MANDATORY GATE GREEN ON DRAFT PR #419 — 2026-11-30 (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §22.14. **Head `744ed62b`:** the S8B-07 native tests (Kotlin JUnit; `swift test` on the macOS host 21 / 21; `xcodebuild test` on the iOS simulator 21 / 21), API CI (W01 and `verify-0206` PASS; the local W01 failure was environmental), Mobile CI (Jest 4 132 / 4 132; the Android and iOS release builds and boot smokes), and the iOS World, Replay and live-call gates. The Replay and live-call gates passed on a rerun of their failed jobs only, with no code change; attempt 1 was runner load and late touches (INFRASTRUCTURE). **Corrected in CP-γ:** part naming has no duration limit (`part >= 0`); Android reads a lead part's delay from its own edit list, because MediaExtractor states none for an edit at 5 120 (found on HONOR, then proven there: sync 15 / 15, the units exactly the parts, the junction within codec noise); a date time bomb in the `voice-media` fixture; iOS states AAC's one-unit pre-roll on every unit, so AVAssetWriter muxes the server's units exactly (edit 1 024, 97 / 97 byte for byte), found by a bounded test-only diagnosis on the existing fixtures; a test-only simulator encoder warm-up; and the player's play tests hold the display frames (an `act()` livelock under load that `main` shares). **Kept apart:** simulator functional evidence is PROVEN; **iPhone hardware evidence is NOT TESTED** (encoder, speed, memory, heat, parity, audible sync); the hosted `0206` is NOT TESTED. Hardware-only production, fail-closed below iOS 17.4, 512 MiB and Live Voice priority are unchanged. Release blockers, privacy gates and approved exceptions are unchanged. Merge and deployment are not authorized; the closure of CP2-A.2 is the PO's decision; then CP2-B.
 >
 > **S8B-07 CP2-A.2 — CONTINUOUS REPLAY VIDEO — CP-β.3 ACCEPTED WITH BINDING CONDITIONS (MET); CP-β.4 DELIVERED (THE iOS WRITER; iOS NOT TESTED UNTIL CP-γ) — 2026-11-29 (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §22.13. **The conditions (local `55494b80`):** a cut through sound is inaudible, because each part's encoder runs on through the cut (a 4-unit lead stated as encoder delay, a 1-unit tail; the phone unchanged); the parts end to end are the presentation, sample for sample; and the commit's revalidation re-asks the same command (a pure read), so the parts' lifetime no longer bounds an export's duration. These are covered by the export-plan property test, `verify-0206` 10 / 10, worker W13 (a cold cut fails the criterion) and a Kotlin JUnit case (11 / 11). **CP-β.4 (local `36607282` + `fcaf51bd`):** the iOS writer, behind the same `native.ts` interface: VideoToolbox H.264 (hardware only, read back; fail-closed below iOS 17.4), AVAssetWriter with the server's AAC copied unit by unit from each part's own tables, the same rules, numbers and reasons as Android, and the shared renderer and engine unchanged (no platform branch). Its XCTests and two CI jobs (`swift test`, `xcodebuild test`) are prepared. PROPOSED for the PO: the iOS heat mapping and memory fact. **NOT TESTED:** iOS as a whole (no Swift toolchain on this host; build and simulator in CP-γ), an iPhone, the hosted `0206` integration, and the server's own parts on a device. Release blockers, privacy gates and approved exceptions unchanged. Not pushed, merged, hosted or deployed.

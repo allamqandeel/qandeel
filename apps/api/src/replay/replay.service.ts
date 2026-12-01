@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
-import type { DisclosedReading, HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { DisclosedReading, DisclosedThreadName, HistoricalSemanticDepth, ThreadNameSource } from '@qandeel/runtime';
 import { DataApiError, readDataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
 import { discloseAnalyticalRungs, isHistoricalSemanticDepth } from '../historical-projection/historical-disclosure';
 import { mapHistoricalAnalyticalFamilies } from '../historical-projection/historical-projection-mapper';
@@ -7,7 +7,8 @@ import { ReplayRepository, type ReplayRow } from './replay.repository';
 import type {
   ReplayCapabilityView, ReplayCoverageClass, ReplayDraftCommandView, ReplayFinalizeView, ReplayLifecycle, ReplayMoment,
   ReplayMomentAnalysisView, ReplayMomentsView, ReplayNotViewableClass, ReplayPreviewView, ReplayReading, ReplayRefusal, ReplayReopenView,
-  ReplaySummary, ReplayVersionView, ReplayView,
+  ReplaySummary, ReplayVersionView, ReplayVideoAvailabilityView, ReplayVideoDestination, ReplayVideoPackageView, ReplayVideoPublishView,
+  ReplayVideoPublishState, ReplayVideoUnpublishView, ReplayView,
 } from './replay.types';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -33,6 +34,16 @@ const PREVIEW_REFUSALS: readonly ReplayRefusal[] = ['NOT_AVAILABLE_NOW', 'UNAVAI
 const FINALIZE_REFUSALS: readonly ReplayRefusal[] = ['NOT_AVAILABLE_NOW', 'UNAVAILABLE', 'CHANGED', 'SOURCE_CHANGED', 'ANALYSIS_CHANGED',
   'SELECTION_NOT_SUPPORTED', 'LIFECYCLE_NOT_ELIGIBLE', 'COMMAND_CONFLICT'];
 const REOPEN_REFUSALS: readonly ReplayRefusal[] = ['NOT_AVAILABLE_NOW', 'UNAVAILABLE', 'CHANGED', 'LIFECYCLE_NOT_ELIGIBLE', 'COMMAND_CONFLICT'];
+
+/** S8B-07 CP2-B G-1: the three frozen I-06C destinations, and the words each of the creator's acts can answer (0207 10b). */
+const VIDEO_DESTINATIONS: readonly ReplayVideoDestination[] = ['DOWNLOAD', 'SHARE_EXTERNALLY', 'PUBLISH_TO_PUBLIC_WORLD'];
+const VIDEO_PACKAGE_REFUSALS = ['NOT_AVAILABLE_NOW', 'SOURCE_CHANGED', 'COMMAND_CONFLICT'] as const;
+const VIDEO_PUBLICATION_REFUSALS = ['NOT_AVAILABLE_NOW', 'SOURCE_CHANGED', 'COMMAND_CONFLICT', 'VIDEO_NOT_ATTACHED'] as const;
+const VIDEO_WITHDRAWAL_REFUSALS = ['NOT_AVAILABLE_NOW', 'COMMAND_CONFLICT'] as const;
+const VIDEO_AVAILABILITY_KEYS = ['create_available', 'share_available', 'publish_state'];
+const VIDEO_PUBLICATION_STATES: readonly ReplayVideoPublishState[] = ['AVAILABLE', 'PUBLIC_PUBLICATION_NOT_OPEN', 'NOT_AVAILABLE'];
+const VIDEO_PACKAGE_KEYS = ['outcome', 'package_id', 'destination_action'];
+const VIDEO_PUBLICATION_KEYS = ['outcome', 'package_id'];
 
 const DRAFT_COMMAND_KEYS = ['outcome', 'replay_id', 'replay_lifecycle', 'draft_revision', 'coverage_class', 'selected_item_count'];
 const PREVIEW_KEYS = ['outcome', 'replay_id', 'replay_version_id', 'replay_version_revision', 'moment_count', 'temporal_discontinuity_count'];
@@ -74,7 +85,12 @@ const VERSION_KEYS = ['replay_id', 'replay_version_id', 'replay_version_revision
   'moment_count', 'temporal_discontinuity_count', 'first_tc', 'last_tc', 'render_contract_revision', 'render_contract_schema', 'source_medium_class',
   ...Object.values(POLICY_COLUMNS), 'source_layer', 'analytical_layer', 'viewing_state', 'not_viewable_class'];
 const MOMENT_KEYS = ['selected_ordinal', 'tc', 'source_role', 'original_medium', 'omitted_before', 'source_text'];
-const ANALYSIS_KEYS = ['outcome', 'selected_ordinal', 'tc', 'analysis'];
+const ANALYSIS_KEYS = ['outcome', 'selected_ordinal', 'tc', 'analysis', 'thread_names'];
+/** REPLAY-DIST-01 M-3: one name per Thread of the moment, a closed pair; an alias is at most 60 characters, a wording 80. */
+const THREAD_NAME_ENTRY_KEYS = ['threadId', 'name'];
+const THREAD_NAME_KEYS = ['text', 'source'];
+const THREAD_NAME_SOURCES: readonly ThreadNameSource[] = ['USER_ALIAS', 'GROUNDING_WORDING', 'NONE'];
+const THREAD_NAME_MAX = 80;
 
 const invalid = (): never => { throw new BadRequestException({ outcome: 'INVALID_REQUEST' }); };
 const unavailable = (): never => { throw new ServiceUnavailableException({ outcome: 'UNAVAILABLE' }); };
@@ -144,6 +160,27 @@ function summaryOf(row: unknown): ReplaySummary {
     currentVersionId: versionId === null ? null : lower(versionId as string), currentVersionFinalized: finalized as boolean | null };
 }
 
+/**
+ * REPLAY-DIST-01 M-3 (0208): the names the database resolved at the moment's TC, one per Thread of the analysis, in the
+ * analysis's own order - exactly the same Thread set, each a closed pair (text exactly when the source is not NONE, never
+ * blank, never longer than the stored bound). Anything else is transport corruption: the whole moment is UNAVAILABLE,
+ * never a moment shown with a guessed, missing or present-day name.
+ */
+function threadNamesOf(raw: unknown, threadIds: readonly string[]): ReadonlyMap<string, DisclosedThreadName> {
+  if (!Array.isArray(raw) || raw.length !== threadIds.length) return unavailable();
+  const names = new Map<string, DisclosedThreadName>();
+  raw.forEach((entry: unknown, index) => {
+    if (!isRow(entry, THREAD_NAME_ENTRY_KEYS) || !isUuid(entry.threadId) || lower(entry.threadId) !== lower(threadIds[index])) return unavailable();
+    const name = entry.name;
+    if (!isRow(name, THREAD_NAME_KEYS) || !isOneOf(name.source, THREAD_NAME_SOURCES)) return unavailable();
+    const text = name.text;
+    if (name.source === 'NONE' ? text !== null
+      : typeof text !== 'string' || text.trim().length === 0 || text.length > THREAD_NAME_MAX) return unavailable();
+    names.set(lower(entry.threadId), { text: text as string | null, source: name.source });
+  });
+  return names.size === threadIds.length ? names : unavailable();
+}
+
 function momentOf(row: unknown, index: number): ReplayMoment {
   if (!isRow(row, MOMENT_KEYS) || row.selected_ordinal !== index + 1 || !isPosition(row.tc) || !isOneOf(row.source_role, ['USER', 'ASSISTANT'] as const)
       || !isOneOf(row.original_medium, ['ORIGINAL_TEXT', 'ORIGINAL_AUDIO', 'MIXED'] as const) || !isCount(row.omitted_before)
@@ -175,7 +212,13 @@ function readingOf({ evidenceChange, ...reading }: DisclosedReading): ReplayRead
  * graphics-independent reads a player needs. Identity is the verified token only. Every row is decoded exactly; anything
  * else fails closed with nothing of the database's answer passed on. The analysis of a moment is the canonical K(TC),
  * mapped and disclosed by the ONE T-03C mapper and depth law. No retry here: a repeated command is the same command,
- * answered from its committed history. Nothing is logged. No export, publication or distribution is reachable.
+ * answered from its committed history. Nothing is logged.
+ *
+ * S8B-07 CP2-B G-1 (0207 section 10b; the Product Owner's "G-1 FINAL AUTHORIZATION", 2026-11-30): the creator's own path
+ * to a finished video - the availability hint, one package per destination, the publication once the video is attached,
+ * and «إلغاء النشر» - through the four `authenticated` wrappers on the same token. A PUBLISH package is prepared only
+ * with the human's explicit confirmation in the request (`confirmed: true`); DOWNLOAD and SHARE never carry one. Each
+ * answer is decoded exactly: a success with its package, or one bounded word with nothing else.
  */
 @Injectable()
 export class ReplayService {
@@ -240,6 +283,58 @@ export class ReplayService {
     return commandOf(row, 'REOPENED', REOPEN_REFUSALS, () => (isUuid(row.replay_id) && isOneOf(row.replay_lifecycle, LIFECYCLES) && isUuid(row.reopened_from_replay_version_id)
       ? { outcome: 'REOPENED' as const, replayId: lower(row.replay_id), lifecycle: row.replay_lifecycle, reopenedFromVersionId: lower(row.reopened_from_replay_version_id) }
       : null));
+  }
+
+  async videoAvailability(token: string, replayId: string, versionId: string): Promise<ReplayVideoAvailabilityView> {
+    const none = { createAvailable: false, shareAvailable: false, publishState: 'NOT_AVAILABLE' as const };
+    if (!isUuid(replayId) || !isUuid(versionId)) return none;
+    const row = oneRow(await this.guard(() => this.repository.videoAvailability(token, lower(replayId), lower(versionId))), VIDEO_AVAILABILITY_KEYS);
+    const { create_available: create, share_available: share, publish_state: publish } = row;
+    if (typeof create !== 'boolean' || typeof share !== 'boolean' || !isOneOf(publish, VIDEO_PUBLICATION_STATES)) return unavailable();
+    // Sharing and any publication state but NOT_AVAILABLE exist only where creating does (0207 10b; 0208 M-2c): anything
+    // else is a contradiction.
+    if ((share || publish !== 'NOT_AVAILABLE') && !create) return unavailable();
+    return { createAvailable: create, shareAvailable: share, publishState: publish };
+  }
+
+  async prepareVideoPackage(token: string, replayId: string, versionId: string, body: unknown): Promise<ReplayVideoPackageView> {
+    const publish = !!body && typeof body === 'object' && (body as Record<string, unknown>).destination === 'PUBLISH_TO_PUBLIC_WORLD';
+    // The publication's confirmation is the human's own, in this request; a delivery package never carries one.
+    const value = bodyOf(body, publish ? ['commandId', 'destination', 'confirmed'] : ['commandId', 'destination']);
+    if (!isOneOf(value.destination, VIDEO_DESTINATIONS) || (publish && value.confirmed !== true)) return invalid();
+    if (!isUuid(replayId) || !isUuid(versionId)) return { outcome: 'NOT_AVAILABLE_NOW' };
+    const destination = value.destination;
+    const row = oneRow(await this.guard(() => this.repository.prepareVideoPackage(token, lower(value.commandId as string), lower(replayId), lower(versionId), destination)),
+      VIDEO_PACKAGE_KEYS);
+    if (row.destination_action !== destination) return unavailable();
+    if ((row.outcome === 'PREPARED' || row.outcome === 'ALREADY_PREPARED') && isUuid(row.package_id)) {
+      return { outcome: row.outcome, packageId: lower(row.package_id), destination };
+    }
+    return isOneOf(row.outcome, VIDEO_PACKAGE_REFUSALS) && row.package_id === null ? { outcome: row.outcome } : unavailable();
+  }
+
+  async publishVideo(token: string, packageId: string, body: unknown): Promise<ReplayVideoPublishView> {
+    const value = bodyOf(body, ['commandId']);
+    if (!isUuid(packageId)) return { outcome: 'NOT_AVAILABLE_NOW' };
+    if (lower(value.commandId as string) === lower(packageId)) return invalid();
+    const row = oneRow(await this.guard(() => this.repository.publishVideo(token, lower(value.commandId as string), lower(packageId))), VIDEO_PUBLICATION_KEYS);
+    if (row.outcome === 'PUBLISHED' || row.outcome === 'ALREADY_PUBLISHED') {
+      return isUuid(row.package_id) && lower(row.package_id) === lower(packageId) ? { outcome: row.outcome, packageId: lower(packageId) } : unavailable();
+    }
+    // A refusal names this package or nothing at all; only the bounded word leaves.
+    if (!isOneOf(row.outcome, VIDEO_PUBLICATION_REFUSALS)) return unavailable();
+    return row.package_id === null || (isUuid(row.package_id) && lower(row.package_id) === lower(packageId)) ? { outcome: row.outcome } : unavailable();
+  }
+
+  async unpublishVideo(token: string, packageId: string, body: unknown): Promise<ReplayVideoUnpublishView> {
+    const value = bodyOf(body, ['commandId']);
+    if (!isUuid(packageId)) return { outcome: 'NOT_AVAILABLE_NOW' };
+    if (lower(value.commandId as string) === lower(packageId)) return invalid();
+    const row = oneRow(await this.guard(() => this.repository.unpublishVideo(token, lower(value.commandId as string), lower(packageId))), VIDEO_PUBLICATION_KEYS);
+    if (row.outcome === 'UNPUBLISHED' || row.outcome === 'ALREADY_UNPUBLISHED') {
+      return isUuid(row.package_id) && lower(row.package_id) === lower(packageId) ? { outcome: row.outcome, packageId: lower(packageId) } : unavailable();
+    }
+    return isOneOf(row.outcome, VIDEO_WITHDRAWAL_REFUSALS) && row.package_id === null ? { outcome: row.outcome } : unavailable();
   }
 
   async replay(token: string, replayId: string): Promise<ReplayView> {
@@ -319,7 +414,7 @@ export class ReplayService {
     if (row.selected_ordinal !== ordinal || !isPosition(row.tc)) return unavailable();
     const tc = row.tc;
     if (row.outcome === 'NOT_VIEWABLE' || row.outcome === 'ANALYSIS_NOT_CURRENTLY_AVAILABLE') {
-      return row.analysis === null ? { outcome: row.outcome, ordinal, tc } : unavailable();
+      return row.analysis === null && row.thread_names === null ? { outcome: row.outcome, ordinal, tc } : unavailable();
     }
     if (row.outcome !== 'AVAILABLE') return unavailable();
     let rungs;
@@ -338,9 +433,12 @@ export class ReplayService {
     const analyticalObject: ReplayMomentAnalysisObject = rungs.analyticalObject.status === 'DISCLOSED'
       ? { status: 'DISCLOSED', value: { ...rungs.analyticalObject.value, readings: rungs.analyticalObject.value.readings.map(readingOf) } }
       : { status: 'DEPTH_WITHHELD' };
-    // Nor does a Thread (COSMOS E-2 Slice A added `name` and `origin` to the projection's Threads): the World leaves in the
-    // frozen V1 Thread shape, so no Session identity and no private name crosses a Replay.
-    const world = { ...rungs.world, threads: rungs.world.threads.map(({ name: _name, origin: _origin, ...thread }) => thread) };
+    // Nor does a Thread's origin (COSMOS E-2 Slice A): it names a Session. Its name crosses only as it stood at this TC
+    // (REPLAY-DIST-01 M-3, 0208), from the database's historical resolution - never the frozen V1 analysis's absence of
+    // one, and never the name the topic carries today.
+    const names = threadNamesOf(row.thread_names, rungs.world.threads.map((thread) => thread.id));
+    const world = { ...rungs.world, threads: rungs.world.threads.map(({ name: _name, origin: _origin, ...thread }) =>
+      ({ ...thread, name: names.get(lower(thread.id)) ?? unavailable() })) };
     return { outcome: 'AVAILABLE', ordinal, tc, depth, world, thread: rungs.thread, session,
       analyticalObject, sourceProvenance: rungs.sourceProvenance };
   }

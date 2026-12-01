@@ -60,7 +60,31 @@ export class ReplayRepository {
     return this.rpc(token, 'read_my_replay_moments_v1', { p_replay_id: replayId, p_replay_version_id: versionId });
   }
 
+  // S8B-07 CP2-B REPLAY-DIST-01 M-3 (0208): the same moment read, with each topic's name as it stood at the moment's TC.
   momentAnalysis(token: string, replayId: string, versionId: string, ordinal: number) {
-    return this.rpc(token, 'read_my_replay_moment_analysis_v1', { p_replay_id: replayId, p_replay_version_id: versionId, p_selected_ordinal: ordinal });
+    return this.rpc(token, 'read_my_replay_moment_analysis_v2', { p_replay_id: replayId, p_replay_version_id: versionId, p_selected_ordinal: ordinal });
+  }
+
+  // S8B-07 CP2-B G-1 (0207 section 10b): the creator's own video path, on the same caller token, through the four
+  // `authenticated` wrappers only. The database derives the package ids; the caller sends its own command and the
+  // coordinates or package it already holds.
+
+  // REPLAY-DIST-01 M-2c (0208): the truthful hint v2, whose publish state says whether Public publication is open at all.
+  videoAvailability(token: string, replayId: string, versionId: string) {
+    return this.rpc(token, 'read_my_replay_video_availability_v2', { p_replay_id: replayId, p_replay_version_id: versionId });
+  }
+
+  prepareVideoPackage(token: string, commandId: string, replayId: string, versionId: string, destination: string) {
+    return this.rpc(token, 'prepare_my_replay_video_package_v1', {
+      p_command_id: commandId, p_replay_id: replayId, p_replay_version_id: versionId, p_destination_action: destination,
+    });
+  }
+
+  publishVideo(token: string, commandId: string, packageId: string) {
+    return this.rpc(token, 'publish_my_replay_video_v1', { p_command_id: commandId, p_package_id: packageId });
+  }
+
+  unpublishVideo(token: string, commandId: string, packageId: string) {
+    return this.rpc(token, 'withdraw_my_replay_video_publication_v1', { p_command_id: commandId, p_package_id: packageId });
   }
 }

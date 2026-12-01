@@ -377,9 +377,15 @@ async function verifyPosture(report) {
     assert.deepEqual(coverage.map((r) => [r.residue_class, r.covered]),
       [['PUBLIC', false], ['REPLAY', true], ['REPLAY_OUTSIDE_PERSONAL', false], ['SHARED_STANDARD', false], ['UNREGISTERED', false]],
       'A06 nothing is claimed beyond Matching / Introductions and the Personal Replay module');
+    // RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (0208, M-4), declared: 0208 covers the creator's own UNPUBLISHED distribution
+    // inside the Personal Replay module, so REPLAY_OUTSIDE_PERSONAL's owner now names exactly what remains. The class itself
+    // stays uncovered (asserted above, unchanged), and every other owner is unchanged.
+    const dist01 = (await rows("SELECT to_regprocedure('account_erasure_private.erase_replay_distribution_v1(uuid,uuid)') IS NOT NULL AS applied"))[0].applied;
     assert.deepEqual(Object.fromEntries(coverage.map((r) => [r.residue_class, r.owner])), {
       PUBLIC: 'ACCT-DEL-02', REPLAY: 'Stage 7 - Replay', SHARED_STANDARD: 'ACCT-DEL-02',
-      REPLAY_OUTSIDE_PERSONAL: 'QAN-BL-ACCT-03 - not opened: non-Personal Replay sources and Replay distribution',
+      REPLAY_OUTSIDE_PERSONAL: dist01
+        ? 'QAN-BL-ACCT-03 - not opened: non-Personal Replay sources, reconciliation evidence, and a Replay video after a real Public publication (Stage 9); the creator\'s own unpublished distribution is covered (0208)'
+        : 'QAN-BL-ACCT-03 - not opened: non-Personal Replay sources and Replay distribution',
       UNREGISTERED: 'none - refused by the ACCT-DEL-01 coverage census in CI',
     }, 'A06 and every class has its owner');
   });

@@ -338,6 +338,13 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'GET /replay/:replayId/versions/:versionId': 'AUTHENTICATED',
   'GET /replay/:replayId/versions/:versionId/moments': 'AUTHENTICATED',
   'GET /replay/:replayId/versions/:versionId/moments/:ordinal/analysis': 'AUTHENTICATED',
+  // S8B-07 CP2-B G-1 (the Product Owner's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 10b): the creator's video path. A
+  // bounded read and three idempotent commands (one standing package per destination and version; a retried command
+  // answers its own history), like finalize; no new class.
+  'GET /replay/:replayId/versions/:versionId/video': 'AUTHENTICATED',
+  'POST /replay/:replayId/versions/:versionId/video-packages': 'AUTHENTICATED',
+  'POST /replay/video-packages/:packageId/publish': 'AUTHENTICATED',
+  'POST /replay/video-packages/:packageId/unpublish': 'AUTHENTICATED',
 
   // S8B-07 CP1-B (INFRA-07 P-1): the Replay Media Service's routes, served by the Replay pool's own process
   // (replay-media/replay-media-service.main.ts), never by the API; its `/health` is the probe above. No new class. The
@@ -359,6 +366,19 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   // S8B-07 CP2-A.2 CP-β.3 (the PO's Q-1 – Q-5, 2026-11-29): the export's audio request, a set request like the playback
   // request (the queue bounds it; a retried command is idempotent); no new class.
   'POST /voice/transient/export/:packageId/:commandId': 'AUTHENTICATED',
+  // S8B-07 CP2-B (the PO's FINAL EXECUTION AUTHORIZATION, 2026-11-30; 0207): the finished video's delivery. Bounded
+  // database reads and idempotent commands like the set requests; the one upload is one bounded PUT (≤ 4 GiB, its own
+  // store cap) and the public read is the Range read of a processing file; no new class.
+  'GET /voice/transient/export-sets/:setId/destinations': 'AUTHENTICATED',
+  'POST /voice/transient/export-sets/:setId/checks/:packageId': 'AUTHENTICATED',
+  'POST /voice/transient/deliveries/:commandId': 'AUTHENTICATED',
+  'POST /voice/transient/public-uploads/:commandId': 'AUTHENTICATED',
+  'PUT /voice/transient/public-uploads/:uploadId/content': 'AUTHENTICATED',
+  'GET /voice/transient/public-uploads/:uploadId': 'AUTHENTICATED',
+  'POST /voice/transient/public-uploads/:uploadId/commit': 'AUTHENTICATED',
+  'DELETE /voice/transient/public-uploads/:uploadId': 'AUTHENTICATED',
+  'DELETE /voice/transient/public-videos/:packageId': 'AUTHENTICATED',
+  'GET /public/replay-videos/:reference': 'AUTHENTICATED',
 });
 
 const segments = (path: unknown): string[] =>

@@ -1,6 +1,8 @@
 import ExpoModulesCore
 import Foundation
 import os
+import Photos
+import UIKit
 
 /// S8B-07 CP2-A.2 CP-β.4 — the Replay video export's native half (iOS): the same functions and event as the Android module
 /// (`QandeelReplayExportModule.kt`), so the shared JS export engine binds both through one interface (`native.ts`). The
@@ -21,6 +23,11 @@ public class QandeelReplayExportModule: Module {
   private let generationLock = NSLock()
   private var fetchGeneration = 0
   private var fetching: AudioDownload?
+  /// CP2-B: one delivery at a time; a cancel bumps the generation (a save of an older one is not placed) and stops the upload.
+  private let deliverQueue = DispatchQueue(label: "qrx-deliver")
+  private let deliveryLock = NSLock()
+  private var deliveryGeneration = 0
+  private var uploading: ReplayUpload?
 
   private var root: URL {
     FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -42,15 +49,83 @@ public class QandeelReplayExportModule: Module {
   public func definition() -> ModuleDefinition {
     Name("QandeelReplayExport")
 
-    Events("onStop")
+    Events("onStop", "onUploadProgress")
 
     OnCreate { _ = try? ReplayExportFiles.sweep(self.root) }
 
     OnDestroy {
+      self.cancelDelivery()
       self.cancelFetch()
       self.current?.cancel()
       self.current = nil
       self.unlistenHeat()
+    }
+
+    // ---- CP2-B: the finished video's deliveries, from the one sanitized working copy (ReplayDelivery) ----
+
+    /// The working copy's size and SHA-256, or null when it is not deliverable (not the folder's marked MP4).
+    AsyncFunction("workingCopy") { (path: String, promise: Promise) in
+      guard let f = ReplayDelivery.deliverable(self.root, path: path) else { promise.resolve(nil); return }
+      self.deliverQueue.async {
+        guard let facts = try? ReplayDelivery.facts(f) else { promise.resolve(nil); return }
+        promise.resolve(["bytes": Double(facts.bytes), "sha256": facts.sha256])
+      }
+    }
+
+    /// DOWNLOAD: Photos, add-only access; "SAVED", "DENIED", "CANCELLED", "NOT_DELIVERABLE" or "FAILED".
+    AsyncFunction("saveToLibrary") { (path: String, promise: Promise) in
+      guard let f = ReplayDelivery.deliverable(self.root, path: path) else { promise.resolve("NOT_DELIVERABLE"); return }
+      let gen = self.currentDelivery()
+      PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+        guard status == .authorized || status == .limited else { promise.resolve("DENIED"); return }
+        guard self.currentDelivery() == gen else { promise.resolve("CANCELLED"); return }
+        PHPhotoLibrary.shared().performChanges({
+          let request = PHAssetCreationRequest.forAsset()
+          let options = PHAssetResourceCreationOptions()
+          options.originalFilename = ReplayDelivery.opaqueName()
+          request.addResource(with: .video, fileURL: f, options: options)
+        }) { ok, _ in promise.resolve(ok ? "SAVED" : "FAILED") }
+      }
+    }
+
+    /// SHARE_EXTERNALLY: the activity sheet with the file; "COMPLETED" (iOS says the chosen activity finished, which is not
+    /// a receipt), "CANCELLED", "NOT_DELIVERABLE" or "FAILED".
+    AsyncFunction("share") { (path: String, promise: Promise) in
+      guard let f = ReplayDelivery.deliverable(self.root, path: path) else { promise.resolve("NOT_DELIVERABLE"); return }
+      DispatchQueue.main.async {
+        guard let presenter = self.appContext?.utilities?.currentViewController() else { promise.resolve("FAILED"); return }
+        let sheet = UIActivityViewController(activityItems: [f], applicationActivities: nil)
+        sheet.completionWithItemsHandler = { _, completed, _, error in
+          promise.resolve(error != nil ? "FAILED" : (completed ? "COMPLETED" : "CANCELLED"))
+        }
+        if let pop = sheet.popoverPresentationController {
+          pop.sourceView = presenter.view
+          pop.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.maxY, width: 1, height: 1)
+        }
+        presenter.present(sheet, animated: true)
+      }
+    }
+
+    /// PUBLISH: the working copy as the upload's one PUT; resolves { status, body } ({ status: 0 } when cancelled or unreachable).
+    AsyncFunction("upload") { (url: String, headers: [String: String], path: String, promise: Promise) in
+      guard let f = ReplayDelivery.deliverable(self.root, path: path), AudioFetch.allowed(url) else { promise.resolve(["status": 0, "body": ""]); return }
+      let gen = self.currentDelivery()
+      let upload = ReplayUpload { sent, total in self.sendEvent("onUploadProgress", ["sent": Double(sent), "total": Double(total)]) }
+      self.deliveryLock.lock(); if self.deliveryGeneration == gen { self.uploading = upload }; self.deliveryLock.unlock()
+      upload.start(url: url, headers: headers, file: f) { status, body in
+        self.deliveryLock.lock(); if self.uploading === upload { self.uploading = nil }; self.deliveryLock.unlock()
+        promise.resolve(["status": status, "body": body])
+      }
+    }
+
+    /// Cancels a running save or upload, at once.
+    Function("cancelDelivery") { self.cancelDelivery() }
+
+    /// Deletes the working copy and its marker. Whether a file went.
+    Function("discardWorkingCopy") { (path: String) -> Bool in
+      guard let f = try? ReplayExportFiles.inside(self.root, path: path) else { return false }
+      try? FileManager.default.removeItem(at: ReplayExportFiles.markerOf(f))
+      return (try? FileManager.default.removeItem(at: f)) != nil
     }
 
     /// D-7: whether this phone can export a Replay of `durationMs` now, and every reason it cannot.
@@ -182,6 +257,17 @@ public class QandeelReplayExportModule: Module {
       defer { self.fetchLock.unlock() }
       return try ReplayExportFiles.sweep(self.root)
     }
+  }
+
+  private func currentDelivery() -> Int { deliveryLock.lock(); defer { deliveryLock.unlock() }; return deliveryGeneration }
+
+  private func cancelDelivery() {
+    deliveryLock.lock()
+    deliveryGeneration += 1
+    let upload = uploading
+    uploading = nil
+    deliveryLock.unlock()
+    upload?.cancel()
   }
 
   private func generation() -> Int { generationLock.lock(); defer { generationLock.unlock() }; return fetchGeneration }

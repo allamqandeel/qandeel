@@ -103,9 +103,20 @@ function ownershipViolations(w) {
     if (/set_config\('qandeel\.account_erasure'/u.test(outside)) out.push(`${f} opens qandeel.account_erasure outside the coordinator`);
     if (/INSERT INTO account_erasure_private\.erasure_authorizations \(/u.test(outside)) out.push(`${f} writes the account erasure authorization outside the coordinator`);
   }
+  // RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (0208, M-4, record §23.23), declared: 0208 narrows the five Replay
+  // distribution guards in place with exactly 0169's prefix, so it NAMES the setting - only as a guard READING it
+  // (`current_setting('qandeel.account_erasure', true) = txid_current()`) and in its own check that the prefix is not
+  // already there. It opens nothing and replaces no coordinator: the two detectors above still hold for it. Pinned exactly.
+  const READERS = ['0208_s8b_07_replay_dist_01_v1.sql'];
   const owners = w.migrations.filter(([, t]) => /qandeel\.account_erasure/u.test(t)).map(([f]) => f);
-  if (JSON.stringify(owners) !== JSON.stringify(OWNERS)) {
-    out.push(`only 0164, 0169 and 0183 name qandeel.account_erasure (got ${owners})`);
+  if (JSON.stringify(owners) !== JSON.stringify([...OWNERS, ...READERS].filter((f) => w.migrations.some(([m]) => m === f)))) {
+    out.push(`only 0164, 0169 and 0183 name qandeel.account_erasure, and 0208 only reads it (got ${owners})`);
+  }
+  for (const [f, t] of w.migrations.filter(([m]) => READERS.includes(m))) {
+    const named = (t.match(/qandeel\.account_erasure/gu) ?? []).length;
+    const reads = (t.match(/current_setting\(''qandeel\.account_erasure'', true\) = pg_catalog\.txid_current\(\)::text/gu) ?? []).length;
+    const checks = (t.match(/strpos\(source, 'qandeel\.account_erasure'\) > 0/gu) ?? []).length;
+    if (named !== 2 || reads !== 1 || checks !== 1) out.push(`${f} names qandeel.account_erasure other than as its one guard read and its one check`);
   }
   return out;
 }

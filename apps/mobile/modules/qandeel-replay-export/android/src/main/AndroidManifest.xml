@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  S8B-07 CP2-B (contract v0.2 FINAL §10): the share's FileProvider, scoped to the export folder alone (the working copy;
+  a temporary read grant per share). No permission is declared: saving uses MediaStore (API 29+), which needs none.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <provider
+      android:name="expo.modules.qandeelreplayexport.ReplayExportFileProvider"
+      android:authorities="${applicationId}.qandeel.replayexport"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/qandeel_replay_export_paths" />
+    </provider>
+  </application>
+</manifest>

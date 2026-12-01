@@ -108,7 +108,7 @@ final class ReplayVideoWriterTests: XCTestCase {
     XCTAssertFalse(FileManager.default.fileExists(atPath: a.path), "a part is deleted once muxed")
     XCTAssertFalse(FileManager.default.fileExists(atPath: b.path))
     let out = try w.commit()
-    XCTAssertEqual(filesLeft(), ["test-1.mp4"], "only the committed MP4 is left")
+    XCTAssertEqual(filesLeft().sorted(), ["test-1.mp4", "test-1.mp4.sanitized"], "only the committed, sanitized MP4 and its CP2-B marker are left")
     XCTAssertEqual(r["bytes"] as? Int, ReplayVideoWriter.size(out))
 
     let bytes = [UInt8](try Data(contentsOf: out))
@@ -134,6 +134,111 @@ final class ReplayVideoWriterTests: XCTestCase {
     let avcC = try XCTUnwrap(atoms?["avcC"] as? Data)
     XCTAssertEqual(avcC[avcC.startIndex + 1], 77, "Main profile")
     XCTAssertEqual(avcC[avcC.startIndex + 3], 40, "Level 4.0")
+  }
+
+  /// S8B-07 CP2-B D1 (the Product Owner, 2026-11-30): what a `chrm` byte may hold, derived from CoreMedia itself, on the
+  /// real AVAssetWriter output. Its `chrm` (exactly ExportSanitizer.chrmBytes) must read back as CoreMedia’s named chroma
+  /// locations; then each of its two bytes in turn is set to every value 0…255, the other kept, and the file read back by
+  /// AVFoundation: the values CoreMedia reads as a location of their own must be exactly ExportSanitizer.chrmCodes (the
+  /// same set as Android’s CHRM_CODES and the server’s), and no other value may read as one. Equal bytes across two
+  /// exports would prove nothing about metadata: this reads what the box means. The sanitizer then keeps the real file as it
+  /// is and refuses it, naming avc1/chrm, once either byte holds a value outside the set.
+  func testChrmHoldsOnlyAChromaLocationAsCoreMediaReadsIt() throws {
+    let w = try writer([])
+    for k in 0..<3 {
+      XCTAssertNil(ready(w, "frame \(k)"))
+      try frame(k).withUnsafeBytes { try w.frameRgba($0.baseAddress!, byteLength: $0.count, ptsUs: pts(k)) }
+    }
+    let r = w.finish()
+    XCTAssertEqual(r["ok"] as? Bool, true, "finish: \(String(describing: r["error"] ?? nil))")
+    let out = try w.commit()
+    let real = [UInt8](try Data(contentsOf: out))
+    let fourcc = [UInt8]("chrm".utf8)
+    let found = (0...(real.count - 4)).first { Array(real[$0..<$0 + 4]) == fourcc }
+    #if targetEnvironment(simulator)
+    // `chrm` is allowed in avc1, not required. The iOS simulator's AVAssetWriter writes none (avcC and pasp only; the
+    // diagnosis run 46442875848, 2026-11-30), so there it proves only that a file without one is kept as it is. The
+    // content and refusal checks run on the macOS host's real chrm below and on ExportSanitizerTests' fixtures everywhere.
+    if found == nil {
+      _ = try ExportSanitizer.apply(out)
+      XCTAssertEqual([UInt8](try Data(contentsOf: out)), real, "a file without chrm is kept as it is")
+      print("CP2-B D1 the simulator's AVAssetWriter wrote no chrm; the file without one is kept as it is")
+      return
+    }
+    #endif
+    let at = try XCTUnwrap(found, "AVAssetWriter wrote chrm") - 4
+    XCTAssertEqual(Mp4.u32(real, at), ExportSanitizer.chrmBytes, "chrm is ten bytes")
+    let named = Set([
+      kCMFormatDescriptionChromaLocation_Left, kCMFormatDescriptionChromaLocation_Center,
+      kCMFormatDescriptionChromaLocation_TopLeft, kCMFormatDescriptionChromaLocation_Top,
+      kCMFormatDescriptionChromaLocation_BottomLeft, kCMFormatDescriptionChromaLocation_Bottom,
+      kCMFormatDescriptionChromaLocation_DV420,
+    ].map { $0 as String })
+    let probe = root.appendingPathComponent("chrm-probe", isDirectory: true)
+    try FileManager.default.createDirectory(at: probe, withIntermediateDirectories: true)
+    func read(_ b: [UInt8], _ name: String) throws -> (top: String?, bottom: String?, atoms: [String]) {
+      let url = probe.appendingPathComponent("\(name).mp4")
+      try Data(b).write(to: url)
+      defer { try? FileManager.default.removeItem(at: url) }
+      guard let track = AVURLAsset(url: url).tracks(withMediaType: .video).first, !track.formatDescriptions.isEmpty else { return (nil, nil, []) }
+      let f = track.formatDescriptions[0] as! CMFormatDescription
+      let ext = { (k: CFString) in CMFormatDescriptionGetExtension(f, extensionKey: k) as? String }
+      let atoms = CMFormatDescriptionGetExtension(f, extensionKey: kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms) as? [String: Any]
+      return (ext(kCMFormatDescriptionExtension_ChromaLocationTopField), ext(kCMFormatDescriptionExtension_ChromaLocationBottomField), (atoms ?? [:]).keys.sorted())
+    }
+    let mine = try read(real, "real")
+    let summary = "real chrm (\(real[at + 8]), \(real[at + 9])) read as top \(mine.top ?? "-"), bottom \(mine.bottom ?? "-"), atoms \(mine.atoms)"
+    print("CP2-B D1 \(summary)")
+    XCTAssertTrue(mine.top.map(named.contains) == true && mine.bottom.map(named.contains) == true, "the real chrm is a named location: \(summary)")
+    XCTAssertTrue(ExportSanitizer.chrmCodes.contains(real[at + 8]) && ExportSanitizer.chrmCodes.contains(real[at + 9]), summary)
+    // What CoreMedia does with each value (the first run of this test, macOS host, run 46416367620, 2026-11-30): codes 0…5
+    // are each a location of their own (Left, Center, TopLeft, Top, BottomLeft, Bottom: H.273's chroma_sample_loc_type);
+    // any other value of the top field reads as its fallback, Left, exactly like 0, so "read as a named location" cannot
+    // tell it apart; any other value of the bottom field is dropped. The one exception, in EITHER field, is 255: CoreMedia
+    // reads it as DV 4:2:0 (run 46416367620: top `255=DV 4:2:0/Left`, bottom `255=Left/DV 4:2:0`), a DV-only location
+    // AVAssetWriter never writes for H.264, which the sanitizer refuses (corrected 2026-11-30, the Product Owner's approval;
+    // the set 0…5 unchanged). So the codes that carry a location of their own are exactly 0…5, and they are the only ones
+    // kept. A value outside them that CoreMedia ever reads as a location other than its fallback or DV 4:2:0 at 255 fails
+    // this test.
+    let own = [
+      kCMFormatDescriptionChromaLocation_Left, kCMFormatDescriptionChromaLocation_Center,
+      kCMFormatDescriptionChromaLocation_TopLeft, kCMFormatDescriptionChromaLocation_Top,
+      kCMFormatDescriptionChromaLocation_BottomLeft, kCMFormatDescriptionChromaLocation_Bottom,
+    ].map { $0 as String }
+    XCTAssertEqual(ExportSanitizer.chrmCodes.map { Int($0) }, Array(own.indices), "the kept codes are exactly CoreMedia's own locations")
+    for byte in 0..<2 {
+      var table: [String] = []
+      for v in 0...255 {
+        var b = real
+        b[at + 8 + byte] = UInt8(v)
+        let got = try read(b, "b\(byte)-v\(v)")
+        let field = byte == 0 ? got.top : got.bottom
+        table.append("\(v)=\(got.top ?? "-")/\(got.bottom ?? "-")")
+        if v < own.count {
+          XCTAssertEqual(field, own[v], "chrm byte \(byte) = \(v) is its own location")
+          XCTAssertEqual(byte == 0 ? got.bottom : got.top, byte == 0 ? mine.bottom : mine.top, "chrm byte \(byte) = \(v) leaves the other field as written")
+        } else {
+          let noneOfItsOwn = field == nil || field == own[0]
+            || (v == 255 && field == (kCMFormatDescriptionChromaLocation_DV420 as String))
+          XCTAssertTrue(noneOfItsOwn, "chrm byte \(byte) = \(v) is read as \(field ?? "-"), a location the sanitizer refuses")
+        }
+      }
+      print("CP2-B D1 chrm byte \(byte), as CoreMedia reads every value (top/bottom): \(table.joined(separator: " "))")
+    }
+    // The sanitizer keeps the real output byte for byte, and refuses it once either byte leaves the set.
+    _ = try ExportSanitizer.apply(out)
+    XCTAssertEqual([UInt8](try Data(contentsOf: out)), real, "the real (already sanitized) file is kept as it is")
+    for byte in 0..<2 {
+      for v in [6, 7, 8, 0x0f, 0x7f, 0x80, 0xff] where !ExportSanitizer.chrmCodes.contains(UInt8(v)) {
+        var b = real
+        b[at + 8 + byte] = UInt8(v)
+        let url = probe.appendingPathComponent("refuse-\(byte)-\(v).mp4")
+        try Data(b).write(to: url)
+        XCTAssertThrowsError(try ExportSanitizer.apply(url), "chrm byte \(byte) = \(v)") {
+          XCTAssertEqual($0 as? ExportSanitizer.Refused, ExportSanitizer.Refused(refusal: "UNKNOWN_BOX", at: "avc1/chrm"))
+        }
+      }
+    }
   }
 
   func testACancelDeletesEveryFileOfTheExportAtOnceAndASlotWaiterHearsWhy() throws {

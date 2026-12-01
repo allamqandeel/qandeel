@@ -16,7 +16,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'AVFoundation', 'VideoToolbox', 'CoreMedia', 'CoreVideo', 'Accelerate'
+  s.frameworks = 'AVFoundation', 'VideoToolbox', 'CoreMedia', 'CoreVideo', 'Accelerate', 'Photos', 'CryptoKit'
 
   s.source_files = 'Core/**/*.swift', 'Expo/**/*.swift'
   s.pod_target_xcconfig = {

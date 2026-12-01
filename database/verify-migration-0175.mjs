@@ -749,6 +749,18 @@ const CLASSIFICATION = Object.freeze({
   'replay_private.read_my_replay_v1': EXCLUDES,
   'replay_private.read_my_replay_version_v1': EXCLUDES,
   'replay_private.revise_my_replay_draft_v1': EXCLUDES,
+  // RE-ANCHORED by S8B-07 CP2-B G-1 / 0207 §10b: the creator's own video path reaches a body only through I-06C's frozen
+  // primitives over the creator's MY_WORLD version (a Shared Replay is refused, 0105 REPLAY_DISTRIBUTION_CONTRADICTORY_STATE),
+  // and answers a hint, an outcome and ids only, never a body. «إلغاء النشر» reaches none.
+  'replay_private.read_my_replay_video_availability_v1': EXCLUDES,
+  'replay_private.prepare_my_replay_video_package_v1': EXCLUDES,
+  'replay_private.publish_my_replay_video_v1': EXCLUDES,
+  // RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 / 0208: each v2 read reaches a body only through its v1, classified above.
+  // The moment read adds the names of the creator's OWN Personal Threads as they stood at TC (the owner's aliases and
+  // Personal grounding wordings, resolved for MY_WORLD only), never a Shared body; the hint adds the shared Public seam's
+  // clearance word, never a body.
+  'replay_private.read_my_replay_moment_analysis_v2': EXCLUDES,
+  'replay_private.read_my_replay_video_availability_v2': EXCLUDES,
 });
 const PUBLIC_WRAPPER_OF = (name) => `public.${name.split('.')[1]}`;
 

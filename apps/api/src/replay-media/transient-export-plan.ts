@@ -134,5 +134,6 @@ export function planExportMix(rows: readonly ExportJobRow[]): MixPlan {
   return {
     ownerKind: 'REPLAY_EXPORT', format: EXPORT_AUDIO, generation: num(job.generation), storageKey: job.storage_key, expectedMs,
     totalSamples, leadSamples: lead, sources: sources.sort((x, y) => x.pieces[0]!.at - y.pieces[0]!.at),
+    exportPart: { lengthMs: expectedMs, first: partFrom === 0, last: partTo === presentationEnd },
   };
 }

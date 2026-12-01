@@ -27,7 +27,9 @@ const read = (file) => readFileSync(file, 'utf8');
 
 const REMOVED = ['android.permission.CAMERA', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'];
 const NEVER = ['android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_MEDIA_VISUAL_USER_SELECTED'];
-const IOS_ABSENT = ['NSCameraUsageDescription', 'NSPhotoLibraryAddUsageDescription'];
+// S8B-07 CP2-B RE-ANCHOR (2026-11-30, contract v0.2 FINAL §10): NSPhotoLibraryAddUsageDescription now exists for saving
+// the finished Replay video (Photos add-only); it is that task's row, so it is no longer asserted absent here.
+const IOS_ABSENT = ['NSCameraUsageDescription'];
 
 /** The approved PD-83 row, read from the generated copy module (one source for the app and the native build). */
 export function purposeStrings() {

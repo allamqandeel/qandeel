@@ -63,11 +63,26 @@ describe('the route census covers the real applications exactly', () => {
     expect(apiRoutes.length).toBeGreaterThanOrEqual(40);
     expect(new Set(apiRoutes.map((route) => route.key)).size).toBe(apiRoutes.length);
     expect(replayRoutes.map((route) => route.key).sort()).toEqual([
-      'DELETE /voice/transient/:artifactId', 'GET /health', 'GET /replay/:replayId/versions/:versionId/attention',
-      'GET /replay/:replayId/versions/:versionId/availability', 'GET /replay/:replayId/versions/:versionId/map',
-      'GET /voice/transient/:artifactId', 'GET /voice/transient/:artifactId/status',
-      'POST /replay/:replayId/versions/:versionId/playback/:commandId', 'POST /voice/listening/:callId/:commandId',
+      'DELETE /voice/transient/:artifactId',
+      'DELETE /voice/transient/public-uploads/:uploadId',
+      'DELETE /voice/transient/public-videos/:packageId',
+      'GET /health',
+      'GET /public/replay-videos/:reference',
+      'GET /replay/:replayId/versions/:versionId/attention',
+      'GET /replay/:replayId/versions/:versionId/availability',
+      'GET /replay/:replayId/versions/:versionId/map',
+      'GET /voice/transient/:artifactId',
+      'GET /voice/transient/:artifactId/status',
+      'GET /voice/transient/export-sets/:setId/destinations',
+      'GET /voice/transient/public-uploads/:uploadId',
+      'POST /replay/:replayId/versions/:versionId/playback/:commandId',
+      'POST /voice/listening/:callId/:commandId',
+      'POST /voice/transient/deliveries/:commandId',
+      'POST /voice/transient/export-sets/:setId/checks/:packageId',
       'POST /voice/transient/export/:packageId/:commandId',
+      'POST /voice/transient/public-uploads/:commandId',
+      'POST /voice/transient/public-uploads/:uploadId/commit',
+      'PUT /voice/transient/public-uploads/:uploadId/content',
     ]);
     // The two applications share only the probe; no API route is served by the Replay pool, nor the reverse.
     const api = new Set(apiRoutes.map((route) => route.key));

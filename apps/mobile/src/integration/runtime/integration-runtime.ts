@@ -166,6 +166,7 @@ import { createProjectionCoordinator, type ProjectionCoordinator } from '../proj
 import { createDeviceVoiceNotes, createVoiceNoteSessionRuntime, microphoneForCall, mintVoiceNoteId, type VoiceNoteDevice, type VoiceNoteSession } from '../../voice-note';
 import { createCallAwareConversationTransport, createCallOwner, loadCallDevice, type CallDevice, type CallOwner } from '../../call';
 import { createCallListening, createReplayAudio, createPlaybackOwner, type CallListening, type PlaybackOwner, type ReplayAudio } from '../../original-audio';
+import { createReplayVideoRuntime, type ReplayVideoController } from '../../replay-video';
 import { mintReplayCommandId } from '../../replay-entry';
 
 /**
@@ -354,6 +355,8 @@ export interface IntegrationSessionRuntime {
   readonly callListening: CallListening;
   /** S8B-07 CP1-B: the original audio of this generation's Replay player (Sheet B), its clock source and views. */
   readonly replayAudio: ReplayAudio;
+  /** S8B-07 CP2-B G-1: «إنشاء فيديو» in this generation's Replay player; null: no Replay Media origin (nothing offered). */
+  readonly replayVideo: ReplayVideoController | null;
   /** S6-07: the governed enrollment and the reader's three consents (0165), retired with the generation. */
   readonly introductionEnrollment: EnrollmentController;
   /**
@@ -569,6 +572,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     session.replayPlayer.retire();
     session.replayEntry.retire();
     session.replayAudio.retire();
+    session.replayVideo?.dispose();
     session.publicShare?.retire();
     session.conversation.retire();
     session.account.retire();
@@ -760,6 +764,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       }),
       // S7-04: the Replay player, on the same identity's transports; it never touches the conversation.
       replayAudio,
+      replayVideo: createReplayVideoRuntime(entry.replayVideoFor?.(bundle) ?? null, { isLive: () => call.getState().stage !== 'IDLE', subscribe: (listener) => call.subscribe(listener) }, mintReplayCommandId),
       replayPlayer: createReplayPlayerController({
         sessionId: bundle.sessionId, reads: entry.replayFor(bundle), commands: entry.replayLifecycleFor(bundle), history: entry.replayHistoryFor(bundle), isCurrent,
         momentClock: replayAudio.clockSource,

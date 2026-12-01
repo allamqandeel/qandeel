@@ -100,12 +100,28 @@ const COMMAND_TABLES = [D.PREPARE_COMMANDS, D.WITHDRAWAL_COMMANDS, D.AUTHORIZATI
 const AUDIENCE_RELATIONS = [T.PUBLICATION_STATE, T.PUBLISH_COMMANDS, D.AUTHORIZATIONS,
   D.AUTHORIZATION_COMMANDS];
 
-const seamsOf = () => Promise.all([
-  rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM,
-    { expect: ['UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'], forbid: ['RESOLVED_EXACT_HUMAN_REQUIREMENT'] }),
-  rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM,
-    { expect: ['NOT_EVALUATED'], forbid: ['SAFETY_ALLOW', "'CLEARED'"] }),
+// RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (0208), declared: the production text of each seam is the one support
+// helper's (`rt.productionSeam`), before and after 0208; a capture still refuses a weakened or simulated body.
+const seamsOf = async () => Promise.all([
+  rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM, await rt.productionSeam('analytical')),
+  rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM, await rt.productionSeam('prerequisite')),
 ]);
+
+// RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (0208; record §23.23), declared: X01, X02, X03 and X09 pinned 0105's
+// fail-closed placeholders, which the Product Owner's REPLAY-DIST-01 decisions replace (D-1 / D-1b: the creator alone for
+// their own voice, QANDEEL's voice and analysis; D-2: the analytical seam; M-2b: the prerequisite seam bound to the two
+// real gates). After 0208 each asserts 0208's real answer AND keeps a refusal: an unknown projection is UNRESOLVED and
+// names nobody; a Session that is not the creator's fails preparation closed on the analytical authority; an unknown
+// package is REFUSED and NOT_ENTITLED, never CLEARED. Before 0208 every pin is exactly 0105's.
+const dist01Applied = async () => (await rows(
+  "SELECT to_regprocedure('replay_private.resolve_thread_name_at_v1(uuid,uuid,uuid,integer)') IS NOT NULL AS a"))[0].a;
+const seamAnswers = async ([analytical, gate]) => {
+  for (const [seam, kind] of [[analytical, 'analytical'], [gate, 'prerequisite']]) {
+    const { expect, forbid } = await rt.productionSeam(kind);
+    for (const needle of expect) assert.ok(seam.prosrc.includes(needle), `the production ${kind} seam answers ${needle}`);
+    for (const needle of forbid) assert.ok(!seam.prosrc.includes(needle), `the production ${kind} seam never answers ${needle}`);
+  }
+};
 
 async function audienceCounts() {
   const counts = {};
@@ -189,6 +205,19 @@ async function verifyFailClosed(report, f, base) {
   await q('BEGIN');
   try {
     await report.isolated('X02 the analytical authority seam answers unresolved and names no approver', async () => {
+      if (await dist01Applied()) {
+        // 0208 D-2: the creator's own MY_WORLD projection resolves to exactly the creator; anything else stays
+        // unresolved and names nobody.
+        const [own] = await rt.analyticalAuthority(base.projection);
+        assert.deepEqual([own.resolution_state, own.required_approvers], ['RESOLVED_EXACT_HUMAN_REQUIREMENT', [f.creator]],
+          'X02 (0208 D-2) the creator alone, never zero approvers');
+        assert.match(String(own.resolution_basis), /D-2/u, 'X02 with the stated D-2 basis');
+        const [unknown] = await rt.analyticalAuthority(randomUUID());
+        assert.deepEqual([unknown.resolution_state, unknown.required_approvers], ['UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT', null],
+          'X02 any other projection: the canonical unresolved state, naming nobody');
+        assert.ok(String(unknown.resolution_basis).length > 0, 'X02 with a stated basis');
+        return;
+      }
       const [answer] = await rt.analyticalAuthority(base.projection);
       assert.equal(answer.resolution_state, 'UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT',
         'X02 the canonical unresolved state, not an empty requirement');
@@ -198,6 +227,18 @@ async function verifyFailClosed(report, f, base) {
 
     await report.isolated('X03 the CW2-08 prerequisite seam answers NOT_EVALUATED on every dimension', async () => {
       const [gate] = await rt.distributionPrerequisites(randomUUID(), 'SHARE_EXTERNALLY');
+      if (await dist01Applied()) {
+        // 0208 M-2b: an unknown package is never entitled, so it is REFUSED whatever the gates say; the basis states
+        // the real gates and claims no evaluation (Q-2).
+        assert.equal(gate.clearance, 'REFUSED', 'X03 (0208) never CLEARED');
+        assert.equal(gate.entitlement_state, 'NOT_ENTITLED', 'X03 an unknown package is entitled to nothing');
+        assert.ok(['FEATURE_ENABLED', 'FEATURE_DISABLED'].includes(gate.feature_state), 'X03 the feature gate as read');
+        assert.ok(['LAUNCH_CLEARED', 'LAUNCH_NOT_CLEARED'].includes(gate.launch_state), 'X03 the launch gate as read');
+        assert.match(String(gate.clearance_basis), /PERSONAL_REPLAY and REPLAY_AUDIO_DISTRIBUTION .*no evaluation claimed/u,
+          'X03 the true basis');
+        assert.ok(String(gate.clearance_basis).length <= 240, "X03 within 0104's 240 characters");
+        return;
+      }
       for (const dimension of ['clearance', 'safety_state', 'moderation_state', 'entitlement_state',
         'feature_state', 'launch_state']) {
         assert.equal(gate[dimension], 'NOT_EVALUATED', `X03 ${dimension} is unevaluated, never positive`);
@@ -209,8 +250,24 @@ async function verifyFailClosed(report, f, base) {
       const before = await rt.versionSnapshot(base.replay);
       await actAs(f.creator);
       const spec = rt.freshPackage(base.replay, base.version, 'SHARE_EXTERNALLY');
-      await rejected(() => rt.prepare(spec), ['55000'],
-        /REPLAY_DISTRIBUTION_ANALYTICAL_AUTHORITY_UNRESOLVED/u);
+      if (await dist01Applied()) {
+        // 0208 D-2: the analytical authority of the creator's own Session resolves, so the SAME preparation is refused
+        // only when the Session is not the creator's. Rewritten under a savepoint and put back.
+        await asRole('postgres');
+        await q('SAVEPOINT x01');
+        await q("SET LOCAL session_replication_role = 'replica'");
+        await q('UPDATE public.conversation_sessions SET user_id = $2 WHERE id = $1', [base.session, f.stranger]);
+        await q("SET LOCAL session_replication_role = 'origin'");
+        await actAs(f.creator);
+        await rejected(() => rt.prepare(spec), ['55000'],
+          /REPLAY_DISTRIBUTION_ANALYTICAL_AUTHORITY_UNRESOLVED/u);
+        await asRole('postgres');
+        await q('ROLLBACK TO SAVEPOINT x01');
+        await actAs(f.creator);
+      } else {
+        await rejected(() => rt.prepare(spec), ['55000'],
+          /REPLAY_DISTRIBUTION_ANALYTICAL_AUTHORITY_UNRESOLVED/u);
+      }
       await asRole('postgres');
       assert.equal(await count(D.PACKAGES, 'replay_id = $1', [base.replay]), 0,
         'X01 no distribution package survives the refusal');
@@ -348,6 +405,20 @@ async function verifyPreparation(report, f, base) {
       const [finalized] = await rt.finalize({ command: randomUUID(), replay: other, version: preview.version });
       assert.equal(finalized.outcome, 'REPLAY_VERSION_FINALIZED',
         'X09 a Replay carrying QANDEEL-authored Personal material finalizes perfectly well');
+      if (await dist01Applied()) {
+        // 0208 M-1 (D-1b): QANDEEL's reply in the creator's own Session is the creator's to distribute, with the
+        // creator the sole approver. The refusals for another person's unit, another Session and a role mismatch are
+        // verify-0208 T-DB-02b.
+        const [prepared] = await rt.prepare(rt.freshPackage(other, preview.version, 'DOWNLOAD'));
+        assert.equal(prepared.outcome, 'REPLAY_DISTRIBUTION_PACKAGE_PREPARED', 'X09 (0208 M-1) QANDEEL material prepares');
+        assert.equal(prepared.authority_requirement_state, 'RESOLVED_EXACT_HUMAN_REQUIREMENT');
+        assert.equal(Number(prepared.required_approver_count), 1, 'X09 the creator is the sole approver');
+        await asRole('postgres');
+        const [derived] = await rows('SELECT * FROM public.derive_replay_distribution_required_approvers_v1($1)', [preview.version]);
+        assert.deepEqual([derived.source_authority_resolution, derived.required_approvers],
+          ['RESOLVED_EXACT_HUMAN_REQUIREMENT', [f.creator]], 'X09 exactly the creator, nobody else');
+        return;
+      }
       await rejected(() => rt.prepare(rt.freshPackage(other, preview.version, 'DOWNLOAD')),
         ['55000'], /REPLAY_DISTRIBUTION_SOURCE_AUTHORITY_UNRESOLVED/u);
       await asRole('postgres');
@@ -671,9 +742,7 @@ async function verifyDistribution(report, f, base) {
   await report.section('both production seams are restored after the rolled-back distribution section',
     async () => {
       await asRole('postgres');
-      const [analytical, gate] = await seamsOf();
-      assert.ok(analytical.prosrc.includes('UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'));
-      assert.ok(gate.prosrc.includes('NOT_EVALUATED'));
+      await seamAnswers(await seamsOf());
     });
 }
 
@@ -969,9 +1038,7 @@ async function verifyPublicBridge(report, f, base) {
   await report.section('every production seam is restored after the rolled-back Public section',
     async () => {
       await asRole('postgres');
-      const [analytical, gate] = await seamsOf();
-      assert.ok(analytical.prosrc.includes('UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'));
-      assert.ok(gate.prosrc.includes('NOT_EVALUATED'));
+      await seamAnswers(await seamsOf());
       const [{ prosrc }] = await rows(
         'SELECT pr.prosrc FROM pg_proc pr WHERE pr.oid = $1::regprocedure',
         ['public.resolve_public_publication_prerequisites_v1(uuid, uuid)']);
@@ -995,9 +1062,8 @@ async function verifyPublicBridge(report, f, base) {
  */
 async function verifyConcurrency(report, f, base) {
   await asRole('postgres');
-  const analytical = await rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM,
-    { expect: ['UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'] });
-  const gate = await rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM, { expect: ['NOT_EVALUATED'] });
+  const analytical = await rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM, await rt.productionSeam('analytical'));
+  const gate = await rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM, await rt.productionSeam('prerequisite'));
 
   const withdrawal = rt.freshPackage(base.replay, base.version, 'SHARE_EXTERNALLY');
   const sourceRace = rt.freshPackage(base.replay, base.version, 'DOWNLOAD');

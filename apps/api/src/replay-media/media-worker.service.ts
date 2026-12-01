@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { createReadStream, readFileSync } from 'node:fs';
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { endianness, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TelemetryService } from '../observability/telemetry.service';
 import { assertPinnedFfmpeg, type FfmpegBinaries } from './replay-ffmpeg';
 import { assertReplayDatabaseRole, type ReplayDatabase } from './replay-database';
-import { newStoreMeter, type StoreMeter, type TransientAudioStore } from './transient-audio.store';
-import { ERASURE_CLAIM_LIMIT, SWEEP_LIMIT, eraseClaimed } from './transient-erasure';
+import type { DistributionRepository } from './distribution.repository';
+import { FingerprintError, fingerprintExportPart } from './export-audio-fingerprint';
+import { newStoreMeter, type PublicVideoStore, type StoreMeter, type TransientAudioStore } from './transient-audio.store';
+import { ERASURE_CLAIM_LIMIT, SWEEP_LIMIT, eraseClaimed, erasePublicClaimed } from './transient-erasure';
 import type { CompletionOutcome, TransientMediaRepository } from './transient-media.repository';
 import { executeMix } from './transient-mixer';
 import { planExportMix } from './transient-export-plan';
@@ -22,7 +24,13 @@ import { MixFailure, planMix } from './transient-mix-plan';
  *              PCM. A heartbeat every 20 s extends the lease and aborts the job (SIGKILL) the moment the database
  *              refuses it. The wall cap per job is 20 s + 0.03 × media seconds, at most 150 s.
  *   reaper     every 10 s: the Replay erasure ledger's due keys, DELETE then HEAD 404; then the sweep (EXPIRED, late
- *              marks, purge); TRANSIENT_ERASURE_LATE on every cycle while a violation is outstanding.
+ *              marks, purge); TRANSIENT_ERASURE_LATE on every cycle while a violation is outstanding. S8B-07 CP2-B
+ *              (0207): then the public video's sweep (expired uploads, PUBLISHED evidence, withdrawals, the fingerprints'
+ *              deadlines) and its ledger's due keys, the same DELETE then HEAD 404.
+ *   export     S8B-07 CP2-B (0207 B): an export part is fingerprinted from the file just encoded (its kept AAC units, the
+ *              AudioSpecificConfig, part 1's priming; no decode) and the fingerprint recorded under the lease BEFORE the
+ *              completion; a file that cannot be fingerprinted fails DECODE_FAILED, and the database never makes a part
+ *              READY without one.
  *   heartbeat  every 30 s, the pool's content-free heartbeat row.
  *
  * Fail-closed: a MixFailure fails the job's set with its bounded class and nothing is uploaded. A transport failure
@@ -84,6 +92,8 @@ export class MediaWorkerService {
     private readonly bin: FfmpegBinaries,
     private readonly options: MediaWorkerOptions,
     private readonly telemetry?: TelemetryService,
+    private readonly distribution?: DistributionRepository,
+    private readonly publicStore?: PublicVideoStore,
   ) {}
 
   /** V-28: the start-up checks. Throws (the entry point does not start) on any of them. */
@@ -186,6 +196,20 @@ export class MediaWorkerService {
       await this.store.putTransient(plan.storageKey, createReadStream(mixed.path), mixed.byteSize, meter, controller.signal);
       const stored = await this.store.headTransient(plan.storageKey, meter, controller.signal);
       if (stored !== mixed.byteSize) throw new MixFailure('LENGTH_MISMATCH');
+      if (plan.ownerKind === 'REPLAY_EXPORT') {
+        if (plan.exportPart === undefined || this.distribution === undefined) throw new MixFailure('DECODE_FAILED');
+        let fingerprint;
+        try {
+          fingerprint = fingerprintExportPart(await readFile(mixed.path), plan.exportPart);
+        } catch (error) {
+          if (error instanceof FingerprintError) throw new MixFailure('DECODE_FAILED');
+          throw error;
+        }
+        if (!(await this.distribution.recordFingerprint(jobId, leaseId, fingerprint))) {
+          this.signal('job', 'lease_lost');
+          return 'LEASE_LOST';
+        }
+      }
       const outcome = await this.repository.complete(jobId, leaseId, mixed.byteSize, mixed.durationMs, mixed.pcmDigest, facts());
       this.signal('job', outcome === 'READY' ? 'success' : outcome === 'FAILED' ? 'failed_closed' : outcome === 'EXPIRED' ? 'expired' : 'lease_lost');
       return outcome;
@@ -239,6 +263,25 @@ export class MediaWorkerService {
         for (let i = 0; i < erased.deferred; i += 1) this.signal('reap', 'deferred');
       } catch {
         this.signal('reap', 'transport_failure');
+      }
+      if (this.distribution !== undefined && this.publicStore !== undefined) {
+        try {
+          const swept = await this.distribution.sweep(SWEEP_LIMIT);
+          result.lateOutstanding += Number(swept.late_outstanding);
+          this.signal('sweep', 'success');
+        } catch {
+          this.signal('sweep', 'transport_failure');
+        }
+        try {
+          const claims = await this.distribution.claimErasures(ERASURE_CLAIM_LIMIT, 0);
+          const erased = await erasePublicClaimed(this.distribution, this.publicStore, claims);
+          result.erased += erased.erased;
+          result.deferred += erased.deferred;
+          for (let i = 0; i < erased.erased; i += 1) this.signal('reap', 'success');
+          for (let i = 0; i < erased.deferred; i += 1) this.signal('reap', 'deferred');
+        } catch {
+          this.signal('reap', 'transport_failure');
+        }
       }
       if (result.lateOutstanding > 0) this.late();
       return result;

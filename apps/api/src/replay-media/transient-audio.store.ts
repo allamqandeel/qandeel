@@ -23,6 +23,14 @@ import { exactLength, VOICE_OBJECT_MAX_BYTES } from '../voice-media/private-audi
 const SOURCE_KEY = /^voice-(?:note|call)\/[0-9a-f-]{36}$/u;
 const TRANSIENT_KEY = /^voice-transient\/[0-9a-f-]{36}$/u;
 export const isTransientKey = (key: string): boolean => TRANSIENT_KEY.test(key);
+/**
+ * S8B-07 CP2-B (0207, annex B): a published Replay video, written once by one upload attempt under a key only the server
+ * knows (no client addresses the bucket), read back only through the Public read's per-request check.
+ */
+const PUBLIC_KEY = /^replay-public\/[0-9a-f-]{36}$/u;
+export const isPublicVideoKey = (key: string): boolean => PUBLIC_KEY.test(key);
+/** PUBLIC_MEDIA_UPLOAD_MAX_BYTES (control A): 4 GiB, one PUT, no multipart; a pre-production review item. */
+export const PUBLIC_VIDEO_MAX_BYTES = 4 * 1024 * 1024 * 1024;
 export const isSourceKey = (key: string): boolean => SOURCE_KEY.test(key);
 
 /** A store operation counter, per job (P-5: store operations and bytes read are recorded, never content). */
@@ -46,6 +54,19 @@ export interface TransientAudioStore {
    * range, never buffered; null when it does not exist. The operation cap holds only while the store begins to answer.
    */
   openTransient(key: string, range: { readonly start: number; readonly end: number } | null, signal: AbortSignal): Promise<Readable | null>;
+}
+
+/**
+ * S8B-07 CP2-B — the public video's keys (`replay-public/`). Its own operation cap (`REPLAY_PUBLIC_STORE_MAX_CONCURRENT`,
+ * default 2), so a long upload never takes a slot the media worker's source reads and processing files need.
+ */
+export interface PublicVideoStore {
+  isConfigured(): boolean;
+  /** One streamed PUT of exactly `byteSize` bytes of `video/mp4` (≤ 4 GiB, no multipart). */
+  putPublicVideo(key: string, body: Readable, byteSize: number, signal: AbortSignal): Promise<void>;
+  headPublicVideo(key: string, signal: AbortSignal): Promise<number | null>;
+  removePublicVideo(key: string, signal: AbortSignal): Promise<void>;
+  openPublicVideo(key: string, range: { readonly start: number; readonly end: number } | null, signal: AbortSignal): Promise<Readable | null>;
 }
 
 /** A source larger than the caller's bound. Names no key. */
@@ -82,15 +103,24 @@ export function storeConcurrencyOf(env: NodeJS.ProcessEnv): number {
   return n;
 }
 
-export class S3TransientAudioStore implements TransientAudioStore {
+export function publicStoreConcurrencyOf(env: NodeJS.ProcessEnv): number {
+  const raw = env.REPLAY_PUBLIC_STORE_MAX_CONCURRENT;
+  const n = raw === undefined || raw === '' ? 2 : Number(raw);
+  if (!Number.isInteger(n) || n < 1 || n > 8) throw new Error('REPLAY_PUBLIC_STORE_MAX_CONCURRENT must be an integer in [1, 8]');
+  return n;
+}
+
+export class S3TransientAudioStore implements TransientAudioStore, PublicVideoStore {
   private readonly config: MediaStoreConfig | null;
   private readonly client: S3Client | null;
   private readonly gate: OperationGate;
+  private readonly publicGate: OperationGate;
 
   constructor(env: NodeJS.ProcessEnv = process.env) {
     this.config = mediaStoreConfigFrom(env);
     this.client = this.config === null ? null : mediaStoreClient(this.config);
     this.gate = new OperationGate(storeConcurrencyOf(env));
+    this.publicGate = new OperationGate(publicStoreConcurrencyOf(env));
   }
 
   isConfigured(): boolean {
@@ -190,6 +220,73 @@ export class S3TransientAudioStore implements TransientAudioStore {
     if (!TRANSIENT_KEY.test(key)) throw new Error('a processing-file key out of shape');
     const { client, bucket } = this.s3();
     return this.gate.run(async () => {
+      try {
+        const answer = await client.send(new GetObjectCommand({
+          Bucket: bucket, Key: key, ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}),
+        }), { abortSignal: signal });
+        return answer.Body instanceof Readable ? answer.Body : null;
+      } catch (error) {
+        if (isMissingMediaObject(error)) return null;
+        throw error;
+      }
+    });
+  }
+
+  putPublicVideo(key: string, body: Readable, byteSize: number, signal: AbortSignal): Promise<void> {
+    if (!PUBLIC_KEY.test(key)) throw new Error('a public video key out of shape');
+    if (!Number.isSafeInteger(byteSize) || byteSize <= 0 || byteSize > PUBLIC_VIDEO_MAX_BYTES) throw new Error('a public video out of bounds');
+    const { client, bucket } = this.s3();
+    return this.publicGate.run(async () => {
+      const counted = exactLength(byteSize);
+      const streamFailure = new Promise<never>((_resolve, reject) => counted.once('error', reject));
+      const onSourceError = (error: Error) => counted.destroy(error);
+      const onAbort = () => counted.destroy(new Error('public video upload aborted'));
+      body.once('error', onSourceError);
+      signal.addEventListener('abort', onAbort, { once: true });
+      try {
+        await Promise.race([
+          client.send(new PutObjectCommand({
+            Bucket: bucket, Key: key, Body: body.pipe(counted), ContentType: 'video/mp4', ContentLength: byteSize,
+          }), { abortSignal: signal }),
+          streamFailure,
+        ]);
+      } finally {
+        body.removeListener('error', onSourceError);
+        signal.removeEventListener('abort', onAbort);
+      }
+    });
+  }
+
+  headPublicVideo(key: string, signal: AbortSignal): Promise<number | null> {
+    if (!PUBLIC_KEY.test(key)) throw new Error('a public video key out of shape');
+    const { client, bucket } = this.s3();
+    return this.publicGate.run(async () => {
+      try {
+        const answer = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }), { abortSignal: signal });
+        return Number(answer.ContentLength ?? 0);
+      } catch (error) {
+        if (isMissingMediaObject(error)) return null;
+        throw error;
+      }
+    });
+  }
+
+  removePublicVideo(key: string, signal: AbortSignal): Promise<void> {
+    if (!PUBLIC_KEY.test(key)) throw new Error('a public video key out of shape');
+    const { client, bucket } = this.s3();
+    return this.publicGate.run(async () => {
+      try {
+        await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), { abortSignal: signal });
+      } catch (error) {
+        if (!isMissingMediaObject(error)) throw error;
+      }
+    });
+  }
+
+  openPublicVideo(key: string, range: { readonly start: number; readonly end: number } | null, signal: AbortSignal): Promise<Readable | null> {
+    if (!PUBLIC_KEY.test(key)) throw new Error('a public video key out of shape');
+    const { client, bucket } = this.s3();
+    return this.publicGate.run(async () => {
       try {
         const answer = await client.send(new GetObjectCommand({
           Bucket: bucket, Key: key, ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}),

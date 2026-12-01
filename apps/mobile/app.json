@@ -15,7 +15,8 @@
         "CFBundleLocalizations": [
           "ar",
           "en"
-        ]
+        ],
+        "NSPhotoLibraryAddUsageDescription": "Qandeel saves to Photos only the video you ask it to save."
       }
     },
     "android": {

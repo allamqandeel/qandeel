@@ -74,6 +74,22 @@ import {
 const rt = createReplayClosureRuntime(process.env.DATABASE_URL);
 const { q, rows, count, asRole, actAs, rejected } = rt;
 
+// RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (0208; record §23.23), declared. "Restored" reads each production seam
+// against the one support helper's text (`rt.productionSeam`), before and after 0208, and still refuses a probe. g2:
+// after 0208 (M-1) a source unit handed to another person is ALSO refused by the authority step behind the source gate,
+// so the source gate's load is proven with a source whose TEXT changed (owner unchanged), and the detached unit is
+// proven refused even with the source gate removed: equal or stronger.
+const dist01Applied = async () => (await rows(
+  "SELECT to_regprocedure('replay_private.resolve_thread_name_at_v1(uuid,uuid,uuid,integer)') IS NOT NULL AS a"))[0].a;
+const seamAnswers = async () => {
+  for (const [signature, kind] of [[DFN.ANALYTICAL_SEAM, 'analytical'], [DFN.PREREQUISITE_SEAM, 'prerequisite']]) {
+    const { prosrc } = await rt.functionPosture(signature);
+    const { expect, forbid } = await rt.productionSeam(kind);
+    for (const needle of expect) assert.ok(prosrc.includes(needle), `the production ${kind} seam answers ${needle}`);
+    for (const needle of forbid) assert.ok(!prosrc.includes(needle), `the production ${kind} seam never answers ${needle}`);
+  }
+};
+
 const OWN_TABLES = [C.DISTRIBUTION_EVENTS, C.COMMANDS];
 
 // ---------------------------------------------------------------- 1. catalog
@@ -246,11 +262,8 @@ async function verifyFailClosed(report, f, base) {
   await report.section('both production seams are restored after the rolled-back fail-closed section',
     async () => {
       await asRole('postgres');
-      const analytical = await rt.functionPosture(DFN.ANALYTICAL_SEAM);
-      const gate = await rt.functionPosture(DFN.PREREQUISITE_SEAM);
-      assert.ok(analytical.prosrc.includes('UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'));
-      assert.ok(gate.prosrc.includes('NOT_EVALUATED'));
-      assert.ok(!analytical.prosrc.includes('VERIFIER PROBE'));
+      await seamAnswers();
+      assert.ok(!(await rt.functionPosture(DFN.ANALYTICAL_SEAM)).prosrc.includes('VERIFIER PROBE'));
     });
 }
 
@@ -374,9 +387,7 @@ async function verifyEligibility(report, f, base) {
   await report.section('both production seams are restored after the rolled-back eligibility section',
     async () => {
       await asRole('postgres');
-      assert.ok((await rt.functionPosture(DFN.ANALYTICAL_SEAM)).prosrc
-        .includes('UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'));
-      assert.ok((await rt.functionPosture(DFN.PREREQUISITE_SEAM)).prosrc.includes('NOT_EVALUATED'));
+      await seamAnswers();
     });
 }
 
@@ -470,9 +481,7 @@ async function verifyPublicNonRegression(report, f, base) {
   await report.section('both production seams are restored after the rolled-back Public section',
     async () => {
       await asRole('postgres');
-      assert.ok((await rt.functionPosture(DFN.ANALYTICAL_SEAM)).prosrc
-        .includes('UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'));
-      assert.ok((await rt.functionPosture(DFN.PREREQUISITE_SEAM)).prosrc.includes('NOT_EVALUATED'));
+      await seamAnswers();
       assert.ok((await rt.functionPosture('public.resolve_public_publication_prerequisites_v1(uuid, uuid)'))
         .prosrc.includes('NOT_EVALUATED'));
     });
@@ -622,18 +631,15 @@ async function verifyReconciliation(report, f, base) {
   await report.section('both production seams are restored after the rolled-back reconciliation section',
     async () => {
       await asRole('postgres');
-      assert.ok((await rt.functionPosture(DFN.ANALYTICAL_SEAM)).prosrc
-        .includes('UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'));
-      assert.ok((await rt.functionPosture(DFN.PREREQUISITE_SEAM)).prosrc.includes('NOT_EVALUATED'));
+      await seamAnswers();
     });
 }
 
 // ------------------------------------------------------------ 6. concurrency
 async function verifyConcurrency(report, f, base) {
   await asRole('postgres');
-  const analytical = await rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM,
-    { expect: ['UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'] });
-  const gate = await rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM, { expect: ['NOT_EVALUATED'] });
+  const analytical = await rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM, await rt.productionSeam('analytical'));
+  const gate = await rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM, await rt.productionSeam('prerequisite'));
 
   let sourceRace = null;
   let withdrawalRace = null;
@@ -890,7 +896,9 @@ async function verifyForwardSafety(report, f, base) {
 
     await report.isolated('g2 the source gate is load-bearing, and the catalog refuses a detached one', async () => {
       const spec = await rt.authorizePackage(base, f.creator, 'DOWNLOAD');
-      await rt.detachSourceUnit(base.selectedUnits[0], f.stranger);
+      const dist01 = await dist01Applied();
+      if (dist01) await rt.changeSourceText(base.selectedUnits[0]);
+      else await rt.detachSourceUnit(base.selectedUnits[0], f.stranger);
       await asRole('postgres');
       assert.equal((await rt.eligibility(spec.package))[0].refusal_class, 'SOURCE_NOT_CURRENT');
       const weakened = derivation.definition.replace(
@@ -900,6 +908,15 @@ async function verifyForwardSafety(report, f, base) {
       await q(weakened);
       assert.equal((await rt.eligibility(spec.package))[0].eligibility_state, 'ELIGIBLE_FOR_FUTURE_DELIVERY',
         'g2 without the gate a stale authorization really does stay usable, so the gate is load-bearing');
+      if (dist01) {
+        // 0208 M-1: a unit that is another person's is refused by the authority step even with no source gate.
+        await rt.detachSourceUnit(base.selectedUnits[0], f.stranger);
+        await asRole('postgres');
+        const [behind] = await rt.eligibility(spec.package);
+        assert.deepEqual([behind.eligibility_state, behind.refusal_class],
+          ['NOT_ELIGIBLE_FOR_FUTURE_DELIVERY', 'AUTHORITY_UNRESOLVED'],
+          'g2 (0208) another person\'s unit is still refused behind the removed source gate');
+      }
       // AND THE CATALOG CONTRACT IS NOT VACUOUS EITHER.
       const detached = derivation.definition.replace(
         'FROM public.derive_replay_version_current_availability_v1(package.replay_id, package.replay_version_id) a;',

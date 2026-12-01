@@ -1,6 +1,7 @@
 {
   "ios": {
     "NSPhotoLibraryUsageDescription": "QANDEEL uses only the photo you choose, to share it in your introduction.",
-    "NSMicrophoneUsageDescription": "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings."
+    "NSMicrophoneUsageDescription": "Qandeel uses the microphone when recording voice messages and during calls. It isn't used to play recordings.",
+    "NSPhotoLibraryAddUsageDescription": "Qandeel saves to Photos only the video you ask it to save."
   }
 }

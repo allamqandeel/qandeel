@@ -587,8 +587,16 @@ final class ReplayVideoWriter {
     let fine = ended && clean && muxed && started && counts.0 > 0 && counts.1 == counts.0
     let partialBytes = Self.size(partial)
     var chunks = -1
+    var sanitized: ExportSanitizer.Report? = nil
     if fine {
       do { chunks = try Faststart.apply(src: partial, dst: ready) } catch { try? FileManager.default.removeItem(at: partial); try? FileManager.default.removeItem(at: ready) }
+      // CP2-B (P-3): the privacy sanitization, in place, before the file can be committed; a refusal keeps no file.
+      if chunks >= 0 {
+        do { sanitized = try ExportSanitizer.apply(ready) } catch let failure {
+          lock.lock(); self.error = "sanitize " + ((failure as? ExportSanitizer.Refused).map { $0.at.isEmpty ? $0.refusal : "\($0.refusal) \($0.at)" } ?? "IO"); lock.unlock()
+          try? FileManager.default.removeItem(at: ready); chunks = -1
+        }
+      }
     } else { try? FileManager.default.removeItem(at: partial) }
     lock.lock()
     let ok = fine && chunks >= 0 && FileManager.default.fileExists(atPath: ready.path) && stopped == nil
@@ -601,6 +609,9 @@ final class ReplayVideoWriter {
     result["partialBytes"] = partialBytes
     // Faststart's copy holds the `.partial` and the `.ready` at once; a rename (moov already first) holds one file.
     result["peakBytes"] = ok && chunks > 0 ? partialBytes + bytes : partialBytes
+    result["sanitizeMs"] = sanitized?.millis ?? 0
+    result["sanitizedBoxes"] = sanitized?.freedBoxes ?? 0
+    result["moovBytes"] = sanitized?.moovBytes ?? 0
     return result
   }
 
@@ -659,12 +670,24 @@ final class ReplayVideoWriter {
       try? FileManager.default.removeItem(at: ready)
       throw Refused(reason: "commit failed")
     }
+    // CP2-B (P-1): the marker says this file passed the sanitization in `finish` (written only after the move, synced).
+    let marker = ReplayExportFiles.markerOf(out)
+    do {
+      FileManager.default.createFile(atPath: marker.path, contents: nil)
+      let h = try FileHandle(forWritingTo: marker)
+      try h.write(contentsOf: Data(ExportSanitizer.contractId.utf8))
+      try h.synchronize()
+      try h.close()
+    } catch {
+      try? FileManager.default.removeItem(at: out); try? FileManager.default.removeItem(at: marker)
+      throw Refused(reason: "commit failed")
+    }
     return out
   }
 
   func discardFiles() {
     let fm = FileManager.default
-    for f in [partial, ready, out] { try? fm.removeItem(at: f) }
+    for f in [partial, ready, out, ReplayExportFiles.markerOf(out)] { try? fm.removeItem(at: f) }
     o.audio.forEach { try? fm.removeItem(at: $0.file) }
   }
 }

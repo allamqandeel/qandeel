@@ -292,6 +292,9 @@ jest.mock('expo-image-picker', () => ({
 // even load in Jest. Its pure enums (the recording constants) are the real ones; every native entry is an inert
 // stand-in. Nothing here records, plays or asks for a permission: the Voice Note rules are proven against their ports
 // (voice-note-capture / voice-note-playback), and the platform behaviour on real devices (contract §8.2 B1–B9).
+// S8B-07 CP2-B: expo-video's preview has no native player under Jest (the product mounts it in the Replay Player's sheet).
+jest.mock('expo-video', () => ({ useVideoPlayer: () => ({}), VideoView: () => null }), { virtual: true });
+
 jest.mock('expo-audio', () => {
   const constants = jest.requireActual('expo-audio/build/RecordingConstants');
   const denied = { granted: false, canAskAgain: true, status: 'undetermined', expires: 'never' };

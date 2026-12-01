@@ -1319,9 +1319,8 @@ async function racedPackage(f, base, experience) {
 
 async function verifyWithdrawalRace(report, f, base, seam, experiences) {
   await asRole('postgres');
-  const analytical = await rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM,
-    { expect: ['UNRESOLVED_ADDITIONAL_HUMAN_REQUIREMENT'] });
-  const gate = await rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM, { expect: ['NOT_EVALUATED'] });
+  const analytical = await rt.captureSeamDefinition(DFN.ANALYTICAL_SEAM, await rt.productionSeam('analytical'));
+  const gate = await rt.captureSeamDefinition(DFN.PREREQUISITE_SEAM, await rt.productionSeam('prerequisite'));
 
   // ALL THREE SEAMS ARE RESTORED WHATEVER HAPPENS, the fixture build included:
   // a failure there would otherwise leave a simulated CW2-08 clearance standing
@@ -1588,7 +1587,11 @@ await runVerifier('0121', async (stage) => {
   assert.doesNotMatch(publicSeam, /'CLEARED'/u, 'and answers CLEARED to nobody');
   const [{ prosrc: replaySeam }] = await rows(
     'SELECT pr.prosrc FROM pg_proc pr WHERE pr.oid = $1::regprocedure', [DFN.PREREQUISITE_SEAM]);
-  assert.match(replaySeam, /NOT_EVALUATED/u, 'and so is the Replay distribution seam');
+  // RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (0208), declared: the Replay distribution seam is production's again - before
+  // 0208 NOT_EVALUATED, after it 0208's gated body (REFUSED unless both real gates and the entitlement hold) - never a probe.
+  const { expect: seamExpect, forbid: seamForbid } = await rt.productionSeam('prerequisite');
+  for (const needle of seamExpect) assert.ok(replaySeam.includes(needle), `and so is the Replay distribution seam (${needle})`);
+  for (const needle of seamForbid) assert.ok(!replaySeam.includes(needle), `and the Replay distribution seam never answers ${needle}`);
 
   const [{ residue }] = await rows(
     `SELECT (SELECT count(*) FROM ${T.EXPERIENCES} WHERE id = ANY($2::uuid[]))

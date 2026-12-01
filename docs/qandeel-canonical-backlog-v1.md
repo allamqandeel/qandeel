@@ -316,6 +316,11 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-INTEL-07` | Semantic Understanding & Knowledge Formation Review: Topics Are Lost or Fragmented, and an Earlier Unanswered Turn Is Merged Into the Current Intent (H-3, O-2) — CRITICAL, Mandatory Release Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review (PROPOSED)` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-10` | Live-Call Spoken Reply Capacity: Vertex TTS Answers 429 Under Load and a Failed Reply Is Silent (F-01 Not Installed) (H-TTS) — Mandatory Release-Readiness Blocker | `UNASSIGNED` | `HIGH` | `OPEN — UNASSIGNED` |
 | `QAN-BL-MOB-06` | Replay Stage Residual Stalls: 0 – 2 Stage Stalls of 66.6 – 99.9 ms per Playthrough on HONOR During Audio Playback (H-6, Cause Not Established) | `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-REPLAY-PUB-01` | Publishing a Replay Video Has No Product Caller: I-06C's PUBLISH Path Is `auth.uid()`-Only and the In-App Audience Binding Is Not Implemented | `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-REPLAY-LIM-01` | Replay Video Distribution Resource Limits for Pre-Production Review: Fingerprint 6 h, Public Upload 4 GiB in One PUT, `moov` 16 MiB | `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CI-06` | iOS Simulator Replay Gate and Native Export Tests: a Slow Accessibility Snapshot, an Undelivered First Tap and the Video Writer's STALL Under `xcodebuild` | `CI-IOS-01 — Maestro / XCTest Driver Startup Reliability` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-REPLAY-S9-01` | Stage 9 Must Complete Public Publishing and CW2-08 for Every Source, Integrate Replay Without Rebuilding It, and Close Only With No Replay Regression | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-REPLAY-ERASE-01` | Transient Media Erasure Ledger Stamps `erasure_late_at` on an On-Time Erasure (the Sweep Runs Before the Claim) | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `LOW` | `DEFERRED — OWNED` |
 
 ---
 
@@ -940,6 +945,18 @@ merge).** The Product Owner approved CP1 on its exact head `906813121683960fda4b
   complete. The repository's own coverage truth (the coverage census in CI, `server_read_account_erasure_coverage_v1`) is
   not by itself an executable deployment block, and nothing claims it is.
 - Account deletion in QANDEEL as a whole is **not** closed. The required future property above is unchanged.
+
+
+*Cross-reference (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO RESOLUTIONS Q-1 THROUGH Q-5"; record §23.21; not a disposition):* a Replay PUBLISH preparation creates Public-side rows through the shared Public path: the Public
+Identity, the Experience and its commands. These put the account in the `PUBLIC` residue class, which this item holds.
+The Replay-scoped erasure (`QAN-BL-ACCT-03`, E-1) does not cover them. The resulting decision is with the Product Owner
+(record §23.21, N-3). Stage 9's obligation A-5 (`QAN-BL-REPLAY-S9-01`) covers project-wide erasure. Owner and status are
+unchanged.
+
+
+*Cross-reference (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO RESOLUTIONS N-1 THROUGH N-5"; record §23.22; not a disposition):* N-3-B moves the Public rows the Replay bridge itself created into Replay's erasure
+(`QAN-BL-ACCT-03`, `REPLAY-DIST-01` §10). Independent Public data, and a Public Identity used by anything other than
+the bridge, stay with this item and its owner. Nothing else changes.
 
 ### `QAN-BL-LANTERN-01` — Lantern Gateway Identity Moment v1 — Creative / Motion / Interaction Realization
 
@@ -3017,6 +3034,67 @@ here authorizes implementation, a distribution path or a gate (BG-07).
   `-0169` prove, without deleting a right another human holds.
 - **Status:** `DEFERRED — OWNED`
 
+Progress note (2026-11-30, S8B-07 CP2-B, Draft PR #420; not a disposition, and not a closure): CP2-B opens a Replay
+distribution path. As this item's reopen condition requires, it delivers the erasure of its own footprint in the same
+change.
+- **The relations covered:** `0207` registers every relation it adds in `residue_class_coverage`. These are the export's
+  audio fingerprints, the delivery evidence, the public uploads and their attempts, the public media, its erasure ledger,
+  and the storage objects themselves.
+- **At account erasure:** public access is withdrawn at once; the rows and objects are erased; every key the account held
+  is due now and is proven gone by `DELETE → HEAD 404`.
+- **Proof:** on real PostgreSQL, by `verify-migration-0207` A1 (run `46355771970`).
+
+The item stays `DEFERRED — OWNED` by Stage 9. CP2-B covers neither `REPLAY_OUTSIDE_PERSONAL` nor the other humans' rights:
+another approver's account erasure, `ON DELETE RESTRICT` on approvers, and `0104`'s tables.
+
+*Progress note (S8B-07 CP2-B, 2026-11-30; record §23.20; not a disposition):* D-1 makes the creator the only approver of
+their own Personal Replay. Once save or share is open, the creator's own I-06C rows place them in the uncovered
+`REPLAY_OUTSIDE_PERSONAL` class (`0169:1318-1319`), and their account erasure is `BLOCKED`. `0207` §11 covers only
+CP2-B's new relations.
+
+The `REPLAY-DIST-01` contract puts this to the Product Owner as Q-4:
+- E-1: cover the creator's own distribution rows in `0208`;
+- E-2: keep this item deferred.
+
+Nothing is chosen. The status is unchanged.
+
+
+*Decision (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO RESOLUTIONS Q-1 THROUGH Q-5"; record §23.21; not a disposition):* Q-4 = **E-1, Replay-scoped**. CP2-B will cover every Replay-distribution row of the account:
+- packages and commands;
+- approvers, approvals and authorizations;
+- delivery evidence, working copies and fingerprints;
+- uploads in progress or stopped;
+- public media objects, keys and serving rights.
+
+Published videos are withdrawn by the approved path, nothing orphaned remains, and no other person's data is touched.
+Files already saved on the phone or shared outside the app are not touched.
+
+**Not covered, and declared:** the Public-side rows that a Replay PUBLISH preparation creates — the Public Identity, the
+Experience, and the draft / review-ready / prepare commands — fall in the `PUBLIC` residue class (`0169:1306-1317`),
+which `QAN-BL-ACCT-01` holds. This is put to the Product Owner (record §23.21, N-3).
+
+The item narrows to non-personal Replay sources once the implementation merges. Project-wide erasure stays with Stage 9
+(`QAN-BL-REPLAY-S9-01` A-5). The status is unchanged.
+
+
+*Decision (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO RESOLUTIONS N-1 THROUGH N-5"; record §23.22; not a disposition):* N-3-B widens the Replay-scoped coverage to the Public rows the Replay bridge itself created:
+- the Experience;
+- its draft, review-ready and prepare commands;
+- its publication, if any;
+- a Public Identity created by the bridge and used by nothing else.
+
+An identity used by independent Public activity is kept and stays with `QAN-BL-ACCT-01`. Using Replay never leaves a
+lasting `BLOCKED` (`REPLAY-DIST-01` §10). The earlier "Not covered" paragraph (N-3) is superseded by this, from the
+merge. The status and owner are unchanged.
+
+*Progress note (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL IMPLEMENTATION AUTHORIZATION — REPLAY-DIST-01";
+record §23.23; local commits only, not merged; not a disposition):* M-4 is implemented in `0208`
+(`account_erasure_private.erase_replay_distribution_v1`, the five distribution guards narrowed in place, nine census
+probes) and proven against real PostgreSQL 17 (`verify-migration-0208` T-DB-10a – T-DB-11). What remains in this item
+after the merge: non-Personal Replay sources, and a publication that really took place (Stage 9, `PUB-GATE`; until
+then no Replay video can be `PUBLISHED`). Project-wide erasure stays `QAN-BL-REPLAY-S9-01` A-5. The status and owner
+are unchanged.
+
 ### `QAN-BL-PROD-09` — No World Opens in Production Without an Automated Account-Deletion Coverage Check
 
 Admitted under BG-06 / BG-08 by ACCT-DEL-01 at its closing change (2026-10-17; PR #345, not merged; effective from its
@@ -3960,6 +4038,24 @@ Nothing here authorizes implementation (BG-07).
 Admitted by `S8B-07` R-5 (the post-merge governance reconciliation, 2026-11-09) under BG-06's fourth route, the
 Product Owner's explicit designation (D-AUTH-01, 2026-11-09). Nothing here authorizes implementation (BG-07).
 
+*Progress note (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO PRODUCT DECISIONS" D-1 / D-2; record §23.20;
+not a disposition):* For the creator's own `MY_WORLD` Replay, the Product Owner decided that the creator alone approves
+QANDEEL's words and the visual analysis. This is an explicit A-3 exception for Replay videos, with no other approval.
+
+The `REPLAY-DIST-01` contract, for review, would therefore:
+- answer the analytical seam with `RESOLVED_EXACT_HUMAN_REQUIREMENT` and the creator, for that scope only;
+- narrow this item to every non-personal source.
+
+That re-scoping takes effect only when the Product Owner approves the contract and the change that carries it merges.
+Until then the status and severity are unchanged, and the CW2-08 seam stays a separate gate (property 5).
+
+
+*Decision (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO RESOLUTIONS Q-1 THROUGH Q-5"; record §23.21; not a disposition):* the D-1 / D-2 re-scoping in the progress note above is approved as part of `REPLAY-DIST-01` (candidate,
+§3, §8). For the creator's own `MY_WORLD` Replay, the analytical seam answers `RESOLVED_EXACT_HUMAN_REQUIREMENT` with
+the creator. The item is narrowed to every non-personal source when the CP2-B change that implements it merges. Until
+then the status is unchanged. The CW2-08 seam stays a separate gate. The CP2-A / CP2-B / HONOR seam substitutions still
+prove nothing about production (property 6).
+
 ### `QAN-BL-PROD-12` — Hosted Replay Pool Isolation & Monitoring Proofs
 
 - **Title / Finding:** the Replay Media Compute Pool's separation from the Live Voice Compute Pool, and its monitoring, are
@@ -4119,6 +4215,64 @@ the disposition of #410, and at its CP3 the alignment of Lane B with §19's plac
 source-window digest pin MEDIUM; one request per opening LOW; a late certified answer re-placing a drawn disclosure LOW); the
 HONOR device proof and iOS are not tested. The item stays `OPEN — UNASSIGNED`.
 
+Progress note (2026-11-30, S8B-07 CP2-A.2 merged and CP2-B on Draft PR #420; not a disposition): CP2-A.2 merged through
+PR #419 as `06c6398b`. Its exported video is drawn by the same COSMOS renderer as the in-app Replay. CP2-B's P-9 closes
+this item only when all four conditions hold on HONOR ([S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md)
+§23.9), and they do not:
+- **V-a** (the in-app render = the export render) is reusable from CP-β.2 (0 px, 14 / 14). CP2-B changes no renderer
+  file.
+- **V-b** (the delivered, sanitized Gallery file against the in-app Replay at 7 instants, SSIM(Y) ≥ 0.95) is **NOT
+  TESTED**.
+- **V-c** (the delivered file's sync, 15 / 15 within ±1 ms) is **NOT TESTED**.
+- **V-d** (`sha256(mdat)` before = after, timing tables identical) passes on a real HONOR export with the reference
+  rewrite (record §23.11), and on the shared fixture on the server, Android and iOS. The Kotlin sanitizer's own rewrite
+  on the phone, on a Gallery copy, is **NOT TESTED**.
+
+No HONOR was attached during CP2-B. iPhone hardware stays under the pre-production hardware requirement. The item stays
+`OPEN — UNASSIGNED`.
+
+
+*Progress (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO RESOLUTIONS Q-1 THROUGH Q-5"; record §23.21; not a disposition):* VIS-02 on HONOR (record §23.19):
+- V-a by diff;
+- V-b 7 / 7 distinct frames;
+- V-c 15 / 15 within ±1 ms;
+- **V-d on the phone NOT TESTED.**
+
+The corrective plan (record §23.21) closes V-d by direct evidence. The proof build keeps the Video Writer's raw output
+beside the sanitized Gallery file; both are pulled through `run-as`, and `sha256(mdat)` and the timing tables are
+compared on the host. If that is not possible, the Product Owner decides explicitly. Until then V-d is not PASS. The
+status is unchanged.
+
+*Progress (S8B-07 CP2-B, 2026-11-30; the PO's "FINAL IMPLEMENTATION AUTHORIZATION — REPLAY-DIST-01"; record §23.23; local commits only; not a disposition):* VIS-02 on HONOR, world v3 (7 moments, both voices):
+- V-b: 7 / 7 distinct instants, min SSIM(Y) 0.99097; the video after the post-call rename is identical (SSIM 1.000000).
+- V-c: USER 15 / 15 and QANDEEL 15 / 15, spreads 0.02 / 0.00 ms.
+- Arabic names in the video: PARTIAL. «أحمد» is drawn and legible. The manager's Thread, and its alias from TC 6, is never drawn in the sampled frames.
+- **V-d is impossible on the phone.** The sanitizer rewrites the one ready file in place after faststart, so no raw copy exists, and the release proof build is not debuggable. V-d stays not PASS, for the Product Owner's explicit decision.
+
+The status is unchanged.
+
+*Progress (S8B-07 CP2-B, 2026-12-01; the PO's "FINAL CORRECTION AND TARGETED VALIDATION"; record §23.24; local commits only; not a disposition):* VIS-02 on HONOR, world v4:
+- V-b: 35 / 35 instants every 2 s, min SSIM(Y) 0.98516.
+- V-c: USER 15 / 15 and QANDEEL 15 / 15, for the whole Replay and for a contiguous part (TC 1 – 5).
+- V-d: PASS. A proof build logged read-only digests immediately before and after `ExportSanitizer.apply`. `sha256(mdat)`, every timing and sample table and both decoder configurations are unchanged, and AFTER equals the delivered file.
+- The Arabic names in the video: PASS. «المدير», then the alias «مديري في الشغل» from TC 6 (never before), «أحمد» and «الشغل» are drawn, joined, right to left and legible, the same as in the player.
+
+Closing the item is the Product Owner's decision. The status and owner are unchanged.
+
+*Progress (S8B-07 CP2-B, 2026-12-01; the PO's "PO ACCEPTANCE AND PUSH AUTHORIZATION"; record §23.25; not a disposition):*
+- **Accepted by the Product Owner** as Android engineering evidence on HONOR ALI-NX1:
+  - V-b 35 / 35;
+  - V-c for both original voices, the whole call and a contiguous part;
+  - V-d by the direct on-phone proof;
+  - the Arabic historical names in the video.
+- **Not proven, so not closed:**
+  - iOS and the physical iPhone;
+  - audio outputs other than that phone's speaker (Bluetooth, wired, a route change), and other devices;
+  - RB-3 – RB-5, RS-7 and the end-of-Replay policy named in the notes above;
+  - a real call (`QANDEEL-REAL-EXPERIENCE-01`).
+
+The item stays `OPEN — UNASSIGNED`, with its owner and severity unchanged.
+
 ### `QAN-BL-NAV-04` — No Full Personal Detail Surface Beyond the PEEK (PERSONAL-DETAIL-01)
 
 - **Title / Finding:** the Personal Detail Sheet is PEEK-only (G-7, V1). There is no full Personal detail surface for a
@@ -4176,6 +4330,11 @@ document: the contract's §12 / G-7). Nothing here authorizes implementation (BG
 
 Admitted by `COSMOS-INT-01` at its closure (2026-11-21) under BG-08 (qualifying residue of the closing task, which must
 not survive only in a report). Nothing here authorizes implementation (BG-07).
+
+*Progress note (S8B-07 CP2-B, 2026-11-30; the Product Owner's R2 approval):* on CP2-B's head `e792f1e2` the World gate's
+iPhone 17 en and ar cells failed at Maestro's launch (exit 124 at 150 s), and the same happens on `main` `06c6398b`. The
+Product Owner accepted both as exceptions, not PASS. This is this item's residue, so no new item is admitted for it. The
+status is unchanged.
 
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
@@ -4264,6 +4423,22 @@ first documentation update after it, as the Product Owner directed. Nothing here
 
 Admitted at the Product Owner's explicit direction (2026-11-27). Nothing here authorizes implementation (BG-07).
 
+
+*Scope addition (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO RESOLUTIONS Q-1 THROUGH Q-5"; record §23.21; not a disposition):* the Product Owner adds **smart topic naming** explicitly to `INTEL-SEMANTIC-REVIEW-01`. This is
+QANDEEL's ability to choose an intelligent title that expresses what a topic is about, instead of cutting the person's
+own words.
+- The INTEL-LIVE-01 h3 runs are the evidence: in a scripted Arabic scenario, 3 of 15 valid new-focus grounding anchors
+  read as topic names (record §23.20).
+- The Replay's historical-name mechanism (`REPLAY-DIST-01` §7.5) is designed so that a future naming source needs no
+  rebuild of Replay.
+- N4 is not implemented in CP2-B.
+
+The classification (CRITICAL, a mandatory production release blocker), the owner and the status are unchanged.
+
+
+*Note (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO RESOLUTIONS N-1 THROUGH N-5"; record §23.22; not a disposition):* `QANDEEL-REAL-EXPERIENCE-01` (Project Map) may feed this item's review, but only after the Product Owner
+approves using that call's content for it. The scope, classification, owner and status are unchanged.
+
 ### `QAN-BL-VOICE-10` — Live-Call Spoken Reply Capacity: Vertex TTS Answers 429 Under Load and a Failed Reply Is Silent (F-01 Not Installed) (H-TTS) — Mandatory Release-Readiness Blocker
 
 - **Title / Finding:** in the HONOR session, 12 of 34 call synthesis requests failed. Three are confirmed HTTP 429; seven
@@ -4347,6 +4522,338 @@ Admitted by `S8B-07` CP2-A.1 (2026-11-28, Draft PR #418) under BG-06 / BG-08, at
 disposition. Nothing here authorizes implementation (BG-07). Recorded in the local documentation commit `1f746e55`,
 outside the tested head, and carried onto `main` by the documentation-only reconciliation after PR #418 merged as
 `3a6384b7` (2026-11-28).
+
+### `QAN-BL-REPLAY-PUB-01` — Publishing a Replay Video Has No Product Caller: I-06C's PUBLISH Path Is `auth.uid()`-Only and the In-App Audience Binding Is Not Implemented
+
+- **Title / Finding:** S8B-07 CP2-B delivers the server's whole PUBLISH path for the finished Replay video. It covers the
+  checked upload, the attachment to a prepared PUBLISH package, the serving rule and withdrawal. It proves them end to
+  end on real PostgreSQL with a second user's view, in `verify-migration-0207` P1 (D-07). The step that makes a package
+  PUBLISH — I-06C's preparation, approvals and commit — is reachable only as `auth.uid()`, and no application role owns
+  it. Nothing in the app binds an audience to a Replay video. So no product caller can publish, and an upload's success
+  alone publishes nothing.
+- **Source:** the [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.8; the CP2-B contract
+  v0.2 FINAL, annex §16 control B ("`QAN-BL-REPLAY-PUB-01` … a pre-production requirement with an owner and a close
+  condition") and control E.
+- **Why not current work:** control E forbids a Public World redesign in CP2-B. It asks that an unimplemented in-app
+  audience binding be recorded as a pre-production requirement. Production stays fail-closed: `REPLAY_AUDIO_DISTRIBUTION`
+  is DISABLED and I-06C refuses (`QAN-BL-PRIV-06`).
+- **Owner task:** `S8B-07 — Original Audio Replay, Media Rendering & Distribution`, as the Product Owner's control B
+  directs (an owner and a close condition).
+- **Severity:** `HIGH` — without it, PUBLISH cannot be offered to a person. No user can reach it today: the gate is closed.
+- **Reopen condition:** before any production release that offers PUBLISH; any task that adds a Public World audience or
+  an I-06C caller; the closure of `QAN-BL-PRIV-06`.
+- **Close condition / required future properties:**
+  - an application-owned caller of I-06C's PUBLISH preparation, approvals and commit, bound to an audience the person
+    chose in the app;
+  - every approver's right preserved;
+  - the serving rule unchanged: the resolver's row, the standing publication and `ATTACHED`, rechecked on every range;
+  - immediate withdrawal;
+  - proven on real PostgreSQL and on a device, with a second user's view.
+- **Anti-duplication:** checked against all 117 earlier IDs and every tombstone. `QAN-BL-PRIV-06` is the subject-authority
+  producer, and `QAN-BL-NAV-03` the Shared / Public Replay surface for reading a Replay. `QAN-BL-ACCT-03` is erasure. No
+  item held the PUBLISH caller or the audience binding.
+- **Status:** `DEFERRED — OWNED`
+
+Admitted by `S8B-07` CP2-B (2026-11-30, Draft PR #420; effective from its merge) under BG-06 / BG-08, at the Product
+Owner's control B and E. Nothing here authorizes implementation (BG-07).
+
+*Widened, with progress (S8B-07 CP2-B, 2026-11-30; the Product Owner's R2 approval and "G-1 FINAL AUTHORIZATION"; record
+§23.13).* The item now holds two gaps, each with its own deadline:
+- **G-1 — the creator's own path to a finished video. Deadline: before CP2-B closes.** Implemented on Draft PR #420, not
+  merged:
+  - `0207` §10b: four public `SECURITY INVOKER` wrappers calling `replay_private` `SECURITY DEFINER`s over I-06C's
+    frozen primitives (the S7-01 pattern), the identity from `auth.uid()` alone, under I-05A's existing audience rules;
+  - the API's four routes on the user's JWT;
+  - «إنشاء فيديو» in the Replay Player's bar, offered only on the server's hint; its PUBLISH needs the explicit
+    confirmation, and «إلغاء النشر» uses G-1's own route.
+
+  G-1 is proven on real PostgreSQL locally (`verify-migration-0207` G0, G1) and in the API and app tests. Linux CI and the
+  HONOR session are still to come.
+
+  *Finding for the Product Owner (HONOR preparation, 2026-11-30; record §23.14).* I-06C's frozen source-half derivation
+  (`derive_replay_distribution_required_approvers_v1`, `0105`) refuses any selected item whose source is not the
+  user's own (`REPLAY_DISTRIBUTION_SOURCE_AUTHORITY_UNRESOLVED`). A Replay that includes anything QANDEEL said
+  therefore cannot be distributed, and «إنشاء فيديو» is offered only for a Replay of the user's own messages. G-1 now
+  hides the button in that case instead of offering a press the server would refuse. Whether QANDEEL's own material may
+  ever be distributed is a product decision (I-06C's rule is frozen). It is kept inside this item, as part of G-1's
+  scope, until the PO decides whether it becomes its own item or stays out of scope; it is not lost in a report.
+- **G-2 — the Public World's viewing surface for a published Replay video, and the in-app audience binding. Deadline:
+  before S8B-07 closes, and in any case before any production release that offers PUBLISH.** Not started. It needs a
+  small contract of its own, and no Public World redesign. `QAN-BL-NAV-03` stays its own item and is not duplicated.
+
+The status stays `DEFERRED — OWNED` by S8B-07 while G-2 is open. The title states the finding at admission.
+
+*Progress note (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO PRODUCT DECISIONS"; record §23.20; not a
+disposition):* D-1b keeps PUBLISH among the three destinations, and D-3 says it follows the usual Public rules. The usual
+rule today is that no Public publication is possible in production:
+- `publish_public_experience_v1` requires the Public CW2-08 seam `resolve_public_publication_prerequisites_v1`, which
+  answers `NOT_EVALUATED`;
+- there is no Public publish operator gate;
+- there is no moderation runtime.
+
+The `REPLAY-DIST-01` contract and plan (outside the repository) put this to the Product Owner as Q-3, with three
+options: P-1 stays closed like every Public publication; P-2 opens Public publication generally; P-3 gives a
+Replay-only clearance. Nothing is chosen or implemented. The status is unchanged.
+
+
+*Decision (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO RESOLUTIONS Q-1 THROUGH Q-5"; record §23.21; not a disposition):* Q-3 = **complete Replay-side readiness now; production integration in Stage 9**.
+
+CP2-B readies, on the Replay side:
+- the upload, attachment, PUBLISH package and serving;
+- the viewing and access rights (G-2, within its approved scope);
+- withdrawal and cleanup;
+- the same file as the other destinations.
+
+It does this through the one shared Public path:
+- no Replay exception;
+- no Replay-only publishing system;
+- no production publishing opened.
+
+Proving PUBLISHED and what follows it without replacing a function body needs the Public CW2-08 seam to answer `CLEARED`.
+The exact part of the Public system that would allow it (`PUB-GATE`) goes to the Product Owner for review before any
+implementation (record §23.21, N-1). How a second account reaches a published Replay is part of G-2's contract and is put
+to the Product Owner (N-2).
+
+G-1 and G-2 stay open, and this item is not closed before both meet their approved scope. Stage 9's obligations are in
+`QAN-BL-REPLAY-S9-01`.
+
+*Progress note (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL IMPLEMENTATION AUTHORIZATION — REPLAY-DIST-01";
+record §23.23; local commits only, not merged; not a disposition):* the Replay side of publishing is implemented and
+proven as far as the closed shared Public gate (N-1-B, AC-R3a): one export for save, share and publish, the upload
+verified and attached, the publish refused at the gate with nothing of it surviving the rollback, and cleanup with no
+orphan (`verify-migration-0208` T-DB-06). The hint v2 says the truth (`PUBLIC_PUBLICATION_NOT_OPEN`) and the sheet
+offers no press. `PUBLISHED`, viewing from another account through the chosen idea cluster (`PUB-SEL-01`, C-1) and
+withdrawal after a real publication are AC-R3b, Stage 9, NOT TESTED. G-2 and this item stay open. The status is
+unchanged.
+
+
+*Decision (S8B-07 CP2-B, 2026-11-30; the Product Owner's "FINAL PO RESOLUTIONS N-1 THROUGH N-5"; record §23.22; not a disposition):*
+- **N-1-B:** no `PUB-GATE` in CP2-B. CP2-B proves Replay's real path as far as the closed Public gate, with no bypass and
+  no function body replaced: authorization, the package, file integrity, the upload and attachment, reaching the gate,
+  the correct refusal there, and complete rollback and cleanup.
+- **Moved to Stage 9** (`QAN-BL-REPLAY-S9-01` A-1, A-4, A-11): `PUB-GATE`, `PUBLISHED`, viewing from another account,
+  withdrawal after a real publication, and the Safety / moderation / entitlement / launch integration.
+- **N-2-C** (`PUB-SEL-01`): the publisher chooses the idea cluster, and others discover and watch the video there. There
+  are no profile pages and no public list of a person's publications. N-2-A's "publisher's list" is rejected.
+- **G-2 is re-scoped.**
+  - Its Replay-side part (serving rule, range re-checks, withdrawal, audience binding) is CP2-B's, proven as far as the
+    closed gate.
+  - Its Public-side part (cluster, discovery, viewing from another account) is Stage 9's.
+- The close condition above, "with a second user's view", therefore cannot be met before Stage 9.
+
+The owner and status are unchanged. Whether the Public-side remainder is re-owned to Stage 9 is a BG-08 disposition for
+S8B-07's closing change, not made here.
+
+### `QAN-BL-REPLAY-LIM-01` — Replay Video Distribution Resource Limits for Pre-Production Review: Fingerprint 6 h, Public Upload 4 GiB in One PUT, `moov` 16 MiB
+
+- **Title / Finding:** CP2-B bounds the video's delivery with three named limits. None is a limit on a Replay's length.
+  - **`EXPORT_FINGERPRINT_MAX_AGE` = 6 h.** If the phone's render takes longer, that export cannot be published. Save and
+    share stay available, and publishing needs a new export.
+  - **`PUBLIC_MEDIA_UPLOAD_MAX_BYTES` = 4 GiB,** in one PUT with no multipart. A larger file is refused with
+    `FILE_TOO_LARGE`.
+  - **`MOOV_MAX_BYTES` = 16 MiB.** The sanitizer and the server refuse a larger `moov` with `MOOV_TOO_LARGE`.
+  
+  A delivery refused at a limit never deletes or damages the original.
+- **Source:** the [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.2; the CP2-B contract
+  v0.2 FINAL §6, §7 and annex §16 control A ("recorded in the Backlog as limits for review before production").
+- **Why not current work:** control A fixes the values for CP2-B and asks only that they be recorded for review. The PO
+  ruled out multipart upload and a new architecture.
+- **Owner task:** `S8B-07 — Original Audio Replay, Media Rendering & Distribution`.
+- **Severity:** `MEDIUM` — a long or large Replay can be saved and shared but perhaps not published; nothing is lost.
+- **Reopen condition:** before production release of PUBLISH; a measured Replay export near any limit; any change to
+  the upload path.
+- **Required future properties:** each limit reviewed against measured exports. The original is never deleted or damaged
+  by a refusal. The fingerprint's deadlines only ever move earlier. Live Voice priority and the public-key operation
+  ceiling are unchanged.
+- **Anti-duplication:** checked against all 118 earlier IDs and every tombstone. `QAN-BL-PROD-12` is pool isolation and
+  monitoring, and `QAN-BL-VOICE-10` TTS capacity. No item held these limits.
+- **Status:** `DEFERRED — OWNED`
+
+Admitted by `S8B-07` CP2-B (2026-11-30, Draft PR #420; effective from its merge) under BG-06 / BG-08, at the Product
+Owner's control A. Nothing here authorizes implementation (BG-07).
+
+### `QAN-BL-CI-06` — iOS Simulator Replay Gate and Native Export Tests: a Slow Accessibility Snapshot, an Undelivered First Tap and the Video Writer's STALL Under `xcodebuild`
+
+- **Title / Finding:** three separate iOS simulator cases on S8B-07 CP2-B's executable head `e792f1e2`, none of them
+  held by an earlier item:
+  1. **The Replay gate's accessibility snapshot.** XCTest reads the accessibility tree on the main thread, and on the
+     Replay's busy stage that read is slow enough to delay the C-SEEK-PLAYING samples.
+  2. **An undelivered first tap.** On the iPhone SE the Replay journey's first tap was not delivered or not applied, so
+     only message 4 was selected and the fixture refused the save. The gate was red on that cell.
+  3. **The video writer's STALL under `xcodebuild`.** `ReplayVideoWriterTests` stalled on the iOS simulator on attempt
+     1 and passed on attempt 2.
+- **Source:** the [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.10 and §23.13; the
+  CP2-B acceptance review §7 (outside the repository:
+  `QANDEEL_REPORTS/S8B-07/CP2-B/S8B-07_CP2-B_ACCEPTANCE_REVIEW_AR.md`). The Product Owner approved the item, its owner and
+  its three separate cases (2026-11-30, R2), and accepted the Replay SE result and the native attempt-2 pass as
+  exceptions on `e792f1e2`. They are not PASS.
+- **Why not current work:** they are simulator and harness reliability, not CP2-B's product behaviour, and the Product
+  Owner ruled out full CI cycles inside CP2-B.
+- **Owner task:** `CI-IOS-01 — Maestro / XCTest Driver Startup Reliability`, the nearest owned task for iOS simulator reliability, as the Product Owner approved.
+- **Severity:** `MEDIUM` — BG-10 requires real iOS interaction at every code checkpoint. While these recur, a later
+  Replay checkpoint cannot reach a green iOS gate without another exception.
+- **Reopen condition:** any later checkpoint on which the iOS Replay gate or the export module's native tests run, or a
+  release gate that requires them green.
+- **Required future properties:**
+  - no case becomes PASS without real proof;
+  - no timeout is raised, no wait added and no retry hidden to reach green;
+  - the diagnostic instruments already kept (the gate's own timing and the writer's stall evidence) are used first;
+  - each of the three cases is diagnosed and closed on its own.
+- **Anti-duplication:** checked against all 119 earlier IDs and every tombstone. `QAN-BL-CI-01` is the Maestro / XCTest
+  driver's startup, and `QAN-BL-CI-04` the World gate's Maestro hangs; neither holds a Replay gate or native-test case.
+  `QAN-BL-MOB-06` is stage stalls on HONOR, not the simulator.
+- **Status:** `DEFERRED — OWNED`
+
+Admitted by `S8B-07` CP2-B (2026-11-30, Draft PR #420; effective from its merge) under BG-06 / BG-08, at the Product
+Owner's R2 approval. Nothing here authorizes implementation (BG-07).
+
+*Progress note (S8B-07 CP2-B, 2026-11-30; "CONSOLIDATED PO DECISIONS"; not a disposition):* case 3 was diagnosed once,
+on a throwaway branch (run `46442875848`; the branch deleted, its patch and logs kept outside the repository), and the
+Product Owner accepted the diagnosis with no more probes. Measured, not explained:
+- on the iOS simulator, opening the audio input's platform format took 5239.9 ms against 35.2 ms on the macOS host;
+- a writer STALLed at frame 7 after one 15.4 s wait with no frame out, while another wrote 62 / 62 with one 7.06 s wait;
+- on the macOS host every case wrote 62 / 62 with no wait.
+
+No root cause and no iPhone performance is claimed. No engine, timeout or quality change was made. A limited exception
+for the simulator's STALL is approved in principle at the final merge review, if the other required evidence passes.
+**Exporting a video with audio on a physical iPhone stays mandatory before production.**
+
+On CP2-B's pushed head `b8021406` (run `46447416771`), the simulator's `testChrmHoldsOnlyAChromaLocationAsCoreMediaReadsIt`
+failed on the same writer's `finish` ("no end of stream", after 30.6 s) before any `chrm` check ran. The other 24
+simulator tests passed, and the macOS host's and the Kotlin tests passed. Recorded as case 3's symptom, not as a `chrm`
+result. The run was not repeated.
+
+### `QAN-BL-REPLAY-S9-01` — Stage 9 Must Complete Public Publishing and CW2-08 for Every Source, Integrate Replay Without Rebuilding It, and Close Only With No Replay Regression
+
+- **Title / Finding:** During S8B-07 CP2-B the Product Owner approved Replay's distribution rights (`REPLAY-DIST-01`,
+  candidate). They also approved that Replay is made ready now, while three things are completed in Stage 9: Public
+  publishing in production, the CW2-08 gates, and project-wide account erasure (Q-3, Q-4).
+
+  That split must not lose any obligation. Stage 9 has no scope document of its own: it is an owner label in this
+  backlog and a layer of the roadmap (§5 "Release Hardening & Launch"). So the obligations, and the gate on Stage 9's
+  closure, are recorded here and linked from the Roadmap, the Project Map, Current State, `REPLAY-DIST-01` §11 and the
+  S8B-07 record §23.21.
+- **Source:** the Product Owner's "MANDATORY STAGE 9 CONTINUITY AND NON-REGRESSION ADDENDUM" and "FINAL PO RESOLUTIONS
+  Q-1 THROUGH Q-5" (both 2026-11-30); the [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.21;
+  [`REPLAY-DIST-01`](canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8B-07_REPLAY_DIST_01_CONTROLLED_AMENDMENT_v1.0.md)
+  §9 – §11.
+- **Why deferred:** each obligation is Stage 9's own scope, which is not started and not authorized. CP2-B delivers
+  Replay's side only. No Stage 9 work is authorized by this item.
+- **Owner task:** `Stage 9 — Economy + Launch Closure (release-readiness gate)`.
+- **Severity:** `HIGH`. **Product Owner's classification: a mandatory Stage 9 closure gate and a production-release
+  gate.**
+- **Obligations (A-1 … A-10; A-11 and A-12 added by the Product Owner's N-1 … N-5, 2026-11-30).** Each row names its existing item; none is duplicated here.
+
+  | # | Obligation | Existing item(s) | Current status | Depends on | Acceptance criterion | Blocks |
+  |---|---|---|---|---|---|---|
+  | A-1 | Public World publishing completed for every content source: Public topics, "Publish from QANDEEL" and Replay videos. Includes `PUB-GATE` (N-1-B: not built in CP2-B), the Public CW2-08 seam that today always answers `NOT_EVALUATED` | `QAN-BL-REPLAY-PUB-01` (G-2), `QAN-BL-PUB-REV-01`; the Public CW2-08 seam has no item of its own, so this row holds it | every Public publication is closed in production. CP2-B proves Replay's path as far as the closed gate (`REPLAY-DIST-01` §9) | A-2 | each source publishes through the one shared Public path, with no per-source exception, and a Replay video reaches `PUBLISHED` with no function body replaced and no gate bypassed (AC-R3b) | Stage 9 closure; production release |
+  | A-2 | CW2-08's Public gates completed: Safety, moderation, entitlement, availability and launch, per the approved decisions | none before this item; roadmap §5 | no runtime | the PO's decisions | every dimension evaluated by a real runtime or an explicit recorded policy; nothing simulated | Stage 9 closure; production release |
+  | A-3 | Full integration with Replay, with no rebuild of approved Replay functions | `REPLAY-DIST-01` | Replay side being readied in CP2-B | A-1, A-2 | Replay's PUBLISH reaches PUBLISHED through the shared path, with Replay code unchanged except for the declared hook | Stage 9 closure |
+  | A-4 | Publishing, viewing from another account through the idea cluster the publisher chose (`PUB-SEL-01`), withdrawal after a real publication, cleanup and access control | `QAN-BL-REPLAY-PUB-01` (G-2, Public-side part) | Replay-side part in CP2-B, as far as the closed gate; PUBLISHED not provable without A-1 / A-2 | A-1, A-11 | the integrated regression set (A-10) passes on a real, non-temporary database; never PASS before it is proven | Stage 9 closure; production release |
+  | A-5 | Project-wide account erasure, covering all Replay, distribution and publication data | `QAN-BL-ACCT-01` (Public, owner `ACCT-DEL-02`), `QAN-BL-ACCT-03` (Replay, narrowed by CP2-B's E-1 once delivered), `QAN-BL-PROD-09` | CP2-B covers Replay-scoped data and, by N-3-B, the Public rows the Replay bridge itself created, including a Public Identity created by it and used by nothing else (`REPLAY-DIST-01` §10). Independent Public data stays `BLOCKED` under `QAN-BL-ACCT-01` | ACCT-DEL-02 | an account that used every Replay destination erases completely, with no orphaned right or object; Replay never causes a lasting `BLOCKED` | Stage 9 closure; production release |
+  | A-6 | Every user right approved in `REPLAY-DIST-01` preserved | `REPLAY-DIST-01` §2 – §8 | candidate | — | the rights are unchanged after Stage 9 | Stage 9 closure |
+  | A-7 | No Replay-specific restriction, added approval or hidden content without a new Product Owner decision | `REPLAY-DIST-01` §4, §8 | — | — | none added | Stage 9 closure |
+  | A-8 | Video production, upload and distribution resources operationally isolated from live calls | `QAN-BL-PROD-12`, `QAN-BL-PROD-11` | not proven on hosted infrastructure | HOSTED-DEPLOY-01 | the hosted pool-isolation and monitoring proofs pass | production release |
+  | A-9 | Live-call priority: those services never slow QANDEEL or degrade a call. Three cases (`REPLAY-DIST-01` §12): starting Replay / export / upload during a call is refused; a new call cancels a running export; a new call stops a running upload | `QAN-BL-PROD-12` (INFRA-07-01); `QAN-BL-VOICE-07` / GCR-01-A (latency) | local engineering evidence only (CP2-B proves the three cases locally); a simulated call is never a real call | A-8 | real concurrent-call evidence shows no regression in the call's latency targets | production release |
+  | A-10 | Integrated regression tests between Stage 9 and Replay | this item | none | A-1 … A-9 | publish; view from another account; withdraw; permissions; Public moderation once it exists; account erasure; privacy; video integrity; live-call priority | Stage 9 closure |
+  | A-11 | Publication in the idea cluster the publisher chooses, for EVERY Public content type (directly written topics, "Publish from QANDEEL" topics and Replay videos; C-1, 2026-11-30); QANDEEL may suggest a cluster and its semantic engine may organize only inside the chosen one; listing, discovery and viewing there; the Public World's privacy rules (no public personal pages, no public list of a person's publications, no path into another person's Personal or Shared World, no new means of personal contact, no disclosure beyond the published material, no automatic place imposed) | `PUB-SEL-01` (N-2-C); `QAN-BL-REPLAY-PUB-01` (G-2) | decided (N-2-C; extended to every content type by C-1, record §23.23), not designed; no Public engine or COSMOS change now, no Replay rebuild, no interim personal page | A-1 | for each content type, a second account finds and reads or watches a publication only through the cluster its publisher chose; no cluster is chosen automatically; no surface lists a person's publications | Stage 9 closure; production release |
+  | A-12 | Replay joins the unified Credit balance (roadmap Stage 9 (5); N-4). The real resource consumption and cost of every Replay stage stay measured | roadmap §5.1; `REPLAY-DIST-01` §11 | not implemented; D-3 bars new commercial terms in CP2-B and does not cancel this | the Product Owner's pricing, quota and limit decisions | Replay is metered in the shared Credits system with no price, quota or limit the Product Owner did not approve | Stage 9 closure |
+
+- **Closure gate (B):** Stage 9 may not be declared complete or closed until it is proven that its changes caused no
+  regression in any approved Replay function:
+  - the original voices of the person and of QANDEEL;
+  - the visual analysis;
+  - the historical topic names;
+  - video quality and sync;
+  - save to the phone;
+  - share externally;
+  - publish to the Public World;
+  - viewing a published video;
+  - withdrawal;
+  - account erasure;
+  - privacy and permissions;
+  - live-call priority.
+
+  A regression blocks Stage 9's closure until it is fixed, or until the Product Owner decides it explicitly. So does any
+  Replay function deferred to Stage 9 that is not complete (A-1, A-4, A-5, A-11, A-12): neither Stage 9's closure nor a
+  production launch approval may stand with one (N-1 … N-5 §7).
+- **Release blockers kept, with their owners unchanged (D):**
+  - `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`), now including smart topic naming;
+  - HONOR-CORR-01 (suspended; held in `QAN-BL-INTEL-07`);
+  - `QAN-BL-MOB-06`; `QAN-BL-VIS-02`; `QAN-BL-CI-04`; `QAN-BL-CI-06`; `QAN-BL-REPLAY-LIM-01`;
+  - `QAN-BL-REPLAY-PUB-01` / G-2;
+  - `QAN-BL-PRIV-06` / `AUTH-SUBJ-01`; `QAN-BL-ACCT-01`; `QAN-BL-ACCT-03`;
+  - `QAN-BL-PROD-11`; `QAN-BL-PROD-12`;
+  - full physical iOS validation: roadmap §5, the physical-iPhone export condition in `QAN-BL-CI-06`, and
+    `QAN-BL-NOTIF-05`;
+  - real concurrent-call priority evidence (A-9);
+  - QANDEEL response-latency targets: `QAN-BL-VOICE-07` / GCR-01-A.
+
+  - **`QANDEEL-REAL-EXPERIENCE-01`** (N-5): the Product Owner's own real call and its Replay. It is a mandatory
+    product-acceptance milestone, owned by the Product Owner and registered in the
+    [Project Map](../QANDEEL_PROJECT_MAP.md). It is not a backlog item and not an engineering task. It comes after Replay is
+    complete in its approved scope and before production launch, and it is not deferred past Stage 9.
+
+  This list starts none of these items and moves none of them to another owner.
+- **Reopen condition:** the start of Stage 9; any task that touches Public publishing, the CW2-08 runtime, account erasure,
+  the Replay pool, or a Replay distribution path.
+- **Anti-duplication:** checked against all 120 earlier IDs and every tombstone.
+  - `QAN-BL-REPLAY-PUB-01` holds the Replay-side PUBLISH caller and G-2.
+  - `QAN-BL-ACCT-01` / `QAN-BL-ACCT-03` hold erasure.
+  - `QAN-BL-PROD-11` / `QAN-BL-PROD-12` hold the hosted hand-over and pool proofs.
+  - `QAN-BL-PUB-REV-01` holds published revisions.
+
+  None of them holds the Public CW2-08 runtime for every source, or the obligation that Stage 9 close only with no
+  Replay regression. This item holds those two and references the rest.
+- **Status:** `DEFERRED — OWNED`
+
+Admitted by `S8B-07` CP2-B (2026-11-30, Draft PR #420; effective from its merge) under BG-06's fourth route, the Product
+Owner's explicit designation ("MANDATORY STAGE 9 CONTINUITY AND NON-REGRESSION ADDENDUM"). Nothing here authorizes
+implementation or starts Stage 9 (BG-07).
+
+### `QAN-BL-REPLAY-ERASE-01` — Transient Media Erasure Ledger Stamps `erasure_late_at` on an On-Time Erasure (the Sweep Runs Before the Claim)
+
+- **Title / Finding:** a transient-media erasure key can be stamped `erasure_late_at` although its erasure is on time.
+  - The sweep (`server_sweep_transient_media_v1`, migration `0196`) stamps a key late as soon as it is unerased
+    120 s after it fell due.
+  - The worker claims the same key only from that same moment (`held_until + 120 s <= now`), on its 10 s reaper.
+  - So a key the worker erases a few seconds after it becomes claimable already carries the late stamp. The stamp is
+    written before the erasure, and the erasure itself is on time.
+  - Nothing is left behind: every key is erased, and no object, live upload or permission survives. Only the ledger's
+    lateness signal is wrong, so a monitor reading it would raise a false `TRANSIENT_ERASURE_LATE`.
+- **Source:** the [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md):
+  - §23.17, the H-8 / H-9 cleanup: 8 keys, each erased ≤ 9 s after it became claimable;
+  - §23.24, H-R10c: one key erased 6 s after it became claimable, the store empty, the upload `EXPIRED`.
+  - The evidence is kept outside the repository with the CP2-B HONOR runs (`cleanup-facts` outputs).
+  - The Product Owner's explicit disposition of 2026-12-01 ("S8B-07 CP2-B — PO ACCEPTANCE AND PUSH AUTHORIZATION" §2):
+    LOW; `DEFERRED — OWNED — NON-BLOCKING`; reviewed within Stage 9's cleanup and publishing work.
+- **Why not current work:** the Product Owner ruled that there is no further investigation now, no code change and no
+  re-test for it. The erasure is complete and on time; only the stamp is early.
+- **Owner task:** `Stage 9 — Economy + Launch Closure (release-readiness gate)`, for review within its cleanup and
+  publishing work (`QAN-BL-REPLAY-S9-01` A-1 / A-5 touch the same path).
+- **Severity:** `LOW` — a misleading operational signal, not a functional or security defect: nothing is retained.
+- **Blocking:** none. Per the Product Owner, it blocks no push, merge, CP2-B engineering closure or later task, and it is
+  not a release blocker of its own unless a real functional or security defect is found.
+- **Reopen condition:**
+  - Stage 9's cleanup and publishing work;
+  - any change to the transient-media sweep, the erasure claim or the worker's reaper;
+  - any monitor or alert that reads `erasure_late_at`;
+  - a key found unerased after it became claimable.
+- **Required future properties:**
+  - `erasure_late_at` is written only for a key still unerased after its own claimable time plus the worker's
+    allowance, never before an on-time erasure;
+  - every key is still erased, with no orphan object, upload or permission;
+  - no erasure deadline moves later.
+- **Anti-duplication:** checked against all 121 earlier IDs and every tombstone.
+  - `QAN-BL-PROD-12` is pool isolation and monitoring before hosting.
+  - `QAN-BL-ACCT-03` is account erasure outside the Personal Replay, and `QAN-BL-REPLAY-S9-01` A-5 is project-wide
+    erasure.
+  - `QAN-BL-REPLAY-LIM-01` holds the distribution limits.
+  - No item held the transient ledger's lateness stamp.
+- **Status:** `DEFERRED — OWNED`
+
+Admitted by `S8B-07` CP2-B (2026-12-01, Draft PR #420; effective from its merge) under BG-06's fourth route, the Product
+Owner's explicit disposition. Nothing here authorizes implementation or starts Stage 9 (BG-07).
 
 ## 6. Tombstones
 
@@ -5223,16 +5730,16 @@ Tombstoned by `S8B-07` CP1-B under the Product Owner's order of 2026-11-08 (BG-0
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 56 |
+| `DEFERRED — OWNED` | 60 |
 | `VALIDATION — OPEN` | 5 |
 | `OPEN — UNASSIGNED` | 19 |
 | `CLOSED — TOMBSTONE` | 37 |
-| **Total** | **117** |
+| **Total** | **121** |
 
 | Severity | Count |
 | --- | ---: |
-| `HIGH` | 66 |
-| `MEDIUM` | 47 |
+| `HIGH` | 68 |
+| `MEDIUM` | 49 |
 | `LOW` | 4 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
@@ -7009,6 +7516,136 @@ MERGED on 2026-11-28 as `3a6384b7`; effective from that merge).**
     under its own authorization.
 - **Index after S8B-07 CP2-A.1's merge: 117 items; 56 / 5 / 19 / 37 by status, 66 / 47 / 4 by severity.**
 
+**S8B-07 CP2-A.2 — continuous Replay video (merged 2026-11-30 through PR #419 as `06c6398b`; reconciled here in CP2-B's
+change, as the merge commit asked; [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §22.15):**
+- **BG-08:** CP2-A.2 admits no item and closes none.
+  - Its PO-approved scoped exception is inside its own scope, not an item: one iOS native simulator failure on the merge
+    head (run `46340287684`, frame 5 / 62), classified as intermittent infrastructure, and the merge made without waiting
+    for two running gates.
+  - Its NOT TESTED parts are kept in the record and are not PASS: physical iPhone hardware, performance, visual fidelity,
+    audible sync, native in-app audio, the hosted `0206`, and the hosted parts on a device.
+  - The MP4 metadata correction it handed to CP2-B is done there (record §23.3).
+- **Read and unchanged:**
+  - `QAN-BL-INTEL-07` (CRITICAL) and `QAN-BL-VOICE-10`, the mandatory release blockers;
+  - `QAN-BL-MOB-06` and `QAN-BL-PRIV-06`;
+  - `QAN-BL-VIS-02`, which stays `OPEN — UNASSIGNED`. Its delivered-video conditions are CP2-B's.
+- **BG-09:** CP2-A.2 is **CLOSED / MERGED**. S8B-07 is not closed.
+- **Index after S8B-07 CP2-A.2: 117 items, unchanged.**
+
+**S8B-07 CP2-B — save, share and publish the finished Replay video (2026-11-30, Draft PR #420; effective from its merge;
+[S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23):**
+- **BG-05:** it inherits:
+  - `QAN-BL-ACCT-03`, whose reopen condition is automatic for a Replay distribution path;
+  - `QAN-BL-VIS-02`, whose close condition is the delivered video (P-9);
+  - `QAN-BL-PRIV-06`, which keeps production fail-closed;
+  - the release blockers `QAN-BL-INTEL-07` and `QAN-BL-VOICE-10`;
+  - `QAN-BL-MOB-06`.
+- **Two items admitted (BG-06 / BG-08), at the Product Owner's annex §16:**
+  - `QAN-BL-REPLAY-PUB-01` (`HIGH`, `DEFERRED — OWNED` by S8B-07): PUBLISH has no product caller, and the in-app audience
+    binding is not implemented (control B, E);
+  - `QAN-BL-REPLAY-LIM-01` (`MEDIUM`, `DEFERRED — OWNED` by S8B-07): the 6 h / 4 GiB / 16 MiB limits, for review before
+    production (control A).
+- **Progress notes, not dispositions:**
+  - `QAN-BL-ACCT-03`: CP2-B erases its own footprint (`verify-migration-0207` A1). The item stays `DEFERRED — OWNED` by
+    Stage 9;
+  - `QAN-BL-VIS-02`: V-b, V-c and V-d on an HONOR file are NOT TESTED, so the item stays `OPEN — UNASSIGNED`.
+- **Unchanged:**
+  - `QAN-BL-PRIV-06`, `QAN-BL-INTEL-07`, `QAN-BL-VOICE-10` and `QAN-BL-MOB-06`;
+  - `INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`), still a mandatory release blocker and the next review in the
+    Product Owner's sequence;
+  - CP3 (Shared Voice Notes), still S8B-07's and not started.
+- **Inside CP2-B's own scope, in the record, not items:**
+  - the HONOR session H-1 – H-12 and the iOS simulator UI evidence, NOT TESTED;
+  - the Copy Gate, PROPOSED;
+  - `avc1/chrm` kept at 10 bytes, for the PO's review;
+  - the sheet not yet mounted: no product entry starts an export, which is CP2-A.2's rule, kept. The form of the product
+    entry is the Product Owner's decision.
+- **BG-09:** CP2-B is **IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED**. S8B-07 is not closed.
+- **Index after S8B-07 CP2-B: 119 items (CP2-B adds two and removes none); 58 / 5 / 19 / 37 by status, 67 / 48 / 4 by
+  severity.**
+
+**S8B-07 CP2-B — the Product Owner's R2 decisions and G-1 (2026-11-30, the same Draft PR #420; effective from its merge;
+[S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.13).** Everything above stays as recorded.
+- **One item admitted (BG-06 / BG-08), at the Product Owner's R2 approval:** `QAN-BL-CI-06` (`MEDIUM`, `DEFERRED — OWNED`
+  by `CI-IOS-01`): the iOS simulator's Replay gate and native export tests, in three separate cases.
+- **Widened, with progress:** `QAN-BL-REPLAY-PUB-01` holds G-1 (the creator's own path; deadline: before CP2-B closes;
+  implemented, not merged) and G-2 (the Public World's viewing surface and the in-app audience binding; deadline: before
+  S8B-07 closes and before any production release that offers PUBLISH; open). It stays `DEFERRED — OWNED` by S8B-07.
+- **Progress note:** `QAN-BL-CI-04` (the World gate's iPhone 17 launch on `e792f1e2`, the same on `main`). Status unchanged.
+- **Superseded inside CP2-B's own scope, in the record, not items:**
+  - the Copy Gate is CLOSED: 26 rows APPROVED (AC-23);
+  - the sheet is mounted. «إنشاء فيديو» in the Replay Player's bar is the one product entry that starts an export, which
+    re-anchors CP2-A.2's rule as the Product Owner ordered;
+  - D2 (a): the working copy's deadline lives in its own set-level row, and the fingerprint is deleted when the
+    publication commits;
+  - D1: `avc1/chrm`'s content is checked (two chroma-location codes, 0 – 7), not only its size. The native tests run in
+    CI. *(After their first run, the set is tightened to 0 – 5: CoreMedia gives 6 and 7 no location of their own. Record
+    §23.13.)*
+- **Unchanged:** `QAN-BL-REPLAY-LIM-01`, `QAN-BL-PRIV-06`, `QAN-BL-ACCT-03`, `QAN-BL-VIS-02` (OPEN), `QAN-BL-INTEL-07`,
+  `QAN-BL-VOICE-10`, `QAN-BL-MOB-06`, `QAN-BL-CW-08`, `QAN-BL-PROD-12`; physical iPhone NOT TESTED.
+- **BG-09:** CP2-B stays **IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED**. S8B-07 is not closed.
+- **Index after S8B-07 CP2-B R2 / G-1: 120 items (adds one, removes none); 59 / 5 / 19 / 37 by status, 67 / 49 / 4 by
+  severity.**
+
+**S8B-07 CP2-B — the Product Owner's final product decisions, Q-1 … Q-5 and the Stage 9 continuity addendum (2026-11-30,
+the same Draft PR #420; contract and plan only; effective from its merge;
+[S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.20 – §23.21).** Everything above stays as
+recorded.
+- **One item admitted (BG-06, the Product Owner's explicit designation):** `QAN-BL-REPLAY-S9-01` (`HIGH`,
+  `DEFERRED — OWNED` by `Stage 9 — Economy + Launch Closure (release-readiness gate)`): obligations A-1 … A-10, closure
+  gate B, and the kept release blockers, each referencing its existing item.
+- **Notes, with no status change:**
+  - `QAN-BL-INTEL-07`: smart topic naming added to its scope;
+  - `QAN-BL-PRIV-06`: the D-1 / D-2 re-scoping approved;
+  - `QAN-BL-ACCT-03`: E-1, Replay-scoped;
+  - `QAN-BL-ACCT-01`: the `PUBLIC` class cross-reference;
+  - `QAN-BL-REPLAY-PUB-01`: Q-3, G-1 / G-2 kept;
+  - `QAN-BL-VIS-02`: the V-d plan;
+  - `QAN-BL-CI-06`: progress note.
+- **Candidate:** `REPLAY-DIST-01` (canonical authority, architecture), NOT EFFECTIVE.
+- **BG-09:** CP2-B stays **IMPLEMENTED / READY FOR PO REVIEW — NOT MERGED — NOT CLOSED**. Its corrective slice
+  (`REPLAY-DIST-01`) is CONTRACT AND PLAN ONLY. S8B-07 is not closed.
+- **Index after this change: 121 items (adds one, removes none); 60 / 5 / 19 / 37 by status, 68 / 49 / 4 by severity.**
+
+**S8B-07 CP2-B — the Product Owner's resolutions N-1 … N-5 (2026-11-30, the same Draft PR #420; contract and plan only;
+effective from its merge; [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.22).** Everything above
+stays as recorded.
+- **No item admitted and none removed.**
+- `QAN-BL-REPLAY-S9-01`:
+  - A-1, A-4, A-5 and A-9 sharpened;
+  - A-11 (publisher-selected cluster, discovery, privacy) and A-12 (unified Credits) added;
+  - closure gate B extended to deferred Replay functions;
+  - `QANDEEL-REAL-EXPERIENCE-01` registered in the Project Map and referenced.
+- **Notes, with no status change:** `QAN-BL-REPLAY-PUB-01` (N-1-B, N-2-C, G-2 re-scoped), `QAN-BL-ACCT-03` (N-3-B),
+  `QAN-BL-ACCT-01` (cross-reference), `QAN-BL-INTEL-07` (`QANDEEL-REAL-EXPERIENCE-01`).
+- **New candidate:** `PUB-SEL-01` (the Public World's own amendment), NOT EFFECTIVE.
+- **BG-09:** unchanged from the entry above.
+- **Index after this change: 121 items (adds none, removes none); 60 / 5 / 19 / 37 by status, 68 / 49 / 4 by severity.**
+
+**S8B-07 CP2-B — FINAL CORRECTION, and the Product Owner's acceptance and push authorization (2026-12-01, the same Draft
+PR #420; effective from its merge; [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.24 –
+§23.25).** Everything above stays as recorded.
+- **One item admitted (BG-06, the Product Owner's explicit disposition):** `QAN-BL-REPLAY-ERASE-01` (`LOW`,
+  `DEFERRED — OWNED` by `Stage 9 — Economy + Launch Closure (release-readiness gate)`, non-blocking): the transient
+  ledger's early `erasure_late_at` stamp.
+- **Progress note, no status change:** `QAN-BL-VIS-02` (the HONOR proofs accepted; iOS, other outputs and the named
+  residue not proven; it stays `OPEN — UNASSIGNED`).
+- **Unchanged, with their owners:**
+  - `QAN-BL-REPLAY-S9-01` (A-1 … A-12, gate B);
+  - `QAN-BL-REPLAY-PUB-01` (G-2, AC-R3b);
+  - `PUB-SEL-01` (C-1);
+  - `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`, HONOR-CORR-01);
+  - `QAN-BL-MOB-06`, `QAN-BL-CI-04`, `QAN-BL-CI-06`, `QAN-BL-REPLAY-LIM-01`;
+  - `QAN-BL-PRIV-06`, `QAN-BL-ACCT-01`, `QAN-BL-ACCT-03`;
+  - `QAN-BL-PROD-11`, `QAN-BL-PROD-12`;
+  - physical iOS; real concurrent calls; latency targets;
+  - `QANDEEL-REAL-EXPERIENCE-01`.
+
+  None is started, and CP3 and S8B-08 are not started.
+- **BG-09:** CP2-B is **ENGINEERING ACCEPTED BY THE PRODUCT OWNER — PUSHED FOR REVIEW — NOT MERGED — NOT CLOSED**.
+  S8B-07 is not closed.
+- **Index after this change: 122 items (adds one, removes none); 61 / 5 / 19 / 37 by status, 68 / 49 / 5 by severity.**
+
 ## 8. What is deliberately not in this backlog
 
 - **Current unresolved blockers.** By BG-01 they do not belong here at all.
@@ -7057,7 +7694,7 @@ Inherited after T-12 closure reconciliation:
 | `FINAL-LAUNCH-CLOSURE — Identifier Key Management Gate` | `QAN-BL-LAUNCH-02`; `QAN-BL-LAUNCH-03` (admitted by S4-01; listed here by GOV-REC-01) |
 | `PROD-AUTH-01 — Auth Verification Path` | `QAN-BL-PROD-04` (PROD-READINESS-01 corrective admission; listed here by GOV-REC-01) |
 | `PROD-DATA-01 — List/Fan-out Correction` | `QAN-BL-PROD-05` (PROD-READINESS-01 corrective admission; listed here by GOV-REC-01) |
-| `CI-IOS-01 — Maestro / XCTest Driver Startup Reliability` | `QAN-BL-CI-01` (admitted by S4-01; listed here by GOV-REC-01) |
+| `CI-IOS-01 — Maestro / XCTest Driver Startup Reliability` | `QAN-BL-CI-01` (admitted by S4-01; listed here by GOV-REC-01); `QAN-BL-CI-06` (admitted by S8B-07 CP2-B, 2026-11-30, at the Product Owner's R2 approval; effective from its merge) |
 | `W3-CORR-U — Understanding Integrity` | none — U-1 … U-5 closed inside the task; admitted `QAN-BL-PRIV-01` |
 | `PRIV-EXPORT-01 — Export My Data: Understanding Resolution Facts` | `QAN-BL-PRIV-01`, `QAN-BL-PRIV-02`; `QAN-BL-PRIV-03` (admitted by MEM-AR-01; listed here by GOV-REC-01); `QAN-BL-PRIV-05` (the Shared, Public and Replay world-scoped export; admitted by the Stage 6 WP0 final decision addendum at the Product Owner's D5 designation, 2026-10-13; Replay coordinated with Stage 7) |
 | `AI-COST-01 — Provider-Neutral AI Usage & Cost Ledger + Credit Accounting Foundation` | none — no item names it; none admitted |
@@ -7115,7 +7752,7 @@ Inherited after T-12 closure reconciliation:
 | `ACE-SP-01 — Shared / Public QANDEEL Personality Core Decision` | `QAN-BL-ACE-01` — authorized by the Product Owner (2026-10-12; D-1 … D-4, Copy Gate 6 / 6); delivered for both Worlds under the ACE-SP-01 controlled amendment and tombstoned by itself under BG-08 (effective from its merge); `QAN-BL-ACE-02`'s validation set extended (D-4; owner and status unchanged); admitted `QAN-BL-GOV-01`; `QAN-BL-CW-02`, `QAN-BL-IP-01` and `QAN-BL-MATCH-01` reconciled with owners unchanged |
 | `GOV-REC-01 — Post-merge Locator & Closure-Record Reconciliation` | `QAN-BL-GOV-01` (admitted by ACE-SP-01; owner name APPROVED by the Product Owner, 2026-10-12 — *as first written: "owner name proposed for the Product Owner's confirmation"*) — delivered; tombstoned by itself under BG-08 (effective from its merge); `QAN-BL-CW-03` tombstoned retroactively for SHARED-VIS-01; Issue #322 not admitted (a Product Owner decision); none admitted |
 | `Stage 6 — Matching & Introductions Kickoff (WP0)` | none — no item names it; research and planning only, no implementation; `QAN-BL-MATCH-01` left with `S6-01`, unchanged (S6-01 not resumed); `QAN-BL-ACCT-01` and `QAN-BL-PROD-06` observed, reopen conditions not fired; admitted `QAN-BL-LAUNCH-04` (Issue #322) at the Product Owner's explicit approval; inherited and adjacent items mapped to the proposed Stage 6 tasks for Product Owner review only ([WP0 record](e2e/QANDEEL_S6_WP0_MATCHING_INTRODUCTIONS_REPO_TRUTH_GAP_CENSUS_v1.md) §8); proposed admissions found by WP0 (record §8.5: the Introduction-phase account-Name leak; the Stage 8A Matching conclusion producer, AI-COST family and eval suite; conditional others) await the Product Owner's GATE-03 decision — none admitted. *Product Owner Tier 0 decision (2026-10-13), same PR:* GATE-01 … GATE-03 approved; admitted `QAN-BL-MATCH-02` (owner `S6-02 — Introduction-Phase Privacy Isolation & Safe END Boundary`) and `QAN-BL-MATCH-03` (owner `Stage 8A — QANDEEL AI Brain / Production LLM Runtime`); the conditional findings not admitted; `QAN-BL-MATCH-01` unchanged. *Product Owner final approval package (2026-10-13), same PR:* every remaining gate decided as approved Product intent, direction or initial policy proposal, none authorizing implementation; the seven-task Stage 6 map approved as planning direction; admitted `QAN-BL-PRIV-04` (owner `S6-07 — Activity, Direct Entry and Final Integration`, WP0's assignment awaiting the Product Owner's confirmation) at GATE-19; no Task Contract written. *Product Owner final decision addendum (2026-10-13), same PR:* `QAN-BL-PRIV-04`'s owner and `HIGH` confirmed (D2); admitted `QAN-BL-PRIV-05` (owner `PRIV-EXPORT-01 — Export My Data: Understanding Resolution Facts`, D5); `QAN-BL-ACCT-01` unchanged, with a dated D3 note (`ACCT-DEL-01` provisional, not yet admitted); GATE-16 resolved (D1; CA-09 identified, not implemented); the default language of generated conversation (D4) and the LANG / S6 workstreams (D6) recorded; no Task Contract written |
-| `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `QAN-BL-LAUNCH-04` (admitted by the Stage 6 WP0 at the Product Owner's approval, 2026-10-13; an earlier explicit validation owner may take it when a physical Android device is available, recorded as a re-owning); `QAN-BL-LAUNCH-05` (admitted by S6-06's closing change; listed here by S6-07); `QAN-BL-LAUNCH-06` (admitted by S6-07's closing change, 2026-10-18: the export folder save on iOS, physical Android devices and read-only places); `QAN-BL-AI-03` (admitted by S8A-01 at CP2; listed here by its closing change); `QAN-BL-MOB-01` (admitted by S8B-03's closing change, 2026-10-31) |
+| `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `QAN-BL-LAUNCH-04` (admitted by the Stage 6 WP0 at the Product Owner's approval, 2026-10-13; an earlier explicit validation owner may take it when a physical Android device is available, recorded as a re-owning); `QAN-BL-LAUNCH-05` (admitted by S6-06's closing change; listed here by S6-07); `QAN-BL-LAUNCH-06` (admitted by S6-07's closing change, 2026-10-18: the export folder save on iOS, physical Android devices and read-only places); `QAN-BL-AI-03` (admitted by S8A-01 at CP2; listed here by its closing change); `QAN-BL-MOB-01` (admitted by S8B-03's closing change, 2026-10-31); `QAN-BL-REPLAY-S9-01` (admitted by S8B-07 CP2-B at the Product Owner's Stage 9 continuity addendum, 2026-11-30: the Public publishing / CW2-08 / Replay-integration obligations and the no-regression closure gate) |
 | `LANG-01 — Arabic Language Authority & Fixed Copy Correction` | none — no item names it (kickoff, 2026-10-13; the LANG workstream of the Stage 6 WP0 final decision addendum, D6); `QAN-BL-VOICE-01` receives V-01 … V-03 as approved editorial references with its fields unchanged; `QAN-BL-IP-01`, `QAN-BL-IP-02`, `QAN-BL-ACE-02`, `QAN-BL-MATCH-01`, `QAN-BL-MATCH-02` and `QAN-BL-PRIV-04` observed and left unchanged; none admitted at kickoff; the SW-07 `fill()` defect is tracked by the [LANG-01 record](e2e/QANDEEL_LANG_01_ARABIC_LANGUAGE_AUTHORITY_FIXED_COPY_CORRECTION_RECORD_v1.md) §9 and reconciled at its closure |
 | `Stage 8B — Voice Runtime` | `QAN-BL-VOICE-01` (re-owned from `UNASSIGNED` by S8B-01 CP1, 2026-10-28, under the Product Owner's S8B-00 decision D-1) |
 | `S8B-01 — Voice Runtime Contract & Provider Evidence` | none owned by its own name at kickoff (2026-10-28, from `main` at `8b476114`); it works `QAN-BL-VOICE-01` for Stage 8B; the Stage 8A items read and left as they stand; *CP1 (merged through PR #364 as `de774cfd`):* re-owned `QAN-BL-VOICE-01` to `Stage 8B — Voice Runtime`; admitted and tombstoned nothing; *CP2 (merged through PR #365 as `47121434`):* admitted and tombstoned nothing; *CP3, the closing change (2026-10-30, from `main` at `47121434`; effective from its merge):* BG-08 reconciled, `QAN-BL-VOICE-01` worked and not delivered, still `DEFERRED — OWNED` by Stage 8B; admitted and tombstoned nothing; *merged through PR #366 as `c65b878c` (2026-10-30; recorded by S8B-02 CP1)* |
@@ -7127,7 +7764,7 @@ Inherited after T-12 closure reconciliation:
 | `S8B-08 — Voice Cost, Privacy & Launch Evidence` | `QAN-BL-VOICE-02`, `QAN-BL-VOICE-03`, `QAN-BL-VOICE-04` (admitted by S8B-03's closing change, 2026-10-31); `QAN-BL-VOICE-05` (admitted by S8B-04's closing change, 2026-11-02); `QAN-BL-VOICE-08` (admitted by S8B-06's closing change, 2026-11-04) |
 | `GCR-01 — Growth & Capacity Readiness` | `QAN-BL-VOICE-07` (admitted by S8B-05's closing change, 2026-11-03) |
 | `INTEL-04 — Thread Lifecycle Derivation Correction` | `QAN-BL-INTEL-04` (admitted by S8B-06 CP3 under PO Review R1, 2026-11-04; owned by the Product Owner's decision of the same day); *the closing change (2026-11-04, the INTEL-04 Draft PR from `main` at `8e590234`; effective from its merge):* BG-08 reconciled: `QAN-BL-INTEL-04` tombstoned (`0194`, not hosted); admitted `QAN-BL-INTEL-05` (`UNASSIGNED`) |
-| `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | none owned by its own name at kickoff (BG-05, 2026-11-05, from `main` at `e9311ca1`); it works `QAN-BL-VOICE-01` for Stage 8B (`DEFERRED — OWNED`, `HIGH`; worked, not delivered); *CP1-A (2026-11-05, a Draft PR from `s8b/s8b-07-cp1a`; effective from its merge):* admitted `QAN-BL-NAV-03` (`UNASSIGNED`, D-01(a)); tombstoned nothing; *CP1-B (2026-11-08, Draft PR #385; effective from its merge):* admitted `QAN-BL-MOB-03`, `QAN-BL-PROD-11` (HOSTED-DEPLOY-01), `QAN-BL-MOB-04` and `QAN-BL-MOB-05`; at the Product Owner's order of 2026-11-08, re-owned and tombstoned `QAN-BL-MOB-04` and `QAN-BL-MOB-05` (`0a614db5`); S8B-07 not closed; *CP1-B merged through PR #385 as `a4b30517` (2026-11-08)*; *R-5, the post-merge governance reconciliation (2026-11-09, a Draft PR from `s8b/s8b-07-post-merge-reconciliation`; effective from its merge):* carried the accessibility decision of 2026-11-08 (`9c0fe867`, not pushed before the merge); recorded CP2-A WP0 v0.3.1 `FINAL APPROVED — NOT APPROVED FOR EXECUTION`; admitted `QAN-BL-PRIV-06` (`AUTH-SUBJ-01`) and `QAN-BL-PROD-12` (HOSTED-DEPLOY-01); narrowed `QAN-BL-PROD-11`; tombstoned nothing; S8B-07 not closed; *CP2-A.1 (2026-11-27, PR #418; merged with PR #417 as `3a6384b7`, 2026-11-28, with PO-approved exceptions):* admitted `QAN-BL-MOB-06` (`MEDIUM`, `DEFERRED — OWNED` by S8B-07; the H-6 disposition, recorded in `1f746e55` and carried onto `main` by the post-merge documentation reconciliation); tombstoned nothing; CP2-A.1 CLOSED / MERGED; S8B-07 not closed |
+| `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | none owned by its own name at kickoff (BG-05, 2026-11-05, from `main` at `e9311ca1`); it works `QAN-BL-VOICE-01` for Stage 8B (`DEFERRED — OWNED`, `HIGH`; worked, not delivered); *CP1-A (2026-11-05, a Draft PR from `s8b/s8b-07-cp1a`; effective from its merge):* admitted `QAN-BL-NAV-03` (`UNASSIGNED`, D-01(a)); tombstoned nothing; *CP1-B (2026-11-08, Draft PR #385; effective from its merge):* admitted `QAN-BL-MOB-03`, `QAN-BL-PROD-11` (HOSTED-DEPLOY-01), `QAN-BL-MOB-04` and `QAN-BL-MOB-05`; at the Product Owner's order of 2026-11-08, re-owned and tombstoned `QAN-BL-MOB-04` and `QAN-BL-MOB-05` (`0a614db5`); S8B-07 not closed; *CP1-B merged through PR #385 as `a4b30517` (2026-11-08)*; *R-5, the post-merge governance reconciliation (2026-11-09, a Draft PR from `s8b/s8b-07-post-merge-reconciliation`; effective from its merge):* carried the accessibility decision of 2026-11-08 (`9c0fe867`, not pushed before the merge); recorded CP2-A WP0 v0.3.1 `FINAL APPROVED — NOT APPROVED FOR EXECUTION`; admitted `QAN-BL-PRIV-06` (`AUTH-SUBJ-01`) and `QAN-BL-PROD-12` (HOSTED-DEPLOY-01); narrowed `QAN-BL-PROD-11`; tombstoned nothing; S8B-07 not closed; *CP2-A.1 (2026-11-27, PR #418; merged with PR #417 as `3a6384b7`, 2026-11-28, with PO-approved exceptions):* admitted `QAN-BL-MOB-06` (`MEDIUM`, `DEFERRED — OWNED` by S8B-07; the H-6 disposition, recorded in `1f746e55` and carried onto `main` by the post-merge documentation reconciliation); tombstoned nothing; CP2-A.1 CLOSED / MERGED; S8B-07 not closed; *CP2-A.2 (PR #419, merged as `06c6398b`, 2026-11-30, with the PO's scoped exception; reconciled in CP2-B's change):* admitted nothing; tombstoned nothing; CP2-A.2 CLOSED / MERGED; *CP2-B (2026-11-30, Draft PR #420; effective from its merge):* admitted `QAN-BL-REPLAY-PUB-01` (`HIGH`) and `QAN-BL-REPLAY-LIM-01` (`MEDIUM`), both `DEFERRED — OWNED` by S8B-07; progress notes on `QAN-BL-ACCT-03` and `QAN-BL-VIS-02`; tombstoned nothing; CP2-B IMPLEMENTED / READY FOR PO REVIEW, not merged, not closed; S8B-07 not closed (CP3 stays its own); *CP2-B R2 and G-1 (2026-11-30, the same Draft PR; effective from its merge):* admitted `QAN-BL-CI-06` (`MEDIUM`, `DEFERRED — OWNED` by `CI-IOS-01`); widened `QAN-BL-REPLAY-PUB-01` into G-1 (implemented, not merged) and G-2 (open), each with its deadline; a progress note on `QAN-BL-CI-04`; tombstoned nothing |
 | `AUTH-SUBJ-01 — Protected-Human Analytical Subject-Authority Producer` | `QAN-BL-PRIV-06` (admitted by S8B-07 R-5, 2026-11-09, at the Product Owner's designation; owner name APPROVED by the Product Owner, R-4, 2026-11-09). A named future engineering task, **not authorized**; Stage 9 / CW2-08 guarantees the item's closure before any production Replay distribution and does not own its implementation |
 | `INTEL-LIVE-01 — Incremental In-Speech Understanding & Living Map Attention` | `QAN-BL-INTEL-06` (assigned by the Product Owner, 2026-11-25; transferred from Draft PR #410 and admitted `DEFERRED — OWNED` at CP1, 2026-11-25); *CP4, the closing change (2026-11-26, Draft PR #415; effective from its merge):* BG-08 reconciled: `QAN-BL-INTEL-06` → `VALIDATION — OPEN` (validation set V-1 – V-8, close condition the HONOR Live + Replay proof); `QAN-BL-VOICE-07` gains the GCR-01 carry-forwards; nothing admitted, nothing tombstoned |
 

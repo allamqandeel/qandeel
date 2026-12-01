@@ -62,6 +62,9 @@ import { SharedWorldApiClient } from './shared-world-api';
 import { PublicWorldApiClient } from './public-world-api';
 import { VoiceNoteApiClient, type VoiceNoteFetch } from '../voice-note/voice-note-api';
 import { TransientMediaApiClient, type TransientMediaFetch } from '../original-audio/transient-media-api';
+import { createReplayVideoApi } from '../replay-video/video-api';
+import type { ReplayExportAudioFetch } from '../replay-export/export-audio';
+import type { ReplayVideoTransports } from '../replay-video/runtime';
 import {
   createAppStateForegroundSignal,
   type ForegroundSignal,
@@ -234,6 +237,13 @@ export interface MobileRuntimeEntry {
    * the player is handed for the audio. Null when no Replay Media origin is configured (`NONE`).
    */
   transientMediaFor(bundle: CanonicalRuntimeBundle): { readonly api: TransientMediaApiClient; readonly authorization: () => Record<string, string> | null } | null;
+  /**
+   * S8B-07 CP2-B G-1 — «إنشاء فيديو»'s transports for a bundle this coordinator produced: the API's creator path (0207 10b)
+   * and the Replay Media Service's export and delivery routes, each on the same AC-01 seam bound to the bundle's own auth
+   * generation, and the bearer header for the native audio fetch and upload. Null when no Replay Media origin is
+   * configured (nothing is then offered). Optional: an entry without it offers no video.
+   */
+  replayVideoFor?(bundle: CanonicalRuntimeBundle): ReplayVideoTransports | null;
   /**
    * A3-02 — the device-registration client for a bundle this coordinator produced, on the same AC-01 seam bound to the
    * bundle's own auth generation: a replaced identity's request is refused before it is issued.
@@ -462,6 +472,15 @@ export function createMobileRuntimeEntry(options: MobileRuntimeEntryOptions = {}
       return {
         truth: new CallTruthApiClient({ baseUrl: config.apiBaseUrl, fetch: authorizedFetchFor(bundle.authGeneration) }),
         connectUrl: callConnectUrl(config.apiBaseUrl),
+        authorization: createAuthorizationHeader({ credential, authGeneration: bundle.authGeneration }),
+      };
+    },
+    replayVideoFor(bundle) {
+      if (config.replayMediaBaseUrl === undefined) return null;
+      const authorized = authorizedFetchFor(bundle.authGeneration);
+      return {
+        api: createReplayVideoApi({ baseUrl: config.apiBaseUrl, fetch: authorized }),
+        media: { baseUrl: config.replayMediaBaseUrl, fetch: authorized as unknown as ReplayExportAudioFetch },
         authorization: createAuthorizationHeader({ credential, authGeneration: bundle.authGeneration }),
       };
     },

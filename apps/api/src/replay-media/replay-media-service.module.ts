@@ -5,6 +5,9 @@ import { SupabaseAuthService } from '../auth/supabase-auth.service';
 import { HttpSecurityModule } from '../http-security/http-security.module';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
+import { DistributionRepository } from './distribution.repository';
+import { ExportDeliveryController } from './export-delivery.controller';
+import { ExportDeliveryService } from './export-delivery.service';
 import { replayDatabaseFrom, type ReplayDatabase } from './replay-database';
 import { REPLAY_DATABASE, TRANSIENT_AUDIO_STORE, TRANSIENT_STREAM_TIMING } from './replay-tokens';
 import { S3TransientAudioStore, type TransientAudioStore } from './transient-audio.store';
@@ -26,7 +29,7 @@ import { streamTimingFrom } from './transient-stream';
  */
 @Module({
   imports: [HttpSecurityModule],
-  controllers: [TransientMediaController, ReplayHealthController],
+  controllers: [TransientMediaController, ExportDeliveryController, ReplayHealthController],
   providers: [
     CorrelationService,
     TelemetryService,
@@ -42,6 +45,14 @@ import { streamTimingFrom } from './transient-stream';
       useFactory: (repository: TransientMediaRepository, store: TransientAudioStore, telemetry: TelemetryService) =>
         new TransientPlaybackService(repository, store, telemetry),
       inject: [TransientMediaRepository, TRANSIENT_AUDIO_STORE, TelemetryService],
+    },
+    // S8B-07 CP2-B (0207): the finished video's delivery; the same store client, its public keys under their own cap.
+    { provide: DistributionRepository, useFactory: (db: ReplayDatabase) => new DistributionRepository(db), inject: [REPLAY_DATABASE] },
+    {
+      provide: ExportDeliveryService,
+      useFactory: (repository: DistributionRepository, store: S3TransientAudioStore, telemetry: TelemetryService) =>
+        new ExportDeliveryService(repository, store, telemetry),
+      inject: [DistributionRepository, TRANSIENT_AUDIO_STORE, TelemetryService],
     },
   ],
 })

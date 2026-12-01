@@ -166,6 +166,11 @@ const ABSORBED = [
   // contract); each answers one bounded word from a handler that names PT409 too, and raises neither itself.
   'create_my_replay_draft_v1', 'revise_my_replay_draft_v1', 'prepare_my_replay_preview_v1',
   'finalize_my_replay_version_v1', 'reopen_my_replay_for_revision_v1',
+  // RE-ANCHORED by S8B-07 CP2-B G-1 (migration 0207, 2026-11-30): the creator's package preparation and publication reach
+  // the frozen I-06C / S5-02 / Public primitives' 40001 refusals (stale source, stale experience); each answers the bounded
+  // SOURCE_CHANGED from a handler that names PT409 too, and raises neither itself. Where 0207 is not applied they are no
+  // entry point. The availability hint and «إلغاء النشر» reach no 40001 raise and are not listed.
+  'prepare_my_replay_video_package_v1', 'publish_my_replay_video_v1',
 ];
 /** PT409 before 0150: 0135's AI-usage ledger conflicts. */
 const PRIOR_PT409 = ['public.begin_ai_provider_call_v1', 'public.settle_ai_provider_call_v1',
@@ -447,7 +452,19 @@ function proveReplayGuardedStructure(analysis) {
     /SELECT \* INTO committed FROM public \. public_experience_review_ready_commands c WHERE c \. id = p_command_id ; IF FOUND THEN IF committed \. request_ref <> request THEN RAISE EXCEPTION 'PUBLIC_EXPERIENCE_COMMAND_ID_CONFLICT' USING ERRCODE = '23505' ; END IF ; .*RETURN ; END IF ;/u,
     'the core answers a committed command (ALREADY_COMMITTED or 23505) before any stale comparison');
   const deleters = analysis.fns.filter((x) => /DELETE FROM public \. public_experience_review_ready_commands/u.test(codeOf(x.tokens)));
-  assert.deepEqual(deleters.map((x) => x.signature), [], 'no function removes a committed command');
+  // RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (0208 M-4, Product Owner Q-4 / N-3-B), declared: the ONE exception is the
+  // governed account erasure of the person's own Replay bridge rows - after it nobody exists to retry the command. It
+  // deletes only the commands of the experiences the bridge itself drafted for that person, and nothing else does.
+  const ERASURE = 'account_erasure_private.erase_replay_distribution_v1(uuid,uuid)';
+  const erasureApplied = analysis.fns.some((x) => x.signature === ERASURE);
+  assert.deepEqual(deleters.map((x) => x.signature), erasureApplied ? [ERASURE] : [], 'no function removes a committed command');
+  if (erasureApplied) {
+    const erasure = codeOf(deleters[0].tokens);
+    assert.match(erasure, /v_experiences := account_erasure_private \. replay_bridge_experiences_v1 \( p_user \) ;/u,
+      'the erasure removes only the experiences the Replay bridge drafted for the erased person');
+    assert.match(erasure, /DELETE FROM public \. public_experience_review_ready_commands x WHERE x \. experience_id = ANY \( v_experiences \) ;/u,
+      'and only their own ready commands');
+  }
 }
 
 /** The canonical guard check: every claim of the C1 classification, from the live catalog. */
@@ -470,7 +487,8 @@ async function verifyGuard(analysis = null) {
   const absorbed = [...entries.values()].filter((e) => e.reachesRetryableRaise && e.retryable.length === 0 && !(e.name in DETERMINISTIC));
   const writerV2 = entries.has('complete_shared_semantic_place_v2');
   const expectedAbsorbed = ABSORBED.filter((name) => name !== (writerV2 ? 'complete_shared_semantic_place_v1' : 'complete_shared_semantic_place_v2'))
-    .filter((name) => name !== 'complete_shared_world_qandeel_reply_v2' || entries.has(name));
+    .filter((name) => name !== 'complete_shared_world_qandeel_reply_v2' || entries.has(name))
+    .filter((name) => !['prepare_my_replay_video_package_v1', 'publish_my_replay_video_v1'].includes(name) || entries.has(name));
   assert.deepEqual(absorbed.map((e) => e.name).sort(), [...expectedAbsorbed].sort(), 'every other entry point that reaches a 40001 absorbs it');
   for (const e of absorbed) assert.ok(e.absorbed.length > 0, `${e.name} names its handler`);
   assert.deepEqual(raiseCensus(a).filter((r) => r.code === '40P01'), [], 'nothing raises 40P01');

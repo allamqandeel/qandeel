@@ -1,4 +1,5 @@
-import type { TransientAudioStore } from './transient-audio.store';
+import type { ClaimedPublicErasure, DistributionRepository } from './distribution.repository';
+import type { PublicVideoStore, TransientAudioStore } from './transient-audio.store';
 import type { ClaimedErasure, TransientMediaRepository } from './transient-media.repository';
 
 /**
@@ -18,6 +19,33 @@ export async function eraseClaimed(
     try {
       await store.removeTransient(claim.storage_key, null, AbortSignal.timeout(ERASURE_STORE_BUDGET_MS));
       gone = (await store.headTransient(claim.storage_key, null, AbortSignal.timeout(ERASURE_STORE_BUDGET_MS))) === null;
+    } catch {
+      gone = false;
+    }
+    if (!gone) {
+      result.deferred += 1;
+      continue;
+    }
+    try {
+      if (await repository.completeErasure(claim.storage_key, claim.lease_id)) result.erased += 1;
+      else result.deferred += 1;
+    } catch {
+      result.deferred += 1;
+    }
+  }
+  return result;
+}
+
+/** S8B-07 CP2-B (0207): the same pass over the public video's ledger (`replay-public/` keys). */
+export async function erasePublicClaimed(
+  repository: DistributionRepository, store: PublicVideoStore, claims: readonly ClaimedPublicErasure[],
+): Promise<{ erased: number; deferred: number }> {
+  const result = { erased: 0, deferred: 0 };
+  for (const claim of claims) {
+    let gone = false;
+    try {
+      await store.removePublicVideo(claim.storage_key, AbortSignal.timeout(ERASURE_STORE_BUDGET_MS));
+      gone = (await store.headPublicVideo(claim.storage_key, AbortSignal.timeout(ERASURE_STORE_BUDGET_MS))) === null;
     } catch {
       gone = false;
     }
