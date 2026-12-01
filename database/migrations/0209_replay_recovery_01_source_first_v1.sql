@@ -114,6 +114,14 @@ ALTER TABLE public.replay_analytical_projection_points ADD CONSTRAINT replay_ana
            WHEN 'HELD' THEN projection_live_head > held_session_position
            ELSE true END);
 
+-- RR-8 (a video for every Replay): a Replay of written messages alone has no recording run, so its export layout holds no
+-- run offset; it still lays out something - a run or a written pace - and at least one part. Every other shape stays.
+ALTER TABLE voice_private.export_audio_layouts DROP CONSTRAINT export_audio_layouts_shape_check;
+ALTER TABLE voice_private.export_audio_layouts ADD CONSTRAINT export_audio_layouts_shape_check CHECK (
+        (cardinality(run_offsets_ms) >= 1 OR cardinality(text_pace_ms) >= 1) AND cardinality(part_ends_ms) >= 1
+        AND array_position(run_offsets_ms, NULL) IS NULL AND array_position(part_ends_ms, NULL) IS NULL
+        AND array_position(text_pace_ms, NULL) IS NULL);
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. THE SOURCE-FIRST UNIVERSE: every turn the creator sees in the conversation, in the order they saw it.
 --      Eligible: a human turn that was not superseded or cancelled; a QANDEEL turn that completed. A spoken turn only
@@ -2103,6 +2111,146 @@ BEGIN
            CASE WHEN pp.state <> 'ABSENT' AND v_session_state = 'RECORDED' AND k.sp IS NOT NULL THEN pc.at END
       FROM completing k JOIN points pp ON pp.ord = k.ord LEFT JOIN placed pc ON pc.ord = k.ord
      ORDER BY k.ord;
+END$$;
+
+-- Forward-replaced from 0206_s8b_07_replay_export_audio_v1.sql (substitution "export-layout" in database/replay-recovery-0209-substitutions.mjs).
+CREATE OR REPLACE FUNCTION voice_private.transient_export_layout_v1(p_user_id uuid, p_replay_version_id uuid, p_text_pace_ms integer[])
+RETURNS TABLE (run_offsets_ms bigint[], part_ends_ms bigint[])
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  -- 20 minutes per part (AR-07); the 64 ms grid (3 AAC units of 1024 samples at 48 kHz); the V1 reading-pace bounds.
+  c_part_max bigint := 1200000;
+  c_grid bigint := 64;
+  c_pace_min integer := 3500;
+  c_pace_max integer := 12000;
+  v_kind text[];
+  v_entry integer[];
+  v_a bigint[];
+  v_b bigint[];
+  v_elapsed bigint[];
+  v_boundary text[];
+  v_cursor bigint := 0;
+  v_texts integer := 0;
+  v_runs integer := 0;
+  v_pending boolean := false;
+  v_pending_kind text;
+  v_pending_elapsed bigint;
+  v_pause bigint;
+  v_run_entry integer;
+  v_run_start bigint;
+  v_removed bigint;
+  v_held bigint;
+  v_at bigint;
+  v_offsets bigint[] := '{}';
+  v_quiet_from bigint[] := '{}';
+  v_quiet_to bigint[] := '{}';
+  v_ends bigint[] := '{}';
+  v_start bigint := 0;
+  v_cut bigint;
+  v_g bigint;
+  i integer;
+  j integer;
+BEGIN
+  IF p_text_pace_ms IS NULL OR array_position(p_text_pace_ms, NULL) IS NOT NULL
+     OR EXISTS (SELECT 1 FROM unnest(p_text_pace_ms) x WHERE x < c_pace_min OR x > c_pace_max) THEN
+    RAISE EXCEPTION 'TRANSIENT_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  SELECT array_agg(p.row_kind ORDER BY p.entry_ordinal, p.row_kind <> 'RUN', p.clock_start_ms),
+         array_agg(p.entry_ordinal ORDER BY p.entry_ordinal, p.row_kind <> 'RUN', p.clock_start_ms),
+         array_agg(p.clock_start_ms ORDER BY p.entry_ordinal, p.row_kind <> 'RUN', p.clock_start_ms),
+         array_agg(p.clock_end_ms ORDER BY p.entry_ordinal, p.row_kind <> 'RUN', p.clock_start_ms),
+         array_agg(p.elapsed_ms ORDER BY p.entry_ordinal, p.row_kind <> 'RUN', p.clock_start_ms),
+         array_agg(p.boundary_kind ORDER BY p.entry_ordinal, p.row_kind <> 'RUN', p.clock_start_ms)
+    INTO v_kind, v_entry, v_a, v_b, v_elapsed, v_boundary
+    FROM public.resolve_replay_version_audio_plan_v1(p_user_id, p_replay_version_id) p
+   WHERE p.row_kind IN ('RUN', 'TEXT', 'BOUNDARY', 'HELD');
+  IF v_kind IS NULL THEN
+    RAISE EXCEPTION 'TRANSIENT_NOT_AVAILABLE' USING ERRCODE = 'P0002';
+  END IF;
+
+  i := 1;
+  WHILE i <= cardinality(v_kind) LOOP
+    IF v_kind[i] = 'TEXT' THEN
+      v_texts := v_texts + 1;
+      IF v_texts > cardinality(p_text_pace_ms) THEN
+        RAISE EXCEPTION 'TRANSIENT_REQUEST_INVALID' USING ERRCODE = '22023';
+      END IF;
+      v_quiet_from := v_quiet_from || v_cursor;
+      v_cursor := v_cursor + p_text_pace_ms[v_texts];
+      v_quiet_to := v_quiet_to || v_cursor;
+      i := i + 1;
+    ELSIF v_kind[i] = 'BOUNDARY' THEN
+      IF v_pending OR v_runs = 0 THEN
+        RAISE EXCEPTION 'TRANSIENT_NOT_AVAILABLE' USING ERRCODE = 'P0002';
+      END IF;
+      v_pending := true;
+      v_pending_kind := v_boundary[i];
+      v_pending_elapsed := v_elapsed[i];
+      i := i + 1;
+    ELSIF v_kind[i] = 'RUN' THEN
+      v_runs := v_runs + 1;
+      IF v_runs > 1 THEN
+        -- The pause the phone's clock holds before a later run (`boundaryPauseMs`), wherever its text items fell.
+        IF NOT v_pending THEN
+          RAISE EXCEPTION 'TRANSIENT_NOT_AVAILABLE' USING ERRCODE = 'P0002';
+        END IF;
+        v_pause := CASE WHEN v_pending_kind = 'SAME_RECORDING' AND v_pending_elapsed IS NOT NULL AND v_pending_elapsed <= 3000
+                        THEN v_pending_elapsed ELSE 1500 END;
+        IF v_pending_kind NOT IN ('SAME_RECORDING', 'CROSS_RECORDING') OR v_pause < 0 THEN
+          RAISE EXCEPTION 'TRANSIENT_NOT_AVAILABLE' USING ERRCODE = 'P0002';
+        END IF;
+        v_quiet_from := v_quiet_from || v_cursor;
+        v_cursor := v_cursor + v_pause;
+        v_quiet_to := v_quiet_to || v_cursor;
+        v_pending := false;
+      END IF;
+      v_run_entry := v_entry[i];
+      v_run_start := v_a[i];
+      v_offsets := v_offsets || v_cursor;
+      v_removed := 0;
+      j := i + 1;
+      -- The run's held spans, in clock order: each is silence at its presented place (≤ 3000 ms real, otherwise 1500 ms).
+      WHILE j <= cardinality(v_kind) AND v_entry[j] = v_run_entry LOOP
+        IF v_kind[j] = 'HELD' THEN
+          v_held := v_b[j] - v_a[j];
+          v_at := v_cursor + (v_a[j] - v_run_start) - v_removed;
+          v_quiet_from := v_quiet_from || v_at;
+          v_quiet_to := v_quiet_to || (v_at + CASE WHEN v_held > 3000 THEN 1500 ELSE v_held END);
+          v_removed := v_removed + CASE WHEN v_held > 3000 THEN v_held - 1500 ELSE 0 END;
+        END IF;
+        j := j + 1;
+      END LOOP;
+      -- The run's file length: the 0196 rule (transient_plan_runs_v1), its clock span less what D-05.1 removes.
+      v_cursor := v_cursor + (v_b[i] - v_run_start) - v_removed;
+      i := j;
+    ELSE
+      i := i + 1;
+    END IF;
+  END LOOP;
+  -- REPLAY-RECOVERY-01 (0209, RR-8): a Replay of written messages alone is laid out on its paces alone; its parts are silence.
+  IF (v_runs = 0 AND v_texts = 0) OR v_pending THEN
+    RAISE EXCEPTION 'TRANSIENT_NOT_AVAILABLE' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_texts <> cardinality(p_text_pace_ms) THEN
+    RAISE EXCEPTION 'TRANSIENT_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+
+  -- The parts: from each part's start, the latest grid point within 20 minutes that lies in silence with 64 ms of it
+  -- on each side; only when no silence offers one, the grid point at 20 minutes.
+  WHILE v_cursor - v_start > c_part_max LOOP
+    v_cut := NULL;
+    FOR j IN 1 .. coalesce(cardinality(v_quiet_from), 0) LOOP
+      v_g := (least(v_quiet_to[j] - c_grid, v_start + c_part_max) / c_grid) * c_grid;
+      IF v_g >= v_quiet_from[j] + c_grid AND v_g > v_start AND (v_cut IS NULL OR v_g > v_cut) THEN
+        v_cut := v_g;
+      END IF;
+    END LOOP;
+    v_cut := coalesce(v_cut, ((v_start + c_part_max) / c_grid) * c_grid);
+    v_ends := v_ends || v_cut;
+    v_start := v_cut;
+  END LOOP;
+  v_ends := v_ends || v_cursor;
+  RETURN QUERY SELECT v_offsets, v_ends;
 END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------

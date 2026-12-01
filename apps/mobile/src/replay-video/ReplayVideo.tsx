@@ -19,7 +19,7 @@ import { ReplayVideoPreview } from '../replay-distribution/preview';
 import { exportAudioPresentation } from '../replay-export';
 import { replayMomentPaceMs, type ReplayPlayerView } from '../replay-player/player-controller';
 import { createReplayAvailabilitySource, type ReplayAvailabilitySourceState } from '../original-audio/replay-availability-source';
-import type { ReplayAudioPlan } from '../original-audio/replay-audio-clock';
+import { planFor, type ReplayAudioPlan } from '../original-audio/replay-audio-clock';
 import type { ReplayHistoryMoment, ReplayHistoryVersion } from '../runtime-entry';
 import { buildReplayVideoScene } from './scene';
 import type { ReplayVideoController, ReplayVideoNotice } from './video-controller';
@@ -53,6 +53,17 @@ export function videoPlan(stageClock: ReplayStageClock | null): { readonly plan:
   const detail = stageClock?.detail() as { readonly plan: ReplayAudioPlan | null; readonly timelinePlan?: ReplayAudioPlan | null } | undefined;
   const played = detail?.plan ?? null;
   return { plan: played ?? detail?.timelinePlan ?? null, played: played !== null };
+}
+
+/**
+ * REPLAY-RECOVERY-01 (RR-8: a video for every Replay): a Replay with no spoken message has no audio clock, and the player
+ * plays it on its written paces alone, its stage neutral. Its video is laid out the same way: a plan with no run, every
+ * moment a written one; the server's export audio is then silence of exactly those paces. Null when any moment is
+ * spoken: a spoken moment's video always waits for its clock's map.
+ */
+export function writtenOnlyPlan(moments: readonly ReplayHistoryMoment[]): ReplayAudioPlan | null {
+  if (moments.length === 0 || moments.some((moment) => moment.originalMedium === 'ORIGINAL_AUDIO')) return null;
+  return planFor(moments, [], []);
 }
 
 /**
@@ -108,8 +119,11 @@ export function useReplayVideoEntry(controller: ReplayVideoController, view: Rep
     // CP2-B (PO option (a), 2026-11-30): the video is always the WHOLE Replay. Before the first Play the clock holds only
     // the version's map read alone (`timelinePlan`: the same server rows and `buildPresentationMap` as the played set's,
     // and the played set's own map once held), so a video asks for no Play, plays no sound and moves no place.
-    const { plan, played } = videoPlan(stageClock);
-    if (composite === null || composite === undefined || held === undefined || held.status !== 'READY' || plan === null || images === null) return null;
+    const { plan: clockPlan, played } = videoPlan(stageClock);
+    if (composite === null || composite === undefined || held === undefined || held.status !== 'READY' || images === null) return null;
+    // REPLAY-RECOVERY-01 (RR-8): with no audio clock, a Replay of written messages alone is laid out on its paces alone.
+    const plan = clockPlan ?? (stageClock === null ? writtenOnlyPlan(held.moments) : null);
+    if (plan === null) return null;
     if (held.version.versionId !== versionId) return null;
     const presentation = replayPresentationClock(plan, held.moments, replayMomentPaceMs);
     if (presentation === null) return null;

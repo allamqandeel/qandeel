@@ -2,7 +2,7 @@
 // QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0). Every scenario runs through the production bodies 0209 ships,
 // inside a rolled-back transaction, with the PERSONAL_REPLAY gate set through its own operator function.
 //
-//   R00  catalogue: each of the sixteen forward-replaced functions is its origin statement plus exactly the declared
+//   R00  catalogue: each of the seventeen forward-replaced functions is its origin statement plus exactly the declared
 //        edits, written in 0209 and live; the additive columns and the replaced CHECKs; the census stays 36; the new
 //        surface is pinned, gated and exactly as wide as reviewed; no function refuses a moment for its analysis; the
 //        five step-by-step commands of S7-01 are retired: kept, and reached by no application role (R00e; the Product
@@ -185,9 +185,9 @@ async function rejected(operation, codes, message = null) {
 
 // ------------------------------------------------------------------ R00 catalogue
 async function verifyCatalogue(report) {
-  await report.section('R00a the sixteen forward replacements: origin + declared edits, written in 0209 and live, one each', async () => {
+  await report.section('R00a the seventeen forward replacements: origin + declared edits, written in 0209 and live, one each', async () => {
     const sql = migration('0209');
-    assert.equal(SUBSTITUTIONS.length, 16, 'exactly sixteen forward replacements');
+    assert.equal(SUBSTITUTIONS.length, 17, 'exactly seventeen forward replacements');
     for (const s of SUBSTITUTIONS) {
       const statement = substitutedStatement(s);
       assert.ok(statement.includes(TAG) || s.key === 'prepare-wrapper', `${s.key}: each edited body carries the 0209 tag`);
@@ -231,6 +231,10 @@ async function verifyCatalogue(report) {
     assert.ok(checks.replay_source_manifest_versions_source_basis_check, 'the basis CHECK');
     assert.match(checks.replay_source_manifest_versions_frontier_check, /SOURCE_TURNS/u);
     assert.match(checks.replay_source_manifest_items_shape_check, /personal_source_turn_id IS NOT NULL/u);
+    // RR-8: an export layout may hold no run (a Replay of written messages alone), never nothing at all.
+    const [layoutCheck] = await rows(`SELECT pg_get_constraintdef(oid) d FROM pg_constraint
+      WHERE conrelid = 'voice_private.export_audio_layouts'::regclass AND conname = 'export_audio_layouts_shape_check'`);
+    assert.ok(layoutCheck.d.includes('((cardinality(run_offsets_ms) >= 1) OR (cardinality(text_pace_ms) >= 1)) AND (cardinality(part_ends_ms) >= 1)'), layoutCheck.d);
     const [{ n }] = await rows(`SELECT count(*)::int n FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace
                                  WHERE c.relkind = 'r' AND ((ns.nspname = 'public' AND c.relname ~ '^replay') OR ns.nspname = 'replay_private')`);
     assert.equal(n, 36, 'no Replay relation is added');
@@ -563,6 +567,19 @@ async function verifyBehaviour(report) {
     assert.equal(typed.outcome, 'OPENED', `typed (${typed.outcome})`);
     const [typedHint] = await rt.call(A, VIDEO.READ, [typed.replay_id, typed.replay_version_id]);
     assert.equal(typedHint.create_available, true, 'a text-only source-first Replay is creatable as a video too');
+    // RR-8: and it is made. With no recording, its export audio is laid out on its written paces alone, as silence.
+    const [typedPackage] = await rt.call(A, VIDEO.PREPARE, [randomUUID(), typed.replay_id, typed.replay_version_id, 'DOWNLOAD']);
+    assert.equal(typedPackage.outcome, 'PREPARED', `a written-only Replay is packaged (${typedPackage.outcome})`);
+    await owner();
+    const [layout] = await rows('SELECT run_offsets_ms, part_ends_ms FROM voice_private.transient_export_layout_v1($1, $2, $3::integer[])',
+      [A, typed.replay_version_id, [4000, 5000]]);
+    assert.deepEqual([layout.run_offsets_ms, layout.part_ends_ms.map(Number)], [[], [9000]], 'no run; one part, the two paces of silence');
+    const parts = await rows('SELECT run_ordinal, job_state, expected_duration_ms FROM public.server_request_transient_export_audio_v1($1, $2, $3, $4::integer[])',
+      [A, typedPackage.package_id, randomUUID(), [4000, 5000]]);
+    assert.deepEqual(parts.map((x) => [x.run_ordinal, x.job_state, Number(x.expected_duration_ms)]), [[1, 'PENDING', 9000]],
+      'the export audio of a written-only Replay is requested: one silent part of its paces');
+    await rejected(() => rows('SELECT * FROM voice_private.transient_export_layout_v1($1, $2, $3::integer[])', [A, typed.replay_version_id, [4000]]),
+      ['22023'], /TRANSIENT_REQUEST_INVALID/u);
   });
 
   await scenario('R10 the same-row guard of a turn item; moments v2 isolation', async () => {

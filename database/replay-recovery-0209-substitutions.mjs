@@ -515,6 +515,18 @@ export const SUBSTITUTIONS = [
        + '      FROM completing k JOIN points pp ON pp.ord = k.ord LEFT JOIN placed pc ON pc.ord = k.ord\n'],
     ],
   },
+  {
+    // RR-8 (a video for every Replay): a Replay of written messages alone has no recording run. Its export audio is the
+    // silence of its written paces, laid out by the same rule; every other refusal of the layout is kept.
+    key: 'export-layout',
+    origin: '0206_s8b_07_replay_export_audio_v1.sql',
+    header: 'FUNCTION voice_private.transient_export_layout_v1(',
+    edits: [
+      ['  IF v_runs = 0 OR v_pending THEN\n',
+       `  -- ${TAG}, RR-8): a Replay of written messages alone is laid out on its paces alone; its parts are silence.\n`
+       + '  IF (v_runs = 0 AND v_texts = 0) OR v_pending THEN\n'],
+    ],
+  },
 ];
 
 function occurrences(text, part) {
