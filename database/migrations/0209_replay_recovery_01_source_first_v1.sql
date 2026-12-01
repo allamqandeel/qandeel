@@ -24,7 +24,9 @@
 --      source again answers the Replay already opened.
 --   4. VIDEO (§16). A source-first Replay is always bound to its source windows (render contract V2; a text-only one
 --      with zero windows), and the distribution source half admits the creator's own turns, so the established
---      save / share path works for it - the latest message, a held head, pending or failed analysis included.
+--      save / share path works for it - the latest message, a held head, pending or failed analysis included. A Replay
+--      of written messages alone has no recording run: its export audio is laid out on its written paces alone, as
+--      silence (the export layout, forward-replaced, and the layouts' shape CHECK, replaced under its own name).
 --   5. ONE PATH (the Product Owner's architectural clarification, 2026-12-01: one engine, no competing execution path,
 --      no fallback to a mandatory draft). The five step-by-step commands of 0169 (draft, revise, preview, finalize,
 --      reopen) are RETIRED: no application role reaches them, so the one act above is the only way a Replay is made.

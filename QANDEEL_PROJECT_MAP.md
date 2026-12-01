@@ -1,5 +1,7 @@
 # QANDEEL — Project Map
 
+> **`REPLAY-RECOVERY-01` — SOURCE-FIRST PERSONAL REPLAY — DELIVERED AS A DRAFT PULL REQUEST FOR REVIEW — NOT MERGED, NOT CLOSED — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** the first task of the Product Owner's `RECOVERY-01` roadmap: 1. REPLAY (active); 2. INTEL; 3. MAP; 4. VOICE; 5. IDENTITY & PREFERENCES (not started); 6. `QANDEEL-REAL-EXPERIENCE-02` (pending). `QANDEEL-REAL-EXPERIENCE-01` stays FAILED — NOT ACCEPTED BY THE PRODUCT OWNER. Evidence: the [REPLAY-RECOVERY-01 record](docs/e2e/QANDEEL_REPLAY_RECOVERY_01_RECORD_v1.md). The candidate [controlled amendment v1.0](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0.md) binds only when the pull request merges on the Product Owner's explicit authorization; migration `0209` (next free `0210`). The Product Owner's six permanent architectural principles bind Replay: one engine, modified and superseded in place; one source of truth; obsolete paths retired with no fallback; backward compatibility without a competing legacy runtime; exact user selection; version and regression control. `QAN-BL-INTEL-08` (Issue #421) stays admitted as recorded; `QAN-BL-REPLAY-LIM-02` is admitted. **Backlog: 124 items** (63 / 5 / 19 / 37 by status; 69 / 50 / 5 by severity). Every release blocker, `HONOR-CORR-01` (suspended) and the physical-iPhone requirement are preserved; nothing here authorizes a merge, a deployment or another recovery task.
+>
 > **`QANDEEL-REAL-EXPERIENCE-01` — FIRST REAL EXPERIENCE DONE (two HONOR calls, 2026-12-01) — NOT ACCEPTED BY THE PRODUCT OWNER; INVESTIGATION DELIVERED OUTSIDE `main` — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** the milestone remains a product-acceptance milestone, not a backlog item. Its report, investigation and recovery proposal live at `E:/QANDEEL_REPORTS/QANDEEL-REAL-EXPERIENCE-01/` (not in the repository). First governance outcome: **`QAN-BL-INTEL-08` admitted** (GitHub Issue #421; the `0191` per-user calendar-day analysis budget as artificial daily rationing of funded use), owner Stage 9, `HIGH`, `DEFERRED — OWNED`; `QAN-BL-INTEL-05`'s reopen condition is met (Backlog §5 / change log). Migration `0191` and every runtime file are unchanged; nothing here authorizes implementation. Backlog: 123 items.
 >
 > **S8B-07 CP2-B — MERGED through PR #420 AS `9820c4e9` (ACCEPTED HEAD `e8d4dfdc`) WITH TWO SCOPED CI EXCEPTIONS — ENGINEERING SCOPE ONLY, NOT CLOSED; `QANDEEL-REAL-EXPERIENCE-01` AUTHORIZED AND IN PREPARATION — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.27. Where it differs from the entries below, it binds.
@@ -1048,6 +1050,12 @@ proposal and the consolidated recovery plan are delivered outside the repository
 (`E:/QANDEEL_REPORTS/QANDEEL-REAL-EXPERIENCE-01/investigation/`). First governance outcome: `QAN-BL-INTEL-08` admitted
 (Issue #421); `QAN-BL-INTEL-05`'s reopen condition met. The milestone stays a product-acceptance milestone, not a
 backlog item; no implementation is authorized by it.
+
+*Addendum 2026-12-01 (`RECOVERY-01`):* the milestone stays FAILED — NOT ACCEPTED. The Product Owner approved the
+`RECOVERY-01` roadmap: REPLAY first (`REPLAY-RECOVERY-01`, the [REPLAY-RECOVERY-01 record](docs/e2e/QANDEEL_REPLAY_RECOVERY_01_RECORD_v1.md); a Draft pull request, not merged), then INTEL,
+MAP, VOICE and IDENTITY & PREFERENCES (not started), then `QANDEEL-REAL-EXPERIENCE-02` (pending). The Replay proof ran on
+an isolated copy of the experience database; the original database, its recordings, logs and analytical evidence were
+not written.
 
 ### S8A-01 — 2026-10-21 (MERGED through PR #353 as `d566a7e7`; within the 2026-10-20 direction below)
 

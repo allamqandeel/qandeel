@@ -322,6 +322,7 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-REPLAY-S9-01` | Stage 9 Must Complete Public Publishing and CW2-08 for Every Source, Integrate Replay Without Rebuilding It, and Close Only With No Replay Regression | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-REPLAY-ERASE-01` | Transient Media Erasure Ledger Stamps `erasure_late_at` on an On-Time Erasure (the Sweep Runs Before the Claim) | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-08` | Live-Call Analysis Admission Rations Funded Use by an Independent Per-User Calendar-Day Budget (`0191` `daily_attempt_budget` = 2000, UTC day, PARKED `DAILY_BUDGET_EXHAUSTED`) — Product Owner Rejection of Artificial Daily Rationing (Issue #421) | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-REPLAY-LIM-02` | Personal Replay Bounds Kept by REPLAY-RECOVERY-01 for the Product Owner's Review: an Unplayable Original Voice Refuses the Whole Selection, 10 000 Written Messages per Video, the Oldest-100 Replay List | `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | `MEDIUM` | `DEFERRED — OWNED` |
 
 ---
 
@@ -4905,6 +4906,44 @@ Roadmap §3 "Plans / Credits / Usage Economy".
 Admitted at the Product Owner's designation (Issue #421; `QANDEEL-REAL-EXPERIENCE-01` review, 2026-12-01). Documentation
 only; migration `0191` stays as merged. Nothing here authorizes implementation or starts Stage 9 (BG-07).
 
+### `QAN-BL-REPLAY-LIM-02` — Personal Replay Bounds Kept by REPLAY-RECOVERY-01 for the Product Owner's Review: an Unplayable Original Voice Refuses the Whole Selection, 10 000 Written Messages per Video, the Oldest-100 Replay List
+
+- **Title / Finding:** REPLAY-RECOVERY-01 removed every Replay restriction that depended on analysis, the open head or a
+  draft. Three product-facing bounds remain. Each is reported here, not hidden (the brief §13 and §25):
+  1. **An unplayable original voice refuses the whole selection** (the amendment's B-1). When a selected spoken message's
+     recording can no longer be read, the open act answers `RECORDING_UNAVAILABLE` and makes nothing. That happens after
+     the 30-day recording retention, and for a call still in progress, whose recording is stored only when it ends. A
+     whole-conversation Replay of a conversation holding such a call is therefore refused; any part without it stays
+     replayable. The phone says only the general "This isn't available right now." (`notAvailable`, S4-01 Copy Gate),
+     which does not tell the person why or that the rest can still be replayed.
+  2. **More than 10 000 written messages in one video is refused** (B-3): the export request's text paces are bounded at
+     10 000 in the mobile export (`PACES_MAX`), and in `0206` `server_request_transient_export_audio_v1`
+     (`TRANSIENT_REQUEST_INVALID`). At the shortest pace that is more than four hours of written messages.
+  3. **The conversation's Replay list returns the oldest 100** (B-6): `0169` `list_my_conversation_replays_v1` is
+     `ORDER BY created_at ASC LIMIT 100`. No surface reads it today.
+- **Source:** the [REPLAY-RECOVERY-01 controlled amendment](canonical-authority/connected-worlds-v2/architecture/QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0.md)
+  §4; the [REPLAY-RECOVERY-01 record](e2e/QANDEEL_REPLAY_RECOVERY_01_RECORD_v1.md) §4.
+- **Why not current work:** case 1 sits between two of the Product Owner's binding rules: an original voice is played as
+  it was or not at all (D-08), and the selection is exact, never shortened (Architectural Clarification 5). Choosing
+  between omitting the message, showing it without its voice, or refusing is a product decision, and new wording needs the
+  Copy Gate. Case 2 is a request-size guard that no measured Replay approaches; lifting it means segmenting one export
+  request across three layers. Case 3 has no consumer.
+- **Owner task:** `S8B-07 — Original Audio Replay, Media Rendering & Distribution` (the owner of `QAN-BL-REPLAY-LIM-01`).
+- **Severity:** `MEDIUM` — a person can be refused a whole-conversation Replay once a call in it is older than 30 days,
+  and is not told why; nothing is lost or misrepresented.
+- **Reopen condition:** the Product Owner's decision on case 1; a request for, or a measurement of, a video above 10 000
+  written messages; any surface that lists a person's Replays.
+- **Required future properties:** an original voice is never replaced by synthesis or a transcript without the Product
+  Owner's decision; the selection is never silently shortened; a refusal says what the person can still do; no new
+  duration ceiling is introduced.
+- **Anti-duplication:** checked against all 123 earlier IDs and every tombstone. `QAN-BL-REPLAY-LIM-01` holds the
+  distribution limits (6 h, 4 GiB, 16 MiB), not these. `QAN-BL-REPLAY-S9-01` is Stage 9's Public publishing and
+  continuity, and `QAN-BL-REPLAY-ERASE-01` the transient erasure ledger.
+- **Status:** `DEFERRED — OWNED`
+
+Admitted by `REPLAY-RECOVERY-01` (2026-12-01; effective from the merge of its pull request) under BG-06 / BG-08, as the
+brief's §13 and §25 require. Nothing here authorizes implementation (BG-07).
+
 ## 6. Tombstones
 
 ### `QAN-BL-INTEL-01` — Personal Evidence Invalidation → Derived Understanding Re-evaluation (PG-02)
@@ -5780,19 +5819,21 @@ Tombstoned by `S8B-07` CP1-B under the Product Owner's order of 2026-11-08 (BG-0
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 62 |
+| `DEFERRED — OWNED` | 63 |
 | `VALIDATION — OPEN` | 5 |
 | `OPEN — UNASSIGNED` | 19 |
 | `CLOSED — TOMBSTONE` | 37 |
-| **Total** | **123** |
+| **Total** | **124** |
 
 | Severity | Count |
 | --- | ---: |
 | `HIGH` | 69 |
-| `MEDIUM` | 49 |
+| `MEDIUM` | 50 |
 | `LOW` | 5 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`REPLAY-RECOVERY-01`, 2026-12-01):* 124 with `QAN-BL-REPLAY-LIM-02` added.
 
 *Count correction (`QANDEEL-REAL-EXPERIENCE-01` review, 2026-12-01):* before this change the two tables printed 121 /
 60 / 4 while the §4 index already held 122 rows (61 `DEFERRED — OWNED`, 5 `LOW`) — the tables had lagged the index by
@@ -7745,6 +7786,20 @@ implementation).** Everything above stays as recorded.
   `QAN-BL-REPLAY-ERASE-01` admission).
 - **Index after this change: 123 items (adds `QAN-BL-INTEL-08`, removes none); 62 / 5 / 19 / 37 by status,
   69 / 49 / 5 by severity.**
+
+**`REPLAY-RECOVERY-01` — Source-first Personal Replay (2026-12-01; the first `RECOVERY-01` task; effective from the merge
+of its pull request).** Everything above stays as recorded.
+- **Inherited at kickoff (BG-05): none.** No open item names `REPLAY-RECOVERY-01` as its owner. The brief's preserved
+  blockers stay as they are: `QAN-BL-INTEL-05`, `QAN-BL-INTEL-07`, `QAN-BL-INTEL-08`, `QAN-BL-AI-01` and
+  `QAN-BL-VOICE-10`, with `HONOR-CORR-01` (suspended), H-3 and O-2, the remaining S8A / S8B obligations and Stage 9.
+- **`QAN-BL-REPLAY-LIM-02` admitted** (BG-06 / BG-08): the three product-facing bounds the task kept and reports, not
+  hides. An unplayable original voice refuses the whole selection, with a general message. A video of more than 10 000
+  written messages is refused. The conversation's Replay list returns the oldest 100. Owner `S8B-07`, `MEDIUM`,
+  `DEFERRED — OWNED`.
+- **Unchanged:** `QAN-BL-REPLAY-LIM-01`, `QAN-BL-REPLAY-S9-01`, `QAN-BL-REPLAY-ERASE-01`, `QAN-BL-CI-06` and
+  `QAN-BL-VIS-02`.
+- **Index after this change: 124 items (adds `QAN-BL-REPLAY-LIM-02`, removes none); 63 / 5 / 19 / 37 by status,
+  69 / 50 / 5 by severity.**
 
 ## 8. What is deliberately not in this backlog
 

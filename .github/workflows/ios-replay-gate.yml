@@ -116,7 +116,7 @@ jobs:
       - name: Set the simulator language and prove the driver
         env: {LANGTAG: '${{ matrix.langtag }}', LANGLOC: '${{ matrix.langloc }}'}
         run: bash scripts/cosmos-ios-world/setup.sh "$IOS_SIM_UDID" "$RUNNER_TEMP/evidence"
-      - name: Replay gate (save and open; one Play through; the timeline; a step playing and held)
+      - name: Replay gate (one open act, a part and the whole; one Play through; the timeline; a step playing and held)
         timeout-minutes: 40
         env: {GATE_LANG: '${{ matrix.lang }}'}
         run: bash scripts/ios-replay-gate/run-replay-gate.sh "$RUNNER_TEMP/evidence/gate" "$IOS_SIM_UDID"
