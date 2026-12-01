@@ -67,9 +67,17 @@ export function ReplayDistributionSheet({ controller, language, preview, onClose
       {live && !busy && state.offered.share ? action('share', () => void controller.share(), 'qandeel-replay-distribution-share') : null}
       {live && !busy && state.offered.publish && !state.published && !confirming
         ? action('publish', () => setConfirming(true), 'qandeel-replay-distribution-publish') : null}
+      {/* REPLAY-DIST-01 M-2c, FINAL CORRECTION F-1: while the shared Public gate is closed the publish act stays VISIBLE as
+          a disabled control (never hidden): pressing it does nothing (no confirmation, no package, no upload), and the
+          approved line under it says why. */}
       {live && !busy && state.offered.publishNotOpen && !state.published
-        ? <View testID="qandeel-replay-distribution-publish-not-open" accessible accessibilityLabel={`${copy.publish}. ${copy.publishNotOpen}`}>
-            {text('publish', 'supporting')}{text('publishNotOpen')}
+        ? <View testID="qandeel-replay-distribution-publish-not-open" style={{ gap: 4 }}>
+            <Control palette={palette} language={language} accessibilityLabel={`${copy.publish}. ${copy.publishNotOpen}`}
+              accessibilityState={{ disabled: true }} onPress={() => undefined} testID="qandeel-replay-distribution-publish-unavailable"
+              style={{ alignSelf: 'stretch', paddingHorizontal: 12 }}>
+              {text('publish', 'action', palette.secondary)}
+            </Control>
+            {text('publishNotOpen')}
           </View> : null}
       {live && !busy && confirming ? (
         <View testID="qandeel-replay-distribution-confirm" style={{ gap: 8 }}>

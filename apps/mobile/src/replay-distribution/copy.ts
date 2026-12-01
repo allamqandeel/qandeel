@@ -26,7 +26,7 @@ interface Row {
 }
 
 const approved = (ar: string, en: string): Row => ({ ar, en, status: 'APPROVED', source: 'S8B-07 CP2-B Product Copy Gate (CLOSED, R2 FINAL 2026-11-30)' });
-const proposed = (ar: string, en: string): Row => ({ ar, en, status: 'PROPOSED', source: 'S8B-07 CP2-B REPLAY-DIST-01 M-2c (awaiting the Copy Gate)' });
+const approvedDist01 = (ar: string, en: string): Row => ({ ar, en, status: 'APPROVED', source: 'S8B-07 CP2-B REPLAY-DIST-01 Copy Gate (CLOSED, FINAL CORRECTION F-1 2026-12-01)' });
 const reused = (ar: string, en: string): Row => ({ ar, en, status: 'APPROVED', source: 'S7-02 Product Copy Gate (CLOSED), reused verbatim' });
 
 export const REPLAY_DISTRIBUTION_COPY_ROWS = Object.freeze({
@@ -51,9 +51,10 @@ export const REPLAY_DISTRIBUTION_COPY_ROWS = Object.freeze({
   publishConfirm: approved('تأكيد النشر', 'Confirm publishing'),
   /**
    * REPLAY-DIST-01 M-2c (0208): under the publish act while the shared Public gate is closed for every Public topic (N-1-B):
-   * the act is shown, never hidden, and nothing is prepared. PROPOSED: awaits the Product Owner's Copy Gate.
+   * the act is shown, never hidden, it cannot be pressed, and nothing is prepared. APPROVED in the Product Owner's own
+   * Arabic wording (FINAL CORRECTION F-1, 2026-12-01); the English is its translation.
    */
-  publishNotOpen: proposed('النشر في العالم العام غير مفتوح بعد.', 'Publishing in Public World is not open yet.'),
+  publishNotOpen: approvedDist01('النشر في العالم العام غير متاح حاليًا.', 'Publishing in Public World is not available right now.'),
   uploading: approved('جارٍ رفع الفيديو…', 'Uploading the video…'),
   cancel: approved('إلغاء', 'Cancel'),
   cancelled: approved('أُلغي.', 'Cancelled.'),

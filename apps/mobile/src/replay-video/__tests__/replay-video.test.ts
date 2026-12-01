@@ -15,6 +15,7 @@ import { createReplayVideoController, mintReplayVideoFileId, type ReplayVideoPor
 import type { ReplayVideoScene } from '../scene';
 import type { ReplayDistributionPorts } from '../../replay-distribution/controller';
 import type { ReplayExportOutcome } from '../../replay-export';
+import { replayExportFrameCount } from '../../replay-cosmos';
 
 const mockStart = jest.fn();
 jest.mock('../../replay-export', () => ({ ...jest.requireActual('../../replay-export'), startReplayVideoExport: (...args: unknown[]) => mockStart(...args) }));
@@ -193,6 +194,15 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
     const pressed = h.controller.create(h.build);
     await flush();
     expect(h.controller.getState()).toMatchObject({ phase: 'CREATING', percent: 0 });
+    // F-4 (the PO keeps the percentage): every frame the engine hands over counts, drawn or repeated, because the engine
+    // lets the app run once after each. Counting the renderer's draws alone stopped near 10 %. It holds at 99 until READY.
+    const engine = mockStart.mock.calls[0]?.[1] as { yieldToApp: () => Promise<void> };
+    const total = replayExportFrameCount(4000);
+    const half = Math.ceil(total / 2);
+    for (let i = 0; i < half; i += 1) await engine.yieldToApp();
+    expect(h.controller.getState()).toMatchObject({ phase: 'CREATING', percent: Math.floor((half * 100) / total) });
+    for (let i = half; i < total; i += 1) await engine.yieldToApp();
+    expect(h.controller.getState()).toMatchObject({ phase: 'CREATING', percent: 99 });
     expect(h.log.slice(0, 2)).toEqual(['prepare DOWNLOAD cmd-1', `audio ${P}`]);
     // HONOR H-3: the working copy's id is its shared file name; opaque, nothing of the package (nor any of its parts).
     const exported = /^export (.+)$/u.exec(h.log[2] ?? '')?.[1] ?? '';

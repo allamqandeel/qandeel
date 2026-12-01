@@ -80,7 +80,7 @@ export type ReplayVideoNotice = null | 'UNAVAILABLE' | 'FAILED' | 'LIVE_CALL' | 
 
 export interface ReplayVideoState {
   readonly phase: ReplayVideoPhase;
-  /** CREATING: how much of the video is drawn (0 – 100), or null before the first frame. */
+  /** CREATING: how many of the video's frames are encoded, in percent (0 – 99; READY ends it), or null before CREATING. */
   readonly percent: number | null;
   readonly notice: ReplayVideoNotice;
   /** READY: the finished video's sheet. */
@@ -128,17 +128,19 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
   const offered = () => hint !== null && hint.create && ports.native !== null && ports.delivery !== null;
   const same = (a: ReplayVideoTarget | null, b: ReplayVideoTarget | null) => a?.replayId === b?.replayId && a?.versionId === b?.versionId;
 
-  const counting = (renderer: ReplayExportRenderer, total: number): ReplayExportRenderer => {
-    let drawn = 0;
-    return {
-      async draw(frame) {
-        const pixels = await renderer.draw(frame);
-        drawn += 1;
-        const percent = Math.min(99, Math.floor((drawn * 100) / Math.max(1, total)));
-        if (state.phase === 'CREATING' && percent !== state.percent) set({ percent });
-        return pixels;
-      },
-      dispose: () => renderer.dispose(),
+  /**
+   * CP2-B FINAL CORRECTION F-4 (the PO keeps the percentage): the percentage counts every frame handed to the encoder,
+   * drawn or repeated. The engine lets the app run exactly once after each frame it submits (`yieldToApp`), so that is
+   * where a frame is counted. Counting only the renderer's draws stopped near 10 %, because an unchanged frame is
+   * repeated, never drawn. It never reaches 100 before READY: the encoder's finish and the server's re-check follow.
+   */
+  const counting = (yieldToApp: () => Promise<void>, total: number): (() => Promise<void>) => {
+    let frames = 0;
+    return () => {
+      frames += 1;
+      const percent = Math.min(99, Math.floor((frames * 100) / Math.max(1, total)));
+      if (state.phase === 'CREATING' && percent !== state.percent) set({ percent });
+      return yieldToApp();
     };
   };
 
@@ -184,8 +186,8 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
       const total = replayExportFrameCount(scene.scene.timeline.durationMs);
       set({ phase: 'CREATING', percent: 0 });
       run = startReplayVideoExport({ id: mintReplayVideoFileId(), scene: scene.scene }, {
-        native, renderer: counting(ports.renderer(scene.scene, images), total), liveCall: ports.liveCall,
-        audio: (folder) => audio.prepare(folder), revalidate: () => audio.revalidate(), yieldToApp: ports.yieldToApp,
+        native, renderer: ports.renderer(scene.scene, images), liveCall: ports.liveCall,
+        audio: (folder) => audio.prepare(folder), revalidate: () => audio.revalidate(), yieldToApp: counting(ports.yieldToApp, total),
       });
       let outcome: ReplayExportOutcome;
       try { outcome = await run.done; } finally { run = null; scene.dispose(); }

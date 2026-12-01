@@ -375,10 +375,14 @@ describe('the sheet and its words (the CP2-B Copy Gate)', () => {
       expect(`${row.ar} ${row.en}`).not.toMatch(/أُرسل|أرسل|استُلم|sent\b|received|delivered|erased everywhere|deleted everywhere/iu);
     }
     // The gate is CLOSED (R2 FINAL, 2026-11-30) for its 26 rows, every one approved; the two S7-02 rows reused verbatim.
-    // REPLAY-DIST-01 M-2c adds exactly ONE row, PROPOSED until the Product Owner's Copy Gate: `publishNotOpen`.
+    // REPLAY-DIST-01 M-2c adds exactly ONE row, `publishNotOpen`, APPROVED in the Product Owner's own Arabic wording
+    // (FINAL CORRECTION F-1, 2026-12-01): every row of the gate is now approved.
     const rows = Object.values(REPLAY_DISTRIBUTION_COPY_ROWS);
     expect(rows).toHaveLength(27);
-    expect(Object.entries(REPLAY_DISTRIBUTION_COPY_ROWS).filter(([, r]) => r.status !== 'APPROVED').map(([k]) => k)).toEqual(['publishNotOpen']);
+    expect(Object.entries(REPLAY_DISTRIBUTION_COPY_ROWS).filter(([, r]) => r.status !== 'APPROVED').map(([k]) => k)).toEqual([]);
+    expect([replayDistributionCopy('ar').publishNotOpen, replayDistributionCopy('en').publishNotOpen]).toEqual([
+      'النشر في العالم العام غير متاح حاليًا.', 'Publishing in Public World is not available right now.']);
+    expect(REPLAY_DISTRIBUTION_COPY_ROWS.publishNotOpen.source).toMatch(/REPLAY-DIST-01 Copy Gate \(CLOSED, FINAL CORRECTION F-1 2026-12-01\)/u);
     expect(rows.filter((r) => r.source.startsWith('S7-02')).map((r) => r.ar)).toEqual(['هذا غير متاح الآن.', 'تعذّر ذلك الآن.']);
     // Unpublishing is «إلغاء النشر», never «سحب»; Public World is «العالم العام» in Arabic, never a Latin name.
     for (const row of rows) expect(row.ar).not.toMatch(/سحب|سُحب|PUBLIC|WORLD/u);
@@ -408,13 +412,23 @@ describe('the sheet and its words (the CP2-B Copy Gate)', () => {
     expect(screen.queryByTestId('qandeel-replay-distribution-publish-not-open')).toBeNull();
   });
 
-  it('REPLAY-DIST-01 M-2c: Public publication not open - the act is SHOWN as not open yet, never prepared, never pressable', async () => {
+  it('REPLAY-DIST-01 M-2c / F-1: Public publication not open - the act is a VISIBLE disabled button with the approved line, never prepared', async () => {
     const w = world({ downloadOnly: true, offer: { share: true, publish: false, publishNotOpen: true } });
     const screen = await render(<ReplayDistributionSheet controller={w.d} language="ar" onClose={() => undefined} />);
     await act(flush);
     expect(w.d.getState().offered).toEqual({ save: true, share: true, publish: false, publishNotOpen: true });
-    const notOpen = screen.getByTestId('qandeel-replay-distribution-publish-not-open');
-    expect(notOpen.props.accessibilityLabel).toBe('نشر في العالم العام. النشر في العالم العام غير مفتوح بعد.');
+    expect(screen.getByTestId('qandeel-replay-distribution-publish-not-open')).toBeTruthy();
+    // F-1: the button is shown (never hidden), its accessible state is disabled, and its name carries why.
+    const button = screen.getByTestId('qandeel-replay-distribution-publish-unavailable');
+    expect(button.props.accessibilityRole).toBe('button');
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(button.props.accessibilityLabel).toBe('نشر في العالم العام. النشر في العالم العام غير متاح حاليًا.');
+    expect(screen.getByText('نشر في العالم العام')).toBeTruthy();
+    expect(screen.getByText('النشر في العالم العام غير متاح حاليًا.')).toBeTruthy();
+    // Pressing it does nothing: no confirmation, no package, no upload.
+    await fireEvent.press(button);
+    await act(flush);
+    expect(screen.queryByTestId('qandeel-replay-distribution-confirm')).toBeNull();
     expect(screen.queryByTestId('qandeel-replay-distribution-publish')).toBeNull();
     expect(screen.getByTestId('qandeel-replay-distribution-save')).toBeTruthy();
     expect(screen.getByTestId('qandeel-replay-distribution-share')).toBeTruthy();
