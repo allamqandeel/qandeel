@@ -68,6 +68,9 @@ later() { node -e 'process.stdout.write(Number(process.argv[2]) > Number(process
 # the place, s). "ok": the step back was taken while playing in the long turn (moment 3: 7.5-12.5 s of the fixture part)
 # and the step forward while playing before its target; "late": a touch came after that window or after the end (h at
 # 22.5); "stopped": a touch found the part held part-way although nothing paused it; "none": not two touches.
+# Between "ok"'s two touches the part plays on, so before the step forward it may pass on through moments 3 and 5 in
+# their order (REPLAY-RECOVERY-01, run 46749133148, i17-en: back at 11.8 s -> 6.0 s, forward at 15.3 s -> 20.7 s,
+# visited 1-2-3-2-3-5-6). The verdict accepts exactly that, and nothing out of order.
 taken_playing() { node -e 'const [at, fe] = process.argv.slice(1); const a = at.split(",").filter((s) => /^[ph][0-9.]+$/u.test(s)).map((s) => ({ p: s[0] === "p", t: Number(s.slice(1)) }));
     let v = "ok";
     if (a.length !== 2) v = "none";
@@ -130,12 +133,16 @@ if journey; then
   else result J-OPEN-ACTION FAIL "the part's action says \"$action\", not RS-02"; fi
   if [ "$action" != none ]; then
     mt j-open tap.yaml ID=qandeel-replay-open
-    if mt j-player wait-id.yaml ID=qandeel-replay-player MS=15000; then shot j-player; result J-OPENS-PART PASS 'the one action opened the Replay player: no Save, no saved line'
-    else shot j-player-failed; dump j-player-failed; result J-OPENS-PART FAIL 'no Replay player within 15 s of the one action'; fi
+    if mt j-player wait-id.yaml ID=qandeel-replay-player MS=15000; then shot j-player; opened=yes
+    else shot j-player-failed; dump j-player-failed; opened=no; fi
     sent="$(sent_open j-sent)"
+    # The rows follow CASES (run 46749133148 wrote J-OPENS-PART first, and validate_results refused every cell): what
+    # the act sent is read once the player is left, so J-OPENS-PART, judged first, is written after J-PART-EXACT.
     if [ "$sent" = 'open=PART:0001-0004' ]; then result J-PART-EXACT PASS "the act named exactly the two chosen ends ($sent)"
     else result J-PART-EXACT FAIL "the act named \"$sent\", not exactly the two chosen ends (open=PART:0001-0004)"; fi
-  else for c in J-OPENS-PART J-PART-EXACT; do result "$c" 'NOT TESTED' 'there was no action to tap'; done; fi
+    if [ "$opened" = yes ]; then result J-OPENS-PART PASS 'the one action opened the Replay player: no Save, no saved line'
+    else result J-OPENS-PART FAIL 'no Replay player within 15 s of the one action'; fi
+  else for c in J-PART-EXACT J-OPENS-PART; do result "$c" 'NOT TESTED' 'there was no action to tap'; done; fi
 else
   shot j-failed; dump j-failed
   for c in J-OPEN-ACTION J-PART-EXACT J-OPENS-PART; do result "$c" 'NOT TESTED' "precondition: $JWHY"; done
@@ -187,7 +194,7 @@ if open_player c2; then
     elif [ "$pre" = stopped ]; then result C-SEEK-PLAYING FAIL "a touch found the part held although nothing paused it and it had not ended (at=$(field "$r" at)): $r"
     elif [ $rc -ne 0 ]; then result C-SEEK-PLAYING FAIL "the steps at $bp / $fp were not both taken and landed while playing (see c2-steps.log): $r"
     elif [ "$(near "$l1" "$be" 0.25 1.0)" = yes ] && [ "$(near "$l2" "$fe" 0.25 1.0)" = yes ] && [ "$(field "$r" seeks)" = 2 ] \
-      && printf '%s' "$(field "$r" visited)" | grep -Eq -- '-3-2-(3-)?6$' && [ "$(field "$r" end)" = 1 ] && [ "$(field "$r" cont)" = OK ]; then
+      && printf '%s' "$(field "$r" visited)" | grep -Eq -- '-3-2-(3-(5-)?)?6$' && [ "$(field "$r" end)" = 1 ] && [ "$(field "$r" cont)" = OK ]; then
       result C-SEEK-PLAYING PASS "back at $bp -> $l1 s (asked ${be} ms), forward at $fp -> $l2 s (asked ${fe} ms), then to the end unbroken: $r"
     else result C-SEEK-PLAYING FAIL "back at $bp (asked ${be} ms) / forward at $fp (asked ${fe} ms) while playing: $r"; fi
   fi

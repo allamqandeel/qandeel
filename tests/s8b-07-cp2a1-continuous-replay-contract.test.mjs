@@ -203,7 +203,13 @@ test('iOS gate: the proof build only behind its flag; three BG-10 cells; pinned 
   assert.match(gate, /m="\$\(line_point c3-line0 0\.6\)"; b="\$\(line_point c3-line 0\.5\)"; f="\$\(line_point c3-line2 0\.8\)"/u);
   assert.match(gate, /\[ "\$\(field "\$r" seeks\)" != 3 \] \|\| \[ "\$\(all_held "\$\(field "\$r" at\)" 3\)" != yes \]/u);
   assert.match(gate, /grep -Eq -- '-5-3-6\$'/u);
-  assert.match(gate, /grep -Eq -- '-3-2-\(3-\)\?6\$'/u);
+  // REPLAY-RECOVERY-01 (run 46749133148, i17-en): the step forward may come after the part played on from moment 2 into
+  // 3 and 5 - the precondition allows any forward touch before its target - so the natural order 2-3-5 is accepted
+  // before 6, and nothing out of order. The lands, the two seeks, the end and the continuity are unchanged.
+  assert.match(gate, /grep -Eq -- '-3-2-\(3-\(5-\)\?\)\?6\$'/u);
+  // REPLAY-RECOVERY-01 (run 46749133148): the journey's rows are written in CASES order, J-PART-EXACT before J-OPENS-PART.
+  assert.match(gate, /then result J-PART-EXACT PASS [^\n]*\n[^\n]*\n\s*if \[ "\$opened" = yes \]; then result J-OPENS-PART PASS /u);
+  assert.match(gate, /for c in J-PART-EXACT J-OPENS-PART; do result "\$c" 'NOT TESTED' 'there was no action to tap'/u);
   // Playing: the step back taken while playing in the long turn, the step forward while playing before its target;
   // otherwise NOT TESTED (Maestro too late) or FAIL (held part-way with nothing pausing it) — never PASS.
   assert.match(gate, /else if \(a\[0\]\.t < 7\.5 \|\| a\[0\]\.t >= 12\.5 \|\| a\[1\]\.t >= Number\(fe\) \/ 1000\) v = "late";/u);

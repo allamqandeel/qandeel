@@ -380,10 +380,33 @@ PR #422's first run:
   hazard's pattern. `rejected()` takes its own savepoint, so the transaction was never aborted there. The `ROLLBACK` is
   now plain, and the hazard contract reports none. `test:database` passes locally, 1 358 / 1 358.
 - **`VAL-01` evidence failed** only as the consequence ("API_HEAVY: decision RUN, gate failure").
-- **The iOS World gate's small-iPhone job was cancelled by GitHub, not by us.** Its annotation reads "The job was not
+- **The iOS Replay gate failed in all three cells.** Two of the causes are harness defects, found and fixed; neither is a
+  product failure.
+  1. *The order of the results.* Our own re-anchor (`fa194f55`) wrote `J-OPENS-PART` before `J-PART-EXACT`, and
+     `validate_results` refused every cell for it, whatever the cases said. The small iPhone passed every case and was
+     refused only for this. The rows now follow `CASES`, and the contract pins it.
+  2. *`C-SEEK-PLAYING` on iPhone 17 en.* Both steps landed where they were touched (6.0 s for 5.7 s asked; 20.7 s for
+     20.3 s), exactly two seeks were taken, and the part went on to its end unbroken. Maestro delivered the forward
+     touch at 15.3 s of the part, after it had played on through moments 3 and 5. The precondition allows any forward
+     touch before its target, but the verdict's path assumed the touch came before moment 5. The verdict now accepts
+     that natural order (2, 3, 5, then 6) and nothing out of order or skipped; the contract pins it. The other two cells
+     passed this case.
+  3. *iPhone 17 ar: "choose a part" did not take its tap,* so `J-OPEN-ACTION`, `J-PART-EXACT` and `J-OPENS-PART` were
+     NOT TESTED. The same menu's "whole conversation" took its tap later in the same run, and every continuous case
+     passed in Arabic. On `37755a59` the Arabic cell took that tap and passed every journey and continuous case. The miss
+     did not recur, and the run's evidence does not establish its cause.
+
+  On `37755a59` every cell was refused for the order alone (1), fixed in the next commit. `C-SEEK-PLAYING` was PASS in
+  Arabic and NOT TESTED in the other two cells: Maestro delivered the step back at 13.7 s and at 15.9 s of the part, after
+  the long turn's window (7.5 – 12.5 s). The harness then says NOT TESTED by design, never PASS, and the gate stays red.
+  Every time the case was judged, its two steps landed where they were touched and the part played on unbroken. This is
+  the hosted runner's touch latency, not a product failure. An exception for it is the Product Owner's decision, and none
+  is claimed here.
+- **The iOS World gate's three cells were cancelled by GitHub, not by us.** Each annotation reads "The job was not
   acquired by Runner of type hosted even after multiple attempts", with macOS arm64 capacity notices. No step ran.
-  This is runner capacity, so it is infrastructure. It is reported here, and no exception is claimed until the new
-  run's result is read.
+  This is runner capacity, so it is infrastructure.
+- **Mobile CI's iOS boot smoke, and its `VAL-01` evidence with it, were cancelled by the workflow's own concurrency
+  rule** ("a higher priority waiting request ... exists") when `37755a59` was pushed. Not by hand.
 
 ### 14.3 Verification of this round
 
