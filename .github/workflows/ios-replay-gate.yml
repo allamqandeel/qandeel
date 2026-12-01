@@ -1,6 +1,7 @@
 name: iOS Replay gate (CP2-A.1, touch)
 # S8B-07 CP2-A.1 (PO execution authorization and Copy Gate decision, 2026-11-27; backlog BG-10; PO iOS validation policy of
-# 2026-11-18): the iOS simulator gate of the Replay this checkpoint changes — the saved line and its one action (R-1 / O-3),
+# 2026-11-18): the iOS simulator gate of the Replay this checkpoint changes — REPLAY-RECOVERY-01: the one open act (a part's
+# one action and the whole conversation, no Save; was the saved line and its one action, R-1 / O-3),
 # one Play through every message boundary to the end (R-2 / O-4), and the one timeline of the whole part and a step on it,
 # playing and held (R-3 / O-5).
 #

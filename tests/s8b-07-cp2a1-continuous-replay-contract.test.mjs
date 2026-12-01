@@ -174,7 +174,10 @@ test('iOS gate: the proof build only behind its flag; three BG-10 cells; pinned 
   assert.match(workflow, /S807_CP2A1_PROOF: '1'/u);
   assert.match(workflow, /bash scripts\/ios-replay-gate\/run-replay-gate\.sh/u);
   assert.match(workflow, /grep -v '\^IOS-NATIVE-AUDIO' \| awk -F'\\t' '\$2 != "PASS"'/u);
-  for (const id of ['J-SAVED-LINE', 'J-OPEN-ACTION', 'J-OPENS-SAVED', 'C-PLAY-THROUGH', 'C-TIMELINE', 'C-SEEK-PLAYING', 'C-SEEK-HELD', 'C-SEEK-BEFORE-PLAY']) {
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; principles 3 and 5): the journey is the one open act. Previous pin:
+  // J-SAVED-LINE, J-OPEN-ACTION, J-OPENS-SAVED. Now: J-OPEN-ACTION (RS-02, no Save), J-PART-EXACT (exactly the two
+  // chosen ends), J-OPENS-PART and J-OPENS-WHOLE.
+  for (const id of ['J-OPEN-ACTION', 'J-PART-EXACT', 'J-OPENS-PART', 'J-OPENS-WHOLE', 'C-PLAY-THROUGH', 'C-TIMELINE', 'C-SEEK-PLAYING', 'C-SEEK-HELD', 'C-SEEK-BEFORE-PLAY']) {
     assert.match(gate, new RegExp(`result ${id} PASS`, 'u'), `${id} has a PASS`);
     assert.match(gate, new RegExp(`result ${id} (FAIL|'NOT TESTED')`, 'u'), `${id} can fail`);
   }
@@ -210,7 +213,11 @@ test('iOS gate: the proof build only behind its flag; three BG-10 cells; pinned 
   // The results file: sourced, one row per case, and validated against the exact case set before it is judged.
   assert.match(gate, /^\. "\$HERE\/results\.sh"$/mu);
   assert.doesNotMatch(gate, /^(say|result)\(\)/mu);
-  assert.match(gate, /^CASES=\(J-SAVED-LINE J-OPEN-ACTION J-OPENS-SAVED C-TIMELINE C-PLAY-THROUGH C-SEEK-PLAYING C-SEEK-HELD C-SEEK-BEFORE-PLAY IOS-NATIVE-AUDIO\)$/mu);
+  assert.match(gate, /^CASES=\(J-OPEN-ACTION J-PART-EXACT J-OPENS-PART J-OPENS-WHOLE C-TIMELINE C-PLAY-THROUGH C-SEEK-PLAYING C-SEEK-HELD C-SEEK-BEFORE-PLAY IOS-NATIVE-AUDIO\)$/mu);
+  // REPLAY-RECOVERY-01: a part is proven sent as exactly the two chosen ends, and no Save is offered.
+  assert.match(gate, /\[ "\$sent" = 'open=PART:0001-0004' \]; then result J-PART-EXACT PASS /u);
+  assert.match(gate, /\[ "\$action" = "\$RS02" \] && \[ "\$save" = none \]; then result J-OPEN-ACTION PASS /u);
+  assert.doesNotMatch(gate.replace(/^\s*#.*$/gmu, ''), /qandeel-replay-preview|J-SAVED-LINE|J-OPENS-SAVED/u, 'the retired journey is driven by no gate code');
   assert.match(gate, /validate_results "\$\{CASES\[@\]\}" \| tee -a "\$LOG"; \[ "\$\{PIPESTATUS\[0\]\}" -eq 0 \] \|\| exit 1/u);
 });
 

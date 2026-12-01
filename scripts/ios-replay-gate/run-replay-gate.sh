@@ -39,7 +39,7 @@ PORT="${MAESTRO_IOS_DRIVER_PORT:-22087}"; L="${GATE_LANG:-en}"
 mkdir -p "$OUT"; LOG="$OUT/gate.log"; RES="$OUT/results.tsv"; printf 'case\tresult\tdetail\n' > "$RES"
 # say, result (one row per case, its detail on one line) and validate_results (the exact case set)
 . "$HERE/results.sh"
-CASES=(J-SAVED-LINE J-OPEN-ACTION J-OPENS-SAVED C-TIMELINE C-PLAY-THROUGH C-SEEK-PLAYING C-SEEK-HELD C-SEEK-BEFORE-PLAY IOS-NATIVE-AUDIO)
+CASES=(J-OPEN-ACTION J-PART-EXACT J-OPENS-PART J-OPENS-WHOLE C-TIMELINE C-PLAY-THROUGH C-SEEK-PLAYING C-SEEK-HELD C-SEEK-BEFORE-PLAY IOS-NATIVE-AUDIO)
 # mt <name> <flow> [KEY=value]...: one Maestro flow. A timed sequence ("*-steps") also keeps Maestro's own command
 # timing (<name>.timing.txt: each command's kind, status, start and duration; no screen content).
 mt() { local n="$1" f="$2"; shift 2; local a=() d=(); for kv in "$@"; do a+=(-e "$kv"); done
@@ -90,39 +90,65 @@ line_point() { local f="$2" fr root; dump "$1"
     const tx = rx + px / 100 * rw - x, back = ar ? width - tx : tx, at = Math.min(1, Math.max(0, (back - A) / run));
     process.stdout.write(`${px}%,${py}% ${Math.round(at * 22500)}`)' "$f" "$fr" "$root" "$L"; }
 
-if [ "$L" = ar ]; then RS01='^حُفظ الجزء المختار لإعادة العرض\.'; RS02='فتح إعادة العرض'; NAME='إعادة عرض المحادثة'
-else RS01='^The selected part was saved for a Replay\.'; RS02='Open Replay'; NAME='Conversation replay'; fi
+# REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the Product Owner's
+# D-01 / D-05 / D-07 and architectural clarification, principles 3 and 5): there is no Save. A part's one action (RS-02)
+# opens it at once, and the whole conversation opens from the entry in one act. Previous cases: J-SAVED-LINE (the saved
+# line says RS-01), J-OPEN-ACTION (its action says RS-02), J-OPENS-SAVED (the action opens the saved Replay). Now:
+# J-OPEN-ACTION (the part's one action says RS-02 and no Save is offered), J-PART-EXACT (the act names exactly the two
+# chosen ends - no reply added, nothing cut), J-OPENS-PART (the one action opens the player) and J-OPENS-WHOLE (the whole
+# conversation opens in one act). The continuous cases are unchanged.
+if [ "$L" = ar ]; then RS02='فتح إعادة العرض'; NAME='إعادة عرض المحادثة'
+else RS02='Open Replay'; NAME='Conversation replay'; fi
 say "language=$L"
 
-# ── Journey (R-1 / O-3) ─────────────────────────────────────────────────────────────────────────────────────────────
+# ── Journey (REPLAY-RECOVERY-01: one act; was R-1 / O-3) ─────────────────────────────────────────────────────────────
 U1='qandeel-selectable-00000000-0000-4000-8000-000000000001'; R2='qandeel-selectable-00000000-0000-4000-8000-000000000004'
-journey() {
-  mt j-launch launch.yaml || { JWHY='the proof build did not launch to its chooser'; return 1; }
-  mt j-choose tap.yaml ID=irg-choose-journey && mt j-thread wait-id.yaml ID=qandeel-conversation-thread MS=180000 || { JWHY='the Conversation did not appear'; return 1; }
+# sent_open <name>: the proof readout of the last open act (irg-open-request), read once the player is left - the
+# player's modal root hides anything beside it from the tree Maestro reads.
+sent_open() { mt "$1-back" tap.yaml ID=qandeel-replay-player-back >/dev/null 2>&1; sleep 1; dump "$1"; q "$1" id-label irg-open-request | head -n 1; }
+# to_entry <name>: a cold launch into the journey's Conversation, and the Replay entry's menu opened.
+to_entry() {
+  mt "$1-launch" launch.yaml || { JWHY='the proof build did not launch to its chooser'; return 1; }
+  mt "$1-choose" tap.yaml ID=irg-choose-journey && mt "$1-thread" wait-id.yaml ID=qandeel-conversation-thread MS=180000 || { JWHY='the Conversation did not appear'; return 1; }
   sleep 8
-  mt j-entry tap.yaml ID=qandeel-replay-entry && mt j-choose-part tap.yaml ID=qandeel-replay-choose-part || { JWHY='the Replay entry or "choose a part" did not take the tap'; return 1; }
+  mt "$1-entry" tap.yaml ID=qandeel-replay-entry || { JWHY='the Replay entry did not take the tap'; return 1; }
+}
+journey() {
+  to_entry j || return 1
+  mt j-choose-part tap.yaml ID=qandeel-replay-choose-part || { JWHY='"choose a part" did not take the tap'; return 1; }
   sleep 1; dump j-selectables; q j-selectables id-prefix qandeel-selectable- > "$OUT/j-selectables.txt"
   mt j-first reveal-up.yaml "ID=$U1" && mt j-last reveal-down.yaml "ID=$R2" || { JWHY="the part's first or last message could not be chosen (see j-selectables.txt)"; return 1; }
-  mt j-save tap.yaml ID=qandeel-replay-save || { JWHY='Save did not take the tap'; return 1; }
   return 0
 }
 JWHY=''
 if journey; then
-  line=none; for i in $(seq 1 15); do dump j-saved; line="$(q j-saved label "$RS01")"; [ "$line" != none ] && break; sleep 1; done; shot j-saved
-  # More than one label may carry RS-01 (the line and its accessible container): the first is quoted, the rest counted.
-  if [ "$line" != none ]; then result J-SAVED-LINE PASS "the saved line says RS-01: $(printf '%s\n' "$line" | head -n 1) ($(printf '%s\n' "$line" | grep -c .) matching label(s))"; else result J-SAVED-LINE FAIL 'no RS-01 line within 15 s of Save'; fi
-  action="$(q j-saved id-label qandeel-replay-preview)"
-  if [ "$action" = "$RS02" ]; then result J-OPEN-ACTION PASS "its action is RS-02: $action"
-  elif [ "$action" = none ]; then result J-OPEN-ACTION FAIL 'the saved line has no action'
-  else result J-OPEN-ACTION FAIL "its action says \"$action\", not RS-02"; fi
+  sleep 1; dump j-chosen; shot j-chosen
+  action="$(q j-chosen id-label qandeel-replay-open)"; save="$(q j-chosen id qandeel-replay-save | head -n 1)"
+  if [ "$action" = "$RS02" ] && [ "$save" = none ]; then result J-OPEN-ACTION PASS "the part's one action is RS-02 ($action), and no Save is offered"
+  elif [ "$save" != none ]; then result J-OPEN-ACTION FAIL 'a Save control is still offered'
+  elif [ "$action" = none ]; then result J-OPEN-ACTION FAIL 'the part has no action'
+  else result J-OPEN-ACTION FAIL "the part's action says \"$action\", not RS-02"; fi
   if [ "$action" != none ]; then
-    mt j-open tap.yaml ID=qandeel-replay-preview
-    if mt j-player wait-id.yaml ID=qandeel-replay-player MS=15000; then shot j-player; result J-OPENS-SAVED PASS 'the action opened the Replay player'
-    else shot j-player-failed; dump j-player-failed; result J-OPENS-SAVED FAIL 'no Replay player within 15 s of the action'; fi
-  else result J-OPENS-SAVED 'NOT TESTED' 'there was no action to tap'; fi
+    mt j-open tap.yaml ID=qandeel-replay-open
+    if mt j-player wait-id.yaml ID=qandeel-replay-player MS=15000; then shot j-player; result J-OPENS-PART PASS 'the one action opened the Replay player: no Save, no saved line'
+    else shot j-player-failed; dump j-player-failed; result J-OPENS-PART FAIL 'no Replay player within 15 s of the one action'; fi
+    sent="$(sent_open j-sent)"
+    if [ "$sent" = 'open=PART:0001-0004' ]; then result J-PART-EXACT PASS "the act named exactly the two chosen ends ($sent)"
+    else result J-PART-EXACT FAIL "the act named \"$sent\", not exactly the two chosen ends (open=PART:0001-0004)"; fi
+  else for c in J-OPENS-PART J-PART-EXACT; do result "$c" 'NOT TESTED' 'there was no action to tap'; done; fi
 else
   shot j-failed; dump j-failed
-  for c in J-SAVED-LINE J-OPEN-ACTION J-OPENS-SAVED; do result "$c" 'NOT TESTED' "precondition: $JWHY"; done
+  for c in J-OPEN-ACTION J-PART-EXACT J-OPENS-PART; do result "$c" 'NOT TESTED' "precondition: $JWHY"; done
+fi
+JWHY=''
+if to_entry w && mt w-whole tap.yaml ID=qandeel-replay-choose-whole; then
+  if mt w-player wait-id.yaml ID=qandeel-replay-player MS=15000; then
+    shot w-player; sent="$(sent_open w-sent)"
+    if [ "$sent" = 'open=WHOLE' ]; then result J-OPENS-WHOLE PASS "the whole conversation opened in one act ($sent)"
+    else result J-OPENS-WHOLE FAIL "the player opened, but the act named \"$sent\", not the whole (open=WHOLE)"; fi
+  else shot w-player-failed; dump w-player-failed; result J-OPENS-WHOLE FAIL 'no Replay player within 15 s of choosing the whole conversation'; fi
+else
+  shot w-failed; dump w-failed; result J-OPENS-WHOLE 'NOT TESTED' "precondition: ${JWHY:-the whole conversation could not be chosen}"
 fi
 
 # ── Continuous (R-2 / O-4, R-3 / O-5) ──────────────────────────────────────────────────────────────────────────────

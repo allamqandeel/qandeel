@@ -7,7 +7,8 @@
  * world's in-memory identity and scripted network (`s704-proof-world.ts`), whose Replay routes answer with the
  * REAL-PATH captured Replay wire. Every Product module the reader sees — the depth composition, the Conversation and
  * its Replay entry, the Replay player, the S7-03 composite, the Living Analysis surface and its Map — is the shipped one.
- * Nothing on screen is drawn by this file.
+ * Nothing on screen is drawn by this file. REPLAY-RECOVERY-01: `S704ProofSurface` may be handed the world (the iOS
+ * Replay gate's journey reads that world's open-act readout); the registered root makes its own, as before.
  */
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -18,10 +19,9 @@ import { createEphemeralProductRecoveryStorage } from '../../recovery';
 import { createManualForegroundSignal } from '../../runtime-entry';
 import { PRODUCT_ROOT_TEST_ID, RuntimePhaseSurface } from '../composition/ProductRoot';
 import { createIntegrationRuntime, type IntegrationRuntime } from '../runtime/integration-runtime';
-import { createS704ProofWorld } from './s704-proof-world';
+import { createS704ProofWorld, type S704ProofWorld } from './s704-proof-world';
 
-function buildProofRuntime(): IntegrationRuntime {
-  const world = createS704ProofWorld();
+function buildProofRuntime(world: S704ProofWorld = createS704ProofWorld()): IntegrationRuntime {
   const built = createIntegrationRuntime({
     config: world.config,
     authPort: world.auth,
@@ -35,7 +35,11 @@ function buildProofRuntime(): IntegrationRuntime {
 }
 
 export function S704ProofRoot() {
-  const [runtime] = useState<IntegrationRuntime>(buildProofRuntime);
+  return <S704ProofSurface />;
+}
+
+export function S704ProofSurface({ world }: { readonly world?: S704ProofWorld }) {
+  const [runtime] = useState<IntegrationRuntime>(() => buildProofRuntime(world));
   useEffect(() => {
     void runtime.start();
     return () => runtime.dispose();
