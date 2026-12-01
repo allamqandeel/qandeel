@@ -1,5 +1,7 @@
 # QANDEEL S8B-07 — Original Audio Replay, Media Rendering & Distribution: Implementation Record v1
 
+**Slice (2026-12-01, CP2-B, MERGE):** S8B-07 CP2-B — **MERGED through PR #420 as `9820c4e9` (accepted head `e8d4dfdc`, reviewed base `06c6398b`), on the Product Owner's explicit authorization with two scoped CI exceptions — ENGINEERING SCOPE ONLY — NOT CLOSED.** The exact-head results and the exceptions EX-1 (the iOS Replay gate) and EX-2 (the native export simulator job) are recorded in §23.27 as they are; nothing that failed or was NOT TESTED is called PASS. The merge is not product acceptance and not production readiness: no deployment, no hosting, no gate opened. AC-R5 (`QANDEEL-REAL-EXPERIENCE-01`), AC-R3b (Stage 9), a real call and the physical iPhone stay NOT TESTED. S8B-07 is not closed (CP3 is not started). `QANDEEL-REAL-EXPERIENCE-01` is authorized by the Product Owner (2026-12-01) under its own paid-resource authorization and is in preparation (Project Map §5).
+
 **Slice (2026-12-01, CP2-B, CONSOLIDATED CI CORRECTION):** S8B-07 CP2-B — **ENGINEERING ACCEPTED BY THE PRODUCT OWNER — ONE CORRECTIVE PUSH TO DRAFT PR #420 — NOT MERGED — NOT CLOSED.** API CI's two verifier hazards (H2) in `database/verify-migration-0208.mjs` are corrected without weakening any check. The iOS Replay and World gate failures on `79b74467` are diagnosed as the known harness classes `QAN-BL-CI-06` / `QAN-BL-CI-04`, with no product change (§23.26). Merge waits for the Product Owner's explicit «ادمج».
 
 **Slice (2026-12-01, CP2-B, PO ACCEPTANCE):** S8B-07 CP2-B — **ENGINEERING ACCEPTED BY THE PRODUCT OWNER — PUSHED FOR REVIEW — NOT MERGED — NOT CLOSED.** The Product Owner accepted F-1 … F-7 and the corrected acceptance matrix, dispositioned the `late` stamp (`QAN-BL-REPLAY-ERASE-01`, LOW, non-blocking) and authorized one push to Draft PR #420 (§23.25). Merge waits for the Product Owner's explicit «ادمج».
@@ -5582,3 +5584,56 @@ CI's contract gate for prose.
 
 **Continuity.** Every commitment carried in §23.25 is unchanged and none is started. CP2-B is not closed, and S8B-07 is not
 closed.
+
+### 23.27 Merge (2026-12-01): CP2-B's engineering scope MERGED through PR #420 as `9820c4e9`, with the Product Owner's two scoped exceptions; BG-08 / BG-09 reconciled; S8B-07 NOT CLOSED
+
+*Recorded after the merge, in the preparation change of `QANDEEL-REAL-EXPERIENCE-01`, as the Product Owner's execution
+authorization of 2026-12-01 asked: "reconcile BG-08 / BG-09, the Project Map, the Current State, the Replay execution
+record and the canonical backlog against the actual merge", with no standalone documentation push and no CI cycle run
+for the reconciliation. This section binds over §23 – §23.26 where it differs; the earlier text is kept as written.*
+
+- **Merged:** PR #420, accepted head `e8d4dfdc` (the corrective push of §23.26), reviewed base `06c6398b`, as
+  `9820c4e95d9fd40cf963450aeef385555180fe02` on `main` (2026-12-01 10:39:37 Z). The merge commit's tree is identical to the accepted head's.
+  The Product Owner authorized the merge explicitly, and ChatGPT performed it; the authorization and its exceptions
+  are the exception record on the pull request (issue comment 7308510661). The merge is **engineering-only**: not
+  product acceptance, not production readiness, not deployment, hosting, paid resources, or permission to open any gate.
+- **The exact-head results on `e8d4dfdc`, preserved as they are.**
+  - PASS: API CI `46602831845`; Mobile CI `46602831969` (change-aware); the iOS Targeted Gate `46602831901`; the
+    S8B-06 native call tests `46602831783`; the iOS World gate `46602831965` on all three devices (no World exception).
+  - **EX-1 — the iOS Replay gate `46602831787` (red).** iPhone 17 Arabic PASS. iPhone 17 English: J-SAVED-LINE,
+    J-OPEN-ACTION and J-OPENS-SAVED **NOT TESTED**, because the entry / choose-part tap did not take; the equivalent
+    predecessor `79b74467` iPhone 17 English job `142417397254` passed them. iPhone SE: C-SEEK-PLAYING **NOT TESTED**,
+    because Maestro delivered taps outside the test's precondition (the observed seeks landed at 5.6 s and 20.2 s and
+    playback completed continuously; job `142488098750`); the earlier CP2-B run `46365344169` reported a PASS on
+    retry, which is not exact-head device proof. These cases stay NOT TESTED on this head; `QAN-BL-CI-04` and
+    `QAN-BL-CI-06` stay open; physical iOS touch and audio evidence stays mandatory. No weakening, no rerun.
+  - **EX-2 — the Replay export native tests `46602831963` (red).** The simulator job `142488097698` failed
+    `testChrmHoldsOnlyAChromaLocationAsCoreMediaReadsIt` (the writer's finish reported "no end of stream"; the
+    following assertion had nothing to commit). The same test passed on the predecessor job `142417397356` (25 / 25,
+    zero failures). The macOS host and Kotlin jobs passed on the accepted head. The compare `79b74467...e8d4dfdc`
+    changed only the database verifier and three documents: no writer, native test or product code. The evidence
+    supports a scoped acceptance of an intermittent simulator failure, not a proven root cause and not a physical-device
+    PASS. It is recorded as **unresolved simulator / native writer validation**: a real iPhone hardware export, its sync,
+    heat / memory and completion proof are mandatory before production. The red job is not represented as green.
+- **The push runs on the merge commit itself** (API CI `46628800533`, Mobile CI `46628800520`, the native export
+  tests `46628800529`, the Targeted Gate `46628800572`, the World gate `46628800499`) were started by GitHub on the
+  push to `main`, not by this reconciliation. They were in progress when this section was written, were not waited
+  for, and are not part of the acceptance above; a later reader may record them in a dated addendum, without a rerun.
+- **What the merge does not do.** It does not close CP2-B's acceptance matrix: AC-R5 (`QANDEEL-REAL-EXPERIENCE-01`),
+  AC-R3b (Stage 9: `PUBLISHED`, another account, withdrawal after a real publication), a real call, and the physical
+  iPhone stay NOT TESTED. Migrations `0207` and `0208` are merged, not hosted. `REPLAY_AUDIO_DISTRIBUTION` is not
+  opened in any production environment. The Public publication gate stays closed (N-1-B). Every production release
+  blocker is preserved, with `QAN-BL-INTEL-07`, `QAN-BL-VOICE-10`, HONOR-CORR-01 and its unresolved findings, and the
+  mandatory physical iPhone validation. CP3, S8B-08, `INTEL-SEMANTIC-REVIEW-01` and Stage 9 / PUB-GATE are not started.
+- **BG-08:** reconciled in the Backlog's change log under "S8B-07 CP2-B — merged". The merge admits no item and closes
+  none. The items CP2-B admitted on the Draft PR are effective from this merge, with their recorded owners and statuses:
+  `QAN-BL-REPLAY-PUB-01` (HIGH), `QAN-BL-REPLAY-LIM-01` (MEDIUM), `QAN-BL-CI-06` (MEDIUM, owner `CI-IOS-01`),
+  `QAN-BL-REPLAY-S9-01` (HIGH, Stage 9) and `QAN-BL-REPLAY-ERASE-01` (LOW, Stage 9, non-blocking); `QAN-BL-VIS-02`
+  stays `OPEN — UNASSIGNED`; the two exceptions are inside CP2-B's own scope and are not items, since their classes are
+  already `QAN-BL-CI-04` / `QAN-BL-CI-06` (EX-1) and the mandatory physical-iPhone requirement (EX-2). The candidates
+  `REPLAY-DIST-01` and `PUB-SEL-01` are merged as canonical authority.
+- **BG-09:** CP2-B is **MERGED (engineering scope) — NOT CLOSED**; it is not called CLOSED / FROZEN while AC-R5 and
+  AC-R3b are open. S8B-07 is not closed.
+- **Next, under its own authorization:** `QANDEEL-REAL-EXPERIENCE-01` (Project Map §5), the Product Owner's
+  unrestricted real experience of QANDEEL on merged `main`, with real providers, on the physical HONOR, followed by one
+  consolidated factual report. Its results never convert a NOT TESTED or failed CI result above into PASS.
