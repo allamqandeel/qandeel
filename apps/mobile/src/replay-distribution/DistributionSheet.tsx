@@ -8,7 +8,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
-import { Control, readerDirection, typeStyle, usePalette } from '../conversation';
+import { Control, readerDirection, readerSide, typeStyle, usePalette } from '../conversation';
 import type { ChromeLanguage } from '../orientation-chrome';
 import { replayDistributionCopy, type ReplayDistributionCopyKey } from './copy';
 import type { ReplayDistributionController, ReplayDistributionNotice } from './controller';
@@ -37,6 +37,8 @@ export function ReplayDistributionSheet({ controller, language, preview, onClose
   const copy = replayDistributionCopy(language);
   const [confirming, setConfirming] = useState(false);
   const dir = readerDirection(language);
+  // The reader's edge: in Arabic every line and act of this panel starts from the right, as the rest of the Replay does.
+  const side = readerSide(language);
 
   useEffect(() => {
     void controller.open();
@@ -45,7 +47,7 @@ export function ReplayDistributionSheet({ controller, language, preview, onClose
   }, [controller]);
 
   const text = (key: ReplayDistributionCopyKey, role: 'action' | 'supporting' = 'supporting', color: string = palette.secondary) => (
-    <Text style={{ ...typeStyle(role), color, writingDirection: dir }}>{copy[key]}</Text>
+    <Text style={{ ...typeStyle(role), color, writingDirection: dir, textAlign: side }}>{copy[key]}</Text>
   );
   const action = (key: ReplayDistributionCopyKey, onPress: () => void, testID: string) => (
     <Control key={testID} palette={palette} language={language} accessibilityLabel={copy[key]} onPress={onPress} testID={testID}
@@ -61,8 +63,8 @@ export function ReplayDistributionSheet({ controller, language, preview, onClose
 
   return (
     <View testID={REPLAY_DISTRIBUTION_SHEET_TEST_ID} style={{ gap: 8, padding: 16 }}>
-      <Text accessibilityRole="header" style={{ ...typeStyle('action'), color: palette.primary, writingDirection: dir }}>{copy.title}</Text>
-      {live && preview !== undefined ? <View accessibilityLabel={copy.preview}>{preview}</View> : null}
+      <Text accessibilityRole="header" style={{ ...typeStyle('action'), color: palette.primary, writingDirection: dir, textAlign: side }}>{copy.title}</Text>
+      {live && preview !== undefined ? <View accessibilityLabel={copy.preview} style={{ alignItems: side === 'right' ? 'flex-end' : 'flex-start' }}>{preview}</View> : null}
       {live && !busy && state.offered.save ? action('save', () => void controller.save(), 'qandeel-replay-distribution-save') : null}
       {live && !busy && state.offered.share ? action('share', () => void controller.share(), 'qandeel-replay-distribution-share') : null}
       {live && !busy && state.offered.publish && !state.published && !confirming
@@ -88,7 +90,7 @@ export function ReplayDistributionSheet({ controller, language, preview, onClose
       ) : null}
       {uploading ? (
         <View testID="qandeel-replay-distribution-uploading" style={{ gap: 8 }}>
-          <Text accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: dir }}>
+          <Text accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: dir, textAlign: side }}>
             {percent === null ? copy.uploading : `${copy.uploading} ${percent}%`}
           </Text>
           {action('cancel', () => void controller.cancel(), 'qandeel-replay-distribution-cancel')}
@@ -103,7 +105,7 @@ export function ReplayDistributionSheet({ controller, language, preview, onClose
       ) : null}
       {state.notice !== null ? (
         <Text testID="qandeel-replay-distribution-notice" accessibilityLiveRegion="polite"
-          style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: dir }}>{copy[NOTICE[state.notice]]}</Text>
+          style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: dir, textAlign: side }}>{copy[NOTICE[state.notice]]}</Text>
       ) : null}
       {action('discard', () => { controller.discard(); onClose(); }, 'qandeel-replay-distribution-close')}
     </View>

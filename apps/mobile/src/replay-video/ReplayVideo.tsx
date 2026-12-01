@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Control, readerDirection, typeStyle, usePalette } from '../conversation';
+import { Control, readerDirection, readerSide, typeStyle, usePalette } from '../conversation';
 import type { ChromeLanguage } from '../orientation-chrome';
 import { replayViewpointKey } from '../replay-composite';
 import { settledReplayLabelFaces, useReplayCosmosImages, type ReplayStageClock } from '../replay-cosmos';
@@ -87,6 +87,8 @@ export function useReplayVideoEntry(controller: ReplayVideoController, view: Rep
   const palette = usePalette();
   const copy = replayDistributionCopy(language);
   const dir = readerDirection(language);
+  // The reader's edge: in Arabic every line and act of this panel starts from the right, as the rest of the Replay does.
+  const side = readerSide(language);
   // The COSMOS images the in-app Replay draws with (the live canvas's own files): the video draws with the same.
   const images = useReplayCosmosImages();
   const versionId = view !== null && view.lifecycle === 'FINALIZED' && view.version?.finalized === true ? view.version.versionId : null;
@@ -125,7 +127,7 @@ export function useReplayVideoEntry(controller: ReplayVideoController, view: Rep
   const action = state.phase === 'OFFERED' && target !== null ? { label: copy.createVideo, onPress: create, testID: REPLAY_VIDEO_CREATE_TEST_ID } : null;
 
   const text = (value: string, testID?: string) => (
-    <Text testID={testID} accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: dir }}>{value}</Text>
+    <Text testID={testID} accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: dir, textAlign: side }}>{value}</Text>
   );
   let overlay: ReactNode = null;
   const path = state.phase === 'READY' ? controller.copyPath() : null;
@@ -143,7 +145,7 @@ export function useReplayVideoEntry(controller: ReplayVideoController, view: Rep
         {state.phase === 'CREATING' ? (
           <Control palette={palette} language={language} accessibilityLabel={copy.cancel} onPress={() => controller.cancel()}
             testID="qandeel-replay-video-cancel" style={{ alignSelf: 'stretch', paddingHorizontal: 12 }}>
-            <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: dir }}>{copy.cancel}</Text>
+            <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: dir, textAlign: side }}>{copy.cancel}</Text>
           </Control>
         ) : null}
       </View>

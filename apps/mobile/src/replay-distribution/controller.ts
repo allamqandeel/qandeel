@@ -304,14 +304,17 @@ export function createReplayDistribution(request: ReplayDistributionRequest, por
       bound(answer.value.deliverableForMs, askedAt);
       rows = answer.value.destinations;
       const publishRow = packageOf('PUBLISH_TO_PUBLIC_WORLD');
+      // FINAL CORRECTION F-1: while the shared Public gate is closed the act is offered only as not open, even beside a
+      // PUBLISH package an earlier preparation left: a closed gate never lets a press start an upload.
+      const gateClosed = ports.video.offer.publishNotOpen && !ports.video.offer.publish;
       set({
         phase: 'READY',
         offered: {
           save: packageOf('DOWNLOAD') !== null,
           // The hint offers more only beside the export's own DOWNLOAD package: no row, nothing is deliverable.
           share: packageOf('SHARE_EXTERNALLY') !== null || (packageOf('DOWNLOAD') !== null && ports.video.offer.share),
-          publish: publishRow !== null || (packageOf('DOWNLOAD') !== null && ports.video.offer.publish),
-          publishNotOpen: publishRow === null && packageOf('DOWNLOAD') !== null && !ports.video.offer.publish && ports.video.offer.publishNotOpen,
+          publish: !gateClosed && (publishRow !== null || (packageOf('DOWNLOAD') !== null && ports.video.offer.publish)),
+          publishNotOpen: gateClosed && (publishRow !== null || packageOf('DOWNLOAD') !== null),
         },
         published: publishRow?.state === 'PUBLISHED',
       });
@@ -344,7 +347,7 @@ export function createReplayDistribution(request: ReplayDistributionRequest, por
     },
 
     async publish(confirmed) {
-      if (confirmed !== true || state.published) return;
+      if (confirmed !== true || state.published || !state.offered.publish) return;
       if (ports.liveCall.active()) { set({ notice: 'LIVE_CALL' }); return; }
       if (!(await ensure('PUBLISH_TO_PUBLIC_WORLD', 'PUBLISH'))) return;
       if (attached) { await publication(); return; }

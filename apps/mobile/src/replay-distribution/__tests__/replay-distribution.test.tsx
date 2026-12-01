@@ -8,6 +8,7 @@
  *   working copy (never re-rendered), commits, and a live call stops it; withdrawal; the exact decoders; the sheet's words.
  */
 import { act, fireEvent, render } from '@testing-library/react-native';
+import { StyleSheet, View } from 'react-native';
 import {
   EVIDENCE_GIVE_UP_MS, REPLAY_DISTRIBUTION_COPY_ROWS, SHARE_GRACE_MS, WORKING_COPY_MAX_MS, createEvidenceQueue, createReplayDistribution,
   decodeCheck, decodeDestinations, decodeUploadAnswer, replayDistributionCopy,
@@ -439,5 +440,46 @@ describe('the sheet and its words (the CP2-B Copy Gate)', () => {
     const open = world({ downloadOnly: true, offer: { share: true, publish: true, publishNotOpen: true } });
     await open.d.open();
     expect(open.d.getState().offered).toMatchObject({ publish: true, publishNotOpen: false });
+  });
+
+  it('F-1: a PUBLISH package an earlier preparation left never reopens a closed gate - still the disabled act, and publish() does nothing', async () => {
+    const w = world({ offer: { share: true, publish: false, publishNotOpen: true } });
+    const screen = await render(<ReplayDistributionSheet controller={w.d} language="ar" onClose={() => undefined} />);
+    await act(flush);
+    expect(w.d.getState().offered).toEqual({ save: true, share: true, publish: false, publishNotOpen: true });
+    expect(screen.queryByTestId('qandeel-replay-distribution-publish')).toBeNull();
+    await fireEvent.press(screen.getByTestId('qandeel-replay-distribution-publish-unavailable'));
+    await act(async () => { await w.d.publish(true); });
+    expect(screen.queryByTestId('qandeel-replay-distribution-confirm')).toBeNull();
+    expect(w.video.prepare).not.toHaveBeenCalled();
+    expect(w.client.check).not.toHaveBeenCalledWith(SET, PB);
+    expect(w.client.beginUpload).not.toHaveBeenCalled();
+    expect(w.native.upload).not.toHaveBeenCalled();
+    expect(w.d.getState().activity).toBeNull();
+  });
+
+  it('F-1: an already PUBLISHED video keeps its withdraw while the gate is closed', async () => {
+    const w = world({ publishState: 'PUBLISHED', offer: { share: true, publish: false, publishNotOpen: true } });
+    const screen = await render(<ReplayDistributionSheet controller={w.d} language="ar" onClose={() => undefined} />);
+    await act(flush);
+    expect(w.d.getState().published).toBe(true);
+    expect(screen.getByTestId('qandeel-replay-distribution-withdraw')).toBeTruthy();
+    expect(screen.queryByTestId('qandeel-replay-distribution-publish-not-open')).toBeNull();
+  });
+
+  it('RTL: in Arabic every line and act of the sheet starts from the right edge (the preview too); in English from the left', async () => {
+    const styleOf = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as { textAlign?: string; alignItems?: string };
+    for (const [language, side, edge] of [['ar', 'right', 'flex-end'], ['en', 'left', 'flex-start']] as const) {
+      const w = world({ downloadOnly: true, offer: { share: true, publish: false, publishNotOpen: true } });
+      const copy = replayDistributionCopy(language);
+      const screen = await render(<ReplayDistributionSheet controller={w.d} language={language} onClose={() => undefined}
+        preview={<View testID="preview-probe" />} />);
+      await act(flush);
+      for (const words of [copy.title, copy.save, copy.share, copy.publish, copy.publishNotOpen, copy.discard]) {
+        expect(styleOf(screen.getByText(words)).textAlign).toBe(side);
+      }
+      expect(styleOf(screen.getByLabelText(copy.preview)).alignItems).toBe(edge);
+      await screen.unmount();
+    }
   });
 });
