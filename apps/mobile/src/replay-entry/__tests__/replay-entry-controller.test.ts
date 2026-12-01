@@ -11,7 +11,14 @@
  * revision, a proven unit range) and no longer describe the product.
  */
 import { exchange } from '../../conversation/__fixtures__/conversation';
-import { createReplayEntryController, mintReplayCommandId, partOf, type ReplayEntryController, type ReplayOpenHandoff } from '../replay-entry-controller';
+import {
+  REPLAY_HINT_RETRY_MS,
+  createReplayEntryController,
+  mintReplayCommandId,
+  partOf,
+  type ReplayEntryController,
+  type ReplayOpenHandoff,
+} from '../replay-entry-controller';
 import {
   REPLAY_ID,
   SESSION,
@@ -31,20 +38,51 @@ interface Rig {
   readonly conversation: FakeConversation;
   readonly history: ReturnType<typeof exchange>[];
   readonly opened: ReplayOpenHandoff[];
+  readonly timers: ManualTimers;
   current: boolean;
 }
 
-async function rig(options: { history?: ReturnType<typeof exchange>[]; open?: boolean; commit?: boolean } = {}): Promise<Rig> {
+/** D-06: the controller's re-read timer, stepped by hand (no real time passes in these tests). */
+interface ManualTimers {
+  set(callback: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
+  pending(): number[];
+  fire(): void;
+}
+
+function manualTimers(): ManualTimers {
+  const queue: { id: number; ms: number; callback: () => void }[] = [];
+  let next = 0;
+  return {
+    set(callback, ms) {
+      next += 1;
+      queue.push({ id: next, ms, callback });
+      return next;
+    },
+    clear(handle) {
+      const at = queue.findIndex((t) => t.id === handle);
+      if (at >= 0) queue.splice(at, 1);
+    },
+    pending: () => queue.map((t) => t.ms),
+    fire() {
+      queue.shift()?.callback();
+    },
+  };
+}
+
+async function rig(options: { history?: ReturnType<typeof exchange>[]; open?: boolean; commit?: boolean; unreadable?: boolean } = {}): Promise<Rig> {
   const history = options.history ?? [exchange('one'), exchange('two'), exchange('three')];
   const transport = fakeReplayTransport({ events: options.commit === false ? [] : timeline(history), open: options.open });
   const conversation = fakeConversation(history);
   let n = 0;
+  if (options.unreadable === true) transport.capabilityAnswer = { kind: 'UNAVAILABLE' };
   const holder = { current: true, opened: [] as ReplayOpenHandoff[] } as Rig;
+  const timers = manualTimers();
   const controller = createReplayEntryController({
     sessionId: SESSION, transport, conversation, isCurrent: () => holder.current, newCommandId: () => `cmd-${(n += 1)}`,
-    onOpened: (handoff) => holder.opened.push(handoff),
+    onOpened: (handoff) => holder.opened.push(handoff), setTimer: timers.set, clearTimer: timers.clear,
   });
-  Object.assign(holder, { controller, transport, conversation, history });
+  Object.assign(holder, { controller, transport, conversation, history, timers });
   controller.ensure();
   await flush();
   return holder;
@@ -64,16 +102,13 @@ const HANDOFF = (origin: 'CONVERSATION' | 'ANALYSIS' = 'CONVERSATION'): ReplayOp
 });
 
 describe('S7-02 — the entry is a hint; the act is the permission', () => {
-  it('a closed or unreadable hint draws nothing — no entry and no slot — and reads no conversation', async () => {
+  // REPLAY-RECOVERY-01 RE-ANCHOR (D-06, P6). Previous pin: "a closed OR UNREADABLE hint draws nothing". An unreadable
+  // hint is no longer a closed gate (the D-06 block below); the closed gate keeps exactly this result.
+  it('a closed gate draws nothing — no entry and no slot — and reads no conversation', async () => {
     const closed = await rig({ open: false });
     expect(closed.controller.getState().status).toBe('HIDDEN');
     expect(closed.transport.calls.filter((c) => c.startsWith('head') || c.startsWith('events'))).toEqual([]);
-    const unreadable = fakeReplayTransport();
-    unreadable.capabilityAnswer = { kind: 'UNAVAILABLE' };
-    const controller = createReplayEntryController({ sessionId: SESSION, transport: unreadable, conversation: fakeConversation([]), isCurrent: () => true });
-    controller.ensure();
-    await flush();
-    expect(controller.getState().status).toBe('HIDDEN');
+    expect(closed.timers.pending()).toEqual([]);
   });
 
   it('D-02 / D-03: an empty conversation holds the slot; its first message brings the entry at once - committed, answered or not', async () => {
@@ -431,5 +466,70 @@ describe('S7-02 — the conversation is read, never written; a retired owner doe
     await flush();
     r.controller.openMenu();
     expect(r.controller.getState()).toMatchObject({ notice: null, command: null, menu: { open: true } });
+  });
+});
+
+describe('REPLAY-RECOVERY-01 · D-06 (P6) — the entry stays: an unreadable hint is never a closed gate', () => {
+  it('an unreadable first read draws nothing yet, is read again on its own, and the entry comes without a restart', async () => {
+    const r = await rig({ unreadable: true });
+    expect(r.controller.getState().status).toBe('UNKNOWN');
+    expect(r.timers.pending()).toEqual([REPLAY_HINT_RETRY_MS[0]]);
+    r.transport.capabilityAnswer = { kind: 'READ', creationAvailable: true };
+    r.timers.fire();
+    await flush();
+    expect(r.controller.getState().status).toBe('AVAILABLE');
+    expect(r.timers.pending()).toEqual([]);
+  });
+
+  it('a drawn entry stays drawn, and its menu stays open, when the hint read on opening cannot be read', async () => {
+    const r = await rig();
+    expect(r.controller.getState().status).toBe('AVAILABLE');
+    r.transport.capabilityAnswer = { kind: 'UNAVAILABLE' };
+    r.controller.openMenu();
+    await flush();
+    expect(r.controller.getState()).toMatchObject({ status: 'AVAILABLE', menu: { open: true } });
+    expect(r.timers.pending()).toEqual([REPLAY_HINT_RETRY_MS[0]]);
+    // The act, not the hint, is the permission: the whole conversation still opens from it.
+    r.controller.choose('WHOLE');
+    await flush();
+    expect(r.transport.commands).toHaveLength(1);
+  });
+
+  it('only a confirmed closed gate takes the entry away', async () => {
+    const r = await rig();
+    r.transport.capabilityAnswer = { kind: 'UNAVAILABLE' };
+    r.controller.openMenu();
+    await flush();
+    r.transport.capabilityAnswer = { kind: 'READ', creationAvailable: false };
+    r.timers.fire();
+    await flush();
+    expect(r.controller.getState()).toMatchObject({ status: 'HIDDEN', menu: null });
+    expect(r.timers.pending()).toEqual([]);
+  });
+
+  it('bounded: one timer at a time, the listed waits in turn, then the next move of the conversation asks again', async () => {
+    const r = await rig({ unreadable: true });
+    const waits: number[] = [];
+    for (let i = 0; i < REPLAY_HINT_RETRY_MS.length; i += 1) {
+      expect(r.timers.pending()).toHaveLength(1);
+      waits.push(r.timers.pending()[0]!);
+      r.timers.fire();
+      await flush();
+    }
+    expect(waits).toEqual([...REPLAY_HINT_RETRY_MS]);
+    expect(r.timers.pending()).toEqual([]);
+    const reads = r.transport.calls.filter((c) => c === 'capability').length;
+    r.transport.capabilityAnswer = { kind: 'READ', creationAvailable: true };
+    r.conversation.set([...r.history, exchange('four')]);
+    await flush();
+    expect(r.transport.calls.filter((c) => c === 'capability').length).toBe(reads + 1);
+    expect(r.controller.getState().status).toBe('AVAILABLE');
+  });
+
+  it('a retired entry leaves no timer behind', async () => {
+    const r = await rig({ unreadable: true });
+    expect(r.timers.pending()).toHaveLength(1);
+    r.controller.retire();
+    expect(r.timers.pending()).toEqual([]);
   });
 });

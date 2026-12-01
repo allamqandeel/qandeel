@@ -18,8 +18,13 @@
  *
  * ## The entry is a hint; the command is the permission
  *
- *   - `GET /replay/capability` is read as a HINT. While it is closed (or unreadable), no entry and no reserved slot
- *     exist, so the Conversation looks exactly as it did before S7-02. The Personal Replay gate ships closed.
+ *   - `GET /replay/capability` is read as a HINT, with three outcomes (REPLAY-RECOVERY-01, D-06, P6). OPEN draws the
+ *     entry. CLOSED (the gate: a genuine authorization condition) takes it away, so the Conversation looks exactly as
+ *     it did before S7-02; the Personal Replay gate ships closed. UNREADABLE (a network error, a timeout, a 5xx, a
+ *     malformed answer) is never a loss of entitlement: the last valid state is kept (an entry drawn stays drawn and
+ *     its menu stays open), and the hint is read again on its own (`REPLAY_HINT_RETRY_MS`), then whenever the
+ *     conversation moves on or the menu opens - never an app restart. Previous rule: an unreadable hint hid the entry
+ *     like a closed gate, and a hidden entry was never read again (P6, the entry that disappeared mid-session).
  *   - With the hint open, the slot is reserved, and the entry is drawn as soon as the conversation shows a message - its
  *     newest one included, whatever the analysis has reached (D-02 / D-03). A brand-new conversation advertises nothing.
  *   - Every command re-binds the gate on the server. `NOT_AVAILABLE_NOW` is answered as such, and the hint is read again.
@@ -184,7 +189,17 @@ export interface ReplayEntryControllerOptions {
   readonly newCommandId?: () => string;
   /** The player's opening: called once for each Replay opened here. */
   readonly onOpened?: (handoff: ReplayOpenHandoff) => void;
+  /** The timer an unreadable hint is read again by. Injectable so a test can step it; production uses setTimeout. */
+  readonly setTimer?: (callback: () => void, ms: number) => unknown;
+  readonly clearTimer?: (handle: unknown) => void;
 }
+
+/**
+ * D-06 (P6): after an unreadable hint, it is read again after each of these waits in turn while it stays unreadable
+ * (about two minutes in all); after that, the next time the conversation moves on or the menu opens. Bounded: one
+ * timer at a time, and none once the hint has been read.
+ */
+export const REPLAY_HINT_RETRY_MS: readonly number[] = Object.freeze([2_000, 5_000, 15_000, 30_000, 60_000]);
 
 /** At most this many event pages are read for one proof (256 events each). Beyond it the proof is not attempted. */
 export const MAX_PROOF_PAGES = 64;
@@ -230,6 +245,12 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
   let retired = false;
   let ensured = false;
   let hintOpen = false;
+  /** D-06 (P6): the hint's last answer could not be read; the timed re-reads made in this streak; the one timer. */
+  let hintUnreadable = false;
+  let hintRetries = 0;
+  let hintTimer: unknown = null;
+  const setTimer = options.setTimer ?? ((callback: () => void, ms: number): unknown => setTimeout(callback, ms));
+  const clearTimer = options.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>));
   /** Bumped whenever a selection is entered or left, so a late proof never lands in another selection. */
   let selectionGeneration = 0;
 
@@ -260,16 +281,40 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
     return exchanges().length > 0 ? 'AVAILABLE' : 'RESERVED';
   }
 
-  function readHint(): Promise<void> {
-    return transport.capability().then((hint) => {
-      if (!live()) return;
-      hintOpen = hint.kind === 'READ' && hint.creationAvailable;
-      if (!hintOpen) {
-        update({ status: 'HIDDEN', menu: null });
-        return;
+  function cancelHintRetry(): void {
+    if (hintTimer === null) return;
+    clearTimer(hintTimer);
+    hintTimer = null;
+  }
+
+  function onHint(hint: ReplayCapabilityResult): void {
+    if (!live()) return;
+    if (hint.kind !== 'READ') {
+      // Unreadable is not a closed gate (D-06): nothing drawn is taken away, and the hint is asked again on its own.
+      hintUnreadable = true;
+      const wait = REPLAY_HINT_RETRY_MS[hintRetries];
+      if (hintTimer === null && wait !== undefined) {
+        hintRetries += 1;
+        hintTimer = setTimer(() => {
+          hintTimer = null;
+          if (live()) void readHint();
+        }, wait);
       }
-      if (state.status !== availability()) update({ status: availability() });
-    });
+      return;
+    }
+    hintUnreadable = false;
+    hintRetries = 0;
+    cancelHintRetry();
+    hintOpen = hint.creationAvailable;
+    if (!hintOpen) {
+      update({ status: 'HIDDEN', menu: null });
+      return;
+    }
+    if (state.status !== availability()) update({ status: availability() });
+  }
+
+  function readHint(): Promise<void> {
+    return transport.capability().then(onHint, () => onHint({ kind: 'UNAVAILABLE' }));
   }
 
   const unsubscribe = conversation.subscribe(() => {
@@ -281,6 +326,8 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
     const movedOn = newest !== seenNewest;
     seenNewest = newest;
     if (movedOn && state.notice === 'NOT_AVAILABLE') update({ notice: null });
+    // D-06: a hint that could not be read is asked again when the conversation moves on (no timer is waiting).
+    if (movedOn && hintUnreadable && hintTimer === null) void readHint();
     const selection = state.selection;
     if (selection !== null) setSelection(resolved(selection));
   });
@@ -467,6 +514,7 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
     retire() {
       if (retired) return;
       retired = true;
+      cancelHintRetry();
       unsubscribe();
       listeners.clear();
     },
