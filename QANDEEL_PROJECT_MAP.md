@@ -1,5 +1,7 @@
 # QANDEEL — Project Map
 
+> **`QANDEEL-REAL-EXPERIENCE-01` — FIRST REAL EXPERIENCE DONE (two HONOR calls, 2026-12-01) — NOT ACCEPTED BY THE PRODUCT OWNER; INVESTIGATION DELIVERED OUTSIDE `main` — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** the milestone remains a product-acceptance milestone, not a backlog item. Its report, investigation and recovery proposal live at `E:/QANDEEL_REPORTS/QANDEEL-REAL-EXPERIENCE-01/` (not in the repository). First governance outcome: **`QAN-BL-INTEL-08` admitted** (GitHub Issue #421; the `0191` per-user calendar-day analysis budget as artificial daily rationing of funded use), owner Stage 9, `HIGH`, `DEFERRED — OWNED`; `QAN-BL-INTEL-05`'s reopen condition is met (Backlog §5 / change log). Migration `0191` and every runtime file are unchanged; nothing here authorizes implementation. Backlog: 123 items.
+>
 > **S8B-07 CP2-B — MERGED through PR #420 AS `9820c4e9` (ACCEPTED HEAD `e8d4dfdc`) WITH TWO SCOPED CI EXCEPTIONS — ENGINEERING SCOPE ONLY, NOT CLOSED; `QANDEEL-REAL-EXPERIENCE-01` AUTHORIZED AND IN PREPARATION — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.27. Where it differs from the entries below, it binds.
 > - **Merged:** PR #420 as `9820c4e9` on `main` (2026-12-01), on the Product Owner's explicit authorization (the exception record on the pull request). The merge is engineering-only: not product acceptance, not production readiness, no deployment, hosting or opened gate. Migrations `0207` / `0208` are merged, not hosted.
 > - **Exact-head CI, preserved as it is:** API, Mobile, Targeted, S8B-06 native and World (three devices) PASS. **EX-1:** the iOS Replay gate's iPhone 17 English J cases and iPhone SE C-SEEK-PLAYING are NOT TESTED (`QAN-BL-CI-04` / `QAN-BL-CI-06`, open). **EX-2:** the native export simulator job's chrm test failed ("no end of stream"); unresolved simulator / native writer validation; a real iPhone hardware export stays mandatory before production. Nothing red is called green.
@@ -1039,6 +1041,13 @@ The measurements above are recorded with it.
 - It does not replace any engineering test.
 - Its results may feed `INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`) only after the Product Owner approves using that
   call's content for it.
+
+*Addendum 2026-12-01:* the real experience happened (two calls on the physical HONOR with real providers); the Product
+Owner did **not** accept it and authorized a comprehensive investigation only. The investigation, the Replay correction
+proposal and the consolidated recovery plan are delivered outside the repository
+(`E:/QANDEEL_REPORTS/QANDEEL-REAL-EXPERIENCE-01/investigation/`). First governance outcome: `QAN-BL-INTEL-08` admitted
+(Issue #421); `QAN-BL-INTEL-05`'s reopen condition met. The milestone stays a product-acceptance milestone, not a
+backlog item; no implementation is authorized by it.
 
 ### S8A-01 — 2026-10-21 (MERGED through PR #353 as `d566a7e7`; within the 2026-10-20 direction below)
 
@@ -2180,6 +2189,7 @@ historical and are not edited. Only the entry points that pointed at them were c
 
 | Trap | What it says | What is true now |
 |---|---|---|
+| A migration-seeded IMMUTABLE policy row read as calibration (`0191` `call_analysis_policy_v1`, `daily_attempt_budget` = 2000 per UTC day) | "L5: three attempts, then PARKED and retried later within the daily budget" (a cost bound) | the row encodes a per-user calendar-day ration of funded use that no canonical economy decision made; the Product Owner rejected artificial daily rationing on 2026-12-01 (`QAN-BL-INTEL-08`, Issue #421). Check seeded numeric policy against the Roadmap's economy section instead of treating it as calibration |
 | [Core Checkpoint v2](docs/canonical-authority/experience-architecture/core-checkpoint/QANDEEL_CANONICAL_CORE_CHECKPOINT_v2.md) | `Status: CURRENT CANONICAL ENTRY POINT` | current **as of 2026-09-03** only. Historical / upstream. Its frozen North Star is still quoted by the Current State. The current entry point is `QANDEEL_CURRENT_STATE.md` |
 | Navigation Checkpoint `START_HERE.md`, `NEXT_STAGE_HANDOFF.md`, `README_UPLOAD_TO_NEW_CHAT.md` | "NEXT: Stage 5"; "We are starting Stage 5" | Stage 5 and Stage 6 both closed on 2026-09-03, and implementation has run since |
 | The Connected Worlds architecture closure | "Implementation: NOT STARTED", "next phase", and a §14 plan numbered I-00 … I-10 | implementation ran through I-01 … I-07 ([`CANONICAL_AUTHORITY_INDEX.md`](docs/canonical-authority/CANONICAL_AUTHORITY_INDEX.md)). The executed phase numbers differ from §14, so resolve an `I-0N` against the closed record that uses it |

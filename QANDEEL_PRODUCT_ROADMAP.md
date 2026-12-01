@@ -1,5 +1,7 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-01, `QANDEEL-REAL-EXPERIENCE-01` review (status only; authorizes no implementation):** the first real experience happened and was not accepted by the Product Owner; its investigation and recovery proposal are delivered outside the repository for review. The Product Owner rejected artificial daily rationing of funded use: `QAN-BL-INTEL-08` (Issue #421; the `0191` per-user calendar-day analysis budget) is admitted under Stage 9. The sequence is unchanged; no new phase starts; `INTEL-SEMANTIC-REVIEW-01`, S8B-08 and Stage 9 stay unstarted.
+>
 > **2026-12-01, merge (status only; authorizes no implementation):** S8B-07 CP2-B is MERGED through PR #420 as `9820c4e9` on the Product Owner's explicit authorization with two scoped CI exceptions (EX-1, the iOS Replay gate's NOT TESTED cases; EX-2, the native export simulator job), recorded as they are in the S8B-07 record §23.27. The merge is engineering-only: CP2-B is not closed, S8B-07 is not closed, nothing is deployed or hosted, no gate is opened, and no new phase starts. `QANDEEL-REAL-EXPERIENCE-01` (Project Map §5) is authorized by the Product Owner under its own paid-resource authorization, with no financial, duration or topic cap, and is in preparation; CP3, S8B-08, `INTEL-SEMANTIC-REVIEW-01` and Stage 9 stay unstarted.
 >
 > **2026-12-01, acceptance (status only; authorizes no implementation):** the Product Owner accepted S8B-07 CP2-B's F-1 … F-7 and authorized one push to Draft PR #420 for review. Merge waits for «ادمج». The `late` stamp is LOW and non-blocking, owned by Stage 9 (`QAN-BL-REPLAY-ERASE-01`). The sequence is unchanged, and no new phase starts (record §23.25).
@@ -434,6 +436,11 @@ behavior.
 - **No global hard spending cap** on the Replay project that stops service for customers with credit. Monitoring and alerts, no automatic disabling.
 - Concurrency and queue limits protect resources; they are not a financial cap.
 - No Credit price or Credits per Replay minute is set now.
+
+**PO decision 2026-12-01 (`QANDEEL-REAL-EXPERIENCE-01` review; Issue #421):**
+- **No independent daily allowance.** A per-user calendar-day budget that stops analysis while Credits remain is not
+  permitted. Concurrency, provider, retry and abuse bounds are not economy and stay. The existing `0191`
+  `daily_attempt_budget` is admitted as `QAN-BL-INTEL-08` for Stage 9; it is unchanged until then.
 #### Complete Account / Authentication Lifecycle
 T-14 already provides the narrow Product Sign-In Gateway, but deliberately excludes logo/lantern/brand treatment,
 sign-up, password reset, onboarding, social auth and broader credential UX.

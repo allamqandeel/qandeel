@@ -321,6 +321,7 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-CI-06` | iOS Simulator Replay Gate and Native Export Tests: a Slow Accessibility Snapshot, an Undelivered First Tap and the Video Writer's STALL Under `xcodebuild` | `CI-IOS-01 — Maestro / XCTest Driver Startup Reliability` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-REPLAY-S9-01` | Stage 9 Must Complete Public Publishing and CW2-08 for Every Source, Integrate Replay Without Rebuilding It, and Close Only With No Replay Regression | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-REPLAY-ERASE-01` | Transient Media Erasure Ledger Stamps `erasure_late_at` on an On-Time Erasure (the Sweep Runs Before the Claim) | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `LOW` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-08` | Live-Call Analysis Admission Rations Funded Use by an Independent Per-User Calendar-Day Budget (`0191` `daily_attempt_budget` = 2000, UTC day, PARKED `DAILY_BUDGET_EXHAUSTED`) — Product Owner Rejection of Artificial Daily Rationing (Issue #421) | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -4855,6 +4856,55 @@ implementation or starts Stage 9 (BG-07).
 Admitted by `S8B-07` CP2-B (2026-12-01, Draft PR #420; effective from its merge) under BG-06's fourth route, the Product
 Owner's explicit disposition. Nothing here authorizes implementation or starts Stage 9 (BG-07).
 
+### `QAN-BL-INTEL-08`
+
+**Title / Finding.** Live-Call Analysis Admission Rations Funded Use by an Independent Per-User Calendar-Day Budget
+(`0191` `daily_attempt_budget` = 2000, UTC day, PARKED `DAILY_BUDGET_EXHAUSTED`) — Product Owner Rejection of
+Artificial Daily Rationing (Issue #421).
+
+**Origin.** `QANDEEL-REAL-EXPERIENCE-01` (2026-12-01, the Product Owner's review of the first real-user experience) and
+GitHub Issue #421 (the Product Owner's binding decision, 2026-12-01). Admitted under BG-06, fourth route (Product Owner
+designation).
+
+**Classification.** Product-economy contradiction carried in a frozen migration policy:
+`database/migrations/0191_s8b_05_live_call_ordered_halves_v1.sql` lines 54–63 seed the IMMUTABLE
+`call_analysis_policy_v1` row with `daily_attempt_budget = 2000`; lines 1796–1812 count one attempt per
+`(user_id, attempt_day)` at claim time and PARK the half with `DAILY_BUDGET_EXHAUSTED` / `BUDGET_EXHAUSTED` until the
+next UTC day. The Product Roadmap §3 (PO 2026-11-07) and its line "Concurrency and queue limits protect resources and
+are not a financial cap" record the frozen principle: no hard spending cap that stops service for a person with credit.
+A per-user calendar-day ration independent of the Credit balance is neither a concurrency bound, a provider constraint
+nor an abuse protection; it is an artificial daily allowance, rejected by the Product Owner on 2026-12-01. The budget
+counts claims across all of the person's sessions; a single PARKED half retried every 300 s (`QAN-BL-INTEL-05`) alone
+consumes about 288 claims a day, so the ration bounds spend without bounding the loop it was meant to bound.
+
+**Status.** `DEFERRED — OWNED`.
+
+**Owner.** `Stage 9 — Economy + Launch Closure (release-readiness gate)` (the owner of `QAN-BL-REPLAY-S9-01` and
+`QAN-BL-REPLAY-ERASE-01`), per Issue #421.
+
+**Severity.** `HIGH` — funded use stops silently (PARKED, not FAILED, until UTC midnight) and the frozen economy
+principle is contradicted; no data is corrupted. It did not fire during `QANDEEL-REAL-EXPERIENCE-01` (the parked half
+there carried `PROVIDER_UNAVAILABLE`; 31 of 2000 claims were used); this is a principle rejection, not that experience's
+cause.
+
+**Why it is deferred.** The policy row is IMMUTABLE with no setter; removing or re-grounding it is a controlled
+migration change (change-control boundary, AGENTS.md §9) that belongs with the unified Credit balance of Stage 9, not
+with a documentation change. The retry loop it was meant to cap is `QAN-BL-INTEL-05`'s matter (a terminal disposition
+for a deterministic refusal), not a rationing matter. Nothing here authorizes implementation (BG-07).
+
+**Exit criterion.** A Stage 9 change that (1) removes the independent calendar-day ration or binds analysis admission
+to the funded Credit balance only; (2) keeps the concurrency / provider / retry / abuse bounds of `0191`
+(`max_in_flight`, retry ceilings, background permits), `0131` (turn admission, a rolling 24-hour abuse bound, kept
+unless separately re-decided) and `0189` / `0190` unchanged unless separately re-decided; (3) makes
+`DAILY_BUDGET_EXHAUSTED` unreachable, with a verifier in `api-ci.yml`; (4) mirrors the wording in Roadmap §3; (5)
+tombstones this item with the merge hash.
+
+**Relations.** `QAN-BL-INTEL-05` (the eternal PARK the budget was bounding); `QAN-BL-REPLAY-S9-01` (same owner);
+Roadmap §3 "Plans / Credits / Usage Economy".
+
+Admitted at the Product Owner's designation (Issue #421; `QANDEEL-REAL-EXPERIENCE-01` review, 2026-12-01). Documentation
+only; migration `0191` stays as merged. Nothing here authorizes implementation or starts Stage 9 (BG-07).
+
 ## 6. Tombstones
 
 ### `QAN-BL-INTEL-01` — Personal Evidence Invalidation → Derived Understanding Re-evaluation (PG-02)
@@ -5730,19 +5780,23 @@ Tombstoned by `S8B-07` CP1-B under the Product Owner's order of 2026-11-08 (BG-0
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 60 |
+| `DEFERRED — OWNED` | 62 |
 | `VALIDATION — OPEN` | 5 |
 | `OPEN — UNASSIGNED` | 19 |
 | `CLOSED — TOMBSTONE` | 37 |
-| **Total** | **121** |
+| **Total** | **123** |
 
 | Severity | Count |
 | --- | ---: |
-| `HIGH` | 68 |
+| `HIGH` | 69 |
 | `MEDIUM` | 49 |
-| `LOW` | 4 |
+| `LOW` | 5 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Count correction (`QANDEEL-REAL-EXPERIENCE-01` review, 2026-12-01):* before this change the two tables printed 121 /
+60 / 4 while the §4 index already held 122 rows (61 `DEFERRED — OWNED`, 5 `LOW`) — the tables had lagged the index by
+the `QAN-BL-REPLAY-ERASE-01` admission. Recounted mechanically with `QAN-BL-INTEL-08` added: 123.
 
 *Count correction (S8B-07 R-5, 2026-11-09):* the two tables above had stayed at S8B-07 CP1-A's 102 items
 (51 / 4 / 12 / 35; 59 / 40 / 3). CP1-B's change and the Product Owner's order of 2026-11-08 left them unchanged, though
@@ -7674,6 +7728,23 @@ change, with no standalone documentation push, as the merge asked;
   (Project Map §5). It is a product-acceptance milestone, not a backlog item, and its results never convert a NOT TESTED
   or failed CI result into PASS.
 - **Index after this change: 122 items (adds none, removes none); 61 / 5 / 19 / 37 by status, 68 / 49 / 5 by severity.**
+
+**`QANDEEL-REAL-EXPERIENCE-01` — Product Owner review of the first real experience (2026-12-01; docs only; authorizes no
+implementation).** Everything above stays as recorded.
+- **`QAN-BL-INTEL-08` admitted** (BG-06 fourth route, Product Owner designation, GitHub Issue #421): the independent
+  per-user calendar-day analysis budget of migration `0191` (`daily_attempt_budget` = 2000, UTC day, PARKED
+  `DAILY_BUDGET_EXHAUSTED`) is an artificial daily rationing of funded use, rejected by the Product Owner on
+  2026-12-01. Owner `Stage 9 — Economy + Launch Closure (release-readiness gate)`, `HIGH`, `DEFERRED — OWNED`. No
+  migration, code or configuration changes with this admission; migration `0191` stays as merged until Stage 9. The
+  budget did not fire during the experience; the retry loop it bounds is `QAN-BL-INTEL-05`'s matter.
+- **`QAN-BL-INTEL-05` reopen condition met:** the experience observed a deterministic semantic-establishment refusal
+  treated as transient in a production-like call (one PARKED half, 16 paid attempts, 69 halves frozen behind it, no
+  terminal state, no stored reason). The item stays `OPEN — UNASSIGNED`; its owner is the Product Owner's decision on
+  the investigation's recovery plan (kept outside `main`, `E:/QANDEEL_REPORTS/QANDEEL-REAL-EXPERIENCE-01/investigation/`).
+- **§7 counts corrected** to the mechanical §4 total (the tables had lagged the index by one row since the
+  `QAN-BL-REPLAY-ERASE-01` admission).
+- **Index after this change: 123 items (adds `QAN-BL-INTEL-08`, removes none); 62 / 5 / 19 / 37 by status,
+  69 / 49 / 5 by severity.**
 
 ## 8. What is deliberately not in this backlog
 
