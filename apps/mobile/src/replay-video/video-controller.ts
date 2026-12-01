@@ -90,7 +90,13 @@ export interface ReplayVideoState {
 export interface ReplayVideoController {
   getState(): ReplayVideoState;
   subscribe(listener: () => void): () => void;
-  /** The finalized version the player shows (null: none): its hint is asked once per version. */
+  /**
+   * The finalized version the player shows (null: none): its hint is asked once per version. A video belongs to the
+   * version it is made from (REPLAY-RECOVERY-01): closing the player keeps it, so its creation runs on and its sheet is
+   * shown again when that same version is opened, but showing ANY other version ends it. A creation still running is
+   * cancelled without a notice and a sheet still kept is closed, its copy discarded, so one Replay's video is never shown
+   * over another's.
+   */
   observe(target: ReplayVideoTarget | null): void;
   /**
    * «إنشاء فيديو». `build` lays out the scene from what the player holds now; null refuses the video whole. It may wait
@@ -120,6 +126,10 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
   let run: ReplayExportRun | null = null;
   let copy: string | null = null;
   let disposed = false;
+  // The version the video in hand (PREPARING, CREATING or READY) is made from, and its generation: a creation whose
+  // generation has been retired ends silently, wherever it is.
+  let owner: ReplayVideoTarget | null = null;
+  let generation = 0;
 
   const set = (patch: Partial<ReplayVideoState>) => {
     state = { ...state, ...patch };
@@ -127,6 +137,15 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
   };
   const offered = () => hint !== null && hint.create && ports.native !== null && ports.delivery !== null;
   const same = (a: ReplayVideoTarget | null, b: ReplayVideoTarget | null) => a?.replayId === b?.replayId && a?.versionId === b?.versionId;
+  const retire = () => {
+    generation += 1;
+    owner = null;
+    run?.cancel();
+    copy = null;
+    const d = state.distribution;
+    if (d !== null) { d.discard(); d.dispose(); }
+    set({ phase: 'IDLE', percent: null, notice: null, distribution: null });
+  };
 
   /**
    * CP2-B FINAL CORRECTION F-4 (the PO keeps the percentage): the percentage counts every frame handed to the encoder,
@@ -134,12 +153,12 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
    * where a frame is counted. Counting only the renderer's draws stopped near 10 %, because an unchanged frame is
    * repeated, never drawn. It never reaches 100 before READY: the encoder's finish and the server's re-check follow.
    */
-  const counting = (yieldToApp: () => Promise<void>, total: number): (() => Promise<void>) => {
+  const counting = (yieldToApp: () => Promise<void>, total: number, mine: number): (() => Promise<void>) => {
     let frames = 0;
     return () => {
       frames += 1;
       const percent = Math.min(99, Math.floor((frames * 100) / Math.max(1, total)));
-      if (state.phase === 'CREATING' && percent !== state.percent) set({ percent });
+      if (mine === generation && state.phase === 'CREATING' && percent !== state.percent) set({ percent });
       return yieldToApp();
     };
   };
@@ -157,6 +176,7 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
       hint = null;
       asked += 1;
       const ask = asked;
+      if (next !== null && owner !== null && !same(next, owner)) retire();
       if (state.phase === 'OFFERED' || state.phase === 'IDLE') set({ phase: 'IDLE', notice: null });
       if (next === null || ports.native === null || ports.delivery === null) return;
       void ports.api.availability(next.replayId, next.versionId).then((answer) => {
@@ -172,12 +192,15 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
       const at = target;
       if (state.phase !== 'OFFERED' || native === null || delivery === null || at === null || hint === null) return;
       if (ports.liveCall.isLive()) { set({ notice: 'LIVE_CALL' }); return; }
+      owner = at;
+      const mine = generation;
+      const retired = () => disposed || mine !== generation;
       set({ phase: 'PREPARING', percent: null, notice: null });
       const prepared = await ports.api.prepare(ports.newCommandId(), at.replayId, at.versionId, 'DOWNLOAD');
-      if (disposed) return;
+      if (retired()) return;
       if (prepared.kind !== 'PACKAGE') { set({ phase: 'OFFERED', notice: prepared.kind === 'REFUSED' ? 'UNAVAILABLE' : 'FAILED' }); return; }
       const built = await build();
-      if (disposed) { built?.scene.dispose(); return; }
+      if (retired()) { built?.scene.dispose(); return; }
       if (built === null) { set({ phase: 'OFFERED', notice: 'UNAVAILABLE' }); return; }
       const { scene, presentation, images } = built;
       const capability = native.capability(REPLAY_EXPORT_VIDEO.width, REPLAY_EXPORT_VIDEO.height, scene.scene.timeline.durationMs);
@@ -185,16 +208,21 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
       const audio = ports.audio(prepared.packageId, ports.newCommandId(), presentation);
       const total = replayExportFrameCount(scene.scene.timeline.durationMs);
       set({ phase: 'CREATING', percent: 0 });
-      run = startReplayVideoExport({ id: mintReplayVideoFileId(), scene: scene.scene }, {
+      const started = startReplayVideoExport({ id: mintReplayVideoFileId(), scene: scene.scene }, {
         native, renderer: ports.renderer(scene.scene, images), liveCall: ports.liveCall,
-        audio: (folder) => audio.prepare(folder), revalidate: () => audio.revalidate(), yieldToApp: counting(ports.yieldToApp, total),
+        audio: (folder) => audio.prepare(folder), revalidate: () => audio.revalidate(), yieldToApp: counting(ports.yieldToApp, total, mine),
       });
+      run = started;
       let outcome: ReplayExportOutcome;
-      try { outcome = await run.done; } finally { run = null; scene.dispose(); }
+      try { outcome = await started.done; } finally { if (run === started) run = null; scene.dispose(); }
       const setId = audio.setId();
       // The parts are released whatever the outcome: the set's own deadline (first release + 1 h) then runs.
       void audio.release().catch(() => undefined);
-      if (disposed) return;
+      if (retired()) {
+        // A video finished for a version no longer shown is never handed to a sheet: its working copy is deleted.
+        if (outcome.kind === 'DONE') { try { delivery.discardWorkingCopy(outcome.path); } catch { /* swept at the next start */ } }
+        return;
+      }
       if (outcome.kind !== 'DONE' || setId === null) {
         const notice: ReplayVideoNotice = outcome.kind === 'CANCELLED'
           ? (outcome.cause === 'LIVE_CALL' ? 'LIVE_CALL' : outcome.cause === 'USER' ? 'CANCELLED' : 'UNAVAILABLE')
