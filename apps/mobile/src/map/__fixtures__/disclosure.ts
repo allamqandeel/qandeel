@@ -245,7 +245,7 @@ export function disclosureFixture(fixture: DisclosureFixture): HistoricalDisclos
     sealed: tc < liveHead,
     depth: fixture.depth,
     revision: { liveHead, worldVersion: 1, pendingExpiries: 0 },
-    world: { threads, liveFocus: { value: { kind: 'NONE' }, atSp: null } },
+    world: { threads, liveFocus: { value: { kind: 'NONE' }, atSp: null }, relations: [] },
     thread: rank >= 1 ? disclosed(threadRung) : withheld<DisclosedThreadRung>(),
     session: rank >= 2 ? disclosed(sessionRung) : withheld<DisclosedSessionRung>(),
     analyticalObject: rank >= 3 ? disclosed(analyticalRung) : withheld<DisclosedAnalyticalObjectRung>(),

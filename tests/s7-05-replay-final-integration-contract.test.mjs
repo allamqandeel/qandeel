@@ -68,11 +68,13 @@ const UNCHANGED = [
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): DisclosedReading gains `evidenceChange` (null only where the serving projection is the frozen V1 a Replay moment reads) and its `statement` is null exactly when withheld; every other field is unchanged. Previous pin: 8a7dd96e.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the closed name-source set gains QANDEEL_NAME (below USER_ALIAS). Previous pin de40d62c.
-  ['packages/runtime/src/historical-projection.d.ts', '9dc19efa60be4eede699b18f1464b410c27506ef38d8e1c92359457984f47d3a'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - DisclosedWorldRung.relations (ThreadRelationKind, DisclosedThreadRelation). Previous pin 9dc19efa.
+  ['packages/runtime/src/historical-projection.d.ts', '3c5224d5db1475b63c1f64b3a70f485ed46cdf0aab502131cc30308f0229708b'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
-  ['apps/mobile/src/projection/historical-projection-wire.ts', 'a007deae1ea71ad2ceb9c737811751e224b6fc6d066c6ad26eb66fd5a1436e12'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the disclosure wire decodes the WORLD rung's relations strictly (INCOHERENT_FAMILY otherwise). Previous pin a007deae.
+  ['apps/mobile/src/projection/historical-projection-wire.ts', 'f9cfa1fa34ed77a84cf549f3d282328b32db8623e8aec88f6b0265db96e7293b'],
 ];
 
 const CANONICAL = "const CANONICAL_READING_SCOPE = /^CONVERSATION_SESSION:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;";

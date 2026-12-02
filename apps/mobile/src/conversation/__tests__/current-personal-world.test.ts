@@ -11,7 +11,7 @@ import { createCurrentPersonalWorldController } from '../current-personal-world-
 const BASE = 'https://api.test';
 const SESSION = '11111111-1111-4111-8111-111111111111';
 const good = (over: Record<string, unknown> = {}) => ({ id: 'thread-1', home: { x: '300000', y: '-600000' }, name: { text: 'مديري', source: 'GROUNDING_WORDING' }, origin: { sessionId: SESSION, sp: 2 }, ...over });
-const world = (threads: unknown[] = [good()], over: Record<string, unknown> = {}) => ({ asOf: '2026-11-20T10:00:00.000Z', threads, ...over });
+const world = (threads: unknown[] = [good()], over: Record<string, unknown> = {}) => ({ asOf: '2026-11-20T10:00:00.000Z', threads, relations: [], ...over });
 
 function fetchOf(status: number, body: unknown, calls: { url: string; method: string; headers: Record<string, string> }[] = []): RuntimeHttpFetch {
   return async (url, init) => {
@@ -35,12 +35,27 @@ describe('CurrentPersonalWorldApiClient', () => {
           { id: 'thread-1', home: { x: '300000', y: '-600000' }, name: { text: 'مديري', source: 'GROUNDING_WORDING' }, origin: { sessionId: SESSION, sp: 2 } },
           { id: 'thread-2', home: { x: '300000', y: '-600000' }, name: { text: null, source: 'NONE' }, origin: { sessionId: SESSION, sp: 2 } },
         ],
+        relations: [],
       },
     });
   });
 
+  it('MAP-RECOVERY-01 FIX-2: the world\'s established relations are handed over as served; anything else is UNAVAILABLE', async () => {
+    const two = [good(), good({ id: 'thread-2' })];
+    const ok = await read(200, world(two, { relations: [{ a: 'thread-1', b: 'thread-2', kind: 'PART_OF' }] }));
+    expect(ok).toMatchObject({ kind: 'READ', world: { relations: [{ a: 'thread-1', b: 'thread-2', kind: 'PART_OF' }] } });
+    for (const relations of [
+      [{ a: 'thread-1', b: 'thread-9', kind: 'RELATED' }],
+      [{ a: 'thread-2', b: 'thread-1', kind: 'RELATED' }],
+      [{ a: 'thread-1', b: 'thread-2', kind: 'NOT_RELATED' }],
+      [{ a: 'thread-1', b: 'thread-2', kind: 'RELATED' }, { a: 'thread-1', b: 'thread-2', kind: 'RELATED' }],
+      [{ a: 'thread-1', b: 'thread-2', kind: 'RELATED', weight: 1 }],
+    ]) expect(await read(200, world(two, { relations }))).toEqual({ kind: 'UNAVAILABLE', detail: 'a current-world relation is malformed' });
+    expect(await read(200, { asOf: '2026-11-20T10:00:00.000Z', threads: two })).toEqual({ kind: 'UNAVAILABLE', detail: 'the current world is malformed' });
+  });
+
   it('an empty world is a truthful READ; 401 / 403 are UNAUTHENTICATED; any other failure is UNAVAILABLE with its detail', async () => {
-    expect(await read(200, world([]))).toEqual({ kind: 'READ', world: { asOf: '2026-11-20T10:00:00.000Z', threads: [] } });
+    expect(await read(200, world([]))).toEqual({ kind: 'READ', world: { asOf: '2026-11-20T10:00:00.000Z', threads: [], relations: [] } });
     expect(await read(401, {})).toEqual({ kind: 'UNAUTHENTICATED' });
     expect(await read(403, {})).toEqual({ kind: 'UNAUTHENTICATED' });
     expect(await read(503, {})).toEqual({ kind: 'UNAVAILABLE', detail: 'server responded 503' });
@@ -93,7 +108,7 @@ describe('CurrentPersonalWorldApiClient', () => {
 describe('createCurrentPersonalWorldController', () => {
   const tick = () => new Promise((resolve) => setImmediate(resolve));
   const flush = async () => { for (let n = 0; n < 4; n += 1) await tick(); };
-  const served = (threads: unknown[] = [good()]) => ({ kind: 'READ' as const, world: { asOf: '2026-11-20T10:00:00.000Z', threads: threads as never } });
+  const served = (threads: unknown[] = [good()]) => ({ kind: 'READ' as const, world: { asOf: '2026-11-20T10:00:00.000Z', threads: threads as never, relations: [] } });
 
   it('is IDLE and empty until asked; LOADING while the first read is on its way; READY with the served world; a second refresh keeps the READY world shown', async () => {
     let release: (value: Awaited<ReturnType<CurrentPersonalWorldApiClient['read']>>) => void = () => undefined;
@@ -101,7 +116,7 @@ describe('createCurrentPersonalWorldController', () => {
     const world = createCurrentPersonalWorldController({ transport, isCurrent: () => true });
     const seen: string[] = [];
     world.subscribe(() => seen.push(world.getState().status));
-    expect(world.getState()).toEqual({ status: 'IDLE', threads: [], asOf: null });
+    expect(world.getState()).toEqual({ status: 'IDLE', threads: [], relations: [], asOf: null });
     world.refresh();
     expect(world.getState().status).toBe('LOADING');
     // Single-flight: a refresh while one is on its way issues nothing.

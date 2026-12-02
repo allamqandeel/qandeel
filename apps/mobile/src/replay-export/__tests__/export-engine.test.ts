@@ -186,6 +186,13 @@ describe('the Replay video export engine', () => {
     expect(h.log.calls.slice(2)).toEqual(['discard', 'dispose']);
   });
 
+  it('MAP-RECOVERY-01 FIX-1: the audio\'s own bounded word is kept beside AUDIO; anything else is not', async () => {
+    const worded = harness({ audio: () => Promise.reject(new Error('REPLAY_EXPORT_AUDIO_FAILED')) });
+    expect(await startReplayVideoExport(request, worded.ports).done).toEqual({ kind: 'FAILED', reason: 'AUDIO', detail: 'REPLAY_EXPORT_AUDIO_FAILED' });
+    const other = harness({ audio: () => Promise.reject(new Error('network 10.0.0.1 down')) });
+    expect(await startReplayVideoExport(request, other.ports).done).toEqual({ kind: 'FAILED', reason: 'AUDIO' });
+  });
+
   it('D-7: an incapable phone is refused with every reason, before anything is begun', async () => {
     const h = harness({ capable: ['NO_HARDWARE_ENCODER', 'LOW_STORAGE'] });
     expect(await startReplayVideoExport(request, h.ports).done).toEqual({ kind: 'REFUSED', reasons: ['NO_HARDWARE_ENCODER', 'LOW_STORAGE'] });

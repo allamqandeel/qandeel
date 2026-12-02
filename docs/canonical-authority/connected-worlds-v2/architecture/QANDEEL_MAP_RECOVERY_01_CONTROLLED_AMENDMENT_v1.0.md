@@ -1,7 +1,8 @@
 # QANDEEL MAP-RECOVERY-01 — Living Knowledge Map & Historical Replay Fidelity: Controlled Amendment v1.0
 
-**Status:** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (MAP-RECOVERY-01, 2026-12-02) — IMPLEMENTED (mobile
-only; no migration, no API change) — NOT MERGED — NOT EFFECTIVE`. It binds only when the MAP-RECOVERY-01 pull request
+**Status:** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (MAP-RECOVERY-01, 2026-12-02; Final Correction &
+Completion Authorization, 2026-12-02) — IMPLEMENTED (R-1 – R-4 mobile only; R-5 one forward migration 0211 and one
+additive API read; R-6 mobile only) — NOT MERGED — NOT EFFECTIVE`. It binds only when the MAP-RECOVERY-01 pull request
 merges on the Product Owner's explicit authorization. Until then the provisions it names stay in force as written.
 
 **Task:** `MAP-RECOVERY-01 — Living Knowledge Map & Historical Replay Fidelity`, the third task of the Product Owner's
@@ -72,14 +73,45 @@ existing shot vocabulary:
 3. The Replay's live focus is not read (the S7-03 guard stays as written); the stage gains only the historical
    lifecycle fact it already decoded.
 
+### R-5 — Established topic relations are shown (FIX-2; the Product Owner's D1, 2026-12-02; `QAN-BL-VIS-03`)
+
+Amends the accepted Personal COSMOS rule "no free relations" in one point, narrowly: a relation is drawn only when it is
+an ESTABLISHED relation of the canonical ledger (`conversation_thread_semantic_relations`, `0210`, unmodified).
+1. **Source.** The kinds `PART_OF`, `CONTAINS` and `RELATED`; a `NOT_RELATED` record withdraws the pair. At a position the
+   latest record per pair wins (`server_read_thread_relations_v1`, `0210`, which stays server-only). No second ledger, no
+   inferred, scored, similar or LLM-made relation, and no new LLM call.
+2. **Disclosure (`0211`, forward-only).** Two owner-scoped reads, `SECURITY DEFINER` over `auth.uid()`, executable by
+   `authenticated` only: `get_my_thread_relations_v1(session, tc)` — with both NULL, the relations among the caller's own
+   topics that have a committed Home (the current world, as `0199`); with both given, among the topics the historical
+   projection discloses at that position, inheriting its authorization and position refusals (`get_session_historical_
+   projection_v1`); and `read_my_replay_moment_analysis_v3` — the `v2` answer plus `thread_relations` among that
+   analysis's topics at its TC, `null` whenever the analysis is not available. An endpoint the read did not disclose is
+   never named; a relation becomes known at a position by the same rule as the reader (same Session: its committed SP;
+   another Session: the commit instant).
+3. **Wire.** The WORLD rung carries `relations: [{a, b, kind}]` (a < b, one record per pair, both endpoints disclosed, a
+   closed kind); the API mapper and both mobile decoders refuse the whole answer otherwise. The projection's `v2` row
+   shape is unchanged (the relations are their own read).
+4. **Drawing.** The existing COSMOS strand (the same soft-wide / fine-bright stroke, in the first topic's dye) joins the
+   two topics' Homes on every rung where both are drawn, with no focus needed and no re-layout, no new artwork, graph or
+   hierarchy. The current map shows the relations as they are now; Replay shows them as known at each moment's
+   analysis (never backwards). A focused or inspected topic says its relations with the approved S5-03C words
+   («علاقة مع {0}» / "Relation with {0}"), named by the other topic as served (its family word when unnamed). Shared
+   and Public field worlds are unchanged.
+
+### R-6 — The Replay camera frames a relation change (FIX-4; the Product Owner's D4, 2026-12-02)
+
+Amends the Replay camera plan to `camera-plan/v1.2`, inside its existing shot vocabulary: a step at which a relation
+between two drawn topics is understood, corrected (its kind changed) or withdrawn is a `REVEAL_CONNECTION` framing every
+topic of those relations together, after that step's own topic or rename shot. Segments are sequential (a shot starts at
+`max(its disclosure, the previous shot's end)`), so close-together events are delayed, never dropped; no timer, no
+anticipation. Every R-4 rule (new topic, return, new knowledge, historical rename, closing overview) is unchanged.
+
 ## 3. Not amended (recorded so no reader infers otherwise)
 
-- **Topic relations** (`PART_OF` / `CONTAINS` / `RELATED`, `0210`) are not drawn on the map or in Replay: the canonical
-  historical projection does not disclose them (only the server-only reader `server_read_thread_relations_v1` reads
-  them at a position), and drawing them needs a disclosure through the projection plus a Product Owner decision on the
-  accepted Personal rule "no free relations" (COSMOS's existing relation strand would be reused; no new artwork).
-  Recorded as `QAN-BL-VIS-03`, OPEN for the Product Owner's decision.
+- **Kind-specific relation words.** R-5 reuses the approved S5-03C words only; words that name the kind («جزء من» /
+  "Part of", «يشمل» / "Includes") are a Copy Gate proposal in the record (§11), NOT implemented and not approved.
 - **Close-up framing** in Replay: an `APPROACH_TOPIC` frames one topic at MID, so other known topics may be outside the
   frame until the next framing shot. That is the accepted shot design; R-4 changes only when a shot happens.
-- The live and historical projections, every migration, the API, Shared, Public, Replay distribution, audio and the
-  export architecture are unchanged.
+- The projection's own rows (`v1` / `v2`), every migration before `0211` (`0210` included), Shared, Public, Replay
+  distribution, audio and the export architecture are unchanged. FIX-1 (the HONOR export) changed only a failure's
+  diagnostic detail (record §12); FIX-3 (the rename row under the call box) is a layout correction (record §13).

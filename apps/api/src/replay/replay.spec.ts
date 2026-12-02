@@ -90,7 +90,7 @@ describe('S7-01 - ReplayService', () => {
       replay: jest.fn().mockResolvedValue([replayRow()]),
       version: jest.fn().mockResolvedValue([versionRow()]),
       moments: jest.fn().mockResolvedValue([momentRow(1), momentRow(2)]),
-      momentAnalysis: jest.fn().mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: namesOf() }]),
+      momentAnalysis: jest.fn().mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: namesOf(), thread_relations: [] }]),
       videoAvailability: jest.fn().mockResolvedValue([{ create_available: false, share_available: false, publish_state: 'NOT_AVAILABLE' }]),
       prepareVideoPackage: jest.fn().mockResolvedValue([{ outcome: 'PREPARED', package_id: PACKAGE, destination_action: 'DOWNLOAD' }]),
       publishVideo: jest.fn().mockResolvedValue([{ outcome: 'PUBLISHED', package_id: PACKAGE }]),
@@ -476,7 +476,7 @@ describe('S7-01 - ReplayService', () => {
       const families = analysisOf();
       const [reading] = families.readings as Record<string, unknown>[];
       const earlier = { ...reading, id: '66666666-6666-4666-8666-666666666666', scope: `CONVERSATION_SESSION:${EARLIER}` };
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [reading, earlier] }, thread_names: namesOf() }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [reading, earlier] }, thread_names: namesOf(), thread_relations: [] }]);
       const deep = await service.momentAnalysis('token', REPLAY, VERSION, '2', 'SOURCE_PROVENANCE');
       if (deep.outcome !== 'AVAILABLE' || deep.analyticalObject.status !== 'DISCLOSED') throw new Error('expected a disclosed analysis');
       expect(deep.analyticalObject.value.readings.map((item) => item.scope)).toEqual(['CONVERSATION_SESSION', 'CONVERSATION_SESSION']);
@@ -485,7 +485,7 @@ describe('S7-01 - ReplayService', () => {
       expect(wire).not.toContain('CONVERSATION_SESSION:');
       // Everything else is exactly what the T-03C mapper and depth law disclose: each Reading differs in its scope alone,
       // and every other rung and family is untouched.
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [reading, earlier] }, thread_names: namesOf() }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [reading, earlier] }, thread_names: namesOf(), thread_relations: [] }]);
       const again = await service.momentAnalysis('token', REPLAY, VERSION, '2', 'SOURCE_PROVENANCE');
       expect(again).toEqual(deep);
       const unscoped = (items: readonly Record<string, unknown>[]) => items.map(({ scope: _scope, ...rest }) => rest);
@@ -504,22 +504,22 @@ describe('S7-01 - ReplayService', () => {
     ])('S7-05 F-2: refuses %s whole — never repaired, never passed on', async (_label, scope) => {
       const families = analysisOf();
       const [reading] = families.readings as Record<string, unknown>[];
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [{ ...reading, scope }] }, thread_names: namesOf() }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [{ ...reading, scope }] }, thread_names: namesOf(), thread_relations: [] }]);
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SOURCE_PROVENANCE')).rejects.toBeInstanceOf(ServiceUnavailableException);
       // Below the rung that carries Readings nothing of them is disclosed, so nothing about their scope is answered.
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'WORLD')).resolves.toMatchObject({ outcome: 'AVAILABLE', analyticalObject: { status: 'DEPTH_WITHHELD' } });
     });
 
     it('never lets the analysis stand in for a version that is not viewable', async () => {
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_VIEWABLE', selected_ordinal: 2, tc: 2, analysis: null, thread_names: null }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_VIEWABLE', selected_ordinal: 2, tc: 2, analysis: null, thread_names: null, thread_relations: null }]);
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).resolves.toEqual({ outcome: 'NOT_VIEWABLE', ordinal: 2, tc: 2 });
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_VIEWABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: null }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_VIEWABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: null, thread_relations: null }]);
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'ANALYSIS_NOT_CURRENTLY_AVAILABLE', selected_ordinal: 2, tc: 2, analysis: null, thread_names: null }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'ANALYSIS_NOT_CURRENTLY_AVAILABLE', selected_ordinal: 2, tc: 2, analysis: null, thread_names: null, thread_relations: null }]);
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).resolves.toEqual({ outcome: 'ANALYSIS_NOT_CURRENTLY_AVAILABLE', ordinal: 2, tc: 2 });
       // REPLAY-DIST-01 M-3: a name never stands in for an analysis either.
       for (const outcome of ['NOT_VIEWABLE', 'ANALYSIS_NOT_CURRENTLY_AVAILABLE']) {
-        repository.momentAnalysis.mockResolvedValue([{ outcome, selected_ordinal: 2, tc: 2, analysis: null, thread_names: namesOf() }]);
+        repository.momentAnalysis.mockResolvedValue([{ outcome, selected_ordinal: 2, tc: 2, analysis: null, thread_names: namesOf(), thread_relations: [] }]);
         await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).rejects.toBeInstanceOf(ServiceUnavailableException);
       }
     });
@@ -528,18 +528,18 @@ describe('S7-01 - ReplayService', () => {
     // nothing invented, no name; a HELD moment's analysis is the sealed one it holds, at that position.
     it('REPLAY-RECOVERY-01: NOT_ANALYZED carries nothing but the moment, and a held analysis is served at its sealed position', async () => {
       for (const tc of [2, null]) {
-        repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_ANALYZED', selected_ordinal: 2, tc, analysis: null, thread_names: null }]);
+        repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_ANALYZED', selected_ordinal: 2, tc, analysis: null, thread_names: null, thread_relations: null }]);
         await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).resolves.toEqual({ outcome: 'NOT_ANALYZED', ordinal: 2, tc });
       }
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_VIEWABLE', selected_ordinal: 2, tc: null, analysis: null, thread_names: null }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_VIEWABLE', selected_ordinal: 2, tc: null, analysis: null, thread_names: null, thread_relations: null }]);
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).resolves.toEqual({ outcome: 'NOT_VIEWABLE', ordinal: 2, tc: null });
       for (const bad of [
-        { outcome: 'NOT_ANALYZED', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: null },
-        { outcome: 'NOT_ANALYZED', selected_ordinal: 2, tc: 2, analysis: null, thread_names: namesOf() },
-        { outcome: 'NOT_ANALYZED', selected_ordinal: 2, tc: 0, analysis: null, thread_names: null },
-        { outcome: 'NOT_ANALYZED', selected_ordinal: 3, tc: 2, analysis: null, thread_names: null },
-        { outcome: 'AVAILABLE', selected_ordinal: 2, tc: null, analysis: analysisOf(), thread_names: namesOf() },
-        { outcome: 'ANALYSIS_NOT_CURRENTLY_AVAILABLE', selected_ordinal: 2, tc: null, analysis: null, thread_names: null },
+        { outcome: 'NOT_ANALYZED', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: null, thread_relations: null },
+        { outcome: 'NOT_ANALYZED', selected_ordinal: 2, tc: 2, analysis: null, thread_names: namesOf(), thread_relations: [] },
+        { outcome: 'NOT_ANALYZED', selected_ordinal: 2, tc: 0, analysis: null, thread_names: null, thread_relations: null },
+        { outcome: 'NOT_ANALYZED', selected_ordinal: 3, tc: 2, analysis: null, thread_names: null, thread_relations: null },
+        { outcome: 'AVAILABLE', selected_ordinal: 2, tc: null, analysis: analysisOf(), thread_names: namesOf(), thread_relations: [] },
+        { outcome: 'ANALYSIS_NOT_CURRENTLY_AVAILABLE', selected_ordinal: 2, tc: null, analysis: null, thread_names: null, thread_relations: null },
       ]) {
         repository.momentAnalysis.mockResolvedValue([bad]);
         await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).rejects.toBeInstanceOf(ServiceUnavailableException);
@@ -549,7 +549,7 @@ describe('S7-01 - ReplayService', () => {
     it('REPLAY-DIST-01 M-3: each topic carries its name as it stood at TC, exactly as the database resolved it, and still no origin', async () => {
       // INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name, as the database resolved it at TC, crosses like the others.
       for (const name of [STOOD_NAME, { text: 'فكرة فتح الكافيه', source: 'QANDEEL_NAME' }, { text: 'the garden', source: 'GROUNDING_WORDING' }, { text: null, source: 'NONE' }, { text: 'ا'.repeat(80), source: 'GROUNDING_WORDING' }]) {
-        repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: namesOf(name) }]);
+        repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: namesOf(name), thread_relations: [] }]);
         const answer = await service.momentAnalysis('token', REPLAY, VERSION, '2', undefined);
         if (answer.outcome !== 'AVAILABLE') throw new Error('expected an analysis');
         expect(answer.world.threads.map((thread) => [thread.id, thread.name])).toEqual([[THREAD, name]]);
@@ -573,7 +573,37 @@ describe('S7-01 - ReplayService', () => {
       ['a name beyond the stored bound', namesOf({ text: 'ا'.repeat(81), source: 'USER_ALIAS' })],
       ['a non-uuid topic', [{ threadId: 'thread-1', name: STOOD_NAME }]],
     ])('REPLAY-DIST-01 M-3: refuses the whole moment on %s, never a guessed or present-day name', async (_label, names) => {
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: names }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: names, thread_relations: [] }]);
+      await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', undefined)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
+
+    it('MAP-RECOVERY-01 FIX-2: the moment\'s topic relations as known at TC cross on the World rung, among its own topics only', async () => {
+      const OTHER = '99999999-9999-4999-8999-999999999990';
+      const base = analysisOf();
+      const threads = [...(base.threads as Record<string, unknown>[]), { ...(base.threads as Record<string, unknown>[])[0], id: OTHER }];
+      const names = threads.map((thread) => ({ threadId: thread.id, name: STOOD_NAME }));
+      const [a, b] = [THREAD, OTHER].sort();
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf({ threads }), thread_names: names,
+        thread_relations: [{ a, b, kind: 'PART_OF' }] }]);
+      for (const depth of ['WORLD', 'SOURCE_PROVENANCE']) {
+        const answer = await service.momentAnalysis('token', REPLAY, VERSION, '2', depth);
+        if (answer.outcome !== 'AVAILABLE') throw new Error('expected an analysis');
+        expect(answer.world.relations).toEqual([{ a, b, kind: 'PART_OF' }]);
+      }
+    });
+
+    it.each([
+      ['no relations at all', null],
+      ['a topic the moment does not hold', [{ a: '00000000-0000-4000-8000-000000000001', b: THREAD, kind: 'RELATED' }]],
+      ['a withdrawal', [{ a: THREAD, b: 'ffffffff-ffff-4fff-8fff-ffffffffffff', kind: 'NOT_RELATED' }]],
+      ['an extra key', [{ a: THREAD, b: THREAD, kind: 'RELATED', score: 1 }]],
+    ])('MAP-RECOVERY-01 FIX-2: refuses the whole moment on %s, never a guessed relation', async (_label, relations) => {
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: namesOf(), thread_relations: relations }]);
+      await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', undefined)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
+
+    it('MAP-RECOVERY-01 FIX-2: a moment with no analysis carries no relations either', async () => {
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_VIEWABLE', selected_ordinal: 2, tc: 2, analysis: null, thread_names: null, thread_relations: [] }]);
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', undefined)).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
 
@@ -583,7 +613,7 @@ describe('S7-01 - ReplayService', () => {
       ['a missing family', (() => { const { gaps: _g, ...rest } = analysisOf(); return rest; })()],
       ['an attention beyond TC', analysisOf({ emerging_focuses: [{ id: 'f', startedSp: 3, lastAttentionSp: null, promotedThreadId: null }] })],
     ])('fails closed on an analysis with %s, never an empty understanding', async (_label, analysis) => {
-      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis, thread_names: namesOf() }]);
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis, thread_names: namesOf(), thread_relations: [] }]);
       await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SOURCE_PROVENANCE')).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
 
@@ -612,7 +642,7 @@ describe('S7-01 - ReplayRepository', () => {
       ['t', 'rpc/open_my_replay_selection_v1'],
       ['t', 'rpc/read_my_replay_capability_v1'], ['t', 'rpc/list_my_conversation_replays_v1'],
       ['t', 'rpc/read_my_replay_v1'], ['t', 'rpc/read_my_replay_version_v1'],
-      ['t', 'rpc/read_my_replay_moments_v2'], ['t', 'rpc/read_my_replay_moment_analysis_v2'],
+      ['t', 'rpc/read_my_replay_moments_v2'], ['t', 'rpc/read_my_replay_moment_analysis_v3'],
     ]);
     expect(JSON.parse(request.mock.calls[0][2].body)).toEqual({ p_command_id: COMMAND, p_session_id: SESSION, p_call_id: CALL, p_first_turn_id: TURN_A,
       p_last_turn_id: TURN_B });

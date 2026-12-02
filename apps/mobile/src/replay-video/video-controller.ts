@@ -83,6 +83,11 @@ export interface ReplayVideoState {
   /** CREATING: how many of the video's frames are encoded, in percent (0 – 99; READY ends it), or null before CREATING. */
   readonly percent: number | null;
   readonly notice: ReplayVideoNotice;
+  /**
+   * MAP-RECOVERY-01 FIX-1: the bounded word behind the last attempt's notice (the engine's reason, the audio's own word,
+   * the refusal's reasons), kept after the notice clears, for diagnosis only: never shown, never logged, no content.
+   */
+  readonly cause: string | null;
   /** READY: the finished video's sheet. */
   readonly distribution: ReplayDistributionController | null;
 }
@@ -115,7 +120,7 @@ export interface ReplayVideoController {
   dispose(): void;
 }
 
-const IDLE: ReplayVideoState = Object.freeze({ phase: 'IDLE', percent: null, notice: null, distribution: null });
+const IDLE: ReplayVideoState = Object.freeze({ phase: 'IDLE', percent: null, notice: null, cause: null, distribution: null });
 
 export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVideoController {
   let state: ReplayVideoState = IDLE;
@@ -144,7 +149,7 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
     copy = null;
     const d = state.distribution;
     if (d !== null) { d.discard(); d.dispose(); }
-    set({ phase: 'IDLE', percent: null, notice: null, distribution: null });
+    set({ phase: 'IDLE', percent: null, notice: null, cause: null, distribution: null });
   };
 
   /**
@@ -191,20 +196,23 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
       const delivery = ports.delivery;
       const at = target;
       if (state.phase !== 'OFFERED' || native === null || delivery === null || at === null || hint === null) return;
-      if (ports.liveCall.isLive()) { set({ notice: 'LIVE_CALL' }); return; }
+      if (ports.liveCall.isLive()) { set({ notice: 'LIVE_CALL', cause: 'LIVE_CALL' }); return; }
       owner = at;
       const mine = generation;
       const retired = () => disposed || mine !== generation;
-      set({ phase: 'PREPARING', percent: null, notice: null });
+      set({ phase: 'PREPARING', percent: null, notice: null, cause: null });
       const prepared = await ports.api.prepare(ports.newCommandId(), at.replayId, at.versionId, 'DOWNLOAD');
       if (retired()) return;
-      if (prepared.kind !== 'PACKAGE') { set({ phase: 'OFFERED', notice: prepared.kind === 'REFUSED' ? 'UNAVAILABLE' : 'FAILED' }); return; }
+      if (prepared.kind !== 'PACKAGE') {
+        set({ phase: 'OFFERED', notice: prepared.kind === 'REFUSED' ? 'UNAVAILABLE' : 'FAILED', cause: `PREPARE_${prepared.kind}` });
+        return;
+      }
       const built = await build();
       if (retired()) { built?.scene.dispose(); return; }
-      if (built === null) { set({ phase: 'OFFERED', notice: 'UNAVAILABLE' }); return; }
+      if (built === null) { set({ phase: 'OFFERED', notice: 'UNAVAILABLE', cause: 'SCENE_UNAVAILABLE' }); return; }
       const { scene, presentation, images } = built;
       const capability = native.capability(REPLAY_EXPORT_VIDEO.width, REPLAY_EXPORT_VIDEO.height, scene.scene.timeline.durationMs);
-      if (!capability.capable) { scene.dispose(); set({ phase: 'OFFERED', notice: 'UNAVAILABLE' }); return; }
+      if (!capability.capable) { scene.dispose(); set({ phase: 'OFFERED', notice: 'UNAVAILABLE', cause: `INCAPABLE:${capability.reasons.join(',')}` }); return; }
       const audio = ports.audio(prepared.packageId, ports.newCommandId(), presentation);
       const total = replayExportFrameCount(scene.scene.timeline.durationMs);
       set({ phase: 'CREATING', percent: 0 });
@@ -227,7 +235,9 @@ export function createReplayVideoController(ports: ReplayVideoPorts): ReplayVide
         const notice: ReplayVideoNotice = outcome.kind === 'CANCELLED'
           ? (outcome.cause === 'LIVE_CALL' ? 'LIVE_CALL' : outcome.cause === 'USER' ? 'CANCELLED' : 'UNAVAILABLE')
           : outcome.kind === 'REFUSED' || outcome.kind === 'REVOKED' ? 'UNAVAILABLE' : 'FAILED';
-        set({ phase: offered() ? 'OFFERED' : 'IDLE', percent: null, notice });
+        const cause = outcome.kind === 'FAILED' ? `FAILED:${outcome.detail ?? outcome.reason}` : outcome.kind === 'REFUSED' ? `REFUSED:${outcome.reasons.join(',')}`
+          : outcome.kind === 'CANCELLED' ? `CANCELLED:${outcome.cause}` : outcome.kind === 'REVOKED' ? 'REVOKED' : 'NO_EXPORT_SET';
+        set({ phase: offered() ? 'OFFERED' : 'IDLE', percent: null, notice, cause });
         return;
       }
       const shown = hint;

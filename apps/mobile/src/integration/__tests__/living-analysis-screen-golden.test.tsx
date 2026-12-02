@@ -89,6 +89,14 @@
  * regenerated ONCE for that intended change (old sha256 733a298f…, new 626e6bce…). Before it was committed, the diff of the
  * two recordings was exactly ONE added line, `"keyboardShouldPersistTaps": "handled"` on the PEEK's scroller in the
  * `inspection` case; every other case and value is byte-identical.
+ *
+ * MAP-RECOVERY-01 FIX-3 — CONTROLLED RE-ANCHOR (Product Owner, Final Correction & Completion Authorization, 2026-12-02, D3):
+ * the Personal PEEK's scroll window ends above the bottom inset, which becomes a spacer after it, so a row that overflows
+ * is scrolled to rather than left under the call box. The golden was regenerated ONCE for that intended change (old sha256
+ * 19659305…, new 304f5d4d…). Before it was committed, the diff of the two recordings was exactly, in the `inspection`
+ * case only: the PEEK scroller's `maxHeight` 589 → 128 and the PEEK's `paddingBottom` 469 → 8 (the 461 inset leaves
+ * both), and ONE added host element after the scroller, `qandeel-personal-peek:inset` (height 461, no touch, hidden from
+ * assistive technology). Every other case and value is byte-identical.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

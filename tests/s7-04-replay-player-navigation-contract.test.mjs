@@ -133,7 +133,8 @@ const FROZEN = [
   // re-anchor): the five retired command wrappers are no longer called; the one open act calls
   // `open_my_replay_selection_v1`, and the moments read calls 0209's v2 (each moment's analytical state) in place of
   // its v1; every other call is unchanged. Previous pin: b14851bc.
-  ['apps/api/src/replay/replay.repository.ts', 'b5be7e5c7ebf6aa36996a36b332a81d821fe7a24a1eb177b3fac9a640d0a1978'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the moment analysis is read through the additive 0211 v3 wrapper (v2 plus the topics' relations known at the moment's TC). Previous pin b5be7e5c.
+  ['apps/api/src/replay/replay.repository.ts', '2d2048f1280bb121b87e0511974fa1c27fb9b8469e6bb86a4d02162c90ec0be2'],
   // S7-04 RE-ANCHOR (2026-10-20, Product Owner decision G-1): the conversation list's summary decoder reads 0169's
   // EXISTS answer `false` beside a null version as "no version yet" and leaves it as the wire's null; a contradiction
   // stays refused. Nothing else in the service changed; 0169 and the wire are unchanged.
@@ -158,7 +159,8 @@ const FROZEN = [
   // amendment's §7, a declared re-anchor): each moment carries `voiceUnavailable` (a spoken message whose recording can no longer be read,
   // shown by its words: true only with ORIGINAL_TEXT, or the answer is refused whole); every other read, decoder and route is unchanged. Previous pin: 26c5f355.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the Replay name source admits QANDEEL_NAME (the 0210 resolver branch). Previous pin a1249cdf.
-  ['apps/api/src/replay/replay.service.ts', 'a27c2f18814fee672a5625ee67892b360ab1a9bdd26cf7170aff682e3b042b99'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the analysis row carries thread_relations, mapped strictly (disclosed topics, a < b, one per pair, a closed kind) onto the WORLD rung; null whenever the analysis is not available. Previous pin a27c2f18.
+  ['apps/api/src/replay/replay.service.ts', '1b7bd1726b131d998b4b7e6546465fa5dbfdd19ac5087a3179ef88de8623f832'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D1, F-2 Option B: the Replay Reading's scope is typed as its class alone).
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay World rung keeps V1 Threads (no name / origin) and a Replay Reading omits `evidenceChange`; the scope is still typed as its class alone. Previous pin: 165fc747.
@@ -218,11 +220,13 @@ const FROZEN = [
   // amendment's §7, a declared re-anchor): the moments decoder reads `voiceUnavailable` exactly (a boolean, true only with ORIGINAL_TEXT, or the
   // answer is refused whole); the routes and every other decoder are unchanged. Previous pin: c961b17b.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the Replay client admits the QANDEEL_NAME source. Previous pin e1ad5509.
-  ['apps/mobile/src/runtime-entry/replay-history-api.ts', 'a7a83f41ca5ba96246d100a94f4cebf29fd1589e2e44defd7cc7063637673a7f'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the Replay client decodes the WORLD rung's relations strictly and refuses the whole moment otherwise. Previous pin a7a83f41.
+  ['apps/mobile/src/runtime-entry/replay-history-api.ts', 'd363fbb16864648e4769cd5f50cff6ae9eb3e812c3881400b5449e196de3c4e3'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
-  ['apps/mobile/src/projection/historical-projection-wire.ts', 'a007deae1ea71ad2ceb9c737811751e224b6fc6d066c6ad26eb66fd5a1436e12'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the disclosure wire decodes the WORLD rung's relations strictly (INCOHERENT_FAMILY otherwise). Previous pin a007deae.
+  ['apps/mobile/src/projection/historical-projection-wire.ts', 'f9cfa1fa34ed77a84cf549f3d282328b32db8623e8aec88f6b0265db96e7293b'],
   // COSMOS-INT-01 D-1 CONTROLLED RE-ANCHOR (Product Owner, 2026-11-15: controlled authority port of MAP-CLOSE-01 CA-Z1 / CA-O1 /
   // CA-O2, approved 2026-11-14): a pinch's step carries where the fingers were (CA-Z1: MapSurface passes them with its envelope to
   // the same ZOOM_SEMANTIC; the world view's step type gains the optional point); once the reader has acted, MapSurface holds its
@@ -281,7 +285,8 @@ const FROZEN = [
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Personal Reading PEEK shows the Reading statement only when the server disclosed it relied on (evidenceChange NONE), else the approved INTEL-TM-01 line; no Replay surface mounts or reads this composition. Previous pin: 10c4a08c.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the name hint says when QANDEEL named a topic (topicNameHint, one copy row). Previous pin b9504257.
   // RE-ANCHORED by MAP-RECOVERY-01 (PO execution authorization 2026-12-02; a declared re-anchor): M2 - the viewpoint's own depth is asked once more when a newer revision drops it, and a Live Focus transition at an unchanged Live Head re-reads the open head; M4 - ONE rename propagation for both Personal modes (every rung of the viewpoint and the inspected read re-read, other positions forgotten, the current world re-read). No Replay surface mounts or reads this composition. Previous pin 5fa7dfde.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '6972af8934d655fd6cdd6d8af595ddd22e0040ad9da51561d154c1878cea3047'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-3 - the Personal PEEK keeps a spacer the height of an active call's box, so the topic-name row is never under it; no Replay surface mounts or reads this composition. Previous pin 6972af89.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '7120947d374570a998c8921f033b703c5e5c795fbc6f3bff56e6126903f4968d'],
 ];
 
 const shipped = () => {

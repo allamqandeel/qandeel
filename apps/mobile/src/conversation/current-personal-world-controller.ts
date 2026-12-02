@@ -5,7 +5,7 @@
  * Session-bound camera or touches the timeline: the current world is a separate mode of the Personal map, beside the
  * Session-bound one. Retired with the generation like everything else bound to it.
  */
-import type { CurrentPersonalThread, CurrentPersonalWorld } from '@qandeel/runtime';
+import type { CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation } from '@qandeel/runtime';
 
 import type { CurrentPersonalWorldApiClient } from '../runtime-entry';
 
@@ -15,6 +15,8 @@ export interface CurrentPersonalWorldState {
   readonly status: CurrentPersonalWorldStatus;
   /** The world as last served; empty until READY. */
   readonly threads: readonly CurrentPersonalThread[];
+  /** MAP-RECOVERY-01 FIX-2 (0211): the current established relations among `threads`, as last served. */
+  readonly relations: readonly DisclosedThreadRelation[];
   /** The instant of the last successful read, or null. The present, never a Session Position. */
   readonly asOf: string | null;
 }
@@ -34,7 +36,7 @@ export interface CurrentPersonalWorldControllerOptions {
   readonly isCurrent: () => boolean;
 }
 
-const EMPTY: CurrentPersonalWorldState = Object.freeze({ status: 'IDLE', threads: [], asOf: null });
+const EMPTY: CurrentPersonalWorldState = Object.freeze({ status: 'IDLE', threads: [], relations: [], asOf: null });
 
 export function createCurrentPersonalWorldController(options: CurrentPersonalWorldControllerOptions): CurrentPersonalWorldController {
   const listeners = new Set<() => void>();
@@ -47,7 +49,7 @@ export function createCurrentPersonalWorldController(options: CurrentPersonalWor
     state = Object.freeze({ ...state, ...next });
     for (const listener of Array.from(listeners)) listener();
   };
-  const held = (world: CurrentPersonalWorld) => set({ status: 'READY', threads: world.threads, asOf: world.asOf });
+  const held = (world: CurrentPersonalWorld) => set({ status: 'READY', threads: world.threads, relations: world.relations, asOf: world.asOf });
 
   return {
     getState: () => state,

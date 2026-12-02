@@ -19,7 +19,7 @@ import { rungScale } from '../cosmos/core/stage';
 import { markOf, marksOf, type ReplayMomentStage } from './stages';
 import type { ReplayCosmosTimeline } from './timeline';
 
-export const CAMERA_PLAN_VERSION = 'REPLAY-COSMOS-01/camera-plan/v1.1 (van Wijk–Nuij, rho √2; vocabulary PROPOSED, VG-CP2A; MAP-RECOVERY-01 M5 rename / return)';
+export const CAMERA_PLAN_VERSION = 'REPLAY-COSMOS-01/camera-plan/v1.2 (van Wijk–Nuij, rho √2; vocabulary PROPOSED, VG-CP2A; MAP-RECOVERY-01 M5 rename / return, FIX-4 topic relations)';
 const RUNGS = 5;
 
 export interface ReplayView { readonly width: number; readonly height: number }
@@ -96,6 +96,9 @@ const threadPoints = (stage: ReplayMomentStage): { x: number; y: number }[] =>
  *    TC changed), or the conversation came back to one (its historical state at that TC says it was reopened):
  *    APPROACH_TOPIC to that topic, unless the camera is already aimed at it. Before, the camera held its last close-up, so a rename (and a return to an earlier
  *    topic) was never on screen at the position it happened — one title for most of a long Replay (and its video);
+ *  - MAP-RECOVERY-01 FIX-4 (the Product Owner's D4, 2026-12-02): a step at which a relation between two drawn topics was
+ *    understood, corrected (its kind changed) or withdrawn: REVEAL_CONNECTION framing every topic of those relations (the
+ *    strand appears, changes or goes while both are on screen), after that step's own topic or rename shot;
  *  - CLOSING_OVERVIEW at FAR once the last step's segments end, if the scope leaves room;
  *  - a segment never starts before its step's disclosure time, nor before the previous segment ends; a segment that
  *    would be cut below 400 ms by the scope's end is not planned (the camera holds instead of jerking).
@@ -118,6 +121,9 @@ export function buildReplayCameraPlan(timeline: ReplayCosmosTimeline, stages: Re
   let last: ReplayMomentStage | null = opening;
   let namesBefore = opening === null ? new Map<string, string>() : namesOf(opening);
   let reopenedBefore: readonly string[] = opening === null ? [] : opening.reopened;
+  const relationKey = (r: { a: string; b: string }) => `${r.a}|${r.b}`;
+  const relationsOf = (stage: ReplayMomentStage | null) => new Map((stage?.relations ?? []).map((r) => [relationKey(r), r] as const));
+  let relationsBefore = relationsOf(opening);
   // The topic the camera's last close-up is aimed at (null: none, or every topic framed).
   let aimed: string | null = null;
   for (const step of timeline.steps) {
@@ -147,12 +153,23 @@ export function buildReplayCameraPlan(timeline: ReplayCosmosTimeline, stages: Re
       const p = target === null || target === aimed || (host !== null && target === hostId) ? null : markOf(stage.list, 1, target);
       if (target !== null && p !== null) { push('APPROACH_TOPIC', step.ordinal, step.atMs, [target], at(p, 1, 26)); aimed = target; }
     }
+    // FIX-4: a relation understood, corrected or withdrawn at this step, between topics drawn now: frame them together.
+    const relationsNow = relationsOf(stage);
+    const changed = [...new Set([...relationsNow.keys(), ...relationsBefore.keys()])]
+      .filter((key) => relationsNow.get(key)?.kind !== relationsBefore.get(key)?.kind)
+      .map((key) => relationsNow.get(key) ?? relationsBefore.get(key))
+      .filter((r): r is NonNullable<typeof r> => r !== undefined && now.threads.includes(r.a) && now.threads.includes(r.b));
+    if (changed.length > 0) {
+      const ends = [...new Set(changed.flatMap((r) => [r.a, r.b]))];
+      const points = ends.map((id) => markOf(stage.list, 0, id)).filter((p): p is NonNullable<typeof p> => p !== null);
+      if (points.length >= 2) { push('REVEAL_CONNECTION', step.ordinal, step.atMs, ends, frame(view, points, 1.6)); aimed = null; }
+    }
     if (appearance !== null && host !== null) {
       push('REVEAL_CONNECTION', step.ordinal, step.atMs, [readings[0]], at(host, 2, 10));
       aimed = hostId ?? null;
       push('FOLLOW_CONNECTION', step.ordinal, step.atMs, [readings[0]], { cx: (host.x + appearance.x * 2) / 3, cy: (host.y + appearance.y * 2) / 3, scale: rungScale(2) }, 2400);
     }
-    before = now; last = stage; namesBefore = namesOf(stage); reopenedBefore = stage.reopened;
+    before = now; last = stage; namesBefore = namesOf(stage); reopenedBefore = stage.reopened; relationsBefore = relationsNow;
   }
   if (last !== null && timeline.steps.length > 0) {
     const closing = frame(view, threadPoints(last), 1);

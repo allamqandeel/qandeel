@@ -13,6 +13,7 @@
  * holds). A moment with no analysis at or before it (ABSENT; the server answers NOT_ANALYZED) has the empty stage -
  * nothing disclosed, nothing invented - so the Replay and its video still play its message.
  */
+import type { DisclosedThreadRelation } from '@qandeel/runtime';
 import { PERSONAL_DEPTHS } from '../cosmos/core/adapters';
 import { mapInspectionContext, type MapScene } from '../map';
 import type { ReplayHistoryMoment, ReplayHistoryVersion } from '../runtime-entry';
@@ -38,6 +39,7 @@ export function replayMomentScenes(
   const names = new Map<string, string>();
   let unnamed = 0;
   const reopened: string[] = [];
+  let relations: readonly DisclosedThreadRelation[] = [];
   for (const depth of PERSONAL_DEPTHS) {
     const analysis = analysisOf(moment.ordinal, depth);
     if (analysis === null || analysis.status === 'LOADING') return { status: 'PENDING' };
@@ -49,6 +51,8 @@ export function replayMomentScenes(
     if (!context.ok) return { status: 'REFUSED', depth, reason: `SCENE_${context.derivation.status}` };
     scenes.push(context.context.scene);
     if (depth === 'WORLD') {
+      // MAP-RECOVERY-01 FIX-2 (0211): the topics' established relations as known at this TC (the Replay's own disclosure).
+      relations = context.context.disclosure.world.relations;
       for (const thread of context.context.disclosure.world.threads) {
         // MAP-RECOVERY-01 (M5): a topic the conversation came back to, as its lifecycle stood at this TC (the camera plan).
         if (thread.state === 'ESTABLISHED_REOPENED') reopened.push(thread.id);
@@ -57,5 +61,5 @@ export function replayMomentScenes(
       }
     }
   }
-  return { status: 'READY', stage: replayMomentStage(moment.ordinal, scenes, names, rtl, reopened), named: names.size, unnamed };
+  return { status: 'READY', stage: replayMomentStage(moment.ordinal, scenes, names, rtl, reopened, relations), named: names.size, unnamed };
 }

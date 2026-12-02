@@ -692,13 +692,24 @@ final class CosmosWorldGestureUITests: XCTestCase {
       XCTAssertFalse(backAvailable(), "Back did not return home")
     }
     // The card: one step IN where the D-1 pinch lands in an empty region on this proof network.
-    let c = CGPoint(x: (screen.width * 0.40).rounded(), y: (screen.height * 0.68).rounded())
-    try pinch("sefu2-card-pinch-in", about: c, from: CGVector(dx: 14, dy: 0), to: CGVector(dx: 90, dy: 0))
-    settle()
-    guard element("qandeel-cosmos-nearest").exists else {
-      shot("sefu2-card-absent")
-      throw XCTSkip("the step did not land in an empty region: the card is NOT TESTED")
+    // MAP-RECOVERY-01 (CI on 3654274e, iPhone 17 ar): M1 lets a pinch land on a topic's own visible light, so the one fixed
+    // point can now fall inside a nebula and centre the topic instead (no card - correct behaviour, not a defect). The path
+    // tries a few points across the open field, first the original one, going Back home after each miss; the assertions
+    // below are unchanged.
+    var landed: CGPoint? = nil
+    for (i, (fx, fy)) in [(0.40, 0.68), (0.50, 0.32), (0.30, 0.45), (0.70, 0.45), (0.50, 0.58)].enumerated() {
+      let c = CGPoint(x: (screen.width * CGFloat(fx)).rounded(), y: (screen.height * CGFloat(fy)).rounded())
+      try pinch(i == 0 ? "sefu2-card-pinch-in" : "sefu2-card-pinch-in-\(i)", about: c, from: CGVector(dx: 14, dy: 0), to: CGVector(dx: 90, dy: 0))
+      settle()
+      if element("qandeel-cosmos-nearest").exists { landed = c; break }
+      shot(i == 0 ? "sefu2-card-absent" : "sefu2-card-absent-\(i)")
+      var backs = 0
+      while backAvailable() && backs < 4 { element("qandeel-cosmos-back").tap(); settle(); backs += 1 }
     }
+    guard let point = landed else {
+      throw XCTSkip("no step landed in an empty region: the card is NOT TESTED")
+    }
+    note("sefu2-card-point", "the step landed in an empty region about \(Int(point.x)),\(Int(point.y))")
     let words = app.staticTexts.matching(NSPredicate(format: "label == 'Nothing in this region.' OR label == 'لا شيء في هذه المنطقة.'")).firstMatch
     guard words.exists else { return XCTFail("the card's words are not in the accessibility tree") }
     let card = words.frame

@@ -27,7 +27,7 @@ import type { ReplayAnalysisState } from '../../replay-composite/composite-contr
 import { replayViewpointKey } from '../../replay-composite/projection-adapter';
 import { replayWireClient } from '../../replay-composite/__fixtures__/replay-wire';
 import {
-  buildReplayCameraPlan, createReplayParagraphCache, emptyReplayStage, knowledgeAt, marksOf, replayCosmosFrame, replayExportSchedule,
+  buildReplayCameraPlan, createReplayParagraphCache, emptyReplayStage, knowledgeAt, markOf, marksOf, replayCosmosFrame, replayExportSchedule,
   replayFramePlan, replayMomentScenes, type ReplayCosmosScene, type ReplayFrameImages, type ReplayMomentStage,
 } from '../../replay-cosmos';
 import { buildReplayCosmosTimeline, type ReplayCosmosMomentInput } from '../../replay-cosmos/timeline';
@@ -35,7 +35,8 @@ import type { ReplayHistoryMoment, ReplayHistoryVersion } from '../../runtime-en
 import { createReplayExecutorStore, createReplayWireEncoder, drawReplayWireFrame } from '../frame-executor';
 import { REPLAY_EXPORT_WORLD } from '../worker-renderer';
 import {
-  MULTI_TOPIC, SINGLE_TOPIC, analysisTcOf, healthyLongHistory, knownAt, stalledLongHistory, syntheticReplayWire, type SyntheticHistory,
+  MULTI_TOPIC, RELATED_TOPICS, SINGLE_TOPIC, TOPIC_IDS, analysisTcOf, healthyLongHistory, knownAt, relationsAt, stalledLongHistory, syntheticReplayWire,
+  type SyntheticHistory,
 } from '../__fixtures__/map-recovery-01-replay-wire';
 
 jest.mock('@shopify/react-native-skia', () => {
@@ -321,6 +322,122 @@ describe('MAP-RECOVERY-01 M5: the multi-topic history, through the production Re
       if (frame.index % 6 !== 0) continue;
       writeFileSync(join(dir, `f${String(n).padStart(5, '0')}.png`), draw(frame.t, frame.driftMs, true).png!);
       index.push([n, Math.round(frame.t), (frame.index / 30).toFixed(3), frame.facts.knowledge, frame.facts.segment ?? '', JSON.stringify(drawnNames(scene, frame.t))].join(','));
+      n += 1;
+    }
+    writeFileSync(join(dir, 'index.csv'), index.join('\n'));
+    expect(n).toBeGreaterThan(500);
+  }, 3_600_000);
+});
+
+/** The thread–thread strands a stage's layer draws: a strand's wide stroke whose two ends are two drawn topics. */
+function strandsOf(stage: ReplayMomentStage, rung = 0): string[] {
+  const layer = stage.list.layers[rung];
+  if (layer === undefined) return [];
+  const threads = marksOf(stage.list).threads.map((id) => ({ id, at: markOf(stage.list, rung, id) })).filter((t) => t.at !== null);
+  const endOf = (x: number, y: number) => threads.find((t) => Math.abs(t.at!.x - x) < 1e-6 && Math.abs(t.at!.y - y) < 1e-6)?.id;
+  const out = new Set<string>();
+  for (const set of layer.lines) {
+    if (set.width !== 5) continue;
+    for (let i = 0; i < set.data.length;) {
+      const n = set.data[i];
+      const a = endOf(set.data[i + 1], set.data[i + 2]); const b = endOf(set.data[i + 2 * n - 1], set.data[i + 2 * n]);
+      if (a !== undefined && b !== undefined) out.add([a, b].sort().join('|'));
+      i += 1 + 2 * n;
+    }
+  }
+  return [...out].sort();
+}
+const letter = (id: string) => (id === `THREAD:${TOPIC_IDS.A}` ? 'A' : id === `THREAD:${TOPIC_IDS.B}` ? 'B' : id === `THREAD:${TOPIC_IDS.C}` ? 'C' : 'R');
+const pairs = (list: readonly string[]) => list.map((p) => p.split('|').map(letter).join('–'));
+const topicShot = (s: { kind: string; source: { ids: readonly string[] } }) => s.kind === 'REVEAL_CONNECTION' && s.source.ids.length > 0 && s.source.ids.every((id) => id.startsWith('THREAD:'));
+
+describe('MAP-RECOVERY-01 FIX-2 / FIX-4: established topic relations, through the production Replay chain', () => {
+  it('every moment carries exactly the relations known at its analysis TC — understood, corrected, withdrawn — and draws them as strands', async () => {
+    const { moments, stages } = await replayOf(RELATED_TOPICS, WINDOW);
+    const seen = moments.map((m) => {
+      const stage = stages.get(m.ordinal)!;
+      const tc = analysisTcOf(RELATED_TOPICS.moments[m.ordinal - 1]);
+      const truth = tc === null ? [] : relationsAt(RELATED_TOPICS, tc).map((r) => `THREAD:${r.a}|THREAD:${r.b}`);
+      expect({ ordinal: m.ordinal, relations: stage.relations.map((r) => `${r.a}|${r.b}`) }).toEqual({ ordinal: m.ordinal, relations: truth });
+      // The strand is drawn on the WORLD rung and every deeper one, with no focus: the relation is on the map itself.
+      for (let rung = 0; rung < stage.list.layers.length; rung += 1) expect({ ordinal: m.ordinal, rung, strands: strandsOf(stage, rung) }).toEqual({ ordinal: m.ordinal, rung, strands: truth });
+      return `${m.ordinal}:${stage.relations.map((r) => `${pairs([`${r.a}|${r.b}`])[0]} ${r.kind}`).join(',')}`;
+    });
+    expect(seen).toEqual([
+      '1:', '2:', '3:', '4:', '5:',
+      '6:A–B RELATED', '7:A–B RELATED', '8:A–B RELATED', // understood at 6 (never before it)
+      '9:A–B PART_OF', '10:A–B PART_OF', '11:A–B PART_OF', // corrected at 9
+      '12:A–B PART_OF,A–C RELATED,B–C RELATED', '13:A–B PART_OF,A–C RELATED,B–C RELATED', // C and its two relations at once
+      '14:A–C RELATED,B–C RELATED', // A–B withdrawn at 14: its strand is gone, never redrawn
+    ]);
+    // BEFORE: the same conversation as the map drew it before FIX-2 — no relation, no strand, at any moment.
+    const before = await replayOf(MULTI_TOPIC, WINDOW);
+    for (const stage of before.stages.values()) { expect(stage.relations).toEqual([]); expect(strandsOf(stage)).toEqual([]); }
+  });
+
+  it('a relation recorded before one of its topics was established is not drawn until that topic is (no hindsight, no leaked endpoint)', async () => {
+    // The ledger knows B–C from 3, but C is established only at 12: until then the relation is not the moment's to show.
+    const early: SyntheticHistory = { ...RELATED_TOPICS, name: 'relation recorded before its endpoint', relations: [[3, TOPIC_IDS.B, TOPIC_IDS.C, 'RELATED']] };
+    const { stages } = await replayOf(early, WINDOW);
+    for (const [ordinal, stage] of stages) {
+      const expected = ordinal >= 12 ? [`THREAD:${TOPIC_IDS.B}|THREAD:${TOPIC_IDS.C}`] : [];
+      expect({ ordinal, strands: strandsOf(stage), relations: stage.relations.length }).toEqual({ ordinal, strands: expected, relations: expected.length });
+    }
+  });
+
+  it('the camera frames each relation change at its own position, after the topic shot; close-together events are delayed, never dropped', async () => {
+    const { scene } = await replayOf(RELATED_TOPICS, WINDOW);
+    const shots = scene.plan.segments.map((s) => `${s.kind}#${s.source.ordinal}:${s.source.ids.map(letter).join(',')}`);
+    expect(shots).toEqual([
+      'APPROACH_TOPIC#2:A', 'APPROACH_TOPIC#4:B',
+      'APPROACH_TOPIC#6:A', 'REVEAL_CONNECTION#6:A,B', // the return to A, then A–B understood
+      'REVEAL_CONNECTION#7:R', 'FOLLOW_CONNECTION#7:R',
+      'REVEAL_CONNECTION#9:A,B', 'REVEAL_CONNECTION#9:R', 'FOLLOW_CONNECTION#9:R', // A–B corrected, then B's connection
+      'APPROACH_TOPIC#10:A',
+      'FRAME_ESTABLISHED_TOPICS#12:C', 'REVEAL_CONNECTION#12:A,C,B', // C, then its two relations framed together
+      'REVEAL_CONNECTION#14:A,B', // A–B withdrawn
+      'CLOSING_OVERVIEW#14:',
+    ]);
+    // Sequential, never anticipating: each shot starts at or after its event's disclosure and after the previous shot ends.
+    let free = 0;
+    for (const s of scene.plan.segments) { expect(s.t0).toBeGreaterThanOrEqual(Math.max(s.source.atMs, free)); free = s.t1; }
+    // Every relation change has its shot (none permanently omitted).
+    for (const ordinal of [6, 9, 12, 14]) expect(scene.plan.segments.some((s) => topicShot(s) && s.source.ordinal === ordinal)).toBe(true);
+    // BEFORE: no relation shot at all.
+    const before = await replayOf(MULTI_TOPIC, WINDOW);
+    expect(before.scene.plan.segments.filter(topicShot)).toEqual([]);
+  });
+
+  it('before / after on the video frames: identical until a relation is known; then the strand is in the pixels, player = export', async () => {
+    const after = await replayOf(RELATED_TOPICS, WINDOW);
+    const before = await replayOf(MULTI_TOPIC, WINDOW);
+    const drawAfter = exporter(after.scene); const drawBefore = exporter(before.scene);
+    // Moments 1–5: no relation known; the two videos are the same pixels.
+    for (const t of [3_000, 15_000, 31_000, 38_000]) expect({ t, ...compare(drawAfter(t).px, drawBefore(t).px) }).toEqual({ t, differing: 0, max: 0 });
+    // From the relation's disclosure the after-video differs (the strand, and the camera framing it).
+    for (const t of [47_000, 71_000, 95_000, 111_000]) expect(compare(drawAfter(t).px, drawBefore(t).px).differing).toBeGreaterThan(200);
+    // The player draws the same strands as the export.
+    for (const t of [47_000, 71_000, 95_000, 111_000]) expect({ t, ...compare(await playerPixels(after.scene, t), drawAfter(t).px) }).toEqual({ t, differing: 0, max: 0 });
+    if (OUT !== undefined) {
+      const dir = join(OUT, 'relations-before-after'); mkdirSync(dir, { recursive: true });
+      for (const t of [31_000, 47_000, 71_000, 95_000, 111_000]) {
+        writeFileSync(join(dir, `before-${t}.png`), drawBefore(t, t, true).png!);
+        writeFileSync(join(dir, `after-${t}.png`), drawAfter(t, t, true).png!);
+      }
+    }
+  });
+
+  (OUT === undefined ? it.skip : it)('writes the related-topics export frames (5 per second) for the MP4 with relations', async () => {
+    const { scene } = await replayOf(RELATED_TOPICS, WINDOW);
+    const dir = join(OUT!, 'related-topics'); mkdirSync(dir, { recursive: true });
+    const draw = exporter(scene);
+    const index: string[] = ['frame,t_ms,video_s,knowledge,segment,strands'];
+    let n = 0;
+    for (const frame of replayExportSchedule(scene)) {
+      if (frame.index % 6 !== 0) continue;
+      writeFileSync(join(dir, `f${String(n).padStart(5, '0')}.png`), draw(frame.t, frame.driftMs, true).png!);
+      const k = frame.facts.knowledge === null ? null : scene.stages.get(frame.facts.knowledge)?.stage ?? null;
+      index.push([n, Math.round(frame.t), (frame.index / 30).toFixed(3), frame.facts.knowledge, frame.facts.segment ?? '', JSON.stringify(k === null ? [] : pairs(strandsOf(k)).join(' '))].join(','));
       n += 1;
     }
     writeFileSync(join(dir, 'index.csv'), index.join('\n'));

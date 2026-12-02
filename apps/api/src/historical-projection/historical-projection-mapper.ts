@@ -27,9 +27,11 @@ import type {
   DisclosedThreadName,
   DisclosedThreadOrigin,
   DisclosedThreadReadingAppearance,
+  DisclosedThreadRelation,
   HistoricalExpiryMapping,
   LiveFocusWireValue,
   ReadingLineageStepKind,
+  ThreadRelationKind,
   ThreadStateAtTc,
   CurrentPersonalThread,
   CurrentPersonalWorld,
@@ -525,7 +527,37 @@ function mapCurrentThread(raw: unknown, index: number): CurrentPersonalThread {
   };
 }
 
-export function mapCurrentPersonalWorldRow(raw: unknown): CurrentPersonalWorld {
+// ---------------------------------------------------------------------------------------------------------------------
+// MAP-RECOVERY-01 FIX-2 (migration 0211): the established relations among the topics a read disclosed, as the database
+// knew them at that read's position. The same trust boundary: exact keys, a known kind, the stored orientation (a < b),
+// each pair once, and BOTH topics ones this read discloses - anything else is corruption, never a relation to draw.
+// ---------------------------------------------------------------------------------------------------------------------
+const THREAD_RELATION_KEYS = ['a', 'b', 'kind'] as const;
+const THREAD_RELATION_KINDS: readonly ThreadRelationKind[] = ['PART_OF', 'CONTAINS', 'RELATED'];
+
+export function mapThreadRelations(raw: unknown, threadIds: readonly string[]): DisclosedThreadRelation[] {
+  const disclosed = new Set(threadIds);
+  const pairs = new Set<string>();
+  return list(raw, 'relations').map((entry, index) => {
+    const path = `relations[${index}]`;
+    const row = record(entry, path, THREAD_RELATION_KEYS);
+    const a = text(row.a, `${path}.a`);
+    const b = text(row.b, `${path}.b`);
+    const kind = THREAD_RELATION_KINDS.find((candidate) => candidate === row.kind) ?? fail(`${path}.kind: not a relation kind`);
+    if (!(a < b)) return incoherent(`${path}: not in the stored orientation`);
+    if (!disclosed.has(a) || !disclosed.has(b)) return incoherent(`${path}: a topic this read does not disclose`);
+    if (pairs.has(`${a}|${b}`)) return incoherent(`${path}: the pair appears twice`);
+    pairs.add(`${a}|${b}`);
+    return { a, b, kind };
+  });
+}
+
+/** The 0211 read's one row: `relations` and nothing else. */
+export function mapThreadRelationsRow(raw: unknown, threadIds: readonly string[]): DisclosedThreadRelation[] {
+  return mapThreadRelations(record(raw, 'row', ['relations']).relations, threadIds);
+}
+
+export function mapCurrentPersonalWorldRow(raw: unknown): Omit<CurrentPersonalWorld, 'relations'> {
   const row = record(raw, 'row', CURRENT_WORLD_ROW_KEYS);
   const asOf = text(row.as_of, 'row.as_of');
   if (Number.isNaN(Date.parse(asOf))) return incoherent('row.as_of: the instant of the read is not a date');

@@ -158,7 +158,8 @@
                 "threadId": "59c79200-34a4-5c86-9d69-3183cba0f6b7"
               }
             ],
-            "selected_ordinal": 1
+            "selected_ordinal": 1,
+            "thread_relations": []
           }
         ],
         "2": [
@@ -236,7 +237,8 @@
                 "threadId": "59c79200-34a4-5c86-9d69-3183cba0f6b7"
               }
             ],
-            "selected_ordinal": 2
+            "selected_ordinal": 2,
+            "thread_relations": []
           }
         ],
         "3": [
@@ -339,7 +341,8 @@
                 "threadId": "e9a8d03b-08e8-57b8-9007-ceec58cdeabf"
               }
             ],
-            "selected_ordinal": 3
+            "selected_ordinal": 3,
+            "thread_relations": []
           }
         ],
         "4": [
@@ -464,7 +467,8 @@
                 "threadId": "e9a8d03b-08e8-57b8-9007-ceec58cdeabf"
               }
             ],
-            "selected_ordinal": 4
+            "selected_ordinal": 4,
+            "thread_relations": []
           }
         ],
         "5": [
@@ -589,7 +593,8 @@
                 "threadId": "e9a8d03b-08e8-57b8-9007-ceec58cdeabf"
               }
             ],
-            "selected_ordinal": 5
+            "selected_ordinal": 5,
+            "thread_relations": []
           }
         ],
         "6": [
@@ -721,7 +726,8 @@
                 "threadId": "e9a8d03b-08e8-57b8-9007-ceec58cdeabf"
               }
             ],
-            "selected_ordinal": 6
+            "selected_ordinal": 6,
+            "thread_relations": []
           }
         ]
       }
@@ -921,7 +927,8 @@
                 "threadId": "e9a8d03b-08e8-57b8-9007-ceec58cdeabf"
               }
             ],
-            "selected_ordinal": 1
+            "selected_ordinal": 1,
+            "thread_relations": []
           }
         ],
         "2": [
@@ -1046,7 +1053,8 @@
                 "threadId": "e9a8d03b-08e8-57b8-9007-ceec58cdeabf"
               }
             ],
-            "selected_ordinal": 2
+            "selected_ordinal": 2,
+            "thread_relations": []
           }
         ],
         "3": [
@@ -1178,7 +1186,8 @@
                 "threadId": "e9a8d03b-08e8-57b8-9007-ceec58cdeabf"
               }
             ],
-            "selected_ordinal": 3
+            "selected_ordinal": 3,
+            "thread_relations": []
           }
         ]
       }
@@ -1367,7 +1376,8 @@
                 "threadId": "e9a8d03b-08e8-57b8-9007-ceec58cdeabf"
               }
             ],
-            "selected_ordinal": 1
+            "selected_ordinal": 1,
+            "thread_relations": []
           }
         ],
         "2": [
@@ -1492,7 +1502,8 @@
                 "threadId": "e9a8d03b-08e8-57b8-9007-ceec58cdeabf"
               }
             ],
-            "selected_ordinal": 2
+            "selected_ordinal": 2,
+            "thread_relations": []
           }
         ],
         "3": [
@@ -1624,7 +1635,8 @@
                 "threadId": "e9a8d03b-08e8-57b8-9007-ceec58cdeabf"
               }
             ],
-            "selected_ordinal": 3
+            "selected_ordinal": 3,
+            "thread_relations": []
           }
         ],
         "4": [
@@ -1756,7 +1768,8 @@
                 "threadId": "e9a8d03b-08e8-57b8-9007-ceec58cdeabf"
               }
             ],
-            "selected_ordinal": 4
+            "selected_ordinal": 4,
+            "thread_relations": []
           }
         ]
       }
@@ -1818,7 +1831,8 @@
             "outcome": "NOT_ANALYZED",
             "analysis": null,
             "thread_names": null,
-            "selected_ordinal": 1
+            "selected_ordinal": 1,
+            "thread_relations": null
           }
         ]
       }
@@ -1902,7 +1916,8 @@
             "outcome": "NOT_VIEWABLE",
             "analysis": null,
             "thread_names": null,
-            "selected_ordinal": 1
+            "selected_ordinal": 1,
+            "thread_relations": null
           }
         ]
       }
@@ -2065,7 +2080,8 @@
                 "threadId": "59c79200-34a4-5c86-9d69-3183cba0f6b7"
               }
             ],
-            "selected_ordinal": 1
+            "selected_ordinal": 1,
+            "thread_relations": []
           }
         ],
         "2": [
@@ -2074,7 +2090,8 @@
             "outcome": "ANALYSIS_NOT_CURRENTLY_AVAILABLE",
             "analysis": null,
             "thread_names": null,
-            "selected_ordinal": 2
+            "selected_ordinal": 2,
+            "thread_relations": null
           }
         ]
       }

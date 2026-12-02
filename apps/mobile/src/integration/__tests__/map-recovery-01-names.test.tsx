@@ -62,7 +62,7 @@ const INSETS = { top: 44, bottom: 34, left: 0, right: 0 };
 async function mount(language: 'en' | 'ar' = 'en') {
   const h = await harness({ liveHead: LIVE_HEAD, projection });
   harnesses.push(h);
-  h.http.on('/conversation/personal-world', () => ({ status: 200, body: { asOf: '2026-12-02T10:00:00.000Z', threads: currentServed() } }));
+  h.http.on('/conversation/personal-world', () => ({ status: 200, body: { asOf: '2026-12-02T10:00:00.000Z', threads: currentServed(), relations: [] } }));
   const onAlias = jest.fn<Promise<boolean>, [string, string]>(async (threadId, alias) => { learned.set(threadId, alias.trim()); return true; });
   const view = await render(
     <LivingAnalysisMap runtime={h.ready()} locale={productLocale(language, language === 'ar' ? 'RTL' : 'LTR')} insets={INSETS}

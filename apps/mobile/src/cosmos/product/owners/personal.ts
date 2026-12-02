@@ -28,6 +28,7 @@
  */
 
 import { analysisCopy, type AnalysisLanguage } from '../../../analysis-language';
+import { fill, publicRelationCopy } from '../../../public-authoring/relation-copy';
 import type { IntegrationSessionRuntime } from '../../../integration';
 import { currentCamera, panByTranslation, zoomSemanticStep, type ScreenPoint, type ViewportEnvelope } from '../../../map/camera';
 import { decodeInspectionRef, inspectObject, mapInspectionContext, type MapInspectionContext } from '../../../map/inspection';
@@ -40,7 +41,7 @@ import { lightReachOf, rungScale, type AttentionMark, type SceneInput, type Stag
 import type { ProvisionalAttentionLayer } from '../../../call/provisional-attention';
 import {
   EMPTY_LIST, HOME, ORIGIN, aimFixedPoint, cosmosCameraOf, emitter, gestureFixedPoint, memo, nearestHit, pinchTarget, viewOf,
-  type CosmosPoint, type CosmosUnplaced, type CosmosWorldOwner, type CosmosWorldSnapshot,
+  type CosmosPoint, type CosmosRelation, type CosmosUnplaced, type CosmosWorldOwner, type CosmosWorldSnapshot,
 } from '../owner-core';
 
 export interface PersonalCosmosOwnerOptions {
@@ -93,6 +94,7 @@ function threadNames(context: MapInspectionContext): ReadonlyMap<string, string>
 
 export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatialCause }: PersonalCosmosOwnerOptions): CosmosWorldOwner {
   const copy = analysisCopy(language);
+  const words = publicRelationCopy(language);
   const rtl = language === 'ar';
   const changes = emitter();
   const { store, projection, bundle, call } = runtime;
@@ -183,7 +185,8 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     const attention = attentionMarksOf(call.getAttention());
     const inputs = byRung.map((context) => {
       if (context === null) return null;
-      const scene = personalScene(context.scene, inspected, rtl, ORIGIN, threadNames(context));
+      // MAP-RECOVERY-01 FIX-2 (0211): the topics' established relations, as the same read knew them at its position.
+      const scene = personalScene(context.scene, inspected, rtl, ORIGIN, threadNames(context), context.disclosure.world.relations);
       return attention === undefined ? scene : { ...scene, attention };
     });
     const here = request === null ? null : byRung[PERSONAL_DEPTHS.indexOf(request.depth)];
@@ -219,8 +222,22 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
       worldIndex: status === 'READY' && inputs[0] !== null ? points(inputs[0]) : null,
       entityCount: inputs[rung]?.entities.length ?? 0,
       unplaced: status === 'READY' ? unplaced : [],
-      relations: [],
+      relations: status === 'READY' ? relationsOf(ref, inputs[rung] === null ? null : here(request)) : [],
     };
+  };
+  /** The viewpoint's own context (or the one its rung still draws, M2): what the snapshot names relations from. */
+  const here = (request: NonNullable<ReturnType<typeof mapProjectionRequest>>): MapInspectionContext | null => contexts().byRung[PERSONAL_DEPTHS.indexOf(request.depth)] ?? null;
+  /**
+   * MAP-RECOVERY-01 FIX-2: an inspected topic's established relations, each named by the OTHER topic as served (the
+   * approved S5-03C relation words; an unnamed topic is its family word, never an invented name).
+   */
+  const relationsOf = (ref: ReturnType<typeof decodeInspectionRef>, context: MapInspectionContext | null): CosmosRelation[] => {
+    if (ref === null || ref.family !== 'THREAD' || context === null) return [];
+    const names = threadNames(context);
+    return context.disclosure.world.relations.filter((r) => r.a === ref.id || r.b === ref.id).map((r) => {
+      const other = r.a === ref.id ? r.b : r.a;
+      return { id: `${r.a}|${r.b}`, label: fill(words.relationWith, names.get(other) ?? copy.family.THREAD) };
+    });
   };
   const current = () => { snapshot ??= build(); return snapshot; };
   const viewNow = (): NasijView | null => (glass === null ? null : viewOf(glass));

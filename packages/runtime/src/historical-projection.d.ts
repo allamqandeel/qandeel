@@ -101,9 +101,25 @@ export interface DisclosedLiveFocusAtTc {
   readonly atSp: number | null;
 }
 
+/**
+ * MAP-RECOVERY-01 FIX-2 (migration 0211): how QANDEEL understood two of the person's topics to be related, as known at
+ * the read's position (the latest understanding of the pair then; a withdrawn one is absent). The pair is in its stored
+ * orientation (`a` < `b`) and `kind` is read from `a`'s side: `a` is PART_OF `b`, `a` CONTAINS `b`, or they are RELATED.
+ * Both are topics this read discloses; nothing is inferred from nearness, and nothing here is a score.
+ */
+export type ThreadRelationKind = 'PART_OF' | 'CONTAINS' | 'RELATED';
+
+export interface DisclosedThreadRelation {
+  readonly a: string;
+  readonly b: string;
+  readonly kind: ThreadRelationKind;
+}
+
 export interface DisclosedWorldRung {
   readonly threads: readonly DisclosedThread[];
   readonly liveFocus: DisclosedLiveFocusAtTc;
+  /** MAP-RECOVERY-01 FIX-2 (0211): the established relations among `threads`, as known at this position. */
+  readonly relations: readonly DisclosedThreadRelation[];
 }
 
 /** The Thread <-> Reading contextual appearance: known by its own bound SP, current by ordinal. */

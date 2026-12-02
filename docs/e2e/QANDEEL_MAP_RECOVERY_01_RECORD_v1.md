@@ -3,12 +3,13 @@
 **Task (2026-12-02):** `MAP-RECOVERY-01` — **DELIVERED AS ONE PULL REQUEST — CANDIDATE FOR REVIEW — NOT MERGED — NOT
 CLOSED.** The third task of the Product Owner's `RECOVERY-01` roadmap. One pull request, kept unmerged until the Product
 Owner explicitly authorizes the merge. Nothing here deploys, hosts or opens a gate, and nothing here declares
-`QANDEEL-REAL-EXPERIENCE-02` acceptance or production readiness: every proof is synthetic. No migration (next free
-`0211`), no API change.
+`QANDEEL-REAL-EXPERIENCE-02` acceptance or production readiness: every proof is synthetic. The Product Owner's **Final
+Correction & Completion Authorization** (2026-12-02) added one consolidated correction round in the same pull request
+(§11 – §16): one forward migration `0211` and one additive owner-scoped read; no merge authorization.
 
 **Its controlled amendment:**
 [`QANDEEL_MAP_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0.md`](../canonical-authority/connected-worlds-v2/architecture/QANDEEL_MAP_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0.md)
-(CANDIDATE; it binds only when this task's pull request merges). The amendment states the rules (R-1 – R-4); this record
+(CANDIDATE; it binds only when this task's pull request merges). The amendment states the rules (R-1 – R-6); this record
 gives the implementation and the evidence.
 
 ---
@@ -280,7 +281,7 @@ when a shot happens.
 | Persistence: after the call ends, a force-stop and a relaunch, the map draws all three topics. B shows the person's name «بيت أهلي» with «اسم من اختيارك». C «السفر 2026» and A «العمل والمدير» show «اسم اقترحه قنديل». «كل موضوعاتي الآن» shows the same | PASS |
 | M4: QANDEEL's name is shown with «اسم اقترحه قنديل» | PASS |
 | M4: B's rename was sent through the API's own route, `PATCH /conversation/threads/:id/alias`, the same request the app sends. After the call, the sheet's rename row sits in the guarded bottom band. The in-app rename passed on the emulator (§7.1) | INFO |
-| M5: whole-conversation Replay (6:39) played. 0:00, an empty world. 0:45, A «العمل والمدير». About 1:46 to 5:50, the camera stays on B «عائلتي»: the conversation there holds only filler lines, so no new topic appears and the camera holds by the plan. 5:53, C arrives and the camera reframes to all three. 6:39, A, B and C, each named | PASS |
+| M5: whole-conversation Replay (6:39) played. 0:00, an empty world. 0:45, A «العمل والمدير». From about 1:46 the camera stays on B «عائلتي»: the conversation there holds only filler lines, so no new topic appears and the camera holds by the plan. C arrives and the camera reframes to all three; 6:39, A, B and C, each named. **CORRECTED (§12):** the first hand-off said C arrived at 5:53; the exported video's own frames place it between 4:30 (B alone) and 4:50 (all three) | PASS |
 | M5: B keeps QANDEEL's «عائلتي» in Replay. The person's «بيت أهلي» came after this conversation, so 0209 does not show it here; the current map does | PASS |
 | M5: video export on the phone (6 attempts). Each time the API prepared the DOWNLOAD package and the pool served the export audio. Once, «جارٍ إنشاء الفيديو… 0%» showed. Each attempt then returned to «إنشاء فيديو» with no file, and logcat shows no video encoder starting. The cause is not isolated, and it is not established whether this predates the task | NOT VERIFIED |
 | Shared and Public on the phone | NOT TESTED: the switcher sits in the guarded bottom band |

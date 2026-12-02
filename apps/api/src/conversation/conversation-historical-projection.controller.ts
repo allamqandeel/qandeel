@@ -48,7 +48,9 @@ export class ConversationHistoricalProjectionController {
     const inspection = parseInspection(inspectFamily, inspectId, inspectVersion, appearanceKind, appearanceBindingId);
     try {
       const knowledge = await this.projection.project(accessToken, sessionId, selected);
-      return disclose(knowledge, semanticDepth, inspection);
+      // MAP-RECOVERY-01 FIX-2 (0211): the disclosed topics' established relations, as known at the same position.
+      const relations = await this.projection.relations(accessToken, { sessionId, tc: selected }, knowledge.threads.map((thread) => thread.id));
+      return disclose(knowledge, semanticDepth, inspection, relations);
     } catch (error) {
       if (error instanceof HistoricalProjectionUnavailableError) throw toHttp(error);
       throw error;

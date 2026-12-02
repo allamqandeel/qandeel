@@ -9,24 +9,24 @@ const GAP = knowledge.gaps[0].id;
 
 describe('Layer B: V = Disclose(K(TC), depth, inspection) (cases 10-16)', () => {
   it('10. depth is monotonic over the five frozen rungs; a rung the depth did not earn is DEPTH_WITHHELD, never empty', () => {
-    const world = disclose(knowledge, 'WORLD');
+    const world = disclose(knowledge, 'WORLD', null, []);
     expect(world.world.threads).toEqual(knowledge.threads);
     expect(world.world.liveFocus).toEqual(knowledge.liveFocus);
     expect([world.thread, world.session, world.analyticalObject, world.sourceProvenance]).toEqual(Array(4).fill({ status: 'DEPTH_WITHHELD' }));
-    const thread = disclose(knowledge, 'THREAD');
+    const thread = disclose(knowledge, 'THREAD', null, []);
     expect(thread.thread).toEqual({ status: 'DISCLOSED', value: { threadReadingAppearances: knowledge.threadReadingAppearances } });
     expect(thread.session.status).toBe('DEPTH_WITHHELD');
-    const session = disclose(knowledge, 'SESSION');
+    const session = disclose(knowledge, 'SESSION', null, []);
     expect(session.session).toEqual({ status: 'DISCLOSED', value: { moments: knowledge.moments, emergingFocuses: knowledge.emergingFocuses, questionAppearances: knowledge.questionAppearances } });
     expect(session.analyticalObject.status).toBe('DEPTH_WITHHELD');
-    const analytical = disclose(knowledge, 'ANALYTICAL_OBJECT');
+    const analytical = disclose(knowledge, 'ANALYTICAL_OBJECT', null, []);
     expect(analytical.analyticalObject).toEqual({ status: 'DISCLOSED', value: { readings: knowledge.readings, readingRelations: knowledge.readingRelations, materials: knowledge.materials, gaps: knowledge.gaps, questions: knowledge.questions, confidences: knowledge.confidences } });
     expect(analytical.sourceProvenance.status).toBe('DEPTH_WITHHELD');
-    const provenance = disclose(knowledge, 'SOURCE_PROVENANCE');
+    const provenance = disclose(knowledge, 'SOURCE_PROVENANCE', null, []);
     expect(provenance.sourceProvenance).toEqual({ status: 'DISCLOSED', value: { evidenceParticipations: knowledge.evidenceParticipations } });
     for (let index = 1; index < HISTORICAL_SEMANTIC_DEPTHS.length; index += 1) {
-      const shallow = disclose(knowledge, HISTORICAL_SEMANTIC_DEPTHS[index - 1]);
-      const deep = disclose(knowledge, HISTORICAL_SEMANTIC_DEPTHS[index]);
+      const shallow = disclose(knowledge, HISTORICAL_SEMANTIC_DEPTHS[index - 1], null, []);
+      const deep = disclose(knowledge, HISTORICAL_SEMANTIC_DEPTHS[index], null, []);
       for (const key of ['thread', 'session', 'analyticalObject', 'sourceProvenance'] as const) {
         if (shallow[key].status === 'DISCLOSED') expect(deep[key]).toEqual(shallow[key]);
       }
@@ -34,7 +34,7 @@ describe('Layer B: V = Disclose(K(TC), depth, inspection) (cases 10-16)', () => 
   });
 
   it('11. the header, the revision and the WORLD floor are always present; nothing is added to K(TC)', () => {
-    const v = disclose(knowledge, 'SOURCE_PROVENANCE');
+    const v = disclose(knowledge, 'SOURCE_PROVENANCE', null, []);
     expect([v.sessionId, v.liveHead, v.tc, v.sealed, v.depth, v.revision]).toEqual([knowledge.sessionId, 3, 2, true, 'SOURCE_PROVENANCE', knowledge.revision]);
     expect(Object.keys(v).sort()).toEqual(['analyticalObject', 'depth', 'inspection', 'liveHead', 'revision', 'sealed', 'session', 'sessionId', 'sourceProvenance', 'tc', 'thread', 'world']);
     expect(v.inspection).toBeNull();
@@ -87,15 +87,15 @@ describe('Layer B: V = Disclose(K(TC), depth, inspection) (cases 10-16)', () => 
 
   it('16. disclosure is pure: the same K(TC) and depth always give the same V, and K(TC) is not mutated', () => {
     const frozen = JSON.stringify(knowledge);
-    expect(disclose(knowledge, 'SESSION', { family: 'MOMENT', id: 'cu-1' })).toEqual(disclose(knowledge, 'SESSION', { family: 'MOMENT', id: 'cu-1' }));
+    expect(disclose(knowledge, 'SESSION', { family: 'MOMENT', id: 'cu-1' }, [])).toEqual(disclose(knowledge, 'SESSION', { family: 'MOMENT', id: 'cu-1' }, []));
     expect(JSON.stringify(knowledge)).toBe(frozen);
   });
 });
 
 describe('S7-01: the one depth law over the analytical families', () => {
   it.each(HISTORICAL_SEMANTIC_DEPTHS)('at %s, the shared rungs are exactly the rungs disclose answers', (depth) => {
-    const full = disclose(knowledge, depth);
-    const rungs = discloseAnalyticalRungs(knowledge, depth);
+    const full = disclose(knowledge, depth, null, []);
+    const rungs = discloseAnalyticalRungs(knowledge, depth, []);
     expect([rungs.world, rungs.thread, rungs.analyticalObject, rungs.sourceProvenance]).toEqual([full.world, full.thread, full.analyticalObject, full.sourceProvenance]);
     expect(rungs.sessionAnalytics).toEqual(full.session.status === 'DISCLOSED'
       ? { status: 'DISCLOSED', value: { emergingFocuses: full.session.value.emergingFocuses, questionAppearances: full.session.value.questionAppearances } }

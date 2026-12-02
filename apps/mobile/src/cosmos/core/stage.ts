@@ -11,6 +11,10 @@
 //  - Light is only ever emitted by a real entity. A luminous cloud at FAR is the sum of the real entries under it.
 //  - Lines exist for exactly three facts: a Thread hosting a Reading, an explicit served relation of the focused
 //    Experience, and the instrument rings of the ONE focused entity. Nearness never draws a line.
+//  - AMENDED (MAP-RECOVERY-01 FIX-2, the Product Owner's D1, 2026-12-02): in the Personal world, a served ESTABLISHED
+//    relation of two of the person's topics (0211: QANDEEL's latest understanding of the pair at that position, never a
+//    withdrawn one) is drawn with the same strand, wherever both topics are drawn - with or without a focus. Nothing else
+//    of the Personal world draws a line between topics.
 //  - Motes around a focused entity are counted from a served detail (sources, content items); absent until served.
 //  - AMENDED (INTEL-LIVE-01 CP2, D-5 = CP0 v1.1 §3.7): an attention mark is not an entity: it emits no body and no line, is
 //    drawn only in the warm role tint or as a glow of a real body, and vanishes when withdrawn, settled or at call end.
@@ -158,7 +162,9 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
   };
 
   // An explicit, served relation of the focused Experience: the only strand a field world may draw.
-  if (rung === last && input.ties && focus) for (const t of input.ties) { const a = byId.get(t.a); const c = byId.get(t.b); if (a && c) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); }
+  if (field && rung === last && input.ties && focus) for (const t of input.ties) { const a = byId.get(t.a); const c = byId.get(t.b); if (a && c) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); }
+  // MAP-RECOVERY-01 FIX-2: a served, established relation of two of the person's topics, wherever both are drawn.
+  if (!field && input.ties) for (const t of input.ties) { const a = byId.get(t.a); const c = byId.get(t.b); if (a && c && a.fromRung <= rung && c.fromRung <= rung) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); }
 
   for (const e of input.entities) {
     if (e.fromRung > rung) continue;

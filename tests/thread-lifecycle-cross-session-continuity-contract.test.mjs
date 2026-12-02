@@ -507,7 +507,10 @@ test('the continuity provider is lazy and strict, and no Thread, Home, binding o
     // `CurrentPersonalWorld` export (current-personal-world.d.ts); the Thread lifecycle wire it re-exports is unchanged.
     // RE-ANCHORED by the COSMOS E-2 Reading correction (PO directive 2026-11-21; migration 0200): index.d.ts re-exports the
     // ADDITIVE `DisclosedReadingEvidenceChange`; the Thread lifecycle wire it re-exports is unchanged. Previous blob 92d13ffa.
-    ['packages/runtime/src/index.d.ts', '0a703a95a7f03643baafbf16695739e7dfbf5117'],
+    // RE-ANCHORED by MAP-RECOVERY-01 FIX-2 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared
+    // re-anchor): index.d.ts re-exports the ADDITIVE `DisclosedThreadRelation` / `ThreadRelationKind`; the Thread lifecycle
+    // wire it re-exports is unchanged. Previous blob 0a703a95.
+    ['packages/runtime/src/index.d.ts', 'fccbac7a634e5d2a87665c354218200c8a3ec391'],
     ['packages/runtime/src/temporal.d.ts', '9d945e6f2d65bdefbc334b0bc5ac884789f21a89'],
     ['packages/runtime/package.json', '932b837629f23b5cb765eda196fb659418d07916'],
   ]) {

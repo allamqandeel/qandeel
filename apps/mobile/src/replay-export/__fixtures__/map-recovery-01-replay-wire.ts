@@ -8,6 +8,7 @@
  * `analysisTc` (OWN: its own; HELD: the sealed one before it; ABSENT: NOT_ANALYZED), and every name is the name AS IT
  * STOOD at that TC (0208 / 0210 `resolve_thread_name_at_v1`): a later rename is never visible earlier.
  */
+import type { DisclosedThreadRelation, ThreadRelationKind } from '@qandeel/runtime';
 import { disclosureFixture, type AppearanceFixture, type ReadingFixture } from '../../map/__fixtures__/disclosure';
 import { REPLAY_WIRE, type ReplayWireScene } from '../../replay-composite/__fixtures__/replay-wire';
 
@@ -38,6 +39,12 @@ export interface SyntheticHistory {
   readonly topics: readonly SyntheticTopic[];
   readonly bindings: readonly SyntheticBinding[];
   readonly moments: readonly SyntheticMoment[];
+  /**
+   * MAP-RECOVERY-01 FIX-2: the 0210 ledger's relation records, oldest first — `[sp, a, b, kind]`, stored a < b with the
+   * kind read from a's side. At a TC the latest record per pair wins and NOT_RELATED withdraws it (0210
+   * `server_read_thread_relations_v1`, through 0211).
+   */
+  readonly relations?: readonly (readonly [number, string, string, ThreadRelationKind | 'NOT_RELATED'])[];
 }
 
 /** The name a topic carried at `tc` (as the server resolves it then), or undefined before it existed. */
@@ -55,6 +62,19 @@ export function stateAt(topic: SyntheticTopic, tc: number): 'ESTABLISHED_ACTIVE'
   let found: 'ESTABLISHED_ACTIVE' | 'ESTABLISHED_DORMANT' | 'ESTABLISHED_REOPENED' = 'ESTABLISHED_ACTIVE';
   for (const [sp, state] of topic.states ?? []) if (sp <= tc) found = state;
   return found;
+}
+/** The established relations known at `tc` between topics established by then, as 0211 serves them (a < b, ordered). */
+export function relationsAt(history: SyntheticHistory, tc: number): DisclosedThreadRelation[] {
+  const established = new Set(history.topics.filter((t) => t.establishedSp <= tc).map((t) => t.id));
+  const latest = new Map<string, readonly [string, string, ThreadRelationKind | 'NOT_RELATED']>();
+  for (const [sp, a, b, kind] of history.relations ?? []) {
+    if (!(a < b)) throw new Error(`a relation record is stored a < b: ${a} / ${b}`);
+    if (sp <= tc) latest.set(`${a}|${b}`, [a, b, kind]);
+  }
+  return [...latest.values()]
+    .filter(([a, b, kind]) => kind !== 'NOT_RELATED' && established.has(a) && established.has(b))
+    .map(([a, b, kind]) => ({ a, b, kind: kind as ThreadRelationKind }))
+    .sort((x, y) => (x.a === y.a ? (x.b < y.b ? -1 : 1) : x.a < y.a ? -1 : 1));
 }
 export const analysisTcOf = (m: SyntheticMoment): number | null => (m.state === 'OWN' ? m.ordinal : m.state === 'HELD' ? m.heldTc! : null);
 
@@ -77,7 +97,8 @@ export function syntheticReplayWire(history: SyntheticHistory): ReplayWireScene 
       const d = disclosureFixture({ depth, sessionId: 'replay', tc: at, liveHead: lastTc, threads, appearances, readings }) as unknown as Record<string, unknown>;
       const world = d.world as { threads: Record<string, unknown>[] };
       // The Replay wire carries no cross-Session origin (S7-03 capture): the field is not part of it.
-      const replayWorld = { ...world, threads: world.threads.map(({ origin: _origin, ...thread }) => thread) };
+      // FIX-2 (0211 `read_my_replay_moment_analysis_v3`): the relations known at the analysis TC, on the world rung.
+      const replayWorld = { ...world, threads: world.threads.map(({ origin: _origin, ...thread }) => thread), relations: relationsAt(history, at) };
       // The deeper rungs in the Replay's own shapes (the S7-03 capture): the SESSION rung without its Moments (the version's
       // source layer, read apart), the Readings as the captured ones (statement and lineage synthetic), nothing else held.
       const rank = DEPTHS.indexOf(depth);
@@ -146,6 +167,18 @@ export const MULTI_TOPIC: SyntheticHistory = {
     { ordinal: 13, state: 'HELD', heldTc: 12, role: 'ASSISTANT', text: 'Where would you go?' },
     { ordinal: 14, state: 'OWN', role: 'USER', text: 'Somewhere quiet.' },
   ],
+};
+
+/**
+ * MAP-RECOVERY-01 FIX-2 / FIX-4: the same conversation with the topics' relations the ledger came to know —
+ *  6 A–B understood RELATED (with the return to A) · 9 A–B CORRECTED to PART_OF (with B's connection) · 12 C established
+ *  and, at the same step, B–C and A–C understood RELATED (close-together events) · 14 A–B WITHDRAWN (NOT_RELATED).
+ * Without the relations (MULTI_TOPIC) it is the BEFORE of the visual proof; with them, the AFTER.
+ */
+export const RELATED_TOPICS: SyntheticHistory = {
+  ...MULTI_TOPIC,
+  name: 'multi-topic with relations',
+  relations: [[6, A, B, 'RELATED'], [9, A, B, 'PART_OF'], [12, B, C, 'RELATED'], [12, A, C, 'RELATED'], [14, A, B, 'NOT_RELATED']],
 };
 
 /** The control: one topic for the whole conversation — one title on the stage is then the truth, not a defect. */

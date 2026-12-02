@@ -72,7 +72,7 @@ async function mount(language: 'en' | 'ar' = 'en', threads: unknown[] | 'FAIL' =
   const h = await harness({ liveHead: LIVE_HEAD, projection });
   harnesses.push(h);
   let current: unknown[] | 'FAIL' = threads;
-  h.http.on('/conversation/personal-world', () => (current === 'FAIL' ? { status: 503, body: {} } : { status: 200, body: { asOf: '2026-11-20T10:00:00.000Z', threads: current } }));
+  h.http.on('/conversation/personal-world', () => (current === 'FAIL' ? { status: 503, body: {} } : { status: 200, body: { asOf: '2026-11-20T10:00:00.000Z', threads: current, relations: [] } }));
   const onAlias = jest.fn<Promise<boolean>, [string, string]>(async () => true);
   const onOpenSource = jest.fn<Promise<'SWITCHED'>, [string, number]>(async () => 'SWITCHED');
   const view = await render(

@@ -143,6 +143,7 @@ export const PERSONAL_PEEK_STATEMENT_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:stateme
 export const PERSONAL_PEEK_LINEAGE_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:lineage`;
 export const PERSONAL_PEEK_CHOICE_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:choice`;
 export const PERSONAL_PEEK_GO_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:go`;
+export const PERSONAL_PEEK_INSET_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:inset`;
 /** COSMOS E-2 Slice C (D-5, Option U): the Personal map's mode chips and the CURRENT world's PEEK. */
 export const PERSONAL_WORLD_MODE_TEST_ID = 'qandeel-personal-world-mode';
 export const PERSONAL_WORLD_MODE_SESSION_TEST_ID = `${PERSONAL_WORLD_MODE_TEST_ID}:session`;
@@ -636,8 +637,10 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
   readonly onAlias?: (threadId: string, alias: string) => Promise<boolean>;
   readonly onOpenSource?: (sessionId: string, sp: number) => Promise<ConversationSwitchOutcome>;
 }) {
-  // The most the PEEK shows under its handle (sheet-geometry's cap); a taller content scrolls inside it.
-  const room = SHEET_PEEK_MAX - SHEET_HANDLE_HEIGHT + bottomInset;
+  // The most the PEEK shows under its handle (sheet-geometry's cap); a taller content scrolls inside it. MAP-RECOVERY-01
+  // FIX-3: the scroll's window ends ABOVE the bottom inset (during a call, the call box): a row that overflows is reached
+  // by scrolling, never left half under the call box (HONOR, 2026-12-02). The inset stays the sheet's, as a spacer.
+  const room = SHEET_PEEK_MAX - SHEET_HANDLE_HEIGHT;
   const [contentHeight, setContentHeight] = useState(0);
   const overflows = contentHeight > room + 0.5;
   useEffect(() => { onOverflow(overflows); }, [onOverflow, overflows]);
@@ -663,7 +666,7 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
     ? () => onOutcome(directJump(store, context, { family: inspected.family, id: inspected.id }))
     : null;
   // The PEEK reaches at least the rail's top (the handle's row is above the content).
-  const minHeight = cover === 0 ? 0 : Math.max(0, cover - SHEET_HANDLE_HEIGHT) + bottomInset;
+  const minHeight = cover === 0 ? 0 : Math.max(0, cover - SHEET_HANDLE_HEIGHT);
   // COSMOS E-2 Slice A (D-3 / D-4): the inspected Thread as THIS context discloses it — its server-given name (the person's
   // alias, else their grounding wording, else honestly none) and where it began. Nothing here is invented by the client.
   const thread = inspected !== null && inspected.family === 'THREAD' && context !== null && fresh
@@ -698,16 +701,19 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
   return (
     // keyboardShouldPersistTaps (COSMOS E-2 HONOR acceptance DEFECT-4): with the topic-name keyboard open, a tap on Save
     // reaches Save; without it the first tap only dismissed the keyboard.
+    <>
     <ScrollView style={{ maxHeight: room }} scrollEnabled={overflows} nestedScrollEnabled showsVerticalScrollIndicator={overflows} indicatorStyle="white"
       alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" onContentSizeChange={(_width: number, height: number) => setContentHeight(Math.round(height))}>
       <CosmosPeekWords testID={PERSONAL_PEEK_TEST_ID} language={language} family={family} name={name} statement={inspectionSentence(language, render)}
-        reading={reading} lineage={lineage} choice={choice} go={go === null ? null : { label: copy.goToPlace, onPress: go }} minHeight={minHeight} bottomInset={bottomInset}
+        reading={reading} lineage={lineage} choice={choice} go={go === null ? null : { label: copy.goToPlace, onPress: go }} minHeight={minHeight} bottomInset={0}
         extra={thread === null ? null : (
           <TopicNameActs key={thread.id} current={thread.name.source === 'USER_ALIAS' ? thread.name.text : null} language={language}
             onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(thread.id, alias)}
             onOpenSource={openSource} />
         )} />
     </ScrollView>
+    <View testID={PERSONAL_PEEK_INSET_TEST_ID} pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ height: bottomInset }} />
+    </>
   );
 }
 

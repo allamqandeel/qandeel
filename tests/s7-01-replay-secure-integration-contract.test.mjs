@@ -99,7 +99,10 @@ const S8B_07_REPLAY_VIDEO_CLIENT = 'apps/mobile/src/replay-video/video-api.ts';
  * declared re-anchor): the moment read and the hint call their v2 wrappers (M-3, M-2c), each IN PLACE of its v1 - the v2
  * answers are the v1 answers plus the historical names / the publish state. The set is otherwise exactly the eleven and
  * G-1's four; 0169 still exposes exactly the eleven. */
-const DIST01_V2 = Object.freeze({ read_my_replay_moment_analysis_v1: 'read_my_replay_moment_analysis_v2',
+/** MAP-RECOVERY-01 FIX-2 RE-ANCHOR (the PO's Final Correction & Completion Authorization, 2026-12-02; 0211; a declared
+ * re-anchor): the moment read now calls the additive v3 IN PLACE of v2 - the v2 answer plus the topics' established
+ * relations known at the moment's TC. Previously 'read_my_replay_moment_analysis_v2'. */
+const DIST01_V2 = Object.freeze({ read_my_replay_moment_analysis_v1: 'read_my_replay_moment_analysis_v3',
   read_my_replay_video_availability_v1: 'read_my_replay_video_availability_v2' });
 /** REPLAY-RECOVERY-01 RE-ANCHOR (0209 section 7b): the five commands are retired; the one open act supersedes them, and
  * 0209's moments read (each point's analytical state) is called IN PLACE of its v1. */

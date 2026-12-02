@@ -359,6 +359,7 @@ export function createE2AcceptanceWorld(language: ChromeLanguage): E2AcceptanceW
     threads: namedThreads(language, aliases).map((thread) => ({
       id: thread.id, home: { x: thread.x, y: thread.y }, name: { text: thread.name ?? null, source: thread.nameSource ?? 'NONE' }, origin: thread.origin,
     })).sort((a, b) => a.id.localeCompare(b.id)),
+    relations: [],
   });
   // Shared and Public, seeded once at launch through the proof world's own state.
   proof.seedSharedWorld(seedWorld(E2_SHARED_FAMILY, language));

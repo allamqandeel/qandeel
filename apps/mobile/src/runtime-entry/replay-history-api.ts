@@ -36,11 +36,13 @@ import type {
   DisclosedQuestionAppearance,
   DisclosedSourceProvenanceRung,
   DisclosedThreadName,
+  DisclosedThreadRelation,
   DisclosedThreadRung,
   DisclosedWorldRung,
   HistoricalRung,
   HistoricalSemanticDepth,
   LiveFocusWireValue,
+  ThreadRelationKind,
 } from '@qandeel/runtime';
 
 import type { RuntimeHttpFetch } from './conversation/conversation-session-api';
@@ -350,7 +352,8 @@ function replayThreadName(raw: unknown, path: string): DisclosedThreadName {
 }
 
 function decodeWorld(raw: unknown, tc: number): DisclosedWorldRung {
-  const world = shape(raw, 'world', ['threads', 'liveFocus']);
+  // MAP-RECOVERY-01 FIX-2 (0211): with the topics' established relations as known at the moment's TC.
+  const world = shape(raw, 'world', ['threads', 'liveFocus', 'relations']);
   const threads = list(world.threads, 'world.threads', (entry, path) => {
     const thread = shape(entry, path, ['id', 'establishmentPath', 'establishedInSession', 'establishedSp', 'groundingEmergingFocusId', 'home', 'state', 'name']);
     const home = shape(thread.home, `${path}.home`, ['x', 'y']);
@@ -378,7 +381,18 @@ function decodeWorld(raw: unknown, tc: number): DisclosedWorldRung {
   const atSp = spOrNull(focus.atSp, 'world.liveFocus.atSp', tc);
   if (value.kind !== 'NONE' && atSp === null) return refuse('world.liveFocus: a Live Focus became effective at a position');
   if (value.kind === 'THREAD' && !threads.some((thread) => thread.id === value.threadId)) return refuse('world.liveFocus: a Thread that is not known at TC');
-  return Object.freeze({ threads, liveFocus: Object.freeze({ value, atSp }) });
+  const ids = new Set(threads.map((thread) => thread.id));
+  const pairs = new Set<string>();
+  const relations = list(world.relations, 'world.relations', (entry, path): DisclosedThreadRelation => {
+    const relation = shape(entry, path, ['a', 'b', 'kind']);
+    const a = identity(relation.a, `${path}.a`);
+    const b = identity(relation.b, `${path}.b`);
+    const kind = vocabulary(relation.kind, `${path}.kind`, ['PART_OF', 'CONTAINS', 'RELATED'] as const satisfies readonly ThreadRelationKind[]);
+    if (!(a < b) || !ids.has(a) || !ids.has(b) || pairs.has(`${a}|${b}`)) return refuse(`${path}: not an established relation of two topics of this moment`);
+    pairs.add(`${a}|${b}`);
+    return Object.freeze({ a, b, kind });
+  });
+  return Object.freeze({ threads, liveFocus: Object.freeze({ value, atSp }), relations });
 }
 
 function rung<T>(raw: unknown, path: string, disclosed: boolean, decode: (value: unknown) => T): HistoricalRung<T> {

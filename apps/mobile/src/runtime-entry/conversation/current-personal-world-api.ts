@@ -8,7 +8,7 @@
  * Owner-scoped on the server (`auth.uid()`); this client carries the bearer the seam decides and nothing that names
  * the person. Unknown keys are refused: a world with a hole in it would be a quiet lie about what exists.
  */
-import type { CurrentPersonalThread, CurrentPersonalWorld, ThreadNameSource } from '@qandeel/runtime';
+import type { CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation, ThreadNameSource, ThreadRelationKind } from '@qandeel/runtime';
 import type { RuntimeHttpFetch } from './conversation-session-api';
 
 export type CurrentPersonalWorldOutcome =
@@ -22,7 +22,10 @@ export interface CurrentPersonalWorldApiConfig {
 }
 
 const THREAD_KEYS = ['id', 'home', 'name', 'origin'] as const;
-const WORLD_KEYS = ['asOf', 'threads'] as const;
+// MAP-RECOVERY-01 FIX-2 (0211): the current established relations among the world's topics.
+const WORLD_KEYS = ['asOf', 'threads', 'relations'] as const;
+const RELATION_KEYS = ['a', 'b', 'kind'] as const;
+const RELATION_KINDS: readonly ThreadRelationKind[] = ['PART_OF', 'CONTAINS', 'RELATED'];
 // INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name for a topic joins the closed set.
 const NAME_SOURCES: readonly ThreadNameSource[] = ['USER_ALIAS', 'QANDEEL_NAME', 'GROUNDING_WORDING', 'NONE'];
 const INTEGER_TEXT = /^-?(?:0|[1-9][0-9]*)$/u;
@@ -60,6 +63,22 @@ function decodeThread(value: unknown): CurrentPersonalThread | null {
   };
 }
 
+/** A relation as served: both topics in this world, the stored orientation (a < b), a known kind, each pair once. */
+function decodeRelations(value: unknown, ids: ReadonlySet<string>): DisclosedThreadRelation[] | null {
+  if (!Array.isArray(value)) return null;
+  const pairs = new Set<string>();
+  const out: DisclosedThreadRelation[] = [];
+  for (const item of value) {
+    const row = exact(item, RELATION_KEYS);
+    if (row === null || typeof row.a !== 'string' || typeof row.b !== 'string' || !(row.a < row.b) || !ids.has(row.a) || !ids.has(row.b)) return null;
+    const kind = RELATION_KINDS.find((candidate) => candidate === row.kind);
+    if (kind === undefined || pairs.has(`${row.a}|${row.b}`)) return null;
+    pairs.add(`${row.a}|${row.b}`);
+    out.push({ a: row.a, b: row.b, kind });
+  }
+  return out;
+}
+
 const detailOf = (cause: unknown, fallback: string): string => (cause instanceof Error && cause.message !== '' ? cause.message : fallback);
 
 export class CurrentPersonalWorldApiClient {
@@ -93,6 +112,8 @@ export class CurrentPersonalWorldApiClient {
       seen.add(thread.id);
       threads.push(thread);
     }
-    return { kind: 'READ', world: { asOf: row.asOf, threads } };
+    const relations = decodeRelations(row.relations, seen);
+    if (relations === null) return { kind: 'UNAVAILABLE', detail: 'a current-world relation is malformed' };
+    return { kind: 'READ', world: { asOf: row.asOf, threads, relations } };
   }
 }

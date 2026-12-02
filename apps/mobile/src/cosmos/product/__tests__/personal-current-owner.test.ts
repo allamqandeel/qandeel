@@ -6,7 +6,7 @@
  * focus; the family word is the accessible label, with the served name when there is one. No kernel is written: the
  * controller is the only thing read, and the host is told of the focus.
  */
-import type { CurrentPersonalThread } from '@qandeel/runtime';
+import type { CurrentPersonalThread, DisclosedThreadRelation } from '@qandeel/runtime';
 
 import { analysisCopy } from '../../../analysis-language';
 import { createCurrentPersonalWorldController, type CurrentPersonalWorldController } from '../../../conversation/current-personal-world-controller';
@@ -29,7 +29,8 @@ const T3 = thread('thread-3', '-1000000', '-1500000', { text: null, source: 'NON
 
 function mount(language: 'en' | 'ar' = 'en') {
   let served: CurrentPersonalThread[] = [T1, T2, T3];
-  let answer: () => CurrentPersonalWorldOutcome = () => ({ kind: 'READ', world: { asOf: '2026-11-20T10:00:00.000Z', threads: served } });
+  let related: DisclosedThreadRelation[] = [];
+  let answer: () => CurrentPersonalWorldOutcome = () => ({ kind: 'READ', world: { asOf: '2026-11-20T10:00:00.000Z', threads: served, relations: related } });
   const transport = { read: jest.fn(async () => answer()) };
   const world: CurrentPersonalWorldController = createCurrentPersonalWorldController({ transport, isCurrent: () => true });
   const onFocus = jest.fn();
@@ -38,6 +39,7 @@ function mount(language: 'en' | 'ar' = 'en') {
   return {
     transport, world, owner, onFocus,
     serve(threads: CurrentPersonalThread[]) { served = threads; },
+    relate(relations: DisclosedThreadRelation[]) { related = relations; },
     fail() { answer = () => ({ kind: 'UNAVAILABLE', detail: 'down' }); },
   };
 }
@@ -73,6 +75,32 @@ describe('the CURRENT Personal World owner (Slice C, D-5 Option U)', () => {
     expect(owner.labelOf(currentThreadMarkId('thread-2'))).toBe(`${copy.family.THREAD} · My plan`);
     expect(owner.labelOf(currentThreadMarkId('thread-3'))).toBe(copy.family.THREAD);
     expect(owner.labelOf('THREAD:unknown')).toBe(copy.family.THREAD);
+    owner.dispose();
+  });
+
+  // MAP-RECOVERY-01 FIX-2 (0211): the current world's established relations are drawn as strands between its topics with
+  // no focus, and a focused topic's relations are said with the approved S5-03C words, named by the other topic as served.
+  it.each(['en', 'ar'] as const)('%s: established relations are strands on the map, and a focused topic says them by the other topic\'s served name', async (language) => {
+    const copy = analysisCopy(language);
+    const { owner, world, relate } = mount(language);
+    relate([{ a: 'thread-1', b: 'thread-2', kind: 'PART_OF' }, { a: 'thread-1', b: 'thread-3', kind: 'RELATED' }]);
+    world.refresh();
+    await flush();
+    const wide = (rung: number) => owner.getSnapshot().list.layers[rung].lines.filter((set) => set.width === 5).reduce((n, set) => { let k = 0; for (let i = 0; i < set.data.length; i += 1 + 2 * set.data[i]) k += 1; return n + k; }, 0);
+    expect([0, 1, 2].map(wide)).toEqual([2, 2, 2]);
+    expect(owner.getSnapshot().relations).toEqual([]);
+    const decoded = canonicalWorldAddress(BigInt(T1.home.x), BigInt(T1.home.y));
+    if (!decoded.ok) throw new Error('fixture');
+    const p = projectAddress(wholeWorldCamera(), GLASS, decoded.address)!;
+    expect(owner.tap(p.x, p.y, owner.getSnapshot().camera)).toBe('FOCUS');
+    const said = language === 'ar' ? ['علاقة مع My plan', `علاقة مع ${copy.family.THREAD}`] : ['Relation with My plan', `Relation with ${copy.family.THREAD}`];
+    expect(owner.getSnapshot().relations).toEqual([{ id: 'thread-1|thread-2', label: said[0] }, { id: 'thread-1|thread-3', label: said[1] }]);
+    // A relation withdrawn by the next read leaves the map and the focused topic's words with it.
+    relate([{ a: 'thread-1', b: 'thread-2', kind: 'PART_OF' }]);
+    world.refresh();
+    await flush();
+    expect([0, 1, 2].map(wide)).toEqual([1, 1, 1]);
+    expect(owner.getSnapshot().relations).toEqual([{ id: 'thread-1|thread-2', label: said[0] }]);
     owner.dispose();
   });
 
