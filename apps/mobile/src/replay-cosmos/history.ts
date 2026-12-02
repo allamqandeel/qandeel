@@ -27,6 +27,23 @@ export type ReplayMomentScenes =
   | { readonly status: 'PENDING' }
   | { readonly status: 'REFUSED'; readonly depth: string; readonly reason: string };
 
+/**
+ * True while `replayMomentScenes` would answer PENDING for this moment: the same reads, in the same order, and nothing
+ * built.
+ */
+export function replayMomentPending(
+  moment: ReplayHistoryMoment,
+  analysisOf: (ordinal: number, depth: (typeof PERSONAL_DEPTHS)[number]) => ReplayAnalysisState | null,
+): boolean {
+  if (moment.analysisState === 'ABSENT' || moment.analysisTc === null) return false;
+  for (const depth of PERSONAL_DEPTHS) {
+    const analysis = analysisOf(moment.ordinal, depth);
+    if (analysis === null || analysis.status === 'LOADING') return true;
+    if (analysis.status !== 'AVAILABLE') return false;
+  }
+  return false;
+}
+
 /** The stage of one moment from its five reads, or why it is not one. */
 export function replayMomentScenes(
   version: ReplayHistoryVersion, moment: ReplayHistoryMoment, sessionId: string, rtl: boolean,
@@ -62,4 +79,26 @@ export function replayMomentScenes(
     }
   }
   return { status: 'READY', stage: replayMomentStage(moment.ordinal, scenes, names, rtl, reopened, relations), named: names.size, unnamed };
+}
+
+/**
+ * The Replay world's stages: every moment's, or none while any read is pending. A refused moment has no stage: the
+ * composite draws no world while it is shown (S7-03: said so, with no Map), and a video of the version is refused whole.
+ *
+ * MAP-RECOVERY-01 (HONOR, a 295-moment Replay): the world asked this on each of the 1 475 answers while they arrived and
+ * rebuilt every answered moment's stage each time, which held the phone's JS thread for minutes. Nothing is built now
+ * while one read is pending; it is built once, when all are in.
+ */
+export function replayWorldStages(
+  version: ReplayHistoryVersion, moments: readonly ReplayHistoryMoment[], sessionId: string, rtl: boolean,
+  analysisOf: (ordinal: number, depth: (typeof PERSONAL_DEPTHS)[number]) => ReplayAnalysisState | null,
+): ReadonlyMap<number, ReplayMomentStage> | null {
+  if (moments.some((moment) => replayMomentPending(moment, analysisOf))) return null;
+  const out = new Map<number, ReplayMomentStage>();
+  for (const moment of moments) {
+    const read = replayMomentScenes(version, moment, sessionId, rtl, analysisOf);
+    if (read.status === 'PENDING') return null;
+    if (read.status === 'READY') out.set(moment.ordinal, read.stage);
+  }
+  return out;
 }
