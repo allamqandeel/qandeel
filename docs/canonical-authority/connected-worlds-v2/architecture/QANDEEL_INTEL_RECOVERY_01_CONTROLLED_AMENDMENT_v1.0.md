@@ -1,0 +1,110 @@
+# QANDEEL INTEL-RECOVERY-01 — Intelligence Recovery: Controlled Amendment v1.0
+
+**Status:** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (INTEL-RECOVERY-01, 2026-12-02) — IMPLEMENTED
+(`0210`, the API) — NOT MERGED — NOT EFFECTIVE`. It binds only when the INTEL-RECOVERY-01 pull request merges on the
+Product Owner's explicit authorization. Until then the provisions it names stay in force as written.
+
+**Task:** `INTEL-RECOVERY-01 — QANDEEL Intelligence Recovery` (the second task of the Product Owner's `RECOVERY-01`
+roadmap). It consolidates RP-1, RP-6, the intelligence parts of RP-5 and `INTEL-SEMANTIC-REVIEW-01`, with the
+`QANDEEL-REAL-EXPERIENCE-01` evidence (H-3, O-2, P1, P9, P10, P16 and the knowledge-formation causes of P14).
+**Implementation and evidence:** the [INTEL-RECOVERY-01 record](../../../e2e/QANDEEL_INTEL_RECOVERY_01_RECORD_v1.md).
+
+---
+
+## 1. Principle
+
+QANDEEL's understanding is the model's judgement, in context, in the person's own language and dialect. Code keeps only
+what protects people and data: Safety, privacy, authorization, user isolation, data integrity, evidence grounding
+(exact excerpts, server-allowlisted identities) and the chronology of the conversation. A rule that decided **meaning**
+by keyword, regular expression, threshold or a model's marking convention is withdrawn and is **not** replaced by a new
+restrictive rule. An answer that cannot be used is repaired or recorded as uncertain; it never silently removes a
+person's words from the analysis and never blocks the session.
+
+## 2. Rules
+
+### R-1 — Element-level repair, not whole-unit refusal (QRE-01 P1, H-3)
+
+1. A focus proposal is read provider-neutrally. Element-level problems are repaired with content-free repair codes; only
+   a non-proposal envelope is refused.
+2. A new focus no longer needs a reference the model marked `RESOLVED`. Its grounding excerpt (exact text of the unit)
+   becomes the unit's new reference, unless it would duplicate a known or ambiguous identity.
+3. An identity-free continuation of **any** focus of the Session is stored (`0210` forward-replaces `0066`'s writer).
+   Contradictory grounding, an unknown focus and a second focus for one identity stay refused.
+4. An unusable segmentation answer keeps the whole turn as one unit (the person's own words). An unusable Thread
+   establishment or continuity proposal is **held**: no Thread action now, asked again later. It is never a refusal of
+   the exchange and never a guessed `DISTINCT_NEW`.
+
+### R-2 — Provider-neutral failure classes and a terminal state (QRE-01 P1; `QAN-BL-INTEL-05`)
+
+1. Every failed analysis is classified as one of `PROVIDER_UNREACHABLE`, `PROVIDER_TIMEOUT`, `PROVIDER_REJECTED`,
+   `INTERNAL`, `STALE`, `STRUCTURAL`, `DEFERRED` or `TRANSPORT`. The class is decided by the provider port's neutral
+   code, never by which provider answered.
+2. A call item has at most three paid attempts. After them, a paid or internal failure (`PROVIDER_TIMEOUT`,
+   `PROVIDER_REJECTED`, `INTERNAL`, `STALE`) completes **provider-free**: the turn is kept whole and recorded as
+   uncertain, with no provider call. An unreachable provider (unpaid) is waited for. Integrity failures are abandoned,
+   as before.
+3. On the written path, `INTERNAL` and `STALE` complete provider-free at once. A provider failure is surfaced to the
+   person and persisted as a diagnostic; it is never silent.
+4. No refusal loop is bounded by limiting the person's use. The bound is the terminal state above.
+
+### R-3 — One analysis order for written and spoken messages (QRE-01 P16)
+
+A written exchange that completes while earlier items of its session are still open joins the end of that order
+(`server_defer_text_exchange_to_analysis_order_v1`). It is analysed after them, never ahead of them and never with their
+hindsight. A written turn is never appended to a call in progress.
+
+### R-4 — Content-free persistent diagnostics
+
+`voice_private.semantic_analysis_diagnostics` records, per established, deferred or failed analysis of one turn, its
+path, outcome, failure class, attempt and content-free codes (repairs, uncertainty, whole-turn segmentation, held Thread
+decisions). Codes only: the database refuses anything that is not an upper-case code. No words, transcript or memory
+content. RLS on, no client grant, account-erasure cascade.
+
+### R-5 — Reflective intent is judged by the model (QRE-01 P9, P14)
+
+1. Hypothesis generation eligibility is structural only: Safety `ALLOW`, a bounded non-empty message, eligible Evidence.
+   The keyword trigger classifier
+   ([Hypothesis Generation Trigger Classification v1](../../../hypothesis-generation-trigger-classification-v1.md)) is
+   retired.
+2. The Intent model first judges, in any language or dialect, whether the person is trying to understand something
+   about themselves. It may answer that they are not (`NO_REFLECTIVE_INTENT`), a normal outcome. Knowledge is never
+   forced from every message.
+3. A turn that issued or answered a Memory command is excluded structurally, from the committed command rows
+   (`server_read_turn_is_memory_command_v1`), as background capture already does.
+4. Every skip records its sub-reason (`ELIGIBILITY_<reason>`, `ELIGIBILITY_COMMAND_TURN`, `ELIGIBILITY_ASR_LOW`).
+
+### R-6 — Current intent versus historical context (O-2)
+
+In a live call, words left unanswered before the call (typed, or an earlier call) are not merged into the call's words
+as the current intent. They stay in the model's context, in place, in a block labelled as earlier unanswered context,
+followed by the words of now. Same-call folding, Safety equivalence (every word reaches the Safety gate) and retrieval
+are unchanged.
+
+### R-7 — Efficiency by layout and reuse, not by limits (QRE-01 P10)
+
+1. A structured provider request keeps everything that varies per evaluation out of its system message, so the provider
+   can reuse the stable prefix (the live-attention schema and the focus prompt are static).
+2. A failure class, once recorded, is reused by the call analysis worker instead of asking the provider again.
+3. No arbitrary per-user, per-call or daily limit is added to legitimate funded use. The `0191` daily attempt budget
+   stays only as the safety net recorded in `QAN-BL-INTEL-08` (owner Stage 9); the per-call emergency spend guard keeps
+   its current unset default.
+
+## 3. Unchanged
+
+The owner and user isolation of every command; the Session Semantic Clock; the half coordinator's order gate; integrity
+abandonment; evidence grounding (exact excerpts, allowlisted identities, CU-10 cardinality); the SQL Thread-promotion
+rules (`0068` / `0070`); Safety; the account erasure; the provider abstraction (no provider migration is made);
+Replay (not reopened).
+
+## 4. Provisions replaced at their source, once effective
+
+- `0066`'s focus continuity rule ("identity-free continuation only for the current focus, every mention RESOLVED").
+- The focus validator's whole-unit refusal rules and the DeepSeek focus adapter's exact-key parser (INTEL-04 / INTEL-LIVE-01
+  focus contract as implemented).
+- `0191`'s EXCHANGE half CHECK (now also admits a trailing written exchange) and the worker's classification of every
+  rejection as `PROVIDER_UNAVAILABLE` with an endless PARK (S8B-05 CP3).
+- [Hypothesis Generation Trigger Classification v1](../../../hypothesis-generation-trigger-classification-v1.md) as an
+  eligibility authority.
+- S8B-05 contract §3 (empty heard reply) as applied to words from before the call: their folding into the current
+  message.
+- INTEL-LIVE-01's attention schema layout (prompt v5 → v6; the instructions are unchanged).
