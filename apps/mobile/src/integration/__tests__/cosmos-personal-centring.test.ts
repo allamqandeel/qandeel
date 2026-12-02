@@ -11,9 +11,9 @@ import { viewportEnvelope, type ScreenPoint } from '../../map/camera';
 import { disclosureFixture } from '../../map/__fixtures__/disclosure';
 import type { HistoricalSemanticDepth } from '../../projection';
 import type { Responder } from '../../runtime-entry/__fixtures__/runtime-entry';
-import { aimFixedPoint, createPersonalCosmosOwner, gestureFixedPoint, soleHit, viewOf, type CosmosWorldOwner } from '../../cosmos/product';
+import { aimFixedPoint, createPersonalCosmosOwner, gestureFixedPoint, pinchTarget, reachOf, soleHit, viewOf, type CosmosWorldOwner } from '../../cosmos/product';
 import { project, unproject, zoomAbout, type NasijCamera } from '../../cosmos/core/camera';
-import { compileStage, rungScale } from '../../cosmos/core/stage';
+import { compileStage, lightReachOf, rungScale } from '../../cosmos/core/stage';
 
 const GLASS = viewportEnvelope(390, 844, { top: 104, bottom: 220 })!;
 const VIEW = viewOf(GLASS);
@@ -166,6 +166,96 @@ describe('Personal target centring after a semantic zoom (PO, 2026-11-16; contra
       expect(p.owner.step('IN', null, null, AIM)).toEqual({ applied: true, aboutFingers: false });
       p.done();
     });
+  });
+});
+
+/**
+ * MAP-RECOVERY-01 M1 (QRE-01 P13 C-4a): a person pinches where they SEE a topic — its name, its glow — not on its 26-pt
+ * core. Measured as §18 measures: the target's offset from the usable centre after the one step, with the fingers placed
+ * at the offsets the investigation names (40 – 80 pt from the core, on the drawn name, beyond every body's light).
+ */
+describe("MAP-RECOVERY-01 M1: a pinch on a topic's drawn name or its own light is a pinch toward that topic", () => {
+  /** Fingers at (dx, dy) points from Thread A's core, at the WORLD rung; Thread B is 61 points to A's right. */
+  const near = (owner: CosmosWorldOwner, dx: number, dy: number): ScreenPoint => { const a = screenOf(owner, 0, 'THREAD:thread-a'); return { x: a.x + dx, y: a.y + dy }; };
+  const offsetAfter = async (p: Awaited<ReturnType<typeof personal>>) => { await p.read(); const landed = screenOf(p.owner, 1, 'THREAD:thread-a'); return Math.hypot(landed.x - AIM.x, landed.y - AIM.y); };
+
+  it.each([
+    ['40 pt below-left of the core', -24, 32],
+    ['54 pt below-left of the core (the glow under the name)', -30, 45],
+    ['70 pt below-left of the core', -50, 49],
+    ['80 pt to the left of the core', -80, 0],
+  ])('%s: outside the 26-pt core, inside its light — centred like a pinch on the core (BEFORE: ×8 about the fingers)', async (_case, dx, dy) => {
+    const p = await personal();
+    const fingers = near(p.owner, dx, dy);
+    expect(Math.hypot(dx, dy)).toBeGreaterThan(26);
+    expect(p.owner.step('IN', fingers, releasedAt(p.owner), AIM)).toEqual({ applied: true, aboutFingers: true });
+    expect(p.outcomes).toEqual(['APPLIED']);
+    expect(await offsetAfter(p)).toBeLessThan(0.5);
+    p.done();
+  });
+
+  it('on the drawn NAME, beyond the light: the canvas names the body (labelBodyAt) and the pinch is centred on it', async () => {
+    const p = await personal();
+    const fingers = near(p.owner, -110, 30); // a long name's left end: 114 pt from the core, beyond its 82.5-pt light
+    expect(p.owner.step('IN', fingers, releasedAt(p.owner), AIM, 'THREAD:thread-a')).toEqual({ applied: true, aboutFingers: true });
+    expect(await offsetAfter(p)).toBeLessThan(0.5);
+    p.done();
+  });
+
+  it('a core under the fingers still decides: a name the canvas reported never overrides the body the fingers are on', async () => {
+    const p = await personal();
+    const b = screenOf(p.owner, 0, 'THREAD:thread-b');
+    p.owner.step('IN', b, releasedAt(p.owner), AIM, 'THREAD:thread-a');
+    await p.read();
+    const landed = screenOf(p.owner, 1, 'THREAD:thread-b');
+    expect(Math.hypot(landed.x - AIM.x, landed.y - AIM.y)).toBeLessThan(0.5);
+    p.done();
+  });
+
+  it("beyond every body's light and on no name: the step stays about the fingers, exactly as before (no target invented)", async () => {
+    const runs = [];
+    for (const aim of [null, AIM]) {
+      const p = await personal();
+      const fingers = near(p.owner, -90, 45); // 101 pt from A, 166 pt from B
+      const world = unproject(p.owner.getSnapshot().camera, VIEW, fingers.x, fingers.y);
+      runs.push({ result: p.owner.step('IN', fingers, releasedAt(p.owner), aim), camera: p.kinds().camera });
+      await p.read();
+      const now = project(p.owner.getSnapshot().camera, VIEW, world.x, world.y);
+      expect(Math.hypot(now.x - fingers.x, now.y - fingers.y)).toBeLessThan(1);
+      p.done();
+    }
+    expect(runs[1]).toEqual(runs[0]);
+  });
+
+  it("the reach is the drawn light, read from the stage: a Thread's inner gas at every rung, a lit Reading's fibre", () => {
+    expect(lightReachOf('THREAD', 0)).toBeCloseTo(82.5, 6);
+    for (const rung of [1, 2, 3, 4]) expect(lightReachOf('THREAD', rung)).toBeCloseTo(115.5, 6);
+    expect(lightReachOf('READING', 2)).toBe(48);
+    expect(reachOf('THREAD:x', 0)).toBeCloseTo(82.5, 6);
+    expect(reachOf('READING:r@b', 3)).toBe(48);
+    expect(reachOf('EMERGING_FOCUS:e', 3)).toBe(0);
+  });
+
+  it('pinchTarget: cores first (two cores name nothing), then the name, then the strongest light; an exact tie names nothing', () => {
+    const stage = compileStage({
+      world: 'PERSONAL', rungs: 5, focusId: null, rtl: false,
+      entities: [
+        { id: 'THREAD:a', kind: 'THREAD', x: 0, y: 0, dye: 0, label: 'A', fromRung: 0 },
+        { id: 'THREAD:b', kind: 'THREAD', x: 30, y: 0, dye: 1, label: null, fromRung: 0 },
+        { id: 'THREAD:c', kind: 'THREAD', x: 400, y: 0, dye: 2, label: null, fromRung: 0 },
+        { id: 'THREAD:d', kind: 'THREAD', x: 560, y: 0, dye: 3, label: null, fromRung: 0 },
+      ],
+    });
+    const at: NasijCamera = { cx: 0, cy: 0, scale: 1 };
+    const target = (x: number, y: number, named: string | null = null) => { const s = project(at, VIEW, x, y); return pinchTarget(stage, 0, at, VIEW, s.x, s.y, named, (id) => reachOf(id, 0)); };
+    expect(target(15, 0, 'THREAD:c')).toBeNull(); // inside two cores: ambiguous, whatever the name says
+    expect(target(400, 10, 'THREAD:a')).toBe('THREAD:c'); // a core decides
+    expect(target(250, 0, 'THREAD:c')).toBe('THREAD:c'); // on a name only
+    expect(target(250, 0)).toBeNull(); // beyond every light
+    expect(target(460, 0)).toBe('THREAD:c'); // 60 pt from C, 100 from D: C's light is strongest there
+    expect(target(480, 0)).toBeNull(); // midway between C and D: an exact tie
+    expect(target(400, 70)).toBe('THREAD:c');
+    expect(target(400, 90)).toBeNull(); // beyond C's 82.5-pt light
   });
 });
 

@@ -280,7 +280,8 @@ const FROZEN = [
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Personal Reading PEEK shows the Reading statement only when the server disclosed it relied on (evidenceChange NONE), else the approved INTEL-TM-01 line; no Replay surface mounts or reads this composition. Previous pin: 10c4a08c.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the name hint says when QANDEEL named a topic (topicNameHint, one copy row). Previous pin b9504257.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '5fa7dfde3ce85c57b84974e394ca5d92eb7da4a0c558607e9b46ad2749a63811'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (PO execution authorization 2026-12-02; a declared re-anchor): M2 - the viewpoint's own depth is asked once more when a newer revision drops it, and a Live Focus transition at an unchanged Live Head re-reads the open head; M4 - ONE rename propagation for both Personal modes (every rung of the viewpoint and the inspected read re-read, other positions forgotten, the current world re-read). No Replay surface mounts or reads this composition. Previous pin 5fa7dfde.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '6972af8934d655fd6cdd6d8af595ddd22e0040ad9da51561d154c1878cea3047'],
 ];
 
 const shipped = () => {

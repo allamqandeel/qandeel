@@ -90,6 +90,22 @@ export function orbitOf(ordinal: number, turn = 0): { radius: number; angle: num
   return { radius: 62 + ((ordinal * 37) % 5) * 13 + Math.floor(ordinal / 6) * 26, angle: turn + ordinal * 2.399963 };
 }
 
+/** A Thread's nebula at a rung, in points at rest: the size `buildLayer` draws it at. */
+const threadNebula = (rung: number): number => (rung === 0 ? 300 : 420);
+/** A lit Reading's fibre, in points at rest: the size `buildLayer` draws it at. */
+const READING_FIBRE = 96;
+
+/**
+ * MAP-RECOVERY-01 (M1): how far a body's own drawn light reaches from its core at a rung, in points at rest — a Thread's
+ * inner gas (its nebula's PUFF plate, `size * 0.55`), a lit Reading's fibre. It is what a pinch toward a body may land on;
+ * a tap keeps the body's hit, and nothing here changes what is drawn.
+ */
+export function lightReachOf(kind: MarkKind, rung: number): number {
+  if (kind === 'THREAD') return (threadNebula(rung) * 0.55) / 2;
+  if (kind === 'READING') return READING_FIBRE / 2;
+  return 0;
+}
+
 function arc(out: number[], cx: number, cy: number, r: number, from: number, to: number): void {
   const n = Math.max(8, Math.ceil(Math.abs(to - from) * 14));
   out.push(n + 1);
@@ -156,7 +172,7 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
       // Entity-type and state, by material alone: a current Reading is a lit body; one that is no longer current is an
       // open ring. Both facts are on the wire; nothing here is a score.
       if (e.solid === false) { put(x, y, 30, SPRITE.HALO, e.dye, 0.45); arc(line(e.dye, 1, 1.3), x, y, 5 * k, 0, TAU); }
-      else { put(x, y, 96, SPRITE.FIBRE_A + ((e.ordinal ?? 0) % 3), e.dye, 0.55, (e.ordinal ?? 0) * 1.9); node(x, y, 10.5, e.dye); }
+      else { put(x, y, READING_FIBRE, SPRITE.FIBRE_A + ((e.ordinal ?? 0) % 3), e.dye, 0.55, (e.ordinal ?? 0) * 1.9); node(x, y, 10.5, e.dye); }
       if (selected) arc(line(TINT.GOLD, 0.9, 0.9), x, y, 12 * k, 0, TAU);
       hits.push({ id: e.id, x, y, r: 22 });
       if (e.label !== null) labels.push({ id: e.id, text: e.label, x: x + Math.cos(o.angle) * 10 * k, y: y + (Math.sin(o.angle) > 0 ? 9 : -24) * k, emphasis: selected, major: false, tint: e.dye });
@@ -164,7 +180,7 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
       continue;
     }
     if (e.kind === 'THREAD') {
-      nebula(e.id, e.x, e.y, rung === 0 ? 300 : 420, e.dye, rung === 0 ? 0.95 : 0.85);
+      nebula(e.id, e.x, e.y, threadNebula(rung), e.dye, rung === 0 ? 0.95 : 0.85);
       node(e.x, e.y, rung === 0 ? 13 : 15, e.dye);
       if (selected) instrument(e.x, e.y, 24, undefined);
       hits.push({ id: e.id, x: e.x, y: e.y, r: 26 });

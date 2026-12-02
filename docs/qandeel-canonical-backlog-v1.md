@@ -323,6 +323,8 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-REPLAY-ERASE-01` | Transient Media Erasure Ledger Stamps `erasure_late_at` on an On-Time Erasure (the Sweep Runs Before the Claim) | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-08` | Live-Call Analysis Admission Rations Funded Use by an Independent Per-User Calendar-Day Budget (`0191` `daily_attempt_budget` = 2000, UTC day, PARKED `DAILY_BUDGET_EXHAUSTED`) — Product Owner Rejection of Artificial Daily Rationing (Issue #421) | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-REPLAY-LIM-02` | Personal Replay Bounds Kept by REPLAY-RECOVERY-01 for the Product Owner's Review: an Unplayable Original Voice Refuses the Whole Selection, 10 000 Written Messages per Video, the Oldest-100 Replay List | `REPLAY-RECOVERY-01 — Source-First Personal Replay` | `MEDIUM` | `CLOSED — TOMBSTONE` |
+| `QAN-BL-CI-07` | `INTEL-RECOVERY-01`'s Merge-Time Exception EX-5: the Live-Call First-Audio Isolation Overlap (L2 `M1_SHIPPED`) Is Unexplained, the Later L2 Checks and the CALL-ATTR-01 Proof Were Never Run on GitHub | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-VIS-03` | Topic Relations (`0210`) Are Not Drawn on the Personal Map or in Replay | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 
 ---
 
@@ -4976,6 +4978,62 @@ production-release blocker: status `DEFERRED — OWNED`, owner Stage 9, exit cri
 not to be restricted and no other consumption cap is to be introduced; `INTEL-RECOVERY-01` introduces none (record §10).
 With R-2 / R-10 a deterministic refusal can no longer consume the budget in a loop.
 
+### `QAN-BL-CI-07` — `INTEL-RECOVERY-01`'s Merge-Time Exception EX-5: the Live-Call First-Audio Isolation Overlap (L2 `M1_SHIPPED`) Is Unexplained, the Later L2 Checks and the CALL-ATTR-01 Proof Were Never Run on GitHub
+
+- **Origin.** The Product Owner's merge authorization of PR #423
+  (https://github.com/allamqandeel/qandeel/pull/423#issuecomment-7345700707, 2026-12-02), which approved the scoped
+  exception EX-5 and asked that it be reconciled in the canonical records at the next authorized documentation update.
+  Admitted by `MAP-RECOVERY-01` (2026-12-02) under BG-06, fourth route (Product Owner designation).
+- **Finding.** API CI run 46864769858 on head `c2226e36` failed one assertion: the L2 `M1_SHIPPED` overlap check of
+  `database/prove-0196-first-audio-isolation.mjs` reported 1 overlap. The harness timestamps CLAIMED and SETTLED when
+  separate RPC responses arrive, not when the database lease actually changes hands, so CPU saturation can produce an
+  apparent overlap; the exact L2 observation artifacts were not retained, so that ordering is strongly suspected, not
+  established, and a real lease-expiry case is not excluded. The harness stops at the first failure: the L2
+  duplicate-commitment and pre-call adoption checks were NOT TESTED (not PASS), and the corrected CALL-ATTR-01 proof was
+  NOT REACHED on GitHub (18 / 18 locally on disposable PostgreSQL with fake transport). No integrity defect was
+  demonstrated.
+- **Status.** `DEFERRED — OWNED`.
+- **Owner.** `Stage 9 — Economy + Launch Closure (release-readiness gate)`, the production-release gate the obligation
+  is bound to ("before production release").
+- **Severity.** `HIGH` — an unexcluded first-audio ownership overlap under concurrent load would be a knowledge-integrity
+  defect; it blocks production release, not engineering integration.
+- **Exit criterion.** Before production release: (1) the isolation harness measures actual database ownership (lease
+  acquisition and release as the database records them), not RPC-response arrival or request-issue order; (2) it keeps
+  detailed failure artifacts; (3) authoritative lease acquisition / release and knowledge integrity are proven under
+  concurrent load; (4) the interrupted L2 checks are re-proven; (5) CALL-ATTR-01 passes on a final-head CI; (6) this
+  item is tombstoned with the run and the merge hash. No production code change and no assertion weakening is
+  authorized by EX-5.
+- **Relations.** ITG-08 natural speech pauses / cross-turn correction and the voice obligations stay with
+  `VOICE-RECOVERY` / `QANDEEL-REAL-EXPERIENCE-02` (not this item); `INTEL-SEMANTIC-REVIEW-01` and
+  `QAN-BL-INTEL-05` / `-07` / `-08` stay open as assigned; `QAN-BL-CI-04` / `QAN-BL-CI-06` (other CI reliability items).
+
+Admitted at the Product Owner's designation; documentation only. Nothing here authorizes implementation (BG-07) or
+starts Stage 9.
+
+### `QAN-BL-VIS-03` — Topic Relations (`0210`) Are Not Drawn on the Personal Map or in Replay
+
+- **Origin.** `MAP-RECOVERY-01` M3 (2026-12-02): the trace of the `0210` relations ledger
+  (`conversation_thread_semantic_relations`) from its writer to the map. `QAN-BL-INTEL-07`'s completion note says
+  "rendering relations is `MAP-RECOVERY`'s". Admitted under BG-06 (a qualifying residue the admitting task cannot
+  close within its authorization).
+- **Finding.** `INTEL-RECOVERY-01` (C2) forms `PART_OF` / `CONTAINS` / `RELATED` relations between topics without a
+  forced hierarchy. Their only consumer is the focus judgement. The canonical historical projection does not disclose
+  them, so neither the Personal map nor Replay can draw them. Drawing them needs (1) a disclosure of relations at a
+  position, inside the projection's privacy, chronology and no-hindsight rules, and (2) a visual vocabulary for a
+  relation between two topic bodies — new artwork, which `MAP-RECOVERY-01`'s authorization excludes ("no new artwork").
+- **Status.** `OPEN — UNASSIGNED` — the Product Owner's decision (whether relations are drawn at all, and in which task).
+- **Owner.** `UNASSIGNED`.
+- **Severity.** `MEDIUM` — knowledge QANDEEL holds is not shown; nothing wrong is shown (no fabrication).
+- **Not this item.** Readings bound to a topic ("a connection becomes known") are drawn and are not relations;
+  `QAN-BL-VIS-02` (Replay's pre-COSMOS renderer) and `QAN-BL-NAV-04` (the full detail surface) are separate.
+- **Exit criterion.** A Product Owner-authorized task that discloses relations through the historical projection (with
+  verifiers for privacy, chronology and no hindsight), draws them in the COSMOS vocabulary in the Personal map and in
+  Replay (player and video from the one plan), and tombstones this item; or the Product Owner's decision that relations
+  are not drawn, tombstoning it with that decision.
+
+Admitted by `MAP-RECOVERY-01` (2026-12-02; effective from the merge of its pull request). Nothing here authorizes
+implementation (BG-07).
+
 ## 6. Tombstones
 
 ### `QAN-BL-INTEL-01` — Personal Evidence Invalidation → Derived Understanding Re-evaluation (PG-02)
@@ -5912,18 +5970,24 @@ properties are kept above as admitted.
 | Status | Count |
 | --- | ---: |
 | `DEFERRED — OWNED` | 62 |
-| `VALIDATION — OPEN` | 6 |
-| `OPEN — UNASSIGNED` | 18 |
+| `VALIDATION — OPEN` | 7 |
+| `OPEN — UNASSIGNED` | 19 |
 | `CLOSED — TOMBSTONE` | 38 |
-| **Total** | **124** |
+| **Total** | **126** |
 
 | Severity | Count |
 | --- | ---: |
-| `HIGH` | 69 |
-| `MEDIUM` | 50 |
+| `HIGH` | 70 |
+| `MEDIUM` | 51 |
 | `LOW` | 5 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`MAP-RECOVERY-01`, 2026-12-02):* 126 items, with `QAN-BL-CI-07` (`DEFERRED — OWNED`, `HIGH`) and
+`QAN-BL-VIS-03` (`OPEN — UNASSIGNED`, `MEDIUM`) added. Before this change the status table still printed 62 / 6
+while the §4 index held 61 / 7 (`QAN-BL-INTEL-07`'s move to `VALIDATION — OPEN` in `INTEL-RECOVERY-01`'s completion
+round reached the change log but not the table); counted mechanically: 62 / 7 / 19 / 38 by status, 70 / 51 / 5 by
+severity.
 
 *Recount (`INTEL-RECOVERY-01`, 2026-12-02):* 124 items; `QAN-BL-INTEL-05` moves from `OPEN — UNASSIGNED` to
 `VALIDATION — OPEN` (62 / 6 / 18 / 38 by status; the severities unchanged, 69 / 50 / 5).
@@ -7944,6 +8008,25 @@ its merge).** Everything above stays as recorded.
   `QANDEEL-REAL-EXPERIENCE-02`.
 - **Index after this change: 124 items (adds none, removes none); 61 / 7 / 18 / 38 by status, 69 / 50 / 5 by
   severity.**
+- **Merged** through PR #423 as `82344540` (2026-12-02T12:40Z, head `c2226e36`; reconciled by `MAP-RECOVERY-01`) under
+  the Product Owner's scoped exception EX-5 (engineering integration only, not production launch). Every item above stays
+  as recorded; EX-5's obligations are `QAN-BL-CI-07`.
+
+**`MAP-RECOVERY-01` — Living Knowledge Map & Historical Replay Fidelity (2026-12-02; the third `RECOVERY-01` task;
+effective from the merge of its pull request).** Everything above stays as recorded.
+- **Inherited at kickoff (BG-05): none.** No open item names `MAP-RECOVERY-01` as its owner. `QAN-BL-INTEL-07`'s
+  completion note names relation rendering as `MAP-RECOVERY`'s: the authorization excludes new artwork, so it is admitted
+  below as `QAN-BL-VIS-03` and `QAN-BL-INTEL-07` is unchanged (`VALIDATION — OPEN`, owner `INTEL-RECOVERY-01`).
+- **Admitted (BG-06 / BG-08).**
+  - `QAN-BL-CI-07` (`HIGH`, `DEFERRED — OWNED` by Stage 9's release-readiness gate): the EX-5 obligations of PR #423,
+    reconciled here at the Product Owner's request, without a separate CI cycle.
+  - `QAN-BL-VIS-03` (`MEDIUM`, `OPEN — UNASSIGNED`): topic relations are not drawn; the Product Owner's decision.
+- **Unchanged:** `QAN-BL-VIS-02`, `QAN-BL-NAV-04`, `QAN-BL-VIS-01`, `QAN-BL-CI-04`, `QAN-BL-CI-06`, `QAN-BL-INTEL-05` /
+  `-07` / `-08` and every other release blocker. The task's map and Replay corrections
+  ([record](e2e/QANDEEL_MAP_RECOVERY_01_RECORD_v1.md)) close no backlog item: none was registered for them.
+- **§7 table corrected** to the mechanical §4 count (it lagged `QAN-BL-INTEL-07`'s status move by one).
+- **Index after this change: 126 items (adds `QAN-BL-CI-07` and `QAN-BL-VIS-03`, removes none); 62 / 7 / 19 / 38 by
+  status, 70 / 51 / 5 by severity.**
 
 ## 8. What is deliberately not in this backlog
 

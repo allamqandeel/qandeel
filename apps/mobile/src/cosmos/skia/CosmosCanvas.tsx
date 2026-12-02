@@ -92,8 +92,12 @@ export interface CosmosCanvasProps {
   readonly opaqueSurface?: boolean;
   /** One completed drag. */
   readonly onPanEnd: (camera: NasijCamera) => void;
-  /** One completed pinch: the step its ratio asks for (or none), the point the fingers held, and the camera at release. */
-  readonly onPinchEnd: (direction: 'IN' | 'OUT' | null, focalX: number, focalY: number, camera: NasijCamera) => void;
+  /**
+   * One completed pinch: the step its ratio asks for (or none), the point the fingers held, and the camera at release.
+   * MAP-RECOVERY-01: in the Personal world, `named` is the topic whose DRAWN name the fingers held (the same `labelBodyAt`
+   * a tap on a name reads), else null; the owner decides what it means.
+   */
+  readonly onPinchEnd: (direction: 'IN' | 'OUT' | null, focalX: number, focalY: number, camera: NasijCamera, named?: string | null) => void;
   readonly onTap: (x: number, y: number, camera: NasijCamera) => void;
   /** The settle finished (or was instant): the presentation camera IS the target now. */
   readonly onSettled?: (camera: NasijCamera) => void;
@@ -484,8 +488,16 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   // ── UI thread → JS, once per gesture ────────────────────────────────────────────────────────────────────────────
   const interrupt = useCallback(() => host.interrupt(), [host]);
   const emitPanEnd = useCallback((cx: number, cy: number, scale: number) => host.props().onPanEnd({ cx, cy, scale }), [host]);
-  const emitPinchEnd = useCallback((step: number, fx: number, fyAt: number, cx: number, cy: number, scale: number) =>
-    host.props().onPinchEnd(step > 0 ? 'IN' : step < 0 ? 'OUT' : null, fx, fyAt, { cx, cy, scale }), [host]);
+  // MAP-RECOVERY-01 (QRE-01 P13 C-4a): the world point the fingers held (tx, ty) is read against the drawn names exactly
+  // as a tap is, so a pinch on a topic's name is a pinch toward that topic. Nothing else of the pinch changes.
+  const emitPinchEnd = useCallback((step: number, fx: number, fyAt: number, cx: number, cy: number, scale: number, tx: number, ty: number) => {
+    const props = host.props();
+    const route = host.route();
+    const hits = props.stage.layers[props.rung]?.hits ?? [];
+    const named = props.world === 'PERSONAL' && route !== null && route.layout !== undefined
+      ? labelBodyAt(route.layout, route.origin, route.focusY, route.width, hits, route.origin.scale, tx, ty) : null;
+    props.onPinchEnd(step > 0 ? 'IN' : step < 0 ? 'OUT' : null, fx, fyAt, { cx, cy, scale }, named);
+  }, [host]);
   // COSMOS E-2 final corrections (PO directive 2026-11-21, §4): in the Personal world a tap that meets no body but lands
   // inside a drawn topic name is the same tap on that name's own body — the owner's ONE hit test then inspects it, exactly
   // as a tap on the body does. No second selection path: the tap is only re-aimed. Shared and Public are unchanged.
@@ -637,7 +649,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
       const cy = wy.get() + (fyTarget.get() - sy.get()) / s;
       if (pinched.get() === 1) {
         probeKind.set(2);
-        scheduleOnRN(emitPinchEnd, stepForLs(ls.get() - lsAtGestureStart.get()), sx.get(), sy.get(), cx, cy, s);
+        scheduleOnRN(emitPinchEnd, stepForLs(ls.get() - lsAtGestureStart.get()), sx.get(), sy.get(), cx, cy, s, wx.get(), wy.get());
       } else scheduleOnRN(emitPanEnd, cx, cy, s);
     };
     // The three gestures carry test identifiers so the headless pinch-focus tests can drive them (no runtime effect).

@@ -27,6 +27,12 @@ export interface ReplayMomentStage {
   readonly hosts: ReadonlyMap<string, string>;
   /** INTEL-LIVE-01 CP3: the production scene of each rung (null: unheld), the inputs `list` was compiled from. */
   readonly rungs: readonly (SceneInput | null)[];
+  /**
+   * MAP-RECOVERY-01 (M5): the Thread marks whose historical state AT THIS TC says the conversation reopened them (the
+   * conversation came back to a topic it had left — 0070 / INTEL-04 0194, a historical fact of that position, never a
+   * later one). The camera plan reads it to show a return to a topic. Nothing is drawn from it.
+   */
+  readonly reopened: readonly string[];
 }
 
 /**
@@ -34,18 +40,19 @@ export interface ReplayMomentStage {
  * which the production chain holds as an unheld rung). `names`: Thread id → the name the Replay disclosed (absent: no
  * label — never invented).
  */
-export function replayMomentStage(ordinal: number, scenes: readonly (MapScene | null)[], names: ReadonlyMap<string, string>, rtl: boolean): ReplayMomentStage {
+export function replayMomentStage(ordinal: number, scenes: readonly (MapScene | null)[], names: ReadonlyMap<string, string>, rtl: boolean, reopenedThreadIds: readonly string[] = []): ReplayMomentStage {
   if (scenes.length !== PERSONAL_DEPTHS.length) throw new Error('replayMomentStage: one scene (or null) per Personal depth');
   const byRung = scenes.map((scene) => (scene === null ? null : personalScene(scene, null, rtl, ORIGIN, names)));
   const { list, held } = personalDrawList(byRung);
   const hosts = new Map<string, string>();
   for (const input of byRung) for (const e of input?.entities ?? []) if (e.kind === 'READING' && e.hostId !== undefined) hosts.set(e.id, e.hostId);
-  return { ordinal, list, held, hosts, rungs: byRung };
+  const drawn = marksOf(list).threads;
+  return { ordinal, list, held, hosts, rungs: byRung, reopened: reopenedThreadIds.map((id) => `THREAD:${id}`).filter((mark) => drawn.includes(mark)) };
 }
 
 /** A stage with nothing disclosed: before the first disclosure of a scope that opens on nothing. */
 export function emptyReplayStage(): ReplayMomentStage {
-  return { ordinal: 0, ...personalDrawList(PERSONAL_DEPTHS.map(() => null)), hosts: new Map(), rungs: PERSONAL_DEPTHS.map(() => null) };
+  return { ordinal: 0, ...personalDrawList(PERSONAL_DEPTHS.map(() => null)), hosts: new Map(), rungs: PERSONAL_DEPTHS.map(() => null), reopened: [] };
 }
 
 /**
@@ -60,7 +67,7 @@ export function replayAttentionStage(stage: ReplayMomentStage, marks: readonly A
   const field = (): SceneInput => ({ world: 'PERSONAL', rungs: PERSONAL_DEPTHS.length, entities: [], focusId: null, fringe: 0, rtl });
   const byRung = stage.rungs.map((input) => (input === null ? (bare ? field() : null) : input)).map((input) => (input === null ? null : { ...input, attention: marks }));
   const { list, held } = personalDrawList(byRung);
-  return { ordinal: stage.ordinal, list, held, hosts: stage.hosts, rungs: stage.rungs };
+  return { ordinal: stage.ordinal, list, held, hosts: stage.hosts, rungs: stage.rungs, reopened: stage.reopened };
 }
 
 /** A mark's position at one rung, from the production stage's own hit targets (never recomputed here). */

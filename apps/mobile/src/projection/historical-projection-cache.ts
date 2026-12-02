@@ -95,6 +95,17 @@ export class HistoricalDisclosureCache {
     return this.revisions.get(sessionId)?.liveHead ?? null;
   }
 
+  /**
+   * MAP-RECOVERY-01 (M4): a Thread's name in a disclosure is its CURRENT name — the person's alias, else QANDEEL's, else the
+   * grounding wording (0198 / 0210 `get_session_historical_projection_v2`; the alias and QANDEEL's name are not bounded
+   * by TC) — so a kept rename leaves every held disclosure of the Session stale in that one field, sealed ones included.
+   * Every disclosure held at a position other than `tc` is dropped, and a later read asks again; the ones at `tc` stay
+   * drawn until their own re-reads replace them. Historical Replay is not read from here (it resolves names per position).
+   */
+  forgetOtherPositions(sessionId: string, tc: number): void {
+    for (const key of [...this.entries.keys()]) if (belongsTo(key, sessionId) && key.split(' ')[1] !== String(tc)) this.entries.delete(key);
+  }
+
   forgetSession(sessionId: string): void {
     for (const key of [...this.entries.keys()]) if (belongsTo(key, sessionId)) this.entries.delete(key);
     this.revisions.delete(sessionId);

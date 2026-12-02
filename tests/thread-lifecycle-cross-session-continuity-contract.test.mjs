@@ -544,6 +544,11 @@ test('the continuity provider is lazy and strict, and no Thread, Home, binding o
   // T-03C Thread-state-at-TC names, and the Replay lifecycle client decodes the S7-01 reopen command's own outcome word
   // (a Replay draft again, never a Thread's lifecycle). Only the exact quoted words are let through, only in those files.
   REPLAY_HISTORY.push('apps/mobile/src/replay-player/__fixtures__/replay-player-wire.json');
+  // MAP-RECOVERY-01 RE-ANCHOR (PO execution authorization 2026-12-02; a declared re-anchor): the Replay COSMOS history
+  // reads the same decoded T-03C Thread-state-at-TC value to show a return to a topic in the Replay camera plan (M5,
+  // amendment R-4), and its synthetic Replay wire spells the same state names for each moment. Only the exact quoted
+  // state names are let through, only in those two files; every other word stays forbidden there too.
+  REPLAY_HISTORY.push('apps/mobile/src/replay-cosmos/history.ts', 'apps/mobile/src/replay-export/__fixtures__/map-recovery-01-replay-wire.ts');
   const REPLAY_REOPEN_OUTCOME = ['apps/mobile/src/runtime-entry/replay-lifecycle-api.ts', 'apps/mobile/src/replay-player/__fixtures__/replay-player-wire.json'];
   const replayOutcome = (file, text) => (REPLAY_REOPEN_OUTCOME.includes(file) ? text.replace(/(['"])REOPENED\1/gu, "''") : text);
   for (const file of listFiles(join(rootPath, 'apps/mobile/src')).map(relative).filter((file) => !file.startsWith(HISTORICAL_SEAM))) {

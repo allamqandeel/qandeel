@@ -70,9 +70,10 @@ export interface CosmosWorldOwner {
   /**
    * One semantic step; `focal` and `released` describe a pinch (or a double tap), and are null on the accessible route.
    * `aim` is the usable centre of the glass, between the stage's top controls and the host's rail, handed with a pinch
-   * only. Only the Personal owner reads it (PO, 2026-11-16: target centring after a semantic zoom, Personal world only).
+   * only. Only the Personal owners read it (PO, 2026-11-16: target centring after a semantic zoom, Personal world only).
+   * `named` is the body whose drawn topic name the pinch rested on (the canvas's `labelBodyAt`), else null (MAP-RECOVERY-01).
    */
-  step(direction: 'IN' | 'OUT', focal: ScreenPoint | null, released: NasijCamera | null, aim?: ScreenPoint | null): CosmosStepResult;
+  step(direction: 'IN' | 'OUT', focal: ScreenPoint | null, released: NasijCamera | null, aim?: ScreenPoint | null, named?: string | null): CosmosStepResult;
   tap(x: number, y: number, released: NasijCamera): CosmosTapResult;
   focus(id: string): void;
   /** Local Back: true when it did something. */
@@ -145,6 +146,35 @@ export function soleHit(list: Stage, rung: number, camera: NasijCamera, view: Na
   return hit;
 }
 
+/**
+ * MAP-RECOVERY-01 (M1, QRE-01 P13 C-4a): the ONE body a pinch was aimed at, or null. A pinch lands where a person sees a
+ * body, not only on its 26-pt core, so, in order:
+ *  1. the cores: any hit that covers the point decides, exactly as `soleHit` (one names it, two name nothing);
+ *  2. the name: a pinch that rests on a drawn topic name (`named`, the canvas's `labelBodyAt`) is aimed at that name's
+ *     body — the same re-aim a tap on a name already makes;
+ *  3. the light: the body whose own drawn light (`reachOf`, points at rest) covers the point and is strongest there (the
+ *     smallest distance in units of its own reach); an exact tie names nothing.
+ * Beyond every body's light the point names nothing and the step stays about the fingers. Only the stage's authorised
+ * hits are read; nothing is invented.
+ */
+export function pinchTarget(list: Stage, rung: number, camera: NasijCamera, view: NasijView, x: number, y: number, named: string | null, reachOf: (id: string) => number): string | null {
+  const hits = list.layers[rung]?.hits ?? [];
+  const w = unproject(camera, view, x, y);
+  const distance = (h: { x: number; y: number }) => Math.hypot(h.x - w.x, h.y - w.y) * camera.scale;
+  if (hits.some((h) => distance(h) <= h.r)) return soleHit(list, rung, camera, view, x, y);
+  if (named !== null && hits.some((h) => h.id === named)) return named;
+  let best: string | null = null;
+  let strongest = Infinity;
+  for (const h of hits) {
+    const reach = Math.max(h.r, reachOf(h.id));
+    const d = distance(h);
+    if (d > reach) continue;
+    const share = d / reach;
+    if (share < strongest) { strongest = share; best = h.id; } else if (share === strongest && h.id !== best) best = null;
+  }
+  return best;
+}
+
 export const EMPTY_LIST = (world: WorldKind, rungs: number, rtl: boolean): Stage => compileStage({ world, rungs, entities: [], focusId: null, rtl });
 
 export function nearestHit(list: Stage, rung: number, camera: NasijCamera, view: NasijView, x: number, y: number): string | null {
@@ -211,7 +241,17 @@ const FIELD_DEPTHS = ['FAR', 'MID', 'NEAR'] as const;
  * enters nor retires it. The controller's own lifecycle (Public `enter`, Shared `open`) is the host's, exactly as it
  * was with the old renderer.
  */
-export function createFieldOwner(authority: FieldAuthority, rtl: boolean): CosmosWorldOwner {
+export interface FieldOwnerOptions {
+  /**
+   * MAP-RECOVERY-01 (M1, QRE-01 P13 C-5): the CURRENT Personal World centres a pinch's target exactly as the Session-bound
+   * Personal owner does (§18): a pinch IN toward one body (`pinchTarget`) is stepped about the point that brings it to the
+   * usable centre, and the last step in focuses that body rather than the one nearest the fingers. The reach of a body's
+   * light, by mark id. Shared and Public never pass it: their step is unchanged.
+   */
+  readonly centring?: { readonly reachOf: (id: string, rung: number) => number };
+}
+
+export function createFieldOwner(authority: FieldAuthority, rtl: boolean, options: FieldOwnerOptions = {}): CosmosWorldOwner {
   const changes = emitter();
   let glass: ViewportEnvelope | null = null;
   let worldIndex: CosmosPoint[] | null = null;
@@ -270,20 +310,27 @@ export function createFieldOwner(authority: FieldAuthority, rtl: boolean): Cosmo
       if (Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5) return false;
       return authority.pan(tx, ty).outcome === 'APPLIED';
     },
-    step(direction, focal, released) {
+    step(direction, focal, released, aim, named) {
       const s = current();
       const view = viewNow();
       const next = s.rung + (direction === 'IN' ? 1 : -1);
       let point: ScreenPoint | null = null;
       let aboutFingers = false;
       if (focal !== null && released !== null && view !== null && next >= 0 && next < 3) {
+        // MAP-RECOVERY-01: only a centring owner (the CURRENT Personal World) names a pinch's target; it is read once.
+        const centring = options.centring;
+        const target = centring === undefined || direction !== 'IN' || aim == null || s.status !== 'READY' ? null
+          : pinchTarget(s.list, s.rung, released, view, focal.x, focal.y, named ?? null, (id) => centring.reachOf(id, s.rung));
+        const there = target === null ? undefined : s.list.layers[next]?.hits.find((h) => h.id === target);
         if (direction === 'IN' && s.rung === 1) {
           // NEAR is focus: the controller picks the place nearest this point, so hand it the screen point (in the
-          // canonical camera) of the world point the fingers were actually on.
-          const w = unproject(released, view, focal.x, focal.y);
+          // canonical camera) of the world point the fingers were actually on — or, when they were aimed at one body,
+          // of that body itself.
+          const w = there ?? unproject(released, view, focal.x, focal.y);
           point = project(s.camera, view, w.x, w.y);
         } else {
           point = gestureFixedPoint(s.camera, released, view, focal, rungScale(s.rung), rungScale(next));
+          if (there !== undefined && aim != null) point = aimFixedPoint(s.camera, view, there, aim, rungScale(s.rung), rungScale(next)) ?? point;
           aboutFingers = true;
         }
       }

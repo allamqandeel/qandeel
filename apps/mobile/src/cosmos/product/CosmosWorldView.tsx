@@ -196,7 +196,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   const [labelFloor, setLabelFloor] = useState<number | null>(null);
   const onRailLayout = useCallback((event: LayoutChangeEvent) => { railTop.current = event.nativeEvent.layout.y; setLabelFloor(event.nativeEvent.layout.y); }, []);
   useEffect(() => { if (rail === null) railTop.current = null; }, [rail]);
-  const onPinchEnd = useCallback((direction: 'IN' | 'OUT' | null, fx: number, fy: number, released: NasijCamera) => {
+  const onPinchEnd = useCallback((direction: 'IN' | 'OUT' | null, fx: number, fy: number, released: NasijCamera, named: string | null = null) => {
     if (leaveOverview()) return;
     const at = owner.getSnapshot();
     const atRung = zoomAbout(released, viewOf(glassRef.current), fx, fy, at.camera.scale);
@@ -204,7 +204,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     if (direction === null) { settleNow(true); return; }
     // The usable centre goes with a pinch only; the owner decides whether a target is named (Personal: §18).
     const aim = usableCentre(glassRef.current, controlsBottom.current, railTop.current);
-    const result = owner.step(direction, { x: fx, y: fy }, atRung, aim);
+    const result = owner.step(direction, { x: fx, y: fy }, atRung, aim, named);
     settleNow(result.applied ? result.aboutFingers : true);
   }, [leaveOverview, owner, settleNow]);
   const lastTap = useRef(0);

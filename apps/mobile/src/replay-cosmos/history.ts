@@ -37,6 +37,7 @@ export function replayMomentScenes(
   const scenes: (MapScene | null)[] = [];
   const names = new Map<string, string>();
   let unnamed = 0;
+  const reopened: string[] = [];
   for (const depth of PERSONAL_DEPTHS) {
     const analysis = analysisOf(moment.ordinal, depth);
     if (analysis === null || analysis.status === 'LOADING') return { status: 'PENDING' };
@@ -49,10 +50,12 @@ export function replayMomentScenes(
     scenes.push(context.context.scene);
     if (depth === 'WORLD') {
       for (const thread of context.context.disclosure.world.threads) {
+        // MAP-RECOVERY-01 (M5): a topic the conversation came back to, as its lifecycle stood at this TC (the camera plan).
+        if (thread.state === 'ESTABLISHED_REOPENED') reopened.push(thread.id);
         if (thread.name.text === null) unnamed += 1;
         else names.set(thread.id, thread.name.text);
       }
     }
   }
-  return { status: 'READY', stage: replayMomentStage(moment.ordinal, scenes, names, rtl), named: names.size, unnamed };
+  return { status: 'READY', stage: replayMomentStage(moment.ordinal, scenes, names, rtl, reopened), named: names.size, unnamed };
 }

@@ -8,6 +8,10 @@
  * Nothing here writes the T-02 kernel or dispatches a Product action; a focused Thread is reported to the host, which
  * shows the PEEK (name, "Open where it began", "Name this topic"). No Reading, Emerging Focus, Live Focus or lifecycle
  * state is drawn: those are Session-anchored and belong to the Thread's own conversation.
+ *
+ * MAP-RECOVERY-01 (M1, QRE-01 P13 C-5): a pinch toward a topic (its core, its drawn name or its own light) is centred as
+ * the Session-bound Personal map centres it (contract §18), through the field owner's `centring` option; without a target,
+ * or without an aim, the step is the field owner's own, exactly as before.
  */
 import type { CurrentPersonalThread } from '@qandeel/runtime';
 
@@ -18,7 +22,7 @@ import { canonicalWorldAddress, type CanonicalWorldAddress } from '../../../map/
 import { focusField, nearestTo, panField, wholeWorldCamera, zoomField, type PublicFieldCamera } from '../../../public-world/field/public-field-camera';
 import { ORIGIN, createFieldOwner, emitter, memo, type CosmosWorldOwner } from '../owner-core';
 import { toFarX, toFarY } from '../../core/adapters';
-import { compileStage, dyeOfId, type Entity, type Stage } from '../../core/stage';
+import { compileStage, dyeOfId, lightReachOf, type Entity, type Stage } from '../../core/stage';
 
 export interface CurrentPersonalCosmosOwnerOptions {
   readonly world: CurrentPersonalWorldController;
@@ -152,7 +156,7 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus }: C
       const name = entries.find((entry) => entry.id === id)?.thread.name.text ?? null;
       return name === null ? copy.family.THREAD : `${copy.family.THREAD} · ${name}`;
     },
-  }, rtl);
+  }, rtl, { centring: { reachOf: (id, rung) => (id.startsWith(CURRENT_THREAD_MARK_PREFIX) ? lightReachOf('THREAD', rung) : 0) } });
 
   return {
     ...owner,

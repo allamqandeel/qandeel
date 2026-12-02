@@ -12,7 +12,9 @@
  * read that ENDED without an answer from one still on its way (QAN-BL-MOB-05), and the coordinator answers `IN_FLIGHT`
  * to a second asker, so the owner never pre-empts it. The owner asks the ONE cache only for the OTHER four rungs of the
  * same viewpoint (so the layers around the reader's own exist), once per viewpoint, never per store change; a rung the
- * client does not hold is reported unheld and drawn as nothing.
+ * client does not hold is reported unheld and drawn as nothing. MAP-RECOVERY-01 (M2): a rung held and then dropped by a
+ * newer revision is asked once more on that loss, and while a rung's read is on its way it keeps drawing what it last
+ * held (never a later position's), so a live update never blanks the world the person is moving in.
  *
  * G-6: an object the derivation disclosed with NO place (an EMERGING_FOCUS, a Reading without a current appearance) is
  * listed as `unplaced` and never given a place; the host shows it in a register the reader can inspect from, with the
@@ -34,10 +36,10 @@ import { mapProjectionRequest } from '../../../map/projection';
 import type { CameraIntent } from '../../../state';
 import { PERSONAL_DEPTHS, personalDrawList, personalScene } from '../../core/adapters';
 import type { NasijView } from '../../core/camera';
-import { rungScale, type AttentionMark, type SceneInput, type Stage } from '../../core/stage';
+import { lightReachOf, rungScale, type AttentionMark, type SceneInput, type Stage } from '../../core/stage';
 import type { ProvisionalAttentionLayer } from '../../../call/provisional-attention';
 import {
-  EMPTY_LIST, HOME, ORIGIN, aimFixedPoint, cosmosCameraOf, emitter, gestureFixedPoint, memo, nearestHit, soleHit, viewOf,
+  EMPTY_LIST, HOME, ORIGIN, aimFixedPoint, cosmosCameraOf, emitter, gestureFixedPoint, memo, nearestHit, pinchTarget, viewOf,
   type CosmosPoint, type CosmosUnplaced, type CosmosWorldOwner, type CosmosWorldSnapshot,
 } from '../owner-core';
 
@@ -76,6 +78,13 @@ export function attentionMarksOf(layer: ProvisionalAttentionLayer): readonly Att
   }));
 }
 
+/** MAP-RECOVERY-01 (M1): how far a Personal mark's drawn light reaches at a rung — what a pinch toward it may land on. */
+export function reachOf(markId: string, rung: number): number {
+  if (markId.startsWith('THREAD:')) return lightReachOf('THREAD', rung);
+  if (markId.startsWith('READING:')) return lightReachOf('READING', rung);
+  return 0;
+}
+
 function threadNames(context: MapInspectionContext): ReadonlyMap<string, string> {
   const names = new Map<string, string>();
   for (const thread of context.disclosure.world.threads) if (thread.name.text !== null) names.set(thread.id, thread.name.text);
@@ -98,14 +107,26 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
   /**
    * The OTHER four rungs of the viewpoint, asked of the ONE cache once per viewpoint (idempotent per key). The viewpoint's
    * own depth is the composition's read, never asked here (see the header).
+   *
+   * MAP-RECOVERY-01 (M2, QRE-01 P13 C-4b): a rung this viewpoint already HELD and then lost — the cache drops every open-head
+   * disclosure of the Session when a newer revision lands at any depth — is asked once more, on that loss, so a deeper
+   * layer never stays blank until the viewpoint changes. A read that ended without an answer was never held and is not
+   * re-asked here: nothing here retries a failure or polls.
    */
+  const heldOthers = new Set<string>();
   const ensureOthers = () => {
     const request = mapProjectionRequest(store.getState());
-    const viewpoint = request === null ? null : keyOf(request);
-    if (request === null || viewpoint === lastViewpoint) return;
-    lastViewpoint = viewpoint;
+    if (request === null) return;
+    const viewpoint = keyOf(request);
+    const fresh = viewpoint !== lastViewpoint;
+    if (fresh) { lastViewpoint = viewpoint; heldOthers.clear(); }
     for (const depth of PERSONAL_DEPTHS) {
-      if (depth !== request.depth) void projection.ensure({ sessionId: request.sessionId, tc: request.tc, depth });
+      if (depth === request.depth) continue;
+      const at = { sessionId: request.sessionId, tc: request.tc, depth };
+      const key = keyOf(at);
+      const status = bundle.projection.lookup(at.sessionId, at.tc, at.depth).status;
+      if (status === 'FETCHED') heldOthers.add(key);
+      if (fresh || (status === 'NOT_FETCHED' && heldOthers.delete(key))) void projection.ensure(at);
     }
   };
 
@@ -117,21 +138,40 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
       ensureOthers();
       invalidate();
     }),
-    projection.subscribe(invalidate),
+    // M2: every hold is remembered as it lands (`contexts` records each held rung), before a later hold can drop it.
+    projection.subscribe(() => { contexts(); ensureOthers(); invalidate(); }),
     call.subscribeAttention(invalidate),
   ];
   ensureOthers();
 
-  const contexts = (): { request: NonNullable<ReturnType<typeof mapProjectionRequest>> | null; byRung: (MapInspectionContext | null)[] } => {
+  /**
+   * MAP-RECOVERY-01 (M2, QRE-01 P13 C-4b / P14 (iii)): what each rung last drew, for this Session. While the rung's own read
+   * for the viewpoint is still on its way (NOT_FETCHED: a Live Head advance moved the viewpoint, or a newer revision dropped
+   * the open head), the rung keeps drawing the last disclosure it held — never a later position's (no hindsight: only when
+   * that disclosure's TC is at or before the viewpoint's), never across Sessions, and never once the read is refused
+   * (UNAVAILABLE) or answered. It is presentation only: no act is taken from it (`inspect` reads fresh contexts only).
+   */
+  const lastDrawn: ({ sessionId: string; tc: number; entry: unknown; context: MapInspectionContext } | null)[] = PERSONAL_DEPTHS.map(() => null);
+
+  const contexts = (carry = true): { request: NonNullable<ReturnType<typeof mapProjectionRequest>> | null; byRung: (MapInspectionContext | null)[] } => {
     const request = mapProjectionRequest(store.getState());
     if (request === null) return { request: null, byRung: PERSONAL_DEPTHS.map(() => null) };
     return {
       request,
-      byRung: PERSONAL_DEPTHS.map((depth) => {
+      byRung: PERSONAL_DEPTHS.map((depth, rung) => {
         const at = { sessionId: request.sessionId, tc: request.tc, depth };
+        const entry = bundle.projection.lookup(at.sessionId, at.tc, at.depth);
+        if (entry.status === 'NOT_FETCHED') {
+          const last = lastDrawn[rung];
+          return carry && last !== null && last.sessionId === at.sessionId && last.tc <= at.tc ? last.context : null;
+        }
+        const known = lastDrawn[rung];
+        if (known !== null && known.entry === entry) return known.context;
         // The production derivation, per rung: T-04's own context, or nothing at all when it refuses.
-        const resolved = mapInspectionContext(bundle.projection.lookup(at.sessionId, at.tc, at.depth), at);
-        return resolved.ok ? resolved.context : null;
+        const resolved = mapInspectionContext(entry, at);
+        const context = resolved.ok ? resolved.context : null;
+        lastDrawn[rung] = context === null ? null : { sessionId: at.sessionId, tc: at.tc, entry, context };
+        return context;
       }),
     };
   };
@@ -162,11 +202,12 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     const decoded = currentCamera(store);
     if (request === null || !decoded.ok) return loading('LOADING');
     const entry = bundle.projection.lookup(request.sessionId, request.tc, request.depth);
-    // A read not held is LOADING to the stage, which says nothing for it either way: the production chrome (T-08) is
-    // what tells a reader that a read failed, exactly as before.
-    const status: CosmosWorldSnapshot['status'] = entry.status === 'FETCHED' ? 'READY' : entry.status === 'UNAVAILABLE' ? 'UNAVAILABLE' : 'LOADING';
     const { list, held, inputs, unplaced } = compiled([projection.revision(), state.inspection, request.sessionId, request.tc, request.depth, call.getAttention().marks]);
     const rung = PERSONAL_DEPTHS.indexOf(request.depth);
+    // A read not held is LOADING to the stage, which says nothing for it either way: the production chrome (T-08) is
+    // what tells a reader that a read failed, exactly as before. MAP-RECOVERY-01 (M2): a read on its way while the rung
+    // still draws its last disclosure (above) is READY to the stage: the world the person is moving in stays.
+    const status: CosmosWorldSnapshot['status'] = entry.status === 'FETCHED' ? 'READY' : entry.status === 'UNAVAILABLE' ? 'UNAVAILABLE' : inputs[rung] !== null ? 'READY' : 'LOADING';
     const points = (input: SceneInput | null): CosmosPoint[] => (input === null ? [] : input.entities.map((e) => ({ id: e.id, x: e.x, y: e.y })));
     const ref = decodeInspectionRef(state.inspection);
     return {
@@ -187,7 +228,8 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
   const inspect = (markId: string): boolean => {
     const request = inspectionRequestOf(markId);
     if (request === null) return false;
-    const at = contexts();
+    // Only a disclosure of THIS viewpoint is acted on; a rung still drawing its last one (M2) takes no inspection.
+    const at = contexts(false);
     const context = at.request === null ? null : at.byRung[PERSONAL_DEPTHS.indexOf(at.request.depth)];
     if (context === null) return false;
     // The executor the pointer tap and the accessible "inspect" action call. It writes IF_ref and no camera.
@@ -206,7 +248,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
       if (Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5) return false;
       return report(panByTranslation(store, tx, ty));
     },
-    step(direction, focal, released, aim) {
+    step(direction, focal, released, aim, named) {
       const s = current();
       const view = viewNow();
       const next = s.rung + (direction === 'IN' ? 1 : -1);
@@ -216,9 +258,10 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
         // Target centring (PO, 2026-11-16; contract §18): a pinch IN whose fingers rest on ONE disclosed mark takes the
         // same one step about the point that brings that mark, where the next rung draws it, to the usable centre. No
         // mark, two marks, a rung not held, a mark the next rung does not draw, OUT, a double tap or the accessible
-        // route: the step stays about the fingers, exactly as before.
+        // route: the step stays about the fingers, exactly as before. MAP-RECOVERY-01 (QRE-01 P13 C-4a): "rest on a mark"
+        // reads the mark as it is drawn — its core, its drawn name, or its own light — not its 26-pt core alone.
         if (direction === 'IN' && aim != null && s.status === 'READY' && s.held?.[next] === true) {
-          const id = soleHit(s.list, s.rung, released, view, focal.x, focal.y);
+          const id = pinchTarget(s.list, s.rung, released, view, focal.x, focal.y, named ?? null, (mark) => reachOf(mark, s.rung));
           const there = id === null ? undefined : s.list.layers[next]?.hits.find((h) => h.id === id);
           if (there !== undefined) point = aimFixedPoint(s.camera, view, there, aim, rungScale(s.rung), rungScale(next)) ?? point;
         }

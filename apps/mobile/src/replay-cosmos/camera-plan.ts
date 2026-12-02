@@ -19,7 +19,7 @@ import { rungScale } from '../cosmos/core/stage';
 import { markOf, marksOf, type ReplayMomentStage } from './stages';
 import type { ReplayCosmosTimeline } from './timeline';
 
-export const CAMERA_PLAN_VERSION = 'REPLAY-COSMOS-01/camera-plan/v1 (van Wijk–Nuij, rho √2; vocabulary PROPOSED, VG-CP2A)';
+export const CAMERA_PLAN_VERSION = 'REPLAY-COSMOS-01/camera-plan/v1.1 (van Wijk–Nuij, rho √2; vocabulary PROPOSED, VG-CP2A; MAP-RECOVERY-01 M5 rename / return)';
 const RUNGS = 5;
 
 export interface ReplayView { readonly width: number; readonly height: number }
@@ -79,6 +79,10 @@ function vwnPath(view: ReplayView, a: NasijCamera, b: NasijCamera): Path {
 /** Duration proportional to the path length (PROPOSED 1 s per unit S), 1.8 s … 6 s. */
 const durationFor = (S: number): number => Math.round(Math.min(6000, Math.max(1800, 1000 * S)));
 
+/** Each Thread mark's label on the stage's WORLD rung: the name the Replay disclosed for it at that moment. */
+const namesOf = (stage: ReplayMomentStage): Map<string, string> =>
+  new Map((stage.list.layers[0]?.labels ?? []).filter((l) => l.id.startsWith('THREAD:')).map((l) => [l.id, l.text] as const));
+
 const threadPoints = (stage: ReplayMomentStage): { x: number; y: number }[] =>
   marksOf(stage.list).threads.map((id) => markOf(stage.list, 0, id)).filter((p): p is NonNullable<typeof p> => p !== null);
 
@@ -88,6 +92,10 @@ const threadPoints = (stage: ReplayMomentStage): { x: number; y: number }[] =>
  *  - the scope opens framing the topics its opening knowledge holds, at FAR (or the world's origin when it holds none);
  *  - a step that establishes a topic: APPROACH_TOPIC to it at MID; the 3rd, 6th … topic: FRAME_ESTABLISHED_TOPICS;
  *  - a step that binds a Reading to its Thread (the Personal map's one relation): REVEAL_CONNECTION, FOLLOW_CONNECTION;
+ *  - MAP-RECOVERY-01 (M5): a step that establishes no topic but RENAMES one (its name as the Replay disclosed it at that
+ *    TC changed), or the conversation came back to one (its historical state at that TC says it was reopened):
+ *    APPROACH_TOPIC to that topic, unless the camera is already aimed at it. Before, the camera held its last close-up, so a rename (and a return to an earlier
+ *    topic) was never on screen at the position it happened — one title for most of a long Replay (and its video);
  *  - CLOSING_OVERVIEW at FAR once the last step's segments end, if the scope leaves room;
  *  - a segment never starts before its step's disclosure time, nor before the previous segment ends; a segment that
  *    would be cut below 400 ms by the scope's end is not planned (the camera holds instead of jerking).
@@ -108,31 +116,43 @@ export function buildReplayCameraPlan(timeline: ReplayCosmosTimeline, stages: Re
   };
   let before = opening === null ? { threads: [] as readonly string[], readings: [] as readonly string[] } : marksOf(opening.list);
   let last: ReplayMomentStage | null = opening;
+  let namesBefore = opening === null ? new Map<string, string>() : namesOf(opening);
+  let reopenedBefore: readonly string[] = opening === null ? [] : opening.reopened;
+  // The topic the camera's last close-up is aimed at (null: none, or every topic framed).
+  let aimed: string | null = null;
   for (const step of timeline.steps) {
     const stage = stages.get(step.ordinal);
     if (stage === undefined) continue;
     const now = marksOf(stage.list);
     const topics = now.threads.filter((id) => !before.threads.includes(id));
     const readings = now.readings.filter((id) => !before.readings.includes(id));
+    const appearance = readings.length === 0 ? null : stage.list.layers[2]?.hits.find((h) => h.id.split('@')[0] === readings[0]) ?? null;
+    const hostId = appearance === null ? undefined : stage.hosts.get(appearance.id);
+    const host = hostId === undefined ? null : markOf(stage.list, 2, hostId);
     if (topics.length > 0) {
       const count = now.threads.length;
       if (count >= 3 && count % 3 === 0) {
         push('FRAME_ESTABLISHED_TOPICS', step.ordinal, step.atMs, topics, frame(view, threadPoints(stage), 1.6));
+        aimed = null;
       } else {
         const p = markOf(stage.list, 1, topics[0]);
-        if (p !== null) push('APPROACH_TOPIC', step.ordinal, step.atMs, [topics[0]], at(p, 1, 26));
+        if (p !== null) { push('APPROACH_TOPIC', step.ordinal, step.atMs, [topics[0]], at(p, 1, 26)); aimed = topics[0]; }
       }
+    } else {
+      const names = namesOf(stage);
+      const renamed = now.threads.find((id) => namesBefore.has(id) && names.has(id) && names.get(id) !== namesBefore.get(id)) ?? null;
+      const returned = stage.reopened.find((id) => !reopenedBefore.includes(id)) ?? null;
+      const target = renamed ?? returned;
+      // Already aimed at it, or this step's connection is revealed on it anyway: the camera goes there without a detour.
+      const p = target === null || target === aimed || (host !== null && target === hostId) ? null : markOf(stage.list, 1, target);
+      if (target !== null && p !== null) { push('APPROACH_TOPIC', step.ordinal, step.atMs, [target], at(p, 1, 26)); aimed = target; }
     }
-    if (readings.length > 0) {
-      const appearance = stage.list.layers[2]?.hits.find((h) => h.id.split('@')[0] === readings[0]) ?? null;
-      const hostId = appearance === null ? undefined : stage.hosts.get(appearance.id);
-      const host = hostId === undefined ? null : markOf(stage.list, 2, hostId);
-      if (appearance !== null && host !== null) {
-        push('REVEAL_CONNECTION', step.ordinal, step.atMs, [readings[0]], at(host, 2, 10));
-        push('FOLLOW_CONNECTION', step.ordinal, step.atMs, [readings[0]], { cx: (host.x + appearance.x * 2) / 3, cy: (host.y + appearance.y * 2) / 3, scale: rungScale(2) }, 2400);
-      }
+    if (appearance !== null && host !== null) {
+      push('REVEAL_CONNECTION', step.ordinal, step.atMs, [readings[0]], at(host, 2, 10));
+      aimed = hostId ?? null;
+      push('FOLLOW_CONNECTION', step.ordinal, step.atMs, [readings[0]], { cx: (host.x + appearance.x * 2) / 3, cy: (host.y + appearance.y * 2) / 3, scale: rungScale(2) }, 2400);
     }
-    before = now; last = stage;
+    before = now; last = stage; namesBefore = namesOf(stage); reopenedBefore = stage.reopened;
   }
   if (last !== null && timeline.steps.length > 0) {
     const closing = frame(view, threadPoints(last), 1);
