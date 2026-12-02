@@ -25,7 +25,9 @@ import {
   type ConversationalFocusEvaluationInput,
   type CurrentCuInput,
   type FocusCandidate,
+  type FocusEvaluationDiagnostics,
   type FocusEvaluationProvenance,
+  type FocusRepairCode,
   type PreparedConversationalFocusResult,
   type PriorContext,
   type PriorCuContext,
@@ -71,6 +73,16 @@ export interface PreparedSequenceEvaluation {
   readonly preparedFocusCandidates: readonly PreparedFocusCandidate[];
 }
 
+/**
+ * INTEL-RECOVERY-01. PROVIDER - the normal path. PROVIDER_FREE - no provider request at all: every unit is recorded as
+ * uncertain. The call worker uses it after its bounded paid attempts, so a unit is kept (never lost) and the session moves
+ * on (never paralysed) without another paid request.
+ */
+export type FocusEvaluationMode = 'PROVIDER' | 'PROVIDER_FREE';
+
+/** One structural re-ask, never more: a second unusable answer is recorded as uncertainty, not retried. */
+export const MAX_FOCUS_PROPOSALS_PER_CU = 2;
+
 const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 const isOrdinal = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
@@ -82,37 +94,70 @@ export class ConversationalFocusEvaluatorService {
   ) {}
 
   /**
-   * Evaluates ONE committed CU with PRIOR context only and returns the
-   * prepared result, or throws a typed fail-closed rejection. Nothing is
-   * written and no failure is ever reported as an attention value.
+   * Evaluates ONE committed CU with PRIOR context only and returns the prepared result. Nothing is written.
+   *
+   * INTEL-RECOVERY-01: an input that breaks the boundary (§6) is still a typed rejection - that is integrity, not
+   * meaning. A provider that cannot be reached is still a typed rejection (FOCUS_PROVIDER_UNAVAILABLE) - the caller owns
+   * when to try again. But an ANSWER that is unusable is no longer a refusal of the unit: the proposal is normalised; an
+   * answer that is not a proposal at all is asked for once more; after that the unit is recorded as UNCERTAIN, with a
+   * content-free cause. Uncertainty is stated as uncertainty (UNRESOLVED_ATTENTION, FUNCTION_UNRESOLVED), never as a
+   * confident "no focus" and never as an invented one.
    */
-  async evaluateOne(input: ConversationalFocusEvaluationInput): Promise<PreparedConversationalFocusResult> {
+  async evaluateOne(input: ConversationalFocusEvaluationInput, mode: FocusEvaluationMode = 'PROVIDER'): Promise<PreparedConversationalFocusResult> {
     assertEvaluationInput(input);
+    if (mode === 'PROVIDER_FREE') return this.uncertain(input, 'PROVIDER_FREE', 0);
 
-    let proposal: FocusResolutionProposal;
-    try {
-      proposal = await this.provider.propose({
-        schemaVersion: FOCUS_RESOLUTION_SCHEMA_VERSION,
-        currentCu: input.currentCu,
-        priorCus: input.priorContext.priorCus,
-        referenceHandles: input.priorContext.referenceHandles,
-        focusCandidates: input.priorContext.focusCandidates,
-        currentFocusCandidateId: input.priorContext.currentFocusCandidateId,
-      });
-    } catch (error) {
-      // Outage, timeout or malformed structured output: fail closed. A
-      // technical failure is not "no independent focus".
-      if (error instanceof FocusResolutionProviderError) {
-        throw new FocusEvaluationRejectedError(
-          error.code === 'INVALID_STRUCTURED_OUTPUT' ? 'INVALID_PROVIDER_PAYLOAD' : 'FOCUS_PROVIDER_UNAVAILABLE',
-        );
+    let lastCause = 'INVALID_PROVIDER_PAYLOAD';
+    for (let attempt = 1; attempt <= MAX_FOCUS_PROPOSALS_PER_CU; attempt += 1) {
+      let proposal: FocusResolutionProposal;
+      try {
+        proposal = await this.provider.propose({
+          schemaVersion: FOCUS_RESOLUTION_SCHEMA_VERSION,
+          currentCu: input.currentCu,
+          priorCus: input.priorContext.priorCus,
+          referenceHandles: input.priorContext.referenceHandles,
+          focusCandidates: input.priorContext.focusCandidates,
+          currentFocusCandidateId: input.priorContext.currentFocusCandidateId,
+          ...(attempt > 1 ? { reask: true as const } : {}),
+        });
+      } catch (error) {
+        if (!(error instanceof FocusResolutionProviderError)) throw error;
+        // Outage or timeout: not an answer, and not "no independent focus".
+        if (error.code !== 'INVALID_STRUCTURED_OUTPUT') throw new FocusEvaluationRejectedError('FOCUS_PROVIDER_UNAVAILABLE');
+        lastCause = 'INVALID_PROVIDER_PAYLOAD';
+        continue;
       }
-      throw error;
+      const validated = validateFocusResolutionProposal(proposal, input);
+      if (validated.outcome === 'REJECTED') {
+        lastCause = validated.reason;
+        continue;
+      }
+      return this.prepared(input, validated.resolution, { outcome: 'INTERPRETED', repairs: validated.repairs, uncertainCause: null, proposals: attempt });
     }
+    return this.uncertain(input, lastCause, MAX_FOCUS_PROPOSALS_PER_CU);
+  }
 
-    const validated = validateFocusResolutionProposal(proposal, input);
-    if (validated.outcome === 'REJECTED') throw new FocusEvaluationRejectedError(validated.reason, validated.index);
+  private uncertain(input: ConversationalFocusEvaluationInput, cause: string, proposals: number): PreparedConversationalFocusResult {
+    const repairs: FocusRepairCode[] = [];
+    return this.prepared(
+      input,
+      {
+        functions: ['FUNCTION_UNRESOLVED'],
+        sequencePosition: 'UNMARKED',
+        targetCuId: null,
+        references: [],
+        claimAttributions: [],
+        attention: { kind: 'NO_INDEPENDENT_FOCUS', existingFocusCandidateId: null, grounding: null, reason: 'UNRESOLVED_ATTENTION' },
+      },
+      { outcome: 'UNCERTAIN', repairs, uncertainCause: cause, proposals },
+    );
+  }
 
+  private prepared(
+    input: ConversationalFocusEvaluationInput,
+    resolution: Pick<PreparedConversationalFocusResult, 'functions' | 'sequencePosition' | 'targetCuId' | 'references' | 'claimAttributions' | 'attention'>,
+    diagnostics: FocusEvaluationDiagnostics,
+  ): PreparedConversationalFocusResult {
     return {
       sessionId: input.sessionId,
       cuId: input.currentCu.cuId,
@@ -120,8 +165,9 @@ export class ConversationalFocusEvaluatorService {
       // Canonical conversational speaker: copied from the committed CU, never
       // from the proposal (CU-13).
       sourceRole: input.currentCu.sourceRole,
-      ...validated.resolution,
+      ...resolution,
       provenance: this.provenance(),
+      diagnostics,
     };
   }
 
@@ -145,6 +191,7 @@ export class ConversationalFocusEvaluatorService {
     sessionId: string,
     sequence: readonly CurrentCuInput[],
     history: PriorContext,
+    mode: FocusEvaluationMode = 'PROVIDER',
   ): Promise<PreparedSequenceEvaluation> {
     assertCanonicalSequence(sequence);
     assertHistoryPrecedesSequence(history, sequence);
@@ -155,7 +202,7 @@ export class ConversationalFocusEvaluatorService {
     let context: PriorContext = history;
 
     for (const currentCu of sequence) {
-      const result = await this.evaluateOne({ sessionId, currentCu, priorContext: context });
+      const result = await this.evaluateOne({ sessionId, currentCu, priorContext: context }, mode);
       results.push(result);
 
       // New references grounded by THIS CU become selectable candidates for
@@ -183,7 +230,7 @@ export class ConversationalFocusEvaluatorService {
           (reference) => reference.anchor.text === groundingAnchor.text && reference.anchor.occurrence === groundingAnchor.occurrence,
         );
         const groundingHandleId = handleForReferenceIndex.get(groundingIndex);
-        // The validator guarantees a RESOLVED grounding reference exists.
+        // The normaliser guarantees a RESOLVED grounding reference exists (promoting the excerpt when needed).
         if (groundingHandleId === undefined) throw new FocusEvaluationRejectedError('FOCUS_GROUNDING_REQUIRED');
         const candidate: PreparedFocusCandidate = {
           focusCandidateId: `${PREPARED_ID_PREFIX}focus:${currentCu.cuId}`,

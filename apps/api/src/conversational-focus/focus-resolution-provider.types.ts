@@ -40,6 +40,11 @@ export interface FocusResolutionRequest {
   readonly referenceHandles: readonly ReferenceHandleCandidate[];
   readonly focusCandidates: readonly FocusCandidate[];
   readonly currentFocusCandidateId: string | null;
+  /**
+   * INTEL-RECOVERY-01: set on the ONE bounded re-ask after an answer that was not a usable proposal. An adapter tells its
+   * model so; it never changes what the request may contain.
+   */
+  readonly reask?: true;
 }
 
 export interface ReferenceResolutionProposal {
@@ -69,7 +74,10 @@ export interface AttentionProposal {
   readonly reason: AttentionReason;
 }
 
-/** The strict structured proposal (§9). No score, no Thread, no LF, no speaker. */
+/**
+ * The structured proposal (§9). No score, no Thread, no LF, no speaker. INTEL-RECOVERY-01: as returned by a provider it
+ * is UNTRUSTED - `readFocusResolutionProposal` only guarantees an object; the normaliser checks every field.
+ */
 export interface FocusResolutionProposal {
   readonly functions: readonly ConversationalFunction[];
   readonly sequencePosition: SequencePosition;
