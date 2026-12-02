@@ -52,6 +52,19 @@ describe('INTEL-LIVE-01 CP1: the DeepSeek attention evaluator', () => {
     expect(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]!))).toBe(true);
   });
 
+  it('INTEL-RECOVERY-01 P10: the system message is one stable prefix - nothing of the evaluation varies in it', async () => {
+    const create = jest.fn().mockResolvedValue({ choices: [{ message: { content: answer([]) }, finish_reason: 'stop' }] });
+    const evaluator = new DeepSeekAttentionEvaluator({ timeoutMs: 4_000 }, client(create));
+    await evaluator.evaluate(input(), new AbortController().signal);
+    await evaluator.evaluate(input({ threads: [{ id: 't-9', name: 'family' }, { id: 't-1', name: 'work' }], newEvidence: [{ seq: 40, text: 'three' }] }), new AbortController().signal);
+    const system = (call: number) => (create.mock.calls[call][0] as { messages: Array<{ role: string; content: string }> }).messages[0]!;
+    expect(system(0).role).toBe('system');
+    expect(system(1).content).toBe(system(0).content);
+    expect(system(0).content).not.toContain('t-1');
+    // The admissible values travel in the data envelope, and the parser still refuses anything outside them.
+    expect((create.mock.calls[1][0] as { messages: Array<{ content: string }> }).messages[1]!.content).toContain('t-9');
+  });
+
   it('returns DEVELOPMENTS with usage from one call, no retries, under its timeout', async () => {
     const create = jest.fn().mockResolvedValue({
       choices: [{ message: { content: answer([dev()]) }, finish_reason: 'stop' }],

@@ -30,7 +30,11 @@ import {
 // v5 (the one validation of v4, recorded in the execution record): expression only — an evolving subject keeps a short
 // label (v4's accumulated labels broke the 40-character bound: 15 answers REFUSED), an open subject is not SET again with
 // the same meaning, and nothing is assumed about who the speaker is. No judgement of granularity or importance returns.
-export const ATTENTION_PROMPT_VERSION = 'intel-live-01-provisional-attention-v5';
+// v6 (INTEL-RECOVERY-01, QRE-01 P10, 2026-12-02): layout only - the schema no longer carries per-evaluation values (the
+// offered thread ids, the evidence seq range), so the whole system message is one stable prefix the provider's context
+// cache can serve (QRE-01 measured cache hits stuck at ~1,024 tokens). Those values were always in the data envelope and
+// are still enforced by the fail-closed parser. The instructions are unchanged.
+export const ATTENTION_PROMPT_VERSION = 'intel-live-01-provisional-attention-v6';
 export const ATTENTION_MAX_OUTPUT_TOKENS = 1_024;
 export const MAX_DEVELOPMENTS_PER_EVALUATION = 24;
 export const MAX_LABEL_CHARS = 40;
@@ -77,9 +81,12 @@ export const ATTENTION_INSTRUCTIONS = [
   'Never infer what was not said, including anything about who the speaker is. Never invent a thread id.',
 ].join(' ');
 
-function attentionSchema(input: AttentionEvaluationInput): object {
-  const seqs = input.newEvidence.map((e) => e.seq);
-  return {
+/**
+ * The answer's schema: STATIC (INTEL-RECOVERY-01 P10). It is sent inside the system message, so anything varying here
+ * would end the cacheable prefix. Which thread ids and which seqs are admissible is in the data envelope (threads,
+ * newEvidence) and is enforced by parseAttentionAnswer.
+ */
+export const ATTENTION_SCHEMA: object = Object.freeze({
     type: 'object', additionalProperties: false, required: ['developments', 'contextCarry'],
     properties: {
       developments: {
@@ -93,15 +100,14 @@ function attentionSchema(input: AttentionEvaluationInput): object {
             label: { type: 'string', minLength: 1, maxLength: MAX_LABEL_CHARS },
             kind: { enum: [...ATTENTION_KINDS] },
             confidence: { enum: [...ATTENTION_CONFIDENCES] },
-            threadRef: { anyOf: [{ type: 'null' }, { enum: input.threads.map((t) => t.id) }] },
-            dependsOnSeq: { type: 'integer', minimum: Math.min(...seqs), maximum: Math.max(...seqs) },
+            threadRef: { anyOf: [{ type: 'null' }, { type: 'string' }] },
+            dependsOnSeq: { type: 'integer' },
           },
         },
       },
       contextCarry: { anyOf: [{ type: 'null' }, { type: 'string', maxLength: 1_200 }] },
     },
-  };
-}
+});
 
 /**
  * The data envelope, in the prefix-stable order (A1 §2.3): what grows append-only and what changes rarely come first, so
@@ -141,7 +147,7 @@ export class DeepSeekAttentionEvaluator implements AttentionEvaluator {
     try {
       if (input.newEvidence.length === 0) return { kind: 'REFUSED', usage: null, providerMs: 0 };
       const response = await this.client.chat.completions.create(
-        deepSeekJsonRequest({ instructions: ATTENTION_INSTRUCTIONS, schema: attentionSchema(input), data: attentionData(input), maxTokens: ATTENTION_MAX_OUTPUT_TOKENS }),
+        deepSeekJsonRequest({ instructions: ATTENTION_INSTRUCTIONS, schema: ATTENTION_SCHEMA, data: attentionData(input), maxTokens: ATTENTION_MAX_OUTPUT_TOKENS }),
         { timeout: this.config.timeoutMs, maxRetries: 0, signal: controller.signal },
       ) as UsageCompletion;
       usage = usageOf(response);

@@ -13,7 +13,7 @@ import { SafetyResponseGateService } from './safety-response-gate.service';
 import type { SafetyResponseGate, SafetyResponseGateResult } from './safety-response-gate.types';
 import type { SupabaseDataApiService } from './supabase-data-api.service';
 import {
-  boundRetrieved, CALL_CONTEXT_POLICY, deferredLiveCallRouter, estimateCallTokens, foldCallExchanges, LiveCallReplyService, retrievalAsk, selectCallWindow,
+  boundRetrieved, CALL_CONTEXT_POLICY, EARLIER_UNANSWERED_LABEL, NOW_LABEL, deferredLiveCallRouter, estimateCallTokens, foldCallExchanges, LiveCallReplyService, retrievalAsk, selectCallWindow,
 } from './live-call-reply.service';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -49,6 +49,32 @@ describe('S8B-05 CP2 the call context window (C2 + D-05-08) and the empty-reply 
       { role: 'USER', content: 'أ' }, { role: 'ASSISTANT', content: 'ب' }, { role: 'USER', content: 'ج\nد\nهـ' },
     ]);
     expect(folded.currentUserContent).toBe('ج\nد\nهـ');
+  });
+
+  it('INTEL-RECOVERY-01 (O-2): words left unanswered before this call stay labelled earlier context, never the current intent', () => {
+    const folded = foldCallExchanges([
+      { user: 'قبل المكالمة', reply: 'تمام', earlier: true },
+      { user: 'سؤال قديم ما اتردش عليه', reply: '', earlier: true },
+      { user: 'جوه المكالمة', reply: '' },
+    ], 'دلوقتي');
+    expect(folded.messages).toEqual([
+      { role: 'USER', content: 'قبل المكالمة' }, { role: 'ASSISTANT', content: 'تمام' },
+      { role: 'USER', content: [EARLIER_UNANSWERED_LABEL, 'سؤال قديم ما اتردش عليه', NOW_LABEL, 'جوه المكالمة', 'دلوقتي'].join('\n') },
+    ]);
+    // Every word still reaches the model (and so the Safety gate); same-call folding is unchanged.
+    expect(folded.currentUserContent).toContain('سؤال قديم ما اتردش عليه');
+    expect(foldCallExchanges([{ user: 'ج', reply: '' }], 'د').currentUserContent).toBe('ج\nد');
+    // Two earlier unanswered words before an answered earlier exchange stay in that earlier exchange, as before.
+    expect(foldCallExchanges([{ user: 'أ', reply: '', earlier: true }, { user: 'ب', reply: 'ر', earlier: true }], 'ن').messages[0])
+      .toEqual({ role: 'USER', content: 'أ\nب' });
+  });
+
+  it('INTEL-RECOVERY-01 (O-2): the window marks pre-call exchanges as earlier', () => {
+    const window = selectCallWindow([
+      { exchange_kind: 'PRE_CALL', call_turn_index: null, user_content: 'قبل', reply_content: null },
+      { exchange_kind: 'CALL', call_turn_index: 1, user_content: 'أثناء', reply_content: 'رد' },
+    ]);
+    expect(window.exchanges).toEqual([{ user: 'قبل', reply: '', earlier: true }, { user: 'أثناء', reply: 'رد' }]);
   });
 
   it('in-call retrieval asks for two terms, or one with a recall cue; keeps at most two exchanges and 1.5 KB, in call order', () => {
