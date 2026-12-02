@@ -263,3 +263,15 @@ describe('transport failure classification (fixture 23)', () => {
     expect(await code(new DeepSeekFocusResolutionProvider(CONFIG, clientThrowing(new Error('boom')).client).propose(REQUEST))).toBe('PROVIDER_ERROR');
   });
 });
+
+describe('INTEL-RECOVERY-01 completion round (C3): an earlier unresolved unit can be understood later, from the current one', () => {
+  it('the prompt (v3) lets the model reconsider a FUNCTION_UNRESOLVED prior unit from currentCu, never rewriting it', async () => {
+    const { create, client } = clientReturning(GOOD_OUTPUT);
+    await new DeepSeekFocusResolutionProvider(CONFIG, client).propose(REQUEST);
+    const system = (create.mock.calls[0][0] as { messages: Array<{ content: string }> }).messages[0].content;
+    expect(FOCUS_RESOLUTION_PROMPT_VERSION).toBe('focus-resolution-anchored-v3');
+    expect(system).toMatch(/kept without being understood at the time/u);
+    expect(system).toMatch(/always anchored on the words of currentCu/u);
+    expect(system).toMatch(/Never rewrite or re-interpret the earlier unit itself/u);
+  });
+});

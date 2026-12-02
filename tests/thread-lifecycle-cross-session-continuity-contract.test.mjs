@@ -140,7 +140,7 @@ test('migration 0070 is the FINAL Thread-layer migration, 0071 (T-03D) orders di
   const delivered = [migration, productionCode, read('database/verify-migration-0070.mjs'), read('docs/thread-lifecycle-cross-session-continuity-v1.md')].join('\n');
   assert.doesNotMatch(delivered, /T-03B3[a-z]\b|T-03B3-[0-9]|B3a\b|B3b\b|split task|sub-task|subtask/iu, 'T-03B3 is one task');
   // The frozen T-03B2a / T-03B2b2 / T-03B2b3 / T-03B1b2 semantic authorities are untouched.
-  assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-evaluator.service.ts`)), '0ff65829dc0dd81f909132c13941dc7700f74bdd' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); nothing else changed */);
+  assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-evaluator.service.ts`)), 'bb24af116e80bbb4fabc9103c1d4ca89d621867b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations (was 0ff65829) */);
   assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-validator.ts`)), '9b515e4eb15491e6899a87a887683ebf1a33a92a');
   assert.equal(gitBlobId(read(`${THREAD_DIR}/conversation-thread-establishment.service.ts`)), '105f5097dc10bcb8e717b2ac1db6aed6618c4015');
   assert.equal(gitBlobId(read(`${THREAD_DIR}/conversational-origin-mapper.ts`)), 'f5fca4432796c0dde4c59849881cdf80f1a70773');
@@ -297,7 +297,12 @@ test('B3-02: continuity is semantic identity resolution - no embedding / similar
   // proposal is held the same way. Only a proven-distinct focus still reaches the frozen B2a evaluator.
   assert.match(service, /const continuity = await this\.held\(\(\) => this\.resolveContinuity\(cu, bundle, focusId\)\);[\s\S]*?if \(continuity === null\) \{\s*threadResult = this\.noEstablishment\(cu, focusId\);\s*outcome = 'NO_THREAD_ACTION';/u,
     'a held continuity resolution takes no Thread action');
-  assert.match(service, /\} else if \(continuity\.decision === 'DISTINCT_NEW'\) \{\s*threadResult = \(await this\.held\(\(\) => this\.establishment\(cu, bundle\)\)\) \?\? this\.noEstablishment\(cu, focusId\);/u, 'only a proven-distinct focus reaches the frozen B2a evaluator');
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the proven-distinct focus reaches
+  // the SAME frozen evaluator through its understood entry, which also passes the person's known topics (opaque refs) and
+  // returns the topic's name and relations beside the unchanged prepared result. Still the one judgement, still held.
+  assert.match(service, /\} else if \(continuity\.decision === 'DISTINCT_NEW'\) \{\s*const understood = await this\.held\(\(\) => this\.understoodEstablishment\(cu, bundle\)\);\s*threadResult = understood\?\.result \?\? this\.noEstablishment\(cu, focusId\);/u, 'only a proven-distinct focus reaches the frozen B2a evaluator');
+  assert.match(service, /private async understoodEstablishment\([\s\S]*?new ThreadEstablishmentEvaluatorService\(this\.thread\.provider, this\.thread\.providerName, this\.thread\.providerModel\);\s*const \{ result, understanding \} = await evaluator\.evaluateOneUnderstood\(\{\s*sessionId: this\.sessionId, currentCu: cu, currentFocusSemantics: bundle, priorContext: this\.establishmentContext\(\), knownTopics,/u,
+    'the understood entry is the frozen evaluator with the same prior context, plus the known topics');
 });
 
 test('B3-03: exhaustive deterministic dossier paging in fixed chunks against one exact identity version', () => {

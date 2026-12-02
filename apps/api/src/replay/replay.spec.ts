@@ -547,7 +547,8 @@ describe('S7-01 - ReplayService', () => {
     });
 
     it('REPLAY-DIST-01 M-3: each topic carries its name as it stood at TC, exactly as the database resolved it, and still no origin', async () => {
-      for (const name of [STOOD_NAME, { text: 'the garden', source: 'GROUNDING_WORDING' }, { text: null, source: 'NONE' }, { text: 'ا'.repeat(80), source: 'GROUNDING_WORDING' }]) {
+      // INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name, as the database resolved it at TC, crosses like the others.
+      for (const name of [STOOD_NAME, { text: 'فكرة فتح الكافيه', source: 'QANDEEL_NAME' }, { text: 'the garden', source: 'GROUNDING_WORDING' }, { text: null, source: 'NONE' }, { text: 'ا'.repeat(80), source: 'GROUNDING_WORDING' }]) {
         repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: namesOf(name) }]);
         const answer = await service.momentAnalysis('token', REPLAY, VERSION, '2', undefined);
         if (answer.outcome !== 'AVAILABLE') throw new Error('expected an analysis');
@@ -567,6 +568,7 @@ describe('S7-01 - ReplayService', () => {
       ['an unknown source', namesOf({ text: 'x', source: 'AI_TITLE' })],
       ['NONE with text', namesOf({ text: 'x', source: 'NONE' })],
       ['an alias with no text', namesOf({ text: null, source: 'USER_ALIAS' })],
+      ['a QANDEEL name with no text', namesOf({ text: null, source: 'QANDEEL_NAME' })],
       ['a blank wording', namesOf({ text: '   ', source: 'GROUNDING_WORDING' })],
       ['a name beyond the stored bound', namesOf({ text: 'ا'.repeat(81), source: 'USER_ALIAS' })],
       ['a non-uuid topic', [{ threadId: 'thread-1', name: STOOD_NAME }]],

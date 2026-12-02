@@ -46,7 +46,7 @@ import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { CALL_CONTEXT_POLICY } from '../conversation/live-call-reply.service';
 import { establishmentIntegrityReason, type ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
 import { CallHalfOrderError, ConversationSemanticUnavailableError } from '../live-focus/conversation-semantic-runtime.types';
-import { PROVIDER_FREE_AFTER, semanticFailureClass, type SemanticAnalysisMode, type SemanticFailureClass } from '../live-focus/semantic-failure-class';
+import { PAID_SEMANTIC_ATTEMPTS, PROVIDER_FREE_AFTER, semanticFailureClass, type SemanticAnalysisMode, type SemanticFailureClass } from '../live-focus/semantic-failure-class';
 import type { LiveCallAnalysisKick, LiveCallAnalysisListener } from '../voice/call-turn/live-call-analysis.signal';
 import type { BackgroundPermitGate } from './background-permits';
 import type { CallAnalysisClaim, CallAnalysisHalf, CallAnalysisSettleOutcome, CallAnalysisStore } from './call-analysis.repository';
@@ -61,7 +61,7 @@ export function callAnalysisStart(environment: NodeJS.ProcessEnv = process.env):
 
 export const CALL_ANALYSIS_POLICY = Object.freeze({
   /** INTEL-RECOVERY-01: the attempts asked of a provider before a paid or internal failure is completed provider-free (L5). */
-  paidAttempts: 3,
+  paidAttempts: PAID_SEMANTIC_ATTEMPTS,
   /** The scan that finds work no kick announced (a crashed worker's lapsed lease, a due retry, a call ended elsewhere). */
   scanIntervalMs: 2_000,
   scanLimit: 50,
@@ -293,37 +293,51 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
     sessionId: string,
     claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>,
   ): Promise<{ readonly outcome: Exclude<CallAnalysisSettleOutcome, 'COMPLETE'>; readonly code: string | null } | null> {
+    let mode: SemanticAnalysisMode = 'PROVIDER';
     try {
-      const mode = await this.modeFor(claim);
-      const ids = claim.half === 'EXCHANGE' && claim.assistantTurnId ? [claim.turnId, claim.assistantTurnId] : [claim.turnId];
-      const turns = await this.deps.store.readTurns(claim.userId, sessionId, ids);
-      const byId = (id: string | null): ConversationTurn | undefined => turns.find((turn) => turn.id === id);
-      const turn = byId(claim.turnId);
-      if (!turn) return { outcome: 'INTEGRITY_FAILURE', code: 'CALL_ANALYSIS_TURN_MISSING' };
-      if (claim.half === 'EXCHANGE') {
-        const reply = byId(claim.assistantTurnId);
-        if (!reply) return { outcome: 'INTEGRITY_FAILURE', code: 'CALL_ANALYSIS_TURN_MISSING' };
-        // The full path returns its delivery without a replay flag, so an EXCHANGE item is observed as COMMITTED even when
-        // it was replayed from storage (the CP3 proof measures that replay by its provider calls: zero).
-        const delivery = await this.deps.semantic.establishExchange(claim.userId, turn, reply,
-          { backgroundPermitHeld: true, mode, analysisPath: 'CALL_EXCHANGE', attempt: claim.attemptCount });
-        this.established(sessionId, claim, 'COMMITTED', delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), delivery.liveFocusTransitions.length);
-        return null;
-      }
-      const result = await this.deps.semantic.establishCallHalf(claim.userId, { callId: claim.callId, callTurnIndex: claim.callTurnIndex, half: claim.half }, turn,
-        { mode, attempt: claim.attemptCount });
-      this.established(sessionId, claim, result.outcome, result.delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), result.delivery.liveFocusTransitions.length);
-      return null;
+      mode = await this.modeFor(claim);
+      return await this.establishItem(sessionId, claim, mode);
     } catch (error) {
-      // The analysis order refused it (an earlier item is open, or its exchange was abandoned): released uncounted.
-      if (error instanceof CallHalfOrderError) return { outcome: 'RELEASE', code: null };
-      const integrity = establishmentIntegrityReason(error);
-      if (integrity !== null) return { outcome: 'INTEGRITY_FAILURE', code: code(integrity) };
-      // A provider outage or rejection, a 429, a stale context twice, a transport failure: a counted retry (L5), settled
-      // with its truthful class (INTEL-RECOVERY-01).
-      if (error instanceof ConversationSemanticUnavailableError) return { outcome: 'PROVIDER_FAILURE', code: code(semanticFailureClass(error)) };
-      return { outcome: 'PROVIDER_FAILURE', code: 'TRANSPORT' };
+      // INTEL-RECOVERY-01 (C3): the LAST paid attempt failed for a reason more attempts would pay for without helping
+      // (`PROVIDER_FREE_AFTER`): the item is completed provider-free now, in this same claim, instead of first parking for
+      // the retry delay while every later item of the session waits behind it. The bound stays the paid attempts.
+      if (mode === 'PROVIDER' && claim.attemptCount >= CALL_ANALYSIS_POLICY.paidAttempts
+        && error instanceof ConversationSemanticUnavailableError && PROVIDER_FREE_AFTER.has(semanticFailureClass(error))) {
+        try {
+          return await this.establishItem(sessionId, claim, 'PROVIDER_FREE');
+        } catch (again) {
+          return failureOf(again);
+        }
+      }
+      return failureOf(error);
     }
+  }
+
+  /** Establishes the claimed item in the given mode; null when it is established (now or already). Throws on failure. */
+  private async establishItem(
+    sessionId: string,
+    claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>,
+    mode: SemanticAnalysisMode,
+  ): Promise<{ readonly outcome: Exclude<CallAnalysisSettleOutcome, 'COMPLETE'>; readonly code: string | null } | null> {
+    const ids = claim.half === 'EXCHANGE' && claim.assistantTurnId ? [claim.turnId, claim.assistantTurnId] : [claim.turnId];
+    const turns = await this.deps.store.readTurns(claim.userId, sessionId, ids);
+    const byId = (id: string | null): ConversationTurn | undefined => turns.find((turn) => turn.id === id);
+    const turn = byId(claim.turnId);
+    if (!turn) return { outcome: 'INTEGRITY_FAILURE', code: 'CALL_ANALYSIS_TURN_MISSING' };
+    if (claim.half === 'EXCHANGE') {
+      const reply = byId(claim.assistantTurnId);
+      if (!reply) return { outcome: 'INTEGRITY_FAILURE', code: 'CALL_ANALYSIS_TURN_MISSING' };
+      // The full path returns its delivery without a replay flag, so an EXCHANGE item is observed as COMMITTED even when
+      // it was replayed from storage (the CP3 proof measures that replay by its provider calls: zero).
+      const delivery = await this.deps.semantic.establishExchange(claim.userId, turn, reply,
+        { backgroundPermitHeld: true, mode, analysisPath: 'CALL_EXCHANGE', attempt: claim.attemptCount });
+      this.established(sessionId, claim, 'COMMITTED', delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), delivery.liveFocusTransitions.length);
+      return null;
+    }
+    const result = await this.deps.semantic.establishCallHalf(claim.userId, { callId: claim.callId, callTurnIndex: claim.callTurnIndex, half: claim.half }, turn,
+      { mode, attempt: claim.attemptCount });
+    this.established(sessionId, claim, result.outcome, result.delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), result.delivery.liveFocusTransitions.length);
+    return null;
   }
 
   /**
@@ -388,4 +402,16 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
     this.inFlight.add(work);
     void work.finally(() => this.inFlight.delete(work));
   }
+}
+
+/** How a failed establishment is settled: the analysis order's refusal uncounted, integrity terminal, the rest a counted retry. */
+function failureOf(error: unknown): { readonly outcome: Exclude<CallAnalysisSettleOutcome, 'COMPLETE'>; readonly code: string | null } {
+  // The analysis order refused it (an earlier item is open, or its exchange was abandoned): released uncounted.
+  if (error instanceof CallHalfOrderError) return { outcome: 'RELEASE', code: null };
+  const integrity = establishmentIntegrityReason(error);
+  if (integrity !== null) return { outcome: 'INTEGRITY_FAILURE', code: code(integrity) };
+  // A provider outage or rejection, a 429, a stale context twice, a transport failure: a counted retry (L5), settled
+  // with its truthful class (INTEL-RECOVERY-01).
+  if (error instanceof ConversationSemanticUnavailableError) return { outcome: 'PROVIDER_FAILURE', code: code(semanticFailureClass(error)) };
+  return { outcome: 'PROVIDER_FAILURE', code: 'TRANSPORT' };
 }

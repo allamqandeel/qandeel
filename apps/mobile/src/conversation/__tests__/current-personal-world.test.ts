@@ -69,11 +69,20 @@ describe('CurrentPersonalWorldApiClient', () => {
     ['a name source outside the law', good({ name: { text: 'x', source: 'LLM_LABEL' } })],
     ['text without a source', good({ name: { text: 'x', source: 'NONE' } })],
     ['a source without text', good({ name: { text: null, source: 'USER_ALIAS' } })],
+    ['a QANDEEL name without text', good({ name: { text: null, source: 'QANDEEL_NAME' } })],
     ['an empty name text', good({ name: { text: '', source: 'USER_ALIAS' } })],
     ['an origin at Session Position 0', good({ origin: { sessionId: SESSION, sp: 0 } })],
     ['an origin without a Session', good({ origin: { sessionId: '', sp: 1 } })],
   ])('refuses a malformed Thread row (%s): the whole world is refused, not a hole left in it', async (_label, row) => {
     expect(await read(200, world([good({ id: 'thread-0' }), row]))).toEqual({ kind: 'UNAVAILABLE', detail: 'a current-world row is malformed' });
+  });
+
+  // INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name for a topic joins the closed set and is handed over as served.
+  it('accepts a topic QANDEEL named, exactly as served', async () => {
+    const named = good({ id: 'thread-q', name: { text: 'فكرة فتح الكافيه', source: 'QANDEEL_NAME' } });
+    const answer = await read(200, world([named]));
+    expect(answer).toMatchObject({ kind: 'READ' });
+    expect(JSON.stringify(answer)).toContain('QANDEEL_NAME');
   });
 
   it('refuses a duplicated Thread id', async () => {

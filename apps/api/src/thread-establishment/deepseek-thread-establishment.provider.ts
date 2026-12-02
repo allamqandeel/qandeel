@@ -8,8 +8,11 @@
 //
 // The parser is the shape enforcement, not the instructions: it accepts the
 // exact key set, so there is no key for an offset, a score, a confidence, a
-// rationale, a Thread id, a Home or spatial value, an LF, or a semantic
-// relation, and the model cannot author one even if it tried. Evidence
+// rationale, a Thread id, a Home or spatial value, or an LF, and the model
+// cannot author one even if it tried. INTEL-RECOVERY-01 (C1 / C2): two optional
+// keys carry what the same judgement understood about a NEW topic - its name and
+// its relations to the person's known topics, by opaque ref - and are normalised
+// downstream, never a reason to refuse the decision. Evidence
 // membership, path structure, attribution restraint and the same-focus rule are
 // enforced by the deterministic validator; the parser enforces SHAPE only.
 
@@ -24,6 +27,7 @@ import {
   type ThreadEstablishmentRequest,
 } from './thread-establishment-provider.types';
 import { THREAD_ESTABLISHMENT_DECISIONS, THREAD_ESTABLISHMENT_PATHS } from './thread-establishment.types';
+import { MAX_TOPIC_NAME_CHARS, TOPIC_RELATIONS } from './thread-understanding';
 import {
   deepSeekJsonContent,
   deepSeekJsonRequest,
@@ -51,6 +55,7 @@ export class DeepSeekThreadEstablishmentProvider implements ThreadEstablishmentP
           schema: threadEstablishmentSchema(request),
           data: `<thread_establishment_source>${escapeDeepSeekData({
             schemaVersion: request.schemaVersion,
+            knownTopics: request.knownTopics ?? [],
             currentCu: request.currentCu,
             currentFocusSemantics: request.currentFocusSemantics,
             priorCus: request.priorCus,
@@ -84,6 +89,10 @@ const INSTRUCTIONS = [
   'QANDEEL\'s own questions or analysis may strengthen but never establish alone: TE-02 and TE-03 need at least one USER unit among the evidence. A user who merely acknowledges, or does not engage with repeated QANDEEL questions, establishes nothing.',
   'Refinement of the same focus (a better description, a disambiguation) is the same focus, never a second establishment. A genuinely reframed, independently addressable subject (a relationship, a situation) is a candidate only when B1 already gave it its own emerging_focus_id; you never rename, merge or split identities.',
   'Arabic/English code-switching is ordinary and changes nothing by itself.',
+  'A passing detail, aspect or example of a known topic is not by itself a new topic: a sub-topic becomes its own Thread only when the conversation gives it independent attention by one of the paths above.',
+  'Only when you answer ESTABLISH_THREAD, also say what you understood about the topic; with NO_ESTABLISHMENT, topicName is null and relatedTopics is [].',
+  'topicName: a short natural title that says what the subject IS, as understood from the whole committed conversation, in the language and dialect the person uses (Egyptian Arabic stays Egyptian Arabic; code-switching is fine). Name the subject, not the words: never a cut of the person\'s sentence, never a generic word such as «موضوع», «حاجة» or "topic", never a vocative, greeting or filler, never a claim the conversation does not support. Prefer the specific subject over a broad category. When the conversation does not yet make clear what the subject is, answer null: the person\'s own words name it until then.',
+  'relatedTopics: knownTopics are the person\'s other topics, each an opaque topicRef with the person\'s own words that identify it. List a known topic only when its relation to the new topic is real and evident from the conversation: PART_OF when the new topic is a part, aspect or sub-topic of that known topic; CONTAINS when that known topic is a part of the new one; RELATED when they are meaningfully connected and neither contains the other. Most new topics relate to none: an empty list is the normal answer. Never relate topics because their words are similar, never use a relation to merge or re-identify topics, and only use a topicRef from knownTopics.',
 ].join(' ');
 
 const ANCHOR_SCHEMA = (request: ThreadEstablishmentRequest): object => ({
@@ -107,17 +116,30 @@ function maxEvidenceFor(request: ThreadEstablishmentRequest): number {
   return request.priorCus.length + 1;
 }
 
-/** The `thread_establishment_evidence_path_v1` schema, unchanged; `parseThreadEstablishmentOutput` enforces its shape. */
+/**
+ * The `thread_establishment_evidence_path_v1` schema; `parseThreadEstablishmentOutput` enforces its shape. INTEL-RECOVERY-01
+ * (C1 / C2) adds the understanding of the topic - `topicName` and `relatedTopics` - normalised later, never refused.
+ */
 function threadEstablishmentSchema(request: ThreadEstablishmentRequest): object {
   return {
     type: 'object',
     additionalProperties: false,
-    required: ['decision', 'path', 'evidenceCuIds', 'explicitSelectionAnchor'],
+    required: ['decision', 'path', 'evidenceCuIds', 'explicitSelectionAnchor', 'topicName', 'relatedTopics'],
     properties: {
       decision: { type: 'string', enum: [...THREAD_ESTABLISHMENT_DECISIONS] },
       path: { anyOf: [{ type: 'string', enum: [...THREAD_ESTABLISHMENT_PATHS] }, { type: 'null' }] },
       evidenceCuIds: { type: 'array', maxItems: maxEvidenceFor(request), items: { type: 'string' } },
       explicitSelectionAnchor: { anyOf: [ANCHOR_SCHEMA(request), { type: 'null' }] },
+      topicName: { anyOf: [{ type: 'string', minLength: 1, maxLength: MAX_TOPIC_NAME_CHARS }, { type: 'null' }] },
+      relatedTopics: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['topicRef', 'relation'],
+          properties: { topicRef: { type: 'string' }, relation: { type: 'string', enum: [...TOPIC_RELATIONS] } },
+        },
+      },
     },
   };
 }
@@ -142,6 +164,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const hasExactKeys = (value: Record<string, unknown>, keys: readonly string[]): boolean =>
   Object.keys(value).length === keys.length && keys.every((key) => key in value);
+/** INTEL-RECOVERY-01: every required key, and nothing outside required plus the optional understanding keys. */
+const DECISION_KEYS = ['decision', 'path', 'evidenceCuIds', 'explicitSelectionAnchor'] as const;
+const UNDERSTANDING_KEYS = ['topicName', 'relatedTopics'] as const;
+const hasDecisionKeys = (value: Record<string, unknown>): boolean =>
+  DECISION_KEYS.every((key) => key in value)
+  && Object.keys(value).every((key) => (DECISION_KEYS as readonly string[]).includes(key) || (UNDERSTANDING_KEYS as readonly string[]).includes(key));
 const isMember = <T extends string>(vocabulary: readonly T[], value: unknown): value is T =>
   typeof value === 'string' && (vocabulary as readonly string[]).includes(value);
 
@@ -169,7 +197,7 @@ export function parseThreadEstablishmentOutput(value: unknown, request: ThreadEs
   try {
     if (typeof value !== 'string' || value.length === 0 || value.length > 100_000) throw new Error();
     const parsed: unknown = JSON.parse(value);
-    if (!isRecord(parsed) || !hasExactKeys(parsed, ['decision', 'path', 'evidenceCuIds', 'explicitSelectionAnchor'])) throw new Error();
+    if (!isRecord(parsed) || !hasDecisionKeys(parsed)) throw new Error();
     if (!isMember(THREAD_ESTABLISHMENT_DECISIONS, parsed.decision)) throw new Error();
     if (parsed.path !== null && !isMember(THREAD_ESTABLISHMENT_PATHS, parsed.path)) throw new Error();
     if (!Array.isArray(parsed.evidenceCuIds) || parsed.evidenceCuIds.length > maxEvidenceFor(request)) throw new Error();
@@ -178,7 +206,8 @@ export function parseThreadEstablishmentOutput(value: unknown, request: ThreadEs
       return id;
     });
     const explicitSelectionAnchor = parsed.explicitSelectionAnchor === null ? null : parseAnchor(parsed.explicitSelectionAnchor, maxOccurrenceFor(request));
-    return { decision: parsed.decision, path: parsed.path, evidenceCuIds, explicitSelectionAnchor };
+    // The understanding is passed through as stated; the evaluator normalises it (a bad name or relation is dropped).
+    return { decision: parsed.decision, path: parsed.path, evidenceCuIds, explicitSelectionAnchor, topicName: parsed.topicName ?? null, relatedTopics: parsed.relatedTopics ?? [] };
   } catch {
     throw new ThreadEstablishmentProviderError('INVALID_STRUCTURED_OUTPUT');
   }

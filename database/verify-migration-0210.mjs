@@ -9,6 +9,15 @@
 //       turn of another person, an uncompleted or unpaired exchange is refused
 //   T2  diagnostics are codes, never words: the writer proves the turn is the caller's (the failure-class read too); a word, a sentence, a lower-case
 //       code, too many codes, a FAILED row without its class or a class on an ESTABLISHED row are refused
+//   The completion round (2026-12-02):
+//   T0d the four name readers are their origin statements plus the declared edits (re-derived here), deployed verbatim
+//   T0e QANDEEL's understanding ledgers: RLS, no grant, no policy, append-only, removed with their Threads
+//   T4  the understanding writer: the caller's own Threads only, normalised, idempotent (the first record wins), an
+//       unusable name or relation refused whole
+//   T5  the name of a topic: the person's alias, then QANDEEL's name, then the grounding wording - in COSMOS, in the
+//       evaluator's Threads and in Replay (never before the Thread is established; a rename still wins)
+//   T6  the unanalysed written exchanges of a session, oldest first, after its latest analysed turn only
+//   T7  the failure history of a turn: paid / internal failures counted, an unreachable provider never
 //   The focus-continuity behaviour (an identity-free return to an earlier focus stored, contradictory grounding refused)
 //   is proved by verify-migration-0066 against the deployed body (its RE-ANCHORED E. assertions).
 import assert from 'node:assert/strict';
@@ -29,6 +38,11 @@ const DEFER = 'public.server_defer_text_exchange_to_analysis_order_v1(uuid,uuid,
 const RECORD = 'public.server_record_semantic_analysis_diagnostics_v1(uuid,uuid,uuid,text,text,text,text[],integer)';
 const READ_CLASS = 'public.server_read_semantic_failure_class_v1(uuid,uuid)';
 const READ_COMMAND = 'public.server_read_turn_is_memory_command_v1(uuid,uuid)';
+const UNDERSTAND = 'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text)';
+const UNANALYSED = 'public.server_read_unanalysed_written_exchanges_v1(uuid,uuid,uuid)';
+const HISTORY = 'public.server_read_semantic_failure_history_v1(uuid,uuid)';
+const NAMES = 'public.conversation_thread_semantic_names';
+const RELATIONS = 'public.conversation_thread_semantic_relations';
 const PERSIST = 'public.persist_conversation_unit_focus_semantics_v1(public.conversation_units,uuid,jsonb,bigint)';
 const DIAGNOSTICS = 'voice_private.semantic_analysis_diagnostics';
 const LIVE = 'PERSONAL_LIVE_CALL';
@@ -97,6 +111,65 @@ async function writtenExchange(user, session, status = 'COMPLETED') {
 const defer = async (user, session, e) => (await one(`SELECT ${DEFER.replace(/\(uuid.*$/u, '')}($1, $2, $3, $4) AS outcome`, [user, session, e.u, e.a])).outcome;
 const record = (user, session, turn, path, outcome, cls, codes, attempt = null) =>
   server(`SELECT ${RECORD.replace(/\(uuid.*$/u, '')}($1, $2, $3, $4, $5, $6, $7, $8)`, [user, session, turn, path, outcome, cls, codes, attempt]);
+/** Units of the session (the 0208 fixture): one turn per entry, its units numbered on from the Session's clock. */
+async function units(user, session, roles) {
+  await owner();
+  let sp = Number((await rows('SELECT coalesce((SELECT current_sp FROM public.session_semantic_clocks WHERE session_id = $1), 0) AS sp', [session]))[0].sp);
+  const out = [];
+  for (const role of roles) {
+    const [turn, batch, unit] = [randomUUID(), randomUUID(), randomUUID()];
+    sp += 1;
+    await q("INSERT INTO public.conversation_turns (id, session_id, user_id, role, status, content) VALUES ($1, $2, $3, $4, 'COMPLETED', 'x')", [turn, session, user, role]);
+    await q(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint,
+               source_content_sha256, unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model,
+               segmentation_prompt_version)
+             VALUES ($1, $2, $3, $4, sha256($5::bytea), sha256($5::bytea), 1, 'v1', 'v1', 'PROBE', 'probe', 'v1')`,
+    [batch, user, session, turn, Buffer.from(`${session}:${turn}`)]);
+    await q(`INSERT INTO public.conversation_units (id, user_id, session_id, source_turn_id, commit_batch_id, source_role, speaker_state,
+               source_modality, ordinal_within_turn, source_span_start, source_span_end, committed_text, source_content_sha256, session_position)
+             VALUES ($1, $2, $3, $4, $5, $6, 'RESOLVED', 'TEXT', 0, 0, 1, 'x', sha256(convert_to('x', 'UTF8')), $7)`,
+    [unit, user, session, turn, batch, role, sp]);
+    out.push({ id: unit, sp });
+  }
+  await q('UPDATE public.session_semantic_clocks SET current_sp = $2 WHERE session_id = $1', [session, sp]);
+  return out;
+}
+/** A Thread established at `unit` with its grounding wording and a Home (the 0208 fixture, placed by its position), written around the triggers. */
+async function thread(user, session, unit, wording) {
+  const [id, focus, handle] = [randomUUID(), randomUUID(), randomUUID()];
+  await owner();
+  await q("SET LOCAL session_replication_role = 'replica'");
+  try {
+    await q(`INSERT INTO public.conversation_emerging_focuses (id, user_id, session_id, grounding_handle_id, started_cu_id, started_sp,
+               started_event_sequence) VALUES ($1, $2, $3, $4, $5, $6, 1)`, [focus, user, session, handle, unit.id, unit.sp]);
+    await q(`INSERT INTO public.conversation_threads (id, user_id, grounding_emerging_focus_id, established_session_id, established_cu_id,
+               established_sp, established_event_sequence, establishment_path) VALUES ($1, $2, $3, $4, $5, $6, 2, 'TE-01')`,
+    [id, user, focus, session, unit.id, unit.sp]);
+    await q(`INSERT INTO public.conversation_reference_resolutions (cu_id, reference_index, user_id, session_id, session_position,
+               same_sp_event_sequence, anchor_text, anchor_occurrence, span_start, span_end, state, resolved_handle_id)
+             VALUES ($1, 0, $2, $3, $4, 1, $5, 1, 0, $6, 'RESOLVED', $7)`, [unit.id, user, session, unit.sp, wording, [...wording].length, handle]);
+    await q(`INSERT INTO public.conversation_thread_homes (thread_id, home_anchor_id, user_id, address_scheme, placement_x, placement_y, placement_attempt,
+               placement_base_x, placement_base_y, world_fingerprint, origin_fingerprint, placement_engine_version, established_session_id,
+               established_cu_id, established_sp, established_event_sequence)
+             VALUES ($1, gen_random_uuid(), $2, 'QANDEEL_OSDAP_V1', $6, 9, 0, $6, 9, decode(repeat('ab', 32), 'hex'), decode(repeat('cd', 32), 'hex'),
+                     'canonical-home-placement-engine-v1', $3, $4, $5, 2)`, [id, user, session, unit.id, unit.sp, unit.sp]);
+  } finally {
+    await q("SET LOCAL session_replication_role = 'origin'");
+  }
+  return id;
+}
+const understand = async (user, threadId, name, relations, version = 'probe-establishment-prompt-v1') =>
+  (await one(`SELECT ${UNDERSTAND.replace(/\(uuid.*$/u, '')}($1, $2, $3, $4::jsonb, $5) AS outcome`, [user, threadId, name, JSON.stringify(relations), version])).outcome;
+const nameAt = async (user, threadId, session, sp) => {
+  await owner();
+  return Object.values((await rows('SELECT * FROM replay_private.resolve_thread_name_at_v1($1, $2, $3, $4)', [user, threadId, session, sp]))[0]);
+};
+const worldNames = async (user) => {
+  const [world] = await rt.call(user, 'public.get_user_current_personal_world_v1()', []);
+  await owner();
+  return Object.fromEntries(world.threads.map((t) => [t.id, [t.name.text, t.name.source]]));
+};
+const alias = async (user, threadId, text) => { await rt.call(user, 'public.set_conversation_thread_alias_v1(uuid,text)', [threadId, text]); await owner(); };
 const head = async (session) => (await rows('SELECT call_id, call_turn_index, half FROM voice_private.call_analysis_head_v1($1)', [session]))[0];
 
 // ------------------------------------------------------------------ T0 catalogue
@@ -139,6 +212,45 @@ async function verifyCatalogue(report) {
     assert.deepEqual(fks, [{ target: 'conversation_sessions', del: 'c' }, { target: 'conversation_turns', del: 'c' }, { target: 'users', del: 'c' }]);
     const columns = (await rows("SELECT attname FROM pg_attribute WHERE attrelid = $1::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attnum", [DIAGNOSTICS])).map((r) => r.attname);
     assert.deepEqual(columns, ['id', 'user_id', 'session_id', 'source_turn_id', 'analysis_path', 'outcome', 'failure_class', 'codes', 'attempt', 'recorded_at'], 'no column can hold content');
+  });
+  await report.section('T0d the four name readers are their origin statements plus the declared edits, deployed verbatim', async () => {
+    const readers = SUBSTITUTIONS.slice(1);
+    assert.deepEqual(readers.map((r) => r.key), ['name-current-personal-world', 'name-historical-projection', 'name-call-attention-threads', 'name-replay-resolver']);
+    for (const substitution of readers) {
+      assert.ok(MIGRATION.includes(substitutedStatement(substitution)), `0210 writes ${substitution.key} verbatim`);
+      const name = substitution.header.replace(/^FUNCTION /u, '').replace(/\($/u, '');
+      const deployed = await rows("SELECT p.prosrc AS src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname || '.' || p.proname = $1", [name]);
+      assert.equal(deployed.length, 1, name);
+      assert.equal(deployed[0].src, substitutedBody(substitution), `the deployed ${name} is the derived body`);
+      assert.ok(deployed[0].src.includes('QANDEEL_NAME') || deployed[0].src.includes('qn.name_text'), name);
+      assert.ok(deployed[0].src.includes(TAG), name);
+    }
+    for (const fn of [UNDERSTAND, UNANALYSED, HISTORY]) {
+      const [p] = await rows('SELECT pg_get_userbyid(proowner) AS owner, prosecdef AS definer, proconfig AS config FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
+      assert.deepEqual([p.owner, p.definer, p.config], ['postgres', true, ['search_path=""']], fn);
+      for (const role of ['anon', 'authenticated']) {
+        assert.equal((await rows("SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok", [role, fn]))[0].ok, false, `${role} ${fn}`);
+      }
+      assert.equal((await rows("SELECT has_function_privilege('service_role', $1, 'EXECUTE') AS ok", [fn]))[0].ok, true, fn);
+    }
+  });
+  await report.section('T0e the understanding ledgers: RLS, no grant, no policy, append-only, removed with their Threads, never on the Thread', async () => {
+    for (const table of [NAMES, RELATIONS]) {
+      const [t] = await rows(`SELECT pg_get_userbyid(c.relowner) AS owner, c.relrowsecurity AS rls,
+          (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies FROM pg_class c WHERE c.oid = $1::regclass`, [table]);
+      assert.deepEqual([t.owner, t.rls, t.policies], ['postgres', true, 0], table);
+      for (const role of ['anon', 'authenticated', 'service_role']) {
+        for (const privilege of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+          assert.equal((await rows('SELECT has_table_privilege($1, $2, $3) AS ok', [role, table, privilege]))[0].ok, false, `${role} ${privilege} ${table}`);
+        }
+      }
+      const fks = await rows("SELECT confrelid::regclass::text AS target, confdeltype AS del FROM pg_constraint WHERE conrelid = $1::regclass AND contype = 'f' ORDER BY 1", [table]);
+      assert.ok(fks.length > 0 && fks.every((f) => f.target === 'conversation_threads' && f.del === 'c'), `${table} cascades from its Threads only`);
+      const [{ n }] = await rows("SELECT count(*)::int AS n FROM pg_trigger WHERE tgrelid = $1::regclass AND tgname LIKE '%append_only' AND NOT tgisinternal", [table]);
+      assert.equal(n, 1, `${table} is append-only`);
+    }
+    const threadColumns = (await rows("SELECT attname FROM pg_attribute WHERE attrelid = 'public.conversation_threads'::regclass AND attnum > 0 AND NOT attisdropped")).map((r) => r.attname);
+    assert.ok(!threadColumns.some((c) => /label|title|name|parent/u.test(c)), 'conversation_threads stays label- and parent-free (0068)');
   });
 }
 
@@ -250,6 +362,117 @@ async function verifyBehaviour(report) {
       assert.equal(await isCommand(user, command.u), true, 'the turn that issued a Memory command');
       assert.equal(await isCommand(user, ordinary.u), false, 'an ordinary turn');
       assert.equal(await isCommand(await human(), command.u), false, 'nothing of another person');
+    });
+    await report.isolated('T4 the understanding writer: own Threads only, normalised, first record wins, refused whole when unusable', async () => {
+      const user = await human();
+      const session = await newSession(user);
+      const [u1, u2] = await units(user, session, ['USER', 'USER']);
+      const cafe = await thread(user, session, u1, 'الكافيه');
+      const menu = await thread(user, session, u2, 'المنيو');
+      assert.equal(await understand(user, menu, '  منيو   الكافيه ', [{ relatedThreadId: cafe, relation: 'PART_OF' }]), 'RECORDED');
+      await owner();
+      assert.deepEqual(await rows(`SELECT name_text, prompt_version FROM ${NAMES} WHERE thread_id = $1`, [menu]),
+        [{ name_text: 'منيو الكافيه', prompt_version: 'probe-establishment-prompt-v1' }]);
+      assert.deepEqual(await rows(`SELECT related_thread_id, relation FROM ${RELATIONS} WHERE thread_id = $1`, [menu]), [{ related_thread_id: cafe, relation: 'PART_OF' }]);
+      assert.equal(await understand(user, menu, 'اسم تاني', [{ relatedThreadId: cafe, relation: 'RELATED' }]), 'ALREADY_RECORDED', 'the first record wins');
+      await owner();
+      assert.equal((await rows(`SELECT name_text FROM ${NAMES} WHERE thread_id = $1`, [menu]))[0].name_text, 'منيو الكافيه');
+      assert.equal(await understand(user, cafe, null, []), 'ALREADY_RECORDED', 'no name and no relation: nothing is written');
+      await owner();
+      assert.equal((await rows(`SELECT count(*)::int AS n FROM ${NAMES} WHERE thread_id = $1`, [cafe]))[0].n, 0, 'an unnamed topic keeps the person\'s wording');
+      const stranger = await human();
+      const strangerSession = await newSession(stranger);
+      const [s1] = await units(stranger, strangerSession, ['USER']);
+      const theirs = await thread(stranger, strangerSession, s1, 'حاجة تانية');
+      await rejected(() => understand(stranger, menu, 'x', []), ['42501'], /THREAD_UNDERSTANDING_NOT_OWNED/u);
+      await rejected(() => understand(user, cafe, 'x', [{ relatedThreadId: theirs, relation: 'RELATED' }]), ['42501'], /THREAD_UNDERSTANDING_NOT_OWNED/u);
+      for (const [name, relations] of [['x'.repeat(61), []], ['   ', []], ['x', [{ relatedThreadId: cafe, relation: 'PARENT' }]],
+        ['x', [{ relatedThreadId: cafe, relation: 'RELATED' }].map((r) => ({ ...r, relatedThreadId: 'not-a-uuid' }))], ['x', [{ relatedThreadId: cafe }]],
+        ['x', ['RELATED']]]) {
+        await rejected(() => understand(user, cafe, name, relations), ['22023'], /THREAD_UNDERSTANDING_INVALID/u);
+      }
+      await rejected(() => understand(user, cafe, 'x', [{ relatedThreadId: cafe, relation: 'RELATED' }]), ['22023'], /THREAD_UNDERSTANDING_INVALID/u);
+      await owner();
+      assert.equal((await rows(`SELECT count(*)::int AS n FROM ${NAMES} WHERE thread_id = $1`, [cafe]))[0].n, 0, 'a refusal writes nothing');
+      await rejected(() => q(`UPDATE ${NAMES} SET name_text = 'changed' WHERE thread_id = $1`, [menu]), ['55000'], /append-only/u);
+      await rejected(() => q(`UPDATE ${RELATIONS} SET relation = 'RELATED' WHERE thread_id = $1`, [menu]), ['55000'], /append-only/u);
+    });
+    await report.isolated('T5 the name of a topic: alias, then QANDEEL\'s name, then the grounding wording - COSMOS, the evaluator and Replay', async () => {
+      const x = await activeCall();
+      const [u1, u2, u3] = await units(x.user, x.session, ['USER', 'USER', 'USER']);
+      const named = await thread(x.user, x.session, u2, 'المكان ده');
+      const unnamed = await thread(x.user, x.session, u1, 'الشغل');
+      assert.equal(await understand(x.user, named, 'فكرة فتح الكافيه', []), 'RECORDED');
+      // COSMOS: QANDEEL's name over the wording; the wording where QANDEEL named nothing.
+      let names = await worldNames(x.user);
+      assert.deepEqual(names[named], ['فكرة فتح الكافيه', 'QANDEEL_NAME']);
+      assert.deepEqual(names[unnamed], ['الشغل', 'GROUNDING_WORDING']);
+      // The evaluator's Threads are matched by the same name COSMOS shows.
+      const attention = async () => Object.fromEntries((await one('SELECT json_agg(r) AS a FROM public.server_read_call_attention_threads_v1($1, $2, 64) r', [x.user, x.call])).a
+        .map((r) => [r.thread_id, r.name]));
+      assert.equal((await attention())[named], 'فكرة فتح الكافيه');
+      assert.equal((await attention())[unnamed], 'الشغل');
+      // Replay: never before the Thread is established; from its establishing position, QANDEEL's name.
+      assert.deepEqual(await nameAt(x.user, named, x.session, u1.sp), [null, 'NONE', 'NONE'], 'no name before the Thread exists');
+      assert.deepEqual(await nameAt(x.user, named, x.session, u2.sp), ['فكرة فتح الكافيه', 'QANDEEL_NAME', 'ESTABLISHMENT_JUDGEMENT']);
+      assert.deepEqual(await nameAt(x.user, unnamed, x.session, u1.sp), ['الشغل', 'GROUNDING_WORDING', 'GROUNDING_RESOLUTION']);
+      // The person renames it: their name wins everywhere from then on; Replay's past keeps QANDEEL's.
+      await alias(x.user, named, 'الكافيه بتاعي');
+      names = await worldNames(x.user);
+      assert.deepEqual(names[named], ['الكافيه بتاعي', 'USER_ALIAS'], 'a rename always wins');
+      assert.equal((await attention())[named], 'الكافيه بتاعي');
+      assert.deepEqual(await nameAt(x.user, named, x.session, u3.sp), ['فكرة فتح الكافيه', 'QANDEEL_NAME', 'ESTABLISHMENT_JUDGEMENT'], 'the past is not rewritten');
+      await units(x.user, x.session, ['USER']);
+      assert.equal((await nameAt(x.user, named, x.session, u3.sp + 1))[1], 'USER_ALIAS', 'shown from the position after the rename');
+      // Isolation: another person sees nothing.
+      assert.deepEqual(await nameAt(await human(), named, x.session, u3.sp), [null, 'NONE', 'NONE']);
+    });
+    await report.isolated('T6 the unanalysed written exchanges: oldest first, after the latest analysed turn, never another person\'s', async () => {
+      const user = await human();
+      const session = await newSession(user);
+      const exchange = async (analysed) => {
+        const e = await writtenExchange(user, session);
+        await q('UPDATE public.conversation_turns SET created_at = clock_timestamp() WHERE id = ANY($1)', [[e.u, e.a]]);
+        if (analysed) {
+          await q(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint,
+                     source_content_sha256, unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model,
+                     segmentation_prompt_version)
+                   VALUES (gen_random_uuid(), $1, $2, $3, sha256($4::bytea), sha256($4::bytea), 1, 'v1', 'v1', 'PROBE', 'probe', 'v1')`,
+          [user, session, e.u, Buffer.from(e.u)]);
+        }
+        return e;
+      };
+      const read = async (who, before) => (await server(`SELECT id, role FROM ${UNANALYSED.replace(/\(uuid.*$/u, '')}($1, $2, $3)`, [who, session, before])).map((r) => r.id);
+      const stranded = await exchange(false);
+      await exchange(true);
+      const e1 = await exchange(false);
+      const e2 = await exchange(false);
+      const now = await exchange(false);
+      assert.deepEqual(await read(user, now.u), [e1.u, e1.a, e2.u, e2.a], 'the failed exchanges after the latest analysed one, in order');
+      assert.ok(!(await read(user, now.u)).includes(stranded.u), 'one before an analysed turn cannot be analysed in order and is not offered');
+      assert.deepEqual(await read(user, e1.u), [], 'nothing before the first of them');
+      assert.deepEqual(await read(await human(), now.u), [], 'nothing of another person');
+      await owner();
+      await q(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint,
+                 source_content_sha256, unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model,
+                 segmentation_prompt_version)
+               VALUES (gen_random_uuid(), $1, $2, $3, sha256($4::bytea), sha256($4::bytea), 1, 'v1', 'v1', 'PROBE', 'probe', 'v1')`,
+      [user, session, e1.u, Buffer.from(e1.u)]);
+      assert.deepEqual(await read(user, now.u), [e2.u, e2.a], 'an analysed exchange is never offered again');
+      await rejected(() => read(user, null), ['22023'], /VOICE_REQUEST_INVALID/u);
+    });
+    await report.isolated('T7 the failure history: paid and internal failures counted, an unreachable provider never; codes only', async () => {
+      const user = await human();
+      const session = await newSession(user);
+      const e = await writtenExchange(user, session);
+      const history = async (who) => (await server(`SELECT * FROM ${HISTORY.replace(/\(uuid.*$/u, '')}($1, $2)`, [who, e.u]))[0];
+      assert.deepEqual(await history(user), { paid_failures: 0, latest_class: null });
+      for (const cls of ['PROVIDER_UNREACHABLE', 'PROVIDER_TIMEOUT', 'PROVIDER_UNREACHABLE', 'PROVIDER_REJECTED', 'DEFERRED', 'STALE']) {
+        await record(user, session, e.u, 'TEXT', 'FAILED', cls, []);
+      }
+      await record(user, session, e.u, 'TEXT', 'ESTABLISHED', null, []);
+      assert.deepEqual(await history(user), { paid_failures: 3, latest_class: 'STALE' });
+      assert.deepEqual(await history(await human()), { paid_failures: 0, latest_class: null }, 'nothing of another person');
     });
     await report.isolated('T2c the account erasure removes the person\'s diagnostics with the person', async () => {
       const user = await human();

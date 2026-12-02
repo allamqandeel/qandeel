@@ -126,7 +126,9 @@ test('the API reaches V2 and the alias through the two 0198 commands only, owner
   assert.equal((projectionRepository.match(/'rpc\//gu) ?? []).length, 2, 'exactly the V2 projection RPC and the 0199 current-world RPC');
   const mapper = api('historical-projection/historical-projection-mapper.ts');
   assert.match(mapper, /const THREAD_KEYS = \['id', 'establishmentPath', 'establishedInSession', 'establishedSp', 'groundingEmergingFocusId', 'home', 'sessionLifecycle', 'name', 'origin'\] as const;/u);
-  assert.match(mapper, /const THREAD_NAME_SOURCES = \['USER_ALIAS', 'GROUNDING_WORDING', 'NONE'\] as const;/u);
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; supersedes D-3's "never an AI title"): the closed
+  // source set gains QANDEEL_NAME, below the person's alias and above the grounding wording. The alias still wins.
+  assert.match(mapper, /const THREAD_NAME_SOURCES = \['USER_ALIAS', 'QANDEEL_NAME', 'GROUNDING_WORDING', 'NONE'\] as const;/u);
   const repository = api('conversation/conversation.repository.ts');
   assert.match(repository, /'rpc\/set_conversation_thread_alias_v1'/u);
   assert.match(repository, /p_thread_id: threadId, p_alias: alias/u);

@@ -23,7 +23,8 @@ export interface CurrentPersonalWorldApiConfig {
 
 const THREAD_KEYS = ['id', 'home', 'name', 'origin'] as const;
 const WORLD_KEYS = ['asOf', 'threads'] as const;
-const NAME_SOURCES: readonly ThreadNameSource[] = ['USER_ALIAS', 'GROUNDING_WORDING', 'NONE'];
+// INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name for a topic joins the closed set.
+const NAME_SOURCES: readonly ThreadNameSource[] = ['USER_ALIAS', 'QANDEEL_NAME', 'GROUNDING_WORDING', 'NONE'];
 const INTEGER_TEXT = /^-?(?:0|[1-9][0-9]*)$/u;
 
 const exact = (value: unknown, keys: readonly string[]): Record<string, unknown> | null => {

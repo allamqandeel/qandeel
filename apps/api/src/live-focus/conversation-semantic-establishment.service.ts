@@ -95,6 +95,7 @@ import {
   type PreparedThreadEstablishmentResult,
 } from '../thread-establishment/thread-establishment.types';
 import { assertContinuityProvenanceAgreement, ThreadLayerWalk } from '../thread-lifecycle/conversation-thread-lifecycle-establishment.service';
+import type { PreparedThreadUnderstanding } from '../thread-establishment/thread-understanding';
 import { sessionThreadStates } from '../thread-lifecycle/conversation-thread-lifecycle-runtime-mapper';
 import {
   ConversationThreadLifecycleIntegrityError,
@@ -128,7 +129,7 @@ import { reduceLiveFocus } from './live-focus-reducer';
 import { LIVE_FOCUS_REDUCER_VERSION, LiveFocusRejectedError, type EffectiveLiveFocus } from './live-focus.types';
 import { toLiveFocusTransitionWireEvent, toLiveFocusWireValue } from './live-focus-wire';
 import type { FocusEvaluationMode } from '../conversational-focus/conversational-focus-evaluator.service';
-import { diagnosticCodes, semanticFailureClass, type SemanticFailureClass } from './semantic-failure-class';
+import { PAID_SEMANTIC_ATTEMPTS, PROVIDER_FREE_AFTER, diagnosticCodes, semanticFailureClass, type SemanticFailureClass } from './semantic-failure-class';
 
 /** The prepared, provider-independent segmentation of one half of the exchange. */
 interface SegmentedHalf {
@@ -180,6 +181,11 @@ export interface SemanticEstablishmentOptions {
 /** INTEL-RECOVERY-01: the content-free codes one establishment collected (whole-turn units, focus repairs, holds). */
 class DiagnosticNotes {
   readonly codes: string[] = [];
+  /**
+   * INTEL-RECOVERY-01 (C1 / C2): the understanding of each Thread the LAST evaluation established (its name and
+   * relations). Replaced, never appended, by every evaluation, so a stale-context re-evaluation leaves only its own.
+   */
+  understood: readonly PreparedThreadUnderstanding[] = [];
   add(code: string): void { this.codes.push(code); }
 }
 
@@ -239,6 +245,10 @@ export class ConversationSemanticEstablishmentService {
       // completes while earlier items of its session (a call's halves) are still open joins the END of that order; the
       // call analysis worker establishes it after them, so it is never analysed ahead of them, nor with their hindsight.
       if (await this.deferBehindOpenItems(userId, userTurn, assistantTurn)) return result;
+      // INTEL-RECOVERY-01 (C3): an earlier written exchange of this session that a provider failure left unanalysed is
+      // analysed FIRST, in order, so it is never lost and never overtaken. If it still cannot be analysed, this one waits
+      // with it (the same retryable unavailability) - nothing is analysed out of order or with hindsight.
+      await this.catchUpWrittenExchanges(userId, userTurn);
       return { ...result, temporal: await this.establishWritten(userId, userTurn, assistantTurn) };
     } catch (error) {
       if (error instanceof ConversationSemanticIntegrityError || error instanceof ConversationThreadLifecycleIntegrityError || error instanceof ConversationThreadIntegrityError) {
@@ -267,8 +277,37 @@ export class ConversationSemanticEstablishmentService {
     try {
       return await this.establishExchange(userId, userTurn, assistantTurn, { analysisPath: 'TEXT' });
     } catch (error) {
-      if (!TEXT_PROVIDER_FREE_NOW.has(semanticFailureClass(error))) throw error;
+      const failureClass = semanticFailureClass(error);
+      if (!TEXT_PROVIDER_FREE_NOW.has(failureClass) && !(await this.paidAttemptsSpent(userId, userTurn, failureClass))) throw error;
       return this.establishExchange(userId, userTurn, assistantTurn, { analysisPath: 'TEXT', mode: 'PROVIDER_FREE' });
+    }
+  }
+
+  /**
+   * INTEL-RECOVERY-01 (C3): a written exchange whose provider answer was refused or timed out `PAID_SEMANTIC_ATTEMPTS`
+   * times (counted from its own content-free diagnostics) is completed provider-free: kept whole and uncertain, never
+   * asked again and never lost. An unreachable provider is never counted - it is waited for, unpaid.
+   */
+  private async paidAttemptsSpent(userId: string, turn: ConversationTurn, failureClass: SemanticFailureClass): Promise<boolean> {
+    if (!PROVIDER_FREE_AFTER.has(failureClass)) return false;
+    const read = this.repository.readSemanticFailureHistory?.bind(this.repository);
+    if (!read) return false;
+    const history = await read({ userId, sourceTurnId: turn.id }).catch(() => null);
+    return history !== null && history.paidFailures >= PAID_SEMANTIC_ATTEMPTS;
+  }
+
+  /**
+   * INTEL-RECOVERY-01 (C3): the written path's recovery of unanalysed knowledge. A text session has no call queue, so a
+   * written exchange a provider failure left unanalysed was dropped from understanding unless the client replayed it.
+   * Now every later exchange of the session first analyses the earlier ones, oldest first, through the same written path
+   * (the same three paid attempts, then provider-free). It is triggered only by the person's own next message: there is
+   * no timer, no periodic retry, and an unreachable provider costs nothing.
+   */
+  private async catchUpWrittenExchanges(userId: string, userTurn: ConversationTurn): Promise<void> {
+    const read = this.repository.readUnanalysedWrittenExchanges?.bind(this.repository);
+    if (!read) return;
+    for (const earlier of await read({ userId, sessionId: userTurn.session_id, beforeUserTurnId: userTurn.id })) {
+      await this.establishWritten(userId, earlier.userTurn, earlier.assistantTurn);
     }
   }
 
@@ -318,6 +357,25 @@ export class ConversationSemanticEstablishmentService {
       await this.record(userId, turn, path, 'FAILED', semanticFailureClass(classified), notes.codes, options.attempt ?? null);
     }
     throw classified;
+  }
+
+  /**
+   * INTEL-RECOVERY-01 (C1 / C2): records what the establishing judgement understood about each Thread this commit
+   * established - its name and its relations - AFTER the canonical commit, idempotently (the first record of a Thread
+   * wins). It never fails the analysis: an understanding that does not land leaves the person's own grounding wording
+   * as the topic's name and is noted as a content-free code.
+   */
+  private async recordUnderstandings(userId: string, notes: DiagnosticNotes): Promise<void> {
+    const write = this.repository.recordThreadUnderstanding?.bind(this.repository);
+    if (!write) return;
+    for (const understanding of notes.understood) {
+      if (understanding.topicName === null && understanding.relations.length === 0) continue;
+      try {
+        await write({ userId, ...understanding });
+      } catch {
+        notes.add('THREAD_UNDERSTANDING_NOT_RECORDED');
+      }
+    }
   }
 
   /** Never fails the analysis it describes: a diagnostics write that does not land is dropped. */
@@ -414,6 +472,7 @@ export class ConversationSemanticEstablishmentService {
           expectedSameSpEventSequence: context.token.sameSpEventSequence,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
         });
+        await this.recordUnderstandings(userId, notes);
         // L. The additive live delivery.
         return this.deliveryFromCommit(userTurn.session_id, committed);
       } catch (error) {
@@ -502,6 +561,7 @@ export class ConversationSemanticEstablishmentService {
           expectedSameSpEventSequence: context.token.sameSpEventSequence,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
         });
+        await this.recordUnderstandings(userId, notes);
         // L. The additive live delivery.
         return this.halfFrom(turn.session_id, committed);
       } catch (error) {
@@ -751,6 +811,7 @@ export class ConversationSemanticEstablishmentService {
     // result. The LF of CU i is the prior LF of CU i+1; no later CU can alter
     // an earlier LF.
     const walk = new ThreadLayerWalk(sessionId, userId, context, this.thread, this.continuity, this.repository);
+    const understood: PreparedThreadUnderstanding[] = [];
     const threadResults: PreparedThreadEstablishmentResult[] = [];
     const decisions: PreparedThreadLayerDecision[] = [];
     const liveFocusDecisions: PreparedLiveFocusDecision[] = [];
@@ -770,6 +831,7 @@ export class ConversationSemanticEstablishmentService {
       threadResults.push(step.threadResult);
       decisions.push(step.decision);
       if (step.origin !== null) originsByCuId.set(cu.cuId, step.origin);
+      if (step.understanding !== null) understood.push(step.understanding);
       // A binding created at this CU is visible to this CU's own LF (the same-Moment promotion rule) and to every later CU.
       if ((step.decision.outcome === 'ESTABLISH_NEW' || step.decision.outcome === 'ACTIVATE_EXISTING_IN_SESSION')
         && step.decision.emergingFocusId !== null && step.decision.threadId !== null) {
@@ -790,6 +852,7 @@ export class ConversationSemanticEstablishmentService {
       semanticsByCuId.set(cu.cuId, bundle);
     }
     for (const hold of walk.holds) notes.add(hold);
+    notes.understood = understood;
     assertThreadProvenanceAgreement(threadResults, threadProvenance);
     assertContinuityProvenanceAgreement(walk.continuityResults, lifecycleProvenance);
 

@@ -96,7 +96,9 @@ function propertyNames(node: unknown, out: string[] = []): string[] {
 }
 
 describe('request shaping', () => {
-  it('sends a DeepSeek Flash JSON Output request with a closed four-key schema and no channel for a score, Thread id, Home, LF or offset (fixtures 22/24/46)', async () => {
+  // RE-ANCHORED (INTEL-RECOVERY-01 C1 / C2): the closed schema gains the topic's understanding - topicName and
+  // relatedTopics (topicRef, relation) - and still has no channel for a score, a Thread id, a Home, LF or an offset.
+  it('sends a DeepSeek Flash JSON Output request with a closed schema and no channel for a score, Thread id, Home, LF or offset (fixtures 22/24/46)', async () => {
     const { create, client } = clientReturning(GOOD_OUTPUT);
     await new DeepSeekThreadEstablishmentProvider(CONFIG, client).propose(REQUEST);
 
@@ -117,13 +119,15 @@ describe('request shaping', () => {
       expect(node.additionalProperties).toBe(false);
       expect((node.required as string[]).slice().sort()).toEqual(Object.keys(node.properties as object).sort());
     }
-    expect(Object.keys(schema.properties)).toEqual(['decision', 'path', 'evidenceCuIds', 'explicitSelectionAnchor']);
+    expect(Object.keys(schema.properties)).toEqual(['decision', 'path', 'evidenceCuIds', 'explicitSelectionAnchor', 'topicName', 'relatedTopics']);
+    expect(schema.properties.topicName).toEqual({ anyOf: [{ type: 'string', minLength: 1, maxLength: 60 }, { type: 'null' }] });
+    expect(schema.properties.relatedTopics.items.properties.relation.enum).toEqual(['PART_OF', 'CONTAINS', 'RELATED']);
     expect(schema.properties.decision.enum).toEqual([...THREAD_ESTABLISHMENT_DECISIONS]);
     expect(schema.properties.path.anyOf[0].enum).toEqual([...THREAD_ESTABLISHMENT_PATHS]);
     expect(schema.properties.path.anyOf[1]).toEqual({ type: 'null' });
     expect(schema.properties.evidenceCuIds).toEqual({ type: 'array', maxItems: REQUEST.priorCus.length + 1, items: { type: 'string' } });
-    // Property names: exactly the four keys plus the anchor's two.
-    expect(propertyNames(schema).sort()).toEqual(['decision', 'evidenceCuIds', 'explicitSelectionAnchor', 'occurrence', 'path', 'text']);
+    // Property names: exactly the six keys plus the anchor's two and a relation's two.
+    expect(propertyNames(schema).sort()).toEqual(['decision', 'evidenceCuIds', 'explicitSelectionAnchor', 'occurrence', 'path', 'relatedTopics', 'relation', 'text', 'topicName', 'topicRef']);
     const forbidden = /offset|^start$|^end$|position|index|score|confidence|weight|probability|rank|importance|similarity|embedding|thread|home|spatial|^x$|^y$|angle|distance|region|territory|placement|parent|origin|neighbo|lf|liveFocus|reading|rationale|reason|explanation|timestamp|sp$/iu;
     expect(propertyNames(schema).filter((name) => forbidden.test(name))).toEqual([]);
     // The occurrence domain is the current CU source length, not any list cardinality.
@@ -140,6 +144,20 @@ describe('request shaping', () => {
     expect(instructions).toMatch(/never propose TE-01 for an ASSISTANT unit/u);
     expect(instructions).toMatch(/at least one USER unit/u);
     expect(instructions).not.toMatch(/live focus|\bLF\b|home anchor|spatial|timeline|reading count/iu);
+    // INTEL-RECOVERY-01 (C1 / C2): the understanding is asked of the same judgement, null / [] being normal answers.
+    expect(instructions).toMatch(/Egyptian Arabic/u);
+    expect(instructions).toMatch(/answer null/u);
+    expect(instructions).toMatch(/an empty list is the normal answer/u);
+    expect(instructions).toMatch(/Never relate topics because their words are similar/u);
+    expect(userOf(create)).toContain('"knownTopics":[]');
+  });
+
+  it('INTEL-RECOVERY-01: the person\'s known topics travel as opaque refs with their own words, never a Thread id', async () => {
+    const { create, client } = clientReturning(GOOD_OUTPUT);
+    await new DeepSeekThreadEstablishmentProvider(CONFIG, client).propose({ ...REQUEST, knownTopics: [{ topicRef: 'T1', surfaces: ['الفريق'] }] });
+    expect(userOf(create)).toContain('"topicRef":"T1"');
+    expect(userOf(create)).toContain('الفريق');
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it('refuses to call the provider for a structurally invalid request', async () => {
@@ -169,9 +187,18 @@ describe('request shaping', () => {
 });
 
 describe('output parsing is fail-closed (fixtures 40/41/46)', () => {
+  // RE-ANCHORED (INTEL-RECOVERY-01 C1 / C2): a proposal also carries the understanding, null / [] when not given.
   it('accepts well-formed proposals exactly', () => {
-    expect(parseThreadEstablishmentOutput(GOOD_OUTPUT, REQUEST)).toEqual(JSON.parse(GOOD_OUTPUT));
-    expect(parseThreadEstablishmentOutput(NO_OUTPUT, REQUEST)).toEqual(JSON.parse(NO_OUTPUT));
+    const none = { topicName: null, relatedTopics: [] };
+    expect(parseThreadEstablishmentOutput(GOOD_OUTPUT, REQUEST)).toEqual({ ...JSON.parse(GOOD_OUTPUT), ...none });
+    expect(parseThreadEstablishmentOutput(NO_OUTPUT, REQUEST)).toEqual({ ...JSON.parse(NO_OUTPUT), ...none });
+    const understood = { ...JSON.parse(GOOD_OUTPUT), topicName: 'زعل أحمد في الفريق', relatedTopics: [{ topicRef: 'T1', relation: 'PART_OF' }] };
+    expect(parseThreadEstablishmentOutput(JSON.stringify(understood), REQUEST)).toEqual(understood);
+  });
+
+  it('INTEL-RECOVERY-01: an unusable understanding never fails the decision - it is normalised later, never refused', () => {
+    const odd = { ...JSON.parse(GOOD_OUTPUT), topicName: 42, relatedTopics: 'T1' };
+    expect(parseThreadEstablishmentOutput(JSON.stringify(odd), REQUEST)).toMatchObject({ decision: 'ESTABLISH_THREAD', topicName: 42, relatedTopics: 'T1' });
   });
 
   it('rejects widened, narrowed, mistyped or non-JSON output without inventing anything', () => {

@@ -136,7 +136,13 @@ test('the T-03B2a directory exists, exactly, separate from T-03B1, and is framew
     'conversation-thread-runtime.types.ts', 'conversational-origin-mapper.spec.ts',
     'conversational-origin-mapper.ts', 'thread-establishment-binding.ts',
   ];
-  assert.deepEqual(files, [...PRODUCTION_FILES, ...SPEC_FILES, ...B2B2_FILES, ...B2B3_FILES].sort(),
+  // INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9) adds exactly the pure reader of the establishing
+  // judgement's understanding (a topic's name and its relations) and its suite. It carries no score, threshold, keyword,
+  // similarity or timer channel either: the same ban as the semantic surface applies to it.
+  const INTEL_RECOVERY_FILES = ['thread-understanding.spec.ts', 'thread-understanding.ts'];
+  assert.doesNotMatch(stripComments(read(`${THREAD_DIR}/thread-understanding.ts`)), /score|probab|confidence|weight|importance|\brank|similarity|embedding|cosine|vector|keyword|frequency|threshold|levenshtein|normalize|toLowerCase|setTimeout|setInterval|Date\.now|new Date|elapsed|duration/iu,
+    'the understanding reader has no score, threshold, keyword, similarity or timer channel');
+  assert.deepEqual(files, [...PRODUCTION_FILES, ...SPEC_FILES, ...B2B2_FILES, ...B2B3_FILES, ...INTEL_RECOVERY_FILES].sort(),
     'the directory holds exactly the T-03B2a production files, their suites, the T-03B2b2 durable boundary and the T-03B2b3 runtime');
   for (const name of [...B2B2_FILES, ...B2B3_FILES]) assert.ok(existsSync(new URL(`${THREAD_DIR}/${name}`, root)));
   assert.doesNotMatch(code['index.ts'], /durable-thread/u, 'the T-03B2a index does not re-export the T-03B2b2 boundary either');
@@ -280,6 +286,8 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
     '../thread-establishment/conversation-thread-runtime.types',
     '../thread-establishment/conversation-thread-runtime-mapper',
     '../thread-establishment/conversational-origin-mapper',
+    // INTEL-RECOVERY-01 completion round (C1 / C2): the request-local refs of the person's known topics.
+    '../thread-establishment/thread-understanding',
   ]);
   const lifecycleFiles = listFiles(join(rootPath, 'apps/api/src/thread-lifecycle')).map((file) => relative(file));
   assert.ok(lifecycleFiles.length > 0, 'the T-03B3 directory exists');
@@ -496,7 +504,18 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   assert.equal((dist01.match(/conversation_threads/gu) ?? []).length, 3, `${DIST01_MIGRATION} names the Thread table exactly three times`);
   assert.match(dist01, /FROM public\.conversation_threads t WHERE t\.id = p_thread_id AND t\.user_id = caller/u, `${DIST01_MIGRATION} the alias command reads the caller's own Thread`);
   assert.match(dist01, /FROM public\.conversation_threads t WHERE t\.id = p_thread_id AND t\.user_id = p_user_id/u, `${DIST01_MIGRATION} the resolver reads that person's own Thread`);
-  for (const name of migrations.filter((candidate) => candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // INTEL-RECOVERY-01 completion round (0210, amendment R-8 / R-9), declared: QANDEEL's understanding of a topic lives in
+  // two SEPARATE append-only ledgers keyed by thread_id that REFERENCE the Thread table (three cascading foreign keys) and
+  // READ ownership; its name readers are 0199 / 0200 / 0204 / 0208's statements re-stated with one declared edit each
+  // (database/verify-migration-0210.mjs T0d), so 0199's read JOIN of the Home is named exactly once. It creates, alters,
+  // writes or deletes no Thread / Home row, adds no label or parent column to the Thread and defines no placement.
+  const RECOVERY_MIGRATION = '0210_intel_recovery_01_v1.sql';
+  const recovery = read(`database/migrations/${RECOVERY_MIGRATION}`);
+  assert.doesNotMatch(recovery, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread(?:s|_homes)\b|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread(?:s|_homes)\b|osdap|home_placement|home_anchor|canonical_spatial|thread_establish|ThreadEstablished/iu,
+    `${RECOVERY_MIGRATION} creates, writes or restructures no Thread / Home table and computes no placement`);
+  assert.equal((recovery.match(/conversation_thread_homes/gu) ?? []).length, 1, `${RECOVERY_MIGRATION} names the Home table exactly once: 0199's read JOIN`);
+  assert.equal((recovery.match(/REFERENCES public\.conversation_threads \(id\) ON DELETE CASCADE/gu) ?? []).length, 3, `${RECOVERY_MIGRATION} its ledgers reference Threads, cascading`);
+  for (const name of migrations.filter((candidate) => candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       // (0191's half coordinator checks and reads the World Thread-identity clock exactly as the FINAL 0071 coordinator
       // does - its stale-token contract - and touches no Thread or Home row; that clock's name is all it carries.)
@@ -527,15 +546,20 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
 });
 
 test('the provider request is the one-CU input and nothing wider: no analytical object, count, rank, similarity, Thread, Home, SP or LF channel (task §7)', () => {
-  assert.match(providerTypes, /readonly schemaVersion: typeof THREAD_ESTABLISHMENT_SCHEMA_VERSION;\s*readonly currentCu: CurrentCuInput;\s*readonly currentFocusSemantics: CanonicalCuFocusSemanticPayload;\s*readonly priorCus: readonly PriorCuContext\[\];\s*readonly focusAttentionHistory: readonly FocusAttentionHistoryEntry\[\];\s*\}/u,
-    'the request interface has exactly five fields');
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9; was: exactly five fields): a sixth,
+  // optional field carries the person's other topics as opaque request-local refs with their own committed words - prior
+  // material only, never a Thread id, a count, a rank or a similarity - so the same judgement can name and relate a topic.
+  assert.match(providerTypes, /readonly schemaVersion: typeof THREAD_ESTABLISHMENT_SCHEMA_VERSION;\s*readonly currentCu: CurrentCuInput;\s*readonly currentFocusSemantics: CanonicalCuFocusSemanticPayload;\s*readonly priorCus: readonly PriorCuContext\[\];\s*readonly focusAttentionHistory: readonly FocusAttentionHistoryEntry\[\];\s*(?:\/\*\*[\s\S]*?\*\/\s*)?readonly knownTopics\?: readonly KnownTopic\[\];\s*\}/u,
+    'the request interface has exactly five fields and the optional known topics');
+  assert.match(read(`${THREAD_DIR}/thread-understanding.ts`), /export interface KnownTopic \{\s*(?:\/\*\*[^]*?\*\/\s*)?readonly topicRef: string;\s*(?:\/\*\*[^]*?\*\/\s*)?readonly surfaces: readonly string\[\];\s*\}/u,
+    'a known topic is exactly an opaque ref and the person\'s words');
   assert.doesNotMatch(providerTypes, /establishedFocusIds|currentCus|batch|laterCus|nextCu|followingCus|readings|unknowns|questions|evidence(?:Count|s\b)/u);
   // The evaluator builds the request from exactly those fields.
-  assert.match(evaluator, /schemaVersion: THREAD_ESTABLISHMENT_SCHEMA_VERSION,\s*currentCu: input\.currentCu,\s*currentFocusSemantics: input\.currentFocusSemantics,\s*priorCus: input\.priorContext\.priorCus,\s*focusAttentionHistory: input\.priorContext\.focusAttentionHistory,\s*\}\);/u);
+  assert.match(evaluator, /schemaVersion: THREAD_ESTABLISHMENT_SCHEMA_VERSION,\s*currentCu: input\.currentCu,\s*currentFocusSemantics: input\.currentFocusSemantics,\s*priorCus: input\.priorContext\.priorCus,\s*focusAttentionHistory: input\.priorContext\.focusAttentionHistory,\s*knownTopics: input\.knownTopics \?\? \[\],\s*\}\);/u);
   // One history entry is exactly attention kind, reason and stable focus id: no timestamp, no score, no count.
   assert.match(types, /export interface FocusAttentionHistoryEntry \{\s*readonly cuId: string;\s*readonly attentionKind: AttentionKind;\s*readonly attentionReason: AttentionReason;\s*readonly emergingFocusId: string \| null;\s*\}/u);
   // The adapter forwards exactly the request fields inside the untrusted envelope.
-  assert.match(adapter, /<thread_establishment_source>\$\{escapeDeepSeekData\(\{\s*schemaVersion: request\.schemaVersion,\s*currentCu: request\.currentCu,\s*currentFocusSemantics: request\.currentFocusSemantics,\s*priorCus: request\.priorCus,\s*focusAttentionHistory: request\.focusAttentionHistory,\s*\}\)\}<\/thread_establishment_source>/u);
+  assert.match(adapter, /<thread_establishment_source>\$\{escapeDeepSeekData\(\{\s*schemaVersion: request\.schemaVersion,\s*knownTopics: request\.knownTopics \?\? \[\],\s*currentCu: request\.currentCu,\s*currentFocusSemantics: request\.currentFocusSemantics,\s*priorCus: request\.priorCus,\s*focusAttentionHistory: request\.focusAttentionHistory,\s*\}\)\}<\/thread_establishment_source>/u);
 });
 
 test('the provider schema is strict, closed and structurally incapable of an offset, score, rationale, Thread id, Home or LF (task §8)', () => {
@@ -547,7 +571,12 @@ test('the provider schema is strict, closed and structurally incapable of an off
   const opened = (adapter.match(/type: 'object'/gu) ?? []).length;
   const closed = (adapter.match(/additionalProperties: false/gu) ?? []).length;
   assert.ok(opened >= 2 && opened === closed, `every schema object (${opened}) is closed (${closed})`);
-  assert.match(adapter, /required: \['decision', 'path', 'evidenceCuIds', 'explicitSelectionAnchor'\]/u, 'exactly the four proposal keys');
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9; was: exactly the four proposal keys):
+  // the same judgement also answers the topic's name (a bounded string or null) and its relations (a closed vocabulary over
+  // the request's own refs, usually empty). Neither is a score, a rank or a Thread id, and neither changes the decision.
+  assert.match(adapter, /required: \['decision', 'path', 'evidenceCuIds', 'explicitSelectionAnchor', 'topicName', 'relatedTopics'\]/u, 'exactly the four proposal keys and the topic\'s understanding');
+  assert.match(adapter, /topicName: \{ anyOf: \[\{ type: 'string', minLength: 1, maxLength: MAX_TOPIC_NAME_CHARS \}, \{ type: 'null' \}\] \}/u, 'a name is a bounded string or nothing');
+  assert.match(adapter, /required: \['topicRef', 'relation'\],\s*properties: \{ topicRef: \{ type: 'string' \}, relation: \{ type: 'string', enum: \[\.\.\.TOPIC_RELATIONS\] \} \}/u, 'a relation is a ref and the closed vocabulary');
   assert.match(adapter, /required: \['text', 'occurrence'\]/u, 'an anchor is text + occurrence, nothing else');
   assert.doesNotMatch(adapter, /\b(?:start|end|offset|spanStart|spanEnd|score|confidence|probability|weight|rank|importance|similarity|rationale|reason|explanation|speaker|sourceRole|threadId|thread_id|homeAnchorId|home_anchor_id|canonicalSpatialAddress|x|y|liveFocus|emergingFocusId):/u,
     'no such key can be authored');
@@ -574,7 +603,9 @@ test('the provider schema is strict, closed and structurally incapable of an off
   assert.match(config, /model: DEEPSEEK_FLASH_MODEL,/u);
   assert.match(config, /environment\.THREAD_ESTABLISHMENT_TIMEOUT_MS/u);
   assert.doesNotMatch(config, /OPENAI_API_KEY|gpt-/u);
-  assert.match(config, /export const THREAD_ESTABLISHMENT_PROMPT_VERSION = 'thread-establishment-evidence-path-deepseek-v1';/u);
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9; was -v1): the prompt also asks for
+  // the topic's name and relations, so its version moved; the decision, paths, evidence and anchor rules are unchanged.
+  assert.match(config, /export const THREAD_ESTABLISHMENT_PROMPT_VERSION = 'thread-establishment-evidence-path-deepseek-v2';/u);
   assert.match(types, /export const THREAD_ESTABLISHMENT_EVALUATOR_VERSION = 'thread-establishment-evaluator-v1';/u);
   assert.match(types, /export const THREAD_ESTABLISHMENT_POLICY_VERSION = 'stage-1.3-thread-establishment-v1';/u);
   assert.match(providerTypes, /export const THREAD_ESTABLISHMENT_SCHEMA_VERSION = 1 as const;/u);
@@ -639,8 +670,12 @@ test('TE-02 needs multiple committed CUs bound to the same focus, TE-03 needs pr
 
 test('the one-CU gates run before the provider; NO_INDEPENDENT_FOCUS and ALREADY_ESTABLISHED short-circuit with zero provider; failures never become NO_ESTABLISHMENT (task §9/§10)', () => {
   const gate = evaluator.indexOf('assertEvaluationInput(input);');
-  const noFocus = evaluator.indexOf("if (target === null) return this.noEstablishment(input, null, 'NO_INDEPENDENT_FOCUS');");
-  const already = evaluator.indexOf("if (input.priorContext.establishedFocusIds.includes(target)) return this.noEstablishment(input, target, 'ALREADY_ESTABLISHED');");
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2): the same two deterministic outcomes, now returned beside
+  // an absent understanding (`evaluateOne` answers the result of `evaluateOneUnderstood`); the order is unchanged.
+  assert.match(evaluator, /async evaluateOne\(input: ThreadEstablishmentEvaluationInput\): Promise<PreparedThreadEstablishmentResult> \{\s*return \(await this\.evaluateOneUnderstood\(input\)\)\.result;\s*\}/u,
+    'the one-CU entry is the understood entry\'s result, nothing else');
+  const noFocus = evaluator.indexOf("if (target === null) return { result: this.noEstablishment(input, null, 'NO_INDEPENDENT_FOCUS'), understanding: null };");
+  const already = evaluator.indexOf("if (input.priorContext.establishedFocusIds.includes(target)) {\n      return { result: this.noEstablishment(input, target, 'ALREADY_ESTABLISHED'), understanding: null };");
   const provider = evaluator.indexOf('await this.provider.propose(');
   assert.ok(gate > 0 && noFocus > gate && already > noFocus && provider > already, 'gates -> deterministic NO -> ALREADY_ESTABLISHED -> provider, in that order');
   assert.equal((evaluator.match(/this\.noEstablishment\(/gu) ?? []).length, 2, 'exactly the two deterministic pre-provider outcomes construct NO_ESTABLISHMENT');

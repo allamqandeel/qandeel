@@ -1,6 +1,6 @@
 # QANDEEL INTEL-RECOVERY-01 — Intelligence Recovery: Implementation Record v1
 
-**Task (2026-12-02):** `INTEL-RECOVERY-01` — **DELIVERED — CANDIDATE FOR REVIEW — NOT MERGED — NOT CLOSED.** The second
+**Task (2026-12-02):** `INTEL-RECOVERY-01` — **DELIVERED, WITH THE PRODUCT OWNER'S APPROVED COMPLETION ROUND (C1 – C5, §10) — CANDIDATE FOR REVIEW — NOT MERGED — NOT CLOSED.** The second
 task of the Product Owner's `RECOVERY-01` roadmap. One pull request, presented for ChatGPT's review and the Product
 Owner's explicit merge decision; no automatic merge is authorized. Nothing here deploys, hosts or opens a gate, and
 nothing here declares production readiness: every proof is synthetic or against a disposable PostgreSQL 17.
@@ -214,6 +214,9 @@ Replay is not reopened.
 
 ## 9. Residuals, kept visible
 
+*Superseded in part by the completion round (§10): smart topic naming and the main-topic / subtopic judgement are now
+implemented (synthetically); the written path now recovers an unanalysed exchange in order (§10.4).*
+
 - **Synthetic only.** Durable Thread formation and the recovery behaviour still need proof through the production path
   with real providers. That proof belongs to `QANDEEL-REAL-EXPERIENCE-02`. `QAN-BL-INTEL-05` moves to
   `VALIDATION — OPEN`; `QAN-BL-INTEL-07` stays `DEFERRED — OWNED` (re-owned here).
@@ -230,3 +233,201 @@ Replay is not reopened.
   - P11 (identity, RP-4) and P12 (call-path preferences, RP-4);
   - `QAN-BL-VOICE-10`, `QAN-BL-AI-01` (DeepSeek `SYNTHETIC_ONLY`) and `QAN-BL-INTEL-08`;
   - the physical-device requirements.
+
+## 10. The Product Owner's Approved Completion Round (C1 – C5, 2026-12-02)
+
+**Authority.** The Product Owner's "INTEL-RECOVERY-01 — PO Approved Completion Round" (2026-12-02). It is delivered in
+the same pull request, on the same branch, with no split. Governing principle: develop QANDEEL's intelligence, and add
+no new semantic guard, keyword classifier, artificial threshold, rigid topic hierarchy or mandatory knowledge rule.
+The amendment's R-8 – R-11 state the rules; this section gives the implementation and the evidence. **No merge
+authorization has been granted.**
+
+### 10.1 What changed
+
+- **C1 — smart topic naming.** The ONE Thread-establishment judgement now also answers `topicName`: what the subject
+  IS, understood from the committed conversation and written in the person's language and dialect. It answers `null`
+  when the subject is not yet clear. The prompt is `thread-establishment-evidence-path-deepseek-v2`.
+  - `thread-understanding.ts` reads the answer: whitespace only, and the 1..60-character bound the person's own alias
+    already has. An unusable name is dropped with a code, never refused.
+  - The name is stored beside the Thread, never on it: `conversation_thread_semantic_names` (`0210`, append-only, the
+    first record wins).
+  - Five readers resolve `USER_ALIAS` > `QANDEEL_NAME` > `GROUNDING_WORDING` > `NONE`:
+    - `0199` (the current Personal World);
+    - `0200` (the V2 projection);
+    - `0204` (the call evaluator's Threads);
+    - `0208`'s Replay resolver, and through it its moment read.
+  - Replay shows QANDEEL's name only from the establishing position (`ESTABLISHMENT_JUDGEMENT`).
+  - The runtime vocabulary, the API mapper and the Replay service, and the mobile wire and Replay client admit
+    `QANDEEL_NAME`. The Living Analysis hint has one proposed copy row (`topicNameByQandeel`; copy gate OPEN, §10.7).
+- **C2 — topics relate without a forced hierarchy.** The same judgement sees the person's other topics as opaque
+  request-local refs (`T1`, `T2`…) with their own committed words. These are this Session's bindings plus every dossier
+  of the person. It may answer `relatedTopics` (`PART_OF`, `CONTAINS` or `RELATED`), or none.
+  - Relations go to `conversation_thread_semantic_relations` (append-only, owner-only, never a parent column).
+  - Continuity, merging and splitting stay the continuity judgement's, unchanged.
+  - Both ledgers are written by `server_record_thread_semantic_knowledge_v1` AFTER the canonical commit. A write that
+    does not land never fails the analysis; it is noted as `THREAD_UNDERSTANDING_NOT_RECORDED`.
+- **C3 — durable knowledge and recovery (R-10).**
+  - **Call queue.** The third paid attempt failing for a paid or internal reason completes provider-free in the SAME
+    claim. Before, it parked for 300 s while the session's later items waited.
+  - **Written path.** `server_read_unanalysed_written_exchanges_v1` finds a written exchange a failure left unanalysed,
+    and the person's next message analyses it FIRST, in order. `server_read_semantic_failure_history_v1` gives the
+    written path the same three-paid-attempt bound, from its own content-free diagnostics.
+  - The focus prompt `focus-resolution-anchored-v3` lets a later unit understand an earlier unit kept as uncertain,
+    without rewriting it.
+- **C4 — live attention reuse (R-11).** The pure `advanceAttentionWindow` keeps the 600-word bound but steps by a
+  quarter of it, instead of sliding by the overflow on every evaluation.
+- **C5 — semantic evidence scenarios.** The new specs below are synthetic, with recorded providers. No real-LLM result
+  exists in this round (§10.6).
+
+### 10.2 Evidence per responsibility
+
+| Responsibility | Evidence (synthetic or local PostgreSQL 17) |
+|---|---|
+| C1 name from understanding, in the person's dialect, or none | `thread-understanding.spec.ts`; the evaluator spec's C1 / C2 describe; the DeepSeek adapter spec (schema, parse, `knownTopics` ref); the service spec "a judgement that names nothing records nothing" |
+| C1 rename wins, history preserved | `verify-migration-0210` T5: the alias beats QANDEEL's name in COSMOS, in the evaluator's Threads and in Replay; Replay has no name before the establishing position; a rename still wins |
+| C1 no extra provider call | the name and relations are fields of the establishment answer itself (the service spec's recorded provider answers them in its one establishment request per unit); the efficiency script's `C1_C2_understandingCalls` = 0 |
+| C2 relations without a hierarchy | the evaluator and service specs: relations map to the person's own Threads only, never to itself, and the model never sees a Thread id; `verify-migration-0210` T4 (owner-only, normalised, idempotent, an unusable relation refused whole) |
+| C3 no silent loss, no blocked session | the worker spec "no park-and-wait after the last paid failure" (4 cases); the service spec's catch-up order, catch-up failure, deferred-never-reads, third-paid-failure and unreachable-provider cases; `verify-migration-0210` T6 / T7 |
+| C3 no fabrication, no retrospective corruption | provider-free content is kept whole as uncertain; the catch-up commits before the new exchange, never after it; the understanding is written after the commit; Replay's resolver gains one branch |
+| C4 reuse | `call-attention.tracker.spec.ts` (prefix stability; `advanceAttentionWindow`, 9 steps for 2 000 words); the efficiency script's `C4_longCallWindow` (§10.5) |
+| Preservation | 0127 / 0134 (no exposed `SECURITY DEFINER` named "understanding"), the erasure cascade (T0e), the grants (service_role only), `0068`'s Thread shape (the home-placement and evaluator contracts) |
+
+### 10.3 Restrictions removed, retained or introduced
+
+| Restriction | Kind | Disposition |
+|---|---|---|
+| COSMOS E-2 D-3 "never an AI-crafted title" / N4 "not built" | meaning | **Removed** for QANDEEL's own name (R-8); the alias still wins |
+| A 300 s park after the last paid attempt, with later items waiting | failure handling | **Removed** (R-10.2) |
+| A failed written exchange stays unanalysed, with no recovery | failure handling | **Replaced** by the in-order catch-up (R-10.3) |
+| The live-attention window slides on every evaluation | efficiency | **Replaced** by a stepped window, same bound (R-11) |
+| The person's alias wins; `0068`'s label- and parent-free Thread | user authority / data integrity | **Retained** |
+| Three paid attempts, then provider-free; an unreachable provider is waited for, unpaid | spend safety (PO-approved bound) | **Retained**, now the one bound for both paths |
+| The 1..60-character name bound | presentation (the alias's own bound) | **Retained**, applied to one more source |
+| The `0191` daily budget (2 000 / person / UTC day) | spend safety net | **Retained temporarily** by the Product Owner's decision, until Stage 9; `QAN-BL-INTEL-08` stays an owned blocker |
+| — | — | **Introduced: none.** The relation vocabulary is a closed storage vocabulary for an optional answer, not a hierarchy: nothing requires a relation, and nothing is counted, scored or thresholded |
+
+### 10.4 Knowledge-recovery behaviour
+
+- **Call queue.**
+  - Attempts 1 – 2 fail for a paid reason: a counted retry, as before.
+  - Attempt 3 fails for a paid or internal reason: provider-free completion in the same claim, kept whole and recorded
+    as uncertain; the session's later items proceed.
+  - Unreachable provider, transport or integrity failure: not completed provider-free, and the unreachable case is
+    never counted. It resumes within the existing retry delay (at most the 300 s park).
+- **Head-of-line.** No item can hold its session indefinitely. A paid or internal failure terminates in at most three
+  claims. An integrity failure is settled `INTEGRITY_FAILURE` (abandoned, as before). An unreachable provider holds the
+  session only while it is unreachable, and the waiting is unpaid.
+- **Written path.**
+  - A failure leaves the exchange unanalysed and returns 503, as before.
+  - The next message analyses every earlier unanalysed exchange of the session first, oldest first. If that still
+    fails, the new exchange waits with it: nothing is analysed out of order, and nothing is lost.
+  - After three paid failures of one exchange, it completes provider-free.
+  - There is no timer, no background loop and no periodic paid retry.
+  - A deferred exchange never reads, because the worker owns it.
+- **Text-only failure path, reviewed.** A session that is never written to again keeps its unanalysed exchange,
+  visible in the diagnostics. It is analysed by the next message, never by a timer. An exchange stranded BEFORE a later
+  analysed turn cannot be analysed in order and is not offered (§10.8).
+
+### 10.5 Efficiency (free, `apps/api/scripts/intel-recovery-01-efficiency-evidence.ts`)
+
+C4 is measured on a long call: 840 evaluations, 600-word window, the production request builder and schema. Only
+the window differs.
+
+| Measure | Before (sliding) | After (stepped) |
+|---|---|---|
+| Mean stable prefix (chars) | 5 766 | 7 733 |
+| Mean unstable tail (chars) | 2 596 | 335 |
+| Stable share of the request | 0.70 | 0.958 |
+| Requests whose prior text no longer begins as the previous one did | 639 | 13 |
+
+- The 150-admission measure of §7 still holds (0.815 → 0.943).
+- No evaluation is skipped, throttled, counted or limited, and no provider-specific rule is added.
+- QRE-01's 243 evaluations after the stall (about 83 % of spend) waited on a half the refusal loop never finished. C3
+  removes the stall itself, so those evaluations settle; nothing throttles live attention.
+- C1 / C2 add zero provider calls. The prompt grows with the person's topic count, which is a limitation, not a cap
+  (§10.8).
+- Real cache-hit tokens need a funded call and are QRE-02's.
+
+### 10.6 Tests and limitations
+
+All on the final tree of this pull request, run locally on 2026-12-02:
+
+- **Type checks: clean.** `tsc --noEmit` for apps/api, the API scripts and apps/mobile.
+  - Local runs resolve `@qandeel/runtime` through a worktree junction, so temporary, uncommitted tsconfig files point
+    at this branch's `packages/runtime`. This is environmental; CI resolves it natively.
+- **Full API jest: 358 / 358 suites; 8 043 passed, 1 skipped** (the pre-existing conditional `describe`), 0 failed.
+- **Mobile.** The affected suites (the wire, the current Personal World, the Replay client, the copy gates): 26 suites,
+  364 tests, all passing.
+- **`npm run test:database`: 1 358 / 1 358.**
+- **Static contracts: 137 files, every test passing, except `forward-safety-contract`.** That one hit the local
+  harness's 600 s per-file timeout. It is environmental, not a product failure: on `main` the same meta-test fails
+  locally with 12 slow-runner failures. CI runs it.
+- **`verify-migration-0210`: 18 / 18** on PostgreSQL 17 (T0–T7). It previously stood at 12 / 12.
+- **Earlier in this round** (before the final edits):
+  - the verifier sweep: 199 PASS. `0130` (the Windows-clock grace assertion) and `0133` (`psql` not installed) are
+    environmental, as before.
+  - 0127 / 0134 PASS after the rename. No guard was weakened: `server_record_thread_semantic_knowledge_v1` replaces a
+    name containing "understanding".
+- **`npm run test:task-closure-governance-contract`: 25 / 25.**
+- **Product versus environment.**
+  - Product failures found during this round, each fixed in code or by a declared re-anchor (§10.7):
+    - the substrate import in `thread-understanding.ts`;
+    - a dynamic `import()` type in `thread-establishment.types.ts`;
+    - the banned identifier `normalize…` in the T-03B2a semantic surface, renamed to `readThreadUnderstanding` /
+      `topicNameOf`.
+  - Environmental: the junction type resolution, `forward-safety`'s timeout, `0130` and `0133`.
+- **Not run:** CI (it runs on the pull request), any real provider, any device. **iOS simulator interaction: NOT
+  TESTED.** **Android device: NOT TESTED.** No production readiness is claimed.
+
+**Synthetic versus real.** Every result above is synthetic: recorded providers, synthetic layout, or a disposable
+PostgreSQL 17. **No real-LLM result exists in this round.** No private QRE content was read, and no paid provider
+experiment was run. Naming quality, relation quality and recovery behaviour under a real provider are
+`QANDEEL-REAL-EXPERIENCE-02`'s, and that validation is mandatory.
+
+### 10.7 Re-anchored tests and contracts in this round (each declared; each names the superseded rule)
+
+| Test / contract | Previous pin | New pin |
+|---|---|---|
+| `call-attention.tracker.spec.ts` | the window slides by the overflow (10 steps) | stepped (8; `advanceAttentionWindow`) |
+| `deepseek-thread-establishment.provider.spec.ts`, `thread-establishment-evaluator.service.spec.ts`, `conversation-thread-establishment.service.spec.ts` | four proposal keys, five request fields, prompt v1 | `topicName` / `relatedTopics`, optional `knownTopics`, v2 |
+| `deepseek-focus-resolution.provider.spec.ts`, `conversation-focus-establishment.service.spec.ts` | focus prompt v2 | v3 (one instruction, R-10.4) |
+| `thread-establishment-evaluator-contract` | four keys, five fields, prompt v1, no `thread-understanding` file or import, the `0210` substrate ban | the understanding keys with their exact shapes, the optional known topics, v2, the reader file (under the same no-score ban), the `0210` exemption on 0204 / 0208's terms |
+| `canonical-home-placement-engine-contract`, `durable-thread-home-same-sp-substrate-contract` | T-03B2a blob pins; the directory list; `0210` and its verifier unexempted | re-pinned with the changed file named; `thread-understanding` admitted; `0210` and its fixture Home exempt on 0199 / 0208's terms |
+| `effective-live-focus-final-semantic-chain-cutover-contract` | seven RPC call sites; the lifecycle blob | ten (the three `0210` commands, none a chain writer); re-pinned |
+| `thread-lifecycle-cross-session-continuity-contract`, `thread-runtime-integration-readiness-contract` | `DISTINCT_NEW` reaches `establishment()`; the evaluator blob | it reaches the same evaluator through `understoodEstablishment()`, pinned to the same prior context; re-pinned |
+| `committed-conversational-unit-activation-boundary-contract` | — | unchanged: the code was fixed instead (no substrate import, a static type import) |
+| `intel-tm-01-…-truth-maintenance-contract` | no other migration names the L3 core | `0210` admitted on exactly `0200`'s terms (its one re-stated call) |
+| `s7-03` / `s7-04` / `s7-05` Replay contracts | sha256 pins of the five name-source files | re-pinned, each with its reason (`QANDEEL_NAME`) |
+| `ai-cost-01-…-ledger-contract` | the frozen adapter blobs | re-pinned (focus v3, thread v2) |
+| `database/tests/cosmos-e2-thread-names-v1` | three name sources | four (`QANDEEL_NAME`) |
+
+### 10.8 Remaining blockers and residuals
+
+- **`QAN-BL-INTEL-07`** → `VALIDATION — OPEN` (owner `INTEL-RECOVERY-01`; CRITICAL). It stays open for the
+  real-provider validation (QRE-02) and the Product Owner's semantic definition. `INTEL-SEMANTIC-REVIEW-01`'s scope is
+  implemented here; it is neither deferred away nor declared closed.
+- **`QAN-BL-INTEL-05`** stays `VALIDATION — OPEN`.
+- **`QAN-BL-INTEL-08`** stays `DEFERRED — OWNED` (Stage 9). The budget stays temporarily, by the Product Owner's
+  decision.
+- **`QAN-BL-AI-01`, `QAN-BL-VOICE-10`, `QAN-BL-INTEL-06`** are unchanged.
+- **Residuals.**
+  - The prompt carries every topic the person has, so it grows with that count.
+  - A written exchange stranded before a later analysed turn is not re-analysed (R-10.5).
+  - Relations are stored, not yet drawn (`MAP-RECOVERY`).
+  - The copy row `topicNameByQandeel` (AR «اسم اقترحه قنديل», EN "Named by QANDEEL") is PROPOSED, pending the Product
+    Owner.
+- **iOS (BG-10).** This round changes the mobile wire (one more name source) and one hint. The mobile jest suites and
+  the type check pass.
+  - **iOS simulator interaction: NOT TESTED** (a Windows host). The change-aware iOS gate runs on the pull request.
+  - **Android device: NOT TESTED.**
+  - Without that evidence, this round is not merge-ready unless the Product Owner explicitly decides otherwise.
+
+### 10.9 Replay protection
+
+- Replay is not reopened, and `REPLAY-RECOVERY-01`'s amendment is untouched. The one Replay change is the resolver's
+  branch, re-derived byte-for-byte from `0208` plus the declared edit (`verify-migration-0210` T0d).
+- QANDEEL's name never appears before the establishing position, so Replay cannot show hindsight.
+- The catch-up analyses earlier exchanges BEFORE the new one, in order, so the semantic clock never runs backwards.
+- Nothing rewrites a committed unit, a Thread, an alias or a recorded name: the ledgers are append-only, and the first
+  record wins.
+- The `s7-03` / `s7-04` / `s7-05` Replay contracts pass with declared re-pins.

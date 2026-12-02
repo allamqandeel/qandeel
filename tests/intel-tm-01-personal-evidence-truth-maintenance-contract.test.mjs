@@ -28,6 +28,7 @@ const M0151 = '0151_personal_evidence_truth_maintenance_v1.sql';
 const M0152 = '0152_memory_subject_identity_atomicity_v1.sql';
 const M0186 = '0186_s8b_03_personal_voice_notes_v1.sql';
 const M0200 = '0200_cosmos_e2_reading_reliance_gate_v1.sql';
+const M0210 = '0210_intel_recovery_01_v1.sql';
 const RECORD = 'docs/e2e/QANDEEL_INTEL_TM_01_PERSONAL_EVIDENCE_TRUTH_MAINTENANCE_IMPLEMENTATION_RECORD_v1.md';
 const MARK = ' -- INTEL-TM-01 (0151)';
 const AR = Object.freeze({
@@ -67,7 +68,11 @@ const shipped = Object.freeze({
   // Personal projection V2 withholds a Reading's own words exactly as every other surface does — and nothing else of L1 /
   // L3; it is held to exactly that below.
   m0200: read(`${MIGRATIONS}/${M0200}`),
-  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
+  // INTEL-RECOVERY-01 completion round (C1, amendment R-8): 0210 re-states 0200's projection with one declared name edit
+  // (QANDEEL's name, database/verify-migration-0210.mjs T0d), so it carries 0200's ONE call of the L3 core and nothing
+  // else of L1 / L3; it is held to exactly what 0200 is held to below.
+  m0210: read(`${MIGRATIONS}/${M0210}`),
+  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
   api: apiSources(),
   mobileApi: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
   mobileCopy: read('apps/mobile/src/understanding/copy.ts'),
@@ -107,6 +112,10 @@ function migrationViolations(world) {
   if (/personal_evidence_standing_v1/u.test(world.m0200) || (code(world.m0200).match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 1
     || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(world.m0200)) {
     out.push('0200 does more than call the L3 core once');
+  }
+  if (/personal_evidence_standing_v1/u.test(world.m0210) || (code(world.m0210).match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 1
+    || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(world.m0210)) {
+    out.push('0210 does more than re-state the one call of the L3 core 0200 makes');
   }
   // MEM-AR-01C (K-2): in 0152 the predicates appear only inside their own two CREATE OR REPLACE bodies (the Controlled
   // Changes CC-M2' and CC-M3'), and nowhere else in that migration.

@@ -34,6 +34,12 @@ export type SemanticFailureClass = (typeof SEMANTIC_FAILURE_CLASSES)[number];
 export const PROVIDER_FREE_AFTER: ReadonlySet<SemanticFailureClass> = new Set(['PROVIDER_TIMEOUT', 'PROVIDER_REJECTED', 'INTERNAL', 'STALE']);
 
 /**
+ * INTEL-RECOVERY-01: the attempts asked of a provider before a paid or internal failure is completed provider-free - the
+ * ONE bound for the call analysis queue and for a written exchange alike (the call queue's 0191 max attempts is 3).
+ */
+export const PAID_SEMANTIC_ATTEMPTS = 3;
+
+/**
  * S8B-05 CP3: the reason of a permanent integrity failure of an establishment, or null for anything else (an outage, a
  * stale context, an ordering refusal). The reused Thread-layer mappers report theirs in their own classes; the call
  * analysis worker asks here, so it reaches the Thread layer only through the establishment service's module.

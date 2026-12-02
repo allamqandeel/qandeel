@@ -89,7 +89,7 @@ test('migration 0069 is the newest, and 0064 - 0068 keep their exact pins', () =
   assert.ok(existsSync(new URL('database/verify-migration-0069.mjs', root)));
   assert.ok(existsSync(new URL('database/tests/thread-runtime-integration-readiness-v1.test.mjs', root)));
   // The frozen T-03B2a / T-03B2b1 / T-03B2b2 semantic authorities are untouched.
-  assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-evaluator.service.ts`)), '0ff65829dc0dd81f909132c13941dc7700f74bdd' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); nothing else changed */);
+  assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-evaluator.service.ts`)), 'bb24af116e80bbb4fabc9103c1d4ca89d621867b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations (was 0ff65829) */);
   assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-validator.ts`)), '9b515e4eb15491e6899a87a887683ebf1a33a92a');
   assert.equal(gitBlobId(read(`${FOCUS_DIR}/conversation-focus-establishment.service.ts`)), '88455500c66585b8d40dd4077e185e669a398a89');
 });

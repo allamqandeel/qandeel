@@ -1,7 +1,8 @@
 # QANDEEL INTEL-RECOVERY-01 — Intelligence Recovery: Controlled Amendment v1.0
 
-**Status:** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (INTEL-RECOVERY-01, 2026-12-02) — IMPLEMENTED
-(`0210`, the API) — NOT MERGED — NOT EFFECTIVE`. It binds only when the INTEL-RECOVERY-01 pull request merges on the
+**Status:** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (INTEL-RECOVERY-01, 2026-12-02; extended by the
+Product Owner's Approved Completion Round, 2026-12-02: R-8 – R-11) — IMPLEMENTED (`0210`, the API, the mobile wire) — NOT
+MERGED — NOT EFFECTIVE`. It binds only when the INTEL-RECOVERY-01 pull request merges on the
 Product Owner's explicit authorization. Until then the provisions it names stay in force as written.
 
 **Task:** `INTEL-RECOVERY-01 — QANDEEL Intelligence Recovery` (the second task of the Product Owner's `RECOVERY-01`
@@ -89,12 +90,71 @@ are unchanged.
    stays only as the safety net recorded in `QAN-BL-INTEL-08` (owner Stage 9); the per-call emergency spend guard keeps
    its current unset default.
 
+### R-8 — QANDEEL names a topic from what it understood (C1; supersedes COSMOS E-2 D-3's "never an AI title" and N4's "not built")
+
+1. The ONE judgement that decides whether a new Thread exists (the Thread-establishment call) also proposes the topic's
+   name: what the subject IS, understood from the whole committed conversation, in the person's language and dialect
+   (Egyptian Arabic stays Egyptian Arabic). No extra provider call, no second naming engine.
+2. The model may answer no name (`null`) when the subject is not yet clear: the person's own grounding wording then names
+   the topic, as before. A name is never required, never a keyword, never a cut of the person's sentence by rule.
+3. The name is stored beside the Thread, never on it (`conversation_thread_semantic_names`, append-only, first record
+   wins, removed with the Thread); `conversation_threads` stays label-free (`0068`).
+4. Precedence everywhere a topic is named (the Personal world, the historical projection, the live evaluator's Threads,
+   Replay): the person's alias, then QANDEEL's name, then the grounding wording, then `NONE`. A rename always wins and
+   stays the person's authority.
+5. Replay shows QANDEEL's name only from the position the topic was established at (evidence
+   `ESTABLISHMENT_JUDGEMENT`); before that there is no name. Replay is not rebuilt: its resolver gains one branch
+   (REPLAY-DIST-01 §7.5 anticipated it).
+6. The bound (1..60 characters) is the alias's presentation bound, not a semantic rule. An unusable name is dropped with
+   a content-free code, never refused.
+
+### R-9 — Topics relate without a forced hierarchy (C2)
+
+1. The same judgement may relate the new topic to topics the person already has — `PART_OF` (a sub-topic of a broader
+   one), `CONTAINS` (the broader one), `RELATED` — or to none (the normal answer). The model sees those topics as
+   opaque refs with the person's own words; it never sees or writes a Thread id.
+2. A relation never merges, splits, moves or re-identifies a topic; continuity (continue an existing topic vs. a new
+   one) stays the continuity judgement's, unchanged. No fixed hierarchy, no count, no similarity threshold.
+3. Relations are stored in their own ledger (`conversation_thread_semantic_relations`), owner-only, never a parent
+   column on the Thread (`0068` unchanged). Rendering them is `MAP-RECOVERY`'s, not this task's.
+4. Implicit references, corrections, negations and intent changes are understood by the focus and continuity judgements
+   (R-1, R-6), and a unit kept without being understood can be understood later from a later unit (R-10.4).
+
+### R-10 — No lost knowledge, no endless paid retry, no blocked session (C3)
+
+1. The three paid attempts are the ONE bound for the call queue and the written path alike (`PAID_SEMANTIC_ATTEMPTS`).
+2. Call queue: when the last paid attempt fails for a paid or internal reason, the item completes provider-free in the
+   SAME claim. Before, it first parked for 300 s while every later item of the session waited behind it. An unreachable
+   provider is never counted and is waited for, unpaid: once it is reachable the item resumes within the existing
+   retry delay (at most the 300 s park), never later.
+3. Written path: a written exchange a failure left unanalysed is found again
+   (`server_read_unanalysed_written_exchanges_v1`) and analysed FIRST, in order, when the person sends their next
+   message. Nothing is analysed out of order or with hindsight; there is no timer and no periodic retry. After three paid
+   failures of that exchange (read from its own content-free diagnostics), it completes provider-free.
+4. Provider-free content is kept whole, in the person's words, recorded as uncertain — never deleted and never
+   fabricated. Later units carry it as prior context, and the focus judgement may understand it from a later unit
+   (prompt `focus-resolution-anchored-v3`) without rewriting the earlier unit or its history.
+5. A written exchange left unanalysed BEFORE a later analysed turn of the same session cannot be analysed in order and is
+   not offered (a recorded residual, never a silent rewrite of history).
+
+### R-11 — Live attention reuses what it sent (C4)
+
+The prior-text window keeps its bound (600 words) but, past the bound, steps by a quarter of it instead of sliding by
+exactly the overflow. Between steps each request begins as the previous one did, so the provider can reuse it. Nothing
+is evaluated less often, and no throttle, daily limit, fixed evaluation count or provider-specific rule is added.
+
+### The Product Owner's budget decision (completion round, 2026-12-02)
+
+The `0191` budget of 2,000 attempts per person per UTC day stays, temporarily, until Stage 9. `QAN-BL-INTEL-08` remains
+an owned production-release blocker. No other consumption cap is introduced and legitimate funded use is not restricted.
+
 ## 3. Unchanged
 
 The owner and user isolation of every command; the Session Semantic Clock; the half coordinator's order gate; integrity
 abandonment; evidence grounding (exact excerpts, allowlisted identities, CU-10 cardinality); the SQL Thread-promotion
 rules (`0068` / `0070`); Safety; the account erasure; the provider abstraction (no provider migration is made);
-Replay (not reopened).
+Replay (not reopened: one name branch is added to its resolver, R-8.5). `0068`'s label- and parent-free Thread shape.
+The continuity judgement and its screening.
 
 ## 4. Provisions replaced at their source, once effective
 
@@ -108,3 +168,10 @@ Replay (not reopened).
 - S8B-05 contract §3 (empty heard reply) as applied to words from before the call: their folding into the current
   message.
 - INTEL-LIVE-01's attention schema layout (prompt v5 → v6; the instructions are unchanged).
+- COSMOS E-2 D-3 / D-12–D-13 (`docs/historical-projection-v1.md`): "never an AI-crafted title" and "N4 remains unbuilt"
+  — QANDEEL's own name joins the closed name-source set (`QANDEEL_NAME`), below the alias (R-8).
+- The Thread-establishment prompt and schema (`thread-establishment-evidence-path-deepseek-v1` → `-v2`): the topic's name
+  and relations are added; the decision, paths, evidence and anchor rules are unchanged.
+- The focus prompt (`focus-resolution-anchored-v2` → `-v3`): one instruction added (R-10.4).
+- The call queue's park after the last paid attempt (S8B-05 CP3 / R-2.2's "after them"): now the same claim (R-10.2).
+- The live-attention window's per-evaluation slide (INTEL-LIVE-01 CP1): now stepped (R-11).

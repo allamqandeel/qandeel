@@ -313,7 +313,7 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-NAV-04` | No Full Personal Detail Surface Beyond the PEEK (PERSONAL-DETAIL-01) | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-CI-04` | iOS World Gate (BG-10): Maestro Hangs Leave Cases NOT TESTED, Evidence Is Lost When the Job Is Cancelled, and the iPhone SE Cell Exceeds Its Time Budget | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-CI-05` | Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database | `UNASSIGNED` | `LOW` | `OPEN — UNASSIGNED` |
-| `QAN-BL-INTEL-07` | Semantic Understanding & Knowledge Formation Review: Topics Are Lost or Fragmented, and an Earlier Unanswered Turn Is Merged Into the Current Intent (H-3, O-2) — CRITICAL, Mandatory Release Blocker | `INTEL-RECOVERY-01 — QANDEEL Intelligence Recovery (consolidates INTEL-SEMANTIC-REVIEW-01)` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-07` | Semantic Understanding & Knowledge Formation Review: Topics Are Lost or Fragmented, and an Earlier Unanswered Turn Is Merged Into the Current Intent (H-3, O-2) — CRITICAL, Mandatory Release Blocker | `INTEL-RECOVERY-01 — QANDEEL Intelligence Recovery (consolidates INTEL-SEMANTIC-REVIEW-01)` | `HIGH` | `VALIDATION — OPEN` |
 | `QAN-BL-VOICE-10` | Live-Call Spoken Reply Capacity: Vertex TTS Answers 429 Under Load and a Failed Reply Is Silent (F-01 Not Installed) (H-TTS) — Mandatory Release-Readiness Blocker | `UNASSIGNED` | `HIGH` | `OPEN — UNASSIGNED` |
 | `QAN-BL-MOB-06` | Replay Stage Residual Stalls: 0 – 2 Stage Stalls of 66.6 – 99.9 ms per Playthrough on HONOR During Audio Playback (H-6, Cause Not Established) | `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-REPLAY-PUB-01` | Publishing a Replay Video Has No Product Caller: I-06C's PUBLISH Path Is `auth.uid()`-Only and the In-App Audience Binding Is Not Implemented | `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | `HIGH` | `DEFERRED — OWNED` |
@@ -4455,6 +4455,26 @@ Not done, and it keeps this item open:
 
 The classification (CRITICAL, a mandatory production release blocker) and the status are unchanged.
 
+*Completion round (`INTEL-RECOVERY-01`, the Product Owner's "PO Approved Completion Round", 2026-12-02; effective from the
+merge of its pull request; not a closure):* the implementation obligations of this item are now delivered, synthetically
+([record](e2e/QANDEEL_INTEL_RECOVERY_01_RECORD_v1.md) §10; [amendment](canonical-authority/connected-worlds-v2/architecture/QANDEEL_INTEL_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0.md) R-8 – R-11):
+- **Smart topic naming (C1).** The ONE establishing judgement also names the topic from what it understood, in the
+  person's language and dialect, or answers nothing when the subject is not yet clear. No extra provider call and no
+  second naming engine. The person's rename always wins; Replay shows QANDEEL's name only from the moment the topic was
+  established (`0210`).
+- **Main topics, subtopics and relations (C2).** The same judgement may relate a new topic to the person's existing
+  topics (`PART_OF` / `CONTAINS` / `RELATED`), or to none. Nothing is merged, split or forced into a hierarchy, and
+  rendering relations is `MAP-RECOVERY`'s.
+- **Durable knowledge (C3).** No silent loss, no endless or periodic paid retry, no blocked session (R-10).
+
+**Status: `DEFERRED — OWNED` → `VALIDATION — OPEN`** (owner `INTEL-RECOVERY-01`, unchanged). It is neither deferred
+away nor closed. What keeps it open:
+- the real-provider validation of naming, relations and recovery quality, in `QANDEEL-REAL-EXPERIENCE-02` (mandatory;
+  every proof so far is synthetic);
+- the Product Owner's semantic definition, still pending.
+
+It stays CRITICAL and a mandatory production release blocker.
+
 ### `QAN-BL-VOICE-10` — Live-Call Spoken Reply Capacity: Vertex TTS Answers 429 Under Load and a Failed Reply Is Silent (F-01 Not Installed) (H-TTS) — Mandatory Release-Readiness Blocker
 
 - **Title / Finding:** in the HONOR session, 12 of 34 call synthesis requests failed. Three are confirmed HTTP 429; seven
@@ -4919,6 +4939,12 @@ Roadmap §3 "Plans / Credits / Usage Economy".
 
 Admitted at the Product Owner's designation (Issue #421; `QANDEEL-REAL-EXPERIENCE-01` review, 2026-12-01). Documentation
 only; migration `0191` stays as merged. Nothing here authorizes implementation or starts Stage 9 (BG-07).
+
+*The Product Owner's budget decision (`INTEL-RECOVERY-01` completion round, 2026-12-02; not a disposition).* The
+`0191` budget of 2,000 attempts per person per UTC day stays, **temporarily, until Stage 9**. This item remains an owned
+production-release blocker: status `DEFERRED — OWNED`, owner Stage 9, exit criterion unchanged. Legitimate funded use is
+not to be restricted and no other consumption cap is to be introduced; `INTEL-RECOVERY-01` introduces none (record §10).
+With R-2 / R-10 a deterministic refusal can no longer consume the budget in a loop.
 
 ## 6. Tombstones
 
@@ -7869,6 +7895,24 @@ merge of its pull request).** Everything above stays as recorded.
 - **New residue (BG-06):** none admitted. The record §9 lists what stays open and where it is already owned. The
   Interaction Preference turn that reaches the Intent judgement is accepted behaviour, not an obligation.
 - **Index after this change: 124 items (adds none, removes none); 62 / 6 / 18 / 38 by status, 69 / 50 / 5 by
+  severity.**
+
+**`INTEL-RECOVERY-01` — the Product Owner's Approved Completion Round (2026-12-02; the same pull request; effective from
+its merge).** Everything above stays as recorded.
+- **Dispositions (BG-08).**
+  - `QAN-BL-INTEL-07`: `DEFERRED — OWNED` → `VALIDATION — OPEN`, owner `INTEL-RECOVERY-01`. Smart topic naming (C1),
+    relations without a forced hierarchy (C2) and durable knowledge (C3) are implemented, synthetically. It stays open for
+    the real-provider validation in `QANDEEL-REAL-EXPERIENCE-02` and the Product Owner's semantic definition, and stays
+    CRITICAL. It is not deferred away and not closed.
+  - `QAN-BL-INTEL-05`: stays `VALIDATION — OPEN`. The completion round removes the 300 s park-and-wait after the last
+    paid attempt, and adds the written path's three-attempt bound and the in-order catch-up (R-10). The real-path proof
+    is still `QANDEEL-REAL-EXPERIENCE-02`'s.
+  - `QAN-BL-INTEL-08`: unchanged, `DEFERRED — OWNED` (Stage 9). The Product Owner keeps the `0191` budget temporarily,
+    until Stage 9, and the item remains an owned production-release blocker.
+- **New residue (BG-06):** none admitted. The record §10 lists what stays visible: the prompt growing with the person's
+  topic count, the stranded-exchange residual and synthetic-only evidence. Each is already owned by this item or by
+  `QANDEEL-REAL-EXPERIENCE-02`.
+- **Index after this change: 124 items (adds none, removes none); 61 / 7 / 18 / 38 by status, 69 / 50 / 5 by
   severity.**
 
 ## 8. What is deliberately not in this backlog

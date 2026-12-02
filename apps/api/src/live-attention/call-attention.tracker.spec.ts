@@ -1,5 +1,5 @@
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
-import { CallAttentionTracker, withoutRepeatedSets } from './call-attention.tracker';
+import { CallAttentionTracker, advanceAttentionWindow, withoutRepeatedSets } from './call-attention.tracker';
 import type { AttentionObservation, ProvisionalAttentionConfig } from './provisional-attention.types';
 import { FakeAttentionEvaluator, InMemoryAttentionStore, none, set, usage } from './testing/fake-attention-evaluator';
 
@@ -167,7 +167,30 @@ describe('INTEL-LIVE-01 CP1: the provisional attention tracker', () => {
     h.tracker.evidence('USER', 'h', 200, 300);
     await flush();
     expect(h.evaluator.inputs[2]!.carryRequired).toBe(true);
-    expect(h.evaluator.inputs[2]!.priorText.split(' ')).toHaveLength(10);
+    // RE-ANCHORED (INTEL-RECOVERY-01 C4): past the bound the window is trimmed by a whole step (a quarter of the bound),
+    // not by exactly the overflow, so the prior text stays a stable prefix between steps. It never exceeds the bound.
+    expect(h.evaluator.inputs[2]!.priorText.split(' ')).toHaveLength(8);
+  });
+
+  it('INTEL-RECOVERY-01 C4: between steps the prior text only grows at its end, so each request begins as the last did', async () => {
+    const h = harness({ config: { maxTurnTextWords: 40 } });
+    await h.tracker.start();
+    for (let i = 0; i < 24; i += 1) {
+      h.tracker.evidence('USER', `w${i}a w${i}b w${i}c`, i * 100, i * 100 + 90);
+      await flush();
+    }
+    const prior = h.evaluator.inputs.map((input) => input.priorText);
+    let kept = 0;
+    let stepped = 0;
+    for (let i = 1; i < prior.length; i += 1) {
+      expect(prior[i]!.split(' ').filter((w) => w !== '').length).toBeLessThanOrEqual(40);
+      if (prior[i]!.startsWith(prior[i - 1]!)) kept += 1;
+      else stepped += 1;
+    }
+    // 72 words through a 40-word window: the prefix moves only on a step, never on every evaluation.
+    expect(stepped).toBeGreaterThan(0);
+    expect(stepped).toBeLessThanOrEqual(Math.ceil((72 - 40) / 10) + 1);
+    expect(kept).toBeGreaterThan(stepped * 2);
   });
 
   it('a span longer than the bound is admitted as consecutive whole sub-spans, none cut, none dropped', async () => {
@@ -364,5 +387,36 @@ describe('INTEL-LIVE-01 CP1: mechanical duplication (PO directive 2026-11-25 §2
     expect(h.store.records.map((r) => r.outcome)).toEqual(['DEVELOPMENTS', 'NONE']);
     expect(h.store.events).toHaveLength(1);
     expect(h.tracker.snapshot().tracks.USER).toMatchObject({ coveredTo: 900, pending: 0, open: ['job'] });
+  });
+});
+
+describe('INTEL-RECOVERY-01 C4: the stepped prior-text window', () => {
+  const words = (n: number, from = 0): string[] => Array.from({ length: n }, (_, i) => `w${from + i}`);
+
+  it('below the bound it only grows: nothing leaves, nothing is trimmed', () => {
+    expect(advanceAttentionWindow(words(3), words(2, 3), 10)).toEqual({ window: words(5), trimmed: false });
+    expect(advanceAttentionWindow(words(8), words(2, 8), 10)).toEqual({ window: words(10), trimmed: false });
+  });
+
+  it('past the bound the oldest words leave by a whole step, keeping the newest; it never exceeds the bound', () => {
+    const next = advanceAttentionWindow(words(10), words(1, 10), 10);
+    expect(next.trimmed).toBe(true);
+    expect(next.window).toEqual(words(8, 3));
+    const big = advanceAttentionWindow(words(10), words(25, 10), 10);
+    expect(big.window).toEqual(words(8, 27));
+  });
+
+  it('the production bound (600) steps by 150: the prefix moves once per step, not once per evaluation', () => {
+    let window: readonly string[] = [];
+    let steps = 0;
+    for (let i = 0; i < 2_000; i += 10) {
+      const next = advanceAttentionWindow(window, words(10, i), 600);
+      expect(next.window.length).toBeLessThanOrEqual(600);
+      if (next.trimmed) steps += 1;
+      window = next.window;
+    }
+    // 2,000 words in 10-word evaluations through a 600-word window: the first step at word 610, then one per 160 words -
+    // 9 prefix moves, instead of a slide on every one of the 140 evaluations past the bound.
+    expect(steps).toBe(9);
   });
 });

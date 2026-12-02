@@ -18,7 +18,7 @@ export const FOCUS_RESOLUTION_MAX_RETRIES = 0 as const;
  * the instructions that shaped a resolution decision change. S8A-03: the schema
  * now travels in the instruction (DeepSeek JSON Output), so the identity changed.
  */
-export const FOCUS_RESOLUTION_PROMPT_VERSION = 'focus-resolution-anchored-v2';
+export const FOCUS_RESOLUTION_PROMPT_VERSION = 'focus-resolution-anchored-v3';
 
 export interface FocusResolutionDeepSeekConfig {
   provider: 'DEEPSEEK';

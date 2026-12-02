@@ -147,8 +147,8 @@ const CENSUS = [
   { transport: 'apps/api/src/model-router/providers/deepseek/deepseek-client.ts', family: null },
   { transport: 'apps/api/src/model-router/providers/deepseek/deepseek-model-router.ts', family: 'CONVERSATION_REPLY' },
   { transport: 'apps/api/src/conversation-unit/deepseek-cu-segmentation.provider.ts', family: 'CU_SEGMENTATION', frozen: '695bf77505e6ba1fa32a5b32312e102f77b45caf' },
-  { transport: 'apps/api/src/conversational-focus/deepseek-focus-resolution.provider.ts', family: 'FOCUS_RESOLUTION', frozen: '04d7038e78cc969fd63422a2d4735e190ce5d24d' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 22cd4f2e): provider-neutral answer reading and the static focus prompt v2 (amendment R-1, R-7) */ },
-  { transport: 'apps/api/src/thread-establishment/deepseek-thread-establishment.provider.ts', family: 'THREAD_FORMATION', frozen: 'e34c43cbfa8b583d14daeb66255b733f49bcdc85' },
+  { transport: 'apps/api/src/conversational-focus/deepseek-focus-resolution.provider.ts', family: 'FOCUS_RESOLUTION', frozen: 'bcc5bf85250e6a4f8833e7e5f3e363813a1662ff' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 22cd4f2e, then 04d7038e): provider-neutral answer reading and the static focus prompt v2 (amendment R-1, R-7); prompt v3 lets an earlier unresolved unit be understood from a later one (R-10.4) */ },
+  { transport: 'apps/api/src/thread-establishment/deepseek-thread-establishment.provider.ts', family: 'THREAD_FORMATION', frozen: '2e4f94d490599459abb0b111a5260584768bb1f7' /* RE-ANCHORED by INTEL-RECOVERY-01 (was e34c43cb): the same establishment call also proposes the topic's name and relations, prompt v2 (amendment R-8, R-9) */ },
   { transport: 'apps/api/src/thread-lifecycle/deepseek-thread-continuity.provider.ts', family: 'THREAD_CONTINUITY', frozen: '94e0005eea59fd2233ec5bab927bc4f9fcd22b2a' },
   // S8B-03 CP1 (2026-10-31, Controlled Amendment E5, PO-approved contract v1.2): the three hypothesis adapters re-pinned for
   // the MACHINE_ASR source and confirmedByTyping on the outgoing items and the approved M-01 text, appended only when a voice

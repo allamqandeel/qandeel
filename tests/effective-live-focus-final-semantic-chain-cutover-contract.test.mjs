@@ -141,7 +141,7 @@ test('migration 0071 remains frozen, 0064 - 0070 keep their exact pins, the deli
   assert.doesNotMatch(delivered, /T-03D[a-z]\b|T-03D-[0-9]|\bD[ab]\b task|split task|sub-task|subtask/iu, 'T-03D is one task');
   // The frozen semantic authorities this chain RUNS are untouched.
   for (const [file, blob] of [
-    ['apps/api/src/thread-establishment/thread-establishment-evaluator.service.ts', '0ff65829dc0dd81f909132c13941dc7700f74bdd' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); nothing else changed */],
+    ['apps/api/src/thread-establishment/thread-establishment-evaluator.service.ts', 'bb24af116e80bbb4fabc9103c1d4ca89d621867b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations (was 0ff65829) */],
     ['apps/api/src/thread-establishment/conversation-thread-establishment.service.ts', '105f5097dc10bcb8e717b2ac1db6aed6618c4015'],
     ['apps/api/src/conversational-focus/conversation-focus-establishment.service.ts', '88455500c66585b8d40dd4077e185e669a398a89'],
     ['apps/api/src/conversational-focus/conversational-focus-evaluator.service.ts', '01c2ecc08cf59a83484d10ee7e55bf8af985feb1' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 2a304432): one structural re-ask, an UNCERTAIN result and the PROVIDER_FREE mode (amendment R-1, R-2) */],
@@ -151,7 +151,7 @@ test('migration 0071 remains frozen, 0064 - 0070 keep their exact pins, the deli
     ['apps/api/src/conversation-unit/conversation-unit.repository.ts', 'ceb86c3047067055c5a7b1b8699097f9e045a271'],
     ['apps/api/src/conversation-unit/conversation-temporal-establishment.service.ts', '6ddcaf4fcfdaa0c1c437cdad374a134e198b922e'],
     // The T-03B3 walk is exported for reuse (its body is unchanged); pinned as the T-03D baseline.
-    ['apps/api/src/thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts', 'a3b8dac6aaaf8f8d91794b3baca801a92909425a' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 4d9c55a5): an unusable Thread-layer proposal is held, never a refusal (amendment R-1) */],
+    ['apps/api/src/thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts', 'ba78fa69f4684b5819db1ffeed256c5bee99275d' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 4d9c55a5): an unusable Thread-layer proposal is held, never a refusal (amendment R-1); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations: the judgement's known topics come from the person's dossiers, and its understanding is recorded after the canonical commit (was a3b8dac6) */],
   ]) {
     assert.equal(gitBlobId(read(file)), blob, `${file} is byte-identical to the T-03D baseline`);
   }
@@ -308,7 +308,13 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   // writer (R-4). Neither commits a semantic chain; the two coordinators above stay the only writers of one.
   assert.ok(repository.includes("'server_defer_text_exchange_to_analysis_order_v1'"), 'the repository calls the 0210 deferral');
   assert.ok(repository.includes("'server_record_semantic_analysis_diagnostics_v1'"), 'the repository calls the 0210 diagnostics writer');
-  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 7, 'exactly seven RPC call sites');
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (0210 §4 / §5; was: exactly seven): the eighth to tenth call sites
+  // record QANDEEL's understanding of a new topic in its own ledgers (amendment R-8 / R-9), and read the session's
+  // unanalysed written exchanges and a turn's content-free failure history (R-10). None commits a semantic chain.
+  assert.ok(repository.includes("'server_record_thread_semantic_knowledge_v1'"), 'the repository calls the 0210 understanding writer');
+  assert.ok(repository.includes("'server_read_unanalysed_written_exchanges_v1'"), 'the repository calls the 0210 unanalysed reader');
+  assert.ok(repository.includes("'server_read_semantic_failure_history_v1'"), 'the repository calls the 0210 failure-history reader');
+  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 10, 'exactly ten RPC call sites');
   assert.doesNotMatch(productionCode, /commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|with_focus_v1|with_focus_and_thread_v1|with_focus_thread_lifecycle_v1|commit_conversation_units_with_full_semantic_chain_v1/u,
     'no legacy, predecessor or per-batch writer is ever called from the runtime');
   // The T-03A2 delivery reads: the snapshot now comes from the authenticated LF snapshot read; the LF catch-up read exists beside the committed-CU one.

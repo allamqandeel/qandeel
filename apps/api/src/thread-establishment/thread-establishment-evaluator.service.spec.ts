@@ -292,7 +292,8 @@ describe('core promotion (fixtures 1-16)', () => {
     for (const payload of [JSON.stringify(provider.requests[0]), JSON.stringify(first)]) {
       expect(payload).not.toMatch(/timestamp|createdAt|elapsed|duration|\d{4}-\d{2}-\d{2}T|sessionPosition|session_position/u);
     }
-    expect(Object.keys(provider.requests[0]).sort()).toEqual(['currentCu', 'currentFocusSemantics', 'focusAttentionHistory', 'priorCus', 'schemaVersion']);
+    // RE-ANCHORED (INTEL-RECOVERY-01 C1 / C2): the request also names the person's known topics (opaque refs, their own words).
+    expect(Object.keys(provider.requests[0]).sort()).toEqual(['currentCu', 'currentFocusSemantics', 'focusAttentionHistory', 'knownTopics', 'priorCus', 'schemaVersion']);
   });
 
   it('13. old focus evidence + intervening committed material + independent return establishes by TE-03', async () => {
@@ -387,7 +388,8 @@ describe('non-authoritative signals (fixtures 21-25)', () => {
     await service(provider).evaluateOne(input(cu('cu-an', 'أحمد نفسه بدأ يقلقني.'), semantics('cu-an', START(F_AHMED)), smuggled));
     const keys = keysOf(provider.requests[0]);
     expect(keys.filter((key) => /reading|unknown|count|rank|score|confidence|importance|similarity|embedding|thread|home|spatial|timestamp|createdAt|sessionPosition|liveFocus|established/iu.test(key))).toEqual([]);
-    expect(Object.keys(provider.requests[0]).sort()).toEqual(['currentCu', 'currentFocusSemantics', 'focusAttentionHistory', 'priorCus', 'schemaVersion']);
+    // RE-ANCHORED (INTEL-RECOVERY-01 C1 / C2): the request also names the person's known topics (opaque refs, their own words).
+    expect(Object.keys(provider.requests[0]).sort()).toEqual(['currentCu', 'currentFocusSemantics', 'focusAttentionHistory', 'knownTopics', 'priorCus', 'schemaVersion']);
   });
 
   it('24. a confidence / rank smuggled into a proposal has no channel into the prepared result', async () => {
@@ -633,7 +635,8 @@ describe('fail closed (fixtures 40-46) and input gates', () => {
     });
     expect(THREAD_ESTABLISHMENT_EVALUATOR_VERSION).toBe('thread-establishment-evaluator-v1');
     expect(THREAD_ESTABLISHMENT_POLICY_VERSION).toBe('stage-1.3-thread-establishment-v1');
-    expect(THREAD_ESTABLISHMENT_PROMPT_VERSION).toBe('thread-establishment-evidence-path-deepseek-v1');
+    // RE-ANCHORED (INTEL-RECOVERY-01 C1 / C2): the prompt now also asks for the topic's understanding.
+    expect(THREAD_ESTABLISHMENT_PROMPT_VERSION).toBe('thread-establishment-evidence-path-deepseek-v2');
     expect(JSON.stringify(result)).not.toMatch(/threadId|thread_id|homeAnchor|home_anchor|spatial|sessionPosition|session_position|liveFocus|createdAt|timestamp|\d{4}-\d{2}-\d{2}T/u);
   });
 });
@@ -742,5 +745,53 @@ describe('Targeted Fix R1: same-turn forward history (FIX-T03B2A-01), latest-foc
     ], HISTORY);
     expect(exchange.results.map((r) => r.cuId)).toEqual(['cu-e1', 'cu-e2', 'cu-e3']);
     expect(provider.requests.slice(1).map((r) => [r.currentCu.sourceTurnId, r.currentCu.sourceRole])).toEqual([['turn-30', 'USER'], ['turn-30', 'USER'], ['turn-31', 'ASSISTANT']]);
+  });
+});
+
+describe('INTEL-RECOVERY-01 C1 / C2: the establishing judgement\'s understanding of the topic', () => {
+  const KNOWN = [{ topicRef: 'T1', surfaces: ['الفريق'] }];
+  const withKnown = (base: ThreadEstablishmentEvaluationInput): ThreadEstablishmentEvaluationInput => ({ ...base, knownTopics: KNOWN });
+
+  it('an ESTABLISH decision carries its normalised name and relations, from the SAME single provider call', async () => {
+    const provider = FakeThreadEstablishmentProvider.returning({
+      ...te01('cu-sel', SELECTION), topicName: '  زعل أحمد   في الفريق ', relatedTopics: [{ topicRef: 'T1', relation: 'PART_OF' }],
+    });
+    const { result, understanding } = await service(provider).evaluateOneUnderstood(withKnown(input(SELECTION_CU, semantics('cu-sel', START(F_AHMED, 'EXPLICIT_FOCUS_SHIFT')))));
+    expect(result.decision).toBe('ESTABLISH_THREAD');
+    expect(understanding).toEqual({ topicName: 'زعل أحمد في الفريق', relatedTopics: [{ topicRef: 'T1', relation: 'PART_OF' }], repairs: [] });
+    expect(provider.requests).toHaveLength(1);
+    expect(provider.requests[0]!.knownTopics).toEqual(KNOWN);
+  });
+
+  it('no name given: the topic keeps the person\'s own words; nothing is forced', async () => {
+    const provider = FakeThreadEstablishmentProvider.returning({ ...te01('cu-sel', SELECTION), topicName: null, relatedTopics: [] });
+    const { understanding } = await service(provider).evaluateOneUnderstood(withKnown(input(SELECTION_CU, semantics('cu-sel', START(F_AHMED, 'EXPLICIT_FOCUS_SHIFT')))));
+    expect(understanding).toEqual({ topicName: null, relatedTopics: [], repairs: [] });
+  });
+
+  it('an unusable understanding is dropped with a code and never changes or refuses the decision', async () => {
+    const provider = FakeThreadEstablishmentProvider.returning({
+      ...te01('cu-sel', SELECTION), topicName: 'x'.repeat(61), relatedTopics: [{ topicRef: 'T7', relation: 'RELATED' }],
+    });
+    const { result, understanding } = await service(provider).evaluateOneUnderstood(withKnown(input(SELECTION_CU, semantics('cu-sel', START(F_AHMED, 'EXPLICIT_FOCUS_SHIFT')))));
+    expect(result.decision).toBe('ESTABLISH_THREAD');
+    expect(understanding).toEqual({ topicName: null, relatedTopics: [], repairs: ['TOPIC_NAME_DROPPED', 'TOPIC_RELATION_DROPPED'] });
+  });
+
+  it('no establishment, no understanding: a name proposed with NO_ESTABLISHMENT is ignored, and no Thread means nothing named', async () => {
+    const provider = FakeThreadEstablishmentProvider.returning({ ...NO, topicName: 'اسم', relatedTopics: [{ topicRef: 'T1', relation: 'RELATED' }] });
+    const { result, understanding } = await service(provider).evaluateOneUnderstood(withKnown(input(SELECTION_CU, semantics('cu-sel', START(F_AHMED, 'EXPLICIT_FOCUS_SHIFT')))));
+    expect(result.decision).toBe('NO_ESTABLISHMENT');
+    expect(understanding).toBeNull();
+    const silent = FakeThreadEstablishmentProvider.returning(te01('cu-sel', SELECTION));
+    expect((await service(silent).evaluateOneUnderstood(input(SELECTION_CU, semantics('cu-sel', NONE())))).understanding).toBeNull();
+    expect(silent.requests).toHaveLength(0);
+  });
+
+  it('evaluateOne is unchanged: the same decision, without the understanding', async () => {
+    const provider = FakeThreadEstablishmentProvider.returning({ ...te01('cu-sel', SELECTION), topicName: 'اسم', relatedTopics: [] });
+    const result = await service(provider).evaluateOne(input(SELECTION_CU, semantics('cu-sel', START(F_AHMED, 'EXPLICIT_FOCUS_SHIFT'))));
+    expect(result.decision).toBe('ESTABLISH_THREAD');
+    expect('topicName' in result).toBe(false);
   });
 });

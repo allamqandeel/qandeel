@@ -88,6 +88,24 @@ type Stop = 'FENCED' | 'NOT_FOUND' | 'CALL_ENDED' | 'CLOSED' | 'HANDOVER';
 const wordsOf = (text: string): string[] => text.trim().split(/\s+/u).filter((w) => w !== '');
 
 /**
+ * INTEL-RECOVERY-01 (C4): the prior-text window after newly evaluated words join it. It never holds more than
+ * `maxWords` (A2 §3, unchanged). Past the bound it is trimmed by a whole STEP (a quarter of the bound) instead of by
+ * exactly the overflow: between steps the window only grows at its end, so every evaluation's request begins with the
+ * same text as the previous one and a provider's prefix cache can reuse it. A one-word slide on every evaluation (the
+ * previous behaviour) changed the request's first words each time, so nothing after the static instructions was ever
+ * reusable. What leaves the window is still carried by the evaluator's context carry, exactly as before.
+ */
+export function advanceAttentionWindow(window: readonly string[], words: readonly string[], maxWords: number): {
+  readonly window: readonly string[];
+  readonly trimmed: boolean;
+} {
+  const grown = [...window, ...words];
+  if (grown.length <= maxWords) return { window: grown, trimmed: false };
+  const step = Math.max(1, Math.floor(maxWords / 4));
+  return { window: grown.slice(grown.length - Math.max(0, maxWords - step)), trimmed: true };
+}
+
+/**
  * PO directive "Semantic Freedom & Targeted Cross-Platform Validation" (2026-11-25) §2, actual mechanical duplication: a
  * SET naming an open subject exactly as it is already open (the same key, label, kind, confidence and Thread) changes
  * nothing, so it is not a development and is not written; an answer left with none is a NONE. It compares the answer with
@@ -492,13 +510,14 @@ export class CallAttentionTracker {
     ledger.coveredTo = Math.max(ledger.coveredTo, to);
   }
 
-  /** The evaluated words join the window; past the bound the oldest leave it (the evaluator's carry keeps what matters). */
+  /**
+   * The evaluated words join the window; past the bound the oldest leave it by a whole step (the evaluator's carry keeps
+   * what matters). INTEL-RECOVERY-01 (C4): `advanceAttentionWindow` keeps the request prefix reusable between steps.
+   */
   private window(ledger: TrackLedger, units: readonly EvidenceUnit[]): void {
-    for (const unit of units) ledger.window.push(...wordsOf(unit.text));
-    if (ledger.window.length > this.config.maxTurnTextWords) {
-      ledger.window = ledger.window.slice(ledger.window.length - this.config.maxTurnTextWords);
-      ledger.overflowed = true;
-    }
+    const next = advanceAttentionWindow(ledger.window, units.flatMap((unit) => wordsOf(unit.text)), this.config.maxTurnTextWords);
+    ledger.window = [...next.window];
+    if (next.trimmed) ledger.overflowed = true;
   }
 
   private async resync(): Promise<void> {

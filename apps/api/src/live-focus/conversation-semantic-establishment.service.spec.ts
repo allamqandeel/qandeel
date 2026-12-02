@@ -1069,3 +1069,131 @@ describe('INTEL-RECOVERY-01: one analysis order, bounded recovery and content-fr
     expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('INTEL-RECOVERY-01 completion round: understanding recorded, unanalysed knowledge recovered, one paid bound', () => {
+  type Understood = Parameters<NonNullable<ConversationSemanticRuntimeBoundary['recordThreadUnderstanding']>>[0];
+  const withUnderstanding = (h: ReturnType<typeof harness>, write?: (request: Understood) => Promise<void>) => {
+    const recorded: Understood[] = [];
+    const boundary = h.boundary as ConversationSemanticRuntimeBoundary;
+    boundary.recordThreadUnderstanding = jest.fn(async (request: Understood) => {
+      h.calls.push('understanding');
+      if (write) await write(request);
+      recorded.push(request);
+    });
+    return recorded;
+  };
+  // The same single establishment judgement also says what the topic is and how it relates to the topics it was shown.
+  const UNDERSTOOD_SCENARIO = (request: ThreadEstablishmentRequest): ThreadEstablishmentProposal => {
+    const base = THREAD_SCENARIO(request);
+    if (base.decision !== 'ESTABLISH_THREAD') return base;
+    const related = (request.knownTopics ?? []).map((topic) => ({ topicRef: topic.topicRef, relation: 'RELATED' as const }));
+    return { ...base, topicName: request.currentCu.cuId === U1_ID ? '  قلقي   على أحمد ' : 'المدير الغريب', relatedTopics: related };
+  };
+
+  it('C1 / C2: each new topic\'s name and relations are recorded AFTER the canonical commit, mapped to the person\'s own Threads', async () => {
+    const h = worldWithOldAhmed();
+    const recorded = withUnderstanding(h);
+    const b = build(h, new RoleScriptedSegmentation(SEGMENTS), new RecordingFocusProvider(FOCUS_SCENARIO), new RecordingThreadProvider(UNDERSTOOD_SCENARIO));
+    await b.service.establish(USER, exchange);
+    expect(h.calls.indexOf('commit')).toBeLessThan(h.calls.indexOf('understanding'));
+    const ahmed = recorded.find((r) => r.threadId === T_AHMED);
+    expect(ahmed).toEqual({ userId: USER, threadId: T_AHMED, topicName: 'قلقي على أحمد', relations: [{ relatedThreadId: T_OLD_AHMED, relation: 'RELATED' }] });
+    for (const r of recorded) {
+      expect(r.relations.every((rel) => rel.relatedThreadId !== r.threadId && [T_AHMED, T_OLD_AHMED].includes(rel.relatedThreadId))).toBe(true);
+    }
+    // No extra provider call, and the model never sees a Thread id: known topics are opaque refs with the person's words.
+    expect(JSON.stringify(b.thread.requests.map((r) => r.knownTopics))).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/u);
+  });
+
+  it('C1: a judgement that names nothing records nothing - the person\'s own words stay the name', async () => {
+    const h = harness();
+    const recorded = withUnderstanding(h);
+    const b = build(h);
+    await b.service.establish(USER, exchange);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(1);
+    expect(recorded).toEqual([]);
+  });
+
+  it('C1: an understanding that does not land never fails the analysis; it is noted as a code', async () => {
+    const h = harness();
+    withUnderstanding(h, async () => { throw new Error('socket hang up'); });
+    const diagnostics: string[][] = [];
+    (h.boundary as ConversationSemanticRuntimeBoundary).recordSemanticAnalysisDiagnostics = jest.fn(async (request) => { diagnostics.push([...request.codes]); });
+    const b = build(h, new RoleScriptedSegmentation(SEGMENTS), new RecordingFocusProvider(FOCUS_SCENARIO), new RecordingThreadProvider(UNDERSTOOD_SCENARIO));
+    const result = await b.service.establish(USER, exchange);
+    expect(result.temporal).toBeDefined();
+    expect(diagnostics.flat()).toContain('THREAD_UNDERSTANDING_NOT_RECORDED');
+  });
+
+  const EARLIER_USER = '99999999-9999-4999-8999-999999999991';
+  const EARLIER_ASSISTANT = '99999999-9999-4999-8999-999999999992';
+  const earlier = { userTurn: turn({ id: EARLIER_USER }), assistantTurn: turn({ id: EARLIER_ASSISTANT, role: 'ASSISTANT', content: ASSISTANT_CONTENT, source_turn_id: EARLIER_USER }) };
+  const withUnanalysed = (h: ReturnType<typeof harness>, exchanges: readonly (typeof earlier)[]) => {
+    const read = jest.fn(async () => exchanges);
+    (h.boundary as ConversationSemanticRuntimeBoundary).readUnanalysedWrittenExchanges = read;
+    return read;
+  };
+
+  it('C3: an earlier written exchange a failure left unanalysed is analysed FIRST, in order, by the person\'s next message', async () => {
+    const h = harness();
+    const read = withUnanalysed(h, [earlier]);
+    const b = build(h, new RoleScriptedSegmentation(NO_SEGMENTS));
+    const result = await b.service.establish(USER, exchange);
+    expect(read).toHaveBeenCalledWith({ userId: USER, sessionId: SESSION, beforeUserTurnId: USER_TURN });
+    expect(h.commitRequests.map((r) => r.userBatchId)).toEqual([automaticCommitBatchId(EARLIER_USER), USER_BATCH]);
+    expect(result.temporal).toBeDefined();
+  });
+
+  it('C3: when the earlier one still cannot be analysed, the new one waits with it - nothing out of order, nothing lost', async () => {
+    const h = harness({ commit: async () => { throw new Error('connection reset'); } });
+    withUnanalysed(h, [earlier]);
+    const b = build(h, new RoleScriptedSegmentation(NO_SEGMENTS));
+    await expect(b.service.establish(USER, exchange)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(h.commitRequests.map((r) => r.userBatchId)).toEqual([automaticCommitBatchId(EARLIER_USER)]);
+  });
+
+  it('C3: no unanalysed exchange - nothing changes; a deferred exchange never reads (the worker owns it)', async () => {
+    const h = harness();
+    const read = withUnanalysed(h, []);
+    const b = build(h);
+    await b.service.establish(USER, exchange);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
+    const deferredH = harness();
+    const deferredRead = withUnanalysed(deferredH, [earlier]);
+    (deferredH.boundary as ConversationSemanticRuntimeBoundary).deferTextExchangeToAnalysisOrder = jest.fn(async () => 'DEFERRED' as const);
+    await build(deferredH).service.establish(USER, exchange);
+    expect(deferredRead).not.toHaveBeenCalled();
+  });
+
+  const withHistory = (h: ReturnType<typeof harness>, paidFailures: number) => {
+    const read = jest.fn(async () => ({ paidFailures, latestClass: 'PROVIDER_TIMEOUT' as const }));
+    (h.boundary as ConversationSemanticRuntimeBoundary).readSemanticFailureHistory = read;
+    return read;
+  };
+
+  it('C3: a written exchange whose provider answer failed the third paid time is completed provider-free - kept whole, never lost', async () => {
+    const h = harness();
+    const read = withHistory(h, 3);
+    const b = build(h, new RoleScriptedSegmentation({ USER: new CuSegmentationProviderError('TIMEOUT'), ASSISTANT: SEGMENTS.ASSISTANT }));
+    const result = await b.service.establish(USER, exchange);
+    expect(result.temporal).toBeDefined();
+    expect(read).toHaveBeenCalledWith({ userId: USER, sourceTurnId: USER_TURN });
+    const [request] = h.commitRequests;
+    expect([request.userUnits.length, request.assistantUnits.length]).toEqual([1, 1]);
+  });
+
+  it('C3: before the bound it stays a retryable failure; an unreachable provider is never counted (waited for, unpaid)', async () => {
+    const early = harness();
+    withHistory(early, 2);
+    await expect(build(early, new RoleScriptedSegmentation({ USER: new CuSegmentationProviderError('TIMEOUT'), ASSISTANT: SEGMENTS.ASSISTANT }))
+      .service.establish(USER, exchange)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(early.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+    const down = harness();
+    const read = withHistory(down, 99);
+    await expect(build(down, new RoleScriptedSegmentation({ USER: new CuSegmentationProviderError('UNAVAILABLE'), ASSISTANT: SEGMENTS.ASSISTANT }))
+      .service.establish(USER, exchange)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(read).not.toHaveBeenCalled();
+    expect(down.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+  });
+});

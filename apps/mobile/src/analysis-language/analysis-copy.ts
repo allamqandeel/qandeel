@@ -85,6 +85,8 @@ export interface AnalysisCopy {
   readonly topicNameFromWords: string;
   /** The hint under a name the person gave the topic themselves. */
   readonly topicNameYours: string;
+  /** INTEL-RECOVERY-01 (C1): the hint under a name QANDEEL gave the topic from what it understood. */
+  readonly topicNameByQandeel: string;
   /** Shown in the name's place when the server has no truthful name: honest, never invented. */
   readonly topicUnnamed: string;
   /** The act that opens the alias field, and the field's accessible name. */
@@ -113,6 +115,14 @@ export const PERSONAL_TOPIC_NAME_COPY_GATE = Object.freeze({
   status: 'COSMOS E-2 PRODUCT COPY GATE (Slice A) — CLOSED — 8 rows APPROVED by the Product Owner, 2026-11-21 (saveName / cancelName REUSE approved wording)',
   approved: ['topicNameFromWords', 'topicNameYours', 'topicUnnamed', 'nameTopic', 'topicNameField', 'saveName', 'cancelName', 'openSource'] as readonly string[],
   proposed: [] as readonly string[],
+});
+
+/** INTEL-RECOVERY-01 (C1) Product Copy Gate — the one new row above, in both languages: OPEN, PROPOSED, pending the
+ * Product Owner's wording decision (shown only under a name QANDEEL gave a topic). */
+export const INTEL_TOPIC_NAME_COPY_GATE = Object.freeze({
+  status: 'INTEL-RECOVERY-01 PRODUCT COPY GATE (C1) — OPEN — 1 row PROPOSED, pending the Product Owner',
+  approved: [] as readonly string[],
+  proposed: ['topicNameByQandeel'] as readonly string[],
 });
 
 /** COSMOS E-2 Slice C Product Copy Gate — the five rows above, in both languages: CLOSED,
@@ -171,6 +181,7 @@ const AR: AnalysisCopy = Object.freeze<AnalysisCopy>({
   // APPROVED 2026-11-21 — COSMOS E-2 Product Copy Gate (Slice A), PO decision; saveName / cancelName REUSE approved wording
   topicNameFromWords: 'من كلامك',
   topicNameYours: 'اسم من اختيارك',
+  topicNameByQandeel: 'اسم اقترحه قنديل',
   topicUnnamed: 'موضوع بلا اسم',
   nameTopic: 'تسمية الموضوع',
   topicNameField: 'اسم الموضوع',
@@ -229,6 +240,7 @@ const EN: AnalysisCopy = Object.freeze<AnalysisCopy>({
   // APPROVED 2026-11-21 — COSMOS E-2 Product Copy Gate (Slice A), PO decision; saveName / cancelName REUSE approved wording
   topicNameFromWords: 'From your words',
   topicNameYours: 'Your name for it',
+  topicNameByQandeel: 'Named by QANDEEL',
   topicUnnamed: 'Unnamed topic',
   nameTopic: 'Name this topic',
   topicNameField: 'Topic name',

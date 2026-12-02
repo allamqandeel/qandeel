@@ -115,7 +115,8 @@ const NO_THREAD_NAME: DisclosedThreadName = Object.freeze({ text: null, source: 
 type ThreadVersion = 'V1' | 'V2';
 const THREAD_NAME_KEYS = ['text', 'source'] as const;
 const THREAD_ORIGIN_KEYS = ['sessionId', 'sp'] as const;
-const THREAD_NAME_SOURCES = ['USER_ALIAS', 'GROUNDING_WORDING', 'NONE'] as const;
+// INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name for a topic joins the closed set, between the alias and the wording.
+const THREAD_NAME_SOURCES = ['USER_ALIAS', 'QANDEEL_NAME', 'GROUNDING_WORDING', 'NONE'] as const;
 const THREAD_APPEARANCE_KEYS = ['bindingId', 'threadId', 'hypothesisId', 'boundSp', 'current'] as const;
 // The frozen V1 Reading (0072): what a Replay moment's analysis carries (0169 reads V1).
 const READING_KEYS_V1 = ['id', 'statement', 'type', 'domain', 'scope', 'origin', 'assumptions', 'disconfirmingConditions', 'statusAtTc', 'versionAtTc', 'lineage', 'subjectGroundings'] as const;
