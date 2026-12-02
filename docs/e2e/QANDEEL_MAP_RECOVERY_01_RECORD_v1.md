@@ -169,6 +169,29 @@ The rendered frames, the MP4 encoded from the export's own frames and the per-po
   excepted.
 - No assertion was weakened; the S7-03 "nothing live enters" rule stays as written (R-4 does not read the live focus).
 
+**Added by the Final Correction round** (each declared at its line, with the previous value recorded). The scope of each
+pin was read before it moved.
+- `0211` joins the migration sequence:
+  - `s8b-05-live-call-contract`: the last 23 migrations, `0211` after `0210`, with the order unchanged.
+  - `canonical-home-placement-engine-contract` and `thread-establishment-evaluator-contract`: `0211` may name the Thread
+    and Home tables exactly once each, in its one read JOIN. They newly assert that it writes or restructures no table,
+    establishes no Thread, computes no placement and reads through `0210`'s own reader.
+- `historical-projection-contract`:
+  - The repository uses three owner-scoped RPCs (previously two). The third is `get_my_thread_relations_v1`.
+  - New assertion: the server-only `0210` reader never reaches the API.
+  - The WORLD rung's literal now includes `relations`.
+- `s7-01-replay-secure-integration-contract`: the moment read is `read_my_replay_moment_analysis_v3` (v2 plus
+  `thread_relations`); previously `…_v2`.
+- `s7-03` / `s7-04` / `s7-05` Replay contracts: hash pins of the wire decoders, the runtime wire type, the Replay client and
+  `LivingAnalysisMap.tsx` (FIX-2 and FIX-3). Previous pins `a007deae`, `9dc19efa`, `a7a83f41`, `a27c2f18`, `6972af89`.
+- `thread-lifecycle-cross-session-continuity-contract` and `thread-runtime-integration-readiness-contract`:
+  `index.d.ts` re-exports the additive `DisclosedThreadRelation` / `ThreadRelationKind`. Previous blob `0a703a95`; the
+  lifecycle wire it re-exports is unchanged.
+- `verify-migration-0210.mjs` (CI on `3654274e`): T6 now stamps the person's turn and then the reply, each in its own
+  statement. One `UPDATE` over both rows had no guaranteed order. This is a fixture-order correction; no assertion changed.
+- `3722fa42` (the long-Replay correction, §14) moves no pin. The contracts that read `ReplayCosmosWorld.tsx` and
+  `history.ts` match on content that is unchanged.
+
 ## 6. Verification (local)
 
 Final runs, on the source to be committed:
@@ -276,19 +299,20 @@ when a shot happens.
 | M1: «All my topics now», a pinch 60 dp from a topic's core centres it | PASS |
 | M1: a narrow 120 px spread is read by the phone as a tap, not a pinch | INFO (input, not the map) |
 | M2: during a call, B is established while A is inspected at THREADS: 11 samples over about 36 s; the rung, the inspected topic and the camera are unchanged | PASS |
-| M2: during a call, C is established and the RELATED relation is written (position 69) while the whole world is open: 10 samples over about 2.5 min, all stable. The relation is not drawn (`QAN-BL-VIS-03`) | PASS |
+| M2: during a call, C is established and the RELATED relation is written (position 69) while the whole world is open: 10 samples over about 2.5 min, all stable. The relation is not drawn (`QAN-BL-VIS-03`). **SUPERSEDED (§11):** drawn since FIX-2 | PASS |
 | Persistence: after a server restart and an app relaunch, A «العمل والمدير» at THREADS | PASS |
 | Persistence: after the call ends, a force-stop and a relaunch, the map draws all three topics. B shows the person's name «بيت أهلي» with «اسم من اختيارك». C «السفر 2026» and A «العمل والمدير» show «اسم اقترحه قنديل». «كل موضوعاتي الآن» shows the same | PASS |
 | M4: QANDEEL's name is shown with «اسم اقترحه قنديل» | PASS |
-| M4: B's rename was sent through the API's own route, `PATCH /conversation/threads/:id/alias`, the same request the app sends. After the call, the sheet's rename row sits in the guarded bottom band. The in-app rename passed on the emulator (§7.1) | INFO |
+| M4: B's rename was sent through the API's own route, `PATCH /conversation/threads/:id/alias`, the same request the app sends. After the call, the sheet's rename row sits in the guarded bottom band. The in-app rename passed on the emulator (§7.1). **SUPERSEDED (§13):** renamed in the app during a live call on the HONOR | INFO |
 | M5: whole-conversation Replay (6:39) played. 0:00, an empty world. 0:45, A «العمل والمدير». From about 1:46 the camera stays on B «عائلتي»: the conversation there holds only filler lines, so no new topic appears and the camera holds by the plan. C arrives and the camera reframes to all three; 6:39, A, B and C, each named. **CORRECTED (§12):** the first hand-off said C arrived at 5:53; the exported video's own frames place it between 4:30 (B alone) and 4:50 (all three) | PASS |
 | M5: B keeps QANDEEL's «عائلتي» in Replay. The person's «بيت أهلي» came after this conversation, so 0209 does not show it here; the current map does | PASS |
-| M5: video export on the phone (6 attempts). Each time the API prepared the DOWNLOAD package and the pool served the export audio. Once, «جارٍ إنشاء الفيديو… 0%» showed. Each attempt then returned to «إنشاء فيديو» with no file, and logcat shows no video encoder starting. The cause is not isolated, and it is not established whether this predates the task | NOT VERIFIED |
+| M5: video export on the phone (6 attempts). Each time the API prepared the DOWNLOAD package and the pool served the export audio. Once, «جارٍ إنشاء الفيديو… 0%» showed. Each attempt then returned to «إنشاء فيديو» with no file, and logcat shows no video encoder starting. The cause is not isolated, and it is not established whether this predates the task. **SUPERSEDED (§12):** the cause was the proof harness (class A); video creation is verified on the phone | NOT VERIFIED |
 | Shared and Public on the phone | NOT TESTED: the switcher sits in the guarded bottom band |
 
 **Observations (INFO, outside this task, reported to the Product Owner).**
 - During a call, the topic sheet's last row («تسمية الموضوع») sits half under the call box.
 - A tap on that row's visible edge opened a numeric system keypad with no focused editor.
+- **Both corrected (§13).**
 
 **Exported video.** The frames of the exported video are verified through the export executor (§7.2), not on this phone.
 
@@ -319,6 +343,8 @@ when a shot happens.
 
 ## 10. Results at hand-off
 
+**Superseded in part by §16.5** (the Final Correction round): the video export and `QAN-BL-VIS-03` are now resolved.
+
 - **Local (§6):** every suite listed passes, the forward-safety mirror suite included (35 / 35).
 - **Emulator (§7.1):** M1 and M4 PASS; Shared and Public PASS.
 - **HONOR (§7.3):**
@@ -333,3 +359,317 @@ when a shot happens.
   - The video export on the HONOR proof build.
 - **Merge:** none without the Product Owner's explicit authorization. This is not a QRE-02 acceptance and not a claim of
   production readiness.
+
+## 11. FIX-2 — established topic relations on the map and in Replay (the Product Owner's D1; `QAN-BL-VIS-03`)
+
+**Path, end to end** (amendment R-5):
+1. The canonical ledger (`0210`, unmodified).
+2. `0211`'s owner-scoped reads: `get_my_thread_relations_v1` and `read_my_replay_moment_analysis_v3`.
+3. The API mapper.
+4. The WORLD rung's `relations: [{a, b, kind}]` on the wire.
+5. Both mobile decoders, each refusing a malformed answer whole.
+6. The existing COSMOS strand, on the current map and on every Replay moment.
+7. The Replay player and the exported video, both drawn from the one plan.
+
+**No new LLM call, no inferred relation, no new artwork.** `0210`'s server reader stays server-only.
+
+| Acceptance (the Product Owner's 3.7) | Evidence | Result |
+|---|---|---|
+| 1. Two unrelated topics stay independent | `verify-migration-0211` ("independent until the conversation relates them"); HONOR: العمل and الرياضة carry no strand | PASS |
+| 2. A relation discovered later becomes visible | `0211` verifier; the Replay fidelity test (moments before the relation draw none); HONOR: the strand between «بيت أهلي» / «Safar» and «السفر 2026» (`fix2-current-all-topics.png`) | PASS |
+| 3. A corrected relation updates | `0211` (`RELATED` → `PART_OF` → `CONTAINS`: the latest per pair, at each position); Replay fidelity (the kind as known at each TC) | PASS (synthetic) |
+| 4. A withdrawn relation disappears from the current map | `0211` (`NOT_RELATED` → `[]`); the current-world owner test | PASS (synthetic) |
+| 5. Replay keeps its earlier valid existence | `0211` (a later `NOT_RELATED` never changes an old moment's `thread_relations`); Replay fidelity | PASS (synthetic) |
+| 6. The exported video shows it at the correct position | Replay fidelity "before / after on the video frames" (player = export pixels); on the HONOR, the exported 25:03 video draws the strand at 7:07, 15:19 and 25:03, as the player did at those positions, and the earlier 6:39 video (before FIX-2) draws none (§12) | PASS |
+| 7. Repeated judgements create no duplicate | the ledger keeps one row per pair; the wire refuses a second record for a pair; HONOR: one relation (id 18) after three calls | PASS |
+| 8. Renaming either topic keeps the relation | HONOR: «Rihla» then «Safar» during a live call; the strand and relation id 18 unchanged (§13) | PASS |
+| 9. A restart keeps the current relation | HONOR: after the call ends, a force-stop and a relaunch, the strand is drawn (`s7-ended.png`, `fix2-current-*.png`) | PASS |
+| 10. Unauthorized or unavailable endpoints do not leak | `0211`: a topic with no Home is not in the world, nor its relation; an endpoint the projection does not disclose is never named; a stranger reads no relation; grants checked | PASS |
+| 11. No additional provider call | the reads are SQL over the ledger; the HONOR runs used the FAKE provider only | PASS |
+| 12. Map interaction and performance intact | the wide mobile regression (§16); the HONOR pinch, rename and PEEK checks during calls | PASS |
+
+**Before / after.** Before: the HONOR run on `3654274e` (record §7.3) wrote the `RELATED` relation at position 69 and drew
+nothing; the 6:39 Replay video exported then (`QANDEEL_67a4f99b.mp4`) has no strand. After: the same disposable database
+on the `3722fa42` proof build draws the strand on the current map, in Replay and in the re-exported video (§12).
+
+**Accessible words.** A focused or inspected topic states its relations with the approved S5-03C words («علاقة مع {0}» /
+"Relation with {0}") as accessible names. They are invisible Views read by the screen reader (as S5-03C's), so on the
+device they are verified by the owner tests, not by screenshots. Kind-specific words («جزء من» / "Part of", «يشمل» /
+"Includes") are a **Copy Gate proposal only**, not implemented and not approved.
+
+## 12. FIX-1 — video creation on the HONOR (the Product Owner's D2; `QAN-BL-REPLAY-EXPORT-01`)
+
+**Where execution stopped.** The comparison ran against the REPLAY-RECOVERY-01 HONOR baseline (an 893.5 s export on the
+same phone).
+- The package was prepared (`ALREADY_PREPARED` after the first attempt).
+- The pool's export audio requests were answered.
+- Each export audio part then failed in the pool's media worker with `DECODE_FAILED`, so the app's export audio step
+  answered failure (`FAILED AUDIO`). The existing encoder was never reached, so logcat showed no encoder start.
+- The app showed its existing failure notice and returned to «إنشاء فيديو».
+
+**Cause: class A, a defect of the proof harness, not of the product.**
+- The harness's Replay pool (`replay-pool.mjs`) built `MediaWorkerService` without the `DistributionRepository` that
+  production wires (`media-worker.module.ts`).
+- An export part's fingerprint is recorded through that repository (CP2-B, `0207`). Without it, the worker fails every
+  `REPLAY_EXPORT` part `DECODE_FAILED` (`media-worker.service.ts`).
+- The production pool is wired with it, so this cannot happen there.
+- `MAP-RECOVERY-01`'s own change on this path (the camera plan) was not involved. Classes B, C and D are excluded by the
+  correction: with the repository wired and nothing else changed, the same Replay exports (below).
+- **Correction in the harness:** the pool wires the repository exactly as production does.
+
+**Correction in the product** (diagnostics only; no new encoder, engine, renderer, eligibility rule or copy):
+- The export's failure keeps the audio step's own bounded word (`REPLAY_EXPORT_AUDIO_<failure>`).
+- The video controller keeps the last attempt's bounded `cause` after the notice clears. It is never shown, never logged
+  and has no content.
+- The person still sees the existing failure notice, never a silent return.
+- Tests: `export-engine.test.ts` ("the audio's own bounded word is kept beside AUDIO") and `replay-video.test.ts` ("a
+  failed export says so and keeps its bounded cause after the notice clears").
+
+**The workflow on the HONOR** (the production mobile path over the real API, the local Replay pool and the disposable
+database; synthetic multi-topic data only):
+
+| Step (the Product Owner's D2) | Short Replay: 6:39, 3 topics (harness corrected, before FIX-2) | Long Replay: 25:03, 295 moments, 5 calls (`3722fa42` proof build) |
+|---|---|---|
+| 1. Select the Replay | the whole conversation, from the conversation's «إعادة عرض المحادثة» | the same, after five calls |
+| 2. Request the video | «إنشاء فيديو» | «إنشاء فيديو» |
+| 3. Package | the DOWNLOAD package prepared by the API | the same |
+| 4. Prepare the export audio | the pool's `REPLAY_EXPORT` parts answered, now with the repository wired | the same; no `DECODE_FAILED` |
+| 5. Encoder | «جارٍ إنشاء الفيديو… N%» advanced to completion | advanced from 0 % to completion (the progress watcher read 26 % at 239 s and 98 % at 838 s; about 15 minutes on the phone) |
+| 6. Complete | «الفيديو جاهز» | «الفيديو جاهز», a 25:06 video (`s10-v2.png`) |
+| 7. Playable file | H.264 720 × 1280, 30 fps, 12 056 frames, 401.9 s; AAC mono 48 kHz, 399.9 s; 14 836 048 bytes | H.264 720 × 1280, 30 fps, 45 172 frames, 1 505.7 s; AAC mono 48 kHz, 1 503.7 s; 59 745 493 bytes, sha256 `7742c6da…` |
+| 8. Save or share | «حفظ على الهاتف»: `Movies/QANDEEL/QANDEEL_67a4f99b.mp4` (18:48) | «حفظ على الهاتف»: `Movies/QANDEEL/QANDEEL_4c2c1b2b.mp4` (23:34). «مشاركة» opened the Android share sheet for `QANDEEL-02f16e39.mp4` and the app said «فُتحت قائمة المشاركة» (`s10-share-sheet.png`); it was dismissed with nothing sent. An earlier tap also saved `QANDEEL_a83ada4b.mp4` (23:31, the same size), so the phone holds two copies |
+| 9. Visuals | 0:44 «العمل والمدير»; 5:00 and 6:40 the three topics «العمل والمدير», «عائلتي», «السفر 2026»; **no strand** (the "before" of FIX-2) | 0:44 «العمل والمدير»; 7:07 «بيت أهلي» with its strand; 15:19 «Rihla» with its strand; 25:03 the closing overview with «العمل والمدير», «الرياضة الصباحية», «Safar» and the strand (the "after" of FIX-2). The frames match the in-app player at the same positions (§14) |
+| 9. Audio synchronization | both streams start at 0; the video runs 2.0 s past the audio (the closing overview's hold) | both streams start at 0; the same 2.0 s closing hold; speech present throughout (202 pauses of ≥ 0.6 s, mean −20.8 dB). The in-app player is clocked by this audio (RB-1), and the video shows the same topic as the player at each checked position (0:44, 7:07, 15:19, 25:03) |
+| Result | PASS | PASS |
+
+**Not measured.** The audio-to-frame offset was not measured below the one-second resolution of the player's position
+readout. The voices are synthetic, with no lips to check. Publishing to the Public world stays unavailable («النشر في
+العالم العام غير متاح حاليًا»), as before. The comparable REPLAY-RECOVERY-01 baseline was 893.5 s. The long Replay here
+is 1 503.7 s.
+
+`QAN-BL-REPLAY-EXPORT-01` is tombstoned on this evidence (§16.3).
+
+## 13. FIX-3 — renaming a topic during a call (the Product Owner's D3)
+
+**Causes, as demonstrated:**
+- **The row under the call box.** The Personal PEEK's scroll window extended under the call box's inset, so its last row
+  («تسمية الموضوع») sat half under it. This was overlapping layout regions, not touch interception.
+- **The "numeric keypad".** A live turn re-rendered the sheet and closed an open editor. Android's keyboard (SwiftKey)
+  stayed up in its numeric layout with no served view. This was keyboard-focus handling, not the harness's coordinates.
+
+**Correction** (layout and focus only; the call UI, the sheet's design and the native voice engine are unchanged):
+- Both Personal PEEKs (this conversation's and the current world's) scroll above a spacer the height of an active call's
+  box.
+- The editor survives a live turn: it holds its topic, and its draft is kept.
+- Leaving the editor while it is open dismisses the keyboard.
+
+Tests: `map-recovery-01-name-editor-live.test.tsx` and the extended `personal-current-world` /
+`personal-detail-sheet` tests.
+
+**HONOR** (Arabic RTL; 1200 px at 520 dpi, a 369 dp-wide screen; a live FAKE-provider call):
+
+| Check | Result |
+|---|---|
+| This conversation's PEEK: «تسمية الموضوع» scrolls clear of the call box; the in-app editor opens with the text keyboard; «Rihla» is saved during the call (`PATCH …/alias` 200, alias row 7) | PASS |
+| The current world's PEEK: the editor survives three live turns with its draft «RihlaGo» | PASS |
+| «إلغاء» sends nothing | PASS |
+| «Safar» is saved during the active call (alias row 8, 20:19:54Z); the map shows «Safar» with «اسم من اختيارك»; the strand to the family topic is kept | PASS |
+| No duplicate topic (four topics); relation id 18 unchanged | PASS |
+| After the call ends: «Safar», «اسم من اختيارك», the strand (`s7-ended.png`) | PASS |
+| The numeric keypad: not seen again after the correction; its cause was the editor closing under a live turn (above) | RESOLVED BY THE CORRECTION |
+| **Residue (INFO):** in the current world's PEEK, each live turn scrolls the sheet back to the top. The editor and its draft survive, but its buttons slide back under the call box until the person scrolls again. The cause is not isolated | OPEN: `QAN-BL-VIS-04` (§16) |
+
+## 14. FIX-4 — the knowledge-driven Replay camera (the Product Owner's D4; amendment R-6)
+
+The camera stays still while no knowledge changes. The Product Owner accepts that the earlier synthetic hold on «عائلتي»
+is not a defect.
+
+`camera-plan/v1.2` adds one rule inside the existing vocabulary: a step at which a relation between two drawn topics is
+understood, corrected or withdrawn is a `REVEAL_CONNECTION` framing those topics. It comes after that step's own topic or
+rename shot. Segments are sequential, so events close together are delayed, never dropped. There is no timer and no live
+focus.
+
+| Event | Shot | Evidence |
+|---|---|---|
+| A new topic | `APPROACH_TOPIC` (v1.0) | `replay-cosmos.test.ts`, fidelity |
+| A return to an earlier topic | `APPROACH_TOPIC` (v1.1, R-4) | fidelity, §7.2 |
+| New analytical knowledge within a topic (a Reading bound) | `REVEAL_CONNECTION` / `FOLLOW_CONNECTION` (v1.0) | `replay-cosmos.test.ts` |
+| A relation understood | `REVEAL_CONNECTION` (v1.2) | fidelity "the camera frames each relation change at its own position" |
+| A relation corrected or withdrawn | `REVEAL_CONNECTION` (v1.2) | the same test |
+| A historical rename | `APPROACH_TOPIC` (v1.1) | fidelity, §7.2 |
+| The closing overview | `CLOSING_OVERVIEW` (v1.0) | `replay-cosmos.test.ts` |
+| Close-together events | each shot starts at `max(its disclosure, the previous end)`; none dropped | the same test |
+| Missing analysis | source first: the message plays and the stage is empty or held; nothing invented | REPLAY-RECOVERY-01's tests, fidelity (long stalled) |
+
+**On the HONOR** (`3722fa42` proof build; the whole conversation's Replay, 25:03, 295 moments, five calls):
+
+| Position | Frame |
+|---|---|
+| 0:44 | «العمل والمدير» alone |
+| 7:07 | «بيت أهلي» (the person's name, given before this call), its strand toward the travel topic |
+| 15:19 | «Rihla», the strand to the family topic. This is the name as it stood then; «Safar» came later |
+| 25:03 | the closing overview: «العمل والمدير», «الرياضة الصباحية», «Safar», the family topic and the strand |
+
+The camera holds while filler lines change nothing, as accepted.
+
+**Defect found and corrected on this Replay** (`3722fa42`): the first long, multi-topic Replay on the phone stayed black
+on «يُجهَّز الصوت…», with the app's JS thread busy for over nine minutes.
+- **Cause.** The world rebuilt every answered moment's stage on each of the 1 475 analysis answers while they arrived:
+  quadratic work. Timed off the phone over the captured wire, one full build of all 295 moments takes 1.5 s.
+- **Correction.** `replayWorldStages` builds nothing while any read is pending, then builds each moment once, with the
+  same stages and the same refusals.
+- **Test.** `map-recovery-01-world-stages.test.ts`. Negative control: with the pre-check reverted in place, 60 moments
+  cost 1 465 disclosures instead of 295, and the test fails.
+- **After the correction.** The same Replay plays at once, and the JS thread is not among the busy threads.
+- **Scope.** The per-moment builder, the timeline, the camera plan and the video's own builder are unchanged.
+
+## 15. FIX-5 — analytical detail that persists (the Product Owner's D5; M3 completed)
+
+**The synthetic conversation.** One conversation of five FAKE-provider calls (334 turns) on the disposable database.
+Scripted lines establish four topics: العمل, العائلة / «بيت أهلي», السفر / «Rihla» / «Safar», الرياضة. They also
+establish durable objects:
+- an occupation fact («أعمل مهندس برمجيات منذ خمس سنوات»);
+- a decision corrected by the person: July, `SUPERSEDED`, replaced by August («سأسافر إلى تركيا في شهر أغسطس»);
+- a preference («أفضل الجري في الصباح الباكر»);
+- Readings, each with its evidence;
+- one `RELATED` relation (id 18, position 69).
+
+The post-response intelligence ran over SQL, with no paid provider. No private conversation was used.
+
+**Trace** (one object of each family):
+1. the source turn;
+2. its semantic establishment (`memories`; the Reading's events);
+3. its durable record;
+4. the owner-scoped projection (`get_session_historical_projection_v2` at `ANALYTICAL_OBJECT`, TC 312: six Readings
+   with lineage, the materials and confidences);
+5. its topic (`thread_reading_bindings`: the morning-run Reading on الرياضة; the Turkey trip Reading on «Safar» and
+   العائلة);
+6. its depth (the rung «القراءات والنتائج»);
+7. its inspection surface (the PEEK; «فهم قنديل»);
+8. its history (Replay at each moment's TC).
+
+**A fixture limit, not a map failure.** The العمل Reading is grounded on a focus that no topic took (the generator then
+picked the latest focus), so it has no topic binding and is not placed under العمل. It is listed in «فهم قنديل».
+
+| Acceptance (the Product Owner's 6) | Evidence | Result |
+|---|---|---|
+| 1. Detailed knowledge after the conversation | «فهم قنديل»: two Readings with their text, confidence («يتشكّل») and evidence (`fix5-understanding-*.png`) | PASS |
+| 2. After an app restart | a force-stop and a relaunch: the same Readings and topics (`fix5-restart-map-session.png`) | PASS |
+| 3. After a server restart | knowledge written in call 3 (19:17 – 19:31Z) read after three server restarts (19:43, 19:55, 20:08Z) | PASS |
+| 4. In a subsequent session | reachable in the later calls (4 and 5) and in «كل موضوعاتي الآن» (the cross-conversation current world). **A second conversation was not created**, so a different conversation reading it is NOT TESTED | PARTIAL |
+| 5. Zoom and inspection reach the detail | session mode, the rung «القراءات والنتائج» near الرياضة: tapping the Reading's mark opens the PEEK «قراءة» with «الجري في الصباح…» and its lineage «داخل خيط، ثم سياق.» (`s8-13.png`) | PASS |
+| 6. Corrections reflected | the evidence shows August, not July (the July decision `SUPERSEDED`); «Safar» replaces «Rihla» | PASS |
+| 7. Replay keeps only the knowledge of its position | §14 (HONOR: «Rihla» before «Safar»; topics in order); the `0211` verifier and the fidelity tests (no hindsight) | PASS |
+| 8. No LLM call to rebuild the map | the map's reads are SQL. The spend line of «فهم قنديل» counts `ai_provider_calls` rows written by the harness's synthetic DeepSeek double (key `synthetic-proof-not-a-key`, `HONOR_PROVIDERS=FAKE`): no real or paid call | PASS |
+
+Memories, claims and the other families stay on the existing inspection surfaces (PERSONAL-DETAIL-01, NAV-04). No new
+map body was invented.
+
+**Residue (INFO).** The COSMOS register of unplaced `EMERGING_FOCUS` marks (150 focuses after five calls) covers the
+left of the screen and takes taps aimed at «اذهب إلى الأقرب». Added as evidence to `QAN-BL-VIS-01` (heavy-history density;
+owner `LA-SCALE-01`), not a new item (§16).
+
+## 16. CI, governance and results of the Final Correction round
+
+### 16.1 CI on `3654274e` (read before this round; nothing re-run)
+
+| Workflow | Result | Disposition |
+|---|---|---|
+| Mobile CI | SUCCESS | — |
+| API CI | FAILURE: `verify-migration-0210.mjs` (T6) | A fixture-order defect: one `UPDATE` stamped two turns in no guaranteed order. Corrected in `f126f3a5` (§5). Not a product defect; EX-5 / `QAN-BL-CI-07` untouched |
+| iOS World gate | FAILURE: iPhone 17 ar, SE-FU-2 (the card step tapped one fixed point that a mark could cover) | Corrected in `f126f3a5`: the step tries candidate empty points. No assertion weakened |
+| iOS Replay gate | FAILURE as a run: iPhone 17 en and ar SUCCESS; the SE / 16e job CANCELLED ("not acquired by Runner … after multiple attempts") | Infrastructure (macOS runner capacity). Nothing ran, so nothing failed. Not retried, to keep the one-push rule |
+
+### 16.2 Local verification of the Final Correction round (final state)
+
+The worktree's `node_modules` are junctions to an older worktree, so `@qandeel/runtime` resolves to a stale build. The
+typecheck and the API tests ran with a temporary `paths` mapping to this worktree's `packages/runtime/src`, deleted
+afterwards; nothing was installed.
+
+| Check | Result |
+|---|---|
+| Root contracts (`tests/*.test.mjs` except forward-safety) | 1 898 / 1 898 pass |
+| Forward-safety mirror suite, run alone | 35 / 35 pass |
+| Task-closure governance contract | 25 / 25 pass |
+| `verify-migration-0210` on a fresh disposable database (every migration through `0211` applied) | 19 / 19 scenarios, verified |
+| `verify-migration-0211` on the same fresh database | 5 / 5 scenarios, verified |
+| API jest (temporary runtime mapping) | 54 suites, 1 362 tests pass |
+| Mobile jest, wide regression | 156 suites. 1 659 pass, 3 skipped and 1 timeout under load (`cosmos-personal-centring`, 20 / 20 when run alone) |
+| Mobile jest, the FIX-2 / FIX-3 / FIX-4 / long-Replay suites on the final state | 11 suites, 105 pass, 3 skipped |
+| Replay suites | 21 / 21 suites, 299 tests |
+| `s7-03` / `s7-04` contracts after the `LivingAnalysisMap.tsx` re-anchor | 129 / 129 |
+| Mobile typecheck | 0 errors |
+| ESLint on the changed mobile files | 0 errors (the 3 `array-type` warnings in `adapters.ts` are on `main` already) |
+
+**What failed along the way, and why.**
+- Three root contracts failed while the HONOR harness's copy of its API entry sat in `apps/api/scripts/`. Their substrate
+  reach checks forbid it. The copy is the harness's, never committed, and was removed. The three files then pass.
+- The forward-safety suite failed 10 / 35 when run beside the wide mobile run while files changed: the mirror's
+  `expo install --check` / `expo-doctor` contract did not reproduce. It passes run alone on the final state (above).
+- `verify-migration-0210` failed one scenario on a reused database ("every scope DISABLED / UNSATISFIED again": two found,
+  left from an earlier run). A fresh database passes.
+  The cluster's Replay pool role had to be returned to `NOLOGIN` first, because `0196` refuses a login role.
+- The code of `aa9ba97f` failed ESLint's `react-hooks/refs` rule (a ref read during render). The held topic is now React
+  state, compared by `sameServedThread`, and the keyboard close reads a ref synced in an effect. The behaviour is
+  unchanged, and the FIX-3 tests pass. The `LivingAnalysisMap.tsx` pin is re-anchored on the same declared FIX-3 line
+  (`s7-03`, `s7-04`).
+
+### 16.3 Backlog (BG-05 / BG-08 / BG-06)
+
+- **Tombstoned on evidence (BG-08):**
+  - `QAN-BL-VIS-03`, by FIX-2 (§11, and the exported video in §12);
+  - `QAN-BL-REPLAY-EXPORT-01`, by FIX-1 (§12; the second exit route: the proof harness, with a production-path export
+    of a longer Replay on the same phone).
+- **Admitted (BG-06):**
+  - `QAN-BL-VIS-04` (`MEDIUM`, `OPEN — UNASSIGNED`; FIX-3's residue, §13);
+  - `QAN-BL-MOT-05` (`HIGH`, `DEFERRED — OWNED` by `LIVE-KNOWLEDGE-MOTION-01`; §16.4).
+- **Evidence added, no field changed:** `QAN-BL-VIS-01` (FIX-5's residue, §15).
+- **Unchanged:** `QAN-BL-CI-07` (EX-5), `QAN-BL-VIS-02`, `QAN-BL-NAV-04`, `QAN-BL-INTEL-05` / `-07` / `-08`,
+  `QAN-BL-MOT-01` and every other release blocker.
+- **FIX-5 (4)** is PARTIAL (a second conversation was not created). It is an acceptance gap of this round, reported to the
+  Product Owner here and in the final report. It is not a product defect, so no backlog item is admitted for it.
+- **Index after this change:** 129 items; 63 / 7 / 19 / 40 by status, 72 / 52 / 5 by severity (counted mechanically).
+
+### 16.4 The Product Owner's Live Knowledge Motion decision (2026-12-02), recorded
+
+- **Diagnosis** (delivered to the Product Owner; read-only).
+  - No knowledge motion plays live. T-10's semantic motion (M3) was replaced by the COSMOS stage (COSMOS D-5 / P9).
+  - Meaning Ignition never shipped (`QAN-BL-MOT-01`: T-12 found no truthful trigger).
+  - P9 promised to reveal what is newly disclosed, but the `newlyDisclosed` record is not computed on the COSMOS path,
+    and no task owned it.
+  - **Correction of an earlier statement:** the nebula's ambient drift does not run during calls. The accepted B-11
+    decision pauses it for the whole call (`drift={!driftPaused}`, `LivingAnalysisMap.tsx`).
+- **Decision.** The decision is recorded as backlog `QAN-BL-MOT-05`, not `QAN-BL-MOT-02` as proposed: that identifier,
+  and `-01` – `-04`, are T-12 tombstones. The item is `HIGH`, `DEFERRED — OWNED` by `LIVE-KNOWLEDGE-MOTION-01`, a
+  production-release blocker, with final acceptance in `QANDEEL-REAL-EXPERIENCE-02`. The task:
+  - is approved as the next task after `MAP-RECOVERY-01`, before `VOICE-RECOVERY`;
+  - is not started, and nothing of it is implemented here;
+  - has its scope, preserved behaviours, semantic-truth rules and prohibitions in the backlog item.
+- **History preserved.** The T-10, T-12 and COSMOS D-5 / P8 / P9 records stay as written; the new item says why the task
+  exists.
+- **Revised sequence:**
+  1. `REPLAY-RECOVERY-01` (merged, #422);
+  2. `INTEL-RECOVERY-01` (merged, #423);
+  3. `MAP-RECOVERY-01` (this pull request, #424);
+  4. `LIVE-KNOWLEDGE-MOTION-01` (approved, next);
+  5. `VOICE-RECOVERY`;
+  6. IDENTITY & PREFERENCES;
+  7. `QANDEEL-REAL-EXPERIENCE-02`.
+
+### 16.5 Results at hand-off of the Final Correction round
+
+- **FIX-2 (D1):** PASS on the 12 acceptance items. Relations are drawn on the current map, in Replay and in the exported
+  video. `QAN-BL-VIS-03` is tombstoned.
+- **FIX-1 (D2):** PASS. The cause is the proof harness (class A). On the HONOR, a short (6:39) and a long (25:03) Replay
+  video were made, both saved, and the long one shared, and both were inspected. `QAN-BL-REPLAY-EXPORT-01` is
+  tombstoned.
+- **FIX-3 (D3):** PASS. Renaming works in the app during a live call (Arabic RTL, a 369 dp screen). Residue:
+  `QAN-BL-VIS-04`.
+- **FIX-4 (D4):** PASS (`camera-plan/v1.2`; on the HONOR, 25:03).
+- **FIX-5 (D5):** PASS on (1) – (3) and (5) – (8). (4) is PARTIAL: a different conversation was not tested.
+- **The long Replay:** a 295-moment Replay no longer stalls the phone (`3722fa42`).
+- **CI:** see §16.1. Nothing was re-run. The consolidated push of this round is the only push.
+- **Not tested:** the physical iPhone; real speech recognition and voice quality (VOICE is out of scope); Shared and
+  Public on the HONOR.
+- **Merge:** none without the Product Owner's explicit authorization. This is not a `QANDEEL-REAL-EXPERIENCE-02`
+  acceptance and not a claim of production readiness.

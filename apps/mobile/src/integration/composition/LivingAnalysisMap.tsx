@@ -105,6 +105,15 @@ function topicNameHint(source: string, copy: { readonly topicNameYours: string; 
   return copy.topicNameFromWords;
 }
 
+/** The same topic as served: its id, name and origin (MAP-RECOVERY-01 FIX-3 keeps the last one while a turn is read). */
+function sameServedThread(
+  a: { readonly id: string; readonly name: { readonly text: string | null; readonly source: string }; readonly origin: { readonly sessionId: string; readonly sp: number } | null },
+  b: typeof a,
+): boolean {
+  return a.id === b.id && a.name.text === b.name.text && a.name.source === b.name.source
+    && a.origin?.sessionId === b.origin?.sessionId && a.origin?.sp === b.origin?.sp;
+}
+
 export interface LivingAnalysisMapProps {
   readonly runtime: IntegrationSessionRuntime;
   readonly locale: ProductLocale;
@@ -696,9 +705,8 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
   // editor lost the person's draft and Android kept a keyboard with no field (a number pad). The acts now stay with the
   // SAME inspected topic across that wait (its last served name and origin, never a local one); another subject, or none,
   // still closes them.
-  const heldThread = useRef<typeof thread>(null);
-  if (thread !== null) heldThread.current = thread;
-  const held = heldThread.current;
+  const [held, setHeld] = useState<typeof thread>(null);
+  if (thread !== null && (held === null || !sameServedThread(held, thread))) setHeld(thread);
   const actsThread = thread ?? (held !== null && inspected !== null && inspected.family === 'THREAD' && inspected.id === held.id ? held : null);
   const origin = actsThread === null ? null : actsThread.origin;
   const openSource = origin === null || context === null ? null : () => {
@@ -836,7 +844,7 @@ function TopicNameActs({ current, language, onAlias, onOpenSource }: {
   const close = () => { Keyboard.dismiss(); setEditing(false); };
   // MAP-RECOVERY-01 FIX-3: an editor that leaves while open (its subject changed, the sheet closed) closes the keyboard too.
   const editingNow = useRef(editing);
-  editingNow.current = editing;
+  useEffect(() => { editingNow.current = editing; }, [editing]);
   useEffect(() => () => { if (editingNow.current) Keyboard.dismiss(); }, []);
   const save = async () => {
     if (onAlias === null || busy || draft.trim() === '') return;

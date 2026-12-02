@@ -94,9 +94,9 @@ an ESTABLISHED relation of the canonical ledger (`conversation_thread_semantic_r
 4. **Drawing.** The existing COSMOS strand (the same soft-wide / fine-bright stroke, in the first topic's dye) joins the
    two topics' Homes on every rung where both are drawn, with no focus needed and no re-layout, no new artwork, graph or
    hierarchy. The current map shows the relations as they are now; Replay shows them as known at each moment's
-   analysis (never backwards). A focused or inspected topic says its relations with the approved S5-03C words
-   («علاقة مع {0}» / "Relation with {0}"), named by the other topic as served (its family word when unnamed). Shared
-   and Public field worlds are unchanged.
+   analysis (never backwards). A focused or inspected topic states its relations as accessible names (screen-reader
+   text, as S5-03C's; no new text is drawn) with the approved S5-03C words («علاقة مع {0}» / "Relation with {0}"), named
+   by the other topic as served (its family word when unnamed). Shared and Public field worlds are unchanged.
 
 ### R-6 — The Replay camera frames a relation change (FIX-4; the Product Owner's D4, 2026-12-02)
 
@@ -115,3 +115,5 @@ anticipation. Every R-4 rule (new topic, return, new knowledge, historical renam
 - The projection's own rows (`v1` / `v2`), every migration before `0211` (`0210` included), Shared, Public, Replay
   distribution, audio and the export architecture are unchanged. FIX-1 (the HONOR export) changed only a failure's
   diagnostic detail (record §12); FIX-3 (the rename row under the call box) is a layout correction (record §13).
+- **The Replay world builds its stages once** (record §14, `3722fa42`): a performance correction found on the HONOR
+  (a 295-moment Replay). It changes no rule: the same stages, refusals, timeline and camera plan.
