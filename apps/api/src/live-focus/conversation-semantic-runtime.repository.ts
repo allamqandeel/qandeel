@@ -54,6 +54,29 @@ export interface ConversationSemanticRuntimeBoundary {
   commitFinalizedExchangeWithFullSemanticChain(request: CommitFinalizedExchangeWithFullSemanticChainRequest): Promise<FinalizedExchangeWithFullSemanticChainResult>;
   /** S8B-05 CP3: the ONE half of a numbered call turn, through the half coordinator of migration 0191. */
   commitCallHalfWithFullSemanticChain?(request: CommitCallHalfWithFullSemanticChainRequest): Promise<CallHalfWithFullSemanticChainResult>;
+  /** INTEL-RECOVERY-01 (0210, P16): a completed written exchange joins the END of its session's open analysis order. */
+  deferTextExchangeToAnalysisOrder?(request: TextExchangeDeferralRequest): Promise<TextExchangeDeferral>;
+  /** INTEL-RECOVERY-01 (0210): content-free diagnostics of one analysis (codes only). */
+  recordSemanticAnalysisDiagnostics?(request: SemanticAnalysisDiagnosticsRecord): Promise<void>;
+}
+
+export interface TextExchangeDeferralRequest {
+  readonly userId: string;
+  readonly sessionId: string;
+  readonly userTurnId: string;
+  readonly assistantTurnId: string;
+}
+export type TextExchangeDeferral = 'DEFERRED' | 'ALREADY_QUEUED' | 'NOT_DEFERRED';
+
+export interface SemanticAnalysisDiagnosticsRecord {
+  readonly userId: string;
+  readonly sessionId: string;
+  readonly sourceTurnId: string;
+  readonly analysisPath: 'TEXT' | 'CALL_HALF' | 'CALL_EXCHANGE';
+  readonly outcome: 'ESTABLISHED' | 'FAILED' | 'DEFERRED';
+  readonly failureClass: string | null;
+  readonly codes: readonly string[];
+  readonly attempt: number | null;
 }
 
 function wireUnits(units: readonly ProposedLifecycleUnit[]) {
@@ -89,6 +112,30 @@ function typedStale(error: unknown): never {
 
 export class ConversationSemanticRuntimeRepository implements ConversationSemanticRuntimeBoundary {
   constructor(private readonly serviceApi: SupabaseServiceRoleApiService) {}
+
+  async deferTextExchangeToAnalysisOrder(request: TextExchangeDeferralRequest): Promise<TextExchangeDeferral> {
+    const outcome = await this.serviceApi.rpc<unknown>('server_defer_text_exchange_to_analysis_order_v1', {
+      p_user_id: request.userId,
+      p_session_id: request.sessionId,
+      p_user_turn_id: request.userTurnId,
+      p_assistant_turn_id: request.assistantTurnId,
+    });
+    if (outcome === 'DEFERRED' || outcome === 'ALREADY_QUEUED' || outcome === 'NOT_DEFERRED') return outcome;
+    throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
+  }
+
+  async recordSemanticAnalysisDiagnostics(request: SemanticAnalysisDiagnosticsRecord): Promise<void> {
+    await this.serviceApi.rpc<unknown>('server_record_semantic_analysis_diagnostics_v1', {
+      p_user_id: request.userId,
+      p_session_id: request.sessionId,
+      p_source_turn_id: request.sourceTurnId,
+      p_analysis_path: request.analysisPath,
+      p_outcome: request.outcome,
+      p_failure_class: request.failureClass,
+      p_codes: request.codes,
+      p_attempt: request.attempt,
+    });
+  }
 
   async readIntegratedBatchSnapshot(request: { sessionId: string; userId: string; sourceTurnId: string; batchId: string }): Promise<IntegratedFullSemanticBatchSnapshot> {
     const rows = await this.serviceApi.rpc<unknown[]>('get_conversation_full_semantic_integrated_batch_snapshot_v1', {

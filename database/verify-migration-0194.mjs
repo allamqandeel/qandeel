@@ -590,7 +590,9 @@ async function verifyStatic() {
       // RE-ANCHORED by S8B-07 CP2-B REPLAY-DIST-01 (2026-11-30, the PO's FINAL IMPLEMENTATION AUTHORIZATION; a declared re-anchor): exactly 0208, REPLAY-DIST-01, follows 0207.
       '0208_s8b_07_replay_dist_01_v1.sql',
       // RE-ANCHORED by REPLAY-RECOVERY-01 (2026-12-01, the Product Owner's approved RECOVERY-01 roadmap; a declared re-anchor): exactly 0209, the source-first Replay, follows 0208.
-      '0209_replay_recovery_01_source_first_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209'));
+      '0209_replay_recovery_01_source_first_v1.sql',
+      // RE-ANCHORED by INTEL-RECOVERY-01 (2026-12-02, the Product Owner's authorization; a declared re-anchor): exactly 0210, the intelligence recovery, follows 0209.
+      '0210_intel_recovery_01_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210'));
   const m0194 = readFileSync(`database/migrations/${M0194}`, 'utf8');
   const executable = m0194.replace(/^\s*--.*$/gmu, '');
   ok(!/GRANT /u.test(executable), '0194 grants nothing');

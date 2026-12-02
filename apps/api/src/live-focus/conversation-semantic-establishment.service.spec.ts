@@ -980,3 +980,92 @@ describe('S8B-05 CP3: call half establishment and the shared background permit',
     expect(none.acquire).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('INTEL-RECOVERY-01: one analysis order, bounded recovery and content-free diagnostics', () => {
+  type Recorded = Parameters<NonNullable<ConversationSemanticRuntimeBoundary['recordSemanticAnalysisDiagnostics']>>[0];
+  const withRecovery = (h: ReturnType<typeof harness>, deferral: 'DEFERRED' | 'ALREADY_QUEUED' | 'NOT_DEFERRED' = 'NOT_DEFERRED') => {
+    const recorded: Recorded[] = [];
+    const boundary = h.boundary as ConversationSemanticRuntimeBoundary;
+    boundary.deferTextExchangeToAnalysisOrder = jest.fn(async () => deferral);
+    boundary.recordSemanticAnalysisDiagnostics = jest.fn(async (request: Recorded) => { recorded.push(request); });
+    return recorded;
+  };
+
+  it('P16: a written exchange behind open items joins the order; nothing is evaluated or committed now, and it says so', async () => {
+    for (const deferral of ['DEFERRED', 'ALREADY_QUEUED'] as const) {
+      const h = harness();
+      const recorded = withRecovery(h, deferral);
+      const b = build(h);
+      const result = await b.service.establish(USER, exchange);
+      expect(result).toBe(exchange);
+      expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+      expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+      expect(recorded.map((r) => [r.analysisPath, r.outcome, r.failureClass, r.codes])).toEqual([['TEXT', 'DEFERRED', null, []]]);
+    }
+  });
+
+  it('nothing open: the written exchange is established now, exactly as before, with nothing to report', async () => {
+    const h = harness();
+    const recorded = withRecovery(h);
+    const b = build(h);
+    await b.service.establish(USER, exchange);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(1);
+    expect(providerCounts(b)).toEqual([2, 4, 2, 0, 0]);
+    expect(recorded).toEqual([]);
+  });
+
+  it('an unusable segmentation keeps the whole turn (committed, interpreted), and the cause is recorded as a code', async () => {
+    const h = harness();
+    const recorded = withRecovery(h);
+    const b = build(h, new RoleScriptedSegmentation({ USER: new CuSegmentationProviderError('INVALID_STRUCTURED_OUTPUT'), ASSISTANT: SEGMENTS.ASSISTANT }));
+    await b.service.establish(USER, exchange);
+    const [request] = h.commitRequests;
+    expect(request.userUnits).toHaveLength(1);
+    expect(request.userUnits[0].spanStart).toBe(0);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({ analysisPath: 'TEXT', outcome: 'ESTABLISHED', failureClass: null });
+    expect(recorded[0].codes).toContain('WHOLE_TURN_SEGMENTATION_INVALID_OUTPUT');
+    expect(JSON.stringify(recorded)).not.toMatch(/[؀-ۿ]/u);
+  });
+
+  it('a slow provider is a truthful PROVIDER_TIMEOUT: retryable, nothing committed, the class recorded', async () => {
+    const h = harness();
+    const recorded = withRecovery(h);
+    const b = build(h, new RoleScriptedSegmentation({ USER: new CuSegmentationProviderError('TIMEOUT'), ASSISTANT: SEGMENTS.ASSISTANT }));
+    await expect(b.service.establish(USER, exchange)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+    expect(recorded.map((r) => [r.outcome, r.failureClass])).toEqual([['FAILED', 'PROVIDER_TIMEOUT']]);
+  });
+
+  it('PROVIDER_FREE asks no provider: every turn kept whole, every unit uncertain, recorded as a provider-free completion', async () => {
+    const h = harness();
+    const recorded = withRecovery(h);
+    const b = build(h);
+    await b.service.establishExchange(USER, userTurn, assistantTurn, { mode: 'PROVIDER_FREE', analysisPath: 'CALL_EXCHANGE', attempt: 4 });
+    expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+    const [request] = h.commitRequests;
+    expect([request.userUnits.length, request.assistantUnits.length]).toEqual([1, 1]);
+    expect([...request.userFocusUnits, ...request.assistantFocusUnits].map((u) => u.attention.kind)).toEqual(['NO_INDEPENDENT_FOCUS', 'NO_INDEPENDENT_FOCUS']);
+    expect(recorded[0]).toMatchObject({ analysisPath: 'CALL_EXCHANGE', outcome: 'ESTABLISHED', attempt: 4 });
+    expect(recorded[0].codes).toEqual(expect.arrayContaining(['WHOLE_TURN_PROVIDER_FREE', 'FOCUS_UNCERTAIN_PROVIDER_FREE', 'PROVIDER_FREE_COMPLETION']));
+  });
+
+  it('a written exchange whose context keeps moving is completed provider-free at once, never refused (no endless paid retry)', async () => {
+    const h = harness({ commit: async (request, call) => { if (call <= 2) throw focusStale(); return defaultCommit(request); } });
+    const recorded = withRecovery(h);
+    const b = build(h);
+    const result = await b.service.establish(USER, exchange);
+    expect(result.temporal).toBeDefined();
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(3);
+    expect(b.segmentation.requests).toHaveLength(2);
+    expect(recorded.map((r) => [r.outcome, r.failureClass])).toEqual([['FAILED', 'STALE'], ['ESTABLISHED', null]]);
+  });
+
+  it('a diagnostics write that does not land never fails the analysis it describes', async () => {
+    const h = harness();
+    (h.boundary as ConversationSemanticRuntimeBoundary).recordSemanticAnalysisDiagnostics = jest.fn(async () => { throw new Error('socket hang up'); });
+    const b = build(h, new RoleScriptedSegmentation({ USER: new CuSegmentationProviderError('INVALID_STRUCTURED_OUTPUT'), ASSISTANT: SEGMENTS.ASSISTANT }));
+    await b.service.establish(USER, exchange);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(1);
+  });
+});

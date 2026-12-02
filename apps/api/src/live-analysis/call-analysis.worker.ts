@@ -31,6 +31,13 @@
 // recovered or re-claimed item is attributed exactly as its first attempt; without it the accounting boundary refuses
 // every analysis provider call before it starts.
 //
+// INTEL-RECOVERY-01 (QRE-01 P1, 2026-12-02): a failure is settled with its provider-neutral CLASS (semantic-failure-class),
+// never "the provider is unavailable" for everything. After the paid attempts (L5's three), an item whose last failure
+// was paid or QANDEEL's own (timeout, an error answer, an input refusal, a context that kept moving) is completed
+// PROVIDER_FREE: the turn is kept whole and recorded as uncertain, the session's order moves on, and nothing is paid for
+// again. An unreachable provider costs nothing to wait for, so that item keeps waiting (PARKED, then asked again) rather
+// than being given up. The written exchanges deferred behind a call (0210, P16) are EXCHANGE items like the pre-call ones.
+//
 // Nothing here logs. Observations carry identifiers, instants and counts, never words.
 
 import { randomUUID } from 'node:crypto';
@@ -39,6 +46,8 @@ import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { CALL_CONTEXT_POLICY } from '../conversation/live-call-reply.service';
 import { establishmentIntegrityReason, type ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
 import { CallHalfOrderError, ConversationSemanticUnavailableError } from '../live-focus/conversation-semantic-runtime.types';
+import { PROVIDER_FREE_AFTER, semanticFailureClass, type SemanticFailureClass } from '../live-focus/semantic-failure-class';
+import type { FocusEvaluationMode } from '../conversational-focus/conversational-focus-evaluator.service';
 import type { LiveCallAnalysisKick, LiveCallAnalysisListener } from '../voice/call-turn/live-call-analysis.signal';
 import type { BackgroundPermitGate } from './background-permits';
 import type { CallAnalysisClaim, CallAnalysisHalf, CallAnalysisSettleOutcome, CallAnalysisStore } from './call-analysis.repository';
@@ -52,6 +61,8 @@ export function callAnalysisStart(environment: NodeJS.ProcessEnv = process.env):
 }
 
 export const CALL_ANALYSIS_POLICY = Object.freeze({
+  /** INTEL-RECOVERY-01: the attempts asked of a provider before a paid or internal failure is completed provider-free (L5). */
+  paidAttempts: 3,
   /** The scan that finds work no kick announced (a crashed worker's lapsed lease, a due retry, a call ended elsewhere). */
   scanIntervalMs: 2_000,
   scanLimit: 50,
@@ -284,6 +295,7 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
     claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>,
   ): Promise<{ readonly outcome: Exclude<CallAnalysisSettleOutcome, 'COMPLETE'>; readonly code: string | null } | null> {
     try {
+      const mode = await this.modeFor(claim);
       const ids = claim.half === 'EXCHANGE' && claim.assistantTurnId ? [claim.turnId, claim.assistantTurnId] : [claim.turnId];
       const turns = await this.deps.store.readTurns(claim.userId, sessionId, ids);
       const byId = (id: string | null): ConversationTurn | undefined => turns.find((turn) => turn.id === id);
@@ -294,11 +306,13 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
         if (!reply) return { outcome: 'INTEGRITY_FAILURE', code: 'CALL_ANALYSIS_TURN_MISSING' };
         // The full path returns its delivery without a replay flag, so an EXCHANGE item is observed as COMMITTED even when
         // it was replayed from storage (the CP3 proof measures that replay by its provider calls: zero).
-        const delivery = await this.deps.semantic.establishExchange(claim.userId, turn, reply, { backgroundPermitHeld: true });
+        const delivery = await this.deps.semantic.establishExchange(claim.userId, turn, reply,
+          { backgroundPermitHeld: true, mode, analysisPath: 'CALL_EXCHANGE', attempt: claim.attemptCount });
         this.established(sessionId, claim, 'COMMITTED', delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), delivery.liveFocusTransitions.length);
         return null;
       }
-      const result = await this.deps.semantic.establishCallHalf(claim.userId, { callId: claim.callId, callTurnIndex: claim.callTurnIndex, half: claim.half }, turn);
+      const result = await this.deps.semantic.establishCallHalf(claim.userId, { callId: claim.callId, callTurnIndex: claim.callTurnIndex, half: claim.half }, turn,
+        { mode, attempt: claim.attemptCount });
       this.established(sessionId, claim, result.outcome, result.delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), result.delivery.liveFocusTransitions.length);
       return null;
     } catch (error) {
@@ -306,10 +320,22 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
       if (error instanceof CallHalfOrderError) return { outcome: 'RELEASE', code: null };
       const integrity = establishmentIntegrityReason(error);
       if (integrity !== null) return { outcome: 'INTEGRITY_FAILURE', code: code(integrity) };
-      // A provider outage or rejection, a 429, a stale context twice, a transport failure: a counted retry (L5).
-      if (error instanceof ConversationSemanticUnavailableError) return { outcome: 'PROVIDER_FAILURE', code: code(error.reason) };
-      return { outcome: 'PROVIDER_FAILURE', code: 'TRANSPORT_UNAVAILABLE' };
+      // A provider outage or rejection, a 429, a stale context twice, a transport failure: a counted retry (L5), settled
+      // with its truthful class (INTEL-RECOVERY-01).
+      if (error instanceof ConversationSemanticUnavailableError) return { outcome: 'PROVIDER_FAILURE', code: code(semanticFailureClass(error)) };
+      return { outcome: 'PROVIDER_FAILURE', code: 'TRANSPORT' };
     }
+  }
+
+  /**
+   * INTEL-RECOVERY-01: PROVIDER until the paid attempts are spent; after them, PROVIDER_FREE when the item's latest
+   * failure is one more attempts would pay for without helping (`PROVIDER_FREE_AFTER`). The class is read from the
+   * durable diagnostics, so a restarted worker decides exactly as the one before it. An unreadable class asks again.
+   */
+  private async modeFor(claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>): Promise<FocusEvaluationMode> {
+    if (claim.attemptCount <= CALL_ANALYSIS_POLICY.paidAttempts || !this.deps.store.readFailureClass) return 'PROVIDER';
+    const latest = await this.deps.store.readFailureClass(claim.userId, claim.turnId).catch(() => null);
+    return latest !== null && PROVIDER_FREE_AFTER.has(latest as SemanticFailureClass) ? 'PROVIDER_FREE' : 'PROVIDER';
   }
 
   private established(sessionId: string, claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>, outcome: 'COMMITTED' | 'REPLAYED', units: number, transitions: number): void {

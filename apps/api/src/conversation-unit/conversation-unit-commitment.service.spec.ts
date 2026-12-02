@@ -41,6 +41,20 @@ const rejection = async (promise: Promise<unknown>): Promise<string> => {
   throw new Error('expected a commitment rejection');
 };
 
+/**
+ * INTEL-RECOVERY-01: a segmentation that cannot be used commits the turn as ONE whole-turn unit from the frontier, and
+ * reports the content-free cause. Returns that cause.
+ */
+const wholeTurn = async (provider: FakeCuSegmentationProvider, source: CommitmentSource = SOURCE): Promise<string> => {
+  const causes: string[] = [];
+  const batch = await service(provider).evaluate(source, { onWholeTurn: (cause) => causes.push(cause) });
+  expect(batch.units).toHaveLength(1);
+  expect(batch.units[0].spanStart).toBe(source.sourceFrontier);
+  expect(batch.units[0].spanEnd).toBe(codePointLength(source.content));
+  expect(causes).toHaveLength(1);
+  return causes[0];
+};
+
 describe('committed CU constitution', () => {
   it('turns one completed turn into multiple independently addressable units (Stage 1.2 E1)', async () => {
     const provider = FakeCuSegmentationProvider.withAnchors([
@@ -122,9 +136,9 @@ describe('high occurrence indexes survive the whole evaluator (FIX-T03A1-01)', (
     expect(provider.requests[0].maxUnits).toBe(64);
   });
 
-  it('still rejects an occurrence the source cannot support', async () => {
+  it('never commits an occurrence the source cannot support (RE-ANCHORED: the whole turn is kept instead)', async () => {
     const provider = FakeCuSegmentationProvider.withAnchors([{ text: PHRASE, occurrence: 71 }]);
-    expect(await rejection(service(provider).evaluate({ ...SOURCE, content: SEVENTY }))).toBe('OCCURRENCE_OUT_OF_RANGE');
+    expect(await wholeTurn(provider, { ...SOURCE, content: SEVENTY })).toBe('SEGMENTATION_OCCURRENCE_OUT_OF_RANGE');
   });
 });
 
@@ -152,34 +166,49 @@ describe('eligibility gate (the four INPUT-01 conditions, fail-fast)', () => {
   });
 });
 
-describe('fail-closed evaluation', () => {
-  it('never collapses a turn to one CU when the provider is unavailable', async () => {
-    for (const failure of ['UNAVAILABLE', 'TIMEOUT', 'INVALID_STRUCTURED_OUTPUT', 'PROVIDER_ERROR'] as const) {
+// RE-ANCHORED (INTEL-RECOVERY-01, the Product Owner's "intelligence freedom" review, 2026-12-02): the rule "never
+// collapse a turn to one CU" made a malformed or misplaced segmentation discard what the person said. An outage is still
+// retryable and commits nothing; an unusable segmentation now keeps the whole turn as one unit. Invented wording is still
+// never committed: the unit is the person's own text, never the provider's.
+describe('fail-closed outage, whole-turn recovery', () => {
+  it('commits nothing when the provider is unreachable or slow (retryable)', async () => {
+    for (const failure of ['UNAVAILABLE', 'TIMEOUT', 'PROVIDER_ERROR'] as const) {
       expect(await rejection(service(FakeCuSegmentationProvider.failing(failure)).evaluate(SOURCE))).toBe(
         'SEGMENTATION_UNAVAILABLE',
       );
     }
   });
 
-  it('rejects a paraphrase rather than committing invented wording', async () => {
-    const provider = FakeCuSegmentationProvider.withAnchors([{ text: 'I left my job yesterday', occurrence: 1 }]);
-    expect(await rejection(service(provider).evaluate(SOURCE))).toBe('NON_EXTRACTIVE_ANCHOR');
+  it('keeps the whole turn when the answer is malformed', async () => {
+    expect(await wholeTurn(FakeCuSegmentationProvider.failing('INVALID_STRUCTURED_OUTPUT'))).toBe('SEGMENTATION_INVALID_OUTPUT');
   });
 
-  it('rejects out-of-order anchors', async () => {
+  it('never commits invented wording: a paraphrase keeps the whole turn in the speaker words', async () => {
+    const provider = FakeCuSegmentationProvider.withAnchors([{ text: 'I left my job yesterday', occurrence: 1 }]);
+    expect(await wholeTurn(provider)).toBe('SEGMENTATION_NON_EXTRACTIVE_ANCHOR');
+  });
+
+  it('keeps the whole turn for out-of-order anchors', async () => {
     const provider = FakeCuSegmentationProvider.withAnchors([
       { text: 'ممكن نرجع لموضوع السفر؟', occurrence: 1 },
       { text: 'أنا سبت الشغل امبارح.', occurrence: 1 },
     ]);
-    expect(await rejection(service(provider).evaluate(SOURCE))).toBe('ANCHOR_BEFORE_CURSOR');
+    expect(await wholeTurn(provider)).toBe('SEGMENTATION_ANCHOR_BEFORE_CURSOR');
   });
 
-  it('applies the committed source frontier to a new evaluation', async () => {
+  it('applies the committed source frontier: the whole-turn unit starts at it, never before', async () => {
     const provider = FakeCuSegmentationProvider.withAnchors([{ text: 'أنا سبت الشغل امبارح.', occurrence: 1 }]);
     const frontier = codePointLength('أنا سبت الشغل امبارح.');
-    expect(await rejection(service(provider).evaluate({ ...SOURCE, sourceFrontier: frontier }))).toBe(
-      'ANCHOR_BEFORE_CURSOR',
-    );
+    expect(await wholeTurn(provider, { ...SOURCE, sourceFrontier: frontier })).toBe('SEGMENTATION_ANCHOR_BEFORE_CURSOR');
+  });
+
+  it('PROVIDER_FREE asks no provider and keeps the whole turn', async () => {
+    const provider = FakeCuSegmentationProvider.withAnchors([{ text: 'أنا سبت الشغل امبارح.', occurrence: 1 }]);
+    const causes: string[] = [];
+    const batch = await service(provider).evaluate(SOURCE, { mode: 'PROVIDER_FREE', onWholeTurn: (c) => causes.push(c) });
+    expect(provider.requests).toHaveLength(0);
+    expect(batch.units).toHaveLength(1);
+    expect(causes).toEqual(['PROVIDER_FREE']);
   });
 
   it('permits a later suffix evaluation after the frontier', async () => {

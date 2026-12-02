@@ -52,6 +52,13 @@ export interface CommitmentEvaluationOptions {
    * Only the call half coordinator passes it; migration 0191's writer re-checks the same rule under the turn lock.
    */
   readonly liveCallUserTurn?: boolean;
+  /**
+   * INTEL-RECOVERY-01: PROVIDER_FREE commits the turn as ONE whole-turn unit with no provider call (the call worker's
+   * bounded fallback). Default PROVIDER.
+   */
+  readonly mode?: 'PROVIDER' | 'PROVIDER_FREE';
+  /** INTEL-RECOVERY-01: told the content-free cause whenever the whole-turn unit is used instead of a segmentation. */
+  readonly onWholeTurn?: (cause: string) => void;
 }
 
 export class ConversationUnitCommitmentService {
@@ -65,9 +72,12 @@ export class ConversationUnitCommitmentService {
    * Produces the exact payload the durable producer accepts, or throws a typed
    * fail-closed rejection. Nothing is written here.
    *
-   * On any provider or validation failure the whole batch is abandoned. The
-   * turn is never collapsed to a single CU, and a later batch with a NEW batch
-   * id may retry - the frozen grammar allows `1 turn = 0..N committed CUs`.
+   * INTEL-RECOVERY-01 (supersedes "the turn is never collapsed to a single CU"): an outage is still a typed rejection
+   * (SEGMENTATION_UNAVAILABLE, retried by its caller), but a segmentation that is not usable - malformed output, an anchor
+   * that is not in the source, an impossible order - no longer abandons what the person said. The turn is committed as
+   * ONE whole-turn unit from the frontier to its end (the frozen grammar allows `1 turn = 0..N committed CUs`); its
+   * meaning is then interpreted like any other unit. The fallback is reported through `onWholeTurn` as a code, never
+   * as words.
    */
   async evaluate(
     source: CommitmentSource,
@@ -100,6 +110,17 @@ export class ConversationUnitCommitmentService {
       throw new CommitmentRejectedError('SPAN_BEFORE_SOURCE_FRONTIER');
     }
 
+    const newUnitId = options.newUnitId ?? (() => randomUUID());
+    const wholeTurn = (cause: string): CommitConversationUnitsRequest => {
+      options.onWholeTurn?.(cause);
+      const span = { start: source.sourceFrontier, end: sourceLength };
+      const units: ProposedCommitUnit[] = span.end > span.start
+        ? [{ unitId: newUnitId({ index: 0, spanStart: span.start, spanEnd: span.end }), spanStart: span.start, spanEnd: span.end }]
+        : [];
+      return this.batch(source, options, units);
+    };
+    if (options.mode === 'PROVIDER_FREE') return wholeTurn('PROVIDER_FREE');
+
     let proposal;
     try {
       proposal = await this.provider.propose({
@@ -110,16 +131,17 @@ export class ConversationUnitCommitmentService {
         schemaVersion: CU_SEGMENTATION_SCHEMA_VERSION,
       });
     } catch (error) {
-      // Outage, timeout, or malformed structured output. Fail closed with zero
-      // committed batches - never a whole-turn fallback CU.
-      if (error instanceof CuSegmentationProviderError) throw new CommitmentRejectedError('SEGMENTATION_UNAVAILABLE');
+      // Outage or timeout: retryable, nothing committed. A malformed answer: the whole-turn unit.
+      if (error instanceof CuSegmentationProviderError) {
+        if (error.code === 'INVALID_STRUCTURED_OUTPUT') return wholeTurn('SEGMENTATION_INVALID_OUTPUT');
+        throw Object.assign(new CommitmentRejectedError('SEGMENTATION_UNAVAILABLE'), { providerCode: error.code });
+      }
       throw error;
     }
 
     const mapped = mapAnchorsToSpans(source.content, proposal.units, source.sourceFrontier);
-    if (mapped.outcome === 'REJECTED') throw new CommitmentRejectedError(mapped.reason, mapped.index);
+    if (mapped.outcome === 'REJECTED') return wholeTurn(`SEGMENTATION_${mapped.reason}`);
 
-    const newUnitId = options.newUnitId ?? (() => randomUUID());
     const units: ProposedCommitUnit[] = mapped.spans.map((span, index) => ({
       unitId: newUnitId({ index, spanStart: span.start, spanEnd: span.end }),
       spanStart: span.start,
@@ -127,10 +149,14 @@ export class ConversationUnitCommitmentService {
     }));
 
     const structure = validateUnitStructure(source.content, units);
-    if (structure.outcome === 'REJECTED') throw new CommitmentRejectedError(structure.reason, structure.index);
+    if (structure.outcome === 'REJECTED') return wholeTurn(`SEGMENTATION_${structure.reason}`);
     const forward = validateNewBatchFrontier(units, source.sourceFrontier);
-    if (forward.outcome === 'REJECTED') throw new CommitmentRejectedError(forward.reason, forward.index);
+    if (forward.outcome === 'REJECTED') return wholeTurn(`SEGMENTATION_${forward.reason}`);
 
+    return this.batch(source, options, units);
+  }
+
+  private batch(source: CommitmentSource, options: CommitmentEvaluationOptions, units: ProposedCommitUnit[]): CommitConversationUnitsRequest {
     return {
       sessionId: source.sessionId,
       userId: source.userId,

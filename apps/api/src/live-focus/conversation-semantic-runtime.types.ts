@@ -109,7 +109,9 @@ export class ConversationSemanticUnavailableError extends Error {
       // PROD-SEC-02: the request's foreground deadline passed, so no further provider call was started.
       | 'FOREGROUND_DEADLINE_EXHAUSTED'
       // S8B-05 CP3 (A1 §3): no shared background permit within the bounded wait; nothing was evaluated or written.
-      | 'BACKGROUND_CAPACITY_DEFERRED',
+      | 'BACKGROUND_CAPACITY_DEFERRED'
+      // INTEL-RECOVERY-01: QANDEEL refused its own evaluation input (a defect, never the provider's).
+      | 'SEMANTIC_INPUT_REJECTED',
     options?: { cause?: unknown },
   ) {
     super(`Conversation semantic establishment is unavailable: ${reason}.`, options);

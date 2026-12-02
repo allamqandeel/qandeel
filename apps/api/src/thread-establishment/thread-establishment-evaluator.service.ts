@@ -114,9 +114,10 @@ export class ThreadEstablishmentEvaluatorService {
       // Outage, timeout or malformed structured output: fail closed. A
       // technical failure is not "no establishment".
       if (error instanceof ThreadEstablishmentProviderError) {
-        throw new ThreadEstablishmentRejectedError(
+        // INTEL-RECOVERY-01: the provider-neutral code travels with the rejection, so its failure class is truthful.
+        throw Object.assign(new ThreadEstablishmentRejectedError(
           error.code === 'INVALID_STRUCTURED_OUTPUT' ? 'INVALID_PROVIDER_PAYLOAD' : 'THREAD_PROVIDER_UNAVAILABLE',
-        );
+        ), { providerCode: error.code });
       }
       throw error;
     }

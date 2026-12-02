@@ -447,6 +447,31 @@ export class ConversationThreadLifecycleEstablishmentService {
   }
 }
 
+/**
+ * INTEL-RECOVERY-01. A proposal the Thread layer cannot use is HELD, not refused: the CU gets no Thread action now, the
+ * focus stays unbound, and a later CU attending the same focus asks again. Only an outage (retryable) and a broken input
+ * (integrity) still stop the walk. These are the reasons that are about the PROPOSAL, never about the input or the
+ * provider being reachable.
+ */
+const HELD_ESTABLISHMENT_REASONS: ReadonlySet<string> = new Set([
+  'INVALID_PROVIDER_PAYLOAD', 'INVALID_PROMOTION_PATH', 'ESTABLISHMENT_WITHOUT_FOCUS', 'FOCUS_ALREADY_ESTABLISHED',
+  'CURRENT_CU_EVIDENCE_REQUIRED', 'UNKNOWN_EVIDENCE_CU', 'DUPLICATE_EVIDENCE_CU', 'EVIDENCE_NOT_FOCUS_BOUND', 'USER_EVIDENCE_REQUIRED',
+]);
+const RETHROWN_CONTINUITY_REASONS: ReadonlySet<string> = new Set([
+  'INVALID_EVALUATION_INPUT', 'FOCUS_SEMANTICS_MISMATCH', 'NO_INDEPENDENT_FOCUS', 'INVALID_DOSSIER', 'CONTINUITY_PROVIDER_UNAVAILABLE',
+]);
+
+/** The content-free code of a held proposal, or null when the error must propagate. */
+export function heldThreadLayerCode(error: unknown): string | null {
+  if (error instanceof ThreadEstablishmentRejectedError) {
+    return HELD_ESTABLISHMENT_REASONS.has(error.reason) ? `THREAD_ESTABLISHMENT_HELD_${error.reason}` : null;
+  }
+  if (error instanceof ThreadContinuityRejectedError) {
+    return RETHROWN_CONTINUITY_REASONS.has(error.reason) ? null : `THREAD_CONTINUITY_HELD_${error.reason}`;
+  }
+  return null;
+}
+
 /** One evaluated CU of the walk. */
 export interface ThreadLayerStep {
   readonly threadResult: PreparedThreadEstablishmentResult;
@@ -467,6 +492,8 @@ export interface ThreadLayerStep {
  */
 export class ThreadLayerWalk {
   readonly continuityResults: PreparedThreadContinuityResult[] = [];
+  /** INTEL-RECOVERY-01: the content-free codes of the proposals this walk held (see `heldThreadLayerCode`). */
+  readonly holds: string[] = [];
   /** The visible canonical B1 material: the authoritative prior history first, then the evaluated prefix. */
   private readonly semanticsByCuId = new Map<string, CanonicalCuFocusSemanticPayload>();
   /** cu_id -> position in the visible order (prior history in SP order, then the exchange prefix). */
@@ -553,11 +580,15 @@ export class ThreadLayerWalk {
         if (threadResult.decision !== 'NO_ESTABLISHMENT') throw new ConversationThreadLifecycleIntegrityError('INVALID_THREAD_LIFECYCLE_CONTEXT');
         outcome = this.states.get(threadId) === 'DORMANT' ? 'REOPEN_EXISTING' : 'ATTEND_EXISTING';
       } else {
-        // Cross-Session continuity: exhaustive deterministic screening, one final resolution.
-        const continuity = await this.resolveContinuity(cu, bundle, focusId);
-        this.continuityResults.push(continuity);
-        if (continuity.decision === 'DISTINCT_NEW') {
-          threadResult = await this.establishment(cu, bundle);
+        // Cross-Session continuity: exhaustive deterministic screening, one final resolution. INTEL-RECOVERY-01: an
+        // unusable resolution is held - never guessed as DISTINCT_NEW (that could duplicate an existing Thread).
+        const continuity = await this.held(() => this.resolveContinuity(cu, bundle, focusId));
+        if (continuity !== null) this.continuityResults.push(continuity);
+        if (continuity === null) {
+          threadResult = this.noEstablishment(cu, focusId);
+          outcome = 'NO_THREAD_ACTION';
+        } else if (continuity.decision === 'DISTINCT_NEW') {
+          threadResult = (await this.held(() => this.establishment(cu, bundle))) ?? this.noEstablishment(cu, focusId);
           if (threadResult.decision === 'ESTABLISH_THREAD') {
             threadId = durableThreadId(this.userId, focusId);
             outcome = 'ESTABLISH_NEW';
@@ -612,6 +643,18 @@ export class ThreadLayerWalk {
     // Only AFTER this CU's own decision does its truth join the visible prefix.
     this.advance(cu, bundle, focusId, threadId, newBindingKind, transitions.map((t) => [t.threadId, t.toState] as const));
     return { threadResult, decision, origin };
+  }
+
+  /** INTEL-RECOVERY-01: runs one provider-backed Thread-layer step; a held proposal is recorded and answers null. */
+  private async held<T>(step: () => Promise<T>): Promise<T | null> {
+    try {
+      return await step();
+    } catch (error) {
+      const code = heldThreadLayerCode(error);
+      if (code === null) throw error;
+      this.holds.push(code);
+      return null;
+    }
   }
 
   /** The frozen T-03B2a evaluator, with prior context only (deterministic NO for no focus / ESTABLISHMENT-bound focus). */

@@ -123,7 +123,9 @@ export class ConversationalFocusEvaluatorService {
       } catch (error) {
         if (!(error instanceof FocusResolutionProviderError)) throw error;
         // Outage or timeout: not an answer, and not "no independent focus".
-        if (error.code !== 'INVALID_STRUCTURED_OUTPUT') throw new FocusEvaluationRejectedError('FOCUS_PROVIDER_UNAVAILABLE');
+        if (error.code !== 'INVALID_STRUCTURED_OUTPUT') {
+          throw Object.assign(new FocusEvaluationRejectedError('FOCUS_PROVIDER_UNAVAILABLE'), { providerCode: error.code });
+        }
         lastCause = 'INVALID_PROVIDER_PAYLOAD';
         continue;
       }
