@@ -87,7 +87,7 @@ With `main`'s owner and composition, 5 fail and the 3 invariants pass.
 | Link | Finding |
 |---|---|
 | Thread formation and names (`0210`) | Served by the V2 projection and the current world with the 0210 precedence; the name is the current one (not bounded by TC). Correct. |
-| Relations ledger (`conversation_thread_semantic_relations`, `0210`) | Its only consumer is the focus judgement (by INTEL-RECOVERY-01's design). The historical projection does not disclose relations, so neither the map nor Replay can draw them without a projection extension and a visual vocabulary — not authorized here (no new artwork). Admitted as `QAN-BL-VIS-03` (§8). |
+| Relations ledger (`conversation_thread_semantic_relations`, `0210`) | Its only consumer is the focus judgement (by INTEL-RECOVERY-01's design). The historical projection does not disclose relations, and the server-only reader `server_read_thread_relations_v1` (positioned, no hindsight) is closed to every client role by `0210`'s own guard; neither the map nor Replay can draw them. COSMOS's approved relation strand (the Public world's `ties`) could be reused with no new artwork, but the accepted Personal rule is "no free relations". Exposing them needs a projection disclosure, the wire, the decoder, that rule lifted and Copy Gate rows — outside this task's authorization. Admitted as `QAN-BL-VIS-03` (§8), OPEN for the Product Owner's decision; the full account is in that item. |
 | Map bodies | THREAD, READING and EMERGING_FOCUS only (`MAP_OBJECT_FAMILIES`); memories, claims and the rest are deliberately not bodies (PERSONAL-DETAIL-01, `QAN-BL-NAV-04`). Unchanged. |
 | Live refresh | Defect (c) of §2.2 — a projection/refresh defect, not an intelligence gap. Fixed. |
 | QRE-01's "one name" | An intelligence-generation result (the analysis stalled: P1 / P9, Live Head stuck at SP 11), fixed in INTEL-RECOVERY-01; not reopened. |
@@ -178,7 +178,7 @@ Final runs, on the source to be committed:
 | The suites this task added or extended (inside the row above) | 51 / 51: centring 20, CURRENT 10, live map 8, names 5, Replay fidelity 8; and the 2 frame writers, run on their own |
 | Every root contract except the mirror suite (136 files) | 1 898 / 1 898 |
 | `npm run test:task-closure-governance-contract` | 25 / 25 |
-| The forward-safety mirror suite | see §10 |
+| The forward-safety mirror suite | 35 / 35 |
 | TypeScript (`tsc --noEmit` against the worktree's `@qandeel/runtime`) | 0 errors |
 | ESLint on the 20 changed mobile source files | 0 problems |
 
@@ -192,8 +192,9 @@ Final runs, on the source to be committed:
 
 ## 7. Device and video evidence
 
-Evidence is kept outside the repository, in `E:/QANDEEL_REPORTS/MAP-RECOVERY-01/`. Every device run used the E-2
-**synthetic** acceptance build (`com.qandeel.mobile.e2`; fixture data, not the real backend).
+Evidence is kept outside the repository, in `E:/QANDEEL_REPORTS/MAP-RECOVERY-01/`. The emulator and the HONOR zoom
+runs used the E-2 **synthetic** acceptance build (`com.qandeel.mobile.e2`; fixture data, not the real backend). The HONOR
+live, persistence and Replay runs used a proof build over the real API and a disposable database (§7.3).
 
 ### 7.1 Android emulator (`QANDEEL_API36`, Android 16, x86_64)
 
@@ -219,7 +220,8 @@ Evidence is kept outside the repository, in `E:/QANDEEL_REPORTS/MAP-RECOVERY-01/
 | Shared (Family Weekend) and Public: FAR → MID by a real pinch, about the fingers, unchanged | PASS / PASS |
 | M2 (live updates) | NOT TESTED on device: the E-2 build has no live driver. M2 rests on its 8 tests over the production runtime (§2.2) |
 
-- **Physical HONOR:** NOT TESTED; the phone was not attached.
+- **Physical HONOR:** see §7.3.
+- **Physical iPhone:** NOT TESTED; no iPhone was attached. iOS is covered by the iOS Targeted and World Gates on the PR.
 - **The QANDEEL-REAL-EXPERIENCE-01 conversation:** not used.
 
 ### 7.2 Exported video and its frames (M5)
@@ -246,13 +248,57 @@ Evidence is kept outside the repository, in `E:/QANDEEL_REPORTS/MAP-RECOVERY-01/
 76.0 s, 90.6 s). Within the same message, at rest, every name is whole. This is the accepted flight; R-4 changes only
 when a shot happens.
 
+### 7.3 Physical HONOR (ALI-NX1, 1200 × 2652 px, 520 dpi), 2026-12-02
+
+- **Builds.** `honor/apk/mr01-e2-arm64.apk` (sha256 `d1b14872…`; the E-2 synthetic build, arm64) for M1.
+  `honor/apk/mr01honor-proof.apk` (`com.qandeel.mobile.mr01honor`, sha256 `a4f58507…`) for M2, persistence, M4 and M5. It is
+  the production `createIntegrationRuntime` over the real API (`apps/api/dist`), a local Replay pool and a disposable
+  database (`mr01_honor`). It derives from the INTEL-LIVE-01 HONOR harness.
+- **Providers.** FAKE only: the speech recognizer is scripted, so room sound never becomes words, and no paid provider
+  was called. A control route sends a scripted topic line in the next turn. Topic lines: «العمل…» → «العمل والمدير»,
+  «العائلة…» → «عائلتي», «السفر…» → «السفر 2026» (RELATED to the family topic). Every other turn is a numbered filler.
+- **Harness defects fixed (not product defects).**
+  - The harness's database shim passed the 0210 writer's relations as a PostgreSQL array instead of JSON.
+  - Room noise ended turns early, so a topic line could share a turn with a filler. A scripted line now answers the
+    next three turns.
+- **Guards.** Every tap was guarded: app focus before and after; the top band only in a notification-quiet window; nothing
+  at y > 2420 px. No PIN was entered and no system setting was changed. The QANDEEL-REAL-EXPERIENCE-01 conversation was not
+  used.
+- **Database switch.** Video creation was offered only after `REPLAY_AUDIO_DISTRIBUTION` was enabled on the disposable
+  database, through the operator switch, as the QRE-01 harness had done.
+
+| Check | Result |
+|---|---|
+| M1: a pinch 62 dp from a topic's core, under its name, centres it at THREADS | PASS |
+| M1: a pinch 75 dp from a topic's core, in its halo, centres it | PASS |
+| M1: a pinch beyond every topic's light names nothing («Nothing in this region.»); the step stays about the fingers | PASS |
+| M1: «All my topics now», a pinch 60 dp from a topic's core centres it | PASS |
+| M1: a narrow 120 px spread is read by the phone as a tap, not a pinch | INFO (input, not the map) |
+| M2: during a call, B is established while A is inspected at THREADS: 11 samples over about 36 s; the rung, the inspected topic and the camera are unchanged | PASS |
+| M2: during a call, C is established and the RELATED relation is written (position 69) while the whole world is open: 10 samples over about 2.5 min, all stable. The relation is not drawn (`QAN-BL-VIS-03`) | PASS |
+| Persistence: after a server restart and an app relaunch, A «العمل والمدير» at THREADS | PASS |
+| Persistence: after the call ends, a force-stop and a relaunch, the map draws all three topics. B shows the person's name «بيت أهلي» with «اسم من اختيارك». C «السفر 2026» and A «العمل والمدير» show «اسم اقترحه قنديل». «كل موضوعاتي الآن» shows the same | PASS |
+| M4: QANDEEL's name is shown with «اسم اقترحه قنديل» | PASS |
+| M4: B's rename was sent through the API's own route, `PATCH /conversation/threads/:id/alias`, the same request the app sends. After the call, the sheet's rename row sits in the guarded bottom band. The in-app rename passed on the emulator (§7.1) | INFO |
+| M5: whole-conversation Replay (6:39) played. 0:00, an empty world. 0:45, A «العمل والمدير». About 1:46 to 5:50, the camera stays on B «عائلتي»: the conversation there holds only filler lines, so no new topic appears and the camera holds by the plan. 5:53, C arrives and the camera reframes to all three. 6:39, A, B and C, each named | PASS |
+| M5: B keeps QANDEEL's «عائلتي» in Replay. The person's «بيت أهلي» came after this conversation, so 0209 does not show it here; the current map does | PASS |
+| M5: video export on the phone (6 attempts). Each time the API prepared the DOWNLOAD package and the pool served the export audio. Once, «جارٍ إنشاء الفيديو… 0%» showed. Each attempt then returned to «إنشاء فيديو» with no file, and logcat shows no video encoder starting. The cause is not isolated, and it is not established whether this predates the task | NOT VERIFIED |
+| Shared and Public on the phone | NOT TESTED: the switcher sits in the guarded bottom band |
+
+**Observations (INFO, outside this task, reported to the Product Owner).**
+- During a call, the topic sheet's last row («تسمية الموضوع») sits half under the call box.
+- A tap on that row's visible edge opened a numeric system keypad with no focused editor.
+
+**Exported video.** The frames of the exported video are verified through the export executor (§7.2), not on this phone.
+
 ## 8. Backlog reconciliation (BG-05 / BG-08)
 
 - **Inherited (BG-05):** no backlog item names `MAP-RECOVERY-01` as its owner. `QAN-BL-INTEL-07`'s completion note says
   "rendering relations is `MAP-RECOVERY`'s"; disposition below.
 - **Admitted:** `QAN-BL-VIS-03` (topic relations are not drawn on the map or in Replay; `OPEN — UNASSIGNED`, the Product
   Owner's decision) and `QAN-BL-CI-07` (the EX-5 merge-time obligations of PR #423; `DEFERRED — OWNED` by Stage 9's
-  release-readiness gate).
+  release-readiness gate). Also `QAN-BL-REPLAY-EXPORT-01` (`HIGH`, `OPEN — UNASSIGNED`): video creation on the HONOR
+  proof build returned without a file; the cause is not established (§7.3).
 - **Unchanged:** `QAN-BL-VIS-02`, `QAN-BL-NAV-04`, `QAN-BL-CI-04`, `QAN-BL-CI-06`, every release blocker.
 
 ## 9. Reconciliation of `REPLAY-RECOVERY-01` (PR #422) and `INTEL-RECOVERY-01` (PR #423)
@@ -272,4 +318,17 @@ when a shot happens.
 
 ## 10. Results at hand-off
 
-Filled at hand-off.
+- **Local (§6):** every suite listed passes, the forward-safety mirror suite included (35 / 35).
+- **Emulator (§7.1):** M1 and M4 PASS; Shared and Public PASS.
+- **HONOR (§7.3):**
+  - M1, M2, persistence, M4 naming and the Replay's historical development: PASS.
+  - Video export on the phone: NOT VERIFIED.
+  - Shared and Public: NOT TESTED.
+- **Exported-video frames (§7.2):** they follow the history of topics, names and the return.
+- **Not tested:** physical iPhone; real speech recognition and voice quality (VOICE is out of scope).
+- **CI:** the iOS gates on the pull request are pending at hand-off.
+- **Open for the Product Owner:**
+  - `QAN-BL-VIS-03` (relations); the deferral is not approved.
+  - The video export on the HONOR proof build.
+- **Merge:** none without the Product Owner's explicit authorization. This is not a QRE-02 acceptance and not a claim of
+  production readiness.

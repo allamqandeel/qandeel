@@ -325,6 +325,7 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-REPLAY-LIM-02` | Personal Replay Bounds Kept by REPLAY-RECOVERY-01 for the Product Owner's Review: an Unplayable Original Voice Refuses the Whole Selection, 10 000 Written Messages per Video, the Oldest-100 Replay List | `REPLAY-RECOVERY-01 — Source-First Personal Replay` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-CI-07` | `INTEL-RECOVERY-01`'s Merge-Time Exception EX-5: the Live-Call First-Audio Isolation Overlap (L2 `M1_SHIPPED`) Is Unexplained, the Later L2 Checks and the CALL-ATTR-01 Proof Were Never Run on GitHub | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-VIS-03` | Topic Relations (`0210`) Are Not Drawn on the Personal Map or in Replay | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-REPLAY-EXPORT-01` | Video Creation on the HONOR Proof Build Returned to «إنشاء فيديو» Without a File (Package Prepared, Export Audio Served, No Video Encoder Started; Cause Not Established) | `UNASSIGNED` | `HIGH` | `OPEN — UNASSIGNED` |
 
 ---
 
@@ -5016,12 +5017,34 @@ starts Stage 9.
   (`conversation_thread_semantic_relations`) from its writer to the map. `QAN-BL-INTEL-07`'s completion note says
   "rendering relations is `MAP-RECOVERY`'s". Admitted under BG-06 (a qualifying residue the admitting task cannot
   close within its authorization).
-- **Finding.** `INTEL-RECOVERY-01` (C2) forms `PART_OF` / `CONTAINS` / `RELATED` relations between topics without a
+- **Finding.** `INTEL-RECOVERY-01` (C2 / D1) forms `PART_OF` / `CONTAINS` / `RELATED` relations between topics without a
   forced hierarchy. Their only consumer is the focus judgement. The canonical historical projection does not disclose
-  them, so neither the Personal map nor Replay can draw them. Drawing them needs (1) a disclosure of relations at a
-  position, inside the projection's privacy, chronology and no-hindsight rules, and (2) a visual vocabulary for a
-  relation between two topic bodies — new artwork, which `MAP-RECOVERY-01`'s authorization excludes ("no new artwork").
-- **Status.** `OPEN — UNASSIGNED` — the Product Owner's decision (whether relations are drawn at all, and in which task).
+  them, so neither the Personal map nor Replay can draw them.
+- **What is missing, exactly** (Product Owner request of 2026-12-02, item 4; the deferral is NOT approved):
+  - *Held, not disclosed.* The ledger keeps, per pair, the latest relation in one orientation (`thread_id <
+    related_thread_id`; `PART_OF` / `CONTAINS` restated from the lower id's side), the session and position at which it
+    was understood (`understood_session_id`, `understood_sp`) and the prompt version; `NOT_RELATED` withdraws a pair.
+    A positioned, no-hindsight reader already exists, `server_read_thread_relations_v1(user, thread ids, as-of session,
+    as-of SP)`, but it is server-only: `0210`'s own guard keeps every client role away from it and from the table.
+  - *Not on the wire.* `get_session_historical_projection_v2` (the map's per-position read), `get_user_current_personal_world_v1`
+    («all my topics») and the `@qandeel/runtime` wire types carry no topic-to-topic relation. `readingRelations` (`a`,
+    `b`) is a different family (Reading to Reading). The mobile wire decoder, `personalScene` and the Replay history
+    therefore have nothing to draw.
+  - *Visual rule, not artwork.* COSMOS already has an approved relation strand: the stage's `ties`, drawn at the
+    deepest rung for the FOCUSED entity only, with an accessible name per relation (`CosmosRelation`; the Public
+    world's explicit relations, S5-03C; the COSMOS Production Integration Contract §4 row U10). For the Personal world
+    the accepted rule is the opposite: "no free relations" (the same contract, §2, the Visual Gate R2 decisions), and
+    the one strand Personal draws is a Thread hosting its Reading. Reusing the strand for topics needs no new artwork,
+    but it changes that accepted rule.
+- **What exposing it would take** (none of it inside `MAP-RECOVERY-01`'s authorization, which excludes API, wire and
+  visual-rule changes): (1) a disclosure of relations at a position, by the API through the existing server reader
+  (or a projection migration), with verifiers for privacy, chronology and no hindsight; (2) the runtime wire type and
+  the mobile decoder; (3) a Product Owner decision lifting the Personal "no free relations" rule, at least for the
+  inspected topic at NEAR; (4) Copy Gate rows for the accessible names of the three kinds (the strand itself does not
+  distinguish them; showing the kind visually would be new vocabulary); (5) Replay parity (the player and the video
+  from the one plan, the relation at its moment only).
+- **Status.** `OPEN — UNASSIGNED` — the Product Owner's decision (whether relations are drawn at all, and in which
+  task). The deferral is not approved; the Product Owner asked for this account before deciding.
 - **Owner.** `UNASSIGNED`.
 - **Severity.** `MEDIUM` — knowledge QANDEEL holds is not shown; nothing wrong is shown (no fabrication).
 - **Not this item.** Readings bound to a topic ("a connection becomes known") are drawn and are not relations;
@@ -5030,6 +5053,38 @@ starts Stage 9.
   verifiers for privacy, chronology and no hindsight), draws them in the COSMOS vocabulary in the Personal map and in
   Replay (player and video from the one plan), and tombstones this item; or the Product Owner's decision that relations
   are not drawn, tombstoning it with that decision.
+
+Admitted by `MAP-RECOVERY-01` (2026-12-02; effective from the merge of its pull request). Nothing here authorizes
+implementation (BG-07).
+
+### `QAN-BL-REPLAY-EXPORT-01` — Video Creation on the HONOR Proof Build Returned to «إنشاء فيديو» Without a File (Package Prepared, Export Audio Served, No Video Encoder Started; Cause Not Established)
+
+- **Origin.** `MAP-RECOVERY-01`, the Product Owner's item 5 of 2026-12-02 (verify the actual exported video on the
+  HONOR). The [record](e2e/QANDEEL_MAP_RECOVERY_01_RECORD_v1.md) §7.3 has the evidence. Admitted under BG-06 / BG-08: the
+  cause lies outside the task's authorization (Replay export and distribution architecture), and the finding must not
+  survive only in a report.
+- **Finding.** On the HONOR (ALI-NX1), the MAP-RECOVERY-01 proof build (`com.qandeel.mobile.mr01honor`) ran over the real
+  API and a disposable database, with `REPLAY_AUDIO_DISTRIBUTION` enabled there by the operator switch. «إنشاء فيديو»
+  was pressed 6 times on a finalized whole-conversation Replay of 6:39. Each time:
+  - the API prepared the DOWNLOAD package (`ALREADY_PREPARED` after the first);
+  - the Replay pool served the export audio parts (51 `POST /voice/transient/export` in total);
+  - the app returned to «إنشاء فيديو» with no file.
+
+  Once, «جارٍ إنشاء الفيديو… 0%» showed first. Logcat shows the audio decoder working and no video encoder starting.
+  The notice the app showed was not captured. Two things are not established:
+  - the failing step: export audio (`FAILED AUDIO`) or the encoder start (`ENGINE`);
+  - whether this predates `MAP-RECOVERY-01`. Its only change on this path is the camera plan's shot timing (R-4), and
+    the export executor's own frames pass with it (record §7.2).
+- **Status.** `OPEN — UNASSIGNED` — the Product Owner assigns the investigation.
+- **Owner.** `UNASSIGNED`.
+- **Severity.** `HIGH` — a person may be unable to make the Replay video on a physical Android device. The cause is not
+  known, so nothing narrower can be said.
+- **Not this item.** The video's content: its frames follow the history (record §7.2), and the player on the HONOR draws
+  the same history (§7.3). `QAN-BL-MOB-06` (stage stalls during playback) and `QAN-BL-REPLAY-LIM-01` (distribution
+  limits) are separate.
+- **Exit criterion.** The failing step is named from the app's own outcome on a physical Android device. Either a fix
+  makes a video file of the same Replay, playable, with its audio; or the cause is shown to be the proof harness, with a
+  production-path export of a comparable Replay that succeeds on the same phone. Either tombstones this item.
 
 Admitted by `MAP-RECOVERY-01` (2026-12-02; effective from the merge of its pull request). Nothing here authorizes
 implementation (BG-07).
@@ -5971,22 +6026,22 @@ properties are kept above as admitted.
 | --- | ---: |
 | `DEFERRED — OWNED` | 62 |
 | `VALIDATION — OPEN` | 7 |
-| `OPEN — UNASSIGNED` | 19 |
+| `OPEN — UNASSIGNED` | 20 |
 | `CLOSED — TOMBSTONE` | 38 |
-| **Total** | **126** |
+| **Total** | **127** |
 
 | Severity | Count |
 | --- | ---: |
-| `HIGH` | 70 |
+| `HIGH` | 71 |
 | `MEDIUM` | 51 |
 | `LOW` | 5 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
 
-*Recount (`MAP-RECOVERY-01`, 2026-12-02):* 126 items, with `QAN-BL-CI-07` (`DEFERRED — OWNED`, `HIGH`) and
-`QAN-BL-VIS-03` (`OPEN — UNASSIGNED`, `MEDIUM`) added. Before this change the status table still printed 62 / 6
+*Recount (`MAP-RECOVERY-01`, 2026-12-02):* 127 items, with `QAN-BL-CI-07` (`DEFERRED — OWNED`, `HIGH`),
+`QAN-BL-VIS-03` (`OPEN — UNASSIGNED`, `MEDIUM`) and `QAN-BL-REPLAY-EXPORT-01` (`OPEN — UNASSIGNED`, `HIGH`) added. Before this change the status table still printed 62 / 6
 while the §4 index held 61 / 7 (`QAN-BL-INTEL-07`'s move to `VALIDATION — OPEN` in `INTEL-RECOVERY-01`'s completion
-round reached the change log but not the table); counted mechanically: 62 / 7 / 19 / 38 by status, 70 / 51 / 5 by
+round reached the change log but not the table); counted mechanically: 62 / 7 / 20 / 38 by status, 71 / 51 / 5 by
 severity.
 
 *Recount (`INTEL-RECOVERY-01`, 2026-12-02):* 124 items; `QAN-BL-INTEL-05` moves from `OPEN — UNASSIGNED` to
@@ -8021,12 +8076,14 @@ effective from the merge of its pull request).** Everything above stays as recor
   - `QAN-BL-CI-07` (`HIGH`, `DEFERRED — OWNED` by Stage 9's release-readiness gate): the EX-5 obligations of PR #423,
     reconciled here at the Product Owner's request, without a separate CI cycle.
   - `QAN-BL-VIS-03` (`MEDIUM`, `OPEN — UNASSIGNED`): topic relations are not drawn; the Product Owner's decision.
+  - `QAN-BL-REPLAY-EXPORT-01` (`HIGH`, `OPEN — UNASSIGNED`): video creation on the HONOR proof build returned without a
+    file; the cause is not established (record §7.3).
 - **Unchanged:** `QAN-BL-VIS-02`, `QAN-BL-NAV-04`, `QAN-BL-VIS-01`, `QAN-BL-CI-04`, `QAN-BL-CI-06`, `QAN-BL-INTEL-05` /
   `-07` / `-08` and every other release blocker. The task's map and Replay corrections
   ([record](e2e/QANDEEL_MAP_RECOVERY_01_RECORD_v1.md)) close no backlog item: none was registered for them.
 - **§7 table corrected** to the mechanical §4 count (it lagged `QAN-BL-INTEL-07`'s status move by one).
-- **Index after this change: 126 items (adds `QAN-BL-CI-07` and `QAN-BL-VIS-03`, removes none); 62 / 7 / 19 / 38 by
-  status, 70 / 51 / 5 by severity.**
+- **Index after this change: 127 items (adds `QAN-BL-CI-07`, `QAN-BL-VIS-03` and `QAN-BL-REPLAY-EXPORT-01`, removes
+  none); 62 / 7 / 20 / 38 by status, 71 / 51 / 5 by severity.**
 
 ## 8. What is deliberately not in this backlog
 

@@ -75,8 +75,10 @@ existing shot vocabulary:
 ## 3. Not amended (recorded so no reader infers otherwise)
 
 - **Topic relations** (`PART_OF` / `CONTAINS` / `RELATED`, `0210`) are not drawn on the map or in Replay: the canonical
-  historical projection does not disclose them, and drawing them needs a projection extension and a visual vocabulary
-  the Product Owner has not authorized (no new artwork). Recorded as `QAN-BL-VIS-03`.
+  historical projection does not disclose them (only the server-only reader `server_read_thread_relations_v1` reads
+  them at a position), and drawing them needs a disclosure through the projection plus a Product Owner decision on the
+  accepted Personal rule "no free relations" (COSMOS's existing relation strand would be reused; no new artwork).
+  Recorded as `QAN-BL-VIS-03`, OPEN for the Product Owner's decision.
 - **Close-up framing** in Replay: an `APPROACH_TOPIC` frames one topic at MID, so other known topics may be outside the
   frame until the next framing shot. That is the accepted shot design; R-4 changes only when a shot happens.
 - The live and historical projections, every migration, the API, Shared, Public, Replay distribution, audio and the
