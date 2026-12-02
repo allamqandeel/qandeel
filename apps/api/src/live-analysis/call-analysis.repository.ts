@@ -53,6 +53,8 @@ export interface CallAnalysisStore {
   readCallContext(userId: string, sessionId: string, callId: string, limit: number): Promise<unknown>;
   storeSafety(userId: string, callId: string, callTurnIndex: number, disposition: 'ALLOW' | 'GUIDED' | 'BLOCK'): Promise<string>;
   closeEndedExchange(userId: string, callId: string, callTurnIndex: number, assistantTurnId: string, eventId: string): Promise<string>;
+  /** INTEL-RECOVERY-01 (0210): the class of the latest FAILED analysis of the person's own turn, or null. */
+  readFailureClass?(userId: string, sourceTurnId: string): Promise<string | null>;
 }
 
 const first = <T>(rows: unknown): T | undefined => (Array.isArray(rows) ? (rows[0] as T | undefined) : undefined);
@@ -104,6 +106,11 @@ export class CallAnalysisRepository implements CallAnalysisStore {
     );
     if (!row) throw new Error('The call analysis settlement returned no row.');
     return { outcome: row.outcome, queueState: row.queue_state, nextAttemptAt: row.next_attempt_at };
+  }
+
+  async readFailureClass(userId: string, sourceTurnId: string): Promise<string | null> {
+    const value = await this.serviceApi.rpc<unknown>('server_read_semantic_failure_class_v1', { p_user_id: userId, p_source_turn_id: sourceTurnId });
+    return typeof value === 'string' ? value : null;
   }
 
   async readTurns(userId: string, sessionId: string, turnIds: readonly string[]): Promise<readonly ConversationTurn[]> {

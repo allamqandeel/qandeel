@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import pg from 'pg';
+import { intelRecoveryApplied } from './intel-recovery-0210-substitutions.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -42,6 +43,14 @@ async function rejected(operation, token, codes = ['22023']) {
   assert.ok(error, `operation unexpectedly succeeded (wanted ${token})`);
   assert.ok(codes.includes(error.code), `unexpected SQLSTATE ${error.code} for ${token}: ${error.message}`);
   assert.ok(String(error.message).includes(token), `expected ${token}, got: ${error.message}`);
+}
+
+// INTEL-RECOVERY-01 (0210): an operation that 0210 accepts and an earlier chain refused. It runs inside a savepoint that
+// is rolled back either way, so the state every later assertion of this verifier reads is the same on both chains.
+async function acceptedAfter0210(operation, token) {
+  if (!(await intelRecoveryApplied(rows))) return rejected(operation, token);
+  await q('SAVEPOINT s');
+  try { await operation(); } finally { await q('ROLLBACK TO SAVEPOINT s'); await q('RELEASE SAVEPOINT s'); }
 }
 
 const WRITER = 'public.commit_conversation_units_with_focus_v1(uuid,uuid,uuid,uuid,jsonb,text,text,text,text,text,jsonb,text,text,text,text,text,integer)';
@@ -591,15 +600,17 @@ async function verifyEmergingFocus(owner, populated, twinsInfo) {
     + 'SELECT $1, f.user_id, f.session_id, f.grounding_handle_id, f.started_cu_id, f.started_sp, f.started_event_sequence FROM public.conversation_emerging_focuses f WHERE f.id=$2',
     [randomUUID(), teamFocus]), 'emerging_focuses_grounding_unique', ['23505']);
   await rejected(() => attempt({ references: [resolved(A2, 'ده', teamAhmed, false)], attention: startFocus(teamFocus, 0) }, randomUUID(), ASSISTANT_TEXT, A2), 'EMERGING_FOCUS_ALREADY_EXISTS');
-  // ATTEND with a link to a different handle than the focus grounding, or an
-  // identity-free continuation that is not clean.
+  // ATTEND with a link to a different handle than the focus grounding stays refused (contradictory grounding).
   await rejected(() => attempt({ references: [resolved(A2, 'ده', cousinAhmed, false)], attention: attendFocus(teamFocus, 0) }, randomUUID(), ASSISTANT_TEXT, A2), 'UNGROUNDED_FOCUS_CONTINUITY');
-  await rejected(() => attempt({ references: [ambiguous(A2, 'ده', [teamAhmed, cousinAhmed])], attention: attendFocus(teamFocus, null) }, randomUUID(), ASSISTANT_TEXT, A2), 'UNGROUNDED_FOCUS_CONTINUITY');
+  // RE-ANCHORED (INTEL-RECOVERY-01, 0210): an identity-free continuation with an ambiguous mention in the CU is stored
+  // once 0210 is applied; refused before it.
+  await acceptedAfter0210(() => attempt({ references: [ambiguous(A2, 'ده', [teamAhmed, cousinAhmed])], attention: attendFocus(teamFocus, null) }, randomUUID(), ASSISTANT_TEXT, A2), 'UNGROUNDED_FOCUS_CONTINUITY');
   const cousinFocus = randomUUID();
   await attempt({ references: [resolved(A2, 'ده', cousinAhmed, false)], attention: startFocus(cousinFocus, 0) }, randomUUID(), ASSISTANT_TEXT, A2);
-  // teamFocus is no longer the current focus, so a clean local continuation of it is ungrounded...
+  // teamFocus is no longer the current focus. RE-ANCHORED (INTEL-RECOVERY-01, 0210): returning to it without naming it
+  // again is stored once 0210 is applied (it was refused as ungrounded before)...
   const twinsSecond = await completedTurns(owner, twins, USER_TEXT, ASSISTANT_TEXT);
-  await rejected(() => attempt({ functions: ['CLARIFY'], attention: attendFocus(teamFocus, null, 'LOCAL_CLARIFICATION_OR_CORRECTION') }, randomUUID(), USER_TEXT, U1, twinsSecond.userTurn), 'UNGROUNDED_FOCUS_CONTINUITY');
+  await acceptedAfter0210(() => attempt({ functions: ['CLARIFY'], attention: attendFocus(teamFocus, null, 'LOCAL_CLARIFICATION_OR_CORRECTION') }, randomUUID(), USER_TEXT, U1, twinsSecond.userTurn), 'UNGROUNDED_FOCUS_CONTINUITY');
   // ...while the current one may be continued locally, and the team focus through a resolved link.
   const local = randomUUID();
   await commitWithFocus(twins, owner, twinsSecond.userTurn, randomUUID(), [unit(USER_TEXT, U1, 1, local)],

@@ -46,11 +46,17 @@ export class DeterministicAssociationProposalProvider implements HypothesisEvide
  * Emits bounded structured intent output: the exact current-turn text as the
  * grounded problem, one fixed canonical domain, and exactly the eligible
  * Evidence universe the pipeline supplied — a pure function of the request.
+ * INTEL-RECOVERY-01 (P9, amendment R-5): eligibility no longer pre-judges meaning with keywords, so a
+ * scenario whose message should produce no Hypothesis work names it here, and
+ * this stand-in answers as the model would: `{ reflectiveIntent: false }`.
  */
 export class DeterministicIntentExtractionProvider implements HypothesisIntentExtractionProvider {
   readonly requests: HypothesisIntentExtractionProviderRequest[] = [];
 
-  constructor(private readonly domain: HypothesisDomain) {}
+  constructor(
+    private readonly domain: HypothesisDomain,
+    private readonly noReflectiveIntentTexts: ReadonlyArray<string> = [],
+  ) {}
 
   get callCount(): number {
     return this.requests.length;
@@ -58,6 +64,7 @@ export class DeterministicIntentExtractionProvider implements HypothesisIntentEx
 
   async extract(request: HypothesisIntentExtractionProviderRequest): Promise<HypothesisIntentExtractionProviderOutput> {
     this.requests.push(structuredClone(request) as HypothesisIntentExtractionProviderRequest);
+    if (this.noReflectiveIntentTexts.includes(request.currentUserText)) return { reflectiveIntent: false };
     return {
       problemText: request.currentUserText,
       domain: this.domain,

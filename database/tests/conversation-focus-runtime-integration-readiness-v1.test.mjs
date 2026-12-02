@@ -45,7 +45,7 @@ test('0067 orders after 0066, and 0064 / 0065 / 0066 are byte-identical', () => 
   assert.equal(gitBlobId(read('../migrations/0065_session_semantic_clock_sp_lh_delivery_v1.sql')), '3dc061c71bcb237cec648abb2d1fa02f450cd57f', '0065 byte-identical');
   assert.equal(gitBlobId(read('../migrations/0066_durable_reference_emerging_focus_sp_substrate_v1.sql')), '9f0588d5ca46329a8721ee30302f49d227a357ae', '0066 byte-identical');
   // (T-03D re-anchored the 0066 verifier's T-03A2 grant posture to the cutover: the temporal-only producer is retired.)
-  assert.equal(gitBlobId(read('../verify-migration-0066.mjs')), '13ccb087e415a316609b1121f937ca3699c59ba4', 'the 0066 verifier is byte-identical');
+  assert.equal(gitBlobId(read('../verify-migration-0066.mjs')), '84cfae1395da2f04b8e4b57e24f3f3efbeed899b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 13ccb087): 0066's two continuity scenarios accepted after 0210 (amendment R-1) */, 'the 0066 verifier is byte-identical');
   assert.match(migration, /current_setting\('server_encoding'\) <> 'UTF8'/u);
   assert.match(migration, /to_regclass\('public\.conversation_focus_commit_batches'\) IS NULL/u, 'the T-03B1b1 substrate is a precondition');
 });

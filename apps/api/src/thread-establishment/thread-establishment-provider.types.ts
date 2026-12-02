@@ -17,6 +17,7 @@
 import type { CurrentCuInput, ExtractiveAnchor, PriorCuContext } from '../conversational-focus/conversational-focus.types';
 import type { CanonicalCuFocusSemanticPayload } from '../conversational-focus/durable-focus-payload.types';
 import type { FocusAttentionHistoryEntry, ThreadEstablishmentDecision, ThreadEstablishmentPath } from './thread-establishment.types';
+import type { KnownTopic } from './thread-understanding';
 
 export const THREAD_ESTABLISHMENT_SCHEMA_VERSION = 1 as const;
 
@@ -27,6 +28,11 @@ export interface ThreadEstablishmentRequest {
   readonly currentFocusSemantics: CanonicalCuFocusSemanticPayload;
   readonly priorCus: readonly PriorCuContext[];
   readonly focusAttentionHistory: readonly FocusAttentionHistoryEntry[];
+  /**
+   * INTEL-RECOVERY-01 (C1 / C2): the person's other topics, as opaque refs and their own committed words, so the same
+   * judgement can name a new topic and say how it relates to them. Prior material only; never a Thread id.
+   */
+  readonly knownTopics?: readonly KnownTopic[];
 }
 
 /**
@@ -40,6 +46,10 @@ export interface ThreadEstablishmentProposal {
   readonly path: ThreadEstablishmentPath | null;
   readonly evidenceCuIds: readonly string[];
   readonly explicitSelectionAnchor: ExtractiveAnchor | null;
+  /** INTEL-RECOVERY-01 (C1): what the subject is, in the person's language; null when it cannot yet be named. */
+  readonly topicName?: unknown;
+  /** INTEL-RECOVERY-01 (C2): relations of the new topic to known topics (by ref), usually none. */
+  readonly relatedTopics?: unknown;
 }
 
 export interface ThreadEstablishmentProvider {

@@ -98,9 +98,11 @@ test('the runtime verifier uses the real background publisher/consumer/dispatche
     'HypothesisEvidenceAssociationAuthorityService',
     'HypothesisGenerationIntentExtractionService',
     'HypothesisGenerationRequestAssemblerService',
-    'HypothesisGenerationTriggerClassificationService',
+    // RE-ANCHORED by INTEL-RECOVERY-01 (P9, amendment R-5): the keyword trigger classifier is deleted (supersession); it is
+    // asserted absent below instead of exercised.
   ]) assert.match(smokeScript, new RegExp(`\\b${productionClass}\\b`, 'u'), `real ${productionClass} is exercised`);
   assert.match(smokeScript, /processOnce\(\)/u, 'the real publisher cycle is invoked');
+  assert.doesNotMatch(smokeScript, /HypothesisGenerationTriggerClassificationService/u, 'the retired keyword classifier is gone');
   assert.match(smokeScript, /from '\.\/a2-e2e-smoke\/smoke-db'/u, 'the shared A2 transaction session is reused, not duplicated');
   assert.match(smokeScript, /from '\.\/a2-e2e-smoke\/deterministic-providers'/u, 'the frozen A2 provider doubles are reused');
 });

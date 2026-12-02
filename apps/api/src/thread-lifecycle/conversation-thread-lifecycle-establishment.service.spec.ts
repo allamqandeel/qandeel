@@ -792,14 +792,17 @@ describe('bounded recovery, laziness and phase separation (cases 86-95)', () => 
     expect(partial.h.commitFinalizedExchangeWithThreadLifecycle).toHaveBeenCalledTimes(1);
   });
 
-  it('91. a continuity provider outage or rejected proposal is technical failure, never DISTINCT_NEW, and never fails the turns', async () => {
+  it('91. a continuity provider outage is technical failure; an unusable proposal is HELD (RE-ANCHORED, INTEL-RECOVERY-01); never DISTINCT_NEW, never fails the turns', async () => {
     const outage = build(worldWithOldAhmed(), new RoleScriptedSegmentation(SEGMENTS), new RecordingFocusProvider(FOCUS_SCENARIO), new RecordingThreadProvider(THREAD_SCENARIO), FakeThreadContinuityProvider.failing('UNAVAILABLE'));
     expect(await unavailable(outage.service.establish(USER, exchange))).toBe('PROVIDER_UNAVAILABLE');
     expect(outage.h.commitFinalizedExchangeWithThreadLifecycle).not.toHaveBeenCalled();
     expect(outage.thread.requests).toHaveLength(0);
     const minted = build(worldWithOldAhmed(), new RoleScriptedSegmentation(SEGMENTS), new RecordingFocusProvider(FOCUS_SCENARIO), new RecordingThreadProvider(THREAD_SCENARIO), FakeThreadContinuityProvider.nominatingAll(bindOld('99999999-9999-5999-8999-999999999999')));
-    expect(await unavailable(minted.service.establish(USER, exchange))).toBe('PROVIDER_UNAVAILABLE');
-    expect(minted.h.commitFinalizedExchangeWithThreadLifecycle).not.toHaveBeenCalled();
+    // RE-ANCHORED: a nomination of an unknown Thread used to discard the whole exchange. It is now held: the exchange
+    // commits with no Thread action (never a guessed DISTINCT_NEW), and a later CU of the same focus asks again.
+    await minted.service.establish(USER, exchange);
+    expect(minted.h.commitFinalizedExchangeWithThreadLifecycle).toHaveBeenCalledTimes(1);
+    expect(minted.thread.requests).toHaveLength(0);
     expect([userTurn.status, assistantTurn.status]).toEqual(['COMPLETED', 'COMPLETED']);
   });
 

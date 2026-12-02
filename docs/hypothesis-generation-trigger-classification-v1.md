@@ -1,5 +1,7 @@
 # Hypothesis Generation Trigger Classification v1
 
+> **Superseded by `INTEL-RECOVERY-01` (candidate; effective from the merge of its pull request, 2026-12-02):** this policy no longer gates Hypothesis generation eligibility, and its service is deleted. Eligibility is structural only, and the Intent model judges reflective intent ([INTEL-RECOVERY-01 controlled amendment](canonical-authority/connected-worlds-v2/architecture/QANDEEL_INTEL_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0.md) R-5). The text below is kept as historical record.
+
 ## Purpose and position
 
 This internal provider-free policy classifies whether one authoritative finalized USER text contains a sufficiently explicit hypothesis-worthy explanatory trigger. Its bounded output is `TRIGGER`, `NO_TRIGGER`, or `AMBIGUOUS` with a canonical reason code.

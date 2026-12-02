@@ -120,7 +120,6 @@ import { HypothesisEvidenceAssociationAuthorityService } from '../src/hypothesis
 import { HypothesisGenerationIntentAuthorityService } from '../src/hypothesis/hypothesis-generation-intent-authority.service';
 import { HypothesisGenerationIntentExtractionService } from '../src/hypothesis/hypothesis-generation-intent-extraction.service';
 import { HypothesisGenerationRequestAssemblerService } from '../src/hypothesis/hypothesis-generation-request-assembler.service';
-import { HypothesisGenerationTriggerClassificationService } from '../src/hypothesis/hypothesis-generation-trigger-classification.service';
 import { ModelAssistedHypothesisAssociationService } from '../src/post-response-intelligence/model-assisted-hypothesis-association.service';
 import { PostResponseIntelligenceDispatcherService } from '../src/post-response-intelligence/post-response-intelligence-dispatcher.service';
 import {
@@ -312,7 +311,6 @@ async function main(): Promise<void> {
   // silently observing zero of something.
   // -------------------------------------------------------------------------
   const memoryEvaluator = new MemoryWriteEvaluatorService();
-  const triggerClassifier = new HypothesisGenerationTriggerClassificationService();
   const safetyPrecheck = new SafetyResponseGateService();
   const retrieverPrecheck = new MemoryRetrieverService(unusedDependency<MemoryRuntimeService>('MEMORY_RUNTIME'));
 
@@ -320,21 +318,17 @@ async function main(): Promise<void> {
   assert.equal(learnDecision.decision, 'WRITE', 'the learning turn is a real canonical Memory WRITE');
   const learnCandidate = learnDecision.decision === 'WRITE' ? learnDecision.candidate : undefined;
   assert.ok(learnCandidate, 'the learning turn produced a canonical Memory candidate');
-  assert.equal(triggerClassifier.classify({ text: LEARN_TEXT, safetyDisposition: 'ALLOW' }).classification, 'TRIGGER',
-    'the learning turn fires the REAL generation trigger classifier');
+  // INTEL-RECOVERY-01 (P9, amendment R-5): the keyword trigger classifier is retired. Whether a turn invites understanding is the
+  // Intent model's judgement; Turn 3's "no reflective intent" is scripted on its deterministic stand-in below.
 
   const answerDecision = memoryEvaluator.evaluate(ANSWER_TEXT);
   assert.equal(answerDecision.decision, 'WRITE', 'the Turn-3 information turn is a real canonical Memory WRITE');
   const answerCandidate = answerDecision.decision === 'WRITE' ? answerDecision.candidate : undefined;
   assert.ok(answerCandidate, 'the Turn-3 information turn produced a canonical Memory candidate');
   assert.notEqual(answerCandidate!.content, learnCandidate!.content, 'Turn 3 writes a genuinely NEW Memory, never a duplicate');
-  assert.equal(triggerClassifier.classify({ text: ANSWER_TEXT, safetyDisposition: 'ALLOW' }).classification, 'NO_TRIGGER',
-    'Turn 3 is deliberately NOT generation-eligible: its background reaches the canonical synchronizer and stops there');
 
   const recoveryDecision = memoryEvaluator.evaluate(RECOVERY_GENERATION_TEXT);
   assert.equal(recoveryDecision.decision, 'WRITE', 'the recovery generation turn is a real canonical Memory WRITE');
-  assert.equal(triggerClassifier.classify({ text: RECOVERY_GENERATION_TEXT, safetyDisposition: 'ALLOW' }).classification, 'TRIGGER',
-    'the recovery generation turn fires the REAL generation trigger classifier');
 
   for (const [label, text] of [['learning', LEARN_TEXT], ['recall', RECALL_TEXT], ['outstanding probe', OUTSTANDING_PROBE_TEXT],
     ['answer', ANSWER_TEXT], ['deep conflict', DEEP_CONFLICT_TEXT], ['recovery generation', RECOVERY_GENERATION_TEXT]] as const) {
@@ -516,7 +510,7 @@ async function main(): Promise<void> {
     const { ledger, faults: ledgerFaults } = createHardeningPostResponseLedger(pgLedgerAdapter);
     const authority = new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(), dataApi);
     const enrichment = new BackgroundIntelligenceEnrichmentService(
-      dataApi, new MemoryWriteEvaluatorService(), new HypothesisGenerationTriggerClassificationService(),
+      dataApi, new MemoryWriteEvaluatorService(),
       new HimReasoningConsumptionService());
     const associationAuthority = new HypothesisEvidenceAssociationAuthorityService(
       unusedDependency<EvidenceService>('EVIDENCE_SERVICE'), unusedDependency<HypothesisService>('HYPOTHESIS_SERVICE'));
@@ -538,7 +532,8 @@ async function main(): Promise<void> {
       candidate: DeterministicCandidateGenerator;
     } => {
       const association = new DeterministicAssociationProposalProvider(targetHypothesisId, 'SUPPORTING');
-      const intent = new DeterministicIntentExtractionProvider(INTENT_DOMAIN);
+      // Turn 3 is an ordinary answer: the Intent stand-in judges it as carrying no reflective intent.
+      const intent = new DeterministicIntentExtractionProvider(INTENT_DOMAIN, [ANSWER_TEXT]);
       const candidate = new DeterministicCandidateGenerator(
         GENERATED_CANDIDATE_STATEMENT, 'BEHAVIORAL', [GENERATED_CANDIDATE_ASSUMPTION]);
       providerDoubles.push({ association, intent, candidate });
@@ -906,8 +901,11 @@ async function main(): Promise<void> {
     assert.equal(await answerCycle.dispatcher.dispatch(delivery3.envelope), true, 'A: the Turn-3 background execution is terminal');
     await consumer.ack(delivery3.id);
     const execution3 = await executionFor(turn3Id);
-    assert.equal(execution3?.state, 'SKIPPED', 'A: Turn 3 is legitimately not generation-eligible and stops at the canonical eligibility gate');
-    assert.equal(execution3?.outcome_code, 'NOT_ELIGIBLE');
+    // RE-ANCHORED by INTEL-RECOVERY-01 (P9, amendment R-5); was: SKIPPED / NOT_ELIGIBLE at the keyword eligibility gate): Turn 3 is
+    // structurally eligible, the Intent model judges it carries no reflective intent, and it stops there - no Hypothesis
+    // generation, no fabricated knowledge.
+    assert.equal(execution3?.state, 'SKIPPED', 'A: Turn 3 invites no understanding and stops at the Intent judgement');
+    assert.equal(execution3?.outcome_code, 'INTENT_NOT_AUTHORIZED');
     const [boundHypothesisAfter] = await db.observer<{ version: number }>(
       'SELECT version FROM public.hypotheses WHERE id = $1', [boundHypothesisId]);
     assert.equal(boundHypothesisAfter.version, boundHypothesisBefore.version + 1,
@@ -926,9 +924,13 @@ async function main(): Promise<void> {
     assert.ok((await db.observer(
       "SELECT id FROM public.information_gaps WHERE user_id = $1 AND status = 'OPEN'", [mainUserId])).length >= 1,
       'A: the advanced Hypothesis version produced its own fresh canonical information need');
-    assert.equal(backgroundProviderTransports(), POST_RESPONSE_PROVIDER_CALL_BUDGET_V1 + 1,
-      'H: the Turn-3 execution spent exactly ONE additional provider slot (Association) - never a fourth effect');
-    assert.equal(durableProviderSlots(await effectRows(String(execution3!.id))).size, 1,
+    // RE-ANCHORED by INTEL-RECOVERY-01 (P9, amendment R-5); was: ONE slot, Association only): the Intent judgement is the second slot
+    // - the deliberate, accepted cost of letting the model, not a keyword list, decide. Still within the per-execution
+    // budget, and no Candidate effect.
+    assert.equal(backgroundProviderTransports(), POST_RESPONSE_PROVIDER_CALL_BUDGET_V1 + 2,
+      'H: the Turn-3 execution spent exactly TWO additional provider slots (Association, Intent) - never a Candidate');
+    assert.equal(answerCycle.candidate.callCount, 0, 'H: no Candidate generation follows a "no reflective intent" answer');
+    assert.equal(durableProviderSlots(await effectRows(String(execution3!.id))).size, 2,
       'F4: each registered provider effect is spent at most once per durable execution');
 
     // -----------------------------------------------------------------------

@@ -80,6 +80,7 @@ import { THREAD_ESTABLISHMENT_PROMPT_VERSION } from '../thread-establishment/thr
 import { THREAD_ESTABLISHMENT_SCHEMA_VERSION, ThreadEstablishmentProviderError } from '../thread-establishment/thread-establishment-provider.types';
 import type { ThreadEstablishmentBinding, ThreadEstablishmentBindingFactory } from '../thread-establishment/thread-establishment-binding';
 import { ThreadEstablishmentEvaluatorService } from '../thread-establishment/thread-establishment-evaluator.service';
+import { knownTopicsOf, type PreparedThreadUnderstanding } from '../thread-establishment/thread-understanding';
 import {
   THREAD_ESTABLISHMENT_EVALUATOR_VERSION,
   THREAD_ESTABLISHMENT_POLICY_VERSION,
@@ -447,11 +448,42 @@ export class ConversationThreadLifecycleEstablishmentService {
   }
 }
 
+/**
+ * INTEL-RECOVERY-01. A proposal the Thread layer cannot use is HELD, not refused: the CU gets no Thread action now, the
+ * focus stays unbound, and a later CU attending the same focus asks again. Only an outage (retryable) and a broken input
+ * (integrity) still stop the walk. These are the reasons that are about the PROPOSAL, never about the input or the
+ * provider being reachable.
+ */
+const HELD_ESTABLISHMENT_REASONS: ReadonlySet<string> = new Set([
+  'INVALID_PROVIDER_PAYLOAD', 'INVALID_PROMOTION_PATH', 'ESTABLISHMENT_WITHOUT_FOCUS', 'FOCUS_ALREADY_ESTABLISHED',
+  'CURRENT_CU_EVIDENCE_REQUIRED', 'UNKNOWN_EVIDENCE_CU', 'DUPLICATE_EVIDENCE_CU', 'EVIDENCE_NOT_FOCUS_BOUND', 'USER_EVIDENCE_REQUIRED',
+]);
+const RETHROWN_CONTINUITY_REASONS: ReadonlySet<string> = new Set([
+  'INVALID_EVALUATION_INPUT', 'FOCUS_SEMANTICS_MISMATCH', 'NO_INDEPENDENT_FOCUS', 'INVALID_DOSSIER', 'CONTINUITY_PROVIDER_UNAVAILABLE',
+]);
+
+/** The content-free code of a held proposal, or null when the error must propagate. */
+export function heldThreadLayerCode(error: unknown): string | null {
+  if (error instanceof ThreadEstablishmentRejectedError) {
+    return HELD_ESTABLISHMENT_REASONS.has(error.reason) ? `THREAD_ESTABLISHMENT_HELD_${error.reason}` : null;
+  }
+  if (error instanceof ThreadContinuityRejectedError) {
+    return RETHROWN_CONTINUITY_REASONS.has(error.reason) ? null : `THREAD_CONTINUITY_HELD_${error.reason}`;
+  }
+  return null;
+}
+
 /** One evaluated CU of the walk. */
 export interface ThreadLayerStep {
   readonly threadResult: PreparedThreadEstablishmentResult;
   readonly decision: PreparedThreadLayerDecision;
   readonly origin: PreparedConversationalOrigin | null;
+  /**
+   * INTEL-RECOVERY-01 (C1 / C2): what the establishing judgement understood about a NEW Thread - its name and its
+   * relations to the person's known topics - present only on ESTABLISH_NEW. Recorded after the canonical commit; it
+   * never changes the Thread, its identity or its history.
+   */
+  readonly understanding: PreparedThreadUnderstanding | null;
 }
 
 /**
@@ -467,6 +499,8 @@ export interface ThreadLayerStep {
  */
 export class ThreadLayerWalk {
   readonly continuityResults: PreparedThreadContinuityResult[] = [];
+  /** INTEL-RECOVERY-01: the content-free codes of the proposals this walk held (see `heldThreadLayerCode`). */
+  readonly holds: string[] = [];
   /** The visible canonical B1 material: the authoritative prior history first, then the evaluated prefix. */
   private readonly semanticsByCuId = new Map<string, CanonicalCuFocusSemanticPayload>();
   /** cu_id -> position in the visible order (prior history in SP order, then the exchange prefix). */
@@ -537,6 +571,7 @@ export class ThreadLayerWalk {
     let candidateThreadIds: readonly string[] = [];
     let origin: PreparedConversationalOrigin | null = null;
     let newBindingKind: ThreadFocusBindingKind | null = null;
+    let understanding: PreparedThreadUnderstanding | null = null;
 
     if (focusId === null) {
       // Deterministic, zero providers: no independent focus, no Thread question.
@@ -553,13 +588,23 @@ export class ThreadLayerWalk {
         if (threadResult.decision !== 'NO_ESTABLISHMENT') throw new ConversationThreadLifecycleIntegrityError('INVALID_THREAD_LIFECYCLE_CONTEXT');
         outcome = this.states.get(threadId) === 'DORMANT' ? 'REOPEN_EXISTING' : 'ATTEND_EXISTING';
       } else {
-        // Cross-Session continuity: exhaustive deterministic screening, one final resolution.
-        const continuity = await this.resolveContinuity(cu, bundle, focusId);
-        this.continuityResults.push(continuity);
-        if (continuity.decision === 'DISTINCT_NEW') {
-          threadResult = await this.establishment(cu, bundle);
+        // Cross-Session continuity: exhaustive deterministic screening, one final resolution. INTEL-RECOVERY-01: an
+        // unusable resolution is held - never guessed as DISTINCT_NEW (that could duplicate an existing Thread).
+        const continuity = await this.held(() => this.resolveContinuity(cu, bundle, focusId));
+        if (continuity !== null) this.continuityResults.push(continuity);
+        if (continuity === null) {
+          threadResult = this.noEstablishment(cu, focusId);
+          outcome = 'NO_THREAD_ACTION';
+        } else if (continuity.decision === 'DISTINCT_NEW') {
+          const understood = await this.held(() => this.understoodEstablishment(cu, bundle));
+          threadResult = understood?.result ?? this.noEstablishment(cu, focusId);
           if (threadResult.decision === 'ESTABLISH_THREAD') {
             threadId = durableThreadId(this.userId, focusId);
+            understanding = understood?.understanding === null || understood === null ? null : {
+              threadId,
+              topicName: understood.understanding.topicName,
+              relations: understood.understanding.relations,
+            };
             outcome = 'ESTABLISH_NEW';
             newBindingKind = 'ESTABLISHMENT';
             identityEvidence = this.establishmentIdentityEvidence(cu, focusId, threadResult.evidenceCuIds);
@@ -611,20 +656,74 @@ export class ThreadLayerWalk {
 
     // Only AFTER this CU's own decision does its truth join the visible prefix.
     this.advance(cu, bundle, focusId, threadId, newBindingKind, transitions.map((t) => [t.threadId, t.toState] as const));
-    return { threadResult, decision, origin };
+    return { threadResult, decision, origin, understanding };
+  }
+
+  /**
+   * INTEL-RECOVERY-01 (C1 / C2): the frozen evaluator's same single call, shown the person's known topics (this Session's
+   * bound Threads and the dossiers the continuity screening already read) as opaque refs. The understanding it proposes
+   * is resolved back to canonical Thread ids here; the model never sees or authors an id.
+   */
+  private async understoodEstablishment(cu: CurrentCuInput, bundle: CanonicalCuFocusSemanticPayload): Promise<{
+    readonly result: PreparedThreadEstablishmentResult;
+    readonly understanding: { readonly topicName: string | null; readonly relations: PreparedThreadUnderstanding['relations'] } | null;
+  }> {
+    const topics: { threadId: string; surfaces: string[] }[] = [];
+    for (const [boundFocusId, binding] of this.bindings) {
+      const surfaces: string[] = [];
+      for (const handleId of this.focusGroundingHandleIds.get(boundFocusId) ?? []) {
+        for (const surface of this.handleGrounding.get(handleId) ?? []) surfaces.push(surface.exactSurface);
+      }
+      topics.push({ threadId: binding.threadId, surfaces });
+    }
+    for (const dossier of this.dossiers ?? []) {
+      topics.push({ threadId: dossier.threadId, surfaces: dossier.identityEvidence.map((item) => item.exactSurface) });
+    }
+    const { knownTopics, threadIdByRef } = knownTopicsOf(topics);
+    const evaluator = new ThreadEstablishmentEvaluatorService(this.thread.provider, this.thread.providerName, this.thread.providerModel);
+    const { result, understanding } = await evaluator.evaluateOneUnderstood({
+      sessionId: this.sessionId, currentCu: cu, currentFocusSemantics: bundle, priorContext: this.establishmentContext(), knownTopics,
+    });
+    if (understanding === null) return { result, understanding: null };
+    for (const repair of understanding.repairs) this.holds.push(repair);
+    return {
+      result,
+      understanding: {
+        topicName: understanding.topicName,
+        relations: understanding.relatedTopics.flatMap((related) => {
+          const relatedThreadId = threadIdByRef.get(related.topicRef);
+          return relatedThreadId === undefined ? [] : [{ relatedThreadId, relation: related.relation }];
+        }),
+      },
+    };
+  }
+
+  /** INTEL-RECOVERY-01: runs one provider-backed Thread-layer step; a held proposal is recorded and answers null. */
+  private async held<T>(step: () => Promise<T>): Promise<T | null> {
+    try {
+      return await step();
+    } catch (error) {
+      const code = heldThreadLayerCode(error);
+      if (code === null) throw error;
+      this.holds.push(code);
+      return null;
+    }
   }
 
   /** The frozen T-03B2a evaluator, with prior context only (deterministic NO for no focus / ESTABLISHMENT-bound focus). */
   private async establishment(cu: CurrentCuInput, bundle: CanonicalCuFocusSemanticPayload): Promise<PreparedThreadEstablishmentResult> {
     const evaluator = new ThreadEstablishmentEvaluatorService(this.thread.provider, this.thread.providerName, this.thread.providerModel);
-    const priorContext: ThreadEstablishmentPriorContext = {
+    return evaluator.evaluateOne({ sessionId: this.sessionId, currentCu: cu, currentFocusSemantics: bundle, priorContext: this.establishmentContext() });
+  }
+
+  private establishmentContext(): ThreadEstablishmentPriorContext {
+    return {
       priorCus: this.priorCus,
       focusAttentionHistory: this.focusAttentionHistory,
       // Only the grounding focuses of this Session's OWN establishments: 0068
       // ties ALREADY_ESTABLISHED strictly to the immutable grounding lineage.
       establishedFocusIds: [...this.bindings.entries()].filter(([, binding]) => binding.bindingKind === 'ESTABLISHMENT').map(([boundFocusId]) => boundFocusId),
     };
-    return evaluator.evaluateOne({ sessionId: this.sessionId, currentCu: cu, currentFocusSemantics: bundle, priorContext });
   }
 
   /**

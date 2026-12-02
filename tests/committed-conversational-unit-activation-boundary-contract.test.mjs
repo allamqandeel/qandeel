@@ -129,7 +129,9 @@ test('the substrate is reachable ONLY through the named T-03A2 boundary', () => 
     .filter((file) => /conversation-unit|commit_conversation_units_v1|ConversationUnitRepository|ConversationUnitCommitmentService|ConversationTemporalEstablishmentService|CuSegmentation/u.test(read(file.path)))
     .map((file) => file.name)
     .sort();
-  assert.deepEqual(LIVE_FOCUS_RUNTIME_FILES, ['conversation-semantic-establishment.service.spec.ts', 'conversation-semantic-establishment.service.ts'],
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-2): the failure-class SPEC also names the segmentation port's error, to
+  // prove every provider port classifies alike (portability). It is a test file; no production file is added here.
+  assert.deepEqual(LIVE_FOCUS_RUNTIME_FILES, ['conversation-semantic-establishment.service.spec.ts', 'conversation-semantic-establishment.service.ts', 'semantic-failure-class.spec.ts'],
     'exactly the FINAL establishment service (and its spec) reuses the T-03A2 runtime pieces');
   for (const name of LIVE_FOCUS_RUNTIME_FILES) {
     assert.doesNotMatch(stripComments(read(`../apps/api/src/live-focus/${name}`)), /ConversationUnitRepository|commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|new ConversationTemporalEstablishmentService/u,

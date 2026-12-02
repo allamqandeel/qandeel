@@ -94,57 +94,72 @@ const startNew = (text: string, reason: FocusResolutionProposal['attention']['re
   reason,
 });
 
-const valid = (text: string, p: FocusResolutionProposal, ctx: PriorContext = HISTORY) => {
+
+// INTEL-RECOVERY-01 re-anchoring. This file used to assert that one element-level slip REJECTS the whole unit, and that
+// the model's judgement of attention was refused unless a reference it marked RESOLVED grounded it. Those rules were
+// reviewed and withdrawn (QRE-01 P1, INTEL-LIVE-01 H-3): every such case below now asserts what QANDEEL KEEPS (the
+// interpretation, repaired) and the content-free repair code it records. The invariants that protect integrity are still
+// asserted as invariants - an invented id never reaches the result, an anchor is always an exact excerpt, a known identity
+// is never minted twice, and uncertainty is stated as uncertainty.
+const normalised = (text: string, p: FocusResolutionProposal, ctx: PriorContext = HISTORY) => {
   const result = validateFocusResolutionProposal(p, input(text, ctx));
   if (result.outcome !== 'VALID') throw new Error(`expected VALID, got ${result.reason}@${result.index}`);
-  return result.resolution;
+  return result;
 };
-const rejection = (text: string, p: FocusResolutionProposal, ctx: PriorContext = HISTORY) => {
-  const result = validateFocusResolutionProposal(p, input(text, ctx));
-  if (result.outcome !== 'REJECTED') throw new Error('expected REJECTED');
-  return `${result.reason}@${result.index}`;
-};
+const valid = (text: string, p: FocusResolutionProposal, ctx: PriorContext = HISTORY) => normalised(text, p, ctx).resolution;
+const repairs = (text: string, p: FocusResolutionProposal, ctx: PriorContext = HISTORY) => normalised(text, p, ctx).repairs;
+const UNCERTAIN_ATTENTION = { kind: 'NO_INDEPENDENT_FOCUS', existingFocusCandidateId: null, grounding: null, reason: 'UNRESOLVED_ATTENTION' };
 
 describe('conversational functions and sequence position (fixtures 12-15, 17)', () => {
   it('12. one CU carries INFORM_REPORT + FOCUS_SHIFT without duplicating source', () => {
     const text = 'بس الحقيقة اللي شاغلني دلوقتي أحمد مش المدير.';
-    const resolution = valid(text, proposal({
+    const result = normalised(text, proposal({
       functions: ['INFORM_REPORT', 'FOCUS_SHIFT'],
       references: [resolvedTo('أحمد', H_AHMED_TEAM), resolvedTo('المدير', H_MANAGER)],
       attention: startNew('أحمد', 'EXPLICIT_FOCUS_SHIFT'),
     }));
-    expect(resolution.functions).toEqual(['INFORM_REPORT', 'FOCUS_SHIFT']);
-    expect(resolution.references).toHaveLength(2);
+    expect(result.resolution.functions).toEqual(['INFORM_REPORT', 'FOCUS_SHIFT']);
+    expect(result.resolution.references).toHaveLength(2);
+    expect(result.repairs).toEqual([]);
   });
 
-  it('13. CLARIFY + DISAGREE_CHALLENGE is one list; a duplicated function is refused', () => {
+  it('13. CLARIFY + DISAGREE_CHALLENGE is one list; a duplicated function is kept once', () => {
     const text = 'لا، أنا مش قصدي إنه بيتجنبني، قصدي إنه اتغير.';
     const ok = valid(text, proposal({ functions: ['CLARIFY', 'DISAGREE_CHALLENGE'], sequencePosition: 'RESPONSIVE', targetCuId: 'cu-h3', attention: attend(F_MANAGER, 'LOCAL_CLARIFICATION_OR_CORRECTION') }));
     expect(ok.functions).toEqual(['CLARIFY', 'DISAGREE_CHALLENGE']);
     expect(ok.targetCuId).toBe('cu-h3');
-    expect(rejection(text, proposal({ functions: ['CLARIFY', 'CLARIFY'] }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
+    const dup = normalised(text, proposal({ functions: ['CLARIFY', 'CLARIFY'] }));
+    expect(dup.resolution.functions).toEqual(['CLARIFY']);
+    expect(dup.repairs).toEqual(['FUNCTION_DROPPED']);
   });
 
   it('14. FUNCTION_UNRESOLVED is legitimate, and stands alone', () => {
     expect(valid('همم.', proposal({ functions: ['FUNCTION_UNRESOLVED'] })).functions).toEqual(['FUNCTION_UNRESOLVED']);
-    expect(rejection('همم.', proposal({ functions: ['FUNCTION_UNRESOLVED', 'ACKNOWLEDGE'] }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
+    // Beside a real function it adds nothing: the real function is kept.
+    expect(valid('همم.', proposal({ functions: ['FUNCTION_UNRESOLVED', 'ACKNOWLEDGE'] })).functions).toEqual(['ACKNOWLEDGE']);
   });
 
-  it('15. a function outside the frozen vocabulary is refused, as is an empty list', () => {
-    expect(rejection('أهلاً.', proposal({ functions: ['GREET' as never] }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
-    expect(rejection('أهلاً.', proposal({ functions: ['inform_report' as never] }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
-    expect(rejection('أهلاً.', proposal({ functions: [] }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
-    expect(rejection('أهلاً.', proposal({ sequencePosition: 'OPENING' as never }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
+  it('15. a function outside the frozen vocabulary is dropped; nothing usable left means FUNCTION_UNRESOLVED', () => {
+    const invented = normalised('أهلاً.', proposal({ functions: ['GREET' as never, 'ACKNOWLEDGE'] }));
+    expect(invented.resolution.functions).toEqual(['ACKNOWLEDGE']);
+    expect(invented.repairs).toEqual(['FUNCTION_DROPPED']);
+    expect(valid('أهلاً.', proposal({ functions: ['inform_report' as never] })).functions).toEqual(['FUNCTION_UNRESOLVED']);
+    expect(repairs('أهلاً.', proposal({ functions: [] }))).toEqual(['FUNCTIONS_UNRESOLVED']);
+    const position = normalised('أهلاً.', proposal({ sequencePosition: 'OPENING' as never }));
+    expect(position.resolution.sequencePosition).toBe('UNMARKED');
+    expect(position.repairs).toEqual(['SEQUENCE_POSITION_DEFAULTED']);
   });
 
   it('17. a target CU must be a prior, allowlisted CU - never the current CU, a future CU or an unknown CU', () => {
     const text = 'أيوه، من أول الشهر.';
     expect(valid(text, proposal({ sequencePosition: 'RESPONSIVE', targetCuId: 'cu-h3', attention: attend(F_MANAGER, 'LOCAL_CLARIFICATION_OR_CORRECTION') })).targetCuId).toBe('cu-h3');
-    expect(rejection(text, proposal({ sequencePosition: 'RESPONSIVE', targetCuId: 'cu-current' }))).toBe('UNKNOWN_TARGET_CU@-1');
-    expect(rejection(text, proposal({ sequencePosition: 'RESPONSIVE', targetCuId: 'cu-future' }))).toBe('UNKNOWN_TARGET_CU@-1');
-    expect(rejection(text, proposal({ sequencePosition: 'RESPONSIVE', targetCuId: 'other-session-cu' }))).toBe('UNKNOWN_TARGET_CU@-1');
-    // An initiating or unmarked contribution binds to no target.
-    expect(rejection(text, proposal({ sequencePosition: 'INITIATING', targetCuId: 'cu-h3' }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
+    for (const target of ['cu-current', 'cu-future', 'other-session-cu']) {
+      const result = normalised(text, proposal({ sequencePosition: 'RESPONSIVE', targetCuId: target }));
+      expect(result.resolution.targetCuId).toBeNull();
+      expect(result.repairs).toEqual(['TARGET_DROPPED']);
+    }
+    // An initiating contribution binds to no target.
+    expect(valid(text, proposal({ sequencePosition: 'INITIATING', targetCuId: 'cu-h3' })).targetCuId).toBeNull();
     // Local target binding is not a Thread relation: nothing Thread-shaped exists in the result.
     const resolution = valid(text, proposal({ sequencePosition: 'FOLLOW_UP', targetCuId: 'cu-h1', attention: attend(F_MANAGER, 'LOCAL_CLARIFICATION_OR_CORRECTION') }));
     expect(Object.keys(resolution).sort()).toEqual(['attention', 'claimAttributions', 'functions', 'references', 'sequencePosition', 'targetCuId']);
@@ -157,27 +172,34 @@ describe('three-state reference resolution (fixtures 4-6, 18)', () => {
     const ok = valid(text, proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM), newRef('يقلقني')] }));
     expect(ok.references[0]).toMatchObject({ state: 'RESOLVED', resolvedHandleId: H_AHMED_TEAM, newReference: false, span: { start: 0, end: 4 } });
     expect(ok.references[1]).toMatchObject({ state: 'RESOLVED', resolvedHandleId: null, newReference: true });
-    // Both at once, or neither, is not one identity.
-    expect(rejection(text, proposal({ references: [{ ...resolvedTo('أحمد', H_AHMED_TEAM), newReference: true }] }))).toBe('INVALID_REFERENCE_CARDINALITY@0');
-    expect(rejection(text, proposal({ references: [{ ...newRef('أحمد'), newReference: false }] }))).toBe('INVALID_REFERENCE_CARDINALITY@0');
-    expect(rejection(text, proposal({ references: [{ ...resolvedTo('أحمد', H_AHMED_TEAM), candidateHandleIds: [H_KHALED] }] }))).toBe('INVALID_REFERENCE_CARDINALITY@0');
+    // Both at once: the KNOWN identity wins - a known referent is never duplicated as a new one.
+    const both = normalised(text, proposal({ references: [{ ...resolvedTo('أحمد', H_AHMED_TEAM), newReference: true }] }));
+    expect(both.resolution.references[0]).toMatchObject({ state: 'RESOLVED', resolvedHandleId: H_AHMED_TEAM, newReference: false });
+    expect(both.repairs).toEqual(['REFERENCE_CARDINALITY_REPAIRED']);
+    // Neither: no identity is asserted, the mention stays UNRESOLVED.
+    expect(valid(text, proposal({ references: [{ ...newRef('أحمد'), newReference: false }] })).references[0]).toMatchObject({ state: 'UNRESOLVED', resolvedHandleId: null, newReference: false });
+    expect(valid(text, proposal({ references: [{ ...resolvedTo('أحمد', H_AHMED_TEAM), candidateHandleIds: [H_KHALED] }] })).references[0]).toMatchObject({ resolvedHandleId: H_AHMED_TEAM, candidateHandleIds: [] });
   });
 
   it('4. an AMBIGUOUS pronoun carries two distinct allowlisted candidates and no identity', () => {
     const text = 'هو بقاله أسبوع بيتجنبني.';
     const ok = valid(text, proposal({ references: [ambiguous('هو', [H_AHMED_TEAM, H_KHALED])], attention: { ...BASE.attention, reason: 'UNRESOLVED_ATTENTION' } }));
     expect(ok.references[0]).toMatchObject({ state: 'AMBIGUOUS', resolvedHandleId: null, candidateHandleIds: [H_AHMED_TEAM, H_KHALED] });
-    expect(rejection(text, proposal({ references: [ambiguous('هو', [H_AHMED_TEAM])] }))).toBe('INVALID_REFERENCE_CARDINALITY@0');
-    expect(rejection(text, proposal({ references: [ambiguous('هو', [H_AHMED_TEAM, H_AHMED_TEAM])] }))).toBe('INVALID_REFERENCE_CARDINALITY@0');
-    expect(rejection(text, proposal({ references: [{ ...ambiguous('هو', [H_AHMED_TEAM, H_KHALED]), resolvedHandleId: H_AHMED_TEAM }] }))).toBe('INVALID_REFERENCE_CARDINALITY@0');
+    // Fewer than two distinct candidates is not ambiguity between identities: UNRESOLVED, never a silent pick.
+    expect(valid(text, proposal({ references: [ambiguous('هو', [H_AHMED_TEAM])] })).references[0]).toMatchObject({ state: 'UNRESOLVED', resolvedHandleId: null, candidateHandleIds: [] });
+    expect(valid(text, proposal({ references: [ambiguous('هو', [H_AHMED_TEAM, H_AHMED_TEAM])] })).references[0].state).toBe('UNRESOLVED');
+    const half = normalised(text, proposal({ references: [{ ...ambiguous('هو', [H_AHMED_TEAM, H_KHALED]), resolvedHandleId: H_AHMED_TEAM }] }));
+    expect(half.resolution.references[0]).toMatchObject({ state: 'AMBIGUOUS', resolvedHandleId: null });
+    expect(half.repairs).toEqual(['REFERENCE_CARDINALITY_REPAIRED']);
   });
 
   it('5. an UNRESOLVED pronoun asserts nothing: no handle, no candidates, no new reference', () => {
     const text = 'هي قالت إنها هتيجي.';
-    expect(valid(text, proposal({ references: [unresolved('هي')] })).references[0]).toMatchObject({ state: 'UNRESOLVED', resolvedHandleId: null, candidateHandleIds: [], newReference: false });
-    expect(rejection(text, proposal({ references: [{ ...unresolved('هي'), resolvedHandleId: H_KHALED }] }))).toBe('INVALID_REFERENCE_CARDINALITY@0');
-    expect(rejection(text, proposal({ references: [{ ...unresolved('هي'), candidateHandleIds: [H_KHALED] }] }))).toBe('INVALID_REFERENCE_CARDINALITY@0');
-    expect(rejection(text, proposal({ references: [{ ...unresolved('هي'), newReference: true }] }))).toBe('INVALID_REFERENCE_CARDINALITY@0');
+    const clean = { state: 'UNRESOLVED', resolvedHandleId: null, candidateHandleIds: [], newReference: false };
+    expect(valid(text, proposal({ references: [unresolved('هي')] })).references[0]).toMatchObject(clean);
+    expect(valid(text, proposal({ references: [{ ...unresolved('هي'), resolvedHandleId: H_KHALED }] })).references[0]).toMatchObject(clean);
+    expect(valid(text, proposal({ references: [{ ...unresolved('هي'), candidateHandleIds: [H_KHALED] }] })).references[0]).toMatchObject(clean);
+    expect(valid(text, proposal({ references: [{ ...unresolved('هي'), newReference: true }] })).references[0]).toMatchObject(clean);
   });
 
   it('6. two handles named أحمد: the name alone cannot choose, and no candidate is ever "picked"', () => {
@@ -188,28 +210,43 @@ describe('three-state reference resolution (fixtures 4-6, 18)', () => {
     const ok = valid(text, proposal({ references: [ambiguous('أحمد', [H_AHMED_TEAM, H_AHMED_COUSIN])] }));
     expect(ok.references[0].resolvedHandleId).toBeNull();
     expect(ok.references[0].candidateHandleIds).toEqual([H_AHMED_TEAM, H_AHMED_COUSIN]);
-    // Either handle is selectable when grounded - the validator never prefers one.
+    // Either handle is selectable when grounded - the normaliser never prefers one.
     expect(valid(text, proposal({ references: [resolvedTo('أحمد', H_AHMED_COUSIN)] })).references[0].resolvedHandleId).toBe(H_AHMED_COUSIN);
     expect(valid(text, proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM)] })).references[0].resolvedHandleId).toBe(H_AHMED_TEAM);
   });
 
-  it('18. a provider-invented reference id is refused everywhere it could appear', () => {
+  it('18. a provider-invented reference id never reaches the result, wherever it appears', () => {
     const text = 'أحمد قال إنه مش جاي.';
-    expect(rejection(text, proposal({ references: [resolvedTo('أحمد', 'h-invented')] }))).toBe('UNKNOWN_REFERENCE_HANDLE@0');
-    expect(rejection(text, proposal({ references: [ambiguous('أحمد', [H_AHMED_TEAM, 'h-invented'])] }))).toBe('UNKNOWN_REFERENCE_HANDLE@0');
-    expect(rejection(text, proposal({
+    const invented = normalised(text, proposal({ references: [resolvedTo('أحمد', 'h-invented')] }));
+    expect(invented.resolution.references[0]).toMatchObject({ state: 'UNRESOLVED', resolvedHandleId: null });
+    expect(invented.repairs).toEqual(['REFERENCE_HANDLE_UNKNOWN', 'REFERENCE_CARDINALITY_REPAIRED']);
+    // One allowlisted candidate left is not ambiguity: UNRESOLVED.
+    expect(valid(text, proposal({ references: [ambiguous('أحمد', [H_AHMED_TEAM, 'h-invented'])] })).references[0]).toMatchObject({ state: 'UNRESOLVED', candidateHandleIds: [] });
+    const claim = normalised(text, proposal({
       references: [resolvedTo('أحمد', H_AHMED_TEAM)],
       claimAttributions: [{ anchor: { text: 'إنه مش جاي', occurrence: 1 }, claimant: { kind: 'REFERENCE_HANDLE', handleId: 'h-invented', referenceIndex: null }, frame: 'REPORTED_SPEECH' }],
-    }))).toBe('UNKNOWN_REFERENCE_HANDLE@0');
-    // Reported per element, so the second reference is the one named.
-    expect(rejection(text, proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM), resolvedTo('جاي', 'h-invented')] }))).toBe('UNKNOWN_REFERENCE_HANDLE@1');
+    }));
+    expect(claim.resolution.claimAttributions).toEqual([]);
+    expect(claim.repairs).toEqual(['CLAIM_DROPPED']);
+    // Only the offending element is touched: the first reference is kept exactly.
+    const second = valid(text, proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM), resolvedTo('جاي', 'h-invented')] }));
+    expect(second.references[0].resolvedHandleId).toBe(H_AHMED_TEAM);
+    expect(second.references[1].state).toBe('UNRESOLVED');
+    const everyId = JSON.stringify(second);
+    expect(everyId).not.toContain('h-invented');
   });
 
-  it('20. a non-extractive or out-of-range anchor fails at that element', () => {
+  it('20. a non-extractive anchor is dropped; a mis-counted occurrence of a unique excerpt is repaired', () => {
     const text = 'أحمد قال إنه مش جاي.';
-    expect(rejection(text, proposal({ references: [resolvedTo('احمد', H_AHMED_TEAM)] }))).toBe('NON_EXTRACTIVE_REFERENCE@0');
-    expect(rejection(text, proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM, 2)] }))).toBe('OCCURRENCE_OUT_OF_RANGE@0');
-    expect(rejection(text, proposal({ references: [{ ...resolvedTo('أحمد', H_AHMED_TEAM), anchor: { text: '', occurrence: 1 } }] }))).toBe('INVALID_PROVIDER_PAYLOAD@0');
+    const paraphrase = normalised(text, proposal({ references: [resolvedTo('احمد', H_AHMED_TEAM)] }));
+    expect(paraphrase.resolution.references).toEqual([]);
+    expect(paraphrase.repairs).toEqual(['REFERENCE_DROPPED']);
+    const counted = normalised(text, proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM, 2)] }));
+    expect(counted.resolution.references[0]).toMatchObject({ anchor: { text: 'أحمد', occurrence: 1 }, span: { start: 0, end: 4 } });
+    expect(counted.repairs).toEqual(['ANCHOR_OCCURRENCE_REPAIRED']);
+    // A repeated excerpt with an impossible occurrence is genuinely ambiguous as a location: dropped, never guessed.
+    expect(valid('أحمد قال إن أحمد جاي.', proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM, 3)] })).references).toEqual([]);
+    expect(repairs(text, proposal({ references: [{ ...resolvedTo('أحمد', H_AHMED_TEAM), anchor: { text: '', occurrence: 1 } }] }))).toEqual(['REFERENCE_DROPPED']);
   });
 });
 
@@ -240,7 +277,7 @@ describe('claim attribution (fixtures 7-9)', () => {
     expect(ok.claimAttributions[0].frame).toBe('DIRECT_QUOTATION');
   });
 
-  it('9. an ambiguous quotation source stays UNRESOLVED, and a half-asserted claimant is refused', () => {
+  it('9. an ambiguous quotation source stays UNRESOLVED, and a half-asserted claimant is dropped, never completed', () => {
     const text = 'قالّي: أنا مش رايح.';
     const ok = valid(text, proposal({
       references: [unresolved('أنا')],
@@ -250,17 +287,22 @@ describe('claim attribution (fixtures 7-9)', () => {
     const claim = (
       claimant: FocusResolutionProposal['claimAttributions'][number]['claimant'],
       references: FocusResolutionProposal['references'] = [unresolved('أنا')],
-    ) =>
-      rejection(text, proposal({ references, claimAttributions: [{ anchor: { text: 'أنا مش رايح', occurrence: 1 }, claimant, frame: 'DIRECT_QUOTATION' }] }));
-    expect(claim({ kind: 'REFERENCE_HANDLE', handleId: null, referenceIndex: null })).toBe('INVALID_CLAIM_ATTRIBUTION@0');
-    expect(claim({ kind: 'UNRESOLVED', handleId: H_AHMED_TEAM, referenceIndex: null })).toBe('INVALID_CLAIM_ATTRIBUTION@0');
-    expect(claim({ kind: 'CURRENT_CONVERSATIONAL_SPEAKER', handleId: null, referenceIndex: 0 })).toBe('INVALID_CLAIM_ATTRIBUTION@0');
+      frame: FocusResolutionProposal['claimAttributions'][number]['frame'] = 'DIRECT_QUOTATION',
+      anchorText = 'أنا مش رايح',
+    ) => normalised(text, proposal({ references, claimAttributions: [{ anchor: { text: anchorText, occurrence: 1 }, claimant, frame }] }));
+    const dropped = (result: ReturnType<typeof claim>) => {
+      expect(result.resolution.claimAttributions).toEqual([]);
+      expect(result.repairs).toEqual(['CLAIM_DROPPED']);
+    };
+    dropped(claim({ kind: 'REFERENCE_HANDLE', handleId: null, referenceIndex: null }));
+    dropped(claim({ kind: 'UNRESOLVED', handleId: H_AHMED_TEAM, referenceIndex: null }));
+    dropped(claim({ kind: 'CURRENT_CONVERSATIONAL_SPEAKER', handleId: null, referenceIndex: 0 }));
     // A NEW-reference claimant must point at a RESOLVED new reference of this CU.
-    expect(claim({ kind: 'NEW_CURRENT_CU_REFERENCE', handleId: null, referenceIndex: 0 })).toBe('INVALID_CLAIM_ATTRIBUTION@0');
-    expect(claim({ kind: 'NEW_CURRENT_CU_REFERENCE', handleId: null, referenceIndex: 7 })).toBe('INVALID_CLAIM_ATTRIBUTION@0');
-    expect(claim({ kind: 'NEW_CURRENT_CU_REFERENCE', handleId: null, referenceIndex: 0 }, [resolvedTo('أنا', H_AHMED_TEAM)])).toBe('INVALID_CLAIM_ATTRIBUTION@0');
-    expect(rejection(text, proposal({ claimAttributions: [{ anchor: { text: 'أنا مش رايح', occurrence: 1 }, claimant: { kind: 'UNRESOLVED', handleId: null, referenceIndex: null }, frame: 'HEARSAY' as never }] }))).toBe('INVALID_CLAIM_ATTRIBUTION@0');
-    expect(rejection(text, proposal({ claimAttributions: [{ anchor: { text: 'أنا مش رايحة', occurrence: 1 }, claimant: { kind: 'UNRESOLVED', handleId: null, referenceIndex: null }, frame: 'DIRECT_QUOTATION' }] }))).toBe('NON_EXTRACTIVE_REFERENCE@0');
+    dropped(claim({ kind: 'NEW_CURRENT_CU_REFERENCE', handleId: null, referenceIndex: 0 }));
+    dropped(claim({ kind: 'NEW_CURRENT_CU_REFERENCE', handleId: null, referenceIndex: 7 }));
+    dropped(claim({ kind: 'NEW_CURRENT_CU_REFERENCE', handleId: null, referenceIndex: 0 }, [resolvedTo('أنا', H_AHMED_TEAM)]));
+    dropped(claim({ kind: 'UNRESOLVED', handleId: null, referenceIndex: null }, [], 'HEARSAY' as never));
+    dropped(claim({ kind: 'UNRESOLVED', handleId: null, referenceIndex: null }, [], 'DIRECT_QUOTATION', 'أنا مش رايحة'));
   });
 });
 
@@ -272,9 +314,11 @@ describe('independent attention (fixtures 1-4, 10, 16, 19, 28, 29)', () => {
     }));
     expect(ok.references[1].resolvedHandleId).toBe(H_AHMED_TEAM);
     expect(ok.attention).toEqual({ kind: 'ATTEND_EXISTING_FOCUS', existingFocusCandidateId: F_MANAGER, grounding: null, reason: 'SUBSTANTIVE_ELABORATION' });
-    // NO_INDEPENDENT_FOCUS carries neither a focus id nor grounding.
-    expect(rejection('المدير زعّق لأحمد قدام الكل.', proposal({ attention: { ...BASE.attention, existingFocusCandidateId: F_MANAGER } }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
-    expect(rejection('المدير زعّق لأحمد قدام الكل.', proposal({ attention: { ...BASE.attention, groundingAnchor: { text: 'أحمد', occurrence: 1 } } }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
+    // NO_INDEPENDENT_FOCUS carries neither a focus id nor grounding: a stray detail is dropped.
+    const stray = normalised('المدير زعّق لأحمد قدام الكل.', proposal({ attention: { ...BASE.attention, existingFocusCandidateId: F_MANAGER } }));
+    expect(stray.resolution.attention).toEqual({ kind: 'NO_INDEPENDENT_FOCUS', existingFocusCandidateId: null, grounding: null, reason: 'INCIDENTAL_OR_SUBORDINATE' });
+    expect(stray.repairs).toEqual(['ATTENTION_DETAIL_DROPPED']);
+    expect(repairs('المدير زعّق لأحمد قدام الكل.', proposal({ attention: { ...BASE.attention, groundingAnchor: { text: 'أحمد', occurrence: 1 } } }))).toEqual(['ATTENTION_DETAIL_DROPPED']);
   });
 
   it('2. a direct Ahmed concern may START a new focus grounded on the RESOLVED reference', () => {
@@ -285,23 +329,21 @@ describe('independent attention (fixtures 1-4, 10, 16, 19, 28, 29)', () => {
     expect(ok.attention).toEqual({ kind: 'START_NEW_FOCUS', existingFocusCandidateId: null, grounding: { anchor: { text: 'أحمد', occurrence: 1 }, span: { start: 0, end: 4 } }, reason: 'DIRECT_SUBJECT' });
   });
 
-  it('3. a RESOLVED pronoun continues the Ahmed focus; an ambiguous one cannot (4)', () => {
+  it('3. continuity of a focus is the model\'s judgement: resolved pronoun, implicit continuation, or an ambiguous surface', () => {
     const text = 'هو بقاله أسبوع بيتجنبني.';
     const ctx: PriorContext = { ...AHMED_FOCUSED, currentFocusCandidateId: F_AHMED };
     expect(valid(text, proposal({ references: [resolvedTo('هو', H_AHMED_TEAM)], attention: attend(F_AHMED) }), ctx).attention.existingFocusCandidateId).toBe(F_AHMED);
-    // Identity-specific continuity through a resolved pronoun works even when
-    // the Ahmed focus is NOT the current one.
     expect(valid(text, proposal({ references: [resolvedTo('هو', H_AHMED_TEAM)], attention: attend(F_AHMED) }), AHMED_FOCUSED).attention.existingFocusCandidateId).toBe(F_AHMED);
-    // 4. AMBIGUOUS {Ahmed, Khaled}: neither Ahmed-specific nor Khaled-specific
-    //    continuity, whether or not that focus is current.
+    // RE-ANCHORED (THR-11 as a mechanical rule withdrawn, H-3): the reference stays AMBIGUOUS - identity is not decided -
+    // while the conversation may still be judged to continue a supplied focus. Both are stored as proposed.
     const amb = [ambiguous('هو', [H_AHMED_TEAM, H_KHALED])];
-    expect(rejection(text, proposal({ references: amb, attention: attend(F_AHMED) }), ctx)).toBe('UNGROUNDED_FOCUS_CONTINUITY@-1');
-    expect(rejection(text, proposal({ references: amb, attention: attend(F_AHMED) }), AHMED_FOCUSED)).toBe('UNGROUNDED_FOCUS_CONTINUITY@-1');
-    expect(rejection(text, proposal({ references: amb, attention: attend(F_MANAGER) }))).toBe('UNGROUNDED_FOCUS_CONTINUITY@-1');
-    // 5. UNRESOLVED cannot be promoted by convenience either.
-    expect(rejection(text, proposal({ references: [unresolved('هو')], attention: attend(F_AHMED) }), ctx)).toBe('UNGROUNDED_FOCUS_CONTINUITY@-1');
-    // What IS legitimate: the truthful "no identity-specific continuity".
-    expect(valid(text, proposal({ references: amb, attention: { ...BASE.attention, reason: 'UNRESOLVED_ATTENTION' } }), ctx).attention.kind).toBe('NO_INDEPENDENT_FOCUS');
+    const continued = normalised(text, proposal({ references: amb, attention: attend(F_AHMED) }), ctx);
+    expect(continued.resolution.references[0].state).toBe('AMBIGUOUS');
+    expect(continued.resolution.attention.existingFocusCandidateId).toBe(F_AHMED);
+    expect(continued.repairs).toEqual([]);
+    expect(valid(text, proposal({ references: [unresolved('هو')], attention: attend(F_MANAGER) })).attention.existingFocusCandidateId).toBe(F_MANAGER);
+    // The truthful "cannot tell" stays available and is stored as such.
+    expect(valid(text, proposal({ references: amb, attention: { ...BASE.attention, reason: 'UNRESOLVED_ATTENTION' } }), ctx).attention).toEqual(UNCERTAIN_ATTENTION);
   });
 
   it('10. repeated Ahmed inside Khaled\'s quotation stays incidental: frequency is not attention', () => {
@@ -330,20 +372,26 @@ describe('independent attention (fixtures 1-4, 10, 16, 19, 28, 29)', () => {
       attention: attend(F_MANAGER, 'LOCAL_CLARIFICATION_OR_CORRECTION'),
     }), ctx);
     expect(ok.attention.existingFocusCandidateId).toBe(F_MANAGER);
-    // A RESOLVED new reference is not promoted to a focus by the validator: the
-    // attention value is exactly what was proposed and grounded (THR-01).
+    // A RESOLVED new reference is not promoted to a focus by the normaliser: attention is exactly what was proposed (THR-01).
     expect(ok.attention.kind).toBe('ATTEND_EXISTING_FOCUS');
     expect(valid('الثلاث اللي فات.', proposal({ references: [newRef('الثلاث اللي فات')] }), ctx).attention.kind).toBe('NO_INDEPENDENT_FOCUS');
   });
 
-  it('19. a provider-invented focus id is refused; START_NEW_FOCUS authors no id', () => {
+  it('19. a provider-invented focus id never reaches the result; START_NEW_FOCUS authors no id', () => {
     const text = 'أحمد نفسه بدأ يقلقني أكتر من المدير.';
     const refs = [resolvedTo('أحمد', H_AHMED_TEAM)];
-    expect(rejection(text, proposal({ references: refs, attention: attend('f-invented') }))).toBe('UNKNOWN_FOCUS_CANDIDATE@-1');
-    expect(rejection(text, proposal({ references: refs, attention: { ...attend(F_MANAGER), existingFocusCandidateId: null } }))).toBe('UNKNOWN_FOCUS_CANDIDATE@-1');
-    expect(rejection(text, proposal({ references: refs, attention: { ...startNew('أحمد'), existingFocusCandidateId: 'f-new-ahmed' } }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
-    expect(rejection(text, proposal({ references: refs, attention: { ...startNew('أحمد'), reason: 'INCIDENTAL_OR_SUBORDINATE' } }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
-    expect(rejection(text, proposal({ references: refs, attention: { ...attend(F_MANAGER), reason: 'UNRESOLVED_ATTENTION' } }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
+    const invented = normalised(text, proposal({ references: refs, attention: attend('f-invented') }));
+    expect(invented.resolution.attention).toEqual(UNCERTAIN_ATTENTION);
+    expect(invented.repairs).toEqual(['ATTEND_UNKNOWN_FOCUS']);
+    expect(valid(text, proposal({ references: refs, attention: { ...attend(F_MANAGER), existingFocusCandidateId: null } })).attention).toEqual(UNCERTAIN_ATTENTION);
+    const authored = normalised(text, proposal({ references: refs, attention: { ...startNew('أحمد'), existingFocusCandidateId: 'f-new-ahmed' } }));
+    expect(authored.resolution.attention).toMatchObject({ kind: 'START_NEW_FOCUS', existingFocusCandidateId: null });
+    expect(authored.repairs).toEqual(['ATTENTION_DETAIL_DROPPED']);
+    // A reason from another kind is replaced by the kind's own default.
+    const reason = normalised(text, proposal({ references: refs, attention: { ...startNew('أحمد'), reason: 'INCIDENTAL_OR_SUBORDINATE' } }));
+    expect(reason.resolution.attention.reason).toBe('DIRECT_SUBJECT');
+    expect(reason.repairs).toEqual(['ATTENTION_REASON_REPAIRED']);
+    expect(valid(text, proposal({ references: refs, attention: { ...attend(F_MANAGER), reason: 'UNRESOLVED_ATTENTION' } })).attention.reason).toBe('DIRECT_SUBJECT');
   });
 
   it('28. relationship reframing is a NEW focus grounded on a new current-CU reference, not forced reuse of the person focus', () => {
@@ -358,45 +406,70 @@ describe('independent attention (fixtures 1-4, 10, 16, 19, 28, 29)', () => {
     expect(ok.references[0].resolvedHandleId).toBe(H_AHMED_TEAM);
   });
 
-  it('29. an analytical object alone cannot ground a new focus (THR-02)', () => {
-    const text = 'أحمد نفسه بدأ يقلقني أكتر من المدير.';
-    // No grounding at all.
-    expect(rejection(text, proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM)], attention: { ...startNew('أحمد'), groundingAnchor: null } }))).toBe('FOCUS_GROUNDING_REQUIRED@-1');
-    // Grounding that is extractive but is not a reference this CU resolved.
-    expect(rejection(text, proposal({ references: [], attention: startNew('أحمد') }))).toBe('FOCUS_GROUNDING_REQUIRED@-1');
-    expect(rejection(text, proposal({ references: [resolvedTo('المدير', H_MANAGER)], attention: startNew('يقلقني') }))).toBe('FOCUS_GROUNDING_REQUIRED@-1');
-    // Grounding on an AMBIGUOUS or UNRESOLVED mention (CU-16).
-    expect(rejection(text, proposal({ references: [ambiguous('أحمد', [H_AHMED_TEAM, H_AHMED_COUSIN])], attention: startNew('أحمد') }))).toBe('FOCUS_GROUNDING_REQUIRED@-1');
-    expect(rejection(text, proposal({ references: [unresolved('أحمد')], attention: startNew('أحمد') }))).toBe('FOCUS_GROUNDING_REQUIRED@-1');
-    // An analytical label is not in the source at all.
-    expect(rejection(text, proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM)], attention: startNew('Ahmed avoidance pattern') }))).toBe('NON_EXTRACTIVE_REFERENCE@-1');
-    // A different occurrence of the same surface is a different region.
-    expect(rejection('أحمد قال إن أحمد التاني هيجي.', proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM, 1)], attention: startNew('أحمد', 'DIRECT_SUBJECT', 2) }))).toBe('FOCUS_GROUNDING_REQUIRED@-1');
+  it('H-3: what the unit introduces grounds its new focus even when the model did not list it as RESOLVED', () => {
+    const text = 'بفكر أفتح كافيه صغير في المعادي.';
+    // Not listed at all.
+    const absent = normalised(text, proposal({ references: [], attention: startNew('كافيه صغير') }));
+    expect(absent.resolution.references).toEqual([
+      { anchor: { text: 'كافيه صغير', occurrence: 1 }, span: { start: 10, end: 20 }, state: 'RESOLVED', resolvedHandleId: null, candidateHandleIds: [], newReference: true },
+    ]);
+    expect(absent.resolution.attention).toMatchObject({ kind: 'START_NEW_FOCUS', grounding: { anchor: { text: 'كافيه صغير', occurrence: 1 } } });
+    expect(absent.repairs).toEqual(['FOCUS_GROUNDING_PROMOTED']);
+    // Listed as UNRESOLVED: the same excerpt becomes the new referent.
+    const listed = normalised(text, proposal({ references: [unresolved('كافيه صغير'), unresolved('المعادي')], attention: startNew('كافيه صغير') }));
+    expect(listed.resolution.references[0]).toMatchObject({ state: 'RESOLVED', newReference: true });
+    expect(listed.resolution.references[1].state).toBe('UNRESOLVED');
+    expect(listed.repairs).toEqual(['FOCUS_GROUNDING_PROMOTED']);
   });
 
-  it('identity-free local continuation needs a reference-clean CU and the CURRENT focus', () => {
+  it('29. a focus is grounded only by an exact excerpt, and never by minting a known or ambiguous identity anew', () => {
+    const text = 'أحمد نفسه بدأ يقلقني أكتر من المدير.';
+    // No grounding at all, or an analytical label that is not in the source (THR-02): stated as uncertainty.
+    expect(normalised(text, proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM)], attention: { ...startNew('أحمد'), groundingAnchor: null } })).repairs).toEqual(['FOCUS_GROUNDING_UNUSABLE']);
+    const label = normalised(text, proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM)], attention: startNew('Ahmed avoidance pattern') }));
+    expect(label.resolution.attention).toEqual(UNCERTAIN_ATTENTION);
+    expect(label.repairs).toEqual(['FOCUS_GROUNDING_UNUSABLE']);
+    // The surface of a KNOWN identity is not a new referent: no second Ahmed is minted (CU-11 / no duplication).
+    expect(valid(text, proposal({ references: [], attention: startNew('أحمد') })).attention).toEqual(UNCERTAIN_ATTENTION);
+    expect(valid(text, proposal({ references: [unresolved('أحمد')], attention: startNew('أحمد') })).references[0].state).toBe('UNRESOLVED');
+    expect(valid('أحمد قال إن أحمد التاني هيجي.', proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM, 1)], attention: startNew('أحمد', 'DIRECT_SUBJECT', 2) })).attention).toEqual(UNCERTAIN_ATTENTION);
+    // A mention the model judged AMBIGUOUS between identities grounds nothing (CU-16).
+    const amb = normalised(text, proposal({ references: [ambiguous('أحمد', [H_AHMED_TEAM, H_AHMED_COUSIN])], attention: startNew('أحمد') }));
+    expect(amb.resolution.references[0].state).toBe('AMBIGUOUS');
+    expect(amb.resolution.attention).toEqual(UNCERTAIN_ATTENTION);
+    // RE-ANCHORED: an extractive excerpt the model judged to be the subject is accepted as that subject (THR-02 no
+    // longer refuses the model's judgement once the excerpt is genuinely in the source).
+    const judged = normalised(text, proposal({ references: [resolvedTo('المدير', H_MANAGER)], attention: startNew('يقلقني') }));
+    expect(judged.resolution.attention.kind).toBe('START_NEW_FOCUS');
+    expect(judged.repairs).toEqual(['FOCUS_GROUNDING_PROMOTED']);
+  });
+
+  it('identity-free local continuation of ANY supplied focus is accepted (THR-11 rule withdrawn); an unknown focus is not', () => {
     const text = 'أيوه، بالظبط كده.';
     expect(valid(text, proposal({ functions: ['AGREE'], attention: attend(F_MANAGER, 'LOCAL_CLARIFICATION_OR_CORRECTION') })).attention.existingFocusCandidateId).toBe(F_MANAGER);
-    // Not the current focus and no resolved link: ungrounded.
-    expect(rejection(text, proposal({ functions: ['AGREE'], attention: attend(F_AHMED) }), AHMED_FOCUSED)).toBe('UNGROUNDED_FOCUS_CONTINUITY@-1');
-    // No current focus at all: nothing to continue locally.
-    expect(rejection(text, proposal({ functions: ['AGREE'], attention: attend(F_MANAGER) }), { ...HISTORY, currentFocusCandidateId: null })).toBe('UNGROUNDED_FOCUS_CONTINUITY@-1');
+    // RE-ANCHORED: returning to a focus that is not the current one, with no resolved mention, is a legitimate return.
+    expect(valid(text, proposal({ functions: ['AGREE'], attention: attend(F_AHMED) }), AHMED_FOCUSED).attention.existingFocusCandidateId).toBe(F_AHMED);
+    expect(valid(text, proposal({ functions: ['AGREE'], attention: attend(F_MANAGER) }), { ...HISTORY, currentFocusCandidateId: null }).attention.existingFocusCandidateId).toBe(F_MANAGER);
+    // F_AHMED does not exist in HISTORY: never invented.
+    expect(valid(text, proposal({ functions: ['AGREE'], attention: attend(F_AHMED) })).attention).toEqual(UNCERTAIN_ATTENTION);
   });
 
   it('FIX-T03B1A-02: an identity already represented by a focus candidate is attended, never minted twice', () => {
     const text = 'أحمد نفسه بدأ يقلقني أكتر من المدير.';
     const refs = [resolvedTo('أحمد', H_AHMED_TEAM), resolvedTo('المدير', H_MANAGER)];
-    // 1. H_AHMED_TEAM + F_AHMED + direct Ahmed CU + START_NEW_FOCUS -> reject.
-    expect(rejection(text, proposal({ references: refs, attention: startNew('أحمد') }), AHMED_FOCUSED)).toBe('EXISTING_FOCUS_CONTINUITY_REQUIRED@-1');
-    expect(rejection(text, proposal({ references: refs, attention: startNew('أحمد', 'EXPLICIT_FOCUS_SHIFT') }), { ...AHMED_FOCUSED, currentFocusCandidateId: null })).toBe('EXISTING_FOCUS_CONTINUITY_REQUIRED@-1');
-    // 2. The same CU attending F_AHMED -> accept (the resolved link grounds it).
+    // 1. H_AHMED_TEAM + F_AHMED + direct Ahmed CU + START_NEW_FOCUS -> the existing focus is attended (was: rejected).
+    const converted = normalised(text, proposal({ references: refs, attention: startNew('أحمد') }), AHMED_FOCUSED);
+    expect(converted.resolution.attention).toEqual({ kind: 'ATTEND_EXISTING_FOCUS', existingFocusCandidateId: F_AHMED, grounding: null, reason: 'DIRECT_SUBJECT' });
+    expect(converted.repairs).toEqual(['START_CONVERTED_TO_ATTEND']);
+    const shift = valid(text, proposal({ references: refs, attention: startNew('أحمد', 'EXPLICIT_FOCUS_SHIFT') }), { ...AHMED_FOCUSED, currentFocusCandidateId: null });
+    expect(shift.attention).toEqual({ kind: 'ATTEND_EXISTING_FOCUS', existingFocusCandidateId: F_AHMED, grounding: null, reason: 'EXPLICIT_FOCUS_SHIFT' });
+    // 2. The same CU attending F_AHMED -> accept.
     expect(valid(text, proposal({ references: refs, attention: attend(F_AHMED, 'DIRECT_SUBJECT') }), AHMED_FOCUSED).attention.existingFocusCandidateId).toBe(F_AHMED);
     // 3. H_AHMED_TEAM exists only as a Mention (no focus candidate) -> START_NEW_FOCUS accepts.
     expect(valid(text, proposal({ references: refs, attention: startNew('أحمد') })).attention.kind).toBe('START_NEW_FOCUS');
-    // The manager, already represented by F_MANAGER, cannot be re-minted either.
-    expect(rejection(text, proposal({ references: refs, attention: startNew('المدير') }))).toBe('EXISTING_FOCUS_CONTINUITY_REQUIRED@-1');
-    // 4. A NEW current-CU reference (the relationship) is independently
-    //    addressable and may still start its own focus beside F_AHMED.
+    // The manager, already represented by F_MANAGER, is attended, not re-minted.
+    expect(valid(text, proposal({ references: refs, attention: startNew('المدير') })).attention.existingFocusCandidateId).toBe(F_MANAGER);
+    // 4. A NEW current-CU reference (the relationship) is independently addressable and may still start its own focus.
     const reframed = valid('علاقتي بأحمد بقت مرهقة.', proposal({
       references: [resolvedTo('أحمد', H_AHMED_TEAM), newRef('علاقتي بأحمد')],
       attention: startNew('علاقتي بأحمد'),
@@ -407,27 +480,69 @@ describe('independent attention (fixtures 1-4, 10, 16, 19, 28, 29)', () => {
   });
 
   it('FIX-T03B1A-03: an omitted subject is anchored by the exact surface that carries it (CU-12)', () => {
-    // Egyptian Arabic drops the subject: the inflected verb بيتجنبني carries
-    // the recoverable third-person reference. No word is synthesized.
+    // Egyptian Arabic drops the subject: the inflected verb بيتجنبني carries the recoverable third-person reference.
     const text = 'بيتجنبني من ساعة الاجتماع.';
     const ok = valid(text, proposal({ references: [resolvedTo('بيتجنبني', H_AHMED_TEAM)], attention: attend(F_AHMED) }), AHMED_FOCUSED);
     expect(ok.references[0]).toMatchObject({ anchor: { text: 'بيتجنبني', occurrence: 1 }, span: { start: 0, end: 8 }, resolvedHandleId: H_AHMED_TEAM });
     for (const reference of ok.references) expect(text.includes(reference.anchor.text)).toBe(true);
-    // A synthesized subject (هو / أحمد) is not in the committed CU: it has no location.
-    expect(rejection(text, proposal({ references: [resolvedTo('هو', H_AHMED_TEAM)] }), AHMED_FOCUSED)).toBe('NON_EXTRACTIVE_REFERENCE@0');
-    expect(rejection(text, proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM)] }), AHMED_FOCUSED)).toBe('NON_EXTRACTIVE_REFERENCE@0');
-    expect(rejection(text, proposal({ references: [resolvedTo('هو بيتجنبني', H_AHMED_TEAM)] }), AHMED_FOCUSED)).toBe('NON_EXTRACTIVE_REFERENCE@0');
-    // Non-recoverable: the same surface AMBIGUOUS between Ahmed and Khaled asserts no continuity.
-    expect(rejection(text, proposal({ references: [ambiguous('بيتجنبني', [H_AHMED_TEAM, H_KHALED])], attention: attend(F_AHMED) }), AHMED_FOCUSED)).toBe('UNGROUNDED_FOCUS_CONTINUITY@-1');
+    // A synthesized subject (هو / أحمد) is not in the committed CU: it has no location, so it is not stored.
+    for (const synthesized of ['هو', 'أحمد', 'هو بيتجنبني']) {
+      const result = normalised(text, proposal({ references: [resolvedTo(synthesized, H_AHMED_TEAM)] }), AHMED_FOCUSED);
+      expect(result.resolution.references).toEqual([]);
+      expect(result.repairs).toEqual(['REFERENCE_DROPPED']);
+    }
     expect(valid(text, proposal({ references: [ambiguous('بيتجنبني', [H_AHMED_TEAM, H_KHALED])], attention: { ...BASE.attention, reason: 'UNRESOLVED_ATTENTION' } }), AHMED_FOCUSED).attention.kind).toBe('NO_INDEPENDENT_FOCUS');
   });
 
-  it('the proposal shape itself is checked, not trusted', () => {
-    expect(rejection('أهلاً.', null as never)).toBe('INVALID_PROVIDER_PAYLOAD@-1');
-    expect(rejection('أهلاً.', proposal({ references: 'none' as never }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
-    expect(rejection('أهلاً.', proposal({ references: [null as never] }))).toBe('INVALID_PROVIDER_PAYLOAD@0');
-    expect(rejection('أهلاً.', proposal({ attention: { ...BASE.attention, kind: 'MAYBE_FOCUS' as never } }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
-    expect(rejection('أهلاً.', proposal({ attention: { ...BASE.attention, reason: 'SCORE_0_9' as never } }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
-    expect(rejection('أهلاً.', proposal({ targetCuId: 42 as never }))).toBe('INVALID_PROVIDER_PAYLOAD@-1');
+  it('the proposal shape itself is checked, not trusted; only a non-proposal envelope is rejected', () => {
+    for (const envelope of [null, 'text', [], { functions: ['ASK'] }, { ...BASE, attention: null }]) {
+      const result = validateFocusResolutionProposal(envelope as never, input('أهلاً.'));
+      expect(result).toEqual({ outcome: 'REJECTED', reason: 'INVALID_PROVIDER_PAYLOAD', index: -1 });
+    }
+    expect(valid('أهلاً.', proposal({ references: 'none' as never })).references).toEqual([]);
+    expect(repairs('أهلاً.', proposal({ references: [null as never] }))).toEqual(['REFERENCE_DROPPED']);
+    expect(valid('أهلاً.', proposal({ attention: { ...BASE.attention, kind: 'MAYBE_FOCUS' as never } })).attention).toEqual(UNCERTAIN_ATTENTION);
+    expect(valid('أهلاً.', proposal({ attention: { ...BASE.attention, reason: 'SCORE_0_9' as never } })).attention).toEqual(UNCERTAIN_ATTENTION);
+    expect(repairs('أهلاً.', proposal({ targetCuId: 42 as never }))).toEqual(['TARGET_DROPPED']);
+    // Unknown extra keys are ignored, never copied into the result.
+    const extra = valid('أهلاً.', { ...BASE, score: 0.9, threadId: 't-1' } as never);
+    expect(Object.keys(extra).sort()).toEqual(['attention', 'claimAttributions', 'functions', 'references', 'sequencePosition', 'targetCuId']);
+  });
+});
+
+describe('INTEL-RECOVERY-01 final decisions (D1): relation discoveries and corrections between known topics', () => {
+  const text = 'المدير ده أصلاً جزء من موضوع أحمد.';
+  const relation = (focusCandidateId: string, relatedFocusCandidateId: string, kind: string) => ({ focusCandidateId, relatedFocusCandidateId, relation: kind });
+
+  it('absent or empty is the ordinary answer: nothing is added and nothing is repaired', () => {
+    expect(normalised(text, BASE, AHMED_FOCUSED).resolution.topicRelations).toBeUndefined();
+    expect(normalised(text, proposal({ topicRelations: [] }), AHMED_FOCUSED).repairs).toEqual([]);
+    expect(normalised(text, proposal({ topicRelations: [] }), AHMED_FOCUSED).resolution.topicRelations).toBeUndefined();
+  });
+
+  it('a discovery, a correction or a withdrawal between two supplied focus candidates is kept as the model said it', () => {
+    for (const kind of ['PART_OF', 'CONTAINS', 'RELATED', 'NOT_RELATED']) {
+      const result = normalised(text, proposal({ topicRelations: [relation(F_MANAGER, F_AHMED, kind)] as never }), AHMED_FOCUSED);
+      expect(result.resolution.topicRelations).toEqual([relation(F_MANAGER, F_AHMED, kind)]);
+      expect(result.repairs).toEqual([]);
+    }
+  });
+
+  it('only identity and vocabulary are mechanical: an unknown topic, a self-pair, an unknown kind or a second statement about a pair is dropped', () => {
+    const result = normalised(text, proposal({
+      topicRelations: [
+        relation(F_MANAGER, F_AHMED, 'PART_OF'),
+        relation(F_AHMED, F_MANAGER, 'RELATED'), // the same pair from the other side: the first statement stands
+        relation(F_MANAGER, 'f-invented', 'RELATED'),
+        relation(F_MANAGER, F_MANAGER, 'RELATED'),
+        relation(F_AHMED, F_MANAGER, 'SIMILAR'),
+        'not a relation',
+      ] as never,
+    }), AHMED_FOCUSED);
+    expect(result.resolution.topicRelations).toEqual([relation(F_MANAGER, F_AHMED, 'PART_OF')]);
+    expect(result.repairs).toEqual(Array(5).fill('TOPIC_RELATION_DROPPED'));
+    // Not an array at all: dropped, and the rest of the interpretation stands.
+    const malformed = normalised(text, proposal({ topicRelations: 'PART_OF' as never }), AHMED_FOCUSED);
+    expect([malformed.resolution.topicRelations, malformed.repairs]).toEqual([undefined, ['TOPIC_RELATION_DROPPED']]);
   });
 });

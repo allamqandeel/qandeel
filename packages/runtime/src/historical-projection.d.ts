@@ -60,10 +60,15 @@ export interface DisclosedHome {
  * COSMOS E-2 corrections, Slice A (Product Owner decisions D-3 / D-4, 2026-11-20; a controlled, ADDITIVE amendment of
  * D-13): how a Thread may be shown by name. `USER_ALIAS` is the person's own current name for the topic (not a fact at
  * TC); `GROUNDING_WORDING` is the person's own words with which the subject was resolved when the Thread was established
- * (bounded by the establishing Session Position); `NONE` carries no text, and the client says so honestly. Never an
- * AI-crafted title, never a count, never a fabricated group.
+ * (bounded by the establishing Session Position); `NONE` carries no text, and the client says so honestly. Never a
+ * count, never a fabricated group.
+ *
+ * INTEL-RECOVERY-01 (C1, the Product Owner's completion round, 2026-12-02; supersedes D-3's "never an AI-crafted title"):
+ * `QANDEEL_NAME` is the name QANDEEL's own establishing judgement gave the topic from what it understood (at most 60
+ * characters, in the person's language). It ranks below the person's alias - a rename always wins - and above their
+ * grounding wording; in Replay it is shown only from the position the topic was established at.
  */
-export type ThreadNameSource = 'USER_ALIAS' | 'GROUNDING_WORDING' | 'NONE';
+export type ThreadNameSource = 'USER_ALIAS' | 'QANDEEL_NAME' | 'GROUNDING_WORDING' | 'NONE';
 
 export interface DisclosedThreadName {
   /** Present exactly when `source` is not `NONE`. */

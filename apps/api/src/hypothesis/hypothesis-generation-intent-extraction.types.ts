@@ -10,7 +10,9 @@ export type HypothesisGenerationIntentExtractionFailureReason =
   | 'PROVIDER_TIMEOUT'
   | 'INVALID_PROVIDER_OUTPUT'
   | 'PROVIDER_FAILED'
-  | 'AUTHORITY_REJECTED';
+  | 'AUTHORITY_REJECTED'
+  // INTEL-RECOVERY-01 (P9): the Intent model judged that the message does not invite understanding.
+  | 'NO_REFLECTIVE_INTENT';
 
 export type HypothesisGenerationIntentExtractionResult =
   | { status: 'AUTHORIZED'; intent: AuthorizedHypothesisGenerationIntent }

@@ -2,7 +2,11 @@ import type { SafetyDisposition } from '../conversation/safety-response-gate.typ
 
 export const MAX_HYPOTHESIS_TRIGGER_INPUT_CHARS = 4_000;
 
+// INTEL-RECOVERY-01 (QRE-01 P9, the Product Owner's "no keyword lists as the authority over meaning", 2026-12-02): the
+// regular-expression trigger classifier is retired. Whether a message invites understanding is judged by the Intent
+// model (MODEL_JUDGED), which may answer that it does not. The earlier names stay for the historical vocabulary only.
 export const HYPOTHESIS_TRIGGER_REASONS = [
+  'MODEL_JUDGED',
   'EXPLICIT_WHY_SELF',
   'RECURRING_PATTERN',
   'INTERNAL_CONTRADICTION',

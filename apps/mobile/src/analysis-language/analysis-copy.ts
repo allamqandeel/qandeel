@@ -85,6 +85,8 @@ export interface AnalysisCopy {
   readonly topicNameFromWords: string;
   /** The hint under a name the person gave the topic themselves. */
   readonly topicNameYours: string;
+  /** INTEL-RECOVERY-01 (C1): the hint under a name QANDEEL gave the topic from what it understood. */
+  readonly topicNameByQandeel: string;
   /** Shown in the name's place when the server has no truthful name: honest, never invented. */
   readonly topicUnnamed: string;
   /** The act that opens the alias field, and the field's accessible name. */
@@ -112,6 +114,15 @@ export interface AnalysisCopy {
 export const PERSONAL_TOPIC_NAME_COPY_GATE = Object.freeze({
   status: 'COSMOS E-2 PRODUCT COPY GATE (Slice A) — CLOSED — 8 rows APPROVED by the Product Owner, 2026-11-21 (saveName / cancelName REUSE approved wording)',
   approved: ['topicNameFromWords', 'topicNameYours', 'topicUnnamed', 'nameTopic', 'topicNameField', 'saveName', 'cancelName', 'openSource'] as readonly string[],
+  proposed: [] as readonly string[],
+});
+
+/** INTEL-RECOVERY-01 (C1) Product Copy Gate — the one new row above, in both languages: CLOSED, APPROVED by the Product
+ * Owner's final decisions (D3, 2026-12-02). Shown only while the current name is QANDEEL's; the person's own name replaces it,
+ * and the precedence stays the person's name, then QANDEEL's, then the person's original words. */
+export const INTEL_TOPIC_NAME_COPY_GATE = Object.freeze({
+  status: 'INTEL-RECOVERY-01 PRODUCT COPY GATE (C1) — CLOSED — 1 row APPROVED by the Product Owner, 2026-12-02 (D3)',
+  approved: ['topicNameByQandeel'] as readonly string[],
   proposed: [] as readonly string[],
 });
 
@@ -171,6 +182,7 @@ const AR: AnalysisCopy = Object.freeze<AnalysisCopy>({
   // APPROVED 2026-11-21 — COSMOS E-2 Product Copy Gate (Slice A), PO decision; saveName / cancelName REUSE approved wording
   topicNameFromWords: 'من كلامك',
   topicNameYours: 'اسم من اختيارك',
+  topicNameByQandeel: 'اسم اقترحه قنديل',
   topicUnnamed: 'موضوع بلا اسم',
   nameTopic: 'تسمية الموضوع',
   topicNameField: 'اسم الموضوع',
@@ -229,6 +241,7 @@ const EN: AnalysisCopy = Object.freeze<AnalysisCopy>({
   // APPROVED 2026-11-21 — COSMOS E-2 Product Copy Gate (Slice A), PO decision; saveName / cancelName REUSE approved wording
   topicNameFromWords: 'From your words',
   topicNameYours: 'Your name for it',
+  topicNameByQandeel: 'Suggested by QANDEEL',
   topicUnnamed: 'Unnamed topic',
   nameTopic: 'Name this topic',
   topicNameField: 'Topic name',

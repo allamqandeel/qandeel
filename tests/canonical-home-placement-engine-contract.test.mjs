@@ -55,15 +55,15 @@ const ENGINE_FILES = PRODUCTION_FILES.filter((name) => name !== 'home-placement-
 const T03B2A_BLOBS = {
   'fake-thread-establishment.provider.ts': 'cb6245af8b2dc2f9db773cf3e3078276a4e82694',
   'index.ts': '8d0efe1447d9d19322efbd498661560286cca52e',
-  'deepseek-thread-establishment.provider.spec.ts': 'ae63b0bd42fb38b35419915c839c7f42d116a725',
-  'deepseek-thread-establishment.provider.ts': 'e34c43cbfa8b583d14daeb66255b733f49bcdc85',
-  'thread-establishment-evaluator.service.spec.ts': 'a3331c50154270796ba6979677d4ae914bbac2dd',
-  'thread-establishment-evaluator.service.ts': '8440bf21a042ced27c710eee06ea5e016f122e86',
-  'thread-establishment-provider.config.ts': '264e3e30d2ed40a2bcf3e0cbc5b20d060cb9ffe6',
-  'thread-establishment-provider.types.ts': 'e3d26e9554f50c597763c49b1676d5d123368aac',
+  'deepseek-thread-establishment.provider.spec.ts': '15c97b2aa46a9efdb8781e39f053c0b19fc4559e' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics (was ae63b0bd) */,
+  'deepseek-thread-establishment.provider.ts': '2e4f94d490599459abb0b111a5260584768bb1f7' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: two schema fields (was e34c43cb) */,
+  'thread-establishment-evaluator.service.spec.ts': '0da3d073a35f3f7b1d44e5e4541081fd8faeab41' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics (was a3331c50) */,
+  'thread-establishment-evaluator.service.ts': 'bb24af116e80bbb4fabc9103c1d4ca89d621867b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round: the known topics passed to the judgement and its understanding returned beside the unchanged prepared result (R-8 / R-9) */,
+  'thread-establishment-provider.config.ts': '57247a0fe42567b9b692093f3262e5bba58d14d2' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: prompt version v1 -> v2 (was 264e3e30) */,
+  'thread-establishment-provider.types.ts': '139c5369be21e2dba331a624511b4ae468a3226e' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: the request's known topics, the proposal's optional name / relations (was e3d26e95) */,
   'thread-establishment-validator.spec.ts': 'b830569f4ff73c15139490738f305671527641d9',
   'thread-establishment-validator.ts': '9b515e4eb15491e6899a87a887683ebf1a33a92a',
-  'thread-establishment.types.ts': 'b76b1c59b30582d8d5de1dde75121a05aa532702',
+  'thread-establishment.types.ts': 'b88b604b6f1845fbb2dbb5dd1da682062703ee05' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: the optional knownTopics input (was b76b1c59) */,
 };
 
 /** The pinned outcomes of the deterministic append-growth scenario (also pinned in home-placement-vectors.ts). */
@@ -174,8 +174,15 @@ test('the T-03B2b1 directory exists exactly, nested under T-03B2a, pure and fram
     'conversation-thread-runtime.types.ts', 'conversational-origin-mapper.spec.ts',
     'conversational-origin-mapper.ts', 'thread-establishment-binding.ts',
   ];
+  // INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9) adds exactly the pure understanding normaliser of
+  // the establishing judgement (a topic's name and its relations; no Thread id, no Home, no import) and its suite.
+  const INTEL_RECOVERY_FILES = ['thread-understanding.spec.ts', 'thread-understanding.ts'];
+  for (const name of INTEL_RECOVERY_FILES) {
+    assert.doesNotMatch(read(`${THREAD_DIR}/${name}`), /home-placement|placeCanonicalHome|resolveThreadHome|HomePlacementRequest|CanonicalHomePlacement|osdap/iu,
+      `${name} never reaches the engine`);
+  }
   assert.deepEqual(b2aTopLevel.filter((entry) => entry.isFile()).map((entry) => entry.name).sort(),
-    [...Object.keys(T03B2A_BLOBS), ...B2B2_FILES, ...B2B3_FILES].sort(), 'no T-03B2a file was added or removed');
+    [...Object.keys(T03B2A_BLOBS), ...B2B2_FILES, ...B2B3_FILES, ...INTEL_RECOVERY_FILES].sort(), 'no T-03B2a file was added or removed');
   for (const name of [...B2B2_FILES, ...B2B3_FILES]) {
     assert.doesNotMatch(stripComments(read(`${THREAD_DIR}/${name}`)),
       /home-placement|placeCanonicalHome|resolveThreadHome|CanonicalHomePlacement|QANDEEL_OSDAP|OSDAP|HomePlacementRequest/u,
@@ -381,6 +388,20 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
     // fixture inserts ONE Home row for a fixture Thread (the projection reads the ONE Home of a known Thread), so the row
     // carries the frozen scheme id and engine version as two literal column values, each exactly once. It computes,
     // mirrors or calls no engine, defines no function and imports nothing of the slice. Exempt on exactly those terms.
+    // INTEL-RECOVERY-01 completion round (0210), declared on the 0208 verifier's terms: its name fixture inserts ONE Home
+    // row per fixture Thread (placed by the unit's position), the scheme id and engine version each a literal value exactly
+    // once. It computes, mirrors or calls no engine and defines no function.
+    if (file === 'database/verify-migration-0210.mjs') {
+      const text = read(file);
+      assert.equal((text.match(/OSDAP/gu) ?? []).length, 1, `${file} names the scheme exactly once, as a fixture value`);
+      assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);
+      assert.match(text, /'QANDEEL_OSDAP_V1', \$6, 9, 0, \$6, 9,/u, `${file} the scheme is a literal value of the one fixture Home`);
+      assert.match(text, /'canonical-home-placement-engine-v1', \$3, \$4, \$5, 2\)/u, `${file} the engine version is a literal value of the one fixture Home`);
+      assert.equal((text.match(/INSERT INTO public\.conversation_thread_homes/gu) ?? []).length, 1, `${file} inserts exactly one fixture Home`);
+      assert.doesNotMatch(text, /placeCanonicalHome|resolveThreadHome|HomePlacementRequest|CanonicalHomePlacement|compute_canonical_home_placement|osdap_|CREATE (?:OR REPLACE )?FUNCTION/u,
+        `${file} never defines, mirrors or calls an engine`);
+      continue;
+    }
     if (file === 'database/verify-migration-0208.mjs') {
       const text = read(file);
       assert.equal((text.match(/OSDAP/gu) ?? []).length, 1, `${file} names the scheme exactly once, as a fixture value`);
@@ -568,7 +589,19 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   assert.match(dist01, /FROM public\.conversation_threads t WHERE t\.id = p_thread_id AND t\.user_id = p_user_id/u,
     `${DIST01_MIGRATION} the resolver reads that person's own Thread`);
   assert.match(dist01, /v_thread public\.conversation_threads;/u, `${DIST01_MIGRATION} the third is the resolver's row type`);
-  for (const name of migrations.filter((candidate) => candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // INTEL-RECOVERY-01 completion round (0210, amendment R-8 / R-9), declared: QANDEEL's understanding of a topic lives in
+  // two SEPARATE append-only ledgers that REFERENCE the Thread table (three cascading foreign keys) and READ ownership
+  // (`t.id = … AND t.user_id = p_user_id`); its name readers are 0199 / 0200 / 0204 / 0208's statements re-stated with one
+  // declared edit each (database/verify-migration-0210.mjs T0d), so the 0199 read JOIN of the Home is named exactly once.
+  // It creates, alters, writes or deletes no Thread / Home row, adds no label or parent column and defines no placement.
+  const RECOVERY_MIGRATION = '0210_intel_recovery_01_v1.sql';
+  const recovery = read(`database/migrations/${RECOVERY_MIGRATION}`);
+  assert.doesNotMatch(recovery, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread(?:s|_homes)\b|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread(?:s|_homes)\b|osdap|home_placement|home_anchor|canonical_spatial/iu,
+    `${RECOVERY_MIGRATION} creates, writes or restructures no Thread / Home table and computes no placement`);
+  assert.equal((recovery.match(/conversation_thread_homes/gu) ?? []).length, 1, `${RECOVERY_MIGRATION} names the Home table exactly once: 0199's read JOIN`);
+  assert.match(recovery, /JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id/u, `${RECOVERY_MIGRATION} reads a committed Home by its Thread`);
+  assert.equal((recovery.match(/REFERENCES public\.conversation_threads \(id\) ON DELETE CASCADE/gu) ?? []).length, 3, `${RECOVERY_MIGRATION} its ledgers reference Threads, cascading`);
+  for (const name of migrations.filter((candidate) => candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       : name === MIGRATION_0191 ? withoutLiveCallRecreations(read(`database/migrations/${name}`)) : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /home_anchor|canonical_spatial|osdap|thread_home|home_placement|conversation_threads/iu, `${name} carries no Home substrate`);

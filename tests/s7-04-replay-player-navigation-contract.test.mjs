@@ -157,7 +157,8 @@ const FROZEN = [
   // REPLAY-RECOVERY-01 FINAL-DECISIONS RE-ANCHOR (the Product Owner's final decisions, 2026-12-01; 0209; the controlled
   // amendment's §7, a declared re-anchor): each moment carries `voiceUnavailable` (a spoken message whose recording can no longer be read,
   // shown by its words: true only with ORIGINAL_TEXT, or the answer is refused whole); every other read, decoder and route is unchanged. Previous pin: 26c5f355.
-  ['apps/api/src/replay/replay.service.ts', 'a1249cdf2a328224ef9696492653069a7c1a0d9996f0bd936ef0673f5b9b8d9d'],
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the Replay name source admits QANDEEL_NAME (the 0210 resolver branch). Previous pin a1249cdf.
+  ['apps/api/src/replay/replay.service.ts', 'a27c2f18814fee672a5625ee67892b360ab1a9bdd26cf7170aff682e3b042b99'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D1, F-2 Option B: the Replay Reading's scope is typed as its class alone).
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay World rung keeps V1 Threads (no name / origin) and a Replay Reading omits `evidenceChange`; the scope is still typed as its class alone. Previous pin: 165fc747.
@@ -216,10 +217,12 @@ const FROZEN = [
   // REPLAY-RECOVERY-01 FINAL-DECISIONS RE-ANCHOR (the Product Owner's final decisions, 2026-12-01; 0209; the controlled
   // amendment's §7, a declared re-anchor): the moments decoder reads `voiceUnavailable` exactly (a boolean, true only with ORIGINAL_TEXT, or the
   // answer is refused whole); the routes and every other decoder are unchanged. Previous pin: c961b17b.
-  ['apps/mobile/src/runtime-entry/replay-history-api.ts', 'e1ad5509d2957cfef1e9f64712762cc374850626d873e5f93db4c240024cc7cd'],
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the Replay client admits the QANDEEL_NAME source. Previous pin e1ad5509.
+  ['apps/mobile/src/runtime-entry/replay-history-api.ts', 'a7a83f41ca5ba96246d100a94f4cebf29fd1589e2e44defd7cc7063637673a7f'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
-  ['apps/mobile/src/projection/historical-projection-wire.ts', 'f25513003b8caa515594614bfa1ea44d575e7a8e88ae0f8d19d1915b3932d266'],
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
+  ['apps/mobile/src/projection/historical-projection-wire.ts', 'a007deae1ea71ad2ceb9c737811751e224b6fc6d066c6ad26eb66fd5a1436e12'],
   // COSMOS-INT-01 D-1 CONTROLLED RE-ANCHOR (Product Owner, 2026-11-15: controlled authority port of MAP-CLOSE-01 CA-Z1 / CA-O1 /
   // CA-O2, approved 2026-11-14): a pinch's step carries where the fingers were (CA-Z1: MapSurface passes them with its envelope to
   // the same ZOOM_SEMANTIC; the world view's step type gains the optional point); once the reader has acted, MapSurface holds its
@@ -276,7 +279,8 @@ const FROZEN = [
   // the keyboard; no Replay surface reads it. Previous: 3f0a0633.
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Personal Reading PEEK shows the Reading statement only when the server disclosed it relied on (evidenceChange NONE), else the approved INTEL-TM-01 line; no Replay surface mounts or reads this composition. Previous pin: 10c4a08c.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', 'b9504257fb58f9bc2dbd225a3c0d2b13e4de4668a5b51f196bb4307f2cb9de66'],
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the name hint says when QANDEEL named a topic (topicNameHint, one copy row). Previous pin b9504257.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '5fa7dfde3ce85c57b84974e394ca5d92eb7da4a0c558607e9b46ad2749a63811'],
 ];
 
 const shipped = () => {

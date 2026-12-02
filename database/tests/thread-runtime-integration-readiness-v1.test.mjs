@@ -56,7 +56,7 @@ test('0069 is the newest migration, and 0064 - 0068 are byte-identical', () => {
   }
   // (T-03D re-anchored the 0066 / 0067 / 0068 verifiers' T-03A2 grant posture to the cutover: the temporal-only producer is retired.)
   for (const [name, blob] of [
-    ['verify-migration-0066.mjs', '13ccb087e415a316609b1121f937ca3699c59ba4'],
+    ['verify-migration-0066.mjs', '84cfae1395da2f04b8e4b57e24f3f3efbeed899b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 13ccb087): 0066's two continuity scenarios accepted after 0210 (amendment R-1) */],
     ['verify-migration-0067.mjs', '0e496a95da7a0ee596c416e0c599f703c121b991'],
     ['verify-migration-0068.mjs', '4f5984ac54c4ba03662c9336eea66578adc80b23'],
   ]) {

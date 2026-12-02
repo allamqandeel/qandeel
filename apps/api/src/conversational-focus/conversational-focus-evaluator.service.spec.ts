@@ -1,5 +1,6 @@
 import {
   ConversationalFocusEvaluatorService,
+  foldTopicRelations,
   orderFinalizedExchange,
   PREPARED_ID_PREFIX,
 } from './conversational-focus-evaluator.service';
@@ -114,11 +115,16 @@ describe('one-CU evaluation with PRIOR context only', () => {
     expect(result.references[0]).toMatchObject({ anchor: { text: 'هو', occurrence: 1 }, resolvedHandleId: H_AHMED_TEAM, span: { start: 0, end: 2 } });
   });
 
-  it('4. an AMBIGUOUS Ahmed/Khaled pronoun yields no identity-specific continuity', async () => {
+  it('4. an AMBIGUOUS Ahmed/Khaled pronoun decides no identity; whether the conversation continues a focus is the model\'s judgement', async () => {
     const ctx = { ...AHMED_FOCUSED, currentFocusCandidateId: F_AHMED };
     const text = cu('cu-d', 'هو بقاله أسبوع بيتجنبني.');
-    const forced = FakeFocusResolutionProvider.returning(proposal({ references: [ambiguous('هو', [H_AHMED_TEAM, H_KHALED])], attention: attend(F_AHMED) }));
-    expect(await rejection(service(forced).evaluateOne(input(text, ctx)))).toBe('UNGROUNDED_FOCUS_CONTINUITY');
+    // RE-ANCHORED (INTEL-RECOVERY-01, THR-11 as a mechanical rule withdrawn): stored as proposed - identity undecided,
+    // continuity of the current subject accepted.
+    const judged = FakeFocusResolutionProvider.returning(proposal({ references: [ambiguous('هو', [H_AHMED_TEAM, H_KHALED])], attention: attend(F_AHMED) }));
+    const continued = await service(judged).evaluateOne(input(text, ctx));
+    expect(continued.references[0]).toMatchObject({ state: 'AMBIGUOUS', resolvedHandleId: null });
+    expect(continued.attention.existingFocusCandidateId).toBe(F_AHMED);
+    expect(continued.diagnostics).toEqual({ outcome: 'INTERPRETED', repairs: [], uncertainCause: null, proposals: 1 });
     const truthful = FakeFocusResolutionProvider.returning(proposal({ references: [ambiguous('هو', [H_AHMED_TEAM, H_KHALED])], attention: { ...BASE.attention, reason: 'UNRESOLVED_ATTENTION' } }));
     const result = await service(truthful).evaluateOne(input(text, ctx));
     expect(result.references[0]).toMatchObject({ state: 'AMBIGUOUS', resolvedHandleId: null, candidateHandleIds: [H_AHMED_TEAM, H_KHALED] });
@@ -237,10 +243,51 @@ describe('one-CU evaluation with PRIOR context only', () => {
     }
   });
 
-  it('24. malformed structured output fails closed as INVALID_PROVIDER_PAYLOAD', async () => {
-    expect(await rejection(service(FakeFocusResolutionProvider.failing('INVALID_STRUCTURED_OUTPUT')).evaluateOne(input(cu('cu-o', 'أحمد زعلان.'))))).toBe('INVALID_PROVIDER_PAYLOAD');
+  it('24. RE-ANCHORED: an unusable answer is asked for once more, then the unit is kept as UNCERTAIN - never refused, never retried again', async () => {
+    const UNCERTAIN = {
+      functions: ['FUNCTION_UNRESOLVED'], sequencePosition: 'UNMARKED', targetCuId: null, references: [], claimAttributions: [],
+      attention: { kind: 'NO_INDEPENDENT_FOCUS', existingFocusCandidateId: null, grounding: null, reason: 'UNRESOLVED_ATTENTION' },
+    };
+    // Two unusable answers: exactly two requests, the second flagged as the re-ask, then uncertainty with its cause.
+    const broken = FakeFocusResolutionProvider.failing('INVALID_STRUCTURED_OUTPUT');
+    const uncertain = await service(broken).evaluateOne(input(cu('cu-o', 'أحمد زعلان.')));
+    expect(uncertain).toMatchObject(UNCERTAIN);
+    expect(uncertain.diagnostics).toEqual({ outcome: 'UNCERTAIN', repairs: [], uncertainCause: 'INVALID_PROVIDER_PAYLOAD', proposals: 2 });
+    expect(broken.requests).toHaveLength(2);
+    expect(broken.requests[0].reask).toBeUndefined();
+    expect(broken.requests[1].reask).toBe(true);
+    // A non-proposal envelope is the same structural failure.
+    const notAProposal = FakeFocusResolutionProvider.returning({ functions: ['ASK'] } as never);
+    expect((await service(notAProposal).evaluateOne(input(cu('cu-o', 'أحمد زعلان.')))).diagnostics?.uncertainCause).toBe('INVALID_PROVIDER_PAYLOAD');
+    // The re-ask succeeds: its interpretation is used.
+    const recovered = new FakeFocusResolutionProvider([
+      { kind: 'FAILURE', code: 'INVALID_STRUCTURED_OUTPUT' },
+      { kind: 'PROPOSAL', proposal: proposal({ functions: ['INFORM_REPORT'] }) },
+    ]);
+    const second = await service(recovered).evaluateOne(input(cu('cu-o', 'أحمد زعلان.')));
+    expect(second.functions).toEqual(['INFORM_REPORT']);
+    expect(second.diagnostics).toEqual({ outcome: 'INTERPRETED', repairs: [], uncertainCause: null, proposals: 2 });
+    // One unknown function is a repair of that element, not a lost unit.
     const widened = FakeFocusResolutionProvider.returning(proposal({ functions: ['INFORM_REPORT', 'PRAISE' as never] }));
-    expect(await rejection(service(widened).evaluateOne(input(cu('cu-o', 'أحمد زعلان.'))))).toBe('INVALID_PROVIDER_PAYLOAD');
+    const repaired = await service(widened).evaluateOne(input(cu('cu-o', 'أحمد زعلان.')));
+    expect(repaired.functions).toEqual(['INFORM_REPORT']);
+    expect(repaired.diagnostics?.repairs).toEqual(['FUNCTION_DROPPED']);
+    expect(widened.requests).toHaveLength(1);
+  });
+
+  it('PROVIDER_FREE records every unit as uncertain without any provider request', async () => {
+    const provider = FakeFocusResolutionProvider.returning(BASE);
+    const evaluation = await service(provider).evaluateSequence('session-1', [cu('cu-q1', 'أحمد زعلان.', 'turn-6', 1), cu('cu-q2', 'ومش عايز يتكلم.', 'turn-6', 2)], HISTORY, 'PROVIDER_FREE');
+    expect(provider.requests).toHaveLength(0);
+    expect(evaluation.results.map((r) => r.diagnostics)).toEqual([
+      { outcome: 'UNCERTAIN', repairs: [], uncertainCause: 'PROVIDER_FREE', proposals: 0 },
+      { outcome: 'UNCERTAIN', repairs: [], uncertainCause: 'PROVIDER_FREE', proposals: 0 },
+    ]);
+    // Nothing is invented: no reference, no focus; the context only gains the two units themselves.
+    expect(evaluation.preparedReferenceHandles).toEqual([]);
+    expect(evaluation.preparedFocusCandidates).toEqual([]);
+    expect(evaluation.preparedContext.priorCus.map((c) => c.cuId).slice(-2)).toEqual(['cu-q1', 'cu-q2']);
+    expect(evaluation.preparedContext.currentFocusCandidateId).toBe(HISTORY.currentFocusCandidateId);
   });
 
   it('25. the one-CU input cannot contain the current CU or any later CU of its turn, and the provider is never called', async () => {
@@ -271,7 +318,9 @@ describe('one-CU evaluation with PRIOR context only', () => {
       promptVersion: FOCUS_RESOLUTION_PROMPT_VERSION,
       schemaVersion: FOCUS_RESOLUTION_SCHEMA_VERSION,
     });
-    expect(Object.keys(result).sort()).toEqual(['attention', 'claimAttributions', 'cuId', 'functions', 'provenance', 'references', 'sequencePosition', 'sessionId', 'sourceRole', 'sourceTurnId', 'targetCuId']);
+    expect(Object.keys(result).sort()).toEqual(['attention', 'claimAttributions', 'cuId', 'diagnostics', 'functions', 'provenance', 'references', 'sequencePosition', 'sessionId', 'sourceRole', 'sourceTurnId', 'targetCuId']);
+    // INTEL-RECOVERY-01 diagnostics are content-free codes and counts.
+    expect(result.diagnostics).toEqual({ outcome: 'INTERPRETED', repairs: [], uncertainCause: null, proposals: 1 });
     expect(JSON.stringify(result)).not.toMatch(/sessionPosition|session_position|createdAt|timestamp|\d{4}-\d{2}-\d{2}T/u);
     // The provider request carries the schema version and the one CU, nothing else.
     expect(Object.keys(provider.requests[0]).sort()).toEqual(['currentCu', 'currentFocusCandidateId', 'focusCandidates', 'priorCus', 'referenceHandles', 'schemaVersion']);
@@ -397,8 +446,12 @@ describe('sequential evaluation with a PREPARED transient context (§16/§17)', 
       proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM)], attention: startNew('أحمد') }),
       proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM)], attention: startNew('أحمد') }),
     ]);
-    expect(await rejection(service(startAgain).evaluateSequence('session-1', [first, second], HISTORY))).toBe('EXISTING_FOCUS_CONTINUITY_REQUIRED');
+    // RE-ANCHORED: the second START on the represented handle is converted into attending the prepared focus.
+    const again = await service(startAgain).evaluateSequence('session-1', [first, second], HISTORY);
     expect(startAgain.requests).toHaveLength(2);
+    expect(again.preparedFocusCandidates).toHaveLength(1);
+    expect(again.results[1].attention).toMatchObject({ kind: 'ATTEND_EXISTING_FOCUS', existingFocusCandidateId: `${PREPARED_ID_PREFIX}focus:cu-f1` });
+    expect(again.results[1].diagnostics?.repairs).toEqual(['START_CONVERTED_TO_ATTEND']);
     // The prepared focus from CU-1 was in CU-2's allowlist, so attending it is the legal continuation.
     const attendIt = FakeFocusResolutionProvider.scripted([
       proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM)], attention: startNew('أحمد') }),
@@ -411,7 +464,9 @@ describe('sequential evaluation with a PREPARED transient context (§16/§17)', 
     expect(evaluation.preparedContext.currentFocusCandidateId).toBe(`${PREPARED_ID_PREFIX}focus:cu-f1`);
     // With an Ahmed focus already in HISTORY, even the FIRST CU may not mint one.
     const alreadyRepresented = FakeFocusResolutionProvider.returning(proposal({ references: [resolvedTo('أحمد', H_AHMED_TEAM)], attention: startNew('أحمد') }));
-    expect(await rejection(service(alreadyRepresented).evaluateSequence('session-1', [first], AHMED_FOCUSED))).toBe('EXISTING_FOCUS_CONTINUITY_REQUIRED');
+    const represented = await service(alreadyRepresented).evaluateSequence('session-1', [first], AHMED_FOCUSED);
+    expect(represented.preparedFocusCandidates).toEqual([]);
+    expect(represented.results[0].attention.existingFocusCandidateId).toBe(F_AHMED);
   });
 
   it('FIX-T03B1A-03: omitted subject and recoverable ellipsis resolve through the exact surface, never through synthesized words', async () => {
@@ -450,21 +505,26 @@ describe('sequential evaluation with a PREPARED transient context (§16/§17)', 
       priorCus: [...ctx.priorCus, { cuId: 'cu-h8', sourceTurnId: 'turn-8c', sourceRole: 'USER', committedText: 'أحمد وخالد الاتنين كانوا في الاجتماع.', ordinalWithinTurn: 1, functions: null, sequencePosition: null, targetCuId: null }],
     };
     const forced = FakeFocusResolutionProvider.returning(proposal({ references: [ambiguous('بيتجنبني', [H_AHMED_TEAM, H_KHALED])], attention: attend(F_AHMED) }));
-    expect(await rejection(service(forced).evaluateOne(input(dropped, crowded)))).toBe('UNGROUNDED_FOCUS_CONTINUITY');
+    // RE-ANCHORED: identity stays AMBIGUOUS; the judged continuation is stored as proposed.
+    expect((await service(forced).evaluateOne(input(dropped, crowded))).references[0].state).toBe('AMBIGUOUS');
     const truthful = FakeFocusResolutionProvider.returning(proposal({ references: [ambiguous('بيتجنبني', [H_AHMED_TEAM, H_KHALED])], attention: { ...BASE.attention, reason: 'UNRESOLVED_ATTENTION' } }));
     const three = await service(truthful).evaluateOne(input(dropped, crowded));
     expect(three.references[0]).toMatchObject({ state: 'AMBIGUOUS', resolvedHandleId: null, candidateHandleIds: [H_AHMED_TEAM, H_KHALED] });
     expect(three.attention.kind).toBe('NO_INDEPENDENT_FOCUS');
     // A provider that "restores" the dropped subject has nothing to anchor to.
     const restored = FakeFocusResolutionProvider.returning(proposal({ references: [resolvedTo('هو', H_AHMED_TEAM)] }));
-    expect(await rejection(service(restored).evaluateOne(input(dropped, ctx)))).toBe('NON_EXTRACTIVE_REFERENCE');
+    const unanchored = await service(restored).evaluateOne(input(dropped, ctx));
+    expect(unanchored.references).toEqual([]);
+    expect(unanchored.diagnostics?.repairs).toEqual(['REFERENCE_DROPPED']);
   });
 
   it('a prepared id is never selectable before the CU that grounds it', async () => {
     const provider = FakeFocusResolutionProvider.scripted([
       proposal({ references: [resolvedTo('أحمد', `${PREPARED_ID_PREFIX}reference:cu-r1:0`)] }),
     ]);
-    expect(await rejection(service(provider).evaluateSequence('session-1', [cu('cu-r1', 'أحمد زعلان.', 'turn-5', 1)], HISTORY))).toBe('UNKNOWN_REFERENCE_HANDLE');
+    const evaluation = await service(provider).evaluateSequence('session-1', [cu('cu-r1', 'أحمد زعلان.', 'turn-5', 1)], HISTORY);
+    expect(evaluation.results[0].references[0]).toMatchObject({ state: 'UNRESOLVED', resolvedHandleId: null });
+    expect(evaluation.results[0].diagnostics?.repairs).toContain('REFERENCE_HANDLE_UNKNOWN');
   });
 
   it('NO_INDEPENDENT_FOCUS leaves the transient focus state untouched', async () => {
@@ -501,5 +561,50 @@ describe('sequential evaluation with a PREPARED transient context (§16/§17)', 
     // orderFinalizedExchange refuses a role mismatch.
     expect(() => orderFinalizedExchange([A1], [U1])).toThrow(FocusEvaluationRejectedError);
     expect(orderFinalizedExchange([U2, U1], [A1]).map((c) => c.cuId)).toEqual(['cu-u1', 'cu-u2', 'cu-a1']);
+  });
+});
+
+describe('INTEL-RECOVERY-01 final decisions (D1): the running understanding of how known topics relate', () => {
+  const rel = (focusCandidateId: string, relatedFocusCandidateId: string, relation: 'PART_OF' | 'CONTAINS' | 'RELATED' | 'NOT_RELATED') =>
+    ({ focusCandidateId, relatedFocusCandidateId, relation });
+
+  it('a statement replaces what was understood about its pair, from either side; NOT_RELATED leaves the pair with none', () => {
+    expect(foldTopicRelations([], [])).toEqual([]);
+    expect(foldTopicRelations([], [rel('a', 'b', 'RELATED')])).toEqual([rel('a', 'b', 'RELATED')]);
+    expect(foldTopicRelations([rel('a', 'b', 'RELATED'), rel('a', 'c', 'RELATED')], [rel('b', 'a', 'CONTAINS')]))
+      .toEqual([rel('a', 'c', 'RELATED'), rel('b', 'a', 'CONTAINS')]);
+    expect(foldTopicRelations([rel('a', 'b', 'PART_OF')], [rel('a', 'b', 'NOT_RELATED')])).toEqual([]);
+  });
+
+  it('the known relations reach the judgement; what a unit states is known to every later unit and never to an earlier one', async () => {
+    const known = { ...AHMED_FOCUSED, topicRelations: [rel(F_AHMED, F_MANAGER, 'RELATED')] };
+    const provider = FakeFocusResolutionProvider.scripted([
+      proposal({ topicRelations: [rel(F_AHMED, F_MANAGER, 'PART_OF')] }),
+      BASE,
+    ]);
+    const evaluation = await service(provider).evaluateSequence('session-1', [
+      cu('cu-1', 'أحمد ده أصلاً من فريق المدير.', 'turn-3', 1),
+      cu('cu-2', 'تمام.', 'turn-3', 2),
+    ], known);
+    expect(provider.requests.map((request) => request.topicRelations)).toEqual([
+      [rel(F_AHMED, F_MANAGER, 'RELATED')],
+      [rel(F_AHMED, F_MANAGER, 'PART_OF')],
+    ]);
+    expect(evaluation.results.map((result) => result.topicRelations ?? null)).toEqual([[rel(F_AHMED, F_MANAGER, 'PART_OF')], null]);
+  });
+
+  it('the input boundary refuses a known relation that names no supplied focus, a self-pair or a withdrawal', async () => {
+    for (const topicRelations of [[rel(F_AHMED, 'f-unknown', 'RELATED')], [rel(F_AHMED, F_AHMED, 'RELATED')], [rel(F_AHMED, F_MANAGER, 'NOT_RELATED')]]) {
+      const provider = FakeFocusResolutionProvider.returning(BASE);
+      expect(await rejection(service(provider).evaluateOne(input(cu('cu-1', 'تمام.'), { ...AHMED_FOCUSED, topicRelations })))).toBe('INVALID_EVALUATION_INPUT');
+      expect(provider.requests).toHaveLength(0);
+    }
+  });
+
+  it('PROVIDER_FREE: no provider, and nothing is said about how topics relate', async () => {
+    const provider = FakeFocusResolutionProvider.returning(BASE);
+    const result = await service(provider).evaluateOne(input(cu('cu-1', 'تمام.'), { ...AHMED_FOCUSED, topicRelations: [rel(F_AHMED, F_MANAGER, 'RELATED')] }), 'PROVIDER_FREE');
+    expect(provider.requests).toHaveLength(0);
+    expect(result.topicRelations).toBeUndefined();
   });
 });

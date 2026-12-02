@@ -5,7 +5,6 @@ import { BackgroundIntelligenceEnrichmentService } from './background-intelligen
 import type { BackgroundIntelligenceDataApiService } from './background-intelligence-data-api.service';
 import { MemoryWriteEvaluatorService } from '../memory/memory-write-evaluator.service';
 import { HimReasoningConsumptionService } from '../human-model/him-reasoning-consumption.service';
-import { HypothesisGenerationTriggerClassificationService } from '../hypothesis/hypothesis-generation-trigger-classification.service';
 import { HIM_BRAIN_CONTEXT_REGISTRY, type HimBrainContextSourceRow } from '../human-model/him-brain-context.types';
 import type { RuntimeEventEnvelope } from '../runtime-events/runtime-event.types';
 
@@ -98,7 +97,7 @@ const setup = (rows: unknown) => {
   return {
     data,
     service: new BackgroundIntelligenceEnrichmentService(
-      data, new MemoryWriteEvaluatorService(), new HypothesisGenerationTriggerClassificationService(), new HimReasoningConsumptionService(),
+      data, new MemoryWriteEvaluatorService(), new HimReasoningConsumptionService(),
     ),
   };
 };
@@ -204,7 +203,7 @@ describe('BackgroundIntelligenceEnrichmentService.readHimBrainContextMaterializa
   it('propagates a source transport failure instead of degrading to a false NO_HIM_BRAIN_CONTEXT', async () => {
     const data = { readHimBrainContextSource: jest.fn().mockRejectedValue(new Error('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE')) } as unknown as jest.Mocked<BackgroundIntelligenceDataApiService>;
     const service = new BackgroundIntelligenceEnrichmentService(
-      data, new MemoryWriteEvaluatorService(), new HypothesisGenerationTriggerClassificationService(), new HimReasoningConsumptionService(),
+      data, new MemoryWriteEvaluatorService(), new HimReasoningConsumptionService(),
     );
     await expect(service.readHimBrainContextMaterialization(await issuedContext(), ids.execution))
       .rejects.toThrow('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE');

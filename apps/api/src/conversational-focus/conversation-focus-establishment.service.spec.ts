@@ -384,7 +384,8 @@ describe('fresh exchange orchestration (cases 7-17, 27, 28, 35)', () => {
       sessionId: SESSION, userId: USER, userSourceTurnId: USER_TURN, userBatchId: USER_BATCH, assistantSourceTurnId: ASSISTANT_TURN, assistantBatchId: ASSISTANT_BATCH,
       evaluatorVersion: 'cu-anchor-mapper-v1', segmentationProvider: 'DEEPSEEK', segmentationModel: 'deepseek-flash',
       focusEvaluatorVersion: 'conversational-focus-evaluator-v1', focusPolicyVersion: 'stage-1.2-1.3-reference-attention-v1',
-      focusProvider: 'DEEPSEEK', focusModel: 'deepseek-flash', focusPromptVersion: 'focus-resolution-anchored-deepseek-v1', focusSchemaVersion: 1,
+      // RE-ANCHORED (INTEL-RECOVERY-01 C3): the focus prompt may now reconsider an earlier unresolved unit from the current one.
+      focusProvider: 'DEEPSEEK', focusModel: 'deepseek-flash', focusPromptVersion: 'focus-resolution-anchored-v4', focusSchemaVersion: 1,
     });
   });
 
@@ -499,17 +500,18 @@ describe('provider failure, context validation and lazy binding (cases 23-26, 29
     expect(h.commitFinalizedExchangeWithFocus).not.toHaveBeenCalled();
   });
 
-  it('24. a focus provider outage or rejected proposal fails closed with zero commits', async () => {
-    for (const failing of [
-      new RecordingFocusProvider(() => new FocusResolutionProviderError('TIMEOUT')),
-      new RecordingFocusProvider(() => ({ ...NO_FOCUS, functions: ['GREET' as never] })),
-    ]) {
-      const { service, h } = build(harness(), new RoleScriptedSegmentation(SEGMENTS), failing);
-      const error = await rejection(service.establish(USER, exchange));
-      expect(error).toBeInstanceOf(ConversationFocusEstablishmentUnavailableError);
-      expect((error as ConversationFocusEstablishmentUnavailableError).reason).toBe('PROVIDER_UNAVAILABLE');
-      expect(h.commitFinalizedExchangeWithFocus).not.toHaveBeenCalled();
-    }
+  it('24. a focus provider outage fails closed with zero commits; an out-of-vocabulary proposal is repaired, not refused (INTEL-RECOVERY-01)', async () => {
+    const outage = new RecordingFocusProvider(() => new FocusResolutionProviderError('TIMEOUT'));
+    const failed = build(harness(), new RoleScriptedSegmentation(SEGMENTS), outage);
+    const error = await rejection(failed.service.establish(USER, exchange));
+    expect(error).toBeInstanceOf(ConversationFocusEstablishmentUnavailableError);
+    expect((error as ConversationFocusEstablishmentUnavailableError).reason).toBe('PROVIDER_UNAVAILABLE');
+    expect(failed.h.commitFinalizedExchangeWithFocus).not.toHaveBeenCalled();
+    // RE-ANCHORED: one unknown function used to discard the whole exchange; it is now dropped and the exchange commits.
+    const widened = new RecordingFocusProvider(() => ({ ...NO_FOCUS, functions: ['GREET' as never] }));
+    const repaired = build(harness(), new RoleScriptedSegmentation(SEGMENTS), widened);
+    await repaired.service.establish(USER, exchange);
+    expect(repaired.h.commitFinalizedExchangeWithFocus).toHaveBeenCalledTimes(1);
   });
 
   it('25/26. a malformed or unclosed context snapshot fails closed before any focus proposal', async () => {

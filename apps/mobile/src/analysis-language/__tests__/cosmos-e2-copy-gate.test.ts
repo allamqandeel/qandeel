@@ -1,7 +1,7 @@
 // COSMOS E-2 Product Copy Gate, Slices A and C — CLOSED by the Product Owner's COPY GATE DECISION of 2026-11-21
 // ("Complete Wording Approval Before Consolidated CI"). Every row is held here byte-exact, Arabic authoritative. Slice B
 // (the conversation catalog) is held by conversation/__tests__/conversation-catalog.test.ts.
-import { PERSONAL_CURRENT_WORLD_COPY_GATE, PERSONAL_TOPIC_NAME_COPY_GATE, analysisCopy } from '../analysis-copy';
+import { INTEL_TOPIC_NAME_COPY_GATE, PERSONAL_CURRENT_WORLD_COPY_GATE, PERSONAL_TOPIC_NAME_COPY_GATE, analysisCopy } from '../analysis-copy';
 
 const SLICE_A = {
   topicNameFromWords: ['من كلامك', 'From your words'],
@@ -34,6 +34,16 @@ describe('COSMOS E-2 Product Copy Gate — Slices A and C, CLOSED 2026-11-21', (
       const copy = analysisCopy(language);
       for (const [key, pair] of Object.entries(rows)) expect(copy[key as keyof typeof rows]).toBe(pair[index]);
     }
+  });
+
+  // INTEL-RECOVERY-01 (C1): one row, APPROVED by the Product Owner (D3, 2026-12-02); its own gate, never joined to Slice A.
+  it('INTEL-RECOVERY-01 C1: the QANDEEL-name hint is CLOSED and APPROVED, byte-exact, outside the closed Slice A gate', () => {
+    expect(INTEL_TOPIC_NAME_COPY_GATE.status).toMatch(/— CLOSED — 1 row APPROVED by the Product Owner, 2026-12-02 \(D3\)/u);
+    expect(INTEL_TOPIC_NAME_COPY_GATE.approved).toEqual(['topicNameByQandeel']);
+    expect(INTEL_TOPIC_NAME_COPY_GATE.proposed).toEqual([]);
+    expect(PERSONAL_TOPIC_NAME_COPY_GATE.approved).not.toContain('topicNameByQandeel');
+    expect(analysisCopy('ar').topicNameByQandeel).toBe('اسم اقترحه قنديل');
+    expect(analysisCopy('en').topicNameByQandeel).toBe('Suggested by QANDEEL');
   });
 
   it('Open the original conversation names the conversation, never an exact message position', () => {

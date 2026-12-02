@@ -19,7 +19,7 @@ import { interpretMemoryControl } from '../memory/memory-control.interpreter';
 import { interpretInteractionPreferenceCommand } from '../interaction-preferences/interaction-preference-command.interpreter';
 import type { EvidenceItem } from '../memory/evidence.types';
 import type { SafetyDisposition } from '../conversation/safety-response-gate.types';
-import { HypothesisGenerationTriggerClassificationService } from '../hypothesis/hypothesis-generation-trigger-classification.service';
+import { hypothesisInputBounded } from '../hypothesis/hypothesis-generation-eligibility.service';
 import type { HypothesisGenerationEligibilityAssessment } from '../hypothesis/hypothesis-generation-eligibility.types';
 import { MAX_ACTIVE_HYPOTHESES, type HypothesisRecord } from '../hypothesis/hypothesis.types';
 import { MAX_GENERATED_HYPOTHESIS_CANDIDATES, type HypothesisCandidateGenerator, type HypothesisGenerationInput, type HypothesisGenerationRequest } from '../hypothesis/hypothesis-generation.types';
@@ -37,7 +37,7 @@ import { type BackgroundCanonicalSourceTurn, type BackgroundIntelligenceDataApiS
 
 @Injectable()
 export class BackgroundIntelligenceEnrichmentService {
- constructor(@Inject(BACKGROUND_INTELLIGENCE_DATA_API)private readonly data:BackgroundIntelligenceDataApiService,private readonly evaluator:MemoryWriteEvaluatorService,private readonly classifier:HypothesisGenerationTriggerClassificationService,private readonly himReasoning:HimReasoningConsumptionService){}
+ constructor(@Inject(BACKGROUND_INTELLIGENCE_DATA_API)private readonly data:BackgroundIntelligenceDataApiService,private readonly evaluator:MemoryWriteEvaluatorService,private readonly himReasoning:HimReasoningConsumptionService){}
  // S8B-02 P-1: the MACHINE_ASR band confidences, read once from controlled configuration; an invalid value refuses to start.
  private readonly machineAsrConfidence=loadMachineAsrMemoryConfidence();
 
@@ -144,6 +144,8 @@ export class BackgroundIntelligenceEnrichmentService {
  async listKnownMemories(context:BackgroundIntelligenceExecutionContext,limit:number){this.assert(context);return this.data.listKnownMemories(context,limit);}
  // S8B-03 (E6 / E7 / E12): the source turn's voice band (content-free), for Open Understanding and generation eligibility.
  async readTurnVoiceProvenance(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnVoiceProvenance(context);}
+ /** INTEL-RECOVERY-01 (P9): the structural fact that the turn issued or answered a Memory command (content-free). */
+ async readTurnIsMemoryCommand(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnIsMemoryCommand(context);}
  async listRecentTurns(context:BackgroundIntelligenceExecutionContext,limit:number){this.assert(context);return this.data.listRecentTurns(context,limit);}
  async listCaptureScreenMemories(context:BackgroundIntelligenceExecutionContext,now=new Date()):Promise<MemoryRecord[]>{this.assert(context);return this.data.listActiveMemories(context,MEMORY_WRITE_DUPLICATE_LOOKUP_LIMIT,now);}
 
@@ -172,7 +174,7 @@ export class BackgroundIntelligenceEnrichmentService {
   // W3-MEGA-M: an explicit Memory command is never a generation trigger - "forget that I …" must not seed a new
   // Hypothesis about the very fact the reader just withdrew.
   this.assert(context);if(safetyDisposition!=='ALLOW')return{eligibility:{status:'NOT_ELIGIBLE',reason:'SAFETY_INELIGIBLE'}};if(interpretMemoryControl(text))return{eligibility:{status:'NOT_ELIGIBLE',reason:'NO_TRIGGER'}};
-  try{const evidence=await this.listEligibleEvidence(context);if(!boundedEvidence(evidence))return{eligibility:{status:'NOT_ELIGIBLE',reason:'EVALUATION_FAILED'}};const classification=this.classifier.classify({text,safetyDisposition});if(classification.classification==='NO_TRIGGER')return{eligibility:{status:'NOT_ELIGIBLE',reason:'NO_TRIGGER'}};if(classification.classification==='AMBIGUOUS')return{eligibility:{status:'NOT_ELIGIBLE',reason:'AMBIGUOUS_TRIGGER'}};if(evidence.length===0)return{eligibility:{status:'NOT_ELIGIBLE',reason:'NO_ELIGIBLE_EVIDENCE'}};return{eligibility:{status:'ELIGIBLE',reason:'TRIGGER_AND_EVIDENCE_AVAILABLE'},triggerClassification:classification,eligibleEvidence:evidence};}catch{return{eligibility:{status:'NOT_ELIGIBLE',reason:'EVALUATION_FAILED'}};}
+  try{const evidence=await this.listEligibleEvidence(context);if(!boundedEvidence(evidence))return{eligibility:{status:'NOT_ELIGIBLE',reason:'EVALUATION_FAILED'}};/* INTEL-RECOVERY-01 (P9): structural bounds only; the Intent model judges reflective intent. */const bounded=hypothesisInputBounded(text);if(bounded!==null)return{eligibility:{status:'NOT_ELIGIBLE',reason:bounded}};if(evidence.length===0)return{eligibility:{status:'NOT_ELIGIBLE',reason:'NO_ELIGIBLE_EVIDENCE'}};return{eligibility:{status:'ELIGIBLE',reason:'TRIGGER_AND_EVIDENCE_AVAILABLE'},triggerClassification:{classification:'TRIGGER',reason:'MODEL_JUDGED'},eligibleEvidence:evidence};}catch{return{eligibility:{status:'NOT_ELIGIBLE',reason:'EVALUATION_FAILED'}};}
  }
 
  // Finding 08 provider stage. It preserves the exact pre-0033 generation

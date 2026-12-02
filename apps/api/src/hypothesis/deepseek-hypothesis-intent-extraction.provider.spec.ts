@@ -51,13 +51,23 @@ describe('DeepSeekHypothesisIntentExtractionProvider', () => {
     expect(systemOf(body)).toContain(DEEPSEEK_JSON_OUTPUT_INSTRUCTION);
     expect(schemaOf(body)).toMatchObject({
       type: 'object', additionalProperties: false,
-      required: ['problemText', 'domain', 'selectedEvidenceIds'],
+      // RE-ANCHORED (INTEL-RECOVERY-01, P9): the model first answers reflectiveIntent; the intent fields follow only when true.
+      required: ['reflectiveIntent'],
       properties: {
+        reflectiveIntent: { type: 'boolean' },
         domain: { enum: HYPOTHESIS_DOMAINS },
         selectedEvidenceIds: { minItems: 1, maxItems: 8, items: { enum: [evidenceId] } },
       },
     });
     expect(options).toMatchObject({ timeout: 5_000, maxRetries: 0, signal: expect.any(AbortSignal) });
+  });
+
+  it('INTEL-RECOVERY-01 (P9): an ordinary message is answered reflectiveIntent false - a normal outcome, never an error', async () => {
+    const create = jest.fn().mockResolvedValue(stop(JSON.stringify({ reflectiveIntent: false })));
+    await expect(new DeepSeekHypothesisIntentExtractionProvider(config, clientOf(create)).extract(request())).resolves.toEqual({ reflectiveIntent: false });
+    expect(systemOf(create.mock.calls[0][0])).toContain('Egyptian Arabic');
+    const explicit = jest.fn().mockResolvedValue(stop(JSON.stringify({ reflectiveIntent: true, ...JSON.parse(valid) })));
+    await expect(new DeepSeekHypothesisIntentExtractionProvider(config, clientOf(explicit)).extract(request())).resolves.toEqual(JSON.parse(valid));
   });
 
   it('keeps provenance and scope server-owned and absent from provider schema/output', async () => {

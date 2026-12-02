@@ -99,6 +99,13 @@ import type { IntegrationSessionRuntime } from '../runtime/integration-runtime';
 import type { ProductLocale } from '../locale/product-locale';
 import { TIMELINE_TRACK_DEPTH, trackFromDisclosure } from '../timeline/disclosed-track-source';
 
+/** Whose name a topic carries (COSMOS E-2 D-4; INTEL-RECOVERY-01 C1 adds QANDEEL's own). Never shown for NONE. */
+function topicNameHint(source: string, copy: { readonly topicNameYours: string; readonly topicNameByQandeel: string; readonly topicNameFromWords: string }): string {
+  if (source === 'USER_ALIAS') return copy.topicNameYours;
+  if (source === 'QANDEEL_NAME') return copy.topicNameByQandeel;
+  return copy.topicNameFromWords;
+}
+
 export interface LivingAnalysisMapProps {
   readonly runtime: IntegrationSessionRuntime;
   readonly locale: ProductLocale;
@@ -606,7 +613,7 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
     : null;
   const name = thread === null ? null
     : thread.name.text === null ? { text: copy.topicUnnamed, hint: null, quiet: true }
-      : { text: thread.name.text, hint: thread.name.source === 'USER_ALIAS' ? copy.topicNameYours : copy.topicNameFromWords };
+      : { text: thread.name.text, hint: topicNameHint(thread.name.source, copy) };
   const refresh = useCallback(() => {
     if (context === null) return;
     const sessionId = context.disclosure.sessionId;
@@ -712,7 +719,7 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
     : state.status === 'READY' && state.threads.length === 0 ? copy.currentWorldEmpty : copy.currentWorldNote;
   const name = thread === null ? null
     : thread.name.text === null ? { text: copy.topicUnnamed, hint: null, quiet: true }
-      : { text: thread.name.text, hint: thread.name.source === 'USER_ALIAS' ? copy.topicNameYours : copy.topicNameFromWords };
+      : { text: thread.name.text, hint: topicNameHint(thread.name.source, copy) };
   const openSource = thread === null ? null : () => {
     if (thread.origin.sessionId === currentSessionId) { onCommitHere(thread.origin.sp); return; }
     if (onOpenSource !== undefined) void onOpenSource(thread.origin.sessionId, thread.origin.sp);

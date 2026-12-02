@@ -80,6 +80,9 @@ describe('historical disclosure wire validation', () => {
     expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, threads: [{ ...world.threads[0], name: { text: null, source: 'USER_ALIAS' } }] } }))).toMatchObject({ ok: false, reason: 'INCOHERENT_FAMILY' });
     expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, threads: [{ ...world.threads[0], name: { text: 'x', source: 'NONE' } }] } }))).toMatchObject({ ok: false, reason: 'INCOHERENT_FAMILY' });
     expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, threads: [{ ...world.threads[0], name: { text: 'x', source: 'AI_TITLE' } }] } }))).toMatchObject({ ok: false, reason: 'INVALID_VOCABULARY' });
+    // INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name for a topic is accepted, and coherent like the others.
+    expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, threads: [{ ...world.threads[0], name: { text: 'فكرة فتح الكافيه', source: 'QANDEEL_NAME' } }] } }))).toMatchObject({ ok: true });
+    expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, threads: [{ ...world.threads[0], name: { text: null, source: 'QANDEEL_NAME' } }] } }))).toMatchObject({ ok: false, reason: 'INCOHERENT_FAMILY' });
     expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, threads: [{ ...world.threads[0], origin: { sessionId: SESSION, sp: 2 } }] } }))).toMatchObject({ ok: false, reason: 'INCOHERENT_FAMILY' });
     expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, threads: [{ ...world.threads[0], origin: { sessionId: SESSION } }] } }))).toMatchObject({ ok: false, reason: 'MALFORMED_SHAPE' });
     expect(decodeHistoricalDisclosure(disclosure({ revision: { liveHead: 3, worldVersion: 12, pendingExpiries: 1, sameSpEventSequence: 4 } }))).toMatchObject({ ok: false, reason: 'MALFORMED_SHAPE' });

@@ -123,6 +123,18 @@ export class BackgroundIntelligenceDataApiService {
     return turnVoiceProvenance(rows, 'BACKGROUND_TURN_VOICE_PROVENANCE_INTEGRITY');
   }
 
+  // INTEL-RECOVERY-01 (migration 0210, P9): whether the source turn issued or answered a Memory command - a boolean read
+  // of the committed command rows, never the words. Such a turn is the command's, not material for understanding.
+  async readTurnIsMemoryCommand(context: BackgroundIntelligenceExecutionContext): Promise<boolean> {
+    this.assertExecutionContext(context);
+    const answer = await this.request<unknown>('rpc/server_read_turn_is_memory_command_v1', {
+      method: 'POST',
+      body: JSON.stringify({ p_user_id: context.userId, p_turn_id: context.sourceTurnId }),
+    });
+    if (typeof answer !== 'boolean') throw new Error('BACKGROUND_MEMORY_COMMAND_READ_INTEGRITY');
+    return answer;
+  }
+
   // S8A-03 CP2 (migration 0171): the bounded backfill read. The source turn names the RUNNING execution, and the
   // database answers at most four of its owner's eligible Memories whose semantic keys are not indexed yet.
   async listUnindexedMemories(context: BackgroundIntelligenceExecutionContext, limit: number): Promise<Array<{ memoryId: string; type: MemoryType; content: string }>> {

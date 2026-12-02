@@ -32,6 +32,7 @@ import type {
   PriorCuContext,
 } from '../conversational-focus/conversational-focus.types';
 import type { CanonicalCuFocusSemanticPayload } from '../conversational-focus/durable-focus-payload.types';
+import type { KnownTopic } from './thread-understanding';
 
 /**
  * THR-07 - the ONLY frozen establishment paths. Promotion is always by an
@@ -110,6 +111,8 @@ export interface ThreadEstablishmentEvaluationInput {
   /** The canonical B1 semantic bundle of exactly this CU (`unit_id === currentCu.cuId`). */
   readonly currentFocusSemantics: CanonicalCuFocusSemanticPayload;
   readonly priorContext: ThreadEstablishmentPriorContext;
+  /** INTEL-RECOVERY-01 (C1 / C2): the person's other topics, shown to the judgement as opaque refs. */
+  readonly knownTopics?: readonly KnownTopic[];
 }
 
 /** Technical provenance carried forward for T-03B2b. No wall-clock value, no SP. */

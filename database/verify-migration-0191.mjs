@@ -46,6 +46,7 @@ import { extractStatement } from './voice-foundation-0183-substitutions.mjs';
 import { VOICE_CONSENT_V3 } from './qandeel-voice-0188-anchor.mjs';
 import { MIGRATION_0191, SUBSTITUTIONS, substitutedStatement, voiceInternals0191 } from './live-call-0191-substitutions.mjs';
 import { liveCallTextTurnApplied, substitutedBody as substitutedBody0192 } from './live-call-0192-substitutions.mjs';
+import { intelRecoveryApplied } from './intel-recovery-0210-substitutions.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -273,7 +274,9 @@ async function verifyCatalogue(report) {
     const defs = Object.fromEntries((await rows(`SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
         WHERE conrelid = 'voice_private.call_analysis_queue'::regclass AND contype = 'c'`)).map((r) => [r.conname, r.def]));
     for (const state of ['PENDING', 'CLAIMED', 'RETRY_WAIT', 'PARKED', 'COMPLETE', 'ABANDONED_INTEGRITY']) assert.match(defs.call_analysis_queue_state_check, new RegExp(`'${state}'`, 'u'));
-    assert.match(defs.call_analysis_queue_half_check, /'EXCHANGE'.*call_turn_index < 1/u);
+    // INTEL-RECOVERY-01 (0210) admits a trailing written exchange of the session's order (any index, its reply named).
+    assert.match(defs.call_analysis_queue_half_check, (await intelRecoveryApplied(rows))
+      ? /'EXCHANGE'::text THEN \(assistant_turn_id IS NOT NULL\)/u : /'EXCHANGE'.*call_turn_index < 1/u);
     assert.ok(defs.call_analysis_queue_shape_check, 'the claim / backoff / settlement shape');
     const [{ idx }] = await rows("SELECT indexdef AS idx FROM pg_indexes WHERE schemaname = 'voice_private' AND indexname = 'call_analysis_queue_open_idx'");
     assert.match(idx, /WHERE \(queue_state <> ALL/u);

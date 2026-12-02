@@ -35,9 +35,12 @@ function fakeStore(claims: CallAnalysisClaim[], unsettled: UnsettledCallExchange
   };
   return store;
 }
-const claimed = (half: 'EXCHANGE' | 'USER' | 'ASSISTANT', index: number, turnId: string, assistantTurnId: string | null = null): CallAnalysisClaim => ({
-  outcome: 'CLAIMED', callId: CALL, callTurnIndex: index, half, userId: USER, turnId, assistantTurnId, attemptCount: 1,
+const claimed = (half: 'EXCHANGE' | 'USER' | 'ASSISTANT', index: number, turnId: string, assistantTurnId: string | null = null, attemptCount = 1): CallAnalysisClaim => ({
+  outcome: 'CLAIMED', callId: CALL, callTurnIndex: index, half, userId: USER, turnId, assistantTurnId, attemptCount,
 });
+/** A provider-unavailable establishment whose cause carries the provider-neutral code (INTEL-RECOVERY-01). */
+const providerFailure = (code: 'UNAVAILABLE' | 'TIMEOUT' | 'PROVIDER_ERROR') =>
+  new ConversationSemanticUnavailableError('PROVIDER_UNAVAILABLE', { cause: Object.assign(new Error('segmentation unavailable'), { providerCode: code }) });
 function worker(store: CallAnalysisStore, overrides: Partial<CallAnalysisWorkerDeps> = {}) {
   const observations: CallAnalysisObservation[] = [];
   const release = jest.fn(async () => undefined);
@@ -57,7 +60,8 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
     const { w, semantic, permits, release } = worker(store);
     (w as unknown as { stopped: boolean }).stopped = false;
     await w.drain(SESSION);
-    expect(semantic.establishExchange).toHaveBeenCalledWith(USER, expect.objectContaining({ id: 'p1' }), expect.objectContaining({ id: 'ap1' }), { backgroundPermitHeld: true });
+    expect(semantic.establishExchange).toHaveBeenCalledWith(USER, expect.objectContaining({ id: 'p1' }), expect.objectContaining({ id: 'ap1' }),
+      { backgroundPermitHeld: true, mode: 'PROVIDER', analysisPath: 'CALL_EXCHANGE', attempt: 1 });
     expect(semantic.establishCallHalf.mock.calls.map((c) => [(c as unknown[])[1], ((c as unknown[])[2] as ConversationTurn).status])).toEqual([
       [{ callId: CALL, callTurnIndex: 1, half: 'USER' }, 'GENERATING'],
       [{ callId: CALL, callTurnIndex: 1, half: 'ASSISTANT' }, 'COMPLETED'],
@@ -78,10 +82,14 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
     expect(callAnalysisStart({ LIVE_CALL_ANALYSIS_START: 'at_commit' })).toBe('AFTER_FIRST_AUDIO');
   });
 
+  // RE-ANCHORED (INTEL-RECOVERY-01): a failure is settled with its provider-neutral class, not "PROVIDER_UNAVAILABLE"
+  // for every rejection; the queue's retry and integrity semantics are unchanged.
   it('never skips: a provider outage is a counted retry, an integrity failure is reported, an ordering refusal is released uncounted', async () => {
-    const store = fakeStore([claimed('USER', 1, 'u1'), claimed('USER', 1, 'u1'), claimed('USER', 1, 'u1'), claimed('USER', 1, 'u1')]);
+    const store = fakeStore([claimed('USER', 1, 'u1'), claimed('USER', 1, 'u1'), claimed('USER', 1, 'u1'), claimed('USER', 1, 'u1'), claimed('USER', 1, 'u1'), claimed('USER', 1, 'u1')]);
     const { w, semantic } = worker(store);
     semantic.establishCallHalf
+      .mockRejectedValueOnce(providerFailure('UNAVAILABLE'))
+      .mockRejectedValueOnce(providerFailure('TIMEOUT'))
       .mockRejectedValueOnce(new ConversationSemanticUnavailableError('PROVIDER_UNAVAILABLE'))
       .mockRejectedValueOnce(new ConversationSemanticIntegrityError('INVALID_CALL_HALF_RELATION'))
       .mockRejectedValueOnce(new CallHalfOrderError('OUT_OF_ORDER'))
@@ -89,11 +97,36 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
     (w as unknown as { stopped: boolean }).stopped = false;
     await w.drain(SESSION);
     expect(store.settled.map((s) => [s.outcome, s.failureCode])).toEqual([
-      ['PROVIDER_FAILURE', 'PROVIDER_UNAVAILABLE'],
+      ['PROVIDER_FAILURE', 'PROVIDER_UNREACHABLE'],
+      ['PROVIDER_FAILURE', 'PROVIDER_TIMEOUT'],
+      ['PROVIDER_FAILURE', 'PROVIDER_REJECTED'],
       ['INTEGRITY_FAILURE', 'INVALID_CALL_HALF_RELATION'],
       ['RELEASE', null],
-      ['PROVIDER_FAILURE', 'TRANSPORT_UNAVAILABLE'],
+      ['PROVIDER_FAILURE', 'TRANSPORT'],
     ]);
+  });
+
+  it('INTEL-RECOVERY-01: after the paid attempts, a paid or internal failure completes PROVIDER_FREE; an unreachable provider is waited for', async () => {
+    for (const [latest, expected] of [
+      ['PROVIDER_TIMEOUT', 'PROVIDER_FREE'], ['PROVIDER_REJECTED', 'PROVIDER_FREE'], ['INTERNAL', 'PROVIDER_FREE'], ['STALE', 'PROVIDER_FREE'],
+      ['PROVIDER_UNREACHABLE', 'PROVIDER'], ['TRANSPORT', 'PROVIDER'], [null, 'PROVIDER'],
+    ] as const) {
+      const store = Object.assign(fakeStore([claimed('USER', 1, 'u1', null, 4)]), { readFailureClass: jest.fn(async () => latest) });
+      const { w, semantic } = worker(store);
+      (w as unknown as { stopped: boolean }).stopped = false;
+      await w.drain(SESSION);
+      expect(store.readFailureClass).toHaveBeenCalledWith(USER, 'u1');
+      expect((semantic.establishCallHalf.mock.calls[0] as unknown[])[3]).toEqual({ mode: expected, attempt: 4 });
+    }
+  });
+
+  it('INTEL-RECOVERY-01: within the paid attempts the provider is always asked, and the class is not even read', async () => {
+    const store = Object.assign(fakeStore([claimed('USER', 1, 'u1', null, 3)]), { readFailureClass: jest.fn(async () => 'PROVIDER_REJECTED') });
+    const { w, semantic } = worker(store);
+    (w as unknown as { stopped: boolean }).stopped = false;
+    await w.drain(SESSION);
+    expect(store.readFailureClass).not.toHaveBeenCalled();
+    expect((semantic.establishCallHalf.mock.calls[0] as unknown[])[3]).toEqual({ mode: 'PROVIDER', attempt: 3 });
   });
 
   it('no permit within the bound: released uncounted, nothing read, nothing established', async () => {
@@ -231,5 +264,51 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
     const { w: w2 } = worker(plain);
     (w2 as unknown as { stopped: boolean }).stopped = false;
     await expect(w2.drain(SESSION)).resolves.toBeUndefined();
+  });
+});
+
+describe('INTEL-RECOVERY-01 completion round (C3): no park-and-wait after the last paid failure', () => {
+  const drain = async (attemptCount: number, failures: unknown[]) => {
+    const store = Object.assign(fakeStore([claimed('USER', 1, 'u1', null, attemptCount)]), { readFailureClass: jest.fn(async () => null) });
+    const { w, semantic } = worker(store);
+    for (const failure of failures) semantic.establishCallHalf.mockRejectedValueOnce(failure);
+    (w as unknown as { stopped: boolean }).stopped = false;
+    await w.drain(SESSION);
+    const modes = semantic.establishCallHalf.mock.calls.map((call) => ((call as unknown[])[3] as { mode: string }).mode);
+    return { store, modes };
+  };
+
+  it('the third paid attempt failing for a paid or internal reason completes provider-free in the SAME claim - the session is not held behind a park', async () => {
+    for (const failure of [providerFailure('TIMEOUT'), providerFailure('PROVIDER_ERROR'), new ConversationSemanticUnavailableError('SEMANTIC_INPUT_REJECTED'),
+      new ConversationSemanticUnavailableError('STALE_CONTEXT_RETRY_EXHAUSTED')]) {
+      const { store, modes } = await drain(3, [failure]);
+      expect(modes).toEqual(['PROVIDER', 'PROVIDER_FREE']);
+      expect(store.settled.map((s) => s.outcome)).toEqual(['RELEASE']);
+    }
+  });
+
+  it('an unreachable provider, a transport failure or an integrity failure on the third attempt is NOT completed provider-free', async () => {
+    for (const [failure, outcome] of [
+      [providerFailure('UNAVAILABLE'), 'PROVIDER_FAILURE'], [new Error('socket hang up'), 'PROVIDER_FAILURE'],
+      [new ConversationSemanticIntegrityError('INVALID_CALL_HALF_RELATION'), 'INTEGRITY_FAILURE'], [new CallHalfOrderError('OUT_OF_ORDER'), 'RELEASE'],
+    ] as const) {
+      const { store, modes } = await drain(3, [failure]);
+      expect(modes).toEqual(['PROVIDER']);
+      expect(store.settled.map((s) => s.outcome)).toEqual([outcome]);
+    }
+  });
+
+  it('before the last paid attempt a paid failure stays a counted retry: the provider is asked again later, nothing completed early', async () => {
+    for (const attempt of [1, 2]) {
+      const { store, modes } = await drain(attempt, [providerFailure('TIMEOUT')]);
+      expect(modes).toEqual(['PROVIDER']);
+      expect(store.settled.map((s) => [s.outcome, s.failureCode])).toEqual([['PROVIDER_FAILURE', 'PROVIDER_TIMEOUT']]);
+    }
+  });
+
+  it('a provider-free completion that itself fails is settled truthfully, never retried with a provider in the same claim', async () => {
+    const { store, modes } = await drain(3, [providerFailure('TIMEOUT'), new Error('socket hang up')]);
+    expect(modes).toEqual(['PROVIDER', 'PROVIDER_FREE']);
+    expect(store.settled.map((s) => [s.outcome, s.failureCode])).toEqual([['PROVIDER_FAILURE', 'TRANSPORT']]);
   });
 });

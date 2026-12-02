@@ -55,6 +55,8 @@ const LF_FILES = [
   'conversation-semantic-runtime.repository.ts',
   'live-focus-wire.ts',
   'conversation-semantic-establishment.service.ts',
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-2): the provider-neutral failure classes, a pure module.
+  'semantic-failure-class.ts',
 ];
 const LF_SPECS = [
   'live-focus-reducer.spec.ts',
@@ -63,6 +65,7 @@ const LF_SPECS = [
   'conversation-semantic-runtime.repository.spec.ts',
   'live-focus-wire.spec.ts',
   'conversation-semantic-establishment.service.spec.ts',
+  'semantic-failure-class.spec.ts',
 ];
 const MOBILE_TEMPORAL_DIR = 'apps/mobile/src/temporal';
 
@@ -138,17 +141,17 @@ test('migration 0071 remains frozen, 0064 - 0070 keep their exact pins, the deli
   assert.doesNotMatch(delivered, /T-03D[a-z]\b|T-03D-[0-9]|\bD[ab]\b task|split task|sub-task|subtask/iu, 'T-03D is one task');
   // The frozen semantic authorities this chain RUNS are untouched.
   for (const [file, blob] of [
-    ['apps/api/src/thread-establishment/thread-establishment-evaluator.service.ts', '8440bf21a042ced27c710eee06ea5e016f122e86'],
+    ['apps/api/src/thread-establishment/thread-establishment-evaluator.service.ts', 'bb24af116e80bbb4fabc9103c1d4ca89d621867b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations (was 0ff65829) */],
     ['apps/api/src/thread-establishment/conversation-thread-establishment.service.ts', '105f5097dc10bcb8e717b2ac1db6aed6618c4015'],
     ['apps/api/src/conversational-focus/conversation-focus-establishment.service.ts', '88455500c66585b8d40dd4077e185e669a398a89'],
-    ['apps/api/src/conversational-focus/conversational-focus-evaluator.service.ts', '2a3044324a4655f3255ade554aec3b693616eef8'],
-    ['apps/api/src/thread-lifecycle/thread-continuity-evaluator.service.ts', '023ad216c5db39438dffedae4ff615c82204b124'],
+    ['apps/api/src/conversational-focus/conversational-focus-evaluator.service.ts', 'c48cef4ffef2c85c4a635f96feac50177e8449a5' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 2a304432): one structural re-ask, an UNCERTAIN result and the PROVIDER_FREE mode (amendment R-1, R-2); then by its final decisions (D1, amendment R-12): the known relations among the focus candidates reach the same judgement and what one unit states is known to every later unit (was 01c2ecc0) */],
+    ['apps/api/src/thread-lifecycle/thread-continuity-evaluator.service.ts', 'c6a0078cbb99a819b66d5da7fb1cf499286686e5' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 023ad216): the neutral provider code carried on the rejection (amendment R-2); nothing else changed */],
     ['apps/api/src/thread-lifecycle/thread-lifecycle-reducer.ts', 'a435a0746a20ca872dae3d623691837cfe05e2df'],
     ['apps/api/src/runtime-identity/uuid-v5.ts', '90d8f820a13f2b75f416448f881ebdbc8de12590'],
     ['apps/api/src/conversation-unit/conversation-unit.repository.ts', 'ceb86c3047067055c5a7b1b8699097f9e045a271'],
     ['apps/api/src/conversation-unit/conversation-temporal-establishment.service.ts', '6ddcaf4fcfdaa0c1c437cdad374a134e198b922e'],
     // The T-03B3 walk is exported for reuse (its body is unchanged); pinned as the T-03D baseline.
-    ['apps/api/src/thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts', '4d9c55a59841bd007fa9825040bc2e99bc3d510a'],
+    ['apps/api/src/thread-lifecycle/conversation-thread-lifecycle-establishment.service.ts', 'ba78fa69f4684b5819db1ffeed256c5bee99275d' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 4d9c55a5): an unusable Thread-layer proposal is held, never a refusal (amendment R-1); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations: the judgement's known topics come from the person's dossiers, and its understanding is recorded after the canonical commit (was a3b8dac6) */],
   ]) {
     assert.equal(gitBlobId(read(file)), blob, `${file} is byte-identical to the T-03D baseline`);
   }
@@ -300,7 +303,22 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   // commit_conversation_units_call_half_v1, the call analysis worker's ONE commit of one half of a numbered call turn,
   // over the same FINAL chain and the same two exact stale tokens; the text path still has its one 0071 coordinator.
   assert.ok(repository.includes("'commit_conversation_units_call_half_v1'"), 'the repository calls the 0191 half coordinator');
-  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 5, 'exactly five RPC call sites');
+  // RE-ANCHORED by INTEL-RECOVERY-01 (migration 0210; was: exactly five): the sixth and seventh call sites are the
+  // written exchange's deferral into the session's one analysis order (amendment R-3) and the content-free diagnostics
+  // writer (R-4). Neither commits a semantic chain; the two coordinators above stay the only writers of one.
+  assert.ok(repository.includes("'server_defer_text_exchange_to_analysis_order_v1'"), 'the repository calls the 0210 deferral');
+  assert.ok(repository.includes("'server_record_semantic_analysis_diagnostics_v1'"), 'the repository calls the 0210 diagnostics writer');
+  // RE-ANCHORED by INTEL-RECOVERY-01 completion round (0210 §4 / §5; was: exactly seven): the eighth to tenth call sites
+  // record QANDEEL's understanding of a new topic in its own ledgers (amendment R-8 / R-9), and read the session's
+  // unanalysed written exchanges and a turn's content-free failure history (R-10). None commits a semantic chain.
+  assert.ok(repository.includes("'server_record_thread_semantic_knowledge_v1'"), 'the repository calls the 0210 understanding writer');
+  assert.ok(repository.includes("'server_read_unanalysed_written_exchanges_v1'"), 'the repository calls the 0210 unanalysed reader');
+  assert.ok(repository.includes("'server_read_semantic_failure_history_v1'"), 'the repository calls the 0210 failure-history reader');
+  // RE-ANCHORED by INTEL-RECOVERY-01 final decisions (0210 D1; was: exactly ten): the eleventh call site reads how the
+  // session's known topics are currently understood to relate (amendment R-12), for the focus judgement that may correct
+  // it. It is a read; it commits nothing.
+  assert.ok(repository.includes("'server_read_thread_relations_v1'"), 'the repository calls the 0210 relations reader');
+  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 11, 'exactly eleven RPC call sites');
   assert.doesNotMatch(productionCode, /commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|with_focus_v1|with_focus_and_thread_v1|with_focus_thread_lifecycle_v1|commit_conversation_units_with_full_semantic_chain_v1/u,
     'no legacy, predecessor or per-batch writer is ever called from the runtime');
   // The T-03A2 delivery reads: the snapshot now comes from the authenticated LF snapshot read; the LF catch-up read exists beside the committed-CU one.
@@ -363,11 +381,19 @@ test('bounded recovery: ONE shared semantic retry over BOTH exact stale tokens, 
     assert.ok(runtimeTypes.includes(reason), `the integrity vocabulary includes ${reason}`);
   }
   for (const reason of ['PROVIDER_UNAVAILABLE', 'TRANSPORT_UNAVAILABLE', 'STALE_CONTEXT_RETRY_EXHAUSTED']) assert.ok(runtimeTypes.includes(reason));
-  assert.doesNotMatch(productionCode, /failTurn|FAILED|regenerat|markFailed/u, 'a technical failure never fails or regenerates a completed turn');
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-4): 'FAILED' now also names a content-free diagnostics OUTCOME of one
+  // analysis (never a turn state). Exactly those three occurrences are set aside; any other 'FAILED' still fails here.
+  const diagnosticsOutcomes = [/'ESTABLISHED' \| 'FAILED' \| 'DEFERRED'/gu, /path, 'FAILED', semanticFailureClass\(classified\)/gu];
+  assert.equal(diagnosticsOutcomes.reduce((n, pattern) => n + (productionCode.match(pattern) ?? []).length, 0), 3, 'the diagnostics outcome appears exactly three times');
+  const withoutDiagnosticsOutcomes = diagnosticsOutcomes.reduce((code, pattern) => code.replace(pattern, ''), productionCode);
+  assert.doesNotMatch(withoutDiagnosticsOutcomes, /failTurn|FAILED|regenerat|markFailed/u, 'a technical failure never fails or regenerates a completed turn');
   // The replay / partial gate precedes the context read; the context precedes any provider; the relation gate is first and outside the try.
   // RE-ANCHORED by S8B-05 CP3 (was: three parameters): an optional fourth, backgroundPermitHeld, lets the call analysis
   // worker establish a pre-call exchange under the permit it already holds; the relation gate is still first and outside the try.
-  assert.match(service, /async establishExchange\(\s*userId: string,\s*userTurn: ConversationTurn,\s*assistantTurn: ConversationTurn,\s*options: \{ readonly backgroundPermitHeld\?: boolean \} = \{\},\s*\): Promise<ConversationLiveDelivery> \{(?:\s*\/\/[^\n]*)*\s*assertFinalizedExchangeRelation\(userTurn, assistantTurn\);\s*try \{/u);
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-2, R-4; was: the backgroundPermitHeld option only, the try right after
+  // the gate): the options also carry the analysis mode, path and attempt, and two local declarations (the content-free
+  // diagnostics notes and the path) sit between the gate and the try. The relation gate is still first and outside the try.
+  assert.match(service, /async establishExchange\(\s*userId: string,\s*userTurn: ConversationTurn,\s*assistantTurn: ConversationTurn,\s*options: \{ readonly backgroundPermitHeld\?: boolean \} & SemanticEstablishmentOptions = \{\},\s*\): Promise<ConversationLiveDelivery> \{(?:\s*\/\/[^\n]*)*\s*assertFinalizedExchangeRelation\(userTurn, assistantTurn\);\s*const notes = new DiagnosticNotes\(\);\s*const path = options\.analysisPath \?\? 'TEXT';\s*try \{/u);
   assert.ok(service.indexOf('const replayed = this.canonicalDelivery(userTurn.session_id, snapshots);') < service.indexOf('await this.repository.readRuntimeContext('));
   assert.ok(service.indexOf('await this.repository.readRuntimeContext(') < service.indexOf('this.segment(userId, userTurn'));
   for (const rule of ["if (user.full_semantic_capture_state === 'PARTIAL' || assistant.full_semantic_capture_state === 'PARTIAL') {",

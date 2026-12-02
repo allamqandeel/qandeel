@@ -112,6 +112,20 @@ export class PgBackgroundIntelligenceDataApiAdapter {
     return turnVoiceProvenance(rows, 'A2_SMOKE_TURN_VOICE_PROVENANCE_INTEGRITY');
   }
 
+  // INTEL-RECOVERY-01 (migration 0210, P9): the same content-free Memory-command read production issues, with the same
+  // strict boolean answer; a Memory command turn is the command's, never material for understanding.
+  async readTurnIsMemoryCommand(context: BackgroundIntelligenceExecutionContext): Promise<boolean> {
+    this.assertExecutionContext(context);
+    const rows = await this.db.asRole<{ is_command: unknown }>(
+      'service_role',
+      'SELECT public.server_read_turn_is_memory_command_v1($1, $2) AS is_command',
+      [context.userId, context.sourceTurnId],
+    );
+    const answer = rows.length === 1 ? rows[0]!.is_command : undefined;
+    if (typeof answer !== 'boolean') throw new Error('A2_SMOKE_BACKGROUND_MEMORY_COMMAND_READ_INTEGRITY');
+    return answer;
+  }
+
   async readCanonicalSourceTurn(context: BackgroundIntelligenceExecutionContext): Promise<BackgroundCanonicalSourceTurn | undefined> {
     this.assertExecutionContext(context);
     const rows = await this.db.asRole<BackgroundCanonicalSourceTurn>(

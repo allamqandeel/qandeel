@@ -18,6 +18,8 @@
 // LF label, SP or same-SP sequence crosses this boundary as authority.
 
 import { DataApiError, readDataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
+import type { ConversationTurn } from '../conversation/conversation.types';
+import type { SemanticFailureClass } from './semantic-failure-class';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import { isStaleConversationalFocusContext } from '../conversational-focus/conversation-focus-runtime.repository';
 import { StaleConversationalFocusContextError } from '../conversational-focus/conversation-focus-runtime.types';
@@ -54,6 +56,77 @@ export interface ConversationSemanticRuntimeBoundary {
   commitFinalizedExchangeWithFullSemanticChain(request: CommitFinalizedExchangeWithFullSemanticChainRequest): Promise<FinalizedExchangeWithFullSemanticChainResult>;
   /** S8B-05 CP3: the ONE half of a numbered call turn, through the half coordinator of migration 0191. */
   commitCallHalfWithFullSemanticChain?(request: CommitCallHalfWithFullSemanticChainRequest): Promise<CallHalfWithFullSemanticChainResult>;
+  /** INTEL-RECOVERY-01 (0210, P16): a completed written exchange joins the END of its session's open analysis order. */
+  deferTextExchangeToAnalysisOrder?(request: TextExchangeDeferralRequest): Promise<TextExchangeDeferral>;
+  /** INTEL-RECOVERY-01 (0210): content-free diagnostics of one analysis (codes only). */
+  recordSemanticAnalysisDiagnostics?(request: SemanticAnalysisDiagnosticsRecord): Promise<void>;
+  /**
+   * INTEL-RECOVERY-01 (0210, C1 / C2 / D1): what a judgement understood about one Thread at one committed position - a
+   * name (its first record wins) and relation discoveries or corrections (append-only, only when they change the pair).
+   */
+  recordThreadUnderstanding?(request: ThreadUnderstandingRecord): Promise<void>;
+  /** INTEL-RECOVERY-01 (0210, D1): the latest understood relations among the given Threads, as they are now. */
+  readThreadRelations?(request: { userId: string; threadIds: readonly string[] }): Promise<readonly ThreadRelationRecord[]>;
+  /**
+   * INTEL-RECOVERY-01 (0210, C3 / D2): the completed written exchanges of the session BEFORE the given USER turn that are not
+   * yet analysed, oldest first, so none is analysed out of order. `stranded` marks one that precedes an already analysed
+   * exchange: its analysis can no longer take its own historical place.
+   */
+  readUnanalysedWrittenExchanges?(request: { userId: string; sessionId: string; beforeUserTurnId: string }): Promise<readonly UnanalysedWrittenExchange[]>;
+  /** INTEL-RECOVERY-01 (0210, C3): how many paid provider attempts a turn's analysis has failed, and the latest class. */
+  readSemanticFailureHistory?(request: { userId: string; sourceTurnId: string }): Promise<SemanticFailureHistory>;
+}
+
+export interface ThreadUnderstandingRecord {
+  readonly userId: string;
+  readonly threadId: string;
+  readonly topicName: string | null;
+  /** PART_OF / CONTAINS / RELATED, or NOT_RELATED to withdraw an earlier understanding (D1). */
+  readonly relations: readonly { readonly relatedThreadId: string; readonly relation: string }[];
+  /** The committed semantic position the judgement understood this at: never earlier than the words that made it clear. */
+  readonly sessionId: string;
+  readonly sp: number;
+  /** The prompt identity of the judgement that understood it. */
+  readonly promptVersion: string;
+}
+
+/** One current relation: `threadId` is `relation` of `relatedThreadId` (NOT_RELATED never appears). */
+export interface ThreadRelationRecord {
+  readonly threadId: string;
+  readonly relatedThreadId: string;
+  readonly relation: 'PART_OF' | 'CONTAINS' | 'RELATED';
+}
+
+export interface UnanalysedWrittenExchange {
+  readonly userTurn: ConversationTurn;
+  readonly assistantTurn: ConversationTurn;
+  /** D2: an earlier analysed exchange already follows it. */
+  readonly stranded: boolean;
+}
+
+export interface SemanticFailureHistory {
+  /** FAILED analyses of the turn whose class more attempts would pay for without helping (PROVIDER_FREE_AFTER: PROVIDER_TIMEOUT, PROVIDER_REJECTED, INTERNAL, STALE). */
+  readonly paidFailures: number;
+  readonly latestClass: SemanticFailureClass | null;
+}
+
+export interface TextExchangeDeferralRequest {
+  readonly userId: string;
+  readonly sessionId: string;
+  readonly userTurnId: string;
+  readonly assistantTurnId: string;
+}
+export type TextExchangeDeferral = 'DEFERRED' | 'ALREADY_QUEUED' | 'NOT_DEFERRED';
+
+export interface SemanticAnalysisDiagnosticsRecord {
+  readonly userId: string;
+  readonly sessionId: string;
+  readonly sourceTurnId: string;
+  readonly analysisPath: 'TEXT' | 'CALL_HALF' | 'CALL_EXCHANGE';
+  readonly outcome: 'ESTABLISHED' | 'FAILED' | 'DEFERRED';
+  readonly failureClass: string | null;
+  readonly codes: readonly string[];
+  readonly attempt: number | null;
 }
 
 function wireUnits(units: readonly ProposedLifecycleUnit[]) {
@@ -89,6 +162,83 @@ function typedStale(error: unknown): never {
 
 export class ConversationSemanticRuntimeRepository implements ConversationSemanticRuntimeBoundary {
   constructor(private readonly serviceApi: SupabaseServiceRoleApiService) {}
+
+  async deferTextExchangeToAnalysisOrder(request: TextExchangeDeferralRequest): Promise<TextExchangeDeferral> {
+    const outcome = await this.serviceApi.rpc<unknown>('server_defer_text_exchange_to_analysis_order_v1', {
+      p_user_id: request.userId,
+      p_session_id: request.sessionId,
+      p_user_turn_id: request.userTurnId,
+      p_assistant_turn_id: request.assistantTurnId,
+    });
+    if (outcome === 'DEFERRED' || outcome === 'ALREADY_QUEUED' || outcome === 'NOT_DEFERRED') return outcome;
+    throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
+  }
+
+  async recordThreadUnderstanding(request: ThreadUnderstandingRecord): Promise<void> {
+    await this.serviceApi.rpc<unknown>('server_record_thread_semantic_knowledge_v1', {
+      p_user_id: request.userId,
+      p_thread_id: request.threadId,
+      p_topic_name: request.topicName,
+      p_relations: request.relations.map((relation) => ({ relatedThreadId: relation.relatedThreadId, relation: relation.relation })),
+      p_prompt_version: request.promptVersion,
+      p_session_id: request.sessionId,
+      p_sp: request.sp,
+    });
+  }
+
+  async readThreadRelations(request: { userId: string; threadIds: readonly string[] }): Promise<readonly ThreadRelationRecord[]> {
+    if (request.threadIds.length < 2) return [];
+    const rows = await this.serviceApi.rpc<{ thread_id: string; related_thread_id: string; relation: string }[]>('server_read_thread_relations_v1', {
+      p_user_id: request.userId, p_thread_ids: [...request.threadIds], p_as_of_session_id: null, p_as_of_sp: null,
+    });
+    const relations: ThreadRelationRecord[] = [];
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (row.relation !== 'PART_OF' && row.relation !== 'CONTAINS' && row.relation !== 'RELATED') {
+        throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
+      }
+      relations.push({ threadId: row.thread_id, relatedThreadId: row.related_thread_id, relation: row.relation });
+    }
+    return relations;
+  }
+
+  async readUnanalysedWrittenExchanges(request: { userId: string; sessionId: string; beforeUserTurnId: string }): Promise<readonly UnanalysedWrittenExchange[]> {
+    const rows = await this.serviceApi.rpc<(ConversationTurn & { stranded?: boolean })[]>('server_read_unanalysed_written_exchanges_v1', {
+      p_user_id: request.userId, p_session_id: request.sessionId, p_before_user_turn_id: request.beforeUserTurnId,
+    });
+    const turns = Array.isArray(rows) ? rows : [];
+    const exchanges: UnanalysedWrittenExchange[] = [];
+    // The flag is the reader's, not the turn's: it never travels on as part of a turn.
+    const turnOf = ({ stranded: _stranded, ...turn }: ConversationTurn & { stranded?: boolean }): ConversationTurn => turn;
+    for (const row of turns) {
+      if (row.role !== 'USER') continue;
+      const assistantRow = turns.find((turn) => turn.role === 'ASSISTANT' && turn.source_turn_id === row.id);
+      if (!assistantRow) throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
+      exchanges.push({ userTurn: turnOf(row), assistantTurn: turnOf(assistantRow), stranded: row.stranded === true });
+    }
+    return exchanges;
+  }
+
+  async readSemanticFailureHistory(request: { userId: string; sourceTurnId: string }): Promise<SemanticFailureHistory> {
+    const rows = await this.serviceApi.rpc<{ paid_failures: number; latest_class: SemanticFailureClass | null }[]>('server_read_semantic_failure_history_v1', {
+      p_user_id: request.userId, p_source_turn_id: request.sourceTurnId,
+    });
+    const row = Array.isArray(rows) ? rows[0] : undefined;
+    if (!row || !Number.isSafeInteger(row.paid_failures) || row.paid_failures < 0) throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
+    return { paidFailures: row.paid_failures, latestClass: row.latest_class ?? null };
+  }
+
+  async recordSemanticAnalysisDiagnostics(request: SemanticAnalysisDiagnosticsRecord): Promise<void> {
+    await this.serviceApi.rpc<unknown>('server_record_semantic_analysis_diagnostics_v1', {
+      p_user_id: request.userId,
+      p_session_id: request.sessionId,
+      p_source_turn_id: request.sourceTurnId,
+      p_analysis_path: request.analysisPath,
+      p_outcome: request.outcome,
+      p_failure_class: request.failureClass,
+      p_codes: request.codes,
+      p_attempt: request.attempt,
+    });
+  }
 
   async readIntegratedBatchSnapshot(request: { sessionId: string; userId: string; sourceTurnId: string; batchId: string }): Promise<IntegratedFullSemanticBatchSnapshot> {
     const rows = await this.serviceApi.rpc<unknown[]>('get_conversation_full_semantic_integrated_batch_snapshot_v1', {

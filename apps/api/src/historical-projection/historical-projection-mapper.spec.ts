@@ -46,6 +46,10 @@ describe('the Layer-A row becomes typed knowledge (cases 1-9)', () => {
     rejects(projectionRow({ threads: [{ ...base, name: { text: null, source: 'USER_ALIAS' } }] }), 'HISTORICAL_PROJECTION_INCOHERENT', /text exactly when it has a source/u);
     rejects(projectionRow({ threads: [{ ...base, name: { text: 'x', source: 'NONE' } }] }), 'HISTORICAL_PROJECTION_INCOHERENT', /text exactly when it has a source/u);
     rejects(projectionRow({ threads: [{ ...base, name: { text: 'x', source: 'AI_TITLE' } }] }), 'HISTORICAL_PROJECTION_ROW_MALFORMED', /name.source/u);
+    // INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name for a topic crosses as served; it is still a closed, coherent pair.
+    expect(mapHistoricalProjectionRow(projectionRow({ threads: [{ ...base, name: { text: 'فكرة فتح الكافيه', source: 'QANDEEL_NAME' } }] })).threads[0].name)
+      .toEqual({ text: 'فكرة فتح الكافيه', source: 'QANDEEL_NAME' });
+    rejects(projectionRow({ threads: [{ ...base, name: { text: null, source: 'QANDEEL_NAME' } }] }), 'HISTORICAL_PROJECTION_INCOHERENT', /text exactly when it has a source/u);
     rejects(projectionRow({ threads: [{ ...base, origin: { sessionId: SESSION, sp: 2 } }] }), 'HISTORICAL_PROJECTION_INCOHERENT', /establishing Session Position/u);
     rejects(projectionRow({ threads: [{ ...base, origin: { sessionId: SESSION, sp: 0, extra: 1 } }] }), 'HISTORICAL_PROJECTION_ROW_MALFORMED', /unknown key extra/u);
   });

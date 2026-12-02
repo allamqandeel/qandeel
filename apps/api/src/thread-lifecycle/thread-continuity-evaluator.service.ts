@@ -159,7 +159,9 @@ export class ThreadContinuityEvaluatorService {
 
 function providerFailure(error: unknown): Error {
   if (error instanceof ThreadContinuityProviderError) {
-    return new ThreadContinuityRejectedError(error.code === 'INVALID_STRUCTURED_OUTPUT' ? 'INVALID_PROVIDER_PAYLOAD' : 'CONTINUITY_PROVIDER_UNAVAILABLE');
+    // INTEL-RECOVERY-01: the provider-neutral code travels with the rejection, so its failure class is truthful.
+    return Object.assign(new ThreadContinuityRejectedError(error.code === 'INVALID_STRUCTURED_OUTPUT' ? 'INVALID_PROVIDER_PAYLOAD' : 'CONTINUITY_PROVIDER_UNAVAILABLE'),
+      { providerCode: error.code });
   }
   return error instanceof Error ? error : new Error(String(error));
 }

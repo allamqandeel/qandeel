@@ -75,7 +75,8 @@ const WORLD_KEYS = ['threads', 'liveFocus'] as const;
 const THREAD_KEYS = ['id', 'establishmentPath', 'establishedInSession', 'establishedSp', 'groundingEmergingFocusId', 'home', 'state', 'name', 'origin'] as const;
 const THREAD_NAME_KEYS = ['text', 'source'] as const;
 const THREAD_ORIGIN_KEYS = ['sessionId', 'sp'] as const;
-const THREAD_NAME_SOURCES = ['USER_ALIAS', 'GROUNDING_WORDING', 'NONE'] as const;
+// INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name for a topic joins the closed set.
+const THREAD_NAME_SOURCES = ['USER_ALIAS', 'QANDEEL_NAME', 'GROUNDING_WORDING', 'NONE'] as const;
 const LIVE_FOCUS_KEYS = ['value', 'atSp'] as const;
 const THREAD_RUNG_KEYS = ['threadReadingAppearances'] as const;
 const THREAD_APPEARANCE_KEYS = ['bindingId', 'threadId', 'readingId', 'boundSp', 'current'] as const;

@@ -84,7 +84,8 @@ const ANALYSIS_KEYS = ['outcome', 'selected_ordinal', 'tc', 'analysis', 'thread_
 /** REPLAY-DIST-01 M-3: one name per Thread of the moment, a closed pair; an alias is at most 60 characters, a wording 80. */
 const THREAD_NAME_ENTRY_KEYS = ['threadId', 'name'];
 const THREAD_NAME_KEYS = ['text', 'source'];
-const THREAD_NAME_SOURCES: readonly ThreadNameSource[] = ['USER_ALIAS', 'GROUNDING_WORDING', 'NONE'];
+// INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name for a topic, known from the position the topic was established at.
+const THREAD_NAME_SOURCES: readonly ThreadNameSource[] = ['USER_ALIAS', 'QANDEEL_NAME', 'GROUNDING_WORDING', 'NONE'];
 const THREAD_NAME_MAX = 80;
 
 const invalid = (): never => { throw new BadRequestException({ outcome: 'INVALID_REQUEST' }); };

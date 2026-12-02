@@ -37,6 +37,7 @@ import {
   type ThreadEstablishmentProvider,
 } from './thread-establishment-provider.types';
 import { establishmentTarget, validateThreadEstablishmentProposal } from './thread-establishment-validator';
+import { readThreadUnderstanding, type ThreadUnderstandingProposal } from './thread-understanding';
 import {
   STABLE_FOCUS_ID_PATTERN,
   THREAD_ESTABLISHMENT_EVALUATOR_VERSION,
@@ -88,18 +89,31 @@ export class ThreadEstablishmentEvaluatorService {
    * written, and a technical failure is never reported as NO_ESTABLISHMENT.
    */
   async evaluateOne(input: ThreadEstablishmentEvaluationInput): Promise<PreparedThreadEstablishmentResult> {
+    return (await this.evaluateOneUnderstood(input)).result;
+  }
+
+  /**
+   * INTEL-RECOVERY-01 (C1 / C2): `evaluateOne` with the understanding the same judgement proposed - the topic's name and
+   * its relations to known topics, normalised - present only when it decided ESTABLISH_THREAD. No extra provider call.
+   */
+  async evaluateOneUnderstood(input: ThreadEstablishmentEvaluationInput): Promise<{
+    readonly result: PreparedThreadEstablishmentResult;
+    readonly understanding: ThreadUnderstandingProposal | null;
+  }> {
     assertEvaluationInput(input);
 
     // Gate 8 - THR-01/02/04/11: without a stable independent focus from B1,
     // identity-specific establishment is impossible for this CU. Deterministic
     // NO, zero provider.
     const target = establishmentTarget(input.currentFocusSemantics);
-    if (target === null) return this.noEstablishment(input, null, 'NO_INDEPENDENT_FOCUS');
+    if (target === null) return { result: this.noEstablishment(input, null, 'NO_INDEPENDENT_FOCUS'), understanding: null };
 
     // Gate 9 - THR-14: an already-established focus is recognized ONLY to
     // prevent duplicate establishment. Deterministic, zero provider. Lifecycle
     // (dormancy, reopening) is T-03B3 and is not implemented here.
-    if (input.priorContext.establishedFocusIds.includes(target)) return this.noEstablishment(input, target, 'ALREADY_ESTABLISHED');
+    if (input.priorContext.establishedFocusIds.includes(target)) {
+      return { result: this.noEstablishment(input, target, 'ALREADY_ESTABLISHED'), understanding: null };
+    }
 
     let proposal: ThreadEstablishmentProposal;
     try {
@@ -109,14 +123,16 @@ export class ThreadEstablishmentEvaluatorService {
         currentFocusSemantics: input.currentFocusSemantics,
         priorCus: input.priorContext.priorCus,
         focusAttentionHistory: input.priorContext.focusAttentionHistory,
+        knownTopics: input.knownTopics ?? [],
       });
     } catch (error) {
       // Outage, timeout or malformed structured output: fail closed. A
       // technical failure is not "no establishment".
       if (error instanceof ThreadEstablishmentProviderError) {
-        throw new ThreadEstablishmentRejectedError(
+        // INTEL-RECOVERY-01: the provider-neutral code travels with the rejection, so its failure class is truthful.
+        throw Object.assign(new ThreadEstablishmentRejectedError(
           error.code === 'INVALID_STRUCTURED_OUTPUT' ? 'INVALID_PROVIDER_PAYLOAD' : 'THREAD_PROVIDER_UNAVAILABLE',
-        );
+        ), { providerCode: error.code });
       }
       throw error;
     }
@@ -124,7 +140,7 @@ export class ThreadEstablishmentEvaluatorService {
     const validated = validateThreadEstablishmentProposal(proposal, input);
     if (validated.outcome === 'REJECTED') throw new ThreadEstablishmentRejectedError(validated.reason, validated.index);
 
-    return {
+    const result: PreparedThreadEstablishmentResult = {
       sessionId: input.sessionId,
       cuId: input.currentCu.cuId,
       sourceTurnId: input.currentCu.sourceTurnId,
@@ -135,6 +151,10 @@ export class ThreadEstablishmentEvaluatorService {
       ...validated.establishment,
       provenance: this.provenance(),
     };
+    const understanding = result.decision === 'ESTABLISH_THREAD'
+      ? readThreadUnderstanding(proposal.topicName, proposal.relatedTopics, input.knownTopics ?? [])
+      : null;
+    return { result, understanding };
   }
 
   /**

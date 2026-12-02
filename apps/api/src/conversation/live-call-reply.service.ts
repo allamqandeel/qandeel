@@ -42,7 +42,8 @@ export const estimateCallTokens = (text: string): number => Math.ceil(Buffer.byt
 
 interface ContextRow { exchange_kind: 'PRE_CALL' | 'CALL'; call_turn_index: number | null; user_content: string; reply_content: string | null }
 interface RetrievalRow { call_turn_index: number; user_content: string; reply_content: string | null; matched_terms: number }
-interface Exchange { readonly user: string; readonly reply: string }
+/** `earlier`: the exchange precedes this call (typed, or an earlier call) - historical context, never the current intent. */
+interface Exchange { readonly user: string; readonly reply: string; readonly earlier?: boolean }
 
 export type CallRetrievalOutcome = 'HIT' | 'NONE' | 'NOT_ASKED' | 'TIMEOUT' | 'FAILED';
 
@@ -68,26 +69,45 @@ export function selectCallWindow(rows: readonly ContextRow[]): { readonly exchan
   const chosenPre = preCall.slice(0, Math.max(0, CALL_CONTEXT_POLICY.minExchanges - chosenCall.length));
   const ordered = [...chosenPre.reverse(), ...chosenCall.reverse()];
   return {
-    exchanges: ordered.map((row) => ({ user: row.user_content, reply: row.reply_content ?? '' })),
+    exchanges: ordered.map((row) => ({ user: row.user_content, reply: row.reply_content ?? '', ...(row.exchange_kind === 'PRE_CALL' ? { earlier: true } : {}) })),
     oldestCallIndex: chosenCall.length === 0 ? null : chosenCall[0]!.call_turn_index,
   };
 }
+
+/** INTEL-RECOVERY-01 (O-2): how unanswered words from before this call are set apart from what is said now. */
+export const EARLIER_UNANSWERED_LABEL = '[Earlier, before this call, left unanswered - context only, not the current request]';
+export const NOW_LABEL = '[Now]';
 
 /**
  * Contract §3 (empty heard reply): the user's words stay in the context and an empty reply is not inserted. The model's
  * history alternates USER / ASSISTANT, so a user turn whose reply was empty is joined, in order, to the next user message
  * (the current turn included). Returns the messages and the current user content they end with.
+ *
+ * INTEL-RECOVERY-01 (QRE-01 O-2, QAN-BL-INTEL-07): words left unanswered BEFORE this call (a typed exchange or an earlier
+ * call) are no longer merged into the call's words as if they were the current intent. They stay in the same position -
+ * every word still reaches the model and the Safety gate - but in a block labelled as earlier, unanswered context,
+ * followed by the words of now. Folding within the call itself is unchanged.
  */
 export function foldCallExchanges(exchanges: readonly Exchange[], current: string): { readonly messages: ModelRouterContextMessage[]; readonly currentUserContent: string } {
   const messages: ModelRouterContextMessage[] = [];
+  let earlier: string[] = [];
   let pending: string[] = [];
+  const content = (now: readonly string[]) =>
+    earlier.length === 0 ? now.join('\n') : [EARLIER_UNANSWERED_LABEL, ...earlier, NOW_LABEL, ...now].join('\n');
   for (const exchange of exchanges) {
+    if (exchange.earlier === true) {
+      if (exchange.reply.trim() === '') { earlier.push(exchange.user); continue; }
+      messages.push({ role: 'USER', content: [...earlier, exchange.user].join('\n') }, { role: 'ASSISTANT', content: exchange.reply });
+      earlier = [];
+      continue;
+    }
     pending.push(exchange.user);
     if (exchange.reply.trim() === '') continue;
-    messages.push({ role: 'USER', content: pending.join('\n') }, { role: 'ASSISTANT', content: exchange.reply });
+    messages.push({ role: 'USER', content: content(pending) }, { role: 'ASSISTANT', content: exchange.reply });
+    earlier = [];
     pending = [];
   }
-  const currentUserContent = [...pending, current].join('\n');
+  const currentUserContent = content([...pending, current]);
   messages.push({ role: 'USER', content: currentUserContent });
   return { messages, currentUserContent };
 }

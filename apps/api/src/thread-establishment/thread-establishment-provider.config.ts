@@ -18,7 +18,8 @@ export const THREAD_ESTABLISHMENT_MAX_RETRIES = 0 as const;
  * the instructions that shaped an establishment decision change. S8A-03: the schema now
  * travels in the instruction (DeepSeek JSON Output), so the identity changed.
  */
-export const THREAD_ESTABLISHMENT_PROMPT_VERSION = 'thread-establishment-evidence-path-deepseek-v1';
+// INTEL-RECOVERY-01 (C1 / C2): v2 adds the topic name, the relations to known topics and the sub-topic guidance.
+export const THREAD_ESTABLISHMENT_PROMPT_VERSION = 'thread-establishment-evidence-path-deepseek-v2';
 
 export interface ThreadEstablishmentDeepSeekConfig {
   provider: 'DEEPSEEK';
