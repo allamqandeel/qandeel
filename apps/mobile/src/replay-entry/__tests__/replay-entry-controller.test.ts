@@ -1,471 +1,535 @@
 /**
- * S7-02 — the Replay entry owner: the hint versus the real permission, the selection by message id, one command per
- * attempt (no second draft on retry), governed refusals, and a conversation that is read and never written.
+ * S7-02 — the Replay entry owner: the hint versus the real permission, the ONE open act, a part chosen by message id and
+ * opened EXACTLY as chosen, one command per attempt, the three outcomes and Try again, and a conversation that is read and
+ * never written.
+ *
+ * RE-ANCHORED by REPLAY-RECOVERY-01 (0209; the Product Owner's D-01 .. D-10 and the architectural clarification of
+ * 2026-12-01). The entry no longer saves a draft: Replay → the whole conversation, a part, one message or a call → watch,
+ * in one act that opens a finalized version. A part is opened EXACTLY as the reader chose it - never extended to QANDEEL's
+ * answer and never shortened (principle 5) - and nothing about the analysis or the committed units decides what may be
+ * chosen. The earlier tests asserted the retired draft flow (save, the saved draft offered again, revise with an expected
+ * revision, a proven unit range) and no longer describe the product.
  */
 import { exchange } from '../../conversation/__fixtures__/conversation';
-import { createReplayEntryController, mintReplayCommandId, type ReplayEntryController } from '../replay-entry-controller';
+import {
+  REPLAY_HINT_RETRY_MS,
+  createReplayEntryController,
+  mintReplayCommandId,
+  partOf,
+  type ReplayEntryController,
+  type ReplayOpenHandoff,
+} from '../replay-entry-controller';
 import {
   REPLAY_ID,
   SESSION,
-  draftView,
+  VERSION_ID,
   fakeConversation,
   fakeReplayTransport,
   flush,
-  headOf,
+  openedAnswer,
   timeline,
   type FakeConversation,
   type FakeReplayTransport,
 } from '../__fixtures__/replay';
-
-const ANSWER = (coverage: 'FULL_SOURCE' | 'SELECTED_EXCERPT', revision = 1) => ({
-  kind: 'ANSWERED' as const,
-  answer: { outcome: 'CREATED' as const, replayId: REPLAY_ID, lifecycle: 'DRAFT' as const, draftRevision: revision, coverage, selectedMomentCount: 6 },
-});
 
 interface Rig {
   readonly controller: ReplayEntryController;
   readonly transport: FakeReplayTransport;
   readonly conversation: FakeConversation;
   readonly history: ReturnType<typeof exchange>[];
+  readonly opened: ReplayOpenHandoff[];
+  readonly timers: ManualTimers;
   current: boolean;
 }
 
-async function rig(options: { history?: ReturnType<typeof exchange>[]; open?: boolean; commit?: boolean } = {}): Promise<Rig> {
+/** D-06: the controller's re-read timer, stepped by hand (no real time passes in these tests). */
+interface ManualTimers {
+  set(callback: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
+  pending(): number[];
+  fire(): void;
+}
+
+function manualTimers(): ManualTimers {
+  const queue: { id: number; ms: number; callback: () => void }[] = [];
+  let next = 0;
+  return {
+    set(callback, ms) {
+      next += 1;
+      queue.push({ id: next, ms, callback });
+      return next;
+    },
+    clear(handle) {
+      const at = queue.findIndex((t) => t.id === handle);
+      if (at >= 0) queue.splice(at, 1);
+    },
+    pending: () => queue.map((t) => t.ms),
+    fire() {
+      queue.shift()?.callback();
+    },
+  };
+}
+
+async function rig(options: { history?: ReturnType<typeof exchange>[]; open?: boolean; commit?: boolean; unreadable?: boolean } = {}): Promise<Rig> {
   const history = options.history ?? [exchange('one'), exchange('two'), exchange('three')];
   const transport = fakeReplayTransport({ events: options.commit === false ? [] : timeline(history), open: options.open });
   const conversation = fakeConversation(history);
   let n = 0;
-  const holder = { current: true } as Rig;
+  if (options.unreadable === true) transport.capabilityAnswer = { kind: 'UNAVAILABLE' };
+  const holder = { current: true, opened: [] as ReplayOpenHandoff[] } as Rig;
+  const timers = manualTimers();
   const controller = createReplayEntryController({
     sessionId: SESSION, transport, conversation, isCurrent: () => holder.current, newCommandId: () => `cmd-${(n += 1)}`,
+    onOpened: (handoff) => holder.opened.push(handoff), setTimer: timers.set, clearTimer: timers.clear,
   });
-  Object.assign(holder, { controller, transport, conversation, history });
+  Object.assign(holder, { controller, transport, conversation, history, timers });
   controller.ensure();
   await flush();
   return holder;
 }
 
-async function select(r: Rig, choice: 'WHOLE' | 'PART' | 'SAVED_DRAFT') {
+async function choose(r: Rig, choice: 'WHOLE' | 'PART') {
   r.controller.openMenu();
   await flush();
   r.controller.choose(choice);
   await flush();
 }
 
-describe('S7-02 — the entry is a hint; the command is the permission', () => {
-  it('a closed or unreadable hint draws nothing — no entry and no slot — and reads no conversation', async () => {
+const user = (r: Rig, index: number) => r.history[index].userTurn.id.toLowerCase();
+const reply = (r: Rig, index: number) => r.history[index].reply!.id.toLowerCase();
+const HANDOFF = (origin: 'CONVERSATION' | 'ANALYSIS' = 'CONVERSATION'): ReplayOpenHandoff => ({
+  sessionId: SESSION, replayId: REPLAY_ID, versionId: VERSION_ID, coverage: 'FULL_SOURCE', momentCount: 6, origin,
+});
+
+describe('S7-02 — the entry is a hint; the act is the permission', () => {
+  // REPLAY-RECOVERY-01 RE-ANCHOR (D-06, P6). Previous pin: "a closed OR UNREADABLE hint draws nothing". An unreadable
+  // hint is no longer a closed gate (the D-06 block below); the closed gate keeps exactly this result.
+  it('a closed gate draws nothing — no entry and no slot — and reads no conversation', async () => {
     const closed = await rig({ open: false });
     expect(closed.controller.getState().status).toBe('HIDDEN');
     expect(closed.transport.calls.filter((c) => c.startsWith('head') || c.startsWith('events'))).toEqual([]);
-    const unreadable = fakeReplayTransport();
-    unreadable.capabilityAnswer = { kind: 'UNAVAILABLE' };
-    const controller = createReplayEntryController({ sessionId: SESSION, transport: unreadable, conversation: fakeConversation([]), isCurrent: () => true });
-    controller.ensure();
-    await flush();
-    expect(controller.getState().status).toBe('HIDDEN');
+    expect(closed.timers.pending()).toEqual([]);
   });
 
-  it('a new conversation with nothing committed holds the slot but offers no entry; the first committed reply brings it', async () => {
+  it('D-02 / D-03: an empty conversation holds the slot; its first message brings the entry at once - committed, answered or not', async () => {
     const r = await rig({ history: [], commit: false });
     expect(r.controller.getState().status).toBe('RESERVED');
     r.controller.openMenu();
     expect(r.controller.getState().menu).toBeNull();
-    const first = exchange('first');
-    r.transport.events.push(...timeline([first]));
-    r.transport.head = headOf(r.transport.events);
-    r.conversation.set([first]);
+    r.conversation.set([exchange('just sent', { replyState: 'PENDING' })]);
     await flush();
     expect(r.controller.getState().status).toBe('AVAILABLE');
   });
 
-  it('an open hint is not a permission: NOT_AVAILABLE_NOW is answered as such, nothing is saved, and the hint is read again', async () => {
+  it('an open hint is not a permission: NOT_AVAILABLE_NOW is said as not available, nothing opens, and the hint is read again', async () => {
     const r = await rig();
-    await select(r, 'WHOLE');
-    r.controller.save();
-    r.transport.capabilityAnswer = { kind: 'READ', creationAvailable: false };
-    const before = r.transport.calls.filter((c) => c === 'capability').length;
+    await choose(r, 'WHOLE');
+    const reads = r.transport.calls.filter((c) => c === 'capability').length;
     r.transport.commands[0].answer({ kind: 'REFUSED_BY_SERVER', refusal: 'NOT_AVAILABLE_NOW' });
     await flush();
-    const state = r.controller.getState();
-    expect(state.selection).toBeNull();
-    expect(state.notice).toBe('NOT_AVAILABLE');
-    expect(state.saved).toBeNull();
-    expect(r.transport.calls.filter((c) => c === 'capability').length).toBe(before + 1);
-    expect(state.status).toBe('HIDDEN');
+    expect(r.controller.getState()).toMatchObject({ notice: 'NOT_AVAILABLE', command: null, opened: null });
+    expect(r.opened).toEqual([]);
+    expect(r.transport.calls.filter((c) => c === 'capability').length).toBe(reads + 1);
   });
 });
 
-describe('S7-02 — whole conversation and one contiguous part', () => {
-  it('the whole conversation is 1 .. Live Head, it reaches the open head, and the words follow what the SERVER saved', async () => {
+describe('REPLAY-RECOVERY-01 — one act: the whole conversation, a call, a part or one message', () => {
+  it('the whole conversation opens in one act, and the player is handed the finalized version to watch', async () => {
     const r = await rig();
-    await select(r, 'WHOLE');
-    const selection = r.controller.getState().selection!;
-    expect(selection.range).toEqual({ firstTc: 1, lastTc: 12, messageCount: 6, reachesOpenHead: true, whole: true });
-    r.controller.save();
+    await choose(r, 'WHOLE');
     expect(r.transport.commands).toHaveLength(1);
-    expect(r.transport.commands[0]).toMatchObject({ kind: 'CREATE', commandId: 'cmd-1', sessionId: SESSION, range: { firstTc: 1, lastTc: 12 } });
-    r.transport.commands[0].answer(ANSWER('FULL_SOURCE'));
+    expect(r.transport.commands[0]).toMatchObject({ kind: 'OPEN', commandId: 'cmd-1', sessionId: SESSION, target: { kind: 'WHOLE' } });
+    expect(r.controller.getState()).toMatchObject({ menu: null, notice: 'OPENING', command: { id: 'cmd-1', scope: 'WHOLE', phase: 'OPENING' } });
+    r.transport.commands[0].answer(openedAnswer());
     await flush();
-    const state = r.controller.getState();
-    expect(state.selection).toBeNull();
-    expect(state.notice).toBe('SAVED_WHOLE');
-    expect(state.saved).toEqual({ sessionId: SESSION, replayId: REPLAY_ID, draftRevision: 1, coverage: 'FULL_SOURCE', selectedMomentCount: 6, firstTc: 1, lastTc: 12, reachesOpenHead: true });
+    expect(r.opened).toEqual([HANDOFF()]);
+    expect(r.controller.getState()).toMatchObject({ opened: HANDOFF(), notice: null, command: null });
+    // Nothing about the committed units or the analysis was read for it.
+    expect(r.transport.calls.filter((c) => c.startsWith('events') || c.startsWith('head'))).toEqual([]);
   });
 
-  it('whole conversation does not rely on what is loaded: an older page not on screen is still inside', async () => {
-    const all = [exchange('a'), exchange('b'), exchange('c')];
-    const transport = fakeReplayTransport({ events: timeline(all) });
-    const controller = createReplayEntryController({ sessionId: SESSION, transport, conversation: fakeConversation(all.slice(2)), isCurrent: () => true });
-    controller.ensure();
-    await flush();
-    controller.openMenu();
-    await flush();
-    controller.choose('WHOLE');
-    await flush();
-    expect(controller.getState().selection!.range).toMatchObject({ firstTc: 1, lastTc: 12, messageCount: 6 });
-  });
-
-  it('a part: first tap, last tap, a third tap starts again — and only the proven range is sent', async () => {
+  it('the Analysis opens the whole conversation by the same act; the player returns to the Analysis', async () => {
     const r = await rig();
-    await select(r, 'PART');
-    const [, two, three] = r.history;
-    expect(r.controller.getState().selection!.range).toBeNull();
-    r.controller.save();
-    expect(r.transport.commands).toHaveLength(0);
-    r.controller.toggle(two.userTurn.id);
-    r.controller.toggle(three.userTurn.id);
-    expect(r.controller.getState().selection).toMatchObject({ firstId: two.userTurn.id, lastId: three.userTurn.id, range: { firstTc: 5, lastTc: 10, messageCount: 3 } });
-    r.controller.toggle(two.reply!.id);
-    expect(r.controller.getState().selection).toMatchObject({ firstId: two.reply!.id, lastId: two.reply!.id, range: { firstTc: 7, lastTc: 8, messageCount: 1 } });
-    r.controller.toggle(three.reply!.id);
-    r.controller.save();
-    expect(r.transport.commands[0].range).toEqual({ firstTc: 7, lastTc: 12 });
-    r.transport.commands[0].answer(ANSWER('SELECTED_EXCERPT'));
+    r.controller.openWhole('ANALYSIS');
     await flush();
-    expect(r.controller.getState().notice).toBe('SAVED_PART');
+    expect(r.transport.commands[0].target).toEqual({ kind: 'WHOLE' });
+    r.transport.commands[0].answer(openedAnswer());
+    await flush();
+    expect(r.opened).toEqual([HANDOFF('ANALYSIS')]);
   });
 
-  it('a message that is not a whole saved message cannot be chosen', async () => {
+  it('a finished call opens entire, named by its id', async () => {
     const r = await rig();
-    const pending = exchange('pending', { replyState: 'PENDING' });
-    r.conversation.set([...r.history, pending]);
-    await select(r, 'PART');
+    r.controller.openCall('AAAAAAAA-0000-4000-8000-00000000000C');
+    await flush();
+    expect(r.transport.commands[0]).toMatchObject({ target: { kind: 'CALL', callId: 'aaaaaaaa-0000-4000-8000-00000000000c' } });
+    r.transport.commands[0].answer(openedAnswer({ coverage: 'SELECTED_EXCERPT', momentCount: 4 }));
+    await flush();
+    expect(r.opened[0]).toMatchObject({ coverage: 'SELECTED_EXCERPT', momentCount: 4 });
+  });
+
+  it('one message opens EXACTLY that message: a human message alone does not bring QANDEEL\'s answer to it', async () => {
+    const r = await rig();
+    await choose(r, 'PART');
+    r.controller.toggle(r.history[1].userTurn.id);
+    expect(r.controller.getState().selection!.range).toEqual({ firstId: user(r, 1), lastId: user(r, 1), messageIds: [user(r, 1)], messageCount: 1 });
+    r.controller.confirm();
+    await flush();
+    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', firstTurnId: user(r, 1), lastTurnId: user(r, 1) });
+    r.transport.commands[0].answer(openedAnswer({ coverage: 'SELECTED_EXCERPT', momentCount: 1 }));
+    await flush();
+    expect(r.controller.getState().selection).toBeNull();
+    expect(r.opened[0]).toMatchObject({ momentCount: 1, origin: 'CONVERSATION' });
+  });
+
+  it('QANDEEL\'s reply alone opens alone too', async () => {
+    const r = await rig();
+    await choose(r, 'PART');
+    r.controller.toggle(r.history[0].reply!.id);
+    expect(r.controller.getState().selection!.range).toMatchObject({ messageIds: [reply(r, 0)], messageCount: 1 });
+  });
+
+  it('a part ending on a human message ends THERE: never extended to the answer, never shortened', async () => {
+    const r = await rig();
+    await choose(r, 'PART');
+    r.controller.toggle(r.history[0].userTurn.id);
+    r.controller.toggle(r.history[1].userTurn.id);
+    expect(r.controller.getState().selection!.range).toEqual({
+      firstId: user(r, 0), lastId: user(r, 1), messageIds: [user(r, 0), reply(r, 0), user(r, 1)], messageCount: 3,
+    });
+    r.controller.confirm();
+    await flush();
+    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', firstTurnId: user(r, 0), lastTurnId: user(r, 1) });
+  });
+
+  it('the two ends in either order make the same part; the reader\'s own two ends are sent, and the server orders them', async () => {
+    const r = await rig();
+    await choose(r, 'PART');
+    r.controller.toggle(r.history[2].reply!.id);
+    r.controller.toggle(r.history[0].userTurn.id);
+    expect(r.controller.getState().selection!.range).toMatchObject({ firstId: user(r, 0), lastId: reply(r, 2), messageCount: 6 });
+    r.controller.confirm();
+    await flush();
+    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', firstTurnId: reply(r, 2), lastTurnId: user(r, 0) });
+  });
+
+  it('a third tap starts the part again from that message', async () => {
+    const r = await rig();
+    await choose(r, 'PART');
+    r.controller.toggle(r.history[0].userTurn.id);
+    r.controller.toggle(r.history[1].reply!.id);
+    r.controller.toggle(r.history[2].userTurn.id);
+    expect(r.controller.getState().selection).toMatchObject({ firstId: user(r, 2), lastId: user(r, 2), range: { messageCount: 1 } });
+  });
+
+  it('partOf is pure and exact: the ends in either order, nothing added, nothing removed; an end not displayed makes no part', () => {
+    const history = [exchange('a'), exchange('b'), exchange('c', { replyState: 'PENDING' })];
+    const ids = history.flatMap((e) => [e.userTurn.id.toLowerCase(), ...(e.reply === null ? [] : [e.reply.id.toLowerCase()])]);
+    expect(partOf(history, history[1].userTurn.id, history[0].userTurn.id)).toEqual({ firstId: ids[0], lastId: ids[2], messageIds: ids.slice(0, 3), messageCount: 3 });
+    expect(partOf(history, history[2].userTurn.id, history[2].userTurn.id)).toMatchObject({ messageIds: [ids[4]], messageCount: 1 });
+    expect(partOf(history, history[0].userTurn.id, 'not-displayed')).toBeNull();
+  });
+
+  it('D-02 / D-03: the latest message, sent and not yet answered, is chosen and opened like any other', async () => {
+    const pending = exchange('the latest, still pending', { replyState: 'PENDING' });
+    const r = await rig({ history: [exchange('one'), pending], commit: false });
+    await choose(r, 'PART');
     r.controller.toggle(pending.userTurn.id);
-    expect(r.controller.getState().selection!.firstId).toBeNull();
-    r.controller.toggle('ffffffff-ffff-4fff-8fff-ffffffffffff');
-    expect(r.controller.getState().selection!.firstId).toBeNull();
+    expect(r.controller.getState().selection!.range).toMatchObject({ messageIds: [pending.userTurn.id.toLowerCase()], messageCount: 1 });
+    r.controller.confirm();
+    await flush();
+    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', firstTurnId: pending.userTurn.id.toLowerCase(), lastTurnId: pending.userTurn.id.toLowerCase() });
   });
 
-  it('missing events: no proof, nothing can be chosen and nothing is sent', async () => {
+  it('the committed-unit proof never decides what may be opened: unreadable events still let the part open', async () => {
     const r = await rig();
     r.transport.eventsAvailable = false;
-    await select(r, 'WHOLE');
-    expect(r.controller.getState().selection).toMatchObject({ proof: 'UNAVAILABLE', range: null, problem: 'FAILED' });
-    r.controller.save();
-    expect(r.transport.commands).toHaveLength(0);
+    await choose(r, 'PART');
+    expect(r.controller.getState().selection!.proof).toBe('UNAVAILABLE');
+    r.controller.toggle(r.history[0].userTurn.id);
+    r.controller.confirm();
+    await flush();
+    expect(r.transport.commands).toHaveLength(1);
   });
 
-  it('a Live Head that moved while the events were read is caught up, never trusted half-way', async () => {
+  it('a message that is not displayed cannot be chosen', async () => {
     const r = await rig();
-    const late = exchange('late');
-    r.transport.betweenEventsAndHead = () => {
-      r.transport.events.push(...timeline([late], { from: 13 }));
-      r.transport.head = 16;
-    };
-    await select(r, 'WHOLE');
-    expect(r.controller.getState().selection!.range).toMatchObject({ firstTc: 1, lastTc: 16, messageCount: 8 });
+    await choose(r, 'PART');
+    r.controller.toggle('99999999-9999-4999-8999-999999999999');
+    r.controller.confirm();
+    await flush();
+    expect(r.controller.getState().selection).toMatchObject({ firstId: null, lastId: null, range: null });
+    expect(r.transport.commands).toEqual([]);
   });
 });
 
 describe('S7-02 — the selection is stable while the conversation moves', () => {
-  it('an older page loading moves no end and no position', async () => {
-    const older = [exchange('o1'), exchange('o2')];
-    const shown = [exchange('n1'), exchange('n2')];
-    const transport = fakeReplayTransport({ events: timeline([...older, ...shown]) });
-    const conversation = fakeConversation(shown);
-    const controller = createReplayEntryController({ sessionId: SESSION, transport, conversation, isCurrent: () => true, newCommandId: () => 'cmd' });
-    controller.ensure();
-    await flush();
-    controller.openMenu();
-    await flush();
-    controller.choose('PART');
-    await flush();
-    controller.toggle(shown[0].reply!.id);
-    controller.toggle(shown[1].userTurn.id);
-    const before = controller.getState().selection!;
-    expect(before.range).toMatchObject({ firstTc: 11, lastTc: 14 });
-    conversation.set([...older, ...shown]);
-    await flush();
-    const after = controller.getState().selection!;
-    expect(after.firstId).toBe(before.firstId);
-    expect(after.lastId).toBe(before.lastId);
-    expect(after.range).toEqual(before.range);
-  });
-
-  it('a new reply committed during the selection extends the proof and moves no end of a part', async () => {
+  it('an older page loading and a new message arriving move no end, and add nothing to the part', async () => {
     const r = await rig();
-    await select(r, 'PART');
-    const [one, two] = r.history;
-    r.controller.toggle(one.userTurn.id);
-    r.controller.toggle(two.reply!.id);
-    const before = r.controller.getState().selection!.range;
-    const next = exchange('four');
-    r.transport.events.push(...timeline([next], { from: 13 }));
-    r.transport.head = 16;
-    r.conversation.set([...r.history, next]);
-    await flush();
-    const after = r.controller.getState().selection!;
-    expect(after.range).toEqual(before);
-    expect(typeof after.proof === 'object' && after.proof.liveHead).toBe(16);
-    // The newest message is selectable now.
-    r.controller.toggle(next.reply!.id);
-    r.controller.toggle(next.reply!.id);
-    expect(r.controller.getState().selection!.range).toMatchObject({ firstTc: 15, lastTc: 16, reachesOpenHead: true });
-  });
-
-  it('CHANGED: the ends are cleared, the proof is read again and the reader chooses again', async () => {
-    const r = await rig();
-    await select(r, 'PART');
+    await choose(r, 'PART');
     r.controller.toggle(r.history[0].userTurn.id);
     r.controller.toggle(r.history[1].userTurn.id);
-    r.controller.save();
-    const reads = r.transport.calls.filter((c) => c.startsWith('events')).length;
-    r.transport.commands[0].answer({ kind: 'REFUSED_BY_SERVER', refusal: 'CHANGED' });
+    const before = r.controller.getState().selection!.range;
+    r.conversation.set([exchange('older'), ...r.history, exchange('newer', { replyState: 'PENDING' })]);
     await flush();
-    const selection = r.controller.getState().selection!;
-    expect(selection).toMatchObject({ firstId: null, lastId: null, range: null, problem: 'CHANGED', command: null });
-    expect(typeof selection.proof).toBe('object');
-    expect(r.transport.calls.filter((c) => c.startsWith('events')).length).toBeGreaterThan(reads);
+    expect(r.controller.getState().selection).toMatchObject({ firstId: user(r, 0), lastId: user(r, 1) });
+    expect(r.controller.getState().selection!.range).toEqual(before);
   });
 
-  it('an extension that rewrites an earlier message is no proof: fail closed', async () => {
+  it('an end no longer displayed leaves no part, and nothing can be opened until the reader chooses again', async () => {
     const r = await rig();
-    await select(r, 'PART');
-    const rewritten = timeline(r.history, { units: (id) => (id === r.history[0].userTurn.id ? 3 : 2) });
-    r.transport.events.splice(0, r.transport.events.length, ...rewritten, ...timeline([exchange('x')], { from: 14 }));
-    r.transport.head = 17;
-    r.conversation.set([...r.history, exchange('x')]);
+    await choose(r, 'PART');
+    r.controller.toggle(r.history[2].userTurn.id);
+    r.conversation.set(r.history.slice(0, 2));
     await flush();
-    expect(r.controller.getState().selection).toMatchObject({ proof: 'UNAVAILABLE', problem: 'FAILED' });
+    expect(r.controller.getState().selection!.range).toBeNull();
+    r.controller.confirm();
+    await flush();
+    expect(r.transport.commands).toEqual([]);
   });
 });
 
-describe('S7-02 — one command per attempt: no second draft for an unresolved attempt', () => {
-  it('an unreadable answer is UNCONFIRMED; Try again re-issues the SAME command id and range', async () => {
+describe('REPLAY-RECOVERY-01 — three outcomes, and Try again', () => {
+  it.each(['OUTCOME_UNKNOWN', 'NOT_ADMITTED'] as const)('%s: it did not work; Try again re-issues the SAME command, which the server answers from its own history', async (kind) => {
     const r = await rig();
-    await select(r, 'WHOLE');
-    r.controller.save();
-    r.transport.commands[0].answer({ kind: 'OUTCOME_UNKNOWN' });
+    await choose(r, 'WHOLE');
+    r.transport.commands[0].answer({ kind });
     await flush();
-    expect(r.controller.getState().selection).toMatchObject({ problem: 'UNCONFIRMED', command: { id: 'cmd-1', phase: 'UNCONFIRMED' } });
-    r.controller.save();
-    expect(r.transport.commands).toHaveLength(1);
+    expect(r.controller.getState()).toMatchObject({ notice: 'FAILED', command: { id: 'cmd-1', phase: 'FAILED', retrySame: true }, opened: null });
     r.controller.retry();
+    await flush();
     expect(r.transport.commands).toHaveLength(2);
-    expect(r.transport.commands[1]).toMatchObject({ commandId: 'cmd-1', range: r.transport.commands[0].range });
-    r.transport.commands[1].answer(ANSWER('FULL_SOURCE'));
+    expect(r.transport.commands[1]).toMatchObject({ commandId: 'cmd-1', target: { kind: 'WHOLE' } });
+    r.transport.commands[1].answer(openedAnswer());
     await flush();
-    expect(r.controller.getState().notice).toBe('SAVED_WHOLE');
+    expect(r.opened).toEqual([HANDOFF()]);
   });
 
-  it('leaving an unresolved attempt keeps it: re-entering resumes the same command instead of starting a new one', async () => {
+  it('an open act that throws is never success and never failure: it is retried under the same id', async () => {
     const r = await rig();
-    await select(r, 'PART');
-    r.controller.toggle(r.history[0].userTurn.id);
-    r.controller.toggle(r.history[0].reply!.id);
-    r.controller.save();
-    r.transport.commands[0].answer({ kind: 'OUTCOME_UNKNOWN' });
+    r.transport.open = () => Promise.reject(new Error('the network dropped'));
+    await choose(r, 'WHOLE');
+    expect(r.controller.getState()).toMatchObject({ notice: 'FAILED', command: { id: 'cmd-1', retrySame: true } });
+  });
+
+  it.each(['CHANGED', 'SOURCE_CHANGED', 'COMMAND_CONFLICT'] as const)('%s: nothing was opened; Try again opens anew under a NEW id', async (refusal) => {
+    const r = await rig();
+    await choose(r, 'WHOLE');
+    r.transport.commands[0].answer({ kind: 'REFUSED_BY_SERVER', refusal });
     await flush();
-    r.controller.cancel();
-    expect(r.controller.getState().selection).toBeNull();
-    r.controller.openMenu();
-    await flush();
-    const resumed = r.controller.getState();
-    expect(resumed.menu).toBeNull();
-    expect(resumed.selection).toMatchObject({ scope: 'PART', firstId: r.history[0].userTurn.id, command: { id: 'cmd-1', phase: 'UNCONFIRMED' } });
+    expect(r.controller.getState()).toMatchObject({ notice: 'FAILED', command: { phase: 'FAILED', retrySame: false } });
     r.controller.retry();
-    expect(r.transport.commands.map((c) => c.commandId)).toEqual(['cmd-1', 'cmd-1']);
+    await flush();
+    expect(r.transport.commands[1]).toMatchObject({ commandId: 'cmd-2', target: { kind: 'WHOLE' } });
   });
 
-  it('while a command is in flight it cannot be cancelled, re-sent or changed', async () => {
+  it.each(['UNAVAILABLE', 'RECORDING_UNAVAILABLE'] as const)('%s: said plainly as not available, with nothing to try again', async (refusal) => {
     const r = await rig();
-    await select(r, 'PART');
-    r.controller.toggle(r.history[0].userTurn.id);
-    r.controller.save();
-    r.controller.cancel();
-    r.controller.save();
-    r.controller.toggle(r.history[2].userTurn.id);
-    const selection = r.controller.getState().selection!;
-    expect(selection.command?.phase).toBe('SAVING');
-    expect(selection.lastId).toBe(r.history[0].userTurn.id);
+    await choose(r, 'WHOLE');
+    r.transport.commands[0].answer({ kind: 'REFUSED_BY_SERVER', refusal });
+    await flush();
+    expect(r.controller.getState()).toMatchObject({ notice: 'NOT_AVAILABLE', command: null });
+    r.controller.retry();
+    await flush();
     expect(r.transport.commands).toHaveLength(1);
   });
 
-  it('a refusal saves nothing and a new choice is a NEW command', async () => {
+  // S7-05 D5, re-anchored by REPLAY-RECOVERY-01: the unconfirmed act is now the open act (the revision it used to be is
+  // retired); a part keeps its ends through a failure, and Try again sends exactly them again under the SAME id.
+  it('S7-05 D5 — an unconfirmed open is retried with the SAME command id and exactly the same two ends', async () => {
     const r = await rig();
-    await select(r, 'WHOLE');
-    r.controller.save();
-    r.transport.commands[0].answer({ kind: 'REFUSED_BY_SERVER', refusal: 'NOT_WHOLE_MESSAGES' });
+    await choose(r, 'PART');
+    r.controller.toggle(r.history[1].userTurn.id);
+    r.controller.confirm();
     await flush();
-    // S8B-07 CP2-A.1 (RS-04): said as a save not done.
-    expect(r.controller.getState().selection).toMatchObject({ problem: 'SAVE_FAILED', command: null });
-    expect(r.controller.getState().saved).toBeNull();
-    r.controller.save();
-    expect(r.transport.commands.map((c) => c.commandId)).toEqual(['cmd-1', 'cmd-2']);
-  });
-
-  it('a request refused before admission saves nothing', async () => {
-    const r = await rig();
-    await select(r, 'WHOLE');
-    r.controller.save();
-    r.transport.commands[0].answer({ kind: 'NOT_ADMITTED' });
+    r.transport.commands[0].answer({ kind: 'OUTCOME_UNKNOWN' });
     await flush();
-    expect(r.controller.getState().selection).toMatchObject({ problem: 'SAVE_FAILED', command: null });
-    expect(r.controller.getState().saved).toBeNull();
+    expect(r.controller.getState().selection).toMatchObject({ firstId: user(r, 1), lastId: user(r, 1), problem: 'FAILED', command: { id: 'cmd-1', retrySame: true } });
     expect(r.controller.getState().notice).toBeNull();
-    // RS-05: Try again saves the same selection under a NEW command; only the server's answer shows RS-01.
-    r.controller.save();
-    expect(r.transport.commands.map((c) => c.commandId)).toEqual(['cmd-1', 'cmd-2']);
-    expect(r.controller.getState().selection?.command?.phase).toBe('SAVING');
-    r.transport.commands[1].answer(ANSWER('SELECTED_EXCERPT'));
+    r.controller.retry();
     await flush();
-    expect(r.controller.getState().notice).toBe('SAVED_PART');
-    expect(r.controller.getState().selection).toBeNull();
+    expect(r.transport.commands[1]).toMatchObject({ commandId: 'cmd-1', target: { kind: 'PART', firstTurnId: user(r, 1), lastTurnId: user(r, 1) } });
   });
 
-  it('the default command id is a UUID v4', () => {
-    expect(mintReplayCommandId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
-    expect(mintReplayCommandId()).not.toBe(mintReplayCommandId());
+  it('a part not available is said in the selection, and the reader may choose again', async () => {
+    const r = await rig();
+    await choose(r, 'PART');
+    r.controller.toggle(r.history[1].userTurn.id);
+    r.controller.confirm();
+    await flush();
+    r.transport.commands[0].answer({ kind: 'REFUSED_BY_SERVER', refusal: 'UNAVAILABLE' });
+    await flush();
+    expect(r.controller.getState().selection).toMatchObject({ problem: 'NOT_AVAILABLE', command: null });
+    r.controller.toggle(r.history[2].userTurn.id);
+    expect(r.controller.getState().selection).toMatchObject({ problem: null, firstId: user(r, 1), lastId: user(r, 2), range: { messageCount: 3 } });
   });
 });
 
-describe('S7-02 — returning to this conversation’s saved draft', () => {
-  it('the menu offers the conversation’s own newest DRAFT; choosing it marks its ends and revises with expectedDraftRevision', async () => {
+describe('S7-02 — one act at a time, and its id', () => {
+  it('while an act is opening nothing else is offered, sent, cancelled or changed', async () => {
     const r = await rig();
-    r.transport.listAnswer = { kind: 'READ', replays: [
-      { replayId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', lifecycle: 'FINALIZED', createdAt: '2026-10-19T10:00:00Z' },
-      { replayId: REPLAY_ID, lifecycle: 'DRAFT', createdAt: '2026-10-19T09:00:00Z' },
-    ] };
-    r.transport.readAnswer = { kind: 'FOUND', replay: draftView({ revision: 2, firstTc: 5, lastTc: 8 }) };
-    r.controller.openMenu();
-    await flush();
-    expect(r.transport.calls).toContain(`list:${SESSION}`);
-    expect(r.transport.calls).toContain(`read:${REPLAY_ID}`);
-    expect(r.controller.getState().menu!.savedDraft).toMatchObject({ replayId: REPLAY_ID, revision: 2 });
-    r.controller.choose('SAVED_DRAFT');
-    await flush();
-    const selection = r.controller.getState().selection!;
-    expect(selection).toMatchObject({ scope: 'PART', target: { kind: 'REVISE', replayId: REPLAY_ID, expectedDraftRevision: 2 },
-      firstId: r.history[1].userTurn.id, lastId: r.history[1].reply!.id });
-    r.controller.toggle(r.history[2].userTurn.id);
-    r.controller.toggle(r.history[2].reply!.id);
-    r.controller.save();
-    expect(r.transport.commands[0]).toMatchObject({ kind: 'REVISE', replayId: REPLAY_ID, expectedDraftRevision: 2, range: { firstTc: 9, lastTc: 12 } });
-  });
-
-  it('no draft of this conversation: no third choice', async () => {
-    const r = await rig();
-    r.controller.openMenu();
-    await flush();
-    expect(r.controller.getState().menu).toEqual({ savedDraft: null });
-    r.controller.choose('SAVED_DRAFT');
-    expect(r.controller.getState().selection).toBeNull();
-  });
-
-  // S7-05 D5 (2): a revise retry is the SAME command — the same id, Replay, expected revision and range — so the
-  // server's idempotency (0169 verifier E10, real PostgreSQL) answers it with its first result, never a second revision.
-  it('S7-05 D5 — an unconfirmed revision is retried with the SAME command id, Replay, expected revision and range', async () => {
-    const r = await rig();
-    r.transport.listAnswer = { kind: 'READ', replays: [{ replayId: REPLAY_ID, lifecycle: 'DRAFT', createdAt: '2026-10-19T09:00:00Z' }] };
-    r.transport.readAnswer = { kind: 'FOUND', replay: draftView({ revision: 2, firstTc: 5, lastTc: 8 }) };
-    await select(r, 'SAVED_DRAFT');
-    r.controller.toggle(r.history[2].userTurn.id);
-    r.controller.toggle(r.history[2].reply!.id);
-    r.controller.save();
-    const first = r.transport.commands[0];
-    expect(first).toMatchObject({ kind: 'REVISE', commandId: 'cmd-1', replayId: REPLAY_ID, expectedDraftRevision: 2, range: { firstTc: 9, lastTc: 12 } });
-    first.answer({ kind: 'OUTCOME_UNKNOWN' });
-    await flush();
-    expect(r.controller.getState().selection).toMatchObject({ problem: 'UNCONFIRMED', command: { id: 'cmd-1', phase: 'UNCONFIRMED' } });
-    // Save again is not a second command; only Try again re-issues the one unresolved command.
-    r.controller.save();
-    expect(r.transport.commands).toHaveLength(1);
-    r.controller.retry();
-    expect(r.transport.commands).toHaveLength(2);
-    const retried = r.transport.commands[1];
-    expect(retried).toMatchObject({ kind: 'REVISE', commandId: first.commandId, replayId: first.replayId, expectedDraftRevision: first.expectedDraftRevision });
-    expect(retried.range).toEqual(first.range);
-    retried.answer({ kind: 'ANSWERED', answer: { outcome: 'REVISED', replayId: REPLAY_ID, lifecycle: 'DRAFT', draftRevision: 3, coverage: 'SELECTED_EXCERPT', selectedMomentCount: 2 } });
-    await flush();
-    expect(r.controller.getState()).toMatchObject({ notice: 'SAVED_PART', selection: null, saved: { replayId: REPLAY_ID, draftRevision: 3 } });
-    expect(r.transport.commands.map((c) => c.commandId)).toEqual(['cmd-1', 'cmd-1']);
-  });
-
-  it('a revision answered CHANGED re-reads the draft revision it must name', async () => {
-    const r = await rig();
-    r.transport.listAnswer = { kind: 'READ', replays: [{ replayId: REPLAY_ID, lifecycle: 'DRAFT', createdAt: '2026-10-19T09:00:00Z' }] };
-    r.transport.readAnswer = { kind: 'FOUND', replay: draftView({ revision: 2 }) };
-    await select(r, 'SAVED_DRAFT');
+    await choose(r, 'PART');
     r.controller.toggle(r.history[0].userTurn.id);
-    r.controller.save();
-    r.transport.readAnswer = { kind: 'FOUND', replay: draftView({ revision: 3 }) };
-    r.transport.commands[0].answer({ kind: 'REFUSED_BY_SERVER', refusal: 'CHANGED' });
+    r.controller.confirm();
     await flush();
-    expect(r.controller.getState().selection).toMatchObject({ target: { kind: 'REVISE', expectedDraftRevision: 3 }, problem: 'CHANGED' });
+    r.controller.toggle(r.history[2].userTurn.id);
+    r.controller.cancel();
+    r.controller.confirm();
+    r.controller.openMenu();
+    await flush();
+    expect(r.controller.getState().selection).toMatchObject({ firstId: user(r, 0), command: { phase: 'OPENING' } });
+    expect(r.transport.commands).toHaveLength(1);
+    const whole = await rig();
+    await choose(whole, 'WHOLE');
+    whole.controller.openWhole('ANALYSIS');
+    whole.controller.openCall('aaaaaaaa-0000-4000-8000-00000000000c');
+    whole.controller.openMenu();
+    whole.controller.dismissNotice();
+    await flush();
+    expect(whole.transport.commands).toHaveLength(1);
+    expect(whole.controller.getState()).toMatchObject({ notice: 'OPENING', menu: null });
+  });
+
+  it('leaving a part that is not opening takes it away; the next part starts empty', async () => {
+    const r = await rig();
+    await choose(r, 'PART');
+    r.controller.toggle(r.history[0].userTurn.id);
+    r.controller.cancel();
+    expect(r.controller.getState().selection).toBeNull();
+    await choose(r, 'PART');
+    expect(r.controller.getState().selection).toMatchObject({ firstId: null, lastId: null, range: null });
+  });
+
+  it('the default command id is a UUID v4, a new one each time', () => {
+    const ids = new Set(Array.from({ length: 50 }, () => mintReplayCommandId()));
+    expect(ids.size).toBe(50);
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
   });
 });
 
 describe('S7-02 — the conversation is read, never written; a retired owner does nothing', () => {
   it('the owner only reads the conversation source', async () => {
-    const history = [exchange('one')];
-    const reads = { getState: 0, subscribe: 0 };
-    const source = fakeConversation(history);
-    const spy = { getState: () => { reads.getState += 1; return source.getState(); }, subscribe: (l: () => void) => { reads.subscribe += 1; return source.subscribe(l); } };
-    const controller = createReplayEntryController({ sessionId: SESSION, transport: fakeReplayTransport({ events: timeline(history) }), conversation: Object.freeze(spy), isCurrent: () => true });
+    const history = [exchange('one'), exchange('two')];
+    const source = { getState: jest.fn(() => ({ exchanges: history })), subscribe: jest.fn(() => () => undefined) };
+    const transport = fakeReplayTransport({ events: timeline(history) });
+    const controller = createReplayEntryController({ sessionId: SESSION, transport, conversation: Object.freeze(source), isCurrent: () => true, newCommandId: () => 'cmd-1' });
     controller.ensure();
     await flush();
-    expect(Object.keys(spy)).toEqual(['getState', 'subscribe']);
-    expect(reads.subscribe).toBe(1);
+    controller.openMenu();
+    controller.choose('PART');
+    controller.toggle(history[0].userTurn.id);
+    controller.confirm();
+    await flush();
+    expect(Object.keys(source)).toEqual(['getState', 'subscribe']);
+    expect(transport.commands).toHaveLength(1);
   });
 
-  it('a late answer reaching a retired or replaced generation changes nothing', async () => {
+  it('a late answer reaching a retired or replaced generation changes nothing and opens nothing', async () => {
     const r = await rig();
-    await select(r, 'WHOLE');
-    r.controller.save();
+    await choose(r, 'WHOLE');
     r.current = false;
-    r.transport.commands[0].answer(ANSWER('FULL_SOURCE'));
+    r.transport.commands[0].answer(openedAnswer());
     await flush();
-    expect(r.controller.getState().saved).toBeNull();
+    expect(r.opened).toEqual([]);
+    expect(r.controller.getState().opened).toBeNull();
+    r.current = true;
     r.controller.retire();
-    r.controller.openMenu();
-    expect(r.controller.getState().menu).toBeNull();
+    r.controller.openWhole('CONVERSATION');
+    r.controller.openCall('aaaaaaaa-0000-4000-8000-00000000000c');
+    await flush();
+    expect(r.transport.commands).toHaveLength(1);
   });
 
-  it('S8B-07 CP2-A.1 (O-3): a new committed reply keeps a saved line; opening the entry again takes it away', async () => {
+  it('the not-available line goes when the conversation moves on; a failure stays until it is dismissed or the entry is opened again', async () => {
     const r = await rig();
-    await select(r, 'WHOLE');
-    r.controller.save();
-    r.transport.commands[0].answer(ANSWER('FULL_SOURCE'));
-    await flush();
-    expect(r.controller.getState().notice).toBe('SAVED_WHOLE');
-    r.conversation.set([...r.history, exchange('next')]);
-    await flush();
-    expect(r.controller.getState().notice).toBe('SAVED_WHOLE');
-    expect(r.controller.getState().saved).not.toBeNull();
-    r.controller.openMenu();
-    expect(r.controller.getState().notice).toBeNull();
-    expect(r.controller.getState().saved).not.toBeNull();
-  });
-
-  it('the unavailable line still goes when the conversation moves on', async () => {
-    const r = await rig();
-    await select(r, 'WHOLE');
-    r.controller.save();
-    r.transport.commands[0].answer({ kind: 'REFUSED_BY_SERVER', refusal: 'NOT_AVAILABLE_NOW' });
+    await choose(r, 'WHOLE');
+    r.transport.commands[0].answer({ kind: 'REFUSED_BY_SERVER', refusal: 'UNAVAILABLE' });
     await flush();
     expect(r.controller.getState().notice).toBe('NOT_AVAILABLE');
-    r.conversation.set([...r.history, exchange('next')]);
+    // An older page loading is not the conversation moving on: the line stays.
+    r.conversation.set([exchange('older'), ...r.history]);
+    await flush();
+    expect(r.controller.getState().notice).toBe('NOT_AVAILABLE');
+    r.conversation.set([exchange('older'), ...r.history, exchange('four')]);
     await flush();
     expect(r.controller.getState().notice).toBeNull();
+    await choose(r, 'WHOLE');
+    r.transport.commands[1].answer({ kind: 'OUTCOME_UNKNOWN' });
+    await flush();
+    r.conversation.set([...r.history, exchange('five')]);
+    await flush();
+    expect(r.controller.getState().notice).toBe('FAILED');
+    r.controller.dismissNotice();
+    expect(r.controller.getState()).toMatchObject({ notice: null, command: null });
+    await choose(r, 'WHOLE');
+    r.transport.commands[2].answer({ kind: 'OUTCOME_UNKNOWN' });
+    await flush();
+    r.controller.openMenu();
+    expect(r.controller.getState()).toMatchObject({ notice: null, command: null, menu: { open: true } });
+  });
+});
+
+describe('REPLAY-RECOVERY-01 · D-06 (P6) — the entry stays: an unreadable hint is never a closed gate', () => {
+  it('an unreadable first read draws nothing yet, is read again on its own, and the entry comes without a restart', async () => {
+    const r = await rig({ unreadable: true });
+    expect(r.controller.getState().status).toBe('UNKNOWN');
+    expect(r.timers.pending()).toEqual([REPLAY_HINT_RETRY_MS[0]]);
+    r.transport.capabilityAnswer = { kind: 'READ', creationAvailable: true };
+    r.timers.fire();
+    await flush();
+    expect(r.controller.getState().status).toBe('AVAILABLE');
+    expect(r.timers.pending()).toEqual([]);
+  });
+
+  it('a drawn entry stays drawn, and its menu stays open, when the hint read on opening cannot be read', async () => {
+    const r = await rig();
+    expect(r.controller.getState().status).toBe('AVAILABLE');
+    r.transport.capabilityAnswer = { kind: 'UNAVAILABLE' };
+    r.controller.openMenu();
+    await flush();
+    expect(r.controller.getState()).toMatchObject({ status: 'AVAILABLE', menu: { open: true } });
+    expect(r.timers.pending()).toEqual([REPLAY_HINT_RETRY_MS[0]]);
+    // The act, not the hint, is the permission: the whole conversation still opens from it.
+    r.controller.choose('WHOLE');
+    await flush();
+    expect(r.transport.commands).toHaveLength(1);
+  });
+
+  it('only a confirmed closed gate takes the entry away', async () => {
+    const r = await rig();
+    r.transport.capabilityAnswer = { kind: 'UNAVAILABLE' };
+    r.controller.openMenu();
+    await flush();
+    r.transport.capabilityAnswer = { kind: 'READ', creationAvailable: false };
+    r.timers.fire();
+    await flush();
+    expect(r.controller.getState()).toMatchObject({ status: 'HIDDEN', menu: null });
+    expect(r.timers.pending()).toEqual([]);
+  });
+
+  it('bounded: one timer at a time, the listed waits in turn, then the next move of the conversation asks again', async () => {
+    const r = await rig({ unreadable: true });
+    const waits: number[] = [];
+    for (let i = 0; i < REPLAY_HINT_RETRY_MS.length; i += 1) {
+      expect(r.timers.pending()).toHaveLength(1);
+      waits.push(r.timers.pending()[0]!);
+      r.timers.fire();
+      await flush();
+    }
+    expect(waits).toEqual([...REPLAY_HINT_RETRY_MS]);
+    expect(r.timers.pending()).toEqual([]);
+    const reads = r.transport.calls.filter((c) => c === 'capability').length;
+    r.transport.capabilityAnswer = { kind: 'READ', creationAvailable: true };
+    r.conversation.set([...r.history, exchange('four')]);
+    await flush();
+    expect(r.transport.calls.filter((c) => c === 'capability').length).toBe(reads + 1);
+    expect(r.controller.getState().status).toBe('AVAILABLE');
+  });
+
+  it('a retired entry leaves no timer behind', async () => {
+    const r = await rig({ unreadable: true });
+    expect(r.timers.pending()).toHaveLength(1);
+    r.controller.retire();
+    expect(r.timers.pending()).toEqual([]);
   });
 });

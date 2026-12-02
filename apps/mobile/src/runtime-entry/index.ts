@@ -196,8 +196,9 @@ export type {
 } from './introduction-alerts-api';
 export { IntroductionAlertsApiClient } from './introduction-alerts-api';
 export type {
-  CommittedEventsResult, ReplayApiConfig, ReplayCapabilityResult, ReplayCommandResult, ReplayCoverageView, ReplayCurrentVersionView, ReplayDraftAnswer, ReplayDraftRefusal,
-  ReplayDraftView, ReplayLifecycleView, ReplayListResult, ReplayRange, ReplayReadResult, ReplaySummaryView, TemporalHeadResult,
+  CommittedEventsResult, ReplayApiConfig, ReplayCapabilityResult, ReplayCoverageView, ReplayCurrentVersionView,
+  ReplayDraftView, ReplayLifecycleView, ReplayListResult, ReplayOpenAnswer, ReplayOpenRefusal, ReplayOpenResult, ReplayOpenTarget, ReplayReadResult,
+  ReplaySummaryView, TemporalHeadResult,
 } from './replay-api';
 export { ReplayApiClient } from './replay-api';
 export type {
@@ -206,11 +207,8 @@ export type {
   ReplayRenderContractView, ReplaySessionAnalyticsView, ReplayVersionResult, ReplayViewingView,
 } from './replay-history-api';
 export { ReplayHistoryApiClient } from './replay-history-api';
-export type {
-  ReplayFinalizeAnswer, ReplayFinalizeRefusal, ReplayFinalizeResult, ReplayLifecycleAnswer, ReplayLifecycleApiConfig, ReplayLifecycleRefusal,
-  ReplayLifecycleResult, ReplayPreviewAnswer, ReplayPreviewRefusal, ReplayPreviewResult, ReplayReopenAnswer, ReplayReopenRefusal, ReplayReopenResult,
-} from './replay-lifecycle-api';
-export { ReplayLifecycleApiClient } from './replay-lifecycle-api';
+// REPLAY-RECOVERY-01 (0209 section 7b; the Product Owner's architectural clarification, 2026-12-01: one engine, no
+// competing path): the S7-04 lifecycle client (preview, finalize, reopen) is RETIRED - superseded by the one open act.
 export type {
   EnrollmentActKind, EnrollmentActResult, EnrollmentConsentKind, EnrollmentConsentText, EnrollmentOutcome, EnrollmentRead, EnrollmentRevocationOutcome,
   EnrollmentRevocationResult, EnrollmentView, IntroductionsEnrollmentApiConfig,

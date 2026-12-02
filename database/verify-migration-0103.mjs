@@ -21,7 +21,8 @@
 //           the same way, leaks no Public or private source detail, creates no
 //           I-06B state at all, and keeps its DRAFT and its source currency;
 //     * P04 a LEGACY UNCOVERED Personal Session fails closed the same way;
-//     * P05 the open Live Head can never be frozen as historical truth;
+//     * P05 the open Live Head can never be frozen as historical truth (RE-ANCHORED by REPLAY-RECOVERY-01, 0209: it
+//           previews, HELD at the sealed position before it, and no point claims its own analysis);
 //     * P06 an unproven partial cut cannot preview;
 //     * P07 a stale bound source cannot preview;
 //     * P08 no application role can execute any I-06B primitive;
@@ -328,12 +329,33 @@ async function verifyCapability(report, f, drafts) {
   });
 
   await report.isolated('P05 the open Live Head can never be frozen as historical truth', async () => {
-    await actAs(f.mohamed);
-    await rejected(() => rt.preview(rt.freshPreview(openHead.replay, 1)),
-      ['40001'], /REPLAY_ANALYTICAL_PROJECTION_OPEN_HEAD/u);
     await asRole('postgres');
-    assert.equal(await count(V.POINTS, 'represented_session_position = $1', [openHead.liveHead]), 0,
-      'P05 no point at the open Live Head exists anywhere');
+    const sourceFirst = await count('information_schema.columns',
+      "table_schema = 'public' AND table_name = 'replay_analytical_projection_points' AND column_name = 'analysis_state'") === 1;
+    await actAs(f.mohamed);
+    if (!sourceFirst) {
+      await rejected(() => rt.preview(rt.freshPreview(openHead.replay, 1)),
+        ['40001'], /REPLAY_ANALYTICAL_PROJECTION_OPEN_HEAD/u);
+      await asRole('postgres');
+      assert.equal(await count(V.POINTS, 'represented_session_position = $1', [openHead.liveHead]), 0,
+        'P05 no point at the open Live Head exists anywhere');
+    } else {
+      // RE-ANCHORED by REPLAY-RECOVERY-01 (migration 0209, 2026-12-01; the Product Owner's D-03): the open Live Head is
+      // no longer refused - the user's newest message is Replayable. It is still never frozen as historical truth: its
+      // point is HELD at the sealed position before it, and no point anywhere claims the open Live Head's own analysis.
+      await rt.preview(rt.freshPreview(openHead.replay, 1));
+      await asRole('postgres');
+      assert.equal(await count(V.POINTS, "represented_session_position = $1 AND analysis_state = 'OWN'", [openHead.liveHead]), 0,
+        'P05 no point claims the open Live Head as its own analysis');
+      const held = await rows(`SELECT analysis_state, held_session_position held, projection_sealed sealed FROM ${V.POINTS}
+        WHERE represented_session_position = $1`, [openHead.liveHead]);
+      assert.ok(held.length >= 1, 'P05 the newest message previews');
+      for (const point of held) {
+        assert.equal(point.analysis_state, 'HELD', 'P05 it is HELD');
+        assert.ok(point.held !== null && point.held < openHead.liveHead && point.sealed === true,
+          'P05 at a sealed position strictly before the open Live Head');
+      }
+    }
     // The canonical projection is the one that says so, and it still does.
     await actAs(f.mohamed);
     const [open] = await rt.canonicalProjection(openHead.session, openHead.liveHead);

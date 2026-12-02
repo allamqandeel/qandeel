@@ -6,15 +6,16 @@
  * Replay wire. It adds nothing to the Replay's truth. It only chooses, per launch, how the network behaves, so that the
  * device can show the failure, Retry and revocation states the Product already has:
  *
- *   - `journey`  — the S7-04 world exactly (entry, selection, Draft → Preview → Finalize → Reopen, the Spine, the
- *                  real-path refusals: the open head, SOURCE_CHANGED and ANALYSIS_CHANGED);
- *   - `faults`   — the FIRST save, the FIRST preview, finalize and reopen command, and the FIRST moment-analysis read
- *                  are each dropped by the network (as the S7-04 proofs drop them), so the unconfirmed sentence, Try
- *                  again / Retry and the failed-analysis sentence appear; the retry is then answered from the captured
- *                  wire, with the same command id (the captured journey's own retries answer exactly so);
+ *   - `journey`  — the S7-04 world exactly (entry, Replay → the whole conversation → watch, the one timeline);
+ *   - `faults`   — the FIRST open act and the FIRST moment-analysis read are each dropped by the network, so the
+ *                  failed line with Try again and the failed-analysis sentence appear; the retry is then answered from
+ *                  the captured wire, with the same command id (the captured journey's own retry answers exactly so);
  *   - `revoked`  — the original messages of the captured source Replay (its part 1 … 3) are withdrawn, as the captured
  *                  journey withdrew them: its version reads answer the captured `sourceWithdrawn` scene (NOT_VIEWABLE,
  *                  both layers reported, no text and no analysis).
+ *
+ * RE-ANCHORED by REPLAY-RECOVERY-01 (0209 section 7b): the save and the three lifecycle commands this world used to
+ * drop are retired; the one command left to drop is the open act.
  *
  * Every answer is either the captured one or a dropped connection; no Replay state is invented. Nothing here is
  * reachable from the Product route: this directory is outside the production import closure, and the proof build
@@ -35,12 +36,9 @@ export function s705ProofScenario(url: string | null): S705ProofScenario {
   return match === null ? 'journey' : (match[1] as S705ProofScenario);
 }
 
-/** The requests `faults` drops once each: the save, the three lifecycle commands, one moment's analysis. */
+/** The requests `faults` drops once each: the one open act, one moment's analysis. */
 const FAULTS: readonly { readonly name: string; readonly matches: (method: string, path: string) => boolean }[] = [
-  { name: 'save', matches: (method, path) => method === 'POST' && /^\/replay\/drafts$/u.test(path) },
-  { name: 'preview', matches: (method, path) => method === 'POST' && /^\/replay\/[^/]+\/preview$/u.test(path) },
-  { name: 'finalize', matches: (method, path) => method === 'POST' && /^\/replay\/[^/]+\/finalize$/u.test(path) },
-  { name: 'reopen', matches: (method, path) => method === 'POST' && /^\/replay\/[^/]+\/reopen$/u.test(path) },
+  { name: 'open', matches: (method, path) => method === 'POST' && /^\/replay\/open$/u.test(path) },
   { name: 'analysis', matches: (method, path) => method === 'GET' && /^\/replay\/[^/]+\/versions\/[^/]+\/moments\/\d+\/analysis\?depth=/u.test(path) },
 ];
 

@@ -31,7 +31,8 @@ import type { ReplayAnalysisResult, ReplayHistoryMoment, ReplayHistoryVersion, R
 import { createReplayCompositeController, type ReplayHistoryReader } from '../composite-controller';
 import { REPLAY_COMPOSITE_COPY_GATE, REPLAY_COMPOSITE_COPY_ROWS, replayCompositeCopy } from '../copy';
 import { REPLAY_RENDER_CONTRACT_V1, REPLAY_RENDER_CONTRACT_V2, discloseReplayMoment, replayViewpointKey } from '../projection-adapter';
-import { REPLAY_COMPOSITE_TEST_ID, ReplayMomentComposite, ReplayPreviewLimit } from '../ReplayMomentComposite';
+import * as COMPOSITE_MODULE from '../ReplayMomentComposite';
+import { REPLAY_COMPOSITE_TEST_ID, ReplayMomentComposite } from '../ReplayMomentComposite';
 import { DERIVED_GAP, REPLAY_WIRE, replayScene, replayWireClient, type ReplayProofSceneName, type ReplayWireScene } from '../__fixtures__/replay-wire';
 
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
@@ -310,18 +311,10 @@ describe('S7-03 — the composite on the real Living Analysis components', () =>
   });
 });
 
-describe('S7-03 — the preview limits, as the real path answered them', () => {
-  it('MOMENT_NOT_SEALED says the APPROVED S7-02 sentence; ANALYSIS_UNAVAILABLE says why no Replay exists — and neither draws a world', async () => {
-    expect(REPLAY_WIRE.preview).toEqual({ openHead: { outcome: 'MOMENT_NOT_SEALED' }, legacy: { outcome: 'ANALYSIS_UNAVAILABLE' } });
-    for (const outcome of ['MOMENT_NOT_SEALED', 'ANALYSIS_UNAVAILABLE'] as const) {
-      const view = await render(<AppearanceProvider authority={appearance()}><ReplayPreviewLimit outcome={outcome} language="ar" insets={INSETS} /></AppearanceProvider>);
-      await resize(view, SIZE.width, SIZE.height, { mapHeight: 520 });
-      expect(view.queryByTestId(REPLAY_COSMOS_TEST_ID)).toBeNull();
-      expect(view.getByText(outcome === 'MOMENT_NOT_SEALED'
-        ? 'إعادة العرض التي تشمل آخر رسالة لا يمكن عرضها إلا بعد أن تستمر المحادثة.'
-        : 'لا يتوفر تحليل محفوظ لهذه المحادثة، فلا يمكن إعادة عرضها.')).toBeTruthy();
-      await cleanup();
-    }
+describe('REPLAY-RECOVERY-01 — the preview limits are retired', () => {
+  it('the captured wire answers no preview refusal, and no surface can say MOMENT_NOT_SEALED or ANALYSIS_UNAVAILABLE', () => {
+    expect((REPLAY_WIRE as unknown as Record<string, unknown>).preview).toBeUndefined();
+    expect((COMPOSITE_MODULE as unknown as Record<string, unknown>).ReplayPreviewLimit).toBeUndefined();
   });
 });
 
@@ -360,7 +353,7 @@ describe('S7-03 — the governed adapter', () => {
           if (copy.analyticalObject.status === 'DISCLOSED') for (const reading of copy.analyticalObject.value.readings as unknown as { scope: string }[]) reading.scope = scope;
           const result = discloseReplayMoment(MAIN.version, moment, copy);
           if (result.status !== 'DISCLOSED') throw new Error(result.reason);
-          return deriveMapScene(result.entry, { sessionId: replayViewpointKey(MAIN.version), tc: sessionPosition(moment.tc), depth });
+          return deriveMapScene(result.entry, { sessionId: replayViewpointKey(MAIN.version), tc: sessionPosition(moment.analysisTc!), depth });
         };
         const served = sceneWith('CONVERSATION_SESSION');
         expect(served.status).toBe('SCENE');
@@ -590,6 +583,22 @@ const mixedV2 = (edit: (scene: { version: Record<string, any>; moments: { moment
     audio.text = null;
     edit(scene);
   });
+
+describe('REPLAY-RECOVERY-01 (final decision 2) — a spoken message whose recording is gone is shown by its words, said so', () => {
+  const gone = () => cloneScene(replayScene('main'), (scene) => { scene.moments.moments[0]!.voiceUnavailable = true; });
+  it.each([
+    ['ar', 'نص مستخرج آليًا من الصوت، وليس الصوت الأصلي'],
+    ['en', 'Text transcribed from the audio, not the original audio'],
+  ] as const)('its committed text with the approved RA-03 beside it, and nothing on any other moment (%s)', async (language, ra03) => {
+    const { view, controller, show } = await mount(gone(), 1, language);
+    expect(controller.state().status).toBe('READY');
+    expect(view.getByTestId('qandeel-replay-source')).toBeTruthy();
+    expect(text(view, 'qandeel-replay-voice-unavailable')).toBe(ra03);
+    await show(2);
+    expect(view.getByTestId('qandeel-replay-source')).toBeTruthy();
+    expect(view.queryByTestId('qandeel-replay-voice-unavailable')).toBeNull();
+  });
+});
 
 describe('S8B-07 CP1-B F-1 — a mixed V2 version is read as the server gives it', () => {
   it('is READY: the text moments with their text, the audio moment with none, and its analysis read like any other', async () => {

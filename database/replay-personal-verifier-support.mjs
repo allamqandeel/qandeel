@@ -165,10 +165,26 @@ export function createPersonalReplayRuntime(databaseUrl) {
       [flag, requirements]))[0];
   }
 
+  // RE-ANCHORED by REPLAY-RECOVERY-01 (migration 0209 section 7b; the Product Owner's architectural clarification,
+  // 2026-12-01: one engine, no competing path). The five step-by-step commands (draft, revise, preview, finalize, reopen)
+  // are RETIRED: no application role reaches their wrappers or their definers (verify-0209 R00d proves it). A historical
+  // scenario that builds a Replay through them runs the SAME definer as the SAME human - the claims are the human's own;
+  // only the role is the owner's, since nothing else may reach a retired command. Every engine assertion is unchanged.
+  const RETIRED = new Set([W.CREATE, W.REVISE, W.PREVIEW, W.FINALIZE, W.REOPEN]);
+  let retired = null;
+  async function stepByStepRetired() {
+    if (retired === null) {
+      await rt.asRole('postgres');
+      retired = !(await rows("SELECT has_function_privilege('authenticated', $1, 'EXECUTE') AS reachable", [W.CREATE]))[0].reachable;
+    }
+    return retired;
+  }
+
   /** Calls one wrapper as exactly `uid` through the role PostgREST switches to; the claims are the human's own. */
   async function call(uid, fn, args = []) {
-    await rt.asRole('authenticated', uid);
-    const name = fn.replace(/\(.*$/u, '');
+    const viaDefiner = RETIRED.has(fn) && await stepByStepRetired();
+    await rt.asRole(viaDefiner ? 'postgres' : 'authenticated', uid);
+    const name = (viaDefiner ? fn.replace(/^public\./u, 'replay_private.') : fn).replace(/\(.*$/u, '');
     const params = args.map((_, i) => `$${i + 1}`).join(', ');
     // On a refusal the transaction is aborted: the caller's ROLLBACK TO SAVEPOINT restores the role (SET LOCAL is
     // subtransaction-scoped), and resetting it here would only replace the real refusal with 25P02.

@@ -15,7 +15,13 @@
  *   ahead          S8B-07 CP2-A.1 correction round (F-1): while the player paces a text moment, the set is asked for and the
  *                  next audio moment's player is made ready, paused (`warm`), so its sound starts when its moment comes
  *   fail closed    a map that does not describe exactly this version's audio moments (a TEXT moment named, a moment named
- *                  twice, an audio moment no window covers, windows out of order) is refused whole: RA-12, nothing plays
+ *                  twice, an audio moment no window covers, a run naming a moment of an earlier run) is refused whole:
+ *                  RA-12, nothing plays
+ *   overlap        REPLAY-RECOVERY-01 (the HONOR proof of call 2, 2026-12-01): inside a run the windows come in FILE order,
+ *                  and where two voices overlap a later turn's window may start first (a short user turn committed while
+ *                  the reply was already speaking). That is the recording as it happened: accepted, every moment kept,
+ *                  and a run is entered at its opening moment in the Replay's order. Previous rule: every window's moment
+ *                  above the one before it, which refused such a call's whole recording (RA-12, nothing heard)
  *
  * Nothing here is drawn, analysed or mapped: the moment it reports is all the player and the Living Analysis read.
  * Nothing is logged, and nothing is written anywhere: the position lives in memory.
@@ -46,6 +52,16 @@ export interface ReplayAudioPlan {
 
 const asRun = (shape: TransientRunShape): PresentationRun => ({ artifactId: null, durationMs: shape.durationMs, spans: shape.spans });
 
+/**
+ * REPLAY-RECOVERY-01: a run's opening moment in the Replay's order, the lowest moment its windows name. With overlapping
+ * speech it need not hold the file's first window; without, it always does (the previous test: the file's first window).
+ */
+function openingMoment(run: PresentationRun | undefined): number | null {
+  let lowest: number | null = null;
+  for (const span of run?.spans ?? []) if (span.kind === 'WINDOW' && (lowest === null || span.momentOrdinal < lowest)) lowest = span.momentOrdinal;
+  return lowest;
+}
+
 /** The map against the version's moments, or null when it does not describe exactly them (refused whole). */
 export function planFor(moments: readonly ReplayHistoryMoment[], shapes: readonly TransientRunShape[], boundaries: readonly PresentationBoundary[]): ReplayAudioPlan | null {
   const runs = shapes.map(asRun);
@@ -55,12 +71,17 @@ export function planFor(moments: readonly ReplayHistoryMoment[], shapes: readonl
     for (const span of run.spans) if (span.kind === 'WINDOW') windows.push({ runIndex, window: span });
   });
   const named = new Set<number>();
-  let last = 0;
-  for (const { window } of windows) {
-    // Only an audio moment of this version, once, and in the Replay's order across the runs.
-    if (medium.get(window.momentOrdinal) !== 'ORIGINAL_AUDIO' || named.has(window.momentOrdinal) || window.momentOrdinal <= last) return null;
-    named.add(window.momentOrdinal);
-    last = window.momentOrdinal;
+  // Only an audio moment of this version, once, and the runs in the Replay's order: every moment a run names comes after
+  // every moment of the runs before it. Inside a run, the file's order (overlapping speech, REPLAY-RECOVERY-01).
+  let before = 0;
+  for (let runIndex = 0; runIndex < runs.length; runIndex += 1) {
+    let highest = before;
+    for (const { window } of windows.filter((entry) => entry.runIndex === runIndex)) {
+      if (medium.get(window.momentOrdinal) !== 'ORIGINAL_AUDIO' || named.has(window.momentOrdinal) || window.momentOrdinal <= before) return null;
+      named.add(window.momentOrdinal);
+      highest = Math.max(highest, window.momentOrdinal);
+    }
+    before = highest;
   }
   const windowOf = new Map<number, { runIndex: number; window: Window }>();
   for (const entry of windows) windowOf.set(entry.window.momentOrdinal, entry);
@@ -339,7 +360,8 @@ export function createReplayAudioClock(options: ReplayAudioClockOptions): Replay
       }
       const located = known.windowOf.get(ordinal);
       if (located === undefined) return false;
-      const first = known.runs[located.runIndex]?.spans.find((span) => span.kind === 'WINDOW') === located.window;
+      // The run's opening moment in the Replay's order (REPLAY-RECOVERY-01; previous test: the file's first window).
+      const first = located.window.momentOrdinal === openingMoment(known.runs[located.runIndex]);
       if (entry === 'ADVANCE' && located.runIndex > 0 && first) {
         // The pause before the next run, timed here; the next run's player is made paused at its start.
         const of = known.boundaries[located.runIndex - 1]!;

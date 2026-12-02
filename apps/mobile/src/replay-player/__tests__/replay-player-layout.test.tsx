@@ -38,7 +38,7 @@ import { ReplayPlayer, createReplayPlayerController, type ReplayPlayerScheduler 
 import { readingRoom } from '../../replay-composite/ReplayMomentComposite';
 import { REPLAY_RENDER_CONTRACT_V2 } from '../../replay-composite/projection-adapter';
 import { REPLAY_TIMELINE_INSET } from '../ReplayTimelineBar';
-import { PLAYER_IDS, PLAYER_WIRE, capturedHandoff, capturedIds, playerClients, playerServer, type PlayerAnswer } from '../__fixtures__/player-wire';
+import { PLAYER_IDS, PLAYER_WIRE, playerClients, playerServer, savedReplay, type PlayerAnswer } from '../__fixtures__/player-wire';
 
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 /** The window under test; each case sets its own size and text scale. */
@@ -92,10 +92,11 @@ async function mount(language: 'ar' | 'en', options: { width?: number; height?: 
     : omitted !== undefined ? { intercept: changedMoments((moment, index) => (index === omitted - 1 ? { ...moment, omittedBefore: 2 } : moment)) } : {});
   const scheduler: ReplayPlayerScheduler = { set: () => 0, clear: () => undefined };
   const player = createReplayPlayerController({
-    sessionId: PLAYER_IDS.session, ...playerClients(server), isCurrent: () => true, newCommandId: capturedIds('preview'), scheduler,
+    sessionId: PLAYER_IDS.session, ...playerClients(server), isCurrent: () => true, scheduler,
   });
   const view = await render(<AppearanceProvider authority={appearance()}><ReplayPlayer controller={player} language={language} insets={INSETS} /></AppearanceProvider>);
-  await act(async () => player.openSaved(capturedHandoff('draft')));
+  // REPLAY-RECOVERY-01: the captured Replay, finalized (its version is v1), opened by its id - no draft step is left.
+  await act(async () => player.openSaved(savedReplay('replay')));
   await flush();
   await resize(view, windowSize.width, windowSize.height, { insetTop: INSETS.top, insetBottom: INSETS.bottom });
   await flush();

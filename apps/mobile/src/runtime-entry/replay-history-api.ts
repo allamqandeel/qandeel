@@ -4,7 +4,12 @@
  *   GET /replay/:replayId/versions/:versionId                                   — FOUND | UNAVAILABLE
  *   GET /replay/:replayId/versions/:versionId/moments                           — FOUND | UNAVAILABLE
  *   GET /replay/:replayId/versions/:versionId/moments/:ordinal/analysis?depth=  — AVAILABLE | NOT_VIEWABLE
- *                                                                                 | ANALYSIS_NOT_CURRENTLY_AVAILABLE | UNAVAILABLE
+ *                                                                                 | ANALYSIS_NOT_CURRENTLY_AVAILABLE | NOT_ANALYZED
+ *                                                                                 | UNAVAILABLE
+ *
+ * REPLAY-RECOVERY-01 (0209; the Product Owner's D-02 / D-03 / D-04): a Replay is the conversation's own messages. Each
+ * moment says what analysis it shows - its own sealed one (OWN), the latest sealed one before it (HELD), or none
+ * (ABSENT) - and a message whose analysis never committed is still a moment, with no Session Position of its own.
  *
  * Three reads and nothing else: no command (no draft, preview, finalize or reopen — S7-04 owns those), no user id, no
  * owner, no Session, no Conversation Unit, no state, no retry, no cache and no persistence. The identity is the verified
@@ -89,23 +94,35 @@ export interface ReplayHistoryVersion {
   readonly coverage: ReplayHistoryCoverage;
   readonly momentCount: number;
   readonly temporalDiscontinuityCount: number;
-  readonly firstTc: number;
-  readonly lastTc: number;
+  /** REPLAY-RECOVERY-01 (0209): both null when no moment has a Session Position of its own. */
+  readonly firstTc: number | null;
+  readonly lastTc: number | null;
   readonly renderContract: ReplayRenderContractView;
   readonly viewing: ReplayViewingView;
 }
 
+/** REPLAY-RECOVERY-01 (0209): the analysis a moment shows - its own, the sealed one it holds, or none. */
+export type ReplayMomentAnalysisState = 'OWN' | 'HELD' | 'ABSENT';
+
 export interface ReplayHistoryMoment {
-  /** 1 .. momentCount, in canonical chronology. */
+  /** 1 .. momentCount, in the order the conversation happened. */
   readonly ordinal: number;
-  /** The Session Position the moment represents: the TC of its historical analysis. */
-  readonly tc: number;
+  /** The Session Position the message itself represents, or null when it has none yet. */
+  readonly tc: number | null;
+  readonly analysisState: ReplayMomentAnalysisState;
+  /** The Session Position whose sealed analysis the moment shows: its own (OWN), the one it holds (HELD), or none (ABSENT). */
+  readonly analysisTc: number | null;
   readonly sourceRole: 'USER' | 'ASSISTANT';
   readonly originalMedium: ReplayOriginalMedium;
   /** Source messages omitted immediately before this moment: absence named, nothing omitted shown. */
   readonly omittedBefore: number;
   /** The exact committed text while the version is viewable; null otherwise. */
   readonly text: string | null;
+  /**
+   * REPLAY-RECOVERY-01 (the Product Owner's final decision 2, 2026-12-01): the message was spoken, its recording can no
+   * longer be read, and it is shown by its words (ORIGINAL_TEXT), with the approved RA-03 beside them.
+   */
+  readonly voiceUnavailable: boolean;
 }
 
 /** A Question appearance at TC without the Turns it was asked in. */
@@ -132,8 +149,10 @@ export type ReplayMomentAnalysis =
     readonly analyticalObject: HistoricalRung<ReplayAnalyticalObjectView>;
     readonly sourceProvenance: HistoricalRung<DisclosedSourceProvenanceRung>;
   }
-  | { readonly outcome: 'NOT_VIEWABLE'; readonly ordinal: number; readonly tc: number }
-  | { readonly outcome: 'ANALYSIS_NOT_CURRENTLY_AVAILABLE'; readonly ordinal: number; readonly tc: number };
+  | { readonly outcome: 'NOT_VIEWABLE'; readonly ordinal: number; readonly tc: number | null }
+  | { readonly outcome: 'ANALYSIS_NOT_CURRENTLY_AVAILABLE'; readonly ordinal: number; readonly tc: number }
+  /** REPLAY-RECOVERY-01 (0209): no sealed analysis existed at or before this moment; nothing is claimed for it. */
+  | { readonly outcome: 'NOT_ANALYZED'; readonly ordinal: number; readonly tc: number | null };
 
 /** NOT_FOUND: not the caller's, or no such Replay or version — one answer. UNAVAILABLE: nothing usable arrived. */
 export type ReplayVersionResult = { readonly kind: 'FOUND'; readonly version: ReplayHistoryVersion } | { readonly kind: 'NOT_FOUND' } | { readonly kind: 'UNAVAILABLE' };
@@ -205,8 +224,11 @@ export function decodeReplayVersion(value: unknown, replayId: string, versionId:
     if (!isUuid(row.replayId) || row.replayId.toLowerCase() !== replayId.toLowerCase()) return refuse('version.replayId: another Replay');
     if (!isUuid(row.versionId) || row.versionId.toLowerCase() !== versionId.toLowerCase()) return refuse('version.versionId: another version');
     if (typeof row.createdAt !== 'string' || !INSTANT.test(row.createdAt)) return refuse('version.createdAt');
-    if (!isPosition(row.revision) || !isPosition(row.momentCount) || !isCount(row.temporalDiscontinuityCount) || !isPosition(row.firstTc) || !isPosition(row.lastTc)
-        || row.lastTc < row.firstTc || row.momentCount > row.lastTc - row.firstTc + 1) return refuse('version: its counts and range');
+    // RE-ANCHORED by REPLAY-RECOVERY-01 (0209; the Product Owner's D-04, 2026-12-01): a moment is a message, not a
+    // Session Position, so a version may hold more moments than the positions it spans, and none at all (both null).
+    const ranged = (row.firstTc === null && row.lastTc === null)
+      || (isPosition(row.firstTc) && isPosition(row.lastTc) && row.lastTc >= row.firstTc);
+    if (!isPosition(row.revision) || !isPosition(row.momentCount) || !isCount(row.temporalDiscontinuityCount) || !ranged) return refuse('version: its counts and range');
     const contract = shape(row.renderContract, 'version.renderContract', ['revision', 'schema', 'sourceMediumClass', 'policies']);
     const policies = shape(contract.policies, 'version.renderContract.policies', POLICY_KEYS);
     if (!isPosition(contract.revision)) return refuse('version.renderContract.revision');
@@ -226,8 +248,8 @@ export function decodeReplayVersion(value: unknown, replayId: string, versionId:
         coverage: vocabulary(row.coverageClass, 'version.coverageClass', COVERAGE),
         momentCount: row.momentCount,
         temporalDiscontinuityCount: row.temporalDiscontinuityCount,
-        firstTc: row.firstTc,
-        lastTc: row.lastTc,
+        firstTc: row.firstTc as number | null,
+        lastTc: row.lastTc as number | null,
         renderContract: Object.freeze({
           revision: contract.revision,
           schema: text(contract.schema, 'version.renderContract.schema'),
@@ -256,20 +278,40 @@ export function decodeReplayMoments(value: unknown): ReplayMomentsResult {
     const body = shape(value, 'moments', ['outcome', 'moments']);
     if (body.outcome !== 'FOUND') return refuse('moments.outcome');
     const moments = list(body.moments, 'moments.moments', (entry, path): ReplayHistoryMoment => {
-      const moment = shape(entry, path, ['ordinal', 'tc', 'sourceRole', 'originalMedium', 'omittedBefore', 'text']);
-      if (!isPosition(moment.ordinal) || !isPosition(moment.tc) || !isCount(moment.omittedBefore)) return refuse(`${path}: its coordinates`);
+      const moment = shape(entry, path, ['ordinal', 'tc', 'analysisState', 'analysisTc', 'sourceRole', 'originalMedium', 'omittedBefore', 'text',
+        'voiceUnavailable']);
+      if (!isPosition(moment.ordinal) || (moment.tc !== null && !isPosition(moment.tc)) || !isCount(moment.omittedBefore)) return refuse(`${path}: its coordinates`);
+      // REPLAY-RECOVERY-01 (0209): the analysis a moment shows, as a closed law - OWN at its own position; HELD at a sealed
+      // position before its own (any, when it has none yet); ABSENT at none.
+      const analysisState = vocabulary(moment.analysisState, `${path}.analysisState`, ['OWN', 'HELD', 'ABSENT'] as const);
+      const own = moment.tc as number | null;
+      const lawful = analysisState === 'OWN' ? own !== null && moment.analysisTc === own
+        : analysisState === 'HELD' ? isPosition(moment.analysisTc) && (own === null || moment.analysisTc < own)
+          : moment.analysisTc === null;
+      if (!lawful) return refuse(`${path}: the analysis it shows`);
       if (moment.text !== null && (typeof moment.text !== 'string' || moment.text.length === 0)) return refuse(`${path}.text`);
+      // Only a moment shown by its words can say its voice is no longer available.
+      if (typeof moment.voiceUnavailable !== 'boolean' || (moment.voiceUnavailable && moment.originalMedium !== 'ORIGINAL_TEXT')) {
+        return refuse(`${path}.voiceUnavailable`);
+      }
       return Object.freeze({
         ordinal: moment.ordinal,
-        tc: moment.tc,
+        tc: own,
+        analysisState,
+        analysisTc: moment.analysisTc as number | null,
         sourceRole: vocabulary(moment.sourceRole, `${path}.sourceRole`, ['USER', 'ASSISTANT'] as const),
         originalMedium: vocabulary(moment.originalMedium, `${path}.originalMedium`, ['ORIGINAL_TEXT', 'ORIGINAL_AUDIO', 'MIXED'] as const),
         omittedBefore: moment.omittedBefore,
         text: moment.text as string | null,
+        voiceUnavailable: moment.voiceUnavailable,
       });
     });
     if (moments.length === 0) return refuse('moments: none');
-    if (moments.some((moment, index) => moment.ordinal !== index + 1 || (index > 0 && moment.tc <= moments[index - 1].tc))) return refuse('moments: not 1 .. n in chronology');
+    // The order is the conversation's own (the ordinal); every Session Position a moment has rises with it (0209).
+    const positioned = moments.filter((moment) => moment.tc !== null).map((moment) => moment.tc as number);
+    if (moments.some((moment, index) => moment.ordinal !== index + 1) || positioned.some((tc, index) => index > 0 && tc <= positioned[index - 1])) {
+      return refuse('moments: not 1 .. n in chronology');
+    }
     if (moments[0].omittedBefore !== 0) return refuse('moments[0]: nothing is omitted before the first moment');
     // An original-audio moment never carries text (0183 R-1); the one viewing answer is the other moments' (S8B-07 CP1-B F-1).
     if (moments.some((moment) => moment.originalMedium === 'ORIGINAL_AUDIO' && moment.text !== null)) return refuse('moments: an audio moment carries no text');
@@ -525,6 +567,12 @@ export function decodeReplayMomentAnalysis(value: unknown, ordinal: number, dept
   if (isRecord(value) && Object.keys(value).length === 1 && value.outcome === 'UNAVAILABLE') return { kind: 'NOT_FOUND' };
   try {
     if (!isRecord(value)) return refuse('analysis: an object');
+    // REPLAY-RECOVERY-01 (0209): NOT_ANALYZED, and NOT_VIEWABLE, name the moment's own position only where it has one.
+    if (value.outcome === 'NOT_ANALYZED' || (value.outcome === 'NOT_VIEWABLE' && value.tc === null)) {
+      shape(value, 'analysis', ['outcome', 'ordinal', 'tc']);
+      if (value.ordinal !== ordinal || (value.tc !== null && !isPosition(value.tc))) return refuse('analysis: another moment');
+      return { kind: 'ANSWERED', analysis: Object.freeze({ outcome: value.outcome, ordinal, tc: value.tc as number | null }) };
+    }
     if (value.outcome === 'NOT_VIEWABLE' || value.outcome === 'ANALYSIS_NOT_CURRENTLY_AVAILABLE') {
       shape(value, 'analysis', ['outcome', 'ordinal', 'tc']);
       if (value.ordinal !== ordinal || !isPosition(value.tc)) return refuse('analysis: another moment');

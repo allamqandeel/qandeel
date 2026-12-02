@@ -155,13 +155,20 @@ const FROZEN = [
   // re-anchor): the creator's own video path: four routes (the hint, prepare, publish, unpublish) on the user's JWT, additive only; every existing read, decoder and route is unchanged. Previous pin: f7fb49fd.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): its route comment names the v2 hint's publish state; no code changed. Previous pin: 876cc5df.
-  ['apps/api/src/replay/replay.controller.ts', 'ac7c8c1f48285ce48f244af22145aae35ca2656b571e2ac874bbbd248425217c'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): the five step-by-step routes (drafts, revisions, preview, finalize, reopen) are removed and the one
+  // open act (`POST /replay/open`) is added; every read, the guard and G-1 are unchanged. Previous pin: ac7c8c1f.
+  ['apps/api/src/replay/replay.controller.ts', '672fe88258f3dc53059f9b9430eb0654374e147d5e5f313fe4c6e9c7d5d28bf3'],
   ['apps/api/src/replay/replay.module.ts', '76d7012b0a76cfea0bad39d264e1d011a3b4c0089231538b31f50381a6e0e985'],
   // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
   // re-anchor): the four public INVOKER wrappers called by name through the Data API, additive only; every existing read, decoder and route is unchanged. Previous pin: 5921784c.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the moment read and the hint call their v2 wrappers (M-3, M-2c) and the rename retries 55P03 at most three times; nothing else changed. Previous pin: 9d260016.
-  ['apps/api/src/replay/replay.repository.ts', 'b14851bc9b5c5c3ef45a4df914897b7b7c14b9d407c9b77a1b90c9ac558f0810'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): the five retired command wrappers are no longer called; the one open act calls
+  // `open_my_replay_selection_v1`, and the moments read calls 0209's v2 (each moment's analytical state) in place of
+  // its v1; every other call is unchanged. Previous pin: b14851bc.
+  ['apps/api/src/replay/replay.repository.ts', 'b5be7e5c7ebf6aa36996a36b332a81d821fe7a24a1eb177b3fac9a640d0a1978'],
   // S7-04 RE-ANCHOR (2026-10-20, Product Owner decision G-1): the conversation list's summary decoder reads 0169's
   // EXISTS answer `false` beside a null version as "no version yet" and leaves it as the wire's null; a contradiction
   // stays refused. Nothing else in the service changed; 0169 and the wire are unchanged.
@@ -178,7 +185,14 @@ const FROZEN = [
   // re-anchor): the four G-1 answers decoded exactly (bounded words, no service role), additive only; every existing read, decoder and route is unchanged. Previous pin: fd6f2f85.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the moment answer carries each World Thread's historical name ({text, source}, decoded exactly, one per Thread or the moment is refused whole) and the hint v2's publish state is decoded strictly; every other read, decoder and route is unchanged. Previous pin: 5dc774a6.
-  ['apps/api/src/replay/replay.service.ts', 'fe23127c0ba32625415ebccf75c554524c0d44d35e3ee7dc05386c60a8b81240'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): the five step-by-step commands are retired and the one open act is decoded strictly (OPENED with its
+  // finalized version, or one bounded word); the moments answer carries each moment's analytical state (OWN, HELD,
+  // ABSENT); every other read, decoder and route is unchanged. Previous pin: fe23127c.
+  // REPLAY-RECOVERY-01 FINAL-DECISIONS RE-ANCHOR (the Product Owner's final decisions, 2026-12-01; 0209; the controlled
+  // amendment's §7, a declared re-anchor): each moment carries `voiceUnavailable` (a spoken message whose recording can no longer be read,
+  // shown by its words: true only with ORIGINAL_TEXT, or the answer is refused whole); every other read, decoder and route is unchanged. Previous pin: 26c5f355.
+  ['apps/api/src/replay/replay.service.ts', 'a1249cdf2a328224ef9696492653069a7c1a0d9996f0bd936ef0673f5b9b8d9d'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D1, F-2 Option B: the Replay Reading's scope is typed as its class alone).
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay World rung keeps V1 Threads (no name / origin) and a Replay Reading omits `evidenceChange`; the scope is still typed as its class alone. Previous pin: 165fc747.
@@ -186,11 +200,20 @@ const FROZEN = [
   // re-anchor): the four G-1 answers' types (bounded words), additive only; every existing read, decoder and route is unchanged. Previous pin: c5854aa5.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
   // declared re-anchor): the historical name and the v2 hint's types (bounded words), additive only. Previous pin: b6a16a46.
-  ['apps/api/src/replay/replay.types.ts', '94e9240f069175a71bf9454c587dbadfb58064e95dff033051bc3bb2dda9f911'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): the draft and lifecycle command types are retired and the open act's request and answer types added
+  // (bounded words); every read type is unchanged. Previous pin: 94e9240f.
+  // REPLAY-RECOVERY-01 FINAL-DECISIONS RE-ANCHOR (the Product Owner's final decisions, 2026-12-01; 0209; the controlled
+  // amendment's §7, a declared re-anchor): the moment type adds `voiceUnavailable` (a boolean), additive only; every other type is unchanged.
+  // Previous pin: d2efdccf.
+  ['apps/api/src/replay/replay.types.ts', '1c789bf89b5cde1fe430816cc9def54f8b1c0dacc42268d1d3f9887d6d6d5657'],
   ['database/migrations/0169_replay_personal_secure_integration_erasure_v1.sql', '319435d8514b8d4621667d75dbd62efb645ed4beb38e769fcc479066eb52fa2d'],
   // S7-04 RE-ANCHOR (2026-10-19): the S7-02 Replay read keeps the current version the S7-01 read already answered
   // (`currentVersion`: its id, its revision, whether it is the private copy) - no new server field, no new route.
-  ['apps/mobile/src/runtime-entry/replay-api.ts', '83df75fb033d56213180f5e6f9dbe6a7715366026bbe4c3450e5da289a6b0f43'],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
+  // re-anchor): the draft commands are retired; the client's one command is the open act, whose body names only the
+  // command, the Session and what is opened; the three reads are unchanged. Previous pin: 83df75fb.
+  ['apps/mobile/src/runtime-entry/replay-api.ts', 'f389487656945c97913ec011f7aca26b84623bbb024f98dd9dde784b52f188de'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D2: the English of every S7-02 row and of the count APPROVED word for word; no Arabic changed).
   ['apps/mobile/src/replay-entry/copy.ts', 'e3afc223476941ce0e7d060947a3138da2a2eefee1d0ebfb31b7773f88d6aeaa'],
 ];
@@ -404,10 +427,15 @@ const DETECTORS = {
       if (/[؀-ۿ]/u.test(tsCode(text))) out.push(`${name}: every reader-facing word comes from a copy owner`);
     }
     const view = tsCode(w.composite['ReplayMomentComposite.tsx'] ?? '');
-    for (const reused of ['replayEntryCopy(language).openHead', 'replayEntryCopy(language).notAvailable', 'replayEntryCopy(language).failed', 'turns.userTurnName(text)', 'turns.replyTurnName(text)',
+    // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; the Product Owner's D-02 / D-03 and architectural clarification,
+    // principle 3): the preview limits are retired with the preview command, so the composite no longer says the S7-02
+    // open-head row or the S7-03 no-analysis row; both stay in their closed copy registers as history. Previous pin: the
+    // composite reused `replayEntryCopy(language).openHead`. Now: no Replay surface says either retired limit.
+    for (const reused of ['replayEntryCopy(language).notAvailable', 'replayEntryCopy(language).failed', 'turns.userTurnName(text)', 'turns.replyTurnName(text)',
       'sharedCopy(language).you', 'temporalSentence(language', 'spatialSentence(language']) {
       if (!view.includes(reused)) out.push(`the approved row is reused: ${reused}`);
     }
+    if (/\.openHead\b|\.previewAnalysisUnavailable\b|\bReplayPreviewLimit\b|MOMENT_NOT_SEALED/u.test(view)) out.push('no Replay surface says a retired preview limit (REPLAY-RECOVERY-01)');
     return out;
   },
 
@@ -493,6 +521,10 @@ const add = (key, path, text) => () => {
 };
 
 const PLANTED = [
+  ['the retired open-head limit said again (REPLAY-RECOVERY-01)', 'copyViolations', () => {
+    const w = shipped();
+    return { ...w, composite: { ...w.composite, 'ReplayMomentComposite.tsx': `${w.composite['ReplayMomentComposite.tsx']}\nconst said = replayEntryCopy(language).openHead;\n` } };
+  }],
   ['a Replay map of its own', 'rendererViolations', add('composite', 'ReplayMap.tsx', 'export function ReplayMap() { return null; }')],
   ['a Skia canvas in the composite', 'rendererViolations', add('composite', 'Glow.tsx', "import { Canvas } from '@shopify/react-native-skia';")],
   ['a copy of LivingAnalysisMap', 'rendererViolations', add('composite', 'Copied.tsx', "import { LivingAnalysisMap } from '../integration/composition/LivingAnalysisMap';")],

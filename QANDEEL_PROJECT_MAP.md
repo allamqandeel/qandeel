@@ -1,5 +1,15 @@
 # QANDEEL — Project Map
 
+> **`REPLAY-RECOVERY-01` — SOURCE-FIRST PERSONAL REPLAY — DELIVERED AS A DRAFT PULL REQUEST FOR REVIEW — NOT MERGED, NOT CLOSED — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** the first task of the Product Owner's `RECOVERY-01` roadmap: 1. REPLAY (active); 2. INTEL; 3. MAP; 4. VOICE; 5. IDENTITY & PREFERENCES (not started); 6. `QANDEEL-REAL-EXPERIENCE-02` (pending). `QANDEEL-REAL-EXPERIENCE-01` stays FAILED — NOT ACCEPTED BY THE PRODUCT OWNER. Evidence: the [REPLAY-RECOVERY-01 record](docs/e2e/QANDEEL_REPLAY_RECOVERY_01_RECORD_v1.md). The candidate [controlled amendment v1.0](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0.md) binds only when the pull request merges on the Product Owner's explicit authorization; migration `0209` (next free `0210`). The Product Owner's six permanent architectural principles bind Replay: one engine, modified and superseded in place; one source of truth; obsolete paths retired with no fallback; backward compatibility without a competing legacy runtime; exact user selection; version and regression control. The Product Owner's final decisions (2026-12-01) are applied in the same pull request: the conversation's Replay list returns the newest 100; a recording no longer kept never refuses a Replay (the message is shown by its words with the approved RA-03, and no audio is made); every viewable Replay is exportable, a legacy `PREVIEW_READY` one included, finalized by the video's one prepare act. The 30-day audio retention, 10 000 written messages per video, no Replay of a call in progress and the 100-entry list are approved limits. The amendment's §7 records them. `QAN-BL-INTEL-08` (Issue #421) stays admitted as recorded; `QAN-BL-REPLAY-LIM-02` was admitted and is tombstoned by those decisions. **Backlog: 124 items** (62 / 5 / 19 / 38 by status; 69 / 50 / 5 by severity). Every release blocker, `HONOR-CORR-01` (suspended) and the physical-iPhone requirement are preserved; nothing here authorizes a merge, a deployment or another recovery task.
+>
+> **`QANDEEL-REAL-EXPERIENCE-01` — FIRST REAL EXPERIENCE DONE (two HONOR calls, 2026-12-01) — NOT ACCEPTED BY THE PRODUCT OWNER; INVESTIGATION DELIVERED OUTSIDE `main` — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** the milestone remains a product-acceptance milestone, not a backlog item. Its report, investigation and recovery proposal live at `E:/QANDEEL_REPORTS/QANDEEL-REAL-EXPERIENCE-01/` (not in the repository). First governance outcome: **`QAN-BL-INTEL-08` admitted** (GitHub Issue #421; the `0191` per-user calendar-day analysis budget as artificial daily rationing of funded use), owner Stage 9, `HIGH`, `DEFERRED — OWNED`; `QAN-BL-INTEL-05`'s reopen condition is met (Backlog §5 / change log). Migration `0191` and every runtime file are unchanged; nothing here authorizes implementation. Backlog: 123 items.
+>
+> **S8B-07 CP2-B — MERGED through PR #420 AS `9820c4e9` (ACCEPTED HEAD `e8d4dfdc`) WITH TWO SCOPED CI EXCEPTIONS — ENGINEERING SCOPE ONLY, NOT CLOSED; `QANDEEL-REAL-EXPERIENCE-01` AUTHORIZED AND IN PREPARATION — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.27. Where it differs from the entries below, it binds.
+> - **Merged:** PR #420 as `9820c4e9` on `main` (2026-12-01), on the Product Owner's explicit authorization (the exception record on the pull request). The merge is engineering-only: not product acceptance, not production readiness, no deployment, hosting or opened gate. Migrations `0207` / `0208` are merged, not hosted.
+> - **Exact-head CI, preserved as it is:** API, Mobile, Targeted, S8B-06 native and World (three devices) PASS. **EX-1:** the iOS Replay gate's iPhone 17 English J cases and iPhone SE C-SEEK-PLAYING are NOT TESTED (`QAN-BL-CI-04` / `QAN-BL-CI-06`, open). **EX-2:** the native export simulator job's chrm test failed ("no end of stream"); unresolved simulator / native writer validation; a real iPhone hardware export stays mandatory before production. Nothing red is called green.
+> - **BG-08 / BG-09:** reconciled in the Backlog's change log; no item admitted or closed; CP2-B is MERGED (engineering scope) — NOT CLOSED; S8B-07 is not closed. CP3, S8B-08, `INTEL-SEMANTIC-REVIEW-01` and Stage 9 / PUB-GATE are not started. Every release blocker, HONOR-CORR-01 and the physical-iPhone requirement are preserved.
+> - **`QANDEEL-REAL-EXPERIENCE-01`** (Project Map §5): authorized by the Product Owner on 2026-12-01 under its own paid-resource authorization, without a financial cap, a duration cap or a topic restriction, scoped to that milestone only. It is in preparation on merged `main` with real providers on the physical HONOR; its status stays NOT STARTED until the Product Owner's call actually happens, and it is never PASS before that.
+>
 > **S8B-07 CP2-B — CONSOLIDATED CI CORRECTION — ONE CORRECTIVE PUSH TO DRAFT PR #420: NOT MERGED, NOT CLOSED — 2026-12-01, latest (status only; a dated addendum; the entries below are kept as written):** [S8B-07 record](docs/e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.26. Where it differs from the entries below, it binds.
 > - **API CI:** the verifier's two H2 hazards in `database/verify-migration-0208.mjs` are corrected without weakening a check. It passes locally: 0 hazards, the contract 33 / 33, and 29 / 29 on PostgreSQL 17.
 > - **iOS Replay and World gates on `79b74467`:** the NOT TESTED cases come from the known Maestro tap classes `QAN-BL-CI-06` / `QAN-BL-CI-04`. There is no product or COSMOS change.
@@ -995,8 +1005,8 @@ product-acceptance milestone, not a new software task and not a backlog item.
 | Technical support | Claude Code |
 | Review and analysis | ChatGPT |
 | Timing | after Replay is complete in its current approved scope (S8B-07 CP2-B, `REPLAY-DIST-01`), and before production launch. It is not deferred past Stage 9 because public publishing's production activation is |
-| Status | **NOT STARTED.** Never PASS before it actually happens |
-| Depends on | `REPLAY-DIST-01` implemented and accepted on device; the Product Owner's separate prior approval for any paid AI resources |
+| Status | **NOT STARTED — AUTHORIZED AND IN PREPARATION (2026-12-01).** The Product Owner's "FINAL PRODUCT OWNER EXECUTION AUTHORIZATION" of 2026-12-01 authorizes the experience on merged `main` (PR #420, `9820c4e9`) with the real paid AI, ASR, TTS and infrastructure resources it needs, including its Replay and video export: no financial cap, no duration cap, no topic restriction, and no interference by the implementer. The authorization is specific to this milestone. Never PASS before it actually happens |
+| Depends on | `REPLAY-DIST-01` implemented and accepted on device (merged through PR #420 as `9820c4e9`, 2026-12-01, engineering scope); the Product Owner's separate prior approval for any paid AI resources (given 2026-12-01 for this milestone only) |
 | Blocks | production launch (with the release gates of `QAN-BL-REPLAY-S9-01` D) |
 
 **The experience:**
@@ -1033,6 +1043,19 @@ The measurements above are recorded with it.
 - It does not replace any engineering test.
 - Its results may feed `INTEL-SEMANTIC-REVIEW-01` (`QAN-BL-INTEL-07`) only after the Product Owner approves using that
   call's content for it.
+
+*Addendum 2026-12-01:* the real experience happened (two calls on the physical HONOR with real providers); the Product
+Owner did **not** accept it and authorized a comprehensive investigation only. The investigation, the Replay correction
+proposal and the consolidated recovery plan are delivered outside the repository
+(`E:/QANDEEL_REPORTS/QANDEEL-REAL-EXPERIENCE-01/investigation/`). First governance outcome: `QAN-BL-INTEL-08` admitted
+(Issue #421); `QAN-BL-INTEL-05`'s reopen condition met. The milestone stays a product-acceptance milestone, not a
+backlog item; no implementation is authorized by it.
+
+*Addendum 2026-12-01 (`RECOVERY-01`):* the milestone stays FAILED — NOT ACCEPTED. The Product Owner approved the
+`RECOVERY-01` roadmap: REPLAY first (`REPLAY-RECOVERY-01`, the [REPLAY-RECOVERY-01 record](docs/e2e/QANDEEL_REPLAY_RECOVERY_01_RECORD_v1.md); a Draft pull request, not merged), then INTEL,
+MAP, VOICE and IDENTITY & PREFERENCES (not started), then `QANDEEL-REAL-EXPERIENCE-02` (pending). The Replay proof ran on
+an isolated copy of the experience database; the original database, its recordings, logs and analytical evidence were
+not written.
 
 ### S8A-01 — 2026-10-21 (MERGED through PR #353 as `d566a7e7`; within the 2026-10-20 direction below)
 
@@ -2174,6 +2197,7 @@ historical and are not edited. Only the entry points that pointed at them were c
 
 | Trap | What it says | What is true now |
 |---|---|---|
+| A migration-seeded IMMUTABLE policy row read as calibration (`0191` `call_analysis_policy_v1`, `daily_attempt_budget` = 2000 per UTC day) | "L5: three attempts, then PARKED and retried later within the daily budget" (a cost bound) | the row encodes a per-user calendar-day ration of funded use that no canonical economy decision made; the Product Owner rejected artificial daily rationing on 2026-12-01 (`QAN-BL-INTEL-08`, Issue #421). Check seeded numeric policy against the Roadmap's economy section instead of treating it as calibration |
 | [Core Checkpoint v2](docs/canonical-authority/experience-architecture/core-checkpoint/QANDEEL_CANONICAL_CORE_CHECKPOINT_v2.md) | `Status: CURRENT CANONICAL ENTRY POINT` | current **as of 2026-09-03** only. Historical / upstream. Its frozen North Star is still quoted by the Current State. The current entry point is `QANDEEL_CURRENT_STATE.md` |
 | Navigation Checkpoint `START_HERE.md`, `NEXT_STAGE_HANDOFF.md`, `README_UPLOAD_TO_NEW_CHAT.md` | "NEXT: Stage 5"; "We are starting Stage 5" | Stage 5 and Stage 6 both closed on 2026-09-03, and implementation has run since |
 | The Connected Worlds architecture closure | "Implementation: NOT STARTED", "next phase", and a §14 plan numbered I-00 … I-10 | implementation ran through I-01 … I-07 ([`CANONICAL_AUTHORITY_INDEX.md`](docs/canonical-authority/CANONICAL_AUTHORITY_INDEX.md)). The executed phase numbers differ from §14, so resolve an `I-0N` against the closed record that uses it |

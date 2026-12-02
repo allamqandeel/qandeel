@@ -54,8 +54,12 @@ export interface ReplayDraft {
   readonly revision: number;
   readonly coverageClass: ReplayCoverageClass;
   readonly selectedMomentCount: number;
-  readonly firstTc: number;
-  readonly lastTc: number;
+  /**
+   * REPLAY-RECOVERY-01 (0209): the first and last analytical Session Position the selection carries, or both null when
+   * none of its messages has an analytical position yet (a source-first Replay is born from the messages themselves).
+   */
+  readonly firstTc: number | null;
+  readonly lastTc: number | null;
   readonly sourceState: ReplayDraftSourceState;
   readonly updatedAt: string;
 }
@@ -114,24 +118,41 @@ export type ReplayVersionView =
     readonly coverageClass: ReplayCoverageClass;
     readonly momentCount: number;
     readonly temporalDiscontinuityCount: number;
-    readonly firstTc: number;
-    readonly lastTc: number;
+    /** REPLAY-RECOVERY-01 (0209): both null when no moment of the version has an analytical position of its own. */
+    readonly firstTc: number | null;
+    readonly lastTc: number | null;
     readonly renderContract: ReplayRenderContract;
     readonly viewing: ReplayViewing;
   }
   | { readonly outcome: 'UNAVAILABLE' };
 
+/**
+ * REPLAY-RECOVERY-01 (0209; the Product Owner's D-02 / D-03 / D-04): what a moment's analysis is. `OWN` - its own sealed
+ * analysis at its Session Position; `HELD` - its own was not sealed when the Replay was opened, so it shows the latest
+ * sealed analysis before it, never hindsight; `ABSENT` - no sealed analysis existed before it: the moment is shown as
+ * itself, with no analysis claimed. The message is never removed because its analysis is missing.
+ */
+export type ReplayAnalysisState = 'OWN' | 'HELD' | 'ABSENT';
+
 export interface ReplayMoment {
-  /** 1 .. momentCount, in canonical chronology. */
+  /** 1 .. momentCount, in the order the conversation happened. */
   readonly ordinal: number;
-  /** The Session Position the moment represents: the TC of its historical analysis. */
-  readonly tc: number;
+  /** The Session Position the message itself represents, or null when it has none yet (source-first, 0209). */
+  readonly tc: number | null;
+  readonly analysisState: ReplayAnalysisState;
+  /** The Session Position whose sealed analysis the moment shows: its own (OWN), the one it holds (HELD), or null (ABSENT). */
+  readonly analysisTc: number | null;
   readonly sourceRole: ReplaySourceRole;
   readonly originalMedium: ReplayOriginalMedium;
   /** How many source messages were omitted immediately before this moment: machine truth about ABSENCE, naming nothing. */
   readonly omittedBefore: number;
   /** The exact committed text, from the source itself, ONLY while the version is viewable; null otherwise. */
   readonly text: string | null;
+  /**
+   * REPLAY-RECOVERY-01 (the Product Owner's final decision 2, 2026-12-01): the message was spoken, its recording can no
+   * longer be read, and it is presented by its words (ORIGINAL_TEXT). The reader is told so; its voice is never replaced.
+   */
+  readonly voiceUnavailable: boolean;
 }
 
 export type ReplayMomentsView =
@@ -191,50 +212,33 @@ export type ReplayMomentAnalysisView =
     readonly sourceProvenance: HistoricalRung<DisclosedSourceProvenanceRung>;
   }
   /** The version is not viewable now (see the version's `viewing`): no analysis stands in for it. */
-  | { readonly outcome: 'NOT_VIEWABLE'; readonly ordinal: number; readonly tc: number }
+  | { readonly outcome: 'NOT_VIEWABLE'; readonly ordinal: number; readonly tc: number | null }
   /** The canonical analysis no longer re-derives to exactly what the version froze. */
   | { readonly outcome: 'ANALYSIS_NOT_CURRENTLY_AVAILABLE'; readonly ordinal: number; readonly tc: number }
+  /**
+   * REPLAY-RECOVERY-01 (0209): no sealed analysis existed at or before this moment. Nothing is claimed for it, and nothing
+   * invented; `tc` is the message's own Session Position, or null when it has none.
+   */
+  | { readonly outcome: 'NOT_ANALYZED'; readonly ordinal: number; readonly tc: number | null }
   | { readonly outcome: 'UNAVAILABLE' };
 
-/** The bounded refusal words of the gated commands (migration 0169 section 3). */
-export type ReplayRefusal =
-  | 'NOT_AVAILABLE_NOW'
-  | 'UNAVAILABLE'
-  | 'NOT_WHOLE_MESSAGES'
-  | 'CHANGED'
-  | 'SOURCE_CHANGED'
-  | 'MOMENT_NOT_SEALED'
-  | 'ANALYSIS_UNAVAILABLE'
-  | 'ANALYSIS_CHANGED'
-  | 'LIFECYCLE_NOT_ELIGIBLE'
-  | 'SELECTION_NOT_SUPPORTED'
-  | 'COMMAND_CONFLICT';
+/**
+ * REPLAY-RECOVERY-01 (0209 section 5; the Product Owner's D-01 / D-05 / D-06): the one act that opens a Replay of the
+ * caller's own conversation - all of it, one finished call, a part of either, or one message - directly, with no draft
+ * to save and no further step. `RECORDING_UNAVAILABLE` says an original voice can no longer be played; it is never
+ * replaced by synthesis or a transcript. `CHANGED` / `SOURCE_CHANGED` say the conversation moved while opening: open again.
+ */
+export type ReplayOpenRefusal = 'NOT_AVAILABLE_NOW' | 'UNAVAILABLE' | 'RECORDING_UNAVAILABLE' | 'CHANGED' | 'SOURCE_CHANGED' | 'COMMAND_CONFLICT';
 
-export type ReplayDraftCommandView =
+export type ReplayOpenView =
   | {
-    readonly outcome: 'CREATED' | 'REVISED';
-    readonly replayId: string;
-    readonly lifecycle: ReplayLifecycle;
-    readonly draftRevision: number;
-    readonly coverageClass: ReplayCoverageClass;
-    readonly selectedMomentCount: number;
-  }
-  | { readonly outcome: ReplayRefusal };
-
-export type ReplayPreviewView =
-  | {
-    readonly outcome: 'PREVIEW_READY';
+    readonly outcome: 'OPENED';
     readonly replayId: string;
     readonly versionId: string;
-    readonly versionRevision: number;
     readonly momentCount: number;
-    readonly temporalDiscontinuityCount: number;
+    readonly coverageClass: ReplayCoverageClass;
   }
-  | { readonly outcome: ReplayRefusal };
-
-export type ReplayFinalizeView =
-  | { readonly outcome: 'FINALIZED'; readonly replayId: string; readonly versionId: string; readonly versionRevision: number }
-  | { readonly outcome: ReplayRefusal };
+  | { readonly outcome: ReplayOpenRefusal };
 
 /**
  * S8B-07 CP2-B G-1 (0207 section 10b; the Product Owner's "G-1 FINAL AUTHORIZATION", 2026-11-30) - the creator's own path
@@ -269,6 +273,3 @@ export type ReplayVideoUnpublishView =
   | { readonly outcome: 'UNPUBLISHED' | 'ALREADY_UNPUBLISHED'; readonly packageId: string }
   | { readonly outcome: 'NOT_AVAILABLE_NOW' | 'COMMAND_CONFLICT' };
 
-export type ReplayReopenView =
-  | { readonly outcome: 'REOPENED'; readonly replayId: string; readonly lifecycle: ReplayLifecycle; readonly reopenedFromVersionId: string }
-  | { readonly outcome: ReplayRefusal };

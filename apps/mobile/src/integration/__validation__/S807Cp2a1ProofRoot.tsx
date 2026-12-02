@@ -3,10 +3,12 @@
  *
  * One build, two scenes, chosen by one tap on a plain validation chooser (no Product copy):
  *
- *   journey     R-1 / O-3 — the S7-04 proof root as it is (`S704ProofRoot`): the PRODUCTION phase surface over the
- *               production runtime, the proof world's in-memory identity and scripted network, and the REAL-PATH captured
- *               Replay wire. A part is chosen and saved in the Conversation; the saved line and its one action are the
- *               shipped ones, and the action opens the exact Replay just saved.
+ *   journey     REPLAY-RECOVERY-01 (was R-1 / O-3) — the S7-04 proof surface (`S704ProofSurface`): the PRODUCTION phase surface
+ *               over the production runtime, the proof world's in-memory identity and scripted network, and the
+ *               REAL-PATH captured Replay wire. The whole conversation, or a part chosen in the Conversation, opens in
+ *               ONE act and the player shows it: no Save, no saved line. A one-line readout (`irg-open-request`) says
+ *               what the last open act named (the world's `openRequests`); the gate reads it once the player is left,
+ *               since the player's modal root hides anything beside it.
  *   continuous  R-2 / O-4, R-3 / O-5 — the shipped Replay player with the shipped original-audio surface (its one
  *               timeline included) over the labelled SYNTHETIC Replay Media Service and streaming player of the player
  *               tests (`original-audio/__fixtures__`), in real time: 1 text · 2 and 3 audio · 5 text · 6 audio, two
@@ -31,13 +33,15 @@ import {
 } from '../../appearance';
 import { createReplayAudioSurface } from '../../original-audio/ReplayAudioViews';
 import { REPLAY, SESSION, world } from '../../original-audio/__fixtures__/replay-audio-world';
-import type { ReplayDraftHandoff } from '../../replay-entry';
 import { ReplayPlayer, type ReplayPlayerSurface } from '../../replay-player';
 import { deviceProductLanguage } from '../locale/device-locale';
 import { createCp2a1ProofMonitor, formatCp2a1Reading, type Cp2a1ProofMonitor } from './cp2a1-proof-monitor';
-import { S704ProofRoot } from './S704ProofRoot';
+import { S704ProofSurface } from './S704ProofRoot';
+import { createS704ProofWorld } from './s704-proof-world';
 
 export const CP2A1_PROOF_READOUT_TEST_ID = 'irg-readout';
+/** REPLAY-RECOVERY-01: the journey's readout of the last open act. */
+export const OPEN_REQUEST_READOUT_TEST_ID = 'irg-open-request';
 
 function Readout({ monitor }: { readonly monitor: Cp2a1ProofMonitor }) {
   const reading = useSyncExternalStore(monitor.subscribe, monitor.reading);
@@ -77,15 +81,27 @@ function Continuous() {
   const [language] = useState(deviceProductLanguage);
   useEffect(() => {
     const stop = built.monitor.start();
-    built.w.player.openSaved({
-      sessionId: SESSION, replayId: REPLAY, draftRevision: 1, coverage: 'SELECTED_EXCERPT', selectedMomentCount: 6,
-    } as unknown as ReplayDraftHandoff);
+    built.w.player.openSaved({ sessionId: SESSION, replayId: REPLAY });
     return stop;
   }, [built]);
   return (
     <AppearanceProvider authority={built.appearance}>
       <ReplayPlayer controller={built.monitor.controller} language={language} insets={insets} surface={built.surface} />
     </AppearanceProvider>
+  );
+}
+
+/** REPLAY-RECOVERY-01: the S7-04 journey, its open-act readout laid over it (it takes no touch and moves nothing). */
+function Journey() {
+  const [world] = useState(createS704ProofWorld);
+  const line = useSyncExternalStore(world.openRequests.subscribe, world.openRequests.get);
+  return (
+    <View style={styles.root}>
+      <S704ProofSurface world={world} />
+      <View pointerEvents="none" style={styles.overlay}>
+        <Text testID={OPEN_REQUEST_READOUT_TEST_ID} accessibilityLabel={line} style={styles.readout}>{line}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -105,7 +121,7 @@ function Chooser({ onChoose }: { readonly onChoose: (scene: Scene) => void }) {
 
 export function S807Cp2a1ProofRoot() {
   const [scene, setScene] = useState<Scene | null>(null);
-  if (scene === 'journey') return <S704ProofRoot />;
+  if (scene === 'journey') return <Journey />;
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics} style={styles.root}>

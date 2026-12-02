@@ -10,13 +10,15 @@
  *   - The selection mode is the conversation's own messages, through the `ConversationSurface` selection seam. Its bar
  *     stands where the composer is; the composer's words are untouched and return with it.
  *
- * S8B-07 CP2-A.1 (O-3): a save in flight says RS-03, a save not done says RS-04 with RS-05, and the saved line stays until
- * the reader opens the entry again or starts another selection, with its way to the saved Replay (RS-02).
+ * REPLAY-RECOVERY-01 (the Product Owner's D-05 / D-06 / D-07, 2026-12-01): nothing is saved first. The whole conversation
+ * opens at once; a part opens with RS-02 «فتح إعادة العرض» once one message (or more) is chosen. The reader is told only
+ * the three outcomes - it opened (the player shows it), «هذا غير متاح الآن.», or «تعذّر ذلك الآن.» with «إعادة المحاولة» -
+ * and nothing while it opens but a busy state (there is no loading sentence). Every word is an APPROVED row.
  *
  * Every word is `copy.ts`'s or `save-copy.ts`'s. Nothing here reads or draws any Analysis, map, graphic or motion state, and nothing here
  * holds selection state: the controller does, by message id.
  */
-import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, BackHandler, findNodeHandle, Text, View } from 'react-native';
 
 import {
@@ -36,7 +38,7 @@ import type { ChromeLanguage } from '../orientation-chrome';
 import type { ConversationExchangeView } from '../runtime-entry';
 import { replayEntryCopy } from './copy';
 import { replaySaveCopy } from './save-copy';
-import { displayedMessageIds, selectionMarks } from './replay-anchors';
+import { displayedMessageIds } from './replay-anchors';
 import type { ReplayEntryController, ReplaySelectionState } from './replay-entry-controller';
 
 const BUSY_OPACITY = 0.6;
@@ -130,8 +132,7 @@ export function ReplayEntryMenu({ controller, language, insets }: ReplayEntryMen
   if (state.menu === null) return null;
   const end = oppositeSide(readerSide(language));
   const writing = readerDirection(language);
-  const draft = state.menu.savedDraft;
-  const item = (label: string, choice: 'WHOLE' | 'PART' | 'SAVED_DRAFT', testID: string) => (
+  const item = (label: string, choice: 'WHOLE' | 'PART', testID: string) => (
     <Control palette={palette} language={language} accessibilityLabel={label} onPress={() => controller.choose(choice)} testID={testID} style={{ paddingHorizontal: 14 }}>
       <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing, textAlign: readerSide(language) }}>{label}</Text>
     </Control>
@@ -154,7 +155,6 @@ export function ReplayEntryMenu({ controller, language, insets }: ReplayEntryMen
     >
       {item(copy.whole, 'WHOLE', 'qandeel-replay-choose-whole')}
       {item(copy.part, 'PART', 'qandeel-replay-choose-part')}
-      {draft !== 'LOADING' && draft !== null ? item(copy.savedDraft, 'SAVED_DRAFT', 'qandeel-replay-choose-saved-draft') : null}
     </View>
   );
 }
@@ -172,11 +172,10 @@ export function ReplaySelectionBar({ controller, selection, language, insets }: 
   const copy = replayEntryCopy(language);
   const saveCopy = replaySaveCopy(language);
   const writing = readerDirection(language);
-  const saving = selection.command?.phase === 'SAVING';
-  const unconfirmed = selection.command?.phase === 'UNCONFIRMED';
-  // RS-04: nothing was saved; RS-05 saves the same selection again, under a new command.
-  const saveFailed = selection.command === null && selection.problem === 'SAVE_FAILED';
-  const canSave = selection.command === null && selection.range !== null;
+  const saving = selection.command?.phase === 'OPENING';
+  // It did not work: «إعادة المحاولة» opens the same part again.
+  const failed = selection.command?.phase === 'FAILED';
+  const canOpen = selection.command === null && selection.range !== null;
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -186,17 +185,11 @@ export function ReplaySelectionBar({ controller, selection, language, insets }: 
     return () => subscription.remove();
   }, [controller]);
 
-  const problem = selection.problem === 'CHANGED' ? copy.changed
-    : selection.problem === 'NOT_PROVABLE' ? copy.notProvable
-    : selection.problem === 'UNCONFIRMED' ? copy.unconfirmed
-    : selection.problem === 'FAILED' ? copy.failed
-    : selection.problem === 'SAVE_FAILED' ? saveCopy.saveFailed
-    : null;
-  // RS-03 while the save is in flight, in place of what is chosen.
-  const what = saving ? saveCopy.saving
-    : selection.range !== null ? copy.count(selection.range.messageCount) : selection.scope === 'PART' ? copy.pickHint : null;
-  const primaryLabel = unconfirmed || saveFailed ? saveCopy.tryAgain : copy.save;
-  const primaryEnabled = unconfirmed || canSave;
+  const problem = selection.problem === 'NOT_AVAILABLE' ? copy.notAvailable : selection.problem === 'FAILED' ? copy.failed : null;
+  // What is chosen: the hint until a message is, then how many messages the part holds.
+  const what = selection.range !== null ? copy.count(selection.range.messageCount) : copy.pickHint;
+  const primaryLabel = failed ? saveCopy.tryAgain : saveCopy.openReplay;
+  const primaryEnabled = failed || canOpen;
 
   return (
     <View
@@ -211,11 +204,6 @@ export function ReplaySelectionBar({ controller, selection, language, insets }: 
         paddingEnd: (writing === 'rtl' ? insets.left : insets.right) + 10,
       }}
     >
-      {selection.range !== null && selection.range.reachesOpenHead ? (
-        <Text testID="qandeel-replay-open-head" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing, paddingBottom: 4 }}>
-          {copy.openHead}
-        </Text>
-      ) : null}
       {problem === null ? null : (
         <Text testID="qandeel-replay-problem" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing, paddingBottom: 4 }}>
           {problem}
@@ -241,8 +229,8 @@ export function ReplaySelectionBar({ controller, selection, language, insets }: 
           language={language}
           accessibilityLabel={primaryLabel}
           accessibilityState={{ busy: saving, disabled: !primaryEnabled }}
-          onPress={unconfirmed ? controller.retry : controller.save}
-          testID={unconfirmed || saveFailed ? 'qandeel-replay-try-again' : 'qandeel-replay-save'}
+          onPress={failed ? controller.retry : controller.confirm}
+          testID={failed ? 'qandeel-replay-try-again' : 'qandeel-replay-open'}
           style={{ paddingHorizontal: 10, opacity: primaryEnabled ? 1 : BUSY_OPACITY }}
         >
           <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{primaryLabel}</Text>
@@ -268,15 +256,22 @@ export function useReplaySelection(
   const selection = state.selection;
   return useMemo(() => {
     if (selection === null) return null;
-    const proof = typeof selection.proof === 'object' ? selection.proof : null;
-    const marks = proof === null
-      ? new Map<string, ConversationSelectionMark>()
-      : selectionMarks(proof, displayedMessageIds(exchanges), selection.scope === 'WHOLE'
-        ? { kind: 'WHOLE' }
-        : { kind: 'PART', firstId: selection.firstId, lastId: selection.lastId });
+    // Every message shown can be chosen (REPLAY-RECOVERY-01, D-02 / D-03: the newest one too); the part is EXACTLY what
+    // the server will open - the messages between its two ends, never extended to an answer and never shortened.
+    const displayed = displayedMessageIds(exchanges);
+    const inside = new Set(selection.range?.messageIds ?? []);
+    const marks = new Map<string, ConversationSelectionMark>();
+    displayed.forEach((id, i) => {
+      const mark = inside.has(id) ? 'IN' as const : 'OUT' as const;
+      marks.set(id, Object.freeze({
+        mark,
+        joinAbove: mark === 'IN' && i > 0 && inside.has(displayed[i - 1]!),
+        joinBelow: mark === 'IN' && i + 1 < displayed.length && inside.has(displayed[i + 1]!),
+      }));
+    });
     return Object.freeze({
-      title: selection.scope === 'WHOLE' ? copy.whole : copy.part,
-      interactive: selection.scope === 'PART' && selection.command === null && proof !== null,
+      title: copy.part,
+      interactive: selection.command?.phase !== 'OPENING',
       markOf: (id: string) => marks.get(id.toLowerCase()) ?? null,
       onToggle: (id: string) => controller.toggle(id),
       bar: <ReplaySelectionBar controller={controller} selection={selection} language={language} insets={insets} />,
@@ -288,24 +283,24 @@ export interface ReplayNoticeLineProps {
   readonly controller: ReplayEntryController;
   readonly language: ChromeLanguage;
   readonly insets: { readonly left: number; readonly right: number };
-  /** S7-04: the player's one action on a saved draft (its Preview), handed in by the composition. Default: none. */
-  readonly action?: ReactNode;
 }
 
 /**
- * The one line after a save, or when the gate refused: above the composer, never a dialog. It has no control of its own.
- * The unavailable line goes when the conversation moves on; S8B-07 CP2-A.1 (O-3): the saved line (RS-01 after a part)
- * stays until the entry is opened again or another selection starts, and carries the action the composition hands it —
- * RS-02, which opens the exact Replay saved — and nothing when the gate refused.
+ * The one line of an act of the whole conversation or a call, above the composer, never a dialog (REPLAY-RECOVERY-01):
+ * busy while it opens (said to assistive technology only), «هذا غير متاح الآن.» when it is not available (the line goes
+ * when the conversation moves on), or «تعذّر ذلك الآن.» with «إعادة المحاولة» when it did not work. When it opens, the
+ * player shows it and the line is gone.
  */
-export function ReplayNoticeLine({ controller, language, insets, action = null }: ReplayNoticeLineProps) {
+export function ReplayNoticeLine({ controller, language, insets }: ReplayNoticeLineProps) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const palette = usePalette();
   const copy = replayEntryCopy(language);
   if (state.notice === null) return null;
   const writing = readerDirection(language);
-  const text = state.notice === 'SAVED_WHOLE' ? copy.savedWhole : state.notice === 'SAVED_PART' ? copy.savedPart : copy.notAvailable;
-  const openHead = state.notice !== 'NOT_AVAILABLE' && state.saved !== null && state.saved.reachesOpenHead;
+  if (state.notice === 'OPENING') {
+    return <View testID="qandeel-replay-notice-opening" accessible accessibilityState={{ busy: true }} style={{ minHeight: 24 }} />;
+  }
+  const text = state.notice === 'FAILED' ? copy.failed : copy.notAvailable;
   return (
     <View
       testID="qandeel-replay-notice"
@@ -320,11 +315,13 @@ export function ReplayNoticeLine({ controller, language, insets, action = null }
     >
       <View accessible accessibilityLiveRegion="polite">
         <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{text}</Text>
-        {openHead ? (
-          <Text testID="qandeel-replay-notice-open-head" style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.openHead}</Text>
-        ) : null}
       </View>
-      {state.notice !== 'NOT_AVAILABLE' && state.saved !== null ? action : null}
+      {state.notice === 'FAILED' ? (
+        <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={controller.retry} testID="qandeel-replay-notice-try-again"
+          style={{ alignSelf: 'flex-start', paddingHorizontal: 12, marginTop: 2 }}>
+          <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{copy.tryAgain}</Text>
+        </Control>
+      ) : null}
     </View>
   );
 }

@@ -123,7 +123,7 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
   beforeEach(() => { mockStart.mockReset(); mockDistribution.mockReset(); });
 
   function harness(over: { hint?: ReplayVideoAvailability | null; native?: boolean; live?: boolean;
-    prepare?: (destination: string) => unknown; outcome?: ReplayExportOutcome; capable?: boolean } = {}) {
+    prepare?: (destination: string) => unknown; outcome?: ReplayExportOutcome; capable?: boolean; cancelHangs?: boolean } = {}) {
     const log: string[] = [];
     let live = over.live ?? false;
     let seq = 0;
@@ -138,7 +138,7 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
     };
     const audio = { prepare: jest.fn(), revalidate: jest.fn(), release: jest.fn(async () => { log.push('release'); }), setId: () => S };
     let resolve: (o: ReplayExportOutcome) => void = () => undefined;
-    const cancel = jest.fn(() => resolve({ kind: 'CANCELLED', cause: 'USER' }));
+    const cancel = jest.fn(() => { if (over.cancelHangs !== true) resolve({ kind: 'CANCELLED', cause: 'USER' }); });
     mockStart.mockImplementation((request: { id: string }) => {
       log.push(`export ${request.id}`);
       return { done: over.outcome !== undefined ? Promise.resolve(over.outcome) : new Promise<ReplayExportOutcome>((r) => { resolve = r; }), cancel };
@@ -148,7 +148,7 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
       api,
       distribution: {} as ReplayVideoPorts['distribution'],
       native: over.native === false ? null : ({ capability: () => ({ capable: over.capable ?? true, reasons: [] }) } as unknown as ReplayVideoPorts['native']),
-      delivery: {} as ReplayVideoPorts['delivery'],
+      delivery: { discardWorkingCopy: jest.fn((path: string) => { log.push(`drop ${path}`); return true; }) } as unknown as ReplayVideoPorts['delivery'],
       audio: jest.fn((packageId: string) => { log.push(`audio ${packageId}`); return audio as never; }),
       renderer: jest.fn(() => ({ draw: jest.fn(), dispose: jest.fn() })),
       liveCall: { isLive: () => live, subscribe: () => () => undefined },
@@ -300,5 +300,88 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
     await flush();
     h.controller.dispose();
     expect(h.cancel).toHaveBeenCalled();
+  });
+
+  // REPLAY-RECOVERY-01 (HONOR, call 2 of QANDEEL-REAL-EXPERIENCE-01 on the isolated copy): a video made from one Replay,
+  // its sheet left open when Back closed the player, was drawn over the next Replay opened, and its controls took that
+  // player's taps. A video belongs to the version it is made from: closing keeps it, another version ends it.
+  it('a video belongs to its version: closing the player keeps it; showing another version ends it, silently', async () => {
+    const A = { replayId: R, versionId: V };
+    const B = { replayId: 'eeeeeeee-0000-4000-8000-000000000005', versionId: 'ffffffff-0000-4000-8000-000000000006' };
+    const done: ReplayExportOutcome = { kind: 'DONE', path: '/private/x.mp4', frames: 1, reused: 0, bytes: 1, peakBytes: 1, encoder: 'e' };
+
+    // A finished video's sheet: kept while the player is closed and when the same version opens again.
+    const h = harness();
+    h.controller.observe(A);
+    await flush();
+    const pressed = h.controller.create(h.build);
+    await flush();
+    h.finish(done);
+    await pressed;
+    expect(h.controller.getState().phase).toBe('READY');
+    h.controller.observe(null);
+    h.controller.observe({ ...A });
+    expect(h.controller.getState().phase).toBe('READY');
+    expect(h.controller.copyPath()).toBe('/private/x.mp4');
+    expect(h.log).not.toContain('discard');
+    // Another version: the sheet is closed and its copy discarded; that version's own offer follows.
+    h.controller.observe(null);
+    h.controller.observe(B);
+    expect(h.log).toContain('discard');
+    expect(h.controller.copyPath()).toBeNull();
+    expect(h.controller.getState()).toMatchObject({ phase: 'IDLE', distribution: null, notice: null });
+    await flush();
+    expect(h.controller.getState().phase).toBe('OFFERED');
+    expect(h.api.availability).toHaveBeenLastCalledWith(B.replayId, B.versionId);
+
+    // A creation still running: closing keeps it; another version cancels it with no notice, and nothing reaches a sheet.
+    const running = harness();
+    running.controller.observe(A);
+    await flush();
+    const started = running.controller.create(running.build);
+    await flush();
+    running.controller.observe(null);
+    expect(running.cancel).not.toHaveBeenCalled();
+    expect(running.controller.getState().phase).toBe('CREATING');
+    running.controller.observe(B);
+    expect(running.cancel).toHaveBeenCalledTimes(1);
+    await started;
+    await flush();
+    expect(running.log).toContain('release');
+    expect(running.controller.getState()).toMatchObject({ phase: 'OFFERED', notice: null, distribution: null });
+    expect(mockDistribution).toHaveBeenCalledTimes(1);
+
+    // A run that finishes after it was ended: its working copy is deleted, never handed to a sheet, and its frames move
+    // nothing of the version now shown.
+    const late = harness({ cancelHangs: true });
+    late.controller.observe(A);
+    await flush();
+    const lateRun = late.controller.create(late.build);
+    await flush();
+    const engine = mockStart.mock.calls[mockStart.mock.calls.length - 1]?.[1] as { yieldToApp: () => Promise<void> };
+    late.controller.observe(B);
+    await flush();
+    await engine.yieldToApp();
+    expect(late.controller.getState()).toMatchObject({ phase: 'OFFERED', percent: null });
+    late.finish(done);
+    await lateRun;
+    expect(late.log).toContain('drop /private/x.mp4');
+    expect(late.controller.getState()).toMatchObject({ phase: 'OFFERED', distribution: null, notice: null });
+    expect(late.controller.copyPath()).toBeNull();
+    expect(mockDistribution).toHaveBeenCalledTimes(1);
+
+    // Ended while the package was still being prepared: nothing is built or exported.
+    let answer: (value: unknown) => void = () => undefined;
+    const preparing = harness({ prepare: () => new Promise((r) => { answer = r; }) });
+    preparing.controller.observe(A);
+    await flush();
+    const prep = preparing.controller.create(preparing.build);
+    await flush();
+    expect(preparing.controller.getState().phase).toBe('PREPARING');
+    preparing.controller.observe(B);
+    answer({ kind: 'PACKAGE', packageId: P, again: false });
+    await prep;
+    expect(preparing.build).not.toHaveBeenCalled();
+    expect(preparing.controller.getState().notice).toBeNull();
   });
 });

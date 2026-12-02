@@ -21,12 +21,7 @@ const VERSION = '44444444-4444-4444-8444-444444444444';
 const AT = '2026-10-19T09:40:19.123456+00:00';
 const PACKAGE = '55555555-5555-4555-8555-555555555555';
 
-const draftRow = (overrides: Record<string, unknown> = {}) => ({
-  outcome: 'CREATED', replay_id: REPLAY, replay_lifecycle: 'DRAFT', draft_revision: 1, coverage_class: 'SELECTED_EXCERPT', selected_item_count: 2, ...overrides,
-});
 const refusal = (keys: readonly string[], outcome: string) => Object.fromEntries(keys.map((key) => [key, key === 'outcome' ? outcome : null]));
-const DRAFT_KEYS = ['outcome', 'replay_id', 'replay_lifecycle', 'draft_revision', 'coverage_class', 'selected_item_count'];
-const PREVIEW_KEYS = ['outcome', 'replay_id', 'replay_version_id', 'replay_version_revision', 'moment_count', 'temporal_discontinuity_count'];
 const replayRow = (overrides: Record<string, unknown> = {}) => ({
   replay_id: REPLAY, replay_lifecycle: 'PREVIEW_READY', created_at: AT, draft_revision: 2, draft_coverage_class: 'SELECTED_EXCERPT', draft_selected_item_count: 2,
   draft_first_tc: 1, draft_last_tc: 2, draft_source_state: 'CURRENT', draft_updated_at: AT, current_replay_version_id: VERSION, current_replay_version_revision: 1,
@@ -49,10 +44,21 @@ const versionRow = (overrides: Record<string, unknown> = {}) => ({
   render_contract_schema: 'QANDEEL_REPLAY_RENDER_CONTRACT_V1', source_medium_class: 'ORIGINAL_TEXT_ONLY', ...POLICIES,
   source_layer: 'DEREFERENCEABLE', analytical_layer: 'SEALED_HISTORICAL_EVIDENCE', viewing_state: 'VIEWABLE', not_viewable_class: null, ...overrides,
 });
+// REPLAY-RECOVERY-01 (0209): the moments v2 row - 0169's own, plus the moment's analytical state and the sealed position
+// it shows, and whether its original voice is no longer available. A row is its own sealed analysis (OWN, at its own
+// position), typed, unless a test says otherwise.
 const momentRow = (ordinal: number, overrides: Record<string, unknown> = {}) => ({
   selected_ordinal: ordinal, tc: ordinal, source_role: ordinal % 2 ? 'USER' : 'ASSISTANT', original_medium: 'ORIGINAL_TEXT', omitted_before: 0,
-  source_text: `message ${ordinal}`, ...overrides,
+  source_text: `message ${ordinal}`, analysis_state: 'OWN', analysis_tc: 'tc' in overrides ? overrides.tc : ordinal, voice_unavailable: false,
+  ...overrides,
 });
+const OPEN_KEYS = ['outcome', 'replay_id', 'replay_version_id', 'moment_count', 'coverage_class'];
+const openedRow = (overrides: Record<string, unknown> = {}) => ({
+  outcome: 'OPENED', replay_id: REPLAY, replay_version_id: VERSION, moment_count: 4, coverage_class: 'FULL_SOURCE', ...overrides,
+});
+const TURN_A = '66666666-6666-4666-8666-666666666666';
+const TURN_B = '77777777-7777-4777-8777-777777777777';
+const CALL = '88888888-8888-4888-8888-888888888888';
 /**
  * The 0169 analysis object: the canonical V1 families at TC 2, without the header, the Moments or a Material's expiry.
  * 0169 reads `get_session_historical_projection_v1`, so its Threads carry no `name` / `origin` (the shared fixture is the V2
@@ -79,13 +85,8 @@ describe('S7-01 - ReplayService', () => {
   beforeEach(() => {
     repository = {
       capability: jest.fn().mockResolvedValue([{ creation_available: false }]),
+      open: jest.fn().mockResolvedValue([openedRow()]),
       conversationReplays: jest.fn().mockResolvedValue([]),
-      createDraft: jest.fn().mockResolvedValue([draftRow()]),
-      reviseDraft: jest.fn().mockResolvedValue([draftRow({ outcome: 'REVISED', draft_revision: 2 })]),
-      preparePreview: jest.fn().mockResolvedValue([{ outcome: 'PREVIEW_READY', replay_id: REPLAY, replay_version_id: VERSION, replay_version_revision: 1,
-        moment_count: 2, temporal_discontinuity_count: 0 }]),
-      finalize: jest.fn().mockResolvedValue([{ outcome: 'FINALIZED', replay_id: REPLAY, replay_version_id: VERSION, replay_version_revision: 1 }]),
-      reopen: jest.fn().mockResolvedValue([{ outcome: 'REOPENED', replay_id: REPLAY, replay_lifecycle: 'DRAFT', reopened_from_replay_version_id: VERSION }]),
       replay: jest.fn().mockResolvedValue([replayRow()]),
       version: jest.fn().mockResolvedValue([versionRow()]),
       moments: jest.fn().mockResolvedValue([momentRow(1), momentRow(2)]),
@@ -110,97 +111,83 @@ describe('S7-01 - ReplayService', () => {
   });
 
   describe('commands', () => {
-    it('creates a draft over one range of whole messages, sending only the command, the conversation and the range', async () => {
-      await expect(service.createDraft('token', { commandId: COMMAND.toUpperCase(), sessionId: SESSION, firstTc: 1, lastTc: 2 })).resolves.toEqual({
-        outcome: 'CREATED', replayId: REPLAY, lifecycle: 'DRAFT', draftRevision: 1, coverageClass: 'SELECTED_EXCERPT', selectedMomentCount: 2,
-      });
-      expect(repository.createDraft).toHaveBeenCalledWith('token', COMMAND, SESSION, 1, 2);
-    });
-
-    it.each([
-      ['a user id', { commandId: COMMAND, sessionId: SESSION, firstTc: 1, lastTc: 2, userId: SESSION }],
-      ['an owner', { commandId: COMMAND, sessionId: SESSION, firstTc: 1, lastTc: 2, owner: 'me' }],
-      ['a source class', { commandId: COMMAND, sessionId: SESSION, firstTc: 1, lastTc: 2, sourceClass: 'SHARED_WORLD' }],
-      ['conversation units', { commandId: COMMAND, sessionId: SESSION, firstTc: 1, lastTc: 2, unitIds: [SESSION] }],
-      ['a malformed command', { commandId: 'c1', sessionId: SESSION, firstTc: 1, lastTc: 2 }],
-      ['a reversed range', { commandId: COMMAND, sessionId: SESSION, firstTc: 3, lastTc: 2 }],
-      ['a position below 1', { commandId: COMMAND, sessionId: SESSION, firstTc: 0, lastTc: 2 }],
-      ['a fractional position', { commandId: COMMAND, sessionId: SESSION, firstTc: 1.5, lastTc: 2 }],
-      ['a position as text', { commandId: COMMAND, sessionId: SESSION, firstTc: '1', lastTc: 2 }],
-      ['a missing field', { commandId: COMMAND, sessionId: SESSION, firstTc: 1 }],
-      ['no body', null],
-    ])('refuses %s as the client\'s own error, without calling the database', async (_label, body) => {
-      await expect(service.createDraft('token', body)).rejects.toBeInstanceOf(BadRequestException);
-      expect(repository.createDraft).not.toHaveBeenCalled();
-    });
-
-    it.each(['NOT_AVAILABLE_NOW', 'UNAVAILABLE', 'NOT_WHOLE_MESSAGES', 'CHANGED', 'SOURCE_CHANGED', 'SELECTION_NOT_SUPPORTED', 'LIFECYCLE_NOT_ELIGIBLE', 'COMMAND_CONFLICT'])(
-      'passes on the bounded draft refusal %s exactly', async (word) => {
-        repository.createDraft.mockResolvedValue([refusal(DRAFT_KEYS, word)]);
-        await expect(service.createDraft('token', { commandId: COMMAND, sessionId: SESSION, firstTc: 1, lastTc: 2 })).resolves.toEqual({ outcome: word });
-      });
-
-    it.each([
-      ['a word the command cannot answer', refusal(DRAFT_KEYS, 'MOMENT_NOT_SEALED')],
-      ['a refusal that carries an identity', { ...refusal(DRAFT_KEYS, 'UNAVAILABLE'), replay_id: REPLAY }],
-      ['an unknown column', { ...draftRow(), owner_user_id: SESSION }],
-      ['an unknown lifecycle', draftRow({ replay_lifecycle: 'PUBLISHED' })],
-      ['a malformed identity', draftRow({ replay_id: 'r1' })],
-      ['two rows', [draftRow(), draftRow()]],
-    ])('fails closed on %s', async (_label, row) => {
-      repository.createDraft.mockResolvedValue(Array.isArray(row) ? row : [row]);
-      await expect(service.createDraft('token', { commandId: COMMAND, sessionId: SESSION, firstTc: 1, lastTc: 2 })).rejects.toBeInstanceOf(ServiceUnavailableException);
-    });
-
-    it('revises against the revision the caller composed on', async () => {
-      await expect(service.reviseDraft('token', REPLAY, { commandId: COMMAND, expectedDraftRevision: 1, firstTc: 2, lastTc: 3 })).resolves.toMatchObject({ outcome: 'REVISED', draftRevision: 2 });
-      expect(repository.reviseDraft).toHaveBeenCalledWith('token', COMMAND, REPLAY, 1, 2, 3);
-    });
-
-    it('answers a malformed Replay identity in the path as UNAVAILABLE, without calling the database', async () => {
-      await expect(service.reviseDraft('token', 'r1', { commandId: COMMAND, expectedDraftRevision: 1, firstTc: 2, lastTc: 3 })).resolves.toEqual({ outcome: 'UNAVAILABLE' });
-      await expect(service.preparePreview('token', 'r1', { commandId: COMMAND, expectedDraftRevision: 1 })).resolves.toEqual({ outcome: 'UNAVAILABLE' });
-      await expect(service.finalize('token', 'r1', { commandId: COMMAND, expectedVersionId: VERSION })).resolves.toEqual({ outcome: 'UNAVAILABLE' });
-      await expect(service.reopen('token', 'r1', { commandId: COMMAND, expectedVersionId: VERSION })).resolves.toEqual({ outcome: 'UNAVAILABLE' });
-      expect(repository.reviseDraft).not.toHaveBeenCalled();
-      expect(repository.preparePreview).not.toHaveBeenCalled();
-      expect(repository.finalize).not.toHaveBeenCalled();
-      expect(repository.reopen).not.toHaveBeenCalled();
-    });
-
-    it('prepares a real preview, and passes on MOMENT_NOT_SEALED and ANALYSIS_UNAVAILABLE exactly', async () => {
-      await expect(service.preparePreview('token', REPLAY, { commandId: COMMAND, expectedDraftRevision: 2 })).resolves.toEqual({
-        outcome: 'PREVIEW_READY', replayId: REPLAY, versionId: VERSION, versionRevision: 1, momentCount: 2, temporalDiscontinuityCount: 0,
-      });
-      expect(repository.preparePreview).toHaveBeenCalledWith('token', COMMAND, REPLAY, 2);
-      for (const word of ['MOMENT_NOT_SEALED', 'ANALYSIS_UNAVAILABLE']) {
-        repository.preparePreview.mockResolvedValue([refusal(PREVIEW_KEYS, word)]);
-        await expect(service.preparePreview('token', REPLAY, { commandId: COMMAND, expectedDraftRevision: 2 })).resolves.toEqual({ outcome: word });
+    // RE-ANCHORED by REPLAY-RECOVERY-01 (0209 section 7b; the Product Owner's architectural clarification, 2026-12-01: one
+    // engine, no competing path, no fallback to a mandatory draft). The S7-01 step-by-step commands - draft, revise,
+    // preview, finalize, reopen - are RETIRED: superseded by the one open act, gone from the service and the repository,
+    // and executable by no application role. Their earlier tests asserted a path that no longer exists.
+    it('the step-by-step commands are retired: the service and the repository offer the one open act and nothing like them', () => {
+      for (const name of ['createDraft', 'reviseDraft', 'preparePreview', 'finalize', 'reopen']) {
+        expect(Object.getOwnPropertyNames(ReplayService.prototype)).not.toContain(name);
+        expect(Object.getOwnPropertyNames(ReplayRepository.prototype)).not.toContain(name);
+        expect(Object.getOwnPropertyNames(ReplayController.prototype)).not.toContain(name);
       }
-      repository.preparePreview.mockResolvedValue([refusal(PREVIEW_KEYS, 'NOT_WHOLE_MESSAGES')]);
-      await expect(service.preparePreview('token', REPLAY, { commandId: COMMAND, expectedDraftRevision: 2 })).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(Object.getOwnPropertyNames(ReplayService.prototype)).toContain('open');
+      const sources = ['replay.controller.ts', 'replay.service.ts', 'replay.repository.ts'].map((file) => readFileSync(join(__dirname, file), 'utf8')).join('\n');
+      for (const retired of ['create_my_replay_draft_v1', 'revise_my_replay_draft_v1', 'prepare_my_replay_preview_v1',
+        'finalize_my_replay_version_v1', 'reopen_my_replay_for_revision_v1', "@Post('drafts')", "@Post(':replayId/revisions')",
+        "@Post(':replayId/preview')", "@Post(':replayId/finalize')", "@Post(':replayId/reopen')"]) {
+        expect(sources).not.toContain(retired);
+      }
     });
 
-    it('finalizes exactly the version the caller previewed; creating a private version is all it does', async () => {
-      await expect(service.finalize('token', REPLAY, { commandId: COMMAND, expectedVersionId: VERSION })).resolves.toEqual({
-        outcome: 'FINALIZED', replayId: REPLAY, versionId: VERSION, versionRevision: 1,
+    describe('REPLAY-RECOVERY-01 - the one open act (0209 section 5)', () => {
+      it('opens the whole conversation, a call, a part or one message, sending only the command, the conversation and what was named', async () => {
+        await expect(service.open('token', { commandId: COMMAND.toUpperCase(), sessionId: SESSION })).resolves.toEqual({
+          outcome: 'OPENED', replayId: REPLAY, versionId: VERSION, momentCount: 4, coverageClass: 'FULL_SOURCE' });
+        expect(repository.open).toHaveBeenLastCalledWith('token', COMMAND, SESSION, null, null, null);
+        await service.open('token', { commandId: COMMAND, sessionId: SESSION, callId: CALL.toUpperCase(), firstTurnId: null, lastTurnId: null });
+        expect(repository.open).toHaveBeenLastCalledWith('token', COMMAND, SESSION, CALL, null, null);
+        await service.open('token', { commandId: COMMAND, sessionId: SESSION, firstTurnId: TURN_B, lastTurnId: TURN_A });
+        expect(repository.open).toHaveBeenLastCalledWith('token', COMMAND, SESSION, null, TURN_B, TURN_A);
+        await service.open('token', { commandId: COMMAND, sessionId: SESSION, callId: CALL, firstTurnId: TURN_A, lastTurnId: TURN_A });
+        expect(repository.open).toHaveBeenLastCalledWith('token', COMMAND, SESSION, CALL, TURN_A, TURN_A);
       });
-      expect(repository.finalize).toHaveBeenCalledWith('token', COMMAND, REPLAY, VERSION);
-      await expect(service.finalize('token', REPLAY, { commandId: COMMAND, expectedVersionId: VERSION, audience: 'PUBLIC' })).rejects.toBeInstanceOf(BadRequestException);
-      await expect(service.finalize('token', REPLAY, { commandId: COMMAND, expectedVersionId: VERSION, publish: true })).rejects.toBeInstanceOf(BadRequestException);
-    });
 
-    it('reopens a finalized version for revision', async () => {
-      await expect(service.reopen('token', REPLAY, { commandId: COMMAND, expectedVersionId: VERSION })).resolves.toEqual({
-        outcome: 'REOPENED', replayId: REPLAY, lifecycle: 'DRAFT', reopenedFromVersionId: VERSION,
+      it.each([
+        ['a user id', { commandId: COMMAND, sessionId: SESSION, userId: SESSION }],
+        ['a source class', { commandId: COMMAND, sessionId: SESSION, sourceClass: 'SHARED_WORLD' }],
+        ['conversation units', { commandId: COMMAND, sessionId: SESSION, unitIds: [SESSION] }],
+        ['a range of positions', { commandId: COMMAND, sessionId: SESSION, firstTc: 1, lastTc: 2 }],
+        ['one end of a part alone', { commandId: COMMAND, sessionId: SESSION, firstTurnId: TURN_A }],
+        ['the other end alone', { commandId: COMMAND, sessionId: SESSION, firstTurnId: null, lastTurnId: TURN_A }],
+        ['a malformed turn', { commandId: COMMAND, sessionId: SESSION, firstTurnId: 't1', lastTurnId: TURN_A }],
+        ['a malformed call', { commandId: COMMAND, sessionId: SESSION, callId: 7 }],
+        ['a malformed command', { commandId: 'c1', sessionId: SESSION }],
+        ['no conversation', { commandId: COMMAND }],
+        ['no body', null],
+        ['a list', [COMMAND, SESSION]],
+      ])('refuses %s as the client\'s own error, without calling the database', async (_label, body) => {
+        await expect(service.open('token', body)).rejects.toBeInstanceOf(BadRequestException);
+        expect(repository.open).not.toHaveBeenCalled();
+      });
+
+      it.each(['NOT_AVAILABLE_NOW', 'UNAVAILABLE', 'RECORDING_UNAVAILABLE', 'CHANGED', 'SOURCE_CHANGED', 'COMMAND_CONFLICT'])(
+        'passes on the bounded open refusal %s exactly', async (word) => {
+          repository.open.mockResolvedValue([refusal(OPEN_KEYS, word)]);
+          await expect(service.open('token', { commandId: COMMAND, sessionId: SESSION })).resolves.toEqual({ outcome: word });
+        });
+
+      it.each([
+        ['a word the act cannot answer', refusal(OPEN_KEYS, 'MOMENT_NOT_SEALED')],
+        ['a draft word', refusal(OPEN_KEYS, 'NOT_WHOLE_MESSAGES')],
+        ['a refusal that carries an identity', { ...refusal(OPEN_KEYS, 'UNAVAILABLE'), replay_id: REPLAY }],
+        ['an unknown column', { ...openedRow(), owner_user_id: SESSION }],
+        ['no moment', openedRow({ moment_count: 0 })],
+        ['an unknown coverage', openedRow({ coverage_class: 'EVERYTHING' })],
+        ['a malformed identity', openedRow({ replay_version_id: 'v1' })],
+        ['two rows', [openedRow(), openedRow()]],
+        ['no row', []],
+      ])('fails closed on %s', async (_label, row) => {
+        repository.open.mockResolvedValue(Array.isArray(row) ? row : [row]);
+        await expect(service.open('token', { commandId: COMMAND, sessionId: SESSION })).rejects.toBeInstanceOf(ServiceUnavailableException);
       });
     });
 
     it('maps a malformed-request refusal (22023) to INVALID_REQUEST and every other database refusal to UNAVAILABLE, passing nothing on', async () => {
-      repository.createDraft.mockRejectedValue(new DataApiError(400, { databaseCode: '22023', databaseMessage: 'REPLAY_REQUEST_INVALID' }));
-      await expect(service.createDraft('token', { commandId: COMMAND, sessionId: SESSION, firstTc: 1, lastTc: 2 })).rejects.toBeInstanceOf(BadRequestException);
-      repository.createDraft.mockRejectedValue(new DataApiError(409, { databaseCode: '40001', databaseMessage: 'REPLAY_SOURCE_STALE' }));
-      const failure = service.createDraft('token', { commandId: COMMAND, sessionId: SESSION, firstTc: 1, lastTc: 2 });
+      repository.open.mockRejectedValue(new DataApiError(400, { databaseCode: '22023', databaseMessage: 'REPLAY_REQUEST_INVALID' }));
+      await expect(service.open('token', { commandId: COMMAND, sessionId: SESSION })).rejects.toBeInstanceOf(BadRequestException);
+      repository.open.mockRejectedValue(new DataApiError(409, { databaseCode: '40001', databaseMessage: 'REPLAY_SOURCE_STALE' }));
+      const failure = service.open('token', { commandId: COMMAND, sessionId: SESSION });
       await expect(failure).rejects.toBeInstanceOf(ServiceUnavailableException);
       await expect(failure).rejects.toMatchObject({ response: { outcome: 'UNAVAILABLE' } });
     });
@@ -359,6 +346,13 @@ describe('S7-01 - ReplayService', () => {
         draft: { revision: 2, firstTc: 1, lastTc: 2, sourceState: 'CURRENT' }, currentVersion: { versionId: VERSION, revision: 1, finalized: false } });
       repository.replay.mockResolvedValue([replayRow({ replay_lifecycle: 'DRAFT', current_replay_version_id: null, current_replay_version_revision: null, current_version_finalized: null })]);
       await expect(service.replay('token', REPLAY)).resolves.toMatchObject({ outcome: 'FOUND', currentVersion: null });
+      // REPLAY-RECOVERY-01 (0209): a source-first selection none of whose messages has a position yet reads both as null.
+      repository.replay.mockResolvedValue([replayRow({ draft_first_tc: null, draft_last_tc: null })]);
+      await expect(service.replay('token', REPLAY)).resolves.toMatchObject({ outcome: 'FOUND', draft: { firstTc: null, lastTc: null } });
+      for (const bad of [replayRow({ draft_first_tc: null }), replayRow({ draft_last_tc: null }), replayRow({ draft_first_tc: 3, draft_last_tc: 2 })]) {
+        repository.replay.mockResolvedValue([bad]);
+        await expect(service.replay('token', REPLAY)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      }
       repository.replay.mockResolvedValue([]);
       await expect(service.replay('token', REPLAY)).resolves.toEqual({ outcome: 'UNAVAILABLE' });
       repository.replay.mockResolvedValue([replayRow({ replay_id: VERSION })]);
@@ -372,8 +366,12 @@ describe('S7-01 - ReplayService', () => {
         viewing: { state: 'VIEWABLE', notViewableClass: null, sourceLayer: 'DEREFERENCEABLE', analyticalLayer: 'SEALED_HISTORICAL_EVIDENCE' } });
       repository.version.mockResolvedValue([versionRow({ viewing_state: 'NOT_VIEWABLE', not_viewable_class: 'SOURCE_NOT_CURRENTLY_AVAILABLE', source_layer: 'NOT_DEREFERENCEABLE' })]);
       await expect(service.version('token', REPLAY, VERSION)).resolves.toMatchObject({ viewing: { state: 'NOT_VIEWABLE', notViewableClass: 'SOURCE_NOT_CURRENTLY_AVAILABLE' } });
+      // REPLAY-RECOVERY-01 (0209): no moment with a position of its own - both null, never one.
+      repository.version.mockResolvedValue([versionRow({ first_tc: null, last_tc: null })]);
+      await expect(service.version('token', REPLAY, VERSION)).resolves.toMatchObject({ outcome: 'FOUND', firstTc: null, lastTc: null });
       for (const bad of [versionRow({ viewing_state: 'NOT_VIEWABLE', not_viewable_class: null }), versionRow({ not_viewable_class: 'VERSION_SUPERSEDED' }),
-        versionRow({ motion_policy: '' }), { ...versionRow(), colour: '#ff0000' }]) {
+        versionRow({ motion_policy: '' }), { ...versionRow(), colour: '#ff0000' }, versionRow({ first_tc: null }), versionRow({ last_tc: null }),
+        versionRow({ first_tc: 2, last_tc: 1 })]) {
         repository.version.mockResolvedValue([bad]);
         await expect(service.version('token', REPLAY, VERSION)).rejects.toBeInstanceOf(ServiceUnavailableException);
       }
@@ -381,13 +379,45 @@ describe('S7-01 - ReplayService', () => {
 
     it('reads the moments in canonical chronology, the text of every moment or of none', async () => {
       await expect(service.moments('token', REPLAY, VERSION)).resolves.toEqual({ outcome: 'FOUND', moments: [
-        { ordinal: 1, tc: 1, sourceRole: 'USER', originalMedium: 'ORIGINAL_TEXT', omittedBefore: 0, text: 'message 1' },
-        { ordinal: 2, tc: 2, sourceRole: 'ASSISTANT', originalMedium: 'ORIGINAL_TEXT', omittedBefore: 0, text: 'message 2' },
+        { ordinal: 1, tc: 1, analysisState: 'OWN', analysisTc: 1, sourceRole: 'USER', originalMedium: 'ORIGINAL_TEXT', omittedBefore: 0, text: 'message 1',
+          voiceUnavailable: false },
+        { ordinal: 2, tc: 2, analysisState: 'OWN', analysisTc: 2, sourceRole: 'ASSISTANT', originalMedium: 'ORIGINAL_TEXT', omittedBefore: 0, text: 'message 2',
+          voiceUnavailable: false },
       ] });
       repository.moments.mockResolvedValue([momentRow(1, { source_text: null }), momentRow(2, { source_text: null })]);
       await expect(service.moments('token', REPLAY, VERSION)).resolves.toMatchObject({ moments: [{ text: null }, { text: null }] });
       for (const bad of [[momentRow(1), momentRow(2, { source_text: null })], [momentRow(2)], [momentRow(1, { tc: 4 }), momentRow(2, { tc: 3 })],
         [momentRow(1, { omitted_before: 2 })], [{ ...momentRow(1), conversation_unit_id: SESSION }]]) {
+        repository.moments.mockResolvedValue(bad);
+        await expect(service.moments('token', REPLAY, VERSION)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      }
+    });
+
+    // REPLAY-RECOVERY-01 (0209 section 6): every message is a moment, whatever its analysis. Each carries its state as a
+    // closed law; a message with no position of its own stands in the conversation's order, outside the position law.
+    it('REPLAY-RECOVERY-01: each moment says honestly what analysis it shows - its own, a held one, or none', async () => {
+      repository.moments.mockResolvedValue([momentRow(1, { tc: 3 }), momentRow(2, { tc: 5 }), momentRow(3, { tc: 7, analysis_state: 'HELD', analysis_tc: 6 }),
+        momentRow(4, { tc: null, analysis_state: 'HELD', analysis_tc: 6 }), momentRow(5, { tc: null, analysis_state: 'ABSENT', analysis_tc: null })]);
+      await expect(service.moments('token', REPLAY, VERSION)).resolves.toMatchObject({ outcome: 'FOUND', moments: [
+        { ordinal: 1, tc: 3, analysisState: 'OWN', analysisTc: 3 }, { ordinal: 2, tc: 5, analysisState: 'OWN', analysisTc: 5 },
+        { ordinal: 3, tc: 7, analysisState: 'HELD', analysisTc: 6 }, { ordinal: 4, tc: null, analysisState: 'HELD', analysisTc: 6 },
+        { ordinal: 5, tc: null, analysisState: 'ABSENT', analysisTc: null },
+      ] });
+      // A conversation with no analysis at all: every moment ABSENT, its own position where it has one.
+      repository.moments.mockResolvedValue([momentRow(1, { tc: 2, analysis_state: 'ABSENT', analysis_tc: null })]);
+      await expect(service.moments('token', REPLAY, VERSION)).resolves.toMatchObject({ moments: [{ tc: 2, analysisState: 'ABSENT', analysisTc: null }] });
+      for (const bad of [
+        [momentRow(1, { analysis_tc: 2 })],
+        [momentRow(1, { tc: null, analysis_state: 'OWN', analysis_tc: null })],
+        [momentRow(1, { tc: 6, analysis_state: 'HELD', analysis_tc: 6 })],
+        [momentRow(1, { tc: 6, analysis_state: 'HELD', analysis_tc: 7 })],
+        [momentRow(1, { tc: null, analysis_state: 'HELD', analysis_tc: null })],
+        [momentRow(1, { analysis_state: 'ABSENT', analysis_tc: 1 })],
+        [momentRow(1, { analysis_state: 'GUESSED' })],
+        [momentRow(1, { tc: 0, analysis_tc: 0 })],
+        [momentRow(1, { tc: 5 }), momentRow(2, { tc: null, analysis_state: 'ABSENT', analysis_tc: null }), momentRow(3, { tc: 4 })],
+        [(() => { const { analysis_state: _s, ...row } = momentRow(1); return row; })()],
+      ]) {
         repository.moments.mockResolvedValue(bad);
         await expect(service.moments('token', REPLAY, VERSION)).rejects.toBeInstanceOf(ServiceUnavailableException);
       }
@@ -408,6 +438,22 @@ describe('S7-01 - ReplayService', () => {
       // an audio moment that carries any text, or text moments that disagree, are refused whole
       for (const bad of [[momentRow(1), audio(2, { source_text: 'a transcript' })], [momentRow(1), audio(2), momentRow(3, { source_text: null })],
         [momentRow(1), momentRow(2, { original_medium: 'MIXED', source_text: null })]]) {
+        repository.moments.mockResolvedValue(bad);
+        await expect(service.moments('token', REPLAY, VERSION)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      }
+    });
+
+    // The Product Owner's final decision 2 (2026-12-01): a spoken message whose recording can no longer be read is
+    // presented by its words, and says so; only a written moment can carry the flag.
+    it('REPLAY-RECOVERY-01: a spoken message whose voice is no longer available is its words, and says so', async () => {
+      repository.moments.mockResolvedValue([momentRow(1), momentRow(2, { voice_unavailable: true })]);
+      await expect(service.moments('token', REPLAY, VERSION)).resolves.toMatchObject({ outcome: 'FOUND', moments: [
+        { ordinal: 1, originalMedium: 'ORIGINAL_TEXT', text: 'message 1', voiceUnavailable: false },
+        { ordinal: 2, originalMedium: 'ORIGINAL_TEXT', text: 'message 2', voiceUnavailable: true },
+      ] });
+      for (const bad of [[momentRow(1, { original_medium: 'ORIGINAL_AUDIO', source_text: null, voice_unavailable: true })],
+        [momentRow(1, { voice_unavailable: null })], [momentRow(1, { voice_unavailable: 'true' })],
+        [(() => { const { voice_unavailable: _v, ...row } = momentRow(1); return row; })()]]) {
         repository.moments.mockResolvedValue(bad);
         await expect(service.moments('token', REPLAY, VERSION)).rejects.toBeInstanceOf(ServiceUnavailableException);
       }
@@ -478,6 +524,28 @@ describe('S7-01 - ReplayService', () => {
       }
     });
 
+    // REPLAY-RECOVERY-01 (0209): a moment with no sealed analysis at or before it answers NOT_ANALYZED - nothing claimed,
+    // nothing invented, no name; a HELD moment's analysis is the sealed one it holds, at that position.
+    it('REPLAY-RECOVERY-01: NOT_ANALYZED carries nothing but the moment, and a held analysis is served at its sealed position', async () => {
+      for (const tc of [2, null]) {
+        repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_ANALYZED', selected_ordinal: 2, tc, analysis: null, thread_names: null }]);
+        await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).resolves.toEqual({ outcome: 'NOT_ANALYZED', ordinal: 2, tc });
+      }
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'NOT_VIEWABLE', selected_ordinal: 2, tc: null, analysis: null, thread_names: null }]);
+      await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).resolves.toEqual({ outcome: 'NOT_VIEWABLE', ordinal: 2, tc: null });
+      for (const bad of [
+        { outcome: 'NOT_ANALYZED', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: null },
+        { outcome: 'NOT_ANALYZED', selected_ordinal: 2, tc: 2, analysis: null, thread_names: namesOf() },
+        { outcome: 'NOT_ANALYZED', selected_ordinal: 2, tc: 0, analysis: null, thread_names: null },
+        { outcome: 'NOT_ANALYZED', selected_ordinal: 3, tc: 2, analysis: null, thread_names: null },
+        { outcome: 'AVAILABLE', selected_ordinal: 2, tc: null, analysis: analysisOf(), thread_names: namesOf() },
+        { outcome: 'ANALYSIS_NOT_CURRENTLY_AVAILABLE', selected_ordinal: 2, tc: null, analysis: null, thread_names: null },
+      ]) {
+        repository.momentAnalysis.mockResolvedValue([bad]);
+        await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SESSION')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      }
+    });
+
     it('REPLAY-DIST-01 M-3: each topic carries its name as it stood at TC, exactly as the database resolved it, and still no origin', async () => {
       for (const name of [STOOD_NAME, { text: 'the garden', source: 'GROUNDING_WORDING' }, { text: null, source: 'NONE' }, { text: 'ا'.repeat(80), source: 'GROUNDING_WORDING' }]) {
         repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: analysisOf(), thread_names: namesOf(name) }]);
@@ -528,27 +596,25 @@ describe('S7-01 - ReplayService', () => {
 });
 
 describe('S7-01 - ReplayRepository', () => {
-  it('calls exactly the migration 0169 product wrappers on the caller\'s token, never a frozen I-06 core or a private function', async () => {
+  it('calls exactly the migration 0169 product reads (0209\'s open and moments v2) on the caller\'s token, never a frozen I-06 core, a private function or a retired command', async () => {
     const request = jest.fn().mockResolvedValue([]);
     const repository = new ReplayRepository({ request } as unknown as SupabaseDataApiService);
+    await repository.open('t', COMMAND, SESSION, CALL, TURN_A, TURN_B);
     await repository.capability('t');
     await repository.conversationReplays('t', SESSION);
-    await repository.createDraft('t', COMMAND, SESSION, 1, 2);
-    await repository.reviseDraft('t', COMMAND, REPLAY, 1, 1, 3);
-    await repository.preparePreview('t', COMMAND, REPLAY, 2);
-    await repository.finalize('t', COMMAND, REPLAY, VERSION);
-    await repository.reopen('t', COMMAND, REPLAY, VERSION);
     await repository.replay('t', REPLAY);
     await repository.version('t', REPLAY, VERSION);
     await repository.moments('t', REPLAY, VERSION);
     await repository.momentAnalysis('t', REPLAY, VERSION, 2);
     expect(request.mock.calls.map(([token, path]) => [token, path])).toEqual([
-      ['t', 'rpc/read_my_replay_capability_v1'], ['t', 'rpc/list_my_conversation_replays_v1'], ['t', 'rpc/create_my_replay_draft_v1'],
-      ['t', 'rpc/revise_my_replay_draft_v1'], ['t', 'rpc/prepare_my_replay_preview_v1'], ['t', 'rpc/finalize_my_replay_version_v1'],
-      ['t', 'rpc/reopen_my_replay_for_revision_v1'], ['t', 'rpc/read_my_replay_v1'], ['t', 'rpc/read_my_replay_version_v1'],
-      ['t', 'rpc/read_my_replay_moments_v1'], ['t', 'rpc/read_my_replay_moment_analysis_v2'],
+      ['t', 'rpc/open_my_replay_selection_v1'],
+      ['t', 'rpc/read_my_replay_capability_v1'], ['t', 'rpc/list_my_conversation_replays_v1'],
+      ['t', 'rpc/read_my_replay_v1'], ['t', 'rpc/read_my_replay_version_v1'],
+      ['t', 'rpc/read_my_replay_moments_v2'], ['t', 'rpc/read_my_replay_moment_analysis_v2'],
     ]);
-    expect(JSON.parse(request.mock.calls[2][2].body)).toEqual({ p_command_id: COMMAND, p_session_id: SESSION, p_first_tc: 1, p_last_tc: 2 });
+    expect(JSON.parse(request.mock.calls[0][2].body)).toEqual({ p_command_id: COMMAND, p_session_id: SESSION, p_call_id: CALL, p_first_turn_id: TURN_A,
+      p_last_turn_id: TURN_B });
+    expect(request.mock.calls[0][2].method).toBe('POST');
     for (const [, , init] of request.mock.calls) expect(Object.keys(JSON.parse(init.body)).some((key) => /user|owner|actor|source_class|unit/u.test(key))).toBe(false);
   });
 

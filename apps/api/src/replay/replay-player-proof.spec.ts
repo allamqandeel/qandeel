@@ -14,6 +14,14 @@ import { ReplayService } from './replay.service';
 // the controller answers with.
 //
 // Regenerate the wire after a fresh capture with `S704_WRITE_WIRE=1 npx jest src/replay/replay-player-proof.spec.ts`.
+//
+// RE-ANCHORED by REPLAY-RECOVERY-01 (0209 section 7b; the Product Owner's architectural clarification, 2026-12-01: one
+// engine, no competing path, no fallback to a mandatory draft). The capture records the S7-04 step-by-step lifecycle
+// (draft, preview, finalize, reopen), which is RETIRED: no route serves it and no application role may execute it, so the
+// wire serves none of those steps. What this proof keeps is backward compatibility: every Replay that lifecycle made -
+// a draft, a previewed one, a finalized one, one reopened after finalizing - is still read, listed and viewed through the
+// real service, exactly as the database answered. What the player is reached by NOW is captured too: the one open act
+// (`open`, its retry under the same id) and the reads that follow it, served as `POST /replay/open` and its reads.
 
 const FIXTURE = join(__dirname, '..', '..', '..', '..', 'tests', 'fixtures', 's7-04-replay-player');
 const WIRE = join(__dirname, '..', '..', '..', 'mobile', 'src', 'replay-player', '__fixtures__', 'replay-player-wire.json');
@@ -56,15 +64,12 @@ function repositoryFor(step: CapturedStep): ReplayRepository {
   const refuse = (method: string) => async () => {
     throw new Error(`${method} was not part of this step (${step.fn})`);
   };
-  const methods = ['capability', 'conversationReplays', 'createDraft', 'reviseDraft', 'preparePreview', 'finalize', 'reopen', 'replay', 'version', 'moments', 'momentAnalysis'];
+  const methods = ['capability', 'conversationReplays', 'open', 'replay', 'version', 'moments', 'momentAnalysis'];
   const repository = Object.fromEntries(methods.map((method) => [method, refuse(method)])) as Record<string, unknown>;
   const name = {
     'public.read_my_replay_capability_v1': 'capability',
     'public.list_my_conversation_replays_v1': 'conversationReplays',
-    'public.create_my_replay_draft_v1': 'createDraft',
-    'public.prepare_my_replay_preview_v1': 'preparePreview',
-    'public.finalize_my_replay_version_v1': 'finalize',
-    'public.reopen_my_replay_for_revision_v1': 'reopen',
+    'public.open_my_replay_selection_v1': 'open',
     'public.read_my_replay_v1': 'replay',
     'public.read_my_replay_version_v1': 'version',
   }[step.fn];
@@ -73,10 +78,14 @@ function repositoryFor(step: CapturedStep): ReplayRepository {
   return repository as unknown as ReplayRepository;
 }
 
+/** The retired step-by-step commands (0209 section 7b): captured history, served by no route. */
+const RETIRED = new Set(['public.create_my_replay_draft_v1', 'public.revise_my_replay_draft_v1', 'public.prepare_my_replay_preview_v1',
+  'public.finalize_my_replay_version_v1', 'public.reopen_my_replay_for_revision_v1']);
+
 /** One step, through the real service, as the HTTP exchange the controller would answer it with. */
 async function wireStep(step: CapturedStep): Promise<WireStep> {
   const service = new ReplayService(repositoryFor(step));
-  const [a, b, c, d] = step.args;
+  const [a, b] = step.args;
   let request: WireStep['request'];
   let call: () => Promise<unknown>;
   switch (step.fn) {
@@ -88,22 +97,13 @@ async function wireStep(step: CapturedStep): Promise<WireStep> {
       request = { method: 'GET', path: `/replay/conversations/${text(a)}` };
       call = () => service.conversationReplays(TOKEN, text(a));
       break;
-    case 'public.create_my_replay_draft_v1':
-      request = { method: 'POST', path: '/replay/drafts', body: { commandId: a, sessionId: b, firstTc: c, lastTc: d } };
-      call = () => service.createDraft(TOKEN, request.body);
+    case 'public.open_my_replay_selection_v1': {
+      // The whole conversation: the command and the conversation, nothing else (no call, no turns).
+      const sent = { commandId: text(a), sessionId: text(b) };
+      request = { method: 'POST', path: '/replay/open', body: sent };
+      call = () => service.open(TOKEN, sent);
       break;
-    case 'public.prepare_my_replay_preview_v1':
-      request = { method: 'POST', path: `/replay/${text(b)}/preview`, body: { commandId: a, expectedDraftRevision: c } };
-      call = () => service.preparePreview(TOKEN, text(b), request.body);
-      break;
-    case 'public.finalize_my_replay_version_v1':
-      request = { method: 'POST', path: `/replay/${text(b)}/finalize`, body: { commandId: a, expectedVersionId: c } };
-      call = () => service.finalize(TOKEN, text(b), request.body);
-      break;
-    case 'public.reopen_my_replay_for_revision_v1':
-      request = { method: 'POST', path: `/replay/${text(b)}/reopen`, body: { commandId: a, expectedVersionId: c } };
-      call = () => service.reopen(TOKEN, text(b), request.body);
-      break;
+    }
     case 'public.read_my_replay_v1':
       request = { method: 'GET', path: `/replay/${text(a)}` };
       call = () => service.replay(TOKEN, text(a));
@@ -152,7 +152,7 @@ async function wireScene(scene: CapturedScene) {
 
 async function buildWire() {
   const steps: Record<string, WireStep> = {};
-  for (const [label, step] of Object.entries(capture.steps)) steps[label] = await wireStep(step);
+  for (const [label, step] of Object.entries(capture.steps)) if (!RETIRED.has(step.fn)) steps[label] = await wireStep(step);
   const scenes: Record<string, unknown> = {};
   for (const [name, scene] of Object.entries(capture.scenes)) scenes[name] = await wireScene(scene);
   return { provenance: { ...capture.provenance, mappedBy: 'apps/api/src/replay/replay.service.ts (ReplayService; S7-01, with the S7-04 G-1 list decoding)' }, steps, scenes };
@@ -183,32 +183,50 @@ describe('S7-04 - the captured lifecycle journey through the real ReplayService'
     for (const session of new Set(captured.map((scope) => scope.slice('"scope":"CONVERSATION_SESSION:'.length, -1)))) expect(answers).not.toContain(session);
   });
 
-  it('a real preview binds a real version, and a retry under the same id is answered from committed history', () => {
-    expect(body('preview')).toMatchObject({ outcome: 'PREVIEW_READY', momentCount: 6, versionRevision: 1 });
-    expect(body('previewRetry')).toEqual(body('preview'));
-    expect(body('previewConflict')).toEqual({ outcome: 'COMMAND_CONFLICT' });
-    expect(body('previewAgain')).toEqual({ outcome: 'LIFECYCLE_NOT_ELIGIBLE' });
-    expect(body('readPreview')).toMatchObject({ lifecycle: 'PREVIEW_READY', currentVersion: { versionId: body('preview').versionId, revision: 1, finalized: false } });
+  it('REPLAY-RECOVERY-01: the retired step-by-step commands are captured history only - the wire serves none of them', () => {
+    const retired = Object.entries(capture.steps).filter(([, step]) => RETIRED.has(step.fn)).map(([label]) => label);
+    expect(retired.length).toBeGreaterThan(10);
+    for (const label of retired) expect(wire.steps).not.toHaveProperty(label);
+    for (const step of Object.values(wire.steps)) {
+      expect(step.request.path).not.toMatch(/\/(drafts|revisions|preview|finalize|reopen)$/u);
+      // The one command the wire serves is the open act.
+      if (step.request.method !== 'GET') expect(step.request).toMatchObject({ method: 'POST', path: '/replay/open' });
+    }
   });
 
-  it('finalizing writes one private version, and every other answer is bounded', () => {
-    expect(body('finalizeStale')).toEqual({ outcome: 'CHANGED' });
-    expect(body('finalize')).toEqual({ outcome: 'FINALIZED', replayId: body('preview').replayId, versionId: body('preview').versionId, versionRevision: 1 });
-    expect(body('finalizeRetry')).toEqual(body('finalize'));
-    expect(body('finalizeAgain')).toEqual({ outcome: 'LIFECYCLE_NOT_ELIGIBLE' });
-    expect(body('readFinalized')).toMatchObject({ lifecycle: 'FINALIZED', currentVersion: { finalized: true } });
-    expect(body('sourceChangedFinalize')).toEqual({ outcome: 'SOURCE_CHANGED' });
-    expect(body('analysisChangedFinalize')).toEqual({ outcome: 'ANALYSIS_CHANGED' });
-    expect(body('openHeadPreview')).toEqual({ outcome: 'MOMENT_NOT_SEALED' });
+  it('REPLAY-RECOVERY-01: the one open act opens the whole conversation FINALIZED at once; a retry under the same id is the same Replay', () => {
+    const opened = capture.steps.open.rows[0] as { replay_id: string; replay_version_id: string; moment_count: number };
+    expect(wire.steps.open).toEqual({
+      request: { method: 'POST', path: '/replay/open', body: { commandId: capture.steps.open.args[0], sessionId: capture.steps.open.args[1] } },
+      status: 200,
+      body: { outcome: 'OPENED', replayId: opened.replay_id, versionId: opened.replay_version_id, momentCount: opened.moment_count, coverageClass: 'FULL_SOURCE' },
+    });
+    expect(wire.steps.openRetry.request).toEqual(wire.steps.open.request);
+    expect(wire.steps.openRetry.body).toEqual(wire.steps.open.body);
+    // What the player reads next: the Replay, FINALIZED, its current version the one opened, viewable.
+    expect(body('readOpened')).toMatchObject({ outcome: 'FOUND', replayId: opened.replay_id, lifecycle: 'FINALIZED',
+      currentVersion: { versionId: opened.replay_version_id, finalized: true } });
+    const scene = wire.scenes.opened as { version: { viewing: unknown; momentCount: number }; moments: { moments: unknown[] } };
+    expect(scene.version).toMatchObject({ viewing: { state: 'VIEWABLE' }, momentCount: opened.moment_count });
+    // Every message, the open Live Head's included: nothing is cut for the analysis it has not reached.
+    expect(scene.moments.moments).toHaveLength(opened.moment_count);
   });
 
-  it('reopening returns the Replay to a draft; the finalized version stays viewable and a later preview is a new version', () => {
-    expect(body('reopen')).toEqual({ outcome: 'REOPENED', replayId: body('preview').replayId, lifecycle: 'DRAFT', reopenedFromVersionId: body('preview').versionId });
-    expect(body('reopenRetry')).toEqual(body('reopen'));
-    expect(body('readAfterReopen')).toMatchObject({ lifecycle: 'DRAFT', currentVersion: { versionId: body('preview').versionId, finalized: true } });
+  it('backward compatibility: every Replay the retired lifecycle made is still read, exactly as the database keeps it', () => {
+    const previewed = capture.steps.preview.rows[0] as { replay_id: string; replay_version_id: string };
+    expect(body('readDraft')).toMatchObject({ outcome: 'FOUND', lifecycle: 'DRAFT', currentVersion: null });
+    expect(body('readPreview')).toMatchObject({ lifecycle: 'PREVIEW_READY', currentVersion: { versionId: previewed.replay_version_id, revision: 1, finalized: false } });
+    expect(body('readFinalized')).toMatchObject({ lifecycle: 'FINALIZED', currentVersion: { versionId: previewed.replay_version_id, finalized: true } });
+    expect(body('versionFinalized')).toMatchObject({ isCurrent: true, finalized: true, viewing: { state: 'VIEWABLE' } });
+    // Reopened after finalizing: the finalized version stays the current one shown, viewable; a later version does not
+    // take the earlier finalized one away.
+    expect(body('readAfterReopen')).toMatchObject({ lifecycle: 'DRAFT', currentVersion: { versionId: previewed.replay_version_id, finalized: true } });
     expect(body('versionAfterReopen')).toMatchObject({ isCurrent: true, finalized: true, viewing: { state: 'VIEWABLE' } });
-    expect(body('previewSecond')).toMatchObject({ outcome: 'PREVIEW_READY', versionRevision: 2 });
     expect(body('versionFirstAfterSecond')).toMatchObject({ isCurrent: false, finalized: true, viewing: { state: 'VIEWABLE' } });
+    // Left PREVIEW_READY by a refused finalize, and over the open Live Head: still read, never lost.
+    expect(body('readSourceAfterRefusal')).toMatchObject({ lifecycle: 'PREVIEW_READY' });
+    expect(body('readAnalysisAfterRefusal')).toMatchObject({ lifecycle: 'PREVIEW_READY', currentVersion: { finalized: false } });
+    expect(body('readOpenHead')).toMatchObject({ lifecycle: 'PREVIEW_READY', currentVersion: { finalized: false } });
   });
 
   it('a source changed while a version is viewed withdraws it: no text, and every moment analysis NOT_VIEWABLE', () => {
@@ -231,19 +249,5 @@ describe('S7-04 - the captured lifecycle journey through the real ReplayService'
     expect(wire.steps.readDraft).toMatchObject({ status: 200, body: { outcome: 'FOUND', currentVersion: null } });
     expect(wire.steps.listPreview).toMatchObject({ status: 200, body: { replays: [{ lifecycle: 'PREVIEW_READY', currentVersionFinalized: false }] } });
     expect(wire.steps.listFinalized).toMatchObject({ status: 200, body: { replays: [{ lifecycle: 'FINALIZED', currentVersionFinalized: true }] } });
-  });
-
-  it('the way on after a refused finalize is the existing reopen: a PREVIEW_READY Replay reopens, and previews a new version', () => {
-    expect(wire.steps.analysisChangedFinalize.body).toEqual({ outcome: 'ANALYSIS_CHANGED' });
-    expect(wire.steps.readAnalysisAfterRefusal.body).toMatchObject({ lifecycle: 'PREVIEW_READY', currentVersion: { finalized: false } });
-    expect(wire.steps.analysisReopen.body).toMatchObject({ outcome: 'REOPENED', lifecycle: 'DRAFT' });
-    expect(wire.steps.readAnalysisAfterReopen.body).toMatchObject({ lifecycle: 'DRAFT', currentVersion: { finalized: false } });
-    expect(wire.steps.analysisPreviewAgain.body).toMatchObject({ outcome: 'PREVIEW_READY', versionRevision: 2 });
-    // A source change refuses the finalize and leaves the Replay PREVIEW_READY, so the same way on applies.
-    expect(wire.steps.sourceChangedFinalize.body).toEqual({ outcome: 'SOURCE_CHANGED' });
-    expect(wire.steps.readSourceAfterRefusal.body).toMatchObject({ lifecycle: 'PREVIEW_READY' });
-    // The open head: the draft is kept, and the preview is refused without a version.
-    expect(wire.steps.openHeadPreview.body).toEqual({ outcome: 'MOMENT_NOT_SEALED' });
-    expect(wire.steps.readOpenHead.body).toMatchObject({ lifecycle: 'DRAFT', currentVersion: null });
   });
 });

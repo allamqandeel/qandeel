@@ -8,6 +8,10 @@
  * Replay disclosed for that moment (`disclosure.world.threads[].name.text`), exactly as the live Personal owner reads
  * its own. Since S8B-07 CP2-B REPLAY-DIST-01 M-3 (0208) the wire carries each name AS IT STOOD at the moment's TC
  * (REPLAY-COSMOS-01 blocker N-1 resolved); a topic with no known name is unnamed, and none is invented.
+ *
+ * REPLAY-RECOVERY-01 (0209): a moment's scene is at the TC of the analysis it shows (its own, or the sealed one it
+ * holds). A moment with no analysis at or before it (ABSENT; the server answers NOT_ANALYZED) has the empty stage -
+ * nothing disclosed, nothing invented - so the Replay and its video still play its message.
  */
 import { PERSONAL_DEPTHS } from '../cosmos/core/adapters';
 import { mapInspectionContext, type MapScene } from '../map';
@@ -15,7 +19,7 @@ import type { ReplayHistoryMoment, ReplayHistoryVersion } from '../runtime-entry
 import { sessionPosition } from '../state';
 import type { ReplayAnalysisState } from '../replay-composite/composite-controller';
 import { discloseReplayMoment } from '../replay-composite/projection-adapter';
-import { replayMomentStage, type ReplayMomentStage } from './stages';
+import { emptyReplayStage, replayMomentStage, type ReplayMomentStage } from './stages';
 
 export type ReplayMomentScenes =
   | { readonly status: 'READY'; readonly stage: ReplayMomentStage; readonly named: number; readonly unnamed: number }
@@ -27,16 +31,20 @@ export function replayMomentScenes(
   version: ReplayHistoryVersion, moment: ReplayHistoryMoment, sessionId: string, rtl: boolean,
   analysisOf: (ordinal: number, depth: (typeof PERSONAL_DEPTHS)[number]) => ReplayAnalysisState | null,
 ): ReplayMomentScenes {
+  const nothing = (): ReplayMomentScenes => ({ status: 'READY', stage: { ...emptyReplayStage(), ordinal: moment.ordinal }, named: 0, unnamed: 0 });
+  if (moment.analysisState === 'ABSENT' || moment.analysisTc === null) return nothing();
+  const at = moment.analysisTc;
   const scenes: (MapScene | null)[] = [];
   const names = new Map<string, string>();
   let unnamed = 0;
   for (const depth of PERSONAL_DEPTHS) {
     const analysis = analysisOf(moment.ordinal, depth);
     if (analysis === null || analysis.status === 'LOADING') return { status: 'PENDING' };
+    if (analysis.status === 'NOT_ANALYZED') return nothing();
     if (analysis.status !== 'AVAILABLE') return { status: 'REFUSED', depth, reason: analysis.status };
     const disclosed = discloseReplayMoment(version, moment, analysis.analysis);
     if (disclosed.status !== 'DISCLOSED') return { status: 'REFUSED', depth, reason: disclosed.status };
-    const context = mapInspectionContext(disclosed.entry, { sessionId, tc: sessionPosition(moment.tc), depth });
+    const context = mapInspectionContext(disclosed.entry, { sessionId, tc: sessionPosition(at), depth });
     if (!context.ok) return { status: 'REFUSED', depth, reason: `SCENE_${context.derivation.status}` };
     scenes.push(context.context.scene);
     if (depth === 'WORLD') {

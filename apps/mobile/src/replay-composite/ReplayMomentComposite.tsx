@@ -14,7 +14,8 @@
  *                 (T-08's own temporal and spatial sentences); and every honest "nothing to draw" state.
  *
  * Truth convergence: the message, the Map and the sentences are read from ONE Replay viewpoint store in ONE render — the
- * moment shown is the one whose TC the store is pinned at, and the Map's context is T-04's own freshness-checked one for
+ * moment shown is the one asked for once the store is pinned at the TC of the analysis it shows (REPLAY-RECOVERY-01,
+ * 0209: its own, or the sealed one it holds; a moment with none shows its message and no Map), and the Map's context is T-04's own freshness-checked one for
  * that same (viewpoint, TC, depth). A moment change is T-06's own `commitMoment`; the Map's context goes stale at once,
  * so nothing of the earlier moment survives on the later one (and nothing of a later one on an earlier one).
  *
@@ -36,6 +37,7 @@ import { Control, conversationCopy, paragraphDirection, readerDirection, readerS
 import { LivingAnalysisSurface } from '../living-analysis';
 import type { LivingAnalysisTopBand } from '../living-analysis';
 import { mapInspectionContext, mapProjectionRequest } from '../map';
+import { originalAudioText } from '../original-audio/original-audio-copy';
 import { spatialSentence, temporalLineModel, temporalSentence, type ChromeLanguage } from '../orientation-chrome';
 import { ReplayCosmosWorld } from '../replay-cosmos';
 import type { ReplayStageClock } from '../replay-cosmos';
@@ -49,7 +51,7 @@ import { commitMoment } from '../temporal-navigation';
 import type { ReplayAnalysisState, ReplayCompositeController } from './composite-controller';
 import { replayCompositeCopy } from './copy';
 import { discloseReplayMoment, hasOwnReading } from './projection-adapter';
-import { createReplayViewpointStore } from './viewpoint-store';
+import { createReplayViewpointStore, replayHorizon } from './viewpoint-store';
 
 export const REPLAY_COMPOSITE_TEST_ID = 'qandeel-replay-composite';
 
@@ -158,17 +160,25 @@ function ReadyComposite({ controller, version, moments, ordinal, language, inset
   readonly pacedElapsed: ((ordinal: number) => number | null) | undefined;
 }) {
   const asked = moments.find((moment) => moment.ordinal === ordinal) ?? null;
-  // One isolated viewpoint per version, opened on the moment first asked for.
-  const [store] = useState<CanonicalStore>(() => createReplayViewpointStore(version, (asked ?? moments[0]).tc, initialDepth));
+  // One isolated viewpoint per version, opened on the analysis of the moment first asked for (REPLAY-RECOVERY-01, 0209:
+  // the TC of the analysis a moment shows; a version none of whose moments shows any opens on nothing addressable).
+  const [store] = useState<CanonicalStore>(() => {
+    const horizon = replayHorizon(version, moments) ?? 1;
+    const first = (asked !== null && asked.analysisTc !== null ? asked : moments.find((each) => each.analysisTc !== null))?.analysisTc ?? horizon;
+    return createReplayViewpointStore(version, horizon, first, initialDepth);
+  });
   // A different moment is T-06's own commit on THIS store, and nothing else: the camera stays where the reader left it.
   useEffect(() => {
-    if (asked !== null) commitMoment(store, asked.tc);
+    if (asked !== null && asked.analysisTc !== null) commitMoment(store, asked.analysisTc);
   }, [asked, store]);
 
   const viewpoint = useSyncExternalStore(store.subscribe, store.getState);
   const request = useMemo(() => mapProjectionRequest(viewpoint), [viewpoint]);
-  // The moment shown is the one the store is AT — so the text, the Map and the sentences can never name two moments.
-  const moment = request === null ? null : moments.find((candidate) => candidate.tc === request.tc) ?? null;
+  // The moment shown is the one asked for once the store is AT its analysis (a moment with none needs no Map) - so the
+  // text, the Map and the sentences can never name two moments; until then, the moment the store is still at.
+  const moment = request === null ? null
+    : asked !== null && (asked.analysisTc === null || asked.analysisTc === request.tc) ? asked
+      : moments.find((candidate) => candidate.analysisTc === request.tc) ?? null;
   const viewable = version.viewing.state === 'VIEWABLE';
   // CP2-B (PO, "UI FIXES FROM HONOR VIDEO PROOF", 2026-11-30): a Replay whose EVERY moment is read by its own sound, with
   // no text and nothing left out before it, reads a speaker's card and at most one pause frame — its fixed room is that,
@@ -255,7 +265,7 @@ function MomentPanel({ controller, store, version, moment, count, language, spok
   const reader = useRef<ScrollView>(null);
   useEffect(() => {
     reader.current?.scrollTo({ y: 0, animated: false });
-  }, [moment.tc]);
+  }, [moment.ordinal]);
 
   if (controls === null) {
     return (
@@ -324,6 +334,12 @@ function MomentReading({ controller, store, version, moment, language, analysis,
         <PresentedSource moment={moment} text={moment.text} presented={presented} language={language} palette={palette} />
       ) : moment.text !== null ? (
         <SourceMessage moment={moment} text={moment.text} language={language} palette={palette} />
+      ) : null}
+      {/* REPLAY-RECOVERY-01 (the Product Owner's final decision 2, 2026-12-01): a spoken message whose recording can no
+          longer be read is shown by its words, and the reader is told they are not its original audio (the approved
+          RA-03). Its voice is never replaced. */}
+      {readable && moment.voiceUnavailable ? (
+        <Text testID="qandeel-replay-voice-unavailable" style={derived('supporting')}>{originalAudioText('RA-03', language)}</Text>
       ) : null}
 
       {readable && !orientation ? <AnalysisState analysis={analysis} refusedByAdapter={refusedByAdapter} language={language} onRetry={() => controller.retry()} /> : null}
@@ -425,6 +441,8 @@ function AnalysisState({ analysis, refusedByAdapter, language, onRetry }: {
   if (analysis.status === 'NOT_CURRENTLY_AVAILABLE') {
     return <Refusal language={language} text={words.analysisNotCurrentlyAvailable} testID="qandeel-replay-analysis-not-currently-available" />;
   }
+  // REPLAY-RECOVERY-01 (0209): no saved analysis at this moment - said with the APPROVED S7-03 row, and nothing drawn.
+  if (analysis.status === 'NOT_ANALYZED') return <Refusal language={language} text={words.analyticalLayerIncomplete} testID="qandeel-replay-analysis-not-analyzed" />;
   return <Refusal language={language} text={entry.notAvailable} testID="qandeel-replay-analysis-not-available" />;
 }
 
@@ -491,35 +509,10 @@ function chromeBandCap(rect: { readonly width: number; readonly height: number }
   return surface === null ? null : recompositionPlan(surface, { support: 'CHROME_ONLY' }).support.chromePoints;
 }
 
-export type ReplayPreviewLimitOutcome = 'MOMENT_NOT_SEALED' | 'ANALYSIS_UNAVAILABLE';
-
-export interface ReplayPreviewLimitProps {
-  /** The S7-01 preview command's own refusal, exactly as it answered. Issuing the command is S7-04's, not this file's. */
-  readonly outcome: ReplayPreviewLimitOutcome;
-  readonly language: ChromeLanguage;
-  readonly insets: ReplayMomentCompositeProps['insets'];
-  /** S7-04: the player's top band. Default: none. */
-  readonly top?: LivingAnalysisTopBand | null;
-}
-
-/**
- * The two preview limits, said on the same surface — there is no version, so there is no moment and no world to draw:
- * an open head (MOMENT_NOT_SEALED, the APPROVED S7-02 sentence) and a conversation with no sealed analysis
- * (ANALYSIS_UNAVAILABLE, PROPOSED).
+/*
+ * RETIRED by REPLAY-RECOVERY-01 (0209 section 7b; the Product Owner's D-02 / D-03 and the architectural clarification of
+ * 2026-12-01, principle 3): `ReplayPreviewLimit` said the S7-01 preview command's two refusals - MOMENT_NOT_SEALED (an
+ * open head) and ANALYSIS_UNAVAILABLE (no sealed analysis). Neither is answered any longer: the open act opens the latest
+ * message and a conversation whose analysis is pending or failed, with the moment's analysis HELD or ABSENT. The component
+ * is removed, so no surface can fall back to either restriction.
  */
-export function ReplayPreviewLimit({ outcome, language, insets, top = null }: ReplayPreviewLimitProps) {
-  const screen = useWindowDimensions();
-  const presentedIn = useMemo(() => ({ width: screen.width, height: screen.height }), [screen.width, screen.height]);
-  const sentence = outcome === 'MOMENT_NOT_SEALED' ? replayEntryCopy(language).openHead : replayCompositeCopy(language).previewAnalysisUnavailable;
-  return (
-    <View testID={REPLAY_COMPOSITE_TEST_ID} style={{ flex: 1 }}>
-      <LivingAnalysisSurface insets={insets} fontScale={screen.fontScale} envelope={presentedIn} top={top} world={() => null} timeline={null}
-        chrome={(composition) => (
-          <Band bottomInset={composition.bottomInset}>
-            <Refusal language={language} text={sentence} testID={outcome === 'MOMENT_NOT_SEALED' ? 'qandeel-replay-preview-open-head' : 'qandeel-replay-preview-no-analysis'} />
-          </Band>
-        )}
-      />
-    </View>
-  );
-}

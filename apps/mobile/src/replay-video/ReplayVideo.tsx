@@ -1,7 +1,8 @@
 /**
  * S8B-07 CP2-B G-1 — the Replay Player's «إنشاء فيديو»: one more quiet act in the player bar (beside the private
  * lifecycle's acts, in the same metadata type and 44 pt target), shown only when the server offers a video for the
- * finalized version shown; while the video is made, its progress and Cancel; then the ONE finished-video sheet. No new
+ * version shown (finalized, or a preview left before 0209, which the server finalizes as it prepares the video); while
+ * the video is made, its progress and Cancel; then the ONE finished-video sheet. No new
  * design: the player's own bar, QANDEEL's existing controls, and the sheet CP2-B already built. Every word is the closed
  * CP2-B / S7-02 Copy Gates' (`replay-distribution/copy.ts`); nothing new is written.
  */
@@ -19,7 +20,7 @@ import { ReplayVideoPreview } from '../replay-distribution/preview';
 import { exportAudioPresentation } from '../replay-export';
 import { replayMomentPaceMs, type ReplayPlayerView } from '../replay-player/player-controller';
 import { createReplayAvailabilitySource, type ReplayAvailabilitySourceState } from '../original-audio/replay-availability-source';
-import type { ReplayAudioPlan } from '../original-audio/replay-audio-clock';
+import { planFor, type ReplayAudioPlan } from '../original-audio/replay-audio-clock';
 import type { ReplayHistoryMoment, ReplayHistoryVersion } from '../runtime-entry';
 import { buildReplayVideoScene } from './scene';
 import type { ReplayVideoController, ReplayVideoNotice } from './video-controller';
@@ -53,6 +54,17 @@ export function videoPlan(stageClock: ReplayStageClock | null): { readonly plan:
   const detail = stageClock?.detail() as { readonly plan: ReplayAudioPlan | null; readonly timelinePlan?: ReplayAudioPlan | null } | undefined;
   const played = detail?.plan ?? null;
   return { plan: played ?? detail?.timelinePlan ?? null, played: played !== null };
+}
+
+/**
+ * REPLAY-RECOVERY-01 (RR-8: a video for every Replay): a Replay with no spoken message has no audio clock, and the player
+ * plays it on its written paces alone, its stage neutral. Its video is laid out the same way: a plan with no run, every
+ * moment a written one; the server's export audio is then silence of exactly those paces. Null when any moment is
+ * spoken: a spoken moment's video always waits for its clock's map.
+ */
+export function writtenOnlyPlan(moments: readonly ReplayHistoryMoment[]): ReplayAudioPlan | null {
+  if (moments.length === 0 || moments.some((moment) => moment.originalMedium === 'ORIGINAL_AUDIO')) return null;
+  return planFor(moments, [], []);
 }
 
 /**
@@ -91,7 +103,12 @@ export function useReplayVideoEntry(controller: ReplayVideoController, view: Rep
   const side = readerSide(language);
   // The COSMOS images the in-app Replay draws with (the live canvas's own files): the video draws with the same.
   const images = useReplayCosmosImages();
-  const versionId = view !== null && view.lifecycle === 'FINALIZED' && view.version?.finalized === true ? view.version.versionId : null;
+  // REPLAY-RECOVERY-01 (the Product Owner's final decision 3, 2026-12-01): every viewable Replay can be made into a video,
+  // a Replay left at preview before 0209 included. The server finalizes such a version inside the one prepare act; the
+  // phone offers it exactly as it offers a finalized one, and the server's hint still decides.
+  const versionId = view === null || view.version === null ? null
+    : view.lifecycle === 'FINALIZED' && view.version.finalized ? view.version.versionId
+      : view.lifecycle === 'PREVIEW_READY' && !view.version.finalized ? view.version.versionId : null;
   const replayId = view?.replayId ?? null;
   const target = useMemo(() => (replayId === null || versionId === null ? null : { replayId, versionId }), [replayId, versionId]);
   useEffect(() => { controller.observe(target); }, [controller, target]);
@@ -108,8 +125,11 @@ export function useReplayVideoEntry(controller: ReplayVideoController, view: Rep
     // CP2-B (PO option (a), 2026-11-30): the video is always the WHOLE Replay. Before the first Play the clock holds only
     // the version's map read alone (`timelinePlan`: the same server rows and `buildPresentationMap` as the played set's,
     // and the played set's own map once held), so a video asks for no Play, plays no sound and moves no place.
-    const { plan, played } = videoPlan(stageClock);
-    if (composite === null || composite === undefined || held === undefined || held.status !== 'READY' || plan === null || images === null) return null;
+    const { plan: clockPlan, played } = videoPlan(stageClock);
+    if (composite === null || composite === undefined || held === undefined || held.status !== 'READY' || images === null) return null;
+    // REPLAY-RECOVERY-01 (RR-8): with no audio clock, a Replay of written messages alone is laid out on its paces alone.
+    const plan = clockPlan ?? (stageClock === null ? writtenOnlyPlan(held.moments) : null);
+    if (plan === null) return null;
     if (held.version.versionId !== versionId) return null;
     const presentation = replayPresentationClock(plan, held.moments, replayMomentPaceMs);
     if (presentation === null) return null;

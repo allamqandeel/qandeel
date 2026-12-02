@@ -1,6 +1,6 @@
 /**
  * S7-04 — the Personal Replay player for ONE runtime generation: which Replay is open, which version is shown, the
- * current moment (its ordinal), whether it is playing, and the one private lifecycle command in flight.
+ * current moment (its ordinal), and whether it is playing.
  *
  * It owns presentation state and nothing that is truth elsewhere:
  *
@@ -11,21 +11,23 @@
  *   - the live conversation is the conversation's: nothing here reads or writes it, its composer, its store, its
  *     Session state or its Timeline. The overlay's visibility lives HERE, so a new generation's player starts closed.
  *
- * ## Commands: one stable id per attempt, and no guess
+ * ## REPLAY-RECOVERY-01 (the Product Owner's D-01 / D-05 / D-07, 2026-12-01): opened, then watched
  *
- * Preview, finalize and reopen are minted ONE command id when the reader presses them, and that id is kept with the
- * exact request it names. An answer that cannot be read is UNCONFIRMED — never success and never failure — and "Try
- * again" re-issues the SAME command (same id, same body), which the server answers from its committed history. While a
- * command is unresolved no other command is offered; closing the player keeps it, and reopening the same Replay
- * resumes it. A bounded refusal is said as what it is; after CHANGED, SOURCE_CHANGED, ANALYSIS_CHANGED or
- * LIFECYCLE_NOT_ELIGIBLE the Replay is read again, and only the server's answer decides what is shown next.
+ * A Replay the reader opens (`openOpened`, the S7-02 entry's one open act) is already finalized: the player reads it,
+ * shows its version and starts playing as soon as its moments are here - no preview, no save, no second decision.
+ *
+ * SUPERSEDED here (the Product Owner's architectural clarification, 2026-12-01: one engine, no competing path, no fallback
+ * to a mandatory draft): the S7-04 private lifecycle - preview, finalize and reopen pressed in the player, the newest
+ * Replay found from the conversation's list, and their command state, refusals and notices - is RETIRED, here and in the
+ * database (0209 section 7b). A Replay made before is opened by its id (`openSaved`) and shown exactly as the server
+ * keeps it - its current version, played and navigated like any other; nothing here can make, change or finalize one.
  *
  * ## Playback: a declared reading pace, never the original timing
  *
  * Play steps through the version's moments in ordinal order at a presentation pace derived from the length of the
  * moment's text — not audio, not video and not the conversation's original timing. The step is armed only once the
  * current moment is settled (its text is here and its analysis read has answered), and is cancelled whenever it is not.
- * Playing stops at the last moment, on pause, on close, on retirement, whenever a command is issued, and whenever the
+ * Playing stops at the last moment, on pause, on close, on retirement, and whenever the
  * version stops being viewable (REVOKED, NOT_VIEWABLE, FAILED, NOT_FOUND). No timer and no answer outlives the epoch it
  * belongs to: closing, reopening or retiring bumps it, and anything that lands later is dropped.
  *
@@ -34,7 +36,7 @@
  * Given a `momentClock` source, a version the source takes (a V2 version) has its own clock: a moment the clock owns is
  * presented by the clock, and the moment shown follows the clock's report; every other moment keeps the declared reading
  * pace, unchanged (B2X). Pause holds the clock and the reading timer together; a Spine commit or a step runs the target
- * from its start; a command, closing, another version or retirement lets the clock go. A clock that has ENDED is never
+ * from its start; closing, another version or retirement lets the clock go. A clock that has ENDED is never
  * replaced by the reading pace: nothing plays. Without a source, or for every V1 version, nothing here changes.
  *
  * ## S8B-07 CP2-A.1: one continuous presentation (R-2, R-3)
@@ -47,30 +49,13 @@
 import type { HistoricalSemanticDepth } from '@qandeel/runtime';
 
 import { createReplayCompositeController, type ReplayCompositeController, type ReplayHistoryReader } from '../replay-composite';
-import { mintReplayCommandId, type ReplayDraftHandoff } from '../replay-entry';
-import type {
-  ReplayCurrentVersionView,
-  ReplayFinalizeResult,
-  ReplayLifecycleRefusal,
-  ReplayLifecycleView,
-  ReplayListResult,
-  ReplayPreviewResult,
-  ReplayReadResult,
-  ReplayReopenResult,
-} from '../runtime-entry';
+import type { ReplayOpenHandoff } from '../replay-entry';
+import type { ReplayCurrentVersionView, ReplayLifecycleView, ReplayReadResult } from '../runtime-entry';
 import type { ReplayMomentClock, ReplayMomentClockSource } from './moment-clock';
 
-/** The reads this owner needs (the S7-02 `ReplayApiClient` satisfies them). */
+/** The read this owner needs (the S7-02 `ReplayApiClient` satisfies it). */
 export interface ReplayPlayerReads {
   replay(replayId: string): Promise<ReplayReadResult>;
-  conversationReplays(sessionId: string): Promise<ReplayListResult>;
-}
-
-/** The three lifecycle commands (the S7-04 `ReplayLifecycleApiClient` satisfies them). */
-export interface ReplayPlayerCommands {
-  preview(commandId: string, replayId: string, expectedDraftRevision: number): Promise<ReplayPreviewResult>;
-  finalize(commandId: string, replayId: string, expectedVersionId: string): Promise<ReplayFinalizeResult>;
-  reopen(commandId: string, replayId: string, expectedVersionId: string): Promise<ReplayReopenResult>;
 }
 
 /** A presentation timer. Injectable so a test steps it; production uses the platform's. */
@@ -80,49 +65,27 @@ export interface ReplayPlayerScheduler {
 }
 
 export type ReplayPlayerOrigin = 'CONVERSATION' | 'ANALYSIS';
-export type ReplayPlayerAct = 'PREVIEW' | 'FINALIZE' | 'REOPEN';
 
 /**
- * READ_FAILED          — the Replay (or the conversation's list) could not be read: Try again reads it again;
- * NOT_FOUND            — not this reader's, or no longer there; nothing of it is shown;
- * NONE                 — this conversation has no Replay to open;
- * CHANGED              — CHANGED / SOURCE_CHANGED: something moved; the Replay was read again;
- * ANALYSIS_CHANGED     — finalize refused: the analysis moved since the preview;
- * MOMENT_NOT_SEALED    — the preview reaches the open Live Head;
- * ANALYSIS_UNAVAILABLE — the conversation has no sealed analysis to replay;
- * NOT_AVAILABLE_NOW    — the gate refused the command;
- * FAILED               — refused for another reason, or refused before admission: nothing was done;
- * UNCONFIRMED          — the command's answer could not be read: Try again re-issues the SAME command.
+ * READ_FAILED — the Replay could not be read: Try again reads it again;
+ * NOT_FOUND   — not this reader's, or no longer there; nothing of it is shown.
  */
-export type ReplayPlayerProblem =
-  | 'READ_FAILED' | 'NOT_FOUND' | 'NONE' | 'CHANGED' | 'ANALYSIS_CHANGED' | 'MOMENT_NOT_SEALED' | 'ANALYSIS_UNAVAILABLE'
-  | 'NOT_AVAILABLE_NOW' | 'FAILED' | 'UNCONFIRMED';
-
-export interface ReplayPlayerCommand {
-  readonly id: string;
-  readonly act: ReplayPlayerAct;
-  readonly replayId: string;
-  /** The draft revision a preview names, or the version id a finalize / reopen names. */
-  readonly expected: number | string;
-  readonly phase: 'SENDING' | 'UNCONFIRMED';
-}
+export type ReplayPlayerProblem = 'READ_FAILED' | 'NOT_FOUND';
 
 export interface ReplayPlayerView {
   readonly origin: ReplayPlayerOrigin;
-  /** `null` only while the Analysis entry is still finding which Replay to open. */
+  /** The Replay opened; `null` only in the closed placeholder the surfaces are handed. */
   readonly replayId: string | null;
   readonly reading: boolean;
+  /** The Replay's lifecycle as the server keeps it (a Replay made before 0209 may be any of the three). */
   readonly lifecycle: ReplayLifecycleView | null;
-  readonly draftRevision: number | null;
-  /** The version shown. After a reopen it is still the finalized one, until a new preview replaces it. */
+  /** The version shown: the Replay's current version. */
   readonly version: ReplayCurrentVersionView | null;
   readonly composite: ReplayCompositeController | null;
   /** The current moment, by its ordinal in the version (1 .. momentCount). */
   readonly ordinal: number;
   readonly playing: boolean;
-  readonly command: ReplayPlayerCommand | null;
   readonly problem: ReplayPlayerProblem | null;
-  readonly notice: 'FINALIZED' | 'DRAFT_AGAIN' | null;
 }
 
 export interface ReplayPlayerState {
@@ -142,15 +105,12 @@ export interface ReplayPlayerTransportView {
 export interface ReplayPlayerController {
   getState(): ReplayPlayerState;
   subscribe(listener: () => void): () => void;
-  /** From the Conversation: the draft just saved there, and the reader pressed Preview. */
-  openSaved(handoff: ReplayDraftHandoff): void;
-  /** From the Analysis: this conversation's newest Replay (the one saved in this generation, if any). */
-  openLatest(saved: ReplayDraftHandoff | null): void;
+  /** REPLAY-RECOVERY-01: the Replay the reader just opened, by the entry's one act: shown and played at once. */
+  openOpened(handoff: ReplayOpenHandoff): void;
+  /** A Replay of this conversation made before, by its id: shown as the server keeps it (never previewed or changed). */
+  openSaved(handoff: ReplayHandoffIdentity): void;
   close(): void;
-  preview(): void;
-  finalize(): void;
-  reopen(): void;
-  /** Re-issue the unconfirmed command (same id, same body), or read again what could not be read. */
+  /** Read again what could not be read. */
   retry(): void;
   play(): void;
   pause(): void;
@@ -169,18 +129,20 @@ export interface ReplayPlayerController {
    */
   seek(ordinal: number): void;
   transport(): ReplayPlayerTransportView;
-  dismissNotice(): void;
   retire(): void;
+}
+
+/** What any opening names a Replay by. */
+export interface ReplayHandoffIdentity {
+  readonly sessionId: string;
+  readonly replayId: string;
 }
 
 export interface ReplayPlayerControllerOptions {
   readonly sessionId: string;
   readonly reads: ReplayPlayerReads;
-  readonly commands: ReplayPlayerCommands;
   readonly history: ReplayHistoryReader;
   readonly isCurrent: () => boolean;
-  /** Mints a command id. Injectable so a test can name ids; production uses the S7-02 minting. */
-  readonly newCommandId?: () => string;
   readonly scheduler?: ReplayPlayerScheduler;
   /** CP2-A.1: the time the reading pace's elapsed part is read on. Injectable so a test steps it; production uses Date.now. */
   readonly now?: () => number;
@@ -215,8 +177,7 @@ const platformScheduler: ReplayPlayerScheduler = {
 };
 
 export function createReplayPlayerController(options: ReplayPlayerControllerOptions): ReplayPlayerController {
-  const { sessionId, reads, commands, history, isCurrent } = options;
-  const newId = options.newCommandId ?? mintReplayCommandId;
+  const { sessionId, reads, history, isCurrent } = options;
   const scheduler = options.scheduler ?? platformScheduler;
   const now = options.now ?? (() => Date.now());
 
@@ -225,8 +186,6 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
   let retired = false;
   /** Bumped on every open, close and retirement: an answer or a timer from an earlier epoch is dropped. */
   let epoch = 0;
-  /** The commands that are still unresolved, by Replay, kept across closing the player. */
-  const unresolved = new Map<string, ReplayPlayerCommand>();
   let timer: { readonly handle: unknown; readonly ordinal: number } | null = null;
   let unsubscribeComposite: (() => void) | null = null;
   /** The last read that failed, so Try again repeats exactly it. */
@@ -244,6 +203,8 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
   let paced: { readonly ordinal: number; readonly offsetMs: number; readonly since: number | null } | null = null;
   /** CP2-A.1 (R-3): the moment a step on the timeline placed the reader in; it goes when another moment is shown. */
   let placedIn: number | null = null;
+  /** REPLAY-RECOVERY-01: the epoch whose opening plays as soon as its moments may be navigated (once). */
+  let autoplay: number | null = null;
 
   const live = () => !retired && isCurrent();
   const view = () => state.open;
@@ -292,6 +253,12 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
     if (current === null) return;
     // Viewing withdrawn, or never granted: nothing plays, and the clock is let go.
     if (ordinals() === null) detachClock();
+    // Opened by the reader: it plays once its moments are here (REPLAY-RECOVERY-01, watch directly).
+    if (autoplay === epoch && ordinals() !== null && !current.playing) {
+      autoplay = null;
+      patch({ playing: true });
+      return;
+    }
     if (current.playing && ordinals() === null) {
       patch({ playing: false });
       return;
@@ -433,7 +400,7 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
   function rearm(): void {
     const current = view();
     const instance = ensureClock();
-    if (!live() || current === null || !current.playing || current.command !== null) {
+    if (!live() || current === null || !current.playing) {
       disarm();
       holdClock();
       return;
@@ -492,7 +459,7 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
 
   // ---------------------------------------------------------------------------------------------- reading
   /** Read the Replay, and let the server's answer decide what is shown. */
-  function readReplay(replayId: string, then: 'VIEW' | 'PREVIEW' = 'VIEW'): void {
+  function readReplay(replayId: string): void {
     const started = epoch;
     patch({ reading: true });
     void reads.replay(replayId).then((read) => {
@@ -501,11 +468,11 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
       if (read.kind === 'NOT_FOUND') {
         // Not this reader's, or gone: nothing of it stays on screen.
         failedRead = null;
-        publish({ ...current, ...dropVersion(), reading: false, lifecycle: null, draftRevision: null, problem: 'NOT_FOUND', notice: null });
+        publish({ ...current, ...dropVersion(), reading: false, lifecycle: null, problem: 'NOT_FOUND' });
         return;
       }
       if (read.kind !== 'FOUND') {
-        failedRead = () => readReplay(replayId, then);
+        failedRead = () => readReplay(replayId);
         publish({ ...current, reading: false, problem: current.problem ?? 'READ_FAILED' });
         return;
       }
@@ -515,151 +482,8 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
       const version: Partial<ReplayPlayerView> = replay.currentVersion === null ? dropVersion()
         : shown === null || shown.versionId !== replay.currentVersion.versionId ? showVersion(replay.currentVersion, replayId)
           : { version: replay.currentVersion };
-      publish({ ...current, reading: false, lifecycle: replay.lifecycle, draftRevision: replay.lifecycle === 'DRAFT' ? replay.revision : null, ...version });
-      if (then === 'PREVIEW' && replay.lifecycle === 'DRAFT' && current.command === null) issueNew('PREVIEW');
+      publish({ ...current, reading: false, lifecycle: replay.lifecycle, ...version });
     });
-  }
-
-  function readLatest(saved: ReplayDraftHandoff | null): void {
-    if (saved !== null && saved.sessionId.toLowerCase() === sessionId.toLowerCase()) {
-      patch({ replayId: saved.replayId.toLowerCase() });
-      resume(saved.replayId.toLowerCase());
-      readReplay(saved.replayId.toLowerCase());
-      return;
-    }
-    const started = epoch;
-    patch({ reading: true });
-    void reads.conversationReplays(sessionId).then((list) => {
-      const current = view();
-      if (!live() || started !== epoch || current === null) return;
-      if (list.kind !== 'READ') {
-        failedRead = () => readLatest(null);
-        publish({ ...current, reading: false, problem: 'READ_FAILED' });
-        return;
-      }
-      failedRead = null;
-      const newest = list.replays.reduce<(typeof list.replays)[number] | null>((best, r) => (best === null || r.createdAt > best.createdAt ? r : best), null);
-      if (newest === null) {
-        publish({ ...current, reading: false, problem: 'NONE' });
-        return;
-      }
-      publish({ ...current, replayId: newest.replayId });
-      resume(newest.replayId);
-      readReplay(newest.replayId);
-    });
-  }
-
-  function resume(replayId: string): void {
-    const kept = unresolved.get(replayId);
-    if (kept !== undefined) patch({ command: kept, problem: kept.phase === 'UNCONFIRMED' ? 'UNCONFIRMED' : null });
-  }
-
-  // --------------------------------------------------------------------------------------------- commands
-  function issueNew(act: ReplayPlayerAct): void {
-    const current = view();
-    if (current === null || current.replayId === null || current.command !== null || unresolved.has(current.replayId)) return;
-    let expected: number | string;
-    if (act === 'PREVIEW') {
-      if (current.lifecycle !== 'DRAFT' || current.draftRevision === null) return;
-      expected = current.draftRevision;
-    } else if (act === 'FINALIZE') {
-      if (current.lifecycle !== 'PREVIEW_READY' || current.version === null || current.version.finalized) return;
-      expected = current.version.versionId;
-    } else {
-      // Reopen applies to a previewed or a finalized Replay (0103 `reopen_replay_for_revision_v1`): it is also the way on
-      // after a finalize the server refused.
-      if ((current.lifecycle !== 'PREVIEW_READY' && current.lifecycle !== 'FINALIZED') || current.version === null) return;
-      expected = current.version.versionId;
-    }
-    issue({ id: newId(), act, replayId: current.replayId, expected, phase: 'SENDING' });
-  }
-
-  function issue(command: ReplayPlayerCommand): void {
-    const sending = Object.freeze({ ...command, phase: 'SENDING' as const });
-    unresolved.set(sending.replayId, sending);
-    awaiting = null;
-    patch({ command: sending, problem: null, notice: null, playing: false });
-    const sent: Promise<ReplayPreviewResult | ReplayFinalizeResult | ReplayReopenResult> = sending.act === 'PREVIEW'
-      ? commands.preview(sending.id, sending.replayId, sending.expected as number)
-      : sending.act === 'FINALIZE'
-        ? commands.finalize(sending.id, sending.replayId, sending.expected as string)
-        : commands.reopen(sending.id, sending.replayId, sending.expected as string);
-    void sent.then((result) => settle(sending, result), () => settle(sending, { kind: 'OUTCOME_UNKNOWN' }));
-  }
-
-  function settle(command: ReplayPlayerCommand, result: ReplayPreviewResult | ReplayFinalizeResult | ReplayReopenResult): void {
-    if (!live() || unresolved.get(command.replayId)?.id !== command.id) return;
-    if (result.kind === 'OUTCOME_UNKNOWN') {
-      const unconfirmed = Object.freeze({ ...command, phase: 'UNCONFIRMED' as const });
-      unresolved.set(command.replayId, unconfirmed);
-      if (mine(command)) patch({ command: unconfirmed, problem: 'UNCONFIRMED' });
-      return;
-    }
-    unresolved.delete(command.replayId);
-    // Closed, or another Replay is open: the server committed what it committed; the next opening reads it.
-    if (!mine(command)) return;
-    const current = view()!;
-    if (result.kind === 'NOT_ADMITTED') {
-      patch({ command: null, problem: 'FAILED' });
-      return;
-    }
-    if (result.kind === 'REFUSED_BY_SERVER') {
-      refused(command, result.refusal);
-      return;
-    }
-    const { answer } = result;
-    if (answer.outcome === 'PREVIEW_READY') {
-      publish({ ...current, command: null, problem: null, lifecycle: 'PREVIEW_READY', draftRevision: null,
-        ...showVersion({ versionId: answer.versionId, revision: answer.versionRevision, finalized: false }, command.replayId) });
-      return;
-    }
-    if (answer.outcome === 'FINALIZED') {
-      if (current.version !== null && current.version.versionId === answer.versionId) {
-        // The same version, now the reader's private copy: the moment on screen stays where it is.
-        publish({ ...current, command: null, problem: null, lifecycle: 'FINALIZED', version: { ...current.version, finalized: true }, notice: 'FINALIZED' });
-      } else {
-        publish({ ...current, command: null, problem: null });
-        readReplay(command.replayId);
-      }
-      return;
-    }
-    // Reopen answered: a draft again. The finalized version stays the one shown until a new preview; the draft revision a
-    // preview must name is read, never assumed.
-    publish({ ...current, command: null, problem: null, lifecycle: answer.lifecycle, notice: 'DRAFT_AGAIN' });
-    readReplay(command.replayId);
-  }
-
-  function mine(command: ReplayPlayerCommand): boolean {
-    const current = view();
-    return current !== null && current.replayId === command.replayId && current.command?.id === command.id;
-  }
-
-  function refused(command: ReplayPlayerCommand, refusal: ReplayLifecycleRefusal): void {
-    const current = view()!;
-    switch (refusal) {
-      case 'MOMENT_NOT_SEALED':
-      case 'ANALYSIS_UNAVAILABLE':
-      case 'NOT_AVAILABLE_NOW':
-        patch({ command: null, problem: refusal });
-        return;
-      case 'CHANGED':
-      case 'SOURCE_CHANGED':
-      case 'ANALYSIS_CHANGED':
-        // What was shown may no longer be what the server holds: the version is read afresh (a source change makes it
-        // NOT_VIEWABLE, and its text must not stay on screen), and the Replay is read again.
-        publish({ ...current, command: null, problem: refusal === 'ANALYSIS_CHANGED' ? 'ANALYSIS_CHANGED' : 'CHANGED',
-          ...(current.version === null ? {} : showVersion(current.version, command.replayId)) });
-        readReplay(command.replayId);
-        return;
-      case 'LIFECYCLE_NOT_ELIGIBLE':
-        // Already done elsewhere, or not in that state any more: the server's own record decides what is shown.
-        patch({ command: null });
-        readReplay(command.replayId);
-        return;
-      default:
-        // UNAVAILABLE, SELECTION_NOT_SUPPORTED, COMMAND_CONFLICT: nothing was done.
-        patch({ command: null, problem: 'FAILED' });
-    }
   }
 
   // ------------------------------------------------------------------------------------------------ opening
@@ -669,8 +493,7 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
     paced = null;
     attach(null);
     failedRead = null;
-    publish({ origin, replayId, reading: false, lifecycle: null, draftRevision: null, version: null, composite: null, ordinal: 1, playing: false,
-      command: null, problem: null, notice: null });
+    publish({ origin, replayId, reading: false, lifecycle: null, version: null, composite: null, ordinal: 1, playing: false, problem: null });
   }
 
   function step(delta: 1 | -1): void {
@@ -692,43 +515,32 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
         listeners.delete(listener);
       };
     },
+    openOpened(handoff) {
+      if (!live() || handoff.sessionId.toLowerCase() !== sessionId.toLowerCase()) return;
+      const replayId = handoff.replayId.toLowerCase();
+      opening(handoff.origin, replayId);
+      autoplay = epoch;
+      // Read, so what is shown is the server's own record of what was opened: its finalized version.
+      readReplay(replayId);
+    },
     openSaved(handoff) {
       if (!live() || handoff.sessionId.toLowerCase() !== sessionId.toLowerCase()) return;
       const replayId = handoff.replayId.toLowerCase();
       opening('CONVERSATION', replayId);
-      resume(replayId);
-      // The reader pressed Preview: read first, so a Replay already previewed elsewhere is shown, not previewed twice.
-      readReplay(replayId, 'PREVIEW');
-    },
-    openLatest(saved) {
-      if (!live()) return;
-      opening('ANALYSIS', null);
-      readLatest(saved);
+      readReplay(replayId);
     },
     close() {
       if (view() === null) return;
+      autoplay = null;
       epoch += 1;
       disarm();
       attach(null);
       failedRead = null;
       publish(null);
     },
-    preview() {
-      if (live()) issueNew('PREVIEW');
-    },
-    finalize() {
-      if (live()) issueNew('FINALIZE');
-    },
-    reopen() {
-      if (live()) issueNew('REOPEN');
-    },
     retry() {
       const current = view();
       if (!live() || current === null) return;
-      if (current.command?.phase === 'UNCONFIRMED') {
-        issue(current.command);
-        return;
-      }
       if (current.problem === 'READ_FAILED' && failedRead !== null) {
         const again = failedRead;
         failedRead = null;
@@ -739,7 +551,7 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
     play() {
       const current = view();
       const order = ordinals();
-      if (!live() || current === null || order === null || current.command !== null) return;
+      if (!live() || current === null || order === null) return;
       // A clock that has ENDED is never replaced by the reading pace (no fallback): nothing plays.
       if (clockEnded()) return;
       // At the last moment, Play starts again from the first — unless there is a place inside it to go on from (CP2-A.1,
@@ -750,6 +562,7 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
       patch({ playing: true, ...(atLast && !inside ? { ordinal: order[0] } : {}) });
     },
     pause() {
+      autoplay = null;
       if (live() && view()?.playing) patch({ playing: false });
     },
     previous() {
@@ -761,7 +574,7 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
     seekTo(ordinal, offsetMs) {
       const current = view();
       const order = ordinals();
-      if (!live() || current === null || order === null || current.command !== null || !order.includes(ordinal) || !Number.isFinite(offsetMs)) return;
+      if (!live() || current === null || order === null || !order.includes(ordinal) || !Number.isFinite(offsetMs)) return;
       const at = Math.max(0, offsetMs);
       const instance = ensureClock();
       awaiting = null;
@@ -790,7 +603,7 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
     seek(ordinal) {
       const current = view();
       const order = ordinals();
-      if (!live() || current === null || order === null || current.command !== null || !order.includes(ordinal)) return;
+      if (!live() || current === null || order === null || !order.includes(ordinal)) return;
       if (ordinal === current.ordinal) return;
       awaiting = null;
       patch({ ordinal });
@@ -802,17 +615,12 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
       const index = Math.max(0, order.indexOf(current.ordinal));
       return { available: true, count: order.length, index, atFirst: index === 0, atLast: index === order.length - 1 };
     },
-    dismissNotice() {
-      const notice = view()?.notice;
-      if (live() && notice !== undefined && notice !== null) patch({ notice: null });
-    },
     retire() {
       if (retired) return;
       retired = true;
       epoch += 1;
       disarm();
       attach(null);
-      unresolved.clear();
       state = Object.freeze({ open: null });
       for (const listener of Array.from(listeners)) listener();
       listeners.clear();

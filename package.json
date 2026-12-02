@@ -328,6 +328,7 @@
     "verify:replay-export-audio:integration": "node --env-file-if-exists=.env database/verify-migration-0206.mjs",
     "verify:replay-distribution-delivery:integration": "node --env-file-if-exists=.env database/verify-migration-0207.mjs",
     "verify:replay-dist-01:integration": "node --env-file-if-exists=.env database/verify-migration-0208.mjs",
+    "verify:replay-recovery-01:integration": "node --env-file-if-exists=.env database/verify-migration-0209.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",
     "test:cosmos-e2-current-personal-world-contract": "node --test database/tests/cosmos-e2-current-personal-world-v1.test.mjs",
     "test:cosmos-e2-reading-reliance-contract": "node --test database/tests/cosmos-e2-reading-reliance-gate-v1.test.mjs",

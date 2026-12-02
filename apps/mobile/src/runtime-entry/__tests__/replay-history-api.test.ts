@@ -123,6 +123,28 @@ describe('S7-03 — decoding the real-path Replay wire', () => {
       expect(mixed((body) => { body.moments[0].text = null; }).kind).toBe('UNAVAILABLE');
       expect(mixed((body) => { for (const m of body.moments) if (m.originalMedium !== 'ORIGINAL_AUDIO') m.text = null; }).kind).toBe('FOUND');
     });
+    it('REPLAY-RECOVERY-01 (final decision 2): a spoken message whose recording is gone arrives by its words, said so; the flag is refused anywhere else', () => {
+      const flagged = (mutate: (body: Record<string, any>) => void) => {
+        const body = clone(MAIN.moments) as Record<string, any>;
+        mutate(body);
+        return decodeReplayMoments(body);
+      };
+      const found = flagged((body) => { body.moments[0].voiceUnavailable = true; });
+      expect(found.kind).toBe('FOUND');
+      if (found.kind === 'FOUND') {
+        expect(found.moments[0]).toMatchObject({ originalMedium: 'ORIGINAL_TEXT', voiceUnavailable: true, text: (MAIN.moments as any).moments[0].text });
+        expect(found.moments.slice(1).every((m) => !m.voiceUnavailable)).toBe(true);
+      }
+      expect(flagged((body) => { delete body.moments[0].voiceUnavailable; }).kind).toBe('UNAVAILABLE');
+      expect(flagged((body) => { body.moments[0].voiceUnavailable = 'true'; }).kind).toBe('UNAVAILABLE');
+      expect(flagged((body) => { body.moments[0].voiceUnavailable = null; }).kind).toBe('UNAVAILABLE');
+      // An original voice is played as recorded or said to be gone, never both.
+      expect(flagged((body) => {
+        body.moments[1].originalMedium = 'ORIGINAL_AUDIO';
+        body.moments[1].text = null;
+        body.moments[1].voiceUnavailable = true;
+      }).kind).toBe('UNAVAILABLE');
+    });
     it('a version of another Replay, or a viewable version with a reason', () => {
       expect(decodeReplayVersion(MAIN.version, WIRE.scenes.part.replayId === MAIN.replayId ? '00000000-0000-4000-8000-000000000000' : WIRE.scenes.part.replayId, MAIN.versionId).kind).toBe('UNAVAILABLE');
       const version = clone(MAIN.version) as Record<string, any>;

@@ -50,7 +50,11 @@ const D5_PROOFS = [
   ['composition', 'h.auth.signInWith({ ok: true, value: USER_2 });'],
   ['composition', "describe('S7-05 D5 — NOT_VIEWABLE through the real path, in the production composition'"],
   ['composition', 'server.withdrawSource();'],
-  ['entry', "it('S7-05 D5 — an unconfirmed revision is retried with the SAME command id, Replay, expected revision and range'"],
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0): the draft
+  // revision is retired with the step-by-step commands, so the unconfirmed act proven here is the ONE open act. Previous
+  // pin: an unconfirmed revision is retried with the SAME command id, Replay, expected revision and range. Now: an
+  // unconfirmed open is retried with the SAME command id and exactly the same two ends (principle 5).
+  ['entry', "it('S7-05 D5 — an unconfirmed open is retried with the SAME command id and exactly the same two ends'"],
   ['verifier', "assert.deepEqual(await rt.revise(A, reviseCmd, created.replay_id, 1, 3, 6), revised, 'E10 revise retried');"],
   ['verifier', "await report.isolated('E15 the gate closes after a Replay exists: its version, moments, analysis and list answer unchanged; every act is refused'"],
 ];

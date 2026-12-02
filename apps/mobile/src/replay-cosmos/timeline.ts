@@ -69,7 +69,8 @@ export const UNRECORDED_AVAILABILITY: ReplayCosmosAvailability = Object.freeze({
 /** One moment of the version, on the full (unscoped) presentation clock. */
 export interface ReplayCosmosMomentInput {
   readonly ordinal: number;
-  readonly tc: number;
+  /** The message's own Session Position, or null when it has none yet (REPLAY-RECOVERY-01, 0209). */
+  readonly tc: number | null;
   readonly windowStartMs: number;
   readonly windowEndMs: number;
   /** When the moment has been presented in full (`completeAt` above), within its window. */
@@ -106,7 +107,7 @@ export type ReplayScope =
 
 export interface ReplayDisclosureStep {
   readonly ordinal: number;
-  readonly tc: number;
+  readonly tc: number | null;
   /** Disclosure time on the SCOPED clock (ms from the scope's start). */
   readonly atMs: number;
   /** The first frame drawing it (causal), and how late that frame is relative to `atMs` (0 ≤ lag < 1000 / fps). */
@@ -157,14 +158,20 @@ type Scoped = { readonly ok: true; readonly startMs: number; readonly endMs: num
 function scopeOf(moments: readonly ReplayCosmosMomentInput[], scope: ReplayScope, options: { readonly fps: number; readonly durationMs?: number }): Scoped {
   if (moments.length === 0) return { ok: false, reason: 'no moment' };
   if (!(options.fps > 0)) return { ok: false, reason: 'fps' };
+  // REPLAY-RECOVERY-01 (0209): the order is the ordinal's; every own Session Position a moment has rises with it.
+  let lastTc: number | null = null;
   for (let i = 0; i < moments.length; i += 1) {
     const m = moments[i];
     if (!(m.windowEndMs >= m.windowStartMs) || m.windowStartMs < 0) return { ok: false, reason: `moment ${m.ordinal}: window` };
     if (!(m.completeAtMs >= m.windowStartMs && m.completeAtMs <= m.windowEndMs)) return { ok: false, reason: `moment ${m.ordinal}: completion` };
-    // Windows in the order they START (D-05.5). They may overlap (two speakers); none is dropped or flattened.
-    if (i > 0 && (m.ordinal <= moments[i - 1].ordinal || m.tc <= moments[i - 1].tc || m.windowStartMs < moments[i - 1].windowStartMs)) {
+    // Windows may overlap (two speakers); none is dropped or flattened. REPLAY-RECOVERY-01 (the HONOR proof of call 2,
+    // 2026-12-01): a later moment's window may also START first (a short user turn committed while the reply was already
+    // speaking); the disclosure's running maximum keeps every guard. Previous rule: windows starting in moment order,
+    // which refused such a call's whole stage ("out of order").
+    if (i > 0 && (m.ordinal <= moments[i - 1].ordinal || (m.tc !== null && lastTc !== null && m.tc <= lastTc))) {
       return { ok: false, reason: `moment ${m.ordinal}: out of order` };
     }
+    if (m.tc !== null) lastTc = m.tc;
   }
   const lastEnd = Math.max(...moments.map((m) => m.windowEndMs));
   const total = options.durationMs ?? lastEnd;
@@ -292,12 +299,16 @@ export function knowledgeOnFrame(timeline: ReplayCosmosTimeline, frame: number):
 /** The scoped time of frame i. */
 export const frameTimeMs = (timeline: ReplayCosmosTimeline, frame: number): number => (frame * 1000) / timeline.fps;
 
-/** The moment current at scoped time t: the latest-started window at or before t (D-05.5), or null before the first. */
+/**
+ * The moment current at scoped time t: the latest-started window at or before t (D-05.5; two starting together, the later
+ * moment), or null before the first. The windows are in moment order, and with overlapping speech a later one may start
+ * first (REPLAY-RECOVERY-01), so every window is read.
+ */
 export function momentAt(timeline: ReplayCosmosTimeline, t: number): number | null {
-  let ordinal: number | null = null;
+  let found: ReplayCosmosTimeline['windows'][number] | null = null;
   for (const w of timeline.windows) {
-    if (w.startMs > t) break;
-    ordinal = w.ordinal;
+    if (w.startMs > t) continue;
+    if (found === null || w.startMs > found.startMs || (w.startMs === found.startMs && w.ordinal > found.ordinal)) found = w;
   }
-  return ordinal;
+  return found === null ? null : found.ordinal;
 }

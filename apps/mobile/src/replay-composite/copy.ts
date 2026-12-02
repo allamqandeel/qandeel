@@ -52,6 +52,7 @@ export const REPLAY_COMPOSITE_COPY_ROWS = Object.freeze({
   analysisNotCurrentlyAvailable: approved('التحليل كما كان عند هذه اللحظة غير متاح الآن.', "The analysis as it was at this moment isn't available right now.", 'S7-03 (ANALYSIS_NOT_CURRENTLY_AVAILABLE)'),
   analysisFailed: approved('تعذّر عرض التحليل الآن. هذا لا يعني أنه غير موجود.', "The analysis couldn't be displayed right now. This doesn't mean it doesn't exist.", 'S7-03 (a failed analysis read)'),
   // The preview limit the S7-02 rows do not cover (MOMENT_NOT_SEALED reuses the APPROVED S7-02 `openHead`).
+  // REPLAY-RECOVERY-01: said by no surface any more (the preview refusal is retired); kept as the governed historical row.
   previewAnalysisUnavailable: approved('لا يتوفر تحليل محفوظ لهذه المحادثة، فلا يمكن إعادة عرضها.', "There's no saved analysis of this conversation, so it can't be replayed.", 'S7-03 (preview ANALYSIS_UNAVAILABLE)'),
 } satisfies Record<string, Row>);
 

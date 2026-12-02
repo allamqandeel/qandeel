@@ -21,6 +21,17 @@
 //     it calls only a version, its moments and one moment's analysis — never a command (draft, preview, finalize,
 //     reopen: S7-04's); the S7-02 client still calls none of the three reads;
 //   - the proofs are wired into CI.
+// REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209 section 7b; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the
+// Product Owner's D-01 / D-05 / D-07 and architectural clarification: one engine, obsolete paths retired, no fallback):
+// the five step-by-step commands (draft, revise, preview, finalize, reopen) are RETIRED - revoked from every application
+// role by 0209, their routes removed, the S7-04 mobile lifecycle client deleted - and superseded by ONE act,
+// `open_my_replay_selection_v1` (`POST /replay/open`), which runs the same frozen create / preview / finalize core under the
+// same PERSONAL_REPLAY gate. 0169 itself is unchanged and still exposes exactly the eleven (the migration detector is
+// unchanged). Previous pin: the repository called exactly the eleven (+ G-1's four, DIST-01's v2 in place of v1). Now: the
+// eleven LESS the five retired commands, PLUS the open act, with 0209's moments v2 in place of its v1; the controller
+// declares `@Post('open')` once and no draft / revision / preview / finalize / reopen route; no mobile file is the S7-04
+// lifecycle client, and the S7-02 client's one command is the open act. Every security assertion is kept: no identity,
+// no frozen core, no service role, no publish route, the token guard, the application root untouched.
 // Each detector is shown to catch a planted defect.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -90,6 +101,14 @@ const S8B_07_REPLAY_VIDEO_CLIENT = 'apps/mobile/src/replay-video/video-api.ts';
  * G-1's four; 0169 still exposes exactly the eleven. */
 const DIST01_V2 = Object.freeze({ read_my_replay_moment_analysis_v1: 'read_my_replay_moment_analysis_v2',
   read_my_replay_video_availability_v1: 'read_my_replay_video_availability_v2' });
+/** REPLAY-RECOVERY-01 RE-ANCHOR (0209 section 7b): the five commands are retired; the one open act supersedes them, and
+ * 0209's moments read (each point's analytical state) is called IN PLACE of its v1. */
+const RECOVERY = Object.freeze({
+  retired: COMMANDS,
+  open: 'open_my_replay_selection_v1',
+  v2: Object.freeze({ read_my_replay_moments_v1: 'read_my_replay_moments_v2' }),
+  retiredRoutes: /@Post\('(?:drafts|:replayId\/(?:revisions|preview|finalize|reopen))'\)/u,
+});
 const API_FILES = ['replay.controller.ts', 'replay.module.ts', 'replay.repository.ts', 'replay.service.ts', 'replay.types.ts'];
 
 const shipped = () => ({
@@ -174,7 +193,10 @@ const DETECTORS = {
     const out = [];
     const repository = tsCode(w.api['replay.repository.ts']);
     const called = [...repository.matchAll(/this\.rpc\(token, '([a-z0-9_]+)'/gu)].map((m) => m[1]);
-    if (JSON.stringify([...called].sort()) !== JSON.stringify([...WRAPPERS, ...G1_WRAPPERS].map((name) => DIST01_V2[name] ?? name).sort())) out.push('the repository calls exactly the eleven wrappers');
+    const expected = [...WRAPPERS.filter((name) => !RECOVERY.retired.includes(name)), RECOVERY.open, ...G1_WRAPPERS]
+      .map((name) => DIST01_V2[name] ?? RECOVERY.v2[name] ?? name);
+    if (JSON.stringify([...called].sort()) !== JSON.stringify(expected.sort())) out.push('the repository calls exactly the eleven wrappers, less the five retired commands, plus the open act');
+    for (const name of RECOVERY.retired) if (repository.includes(`'${name}'`)) out.push(`the retired ${name} is called by nobody`);
     if (/service[-_]?role|ServiceRole/iu.test(Object.values(w.api).map(tsCode).join('\n'))) out.push('the Replay module holds no service_role path');
     if (/p_user|p_owner|p_actor|p_source_class|unit_ids/u.test(repository)) out.push('the repository sends no human identity or source-internal identity');
     const service = tsCode(w.api['replay.service.ts']);
@@ -202,6 +224,8 @@ const DETECTORS = {
       controller = controller.split(route).join('');
     }
     if (/@(?:Post|Get)\('[^']*(?:export|publish|share|download|distribut|library)/iu.test(controller)) out.push('no route exports, publishes, shares, downloads or lists a library');
+    if (controller.split("@Post('open')").length !== 2) out.push('REPLAY-RECOVERY-01 declares the open act once');
+    if (RECOVERY.retiredRoutes.test(controller)) out.push('no retired lifecycle route is served');
     if (!/@Controller\('replay'\)\s*@UseGuards\(SupabaseAuthGuard\)/u.test(controller)) out.push('every Replay route is behind the verified token');
     if (!/ReplayModule\]/u.test(w.account) || !w.account.includes("import { ReplayModule } from '../replay/replay.module';")) out.push('the Account module composes ReplayModule');
     if (/replay/iu.test(w.app)) out.push('the application root is untouched');
@@ -227,7 +251,15 @@ const DETECTORS = {
             || (tsCode(text).match(/\/replay\//gu) ?? []).length !== 4)) {
         out.push(`${path}: the media client asks for a version's playback set, its map, its availability and its attention, and nothing else of Replay`);
       }
-      if (calls && path !== S7_02_REPLAY_CLIENT && path !== S7_03_REPLAY_HISTORY_CLIENT && path !== S7_04_REPLAY_LIFECYCLE_CLIENT && path !== S8B_07_REPLAY_MEDIA_CLIENT && path !== S8B_07_REPLAY_VIDEO_CLIENT) {
+      // REPLAY-RECOVERY-01: the S7-04 lifecycle client is retired; nothing may stand at its path again.
+      if (path === S7_04_REPLAY_LIFECYCLE_CLIENT) out.push(`${path}: the S7-04 lifecycle client is retired (REPLAY-RECOVERY-01)`);
+      if (calls && path === S7_02_REPLAY_CLIENT) {
+        const posts = [...tsCode(text).matchAll(/this\.exchange\('POST', [`']([^`']*)[`']/gu)].map((m) => m[1]);
+        if (JSON.stringify(posts) !== JSON.stringify(['/replay/open']) || /\/(drafts|revisions)\b/u.test(tsCode(text))) {
+          out.push(`${path}: the S7-02 client's one command is the open act (REPLAY-RECOVERY-01)`);
+        }
+      }
+      if (calls && path !== S7_02_REPLAY_CLIENT && path !== S7_03_REPLAY_HISTORY_CLIENT && path !== S8B_07_REPLAY_MEDIA_CLIENT && path !== S8B_07_REPLAY_VIDEO_CLIENT) {
         out.push(`${path}: S7-01 has no player or client; the clients are ${S7_02_REPLAY_CLIENT} and ${S7_03_REPLAY_HISTORY_CLIENT}`);
       }
       if (calls && path === S8B_07_REPLAY_VIDEO_CLIENT) {
@@ -300,17 +332,22 @@ LANGUAGE sql STABLE SECURITY DEFINER`)],
   ['a re-defined projection', 'migrationViolations', () => plant('migration', 'GRANT USAGE ON SCHEMA replay_private TO authenticated;',
     'CREATE OR REPLACE FUNCTION public.get_session_historical_projection_v1() RETURNS void LANGUAGE sql AS $f$ SELECT $f$;\nGRANT USAGE ON SCHEMA replay_private TO authenticated;')],
   ['an unowned residue class', 'migrationViolations', () => plant('migration', "'QAN-BL-ACCT-03 - not opened: non-Personal Replay sources and Replay distribution')", "'nobody')")],
-  ['the repository calling a frozen core', 'apiViolations', () => plant('api', "this.rpc(token, 'finalize_my_replay_version_v1'", "this.rpc(token, 'finalize_replay_version_v1'", 'replay.repository.ts')],
+  // REPLAY-RECOVERY-01: the anchor is the open act (the finalize wrapper it used to be is retired).
+  ['the repository calling a frozen core', 'apiViolations', () => plant('api', "this.rpc(token, 'open_my_replay_selection_v1'", "this.rpc(token, 'finalize_replay_version_v1'", 'replay.repository.ts')],
+  ['a retired command called again', 'apiViolations', () => plant('api', "this.rpc(token, 'open_my_replay_selection_v1'", "this.rpc(token, 'create_my_replay_draft_v1'", 'replay.repository.ts')],
+  ['a retired route served again', 'apiViolations', () => plant('api', "  @Post('open')", "  @Post(':replayId/finalize')\n  @HttpCode(200)\n  finalize() { return null; }\n\n  @Post('open')", 'replay.controller.ts')],
   ['a mobile import in the API', 'apiViolations', () => plant('api', "import { ReplayRepository, type ReplayRow } from './replay.repository';", "import { ReplayRepository, type ReplayRow } from './replay.repository';\nimport { LivingAnalysisSurface } from '../../../mobile/src/living-analysis';", 'replay.service.ts')],
   ['a second mapper', 'apiViolations', () => plant('api', 'mapHistoricalAnalyticalFamilies(row.analysis, tc)', 'mapOwnAnalysis(row.analysis, tc)', 'replay.service.ts')],
-  ['a publish route', 'apiViolations', () => plant('api', "  @Post(':replayId/reopen')", "  @Post(':replayId/publish')\n  @HttpCode(200)\n  publish() { return null; }\n\n  @Post(':replayId/reopen')", 'replay.controller.ts')],
+  ['a publish route', 'apiViolations', () => plant('api', "  @Post('open')", "  @Post(':replayId/publish')\n  @HttpCode(200)\n  publish() { return null; }\n\n  @Post('open')", 'replay.controller.ts')],
   ['the module composed in the application root', 'apiViolations', () => ({ ...shipped(), app: `${shipped().app}\n// ReplayModule\n` })],
   ['a mobile client of the Replay routes', 'mobileViolations', () => ({ ...shipped(), mobile: [...shipped().mobile, ['apps/mobile/src/replay/api.ts', "fetch(`${base}/replay/drafts`); request('/replay/capability')"]] })],
   ['a player route in the S7-02 client', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S7_02_REPLAY_CLIENT ? `${text}\nthis.read(\`/replay/\${id}/preview\`);` : text]) })],
   ['a command route in the S7-03 history client', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S7_03_REPLAY_HISTORY_CLIENT ? `${text}\nthis.read(\`/replay/\${id}/preview\`);` : text]) })],
   ['a write method in the S7-03 history client', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S7_03_REPLAY_HISTORY_CLIENT ? text.replace("{ method: 'GET',", "{ method: 'POST',") : text]) })],
-  ['a read in the S7-04 lifecycle client', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S7_04_REPLAY_LIFECYCLE_CLIENT ? text.replace("method: 'POST',", "method: 'GET',") : text]) })],
-  ['a share command in the S7-04 lifecycle client', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S7_04_REPLAY_LIFECYCLE_CLIENT ? text.replace("act: 'preview' | 'finalize' | 'reopen'", "act: 'preview' | 'finalize' | 'reopen' | 'share'") : text]) })],
+  // REPLAY-RECOVERY-01: the two S7-04 lifecycle-client plants planted into a client that is retired; they become the
+  // client restored, and the draft command back in the S7-02 client.
+  ['the retired S7-04 lifecycle client restored', 'mobileViolations', () => ({ ...shipped(), mobile: [...shipped().mobile, [S7_04_REPLAY_LIFECYCLE_CLIENT, "export class ReplayLifecycleApiClient { preview(id) { return this.post(`/replay/${id}/preview`); } }"]] })],
+  ['the draft command back in the S7-02 client', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S7_02_REPLAY_CLIENT ? text.replace("this.exchange('POST', '/replay/open',", "this.exchange('POST', '/replay/drafts',") : text]) })],
   // RB-2 / S4 plants (INTEL-LIVE-01 CP3: three routes; S8B-07 CP2-A.1: four now): the media client keeps its routes and nothing more.
   // S8B-07 CP2-B G-1: the video client stays exactly G-1's four routes.
   ['a download route in the G-1 video client', 'mobileViolations', () => ({ ...shipped(), mobile: shipped().mobile.map(([path, text]) => [path, path === S8B_07_REPLAY_VIDEO_CLIENT ? `${text}\nexchange('GET', \`/replay/video-packages/\${id(packageId)}/download\`);` : text]) })],

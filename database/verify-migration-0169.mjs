@@ -69,6 +69,25 @@ const DIST01_DEFINERS = [
 ];
 const DIST01_HELPERS = ['replay_private.resolve_thread_name_at_v1(uuid,uuid,uuid,integer)'];
 const dist01Applied = async () => (await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [DIST01_DEFINERS[0]]))[0].applied;
+// RE-ANCHORED by REPLAY-RECOVERY-01 (migration 0209, the Product Owner's D-01 … D-10, 2026-12-01): 0209 adds, in the same
+// S7-01 pattern, the one-act open and the moments read with their analytical state (their public INVOKER wrappers and
+// replay_private definers; verify-0209 R00c proves their posture) and ONE private helper no role executes (the
+// source-first universe). They are named here exactly: nothing else joins, and every rule below holds for them too.
+const RR01_DEFINERS = [
+  'replay_private.open_my_replay_selection_v1(uuid,uuid,uuid,uuid,uuid)',
+  'replay_private.read_my_replay_moments_v2(uuid,uuid)',
+];
+const RR01_HELPERS = ['replay_private.personal_source_turns_v1(uuid,uuid)'];
+const rr01Applied = async () => (await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [RR01_DEFINERS[0]]))[0].applied;
+// RE-ANCHORED by REPLAY-RECOVERY-01 (migration 0209 section 7b; the Product Owner's architectural clarification,
+// 2026-12-01: one engine, no competing path, no fallback to a mandatory draft): the five step-by-step commands of S7-01
+// are RETIRED - no application role reaches their wrappers or their definers, so the one act is the only way a Replay is
+// made. Every other rule below still holds for them; only who may execute them changed. Their engine is still proven
+// here, run as the same human through the same definer (the races of G included).
+const STEP_BY_STEP = ['create_my_replay_draft_v1', 'revise_my_replay_draft_v1', 'prepare_my_replay_preview_v1',
+  'finalize_my_replay_version_v1', 'reopen_my_replay_for_revision_v1'];
+const retiredStep = (fn) => STEP_BY_STEP.some((name) => fn.startsWith(`public.${name}(`) || fn.startsWith(`replay_private.${name}(`));
+const authenticatedReaches = async (fn) => !(retiredStep(fn) && (await rr01Applied()));
 const NOBODY = [P.SET_GATE, P.BIND_GATE, P.IDENTITY, P.RANGE, P.VIEWING, P.EVIDENCE_GUARD, P.MODULE, P.MODULE_RESIDUE,
   'account_erasure_private.erase_account_v1(uuid)', 'account_erasure_private.residue_classes_v1(uuid,uuid[])'];
 const GUARDS = ['public.reject_replay_component_mutation_v1()', 'public.reject_replay_version_component_mutation_v1()'];
@@ -171,7 +190,8 @@ async function verifyPosture(report) {
       assert.equal(p.owner, 'postgres', `A01 ${fn} is postgres-owned`);
       assert.equal(p.secdef, false, `A01 ${fn} is SECURITY INVOKER`);
       assert.ok((p.config ?? []).some((c) => c === 'search_path=' || c === 'search_path=""'), `A01 ${fn} pins search_path`);
-      assert.equal(await rt.canExecute('authenticated', fn), true, `A01 authenticated executes ${fn}`);
+      assert.equal(await rt.canExecute('authenticated', fn), await authenticatedReaches(fn),
+        `A01 authenticated executes ${fn} (unless 0209 retired it: then no role does)`);
       for (const role of ['public', 'anon', 'service_role']) assert.equal(await rt.canExecute(role, fn), false, `A01 ${role} must not execute ${fn}`);
       const inputs = await rt.inputParameters(fn);
       assert.deepEqual(inputs.filter((name) => /user|owner|actor|creator|author|approver|member|coverage|unit|item|manifest|digest|authority|selection_spec/u.test(name)), [],
@@ -184,11 +204,14 @@ async function verifyPosture(report) {
     const fns = await rows(`SELECT pr.oid::regprocedure::text sig, pr.proname, pr.prosecdef, pr.proconfig, pr.prosrc
                               FROM pg_proc pr JOIN pg_namespace n ON n.oid = pr.pronamespace WHERE n.nspname = 'replay_private'`);
     const dist01 = await dist01Applied();
-    const definers = [...PRIVATE_DEFINERS, ...((await g1Applied()) ? G1_DEFINERS : []), ...(dist01 ? DIST01_DEFINERS : [])];
-    const helpers = 6 + (dist01 ? DIST01_HELPERS.length : 0);
+    const rr01 = await rr01Applied();
+    const definers = [...PRIVATE_DEFINERS, ...((await g1Applied()) ? G1_DEFINERS : []), ...(dist01 ? DIST01_DEFINERS : []),
+      ...(rr01 ? RR01_DEFINERS : [])];
+    const helpers = 6 + (dist01 ? DIST01_HELPERS.length : 0) + (rr01 ? RR01_HELPERS.length : 0);
     assert.equal(fns.length, definers.length + helpers,
-      'A02 the private schema holds exactly the eleven definers (and 0207’s four, G-1; 0208’s two, REPLAY-DIST-01) and six helpers (and 0208’s one)');
+      'A02 the private schema holds exactly the eleven definers (and 0207’s four, G-1; 0208’s two, REPLAY-DIST-01; 0209’s two, REPLAY-RECOVERY-01) and six helpers (and 0208’s one; 0209’s one)');
     if (dist01) for (const fn of DIST01_HELPERS) assert.ok(fns.some((x) => x.sig === fn), `A02 0208's helper is exactly ${fn}`);
+    if (rr01) for (const fn of RR01_HELPERS) assert.ok(fns.some((x) => x.sig === fn), `A02 0209's helper is exactly ${fn}`);
     for (const f of fns) {
       assert.ok((f.proconfig ?? []).some((c) => c === 'search_path=' || c === 'search_path=""'), `A02 ${f.sig} pins search_path`);
       assert.doesNotMatch(f.prosrc.replace(/--[^\n]*/gu, ''), /\bEXECUTE\s/u, `A02 ${f.sig} runs no dynamic SQL`);
@@ -198,9 +221,10 @@ async function verifyPosture(report) {
       const p = await rt.functionPosture(fn);
       assert.equal(p.secdef, true, `A02 ${fn} is SECURITY DEFINER`);
       assert.match(p.prosrc, /auth\.uid\(\)/u, `A02 ${fn} derives the human from auth.uid()`);
-      assert.equal(await rt.canExecute('authenticated', fn), true, `A02 authenticated executes ${fn} (the INVOKER wrapper runs as it)`);
+      assert.equal(await rt.canExecute('authenticated', fn), await authenticatedReaches(fn),
+        `A02 authenticated executes ${fn} (the INVOKER wrapper runs as it), unless 0209 retired it`);
     }
-    for (const fn of [...NOBODY, ...(dist01 ? DIST01_HELPERS : [])]) {
+    for (const fn of [...NOBODY, ...(dist01 ? DIST01_HELPERS : []), ...(rr01 ? RR01_HELPERS : [])]) {
       for (const role of ['public', 'anon', 'authenticated', 'service_role']) assert.equal(await rt.canExecute(role, fn), false, `A02 ${role} must not execute ${fn}`);
     }
     const [{ usage }] = await rows("SELECT has_schema_privilege('service_role', 'replay_private', 'USAGE') usage");
@@ -210,7 +234,8 @@ async function verifyPosture(report) {
   await report.section('A03 nothing frozen was granted: no I-06 function is client-executable; the creator resolvers stay service_role-only', async () => {
     const wrappers = new Set([...Object.values(W).map((fn) => fn.slice('public.'.length, fn.indexOf('('))),
       ...((await g1Applied()) ? G1_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
-      ...((await dist01Applied()) ? DIST01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : [])]);
+      ...((await dist01Applied()) ? DIST01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
+      ...((await rr01Applied()) ? RR01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : [])]);
     const frozen = await rows(`SELECT pr.oid::regprocedure::text sig, pr.proname FROM pg_proc pr
                                  JOIN pg_namespace n ON n.oid = pr.pronamespace
                                 WHERE n.nspname = 'public' AND pr.proname ~ 'replay' AND pr.prokind = 'f'`);
@@ -486,6 +511,20 @@ async function verifyBehaviour(report) {
       await rt.setGate();
       const created = await rt.create(A, randomUUID(), c.session, 5, 6);
       const before = await composition(created.replay_id);
+      if (await rr01Applied()) {
+        // RE-ANCHORED by REPLAY-RECOVERY-01 (migration 0209, the Product Owner's D-02 / D-03, 2026-12-01): the open Live Head
+        // is no longer refused. Its point HOLDS the latest sealed position before it - never the open head, never hindsight -
+        // so the newest message previews at once, and nothing at the open head is bound.
+        const held = await rt.preview(A, randomUUID(), created.replay_id, 1);
+        assert.equal(held.outcome, 'PREVIEW_READY', 'E05 the newest message previews at once');
+        const states = await rows(`SELECT pt.analysis_state AS state, pt.represented_session_position AS tc, pt.held_session_position AS held
+                                     FROM public.replay_versions v JOIN public.replay_analytical_projection_points pt
+                                       ON pt.projection_version_id = v.analytical_projection_version_id
+                                    WHERE v.id = $1 ORDER BY pt.selected_ordinal`, [held.replay_version_id]);
+        assert.deepEqual(states.map((x) => [x.state, x.tc, x.held]), [['OWN', 5, null], ['HELD', 6, 5]],
+          'E05 the sealed moment is its own; the open head holds the sealed position before it');
+        return;
+      }
       assert.equal(outcomeOf(await rt.preview(A, randomUUID(), created.replay_id, 1)), 'MOMENT_NOT_SEALED', 'E05 the newest message is still open');
       assert.deepEqual(await composition(created.replay_id), before, 'E05 nothing was frozen');
       assert.equal((await rt.read(A, created.replay_id))[0].replay_lifecycle, 'DRAFT', 'E05 still a DRAFT');
@@ -878,13 +917,17 @@ async function verifyRaces(report, humans) {
   const cd = await committed(() => rt.provisionConversation(D));
   await committed(() => rt.setGate());
   const { q2, actAs2, close } = await rt.openSecondary();
-  const as2 = async (uid) => { await actAs2(uid); await q2('SET LOCAL ROLE authenticated'); };
+  // RE-ANCHORED by REPLAY-RECOVERY-01 (0209 section 7b): once the step-by-step commands are retired, the races run their
+  // definers as the same human (the claims are the human's own); before 0209 they run the wrappers, as they always did.
+  const retiredNow = await rr01Applied();
+  const as2 = async (uid) => { await actAs2(uid); if (!retiredNow) await q2('SET LOCAL ROLE authenticated'); };
+  const step2 = (name) => `${retiredNow ? 'replay_private' : 'public'}.${name}`;
   try {
     await report.section('G01 two equivalent births at once converge on ONE Replay and one answer', async () => {
       const command = randomUUID();
       await q2('BEGIN');
       await as2(A);
-      const first = (await q2('SELECT * FROM public.create_my_replay_draft_v1($1, $2, 1, 4)', [command, ca.session])).rows[0];
+      const first = (await q2(`SELECT * FROM ${step2('create_my_replay_draft_v1')}($1, $2, 1, 4)`, [command, ca.session])).rows[0];
       const second = committed(() => rt.create(A, command, ca.session, 1, 4));
       assert.ok(await rt.stillPending(second), 'G01 the second waits for the first');
       await q2('COMMIT');
@@ -896,7 +939,7 @@ async function verifyRaces(report, humans) {
       const d = await committed(() => rt.bringTo(A, ca, 'DRAFT', { first: 3, last: 4 }));
       await q2('BEGIN');
       await as2(A);
-      const winner = (await q2('SELECT * FROM public.revise_my_replay_draft_v1($1, $2, 1, 1, 2)', [randomUUID(), d.replay])).rows[0];
+      const winner = (await q2(`SELECT * FROM ${step2('revise_my_replay_draft_v1')}($1, $2, 1, 1, 2)`, [randomUUID(), d.replay])).rows[0];
       const loser = committed(() => rt.revise(A, randomUUID(), d.replay, 1, 5, 6));
       assert.ok(await rt.stillPending(loser), 'G02 the loser waits on the Replay row');
       await q2('COMMIT');
@@ -907,7 +950,7 @@ async function verifyRaces(report, humans) {
       const p = await committed(() => rt.bringTo(A, ca, 'PREVIEW_READY'));
       await q2('BEGIN');
       await as2(A);
-      const winner = (await q2('SELECT * FROM public.finalize_my_replay_version_v1($1, $2, $3)', [randomUUID(), p.replay, p.version])).rows[0];
+      const winner = (await q2(`SELECT * FROM ${step2('finalize_my_replay_version_v1')}($1, $2, $3)`, [randomUUID(), p.replay, p.version])).rows[0];
       const loser = committed(() => rt.finalize(A, randomUUID(), p.replay, p.version));
       assert.ok(await rt.stillPending(loser), 'G03 the loser waits');
       await q2('COMMIT');
@@ -919,7 +962,7 @@ async function verifyRaces(report, humans) {
       const id = await committed(() => requestDeletion(C));
       await q2('BEGIN');
       await as2(C);
-      assert.equal((await q2('SELECT * FROM public.revise_my_replay_draft_v1($1, $2, 1, 3, 4)', [randomUUID(), d.replay])).rows[0].outcome, 'REVISED', 'G04 the revision holds its Replay');
+      assert.equal((await q2(`SELECT * FROM ${step2('revise_my_replay_draft_v1')}($1, $2, 1, 3, 4)`, [randomUUID(), d.replay])).rows[0].outcome, 'REVISED', 'G04 the revision holds its Replay');
       await owner();
       assert.equal(await committed(() => erase(id)), 'RETRY', 'G04 the erasure yields');
       await q2('COMMIT');
@@ -952,7 +995,7 @@ async function verifyRaces(report, humans) {
     await report.section('G06 an operator change waits for an in-flight act, and the next act binds the new decision', async () => {
       await q2('BEGIN');
       await as2(A);
-      const created = (await q2('SELECT * FROM public.create_my_replay_draft_v1($1, $2, 7, 8)', [randomUUID(), ca.session])).rows[0];
+      const created = (await q2(`SELECT * FROM ${step2('create_my_replay_draft_v1')}($1, $2, 7, 8)`, [randomUUID(), ca.session])).rows[0];
       assert.equal(created.outcome, 'CREATED', 'G06 the act holds the gate snapshot');
       const change = committed(() => rt.setGate('EMERGENCY_DISABLED', 'SATISFIED'));
       assert.ok(await rt.stillPending(change), 'G06 the emergency disable waits for the act');

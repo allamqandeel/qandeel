@@ -761,8 +761,24 @@ const CLASSIFICATION = Object.freeze({
   // clearance word, never a body.
   'replay_private.read_my_replay_moment_analysis_v2': EXCLUDES,
   'replay_private.read_my_replay_video_availability_v2': EXCLUDES,
+  // RE-ANCHORED by REPLAY-RECOVERY-01 / 0209: the one-act open reaches a body only through the frozen I-06A / I-06B
+  // primitives over the creator's own MY_WORLD conversation (capture, closed to a place by 0175 G.5); the moments v2 read
+  // reaches one only through its v1, classified above, adding each moment's analytical state.
+  'replay_private.open_my_replay_selection_v1': EXCLUDES,
+  'replay_private.read_my_replay_moments_v2': EXCLUDES,
 });
 const PUBLIC_WRAPPER_OF = (name) => `public.${name.split('.')[1]}`;
+/**
+ * RE-ANCHORED by REPLAY-RECOVERY-01 (migration 0209 section 7b; the Product Owner's architectural clarification,
+ * 2026-12-01: one engine, no competing path). The S7-01 step-by-step commands that reach a body are RETIRED where 0209 is
+ * applied: no client may execute them, wrapper or definer, so they leave the client catalogue. Where the one-act open
+ * exists they must not be in it - one still client-executable is reported as unclassified - and where 0209 is not
+ * applied they are classified exactly as before.
+ */
+const RETIRED_REPLAY_STEPS = ['replay_private.create_my_replay_draft_v1', 'replay_private.finalize_my_replay_version_v1',
+  'replay_private.prepare_my_replay_preview_v1', 'replay_private.revise_my_replay_draft_v1'];
+/** The one-act open and the moments v2 read exist only where 0209 is applied. */
+const RECOVERY_SURFACES = ['replay_private.open_my_replay_selection_v1', 'replay_private.read_my_replay_moments_v2'];
 
 /** The client-executable functions that can reach a Shared text body, from the catalogue, transitively. */
 async function reachingFunctions() {
@@ -791,7 +807,9 @@ async function verifyDisplaySafety(h, w) {
   stage = 'condition 9: the catalogue — every client-executable function that can reach a Shared body is classified';
   await asOwner();
   const reaching = await reachingFunctions();
-  const expected = Object.keys(CLASSIFICATION).flatMap((name) => (name.startsWith('public.') ? [name] : [name, PUBLIC_WRAPPER_OF(name)])).sort();
+  const [{ recovered }] = await rows(`SELECT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'open_my_replay_selection_v1') AS recovered`);
+  const expected = Object.keys(CLASSIFICATION).filter((name) => (recovered ? !RETIRED_REPLAY_STEPS.includes(name) : !RECOVERY_SURFACES.includes(name))).flatMap((name) => (name.startsWith('public.') ? [name] : [name, PUBLIC_WRAPPER_OF(name)])).sort();
   const unclassified = reaching.filter((name) => !expected.includes(name));
   assert.deepEqual(unclassified, [], 'an unclassified function that can reach a Shared text body fails the test');
   assert.deepEqual(expected.filter((name) => !reaching.includes(name)), [], 'every classified function exists and reaches a body');

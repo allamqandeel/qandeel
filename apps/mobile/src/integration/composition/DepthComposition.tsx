@@ -105,7 +105,7 @@ import { GlobalSwitcher, globalSwitcherHeight, SharedWorldArea, type WorldArea }
 import { PublicWorldArea } from '../../public-world';
 import { PublicShareEntry, usePublicShareSelection } from '../../public-share';
 import { ReplayEntryControl, ReplayEntryMenu, ReplayNoticeLine, useReplaySelection } from '../../replay-entry';
-import { ReplayAnalysisEntry, ReplayPlayer, ReplayPreviewAction, type ReplayPlayerVideo } from '../../replay-player';
+import { ReplayAnalysisEntry, ReplayPlayer, type ReplayPlayerVideo } from '../../replay-player';
 import { useReplayVideoEntry } from '../../replay-video';
 import type { DirectEntryDestination, ExportVoiceSet } from '../../runtime-entry';
 import type { ResponsiveInsets } from '../../responsive';
@@ -643,7 +643,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   const replayEntry = runtime.replayEntry;
   const callRecordCompanion = useMemo<CallRecordCompanion | null>(() => (callListening === null ? null : (call, record) => (
     call.recordingStatus === undefined ? null : (
-      <CallRecordListening call={call} listening={callListening} record={record} language={locale.language} onReplayEntry={() => replayEntry.openMenu()} />
+      <CallRecordListening call={call} listening={callListening} record={record} language={locale.language} onReplayEntry={() => replayEntry.openCall(call.callId)} />
     )
   )), [callListening, locale.language, replayEntry]);
   const listeningInFront = surface === 'CONVERSATION' && !replaying && !sharing;
@@ -729,7 +729,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
         discussion={(
           <>
             {/* S7-02: the one saved / unavailable line; nothing unless the entry (Personal world only) answered. */}
-            <ReplayNoticeLine controller={runtime.replayEntry} language={locale.language} insets={edges} action={onSignOut === undefined ? null : <ReplayPreviewAction player={replayPlayer} entry={runtime.replayEntry} language={locale.language} />} />
+            <ReplayNoticeLine controller={runtime.replayEntry} language={locale.language} insets={edges} />
             <UnderstandingDiscussionStrip controller={runtime.understanding} language={locale.language} insets={edges} />
             {/* S8B-06 CP3: the call line above the composer (writing stays during a call, D-05-07), or the call's notice. */}
             {callSlots.aboveComposer}

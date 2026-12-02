@@ -1,6 +1,7 @@
 name: iOS Replay gate (CP2-A.1, touch)
 # S8B-07 CP2-A.1 (PO execution authorization and Copy Gate decision, 2026-11-27; backlog BG-10; PO iOS validation policy of
-# 2026-11-18): the iOS simulator gate of the Replay this checkpoint changes — the saved line and its one action (R-1 / O-3),
+# 2026-11-18): the iOS simulator gate of the Replay this checkpoint changes — REPLAY-RECOVERY-01: the one open act (a part's
+# one action and the whole conversation, no Save; was the saved line and its one action, R-1 / O-3),
 # one Play through every message boundary to the end (R-2 / O-4), and the one timeline of the whole part and a step on it,
 # playing and held (R-3 / O-5).
 #
@@ -115,7 +116,7 @@ jobs:
       - name: Set the simulator language and prove the driver
         env: {LANGTAG: '${{ matrix.langtag }}', LANGLOC: '${{ matrix.langloc }}'}
         run: bash scripts/cosmos-ios-world/setup.sh "$IOS_SIM_UDID" "$RUNNER_TEMP/evidence"
-      - name: Replay gate (save and open; one Play through; the timeline; a step playing and held)
+      - name: Replay gate (one open act, a part and the whole; one Play through; the timeline; a step playing and held)
         timeout-minutes: 40
         env: {GATE_LANG: '${{ matrix.lang }}'}
         run: bash scripts/ios-replay-gate/run-replay-gate.sh "$RUNNER_TEMP/evidence/gate" "$IOS_SIM_UDID"

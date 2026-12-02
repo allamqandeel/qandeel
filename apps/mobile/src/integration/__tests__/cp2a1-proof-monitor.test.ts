@@ -4,7 +4,6 @@
  * while playing, steps backward and forward while held, and a step before the first Play — each step's landing place
  * included — and a break in the place is reported, never smoothed over.
  */
-import type { ReplayDraftHandoff } from '../../replay-entry';
 import { replayPresentationClock, replayTimelineTarget } from '../../replay-cosmos/presentation-clock';
 import { replayMomentPaceMs } from '../../replay-player';
 import { planFor } from '../../original-audio/replay-audio-clock';
@@ -23,7 +22,7 @@ async function opened() {
   const w = world();
   const monitor = createCp2a1ProofMonitor(w.player, w.clock);
   const stop = monitor.start();
-  w.player.openSaved({ sessionId: SESSION, replayId: REPLAY, draftRevision: 1, coverage: 'SELECTED_EXCERPT', selectedMomentCount: 6 } as unknown as ReplayDraftHandoff);
+  w.player.openSaved({ sessionId: SESSION, replayId: REPLAY });
   await run(0);
   await run(0);
   return { w, monitor, stop };

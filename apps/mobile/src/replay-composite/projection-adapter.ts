@@ -31,7 +31,9 @@
  *
  *     sessionId            the Replay viewpoint key `replay:<replayId>:<versionId>` — never the conversation's Session;
  *     liveHead             the version's own horizon, `lastTc` — the Replay knows nothing later;
- *     sealed               true — S7-01 refuses a version over an unsealed moment (MOMENT_NOT_SEALED);
+ *     sealed               true — every analysis carried here is sealed: the moment's OWN, or the last sealed analysis
+ *                          before it (HELD, REPLAY-RECOVERY-01, which retired MOMENT_NOT_SEALED); an ABSENT moment
+ *                          has no analysis read at all;
  *     revision             Replay-local (`liveHead` = horizon, `worldVersion` = the version revision, no pending expiry);
  *     session.moments      [] — the version's moments are the source layer, read apart and shown as text;
  *     questionAppearances  [] — their Turn ids are withheld;
@@ -163,18 +165,24 @@ export function discloseReplayMoment(version: ReplayHistoryVersion, moment: Repl
   if (!isRenderableMedium(moment, version)) return refused('MEDIUM_NOT_RENDERABLE');
   if (version.viewing.state !== 'VIEWABLE') return refused('NOT_VIEWABLE');
   if (!hasOwnReading(moment)) return refused('NO_MOMENT_TEXT');
-  if (analysis.ordinal !== moment.ordinal || analysis.tc !== moment.tc) return refused('NOT_THIS_MOMENT');
-  if (moment.tc < version.firstTc || moment.tc > version.lastTc) return refused('OUTSIDE_THE_VERSION');
-  if (!positionsAtOrBefore(analysis, moment.tc)) return refused('BEYOND_THE_MOMENT');
+  // REPLAY-RECOVERY-01 (0209): the analysis a moment shows is at `analysisTc` - its own sealed position (OWN), or the
+  // sealed one it holds (HELD, strictly before its own); a moment with none (ABSENT) discloses nothing.
+  const at = moment.analysisTc;
+  if (at === null || analysis.ordinal !== moment.ordinal || analysis.tc !== at) return refused('NOT_THIS_MOMENT');
+  const own = moment.tc;
+  if (own !== null && (version.firstTc === null || version.lastTc === null || own < version.firstTc || own > version.lastTc)) return refused('OUTSIDE_THE_VERSION');
+  if (!positionsAtOrBefore(analysis, at)) return refused('BEYOND_THE_MOMENT');
   if (!DEPTHS.includes(analysis.depth)) return refused('NOT_THIS_MOMENT');
 
+  // The version's horizon: its last own position, or the held one where that is later (a message with none yet).
+  const horizon = Math.max(version.lastTc ?? at, at);
   const disclosure: HistoricalDisclosure = Object.freeze({
     sessionId: replayViewpointKey(version),
-    liveHead: version.lastTc,
-    tc: moment.tc,
+    liveHead: horizon,
+    tc: at,
     sealed: true,
     depth: analysis.depth,
-    revision: Object.freeze({ liveHead: version.lastTc, worldVersion: version.revision, pendingExpiries: 0 }),
+    revision: Object.freeze({ liveHead: horizon, worldVersion: version.revision, pendingExpiries: 0 }),
     world: analysis.world,
     thread: analysis.thread,
     session: analysis.session.status === 'DISCLOSED'

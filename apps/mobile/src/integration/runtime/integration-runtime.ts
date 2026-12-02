@@ -745,7 +745,9 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       currentWorld,
       conversation,
       // S7-02: the Replay entry reads THIS Session's conversation, by the same bundle Session id.
-      replayEntry: createReplayEntryController({ sessionId: bundle.sessionId, transport: entry.replayFor(bundle), conversation, isCurrent }),
+      // REPLAY-RECOVERY-01: what the reader opens is handed straight to this generation's player (below), and played.
+      replayEntry: createReplayEntryController({ sessionId: bundle.sessionId, transport: entry.replayFor(bundle), conversation, isCurrent,
+        onOpened: (opened) => built.replayPlayer.openOpened(opened) }),
       // S8A-05 CP2: sharing from THIS conversation; the draft is created by this generation's compose controller (below).
       publicShare: publicTransport.compose ? createPublicShareController({
         sessionId: bundle.sessionId, transport: entry.replayFor(bundle), conversation, isCurrent,
@@ -766,7 +768,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       replayAudio,
       replayVideo: createReplayVideoRuntime(entry.replayVideoFor?.(bundle) ?? null, { isLive: () => call.getState().stage !== 'IDLE', subscribe: (listener) => call.subscribe(listener) }, mintReplayCommandId),
       replayPlayer: createReplayPlayerController({
-        sessionId: bundle.sessionId, reads: entry.replayFor(bundle), commands: entry.replayLifecycleFor(bundle), history: entry.replayHistoryFor(bundle), isCurrent,
+        sessionId: bundle.sessionId, reads: entry.replayFor(bundle), history: entry.replayHistoryFor(bundle), isCurrent,
         momentClock: replayAudio.clockSource,
       }),
       // W1B-01: the account's first use, on the T-12P account transport bound to this identity.

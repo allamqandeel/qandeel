@@ -1498,6 +1498,13 @@ jobs:
       # concurrency and performance proof on real connections, and the Replay-scoped account erasure.
       - name: Verify S8B-07 CP2-B REPLAY-DIST-01 (0208) against real PostgreSQL
         run: npm run verify:replay-dist-01:integration
+      # REPLAY-RECOVERY-01 (the Product Owner's approval of the RECOVERY-01 roadmap, D-01 - D-10 and the architectural
+      # clarification, 2026-12-01): migration 0209 - the source-first Replay. ONE open act (create, preview and finalize at
+      # once) over the conversation's own messages: the latest one, one message, a call, the whole or any part, with no sealed
+      # moment and no draft; the analysis is carried as its own coverage (OWN / HELD / ABSENT) and never removes content;
+      # the step-by-step commands revoked from the application roles, every Replay they made still read.
+      - name: Verify REPLAY-RECOVERY-01 source-first Replay (0209) against real PostgreSQL
+        run: npm run verify:replay-recovery-01:integration
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

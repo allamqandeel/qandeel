@@ -321,6 +321,8 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-CI-06` | iOS Simulator Replay Gate and Native Export Tests: a Slow Accessibility Snapshot, an Undelivered First Tap and the Video Writer's STALL Under `xcodebuild` | `CI-IOS-01 — Maestro / XCTest Driver Startup Reliability` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-REPLAY-S9-01` | Stage 9 Must Complete Public Publishing and CW2-08 for Every Source, Integrate Replay Without Rebuilding It, and Close Only With No Replay Regression | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-REPLAY-ERASE-01` | Transient Media Erasure Ledger Stamps `erasure_late_at` on an On-Time Erasure (the Sweep Runs Before the Claim) | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `LOW` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-08` | Live-Call Analysis Admission Rations Funded Use by an Independent Per-User Calendar-Day Budget (`0191` `daily_attempt_budget` = 2000, UTC day, PARKED `DAILY_BUDGET_EXHAUSTED`) — Product Owner Rejection of Artificial Daily Rationing (Issue #421) | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-REPLAY-LIM-02` | Personal Replay Bounds Kept by REPLAY-RECOVERY-01 for the Product Owner's Review: an Unplayable Original Voice Refuses the Whole Selection, 10 000 Written Messages per Video, the Oldest-100 Replay List | `REPLAY-RECOVERY-01 — Source-First Personal Replay` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 
 ---
 
@@ -4855,6 +4857,55 @@ implementation or starts Stage 9 (BG-07).
 Admitted by `S8B-07` CP2-B (2026-12-01, Draft PR #420; effective from its merge) under BG-06's fourth route, the Product
 Owner's explicit disposition. Nothing here authorizes implementation or starts Stage 9 (BG-07).
 
+### `QAN-BL-INTEL-08`
+
+**Title / Finding.** Live-Call Analysis Admission Rations Funded Use by an Independent Per-User Calendar-Day Budget
+(`0191` `daily_attempt_budget` = 2000, UTC day, PARKED `DAILY_BUDGET_EXHAUSTED`) — Product Owner Rejection of
+Artificial Daily Rationing (Issue #421).
+
+**Origin.** `QANDEEL-REAL-EXPERIENCE-01` (2026-12-01, the Product Owner's review of the first real-user experience) and
+GitHub Issue #421 (the Product Owner's binding decision, 2026-12-01). Admitted under BG-06, fourth route (Product Owner
+designation).
+
+**Classification.** Product-economy contradiction carried in a frozen migration policy:
+`database/migrations/0191_s8b_05_live_call_ordered_halves_v1.sql` lines 54–63 seed the IMMUTABLE
+`call_analysis_policy_v1` row with `daily_attempt_budget = 2000`; lines 1796–1812 count one attempt per
+`(user_id, attempt_day)` at claim time and PARK the half with `DAILY_BUDGET_EXHAUSTED` / `BUDGET_EXHAUSTED` until the
+next UTC day. The Product Roadmap §3 (PO 2026-11-07) and its line "Concurrency and queue limits protect resources and
+are not a financial cap" record the frozen principle: no hard spending cap that stops service for a person with credit.
+A per-user calendar-day ration independent of the Credit balance is neither a concurrency bound, a provider constraint
+nor an abuse protection; it is an artificial daily allowance, rejected by the Product Owner on 2026-12-01. The budget
+counts claims across all of the person's sessions; a single PARKED half retried every 300 s (`QAN-BL-INTEL-05`) alone
+consumes about 288 claims a day, so the ration bounds spend without bounding the loop it was meant to bound.
+
+**Status.** `DEFERRED — OWNED`.
+
+**Owner.** `Stage 9 — Economy + Launch Closure (release-readiness gate)` (the owner of `QAN-BL-REPLAY-S9-01` and
+`QAN-BL-REPLAY-ERASE-01`), per Issue #421.
+
+**Severity.** `HIGH` — funded use stops silently (PARKED, not FAILED, until UTC midnight) and the frozen economy
+principle is contradicted; no data is corrupted. It did not fire during `QANDEEL-REAL-EXPERIENCE-01` (the parked half
+there carried `PROVIDER_UNAVAILABLE`; 31 of 2000 claims were used); this is a principle rejection, not that experience's
+cause.
+
+**Why it is deferred.** The policy row is IMMUTABLE with no setter; removing or re-grounding it is a controlled
+migration change (change-control boundary, AGENTS.md §9) that belongs with the unified Credit balance of Stage 9, not
+with a documentation change. The retry loop it was meant to cap is `QAN-BL-INTEL-05`'s matter (a terminal disposition
+for a deterministic refusal), not a rationing matter. Nothing here authorizes implementation (BG-07).
+
+**Exit criterion.** A Stage 9 change that (1) removes the independent calendar-day ration or binds analysis admission
+to the funded Credit balance only; (2) keeps the concurrency / provider / retry / abuse bounds of `0191`
+(`max_in_flight`, retry ceilings, background permits), `0131` (turn admission, a rolling 24-hour abuse bound, kept
+unless separately re-decided) and `0189` / `0190` unchanged unless separately re-decided; (3) makes
+`DAILY_BUDGET_EXHAUSTED` unreachable, with a verifier in `api-ci.yml`; (4) mirrors the wording in Roadmap §3; (5)
+tombstones this item with the merge hash.
+
+**Relations.** `QAN-BL-INTEL-05` (the eternal PARK the budget was bounding); `QAN-BL-REPLAY-S9-01` (same owner);
+Roadmap §3 "Plans / Credits / Usage Economy".
+
+Admitted at the Product Owner's designation (Issue #421; `QANDEEL-REAL-EXPERIENCE-01` review, 2026-12-01). Documentation
+only; migration `0191` stays as merged. Nothing here authorizes implementation or starts Stage 9 (BG-07).
+
 ## 6. Tombstones
 
 ### `QAN-BL-INTEL-01` — Personal Evidence Invalidation → Derived Understanding Re-evaluation (PG-02)
@@ -5726,23 +5777,92 @@ Tombstoned by `S8B-07` CP1-B under the Product Owner's order of 2026-11-08 (BG-0
 
 ---
 
+### `QAN-BL-REPLAY-LIM-02` — Personal Replay Bounds Kept by REPLAY-RECOVERY-01 for the Product Owner's Review: an Unplayable Original Voice Refuses the Whole Selection, 10 000 Written Messages per Video, the Oldest-100 Replay List
+
+- **Closing task:** `REPLAY-RECOVERY-01 — Source-First Personal Replay` (the admitting task, under the Product Owner's final decisions of 2026-12-01)
+- **PR / SHA:** `#422` (Draft, not merged); the merge SHA is recorded at merge.
+- **Disposition:** resolved by the Product Owner's final decisions (2026-12-01). Case 1 is corrected: a recording no
+  longer kept never refuses the selection, and only a call still in progress does (an approved limit). Case 3 is
+  corrected: the list returns the newest 100. Case 2, the 30-day recording retention, the call in progress and the
+  100-entry list are product limits the Product Owner approved and settled. Nothing remains open.
+
+- **Title / Finding:** REPLAY-RECOVERY-01 removed every Replay restriction that depended on analysis, the open head or a
+  draft. Three product-facing bounds remain. Each is reported here, not hidden (the brief §13 and §25):
+  1. **An unplayable original voice refuses the whole selection** (the amendment's B-1). When a selected spoken message's
+     recording can no longer be read, the open act answers `RECORDING_UNAVAILABLE` and makes nothing. That happens after
+     the 30-day recording retention, and for a call still in progress, whose recording is stored only when it ends. A
+     whole-conversation Replay of a conversation holding such a call is therefore refused; any part without it stays
+     replayable. The phone says only the general "This isn't available right now." (`notAvailable`, S4-01 Copy Gate),
+     which does not tell the person why or that the rest can still be replayed.
+  2. **More than 10 000 written messages in one video is refused** (B-3): the export request's text paces are bounded at
+     10 000 in the mobile export (`PACES_MAX`), and in `0206` `server_request_transient_export_audio_v1`
+     (`TRANSIENT_REQUEST_INVALID`). At the shortest pace that is more than four hours of written messages.
+  3. **The conversation's Replay list returns the oldest 100** (B-6): `0169` `list_my_conversation_replays_v1` is
+     `ORDER BY created_at ASC LIMIT 100`. No surface reads it today.
+- **Source:** the [REPLAY-RECOVERY-01 controlled amendment](canonical-authority/connected-worlds-v2/architecture/QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0.md)
+  §4; the [REPLAY-RECOVERY-01 record](e2e/QANDEEL_REPLAY_RECOVERY_01_RECORD_v1.md) §4.
+- **Why not current work:** case 1 sits between two of the Product Owner's binding rules: an original voice is played as
+  it was or not at all (D-08), and the selection is exact, never shortened (Architectural Clarification 5). Choosing
+  between omitting the message, showing it without its voice, or refusing is a product decision, and new wording needs the
+  Copy Gate. Case 2 is a request-size guard that no measured Replay approaches; lifting it means segmenting one export
+  request across three layers. Case 3 has no consumer.
+- **Owner task:** `S8B-07 — Original Audio Replay, Media Rendering & Distribution` (the owner of `QAN-BL-REPLAY-LIM-01`).
+- **Severity:** `MEDIUM` — a person can be refused a whole-conversation Replay once a call in it is older than 30 days,
+  and is not told why; nothing is lost or misrepresented.
+- **Reopen condition:** the Product Owner's decision on case 1; a request for, or a measurement of, a video above 10 000
+  written messages; any surface that lists a person's Replays.
+- **Required future properties:** an original voice is never replaced by synthesis or a transcript without the Product
+  Owner's decision; the selection is never silently shortened; a refusal says what the person can still do; no new
+  duration ceiling is introduced.
+- **Anti-duplication:** checked against all 123 earlier IDs and every tombstone. `QAN-BL-REPLAY-LIM-01` holds the
+  distribution limits (6 h, 4 GiB, 16 MiB), not these. `QAN-BL-REPLAY-S9-01` is Stage 9's Public publishing and
+  continuity, and `QAN-BL-REPLAY-ERASE-01` the transient erasure ledger.
+- **Current truth (`REPLAY-RECOVERY-01`, the Product Owner's final decisions, 2026-12-01):** the Product Owner settled
+  the three cases and the bounds around them, and said not to reopen the approved limits. (1) An expired or unreadable
+  recording no longer refuses a Replay. The selection is kept whole, every message and every historical analysis is
+  recovered, and the spoken message whose recording is gone is shown by its words (`ORIGINAL_TEXT`), with the approved
+  RA-03 beside it ("Text transcribed from the audio, not the original audio"). No audio is made up: in a video its
+  time is the silence of its reading pace. Only a call still in progress, whose recording is stored when it ends,
+  answers `RECORDING_UNAVAILABLE`, an approved limit. (2) A video of more than 10 000 written messages is refused, an
+  approved limit. (3) The list returns the newest 100, newest first; no saved Replay is deleted. `0209` (section 2's
+  medium rule, the open act, moments v2's `voice_unavailable`, and the replacements "conversation-list", "video-hint"
+  and "video-prepare"); `verify-migration-0209` R07 and R13 fail without the fix. The amendment's §7 and the record's
+  §4 carry the evidence.
+- **Status:** `CLOSED — TOMBSTONE`
+
+Admitted by `REPLAY-RECOVERY-01` (2026-12-01; effective from the merge of its pull request) under BG-06 / BG-08, as the
+brief's §13 and §25 require. Nothing here authorizes implementation (BG-07).
+Tombstoned by `REPLAY-RECOVERY-01` under the Product Owner's final decisions of 2026-12-01 (BG-08); its finding and
+properties are kept above as admitted.
+
+---
+
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 60 |
+| `DEFERRED — OWNED` | 62 |
 | `VALIDATION — OPEN` | 5 |
 | `OPEN — UNASSIGNED` | 19 |
-| `CLOSED — TOMBSTONE` | 37 |
-| **Total** | **121** |
+| `CLOSED — TOMBSTONE` | 38 |
+| **Total** | **124** |
 
 | Severity | Count |
 | --- | ---: |
-| `HIGH` | 68 |
-| `MEDIUM` | 49 |
-| `LOW` | 4 |
+| `HIGH` | 69 |
+| `MEDIUM` | 50 |
+| `LOW` | 5 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`REPLAY-RECOVERY-01`, the Product Owner's final decisions, 2026-12-01):* 124 items, with `QAN-BL-REPLAY-LIM-02`
+tombstoned (62 `DEFERRED — OWNED`, 38 `CLOSED — TOMBSTONE`; the severities unchanged).
+
+*Recount (`REPLAY-RECOVERY-01`, 2026-12-01):* 124 with `QAN-BL-REPLAY-LIM-02` added.
+
+*Count correction (`QANDEEL-REAL-EXPERIENCE-01` review, 2026-12-01):* before this change the two tables printed 121 /
+60 / 4 while the §4 index already held 122 rows (61 `DEFERRED — OWNED`, 5 `LOW`) — the tables had lagged the index by
+the `QAN-BL-REPLAY-ERASE-01` admission. Recounted mechanically with `QAN-BL-INTEL-08` added: 123.
 
 *Count correction (S8B-07 R-5, 2026-11-09):* the two tables above had stayed at S8B-07 CP1-A's 102 items
 (51 / 4 / 12 / 35; 59 / 40 / 3). CP1-B's change and the Product Owner's order of 2026-11-08 left them unchanged, though
@@ -7646,6 +7766,71 @@ PR #420; effective from its merge; [S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_A
   S8B-07 is not closed.
 - **Index after this change: 122 items (adds one, removes none); 61 / 5 / 19 / 37 by status, 68 / 49 / 5 by severity.**
 
+**S8B-07 CP2-B — merged (2026-12-01, PR #420 as `9820c4e9`, accepted head `e8d4dfdc`, on the Product Owner's explicit
+authorization with two scoped CI exceptions; reconciled after the merge in `QANDEEL-REAL-EXPERIENCE-01`'s preparation
+change, with no standalone documentation push, as the merge asked;
+[S8B-07 record](e2e/QANDEEL_S8B_07_ORIGINAL_AUDIO_REPLAY_RECORD_v1.md) §23.27).** Everything above stays as recorded.
+- **BG-08:** the merge admits no item and closes none.
+  - The items CP2-B admitted on the Draft PR are effective from this merge, with their recorded owners, severities and
+    statuses: `QAN-BL-REPLAY-PUB-01`, `QAN-BL-REPLAY-LIM-01`, `QAN-BL-CI-06`, `QAN-BL-REPLAY-S9-01` and
+    `QAN-BL-REPLAY-ERASE-01`. The candidates `REPLAY-DIST-01` and `PUB-SEL-01` are merged as canonical authority.
+  - The Product Owner's two scoped exceptions are inside CP2-B's own scope, not items, because their classes are already
+    recorded: **EX-1**, the iOS Replay gate `46602831787` (iPhone 17 English J-SAVED-LINE / J-OPEN-ACTION /
+    J-OPENS-SAVED and iPhone SE C-SEEK-PLAYING NOT TESTED; `QAN-BL-CI-04` / `QAN-BL-CI-06`, both unchanged and open);
+    **EX-2**, the native export simulator job `142488097698` (`testChrmHoldsOnlyAChromaLocationAsCoreMediaReadsIt`,
+    "no end of stream"; the predecessor job `142417397356` passed 25 / 25; the macOS host and Kotlin jobs passed),
+    recorded as unresolved simulator / native writer validation under the mandatory physical-iPhone requirement.
+    Neither is PASS, and neither is rerun.
+  - The exact-head PASS results are API CI `46602831845`, Mobile CI `46602831969`, the iOS Targeted Gate
+    `46602831901`, the S8B-06 native call tests `46602831783` and the iOS World gate `46602831965` (three devices).
+- **Read and unchanged, with their owners:** `QAN-BL-INTEL-07` and `QAN-BL-VOICE-10` (the mandatory release
+  blockers); `QAN-BL-VIS-02` (`OPEN — UNASSIGNED`); `QAN-BL-MOB-06`, `QAN-BL-PRIV-06`, `QAN-BL-ACCT-01`,
+  `QAN-BL-ACCT-03`, `QAN-BL-PROD-11`, `QAN-BL-PROD-12`; HONOR-CORR-01 and its unresolved findings; physical iOS.
+- **BG-09:** CP2-B is **MERGED (engineering scope) — NOT CLOSED** (AC-R5 `QANDEEL-REAL-EXPERIENCE-01`, AC-R3b, a real
+  call and the physical iPhone stay NOT TESTED). S8B-07 is not closed; CP3, S8B-08, `INTEL-SEMANTIC-REVIEW-01` and
+  Stage 9 / PUB-GATE are not started. Migrations `0207` / `0208` are merged, not hosted; no production gate is opened.
+- **`QANDEEL-REAL-EXPERIENCE-01`:** authorized by the Product Owner on 2026-12-01 under its own paid-resource
+  authorization (no financial cap, no duration cap, no topic restriction, scoped to that milestone only); in preparation
+  (Project Map §5). It is a product-acceptance milestone, not a backlog item, and its results never convert a NOT TESTED
+  or failed CI result into PASS.
+- **Index after this change: 122 items (adds none, removes none); 61 / 5 / 19 / 37 by status, 68 / 49 / 5 by severity.**
+
+**`QANDEEL-REAL-EXPERIENCE-01` — Product Owner review of the first real experience (2026-12-01; docs only; authorizes no
+implementation).** Everything above stays as recorded.
+- **`QAN-BL-INTEL-08` admitted** (BG-06 fourth route, Product Owner designation, GitHub Issue #421): the independent
+  per-user calendar-day analysis budget of migration `0191` (`daily_attempt_budget` = 2000, UTC day, PARKED
+  `DAILY_BUDGET_EXHAUSTED`) is an artificial daily rationing of funded use, rejected by the Product Owner on
+  2026-12-01. Owner `Stage 9 — Economy + Launch Closure (release-readiness gate)`, `HIGH`, `DEFERRED — OWNED`. No
+  migration, code or configuration changes with this admission; migration `0191` stays as merged until Stage 9. The
+  budget did not fire during the experience; the retry loop it bounds is `QAN-BL-INTEL-05`'s matter.
+- **`QAN-BL-INTEL-05` reopen condition met:** the experience observed a deterministic semantic-establishment refusal
+  treated as transient in a production-like call (one PARKED half, 16 paid attempts, 69 halves frozen behind it, no
+  terminal state, no stored reason). The item stays `OPEN — UNASSIGNED`; its owner is the Product Owner's decision on
+  the investigation's recovery plan (kept outside `main`, `E:/QANDEEL_REPORTS/QANDEEL-REAL-EXPERIENCE-01/investigation/`).
+- **§7 counts corrected** to the mechanical §4 total (the tables had lagged the index by one row since the
+  `QAN-BL-REPLAY-ERASE-01` admission).
+- **Index after this change: 123 items (adds `QAN-BL-INTEL-08`, removes none); 62 / 5 / 19 / 37 by status,
+  69 / 49 / 5 by severity.**
+
+**`REPLAY-RECOVERY-01` — Source-first Personal Replay (2026-12-01; the first `RECOVERY-01` task; effective from the merge
+of its pull request).** Everything above stays as recorded.
+- **Inherited at kickoff (BG-05): none.** No open item names `REPLAY-RECOVERY-01` as its owner. The brief's preserved
+  blockers stay as they are: `QAN-BL-INTEL-05`, `QAN-BL-INTEL-07`, `QAN-BL-INTEL-08`, `QAN-BL-AI-01` and
+  `QAN-BL-VOICE-10`, with `HONOR-CORR-01` (suspended), H-3 and O-2, the remaining S8A / S8B obligations and Stage 9.
+- **`QAN-BL-REPLAY-LIM-02` admitted** (BG-06 / BG-08): the three product-facing bounds the task kept and reports, not
+  hides. An unplayable original voice refuses the whole selection, with a general message. A video of more than 10 000
+  written messages is refused. The conversation's Replay list returns the oldest 100. Owner `S8B-07`, `MEDIUM`,
+  `DEFERRED — OWNED`.
+- **Unchanged:** `QAN-BL-REPLAY-LIM-01`, `QAN-BL-REPLAY-S9-01`, `QAN-BL-REPLAY-ERASE-01`, `QAN-BL-CI-06` and
+  `QAN-BL-VIS-02`.
+- **Index after this change: 124 items (adds `QAN-BL-REPLAY-LIM-02`, removes none); 63 / 5 / 19 / 37 by status,
+  69 / 50 / 5 by severity.**
+- **The Product Owner's final decisions (2026-12-01): `QAN-BL-REPLAY-LIM-02` tombstoned** (BG-08) in the same pull
+  request. Cases 1 and 3 are corrected; case 2, the 30-day retention, the call in progress and the 100-entry list are
+  approved limits. A Replay left at `PREVIEW_READY` before `0209` is now exportable through the one engine (decision 3;
+  it was the amendment's B-7, never a backlog item). No new item is admitted. **Index: 124 items; 62 / 5 / 19 / 38 by
+  status, 69 / 50 / 5 by severity.**
+
 ## 8. What is deliberately not in this backlog
 
 - **Current unresolved blockers.** By BG-01 they do not belong here at all.
@@ -7764,7 +7949,7 @@ Inherited after T-12 closure reconciliation:
 | `S8B-08 — Voice Cost, Privacy & Launch Evidence` | `QAN-BL-VOICE-02`, `QAN-BL-VOICE-03`, `QAN-BL-VOICE-04` (admitted by S8B-03's closing change, 2026-10-31); `QAN-BL-VOICE-05` (admitted by S8B-04's closing change, 2026-11-02); `QAN-BL-VOICE-08` (admitted by S8B-06's closing change, 2026-11-04) |
 | `GCR-01 — Growth & Capacity Readiness` | `QAN-BL-VOICE-07` (admitted by S8B-05's closing change, 2026-11-03) |
 | `INTEL-04 — Thread Lifecycle Derivation Correction` | `QAN-BL-INTEL-04` (admitted by S8B-06 CP3 under PO Review R1, 2026-11-04; owned by the Product Owner's decision of the same day); *the closing change (2026-11-04, the INTEL-04 Draft PR from `main` at `8e590234`; effective from its merge):* BG-08 reconciled: `QAN-BL-INTEL-04` tombstoned (`0194`, not hosted); admitted `QAN-BL-INTEL-05` (`UNASSIGNED`) |
-| `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | none owned by its own name at kickoff (BG-05, 2026-11-05, from `main` at `e9311ca1`); it works `QAN-BL-VOICE-01` for Stage 8B (`DEFERRED — OWNED`, `HIGH`; worked, not delivered); *CP1-A (2026-11-05, a Draft PR from `s8b/s8b-07-cp1a`; effective from its merge):* admitted `QAN-BL-NAV-03` (`UNASSIGNED`, D-01(a)); tombstoned nothing; *CP1-B (2026-11-08, Draft PR #385; effective from its merge):* admitted `QAN-BL-MOB-03`, `QAN-BL-PROD-11` (HOSTED-DEPLOY-01), `QAN-BL-MOB-04` and `QAN-BL-MOB-05`; at the Product Owner's order of 2026-11-08, re-owned and tombstoned `QAN-BL-MOB-04` and `QAN-BL-MOB-05` (`0a614db5`); S8B-07 not closed; *CP1-B merged through PR #385 as `a4b30517` (2026-11-08)*; *R-5, the post-merge governance reconciliation (2026-11-09, a Draft PR from `s8b/s8b-07-post-merge-reconciliation`; effective from its merge):* carried the accessibility decision of 2026-11-08 (`9c0fe867`, not pushed before the merge); recorded CP2-A WP0 v0.3.1 `FINAL APPROVED — NOT APPROVED FOR EXECUTION`; admitted `QAN-BL-PRIV-06` (`AUTH-SUBJ-01`) and `QAN-BL-PROD-12` (HOSTED-DEPLOY-01); narrowed `QAN-BL-PROD-11`; tombstoned nothing; S8B-07 not closed; *CP2-A.1 (2026-11-27, PR #418; merged with PR #417 as `3a6384b7`, 2026-11-28, with PO-approved exceptions):* admitted `QAN-BL-MOB-06` (`MEDIUM`, `DEFERRED — OWNED` by S8B-07; the H-6 disposition, recorded in `1f746e55` and carried onto `main` by the post-merge documentation reconciliation); tombstoned nothing; CP2-A.1 CLOSED / MERGED; S8B-07 not closed; *CP2-A.2 (PR #419, merged as `06c6398b`, 2026-11-30, with the PO's scoped exception; reconciled in CP2-B's change):* admitted nothing; tombstoned nothing; CP2-A.2 CLOSED / MERGED; *CP2-B (2026-11-30, Draft PR #420; effective from its merge):* admitted `QAN-BL-REPLAY-PUB-01` (`HIGH`) and `QAN-BL-REPLAY-LIM-01` (`MEDIUM`), both `DEFERRED — OWNED` by S8B-07; progress notes on `QAN-BL-ACCT-03` and `QAN-BL-VIS-02`; tombstoned nothing; CP2-B IMPLEMENTED / READY FOR PO REVIEW, not merged, not closed; S8B-07 not closed (CP3 stays its own); *CP2-B R2 and G-1 (2026-11-30, the same Draft PR; effective from its merge):* admitted `QAN-BL-CI-06` (`MEDIUM`, `DEFERRED — OWNED` by `CI-IOS-01`); widened `QAN-BL-REPLAY-PUB-01` into G-1 (implemented, not merged) and G-2 (open), each with its deadline; a progress note on `QAN-BL-CI-04`; tombstoned nothing |
+| `S8B-07 — Original Audio Replay, Media Rendering & Distribution` | none owned by its own name at kickoff (BG-05, 2026-11-05, from `main` at `e9311ca1`); it works `QAN-BL-VOICE-01` for Stage 8B (`DEFERRED — OWNED`, `HIGH`; worked, not delivered); *CP1-A (2026-11-05, a Draft PR from `s8b/s8b-07-cp1a`; effective from its merge):* admitted `QAN-BL-NAV-03` (`UNASSIGNED`, D-01(a)); tombstoned nothing; *CP1-B (2026-11-08, Draft PR #385; effective from its merge):* admitted `QAN-BL-MOB-03`, `QAN-BL-PROD-11` (HOSTED-DEPLOY-01), `QAN-BL-MOB-04` and `QAN-BL-MOB-05`; at the Product Owner's order of 2026-11-08, re-owned and tombstoned `QAN-BL-MOB-04` and `QAN-BL-MOB-05` (`0a614db5`); S8B-07 not closed; *CP1-B merged through PR #385 as `a4b30517` (2026-11-08)*; *R-5, the post-merge governance reconciliation (2026-11-09, a Draft PR from `s8b/s8b-07-post-merge-reconciliation`; effective from its merge):* carried the accessibility decision of 2026-11-08 (`9c0fe867`, not pushed before the merge); recorded CP2-A WP0 v0.3.1 `FINAL APPROVED — NOT APPROVED FOR EXECUTION`; admitted `QAN-BL-PRIV-06` (`AUTH-SUBJ-01`) and `QAN-BL-PROD-12` (HOSTED-DEPLOY-01); narrowed `QAN-BL-PROD-11`; tombstoned nothing; S8B-07 not closed; *CP2-A.1 (2026-11-27, PR #418; merged with PR #417 as `3a6384b7`, 2026-11-28, with PO-approved exceptions):* admitted `QAN-BL-MOB-06` (`MEDIUM`, `DEFERRED — OWNED` by S8B-07; the H-6 disposition, recorded in `1f746e55` and carried onto `main` by the post-merge documentation reconciliation); tombstoned nothing; CP2-A.1 CLOSED / MERGED; S8B-07 not closed; *CP2-A.2 (PR #419, merged as `06c6398b`, 2026-11-30, with the PO's scoped exception; reconciled in CP2-B's change):* admitted nothing; tombstoned nothing; CP2-A.2 CLOSED / MERGED; *CP2-B (2026-11-30, Draft PR #420; effective from its merge):* admitted `QAN-BL-REPLAY-PUB-01` (`HIGH`) and `QAN-BL-REPLAY-LIM-01` (`MEDIUM`), both `DEFERRED — OWNED` by S8B-07; progress notes on `QAN-BL-ACCT-03` and `QAN-BL-VIS-02`; tombstoned nothing; CP2-B IMPLEMENTED / READY FOR PO REVIEW, not merged, not closed; S8B-07 not closed (CP3 stays its own); *CP2-B R2 and G-1 (2026-11-30, the same Draft PR; effective from its merge):* admitted `QAN-BL-CI-06` (`MEDIUM`, `DEFERRED — OWNED` by `CI-IOS-01`); widened `QAN-BL-REPLAY-PUB-01` into G-1 (implemented, not merged) and G-2 (open), each with its deadline; a progress note on `QAN-BL-CI-04`; tombstoned nothing; *CP2-B merged through PR #420 as `9820c4e9` (2026-12-01, on the Product Owner's explicit authorization with two scoped CI exceptions, EX-1 and EX-2; reconciled after the merge in `QANDEEL-REAL-EXPERIENCE-01`'s preparation change, as the merge asked; record §23.27):* admitted nothing; tombstoned nothing; the items CP2-B admitted on the Draft PR (`QAN-BL-REPLAY-PUB-01`, `QAN-BL-REPLAY-LIM-01`, `QAN-BL-CI-06`, `QAN-BL-REPLAY-S9-01`, `QAN-BL-REPLAY-ERASE-01`) are effective from this merge, unchanged; CP2-B MERGED (engineering scope), not closed; S8B-07 not closed (CP3 not started) |
 | `AUTH-SUBJ-01 — Protected-Human Analytical Subject-Authority Producer` | `QAN-BL-PRIV-06` (admitted by S8B-07 R-5, 2026-11-09, at the Product Owner's designation; owner name APPROVED by the Product Owner, R-4, 2026-11-09). A named future engineering task, **not authorized**; Stage 9 / CW2-08 guarantees the item's closure before any production Replay distribution and does not own its implementation |
 | `INTEL-LIVE-01 — Incremental In-Speech Understanding & Living Map Attention` | `QAN-BL-INTEL-06` (assigned by the Product Owner, 2026-11-25; transferred from Draft PR #410 and admitted `DEFERRED — OWNED` at CP1, 2026-11-25); *CP4, the closing change (2026-11-26, Draft PR #415; effective from its merge):* BG-08 reconciled: `QAN-BL-INTEL-06` → `VALIDATION — OPEN` (validation set V-1 – V-8, close condition the HONOR Live + Replay proof); `QAN-BL-VOICE-07` gains the GCR-01 carry-forwards; nothing admitted, nothing tombstoned |
 

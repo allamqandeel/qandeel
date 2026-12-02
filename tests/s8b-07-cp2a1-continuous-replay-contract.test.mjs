@@ -21,6 +21,15 @@
 // by the player (`ReplayTimelineBar` in ReplayPlayer.tsx's transport) from what the audio surface hands it (the map, the
 // place, the pending place) — the same presentation clock functions, the same seek; F-1 prepares the next recording
 // while text is read (`warm`), and F-3 places a started player in place (`inPlace`) when no hand-over can follow.
+//
+// REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; QANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0; the Product
+// Owner's D-05 / D-07 and architectural clarification, principles 3 and 5): there is no Save any more. A part opens in ONE
+// act and plays at once, so the saved line and its own action are retired, and RS-03 / RS-04 are said by no surface (they
+// stay APPROVED in their closed register, as history). Previous pin (`saving`): the saved line stays when the conversation
+// grows; a refused save says RS-04 with RS-05; the saved line's action says RS-02 and opens the saved Replay. Now
+// (`opening`): the not-available line goes only when the conversation moves on (a new message, never an older page); a
+// part that did not open says the S7-02 failure with RS-05; the one action says RS-02 and opens at once; any Replay made
+// before still opens by its id (`openSaved`). Every other pin is unchanged.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -82,14 +91,16 @@ test('copy: RS-02 / RS-03 / RS-04 APPROVED verbatim in the code and the record; 
   assert.match(record, /CP2-A\.1 COPY GATE — CLOSED/u);
 });
 
-test('saving: the saved line stays; a refused save says RS-04 with RS-05; the one action says RS-02 and opens the saved Replay', () => {
-  assert.match(entryController, /if \(grew && state\.notice === 'NOT_AVAILABLE'\) update\(\{ notice: null \}\);/u);
-  assert.ok((entryController.match(/problem: 'SAVE_FAILED'/gu) ?? []).length >= 2, 'NOT_ADMITTED and every other refusal say SAVE_FAILED');
-  assert.match(entryView, /selection\.problem === 'SAVE_FAILED' \? saveCopy\.saveFailed/u);
-  assert.match(entryView, /saving \? saveCopy\.saving/u);
-  assert.match(entryView, /saveCopy\.tryAgain/u);
-  assert.match(player, /const label = replaySaveCopy\(language\)\.openReplay;/u);
-  assert.match(player, /onPress=\{\(\) => player\.openSaved\(saved\)\} testID="qandeel-replay-preview"/u);
+test('opening (REPLAY-RECOVERY-01, was saving): the not-available line goes only when the conversation moves on; a part that did not open says so with RS-05; the one action says RS-02 and opens at once', () => {
+  assert.match(entryController, /const movedOn = newest !== seenNewest;/u);
+  assert.match(entryController, /if \(movedOn && state\.notice === 'NOT_AVAILABLE'\) update\(\{ notice: null \}\);/u);
+  assert.doesNotMatch(entryController, /SAVE_FAILED|'SAVED'|savedPart|reachesOpenHead/u, 'no Save: nothing is kept before it is opened');
+  assert.match(entryView, /selection\.problem === 'FAILED' \? copy\.failed/u);
+  assert.match(entryView, /const primaryLabel = failed \? saveCopy\.tryAgain : saveCopy\.openReplay;/u);
+  assert.match(entryView, /onPress=\{failed \? controller\.retry : controller\.confirm\}/u);
+  assert.doesNotMatch(entryView, /saveCopy\.(?:saving|saveFailed)/u, 'RS-03 and RS-04 are retired with Save');
+  assert.doesNotMatch(player, /qandeel-replay-preview|replaySaveCopy/u, 'the saved line and its own action are retired');
+  assert.match(playerController, /openSaved\(handoff\) \{/u, 'a Replay made before still opens by its id');
 });
 
 test('one clock: the timeline is drawn and stepped by the presentation clock alone, and a step places the engine', () => {
@@ -163,7 +174,10 @@ test('iOS gate: the proof build only behind its flag; three BG-10 cells; pinned 
   assert.match(workflow, /S807_CP2A1_PROOF: '1'/u);
   assert.match(workflow, /bash scripts\/ios-replay-gate\/run-replay-gate\.sh/u);
   assert.match(workflow, /grep -v '\^IOS-NATIVE-AUDIO' \| awk -F'\\t' '\$2 != "PASS"'/u);
-  for (const id of ['J-SAVED-LINE', 'J-OPEN-ACTION', 'J-OPENS-SAVED', 'C-PLAY-THROUGH', 'C-TIMELINE', 'C-SEEK-PLAYING', 'C-SEEK-HELD', 'C-SEEK-BEFORE-PLAY']) {
+  // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; principles 3 and 5): the journey is the one open act. Previous pin:
+  // J-SAVED-LINE, J-OPEN-ACTION, J-OPENS-SAVED. Now: J-OPEN-ACTION (RS-02, no Save), J-PART-EXACT (exactly the two
+  // chosen ends), J-OPENS-PART and J-OPENS-WHOLE.
+  for (const id of ['J-OPEN-ACTION', 'J-PART-EXACT', 'J-OPENS-PART', 'J-OPENS-WHOLE', 'C-PLAY-THROUGH', 'C-TIMELINE', 'C-SEEK-PLAYING', 'C-SEEK-HELD', 'C-SEEK-BEFORE-PLAY']) {
     assert.match(gate, new RegExp(`result ${id} PASS`, 'u'), `${id} has a PASS`);
     assert.match(gate, new RegExp(`result ${id} (FAIL|'NOT TESTED')`, 'u'), `${id} can fail`);
   }
@@ -189,7 +203,13 @@ test('iOS gate: the proof build only behind its flag; three BG-10 cells; pinned 
   assert.match(gate, /m="\$\(line_point c3-line0 0\.6\)"; b="\$\(line_point c3-line 0\.5\)"; f="\$\(line_point c3-line2 0\.8\)"/u);
   assert.match(gate, /\[ "\$\(field "\$r" seeks\)" != 3 \] \|\| \[ "\$\(all_held "\$\(field "\$r" at\)" 3\)" != yes \]/u);
   assert.match(gate, /grep -Eq -- '-5-3-6\$'/u);
-  assert.match(gate, /grep -Eq -- '-3-2-\(3-\)\?6\$'/u);
+  // REPLAY-RECOVERY-01 (run 46749133148, i17-en): the step forward may come after the part played on from moment 2 into
+  // 3 and 5 - the precondition allows any forward touch before its target - so the natural order 2-3-5 is accepted
+  // before 6, and nothing out of order. The lands, the two seeks, the end and the continuity are unchanged.
+  assert.match(gate, /grep -Eq -- '-3-2-\(3-\(5-\)\?\)\?6\$'/u);
+  // REPLAY-RECOVERY-01 (run 46749133148): the journey's rows are written in CASES order, J-PART-EXACT before J-OPENS-PART.
+  assert.match(gate, /then result J-PART-EXACT PASS [^\n]*\n[^\n]*\n\s*if \[ "\$opened" = yes \]; then result J-OPENS-PART PASS /u);
+  assert.match(gate, /for c in J-PART-EXACT J-OPENS-PART; do result "\$c" 'NOT TESTED' 'there was no action to tap'/u);
   // Playing: the step back taken while playing in the long turn, the step forward while playing before its target;
   // otherwise NOT TESTED (Maestro too late) or FAIL (held part-way with nothing pausing it) — never PASS.
   assert.match(gate, /else if \(a\[0\]\.t < 7\.5 \|\| a\[0\]\.t >= 12\.5 \|\| a\[1\]\.t >= Number\(fe\) \/ 1000\) v = "late";/u);
@@ -199,7 +219,11 @@ test('iOS gate: the proof build only behind its flag; three BG-10 cells; pinned 
   // The results file: sourced, one row per case, and validated against the exact case set before it is judged.
   assert.match(gate, /^\. "\$HERE\/results\.sh"$/mu);
   assert.doesNotMatch(gate, /^(say|result)\(\)/mu);
-  assert.match(gate, /^CASES=\(J-SAVED-LINE J-OPEN-ACTION J-OPENS-SAVED C-TIMELINE C-PLAY-THROUGH C-SEEK-PLAYING C-SEEK-HELD C-SEEK-BEFORE-PLAY IOS-NATIVE-AUDIO\)$/mu);
+  assert.match(gate, /^CASES=\(J-OPEN-ACTION J-PART-EXACT J-OPENS-PART J-OPENS-WHOLE C-TIMELINE C-PLAY-THROUGH C-SEEK-PLAYING C-SEEK-HELD C-SEEK-BEFORE-PLAY IOS-NATIVE-AUDIO\)$/mu);
+  // REPLAY-RECOVERY-01: a part is proven sent as exactly the two chosen ends, and no Save is offered.
+  assert.match(gate, /\[ "\$sent" = 'open=PART:0001-0004' \]; then result J-PART-EXACT PASS /u);
+  assert.match(gate, /\[ "\$action" = "\$RS02" \] && \[ "\$save" = none \]; then result J-OPEN-ACTION PASS /u);
+  assert.doesNotMatch(gate.replace(/^\s*#.*$/gmu, ''), /qandeel-replay-preview|J-SAVED-LINE|J-OPENS-SAVED/u, 'the retired journey is driven by no gate code');
   assert.match(gate, /validate_results "\$\{CASES\[@\]\}" \| tee -a "\$LOG"; \[ "\$\{PIPESTATUS\[0\]\}" -eq 0 \] \|\| exit 1/u);
 });
 
