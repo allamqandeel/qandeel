@@ -4475,6 +4475,14 @@ away nor closed. What keeps it open:
 
 It stays CRITICAL and a mandatory production release blocker.
 
+*Final correction round (`INTEL-RECOVERY-01`, 2026-12-02; a progress note, not a disposition):* the bounded verification
+([record](e2e/QANDEEL_INTEL_RECOVERY_01_RECORD_v1.md) §11.3) found one gap inside this item's scope.
+- Relations are recorded only when a topic is established, and the first record wins. A relation between two topics
+  that already exist is never recorded when it becomes clear later, and a recorded relation is never revised.
+- The smallest correction is proposed to the Product Owner and is not started: the existing continuation judgement
+  returns the same optional relations, stored append-only with their position.
+- It stays inside this item until the Product Owner decides. Status, owner and classification are unchanged.
+
 ### `QAN-BL-VOICE-10` — Live-Call Spoken Reply Capacity: Vertex TTS Answers 429 Under Load and a Failed Reply Is Silent (F-01 Not Installed) (H-TTS) — Mandatory Release-Readiness Blocker
 
 - **Title / Finding:** in the HONOR session, 12 of 34 call synthesis requests failed. Three are confirmed HTTP 429; seven

@@ -1,6 +1,6 @@
 # QANDEEL INTEL-RECOVERY-01 — Intelligence Recovery: Implementation Record v1
 
-**Task (2026-12-02):** `INTEL-RECOVERY-01` — **DELIVERED, WITH THE PRODUCT OWNER'S APPROVED COMPLETION ROUND (C1 – C5, §10) — CANDIDATE FOR REVIEW — NOT MERGED — NOT CLOSED.** The second
+**Task (2026-12-02):** `INTEL-RECOVERY-01` — **DELIVERED, WITH THE PRODUCT OWNER'S APPROVED COMPLETION ROUND (C1 – C5, §10) AND ITS FINAL CORRECTION & CI DISPOSITION (§11) — CANDIDATE FOR REVIEW — NOT MERGED — NOT CLOSED.** The second
 task of the Product Owner's `RECOVERY-01` roadmap. One pull request, presented for ChatGPT's review and the Product
 Owner's explicit merge decision; no automatic merge is authorized. Nothing here deploys, hosts or opens a gate, and
 nothing here declares production readiness: every proof is synthetic or against a disposable PostgreSQL 17.
@@ -431,3 +431,175 @@ experiment was run. Naming quality, relation quality and recovery behaviour unde
 - Nothing rewrites a committed unit, a Thread, an alias or a recorded name: the ledgers are append-only, and the first
   record wins.
 - The `s7-03` / `s7-04` / `s7-05` Replay contracts pass with declared re-pins.
+
+## 11. Final Correction & CI Disposition (2026-12-02; reviewed head `a9b3a6a9`)
+
+A bounded round. It does not reopen the intelligence architecture and does not expand the task.
+
+### 11.1 Correction implemented (FIX-1, API CI)
+
+- **Cause.** The A2 runtime smoke stopped at `stage=REDIS_READ` with
+  `this.data.readTurnIsMemoryCommand is not a function`.
+  - P9 (`0210`) made the background pipeline ask production's `BackgroundIntelligenceDataApiService` whether a turn is
+    a Memory command.
+  - The smoke's PostgreSQL adapter (`apps/api/scripts/a2-e2e-smoke/pg-background-intelligence-data.adapter.ts`) never
+    gained the method.
+  - The smoke casts the adapter `as unknown as BackgroundIntelligenceDataApiService`, so the type check could not see
+    the gap.
+- **Correction.** The adapter now implements the production contract exactly:
+  - it calls the same `server_read_turn_is_memory_command_v1(user, turn)` as `service_role`;
+  - it requires the same issued execution context;
+  - it accepts only a strict boolean answer, and anything else fails closed
+    (`A2_SMOKE_BACKGROUND_MEMORY_COMMAND_READ_INTEGRITY`).
+  - No unconditional `false`, and no test is weakened.
+- **One fix, three smokes.** The same adapter serves `verify-a2-end-to-end-runtime-smoke`,
+  `verify-full-intelligence-end-to-end-runtime` and `verify-integrated-brain-end-to-end-hardening-v2`.
+- **Other adapters checked.**
+  - No other script adapter implements this service, and nothing adapts the semantic-runtime repository: its five
+    `0210` methods are optional and called with `?.`.
+  - Four older methods are absent from the same adapter (`listUnindexedMemories`, `listCurrentStateMemories`,
+    `listKnownMemories`, `listRecentTurns`). They predate this task, and the smokes do not reach them. Recorded, not
+    changed (scope).
+
+### 11.2 CI disposition on `a9b3a6a9`
+
+| Check | Result | Cause | Relation to this PR | Disposition |
+|---|---|---|---|---|
+| `verify-api` (API CI) | FAIL at "Verify A2 end-to-end runtime smoke" | §11.1 | Genuine regression of this PR (the harness adapter) | **Fixed** (§11.1). Every earlier step passed, `forward-safety-contract` included. |
+| `Validation evidence (VAL-01)` (api-ci) | FAIL | It records `verify-api`'s failure ("gate failure → NOT GREEN") | Derived | Clears with `verify-api`; no exception. |
+| `forward-safety-contract` | **PASS in CI: 35 / 35, 503 s** | Locally it exceeded the harness's 600 s per-file bound (§10.6) | None | No exception: CI is the evidence. The local result was the bound, not a product failure. |
+| iOS Targeted Gate, ITG-02 | FAIL; ITG-01 PASS; ITG-03… NOT TESTED | No HELLO within the server's 3 s `AWAIT_HELLO` silence bound | **None proven: classified as runner/simulator** (evidence below) | **Proposed scoped exception** (below). ITG-07 stays `VOICE-RECOVERY`'s. |
+| iOS World gate, iPhone 17 en | FAIL: P-TAP-RAIL, P-TAP, F1-RESOLVED, P-PAN, P-PAN-RAIL **NOT TESTED** | The first Maestro launch did not return within its 150 s bound (`exit 124`) | **None** (evidence below) | **Proposed scoped exception** (below). |
+| iOS World gate, iPhone 17 ar | PASS (every case) | — | — | — |
+| iOS World gate, small device | Still running when this record was written | — | — | Read from the new head's run. |
+
+**ITG-02 evidence.**
+- Server log, 7 s after the start command:
+  `{"kind":"connection-lose","code":4008,"reason":"SILENCE","phase":"AWAIT_HELLO","epoch":null}`.
+  - The socket was accepted, but the phone sent no HELLO within `LIVE_CALL_LIMITS.silenceTimeoutMs` (3 000 ms).
+  - There was no `CALL_ACTIVATED`, so the server holds no ACTIVE call.
+- The runner was overloaded:
+  - 1-minute load about 295 (max 306.6) against about 150 (max 197.6) in `main` `2dd88a2d`'s passing run;
+  - the Maestro driver took 123 s to become ready.
+- The server was not the bottleneck: every HTTP answer around the start took 4–134 ms, and there was no 4xx or 5xx.
+- This PR touches nothing on the path. Against `origin/main` it changes no file under:
+  - `apps/api/src/voice`;
+  - the mobile call or voice client;
+  - the device proof server;
+  - `scripts/ios-targeted-gate`.
+- Its eight mobile files are the name wire, the current Personal World and Replay readers, one map hint and one copy
+  row. The ITG app never requested those reads during the run.
+- Its live-attention change (C4) runs only after a call is ACTIVE.
+- Baseline: ITG-02 passed on `main` `2dd88a2d` and on `31b54026`.
+  - This is the first ITG run with this PR's code. On `1cb79aff` the gate stopped at the proof server's type check,
+    which `3701ad6a` fixed.
+- **Exception scope.** ITG-02 and the cases it left NOT TESTED, on `a9b3a6a9` only. The run shows no product defect
+  of this PR. The cases are NOT TESTED, not passed. ITG-07 stays a `VOICE-RECOVERY` obligation.
+
+**World gate (iPhone 17 en) evidence.**
+- `gate/p-launch.log` ends at `Launch app "com.qandeel.mobile"...`. The harness marked it
+  `INFRASTRUCTURE: p-launch exceeded its 150s bound and was terminated; no result from it is evidence`.
+  - No app frame was read, so the topic-name projection was never reached.
+- Later in the same job:
+  - the Personal launch (`pl-launch`) opened the Personal Analysis, and P-LAND passed;
+  - all 12 XCUI gesture tests passed (0 failed), the Personal pinch, pan, double-tap and rail tests among them;
+  - every Shared and Public case passed.
+- The Arabic job passed every case on the same build, including P-TAP, P-PAN and F1-RESOLVED.
+- Baseline: `main` `2dd88a2d`'s own World gate shows the same signature: `ue-launch` and `pl-launch` `exit 124`
+  (small device) and a GATE-DEADLINE.
+- **Exception scope.** The five Personal Maestro cases of the iPhone 17 en job on `a9b3a6a9`. They are NOT TESTED,
+  not passed, and the Arabic job's PASS of the same cases is the equivalent evidence.
+- No COSMOS design, zoom remediation or `MAP-RECOVERY` work is reopened.
+
+### 11.3 Bounded verification (code paths and tests; synthetic only)
+
+**A. Can uncertain content become durable knowledge once later context clarifies it?** Yes, through the existing
+commit. No new engine is involved.
+- A provider-free unit is kept whole, in the person's words, and marked uncertain (`FUNCTION_UNRESOLVED`; R-10.4).
+- Prompt `focus-resolution-anchored-v3` (`deepseek-focus-resolution.provider.ts:106`; spec `…provider.spec.ts:268`)
+  lets the CURRENT unit understand it. That understanding can take three forms:
+  - a reference to what only the earlier unit mentioned is resolved with a new handle;
+  - a subject it introduced may be started or attended, anchored on the current unit's words;
+  - `targetCuId` may name the earlier unit. It is a durable `target_cu_id`, which `durable-focus-canonicalizer.ts:100`
+    accepts for any canonical unit id.
+- All of it is written by the current unit's own commit at the current Session Semantic Position, under the
+  coordinator's `expectedCurrentSp` token (`conversation-focus-establishment.service.spec.ts:375`).
+- The earlier unit's commit is never rewritten ("Never rewrite or re-interpret the earlier unit itself"), so Replay
+  shows the understanding only from the moment it happened.
+- **Residual for older written exchanges** (R-10.5, §10.8):
+  - The catch-up (`server_read_unanalysed_written_exchanges_v1`) offers only exchanges AFTER the session's latest
+    analysed user turn.
+  - An exchange left unanalysed BEFORE a later analysed turn is not analysed, because the semantic clock cannot run
+    backwards. This applies to exchanges stranded before `0210` and to exchanges skipped by any later success. Their
+    words stay in the conversation; their knowledge does not enter the commit.
+  - An exchange at the end of a session that receives no further message waits for that message.
+  - Whether the model actually uses this path well is `QANDEEL-REAL-EXPERIENCE-02`'s question.
+
+**B. Can relations evolve as the conversation develops?** Only partly. **Finding reported; nothing implemented.**
+- Relations are written only by the judgement that ESTABLISHES a topic: `ESTABLISH_THREAD` with `relatedTopics`, then
+  `recordUnderstandings` and `server_record_thread_semantic_knowledge_v1`. Each pair keeps its first record
+  (`ON CONFLICT … DO NOTHING`).
+  - The map can therefore grow: every new topic may relate itself to any topic the person already has, so an older
+    topic gains relations as later topics appear.
+  - A relation between two topics that ALREADY exist is never recorded when it only becomes clear later. A recorded
+    relation is never revised.
+- **Proposed smallest correction** (for the Product Owner; not started):
+  - Let the existing per-unit judgement that continues or attends an established topic (no new provider call) return
+    the same optional `relatedTopics` for that topic.
+  - Record them in the same append-only ledger, stamped with the position at which they were understood. Later records
+    supersede earlier ones for reading, and nothing is deleted.
+  - Replay reads only the relations known at its position.
+  - Scope: one migration (a position column plus one command), one prompt line and schema key, and the
+    historical-reader branch.
+  - It is a semantic-contract change, so it needs the Product Owner's decision (R-9) and its own real-provider
+    validation.
+
+**C. Does the stepped window still show the model the latest speech, with nothing new omitted?** Yes.
+- The newest speech never travels in the window. It travels as `newEvidence`: every pending unit, oldest first, up to
+  the 600-word bound and always at least one (`call-attention.tracker.ts:320`).
+- A larger backlog stays pending and is sent in the next request (`subSpan`).
+- Only a successful answer covers the span and moves its words into the prior-text window (`:489–491`). A timeout,
+  refusal or provider failure leaves it pending (W-03, which passed in CI).
+- The C4 step changes only `priorText`, the already-evaluated words. Past the bound it keeps the newest 450–600 words
+  instead of exactly 600.
+- From the first overflow, `carryRequired` is true, and the evaluator's `contextCarry` carries what older words still
+  matter (`deepseek-attention-evaluator.ts:80`).
+- Specs: `call-attention.tracker.spec.ts:396–409`. Neither the latest speech nor newly spoken material is ever
+  omitted.
+
+### 11.4 Copy (not applied)
+
+The Product Owner's recommended copy for `topicNameByQandeel` is AR «اسم اقترحه قنديل» and EN "Suggested by QANDEEL".
+It is recorded here and **NOT applied**: the copy change waits for the Product Owner's explicit approval, and it will
+not start a CI cycle of its own. `INTEL_TOPIC_NAME_COPY_GATE` stays OPEN.
+
+The rules are already implemented and tested, and are unchanged:
+- the attribution appears only for `QANDEEL_NAME`, so a name the person gave themselves removes it;
+- the person's name always wins;
+- Replay shows the name that was true at its position (`0210`, `verify-migration-0210` T0d).
+
+### 11.5 Local verification in this round
+
+- **FIX-1 targeted check on PostgreSQL 17: 4 / 4 PASS.**
+  - A compile-time check confirms the adapter's method is assignable to production's
+    `BackgroundIntelligenceDataApiService['readTurnIsMemoryCommand']`.
+  - Through contexts issued by the real `BackgroundIntelligenceAuthorityService`:
+    - `true` for a Memory-command turn;
+    - `false` for an ordinary turn;
+    - `false` for another person's turn;
+    - an unissued context is refused (`BACKGROUND_INTELLIGENCE_AUTHORITY_REQUIRED`).
+  - It ran inside the smoke's own rolled-back transaction.
+- **The full A2 smoke was not run locally.** It needs Redis, and this Windows host has none (no Redis, Docker or WSL).
+  CI runs it.
+- The API scripts type check and `npm run test:task-closure-governance-contract` were run before the push; the pull
+  request states their results.
+- No paid provider call. No private QRE content. No device.
+
+### 11.6 Remaining obligations
+
+Unchanged from §10.8, plus:
+- the relation-evolution finding (§11.3 B), for the Product Owner's decision;
+- the copy approval (§11.4);
+- the new head's CI results.
+
+The ITG-07 obligation stays `VOICE-RECOVERY`'s. iOS interaction evidence beyond the proposed exceptions is not claimed.
