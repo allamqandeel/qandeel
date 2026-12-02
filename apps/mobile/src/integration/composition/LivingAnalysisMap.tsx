@@ -150,6 +150,7 @@ export const PERSONAL_WORLD_MODE_SESSION_TEST_ID = `${PERSONAL_WORLD_MODE_TEST_I
 export const PERSONAL_WORLD_MODE_CURRENT_TEST_ID = `${PERSONAL_WORLD_MODE_TEST_ID}:current`;
 export const PERSONAL_WORLD_MODE_NOTE_TEST_ID = `${PERSONAL_WORLD_MODE_TEST_ID}:note`;
 export const PERSONAL_CURRENT_PEEK_TEST_ID = 'qandeel-personal-current-peek';
+export const PERSONAL_CURRENT_PEEK_INSET_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:inset`;
 export type PersonalWorldMode = 'SESSION' | 'CURRENT';
 /** The rail's holder: the rail stays mounted in it, and is inert and hidden beneath an open PEEK. */
 export const PERSONAL_RAIL_HOLDER_TEST_ID = 'qandeel-personal-rail-holder';
@@ -690,7 +691,16 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
       : disclosedReading.evidenceChange === 'REVIEW_PENDING' || disclosedReading.evidenceChange === 'NO_REMAINING_SUPPORT'
         ? { text: understandingCopy(language).evidenceChange[disclosedReading.evidenceChange], withheld: true }
         : null;
-  const origin = thread === null ? null : thread.origin;
+  // MAP-RECOVERY-01 FIX-3 (HONOR, 2026-12-02): during a live call every committed turn moves the live head, and until that
+  // position is read the context is not fresh, so `thread` is briefly none. The name's acts then unmounted with it: an open
+  // editor lost the person's draft and Android kept a keyboard with no field (a number pad). The acts now stay with the
+  // SAME inspected topic across that wait (its last served name and origin, never a local one); another subject, or none,
+  // still closes them.
+  const heldThread = useRef<typeof thread>(null);
+  if (thread !== null) heldThread.current = thread;
+  const held = heldThread.current;
+  const actsThread = thread ?? (held !== null && inspected !== null && inspected.family === 'THREAD' && inspected.id === held.id ? held : null);
+  const origin = actsThread === null ? null : actsThread.origin;
   const openSource = origin === null || context === null ? null : () => {
     if (origin.sessionId === context.disclosure.sessionId) {
       onOutcome({ outcome: store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(origin.sp) }).outcome });
@@ -706,9 +716,9 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
       alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" onContentSizeChange={(_width: number, height: number) => setContentHeight(Math.round(height))}>
       <CosmosPeekWords testID={PERSONAL_PEEK_TEST_ID} language={language} family={family} name={name} statement={inspectionSentence(language, render)}
         reading={reading} lineage={lineage} choice={choice} go={go === null ? null : { label: copy.goToPlace, onPress: go }} minHeight={minHeight} bottomInset={0}
-        extra={thread === null ? null : (
-          <TopicNameActs key={thread.id} current={thread.name.source === 'USER_ALIAS' ? thread.name.text : null} language={language}
-            onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(thread.id, alias)}
+        extra={actsThread === null ? null : (
+          <TopicNameActs key={actsThread.id} current={actsThread.name.source === 'USER_ALIAS' ? actsThread.name.text : null} language={language}
+            onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(actsThread.id, alias)}
             onOpenSource={openSource} />
         )} />
     </ScrollView>
@@ -771,6 +781,11 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
   const name = thread === null ? null
     : thread.name.text === null ? { text: copy.topicUnnamed, hint: null, quiet: true }
       : { text: thread.name.text, hint: topicNameHint(thread.name.source, copy) };
+  // MAP-RECOVERY-01 FIX-3: the same scroll window as the conversation's PEEK, ending ABOVE the bottom inset (during a call,
+  // the call box), so the name's acts are reached by scrolling, never left under the call box (HONOR, 2026-12-02).
+  const room = SHEET_PEEK_MAX - SHEET_HANDLE_HEIGHT;
+  const [contentHeight, setContentHeight] = useState(0);
+  const overflows = contentHeight > room + 0.5;
   const openSource = thread === null ? null : () => {
     if (thread.origin.sessionId === currentSessionId) { onCommitHere(thread.origin.sp); return; }
     if (onOpenSource !== undefined) void onOpenSource(thread.origin.sessionId, thread.origin.sp);
@@ -783,15 +798,21 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
           home={home} rail={<View pointerEvents="box-none">{chips}<Text testID={PERSONAL_WORLD_MODE_NOTE_TEST_ID} style={peekStyles.chipText}>{note}</Text></View>} />
       </CosmosSheetStage>
       <CosmosDetailSheet phase={sheet.phase} onSettle={sheet.settle} glass={glass} language={language} allowExpanded={false}
-        bodyDrags subject={content?.group ?? null} accent>
+        bodyDrags={!overflows} subject={content?.group ?? null} accent>
         {thread === null ? null : (
-          <CosmosPeekWords testID={PERSONAL_CURRENT_PEEK_TEST_ID} language={language} family={copy.family.THREAD} name={name}
-            statement={copy.currentWorldNote} lineage={null} go={null} minHeight={0} bottomInset={glass.insetBottom}
-            extra={(
-              <TopicNameActs key={thread.id} current={thread.name.source === 'USER_ALIAS' ? thread.name.text : null} language={language}
-                onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(thread.id, alias)}
-                onOpenSource={openSource} />
-            )} />
+          <>
+          <ScrollView style={{ maxHeight: room }} scrollEnabled={overflows} nestedScrollEnabled showsVerticalScrollIndicator={overflows} indicatorStyle="white"
+            alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" onContentSizeChange={(_width: number, height: number) => setContentHeight(Math.round(height))}>
+            <CosmosPeekWords testID={PERSONAL_CURRENT_PEEK_TEST_ID} language={language} family={copy.family.THREAD} name={name}
+              statement={copy.currentWorldNote} lineage={null} go={null} minHeight={0} bottomInset={0}
+              extra={(
+                <TopicNameActs key={thread.id} current={thread.name.source === 'USER_ALIAS' ? thread.name.text : null} language={language}
+                  onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(thread.id, alias)}
+                  onOpenSource={openSource} />
+              )} />
+          </ScrollView>
+          <View testID={PERSONAL_CURRENT_PEEK_INSET_TEST_ID} pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ height: glass.insetBottom }} />
+          </>
         )}
       </CosmosDetailSheet>
     </>
@@ -813,6 +834,10 @@ function TopicNameActs({ current, language, onAlias, onOpenSource }: {
   // HONOR acceptance (DEFECT-4, R2): the field unmounts while focused, and Android then keeps an empty keyboard over the
   // PEEK; closing the editor (a kept Save or Cancel) also closes the keyboard.
   const close = () => { Keyboard.dismiss(); setEditing(false); };
+  // MAP-RECOVERY-01 FIX-3: an editor that leaves while open (its subject changed, the sheet closed) closes the keyboard too.
+  const editingNow = useRef(editing);
+  editingNow.current = editing;
+  useEffect(() => () => { if (editingNow.current) Keyboard.dismiss(); }, []);
   const save = async () => {
     if (onAlias === null || busy || draft.trim() === '') return;
     setBusy(true);
