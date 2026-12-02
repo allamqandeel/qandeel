@@ -509,3 +509,40 @@ describe('independent attention (fixtures 1-4, 10, 16, 19, 28, 29)', () => {
     expect(Object.keys(extra).sort()).toEqual(['attention', 'claimAttributions', 'functions', 'references', 'sequencePosition', 'targetCuId']);
   });
 });
+
+describe('INTEL-RECOVERY-01 final decisions (D1): relation discoveries and corrections between known topics', () => {
+  const text = 'المدير ده أصلاً جزء من موضوع أحمد.';
+  const relation = (focusCandidateId: string, relatedFocusCandidateId: string, kind: string) => ({ focusCandidateId, relatedFocusCandidateId, relation: kind });
+
+  it('absent or empty is the ordinary answer: nothing is added and nothing is repaired', () => {
+    expect(normalised(text, BASE, AHMED_FOCUSED).resolution.topicRelations).toBeUndefined();
+    expect(normalised(text, proposal({ topicRelations: [] }), AHMED_FOCUSED).repairs).toEqual([]);
+    expect(normalised(text, proposal({ topicRelations: [] }), AHMED_FOCUSED).resolution.topicRelations).toBeUndefined();
+  });
+
+  it('a discovery, a correction or a withdrawal between two supplied focus candidates is kept as the model said it', () => {
+    for (const kind of ['PART_OF', 'CONTAINS', 'RELATED', 'NOT_RELATED']) {
+      const result = normalised(text, proposal({ topicRelations: [relation(F_MANAGER, F_AHMED, kind)] as never }), AHMED_FOCUSED);
+      expect(result.resolution.topicRelations).toEqual([relation(F_MANAGER, F_AHMED, kind)]);
+      expect(result.repairs).toEqual([]);
+    }
+  });
+
+  it('only identity and vocabulary are mechanical: an unknown topic, a self-pair, an unknown kind or a second statement about a pair is dropped', () => {
+    const result = normalised(text, proposal({
+      topicRelations: [
+        relation(F_MANAGER, F_AHMED, 'PART_OF'),
+        relation(F_AHMED, F_MANAGER, 'RELATED'), // the same pair from the other side: the first statement stands
+        relation(F_MANAGER, 'f-invented', 'RELATED'),
+        relation(F_MANAGER, F_MANAGER, 'RELATED'),
+        relation(F_AHMED, F_MANAGER, 'SIMILAR'),
+        'not a relation',
+      ] as never,
+    }), AHMED_FOCUSED);
+    expect(result.resolution.topicRelations).toEqual([relation(F_MANAGER, F_AHMED, 'PART_OF')]);
+    expect(result.repairs).toEqual(Array(5).fill('TOPIC_RELATION_DROPPED'));
+    // Not an array at all: dropped, and the rest of the interpretation stands.
+    const malformed = normalised(text, proposal({ topicRelations: 'PART_OF' as never }), AHMED_FOCUSED);
+    expect([malformed.resolution.topicRelations, malformed.repairs]).toEqual([undefined, ['TOPIC_RELATION_DROPPED']]);
+  });
+});

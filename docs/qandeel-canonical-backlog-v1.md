@@ -4483,6 +4483,28 @@ It stays CRITICAL and a mandatory production release blocker.
   returns the same optional relations, stored append-only with their position.
 - It stays inside this item until the Product Owner decides. Status, owner and classification are unchanged.
 
+*Final decisions (`INTEL-RECOVERY-01`, the Product Owner's "Final PO Decisions & Completion Authorization", 2026-12-02;
+effective from the merge of its pull request; a progress note, not a disposition):* the gap reported in the final
+correction round is closed in implementation, synthetically ([record](e2e/QANDEEL_INTEL_RECOVERY_01_RECORD_v1.md) §12;
+[amendment](canonical-authority/connected-worlds-v2/architecture/QANDEEL_INTEL_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0.md)
+R-12, R-13).
+- **Relations evolve (D1).** The per-unit focus judgement may discover, correct or withdraw a relation between topics
+  that already exist, or say nothing. There is no extra provider call, no relation engine and no forced hierarchy. The
+  relation is recorded append-only at the position that made it clear, and the historical view keeps no hindsight.
+- **Stranded written knowledge (D2).** A written exchange left unanalysed before a later analysed one is kept now, whole
+  and unresolved, at the current position, with no provider call and no rewrite of history. Later conversation may
+  understand it.
+- **Copy (D3).** `topicNameByQandeel` is approved and its copy gate is closed.
+- **iOS gates (D4).** The exceptions EX-1 (ITG-02), EX-2 (World gate, iPhone 17 en) and EX-3 (World gate, small device)
+  are accepted for head `a9b3a6a9` as scoped exceptions, not passes. The unreached cases stay NOT TESTED, and ITG-07
+  stays `VOICE-RECOVERY`'s.
+  On the reviewed head `0151c72e`, ITG-02 and ITG-07 pass. ITG-08 failed for an environmental reason: the gate
+  server's own segment pause fired late, which split the scenario's turn (record §12.7). That is not a pass, and
+  whether to accept it as an exception is the Product Owner's decision.
+
+Status (`VALIDATION — OPEN`), owner and classification (CRITICAL, a mandatory production release blocker) are
+unchanged. The real-provider validation of naming, relations and recovery is `QANDEEL-REAL-EXPERIENCE-02`'s.
+
 ### `QAN-BL-VOICE-10` — Live-Call Spoken Reply Capacity: Vertex TTS Answers 429 Under Load and a Failed Reply Is Silent (F-01 Not Installed) (H-TTS) — Mandatory Release-Readiness Blocker
 
 - **Title / Finding:** in the HONOR session, 12 of 34 call synthesis requests failed. Three are confirmed HTTP 429; seven

@@ -103,12 +103,15 @@ describe('request shaping', () => {
     expect(systemOf(create)).toContain(DEEPSEEK_JSON_OUTPUT_INSTRUCTION);
 
     const schema = schemaOf(create);
-    // Closed at EVERY object level, and every property required (strict mode).
+    // Closed at EVERY object level, and every property required - except the one optional answer (INTEL-RECOVERY-01 D1):
+    // how known topics relate is said only when the unit makes it clear, so nothing makes the model produce one.
     for (const node of objectNodes(schema)) {
       expect(node.additionalProperties).toBe(false);
-      expect((node.required as string[]).slice().sort()).toEqual(Object.keys(node.properties as object).sort());
+      const optional = node === schema ? ['topicRelations'] : [];
+      expect((node.required as string[]).slice().sort()).toEqual(Object.keys(node.properties as object).filter((key) => !optional.includes(key)).sort());
     }
-    expect(Object.keys(schema.properties)).toEqual(['functions', 'sequencePosition', 'targetCuId', 'references', 'claimAttributions', 'attention']);
+    expect(Object.keys(schema.properties)).toEqual(['functions', 'sequencePosition', 'targetCuId', 'references', 'claimAttributions', 'attention', 'topicRelations']);
+    expect(schema.properties.topicRelations.items.properties.relation.enum).toEqual(['PART_OF', 'CONTAINS', 'RELATED', 'NOT_RELATED']);
     // Frozen vocabularies are enums, exactly.
     expect(schema.properties.functions.items.enum).toEqual([...CONVERSATIONAL_FUNCTIONS]);
     expect(schema.properties.sequencePosition.enum).toEqual([...SEQUENCE_POSITIONS]);
@@ -269,9 +272,29 @@ describe('INTEL-RECOVERY-01 completion round (C3): an earlier unresolved unit ca
     const { create, client } = clientReturning(GOOD_OUTPUT);
     await new DeepSeekFocusResolutionProvider(CONFIG, client).propose(REQUEST);
     const system = (create.mock.calls[0][0] as { messages: Array<{ content: string }> }).messages[0].content;
-    expect(FOCUS_RESOLUTION_PROMPT_VERSION).toBe('focus-resolution-anchored-v3');
+    expect(FOCUS_RESOLUTION_PROMPT_VERSION.startsWith('focus-resolution-anchored-v')).toBe(true);
     expect(system).toMatch(/kept without being understood at the time/u);
     expect(system).toMatch(/always anchored on the words of currentCu/u);
     expect(system).toMatch(/Never rewrite or re-interpret the earlier unit itself/u);
+  });
+});
+
+describe('INTEL-RECOVERY-01 final decisions (D1): relations between known topics, from the same judgement', () => {
+  it('the prompt (v4) allows discovering, correcting or withdrawing a relation, and never forces one', async () => {
+    const { create, client } = clientReturning(GOOD_OUTPUT);
+    await new DeepSeekFocusResolutionProvider(CONFIG, client).propose(REQUEST);
+    const system = (create.mock.calls[0][0] as { messages: Array<{ content: string }> }).messages[0].content;
+    expect(FOCUS_RESOLUTION_PROMPT_VERSION).toBe('focus-resolution-anchored-v4');
+    expect(system).toMatch(/You may discover a new relation, correct one or withdraw one/u);
+    expect(system).toMatch(/Never force a relation, and when unsure omit it/u);
+  });
+
+  it('the understood relations travel in the data envelope after the focus candidates, only when there are any', () => {
+    const relations = [{ focusCandidateId: 'f1', relatedFocusCandidateId: 'f2', relation: 'PART_OF' as const }];
+    const withRelations = focusResolutionData({ ...REQUEST, topicRelations: relations });
+    expect(withRelations.indexOf('"topicRelations"')).toBeGreaterThan(withRelations.indexOf('"currentFocusCandidateId"'));
+    expect(withRelations.indexOf('"topicRelations"')).toBeLessThan(withRelations.indexOf('"currentCu"'));
+    expect(focusResolutionData(REQUEST)).not.toContain('topicRelations');
+    expect(focusResolutionData({ ...REQUEST, topicRelations: [] })).not.toContain('topicRelations');
   });
 });

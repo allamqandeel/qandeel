@@ -20,6 +20,7 @@
 import {
   FOCUS_EVALUATOR_VERSION,
   FOCUS_POLICY_VERSION,
+  FOCUS_TOPIC_RELATIONS,
   FocusEvaluationRejectedError,
   MAX_FOCUS_SOURCE_CHARS,
   type ConversationalFocusEvaluationInput,
@@ -28,6 +29,7 @@ import {
   type FocusEvaluationDiagnostics,
   type FocusEvaluationProvenance,
   type FocusRepairCode,
+  type FocusTopicRelation,
   type PreparedConversationalFocusResult,
   type PriorContext,
   type PriorCuContext,
@@ -118,6 +120,9 @@ export class ConversationalFocusEvaluatorService {
           referenceHandles: input.priorContext.referenceHandles,
           focusCandidates: input.priorContext.focusCandidates,
           currentFocusCandidateId: input.priorContext.currentFocusCandidateId,
+          ...(input.priorContext.topicRelations !== undefined && input.priorContext.topicRelations.length > 0
+            ? { topicRelations: input.priorContext.topicRelations }
+            : {}),
           ...(attempt > 1 ? { reask: true as const } : {}),
         });
       } catch (error) {
@@ -157,7 +162,10 @@ export class ConversationalFocusEvaluatorService {
 
   private prepared(
     input: ConversationalFocusEvaluationInput,
-    resolution: Pick<PreparedConversationalFocusResult, 'functions' | 'sequencePosition' | 'targetCuId' | 'references' | 'claimAttributions' | 'attention'>,
+    resolution: Pick<
+      PreparedConversationalFocusResult,
+      'functions' | 'sequencePosition' | 'targetCuId' | 'references' | 'claimAttributions' | 'attention' | 'topicRelations'
+    >,
     diagnostics: FocusEvaluationDiagnostics,
   ): PreparedConversationalFocusResult {
     return {
@@ -263,11 +271,14 @@ export class ConversationalFocusEvaluatorService {
         sequencePosition: result.sequencePosition,
         targetCuId: result.targetCuId,
       };
+      // D1: what this unit made clear about how known topics relate is known to every LATER unit.
+      const topicRelations = foldTopicRelations(context.topicRelations ?? [], result.topicRelations ?? []);
       context = {
         priorCus: [...context.priorCus, priorCu],
         referenceHandles: [...context.referenceHandles, ...newHandles],
         focusCandidates,
         currentFocusCandidateId,
+        ...(topicRelations.length > 0 ? { topicRelations } : {}),
       };
     }
 
@@ -390,6 +401,43 @@ function assertEvaluationInput(input: ConversationalFocusEvaluationInput): void 
     focusIds.add(focus.focusCandidateId);
   }
   if (priorContext.currentFocusCandidateId !== null && !focusIds.has(priorContext.currentFocusCandidateId)) throw invalid();
+  // D1: a known relation is between two different supplied focus candidates, in the frozen vocabulary, never a withdrawal.
+  if (priorContext.topicRelations !== undefined) {
+    if (!Array.isArray(priorContext.topicRelations)) throw invalid();
+    for (const known of priorContext.topicRelations) {
+      if (
+        !known ||
+        !focusIds.has(known.focusCandidateId) ||
+        !focusIds.has(known.relatedFocusCandidateId) ||
+        known.focusCandidateId === known.relatedFocusCandidateId ||
+        !(FOCUS_TOPIC_RELATIONS as readonly string[]).includes(known.relation) ||
+        known.relation === 'NOT_RELATED'
+      ) {
+        throw invalid();
+      }
+    }
+  }
+}
+
+/**
+ * INTEL-RECOVERY-01 D1 - the running understanding of how known topics relate, after one unit's statements. A statement
+ * replaces whatever was understood about its pair (from either side); NOT_RELATED leaves the pair with no relation.
+ * Pure: the durable history is the append-only relation ledger, written after commit.
+ */
+export function foldTopicRelations(
+  known: readonly FocusTopicRelation[],
+  statements: readonly FocusTopicRelation[],
+): readonly FocusTopicRelation[] {
+  if (statements.length === 0) return known;
+  const samePair = (left: FocusTopicRelation, right: FocusTopicRelation) =>
+    (left.focusCandidateId === right.focusCandidateId && left.relatedFocusCandidateId === right.relatedFocusCandidateId) ||
+    (left.focusCandidateId === right.relatedFocusCandidateId && left.relatedFocusCandidateId === right.focusCandidateId);
+  let next = [...known];
+  for (const statement of statements) {
+    next = next.filter((entry) => !samePair(entry, statement));
+    if (statement.relation !== 'NOT_RELATED') next.push(statement);
+  }
+  return next;
 }
 
 function assertCanonicalSequence(sequence: readonly CurrentCuInput[]): void {

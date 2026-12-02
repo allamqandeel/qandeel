@@ -117,12 +117,13 @@ export const PERSONAL_TOPIC_NAME_COPY_GATE = Object.freeze({
   proposed: [] as readonly string[],
 });
 
-/** INTEL-RECOVERY-01 (C1) Product Copy Gate — the one new row above, in both languages: OPEN, PROPOSED, pending the
- * Product Owner's wording decision (shown only under a name QANDEEL gave a topic). */
+/** INTEL-RECOVERY-01 (C1) Product Copy Gate — the one new row above, in both languages: CLOSED, APPROVED by the Product
+ * Owner's final decisions (D3, 2026-12-02). Shown only while the current name is QANDEEL's; the person's own name replaces it,
+ * and the precedence stays the person's name, then QANDEEL's, then the person's original words. */
 export const INTEL_TOPIC_NAME_COPY_GATE = Object.freeze({
-  status: 'INTEL-RECOVERY-01 PRODUCT COPY GATE (C1) — OPEN — 1 row PROPOSED, pending the Product Owner',
-  approved: [] as readonly string[],
-  proposed: ['topicNameByQandeel'] as readonly string[],
+  status: 'INTEL-RECOVERY-01 PRODUCT COPY GATE (C1) — CLOSED — 1 row APPROVED by the Product Owner, 2026-12-02 (D3)',
+  approved: ['topicNameByQandeel'] as readonly string[],
+  proposed: [] as readonly string[],
 });
 
 /** COSMOS E-2 Slice C Product Copy Gate — the five rows above, in both languages: CLOSED,
@@ -240,7 +241,7 @@ const EN: AnalysisCopy = Object.freeze<AnalysisCopy>({
   // APPROVED 2026-11-21 — COSMOS E-2 Product Copy Gate (Slice A), PO decision; saveName / cancelName REUSE approved wording
   topicNameFromWords: 'From your words',
   topicNameYours: 'Your name for it',
-  topicNameByQandeel: 'Named by QANDEEL',
+  topicNameByQandeel: 'Suggested by QANDEEL',
   topicUnnamed: 'Unnamed topic',
   nameTopic: 'Name this topic',
   topicNameField: 'Topic name',

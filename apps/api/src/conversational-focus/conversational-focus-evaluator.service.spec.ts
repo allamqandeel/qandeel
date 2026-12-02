@@ -1,5 +1,6 @@
 import {
   ConversationalFocusEvaluatorService,
+  foldTopicRelations,
   orderFinalizedExchange,
   PREPARED_ID_PREFIX,
 } from './conversational-focus-evaluator.service';
@@ -560,5 +561,50 @@ describe('sequential evaluation with a PREPARED transient context (§16/§17)', 
     // orderFinalizedExchange refuses a role mismatch.
     expect(() => orderFinalizedExchange([A1], [U1])).toThrow(FocusEvaluationRejectedError);
     expect(orderFinalizedExchange([U2, U1], [A1]).map((c) => c.cuId)).toEqual(['cu-u1', 'cu-u2', 'cu-a1']);
+  });
+});
+
+describe('INTEL-RECOVERY-01 final decisions (D1): the running understanding of how known topics relate', () => {
+  const rel = (focusCandidateId: string, relatedFocusCandidateId: string, relation: 'PART_OF' | 'CONTAINS' | 'RELATED' | 'NOT_RELATED') =>
+    ({ focusCandidateId, relatedFocusCandidateId, relation });
+
+  it('a statement replaces what was understood about its pair, from either side; NOT_RELATED leaves the pair with none', () => {
+    expect(foldTopicRelations([], [])).toEqual([]);
+    expect(foldTopicRelations([], [rel('a', 'b', 'RELATED')])).toEqual([rel('a', 'b', 'RELATED')]);
+    expect(foldTopicRelations([rel('a', 'b', 'RELATED'), rel('a', 'c', 'RELATED')], [rel('b', 'a', 'CONTAINS')]))
+      .toEqual([rel('a', 'c', 'RELATED'), rel('b', 'a', 'CONTAINS')]);
+    expect(foldTopicRelations([rel('a', 'b', 'PART_OF')], [rel('a', 'b', 'NOT_RELATED')])).toEqual([]);
+  });
+
+  it('the known relations reach the judgement; what a unit states is known to every later unit and never to an earlier one', async () => {
+    const known = { ...AHMED_FOCUSED, topicRelations: [rel(F_AHMED, F_MANAGER, 'RELATED')] };
+    const provider = FakeFocusResolutionProvider.scripted([
+      proposal({ topicRelations: [rel(F_AHMED, F_MANAGER, 'PART_OF')] }),
+      BASE,
+    ]);
+    const evaluation = await service(provider).evaluateSequence('session-1', [
+      cu('cu-1', 'أحمد ده أصلاً من فريق المدير.', 'turn-3', 1),
+      cu('cu-2', 'تمام.', 'turn-3', 2),
+    ], known);
+    expect(provider.requests.map((request) => request.topicRelations)).toEqual([
+      [rel(F_AHMED, F_MANAGER, 'RELATED')],
+      [rel(F_AHMED, F_MANAGER, 'PART_OF')],
+    ]);
+    expect(evaluation.results.map((result) => result.topicRelations ?? null)).toEqual([[rel(F_AHMED, F_MANAGER, 'PART_OF')], null]);
+  });
+
+  it('the input boundary refuses a known relation that names no supplied focus, a self-pair or a withdrawal', async () => {
+    for (const topicRelations of [[rel(F_AHMED, 'f-unknown', 'RELATED')], [rel(F_AHMED, F_AHMED, 'RELATED')], [rel(F_AHMED, F_MANAGER, 'NOT_RELATED')]]) {
+      const provider = FakeFocusResolutionProvider.returning(BASE);
+      expect(await rejection(service(provider).evaluateOne(input(cu('cu-1', 'تمام.'), { ...AHMED_FOCUSED, topicRelations })))).toBe('INVALID_EVALUATION_INPUT');
+      expect(provider.requests).toHaveLength(0);
+    }
+  });
+
+  it('PROVIDER_FREE: no provider, and nothing is said about how topics relate', async () => {
+    const provider = FakeFocusResolutionProvider.returning(BASE);
+    const result = await service(provider).evaluateOne(input(cu('cu-1', 'تمام.'), { ...AHMED_FOCUSED, topicRelations: [rel(F_AHMED, F_MANAGER, 'RELATED')] }), 'PROVIDER_FREE');
+    expect(provider.requests).toHaveLength(0);
+    expect(result.topicRelations).toBeUndefined();
   });
 });

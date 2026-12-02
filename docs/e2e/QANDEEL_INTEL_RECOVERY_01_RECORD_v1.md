@@ -1,6 +1,6 @@
 # QANDEEL INTEL-RECOVERY-01 — Intelligence Recovery: Implementation Record v1
 
-**Task (2026-12-02):** `INTEL-RECOVERY-01` — **DELIVERED, WITH THE PRODUCT OWNER'S APPROVED COMPLETION ROUND (C1 – C5, §10) AND ITS FINAL CORRECTION & CI DISPOSITION (§11) — CANDIDATE FOR REVIEW — NOT MERGED — NOT CLOSED.** The second
+**Task (2026-12-02):** `INTEL-RECOVERY-01` — **DELIVERED, WITH THE PRODUCT OWNER'S APPROVED COMPLETION ROUND (C1 – C5, §10) AND ITS FINAL CORRECTION & CI DISPOSITION (§11), AND THE PRODUCT OWNER'S FINAL DECISIONS & COMPLETION (D1 – D4, §12) — CANDIDATE FOR REVIEW — NOT MERGED — NOT CLOSED.** The second
 task of the Product Owner's `RECOVERY-01` roadmap. One pull request, presented for ChatGPT's review and the Product
 Owner's explicit merge decision; no automatic merge is authorized. Nothing here deploys, hosts or opens a gate, and
 nothing here declares production readiness: every proof is synthetic or against a disposable PostgreSQL 17.
@@ -526,7 +526,7 @@ commit. No new engine is involved.
   coordinator's `expectedCurrentSp` token (`conversation-focus-establishment.service.spec.ts:375`).
 - The earlier unit's commit is never rewritten ("Never rewrite or re-interpret the earlier unit itself"), so Replay
   shows the understanding only from the moment it happened.
-- **Residual for older written exchanges** (R-10.5, §10.8):
+- **Residual for older written exchanges** (R-10.5, §10.8; **superseded by D2, §12.2**):
   - The catch-up (`server_read_unanalysed_written_exchanges_v1`) offers only exchanges AFTER the session's latest
     analysed user turn.
   - An exchange left unanalysed BEFORE a later analysed turn is not analysed, because the semantic clock cannot run
@@ -535,7 +535,7 @@ commit. No new engine is involved.
   - An exchange at the end of a session that receives no further message waits for that message.
   - Whether the model actually uses this path well is `QANDEEL-REAL-EXPERIENCE-02`'s question.
 
-**B. Can relations evolve as the conversation develops?** Only partly. **Finding reported; nothing implemented.**
+**B. Can relations evolve as the conversation develops?** Only partly. **Finding reported; nothing implemented** (implemented by D1, §12.1).
 - Relations are written only by the judgement that ESTABLISHES a topic: `ESTABLISH_THREAD` with `relatedTopics`, then
   `recordUnderstandings` and `server_record_thread_semantic_knowledge_v1`. Each pair keeps its first record
   (`ON CONFLICT … DO NOTHING`).
@@ -567,7 +567,7 @@ commit. No new engine is involved.
 - Specs: `call-attention.tracker.spec.ts:396–409`. Neither the latest speech nor newly spoken material is ever
   omitted.
 
-### 11.4 Copy (not applied)
+### 11.4 Copy (not applied; applied in §12.5)
 
 The Product Owner's recommended copy for `topicNameByQandeel` is AR «اسم اقترحه قنديل» and EN "Suggested by QANDEEL".
 It is recorded here and **NOT applied**: the copy change waits for the Product Owner's explicit approval, and it will
@@ -603,3 +603,258 @@ Unchanged from §10.8, plus:
 - the new head's CI results.
 
 The ITG-07 obligation stays `VOICE-RECOVERY`'s. iOS interaction evidence beyond the proposed exceptions is not claimed.
+
+## 12. The Product Owner's Final Decisions & Completion (D1 – D4, 2026-12-02; reviewed head `0151c72e`)
+
+The final bounded completion round. Accepted as delivered:
+- the architecture and the restriction removal;
+- naming;
+- provider-neutral recovery and the 3-paid-attempt bound;
+- intent / history separation and chronological ordering;
+- the Live Attention optimization;
+- the A2 adapter fix;
+- the temporary 2,000 / day budget until Stage 9.
+
+D1 and D2 are implemented, D3 is applied, and D4's exceptions are recorded. The rules are amendment R-12, R-13 and the
+copy decision.
+
+**Evidence types.** Everything below is implementation plus synthetic evidence: unit and service specs, static contracts,
+and a disposable PostgreSQL 17. None of it is real-provider validation, which stays `QANDEEL-REAL-EXPERIENCE-02`'s
+(`QAN-BL-INTEL-07`).
+
+### 12.1 D1 — relations evolve after a topic exists (R-12)
+
+**Where it lives.** It reuses the one judgement that already runs for every committed unit, the focus judgement. That is
+the judgement that continues, attends, corrects or redirects a known topic. It adds no provider call and no relation
+engine.
+- **Prompt v4** (`focus-resolution-anchored-v4`) adds one instruction. When the current unit's own words make it clear,
+  the model may say how two supplied focus candidates relate:
+  - `PART_OF`, `CONTAINS` or `RELATED` (a discovery);
+  - a different value (a correction);
+  - `NOT_RELATED`, which withdraws an understood relation.
+- Saying nothing is the normal answer. The schema property is **optional**: it is the only property not required. The
+  instruction says "never force a relation, and when unsure omit it".
+- **What the judgement sees.** The data envelope carries `topicRelations`, the relations currently understood among the
+  session's focus candidates. It is placed after the candidates and before the current unit, so the cached prefix is
+  kept.
+  - The establishment service reads them from the ledger (`server_read_thread_relations_v1`) for the Threads the
+    session's candidates are bound to.
+  - The read happens only when two or more are bound, and never in provider-free mode.
+  - A read that fails is noted as `TOPIC_RELATIONS_NOT_READ` and never fails the analysis.
+- **The normaliser** (`focus-resolution-validator.ts`, step 6) applies only identity and vocabulary:
+  - two different supplied candidates;
+  - one of the four values;
+  - one statement per pair, from either side;
+  - a structural bound of 16.
+  Anything else is dropped as `TOPIC_RELATION_DROPPED`, and the rest of the interpretation stands.
+- **The evaluator** folds what each unit states into the context of every LATER unit of the batch, and of none before
+  it (`foldTopicRelations`).
+- **Resolution and recording.**
+  - The establishment loop resolves the statement's candidates to Threads after the unit's own Thread-layer step, so
+    its bindings exist.
+  - A subject that never became a Thread records nothing (`TOPIC_RELATION_UNBOUND`).
+  - After the canonical commit, each relation is written through `server_record_thread_semantic_knowledge_v1` at that
+    unit's committed position (`session_position`, or the half's first SP plus the unit index).
+  - The prompt identity of the judgement is written with it.
+- **The ledger** (`0210`, amended in place; unmerged and unpinned) is now an append-only event ledger:
+  - Each record holds the pair, the relation, `understood_session_id`, `understood_sp` and `prompt_version`, stored in
+    one orientation (lower id first; `PART_OF` and `CONTAINS` invert).
+  - A record is written only when it changes the pair's latest understanding. An equivalent judgement, and
+    `NOT_RELATED` for a pair never related, write nothing.
+  - Writes are serialised per pair by a transaction advisory lock.
+  - The writer refuses:
+    - another person's session;
+    - a position the session has not committed;
+    - a relation to a same-session topic established after that position.
+- **The reader** answers the latest understanding per pair, either now or AT a position:
+  - a record is known at a position if it comes from the same session at or before it, or from another session before
+    that position's unit was created;
+  - `NOT_RELATED` is never returned.
+- **Establishment relations.** Relations proposed when a topic is established (R-9) now go through the same positioned
+  ledger. A topic name keeps its first record.
+
+**Evidence (the Product Owner's seven points).** Specs are in `conversation-semantic-establishment.service.spec.ts`,
+section "final decisions"; SQL is in `verify-migration-0210` T4 and T8.
+
+| # | Point | Evidence |
+|---|---|---|
+| 1 | Two independently established topics become related later | Service: Ahmed and the manager are established by U1 and U2; A1 states `PART_OF`, which is recorded at SP 3 with the focus prompt identity. SQL T8: RELATED is recorded at u4 between two topics established earlier. |
+| 2 | A recorded relation is corrected | Service: the judgement sees `RELATED` and states `PART_OF`, which is recorded, and later units see `PART_OF`. SQL T8: `PART_OF` at u5; `CONTAINS` stated from the broader side is equivalent and writes nothing. |
+| 3 | A relation is withdrawn when the person corrects it | Service: `NOT_RELATED` is recorded, and later units see no relation. SQL T8: `NOT_RELATED` at u6, and the current reader returns none. |
+| 4 | Unrelated topics stay independent | Service: no statement, nothing recorded, nothing sent. SQL T8: `NOT_RELATED` for a never-related pair writes nothing. |
+| 5 | Repeated equivalent judgements create no duplicates | SQL T8: the same relation restated, or stated from the other side, returns `ALREADY_RECORDED`; the history holds exactly 3 records. |
+| 6 | Historical projections are unchanged | SQL T8: the relation state at each past position is exactly as known then (u3 none, u4 `RELATED`, u5 `PART_OF`, u6 none), including another session's as-of view. Every topic's name at every position and the current world's names are byte-identical before and after the relation records. |
+| 7 | No additional provider call | Service: provider counts are identical with and without the relation answer, and the canonical focus record is byte-identical. No new transport (`ai-cost-01` census unchanged except the adapter's re-anchored blob). |
+
+### 12.2 D2 — knowledge from earlier written messages, acquired now (R-13)
+
+- **SQL.** `server_read_unanalysed_written_exchanges_v1` no longer drops an unanalysed exchange that precedes the latest
+  analysed one. It returns it with `stranded = true`.
+- **Repository.** The flag travels on the pair, never on a turn.
+- **The API's catch-up.** A stranded exchange is kept through `establishExchange(…, { mode: 'PROVIDER_FREE' })`, which
+  means:
+  - its turns are committed whole, in the person's words;
+  - every unit is `FUNCTION_UNRESOLVED` / `UNRESOLVED_ATTENTION`;
+  - it takes the **current** semantic position;
+  - no provider call is made, and the `PROVIDER_FREE_COMPLETION` code is recorded.
+  An exchange that is not stranded keeps the C3 path unchanged.
+- **Nothing is rewritten.** Nothing already committed is touched. The original turns, their text and their order stay
+  where they were; the semantic clock is never run backwards; and no paid retry loop, re-analysis of the session or new
+  engine is introduced.
+- **How the knowledge is acquired.**
+  - Later judgements see the kept units in their prior context, as units kept but not understood.
+  - Under prompt v3/v4 they may understand them from their own words, at their own position: a new reference, a
+    started or attended subject, and `targetCuId` naming the earlier unit as durable evidence.
+  - Under v4 they may also relate the resulting topics.
+  - The model decides relevance. An exchange nothing returns to stays unresolved.
+- **Focused scenario** (synthetic; service spec "D2: a stranded earlier exchange…"):
+  - The person's next message finds one stranded exchange.
+  - It is committed first, whole and unresolved, with provider counts identical to the new message's alone.
+  - The new message is then analysed as before.
+  - SQL T6: a stranded exchange is offered and flagged, and once kept it is never offered again. The earlier
+    understanding-from-a-later-unit path is §11.3 A (prompt v3, unchanged).
+- **Integrity conflict.** None was found. The text commit path has no turn-order guard; only call halves do
+  (`CALL_HALF_OUT_OF_ORDER`). Keeping the exchange at the current position is therefore chronologically truthful: it is
+  when QANDEEL acquired it.
+
+### 12.3 No new restrictions
+
+The model is never required to name, relate, reconsider or acquire anything. Uncertainty stays uncertainty.
+
+The only mechanical checks added are identity and integrity:
+- a supplied candidate, the frozen vocabulary and the structural bound of 16;
+- a committed position, ownership, and no relation before both topics exist.
+
+There is no keyword, regular expression, threshold, hierarchy, count target, forced relation or provider-specific rule.
+The codes are content-free.
+
+### 12.4 Provider-call impact
+
+- **D1: zero additional calls.** The relation rides in the focus judgement's existing answer, and the envelope carries
+  only ids.
+  - Static prompt growth is one instruction plus one optional schema property, cached in the static system prefix.
+  - Per-request growth is the `topicRelations` ids, and only when relations exist.
+- **D2: zero calls** for a stranded exchange. It replaces nothing that previously called a provider, because the
+  exchange was not analysed at all before.
+- **Database cost.** There is one read RPC per analysed exchange, issued only when two or more of the session's topics
+  are bound to Threads. Each recorded relation is one write, and only a write that changes the pair is stored.
+
+### 12.5 D3 — copy (CLOSED)
+
+- `topicNameByQandeel`: AR «اسم اقترحه قنديل» (unchanged), EN "Suggested by QANDEEL" (was "Named by QANDEEL").
+- `INTEL_TOPIC_NAME_COPY_GATE` is CLOSED with 1 row APPROVED (D3), held byte-exact by `cosmos-e2-copy-gate.test.ts`.
+- The hint is shown only for `QANDEEL_NAME` (`LivingAnalysisMap.tsx` `topicNameHint`), so a name the person gives
+  replaces it.
+- Precedence (alias → QANDEEL → original wording) and Replay naming are unchanged (T5; mobile Replay and topic-name
+  suites).
+- The copy rides in the consolidated push and has no CI cycle of its own.
+
+### 12.6 Targeted local verification (this round)
+
+- API: `tsc --noEmit` over `src` including specs, and the API scripts type check, are both clean. Temporary local
+  tsconfigs were used for the junction-linked `@qandeel/runtime` and deleted before the commit.
+- API jest, `live-focus`, `conversational-focus`, `thread-establishment` and `thread-lifecycle`: **35 suites, 592 / 592
+  PASS** (268 / 268 after the last move).
+  - New D1 / D2 service cases: 8.
+  - New normaliser cases: 3.
+  - New evaluator cases: 4.
+  - New provider cases: 2.
+  - New repository cases: 1, plus the extended stranded case.
+- Mobile jest (copy gate, topic name, Replay history API, detail sheets, current world, projection wire): **8 suites,
+  109 / 109 PASS**.
+- `verify-migration-0210` on a fresh disposable PostgreSQL 17 (all 210 migrations applied): **19 / 19 PASS**, including
+  new T8 and re-anchored T4 / T6.
+- The 25 static contracts that read the changed files: **516 / 516 PASS**. That count excludes `forward-safety`, which
+  CI runs; locally it exceeds the harness's 600 s bound.
+- Re-anchored pins, each reviewed:
+  - the focus adapter blob (`ai-cost-01` census);
+  - the focus evaluator blob;
+  - the repository RPC census: eleven call sites, the eleventh being the relations read (effective-live-focus
+    cutover).
+- Test fixtures re-anchored:
+  - prompt v3 → v4 pins;
+  - the strict-schema rule, with `topicRelations` as the one optional property;
+  - the understanding-record shape (position and prompt);
+  - `UnanalysedWrittenExchange.stranded`.
+  No A2 smoke adapter implements the changed boundary methods.
+- `npm run test:task-closure-governance-contract` was run before the commit (the pull request states the result).
+- **A stale CI expectation re-anchored (§12.8).** The CALL-ATTR-01 T-2 proof's fake provider had answered the focus
+  layer with an empty object, which before R-1/R-2 was a refusal and so a counted retry. That is now asked once more and
+  recorded as UNCERTAIN. The proof's B1/B2 subject, attribution of a counted retry recovered by another worker, is kept
+  by a truthful outage instead: the fake reports DeepSeek's `insufficient_system_resource` after the accounted attempt
+  settled with its usage. The assertions are unchanged except one label. Run locally against a disposable PostgreSQL 17
+  through the pg shim: **18 / 18 PASS**, with the teardown checks T1 – T3 included.
+- No paid provider call. No private QRE content. No device.
+
+### 12.7 Exceptions (D4)
+
+The Product Owner accepted three exceptions for head `a9b3a6a9`. Each is a scoped exception, not a pass:
+- **EX-1:** ITG-02. The unreached cases stay NOT TESTED. ITG-07 stays `VOICE-RECOVERY`'s. The live-call startup
+  concern is preserved.
+- **EX-2:** the World gate, iPhone 17 en.
+- **EX-3:** the World gate, small device.
+
+**On later heads,** the policy is applied rather than the gates rerun:
+- relevance is checked;
+- evidence is reused;
+- a new failure's cause is found;
+- an environmental failure is recorded as one;
+- a genuine regression is fixed.
+
+**On `0151c72e`, the iOS Targeted Gate:**
+- ITG-01, ITG-02, ITG-03 and ITG-07 **PASS**. ITG-02 is the case EX-1 covered, so on this head it has evidence of its
+  own. ITG-07 passing here does not move its obligation, which stays `VOICE-RECOVERY`'s.
+- **ITG-08 FAIL: environmental, recorded as such; not a pass and not a regression.**
+- ITG-04, ITG-09, ITG-05 and ITG-06 are **NOT TESTED** (not reached).
+
+**Cause of ITG-08,** from the gate's own server evidence:
+- The gate's proof server pauses 650 ms between two scenario segments. The endpointer commits a turn after 800 ms of
+  silence on the capture clock.
+- After segment 7, the server's own pause timer fired 118 ms late. On `main`'s passing run it was 2 ms late. The capture
+  gap was 880 ms, so the endpointer committed the turn mid-scenario.
+- The scenario's later segments then became separate turns, each with a reply.
+- Under that foreground work, the provisional lane's evaluation of the negation was deferred for its permit (six
+  `DEFERRED_PERMIT`).
+- The committed analysis settled that turn first, so the evaluation was `STALE_AFTER_SETTLEMENT`. That is the
+  INTEL-LIVE-01 design: committed analysis supersedes provisional attention.
+
+**Why it is not this pull request:**
+- This pull request changes no voice, endpointer, proof-server or gate code.
+- The gate's attention evaluator is the corpus oracle, which reads only the new evidence. The stepped window (C4) and
+  the static schema (P10) do not reach it.
+- The call analysis worker was idle when the timer slipped.
+
+Whether ITG-08 is accepted as an exception on this head is the Product Owner's decision (proposed: EX-4, scoped like
+EX-1).
+
+### 12.8 CI on the reviewed head `0151c72e`
+
+- **API CI: FAILURE, cause found and fixed in this round.**
+  - Every step up to the last passed. That includes the A2 smoke, which confirms FIX-1 (§11.2).
+  - The last step's PostgREST loop passed every proof before CALL-ATTR-01 T-2, which failed B1/B2 on the stale
+    expectation described in §12.6.
+  - That was a genuine expectation drift caused by R-1/R-2, not an environmental failure. It is re-anchored and proven
+    locally, and it is in the consolidated push.
+  - The bound root contracts job was skipped behind it. Its affected contracts were run locally (§12.6).
+- **Mobile CI: SUCCESS.**
+- **iOS Targeted Gate: FAILURE.** ITG-08 is environmental (§12.7).
+- **iOS World gate:** still running when this round was pushed. Its result is read on the new head.
+
+The new head's results are stated in the pull request, and none is re-run merely to obtain a green dashboard.
+
+### 12.9 Remaining obligations
+
+Unchanged from §10.8 and §11.6, without the items this round closed:
+- the relation-evolution finding: implemented (D1);
+- the copy approval: closed (D3).
+
+Still open:
+- the new head's CI results;
+- the Product Owner's decision on the ITG-08 environmental failure (§12.7);
+- the real-provider validation of naming, evolving relations and stranded-knowledge recovery, which is
+  `QANDEEL-REAL-EXPERIENCE-02`'s (`QAN-BL-INTEL-07` stays VALIDATION — OPEN);
+- `QAN-BL-INTEL-05`, `QAN-BL-INTEL-08`, `INTEL-SEMANTIC-REVIEW-01`, `QAN-BL-AI-01`, `QAN-BL-VOICE-10` and ITG-07
+  (`VOICE-RECOVERY`), all unchanged;
+- every Replay, device and release obligation, unchanged.
+
+The pull request stays unmerged until the Product Owner explicitly authorises the merge.

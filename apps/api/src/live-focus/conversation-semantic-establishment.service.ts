@@ -72,7 +72,9 @@ import {
   FOCUS_EVALUATOR_VERSION,
   FOCUS_POLICY_VERSION,
   FocusEvaluationRejectedError,
+  type FocusTopicRelation,
   type PreparedConversationalFocusResult,
+  type PriorContext,
 } from '../conversational-focus/conversational-focus.types';
 import { canonicalizePreparedFocusSequence } from '../conversational-focus/durable-focus-canonicalizer';
 import type { CanonicalCuFocusSemanticPayload, CanonicalFocusBatchProvenance } from '../conversational-focus/durable-focus-payload.types';
@@ -95,7 +97,6 @@ import {
   type PreparedThreadEstablishmentResult,
 } from '../thread-establishment/thread-establishment.types';
 import { assertContinuityProvenanceAgreement, ThreadLayerWalk } from '../thread-lifecycle/conversation-thread-lifecycle-establishment.service';
-import type { PreparedThreadUnderstanding } from '../thread-establishment/thread-understanding';
 import { sessionThreadStates } from '../thread-lifecycle/conversation-thread-lifecycle-runtime-mapper';
 import {
   ConversationThreadLifecycleIntegrityError,
@@ -182,11 +183,22 @@ export interface SemanticEstablishmentOptions {
 class DiagnosticNotes {
   readonly codes: string[] = [];
   /**
-   * INTEL-RECOVERY-01 (C1 / C2): the understanding of each Thread the LAST evaluation established (its name and
-   * relations). Replaced, never appended, by every evaluation, so a stale-context re-evaluation leaves only its own.
+   * INTEL-RECOVERY-01 (C1 / C2 / D1): what the LAST evaluation understood about Threads - the name and relations of each
+   * Thread it established, and the relation discoveries or corrections its focus judgements made - each with the unit
+   * whose words made it clear. Replaced, never appended, by every evaluation, so a stale-context re-evaluation leaves only
+   * its own.
    */
-  understood: readonly PreparedThreadUnderstanding[] = [];
+  understood: readonly PositionedUnderstanding[] = [];
   add(code: string): void { this.codes.push(code); }
+}
+
+/** INTEL-RECOVERY-01 (D1): one understanding about a Thread and the committed unit whose words made it clear. */
+interface PositionedUnderstanding {
+  readonly cuId: string;
+  readonly threadId: string;
+  readonly topicName: string | null;
+  readonly relations: readonly { readonly relatedThreadId: string; readonly relation: string }[];
+  readonly promptVersion: string;
 }
 
 /**
@@ -302,11 +314,22 @@ export class ConversationSemanticEstablishmentService {
    * Now every later exchange of the session first analyses the earlier ones, oldest first, through the same written path
    * (the same three paid attempts, then provider-free). It is triggered only by the person's own next message: there is
    * no timer, no periodic retry, and an unreachable provider costs nothing.
+   *
+   * D2 (the Product Owner's final decisions): an exchange STRANDED behind a later analysed one can no longer be analysed
+   * in its own historical place - that would be understanding it earlier than QANDEEL did. It is kept now, whole and
+   * uncertain, at the current semantic position, with no provider call (its words, its turns and their order are
+   * untouched). Its knowledge is acquired when later conversation makes it relevant: the next judgement sees its units as
+   * kept but not understood and may understand them from its own words, at its own position (prompt v3 / v4), with the
+   * earlier units as evidence. Nothing forces that, and an exchange nothing returns to simply stays unresolved.
    */
   private async catchUpWrittenExchanges(userId: string, userTurn: ConversationTurn): Promise<void> {
     const read = this.repository.readUnanalysedWrittenExchanges?.bind(this.repository);
     if (!read) return;
     for (const earlier of await read({ userId, sessionId: userTurn.session_id, beforeUserTurnId: userTurn.id })) {
+      if (earlier.stranded) {
+        await this.establishExchange(userId, earlier.userTurn, earlier.assistantTurn, { analysisPath: 'TEXT', mode: 'PROVIDER_FREE' });
+        continue;
+      }
       await this.establishWritten(userId, earlier.userTurn, earlier.assistantTurn);
     }
   }
@@ -360,18 +383,21 @@ export class ConversationSemanticEstablishmentService {
   }
 
   /**
-   * INTEL-RECOVERY-01 (C1 / C2): records what the establishing judgement understood about each Thread this commit
-   * established - its name and its relations - AFTER the canonical commit, idempotently (the first record of a Thread
-   * wins). It never fails the analysis: an understanding that does not land leaves the person's own grounding wording
-   * as the topic's name and is noted as a content-free code.
+   * INTEL-RECOVERY-01 (C1 / C2 / D1): records what this commit's judgements understood about Threads AFTER the canonical
+   * commit, each at the committed semantic position of the unit whose words made it clear - never earlier, so Replay keeps
+   * no hindsight. A name's first record wins; a relation is appended only when it changes the pair's understanding (an
+   * equivalent judgement writes nothing). It never fails the analysis: an understanding that does not land leaves the
+   * person's own grounding wording as the topic's name and is noted as a content-free code.
    */
-  private async recordUnderstandings(userId: string, notes: DiagnosticNotes): Promise<void> {
+  private async recordUnderstandings(userId: string, sessionId: string, notes: DiagnosticNotes, positions: ReadonlyMap<string, number>): Promise<void> {
     const write = this.repository.recordThreadUnderstanding?.bind(this.repository);
     if (!write) return;
-    for (const understanding of notes.understood) {
+    for (const { cuId, ...understanding } of notes.understood) {
       if (understanding.topicName === null && understanding.relations.length === 0) continue;
+      const sp = positions.get(cuId);
       try {
-        await write({ userId, ...understanding });
+        if (sp === undefined) throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
+        await write({ userId, ...understanding, sessionId, sp });
       } catch {
         notes.add('THREAD_UNDERSTANDING_NOT_RECORDED');
       }
@@ -472,7 +498,8 @@ export class ConversationSemanticEstablishmentService {
           expectedSameSpEventSequence: context.token.sameSpEventSequence,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
         });
-        await this.recordUnderstandings(userId, notes);
+        await this.recordUnderstandings(userId, userTurn.session_id, notes,
+          new Map([...committed.user_units, ...committed.assistant_units].map((unit) => [unit.id, unit.session_position])));
         // L. The additive live delivery.
         return this.deliveryFromCommit(userTurn.session_id, committed);
       } catch (error) {
@@ -561,7 +588,10 @@ export class ConversationSemanticEstablishmentService {
           expectedSameSpEventSequence: context.token.sameSpEventSequence,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
         });
-        await this.recordUnderstandings(userId, notes);
+        // A half's units take consecutive positions from its event's first SP, in unit order (0065's allocator).
+        const firstSp = committed.outcome === 'COMMITTED' ? committed.unit_event?.first_sp ?? null : null;
+        await this.recordUnderstandings(userId, turn.session_id, notes,
+          new Map(firstSp === null ? [] : half.batch.units.map((unit, index) => [unit.unitId, firstSp + index])));
         // L. The additive live delivery.
         return this.halfFrom(turn.session_id, committed);
       } catch (error) {
@@ -712,6 +742,38 @@ export class ConversationSemanticEstablishmentService {
   }
 
   /**
+   * INTEL-RECOVERY-01 (D1): the prior focus context plus the current understanding of how its topics relate, read from the
+   * relation ledger for the Threads the session's focus candidates are bound to. Never fails the analysis: a read that
+   * does not land leaves the judgement without that knowledge, noted as a content-free code.
+   */
+  private async withTopicRelations(userId: string, context: ConversationSemanticRuntimeContext, notes: DiagnosticNotes): Promise<PriorContext> {
+    const read = this.repository.readThreadRelations?.bind(this.repository);
+    const prior = context.priorContext;
+    if (!read) return prior;
+    const candidates = new Set(prior.focusCandidates.map((focus) => focus.focusCandidateId));
+    const focusByThread = new Map<string, string>();
+    for (const binding of context.sessionFocusThreadBindings) {
+      if (candidates.has(binding.emergingFocusId)) focusByThread.set(binding.threadId, binding.emergingFocusId);
+    }
+    if (focusByThread.size < 2) return prior;
+    let rows: Awaited<ReturnType<typeof read>>;
+    try {
+      rows = await read({ userId, threadIds: [...focusByThread.keys()] });
+    } catch {
+      notes.add('TOPIC_RELATIONS_NOT_READ');
+      return prior;
+    }
+    const topicRelations: FocusTopicRelation[] = [];
+    for (const row of rows) {
+      const focusCandidateId = focusByThread.get(row.threadId);
+      const relatedFocusCandidateId = focusByThread.get(row.relatedThreadId);
+      if (focusCandidateId === undefined || relatedFocusCandidateId === undefined || focusCandidateId === relatedFocusCandidateId) continue;
+      topicRelations.push({ focusCandidateId, relatedFocusCandidateId, relation: row.relation });
+    }
+    return topicRelations.length === 0 ? prior : { ...prior, topicRelations };
+  }
+
+  /**
    * F -> J for the whole exchange against ONE context. The focus and Thread
    * bindings are created here on first need (their identity is their
    * provenance); the continuity binding reads its identity only. LF has no
@@ -794,7 +856,10 @@ export class ConversationSemanticEstablishmentService {
     let focusResults: readonly PreparedConversationalFocusResult[] = [];
     if (sequence.length > 0) {
       const evaluator = new ConversationalFocusEvaluatorService(this.focus.provider, this.focus.providerName, this.focus.providerModel);
-      focusResults = (await evaluator.evaluateSequence(sessionId, sequence, context.priorContext, mode)).results;
+      // D1: the focus judgement also sees how the session's known topics are currently understood to relate. In
+      // PROVIDER_FREE mode no judgement reads them, so they are not read.
+      const history = mode === 'PROVIDER_FREE' ? context.priorContext : await this.withTopicRelations(userId, context, notes);
+      focusResults = (await evaluator.evaluateSequence(sessionId, sequence, history, mode)).results;
     }
     // INTEL-RECOVERY-01: what the focus evaluator repaired or left uncertain, as codes.
     for (const result of focusResults) {
@@ -811,7 +876,7 @@ export class ConversationSemanticEstablishmentService {
     // result. The LF of CU i is the prior LF of CU i+1; no later CU can alter
     // an earlier LF.
     const walk = new ThreadLayerWalk(sessionId, userId, context, this.thread, this.continuity, this.repository);
-    const understood: PreparedThreadUnderstanding[] = [];
+    const understood: PositionedUnderstanding[] = [];
     const threadResults: PreparedThreadEstablishmentResult[] = [];
     const decisions: PreparedThreadLayerDecision[] = [];
     const liveFocusDecisions: PreparedLiveFocusDecision[] = [];
@@ -831,7 +896,7 @@ export class ConversationSemanticEstablishmentService {
       threadResults.push(step.threadResult);
       decisions.push(step.decision);
       if (step.origin !== null) originsByCuId.set(cu.cuId, step.origin);
-      if (step.understanding !== null) understood.push(step.understanding);
+      if (step.understanding !== null) understood.push({ ...step.understanding, cuId: cu.cuId, promptVersion: THREAD_ESTABLISHMENT_PROMPT_VERSION });
       // A binding created at this CU is visible to this CU's own LF (the same-Moment promotion rule) and to every later CU.
       if ((step.decision.outcome === 'ESTABLISH_NEW' || step.decision.outcome === 'ACTIVATE_EXISTING_IN_SESSION')
         && step.decision.emergingFocusId !== null && step.decision.threadId !== null) {
@@ -839,6 +904,20 @@ export class ConversationSemanticEstablishmentService {
         threadStates.set(step.decision.threadId, 'ACTIVE');
       }
       for (const transition of step.decision.transitions) threadStates.set(transition.threadId, transition.toState);
+      // D1: what this unit's focus judgement made clear about how known topics relate, resolved to their Threads now that
+      // this unit's own bindings exist. A focus that never became a Thread has no relation to record.
+      for (const statement of focusResults[index].topicRelations ?? []) {
+        const threadOf = (focusId: string) => focusThreadBindings.get(canonicalFocus.emergingFocusIds.get(focusId) ?? focusId);
+        const threadId = threadOf(statement.focusCandidateId);
+        const relatedThreadId = threadOf(statement.relatedFocusCandidateId);
+        if (threadId === undefined || relatedThreadId === undefined || threadId === relatedThreadId) {
+          notes.add('TOPIC_RELATION_UNBOUND');
+          continue;
+        }
+        understood.push({
+          cuId: cu.cuId, threadId, topicName: null, relations: [{ relatedThreadId, relation: statement.relation }], promptVersion: FOCUS_RESOLUTION_PROMPT_VERSION,
+        });
+      }
       const reduction = reduceLiveFocus({
         currentFocusSemantics: bundle,
         currentThreadLayer: { outcome: step.decision.outcome, emergingFocusId: step.decision.emergingFocusId, threadId: step.decision.threadId },

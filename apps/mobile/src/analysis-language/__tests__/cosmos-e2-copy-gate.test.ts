@@ -36,14 +36,14 @@ describe('COSMOS E-2 Product Copy Gate — Slices A and C, CLOSED 2026-11-21', (
     }
   });
 
-  // INTEL-RECOVERY-01 (C1): one new row, held byte-exact while it stays PROPOSED; it never joins a CLOSED gate silently.
-  it('INTEL-RECOVERY-01 C1: the QANDEEL-name hint is OPEN and PROPOSED, byte-exact, outside the closed Slice A gate', () => {
-    expect(INTEL_TOPIC_NAME_COPY_GATE.status).toMatch(/— OPEN — 1 row PROPOSED, pending the Product Owner/u);
-    expect(INTEL_TOPIC_NAME_COPY_GATE.approved).toEqual([]);
-    expect(INTEL_TOPIC_NAME_COPY_GATE.proposed).toEqual(['topicNameByQandeel']);
+  // INTEL-RECOVERY-01 (C1): one row, APPROVED by the Product Owner (D3, 2026-12-02); its own gate, never joined to Slice A.
+  it('INTEL-RECOVERY-01 C1: the QANDEEL-name hint is CLOSED and APPROVED, byte-exact, outside the closed Slice A gate', () => {
+    expect(INTEL_TOPIC_NAME_COPY_GATE.status).toMatch(/— CLOSED — 1 row APPROVED by the Product Owner, 2026-12-02 \(D3\)/u);
+    expect(INTEL_TOPIC_NAME_COPY_GATE.approved).toEqual(['topicNameByQandeel']);
+    expect(INTEL_TOPIC_NAME_COPY_GATE.proposed).toEqual([]);
     expect(PERSONAL_TOPIC_NAME_COPY_GATE.approved).not.toContain('topicNameByQandeel');
     expect(analysisCopy('ar').topicNameByQandeel).toBe('اسم اقترحه قنديل');
-    expect(analysisCopy('en').topicNameByQandeel).toBe('Named by QANDEEL');
+    expect(analysisCopy('en').topicNameByQandeel).toBe('Suggested by QANDEEL');
   });
 
   it('Open the original conversation names the conversation, never an exact message position', () => {

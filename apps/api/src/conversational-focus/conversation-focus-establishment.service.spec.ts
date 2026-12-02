@@ -385,7 +385,7 @@ describe('fresh exchange orchestration (cases 7-17, 27, 28, 35)', () => {
       evaluatorVersion: 'cu-anchor-mapper-v1', segmentationProvider: 'DEEPSEEK', segmentationModel: 'deepseek-flash',
       focusEvaluatorVersion: 'conversational-focus-evaluator-v1', focusPolicyVersion: 'stage-1.2-1.3-reference-attention-v1',
       // RE-ANCHORED (INTEL-RECOVERY-01 C3): the focus prompt may now reconsider an earlier unresolved unit from the current one.
-      focusProvider: 'DEEPSEEK', focusModel: 'deepseek-flash', focusPromptVersion: 'focus-resolution-anchored-v3', focusSchemaVersion: 1,
+      focusProvider: 'DEEPSEEK', focusModel: 'deepseek-flash', focusPromptVersion: 'focus-resolution-anchored-v4', focusSchemaVersion: 1,
     });
   });
 

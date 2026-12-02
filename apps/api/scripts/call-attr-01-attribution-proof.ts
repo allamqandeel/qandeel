@@ -185,16 +185,21 @@ class DeepSeekTransport {
     const data = messages[1]?.content ?? '';
     this.requests.push({ system, data });
     if (this.hold) await this.hold;
-    // Attention: no development. Segmentation: the turn as one whole unit. The next layers an empty object, which their
-    // adapter refuses AFTER the accounted attempt settled (the item is then a counted retry: B2 recovers it).
+    // Attention: no development. Segmentation: the turn as one whole unit. The next layers: the provider reports it ran
+    // out of resources (DeepSeek's `insufficient_system_resource`), which their adapter reads as an outage AFTER the
+    // accounted attempt settled with its usage (the item is then a counted retry: B2 recovers it).
+    // INTEL-RECOVERY-01 (R-1/R-2): an UNUSABLE answer (the empty object this proof answered before) is no longer a
+    // refusal of the unit - it is asked once more, then recorded as UNCERTAIN, and the item completes. An outage is
+    // still the caller's to retry, so the counted retry this proof attributes is now a truthful outage.
     let content = '{}';
-    if (system.includes('"developments"')) content = JSON.stringify({ developments: [], contextCarry: null });
-    else if (system.includes('"units"') && data.includes(USER_TEXT)) content = JSON.stringify({ units: [{ text: USER_TEXT, occurrence: 1 }] });
+    let finish = 'insufficient_system_resource';
+    if (system.includes('"developments"')) { content = JSON.stringify({ developments: [], contextCarry: null }); finish = 'stop'; }
+    else if (system.includes('"units"') && data.includes(USER_TEXT)) { content = JSON.stringify({ units: [{ text: USER_TEXT, occurrence: 1 }] }); finish = 'stop'; }
     // The usage identifies the request it settles: 111 prompt tokens, or 222 for the text marked "marker-two".
     const prompt = data.includes('marker-two') ? 222 : 111;
     return new Response(JSON.stringify({
       id: 'call-attr-01', object: 'chat.completion', created: 0, model: 'deepseek-v4-flash',
-      choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content } }],
+      choices: [{ index: 0, finish_reason: finish, message: { role: 'assistant', content } }],
       usage: { prompt_tokens: prompt, prompt_cache_hit_tokens: 100, prompt_cache_miss_tokens: prompt - 100, completion_tokens: 7, total_tokens: prompt + 7 },
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   }
@@ -502,7 +507,7 @@ async function main(): Promise<void> {
     check('B1 every begun attempt settled once with the reported usage (nothing PENDING)',
       b1.every((r) => r.state === 'SUCCEEDED_USAGE_REPORTED' && r.completeness === 'COMPLETE' && tokens(r) === 111), b1.map((r) => [r.state, r.completeness]));
     const afterFirst = (await queueOf(p.session)).find((i) => i.item === userItem.item)!;
-    check('B1 the refused layer answer is a counted retry of the item (RETRY_WAIT, attempt 1), never a lost or unattributed one',
+    check('B1 the layer\'s outage is a counted retry of the item (RETRY_WAIT, attempt 1), never a lost or unattributed one',
       afterFirst.state === 'RETRY_WAIT' && afterFirst.attempts === 1, afterFirst);
 
     // Another worker instance recovers the same item when its retry falls due (the first instance is gone).

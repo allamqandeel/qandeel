@@ -165,22 +165,40 @@ describe('INTEL-RECOVERY-01 completion round: the three 0210 commands', () => {
     idempotency_key: null, created_at: 'now', updated_at: 'now', completed_at: 'now',
   });
 
-  it('records a topic\'s understanding with the establishment prompt version, ids only (C1 / C2)', async () => {
+  it('records an understanding at its committed position, with the prompt version of the judgement that understood it, ids only (C1 / C2 / D1)', async () => {
     const rpc = jest.fn().mockResolvedValue('RECORDED');
     await new ConversationSemanticRuntimeRepository(api(rpc)).recordThreadUnderstanding({
       userId: USER, threadId: T1, topicName: 'فكرة فتح الكافيه', relations: [{ relatedThreadId: T2, relation: 'PART_OF' }],
+      sessionId: SESSION, sp: 4, promptVersion: 'thread-establishment-evidence-path-deepseek-v2',
     });
     expect(rpc).toHaveBeenCalledWith('server_record_thread_semantic_knowledge_v1', {
       p_user_id: USER, p_thread_id: T1, p_topic_name: 'فكرة فتح الكافيه', p_relations: [{ relatedThreadId: T2, relation: 'PART_OF' }],
-      p_prompt_version: 'thread-establishment-evidence-path-deepseek-v2',
+      p_prompt_version: 'thread-establishment-evidence-path-deepseek-v2', p_session_id: SESSION, p_sp: 4,
     });
+  });
+
+  it('reads the current relations among the given Threads (D1); fewer than two Threads read nothing; an unknown kind is an integrity failure', async () => {
+    const rpc = jest.fn().mockResolvedValue([{ thread_id: T1, related_thread_id: T2, relation: 'CONTAINS', understood_session_id: SESSION, understood_sp: 4 }]);
+    const repository = new ConversationSemanticRuntimeRepository(api(rpc));
+    expect(await repository.readThreadRelations({ userId: USER, threadIds: [T1, T2] })).toEqual([{ threadId: T1, relatedThreadId: T2, relation: 'CONTAINS' }]);
+    expect(rpc).toHaveBeenCalledWith('server_read_thread_relations_v1', { p_user_id: USER, p_thread_ids: [T1, T2], p_as_of_session_id: null, p_as_of_sp: null });
+    expect(await repository.readThreadRelations({ userId: USER, threadIds: [T1] })).toEqual([]);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    const withdrawn = new ConversationSemanticRuntimeRepository(api(jest.fn().mockResolvedValue([{ thread_id: T1, related_thread_id: T2, relation: 'NOT_RELATED' }])));
+    await expect(withdrawn.readThreadRelations({ userId: USER, threadIds: [T1, T2] })).rejects.toBeInstanceOf(ConversationSemanticIntegrityError);
   });
 
   it('reads the unanalysed written exchanges as ordered USER / ASSISTANT pairs; an unpaired turn is an integrity failure (C3)', async () => {
     const rpc = jest.fn().mockResolvedValue([row('u1', 'USER', null), row('a1', 'ASSISTANT', 'u1'), row('u2', 'USER', null), row('a2', 'ASSISTANT', 'u2')]);
     const pairs = await new ConversationSemanticRuntimeRepository(api(rpc)).readUnanalysedWrittenExchanges({ userId: USER, sessionId: SESSION, beforeUserTurnId: 'u3' });
     expect(rpc).toHaveBeenCalledWith('server_read_unanalysed_written_exchanges_v1', { p_user_id: USER, p_session_id: SESSION, p_before_user_turn_id: 'u3' });
-    expect(pairs.map((p) => [p.userTurn.id, p.assistantTurn.id])).toEqual([['u1', 'a1'], ['u2', 'a2']]);
+    expect(pairs.map((p) => [p.userTurn.id, p.assistantTurn.id, p.stranded])).toEqual([['u1', 'a1', false], ['u2', 'a2', false]]);
+    // D2: the reader's flag travels on the pair, never on a turn.
+    const flagged = await new ConversationSemanticRuntimeRepository(api(jest.fn().mockResolvedValue([
+      { ...row('u1', 'USER', null), stranded: true }, { ...row('a1', 'ASSISTANT', 'u1'), stranded: true },
+    ]))).readUnanalysedWrittenExchanges({ userId: USER, sessionId: SESSION, beforeUserTurnId: 'u3' });
+    expect(flagged.map((p) => p.stranded)).toEqual([true]);
+    expect('stranded' in flagged[0].userTurn || 'stranded' in flagged[0].assistantTurn).toBe(false);
     const unpaired = new ConversationSemanticRuntimeRepository(api(jest.fn().mockResolvedValue([row('u1', 'USER', null)])));
     await expect(unpaired.readUnanalysedWrittenExchanges({ userId: USER, sessionId: SESSION, beforeUserTurnId: 'u3' })).rejects.toBeInstanceOf(ConversationSemanticIntegrityError);
   });

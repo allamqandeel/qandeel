@@ -24,6 +24,7 @@ import type {
   CurrentCuInput,
   ExtractiveAnchor,
   FocusCandidate,
+  FocusTopicRelation,
   PriorCuContext,
   ReferenceHandleCandidate,
   ReferenceResolutionState,
@@ -40,6 +41,8 @@ export interface FocusResolutionRequest {
   readonly referenceHandles: readonly ReferenceHandleCandidate[];
   readonly focusCandidates: readonly FocusCandidate[];
   readonly currentFocusCandidateId: string | null;
+  /** INTEL-RECOVERY-01 D1: the latest understood relations among `focusCandidates`, when any are known. */
+  readonly topicRelations?: readonly FocusTopicRelation[];
   /**
    * INTEL-RECOVERY-01: set on the ONE bounded re-ask after an answer that was not a usable proposal. An adapter tells its
    * model so; it never changes what the request may contain.
@@ -85,6 +88,8 @@ export interface FocusResolutionProposal {
   readonly references: readonly ReferenceResolutionProposal[];
   readonly claimAttributions: readonly ClaimAttributionProposal[];
   readonly attention: AttentionProposal;
+  /** INTEL-RECOVERY-01 D1: optional relation discoveries or corrections between topics known before this unit. */
+  readonly topicRelations?: readonly FocusTopicRelation[];
 }
 
 export interface FocusResolutionProvider {

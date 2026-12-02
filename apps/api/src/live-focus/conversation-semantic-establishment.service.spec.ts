@@ -13,7 +13,9 @@ import { PREPARED_ID_PREFIX } from '../conversational-focus/conversational-focus
 import { durableEmergingFocusId, durableReferenceHandleId } from '../conversational-focus/durable-focus-canonicalizer';
 import type { FocusResolutionBinding } from '../conversational-focus/focus-resolution-binding';
 import { FocusResolutionProviderError, type FocusResolutionProposal, type FocusResolutionProvider, type FocusResolutionRequest } from '../conversational-focus/focus-resolution-provider.types';
+import { FOCUS_RESOLUTION_PROMPT_VERSION } from '../conversational-focus/focus-resolution-provider.config';
 import { durableThreadId } from '../thread-establishment/durable-thread-canonicalizer';
+import { THREAD_ESTABLISHMENT_PROMPT_VERSION } from '../thread-establishment/thread-establishment-provider.config';
 import type { ThreadEstablishmentBinding } from '../thread-establishment/thread-establishment-binding';
 import { type ThreadEstablishmentProposal, type ThreadEstablishmentProvider, type ThreadEstablishmentRequest } from '../thread-establishment/thread-establishment-provider.types';
 import { StaleThreadIdentityContextError, type ThreadIdentityDossierPageRequest } from '../thread-lifecycle/conversation-thread-lifecycle-runtime.types';
@@ -1097,7 +1099,11 @@ describe('INTEL-RECOVERY-01 completion round: understanding recorded, unanalysed
     await b.service.establish(USER, exchange);
     expect(h.calls.indexOf('commit')).toBeLessThan(h.calls.indexOf('understanding'));
     const ahmed = recorded.find((r) => r.threadId === T_AHMED);
-    expect(ahmed).toEqual({ userId: USER, threadId: T_AHMED, topicName: 'قلقي على أحمد', relations: [{ relatedThreadId: T_OLD_AHMED, relation: 'RELATED' }] });
+    expect(ahmed).toEqual({
+      userId: USER, threadId: T_AHMED, topicName: 'قلقي على أحمد', relations: [{ relatedThreadId: T_OLD_AHMED, relation: 'RELATED' }],
+      // D1: at the committed position of the unit that established it (U1), named by the judgement that understood it.
+      sessionId: SESSION, sp: 1, promptVersion: THREAD_ESTABLISHMENT_PROMPT_VERSION,
+    });
     for (const r of recorded) {
       expect(r.relations.every((rel) => rel.relatedThreadId !== r.threadId && [T_AHMED, T_OLD_AHMED].includes(rel.relatedThreadId))).toBe(true);
     }
@@ -1127,7 +1133,7 @@ describe('INTEL-RECOVERY-01 completion round: understanding recorded, unanalysed
 
   const EARLIER_USER = '99999999-9999-4999-8999-999999999991';
   const EARLIER_ASSISTANT = '99999999-9999-4999-8999-999999999992';
-  const earlier = { userTurn: turn({ id: EARLIER_USER }), assistantTurn: turn({ id: EARLIER_ASSISTANT, role: 'ASSISTANT', content: ASSISTANT_CONTENT, source_turn_id: EARLIER_USER }) };
+  const earlier = { userTurn: turn({ id: EARLIER_USER }), assistantTurn: turn({ id: EARLIER_ASSISTANT, role: 'ASSISTANT', content: ASSISTANT_CONTENT, source_turn_id: EARLIER_USER }), stranded: false };
   const withUnanalysed = (h: ReturnType<typeof harness>, exchanges: readonly (typeof earlier)[]) => {
     const read = jest.fn(async () => exchanges);
     (h.boundary as ConversationSemanticRuntimeBoundary).readUnanalysedWrittenExchanges = read;
@@ -1195,5 +1201,192 @@ describe('INTEL-RECOVERY-01 completion round: understanding recorded, unanalysed
       .service.establish(USER, exchange)).rejects.toBeInstanceOf(ServiceUnavailableException);
     expect(read).not.toHaveBeenCalled();
     expect(down.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+  });
+});
+
+describe('INTEL-RECOVERY-01 final decisions: evolving topic relations (D1) and stranded written knowledge (D2)', () => {
+  type Understood = Parameters<NonNullable<ConversationSemanticRuntimeBoundary['recordThreadUnderstanding']>>[0];
+  type Known = { threadId: string; relatedThreadId: string; relation: 'PART_OF' | 'CONTAINS' | 'RELATED' };
+  const recording = (h: ReturnType<typeof harness>, known: readonly Known[] = []) => {
+    const recorded: Understood[] = [];
+    const codes: string[] = [];
+    const boundary = h.boundary as ConversationSemanticRuntimeBoundary;
+    boundary.recordThreadUnderstanding = jest.fn(async (request: Understood) => { h.calls.push('understanding'); recorded.push(request); });
+    boundary.recordSemanticAnalysisDiagnostics = jest.fn(async (request) => { codes.push(...request.codes); });
+    const read = jest.fn(async () => known);
+    boundary.readThreadRelations = read;
+    return { recorded, read, codes };
+  };
+  type Kind = 'PART_OF' | 'CONTAINS' | 'RELATED' | 'NOT_RELATED';
+  const statement = (focusCandidateId: string, relatedFocusCandidateId: string, relation: Kind) => ({ focusCandidateId, relatedFocusCandidateId, relation });
+  const F_U1 = `${PREPARED_ID_PREFIX}focus:${U1_ID}`;
+  const F_U2 = `${PREPARED_ID_PREFIX}focus:${U2_ID}`;
+  /** FOCUS_SCENARIO, except that the unit `at` also states how known topics relate. */
+  const relating = (at: string, ...relations: ReturnType<typeof statement>[]) => (request: FocusResolutionRequest): FocusResolutionProposal => {
+    const base = FOCUS_SCENARIO(request);
+    return request.currentCu.cuId === at ? { ...base, topicRelations: relations } : base;
+  };
+  const focusUnitsOf = (request: CommitFinalizedExchangeWithFullSemanticChainRequest) => JSON.stringify([...request.userFocusUnits, ...request.assistantFocusUnits]);
+
+  // Two topics of an earlier exchange of this session: the café plan and its menu, each with its own Thread.
+  const CAFE_F = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1';
+  const MENU_F = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2';
+  const CAFE_CU = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+  const MENU_CU = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
+  const CAFE_H = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1';
+  const MENU_H = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2';
+  const T_CAFE = durableThreadId(USER, CAFE_F);
+  const T_MENU = durableThreadId(USER, MENU_F);
+  const twoTopics: ConversationSemanticRuntimeContext = {
+    ...EMPTY_CONTEXT, token: { currentSp: 2, sameSpEventSequence: 3 }, worldThreadIdentityVersion: 1,
+    priorContext: {
+      priorCus: [
+        { cuId: CAFE_CU, sourceTurnId: '99999999-9999-4999-8999-999999999993', sourceRole: 'USER', committedText: 'بفكر أفتح كافيه.', ordinalWithinTurn: 0, functions: ['INFORM_REPORT'], sequencePosition: 'UNMARKED', targetCuId: null },
+        { cuId: MENU_CU, sourceTurnId: '99999999-9999-4999-8999-999999999993', sourceRole: 'USER', committedText: 'المنيو لسه مش جاهز.', ordinalWithinTurn: 1, functions: ['INFORM_REPORT'], sequencePosition: 'UNMARKED', targetCuId: null },
+      ],
+      referenceHandles: [{ handleId: CAFE_H, grounding: [{ cuId: CAFE_CU, exactSurface: 'كافيه' }] }, { handleId: MENU_H, grounding: [{ cuId: MENU_CU, exactSurface: 'المنيو' }] }],
+      focusCandidates: [
+        { focusCandidateId: CAFE_F, groundingHandleIds: [CAFE_H], priorGroundingCuIds: [CAFE_CU] },
+        { focusCandidateId: MENU_F, groundingHandleIds: [MENU_H], priorGroundingCuIds: [MENU_CU] },
+      ],
+      currentFocusCandidateId: MENU_F,
+    },
+    priorFocusSemantics: [
+      { unit_id: CAFE_CU, functions: ['INFORM_REPORT'], sequence_position: 'UNMARKED', target_cu_id: null, claim_attributions: [],
+        references: [{ reference_index: 0, anchor_text: 'كافيه', anchor_occurrence: 1, span_start: 10, span_end: 15, state: 'RESOLVED', resolved_handle_id: CAFE_H, creates_handle: true, candidate_handle_ids: [] }],
+        attention: { kind: 'START_NEW_FOCUS', reason: 'DIRECT_SUBJECT', emerging_focus_id: CAFE_F, creates_focus: true, grounding_reference_index: 0 } },
+      { unit_id: MENU_CU, functions: ['INFORM_REPORT'], sequence_position: 'UNMARKED', target_cu_id: null, claim_attributions: [],
+        references: [{ reference_index: 0, anchor_text: 'المنيو', anchor_occurrence: 1, span_start: 0, span_end: 6, state: 'RESOLVED', resolved_handle_id: MENU_H, creates_handle: true, candidate_handle_ids: [] }],
+        attention: { kind: 'START_NEW_FOCUS', reason: 'DIRECT_SUBJECT', emerging_focus_id: MENU_F, creates_focus: true, grounding_reference_index: 0 } },
+    ],
+    focusAttentionHistory: [
+      { cuId: CAFE_CU, attentionKind: 'START_NEW_FOCUS', attentionReason: 'DIRECT_SUBJECT', emergingFocusId: CAFE_F },
+      { cuId: MENU_CU, attentionKind: 'START_NEW_FOCUS', attentionReason: 'DIRECT_SUBJECT', emergingFocusId: MENU_F },
+    ],
+    establishedThreadBindings: [
+      { threadId: T_CAFE, emergingFocusId: CAFE_F, establishedCuId: CAFE_CU, establishedSp: 1 },
+      { threadId: T_MENU, emergingFocusId: MENU_F, establishedCuId: MENU_CU, establishedSp: 2 },
+    ],
+    sessionFocusThreadBindings: [
+      { bindingId: durableThreadFocusBindingId(SESSION, CAFE_F, T_CAFE), threadId: T_CAFE, emergingFocusId: CAFE_F, boundCuId: CAFE_CU, boundSp: 1, bindingKind: 'ESTABLISHMENT' },
+      { bindingId: durableThreadFocusBindingId(SESSION, MENU_F, T_MENU), threadId: T_MENU, emergingFocusId: MENU_F, boundCuId: MENU_CU, boundSp: 2, bindingKind: 'ESTABLISHMENT' },
+    ],
+    currentLiveFocus: thread(T_MENU), currentLiveFocusSp: 2,
+  };
+
+  it('evidence 1 / 7: two topics established independently become related later, from the same judgement - no extra provider call', async () => {
+    const plain = build();
+    await plain.service.establish(USER, exchange);
+    const h = harness();
+    const { recorded } = recording(h);
+    const b = build(h, new RoleScriptedSegmentation(SEGMENTS), new RecordingFocusProvider(relating(A1_ID, statement(F_U2, F_U1, 'PART_OF'))));
+    await b.service.establish(USER, exchange);
+    expect(providerCounts(b)).toEqual(providerCounts(plain));
+    // Recorded after the commit, at A1's own position (SP 3), by the judgement that understood it: never earlier.
+    expect(h.calls.indexOf('commit')).toBeLessThan(h.calls.indexOf('understanding'));
+    expect(recorded).toEqual([{
+      userId: USER, threadId: T_MANAGER, topicName: null, relations: [{ relatedThreadId: T_AHMED, relation: 'PART_OF' }],
+      sessionId: SESSION, sp: 3, promptVersion: FOCUS_RESOLUTION_PROMPT_VERSION,
+    }]);
+    // Known to every later judgement of the exchange, and to none before it.
+    expect(b.focus.requests.map((r) => r.topicRelations ?? null)).toEqual([null, null, null, [statement(F_U2, F_U1, 'PART_OF')]]);
+    // The canonical focus record is exactly what it is without the relation.
+    expect(focusUnitsOf(h.commitRequests[0])).toBe(focusUnitsOf(plain.h.commitRequests[0]));
+  });
+
+  it('evidence 2: a recorded relation is corrected - the judgement sees what is understood now and may restate it', async () => {
+    const h = harness({ contexts: () => twoTopics });
+    const { recorded, read } = recording(h, [{ threadId: T_MENU, relatedThreadId: T_CAFE, relation: 'RELATED' }]);
+    const b = build(h, new RoleScriptedSegmentation(SEGMENTS), new RecordingFocusProvider(relating(U2_ID, statement(MENU_F, CAFE_F, 'PART_OF'))));
+    await b.service.establish(USER, exchange);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect([...read.mock.calls[0] as unknown as [{ threadIds: string[] }]][0].threadIds.sort()).toEqual([T_CAFE, T_MENU].sort());
+    expect(b.focus.requests[0].topicRelations).toEqual([statement(MENU_F, CAFE_F, 'RELATED')]);
+    expect(b.focus.requests[2].topicRelations).toEqual([statement(MENU_F, CAFE_F, 'PART_OF')]);
+    expect(recorded).toEqual([{
+      userId: USER, threadId: T_MENU, topicName: null, relations: [{ relatedThreadId: T_CAFE, relation: 'PART_OF' }],
+      sessionId: SESSION, sp: 2, promptVersion: FOCUS_RESOLUTION_PROMPT_VERSION,
+    }]);
+  });
+
+  it('evidence 3: a relation is withdrawn when the person corrects it; later judgements no longer see it', async () => {
+    const h = harness({ contexts: () => twoTopics });
+    const { recorded } = recording(h, [{ threadId: T_MENU, relatedThreadId: T_CAFE, relation: 'PART_OF' }]);
+    const b = build(h, new RoleScriptedSegmentation(SEGMENTS), new RecordingFocusProvider(relating(U1_ID, statement(CAFE_F, MENU_F, 'NOT_RELATED'))));
+    await b.service.establish(USER, exchange);
+    expect(b.focus.requests[0].topicRelations).toEqual([statement(MENU_F, CAFE_F, 'PART_OF')]);
+    expect(b.focus.requests.slice(1).map((r) => r.topicRelations ?? null)).toEqual([null, null, null]);
+    expect(recorded).toEqual([{
+      userId: USER, threadId: T_CAFE, topicName: null, relations: [{ relatedThreadId: T_MENU, relation: 'NOT_RELATED' }],
+      sessionId: SESSION, sp: 1, promptVersion: FOCUS_RESOLUTION_PROMPT_VERSION,
+    }]);
+  });
+
+  it('evidence 4: unrelated topics stay independent - nothing is generated, forced or recorded when the judgement says nothing', async () => {
+    const h = harness({ contexts: () => twoTopics });
+    const { recorded } = recording(h);
+    const b = build(h);
+    await b.service.establish(USER, exchange);
+    expect(b.focus.requests.every((r) => r.topicRelations === undefined)).toBe(true);
+    expect(recorded).toEqual([]);
+  });
+
+  it('a statement about a subject that never became a topic records nothing and is noted; PROVIDER_FREE reads no relation', async () => {
+    const h = harness();
+    const { recorded, codes } = recording(h);
+    const b = build(h, new RoleScriptedSegmentation(SEGMENTS), new RecordingFocusProvider(relating(A1_ID, statement(F_U2, F_U1, 'RELATED'))), new RecordingThreadProvider(NO_THREAD));
+    await b.service.establish(USER, exchange);
+    expect(recorded).toEqual([]);
+    expect(codes).toContain('TOPIC_RELATION_UNBOUND');
+    const free = harness({ contexts: () => twoTopics });
+    const { read } = recording(free, [{ threadId: T_MENU, relatedThreadId: T_CAFE, relation: 'RELATED' }]);
+    await build(free).service.establishExchange(USER, userTurn, assistantTurn, { mode: 'PROVIDER_FREE' });
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('a relation read that does not land never fails the analysis; the judgement simply runs without it', async () => {
+    const h = harness({ contexts: () => twoTopics });
+    const { codes } = recording(h);
+    (h.boundary as ConversationSemanticRuntimeBoundary).readThreadRelations = jest.fn(async () => { throw new Error('socket hang up'); });
+    const b = build(h);
+    const result = await b.service.establish(USER, exchange);
+    expect(result.temporal).toBeDefined();
+    expect(codes).toContain('TOPIC_RELATIONS_NOT_READ');
+  });
+
+  const EARLIER_USER = '99999999-9999-4999-8999-999999999991';
+  const EARLIER_ASSISTANT = '99999999-9999-4999-8999-999999999992';
+  const earlierTurns = { userTurn: turn({ id: EARLIER_USER }), assistantTurn: turn({ id: EARLIER_ASSISTANT, role: 'ASSISTANT', content: ASSISTANT_CONTENT, source_turn_id: EARLIER_USER }) };
+
+  it('D2: a stranded earlier exchange is kept now, whole and unresolved, at the current position - no provider call, nothing rewritten', async () => {
+    const plain = build();
+    await plain.service.establish(USER, exchange);
+    const h = harness();
+    const { codes } = recording(h);
+    (h.boundary as ConversationSemanticRuntimeBoundary).readUnanalysedWrittenExchanges = jest.fn(async () => [{ ...earlierTurns, stranded: true }]);
+    const b = build(h);
+    const result = await b.service.establish(USER, exchange);
+    expect(result.temporal).toBeDefined();
+    // Nothing paid for the stranded exchange: the provider calls are exactly those of the person's new message.
+    expect(providerCounts(b)).toEqual(providerCounts(plain));
+    // Kept first (it precedes the new message), each turn whole, every unit recorded as not yet understood.
+    expect(h.commitRequests.map((r) => r.userBatchId)).toEqual([automaticCommitBatchId(EARLIER_USER), USER_BATCH]);
+    const [kept] = h.commitRequests;
+    expect([kept.userSourceTurnId, kept.assistantSourceTurnId]).toEqual([EARLIER_USER, EARLIER_ASSISTANT]);
+    expect([kept.userUnits.length, kept.assistantUnits.length]).toEqual([1, 1]);
+    for (const unit of [...kept.userFocusUnits, ...kept.assistantFocusUnits]) {
+      expect([unit.functions, unit.attention.kind, unit.attention.reason]).toEqual([['FUNCTION_UNRESOLVED'], 'NO_INDEPENDENT_FOCUS', 'UNRESOLVED_ATTENTION']);
+    }
+    expect(codes).toContain('PROVIDER_FREE_COMPLETION');
+  });
+
+  it('D2: an exchange that is not stranded keeps the C3 path - analysed in its own place, with the same bounded paid attempts', async () => {
+    const h = harness();
+    (h.boundary as ConversationSemanticRuntimeBoundary).readUnanalysedWrittenExchanges = jest.fn(async () => [{ ...earlierTurns, stranded: false }]);
+    const b = build(h, new RoleScriptedSegmentation(NO_SEGMENTS));
+    await b.service.establish(USER, exchange);
+    // The provider is asked for the earlier exchange too: one segmentation request per turn of each exchange.
+    expect(b.segmentation.requests).toHaveLength(4);
+    expect(h.commitRequests.map((r) => r.userBatchId)).toEqual([automaticCommitBatchId(EARLIER_USER), USER_BATCH]);
   });
 });

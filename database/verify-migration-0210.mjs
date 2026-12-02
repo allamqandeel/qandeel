@@ -12,12 +12,16 @@
 //   The completion round (2026-12-02):
 //   T0d the four name readers are their origin statements plus the declared edits (re-derived here), deployed verbatim
 //   T0e QANDEEL's understanding ledgers: RLS, no grant, no policy, append-only, removed with their Threads
-//   T4  the understanding writer: the caller's own Threads only, normalised, idempotent (the first record wins), an
-//       unusable name or relation refused whole
+//   T4  the understanding writer: the caller's own Threads and session only, at a committed position, never before a
+//       topic exists, normalised (a name: the first record wins), an unusable name or relation refused whole
 //   T5  the name of a topic: the person's alias, then QANDEEL's name, then the grounding wording - in COSMOS, in the
 //       evaluator's Threads and in Replay (never before the Thread is established; a rename still wins)
-//   T6  the unanalysed written exchanges of a session, oldest first, after its latest analysed turn only
+//   T6  the unanalysed written exchanges of a session, oldest first; one before a later analysed turn marked stranded (D2)
 //   T7  the failure history of a turn: paid / internal failures counted, an unreachable provider never
+//   The Product Owner's final decisions (2026-12-02):
+//   T8  evolving relations (D1): two existing topics related later, a relation corrected, withdrawn, an unrelated pair
+//       left independent, an equivalent judgement writing nothing, the understanding at every past position as it was
+//       known then (also from another session), and the existing projections byte-identical
 //   The focus-continuity behaviour (an identity-free return to an earlier focus stored, contradictory grounding refused)
 //   is proved by verify-migration-0066 against the deployed body (its RE-ANCHORED E. assertions).
 import assert from 'node:assert/strict';
@@ -38,7 +42,8 @@ const DEFER = 'public.server_defer_text_exchange_to_analysis_order_v1(uuid,uuid,
 const RECORD = 'public.server_record_semantic_analysis_diagnostics_v1(uuid,uuid,uuid,text,text,text,text[],integer)';
 const READ_CLASS = 'public.server_read_semantic_failure_class_v1(uuid,uuid)';
 const READ_COMMAND = 'public.server_read_turn_is_memory_command_v1(uuid,uuid)';
-const UNDERSTAND = 'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text)';
+const UNDERSTAND = 'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text,uuid,integer)';
+const RELATIONS_READ = 'public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)';
 const UNANALYSED = 'public.server_read_unanalysed_written_exchanges_v1(uuid,uuid,uuid)';
 const HISTORY = 'public.server_read_semantic_failure_history_v1(uuid,uuid)';
 const NAMES = 'public.conversation_thread_semantic_names';
@@ -158,8 +163,13 @@ async function thread(user, session, unit, wording) {
   }
   return id;
 }
-const understand = async (user, threadId, name, relations, version = 'probe-establishment-prompt-v1') =>
-  (await one(`SELECT ${UNDERSTAND.replace(/\(uuid.*$/u, '')}($1, $2, $3, $4::jsonb, $5) AS outcome`, [user, threadId, name, JSON.stringify(relations), version])).outcome;
+const understand = async (user, threadId, name, relations, at, version = 'probe-establishment-prompt-v1') =>
+  (await one(`SELECT ${UNDERSTAND.replace(/\(uuid.*$/u, '')}($1, $2, $3, $4::jsonb, $5, $6, $7) AS outcome`,
+    [user, threadId, name, JSON.stringify(relations), version, at.session, at.sp])).outcome;
+/** D1: the pairs' understanding now (no position) or as known at a past position, in the stored orientation. */
+const relationsOf = async (user, threads, at = null) => (await server(`SELECT thread_id, related_thread_id, relation FROM ${RELATIONS_READ.replace(/\(uuid.*$/u, '')}($1, $2, $3, $4)`,
+  [user, threads, at?.session ?? null, at?.sp ?? null])).map((r) => [r.thread_id, r.related_thread_id, r.relation]);
+const pair = (a, b, relation) => (a < b ? [a, b, relation] : [b, a, relation === 'PART_OF' ? 'CONTAINS' : relation === 'CONTAINS' ? 'PART_OF' : relation]);
 const nameAt = async (user, threadId, session, sp) => {
   await owner();
   return Object.values((await rows('SELECT * FROM replay_private.resolve_thread_name_at_v1($1, $2, $3, $4)', [user, threadId, session, sp]))[0]);
@@ -225,7 +235,7 @@ async function verifyCatalogue(report) {
       assert.ok(deployed[0].src.includes('QANDEEL_NAME') || deployed[0].src.includes('qn.name_text'), name);
       assert.ok(deployed[0].src.includes(TAG), name);
     }
-    for (const fn of [UNDERSTAND, UNANALYSED, HISTORY]) {
+    for (const fn of [UNDERSTAND, RELATIONS_READ, UNANALYSED, HISTORY]) {
       const [p] = await rows('SELECT pg_get_userbyid(proowner) AS owner, prosecdef AS definer, proconfig AS config FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
       assert.deepEqual([p.owner, p.definer, p.config], ['postgres', true, ['search_path=""']], fn);
       for (const role of ['anon', 'authenticated']) {
@@ -245,7 +255,9 @@ async function verifyCatalogue(report) {
         }
       }
       const fks = await rows("SELECT confrelid::regclass::text AS target, confdeltype AS del FROM pg_constraint WHERE conrelid = $1::regclass AND contype = 'f' ORDER BY 1", [table]);
-      assert.ok(fks.length > 0 && fks.every((f) => f.target === 'conversation_threads' && f.del === 'c'), `${table} cascades from its Threads only`);
+      // D1: a relation also goes with the session whose judgement understood it.
+      const allowed = table === RELATIONS ? ['conversation_sessions', 'conversation_threads'] : ['conversation_threads'];
+      assert.ok(fks.length > 0 && fks.every((f) => allowed.includes(f.target) && f.del === 'c'), `${table} cascades from its Threads (and session) only`);
       const [{ n }] = await rows("SELECT count(*)::int AS n FROM pg_trigger WHERE tgrelid = $1::regclass AND tgname LIKE '%append_only' AND NOT tgisinternal", [table]);
       assert.equal(n, 1, `${table} is append-only`);
     }
@@ -363,46 +375,51 @@ async function verifyBehaviour(report) {
       assert.equal(await isCommand(user, ordinary.u), false, 'an ordinary turn');
       assert.equal(await isCommand(await human(), command.u), false, 'nothing of another person');
     });
-    await report.isolated('T4 the understanding writer: own Threads only, normalised, first record wins, refused whole when unusable', async () => {
+    await report.isolated('T4 the understanding writer: own Threads only, at a committed position, normalised, a name\'s first record wins, refused whole when unusable', async () => {
       const user = await human();
       const session = await newSession(user);
       const [u1, u2] = await units(user, session, ['USER', 'USER']);
       const cafe = await thread(user, session, u1, 'الكافيه');
       const menu = await thread(user, session, u2, 'المنيو');
-      assert.equal(await understand(user, menu, '  منيو   الكافيه ', [{ relatedThreadId: cafe, relation: 'PART_OF' }]), 'RECORDED');
+      const at = { session, sp: u2.sp };
+      assert.equal(await understand(user, menu, '  منيو   الكافيه ', [{ relatedThreadId: cafe, relation: 'PART_OF' }], at), 'RECORDED');
       await owner();
       assert.deepEqual(await rows(`SELECT name_text, prompt_version FROM ${NAMES} WHERE thread_id = $1`, [menu]),
         [{ name_text: 'منيو الكافيه', prompt_version: 'probe-establishment-prompt-v1' }]);
-      assert.deepEqual(await rows(`SELECT related_thread_id, relation FROM ${RELATIONS} WHERE thread_id = $1`, [menu]), [{ related_thread_id: cafe, relation: 'PART_OF' }]);
-      assert.equal(await understand(user, menu, 'اسم تاني', [{ relatedThreadId: cafe, relation: 'RELATED' }]), 'ALREADY_RECORDED', 'the first record wins');
+      assert.deepEqual(await relationsOf(user, [menu, cafe]), [pair(menu, cafe, 'PART_OF')], 'stored once, in one orientation');
+      assert.equal(await understand(user, menu, 'اسم تاني', [], at), 'ALREADY_RECORDED', 'a name: the first record wins');
       await owner();
       assert.equal((await rows(`SELECT name_text FROM ${NAMES} WHERE thread_id = $1`, [menu]))[0].name_text, 'منيو الكافيه');
-      assert.equal(await understand(user, cafe, null, []), 'ALREADY_RECORDED', 'no name and no relation: nothing is written');
+      assert.equal(await understand(user, cafe, null, [], at), 'ALREADY_RECORDED', 'no name and no relation: nothing is written');
       await owner();
       assert.equal((await rows(`SELECT count(*)::int AS n FROM ${NAMES} WHERE thread_id = $1`, [cafe]))[0].n, 0, 'an unnamed topic keeps the person\'s wording');
       const stranger = await human();
       const strangerSession = await newSession(stranger);
       const [s1] = await units(stranger, strangerSession, ['USER']);
       const theirs = await thread(stranger, strangerSession, s1, 'حاجة تانية');
-      await rejected(() => understand(stranger, menu, 'x', []), ['42501'], /THREAD_UNDERSTANDING_NOT_OWNED/u);
-      await rejected(() => understand(user, cafe, 'x', [{ relatedThreadId: theirs, relation: 'RELATED' }]), ['42501'], /THREAD_UNDERSTANDING_NOT_OWNED/u);
+      await rejected(() => understand(stranger, menu, 'x', [], { session: strangerSession, sp: s1.sp }), ['42501'], /THREAD_UNDERSTANDING_NOT_OWNED/u);
+      await rejected(() => understand(user, cafe, 'x', [{ relatedThreadId: theirs, relation: 'RELATED' }], at), ['42501'], /THREAD_UNDERSTANDING_NOT_OWNED/u);
+      await rejected(() => understand(user, cafe, 'x', [], { session: strangerSession, sp: s1.sp }), ['42501'], /THREAD_UNDERSTANDING_NOT_OWNED/u, 'another person\'s session');
+      await rejected(() => understand(user, cafe, 'x', [], { session, sp: u2.sp + 1 }), ['22023'], /THREAD_UNDERSTANDING_INVALID/u, 'a position not yet committed');
+      await rejected(() => understand(user, cafe, null, [{ relatedThreadId: menu, relation: 'RELATED' }], { session, sp: u1.sp }), ['22023'], /THREAD_UNDERSTANDING_INVALID/u,
+        'never related before the topic exists (no hindsight)');
       for (const [name, relations] of [['x'.repeat(61), []], ['   ', []], ['x', [{ relatedThreadId: cafe, relation: 'PARENT' }]],
         ['x', [{ relatedThreadId: cafe, relation: 'RELATED' }].map((r) => ({ ...r, relatedThreadId: 'not-a-uuid' }))], ['x', [{ relatedThreadId: cafe }]],
         ['x', ['RELATED']]]) {
-        await rejected(() => understand(user, cafe, name, relations), ['22023'], /THREAD_UNDERSTANDING_INVALID/u);
+        await rejected(() => understand(user, cafe, name, relations, at), ['22023'], /THREAD_UNDERSTANDING_INVALID/u);
       }
-      await rejected(() => understand(user, cafe, 'x', [{ relatedThreadId: cafe, relation: 'RELATED' }]), ['22023'], /THREAD_UNDERSTANDING_INVALID/u);
+      await rejected(() => understand(user, cafe, 'x', [{ relatedThreadId: cafe, relation: 'RELATED' }], at), ['22023'], /THREAD_UNDERSTANDING_INVALID/u);
       await owner();
       assert.equal((await rows(`SELECT count(*)::int AS n FROM ${NAMES} WHERE thread_id = $1`, [cafe]))[0].n, 0, 'a refusal writes nothing');
       await rejected(() => q(`UPDATE ${NAMES} SET name_text = 'changed' WHERE thread_id = $1`, [menu]), ['55000'], /append-only/u);
-      await rejected(() => q(`UPDATE ${RELATIONS} SET relation = 'RELATED' WHERE thread_id = $1`, [menu]), ['55000'], /append-only/u);
+      await rejected(() => q(`UPDATE ${RELATIONS} SET relation = 'RELATED' WHERE user_id = $1`, [user]), ['55000'], /append-only/u);
     });
     await report.isolated('T5 the name of a topic: alias, then QANDEEL\'s name, then the grounding wording - COSMOS, the evaluator and Replay', async () => {
       const x = await activeCall();
       const [u1, u2, u3] = await units(x.user, x.session, ['USER', 'USER', 'USER']);
       const named = await thread(x.user, x.session, u2, 'المكان ده');
       const unnamed = await thread(x.user, x.session, u1, 'الشغل');
-      assert.equal(await understand(x.user, named, 'فكرة فتح الكافيه', []), 'RECORDED');
+      assert.equal(await understand(x.user, named, 'فكرة فتح الكافيه', [], { session: x.session, sp: u2.sp }), 'RECORDED');
       // COSMOS: QANDEEL's name over the wording; the wording where QANDEEL named nothing.
       let names = await worldNames(x.user);
       assert.deepEqual(names[named], ['فكرة فتح الكافيه', 'QANDEEL_NAME']);
@@ -427,7 +444,7 @@ async function verifyBehaviour(report) {
       // Isolation: another person sees nothing.
       assert.deepEqual(await nameAt(await human(), named, x.session, u3.sp), [null, 'NONE', 'NONE']);
     });
-    await report.isolated('T6 the unanalysed written exchanges: oldest first, after the latest analysed turn, never another person\'s', async () => {
+    await report.isolated('T6 the unanalysed written exchanges: oldest first, a stranded one marked (D2), never another person\'s', async () => {
       const user = await human();
       const session = await newSession(user);
       const exchange = async (analysed) => {
@@ -442,15 +459,19 @@ async function verifyBehaviour(report) {
         }
         return e;
       };
-      const read = async (who, before) => (await server(`SELECT id, role FROM ${UNANALYSED.replace(/\(uuid.*$/u, '')}($1, $2, $3)`, [who, session, before])).map((r) => r.id);
+      const marked = async (who, before) => (await server(`SELECT id, stranded FROM ${UNANALYSED.replace(/\(uuid.*$/u, '')}($1, $2, $3)`, [who, session, before]))
+        .map((r) => [r.id, r.stranded]);
+      const read = async (who, before) => (await marked(who, before)).map(([id]) => id);
       const stranded = await exchange(false);
       await exchange(true);
       const e1 = await exchange(false);
       const e2 = await exchange(false);
       const now = await exchange(false);
-      assert.deepEqual(await read(user, now.u), [e1.u, e1.a, e2.u, e2.a], 'the failed exchanges after the latest analysed one, in order');
-      assert.ok(!(await read(user, now.u)).includes(stranded.u), 'one before an analysed turn cannot be analysed in order and is not offered');
-      assert.deepEqual(await read(user, e1.u), [], 'nothing before the first of them');
+      // RE-ANCHORED (D2, the Product Owner, 2026-12-02): an exchange before a later analysed turn is no longer withheld;
+      // it is offered, marked stranded, so its knowledge can still be acquired - at the current position, never its own.
+      assert.deepEqual(await marked(user, now.u), [[stranded.u, true], [stranded.a, true], [e1.u, false], [e1.a, false], [e2.u, false], [e2.a, false]],
+        'every unanalysed exchange, oldest first; the one before an analysed turn marked stranded');
+      assert.deepEqual(await marked(user, e1.u), [[stranded.u, true], [stranded.a, true]], 'only what precedes the given turn');
       assert.deepEqual(await read(await human(), now.u), [], 'nothing of another person');
       await owner();
       await q(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint,
@@ -458,7 +479,13 @@ async function verifyBehaviour(report) {
                  segmentation_prompt_version)
                VALUES (gen_random_uuid(), $1, $2, $3, sha256($4::bytea), sha256($4::bytea), 1, 'v1', 'v1', 'PROBE', 'probe', 'v1')`,
       [user, session, e1.u, Buffer.from(e1.u)]);
-      assert.deepEqual(await read(user, now.u), [e2.u, e2.a], 'an analysed exchange is never offered again');
+      assert.deepEqual(await read(user, now.u), [stranded.u, stranded.a, e2.u, e2.a], 'an analysed exchange is never offered again');
+      await q(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint,
+                 source_content_sha256, unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model,
+                 segmentation_prompt_version)
+               VALUES (gen_random_uuid(), $1, $2, $3, sha256($4::bytea), sha256($4::bytea), 1, 'v1', 'v1', 'PROBE', 'probe', 'v1')`,
+      [user, session, stranded.u, Buffer.from(stranded.u)]);
+      assert.deepEqual(await read(user, now.u), [e2.u, e2.a], 'a stranded exchange, once kept, is never offered again');
       await rejected(() => read(user, null), ['22023'], /VOICE_REQUEST_INVALID/u);
     });
     await report.isolated('T7 the failure history: paid and internal failures counted, an unreachable provider never; codes only', async () => {
@@ -473,6 +500,64 @@ async function verifyBehaviour(report) {
       await record(user, session, e.u, 'TEXT', 'ESTABLISHED', null, []);
       assert.deepEqual(await history(user), { paid_failures: 3, latest_class: 'STALE' });
       assert.deepEqual(await history(await human()), { paid_failures: 0, latest_class: null }, 'nothing of another person');
+    });
+    await report.isolated('T8 evolving relations (D1): discovered later, corrected, withdrawn, never duplicated, the past kept as it was known', async () => {
+      const user = await human();
+      const session = await newSession(user);
+      const [u1, u2, u3, u4, u5, u6] = await units(user, session, ['USER', 'USER', 'USER', 'USER', 'USER', 'USER']);
+      const work = await thread(user, session, u1, 'الشغل');
+      const sleep = await thread(user, session, u2, 'النوم');
+      const travel = await thread(user, session, u3, 'السفر');
+      const all = [work, sleep, travel];
+      const FOCUS = 'focus-resolution-anchored-v4';
+      // The projections these fixtures support: Replay's topic at every position, and the current Personal World.
+      const projection = async () => {
+        const replay = [];
+        for (const unit of [u1, u2, u3, u4, u5, u6]) for (const t of all) replay.push(await nameAt(user, t, session, unit.sp));
+        return JSON.stringify([replay, await worldNames(user)]);
+      };
+      const before = await projection();
+      await owner();
+      // 1. Two topics established independently, unrelated until the conversation says otherwise.
+      assert.deepEqual(await relationsOf(user, all), [], 'independent at establishment');
+      assert.equal(await understand(user, sleep, null, [{ relatedThreadId: work, relation: 'RELATED' }], { session, sp: u4.sp }, FOCUS), 'RECORDED');
+      assert.deepEqual(await relationsOf(user, all), [pair(sleep, work, 'RELATED')], 'related later, between two existing topics');
+      // 5. An equivalent judgement - repeated, or stated from the other side - writes nothing.
+      assert.equal(await understand(user, sleep, null, [{ relatedThreadId: work, relation: 'RELATED' }], { session, sp: u4.sp }, FOCUS), 'ALREADY_RECORDED');
+      assert.equal(await understand(user, work, null, [{ relatedThreadId: sleep, relation: 'RELATED' }], { session, sp: u5.sp }, FOCUS), 'ALREADY_RECORDED');
+      // 2. A correction: the sleep problem is part of the work topic.
+      assert.equal(await understand(user, sleep, null, [{ relatedThreadId: work, relation: 'PART_OF' }], { session, sp: u5.sp }, FOCUS), 'RECORDED');
+      assert.equal(await understand(user, work, null, [{ relatedThreadId: sleep, relation: 'CONTAINS' }], { session, sp: u5.sp }, FOCUS), 'ALREADY_RECORDED',
+        'the same understanding from the broader side');
+      assert.deepEqual(await relationsOf(user, all), [pair(sleep, work, 'PART_OF')], 'the latest understanding is the current one');
+      // 3. The person corrects it: they are not connected after all.
+      assert.equal(await understand(user, work, null, [{ relatedThreadId: sleep, relation: 'NOT_RELATED' }], { session, sp: u6.sp }, FOCUS), 'RECORDED');
+      assert.deepEqual(await relationsOf(user, all), [], 'withdrawn');
+      // 4. A pair never related stays independent: NOT_RELATED there writes nothing.
+      assert.equal(await understand(user, travel, null, [{ relatedThreadId: work, relation: 'NOT_RELATED' }], { session, sp: u6.sp }, FOCUS), 'ALREADY_RECORDED');
+      await owner();
+      const history = await rows(`SELECT relation, understood_sp FROM ${RELATIONS} WHERE user_id = $1 ORDER BY id`, [user]);
+      assert.deepEqual(history.map((r) => [r.relation, r.understood_sp]),
+        [[pair(sleep, work, 'RELATED')[2], u4.sp], [pair(sleep, work, 'PART_OF')[2], u5.sp], ['NOT_RELATED', u6.sp]],
+        'one record per change, each at the position it was understood; none rewritten');
+      // 6. The past as it was known: nothing before it was understood, and each position keeps its own understanding.
+      assert.deepEqual(await relationsOf(user, all, { session, sp: u3.sp }), [], 'no hindsight before the discovery');
+      assert.deepEqual(await relationsOf(user, all, { session, sp: u4.sp }), [pair(sleep, work, 'RELATED')]);
+      assert.deepEqual(await relationsOf(user, all, { session, sp: u5.sp }), [pair(sleep, work, 'PART_OF')]);
+      assert.deepEqual(await relationsOf(user, all, { session, sp: u6.sp }), []);
+      // Another session knows what was recorded before its own position was committed.
+      const later = await newSession(user);
+      const [l1] = await units(user, later, ['USER']);
+      await q("SET LOCAL session_replication_role = 'replica'");
+      await q('UPDATE public.conversation_units SET created_at = clock_timestamp() WHERE id = $1', [l1.id]);
+      await q("SET LOCAL session_replication_role = 'origin'");
+      assert.deepEqual(await relationsOf(user, all, { session: later, sp: l1.sp }), [], 'the withdrawal, known by then');
+      // The existing projections are untouched by any of it.
+      assert.equal(await projection(), before, 'Replay\'s topics at every position and the Personal World are byte-identical');
+      await owner();
+      // Isolation.
+      assert.deepEqual(await relationsOf(await human(), all), [], 'nothing of another person');
+      await rejected(() => relationsOf(user, all, { session, sp: null }), ['22023'], /VOICE_REQUEST_INVALID/u);
     });
     await report.isolated('T2c the account erasure removes the person\'s diagnostics with the person', async () => {
       const user = await human();

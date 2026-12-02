@@ -170,12 +170,29 @@ export interface FocusCandidate {
   readonly priorGroundingCuIds: readonly string[];
 }
 
+/**
+ * INTEL-RECOVERY-01 D1 - how two already-established topics relate, as the person's own words make it clear.
+ * PART_OF / CONTAINS are each other's inverse; NOT_RELATED withdraws an earlier understanding. Optional and never forced:
+ * the model may find no relation, or stay unsure, and then says nothing.
+ */
+export const FOCUS_TOPIC_RELATIONS = Object.freeze(['PART_OF', 'CONTAINS', 'RELATED', 'NOT_RELATED'] as const);
+export type FocusTopicRelationKind = (typeof FOCUS_TOPIC_RELATIONS)[number];
+
+/** One relation between two focus candidates: `focusCandidateId` is `relation` of `relatedFocusCandidateId`. */
+export interface FocusTopicRelation {
+  readonly focusCandidateId: string;
+  readonly relatedFocusCandidateId: string;
+  readonly relation: FocusTopicRelationKind;
+}
+
 /** Everything legitimately known BEFORE the current CU, and nothing later. */
 export interface PriorContext {
   readonly priorCus: readonly PriorCuContext[];
   readonly referenceHandles: readonly ReferenceHandleCandidate[];
   readonly focusCandidates: readonly FocusCandidate[];
   readonly currentFocusCandidateId: string | null;
+  /** INTEL-RECOVERY-01 D1: the latest understood relations among `focusCandidates` (NOT_RELATED never appears here). */
+  readonly topicRelations?: readonly FocusTopicRelation[];
 }
 
 /** The one-CU, prior-context-only evaluator input (§6). */
@@ -251,6 +268,12 @@ export interface PreparedConversationalFocusResult {
    * Content-free codes only (never text). Absent on results built outside the evaluator (fixtures).
    */
   readonly diagnostics?: FocusEvaluationDiagnostics;
+  /**
+   * INTEL-RECOVERY-01 D1: the relation discoveries or corrections this unit's own words make clear, between focus
+   * candidates known before it. Not part of the canonical focus record: the relation ledger keeps them, at this unit's
+   * semantic position. Absent when the unit says nothing about how its subjects relate.
+   */
+  readonly topicRelations?: readonly FocusTopicRelation[];
 }
 
 /** INTEL-RECOVERY-01 - the normaliser's repair codes. Each names a STRUCTURAL repair, never the content repaired. */
@@ -271,6 +294,7 @@ export const FOCUS_REPAIR_CODES = Object.freeze([
   'FOCUS_GROUNDING_PROMOTED',
   'FOCUS_GROUNDING_UNUSABLE',
   'START_CONVERTED_TO_ATTEND',
+  'TOPIC_RELATION_DROPPED',
 ] as const);
 export type FocusRepairCode = (typeof FOCUS_REPAIR_CODES)[number];
 
@@ -294,6 +318,8 @@ export const MAX_FOCUS_SOURCE_CHARS = 20_000;
 export const MAX_FOCUS_ANCHOR_CHARS = 4_000;
 export const MAX_REFERENCES_PER_CU = 32;
 export const MAX_CLAIM_ATTRIBUTIONS_PER_CU = 16;
+/** INTEL-RECOVERY-01 D1: a structural bound on one unit's relation statements, never a target. */
+export const MAX_TOPIC_RELATIONS_PER_CU = 16;
 export const MAX_FUNCTIONS_PER_CU = CONVERSATIONAL_FUNCTIONS.length;
 
 /** Evaluator and policy identity recorded on every prepared result. */

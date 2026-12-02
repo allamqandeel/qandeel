@@ -28,7 +28,7 @@
 --      what the topic is called (in the person's own language and dialect, or nothing when it is not yet clear) and how
 --      it relates to topics the person already has (PART_OF / CONTAINS / RELATED, or nothing). Both are stored in their
 --      own append-only, owner-scoped ledgers - never on conversation_threads, whose shape 0068 keeps label- and
---      parent-free - by server_record_thread_semantic_knowledge_v1, first record wins. The five readers of a Thread's name
+--      parent-free - by server_record_thread_semantic_knowledge_v1 (a name: first record wins; relations: see 7). The five readers of a Thread's name
 --      (0199, 0200, 0204, 0208's Replay resolver and so its moment read) gain ONE branch: the person's own alias, then
 --      QANDEEL's name, then the person's grounding wording, then nothing. A rename always wins; Replay shows QANDEEL's
 --      name only from the position the Thread was established at (the judgement that named it), never before.
@@ -36,6 +36,19 @@
 --      (server_read_unanalysed_written_exchanges_v1) and analysed first, in order, by the person's next message; how
 --      many paid attempts a turn's analysis has spent is read from its own content-free diagnostics
 --      (server_read_semantic_failure_history_v1), so the written path has the call queue's one bound.
+--
+-- The Product Owner's final decisions (2026-12-02) add:
+--
+--   7. EVOLVING RELATIONS (D1). A relation is no longer fixed at a topic's establishment. The relations ledger is an
+--      append-only history of what QANDEEL understood about a PAIR of the person's topics and WHEN (the session and the
+--      semantic position of the unit that made it clear): a relation discovered between two existing topics, a correction,
+--      or a withdrawal (NOT_RELATED). Each record is stored once per change - an equivalent judgement writes nothing - and
+--      the latest record of a pair is the current understanding; every earlier one stays, so the state at any past
+--      position is the records known by then (server_read_thread_relations_v1). Nothing is merged, moved or ranked.
+--   8. STRANDED WRITTEN KNOWLEDGE (D2). A written exchange left unanalysed BEFORE a later analysed turn is offered too,
+--      marked `stranded`: the API keeps it whole and uncertain at the CURRENT position (no provider request), so the next
+--      message's own judgement may understand it from what the person says now. Its turn and every committed position
+--      before now are untouched: nothing is analysed as if it had been understood earlier.
 -- Unchanged and still enforced: the owner, user isolation (every command proves the turn is the caller's), the Session
 -- Semantic Clock, the half coordinator's order gate, integrity abandonment, the daily attempt budget (a safety net; the
 -- commercial obligation stays QAN-BL-INTEL-08's) and the account erasure (every new row cascades from its user, session
@@ -591,27 +604,35 @@ CREATE TABLE public.conversation_thread_semantic_names (
 );
 CREATE INDEX conversation_thread_semantic_names_user_idx ON public.conversation_thread_semantic_names (user_id);
 
--- How a new Thread relates to a topic the person already had, as the same judgement understood it, from the new
--- Thread's side: PART_OF (it is a part of that broader topic), CONTAINS (that topic is a part of it), RELATED. No
--- hierarchy is imposed: a Thread may have none, one or several, and nothing is ever merged or moved by a relation.
+-- What QANDEEL understood about how two of the person's topics relate, and WHEN (D1): an append-only history, one record
+-- per change of the pair's understanding. A pair is stored in one orientation (thread_id < related_thread_id), the
+-- relation read from thread_id's side: PART_OF (it is a part of the other, broader topic), CONTAINS (the other is a part
+-- of it), RELATED, or NOT_RELATED (an earlier understanding withdrawn). The latest record of a pair is the current
+-- understanding; a pair with no record, or whose latest is NOT_RELATED, is unrelated. No hierarchy is imposed, and
+-- nothing is ever merged, moved or ranked by a relation. understood_session_id / understood_sp is the unit whose
+-- judgement made it clear (the Session Semantic Clock is the chronology authority); prompt_version names the judgement.
 CREATE TABLE public.conversation_thread_semantic_relations (
   id bigint GENERATED ALWAYS AS IDENTITY,
   thread_id uuid NOT NULL,
   related_thread_id uuid NOT NULL,
   user_id uuid NOT NULL,
   relation text NOT NULL,
+  understood_session_id uuid NOT NULL,
+  understood_sp integer NOT NULL,
   prompt_version text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   CONSTRAINT conversation_thread_semantic_relations_pk PRIMARY KEY (id),
   CONSTRAINT conversation_thread_semantic_relations_thread_fk FOREIGN KEY (thread_id) REFERENCES public.conversation_threads (id) ON DELETE CASCADE,
   CONSTRAINT conversation_thread_semantic_relations_related_fk FOREIGN KEY (related_thread_id) REFERENCES public.conversation_threads (id) ON DELETE CASCADE,
-  CONSTRAINT conversation_thread_semantic_relations_pair_key UNIQUE (thread_id, related_thread_id),
-  CONSTRAINT conversation_thread_semantic_relations_self_check CHECK (thread_id <> related_thread_id),
-  CONSTRAINT conversation_thread_semantic_relations_relation_check CHECK (relation IN ('PART_OF', 'CONTAINS', 'RELATED')),
+  CONSTRAINT conversation_thread_semantic_relations_session_fk FOREIGN KEY (understood_session_id) REFERENCES public.conversation_sessions (id) ON DELETE CASCADE,
+  CONSTRAINT conversation_thread_semantic_relations_order_check CHECK (thread_id < related_thread_id),
+  CONSTRAINT conversation_thread_semantic_relations_relation_check CHECK (relation IN ('PART_OF', 'CONTAINS', 'RELATED', 'NOT_RELATED')),
+  CONSTRAINT conversation_thread_semantic_relations_sp_check CHECK (understood_sp >= 1),
   CONSTRAINT conversation_thread_semantic_relations_prompt_check CHECK (char_length(prompt_version) BETWEEN 1 AND 128)
 );
+CREATE INDEX conversation_thread_semantic_relations_pair_idx ON public.conversation_thread_semantic_relations (user_id, thread_id, related_thread_id, id);
 CREATE INDEX conversation_thread_semantic_relations_related_idx ON public.conversation_thread_semantic_relations (related_thread_id);
-CREATE INDEX conversation_thread_semantic_relations_user_idx ON public.conversation_thread_semantic_relations (user_id);
+CREATE INDEX conversation_thread_semantic_relations_session_idx ON public.conversation_thread_semantic_relations (understood_session_id);
 
 CREATE FUNCTION public.reject_conversation_thread_semantic_mutation()
 RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
@@ -627,31 +648,43 @@ CREATE TRIGGER conversation_thread_semantic_relations_append_only
 ALTER TABLE public.conversation_thread_semantic_names ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.conversation_thread_semantic_relations ENABLE ROW LEVEL SECURITY;
 
--- The one writer. Every Thread named must be the caller's; an unusable name or relation is refused whole (the API has
--- already normalised them, so a refusal here is a defect, never a judgement). Idempotent: the first record wins, a
--- repeated record changes nothing. OUTCOMES: RECORDED, or ALREADY_RECORDED when nothing new was written.
+-- The one writer, at the position of the unit whose judgement understood it (p_session_id / p_sp). Every Thread named
+-- must be the caller's, the session the caller's and the position already committed; a Thread of that same session is
+-- related only from its establishing position on (no hindsight). An unusable name or relation is refused whole (the API
+-- has already normalised them, so a refusal here is a defect, never a judgement). A name: the first record wins. A
+-- relation: recorded only when it CHANGES the pair's current understanding - an equivalent judgement, or NOT_RELATED for
+-- a pair never related, writes nothing (D1). OUTCOMES: RECORDED, or ALREADY_RECORDED when nothing new was written.
 CREATE FUNCTION public.server_record_thread_semantic_knowledge_v1(p_user_id uuid, p_thread_id uuid, p_topic_name text,
-  p_relations jsonb, p_prompt_version text)
+  p_relations jsonb, p_prompt_version text, p_session_id uuid, p_sp integer)
 RETURNS text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_name text := CASE WHEN p_topic_name IS NULL THEN NULL ELSE btrim(regexp_replace(p_topic_name, '\s+', ' ', 'g')) END;
   v_relation jsonb;
   v_related uuid;
+  v_kind text;
+  v_low uuid;
+  v_high uuid;
+  v_latest text;
   v_written integer := 0;
   v_count integer;
 BEGIN
   IF p_user_id IS NULL OR p_thread_id IS NULL OR p_relations IS NULL OR jsonb_typeof(p_relations) <> 'array'
      OR p_prompt_version IS NULL OR char_length(p_prompt_version) NOT BETWEEN 1 AND 128
+     OR p_session_id IS NULL OR p_sp IS NULL OR p_sp < 1
      OR (v_name IS NOT NULL AND char_length(v_name) NOT BETWEEN 1 AND 60) THEN
     RAISE EXCEPTION 'THREAD_UNDERSTANDING_INVALID' USING ERRCODE = '22023';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.conversation_threads t WHERE t.id = p_thread_id AND t.user_id = p_user_id) THEN
+  IF NOT EXISTS (SELECT 1 FROM public.conversation_threads t WHERE t.id = p_thread_id AND t.user_id = p_user_id)
+     OR NOT EXISTS (SELECT 1 FROM public.conversation_sessions s WHERE s.id = p_session_id AND s.user_id = p_user_id) THEN
     RAISE EXCEPTION 'THREAD_UNDERSTANDING_NOT_OWNED' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.session_semantic_clocks c WHERE c.session_id = p_session_id AND c.user_id = p_user_id AND c.current_sp >= p_sp) THEN
+    RAISE EXCEPTION 'THREAD_UNDERSTANDING_INVALID' USING ERRCODE = '22023';
   END IF;
   FOR v_relation IN SELECT e.value FROM jsonb_array_elements(p_relations) AS e(value) LOOP
     IF jsonb_typeof(v_relation) <> 'object' OR jsonb_typeof(v_relation -> 'relatedThreadId') <> 'string'
-       OR NOT coalesce(v_relation ->> 'relation' IN ('PART_OF', 'CONTAINS', 'RELATED'), false)
+       OR NOT coalesce(v_relation ->> 'relation' IN ('PART_OF', 'CONTAINS', 'RELATED', 'NOT_RELATED'), false)
        OR (v_relation ->> 'relatedThreadId') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
       RAISE EXCEPTION 'THREAD_UNDERSTANDING_INVALID' USING ERRCODE = '22023';
     END IF;
@@ -662,6 +695,10 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM public.conversation_threads t WHERE t.id = v_related AND t.user_id = p_user_id) THEN
       RAISE EXCEPTION 'THREAD_UNDERSTANDING_NOT_OWNED' USING ERRCODE = '42501';
     END IF;
+    IF EXISTS (SELECT 1 FROM public.conversation_threads t WHERE t.id IN (p_thread_id, v_related)
+                AND t.established_session_id = p_session_id AND t.established_sp > p_sp) THEN
+      RAISE EXCEPTION 'THREAD_UNDERSTANDING_INVALID' USING ERRCODE = '22023';
+    END IF;
   END LOOP;
   IF v_name IS NOT NULL THEN
     INSERT INTO public.conversation_thread_semantic_names (thread_id, user_id, name_text, prompt_version)
@@ -671,25 +708,77 @@ BEGIN
     v_written := v_written + v_count;
   END IF;
   FOR v_relation IN SELECT e.value FROM jsonb_array_elements(p_relations) AS e(value) LOOP
-    INSERT INTO public.conversation_thread_semantic_relations (thread_id, related_thread_id, user_id, relation, prompt_version)
-    VALUES (p_thread_id, (v_relation ->> 'relatedThreadId')::uuid, p_user_id, v_relation ->> 'relation', p_prompt_version)
-    ON CONFLICT (thread_id, related_thread_id) DO NOTHING;
-    GET DIAGNOSTICS v_count = ROW_COUNT;
-    v_written := v_written + v_count;
+    v_related := (v_relation ->> 'relatedThreadId')::uuid;
+    v_kind := v_relation ->> 'relation';
+    -- One orientation per pair: the relation is restated from the lower id's side.
+    IF p_thread_id < v_related THEN
+      v_low := p_thread_id; v_high := v_related;
+    ELSE
+      v_low := v_related; v_high := p_thread_id;
+      v_kind := CASE v_kind WHEN 'PART_OF' THEN 'CONTAINS' WHEN 'CONTAINS' THEN 'PART_OF' ELSE v_kind END;
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('thread-relation:' || v_low::text || ':' || v_high::text, 0));
+    SELECT r.relation INTO v_latest FROM public.conversation_thread_semantic_relations r
+     WHERE r.user_id = p_user_id AND r.thread_id = v_low AND r.related_thread_id = v_high
+     ORDER BY r.id DESC LIMIT 1;
+    IF NOT FOUND THEN v_latest := NULL; END IF;
+    CONTINUE WHEN v_latest IS NOT DISTINCT FROM v_kind OR (v_kind = 'NOT_RELATED' AND v_latest IS NULL);
+    INSERT INTO public.conversation_thread_semantic_relations (thread_id, related_thread_id, user_id, relation, understood_session_id,
+      understood_sp, prompt_version)
+    VALUES (v_low, v_high, p_user_id, v_kind, p_session_id, p_sp, p_prompt_version);
+    v_written := v_written + 1;
   END LOOP;
   RETURN CASE WHEN v_written > 0 THEN 'RECORDED' ELSE 'ALREADY_RECORDED' END;
+END$$;
+
+-- The understanding of how the given topics relate, as it is NOW (p_as_of_session_id / p_as_of_sp NULL) or as it was
+-- known at a past position (D1): the latest record of each pair among p_thread_ids known by then - a record of that same
+-- session at or before the position, or a record written before the unit at that position was committed - and only
+-- where that latest record relates them. Rows in the stored orientation (thread_id < related_thread_id). Nothing of
+-- another person; at most 256 topics per read.
+CREATE FUNCTION public.server_read_thread_relations_v1(p_user_id uuid, p_thread_ids uuid[], p_as_of_session_id uuid, p_as_of_sp integer)
+RETURNS TABLE (thread_id uuid, related_thread_id uuid, relation text, understood_session_id uuid, understood_sp integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+#variable_conflict use_column
+DECLARE
+  v_at timestamptz;
+BEGIN
+  IF p_user_id IS NULL OR p_thread_ids IS NULL OR cardinality(p_thread_ids) > 256
+     OR (p_as_of_session_id IS NULL) <> (p_as_of_sp IS NULL) OR p_as_of_sp < 1 THEN
+    RAISE EXCEPTION 'VOICE_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  IF p_as_of_session_id IS NOT NULL THEN
+    SELECT min(u.created_at) INTO v_at FROM public.conversation_units u
+     WHERE u.session_id = p_as_of_session_id AND u.user_id = p_user_id AND u.session_position = p_as_of_sp;
+    IF v_at IS NULL THEN RETURN; END IF;
+  END IF;
+  RETURN QUERY
+  SELECT latest.thread_id, latest.related_thread_id, latest.relation, latest.understood_session_id, latest.understood_sp
+    FROM (SELECT DISTINCT ON (r.thread_id, r.related_thread_id) r.thread_id, r.related_thread_id, r.relation,
+                 r.understood_session_id, r.understood_sp
+            FROM public.conversation_thread_semantic_relations r
+           WHERE r.user_id = p_user_id AND r.thread_id = ANY (p_thread_ids) AND r.related_thread_id = ANY (p_thread_ids)
+             AND (p_as_of_session_id IS NULL
+                  OR (r.understood_session_id = p_as_of_session_id AND r.understood_sp <= p_as_of_sp)
+                  OR (r.understood_session_id <> p_as_of_session_id AND r.created_at < v_at))
+           ORDER BY r.thread_id, r.related_thread_id, r.id DESC) latest
+   WHERE latest.relation <> 'NOT_RELATED'
+   ORDER BY latest.thread_id, latest.related_thread_id;
 END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. NO LOST WRITTEN KNOWLEDGE (C3).
 -- ---------------------------------------------------------------------------------------------------------------------
--- The completed written exchanges of the caller's session that are not yet analysed, BEFORE the given USER turn and
--- after the session's latest analysed USER turn (so analysing them now keeps the session's order), oldest first: the
--- USER turn and its ASSISTANT reply, in the columns of 0191's analysis turn read. An exchange in the call analysis
--- order is the worker's, never this read's. Nothing of another person; an unknown turn answers nothing.
+-- The completed written exchanges of the caller's session that are not yet analysed, BEFORE the given USER turn, oldest
+-- first: the USER turn and its ASSISTANT reply, in the columns of 0191's analysis turn read. `stranded` (D2) marks an
+-- exchange that precedes the session's latest analysed USER turn: it can no longer be analysed in its own place, so the
+-- API keeps it whole and uncertain at the current position (no provider request) for later understanding; one after it
+-- is analysed in order, as before. An exchange in the call analysis order is the worker's, never this read's. Nothing of
+-- another person; an unknown turn answers nothing.
 CREATE FUNCTION public.server_read_unanalysed_written_exchanges_v1(p_user_id uuid, p_session_id uuid, p_before_user_turn_id uuid)
 RETURNS TABLE (id uuid, session_id uuid, role text, status text, content text, processing_path text, routing_reason text,
-               source_turn_id uuid, idempotency_key text, created_at timestamptz, updated_at timestamptz, completed_at timestamptz)
+               source_turn_id uuid, idempotency_key text, created_at timestamptz, updated_at timestamptz, completed_at timestamptz,
+               stranded boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 #variable_conflict use_column
 DECLARE
@@ -707,20 +796,22 @@ BEGIN
      AND EXISTS (SELECT 1 FROM public.conversation_unit_commit_batches b WHERE b.source_turn_id = t.id);
   RETURN QUERY
   WITH pending AS (
-    SELECT u.id AS user_turn, a.id AS assistant_turn
+    SELECT u.id AS user_turn, a.id AS assistant_turn, (v_after IS NOT NULL AND u.created_at < v_after) AS stranded
       FROM public.conversation_turns u
       JOIN public.conversation_turns a ON a.source_turn_id = u.id AND a.role = 'ASSISTANT' AND a.status = 'COMPLETED'
                                       AND a.user_id = p_user_id AND a.session_id = p_session_id
      WHERE u.session_id = p_session_id AND u.user_id = p_user_id AND u.role = 'USER' AND u.status = 'COMPLETED'
        AND (u.created_at, u.id) < (v_before.created_at, v_before.id)
-       AND (v_after IS NULL OR u.created_at > v_after)
        AND NOT EXISTS (SELECT 1 FROM public.conversation_unit_commit_batches b WHERE b.source_turn_id = u.id)
        AND NOT EXISTS (SELECT 1 FROM voice_private.call_analysis_queue q WHERE q.turn_id = u.id OR q.assistant_turn_id = u.id)
+  ), members AS (
+    SELECT pending.user_turn AS turn_id, pending.stranded FROM pending
+    UNION ALL SELECT pending.assistant_turn, pending.stranded FROM pending
   )
   SELECT t.id, t.session_id, t.role::text, t.status::text, t.content, t.processing_path::text, t.routing_reason,
-         t.source_turn_id, t.idempotency_key, t.created_at, t.updated_at, t.completed_at
+         t.source_turn_id, t.idempotency_key, t.created_at, t.updated_at, t.completed_at, m.stranded
     FROM public.conversation_turns t
-   WHERE t.id IN (SELECT pending.user_turn FROM pending UNION ALL SELECT pending.assistant_turn FROM pending)
+    JOIN members m ON m.turn_id = t.id
    ORDER BY t.created_at, t.id;
 END$$;
 
@@ -1014,7 +1105,8 @@ BEGIN
     'public.server_record_semantic_analysis_diagnostics_v1(uuid,uuid,uuid,text,text,text,text[],integer)',
     'public.server_read_semantic_failure_class_v1(uuid,uuid)',
     'public.server_read_turn_is_memory_command_v1(uuid,uuid)',
-    'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text)',
+    'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text,uuid,integer)',
+    'public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)',
     'public.server_read_unanalysed_written_exchanges_v1(uuid,uuid,uuid)',
     'public.server_read_semantic_failure_history_v1(uuid,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', fn);
@@ -1046,7 +1138,8 @@ BEGIN
        OR has_function_privilege('authenticated', 'public.server_record_semantic_analysis_diagnostics_v1(uuid,uuid,uuid,text,text,text,text[],integer)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'public.server_read_semantic_failure_class_v1(uuid,uuid)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'public.server_read_turn_is_memory_command_v1(uuid,uuid)', 'EXECUTE')
-       OR has_function_privilege('authenticated', 'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.server_record_thread_semantic_knowledge_v1(uuid,uuid,text,jsonb,text,uuid,integer)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'public.server_read_unanalysed_written_exchanges_v1(uuid,uuid,uuid)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'public.server_read_semantic_failure_history_v1(uuid,uuid)', 'EXECUTE')
        OR has_table_privilege('authenticated', 'public.conversation_thread_semantic_names', 'SELECT')

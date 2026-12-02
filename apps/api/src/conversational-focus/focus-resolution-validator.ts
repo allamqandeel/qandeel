@@ -28,9 +28,11 @@ import {
   CLAIM_FRAMES,
   CLAIMANT_KINDS,
   CONVERSATIONAL_FUNCTIONS,
+  FOCUS_TOPIC_RELATIONS,
   MAX_CLAIM_ATTRIBUTIONS_PER_CU,
   MAX_FUNCTIONS_PER_CU,
   MAX_REFERENCES_PER_CU,
+  MAX_TOPIC_RELATIONS_PER_CU,
   REFERENCE_RESOLUTION_STATES,
   SEQUENCE_POSITIONS,
   type AttentionKind,
@@ -42,6 +44,7 @@ import {
   type ExtractiveAnchor,
   type FocusEvaluationRejectionReason,
   type FocusRepairCode,
+  type FocusTopicRelation,
   type MappedAnchor,
   type PreparedAttention,
   type PreparedClaimAttribution,
@@ -60,6 +63,8 @@ export interface ValidatedFocusResolution {
   readonly references: readonly PreparedReferenceResolution[];
   readonly claimAttributions: readonly PreparedClaimAttribution[];
   readonly attention: PreparedAttention;
+  /** INTEL-RECOVERY-01 D1: present only when the unit makes a relation between known topics clear. */
+  readonly topicRelations?: readonly FocusTopicRelation[];
 }
 
 export type FocusResolutionValidationResult =
@@ -210,11 +215,58 @@ export function validateFocusResolutionProposal(
   // 5. Independent attention (§15): the model's judgement, made storable.
   const attention = normaliseAttention(proposal.attention, input, text, references, focusById, repairs);
 
+  // 6. INTEL-RECOVERY-01 D1 - optional relation discoveries or corrections between topics known before this unit. The
+  //    model's judgement is accepted as given; only identity and vocabulary are mechanical. One statement per pair.
+  const topicRelations = normaliseTopicRelations(proposal.topicRelations, focusById, repairs);
+
   return {
     outcome: 'VALID',
-    resolution: { functions, sequencePosition, targetCuId, references, claimAttributions, attention },
+    resolution: { functions, sequencePosition, targetCuId, references, claimAttributions, attention, ...(topicRelations.length > 0 ? { topicRelations } : {}) },
     repairs,
   };
+}
+
+/**
+ * INTEL-RECOVERY-01 D1. An entry names two DIFFERENT focus candidates supplied in the prior context and a frozen relation;
+ * anything else is dropped (TOPIC_RELATION_DROPPED). The first statement about a pair is kept, whichever side it is
+ * stated from. Absent or empty is the normal answer: most units say nothing about how their subjects relate.
+ */
+function normaliseTopicRelations(
+  value: unknown,
+  focusById: ReadonlyMap<string, unknown>,
+  repairs: FocusRepairCode[],
+): FocusTopicRelation[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    repairs.push('TOPIC_RELATION_DROPPED');
+    return [];
+  }
+  const kept: FocusTopicRelation[] = [];
+  const pairs = new Set<string>();
+  for (const entry of value) {
+    const usable =
+      isRecord(entry) &&
+      isString(entry.focusCandidateId) &&
+      isString(entry.relatedFocusCandidateId) &&
+      entry.focusCandidateId !== entry.relatedFocusCandidateId &&
+      focusById.has(entry.focusCandidateId) &&
+      focusById.has(entry.relatedFocusCandidateId) &&
+      isMember(FOCUS_TOPIC_RELATIONS, entry.relation);
+    if (!usable || kept.length >= MAX_TOPIC_RELATIONS_PER_CU) {
+      repairs.push('TOPIC_RELATION_DROPPED');
+      continue;
+    }
+    const a = entry.focusCandidateId as string;
+    const b = entry.relatedFocusCandidateId as string;
+    const pair = a < b ? `${a}|${b}` : `${b}|${a}`;
+    if (pairs.has(pair)) {
+      repairs.push('TOPIC_RELATION_DROPPED');
+      continue;
+    }
+    pairs.add(pair);
+    kept.push({ focusCandidateId: a, relatedFocusCandidateId: b, relation: entry.relation as FocusTopicRelation['relation'] });
+  }
+  return kept;
 }
 
 /** CU-10, repaired rather than refused: the stored state asserts exactly what the supplied identities support. */

@@ -144,7 +144,7 @@ test('migration 0071 remains frozen, 0064 - 0070 keep their exact pins, the deli
     ['apps/api/src/thread-establishment/thread-establishment-evaluator.service.ts', 'bb24af116e80bbb4fabc9103c1d4ca89d621867b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations (was 0ff65829) */],
     ['apps/api/src/thread-establishment/conversation-thread-establishment.service.ts', '105f5097dc10bcb8e717b2ac1db6aed6618c4015'],
     ['apps/api/src/conversational-focus/conversation-focus-establishment.service.ts', '88455500c66585b8d40dd4077e185e669a398a89'],
-    ['apps/api/src/conversational-focus/conversational-focus-evaluator.service.ts', '01c2ecc08cf59a83484d10ee7e55bf8af985feb1' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 2a304432): one structural re-ask, an UNCERTAIN result and the PROVIDER_FREE mode (amendment R-1, R-2) */],
+    ['apps/api/src/conversational-focus/conversational-focus-evaluator.service.ts', 'c48cef4ffef2c85c4a635f96feac50177e8449a5' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 2a304432): one structural re-ask, an UNCERTAIN result and the PROVIDER_FREE mode (amendment R-1, R-2); then by its final decisions (D1, amendment R-12): the known relations among the focus candidates reach the same judgement and what one unit states is known to every later unit (was 01c2ecc0) */],
     ['apps/api/src/thread-lifecycle/thread-continuity-evaluator.service.ts', 'c6a0078cbb99a819b66d5da7fb1cf499286686e5' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 023ad216): the neutral provider code carried on the rejection (amendment R-2); nothing else changed */],
     ['apps/api/src/thread-lifecycle/thread-lifecycle-reducer.ts', 'a435a0746a20ca872dae3d623691837cfe05e2df'],
     ['apps/api/src/runtime-identity/uuid-v5.ts', '90d8f820a13f2b75f416448f881ebdbc8de12590'],
@@ -314,7 +314,11 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   assert.ok(repository.includes("'server_record_thread_semantic_knowledge_v1'"), 'the repository calls the 0210 understanding writer');
   assert.ok(repository.includes("'server_read_unanalysed_written_exchanges_v1'"), 'the repository calls the 0210 unanalysed reader');
   assert.ok(repository.includes("'server_read_semantic_failure_history_v1'"), 'the repository calls the 0210 failure-history reader');
-  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 10, 'exactly ten RPC call sites');
+  // RE-ANCHORED by INTEL-RECOVERY-01 final decisions (0210 D1; was: exactly ten): the eleventh call site reads how the
+  // session's known topics are currently understood to relate (amendment R-12), for the focus judgement that may correct
+  // it. It is a read; it commits nothing.
+  assert.ok(repository.includes("'server_read_thread_relations_v1'"), 'the repository calls the 0210 relations reader');
+  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 11, 'exactly eleven RPC call sites');
   assert.doesNotMatch(productionCode, /commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|with_focus_v1|with_focus_and_thread_v1|with_focus_thread_lifecycle_v1|commit_conversation_units_with_full_semantic_chain_v1/u,
     'no legacy, predecessor or per-batch writer is ever called from the runtime');
   // The T-03A2 delivery reads: the snapshot now comes from the authenticated LF snapshot read; the LF catch-up read exists beside the committed-CU one.

@@ -1,7 +1,8 @@
 # QANDEEL INTEL-RECOVERY-01 — Intelligence Recovery: Controlled Amendment v1.0
 
 **Status:** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (INTEL-RECOVERY-01, 2026-12-02; extended by the
-Product Owner's Approved Completion Round, 2026-12-02: R-8 – R-11) — IMPLEMENTED (`0210`, the API, the mobile wire) — NOT
+Product Owner's Approved Completion Round, 2026-12-02: R-8 – R-11, and by the Product Owner's Final Decisions,
+2026-12-02: R-12 – R-13, the copy decision) — IMPLEMENTED (`0210`, the API, the mobile wire) — NOT
 MERGED — NOT EFFECTIVE`. It binds only when the INTEL-RECOVERY-01 pull request merges on the
 Product Owner's explicit authorization. Until then the provisions it names stay in force as written.
 
@@ -116,7 +117,8 @@ are unchanged.
 2. A relation never merges, splits, moves or re-identifies a topic; continuity (continue an existing topic vs. a new
    one) stays the continuity judgement's, unchanged. No fixed hierarchy, no count, no similarity threshold.
 3. Relations are stored in their own ledger (`conversation_thread_semantic_relations`), owner-only, never a parent
-   column on the Thread (`0068` unchanged). Rendering them is `MAP-RECOVERY`'s, not this task's.
+   column on the Thread (`0068` unchanged). Rendering them is `MAP-RECOVERY`'s, not this task's. Since the final
+   decisions the ledger is position-stamped and relations also evolve after establishment (R-12).
 4. Implicit references, corrections, negations and intent changes are understood by the focus and continuity judgements
    (R-1, R-6), and a unit kept without being understood can be understood later from a later unit (R-10.4).
 
@@ -134,14 +136,50 @@ are unchanged.
 4. Provider-free content is kept whole, in the person's words, recorded as uncertain — never deleted and never
    fabricated. Later units carry it as prior context, and the focus judgement may understand it from a later unit
    (prompt `focus-resolution-anchored-v3`) without rewriting the earlier unit or its history.
-5. A written exchange left unanalysed BEFORE a later analysed turn of the same session cannot be analysed in order and is
-   not offered (a recorded residual, never a silent rewrite of history).
+5. ~~A written exchange left unanalysed BEFORE a later analysed turn of the same session cannot be analysed in order and
+   is not offered (a recorded residual, never a silent rewrite of history).~~ **SUPERSEDED by R-13** (the Product
+   Owner's final decision D2): such an exchange is now offered, flagged as stranded, and kept at the current position.
 
 ### R-11 — Live attention reuses what it sent (C4)
 
 The prior-text window keeps its bound (600 words) but, past the bound, steps by a quarter of it instead of sliding by
 exactly the overflow. Between steps each request begins as the previous one did, so the provider can reuse it. Nothing
 is evaluated less often, and no throttle, daily limit, fixed evaluation count or provider-specific rule is added.
+
+### R-12 — Relations evolve after a topic is established (the Product Owner's final decision D1)
+
+1. The focus judgement that already runs for every committed unit may also say how two topics known before that unit
+   relate, when the unit's own words make it clear: it may discover a relation (`PART_OF`, `CONTAINS`, `RELATED`),
+   correct one, or withdraw one (`NOT_RELATED`). It may equally say nothing, or stay unsure, and that is the normal
+   answer. The answer is optional; nothing makes the model produce a relation (prompt `focus-resolution-anchored-v4`).
+2. The judgement sees the relations currently understood among the session's topics (read from the ledger, mapped to
+   its own focus candidates). No extra provider call, no separate relation engine, no hierarchy, no keyword classifier,
+   no similarity threshold.
+3. The ledger is append-only and position-stamped: each record carries the committed session position of the unit whose
+   words made it clear and the prompt identity of the judgement. A record is written only when it changes the pair's
+   understanding: an equivalent judgement (repeated, or stated from the other side) writes nothing. The current
+   understanding of a pair is its latest record; `NOT_RELATED` leaves it with none.
+4. No hindsight: a relation is recorded after the canonical commit, never earlier than its unit's position, never
+   before both topics exist. The historical view (`server_read_thread_relations_v1` with a position) answers what was
+   understood AT that position; the current view answers what is understood now. Projections of names are unchanged.
+5. Only identity and vocabulary are mechanical (two different supplied focus candidates, the four values); anything else
+   is dropped with a content-free code (`TOPIC_RELATION_DROPPED`, `TOPIC_RELATION_UNBOUND`, `TOPIC_RELATIONS_NOT_READ`).
+
+### R-13 — Knowledge from earlier written messages is acquired now, never back-dated (the Product Owner's final decision D2)
+
+1. An unanalysed written exchange that precedes an already analysed one (stranded) is offered by
+   `server_read_unanalysed_written_exchanges_v1` with `stranded = true`.
+2. It is kept now, provider-free: whole, in the person's words, uncertain, at the CURRENT semantic position. No provider
+   call, no paid retry loop, no re-analysis of the session, and nothing already committed is rewritten. The turns, their
+   words and their order are untouched.
+3. Its knowledge is acquired when later conversation makes it relevant: later judgements see its units as kept but not
+   understood, and may understand them from their own words, at their own position, with the earlier units as evidence
+   (R-10.4, R-12). The model decides relevance; an exchange that nothing returns to stays unresolved.
+
+### The Product Owner's copy decision (final decisions D3, 2026-12-02)
+
+`topicNameByQandeel`: Arabic «اسم اقترحه قنديل», English "Suggested by QANDEEL". Shown only while the current name is
+QANDEEL's; the person's own name replaces it. Precedence unchanged (R-8.4). `INTEL_TOPIC_NAME_COPY_GATE` is CLOSED.
 
 ### The Product Owner's budget decision (completion round, 2026-12-02)
 
@@ -172,6 +210,9 @@ The continuity judgement and its screening.
   — QANDEEL's own name joins the closed name-source set (`QANDEEL_NAME`), below the alias (R-8).
 - The Thread-establishment prompt and schema (`thread-establishment-evidence-path-deepseek-v1` → `-v2`): the topic's name
   and relations are added; the decision, paths, evidence and anchor rules are unchanged.
-- The focus prompt (`focus-resolution-anchored-v2` → `-v3`): one instruction added (R-10.4).
+- The focus prompt (`focus-resolution-anchored-v2` → `-v3` → `-v4`): one instruction added for R-10.4, then one for
+  R-12, with the optional `topicRelations` answer and envelope field.
+- R-9.3's establishment-only relation ledger with the first record winning: now position-stamped and evolving (R-12).
+- R-10.5's residual (a stranded written exchange never offered): withdrawn (R-13).
 - The call queue's park after the last paid attempt (S8B-05 CP3 / R-2.2's "after them"): now the same claim (R-10.2).
 - The live-attention window's per-evaluation slide (INTEL-LIVE-01 CP1): now stepped (R-11).
