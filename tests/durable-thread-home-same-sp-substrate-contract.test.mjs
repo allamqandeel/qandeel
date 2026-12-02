@@ -80,7 +80,7 @@ const FROZEN_BLOBS = {
   [`${THREAD_DIR}/deepseek-thread-establishment.provider.spec.ts`]: 'ae63b0bd42fb38b35419915c839c7f42d116a725',
   [`${THREAD_DIR}/deepseek-thread-establishment.provider.ts`]: 'e34c43cbfa8b583d14daeb66255b733f49bcdc85',
   [`${THREAD_DIR}/thread-establishment-evaluator.service.spec.ts`]: 'a3331c50154270796ba6979677d4ae914bbac2dd',
-  [`${THREAD_DIR}/thread-establishment-evaluator.service.ts`]: '8440bf21a042ced27c710eee06ea5e016f122e86',
+  [`${THREAD_DIR}/thread-establishment-evaluator.service.ts`]: '0ff65829dc0dd81f909132c13941dc7700f74bdd' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); nothing else changed */,
   [`${THREAD_DIR}/thread-establishment-provider.config.ts`]: '264e3e30d2ed40a2bcf3e0cbc5b20d060cb9ffe6',
   [`${THREAD_DIR}/thread-establishment-provider.types.ts`]: 'e3d26e9554f50c597763c49b1676d5d123368aac',
   [`${THREAD_DIR}/thread-establishment-validator.spec.ts`]: 'b830569f4ff73c15139490738f305671527641d9',
@@ -118,7 +118,7 @@ test('migration 0068 is the newest DURABLE substrate, and 0064 / 0065 / 0066 / 0
   assert.equal(gitBlobId(read('database/migrations/0066_durable_reference_emerging_focus_sp_substrate_v1.sql')), '9f0588d5ca46329a8721ee30302f49d227a357ae');
   assert.equal(gitBlobId(read('database/migrations/0067_conversation_focus_runtime_integration_readiness_v1.sql')), 'd12a3f552e80709ee1d20887f55f1c84e84f9208');
   // (T-03D re-anchored the 0066 / 0067 verifiers' T-03A2 grant posture to the cutover: the temporal-only producer is retired.)
-  assert.equal(gitBlobId(read('database/verify-migration-0066.mjs')), '13ccb087e415a316609b1121f937ca3699c59ba4');
+  assert.equal(gitBlobId(read('database/verify-migration-0066.mjs')), '84cfae1395da2f04b8e4b57e24f3f3efbeed899b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 13ccb087): 0066's two continuity scenarios accepted after 0210 (amendment R-1) */);
   assert.equal(gitBlobId(read('database/verify-migration-0067.mjs')), '0e496a95da7a0ee596c416e0c599f703c121b991');
   assert.ok(existsSync(new URL('database/verify-migration-0068.mjs', root)));
   assert.ok(existsSync(new URL('database/tests/durable-thread-home-same-sp-substrate-v1.test.mjs', root)));

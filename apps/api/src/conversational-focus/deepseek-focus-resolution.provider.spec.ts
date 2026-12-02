@@ -10,6 +10,7 @@ import {
 import { FOCUS_RESOLUTION_PROMPT_VERSION, loadFocusResolutionDeepSeekConfig, type FocusResolutionDeepSeekConfig } from './focus-resolution-provider.config';
 import { FOCUS_RESOLUTION_SCHEMA_VERSION, FocusResolutionProviderError, type FocusResolutionRequest } from './focus-resolution-provider.types';
 import { DeepSeekFocusResolutionProvider, focusResolutionData } from './deepseek-focus-resolution.provider';
+import * as adapterModule from './deepseek-focus-resolution.provider';
 import { DEEPSEEK_FLASH_MODEL, DEEPSEEK_JSON_OUTPUT_INSTRUCTION } from '../model-router/providers/deepseek/deepseek-client';
 
 const CONFIG: FocusResolutionDeepSeekConfig = {
@@ -212,9 +213,8 @@ describe('answer reading (fixture 24, RE-ANCHORED by INTEL-RECOVERY-01)', () => 
 });
 
 describe('retired: the exact-key parser (supersession guard)', () => {
-  it('the DeepSeek adapter no longer exports a parser of its own', async () => {
-    const adapter = await import('./deepseek-focus-resolution.provider');
-    expect(Object.keys(adapter)).not.toContain('parseFocusResolutionOutput');
+  it('the DeepSeek adapter no longer exports a parser of its own', () => {
+    expect(Object.keys(adapterModule)).not.toContain('parseFocusResolutionOutput');
   });
 
 });

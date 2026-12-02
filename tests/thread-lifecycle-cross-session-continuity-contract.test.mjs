@@ -140,7 +140,7 @@ test('migration 0070 is the FINAL Thread-layer migration, 0071 (T-03D) orders di
   const delivered = [migration, productionCode, read('database/verify-migration-0070.mjs'), read('docs/thread-lifecycle-cross-session-continuity-v1.md')].join('\n');
   assert.doesNotMatch(delivered, /T-03B3[a-z]\b|T-03B3-[0-9]|B3a\b|B3b\b|split task|sub-task|subtask/iu, 'T-03B3 is one task');
   // The frozen T-03B2a / T-03B2b2 / T-03B2b3 / T-03B1b2 semantic authorities are untouched.
-  assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-evaluator.service.ts`)), '8440bf21a042ced27c710eee06ea5e016f122e86');
+  assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-evaluator.service.ts`)), '0ff65829dc0dd81f909132c13941dc7700f74bdd' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); nothing else changed */);
   assert.equal(gitBlobId(read(`${THREAD_DIR}/thread-establishment-validator.ts`)), '9b515e4eb15491e6899a87a887683ebf1a33a92a');
   assert.equal(gitBlobId(read(`${THREAD_DIR}/conversation-thread-establishment.service.ts`)), '105f5097dc10bcb8e717b2ac1db6aed6618c4015');
   assert.equal(gitBlobId(read(`${THREAD_DIR}/conversational-origin-mapper.ts`)), 'f5fca4432796c0dde4c59849881cdf80f1a70773');
@@ -292,7 +292,12 @@ test('B3-02: continuity is semantic identity resolution - no embedding / similar
     'an ambiguous identity never reaches the establishment evaluator and never mints a Thread');
   assert.match(service, /else if \(continuity\.decision === 'BIND_EXISTING'\) \{\s*threadResult = this\.noEstablishment\(cu, focusId\);\s*threadId = continuity\.threadId;\s*outcome = 'ACTIVATE_EXISTING_IN_SESSION';\s*newBindingKind = 'SESSION_CONTINUITY';/u,
     'a continuity binding never reaches the establishment evaluator: the SAME Thread is reused');
-  assert.match(service, /if \(continuity\.decision === 'DISTINCT_NEW'\) \{\s*threadResult = await this\.establishment\(cu, bundle\);/u, 'only a proven-distinct focus reaches the frozen B2a evaluator');
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-1; was: an unusable proposal refused the exchange): an unusable
+  // continuity resolution is HELD (no Thread action now) and never guessed as DISTINCT_NEW; an unusable establishment
+  // proposal is held the same way. Only a proven-distinct focus still reaches the frozen B2a evaluator.
+  assert.match(service, /const continuity = await this\.held\(\(\) => this\.resolveContinuity\(cu, bundle, focusId\)\);[\s\S]*?if \(continuity === null\) \{\s*threadResult = this\.noEstablishment\(cu, focusId\);\s*outcome = 'NO_THREAD_ACTION';/u,
+    'a held continuity resolution takes no Thread action');
+  assert.match(service, /\} else if \(continuity\.decision === 'DISTINCT_NEW'\) \{\s*threadResult = \(await this\.held\(\(\) => this\.establishment\(cu, bundle\)\)\) \?\? this\.noEstablishment\(cu, focusId\);/u, 'only a proven-distinct focus reaches the frozen B2a evaluator');
 });
 
 test('B3-03: exhaustive deterministic dossier paging in fixed chunks against one exact identity version', () => {

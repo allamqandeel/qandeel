@@ -147,13 +147,13 @@ const CENSUS = [
   { transport: 'apps/api/src/model-router/providers/deepseek/deepseek-client.ts', family: null },
   { transport: 'apps/api/src/model-router/providers/deepseek/deepseek-model-router.ts', family: 'CONVERSATION_REPLY' },
   { transport: 'apps/api/src/conversation-unit/deepseek-cu-segmentation.provider.ts', family: 'CU_SEGMENTATION', frozen: '695bf77505e6ba1fa32a5b32312e102f77b45caf' },
-  { transport: 'apps/api/src/conversational-focus/deepseek-focus-resolution.provider.ts', family: 'FOCUS_RESOLUTION', frozen: '22cd4f2ed3871156e07fd715ebe208ccbb61a021' },
+  { transport: 'apps/api/src/conversational-focus/deepseek-focus-resolution.provider.ts', family: 'FOCUS_RESOLUTION', frozen: '04d7038e78cc969fd63422a2d4735e190ce5d24d' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 22cd4f2e): provider-neutral answer reading and the static focus prompt v2 (amendment R-1, R-7) */ },
   { transport: 'apps/api/src/thread-establishment/deepseek-thread-establishment.provider.ts', family: 'THREAD_FORMATION', frozen: 'e34c43cbfa8b583d14daeb66255b733f49bcdc85' },
   { transport: 'apps/api/src/thread-lifecycle/deepseek-thread-continuity.provider.ts', family: 'THREAD_CONTINUITY', frozen: '94e0005eea59fd2233ec5bab927bc4f9fcd22b2a' },
   // S8B-03 CP1 (2026-10-31, Controlled Amendment E5, PO-approved contract v1.2): the three hypothesis adapters re-pinned for
   // the MACHINE_ASR source and confirmedByTyping on the outgoing items and the approved M-01 text, appended only when a voice
   // source is present (a typed request's bytes are unchanged). Same call, same family, same accounting and SYNTHETIC_ONLY gate.
-  { transport: 'apps/api/src/hypothesis/deepseek-hypothesis-intent-extraction.provider.ts', family: 'HYPOTHESIS_INTENT_EXTRACTION', frozen: '0006109ef702c735a5a7bed6eaa4e8d9faa8fbf7' },
+  { transport: 'apps/api/src/hypothesis/deepseek-hypothesis-intent-extraction.provider.ts', family: 'HYPOTHESIS_INTENT_EXTRACTION', frozen: '8b5d523b7fc8c044b44e15b4dfdde2425aaeca6b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 0006109e): reflective intent judged first by the model (amendment R-5) */ },
   { transport: 'apps/api/src/hypothesis/deepseek-hypothesis-evidence-association.provider.ts', family: 'HYPOTHESIS_EVIDENCE_ASSOCIATION', frozen: '873aac8f8964e1fd02c0464d0fafbaf890bceaa3' },
   { transport: 'apps/api/src/hypothesis/deepseek-hypothesis-candidate.generator.ts', family: 'HYPOTHESIS_CANDIDATE_GENERATION', frozen: 'd177099176181343155fd936daa0ff5ec3253011' },
   // S8A-03 CP2 (2026-10-23): the background Personal Understanding capture, the QIR-005 v2 fourth provider effect.

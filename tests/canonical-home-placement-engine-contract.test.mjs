@@ -58,7 +58,7 @@ const T03B2A_BLOBS = {
   'deepseek-thread-establishment.provider.spec.ts': 'ae63b0bd42fb38b35419915c839c7f42d116a725',
   'deepseek-thread-establishment.provider.ts': 'e34c43cbfa8b583d14daeb66255b733f49bcdc85',
   'thread-establishment-evaluator.service.spec.ts': 'a3331c50154270796ba6979677d4ae914bbac2dd',
-  'thread-establishment-evaluator.service.ts': '8440bf21a042ced27c710eee06ea5e016f122e86',
+  'thread-establishment-evaluator.service.ts': '0ff65829dc0dd81f909132c13941dc7700f74bdd' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); nothing else changed */,
   'thread-establishment-provider.config.ts': '264e3e30d2ed40a2bcf3e0cbc5b20d060cb9ffe6',
   'thread-establishment-provider.types.ts': 'e3d26e9554f50c597763c49b1676d5d123368aac',
   'thread-establishment-validator.spec.ts': 'b830569f4ff73c15139490738f305671527641d9',

@@ -46,8 +46,7 @@ import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { CALL_CONTEXT_POLICY } from '../conversation/live-call-reply.service';
 import { establishmentIntegrityReason, type ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
 import { CallHalfOrderError, ConversationSemanticUnavailableError } from '../live-focus/conversation-semantic-runtime.types';
-import { PROVIDER_FREE_AFTER, semanticFailureClass, type SemanticFailureClass } from '../live-focus/semantic-failure-class';
-import type { FocusEvaluationMode } from '../conversational-focus/conversational-focus-evaluator.service';
+import { PROVIDER_FREE_AFTER, semanticFailureClass, type SemanticAnalysisMode, type SemanticFailureClass } from '../live-focus/semantic-failure-class';
 import type { LiveCallAnalysisKick, LiveCallAnalysisListener } from '../voice/call-turn/live-call-analysis.signal';
 import type { BackgroundPermitGate } from './background-permits';
 import type { CallAnalysisClaim, CallAnalysisHalf, CallAnalysisSettleOutcome, CallAnalysisStore } from './call-analysis.repository';
@@ -332,7 +331,7 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
    * failure is one more attempts would pay for without helping (`PROVIDER_FREE_AFTER`). The class is read from the
    * durable diagnostics, so a restarted worker decides exactly as the one before it. An unreadable class asks again.
    */
-  private async modeFor(claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>): Promise<FocusEvaluationMode> {
+  private async modeFor(claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>): Promise<SemanticAnalysisMode> {
     if (claim.attemptCount <= CALL_ANALYSIS_POLICY.paidAttempts || !this.deps.store.readFailureClass) return 'PROVIDER';
     const latest = await this.deps.store.readFailureClass(claim.userId, claim.turnId).catch(() => null);
     return latest !== null && PROVIDER_FREE_AFTER.has(latest as SemanticFailureClass) ? 'PROVIDER_FREE' : 'PROVIDER';

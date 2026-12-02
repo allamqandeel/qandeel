@@ -22,6 +22,9 @@ import { ConversationThreadIntegrityError } from '../thread-establishment/conver
 import { ConversationThreadLifecycleIntegrityError } from '../thread-lifecycle/conversation-thread-lifecycle-runtime.types';
 import { ConversationSemanticIntegrityError, ConversationSemanticUnavailableError } from './conversation-semantic-runtime.types';
 
+/** INTEL-RECOVERY-01: how one analysis runs - asking the providers, or completing provider-free (kept whole, uncertain). */
+export type SemanticAnalysisMode = 'PROVIDER' | 'PROVIDER_FREE';
+
 export const SEMANTIC_FAILURE_CLASSES = [
   'PROVIDER_UNREACHABLE', 'PROVIDER_TIMEOUT', 'PROVIDER_REJECTED', 'STRUCTURAL', 'INTERNAL', 'DEFERRED', 'STALE', 'TRANSPORT',
 ] as const;

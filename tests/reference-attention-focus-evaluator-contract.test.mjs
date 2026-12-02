@@ -36,6 +36,8 @@ const EVALUATOR_FILES = [
   'focus-resolution-validator.ts',
   'index.ts',
   'deepseek-focus-resolution.provider.ts',
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-1): the provider-neutral answer reader that superseded the adapter's exact-key parser.
+  'focus-resolution-proposal-reader.ts',
 ];
 /** The T-03B1b1 pure canonicalization boundary: prepared results -> the durable payload. */
 const CANONICALIZER_FILES = ['durable-focus-canonicalizer.ts', 'durable-focus-payload.types.ts'];
@@ -63,6 +65,7 @@ const SPEC_FILES = [
   'focus-resolution-binding.spec.ts',
   'focus-resolution-validator.spec.ts',
   'deepseek-focus-resolution.provider.spec.ts',
+  'focus-resolution-proposal-reader.spec.ts',
 ];
 
 function listFiles(dir) {
@@ -459,8 +462,11 @@ test('the frozen vocabularies are consumed exactly (CU-04/05/06, CU-10, THR-01/0
   }
   assert.doesNotMatch(adapter, /enum: \[\s*'/u, 'no ad-hoc enum literal exists in the schema');
   // The validator judges cardinality by the three states and never picks a candidate.
-  assert.match(validator, /case 'RESOLVED':[\s\S]*case 'AMBIGUOUS':[\s\S]*case 'UNRESOLVED':/u);
-  assert.match(validator, /distinct >= 2/u, 'AMBIGUOUS needs at least two distinct allowlisted handles');
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-1; was: a switch that REFUSED the unit): the normaliser still judges CU-10 cardinality by the
+  // three states, but a mis-stated reference is repaired to UNRESOLVED (uncertainty kept), never refused and never guessed.
+  assert.match(validator, /if \(state === 'RESOLVED'\) \{[\s\S]*if \(state === 'AMBIGUOUS'\) \{[\s\S]*return unresolved;/u);
+  assert.match(validator, /const candidates = \[\.\.\.new Set\(/u, 'candidates are distinct');
+  assert.match(validator, /if \(candidates\.length >= 2\) \{/u, 'AMBIGUOUS needs at least two distinct allowlisted handles');
   assert.doesNotMatch(validator, /candidateHandleIds\[0\]|candidates\[0\]|\.find\(\(candidate|resolvedHandleId = candidates/u, 'no candidate is ever picked');
   assert.doesNotMatch(allCode, /resolvedHandleId: candidates\[|\.at\(0\)/u);
 });
@@ -468,9 +474,12 @@ test('the frozen vocabularies are consumed exactly (CU-04/05/06, CU-10, THR-01/0
 test('the provider schema is strict, closed and structurally incapable of an offset, score, speaker, Thread or LF', async () => {
   // S8A-03: DeepSeek JSON Output carries the same closed schema inside the system instruction (the shared request
   // builder); the exported fail-closed parser below enforces every part of it.
-  assert.match(adapter, /schema: focusResolutionSchema\(request\),/u);
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-7; was: a per-request schema): one fixed schema, so the system message is a stable prefix.
+  assert.match(adapter, /schema: FOCUS_RESOLUTION_SCHEMA,/u);
   assert.match(adapter, /this\.client\.chat\.completions\.create\(\s*deepSeekJsonRequest\(\{/u);
-  assert.match(adapter, /return parseProposal\(deepSeekJsonContent\(response\), request\);/u);
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-1; was: the adapter's own exact-key parseProposal): the answer text goes to the provider-neutral
+  // reader, which refuses only a non-object; element-level repair is the normaliser's, never a guess.
+  assert.match(adapter, /return readFocusResolutionProposal\(deepSeekJsonContent\(response\)\);/u);
   const opened = (adapter.match(/type: 'object'/gu) ?? []).length;
   const closed = (adapter.match(/additionalProperties: false/gu) ?? []).length;
   assert.ok(opened >= 6 && opened === closed, `every schema object (${opened}) is closed (${closed})`);
@@ -478,16 +487,21 @@ test('the provider schema is strict, closed and structurally incapable of an off
   assert.match(adapter, /required: \['text', 'occurrence'\]/u, 'an anchor is text + occurrence, nothing else');
   assert.doesNotMatch(adapter, /\b(?:start|end|offset|spanStart|spanEnd|score|confidence|probability|weight|speaker|sourceRole|threadId|liveFocus|emergingFocusId):/u,
     'no such key can be authored');
-  assert.match(adapter, /maximum: maxOccurrenceFor\(request\)/u, 'the occurrence domain is the current CU source');
-  assert.match(adapter, /return codePointLength\(request\.currentCu\.committedText\);/u);
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-7; was: a per-request occurrence maximum inside the schema): the schema is fixed; the occurrence
+  // domain is still the current CU source, enforced where anchors are mapped (the exact code-point mapper).
+  assert.match(adapter, /occurrence: \{ type: 'integer', minimum: 1 \}/u);
+  assert.match(mapper, /mapAnchorsToSpans\(committedText, \[anchor\], 0\)/u, 'an occurrence outside the source maps to nothing');
   assert.match(adapter, /maxRetries: 0/u);
   assert.match(adapter, /new AbortController\(\)/u);
   assert.match(adapter, /<conversational_focus_source>/u, 'the request is an untrusted-data envelope');
-  assert.match(adapter, /catch \{\s*throw new FocusResolutionProviderError\('INVALID_STRUCTURED_OUTPUT'\);\s*\}/u, 'the parser fails closed');
+  const reader = code['focus-resolution-proposal-reader.ts'];
+  assert.match(reader, /catch \{\s*throw new FocusResolutionProviderError\('INVALID_STRUCTURED_OUTPUT'\);\s*\}/u, 'the reader fails closed on a non-object');
+  assert.doesNotMatch(reader, /deepseek|openai|anthropic|gemini/iu, 'the reader knows no provider');
   assert.doesNotMatch(adapter, /retry|backoff|fallback|default(?:Proposal|Attention)/iu, 'no hidden retry or guessing fallback');
-  // The parser is exported and tested apart from API invocation.
-  assert.match(adapter, /export function parseFocusResolutionOutput\(/u);
-  assert.match(await read(`${FOCUS_DIR}/deepseek-focus-resolution.provider.spec.ts`), /parseFocusResolutionOutput\(/u);
+  // The reader is exported and tested apart from API invocation; the adapter's own parser is retired.
+  assert.match(reader, /export function readFocusResolutionProposal\(/u);
+  assert.match(await read(`${FOCUS_DIR}/focus-resolution-proposal-reader.spec.ts`), /readFocusResolutionProposal\(/u);
+  assert.doesNotMatch(adapter, /parseFocusResolutionOutput|function parseProposal/u, 'the exact-key parser is retired');
   // Config is never read at bootstrap: only the explicit environment loader
   // reads the credential, and only `fromEnvironment()` calls the loader.
   const outsideLoader = Object.entries(code).filter(([name]) => name !== 'focus-resolution-provider.config.ts').map(([, text]) => text).join('\n');
@@ -523,7 +537,8 @@ test('the one-CU provider input holds no later CU (§6/§16)', () => {
   assert.ok(evaluator.indexOf('assertEvaluationInput(input);') < evaluator.indexOf('await this.provider.propose('), 'the boundary gate precedes the provider call');
   assert.doesNotMatch(evaluator, /\.filter\(\(grounding|grounding\.filter\(|priorGroundingCuIds\.filter\(/u, 'unknown grounding is never silently filtered away');
   // The sequential helper calls the one-CU evaluator per CU, in order, threading a transient context.
-  assert.match(evaluator, /for \(const currentCu of sequence\) \{\s*const result = await this\.evaluateOne\(\{ sessionId, currentCu, priorContext: context \}\);/u);
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-2; was: no mode argument): the analysis mode is threaded through, per CU, in order.
+  assert.match(evaluator, /for \(const currentCu of sequence\) \{\s*const result = await this\.evaluateOne\(\{ sessionId, currentCu, priorContext: context \}, mode\);/u);
   assert.match(evaluator, /export function orderFinalizedExchange\(/u);
   assert.match(evaluator, /return \[\.\.\.\[\.\.\.userCus\]\.sort\(bySource\), \.\.\.\[\.\.\.assistantCus\]\.sort\(bySource\)\];/u, 'USER CUs first, then ASSISTANT CUs');
   assert.doesNotMatch(evaluator, /Promise\.all/u, 'CUs of one sequence are never evaluated concurrently');
@@ -537,17 +552,33 @@ test('no score, embedding, keyword, frequency or timer shortcut, and no failure-
   assert.doesNotMatch(mapper, /\.indexOf\(|\.includes\(|\.search\(|new RegExp/u, 'no string-index shortcut beside the code-point mapper');
   // A technical failure NEVER becomes an attention value: the evaluator throws
   // a typed rejection and constructs no NO_INDEPENDENT_FOCUS anywhere.
-  assert.match(evaluator, /error\.code === 'INVALID_STRUCTURED_OUTPUT' \? 'INVALID_PROVIDER_PAYLOAD' : 'FOCUS_PROVIDER_UNAVAILABLE'/u);
-  assert.doesNotMatch(evaluator, /NO_INDEPENDENT_FOCUS|UNRESOLVED_ATTENTION/u, 'the evaluator invents no attention value');
-  assert.doesNotMatch(validator, /kind: 'NO_INDEPENDENT_FOCUS'/u, 'the validator invents no attention value');
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-1, R-2; was: every failure a typed rejection, never an attention value): an unreachable or slow
+  // provider is still a typed rejection carrying its neutral code. An answer that stays unusable after ONE structural
+  // re-ask is recorded as stated uncertainty - NO_INDEPENDENT_FOCUS with reason UNRESOLVED_ATTENTION, its cause a code -
+  // never an invented focus and never a refusal that loses the unit. That is the only attention value it constructs.
+  assert.match(evaluator, /throw Object\.assign\(new FocusEvaluationRejectedError\('FOCUS_PROVIDER_UNAVAILABLE'\), \{ providerCode: error\.code \}\);/u);
+  assert.equal((evaluator.match(/NO_INDEPENDENT_FOCUS/gu) ?? []).length, 1, 'one uncertain value, nothing else');
+  assert.match(evaluator, /attention: \{ kind: 'NO_INDEPENDENT_FOCUS', existingFocusCandidateId: null, grounding: null, reason: 'UNRESOLVED_ATTENTION' \}/u);
+  assert.doesNotMatch(evaluator, /kind: 'START_NEW_FOCUS'|kind: 'ATTEND_EXISTING_FOCUS'/u, 'the evaluator never constructs a focus');
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-1; was: the validator constructs no attention value): attention that names nothing usable is
+  // recorded as the ONE frozen uncertain value, never as an invented focus.
+  assert.equal((validator.match(/kind: 'NO_INDEPENDENT_FOCUS'/gu) ?? []).length, 1, 'the validator constructs one uncertain value only');
+  assert.match(validator, /const UNRESOLVED_ATTENTION: PreparedAttention = Object\.freeze\(\{\s*kind: 'NO_INDEPENDENT_FOCUS', existingFocusCandidateId: null, grounding: null, reason: 'UNRESOLVED_ATTENTION',/u);
   assert.match(types, /\| 'PRIOR_GROUNDING_NOT_AVAILABLE'\s*\| 'FOCUS_PROVIDER_UNAVAILABLE'\s*\| 'INVALID_PROVIDER_PAYLOAD'\s*\| 'NON_EXTRACTIVE_REFERENCE'\s*\| 'OCCURRENCE_OUT_OF_RANGE'\s*\| 'UNKNOWN_REFERENCE_HANDLE'\s*\| 'INVALID_REFERENCE_CARDINALITY'\s*\| 'UNKNOWN_FOCUS_CANDIDATE'\s*\| 'UNKNOWN_TARGET_CU'\s*\| 'INVALID_CLAIM_ATTRIBUTION'\s*\| 'FOCUS_GROUNDING_REQUIRED'\s*\| 'UNGROUNDED_FOCUS_CONTINUITY'\s*\| 'EXISTING_FOCUS_CONTINUITY_REQUIRED'/u,
     'the fail-closed taxonomy is explicit');
   // FIX-T03B1A-02: a RESOLVED grounding handle that already grounds a supplied
   // focus candidate cannot start a second focus; a NEW current-CU reference
   // (resolvedHandleId null) is exempt by construction.
-  assert.match(validator, /if \(groundedBy\.resolvedHandleId !== null\) \{\s*const represented = groundedBy\.resolvedHandleId;\s*if \(input\.priorContext\.focusCandidates\.some\(\(focus\) => focus\.groundingHandleIds\.includes\(represented\)\)\) \{\s*return reject\('EXISTING_FOCUS_CONTINUITY_REQUIRED'\);/u,
-    'START_NEW_FOCUS on an already represented identity is refused');
-  assert.doesNotMatch(validator, /referenceHandles\.some\(|handleIds\.has\(represented\)/u, 'handle existence alone is never equated with a focus');
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-1; was: refused with EXISTING_FOCUS_CONTINUITY_REQUIRED): an identity that already grounds a
+  // focus candidate still never starts a second focus - the start is converted to attending that existing focus.
+  assert.match(validator, /const represented = input\.priorContext\.focusCandidates\.find\(\(focus\) => focus\.groundingHandleIds\.includes\(handle\)\);\s*if \(represented\) \{\s*repairs\.push\('START_CONVERTED_TO_ATTEND'\);\s*return \{ kind: 'ATTEND_EXISTING_FOCUS', existingFocusCandidateId: represented\.focusCandidateId,/u,
+    'START_NEW_FOCUS on an already represented identity never makes a second focus');
+  // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-1): ONE referenceHandles.some( exists - the H-3 promotion's duplicate-
+  // identity guard. An excerpt whose exact surface already grounds a known identity is NOT minted as a new reference;
+  // the attention stays uncertain. It never equates a handle with a focus; every other use stays forbidden.
+  const knownSurfaceGuard = /const knownSurface = input\.priorContext\.referenceHandles\.some\(\(handle\) => handle\.grounding\.some\(\(g\) => g\.exactSurface === grounding\.anchor\.text\)\);\s*if \(\(index >= 0 && references\[index\]\.state === 'AMBIGUOUS'\) \|\| knownSurface\) \{[^}]*return UNRESOLVED_ATTENTION;/u;
+  assert.match(validator, knownSurfaceGuard, 'the duplicate-identity guard leads to uncertainty only');
+  assert.doesNotMatch(validator.replace(knownSurfaceGuard, ''), /referenceHandles\.some\(|handleIds\.has\(represented\)/u, 'handle existence alone is never equated with a focus');
   // The canonical speaker is copied from the committed CU, never from the proposal.
   assert.match(evaluator, /sourceRole: input\.currentCu\.sourceRole,/u);
   assert.doesNotMatch(providerTypes.slice(providerTypes.indexOf('export interface ReferenceResolutionProposal')), /sourceRole|speaker/u,

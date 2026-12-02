@@ -1,6 +1,5 @@
 import type { ConversationTurn } from '../conversation/conversation.types';
 import { CallHalfOrderError, ConversationSemanticIntegrityError, ConversationSemanticUnavailableError } from '../live-focus/conversation-semantic-runtime.types';
-import { CommitmentRejectedError } from '../conversation-unit/conversation-unit.types';
 import type { BackgroundPermitGate } from './background-permits';
 import type { CallAnalysisClaim, CallAnalysisSettleOutcome, CallAnalysisStore, UnsettledCallExchange } from './call-analysis.repository';
 import { CallAnalysisWorker, callAnalysisStart, type CallAnalysisObservation, type CallAnalysisWorkerDeps } from './call-analysis.worker';
@@ -41,7 +40,7 @@ const claimed = (half: 'EXCHANGE' | 'USER' | 'ASSISTANT', index: number, turnId:
 });
 /** A provider-unavailable establishment whose cause carries the provider-neutral code (INTEL-RECOVERY-01). */
 const providerFailure = (code: 'UNAVAILABLE' | 'TIMEOUT' | 'PROVIDER_ERROR') =>
-  new ConversationSemanticUnavailableError('PROVIDER_UNAVAILABLE', { cause: Object.assign(new CommitmentRejectedError('SEGMENTATION_UNAVAILABLE'), { providerCode: code }) });
+  new ConversationSemanticUnavailableError('PROVIDER_UNAVAILABLE', { cause: Object.assign(new Error('segmentation unavailable'), { providerCode: code }) });
 function worker(store: CallAnalysisStore, overrides: Partial<CallAnalysisWorkerDeps> = {}) {
   const observations: CallAnalysisObservation[] = [];
   const release = jest.fn(async () => undefined);
