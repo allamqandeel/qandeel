@@ -9,6 +9,8 @@ export const HYPOTHESIS_GENERATION_ELIGIBILITY_REASONS = [
   'NO_ELIGIBLE_EVIDENCE',
   'REPLAY_OR_DUPLICATE',
   'EVALUATION_FAILED',
+  // INTEL-RECOVERY-01: the message is longer than the Intent input bound (structural, never meaning).
+  'INPUT_BOUND_EXCEEDED',
 ] as const;
 
 export type HypothesisGenerationEligibilityReason =

@@ -24,11 +24,19 @@ export interface HypothesisIntentExtractionProviderRequest {
   schemaVersion: typeof HYPOTHESIS_INTENT_EXTRACTION_SCHEMA_VERSION;
 }
 
-export interface HypothesisIntentExtractionProviderOutput {
+export interface HypothesisIntentExtractionProviderIntent {
   problemText: string;
   domain: HypothesisDomain;
   selectedEvidenceIds: string[];
 }
+/**
+ * INTEL-RECOVERY-01 (P9): the model may answer that the message does not invite understanding. Eligibility no longer
+ * pre-judges that with keyword patterns, so this answer is how an ordinary message produces no Hypothesis work.
+ */
+export interface HypothesisIntentExtractionProviderNoIntent {
+  readonly reflectiveIntent: false;
+}
+export type HypothesisIntentExtractionProviderOutput = HypothesisIntentExtractionProviderIntent | HypothesisIntentExtractionProviderNoIntent;
 
 export interface HypothesisIntentExtractionProvider {
   extract(

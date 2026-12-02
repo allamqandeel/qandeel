@@ -40,7 +40,6 @@ import { BackgroundIntelligenceContextFactory } from '../background-intelligence
 import type { BackgroundIntelligenceDataApiService, BackgroundMemoryCreateInput } from '../background-intelligence/background-intelligence-data-api.service';
 import type { BackgroundIntelligenceExecutionContext } from '../background-intelligence/background-intelligence-authority.service';
 import { BackgroundIntelligenceEnrichmentService } from '../background-intelligence/background-intelligence-enrichment.service';
-import { HypothesisGenerationTriggerClassificationService } from '../hypothesis/hypothesis-generation-trigger-classification.service';
 import { HimReasoningConsumptionService } from '../human-model/him-reasoning-consumption.service';
 import type { RuntimeEventEnvelope } from '../runtime-events/runtime-event.types';
 import { PostResponseIntelligenceDispatcherService } from './post-response-intelligence-dispatcher.service';
@@ -249,6 +248,9 @@ class CanonicalStore {
   backgroundData(): BackgroundIntelligenceDataApiService {
     const turnState = (t: Turn | undefined) => t && { id: t.id, session_id: t.session_id, role: t.role, status: t.status, source_turn_id: t.source_turn_id };
     const port: Partial<Record<keyof BackgroundIntelligenceDataApiService, unknown>> = {
+      // INTEL-RECOVERY-01: mirrors server_read_turn_is_memory_command_v1 (migration 0210) - the committed Memory command rows.
+      readTurnIsMemoryCommand: async (c: BackgroundIntelligenceExecutionContext) =>
+        this.commands.some((command) => command.source_turn_id === c.sourceTurnId && command.user_id === c.userId),
       findSession: async (c: BackgroundIntelligenceExecutionContext) => {
         const s = this.sessions.find((row) => row.id === c.sessionId && row.user_id === c.userId);
         return s && { id: s.id, status: s.status, channel: s.channel };
@@ -416,7 +418,7 @@ describe('IP-IMP-01 WP2 — durable interaction-preference commands through the 
     conversations = new ConversationService(repository, orchestrator, correlation, semantic as never, { begin: jest.fn().mockResolvedValue({ outcome: 'GRANTED', leaseId: 'lease-ip' }), end: jest.fn().mockResolvedValue(undefined) } as never);
 
     const data = store.backgroundData();
-    const enrichment = new BackgroundIntelligenceEnrichmentService(data, evaluator, new HypothesisGenerationTriggerClassificationService(), new HimReasoningConsumptionService());
+    const enrichment = new BackgroundIntelligenceEnrichmentService(data, evaluator, new HimReasoningConsumptionService());
     const association = { prepare: jest.fn().mockResolvedValue({ status: 'EMPTY', reason: 'NO_SAME_SESSION_HYPOTHESES' }), proposeAndAuthorize: untouchable('ASSOCIATION_PROVIDER') };
     dispatcher = new PostResponseIntelligenceDispatcherService(
       ledger.repository(), new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(), data), enrichment,

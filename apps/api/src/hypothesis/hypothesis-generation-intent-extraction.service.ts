@@ -37,6 +37,7 @@ export class HypothesisGenerationIntentExtractionService {
         maxSelectedEvidence: MAX_INTENT_EVIDENCE_IDS,
         schemaVersion: HYPOTHESIS_INTENT_EXTRACTION_SCHEMA_VERSION,
       });
+      if ('reflectiveIntent' in output) return { status: 'NOT_AUTHORIZED', reason: 'NO_REFLECTIVE_INTENT' };
       const authority = this.authority.authorize({
         eligibility: input.eligibility,
         currentTurn: input.currentTurn,

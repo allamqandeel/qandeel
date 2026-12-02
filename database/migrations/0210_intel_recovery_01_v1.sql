@@ -18,6 +18,9 @@
 --      analysis of one turn, its failure class and content-free codes (repairs, uncertainty, whole-turn segmentation,
 --      held Thread decisions). Codes only: never words, never a transcript, never memory content. The call analysis
 --      worker reads the latest failure class of a turn (server_read_semantic_failure_class_v1) to bound paid retries.
+--   4. A MEMORY COMMAND TURN IS NOT HYPOTHESIS MATERIAL (P9). Eligibility no longer pre-judges a message by keyword
+--      patterns, so the structural fact that a turn issued or answered a Memory command (0128 / 0152) is read here,
+--      content-free (server_read_turn_is_memory_command_v1) - the same rule 0152 / 0173 apply to background capture.
 --
 -- Unchanged and still enforced: the owner, user isolation (every command proves the turn is the caller's), the Session
 -- Semantic Clock, the half coordinator's order gate, integrity abandonment, the daily attempt budget (a safety net; the
@@ -545,6 +548,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
    ORDER BY d.recorded_at DESC, d.id DESC LIMIT 1
 $$;
 
+-- Whether the caller's own turn issued or answered a Memory command: a boolean, never the command or its words. A turn
+-- that is not the caller's answers false (default deny reveals nothing).
+CREATE FUNCTION public.server_read_turn_is_memory_command_v1(p_user_id uuid, p_turn_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM public.memory_control_commands c
+                  WHERE c.user_id = p_user_id AND c.source_turn_id = p_turn_id)
+$$;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 4. OWNERSHIP AND GRANTS (the 0191 / 0192 posture: postgres-owned, no client role, service_role for the server commands).
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -563,7 +575,8 @@ BEGIN
   FOREACH fn IN ARRAY ARRAY[
     'public.server_defer_text_exchange_to_analysis_order_v1(uuid,uuid,uuid,uuid)',
     'public.server_record_semantic_analysis_diagnostics_v1(uuid,uuid,uuid,text,text,text,text[],integer)',
-    'public.server_read_semantic_failure_class_v1(uuid,uuid)'] LOOP
+    'public.server_read_semantic_failure_class_v1(uuid,uuid)',
+    'public.server_read_turn_is_memory_command_v1(uuid,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', fn);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
     FOREACH r IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
@@ -592,6 +605,7 @@ BEGIN
      AND (has_function_privilege('authenticated', 'public.server_defer_text_exchange_to_analysis_order_v1(uuid,uuid,uuid,uuid)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'public.server_record_semantic_analysis_diagnostics_v1(uuid,uuid,uuid,text,text,text,text[],integer)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'public.server_read_semantic_failure_class_v1(uuid,uuid)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.server_read_turn_is_memory_command_v1(uuid,uuid)', 'EXECUTE')
        OR has_table_privilege('authenticated', 'voice_private.semantic_analysis_diagnostics', 'SELECT')) THEN
     RAISE EXCEPTION '0210: no client role reaches the server commands or the diagnostics';
   END IF;

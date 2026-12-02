@@ -113,4 +113,12 @@ describe('HypothesisGenerationIntentExtractionService', () => {
     await service.extract({ ...input('Why do I keep changing careers?'), eligibleEvidence: [large] });
     expect([...provider.extract.mock.calls[0][0].eligibleEvidence[0].statement]).toHaveLength(1_000);
   });
+
+  it('INTEL-RECOVERY-01 (P9): the model judging "no reflective intent" is a normal non-authorization, not a failure', async () => {
+    provider.extract.mockResolvedValue({ reflectiveIntent: false });
+    await expect(service.extract(input('النهارده الجو حلو وروحت الشغل بدري'))).resolves.toEqual({
+      status: 'NOT_AUTHORIZED', reason: 'NO_REFLECTIVE_INTENT',
+    });
+    expect(provider.extract).toHaveBeenCalledTimes(1);
+  });
 });

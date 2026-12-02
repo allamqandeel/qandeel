@@ -116,9 +116,12 @@ export class PostResponseIntelligenceDispatcherService{
    if(gapSync==='FAILED')return false;
    if(gapSync==='QUARANTINED')return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','INFORMATION_GAP_SYNC');
   }
-  const assessment=await this.enrichment.evaluateGenerationEligibility(context,turn.content,'ALLOW');if(!('triggerClassification'in assessment))return this.terminal(execution,'SKIPPED','NOT_ELIGIBLE','ELIGIBILITY');
+  // INTEL-RECOVERY-01 (P9): with no keyword gate, a turn that issued or answered a Memory command is excluded structurally
+  // (the committed command rows, as background capture does since 0152) - its words are the command's, not the person's.
+  if(await this.enrichment.readTurnIsMemoryCommand?.(context))return this.terminal(execution,'SKIPPED','NOT_ELIGIBLE','ELIGIBILITY_COMMAND_TURN');
+  const assessment=await this.enrichment.evaluateGenerationEligibility(context,turn.content,'ALLOW');if(!('triggerClassification'in assessment))return this.terminal(execution,'SKIPPED','NOT_ELIGIBLE',`ELIGIBILITY_${assessment.eligibility.reason}`);
   // S8B-03 (E7): a LOW voice turn never feeds Hypothesis generation or the Intent - its text is not reliable enough.
-  if((await this.enrichment.readTurnVoiceProvenance?.(context))?.asrConfidenceBand==='LOW')return this.terminal(execution,'SKIPPED','NOT_ELIGIBLE','ELIGIBILITY');
+  if((await this.enrichment.readTurnVoiceProvenance?.(context))?.asrConfidenceBand==='LOW')return this.terminal(execution,'SKIPPED','NOT_ELIGIBLE','ELIGIBILITY_ASR_LOW');
   // A durably COMPLETED INTENT_PROVIDER carries its own post-authority result, so a redelivery recovers the exact authorized intent instead of losing it with the process and false-skipping. A fresh run persists the typed result atomically with completion before consuming it.
   const persistedIntent=effects.find(effect=>effect.effect_key==='INTENT_PROVIDER'&&effect.state==='COMPLETED');let intent:AuthorizedHypothesisGenerationIntent;
   if(persistedIntent){const recovered=recoverDurableIntentProviderResult(persistedIntent,execution);if(recovered.status==='INDETERMINATE')return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','INTENT_RECOVERY');budget.recover('INTENT_PROVIDER');if(recovered.status==='NOT_AUTHORIZED')return this.terminal(execution,'SKIPPED','INTENT_NOT_AUTHORIZED','INTENT');intent=recovered.intent;}

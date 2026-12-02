@@ -8,7 +8,6 @@ import { BackgroundIntelligenceEnrichmentService } from './background-intelligen
 import { MACHINE_ASR_MEMORY_CONFIDENCE_CEILING, MACHINE_ASR_MEMORY_CONFIDENCE_DEFAULTS, MemoryWriteEvaluatorService, loadMachineAsrMemoryConfidence, machineAsrMemoryCandidate } from '../memory/memory-write-evaluator.service';
 import { MEMORY_SOURCES } from '../memory/memory.types';
 import { HimReasoningConsumptionService } from '../human-model/him-reasoning-consumption.service';
-import { HypothesisGenerationTriggerClassificationService } from '../hypothesis/hypothesis-generation-trigger-classification.service';
 import type { RuntimeEventEnvelope } from '../runtime-events/runtime-event.types';
 
 const IDS = { event: '10000000-0000-4000-8000-000000000001', user: '10000000-0000-4000-8000-000000000002', session: '10000000-0000-4000-8000-000000000003', turn: '10000000-0000-4000-8000-000000000004' };
@@ -37,7 +36,7 @@ function enrichment(provenance: unknown) {
     listActiveMemories: jest.fn().mockResolvedValue([]),
     recordMemory: jest.fn().mockImplementation(async (_context: unknown, input: { id: string }) => ({ outcome: 'CREATED', memoryId: input.id })),
   } as unknown as jest.Mocked<BackgroundIntelligenceDataApiService>;
-  const service = new BackgroundIntelligenceEnrichmentService(data, new MemoryWriteEvaluatorService(), new HypothesisGenerationTriggerClassificationService(), new HimReasoningConsumptionService());
+  const service = new BackgroundIntelligenceEnrichmentService(data, new MemoryWriteEvaluatorService(), new HimReasoningConsumptionService());
   return { data, service };
 }
 const voice = (band: 'HIGH' | 'MEDIUM' | 'LOW') => ({ sourceModality: 'VOICE_NOTE', transcriptOrigin: 'MACHINE_ASR', asrConfidenceBand: band });
@@ -153,6 +152,17 @@ describe('S8B-02 CP1: the provenance read and the writer answer', () => {
     expect(url).toBe('https://database.invalid/rest/v1/rpc/server_read_turn_voice_provenance_v1');
     expect(JSON.parse(init.body as string)).toEqual({ p_user_id: context.userId, p_turn_id: context.sourceTurnId });
     await expect(new BackgroundIntelligenceDataApiService().readTurnVoiceProvenance(context)).resolves.toBeUndefined();
+  });
+
+  it('INTEL-RECOVERY-01: reads whether the source turn is a Memory command turn as a boolean only, failing closed otherwise', async () => {
+    const context = await authorize();
+    (fetch as jest.Mock).mockResolvedValueOnce({ ok: true, status: 200, json: async () => true } as Response);
+    await expect(new BackgroundIntelligenceDataApiService().readTurnIsMemoryCommand(context)).resolves.toBe(true);
+    const [url, init] = (fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://database.invalid/rest/v1/rpc/server_read_turn_is_memory_command_v1');
+    expect(JSON.parse(init.body as string)).toEqual({ p_user_id: context.userId, p_turn_id: context.sourceTurnId });
+    (fetch as jest.Mock).mockResolvedValueOnce({ ok: true, status: 200, json: async () => [{ command: true }] } as Response);
+    await expect(new BackgroundIntelligenceDataApiService().readTurnIsMemoryCommand(context)).rejects.toThrow('BACKGROUND_MEMORY_COMMAND_READ_INTEGRITY');
   });
 
   it('fails closed on any provenance shape the database cannot answer', () => {

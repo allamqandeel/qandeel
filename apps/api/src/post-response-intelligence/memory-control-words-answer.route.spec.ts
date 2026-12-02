@@ -38,7 +38,6 @@ import { BackgroundIntelligenceContextFactory } from '../background-intelligence
 import type { BackgroundIntelligenceDataApiService, BackgroundMemoryCreateInput } from '../background-intelligence/background-intelligence-data-api.service';
 import type { BackgroundIntelligenceExecutionContext } from '../background-intelligence/background-intelligence-authority.service';
 import { BackgroundIntelligenceEnrichmentService } from '../background-intelligence/background-intelligence-enrichment.service';
-import { HypothesisGenerationTriggerClassificationService } from '../hypothesis/hypothesis-generation-trigger-classification.service';
 import { HimReasoningConsumptionService } from '../human-model/him-reasoning-consumption.service';
 import type { RuntimeEventEnvelope } from '../runtime-events/runtime-event.types';
 import { PostResponseIntelligenceDispatcherService } from './post-response-intelligence-dispatcher.service';
@@ -226,6 +225,9 @@ class CanonicalStore {
       readHypothesisEvidenceReliance: async () => [],
       // S8B-02 CP1: every turn here is typed; a typed turn has no voice source.
       readTurnVoiceProvenance: async () => undefined,
+      // INTEL-RECOVERY-01: mirrors server_read_turn_is_memory_command_v1 (migration 0210) - the committed command rows only.
+      readTurnIsMemoryCommand: async (c: BackgroundIntelligenceExecutionContext) =>
+        this.commands.some((command) => command.source_turn_id === c.sourceTurnId && command.user_id === c.userId),
       listActiveMemories: async (c: BackgroundIntelligenceExecutionContext, limit: number) => this.memories
         .filter((m) => m.user_id === c.userId && m.status === 'ACTIVE').sort((l, r) => r.updated_at.localeCompare(l.updated_at)).slice(0, limit)
         .map((m) => ({ ...m, subject: this.subjectOf(m.id) })),
@@ -387,7 +389,7 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     conversations = new ConversationService(repository, orchestrator, correlation, semantic as never, { begin: jest.fn().mockResolvedValue({ outcome: 'GRANTED', leaseId: 'lease-r2' }), end: jest.fn().mockResolvedValue(undefined) } as never);
 
     const data = store.backgroundData();
-    const enrichment = new BackgroundIntelligenceEnrichmentService(data, evaluator, new HypothesisGenerationTriggerClassificationService(), new HimReasoningConsumptionService());
+    const enrichment = new BackgroundIntelligenceEnrichmentService(data, evaluator, new HimReasoningConsumptionService());
     const association = { prepare: jest.fn().mockResolvedValue({ status: 'EMPTY', reason: 'NO_SAME_SESSION_HYPOTHESES' }), proposeAndAuthorize: untouchable('ASSOCIATION_PROVIDER') };
     dispatcher = new PostResponseIntelligenceDispatcherService(
       ledger.repository(), new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(), data), enrichment,
@@ -426,7 +428,8 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     expect(answer.memoryEffect).toEqual(expect.objectContaining({ state: 'COMPLETED', result_code: 'NO_FRESH_EVIDENCE', result_reference: null }));
     expect(store.backgroundRecords).toEqual([expect.objectContaining({ sourceTurnId: answer.turnId, outcome: 'SKIPPED_COMMAND_TURN' })]);
     expect(store.memories.filter((m) => m.content === 'أنا بحب الكشري.').map((m) => m.status)).toEqual(['DELETED']);
-    expect(answer.finished).toBe('SKIPPED/NOT_ELIGIBLE/ELIGIBILITY');
+    // RE-ANCHORED (INTEL-RECOVERY-01 P9): excluded as a Memory command turn (structural), no longer by a keyword gate.
+    expect(answer.finished).toBe('SKIPPED/NOT_ELIGIBLE/ELIGIBILITY_COMMAND_TURN');
 
     // 4. A replay of the same completed-turn event (a redelivery, a recovered execution) writes nothing either.
     await deliver(delivered.filter((event) => event.subject_turn_id === answer.turnId));
@@ -442,6 +445,9 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     await deliver(store.outbox.splice(0));
     expect(ledger.forTurn(ordinary)?.memoryResult).toEqual(expect.objectContaining({ decision: 'WRITE', type: 'STABLE_PREFERENCE' }));
     expect(store.memories.filter((m) => m.status === 'ACTIVE').map((m) => m.content).sort()).toEqual(['أنا بحب البطاطس.', 'أنا بحب الفول.']);
+    // RE-ANCHORED (INTEL-RECOVERY-01 P9): an ordinary statement is no longer refused by a keyword gate - it reaches the
+    // Intent model's judgement (here the untouchable stand-in). Only the command turns above stay provider-free.
+    expect(touched.splice(0)).toEqual(['INTENT_PROVIDER']);
   });
 
   it('S-2b (01C): the subject answer «عن أختي» is the command\'s, never the user\'s own relationship fact', async () => {
@@ -456,7 +462,8 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     expect(answer.memoryWrite).toEqual({ decision: 'SKIP', reason: 'SKIPPED_COMMAND_TURN', type: 'RELATIONSHIP_CONTEXT' });
     expect(store.memories.map((m) => m.content)).toEqual(['ساكنة في طنطا.']);
     // Generation is not reached either: an answer carries no problem trigger.
-    expect(answer.finished).toBe('SKIPPED/NOT_ELIGIBLE/ELIGIBILITY');
+    // RE-ANCHORED (INTEL-RECOVERY-01 P9): excluded as a Memory command turn (structural), no longer by a keyword gate.
+    expect(answer.finished).toBe('SKIPPED/NOT_ELIGIBLE/ELIGIBILITY_COMMAND_TURN');
   });
 
   it('control: the same choice answered by number writes nothing in the background (the evaluator never reaches the writer)', async () => {

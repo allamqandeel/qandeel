@@ -28,6 +28,7 @@ const rejected = (operation, codes, message) => rt.rejected(operation, codes, me
 const DEFER = 'public.server_defer_text_exchange_to_analysis_order_v1(uuid,uuid,uuid,uuid)';
 const RECORD = 'public.server_record_semantic_analysis_diagnostics_v1(uuid,uuid,uuid,text,text,text,text[],integer)';
 const READ_CLASS = 'public.server_read_semantic_failure_class_v1(uuid,uuid)';
+const READ_COMMAND = 'public.server_read_turn_is_memory_command_v1(uuid,uuid)';
 const PERSIST = 'public.persist_conversation_unit_focus_semantics_v1(public.conversation_units,uuid,jsonb,bigint)';
 const DIAGNOSTICS = 'voice_private.semantic_analysis_diagnostics';
 const LIVE = 'PERSONAL_LIVE_CALL';
@@ -111,7 +112,7 @@ async function verifyCatalogue(report) {
     assert.ok(src.includes("'UNKNOWN_FOCUS_CANDIDATE'"), 'an unknown focus stays refused');
   });
   await report.section('T0b the server commands: postgres-owned, SECURITY DEFINER with an empty search_path, service_role only', async () => {
-    for (const fn of [DEFER, RECORD, READ_CLASS]) {
+    for (const fn of [DEFER, RECORD, READ_CLASS, READ_COMMAND]) {
       const [p] = await rows(`SELECT pg_get_userbyid(proowner) AS owner, prosecdef AS definer, proconfig AS config FROM pg_proc WHERE oid = $1::regprocedure`, [fn]);
       assert.deepEqual([p.owner, p.definer, p.config], ['postgres', true, ['search_path=""']], fn);
       for (const role of ['anon', 'authenticated']) {
@@ -236,6 +237,19 @@ async function verifyBehaviour(report) {
       await rejected(() => record(user, session, e.u, 'TEXT', 'ESTABLISHED', 'PROVIDER_TIMEOUT', []), ['23514'], /semantic_analysis_diagnostics_class_check/u);
       await rejected(() => record(user, session, e.u, 'TEXT', 'FAILED', 'SOMETHING_ELSE', []), ['23514'], /semantic_analysis_diagnostics_class_check/u);
       await rejected(() => record(user, session, e.u, 'VOICE', 'ESTABLISHED', null, []), ['23514'], /semantic_analysis_diagnostics_path_check/u);
+    });
+    await report.isolated('T3 a Memory command turn is read structurally and content-free, and only for its owner', async () => {
+      const user = await human();
+      const session = await newSession(user);
+      const command = await writtenExchange(user, session);
+      const ordinary = await writtenExchange(user, session);
+      await owner();
+      await q(`INSERT INTO public.memory_control_commands (id, user_id, session_id, source_turn_id, kind, outcome)
+               VALUES ($1, $2, $3, $4, 'INSPECT', 'NOTHING_REMEMBERED')`, [randomUUID(), user, session, command.u]);
+      const isCommand = async (who, turn) => (await one('SELECT public.server_read_turn_is_memory_command_v1($1, $2) AS c', [who, turn])).c;
+      assert.equal(await isCommand(user, command.u), true, 'the turn that issued a Memory command');
+      assert.equal(await isCommand(user, ordinary.u), false, 'an ordinary turn');
+      assert.equal(await isCommand(await human(), command.u), false, 'nothing of another person');
     });
     await report.isolated('T2c the account erasure removes the person\'s diagnostics with the person', async () => {
       const user = await human();
