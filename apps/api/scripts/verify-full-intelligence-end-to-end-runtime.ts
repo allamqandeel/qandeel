@@ -91,7 +91,6 @@ import { HypothesisEvidenceAssociationAuthorityService } from '../src/hypothesis
 import { HypothesisGenerationIntentAuthorityService } from '../src/hypothesis/hypothesis-generation-intent-authority.service';
 import { HypothesisGenerationIntentExtractionService } from '../src/hypothesis/hypothesis-generation-intent-extraction.service';
 import { HypothesisGenerationRequestAssemblerService } from '../src/hypothesis/hypothesis-generation-request-assembler.service';
-import { HypothesisGenerationTriggerClassificationService } from '../src/hypothesis/hypothesis-generation-trigger-classification.service';
 import { HimReasoningConsumptionService } from '../src/human-model/him-reasoning-consumption.service';
 import { MemoryWriteEvaluatorService } from '../src/memory/memory-write-evaluator.service';
 import { MemoryControlRepository } from '../src/memory/memory-control.repository';
@@ -258,13 +257,12 @@ async function main(): Promise<void> {
   assert.equal(memoryDecision.decision, 'WRITE', 'fixture text must classify as a real Memory WRITE');
   const memoryCandidate = memoryDecision.decision === 'WRITE' ? memoryDecision.candidate : undefined;
   assert.ok(memoryCandidate, 'memory candidate present');
-  const triggerPrecheck = new HypothesisGenerationTriggerClassificationService()
-    .classify({ text: SOURCE_TURN_TEXT, safetyDisposition: 'ALLOW' });
-  assert.equal(triggerPrecheck.classification, 'TRIGGER', 'fixture text must fire the real trigger classifier');
+  // INTEL-RECOVERY-01 (P9, amendment R-5): the keyword trigger classifier is retired; eligibility is structural and the Intent
+  // model (here its deterministic stand-in) judges reflective intent.
   const safetyPrecheck = new SafetyResponseGateService();
   assert.equal(safetyPrecheck.evaluate(SOURCE_TURN_TEXT, []).disposition, 'ALLOW', 'first turn must be Safety ALLOW');
   assert.equal(safetyPrecheck.evaluate(SECOND_TURN_TEXT, []).disposition, 'ALLOW', 'second turn must be Safety ALLOW');
-  console.log(`FULL_INTELLIGENCE_E2E_SMOKE fixture precheck: memory=${memoryCandidate!.type} trigger=${triggerPrecheck.reason} safety=ALLOW`);
+  console.log(`FULL_INTELLIGENCE_E2E_SMOKE fixture precheck: memory=${memoryCandidate!.type} intent=MODEL_JUDGED safety=ALLOW`);
 
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for the Full Intelligence E2E runtime smoke.');
   if (!process.env.REDIS_URL) throw new Error('REDIS_URL is required for the Full Intelligence E2E runtime smoke.');
@@ -1039,7 +1037,7 @@ async function main(): Promise<void> {
     const ledger = pgLedgerAdapter as unknown as PostResponseIntelligenceRepository;
     const authority = new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(), dataApi);
     const enrichment = new BackgroundIntelligenceEnrichmentService(
-      dataApi, new MemoryWriteEvaluatorService(), new HypothesisGenerationTriggerClassificationService(),
+      dataApi, new MemoryWriteEvaluatorService(),
       new HimReasoningConsumptionService());
     const associationAuthority = new HypothesisEvidenceAssociationAuthorityService(
       unusedDependency<EvidenceService>('EVIDENCE_SERVICE'), unusedDependency<HypothesisService>('HYPOTHESIS_SERVICE'));

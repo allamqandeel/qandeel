@@ -176,11 +176,13 @@ test('the smoke seals the external HTTP boundary and exercises the real A2 runti
     'HypothesisGenerationIntentExtractionService',
     'HypothesisGenerationIntentAuthorityService',
     'HypothesisGenerationRequestAssemblerService',
-    'HypothesisGenerationTriggerClassificationService',
+    // RE-ANCHORED by INTEL-RECOVERY-01 (P9, amendment R-5): the keyword trigger classifier is deleted (supersession); it is
+    // asserted absent below instead of exercised.
     'MemoryWriteEvaluatorService',
     'HypothesisEvidenceAssociationAuthorityService',
   ]) assert.match(smokeScript, new RegExp(`\\b${productionClass}\\b`, 'u'), `real ${productionClass} is exercised`);
   assert.match(smokeScript, /processOnce\(\)/u, 'the real publisher cycle is invoked');
+  assert.doesNotMatch(smokeScript, /HypothesisGenerationTriggerClassificationService/u, 'the retired keyword classifier is gone');
 });
 
 test('provider boundaries are deterministic in-process doubles with call counters — no provider key, no paid call', () => {

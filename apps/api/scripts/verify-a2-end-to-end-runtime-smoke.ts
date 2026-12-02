@@ -37,7 +37,6 @@ import { HypothesisEvidenceAssociationAuthorityService } from '../src/hypothesis
 import { HypothesisGenerationIntentAuthorityService } from '../src/hypothesis/hypothesis-generation-intent-authority.service';
 import { HypothesisGenerationIntentExtractionService } from '../src/hypothesis/hypothesis-generation-intent-extraction.service';
 import { HypothesisGenerationRequestAssemblerService } from '../src/hypothesis/hypothesis-generation-request-assembler.service';
-import { HypothesisGenerationTriggerClassificationService } from '../src/hypothesis/hypothesis-generation-trigger-classification.service';
 import { HimReasoningConsumptionService } from '../src/human-model/him-reasoning-consumption.service';
 import { MemoryWriteEvaluatorService } from '../src/memory/memory-write-evaluator.service';
 import { CorrelationService } from '../src/observability/correlation.service';
@@ -87,12 +86,13 @@ process.env.RUNTIME_EVENT_STREAM = STREAM;
 process.env.POST_RESPONSE_CONSUMER_GROUP = GROUP;
 process.env.POST_RESPONSE_CONSUMER_NAME = `qandeel-a2-e2e-smoke-consumer-${RUN_ID}`;
 
-// The source-turn text must satisfy the REAL current deterministic rules at
-// BOTH gates (verified in-process before any infrastructure is touched):
+// The source-turn text must satisfy the REAL current deterministic Memory rule
+// (verified in-process before any infrastructure is touched):
 //   * MemoryWriteEvaluatorService → WRITE (explicit "i decided to ..." single
-//     sentence → DECISION_COMMITMENT);
-//   * HypothesisGenerationTriggerClassificationService → TRIGGER
-//     (INTERNAL_CONTRADICTION: "I decided ... even though ... I ...").
+//     sentence → DECISION_COMMITMENT).
+// INTEL-RECOVERY-01 (P9): generation eligibility is structural and the Intent
+// model (its deterministic stand-in here) judges reflective intent; the retired
+// keyword trigger gate is no longer a precondition.
 const SOURCE_TURN_TEXT = 'I decided to train every morning even though I keep skipping my sessions';
 const ASSISTANT_TURN_TEXT = 'Acknowledged — a deterministic assistant response for the A2 runtime smoke.';
 const SEEDED_HYPOTHESIS_STATEMENT = 'Evening fatigue is the main reason planned training gets skipped.';
@@ -154,10 +154,9 @@ async function main(): Promise<void> {
   assert.equal(memoryDecision.decision, 'WRITE', 'fixture text must classify as a real Memory WRITE');
   const memoryCandidate = memoryDecision.decision === 'WRITE' ? memoryDecision.candidate : undefined;
   assert.ok(memoryCandidate, 'memory candidate present');
-  const triggerPrecheck = new HypothesisGenerationTriggerClassificationService()
-    .classify({ text: SOURCE_TURN_TEXT, safetyDisposition: 'ALLOW' });
-  assert.equal(triggerPrecheck.classification, 'TRIGGER', 'fixture text must fire the real trigger classifier');
-  console.log(`A2_E2E_SMOKE fixture precheck: memory=${memoryCandidate!.type} trigger=${triggerPrecheck.reason}`);
+  // INTEL-RECOVERY-01 (P9, amendment R-5): the keyword trigger classifier is retired. Generation eligibility is structural and
+  // the Intent model (here its deterministic stand-in) judges reflective intent, so there is no trigger precheck.
+  console.log(`A2_E2E_SMOKE fixture precheck: memory=${memoryCandidate!.type} intent=MODEL_JUDGED`);
 
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for the A2 E2E runtime smoke.');
   if (!process.env.REDIS_URL) throw new Error('REDIS_URL is required for the A2 E2E runtime smoke.');
@@ -332,7 +331,7 @@ async function main(): Promise<void> {
     const ledger = pgLedgerAdapter as unknown as PostResponseIntelligenceRepository;
     const authority = new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(), dataApi);
     const enrichment = new BackgroundIntelligenceEnrichmentService(
-      dataApi, new MemoryWriteEvaluatorService(), new HypothesisGenerationTriggerClassificationService(),
+      dataApi, new MemoryWriteEvaluatorService(),
       new HimReasoningConsumptionService());
     const associationAuthority = new HypothesisEvidenceAssociationAuthorityService(
       unusedDependency<EvidenceService>('EVIDENCE_SERVICE'), unusedDependency<HypothesisService>('HYPOTHESIS_SERVICE'));
