@@ -3,6 +3,9 @@ import { CuSegmentationProviderError } from '../conversation-unit/cu-segmentatio
 import { heldThreadLayerCode } from '../thread-lifecycle/conversation-thread-lifecycle-establishment.service';
 import { ThreadContinuityRejectedError } from '../thread-lifecycle/thread-continuity.types';
 import { ThreadEstablishmentRejectedError } from '../thread-establishment/thread-establishment.types';
+import { ThreadEstablishmentProviderError } from '../thread-establishment/thread-establishment-provider.types';
+import { ThreadContinuityProviderError } from '../thread-lifecycle/thread-continuity-provider.types';
+import { FocusResolutionProviderError } from '../conversational-focus/focus-resolution-provider.types';
 import { ConversationSemanticIntegrityError, ConversationSemanticUnavailableError } from './conversation-semantic-runtime.types';
 import { PROVIDER_FREE_AFTER, diagnosticCodes, providerCodeOf, semanticFailureClass } from './semantic-failure-class';
 
@@ -54,5 +57,40 @@ describe('INTEL-RECOVERY-01: an unusable Thread-layer proposal is held, never gu
     expect(heldThreadLayerCode(new ThreadContinuityRejectedError('CONTINUITY_PROVIDER_UNAVAILABLE'))).toBeNull();
     expect(heldThreadLayerCode(new ThreadContinuityRejectedError('INVALID_EVALUATION_INPUT'))).toBeNull();
     expect(heldThreadLayerCode(new Error('x'))).toBeNull();
+  });
+});
+
+describe('INTEL-RECOVERY-01: provider interchangeability (portability)', () => {
+  // Every semantic provider port speaks the same neutral code vocabulary; whichever adapter stands behind a port, the
+  // class - and so what QANDEEL does next - is decided by the code alone, never by which provider answered.
+  const ports = [
+    (code: 'UNAVAILABLE' | 'TIMEOUT' | 'INVALID_STRUCTURED_OUTPUT') => new CuSegmentationProviderError(code),
+    (code: 'UNAVAILABLE' | 'TIMEOUT' | 'INVALID_STRUCTURED_OUTPUT') => new FocusResolutionProviderError(code),
+    (code: 'UNAVAILABLE' | 'TIMEOUT' | 'INVALID_STRUCTURED_OUTPUT') => new ThreadEstablishmentProviderError(code),
+    (code: 'UNAVAILABLE' | 'TIMEOUT' | 'INVALID_STRUCTURED_OUTPUT') => new ThreadContinuityProviderError(code),
+  ];
+  it.each([
+    ['UNAVAILABLE', 'PROVIDER_UNREACHABLE'], ['TIMEOUT', 'PROVIDER_TIMEOUT'], ['INVALID_STRUCTURED_OUTPUT', 'PROVIDER_REJECTED'],
+  ] as const)('%s classifies as %s behind every port, raw or carried by its rejection', (code, expected) => {
+    for (const port of ports) {
+      expect(semanticFailureClass(unavailable(port(code)))).toBe(expected);
+      expect(semanticFailureClass(unavailable(Object.assign(new Error('rejected'), { providerCode: port(code).code })))).toBe(expected);
+    }
+  });
+
+  it('the provider-neutral runtime modules import no provider adapter', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const fs = require('node:fs') as typeof import('node:fs');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const path = require('node:path') as typeof import('node:path');
+    const neutral = [
+      'live-focus/semantic-failure-class.ts', 'live-focus/conversation-semantic-establishment.service.ts',
+      'live-analysis/call-analysis.worker.ts', 'conversational-focus/focus-resolution-proposal-reader.ts',
+    ];
+    for (const file of neutral) {
+      const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+      const imports = [...source.matchAll(/from '([^']+)'/gu)].map((m) => m[1]!);
+      expect(imports.filter((i) => /deepseek|openai|anthropic|gemini/iu.test(i))).toEqual([]);
+    }
   });
 });
