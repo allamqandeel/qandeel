@@ -4362,6 +4362,13 @@ status is unchanged.
   `78be6ebe`, none of which changed COSMOS. On `f86e6324` the pan code is unchanged from the previous head, which measured
   0, −44, and the zoomed frame before the drag matches `main`'s (54 dB). The ~9 pt difference matches one sample of
   XCUITest's 500 pt/s drag against the pan's 8 pt activation. Not shown to be a product defect; not proven at event level.
+- **On `69c9ece0` (run 47046339101, record §16.7), product code unchanged:**
+  - The SE cell passed 31 / 31: X-PAN-ZOOMED 0, −44, and the five P cases pass.
+  - iPhone 17 en (S-EXPANDED, S-CONV-ENTRY, S-LAND) and iPhone 17 ar (S-LAND) were stopped by Maestro flows that the
+    harness terminated at its 150 s bound and annotated INFRASTRUCTURE. The flows' p90 was 113 – 122 s, against 42 s on
+    the same head's SE and 50 s on `main`.
+  - The Replay gate's iPhone 17 ar C-SEEK-PLAYING was NOT TESTED because a touch arrived late, although both steps
+    landed where touched.
 The status is unchanged.
 
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database

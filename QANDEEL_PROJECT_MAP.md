@@ -12,10 +12,12 @@
 >
 > Migration `0211` is the last one; the next free migration is `0212`.
 >
-> **Final CI remediation (2026-12-03; record §16.6).**
+> **Final CI remediation (2026-12-03; record §16.6 – §16.7).**
 > - Two API contracts are re-anchored on the exact authorized RPC set, with negative controls (CONTRACT).
 > - The cancelled iOS jobs got no runner (INFRASTRUCTURE, per GitHub's annotations).
 > - The iPhone SE X-PAN-ZOOMED shortfall and the first cold-launch door tap are pre-existing SE residue under `QAN-BL-CI-04`. No product or harness change.
+> - On `69c9ece0`, five PostgreSQL verifiers that the first failure had hidden (0169, 0175, 0194, 0195, 0196; 0207 carries the same pin) are re-anchored to name 0211 exactly, each a declared re-anchor with negative controls (CONTRACT; record §16.7). All 47 PostgreSQL steps pass locally on a fresh database.
+> - The iOS cases on `69c9ece0` that are not green are classified INFRASTRUCTURE or HARNESS on unchanged product code. The Product Owner approved (2026-12-03) the scoped exceptions EX-MAP-01 … EX-MAP-06 for them (record §16.7). The FAIL and NOT TESTED results are kept as they are; D1, D2 and D3 stay pending.
 >
 > **Live Knowledge Motion decision.** The Product Owner registered it after this task's diagnosis:
 > - none of the four knowledge motions plays live;

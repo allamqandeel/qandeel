@@ -747,4 +747,132 @@ CI on `f86e6324`, read once, nothing re-run or cancelled:
   - They passed on the SE cell of `3654274e` and of `main` `82344540`. Their evidence on the final head comes from that
     head's own gate run.
 
-**Final head.** The contract change is pushed once. Its CI is the one run of this round, read once.
+**Pushed head.** The contract change was pushed once, as `69c9ece0`. Its CI is read in §16.7.
+
+### 16.7 CI on `69c9ece0`: what the first failure had hidden
+
+`verify-api` stops at its first failing step. On `f86e6324` that step was `npm run test:database`, so no PostgreSQL
+verifier after it ran. On `69c9ece0`, `test:database` passed and the job reached S7-01's verifier (0169), which failed
+with 33 of 35 (A02, A03).
+
+**Local reproduction.** On a disposable PostgreSQL 17.10 cluster (`:55521`, never `:55492`):
+- A fresh database was built the way CI builds it: the bootstrap, then every migration up to 0211.
+- The workflow's 47 PostgreSQL steps were run in its own order, from S7-01 to 0211's verifier, and each was run to the
+  end so that no failure could hide another.
+- 0169 failed exactly as on CI (33 / 35, A02 and A03). Four more failures were hidden behind it.
+
+| Verifier (CI step) | Failure | Root cause | Class |
+|---|---|---|---|
+| 0169, S7-01 | A02: the `replay_private` census; A03: `authenticated` executes `public.read_my_replay_moment_analysis_v3` | 0211 adds, in the S7-01 pattern, the moment read v3 (a public INVOKER wrapper and a `replay_private` definer). 0169 names 0207's, 0208's and 0209's additions exactly, and not 0211's | CONTRACT |
+| 0175, S8A-04 Shared Social Memory | condition 9: an unclassified client function can reach a Shared body | The v3 read reaches one only through its v2, which is classified. v3 itself was not | CONTRACT |
+| 0194, 0195, 0196 | "after 0196 exactly …, then 0210" | The exact list of later migrations ends at 0210 | CONTRACT |
+| 0207 (same pin as above) | `files.slice(-5)` ends at 0210 | The same list | CONTRACT |
+
+**Fix.** Each is a declared re-anchor on the terms 0208 / 0209 / 0210 used, naming 0211's one addition exactly:
+- 0169: `MR01_DEFINERS` is exactly `replay_private.read_my_replay_moment_analysis_v3(uuid,uuid,integer)`. It joins A02's
+  exact census, and its wrapper is excluded in A03 as its predecessors' are. Every A02 rule holds for it: pinned, built
+  on `auth.uid()`, no dynamic SQL, and no `public`, `anon` or `service_role` grant.
+- 0175: the v3 read is classified `EXCLUDES` ("only through its v2"), and is expected only where 0211 is applied.
+- 0194, 0195, 0196: "… then 0210, then 0211". 0207: `files.slice(-6)` ending in 0211.
+
+No migration, product code, API, mobile code, workflow or tolerance changed.
+
+**Negative controls** (on disposable databases; each plant is removed and the verifier then passes again):
+- A second, unadmitted `replay_private` definer: 0169 A02 fails.
+- An unclassified client read that reaches a body through v3: 0175 condition 9 fails.
+- `anon` granted on the v3 wrapper: 0169 does not see it, and never did for 0207 / 0208 / 0209's wrappers either. 0211's
+  own R0a fails (1 of 5), as designed.
+- A temporary `0212_negative_control_only.sql` in `database/migrations`: 0194, 0195 (15 / 16), 0196 (32 / 33) and
+  0207 (12 / 13) each fail. The file was then deleted.
+
+**Local results on the final tree:**
+- All 47 PostgreSQL steps on a fresh database: 47 / 47 PASS. They run from S7-01 to 0211, and include 0169 35 / 35,
+  0175, 0194, 0195 16 / 16, 0196 33 / 33, 0207 13 / 13, 0209 19 / 19, 0210 19 / 19 and 0211 5 / 5.
+- The INTEL-04 synthetic proof on a disposable copy: 22 / 22. It ran transpile-only, because the junction worktree's
+  runtime is stale. CI builds its runtime.
+- The root contracts that read these verifiers: 100 / 100.
+- Not run locally:
+  - the Replay media proofs (ffmpeg, rclone);
+  - the Redis smokes;
+  - the live-PostgREST proofs.
+  None enumerates the function catalogue or the migration list.
+
+**The rest of CI on `69c9ece0`** (nothing re-run or cancelled):
+
+| Workflow / job | Result | Root cause | Class |
+|---|---|---|---|
+| Mobile CI | SUCCESS | — | — |
+| iOS Replay gate, iPhone 17 en; iPhone SE / 16e | SUCCESS (the SE cell, cancelled on `f86e6324`, ran: every case PASS) | — | — |
+| iOS Replay gate, iPhone 17 ar | C-SEEK-PLAYING NOT TESTED; every other case PASS | Precondition: Maestro delivered the touches too late for a step back and forward while playing. No product assertion failed | HARNESS; the recorded class of `QAN-BL-CI-04` / `QAN-BL-CI-06` |
+| iOS Targeted Gate, ITG-02 | FAIL; ITG-03 … ITG-09 NOT TESTED | The start command was executed (`STARTED`, `PREPARING`), but the call's socket was closed by the server with 4008 `SILENCE` in `AWAIT_HELLO`: the app sent no hello in time. The runner's load average was 132 (60 % sys). The same signature, at a load of 133, failed ITG-02 on `a9b3a6a9`. The same code passed on `f86e6324` | INFRASTRUCTURE (runner overload); the class of INTEL-RECOVERY-01's EX-1 |
+| iOS World gate, iPhone SE / 16e | SUCCESS, 31 / 31 PASS | X-PAN-ZOOMED 0, −44 (worst pair 16 pt, five pairs). The five P cases that were NOT TESTED on `f86e6324` pass, so both SE observations of §16.6 are intermittent on unchanged code | — |
+| iOS World gate, iPhone 17 en | S-EXPANDED FAIL, S-CONV-ENTRY FAIL, S-LAND NOT TESTED; every other case PASS (Personal, Public, native gestures) | The harness annotated each one "INFRASTRUCTURE: … exceeded its 150 s bound and was terminated; no result from it is evidence": `sx-expand`, `sx-conv` and `sl-1` were killed (exit 124) | INFRASTRUCTURE (simulator / driver slowness) |
+| iOS World gate, iPhone 17 ar | S-LAND NOT TESTED ("the simulator could not be turned", Maestro `setOrientation`); 30 PASS, including S-EXPANDED and S-CONV-ENTRY | `sl-2` and `sl-l` were killed at the 150 s bound | INFRASTRUCTURE |
+
+**Maestro flow durations** (from each job's `gate.log`; scratchpad `flow-durations.cjs`):
+
+| Job | Median | p90 | Max | Flows over 100 s | Killed at 150 s |
+|---|---|---|---|---|---|
+| iPhone 17 en, `69c9ece0` | 39 s | 122 s | 173 s | 7 | 3 |
+| iPhone 17 ar, `69c9ece0` | 50 s | 113 s | 173 s | 6 | 2 |
+| iPhone SE, `69c9ece0` | 22 s | 42 s | 90 s | 0 | 0 |
+| iPhone 17 en, `main` `82344540` (SUCCESS) | 32 s | 50 s | 110 s | 1 | 0 |
+
+**The Shared path is the same code as `main`'s:**
+- `owners/shared.ts`, `sheet/CosmosDetailSheet.tsx` and `shared-world/` are unchanged by this task.
+- The Shared owner passes no `centring`, so its `step` is the previous one.
+- The new strands in `stage.ts` are drawn only when `world === 'PERSONAL'`.
+- The pinch's `named` is non-null only in the Personal world.
+- On this head, the same three cases pass on the iPhone SE (same workflow, same build). S-EXPANDED and S-CONV-ENTRY also
+  pass on iPhone 17 ar. All three passed on `main`'s iPhone 17 en.
+
+**Replay, iPhone 17 ar, C-SEEK-PLAYING.**
+- On `69c9ece0` both steps landed where they were touched: 5.6 s and 20.6 s (on `f86e6324`: 5.8 s and 20.6 s).
+- Playback went on unbroken to the end (`cont=OK`, `end=1`).
+- Only the first touch arrived later, at 14.1 s of playing against `f86e6324`'s 11.9 s. That is after the long turn, so
+  the case's own precondition was not met and the harness recorded NOT TESTED. It did not record a FAIL.
+- The same case passes on this head's iPhone 17 en and iPhone SE, and on `f86e6324`'s iPhone 17 ar. The Replay engine
+  is unchanged since `f86e6324`.
+- IOS-NATIVE-AUDIO stays NOT TESTED by construction; it belongs to the device pass.
+
+**Approved scoped exceptions (the Product Owner's "Exception Approval & Final Closure Authorization", 2026-12-03, for
+the reviewed head `69c9ece0`).**
+
+Each exception is limited to the failure signature and the equivalent evidence above, and is not a waiver for any future
+failure. The results stay what they were: FAIL stays FAIL and NOT TESTED stays NOT TESTED. Nothing is relabelled PASS,
+and no backlog item is created.
+
+| ID | Gate | Case | Result on `69c9ece0` | Approved disposition | Equivalent evidence |
+|---|---|---|---|---|---|
+| EX-MAP-01 | Replay, iPhone 17 ar (run 47046339000) | C-SEEK-PLAYING | NOT TESTED | Maestro timing | Both steps landed (5.6 s, 20.6 s) and playback was unbroken. The case passes on this head's iPhone 17 en and SE and on `f86e6324`'s ar |
+| EX-MAP-02 | World, iPhone 17 en (run 47046339101) | S-EXPANDED | FAIL | Harness timeout (`sx-expand` killed at 150 s) | Passes on this head's SE and ar and on `main`'s iPhone 17 en; the Shared path is unchanged |
+| EX-MAP-03 | World, iPhone 17 en | S-CONV-ENTRY | FAIL | Harness timeout (`sx-conv` killed at 150 s) | The same |
+| EX-MAP-04 | World, iPhone 17 en | S-LAND | NOT TESTED | Entry precondition not completed (`sl-1` killed at 150 s) | Passes on this head's SE and on `main`'s iPhone 17 en |
+| EX-MAP-05 | World, iPhone 17 ar | S-LAND | NOT TESTED | Simulator orientation failure (Maestro `setOrientation`; `sl-2` / `sl-l` killed at 150 s) | The same |
+| EX-MAP-06 | Targeted Gate, iPhone 17 (run 47046339097) | ITG-02 | FAIL; ITG-03, -04, -05, -06, -07, -08, -09 NOT TESTED | The EX-1 runner-overload pattern (4008 `SILENCE` / `AWAIT_HELLO`, load 132) | Passes on `f86e6324`. The same signature occurred on `a9b3a6a9` and `4cb7c7ea`. No call, handshake or audio change. VOICE-RECOVERY stays separate |
+
+World gate on `69c9ece0`: 89 of 93 PASS.
+- iPhone 17 en: 28 PASS, 2 FAIL, 1 NOT TESTED.
+- iPhone 17 ar: 30 PASS, 1 NOT TESTED.
+- iPhone SE: 31 / 31.
+
+X-ANCHOR, X-PAN-AFTER-PINCH, X-PAN-ZOOMED and the native double-tap and pinch tests pass on all three. The zoom engine,
+gesture architecture, Replay player, Shared World and Public World are not reopened.
+
+The D1, D2 and D3 dispositions are not authorized by this approval and stay pending. Every production release blocker and
+deferred obligation stays open, among them QRE-02's natural acceptance and the real-iPhone acceptance.
+
+**Fresh runtime, type and build.** `@qandeel/runtime` is type-only (`src/index.d.ts`, no JavaScript). The junction
+worktree resolves it to another worktree's stale copy, so the checks ran with temporary tsconfigs mapping it to this
+branch's own `packages/runtime/src`; the tsconfigs were deleted afterwards:
+- `tsc -p apps/api` (`--noEmit`): 0 errors.
+- `tsc -p apps/api/tsconfig.scripts.json` (`--noEmit`): 0 errors.
+- `nest build`: exit 0, into a scratch `outDir`.
+- The same `tsc` against the stale copy reports 8 errors. This is a control: it shows the mapping took effect.
+- The INTEL-04 synthetic proof, type-checked by ts-node with no transpile-only: 22 / 22, on a disposable copy of the
+  fresh database, then dropped.
+
+**Final head.** The six verifier re-anchors and these records are pushed once. Then:
+- The API validation of the new head is required.
+- The iOS evidence of `69c9ece0` (with EX-MAP-01 … 06) stands for it, because nothing the iOS gates build or run changes between the two heads.
+- Workflows that the push triggers by itself are read, not restarted.
