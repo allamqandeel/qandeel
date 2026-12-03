@@ -766,6 +766,10 @@ const CLASSIFICATION = Object.freeze({
   // reaches one only through its v1, classified above, adding each moment's analytical state.
   'replay_private.open_my_replay_selection_v1': EXCLUDES,
   'replay_private.read_my_replay_moments_v2': EXCLUDES,
+  // RE-ANCHORED by MAP-RECOVERY-01 / 0211 (amendment R-5, FIX-2; Final CI Remediation 2026-12-03): the moment read v3
+  // reaches a body only through its v2, classified above; it adds the relations among the analysis's own Personal Threads
+  // as known at TC (the owner's own relation ledger, MY_WORLD only), never a Shared body. Previously: 0209's two were last.
+  'replay_private.read_my_replay_moment_analysis_v3': EXCLUDES,
 });
 const PUBLIC_WRAPPER_OF = (name) => `public.${name.split('.')[1]}`;
 /**
@@ -779,6 +783,8 @@ const RETIRED_REPLAY_STEPS = ['replay_private.create_my_replay_draft_v1', 'repla
   'replay_private.prepare_my_replay_preview_v1', 'replay_private.revise_my_replay_draft_v1'];
 /** The one-act open and the moments v2 read exist only where 0209 is applied. */
 const RECOVERY_SURFACES = ['replay_private.open_my_replay_selection_v1', 'replay_private.read_my_replay_moments_v2'];
+/** The moment read v3 exists only where 0211 is applied (MAP-RECOVERY-01). */
+const MAP_RECOVERY_SURFACES = ['replay_private.read_my_replay_moment_analysis_v3'];
 
 /** The client-executable functions that can reach a Shared text body, from the catalogue, transitively. */
 async function reachingFunctions() {
@@ -809,7 +815,9 @@ async function verifyDisplaySafety(h, w) {
   const reaching = await reachingFunctions();
   const [{ recovered }] = await rows(`SELECT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public' AND p.proname = 'open_my_replay_selection_v1') AS recovered`);
-  const expected = Object.keys(CLASSIFICATION).filter((name) => (recovered ? !RETIRED_REPLAY_STEPS.includes(name) : !RECOVERY_SURFACES.includes(name))).flatMap((name) => (name.startsWith('public.') ? [name] : [name, PUBLIC_WRAPPER_OF(name)])).sort();
+  const [{ mapped }] = await rows(`SELECT to_regprocedure('replay_private.read_my_replay_moment_analysis_v3(uuid,uuid,integer)') IS NOT NULL AS mapped`);
+  const expected = Object.keys(CLASSIFICATION).filter((name) => (recovered ? !RETIRED_REPLAY_STEPS.includes(name) : !RECOVERY_SURFACES.includes(name)))
+    .filter((name) => mapped || !MAP_RECOVERY_SURFACES.includes(name)).flatMap((name) => (name.startsWith('public.') ? [name] : [name, PUBLIC_WRAPPER_OF(name)])).sort();
   const unclassified = reaching.filter((name) => !expected.includes(name));
   assert.deepEqual(unclassified, [], 'an unclassified function that can reach a Shared text body fails the test');
   assert.deepEqual(expected.filter((name) => !reaching.includes(name)), [], 'every classified function exists and reaches a body');

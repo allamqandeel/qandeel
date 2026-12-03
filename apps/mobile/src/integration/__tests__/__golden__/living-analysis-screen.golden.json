@@ -43721,7 +43721,7 @@
                "scrollEnabled": false,
                "showsVerticalScrollIndicator": false,
                "style": {
-                "maxHeight": 589
+                "maxHeight": 128
                }
               },
               "children": [
@@ -43740,7 +43740,7 @@
                     },
                     {
                      "minHeight": 0,
-                     "paddingBottom": 469
+                     "paddingBottom": 8
                     }
                    ],
                    "testID": "qandeel-personal-peek"
@@ -43978,6 +43978,18 @@
                 ]
                }
               ]
+             },
+             {
+              "type": "View",
+              "props": {
+               "importantForAccessibility": "no-hide-descendants",
+               "pointerEvents": "none",
+               "style": {
+                "height": 461
+               },
+               "testID": "qandeel-personal-peek:inset"
+              },
+              "children": []
              }
             ]
            }

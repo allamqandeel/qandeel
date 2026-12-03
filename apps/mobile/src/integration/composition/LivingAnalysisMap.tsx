@@ -93,7 +93,6 @@ import { returnMapContext, returnWorld } from '../../return-navigation';
 import type { ResponsiveInsets } from '../../responsive';
 import { sessionPosition, type CanonicalStore } from '../../state';
 import type { ConversationSwitchOutcome, CurrentPersonalWorldController } from '../../conversation';
-import type { ProjectionCoordinator } from '../projection/projection-coordinator';
 import { heldContextEntry, inspectionRequestOf } from '../projection/projection-coordinator';
 import type { IntegrationSessionRuntime } from '../runtime/integration-runtime';
 import type { ProductLocale } from '../locale/product-locale';
@@ -104,6 +103,15 @@ function topicNameHint(source: string, copy: { readonly topicNameYours: string; 
   if (source === 'USER_ALIAS') return copy.topicNameYours;
   if (source === 'QANDEEL_NAME') return copy.topicNameByQandeel;
   return copy.topicNameFromWords;
+}
+
+/** The same topic as served: its id, name and origin (MAP-RECOVERY-01 FIX-3 keeps the last one while a turn is read). */
+function sameServedThread(
+  a: { readonly id: string; readonly name: { readonly text: string | null; readonly source: string }; readonly origin: { readonly sessionId: string; readonly sp: number } | null },
+  b: typeof a,
+): boolean {
+  return a.id === b.id && a.name.text === b.name.text && a.name.source === b.name.source
+    && a.origin?.sessionId === b.origin?.sessionId && a.origin?.sp === b.origin?.sp;
 }
 
 export interface LivingAnalysisMapProps {
@@ -144,12 +152,14 @@ export const PERSONAL_PEEK_STATEMENT_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:stateme
 export const PERSONAL_PEEK_LINEAGE_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:lineage`;
 export const PERSONAL_PEEK_CHOICE_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:choice`;
 export const PERSONAL_PEEK_GO_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:go`;
+export const PERSONAL_PEEK_INSET_TEST_ID = `${PERSONAL_PEEK_TEST_ID}:inset`;
 /** COSMOS E-2 Slice C (D-5, Option U): the Personal map's mode chips and the CURRENT world's PEEK. */
 export const PERSONAL_WORLD_MODE_TEST_ID = 'qandeel-personal-world-mode';
 export const PERSONAL_WORLD_MODE_SESSION_TEST_ID = `${PERSONAL_WORLD_MODE_TEST_ID}:session`;
 export const PERSONAL_WORLD_MODE_CURRENT_TEST_ID = `${PERSONAL_WORLD_MODE_TEST_ID}:current`;
 export const PERSONAL_WORLD_MODE_NOTE_TEST_ID = `${PERSONAL_WORLD_MODE_TEST_ID}:note`;
 export const PERSONAL_CURRENT_PEEK_TEST_ID = 'qandeel-personal-current-peek';
+export const PERSONAL_CURRENT_PEEK_INSET_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:inset`;
 export type PersonalWorldMode = 'SESSION' | 'CURRENT';
 /** The rail's holder: the rail stays mounted in it, and is inert and hidden beneath an open PEEK. */
 export const PERSONAL_RAIL_HOLDER_TEST_ID = 'qandeel-personal-rail-holder';
@@ -220,6 +230,44 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
    * calls a technical gap (INSPECTION_NOT_RESOLVED), never a claim about the target.
    */
   const contextEntry = request === null ? null : heldContextEntry(bundle.projection, request, inspectedRequest?.inspection ?? null);
+
+  /**
+   * MAP-RECOVERY-01 (M2, QRE-01 P13 C-4b) — the viewpoint's own depth, once HELD, can be dropped by the cache when a newer
+   * revision of the Session lands at another depth (the open head evolves). It is asked once more, on that loss, with the
+   * same QAN-BL-MOB-05 bookkeeping as the first read; until it answers, the stage keeps drawing what it held (the owner).
+   * A read that ended without an answer was never held: it is not retried here.
+   */
+  const heldHere = useRef<string | null>(null);
+  const hereStatus = entry === null ? null : entry.status;
+  useEffect(() => {
+    if (request === null || hereStatus === null) return;
+    const key = `${request.sessionId} ${request.tc} ${request.depth}`;
+    if (hereStatus === 'FETCHED') { heldHere.current = key; return; }
+    if (hereStatus !== 'NOT_FETCHED' || heldHere.current !== key) return;
+    heldHere.current = null;
+    void projection.ensure(request).then((outcome) => {
+      if (outcome === 'NOT_FETCHED' || outcome === 'NOT_AUTHENTICATED' || outcome === 'IDENTITY_MISMATCH') {
+        setUnanswered({ sessionId: request.sessionId, tc: request.tc, depth: request.depth });
+      }
+    });
+  }, [hereStatus, projection, request]);
+
+  /**
+   * MAP-RECOVERY-01 (M2 / M3) — the open head evolves while TC stays the Live Head: QANDEEL's analysis of the latest message
+   * lands after the message itself. Nothing re-read the open head until the NEXT message moved the Live Head, so a topic
+   * QANDEEL had just established stayed off the map for a whole exchange (and the last one until the map was reopened). The
+   * Live Focus transition the live driver already delivers (T-03, the same catch-up, no new request and no polling) is that
+   * analysis arriving: when it moves at an unchanged Live Head while the map follows it, the held open-head disclosure of the
+   * viewpoint is read again. A sealed (earlier) position never changes and is never re-read.
+   */
+  const lastLive = useRef(state.live);
+  useEffect(() => {
+    const before = lastLive.current;
+    lastLive.current = state.live;
+    if (request === null || before === state.live || before.LH !== state.live.LH || request.tc !== state.live.LH) return;
+    const held = bundle.projection.lookup(request.sessionId, request.tc, request.depth);
+    if (held.status === 'FETCHED' && !held.sealed) void projection.refresh(request);
+  }, [bundle.projection, projection, request, state.live]);
   const trackEntry = trackRequest === null ? null : bundle.projection.lookup(trackRequest.sessionId, trackRequest.tc, trackRequest.depth);
 
   // T-05 owns the Track and this hands it one. `replaceDisclosed` preserves geometry within a Session
@@ -332,6 +380,30 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
   useEffect(() => { if (mode === 'CURRENT') currentWorld.refresh(); }, [currentWorld, mode]);
   const modeChips = <WorldModeChips mode={mode} language={locale.language} onMode={setMode} />;
   const toSession = useCallback(() => setMode('SESSION'), []);
+  /**
+   * MAP-RECOVERY-01 (M4, QRE-01 P15): ONE propagation of a kept topic name, whichever mode the person renamed it in. Before
+   * it, a rename in the «all my topics» mode re-read only that world, so the conversation's map kept the old name until it was
+   * re-read for another reason. Now both are re-read: every rung of this viewpoint (and the inspected one, which the PEEK
+   * reads), with every other position this conversation holds forgotten (a name is current, not positional), and the
+   * current world. Through the ONE alias seam only; the name is the server's, never a local echo.
+   */
+  const aliasThenPropagate = useMemo(() => (onAlias === undefined ? undefined : async (threadId: string, alias: string) => {
+    const kept = await onAlias(threadId, alias);
+    if (!kept) return kept;
+    const now = mapProjectionRequest(store.getState());
+    if (now !== null) {
+      projection.forgetOtherPositions(now.tc);
+      for (const depth of ['WORLD', 'THREAD', 'SESSION', 'ANALYTICAL_OBJECT', 'SOURCE_PROVENANCE'] as const) {
+        void projection.refresh({ sessionId: now.sessionId, tc: now.tc, depth });
+      }
+      // HONOR acceptance (2026-11-20): the PEEK reads the INSPECTED viewpoint (its own cache entry): it is re-read too.
+      const asked = inspectionRequestOf(store.getState().inspection);
+      if (asked !== null) void projection.refresh({ ...now, inspection: asked });
+    }
+    currentWorld.refresh();
+    return kept;
+  }), [currentWorld, onAlias, projection, store]);
+
   /** "Open where it began" from the CURRENT world: this conversation's moment is committed and the Session mode shows it. */
   const commitHere = useCallback((sp: number) => {
     const outcome = store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(sp) });
@@ -378,7 +450,7 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
           focused={focusedCurrent}
           currentSessionId={bundle.sessionId}
           registerSheetBack={registerSheetBack}
-          onAlias={onAlias}
+          onAlias={aliasThenPropagate}
           onOpenSource={onOpenSource}
           onCommitHere={commitHere}
         />
@@ -387,8 +459,7 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
           owner={owner.it}
           glass={glass}
           store={store}
-          projection={projection}
-          onAlias={onAlias}
+          onAlias={aliasThenPropagate}
           onOpenSource={onOpenSource}
           // The accessible Map is offered only from T-04's own context; none is invented when it refuses.
           context={mapContext !== null && mapContext.ok ? mapContext.context : null}
@@ -475,14 +546,13 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
  * PEEK only. The world view and its canvas are never re-keyed by the sheet, and the glass is NOT lifted by the PEEK
  * (no SD-10 lift here): the camera, the semantic zoom and #396's usable centre answer exactly as before.
  */
-function PersonalStage({ owner: seam, glass, store, context, language, driftPaused, onOutcome, composed, home, rail, overviewAct, choice, chrome, registerSheetBack, projection, onAlias, onOpenSource }: {
+function PersonalStage({ owner: seam, glass, store, context, language, driftPaused, onOutcome, composed, home, rail, overviewAct, choice, chrome, registerSheetBack, onAlias, onOpenSource }: {
   readonly owner: CosmosWorldOwner; readonly glass: ViewportEnvelope; readonly store: CanonicalStore;
   readonly context: MapInspectionContext | null; readonly language: ProductLocale['language']; readonly driftPaused: boolean;
   readonly onOutcome: (outcome: MapActionOutcome | { readonly outcome: string }) => void; readonly composed: ReactNode;
   readonly home: () => void; readonly rail: ReactNode; readonly overviewAct: ReactNode;
   readonly choice: ReactNode; readonly chrome: ChromeProjection | null;
   readonly registerSheetBack?: (back: (() => boolean) | null) => void;
-  readonly projection: ProjectionCoordinator;
   readonly onAlias?: (threadId: string, alias: string) => Promise<boolean>;
   readonly onOpenSource?: (sessionId: string, sp: number) => Promise<ConversationSwitchOutcome>;
 }) {
@@ -538,7 +608,7 @@ function PersonalStage({ owner: seam, glass, store, context, language, driftPaus
         {content === null || chrome === null ? null : (
           <PersonalPeek store={store} chrome={chrome} context={context} language={language} bottomInset={glass.insetBottom}
             cover={railHeight === 0 ? 0 : railHeight + RAIL_BOTTOM_GAP} choice={choice} onOutcome={onOutcome} onOverflow={setOverflows}
-            projection={projection} onAlias={onAlias} onOpenSource={onOpenSource} />
+            onAlias={onAlias} onOpenSource={onOpenSource} />
         )}
       </CosmosDetailSheet>
     </>
@@ -569,17 +639,18 @@ function personalSheetContent(inspection: ReturnType<CanonicalStore['getState']>
  * It fits the PEEK at the accepted size; where larger text would not, it scrolls inside the PEEK (the handle still drags),
  * so nothing is cut off and no act becomes unreachable.
  */
-function PersonalPeek({ store, chrome, context, language, bottomInset, cover, choice, onOutcome, onOverflow, projection, onAlias, onOpenSource }: {
+function PersonalPeek({ store, chrome, context, language, bottomInset, cover, choice, onOutcome, onOverflow, onAlias, onOpenSource }: {
   readonly store: CanonicalStore; readonly chrome: ChromeProjection; readonly context: MapInspectionContext | null;
   readonly language: ProductLocale['language']; readonly bottomInset: number; readonly cover: number; readonly choice: ReactNode;
   readonly onOutcome: (outcome: MapActionOutcome | { readonly outcome: string }) => void;
   readonly onOverflow: (overflows: boolean) => void;
-  readonly projection: ProjectionCoordinator;
   readonly onAlias?: (threadId: string, alias: string) => Promise<boolean>;
   readonly onOpenSource?: (sessionId: string, sp: number) => Promise<ConversationSwitchOutcome>;
 }) {
-  // The most the PEEK shows under its handle (sheet-geometry's cap); a taller content scrolls inside it.
-  const room = SHEET_PEEK_MAX - SHEET_HANDLE_HEIGHT + bottomInset;
+  // The most the PEEK shows under its handle (sheet-geometry's cap); a taller content scrolls inside it. MAP-RECOVERY-01
+  // FIX-3: the scroll's window ends ABOVE the bottom inset (during a call, the call box): a row that overflows is reached
+  // by scrolling, never left half under the call box (HONOR, 2026-12-02). The inset stays the sheet's, as a spacer.
+  const room = SHEET_PEEK_MAX - SHEET_HANDLE_HEIGHT;
   const [contentHeight, setContentHeight] = useState(0);
   const overflows = contentHeight > room + 0.5;
   useEffect(() => { onOverflow(overflows); }, [onOverflow, overflows]);
@@ -605,7 +676,7 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
     ? () => onOutcome(directJump(store, context, { family: inspected.family, id: inspected.id }))
     : null;
   // The PEEK reaches at least the rail's top (the handle's row is above the content).
-  const minHeight = cover === 0 ? 0 : Math.max(0, cover - SHEET_HANDLE_HEIGHT) + bottomInset;
+  const minHeight = cover === 0 ? 0 : Math.max(0, cover - SHEET_HANDLE_HEIGHT);
   // COSMOS E-2 Slice A (D-3 / D-4): the inspected Thread as THIS context discloses it — its server-given name (the person's
   // alias, else their grounding wording, else honestly none) and where it began. Nothing here is invented by the client.
   const thread = inspected !== null && inspected.family === 'THREAD' && context !== null && fresh
@@ -614,19 +685,6 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
   const name = thread === null ? null
     : thread.name.text === null ? { text: copy.topicUnnamed, hint: null, quiet: true }
       : { text: thread.name.text, hint: topicNameHint(thread.name.source, copy) };
-  const refresh = useCallback(() => {
-    if (context === null) return;
-    const sessionId = context.disclosure.sessionId;
-    const tc = sessionPosition(context.disclosure.tc);
-    // The names live in every rung's disclosure of this (Session, TC): each held rung is re-read from the server.
-    for (const depth of ['WORLD', 'THREAD', 'SESSION', 'ANALYTICAL_OBJECT', 'SOURCE_PROVENANCE'] as const) {
-      void projection.refresh({ sessionId, tc, depth });
-    }
-    // HONOR acceptance (2026-11-20): the PEEK reads the INSPECTED viewpoint (the same key plus the held inspection, its own
-    // cache entry). Without re-reading it too, the map showed the new name while the PEEK kept the old name and source.
-    const asked = inspectionRequestOf(state.inspection);
-    if (asked !== null) void projection.refresh({ sessionId, tc, depth: context.disclosure.depth, inspection: asked });
-  }, [context, projection, state.inspection]);
   // COSMOS E-2 (SD-3 item 6, §31.10; migration 0200, PG-02 / INTEL-TM-01): the inspected Reading's own statement, shown
   // only as the server disclosed it — at the analytical depth this context is authorised for, renderable and fresh, and
   // relied on (`NONE`). A withheld Reading shows the approved INTEL-TM-01 evidence-change line in its place; its words
@@ -642,7 +700,15 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
       : disclosedReading.evidenceChange === 'REVIEW_PENDING' || disclosedReading.evidenceChange === 'NO_REMAINING_SUPPORT'
         ? { text: understandingCopy(language).evidenceChange[disclosedReading.evidenceChange], withheld: true }
         : null;
-  const origin = thread === null ? null : thread.origin;
+  // MAP-RECOVERY-01 FIX-3 (HONOR, 2026-12-02): during a live call every committed turn moves the live head, and until that
+  // position is read the context is not fresh, so `thread` is briefly none. The name's acts then unmounted with it: an open
+  // editor lost the person's draft and Android kept a keyboard with no field (a number pad). The acts now stay with the
+  // SAME inspected topic across that wait (its last served name and origin, never a local one); another subject, or none,
+  // still closes them.
+  const [held, setHeld] = useState<typeof thread>(null);
+  if (thread !== null && (held === null || !sameServedThread(held, thread))) setHeld(thread);
+  const actsThread = thread ?? (held !== null && inspected !== null && inspected.family === 'THREAD' && inspected.id === held.id ? held : null);
+  const origin = actsThread === null ? null : actsThread.origin;
   const openSource = origin === null || context === null ? null : () => {
     if (origin.sessionId === context.disclosure.sessionId) {
       onOutcome({ outcome: store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(origin.sp) }).outcome });
@@ -653,16 +719,19 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
   return (
     // keyboardShouldPersistTaps (COSMOS E-2 HONOR acceptance DEFECT-4): with the topic-name keyboard open, a tap on Save
     // reaches Save; without it the first tap only dismissed the keyboard.
+    <>
     <ScrollView style={{ maxHeight: room }} scrollEnabled={overflows} nestedScrollEnabled showsVerticalScrollIndicator={overflows} indicatorStyle="white"
       alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" onContentSizeChange={(_width: number, height: number) => setContentHeight(Math.round(height))}>
       <CosmosPeekWords testID={PERSONAL_PEEK_TEST_ID} language={language} family={family} name={name} statement={inspectionSentence(language, render)}
-        reading={reading} lineage={lineage} choice={choice} go={go === null ? null : { label: copy.goToPlace, onPress: go }} minHeight={minHeight} bottomInset={bottomInset}
-        extra={thread === null ? null : (
-          <TopicNameActs key={thread.id} current={thread.name.source === 'USER_ALIAS' ? thread.name.text : null} language={language}
-            onAlias={onAlias === undefined ? null : async (alias: string) => { const kept = await onAlias(thread.id, alias); if (kept) refresh(); return kept; }}
+        reading={reading} lineage={lineage} choice={choice} go={go === null ? null : { label: copy.goToPlace, onPress: go }} minHeight={minHeight} bottomInset={0}
+        extra={actsThread === null ? null : (
+          <TopicNameActs key={actsThread.id} current={actsThread.name.source === 'USER_ALIAS' ? actsThread.name.text : null} language={language}
+            onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(actsThread.id, alias)}
             onOpenSource={openSource} />
         )} />
     </ScrollView>
+    <View testID={PERSONAL_PEEK_INSET_TEST_ID} pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ height: bottomInset }} />
+    </>
   );
 }
 
@@ -720,6 +789,11 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
   const name = thread === null ? null
     : thread.name.text === null ? { text: copy.topicUnnamed, hint: null, quiet: true }
       : { text: thread.name.text, hint: topicNameHint(thread.name.source, copy) };
+  // MAP-RECOVERY-01 FIX-3: the same scroll window as the conversation's PEEK, ending ABOVE the bottom inset (during a call,
+  // the call box), so the name's acts are reached by scrolling, never left under the call box (HONOR, 2026-12-02).
+  const room = SHEET_PEEK_MAX - SHEET_HANDLE_HEIGHT;
+  const [contentHeight, setContentHeight] = useState(0);
+  const overflows = contentHeight > room + 0.5;
   const openSource = thread === null ? null : () => {
     if (thread.origin.sessionId === currentSessionId) { onCommitHere(thread.origin.sp); return; }
     if (onOpenSource !== undefined) void onOpenSource(thread.origin.sessionId, thread.origin.sp);
@@ -732,15 +806,21 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
           home={home} rail={<View pointerEvents="box-none">{chips}<Text testID={PERSONAL_WORLD_MODE_NOTE_TEST_ID} style={peekStyles.chipText}>{note}</Text></View>} />
       </CosmosSheetStage>
       <CosmosDetailSheet phase={sheet.phase} onSettle={sheet.settle} glass={glass} language={language} allowExpanded={false}
-        bodyDrags subject={content?.group ?? null} accent>
+        bodyDrags={!overflows} subject={content?.group ?? null} accent>
         {thread === null ? null : (
-          <CosmosPeekWords testID={PERSONAL_CURRENT_PEEK_TEST_ID} language={language} family={copy.family.THREAD} name={name}
-            statement={copy.currentWorldNote} lineage={null} go={null} minHeight={0} bottomInset={glass.insetBottom}
-            extra={(
-              <TopicNameActs key={thread.id} current={thread.name.source === 'USER_ALIAS' ? thread.name.text : null} language={language}
-                onAlias={onAlias === undefined ? null : async (alias: string) => { const kept = await onAlias(thread.id, alias); if (kept) world.refresh(); return kept; }}
-                onOpenSource={openSource} />
-            )} />
+          <>
+          <ScrollView style={{ maxHeight: room }} scrollEnabled={overflows} nestedScrollEnabled showsVerticalScrollIndicator={overflows} indicatorStyle="white"
+            alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" onContentSizeChange={(_width: number, height: number) => setContentHeight(Math.round(height))}>
+            <CosmosPeekWords testID={PERSONAL_CURRENT_PEEK_TEST_ID} language={language} family={copy.family.THREAD} name={name}
+              statement={copy.currentWorldNote} lineage={null} go={null} minHeight={0} bottomInset={0}
+              extra={(
+                <TopicNameActs key={thread.id} current={thread.name.source === 'USER_ALIAS' ? thread.name.text : null} language={language}
+                  onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(thread.id, alias)}
+                  onOpenSource={openSource} />
+              )} />
+          </ScrollView>
+          <View testID={PERSONAL_CURRENT_PEEK_INSET_TEST_ID} pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ height: glass.insetBottom }} />
+          </>
         )}
       </CosmosDetailSheet>
     </>
@@ -762,6 +842,10 @@ function TopicNameActs({ current, language, onAlias, onOpenSource }: {
   // HONOR acceptance (DEFECT-4, R2): the field unmounts while focused, and Android then keeps an empty keyboard over the
   // PEEK; closing the editor (a kept Save or Cancel) also closes the keyboard.
   const close = () => { Keyboard.dismiss(); setEditing(false); };
+  // MAP-RECOVERY-01 FIX-3: an editor that leaves while open (its subject changed, the sheet closed) closes the keyboard too.
+  const editingNow = useRef(editing);
+  useEffect(() => { editingNow.current = editing; }, [editing]);
+  useEffect(() => () => { if (editingNow.current) Keyboard.dismiss(); }, []);
   const save = async () => {
     if (onAlias === null || busy || draft.trim() === '') return;
     setBusy(true);

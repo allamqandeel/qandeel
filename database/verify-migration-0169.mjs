@@ -79,6 +79,12 @@ const RR01_DEFINERS = [
 ];
 const RR01_HELPERS = ['replay_private.personal_source_turns_v1(uuid,uuid)'];
 const rr01Applied = async () => (await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [RR01_DEFINERS[0]]))[0].applied;
+// RE-ANCHORED by MAP-RECOVERY-01 (migration 0211, amendment R-5, FIX-2; Final CI Remediation 2026-12-03): 0211 adds, in
+// the same S7-01 pattern, ONE read - the moment read v3, v2's answer plus the relations known at the moment's TC (its
+// public INVOKER wrapper and replay_private definer; verify-0211 R0a proves their posture) - and no helper. It is named
+// here exactly: nothing else joins, and every rule below holds for it too. Previously: 0209's set was the last.
+const MR01_DEFINERS = ['replay_private.read_my_replay_moment_analysis_v3(uuid,uuid,integer)'];
+const mr01Applied = async () => (await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [MR01_DEFINERS[0]]))[0].applied;
 // RE-ANCHORED by REPLAY-RECOVERY-01 (migration 0209 section 7b; the Product Owner's architectural clarification,
 // 2026-12-01: one engine, no competing path, no fallback to a mandatory draft): the five step-by-step commands of S7-01
 // are RETIRED - no application role reaches their wrappers or their definers, so the one act is the only way a Replay is
@@ -206,10 +212,10 @@ async function verifyPosture(report) {
     const dist01 = await dist01Applied();
     const rr01 = await rr01Applied();
     const definers = [...PRIVATE_DEFINERS, ...((await g1Applied()) ? G1_DEFINERS : []), ...(dist01 ? DIST01_DEFINERS : []),
-      ...(rr01 ? RR01_DEFINERS : [])];
+      ...(rr01 ? RR01_DEFINERS : []), ...((await mr01Applied()) ? MR01_DEFINERS : [])];
     const helpers = 6 + (dist01 ? DIST01_HELPERS.length : 0) + (rr01 ? RR01_HELPERS.length : 0);
     assert.equal(fns.length, definers.length + helpers,
-      'A02 the private schema holds exactly the eleven definers (and 0207’s four, G-1; 0208’s two, REPLAY-DIST-01; 0209’s two, REPLAY-RECOVERY-01) and six helpers (and 0208’s one; 0209’s one)');
+      'A02 the private schema holds exactly the eleven definers (and 0207’s four, G-1; 0208’s two, REPLAY-DIST-01; 0209’s two, REPLAY-RECOVERY-01; 0211’s one, MAP-RECOVERY-01) and six helpers (and 0208’s one; 0209’s one)');
     if (dist01) for (const fn of DIST01_HELPERS) assert.ok(fns.some((x) => x.sig === fn), `A02 0208's helper is exactly ${fn}`);
     if (rr01) for (const fn of RR01_HELPERS) assert.ok(fns.some((x) => x.sig === fn), `A02 0209's helper is exactly ${fn}`);
     for (const f of fns) {
@@ -235,7 +241,8 @@ async function verifyPosture(report) {
     const wrappers = new Set([...Object.values(W).map((fn) => fn.slice('public.'.length, fn.indexOf('('))),
       ...((await g1Applied()) ? G1_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
       ...((await dist01Applied()) ? DIST01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
-      ...((await rr01Applied()) ? RR01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : [])]);
+      ...((await rr01Applied()) ? RR01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
+      ...((await mr01Applied()) ? MR01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : [])]);
     const frozen = await rows(`SELECT pr.oid::regprocedure::text sig, pr.proname FROM pg_proc pr
                                  JOIN pg_namespace n ON n.oid = pr.pronamespace
                                 WHERE n.nspname = 'public' AND pr.proname ~ 'replay' AND pr.prokind = 'f'`);

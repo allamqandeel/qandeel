@@ -144,16 +144,20 @@ const FROZEN = [
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Personal Reading PEEK shows the Reading statement only when the server disclosed it relied on (evidenceChange NONE), else the approved INTEL-TM-01 line; no Replay surface mounts or reads this composition. Previous pin: 10c4a08c.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the name hint says when QANDEEL named a topic (topicNameHint, one copy row). Previous pin b9504257.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '5fa7dfde3ce85c57b84974e394ca5d92eb7da4a0c558607e9b46ad2749a63811'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (PO execution authorization 2026-12-02; a declared re-anchor): M2 - the viewpoint's own depth is asked once more when a newer revision drops it, and a Live Focus transition at an unchanged Live Head re-reads the open head; M4 - ONE rename propagation for both Personal modes (every rung of the viewpoint and the inspected read re-read, other positions forgotten, the current world re-read). No Replay surface mounts or reads this composition. Previous pin 5fa7dfde.
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-3 - both Personal PEEKs (this conversation's and the current world's) scroll above a spacer the height of an active call's box, so the topic-name row is never under it, and the open name editor stays with the same inspected topic across a live turn (its keyboard closed when it leaves; held as React state, by React's hook rules); no Replay surface mounts or reads this composition. Previous pin 6972af89.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '6762b3d0a1e6cd19581952c04545fca4455f2d9ca07bc39f248127506d03b4ec'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
-  ['apps/mobile/src/projection/historical-projection-wire.ts', 'a007deae1ea71ad2ceb9c737811751e224b6fc6d066c6ad26eb66fd5a1436e12'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the disclosure wire decodes the WORLD rung's relations strictly (INCOHERENT_FAMILY otherwise). Previous pin a007deae.
+  ['apps/mobile/src/projection/historical-projection-wire.ts', 'f9cfa1fa34ed77a84cf549f3d282328b32db8623e8aec88f6b0265db96e7293b'],
   ['apps/mobile/src/state/store.ts', '3177b9b6a322dc506a5095018b4dd9b14dddacc21bcfd77297decd5dbe62fff3'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): DisclosedReading gains `evidenceChange` (null only where the serving projection is the frozen V1 a Replay moment reads) and its `statement` is null exactly when withheld; every other field is unchanged. Previous pin: 8a7dd96e.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the closed name-source set gains QANDEEL_NAME (below USER_ALIAS). Previous pin de40d62c.
-  ['packages/runtime/src/historical-projection.d.ts', '9dc19efa60be4eede699b18f1464b410c27506ef38d8e1c92359457984f47d3a'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - DisclosedWorldRung.relations (ThreadRelationKind, DisclosedThreadRelation). Previous pin 9dc19efa.
+  ['packages/runtime/src/historical-projection.d.ts', '3c5224d5db1475b63c1f64b3a70f485ed46cdf0aab502131cc30308f0229708b'],
   // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
   // re-anchor): the creator's own video path: four routes (the hint, prepare, publish, unpublish) on the user's JWT, additive only; every existing read, decoder and route is unchanged. Previous pin: f7fb49fd.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
@@ -171,7 +175,8 @@ const FROZEN = [
   // re-anchor): the five retired command wrappers are no longer called; the one open act calls
   // `open_my_replay_selection_v1`, and the moments read calls 0209's v2 (each moment's analytical state) in place of
   // its v1; every other call is unchanged. Previous pin: b14851bc.
-  ['apps/api/src/replay/replay.repository.ts', 'b5be7e5c7ebf6aa36996a36b332a81d821fe7a24a1eb177b3fac9a640d0a1978'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the moment analysis is read through the additive 0211 v3 wrapper (v2 plus the topics' relations known at the moment's TC). Previous pin b5be7e5c.
+  ['apps/api/src/replay/replay.repository.ts', '2d2048f1280bb121b87e0511974fa1c27fb9b8469e6bb86a4d02162c90ec0be2'],
   // S7-04 RE-ANCHOR (2026-10-20, Product Owner decision G-1): the conversation list's summary decoder reads 0169's
   // EXISTS answer `false` beside a null version as "no version yet" and leaves it as the wire's null; a contradiction
   // stays refused. Nothing else in the service changed; 0169 and the wire are unchanged.
@@ -196,7 +201,8 @@ const FROZEN = [
   // amendment's §7, a declared re-anchor): each moment carries `voiceUnavailable` (a spoken message whose recording can no longer be read,
   // shown by its words: true only with ORIGINAL_TEXT, or the answer is refused whole); every other read, decoder and route is unchanged. Previous pin: 26c5f355.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the Replay name source admits QANDEEL_NAME (the 0210 resolver branch). Previous pin a1249cdf.
-  ['apps/api/src/replay/replay.service.ts', 'a27c2f18814fee672a5625ee67892b360ab1a9bdd26cf7170aff682e3b042b99'],
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the analysis row carries thread_relations, mapped strictly (disclosed topics, a < b, one per pair, a closed kind) onto the WORLD rung; null whenever the analysis is not available. Previous pin a27c2f18.
+  ['apps/api/src/replay/replay.service.ts', '1b7bd1726b131d998b4b7e6546465fa5dbfdd19ac5087a3179ef88de8623f832'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D1, F-2 Option B: the Replay Reading's scope is typed as its class alone).
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay World rung keeps V1 Threads (no name / origin) and a Replay Reading omits `evidenceChange`; the scope is still typed as its class alone. Previous pin: 165fc747.
@@ -282,7 +288,9 @@ const DETECTORS = {
     if (!/knowledgeAt\(scene\.timeline, t\)/u.test(frame)) out.push('the knowledge drawn at t is the timeline knowledge');
     const history = c('history.ts');
     if (!/discloseReplayMoment\(version, moment, analysis\.analysis\)/u.test(history) || !/mapInspectionContext\(disclosed\.entry,/u.test(history)) out.push('every stage passes the S7-03 adapter and the T-04 scene derivation');
-    if (!/personalScene\(scene, null, rtl, ORIGIN, names\)/u.test(c('stages.ts'))) out.push('the production Personal chain, with no inspection focus');
+    // RE-ANCHORED by MAP-RECOVERY-01 FIX-2 (PO 2026-12-02; a declared re-anchor): the chain also draws the relations known
+    // at the moment's TC (the existing strand); still no inspection focus.
+    if (!/personalScene\(scene, null, rtl, ORIGIN, names, relations\)/u.test(c('stages.ts'))) out.push('the production Personal chain, with no inspection focus');
     // PR #404 RB-1 RE-ANCHOR (PO RB-1 S1–S3 authorisation, 2026-11-23: NO ANALYSIS BEFORE SPEECH): the guard gains the
     // moment's completion (an audio window's END), and a missing availability is never filled in. Previous pin:
     // Math.max(available, m.windowStartMs, previous) with `recorded ?? m.windowStartMs`.
@@ -569,7 +577,7 @@ const PLANTED = [
   ['an allowance on a text-only Replay', 'cosmosViolations', edit('cosmos', 'ReplayCosmosWorld.tsx', "const behind = followed?.kind === 'PACED' ? followed.behindMs : 0;", "const behind = followed?.kind === 'PACED' ? followed.behindMs : 300;")],
   ['a camera ahead of its disclosure', 'cosmosViolations', edit('cosmos', 'camera-plan.ts', 'const t0 = Math.max(atMs, free);', 'const t0 = free;')],
   ['a stage around the adapter', 'cosmosViolations', edit('cosmos', 'history.ts', 'discloseReplayMoment(version, moment, analysis.analysis)', "({ status: 'DISCLOSED', entry: analysis.analysis })")],
-  ['an inspection focus drawn', 'cosmosViolations', edit('cosmos', 'stages.ts', 'personalScene(scene, null, rtl, ORIGIN, names)', 'personalScene(scene, focus, rtl, ORIGIN, names)')],
+  ['an inspection focus drawn', 'cosmosViolations', edit('cosmos', 'stages.ts', 'personalScene(scene, null, rtl, ORIGIN, names, relations)', 'personalScene(scene, focus, rtl, ORIGIN, names, relations)')],
   ['the live runtime in the composite', 'liveStateViolations', add('composite', 'live.ts', "import type { IntegrationRuntime } from '../integration/runtime/integration-runtime';")],
   ['an authorised Map act on the viewpoint', 'liveStateViolations', edit('composite', 'viewpoint-store.ts', '    camera: initialCameraIntent(WORLD_ORIGIN, undefined, depth),\n  });', '    camera: initialCameraIntent(WORLD_ORIGIN, undefined, depth),\n  }, { mapActionAuthority: MAP_ACTION_AUTHORITY });')],
   ['the conversation Session as the viewpoint', 'liveStateViolations', edit('composite', 'viewpoint-store.ts', 'session: { id: replayViewpointKey(version) }', 'session: { id: sessionId }')],

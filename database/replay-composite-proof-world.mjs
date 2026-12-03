@@ -345,9 +345,11 @@ async function wire(uid, fn, args = []) {
 
 /**
  * S8B-07 CP2-B REPLAY-DIST-01 M-3 (0208): the API reads a moment through 0208's v2 wrapper - 0169's own row plus each
- * topic's name as it stood at TC - so the capture records exactly that wrapper's answer.
+ * topic's name as it stood at TC - so the capture records exactly that wrapper's answer. MAP-RECOVERY-01 FIX-2 (0211): v3,
+ * the same answer plus the moment's topic relations as known at TC (none in these proof worlds: `[]`, or null when not
+ * AVAILABLE; verify-0211 R3 proves v3 is v2 byte for byte plus that column).
  */
-const ANALYSIS_V2 = 'public.read_my_replay_moment_analysis_v2(uuid,uuid,integer)';
+const ANALYSIS_V3 = 'public.read_my_replay_moment_analysis_v3(uuid,uuid,integer)';
 /**
  * REPLAY-RECOVERY-01 (0209 section 6): the API reads the moments through 0209's v2 wrapper - 0169's own rows plus each
  * moment's analytical state (OWN / HELD / ABSENT) and the sealed position it shows - so the capture records that answer.
@@ -359,7 +361,7 @@ const ordinalsOf = (count) => Array.from({ length: count }, (_, index) => index 
 
 async function readVersion(uid, replay, version, ordinals) {
   const analysis = {};
-  for (const ordinal of ordinals) analysis[String(ordinal)] = await wire(uid, ANALYSIS_V2, [replay, version, ordinal]);
+  for (const ordinal of ordinals) analysis[String(ordinal)] = await wire(uid, ANALYSIS_V3, [replay, version, ordinal]);
   return {
     replayId: replay,
     versionId: version,

@@ -12,6 +12,7 @@
  * every rung the stage holds, a glow of a body the person already has, else an ember. The Lane A stage itself is
  * unchanged.
  */
+import type { DisclosedThreadRelation, ThreadRelationKind } from '@qandeel/runtime';
 import { PERSONAL_DEPTHS, personalDrawList, personalScene } from '../cosmos/core/adapters';
 import type { AttentionMark, SceneInput, Stage, StageHit } from '../cosmos/core/stage';
 import type { MapScene } from '../map';
@@ -27,6 +28,18 @@ export interface ReplayMomentStage {
   readonly hosts: ReadonlyMap<string, string>;
   /** INTEL-LIVE-01 CP3: the production scene of each rung (null: unheld), the inputs `list` was compiled from. */
   readonly rungs: readonly (SceneInput | null)[];
+  /**
+   * MAP-RECOVERY-01 (M5): the Thread marks whose historical state AT THIS TC says the conversation reopened them (the
+   * conversation came back to a topic it had left — 0070 / INTEL-04 0194, a historical fact of that position, never a
+   * later one). The camera plan reads it to show a return to a topic. Nothing is drawn from it.
+   */
+  readonly reopened: readonly string[];
+  /**
+   * MAP-RECOVERY-01 FIX-2 (0211): the established relations AT THIS TC between two drawn Thread marks (the strand the
+   * stage draws), as the Replay disclosed them for this moment. The camera plan reads it to show a relation that was
+   * understood, corrected or withdrawn at the position it happened.
+   */
+  readonly relations: readonly { readonly a: string; readonly b: string; readonly kind: ThreadRelationKind }[];
 }
 
 /**
@@ -34,18 +47,22 @@ export interface ReplayMomentStage {
  * which the production chain holds as an unheld rung). `names`: Thread id → the name the Replay disclosed (absent: no
  * label — never invented).
  */
-export function replayMomentStage(ordinal: number, scenes: readonly (MapScene | null)[], names: ReadonlyMap<string, string>, rtl: boolean): ReplayMomentStage {
+export function replayMomentStage(ordinal: number, scenes: readonly (MapScene | null)[], names: ReadonlyMap<string, string>, rtl: boolean, reopenedThreadIds: readonly string[] = [], relations: readonly DisclosedThreadRelation[] = []): ReplayMomentStage {
   if (scenes.length !== PERSONAL_DEPTHS.length) throw new Error('replayMomentStage: one scene (or null) per Personal depth');
-  const byRung = scenes.map((scene) => (scene === null ? null : personalScene(scene, null, rtl, ORIGIN, names)));
+  const byRung = scenes.map((scene) => (scene === null ? null : personalScene(scene, null, rtl, ORIGIN, names, relations)));
   const { list, held } = personalDrawList(byRung);
   const hosts = new Map<string, string>();
   for (const input of byRung) for (const e of input?.entities ?? []) if (e.kind === 'READING' && e.hostId !== undefined) hosts.set(e.id, e.hostId);
-  return { ordinal, list, held, hosts, rungs: byRung };
+  const drawn = marksOf(list).threads;
+  return {
+    ordinal, list, held, hosts, rungs: byRung, reopened: reopenedThreadIds.map((id) => `THREAD:${id}`).filter((mark) => drawn.includes(mark)),
+    relations: relations.map((r) => ({ a: `THREAD:${r.a}`, b: `THREAD:${r.b}`, kind: r.kind })).filter((r) => drawn.includes(r.a) && drawn.includes(r.b)),
+  };
 }
 
 /** A stage with nothing disclosed: before the first disclosure of a scope that opens on nothing. */
 export function emptyReplayStage(): ReplayMomentStage {
-  return { ordinal: 0, ...personalDrawList(PERSONAL_DEPTHS.map(() => null)), hosts: new Map(), rungs: PERSONAL_DEPTHS.map(() => null) };
+  return { ordinal: 0, ...personalDrawList(PERSONAL_DEPTHS.map(() => null)), hosts: new Map(), rungs: PERSONAL_DEPTHS.map(() => null), reopened: [], relations: [] };
 }
 
 /**
@@ -60,7 +77,7 @@ export function replayAttentionStage(stage: ReplayMomentStage, marks: readonly A
   const field = (): SceneInput => ({ world: 'PERSONAL', rungs: PERSONAL_DEPTHS.length, entities: [], focusId: null, fringe: 0, rtl });
   const byRung = stage.rungs.map((input) => (input === null ? (bare ? field() : null) : input)).map((input) => (input === null ? null : { ...input, attention: marks }));
   const { list, held } = personalDrawList(byRung);
-  return { ordinal: stage.ordinal, list, held, hosts: stage.hosts, rungs: stage.rungs };
+  return { ordinal: stage.ordinal, list, held, hosts: stage.hosts, rungs: stage.rungs, reopened: stage.reopened, relations: stage.relations };
 }
 
 /** A mark's position at one rung, from the production stage's own hit targets (never recomputed here). */

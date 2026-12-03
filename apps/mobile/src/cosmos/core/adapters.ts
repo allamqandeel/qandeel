@@ -7,6 +7,7 @@
 // Types are imported as types only: this file stays free of React Native so the browser preview and the headless
 // rasteriser can load it.
 
+import type { DisclosedThreadRelation } from '@qandeel/runtime';
 import type { MapScene } from '../../map/projection/map-scene';
 import type { PublicFieldEntry, PublicTopicSection, SharedFieldEntry } from '../../runtime-entry';
 import { compileStage, dyeOfId, type Entity, type SceneInput, type Stage, type StageLayer, type Tie } from './stage';
@@ -69,8 +70,12 @@ export type PersonalDepth = (typeof PERSONAL_DEPTHS)[number];
  * COSMOS E-2 corrections, Slice A (Product Owner D-3 / D-4, 2026-11-20): a Thread is labelled with the name the SERVER
  * disclosed for it — the person's own alias, else the person's own grounding wording — and nothing else. The renderer
  * invents no name: a Thread the server left unnamed, and every Reading, carries no label.
+ *
+ * MAP-RECOVERY-01 FIX-2 (the Product Owner's D1, 2026-12-02; migration 0211): `relations` are the topics' ESTABLISHED
+ * relations the same read disclosed (as known at its position); each becomes a tie between the two Thread marks, drawn
+ * only where both are placed. Nothing is related here that the server did not relate.
  */
-export function personalScene(scene: MapScene, inspectedKey: string | null, rtl: boolean, origin: SceneOrigin, names?: ReadonlyMap<string, string>): SceneInput {
+export function personalScene(scene: MapScene, inspectedKey: string | null, rtl: boolean, origin: SceneOrigin, names?: ReadonlyMap<string, string>, relations: readonly DisclosedThreadRelation[] = []): SceneInput {
   const entities: Entity[] = [];
   let fringe = 0;
   for (const object of scene.objects) {
@@ -88,7 +93,9 @@ export function personalScene(scene: MapScene, inspectedKey: string | null, rtl:
     }
   }
   const focusId = inspectedKey === null ? null : entities.find((e) => e.id === inspectedKey || e.id.startsWith(`${inspectedKey}@`))?.id ?? null;
-  return { world: 'PERSONAL', rungs: PERSONAL_DEPTHS.length, entities, focusId, fringe, rtl };
+  const placed = new Set(entities.filter((e) => e.kind === 'THREAD').map((e) => e.id));
+  const ties: Tie[] = relations.map((r) => ({ a: `THREAD:${r.a}`, b: `THREAD:${r.b}` })).filter((t) => placed.has(t.a) && placed.has(t.b));
+  return { world: 'PERSONAL', rungs: PERSONAL_DEPTHS.length, entities, ...(ties.length > 0 ? { ties } : {}), focusId, fringe, rtl };
 }
 
 const EMPTY_LAYER = (rung: number): StageLayer => ({ rung, sprites: [], lines: [], labels: [], hits: [] });

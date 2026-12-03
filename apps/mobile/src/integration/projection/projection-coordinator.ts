@@ -130,6 +130,11 @@ export interface ProjectionCoordinator {
   /** Re-fetch a key whose held value the cache has invalidated. Same gate, same identity proof. */
   refresh(request: ProjectionRequest): Promise<ProjectionFetchOutcome>;
   /**
+   * MAP-RECOVERY-01 (M4): a kept topic rename — every disclosure this Session holds (or is still fetching) at a position
+   * other than `tc` is forgotten, so no position keeps showing the old name; a later read of it asks again.
+   */
+  forgetOtherPositions(tc: number): void;
+  /**
    * Observe the moments the CACHE's contents actually changed.
    *
    * The frozen cache is passive and publishes nothing, so a reader cannot subscribe to it. This is
@@ -242,6 +247,14 @@ export function createProjectionCoordinator(options: ProjectionCoordinatorOption
 
     refresh(request) {
       return issue(request);
+    },
+
+    forgetOtherPositions(tc) {
+      if (retired) return;
+      // A read still on its way for another position would land the old name: its epoch is retired with it.
+      for (const key of [...latest.keys()]) if (key.split(' ')[1] !== String(tc)) latest.delete(key);
+      cache.forgetOtherPositions(sessionId, tc);
+      changed();
     },
 
     subscribe(listener) {

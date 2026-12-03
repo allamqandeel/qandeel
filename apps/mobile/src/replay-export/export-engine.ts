@@ -77,7 +77,8 @@ export type ReplayExportOutcome =
   | { readonly kind: 'REFUSED'; readonly reasons: readonly string[] }
   | { readonly kind: 'CANCELLED'; readonly cause: ReplayExportCancelCause }
   | { readonly kind: 'REVOKED' }
-  | { readonly kind: 'FAILED'; readonly reason: string };
+  // MAP-RECOVERY-01 FIX-1: `detail` keeps the audio's own bounded word (`REPLAY_EXPORT_AUDIO_<failure>`), for diagnosis.
+  | { readonly kind: 'FAILED'; readonly reason: string; readonly detail?: string };
 
 type Stopped = Extract<ReplayExportOutcome, { kind: 'CANCELLED' | 'FAILED' }>;
 
@@ -114,9 +115,13 @@ export function startReplayVideoExport(request: ReplayExportRequest, ports: Repl
     if (!capability.capable) return { kind: 'REFUSED', reasons: capability.reasons };
     try {
       touched = true;
-      const audioParts = await until(ports.audio(native.folder()).catch((): typeof AUDIO_FAILED => AUDIO_FAILED));
+      let audioDetail: string | null = null;
+      const audioParts = await until(ports.audio(native.folder()).catch((error: unknown): typeof AUDIO_FAILED => {
+        if (error instanceof Error && /^REPLAY_EXPORT_AUDIO_[A-Z_]+$/u.test(error.message)) audioDetail = error.message;
+        return AUDIO_FAILED;
+      }));
       if (audioParts === STOPPED || stop !== null) return stopNow();
-      if (audioParts === AUDIO_FAILED) return { kind: 'FAILED', reason: 'AUDIO' };
+      if (audioParts === AUDIO_FAILED) return audioDetail === null ? { kind: 'FAILED', reason: 'AUDIO' } : { kind: 'FAILED', reason: 'AUDIO', detail: audioDetail };
       const { encoder } = native.begin(request.id, v.width, v.height, v.fps, v.bitrateCeiling, v.iframeSec,
         audioParts.map((p) => p.path), audioParts.map((p) => p.startUs));
       let drawn = false;

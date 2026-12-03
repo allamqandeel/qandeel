@@ -28,7 +28,7 @@ import { resize } from '../../responsive/__fixtures__/composition';
 import type { Responder } from '../../runtime-entry/__fixtures__/runtime-entry';
 import {
   LivingAnalysisMap, PERSONAL_PEEK_CHOICE_TEST_ID, PERSONAL_PEEK_FAMILY_TEST_ID, PERSONAL_PEEK_GO_TEST_ID, PERSONAL_PEEK_LINEAGE_TEST_ID,
-  PERSONAL_PEEK_STATEMENT_TEST_ID, PERSONAL_PEEK_TEST_ID, PERSONAL_RAIL_HOLDER_TEST_ID,
+  PERSONAL_PEEK_INSET_TEST_ID, PERSONAL_PEEK_STATEMENT_TEST_ID, PERSONAL_PEEK_TEST_ID, PERSONAL_RAIL_HOLDER_TEST_ID,
 } from '../composition/LivingAnalysisMap';
 import { RuntimePhaseSurface } from '../composition/ProductRoot';
 import { productLocale } from '../locale/product-locale';
@@ -383,11 +383,31 @@ describe('CP3 (3, 4) — the PEEK covers the rail; dismissal is presentation onl
     expect(holder.props.pointerEvents).toBe('none');
     expect(holder.props.importantForAccessibility).toBe('no-hide-descendants');
     expect(holderStyle(view).opacity).toBe(0);
-    // The PEEK's content reaches the rail's top: handle + content ≥ inset + 12 + the rail's height.
+    // The PEEK reaches the rail's top: handle + content + the inset's spacer (MAP-RECOVERY-01 FIX-3) ≥ inset + 12 + the rail.
     const inset = (propsOf(view, CosmosWorldView).glass as { insetBottom: number }).insetBottom;
     const peekStyle = StyleSheet.flatten(view.getByTestId(PERSONAL_PEEK_TEST_ID).props.style);
-    expect(SHEET_HANDLE_HEIGHT + (peekStyle.minHeight as number)).toBeGreaterThanOrEqual(inset + 12 + 100);
-    expect(SHEET_HANDLE_HEIGHT + (peekStyle.minHeight as number)).toBeLessThanOrEqual(SHEET_PEEK_MAX + inset);
+    const spacer = StyleSheet.flatten(view.getByTestId(PERSONAL_PEEK_INSET_TEST_ID, hidden).props.style).height as number;
+    expect(spacer).toBe(inset);
+    expect(SHEET_HANDLE_HEIGHT + (peekStyle.minHeight as number) + spacer).toBeGreaterThanOrEqual(inset + 12 + 100);
+    expect(SHEET_HANDLE_HEIGHT + (peekStyle.minHeight as number) + spacer).toBeLessThanOrEqual(SHEET_PEEK_MAX + inset);
+  });
+
+  it('MAP-RECOVERY-01 FIX-3: the PEEK\'s scroll ends above the bottom inset (a call box), which stays the sheet\'s, untouchable', async () => {
+    const { h, view } = await mount();
+    await inspect(h, 'THREAD', 'thread-a');
+    const inset = (propsOf(view, CosmosWorldView).glass as { insetBottom: number }).insetBottom;
+    expect(inset).toBeGreaterThan(0);
+    const words = view.getByTestId(PERSONAL_PEEK_TEST_ID);
+    let scroll = words.parent;
+    // The PEEK's scroll: the nearest ancestor that bounds the words' height.
+    while (scroll !== null && StyleSheet.flatten(scroll.props.style)?.maxHeight === undefined) scroll = scroll.parent;
+    expect(scroll).not.toBeNull();
+    // The window above the inset is the PEEK's own room under its handle; no row is laid under the inset.
+    expect(StyleSheet.flatten(scroll!.props.style).maxHeight).toBe(SHEET_PEEK_MAX - SHEET_HANDLE_HEIGHT);
+    expect(StyleSheet.flatten(words.props.style).paddingBottom).toBe(8);
+    const spacer = view.getByTestId(PERSONAL_PEEK_INSET_TEST_ID, hidden);
+    expect(StyleSheet.flatten(spacer.props.style).height).toBe(inset);
+    expect(spacer.props.pointerEvents).toBe('none');
   });
 
   it('closing writes nothing and reads nothing: the store, its history, the inspection and the camera are the SAME; the rail is revealed unchanged', async () => {

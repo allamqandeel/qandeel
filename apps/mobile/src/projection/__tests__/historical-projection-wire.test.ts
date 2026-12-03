@@ -14,6 +14,7 @@ export function disclosure(overrides: Record<string, unknown> = {}): Record<stri
     world: {
       threads: [{ id: THREAD, establishmentPath: 'TE-01', establishedInSession: true, establishedSp: 1, groundingEmergingFocusId: 'focus-manager', home: { x: '0', y: '-3' }, state: 'ESTABLISHED_ACTIVE', name: { text: 'المدير', source: 'GROUNDING_WORDING' }, origin: { sessionId: SESSION, sp: 1 } }],
       liveFocus: { value: { kind: 'THREAD', threadId: THREAD }, atSp: 1 },
+      relations: [],
     },
     thread: { status: 'DISCLOSED', value: { threadReadingAppearances: [{ bindingId: 'binding-1', threadId: THREAD, readingId: READING, boundSp: 2, current: true }] } },
     session: { status: 'DISCLOSED', value: {
@@ -109,6 +110,29 @@ describe('historical disclosure wire validation', () => {
     expect(decodeHistoricalDisclosure(disclosure({ analyticalObject: { status: 'DISCLOSED', value: { ...analytical, materials: [{ ...material, expiry: { mapping: 'SP', sp: 1 } }] } } }))).toMatchObject({ ok: false, reason: 'INCOHERENT_FAMILY' });
     const world = disclosure().world as { threads: unknown[]; liveFocus: unknown };
     expect(decodeHistoricalDisclosure(disclosure({ world: { ...world, liveFocus: { value: { kind: 'THREAD', threadId: 'unknown-thread' }, atSp: 1 } } }))).toMatchObject({ ok: false, reason: 'INCOHERENT_FAMILY' });
+  });
+
+  // MAP-RECOVERY-01 FIX-2 (0211): the topics' established relations as known at TC - two disclosed topics, stored a < b,
+  // one per pair, a closed kind; a withdrawal is never served (it is the absence of a relation) and nothing else is drawn.
+  it('decodes the world\'s established relations and refuses an undisclosed endpoint, a reversed or repeated pair, a withdrawal or an extra key', () => {
+    const world = disclosure().world as { threads: Record<string, unknown>[]; liveFocus: unknown };
+    const other = { ...world.threads[0], id: 'thread-zz-family', groundingEmergingFocusId: null, name: { text: 'العيلة', source: 'GROUNDING_WORDING' } };
+    const withRelations = (relations: unknown) => disclosure({ world: { ...world, threads: [world.threads[0], other], relations } });
+    const decoded = decodeHistoricalDisclosure(withRelations([{ a: THREAD, b: 'thread-zz-family', kind: 'PART_OF' }]));
+    expect(decoded.ok).toBe(true);
+    if (decoded.ok) expect(decoded.value.world.relations).toEqual([{ a: THREAD, b: 'thread-zz-family', kind: 'PART_OF' }]);
+    for (const relations of [
+      [{ a: THREAD, b: 'thread-undisclosed', kind: 'RELATED' }],
+      [{ a: 'thread-zz-family', b: THREAD, kind: 'RELATED' }],
+      [{ a: THREAD, b: 'thread-zz-family', kind: 'RELATED' }, { a: THREAD, b: 'thread-zz-family', kind: 'CONTAINS' }],
+      [{ a: THREAD, b: 'thread-zz-family', kind: 'NOT_RELATED' }],
+      [{ a: THREAD, b: 'thread-zz-family', kind: 'RELATED', weight: 1 }],
+      [{ a: THREAD, b: THREAD, kind: 'RELATED' }],
+      null,
+    ]) expect({ relations, decoded: decodeHistoricalDisclosure(withRelations(relations)).ok }).toEqual({ relations, decoded: false });
+    // A world without the list is not an empty one: the key is required.
+    const { relations: _relations, ...bare } = world as Record<string, unknown>;
+    expect(decodeHistoricalDisclosure(disclosure({ world: bare })).ok).toBe(false);
   });
 
   // T-03C R2: a Reading's canonical subject groundings are their own family -

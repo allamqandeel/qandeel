@@ -449,7 +449,9 @@ async function verifyBehaviour(report) {
       const session = await newSession(user);
       const exchange = async (analysed) => {
         const e = await writtenExchange(user, session);
-        await q('UPDATE public.conversation_turns SET created_at = clock_timestamp() WHERE id = ANY($1)', [[e.u, e.a]]);
+        // MAP-RECOVERY-01 (CI on 3654274e): the person's turn, THEN the reply, each in its own statement - one UPDATE over
+        // both rows visits them in no guaranteed order (an index scan goes by id), which could stamp the reply first.
+        for (const id of [e.u, e.a]) await q('UPDATE public.conversation_turns SET created_at = clock_timestamp() WHERE id = $1', [id]);
         if (analysed) {
           await q(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint,
                      source_content_sha256, unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model,

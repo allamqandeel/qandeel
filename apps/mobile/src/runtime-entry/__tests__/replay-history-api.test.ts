@@ -145,6 +145,26 @@ describe('S7-03 — decoding the real-path Replay wire', () => {
         body.moments[1].voiceUnavailable = true;
       }).kind).toBe('UNAVAILABLE');
     });
+    it('MAP-RECOVERY-01 FIX-2 (0211 v3): the topics\' relations known at the moment are carried; anything but a disclosed, ordered, single pair is refused', () => {
+      // The captured moment 4 holds two topics: their ids, ordered as the ledger stores a pair.
+      const [lo, hi] = ((MAIN.analysis['4'].SOURCE_PROVENANCE as Record<string, any>).world.threads as { id: string }[]).map((t) => t.id).sort();
+      const relate = (relations: unknown) => (body: Record<string, any>) => { body.world.relations = relations; };
+      const body = clone(MAIN.analysis['4'].SOURCE_PROVENANCE) as Record<string, any>;
+      relate([{ a: lo, b: hi, kind: 'CONTAINS' }])(body);
+      const decoded = decodeReplayMomentAnalysis(body, 4, 'SOURCE_PROVENANCE');
+      expect(decoded.kind === 'ANSWERED' && decoded.analysis.outcome === 'AVAILABLE' && decoded.analysis.world.relations).toEqual([{ a: lo, b: hi, kind: 'CONTAINS' }]);
+      expect(analysis(relate([]))).toBe('ANSWERED');
+      for (const relations of [
+        [{ a: lo, b: 'ffffffff-ffff-4fff-8fff-ffffffffffff', kind: 'RELATED' }],
+        [{ a: hi, b: lo, kind: 'RELATED' }],
+        [{ a: lo, b: hi, kind: 'RELATED' }, { a: lo, b: hi, kind: 'PART_OF' }],
+        [{ a: lo, b: hi, kind: 'NOT_RELATED' }],
+        [{ a: lo, b: hi, kind: 'RELATED', since: 3 }],
+        [{ a: lo, b: lo, kind: 'RELATED' }],
+        null,
+        undefined,
+      ]) expect({ relations, kind: analysis(relate(relations)) }).toEqual({ relations, kind: 'UNAVAILABLE' });
+    });
     it('a version of another Replay, or a viewable version with a reason', () => {
       expect(decodeReplayVersion(MAIN.version, WIRE.scenes.part.replayId === MAIN.replayId ? '00000000-0000-4000-8000-000000000000' : WIRE.scenes.part.replayId, MAIN.versionId).kind).toBe('UNAVAILABLE');
       const version = clone(MAIN.version) as Record<string, any>;

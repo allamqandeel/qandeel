@@ -147,8 +147,13 @@ test('Layer A is ONE owner-scoped read and Layer B is a pure server function: no
   // RE-ANCHORED by COSMOS E-2 Slice C (PO D-5, Option U, 2026-11-20; migration 0199): the repository now reads TWO owner-scoped
   // RPCs — the Session-bound V2 projection (the ONE historical read, pinned above and below) and the user-level CURRENT
   // Personal World (get_user_current_personal_world_v1; no TC, no Live Head). Each is read-only; there is no third RPC.
-  assert.equal((repository.match(/'rpc\//gu) ?? []).length, 2, 'exactly the V2 projection RPC and the 0199 current-world RPC');
+  // RE-ANCHORED by MAP-RECOVERY-01 FIX-2 (Product Owner D1, 2026-12-02; migration 0211): a THIRD owner-scoped read — the
+  // topics' established relations (get_my_thread_relations_v1), now or as known at the same Session and TC as the
+  // projection, on the caller's own token. Read-only like the other two; the server-only 0210 reader is never exposed.
+  assert.equal((repository.match(/'rpc\//gu) ?? []).length, 3, 'exactly the V2 projection RPC, the 0199 current-world RPC and the 0211 relations RPC');
   assert.match(repository, /'rpc\/get_user_current_personal_world_v1'/u, 'the second RPC is the 0199 current-world read');
+  assert.match(repository, /'rpc\/get_my_thread_relations_v1'/u, 'the third RPC is the 0211 owner-scoped relations read');
+  assert.doesNotMatch(productionCode, /server_read_thread_relations_v1/u, 'the server-only 0210 reader never reaches the API');
   assert.match(repository, /body: JSON\.stringify\(\{ p_session_id: sessionId, p_tc: tc \}\)/u, 'the caller supplies a Session and a TC, never a user id, an SP anchor or a version');
   assert.match(repository, /import \{ DataApiError, readDataApiUpstreamIdentity, type SupabaseDataApiService \} from '\.\.\/conversation\/supabase-data-api\.service';/u, 'the AUTHENTICATED channel with the caller\'s own token');
   assert.doesNotMatch(productionCode, /SupabaseServiceRoleApiService|service_role|serviceApi/u, 'no service-role read: the database derives the owner from auth.uid()');
@@ -167,7 +172,8 @@ test('Layer A is ONE owner-scoped read and Layer B is a pure server function: no
   assert.match(disclosure, /noncurrent = request\.version > version \? 'PREVALID' : 'SUPERSEDED';/u, 'PREVALID beyond the then-current version, SUPERSEDED before it');
   assert.match(disclosure, /'CONTEXT_UNAVAILABLE_AT_TC'/u);
   assert.match(disclosure, /'AVAILABLE_BUT_DEPTH_WITHHELD'/u);
-  assert.match(disclosure, /world: \{ threads: knowledge\.threads, liveFocus: knowledge\.liveFocus \}/u, 'the WORLD rung is the floor of every disclosure');
+  // RE-ANCHORED by MAP-RECOVERY-01 FIX-2 (0211): the WORLD rung carries the relations known at the same position.
+  assert.match(disclosure, /world: \{ threads: knowledge\.threads, liveFocus: knowledge\.liveFocus, relations \}/u, 'the WORLD rung is the floor of every disclosure');
   // The mapper renames the canonical Hypothesis to Reading (SDM-03) and the Memory to Material on the way out, and fails closed on every defect.
   assert.match(mapper, /readingId = text\(appearance\.hypothesisId/u);
   assert.match(mapper, /supersedesMaterialId: textOrNull\(row\.supersedesMemoryId/u);
@@ -188,7 +194,10 @@ test('the controller is the ONE authenticated historical read: typed refusals, n
   assert.equal((controller.match(/@Get\(/gu) ?? []).length, 2, 'both routes are reads');
   assert.match(controller, /@Get\('personal-world'\)/u, 'the second route is the current-world read');
   assert.doesNotMatch(controller, /@Post|@Put|@Patch|@Delete|WebSocket|Sse|@Sse|EventEmitter|observable/u);
-  assert.match(controller, /return disclose\(knowledge, semanticDepth, inspection\);/u, 'Layer B runs on the server; K\(TC\) never leaves it');
+  // RE-ANCHORED by MAP-RECOVERY-01 FIX-2 (0211): with the relations read at the SAME Session and TC, for the Threads the
+  // projection disclosed.
+  assert.match(controller, /const relations = await this\.projection\.relations\(accessToken, \{ sessionId, tc: selected \}, knowledge\.threads\.map\(\(thread\) => thread\.id\)\);/u, 'the relations are read at the projection\'s own position');
+  assert.match(controller, /return disclose\(knowledge, semanticDepth, inspection, relations\);/u, 'Layer B runs on the server; K\(TC\) never leaves it');
   assert.match(controller, /case 'SESSION_NOT_VISIBLE': return new NotFoundException/u);
   assert.match(controller, /case 'SESSION_POSITION_NOT_ADDRESSABLE': return new BadRequestException\(body\);/u);
   assert.match(controller, /default: return new ConflictException\(body\);/u, 'coverage / Live Head / baseline refusals are 409 with their typed code');

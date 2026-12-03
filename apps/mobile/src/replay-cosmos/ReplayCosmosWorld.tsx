@@ -52,7 +52,7 @@ import type { ReplayCompositeController } from '../replay-composite/composite-co
 import { replayAttentionKey, replayAttentionLane, replayAttentionMarks, replayAttentionOf, type ReplayAttentionTimeline } from './attention-lane';
 import { buildReplayCameraPlan } from './camera-plan';
 import type { LabelTypography, ReplayCosmosScene, ReplayFrameAttention, ReplayFrameImages, ReplayFrameStage } from './frame';
-import { replayMomentScenes } from './history';
+import { replayWorldStages } from './history';
 import { REPLAY_STAGE_AUDIO_LAG_MS, replayPresentationClock, replayStageTime, type ReplayPresentationClock, type ReplayStageClock, type ReplayStageTime } from './presentation-clock';
 import { ReplayCosmosStage } from './ReplayCosmosStage';
 import { useReplayLabelFaces } from './ReplayLabelCalibrator';
@@ -137,15 +137,8 @@ export function ReplayCosmosWorld(props: ReplayCosmosWorldProps) {
 
   const stages = useMemo((): ReadonlyMap<number, ReplayMomentStage> | null => {
     if (!viewable) return null;
-    const out = new Map<number, ReplayMomentStage>();
-    for (const moment of moments) {
-      const read = replayMomentScenes(version, moment, sessionId, rtl, (o, d) => controller.analysis(o, d));
-      // Not all answered: nothing is drawn yet. A refused moment has no stage: the composite draws no world while it is
-      // shown (S7-03: said so, with no Map), and a video of the version is refused whole (it would draw around it).
-      if (read.status === 'PENDING') return null;
-      if (read.status === 'READY') out.set(moment.ordinal, read.stage);
-    }
-    return out;
+    // Not all answered: nothing is drawn (or built) yet. A refused moment has no stage (S7-03: said so, with no Map).
+    return replayWorldStages(version, moments, sessionId, rtl, (o, d) => controller.analysis(o, d));
     // `revision` is the controller's own change signal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controller, version, moments, sessionId, rtl, viewable, revision]);

@@ -11,6 +11,10 @@
 //  - Light is only ever emitted by a real entity. A luminous cloud at FAR is the sum of the real entries under it.
 //  - Lines exist for exactly three facts: a Thread hosting a Reading, an explicit served relation of the focused
 //    Experience, and the instrument rings of the ONE focused entity. Nearness never draws a line.
+//  - AMENDED (MAP-RECOVERY-01 FIX-2, the Product Owner's D1, 2026-12-02): in the Personal world, a served ESTABLISHED
+//    relation of two of the person's topics (0211: QANDEEL's latest understanding of the pair at that position, never a
+//    withdrawn one) is drawn with the same strand, wherever both topics are drawn - with or without a focus. Nothing else
+//    of the Personal world draws a line between topics.
 //  - Motes around a focused entity are counted from a served detail (sources, content items); absent until served.
 //  - AMENDED (INTEL-LIVE-01 CP2, D-5 = CP0 v1.1 §3.7): an attention mark is not an entity: it emits no body and no line, is
 //    drawn only in the warm role tint or as a glow of a real body, and vanishes when withdrawn, settled or at call end.
@@ -90,6 +94,22 @@ export function orbitOf(ordinal: number, turn = 0): { radius: number; angle: num
   return { radius: 62 + ((ordinal * 37) % 5) * 13 + Math.floor(ordinal / 6) * 26, angle: turn + ordinal * 2.399963 };
 }
 
+/** A Thread's nebula at a rung, in points at rest: the size `buildLayer` draws it at. */
+const threadNebula = (rung: number): number => (rung === 0 ? 300 : 420);
+/** A lit Reading's fibre, in points at rest: the size `buildLayer` draws it at. */
+const READING_FIBRE = 96;
+
+/**
+ * MAP-RECOVERY-01 (M1): how far a body's own drawn light reaches from its core at a rung, in points at rest — a Thread's
+ * inner gas (its nebula's PUFF plate, `size * 0.55`), a lit Reading's fibre. It is what a pinch toward a body may land on;
+ * a tap keeps the body's hit, and nothing here changes what is drawn.
+ */
+export function lightReachOf(kind: MarkKind, rung: number): number {
+  if (kind === 'THREAD') return (threadNebula(rung) * 0.55) / 2;
+  if (kind === 'READING') return READING_FIBRE / 2;
+  return 0;
+}
+
 function arc(out: number[], cx: number, cy: number, r: number, from: number, to: number): void {
   const n = Math.max(8, Math.ceil(Math.abs(to - from) * 14));
   out.push(n + 1);
@@ -142,7 +162,9 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
   };
 
   // An explicit, served relation of the focused Experience: the only strand a field world may draw.
-  if (rung === last && input.ties && focus) for (const t of input.ties) { const a = byId.get(t.a); const c = byId.get(t.b); if (a && c) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); }
+  if (field && rung === last && input.ties && focus) for (const t of input.ties) { const a = byId.get(t.a); const c = byId.get(t.b); if (a && c) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); }
+  // MAP-RECOVERY-01 FIX-2: a served, established relation of two of the person's topics, wherever both are drawn.
+  if (!field && input.ties) for (const t of input.ties) { const a = byId.get(t.a); const c = byId.get(t.b); if (a && c && a.fromRung <= rung && c.fromRung <= rung) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); }
 
   for (const e of input.entities) {
     if (e.fromRung > rung) continue;
@@ -156,7 +178,7 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
       // Entity-type and state, by material alone: a current Reading is a lit body; one that is no longer current is an
       // open ring. Both facts are on the wire; nothing here is a score.
       if (e.solid === false) { put(x, y, 30, SPRITE.HALO, e.dye, 0.45); arc(line(e.dye, 1, 1.3), x, y, 5 * k, 0, TAU); }
-      else { put(x, y, 96, SPRITE.FIBRE_A + ((e.ordinal ?? 0) % 3), e.dye, 0.55, (e.ordinal ?? 0) * 1.9); node(x, y, 10.5, e.dye); }
+      else { put(x, y, READING_FIBRE, SPRITE.FIBRE_A + ((e.ordinal ?? 0) % 3), e.dye, 0.55, (e.ordinal ?? 0) * 1.9); node(x, y, 10.5, e.dye); }
       if (selected) arc(line(TINT.GOLD, 0.9, 0.9), x, y, 12 * k, 0, TAU);
       hits.push({ id: e.id, x, y, r: 22 });
       if (e.label !== null) labels.push({ id: e.id, text: e.label, x: x + Math.cos(o.angle) * 10 * k, y: y + (Math.sin(o.angle) > 0 ? 9 : -24) * k, emphasis: selected, major: false, tint: e.dye });
@@ -164,7 +186,7 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
       continue;
     }
     if (e.kind === 'THREAD') {
-      nebula(e.id, e.x, e.y, rung === 0 ? 300 : 420, e.dye, rung === 0 ? 0.95 : 0.85);
+      nebula(e.id, e.x, e.y, threadNebula(rung), e.dye, rung === 0 ? 0.95 : 0.85);
       node(e.x, e.y, rung === 0 ? 13 : 15, e.dye);
       if (selected) instrument(e.x, e.y, 24, undefined);
       hits.push({ id: e.id, x: e.x, y: e.y, r: 26 });

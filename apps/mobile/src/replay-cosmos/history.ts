@@ -13,6 +13,7 @@
  * holds). A moment with no analysis at or before it (ABSENT; the server answers NOT_ANALYZED) has the empty stage -
  * nothing disclosed, nothing invented - so the Replay and its video still play its message.
  */
+import type { DisclosedThreadRelation } from '@qandeel/runtime';
 import { PERSONAL_DEPTHS } from '../cosmos/core/adapters';
 import { mapInspectionContext, type MapScene } from '../map';
 import type { ReplayHistoryMoment, ReplayHistoryVersion } from '../runtime-entry';
@@ -26,6 +27,23 @@ export type ReplayMomentScenes =
   | { readonly status: 'PENDING' }
   | { readonly status: 'REFUSED'; readonly depth: string; readonly reason: string };
 
+/**
+ * True while `replayMomentScenes` would answer PENDING for this moment: the same reads, in the same order, and nothing
+ * built.
+ */
+export function replayMomentPending(
+  moment: ReplayHistoryMoment,
+  analysisOf: (ordinal: number, depth: (typeof PERSONAL_DEPTHS)[number]) => ReplayAnalysisState | null,
+): boolean {
+  if (moment.analysisState === 'ABSENT' || moment.analysisTc === null) return false;
+  for (const depth of PERSONAL_DEPTHS) {
+    const analysis = analysisOf(moment.ordinal, depth);
+    if (analysis === null || analysis.status === 'LOADING') return true;
+    if (analysis.status !== 'AVAILABLE') return false;
+  }
+  return false;
+}
+
 /** The stage of one moment from its five reads, or why it is not one. */
 export function replayMomentScenes(
   version: ReplayHistoryVersion, moment: ReplayHistoryMoment, sessionId: string, rtl: boolean,
@@ -37,6 +55,8 @@ export function replayMomentScenes(
   const scenes: (MapScene | null)[] = [];
   const names = new Map<string, string>();
   let unnamed = 0;
+  const reopened: string[] = [];
+  let relations: readonly DisclosedThreadRelation[] = [];
   for (const depth of PERSONAL_DEPTHS) {
     const analysis = analysisOf(moment.ordinal, depth);
     if (analysis === null || analysis.status === 'LOADING') return { status: 'PENDING' };
@@ -48,11 +68,37 @@ export function replayMomentScenes(
     if (!context.ok) return { status: 'REFUSED', depth, reason: `SCENE_${context.derivation.status}` };
     scenes.push(context.context.scene);
     if (depth === 'WORLD') {
+      // MAP-RECOVERY-01 FIX-2 (0211): the topics' established relations as known at this TC (the Replay's own disclosure).
+      relations = context.context.disclosure.world.relations;
       for (const thread of context.context.disclosure.world.threads) {
+        // MAP-RECOVERY-01 (M5): a topic the conversation came back to, as its lifecycle stood at this TC (the camera plan).
+        if (thread.state === 'ESTABLISHED_REOPENED') reopened.push(thread.id);
         if (thread.name.text === null) unnamed += 1;
         else names.set(thread.id, thread.name.text);
       }
     }
   }
-  return { status: 'READY', stage: replayMomentStage(moment.ordinal, scenes, names, rtl), named: names.size, unnamed };
+  return { status: 'READY', stage: replayMomentStage(moment.ordinal, scenes, names, rtl, reopened, relations), named: names.size, unnamed };
+}
+
+/**
+ * The Replay world's stages: every moment's, or none while any read is pending. A refused moment has no stage: the
+ * composite draws no world while it is shown (S7-03: said so, with no Map), and a video of the version is refused whole.
+ *
+ * MAP-RECOVERY-01 (HONOR, a 295-moment Replay): the world asked this on each of the 1 475 answers while they arrived and
+ * rebuilt every answered moment's stage each time, which held the phone's JS thread for minutes. Nothing is built now
+ * while one read is pending; it is built once, when all are in.
+ */
+export function replayWorldStages(
+  version: ReplayHistoryVersion, moments: readonly ReplayHistoryMoment[], sessionId: string, rtl: boolean,
+  analysisOf: (ordinal: number, depth: (typeof PERSONAL_DEPTHS)[number]) => ReplayAnalysisState | null,
+): ReadonlyMap<number, ReplayMomentStage> | null {
+  if (moments.some((moment) => replayMomentPending(moment, analysisOf))) return null;
+  const out = new Map<number, ReplayMomentStage>();
+  for (const moment of moments) {
+    const read = replayMomentScenes(version, moment, sessionId, rtl, analysisOf);
+    if (read.status === 'PENDING') return null;
+    if (read.status === 'READY') out.set(moment.ordinal, read.stage);
+  }
+  return out;
 }

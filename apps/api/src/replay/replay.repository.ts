@@ -52,7 +52,8 @@ export class ReplayRepository {
 
   // S8B-07 CP2-B REPLAY-DIST-01 M-3 (0208): the same moment read, with each topic's name as it stood at the moment's TC.
   momentAnalysis(token: string, replayId: string, versionId: string, ordinal: number) {
-    return this.rpc(token, 'read_my_replay_moment_analysis_v2', { p_replay_id: replayId, p_replay_version_id: versionId, p_selected_ordinal: ordinal });
+    // MAP-RECOVERY-01 FIX-2 (0211): v3 is v2 byte for byte plus the moment's topic relations as known at its TC.
+    return this.rpc(token, 'read_my_replay_moment_analysis_v3', { p_replay_id: replayId, p_replay_version_id: versionId, p_selected_ordinal: ordinal });
   }
 
   // S8B-07 CP2-B G-1 (0207 section 10b): the creator's own video path, on the same caller token, through the four

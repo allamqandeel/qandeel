@@ -391,7 +391,10 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
     // INTEL-RECOVERY-01 completion round (0210), declared on the 0208 verifier's terms: its name fixture inserts ONE Home
     // row per fixture Thread (placed by the unit's position), the scheme id and engine version each a literal value exactly
     // once. It computes, mirrors or calls no engine and defines no function.
-    if (file === 'database/verify-migration-0210.mjs') {
+    // MAP-RECOVERY-01 FIX-2 (0211), declared on the 0210 verifier's exact terms: its relation fixture inserts ONE Home row
+    // per fixture Thread (the current-world read joins the Home), the scheme id and engine version each a literal value
+    // exactly once. It computes, mirrors or calls no engine and defines no function.
+    if (file === 'database/verify-migration-0210.mjs' || file === 'database/verify-migration-0211.mjs') {
       const text = read(file);
       assert.equal((text.match(/OSDAP/gu) ?? []).length, 1, `${file} names the scheme exactly once, as a fixture value`);
       assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);
@@ -601,7 +604,19 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   assert.equal((recovery.match(/conversation_thread_homes/gu) ?? []).length, 1, `${RECOVERY_MIGRATION} names the Home table exactly once: 0199's read JOIN`);
   assert.match(recovery, /JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id/u, `${RECOVERY_MIGRATION} reads a committed Home by its Thread`);
   assert.equal((recovery.match(/REFERENCES public\.conversation_threads \(id\) ON DELETE CASCADE/gu) ?? []).length, 3, `${RECOVERY_MIGRATION} its ledgers reference Threads, cascading`);
-  for (const name of migrations.filter((candidate) => candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // MAP-RECOVERY-01 FIX-2 (0211; the Product Owner's D1, 2026-12-02), declared: the topics' established relations are read
+  // for the caller's OWN Threads that have a committed Home (the current world, as 0199 reads it) or for the Threads the
+  // historical projection disclosed; so 0211 names the Thread and the Home table exactly once each, in that one read JOIN.
+  // It creates, alters, writes or deletes no Thread / Home row, references nothing and defines no placement.
+  const RELATIONS_MIGRATION = '0211_map_recovery_01_v1.sql';
+  const relationsSql = read(`database/migrations/${RELATIONS_MIGRATION}`);
+  assert.doesNotMatch(relationsSql, /(?:CREATE|ALTER|DROP)\s+TABLE|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.|REFERENCES|osdap|home_placement|home_anchor|canonical_spatial/iu,
+    `${RELATIONS_MIGRATION} creates, writes or restructures no table and computes no placement`);
+  assert.equal((relationsSql.match(/conversation_threads\b/gu) ?? []).length, 1, `${RELATIONS_MIGRATION} names the Thread table exactly once`);
+  assert.equal((relationsSql.match(/conversation_thread_homes/gu) ?? []).length, 1, `${RELATIONS_MIGRATION} names the Home table exactly once`);
+  assert.match(relationsSql, /FROM public\.conversation_threads t JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id\s+WHERE t\.user_id = caller/u,
+    `${RELATIONS_MIGRATION} reads the caller's own Threads that have a committed Home`);
+  for (const name of migrations.filter((candidate) => candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       : name === MIGRATION_0191 ? withoutLiveCallRecreations(read(`database/migrations/${name}`)) : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /home_anchor|canonical_spatial|osdap|thread_home|home_placement|conversation_threads/iu, `${name} carries no Home substrate`);

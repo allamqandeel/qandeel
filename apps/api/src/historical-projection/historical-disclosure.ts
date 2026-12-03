@@ -25,6 +25,7 @@ import type {
   DisclosedEmergingFocus,
   DisclosedQuestionAppearance,
   DisclosedSourceProvenanceRung,
+  DisclosedThreadRelation,
   DisclosedThreadRung,
   DisclosedWorldRung,
   HistoricalDisclosure,
@@ -141,10 +142,11 @@ export interface DisclosedAnalyticalRungs<M> {
  * The one depth law over the analytical families: every rung at or below `depth` is disclosed, every rung above it is
  * DEPTH_WITHHELD. `disclose` composes it for one Session at one TC; S7-01's Replay composes it for one Replay moment.
  */
-export function discloseAnalyticalRungs<M>(knowledge: HistoricalAnalyticalFamilies<M>, depth: HistoricalSemanticDepth): DisclosedAnalyticalRungs<M> {
+export function discloseAnalyticalRungs<M>(knowledge: HistoricalAnalyticalFamilies<M>, depth: HistoricalSemanticDepth, relations: readonly DisclosedThreadRelation[]): DisclosedAnalyticalRungs<M> {
   const level = levelOf(depth);
   return {
-    world: { threads: knowledge.threads, liveFocus: knowledge.liveFocus },
+    // MAP-RECOVERY-01 FIX-2 (0211): the topics' established relations as known at the same position (their own read).
+    world: { threads: knowledge.threads, liveFocus: knowledge.liveFocus, relations },
     thread: rung(level >= levelOf('THREAD'), () => ({ threadReadingAppearances: knowledge.threadReadingAppearances })),
     sessionAnalytics: rung(level >= levelOf('SESSION'), () => ({ emergingFocuses: knowledge.emergingFocuses, questionAppearances: knowledge.questionAppearances })),
     analyticalObject: rung(level >= levelOf('ANALYTICAL_OBJECT'), () => ({
@@ -156,9 +158,9 @@ export function discloseAnalyticalRungs<M>(knowledge: HistoricalAnalyticalFamili
 }
 
 /** `V = Disclose(K(TC), semanticDepth, inspectionContext)`. Pure; adds nothing to K(TC). */
-export function disclose(knowledge: HistoricalKnowledge, depth: HistoricalSemanticDepth, inspection: HistoricalInspectionRequest | null = null): HistoricalDisclosure {
+export function disclose(knowledge: HistoricalKnowledge, depth: HistoricalSemanticDepth, inspection: HistoricalInspectionRequest | null, relations: readonly DisclosedThreadRelation[]): HistoricalDisclosure {
   const level = levelOf(depth);
-  const rungs = discloseAnalyticalRungs(knowledge, depth);
+  const rungs = discloseAnalyticalRungs(knowledge, depth, relations);
   return {
     sessionId: knowledge.sessionId,
     liveHead: knowledge.liveHead,

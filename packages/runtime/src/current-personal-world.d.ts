@@ -7,7 +7,7 @@
  * no lifecycle state and no Reading appearance: those are Session-anchored facts under the frozen temporal authority.
  * `asOf` is the instant of the read — a marker that this is the present, never a TC.
  */
-import type { DisclosedThreadName, DisclosedThreadOrigin } from './historical-projection';
+import type { DisclosedThreadName, DisclosedThreadOrigin, DisclosedThreadRelation } from './historical-projection';
 
 export interface CurrentPersonalThread {
   readonly id: string;
@@ -24,4 +24,6 @@ export interface CurrentPersonalWorld {
   readonly asOf: string;
   /** Every Thread the person owns that carries a Home, in a deterministic order (by id). Empty is a truthful answer. */
   readonly threads: readonly CurrentPersonalThread[];
+  /** MAP-RECOVERY-01 FIX-2 (0211): the current established relations among `threads` (a withdrawn one is absent). */
+  readonly relations: readonly DisclosedThreadRelation[];
 }

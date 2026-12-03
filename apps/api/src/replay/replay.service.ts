@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, ServiceUnavailableException } from '@n
 import type { DisclosedReading, DisclosedThreadName, HistoricalSemanticDepth, ThreadNameSource } from '@qandeel/runtime';
 import { DataApiError, readDataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
 import { discloseAnalyticalRungs, isHistoricalSemanticDepth } from '../historical-projection/historical-disclosure';
-import { mapHistoricalAnalyticalFamilies } from '../historical-projection/historical-projection-mapper';
+import { mapHistoricalAnalyticalFamilies, mapThreadRelations } from '../historical-projection/historical-projection-mapper';
 import { ReplayRepository, type ReplayRow } from './replay.repository';
 import type {
   ReplayAnalysisState, ReplayCapabilityView, ReplayCoverageClass, ReplayLifecycle, ReplayMoment,
@@ -80,7 +80,8 @@ const VERSION_KEYS = ['replay_id', 'replay_version_id', 'replay_version_revision
   ...Object.values(POLICY_COLUMNS), 'source_layer', 'analytical_layer', 'viewing_state', 'not_viewable_class'];
 const MOMENT_KEYS = ['selected_ordinal', 'tc', 'source_role', 'original_medium', 'omitted_before', 'source_text', 'analysis_state', 'analysis_tc',
   'voice_unavailable'];
-const ANALYSIS_KEYS = ['outcome', 'selected_ordinal', 'tc', 'analysis', 'thread_names'];
+// MAP-RECOVERY-01 FIX-2 (0211): the moment's topic relations as known at its TC, among its own Threads only.
+const ANALYSIS_KEYS = ['outcome', 'selected_ordinal', 'tc', 'analysis', 'thread_names', 'thread_relations'];
 /** REPLAY-DIST-01 M-3: one name per Thread of the moment, a closed pair; an alias is at most 60 characters, a wording 80. */
 const THREAD_NAME_ENTRY_KEYS = ['threadId', 'name'];
 const THREAD_NAME_KEYS = ['text', 'source'];
@@ -420,18 +421,19 @@ export class ReplayService {
     // REPLAY-RECOVERY-01 (0209): a moment with no sealed analysis before it answers NOT_ANALYZED - its own position, where
     // it has one, and nothing else; a version not viewable now names the moment's position only where it has one.
     if (row.outcome === 'NOT_ANALYZED' || (row.outcome === 'NOT_VIEWABLE' && row.tc === null)) {
-      return (row.tc === null || isPosition(row.tc)) && row.analysis === null && row.thread_names === null
+      return (row.tc === null || isPosition(row.tc)) && row.analysis === null && row.thread_names === null && row.thread_relations === null
         ? { outcome: row.outcome, ordinal, tc: row.tc as number | null } : unavailable();
     }
     if (!isPosition(row.tc)) return unavailable();
     const tc = row.tc;
     if (row.outcome === 'NOT_VIEWABLE' || row.outcome === 'ANALYSIS_NOT_CURRENTLY_AVAILABLE') {
-      return row.analysis === null && row.thread_names === null ? { outcome: row.outcome, ordinal, tc } : unavailable();
+      return row.analysis === null && row.thread_names === null && row.thread_relations === null ? { outcome: row.outcome, ordinal, tc } : unavailable();
     }
     if (row.outcome !== 'AVAILABLE') return unavailable();
     let rungs;
     try {
-      rungs = discloseAnalyticalRungs(mapHistoricalAnalyticalFamilies(row.analysis, tc), depth);
+      const families = mapHistoricalAnalyticalFamilies(row.analysis, tc);
+      rungs = discloseAnalyticalRungs(families, depth, mapThreadRelations(row.thread_relations, families.threads.map((thread) => thread.id)));
     } catch {
       // A malformed or incoherent analysis is transport corruption, never an empty understanding.
       return unavailable();

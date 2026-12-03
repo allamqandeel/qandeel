@@ -1510,6 +1510,11 @@ jobs:
       # earlier items are open joins the END of the session's one analysis order (P16); content-free diagnostics.
       - name: Verify INTEL-RECOVERY-01 intelligence recovery (0210) against real PostgreSQL
         run: npm run verify:intel-recovery-01:integration
+      # MAP-RECOVERY-01 FIX-2 (the Product Owner's Final Correction & Completion Authorization, 2026-12-02, D1): migration
+      # 0211 - the person's established topic relations as an authorized Personal read (the current world, any past position
+      # of a covered conversation, the Replay moment read v3), over 0210's ledger and reader, which stay server-only.
+      - name: Verify MAP-RECOVERY-01 topic relations (0211) against real PostgreSQL
+        run: npm run verify:map-recovery-01:integration
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

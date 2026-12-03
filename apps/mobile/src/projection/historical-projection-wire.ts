@@ -42,6 +42,7 @@ import type {
   DisclosedThreadName,
   DisclosedThreadOrigin,
   DisclosedThreadReadingAppearance,
+  DisclosedThreadRelation,
   DisclosedThreadRung,
   DisclosedWorldRung,
   HistoricalDisclosure,
@@ -50,6 +51,7 @@ import type {
   HistoricalRung,
   HistoricalSemanticDepth,
   LiveFocusWireValue,
+  ThreadRelationKind,
 } from '@qandeel/runtime';
 import { exactShapeIssue, isPlainRecord, isSemanticDepth, isSessionPosition } from '../state';
 
@@ -69,7 +71,8 @@ export type HistoricalWireDecode<T> =
 
 const DISCLOSURE_KEYS = ['sessionId', 'liveHead', 'tc', 'sealed', 'depth', 'revision', 'world', 'thread', 'session', 'analyticalObject', 'sourceProvenance', 'inspection'] as const;
 const REVISION_KEYS = ['liveHead', 'worldVersion', 'pendingExpiries'] as const;
-const WORLD_KEYS = ['threads', 'liveFocus'] as const;
+// MAP-RECOVERY-01 FIX-2 (0211): the topics' established relations as known at TC cross on the World rung.
+const WORLD_KEYS = ['threads', 'liveFocus', 'relations'] as const;
 // COSMOS E-2 corrections, Slice A (Product Owner decisions D-3 / D-4, 2026-11-20; a controlled ADDITIVE amendment of D-13): a
 // Thread also crosses with its `name {text, source}` and `origin {sessionId, sp}` (Controlled Personal Projection V2, 0198).
 const THREAD_KEYS = ['id', 'establishmentPath', 'establishedInSession', 'establishedSp', 'groundingEmergingFocusId', 'home', 'state', 'name', 'origin'] as const;
@@ -216,7 +219,34 @@ function decodeWorld(raw: unknown, tc: number): DisclosedWorldRung {
   const liveFocus: DisclosedLiveFocusAtTc = { value: liveFocusValue(liveFocusRaw.value, 'world.liveFocus.value'), atSp: spOrNull(liveFocusRaw.atSp, 'world.liveFocus.atSp', tc) };
   if ((liveFocus.value.kind === 'NONE') !== (liveFocus.atSp === null) && liveFocus.value.kind !== 'NONE') return reject('INCOHERENT_FAMILY', 'world.liveFocus: a non-NONE Live Focus became effective at a Session Position');
   if (liveFocus.value.kind === 'THREAD' && !threads.some((thread) => thread.id === (liveFocus.value as { threadId: string }).threadId)) return reject('INCOHERENT_FAMILY', 'world.liveFocus: a Thread that is not known at TC');
-  return { threads, liveFocus };
+  const relations = decodeThreadRelations(world.relations, threads.map((thread) => thread.id)) ?? reject('INCOHERENT_FAMILY', 'world.relations: not the established relations of the disclosed topics');
+  return { threads, liveFocus, relations };
+}
+
+const THREAD_RELATION_KEYS = ['a', 'b', 'kind'] as const;
+const THREAD_RELATION_KINDS: readonly ThreadRelationKind[] = ['PART_OF', 'CONTAINS', 'RELATED'];
+
+/**
+ * MAP-RECOVERY-01 FIX-2 (migration 0211): the established relations among the topics one read disclosed, as the server
+ * knew them at that read's position - or null when the list is anything else (an unknown key or kind, a topic the read
+ * does not disclose, a reversed or repeated pair): a relation is drawn only as served, never repaired. Every wire that
+ * carries topics with their relations (the Session projection, the current Personal World, a Replay moment) decodes them here.
+ */
+export function decodeThreadRelations(raw: unknown, threadIds: readonly string[]): DisclosedThreadRelation[] | null {
+  if (!Array.isArray(raw)) return null;
+  const disclosed = new Set(threadIds);
+  const pairs = new Set<string>();
+  const out: DisclosedThreadRelation[] = [];
+  for (const entry of raw) {
+    if (exactShapeIssue(entry, 'relation', THREAD_RELATION_KEYS) !== null) return null;
+    const { a, b, kind } = entry as Record<string, unknown>;
+    if (typeof a !== 'string' || typeof b !== 'string' || !(a < b) || !disclosed.has(a) || !disclosed.has(b)) return null;
+    const known = THREAD_RELATION_KINDS.find((candidate) => candidate === kind);
+    if (known === undefined || pairs.has(`${a}|${b}`)) return null;
+    pairs.add(`${a}|${b}`);
+    out.push({ a, b, kind: known });
+  }
+  return out;
 }
 
 function rung<T>(raw: unknown, path: string, decode: (value: unknown) => T): HistoricalRung<T> {

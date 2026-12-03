@@ -11,9 +11,9 @@
 // to current rows and never writes.
 
 import { DataApiError, readDataApiUpstreamIdentity, type SupabaseDataApiService } from '../conversation/supabase-data-api.service';
-import { mapCurrentPersonalWorldRow, mapHistoricalProjectionRow } from './historical-projection-mapper';
+import { mapCurrentPersonalWorldRow, mapHistoricalProjectionRow, mapThreadRelationsRow } from './historical-projection-mapper';
 import { HistoricalProjectionUnavailableError, type HistoricalKnowledge } from './historical-projection.types';
-import type { CurrentPersonalWorld } from '@qandeel/runtime';
+import type { CurrentPersonalWorld, DisclosedThreadRelation } from '@qandeel/runtime';
 
 const TYPED_REFUSALS = ['HISTORICAL_COVERAGE_UNAVAILABLE', 'LIVE_HEAD_NOT_ESTABLISHED', 'HISTORICAL_BASELINE_MISSING', 'SESSION_POSITION_NOT_ADDRESSABLE'] as const;
 
@@ -71,6 +71,26 @@ export class HistoricalProjectionRepository {
       throw classifyProjectionFailure(error) ?? error;
     }
     if (!Array.isArray(rows) || rows.length !== 1) throw new HistoricalProjectionUnavailableError('SESSION_NOT_VISIBLE');
-    return mapCurrentPersonalWorldRow(rows[0]);
+    const world = mapCurrentPersonalWorldRow(rows[0]);
+    return { ...world, relations: await this.relations(accessToken, null, world.threads.map((thread) => thread.id)) };
+  }
+
+  /**
+   * MAP-RECOVERY-01 FIX-2 (migration 0211): the caller's established topic relations among `threadIds` - the topics the
+   * read beside it disclosed - now (`at` null) or as known at one Session Position, as the caller's own owner-scoped read
+   * (the database decides which topics that position discloses; a pair naming any other is refused as corruption).
+   */
+  async relations(accessToken: string, at: { readonly sessionId: string; readonly tc: number } | null, threadIds: readonly string[]): Promise<DisclosedThreadRelation[]> {
+    let rows: unknown;
+    try {
+      rows = await this.dataApi.request<unknown>(accessToken, 'rpc/get_my_thread_relations_v1', {
+        method: 'POST',
+        body: JSON.stringify({ p_session_id: at?.sessionId ?? null, p_tc: at?.tc ?? null }),
+      });
+    } catch (error) {
+      throw classifyProjectionFailure(error) ?? error;
+    }
+    if (!Array.isArray(rows) || rows.length !== 1) throw new HistoricalProjectionUnavailableError('SESSION_NOT_VISIBLE');
+    return mapThreadRelationsRow(rows[0], threadIds);
   }
 }

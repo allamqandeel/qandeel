@@ -8,17 +8,22 @@
  * Nothing here writes the T-02 kernel or dispatches a Product action; a focused Thread is reported to the host, which
  * shows the PEEK (name, "Open where it began", "Name this topic"). No Reading, Emerging Focus, Live Focus or lifecycle
  * state is drawn: those are Session-anchored and belong to the Thread's own conversation.
+ *
+ * MAP-RECOVERY-01 (M1, QRE-01 P13 C-5): a pinch toward a topic (its core, its drawn name or its own light) is centred as
+ * the Session-bound Personal map centres it (contract §18), through the field owner's `centring` option; without a target,
+ * or without an aim, the step is the field owner's own, exactly as before.
  */
-import type { CurrentPersonalThread } from '@qandeel/runtime';
+import type { CurrentPersonalThread, DisclosedThreadRelation } from '@qandeel/runtime';
 
 import { analysisCopy, type AnalysisLanguage } from '../../../analysis-language';
+import { fill, publicRelationCopy } from '../../../public-authoring/relation-copy';
 import type { CurrentPersonalWorldController } from '../../../conversation/current-personal-world-controller';
 import { envelopeCenter, unprojectPoint, type ViewportEnvelope } from '../../../map/camera';
 import { canonicalWorldAddress, type CanonicalWorldAddress } from '../../../map/world';
 import { focusField, nearestTo, panField, wholeWorldCamera, zoomField, type PublicFieldCamera } from '../../../public-world/field/public-field-camera';
 import { ORIGIN, createFieldOwner, emitter, memo, type CosmosWorldOwner } from '../owner-core';
 import { toFarX, toFarY } from '../../core/adapters';
-import { compileStage, dyeOfId, type Entity, type Stage } from '../../core/stage';
+import { compileStage, dyeOfId, lightReachOf, type Entity, type Stage } from '../../core/stage';
 
 export interface CurrentPersonalCosmosOwnerOptions {
   readonly world: CurrentPersonalWorldController;
@@ -48,12 +53,14 @@ const entriesOf = (threads: readonly CurrentPersonalThread[]): CurrentEntry[] =>
 
 export function createCurrentPersonalCosmosOwner({ world, language, onFocus }: CurrentPersonalCosmosOwnerOptions): CosmosWorldOwner {
   const copy = analysisCopy(language);
+  const words = publicRelationCopy(language);
   const rtl = language === 'ar';
   const changes = emitter();
   let envelope: ViewportEnvelope | null = null;
   let camera: PublicFieldCamera | null = null;
   let focusId: string | null = null;
   let lastThreads: readonly CurrentPersonalThread[] | null = null;
+  let relations: readonly DisclosedThreadRelation[] = [];
   let entries: CurrentEntry[] = [];
 
   const sync = () => {
@@ -64,6 +71,7 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus }: C
       // A focused Thread the world no longer serves releases its focus: nothing is shown that does not exist.
       if (focusId !== null && !entries.some((entry) => entry.id === focusId)) { focusId = null; onFocus?.(null); }
     }
+    relations = state.relations;
     if (state.status === 'READY' && camera === null) camera = wholeWorldCamera();
     if (state.status !== 'READY' && state.status !== 'LOADING') camera = null;
   };
@@ -76,7 +84,10 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus }: C
       id: entry.id, kind: 'THREAD', x: toFarX(ORIGIN, entry.address), y: toFarY(ORIGIN, entry.address), dye: dyeOfId(entry.threadId),
       label: entry.thread.name.text, fromRung: 0,
     }));
-    return compileStage({ world: 'PERSONAL', rungs: 3, entities, focusId, rtl });
+    // MAP-RECOVERY-01 FIX-2 (0211): the world's established relations, between topics it draws.
+    const drawn = new Set(entities.map((e) => e.id));
+    const ties = relations.map((r) => ({ a: currentThreadMarkId(r.a), b: currentThreadMarkId(r.b) })).filter((t) => drawn.has(t.a) && drawn.has(t.b));
+    return compileStage({ world: 'PERSONAL', rungs: 3, entities, ...(ties.length > 0 ? { ties } : {}), focusId, rtl });
   });
 
   const focusOn = (id: string) => {
@@ -146,13 +157,24 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus }: C
       publish();
       return true;
     },
-    compile: () => compiled([lastThreads, focusId]),
+    compile: () => compiled([lastThreads, relations, focusId]),
     // The family word, and the served name when there is one — never an invented one.
     labelOf: (id) => {
       const name = entries.find((entry) => entry.id === id)?.thread.name.text ?? null;
       return name === null ? copy.family.THREAD : `${copy.family.THREAD} · ${name}`;
     },
-  }, rtl);
+    // MAP-RECOVERY-01 FIX-2: the focused topic's established relations, each named by the OTHER topic as served (the
+    // approved S5-03C relation words; an unnamed topic is its family word, never an invented name).
+    relations: () => {
+      const focused = focusId === null ? null : currentThreadIdOf(focusId);
+      if (focused === null) return [];
+      return relations.filter((r) => r.a === focused || r.b === focused).map((r) => {
+        const other = r.a === focused ? r.b : r.a;
+        const name = entries.find((entry) => entry.threadId === other)?.thread.name.text ?? null;
+        return { id: `${r.a}|${r.b}`, label: fill(words.relationWith, name ?? copy.family.THREAD) };
+      });
+    },
+  }, rtl, { centring: { reachOf: (id, rung) => (id.startsWith(CURRENT_THREAD_MARK_PREFIX) ? lightReachOf('THREAD', rung) : 0) } });
 
   return {
     ...owner,

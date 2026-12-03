@@ -47,6 +47,7 @@ export type {
   DisclosedThreadName,
   DisclosedThreadOrigin,
   DisclosedThreadReadingAppearance,
+  DisclosedThreadRelation,
   DisclosedThreadRung,
   DisclosedWorldRung,
   HistoricalAppearanceKind,
@@ -62,6 +63,7 @@ export type {
   HistoricalSemanticDepth,
   ReadingLineageStepKind,
   ThreadNameSource,
+  ThreadRelationKind,
   ThreadStateAtTc,
 } from './historical-projection';
 // COSMOS E-2 corrections, Slice C (PO D-5, Option U): the user-level CURRENT Personal World, beside the Session-bound

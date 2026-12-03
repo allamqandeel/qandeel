@@ -269,6 +269,20 @@ describe('G-1: «إنشاء فيديو» — the video controller', () => {
     expect(incapable.controller.getState().notice).toBe('UNAVAILABLE');
   });
 
+  it('MAP-RECOVERY-01 FIX-1: a failed export says so and keeps its bounded cause after the notice clears', async () => {
+    const h = harness({ outcome: { kind: 'FAILED', reason: 'AUDIO', detail: 'REPLAY_EXPORT_AUDIO_FAILED' } });
+    h.controller.observe({ replayId: R, versionId: V });
+    await flush();
+    await h.controller.create(h.build);
+    expect(h.log).toContain('release');
+    expect(h.controller.getState()).toMatchObject({ phase: 'OFFERED', notice: 'FAILED', cause: 'FAILED:REPLAY_EXPORT_AUDIO_FAILED' });
+    h.controller.clearNotice();
+    expect(h.controller.getState()).toMatchObject({ notice: null, cause: 'FAILED:REPLAY_EXPORT_AUDIO_FAILED' });
+    const again = h.controller.create(h.build);
+    expect(h.controller.getState()).toMatchObject({ phase: 'PREPARING', cause: null });
+    await again;
+  });
+
   it('Cancel stops the export (CANCELLED); a call that starts during it says so; the audio is released either way', async () => {
     const h = harness();
     h.controller.observe({ replayId: R, versionId: V });

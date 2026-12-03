@@ -3,11 +3,11 @@
  * authorities. Nothing of the device proof (`../__validation__`) is reachable from here.
  */
 export type { CosmosPoint, CosmosRelation, CosmosStepResult, CosmosTapResult, CosmosUnplaced, CosmosWorldOwner, CosmosWorldSnapshot } from './owner-core';
-export { aimFixedPoint, cosmosCameraOf, gestureFixedPoint, soleHit, viewOf } from './owner-core';
+export { aimFixedPoint, cosmosCameraOf, gestureFixedPoint, pinchTarget, soleHit, viewOf } from './owner-core';
 export { createPublicCosmosOwner } from './owners/public';
 export { createSharedCosmosOwner } from './owners/shared';
 export type { PersonalCosmosOwnerOptions } from './owners/personal';
-export { createPersonalCosmosOwner, inspectionRequestOf } from './owners/personal';
+export { createPersonalCosmosOwner, inspectionRequestOf, reachOf } from './owners/personal';
 // COSMOS E-2 corrections, Slice C (D-5, Option U): the CURRENT Personal World's owner, beside the Session-bound one.
 export type { CurrentPersonalCosmosOwnerOptions } from './owners/personal-current';
 export { createCurrentPersonalCosmosOwner, currentThreadIdOf, currentThreadMarkId } from './owners/personal-current';

@@ -11,6 +11,7 @@
  * Nothing here moves the Session-bound camera, commits a moment on its own, or invents a name.
  */
 import { act, cleanup, fireEvent, render, type RenderResult } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { analysisCopy } from '../../analysis-language';
 import { disclosureFixture, inspectionFromQuery } from '../../map/__fixtures__/disclosure';
@@ -19,10 +20,11 @@ import { resize } from '../../responsive/__fixtures__/composition';
 import type { Responder } from '../../runtime-entry/__fixtures__/runtime-entry';
 import { effectiveTC } from '../../state';
 import {
-  LivingAnalysisMap, PERSONAL_CURRENT_PEEK_TEST_ID, PERSONAL_PEEK_TEST_ID, PERSONAL_RAIL_HOLDER_TEST_ID,
+  LivingAnalysisMap, PERSONAL_CURRENT_PEEK_INSET_TEST_ID, PERSONAL_CURRENT_PEEK_TEST_ID, PERSONAL_PEEK_TEST_ID, PERSONAL_RAIL_HOLDER_TEST_ID,
   PERSONAL_WORLD_MODE_CURRENT_TEST_ID, PERSONAL_WORLD_MODE_NOTE_TEST_ID, PERSONAL_WORLD_MODE_SESSION_TEST_ID, PERSONAL_WORLD_MODE_TEST_ID,
 } from '../composition/LivingAnalysisMap';
 import { productLocale } from '../locale/product-locale';
+import { SHEET_HANDLE_HEIGHT, SHEET_PEEK_MAX } from '../../cosmos/product';
 import { harness, settle, SESSION_A, SESSION_B, type IntegrationHarness } from '../__fixtures__/integration';
 
 jest.setTimeout(30000);
@@ -72,7 +74,7 @@ async function mount(language: 'en' | 'ar' = 'en', threads: unknown[] | 'FAIL' =
   const h = await harness({ liveHead: LIVE_HEAD, projection });
   harnesses.push(h);
   let current: unknown[] | 'FAIL' = threads;
-  h.http.on('/conversation/personal-world', () => (current === 'FAIL' ? { status: 503, body: {} } : { status: 200, body: { asOf: '2026-11-20T10:00:00.000Z', threads: current } }));
+  h.http.on('/conversation/personal-world', () => (current === 'FAIL' ? { status: 503, body: {} } : { status: 200, body: { asOf: '2026-11-20T10:00:00.000Z', threads: current, relations: [] } }));
   const onAlias = jest.fn<Promise<boolean>, [string, string]>(async () => true);
   const onOpenSource = jest.fn<Promise<'SWITCHED'>, [string, number]>(async () => 'SWITCHED');
   const view = await render(
@@ -204,5 +206,25 @@ describe('Slice C — the focused Thread of the current world', () => {
     expect(onOpenSource).toHaveBeenCalledWith(SESSION_B, 3);
     expect(effectiveTC(h.ready().store.getState())).toBe(2);
     expect(h.ready().bundle.sessionId).toBe(SESSION_A);
+  });
+});
+
+describe('MAP-RECOVERY-01 FIX-3 — the current world\'s PEEK under a call box', () => {
+  it('its scroll ends above the bottom inset, which stays the sheet\'s, untouchable; the name\'s acts are inside the scroll', async () => {
+    const { h, view } = await mount();
+    await toCurrent(view);
+    await focusCurrent(h, view, 'thread-a');
+    const words = view.getByTestId(PERSONAL_CURRENT_PEEK_TEST_ID, hidden);
+    let scroll = words.parent;
+    while (scroll !== null && StyleSheet.flatten(scroll.props.style)?.maxHeight === undefined) scroll = scroll.parent;
+    expect(scroll).not.toBeNull();
+    // BEFORE FIX-3 here: no scroll at all; the words carried the inset as padding and the acts lay under the call box.
+    expect(StyleSheet.flatten(scroll!.props.style).maxHeight).toBe(SHEET_PEEK_MAX - SHEET_HANDLE_HEIGHT);
+    expect(scroll!.props.keyboardShouldPersistTaps).toBe('handled');
+    expect(StyleSheet.flatten(words.props.style).paddingBottom).toBe(8);
+    expect(scroll!.queryAll((node) => node.props.testID === `${PERSONAL_PEEK_TEST_ID}:name-edit`).length).toBeGreaterThan(0);
+    const spacer = view.getByTestId(PERSONAL_CURRENT_PEEK_INSET_TEST_ID, hidden);
+    expect(StyleSheet.flatten(spacer.props.style).height).toBeGreaterThan(0);
+    expect(spacer.props.pointerEvents).toBe('none');
   });
 });

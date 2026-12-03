@@ -250,6 +250,44 @@ describe('adapters', () => {
     expect(home && fromFar(ORIGIN, home.x, home.y)).toEqual({ x: 1_000_000n, y: 0n });
   });
 
+  // MAP-RECOVERY-01 FIX-2 (PO D1, 2026-12-02): the Personal "no free relations" rule, amended narrowly — an ESTABLISHED
+  // relation the server disclosed between two placed topics is drawn as the existing COSMOS strand, with no focus needed;
+  // a relation naming a topic not placed, and any relation at all when none was served, draws nothing.
+  it('draw a served established relation between two placed Personal topics as a strand, at every rung, without a focus', () => {
+    const threads = [[0, 0, 1], [1, 0, 2], [-1, 1, 3]].map(([x, y, sp], i) => ({ id: `p-thread-${i}`, x: String(x * 1_000_000), y: String(y * 1_000_000), establishedSp: sp }));
+    const scene = () => {
+      const derived = deriveMapSceneFromDisclosure(disclosureFixture({ depth: 'WORLD', sessionId: 'fixture-session', tc: 12, liveHead: 12, threads, appearances: [], readings: [], focuses: [] }), { sessionId: 'fixture-session', tc: 12, depth: 'WORLD' } as never);
+      if (derived.status !== 'SCENE') throw new Error('expected a scene');
+      return derived.scene;
+    };
+    const polylines = (data: readonly number[]) => { let n = 0; for (let i = 0; i < data.length; i += 1 + 2 * data[i]) n += 1; return n; };
+    // The strands' wide strokes per rung (a Personal WORLD scene with no Readings draws no other wide stroke).
+    const strands = (relations: Parameters<typeof personalScene>[5]) => {
+      const input = personalScene(scene(), null, false, ORIGIN, undefined, relations);
+      return compileStage({ ...input, rungs: 3 }).layers.map((layer) => layer.lines.filter((set) => set.width === 5).reduce((n, set) => n + polylines(set.data), 0));
+    };
+    // None served: no line at all (the rule as it stood).
+    expect(strands([])).toEqual([0, 0, 0]);
+    expect(personalScene(scene(), null, false, ORIGIN).ties).toBeUndefined();
+    // One served between two placed topics: one strand on every rung, with no focus.
+    expect(strands([{ a: 'p-thread-0', b: 'p-thread-1', kind: 'RELATED' }])).toEqual([1, 1, 1]);
+    expect(strands([{ a: 'p-thread-0', b: 'p-thread-1', kind: 'PART_OF' }, { a: 'p-thread-1', b: 'p-thread-2', kind: 'CONTAINS' }])).toEqual([2, 2, 2]);
+    // A relation naming a topic the scene did not place is never drawn (no invented endpoint).
+    expect(strands([{ a: 'p-thread-0', b: 'p-thread-9', kind: 'RELATED' }])).toEqual([0, 0, 0]);
+    // The strand runs exactly between the two topics' Homes, in the first topic's dye.
+    const input = personalScene(scene(), null, false, ORIGIN, undefined, [{ a: 'p-thread-0', b: 'p-thread-1', kind: 'RELATED' }]);
+    expect(input.ties).toEqual([{ a: 'THREAD:p-thread-0', b: 'THREAD:p-thread-1' }]);
+    const [a, b] = ['THREAD:p-thread-0', 'THREAD:p-thread-1'].map((id) => input.entities.find((e) => e.id === id)!);
+    const wide = compileStage(input).layers[0].lines.find((set) => set.width === 5)!;
+    expect(wide.tint).toBe(a.dye);
+    const exact = (values: number[]) => values.map((v) => v + 0); // -0 and 0 are the same place
+    expect(exact([wide.data[1], wide.data[2]])).toEqual(exact([a.x, a.y]));
+    expect(exact([wide.data[wide.data.length - 2], wide.data[wide.data.length - 1]])).toEqual(exact([b.x, b.y]));
+    // A field world is unchanged: its ties still draw only for a focused Experience, at the last rung.
+    const tied = compileStage(publicInput(entries(64), null, ['fixture-9']));
+    for (const layer of tied.layers) expect(layer.lines).toHaveLength(0);
+  });
+
   it('report an unheld Personal rung as unheld and give it no layer', () => {
     const input: SceneInput = { world: 'PERSONAL', rungs: 5, entities: [{ id: 'THREAD:t', kind: 'THREAD', x: 0, y: 0, dye: 0, label: null, fromRung: 0 }], focusId: null, rtl: false };
     const whole = compileStage(input);

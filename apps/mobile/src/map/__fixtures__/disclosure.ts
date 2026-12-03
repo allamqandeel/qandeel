@@ -35,7 +35,7 @@ export interface ThreadFixture {
   readonly establishedSp?: number | null;
   /** COSMOS E-2 Slice A: the served name (absent or null = NONE) and its source (default GROUNDING_WORDING). */
   readonly name?: string | null;
-  readonly nameSource?: 'USER_ALIAS' | 'GROUNDING_WORDING';
+  readonly nameSource?: 'USER_ALIAS' | 'QANDEEL_NAME' | 'GROUNDING_WORDING';
   /** Where the Thread was established; defaults to this Session at the establishing SP (else SP 1). */
   readonly origin?: { readonly sessionId: string; readonly sp: number };
 }
@@ -245,7 +245,7 @@ export function disclosureFixture(fixture: DisclosureFixture): HistoricalDisclos
     sealed: tc < liveHead,
     depth: fixture.depth,
     revision: { liveHead, worldVersion: 1, pendingExpiries: 0 },
-    world: { threads, liveFocus: { value: { kind: 'NONE' }, atSp: null } },
+    world: { threads, liveFocus: { value: { kind: 'NONE' }, atSp: null }, relations: [] },
     thread: rank >= 1 ? disclosed(threadRung) : withheld<DisclosedThreadRung>(),
     session: rank >= 2 ? disclosed(sessionRung) : withheld<DisclosedSessionRung>(),
     analyticalObject: rank >= 3 ? disclosed(analyticalRung) : withheld<DisclosedAnalyticalObjectRung>(),
