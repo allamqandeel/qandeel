@@ -225,6 +225,12 @@ const RungLayer = memo(function RungLayer({ layer, atlas, mode, ls, rungs, unhel
   );
 });
 
+/** LIVE-KNOWLEDGE-MOTION-01 (F4): starts a delivery's clock from a passive effect of the Canvas's own root. Draws nothing. */
+function MotionStart({ start }: { readonly start: () => void }): null {
+  useEffect(start, [start]);
+  return null;
+}
+
 /** LIVE-KNOWLEDGE-MOTION-01: one mark resolving, its look derived on the UI thread from the motion clock alone. */
 function Mover({ mover, atlas, mode, seq, treatment, reduced, clock, seqs, ats }: {
   readonly mover: PreparedMover; readonly atlas: SkImage | null; readonly mode: OverdrawMode;
@@ -829,12 +835,13 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   // eslint-disable-next-line react-hooks/exhaustive-deps
   )), [motionKey, stage.layers.length]);
   const registered = useRef(new Set<number>());
-  // A PASSIVE effect, on purpose (F4, the REVISE onset; HONOR UI-thread trace 2026-12-03): a mover's look is a derived
-  // value whose UI-thread mapper Reanimated starts from the mover's own passive effect. Passive effects run children
-  // first, so registering here queues each clock start to the UI thread after its movers' mappers. Registered from a
-  // layout effect, the clock ran 230 – 360 ms before a mover's look was first evaluated, and the first half of every
-  // pass was never drawn.
-  useEffect(() => {
+  // F4, the REVISE onset (HONOR UI-thread traces, 2026-12-03): a mover's look is a derived value whose UI-thread mapper
+  // Reanimated starts from the mover's own PASSIVE effect, and the movers live in the Skia 's own React root,
+  // which commits after this one. So the clock is started from , a passive effect INSIDE that root and
+  // after the rungs in its tree: it is queued to the UI thread after the movers' mappers of the same commit. Started
+  // from this component's layout effect, then from its passive effect, the clock ran 230 – 395 ms before a mover's look
+  // was first evaluated, and the first half of every pass was never drawn.
+  const startMotion = useCallback(() => {
     const playing = new Set(items.map((item) => item.seq));
     registered.current = new Set([...registered.current].filter((seq) => playing.has(seq)));
     const fresh = items.filter((item) => !registered.current.has(item.seq));
@@ -945,6 +952,8 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
                 ))}
               </Group>
             )}
+            {/* LIVE-KNOWLEDGE-MOTION-01 (F4): after the rungs, in the Canvas's own root; it draws nothing. */}
+            <MotionStart start={startMotion} />
             {/* (4) The VEIL passes in FRONT of the world: the sense of being inside the medium. */}
             {veil === null ? null : <Plate image={veil} motion={motions.veil} additive alpha={1} {...camera} fy={fy} vw={vw} clock={clock} />}
             {/* (5) The lens. */}
