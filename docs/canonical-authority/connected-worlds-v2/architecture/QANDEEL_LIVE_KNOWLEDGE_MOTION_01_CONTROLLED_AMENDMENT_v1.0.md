@@ -3,9 +3,19 @@
 **Status:** `CANDIDATE CONTROLLED AMENDMENT — PROVISIONAL — PRODUCT OWNER AUTHORIZED FOR ISOLATED LOCAL IMPLEMENTATION
 (Execution Contract v1.0, 2026-12-02) — IMPLEMENTED LOCALLY (mobile only) — DEPENDENCY INTEGRATION PENDING
 (MAP-RECOVERY-01, PR #424, NOT MERGED) — HONOR ALI-NX1 PROOF RUN ON THE PROVISIONAL CANDIDATE `eb9180bc` (2026-12-03) —
-NOT PUSHED — NOT MERGED — NOT EFFECTIVE`. It binds only when the
+FINAL CORRECTION & COMPLETION AUTHORIZATION (Product Owner, 2026-12-03): D-MOTION-01 APPROVED, D-MOTION-02 APPROVED
+(LIMITED), D-MOTION-03 DISPOSED — CORRECTED CANDIDATE `fa33f6db` — NOT PUSHED — NOT MERGED — NOT EFFECTIVE`. It binds
+only when the
 LIVE-KNOWLEDGE-MOTION-01 pull request merges on the Product Owner's explicit authorization, which itself follows the
 merge of MAP-RECOVERY-01. Until then every provision it names stays in force as written, and no tombstone is altered.
+
+**Final Correction (2026-12-03).** The Product Owner's decisions are written into the clauses they change:
+- **D-MOTION-01 (approved):** knowledge added to an existing topic is shown at the WORLD rung as positive growth, not as
+  the correction's dimming (K-2 case 2, M-1 GROW, M-3).
+- **D-MOTION-02 (approved, limited):** «all my topics now» (CURRENT) stays fresh while it is shown, with no motion (§4a).
+- **D-MOTION-03:** the coordinated formation is sufficient; no independent Meaning Ignition is claimed (M-4).
+- **K-1.2 relations:** the `0211` read carries no revision of its own; how a pair read at the same revision is treated
+  is now stated (K-1.4).
 
 **Task:** `LIVE-KNOWLEDGE-MOTION-01 — Living Knowledge Formation & Truthful Visual Motion`, backlog `QAN-BL-MOT-05`
 (`HIGH`, production-release blocker), `RECOVERY-01` Task 4. **Implementation and evidence:** the
@@ -19,7 +29,7 @@ The live Personal map shows QANDEEL's understanding forming — only when, and o
 short, local, interruptible resolve of exactly the marks that changed. Nothing here adds a migration, an API, a read, an
 LLM call, a prompt, a threshold, a classifier, a guard, a second renderer, a second camera or a second engine. The
 change is read from what the ONE projection cache already holds, and drawn by the ONE COSMOS stage. Shared, Public,
-Replay and the «all my topics» (CURRENT) mode are unchanged.
+Replay and the «all my topics» (CURRENT) mode are given no motion; CURRENT is kept fresh (§4a).
 
 ## 2. The authority of a knowledge change (WP-1)
 
@@ -40,13 +50,34 @@ Replay and the «all my topics» (CURRENT) mode are unchanged.
    - **THREAD:** the Thread↔Reading appearances (`bindingId`, `current`);
    - **ANALYTICAL_OBJECT:** each Reading's `versionAtTc` and `statusAtTc` (its words are not compared).
    A family's first sight is learned, not announced (a deeper rung read for the first time is a depth change).
+4. **Relations at one revision (Final Correction, K-1.2).** A relation is written by `0210`
+   (`server_record_thread_semantic_knowledge_v1`) after the canonical commit, at the conversational position it
+   understood, and advances neither the Live Head nor the World Semantic Clock. The `0211` read
+   (`server_read_thread_relations_v1`) returns the current pairs at the position, without the order of each pair's own
+   record. So two open-head reads at the SAME `(liveHead, worldVersion)` can differ in their relations only because
+   the second read is later, not because knowledge was committed between them. Therefore:
+   - a pair or a kind first seen at a revision already observed is **learned silently** (no motion), and it is the
+     baseline for the next revision;
+   - a pair missing from such a read is **not a withdrawal** (a withdrawal is stated only at a later revision);
+   - only a change between two DIFFERENT revisions animates.
+
+   The residual limits are recorded, not hidden:
+   - a relation that reaches no same-revision read first animates at the next commit, so it can play one commit late;
+   - a relation understood in ANOTHER Session becomes visible at the next position (`0211`'s position law), and if both
+     of its topics are already shown it is drawn as a new relationship there. That is truthful to the position law, but
+     not to the order of its own record;
+   - a withdrawal written at an already observed revision is stated at the next revision.
+
+   **The minimum authoritative distinction** that would remove these limits is a commit order for relation changes:
+   either the `0211` read returns each pair's latest record order, or the `0210` writer advances the World Semantic
+   Clock. Both need a migration. **Neither is made or authorized here**; it is for the Product Owner.
 
 ### K-2 — The eight cases (the contract's WP-1)
 
 | # | Case | The change | Its treatment |
 |---|---|---|---|
 | 1 | A new topic | a topic new at a later revision, established in THIS Session | the topic RESOLVES |
-| 2 | New knowledge in an existing topic | an appearance new at a later revision | the Reading RESOLVES from its host; at the WORLD rung the host REVISES (host indication only) |
+| 2 | New knowledge in an existing topic | an appearance new at a later revision | the Reading RESOLVES from its host; at the WORLD rung the host GROWS (host indication only; D-MOTION-01) |
 | 3 | A semantic correction | a Reading's version or status changed; an appearance stopped / became current | each appearance of that Reading REVISES; at the WORLD rung its host REVISES |
 | 4 | A new relationship | a pair new in the relations | the strand RESOLVES |
 | 5 | A relationship whose kind or direction changed | the same pair, another kind | the strand REVISES |
@@ -84,6 +115,10 @@ existing knowledge (case 7).
 |---|---|---|---|
 | RESOLVE (a mark forms) | opacity 0 → 1, scale 0.92 → 1 about its centre, ease-out cubic (the COSMOS settle's own curve); a Reading travels out from its host along its own tether, whose line fades in place without moving | 320 ms (`SETTLE_MS`) | opacity only, 140 ms (T-10 §7) |
 | REVISE (what a mark states changed) | one pass: opacity `1 − 0.55·sin(πp)`, scale `1 − 0.05·sin(πp)`; returns exactly to rest | 420 ms | opacity only, 280 ms |
+| GROW (a topic gained knowledge; D-MOTION-01) | one pass of the mark's OWN light: its own drawing is laid over itself once more at opacity `0.5·sin(πp)` (the stars are additive, so only that mark brightens); opacity, scale, position and colour stay at rest; returns exactly to rest | 420 ms | the same pass (it never moves or scales), 280 ms |
+
+GROW adds no layer, halo, colour or count: the brightening is the mark's own material, at one fixed amount, whatever was
+added. It is never used for a correction.
 
 A strand (a relation) changes opacity only. A topic's name fades in with its forming topic (opacity only). Nothing
 overshoots, repeats, pulses, loops, staggers or travels the camera: every item of one delivery begins on the same
@@ -103,23 +138,40 @@ frame. All motion is sub-second.
 
 ### M-3 — Depths (WP-3)
 
-At the WORLD rung (FAR) a topic that gained or revised knowledge gives a host indication only: one REVISE pass, with no
-count and no intensity side channel. From the THREAD rung on (MID, NEAR, ANALYTICAL), the Reading itself resolves or
+At the WORLD rung (FAR) a topic gives a host indication only, with no count and no intensity side channel:
+- it **GROWS** once when knowledge was added to it (K-2 case 2);
+- it **REVISES** once when what it holds was corrected or withdrawn (K-2 case 3), so a correction is never shown as
+  growth, and growth is never shown as dimming. From the THREAD rung on (MID, NEAR, ANALYTICAL), the Reading itself resolves or
 revises, drawn at each depth exactly as the stage already draws it.
 
 ### M-4 — Meaning Ignition (WP-5)
 
 The formation of knowledge is expressed through the coordinated arrival above: a topic, its Readings and its relation
-resolve together, on the frame they are committed. **A distinct significance trigger remains unsupported.** Nothing
+resolve together, on the frame they are committed. **Disposition (D-MOTION-03, Product Owner, 2026-12-03):** the coordinated formation is sufficient; A07 may be accepted
+with this limitation preserved, and no independent Meaning Ignition is claimed. **A distinct significance trigger remains
+unsupported.** Nothing
 authoritative distinguishes a "significant" crystallization from any other committed change, and inventing one would
 require a classification, which this contract forbids. This is reported as a limitation.
 
 ### M-5 — Bounds
 
 The owner retains at most 24 items (`KNOWLEDGE_MOTION_RETAINED`), newest last; one treatment per mark (RESOLVE over
-REVISE, a full REVISE over a host-only one). Items are numbered from ONE process-wide sequence, so an owner re-created
+REVISE, a full REVISE over a host-only one, any REVISE over a GROW). Items are numbered from ONE process-wide sequence, so an owner re-created
 over the same view continues it and a number the canvas already holds is never played again. The canvas has 32
 playback slots. Nothing polls and nothing schedules a timer.
+
+## 4a. «All my topics now» stays fresh (D-MOTION-02, limited)
+
+1. While CURRENT is shown, the Personal Map re-reads it through its ONE controller (`currentWorld.refresh()`) when an
+   authoritative open-head disclosure of the Session arrives whose knowledge (its topics, with their names, and its
+   relations, with their kinds) differs from the last one seen. That includes a semantic revision that does not
+   advance the Live Head. A disclosure already seen, or one with the same knowledge, reads nothing.
+2. The controller keeps one read in flight. A refresh asked while it runs is coalesced into ONE further read when it
+   lands, so the latest state is never lost and an older response never replaces a newer one.
+3. While a read is pending, the last valid drawing stays; the camera, depth, selection and inspection are kept. A
+   removal reaches the picture with the read that states it.
+4. There is no polling, timer, endpoint, migration, cache, semantic authority or LLM call, and CURRENT has **no motion**
+   (not authorized: motion in CURRENT, five depths in CURRENT, camera choreography, a redesign).
 
 ## 4. What stays unchanged
 

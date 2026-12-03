@@ -328,6 +328,10 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-REPLAY-EXPORT-01` | Video Creation on the HONOR Proof Build Returned to «إنشاء فيديو» Without a File (Package Prepared, Export Audio Served, No Video Encoder Started; Cause Not Established) | `MAP-RECOVERY-01 — Living Knowledge Map & Historical Replay Fidelity` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VIS-04` | During a Call, Each Live Turn Scrolls the Current World's Topic Sheet Back to the Top (the Rename Editor Survives, Its Buttons Slide Under the Call Box) | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-MOT-05` | Live Knowledge Motion: the Personal Map Does Not Show QANDEEL's Understanding Developing During a Call | `LIVE-KNOWLEDGE-MOTION-01` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-NAV-05` | «Go to this place» Does Nothing When a Knowledge Change Rebuilds the Map Under the Open PEEK (Freshness Race) | `SEMANTIC-ZOOM-RICHNESS-01` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-VOICE-11` | Live Call Stalls After a Barge-In: the USER Half Is CLAIMED but Never PERMITted, and No Turn Commits Until a Server Restart — Production-Release Blocker | `VOICE-RECOVERY` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-VIS-05` | Late Live Delivery: After Some Commits the Map Issues No Projection Read for 5 – 17 s, With No HTTP Error | `SEMANTIC-ZOOM-RICHNESS-01` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-09` | A Reading Changed Outside the Conversation (Session-less: «I see it differently», a Direct Transition, PG-02 Re-evaluation) Is Never Disclosed to the Live Session That Is Open | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `MEDIUM` | `DEFERRED — OWNED` |
 
 ---
 
@@ -5122,6 +5126,155 @@ request). Documentation only; nothing here authorizes implementation (BG-07).
   merged, and nothing has been shown on a physical device during a live call or accepted in
   `QANDEEL-REAL-EXPERIENCE-02`.
 
+- **Progress note (2026-12-03, the Product Owner's "LIVE-KNOWLEDGE-MOTION-01 — Final Correction & Completion
+  Authorization"; written on the isolated branch, not merged; not a disposition).**
+  - **Decisions:** D-MOTION-01 (growth instead of the FAR dimming) approved; D-MOTION-02 («all my topics now» kept
+    fresh, limited) approved; D-MOTION-03: the coordinated formation is sufficient (A07 with its limitation; no
+    independent Meaning Ignition claimed).
+  - **Implemented locally** on the corrected candidate, with the K-1.2 relation clause (K-1.4 of the amendment), B12's
+    automated proof and the REVISE-onset investigation ([record](e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md)).
+  - **Findings admitted under BG-06** by this round: `QAN-BL-NAV-05` and `QAN-BL-VIS-05` (owner
+    `SEMANTIC-ZOOM-RICHNESS-01`) and `QAN-BL-VOICE-11` (owner `VOICE-RECOVERY`; a production-release blocker).
+  - **Status, owner, severity and blocker flag are unchanged.** Engineering acceptance, visual acceptance, the
+    rebase on #424, CI, the iOS gate (BG-10), C10 and `QANDEEL-REAL-EXPERIENCE-02` are all still pending.
+
+### `QAN-BL-NAV-05` — «Go to this place» Does Nothing When a Knowledge Change Rebuilds the Map Under the Open PEEK (Freshness Race)
+
+- **Origin.** `LIVE-KNOWLEDGE-MOTION-01` HONOR proof (2026-12-03; [record](e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §7, finding 4). Admitted under BG-06 at
+  the Product Owner's disposition (Final Correction & Completion Authorization, §8, F1).
+- **Finding.** On the Personal map during a live call, the person opens a topic's PEEK and taps «اذهب إلى هذا
+  المكان» while a committed knowledge change arrives. The tap does nothing:
+  - motion build: 4 of 4 trials fail;
+  - no-motion build (the same source with the motion input removed): 3 of 4 conclusive trials fail;
+  - the control with no knowledge change: PASS.
+
+  So the failure is not caused by knowledge motion. The PEEK offers `go` only while its context is fresh
+  (`LivingAnalysisMap.tsx`), and the knowledge change rebuilds the scene under the open PEEK.
+- **Why deferred.** It is the map's navigation path, outside `LIVE-KNOWLEDGE-MOTION-01`, which must not redesign it.
+- **Owner.** `SEMANTIC-ZOOM-RICHNESS-01` (`RECOVERY-01` Task 5; direction only, not authorized).
+- **Severity.** `MEDIUM`. The control does nothing during a knowledge change. Nothing wrong is shown and nothing is
+  lost, and it works when nothing changes.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The race is corrected by its owner. On a physical device during a live call, «Go to this place»
+  succeeds while knowledge changes, with the motion and no-motion comparison repeated, and the no-change control still
+  passes.
+
+### `QAN-BL-VOICE-11` — Live Call Stalls After a Barge-In: the USER Half Is CLAIMED but Never PERMITted, and No Turn Commits Until a Server Restart — Production-Release Blocker
+
+- **Origin.** `LIVE-KNOWLEDGE-MOTION-01` HONOR proof, phase P6 (2026-12-03; [record](e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §7, finding 5). Admitted under
+  BG-06 at the Product Owner's disposition (Final Correction & Completion Authorization, §8, F2).
+- **Finding.** One exchange recorded a barge-in that never closed. Its USER half was CLAIMED but never PERMITted.
+  For about 4.5 minutes no turn committed, through a socket drop and a new call. Only a server restart cleared it.
+- **Not assumed:** that it shares the root cause of `QANDEEL-REAL-EXPERIENCE-01`'s call findings. The cause is not
+  established.
+- **Not done, by the Product Owner's order:** no timeout workaround, and no change to call behaviour in the motion task.
+- **Why deferred.** It is the live-call turn lifecycle, outside `LIVE-KNOWLEDGE-MOTION-01`.
+- **Owner.** `VOICE-RECOVERY` (`RECOVERY-01` step 8).
+- **Severity.** `HIGH`. **Production-release blocker: YES.**
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The cause is named and corrected in `VOICE-RECOVERY`, with no timeout workaround. A
+  barge-in during a live call on a physical device closes its turn and the next turn commits with no restart. That
+  tombstones this item.
+
+### `QAN-BL-VIS-05` — Late Live Delivery: After Some Commits the Map Issues No Projection Read for 5 – 17 s, With No HTTP Error
+
+- **Origin.** `LIVE-KNOWLEDGE-MOTION-01` HONOR proof (2026-12-03; [record](e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §7, finding 7). Admitted under BG-06 at the
+  Product Owner's disposition (Final Correction & Completion Authorization, §8, F3).
+- **Finding.** Later in a long proof session, after some commits, the phone issued no projection read for 5 – 17 s.
+  No HTTP error was returned, and both the motion and the no-motion builds were affected. So the map showed the
+  committed knowledge late. **The cause is unresolved.**
+- **Not done, by the Product Owner's order:** no polling.
+- **Why deferred.** It is the live delivery path of the map, outside `LIVE-KNOWLEDGE-MOTION-01`.
+- **Owner.** `SEMANTIC-ZOOM-RICHNESS-01` (`RECOVERY-01` Task 5; direction only, not authorized).
+- **Severity.** `MEDIUM`. Knowledge reaches the map late; nothing wrong is shown and nothing is lost.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The cause is named by its owner, and on a physical device each commit's projection read follows
+  it without the multi-second gap, with no polling. That tombstones this item.
+- **Additional evidence (Bounded Final Completion, 2026-12-03; [record](e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §11).** Two delivery delays seen in this
+  round are attached here, not to Motion:
+  - **A same-Live-Head semantic revision waits for the next Live Head.** The phone learns a revision only from the
+    disclosures it fetches, and `/temporal` answers `304` while the Live Head is unchanged. So an in-session
+    revision of a Reading at an already-reached position reached the phone only at the next Live Head: 91 s after its
+    commit in run `r26`. There, the server's establishment backlog also held the Live Head at `1207`.
+  - **Gaps of about 20 s** between a commit and its first projection read recur in the CURRENT and A03 runs.
+
+  Motion was not shown to cause either. Its observer acts only on what a read already delivered.
+
+  The same timing yields a Motion-side consequence, which is recorded in the amendment (K-1.4), not here. A relation
+  written while its revision was being read is learned silently and does not animate (performance run, arrival 4).
+
+Admitted by `LIVE-KNOWLEDGE-MOTION-01` (2026-12-03; effective from the merge of its pull request). Nothing here
+authorizes implementation (BG-07).
+
+### `QAN-BL-INTEL-09` — A Reading Changed Outside the Conversation (Session-less: «I see it differently», a Direct Transition, PG-02 Re-evaluation) Is Never Disclosed to the Live Session That Is Open
+
+- **Origin.** `LIVE-KNOWLEDGE-MOTION-01` HONOR proof (2026-12-03; [record](e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §11, A03 and the four cases).
+  Admitted under BG-06 at the Product Owner's Bounded Final Completion Directive (§2), which orders that the finding
+  be carried into `CROSS-TOPIC-KNOWLEDGE-LINKS-01`, with its presentation implications kept for
+  `SEMANTIC-ZOOM-RICHNESS-01`.
+- **Finding.** A change to an existing Reading made **outside a conversation turn** has no historical capture context
+  (`historical_capture_begin_for_execution_v1`, `0072`). So its event is written with `session_id` NULL and the
+  current `world_version`. Under the `0072` position law, an event is available in Session S at TC iff
+  `(session_id = S AND session_position <= TC) OR world_version <= baseline(S)`. Such an event, written after S's
+  baseline, is therefore **never available in S's projection**.
+
+  The writers affected (found by reading; only the first was exercised on the device):
+  1. `transition_hypothesis_v2` (`0036`), a status transition such as `ACTIVE → WEAK`;
+  2. the person's own «I see it differently»:
+     - the app calls `UnderstandingDiscussionStrip`;
+     - which calls `POST /understanding/items/:ref/disagreement`;
+     - which calls `record_understanding_disagreement_v1` (`0134`);
+     - which calls `transition_hypothesis_core_v1(…, 'MIXED', 'AUTHENTICATED_TRANSITION')`;
+  3. `reevaluate_withdrawn_hypothesis_evidence_core_v1` (`0151`, PG-02), a re-evaluation after a forget.
+
+  No in-turn path changes a Reading's **status**. The only in-turn change to an existing Reading is the association
+  batch (`execute_post_response_hypothesis_update_batch_v1`, `0072` → `apply_hypothesis_evidence_update_core_v1`,
+  `0150`), which advances its version only.
+- **Evidence.**
+  - Run `r25`: `ACTIVE → WEAK`, `v5`, on `df1272fe…` through `transition_hypothesis_v2`. The event was written
+    with `world_version 41` and `session_id` NULL. The open Session's map did not change and showed no motion; its
+    Readings stayed as they were.
+  - Run `r26`: the in-session association revision of `c42c4c11…` (`v4 → v5`, `in_session`, position `1207`)
+    was disclosed and animated.
+- **Effects.**
+  - **Live: not shown** during the open Session. Motion is correct to show nothing, since it presents only what the
+    authority discloses.
+  - **CURRENT («all my topics now»):** CURRENT is read from the current world, so it will hold the change the next
+    time it is read. Its refresh trigger is an open-head Session disclosure whose topics or relations differ, so this
+    change does not refresh it while it is open. **Not verified on the device.**
+  - **Replay:** by the same law, a Replay of S never shows the change, while later Sessions take it in their baseline.
+    **Derived from `0072`, not verified on the device.**
+- **Unresolved — a Product question, not decided here.** `0072`'s law is deliberate: history records what the
+  conversation knew, at its position. It is open whether a change the person makes themselves, or a PG-02
+  re-evaluation, should **also be disclosed live** to the Session that is open, and if so:
+  - at which position;
+  - with what Replay meaning;
+  - without rewriting the history of what the conversation knew.
+
+  This needs an authority decision, and probably a migration. Neither is made or authorized here.
+- **Not done.** Nothing in `LIVE-KNOWLEDGE-MOTION-01`, by the Product Owner's order. Motion does not redesign the
+  authority, and it does not fabricate a correction in the renderer.
+- **Anti-duplication.** A search of this register for "sessionless", "session_id", "disagreement", "transition",
+  "live disclosure" and `0072` finds:
+  - `QAN-BL-INTEL-01` (PG-02 re-evaluation, a tombstone, not reopened);
+  - `QAN-BL-PROD-06` (40001 retry);
+  - `QAN-BL-INTEL-04` (`0070` lifecycle).
+
+  None covers disclosure to the open Session.
+- **Owner.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (`RECOVERY-01` Task 6; direction only, not authorized). The
+  presentation is kept for `SEMANTIC-ZOOM-RICHNESS-01`: how a disclosed Reading change, a WEAK or MIXED status, is
+  drawn at each depth.
+- **Severity.** `MEDIUM`. Nothing is lost or falsified, but the person's own correction does not reach the map of
+  the conversation they are in.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** Either of these tombstones this item:
+  - the Product Owner decides that this is intentional history, and that decision is recorded; or
+  - the owner discloses such a change live, at a stated position and with a stated Replay meaning, and proves it on a
+    physical device.
+
+Admitted by `LIVE-KNOWLEDGE-MOTION-01` (2026-12-03; effective from the merge of its pull request). Nothing here
+authorizes implementation (BG-07).
+
 ## 6. Tombstones
 
 ### `QAN-BL-INTEL-01` — Personal Evidence Invalidation → Derived Understanding Re-evaluation (PG-02)
@@ -6167,19 +6320,28 @@ Tombstoned by `MAP-RECOVERY-01` under the Product Owner's Final Correction & Com
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 63 |
+| `DEFERRED — OWNED` | 67 |
 | `VALIDATION — OPEN` | 7 |
 | `OPEN — UNASSIGNED` | 19 |
 | `CLOSED — TOMBSTONE` | 40 |
-| **Total** | **129** |
+| **Total** | **133** |
 
 | Severity | Count |
 | --- | ---: |
-| `HIGH` | 72 |
-| `MEDIUM` | 52 |
+| `HIGH` | 73 |
+| `MEDIUM` | 55 |
 | `LOW` | 5 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`LIVE-KNOWLEDGE-MOTION-01`, the Product Owner's Bounded Final Completion Directive, 2026-12-03):* 133 items,
+with `QAN-BL-INTEL-09` (`DEFERRED — OWNED`, `MEDIUM`) added; counted mechanically: 67 / 7 / 19 / 40 by status,
+73 / 55 / 5 by severity.
+
+*Recount (`LIVE-KNOWLEDGE-MOTION-01`, the Product Owner's Final Correction & Completion round, 2026-12-03):* 132 items,
+with `QAN-BL-NAV-05` (`DEFERRED — OWNED`, `MEDIUM`), `QAN-BL-VOICE-11` (`DEFERRED — OWNED`, `HIGH`) and
+`QAN-BL-VIS-05` (`DEFERRED — OWNED`, `MEDIUM`) added; counted mechanically: 66 / 7 / 19 / 40 by status, 73 / 54 / 5
+by severity.
 
 *Recount (`MAP-RECOVERY-01`, the Product Owner's Final Correction round, 2026-12-02):* 129 items, with `QAN-BL-VIS-04`
 (`OPEN — UNASSIGNED`, `MEDIUM`) and `QAN-BL-MOT-05` (`DEFERRED — OWNED`, `HIGH`) added, and `QAN-BL-VIS-03` and
@@ -8250,6 +8412,41 @@ effective from the merge of its pull request).** Everything above stays as recor
   `QAN-BL-INTEL-05` / `-07` / `-08`, `QAN-BL-MOT-01` and every other release blocker.
 - **Index after this change: 129 items (adds `QAN-BL-VIS-04` and `QAN-BL-MOT-05`, removes none); 63 / 7 / 19 / 40 by
   status, 72 / 52 / 5 by severity.**
+
+**`LIVE-KNOWLEDGE-MOTION-01` — the Product Owner's Final Correction & Completion Authorization (2026-12-03; isolated
+branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of its own pull request, which follows
+#424).** Everything above stays as recorded.
+- **Admitted (BG-06), at the Product Owner's dispositions F1 – F3:**
+  - `QAN-BL-NAV-05` (`MEDIUM`, `DEFERRED — OWNED` by `SEMANTIC-ZOOM-RICHNESS-01`): «Go to this place» during a
+    knowledge change (motion 4/4 fail, no-motion 3/4 fail, control PASS).
+  - `QAN-BL-VOICE-11` (`HIGH`, `DEFERRED — OWNED` by `VOICE-RECOVERY`; a production-release blocker): the live
+    call stalled after a barge-in until a server restart. The root cause is not assumed to be QRE-01's.
+  - `QAN-BL-VIS-05` (`MEDIUM`, `DEFERRED — OWNED` by `SEMANTIC-ZOOM-RICHNESS-01`): 5 – 17 s without a projection
+    read after some commits; the cause is unresolved.
+  - Anti-duplication: no existing item holds any of the three (`QAN-BL-VIS-04` is the sheet's scroll reset;
+    `QAN-BL-INTEL-04`'s tombstone is an analysis stall, not a call-turn stall). The next free identifiers are used.
+- **F4 (the REVISE onset)** stays inside the current task and is not admitted ([record](e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md)).
+- **Kept as observations in the record, not admitted:**
+  - the CURRENT → Session camera framing behind the sheet;
+  - the subtle FAR relation revise;
+  - the first-read limitation;
+  - the independent-conversation recall obligation (QRE-02);
+  - `QAN-BL-VIS-04`, unchanged (D3 pending).
+- **Progress note, no field changed:** `QAN-BL-MOT-05`.
+- **Unchanged:** D1, D2 and D3 (pending); `QAN-BL-INTEL-07`, `QAN-BL-VOICE-10`, `QAN-BL-CI-07` and every other
+  release blocker; `QAN-BL-MOT-01` (the tombstone is not altered).
+- **Index after this change: 132 items (adds `QAN-BL-NAV-05`, `QAN-BL-VOICE-11` and `QAN-BL-VIS-05`, removes none);
+  66 / 7 / 19 / 40 by status, 73 / 54 / 5 by severity.**
+
+### `LIVE-KNOWLEDGE-MOTION-01` — Bounded Final Completion (2026-12-03)
+
+- **Admitted (BG-06):** `QAN-BL-INTEL-09` (a Session-less Reading change is never disclosed to the open Session;
+  `CROSS-TOPIC-KNOWLEDGE-LINKS-01`, `MEDIUM`), at the Product Owner's directive §2. It was reconciled first with
+  `QAN-BL-INTEL-01` (a tombstone, not reopened), `QAN-BL-INTEL-04` and `QAN-BL-PROD-06`.
+- **Evidence appended, no field changed:** `QAN-BL-VIS-05` (the same-Live-Head revision delivery and the ~20 s
+  gaps, directive §4).
+- **F4 (the REVISE onset)** is resolved inside the task ([record](e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §11) and is not admitted.
+- **Index after this change: 133 items; 67 / 7 / 19 / 40 by status, 73 / 55 / 5 by severity.**
 
 ## 8. What is deliberately not in this backlog
 
