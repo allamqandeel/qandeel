@@ -25,6 +25,14 @@
  * disclosed) is folded into every rung's scene as `attention`: a subject on one of the person's Threads names that body;
  * any other is an ember. The person's attention and QANDEEL's stay distinct subjects. No call, or an empty layer, leaves the
  * scenes exactly as before.
+ *
+ * LIVE-KNOWLEDGE-MOTION-01 (WP-1): while the canonical state follows the Live Head without a break, the owner compares
+ * each newly held open-head disclosure of that Live Head with what it last held (`./knowledge-motion`) and names the
+ * marks whose knowledge QANDEEL has just committed — a topic established, a Reading added or revised in a topic, a
+ * relation established, revised or withdrawn — as `motion` items on the snapshot, for the stage to resolve locally. A
+ * mount, a pin, another Session, the app leaving the foreground or a failed live delivery breaks the presence, and the
+ * next read is learned, never announced. The owner asks nothing more of the server, moves no camera and decides nothing
+ * about what is drawn: the stage draws the same final world with or without these items.
  */
 
 import { analysisCopy, type AnalysisLanguage } from '../../../analysis-language';
@@ -39,6 +47,8 @@ import { PERSONAL_DEPTHS, personalDrawList, personalScene } from '../../core/ada
 import type { NasijView } from '../../core/camera';
 import { lightReachOf, rungScale, type AttentionMark, type SceneInput, type Stage } from '../../core/stage';
 import type { ProvisionalAttentionLayer } from '../../../call/provisional-attention';
+import type { HistoricalDisclosure } from '../../../projection';
+import { KNOWLEDGE_MOTION_RETAINED, createKnowledgeObserver, knowledgeMotionOf, type KnowledgeMotionItem } from '../knowledge-motion';
 import {
   EMPTY_LIST, HOME, ORIGIN, aimFixedPoint, cosmosCameraOf, emitter, gestureFixedPoint, memo, nearestHit, pinchTarget, viewOf,
   type CosmosPoint, type CosmosRelation, type CosmosUnplaced, type CosmosWorldOwner, type CosmosWorldSnapshot,
@@ -107,6 +117,38 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
   const report = (outcome: MapActionOutcome): boolean => { onOutcome?.(outcome); return outcome.outcome === 'APPLIED'; };
 
   /**
+   * LIVE-KNOWLEDGE-MOTION-01 (WP-1): the knowledge QANDEEL has just committed, as marks for the stage to resolve. The
+   * disclosures compared are the ones the ONE cache holds for the Live Head the canonical state follows (every depth, the
+   * plain read, never an inspected one); nothing is fetched for this. The items are a bounded list, newest last.
+   */
+  const observer = createKnowledgeObserver();
+  let motion: readonly KnowledgeMotionItem[] = [];
+  let motionSeq = 0;
+  let watched: readonly HistoricalDisclosure[] = [];
+  const heldLive = (): HistoricalDisclosure[] | null => {
+    const state = store.getState();
+    if (state.temporal.kind !== 'FOLLOW_LIVE' || state.live.LH === null) return null;
+    const held: HistoricalDisclosure[] = [];
+    for (const depth of PERSONAL_DEPTHS) {
+      const entry = bundle.projection.lookup(state.session.id, state.live.LH, depth);
+      if (entry.status === 'FETCHED') held.push(entry.value);
+    }
+    return held;
+  };
+  const watch = () => {
+    const held = heldLive();
+    const delivery = runtime.liveDriver.getStatus();
+    // A break in the live presence: not following the Live Head, away from the foreground, or a live delivery that failed
+    // (its catch-up is being applied now). What is held now is never the baseline of what comes next.
+    if (held === null || delivery.foreground !== 'ACTIVE' || delivery.consecutiveFailures > 0) { observer.interrupt(held ?? []); watched = held ?? []; return; }
+    if (held.length === watched.length && held.every((d, i) => d === watched[i])) return;
+    watched = held;
+    const items = knowledgeMotionOf(observer.observe(store.getState().session.id, held));
+    if (items.length === 0) return;
+    motion = [...motion, ...items.map((item) => ({ ...item, seq: (motionSeq += 1) }))].slice(-KNOWLEDGE_MOTION_RETAINED);
+  };
+
+  /**
    * The OTHER four rungs of the viewpoint, asked of the ONE cache once per viewpoint (idempotent per key). The viewpoint's
    * own depth is the composition's read, never asked here (see the header).
    *
@@ -138,13 +180,17 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
       const camera = store.getState().camera;
       if (camera !== lastCameraIntent) { lastCameraIntent = camera; spatialCause?.(camera); }
       ensureOthers();
+      watch();
       invalidate();
     }),
     // M2: every hold is remembered as it lands (`contexts` records each held rung), before a later hold can drop it.
-    projection.subscribe(() => { contexts(); ensureOthers(); invalidate(); }),
+    projection.subscribe(() => { contexts(); ensureOthers(); watch(); invalidate(); }),
     call.subscribeAttention(invalidate),
+    // LIVE-KNOWLEDGE-MOTION-01: leaving the foreground breaks the live presence (its catch-up is never announced).
+    runtime.foreground.subscribe((state) => { if (state !== 'ACTIVE') { const held = heldLive() ?? []; observer.interrupt(held); watched = held; } }),
   ];
   ensureOthers();
+  watch();
 
   /**
    * MAP-RECOVERY-01 (M2, QRE-01 P13 C-4b / P14 (iii)): what each rung last drew, for this Session. While the rung's own read
@@ -180,13 +226,14 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
 
   const compiled = memo<readonly unknown[], { list: Stage; held: boolean[]; inputs: (SceneInput | null)[]; unplaced: CosmosUnplaced[] }>(() => {
     const { request, byRung } = contexts();
+    const track = motion.length === 0 ? undefined : new Set(motion.map((item) => item.id));
     const ref = decodeInspectionRef(store.getState().inspection);
     const inspected = ref === null ? null : `${ref.family}:${ref.id}${ref.appearance === null ? '' : `@${ref.appearance.bindingId}`}`;
     const attention = attentionMarksOf(call.getAttention());
     const inputs = byRung.map((context) => {
       if (context === null) return null;
       // MAP-RECOVERY-01 FIX-2 (0211): the topics' established relations, as the same read knew them at its position.
-      const scene = personalScene(context.scene, inspected, rtl, ORIGIN, threadNames(context), context.disclosure.world.relations);
+      const scene = personalScene(context.scene, inspected, rtl, ORIGIN, threadNames(context), context.disclosure.world.relations, track);
       return attention === undefined ? scene : { ...scene, attention };
     });
     const here = request === null ? null : byRung[PERSONAL_DEPTHS.indexOf(request.depth)];
@@ -196,7 +243,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
 
   const loading = (status: CosmosWorldSnapshot['status']): CosmosWorldSnapshot => ({
     world: 'PERSONAL', status, list: EMPTY_LIST('PERSONAL', PERSONAL_DEPTHS.length, rtl), held: PERSONAL_DEPTHS.map(() => false), rungs: PERSONAL_DEPTHS.length, rung: 0,
-    camera: HOME, focusId: null, inspectedId: null, shown: [], worldIndex: null, entityCount: 0, unplaced: [], relations: [],
+    camera: HOME, focusId: null, inspectedId: null, shown: [], worldIndex: null, entityCount: 0, unplaced: [], relations: [], motion,
   });
 
   const build = (): CosmosWorldSnapshot => {
@@ -205,7 +252,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     const decoded = currentCamera(store);
     if (request === null || !decoded.ok) return loading('LOADING');
     const entry = bundle.projection.lookup(request.sessionId, request.tc, request.depth);
-    const { list, held, inputs, unplaced } = compiled([projection.revision(), state.inspection, request.sessionId, request.tc, request.depth, call.getAttention().marks]);
+    const { list, held, inputs, unplaced } = compiled([projection.revision(), state.inspection, request.sessionId, request.tc, request.depth, call.getAttention().marks, motion]);
     const rung = PERSONAL_DEPTHS.indexOf(request.depth);
     // A read not held is LOADING to the stage, which says nothing for it either way: the production chrome (T-08) is
     // what tells a reader that a read failed, exactly as before. MAP-RECOVERY-01 (M2): a read on its way while the rung
@@ -223,6 +270,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
       entityCount: inputs[rung]?.entities.length ?? 0,
       unplaced: status === 'READY' ? unplaced : [],
       relations: status === 'READY' ? relationsOf(ref, inputs[rung] === null ? null : here(request)) : [],
+      motion,
     };
   };
   /** The viewpoint's own context (or the one its rung still draws, M2): what the snapshot names relations from. */

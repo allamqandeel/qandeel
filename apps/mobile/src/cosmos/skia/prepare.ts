@@ -12,16 +12,34 @@
 //
 // The browser gate whitens the hot centre of CORE and SPARK in its per-tint bake. The device has one white atlas, so a
 // second, smaller WHITE instance is laid over each CORE and SPARK instead (45 % of its size, alpha 0.9).
+//
+// LIVE-KNOWLEDGE-MOTION-01: a mark the stage tracked (`StageLayer.spans`) and the host names as a MOVER is prepared on
+// its own — its instances in an atlas of their own, its polylines in paths of their own — and left out of the rung's
+// shared ones, so the host can resolve it alone. Every light and line is still prepared exactly once: drawn together
+// at rest (additive blending), the rung looks exactly as it does without the split.
 
 import { FilterMode, MipmapMode, Skia, type SkColor, type SkPath, type SkPathBuilder, type SkRSXform, type SkRect } from '@shopify/react-native-skia';
 
 import { ATLAS_RECTS } from '../assets/atlas';
 import { TINTS } from '../core/atmosphere';
-import { SPRITE, SPRITE_STRIDE, TINT, rungScale, type Stage } from '../core/stage';
+import { SPRITE, SPRITE_STRIDE, TINT, rungScale, type Stage, type StageSpan } from '../core/stage';
 
 export interface PreparedAtlas { readonly sprites: SkRect[]; readonly transforms: SkRSXform[]; readonly colors: SkColor[] }
 export interface PreparedLines { readonly key: string; readonly path: SkPath; readonly color: string; readonly alpha: number; /** World units: points at the rung / 8^rung. */ readonly width: number }
 export interface PreparedHorizon { readonly ring: SkPath; readonly outer: SkPath; readonly ticks: SkPath }
+/** LIVE-KNOWLEDGE-MOTION-01: a mark to prepare on its own, newest first; `below` limits it to the rungs shallower than it. */
+export interface StageMover { readonly key: string; readonly id: string; readonly below?: number }
+/** One mover as one rung draws it: its own instances and polylines, its centre and (a Reading) its host's. */
+export interface PreparedMover {
+  readonly key: string;
+  readonly id: string;
+  /** Every instance the mark owns at this rung (FULL), and all but its nebula bodies (NO_BODIES). */
+  readonly full: PreparedAtlas;
+  readonly lights: PreparedAtlas;
+  readonly lines: readonly PreparedLines[];
+  readonly x: number; readonly y: number;
+  readonly host: StageSpan['host'];
+}
 export interface PreparedRung {
   readonly rung: number;
   /** Every instance of the rung: ONE atlas draw (the default, FULL). */
@@ -31,6 +49,8 @@ export interface PreparedRung {
   readonly lines: readonly PreparedLines[];
   /** Shared only: the membership horizon as this rung draws it (its tick lengths are points AT this rung). */
   readonly horizon: PreparedHorizon | null;
+  /** LIVE-KNOWLEDGE-MOTION-01: the marks prepared on their own at this rung (none unless the host names movers). */
+  readonly movers: readonly PreparedMover[];
 }
 export interface PreparedStage {
   readonly digest: string;
@@ -87,7 +107,11 @@ function horizonAt(horizon: NonNullable<Stage['horizon']>, rung: number): Prepar
   return { ring: circle(horizon.cx, horizon.cy, horizon.r), outer: circle(horizon.cx, horizon.cy, horizon.r + HORIZON.outer * k), ticks };
 }
 
-export function prepareStage(stage: Stage): PreparedStage {
+const joined = (bodies: PreparedAtlas, lights: PreparedAtlas): PreparedAtlas => ({
+  sprites: [...bodies.sprites, ...lights.sprites], transforms: [...bodies.transforms, ...lights.transforms], colors: [...bodies.colors, ...lights.colors],
+});
+
+export function prepareStage(stage: Stage, movers: readonly StageMover[] = []): PreparedStage {
   const owned: { dispose?: () => void }[] = [];
   const keep = <T extends { dispose?: () => void }>(made: T): T => { owned.push(made); return made; };
   // One source rect per sprite id, shared by every instance of it.
@@ -110,25 +134,52 @@ export function prepareStage(stage: Stage): PreparedStage {
       into.colors.push(color);
       instanceCount += 1;
     };
+
+    // LIVE-KNOWLEDGE-MOTION-01: the movers this rung draws on their own (newest first; one per mark; a host-only mover
+    // stops at its `below`), with the instances and polylines their spans own.
+    const spans = new Map((layer.spans ?? []).map((span) => [span.id, span] as const));
+    const chosen: { readonly mover: StageMover; readonly span: StageSpan; readonly bodies: PreparedAtlas; readonly lights: PreparedAtlas }[] = [];
+    for (const mover of movers) {
+      if (mover.below !== undefined && layer.rung >= mover.below) continue;
+      const span = spans.get(mover.id);
+      if (span === undefined || chosen.some((c) => c.mover.id === mover.id)) continue;
+      chosen.push({ mover, span, bodies: { sprites: [], transforms: [], colors: [] }, lights: { sprites: [], transforms: [], colors: [] } });
+    }
     const sp = layer.sprites;
+    const ownerOf = new Int32Array(Math.floor(sp.length / SPRITE_STRIDE)).fill(-1);
+    chosen.forEach((c, m) => { for (let i = c.span.sprites[0]; i < c.span.sprites[1]; i += 1) ownerOf[i] = m; });
+
     for (let i = 0; i + SPRITE_STRIDE <= sp.length; i += SPRITE_STRIDE) {
       const x = sp[i]; const y = sp[i + 1]; const d = sp[i + 2]; const sprite = sp[i + 3]; const tint = sp[i + 4]; const alpha = sp[i + 5]; const rotation = sp[i + 6];
       if (ATLAS_RECTS[sprite] === undefined || !(d > 0)) continue;
-      put(isBody(sprite) ? bodies : lights, sprite, x, y, d, rotation, colorOf(TINTS[tint] ?? TINTS[TINT.PALE], alpha));
-      if (sprite === SPRITE.CORE || sprite === SPRITE.SPARK) put(lights, sprite, x, y, d * WHITE_HOT.size, rotation, colorOf(null, alpha * WHITE_HOT.alpha));
+      const m = ownerOf[i / SPRITE_STRIDE];
+      const group = m >= 0 ? chosen[m] : { bodies, lights };
+      put(isBody(sprite) ? group.bodies : group.lights, sprite, x, y, d, rotation, colorOf(TINTS[tint] ?? TINTS[TINT.PALE], alpha));
+      if (sprite === SPRITE.CORE || sprite === SPRITE.SPARK) put(group.lights, sprite, x, y, d * WHITE_HOT.size, rotation, colorOf(null, alpha * WHITE_HOT.alpha));
     }
-    const lines = layer.lines.map((set, index): PreparedLines => {
-      const data = set.data;
-      const path = keep(pathOf((b) => {
-        for (let i = 0; i < data.length;) {
-          const n = data[i];
-          if (!(n >= 1)) break;
+
+    const polylines = (b: SkPathBuilder, data: readonly number[], from: number, to: number, skip: (at: number) => boolean) => {
+      for (let i = from; i < to;) {
+        const n = data[i];
+        if (!(n >= 1)) break;
+        if (!skip(i)) {
           b.moveTo(data[i + 1], data[i + 2]);
           for (let j = 1; j < n; j += 1) b.lineTo(data[i + 1 + j * 2], data[i + 2 + j * 2]);
-          i += 1 + n * 2;
         }
-      }));
-      return { key: `${layer.rung}:${index}:${set.tint}:${set.alpha}:${set.width}`, path, color: rgbOf(set.tint), alpha: set.alpha, width: set.width / rungScale(layer.rung) };
+        i += 1 + n * 2;
+      }
+    };
+    const moverLines: PreparedLines[][] = chosen.map(() => []);
+    const lines = layer.lines.map((set, index): PreparedLines => {
+      const data = set.data;
+      const width = set.width / rungScale(layer.rung);
+      const cuts = chosen.flatMap((c, m) => c.span.lines.filter((l) => l.tint === set.tint && l.alpha === set.alpha && l.width === set.width).map((l) => ({ m, from: l.from, to: l.to })));
+      for (const cut of cuts) {
+        const path = keep(pathOf((b) => polylines(b, data, cut.from, cut.to, () => false)));
+        moverLines[cut.m].push({ key: `${layer.rung}:${index}:m${cut.m}:${set.tint}:${set.alpha}:${set.width}`, path, color: rgbOf(set.tint), alpha: set.alpha, width });
+      }
+      const path = keep(pathOf((b) => polylines(b, data, 0, data.length, (at) => cuts.some((cut) => at >= cut.from && at < cut.to))));
+      return { key: `${layer.rung}:${index}:${set.tint}:${set.alpha}:${set.width}`, path, color: rgbOf(set.tint), alpha: set.alpha, width };
     });
     let horizon: PreparedHorizon | null = null;
     if (stage.horizon !== null) {
@@ -139,8 +190,9 @@ export function prepareStage(stage: Stage): PreparedStage {
       rung: layer.rung,
       // Bodies first, lights after: with an additive blend the order changes nothing, and the split costs no second
       // set of native objects (the arrays share the same rects and transforms).
-      full: { sprites: [...bodies.sprites, ...lights.sprites], transforms: [...bodies.transforms, ...lights.transforms], colors: [...bodies.colors, ...lights.colors] },
+      full: joined(bodies, lights),
       lights, lines, horizon,
+      movers: chosen.map((c, m) => ({ key: c.mover.key, id: c.mover.id, full: joined(c.bodies, c.lights), lights: c.lights, lines: moverLines[m], x: c.span.x, y: c.span.y, host: c.span.host })),
     };
   });
   return { digest: stage.digest, rungs, instanceCount, owned };

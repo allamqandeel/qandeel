@@ -23,6 +23,7 @@ import type { CanonicalWorldAddress, MapScale } from '../../map/world';
 import { FAR_UNITS_PER_POINT, toFarX, toFarY } from '../core/adapters';
 import { project, unproject, type NasijCamera, type NasijView } from '../core/camera';
 import { compileStage, rungScale, type Stage, type WorldKind } from '../core/stage';
+import type { KnowledgeMotionItem } from './knowledge-motion';
 
 /** The scene origin: every FAR-point coordinate is the exact-integer difference from the canonical origin. */
 export const ORIGIN = { x: 0n, y: 0n };
@@ -55,6 +56,11 @@ export interface CosmosWorldSnapshot {
   readonly unplaced: readonly CosmosUnplaced[];
   /** The focused entity's explicit relations as the authority serves them at NEAR (S5-03C); empty elsewhere and for the Personal world. */
   readonly relations: readonly CosmosRelation[];
+  /**
+   * LIVE-KNOWLEDGE-MOTION-01: the marks whose knowledge QANDEEL has just committed (Personal, live only), newest last; the
+   * stage resolves each one once, locally. Absent or empty: nothing moves. It never changes what is drawn at rest.
+   */
+  readonly motion?: readonly KnowledgeMotionItem[];
 }
 
 export type CosmosTapResult = 'FOCUS' | 'FIELD' | 'NONE';

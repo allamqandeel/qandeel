@@ -70,6 +70,7 @@ import {
   type BootstrapFailure,
   type CanonicalRuntimeBundle,
   type ForegroundLiveDriver,
+  type ForegroundSignal,
   type LoginIdAvailabilityClient,
   type MobileAuthAuthority,
   type MobileAuthState,
@@ -242,6 +243,11 @@ export interface IntegrationSessionRuntime {
   /** T-07's surface: the store and the preview it must cancel before any return act. */
   readonly returnSurface: ReturnSurface;
   readonly liveDriver: ForegroundLiveDriver;
+  /**
+   * LIVE-KNOWLEDGE-MOTION-01: the runtime entry's ONE foreground signal (the one the live driver follows), so the Personal
+   * map can tell an unbroken live presence from a return to the app. No second platform listener is installed.
+   */
+  readonly foreground: ForegroundSignal;
   /** T-13: where this Session came from, and the writer advancing its durable snapshot. */
   readonly recovery: { readonly origin: SessionOrigin; readonly writer: RecoveryWriter };
   /**
@@ -740,6 +746,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       presentation,
       returnSurface: { store: bundle.store, preview },
       liveDriver: entry.liveDriverFor(bundle),
+      foreground: entry.foreground,
       recovery: { origin: decision.kind === 'RESUME' ? 'RESUMED' : decision.kind === 'OPEN' ? 'OPENED' : decision.kind === 'NEW' ? 'NEW' : 'FRESH', writer },
       catalog,
       currentWorld,

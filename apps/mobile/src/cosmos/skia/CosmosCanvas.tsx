@@ -21,9 +21,18 @@
 // frame callback, both on the UI runtime's `performance.now()` clock. These are UI-THREAD FRAME-CALLBACK INTERVALS, not
 // display-presented frame times, and (b) is NOT touch-to-photon latency: both of those need external capture
 // (`experiments/cosmos-proof/measure-honor.sh`, a high-speed camera).
+//
+// LIVE-KNOWLEDGE-MOTION-01 (provisional). `motion` names the marks whose knowledge was just committed, each once, with
+// its own sequence number. Those marks are prepared on their own (`./prepare`) and resolve locally on the UI thread:
+// opacity, a scale about their own centre and, for a Reading, its way out along its tether, on a clock the existing
+// frame callback advances only while an item is playing. When the clock reaches the end of what was registered, the
+// marks are handed back to their rung's shared drawing (one more preparation): a hairline drawn in a path of its own
+// ADDS where it crosses a hairline of the same set, which one shared path unites, so a mark is split only while it
+// plays and the rung at rest is exactly the one drawn without motion. The camera's values are never read or written by
+// it; an item already present when the canvas mounts is drawn complete, so a return to the screen replays nothing.
 
 import { Canvas, Fill, Group, useImage, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, PixelRatio, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -33,10 +42,11 @@ import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import type { NasijCamera } from '../core/camera';
 import { rungScale, type Stage, type StageHit, type StageLabel, type WorldKind } from '../core/stage';
-import { Lens, PlateFill, RungDraws, VOID, type OverdrawMode } from './parts';
-import { disposePrepared, lightRgbOf, prepareStage, type PreparedRung, type PreparedStage } from './prepare';
+import { Lens, MoverDraws, PlateFill, RungDraws, VOID, type OverdrawMode } from './parts';
+import { disposePrepared, lightRgbOf, prepareStage, type PreparedMover, type PreparedRung, type PreparedStage, type StageMover } from './prepare';
 import {
-  SETTLE_BEZIER, SETTLE_MS, clampLs, depthOfLs, layerAlphaAt, percentileOf, plateMotions, plateOffsetOf, stepForLs, uiNow, unheldMaskOf, type PlateMotion,
+  KNOWLEDGE_SLOTS, SETTLE_BEZIER, SETTLE_MS, alongTether, clampLs, depthOfLs, knowledgeDurationMs, knowledgeLook, knowledgeProgressAt, layerAlphaAt, percentileOf,
+  plateMotions, plateOffsetOf, stepForLs, uiNow, unheldMaskOf, type PlateMotion,
 } from './worklets';
 
 export type { OverdrawMode } from './parts';
@@ -46,6 +56,11 @@ export const COSMOS_STEP_TEST_ID_SUFFIX = ':semantic-step';
 /** COSMOS-INT-01: one accessible mark (screen reader on): `${testID}${COSMOS_MARK_TEST_ID_INFIX}${entityId}`. */
 export const COSMOS_MARK_TEST_ID_INFIX = ':mark:';
 export type MotionKind = 'PAN' | 'ZOOM';
+/**
+ * LIVE-KNOWLEDGE-MOTION-01: one mark to resolve, once (the Personal owner's `KnowledgeMotionItem`). `below`: only on
+ * the rungs shallower than it (a host's cue for knowledge it holds deeper).
+ */
+export interface CanvasMotionItem { readonly seq: number; readonly id: string; readonly treatment: 'RESOLVE' | 'REVISE'; readonly below?: number }
 
 /** One gesture and its settle, as the UI thread saw it. See the header: these are frame-callback intervals. */
 export interface ProbeResult {
@@ -124,6 +139,8 @@ export interface CosmosCanvasProps {
   readonly testID?: string;
   /** COSMOS E-2 final corrections (PO, 2026-11-21, §6): the glass y of the host's bottom rail's top; no label reaches it. */
   readonly labelFloor?: number | null;
+  /** LIVE-KNOWLEDGE-MOTION-01: the marks whose committed knowledge resolves (Personal only; oldest first). */
+  readonly motion?: readonly CanvasMotionItem[];
 }
 
 const FRAME_RING = 600;
@@ -140,6 +157,8 @@ const LABEL_EDGE_SHIFT_MAX = 16;
 /** The shortest name an edge fit may draw (its own first characters and an ellipsis); shorter room leaves it out. */
 const LABEL_FIT_MIN_CHARS = 10;
 const MAX_ACCESSIBLE_MARKS = 60;
+const NO_MOTION: readonly CanvasMotionItem[] = [];
+const NO_ARRIVALS: ReadonlyMap<string, string> = new Map();
 const SHADOW = 'rgba(2, 3, 10, 0.95)';
 
 type Camera3 = { readonly cx: number; readonly cy: number; readonly scale: number };
@@ -178,16 +197,52 @@ function Plate({ image, motion, additive, alpha, wx, wy, sx, sy, ls, fy, vw, clo
   return <PlateFill image={image} transform={transform} additive={additive} alpha={alpha} />;
 }
 
+/** LIVE-KNOWLEDGE-MOTION-01: the playback state on the UI thread, and how each mover key is to be played. */
+interface MotionValues {
+  readonly clock: SharedValue<number>; readonly seqs: SharedValue<number[]>; readonly ats: SharedValue<number[]>;
+  readonly plan: ReadonlyMap<string, { readonly seq: number; readonly resolve: boolean }>;
+  readonly reduced: boolean;
+}
+
 /** One rung under one opacity derived on the UI thread. */
-const RungLayer = memo(function RungLayer({ layer, atlas, mode, ls, rungs, unheld }: {
-  readonly layer: PreparedRung; readonly atlas: SkImage | null; readonly mode: OverdrawMode;
+const RungLayer = memo(function RungLayer({ layer, atlas, mode, ls, rungs, unheld, motion }: {
+  readonly layer: PreparedRung; readonly atlas: SkImage | null; readonly mode: OverdrawMode; readonly motion: MotionValues;
 } & Pick<CameraValues, 'ls'> & RungValues) {
   const rung = layer.rung;
   const opacity = useDerivedValue(() => layerAlphaAt(depthOfLs(ls.get()), rungs.get(), unheld.get(), rung));
   // The horizon is a hairline at every depth: one point wide whatever the scale.
   const hair = useDerivedValue(() => 1 / Math.exp(ls.get()));
-  return <RungDraws layer={layer} atlas={atlas} mode={mode} opacity={opacity} hair={hair} />;
+  return (
+    <RungDraws layer={layer} atlas={atlas} mode={mode} opacity={opacity} hair={hair}>
+      {layer.movers.map((mover) => {
+        const play = motion.plan.get(mover.key);
+        return play === undefined ? null : (
+          <Mover key={mover.key} mover={mover} atlas={atlas} mode={mode} seq={play.seq} resolve={play.resolve}
+            reduced={motion.reduced} clock={motion.clock} seqs={motion.seqs} ats={motion.ats} />
+        );
+      })}
+    </RungDraws>
+  );
 });
+
+/** LIVE-KNOWLEDGE-MOTION-01: one mark resolving, its look derived on the UI thread from the motion clock alone. */
+function Mover({ mover, atlas, mode, seq, resolve, reduced, clock, seqs, ats }: {
+  readonly mover: PreparedMover; readonly atlas: SkImage | null; readonly mode: OverdrawMode;
+  readonly seq: number; readonly resolve: boolean; readonly reduced: boolean;
+  readonly clock: SharedValue<number>; readonly seqs: SharedValue<number[]>; readonly ats: SharedValue<number[]>;
+}) {
+  const ms = knowledgeDurationMs(resolve, reduced);
+  const { x, y, host } = mover;
+  const look = useDerivedValue(() => knowledgeLook(resolve, knowledgeProgressAt(clock.get(), seqs.get(), ats.get(), seq, ms), reduced));
+  const opacity = useDerivedValue(() => look.get().opacity);
+  const matrix = useDerivedValue(() => {
+    const { scale: k, along } = look.get();
+    let tx = 0; let ty = 0;
+    if (host !== null && along < 1) { const at = alongTether(host.x, host.y, x, y, host.bow, along); tx = at.x - x; ty = at.y - y; }
+    return [k, 0, tx + x * (1 - k), 0, k, ty + y * (1 - k), 0, 0, 1];
+  });
+  return <MoverDraws mover={mover} atlas={atlas} mode={mode} opacity={opacity} matrix={matrix} />;
+}
 
 // ── labels (React Native text, moved on the UI thread) ────────────────────────────────────────────────────────────
 
@@ -289,8 +344,21 @@ export function labelBodyAt(layout: LabelLayout, origin: Camera3, focusY: number
   return null;
 }
 
-const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, height, wx, wy, sx, sy, ls, rungs, unheld }: {
+/** LIVE-KNOWLEDGE-MOTION-01: the name of a forming topic arrives with its mark, in opacity only. */
+function ArrivingName({ seq, reduced, clock, seqs, ats, children }: {
+  readonly seq: number; readonly reduced: boolean; readonly children: ReactNode;
+  readonly clock: SharedValue<number>; readonly seqs: SharedValue<number[]>; readonly ats: SharedValue<number[]>;
+}) {
+  const ms = knowledgeDurationMs(true, reduced);
+  const style = useAnimatedStyle(() => ({ opacity: knowledgeLook(true, knowledgeProgressAt(clock.get(), seqs.get(), ats.get(), seq, ms), reduced).opacity }));
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
+
+const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, height, wx, wy, sx, sy, ls, rungs, unheld, motion, arriving }: {
   readonly layout: LabelLayout; readonly origin: Camera3; readonly focusY: number; readonly width: number; readonly height: number;
+  readonly motion: MotionValues;
+  /** The mover keys of the topics forming at this rung, by their mark's id. */
+  readonly arriving: ReadonlyMap<string, string>;
 } & CameraValues & RungValues) {
   const { rung, scale: laid } = layout;
   const ox = origin.cx; const oy = origin.cy;
@@ -308,8 +376,8 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
   });
   return (
     <Animated.View pointerEvents="none" style={[styles.labelLayer, { width, height }, style]}>
-      {layout.labels.map((label) => (
-        <View key={label.id} style={[styles.labelBox, { left: label.left, top: label.top }]}>
+      {layout.labels.map((label) => {
+        const text = (
           <Text
             allowFontScaling
             numberOfLines={1}
@@ -322,8 +390,17 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
           >
             {label.text}
           </Text>
-        </View>
-      ))}
+        );
+        const key = arriving.get(label.id);
+        const play = key === undefined ? undefined : motion.plan.get(key);
+        return (
+          <View key={label.id} style={[styles.labelBox, { left: label.left, top: label.top }]}>
+            {play === undefined ? text : (
+              <ArrivingName seq={play.seq} reduced={motion.reduced} clock={motion.clock} seqs={motion.seqs} ats={motion.ats}>{text}</ArrivingName>
+            )}
+          </View>
+        );
+      })}
     </Animated.View>
   );
 });
@@ -431,6 +508,13 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   const inputCount = useSharedValue(0);
   const pendingInput = useSharedValue(0);
   const firstArm = useSharedValue(0);
+  // LIVE-KNOWLEDGE-MOTION-01: the motion clock (ms), advanced only while an item plays, and the playback slots.
+  const motionClock = useSharedValue(0);
+  const motionUntil = useSharedValue(0);
+  /** The newest item registered: when the clock reaches `motionUntil`, every item up to it has finished. */
+  const motionLast = useSharedValue(0);
+  const motionSeqs = useSharedValue<number[]>(new Array<number>(KNOWLEDGE_SLOTS).fill(-1));
+  const motionAts = useSharedValue<number[]>(new Array<number>(KNOWLEDGE_SLOTS).fill(0));
   const camera: CameraValues = useMemo(() => ({ wx, wy, sx, sy, ls }), [wx, wy, sx, sy, ls]);
 
   useEffect(() => { rungs.set(stage.layers.length); unheld.set(unheldMaskOf(held)); }, [stage.layers.length, held, rungs, unheld]);
@@ -460,11 +544,18 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
 
   // ── the frame callback: the drift's clock and the probe. It never touches React. ────────────────────────────────
   const emitFirstFrame = useCallback(() => { if (host.claimFirstFrame()) host.props().onFirstStageFrame?.(); }, [host]);
+  /** LIVE-KNOWLEDGE-MOTION-01: every item up to `seq` has finished playing; its marks go back to their rung's drawing. */
+  const [handedBack, setHandedBack] = useState(0);
+  const emitMotionEnded = useCallback((seq: number) => setHandedBack((previous) => Math.max(previous, seq)), []);
   useFrameCallback((info) => {
     'worklet';
     const dt = info.timeSincePreviousFrame;
     if (dt === null || dt === undefined) return;
     if (driftOn.get() === 1) clock.set(clock.get() + Math.min(0.05, dt / 1000));
+    if (motionClock.get() < motionUntil.get()) {
+      motionClock.set(Math.min(motionUntil.get(), motionClock.get() + dt));
+      if (motionClock.get() >= motionUntil.get()) scheduleOnRN(emitMotionEnded, motionLast.get());
+    }
     if (pendingInput.get() > 0) {
       // Both stamps are `performance.now()` on this runtime: the gesture callback's, and now.
       const waited = uiNow() - pendingInput.get();
@@ -709,8 +800,52 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   // label texts) keeps its prepared Skia natives; a Public read that serves the same field again (a focus, a foreground
   // return) no longer rebuilds the atlas instances and re-commits the tree during its settle.
   // The memo is keyed on the digest on purpose: two stage objects with one digest draw the same instances.
+  // LIVE-KNOWLEDGE-MOTION-01: the marks still playing (newest first) are prepared on their own; an item already present
+  // at mount is complete, and an item whose playback ended is handed back to its rung (see the header).
+  const retained = world === 'PERSONAL' ? props.motion ?? NO_MOTION : NO_MOTION;
+  const [presentAtMount] = useState(() => new Set(retained.map((item) => item.seq)));
+  const retainedKey = retained.map((item) => item.seq).join(',');
+  // Only what has not yet finished is drawn on its own (see the header).
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const prepared: PreparedStage = useMemo(() => prepareStage(stage), [stage.digest, stage.layers.length]);
+  const items = useMemo(() => retained.filter((item) => !presentAtMount.has(item.seq) && item.seq > handedBack), [retainedKey, handedBack, presentAtMount]);
+  const motionKey = items.map((item) => item.seq).join(',');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const movers = useMemo((): StageMover[] => [...items].reverse().map((item) => ({ key: String(item.seq), id: item.id, ...(item.below === undefined ? {} : { below: item.below }) })), [motionKey]);
+  const motion = useMemo((): MotionValues => ({
+    clock: motionClock, seqs: motionSeqs, ats: motionAts, reduced: reduceMotion,
+    plan: new Map(movers.map((mover) => {
+      const item = items.find((i) => String(i.seq) === mover.key) as CanvasMotionItem;
+      return [mover.key, { seq: item.seq, resolve: item.treatment === 'RESOLVE' }] as const;
+    })),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [movers, reduceMotion, motionAts, motionClock, motionSeqs]);
+  /** Per rung: the forming topics whose names arrive with them (label id → mover key; the newest wins). */
+  const arriving = useMemo(() => stage.layers.map((layer) => new Map(
+    items.filter((item) => item.treatment === 'RESOLVE' && (item.below === undefined || layer.rung < item.below)).map((item) => [item.id, String(item.seq)] as const),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  )), [motionKey, stage.layers.length]);
+  const registered = useRef(new Set<number>());
+  useLayoutEffect(() => {
+    const playing = new Set(items.map((item) => item.seq));
+    registered.current = new Set([...registered.current].filter((seq) => playing.has(seq)));
+    const fresh = items.filter((item) => !registered.current.has(item.seq));
+    if (fresh.length === 0) return;
+    for (const item of fresh) registered.current.add(item.seq);
+    // All of one delivery begin together, on the frame they are committed: there is no stagger.
+    scheduleOnUI((seqs: number[], durations: number[]) => {
+      'worklet';
+      const now = motionClock.get();
+      let until = Math.max(now, motionUntil.get());
+      for (let j = 0; j < seqs.length; j += 1) until = Math.max(until, now + durations[j]);
+      motionSeqs.modify((values) => { 'worklet'; for (let j = 0; j < seqs.length; j += 1) values[seqs[j] % KNOWLEDGE_SLOTS] = seqs[j]; return values; });
+      motionAts.modify((values) => { 'worklet'; for (let j = 0; j < seqs.length; j += 1) values[seqs[j] % KNOWLEDGE_SLOTS] = now; return values; });
+      motionUntil.set(until);
+      for (let j = 0; j < seqs.length; j += 1) motionLast.set(Math.max(motionLast.get(), seqs[j]));
+    }, fresh.map((item) => item.seq), fresh.map((item) => knowledgeDurationMs(item.treatment === 'RESOLVE', reduceMotion)));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [motionKey]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const prepared: PreparedStage = useMemo(() => prepareStage(stage, movers), [stage.digest, stage.layers.length, movers]);
   useOwned(prepared, disposePrepared);
 
   // The first frame after a non-empty stage and its images reached the canvas (a proxy for "first drawn": the canvas
@@ -797,7 +932,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
             {mode === 'PLATES_ONLY' ? null : (
               <Group matrix={matrix}>
                 {prepared.rungs.map((layer) => (
-                  <RungLayer key={layer.rung} layer={layer} atlas={atlas} mode={mode} ls={ls} rungs={rungs} unheld={unheld} />
+                  <RungLayer key={layer.rung} layer={layer} atlas={atlas} mode={mode} ls={ls} rungs={rungs} unheld={unheld} motion={motion} />
                 ))}
               </Group>
             )}
@@ -808,7 +943,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
           </Canvas>
           {size === null ? null : labelLayouts.map((layout) => (
             <LabelLayer key={layout.rung} layout={layout} origin={settled.camera} focusY={settled.focusY} width={size.width} height={size.height}
-              {...camera} rungs={rungs} unheld={unheld} />
+              {...camera} rungs={rungs} unheld={unheld} motion={motion} arriving={arriving[layout.rung] ?? NO_ARRIVALS} />
           ))}
         </View>
       </GestureDetector>

@@ -18,6 +18,8 @@
 //  - Motes around a focused entity are counted from a served detail (sources, content items); absent until served.
 //  - AMENDED (INTEL-LIVE-01 CP2, D-5 = CP0 v1.1 §3.7): an attention mark is not an entity: it emits no body and no line, is
 //    drawn only in the warm role tint or as a glow of a real body, and vanishes when withdrawn, settled or at call end.
+//  - AMENDED (LIVE-KNOWLEDGE-MOTION-01): a stage asked to `track` marks records where each one's own drawing lands in its
+//    layer (`spans`), so a host can resolve that mark alone. It draws nothing more and nothing less, and moves nothing.
 
 export type WorldKind = 'PERSONAL' | 'SHARED' | 'PUBLIC';
 export type Dye = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -47,7 +49,30 @@ export interface SceneInput {
    * ATTENTION_MARKS_PER_RUNG are drawn per rung (the newest): a drawing bound, never a loss of what the call holds.
    */
   readonly attention?: readonly AttentionMark[];
+  /**
+   * LIVE-KNOWLEDGE-MOTION-01: the marks (entity ids, or `TIE:${a}|${b}` for a relation strand) whose own drawing a host
+   * must be able to move alone, recorded as `spans` on each layer. Undefined: no span is recorded and the stage is
+   * byte-identical to before. It changes nothing that is drawn.
+   */
+  readonly track?: ReadonlySet<string>;
 }
+
+/**
+ * LIVE-KNOWLEDGE-MOTION-01: where ONE tracked mark's own drawing sits in its layer. `sprites` is the instance range
+ * [from, to); `lines` the [from, to) offsets of its polylines inside each hairline set (by that set's tint, alpha and
+ * width). `x`, `y` is the mark's centre at this rung; a Reading also names its host's centre and the bow of its tether,
+ * the line it may resolve along. Presentation only: it carries no meaning.
+ */
+export interface StageSpan {
+  readonly id: string;
+  readonly sprites: readonly [number, number];
+  readonly lines: readonly { readonly tint: number; readonly alpha: number; readonly width: number; readonly from: number; readonly to: number }[];
+  readonly x: number; readonly y: number;
+  readonly host: { readonly x: number; readonly y: number; readonly bow: number } | null;
+}
+
+/** The id of a relation strand's span. */
+export const tieSpanId = (a: string, b: string): string => `TIE:${a}|${b}`;
 
 /**
  * A subject of the call's provisional attention. `entityId` names a real body (a Thread, or a Reading of it) when the
@@ -73,7 +98,11 @@ export interface Hairlines { readonly tint: number; readonly alpha: number; /** 
 /** `tint` -1 is the bright title colour; `major` is a hub's large title. */
 export interface StageLabel { readonly id: string; readonly text: string; readonly x: number; readonly y: number; readonly emphasis: boolean; readonly major: boolean; readonly tint: number }
 export interface StageHit { readonly id: string; readonly x: number; readonly y: number; readonly r: number }
-export interface StageLayer { readonly rung: number; readonly sprites: Sprites; readonly lines: readonly Hairlines[]; readonly labels: readonly StageLabel[]; readonly hits: readonly StageHit[] }
+export interface StageLayer {
+  readonly rung: number; readonly sprites: Sprites; readonly lines: readonly Hairlines[]; readonly labels: readonly StageLabel[]; readonly hits: readonly StageHit[];
+  /** LIVE-KNOWLEDGE-MOTION-01: the tracked marks' spans (`SceneInput.track`); absent when nothing is tracked. */
+  readonly spans?: readonly StageSpan[];
+}
 export interface Stage {
   readonly world: WorldKind; readonly layers: readonly StageLayer[];
   readonly bounds: { minX: number; minY: number; maxX: number; maxY: number } | null;
@@ -140,6 +169,17 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
     put(x, y, size * 0.55, SPRITE.PUFF, tint, alpha * 0.16);
   };
   const node = (x: number, y: number, size: number, tint: number) => { put(x, y, size * 3.6, SPRITE.HALO, tint, 0.7); put(x, y, size, SPRITE.CORE, tint, 1); };
+  // LIVE-KNOWLEDGE-MOTION-01: a tracked mark's drawing is recorded where it lands (its sprites, its polylines per set).
+  const spans: StageSpan[] = [];
+  const own = (id: string, x: number, y: number, host: StageSpan['host'], draw: () => void) => {
+    if (input.track === undefined || !input.track.has(id)) { draw(); return; }
+    const from = sprites.length / SPRITE_STRIDE;
+    const before = new Map([...lineSets].map(([key, set]) => [key, set.data.length] as const));
+    draw();
+    const lines: { tint: number; alpha: number; width: number; from: number; to: number }[] = [];
+    for (const [key, set] of lineSets) { const start = before.get(key) ?? 0; if (set.data.length > start) lines.push({ tint: set.tint, alpha: set.alpha, width: set.width, from: start, to: set.data.length }); }
+    spans.push({ id, sprites: [from, sprites.length / SPRITE_STRIDE], lines, x, y, host });
+  };
   const last = input.rungs - 1; const field = input.world !== 'PERSONAL';
   const byId = new Map(input.entities.map((e) => [e.id, e] as const));
   const focus = input.focusId === null ? null : byId.get(input.focusId) ?? null;
@@ -164,7 +204,12 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
   // An explicit, served relation of the focused Experience: the only strand a field world may draw.
   if (field && rung === last && input.ties && focus) for (const t of input.ties) { const a = byId.get(t.a); const c = byId.get(t.b); if (a && c) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); }
   // MAP-RECOVERY-01 FIX-2: a served, established relation of two of the person's topics, wherever both are drawn.
-  if (!field && input.ties) for (const t of input.ties) { const a = byId.get(t.a); const c = byId.get(t.b); if (a && c && a.fromRung <= rung && c.fromRung <= rung) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); }
+  if (!field && input.ties) {
+    for (const t of input.ties) {
+      const a = byId.get(t.a); const c = byId.get(t.b);
+      if (a && c && a.fromRung <= rung && c.fromRung <= rung) own(tieSpanId(t.a, t.b), (a.x + c.x) / 2, (a.y + c.y) / 2, null, () => strand(a.dye, a.x, a.y, c.x, c.y, 0.16));
+    }
+  }
 
   for (const e of input.entities) {
     if (e.fromRung > rung) continue;
@@ -173,22 +218,27 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
       const host = e.hostId === undefined ? undefined : byId.get(e.hostId);
       const o = orbitOf(e.ordinal ?? 0, turnOf(e.hostId ?? e.id));
       const x = e.x + Math.cos(o.angle) * o.radius * k; const y = e.y + Math.sin(o.angle) * o.radius * k;
-      // The one relation the Personal world may draw: this Thread hosts this Reading.
-      strand(e.dye, e.x, e.y, x, y, ((e.ordinal ?? 0) % 2 === 0 ? 0.2 : -0.2));
-      // Entity-type and state, by material alone: a current Reading is a lit body; one that is no longer current is an
-      // open ring. Both facts are on the wire; nothing here is a score.
-      if (e.solid === false) { put(x, y, 30, SPRITE.HALO, e.dye, 0.45); arc(line(e.dye, 1, 1.3), x, y, 5 * k, 0, TAU); }
-      else { put(x, y, READING_FIBRE, SPRITE.FIBRE_A + ((e.ordinal ?? 0) % 3), e.dye, 0.55, (e.ordinal ?? 0) * 1.9); node(x, y, 10.5, e.dye); }
-      if (selected) arc(line(TINT.GOLD, 0.9, 0.9), x, y, 12 * k, 0, TAU);
+      const bow = (e.ordinal ?? 0) % 2 === 0 ? 0.2 : -0.2;
+      own(e.id, x, y, { x: e.x, y: e.y, bow }, () => {
+        // The one relation the Personal world may draw: this Thread hosts this Reading.
+        strand(e.dye, e.x, e.y, x, y, bow);
+        // Entity-type and state, by material alone: a current Reading is a lit body; one that is no longer current is an
+        // open ring. Both facts are on the wire; nothing here is a score.
+        if (e.solid === false) { put(x, y, 30, SPRITE.HALO, e.dye, 0.45); arc(line(e.dye, 1, 1.3), x, y, 5 * k, 0, TAU); }
+        else { put(x, y, READING_FIBRE, SPRITE.FIBRE_A + ((e.ordinal ?? 0) % 3), e.dye, 0.55, (e.ordinal ?? 0) * 1.9); node(x, y, 10.5, e.dye); }
+        if (selected) arc(line(TINT.GOLD, 0.9, 0.9), x, y, 12 * k, 0, TAU);
+      });
       hits.push({ id: e.id, x, y, r: 22 });
       if (e.label !== null) labels.push({ id: e.id, text: e.label, x: x + Math.cos(o.angle) * 10 * k, y: y + (Math.sin(o.angle) > 0 ? 9 : -24) * k, emphasis: selected, major: false, tint: e.dye });
       void host;
       continue;
     }
     if (e.kind === 'THREAD') {
-      nebula(e.id, e.x, e.y, threadNebula(rung), e.dye, rung === 0 ? 0.95 : 0.85);
-      node(e.x, e.y, rung === 0 ? 13 : 15, e.dye);
-      if (selected) instrument(e.x, e.y, 24, undefined);
+      own(e.id, e.x, e.y, null, () => {
+        nebula(e.id, e.x, e.y, threadNebula(rung), e.dye, rung === 0 ? 0.95 : 0.85);
+        node(e.x, e.y, rung === 0 ? 13 : 15, e.dye);
+        if (selected) instrument(e.x, e.y, 24, undefined);
+      });
       hits.push({ id: e.id, x: e.x, y: e.y, r: 26 });
       // AMENDED (PO directive 'COSMOS E-2 Final Corrections', 2026-11-21, §2): a topic's name speaks Public's label language —
       // an ordinary label in its own body's hue, and the selected subject's bright title — instead of a hub title for every
@@ -229,7 +279,8 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
     if (e.label !== null) labels.push({ id: e.id, text: e.label, x: e.x, y: e.y + 16 * k, emphasis: false, major: false, tint: e.dye });
   }
   if (input.attention !== undefined && input.attention.length > 0) attend(input, rung, k, put, labels);
-  return { rung, sprites, lines: [...lineSets.values()].filter((l) => l.data.length > 0), labels, hits };
+  const layer: StageLayer = { rung, sprites, lines: [...lineSets.values()].filter((l) => l.data.length > 0), labels, hits };
+  return input.track === undefined ? layer : { ...layer, spans };
 }
 
 /** Where a body's light is drawn at a rung, and its halo's size (the glow is 1.6× it); null when the rung does not draw it. */

@@ -286,6 +286,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
         onActivate={activate}
         accessibleMarks={accessibleMarks}
         labelFloor={rail === null ? null : labelFloor}
+        motion={snapshot.motion}
         testID={testID}
       />
       {children}

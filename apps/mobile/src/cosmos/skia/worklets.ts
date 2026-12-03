@@ -123,3 +123,69 @@ export function uiNow(): number {
   'worklet';
   return performance.now();
 }
+
+// ── LIVE-KNOWLEDGE-MOTION-01: the local resolve of committed knowledge ────────────────────────────────────────────────
+// One treatment per kind of change, in the settle's own language (its curve, at most its length for a resolve). A mark
+// that FORMS resolves in place from 0.92 of its size (a Reading travels out from its host along its own tether); a mark
+// whose statement was REVISED passes once through a softer light and back. Nothing repeats, nothing overshoots, and the
+// camera is never read or written. Reduced Motion keeps the opacity and drops every change of size or place.
+
+/** A forming mark's resolve: one settle long. */
+export const KNOWLEDGE_RESOLVE_MS = SETTLE_MS;
+/** A revised mark's single pass. */
+export const KNOWLEDGE_REVISE_MS = 420;
+/** Reduced Motion: T-10 Q5's opacity resolve, and a revision's opacity alone. */
+export const KNOWLEDGE_RESOLVE_REDUCED_MS = 140;
+export const KNOWLEDGE_REVISE_REDUCED_MS = 280;
+/** The size a forming mark resolves from (T-10 §6: never from zero). */
+export const KNOWLEDGE_ENTRY_SCALE = 0.92;
+/** How far a revision softens a mark's light, and its size, at the middle of its pass. */
+export const KNOWLEDGE_REVISE_LIGHT = 0.55;
+export const KNOWLEDGE_REVISE_SIZE = 0.05;
+
+/** The settle's ease-out cubic (`SETTLE_BEZIER` is its standard control points), as a function of progress. */
+export function easeOutCubic(p: number): number {
+  'worklet';
+  const u = 1 - Math.min(1, Math.max(0, p));
+  return 1 - u * u * u;
+}
+
+/** A mark's look at progress `p` (0 → 1): its opacity, its scale about its own centre, and how far along its tether it is. */
+export function knowledgeLook(resolve: boolean, p: number, reduced: boolean): { opacity: number; scale: number; along: number } {
+  'worklet';
+  if (resolve) {
+    const e = easeOutCubic(p);
+    return { opacity: e, scale: reduced ? 1 : KNOWLEDGE_ENTRY_SCALE + (1 - KNOWLEDGE_ENTRY_SCALE) * e, along: reduced ? 1 : e };
+  }
+  const pass = Math.sin(Math.PI * Math.min(1, Math.max(0, p)));
+  return { opacity: 1 - KNOWLEDGE_REVISE_LIGHT * pass, scale: reduced ? 1 : 1 - KNOWLEDGE_REVISE_SIZE * pass, along: 1 };
+}
+
+/** The point at `t` of the tether the stage draws from a host (hx, hy) to its Reading (x, y): the same bowed quadratic. */
+export function alongTether(hx: number, hy: number, x: number, y: number, bow: number, t: number): { x: number; y: number } {
+  'worklet';
+  const mx = (hx + x) / 2 - (y - hy) * bow;
+  const my = (hy + y) / 2 + (x - hx) * bow;
+  const u = 1 - t;
+  return { x: u * u * hx + 2 * u * t * mx + t * t * x, y: u * u * hy + 2 * u * t * my + t * t * y };
+}
+
+/** How long one item lasts. */
+export function knowledgeDurationMs(resolve: boolean, reduced: boolean): number {
+  return resolve ? (reduced ? KNOWLEDGE_RESOLVE_REDUCED_MS : KNOWLEDGE_RESOLVE_MS) : (reduced ? KNOWLEDGE_REVISE_REDUCED_MS : KNOWLEDGE_REVISE_MS);
+}
+
+/** The playback slots on the UI thread: more than the owner ever retains, so a retained item's slot is its own. */
+export const KNOWLEDGE_SLOTS = 32;
+
+/**
+ * An item's progress on the motion clock (ms). Until its own registration reaches the slot it is 0 (it has not begun),
+ * and once a newer item has taken the slot it is 1 (it ended long ago).
+ */
+export function knowledgeProgressAt(clock: number, seqs: readonly number[], ats: readonly number[], seq: number, ms: number): number {
+  'worklet';
+  const slot = seq % KNOWLEDGE_SLOTS;
+  const at = seqs[slot];
+  if (at !== seq) return at > seq ? 1 : 0;
+  return ms <= 0 ? 1 : Math.min(1, Math.max(0, (clock - ats[slot]) / ms));
+}

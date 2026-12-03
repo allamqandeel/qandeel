@@ -5113,6 +5113,15 @@ implementation (BG-07).
 Admitted at the Product Owner's designation by `MAP-RECOVERY-01` (2026-12-02; effective from the merge of its pull
 request). Documentation only; nothing here authorizes implementation (BG-07).
 
+- **Provisional implementation note (2026-12-03; written on the isolated branch `map/live-knowledge-motion-01`, not
+  merged).** `LIVE-KNOWLEDGE-MOTION-01` is **implemented locally** under the Product Owner's Execution Contract v1.0,
+  with its candidate controlled amendment and record
+  ([record](e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md)). Dependency integration is pending: MAP-RECOVERY-01
+  (PR #424) is not merged. **Status, owner, severity and blocker flag are unchanged:** `DEFERRED — OWNED` by
+  `LIVE-KNOWLEDGE-MOTION-01`, `HIGH`, a production-release blocker. The exit criterion is not met: nothing is
+  merged, and nothing has been shown on a physical device during a live call or accepted in
+  `QANDEEL-REAL-EXPERIENCE-02`.
+
 ## 6. Tombstones
 
 ### `QAN-BL-INTEL-01` — Personal Evidence Invalidation → Derived Understanding Re-evaluation (PG-02)
