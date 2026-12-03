@@ -1,5 +1,7 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-03, `RECOVERY-01` — Task 6 CP-1 (status only; provisional, written on the isolated branch `intel/cross-topic-knowledge-links-01`; authorizes nothing):** 5. `SEMANTIC-ZOOM-RICHNESS-01` runs in parallel (its own worktree; not touched). 6. **`CROSS-TOPIC-KNOWLEDGE-LINKS-01`: CP-1 (server, intelligence and knowledge authority) implemented locally** under the Product Owner's Final PO Decisions, Controlled Contract Amendment & Parallel Execution Authorization (2026-12-03): migration `0213` (provisional position), the API, the controlled amendment, the re-anchored proofs ([record](docs/e2e/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md)). CP-2 (mobile delivery, HONOR proof) follows Task 5's merge and this task's rebase; one Draft PR after CP-2; **merge only on the Product Owner's explicit authorization**. Admitted `QAN-BL-INTEL-10`. Tasks 7 – 10 are not started.
+
 > **2026-12-03, `RECOVERY-01` — the sequence after #424 (status only; authorizes nothing beyond the task the Product Owner named):**
 > 1. REPLAY — `REPLAY-RECOVERY-01`: **merged** (PR #422).
 > 2. INTEL — `INTEL-RECOVERY-01`: **merged** (PR #423).

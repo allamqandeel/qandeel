@@ -28,7 +28,7 @@ describe('ConversationService', () => {
     repository = {
       createSession: jest.fn(), findSession: jest.fn(), createTurn: jest.fn(),
       createSessionForRequest: jest.fn(), listSessions: jest.fn(), setSessionTitle: jest.fn(),
-      setThreadAlias: jest.fn(),
+      setThreadAlias: jest.fn(), readThreadKnowledge: jest.fn(),
       findTurnByIdempotencyKey: jest.fn(), cancelTurn: jest.fn(),
       // T-03A2 / T-03D: present so a post-finalization semantic failure can be
       // PROVEN never to reach the generation-failure lifecycle command.
@@ -59,6 +59,34 @@ describe('ConversationService', () => {
   it('binds the repository-returned canonical session ID to the active request scope',async()=>{
     const correlation=new CorrelationService();service=new ConversationService(repository,orchestrator,correlation,semantic,turnWork);repository.createSession.mockResolvedValue(session);
     await correlation.runRequest(async()=>{await service.createSession('user-a','token-a');expect(correlation.current()?.session_id).toBe(session.id);});
+  });
+
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 E-C (D-CTKL-03, migration 0213): the topic knowledge read is one database read, paged by
+  // the caller within the database's bound; the database's refusals become not-found (ownership) or a request error (page).
+  describe('Personal topic knowledge (CTKL-01 E-C, migration 0213)', () => {
+    const thread = '3e7a2b1c-5d4e-4f6a-9b8c-1d2e3f4a5b6c';
+    const knowledge = { as_of: 'now', thread: { id: thread, name: { text: 'الشغل', source: 'DISPLAY' }, origin: { sessionId: 's', sp: 1 } }, sessions: [], relations: [], reading_count: 0, readings: [] };
+    it('answers the database row as it is, with the default page, and passes an explicit page through', async () => {
+      repository.readThreadKnowledge.mockResolvedValue([knowledge as never]);
+      await expect(service.topicKnowledge('user-a', 'token-a', thread, {})).resolves.toBe(knowledge);
+      expect(repository.readThreadKnowledge).toHaveBeenCalledWith('token-a', thread, 32, 0);
+      await service.topicKnowledge('user-a', 'token-a', thread, { limit: '64', offset: '32' });
+      expect(repository.readThreadKnowledge).toHaveBeenLastCalledWith('token-a', thread, 64, 32);
+    });
+    it('is not found for a topic the caller may not read, a malformed id, or an empty answer; a bad page is the caller\'s error', async () => {
+      repository.readThreadKnowledge.mockRejectedValueOnce(new DataApiError(403));
+      await expect(service.topicKnowledge('user-a', 'token-a', thread, {})).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.topicKnowledge('user-a', 'token-a', 'not-a-uuid', {})).rejects.toBeInstanceOf(NotFoundException);
+      repository.readThreadKnowledge.mockResolvedValueOnce([]);
+      await expect(service.topicKnowledge('user-a', 'token-a', thread, {})).rejects.toBeInstanceOf(NotFoundException);
+      for (const query of [{ limit: '0' }, { limit: '65' }, { limit: 'all' }, { offset: '-1' }, { offset: '1.5' }]) {
+        await expect(service.topicKnowledge('user-a', 'token-a', thread, query)).rejects.toBeInstanceOf(BadRequestException);
+      }
+      repository.readThreadKnowledge.mockRejectedValueOnce(new DataApiError(400));
+      await expect(service.topicKnowledge('user-a', 'token-a', thread, {})).rejects.toBeInstanceOf(BadRequestException);
+      repository.readThreadKnowledge.mockRejectedValueOnce(new DataApiError(503));
+      await expect(service.topicKnowledge('user-a', 'token-a', thread, {})).rejects.toBeInstanceOf(DataApiError);
+    });
   });
 
   // COSMOS E-2 corrections, Slice B (the Product Owner's D-2, 2026-11-20): the conversation catalog.

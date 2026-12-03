@@ -18,6 +18,13 @@ with the availability law every family obeys:
 known(e, Session S, TC) := (e anchored in S at SP <= TC)  OR  (world_version(e) <= baseline(S))
 ```
 
+> **Wording amended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (migration `0213`, D-CTKL-02; binds only when its pull request merges;
+> [amendment](canonical-authority/connected-worlds-v2/architecture/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_CONTROLLED_AMENDMENT_v1.0.md) §3).** A World Semantic Clock version may carry no event row: a topic name, a person's alias
+> or a topic relation advances the clock by one in its own transaction (every actual semantic mutation has its own
+> commit-ordered revision), and membership is by event version `<= baseline(S)`, so such a version is harmless. The relation
+> ledger's anchored records (`anchor_session_id`, `anchor_session_position`, `anchor_same_sp_event_sequence`,
+> `anchor_world_version`) are a family under this law; a legacy relation record (no anchor) keeps `0210`'s commit-instant law.
+
 ## 1. The historical constitution (frozen Stage 6.5 v3 / 6.6 v3, REV66-06 .. REV66-08, R-C1 .. R-C5)
 
 | Rule | Meaning |

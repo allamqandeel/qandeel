@@ -1520,6 +1520,12 @@ jobs:
       # and the owner's conversations of one topic, keyset-paged by 50 with no cap (E-B).
       - name: Verify SEMANTIC-ZOOM-RICHNESS-01 historical reliance and topic conversations (0212) against real PostgreSQL
         run: npm run verify:semantic-zoom-richness-01:integration
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Product Owner's Final Decisions, 2026-12-03): migration 0213 - a Reading is
+      # anchored where it was formed and where it appears (INTEL-09, D-CTKL-01), a topic relation is anchored like every other
+      # historical fact (D-CTKL-02), the Readings in a Session's context grow in that Session (cross-session evolution), the
+      # grounded reading context of a turn (D-CTKL-04) and one owned topic's knowledge (E-C) are Personal reads.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 knowledge links (0213) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:integration
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

@@ -162,6 +162,11 @@ is evaluated less often, and no throttle, daily limit, fixed evaluation count or
 4. No hindsight: a relation is recorded after the canonical commit, never earlier than its unit's position, never
    before both topics exist. The historical view (`server_read_thread_relations_v1` with a position) answers what was
    understood AT that position; the current view answers what is understood now. Projections of names are unchanged.
+   *Wording amended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (D-CTKL-02, S2; migration `0213`; binds only when its pull request
+   merges; [amendment](QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_CONTROLLED_AMENDMENT_v1.0.md) C-2 and §3): the historical view
+   answers what QANDEEL HELD at that position - a record understood at `understood_sp` is known in Session S from its
+   disclosure anchor onward, `(anchor_session_id = S AND anchor_session_position <= TC) OR anchor_world_version <= baseline(S)`;
+   a legacy record keeps the commit-instant law. "Never earlier than its unit's position" stands.*
 5. Only identity and vocabulary are mechanical (two different supplied focus candidates, the four values); anything else
    is dropped with a content-free code (`TOPIC_RELATION_DROPPED`, `TOPIC_RELATION_UNBOUND`, `TOPIC_RELATIONS_NOT_READ`).
 

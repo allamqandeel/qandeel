@@ -65,6 +65,13 @@ describe('BoundedForegroundIntelligenceGathererService (QIR-003)', () => {
   });
 
   describe('concurrent launch (no serial Memory -> Hypothesis stage)', () => {
+    // CTKL-01 (D-CTKL-04): a caller that names its conversation grounds the Hypothesis read in this turn; one read still.
+    it('grounds the one Hypothesis read in the turn when the conversation is named', async () => {
+      await gatherer.gather({ userId: 'user', accessToken: 'token', content: 'hello', path: 'FAST', sessionId: 'session-1' });
+      expect(hypothesisContext.build).toHaveBeenCalledTimes(1);
+      expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token', { sessionId: 'session-1', content: 'hello' });
+    });
+
     it('launches BOTH source reads synchronously before either settles, and never re-issues either read', async () => {
       const memory = deferred<never[]>();
       const hypothesis = deferred<HypothesisReasoningContextResult>();
@@ -77,7 +84,7 @@ describe('BoundedForegroundIntelligenceGathererService (QIR-003)', () => {
       expect(memoryRetriever.retrieve).toHaveBeenCalledTimes(1);
       expect(memoryRetriever.retrieve).toHaveBeenCalledWith('user', 'token', 'hello');
       expect(hypothesisContext.build).toHaveBeenCalledTimes(1);
-      expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token');
+      expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token', undefined);
       hypothesis.resolve(emptyHypothesis);
       memory.resolve([]);
       await expect(pending).resolves.toEqual({ memory: { state: 'LEGITIMATE_EMPTY' }, hypothesis: { state: 'LEGITIMATE_EMPTY', value: emptyHypothesis } });

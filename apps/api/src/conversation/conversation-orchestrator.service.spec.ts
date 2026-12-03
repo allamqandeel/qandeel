@@ -1742,7 +1742,8 @@ describe('ConversationOrchestratorService', () => {
     hypothesisContext.build.mockResolvedValue({ coverageState: 'AVAILABLE', context });
     repository.claimTurn.mockResolvedValue(claimed); repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant });
     await orchestrator.orchestrate('token', 'user', userTurn);
-    expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token'); expect(router.generate).toHaveBeenCalledTimes(1);
+    // CTKL-01 (D-CTKL-04): the read is grounded in this turn of this conversation.
+    expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token', { sessionId: 'session', content: 'hello' }); expect(router.generate).toHaveBeenCalledTimes(1);
     expect(router.generate).toHaveBeenCalledWith(expect.objectContaining({ hypothesisContext: context }));
     expect(router.generate.mock.calls[0][0]).not.toHaveProperty('memoryContext');
     expect(router.generate.mock.calls[0][0].context).toEqual([{ role: 'USER', content: 'hello' }]);

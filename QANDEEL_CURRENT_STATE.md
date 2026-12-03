@@ -1,5 +1,22 @@
 # QANDEEL — Current State
 
+> **`CROSS-TOPIC-KNOWLEDGE-LINKS-01` — KNOWLEDGE ACROSS CONVERSATIONS, TOPICS AND TIME — CP-1 (SERVER, INTELLIGENCE AND KNOWLEDGE AUTHORITY) IMPLEMENTED LOCALLY — CP-2 (MOBILE DELIVERY AND DEVICE PROOF) PENDING `SEMANTIC-ZOOM-RICHNESS-01`'S MERGE — NOT PUSHED, NO PULL REQUEST, NOT MERGED, NOT CLOSED — 2026-12-03, latest (status only; a dated addendum; the entries below are kept as written):** `RECOVERY-01` Task 6, under the Product Owner's Final PO Decisions, Controlled Contract Amendment & Parallel Execution Authorization (2026-12-03), in its own worktree on `main` `7b1b5fcb`, in parallel with Task 5 (whose worktree, database and files were not touched).
+>
+> **Decisions implemented (CP-1):**
+> - D-CTKL-01 option B: a correction from inside an open Session is that Session's event at its Live Head (`record_understanding_disagreement_v2`, PG-02 v2 inside the Session's execution); world-only otherwise; never every open Session.
+> - D-CTKL-02 option S2 (`CTKL-01/SRS`): relations carry a disclosure anchor and follow the `0072` law; names, aliases and relations advance the World Semantic Clock; temporal snapshot v2 carries `worldVersion`; legacy records explicit, no backfill.
+> - D-CTKL-03: `GET /conversation/threads/:threadId/knowledge` (E-C), one bounded read of a topic's accumulated knowledge.
+> - D-CTKL-04 expanded: the reply context is grounded (today, formed / last revised, topic, conversation day, why selected) and selected by topic continuity and the `0171` index beside recency, under the unchanged bound of 8.
+> - The mandatory cross-session Reading evolution: a Reading bound to a topic of this Session grows here and appears here; the earlier conversation's history never gains it.
+>
+> **Migration `0213`** at its provisional position (`0212` is Task 5's). **Controlled amendment** (CANDIDATE; binds on merge): [QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_CONTROLLED_AMENDMENT_v1.0.md](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_CONTROLLED_AMENDMENT_v1.0.md); it re-words INTEL-RECOVERY R-12.4, the `0211` relation law, the `0072` wording and Motion K-1.4. **Record:** [QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md](docs/e2e/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md).
+>
+> **Evidence (fresh PostgreSQL, synthetic fixtures):** `verify-migration-0213.mjs` 13/13; 0210 19/19, 0211 5/5, 0150 28/28, 0208 29/29, 0134 re-anchored with negative controls; the API specs and the repository contracts green under declared re-anchors (nine contracts, each naming 0213 exactly). Performance evidence in the verifier's `0213 EVIDENCE` line.
+>
+> **For the Product Owner (record §7):** the person's time zone is unknown server-side (UTC is stated, never guessed); deep Reading relationships exist only as competing ids (a focused decision before any new semantic authority); an already-open Session does not learn another Session's later relation by commit instant (the `0072` rule, now applied to relations); `transition_hypothesis` has no API route and is not changed. **Admitted:** `QAN-BL-INTEL-10`. **Backlog: 134 items (68 / 7 / 19 / 40 by status; 73 / 56 / 5 by severity).**
+>
+> **Status:** no paid provider call was made; the real-provider acceptance plan is written, not executed. One Draft PR follows CP-2; **no merge without the Product Owner's explicit authorization.**
+
 > **`SEMANTIC-ZOOM-RICHNESS-01` — CP-1 + CP-2 IMPLEMENTED + FINAL CORRECTION ROUND + CONTINUATION ROUND AND KNOWLEDGE BLOOM CLARIFICATION (2026-12-04) — ONE DRAFT PULL REQUEST FOR REVIEW AND CI — DEVICE SESSIONS RUN — NOT MERGED, NOT CLOSED, NOT ACCEPTED — 2026-12-04, latest (status only; a dated addendum; the entries below are kept as written):**
 > `RECOVERY-01` Task 5, under the Product Owner's Final PO Visual Approval, Controlled Contract Correction & CP-1 / CP-2
 > Execution Authorization (the R1 visual direction approved; no merge authorized). See the [record](docs/e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) and the

@@ -4,7 +4,7 @@ import { CONFIDENCE_POLICY_VERSION, type ConfidenceEvaluationRecord } from './co
 import { HypothesisReasoningContextService } from './hypothesis-reasoning-context.service';
 import { HypothesisReasoningInvariantError, MAX_HYPOTHESIS_CONTEXT_STRING_CHARS, MAX_MODEL_HYPOTHESES } from './hypothesis-reasoning-context.types';
 import { HypothesisService } from './hypothesis.service';
-import type { HypothesisRecord } from './hypothesis.types';
+import { MAX_READING_CONTEXT_CANDIDATES, type HypothesisReadingContextRow, type HypothesisRecord } from './hypothesis.types';
 
 const hypothesis = (id: string, statement = `statement ${id}`, version = 2): HypothesisRecord => ({
   id, user_id: 'user', statement, type: 'CAUSAL', domain: 'GENERAL', scope: 'current conversation',
@@ -85,6 +85,53 @@ describe('HypothesisReasoningContextService', () => {
   ])('rejects duplicate or cross-role canonical Evidence links', async (target, corrupt) => {
     corrupt(target); hypotheses.listActiveForUser.mockResolvedValue([target]);
     await expect(service.build('user', 'token')).rejects.toBeInstanceOf(HypothesisReasoningInvariantError);
+  });
+});
+
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-04, migration 0213): given the turn, the context is grounded - the candidates come
+// from the reading-context read (this conversation, the words just said), each item carries its own dates, topic and
+// selection, and the envelope carries the day it was built; without the turn nothing changes.
+describe('HypothesisReasoningContextService — CTKL-01 grounded reading context', () => {
+  const evidence = { listEligibleForUser: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<EvidenceService>;
+  const confidence = { listExactVersionsForTargets: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<ConfidenceRepository>;
+  const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
+    ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
+    selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_on: null, ...extra,
+  });
+  const make = (rows: HypothesisReadingContextRow[]) => {
+    const hypotheses = {
+      listReadingContext: jest.fn().mockResolvedValue(rows), listActiveForUser: jest.fn().mockResolvedValue([]),
+      readEvidenceReliance: jest.fn(async (_token: string, items: readonly HypothesisRecord[]) => new Map(items.map(({ id }) => [id, 'NONE']))),
+    } as unknown as jest.Mocked<HypothesisService>;
+    return { hypotheses, service: new HypothesisReasoningContextService(hypotheses, evidence, confidence) };
+  };
+  it('reads the reading context for the turn with its tokenized words, keeps the database order, and grounds each item and the envelope', async () => {
+    const inContext = row('b', { selection: 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', topic_thread_id: 't1', topic_name: 'الشغل', conversation_started_on: '2026-03-01' });
+    const { hypotheses, service } = make([inContext, row('a')]);
+    const result = await service.build('user', 'token', { sessionId: 'session-1', content: 'كلمني عن الشغل والمدير' });
+    if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
+    expect(hypotheses.listReadingContext).toHaveBeenCalledWith('token', 'session-1', ['كلمن', 'شغل', 'مدير']);
+    expect(hypotheses.listActiveForUser).not.toHaveBeenCalled();
+    expect(result.context.hypotheses.map((item) => item.statement)).toEqual(['statement b', 'statement a']);
+    expect(result.context.hypotheses[0]).toMatchObject({ formedOn: '2026-03-01', lastRevisedOn: '2026-11-20', topic: 'الشغل', fromConversationOn: '2026-03-01', selectedBy: 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS' });
+    expect(result.context.hypotheses[1]).toMatchObject({ topic: null, fromConversationOn: null, selectedBy: 'RECENT' });
+    expect(result.context.today).toMatch(/^\d{4}-\d{2}-\d{2}$/u); expect(result.context.timeZone).toBe('UTC');
+  });
+  it('without the turn, the unchanged current list, no grounding at all', async () => {
+    const { hypotheses, service } = make([]); hypotheses.listActiveForUser.mockResolvedValue([hypothesis('a')]);
+    const result = await service.build('user', 'token');
+    if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
+    expect(hypotheses.listReadingContext).not.toHaveBeenCalled();
+    expect(result.context.today).toBeUndefined(); expect(result.context.timeZone).toBeUndefined();
+    expect('selectedBy' in result.context.hypotheses[0]).toBe(false);
+  });
+  it('refuses a malformed grounding column, a page over the bound, and nothing else', async () => {
+    for (const bad of [{ selection: 'NEWEST' as never }, { conversation_started_on: 'yesterday' }, { topic_name: '' }, { updated_at: 'not a time' }]) {
+      const { service } = make([row('a', bad)]);
+      await expect(service.build('user', 'token', { sessionId: 's', content: 'x' })).rejects.toBeInstanceOf(HypothesisReasoningInvariantError);
+    }
+    const { service } = make(Array.from({ length: MAX_READING_CONTEXT_CANDIDATES + 1 }, (_, index) => row(String(index))));
+    await expect(service.build('user', 'token', { sessionId: 's', content: 'x' })).rejects.toBeInstanceOf(HypothesisReasoningInvariantError);
   });
 });
 

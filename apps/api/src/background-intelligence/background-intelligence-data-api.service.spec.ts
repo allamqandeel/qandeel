@@ -73,12 +73,19 @@ describe('BackgroundIntelligenceDataApiService',()=>{
  it('keeps service-role credentials internal and failures sanitized',async()=>{const service=new BackgroundIntelligenceDataApiService();(fetch as jest.Mock).mockRejectedValueOnce(new Error('raw secret'));await expect(service.findSession(ownership)).rejects.toThrow('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE');expect(JSON.stringify(ownership)).not.toContain('SENTINEL_SERVICE_ROLE');});
 
  // INTEL-TM-01: both server reads send only the authority-issued owner, never a credential or a client value.
+ it('CTKL-01 reads the Readings in the Session context with the execution owner and Session only, ids only, fail closed on anything else',async()=>{const service=new BackgroundIntelligenceDataApiService(),context=await authorize();
+  (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>[{hypothesis_id:'30000000-0000-4000-8000-000000000001'},{hypothesis_id:'30000000-0000-4000-8000-000000000002'}]}as Response);
+  await expect(service.listSessionContextReadingIds(context)).resolves.toEqual(['30000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002']);
+  const [[url,init]]=(fetch as jest.Mock).mock.calls;expect(new URL(url).pathname).toMatch(/\/rpc\/background_session_context_reading_ids_v1$/u);expect(JSON.parse(init.body)).toEqual({p_user_id:context.userId,p_session_id:context.sessionId});
+  for(const rows of [{},[{id:'x'}],[null]]){(fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>rows}as Response);await expect(service.listSessionContextReadingIds(context)).rejects.toThrow('BACKGROUND_SESSION_CONTEXT_INTEGRITY');}
+  await expect(service.listSessionContextReadingIds({...context})).rejects.toThrow();});
  it('INTEL-TM-01 sends the reliance read and the housekeeping with the execution owner only',async()=>{const service=new BackgroundIntelligenceDataApiService(),context=await authorize();
   await service.readHypothesisEvidenceReliance(context,['h-1','h-2']);(fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>3}as Response);
   await expect(service.reevaluateWithdrawnHypothesisEvidence(context,32)).resolves.toBe(3);
   const [[relianceUrl,relianceInit],[housekeepingUrl,housekeepingInit]]=(fetch as jest.Mock).mock.calls;
   expect(new URL(relianceUrl).pathname).toMatch(/\/rpc\/background_hypothesis_evidence_reliance_v1$/u);expect(JSON.parse(relianceInit.body)).toEqual({p_user_id:context.userId,p_hypothesis_ids:['h-1','h-2']});
-  expect(new URL(housekeepingUrl).pathname).toMatch(/\/rpc\/background_reevaluate_withdrawn_hypothesis_evidence_v1$/u);expect(JSON.parse(housekeepingInit.body)).toEqual({p_user_id:context.userId,p_limit:32});
+  // CTKL-01 (0213): the v2 housekeeping names the execution's source turn, so the database anchors the detachment to the Session.
+  expect(new URL(housekeepingUrl).pathname).toMatch(/\/rpc\/background_reevaluate_withdrawn_hypothesis_evidence_v2$/u);expect(JSON.parse(housekeepingInit.body)).toEqual({p_user_id:context.userId,p_source_turn_id:context.sourceTurnId,p_limit:32});
   await expect(service.readHypothesisEvidenceReliance({...context},['h-1'])).rejects.toThrow();});
  it('S8A-03 CP2: reads the bounded unindexed backlog through the execution-scoped definer and fails closed on a malformed row',async()=>{const service=new BackgroundIntelligenceDataApiService(),context=await authorize(),m='20000000-0000-4000-8000-000000000001';
   (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>[{memory_id:m,type:'GOAL',content:'عايز أتعلم ألماني.'}]}as Response);

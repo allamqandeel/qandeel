@@ -504,56 +504,76 @@ async function verifyBehaviour(report) {
       assert.deepEqual(await history(await human()), { paid_failures: 0, latest_class: null }, 'nothing of another person');
     });
     await report.isolated('T8 evolving relations (D1): discovered later, corrected, withdrawn, never duplicated, the past kept as it was known', async () => {
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0213, D-CTKL-02 / S2): a relation record now carries the
+      // disclosure anchor of its own transaction (the Session's Live Head, or the world alone), and "as known at a
+      // position" follows 0072's law over that anchor. The understanding is therefore recorded as the conversation
+      // advances - one transaction per record, as the server's RPC runs - and a record made at a later Live Head about an
+      // earlier position is the negative control: known from where it was made, never from where it was understood.
       const user = await human();
       const session = await newSession(user);
-      const [u1, u2, u3, u4, u5, u6] = await units(user, session, ['USER', 'USER', 'USER', 'USER', 'USER', 'USER']);
+      const [u1, u2, u3] = await units(user, session, ['USER', 'USER', 'USER']);
       const work = await thread(user, session, u1, 'الشغل');
       const sleep = await thread(user, session, u2, 'النوم');
       const travel = await thread(user, session, u3, 'السفر');
       const all = [work, sleep, travel];
       const FOCUS = 'focus-resolution-anchored-v4';
-      // The projections these fixtures support: Replay's topic at every position, and the current Personal World.
+      /** The one thing COMMIT does to the capture context: a new transaction starts with none (0072). */
+      const fresh = async () => { await owner(); await q("SELECT set_config('qandeel.historical_capture_context', '', true)"); };
+      const understood = async (...args) => { await fresh(); return understand(...args); };
+      // The projections these fixtures support: Replay's topic at positions 1..6, and the current Personal World.
       const projection = async () => {
         const replay = [];
-        for (const unit of [u1, u2, u3, u4, u5, u6]) for (const t of all) replay.push(await nameAt(user, t, session, unit.sp));
+        for (const sp of [1, 2, 3, 4, 5, 6]) for (const t of all) replay.push(await nameAt(user, t, session, sp));
         return JSON.stringify([replay, await worldNames(user)]);
       };
       const before = await projection();
       await owner();
       // 1. Two topics established independently, unrelated until the conversation says otherwise.
       assert.deepEqual(await relationsOf(user, all), [], 'independent at establishment');
-      assert.equal(await understand(user, sleep, null, [{ relatedThreadId: work, relation: 'RELATED' }], { session, sp: u4.sp }, FOCUS), 'RECORDED');
+      const [u4] = await units(user, session, ['USER']);
+      assert.equal(await understood(user, sleep, null, [{ relatedThreadId: work, relation: 'RELATED' }], { session, sp: u4.sp }, FOCUS), 'RECORDED');
       assert.deepEqual(await relationsOf(user, all), [pair(sleep, work, 'RELATED')], 'related later, between two existing topics');
       // 5. An equivalent judgement - repeated, or stated from the other side - writes nothing.
-      assert.equal(await understand(user, sleep, null, [{ relatedThreadId: work, relation: 'RELATED' }], { session, sp: u4.sp }, FOCUS), 'ALREADY_RECORDED');
-      assert.equal(await understand(user, work, null, [{ relatedThreadId: sleep, relation: 'RELATED' }], { session, sp: u5.sp }, FOCUS), 'ALREADY_RECORDED');
+      assert.equal(await understood(user, sleep, null, [{ relatedThreadId: work, relation: 'RELATED' }], { session, sp: u4.sp }, FOCUS), 'ALREADY_RECORDED');
+      const [u5] = await units(user, session, ['USER']);
+      assert.equal(await understood(user, work, null, [{ relatedThreadId: sleep, relation: 'RELATED' }], { session, sp: u5.sp }, FOCUS), 'ALREADY_RECORDED');
       // 2. A correction: the sleep problem is part of the work topic.
-      assert.equal(await understand(user, sleep, null, [{ relatedThreadId: work, relation: 'PART_OF' }], { session, sp: u5.sp }, FOCUS), 'RECORDED');
-      assert.equal(await understand(user, work, null, [{ relatedThreadId: sleep, relation: 'CONTAINS' }], { session, sp: u5.sp }, FOCUS), 'ALREADY_RECORDED',
+      assert.equal(await understood(user, sleep, null, [{ relatedThreadId: work, relation: 'PART_OF' }], { session, sp: u5.sp }, FOCUS), 'RECORDED');
+      assert.equal(await understood(user, work, null, [{ relatedThreadId: sleep, relation: 'CONTAINS' }], { session, sp: u5.sp }, FOCUS), 'ALREADY_RECORDED',
         'the same understanding from the broader side');
       assert.deepEqual(await relationsOf(user, all), [pair(sleep, work, 'PART_OF')], 'the latest understanding is the current one');
       // 3. The person corrects it: they are not connected after all.
-      assert.equal(await understand(user, work, null, [{ relatedThreadId: sleep, relation: 'NOT_RELATED' }], { session, sp: u6.sp }, FOCUS), 'RECORDED');
+      const [u6] = await units(user, session, ['USER']);
+      assert.equal(await understood(user, work, null, [{ relatedThreadId: sleep, relation: 'NOT_RELATED' }], { session, sp: u6.sp }, FOCUS), 'RECORDED');
       assert.deepEqual(await relationsOf(user, all), [], 'withdrawn');
       // 4. A pair never related stays independent: NOT_RELATED there writes nothing.
-      assert.equal(await understand(user, travel, null, [{ relatedThreadId: work, relation: 'NOT_RELATED' }], { session, sp: u6.sp }, FOCUS), 'ALREADY_RECORDED');
+      assert.equal(await understood(user, travel, null, [{ relatedThreadId: work, relation: 'NOT_RELATED' }], { session, sp: u6.sp }, FOCUS), 'ALREADY_RECORDED');
       await owner();
-      const history = await rows(`SELECT relation, understood_sp FROM ${RELATIONS} WHERE user_id = $1 ORDER BY id`, [user]);
-      assert.deepEqual(history.map((r) => [r.relation, r.understood_sp]),
-        [[pair(sleep, work, 'RELATED')[2], u4.sp], [pair(sleep, work, 'PART_OF')[2], u5.sp], ['NOT_RELATED', u6.sp]],
-        'one record per change, each at the position it was understood; none rewritten');
+      const history = async () => (await rows(`SELECT relation, understood_sp, anchor_session_id, anchor_session_position, anchor_world_version
+                                                 FROM ${RELATIONS} WHERE user_id = $1 ORDER BY id`, [user]))
+        .map((r) => [r.relation, r.understood_sp, r.anchor_session_id, r.anchor_session_position]);
+      assert.deepEqual(await history(),
+        [[pair(sleep, work, 'RELATED')[2], u4.sp, session, u4.sp], [pair(sleep, work, 'PART_OF')[2], u5.sp, session, u5.sp], ['NOT_RELATED', u6.sp, session, u6.sp]],
+        'one record per change, each at the position it was understood and anchored where it was made; none rewritten');
+      const versions = (await rows(`SELECT anchor_world_version AS v FROM ${RELATIONS} WHERE user_id = $1 ORDER BY id`, [user])).map((r) => Number(r.v));
+      assert.ok(versions.every((v, i) => v >= 1 && (i === 0 || v > versions[i - 1])), 'each record advanced the World Semantic Clock once');
       // 6. The past as it was known: nothing before it was understood, and each position keeps its own understanding.
       assert.deepEqual(await relationsOf(user, all, { session, sp: u3.sp }), [], 'no hindsight before the discovery');
       assert.deepEqual(await relationsOf(user, all, { session, sp: u4.sp }), [pair(sleep, work, 'RELATED')]);
       assert.deepEqual(await relationsOf(user, all, { session, sp: u5.sp }), [pair(sleep, work, 'PART_OF')]);
       assert.deepEqual(await relationsOf(user, all, { session, sp: u6.sp }), []);
-      // Another session knows what was recorded before its own position was committed.
+      // 7. The negative control (QAN-BL-INTEL-10): understood ABOUT position 4 but recorded now, at Live Head 6. It is known
+      // from 6 on - where it was made - and positions 4 and 5 keep exactly what they knew; the understood position is kept.
+      assert.equal(await understood(user, travel, null, [{ relatedThreadId: sleep, relation: 'RELATED' }], { session, sp: u4.sp }, FOCUS), 'RECORDED');
+      assert.deepEqual(await relationsOf(user, all, { session, sp: u4.sp }), [pair(sleep, work, 'RELATED')], 'position 4 does not learn it');
+      assert.deepEqual(await relationsOf(user, all, { session, sp: u5.sp }), [pair(sleep, work, 'PART_OF')], 'nor position 5');
+      assert.deepEqual(await relationsOf(user, all, { session, sp: u6.sp }), [pair(travel, sleep, 'RELATED')], 'known from the Live Head it was made at');
+      assert.deepEqual((await history()).at(-1), [pair(travel, sleep, 'RELATED')[2], u4.sp, session, u6.sp], 'understood at 4, anchored at 6');
+      // 8. Another session, begun afterwards, knows the world as it stood when it began (its baseline): the withdrawal and
+      // the late record alike; its own first position discloses them.
       const later = await newSession(user);
       const [l1] = await units(user, later, ['USER']);
-      await q("SET LOCAL session_replication_role = 'replica'");
-      await q('UPDATE public.conversation_units SET created_at = clock_timestamp() WHERE id = $1', [l1.id]);
-      await q("SET LOCAL session_replication_role = 'origin'");
-      assert.deepEqual(await relationsOf(user, all, { session: later, sp: l1.sp }), [], 'the withdrawal, known by then');
+      assert.deepEqual(await relationsOf(user, all, { session: later, sp: l1.sp }), [pair(travel, sleep, 'RELATED')], 'known by its baseline');
       // The existing projections are untouched by any of it.
       assert.equal(await projection(), before, 'Replay\'s topics at every position and the Personal World are byte-identical');
       await owner();

@@ -75,6 +75,12 @@ Replay and the «all my topics» (CURRENT) mode are given no motion; CURRENT is 
    either the `0211` read returns each pair's latest record order, or the `0210` writer advances the World Semantic
    Clock. Both need a migration. **Neither is made or authorized here**; it is for the Product Owner.
 
+   *Decided and amended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (the Product Owner's D-CTKL-02, option S2, 2026-12-03; migration
+   `0213`; binds only when its pull request merges; [amendment](QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_CONTROLLED_AMENDMENT_v1.0.md)
+   C-2 and §3): the `0210` writer advances the World Semantic Clock and stamps each record with its disclosure anchor, so
+   every relation change has its own revision and the four residual limits above are withdrawn on merge. The same-revision
+   rule stays as written; it is simply never reached for relations.*
+
 ### K-2 — The eight cases (the contract's WP-1)
 
 | # | Case | The change | Its treatment |

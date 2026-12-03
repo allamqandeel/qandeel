@@ -3,7 +3,7 @@ import type { ModelRouterMemoryContext, ProcessingPath } from '../model-router/m
 import { MemoryRetrieverService } from '../memory/memory-retriever.service';
 import { MemoryDataApiError } from '../memory/memory-data-api.service';
 import { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
-import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, MAX_MODEL_HYPOTHESES, type HypothesisReasoningContext, type HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
+import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, MAX_MODEL_HYPOTHESES, type HypothesisReasoningContext, type HypothesisReasoningContextResult, type HypothesisReasoningTurn } from '../hypothesis/hypothesis-reasoning-context.types';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
 import {
@@ -173,6 +173,10 @@ function classifyHypothesisResult(value: unknown): HypothesisForegroundOutcome {
  * rejected/failed classification on a hard Hypothesis failure. Telemetry can
  * never alter an outcome.
  */
+/** CTKL-01 (D-CTKL-04): the turn the Hypothesis read is grounded in - only when the caller named its conversation. */
+const turnOf = (input: BoundedForegroundIntelligenceGatherInput): HypothesisReasoningTurn | undefined =>
+  input.sessionId === undefined ? undefined : { sessionId: input.sessionId, content: input.content };
+
 @Injectable()
 export class BoundedForegroundIntelligenceGathererService {
   constructor(
@@ -189,7 +193,7 @@ export class BoundedForegroundIntelligenceGathererService {
     const memoryRead = this.engine('memory_retrieval', input.path, () =>
       this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content));
     const hypothesisRead = this.engine('hypothesis_context', input.path, () =>
-      this.hypothesisReasoningContext.build(input.userId, input.accessToken));
+      this.hypothesisReasoningContext.build(input.userId, input.accessToken, turnOf(input)));
     // The ONE shared absolute deadline, started at launch. Both sources race
     // against this same promise: one timer, one window, no per-source
     // deadline, and no fresh window after either source settles.

@@ -219,7 +219,11 @@ test('the temporal HTTP surface is delivery and catch-up only', () => {
   assert.match(code, /@Get\('sessions\/:sessionId\/temporal\/events'\)/u);
   // (T-03D added the LF transition catch-up read beside the two T-03A2 reads.)
   assert.match(code, /@Get\('sessions\/:sessionId\/temporal\/live-focus-events'\)/u);
-  assert.equal((code.match(/@Get\(|@Post\(|@Patch\(|@Put\(|@Delete\(/gu) ?? []).length, 3, 'exactly three read routes');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (the Product Owner's Final Decisions, 2026-12-03, D-CTKL-02 / S2;
+  // was: exactly three read routes): the additive temporal snapshot v2 - v1's answer plus the World Semantic Clock version
+  // - is a fourth READ, delivery only; v1 is untouched for installed builds.
+  assert.match(code, /@Get\('sessions\/:sessionId\/temporal\/v2'\)/u);
+  assert.equal((code.match(/@Get\(|@Post\(|@Patch\(|@Put\(|@Delete\(/gu) ?? []).length, 4, 'exactly four read routes');
   assert.match(code, /@UseGuards\(SupabaseAuthGuard\)/u, 'all routes are authenticated');
   for (const forbidden of ['/timeline', '/history', '/projection', 'WebSocket', 'Sse', '@Sse', 'EventEmitter', 'observable']) {
     assert.ok(!code.includes(forbidden), `the temporal surface must not expose ${forbidden}`);

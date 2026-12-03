@@ -52,6 +52,11 @@ export interface BoundedForegroundIntelligenceGatherInput {
   readonly accessToken: string;
   readonly content: string;
   readonly path: ProcessingPath;
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-04): the conversation this turn belongs to. With it, the Hypothesis read is the
+   * grounded reading context of this turn (0213); without it, the unchanged current list.
+   */
+  readonly sessionId?: string;
 }
 
 export interface BoundedForegroundIntelligenceGatherResult {

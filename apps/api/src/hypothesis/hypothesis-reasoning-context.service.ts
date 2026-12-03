@@ -4,9 +4,10 @@ import { ConfidenceRepository, MAX_BULK_CONFIDENCE_ROWS } from './confidence.rep
 import { CONFIDENCE_MISSING_INFORMATION_CODES, CONFIDENCE_POLICY_VERSION, type ConfidenceEvaluationRecord } from './confidence.types';
 import { HypothesisService } from './hypothesis.service';
 import { DISCUSSION_FOCUS_WINDOW_MS, HypothesisUserSignalRepository, type HypothesisDiscussionFocusRow } from './hypothesis-user-signal.repository';
-import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_EVIDENCE_LINKS_PER_ROLE, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type HypothesisRecord } from './hypothesis.types';
+import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_EVIDENCE_LINKS_PER_ROLE, MAX_READING_CONTEXT_CANDIDATES, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type HypothesisReadingContextRow, type HypothesisRecord } from './hypothesis.types';
 import { reliableOnly } from './hypothesis-evidence-reliance';
-import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, MAX_HYPOTHESIS_CONTEXT_STRING_CHARS, MAX_MODEL_HYPOTHESES, type HypothesisReasoningContextResult, type HypothesisReasoningItem } from './hypothesis-reasoning-context.types';
+import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, MAX_HYPOTHESIS_CONTEXT_STRING_CHARS, MAX_MODEL_HYPOTHESES, type HypothesisReasoningContextResult, type HypothesisReasoningItem, type HypothesisReasoningTurn } from './hypothesis-reasoning-context.types';
+import { MAX_RETRIEVAL_QUERY_TERMS, memoryRetrievalTerms } from '../memory/memory-retrieval-terms';
 
 @Injectable()
 export class HypothesisReasoningContextService {
@@ -17,11 +18,19 @@ export class HypothesisReasoningContextService {
     @Optional() private readonly signals?: HypothesisUserSignalRepository,
   ) {}
 
-  async build(userId: string, token: string): Promise<HypothesisReasoningContextResult> {
-    const candidates = await this.hypotheses.listActiveForUser(userId, token);
-    if (!Array.isArray(candidates) || candidates.length > MAX_ACTIVE_HYPOTHESES) this.reject();
+  async build(userId: string, token: string, turn?: HypothesisReasoningTurn): Promise<HypothesisReasoningContextResult> {
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-04, migration 0213): given the turn, the candidates are the caller's Readings
+    // for THIS turn of THIS conversation - the most recently revised ones and the ones in the turn's context (bound to one
+    // of the Session's topics, or whose evidence carries the words just said), the latter first - each with the day it
+    // was formed and last revised, its topic's present name and its conversation's day, so the reply never mistakes a
+    // Reading's own dates for the dates of what it is about. The database selects; nothing is weighed here. Without a
+    // turn (a caller with no Session), the unchanged current list.
+    const grounded = turn === undefined ? null : await this.hypotheses.listReadingContext(token, turn.sessionId, termsOf(turn.content));
+    const candidates: HypothesisRecord[] = grounded ?? await this.hypotheses.listActiveForUser(userId, token);
+    if (!Array.isArray(candidates) || candidates.length > (grounded ? MAX_READING_CONTEXT_CANDIDATES : MAX_ACTIVE_HYPOTHESES)) this.reject();
     if (candidates.length === 0) return { coverageState: 'EMPTY', candidateHypothesisCount: 0 };
     candidates.forEach((value) => this.validateHypothesis(value, userId));
+    if (grounded) grounded.forEach((value) => this.validateGrounding(value));
     const [reliance, eligibleEvidence, evaluations, focus, underReview] = await Promise.all([
       // INTEL-TM-01 (PG-02): read after the list and pinned to its versions. An item QANDEEL may not rely on — linked to
       // forgotten, disabled or corrected information, or left with no eligible support — never reaches the model: not
@@ -75,6 +84,7 @@ export class HypothesisReasoningContextService {
         } : { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION', targetVersion: candidate.version },
         ...(candidate.id === discussedId ? { userDiscussion: 'OPENED_FROM_UNDERSTANDING' as const } : {}),
         ...(underReview.has(candidate.id) ? { userContest: 'UNDER_REVIEW' as const } : {}),
+        ...(grounded ? groundingFacets(candidate as HypothesisReadingContextRow) : {}),
       };
       const itemChars = stringCharacterCount(item);
       if (chars + itemChars > MAX_HYPOTHESIS_CONTEXT_STRING_CHARS) break;
@@ -86,7 +96,15 @@ export class HypothesisReasoningContextService {
       source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
       candidateHypothesisCount: reliable.length, includedHypothesisCount: included.length,
       truncated: included.length < reliable.length, hypotheses: included,
+      ...(grounded ? { today: dayOf(new Date().toISOString()), timeZone: 'UTC' as const } : {}),
     } };
+  }
+
+  /** CTKL-01: the grounding columns of a reading-context row - the database's own, refused whole when malformed. */
+  private validateGrounding(value: HypothesisReadingContextRow): void {
+    if (!READING_SELECTIONS.has(value.selection) || !Number.isFinite(Date.parse(value.created_at)) || !Number.isFinite(Date.parse(value.updated_at)) ||
+      (value.topic_thread_id !== null && typeof value.topic_thread_id !== 'string') || (value.topic_name !== null && !validText(value.topic_name, MAX_STATEMENT_LENGTH)) ||
+      (value.conversation_started_on !== null && !DAY.test(String(value.conversation_started_on)))) this.reject();
   }
 
   private validateHypothesis(value: HypothesisRecord, userId: string): void {
@@ -126,7 +144,16 @@ export class HypothesisReasoningContextService {
   private reject(): never { throw new HypothesisReasoningInvariantError(); }
 }
 
+/** CTKL-01: the words of the turn, as the Memory index tokenizes them (0171) - the one tokenizer of retrieval terms. */
+const termsOf = (content: string): string[] => memoryRetrievalTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
+const READING_SELECTIONS: ReadonlySet<string> = new Set(['RECENT', 'TOPIC_CONTINUITY', 'EVIDENCE_TERMS', 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS']);
+const DAY = /^\d{4}-\d{2}-\d{2}$/u;
+/** The calendar day (UTC) of an instant: the only grain the model is given, never a time. */
+const dayOf = (instant: string): string => new Date(instant).toISOString().slice(0, 10);
+function groundingFacets(row: HypothesisReadingContextRow): Pick<HypothesisReasoningItem, 'formedOn' | 'lastRevisedOn' | 'topic' | 'fromConversationOn' | 'selectedBy'> {
+  return { formedOn: dayOf(row.created_at), lastRevisedOn: dayOf(row.updated_at), topic: row.topic_name, fromConversationOn: row.conversation_started_on, selectedBy: row.selection };
+}
 function validText(value: unknown, max: number): value is string { return typeof value === 'string' && value.length > 0 && value.trim() === value && [...value].length <= max; }
 function validStringList(value: unknown, maxItems: number, maxChars: number): value is string[] { return Array.isArray(value) && value.length <= maxItems && new Set(value).size === value.length && value.every((item) => validText(item, maxChars)); }
 function validIds(value: unknown, max: number): value is string[] { return Array.isArray(value) && value.length <= max && new Set(value).size === value.length && value.every((id) => typeof id === 'string' && id.length > 0); }
-function stringCharacterCount(value: HypothesisReasoningItem): number { return [value.statement, value.type, value.domain, value.scope, value.origin, value.status, ...value.assumptions, ...value.disconfirmingConditions, value.confidence.state, ...(value.confidence.state === 'EXACT_CURRENT_VERSION_EVALUATED' ? [value.confidence.calibrationState, value.confidence.stability, value.confidence.policyVersion, ...value.confidence.missingInformationCodes] : [])].reduce((sum, text) => sum + [...text].length, 0); }
+function stringCharacterCount(value: HypothesisReasoningItem): number { return [value.statement, value.type, value.domain, value.scope, value.origin, value.status, ...value.assumptions, ...value.disconfirmingConditions, value.confidence.state, ...[value.topic, value.formedOn, value.lastRevisedOn, value.fromConversationOn, value.selectedBy].filter((text): text is string => typeof text === 'string'), ...(value.confidence.state === 'EXACT_CURRENT_VERSION_EVALUATED' ? [value.confidence.calibrationState, value.confidence.stability, value.confidence.policyVersion, ...value.confidence.missingInformationCodes] : [])].reduce((sum, text) => sum + [...text].length, 0); }

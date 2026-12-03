@@ -59,6 +59,8 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'PATCH /conversation/sessions/:sessionId/title': 'CONVERSATION',
   // COSMOS E-2 corrections, Slice A (PO D-3 / D-4, 2026-11-20): the person's own name for a Personal topic.
   'PATCH /conversation/threads/:threadId/alias': 'CONVERSATION',
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (D-CTKL-03, E-C, 0213): what QANDEEL knows about one owned topic, one bounded read.
+  'GET /conversation/threads/:threadId/knowledge': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId/turns': 'CONVERSATION',
   'POST /conversation/sessions/:sessionId/turns': 'CONVERSATION',
@@ -66,6 +68,8 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'GET /conversation/sessions/:sessionId/temporal': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId/temporal/events': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId/temporal/live-focus-events': 'CONVERSATION',
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (D-CTKL-02 / S2, 0213): the additive temporal snapshot v2 (v1 plus the revision).
+  'GET /conversation/sessions/:sessionId/temporal/v2': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId/historical-projection': 'CONVERSATION',
   // COSMOS E-2 corrections, Slice C (PO D-5, Option U): the user-level CURRENT Personal World, owner-scoped (0199).
   'GET /conversation/personal-world': 'CONVERSATION',

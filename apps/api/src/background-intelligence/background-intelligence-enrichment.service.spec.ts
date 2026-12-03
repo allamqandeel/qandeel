@@ -300,7 +300,11 @@ describe('BackgroundIntelligenceEnrichmentService',()=>{const setup=(overrides:R
    if(plan.code!=='VALIDATED_CANDIDATES')throw new Error('expected a validated plan');
    expect(plan.candidates.map(candidate=>candidate.statement)).toEqual(['I give up when goals feel vague.']);
    expect(plan.candidates[0].hypothesisId).not.toBe(a);});
-  it('the housekeeping sends only the authority-issued owner and the bound, and accepts only a bounded count',async()=>{const valid=await context(),step=jest.fn().mockResolvedValue(2),{service}=setup({reevaluateWithdrawnHypothesisEvidence:step});
+  it('CTKL-01: the Session-context Reading ids are read under the authority-issued context, bounded, ids only',async()=>{const valid=await context(),a='30000000-0000-4000-8000-000000000001',b='30000000-0000-4000-8000-000000000002',read=jest.fn().mockResolvedValue([a,b]),{service}=setup({listSessionContextReadingIds:read});
+   await expect(service.listSessionContextReadingIds(valid)).resolves.toEqual(new Set([a,b]));expect(read).toHaveBeenCalledWith(valid);
+   for(const malformed of[{},['not-a-uuid'],[null],Array.from({length:33},(_,i)=>`30000000-0000-4000-8000-${String(i).padStart(12,'0')}`)]){read.mockResolvedValueOnce(malformed);await expect(service.listSessionContextReadingIds(valid)).rejects.toThrow('BACKGROUND_SESSION_CONTEXT_INTEGRITY');}
+   await expect(service.listSessionContextReadingIds({...valid})).rejects.toThrow('BACKGROUND_INTELLIGENCE_AUTHORITY_REQUIRED');});
+ it('the housekeeping sends only the authority-issued owner and the bound, and accepts only a bounded count',async()=>{const valid=await context(),step=jest.fn().mockResolvedValue(2),{service}=setup({reevaluateWithdrawnHypothesisEvidence:step});
    await expect(service.reevaluateWithdrawnHypothesisEvidence(valid)).resolves.toBe(2);expect(step).toHaveBeenCalledWith(valid,32);
    for(const malformed of[-1,33,1.5,'2',null,[2]]){step.mockResolvedValueOnce(malformed);await expect(service.reevaluateWithdrawnHypothesisEvidence(valid)).rejects.toThrow('PERSONAL_EVIDENCE_REEVALUATION_INTEGRITY');}
    await expect(service.reevaluateWithdrawnHypothesisEvidence({...valid})).rejects.toThrow('BACKGROUND_INTELLIGENCE_AUTHORITY_REQUIRED');});

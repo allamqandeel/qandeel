@@ -6,6 +6,7 @@ import { HypothesisService } from '../hypothesis/hypothesis.service';
 import type { HypothesisRecord } from '../hypothesis/hypothesis.types';
 import type { HypothesisEvidenceChange } from '../hypothesis/hypothesis-evidence-reliance';
 import { EvidenceService } from '../memory/evidence.service';
+import { MemoryDataApiError } from '../memory/memory-data-api.service';
 import { classifyOperationalFailure, type OperationalFailureClass } from '../observability/operational-failure';
 import { TelemetryService } from '../observability/telemetry.service';
 import {
@@ -36,6 +37,8 @@ interface OwnedContext {
 
 const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const EVALUATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+/** CTKL-01: the id of the open conversation a disagreement is made in (the database validates the anchor itself). */
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const isEvaluationId = (value: unknown): value is string => typeof value === 'string' && EVALUATION_ID.test(value);
 
 /**
@@ -194,9 +197,16 @@ export class UnderstandingService {
    *   409  UNDERSTANDING_ITEM_CHANGED        — the item changed since the reader saw it; nothing was recorded;
    *   409  UNDERSTANDING_COMMAND_CONFLICT    — this command identity was spent on another item or version;
    *   404                                    — not one of the caller's current items.
+   *
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-01 option B, INTEL-09): an optional `sessionId` names the caller's OPEN
+   * conversation the disagreement is made in; the database then records it as that Session's event at its Live Head
+   * (migration 0213), so the conversation's history shows the correction where it happened. Without it the record is
+   * world-only, exactly as before.
+   *   400  UNDERSTANDING_SESSION_ANCHOR_INVALID — not the caller's open Session, or the item is not known there;
+   *                                               nothing was recorded.
    */
   async disagree(userId: string, token: string, ref: unknown, body: unknown): Promise<UnderstandingDisagreementView> {
-    const { commandId, revision } = this.validateDisagreementBody(body);
+    const { commandId, revision, sessionId } = this.validateDisagreementCommand(body);
     if (!isUnderstandingToken(ref)) throw new NotFoundException('Understanding item not found.');
     return this.guard(async () => {
       const hypothesis = (await this.ownedActive(userId, token))
@@ -210,7 +220,9 @@ export class UnderstandingService {
         if (await this.hasContestUnderReview(userId, token, hypothesis.id)) return this.underReview(userId, hypothesis.id, hypothesis.version);
         throw this.changed();
       }
-      const rows = await this.repository.recordDisagreement(token, commandId, hypothesis.id, seen);
+      const rows = sessionId === undefined
+        ? await this.repository.recordDisagreement(token, commandId, hypothesis.id, seen)
+        : await this.recordInSession(token, commandId, hypothesis.id, seen, sessionId);
       const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : this.reject();
       switch (row.outcome) {
         case 'RECORDED': {
@@ -326,6 +338,27 @@ export class UnderstandingService {
 
   private underReview(userId: string, hypothesisId: string, version: number): UnderstandingDisagreementView {
     return { underReview: true, revision: understandingRevision(userId, hypothesisId, version) };
+  }
+
+  /** CTKL-01: the v2 record; its one refusal (the anchor, 22023 → 400 at the Data API) is the reader's, not an outage. */
+  private async recordInSession(token: string, commandId: string, hypothesisId: string, seen: number, sessionId: string) {
+    try {
+      return await this.repository.recordDisagreementInSession(token, commandId, hypothesisId, seen, sessionId);
+    } catch (error) {
+      if (error instanceof MemoryDataApiError && error.status === 400) throw new BadRequestException({ code: 'UNDERSTANDING_SESSION_ANCHOR_INVALID' });
+      throw error;
+    }
+  }
+
+  /** CTKL-01: the disagreement body, with the optional open-conversation anchor; without it, exactly the frozen body. */
+  private validateDisagreementCommand(body: unknown): { commandId: string; revision: string; sessionId?: string } {
+    const value = body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : null;
+    if (value === null || !('sessionId' in value)) return this.validateDisagreementBody(body);
+    const { sessionId, ...rest } = value;
+    if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
+      throw new BadRequestException('sessionId must be the id of the open conversation the disagreement is made in.');
+    }
+    return { ...this.validateDisagreementBody(rest), sessionId: sessionId.toLowerCase() };
   }
 
   private validateDisagreementBody(body: unknown): { commandId: string; revision: string } {

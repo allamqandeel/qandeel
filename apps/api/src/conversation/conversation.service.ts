@@ -11,6 +11,7 @@ import type {
   ConversationSessionCatalogEntry,
   ConversationSessionTitle,
   ConversationThreadAlias,
+  ConversationThreadKnowledge,
   ConversationTurn,
   OrchestratedTurnResult,
 } from './conversation.types';
@@ -49,6 +50,15 @@ import { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
 const HISTORY_DEFAULT_LIMIT = 50;
 const HISTORY_MAX_LIMIT = 100;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+/** CTKL-01 E-C: one page of a topic's Readings (the database's own bound, 0213). */
+const THREAD_KNOWLEDGE_PAGE_DEFAULT = 32;
+const THREAD_KNOWLEDGE_PAGE_MAX = 64;
+function pageNumber(value: unknown, fallback: number, min: number, max: number, name: string): number {
+  if (value === undefined) return fallback;
+  const parsed = typeof value === 'string' && /^\d{1,15}$/u.test(value) ? Number(value) : Number.NaN;
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) throw new BadRequestException(`${name} must be an integer between ${min} and ${max}.`);
+  return parsed;
+}
 
 /**
  * COSMOS E-2 corrections, Slice B (the Product Owner's D-2, 2026-11-20): the bounds of the conversation catalog. The
@@ -116,6 +126,26 @@ export class ConversationService {
   }
 
   /** Slice A: append the caller's alias for one owned Thread. A Thread the caller does not own is not found. */
+  /**
+   * CTKL-01 E-C (D-CTKL-03, migration 0213): what QANDEEL knows about one owned topic - one database read, one page of
+   * its Readings (1..64, default 32; offset >= 0). An unowned or unknown topic is not found; the database's own refusal
+   * of the page is the caller's request error. Nothing is derived or reordered here.
+   */
+  async topicKnowledge(_userId: string, accessToken: string, threadId: string, query: Record<string, unknown>): Promise<ConversationThreadKnowledge> {
+    if (!UUID_PATTERN.test(threadId)) throw new NotFoundException('Thread was not found.');
+    const limit = pageNumber(query.limit, THREAD_KNOWLEDGE_PAGE_DEFAULT, 1, THREAD_KNOWLEDGE_PAGE_MAX, 'limit');
+    const offset = pageNumber(query.offset, 0, 0, Number.MAX_SAFE_INTEGER, 'offset');
+    try {
+      const rows = await this.repository.readThreadKnowledge(accessToken, threadId, limit, offset);
+      if (!Array.isArray(rows) || rows.length !== 1) throw new NotFoundException('Thread was not found.');
+      return rows[0];
+    } catch (error) {
+      if (error instanceof DataApiError && (error.status === 403 || error.status === 401)) throw new NotFoundException('Thread was not found.');
+      if (error instanceof DataApiError && error.status === 400) throw new BadRequestException('The requested page is out of bounds.');
+      throw error;
+    }
+  }
+
   async renameThread(_userId: string, accessToken: string, threadId: string, body: unknown): Promise<ConversationThreadAlias> {
     if (!UUID_PATTERN.test(threadId)) throw new NotFoundException('Thread was not found.');
     const alias = this.validateThreadAlias(body);

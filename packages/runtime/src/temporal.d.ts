@@ -72,6 +72,19 @@ export interface SessionTemporalSnapshot {
 }
 
 /**
+ * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-02 / S2, migration 0213): the snapshot ADDITIVELY extended with the person's
+ * World Semantic Clock version - the one number that advances when their present world is revised (a relation of two
+ * topics understood or corrected, a topic named or renamed, a Reading formed, revised or detached; 0072 / 0213). It is
+ * the client's semantic revision signal: an unchanged `worldVersion` means no Personal-world re-read is due; a changed
+ * one means the open head's current world may show something new. It is a version, never a timestamp and never SP. The
+ * v1 snapshot is untouched; this is a second read beside it.
+ */
+export interface SessionTemporalSnapshotV2 extends SessionTemporalSnapshot {
+  /** The person's World Semantic Clock version; 0 before any revision was ever recorded. */
+  readonly worldVersion: number;
+}
+
+/**
  * The temporal delivery attached to a completed conversational exchange.
  *
  * `committedEvents` carries the events created or replayed for that exchange,

@@ -16,6 +16,7 @@ export type {
   ConversationalUnitsCommittedType,
   ConversationalUnitsCommittedWireEvent,
   SessionTemporalSnapshot,
+  SessionTemporalSnapshotV2,
 } from './temporal';
 export type {
   LiveFocusTransitionType,

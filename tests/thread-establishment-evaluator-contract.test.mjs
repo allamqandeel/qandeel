@@ -538,7 +538,21 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   assert.equal((zoomSql.match(/conversation_threads\b/gu) ?? []).length, 1, `${ZOOM_MIGRATION} names the Thread table exactly once`);
   assert.match(zoomSql, /SELECT t\.established_session_id, t\.established_sp FROM public\.conversation_threads t\s+WHERE t\.id = p_thread_id AND t\.user_id = caller/u,
     `${ZOOM_MIGRATION} reads only the caller's own Thread's establishment`);
-  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (0213; the Product Owner's Final Decisions, 2026-12-03), declared: it ALTERs only
+  // 0210's relation ledger (the disclosure anchor columns), redefines 0210's writer / reader and 0198's alias command in
+  // place, and READS the person's own Threads by id and owner (the writer's and the E-C read's ownership checks, the
+  // reading-context's topic join) and 0199's one Home JOIN re-stated. It names the Thread table exactly eight times and the
+  // Home table exactly once, and creates, alters, writes or deletes no Thread / Home row, establishes no Thread and
+  // defines no placement. Exempt on exactly those terms; pinned by database/verify-migration-0213.mjs.
+  const KNOWLEDGE_LINKS_MIGRATION = '0213_cross_topic_knowledge_links_01_v1.sql';
+  const knowledgeLinks = read(`database/migrations/${KNOWLEDGE_LINKS_MIGRATION}`);
+  assert.doesNotMatch(knowledgeLinks, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread(?:s|_homes)\b|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread(?:s|_homes)\b|thread_establish|ThreadEstablished|home_anchor|canonical_spatial|osdap|home_placement/iu,
+    `${KNOWLEDGE_LINKS_MIGRATION} creates, writes or restructures no Thread / Home table, establishes no Thread and computes no placement`);
+  assert.deepEqual([...knowledgeLinks.matchAll(/ALTER TABLE public\.(\w+)/gu)].map((m) => m[1]), ['conversation_thread_semantic_relations'], `${KNOWLEDGE_LINKS_MIGRATION} alters exactly the relation ledger`);
+  assert.equal((knowledgeLinks.match(/conversation_threads\b/gu) ?? []).length, 8, `${KNOWLEDGE_LINKS_MIGRATION} names the Thread table exactly eight times: ownership reads`);
+  assert.equal((knowledgeLinks.match(/conversation_thread_homes/gu) ?? []).length, 1, `${KNOWLEDGE_LINKS_MIGRATION} names the Home table exactly once: 0199's read JOIN`);
+  assert.match(knowledgeLinks, /JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id/u, `${KNOWLEDGE_LINKS_MIGRATION} reads a committed Home by its Thread, as 0199 does`);
+  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       // (0191's half coordinator checks and reads the World Thread-identity clock exactly as the FINAL 0071 coordinator
       // does - its stale-token contract - and touches no Thread or Home row; that clock's name is all it carries.)

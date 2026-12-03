@@ -328,7 +328,11 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   assert.doesNotMatch(deliveryRepository, /get_session_temporal_state_v1/u, 'the LH + LF snapshot replaces the LH-only read on the API');
   const controller = stripComments(temporalController);
   assert.match(controller, /@Get\('sessions\/:sessionId\/temporal\/live-focus-events'\)/u);
-  assert.equal((controller.match(/@Get\(|@Post\(|@Patch\(|@Put\(|@Delete\(/gu) ?? []).length, 3, 'exactly three read routes: snapshot, committed-CU catch-up, LF catch-up');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-02 / S2, migration 0213): the v2 snapshot route (v1 plus the
+  // person's World Semantic Clock version, the semantic revision signal) is the fourth read; v1 and its RPC are unchanged.
+  assert.match(controller, /@Get\('sessions\/:sessionId\/temporal\/v2'\)/u, 'the v2 snapshot route (CTKL-01)');
+  assert.ok(deliveryRepository.includes("'rpc/get_session_live_state_v2'"), 'the delivery repository calls the v2 live-state read (CTKL-01)');
+  assert.equal((controller.match(/@Get\(|@Post\(|@Patch\(|@Put\(|@Delete\(/gu) ?? []).length, 4, 'exactly four read routes: snapshot, snapshot v2, committed-CU catch-up, LF catch-up');
   assert.match(controller, /@UseGuards\(SupabaseAuthGuard\)/u);
   assert.doesNotMatch(controller, /WebSocket|Sse|@Sse|EventEmitter|observable|\/timeline|\/history|\/projection|\/locate|\/return/u);
   // Database: exactly one committing function for service_role, the T-03A2 writers revoked, the LF reads opened.

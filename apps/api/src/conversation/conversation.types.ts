@@ -43,6 +43,36 @@ export interface ConversationThreadAlias {
   created_at: string;
 }
 
+/**
+ * CROSS-TOPIC-KNOWLEDGE-LINKS-01 E-C (D-CTKL-03, migration 0213): what QANDEEL knows about ONE owned topic, as the database
+ * answers it in one read - the topic's present name and origin, the conversations it ran through, its established
+ * relations, and its Readings with their appearances, lineage, evidence, contests, confidence and open gaps. The
+ * database's own shape; the API neither adds to nor reorders it.
+ */
+export interface ConversationThreadKnowledgeThread { id: string; name: { text: string; source: 'ALIAS' | 'DISPLAY' }; origin: { sessionId: string; sp: number } }
+export interface ConversationThreadKnowledgeSession { sessionId: string; firstSp: number; lastSp: number; firstAt: string; startedAt: string }
+export interface ConversationThreadKnowledgeRelation { a: string; b: string; kind: string }
+export interface ConversationThreadKnowledgeReading {
+  id: string; type: string; domain: string; origin: string; scope: string; status: string; version: number;
+  firstFormed: string; lastRevised: string; evidenceChange: string | null;
+  statement: string; assumptions: string[]; disconfirmingConditions: string[];
+  appearances: Array<{ sessionId: string; boundSp: number; at: string }>;
+  lineage: Array<{ kind: string; fromStatus: string | null; toStatus: string | null; fromVersion: number | null; toVersion: number | null; sessionId: string | null; sp: number | null; at: string }>;
+  evidence: Array<{ id: string; role: string; standing: string }>;
+  contests: Array<{ contestedVersion: number; lifecycle: string; at: string; resolvedAt: string | null; resolutionReason: string | null }>;
+  confidence: { targetVersion: number; missingInformationCodes: string[]; alternativeHypothesisIds: string[]; assumptions: string[] } | null;
+  openGaps: Array<{ id: string; informationNeeded: string; whyItMatters: string }>;
+  competingReadingIds: string[];
+}
+export interface ConversationThreadKnowledge {
+  as_of: string;
+  thread: ConversationThreadKnowledgeThread;
+  sessions: ConversationThreadKnowledgeSession[];
+  relations: ConversationThreadKnowledgeRelation[];
+  reading_count: number;
+  readings: ConversationThreadKnowledgeReading[];
+}
+
 export interface ConversationTurn {
   id: string;
   session_id: string;

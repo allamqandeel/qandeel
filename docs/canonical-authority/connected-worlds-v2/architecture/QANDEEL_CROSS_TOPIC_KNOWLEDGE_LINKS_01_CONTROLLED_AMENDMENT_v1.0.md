@@ -1,0 +1,146 @@
+# QANDEEL CROSS-TOPIC-KNOWLEDGE-LINKS-01 — Knowledge Across Conversations: Controlled Amendment v1.0
+
+**Status:** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (the Final PO Decisions, Controlled Contract
+Amendment & Parallel Execution Authorization, 2026-12-03: D-CTKL-01 option B, D-CTKL-02 option S2 as the sub-work
+package CTKL-01/SRS, D-CTKL-03, D-CTKL-04 expanded, the mandatory cross-session Reading evolution) — CP-1 IMPLEMENTED
+LOCALLY (migration 0213, the API) — CP-2 PENDING — NOT PUSHED — NOT MERGED — NOT EFFECTIVE`. It binds only when the
+CROSS-TOPIC-KNOWLEDGE-LINKS-01 pull request merges on the Product Owner's explicit authorization. Until then every
+provision it amends stays in force as written.
+
+**Task:** `CROSS-TOPIC-KNOWLEDGE-LINKS-01 — Knowledge Across Conversations, Topics and Time` (`RECOVERY-01` Task 6; it
+receives `QAN-BL-INTEL-09` and admits `QAN-BL-INTEL-10`). **Discovery:** `CTKL-01_DISCOVERY_REPORT_v1` (outside the
+repository, 2026-12-03; 34/34 executable checks on the production SQL path). **Implementation and evidence:** the
+[CROSS-TOPIC-KNOWLEDGE-LINKS-01 record](../../../e2e/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md).
+
+---
+
+## 1. Principle
+
+QANDEEL understands the person continuously — across conversations, across topics and across time — under the ONE
+historical law that already governs every disclosed fact (migration `0072`): a fact is known in a Session from the
+position at which it became QANDEEL's in that Session, or from the Session's baseline, and never earlier. This amendment
+adds no second law, no second clock, no second intelligence engine, no relation kind, no threshold and no ranking. It
+makes three writers use the anchor the law already offered them, gives every actual semantic mutation its own
+commit-ordered revision, widens the universe the existing association authority may choose from, and adds two reads over
+existing authority. The model still decides whether anything relates, what a topic is called and what a Reading says.
+
+## 2. Rules
+
+### C-1 — The person's own correction is their Session's event (D-CTKL-01, option B; `QAN-BL-INTEL-09`)
+
+1. A Reading change made from inside an open Session is anchored at that Session's current Live Head as a same-SP event
+   (`0072` §7.2, the `0065` seam), so the open Session discloses it from there, its Replay shows it at that moment, every
+   earlier position is unchanged, and other Sessions learn it only by their baseline.
+2. The connection between the act and its anchor is validated, never claimed: `record_understanding_disagreement_v2`
+   requires the caller to own the Session, the Session to be open, and the Reading to be known to that Session (one of its
+   events, or one at or below its baseline). Anything else is refused with `UNDERSTANDING_SESSION_ANCHOR_INVALID`
+   (HTTP 400); nothing is guessed and nothing falls back to a world-only write.
+3. A correction with no Session (the CURRENT world, an older client, a background job with no owning execution) stays
+   world-only, exactly as `0072` always said; `record_understanding_disagreement_v1` is kept for it. A correction is never
+   anchored to every open Session of the person.
+4. PG-02 (`0151`) re-evaluation that runs inside a Session's own durable post-response execution is that Session's
+   event (`background_reevaluate_withdrawn_hypothesis_evidence_v2`, captured for the execution that owns the source
+   turn); without such an execution it is world-only. The resolution («I agree now») changes no Hypothesis row and so has
+   nothing to anchor.
+5. `transition_hypothesis_v2` (`0036`) has no API route today and is not given a Session parameter; when a route exists
+   it inherits this rule.
+
+### C-2 — Relations enter the historical law; every semantic mutation has its revision (D-CTKL-02, option S2; CTKL-01/SRS)
+
+1. Each new record of the relation ledger (`0210`) carries a **disclosure anchor**: the Session, Session Position, same-SP
+   sequence and World Semantic Clock version of the capture its own transaction began. The understood position
+   (`understood_session_id`, `understood_sp`: the unit whose words made it clear) and the disclosure position (the Live
+   Head at record time) are two facts. Replay names the first; availability follows the second.
+2. **The relation law.** NOW: the latest record of a pair by commit order (`anchor_world_version`, then `id`). AT
+   `(S, TC)`: an anchored record is known exactly as every other `0072` family —
+   `(anchor_session_id = S AND anchor_session_position <= TC) OR anchor_world_version <= baseline(S)`. A legacy record
+   (no anchor: written before `0213`) keeps `0210`'s commit-instant law unchanged; no anchor is invented for it and no
+   history is rewritten.
+3. Consequences, stated so no one has to infer them: a relation recorded after the Live Head moved on is first known at
+   the Live Head of its record, never at a sealed position (`QAN-BL-INTEL-10` is removed); a Session that was already
+   open when another Session recorded a relation does not learn it by commit instant — it learns it only through its own
+   events, while a Session begun afterwards knows it by baseline (the `0072` rule, now applied to relations); the Replay
+   moment read v3 (`0211`) shows relations from the moment QANDEEL actually held them.
+4. **The revision.** A capturing transaction advances the person's World Semantic Clock by exactly one, held until
+   commit. The `0210` writer captures only when it is about to write a name or a relation (`ALREADY_RECORDED` writes
+   nothing and advances nothing); the `0198` alias writer captures world-only before its insert, after its own locks
+   (its `lock_timeout`, naming lock, clock `FOR SHARE` and per-Session bounds are kept verbatim). Lock order in every
+   capturing transaction: the Session Semantic Clock, the World Semantic Clock, then the writer's own locks.
+5. **The signal.** `get_session_live_state_v2` = v1's columns + `world_version`; the additive route
+   `GET /conversation/sessions/:sessionId/temporal/v2` answers `SessionTemporalSnapshotV2 = SessionTemporalSnapshot &
+   { worldVersion }`. v1 (the RPC, the route, the wire type) is untouched for installed builds. A client that compares the
+   revision re-reads the open head when it advances (CP-2; Task 5 owns the mobile delivery and the map).
+
+### C-3 — One topic's knowledge across conversations (D-CTKL-03, E-C)
+
+1. `get_my_thread_knowledge_v1(thread, limit, offset)` — `GET /conversation/threads/:threadId/knowledge` — answers the
+   caller's accumulated, present-tense knowledge of ONE owned topic in one read: the topic (the `0210` name law), the
+   Sessions it grew in, its current relations, and every Reading currently bound to it anywhere, each with its present
+   status and version, the present reliance gate exactly as projection v2 applies it, its first-formed and last-revised
+   instants, its appearances, its historical lineage, its evidence links with their present standing, the reader's
+   contests, its latest exact-version Confidence, its open gaps and its competing Readings.
+2. Reused authority only: no new table, no derived meaning, no reordering by the API. Bounded pages (`limit` 1..64,
+   default 32; `offset >= 0`) with a total count; an unowned or unknown topic is not found; another person reads
+   nothing. Task 5 presents it (CP-2); this amendment adds no screen.
+
+### C-4 — The reply is grounded in time and topic (D-CTKL-04, mandatory and expanded)
+
+1. The reply context of a turn (`<hypothesis_reasoning_context>`) is built from `get_my_reading_context_v1(session,
+   terms, 32, 16)`: the caller's most recently revised Readings AND the Readings in the turn's context — bound, in any
+   conversation, to a topic of this Session (topic continuity), or linked as evidence to a Memory the `0171` semantic
+   index returns for the turn's own terms (the ONE Memory tokenizer, `memoryRetrievalTerms`). The database orders the
+   in-context Readings first; the API keeps that order and its frozen bounds (8 items, 24 000 characters, focus first,
+   contests next). Recency stays one signal; it is no longer the only one. No embedding, similarity, score or rank is
+   introduced; `QAN-BL-CTX-01` is not reopened.
+2. Each item carries `formedOn` and `lastRevisedOn` (the days QANDEEL formed and last revised it, UTC), `topic` (its
+   topic's present name, or null), `fromConversationOn` (the day its conversation began, or null) and `selectedBy`
+   (`RECENT`, `TOPIC_CONTINUITY`, `EVIDENCE_TERMS`, `TOPIC_CONTINUITY_AND_EVIDENCE_TERMS`). The envelope carries `today`
+   and `timeZone: 'UTC'`. The model is told, in the same preamble, that these are the dates of QANDEEL's own knowledge and
+   never the dates of anything a Reading describes, that `today` is the one date to reason from, and that `selectedBy`
+   says nothing about strength or truth. `hypotheses.created_at` is never treated as an event date.
+3. A caller that names no Session (the W3-CORR-U compiled proof, any Session-less caller) gets the unchanged current list
+   with no grounding facets. The person's time zone is not known server-side; `UTC` is stated explicitly and the gap is
+   reported to the Product Owner, not papered over.
+
+### C-5 — A Reading grows in the conversation where its topic continues (the mandatory cross-session evolution)
+
+1. A Reading bound to a topic of this Session, formed in another conversation, is an association target in this one:
+   the per-target wrapper (`0032`), the batch core's pre-lock predicate (`0150`, re-stated by `0213` with exactly this one
+   widening) and the API authority (`prepareFromCanonicalState` / `authorizeFromCanonicalState`) admit a target that is
+   in the Session's context — its own scope, or bound to one of the Session's topics — and nothing else. The API reads
+   the admissible set from the database (`background_session_context_reading_ids_v1`, service_role, bounded) so the
+   provider is offered exactly what the database will admit; a batch naming anything else is rejected whole, as before.
+2. A cross-conversation evidence commit records the Reading's appearance in THIS Session at the execution's capture
+   position, so this conversation's map shows the developed Reading from here on, while the earlier conversation's history
+   (its own Session's events only, or its baseline) never gains what was learned later. Identity, lineage, evidence
+   attribution (the execution's own fresh Memory) and ownership are unchanged. The model still decides whether anything
+   relates; only the universe it may choose from is wider.
+
+### C-6 — What this amendment does not do
+
+No new relationship kind or storage beyond the anchor columns; no Reading↔Reading cross-topic relation storage
+(nothing authoritative produces it); no prompt restriction; no relevance ranking; no voice remediation; no Replay
+restriction; no second projection or notification mechanism; no polling; no backfill of legacy relation records; no
+change to Motion's observer (`knowledge-motion.ts`): under C-2 its `later()` branch sees formation, revision and
+withdrawal, and its `same()` branch becomes unreachable for relations, without a line changed.
+
+## 3. Amendments to earlier authority (each binds only on merge)
+
+| Authority | Provision | Amended wording |
+| --- | --- | --- |
+| INTEL-RECOVERY-01 amendment, R-12.4 | "The historical view (`server_read_thread_relations_v1` with a position) answers what was understood AT that position" | The historical view answers what QANDEEL **held** at that position: a relation understood at `understood_sp` is known in Session S from its disclosure anchor onward — `(anchor_session_id = S AND anchor_session_position <= TC) OR anchor_world_version <= baseline(S)` — and a legacy record (no anchor) by `0210`'s commit-instant law. "Never earlier than its unit's position" stands; "known at that position" now also means "recorded before that position sealed". |
+| `0211` (header authority: "0210's law: a record of that session at or before it, or a record written before the unit at that position was committed") | the relation law the authorized reads wrap | Superseded for anchored records by C-2.2; `0211`'s reads (`thread_relations_known_v1`, `get_my_thread_relations_v1`, the Replay moment read v3) are unchanged in shape and wrap `0213`'s redefined reader. The applied migration file is historical text and is not edited; the authoritative statement is `0213`'s header and this table. |
+| `0072` wording (the availability law; [`historical-projection-v1.md`](../../../historical-projection-v1.md)) | "Availability of an event in Session S at TC is exactly: `(session_id = S AND session_position <= TC) OR world_version <= baseline(S)`" | One sentence added: a World Semantic Clock version may carry no event row (a name, alias or relation revision); membership is by event version ≤ baseline, so such a version is harmless. The relation ledger's anchored records are a family under the law. |
+| LIVE-KNOWLEDGE-MOTION-01 amendment, K-1.4 | "The minimum authoritative distinction … is for the Product Owner" | Decided (D-CTKL-02, S2): the `0210` writer advances the World Semantic Clock and anchors each record; the four residual limits of K-1.4 are withdrawn on merge (a relation written between two reads of one revision is seen at its own later revision and animates; a withdrawal is stated at its own revision; another Session's relation is known by this Session's events or baseline, never by position alone; nothing plays "one commit late" for want of a revision). K-1.4's same-revision rule stays as written — it is simply never reached for relations. |
+
+## 4. Reconciled with
+
+- `QAN-BL-INTEL-09`: resolved in authority by C-1 (CP-1); its exit criterion (live disclosure proven on a physical
+  device) is CP-2's.
+- `QAN-BL-INTEL-10` (admitted by this task): removed by C-2.3 on merge.
+- `QAN-BL-VIS-05`: owned by `SEMANTIC-ZOOM-RICHNESS-01` while Task 5 is open; re-owned to `CTKL-01/SRS` at Task 5's
+  closure, as Task 5 proposed; its exit criterion is CP-2's HONOR proof.
+- `QAN-BL-CTX-01`: not reopened; C-4 is additive provenance and database-side selection by two existing authorities, not
+  a relevance ranking; its owner stays `QAN-CTX-01`.
+- `QAN-BL-INTEL-07`, `QAN-BL-MOT-05`, `QAN-BL-VOICE-10/11`, `QAN-BL-INTEL-08`, `QAN-BL-CI-07`: unchanged;
+  `HONOR-CORR-01` stays suspended.

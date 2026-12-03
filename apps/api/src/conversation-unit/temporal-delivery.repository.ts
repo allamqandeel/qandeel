@@ -1,7 +1,9 @@
 // T-03A2 - the authenticated temporal read seam, extended ADDITIVELY by T-03D
 // with the authoritative current Live Focus and the LF transition catch-up.
 //
-// Three owner-scoped reads and nothing else:
+// Three owner-scoped reads and nothing else (plus, since CROSS-TOPIC-KNOWLEDGE-
+// LINKS-01, the v2 form of the first, which adds the person's World Semantic
+// Clock version - the semantic revision signal - and nothing more):
 //
 //   * the current Session live state (`LH`, derived from the Session Semantic
 //     Clock's `current_sp`, and `LF`, derived from the LF transition history);
@@ -17,7 +19,7 @@
 // returns no committed text, no analysis, no Reading, no Thread name, no Home,
 // no same-SP sequence, no K/V and no historical projection. T-03C owns history.
 
-import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot, SessionTemporalSnapshotV2 } from '@qandeel/runtime';
 import type { SupabaseDataApiService } from '../conversation/supabase-data-api.service';
 import { mapLiveFocusValue, mapStoredLiveFocusTransitions } from '../live-focus/conversation-semantic-runtime-mapper';
 import { ConversationSemanticIntegrityError } from '../live-focus/conversation-semantic-runtime.types';
@@ -33,6 +35,10 @@ interface SessionLiveStateRow {
   readonly live_focus_kind: string;
   readonly live_focus_ref: string | null;
   readonly live_focus_sp: number | null;
+}
+/** CTKL-01 (migration 0213): the v1 row plus the person's World Semantic Clock version. */
+interface SessionLiveStateRowV2 extends SessionLiveStateRow {
+  readonly world_version: number;
 }
 
 interface CommittedEventRow {
@@ -67,6 +73,14 @@ export function toCommittedWireEvent(row: CommittedEventRow): ConversationalUnit
 
 const invalidDelivery = (): never => { throw new ConversationSemanticIntegrityError('LIVE_FOCUS_DELIVERY_MISMATCH'); };
 
+/** The one mapping of a live-state row onto the frozen v1 snapshot (v2 adds its own column on top of it). */
+function toSnapshot(row: SessionLiveStateRow): SessionTemporalSnapshot {
+  const liveFocus = mapLiveFocusValue(row.live_focus_kind, row.live_focus_ref, invalidDelivery);
+  if (row.live_focus_sp !== null && !(Number.isSafeInteger(row.live_focus_sp) && row.live_focus_sp >= 1)) return invalidDelivery();
+  if (row.live_head === null && (liveFocus.kind !== 'NONE' || row.live_focus_sp !== null)) return invalidDelivery();
+  return { sessionId: row.session_id, liveHead: row.live_head, liveFocus: toLiveFocusWireValue(liveFocus), liveFocusAtSp: row.live_focus_sp };
+}
+
 export class TemporalDeliveryRepository {
   constructor(private readonly dataApi: SupabaseDataApiService) {}
 
@@ -82,10 +96,23 @@ export class TemporalDeliveryRepository {
     });
     const row = rows[0];
     if (!row) return undefined;
-    const liveFocus = mapLiveFocusValue(row.live_focus_kind, row.live_focus_ref, invalidDelivery);
-    if (row.live_focus_sp !== null && !(Number.isSafeInteger(row.live_focus_sp) && row.live_focus_sp >= 1)) return invalidDelivery();
-    if (row.live_head === null && (liveFocus.kind !== 'NONE' || row.live_focus_sp !== null)) return invalidDelivery();
-    return { sessionId: row.session_id, liveHead: row.live_head, liveFocus: toLiveFocusWireValue(liveFocus), liveFocusAtSp: row.live_focus_sp };
+    return toSnapshot(row);
+  }
+
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-02 / S2, migration 0213): the same live truth plus the person's World
+   * Semantic Clock version, the client's semantic revision signal (a relation understood or corrected, a topic named or
+   * renamed, a Reading formed or revised all advance it). The same owner-scoped definer idiom as v1; v1 is untouched.
+   */
+  async getSessionTemporalStateV2(accessToken: string, sessionId: string): Promise<SessionTemporalSnapshotV2 | undefined> {
+    const rows = await this.dataApi.request<SessionLiveStateRowV2[]>(accessToken, 'rpc/get_session_live_state_v2', {
+      method: 'POST',
+      body: JSON.stringify({ p_session_id: sessionId }),
+    });
+    const row = rows[0];
+    if (!row) return undefined;
+    if (!(Number.isSafeInteger(row.world_version) && row.world_version >= 0)) return invalidDelivery();
+    return { ...toSnapshot(row), worldVersion: row.world_version };
   }
 
   /**

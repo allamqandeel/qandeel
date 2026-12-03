@@ -94,6 +94,20 @@ function originalStatement(t) {
   return statement.replace(/^CREATE (OR REPLACE )?FUNCTION public\.\w+\(/u, `CREATE OR REPLACE FUNCTION public.${t.live}(`);
 }
 
+/**
+ * CROSS-TOPIC-KNOWLEDGE-LINKS-01 re-anchor (migration 0213, D-CTKL-04 / cross-session Reading evolution): the batch core is
+ * live as 0213's declared re-statement of this 0150 body - the one pre-lock predicate widened from the Session's own
+ * Readings to those AND the Readings in the Session's context, and nothing else. 0213 is in place when its helper exists.
+ */
+const CTKL_SCOPE_PREDICATE = "      AND h.scope='CONVERSATION_SESSION:'||execution_row.session_id::text";
+const CTKL_CONTEXT_PREDICATE = "      -- CTKL-01 (0213): the Session's own Readings AND the Readings in its context (bound to one of its topics).\n"
+  + "      AND (h.scope='CONVERSATION_SESSION:'||execution_row.session_id::text\n"
+  + '           OR public.reading_in_session_context_v1(execution_row.user_id, execution_row.session_id, h.id))';
+async function ctklContextApplied(rows) {
+  const [{ applied }] = await rows("SELECT to_regprocedure('public.reading_in_session_context_v1(uuid,uuid,uuid)') IS NOT NULL AS applied");
+  return applied;
+}
+
 /** The twelve deterministic entry points and the exact stale messages each lets escape as PT409. */
 const DETERMINISTIC = {
   transition_hypothesis_v2: ['Stale hypothesis version.'],
@@ -276,8 +290,16 @@ async function verifyCatalog(report) {
       }
       // S8B-05 CP3 re-anchor (migration 0191): the coordinator is live as 0191's declared re-statement of this 0150 body.
       const successor = t.live === 'commit_finalized_exchange_with_full_semantic_chain_v1' && await liveCallHalvesApplied(rows);
-      assert.equal(live.prosrc.replace(/\r\n/gu, '\n'), successor ? liveCallHalfBody('full-coordinator-o3a') : transform(t, origin.body),
-        `${t.live}: the live body is the approved substitution${successor ? ' (and its declared 0191 successor)' : ''}`);
+      // CTKL-01 (0213): the batch core's declared re-statement, itself exactly this body with the one context widening.
+      const widened = t.live === 'execute_post_response_hypothesis_update_batch_v1_core' && await ctklContextApplied(rows);
+      let expected = successor ? liveCallHalfBody('full-coordinator-o3a') : transform(t, origin.body);
+      if (widened) {
+        expected = statementOf(migrationText('0213_'), t.live).body;
+        assert.equal(expected, mutated(transform(t, origin.body), CTKL_SCOPE_PREDICATE, CTKL_CONTEXT_PREDICATE),
+          `${t.live}: 0213 re-states the 0150 body with exactly the one context widening`);
+      }
+      assert.equal(live.prosrc.replace(/\r\n/gu, '\n'), expected,
+        `${t.live}: the live body is the approved substitution${successor ? ' (and its declared 0191 successor)' : widened ? ' (and its declared 0213 successor)' : ''}`);
       if (t.sites !== 'CATCHER') assert.equal(live.prosrc.includes("ERRCODE='40001'"), false, `${t.live}: no 40001 refusal remains`);
       assert.equal(statementOf(M0150, t.live).statement, transform(t, originalStatement(t)), `${t.live}: 0150 is the defining statement, substituted`);
     }

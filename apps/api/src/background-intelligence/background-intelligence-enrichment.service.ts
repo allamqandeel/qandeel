@@ -35,6 +35,9 @@ import { BackgroundIntelligenceExecutionContext, isBackgroundIntelligenceExecuti
 import { BACKGROUND_INTELLIGENCE_DATA_API } from './background-intelligence.types';
 import { type BackgroundCanonicalSourceTurn, type BackgroundIntelligenceDataApiService } from './background-intelligence-data-api.service';
 
+/** CTKL-01: the canonical UUID shape of a Reading id answered by the Session-context read. */
+const CONTEXT_READING_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
 @Injectable()
 export class BackgroundIntelligenceEnrichmentService {
  constructor(@Inject(BACKGROUND_INTELLIGENCE_DATA_API)private readonly data:BackgroundIntelligenceDataApiService,private readonly evaluator:MemoryWriteEvaluatorService,private readonly himReasoning:HimReasoningConsumptionService){}
@@ -164,6 +167,14 @@ export class BackgroundIntelligenceEnrichmentService {
  // INTEL-TM-01 (CC-4): the bounded withdrawal housekeeping for this execution's reader. It runs no provider and owns no
  // retry: the database derives what is pending, and a later execution derives it again. It answers the number of
  // Hypotheses re-evaluated, and anything else is an integrity failure for the caller's fail-soft handling.
+ // CTKL-01 (0213, cross-session Reading evolution): the Readings in this Session's context beside its own - the ids the
+ // association authority may offer as targets. Ids only, bounded by the active cap; anything else is an integrity failure.
+ async listSessionContextReadingIds(context:BackgroundIntelligenceExecutionContext):Promise<ReadonlySet<string>>{
+  this.assert(context);const ids=await this.data.listSessionContextReadingIds(context);
+  if(!Array.isArray(ids)||ids.length>MAX_ACTIVE_HYPOTHESES||ids.some(id=>typeof id!=='string'||!CONTEXT_READING_ID.test(id)))throw new Error('BACKGROUND_SESSION_CONTEXT_INTEGRITY');
+  return new Set(ids);
+ }
+
  async reevaluateWithdrawnHypothesisEvidence(context:BackgroundIntelligenceExecutionContext):Promise<number>{
   this.assert(context);const count=await this.data.reevaluateWithdrawnHypothesisEvidence(context,PERSONAL_EVIDENCE_REEVALUATION_LIMIT);
   if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0||count>PERSONAL_EVIDENCE_REEVALUATION_LIMIT)throw new Error('PERSONAL_EVIDENCE_REEVALUATION_INTEGRITY');

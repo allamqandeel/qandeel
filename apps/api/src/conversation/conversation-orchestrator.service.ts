@@ -435,7 +435,8 @@ export class ConversationOrchestratorService {
       // before any of these launches, so a blocked turn performs zero Memory,
       // Hypothesis, Recommendation and provider work.
       const foregroundGatherPromise = this.foregroundIntelligenceGatherer.gather({
-        userId, accessToken, content: userTurn.content, path: selection.path,
+        // CTKL-01 (D-CTKL-04): the turn's own conversation grounds the Hypothesis read (0213).
+        userId, accessToken, content: userTurn.content, path: selection.path, sessionId: userTurn.session_id,
       });
       // The swallow handler is attached IMMEDIATELY so a hard gather failure
       // that settles while the Human Intelligence lane is still being awaited

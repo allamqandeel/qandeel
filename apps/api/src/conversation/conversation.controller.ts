@@ -37,6 +37,13 @@ export class ConversationController {
     return this.conversations.renameThread(userId, accessToken, threadId, body);
   }
 
+  // CTKL-01 E-C (D-CTKL-03): what QANDEEL knows about one owned Personal topic (migration 0213), one page of its Readings.
+  @Get('threads/:threadId/knowledge')
+  topicKnowledge(@Req() request: AuthenticatedRequest, @Param('threadId') threadId: string, @Query() query: Record<string, unknown>) {
+    const { userId, accessToken } = request.authenticatedUser;
+    return this.conversations.topicKnowledge(userId, accessToken, threadId, query ?? {});
+  }
+
   @Get('sessions/:sessionId')
   resumeSession(@Req() request: AuthenticatedRequest, @Param('sessionId') sessionId: string) {
     const { userId, accessToken } = request.authenticatedUser;

@@ -30,6 +30,25 @@ describe('the authenticated temporal read seam', () => {
     expect(JSON.parse(request.mock.calls[0][2].body as string)).toEqual({ p_session_id: 'session-1' });
   });
 
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0213): the v2 read is v1's row plus the World Semantic Clock version, through its own
+  // owner-scoped definer command; a malformed version fails closed; an invisible Session is absent.
+  it('reads the Session live state v2: v1 plus the person\'s World Semantic Clock version, owner-scoped', async () => {
+    const { request, api } = dataApi([{ session_id: 'session-1', live_head: 12, live_focus_kind: 'THREAD', live_focus_ref: THREAD, live_focus_sp: 9, world_version: 41 }]);
+    await expect(new TemporalDeliveryRepository(api).getSessionTemporalStateV2('token-a', 'session-1'))
+      .resolves.toEqual({ sessionId: 'session-1', liveHead: 12, liveFocus: { kind: 'THREAD', threadId: THREAD }, liveFocusAtSp: 9, worldVersion: 41 });
+    expect(request.mock.calls[0][0]).toBe('token-a');
+    expect(request.mock.calls[0][1]).toBe('rpc/get_session_live_state_v2');
+    expect(JSON.parse(request.mock.calls[0][2].body as string)).toEqual({ p_session_id: 'session-1' });
+    await expect(new TemporalDeliveryRepository(dataApi([]).api).getSessionTemporalStateV2('token-a', 'session-x')).resolves.toBeUndefined();
+    for (const world_version of [-1, 1.5, null, '3']) {
+      const row = { session_id: 'session-1', live_head: null, live_focus_kind: 'NONE', live_focus_ref: null, live_focus_sp: null, world_version };
+      await expect(new TemporalDeliveryRepository(dataApi([row]).api).getSessionTemporalStateV2('token-a', 'session-1')).rejects.toBeInstanceOf(ConversationSemanticIntegrityError);
+    }
+    const before = { session_id: 'session-1', live_head: null, live_focus_kind: 'NONE', live_focus_ref: null, live_focus_sp: null, world_version: 0 };
+    await expect(new TemporalDeliveryRepository(dataApi([before]).api).getSessionTemporalStateV2('token-a', 'session-1'))
+      .resolves.toEqual({ sessionId: 'session-1', liveHead: null, liveFocus: { kind: 'NONE' }, liveFocusAtSp: null, worldVersion: 0 });
+  });
+
   it('returns the technical absence sentinel with LF NONE, never a zero Live Head', async () => {
     const { api } = dataApi([{ session_id: 'session-1', live_head: null, live_focus_kind: 'NONE', live_focus_ref: null, live_focus_sp: null }]);
     await expect(new TemporalDeliveryRepository(api).getSessionTemporalState('token-a', 'session-1'))

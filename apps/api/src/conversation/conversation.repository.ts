@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type {
   ConversationExchange, ConversationSession, ConversationSessionCatalogEntry, ConversationSessionTitle,
-  ConversationThreadAlias, ConversationTurn,
+  ConversationThreadAlias, ConversationThreadKnowledge, ConversationTurn,
 } from './conversation.types';
 import { DataApiError, readDataApiUpstreamIdentity, SupabaseDataApiService } from './supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from './supabase-service-role-api.service';
@@ -76,6 +76,14 @@ export class ConversationRepository {
    * then gives way (55P03) rather than hold them up. An attempt that gave way wrote nothing, so it is retried a bounded
    * number of times, briefly; a rename that still cannot run fails as before.
    */
+  // CTKL-01 E-C (migration 0213): what the caller knows about one of their topics, one read, one page of its Readings.
+  // The database derives the caller and refuses a topic they do not own (42501 -> 403) or a page out of bounds (22023 -> 400).
+  readThreadKnowledge(accessToken: string, threadId: string, limit: number, offset: number): Promise<ConversationThreadKnowledge[]> {
+    return this.dataApi.request<ConversationThreadKnowledge[]>(accessToken, 'rpc/get_my_thread_knowledge_v1', {
+      method: 'POST', body: JSON.stringify({ p_thread_id: threadId, p_limit: limit, p_offset: offset }),
+    });
+  }
+
   async setThreadAlias(accessToken: string, threadId: string, alias: string): Promise<ConversationThreadAlias> {
     for (let attempt = 1; ; attempt += 1) {
       try {
