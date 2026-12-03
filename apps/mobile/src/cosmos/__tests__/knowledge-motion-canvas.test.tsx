@@ -50,10 +50,10 @@ const scene: SceneInput = {
 const STAGE = compileStage(scene);
 const HOME = { cx: 0, cy: 0, scale: 1 };
 
-function canvas(world: 'PERSONAL' | 'PUBLIC', motion: readonly CanvasMotionItem[]) {
+function canvas(world: 'PERSONAL' | 'PUBLIC', motion: readonly CanvasMotionItem[], stage = STAGE) {
   return (
     <CosmosCanvas
-      world={world} stage={STAGE} held={null} rung={0} rtl={false} initialCamera={HOME} mode="FULL" drift={false}
+      world={world} stage={stage} held={null} rung={0} rtl={false} initialCamera={HOME} mode="FULL" drift={false}
       onPanEnd={() => undefined} onPinchEnd={() => undefined} onTap={() => undefined}
       accessibilityLabel="world" zoomInLabel="in" zoomOutLabel="out" onZoomIn={() => undefined} onZoomOut={() => undefined}
       labelOf={() => ''} onActivate={() => undefined} motion={motion}
@@ -90,5 +90,27 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the canvas', () => {
     const plain = atlases(view);
     await act(async () => { view.rerender(canvas('PUBLIC', [{ seq: 1, id: TOPIC, treatment: 'RESOLVE' }])); });
     expect(atlases(view)).toBe(plain);
+  });
+
+  it('K-1.2 authorization lost while an item plays: the mark leaves the stage, and nothing of it is drawn on its own', async () => {
+    const view = await mount('PERSONAL', []);
+    await act(async () => { view.rerender(canvas('PERSONAL', [{ seq: 1, id: READING, treatment: 'RESOLVE' }])); });
+    expect(atlases(view)).toBe(STAGE.layers.length + 4);
+    // The next stage no longer discloses the Reading (a refusal, a revoked authorization): its item is still retained,
+    // but it has no span to draw, so the rung is drawn exactly as without motion.
+    const without = compileStage({ ...scene, entities: scene.entities.filter((e) => e.id !== READING) });
+    await act(async () => { view.rerender(canvas('PERSONAL', [{ seq: 1, id: READING, treatment: 'RESOLVE' }], without)); });
+    expect(atlases(view)).toBe(without.layers.length);
+  });
+
+  it('§7.2 a number the canvas already holds is never played, whatever mark it names: the owners\' ONE sequence is what keeps new knowledge new', async () => {
+    const view = await mount('PERSONAL', [{ seq: 1, id: TOPIC, treatment: 'RESOLVE' }]);
+    const plain = atlases(view);
+    // A per-owner count restarting at 1 under the same canvas would be taken for played…
+    await act(async () => { view.rerender(canvas('PERSONAL', [{ seq: 1, id: READING, treatment: 'RESOLVE' }])); });
+    expect(atlases(view)).toBe(plain);
+    // …while the next number of the one sequence is played.
+    await act(async () => { view.rerender(canvas('PERSONAL', [{ seq: 2, id: READING, treatment: 'RESOLVE' }])); });
+    expect(atlases(view)).toBe(plain + 4);
   });
 });

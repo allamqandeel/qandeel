@@ -4,9 +4,10 @@
  * The fixture server below answers the real projection client; the store, the ONE projection cache, the coordinator and
  * the owner are the production ones. Only the live presence the owner reads (`liveDriver.getStatus()`'s foreground and
  * failures, and the foreground signal's transitions) is driven by the test, so no real catch-up timer races the reads.
- * The C-series: the owner's motion follows a Live Head advance (a topic established), a semantic event at the same Live
- * Head (a relation), a revision of a relation and its withdrawal; it stays silent on a mount, a rename, a background
- * period, a failed delivery, a pinned position and a return from it, and a second owner over the same runtime.
+ * The O-series (this file's own labels; the contract's acceptance matrix is mapped in the record, §5): the owner's
+ * motion follows a Live Head advance (a topic established), a semantic event at the same Live Head (a relation), a
+ * revision of a relation and its withdrawal; it stays silent on a mount, a rename, a background period, a failed
+ * delivery, a pinned position and a return from it, and a second owner over the same runtime.
  */
 import { createPersonalCosmosOwner, type CosmosWorldOwner, type KnowledgeMotionItem } from '../../cosmos/product';
 import { mapProjectionRequest } from '../../map';
@@ -102,14 +103,14 @@ const analysed = async (h: IntegrationHarness, read: () => Promise<void>) => {
   await read();
 };
 
-describe('LIVE-KNOWLEDGE-MOTION-01 — the owner names committed knowledge (C01–C04)', () => {
-  it('C01 mount: everything already known is a baseline, never announced', async () => {
+describe('LIVE-KNOWLEDGE-MOTION-01 — the owner names committed knowledge (O-01–O-04)', () => {
+  it('O-01 mount: everything already known is a baseline, never announced', async () => {
     const { owner } = await live();
     expect(owner.getSnapshot().status).toBe('READY');
     expect(motionOf(owner)).toEqual([]);
   });
 
-  it('C02 a topic established by the next message forms, and the stage records where its drawing lands', async () => {
+  it('O-02 a topic established by the next message forms, and the stage records where its drawing lands', async () => {
     const { h, owner, read } = await live();
     server.topics.push({ id: 'thread-c', x: String(2 * STEP), establishedSp: 7, name: 'Travel' });
     advance(h, 7);
@@ -121,7 +122,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the owner names committed knowledge (C01�
     expect(owner.getSnapshot().camera).toEqual({ cx: 0, cy: 0, scale: 1 });
   });
 
-  it('C03 a relation committed by QANDEEL\'s analysis at the same Live Head; then its kind revised; then withdrawn', async () => {
+  it('O-03 a relation committed by QANDEEL\'s analysis at the same Live Head; then its kind revised; then withdrawn', async () => {
     const { h, owner, read } = await live();
     server.relations = [{ a: 'thread-a', b: 'thread-b', kind: 'RELATED' }];
     await analysed(h, read);
@@ -138,7 +139,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the owner names committed knowledge (C01�
     expect((owner.getSnapshot().list.layers[0].spans ?? []).some((span) => span.id.startsWith('TIE:'))).toBe(false);
   });
 
-  it('C04 a rename (a new served name, a new revision) is not knowledge: no motion', async () => {
+  it('O-04 a rename (a new served name, a new revision) is not knowledge: no motion', async () => {
     const { h, owner, read } = await live();
     server.topics = server.topics.map((t) => (t.id === 'thread-a' ? { ...t, name: 'My work' } : t));
     await analysed(h, read);
@@ -146,8 +147,8 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the owner names committed knowledge (C01�
   });
 });
 
-describe('LIVE-KNOWLEDGE-MOTION-01 — a broken presence replays nothing (C05–C10)', () => {
-  it('C05 background: what was committed while away is learned on return, never played', async () => {
+describe('LIVE-KNOWLEDGE-MOTION-01 — a broken presence replays nothing (O-05–O-10)', () => {
+  it('O-05 background: what was committed while away is learned on return, never played', async () => {
     const { h, owner, presence, read } = await live();
     presence.signal.set('INACTIVE');
     server.topics.push({ id: 'thread-c', x: String(2 * STEP), establishedSp: 7, name: 'Travel' });
@@ -163,7 +164,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — a broken presence replays nothing (C05–
     expect(newSince(owner, 0)).toEqual([{ id: 'THREAD:thread-d', treatment: 'RESOLVE' }]);
   });
 
-  it('C06 a failed live delivery: its recovery catch-up is not announced', async () => {
+  it('O-06 a failed live delivery: its recovery catch-up is not announced', async () => {
     const { h, owner, presence, read } = await live();
     presence.failures = 2;
     server.topics.push({ id: 'thread-c', x: String(2 * STEP), establishedSp: 7, name: 'Travel' });
@@ -174,7 +175,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — a broken presence replays nothing (C05–
     expect(motionOf(owner)).toEqual([]);
   });
 
-  it('C07 a pinned earlier position, and the return to the Live Head, replay nothing', async () => {
+  it('O-07 a pinned earlier position, and the return to the Live Head, replay nothing', async () => {
     const { h, owner, read } = await live();
     expect(h.ready().store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(3) }).outcome).toBe('APPLIED');
     await read();
@@ -186,7 +187,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — a broken presence replays nothing (C05–
     expect(motionOf(owner)).toEqual([]);
   });
 
-  it('C08 a new owner over the same runtime (a remount, a return to the Map) starts from what is known', async () => {
+  it('O-08 a new owner over the same runtime (a remount, a return to the Map) starts from what is known', async () => {
     const { h, owner, presence, read } = await live();
     server.topics.push({ id: 'thread-c', x: String(2 * STEP), establishedSp: 7, name: 'Travel' });
     advance(h, 7);
@@ -199,7 +200,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — a broken presence replays nothing (C05–
     expect(motionOf(again)).toEqual([]);
   });
 
-  it('C09 the same revision delivered again (a refresh, a duplicate) changes nothing', async () => {
+  it('O-09 the same revision delivered again (a refresh, a duplicate) changes nothing', async () => {
     const { h, owner, read } = await live();
     const request = mapProjectionRequest(h.ready().store.getState())!;
     await h.ready().projection.refresh(request);
@@ -207,7 +208,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — a broken presence replays nothing (C05–
     expect(motionOf(owner)).toEqual([]);
   });
 
-  it('C10 the retained items are bounded', async () => {
+  it('O-10 the retained items are bounded', async () => {
     const { h, owner, read } = await live();
     for (let n = 0; n < 30; n += 1) {
       server.topics.push({ id: `thread-n${n}`, x: String((n + 3) * STEP), establishedSp: 7 + n, name: `T${n}` });
@@ -216,5 +217,92 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — a broken presence replays nothing (C05–
     }
     expect(motionOf(owner).length).toBe(24);
     expect(motionOf(owner)[23].id).toBe('THREAD:thread-n29');
+  });
+});
+
+/**
+ * K-1.2 / §7.2 — the Product Owner's focused proofs over the PRODUCTION owner (2026-12-03): reconnection followed by
+ * genuine commits, a burst beyond the retained bound, a historical position and the return, and the owner's identity
+ * (one sequence for every owner of the process, so a canvas that outlives an owner is never handed a number twice).
+ */
+describe('LIVE-KNOWLEDGE-MOTION-01 — K-1.2 and the owner lifecycle (§7.2)', () => {
+  it('a reconnection: the catch-up is learned; the genuine commits after it move normally, and nothing stays suppressed', async () => {
+    const { h, owner, presence, read } = await live();
+    presence.failures = 1;
+    server.topics.push({ id: 'thread-c', x: String(2 * STEP), establishedSp: 7, name: 'Travel' });
+    advance(h, 7);
+    await read();
+    presence.failures = 0;
+    // The first read after recovery holds the catch-up: learned.
+    await analysed(h, read);
+    expect(motionOf(owner)).toEqual([]);
+    // Two genuine commits after it: each moves, once.
+    server.topics.push({ id: 'thread-d', x: String(3 * STEP), establishedSp: 8, name: 'Health' });
+    advance(h, 8);
+    await read();
+    expect(newSince(owner, 0)).toEqual([{ id: 'THREAD:thread-d', treatment: 'RESOLVE' }]);
+    const seen = lastSeq(owner);
+    server.relations = [{ a: 'thread-b', b: 'thread-d', kind: 'RELATED' }];
+    await analysed(h, read);
+    expect(newSince(owner, seen)).toEqual([{ id: 'TIE:THREAD:thread-b|THREAD:thread-d', treatment: 'RESOLVE' }]);
+    // No knowledge was lost: the stage draws every topic, and the catch-up's topic is drawn at rest (no span).
+    const hits = owner.getSnapshot().list.layers[0].hits.map((hit) => hit.id);
+    expect(hits).toEqual(expect.arrayContaining(['THREAD:thread-a', 'THREAD:thread-b', 'THREAD:thread-c', 'THREAD:thread-d']));
+  });
+
+  it('a historical position: nothing moves there, nothing of the future is read; the return to the Live Head replays nothing, and the next commit moves', async () => {
+    const { h, owner, read } = await live();
+    expect(h.ready().store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(3) }).outcome).toBe('APPLIED');
+    await read();
+    // At position 3 only the topic established at 2 is disclosed; the one established at 4 is the future.
+    expect(owner.getSnapshot().list.layers[0].hits.map((hit) => hit.id)).toEqual(['THREAD:thread-a']);
+    server.topics.push({ id: 'thread-c', x: String(2 * STEP), establishedSp: 7, name: 'Travel' });
+    advance(h, 7);
+    await flush();
+    expect(motionOf(owner)).toEqual([]);
+    expect(owner.getSnapshot().list.layers[0].hits.map((hit) => hit.id)).toEqual(['THREAD:thread-a']);
+    expect(h.ready().store.dispatch({ type: 'COMMIT_LIVE_EDGE' }).outcome).toBe('APPLIED');
+    await read();
+    expect(motionOf(owner)).toEqual([]);
+    server.topics.push({ id: 'thread-d', x: String(3 * STEP), establishedSp: 8, name: 'Health' });
+    advance(h, 8);
+    await read();
+    expect(newSince(owner, 0)).toEqual([{ id: 'THREAD:thread-d', treatment: 'RESOLVE' }]);
+  });
+
+  it('a burst beyond the retained bound in ONE delivery: the newest 24 move, and the final knowledge is complete', async () => {
+    const { h, owner, read } = await live();
+    for (let n = 0; n < 30; n += 1) server.topics.push({ id: `thread-n${n}`, x: String((n + 3) * STEP), establishedSp: 7, name: `T${n}` });
+    advance(h, 7);
+    await read();
+    expect(motionOf(owner)).toHaveLength(24);
+    const hits = new Set(owner.getSnapshot().list.layers[0].hits.map((hit) => hit.id));
+    for (let n = 0; n < 30; n += 1) expect(hits.has(`THREAD:thread-n${n}`)).toBe(true);
+    // The ones not retained are drawn at rest (no span): nothing is hidden for want of motion.
+    const spans = new Set((owner.getSnapshot().list.layers[0].spans ?? []).map((span) => span.id));
+    expect(spans.size).toBe(24);
+  });
+
+  it('§7.2 owner identity: an owner re-created over the same view (a new runtime or language) continues the ONE sequence', async () => {
+    const { h, owner, presence, read } = await live();
+    server.topics.push({ id: 'thread-c', x: String(2 * STEP), establishedSp: 7, name: 'Travel' });
+    advance(h, 7);
+    await read();
+    const before = lastSeq(owner);
+    expect(before).toBeGreaterThan(0);
+    // LivingAnalysisMap re-creates the owner on a language change; the canvas under the same view stays mounted.
+    owner.dispose();
+    const again = createPersonalCosmosOwner({ runtime: presenceOf(h.ready(), presence), language: 'ar' });
+    owners.push(again);
+    again.setGlass(GLASS);
+    await flush();
+    expect(motionOf(again)).toEqual([]);
+    server.topics.push({ id: 'thread-d', x: String(3 * STEP), establishedSp: 8, name: 'Health' });
+    advance(h, 8);
+    await read();
+    const next = motionOf(again);
+    expect(next.map((item) => item.id)).toEqual(['THREAD:thread-d']);
+    // Never a number the canvas has already played.
+    expect(next[0].seq).toBeGreaterThan(before);
   });
 });

@@ -16,7 +16,8 @@
  *  4. a relation established           — a pair new in the 0210 / 0211 relations;
  *  5. a relation's kind or direction   — the same pair, another kind;
  *  6. a relation withdrawn             — the pair gone while BOTH topics are still disclosed (a `NOT_RELATED` record);
- *  7. existing knowledge newly visible — a Thread new to the read but NOT established in this Session: no formation;
+ *  7. existing knowledge newly visible — a Thread new to the read but NOT established in this Session: no formation,
+ *                                        and the relations it brings into the read are not formed now either;
  *  8. a presentation-only update       — nothing here changed: no change at all.
  * A topic or an appearance that disappears (a refusal, a revoked authorization, a privacy deletion) is not a change of
  * knowledge here: it is gone from the next drawing at once and is never animated. A rename changes no fact read here.
@@ -133,10 +134,16 @@ export function createKnowledgeObserver(): KnowledgeObserver {
             if (world.threads.has(id)) continue;
             changes.push(thread.inSession ? { kind: 'TOPIC_ESTABLISHED', threadId: id } : { kind: 'TOPIC_NEWLY_VISIBLE', threadId: id });
           }
+          const shown = world.threads;
+          // A relation is written only when one of its topics is established. A topic new to the read that was NOT
+          // established now (case 7) brings its relations with it as existing knowledge: a pair new to the read is formed
+          // now only when both topics were shown before, or one of them is established now.
+          const establishedNow = (id: string) => !shown.has(id) && nextWorld.threads.get(id)?.inSession === true;
+          const formedNow = (a: string, b: string) => (shown.has(a) && shown.has(b)) || establishedNow(a) || establishedNow(b);
           for (const [key, kind] of nextWorld.relations) {
             const known = world.relations.get(key);
             const [a, b] = key.split('|');
-            if (known === undefined) changes.push({ kind: 'RELATION_ESTABLISHED', a, b, relation: kind });
+            if (known === undefined) { if (formedNow(a, b)) changes.push({ kind: 'RELATION_ESTABLISHED', a, b, relation: kind }); }
             else if (known !== kind) changes.push({ kind: 'RELATION_REVISED', a, b, from: known, to: kind });
           }
           for (const key of world.relations.keys()) {

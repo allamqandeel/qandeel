@@ -102,6 +102,13 @@ function threadNames(context: MapInspectionContext): ReadonlyMap<string, string>
   return names;
 }
 
+/**
+ * LIVE-KNOWLEDGE-MOTION-01: ONE sequence for every Personal owner of this process. The map re-creates its owner for a new
+ * runtime or language under the SAME view, whose canvas stays mounted and remembers the numbers it has played; a fresh
+ * per-owner count would reuse them and its new knowledge would be taken for played. Numbers only ever grow.
+ */
+let knowledgeMotionSeq = 0;
+
 export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatialCause }: PersonalCosmosOwnerOptions): CosmosWorldOwner {
   const copy = analysisCopy(language);
   const words = publicRelationCopy(language);
@@ -123,7 +130,6 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
    */
   const observer = createKnowledgeObserver();
   let motion: readonly KnowledgeMotionItem[] = [];
-  let motionSeq = 0;
   let watched: readonly HistoricalDisclosure[] = [];
   const heldLive = (): HistoricalDisclosure[] | null => {
     const state = store.getState();
@@ -145,7 +151,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     watched = held;
     const items = knowledgeMotionOf(observer.observe(store.getState().session.id, held));
     if (items.length === 0) return;
-    motion = [...motion, ...items.map((item) => ({ ...item, seq: (motionSeq += 1) }))].slice(-KNOWLEDGE_MOTION_RETAINED);
+    motion = [...motion, ...items.map((item) => ({ ...item, seq: (knowledgeMotionSeq += 1) }))].slice(-KNOWLEDGE_MOTION_RETAINED);
   };
 
   /**

@@ -2,9 +2,10 @@
  * LIVE-KNOWLEDGE-MOTION-01 (WP-1) — the knowledge binding, deterministically.
  *
  * Every case is two (or more) open-head disclosures of ONE Session built from the wire-legal T-04 fixture; the observer
- * must name exactly the change the contract's acceptance matrix names (A01–A08), and nothing for every exclusion
- * (B01–B13): a load, a restart, a duplicate, an older revision, historical navigation, a depth's first read, a rename,
- * an authorization loss and a broken presence. `knowledgeMotionOf` is then checked for its one-treatment-per-mark rule.
+ * must name exactly the change its K-2 case names, and nothing for every K-3 exclusion (E-01–E-13: a load, a restart,
+ * a duplicate, an older revision, historical navigation, a depth's first read, a rename, an authorization loss and a
+ * broken presence). `knowledgeMotionOf` is then checked for its one-treatment-per-mark rule. These labels are this
+ * file's own; the contract's acceptance matrix is mapped in the record (§5).
  */
 import type { DisclosedThreadRelation, HistoricalDisclosure, HistoricalSemanticDepth } from '@qandeel/runtime';
 
@@ -41,15 +42,15 @@ const observe = (...held: HistoricalDisclosure[][]) => {
   return held.map((list) => observer.observe('session-1', list));
 };
 
-describe('LIVE-KNOWLEDGE-MOTION-01 — the acceptance cases (A01–A08)', () => {
-  it('A01: a topic established in this Session at a later Live Head is a new topic', () => {
+describe('LIVE-KNOWLEDGE-MOTION-01 — the eight K-2 cases', () => {
+  it('K-2 case 1: a topic established in this Session at a later Live Head is a new topic', () => {
     const [first, next] = observe([at({ lh: 4 })], [at({ lh: 5, threads: [T1, T2] })]);
     expect(first).toEqual([]);
     expect(next).toEqual([{ kind: 'TOPIC_ESTABLISHED', threadId: 't2' }]);
     expect(knowledgeMotionOf(next)).toEqual([{ id: 'THREAD:t2', treatment: 'RESOLVE' }]);
   });
 
-  it('A02: a new appearance in an existing topic is knowledge added; its host indicates it only above the THREAD rung', () => {
+  it('K-2 case 2: a new appearance in an existing topic is knowledge added; its host indicates it only above the THREAD rung', () => {
     const one: AppearanceFixture = { bindingId: 'b1', threadId: 't1', readingId: 'r1', boundSp: 2 };
     const two: AppearanceFixture = { bindingId: 'b2', threadId: 't1', readingId: 'r2', boundSp: 5 };
     const [, next] = observe([at({ lh: 4, depth: 'THREAD', appearances: [one] })], [at({ lh: 5, depth: 'THREAD', appearances: [one, two] })]);
@@ -60,7 +61,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the acceptance cases (A01–A08)', () => 
     ]);
   });
 
-  it('A03: a Reading whose version changed is a semantic correction, stated by each of its appearances', () => {
+  it('K-2 case 3: a Reading whose version changed is a semantic correction, stated by each of its appearances', () => {
     const appearances: AppearanceFixture[] = [
       { bindingId: 'b1', threadId: 't1', readingId: 'r1', boundSp: 2 },
       { bindingId: 'b2', threadId: 't2', readingId: 'r1', boundSp: 3 },
@@ -77,20 +78,20 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the acceptance cases (A01–A08)', () => 
     expect(knowledgeMotionOf(next).map((item) => item.treatment)).toEqual(['REVISE', 'REVISE', 'REVISE', 'REVISE']);
   });
 
-  it('A03: an appearance that stops being current is a revision of that knowledge', () => {
+  it('K-2 case 3: an appearance that stops being current is a revision of that knowledge', () => {
     const one = (current: boolean): AppearanceFixture => ({ bindingId: 'b1', threadId: 't1', readingId: 'r1', boundSp: 2, current });
     const [, next] = observe([at({ lh: 4, depth: 'THREAD', appearances: [one(true)] })], [at({ lh: 5, depth: 'THREAD', appearances: [one(false)] })]);
     expect(next).toEqual([{ kind: 'KNOWLEDGE_REVISED', threadId: 't1', readingId: 'r1', bindingId: 'b1' }]);
   });
 
-  it('A04: a relation committed by a semantic event (the World Semantic Clock, same Live Head) is established', () => {
+  it('K-2 case 4: a relation committed by a semantic event (the World Semantic Clock, same Live Head) is established', () => {
     const threads = [T1, { ...T2, establishedSp: 2 }];
     const [, next] = observe([at({ lh: 4, threads })], [at({ lh: 4, wv: 2, threads, relations: [{ a: 't1', b: 't2', kind: 'RELATED' }] })]);
     expect(next).toEqual([{ kind: 'RELATION_ESTABLISHED', a: 't1', b: 't2', relation: 'RELATED' }]);
     expect(knowledgeMotionOf(next)).toEqual([{ id: 'TIE:THREAD:t1|THREAD:t2', treatment: 'RESOLVE' }]);
   });
 
-  it('A05: the same pair with another kind (or direction) is a revised relation', () => {
+  it('K-2 case 5: the same pair with another kind (or direction) is a revised relation', () => {
     const threads = [T1, { ...T2, establishedSp: 2 }];
     const [, next] = observe(
       [at({ lh: 4, threads, relations: [{ a: 't1', b: 't2', kind: 'PART_OF' }] })],
@@ -100,37 +101,37 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the acceptance cases (A01–A08)', () => 
     expect(knowledgeMotionOf(next)).toEqual([{ id: 'TIE:THREAD:t1|THREAD:t2', treatment: 'REVISE' }]);
   });
 
-  it('A06: a relation gone while both topics remain is withdrawn; its two topics state it, the strand is not animated', () => {
+  it('K-2 case 6: a relation gone while both topics remain is withdrawn; its two topics state it, the strand is not animated', () => {
     const threads = [T1, { ...T2, establishedSp: 2 }];
     const [, next] = observe([at({ lh: 4, threads, relations: [{ a: 't1', b: 't2', kind: 'RELATED' }] })], [at({ lh: 4, wv: 3, threads })]);
     expect(next).toEqual([{ kind: 'RELATION_WITHDRAWN', a: 't1', b: 't2' }]);
     expect(knowledgeMotionOf(next)).toEqual([{ id: 'THREAD:t1', treatment: 'REVISE' }, { id: 'THREAD:t2', treatment: 'REVISE' }]);
   });
 
-  it('A07: a topic established in an EARLIER Session that becomes visible is not a formation, and names no mark', () => {
+  it('K-2 case 7: a topic established in an EARLIER Session that becomes visible is not a formation, and names no mark', () => {
     const [, next] = observe([at({ lh: 4 })], [at({ lh: 5, threads: [T1, T2_EARLIER] })]);
     expect(next).toEqual([{ kind: 'TOPIC_NEWLY_VISIBLE', threadId: 't2' }]);
     expect(knowledgeMotionOf(next)).toEqual([]);
   });
 
-  it('A08: a later revision that changed nothing read here (a presentation-only update) is no change', () => {
+  it('K-2 case 8: a later revision that changed nothing read here (a presentation-only update) is no change', () => {
     const [, next] = observe([at({ lh: 4 })], [at({ lh: 5, wv: 4 })]);
     expect(next).toEqual([]);
   });
 });
 
-describe('LIVE-KNOWLEDGE-MOTION-01 — the exclusions (B01–B13): none of these is knowledge formation', () => {
-  it('B01 load / B02 restart: the first sight of every family is learned, not announced', () => {
+describe('LIVE-KNOWLEDGE-MOTION-01 — the K-3 exclusions (E-01–E-13): none of these is knowledge formation', () => {
+  it('E-01 load / restart: the first sight of every family is learned, not announced', () => {
     const [first] = observe([at({ lh: 9, threads: [T1, T2], relations: [{ a: 't1', b: 't2', kind: 'RELATED' }] }), at({ lh: 9, depth: 'THREAD', threads: [T1, T2], appearances: [{ bindingId: 'b1', threadId: 't1', readingId: 'r1', boundSp: 2 }] })]);
     expect(first).toEqual([]);
   });
 
-  it('B03 duplicate delivery: the same revision again (a new object) is not a change', () => {
+  it('E-03 duplicate delivery: the same revision again (a new object) is not a change', () => {
     const [, again] = observe([at({ lh: 4 })], [at({ lh: 4, threads: [T1, T2] })]);
     expect(again).toEqual([]);
   });
 
-  it('B04 reconnect / out of order: an OLDER revision arriving after a newer one changes nothing and replays nothing', () => {
+  it('E-04 reconnect / out of order: an OLDER revision arriving after a newer one changes nothing and replays nothing', () => {
     const observer = createKnowledgeObserver();
     observer.observe('session-1', [at({ lh: 4 })]);
     expect(observer.observe('session-1', [at({ lh: 6, threads: [T1, T2] })])).toEqual([{ kind: 'TOPIC_ESTABLISHED', threadId: 't2' }]);
@@ -138,23 +139,23 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the exclusions (B01–B13): none of these
     expect(observer.observe('session-1', [at({ lh: 6, threads: [T1, T2] })])).toEqual([]);
   });
 
-  it('B05 historical navigation: a sealed or reader-chosen position is never read', () => {
+  it('E-05 historical navigation: a sealed or reader-chosen position is never read', () => {
     const [, back] = observe([at({ lh: 4 })], [at({ lh: 6, tc: 3, threads: [T1, T2] })]);
     expect(back).toEqual([]);
   });
 
-  it('B06 depth change: a deeper rung read for the first time is learned, even at a later revision', () => {
+  it('E-06 depth change: a deeper rung read for the first time is learned, even at a later revision', () => {
     const observer = createKnowledgeObserver();
     observer.observe('session-1', [at({ lh: 4 })]);
     expect(observer.observe('session-1', [at({ lh: 5, depth: 'THREAD', appearances: [{ bindingId: 'b1', threadId: 't1', readingId: 'r1', boundSp: 2 }] })])).toEqual([]);
   });
 
-  it('B07 rename: a topic whose served name changed is not a change of knowledge', () => {
+  it('E-07 rename: a topic whose served name changed is not a change of knowledge', () => {
     const [, next] = observe([at({ lh: 4 })], [at({ lh: 5, threads: [{ ...T1, name: 'my work' }] })]);
     expect(next).toEqual([]);
   });
 
-  it('B08 authorization loss: a topic or an appearance that disappears is no change (it is simply gone from the drawing)', () => {
+  it('E-08 authorization loss: a topic or an appearance that disappears is no change (it is simply gone from the drawing)', () => {
     const threads = [T1, { ...T2, establishedSp: 2 }];
     const [, lost] = observe([at({ lh: 4, threads, relations: [{ a: 't1', b: 't2', kind: 'RELATED' }] })], [at({ lh: 5, threads: [T1] })]);
     expect(lost).toEqual([]);
@@ -163,14 +164,14 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the exclusions (B01–B13): none of these
     expect(gone).toEqual([]);
   });
 
-  it('B09 another Session: everything known is forgotten, and its first read is a baseline', () => {
+  it('E-09 another Session: everything known is forgotten, and its first read is a baseline', () => {
     const observer = createKnowledgeObserver();
     observer.observe('session-1', [at({ lh: 4 })]);
     expect(observer.observe('session-2', [at({ lh: 5, session: 'session-2', threads: [T1, T2] })])).toEqual([]);
     expect(observer.observe('session-2', [at({ lh: 5, session: 'session-1', threads: [T1, T2] })])).toEqual([]);
   });
 
-  it('B10 a broken presence (background, failed delivery, left the Live Head): no backlog is ever played', () => {
+  it('E-10 a broken presence (background, failed delivery, left the Live Head): no backlog is ever played', () => {
     const observer = createKnowledgeObserver();
     const before = at({ lh: 4 });
     observer.observe('session-1', [before]);
@@ -184,7 +185,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the exclusions (B01–B13): none of these
       .toEqual([{ kind: 'TOPIC_ESTABLISHED', threadId: 't3' }]);
   });
 
-  it('B11 several depths of one revision, in any order, announce each change once', () => {
+  it('E-11 several depths of one revision, in any order, announce each change once', () => {
     const one: AppearanceFixture = { bindingId: 'b1', threadId: 't1', readingId: 'r1', boundSp: 2 };
     const two: AppearanceFixture = { bindingId: 'b2', threadId: 't2', readingId: 'r2', boundSp: 5 };
     const threads2 = [T1, T2];
@@ -198,7 +199,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the exclusions (B01–B13): none of these
     expect(observer.observe('session-1', [...next].reverse())).toEqual([]);
   });
 
-  it('B12 an appearance that is new is not also revised by its Reading changing in the same revision', () => {
+  it('E-12 an appearance that is new is not also revised by its Reading changing in the same revision', () => {
     const one: AppearanceFixture = { bindingId: 'b1', threadId: 't1', readingId: 'r1', boundSp: 2 };
     const two: AppearanceFixture = { bindingId: 'b2', threadId: 't1', readingId: 'r1', boundSp: 5 };
     const [, next] = observe(
@@ -212,7 +213,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the exclusions (B01–B13): none of these
     ]);
   });
 
-  it('B13 a withdrawal whose topic also left the read is not a withdrawal', () => {
+  it('E-13 a withdrawal whose topic also left the read is not a withdrawal', () => {
     const threads = [T1, { ...T2, establishedSp: 2 }];
     const [, next] = observe([at({ lh: 4, threads, relations: [{ a: 't1', b: 't2', kind: 'RELATED' }] })], [at({ lh: 4, wv: 2, threads: [T1] })]);
     expect(next).toEqual([]);
@@ -237,5 +238,145 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — one treatment per mark', () => {
       { kind: 'KNOWLEDGE_ADDED', threadId: 't1', readingId: 'r2', bindingId: 'b2' },
       { kind: 'RELATION_WITHDRAWN', a: 't1', b: 't2' },
     ])).toEqual([{ id: 'READING:r2@b2', treatment: 'RESOLVE' }, { id: 'THREAD:t1', treatment: 'REVISE' }, { id: 'THREAD:t2', treatment: 'REVISE' }]);
+  });
+});
+
+/**
+ * K-1.2 — the Product Owner's focused proofs (2026-12-03): the narrowed premise (a difference between two open-head
+ * disclosures under unbroken FOLLOW_LIVE is committed knowledge) must never yield a false formation cue or disclose
+ * anything the read did not. Each case names the hazard it proves against.
+ */
+describe('LIVE-KNOWLEDGE-MOTION-01 — K-1.2: no false formation, nothing undisclosed', () => {
+  const one: AppearanceFixture = { bindingId: 'b1', threadId: 't1', readingId: 'r1', boundSp: 2 };
+  const two: AppearanceFixture = { bindingId: 'b2', threadId: 't1', readingId: 'r2', boundSp: 5 };
+  const T2_HERE: ThreadFixture = { ...T2, establishedSp: 2 };
+  const R1 = (v: number): ReadingFixture => ({ id: 'r1', versionAtTc: v });
+  const kinds = (changes: readonly object[]) => changes.map((c) => JSON.stringify(c)).sort();
+
+  it('the WORLD (topics + relations), THREAD and ANALYTICAL reads of one revision landing at different times, in either order, announce the same changes once', () => {
+    const base = [
+      at({ lh: 4, threads: [T1, T2_HERE] }),
+      at({ lh: 4, depth: 'THREAD', threads: [T1, T2_HERE], appearances: [one] }),
+      at({ lh: 4, depth: 'ANALYTICAL_OBJECT', threads: [T1, T2_HERE], appearances: [one], readings: [R1(1)] }),
+    ];
+    const world5 = at({ lh: 5, threads: [T1, T2_HERE], relations: [{ a: 't1', b: 't2', kind: 'RELATED' }] });
+    const rel = [{ a: 't1', b: 't2', kind: 'RELATED' as const }];
+    // Every depth of one revision carries the WORLD rung and its relations (the API reads them for each depth).
+    const thread5 = at({ lh: 5, depth: 'THREAD', threads: [T1, T2_HERE], appearances: [one, two], relations: rel });
+    const analytical5 = at({ lh: 5, depth: 'ANALYTICAL_OBJECT', threads: [T1, T2_HERE], appearances: [one, two], readings: [R1(2), { id: 'r2', versionAtTc: 1 }], relations: rel });
+    const run = (order: HistoricalDisclosure[]) => {
+      const observer = createKnowledgeObserver();
+      expect(observer.observe('session-1', base)).toEqual([]);
+      // Each read lands alone, the other depths still held at the older revision (the cache drops them; keeping them is
+      // the harder case): each family answers only from its own last observation.
+      const out = order.flatMap((d) => observer.observe('session-1', [d, ...base]));
+      // A second delivery of everything, in reverse, is silent.
+      expect(observer.observe('session-1', [...order].reverse())).toEqual([]);
+      return out;
+    };
+    const forward = run([world5, thread5, analytical5]);
+    const backward = run([analytical5, thread5, world5]);
+    expect(kinds(forward)).toEqual(kinds(backward));
+    expect(kinds(forward)).toEqual(kinds([
+      { kind: 'RELATION_ESTABLISHED', a: 't1', b: 't2', relation: 'RELATED' },
+      { kind: 'KNOWLEDGE_ADDED', threadId: 't1', readingId: 'r2', bindingId: 'b2' },
+      { kind: 'KNOWLEDGE_REVISED', threadId: 't1', readingId: 'r1', bindingId: 'b1' },
+    ]));
+  });
+
+  it('delayed and out-of-order delivery: a late read of an intermediate revision is not read again after a newer one stated it', () => {
+    const observer = createKnowledgeObserver();
+    observer.observe('session-1', [at({ lh: 4, depth: 'THREAD', appearances: [one] })]);
+    const three: AppearanceFixture = { bindingId: 'b3', threadId: 't1', readingId: 'r3', boundSp: 6 };
+    // Revision 6 arrives first; revision 5 (already contained in 6) arrives late: it is older, so it is not read.
+    expect(observer.observe('session-1', [at({ lh: 6, depth: 'THREAD', appearances: [one, two, three] })]).map((c) => c.kind)).toEqual(['KNOWLEDGE_ADDED', 'KNOWLEDGE_ADDED']);
+    expect(observer.observe('session-1', [at({ lh: 5, depth: 'THREAD', appearances: [one, two] })])).toEqual([]);
+    expect(observer.observe('session-1', [at({ lh: 6, depth: 'THREAD', appearances: [one, two, three] })])).toEqual([]);
+  });
+
+  it('existing knowledge first appearing at a later revision (a topic of an earlier Session newly disclosed) is no formation, and neither are the relations it brings', () => {
+    const [, next] = observe(
+      [at({ lh: 4, threads: [T1] })],
+      [at({ lh: 5, threads: [T1, T2_EARLIER], relations: [{ a: 't1', b: 't2', kind: 'PART_OF' }] })],
+    );
+    expect(next).toEqual([{ kind: 'TOPIC_NEWLY_VISIBLE', threadId: 't2' }]);
+    expect(knowledgeMotionOf(next)).toEqual([]);
+  });
+
+  it('…while a relation of a topic established NOW to a topic newly disclosed is formed now (it is written at that establishment)', () => {
+    const T3_NOW: ThreadFixture = { id: 't3', x: '0', y: '65536', establishedSp: 5 };
+    const [, next] = observe(
+      [at({ lh: 4, threads: [T1] })],
+      [at({ lh: 5, threads: [T1, T2_EARLIER, T3_NOW], relations: [{ a: 't2', b: 't3', kind: 'RELATED' }] })],
+    );
+    expect(kinds(next)).toEqual(kinds([
+      { kind: 'TOPIC_NEWLY_VISIBLE', threadId: 't2' },
+      { kind: 'TOPIC_ESTABLISHED', threadId: 't3' },
+      { kind: 'RELATION_ESTABLISHED', a: 't2', b: 't3', relation: 'RELATED' },
+    ]));
+  });
+
+  it('same-Session knowledge established BEFORE a break and disclosed after it is the baseline, never a formation', () => {
+    const observer = createKnowledgeObserver();
+    const before = at({ lh: 4, threads: [T1] });
+    observer.observe('session-1', [before]);
+    observer.interrupt([before]);
+    // t2 was established at SP 5 while the presence was broken; the first read after it holds it: learned, not announced.
+    expect(observer.observe('session-1', [at({ lh: 6, threads: [T1, { ...T2, establishedSp: 5 }] })])).toEqual([]);
+  });
+
+  it('a revision that advanced with no change read here (a filler turn, a semantic event elsewhere) is no change, at every depth', () => {
+    const observer = createKnowledgeObserver();
+    const held = (lh: number, wv: number) => [
+      at({ lh, wv, threads: [T1, T2_HERE], relations: [{ a: 't1', b: 't2', kind: 'RELATED' }] }),
+      at({ lh, wv, depth: 'THREAD', threads: [T1, T2_HERE], appearances: [one] }),
+      at({ lh, wv, depth: 'ANALYTICAL_OBJECT', threads: [T1, T2_HERE], appearances: [one], readings: [R1(1)] }),
+    ];
+    observer.observe('session-1', held(4, 1));
+    for (const [lh, wv] of [[5, 1], [5, 2], [6, 2], [9, 7]] as const) expect(observer.observe('session-1', held(lh, wv))).toEqual([]);
+  });
+
+  it('several genuine commitments between two observations are each announced, once, in one set (they begin on one frame)', () => {
+    const T3_NOW: ThreadFixture = { id: 't3', x: '0', y: '65536', establishedSp: 7 };
+    const three: AppearanceFixture = { bindingId: 'b3', threadId: 't3', readingId: 'r3', boundSp: 7 };
+    const observer = createKnowledgeObserver();
+    observer.observe('session-1', [at({ lh: 4, threads: [T1, T2_HERE] }), at({ lh: 4, depth: 'THREAD', threads: [T1, T2_HERE], appearances: [one] })]);
+    const next = observer.observe('session-1', [
+      at({ lh: 8, wv: 3, threads: [T1, T2_HERE, T3_NOW], relations: [{ a: 't2', b: 't3', kind: 'CONTAINS' }] }),
+      at({ lh: 8, wv: 3, depth: 'THREAD', threads: [T1, T2_HERE, T3_NOW], appearances: [one, two, three] }),
+    ]);
+    expect(kinds(next)).toEqual(kinds([
+      { kind: 'TOPIC_ESTABLISHED', threadId: 't3' },
+      { kind: 'RELATION_ESTABLISHED', a: 't2', b: 't3', relation: 'CONTAINS' },
+      { kind: 'KNOWLEDGE_ADDED', threadId: 't1', readingId: 'r2', bindingId: 'b2' },
+      { kind: 'KNOWLEDGE_ADDED', threadId: 't3', readingId: 'r3', bindingId: 'b3' },
+    ]));
+    // One treatment per mark: t3 forms (it is not also host-indicated); t1 is host-indicated above the THREAD rung.
+    const items = knowledgeMotionOf(next);
+    expect(kinds(items)).toEqual(kinds([
+      { id: 'THREAD:t3', treatment: 'RESOLVE' }, { id: 'TIE:THREAD:t2|THREAD:t3', treatment: 'RESOLVE' },
+      { id: 'READING:r2@b2', treatment: 'RESOLVE' }, { id: 'THREAD:t1', treatment: 'REVISE', below: 1 }, { id: 'READING:r3@b3', treatment: 'RESOLVE' },
+    ]));
+  });
+
+  it('a reconnection: the catch-up is learned, and the genuine commits after it are announced normally', () => {
+    const observer = createKnowledgeObserver();
+    const before = at({ lh: 4 });
+    observer.observe('session-1', [before]);
+    observer.interrupt([before]);
+    // The catch-up after the failed delivery: four positions and a new topic happened meanwhile; none is played.
+    expect(observer.observe('session-1', [at({ lh: 8, threads: [T1, { ...T2, establishedSp: 6 }] })])).toEqual([]);
+    expect(observer.observe('session-1', [at({ lh: 9, threads: [T1, { ...T2, establishedSp: 6 }, { id: 't3', x: '0', y: '65536', establishedSp: 9 }] })]))
+      .toEqual([{ kind: 'TOPIC_ESTABLISHED', threadId: 't3' }]);
+  });
+
+  it('authorization lost during a transition: what disappears is no change, and a relation of a topic that left is never a withdrawal', () => {
+    const observer = createKnowledgeObserver();
+    observer.observe('session-1', [at({ lh: 4, threads: [T1] }), at({ lh: 4, depth: 'THREAD', appearances: [one] })]);
+    // t2 forms (its motion is now playing)…
+    expect(observer.observe('session-1', [at({ lh: 5, threads: [T1, T2_HERE], relations: [{ a: 't1', b: 't2', kind: 'RELATED' }] })]))
+      .toEqual([{ kind: 'TOPIC_ESTABLISHED', threadId: 't2' }, { kind: 'RELATION_ESTABLISHED', a: 't1', b: 't2', relation: 'RELATED' }]);
+    // …and the next revision no longer discloses it, its relation or the appearance: nothing is announced for any.
+    expect(observer.observe('session-1', [at({ lh: 6, threads: [T1] }), at({ lh: 6, depth: 'THREAD', appearances: [] })])).toEqual([]);
   });
 });
