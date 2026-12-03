@@ -122,8 +122,13 @@ test('the API reaches V2 and the alias through the two 0198 commands only, owner
   assert.match(projectionRepository, /'rpc\/get_session_historical_projection_v2'/u, 'ONE owner-scoped read: V2');
   assert.doesNotMatch(projectionRepository, /get_session_historical_projection_v1/u, 'the API no longer calls V1 directly (V2 wraps it)');
   // RE-ANCHORED by COSMOS E-2 Slice C: the repository reads TWO RPCs — the Session-bound V2 projection pinned here, and
-  // the user-level current Personal World (0199, pinned by cosmos-e2-current-personal-world-v1.test.mjs). No third.
-  assert.equal((projectionRepository.match(/'rpc\//gu) ?? []).length, 2, 'exactly the V2 projection RPC and the 0199 current-world RPC');
+  // the user-level current Personal World (0199, pinned by cosmos-e2-current-personal-world-v1.test.mjs).
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02, FIX-2; amendment
+  // R-5, migration 0211; a declared re-anchor): a third, 0211's owner-scoped relations read, also pinned by the
+  // current-world contract. The set is exact: anything added, removed or replaced fails here. Previously: a count of two.
+  const rpcs = [...projectionRepository.matchAll(/'rpc\/([a-z0-9_]+)'/gu)].map((match) => match[1]).sort();
+  assert.deepEqual(rpcs, ['get_my_thread_relations_v1', 'get_session_historical_projection_v2', 'get_user_current_personal_world_v1'],
+    'exactly the V2 projection RPC, the 0199 current-world RPC and the 0211 relations RPC');
   const mapper = api('historical-projection/historical-projection-mapper.ts');
   assert.match(mapper, /const THREAD_KEYS = \['id', 'establishmentPath', 'establishedInSession', 'establishedSp', 'groundingEmergingFocusId', 'home', 'sessionLifecycle', 'name', 'origin'\] as const;/u);
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; supersedes D-3's "never an AI title"): the closed

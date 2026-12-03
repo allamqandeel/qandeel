@@ -84,11 +84,22 @@ test('D — the real-PostgreSQL verifier exists, is wired, rolls back, and state
   assert.ok(names >= 0 && world > names, 'API CI verifies 0199 against real PostgreSQL right after 0198');
 });
 
-test('E — the API reads it through ONE RPC and serves it on ONE owner-scoped route; the client validates every row', () => {
+test('E — the API reads it through ONE RPC (0211\'s owner-scoped relations beside it) and serves it on ONE owner-scoped route; the client validates every row', () => {
   const api = (path) => read(`../../apps/api/src/${path}`);
   const repository = api('historical-projection/historical-projection.repository.ts');
   assert.match(repository, /'rpc\/get_user_current_personal_world_v1'/u);
-  assert.equal((repository.match(/'rpc\//gu) ?? []).length, 2, 'the Session-bound V2 read and the current-world read: nothing else');
+  // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02, FIX-2; amendment
+  // R-5, migration 0211; a declared re-anchor): the repository's reads are EXACTLY this set - the Session-bound V2 read,
+  // this current-world read and 0211's owner-scoped relations read. Anything added, removed or replaced fails here.
+  // Previously: a count of two.
+  const rpcs = [...repository.matchAll(/'rpc\/([a-z0-9_]+)'/gu)].map((match) => match[1]).sort();
+  assert.deepEqual(rpcs, ['get_my_thread_relations_v1', 'get_session_historical_projection_v2', 'get_user_current_personal_world_v1'],
+    'the V2 projection, the current world and the 0211 relations: nothing else');
+  // The relations read is the caller's own: their token, a position or nothing, and no identity or role of the API's own.
+  assert.match(repository, /'rpc\/get_my_thread_relations_v1', \{\n\s*method: 'POST',\n\s*body: JSON\.stringify\(\{ p_session_id: at\?\.sessionId \?\? null, p_tc: at\?\.tc \?\? null \}\),/u);
+  assert.doesNotMatch(repository, /p_user_id|service_?role/iu, 'no read here names a user or uses a privileged role');
+  // The current world carries only relations among the topics its own read disclosed (the mapper refuses any other).
+  assert.match(repository, /relations: await this\.relations\(accessToken, null, world\.threads\.map\(\(thread\) => thread\.id\)\)/u);
   const controller = api('conversation/conversation-historical-projection.controller.ts');
   assert.match(controller, /@Get\('personal-world'\)/u);
   assert.match(controller, /currentPersonalWorld\(accessToken\)/u);

@@ -673,3 +673,78 @@ afterwards; nothing was installed.
   Public on the HONOR.
 - **Merge:** none without the Product Owner's explicit authorization. This is not a `QANDEEL-REAL-EXPERIENCE-02`
   acceptance and not a claim of production readiness.
+
+### 16.6 Final CI remediation (the Product Owner's authorization of 2026-12-03, after the review of `f86e6324`)
+
+CI on `f86e6324`, read once, nothing re-run or cancelled:
+
+| Workflow / job | Result | Root cause | Class |
+|---|---|---|---|
+| API CI, `verify-api` | FAILURE: 2 of 1 358 in `npm run test:database` (`3 !== 2`) | Two contracts still counted two RPCs in `historical-projection.repository.ts`. `0211`'s owner-scoped `get_my_thread_relations_v1` (FIX-2) is the authorized third. They live in `database/tests/`, outside the local root run, so §16.2 missed them | CONTRACT |
+| API CI, Validation evidence | FAILURE | Records `verify-api`'s failure (`NOT GREEN`); nothing of its own | downstream |
+| Mobile CI; iOS Targeted Gate | SUCCESS | — | — |
+| iOS Replay gate, iPhone 17 en / ar | SUCCESS | — | — |
+| iOS Replay gate, iPhone SE / 16e | CANCELLED | No runner was assigned and no step ran. GitHub's annotations: "The job was not acquired by Runner of type hosted even after multiple attempts" and "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times" | INFRASTRUCTURE |
+| iOS World gate, iPhone 17 en / ar | CANCELLED | The same annotations; no runner, no step | INFRASTRUCTURE |
+| iOS World gate, iPhone SE / 16e, X-PAN-ZOOMED | FAIL: 0, −35 for 0, −60 (tolerance 20 pt) | Below | UNRESOLVED at event level; evidence: pre-existing and intermittent, not a product regression |
+| iOS World gate, iPhone SE / 16e, `p-door` | 5 cases NOT TESTED | Below | HARNESS / known cold-launch first-tap class (SE-FU-1) |
+
+**FIX-CI-1 (CONTRACT).**
+- `database/tests/cosmos-e2-current-personal-world-v1.test.mjs` (E) and `cosmos-e2-thread-names-v1.test.mjs` are
+  re-anchored on the authorized set, not on a count. The repository's reads must be exactly
+  `get_session_historical_projection_v2`, `get_user_current_personal_world_v1` and `get_my_thread_relations_v1`.
+- E also pins the relations read as the caller's own: their token, `p_session_id` / `p_tc` only, and no `p_user_id` or
+  privileged role. It also pins that the current world asks only for relations among the topics it disclosed.
+- **Negative controls**: the repository is mutated in place, both contracts are run, and the exact bytes are restored and
+  checked. Each mutation fails:
+  - a fourth RPC: both fail;
+  - the relations RPC replaced by the server-only reader: both fail;
+  - the relations RPC removed: both fail;
+  - the current-world RPC replaced: both fail;
+  - a `p_user_id` added: E fails;
+  - the current world not scoped to its own topics: E fails.
+- **Local results:**
+  - `npm run test:database`: 1 358 / 1 358;
+  - the HIM preflight test: 6 / 6;
+  - the API's two `tsc` projects: 0 errors (temporary runtime mapping, deleted);
+  - root contracts: 1 898 / 1 898;
+  - task-closure governance: 25 / 25;
+  - forward-safety: 35 / 35.
+  - `build:api` was not run locally: the junction worktree's stale runtime. Its `tsc` project is the same.
+
+**FIX-CI-2, X-PAN-ZOOMED.**
+- **Same input.** The test, the drag and the path are identical on `3654274e` (0, −44, PASS), on `main` `82344540`
+  (0, −44, PASS) and on `f86e6324` (0, −35):
+  - the drag is (244, 454) → (244, 394) at 500 pt/s with no hold;
+  - the path is "Go to the nearest" at `threads`;
+  - the overlay frames are the same.
+- **Same state before the drag.** Its frame matches `main`'s (PSNR 54 dB, status bar excluded). Neither M1 nor any later
+  change alters the zoomed state.
+- **Same pan code.** Between `3654274e` and `f86e6324`, no file of the pan path changed (`cosmos/skia`, `map/camera`, the
+  owners' pan). The fixture serves no relations, so FIX-2 draws nothing in this scene.
+- **The runner image does not explain it.** `main` measured 0, −44 on the same image (20261130.0538.1).
+- **The history is bimodal.** Every SE run since 2026-11-27 measured 0, −44. The value 0, −34 / −35 appeared on
+  `385c1b36` (2026-11-28) and on `8b2e171d`, `ecf5ea08` and `78be6ebe`, none of which changed COSMOS.
+- **Likely mechanism (not proven at event level).** The pan activates after 8 pt (`minDistance(8)`). At 500 pt/s a 60 Hz
+  sample is about 8.3 pt, so activation on the first or the second sample moves the result by about one sample, ~9 pt.
+- **Disposition.**
+  - Classification C: pre-existing, unrelated to this task. Mechanism A is the most likely one.
+  - No tolerance, drag, matching rule, harness or product code is changed.
+  - Recorded as `QAN-BL-CI-04`'s residue.
+
+**FIX-CI-3, `p-door`.**
+- **What happened.** In the first Personal entry after the cold launch, Maestro tapped the door at 309,44. The driver
+  reports the tap took 0.9 s. The hierarchy changed, and the rail did not appear within 60 s; the screenshot shows the
+  Conversation.
+- **The door works in the same job.**
+  - The same flow on the same door passed later (`pl-door`, 23:09:46).
+  - The native layout test opened the Analysis through the door in 3 181 ms. The usual range is 2.7 – 5.5 s.
+- **Unchanged code.** No file of the door changed in this task (`ConversationSurface.tsx`).
+- **Disposition.**
+  - This is the recorded class of the SE first-tap failure (SE-FU-1, Future Improvements 022; `QAN-BL-CI-04`).
+  - The harness never retries the door by the Product Owner's design. Nothing is changed.
+  - The five cases (P-TAP-RAIL, P-TAP, F1-RESOLVED, P-PAN, P-PAN-RAIL) are **NOT TESTED** on `f86e6324`.
+  - They passed on the SE cell of `3654274e` and of `main` `82344540`. Their evidence on the final head comes from that
+    head's own gate run.
+
+**Final head.** The contract change is pushed once. Its CI is the one run of this round, read once.

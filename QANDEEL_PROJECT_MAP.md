@@ -12,6 +12,11 @@
 >
 > Migration `0211` is the last one; the next free migration is `0212`.
 >
+> **Final CI remediation (2026-12-03; record §16.6).**
+> - Two API contracts are re-anchored on the exact authorized RPC set, with negative controls (CONTRACT).
+> - The cancelled iOS jobs got no runner (INFRASTRUCTURE, per GitHub's annotations).
+> - The iPhone SE X-PAN-ZOOMED shortfall and the first cold-launch door tap are pre-existing SE residue under `QAN-BL-CI-04`. No product or harness change.
+>
 > **Live Knowledge Motion decision.** The Product Owner registered it after this task's diagnosis:
 > - none of the four knowledge motions plays live;
 > - T-10's semantic motion was replaced by COSMOS D-5 / P9;

@@ -4350,6 +4350,20 @@ iPhone 17 en and ar cells failed at Maestro's launch (exit 124 at 150 s), and th
 Product Owner accepted both as exceptions, not PASS. This is this item's residue, so no new item is admitted for it. The
 status is unchanged.
 
+*Progress note (`MAP-RECOVERY-01` final CI remediation, 2026-12-03; [record](e2e/QANDEEL_MAP_RECOVERY_01_RECORD_v1.md)
+§16.6):* two iPhone SE observations on `f86e6324` (run 46982024823) are this item's residue, so no new item is admitted:
+- **The first Personal door tap after the cold launch did not reach the Analysis** (`p-door`). Maestro tapped the door at
+  309,44 (0.9 s), and the rail did not appear within 60 s. In the same job the same flow passed (`pl-door`), and the
+  native door test opened the Analysis in 3 181 ms. The door's code is unchanged by the task. This is the class of the
+  earlier unexplained SE entry failure above (SE-FU-1, Future Improvements 022). P-TAP-RAIL, P-TAP, F1-RESOLVED, P-PAN
+  and P-PAN-RAIL were NOT TESTED in that cell.
+- **X-PAN-ZOOMED measured 0, −35 for a 0, −60 drag** (tolerance 20 pt). Every other SE run since 2026-11-27 measured
+  0, −44 from the same zoomed frame. The same 0, −34 / −35 also occurred on `385c1b36`, `8b2e171d`, `ecf5ea08` and
+  `78be6ebe`, none of which changed COSMOS. On `f86e6324` the pan code is unchanged from the previous head, which measured
+  0, −44, and the zoomed frame before the drag matches `main`'s (54 dB). The ~9 pt difference matches one sample of
+  XCUITest's 500 pt/s drag against the pan's 8 pt activation. Not shown to be a product defect; not proven at event level.
+The status is unchanged.
+
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
 - **Title / Finding:** the teardown of `apps/api/scripts/s8b-05-cp2-spoken-turn-synthetic-proof.ts`
