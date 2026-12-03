@@ -829,7 +829,12 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   // eslint-disable-next-line react-hooks/exhaustive-deps
   )), [motionKey, stage.layers.length]);
   const registered = useRef(new Set<number>());
-  useLayoutEffect(() => {
+  // A PASSIVE effect, on purpose (F4, the REVISE onset; HONOR UI-thread trace 2026-12-03): a mover's look is a derived
+  // value whose UI-thread mapper Reanimated starts from the mover's own passive effect. Passive effects run children
+  // first, so registering here queues each clock start to the UI thread after its movers' mappers. Registered from a
+  // layout effect, the clock ran 230 – 360 ms before a mover's look was first evaluated, and the first half of every
+  // pass was never drawn.
+  useEffect(() => {
     const playing = new Set(items.map((item) => item.seq));
     registered.current = new Set([...registered.current].filter((seq) => playing.has(seq)));
     const fresh = items.filter((item) => !registered.current.has(item.seq));

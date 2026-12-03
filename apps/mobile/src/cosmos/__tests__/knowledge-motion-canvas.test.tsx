@@ -124,4 +124,32 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the canvas', () => {
     await act(async () => { view.rerender(canvas('PERSONAL', [{ seq: 2, id: READING, treatment: 'RESOLVE' }])); });
     expect(atlases(view)).toBe(plain + 4);
   });
+
+  it('F4 the onset: the clock of a new item starts only after the looks of its marks run on the UI thread (none of the pass is skipped)', async () => {
+    // As in Reanimated 4, a derived value's UI-thread mapper is started from the component's own PASSIVE effect; the
+    // canvas's own mock computes values in place, so the start is logged here beside it. The clock start is the one
+    // UI call that carries the items' numbers.
+    const React = jest.requireActual<typeof import('react')>('react');
+    const reanimated = jest.requireMock<{ useDerivedValue: (fn: () => unknown) => unknown }>('react-native-reanimated');
+    const worklets = jest.requireMock<{ scheduleOnUI: (fn: (...a: unknown[]) => void, ...a: unknown[]) => void }>('react-native-worklets');
+    const derived = reanimated.useDerivedValue;
+    const toUI = worklets.scheduleOnUI;
+    const log: string[] = [];
+    // Started once, when the value's component mounts (its inputs here are stable shared values).
+    function useLoggedDerivedValue(fn: () => unknown): unknown { React.useEffect(() => { log.push('mapper'); }, []); return derived(fn); }
+    reanimated.useDerivedValue = useLoggedDerivedValue;
+    worklets.scheduleOnUI = (fn, ...a) => { if (Array.isArray(a[0]) && (a[0] as unknown[]).includes(7)) log.push('clock'); toUI(fn, ...a); };
+    try {
+      const view = await mount('PERSONAL', []);
+      log.length = 0;
+      await act(async () => { view.rerender(canvas('PERSONAL', [{ seq: 7, id: TOPIC, treatment: 'REVISE' }])); });
+      expect(log.filter((e) => e === 'clock')).toHaveLength(1);
+      // The marks' looks were started first, and nothing of this commit starts after the clock.
+      expect(log.indexOf('clock')).toBeGreaterThan(0);
+      expect(log.lastIndexOf('mapper')).toBeLessThan(log.indexOf('clock'));
+    } finally {
+      reanimated.useDerivedValue = derived;
+      worklets.scheduleOnUI = toUI;
+    }
+  });
 });
