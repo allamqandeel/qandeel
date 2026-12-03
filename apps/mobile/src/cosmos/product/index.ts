@@ -40,7 +40,7 @@ export {
 export type { DetailSheet, SheetContent } from './sheet/useDetailSheet';
 export { useDetailSheet } from './sheet/useDetailSheet';
 export type { CosmosDetailSheetProps } from './sheet/CosmosDetailSheet';
-export type { CosmosPeekWordsProps } from './sheet/CosmosPeekWords';
+export type { CosmosPeekWordsProps, PeekDetail } from './sheet/CosmosPeekWords';
 export { COSMOS_PEEK_PLACEHOLDER_INK, CosmosPeekWords, cosmosPeekChipStyles } from './sheet/CosmosPeekWords';
 export {
   COSMOS_SHEET_BODY_GESTURE_TEST_ID, COSMOS_SHEET_HANDLE_GESTURE_TEST_ID, COSMOS_SHEET_HANDLE_TEST_ID, COSMOS_SHEET_SCROLL_TEST_ID, COSMOS_SHEET_STAGE_TEST_ID, COSMOS_SHEET_TEST_ID,

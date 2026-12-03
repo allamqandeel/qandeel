@@ -18,7 +18,7 @@
 //   404                                            a Session this caller cannot see
 
 import { BadRequestException, ConflictException, Controller, Get, NotFoundException, Param, Query, Req, UseGuards } from '@nestjs/common';
-import type { CurrentPersonalWorld, HistoricalDisclosure, HistoricalInspectionRequest, HistoricalProjectionUnavailableBody, HistoricalSemanticDepth } from '@qandeel/runtime';
+import type { CurrentPersonalWorld, HistoricalDisclosure, HistoricalInspectionRequest, HistoricalProjectionUnavailableBody, HistoricalSemanticDepth, TopicConversationsCursor, TopicConversationsPage } from '@qandeel/runtime';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { disclose, isHistoricalFamily, isHistoricalSemanticDepth } from '../historical-projection/historical-disclosure';
@@ -72,6 +72,40 @@ export class ConversationHistoricalProjectionController {
       throw error;
     }
   }
+
+  /**
+   * SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (migration 0212): the caller's own conversations in which one of their own topics
+   * grew, newest first, 50 per page; `afterLatestAt` + `afterSessionId` (the previous page's `next`, together or not at all)
+   * continue it, with no cap. No analysis crosses here: a listed conversation opens through the Session-bound read above.
+   */
+  @Get('personal-world/threads/:threadId/conversations')
+  async topicConversations(
+    @Req() request: AuthenticatedRequest,
+    @Param('threadId') threadId: string,
+    @Query('afterLatestAt') afterLatestAt?: string,
+    @Query('afterSessionId') afterSessionId?: string,
+  ): Promise<TopicConversationsPage> {
+    const { accessToken } = request.authenticatedUser;
+    if (!UUID.test(threadId)) throw new BadRequestException('threadId must be a topic identity.');
+    const after = parseTopicConversationsCursor(afterLatestAt, afterSessionId);
+    try {
+      return await this.projection.topicConversations(accessToken, threadId, after);
+    } catch (error) {
+      if (error instanceof HistoricalProjectionUnavailableError) throw toHttp(error);
+      throw error;
+    }
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/u;
+
+function parseTopicConversationsCursor(afterLatestAt?: string, afterSessionId?: string): TopicConversationsCursor | null {
+  if (afterLatestAt === undefined && afterSessionId === undefined) return null;
+  if (afterLatestAt === undefined || afterSessionId === undefined) throw new BadRequestException('afterLatestAt and afterSessionId come together.');
+  if (!INSTANT.test(afterLatestAt) || Number.isNaN(Date.parse(afterLatestAt))) throw new BadRequestException('afterLatestAt must be the instant a page returned.');
+  if (!UUID.test(afterSessionId)) throw new BadRequestException('afterSessionId must be a conversation identity.');
+  return { afterLatestAt, afterSessionId };
 }
 
 function toHttp(error: HistoricalProjectionUnavailableError): Error {

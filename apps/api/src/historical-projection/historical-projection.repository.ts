@@ -11,9 +11,12 @@
 // to current rows and never writes.
 
 import { DataApiError, readDataApiUpstreamIdentity, type SupabaseDataApiService } from '../conversation/supabase-data-api.service';
-import { mapCurrentPersonalWorldRow, mapHistoricalProjectionRow, mapThreadRelationsRow } from './historical-projection-mapper';
+import { mapCurrentPersonalWorldRow, mapHistoricalProjectionRow, mapThreadRelationsRow, mapTopicConversationsRows } from './historical-projection-mapper';
 import { HistoricalProjectionUnavailableError, type HistoricalKnowledge } from './historical-projection.types';
-import type { CurrentPersonalWorld, DisclosedThreadRelation } from '@qandeel/runtime';
+import type { CurrentPersonalWorld, DisclosedThreadRelation, TopicConversationsCursor, TopicConversationsPage } from '@qandeel/runtime';
+
+/** SEMANTIC-ZOOM-RICHNESS-01 E-B: the approved page size (the PO's directive, 2026-12-03). A page size, never a cap. */
+export const TOPIC_CONVERSATIONS_PAGE_SIZE = 50;
 
 const TYPED_REFUSALS = ['HISTORICAL_COVERAGE_UNAVAILABLE', 'LIVE_HEAD_NOT_ESTABLISHED', 'HISTORICAL_BASELINE_MISSING', 'SESSION_POSITION_NOT_ADDRESSABLE'] as const;
 
@@ -92,5 +95,24 @@ export class HistoricalProjectionRepository {
     }
     if (!Array.isArray(rows) || rows.length !== 1) throw new HistoricalProjectionUnavailableError('SESSION_NOT_VISIBLE');
     return mapThreadRelationsRow(rows[0], threadIds);
+  }
+
+  /**
+   * SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (migration 0212): one page of the caller's own conversations in which one of their
+   * own topics grew, newest first, continued after `after` (the previous page's `next`). Owner scope is auth.uid() inside
+   * the definer: another person's topic answers an empty page, exactly like a topic with no conversations.
+   */
+  async topicConversations(accessToken: string, threadId: string, after: TopicConversationsCursor | null): Promise<TopicConversationsPage> {
+    let rows: unknown;
+    try {
+      rows = await this.dataApi.request<unknown>(accessToken, 'rpc/get_my_thread_conversations_v1', {
+        method: 'POST',
+        body: JSON.stringify({ p_thread_id: threadId, p_after_latest_at: after?.afterLatestAt ?? null, p_after_session_id: after?.afterSessionId ?? null,
+          p_limit: TOPIC_CONVERSATIONS_PAGE_SIZE }),
+      });
+    } catch (error) {
+      throw classifyProjectionFailure(error) ?? error;
+    }
+    return mapTopicConversationsRows(rows, TOPIC_CONVERSATIONS_PAGE_SIZE);
   }
 }

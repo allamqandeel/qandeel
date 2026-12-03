@@ -5,14 +5,14 @@
 > 2. INTEL — `INTEL-RECOVERY-01`: **merged** (PR #423).
 > 3. MAP — `MAP-RECOVERY-01`: **merged** (PR #424, `62cd3c7a`).
 > 4. **`LIVE-KNOWLEDGE-MOTION-01`: final completion.** It is integrated on `62cd3c7a` as one pull request for review ([record](docs/e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §11), and merges only on the Product Owner's explicit authorization.
-> 5. `SEMANTIC-ZOOM-RICHNESS-01`.
+> 5. **`SEMANTIC-ZOOM-RICHNESS-01`: CP-1 + CP-2 implemented, one Draft pull request for review and CI** ([record](docs/e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md)). It merges only on the Product Owner's explicit authorization. *(2026-12-03, status only.)*
 > 6. `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (it receives `QAN-BL-INTEL-09`).
 > 7. `COSMOS-CAMERA-MOTION-UNIFICATION-01`.
 > 8. VOICE — `VOICE-RECOVERY`.
 > 9. IDENTITY & PREFERENCES.
 > 10. `QANDEEL-REAL-EXPERIENCE-02`.
 >
-> Tasks 5 – 10 are not started; each starts only on the Product Owner's explicit authorization. The release blockers and the Stage 8 / Stage 9 obligations are unchanged.
+> Tasks 6 – 10 are not started (Task 5 was authorized on 2026-12-03); each starts only on the Product Owner's explicit authorization. The release blockers and the Stage 8 / Stage 9 obligations are unchanged.
 
 > **2026-12-03, `RECOVERY-01` — Task 4 (status only; provisional, written on the isolated branch `map/live-knowledge-motion-01`; authorizes nothing):** 3. MAP — `MAP-RECOVERY-01`, PR #424, not merged; 4. **`LIVE-KNOWLEDGE-MOTION-01` — implemented locally under the Product Owner's Execution Contract v1.0, provisional, dependency integration pending**: not pushed and no pull request until #424 merges; then rebase, re-validate, one CI cycle and a separate pull request only when authorized; merge only on the Product Owner's explicit authorization (the [record](docs/e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md)); 5. VOICE — `VOICE-RECOVERY`; 6. IDENTITY & PREFERENCES; 7. `QANDEEL-REAL-EXPERIENCE-02` — pending.
 

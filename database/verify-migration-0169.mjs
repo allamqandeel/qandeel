@@ -85,6 +85,16 @@ const rr01Applied = async () => (await rows('SELECT to_regprocedure($1) IS NOT N
 // here exactly: nothing else joins, and every rule below holds for it too. Previously: 0209's set was the last.
 const MR01_DEFINERS = ['replay_private.read_my_replay_moment_analysis_v3(uuid,uuid,integer)'];
 const mr01Applied = async () => (await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [MR01_DEFINERS[0]]))[0].applied;
+// RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (migration 0212, amendment H-1..H-5 and section 3 P-1; the Product Owner's CP-1 /
+// CP-2 execution authorization, 2026-12-03): 0212 adds, in the same S7-01 pattern, ONE read - the moment read v4, v3's
+// answer plus each Reading's reliance at TC (its public INVOKER wrapper and replay_private definer; verify-0212 Z0a proves
+// their posture) - and ONE private helper no role executes (the reliance rule). It RETIRES the moment reads v1..v3: no
+// application role reaches their wrappers or their definers, so v4 is the only moment read a client has. Every other rule
+// below still holds for them; only who may execute them changed. Previously: 0211's set was the last.
+const SZR_DEFINERS = ['replay_private.read_my_replay_moment_analysis_v4(uuid,uuid,integer)'];
+const SZR_HELPERS = ['replay_private.reading_evidence_at_v1(uuid,uuid,integer,uuid,jsonb,jsonb)'];
+const szrApplied = async () => (await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [SZR_DEFINERS[0]]))[0].applied;
+const retiredMomentRead = (fn) => /^(public|replay_private)\.read_my_replay_moment_analysis_v[123]\(/u.test(fn);
 // RE-ANCHORED by REPLAY-RECOVERY-01 (migration 0209 section 7b; the Product Owner's architectural clarification,
 // 2026-12-01: one engine, no competing path, no fallback to a mandatory draft): the five step-by-step commands of S7-01
 // are RETIRED - no application role reaches their wrappers or their definers, so the one act is the only way a Replay is
@@ -93,7 +103,7 @@ const mr01Applied = async () => (await rows('SELECT to_regprocedure($1) IS NOT N
 const STEP_BY_STEP = ['create_my_replay_draft_v1', 'revise_my_replay_draft_v1', 'prepare_my_replay_preview_v1',
   'finalize_my_replay_version_v1', 'reopen_my_replay_for_revision_v1'];
 const retiredStep = (fn) => STEP_BY_STEP.some((name) => fn.startsWith(`public.${name}(`) || fn.startsWith(`replay_private.${name}(`));
-const authenticatedReaches = async (fn) => !(retiredStep(fn) && (await rr01Applied()));
+const authenticatedReaches = async (fn) => !(retiredStep(fn) && (await rr01Applied())) && !(retiredMomentRead(fn) && (await szrApplied()));
 const NOBODY = [P.SET_GATE, P.BIND_GATE, P.IDENTITY, P.RANGE, P.VIEWING, P.EVIDENCE_GUARD, P.MODULE, P.MODULE_RESIDUE,
   'account_erasure_private.erase_account_v1(uuid)', 'account_erasure_private.residue_classes_v1(uuid,uuid[])'];
 const GUARDS = ['public.reject_replay_component_mutation_v1()', 'public.reject_replay_version_component_mutation_v1()'];
@@ -197,7 +207,7 @@ async function verifyPosture(report) {
       assert.equal(p.secdef, false, `A01 ${fn} is SECURITY INVOKER`);
       assert.ok((p.config ?? []).some((c) => c === 'search_path=' || c === 'search_path=""'), `A01 ${fn} pins search_path`);
       assert.equal(await rt.canExecute('authenticated', fn), await authenticatedReaches(fn),
-        `A01 authenticated executes ${fn} (unless 0209 retired it: then no role does)`);
+        `A01 authenticated executes ${fn} (unless 0209 or 0212 retired it: then no role does)`);
       for (const role of ['public', 'anon', 'service_role']) assert.equal(await rt.canExecute(role, fn), false, `A01 ${role} must not execute ${fn}`);
       const inputs = await rt.inputParameters(fn);
       assert.deepEqual(inputs.filter((name) => /user|owner|actor|creator|author|approver|member|coverage|unit|item|manifest|digest|authority|selection_spec/u.test(name)), [],
@@ -211,13 +221,15 @@ async function verifyPosture(report) {
                               FROM pg_proc pr JOIN pg_namespace n ON n.oid = pr.pronamespace WHERE n.nspname = 'replay_private'`);
     const dist01 = await dist01Applied();
     const rr01 = await rr01Applied();
+    const szr = await szrApplied();
     const definers = [...PRIVATE_DEFINERS, ...((await g1Applied()) ? G1_DEFINERS : []), ...(dist01 ? DIST01_DEFINERS : []),
-      ...(rr01 ? RR01_DEFINERS : []), ...((await mr01Applied()) ? MR01_DEFINERS : [])];
-    const helpers = 6 + (dist01 ? DIST01_HELPERS.length : 0) + (rr01 ? RR01_HELPERS.length : 0);
+      ...(rr01 ? RR01_DEFINERS : []), ...((await mr01Applied()) ? MR01_DEFINERS : []), ...(szr ? SZR_DEFINERS : [])];
+    const helpers = 6 + (dist01 ? DIST01_HELPERS.length : 0) + (rr01 ? RR01_HELPERS.length : 0) + (szr ? SZR_HELPERS.length : 0);
     assert.equal(fns.length, definers.length + helpers,
-      'A02 the private schema holds exactly the eleven definers (and 0207’s four, G-1; 0208’s two, REPLAY-DIST-01; 0209’s two, REPLAY-RECOVERY-01; 0211’s one, MAP-RECOVERY-01) and six helpers (and 0208’s one; 0209’s one)');
+      'A02 the private schema holds exactly the eleven definers (and 0207’s four, G-1; 0208’s two, REPLAY-DIST-01; 0209’s two, REPLAY-RECOVERY-01; 0211’s one, MAP-RECOVERY-01; 0212’s one, SEMANTIC-ZOOM-RICHNESS-01) and six helpers (and 0208’s one; 0209’s one; 0212’s one)');
     if (dist01) for (const fn of DIST01_HELPERS) assert.ok(fns.some((x) => x.sig === fn), `A02 0208's helper is exactly ${fn}`);
     if (rr01) for (const fn of RR01_HELPERS) assert.ok(fns.some((x) => x.sig === fn), `A02 0209's helper is exactly ${fn}`);
+    if (szr) for (const fn of SZR_HELPERS) assert.ok(fns.some((x) => x.sig === fn), `A02 0212's helper is exactly ${fn}`);
     for (const f of fns) {
       assert.ok((f.proconfig ?? []).some((c) => c === 'search_path=' || c === 'search_path=""'), `A02 ${f.sig} pins search_path`);
       assert.doesNotMatch(f.prosrc.replace(/--[^\n]*/gu, ''), /\bEXECUTE\s/u, `A02 ${f.sig} runs no dynamic SQL`);
@@ -228,9 +240,9 @@ async function verifyPosture(report) {
       assert.equal(p.secdef, true, `A02 ${fn} is SECURITY DEFINER`);
       assert.match(p.prosrc, /auth\.uid\(\)/u, `A02 ${fn} derives the human from auth.uid()`);
       assert.equal(await rt.canExecute('authenticated', fn), await authenticatedReaches(fn),
-        `A02 authenticated executes ${fn} (the INVOKER wrapper runs as it), unless 0209 retired it`);
+        `A02 authenticated executes ${fn} (the INVOKER wrapper runs as it), unless 0209 or 0212 retired it`);
     }
-    for (const fn of [...NOBODY, ...(dist01 ? DIST01_HELPERS : []), ...(rr01 ? RR01_HELPERS : [])]) {
+    for (const fn of [...NOBODY, ...(dist01 ? DIST01_HELPERS : []), ...(rr01 ? RR01_HELPERS : []), ...(szr ? SZR_HELPERS : [])]) {
       for (const role of ['public', 'anon', 'authenticated', 'service_role']) assert.equal(await rt.canExecute(role, fn), false, `A02 ${role} must not execute ${fn}`);
     }
     const [{ usage }] = await rows("SELECT has_schema_privilege('service_role', 'replay_private', 'USAGE') usage");
@@ -242,7 +254,8 @@ async function verifyPosture(report) {
       ...((await g1Applied()) ? G1_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
       ...((await dist01Applied()) ? DIST01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
       ...((await rr01Applied()) ? RR01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
-      ...((await mr01Applied()) ? MR01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : [])]);
+      ...((await mr01Applied()) ? MR01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
+      ...((await szrApplied()) ? SZR_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : [])]);
     const frozen = await rows(`SELECT pr.oid::regprocedure::text sig, pr.proname FROM pg_proc pr
                                  JOIN pg_namespace n ON n.oid = pr.pronamespace
                                 WHERE n.nspname = 'public' AND pr.proname ~ 'replay' AND pr.prokind = 'f'`);

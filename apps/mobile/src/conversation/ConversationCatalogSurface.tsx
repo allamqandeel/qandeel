@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { FlatList, Text, TextInput, View } from 'react-native';
 
+import type { CurrentReturnPoint } from '../cosmos/product/owners/personal-current';
 import type { ChromeLanguage } from '../orientation-chrome';
 import type { ConversationCatalogEntry } from '../runtime-entry';
 import { conversationCatalogCopy } from './catalog/copy';
@@ -25,7 +26,17 @@ const TITLE_MAX = 80;
 export type ConversationSwitchTarget =
   | { readonly kind: 'NEW'; readonly clientRequestId: string }
   /** `sp` (COSMOS E-2 Slice A): once the conversation is READY, stand on this Session Position (the topic's source moment). */
-  | { readonly kind: 'OPEN'; readonly sessionId: string; readonly sp?: number };
+  | { readonly kind: 'OPEN'; readonly sessionId: string; readonly sp?: number; readonly land?: ConversationLandingRequest };
+
+/**
+ * SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: open the conversation INSIDE its analysis, at `sp`, with the topic inspected and
+ * framed; `back` is the CURRENT context to restore on Back there (D-5a). Without it a switch lands as before.
+ */
+export interface ConversationLandingRequest {
+  readonly sp: number;
+  readonly threadId: string;
+  readonly back: CurrentReturnPoint | null;
+}
 
 export type ConversationSwitchOutcome = 'SWITCHED' | 'BUSY' | 'NOT_READY' | 'FAILED';
 
@@ -161,7 +172,7 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
 }
 
 /** A plain date for the row's second line: the conversation's own newest activity, in the device's calendar. */
-function whenOf(iso: string, language: ChromeLanguage): string {
+export function whenOf(iso: string, language: ChromeLanguage): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   try {

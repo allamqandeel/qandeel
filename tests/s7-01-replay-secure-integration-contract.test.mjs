@@ -102,7 +102,10 @@ const S8B_07_REPLAY_VIDEO_CLIENT = 'apps/mobile/src/replay-video/video-api.ts';
 /** MAP-RECOVERY-01 FIX-2 RE-ANCHOR (the PO's Final Correction & Completion Authorization, 2026-12-02; 0211; a declared
  * re-anchor): the moment read now calls the additive v3 IN PLACE of v2 - the v2 answer plus the topics' established
  * relations known at the moment's TC. Previously 'read_my_replay_moment_analysis_v2'. */
-const DIST01_V2 = Object.freeze({ read_my_replay_moment_analysis_v1: 'read_my_replay_moment_analysis_v3',
+/** SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; 0212; a declared
+ * re-anchor): the moment read now calls the additive v4 IN PLACE of v3 - the v3 answer plus each Reading's reliance AT TC
+ * (amendment H-2); v1/v2/v3 are retired by 0212. Previously 'read_my_replay_moment_analysis_v3'. */
+const DIST01_V2 = Object.freeze({ read_my_replay_moment_analysis_v1: 'read_my_replay_moment_analysis_v4',
   read_my_replay_video_availability_v1: 'read_my_replay_video_availability_v2' });
 /** REPLAY-RECOVERY-01 RE-ANCHOR (0209 section 7b): the five commands are retired; the one open act supersedes them, and
  * 0209's moments read (each point's analytical state) is called IN PLACE of its v1. */
@@ -203,7 +206,7 @@ const DETECTORS = {
     if (/service[-_]?role|ServiceRole/iu.test(Object.values(w.api).map(tsCode).join('\n'))) out.push('the Replay module holds no service_role path');
     if (/p_user|p_owner|p_actor|p_source_class|unit_ids/u.test(repository)) out.push('the repository sends no human identity or source-internal identity');
     const service = tsCode(w.api['replay.service.ts']);
-    if (!service.includes("from '../historical-projection/historical-projection-mapper'") || !service.includes('mapHistoricalAnalyticalFamilies(row.analysis, tc)')) {
+    if (!service.includes("from '../historical-projection/historical-projection-mapper'") || !service.includes("mapHistoricalAnalyticalFamilies(row.analysis, tc, 'V4')")) {
       out.push('the moment analysis is mapped by the T-03C mapper');
     }
     if (!service.includes('discloseAnalyticalRungs(')) out.push('the moment analysis is disclosed by the T-03C depth law');
@@ -340,7 +343,7 @@ LANGUAGE sql STABLE SECURITY DEFINER`)],
   ['a retired command called again', 'apiViolations', () => plant('api', "this.rpc(token, 'open_my_replay_selection_v1'", "this.rpc(token, 'create_my_replay_draft_v1'", 'replay.repository.ts')],
   ['a retired route served again', 'apiViolations', () => plant('api', "  @Post('open')", "  @Post(':replayId/finalize')\n  @HttpCode(200)\n  finalize() { return null; }\n\n  @Post('open')", 'replay.controller.ts')],
   ['a mobile import in the API', 'apiViolations', () => plant('api', "import { ReplayRepository, type ReplayRow } from './replay.repository';", "import { ReplayRepository, type ReplayRow } from './replay.repository';\nimport { LivingAnalysisSurface } from '../../../mobile/src/living-analysis';", 'replay.service.ts')],
-  ['a second mapper', 'apiViolations', () => plant('api', 'mapHistoricalAnalyticalFamilies(row.analysis, tc)', 'mapOwnAnalysis(row.analysis, tc)', 'replay.service.ts')],
+  ['a second mapper', 'apiViolations', () => plant('api', "mapHistoricalAnalyticalFamilies(row.analysis, tc, 'V4')", "mapOwnAnalysis(row.analysis, tc, 'V4')", 'replay.service.ts')],
   ['a publish route', 'apiViolations', () => plant('api', "  @Post('open')", "  @Post(':replayId/publish')\n  @HttpCode(200)\n  publish() { return null; }\n\n  @Post('open')", 'replay.controller.ts')],
   ['the module composed in the application root', 'apiViolations', () => ({ ...shipped(), app: `${shipped().app}\n// ReplayModule\n` })],
   ['a mobile client of the Replay routes', 'mobileViolations', () => ({ ...shipped(), mobile: [...shipped().mobile, ['apps/mobile/src/replay/api.ts', "fetch(`${base}/replay/drafts`); request('/replay/capability')"]] })],

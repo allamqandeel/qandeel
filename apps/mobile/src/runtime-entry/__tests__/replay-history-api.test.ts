@@ -85,6 +85,44 @@ describe('S7-03 — decoding the real-path Replay wire', () => {
       expect(analysis((body) => { body.session.value.moments = []; })).toBe('UNAVAILABLE');
       expect(analysis((body) => { body.world.threads[0].label = 'invented'; })).toBe('UNAVAILABLE');
     });
+    it('SEMANTIC-ZOOM-RICHNESS-01 (0212 v4, amendment H-1/H-2): a Reading carries its reliance at TC, and its words exactly where H-2 shows them', () => {
+      const readings = (body: Record<string, any>) => body.analyticalObject.value.readings as Record<string, any>[];
+      const decoded = (mutate: (reading: Record<string, any>) => void) => {
+        const body = clone(MAIN.analysis['4'].SOURCE_PROVENANCE) as Record<string, any>;
+        mutate(readings(body)[0]);
+        return decodeReplayMomentAnalysis(body, 4, 'SOURCE_PROVENANCE');
+      };
+      const withheld = (reading: Record<string, any>) => { reading.statement = null; reading.assumptions = []; reading.disconfirmingConditions = []; };
+      const firstOf = (result: ReturnType<typeof decodeReplayMomentAnalysis>) => {
+        const analysis = result.kind === 'ANSWERED' ? (result as any).analysis : null;
+        if (analysis?.outcome !== 'AVAILABLE' || analysis.analyticalObject.status !== 'DISCLOSED') throw new Error('expected a disclosed analysis');
+        return analysis.analyticalObject.value.readings[0];
+      };
+      // Shown: relied on, or the record unavailable (with the qualification); never the present axis.
+      for (const evidence of [{ relianceAtTc: 'RELIED', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' },
+        { relianceAtTc: 'UNKNOWN', evidenceRecordAtTc: 'UNAVAILABLE_PRE_GATE', presentRestriction: 'NONE' },
+        { relianceAtTc: 'UNKNOWN', evidenceRecordAtTc: 'UNAVAILABLE_UNPOSITIONED', presentRestriction: 'NONE' }]) {
+        const reading = firstOf(decoded((r) => { r.historicalEvidence = evidence; }));
+        expect(reading.historicalEvidence).toEqual(evidence);
+        expect(typeof reading.statement).toBe('string');
+        expect(reading.evidenceChange).toBeNull();
+      }
+      // Withheld: a mark only - no words of its own.
+      for (const evidence of [{ relianceAtTc: 'NOT_RELIED_REVIEW_PENDING', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' },
+        { relianceAtTc: 'NOT_RELIED_NO_REMAINING_SUPPORT', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' },
+        { relianceAtTc: 'RELIED', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'SUPPORT_WITHDRAWN_BY_YOU' }]) {
+        expect(firstOf(decoded((r) => { r.historicalEvidence = evidence; withheld(r); })).statement).toBeNull();
+        expect(decoded((r) => { r.historicalEvidence = evidence; }).kind).toBe('UNAVAILABLE');
+      }
+      // Refused whole: no reliance, an incoherent one, a word outside the contract, or a relied Reading without words.
+      expect(decoded((r) => { delete r.historicalEvidence; }).kind).toBe('UNAVAILABLE');
+      expect(decoded((r) => { r.historicalEvidence = { relianceAtTc: 'UNKNOWN', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' }; }).kind).toBe('UNAVAILABLE');
+      expect(decoded((r) => { r.historicalEvidence = { relianceAtTc: 'NOT_RELIED_REVIEW_PENDING', evidenceRecordAtTc: 'NONE_EXISTED', presentRestriction: 'NONE' }; withheld(r); }).kind).toBe('UNAVAILABLE');
+      expect(decoded((r) => { r.historicalEvidence = { relianceAtTc: 'SUPPORTED', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' }; }).kind).toBe('UNAVAILABLE');
+      expect(decoded((r) => { r.statement = null; }).kind).toBe('UNAVAILABLE');
+      expect(decoded((r) => { r.evidenceChange = 'NONE'; }).kind).toBe('UNAVAILABLE');
+    });
+
     it('S7-05 F-2: a Reading scope that names a Session, or is anything but its class', () => {
       expect(analysis(() => undefined)).toBe('ANSWERED');
       const scopes = (body: Record<string, any>) => body.analyticalObject.value.readings as Record<string, unknown>[];

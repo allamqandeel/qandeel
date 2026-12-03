@@ -616,7 +616,19 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   assert.equal((relationsSql.match(/conversation_thread_homes/gu) ?? []).length, 1, `${RELATIONS_MIGRATION} names the Home table exactly once`);
   assert.match(relationsSql, /FROM public\.conversation_threads t JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id\s+WHERE t\.user_id = caller/u,
     `${RELATIONS_MIGRATION} reads the caller's own Threads that have a committed Home`);
-  for (const name of migrations.filter((candidate) => candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // SEMANTIC-ZOOM-RICHNESS-01 (0212; the Product Owner's CP-1 / CP-2 execution authorization, 2026-12-03), declared: E-B
+  // lists the caller's own conversations in which one of their own topics grew - a focus binding, a unit result or the
+  // topic's establishment - so 0212 names the Thread table exactly once, in that one read of the establishment, and reads
+  // each binding by its Thread id. It creates, alters, writes or deletes no Thread / Home row, references nothing, names no
+  // Home and defines no placement.
+  const ZOOM_MIGRATION = '0212_semantic_zoom_richness_01_v1.sql';
+  const zoomSql = read(`database/migrations/${ZOOM_MIGRATION}`);
+  assert.doesNotMatch(zoomSql, /(?:CREATE|ALTER|DROP)\s+TABLE|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.|REFERENCES|thread_establish|ThreadEstablished|thread_home|home_anchor|canonical_spatial|osdap|home_placement/iu,
+    `${ZOOM_MIGRATION} writes or restructures no table, establishes no Thread, names no Home and computes no placement`);
+  assert.equal((zoomSql.match(/conversation_threads\b/gu) ?? []).length, 1, `${ZOOM_MIGRATION} names the Thread table exactly once`);
+  assert.match(zoomSql, /SELECT t\.established_session_id, t\.established_sp FROM public\.conversation_threads t\s+WHERE t\.id = p_thread_id AND t\.user_id = caller/u,
+    `${ZOOM_MIGRATION} reads only the caller's own Thread's establishment`);
+  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       : name === MIGRATION_0191 ? withoutLiveCallRecreations(read(`database/migrations/${name}`)) : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /home_anchor|canonical_spatial|osdap|thread_home|home_placement|conversation_threads/iu, `${name} carries no Home substrate`);

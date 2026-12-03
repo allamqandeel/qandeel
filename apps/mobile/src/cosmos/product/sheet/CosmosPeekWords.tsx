@@ -24,6 +24,11 @@ export interface CosmosPeekWordsProps {
   readonly name?: { readonly text: string; readonly hint: string | null; readonly quiet?: boolean } | null;
   /** COSMOS E-2 Slice A: more, below the acts (the alias editor, the source chip). */
   readonly extra?: ReactNode;
+  /**
+   * SEMANTIC-ZOOM-RICHNESS-01 CP-1c: a Reading's words under its statement, each in its own tone - the person's own words
+   * (quoted), what is not yet clear, and its evidence (supporting in ink, challenging in gold, each with its role word).
+   */
+  readonly details?: readonly PeekDetail[];
   readonly statement: string;
   /**
    * COSMOS E-2 (SD-3 item 6, §31.10): the inspected Reading's own statement, exactly as the server disclosed it relied on;
@@ -42,7 +47,9 @@ export interface CosmosPeekWordsProps {
   readonly testID: string;
 }
 
-export function CosmosPeekWords({ language, family, name = null, statement, reading = null, lineage, choice = null, go, minHeight, bottomInset, testID, extra = null }: CosmosPeekWordsProps) {
+export interface PeekDetail { readonly key: string; readonly text: string; readonly tone: 'QUOTE' | 'PLAIN' | 'SUPPORTING' | 'CONTRADICTING' }
+
+export function CosmosPeekWords({ language, family, name = null, statement, reading = null, lineage, choice = null, go, minHeight, bottomInset, testID, extra = null, details = [] }: CosmosPeekWordsProps) {
   const rtl = language === 'ar';
   const words = { writingDirection: rtl ? 'rtl' : 'ltr', textAlign: rtl ? 'right' : 'left' } as const;
   return (
@@ -60,6 +67,9 @@ export function CosmosPeekWords({ language, family, name = null, statement, read
       {reading === null ? null : (
         <Text testID={`${testID}:reading`} style={[typeStyle(reading.withheld ? 'metadata' : 'supporting'), reading.withheld ? styles.lineage : styles.statement, words]}>{reading.text}</Text>
       )}
+      {details.map((detail) => (
+        <Text key={detail.key} testID={`${testID}:detail:${detail.key}`} style={[typeStyle('metadata'), detailStyles[detail.tone], words]}>{detail.text}</Text>
+      ))}
       {lineage === null ? null : (
         <Text testID={`${testID}:lineage`} style={[typeStyle('metadata'), styles.lineage, words]}>{lineage}</Text>
       )}
@@ -93,6 +103,14 @@ const styles = StyleSheet.create({
   press: { minHeight: 44, minWidth: 44, maxWidth: '100%', justifyContent: 'center' },
   chip: { minHeight: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.hair, alignItems: 'center', justifyContent: 'center' },
   chipText: { fontSize: 12, lineHeight: 18, color: C.ink, textAlign: 'center' },
+});
+
+// SEMANTIC-ZOOM-RICHNESS-01 CP-1c: the tones of a Reading's details (quote: the person's own words, warm; challenging: gold).
+const detailStyles = StyleSheet.create({
+  QUOTE: { color: '#FAEDCC' },
+  PLAIN: { color: C.quiet },
+  SUPPORTING: { color: C.ink },
+  CONTRADICTING: { color: C.gold },
 });
 
 // D-4 (COSMOS E-2 corrections, 2026-11-20): the topic-name acts of the Personal PEEK (name field, Save, Cancel, Name this

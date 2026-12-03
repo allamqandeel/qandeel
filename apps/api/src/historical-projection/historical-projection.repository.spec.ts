@@ -128,3 +128,52 @@ describe('MAP-RECOVERY-01 FIX-2 — the established topic relations read (migrat
     await expect(new HistoricalProjectionRepository(api(position)).relations(TOKEN, { sessionId: SESSION, tc: 9 }, [])).rejects.toMatchObject({ code: 'SESSION_POSITION_NOT_ADDRESSABLE' });
   });
 });
+
+describe('SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B — the owner\'s conversations of one topic (migration 0212)', () => {
+  const THREAD = '44444444-4444-4444-8444-444444444444';
+  const sessionOf = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+  const rowOf = (index: number, more: boolean) => ({
+    session_id: sessionOf(index), latest_sp: 3, latest_at: new Date(Date.UTC(2026, 11, 3, 12, 0, 0) - index * 60_000).toISOString(),
+    title: index % 2 === 0 ? null : 'عنوان', opening: index % 3 === 0 ? null : 'كلامي الأول', covered: index % 5 !== 0, more,
+  });
+  const page = (from: number, count: number, more: boolean) => Array.from({ length: count }, (_, i) => rowOf(from + i, more));
+
+  it('reads ONE page of 50 through the caller\'s own token and continues from the last row\'s own key; the last page has no next', async () => {
+    const request = jest.fn().mockResolvedValueOnce(page(1, 50, true)).mockResolvedValueOnce(page(51, 7, false));
+    const repository = new HistoricalProjectionRepository(api(request));
+    const first = await repository.topicConversations(TOKEN, THREAD, null);
+    expect(request.mock.calls[0][0]).toBe(TOKEN);
+    expect(request.mock.calls[0][1]).toBe('rpc/get_my_thread_conversations_v1');
+    expect(JSON.parse(request.mock.calls[0][2].body)).toEqual({ p_thread_id: THREAD, p_after_latest_at: null, p_after_session_id: null, p_limit: 50 });
+    expect(first.conversations).toHaveLength(50);
+    expect(first.conversations[0]).toEqual({ sessionId: sessionOf(1), latestSp: 3, latestAt: rowOf(1, true).latest_at, title: 'عنوان', opening: 'كلامي الأول', covered: true });
+    expect(first.next).toEqual({ afterLatestAt: rowOf(50, true).latest_at, afterSessionId: sessionOf(50) });
+    const second = await repository.topicConversations(TOKEN, THREAD, first.next);
+    expect(JSON.parse(request.mock.calls[1][2].body)).toEqual({ p_thread_id: THREAD, p_after_latest_at: rowOf(50, true).latest_at, p_after_session_id: sessionOf(50), p_limit: 50 });
+    expect(second.conversations.map((c) => c.sessionId)).toEqual(page(51, 7, false).map((r) => r.session_id));
+    expect(second.next).toBeNull();
+  });
+
+  it('an empty page is a truthful answer (another person\'s topic answers exactly this); a refused caller is NOT VISIBLE', async () => {
+    await expect(new HistoricalProjectionRepository(api(jest.fn().mockResolvedValue([]))).topicConversations(TOKEN, THREAD, null)).resolves.toEqual({ conversations: [], next: null });
+    const refused = jest.fn().mockRejectedValue(new DataApiError(403, { databaseCode: '42501', databaseMessage: 'FORBIDDEN' }));
+    await expect(new HistoricalProjectionRepository(api(refused)).topicConversations(TOKEN, THREAD, null)).rejects.toMatchObject({ code: 'SESSION_NOT_VISIBLE' });
+    const failure = new DataApiError(400, { databaseCode: '22023', databaseMessage: 'THREAD_CONVERSATIONS_REQUEST_INVALID' });
+    await expect(new HistoricalProjectionRepository(api(jest.fn().mockRejectedValue(failure))).topicConversations(TOKEN, THREAD, null)).rejects.toBe(failure);
+  });
+
+  it.each([
+    ['more than one page', () => page(1, 51, true)],
+    ['a conversation twice', () => [rowOf(1, false), rowOf(1, false)]],
+    ['rows out of order', () => [rowOf(2, false), rowOf(1, false)]],
+    ['more on a short page', () => page(1, 10, true)],
+    ['more differing within a page', () => [rowOf(1, false), rowOf(2, true)]],
+    ['an unknown key', () => [{ ...rowOf(1, false), statement: 'x' }]],
+    ['a missing key', () => [(({ covered: _c, ...rest }) => rest)(rowOf(1, false))]],
+    ['a Session Position below 1', () => [{ ...rowOf(1, false), latest_sp: 0 }]],
+    ['an instant that is not one', () => [{ ...rowOf(1, false), latest_at: 'yesterday' }]],
+  ])('fails closed on %s', async (_label, rows) => {
+    await expect(new HistoricalProjectionRepository(api(jest.fn().mockResolvedValue(rows()))).topicConversations(TOKEN, THREAD, null))
+      .rejects.toBeInstanceOf(HistoricalProjectionIntegrityError);
+  });
+});

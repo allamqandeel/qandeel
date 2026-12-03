@@ -14,6 +14,7 @@ import type {
   DisclosedEmergingFocus,
   DisclosedEvidenceParticipation,
   DisclosedGap,
+  DisclosedHistoricalEvidence,
   DisclosedLiveFocusAtTc,
   DisclosedMaterial,
   DisclosedMoment,
@@ -35,6 +36,8 @@ import type {
   ThreadStateAtTc,
   CurrentPersonalThread,
   CurrentPersonalWorld,
+  TopicConversation,
+  TopicConversationsPage,
 } from '@qandeel/runtime';
 import { HistoricalProjectionIntegrityError, type HistoricalKnowledge } from './historical-projection.types';
 
@@ -115,6 +118,7 @@ const THREAD_KEYS_V1 = ['id', 'establishmentPath', 'establishedInSession', 'esta
 /** A V1 Thread has no name and no origin: it is NOT named (never a fabricated name) and names no Session. */
 const NO_THREAD_NAME: DisclosedThreadName = Object.freeze({ text: null, source: 'NONE' });
 type ThreadVersion = 'V1' | 'V2';
+type ReadingVersion = ThreadVersion | 'V4';
 const THREAD_NAME_KEYS = ['text', 'source'] as const;
 const THREAD_ORIGIN_KEYS = ['sessionId', 'sp'] as const;
 // INTEL-RECOVERY-01 (C1, 0210): QANDEEL's own name for a topic joins the closed set, between the alias and the wording.
@@ -126,6 +130,12 @@ const READING_KEYS_V1 = ['id', 'statement', 'type', 'domain', 'scope', 'origin',
 // words are withheld by the server, and anything else is refused here, never repaired.
 const READING_KEYS = [...READING_KEYS_V1, 'evidenceChange'] as const;
 const READING_EVIDENCE_CHANGES = ['NONE', 'REVIEW_PENDING', 'NO_REMAINING_SUPPORT'] as const;
+// SEMANTIC-ZOOM-RICHNESS-01 (0212, controlled amendment H-1 / H-2): a Replay moment's Reading (the moment read v4) carries
+// the server's five answers - V1's keys plus three; the words are present exactly when H-2 allows them.
+const READING_KEYS_V4 = [...READING_KEYS_V1, 'relianceAtTc', 'evidenceRecordAtTc', 'presentRestriction'] as const;
+const RELIANCES_AT_TC = ['RELIED', 'NOT_RELIED_REVIEW_PENDING', 'NOT_RELIED_NO_REMAINING_SUPPORT', 'UNKNOWN'] as const;
+const EVIDENCE_RECORDS_AT_TC = ['RECORDED', 'NONE_EXISTED', 'UNAVAILABLE_PRE_GATE', 'UNAVAILABLE_UNPOSITIONED'] as const;
+const PRESENT_RESTRICTIONS = ['NONE', 'SUPPORT_WITHDRAWN_BY_YOU'] as const;
 const LINEAGE_KEYS = ['kind', 'fromStatus', 'toStatus', 'fromVersion', 'toVersion'] as const;
 const SUBJECT_GROUNDING_KEYS = ['emergingFocusId', 'groundedAtSp'] as const;
 const RELATION_KEYS = ['a', 'b'] as const;
@@ -206,11 +216,26 @@ function mapThreadOrigin(raw: unknown, path: string, establishedInSession: boole
   return { sessionId: text(row.sessionId, `${path}.sessionId`), sp };
 }
 
-function mapReading(raw: unknown, index: number, tc: number, emergingFocusIds: ReadonlySet<string>, version: ThreadVersion): DisclosedReading {
+function mapHistoricalEvidence(row: Row, path: string): DisclosedHistoricalEvidence {
+  const evidence = {
+    relianceAtTc: oneOf(row.relianceAtTc, `${path}.relianceAtTc`, RELIANCES_AT_TC),
+    evidenceRecordAtTc: oneOf(row.evidenceRecordAtTc, `${path}.evidenceRecordAtTc`, EVIDENCE_RECORDS_AT_TC),
+    presentRestriction: oneOf(row.presentRestriction, `${path}.presentRestriction`, PRESENT_RESTRICTIONS),
+  };
+  const unavailable = evidence.evidenceRecordAtTc === 'UNAVAILABLE_PRE_GATE' || evidence.evidenceRecordAtTc === 'UNAVAILABLE_UNPOSITIONED';
+  if ((evidence.relianceAtTc === 'UNKNOWN') !== unavailable) return incoherent(`${path}: reliance is unknown exactly when the record is unavailable`);
+  if (evidence.evidenceRecordAtTc === 'NONE_EXISTED' && evidence.relianceAtTc !== 'RELIED') return incoherent(`${path}: with no evidence nothing withholds reliance`);
+  return evidence;
+}
+
+function mapReading(raw: unknown, index: number, tc: number, emergingFocusIds: ReadonlySet<string>, version: ReadingVersion): DisclosedReading {
   const path = `readings[${index}]`;
-  const row = record(raw, path, version === 'V2' ? READING_KEYS : READING_KEYS_V1);
+  const row = record(raw, path, version === 'V2' ? READING_KEYS : version === 'V4' ? READING_KEYS_V4 : READING_KEYS_V1);
   const evidenceChange = version === 'V2' ? oneOf(row.evidenceChange, `${path}.evidenceChange`, READING_EVIDENCE_CHANGES) : null;
-  const withheld = evidenceChange !== null && evidenceChange !== 'NONE';
+  const historicalEvidence = version === 'V4' ? mapHistoricalEvidence(row, path) : undefined;
+  const withheld = (evidenceChange !== null && evidenceChange !== 'NONE')
+    || (historicalEvidence !== undefined
+      && (!(historicalEvidence.relianceAtTc === 'RELIED' || historicalEvidence.relianceAtTc === 'UNKNOWN') || historicalEvidence.presentRestriction !== 'NONE'));
   const assumptions = texts(row.assumptions, `${path}.assumptions`);
   const disconfirmingConditions = texts(row.disconfirmingConditions, `${path}.disconfirmingConditions`);
   if (withheld && (row.statement !== null || assumptions.length > 0 || disconfirmingConditions.length > 0)) {
@@ -258,6 +283,7 @@ function mapReading(raw: unknown, index: number, tc: number, emergingFocusIds: R
     lineage,
     subjectGroundings,
     evidenceChange,
+    ...(historicalEvidence === undefined ? {} : { historicalEvidence }),
   };
 }
 
@@ -338,12 +364,13 @@ export function mapHistoricalProjectionRow(raw: unknown): HistoricalKnowledge {
  * expiry) under exactly the checks of the canonical projection; throws `HistoricalProjectionIntegrityError` on any
  * shape or coherence defect. It adds no second projection: the families come from the same canonical function.
  */
-export function mapHistoricalAnalyticalFamilies(raw: unknown, tc: number): HistoricalAnalyticalFamilies<DisclosedMaterialAtTc> {
+export function mapHistoricalAnalyticalFamilies(raw: unknown, tc: number, readingVersion: 'V1' | 'V4' = 'V1'): HistoricalAnalyticalFamilies<DisclosedMaterialAtTc> {
   if (!Number.isSafeInteger(tc) || tc < 1) return fail('analysis: TC is a Session Position >= 1');
-  return mapFamilies(record(raw, 'analysis', FAMILY_KEYS), tc, mapMaterialAtTc, 'V1');
+  return mapFamilies(record(raw, 'analysis', FAMILY_KEYS), tc, mapMaterialAtTc, 'V1', readingVersion);
 }
 
-function mapFamilies<M extends DisclosedMaterialAtTc>(row: Row, tc: number, mapMaterialOf: (raw: unknown, index: number, tc: number) => M, threadVersion: ThreadVersion): HistoricalAnalyticalFamilies<M> {
+function mapFamilies<M extends DisclosedMaterialAtTc>(row: Row, tc: number, mapMaterialOf: (raw: unknown, index: number, tc: number) => M, threadVersion: ThreadVersion,
+  readingVersion: ReadingVersion = threadVersion): HistoricalAnalyticalFamilies<M> {
 
   const emergingFocuses: DisclosedEmergingFocus[] = list(row.emerging_focuses, 'emerging_focuses').map((entry, index) => {
     const path = `emerging_focuses[${index}]`;
@@ -367,12 +394,13 @@ function mapFamilies<M extends DisclosedMaterialAtTc>(row: Row, tc: number, mapM
   }
 
   const emergingFocusIds = new Set(emergingFocuses.map((focus) => focus.id));
-  const readings = list(row.readings, 'readings').map((entry, index) => mapReading(entry, index, tc, emergingFocusIds, threadVersion));
+  const readings = list(row.readings, 'readings').map((entry, index) => mapReading(entry, index, tc, emergingFocusIds, readingVersion));
   const readingIds = new Set(readings.map((reading) => reading.id));
   if (readingIds.size !== readings.length) return incoherent('readings: a Reading appears twice');
   const versionOf = new Map(readings.map((reading) => [reading.id, reading.versionAtTc]));
   // 0200: a withheld Reading's Confidence carries none of its reader's context (CC-2).
-  const withheldIds = new Set(readings.filter((reading) => reading.evidenceChange !== null && reading.evidenceChange !== 'NONE').map((reading) => reading.id));
+  const withheldIds = new Set(readings.filter((reading) => (reading.evidenceChange !== null && reading.evidenceChange !== 'NONE')
+    || (reading.historicalEvidence !== undefined && reading.statement === null)).map((reading) => reading.id));
 
   const threadReadingAppearances: DisclosedThreadReadingAppearance[] = list(row.thread_reading_appearances, 'thread_reading_appearances').map((entry, index) => {
     const path = `thread_reading_appearances[${index}]`;
@@ -568,4 +596,45 @@ export function mapCurrentPersonalWorldRow(raw: unknown): Omit<CurrentPersonalWo
     ids.add(thread.id);
   }
   return { asOf, threads };
+}
+
+const TOPIC_CONVERSATION_KEYS = ['session_id', 'latest_sp', 'latest_at', 'title', 'opening', 'covered', 'more'] as const;
+
+/**
+ * SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (0212 `get_my_thread_conversations_v1`): one page of the caller's conversations of one
+ * topic, newest first. Every row is decoded exactly; the page holds at most `pageSize` rows, each conversation once, in
+ * non-increasing wall-time order; `more` is the same on every row and only a full page has more. The next key is the last
+ * row's own (`latestAt`, `sessionId`), passed back unchanged.
+ */
+export function mapTopicConversationsRows(raw: unknown, pageSize: number): TopicConversationsPage {
+  const rows = list(raw, 'rows');
+  if (rows.length > pageSize) return incoherent(`rows: more than one page (${rows.length} > ${pageSize})`);
+  let more: boolean | null = null;
+  const seen = new Set<string>();
+  const conversations: TopicConversation[] = rows.map((entry, index) => {
+    const path = `rows[${index}]`;
+    const row = record(entry, path, TOPIC_CONVERSATION_KEYS);
+    const sessionId = text(row.session_id, `${path}.session_id`);
+    const latestAt = text(row.latest_at, `${path}.latest_at`);
+    if (Number.isNaN(Date.parse(latestAt))) return incoherent(`${path}.latest_at: not an instant`);
+    const rowMore = boolean(row.more, `${path}.more`);
+    if (more !== null && rowMore !== more) return incoherent(`${path}.more: differs within one page`);
+    more = rowMore;
+    if (seen.has(sessionId)) return incoherent(`${path}: a conversation appears twice`);
+    seen.add(sessionId);
+    return {
+      sessionId,
+      latestSp: sessionPosition(row.latest_sp, `${path}.latest_sp`),
+      latestAt,
+      title: textOrNull(row.title, `${path}.title`),
+      opening: textOrNull(row.opening, `${path}.opening`),
+      covered: boolean(row.covered, `${path}.covered`),
+    };
+  });
+  for (let index = 1; index < conversations.length; index += 1) {
+    if (Date.parse(conversations[index].latestAt) > Date.parse(conversations[index - 1].latestAt)) return incoherent(`rows[${index}]: out of order`);
+  }
+  if (more === true && conversations.length !== pageSize) return incoherent('rows: only a full page has more');
+  const last = conversations.at(-1);
+  return { conversations, next: more === true && last !== undefined ? { afterLatestAt: last.latestAt, afterSessionId: last.sessionId } : null };
 }

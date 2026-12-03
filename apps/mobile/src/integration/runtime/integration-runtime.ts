@@ -169,6 +169,7 @@ import { createCallAwareConversationTransport, createCallOwner, loadCallDevice, 
 import { createCallListening, createReplayAudio, createPlaybackOwner, type CallListening, type PlaybackOwner, type ReplayAudio } from '../../original-audio';
 import { createReplayVideoRuntime, type ReplayVideoController } from '../../replay-video';
 import { mintReplayCommandId } from '../../replay-entry';
+import { createAnalysisLandingInbox, type AnalysisLandingInbox } from './analysis-landing';
 
 /**
  * The three frozen promoted-act authorities, as ONE value.
@@ -387,6 +388,8 @@ export interface IntegrationSessionRuntime {
   readonly push: PushController;
   /** A3-02 — the native Direct Entry waiting for the ONE Activity `open` boundary (app-level; shared, never per identity). */
   readonly notificationEntries: NotificationEntryInbox;
+  /** SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: the one-shot landing a switch carries into the analysis it opens (app-level). */
+  readonly analysisLanding: AnalysisLandingInbox;
   /**
    * S4-01 — the Shared World area's own state (its root, the World the reader is in, authority-first entry), for THIS
    * identity, on the Shared transport bound to it. It holds nothing of the Personal world; retired with the generation.
@@ -526,6 +529,8 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
   const callDevice: CallDevice = options.callDevice ?? loadCallDevice();
   const pushDeviceStore: PushDeviceStore = options.pushDeviceStore ?? createPushDeviceStore();
   const notificationEntries = createNotificationEntryInbox();
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: held across the switch it rides on (a switch retires the session generation).
+  const analysisLanding = createAnalysisLandingInbox();
   const unsubscribePush: (() => void)[] = [
     // In front, the in-app law owns the moment (D51): nothing is presented by the OS, and attention re-reads at once.
     pushPlatform.installForegroundPolicy(() => session?.attention.refresh()),
@@ -809,6 +814,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       activityPreferences: createActivityPreferencesController({ transport: activity, isCurrent }),
       push,
       notificationEntries,
+      analysisLanding,
       // S4-01: the Shared World area and the reader's Shared ID, on the Shared transport bound to this identity.
       // SHARED-VIS-01: the same identity-bound Shared transport carries the World's Living Analysis field reads.
       sharedWorld: createSharedWorldController({ transport: shared, isCurrent, foreground: entry.foreground, fieldTransport: shared, permissionsTransport: shared }),
@@ -901,21 +907,28 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     // Pending-operation safety: a message still being sent, or a call that is up, is finished first.
     if (switching || session.conversation.getState().submission !== null || session.call.getState().stage !== 'IDLE') return 'BUSY';
     switching = true;
+    // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: a topic's landing is held for the conversation it opens, before that conversation
+    // is composed (its first depth is the analysis); a failed switch drops it, so it is never carried into another opening.
+    const land = target.kind === 'OPEN' && target.land !== undefined ? target.land : null;
+    if (land !== null && target.kind === 'OPEN') analysisLanding.put({ sessionId: target.sessionId, sp: land.sp, threadId: land.threadId, back: land.back });
+    let ok = false;
     try {
       const startSequence = session.recovery.writer.status().lastSequence;
       // The outgoing generation is retired by the entry (everything of it is stale by construction) and then torn down
       // here, so the two conversations never run at once; the new one is built through the one path above.
       entry.rebind();
       retireSession();
-      const ok = await activate(state.authGeneration, target, startSequence);
+      ok = await activate(state.authGeneration, target, startSequence);
       // Source navigation (COSMOS E-2 Slice A): the opened conversation stands on the named moment through the frozen
       // kernel act — the same act the reader's own timeline tap performs — never by rewriting the viewpoint.
-      if (ok && target.kind === 'OPEN' && target.sp !== undefined && session !== null) {
+      // A landing stands on its own position itself, from the analysis it opens (the map commits it and then inspects).
+      if (ok && target.kind === 'OPEN' && target.sp !== undefined && land === null && session !== null) {
         session.store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(target.sp) });
       }
       return ok ? 'SWITCHED' : 'FAILED';
     } finally {
       switching = false;
+      if (!ok && land !== null) analysisLanding.drop();
     }
   }
 
@@ -935,6 +948,8 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     attemptedAuthGeneration = null;
     // A3-02: a tap is never carried across accounts. Signed out (or failed), the pending entry is dropped.
     if (state.kind === 'SIGNED_OUT' || state.kind === 'ERROR') notificationEntries.drop();
+    // SEMANTIC-ZOOM-RICHNESS-01: nor is a topic's landing.
+    if (state.kind === 'SIGNED_OUT' || state.kind === 'ERROR') analysisLanding.drop();
     // S4-04: nor is a Shared World link.
     if (state.kind === 'SIGNED_OUT' || state.kind === 'ERROR') sharedLinks.drop();
     // S5-01: nor is a Public World link.

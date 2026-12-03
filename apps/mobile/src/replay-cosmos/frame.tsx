@@ -30,7 +30,7 @@ import type { ReactElement } from 'react';
 import type { NasijCamera } from '../cosmos/core/camera';
 import { rungScale } from '../cosmos/core/stage';
 import { Lens, PlateFill, RungDraws, VOID } from '../cosmos/skia/parts';
-import { placeLabels, type PlacedLabel } from '../cosmos/skia/CosmosCanvas';
+import { placeLabels, WORD_LINE_HEIGHT, type PlacedLabel } from '../cosmos/skia/CosmosCanvas';
 import type { PreparedRung, PreparedStage } from '../cosmos/skia/prepare';
 import { depthOfLs, layerAlphaAt, plateMotions, plateOffsetOf, unheldMaskOf } from '../cosmos/skia/worklets';
 import type { ReplayAttentionPayload, ReplayAttentionTimeline } from './attention-lane';
@@ -165,31 +165,33 @@ export function liftTowardWhite(color: string, k: number): Float32Array {
 function paragraphOf(label: PlacedLabel, scene: ReplayCosmosScene, cache: ReplayParagraphCache): SkParagraph {
   const fonts = scene.typography === 'ESTEDAD_REGULAR_MEDIUM' ? scene.fonts : null;
   const faces = facesOf(scene);
-  const key = `${scene.typography}|${serialOf(fonts)}|${serialOf(faces)}|${label.text}|${label.size}|${label.color}|${label.major}|${scene.fontScale}`;
+  const key = `${scene.typography}|${serialOf(fonts)}|${serialOf(faces)}|${label.text}|${label.size}|${label.color}|${label.major}|${scene.fontScale}|${label.lines ?? 1}|${label.words === true}`;
   let p = cache.get(key);
   if (p === undefined) {
     const rtl = ARABIC.test(label.text);
-    const style = { textAlign: TextAlign.Center, textDirection: rtl ? TextDirection.RTL : TextDirection.LTR, maxLines: 1, ellipsis: '…' };
+    // SEMANTIC-ZOOM-RICHNESS-01 CP-1: a word label wraps to its placed lines (the live LabelLayer's numberOfLines).
+    const style = { textAlign: TextAlign.Center, textDirection: rtl ? TextDirection.RTL : TextDirection.LTR, maxLines: label.lines ?? 1, ellipsis: '…' };
     const provider = faces?.provider ?? fonts;
     const builder = provider === null ? Skia.ParagraphBuilder.Make(style) : Skia.ParagraphBuilder.Make(style, provider);
     const alpha = label.major ? 1 : 0.95;
     const color = liftTowardWhite(label.color, READ_LIFT); color[3] *= alpha;
     const shadow = Skia.Color(SHADOW); shadow[3] *= alpha;
     const u = faces?.unit ?? 1;
-    const glow = { color: shadow, blurRadius: (label.major ? 12 : 7) * u, offset: { x: 0, y: 0 } };
+    // SEMANTIC-ZOOM-RICHNESS-01 CP-1 (R1): words carry their own wider dark aura (the live LabelLayer's textShadowRadius).
+    const glow = { color: shadow, blurRadius: (label.words === true ? 11 : label.major ? 12 : 7) * u, offset: { x: 0, y: 0 } };
     const halo = { color: shadow, blurRadius: READ_HALO_BLUR * u, offset: { x: 0, y: 0 } };
     const shadows = [halo, halo, glow];
     if (faces === null) {
       const face = fonts === null
         ? { fontStyle: { weight: label.major ? 700 : 500 } }
         : { fontFamilies: [label.major ? ESTEDAD_FAMILY_MEDIUM : ESTEDAD_FAMILY_REGULAR] };
-      builder.pushStyle({ ...face, color, fontSize: label.size * scene.fontScale, shadows });
+      builder.pushStyle({ ...face, color, fontSize: label.size * scene.fontScale, shadows, ...(label.words === true ? { heightMultiplier: WORD_LINE_HEIGHT } : {}) });
       builder.addText(label.text);
     } else {
       // K1V: one run per script, each at its calibrated `wght` (RN Skia's fontVariations, option (a)), sized by the
       // platform's own text-size rule and laid out in device pixels (drawn at 1 / unit by `labelElements`).
       const weight = label.major ? faces.major : faces.ordinary;
-      const base: SkTextStyle = { fontFamilies: [...faces.families], fontStyle: { weight: label.major ? 700 : 500 }, color, shadows,
+      const base: SkTextStyle = { fontFamilies: [...faces.families], fontStyle: { weight: label.major ? 700 : 500 }, color, shadows, ...(label.words === true ? { heightMultiplier: WORD_LINE_HEIGHT } : {}),
         fontSize: replayLabelFontSize(label.size, scene.fontScale, faces.platform, faces.density) * u };
       for (const run of replayLabelScriptRuns(label.text)) {
         builder.pushStyle({ ...base, fontVariations: [{ axis: 'wght', value: run.arabic ? weight.arabic : weight.latin }, ...(run.arabic ? faces.arabicAxes : faces.latinAxes)] });

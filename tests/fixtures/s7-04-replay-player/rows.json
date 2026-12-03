@@ -12,22 +12,22 @@
     "listBefore": {
       "fn": "public.list_my_conversation_replays_v1",
       "args": [
-        "411ddee8-d6ff-4545-b116-29d50e6c4ce0"
+        "d92f7ae6-9f2e-4007-907d-5509fe60ba7b"
       ],
       "rows": []
     },
     "draft": {
       "fn": "public.create_my_replay_draft_v1",
       "args": [
-        "b6b9856b-ae13-47c7-9c63-1e2adb6a59f2",
-        "411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+        "2f107d40-7b2c-4a96-85ab-d64c9e8a413b",
+        "d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
         1,
         6
       ],
       "rows": [
         {
           "outcome": "CREATED",
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
           "coverage_class": "SELECTED_EXCERPT",
           "draft_revision": 1,
           "replay_lifecycle": "DRAFT",
@@ -38,16 +38,16 @@
     "readDraft": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "5401c066-caec-4d78-8135-65cd91672b9f"
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed"
       ],
       "rows": [
         {
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
-          "created_at": "2026-12-01T23:59:57.01916+02:00",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+          "created_at": "2026-12-03T18:53:30.167915+00:00",
           "draft_last_tc": 6,
           "draft_first_tc": 1,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.01916+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.167915+00:00",
           "replay_lifecycle": "DRAFT",
           "draft_source_state": "CURRENT",
           "draft_coverage_class": "SELECTED_EXCERPT",
@@ -61,12 +61,12 @@
     "listDraft": {
       "fn": "public.list_my_conversation_replays_v1",
       "args": [
-        "411ddee8-d6ff-4545-b116-29d50e6c4ce0"
+        "d92f7ae6-9f2e-4007-907d-5509fe60ba7b"
       ],
       "rows": [
         {
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
-          "created_at": "2026-12-01T23:59:57.01916+02:00",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+          "created_at": "2026-12-03T18:53:30.167915+00:00",
           "replay_lifecycle": "DRAFT",
           "current_replay_version_id": null,
           "current_version_finalized": false
@@ -76,16 +76,16 @@
     "preview": {
       "fn": "public.prepare_my_replay_preview_v1",
       "args": [
-        "61bb9daa-08cb-4ca8-ab74-4140b7abd49a",
-        "5401c066-caec-4d78-8135-65cd91672b9f",
+        "95603e31-9cd1-4e41-a841-aac8da0e15fd",
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
         1
       ],
       "rows": [
         {
           "outcome": "PREVIEW_READY",
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
           "moment_count": 6,
-          "replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "replay_version_revision": 1,
           "temporal_discontinuity_count": 0
         }
@@ -94,16 +94,16 @@
     "previewRetry": {
       "fn": "public.prepare_my_replay_preview_v1",
       "args": [
-        "61bb9daa-08cb-4ca8-ab74-4140b7abd49a",
-        "5401c066-caec-4d78-8135-65cd91672b9f",
+        "95603e31-9cd1-4e41-a841-aac8da0e15fd",
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
         1
       ],
       "rows": [
         {
           "outcome": "PREVIEW_READY",
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
           "moment_count": 6,
-          "replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "replay_version_revision": 1,
           "temporal_discontinuity_count": 0
         }
@@ -112,8 +112,8 @@
     "previewConflict": {
       "fn": "public.prepare_my_replay_preview_v1",
       "args": [
-        "61bb9daa-08cb-4ca8-ab74-4140b7abd49a",
-        "5401c066-caec-4d78-8135-65cd91672b9f",
+        "95603e31-9cd1-4e41-a841-aac8da0e15fd",
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
         2
       ],
       "rows": [
@@ -130,8 +130,8 @@
     "previewAgain": {
       "fn": "public.prepare_my_replay_preview_v1",
       "args": [
-        "0960e7dd-5820-4c0c-9754-69bbcf6b9dd5",
-        "5401c066-caec-4d78-8135-65cd91672b9f",
+        "48efe745-5122-4057-9ec4-2207d21e601c",
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
         1
       ],
       "rows": [
@@ -148,20 +148,20 @@
     "readPreview": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "5401c066-caec-4d78-8135-65cd91672b9f"
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed"
       ],
       "rows": [
         {
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
-          "created_at": "2026-12-01T23:59:57.01916+02:00",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+          "created_at": "2026-12-03T18:53:30.167915+00:00",
           "draft_last_tc": 6,
           "draft_first_tc": 1,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.01916+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.167915+00:00",
           "replay_lifecycle": "PREVIEW_READY",
           "draft_source_state": "CURRENT",
           "draft_coverage_class": "SELECTED_EXCERPT",
-          "current_replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "current_replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "current_version_finalized": false,
           "draft_selected_item_count": 6,
           "current_replay_version_revision": 1
@@ -171,14 +171,14 @@
     "listPreview": {
       "fn": "public.list_my_conversation_replays_v1",
       "args": [
-        "411ddee8-d6ff-4545-b116-29d50e6c4ce0"
+        "d92f7ae6-9f2e-4007-907d-5509fe60ba7b"
       ],
       "rows": [
         {
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
-          "created_at": "2026-12-01T23:59:57.01916+02:00",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+          "created_at": "2026-12-03T18:53:30.167915+00:00",
           "replay_lifecycle": "PREVIEW_READY",
-          "current_replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "current_replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "current_version_finalized": false
         }
       ]
@@ -186,9 +186,9 @@
     "finalizeStale": {
       "fn": "public.finalize_my_replay_version_v1",
       "args": [
-        "eec77b5e-ee84-4580-9089-2cdd2b91cebe",
-        "5401c066-caec-4d78-8135-65cd91672b9f",
-        "e8ea84c1-5604-4875-aee6-920f983666ea"
+        "8978aa9d-b079-48e1-898a-a4c466c87cae",
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+        "1aa7e4e9-6017-42d8-9249-3a6afabec2c9"
       ],
       "rows": [
         {
@@ -202,15 +202,15 @@
     "finalize": {
       "fn": "public.finalize_my_replay_version_v1",
       "args": [
-        "d62f7c9d-e4cf-43b6-8700-2704dc145019",
-        "5401c066-caec-4d78-8135-65cd91672b9f",
-        "716b3a94-59c7-416f-8454-00e1ad923ca1"
+        "8cad423e-789a-4ebc-bdac-e2b04e272d4f",
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+        "f246cc88-8d8b-4b18-8043-7098f3b33bcd"
       ],
       "rows": [
         {
           "outcome": "FINALIZED",
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
-          "replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+          "replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "replay_version_revision": 1
         }
       ]
@@ -218,15 +218,15 @@
     "finalizeRetry": {
       "fn": "public.finalize_my_replay_version_v1",
       "args": [
-        "d62f7c9d-e4cf-43b6-8700-2704dc145019",
-        "5401c066-caec-4d78-8135-65cd91672b9f",
-        "716b3a94-59c7-416f-8454-00e1ad923ca1"
+        "8cad423e-789a-4ebc-bdac-e2b04e272d4f",
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+        "f246cc88-8d8b-4b18-8043-7098f3b33bcd"
       ],
       "rows": [
         {
           "outcome": "FINALIZED",
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
-          "replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+          "replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "replay_version_revision": 1
         }
       ]
@@ -234,9 +234,9 @@
     "finalizeAgain": {
       "fn": "public.finalize_my_replay_version_v1",
       "args": [
-        "576dd68f-79ce-4e57-a7ee-f12776c9fd2e",
-        "5401c066-caec-4d78-8135-65cd91672b9f",
-        "716b3a94-59c7-416f-8454-00e1ad923ca1"
+        "e0f3a0a6-7a47-46ef-b71f-910ddfe1f5e1",
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+        "f246cc88-8d8b-4b18-8043-7098f3b33bcd"
       ],
       "rows": [
         {
@@ -250,20 +250,20 @@
     "readFinalized": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "5401c066-caec-4d78-8135-65cd91672b9f"
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed"
       ],
       "rows": [
         {
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
-          "created_at": "2026-12-01T23:59:57.01916+02:00",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+          "created_at": "2026-12-03T18:53:30.167915+00:00",
           "draft_last_tc": 6,
           "draft_first_tc": 1,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.01916+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.167915+00:00",
           "replay_lifecycle": "FINALIZED",
           "draft_source_state": "CURRENT",
           "draft_coverage_class": "SELECTED_EXCERPT",
-          "current_replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "current_replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "current_version_finalized": true,
           "draft_selected_item_count": 6,
           "current_replay_version_revision": 1
@@ -273,14 +273,14 @@
     "listFinalized": {
       "fn": "public.list_my_conversation_replays_v1",
       "args": [
-        "411ddee8-d6ff-4545-b116-29d50e6c4ce0"
+        "d92f7ae6-9f2e-4007-907d-5509fe60ba7b"
       ],
       "rows": [
         {
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
-          "created_at": "2026-12-01T23:59:57.01916+02:00",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+          "created_at": "2026-12-03T18:53:30.167915+00:00",
           "replay_lifecycle": "FINALIZED",
-          "current_replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "current_replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "current_version_finalized": true
         }
       ]
@@ -288,15 +288,15 @@
     "versionFinalized": {
       "fn": "public.read_my_replay_version_v1",
       "args": [
-        "5401c066-caec-4d78-8135-65cd91672b9f",
-        "716b3a94-59c7-416f-8454-00e1ad923ca1"
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+        "f246cc88-8d8b-4b18-8043-7098f3b33bcd"
       ],
       "rows": [
         {
           "last_tc": 6,
           "first_tc": 1,
           "finalized": true,
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
           "is_current": true,
           "moment_count": 6,
           "source_layer": "DEREFERENCEABLE",
@@ -304,10 +304,10 @@
           "viewing_state": "VIEWABLE",
           "coverage_class": "SELECTED_EXCERPT",
           "analytical_layer": "SEALED_HISTORICAL_EVIDENCE",
-          "replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "not_viewable_class": null,
           "source_text_policy": "EXACT_SOURCE_TEXT",
-          "version_created_at": "2026-12-01T23:59:57.093073+02:00",
+          "version_created_at": "2026-12-03T18:53:30.245338+00:00",
           "semantic_cut_policy": "WHOLE_ITEM_ONLY_PROVEN_SAFE",
           "source_medium_class": "ORIGINAL_TEXT_ONLY",
           "camera_emphasis_policy": "EMPHASIS_WITHOUT_MEANING_CREATION",
@@ -329,52 +329,52 @@
     "reopen": {
       "fn": "public.reopen_my_replay_for_revision_v1",
       "args": [
-        "ff6dc3d1-8b86-4548-a13b-1d92e82360aa",
-        "5401c066-caec-4d78-8135-65cd91672b9f",
-        "716b3a94-59c7-416f-8454-00e1ad923ca1"
+        "478a8e89-c71f-443d-bd97-b66e4d5bc874",
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+        "f246cc88-8d8b-4b18-8043-7098f3b33bcd"
       ],
       "rows": [
         {
           "outcome": "REOPENED",
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
           "replay_lifecycle": "DRAFT",
-          "reopened_from_replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1"
+          "reopened_from_replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd"
         }
       ]
     },
     "reopenRetry": {
       "fn": "public.reopen_my_replay_for_revision_v1",
       "args": [
-        "ff6dc3d1-8b86-4548-a13b-1d92e82360aa",
-        "5401c066-caec-4d78-8135-65cd91672b9f",
-        "716b3a94-59c7-416f-8454-00e1ad923ca1"
+        "478a8e89-c71f-443d-bd97-b66e4d5bc874",
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+        "f246cc88-8d8b-4b18-8043-7098f3b33bcd"
       ],
       "rows": [
         {
           "outcome": "REOPENED",
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
           "replay_lifecycle": "DRAFT",
-          "reopened_from_replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1"
+          "reopened_from_replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd"
         }
       ]
     },
     "readAfterReopen": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "5401c066-caec-4d78-8135-65cd91672b9f"
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed"
       ],
       "rows": [
         {
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
-          "created_at": "2026-12-01T23:59:57.01916+02:00",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+          "created_at": "2026-12-03T18:53:30.167915+00:00",
           "draft_last_tc": 6,
           "draft_first_tc": 1,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.01916+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.167915+00:00",
           "replay_lifecycle": "DRAFT",
           "draft_source_state": "CURRENT",
           "draft_coverage_class": "SELECTED_EXCERPT",
-          "current_replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "current_replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "current_version_finalized": true,
           "draft_selected_item_count": 6,
           "current_replay_version_revision": 1
@@ -384,15 +384,15 @@
     "versionAfterReopen": {
       "fn": "public.read_my_replay_version_v1",
       "args": [
-        "5401c066-caec-4d78-8135-65cd91672b9f",
-        "716b3a94-59c7-416f-8454-00e1ad923ca1"
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+        "f246cc88-8d8b-4b18-8043-7098f3b33bcd"
       ],
       "rows": [
         {
           "last_tc": 6,
           "first_tc": 1,
           "finalized": true,
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
           "is_current": true,
           "moment_count": 6,
           "source_layer": "DEREFERENCEABLE",
@@ -400,10 +400,10 @@
           "viewing_state": "VIEWABLE",
           "coverage_class": "SELECTED_EXCERPT",
           "analytical_layer": "SEALED_HISTORICAL_EVIDENCE",
-          "replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "not_viewable_class": null,
           "source_text_policy": "EXACT_SOURCE_TEXT",
-          "version_created_at": "2026-12-01T23:59:57.093073+02:00",
+          "version_created_at": "2026-12-03T18:53:30.245338+00:00",
           "semantic_cut_policy": "WHOLE_ITEM_ONLY_PROVEN_SAFE",
           "source_medium_class": "ORIGINAL_TEXT_ONLY",
           "camera_emphasis_policy": "EMPHASIS_WITHOUT_MEANING_CREATION",
@@ -425,14 +425,14 @@
     "listAfterReopen": {
       "fn": "public.list_my_conversation_replays_v1",
       "args": [
-        "411ddee8-d6ff-4545-b116-29d50e6c4ce0"
+        "d92f7ae6-9f2e-4007-907d-5509fe60ba7b"
       ],
       "rows": [
         {
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
-          "created_at": "2026-12-01T23:59:57.01916+02:00",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+          "created_at": "2026-12-03T18:53:30.167915+00:00",
           "replay_lifecycle": "DRAFT",
-          "current_replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "current_replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "current_version_finalized": true
         }
       ]
@@ -440,16 +440,16 @@
     "previewSecond": {
       "fn": "public.prepare_my_replay_preview_v1",
       "args": [
-        "2c781718-9f9e-43f9-893a-e5df26373559",
-        "5401c066-caec-4d78-8135-65cd91672b9f",
+        "bd15a612-c9b0-4dfb-8e12-f6913b1dcfae",
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
         1
       ],
       "rows": [
         {
           "outcome": "PREVIEW_READY",
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
           "moment_count": 6,
-          "replay_version_id": "95095309-3da9-421e-8a04-1aafa4d59188",
+          "replay_version_id": "3f3f3c23-39b0-4e4c-8bd8-e03c5b771ca1",
           "replay_version_revision": 2,
           "temporal_discontinuity_count": 0
         }
@@ -458,20 +458,20 @@
     "readSecond": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "5401c066-caec-4d78-8135-65cd91672b9f"
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed"
       ],
       "rows": [
         {
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
-          "created_at": "2026-12-01T23:59:57.01916+02:00",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+          "created_at": "2026-12-03T18:53:30.167915+00:00",
           "draft_last_tc": 6,
           "draft_first_tc": 1,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.01916+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.167915+00:00",
           "replay_lifecycle": "PREVIEW_READY",
           "draft_source_state": "CURRENT",
           "draft_coverage_class": "SELECTED_EXCERPT",
-          "current_replay_version_id": "95095309-3da9-421e-8a04-1aafa4d59188",
+          "current_replay_version_id": "3f3f3c23-39b0-4e4c-8bd8-e03c5b771ca1",
           "current_version_finalized": false,
           "draft_selected_item_count": 6,
           "current_replay_version_revision": 2
@@ -481,15 +481,15 @@
     "versionFirstAfterSecond": {
       "fn": "public.read_my_replay_version_v1",
       "args": [
-        "5401c066-caec-4d78-8135-65cd91672b9f",
-        "716b3a94-59c7-416f-8454-00e1ad923ca1"
+        "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+        "f246cc88-8d8b-4b18-8043-7098f3b33bcd"
       ],
       "rows": [
         {
           "last_tc": 6,
           "first_tc": 1,
           "finalized": true,
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
           "is_current": false,
           "moment_count": 6,
           "source_layer": "DEREFERENCEABLE",
@@ -497,10 +497,10 @@
           "viewing_state": "VIEWABLE",
           "coverage_class": "SELECTED_EXCERPT",
           "analytical_layer": "SEALED_HISTORICAL_EVIDENCE",
-          "replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "not_viewable_class": null,
           "source_text_policy": "EXACT_SOURCE_TEXT",
-          "version_created_at": "2026-12-01T23:59:57.093073+02:00",
+          "version_created_at": "2026-12-03T18:53:30.245338+00:00",
           "semantic_cut_policy": "WHOLE_ITEM_ONLY_PROVEN_SAFE",
           "source_medium_class": "ORIGINAL_TEXT_ONLY",
           "camera_emphasis_policy": "EMPHASIS_WITHOUT_MEANING_CREATION",
@@ -522,15 +522,15 @@
     "openHeadDraft": {
       "fn": "public.create_my_replay_draft_v1",
       "args": [
-        "900b9920-6ddc-4a15-a2ac-cdda45d039ba",
-        "411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+        "8949bece-6bf3-4b59-b6b9-03fadef6a294",
+        "d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
         1,
         7
       ],
       "rows": [
         {
           "outcome": "CREATED",
-          "replay_id": "55d5a6c4-62d4-4ff8-8ce6-1c2b05c6f57d",
+          "replay_id": "45da9609-1fe7-4401-8550-96d91c24469f",
           "coverage_class": "FULL_SOURCE",
           "draft_revision": 1,
           "replay_lifecycle": "DRAFT",
@@ -541,16 +541,16 @@
     "openHeadPreview": {
       "fn": "public.prepare_my_replay_preview_v1",
       "args": [
-        "39e8fea2-ceb2-4123-889d-9cb110b56f36",
-        "55d5a6c4-62d4-4ff8-8ce6-1c2b05c6f57d",
+        "95257f8c-2ac3-4f9c-a7a3-cf53f6a8e26d",
+        "45da9609-1fe7-4401-8550-96d91c24469f",
         1
       ],
       "rows": [
         {
           "outcome": "PREVIEW_READY",
-          "replay_id": "55d5a6c4-62d4-4ff8-8ce6-1c2b05c6f57d",
+          "replay_id": "45da9609-1fe7-4401-8550-96d91c24469f",
           "moment_count": 7,
-          "replay_version_id": "f8397d1a-db1b-4862-816d-cd2cb5891d63",
+          "replay_version_id": "501c1250-1a27-41d0-89c5-f1d2b7654a24",
           "replay_version_revision": 1,
           "temporal_discontinuity_count": 0
         }
@@ -559,20 +559,20 @@
     "readOpenHead": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "55d5a6c4-62d4-4ff8-8ce6-1c2b05c6f57d"
+        "45da9609-1fe7-4401-8550-96d91c24469f"
       ],
       "rows": [
         {
-          "replay_id": "55d5a6c4-62d4-4ff8-8ce6-1c2b05c6f57d",
-          "created_at": "2026-12-01T23:59:57.44403+02:00",
+          "replay_id": "45da9609-1fe7-4401-8550-96d91c24469f",
+          "created_at": "2026-12-03T18:53:30.580115+00:00",
           "draft_last_tc": 7,
           "draft_first_tc": 1,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.44403+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.580115+00:00",
           "replay_lifecycle": "PREVIEW_READY",
           "draft_source_state": "CURRENT",
           "draft_coverage_class": "FULL_SOURCE",
-          "current_replay_version_id": "f8397d1a-db1b-4862-816d-cd2cb5891d63",
+          "current_replay_version_id": "501c1250-1a27-41d0-89c5-f1d2b7654a24",
           "current_version_finalized": false,
           "draft_selected_item_count": 7,
           "current_replay_version_revision": 1
@@ -582,8 +582,8 @@
     "open": {
       "fn": "public.open_my_replay_selection_v1",
       "args": [
-        "7910f670-12f4-4fe4-9730-ca8e170f94d3",
-        "411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+        "67a0edc2-7550-452c-81e2-5d8ebb85ddf8",
+        "d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
         null,
         null,
         null
@@ -591,18 +591,18 @@
       "rows": [
         {
           "outcome": "OPENED",
-          "replay_id": "9797a31e-16f5-4e52-8e05-2702efbe3afa",
+          "replay_id": "cdd7744a-8543-4980-8047-5322692c53ee",
           "moment_count": 4,
           "coverage_class": "FULL_SOURCE",
-          "replay_version_id": "cbdc71f3-db5a-4967-8a02-6e830ebd9703"
+          "replay_version_id": "ff604bd0-9f67-4438-813f-c9ed84a7ae43"
         }
       ]
     },
     "openRetry": {
       "fn": "public.open_my_replay_selection_v1",
       "args": [
-        "7910f670-12f4-4fe4-9730-ca8e170f94d3",
-        "411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+        "67a0edc2-7550-452c-81e2-5d8ebb85ddf8",
+        "d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
         null,
         null,
         null
@@ -610,30 +610,30 @@
       "rows": [
         {
           "outcome": "OPENED",
-          "replay_id": "9797a31e-16f5-4e52-8e05-2702efbe3afa",
+          "replay_id": "cdd7744a-8543-4980-8047-5322692c53ee",
           "moment_count": 4,
           "coverage_class": "FULL_SOURCE",
-          "replay_version_id": "cbdc71f3-db5a-4967-8a02-6e830ebd9703"
+          "replay_version_id": "ff604bd0-9f67-4438-813f-c9ed84a7ae43"
         }
       ]
     },
     "readOpened": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "9797a31e-16f5-4e52-8e05-2702efbe3afa"
+        "cdd7744a-8543-4980-8047-5322692c53ee"
       ],
       "rows": [
         {
-          "replay_id": "9797a31e-16f5-4e52-8e05-2702efbe3afa",
-          "created_at": "2026-12-01T23:59:57.526181+02:00",
+          "replay_id": "cdd7744a-8543-4980-8047-5322692c53ee",
+          "created_at": "2026-12-03T18:53:30.663892+00:00",
           "draft_last_tc": 7,
           "draft_first_tc": 3,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.526181+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.663892+00:00",
           "replay_lifecycle": "FINALIZED",
           "draft_source_state": "CURRENT",
           "draft_coverage_class": "FULL_SOURCE",
-          "current_replay_version_id": "cbdc71f3-db5a-4967-8a02-6e830ebd9703",
+          "current_replay_version_id": "ff604bd0-9f67-4438-813f-c9ed84a7ae43",
           "current_version_finalized": true,
           "draft_selected_item_count": 4,
           "current_replay_version_revision": 1
@@ -643,28 +643,28 @@
     "listOpened": {
       "fn": "public.list_my_conversation_replays_v1",
       "args": [
-        "411ddee8-d6ff-4545-b116-29d50e6c4ce0"
+        "d92f7ae6-9f2e-4007-907d-5509fe60ba7b"
       ],
       "rows": [
         {
-          "replay_id": "9797a31e-16f5-4e52-8e05-2702efbe3afa",
-          "created_at": "2026-12-01T23:59:57.526181+02:00",
+          "replay_id": "cdd7744a-8543-4980-8047-5322692c53ee",
+          "created_at": "2026-12-03T18:53:30.663892+00:00",
           "replay_lifecycle": "FINALIZED",
-          "current_replay_version_id": "cbdc71f3-db5a-4967-8a02-6e830ebd9703",
+          "current_replay_version_id": "ff604bd0-9f67-4438-813f-c9ed84a7ae43",
           "current_version_finalized": true
         },
         {
-          "replay_id": "55d5a6c4-62d4-4ff8-8ce6-1c2b05c6f57d",
-          "created_at": "2026-12-01T23:59:57.44403+02:00",
+          "replay_id": "45da9609-1fe7-4401-8550-96d91c24469f",
+          "created_at": "2026-12-03T18:53:30.580115+00:00",
           "replay_lifecycle": "PREVIEW_READY",
-          "current_replay_version_id": "f8397d1a-db1b-4862-816d-cd2cb5891d63",
+          "current_replay_version_id": "501c1250-1a27-41d0-89c5-f1d2b7654a24",
           "current_version_finalized": false
         },
         {
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
-          "created_at": "2026-12-01T23:59:57.01916+02:00",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+          "created_at": "2026-12-03T18:53:30.167915+00:00",
           "replay_lifecycle": "PREVIEW_READY",
-          "current_replay_version_id": "95095309-3da9-421e-8a04-1aafa4d59188",
+          "current_replay_version_id": "3f3f3c23-39b0-4e4c-8bd8-e03c5b771ca1",
           "current_version_finalized": false
         }
       ]
@@ -672,15 +672,15 @@
     "sourceDraft": {
       "fn": "public.create_my_replay_draft_v1",
       "args": [
-        "a51b99e4-c170-4595-a5c0-0dd244457394",
-        "411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+        "b0085dc0-d049-4b5f-9a14-b6c71e7b0268",
+        "d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
         1,
         3
       ],
       "rows": [
         {
           "outcome": "CREATED",
-          "replay_id": "e71c3247-63a2-4da4-8f3d-4f2f2348f853",
+          "replay_id": "632dedfe-b535-494f-8ce3-1da66dfab6dc",
           "coverage_class": "SELECTED_EXCERPT",
           "draft_revision": 1,
           "replay_lifecycle": "DRAFT",
@@ -691,16 +691,16 @@
     "sourcePreview": {
       "fn": "public.prepare_my_replay_preview_v1",
       "args": [
-        "c9e08264-bdae-438e-819b-55e6c7a005bd",
-        "e71c3247-63a2-4da4-8f3d-4f2f2348f853",
+        "e52c791c-f71c-4e71-b2be-d4effacea3f8",
+        "632dedfe-b535-494f-8ce3-1da66dfab6dc",
         1
       ],
       "rows": [
         {
           "outcome": "PREVIEW_READY",
-          "replay_id": "e71c3247-63a2-4da4-8f3d-4f2f2348f853",
+          "replay_id": "632dedfe-b535-494f-8ce3-1da66dfab6dc",
           "moment_count": 3,
-          "replay_version_id": "fb4cb4f5-142a-4971-8ec7-b36e134641fa",
+          "replay_version_id": "cc4d780e-2c15-4776-8558-c0e27803c651",
           "replay_version_revision": 1,
           "temporal_discontinuity_count": 0
         }
@@ -709,20 +709,20 @@
     "readSourcePreview": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "e71c3247-63a2-4da4-8f3d-4f2f2348f853"
+        "632dedfe-b535-494f-8ce3-1da66dfab6dc"
       ],
       "rows": [
         {
-          "replay_id": "e71c3247-63a2-4da4-8f3d-4f2f2348f853",
-          "created_at": "2026-12-01T23:59:57.617888+02:00",
+          "replay_id": "632dedfe-b535-494f-8ce3-1da66dfab6dc",
+          "created_at": "2026-12-03T18:53:30.745917+00:00",
           "draft_last_tc": 3,
           "draft_first_tc": 1,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.617888+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.745917+00:00",
           "replay_lifecycle": "PREVIEW_READY",
           "draft_source_state": "CURRENT",
           "draft_coverage_class": "SELECTED_EXCERPT",
-          "current_replay_version_id": "fb4cb4f5-142a-4971-8ec7-b36e134641fa",
+          "current_replay_version_id": "cc4d780e-2c15-4776-8558-c0e27803c651",
           "current_version_finalized": false,
           "draft_selected_item_count": 3,
           "current_replay_version_revision": 1
@@ -732,9 +732,9 @@
     "sourceChangedFinalize": {
       "fn": "public.finalize_my_replay_version_v1",
       "args": [
-        "eeaea5b4-f098-4319-9a6d-a3d8b0f0ea3f",
-        "e71c3247-63a2-4da4-8f3d-4f2f2348f853",
-        "fb4cb4f5-142a-4971-8ec7-b36e134641fa"
+        "1d1f6723-102d-4469-a442-c6835bed77e0",
+        "632dedfe-b535-494f-8ce3-1da66dfab6dc",
+        "cc4d780e-2c15-4776-8558-c0e27803c651"
       ],
       "rows": [
         {
@@ -748,20 +748,20 @@
     "readSourceAfterRefusal": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "e71c3247-63a2-4da4-8f3d-4f2f2348f853"
+        "632dedfe-b535-494f-8ce3-1da66dfab6dc"
       ],
       "rows": [
         {
-          "replay_id": "e71c3247-63a2-4da4-8f3d-4f2f2348f853",
-          "created_at": "2026-12-01T23:59:57.617888+02:00",
+          "replay_id": "632dedfe-b535-494f-8ce3-1da66dfab6dc",
+          "created_at": "2026-12-03T18:53:30.745917+00:00",
           "draft_last_tc": 3,
           "draft_first_tc": 1,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.617888+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.745917+00:00",
           "replay_lifecycle": "PREVIEW_READY",
           "draft_source_state": "STALE",
           "draft_coverage_class": "SELECTED_EXCERPT",
-          "current_replay_version_id": "fb4cb4f5-142a-4971-8ec7-b36e134641fa",
+          "current_replay_version_id": "cc4d780e-2c15-4776-8558-c0e27803c651",
           "current_version_finalized": false,
           "draft_selected_item_count": 3,
           "current_replay_version_revision": 1
@@ -771,15 +771,15 @@
     "analysisDraft": {
       "fn": "public.create_my_replay_draft_v1",
       "args": [
-        "d0f10b34-79c6-410b-8041-7cedc5ba8e3d",
-        "411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+        "1d2f2260-989c-4e46-8777-27bc7f4a6289",
+        "d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
         4,
         6
       ],
       "rows": [
         {
           "outcome": "CREATED",
-          "replay_id": "d1d6a4e5-a733-4e14-8da6-233c61805582",
+          "replay_id": "9f58ae7b-c31b-40a4-8d25-988448776679",
           "coverage_class": "SELECTED_EXCERPT",
           "draft_revision": 1,
           "replay_lifecycle": "DRAFT",
@@ -790,16 +790,16 @@
     "analysisPreview": {
       "fn": "public.prepare_my_replay_preview_v1",
       "args": [
-        "a5aef7ad-8fba-4589-8cd1-b51cddf79f91",
-        "d1d6a4e5-a733-4e14-8da6-233c61805582",
+        "9401e6c0-120b-4e6c-89e5-c43a89e6ec23",
+        "9f58ae7b-c31b-40a4-8d25-988448776679",
         1
       ],
       "rows": [
         {
           "outcome": "PREVIEW_READY",
-          "replay_id": "d1d6a4e5-a733-4e14-8da6-233c61805582",
+          "replay_id": "9f58ae7b-c31b-40a4-8d25-988448776679",
           "moment_count": 3,
-          "replay_version_id": "88b5ed0d-a829-4384-8513-f61ed5676f26",
+          "replay_version_id": "f93f9c74-0892-46c4-8c2c-dfca11becb56",
           "replay_version_revision": 1,
           "temporal_discontinuity_count": 0
         }
@@ -808,20 +808,20 @@
     "readAnalysisPreview": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "d1d6a4e5-a733-4e14-8da6-233c61805582"
+        "9f58ae7b-c31b-40a4-8d25-988448776679"
       ],
       "rows": [
         {
-          "replay_id": "d1d6a4e5-a733-4e14-8da6-233c61805582",
-          "created_at": "2026-12-01T23:59:57.689289+02:00",
+          "replay_id": "9f58ae7b-c31b-40a4-8d25-988448776679",
+          "created_at": "2026-12-03T18:53:30.82497+00:00",
           "draft_last_tc": 6,
           "draft_first_tc": 4,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.689289+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.82497+00:00",
           "replay_lifecycle": "PREVIEW_READY",
           "draft_source_state": "CURRENT",
           "draft_coverage_class": "SELECTED_EXCERPT",
-          "current_replay_version_id": "88b5ed0d-a829-4384-8513-f61ed5676f26",
+          "current_replay_version_id": "f93f9c74-0892-46c4-8c2c-dfca11becb56",
           "current_version_finalized": false,
           "draft_selected_item_count": 3,
           "current_replay_version_revision": 1
@@ -831,9 +831,9 @@
     "analysisChangedFinalize": {
       "fn": "public.finalize_my_replay_version_v1",
       "args": [
-        "9bd4d3da-d0fc-4678-9485-afc0c4f62549",
-        "d1d6a4e5-a733-4e14-8da6-233c61805582",
-        "88b5ed0d-a829-4384-8513-f61ed5676f26"
+        "a1e5d6e2-e81e-425e-8c8d-358d107b723b",
+        "9f58ae7b-c31b-40a4-8d25-988448776679",
+        "f93f9c74-0892-46c4-8c2c-dfca11becb56"
       ],
       "rows": [
         {
@@ -847,20 +847,20 @@
     "readAnalysisAfterRefusal": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "d1d6a4e5-a733-4e14-8da6-233c61805582"
+        "9f58ae7b-c31b-40a4-8d25-988448776679"
       ],
       "rows": [
         {
-          "replay_id": "d1d6a4e5-a733-4e14-8da6-233c61805582",
-          "created_at": "2026-12-01T23:59:57.689289+02:00",
+          "replay_id": "9f58ae7b-c31b-40a4-8d25-988448776679",
+          "created_at": "2026-12-03T18:53:30.82497+00:00",
           "draft_last_tc": 6,
           "draft_first_tc": 4,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.689289+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.82497+00:00",
           "replay_lifecycle": "PREVIEW_READY",
           "draft_source_state": "CURRENT",
           "draft_coverage_class": "SELECTED_EXCERPT",
-          "current_replay_version_id": "88b5ed0d-a829-4384-8513-f61ed5676f26",
+          "current_replay_version_id": "f93f9c74-0892-46c4-8c2c-dfca11becb56",
           "current_version_finalized": false,
           "draft_selected_item_count": 3,
           "current_replay_version_revision": 1
@@ -870,36 +870,36 @@
     "analysisReopen": {
       "fn": "public.reopen_my_replay_for_revision_v1",
       "args": [
-        "fe4b277b-7ff1-4b39-a9a8-4d57b38c64ea",
-        "d1d6a4e5-a733-4e14-8da6-233c61805582",
-        "88b5ed0d-a829-4384-8513-f61ed5676f26"
+        "2455998f-5a8d-42fd-b234-77cb7ba75e20",
+        "9f58ae7b-c31b-40a4-8d25-988448776679",
+        "f93f9c74-0892-46c4-8c2c-dfca11becb56"
       ],
       "rows": [
         {
           "outcome": "REOPENED",
-          "replay_id": "d1d6a4e5-a733-4e14-8da6-233c61805582",
+          "replay_id": "9f58ae7b-c31b-40a4-8d25-988448776679",
           "replay_lifecycle": "DRAFT",
-          "reopened_from_replay_version_id": "88b5ed0d-a829-4384-8513-f61ed5676f26"
+          "reopened_from_replay_version_id": "f93f9c74-0892-46c4-8c2c-dfca11becb56"
         }
       ]
     },
     "readAnalysisAfterReopen": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "d1d6a4e5-a733-4e14-8da6-233c61805582"
+        "9f58ae7b-c31b-40a4-8d25-988448776679"
       ],
       "rows": [
         {
-          "replay_id": "d1d6a4e5-a733-4e14-8da6-233c61805582",
-          "created_at": "2026-12-01T23:59:57.689289+02:00",
+          "replay_id": "9f58ae7b-c31b-40a4-8d25-988448776679",
+          "created_at": "2026-12-03T18:53:30.82497+00:00",
           "draft_last_tc": 6,
           "draft_first_tc": 4,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.689289+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.82497+00:00",
           "replay_lifecycle": "DRAFT",
           "draft_source_state": "CURRENT",
           "draft_coverage_class": "SELECTED_EXCERPT",
-          "current_replay_version_id": "88b5ed0d-a829-4384-8513-f61ed5676f26",
+          "current_replay_version_id": "f93f9c74-0892-46c4-8c2c-dfca11becb56",
           "current_version_finalized": false,
           "draft_selected_item_count": 3,
           "current_replay_version_revision": 1
@@ -909,16 +909,16 @@
     "analysisPreviewAgain": {
       "fn": "public.prepare_my_replay_preview_v1",
       "args": [
-        "c736566a-545e-438a-9d0b-51e2a1291927",
-        "d1d6a4e5-a733-4e14-8da6-233c61805582",
+        "3b66ada2-eb79-4339-b3fc-f095acc4a806",
+        "9f58ae7b-c31b-40a4-8d25-988448776679",
         1
       ],
       "rows": [
         {
           "outcome": "PREVIEW_READY",
-          "replay_id": "d1d6a4e5-a733-4e14-8da6-233c61805582",
+          "replay_id": "9f58ae7b-c31b-40a4-8d25-988448776679",
           "moment_count": 3,
-          "replay_version_id": "fd83bf08-5594-4aba-81ad-62ab089ea0a6",
+          "replay_version_id": "2b54d0be-4f70-49e9-885d-054c1f81e187",
           "replay_version_revision": 2,
           "temporal_discontinuity_count": 0
         }
@@ -927,20 +927,20 @@
     "readAnalysisPreviewAgain": {
       "fn": "public.read_my_replay_v1",
       "args": [
-        "d1d6a4e5-a733-4e14-8da6-233c61805582"
+        "9f58ae7b-c31b-40a4-8d25-988448776679"
       ],
       "rows": [
         {
-          "replay_id": "d1d6a4e5-a733-4e14-8da6-233c61805582",
-          "created_at": "2026-12-01T23:59:57.689289+02:00",
+          "replay_id": "9f58ae7b-c31b-40a4-8d25-988448776679",
+          "created_at": "2026-12-03T18:53:30.82497+00:00",
           "draft_last_tc": 6,
           "draft_first_tc": 4,
           "draft_revision": 1,
-          "draft_updated_at": "2026-12-01T23:59:57.689289+02:00",
+          "draft_updated_at": "2026-12-03T18:53:30.82497+00:00",
           "replay_lifecycle": "PREVIEW_READY",
           "draft_source_state": "CURRENT",
           "draft_coverage_class": "SELECTED_EXCERPT",
-          "current_replay_version_id": "fd83bf08-5594-4aba-81ad-62ab089ea0a6",
+          "current_replay_version_id": "2b54d0be-4f70-49e9-885d-054c1f81e187",
           "current_version_finalized": false,
           "draft_selected_item_count": 3,
           "current_replay_version_revision": 2
@@ -950,14 +950,14 @@
   },
   "scenes": {
     "preview": {
-      "replayId": "5401c066-caec-4d78-8135-65cd91672b9f",
-      "versionId": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+      "replayId": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+      "versionId": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
       "version": [
         {
           "last_tc": 6,
           "first_tc": 1,
           "finalized": false,
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
           "is_current": true,
           "moment_count": 6,
           "source_layer": "DEREFERENCEABLE",
@@ -965,10 +965,10 @@
           "viewing_state": "VIEWABLE",
           "coverage_class": "SELECTED_EXCERPT",
           "analytical_layer": "SEALED_HISTORICAL_EVIDENCE",
-          "replay_version_id": "716b3a94-59c7-416f-8454-00e1ad923ca1",
+          "replay_version_id": "f246cc88-8d8b-4b18-8043-7098f3b33bcd",
           "not_viewable_class": null,
           "source_text_policy": "EXACT_SOURCE_TEXT",
-          "version_created_at": "2026-12-01T23:59:57.093073+02:00",
+          "version_created_at": "2026-12-03T18:53:30.245338+00:00",
           "semantic_cut_policy": "WHOLE_ITEM_ONLY_PROVEN_SAFE",
           "source_medium_class": "ORIGINAL_TEXT_ONLY",
           "camera_emphasis_policy": "EMPHASIS_WITHOUT_MEANING_CREATION",
@@ -1063,23 +1063,23 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "ACTIVE",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
                 }
               ],
               "readings": [],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                "ref": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                 "atSp": 1,
                 "kind": "THREAD",
                 "reasonCode": "NEW_INDEPENDENT_FOCUS"
@@ -1087,10 +1087,10 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 }
               ],
               "reading_relations": [],
@@ -1104,7 +1104,7 @@
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
               }
             ],
             "selected_ordinal": 1,
@@ -1119,23 +1119,23 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "ACTIVE",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
                 }
               ],
               "readings": [
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -1151,14 +1151,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                "ref": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                 "atSp": 1,
                 "kind": "THREAD",
                 "reasonCode": "NEW_INDEPENDENT_FOCUS"
@@ -1166,10 +1169,10 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 }
               ],
               "reading_relations": [],
@@ -1183,7 +1186,7 @@
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
               }
             ],
             "selected_ordinal": 2,
@@ -1198,35 +1201,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -1242,14 +1245,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -1257,16 +1263,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 3,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -1277,17 +1283,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 3,
@@ -1302,35 +1308,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -1346,13 +1352,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -1368,14 +1377,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -1383,16 +1395,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 4,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -1403,17 +1415,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 4,
@@ -1428,35 +1440,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -1472,13 +1484,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -1494,14 +1509,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -1509,16 +1527,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 5,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -1529,17 +1547,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 5,
@@ -1554,35 +1572,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -1598,13 +1616,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -1627,14 +1648,17 @@
                   "statusAtTc": "ACTIVE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -1642,16 +1666,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 5,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -1662,17 +1686,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 6,
@@ -1682,14 +1706,14 @@
       }
     },
     "second": {
-      "replayId": "5401c066-caec-4d78-8135-65cd91672b9f",
-      "versionId": "95095309-3da9-421e-8a04-1aafa4d59188",
+      "replayId": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
+      "versionId": "3f3f3c23-39b0-4e4c-8bd8-e03c5b771ca1",
       "version": [
         {
           "last_tc": 6,
           "first_tc": 1,
           "finalized": false,
-          "replay_id": "5401c066-caec-4d78-8135-65cd91672b9f",
+          "replay_id": "efe69d38-a7d6-4ce1-8289-4ceb838a76ed",
           "is_current": true,
           "moment_count": 6,
           "source_layer": "DEREFERENCEABLE",
@@ -1697,10 +1721,10 @@
           "viewing_state": "VIEWABLE",
           "coverage_class": "SELECTED_EXCERPT",
           "analytical_layer": "SEALED_HISTORICAL_EVIDENCE",
-          "replay_version_id": "95095309-3da9-421e-8a04-1aafa4d59188",
+          "replay_version_id": "3f3f3c23-39b0-4e4c-8bd8-e03c5b771ca1",
           "not_viewable_class": null,
           "source_text_policy": "EXACT_SOURCE_TEXT",
-          "version_created_at": "2026-12-01T23:59:57.355944+02:00",
+          "version_created_at": "2026-12-03T18:53:30.479778+00:00",
           "semantic_cut_policy": "WHOLE_ITEM_ONLY_PROVEN_SAFE",
           "source_medium_class": "ORIGINAL_TEXT_ONLY",
           "camera_emphasis_policy": "EMPHASIS_WITHOUT_MEANING_CREATION",
@@ -1795,23 +1819,23 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "ACTIVE",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
                 }
               ],
               "readings": [],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                "ref": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                 "atSp": 1,
                 "kind": "THREAD",
                 "reasonCode": "NEW_INDEPENDENT_FOCUS"
@@ -1819,10 +1843,10 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 }
               ],
               "reading_relations": [],
@@ -1836,7 +1860,7 @@
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
               }
             ],
             "selected_ordinal": 1,
@@ -1851,23 +1875,23 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "ACTIVE",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
                 }
               ],
               "readings": [
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -1883,14 +1907,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                "ref": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                 "atSp": 1,
                 "kind": "THREAD",
                 "reasonCode": "NEW_INDEPENDENT_FOCUS"
@@ -1898,10 +1925,10 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 }
               ],
               "reading_relations": [],
@@ -1915,7 +1942,7 @@
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
               }
             ],
             "selected_ordinal": 2,
@@ -1930,35 +1957,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -1974,14 +2001,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -1989,16 +2019,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 3,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -2009,17 +2039,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 3,
@@ -2034,35 +2064,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -2078,13 +2108,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -2100,14 +2133,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -2115,16 +2151,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 4,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -2135,17 +2171,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 4,
@@ -2160,35 +2196,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -2204,13 +2240,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -2226,14 +2265,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -2241,16 +2283,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 5,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -2261,17 +2303,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 5,
@@ -2286,35 +2328,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -2330,13 +2372,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -2359,14 +2404,17 @@
                   "statusAtTc": "ACTIVE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -2374,16 +2422,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 5,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -2394,17 +2442,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 6,
@@ -2414,14 +2462,14 @@
       }
     },
     "openHead": {
-      "replayId": "55d5a6c4-62d4-4ff8-8ce6-1c2b05c6f57d",
-      "versionId": "f8397d1a-db1b-4862-816d-cd2cb5891d63",
+      "replayId": "45da9609-1fe7-4401-8550-96d91c24469f",
+      "versionId": "501c1250-1a27-41d0-89c5-f1d2b7654a24",
       "version": [
         {
           "last_tc": 7,
           "first_tc": 1,
           "finalized": false,
-          "replay_id": "55d5a6c4-62d4-4ff8-8ce6-1c2b05c6f57d",
+          "replay_id": "45da9609-1fe7-4401-8550-96d91c24469f",
           "is_current": true,
           "moment_count": 7,
           "source_layer": "DEREFERENCEABLE",
@@ -2429,10 +2477,10 @@
           "viewing_state": "VIEWABLE",
           "coverage_class": "FULL_SOURCE",
           "analytical_layer": "SEALED_HISTORICAL_EVIDENCE",
-          "replay_version_id": "f8397d1a-db1b-4862-816d-cd2cb5891d63",
+          "replay_version_id": "501c1250-1a27-41d0-89c5-f1d2b7654a24",
           "not_viewable_class": null,
           "source_text_policy": "EXACT_SOURCE_TEXT",
-          "version_created_at": "2026-12-01T23:59:57.451367+02:00",
+          "version_created_at": "2026-12-03T18:53:30.593666+00:00",
           "semantic_cut_policy": "WHOLE_ITEM_ONLY_PROVEN_SAFE",
           "source_medium_class": "ORIGINAL_TEXT_ONLY",
           "camera_emphasis_policy": "EMPHASIS_WITHOUT_MEANING_CREATION",
@@ -2538,23 +2586,23 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "ACTIVE",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
                 }
               ],
               "readings": [],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                "ref": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                 "atSp": 1,
                 "kind": "THREAD",
                 "reasonCode": "NEW_INDEPENDENT_FOCUS"
@@ -2562,10 +2610,10 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 }
               ],
               "reading_relations": [],
@@ -2579,7 +2627,7 @@
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
               }
             ],
             "selected_ordinal": 1,
@@ -2594,23 +2642,23 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "ACTIVE",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
                 }
               ],
               "readings": [
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -2626,14 +2674,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                "ref": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                 "atSp": 1,
                 "kind": "THREAD",
                 "reasonCode": "NEW_INDEPENDENT_FOCUS"
@@ -2641,10 +2692,10 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 }
               ],
               "reading_relations": [],
@@ -2658,7 +2709,7 @@
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
               }
             ],
             "selected_ordinal": 2,
@@ -2673,35 +2724,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -2717,14 +2768,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -2732,16 +2786,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 3,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -2752,17 +2806,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 3,
@@ -2777,35 +2831,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -2821,13 +2875,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -2843,14 +2900,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -2858,16 +2918,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 4,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -2878,17 +2938,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 4,
@@ -2903,35 +2963,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -2947,13 +3007,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -2969,14 +3032,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -2984,16 +3050,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 5,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -3004,17 +3070,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 5,
@@ -3029,35 +3095,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -3073,13 +3139,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -3102,14 +3171,17 @@
                   "statusAtTc": "ACTIVE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -3117,16 +3189,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 5,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -3137,17 +3209,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 6,
@@ -3162,35 +3234,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -3206,13 +3278,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -3235,14 +3310,17 @@
                   "statusAtTc": "ACTIVE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -3250,16 +3328,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 5,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -3270,17 +3348,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 7,
@@ -3290,14 +3368,14 @@
       }
     },
     "opened": {
-      "replayId": "9797a31e-16f5-4e52-8e05-2702efbe3afa",
-      "versionId": "cbdc71f3-db5a-4967-8a02-6e830ebd9703",
+      "replayId": "cdd7744a-8543-4980-8047-5322692c53ee",
+      "versionId": "ff604bd0-9f67-4438-813f-c9ed84a7ae43",
       "version": [
         {
           "last_tc": 7,
           "first_tc": 3,
           "finalized": true,
-          "replay_id": "9797a31e-16f5-4e52-8e05-2702efbe3afa",
+          "replay_id": "cdd7744a-8543-4980-8047-5322692c53ee",
           "is_current": true,
           "moment_count": 4,
           "source_layer": "DEREFERENCEABLE",
@@ -3305,10 +3383,10 @@
           "viewing_state": "VIEWABLE",
           "coverage_class": "FULL_SOURCE",
           "analytical_layer": "SEALED_HISTORICAL_EVIDENCE",
-          "replay_version_id": "cbdc71f3-db5a-4967-8a02-6e830ebd9703",
+          "replay_version_id": "ff604bd0-9f67-4438-813f-c9ed84a7ae43",
           "not_viewable_class": null,
           "source_text_policy": "EXACT_SOURCE_TEXT_AUDIO_TRANSCRIPT_DERIVED",
-          "version_created_at": "2026-12-01T23:59:57.534266+02:00",
+          "version_created_at": "2026-12-03T18:53:30.671419+00:00",
           "semantic_cut_policy": "WHOLE_ITEM_ONLY_PROVEN_SAFE",
           "source_medium_class": "ORIGINAL_MEDIA_PRESERVED",
           "camera_emphasis_policy": "EMPHASIS_WITHOUT_MEANING_CREATION",
@@ -3381,35 +3459,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -3425,14 +3503,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -3440,16 +3521,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 3,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -3460,17 +3541,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 1,
@@ -3485,35 +3566,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -3529,13 +3610,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -3551,14 +3635,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -3566,16 +3653,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 5,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -3586,17 +3673,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 2,
@@ -3611,35 +3698,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -3655,13 +3742,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -3684,14 +3774,17 @@
                   "statusAtTc": "ACTIVE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -3699,16 +3792,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 5,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -3719,17 +3812,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 3,
@@ -3744,35 +3837,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -3788,13 +3881,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -3817,14 +3913,17 @@
                   "statusAtTc": "ACTIVE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -3832,16 +3931,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 5,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -3852,17 +3951,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 4,
@@ -3872,14 +3971,14 @@
       }
     },
     "source": {
-      "replayId": "e71c3247-63a2-4da4-8f3d-4f2f2348f853",
-      "versionId": "fb4cb4f5-142a-4971-8ec7-b36e134641fa",
+      "replayId": "632dedfe-b535-494f-8ce3-1da66dfab6dc",
+      "versionId": "cc4d780e-2c15-4776-8558-c0e27803c651",
       "version": [
         {
           "last_tc": 3,
           "first_tc": 1,
           "finalized": false,
-          "replay_id": "e71c3247-63a2-4da4-8f3d-4f2f2348f853",
+          "replay_id": "632dedfe-b535-494f-8ce3-1da66dfab6dc",
           "is_current": true,
           "moment_count": 3,
           "source_layer": "DEREFERENCEABLE",
@@ -3887,10 +3986,10 @@
           "viewing_state": "VIEWABLE",
           "coverage_class": "SELECTED_EXCERPT",
           "analytical_layer": "SEALED_HISTORICAL_EVIDENCE",
-          "replay_version_id": "fb4cb4f5-142a-4971-8ec7-b36e134641fa",
+          "replay_version_id": "cc4d780e-2c15-4776-8558-c0e27803c651",
           "not_viewable_class": null,
           "source_text_policy": "EXACT_SOURCE_TEXT",
-          "version_created_at": "2026-12-01T23:59:57.62272+02:00",
+          "version_created_at": "2026-12-03T18:53:30.750368+00:00",
           "semantic_cut_policy": "WHOLE_ITEM_ONLY_PROVEN_SAFE",
           "source_medium_class": "ORIGINAL_TEXT_ONLY",
           "camera_emphasis_policy": "EMPHASIS_WITHOUT_MEANING_CREATION",
@@ -3952,23 +4051,23 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "ACTIVE",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
                 }
               ],
               "readings": [],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                "ref": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                 "atSp": 1,
                 "kind": "THREAD",
                 "reasonCode": "NEW_INDEPENDENT_FOCUS"
@@ -3976,10 +4075,10 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 }
               ],
               "reading_relations": [],
@@ -3993,7 +4092,7 @@
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
               }
             ],
             "selected_ordinal": 1,
@@ -4008,23 +4107,23 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "ACTIVE",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
                 }
               ],
               "readings": [
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -4040,14 +4139,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
+                "ref": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                 "atSp": 1,
                 "kind": "THREAD",
                 "reasonCode": "NEW_INDEPENDENT_FOCUS"
@@ -4055,10 +4157,10 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 }
               ],
               "reading_relations": [],
@@ -4072,7 +4174,7 @@
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
               }
             ],
             "selected_ordinal": 2,
@@ -4087,35 +4189,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -4131,14 +4233,17 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -4146,16 +4251,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 3,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -4166,17 +4271,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 3,
@@ -4186,14 +4291,14 @@
       }
     },
     "sourceWithdrawn": {
-      "replayId": "e71c3247-63a2-4da4-8f3d-4f2f2348f853",
-      "versionId": "fb4cb4f5-142a-4971-8ec7-b36e134641fa",
+      "replayId": "632dedfe-b535-494f-8ce3-1da66dfab6dc",
+      "versionId": "cc4d780e-2c15-4776-8558-c0e27803c651",
       "version": [
         {
           "last_tc": 3,
           "first_tc": 1,
           "finalized": false,
-          "replay_id": "e71c3247-63a2-4da4-8f3d-4f2f2348f853",
+          "replay_id": "632dedfe-b535-494f-8ce3-1da66dfab6dc",
           "is_current": true,
           "moment_count": 3,
           "source_layer": "NOT_DEREFERENCEABLE",
@@ -4201,10 +4306,10 @@
           "viewing_state": "NOT_VIEWABLE",
           "coverage_class": "SELECTED_EXCERPT",
           "analytical_layer": "SEALED_HISTORICAL_EVIDENCE",
-          "replay_version_id": "fb4cb4f5-142a-4971-8ec7-b36e134641fa",
+          "replay_version_id": "cc4d780e-2c15-4776-8558-c0e27803c651",
           "not_viewable_class": "SOURCE_NOT_CURRENTLY_AVAILABLE",
           "source_text_policy": "EXACT_SOURCE_TEXT",
-          "version_created_at": "2026-12-01T23:59:57.62272+02:00",
+          "version_created_at": "2026-12-03T18:53:30.750368+00:00",
           "semantic_cut_policy": "WHOLE_ITEM_ONLY_PROVEN_SAFE",
           "source_medium_class": "ORIGINAL_TEXT_ONLY",
           "camera_emphasis_policy": "EMPHASIS_WITHOUT_MEANING_CREATION",
@@ -4291,14 +4396,14 @@
       }
     },
     "analysisMoved": {
-      "replayId": "d1d6a4e5-a733-4e14-8da6-233c61805582",
-      "versionId": "88b5ed0d-a829-4384-8513-f61ed5676f26",
+      "replayId": "9f58ae7b-c31b-40a4-8d25-988448776679",
+      "versionId": "f93f9c74-0892-46c4-8c2c-dfca11becb56",
       "version": [
         {
           "last_tc": 6,
           "first_tc": 4,
           "finalized": false,
-          "replay_id": "d1d6a4e5-a733-4e14-8da6-233c61805582",
+          "replay_id": "9f58ae7b-c31b-40a4-8d25-988448776679",
           "is_current": true,
           "moment_count": 3,
           "source_layer": "DEREFERENCEABLE",
@@ -4306,10 +4411,10 @@
           "viewing_state": "VIEWABLE",
           "coverage_class": "SELECTED_EXCERPT",
           "analytical_layer": "SEALED_HISTORICAL_EVIDENCE",
-          "replay_version_id": "88b5ed0d-a829-4384-8513-f61ed5676f26",
+          "replay_version_id": "f93f9c74-0892-46c4-8c2c-dfca11becb56",
           "not_viewable_class": null,
           "source_text_policy": "EXACT_SOURCE_TEXT",
-          "version_created_at": "2026-12-01T23:59:57.702427+02:00",
+          "version_created_at": "2026-12-03T18:53:30.831255+00:00",
           "semantic_cut_policy": "WHOLE_ITEM_ONLY_PROVEN_SAFE",
           "source_medium_class": "ORIGINAL_TEXT_ONLY",
           "camera_emphasis_policy": "EMPHASIS_WITHOUT_MEANING_CREATION",
@@ -4396,14 +4501,14 @@
       }
     },
     "analysisSecond": {
-      "replayId": "d1d6a4e5-a733-4e14-8da6-233c61805582",
-      "versionId": "fd83bf08-5594-4aba-81ad-62ab089ea0a6",
+      "replayId": "9f58ae7b-c31b-40a4-8d25-988448776679",
+      "versionId": "2b54d0be-4f70-49e9-885d-054c1f81e187",
       "version": [
         {
           "last_tc": 6,
           "first_tc": 4,
           "finalized": false,
-          "replay_id": "d1d6a4e5-a733-4e14-8da6-233c61805582",
+          "replay_id": "9f58ae7b-c31b-40a4-8d25-988448776679",
           "is_current": true,
           "moment_count": 3,
           "source_layer": "DEREFERENCEABLE",
@@ -4411,10 +4516,10 @@
           "viewing_state": "VIEWABLE",
           "coverage_class": "SELECTED_EXCERPT",
           "analytical_layer": "SEALED_HISTORICAL_EVIDENCE",
-          "replay_version_id": "fd83bf08-5594-4aba-81ad-62ab089ea0a6",
+          "replay_version_id": "2b54d0be-4f70-49e9-885d-054c1f81e187",
           "not_viewable_class": null,
           "source_text_policy": "EXACT_SOURCE_TEXT",
-          "version_created_at": "2026-12-01T23:59:57.793357+02:00",
+          "version_created_at": "2026-12-03T18:53:30.901996+00:00",
           "semantic_cut_policy": "WHOLE_ITEM_ONLY_PROVEN_SAFE",
           "source_medium_class": "ORIGINAL_TEXT_ONLY",
           "camera_emphasis_policy": "EMPHASIS_WITHOUT_MEANING_CREATION",
@@ -4476,35 +4581,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -4520,13 +4625,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -4549,14 +4657,17 @@
                   "statusAtTc": "REJECTED",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -4564,16 +4675,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 4,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -4584,17 +4695,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 1,
@@ -4609,35 +4720,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -4653,13 +4764,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -4682,14 +4796,17 @@
                   "statusAtTc": "REJECTED",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -4697,16 +4814,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 5,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -4717,17 +4834,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 2,
@@ -4742,35 +4859,35 @@
               "gaps": [],
               "threads": [
                 {
-                  "id": "34df950c-4701-5433-af20-d55eb4b95c47",
+                  "id": "868d12c7-0e70-5f8e-8351-c9fd3ad26271",
                   "home": {
-                    "x": "-1145998",
-                    "y": "1455169"
-                  },
-                  "establishedSp": 3,
-                  "sessionLifecycle": "ACTIVE",
-                  "establishmentPath": "TE-01",
-                  "establishedInSession": true,
-                  "groundingEmergingFocusId": "977483c9-b14e-44e1-9fe0-fa15919e6415"
-                },
-                {
-                  "id": "56dda3de-99e3-5784-94c3-1ed8a649e8d0",
-                  "home": {
-                    "x": "-851042",
-                    "y": "464981"
+                    "x": "17982",
+                    "y": "-727512"
                   },
                   "establishedSp": 1,
                   "sessionLifecycle": "DORMANT",
                   "establishmentPath": "TE-01",
                   "establishedInSession": true,
-                  "groundingEmergingFocusId": "b30e4109-7741-4c23-91de-bd0c8f022f25"
+                  "groundingEmergingFocusId": "8be76912-d944-450c-8154-7a33a4e91b54"
+                },
+                {
+                  "id": "b5966afc-8c4b-580a-ad7e-86bab3843080",
+                  "home": {
+                    "x": "-455738",
+                    "y": "139259"
+                  },
+                  "establishedSp": 3,
+                  "sessionLifecycle": "ACTIVE",
+                  "establishmentPath": "TE-01",
+                  "establishedInSession": true,
+                  "groundingEmergingFocusId": "c854be2a-7572-4bbf-9416-29aab491c216"
                 }
               ],
               "readings": [
                 {
-                  "id": "6ccbc4f1-297c-49a2-8fc3-5e322b7b3687",
+                  "id": "4bdc0ee9-1964-45d2-93be-1ea18c84b23a",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -4786,13 +4903,16 @@
                   "statusAtTc": "CANDIDATE",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 },
                 {
-                  "id": "7e2d26e5-21da-4985-b50e-bdc8143cc498",
+                  "id": "cc31054d-d18c-4577-846f-13576391b11c",
                   "type": "CAUSAL",
-                  "scope": "CONVERSATION_SESSION:411ddee8-d6ff-4545-b116-29d50e6c4ce0",
+                  "scope": "CONVERSATION_SESSION:d92f7ae6-9f2e-4007-907d-5509fe60ba7b",
                   "domain": "GENERAL",
                   "origin": "SYSTEM_GENERATED",
                   "lineage": [
@@ -4822,14 +4942,17 @@
                   "statusAtTc": "REJECTED",
                   "assumptions": [],
                   "versionAtTc": 1,
+                  "relianceAtTc": "RELIED",
                   "subjectGroundings": [],
+                  "evidenceRecordAtTc": "NONE_EXISTED",
+                  "presentRestriction": "NONE",
                   "disconfirmingConditions": []
                 }
               ],
               "materials": [],
               "questions": [],
               "live_focus": {
-                "ref": "34df950c-4701-5433-af20-d55eb4b95c47",
+                "ref": "b5966afc-8c4b-580a-ad7e-86bab3843080",
                 "atSp": 3,
                 "kind": "THREAD",
                 "reasonCode": "FOCUS_REPLACEMENT"
@@ -4837,16 +4960,16 @@
               "confidences": [],
               "emerging_focuses": [
                 {
-                  "id": "b30e4109-7741-4c23-91de-bd0c8f022f25",
+                  "id": "8be76912-d944-450c-8154-7a33a4e91b54",
                   "startedSp": 1,
                   "lastAttentionSp": 1,
-                  "promotedThreadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                  "promotedThreadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
                 },
                 {
-                  "id": "977483c9-b14e-44e1-9fe0-fa15919e6415",
+                  "id": "c854be2a-7572-4bbf-9416-29aab491c216",
                   "startedSp": 3,
                   "lastAttentionSp": 5,
-                  "promotedThreadId": "34df950c-4701-5433-af20-d55eb4b95c47"
+                  "promotedThreadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
                 }
               ],
               "reading_relations": [],
@@ -4857,17 +4980,17 @@
             "thread_names": [
               {
                 "name": {
-                  "text": "أحمد",
-                  "source": "GROUNDING_WORDING"
-                },
-                "threadId": "34df950c-4701-5433-af20-d55eb4b95c47"
-              },
-              {
-                "name": {
                   "text": "المدير",
                   "source": "GROUNDING_WORDING"
                 },
-                "threadId": "56dda3de-99e3-5784-94c3-1ed8a649e8d0"
+                "threadId": "868d12c7-0e70-5f8e-8351-c9fd3ad26271"
+              },
+              {
+                "name": {
+                  "text": "أحمد",
+                  "source": "GROUNDING_WORDING"
+                },
+                "threadId": "b5966afc-8c4b-580a-ad7e-86bab3843080"
               }
             ],
             "selected_ordinal": 3,
@@ -4884,6 +5007,6 @@
     "scenario": "the S7-03 history (the frozen T-03D Session 1 + one quiet exchange; Readings staged as SP-native events)",
     "journey": "draft -> preview (retry, conflict, again) -> finalize (stale, retry, again) -> reopen (retry) -> preview again; E05 open head (held since 0209); REPLAY-RECOVERY-01 the one open act (whole conversation, retry under the same id); source changed; analysis moved -> reopen -> preview again",
     "transaction": "ROLLED BACK: the database is left exactly as it was",
-    "capturedAt": "2026-12-01T21:59:57.839Z"
+    "capturedAt": "2026-12-03T18:53:30.946Z"
   }
 }

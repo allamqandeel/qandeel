@@ -69,6 +69,8 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'GET /conversation/sessions/:sessionId/historical-projection': 'CONVERSATION',
   // COSMOS E-2 corrections, Slice C (PO D-5, Option U): the user-level CURRENT Personal World, owner-scoped (0199).
   'GET /conversation/personal-world': 'CONVERSATION',
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (0212): the owner's conversations of one topic, keyset-paged by 50, owner-scoped.
+  'GET /conversation/personal-world/threads/:threadId/conversations': 'CONVERSATION',
   'PUT /conversation/sessions/:sessionId/context-bindings/:contextKind': 'CONVERSATION',
   'DELETE /conversation/sessions/:sessionId/context-bindings/:contextKind': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId/context-bindings': 'CONVERSATION',

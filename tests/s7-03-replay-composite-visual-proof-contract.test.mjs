@@ -147,7 +147,9 @@ const FROZEN = [
   // RE-ANCHORED by MAP-RECOVERY-01 (PO execution authorization 2026-12-02; a declared re-anchor): M2 - the viewpoint's own depth is asked once more when a newer revision drops it, and a Live Focus transition at an unchanged Live Head re-reads the open head; M4 - ONE rename propagation for both Personal modes (every rung of the viewpoint and the inspected read re-read, other positions forgotten, the current world re-read). No Replay surface mounts or reads this composition. Previous pin 5fa7dfde.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-3 - both Personal PEEKs (this conversation's and the current world's) scroll above a spacer the height of an active call's box, so the topic-name row is never under it, and the open name editor stays with the same inspected topic across a live turn (its keyboard closed when it leaves; held as React state, by React's hook rules); no Replay surface mounts or reads this composition. Previous pin 6972af89.
   // RE-ANCHORED by LIVE-KNOWLEDGE-MOTION-01 (the PO's Final Correction & Completion Authorization, D-MOTION-02 APPROVED (LIMITED), 2026-12-03; a declared re-anchor): while «all my topics now» (CURRENT) is shown, the Personal composition attaches followCurrentWorldFreshness, which re-reads it through the existing controller only when the knowledge of the open-head disclosures the ONE cache already holds changed (no polling, no new read type); it detaches on leaving CURRENT. No Replay surface mounts or reads this composition. Previous pin 6762b3d0.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', 'eacb31b290f79db4342f6e12d30bb4f16480713ffe1c59306ad0e36f582df663'],
+  // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (apps/mobile/src/integration/composition/LivingAnalysisMap.tsx) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
+  // re-anchor: the Personal PEEK carries the inspected Reading's words (CP-1c, from the same disclosure by `sceneWordsOf`), holds «Go to this place» across the freshness window (QAN-BL-NAV-05), and a topic lands INSIDE its conversation's analysis with Back restoring the CURRENT context and the topic's conversations listed (CP-2 E-A / E-B); no Replay surface mounts or reads this composition. Previous pin: eacb31b2.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', 'c6219790ad7ef3cd0d051277bfbe3f8d75d5d1d501b7ee63360234cbdeffd5ec'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
@@ -158,7 +160,9 @@ const FROZEN = [
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): DisclosedReading gains `evidenceChange` (null only where the serving projection is the frozen V1 a Replay moment reads) and its `statement` is null exactly when withheld; every other field is unchanged. Previous pin: 8a7dd96e.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the closed name-source set gains QANDEEL_NAME (below USER_ALIAS). Previous pin de40d62c.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - DisclosedWorldRung.relations (ThreadRelationKind, DisclosedThreadRelation). Previous pin 9dc19efa.
-  ['packages/runtime/src/historical-projection.d.ts', '3c5224d5db1475b63c1f64b3a70f485ed46cdf0aab502131cc30308f0229708b'],
+  // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (packages/runtime/src/historical-projection.d.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
+  // re-anchor: the wire grows ADDITIVELY by `DisclosedHistoricalEvidence` (a Replay Reading's reliance AT TC, amendment H-2); every frozen field keeps its meaning. Previous pin: 3c5224d5.
+  ['packages/runtime/src/historical-projection.d.ts', '1ab5fa03b2dc5d3976553d01c971839250daf99b43ccdd58a4c6ebf3813f28bb'],
   // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
   // re-anchor): the creator's own video path: four routes (the hint, prepare, publish, unpublish) on the user's JWT, additive only; every existing read, decoder and route is unchanged. Previous pin: f7fb49fd.
   // S8B-07 CP2-B REPLAY-DIST-01 RE-ANCHOR (the PO's "FINAL IMPLEMENTATION AUTHORIZATION", 2026-11-30; 0208; record §23.23, a
@@ -177,7 +181,9 @@ const FROZEN = [
   // `open_my_replay_selection_v1`, and the moments read calls 0209's v2 (each moment's analytical state) in place of
   // its v1; every other call is unchanged. Previous pin: b14851bc.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the moment analysis is read through the additive 0211 v3 wrapper (v2 plus the topics' relations known at the moment's TC). Previous pin b5be7e5c.
-  ['apps/api/src/replay/replay.repository.ts', '2d2048f1280bb121b87e0511974fa1c27fb9b8469e6bb86a4d02162c90ec0be2'],
+  // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (apps/api/src/replay/replay.repository.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
+  // re-anchor: the moment read calls the additive v4 IN PLACE of v3 (0212; v1..v3 retired). Previous pin: 2d2048f1.
+  ['apps/api/src/replay/replay.repository.ts', 'eaa0f9c6fec8c7312936ba000edd9e23dfc90eb3965930a81a6d91e150cf6948'],
   // S7-04 RE-ANCHOR (2026-10-20, Product Owner decision G-1): the conversation list's summary decoder reads 0169's
   // EXISTS answer `false` beside a null version as "no version yet" and leaves it as the wire's null; a contradiction
   // stays refused. Nothing else in the service changed; 0169 and the wire are unchanged.
@@ -203,7 +209,9 @@ const FROZEN = [
   // shown by its words: true only with ORIGINAL_TEXT, or the answer is refused whole); every other read, decoder and route is unchanged. Previous pin: 26c5f355.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the Replay name source admits QANDEEL_NAME (the 0210 resolver branch). Previous pin a1249cdf.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the analysis row carries thread_relations, mapped strictly (disclosed topics, a < b, one per pair, a closed kind) onto the WORLD rung; null whenever the analysis is not available. Previous pin a27c2f18.
-  ['apps/api/src/replay/replay.service.ts', '1b7bd1726b131d998b4b7e6546465fa5dbfdd19ac5087a3179ef88de8623f832'],
+  // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (apps/api/src/replay/replay.service.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
+  // re-anchor: the v4 moment analysis is mapped by the same T-03C mapper and each Reading carries its reliance AT TC; its words leave only where H-2 shows them, refused otherwise. Previous pin: 1b7bd172.
+  ['apps/api/src/replay/replay.service.ts', '6ec7c69a9aa4f85e55e2fa898a5538d84412e8e0bf0bb38a749c687f936c3d39'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D1, F-2 Option B: the Replay Reading's scope is typed as its class alone).
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay World rung keeps V1 Threads (no name / origin) and a Replay Reading omits `evidenceChange`; the scope is still typed as its class alone. Previous pin: 165fc747.
@@ -217,7 +225,9 @@ const FROZEN = [
   // REPLAY-RECOVERY-01 FINAL-DECISIONS RE-ANCHOR (the Product Owner's final decisions, 2026-12-01; 0209; the controlled
   // amendment's §7, a declared re-anchor): the moment type adds `voiceUnavailable` (a boolean), additive only; every other type is unchanged.
   // Previous pin: d2efdccf.
-  ['apps/api/src/replay/replay.types.ts', '1c789bf89b5cde1fe430816cc9def54f8b1c0dacc42268d1d3f9887d6d6d5657'],
+  // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (apps/api/src/replay/replay.types.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
+  // re-anchor: the Replay Reading carries `historicalEvidence` (H-2); its scope is still typed as its class alone. Previous pin: 1c789bf8.
+  ['apps/api/src/replay/replay.types.ts', 'a9c4c8e11a337cf2b85c285082aee99ec89cf336a3929246452e0c9e5ff75a54'],
   ['database/migrations/0169_replay_personal_secure_integration_erasure_v1.sql', '319435d8514b8d4621667d75dbd62efb645ed4beb38e769fcc479066eb52fa2d'],
   // S7-04 RE-ANCHOR (2026-10-19): the S7-02 Replay read keeps the current version the S7-01 read already answered
   // (`currentVersion`: its id, its revision, whether it is the private copy) - no new server field, no new route.
@@ -285,13 +295,17 @@ const DETECTORS = {
     const c = (name) => tsCode(w.cosmos[name] ?? '');
     const frame = c('frame.tsx');
     if (!/import \{ Lens, PlateFill, RungDraws, VOID \} from '\.\.\/cosmos\/skia\/parts';/u.test(frame)) out.push('the frame is drawn by the production COSMOS parts');
-    if (!/import \{ placeLabels, type PlacedLabel \} from '\.\.\/cosmos\/skia\/CosmosCanvas';/u.test(frame)) out.push('labels are laid out by the production placeLabels');
+    // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 CP-1 (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
+    // re-anchor): the frame also takes the word labels' line height from the SAME production label module.
+    if (!/import \{ placeLabels, WORD_LINE_HEIGHT, type PlacedLabel \} from '\.\.\/cosmos\/skia\/CosmosCanvas';/u.test(frame)) out.push('labels are laid out by the production placeLabels');
     if (!/knowledgeAt\(scene\.timeline, t\)/u.test(frame)) out.push('the knowledge drawn at t is the timeline knowledge');
     const history = c('history.ts');
     if (!/discloseReplayMoment\(version, moment, analysis\.analysis\)/u.test(history) || !/mapInspectionContext\(disclosed\.entry,/u.test(history)) out.push('every stage passes the S7-03 adapter and the T-04 scene derivation');
     // RE-ANCHORED by MAP-RECOVERY-01 FIX-2 (PO 2026-12-02; a declared re-anchor): the chain also draws the relations known
     // at the moment's TC (the existing strand); still no inspection focus.
-    if (!/personalScene\(scene, null, rtl, ORIGIN, names, relations\)/u.test(c('stages.ts'))) out.push('the production Personal chain, with no inspection focus');
+    // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 CP-1 (2026-12-03; a declared re-anchor): each rung also carries its own
+    // moment read's words (amendment H-2), through the same production chain; still no inspection focus, still no track.
+    if (!/personalScene\(scene, null, rtl, ORIGIN, names, relations, undefined, words\[rung\] \?\? undefined\)/u.test(c('stages.ts'))) out.push('the production Personal chain, with no inspection focus');
     // PR #404 RB-1 RE-ANCHOR (PO RB-1 S1–S3 authorisation, 2026-11-23: NO ANALYSIS BEFORE SPEECH): the guard gains the
     // moment's completion (an audio window's END), and a missing availability is never filled in. Previous pin:
     // Math.max(available, m.windowStartMs, previous) with `recorded ?? m.windowStartMs`.
@@ -578,7 +592,7 @@ const PLANTED = [
   ['an allowance on a text-only Replay', 'cosmosViolations', edit('cosmos', 'ReplayCosmosWorld.tsx', "const behind = followed?.kind === 'PACED' ? followed.behindMs : 0;", "const behind = followed?.kind === 'PACED' ? followed.behindMs : 300;")],
   ['a camera ahead of its disclosure', 'cosmosViolations', edit('cosmos', 'camera-plan.ts', 'const t0 = Math.max(atMs, free);', 'const t0 = free;')],
   ['a stage around the adapter', 'cosmosViolations', edit('cosmos', 'history.ts', 'discloseReplayMoment(version, moment, analysis.analysis)', "({ status: 'DISCLOSED', entry: analysis.analysis })")],
-  ['an inspection focus drawn', 'cosmosViolations', edit('cosmos', 'stages.ts', 'personalScene(scene, null, rtl, ORIGIN, names, relations)', 'personalScene(scene, focus, rtl, ORIGIN, names, relations)')],
+  ['an inspection focus drawn', 'cosmosViolations', edit('cosmos', 'stages.ts', 'personalScene(scene, null, rtl, ORIGIN, names, relations, undefined, words[rung] ?? undefined)', 'personalScene(scene, focus, rtl, ORIGIN, names, relations, undefined, words[rung] ?? undefined)')],
   ['the live runtime in the composite', 'liveStateViolations', add('composite', 'live.ts', "import type { IntegrationRuntime } from '../integration/runtime/integration-runtime';")],
   ['an authorised Map act on the viewpoint', 'liveStateViolations', edit('composite', 'viewpoint-store.ts', '    camera: initialCameraIntent(WORLD_ORIGIN, undefined, depth),\n  });', '    camera: initialCameraIntent(WORLD_ORIGIN, undefined, depth),\n  }, { mapActionAuthority: MAP_ACTION_AUTHORITY });')],
   ['the conversation Session as the viewpoint', 'liveStateViolations', edit('composite', 'viewpoint-store.ts', 'session: { id: replayViewpointKey(version) }', 'session: { id: sessionId }')],

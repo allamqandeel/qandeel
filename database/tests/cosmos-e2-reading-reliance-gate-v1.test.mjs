@@ -80,7 +80,12 @@ test('E — the API and the client refuse a withheld Reading that carries words,
   assert.match(mapper, /a withheld Reading carries words of its own/u);
   assert.match(mapper, /the Confidence of a withheld Reading carries its assumptions/u);
   const replay = api('replay/replay.service.ts');
-  assert.match(replay, /if \(evidenceChange !== null \|\| reading\.statement === null\) return unavailable\(\);/u, 'a Replay Reading carries no reliance key');
+  // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; amendment H-2,
+  // migration 0212 v4; a declared re-anchor): a Replay Reading still carries no PRESENT-axis reliance key; it carries its
+  // reliance AT TC, and its words exactly where H-2 shows them (RELIED or UNKNOWN, no present restriction). A Reading
+  // without it, or whose words disagree with it, is refused whole. Previously: words only when relied on, no reliance at all.
+  assert.match(replay, /if \(evidenceChange !== null \|\| historicalEvidence === undefined\) return unavailable\(\);/u, 'a Replay Reading carries no present-axis reliance key, and always its reliance AT TC');
+  assert.match(replay, /const shown = \(historicalEvidence\.relianceAtTc === 'RELIED' \|\| historicalEvidence\.relianceAtTc === 'UNKNOWN'\)\n\s*&& historicalEvidence\.presentRestriction === 'NONE';\n\s*if \(shown !== \(reading\.statement !== null\)\) return unavailable\(\);/u, 'H-2: words exactly where shown, refused otherwise');
   const wire = mobile('projection/historical-projection-wire.ts');
   assert.match(wire, /a withheld Reading carries words of its own/u);
   const peek = mobile('integration/composition/LivingAnalysisMap.tsx');

@@ -124,7 +124,11 @@ async function refused(operation, codes, message) {
 async function verifyCatalogue(report) {
   await report.section('R0a the rule reaches no role; the two reads reach authenticated only; postgres-owned, empty search_path', async () => {
     await owner();
-    const expected = [[RULE, false, []], [READ, true, ['authenticated']], [MOMENT3_PRIVATE, true, ['authenticated']], [MOMENT3, false, ['authenticated']]];
+    // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (0212, amendment section 3 P-1; a declared re-anchor): where the moment read v4
+    // exists, the moment read v3 (wrapper and definer) is RETIRED - no role executes it. Previously: authenticated, always.
+    const [{ zoomed }] = await rows("SELECT to_regprocedure('public.read_my_replay_moment_analysis_v4(uuid,uuid,integer)') IS NOT NULL AS zoomed");
+    const moment3 = zoomed ? [] : ['authenticated'];
+    const expected = [[RULE, false, []], [READ, true, ['authenticated']], [MOMENT3_PRIVATE, true, moment3], [MOMENT3, false, moment3]];
     for (const [fn, definer, granted] of expected) {
       const [p] = await rows('SELECT pg_get_userbyid(proowner) AS owner, prosecdef AS definer, proconfig AS config FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
       assert.deepEqual([p.owner, p.definer, p.config], ['postgres', definer, ['search_path=""']], fn);

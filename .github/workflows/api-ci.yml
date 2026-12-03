@@ -1515,6 +1515,11 @@ jobs:
       # of a covered conversation, the Replay moment read v3), over 0210's ledger and reader, which stay server-only.
       - name: Verify MAP-RECOVERY-01 topic relations (0211) against real PostgreSQL
         run: npm run verify:map-recovery-01:integration
+      # SEMANTIC-ZOOM-RICHNESS-01 (the Product Owner's CP-1 / CP-2 execution authorization, 2026-12-03): migration 0212 - the
+      # Replay moment read v4 (each Reading's reliance AS OF its TC, amendment H-1..H-5; v1..v3 retired from every client role)
+      # and the owner's conversations of one topic, keyset-paged by 50 with no cap (E-B).
+      - name: Verify SEMANTIC-ZOOM-RICHNESS-01 historical reliance and topic conversations (0212) against real PostgreSQL
+        run: npm run verify:semantic-zoom-richness-01:integration
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

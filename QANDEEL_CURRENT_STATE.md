@@ -1,5 +1,32 @@
 # QANDEEL — Current State
 
+> **`SEMANTIC-ZOOM-RICHNESS-01` — CP-1 + CP-2 IMPLEMENTED — ONE DRAFT PULL REQUEST FOR REVIEW AND CI — NOT MERGED, NOT CLOSED — 2026-12-03, latest (status only; a dated addendum; the entries below are kept as written):**
+> `RECOVERY-01` Task 5, under the Product Owner's Final PO Visual Approval, Controlled Contract Correction & CP-1 / CP-2
+> Execution Authorization (the R1 visual direction approved; no merge authorized). See the [record](docs/e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) and the
+> candidate [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_CONTROLLED_AMENDMENT_v1.0.md) (H-1 – H-8, P-1 – P-5, R-1 – R-14), which binds only on merge.
+> - **CP-1:**
+>   - the Personal map says statements from the Analytical Object rung on, under the one gate (live: 0200; Replay: H-2,
+>     the reliance AT TC, migration `0212` v4);
+>   - faithful text only;
+>   - the person's own words, quoted and attributed;
+>   - supporting and challenging evidence told apart at Source Provenance;
+>   - the PEEK carries the same words;
+>   - `QAN-BL-NAV-05` corrected (R-8);
+>   - the Replay and its export say each moment's statements by the same rule;
+>   - no second engine and no LLM.
+> - **CP-2:**
+>   - E-A: a CURRENT topic opens inside its conversation's analysis, inspected and framed;
+>   - D-5a: Back restores the CURRENT context;
+>   - E-B: the topic's conversations, owner-scoped, a page of 50 with keyset pagination and no cap
+>     (`get_my_thread_conversations_v1`, `0212`);
+>   - no E-C.
+> - **Security:** the superseded moment reads v1 – v3 lose `authenticated` EXECUTE, proved by a direct call
+>   (verify-0212 Z0a). No cross-user path exists.
+> - **Copy Gate:** 7 rows PROPOSED, none approved.
+> - **Pending:** the HONOR synthetic validation, CI, and the iOS gates (record §6 / §8).
+> - **Backlog:** no item admitted or tombstoned. Progress notes on `QAN-BL-NAV-05`, `QAN-BL-VIS-05` (proposed re-own
+>   to Task 6), `QAN-BL-INTEL-09` and `QAN-BL-REPLAY-PUB-01` (P-3).
+>
 > **`LIVE-KNOWLEDGE-MOTION-01` — FINAL COMPLETION — INTEGRATED ON `main` `62cd3c7a` (MAP-RECOVERY-01, PR #424, MERGED) — ONE PULL REQUEST FOR REVIEW — NOT MERGED, NOT CLOSED — 2026-12-03, latest (status only; a dated addendum; the entries below are kept as written):** `RECOVERY-01` Task 4, `QAN-BL-MOT-05` (`HIGH`, production-release blocker, **still open**; final acceptance `QANDEEL-REAL-EXPERIENCE-02`). This is under the Product Owner's Final Correction & Completion Authorization and Bounded Final Completion Directive, per the [record](docs/e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §11 and the candidate [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_CONTROLLED_AMENDMENT_v1.0.md), which binds only on merge.
 >
 > **Decisions:**

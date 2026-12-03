@@ -80,11 +80,12 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, typ
 import { analysisCopy } from '../../analysis-language';
 import {
   COSMOS_OVERVIEW_ACT_TEST_ID, COSMOS_PEEK_PLACEHOLDER_INK, CosmosContextualActs, CosmosDetailSheet, CosmosPeekWords, CosmosSheetStage, CosmosTimelineRail, CosmosWorldView, RAIL_ACTS, SHEET_HANDLE_HEIGHT, SHEET_PEEK_MAX, createPersonalCosmosOwner, cosmosPeekChipStyles,
-  createCurrentPersonalCosmosOwner, reopeningOwner, useDetailSheet, type CosmosWorldOwner, type SheetContent,
+  createCurrentPersonalCosmosOwner, reopeningOwner, useDetailSheet, type CosmosWorldOwner, type PeekDetail, type SheetContent,
 } from '../../cosmos/product';
+import { sceneWordsOf } from '../../cosmos/core/reading-words';
 import { LivingAnalysisSurface, type LivingAnalysisTopBand } from '../../living-analysis';
 import {
-  MapAccessibilityLayer, decodeCameraIntent, decodeInspectionRef, directJump, mapContextFreshness, mapInspectionContext, mapProjectionRequest, useSteadyEnvelope,
+  MapAccessibilityLayer, decodeCameraIntent, decodeInspectionRef, directJump, inspectObject, mapContextFreshness, mapInspectionContext, mapProjectionRequest, useSteadyEnvelope,
   type MapActionOutcome, type MapInspectionContext, type ViewportEnvelope,
 } from '../../map';
 import { chromeProjection, contextPathSentence, inspectionSentence, orientationModel, type ChromeProjection } from '../../orientation-chrome';
@@ -92,7 +93,12 @@ import { understandingCopy } from '../../understanding';
 import { returnMapContext, returnWorld } from '../../return-navigation';
 import type { ResponsiveInsets } from '../../responsive';
 import { sessionPosition, type CanonicalStore } from '../../state';
-import { followCurrentWorldFreshness, type ConversationSwitchOutcome, type CurrentPersonalWorldController } from '../../conversation';
+import type { TopicConversation, TopicConversationsCursor } from '@qandeel/runtime';
+
+import {
+  conversationCatalogCopy, conversationDisplayName, conversationWhenOf, followCurrentWorldFreshness,
+  type ConversationSwitchOutcome, type ConversationSwitchTarget, type CurrentPersonalWorldController,
+} from '../../conversation';
 import { heldContextEntry, inspectionRequestOf } from '../projection/projection-coordinator';
 import type { IntegrationSessionRuntime } from '../runtime/integration-runtime';
 import type { ProductLocale } from '../locale/product-locale';
@@ -131,8 +137,11 @@ export interface LivingAnalysisMapProps {
   readonly onComposed?: () => void;
   /** COSMOS E-2 Slice A: append the person's own name for a Personal topic (true when the server kept it). */
   readonly onAlias?: (threadId: string, alias: string) => Promise<boolean>;
-  /** COSMOS E-2 Slice A: open another conversation of the person's at the moment a topic began. */
-  readonly onOpenSource?: (sessionId: string, sp: number) => Promise<ConversationSwitchOutcome>;
+  /**
+   * SEMANTIC-ZOOM-RICHNESS-01 CP-2 (E-A / E-B; supersedes Slice A's `onOpenSource`): open another conversation of the
+   * person's - with a `land`, INSIDE its analysis at the topic's position, the topic inspected and framed.
+   */
+  readonly onOpenConversation?: (target: Extract<ConversationSwitchTarget, { readonly kind: 'OPEN' }>) => Promise<ConversationSwitchOutcome>;
   /** S5-03B R1 — the Analysis top band (the way back to the Conversation), drawn by the surface above the world. */
   readonly top?: LivingAnalysisTopBand | null;
   /** COSMOS-INT-01: the stage's slow drift at rest is paused while a live call shares this surface (the call path is protected). */
@@ -174,7 +183,7 @@ function ComposedMark({ onComposed }: { readonly onComposed: () => void }) {
   return null;
 }
 
-export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope: surfaceEnvelope, onComposed, top = null, driftPaused = false, registerSheetBack, onAlias, onOpenSource }: LivingAnalysisMapProps) {
+export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope: surfaceEnvelope, onComposed, top = null, driftPaused = false, registerSheetBack, onAlias, onOpenConversation }: LivingAnalysisMapProps) {
   const { store, projection, journey, spatialCause, witness, preview, presentation, returnSurface, bundle, currentWorld } = runtime;
 
   // The two subscriptions this composition reads from, and there are only two: the canonical store,
@@ -366,11 +375,15 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
    * their topics NOW (migration 0199), a separate owner over a separate read: it moves no Session camera, commits no
    * moment and carries no timeline. The map opens in SESSION; the mode is this composition's alone (never persisted).
    */
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: the landing this conversation was opened with (a topic's, from another
+  // conversation's map), peeked here and taken once below; its `back` is the CURRENT context the person left.
+  const [arrival] = useState(() => runtime.analysisLanding.peek(bundle.sessionId));
+  useEffect(() => { runtime.analysisLanding.take(bundle.sessionId); }, [runtime, bundle.sessionId]);
   const [mode, setMode] = useState<PersonalWorldMode>('SESSION');
   const [focusedCurrent, setFocusedCurrent] = useState<string | null>(null);
   const [currentOwner, setCurrentOwner] = useState(() => ({
     runtime, language: locale.language,
-    it: createCurrentPersonalCosmosOwner({ world: currentWorld, language: locale.language, onFocus: setFocusedCurrent }),
+    it: createCurrentPersonalCosmosOwner({ world: currentWorld, language: locale.language, onFocus: setFocusedCurrent, initial: arrival?.back ?? null }),
   }));
   if (currentOwner.runtime !== runtime || currentOwner.language !== locale.language) {
     setCurrentOwner({ runtime, language: locale.language, it: createCurrentPersonalCosmosOwner({ world: currentWorld, language: locale.language, onFocus: setFocusedCurrent }) });
@@ -420,12 +433,79 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
     return kept;
   }), [currentWorld, onAlias, projection, store]);
 
-  /** "Open where it began" from the CURRENT world: this conversation's moment is committed and the Session mode shows it. */
-  const commitHere = useCallback((sp: number) => {
-    const outcome = store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(sp) });
-    observeMapOutcome({ outcome: outcome.outcome });
-    if (outcome.outcome === 'APPLIED') setMode('SESSION');
-  }, [observeMapOutcome, store]);
+  /**
+   * SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A (supersedes Slice A's `commitHere` and both `openSource` paths): a topic opens its
+   * conversation's analysis AT the topic's authoritative position (where it began; from E-B, where it last grew) with the
+   * topic inspected and framed. Here, in this conversation: the position is committed through the frozen kernel act (the
+   * reader's own timeline tap), and on the first FRESH context at it, T-04's `directJump` inspects and frames the topic
+   * (where it cannot be located once, T-04's `inspectObject`). Carried out once; a position the person leaves first, or a
+   * commit the kernel refuses, drops it. In another conversation: the switch carries it (`land`) and that map does this.
+   */
+  const [landing, setLanding] = useState<{ readonly sp: number; readonly threadId: string } | null>(
+    () => (arrival === null ? null : { sp: arrival.sp, threadId: arrival.threadId }));
+  const landingCommitted = useRef(false);
+  useEffect(() => {
+    if (landing === null || mode !== 'SESSION' || request === null) return;
+    if (request.tc !== landing.sp) {
+      if (landingCommitted.current) { setLanding(null); return; }
+      landingCommitted.current = true;
+      const committed = store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(landing.sp) });
+      observeMapOutcome({ outcome: committed.outcome });
+      if (committed.outcome !== 'APPLIED') setLanding(null);
+      return;
+    }
+    landingCommitted.current = true;
+    if (mapContext === null || !mapContext.ok || !mapContextFreshness(store.getState(), mapContext.context).fresh) return;
+    setLanding(null);
+    const target = { family: 'THREAD' as const, id: landing.threadId };
+    const jumped = directJump(store, mapContext.context, target);
+    observeMapOutcome(jumped.outcome === 'APPLIED' ? jumped : inspectObject(store, mapContext.context, target));
+  }, [landing, mapContext, mode, observeMapOutcome, request, store]);
+
+  /**
+   * D-5a: Back in an analysis entered from the CURRENT world restores that CURRENT context (position, zoom, the focused
+   * topic) - here, without switching back - once. It rides the ONE Analysis Back handler's sheet step (registered below as
+   * the composition's step), after the open PEEK's own dismissal; with nothing to restore the step answers false as before.
+   */
+  const [currentReturn, setCurrentReturn] = useState(() => arrival !== null && arrival.back !== null);
+  const [openBusy, setOpenBusy] = useState<string | null>(null);
+  const openTopic = useCallback((threadId: string, sessionId: string, sp: number, fromCurrent: boolean) => {
+    setOpenBusy(null);
+    if (sessionId === bundle.sessionId) {
+      landingCommitted.current = false;
+      setLanding({ sp, threadId });
+      setCurrentReturn(fromCurrent);
+      setMode('SESSION');
+      return;
+    }
+    if (onOpenConversation === undefined) return;
+    void onOpenConversation({ kind: 'OPEN', sessionId, sp, land: { sp, threadId, back: fromCurrent ? currentOwner.it.held() : null } })
+      .then((outcome) => { if (outcome === 'BUSY') setOpenBusy(threadId); });
+  }, [bundle.sessionId, currentOwner, onOpenConversation]);
+  /** E-B: a listed conversation with no analysis to land in is opened as any conversation is (its Conversation screen). */
+  const openPlain = useCallback((sessionId: string) => {
+    setOpenBusy(null);
+    if (sessionId === bundle.sessionId) { setMode('SESSION'); return; }
+    if (onOpenConversation !== undefined) void onOpenConversation({ kind: 'OPEN', sessionId }).then((outcome) => { if (outcome === 'BUSY') setOpenBusy(focusedCurrent); });
+  }, [bundle.sessionId, focusedCurrent, onOpenConversation]);
+  const openFromCurrent = useCallback((threadId: string, sessionId: string, sp: number) => openTopic(threadId, sessionId, sp, true), [openTopic]);
+  const openFromSession = useCallback((threadId: string, sessionId: string, sp: number) => openTopic(threadId, sessionId, sp, false), [openTopic]);
+
+  const stageBack = useRef<(() => boolean) | null>(null);
+  const registerStageBack = useCallback((back: (() => boolean) | null) => { stageBack.current = back; }, []);
+  const restoreCurrent = useRef<() => boolean>(() => false);
+  restoreCurrent.current = () => {
+    if (!currentReturn || mode !== 'SESSION') return false;
+    setCurrentReturn(false);
+    setLanding(null);
+    setMode('CURRENT');
+    return true;
+  };
+  useEffect(() => {
+    if (registerSheetBack === undefined) return undefined;
+    registerSheetBack(() => stageBack.current?.() === true || restoreCurrent.current());
+    return () => registerSheetBack(null);
+  }, [registerSheetBack]);
 
   /**
    * The projection is SETTLED and still cannot be drawn: there is no viewpoint, it was refused, or it
@@ -465,10 +545,11 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
           home={toSession}
           focused={focusedCurrent}
           currentSessionId={bundle.sessionId}
-          registerSheetBack={registerSheetBack}
+          registerSheetBack={registerStageBack}
           onAlias={aliasThenPropagate}
-          onOpenSource={onOpenSource}
-          onCommitHere={commitHere}
+          onOpenTopic={openFromCurrent}
+          onOpenPlain={openPlain}
+          busy={openBusy}
         />
       ) : (
         <PersonalStage
@@ -476,7 +557,8 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
           glass={glass}
           store={store}
           onAlias={aliasThenPropagate}
-          onOpenSource={onOpenSource}
+          onOpenTopic={openFromSession}
+          busy={openBusy}
           // The accessible Map is offered only from T-04's own context; none is invented when it refuses.
           context={mapContext !== null && mapContext.ok ? mapContext.context : null}
           language={locale.language}
@@ -527,7 +609,7 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
             )
           }
           chrome={chrome}
-          registerSheetBack={registerSheetBack}
+          registerSheetBack={registerStageBack}
           // §16 A-2: the canonical Return to World at a deeper rung, as Overview's one companion chip (at the first rung,
           // away from the centre, the stage's Back chip is this act — `home`).
           overviewAct={
@@ -562,7 +644,7 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
  * PEEK only. The world view and its canvas are never re-keyed by the sheet, and the glass is NOT lifted by the PEEK
  * (no SD-10 lift here): the camera, the semantic zoom and #396's usable centre answer exactly as before.
  */
-function PersonalStage({ owner: seam, glass, store, context, language, driftPaused, onOutcome, composed, home, rail, overviewAct, choice, chrome, registerSheetBack, onAlias, onOpenSource }: {
+function PersonalStage({ owner: seam, glass, store, context, language, driftPaused, onOutcome, composed, home, rail, overviewAct, choice, chrome, registerSheetBack, onAlias, onOpenTopic, busy }: {
   readonly owner: CosmosWorldOwner; readonly glass: ViewportEnvelope; readonly store: CanonicalStore;
   readonly context: MapInspectionContext | null; readonly language: ProductLocale['language']; readonly driftPaused: boolean;
   readonly onOutcome: (outcome: MapActionOutcome | { readonly outcome: string }) => void; readonly composed: ReactNode;
@@ -570,7 +652,8 @@ function PersonalStage({ owner: seam, glass, store, context, language, driftPaus
   readonly choice: ReactNode; readonly chrome: ChromeProjection | null;
   readonly registerSheetBack?: (back: (() => boolean) | null) => void;
   readonly onAlias?: (threadId: string, alias: string) => Promise<boolean>;
-  readonly onOpenSource?: (sessionId: string, sp: number) => Promise<ConversationSwitchOutcome>;
+  readonly onOpenTopic: (threadId: string, sessionId: string, sp: number) => void;
+  readonly busy: string | null;
 }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const decoded = useMemo(() => decodeCameraIntent(state.camera), [state.camera]);
@@ -624,7 +707,7 @@ function PersonalStage({ owner: seam, glass, store, context, language, driftPaus
         {content === null || chrome === null ? null : (
           <PersonalPeek store={store} chrome={chrome} context={context} language={language} bottomInset={glass.insetBottom}
             cover={railHeight === 0 ? 0 : railHeight + RAIL_BOTTOM_GAP} choice={choice} onOutcome={onOutcome} onOverflow={setOverflows}
-            onAlias={onAlias} onOpenSource={onOpenSource} />
+            onAlias={onAlias} onOpenTopic={onOpenTopic} busy={busy} />
         )}
       </CosmosDetailSheet>
     </>
@@ -655,13 +738,14 @@ function personalSheetContent(inspection: ReturnType<CanonicalStore['getState']>
  * It fits the PEEK at the accepted size; where larger text would not, it scrolls inside the PEEK (the handle still drags),
  * so nothing is cut off and no act becomes unreachable.
  */
-function PersonalPeek({ store, chrome, context, language, bottomInset, cover, choice, onOutcome, onOverflow, onAlias, onOpenSource }: {
+function PersonalPeek({ store, chrome, context, language, bottomInset, cover, choice, onOutcome, onOverflow, onAlias, onOpenTopic, busy }: {
   readonly store: CanonicalStore; readonly chrome: ChromeProjection; readonly context: MapInspectionContext | null;
   readonly language: ProductLocale['language']; readonly bottomInset: number; readonly cover: number; readonly choice: ReactNode;
   readonly onOutcome: (outcome: MapActionOutcome | { readonly outcome: string }) => void;
   readonly onOverflow: (overflows: boolean) => void;
   readonly onAlias?: (threadId: string, alias: string) => Promise<boolean>;
-  readonly onOpenSource?: (sessionId: string, sp: number) => Promise<ConversationSwitchOutcome>;
+  readonly onOpenTopic: (threadId: string, sessionId: string, sp: number) => void;
+  readonly busy: string | null;
 }) {
   // The most the PEEK shows under its handle (sheet-geometry's cap); a taller content scrolls inside it. MAP-RECOVERY-01
   // FIX-3: the scroll's window ends ABOVE the bottom inset (during a call, the call box): a row that overflows is reached
@@ -688,9 +772,28 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
     ? render.family
     : render.kind === 'IDENTITY_UNKNOWN_AT_TC' ? null : object?.family ?? null;
   const family = carried === 'THREAD' || carried === 'READING' || carried === 'EMERGING_FOCUS' ? copy.family[carried] : null;
-  const go = context !== null && inspected !== null && object !== undefined && object.loci.length === 1
-    ? () => onOutcome(directJump(store, context, { family: inspected.family, id: inspected.id }))
-    : null;
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-1c - QAN-BL-NAV-05 (the freshness race): a committed knowledge change rebuilds the scene
+  // under the open PEEK, and until the new position is read the context is not fresh; «Go to this place» then vanished, or
+  // a tap made with the old context was refused as stale and did nothing. The act now stays with the SAME inspected object
+  // across that wait, and a tap made during it is HELD and carried out once - by the same `directJump` - on the first fresh
+  // context in which that object still has its one place. Another subject, or an object no longer placed once, drops it.
+  const target = context !== null && inspected !== null && object !== undefined && object.loci.length === 1 ? { family: inspected.family, id: inspected.id } : null;
+  const [goHeld, setGoHeld] = useState<typeof target>(null);
+  if (target !== null && (goHeld === null || goHeld.family !== target.family || goHeld.id !== target.id)) setGoHeld(target);
+  const goTarget = target ?? (goHeld !== null && inspected !== null && inspected.family === goHeld.family && inspected.id === goHeld.id ? goHeld : null);
+  const pendingGo = useRef<typeof target>(null);
+  const go = goTarget === null ? null : () => {
+    if (target !== null && context !== null) { pendingGo.current = null; onOutcome(directJump(store, context, target)); return; }
+    pendingGo.current = goTarget;
+  };
+  useEffect(() => {
+    const pending = pendingGo.current;
+    if (pending === null) return;
+    if (inspected === null || inspected.family !== pending.family || inspected.id !== pending.id) { pendingGo.current = null; return; }
+    if (context === null || !fresh) return;
+    pendingGo.current = null;
+    if (target !== null) onOutcome(directJump(store, context, target));
+  });
   // The PEEK reaches at least the rail's top (the handle's row is above the content).
   const minHeight = cover === 0 ? 0 : Math.max(0, cover - SHEET_HANDLE_HEIGHT);
   // COSMOS E-2 Slice A (D-3 / D-4): the inspected Thread as THIS context discloses it — its server-given name (the person's
@@ -710,6 +813,18 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
     && render.family === 'READING' && analytical !== null && analytical.status === 'DISCLOSED'
     ? analytical.value.readings.find((candidate) => candidate.id === inspected.id) ?? null
     : null;
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-1c: the inspected Reading's words beside its statement, from the same disclosure by the
+  // same rule the map draws them with (`sceneWordsOf`): the person's own words, what is not yet clear, and its evidence.
+  const readingDetails: PeekDetail[] = [];
+  if (disclosedReading !== null && context !== null) {
+    const sceneWords = sceneWordsOf(context.disclosure, copy.readingWords, language);
+    const id = disclosedReading.id;
+    const grounding = sceneWords.groundings.get(id);
+    if (grounding !== undefined) readingDetails.push({ key: 'words', text: grounding, tone: 'QUOTE' });
+    const unclear = sceneWords.unclear.get(id);
+    if (unclear !== undefined) readingDetails.push({ key: 'unclear', text: unclear, tone: 'PLAIN' });
+    for (const e of sceneWords.evidence.get(id) ?? []) readingDetails.push({ key: `${e.role}:${e.materialId}`, text: e.text, tone: e.role });
+  }
   const reading = disclosedReading === null ? null
     : disclosedReading.evidenceChange === 'NONE' && disclosedReading.statement !== null
       ? { text: disclosedReading.statement, withheld: false }
@@ -725,13 +840,8 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
   if (thread !== null && (held === null || !sameServedThread(held, thread))) setHeld(thread);
   const actsThread = thread ?? (held !== null && inspected !== null && inspected.family === 'THREAD' && inspected.id === held.id ? held : null);
   const origin = actsThread === null ? null : actsThread.origin;
-  const openSource = origin === null || context === null ? null : () => {
-    if (origin.sessionId === context.disclosure.sessionId) {
-      onOutcome({ outcome: store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(origin.sp) }).outcome });
-      return;
-    }
-    if (onOpenSource !== undefined) void onOpenSource(origin.sessionId, origin.sp).then((outcome) => onOutcome({ outcome }));
-  };
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: where it began, inside that conversation's analysis, the topic inspected and framed.
+  const openSource = origin === null || actsThread === null ? null : () => onOpenTopic(actsThread.id, origin.sessionId, origin.sp);
   return (
     // keyboardShouldPersistTaps (COSMOS E-2 HONOR acceptance DEFECT-4): with the topic-name keyboard open, a tap on Save
     // reaches Save; without it the first tap only dismissed the keyboard.
@@ -739,11 +849,11 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
     <ScrollView style={{ maxHeight: room }} scrollEnabled={overflows} nestedScrollEnabled showsVerticalScrollIndicator={overflows} indicatorStyle="white"
       alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" onContentSizeChange={(_width: number, height: number) => setContentHeight(Math.round(height))}>
       <CosmosPeekWords testID={PERSONAL_PEEK_TEST_ID} language={language} family={family} name={name} statement={inspectionSentence(language, render)}
-        reading={reading} lineage={lineage} choice={choice} go={go === null ? null : { label: copy.goToPlace, onPress: go }} minHeight={minHeight} bottomInset={0}
+        reading={reading} details={readingDetails} lineage={lineage} choice={choice} go={go === null ? null : { label: copy.goToPlace, onPress: go }} minHeight={minHeight} bottomInset={0}
         extra={actsThread === null ? null : (
           <TopicNameActs key={actsThread.id} current={actsThread.name.source === 'USER_ALIAS' ? actsThread.name.text : null} language={language}
             onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(actsThread.id, alias)}
-            onOpenSource={openSource} />
+            onOpenSource={openSource} declined={busy === actsThread.id} />
         )} />
     </ScrollView>
     <View testID={PERSONAL_PEEK_INSET_TEST_ID} pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ height: bottomInset }} />
@@ -778,14 +888,15 @@ function WorldModeChips({ mode, language, onMode }: { readonly mode: PersonalWor
  * The Back chip at the first rung returns to this conversation's world. The PEEK is about the focused Thread: its served
  * name and hint, Slice A's acts (name it; open where it began), and nothing about a Session Position it does not have.
  */
-function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips, home, focused, currentSessionId, registerSheetBack, onAlias, onOpenSource, onCommitHere }: {
+function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips, home, focused, currentSessionId, registerSheetBack, onAlias, onOpenTopic, onOpenPlain, busy }: {
   readonly owner: CosmosWorldOwner; readonly world: CurrentPersonalWorldController; readonly glass: ViewportEnvelope;
   readonly language: ProductLocale['language']; readonly driftPaused: boolean; readonly chips: ReactNode; readonly home: () => void;
   readonly focused: string | null; readonly currentSessionId: string;
   readonly registerSheetBack?: (back: (() => boolean) | null) => void;
   readonly onAlias?: (threadId: string, alias: string) => Promise<boolean>;
-  readonly onOpenSource?: (sessionId: string, sp: number) => Promise<ConversationSwitchOutcome>;
-  readonly onCommitHere: (sp: number) => void;
+  readonly onOpenTopic: (threadId: string, sessionId: string, sp: number) => void;
+  readonly onOpenPlain: (sessionId: string) => void;
+  readonly busy: string | null;
 }) {
   const copy = analysisCopy(language);
   const state = useSyncExternalStore(world.subscribe, world.getState);
@@ -810,10 +921,8 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
   const room = SHEET_PEEK_MAX - SHEET_HANDLE_HEIGHT;
   const [contentHeight, setContentHeight] = useState(0);
   const overflows = contentHeight > room + 0.5;
-  const openSource = thread === null ? null : () => {
-    if (thread.origin.sessionId === currentSessionId) { onCommitHere(thread.origin.sp); return; }
-    if (onOpenSource !== undefined) void onOpenSource(thread.origin.sessionId, thread.origin.sp);
-  };
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: where it began, inside that conversation's analysis, the topic inspected and framed.
+  const openSource = thread === null ? null : () => onOpenTopic(thread.id, thread.origin.sessionId, thread.origin.sp);
   return (
     <>
       <CosmosSheetStage expanded={false}>
@@ -832,8 +941,10 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
               extra={(
                 <TopicNameActs key={thread.id} current={thread.name.source === 'USER_ALIAS' ? thread.name.text : null} language={language}
                   onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(thread.id, alias)}
-                  onOpenSource={openSource} />
+                  onOpenSource={openSource} declined={busy === thread.id} />
               )} />
+            <TopicConversationsList key={thread.id} world={world} threadId={thread.id} language={language} currentSessionId={currentSessionId}
+              onOpen={(conversation) => (conversation.covered ? onOpenTopic(thread.id, conversation.sessionId, conversation.latestSp) : onOpenPlain(conversation.sessionId))} />
           </ScrollView>
           <View testID={PERSONAL_CURRENT_PEEK_INSET_TEST_ID} pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ height: glass.insetBottom }} />
           </>
@@ -844,9 +955,11 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
 }
 
 /** The name's acts (COSMOS E-2 Slice A): name / rename the topic in the person's own words, and open where it began. */
-function TopicNameActs({ current, language, onAlias, onOpenSource }: {
+function TopicNameActs({ current, language, onAlias, onOpenSource, declined = false }: {
   readonly current: string | null; readonly language: ProductLocale['language'];
   readonly onAlias: ((alias: string) => Promise<boolean>) | null; readonly onOpenSource: (() => void) | null;
+  /** SEMANTIC-ZOOM-RICHNESS-01 CP-2: the switch was declined (a message is being sent, or a call is up): said, in the approved words. */
+  readonly declined?: boolean;
 }) {
   const copy = analysisCopy(language);
   const [editing, setEditing] = useState(false);
@@ -895,8 +1008,73 @@ function TopicNameActs({ current, language, onAlias, onOpenSource }: {
               <View style={peekStyles.chip}><Text style={peekStyles.chipText}>{copy.openSource}</Text></View>
             </Pressable>
           )}
+          {declined ? <Text testID={`${PERSONAL_PEEK_TEST_ID}:busy`} style={peekStyles.chipText}>{conversationCatalogCopy(language).busy}</Text> : null}
         </>
       )}
+    </View>
+  );
+}
+
+/**
+ * SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (D-5, approved with a page size of 50 and keyset pagination, never a cap): the
+ * conversations in which this topic grew, newest first, read through the CURRENT world's own owner-scoped transport
+ * (migration 0212) when the topic's PEEK opens, and page by page on «more». Each row is the conversation's own name (the
+ * person's title, else their first words, else the honest «بلا عنوان» - the approved catalog rule) and its date, or the
+ * catalog's «الحالية» for the one open now. Choosing one opens it at the topic's latest position there (E-A); one with no
+ * analysis to land in opens as any conversation does. Nothing is held beyond this PEEK; another topic reads afresh.
+ */
+function TopicConversationsList({ world, threadId, language, currentSessionId, onOpen }: {
+  readonly world: CurrentPersonalWorldController; readonly threadId: string; readonly language: ProductLocale['language'];
+  readonly currentSessionId: string; readonly onOpen: (conversation: TopicConversation) => void;
+}) {
+  const copy = conversationCatalogCopy(language);
+  const more = analysisCopy(language).conversationsMore;
+  const [rows, setRows] = useState<readonly TopicConversation[]>([]);
+  const [next, setNext] = useState<TopicConversationsCursor | null>(null);
+  const [status, setStatus] = useState<'LOADING' | 'READY' | 'UNAVAILABLE'>('LOADING');
+  const asked = useRef(0);
+  const read = useCallback((after: TopicConversationsCursor | null) => {
+    const ask = ++asked.current;
+    setStatus('LOADING');
+    void world.topicConversations(threadId, after).then((outcome) => {
+      if (ask !== asked.current) return;
+      if (outcome.kind !== 'READ') { setStatus('UNAVAILABLE'); return; }
+      // A next page continues the list exactly; the first page replaces it.
+      setRows((held) => (after === null ? outcome.page.conversations : [...held, ...outcome.page.conversations.filter((row) => !held.some((h) => h.sessionId === row.sessionId))]));
+      setNext(outcome.page.next);
+      setStatus('READY');
+    });
+  }, [threadId, world]);
+  useEffect(() => { read(null); return () => { asked.current += 1; }; }, [read]);
+  const rtl = language === 'ar';
+  const words = { writingDirection: rtl ? 'rtl' : 'ltr', textAlign: rtl ? 'right' : 'left' } as const;
+  return (
+    <View testID={`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversations`} style={peekStyles.acts} pointerEvents="box-none">
+      <Text accessibilityRole="header" style={[peekStyles.chipText, words]}>{copy.title}</Text>
+      {rows.map((row) => {
+        const name = conversationDisplayName(row) ?? copy.untitled;
+        const when = row.sessionId === currentSessionId ? copy.current : conversationWhenOf(row.latestAt, language);
+        return (
+          <Pressable key={row.sessionId} testID={`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversation:${row.sessionId}`} accessibilityRole="button"
+            accessibilityLabel={`${name} · ${when}`} onPress={() => onOpen(row)} style={peekStyles.press}>
+            <View style={peekStyles.chip}><Text numberOfLines={2} style={[peekStyles.chipText, words]}>{`${name} · ${when}`}</Text></View>
+          </Pressable>
+        );
+      })}
+      {status === 'LOADING' ? <Text testID={`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversations-loading`} style={[peekStyles.chipText, words]}>{copy.loading}</Text> : null}
+      {status === 'UNAVAILABLE' ? (
+        <>
+          <Text testID={`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversations-unavailable`} style={[peekStyles.chipText, words]}>{copy.unavailable}</Text>
+          <Pressable testID={`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversations-retry`} accessibilityRole="button" accessibilityLabel={copy.tryAgain} onPress={() => read(rows.length === 0 ? null : next)} style={peekStyles.press}>
+            <View style={peekStyles.chip}><Text style={peekStyles.chipText}>{copy.tryAgain}</Text></View>
+          </Pressable>
+        </>
+      ) : null}
+      {status === 'READY' && next !== null ? (
+        <Pressable testID={`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversations-more`} accessibilityRole="button" accessibilityLabel={more} onPress={() => read(next)} style={peekStyles.press}>
+          <View style={peekStyles.chip}><Text style={peekStyles.chipText}>{more}</Text></View>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

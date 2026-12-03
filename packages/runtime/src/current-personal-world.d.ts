@@ -27,3 +27,38 @@ export interface CurrentPersonalWorld {
   /** MAP-RECOVERY-01 FIX-2 (0211): the current established relations among `threads` (a withdrawn one is absent). */
   readonly relations: readonly DisclosedThreadRelation[];
 }
+
+/**
+ * SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (the Product Owner's CP-1 / CP-2 execution authorization, 2026-12-03; migration 0212
+ * `get_my_thread_conversations_v1`): the person's OWN conversations in which one of their own topics grew, newest first.
+ *
+ * Membership is the 0204 / 0210 law inverted - a focus binding, a unit result or the topic's establishment; no single
+ * association is required. A page holds at most 50 (the approved page size); `next` continues it with no cap, keyed by
+ * (`latestAt`, `sessionId`) so a page is stable while newer conversations arrive. `latestAt` is a wall-clock instant used
+ * only to order: Session Positions are not comparable across conversations. No analysis crosses here: a conversation is
+ * opened through the Session-bound historical projection, under its own frozen law.
+ */
+export interface TopicConversation {
+  readonly sessionId: string;
+  /** The latest Session Position at which this topic grew in this conversation. */
+  readonly latestSp: number;
+  /** ISO-8601 instant of that position (the ordering key, never shown as a TC). */
+  readonly latestAt: string;
+  /** The person's own current manual title (0197), or null. */
+  readonly title: string | null;
+  /** The person's own first message, excerpted (0197: at most 120 characters), or null. Never an AI name. */
+  readonly opening: string | null;
+  /** True when the conversation's historical analysis can be opened (0072 coverage COVERED). */
+  readonly covered: boolean;
+}
+
+export interface TopicConversationsCursor {
+  readonly afterLatestAt: string;
+  readonly afterSessionId: string;
+}
+
+export interface TopicConversationsPage {
+  readonly conversations: readonly TopicConversation[];
+  /** The key after this page's last row when more exist; null on the last page. */
+  readonly next: TopicConversationsCursor | null;
+}

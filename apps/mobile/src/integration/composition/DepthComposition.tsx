@@ -163,7 +163,9 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
     () => ({ top: insets.top ?? 0, right: insets.right ?? 0, bottom: insets.bottom ?? 0, left: insets.left ?? 0 }),
     [insets.top, insets.right, insets.bottom, insets.left],
   );
-  const [depth, setDepth] = useState<WorldDepth>(LANDING_DEPTH);
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: a conversation opened from a topic is composed in its analysis (the topic's landing
+  // waits for it); every other opening lands in the Conversation, as before.
+  const [depth, setDepth] = useState<WorldDepth>(() => (runtime.analysisLanding.peek(runtime.bundle.sessionId) !== null ? 'ANALYSIS' : LANDING_DEPTH));
   const [leaving, setLeaving] = useState<WorldDepth | null>(null);
   // Focus follows the reader across the boundary only when THEY crossed it, never on first arrival.
   const [crossed, setCrossed] = useState(false);
@@ -771,7 +773,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
             onComposed={current ? beginFade : undefined}
             registerSheetBack={registerSheetBack}
             onAlias={(threadId, alias) => runtime.catalog.renameThread(threadId, alias)}
-            onOpenSource={onSwitchConversation === undefined ? undefined : (sessionId, sp) => onSwitchConversation({ kind: 'OPEN', sessionId, sp })}
+            onOpenConversation={onSwitchConversation}
             top={{
               content: (
                 <AnalysisReturnBar

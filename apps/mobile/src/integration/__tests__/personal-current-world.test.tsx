@@ -19,6 +19,7 @@ import type { HistoricalSemanticDepth } from '../../projection';
 import { resize } from '../../responsive/__fixtures__/composition';
 import type { Responder } from '../../runtime-entry/__fixtures__/runtime-entry';
 import { effectiveTC } from '../../state';
+import type { ConversationSwitchOutcome, ConversationSwitchTarget } from '../../conversation';
 import {
   LivingAnalysisMap, PERSONAL_CURRENT_PEEK_INSET_TEST_ID, PERSONAL_CURRENT_PEEK_TEST_ID, PERSONAL_PEEK_TEST_ID, PERSONAL_RAIL_HOLDER_TEST_ID,
   PERSONAL_WORLD_MODE_CURRENT_TEST_ID, PERSONAL_WORLD_MODE_NOTE_TEST_ID, PERSONAL_WORLD_MODE_SESSION_TEST_ID, PERSONAL_WORLD_MODE_TEST_ID,
@@ -49,7 +50,9 @@ const projection: Responder = (request) => {
   const inspection = inspectionFromQuery((name) => params.get(name));
   return {
     status: 200,
-    body: disclosureFixture({ depth, sessionId: SESSION_A, tc: Number(params.get('tc') ?? LIVE_HEAD), liveHead: LIVE_HEAD, threads: THREADS, inspection }),
+    // SEMANTIC-ZOOM-RICHNESS-01 CP-2: a coherent world at every TC - a topic is disclosed only once it is established (E-A
+    // lands at an earlier position, which the client reads; a topic from its future would be refused as incoherent).
+    body: disclosureFixture({ depth, sessionId: SESSION_A, tc: Number(params.get('tc') ?? LIVE_HEAD), liveHead: LIVE_HEAD, threads: THREADS.filter((t) => t.establishedSp <= Number(params.get('tc') ?? LIVE_HEAD)), inspection }),
   };
 };
 
@@ -66,7 +69,7 @@ interface Mounted {
   readonly h: IntegrationHarness;
   readonly view: RenderResult;
   readonly onAlias: jest.Mock<Promise<boolean>, [string, string]>;
-  readonly onOpenSource: jest.Mock<Promise<'SWITCHED'>, [string, number]>;
+  readonly onOpenConversation: jest.Mock<Promise<ConversationSwitchOutcome>, [Extract<ConversationSwitchTarget, { kind: 'OPEN' }>]>;
   readonly serve: (threads: unknown[] | 'FAIL') => void;
 }
 
@@ -76,15 +79,15 @@ async function mount(language: 'en' | 'ar' = 'en', threads: unknown[] | 'FAIL' =
   let current: unknown[] | 'FAIL' = threads;
   h.http.on('/conversation/personal-world', () => (current === 'FAIL' ? { status: 503, body: {} } : { status: 200, body: { asOf: '2026-11-20T10:00:00.000Z', threads: current, relations: [] } }));
   const onAlias = jest.fn<Promise<boolean>, [string, string]>(async () => true);
-  const onOpenSource = jest.fn<Promise<'SWITCHED'>, [string, number]>(async () => 'SWITCHED');
+  const onOpenConversation: jest.Mock<Promise<ConversationSwitchOutcome>, [Extract<ConversationSwitchTarget, { kind: 'OPEN' }>]> = jest.fn(async (_target: Extract<ConversationSwitchTarget, { kind: 'OPEN' }>) => 'SWITCHED' as const);
   const view = await render(
     <LivingAnalysisMap runtime={h.ready()} locale={productLocale(language, language === 'ar' ? 'RTL' : 'LTR')} insets={INSETS}
-        fontScale={1} envelope={{ width: 390, height: 844 }} registerSheetBack={jest.fn()} onAlias={onAlias} onOpenSource={onOpenSource} />,
+        fontScale={1} envelope={{ width: 390, height: 844 }} registerSheetBack={jest.fn()} onAlias={onAlias} onOpenConversation={onOpenConversation} />,
   );
   await act(async () => { await settle(); });
   await resize(view, 390, 844, { insetTop: 44, insetBottom: 34 });
   await act(async () => { await settle(); });
-  return { h, view, onAlias, onOpenSource, serve: (next) => { current = next; } };
+  return { h, view, onAlias, onOpenConversation, serve: (next) => { current = next; } };
 }
 
 const flush = () => act(async () => { await settle(); });
@@ -189,23 +192,35 @@ describe('Slice C — the focused Thread of the current world', () => {
     expect(words(view.getByTestId(`${PERSONAL_CURRENT_PEEK_TEST_ID}:name`, hidden))).toBe('My manager');
   });
 
-  it('"Open where it began" in this conversation commits that Session Position through the kernel and returns to the Session mode; in another conversation it asks the ONE switching seam and moves nothing here', async () => {
-    const { h, view, onOpenSource } = await mount('en');
+  // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; P0 §8.2,
+  // D-5): the act now LANDS inside the analysis - here, the position committed and then the topic inspected and framed by
+  // T-04's own direct jump; elsewhere, the ONE switching seam carries the landing and the CURRENT context to return to.
+  it('"Open where it began" in this conversation commits that Session Position, returns to the Session mode and inspects the topic there; in another conversation it asks the ONE switching seam (with the landing) and moves nothing here', async () => {
+    const { h, view, onOpenConversation } = await mount('en');
     await toCurrent(view);
     await focusCurrent(h, view, 'thread-a');
     await press(view, `${PERSONAL_PEEK_TEST_ID}:source`);
+    await flush();
     expect(effectiveTC(h.ready().store.getState())).toBe(2);
-    expect(onOpenSource).not.toHaveBeenCalled();
+    expect(h.ready().store.getState().inspection?.canonicalIdentity.value).toMatchObject({ family: 'THREAD', id: 'thread-a' });
+    expect(onOpenConversation).not.toHaveBeenCalled();
     expect(selected(view, PERSONAL_WORLD_MODE_SESSION_TEST_ID)).toBe(true);
     expect(view.getByTestId(PERSONAL_RAIL_HOLDER_TEST_ID, hidden)).toBeTruthy();
 
-    await toCurrent(view);
-    await focusCurrent(h, view, 'thread-b');
-    await press(view, `${PERSONAL_PEEK_TEST_ID}:source`);
-    expect(onOpenSource).toHaveBeenCalledTimes(1);
-    expect(onOpenSource).toHaveBeenCalledWith(SESSION_B, 3);
-    expect(effectiveTC(h.ready().store.getState())).toBe(2);
-    expect(h.ready().bundle.sessionId).toBe(SESSION_A);
+    // The landed topic's PEEK is now open (the rail, and its mode chips, wait behind it until it is dismissed): the other
+    // conversation's case is taken from a fresh map.
+    cleanup();
+    const other = await mount('en');
+    await toCurrent(other.view);
+    await focusCurrent(other.h, other.view, 'thread-b');
+    await press(other.view, `${PERSONAL_PEEK_TEST_ID}:source`);
+    expect(onOpenConversation).not.toHaveBeenCalled();
+    expect(other.onOpenConversation).toHaveBeenCalledTimes(1);
+    expect(other.onOpenConversation).toHaveBeenCalledWith({
+      kind: 'OPEN', sessionId: SESSION_B, sp: 3, land: { sp: 3, threadId: 'thread-b', back: { camera: expect.anything(), focusThreadId: 'thread-b' } },
+    });
+    expect(effectiveTC(other.h.ready().store.getState())).toBe(LIVE_HEAD);
+    expect(other.h.ready().bundle.sessionId).toBe(SESSION_A);
   });
 });
 

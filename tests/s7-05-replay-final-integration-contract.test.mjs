@@ -69,7 +69,9 @@ const UNCHANGED = [
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): DisclosedReading gains `evidenceChange` (null only where the serving projection is the frozen V1 a Replay moment reads) and its `statement` is null exactly when withheld; every other field is unchanged. Previous pin: 8a7dd96e.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the closed name-source set gains QANDEEL_NAME (below USER_ALIAS). Previous pin de40d62c.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - DisclosedWorldRung.relations (ThreadRelationKind, DisclosedThreadRelation). Previous pin 9dc19efa.
-  ['packages/runtime/src/historical-projection.d.ts', '3c5224d5db1475b63c1f64b3a70f485ed46cdf0aab502131cc30308f0229708b'],
+  // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (packages/runtime/src/historical-projection.d.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
+  // re-anchor: the wire grows ADDITIVELY by `DisclosedHistoricalEvidence` (a Replay Reading's reliance AT TC, amendment H-2); every frozen field keeps its meaning. Previous pin: 3c5224d5.
+  ['packages/runtime/src/historical-projection.d.ts', '1ab5fa03b2dc5d3976553d01c971839250daf99b43ccdd58a4c6ebf3813f28bb'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
@@ -80,11 +82,15 @@ const UNCHANGED = [
 const CANONICAL = "const CANONICAL_READING_SCOPE = /^CONVERSATION_SESSION:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;";
 const CLASS = "const REPLAY_READING_SCOPE_CLASS = 'CONVERSATION_SESSION';";
 const VERIFY = 'if (!CANONICAL_READING_SCOPE.test(reading.scope)) return unavailable();';
-const NARROW = 'return { ...reading, scope: REPLAY_READING_SCOPE_CLASS };';
+// RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; 0212; a declared
+// re-anchor): the narrowed Reading also carries its reliance AT TC (amendment H-2, read by v4); its scope is still the class alone.
+const NARROW = 'return { ...reading, scope: REPLAY_READING_SCOPE_CLASS, historicalEvidence };';
 const MAPPED = 'readings: rungs.analyticalObject.value.readings.map(readingOf)';
 // COSMOS E-2 CONTROLLED RE-ANCHOR (PO directive 2026-11-21; contract §31.10; migration 0200): the Replay Reading also omits
 // `evidenceChange` (0169 reads V1, which carries no reliance); its scope is still typed as its class alone.
-const TYPED = "export type ReplayReading = Omit<DisclosedReading, 'scope' | 'evidenceChange'> & { readonly scope: 'CONVERSATION_SESSION' };";
+// RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (2026-12-03; a declared re-anchor): v4 carries each Reading's reliance at TC, typed
+// as the disclosed historical evidence; the present-day `evidenceChange` is still omitted and the scope still typed as its class alone.
+const TYPED = "export type ReplayReading = Omit<DisclosedReading, 'scope' | 'evidenceChange' | 'historicalEvidence'> & { readonly scope: 'CONVERSATION_SESSION'; readonly historicalEvidence: DisclosedHistoricalEvidence };";
 const DECODED = "const READING_SCOPE_CLASSES = ['CONVERSATION_SESSION'] as const;";
 const DECODE = 'scope: vocabulary(reading.scope, `${path}.scope`, READING_SCOPE_CLASSES),';
 

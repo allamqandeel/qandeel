@@ -5,9 +5,9 @@
  * Session-bound camera or touches the timeline: the current world is a separate mode of the Personal map, beside the
  * Session-bound one. Retired with the generation like everything else bound to it.
  */
-import type { CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation } from '@qandeel/runtime';
+import type { CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation, TopicConversationsCursor } from '@qandeel/runtime';
 
-import type { CurrentPersonalWorldApiClient } from '../runtime-entry';
+import type { CurrentPersonalWorldApiClient, TopicConversationsOutcome } from '../runtime-entry';
 
 export type CurrentPersonalWorldStatus = 'IDLE' | 'LOADING' | 'READY' | 'UNAVAILABLE';
 
@@ -32,11 +32,16 @@ export interface CurrentPersonalWorldController {
   refresh(): void;
   /** One Thread of the held world, by id, or null. */
   thread(id: string): CurrentPersonalThread | null;
+  /**
+   * SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B: one page of one topic's conversations, read on the same identity-bound transport.
+   * Not held here: the list belongs to the open PEEK that asked for it; a retired generation reads nothing.
+   */
+  topicConversations(threadId: string, after: TopicConversationsCursor | null): Promise<TopicConversationsOutcome>;
   retire(): void;
 }
 
 export interface CurrentPersonalWorldControllerOptions {
-  readonly transport: Pick<CurrentPersonalWorldApiClient, 'read'>;
+  readonly transport: Pick<CurrentPersonalWorldApiClient, 'read'> & Partial<Pick<CurrentPersonalWorldApiClient, 'topicConversations'>>;
   readonly isCurrent: () => boolean;
 }
 
@@ -85,6 +90,12 @@ export function createCurrentPersonalWorldController(options: CurrentPersonalWor
       });
     },
     thread: (id) => state.threads.find((thread) => thread.id === id) ?? null,
+    async topicConversations(threadId, after) {
+      const read = options.transport.topicConversations;
+      if (!live() || read === undefined) return { kind: 'UNAVAILABLE', detail: 'no current generation reads it' };
+      const outcome = await read.call(options.transport, threadId, after);
+      return live() ? outcome : { kind: 'UNAVAILABLE', detail: 'the generation was retired' };
+    },
     retire() {
       retired = true;
       listeners.clear();

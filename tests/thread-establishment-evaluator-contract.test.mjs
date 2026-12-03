@@ -526,7 +526,19 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   assert.equal((relationsRead.match(/conversation_threads\b/gu) ?? []).length, 1, `${RELATIONS_READ_MIGRATION} names the Thread table exactly once`);
   assert.equal((relationsRead.match(/conversation_thread_homes/gu) ?? []).length, 1, `${RELATIONS_READ_MIGRATION} names the Home table exactly once`);
   assert.match(relationsRead, /FROM public\.server_read_thread_relations_v1\(/u, `${RELATIONS_READ_MIGRATION} reads the relations through 0210's own reader`);
-  for (const name of migrations.filter((candidate) => candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // SEMANTIC-ZOOM-RICHNESS-01 (0212; the Product Owner's CP-1 / CP-2 execution authorization, 2026-12-03), declared: E-B
+  // lists the caller's own conversations in which one of their own topics grew - a focus binding, a unit result or the
+  // topic's establishment - so 0212 names the Thread table exactly once, in that one read of the establishment, and reads
+  // each binding by its Thread id. It creates, alters, writes or deletes no Thread / Home row, references nothing, names no
+  // Home and defines no placement.
+  const ZOOM_MIGRATION = '0212_semantic_zoom_richness_01_v1.sql';
+  const zoomSql = read(`database/migrations/${ZOOM_MIGRATION}`);
+  assert.doesNotMatch(zoomSql, /(?:CREATE|ALTER|DROP)\s+TABLE|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.|REFERENCES|thread_establish|ThreadEstablished|thread_home|home_anchor|canonical_spatial|osdap|home_placement/iu,
+    `${ZOOM_MIGRATION} writes or restructures no table, establishes no Thread, names no Home and computes no placement`);
+  assert.equal((zoomSql.match(/conversation_threads\b/gu) ?? []).length, 1, `${ZOOM_MIGRATION} names the Thread table exactly once`);
+  assert.match(zoomSql, /SELECT t\.established_session_id, t\.established_sp FROM public\.conversation_threads t\s+WHERE t\.id = p_thread_id AND t\.user_id = caller/u,
+    `${ZOOM_MIGRATION} reads only the caller's own Thread's establishment`);
+  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       // (0191's half coordinator checks and reads the World Thread-identity clock exactly as the FINAL 0071 coordinator
       // does - its stale-token contract - and touches no Thread or Home row; that clock's name is all it carries.)

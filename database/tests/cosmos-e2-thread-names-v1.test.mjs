@@ -126,9 +126,12 @@ test('the API reaches V2 and the alias through the two 0198 commands only, owner
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02, FIX-2; amendment
   // R-5, migration 0211; a declared re-anchor): a third, 0211's owner-scoped relations read, also pinned by the
   // current-world contract. The set is exact: anything added, removed or replaced fails here. Previously: a count of two.
+  // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03;
+  // migration 0212; a declared re-anchor): a fourth read, 0212's owner-scoped list of ONE topic's conversations (the
+  // caller's token, the topic and a keyset cursor, a page of 50 and no cap). The set stays exact. Previously: three.
   const rpcs = [...projectionRepository.matchAll(/'rpc\/([a-z0-9_]+)'/gu)].map((match) => match[1]).sort();
-  assert.deepEqual(rpcs, ['get_my_thread_relations_v1', 'get_session_historical_projection_v2', 'get_user_current_personal_world_v1'],
-    'exactly the V2 projection RPC, the 0199 current-world RPC and the 0211 relations RPC');
+  assert.deepEqual(rpcs, ['get_my_thread_conversations_v1', 'get_my_thread_relations_v1', 'get_session_historical_projection_v2', 'get_user_current_personal_world_v1'],
+    'exactly the V2 projection RPC, the 0199 current-world RPC, the 0211 relations RPC and the 0212 topic-conversations RPC');
   const mapper = api('historical-projection/historical-projection-mapper.ts');
   assert.match(mapper, /const THREAD_KEYS = \['id', 'establishmentPath', 'establishedInSession', 'establishedSp', 'groundingEmergingFocusId', 'home', 'sessionLifecycle', 'name', 'origin'\] as const;/u);
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; supersedes D-3's "never an AI title"): the closed

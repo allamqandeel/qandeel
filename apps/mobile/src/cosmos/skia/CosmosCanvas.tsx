@@ -257,7 +257,20 @@ function Mover({ mover, atlas, mode, seq, treatment, reduced, clock, seqs, ats }
 // ── labels (React Native text, moved on the UI thread) ────────────────────────────────────────────────────────────
 
 /** `box`: the glass rectangle the overlap gate kept for this label ([left, top, right, bottom], at the layout's camera). */
-export interface PlacedLabel { readonly id: string; readonly text: string; readonly left: number; readonly top: number; readonly size: number; readonly major: boolean; readonly color: string; readonly box: readonly [number, number, number, number] }
+export interface PlacedLabel {
+  readonly id: string; readonly text: string; readonly left: number; readonly top: number; readonly size: number; readonly major: boolean; readonly color: string; readonly box: readonly [number, number, number, number];
+  /** SEMANTIC-ZOOM-RICHNESS-01 CP-1 (absent: one line, the frozen label): the lines a word label is drawn in, and its look. */
+  readonly lines?: number; readonly words?: boolean; readonly quote?: boolean;
+}
+/** SEMANTIC-ZOOM-RICHNESS-01 CP-1: the person's own words are drawn in this warm colour; nothing else is. */
+export const QUOTE_COLOR = 'rgb(250, 237, 204)';
+/** The line height of a word label, as a multiple of its size. */
+export const WORD_LINE_HEIGHT = 1.32;
+/** The lines a word label needs at `size`: its explicit breaks and its estimated wraps (an estimate, never measured off the UI). */
+export function wordLinesOf(text: string, size: number, fontScale: number): number {
+  const perLine = Math.max(1, Math.floor((LABEL_WIDTH - 8) / (size * fontScale * 0.58)));
+  return text.split('\n').reduce((n, part) => n + Math.max(1, Math.ceil(part.length / perLine)), 0);
+}
 /** COSMOS E-2 final corrections (PO, 2026-11-21): `floor`, the glass y no label may reach (a host rail's top); `fit`, shorten an edge name instead of leaving it out (Personal). */
 export interface LabelPlacementOptions { readonly floor?: number; readonly fit?: boolean }
 export interface LabelLayout { readonly rung: number; /** The scale this rung's labels were laid out at. */ readonly scale: number; readonly labels: readonly PlacedLabel[] }
@@ -281,8 +294,19 @@ export function placeLabels(labels: readonly StageLabel[], rung: number, scale: 
   const out: PlacedLabel[] = [];
   const taken: [number, number, number, number][] = [];
   const railLeft = rtl ? 50 : 10; const railRight = rtl ? 10 : 50;
-  const weight = (l: StageLabel) => Number(l.emphasis) + Number(l.major) * 2;
-  for (const label of [...labels].sort((a, b) => weight(b) - weight(a))) {
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-1: the selected statement first (it is never left out); then the frozen weights, the frozen
+  // labels keeping their frozen order (the stage's) ahead of word labels of the same weight; word labels among themselves by
+  // id, so their order is a function of the labels alone and an unrelated update never reorders which words are kept.
+  const weight = (l: StageLabel) => Number(l.emphasis) + Number(l.major) * 2 + Number(l.whole === true) * 4;
+  const order = new Map(labels.map((l, i) => [l, i]));
+  const byWords = (a: StageLabel, b: StageLabel) => Number(a.words === true) - Number(b.words === true)
+    || (a.words === true ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : order.get(a)! - order.get(b)!);
+  for (const label of [...labels].sort((a, b) => weight(b) - weight(a) || byWords(a, b))) {
+    if (label.words === true) {
+      const placed = placeWords(label, scale, camera, width, height, focusY, fontScale, rtl, k, options, taken);
+      if (placed !== null) { taken.push([...placed.box]); out.push(placed); }
+      continue;
+    }
     if (out.length >= MAX_LABELS_PER_RUNG) break;
     let px = (label.x - camera.cx) * scale + width / 2;
     let py = (label.y - camera.cy) * scale + focusY;
@@ -331,6 +355,42 @@ export function placeLabels(labels: readonly StageLabel[], rung: number, scale: 
     out.push({ id: label.id, text, left: px - LABEL_WIDTH / 2, top: py, size, major: label.major, color: label.tint < 0 ? '#FFFFFF' : lightRgbOf(label.tint), box });
   }
   return out;
+}
+
+/**
+ * SEMANTIC-ZOOM-RICHNESS-01 CP-1: one word label (a statement, evidence, the person's words). It wraps to its lines and is
+ * never cut by the glass: an ordinary one that does not fit whole, or overlaps a kept label, is left out (its mark and hit
+ * stay); the selected statement (`whole`) is moved inward as far as it must be and is always kept - never shortened,
+ * clipped or shrunk, at any text scale.
+ */
+function placeWords(label: StageLabel, scale: number, camera: Camera3, width: number, height: number, focusY: number, fontScale: number, rtl: boolean, k: number,
+  options: LabelPlacementOptions, taken: readonly (readonly [number, number, number, number])[]): PlacedLabel | null {
+  const size = clamp(12.5 * Math.pow(k, 0.6), 11, 16);
+  const needed = wordLinesOf(label.text, size, fontScale);
+  const lines = label.whole === true || label.lines === 0 ? needed : Math.min(needed, label.lines ?? 1);
+  if (label.whole !== true && needed > lines) return null;
+  const tall = lines * size * fontScale * WORD_LINE_HEIGHT;
+  const longest = Math.max(...label.text.split('\n').map((part) => part.length));
+  const w = Math.min(LABEL_WIDTH, longest * size * fontScale * 0.58 + 8);
+  let px = (label.x - camera.cx) * scale + width / 2;
+  let py = (label.y - camera.cy) * scale + focusY - (label.above === true ? tall : 0);
+  if (px < -1.5 * width || px > 2.5 * width || py < -1.5 * height || py > 2.5 * height) return null;
+  const inView = px >= 0 && px <= width && py + tall >= 0 && py <= height;
+  const railLeft = rtl ? 50 : 10; const railRight = rtl ? 10 : 50;
+  const floor = Math.min(height - 40, options.floor === undefined ? Infinity : options.floor - 5);
+  if (inView) {
+    const whole = clamp(px, Math.min(w / 2 + railLeft, width / 2), Math.max(width - w / 2 - railRight, width / 2));
+    const top = clamp(py, 96, Math.max(96, floor - tall));
+    if (label.whole !== true && (Math.abs(whole - px) > LABEL_EDGE_SHIFT_MAX || Math.abs(top - py) > LABEL_EDGE_SHIFT_MAX)) return null;
+    px = whole; py = top;
+  }
+  const box: [number, number, number, number] = [px - w / 2 - 5, py - 2, px + w / 2 + 5, py + tall + 5];
+  if (!inView && box[0] < width && box[2] > 0 && box[1] < height && box[3] > 0) return null;
+  if (label.whole !== true && taken.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) return null;
+  return {
+    id: label.id, text: label.text, left: px - LABEL_WIDTH / 2, top: py, size, major: false, box, lines, words: true, quote: label.quote === true,
+    color: label.quote === true ? QUOTE_COLOR : label.tint < 0 ? '#FFFFFF' : lightRgbOf(label.tint),
+  };
 }
 
 /**
@@ -390,12 +450,14 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
         const text = (
           <Text
             allowFontScaling
-            numberOfLines={1}
+            numberOfLines={label.lines ?? 1}
             accessible={false}
             importantForAccessibility="no"
             style={[styles.label, {
               color: label.color, fontSize: label.size, fontWeight: label.major ? '700' : '500', opacity: label.major ? 1 : 0.95,
-              textShadowRadius: label.major ? 12 : 7, writingDirection: ARABIC.test(label.text) ? 'rtl' : 'ltr',
+              // SEMANTIC-ZOOM-RICHNESS-01 CP-1 (R1): words carry their own wider dark aura instead of a plate.
+              textShadowRadius: label.words === true ? 11 : label.major ? 12 : 7, writingDirection: ARABIC.test(label.text) ? 'rtl' : 'ltr',
+              ...(label.words === true ? { lineHeight: label.size * WORD_LINE_HEIGHT } : {}),
             }]}
           >
             {label.text}

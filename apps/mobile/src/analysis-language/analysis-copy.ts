@@ -18,6 +18,8 @@
 
 export type AnalysisLanguage = 'ar' | 'en';
 
+import type { ReadingWordsCopy } from '../cosmos/core/reading-words';
+
 export interface AnalysisCommandWords {
   readonly first: string;
   readonly last: string;
@@ -107,6 +109,15 @@ export interface AnalysisCopy {
   readonly currentWorldEmpty: string;
   /** The current world could not be read now. */
   readonly currentWorldUnavailable: string;
+
+  // ------------------------------------------------------------------- SEMANTIC-ZOOM-RICHNESS-01 CP-1 (amendment H-8, directive §4)
+  /** The words beside a Reading: its evidence's role words, what is not yet clear, the person's own words, a Reading that no
+   *  longer stands, and the qualification of a historical statement whose evidence records are unavailable. */
+  readonly readingWords: ReadingWordsCopy;
+
+  // ------------------------------------------------------------------- SEMANTIC-ZOOM-RICHNESS-01 CP-2 (E-B, directive §4)
+  /** The act that reads the next page of a topic's conversations (a page of 50; never a cap). */
+  readonly conversationsMore: string;
 }
 
 /** COSMOS E-2 Slice A Product Copy Gate — the eight rows above, in both languages: CLOSED,
@@ -132,6 +143,21 @@ export const PERSONAL_CURRENT_WORLD_COPY_GATE = Object.freeze({
   status: 'COSMOS E-2 PRODUCT COPY GATE (Slice C) — CLOSED — 5 rows APPROVED by the Product Owner, 2026-11-21',
   approved: ['worldModeThisConversation', 'worldModeAllTopics', 'currentWorldNote', 'currentWorldEmpty', 'currentWorldUnavailable'] as readonly string[],
   proposed: [] as readonly string[],
+});
+
+/**
+ * SEMANTIC-ZOOM-RICHNESS-01 CP-1 / CP-2 Product Copy Gate - the six `readingWords` rows and `conversationsMore`, in both languages: OPEN. «يدعمه»,
+ * «يعارضه», «لم يتّضح بعد», «من كلامك» and «لم تعد قائمة» are the R1 wording the Product Owner's directive (2026-12-03, §4)
+ * names for the Copy Gate; the records-unavailable row is amendment H-8's proposal. CP-2 adds ONE row, «المزيد» / More (the
+ * next page of a topic's conversations); every other E-B word REUSES the closed Slice B catalog rows (title, loading,
+ * unavailable, tryAgain, untitled, current, busy). None is APPROVED until the Product Owner's Copy Gate decision; this pull
+ * request is a Draft for that review.
+ */
+export const SEMANTIC_ZOOM_COPY_GATE = Object.freeze({
+  status: 'SEMANTIC-ZOOM-RICHNESS-01 PRODUCT COPY GATE (CP-1 / CP-2) - OPEN - 7 rows PROPOSED, pending the Product Owner',
+  approved: [] as readonly string[],
+  proposed: ['readingWords.supportsIt', 'readingWords.challengesIt', 'readingWords.notYetClear', 'readingWords.fromYourWords', 'readingWords.noLongerCurrent',
+    'readingWords.recordsUnavailable', 'conversationsMore'] as readonly string[],
 });
 
 const digits = (value: number): string => String(value);
@@ -195,6 +221,11 @@ const AR: AnalysisCopy = Object.freeze<AnalysisCopy>({
   currentWorldNote: 'العرض الحالي بلا خط زمني',
   currentWorldEmpty: 'لا موضوعات بعد',
   currentWorldUnavailable: 'تعذّر عرض موضوعاتك الآن.',
+  readingWords: Object.freeze({
+    supportsIt: 'يدعمه', challengesIt: 'يعارضه', notYetClear: 'لم يتّضح بعد', fromYourWords: 'من كلامك', noLongerCurrent: 'لم تعد قائمة',
+    recordsUnavailable: 'لا تتوفّر سجلات الأدلة لتلك اللحظة',
+  }),
+  conversationsMore: 'المزيد',
 });
 
 const EN: AnalysisCopy = Object.freeze<AnalysisCopy>({
@@ -254,6 +285,11 @@ const EN: AnalysisCopy = Object.freeze<AnalysisCopy>({
   currentWorldNote: 'No timeline in the current view',
   currentWorldEmpty: 'No topics yet',
   currentWorldUnavailable: "Your topics can't be shown right now.",
+  readingWords: Object.freeze({
+    supportsIt: 'Supports it', challengesIt: 'Challenges it', notYetClear: 'Not yet clear', fromYourWords: 'From your words', noLongerCurrent: 'No longer current',
+    recordsUnavailable: "Evidence records for that moment aren't available",
+  }),
+  conversationsMore: 'More',
 });
 
 /** The Analysis words for one Product language. */

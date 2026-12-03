@@ -14,7 +14,7 @@
  */
 import type { DisclosedThreadRelation, ThreadRelationKind } from '@qandeel/runtime';
 import { PERSONAL_DEPTHS, personalDrawList, personalScene } from '../cosmos/core/adapters';
-import type { AttentionMark, SceneInput, Stage, StageHit } from '../cosmos/core/stage';
+import type { AttentionMark, SceneInput, Stage, StageHit, StageWords } from '../cosmos/core/stage';
 import type { MapScene } from '../map';
 
 /** The production owners' scene origin (owner-core ORIGIN). */
@@ -47,9 +47,11 @@ export interface ReplayMomentStage {
  * which the production chain holds as an unheld rung). `names`: Thread id → the name the Replay disclosed (absent: no
  * label — never invented).
  */
-export function replayMomentStage(ordinal: number, scenes: readonly (MapScene | null)[], names: ReadonlyMap<string, string>, rtl: boolean, reopenedThreadIds: readonly string[] = [], relations: readonly DisclosedThreadRelation[] = []): ReplayMomentStage {
+export function replayMomentStage(ordinal: number, scenes: readonly (MapScene | null)[], names: ReadonlyMap<string, string>, rtl: boolean, reopenedThreadIds: readonly string[] = [], relations: readonly DisclosedThreadRelation[] = [],
+  words: readonly (StageWords | null)[] = []): ReplayMomentStage {
   if (scenes.length !== PERSONAL_DEPTHS.length) throw new Error('replayMomentStage: one scene (or null) per Personal depth');
-  const byRung = scenes.map((scene) => (scene === null ? null : personalScene(scene, null, rtl, ORIGIN, names, relations)));
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-1 (H-2): each rung's words, from that rung's own moment read (none: exactly as before).
+  const byRung = scenes.map((scene, rung) => (scene === null ? null : personalScene(scene, null, rtl, ORIGIN, names, relations, undefined, words[rung] ?? undefined)));
   const { list, held } = personalDrawList(byRung);
   const hosts = new Map<string, string>();
   for (const input of byRung) for (const e of input?.entities ?? []) if (e.kind === 'READING' && e.hostId !== undefined) hosts.set(e.id, e.hostId);

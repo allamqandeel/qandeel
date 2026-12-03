@@ -38,6 +38,10 @@ export type {
   DisclosedQuestionAppearance,
   DisclosedReading,
   DisclosedReadingEvidenceChange,
+  DisclosedHistoricalEvidence,
+  ReadingEvidenceRecordAtTc,
+  ReadingPresentRestriction,
+  ReadingRelianceAtTc,
   DisclosedReadingLineageStep,
   DisclosedReadingRelation,
   DisclosedSessionRung,
@@ -69,3 +73,5 @@ export type {
 // COSMOS E-2 corrections, Slice C (PO D-5, Option U): the user-level CURRENT Personal World, beside the Session-bound
 // historical projection (migration 0199).
 export type { CurrentPersonalThread, CurrentPersonalWorld } from './current-personal-world';
+// SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (migration 0212): the person's own conversations of one topic, keyset-paged by 50.
+export type { TopicConversation, TopicConversationsCursor, TopicConversationsPage } from './current-personal-world';

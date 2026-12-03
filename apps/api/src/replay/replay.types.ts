@@ -1,5 +1,6 @@
 import type {
   DisclosedEmergingFocus,
+  DisclosedHistoricalEvidence,
   DisclosedQuestionAppearance,
   DisclosedReading,
   DisclosedSourceProvenanceRung,
@@ -175,9 +176,10 @@ export interface ReplaySessionAnalyticsRung {
  * S7-05 (F-2): a Reading on the Replay wire. Its scope is the canonical scope's CLASS only, never the Session it names: the
  * moment is addressed by its ordinal and Session Position, and no Session id crosses (the header carries none either).
  * It keeps the frozen V1 shape (0169 reads V1): no `evidenceChange` key (COSMOS E-2 0200 gates the Personal projection V2
- * only; the service refuses a Reading that carries one, or no statement).
+ * only; the service refuses a Reading that carries one). SEMANTIC-ZOOM-RICHNESS-01 (0212, amendment H-1/H-2): every Reading
+ * carries its reliance at TC, and its words cross only where H-2 shows them; otherwise the statement is null.
  */
-export type ReplayReading = Omit<DisclosedReading, 'scope' | 'evidenceChange'> & { readonly scope: 'CONVERSATION_SESSION' };
+export type ReplayReading = Omit<DisclosedReading, 'scope' | 'evidenceChange' | 'historicalEvidence'> & { readonly scope: 'CONVERSATION_SESSION'; readonly historicalEvidence: DisclosedHistoricalEvidence };
 
 /** The ANALYTICAL_OBJECT rung of a Replay moment's analysis: T-03C's, with each Reading's scope narrowed to its class. */
 export type ReplayAnalyticalObjectRung =

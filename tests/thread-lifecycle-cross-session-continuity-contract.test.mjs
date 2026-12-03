@@ -510,7 +510,10 @@ test('the continuity provider is lazy and strict, and no Thread, Home, binding o
     // RE-ANCHORED by MAP-RECOVERY-01 FIX-2 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared
     // re-anchor): index.d.ts re-exports the ADDITIVE `DisclosedThreadRelation` / `ThreadRelationKind`; the Thread lifecycle
     // wire it re-exports is unchanged. Previous blob 0a703a95.
-    ['packages/runtime/src/index.d.ts', 'fccbac7a634e5d2a87665c354218200c8a3ec391'],
+    // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; 0212; a declared
+    // re-anchor): index.d.ts re-exports the ADDITIVE `DisclosedHistoricalEvidence` (and its three vocabularies) and the E-B
+    // `TopicConversation*` types; the Thread lifecycle wire it re-exports is unchanged. Previous blob fccbac7a.
+    ['packages/runtime/src/index.d.ts', '8c927b4f6830f21717d1777aa2074461905bedda'],
     ['packages/runtime/src/temporal.d.ts', '9d945e6f2d65bdefbc334b0bc5ac884789f21a89'],
     ['packages/runtime/package.json', '932b837629f23b5cb765eda196fb659418d07916'],
   ]) {

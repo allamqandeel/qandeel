@@ -30,6 +30,23 @@ export interface CurrentPersonalCosmosOwnerOptions {
   readonly language: AnalysisLanguage;
   /** The focused Thread (its id), or null when the focus is released. The host decides what to show. */
   readonly onFocus?: (threadId: string | null) => void;
+  /**
+   * SEMANTIC-ZOOM-RICHNESS-01 CP-2 (D-5a): the CURRENT context the person left when a topic took them into its
+   * conversation's analysis. Applied once, on the first READY world: its camera, and its focused topic only while the
+   * world still serves it (authorised now); a topic no longer served is not focused and the whole world is shown.
+   */
+  readonly initial?: CurrentReturnPoint | null;
+}
+
+/** SEMANTIC-ZOOM-RICHNESS-01 CP-2: a CURRENT context - the field camera (position and zoom) and the focused topic. */
+export interface CurrentReturnPoint {
+  readonly camera: PublicFieldCamera | null;
+  readonly focusThreadId: string | null;
+}
+
+/** The CURRENT owner, with the context it holds now (to be restored on Back after a landing). */
+export interface CurrentPersonalCosmosOwner extends CosmosWorldOwner {
+  held(): CurrentReturnPoint;
 }
 
 export const CURRENT_THREAD_MARK_PREFIX = 'THREAD:';
@@ -51,7 +68,7 @@ const entriesOf = (threads: readonly CurrentPersonalThread[]): CurrentEntry[] =>
     return address === null ? [] : [{ id: currentThreadMarkId(thread.id), threadId: thread.id, address, thread }];
   });
 
-export function createCurrentPersonalCosmosOwner({ world, language, onFocus }: CurrentPersonalCosmosOwnerOptions): CosmosWorldOwner {
+export function createCurrentPersonalCosmosOwner({ world, language, onFocus, initial = null }: CurrentPersonalCosmosOwnerOptions): CurrentPersonalCosmosOwner {
   const copy = analysisCopy(language);
   const words = publicRelationCopy(language);
   const rtl = language === 'ar';
@@ -62,6 +79,7 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus }: C
   let lastThreads: readonly CurrentPersonalThread[] | null = null;
   let relations: readonly DisclosedThreadRelation[] = [];
   let entries: CurrentEntry[] = [];
+  let pendingInitial = initial;
 
   const sync = () => {
     const state = world.getState();
@@ -72,7 +90,14 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus }: C
       if (focusId !== null && !entries.some((entry) => entry.id === focusId)) { focusId = null; onFocus?.(null); }
     }
     relations = state.relations;
-    if (state.status === 'READY' && camera === null) camera = wholeWorldCamera();
+    if (state.status === 'READY' && camera === null) {
+      const restore = pendingInitial;
+      pendingInitial = null;
+      const served = restore === null || restore.focusThreadId === null ? undefined : entries.find((entry) => entry.threadId === restore.focusThreadId);
+      if (restore !== null && restore.focusThreadId !== null && served === undefined) camera = wholeWorldCamera();
+      else camera = restore?.camera ?? wholeWorldCamera();
+      if (served !== undefined) { focusId = served.id; onFocus?.(served.threadId); }
+    }
     if (state.status !== 'READY' && state.status !== 'LOADING') camera = null;
   };
   const publish = () => { changes.emit(); };
@@ -178,6 +203,7 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus }: C
 
   return {
     ...owner,
+    held: () => ({ camera, focusThreadId: focusId === null ? null : currentThreadIdOf(focusId) }),
     dispose() {
       unsubscribe();
       owner.dispose();

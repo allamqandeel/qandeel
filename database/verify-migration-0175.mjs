@@ -770,6 +770,10 @@ const CLASSIFICATION = Object.freeze({
   // reaches a body only through its v2, classified above; it adds the relations among the analysis's own Personal Threads
   // as known at TC (the owner's own relation ledger, MY_WORLD only), never a Shared body. Previously: 0209's two were last.
   'replay_private.read_my_replay_moment_analysis_v3': EXCLUDES,
+  // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 / 0212 (A2): the moment read v4 reaches a body only through its v3, classified
+  // above; it adds each Reading's reliance at TC and drops the Materials the owner withdrew, never a Shared body.
+  // Previously: 0211's one was last.
+  'replay_private.read_my_replay_moment_analysis_v4': EXCLUDES,
 });
 const PUBLIC_WRAPPER_OF = (name) => `public.${name.split('.')[1]}`;
 /**
@@ -785,6 +789,14 @@ const RETIRED_REPLAY_STEPS = ['replay_private.create_my_replay_draft_v1', 'repla
 const RECOVERY_SURFACES = ['replay_private.open_my_replay_selection_v1', 'replay_private.read_my_replay_moments_v2'];
 /** The moment read v3 exists only where 0211 is applied (MAP-RECOVERY-01). */
 const MAP_RECOVERY_SURFACES = ['replay_private.read_my_replay_moment_analysis_v3'];
+/**
+ * SEMANTIC-ZOOM-RICHNESS-01 (0212, amendment section 3 P-1): where the moment read v4 exists, v1..v3 are RETIRED - no client
+ * may execute them, wrapper or definer - so they leave the client catalogue; one still client-executable is reported as
+ * unclassified. Where 0212 is not applied, v4 does not exist and v1..v3 are classified exactly as before.
+ */
+const ZOOM_SURFACES = ['replay_private.read_my_replay_moment_analysis_v4'];
+const ZOOM_RETIRED_MOMENT_READS = ['replay_private.read_my_replay_moment_analysis_v1', 'replay_private.read_my_replay_moment_analysis_v2',
+  'replay_private.read_my_replay_moment_analysis_v3'];
 
 /** The client-executable functions that can reach a Shared text body, from the catalogue, transitively. */
 async function reachingFunctions() {
@@ -816,8 +828,10 @@ async function verifyDisplaySafety(h, w) {
   const [{ recovered }] = await rows(`SELECT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public' AND p.proname = 'open_my_replay_selection_v1') AS recovered`);
   const [{ mapped }] = await rows(`SELECT to_regprocedure('replay_private.read_my_replay_moment_analysis_v3(uuid,uuid,integer)') IS NOT NULL AS mapped`);
+  const [{ zoomed }] = await rows(`SELECT to_regprocedure('replay_private.read_my_replay_moment_analysis_v4(uuid,uuid,integer)') IS NOT NULL AS zoomed`);
   const expected = Object.keys(CLASSIFICATION).filter((name) => (recovered ? !RETIRED_REPLAY_STEPS.includes(name) : !RECOVERY_SURFACES.includes(name)))
-    .filter((name) => mapped || !MAP_RECOVERY_SURFACES.includes(name)).flatMap((name) => (name.startsWith('public.') ? [name] : [name, PUBLIC_WRAPPER_OF(name)])).sort();
+    .filter((name) => mapped || !MAP_RECOVERY_SURFACES.includes(name))
+    .filter((name) => (zoomed ? !ZOOM_RETIRED_MOMENT_READS.includes(name) : !ZOOM_SURFACES.includes(name))).flatMap((name) => (name.startsWith('public.') ? [name] : [name, PUBLIC_WRAPPER_OF(name)])).sort();
   const unclassified = reaching.filter((name) => !expected.includes(name));
   assert.deepEqual(unclassified, [], 'an unclassified function that can reach a Shared text body fails the test');
   assert.deepEqual(expected.filter((name) => !reaching.includes(name)), [], 'every classified function exists and reaches a body');

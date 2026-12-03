@@ -43,7 +43,7 @@ import { decodeInspectionRef, inspectObject, mapInspectionContext, type MapInspe
 import type { MapActionOutcome } from '../../../map/outcome';
 import { mapProjectionRequest } from '../../../map/projection';
 import type { CameraIntent } from '../../../state';
-import { PERSONAL_DEPTHS, personalDrawList, personalScene } from '../../core/adapters';
+import { PERSONAL_DEPTHS, personalDrawList, personalScene, personalStageWords } from '../../core/adapters';
 import type { NasijView } from '../../core/camera';
 import { lightReachOf, rungScale, type AttentionMark, type SceneInput, type Stage } from '../../core/stage';
 import type { ProvisionalAttentionLayer } from '../../../call/provisional-attention';
@@ -239,7 +239,9 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     const inputs = byRung.map((context) => {
       if (context === null) return null;
       // MAP-RECOVERY-01 FIX-2 (0211): the topics' established relations, as the same read knew them at its position.
-      const scene = personalScene(context.scene, inspected, rtl, ORIGIN, threadNames(context), context.disclosure.world.relations, track);
+      // SEMANTIC-ZOOM-RICHNESS-01 CP-1: the words this rung's own disclosure carries, under the present gate (0200).
+      const scene = personalScene(context.scene, inspected, rtl, ORIGIN, threadNames(context), context.disclosure.world.relations, track,
+        personalStageWords(context.disclosure, copy.readingWords, language) ?? undefined);
       return attention === undefined ? scene : { ...scene, attention };
     });
     const here = request === null ? null : byRung[PERSONAL_DEPTHS.indexOf(request.depth)];

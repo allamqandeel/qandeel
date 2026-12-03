@@ -4745,6 +4745,11 @@ unchanged.
 
 The owner and status are unchanged. Whether the Public-side remainder is re-owned to Stage 9 is a BG-08 disposition for
 S8B-07's closing change, not made here.
+- **Progress (`SEMANTIC-ZOOM-RICHNESS-01` CP-1 / CP-2 (2026-12-03), Draft pull request; no field changed).** Path
+  P-3 of the statement boundary: a Replay video's words are gated by H-2 at creation (the reliance AT TC, and no
+  Material the person has since withdrawn). Distribution does not revalidate present-binding state, so a video created
+  before a later withdrawal keeps the words it was made with. Attached here, as the directive orders: no new
+  distribution gate is added ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) §3).
 
 ### `QAN-BL-REPLAY-LIM-01` — Replay Video Distribution Resource Limits for Pre-Production Review: Fingerprint 6 h, Public Upload 4 GiB in One PUT, `moov` 16 MiB
 
@@ -5158,6 +5163,16 @@ request). Documentation only; nothing here authorizes implementation (BG-07).
 - **Exit criterion.** The race is corrected by its owner. On a physical device during a live call, «Go to this place»
   succeeds while knowledge changes, with the motion and no-motion comparison repeated, and the no-change control still
   passes.
+- **Progress (`SEMANTIC-ZOOM-RICHNESS-01` CP-1 / CP-2 (2026-12-03), Draft pull request; no field changed).**
+  - The race is corrected in the map's navigation path (amendment R-8): «Go to this place» stays offered for the same
+    inspected object, and a tap made while the context is not fresh is held and carried out once by the same
+    `directJump` on the first fresh context in which the object still has its one place. Another subject, or an
+    object no longer placed once, drops it.
+  - Proven in Jest (`semantic-zoom-nav-05.test.tsx`, 4 / 4; a negative control fails 3).
+  - The exit criterion's device leg asks for a live call, which needs paid providers that the directive does not
+    authorize. A synthetic HONOR leg (a knowledge change by operator act, no provider) is proposed and run ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md)
+    §6). The disposition of the device leg is the Product Owner's ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) §7.8).
+  - Status unchanged until then.
 
 ### `QAN-BL-VOICE-11` — Live Call Stalls After a Barge-In: the USER Half Is CLAIMED but Never PERMITted, and No Turn Commits Until a Server Restart — Production-Release Blocker
 
@@ -5205,6 +5220,10 @@ request). Documentation only; nothing here authorizes implementation (BG-07).
 
 Admitted by `LIVE-KNOWLEDGE-MOTION-01` (2026-12-03; effective from the merge of its pull request). Nothing here
 authorizes implementation (BG-07).
+- **Progress (`SEMANTIC-ZOOM-RICHNESS-01` CP-1 / CP-2 (2026-12-03), Draft pull request; no field changed).** Not
+  worked (amendment R-12): the live delivery path is Task 6's work package. The re-own to
+  `CROSS-TOPIC-KNOWLEDGE-LINKS-01` is proposed to the Product Owner ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) §9). Owner and status are unchanged until
+  then.
 
 ### `QAN-BL-INTEL-09` — A Reading Changed Outside the Conversation (Session-less: «I see it differently», a Direct Transition, PG-02 Re-evaluation) Is Never Disclosed to the Live Session That Is Open
 
@@ -5271,6 +5290,10 @@ authorizes implementation (BG-07).
   - the Product Owner decides that this is intentional history, and that decision is recorded; or
   - the owner discloses such a change live, at a stated position and with a stated Replay meaning, and proves it on a
     physical device.
+- **Progress (`SEMANTIC-ZOOM-RICHNESS-01` CP-1 / CP-2 (2026-12-03), Draft pull request; no field changed).** The
+  presentation part kept for `SEMANTIC-ZOOM-RICHNESS-01` is in place for whatever the open Session is disclosed: a
+  Reading that no longer stands carries «لم تعد قائمة», and a withheld statement is a mark without words ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) §1.4).
+  The disclosure itself stays with `CROSS-TOPIC-KNOWLEDGE-LINKS-01`.
 
 Admitted by `LIVE-KNOWLEDGE-MOTION-01` (2026-12-03; effective from the merge of its pull request). Nothing here
 authorizes implementation (BG-07).
@@ -8447,6 +8470,17 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
   gaps, directive §4).
 - **F4 (the REVISE onset)** is resolved inside the task ([record](e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §11) and is not admitted.
 - **Index after this change: 133 items; 67 / 7 / 19 / 40 by status, 73 / 55 / 5 by severity.**
+
+### `SEMANTIC-ZOOM-RICHNESS-01` — CP-1 / CP-2 (2026-12-03; one Draft pull request; effective from its merge)
+
+- **Inherited (BG-05):** `QAN-BL-NAV-05` and `QAN-BL-VIS-05` (owned), and `QAN-BL-INTEL-09`'s presentation part.
+- **Progress notes, no field changed:**
+  - `QAN-BL-NAV-05`: corrected; the device leg's disposition is pending with the Product Owner;
+  - `QAN-BL-VIS-05`: not worked; re-own to Task 6 proposed;
+  - `QAN-BL-INTEL-09`: presentation in place;
+  - `QAN-BL-REPLAY-PUB-01`: P-3 attached.
+- **Admitted:** none. **Tombstoned:** none. The task is not closing in this change (BG-08 at its closure).
+- **Index after this change: 133 items (unchanged); 67 / 7 / 19 / 40 by status, 73 / 55 / 5 by severity.**
 
 ## 8. What is deliberately not in this backlog
 
