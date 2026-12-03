@@ -1,7 +1,9 @@
 # QANDEEL LIVE-KNOWLEDGE-MOTION-01 — Living Knowledge Formation & Truthful Visual Motion: Implementation Record v1
 
-**Task (2026-12-03):** `LIVE-KNOWLEDGE-MOTION-01` — **IMPLEMENTED LOCALLY — PROVISIONAL — HONOR PROOF RUN ON THE
-PROVISIONAL CANDIDATE — DEPENDENCY INTEGRATION PENDING.**
+**Task (2026-12-03):** `LIVE-KNOWLEDGE-MOTION-01` — **FINAL COMPLETION — INTEGRATED ON `main` `62cd3c7a` (MAP-RECOVERY-01,
+PR #424, MERGED) — ONE PULL REQUEST FOR REVIEW — NOT MERGED.** §11 is the current account: the Product Owner's Final
+Correction & Completion round and the Bounded Final Completion Directive, the integration, and the evidence. §1 – §10 are
+kept as written for `eb9180bc`; where §11 changes a status or a finding, §11 binds.
 
 - **Backlog:** `QAN-BL-MOT-05` (`HIGH`, production-release blocker, **still open**); `RECOVERY-01` Task 4.
 - **Mode:** isolated local development under the Product Owner's Execution Contract v1.0 and its Focused Completion &
@@ -372,7 +374,7 @@ this device. No tolerance was changed.
 5. Open a separate pull request only when authorized.
 6. **Merge only on the Product Owner's explicit authorization.**
 
-## 10. Verification (local, on `eb9180bc` + this documentation, 2026-12-03)
+## 10. Verification (local, on `eb9180bc` + that documentation, 2026-12-03; superseded by §11.9)
 
 | Check | Command | Result |
 |---|---|---|
@@ -384,3 +386,243 @@ this device. No tolerance was changed.
 | HONOR ALI-NX1 | §6 | **RUN** on the provisional candidate; P1 – P7 and §9 as recorded |
 | iOS simulator (BG-10) | — | **NOT RUN** |
 | GitHub CI | — | **NOT RUN** (no push before #424 merges) |
+
+## 11. Final Correction & Bounded Final Completion (2026-12-03) — the current account
+
+### 11.1 Authority, integration and identity
+
+- **Authority:**
+  - the Product Owner's "FINAL CORRECTION & COMPLETION AUTHORIZATION" (D-MOTION-01 approved, D-MOTION-02 approved
+    LIMITED, D-MOTION-03 disposed, F1 – F3 dispositions);
+  - the "BOUNDED FINAL COMPLETION DIRECTIVE" (A03 bounded, the session-less finding carried, the onset closed by one
+    trace validation, CURRENT and performance closed on existing evidence, integration onto the verified `main`).
+- **Integration:**
+  - MAP-RECOVERY-01 is MERGED (PR #424, as a merge commit, `62cd3c7a9ba13a74a065adee05ef1cf75224af36`, verified with
+    `git fetch`).
+  - The branch's base `f86e6324` is an ancestor of it, so the Motion commits were rebased onto it **without a
+    conflict**.
+  - Between `f86e6324` and `main` only 12 files changed. They are six PostgreSQL verifiers, two database tests, the
+    MAP-RECOVERY-01 record, Current State, Project Map and the backlog: no mobile file and no runtime file.
+- **Evidence equivalence (mechanical):** `git diff <device commit> <rebased commit> -- apps` is **empty** for each
+  pair:
+  | Device commit | Rebased commit | What it is |
+  |---|---|---|
+  | `fa33f6db` | `e8d5f39e` | Final Correction |
+  | `00d4ffea` | `9625b2cd` | F4, first step |
+  | `032538a4` | `daab4af0` | F4, the fix |
+
+  So every device proof below stands for the rebased code without a rebuild, and no HONOR test was repeated for the
+  integration.
+- **APKs of this round** (arm64-v8a release, installed beside the Product app; each from a clean worktree):
+  | APK | Source | sha256 |
+  |---|---|---|
+  | `lkm01-final-fa33f6db` (`com.qandeel.mobile.lkm01final`) | `fa33f6db` | `c6a08d7662f7e1dfa59e069d386c0fdd8e4fbec07b92d20b72feb47696c5f916` |
+  | `lkm01-trace-fa33f6db` (`…lkm01trace`) | `fa33f6db` | `f10dc78cab9d6a6b33476461170bd3b387958dc53c963d96ede377b81a2c63e1` |
+  | `lkm01-final` (`…lkm01final`) | `00d4ffea` | `7dbfd386329659b88a17552c9e84880c3fbce91f35a480de1fdcfc1dcd06a207` |
+  | `lkm01-trace-00d4ffea` (`…lkm01trace`) | `00d4ffea` | `bac6f9834e08196012cf3d4331f96235e6045cd5deae46329e829b66764077ef` |
+  | `lkm01-trace-032538a4` (`…lkm01trace`) | `032538a4` | `b56ee84d639b78085f9c474e1ef6ed4a4fe754671e3c9616d8e64dc79f01b7fb` |
+
+  A trace build is the same source with frame logs added outside the repository (`p` prepare, `j` layout, `u` clock
+  registration, `f` frame, `o` a mark's look evaluated on the UI thread). It is validation only.
+- **The proof world** is unchanged (§6.1): a synthetic Session on the disposable local cluster, with the real `0210`
+  writer as an operator act. No provider was called, the private QRE-01 conversation was not opened and no personal
+  data was touched.
+- **The association path:** for A03 only, the proof server's harness registers a deterministic association provider (a
+  proof stand-in for the provider, §11.4). The production prompt, rules, thresholds and architecture are unchanged.
+
+### 11.2 What changed in code (mobile only; `e8d5f39e`, `9625b2cd`, `daab4af0`)
+
+| Change | Files |
+|---|---|
+| **D-MOTION-01 GROW.** A topic that gained knowledge passes once through a brighter light of its own: its own drawing is laid over itself at `0.5·sin(πp)`, 420 ms, or 280 ms under Reduced Motion. A correction keeps REVISE, and a host with both in one delivery states the correction | `knowledge-motion.ts`, `worklets.ts`, `parts.tsx`, `CosmosCanvas.tsx` |
+| **D-MOTION-02 CURRENT freshness.** While «all my topics now» is shown, it is re-read through the ONE controller only when the knowledge of an open-head disclosure (topics and served names, relations and kinds) differs. A refresh asked during a read is coalesced into ONE further read, and the drawing is kept while a read is pending | `conversation/current-personal-world-freshness.ts` (new), `current-personal-world-controller.ts`, `LivingAnalysisMap.tsx` (the follower's attach and detach only) |
+| **K-1.4 relations at one revision.** A pair or kind first seen at an already-observed revision is learned silently, a missing pair is not a withdrawal, and only a change between different revisions animates | `knowledge-motion.ts` |
+| **F4, the onset.** A delivery's clock is registered from `<MotionStart>`, a passive effect inside the Skia `<Canvas>`'s own React root after the rungs. It is the same registration, moved, not a new timing mechanism | `CosmosCanvas.tsx` |
+
+`LivingAnalysisMap.tsx` changes in two places only: it attaches the freshness follower while CURRENT is shown, and
+detaches it after. The file is pinned by the S7-03 and S7-04 contracts. On the integrated head, those contracts (S7-03 criterion 12, S7-04, and S8B-07 CP1-A) reported the change. They are therefore **re-anchored as a declared re-anchor** (previous pin `6762b3d0`, new pin `eacb31b2`), in the precedent's form, citing the Product Owner's approval of D-MOTION-02. Their planted mutations still fail as before, and no Replay surface mounts or reads this composition.
+
+### 11.3 Synthetic evidence added
+
+- **Freshness** (`conversation/__tests__/current-personal-world-freshness.test.ts`, 5 tests): a re-read only on a
+  change of knowledge; a same-revision relation; formation and naming; detach; a burst during a read coalesced to ONE
+  read, with the latest world shown and the drawing kept.
+- **Observer** (`knowledge-motion.test.ts`, +9):
+  - growth vs correction;
+  - a host with both;
+  - seven K-1.4 relation cases: a delayed read, out-of-order reads, history, genuine formation, a same-revision
+    correction, a same-revision withdrawal, and no strand moved by a semantic revision.
+- **Owner over the production runtime** (`live-knowledge-motion-01.test.ts`, +3): a relation re-read at the same
+  revision; **B12** a refused analysis commits nothing and moves nothing; **B12** an analysis not yet committed is never
+  read and moves once with its commit.
+- **Renderer** (`knowledge-motion-pixels.test.tsx` +1, `knowledge-motion-canvas.test.tsx` +2): GROW is brighter and
+  returns exactly to rest in full and in Reduced Motion; a correcting host does not grow; **F4** the clock of a new item
+  starts only after its marks' looks run (no part of the pass is skipped).
+- **Negative controls** (in-place revert; each file restored byte-identical; no stash):
+  | Control | Reverted guard | Fails |
+  |---|---|---|
+  | NC-12 | the same-revision relation rule (`false && same(…)`) | 3 observer tests and 1 owner test |
+  | NC-13 | coalescing of a refresh asked during a read | the burst test and the controller test |
+  | NC-14 | refresh on any arrival, not on a change of knowledge | "starting adds no read; … the same knowledge read nothing" |
+  | NC-15 | the clock registered from a layout effect (on `00d4ffea`: the host's; on `032538a4`: `MotionStart`'s) | "F4 the onset …" (1 failed / 7) |
+
+### 11.4 HONOR ALI-NX1 recordings of this round
+
+All recordings are in `E:/QANDEEL_REPORTS/LIVE-KNOWLEDGE-MOTION-01/recordings/`, with an events file in host and
+device time.
+
+| Recording | Build | What it shows |
+|---|---|---|
+| r21-a02-growth-final | `fa33f6db` | A02: growth at FAR, the work topic |
+| r22-a02-dim-round1 | `eb9180bc` | the round-1 dim, the same topic, camera (crop YAVG 181.255 at rest in both) and step |
+| r23-trace-onset | trace `fa33f6db` | the onset trace before F4 |
+| r24-current-freshness | `fa33f6db` | D-MOTION-02 on CURRENT |
+| r25-four-cases | `00d4ffea` | formation, growth, a session-less correction, a no-knowledge turn |
+| r26-a03-reading-revision | `00d4ffea` | A03 through the association path |
+| r27-trace-onset-fixed | trace `00d4ffea` | the onset after the first F4 step (not fixed) |
+| r28-trace-onset-final | trace `032538a4` | the onset after the F4 fix, full motion (3 passes) |
+| r29-trace-onset-final-rm | trace `032538a4` | the same, Reduced Motion (system scales 0, restored to 1.0 / 1.0 / 1.0 and verified) |
+| `honor/run/p9/final-00d4` | `00d4ffea` | the §9 sequence (no recording) |
+
+**INVALID runs kept:**
+- `r20-INVALID-harness-dispatch-no-commit`: the proof server's dispatch was quarantined (`MAX_ATTEMPTS`) before
+  a restart, so no turn committed. The cause was not identified, and the run is not evidence.
+- `r26-INVALID-a03-no-fresh-evidence`: the memory-write evaluator skipped the stimulus line, so no evidence was
+  created and nothing could associate.
+
+**Incident (device hygiene):** during the first install of this round, a failed `adb install` (a `/e/…` path)
+left unguarded taps to land on the launcher.
+- **What happened:** they opened the search of the phone's Messages app. Nothing was typed or sent, and it was
+  closed with Back ×2 and Home.
+- **Response:** the incident is logged in `run.log`, and every later tap is preceded by a focus check of the
+  package.
+
+### 11.5 Results
+
+| Item | Evidence | Verdict |
+|---|---|---|
+| **A02 growth (D-MOTION-01)** | Work-topic crop luma, the same camera and step: <ul><li>round-1 (r22): a −6% step held ~250 ms, then a dim to −26.4% (133.7) and back to 181.5;</li><li>`fa33f6db` (r21): 181.77 → **211.7 (+16.5%)** → 181.88;</li><li>`00d4ffea` (r25): 181.76 → **214.1 (+17.8%)** → 181.98, visible about 400 ms.</li></ul>Only the mark brightens; it never dims, moves or scales | **PASS**. It reads as growth and returns to rest |
+| **A03 committed semantic correction** | Path: the stimulus line `قررت أن أطلب المساعدة في ترتيب مهام العمل.` created fresh evidence; the association (`CONTRADICTING`) went through `execute_post_response_hypothesis_update_batch_v1` → `apply_hypothesis_evidence_update_core_v1`.<br><br>Database: Reading `c42c4c11…` `VERSION_ADVANCED v4 → v5`, **in Session**, position 1207, `world_version 43`; its history is kept.<br><br>Phone, 91 s later (§11.7): the app's observer issued `READING c42c4c11 REVISE` with `THREAD:fba86129 REVISE below:1`. **The 90 s recording ended about 1 s before that delivery**, so the pass itself is not on video. The REVISE pass is proven on device for strands (r28, r29) and in pixels for a Reading ("a revision returning exactly to rest") | **PARTIAL**:<ul><li>device event, binding and treatment PASS;</li><li>the frame capture of a Reading's REVISE is NOT TESTED.</li></ul>Bounded disposition: no further attempt in this task (directive §1). The natural-conversation capture belongs to `QANDEEL-REAL-EXPERIENCE-02`, `QAN-BL-MOT-05`'s final acceptance; no new item |
+| **The four cases (r25)** | <ul><li>formation: `THREAD:106ad2c9 RESOLVE`;</li><li>growth: `READING RESOLVE` with `THREAD GROW below:1`;</li><li>a session-less correction (`ACTIVE → WEAK`, `transition_hypothesis_v2`): **no motion**;</li><li>a turn with no knowledge: no motion.</li></ul> | **PASS**. The session-less case is correct under `0072` and becomes `QAN-BL-INTEL-09` (§11.6) |
+| **A07** | the coordinated formation (r1, r25) | **PASS with the limitation preserved** (D-MOTION-03): no independent Meaning Ignition is claimed |
+| **B12** | two tests over the production runtime (§11.3); device: the P6 stall moved nothing | **PASS (synthetic)**; device observation only |
+| **K-1.2 / K-1.4** | synthetic §11.3 and NC-12; device: §11.8, arrival 4 (a relation first seen at an already-observed revision was learned silently, and its later withdrawal was stated) | **PASS**, with the residual limits stated in the amendment K-1.4. The minimum authoritative distinction (a relation commit order; a migration) is not made |
+| **D-MOTION-02 CURRENT** | r24 (`fa33f6db`; F4 does not touch CURRENT), over ~127 s: 4 reads of `GET /conversation/personal-world` (21 / 54 / 88 / 10 ms) against 139 projection reads:<ul><li>a withdrawal: read ~0.4 s after the Session saw it;</li><li>a spoken turn with no knowledge: no read;</li><li>an establishment: read;</li><li>a burst: 2 reads 3.6 s apart (coalesced);</li><li>a Reading-only change: no read, as specified (§4a knowledge = topics, names, relations).</li></ul>Every screenshot shows the latest authorized state, with an identical camera. A relation recorded at the same revision is semantic-only and is covered synthetically, and NC-12 – NC-14 bite | **PASS (limited, as approved)**. No polling, no motion in CURRENT |
+| **F4 onset** | §11.6 | **CLOSED** (resolved inside the task) |
+| **C08 Reduced Motion** | r29 | **PASS** |
+| **Performance** | §11.8 | no measurable regression; **not claimed zero cost** |
+
+### 11.6 F4 — the REVISE onset: root cause, correction and device validation (CLOSED)
+
+- **Root cause (two layers):**
+  1. Reanimated 4.5.1 `useDerivedValue` computes its first value on the JS thread and starts its UI mapper in a
+     passive effect.
+  2. RN Skia 2.7.0 `<Canvas>` renders its children through a **separate React reconciler root**
+     (`root.render(children)` from Canvas's own layout effect). So the movers' passive effects run after the host's.
+
+  A clock registered from the host's effects therefore ran 230 – 395 ms before a mover's look was first evaluated. The
+  pass was seen from p ≈ 0.55 – 0.94 (r23 on `fa33f6db`: 230 / 297 / 360 ms; r27 on `00d4ffea`: 391 / 395 ms).
+- **Correction (`daab4af0`):** the same registration, moved into a passive effect of `<MotionStart>`, inside the
+  Canvas's own root after the rungs. Nothing is drawn, and no timing mechanism is added. NC-15 bites.
+- **Device validation (one trace build, one run each):**
+  | Mode | Registration → first look | Pass | Return |
+  |---|---|---|---|
+  | r28, full motion | **2 / 20 / 2 ms** (was 230 – 395). The clock advanced by exactly one frame first, the frame that commits the new disclosure itself (66.6 / 83.2 / 49.9 ms). So the first visible look is at p = 0.16 / 0.20 / 0.12 | Then 16.6 ms frames to the specified minimum (0.451; spec 0.45) | Back to **exactly 1.000** at 420 ms. 4 of 68 frames > 17.5 ms: the three commit frames and one 33 ms drop |
+  | r29, Reduced Motion | 6 ms (pass 1 starts at clk 0, opacity 1.000) and 2 ms (after one 50 ms commit frame) | 280 ms, opacity only | Back to exactly 1.000 |
+
+  **Video:** a crop on the revised strand (20×140 at 820,1080) shows rest 150.0, the first changed frame right after the
+  commit frame, a smooth descent to 148.1 – 148.3 and a smooth return to 149.9 / 150.0. That is one pass each, with no
+  overshoot, no second dip and no hand-over flicker. Reduced Motion is the same in about 0.25 s.
+- **Verdict:** correct beginning, smooth progression, return to rest, no hand-over flicker, and Reduced Motion
+  confirmed. **F4 is closed.** The single frame before the first look belongs to the new knowledge's own commit; it is
+  not a lag of the motion clock. Per the directive, it is not optimized further.
+
+### 11.7 The session-less finding (carried, not redesigned) and delivery
+
+- **Session-less Reading changes:** admitted as **`QAN-BL-INTEL-09`**, owned by `CROSS-TOPIC-KNOWLEDGE-LINKS-01`, with
+  the presentation kept for `SEMANTIC-ZOOM-RICHNESS-01`.
+  - **Affected:** `transition_hypothesis_v2`; «I see it differently» → `record_understanding_disagreement_v1` (`0134`)
+    → `transition_hypothesis_core_v1(…, 'MIXED', …)`; and the PG-02 re-evaluation (`0151`).
+  - **Effect:** none of them is ever disclosed to the open Session (the `0072` law). CURRENT and Replay are as the item
+    states (derived, not verified on device).
+  - **Open:** whether this is intentional history or a missing live-disclosure capability is a Product question, left
+    there.
+  - **Motion:** correctly shows nothing.
+- **Delivery delays:** attached to `QAN-BL-VIS-05`, not to Motion.
+  - **A03's 91 s:** the server's establishment backlog held the Live Head at 1207 until call turn 56 was established.
+    The same-LH revision then reached the phone only at the next Live Head advance (`/temporal` answers `304` while
+    it is unchanged).
+  - **~20 s gaps:** recur.
+  - **Cause:** Motion acts only on what a read delivered, and is not shown to cause either.
+
+### 11.8 Performance (existing measurements; no new campaign)
+
+**The 7 observer lines for 8 arrivals** (`final-00d4`, `00d4ffea`): each arrival is a relation write followed by a
+spoken turn. The server's own log was matched to the probe.
+- **Arrivals 0 – 3 and 5 – 7: delivered and moved** — 7 lines. Write → observer took 7.4 – 8.3 s, and 14.5 s for
+  arrival 3. The time is the turn's establishment and read, which is **delivery cost**, not rendering.
+- **Arrival 4 (`RELATED W–T`, re-forming the tie withdrawn at arrival 2): legitimately silent under K-1.4.**
+  - The phone's reads of Live Head 1169 returned 2 relations at 395.02 – 395.08 s.
+  - A further read of the **same** Live Head 1169 at 395.16 – 395.19 s returned 3: the write landed between them.
+  - The pair was therefore first seen at an already-observed revision and learned silently.
+  - Live Head 1170 carried no relation change. Arrival 6's withdrawal of that tie then moved (both topics REVISE),
+    which proves the tie was in the phone's knowledge.
+  - **Not a lost eligible event, not a Motion defect.** It is a K-1.4 consequence, now stated in the amendment: such a
+    relation does not animate at all.
+- **Final knowledge complete:** arrival 7's state (T–F `RELATED`, W–T withdrawn) is what the phone holds.
+
+**Rendering:**
+| Measure | Round 1, motion | Round 1, no motion | `final-00d4` |
+|---|---|---|---|
+| Idle frames per 10 s during a call | 74 / 61 / 56 | 52 / 76 / 58 | 69 / 84 / 87 |
+| Idle CPU, all threads, per 10 s | 8.6 s | 7.6 s | 10.4 / 9.6 / 10.5 s — **higher; see below** |
+| Arrivals: janky / p90 / p99 | 6.5 – 14.1% / 16 – 19 / 32 – 48 ms | 11.9 – 12.3% / 18 – 20 / 42 ms | 13.6% / 20 / 36 ms (1 059 frames) |
+| Arrivals: CPU | 0.99 cores | 0.89 cores | ~0.79 cores (107 s over ~135 s) |
+| PSS, start → end | — | +80 MB | 296 → 357 MB (graphics 88 → 130 MB); both builds grow over a run |
+
+During arrivals, frames and CPU are within round 1's motion / no-motion range.
+
+**Idle CPU is higher in `final-00d4`, and it is not attributed:**
+- the run is unpaired: a freshly installed process, a different Session state, and no no-motion run beside it;
+- no code path of this round runs while idle, since GROW draws only during a pass and F4 only moves a registration;
+- the idle frame counts are within round 1's range.
+
+Per the directive this is not investigated further; it is reported.
+**Zero cost is not claimed:**
+- a pass draws its marks a second time for ≤ 420 ms;
+- each delivery prepares the playing marks once;
+- the observation cost (projection reads) belongs to the map and is unchanged by Motion;
+- CURRENT freshness adds reads only on a change of knowledge (4 in ~127 s, r24).
+
+**No Motion defect was found.**
+
+### 11.9 Verification on the integrated head
+
+Local checks, run on the rebased head `8b6ebfc7` and on this documentation, 2026-12-03:
+
+| Check | Command | Result |
+|---|---|---|
+| Mobile Jest (full) | `jest --ci` in `apps/mobile` | **349 / 349 suites; 4344 passed, 3 skipped** (the 3 skips pre-exist), rc 0 |
+| Task suites | the five files of §4 and §11.3 | 41 + 17 + 8 + 7 + 5 = **78**, all passing within the full run |
+| Negative controls | §4.4, §11.3 | NC-12 – NC-14 on `fa33f6db`; NC-15 on `00d4ffea` and `032538a4`. The `apps/` trees are identical after the rebase (§11.1) |
+| Lint | `expo lint` | **0 errors**. The 121 warnings, including 5 in files this task touches, all come from earlier commits (`git blame`) |
+| Typecheck | `tsc --noEmit` | **0 errors**, with a temporary `paths` mapping of `@qandeel/runtime` to this worktree's `packages/runtime`. This worktree's `node_modules` are junctions to an older worktree, so without the mapping the stale types report errors in files this task does not touch. The mapping is removed, and CI installs cleanly |
+| Governance and guard contracts | task-closure governance, t10 motion, t12 integration, t12 product activation, t12p | **117 / 117 PASS** |
+| Repository contract tests | `node --test tests/*.test.mjs` | **1933 / 1933 PASS** on the committed tree. A first run showed 16 failures:<ul><li>3 came from the proof harness copies (`apps/api/scripts/mr01-*.ts`), which were present during that run and are now removed;</li><li>3 came from the `LivingAnalysisMap.tsx` pin, which is now re-anchored (§11.2);</li><li>10 were the mirror re-runs of those.</li></ul>Each was re-run, and then the whole suite |
+| HONOR ALI-NX1 | §11.4 – §11.6 | **RUN**. Only the onset was repeated after the correction (r28, r29); nothing was repeated for the integration |
+| iOS simulator (BG-10) and GitHub CI | the pull request | run on the pull request; not claimed here |
+
+### 11.10 What stays open (not this task's work)
+
+| Item | Owner | Note |
+|---|---|---|
+| `QAN-BL-MOT-05` | this task → `QANDEEL-REAL-EXPERIENCE-02` (final acceptance) | stays open until merged and accepted |
+| `QAN-BL-INTEL-09` | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | admitted here |
+| `QAN-BL-VIS-05` | `SEMANTIC-ZOOM-RICHNESS-01` | evidence appended |
+| `QAN-BL-NAV-05` | `SEMANTIC-ZOOM-RICHNESS-01` | — |
+| `QAN-BL-VOICE-11` | `VOICE-RECOVERY` | production-release blocker |
+| K-1.4, the relation commit order | Product Owner | a migration; not made |
+| A03, the frame capture of a Reading's REVISE | `QANDEEL-REAL-EXPERIENCE-02` | — |
+| C10 small screen, iOS (BG-10) | this pull request's iOS gate | — |
+
+The release blockers and the Stage 8 / Stage 9 obligations are unchanged. Tasks 5 – 10 of the sequence are not started.

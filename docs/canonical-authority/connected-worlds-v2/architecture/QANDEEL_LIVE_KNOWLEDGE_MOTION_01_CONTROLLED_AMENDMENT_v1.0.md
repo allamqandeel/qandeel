@@ -1,13 +1,12 @@
 # QANDEEL LIVE-KNOWLEDGE-MOTION-01 — Living Knowledge Formation & Truthful Visual Motion: Controlled Amendment v1.0
 
 **Status:** `CANDIDATE CONTROLLED AMENDMENT — PROVISIONAL — PRODUCT OWNER AUTHORIZED FOR ISOLATED LOCAL IMPLEMENTATION
-(Execution Contract v1.0, 2026-12-02) — IMPLEMENTED LOCALLY (mobile only) — DEPENDENCY INTEGRATION PENDING
-(MAP-RECOVERY-01, PR #424, NOT MERGED) — HONOR ALI-NX1 PROOF RUN ON THE PROVISIONAL CANDIDATE `eb9180bc` (2026-12-03) —
+(Execution Contract v1.0, 2026-12-02) — IMPLEMENTED LOCALLY (mobile only) — INTEGRATED ON `main` `62cd3c7a`
+(MAP-RECOVERY-01, PR #424, MERGED) — HONOR ALI-NX1 PROOF RUN ON THE PROVISIONAL CANDIDATE `eb9180bc` (2026-12-03) —
 FINAL CORRECTION & COMPLETION AUTHORIZATION (Product Owner, 2026-12-03): D-MOTION-01 APPROVED, D-MOTION-02 APPROVED
-(LIMITED), D-MOTION-03 DISPOSED — CORRECTED CANDIDATE `fa33f6db` — NOT PUSHED — NOT MERGED — NOT EFFECTIVE`. It binds
-only when the
-LIVE-KNOWLEDGE-MOTION-01 pull request merges on the Product Owner's explicit authorization, which itself follows the
-merge of MAP-RECOVERY-01. Until then every provision it names stays in force as written, and no tombstone is altered.
+(LIMITED), D-MOTION-03 DISPOSED — BOUNDED FINAL COMPLETION (Product Owner, 2026-12-03): FINAL CANDIDATE, the head of its pull
+request — NOT MERGED — NOT EFFECTIVE`. It binds only when the LIVE-KNOWLEDGE-MOTION-01 pull request merges on the
+Product Owner's explicit authorization (MAP-RECOVERY-01, on which it depends, merged as `62cd3c7a`). Until then every provision it names stays in force as written, and no tombstone is altered.
 
 **Final Correction (2026-12-03).** The Product Owner's decisions are written into the clauses they change:
 - **D-MOTION-01 (approved):** knowledge added to an existing topic is shown at the WORLD rung as positive growth, not as
@@ -66,7 +65,11 @@ Replay and the «all my topics» (CURRENT) mode are given no motion; CURRENT is 
    - a relation understood in ANOTHER Session becomes visible at the next position (`0211`'s position law), and if both
      of its topics are already shown it is drawn as a new relationship there. That is truthful to the position law, but
      not to the order of its own record;
-   - a withdrawal written at an already observed revision is stated at the next revision.
+   - a withdrawal written at an already observed revision is stated at the next revision;
+   - a relation whose write lands between two reads of one revision is first seen at that already observed revision, so
+     it is learned silently and **does not animate at all** (HONOR: the §9 performance run, arrival 4; the
+     [record](../../../e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §11.8). Its later correction or withdrawal is
+     still stated.
 
    **The minimum authoritative distinction** that would remove these limits is a commit order for relation changes:
    either the `0211` read returns each pair's latest record order, or the `0210` writer advances the World Semantic
