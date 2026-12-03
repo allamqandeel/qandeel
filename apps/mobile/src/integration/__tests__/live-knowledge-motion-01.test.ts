@@ -306,3 +306,56 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — K-1.2 and the owner lifecycle (§7.2)', (
     expect(next[0].seq).toBeGreaterThan(before);
   });
 });
+
+/**
+ * K-1.2 relations over the production runtime, with the PRODUCTION revision semantics: the 0210 writer records a relation
+ * after the canonical commit and advances neither the Live Head nor the World Semantic Clock, so the fixture serves it at
+ * the SAME revision (unlike O-03, whose relation lands together with a World Semantic Clock event). B12: an analysis that
+ * was refused, or is not yet committed, is never read as knowledge (the read discloses only what is committed at or
+ * before its position); nothing is guarded for it.
+ */
+describe('LIVE-KNOWLEDGE-MOTION-01 — K-1.2 relations at the same revision, and B12 (uncommitted or refused analysis)', () => {
+  const reread = async (h: IntegrationHarness, read: () => Promise<void>) => {
+    await h.ready().projection.refresh(mapProjectionRequest(h.ready().store.getState())!);
+    await read();
+  };
+
+  it('a relation recorded after the commit (no new revision) reaches a re-read of the same revision: nothing moves then, and it is not formed at the next commit', async () => {
+    const { h, owner, read } = await live();
+    server.relations = [{ a: 'thread-a', b: 'thread-b', kind: 'RELATED' }];
+    await reread(h, read);
+    expect(motionOf(owner)).toEqual([]);
+    advance(h, 7);
+    await read();
+    expect(motionOf(owner)).toEqual([]);
+  });
+
+  it('B12 a refused analysis commits nothing: the Live Head advances with no knowledge and nothing moves; the next genuine commit moves normally', async () => {
+    const { h, owner, read } = await live();
+    // The turn is committed; its analysis was refused, so nothing was written: the read at the new position is unchanged.
+    advance(h, 7);
+    await read();
+    await reread(h, read);
+    expect(motionOf(owner)).toEqual([]);
+    server.topics.push({ id: 'thread-c', x: String(2 * STEP), establishedSp: 8, name: 'Travel' });
+    advance(h, 8);
+    await read();
+    expect(newSince(owner, 0)).toEqual([{ id: 'THREAD:thread-c', treatment: 'RESOLVE' }]);
+  });
+
+  it('B12 an analysis not yet committed is never read: what lies beyond the committed position appears only with its commit, and moves once then', async () => {
+    const { h, owner, read } = await live();
+    // The analysis has produced a topic for a position not committed yet (8, while the Live Head is 6).
+    server.topics.push({ id: 'thread-c', x: String(2 * STEP), establishedSp: 8, name: 'Travel' });
+    await reread(h, read);
+    advance(h, 7);
+    await read();
+    expect(motionOf(owner)).toEqual([]);
+    advance(h, 8);
+    await read();
+    expect(newSince(owner, 0)).toEqual([{ id: 'THREAD:thread-c', treatment: 'RESOLVE' }]);
+    const seen = lastSeq(owner);
+    await reread(h, read);
+    expect(newSince(owner, seen)).toEqual([]);
+  });
+});

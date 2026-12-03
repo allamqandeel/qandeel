@@ -92,7 +92,7 @@ import { understandingCopy } from '../../understanding';
 import { returnMapContext, returnWorld } from '../../return-navigation';
 import type { ResponsiveInsets } from '../../responsive';
 import { sessionPosition, type CanonicalStore } from '../../state';
-import type { ConversationSwitchOutcome, CurrentPersonalWorldController } from '../../conversation';
+import { followCurrentWorldFreshness, type ConversationSwitchOutcome, type CurrentPersonalWorldController } from '../../conversation';
 import { heldContextEntry, inspectionRequestOf } from '../projection/projection-coordinator';
 import type { IntegrationSessionRuntime } from '../runtime/integration-runtime';
 import type { ProductLocale } from '../locale/product-locale';
@@ -378,6 +378,22 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
   useEffect(() => () => currentOwner.it.dispose(), [currentOwner]);
   // The current world is read when the person asks for it (and again each time they come back to it), never at launch.
   useEffect(() => { if (mode === 'CURRENT') currentWorld.refresh(); }, [currentWorld, mode]);
+  // LIVE-KNOWLEDGE-MOTION-01, D-MOTION-02: while it is shown it follows the knowledge this conversation commits (the
+  // open-head reads the ONE cache already holds), and is read again only when that knowledge changed. No polling.
+  useEffect(() => (mode !== 'CURRENT' ? undefined : followCurrentWorldFreshness({
+    held: () => {
+      const state = store.getState();
+      const head = state.live.LH;
+      if (head === null) return [];
+      return (['WORLD', 'THREAD', 'SESSION', 'ANALYTICAL_OBJECT', 'SOURCE_PROVENANCE'] as const)
+        .map((depth) => bundle.projection.lookup(state.session.id, head, depth))
+        .flatMap((entry) => (entry.status === 'FETCHED' ? [entry.value] : []));
+    },
+    subscribe: (listener) => {
+      const detach = [store.subscribe(listener), projection.subscribe(listener)];
+      return () => { for (const off of detach) off(); };
+    },
+  }, currentWorld)), [bundle, currentWorld, mode, projection, store]);
   const modeChips = <WorldModeChips mode={mode} language={locale.language} onMode={setMode} />;
   const toSession = useCallback(() => setMode('SESSION'), []);
   /**

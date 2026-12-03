@@ -42,12 +42,15 @@ export type KnowledgeChange =
   | { readonly kind: 'RELATION_REVISED'; readonly a: string; readonly b: string; readonly from: ThreadRelationKind; readonly to: ThreadRelationKind }
   | { readonly kind: 'RELATION_WITHDRAWN'; readonly a: string; readonly b: string };
 
-/** The two local treatments a changed mark may receive. RESOLVE: it forms; REVISE: what it states changed. */
-export type KnowledgeTreatment = 'RESOLVE' | 'REVISE';
+/**
+ * The local treatments a changed mark may receive. RESOLVE: it forms; REVISE: what it states changed (a correction);
+ * GROW (D-MOTION-01): a topic gained knowledge it holds deeper, shown only as its host indication.
+ */
+export type KnowledgeTreatment = 'RESOLVE' | 'REVISE' | 'GROW';
 
 /**
  * One mark the stage resolves, by its stage id (`THREAD:<id>`, `READING:<id>@<binding>`, `TIE:THREAD:<a>|THREAD:<b>`).
- * `seq` orders items and is unique per owner; `below`, when set, limits the item to rungs shallower than it (a host's
+ * `seq` orders items and is unique in the process (§7.2: ONE sequence for every owner); `below`, when set, limits the item to rungs shallower than it (a host's
  * indication where the changed detail itself is not drawn).
  */
 export interface KnowledgeMotionItem {
@@ -62,6 +65,7 @@ export const KNOWLEDGE_MOTION_RETAINED = 24;
 
 type Revision = Pick<HistoricalRevision, 'liveHead' | 'worldVersion'>;
 const later = (a: Revision, b: Revision): boolean => a.liveHead > b.liveHead || (a.liveHead === b.liveHead && a.worldVersion > b.worldVersion);
+const same = (a: Revision, b: Revision): boolean => a.liveHead === b.liveHead && a.worldVersion === b.worldVersion;
 const revisionOf = (d: HistoricalDisclosure): Revision => ({ liveHead: d.revision.liveHead, worldVersion: d.revision.worldVersion });
 
 interface WorldFacts {
@@ -152,6 +156,15 @@ export function createKnowledgeObserver(): KnowledgeObserver {
             if (!nextWorld.relations.has(key) && nextWorld.threads.has(a) && nextWorld.threads.has(b)) changes.push({ kind: 'RELATION_WITHDRAWN', a, b });
           }
           world = nextWorld;
+        } else if (same(at, world.at)) {
+          // K-1.2 (relations): the 0210 writer records a relation AFTER the canonical commit and advances neither the Live
+          // Head nor the World Semantic Clock, and the 0211 read is its own read beside the projection's. So a relation can
+          // reach a later read of the SAME revision (another depth, a re-read), which draws it. It is learned there, never
+          // announced: two reads of one revision cannot be ordered, and a strand already drawn must never form again at the
+          // next revision. Only what a read adds is learned; a pair missing from one of them is not taken as a withdrawal.
+          const relations = new Map(world.relations);
+          for (const [key, kind] of nextWorld.relations) relations.set(key, kind);
+          world = { ...world, relations };
         }
 
         const nextAppearances = appearancesOf(d);
@@ -207,27 +220,33 @@ const threadMark = (id: string): string => `THREAD:${id}`;
 const readingMark = (readingId: string, bindingId: string): string => `READING:${readingId}@${bindingId}`;
 const tieMark = (a: string, b: string): string => `TIE:${threadMark(a)}|${threadMark(b)}`;
 
+/** One treatment per mark, the strongest: a forming mark; a mark revised everywhere; a host's correction; a host's growth. */
+const strength = (item: Omit<KnowledgeMotionItem, 'seq'>): number =>
+  item.treatment === 'RESOLVE' ? 3 : item.below === undefined ? 2 : item.treatment === 'REVISE' ? 1 : 0;
+
 /**
  * The marks a set of changes resolves, without seq (the owner numbers them). One treatment per mark: a forming mark is
- * not also revised; a mark revised everywhere is not also given its host-only indication. A change that is not
- * knowledge formation (case 7) names no mark. Nothing is ordered: every item of one set begins together.
+ * not also revised; a mark revised everywhere is not also given its host-only indication; a host that both gained and
+ * had corrected knowledge in one delivery states the correction (a correction is never shown as growth). A change that
+ * is not knowledge formation (case 7) names no mark. Nothing is ordered: every item of one set begins together.
  */
 export function knowledgeMotionOf(changes: readonly KnowledgeChange[]): Omit<KnowledgeMotionItem, 'seq'>[] {
   const items = new Map<string, Omit<KnowledgeMotionItem, 'seq'>>();
-  const resolve = (id: string) => items.set(id, { id, treatment: 'RESOLVE' });
-  const revise = (id: string, below?: number) => {
-    const known = items.get(id);
-    if (known?.treatment === 'RESOLVE') return;
-    if (known !== undefined && known.below === undefined) return;
-    items.set(id, below === undefined ? { id, treatment: 'REVISE' } : { id, treatment: 'REVISE', below });
+  const put = (item: Omit<KnowledgeMotionItem, 'seq'>) => {
+    const known = items.get(item.id);
+    if (known === undefined || strength(item) > strength(known)) items.set(item.id, item);
   };
+  const resolve = (id: string) => put({ id, treatment: 'RESOLVE' });
+  const revise = (id: string, below?: number) => put(below === undefined ? { id, treatment: 'REVISE' } : { id, treatment: 'REVISE', below });
+  const grow = (id: string, below: number) => put({ id, treatment: 'GROW', below });
   for (const change of changes) if (change.kind === 'TOPIC_ESTABLISHED') resolve(threadMark(change.threadId));
   for (const change of changes) {
     switch (change.kind) {
       case 'KNOWLEDGE_ADDED':
         resolve(readingMark(change.readingId, change.bindingId));
-        // The Reading is drawn from the THREAD rung on; above it, its host topic indicates that it grew.
-        revise(threadMark(change.threadId), 1);
+        // The Reading is drawn from the THREAD rung on; above it, its host topic indicates that it grew (D-MOTION-01:
+        // a brief brightening, never a dimming).
+        grow(threadMark(change.threadId), 1);
         break;
       case 'KNOWLEDGE_REVISED':
         revise(readingMark(change.readingId, change.bindingId));

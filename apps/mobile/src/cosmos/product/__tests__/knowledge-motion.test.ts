@@ -57,7 +57,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the eight K-2 cases', () => {
     expect(next).toEqual([{ kind: 'KNOWLEDGE_ADDED', threadId: 't1', readingId: 'r2', bindingId: 'b2' }]);
     expect(knowledgeMotionOf(next)).toEqual([
       { id: 'READING:r2@b2', treatment: 'RESOLVE' },
-      { id: 'THREAD:t1', treatment: 'REVISE', below: 1 },
+      { id: 'THREAD:t1', treatment: 'GROW', below: 1 },
     ]);
   });
 
@@ -355,7 +355,7 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — K-1.2: no false formation, nothing undisc
     const items = knowledgeMotionOf(next);
     expect(kinds(items)).toEqual(kinds([
       { id: 'THREAD:t3', treatment: 'RESOLVE' }, { id: 'TIE:THREAD:t2|THREAD:t3', treatment: 'RESOLVE' },
-      { id: 'READING:r2@b2', treatment: 'RESOLVE' }, { id: 'THREAD:t1', treatment: 'REVISE', below: 1 }, { id: 'READING:r3@b3', treatment: 'RESOLVE' },
+      { id: 'READING:r2@b2', treatment: 'RESOLVE' }, { id: 'THREAD:t1', treatment: 'GROW', below: 1 }, { id: 'READING:r3@b3', treatment: 'RESOLVE' },
     ]));
   });
 
@@ -378,5 +378,113 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — K-1.2: no false formation, nothing undisc
       .toEqual([{ kind: 'TOPIC_ESTABLISHED', threadId: 't2' }, { kind: 'RELATION_ESTABLISHED', a: 't1', b: 't2', relation: 'RELATED' }]);
     // …and the next revision no longer discloses it, its relation or the appearance: nothing is announced for any.
     expect(observer.observe('session-1', [at({ lh: 6, threads: [T1] }), at({ lh: 6, depth: 'THREAD', appearances: [] })])).toEqual([]);
+  });
+});
+
+/**
+ * D-MOTION-01 (the Product Owner, 2026-12-03): growth and correction are distinct treatments. A topic that gained
+ * knowledge it holds deeper GROWS (a brief brightening of its own light); a topic whose knowledge was corrected keeps
+ * the REVISE pass. Nothing here counts or weighs what was added.
+ */
+describe('LIVE-KNOWLEDGE-MOTION-01 — D-MOTION-01: growth is not correction', () => {
+  it('knowledge added grows its host; knowledge corrected revises it; neither carries how much changed', () => {
+    expect(knowledgeMotionOf([{ kind: 'KNOWLEDGE_ADDED', threadId: 't1', readingId: 'r2', bindingId: 'b2' }]))
+      .toEqual([{ id: 'READING:r2@b2', treatment: 'RESOLVE' }, { id: 'THREAD:t1', treatment: 'GROW', below: 1 }]);
+    expect(knowledgeMotionOf([{ kind: 'KNOWLEDGE_REVISED', threadId: 't1', readingId: 'r1', bindingId: 'b1' }]))
+      .toEqual([{ id: 'READING:r1@b1', treatment: 'REVISE' }, { id: 'THREAD:t1', treatment: 'REVISE', below: 1 }]);
+    // Three Readings added to one topic: still ONE growth of the same kind as for one.
+    expect(knowledgeMotionOf([
+      { kind: 'KNOWLEDGE_ADDED', threadId: 't1', readingId: 'r2', bindingId: 'b2' },
+      { kind: 'KNOWLEDGE_ADDED', threadId: 't1', readingId: 'r3', bindingId: 'b3' },
+      { kind: 'KNOWLEDGE_ADDED', threadId: 't1', readingId: 'r4', bindingId: 'b4' },
+    ]).filter((item) => item.id === 'THREAD:t1')).toEqual([{ id: 'THREAD:t1', treatment: 'GROW', below: 1 }]);
+  });
+
+  it('a host that both gained and had corrected knowledge in one delivery states the correction, in either order', () => {
+    const added = { kind: 'KNOWLEDGE_ADDED', threadId: 't1', readingId: 'r2', bindingId: 'b2' } as const;
+    const revised = { kind: 'KNOWLEDGE_REVISED', threadId: 't1', readingId: 'r1', bindingId: 'b1' } as const;
+    for (const changes of [[added, revised], [revised, added]]) {
+      expect(knowledgeMotionOf(changes).find((item) => item.id === 'THREAD:t1')).toEqual({ id: 'THREAD:t1', treatment: 'REVISE', below: 1 });
+    }
+  });
+});
+
+/**
+ * K-1.2 relations — the PRODUCTION read and revision semantics (inspected 2026-12-03, not assumed). The 0210 writer
+ * (`server_record_thread_semantic_knowledge_v1`) records a relation AFTER the canonical commit, at the committed position
+ * of its unit, and advances neither the Live Head nor the World Semantic Clock; the 0211 read
+ * (`get_my_thread_relations_v1`) is a second read beside the projection's, at the same position. So the SAME revision
+ * can be read with and without a relation. The fixtures below keep `lh` / `wv` unchanged for such a write, exactly as the
+ * database does; a genuine relation at a LATER revision is the relation the next commit's read carries first.
+ */
+describe('LIVE-KNOWLEDGE-MOTION-01 — K-1.2 relations: the 0211 read carries no revision of its own', () => {
+  const T2_HERE: ThreadFixture = { ...T2, establishedSp: 2 };
+  const both = [T1, T2_HERE];
+  const RELATED: DisclosedThreadRelation = { a: 't1', b: 't2', kind: 'RELATED' };
+  const PART_OF: DisclosedThreadRelation = { a: 't1', b: 't2', kind: 'PART_OF' };
+
+  it('a delayed relation read: recorded after a read of revision R, it reaches a later read of R (another depth) and is learned there, never formed at the next revision', () => {
+    const observer = createKnowledgeObserver();
+    expect(observer.observe('session-1', [at({ lh: 4, wv: 2, threads: both })])).toEqual([]);
+    // The THREAD rung's read of the same revision lands after the writer recorded the relation: the stage draws it.
+    expect(observer.observe('session-1', [at({ lh: 4, wv: 2, threads: both }), at({ lh: 4, wv: 2, depth: 'THREAD', threads: both, relations: [RELATED] })])).toEqual([]);
+    // The next commit's read still carries it: it was not established at that revision, and nothing forms.
+    expect(observer.observe('session-1', [at({ lh: 5, wv: 2, threads: both, relations: [RELATED] })])).toEqual([]);
+  });
+
+  it('out-of-order relation reads of one revision, in either order: no formation and no withdrawal, then or at the next revision', () => {
+    const orders: readonly (readonly DisclosedThreadRelation[])[][] = [[[RELATED], []], [[], [RELATED]]];
+    for (const [first, second] of orders) {
+      const observer = createKnowledgeObserver();
+      expect(observer.observe('session-1', [at({ lh: 4, wv: 2, threads: both, relations: first })])).toEqual([]);
+      expect(observer.observe('session-1', [at({ lh: 4, wv: 2, depth: 'THREAD', threads: both, relations: second })])).toEqual([]);
+      expect(observer.observe('session-1', [at({ lh: 5, wv: 2, threads: both, relations: [RELATED] })])).toEqual([]);
+    }
+  });
+
+  it('existing endpoints with a relation the read returns from history (known when observation began): it never forms, at any later revision', () => {
+    const observer = createKnowledgeObserver();
+    expect(observer.observe('session-1', [at({ lh: 4, wv: 2, threads: both, relations: [RELATED] })])).toEqual([]);
+    expect(observer.observe('session-1', [at({ lh: 5, wv: 3, threads: both, relations: [RELATED] })])).toEqual([]);
+    expect(observer.observe('session-1', [at({ lh: 9, wv: 7, threads: both, relations: [RELATED] })])).toEqual([]);
+  });
+
+  it('a genuine new relationship first carried by a later revision forms once; its correction and its withdrawal at later revisions are each announced once', () => {
+    const observer = createKnowledgeObserver();
+    observer.observe('session-1', [at({ lh: 4, wv: 2, threads: both })]);
+    expect(observer.observe('session-1', [at({ lh: 5, wv: 2, threads: both, relations: [RELATED] })]))
+      .toEqual([{ kind: 'RELATION_ESTABLISHED', a: 't1', b: 't2', relation: 'RELATED' }]);
+    expect(observer.observe('session-1', [at({ lh: 5, wv: 2, threads: both, relations: [RELATED] })])).toEqual([]);
+    expect(observer.observe('session-1', [at({ lh: 6, wv: 2, threads: both, relations: [PART_OF] })]))
+      .toEqual([{ kind: 'RELATION_REVISED', a: 't1', b: 't2', from: 'RELATED', to: 'PART_OF' }]);
+    expect(observer.observe('session-1', [at({ lh: 7, wv: 2, threads: both, relations: [] })])).toEqual([{ kind: 'RELATION_WITHDRAWN', a: 't1', b: 't2' }]);
+  });
+
+  it('a correction carried only by a later read of the same revision is learned there: the strand is not revised again at the next revision', () => {
+    const observer = createKnowledgeObserver();
+    observer.observe('session-1', [at({ lh: 4, wv: 2, threads: both, relations: [RELATED] })]);
+    expect(observer.observe('session-1', [at({ lh: 4, wv: 2, depth: 'THREAD', threads: both, relations: [PART_OF] })])).toEqual([]);
+    expect(observer.observe('session-1', [at({ lh: 5, wv: 2, threads: both, relations: [PART_OF] })])).toEqual([]);
+  });
+
+  it('a withdrawal carried only by a later read of the same revision is stated by the next revision that still lacks it: both topics revise, no strand forms or is revised', () => {
+    const observer = createKnowledgeObserver();
+    observer.observe('session-1', [at({ lh: 4, wv: 2, threads: both, relations: [RELATED] })]);
+    // Two reads of one revision cannot be ordered: a pair missing from one of them is not taken as a withdrawal…
+    expect(observer.observe('session-1', [at({ lh: 4, wv: 2, depth: 'THREAD', threads: both, relations: [] })])).toEqual([]);
+    // …the next revision that still lacks it states it (the strand is already gone from the drawing).
+    const next = observer.observe('session-1', [at({ lh: 5, wv: 2, threads: both, relations: [] })]);
+    expect(next).toEqual([{ kind: 'RELATION_WITHDRAWN', a: 't1', b: 't2' }]);
+    expect(knowledgeMotionOf(next)).toEqual([{ id: 'THREAD:t1', treatment: 'REVISE' }, { id: 'THREAD:t2', treatment: 'REVISE' }]);
+  });
+
+  it('a semantic revision that advances without any relationship change moves no strand', () => {
+    const one: AppearanceFixture = { bindingId: 'b1', threadId: 't1', readingId: 'r1', boundSp: 2 };
+    const two: AppearanceFixture = { bindingId: 'b2', threadId: 't1', readingId: 'r2', boundSp: 4 };
+    const observer = createKnowledgeObserver();
+    observer.observe('session-1', [at({ lh: 4, wv: 2, threads: both, relations: [RELATED] }), at({ lh: 4, wv: 2, depth: 'THREAD', threads: both, relations: [RELATED], appearances: [one] })]);
+    const next = observer.observe('session-1', [at({ lh: 4, wv: 3, threads: both, relations: [RELATED] }), at({ lh: 4, wv: 3, depth: 'THREAD', threads: both, relations: [RELATED], appearances: [one, two] })]);
+    expect(next).toEqual([{ kind: 'KNOWLEDGE_ADDED', threadId: 't1', readingId: 'r2', bindingId: 'b2' }]);
+    expect(knowledgeMotionOf(next).some((item) => item.id.startsWith('TIE:'))).toBe(false);
   });
 });

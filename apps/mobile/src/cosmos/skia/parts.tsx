@@ -71,14 +71,18 @@ export function RungDraws({ layer, atlas, mode, opacity, hair, children }: {
  * LIVE-KNOWLEDGE-MOTION-01: one mark prepared on its own. Its lights are drawn under `matrix` (its resolve's scale about
  * its centre and, for a Reading, its place along its tether) at `opacity`; its hairlines never move, they only take the
  * same opacity. At opacity 1 under the identity matrix it draws exactly what the rung drew before the split.
+ *
+ * D-MOTION-01: a growing topic (`lift` given) also draws its OWN instances and hairlines once more at `lift`. Its light
+ * adds, so the mark brightens in its own material and nowhere else, and at `lift` 0 it draws exactly the rest.
  */
-export function MoverDraws({ mover, atlas, mode, opacity, matrix }: {
+export function MoverDraws({ mover, atlas, mode, opacity, matrix, lift }: {
   readonly mover: PreparedMover; readonly atlas: SkImage | null; readonly mode: OverdrawMode;
   readonly opacity: Live<number>;
   readonly matrix: Live<number[]>;
+  readonly lift?: Live<number>;
 }) {
-  return (
-    <Group opacity={opacity}>
+  const own = (
+    <>
       {atlas === null ? null : (
         <Group matrix={matrix}>
           <Sprites atlas={atlas} instances={mode === 'NO_BODIES' ? mover.lights : mover.full} />
@@ -88,6 +92,12 @@ export function MoverDraws({ mover, atlas, mode, opacity, matrix }: {
         <Path key={set.key} path={set.path} style="stroke" strokeCap="round" strokeJoin="round" strokeWidth={set.width}
           color={set.color} opacity={set.alpha} blendMode="plus" />
       ))}
+    </>
+  );
+  return (
+    <Group opacity={opacity}>
+      {own}
+      {lift === undefined ? null : <Group opacity={lift}>{own}</Group>}
     </Group>
   );
 }

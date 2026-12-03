@@ -23,7 +23,7 @@ import { compileStage, tieSpanId, type SceneInput, type Stage } from '../core/st
 import { layerOpacities, depthOf, matrixOf, project, type NasijCamera, type NasijView } from '../core/camera';
 import { MoverDraws, PlateFill, RungDraws } from '../skia/parts';
 import { disposePrepared, prepareStage, type StageMover } from '../skia/prepare';
-import { KNOWLEDGE_ENTRY_SCALE, alongTether, knowledgeLook, plateMotions, plateOffsetOf, type PlateMotion } from '../skia/worklets';
+import { KNOWLEDGE_ENTRY_SCALE, alongTether, knowledgeGrowLift, knowledgeLook, plateMotions, plateOffsetOf, type PlateMotion } from '../skia/worklets';
 
 jest.mock('@shopify/react-native-skia', () => {
   const lib = '@shopify/react-native-skia/lib/commonjs';
@@ -86,7 +86,7 @@ const TRACKED = new Set([TOPIC, READING, TIE]);
 const MOVERS: StageMover[] = [{ key: '3', id: READING }, { key: '2', id: TIE }, { key: '1', id: TOPIC }];
 
 /** How each mover is drawn in a frame: its opacity and its matrix (identity: at rest). */
-type Looks = Readonly<Record<string, { readonly opacity: number; readonly matrix: number[] }>>;
+type Looks = Readonly<Record<string, { readonly opacity: number; readonly matrix: number[]; readonly lift?: number }>>;
 const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 async function frame(stage: Stage, movers: readonly StageMover[], looks: Looks, camera: NasijCamera, name: string): Promise<Uint8Array> {
@@ -109,7 +109,7 @@ async function frame(stage: Stage, movers: readonly StageMover[], looks: Looks, 
           <RungDraws key={layer.rung} layer={layer} atlas={images.atlas} mode="FULL" opacity={alphas[layer.rung]} hair={1 / camera.scale}>
             {layer.movers.map((mover) => {
               const look = looks[mover.id] ?? { opacity: 1, matrix: IDENTITY };
-              return <MoverDraws key={mover.key} mover={mover} atlas={images.atlas} mode="FULL" opacity={look.opacity} matrix={look.matrix} />;
+              return <MoverDraws key={mover.key} mover={mover} atlas={images.atlas} mode="FULL" opacity={look.opacity} matrix={look.matrix} lift={look.lift} />;
             })}
           </RungDraws>
         ))}
@@ -266,5 +266,30 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — rasterised', () => {
     expect(sumAround(mid, p.x, p.y, 30)).toBeLessThan(sumAround(rest, p.x, p.y, 30));
     expect(sumAround(mid, p.x, p.y, 30)).toBeGreaterThan(sumAround(rest, p.x, p.y, 30) * 0.3);
     expect(maxDiff(end, rest)).toBeLessThanOrEqual(1);
+  });
+  it('D-MOTION-01: a topic that grew passes once through a BRIGHTER light of its own and returns exactly to rest; its size and place never change, in full and in Reduced Motion', async () => {
+    const stage = compileStage(scene(TRACKED));
+    const p = project(camera, view, 0, 0);
+    // The Mover's growth look: rest opacity, identity matrix (no size, no place), and its own light added at `lift`.
+    const looks = (q: number): Looks => ({ [TOPIC]: { opacity: 1, matrix: IDENTITY, lift: knowledgeGrowLift(q) } });
+    const rest = await frame(stage, MOVERS, {}, camera, 'lkm-grow-rest');
+    const start = await frame(stage, MOVERS, looks(0), camera, 'lkm-grow-p0');
+    const quarter = await frame(stage, MOVERS, looks(0.25), camera, 'lkm-grow-p25');
+    const mid = await frame(stage, MOVERS, looks(0.5), camera, 'lkm-grow-p50');
+    const end = await frame(stage, MOVERS, looks(1), camera, 'lkm-grow-p100');
+    const at = (pixels: Uint8Array) => sumAround(pixels, p.x, p.y, 30);
+    // It begins and ends exactly at rest (the hand-over cannot jump), and it is brighter in between, never darker.
+    expect(maxDiff(start, rest)).toBeLessThanOrEqual(1);
+    expect(maxDiff(end, rest)).toBeLessThanOrEqual(1);
+    expect(at(quarter)).toBeGreaterThan(at(rest));
+    expect(at(mid)).toBeGreaterThan(at(quarter));
+    // Restrained: at most the mark's own light once more.
+    expect(at(mid)).toBeLessThan(at(rest) * 2);
+    // Only its own material brightens: far from the topic, nothing changed.
+    const away = project(camera, view, 0, 0);
+    expect(sumAround(mid, away.x + 300, away.y + 300, 20)).toBeCloseTo(sumAround(rest, away.x + 300, away.y + 300, 20), 0);
+    // Reduced Motion moves only light: the growth look is the same (no size, no place), only shorter (§M-1).
+    expect(knowledgeGrowLift(0)).toBe(0);
+    expect(knowledgeGrowLift(1)).toBeCloseTo(0, 12);
   });
 });

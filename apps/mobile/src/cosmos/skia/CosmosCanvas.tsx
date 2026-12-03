@@ -45,7 +45,7 @@ import { rungScale, type Stage, type StageHit, type StageLabel, type WorldKind }
 import { Lens, MoverDraws, PlateFill, RungDraws, VOID, type OverdrawMode } from './parts';
 import { disposePrepared, lightRgbOf, prepareStage, type PreparedMover, type PreparedRung, type PreparedStage, type StageMover } from './prepare';
 import {
-  KNOWLEDGE_SLOTS, SETTLE_BEZIER, SETTLE_MS, alongTether, clampLs, depthOfLs, knowledgeDurationMs, knowledgeLook, knowledgeProgressAt, layerAlphaAt, percentileOf,
+  KNOWLEDGE_SLOTS, SETTLE_BEZIER, SETTLE_MS, alongTether, clampLs, depthOfLs, knowledgeDurationMs, knowledgeGrowLift, knowledgeLook, knowledgeProgressAt, layerAlphaAt, percentileOf,
   plateMotions, plateOffsetOf, stepForLs, uiNow, unheldMaskOf, type PlateMotion,
 } from './worklets';
 
@@ -60,7 +60,7 @@ export type MotionKind = 'PAN' | 'ZOOM';
  * LIVE-KNOWLEDGE-MOTION-01: one mark to resolve, once (the Personal owner's `KnowledgeMotionItem`). `below`: only on
  * the rungs shallower than it (a host's cue for knowledge it holds deeper).
  */
-export interface CanvasMotionItem { readonly seq: number; readonly id: string; readonly treatment: 'RESOLVE' | 'REVISE'; readonly below?: number }
+export interface CanvasMotionItem { readonly seq: number; readonly id: string; readonly treatment: 'RESOLVE' | 'REVISE' | 'GROW'; readonly below?: number }
 
 /** One gesture and its settle, as the UI thread saw it. See the header: these are frame-callback intervals. */
 export interface ProbeResult {
@@ -200,7 +200,7 @@ function Plate({ image, motion, additive, alpha, wx, wy, sx, sy, ls, fy, vw, clo
 /** LIVE-KNOWLEDGE-MOTION-01: the playback state on the UI thread, and how each mover key is to be played. */
 interface MotionValues {
   readonly clock: SharedValue<number>; readonly seqs: SharedValue<number[]>; readonly ats: SharedValue<number[]>;
-  readonly plan: ReadonlyMap<string, { readonly seq: number; readonly resolve: boolean }>;
+  readonly plan: ReadonlyMap<string, { readonly seq: number; readonly treatment: CanvasMotionItem['treatment'] }>;
   readonly reduced: boolean;
 }
 
@@ -217,7 +217,7 @@ const RungLayer = memo(function RungLayer({ layer, atlas, mode, ls, rungs, unhel
       {layer.movers.map((mover) => {
         const play = motion.plan.get(mover.key);
         return play === undefined ? null : (
-          <Mover key={mover.key} mover={mover} atlas={atlas} mode={mode} seq={play.seq} resolve={play.resolve}
+          <Mover key={mover.key} mover={mover} atlas={atlas} mode={mode} seq={play.seq} treatment={play.treatment}
             reduced={motion.reduced} clock={motion.clock} seqs={motion.seqs} ats={motion.ats} />
         );
       })}
@@ -226,14 +226,18 @@ const RungLayer = memo(function RungLayer({ layer, atlas, mode, ls, rungs, unhel
 });
 
 /** LIVE-KNOWLEDGE-MOTION-01: one mark resolving, its look derived on the UI thread from the motion clock alone. */
-function Mover({ mover, atlas, mode, seq, resolve, reduced, clock, seqs, ats }: {
+function Mover({ mover, atlas, mode, seq, treatment, reduced, clock, seqs, ats }: {
   readonly mover: PreparedMover; readonly atlas: SkImage | null; readonly mode: OverdrawMode;
-  readonly seq: number; readonly resolve: boolean; readonly reduced: boolean;
+  readonly seq: number; readonly treatment: CanvasMotionItem['treatment']; readonly reduced: boolean;
   readonly clock: SharedValue<number>; readonly seqs: SharedValue<number[]>; readonly ats: SharedValue<number[]>;
 }) {
+  const resolve = treatment === 'RESOLVE';
+  const grow = treatment === 'GROW';
   const ms = knowledgeDurationMs(resolve, reduced);
   const { x, y, host } = mover;
-  const look = useDerivedValue(() => knowledgeLook(resolve, knowledgeProgressAt(clock.get(), seqs.get(), ats.get(), seq, ms), reduced));
+  // D-MOTION-01: a growing topic keeps its rest look (opacity 1, identity) and only adds its own light.
+  const look = useDerivedValue(() => (grow ? { opacity: 1, scale: 1, along: 1 } : knowledgeLook(resolve, knowledgeProgressAt(clock.get(), seqs.get(), ats.get(), seq, ms), reduced)));
+  const lift = useDerivedValue(() => (grow ? knowledgeGrowLift(knowledgeProgressAt(clock.get(), seqs.get(), ats.get(), seq, ms)) : 0));
   const opacity = useDerivedValue(() => look.get().opacity);
   const matrix = useDerivedValue(() => {
     const { scale: k, along } = look.get();
@@ -241,7 +245,7 @@ function Mover({ mover, atlas, mode, seq, resolve, reduced, clock, seqs, ats }: 
     if (host !== null && along < 1) { const at = alongTether(host.x, host.y, x, y, host.bow, along); tx = at.x - x; ty = at.y - y; }
     return [k, 0, tx + x * (1 - k), 0, k, ty + y * (1 - k), 0, 0, 1];
   });
-  return <MoverDraws mover={mover} atlas={atlas} mode={mode} opacity={opacity} matrix={matrix} />;
+  return <MoverDraws mover={mover} atlas={atlas} mode={mode} opacity={opacity} matrix={matrix} lift={grow ? lift : undefined} />;
 }
 
 // ── labels (React Native text, moved on the UI thread) ────────────────────────────────────────────────────────────
@@ -815,7 +819,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
     clock: motionClock, seqs: motionSeqs, ats: motionAts, reduced: reduceMotion,
     plan: new Map(movers.map((mover) => {
       const item = items.find((i) => String(i.seq) === mover.key) as CanvasMotionItem;
-      return [mover.key, { seq: item.seq, resolve: item.treatment === 'RESOLVE' }] as const;
+      return [mover.key, { seq: item.seq, treatment: item.treatment }] as const;
     })),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [movers, reduceMotion, motionAts, motionClock, motionSeqs]);

@@ -85,6 +85,17 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — the canvas', () => {
     expect(atlases(view)).toBe(plain + 5);
   });
 
+  it('D-MOTION-01: a growing host draws its own light once more, on the WORLD rung only; a correcting host does not', async () => {
+    const view = await mount('PERSONAL', []);
+    const plain = atlases(view);
+    await act(async () => { view.rerender(canvas('PERSONAL', [{ seq: 1, id: TOPIC, treatment: 'GROW', below: 1 }])); });
+    // On its own on the WORLD rung (one atlas draw), and its own light once more over it (one more): nowhere else.
+    expect(atlases(view)).toBe(plain + 2);
+    await act(async () => { view.rerender(canvas('PERSONAL', [{ seq: 1, id: TOPIC, treatment: 'GROW', below: 1 }, { seq: 2, id: TOPIC, treatment: 'REVISE', below: 1 }])); });
+    // The newest item of a mark is the one drawn: the correction, with no added light.
+    expect(atlases(view)).toBe(plain + 1);
+  });
+
   it('Shared and Public are never given motion, whatever they are passed', async () => {
     const view = await mount('PUBLIC', []);
     const plain = atlases(view);

@@ -127,8 +127,10 @@ export function uiNow(): number {
 // ── LIVE-KNOWLEDGE-MOTION-01: the local resolve of committed knowledge ────────────────────────────────────────────────
 // One treatment per kind of change, in the settle's own language (its curve, at most its length for a resolve). A mark
 // that FORMS resolves in place from 0.92 of its size (a Reading travels out from its host along its own tether); a mark
-// whose statement was REVISED passes once through a softer light and back. Nothing repeats, nothing overshoots, and the
-// camera is never read or written. Reduced Motion keeps the opacity and drops every change of size or place.
+// whose statement was REVISED passes once through a softer light and back; a topic that GREW (D-MOTION-01: knowledge it
+// holds deeper was committed) passes once through a brighter light of its own and back. Nothing repeats, nothing
+// overshoots, and the camera is never read or written. Reduced Motion keeps the light and drops every change of size or
+// place.
 
 /** A forming mark's resolve: one settle long. */
 export const KNOWLEDGE_RESOLVE_MS = SETTLE_MS;
@@ -142,6 +144,12 @@ export const KNOWLEDGE_ENTRY_SCALE = 0.92;
 /** How far a revision softens a mark's light, and its size, at the middle of its pass. */
 export const KNOWLEDGE_REVISE_LIGHT = 0.55;
 export const KNOWLEDGE_REVISE_SIZE = 0.05;
+/**
+ * D-MOTION-01: how much of a growing topic's own light is added at the middle of its pass. Its light ADDS (the atlas is
+ * drawn with `plus`), so a second draw of its own instances at this opacity brightens exactly its own material, nothing
+ * else; its size and place never change. One constant: the pass says nothing of how much was added.
+ */
+export const KNOWLEDGE_GROW_LIGHT = 0.5;
 
 /** The settle's ease-out cubic (`SETTLE_BEZIER` is its standard control points), as a function of progress. */
 export function easeOutCubic(p: number): number {
@@ -161,6 +169,15 @@ export function knowledgeLook(resolve: boolean, p: number, reduced: boolean): { 
   return { opacity: 1 - KNOWLEDGE_REVISE_LIGHT * pass, scale: reduced ? 1 : 1 - KNOWLEDGE_REVISE_SIZE * pass, along: 1 };
 }
 
+/**
+ * D-MOTION-01: a growing topic's look at progress `p`: the share of its own light added over it, one pass up and back
+ * to exactly 0. Its opacity, size and place stay at rest (Reduced Motion changes nothing: only light moves).
+ */
+export function knowledgeGrowLift(p: number): number {
+  'worklet';
+  return KNOWLEDGE_GROW_LIGHT * Math.sin(Math.PI * Math.min(1, Math.max(0, p)));
+}
+
 /** The point at `t` of the tether the stage draws from a host (hx, hy) to its Reading (x, y): the same bowed quadratic. */
 export function alongTether(hx: number, hy: number, x: number, y: number, bow: number, t: number): { x: number; y: number } {
   'worklet';
@@ -170,7 +187,7 @@ export function alongTether(hx: number, hy: number, x: number, y: number, bow: n
   return { x: u * u * hx + 2 * u * t * mx + t * t * x, y: u * u * hy + 2 * u * t * my + t * t * y };
 }
 
-/** How long one item lasts. */
+/** How long one item lasts (a growth is one pass, as long as a revision's). */
 export function knowledgeDurationMs(resolve: boolean, reduced: boolean): number {
   return resolve ? (reduced ? KNOWLEDGE_RESOLVE_REDUCED_MS : KNOWLEDGE_RESOLVE_MS) : (reduced ? KNOWLEDGE_REVISE_REDUCED_MS : KNOWLEDGE_REVISE_MS);
 }
