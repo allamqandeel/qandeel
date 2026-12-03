@@ -2,7 +2,8 @@
 
 **Status:** `CANDIDATE CONTROLLED AMENDMENT — PROVISIONAL — PRODUCT OWNER AUTHORIZED FOR ISOLATED LOCAL IMPLEMENTATION
 (Execution Contract v1.0, 2026-12-02) — IMPLEMENTED LOCALLY (mobile only) — DEPENDENCY INTEGRATION PENDING
-(MAP-RECOVERY-01, PR #424, NOT MERGED) — NOT PUSHED — NOT MERGED — NOT EFFECTIVE`. It binds only when the
+(MAP-RECOVERY-01, PR #424, NOT MERGED) — HONOR ALI-NX1 PROOF RUN ON THE PROVISIONAL CANDIDATE `eb9180bc` (2026-12-03) —
+NOT PUSHED — NOT MERGED — NOT EFFECTIVE`. It binds only when the
 LIVE-KNOWLEDGE-MOTION-01 pull request merges on the Product Owner's explicit authorization, which itself follows the
 merge of MAP-RECOVERY-01. Until then every provision it names stays in force as written, and no tombstone is altered.
 
@@ -50,12 +51,14 @@ Replay and the «all my topics» (CURRENT) mode are unchanged.
 | 4 | A new relationship | a pair new in the relations | the strand RESOLVES |
 | 5 | A relationship whose kind or direction changed | the same pair, another kind | the strand REVISES |
 | 6 | A withdrawn relationship | the pair gone while BOTH topics are still disclosed | the strand is removed at once; both topics REVISE |
-| 7 | Existing knowledge newly visible | a topic new to the read but NOT established in this Session | none (it appears with the stage) |
+| 7 | Existing knowledge newly visible | a topic new to the read but NOT established in this Session, and the relations it brings | none (it appears with the stage) |
 | 8 | A presentation-only update | nothing compared changed | none |
 
 A topic or an appearance that DISAPPEARS (a refusal, a revoked authorization, a privacy deletion) is not a change of
 knowledge: it is gone from the next drawing at once and is never animated. A relation whose topic left the read is not
-a withdrawal. A rename changes no compared fact.
+a withdrawal. A rename changes no compared fact. A relation pair new to the read is a new relationship (case 4) only
+when both of its topics were already shown, or one of them is established now (case 1); otherwise it arrives with
+existing knowledge (case 7).
 
 ### K-3 — Continuity: what never produces motion
 
@@ -114,8 +117,9 @@ require a classification, which this contract forbids. This is reported as a lim
 ### M-5 — Bounds
 
 The owner retains at most 24 items (`KNOWLEDGE_MOTION_RETAINED`), newest last; one treatment per mark (RESOLVE over
-REVISE, a full REVISE over a host-only one). The canvas has 32 playback slots. Nothing polls and nothing schedules a
-timer.
+REVISE, a full REVISE over a host-only one). Items are numbered from ONE process-wide sequence, so an owner re-created
+over the same view continues it and a number the canvas already holds is never played again. The canvas has 32
+playback slots. Nothing polls and nothing schedules a timer.
 
 ## 4. What stays unchanged
 
