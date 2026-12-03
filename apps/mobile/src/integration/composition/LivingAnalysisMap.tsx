@@ -441,26 +441,29 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
    * (where it cannot be located once, T-04's `inspectObject`). Carried out once; a position the person leaves first, or a
    * commit the kernel refuses, drops it. In another conversation: the switch carries it (`land`) and that map does this.
    */
-  const [landing, setLanding] = useState<{ readonly sp: number; readonly threadId: string } | null>(
-    () => (arrival === null ? null : { sp: arrival.sp, threadId: arrival.threadId }));
-  const landingCommitted = useRef(false);
+  // The landing draws nothing itself, so it is held, not rendered: only the acts that set it (the arrival, a topic opened
+  // here) re-run the effect below (`landingAsked`), and the effect drops it without a render of its own.
+  const landing = useRef<{ readonly sp: number; readonly threadId: string; committed: boolean } | null>(
+    arrival === null ? null : { sp: arrival.sp, threadId: arrival.threadId, committed: false });
+  const [landingAsked, setLandingAsked] = useState(0);
   useEffect(() => {
-    if (landing === null || mode !== 'SESSION' || request === null) return;
-    if (request.tc !== landing.sp) {
-      if (landingCommitted.current) { setLanding(null); return; }
-      landingCommitted.current = true;
-      const committed = store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(landing.sp) });
+    const held = landing.current;
+    if (held === null || mode !== 'SESSION' || request === null) return;
+    if (request.tc !== held.sp) {
+      if (held.committed) { landing.current = null; return; }
+      held.committed = true;
+      const committed = store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(held.sp) });
       observeMapOutcome({ outcome: committed.outcome });
-      if (committed.outcome !== 'APPLIED') setLanding(null);
+      if (committed.outcome !== 'APPLIED') landing.current = null;
       return;
     }
-    landingCommitted.current = true;
+    held.committed = true;
     if (mapContext === null || !mapContext.ok || !mapContextFreshness(store.getState(), mapContext.context).fresh) return;
-    setLanding(null);
-    const target = { family: 'THREAD' as const, id: landing.threadId };
+    landing.current = null;
+    const target = { family: 'THREAD' as const, id: held.threadId };
     const jumped = directJump(store, mapContext.context, target);
     observeMapOutcome(jumped.outcome === 'APPLIED' ? jumped : inspectObject(store, mapContext.context, target));
-  }, [landing, mapContext, mode, observeMapOutcome, request, store]);
+  }, [landingAsked, mapContext, mode, observeMapOutcome, request, store]);
 
   /**
    * D-5a: Back in an analysis entered from the CURRENT world restores that CURRENT context (position, zoom, the focused
@@ -472,8 +475,8 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
   const openTopic = useCallback((threadId: string, sessionId: string, sp: number, fromCurrent: boolean) => {
     setOpenBusy(null);
     if (sessionId === bundle.sessionId) {
-      landingCommitted.current = false;
-      setLanding({ sp, threadId });
+      landing.current = { sp, threadId, committed: false };
+      setLandingAsked((n) => n + 1);
       setCurrentReturn(fromCurrent);
       setMode('SESSION');
       return;
@@ -494,13 +497,15 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
   const stageBack = useRef<(() => boolean) | null>(null);
   const registerStageBack = useCallback((back: (() => boolean) | null) => { stageBack.current = back; }, []);
   const restoreCurrent = useRef<() => boolean>(() => false);
-  restoreCurrent.current = () => {
-    if (!currentReturn || mode !== 'SESSION') return false;
-    setCurrentReturn(false);
-    setLanding(null);
-    setMode('CURRENT');
-    return true;
-  };
+  useEffect(() => {
+    restoreCurrent.current = () => {
+      if (!currentReturn || mode !== 'SESSION') return false;
+      setCurrentReturn(false);
+      landing.current = null;
+      setMode('CURRENT');
+      return true;
+    };
+  }, [currentReturn, mode]);
   useEffect(() => {
     if (registerSheetBack === undefined) return undefined;
     registerSheetBack(() => stageBack.current?.() === true || restoreCurrent.current());
@@ -777,15 +782,15 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
   // a tap made with the old context was refused as stale and did nothing. The act now stays with the SAME inspected object
   // across that wait, and a tap made during it is HELD and carried out once - by the same `directJump` - on the first fresh
   // context in which that object still has its one place. Another subject, or an object no longer placed once, drops it.
-  const target = context !== null && inspected !== null && object !== undefined && object.loci.length === 1 ? { family: inspected.family, id: inspected.id } : null;
+  const target = useMemo(() => (context !== null && inspected !== null && object !== undefined && object.loci.length === 1 ? { family: inspected.family, id: inspected.id } : null), [context, inspected, object]);
   const [goHeld, setGoHeld] = useState<typeof target>(null);
   if (target !== null && (goHeld === null || goHeld.family !== target.family || goHeld.id !== target.id)) setGoHeld(target);
   const goTarget = target ?? (goHeld !== null && inspected !== null && inspected.family === goHeld.family && inspected.id === goHeld.id ? goHeld : null);
   const pendingGo = useRef<typeof target>(null);
-  const go = goTarget === null ? null : () => {
+  const goNow = useCallback(() => {
     if (target !== null && context !== null) { pendingGo.current = null; onOutcome(directJump(store, context, target)); return; }
     pendingGo.current = goTarget;
-  };
+  }, [context, goTarget, onOutcome, store, target]);
   useEffect(() => {
     const pending = pendingGo.current;
     if (pending === null) return;
@@ -849,7 +854,7 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
     <ScrollView style={{ maxHeight: room }} scrollEnabled={overflows} nestedScrollEnabled showsVerticalScrollIndicator={overflows} indicatorStyle="white"
       alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" onContentSizeChange={(_width: number, height: number) => setContentHeight(Math.round(height))}>
       <CosmosPeekWords testID={PERSONAL_PEEK_TEST_ID} language={language} family={family} name={name} statement={inspectionSentence(language, render)}
-        reading={reading} details={readingDetails} lineage={lineage} choice={choice} go={go === null ? null : { label: copy.goToPlace, onPress: go }} minHeight={minHeight} bottomInset={0}
+        reading={reading} details={readingDetails} lineage={lineage} choice={choice} go={goTarget === null ? null : { label: copy.goToPlace, onPress: goNow }} minHeight={minHeight} bottomInset={0}
         extra={actsThread === null ? null : (
           <TopicNameActs key={actsThread.id} current={actsThread.name.source === 'USER_ALIAS' ? actsThread.name.text : null} language={language}
             onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(actsThread.id, alias)}
@@ -1033,9 +1038,10 @@ function TopicConversationsList({ world, threadId, language, currentSessionId, o
   const [next, setNext] = useState<TopicConversationsCursor | null>(null);
   const [status, setStatus] = useState<'LOADING' | 'READY' | 'UNAVAILABLE'>('LOADING');
   const asked = useRef(0);
-  const read = useCallback((after: TopicConversationsCursor | null) => {
+  // The first page is asked for when the list mounts (keyed by topic, so it starts LOADING); «more» and «try again» say
+  // LOADING as they ask.
+  const fetchPage = useCallback((after: TopicConversationsCursor | null) => {
     const ask = ++asked.current;
-    setStatus('LOADING');
     void world.topicConversations(threadId, after).then((outcome) => {
       if (ask !== asked.current) return;
       if (outcome.kind !== 'READ') { setStatus('UNAVAILABLE'); return; }
@@ -1045,7 +1051,8 @@ function TopicConversationsList({ world, threadId, language, currentSessionId, o
       setStatus('READY');
     });
   }, [threadId, world]);
-  useEffect(() => { read(null); return () => { asked.current += 1; }; }, [read]);
+  const read = useCallback((after: TopicConversationsCursor | null) => { setStatus('LOADING'); fetchPage(after); }, [fetchPage]);
+  useEffect(() => { fetchPage(null); return () => { asked.current += 1; }; }, [fetchPage]);
   const rtl = language === 'ar';
   const words = { writingDirection: rtl ? 'rtl' : 'ltr', textAlign: rtl ? 'right' : 'left' } as const;
   return (

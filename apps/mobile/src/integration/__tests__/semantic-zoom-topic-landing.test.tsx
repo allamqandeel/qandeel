@@ -14,6 +14,7 @@ import { SafeAreaProvider, type Metrics } from 'react-native-safe-area-context';
 
 import { analysisCopy } from '../../analysis-language';
 import { conversationCatalogCopy, type ConversationSwitchOutcome, type ConversationSwitchTarget } from '../../conversation';
+import { inspectObject, mapInspectionContext, mapProjectionRequest } from '../../map';
 import { disclosureFixture, inspectionFromQuery } from '../../map/__fixtures__/disclosure';
 import type { HistoricalSemanticDepth } from '../../projection';
 import { resize } from '../../responsive/__fixtures__/composition';
@@ -207,6 +208,29 @@ describe('E-A — arriving with a landing, and D-5a Back', () => {
     expect(await pressBack(m)).toBe(true);
     expect(selected(m.view, PERSONAL_WORLD_MODE_CURRENT_TEST_ID)).toBe(true);
     expect(currentOwner!.held().focusThreadId).toBe('thread-a');
+  });
+
+  it('in this conversation, from its own PEEK (already in the analysis): lands where the topic began, once; Back is as before', async () => {
+    const m = await mount();
+    expect(effectiveTC(m.h.ready().store.getState())).toBe(LIVE_HEAD);
+    await act(async () => {
+      const runtime = m.h.ready();
+      const request = mapProjectionRequest(runtime.store.getState());
+      const derived = request === null ? null : mapInspectionContext(runtime.bundle.projection.lookup(request.sessionId, request.tc, request.depth), request);
+      if (derived === null || !derived.ok) throw new Error('no inspection context');
+      expect(inspectObject(runtime.store, derived.context, { family: 'THREAD', id: 'thread-a' }).outcome).toBe('APPLIED');
+      await settle();
+    });
+    await flush();
+    // The mode does not change here, so only the act itself can carry the landing.
+    await press(m.view, `${PERSONAL_PEEK_TEST_ID}:source`);
+    expect(m.open).not.toHaveBeenCalled();
+    expect(effectiveTC(m.h.ready().store.getState())).toBe(2);
+    expect(inspected(m.h)).toMatchObject({ family: 'THREAD', id: 'thread-a' });
+    expect(m.h.ready().store.getState().history.filter((e) => e.act === 'DIRECT_JUMP')).toHaveLength(1);
+    expect(await pressBack(m)).toBe(true); // the PEEK
+    expect(await pressBack(m)).toBe(false); // no CURRENT context to restore
+    expect(selected(m.view, PERSONAL_WORLD_MODE_SESSION_TEST_ID)).toBe(true);
   });
 
   it('a declined switch (a message being sent, a call up) is said in the approved words; nothing moves here', async () => {
