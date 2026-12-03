@@ -8,6 +8,8 @@ export { createPublicCosmosOwner } from './owners/public';
 export { createSharedCosmosOwner } from './owners/shared';
 export type { PersonalCosmosOwnerOptions } from './owners/personal';
 export { createPersonalCosmosOwner, inspectionRequestOf, reachOf } from './owners/personal';
+export type { KnowledgeChange, KnowledgeMotionItem, KnowledgeObserver, KnowledgeTreatment } from './knowledge-motion';
+export { KNOWLEDGE_MOTION_RETAINED, createKnowledgeObserver, knowledgeMotionOf } from './knowledge-motion';
 // COSMOS E-2 corrections, Slice C (D-5, Option U): the CURRENT Personal World's owner, beside the Session-bound one.
 export type { CurrentPersonalCosmosOwnerOptions } from './owners/personal-current';
 export { createCurrentPersonalCosmosOwner, currentThreadIdOf, currentThreadMarkId } from './owners/personal-current';

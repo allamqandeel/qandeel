@@ -119,11 +119,13 @@ describe('createCurrentPersonalWorldController', () => {
     expect(world.getState()).toEqual({ status: 'IDLE', threads: [], relations: [], asOf: null });
     world.refresh();
     expect(world.getState().status).toBe('LOADING');
-    // Single-flight: a refresh while one is on its way issues nothing.
+    // Single-flight: a refresh while one is on its way issues nothing now (D-MOTION-02: it is coalesced into ONE read
+    // after that one, so what was committed meanwhile is not lost).
     world.refresh();
     expect(transport.read).toHaveBeenCalledTimes(1);
     release(served());
     await flush();
+    expect(transport.read).toHaveBeenCalledTimes(2);
     expect(world.getState()).toMatchObject({ status: 'READY', asOf: '2026-11-20T10:00:00.000Z' });
     expect(world.getState().threads.map((t) => t.id)).toEqual(['thread-1']);
     expect(world.thread('thread-1')?.name.text).toBe('مديري');
@@ -133,7 +135,9 @@ describe('createCurrentPersonalWorldController', () => {
     release(served([good({ id: 'thread-9' })]));
     await flush();
     expect(world.getState().threads.map((t) => t.id)).toEqual(['thread-9']);
-    expect(seen).toEqual(['LOADING', 'READY', 'READY', 'READY']);
+    // The coalesced refresh asked during the second read is the third read, on its way: the READY world stays shown.
+    expect(transport.read).toHaveBeenCalledTimes(3);
+    expect(seen).toEqual(['LOADING', 'READY', 'READY', 'READY', 'READY']);
   });
 
   it('says UNAVAILABLE for a failed or unauthenticated read and for a transport that throws; the next refresh reads again', async () => {

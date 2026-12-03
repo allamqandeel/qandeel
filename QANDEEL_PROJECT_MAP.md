@@ -1,5 +1,31 @@
 # QANDEEL — Project Map
 
+> **`LIVE-KNOWLEDGE-MOTION-01` — FINAL COMPLETION — INTEGRATED ON `main` `62cd3c7a` (MAP-RECOVERY-01, PR #424, MERGED) — ONE PULL REQUEST FOR REVIEW — NOT MERGED, NOT CLOSED — 2026-12-03, latest (status only; a dated addendum; the entries below are kept as written):** `RECOVERY-01` Task 4, `QAN-BL-MOT-05` (`HIGH`, production-release blocker, **still open**; final acceptance `QANDEEL-REAL-EXPERIENCE-02`). This is under the Product Owner's Final Correction & Completion Authorization and Bounded Final Completion Directive, per the [record](docs/e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §11 and the candidate [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_CONTROLLED_AMENDMENT_v1.0.md), which binds only on merge.
+>
+> **Decisions:**
+> - knowledge added to a topic GROWS (its own light, once, back to rest), and a correction REVISES (D-MOTION-01);
+> - «all my topics now» stays fresh with no motion and no polling (D-MOTION-02, limited);
+> - the coordinated formation is sufficient (D-MOTION-03);
+> - relations at one revision are learned silently (K-1.4). The relation commit order that would remove its limits is a migration, and is not made.
+>
+> **Onset (F4) closed:** the clock starts inside the Skia Canvas's own root. On HONOR it starts within 2 – 20 ms of registration (was 230 – 395 ms), in full motion and in Reduced Motion.
+>
+> **Acceptance:**
+> - A02 PASS (growth);
+> - **A03 PARTIAL**: the device event and treatment PASS, but the frame capture of a Reading's REVISE was not made;
+> - A07 PASS with its limitation;
+> - B12 PASS (synthetic).
+>
+> **Performance:** no measurable frame or CPU cost during arrivals; zero cost is not claimed. Of the 8 arrivals, 7 moved and 1 was learned silently under K-1.4.
+>
+> **Integration:** the commits were rebased without a conflict. `main` changed no mobile file since `f86e6324`, and `apps/` is byte-identical to the device-tested commits.
+>
+> **Admitted:** `QAN-BL-INTEL-09` (a session-less Reading change, such as «I see it differently», is never disclosed to the open Session; owner `CROSS-TOPIC-KNOWLEDGE-LINKS-01`). Evidence appended to `QAN-BL-VIS-05`. The backlog has 133 items.
+>
+> **Status:** iOS (BG-10) and GitHub CI run on the pull request. **Merge only on the Product Owner's explicit authorization.** Tasks 5 – 10 are not started.
+
+> **`LIVE-KNOWLEDGE-MOTION-01` — LIVING KNOWLEDGE FORMATION & TRUTHFUL VISUAL MOTION — IMPLEMENTED LOCALLY — PROVISIONAL — DEPENDENCY INTEGRATION PENDING (MAP-RECOVERY-01, PR #424, NOT MERGED) — NOT PUSHED, NO PULL REQUEST, NOT MERGED, NOT CLOSED — 2026-12-03, latest (status only; a dated addendum written on the isolated branch `map/live-knowledge-motion-01` from `f86e6324`; the entries below are kept as written):** `RECOVERY-01` Task 4, backlog `QAN-BL-MOT-05` (`HIGH`, production-release blocker, **still open**). Per the [LIVE-KNOWLEDGE-MOTION-01 record](docs/e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) and its candidate [controlled amendment v1.0](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_CONTROLLED_AMENDMENT_v1.0.md) (binds only on merge, after #424): the Personal live map resolves exactly the marks whose knowledge QANDEEL committed — a topic established in this Session, a Reading added to a topic (a host indication only at FAR), a semantic correction, a relation established, revised or withdrawn — read from the open-head disclosures the ONE projection cache already holds, compared per family in revision order under unbroken `FOLLOW_LIVE`; any break (mount, pin, background, failed delivery, another Session) replays nothing. Sub-second, local, no stagger, no loop; Reduced Motion is opacity only; the camera is never moved; the rung at rest is pixel-identical to the one drawn without motion. Mobile only: no migration, API, read, LLM call, prompt, threshold, guard, renderer, camera or engine added. A distinct Meaning Ignition (significance) trigger stays unsupported; the `QAN-BL-MOT-01` tombstone is not altered. D2 (relation-kind copy) and D3 (`QAN-BL-VIS-04`) are untouched pending the Product Owner. Synthetic proofs, plus the HONOR ALI-NX1 physical proof RUN on the provisional candidate `eb9180bc` (2026-12-03; P1 – P7 and the motion vs. no-motion comparison, with findings recorded in the record §7: CURRENT mode is read on entry only, the FAR host indication reads as dimming, and "Go to this place" fails during a knowledge change with or without motion). Only the affected proofs are repeated after the rebase. The iOS simulator evidence and GitHub CI are NOT YET RUN. Backlog counts unchanged.
+
 > **`MAP-RECOVERY-01` — THE PRODUCT OWNER'S FINAL CORRECTION & COMPLETION ROUND, AND THE LIVE KNOWLEDGE MOTION DECISION — STILL ONE PULL REQUEST FOR REVIEW (PR #424) — NOT MERGED, NOT CLOSED — 2026-12-02, latest (status only; a dated addendum; the entries below are kept as written):** in the same pull request, per the [MAP-RECOVERY-01 record](docs/e2e/QANDEEL_MAP_RECOVERY_01_RECORD_v1.md) §11 – §16 and its candidate [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_MAP_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0.md) (R-5, R-6; binds only on merge).
 >
 > **Corrections:**

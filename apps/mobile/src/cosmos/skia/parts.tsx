@@ -5,10 +5,11 @@
 // elements with CanvasKit, which is how the look is checked without a device).
 
 import { Atlas, Fill, Group, ImageShader, LinearGradient, Path, RadialGradient, Rect, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
+import type { ReactNode } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { TINT } from '../core/stage';
-import { ATLAS_SAMPLING, PLATE_SAMPLING, rgbOf, type PreparedAtlas, type PreparedRung } from './prepare';
+import { ATLAS_SAMPLING, PLATE_SAMPLING, rgbOf, type PreparedAtlas, type PreparedMover, type PreparedRung } from './prepare';
 
 /** What is drawn. FULL is the look; the other two are MEASUREMENT-ONLY diagnostics of what the nebula bodies cost. */
 export type OverdrawMode = 'FULL' | 'NO_BODIES' | 'PLATES_ONLY';
@@ -35,12 +36,16 @@ export function Sprites({ atlas, instances }: { readonly atlas: SkImage; readonl
   );
 }
 
-/** One rung: its atlas draw(s), one stroked path per hairline set and (Shared) its horizon, under one opacity. */
-export function RungDraws({ layer, atlas, mode, opacity, hair }: {
+/**
+ * One rung: its atlas draw(s), one stroked path per hairline set and (Shared) its horizon, under one opacity.
+ * LIVE-KNOWLEDGE-MOTION-01: `children` are the rung's movers (`MoverDraws`), drawn under the same opacity.
+ */
+export function RungDraws({ layer, atlas, mode, opacity, hair, children }: {
   readonly layer: PreparedRung; readonly atlas: SkImage | null; readonly mode: OverdrawMode;
   readonly opacity: Live<number>;
   /** One point in world units (1 / scale): the horizon is a hairline at every depth. */
   readonly hair: Live<number>;
+  readonly children?: ReactNode;
 }) {
   const gold = rgbOf(TINT.GOLD);
   return (
@@ -57,6 +62,42 @@ export function RungDraws({ layer, atlas, mode, opacity, hair }: {
           <Path path={layer.horizon.ticks} style="stroke" strokeWidth={hair} color={gold} opacity={0.42} blendMode="plus" />
         </>
       )}
+      {children}
+    </Group>
+  );
+}
+
+/**
+ * LIVE-KNOWLEDGE-MOTION-01: one mark prepared on its own. Its lights are drawn under `matrix` (its resolve's scale about
+ * its centre and, for a Reading, its place along its tether) at `opacity`; its hairlines never move, they only take the
+ * same opacity. At opacity 1 under the identity matrix it draws exactly what the rung drew before the split.
+ *
+ * D-MOTION-01: a growing topic (`lift` given) also draws its OWN instances and hairlines once more at `lift`. Its light
+ * adds, so the mark brightens in its own material and nowhere else, and at `lift` 0 it draws exactly the rest.
+ */
+export function MoverDraws({ mover, atlas, mode, opacity, matrix, lift }: {
+  readonly mover: PreparedMover; readonly atlas: SkImage | null; readonly mode: OverdrawMode;
+  readonly opacity: Live<number>;
+  readonly matrix: Live<number[]>;
+  readonly lift?: Live<number>;
+}) {
+  const own = (
+    <>
+      {atlas === null ? null : (
+        <Group matrix={matrix}>
+          <Sprites atlas={atlas} instances={mode === 'NO_BODIES' ? mover.lights : mover.full} />
+        </Group>
+      )}
+      {mover.lines.map((set) => (
+        <Path key={set.key} path={set.path} style="stroke" strokeCap="round" strokeJoin="round" strokeWidth={set.width}
+          color={set.color} opacity={set.alpha} blendMode="plus" />
+      ))}
+    </>
+  );
+  return (
+    <Group opacity={opacity}>
+      {own}
+      {lift === undefined ? null : <Group opacity={lift}>{own}</Group>}
     </Group>
   );
 }

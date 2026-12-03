@@ -75,7 +75,7 @@ export type PersonalDepth = (typeof PERSONAL_DEPTHS)[number];
  * relations the same read disclosed (as known at its position); each becomes a tie between the two Thread marks, drawn
  * only where both are placed. Nothing is related here that the server did not relate.
  */
-export function personalScene(scene: MapScene, inspectedKey: string | null, rtl: boolean, origin: SceneOrigin, names?: ReadonlyMap<string, string>, relations: readonly DisclosedThreadRelation[] = []): SceneInput {
+export function personalScene(scene: MapScene, inspectedKey: string | null, rtl: boolean, origin: SceneOrigin, names?: ReadonlyMap<string, string>, relations: readonly DisclosedThreadRelation[] = [], track?: ReadonlySet<string>): SceneInput {
   const entities: Entity[] = [];
   let fringe = 0;
   for (const object of scene.objects) {
@@ -95,7 +95,8 @@ export function personalScene(scene: MapScene, inspectedKey: string | null, rtl:
   const focusId = inspectedKey === null ? null : entities.find((e) => e.id === inspectedKey || e.id.startsWith(`${inspectedKey}@`))?.id ?? null;
   const placed = new Set(entities.filter((e) => e.kind === 'THREAD').map((e) => e.id));
   const ties: Tie[] = relations.map((r) => ({ a: `THREAD:${r.a}`, b: `THREAD:${r.b}` })).filter((t) => placed.has(t.a) && placed.has(t.b));
-  return { world: 'PERSONAL', rungs: PERSONAL_DEPTHS.length, entities, ...(ties.length > 0 ? { ties } : {}), focusId, fringe, rtl };
+  // LIVE-KNOWLEDGE-MOTION-01: the marks the owner's knowledge motion names, so that their drawing can be resolved alone.
+  return { world: 'PERSONAL', rungs: PERSONAL_DEPTHS.length, entities, ...(ties.length > 0 ? { ties } : {}), focusId, fringe, rtl, ...(track === undefined || track.size === 0 ? {} : { track }) };
 }
 
 const EMPTY_LAYER = (rung: number): StageLayer => ({ rung, sprites: [], lines: [], labels: [], hits: [] });

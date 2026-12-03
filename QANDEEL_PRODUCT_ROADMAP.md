@@ -1,5 +1,21 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-03, `RECOVERY-01` — the sequence after #424 (status only; authorizes nothing beyond the task the Product Owner named):**
+> 1. REPLAY — `REPLAY-RECOVERY-01`: **merged** (PR #422).
+> 2. INTEL — `INTEL-RECOVERY-01`: **merged** (PR #423).
+> 3. MAP — `MAP-RECOVERY-01`: **merged** (PR #424, `62cd3c7a`).
+> 4. **`LIVE-KNOWLEDGE-MOTION-01`: final completion.** It is integrated on `62cd3c7a` as one pull request for review ([record](docs/e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §11), and merges only on the Product Owner's explicit authorization.
+> 5. `SEMANTIC-ZOOM-RICHNESS-01`.
+> 6. `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (it receives `QAN-BL-INTEL-09`).
+> 7. `COSMOS-CAMERA-MOTION-UNIFICATION-01`.
+> 8. VOICE — `VOICE-RECOVERY`.
+> 9. IDENTITY & PREFERENCES.
+> 10. `QANDEEL-REAL-EXPERIENCE-02`.
+>
+> Tasks 5 – 10 are not started; each starts only on the Product Owner's explicit authorization. The release blockers and the Stage 8 / Stage 9 obligations are unchanged.
+
+> **2026-12-03, `RECOVERY-01` — Task 4 (status only; provisional, written on the isolated branch `map/live-knowledge-motion-01`; authorizes nothing):** 3. MAP — `MAP-RECOVERY-01`, PR #424, not merged; 4. **`LIVE-KNOWLEDGE-MOTION-01` — implemented locally under the Product Owner's Execution Contract v1.0, provisional, dependency integration pending**: not pushed and no pull request until #424 merges; then rebase, re-validate, one CI cycle and a separate pull request only when authorized; merge only on the Product Owner's explicit authorization (the [record](docs/e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md)); 5. VOICE — `VOICE-RECOVERY`; 6. IDENTITY & PREFERENCES; 7. `QANDEEL-REAL-EXPERIENCE-02` — pending.
+
 > **2026-12-02, `RECOVERY-01` — the revised sequence after the Product Owner's Live Knowledge Motion decision (status only; authorizes nothing beyond the task the Product Owner named):** 1. REPLAY — `REPLAY-RECOVERY-01`, **merged** (PR #422, `2dd88a2d`); 2. INTEL — `INTEL-RECOVERY-01`, **merged** (PR #423, `82344540`, under EX-5; its obligations are `QAN-BL-CI-07`); 3. MAP — `MAP-RECOVERY-01`, current: PR #424, with the Product Owner's Final Correction & Completion round (topic relations drawn, `0211`; video creation on the phone; renaming during a call; the Replay camera `v1.2`; persistent analytical detail), not merged; 4. **`LIVE-KNOWLEDGE-MOTION-01` — approved as the next task, not started**: the live map shows QANDEEL's understanding developing during a call (a topic emerging, development inside a topic, a relation emerging, feedback on development or correction, a truthful withdrawal), only on an authoritative change of knowledge, with no ambient animation and no automatic camera during calls, no second engine and no new LLM call (`QAN-BL-MOT-05`, `HIGH`, a production-release blocker, final acceptance `QANDEEL-REAL-EXPERIENCE-02`); 5. VOICE — `VOICE-RECOVERY`; 6. IDENTITY & PREFERENCES; 7. `QANDEEL-REAL-EXPERIENCE-02` — pending. Each starts only on the Product Owner's explicit authorization. S8B-08 and Stage 9 stay unstarted.
 >
 > **2026-12-02, `RECOVERY-01` — MAP (status only; authorizes nothing beyond the task the Product Owner named):** 1. REPLAY — `REPLAY-RECOVERY-01`, **merged** through PR #422 as `2dd88a2d`; 2. INTEL — `INTEL-RECOVERY-01`, **merged** through PR #423 as `82344540` under the scoped exception EX-5 (engineering integration only, not production launch; its obligations are `QAN-BL-CI-07`, before production release); 3. MAP — `MAP-RECOVERY-01`, active, delivered as one pull request for review, not merged (the [MAP-RECOVERY-01 record](docs/e2e/QANDEEL_MAP_RECOVERY_01_RECORD_v1.md): zoom anchoring, a stable live map, one rename propagation and Replay's camera showing a rename and a return to a topic); 4. VOICE; 5. IDENTITY & PREFERENCES — not started; 6. `QANDEEL-REAL-EXPERIENCE-02` — pending. Whether topic relations are drawn is the Product Owner's decision (`QAN-BL-VIS-03`). S8B-08 and Stage 9 stay unstarted.

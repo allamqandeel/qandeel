@@ -24,7 +24,11 @@ export interface CurrentPersonalWorldState {
 export interface CurrentPersonalWorldController {
   getState(): CurrentPersonalWorldState;
   subscribe(listener: () => void): () => void;
-  /** Read (again). Idempotent while a read is on its way; a READY world stays shown until the new one lands. */
+  /**
+   * Read (again). A READY world stays shown until the new one lands. Asked while a read is on its way, it is coalesced
+   * (D-MOTION-02): ONE more read follows that one, so what was committed meanwhile is never lost, and reads never
+   * overlap, so an older answer never lands after a newer one.
+   */
   refresh(): void;
   /** One Thread of the held world, by id, or null. */
   thread(id: string): CurrentPersonalThread | null;
@@ -43,6 +47,7 @@ export function createCurrentPersonalWorldController(options: CurrentPersonalWor
   let state: CurrentPersonalWorldState = EMPTY;
   let retired = false;
   let reading = false;
+  let again = false;
   const live = () => !retired && options.isCurrent();
   const set = (next: Partial<CurrentPersonalWorldState>) => {
     if (!live()) return;
@@ -51,7 +56,7 @@ export function createCurrentPersonalWorldController(options: CurrentPersonalWor
   };
   const held = (world: CurrentPersonalWorld) => set({ status: 'READY', threads: world.threads, relations: world.relations, asOf: world.asOf });
 
-  return {
+  const controller: CurrentPersonalWorldController = {
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
@@ -60,17 +65,23 @@ export function createCurrentPersonalWorldController(options: CurrentPersonalWor
       };
     },
     refresh() {
-      if (!live() || reading) return;
+      if (!live()) return;
+      if (reading) { again = true; return; }
       reading = true;
       set({ status: state.status === 'READY' ? 'READY' : 'LOADING' });
+      const landed = () => {
+        reading = false;
+        if (again) { again = false; controller.refresh(); }
+      };
       void options.transport.read().then((outcome) => {
-        reading = false;
-        if (!live()) return;
-        if (outcome.kind === 'READ') held(outcome.world);
-        else set({ status: 'UNAVAILABLE' });
+        if (live()) {
+          if (outcome.kind === 'READ') held(outcome.world);
+          else set({ status: 'UNAVAILABLE' });
+        }
+        landed();
       }, () => {
-        reading = false;
         set({ status: 'UNAVAILABLE' });
+        landed();
       });
     },
     thread: (id) => state.threads.find((thread) => thread.id === id) ?? null,
@@ -79,4 +90,5 @@ export function createCurrentPersonalWorldController(options: CurrentPersonalWor
       listeners.clear();
     },
   };
+  return controller;
 }
