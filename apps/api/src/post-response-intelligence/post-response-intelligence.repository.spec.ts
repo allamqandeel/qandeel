@@ -156,3 +156,49 @@ describe('PostResponseIntelligenceRepository.completeUnderstandingCapture', () =
     }
   });
 });
+
+// CTKL-01 Step B (0213, D-CTKL-10 Option R): a validated plan that carries the authorized Reading relations records them
+// FIRST, while the candidate claim is still open, then runs the pinned grounded completion; a plan without them is the
+// pinned one call; a proposal the database does not take stops before the completion.
+describe('PostResponseIntelligenceRepository.completeCandidateProvider', () => {
+  const executionId = '10000000-0000-4000-8000-000000000005';
+  const originalFetch = globalThis.fetch;
+  const originalUrl = process.env.SUPABASE_URL;
+  const originalKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  beforeEach(() => { process.env.SUPABASE_URL = 'https://database.example.test/'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test-key'; });
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = originalUrl;
+    if (originalKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = originalKey;
+  });
+  const candidate = {
+    hypothesisId: '30000000-0000-4000-8000-000000000001', statement: 'You push harder at the end of the month.', type: 'BEHAVIORAL' as const, domain: 'WORK' as const,
+    scope: 'CONVERSATION_SESSION:20000000-0000-4000-8000-000000000002', supportingEvidenceIds: ['memory:30000000-0000-4000-8000-000000000003'],
+    contradictingEvidenceIds: [], assumptions: [], disconfirmingConditions: [],
+  };
+  const grounding = [{ hypothesisId: candidate.hypothesisId, handles: [] }];
+  const relationships = [{ hypothesisId: candidate.hypothesisId, relatedReadingIds: ['30000000-0000-4000-8000-000000000002'] }];
+  const answering = (value: boolean) => { const mock = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => value }); globalThis.fetch = mock as unknown as typeof fetch; return mock; };
+  const calls = (mock: jest.Mock) => mock.mock.calls.map(([url, init]) => [String(url).split('/rest/v1/')[1], JSON.parse((init as RequestInit).body as string)]);
+
+  it('records the relations before the grounded completion, and only when the plan carries them', async () => {
+    const mock = answering(true);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships })).resolves.toBe(true);
+    expect(calls(mock)).toEqual([
+      ['rpc/propose_post_response_reading_relationships_v1', { p_execution_id: executionId, p_relationships: relationships }],
+      ['rpc/complete_post_response_grounded_candidates_v1', { p_execution_id: executionId, p_result_code: 'VALIDATED_CANDIDATES', p_result_payload: [candidate], p_subject_grounding: grounding }],
+    ]);
+    mock.mockClear();
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding })).resolves.toBe(true);
+    expect(calls(mock).map(([rpc]) => rpc)).toEqual(['rpc/complete_post_response_grounded_candidates_v1']);
+    mock.mockClear();
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'NO_ACCEPTED_CANDIDATES' })).resolves.toBe(true);
+    expect(calls(mock)).toEqual([['rpc/complete_post_response_candidate_provider_effect_v1', { p_execution_id: executionId, p_result_code: 'NO_ACCEPTED_CANDIDATES', p_result_payload: null }]]);
+  });
+
+  it('a proposal the database does not take stops before the completion: nothing becomes durable without its relations', async () => {
+    const mock = answering(false);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships })).resolves.toBe(false);
+    expect(calls(mock).map(([rpc]) => rpc)).toEqual(['rpc/propose_post_response_reading_relationships_v1']);
+  });
+});

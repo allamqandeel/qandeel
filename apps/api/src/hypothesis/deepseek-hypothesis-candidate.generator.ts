@@ -20,6 +20,7 @@ import {
 import {
   MAX_SUBJECT_GROUNDING_CANDIDATES, MAX_SUBJECT_GROUNDINGS_PER_CANDIDATE, MAX_SUBJECT_TEXT_LENGTH, SUBJECT_GROUNDING_HANDLE,
 } from './hypothesis-subject-grounding.types';
+import { MAX_READING_RELATIONSHIPS_PER_CANDIDATE } from './hypothesis-reading-relationship.types';
 import {
   deepSeekJsonContent,
   deepSeekJsonRequest,
@@ -87,7 +88,19 @@ const SUBJECT_GROUNDING_INSTRUCTIONS = [
   'Never invent, alter or reuse a handle from elsewhere, never ground a hypothesis to a subject merely because it shares Evidence or wording, and never treat a handle as Evidence; the server validates every handle.',
 ].join(' ');
 
+// CTKL-01 Step B (D-CTKL-10, Option R): joins the instruction ONLY when the server marked at least one shown Reading as
+// relatable, so a request without one is byte-for-byte the instruction it always was.
+const READING_RELATIONSHIP_INSTRUCTIONS = [
+  'An entry of existingActiveHypotheses that carries a readingId is one of the person\'s current Readings; set relatedReadingIds to the readingIds of the existing Readings a proposal substantively bears on - the same matter met in another conversation, a consequence, a condition, a tension with it - or to an empty array when none applies.',
+  'Never invent, alter or reuse a readingId from elsewhere, never relate a proposal merely because it shares Evidence or wording, and never treat a readingId as Evidence; the server validates every id.',
+].join(' ');
+
 function instructionsFor(request: HypothesisGenerationRequest): string {
+  const instructions = baseInstructionsFor(request);
+  return relatableReadingIds(request).length > 0 ? `${instructions} ${READING_RELATIONSHIP_INSTRUCTIONS}` : instructions;
+}
+
+function baseInstructionsFor(request: HypothesisGenerationRequest): string {
   const base = subjectGroundingHandles(request).length > 0 ? `${INSTRUCTIONS} ${SUBJECT_GROUNDING_INSTRUCTIONS}` : INSTRUCTIONS;
   // S8B-03 (E5, M-01): only when a MACHINE_ASR item is supplied.
   return request.eligibleEvidence.some((item) => item.source === 'MACHINE_ASR') ? `${base} ${MACHINE_ASR_SOURCE_GUIDANCE}` : base;
@@ -122,7 +135,10 @@ function providerData(request: HypothesisGenerationRequest) {
       eligibleSubjectGroundings: request.eligibleSubjectGroundings.map(({ handle, subjectText, startedSp, lastAttentionSp }) =>
         ({ handle, subjectText, startedSp, lastAttentionSp })),
     } : {}),
+    // CTKL-01 Step B (D-CTKL-10): a Reading the server marked relatable carries its id - the only identity a relation may
+    // name; every other field is re-picked exactly as before.
     existingActiveHypotheses: request.existingActiveHypotheses.map((item) => ({
+      ...(relatableReadingIds(request).includes(item.id) ? { readingId: item.id } : {}),
       statement: item.statement, type: item.type, domain: item.domain, scope: item.scope,
       supportingEvidenceIds: item.supporting_evidence_ids,
       contradictingEvidenceIds: item.contradicting_evidence_ids,
@@ -139,9 +155,15 @@ function subjectGroundingHandles(request: HypothesisGenerationRequest): readonly
   return (request.eligibleSubjectGroundings ?? []).map((entry) => entry.handle);
 }
 
+/** CTKL-01 Step B: the Readings a proposal may relate to; the field exists in the schema only when the server marked at least one. */
+function relatableReadingIds(request: HypothesisGenerationRequest): readonly string[] {
+  return request.relatableReadingIds ?? [];
+}
+
 function proposalSchema(request: HypothesisGenerationRequest) {
   const evidenceIds = request.eligibleEvidence.map((item) => item.evidenceId);
   const handles = subjectGroundingHandles(request);
+  const relatable = relatableReadingIds(request);
   const textList = (maxItems: number) => ({ type: 'array', minItems: 0, maxItems, items: { type: 'string' } });
   const evidenceList = {
     type: 'array', minItems: 0, maxItems: MAX_GENERATION_EVIDENCE_ITEMS,
@@ -159,6 +181,7 @@ function proposalSchema(request: HypothesisGenerationRequest) {
             'statement', 'type', 'domain', 'scope', 'supportingEvidenceIds',
             'contradictingEvidenceIds', 'assumptions', 'disconfirmingConditions',
             ...(handles.length > 0 ? ['subjectGroundingHandles'] : []),
+            ...(relatable.length > 0 ? ['relatedReadingIds'] : []),
           ],
           properties: {
             statement: { type: 'string' },
@@ -176,6 +199,14 @@ function proposalSchema(request: HypothesisGenerationRequest) {
               subjectGroundingHandles: {
                 type: 'array', minItems: 0, maxItems: MAX_SUBJECT_GROUNDINGS_PER_CANDIDATE,
                 items: { type: 'string', enum: [...handles] },
+              },
+            } : {}),
+            // CTKL-01 Step B (D-CTKL-10): an enum over the ids of the Readings the server marked relatable, enforced by
+            // validProposal - the provider can only ever select, never author, a relation.
+            ...(relatable.length > 0 ? {
+              relatedReadingIds: {
+                type: 'array', minItems: 0, maxItems: MAX_READING_RELATIONSHIPS_PER_CANDIDATE,
+                items: { type: 'string', enum: [...relatable] },
               },
             } : {}),
           },
@@ -213,7 +244,16 @@ function validRequest(request: HypothesisGenerationRequest): boolean {
     Number.isSafeInteger(request.maxCandidateCount) && request.maxCandidateCount >= 1 &&
     request.maxCandidateCount <= MAX_GENERATED_HYPOTHESIS_CANDIDATES &&
     (request.himContext === undefined || validHimContext(request.himContext)) &&
-    (request.eligibleSubjectGroundings === undefined || validSubjectGroundingUniverse(request.eligibleSubjectGroundings));
+    (request.eligibleSubjectGroundings === undefined || validSubjectGroundingUniverse(request.eligibleSubjectGroundings)) &&
+    (request.relatableReadingIds === undefined || validRelatableReadingIds(request));
+}
+
+// CTKL-01 Step B: the relatable Readings are a bounded, duplicate-free subset of the Readings actually shown - nothing else.
+function validRelatableReadingIds(request: HypothesisGenerationRequest): boolean {
+  const ids = request.relatableReadingIds;
+  const shown = new Set(request.existingActiveHypotheses.map((item) => item.id));
+  return Array.isArray(ids) && ids.length <= MAX_ACTIVE_HYPOTHESES && new Set(ids).size === ids.length &&
+    ids.every((id) => typeof id === 'string' && shown.has(id));
 }
 
 // T-03C R2: the exact bounded universe presentation - opaque v5 handles, unique,
@@ -262,13 +302,22 @@ function validProposal(value: unknown, request: HypothesisGenerationRequest): bo
   // supplied a non-empty universe; without one it may only be absent or empty.
   const handles = subjectGroundingHandles(request);
   const grounded = 'subjectGroundingHandles' in item;
-  const expected = handles.length > 0 ? [...fields, 'subjectGroundingHandles'] : grounded ? [...fields, 'subjectGroundingHandles'] : fields;
+  // CTKL-01 Step B: relatedReadingIds likewise - required exactly when the server marked a relatable Reading; otherwise
+  // it may only be absent or empty.
+  const relatable = relatableReadingIds(request);
+  const related = 'relatedReadingIds' in item;
+  const expected = [
+    ...fields,
+    ...(handles.length > 0 || grounded ? ['subjectGroundingHandles'] : []),
+    ...(relatable.length > 0 || related ? ['relatedReadingIds'] : []),
+  ];
   if (Object.keys(item).length !== expected.length || expected.some((field) => !(field in item)) ||
     !validText(item.statement, MAX_STATEMENT_LENGTH) || !HYPOTHESIS_TYPES.includes(item.type as never) ||
     item.domain !== request.domain || item.scope !== request.scope ||
     !validTextList(item.assumptions, MAX_ASSUMPTIONS) ||
     !validTextList(item.disconfirmingConditions, MAX_DISCONFIRMING_CONDITIONS)) return false;
   if (grounded && !validHandleList(item.subjectGroundingHandles, new Set(handles))) return false;
+  if (related && !validRelatedReadingList(item.relatedReadingIds, new Set(relatable))) return false;
   const allowed = new Set(request.eligibleEvidence.map((evidence) => evidence.evidenceId));
   return validEvidenceList(item.supportingEvidenceIds, allowed) &&
     validEvidenceList(item.contradictingEvidenceIds, allowed);
@@ -277,6 +326,10 @@ function validProposal(value: unknown, request: HypothesisGenerationRequest): bo
 function validHandleList(value: unknown, allowed: ReadonlySet<string>): boolean {
   return Array.isArray(value) && value.length <= MAX_SUBJECT_GROUNDINGS_PER_CANDIDATE &&
     new Set(value).size === value.length && value.every((handle) => typeof handle === 'string' && allowed.has(handle));
+}
+function validRelatedReadingList(value: unknown, allowed: ReadonlySet<string>): boolean {
+  return Array.isArray(value) && value.length <= MAX_READING_RELATIONSHIPS_PER_CANDIDATE &&
+    new Set(value).size === value.length && value.every((id) => typeof id === 'string' && allowed.has(id));
 }
 
 function validText(value: unknown, maximum: number): boolean {

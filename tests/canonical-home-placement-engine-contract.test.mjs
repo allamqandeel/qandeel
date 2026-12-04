@@ -652,14 +652,25 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   // E-C reads the caller's own topic that has a committed Home (as 0199 / 0211 read it) and the reply context reads the
   // caller's own Threads; so it names the Thread table exactly eight times and the Home table exactly once, in E-C's one
   // read JOIN. It creates, alters, writes or deletes no Thread / Home row, references no Thread and defines no placement.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 Step B (D-CTKL-15, 2026-12-04), declared: 0213 §7b re-creates 0072's
+  // appearance recorder with its write boundary (the open head only), and the recorder's own ownership check
+  // (t.id = … AND t.user_id = …) is the NINTH mention, on the same terms (a read of the person's own Thread; no Thread /
+  // Home row created, altered, written or deleted) — as tests/thread-establishment-evaluator-contract.test.mjs pins it. Step B also
+  // CREATEs the three Option R tables (a turn's Reading supply, a Reading's relationships and the proposal that precedes
+  // them), each a Reading's or a turn's own fact — none a Thread / Home table — and their REFERENCES name the Session,
+  // the turn, the person, the Reading and the execution; still no Thread.
   const KNOWLEDGE_LINKS_MIGRATION = '0213_cross_topic_knowledge_links_01_v1.sql';
   const knowledgeLinks = read(`database/migrations/${KNOWLEDGE_LINKS_MIGRATION}`);
   assert.doesNotMatch(knowledgeLinks, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread(?:s|_homes)\b|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread(?:s|_homes)\b|REFERENCES public\.conversation_thread|osdap|home_placement|home_anchor|canonical_spatial/iu,
     `${KNOWLEDGE_LINKS_MIGRATION} creates, writes or restructures no Thread / Home table, references no Thread and computes no placement`);
-  assert.deepEqual(knowledgeLinks.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu), ['ALTER TABLE public.conversation_thread_semantic_relations'],
-    `${KNOWLEDGE_LINKS_MIGRATION} alters exactly one table: the 0210 relation ledger`);
-  assert.deepEqual(knowledgeLinks.match(/REFERENCES public\.\w+/gu), ['REFERENCES public.conversation_sessions'], `${KNOWLEDGE_LINKS_MIGRATION} its one reference is the anchor's Session`);
-  assert.equal((knowledgeLinks.match(/conversation_threads\b/gu) ?? []).length, 8, `${KNOWLEDGE_LINKS_MIGRATION} names the Thread table exactly eight times`);
+  assert.deepEqual(knowledgeLinks.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu), ['ALTER TABLE public.conversation_thread_semantic_relations',
+    'CREATE TABLE public.conversation_turn_reading_supplies', 'CREATE TABLE public.hypothesis_reading_relationships', 'CREATE TABLE public.hypothesis_reading_relationship_proposals'],
+    `${KNOWLEDGE_LINKS_MIGRATION} alters exactly one table (the 0210 relation ledger) and creates the three Option R tables, none of them a Thread / Home table`);
+  assert.deepEqual(knowledgeLinks.match(/REFERENCES public\.\w+/gu), ['REFERENCES public.conversation_sessions', 'REFERENCES public.conversation_turns', 'REFERENCES public.users',
+    'REFERENCES public.conversation_sessions', 'REFERENCES public.hypotheses', 'REFERENCES public.users', 'REFERENCES public.post_response_intelligence_executions',
+    'REFERENCES public.post_response_intelligence_executions', 'REFERENCES public.users'],
+    `${KNOWLEDGE_LINKS_MIGRATION} references the anchor's Session and the Option R tables' Session, turn, person, Reading and execution; no Thread`);
+  assert.equal((knowledgeLinks.match(/conversation_threads\b/gu) ?? []).length, 9, `${KNOWLEDGE_LINKS_MIGRATION} names the Thread table exactly nine times`);
   assert.equal((knowledgeLinks.match(/conversation_thread_homes/gu) ?? []).length, 1, `${KNOWLEDGE_LINKS_MIGRATION} names the Home table exactly once`);
   assert.match(knowledgeLinks, /FROM public\.conversation_threads t\s+JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id\s+WHERE t\.id = p_thread_id AND t\.user_id = caller/u,
     `${KNOWLEDGE_LINKS_MIGRATION} E-C reads the caller's own topic that has a committed Home`);

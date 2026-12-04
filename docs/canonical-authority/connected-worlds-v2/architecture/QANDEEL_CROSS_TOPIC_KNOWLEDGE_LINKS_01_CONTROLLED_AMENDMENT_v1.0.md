@@ -5,8 +5,10 @@ Amendment & Parallel Execution Authorization, 2026-12-03: D-CTKL-01 option B, D-
 package CTKL-01/SRS, D-CTKL-03, D-CTKL-04 expanded, the mandatory cross-session Reading evolution) — CP-1 IMPLEMENTED
 LOCALLY (migration 0213, the API; checkpoint cebb5575) — CP-1 CONDITIONALLY ACCEPTED (ENGINEERING ONLY) BY THE PRODUCT
 OWNER'S CP-1 Conditional Acceptance — Final PO Decisions & Targeted Completion Authorization (2026-12-03), WHICH ADDS
-D-CTKL-05 (time zone, a CP-2 obligation), D-CTKL-09 (selectedBy internal) AND THE OWNERSHIP CORRECTIONS OF §5 — CP-2
-PENDING — NOT PUSHED — NOT MERGED — NOT EFFECTIVE`. It binds only when the CROSS-TOPIC-KNOWLEDGE-LINKS-01 pull request
+D-CTKL-05 (time zone, a CP-2 obligation), D-CTKL-09 (selectedBy internal) AND THE OWNERSHIP CORRECTIONS OF §5 — STEP B
+IMPLEMENTED LOCALLY 2026-12-04 UNDER THE PRODUCT OWNER'S "Final PO Decisions, Semantic Retrieval Completion & Scalable
+Knowledge Delivery" (D-CTKL-10 option R as C-7, D-CTKL-11 and the §12 admission as C-8, D-CTKL-13 measured and unchanged,
+D-CTKL-15 done, D-CTKL-16 routed; §5.8) — CP-2 PENDING — NOT PUSHED — NOT MERGED — NOT EFFECTIVE`. It binds only when the CROSS-TOPIC-KNOWLEDGE-LINKS-01 pull request
 merges on the Product Owner's explicit authorization. Until then every provision it amends stays in force as written.
 Every statement below that a limit is removed, an item resolved or an observer unchanged is **conditional on CP-2's
 integrated evidence** (§5.4); none is claimed by this text alone.
@@ -127,12 +129,49 @@ existing authority. The model still decides whether anything relates, what a top
 
 ### C-6 — What this amendment does not do
 
-No new relationship kind or storage beyond the anchor columns; no Reading↔Reading cross-topic relation storage
-(nothing authoritative produces it); no prompt restriction; no relevance ranking; no voice remediation; no Replay
+No relationship kind taxonomy, no Reading↔Reading link ledger (option L), no auto-linking by similarity or
+co-occurrence, no second intelligence engine (Step B implemented option R only — C-7: a relationship is a Reading's own
+fact); no visible event for mere retrieval (D-CTKL-11; C-8 is internal admission); no change to a bound, an ordering
+clause, a share, a score or a threshold of the reply context (D-CTKL-13: measured, the decision stays the Product
+Owner's); no embedding dependency (D-CTKL-12: a recommendation only); no dialect dictionary (D-CTKL-16: routed to the
+tokenizer's owner); no prompt restriction; no relevance ranking; no voice remediation; no Replay
 restriction; no second projection or notification mechanism; no polling; no backfill of legacy relation records; no
 change to Motion's observer (`knowledge-motion.ts`) is made: under C-2 its `later()` branch is expected to see formation,
 revision and withdrawal, and its `same()` branch to become unreachable for relations, without a line changed - an
 expectation confirmed only by CP-2's integrated evidence (§5.4).
+
+### C-7 — A relationship between Readings is a Reading's own fact (D-CTKL-10, option R, the minimum; Step B)
+
+1. A Reading may name the Readings it stands in relation to: a nullable array of at most eight distinct Reading ids,
+   never itself, each the person's own, not retired, and in the Session's context (the C-5 universe, as widened by C-8)
+   at the instant the Readings are persisted. The relation has no kind; the Reading's statement says in words how they
+   stand (`0213` §7d: `hypothesis_reading_relationships`).
+2. It is formed only by the generation that forms the Reading: proposed while the candidate claim is open (the
+   generation may re-propose until then; `propose_post_response_reading_relationships_v1`, service role) and judged
+   against the durable candidate set and canonical truth in the same transaction that persists the Readings
+   (`persist_authorized_reading_relationships_v1`, inside the `0072` generation persistence). A proposal that does not
+   match the durable set, a target that does not exist, a related Reading that is no longer admissible, or an identity
+   conflict fails the persistence closed: no Reading is written without the relations it was authorized with; an identical
+   replay writes nothing. The API offers the model exactly the reliable active Readings it is shown as the relatable
+   universe, and its authority rejects — never silently un-relates — a candidate whose list is malformed, over the bound,
+   duplicated or outside that universe.
+3. Everything a Reading has, the relation inherits by being the Reading's own fact: lifecycle, contest, exact-version
+   Confidence, reliance, events under the `0072` law, appearance, E-C (`relatedReadingIds`, null when none), Replay and
+   Motion. A related Reading's later retirement is read where its standing always was; nothing cascades. The account
+   erasure removes the rows. The map's rendering of a relation, if any, is CP-2's integration on Task 5's components.
+
+### C-8 — The reply's supply is internal admission, not an event (D-CTKL-11; the directive's §12; Step B)
+
+1. Retrieval is not knowledge formation: a Reading the reply consulted leaves no visible event, no appearance and no
+   Replay moment (the consultation disclosure of record §7 item 6 stays undecided).
+2. The Readings a reply actually received are recorded for the person's open turn
+   (`conversation_turn_reading_supplies`; `record_turn_reading_supply_v1`, service role; the turn's own person and
+   Session; one to eight of the person's Readings; the first record is the record, an identical replay a no-op, a
+   different one refused; fail-soft for the turn). Once that turn COMPLETED — never while it generates, never from a
+   failed turn — they are in the Session's context (`reading_in_session_context_v1`'s third disjunct), so the Session's
+   own execution may develop them exactly as C-5.2 develops a topic-bound Reading: as that Session's event at its capture
+   position, attributed to its own fresh Memory, authorized by the same batch core; the model still decides whether
+   anything relates. The live-call path is CP-2.
 
 ## 3. Amendments to earlier authority (each binds only on merge)
 
@@ -154,6 +193,8 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
 - `QAN-BL-CTX-01`: not reopened; C-4 is additive provenance and database-side selection by two existing authorities, not
   a relevance ranking; its owner stays `QAN-CTX-01`. The targeted completion recorded in it the cross-conversation
   retrieval portion CP-1 addresses, what still needs proof and the residual that stays with its owner (§5.6; record §11.3).
+  Step B appended the abundance measurement (D-CTKL-13; no bound, order or ranking changed), C-8 and the D-CTKL-12
+  recommendation (§5.8).
 - `QAN-BL-INTEL-07`, `QAN-BL-MOT-05`, `QAN-BL-VOICE-10/11`, `QAN-BL-INTEL-08`, `QAN-BL-CI-07`: unchanged;
   `HONOR-CORR-01` stays suspended.
 
@@ -194,3 +235,14 @@ real-intelligence acceptance — and corrected this amendment as follows. Eviden
 7. **`CTKL-01 REAL-INTELLIGENCE ACCEPTANCE`** replaces the name `QRE-02` for the real-provider plan (record §8); before
    any paid run the task returns the synthetic conversations, questions, provider / model, call counts, cost, evidence
    and acceptance method, including the implicit cross-topic scenario.
+8. **Step B (2026-12-04, the Product Owner's "Final PO Decisions, Semantic Retrieval Completion & Scalable Knowledge
+   Delivery").** D-CTKL-10: option R, the minimum, implemented as C-7 (no kind taxonomy, no ledger, no second engine).
+   D-CTKL-11 with the directive's §12: C-8 (retrieval is not formation; the reply's supply is internal admission; the
+   smallest model-owned path, attribution / authorization / capture preserved). D-CTKL-12: one compact recommendation
+   (`SEMANTIC_RETRIEVAL_RECOMMENDATION_v1`) before any new dependency; nothing built. D-CTKL-13: the bounds (32 / 16 / 48;
+   32 terms; 8 / 24,000) measured under abundance and kept; `selectedBy` internal; the failure handling (whole-context
+   omission) kept as the safe degradation; the §7 item 7 decision stays the Product Owner's with the numbers. D-CTKL-14:
+   the keyset cursor is CP-2. D-CTKL-15: done (`0213` §7b). D-CTKL-16: routed to the tokenizer's owner with exact inputs;
+   no dialect dictionary. The directive's §10: the reliance leaf parse-once and the reply-context read's one correction
+   with identical semantics proven (record §15.4). Every statement of C-7 / C-8 binds only on merge; the same-SP and
+   Replay proofs of a relationship Reading and of a supplied Reading's development are CP-2's integrated evidence.

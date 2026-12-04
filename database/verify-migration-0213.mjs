@@ -5,7 +5,8 @@
 //   K0  catalogue: the disclosure anchor on the relation ledger (nullable, checked, cascaded, indexed, no client grant); the
 //       redefined statements in place; the batch core is 0150's statement with exactly the one widened predicate
 //       (re-derived here from 0150's own file); 0032's wrapper pins kept; owners, definer posture, empty search_path and
-//       the role surface of every new or redefined function; live state v2 = v1 plus one column
+//       the role surface of every new or redefined function; live state v2 = v1 plus one column; (K0d) the three Step B
+//       relations (owner, RLS, no role privilege, erasure registry, cascades) and the reliance leaf re-created parse-once
 //   S1  the semantic revision (SRS, S2): a RECORDED relation or name advances the person's World Semantic Clock by exactly
 //       one, stamped on every new relation record as its anchor at the Session's Live Head (a same-SP event); a rename
 //       advances it world-only; ALREADY_RECORDED and a refused write advance nothing; the person's temporal snapshot v2
@@ -22,11 +23,28 @@
 //       projection v2 applies it; bounded pages with a total; nothing of another person; the projection's own refusals
 //   S6  the reply context: the most recently updated Readings AND the ones relevant to this turn (topic continuity,
 //       evidence terms), each with its topic's present name and its conversation's day; recency alone no longer decides
+//       (Step B, §10: the read's relevance predicates are two sets built once and the chosen rows fetched by key - proven
+//       identical row for row to the per-row shape on five abundance profiles, CONTEXT_SELECTION_PROOF_v1; S6 pins the rows)
+//   S8  D-CTKL-15: the appearance recorder writes at the Session's open head only; a sealed or uncommitted position, an
+//       unreserved same-SP sequence and a World version ahead of the clock are REFUSED at the write boundary (nothing
+//       written, the sealed position byte-identical), the idempotent answer for an existing open appearance is kept.
 //   S7  cross-session Reading evolution: a Reading of conversation A, bound to a topic of conversation B, is an association
 //       target in B's own execution; its growth appears in B from that position and never in A's history; a Reading of
 //       another conversation NOT in B's context, or another person's, is still rejected whole
+//   S9  D-CTKL-10 (Option R, Step B): a relationship between Readings is a Reading's own fact - proposed by the generation
+//       while its candidate claim is open (replaceable), judged against the durable candidate set and canonical truth when
+//       the Readings are persisted, in the SAME transaction; another person's, a retired, an unknown, a self, a duplicate,
+//       an over-long or a malformed relation is refused at the write boundary; a proposal that does not match the durable
+//       set, or a related Reading retired meanwhile, fails the persistence closed (no Reading without the relations it was
+//       authorized with); an identical replay writes nothing; a generation that proposed nothing persists as before; the
+//       topic knowledge read shows the forward relation; the roles stay where §8 put them
+//   S10 §12 / D-CTKL-11 (Step B) the reply's supply: the Readings a reply received are recorded for the person's OPEN
+//       turn only (service_role; the turn's own person and Session; one to eight of the person's Readings; the first
+//       record is the record, an identical replay a no-op, a different one refused); they enter the Session's context
+//       only once the turn COMPLETED - never while it generates, never from a failed turn - where the Session's own
+//       execution develops them as that Session's event, with no appearance (no topic of the Session bound them)
 //   C1  committed: two connections serialize on the person's World Semantic Clock in commit order; a rolled-back writer
-//       leaves no revision behind; the fixture is removed through the account erasure
+//       leaves no revision behind; the fixture - the Step B relations included - is removed through the account erasure
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -66,6 +84,12 @@ const KNOWLEDGE = 'public.get_my_thread_knowledge_v1(uuid,integer,integer)';
 const CONTEXT = 'public.get_my_reading_context_v1(uuid,text[],integer,integer)';
 const BACKGROUND = 'public.background_apply_hypothesis_evidence_update_v1(uuid,uuid,uuid,uuid,integer,text,text)';
 const BACKGROUND_IDS = 'public.background_session_context_reading_ids_v1(uuid,uuid)';
+const SUPPLY = 'public.record_turn_reading_supply_v1(uuid,uuid[])';
+const PROPOSE = 'public.propose_post_response_reading_relationships_v1(uuid,jsonb)';
+const PERSIST_REL = 'public.persist_authorized_reading_relationships_v1(uuid)';
+const GEN_WRAPPER = 'public.persist_post_response_hypothesis_generation_v1(uuid)';
+const L1 = 'public.personal_evidence_standing_v1(uuid,text,timestamptz)';
+const STEP_B_TABLES = ['public.conversation_turn_reading_supplies', 'public.hypothesis_reading_relationships', 'public.hypothesis_reading_relationship_proposals'];
 const BATCH_CORE = 'public.execute_post_response_hypothesis_update_batch_v1_core(uuid,jsonb)';
 const READ = 'public.get_my_thread_relations_v1(uuid,integer)';
 const MOMENT3 = 'public.read_my_replay_moment_analysis_v3(uuid,uuid,integer)';
@@ -283,6 +307,7 @@ async function verifyCatalogue(report) {
       [SESSION_THREADS, true, []], [IN_CONTEXT, true, []],
       [KNOWLEDGE, true, ['authenticated']], [CONTEXT, true, ['authenticated']],
       [BACKGROUND, true, ['service_role']], [BACKGROUND_IDS, true, ['service_role']], [BATCH_CORE, true, []],
+      [SUPPLY, true, ['service_role']], [PROPOSE, true, ['service_role']], [PERSIST_REL, true, []], [GEN_WRAPPER, true, ['service_role']],
     ];
     for (const [fn, definer, granted] of expected) {
       const [p] = await rows('SELECT pg_get_userbyid(proowner) AS owner, prosecdef AS definer, proconfig AS config FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
@@ -318,6 +343,33 @@ async function verifyCatalogue(report) {
     const [{ writer }] = await rows('SELECT prosrc AS writer FROM pg_proc WHERE oid = $1::regprocedure', [UNDERSTAND]);
     assert.equal((writer.match(/historical_capture_begin_v1/gu) ?? []).length, 1, 'one capture, after the deltas are known');
     assert.ok(writer.indexOf("RETURN 'ALREADY_RECORDED'") < writer.indexOf('historical_capture_begin_v1'), 'nothing to write: no capture, no revision');
+  });
+  await report.section('K0d Step B: the three new relations (owner, RLS, no role privilege, erasure registry, cascades) and the reliance leaf (parse-once plpgsql, STABLE, the caller\'s rights, the 0186 law)', async () => {
+    await owner();
+    for (const t of STEP_B_TABLES) {
+      const [c] = await rows('SELECT relrowsecurity AS rls, pg_get_userbyid(relowner) AS owner FROM pg_class WHERE oid = $1::regclass', [t]);
+      assert.deepEqual([c.rls, c.owner], [true, 'postgres'], t);
+      for (const role of ['anon', 'authenticated', 'service_role']) {
+        for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+          const [{ ok }] = await rows('SELECT has_table_privilege($1, $2, $3) AS ok', [role, t, priv]);
+          assert.equal(ok, false, `${role} ${priv} on ${t}`);
+        }
+      }
+      const [{ n }] = await rows("SELECT count(*)::int AS n FROM account_erasure_private.coverage_registry WHERE relation = $1::regclass::text AND coverage = 'ACCOUNT_CASCADE'", [t]);
+      assert.equal(n, 1, `${t} is registered ACCOUNT_CASCADE`);
+      const fks = await rows('SELECT confrelid::regclass::text AS target, confdeltype AS on_delete FROM pg_constraint WHERE conrelid = $1::regclass AND contype = \'f\' ORDER BY 1', [t]);
+      assert.ok(fks.length >= 2 && fks.every((k) => k.on_delete === 'c'), `${t}: every reference cascades (${JSON.stringify(fks)})`);
+      assert.ok(fks.some((k) => k.target === 'users'), `${t} references the account`);
+    }
+    const [leaf] = await rows('SELECT l.lanname AS lang, p.provolatile AS volatility, p.prosecdef AS definer, p.proconfig AS config, p.prosrc AS src FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang WHERE p.oid = $1::regprocedure', [L1]);
+    assert.deepEqual([leaf.lang, leaf.volatility, leaf.definer, leaf.config], ['plpgsql', 's', false, ['search_path=""']], 'the reliance leaf: parse-once, STABLE, the caller\'s rights (0186\'s posture)');
+    assert.equal((leaf.src.match(/personal_evidence_memory_id_v1\(/gu) ?? []).length, 1, 'the evidence link is parsed exactly once per call');
+    const order = ['WITHDRAWN', 'CORRECTED', 'NOT_SELF', 'UNATTRIBUTED', 'LAPSED', 'CURRENT'].map((st) => leaf.src.indexOf(`THEN '${st}'`)).concat(leaf.src.indexOf("ELSE 'OTHER'"));
+    assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), `the 0186 standings in the 0186 order (${order})`);
+    for (const [fn, marker] of [[IN_CONTEXT, 'conversation_turn_reading_supplies'], [BACKGROUND_IDS, 'LIMIT 32'], [GEN_WRAPPER, 'persist_authorized_reading_relationships_v1'], [GEN_WRAPPER, 'persist_authorized_subject_groundings_v1'], [KNOWLEDGE, 'relatedReadingIds']]) {
+      const [{ src }] = await rows('SELECT prosrc AS src FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
+      assert.ok(src.includes(marker), `${fn} carries ${marker}`);
+    }
   });
 }
 
@@ -754,6 +806,51 @@ async function verifyBehaviour(report) {
       await refused(async () => { await asRole('anon'); await q(`SELECT * FROM ${bare(CONTEXT)}(NULL, NULL, 32, 16)`); }, ['42501']);
     });
 
+    await report.isolated('S8 D-CTKL-15 the appearance recorder writes at the Session\'s open head only: a sealed position, an uncommitted position, an unreserved sequence and a World version ahead of the clock are refused at the write boundary, not merely detected after the fact', async () => {
+      const A = await human();
+      const conv = await rt.provisionConversation(A, { turns: 2, unitsPerTurn: 1 }); // head 2
+      await owner();
+      const X = await thread(A, conv.session, conv.units[0], 'الجنينة', { worldVersion: conv.baseline + 1 });
+      await q('SELECT * FROM public.historical_capture_begin_v1($1, $2, false)', [A, conv.session]);
+      const h = await reading(A, scopeOf(conv.session), { statement: 'Known at position 2.' });
+      const ctx = (await rows('SELECT * FROM public.historical_capture_context_v1($1)', [A]))[0];
+      const bound = await bind(A, conv.session, X, h, ctx.session_position, ctx.same_sp_event_sequence, ctx.world_version);
+      assert.equal(bound.bound_sp, 2, 'at the open head, from the capture context: recorded');
+      await nextTransaction();
+      await rt.commitMessage(A, conv); // 3
+      const p4 = await rt.commitMessage(A, conv); // 4: positions 1..3 are sealed
+      await owner();
+      const before2 = await project(A, conv.session, 2);
+      // h2 is formed under the Session's capture at the head (as production forms every Reading): known at 4, bound to nothing yet.
+      await q('SELECT * FROM public.historical_capture_begin_v1($1, $2, false)', [A, conv.session]);
+      const h2 = await reading(A, scopeOf(conv.session), { statement: 'A second Reading, bound to nothing yet.' });
+      const ctx4 = (await rows('SELECT * FROM public.historical_capture_context_v1($1)', [A]))[0];
+      const wv = Number((await rows('SELECT current_version FROM public.historical_world_semantic_clocks WHERE user_id = $1', [A]))[0].current_version);
+      const seq = Number((await rows('SELECT same_sp_event_sequence FROM public.session_semantic_clocks WHERE session_id = $1', [conv.session]))[0].same_sp_event_sequence);
+      // Negative controls: the owner role (the only role that can call it) asks for a SEALED position (2), an UNCOMMITTED
+      // position (head + 1), a same-SP sequence the clock has not reserved, and a World version ahead of the clock.
+      await refused(() => bind(A, conv.session, X, h2, 2, 1, wv), ['55000']);
+      await refused(() => bind(A, conv.session, X, h2, p4.sp + 1, 1, wv), ['55000']);
+      await refused(() => bind(A, conv.session, X, h2, p4.sp, seq + 7, wv), ['55000']);
+      await refused(() => bind(A, conv.session, X, h2, p4.sp, 1, wv + 50), ['55000']);
+      await owner();
+      assert.equal((await rows('SELECT count(*)::int AS n FROM public.thread_reading_bindings WHERE hypothesis_id = $1', [h2]))[0].n, 0, 'nothing was written');
+      const families = ({ revision, live_head, ...rest }) => rest; // the revision token follows the person's World clock by design
+      assert.deepEqual(families(await project(A, conv.session, 2)), families(before2), 'the sealed position families are byte-identical: prevented, not detected');
+      // The idempotent answer for an EXISTING open appearance is unchanged (it writes nothing, whatever the coordinates say).
+      const again = await bind(A, conv.session, X, h, 2, 1, wv);
+      assert.deepEqual([again.binding_id, again.bound_sp], [bound.binding_id, 2]);
+      // The head, from the same capture context every production caller writes from: recorded.
+      const ok = await bind(A, conv.session, X, h2, ctx4.session_position, ctx4.same_sp_event_sequence, ctx4.world_version);
+      assert.equal(ok.bound_sp, p4.sp);
+      await nextTransaction();
+      assert.ok((await project(A, conv.session, p4.sp)).thread_reading_appearances.some((a) => a.hypothesisId === h2 && a.threadId === X), 'the head shows the appearance');
+      // No application role may call the recorder.
+      await refused(async () => { await asRole('service_role'); await q('SELECT * FROM public.record_thread_reading_appearance_v1($1, $2, $3, $4, $5, 1, $6)', [A, conv.session, X, h2, p4.sp, wv]); }, ['42501']);
+      await refused(async () => { await asRole('authenticated', A); await q('SELECT * FROM public.record_thread_reading_appearance_v1($1, $2, $3, $4, $5, 1, $6)', [A, conv.session, X, h2, p4.sp, wv]); }, ['42501']);
+      await owner();
+    });
+
     await report.isolated('S7 cross-session Reading evolution: a Reading of A, bound to a topic of B, grows in B\'s own execution; B shows it from there, A\'s history never does; out-of-context targets stay rejected', async () => {
       const A = await human();
       const convA = await rt.provisionConversation(A, { turns: 2, unitsPerTurn: 1 });
@@ -854,6 +951,196 @@ async function verifyBehaviour(report) {
       assert.deepEqual(await rows(`SELECT * FROM ${bare(BACKGROUND)}($1, $2, $3, $4, 1, $5, 'SUPPORTING')`, [A, convB.session, randomUUID(), rLoose, `memory:${mem2}`]), [], 'a Reading outside the context: nothing');
       await owner();
     });
+    await report.isolated('S9 D-CTKL-10 (Option R): a relationship between Readings is a Reading\'s own fact - proposed while the candidate claim is open, judged against the durable set and canonical truth at persistence in the same transaction; refused, replaced, matched or failed closed; shown forward by the topic knowledge read', async () => {
+      const A = await human();
+      const conv = await rt.provisionConversation(A, { turns: 2, unitsPerTurn: 1 });
+      await owner();
+      const X = await thread(A, conv.session, conv.units[0], 'الشغل', { worldVersion: conv.baseline + 1 });
+      const rOwn = await reading(A, scopeOf(conv.session), { statement: 'A Reading of this conversation.' });
+      const rOther = await reading(A, `CONVERSATION_SESSION:${randomUUID()}`, { statement: 'A Reading of another conversation of the same person.' });
+      const rRetired = await reading(A, scopeOf(conv.session), { status: 'RETIRED', statement: 'A retired Reading.' });
+      const B = await human();
+      const rB = await reading(B, 'verifier-0213 their scope', { statement: 'Another person\'s Reading.' });
+      const mem = await memory(A, 'بقول إن الشغل بيزيد آخر الشهر');
+      const evidence = `memory:${mem}`;
+      const candidate = (id, statement) => ({ assumptions: [], contradictingEvidenceIds: [], disconfirmingConditions: [], domain: 'WORK', hypothesisId: id, scope: scopeOf(conv.session), statement, supportingEvidenceIds: [evidence], type: 'BEHAVIORAL' });
+      // One generation of this conversation: acquired, its intent authorized, its candidate claim open.
+      const generation = async () => {
+        const pos = await rt.commitMessage(A, conv);
+        pos.turn = conv.units.at(-1).turn;
+        await owner();
+        const e = randomUUID();
+        await rows('SELECT * FROM public.acquire_post_response_intelligence_execution_v1($1, $2, $3, $4, $5, $6, $7, $8)', [e, randomUUID(), A, conv.session, pos.turn, '2.0', 'FAST', 'ALLOW']);
+        await asRole('service_role');
+        assert.equal((await rows('SELECT public.claim_post_response_intelligence_effect_v1($1, $2) AS ok', [e, 'INTENT_PROVIDER']))[0].ok, true);
+        assert.equal((await rows('SELECT public.complete_post_response_intent_provider_effect_v1($1, $2, $3::jsonb) AS ok', [e, 'INTENT_AUTHORIZED', JSON.stringify({
+          problem: { text: 'الشغل بيزيد آخر الشهر', source: 'CURRENT_USER_TURN', sourceTurnId: pos.turn }, domain: 'WORK',
+          scope: { kind: 'CONVERSATION_SESSION', sessionId: conv.session, serialized: scopeOf(conv.session) }, evidenceIds: [evidence] })]))[0].ok, true);
+        assert.equal((await rows('SELECT public.claim_post_response_intelligence_effect_v1($1, $2) AS ok', [e, 'CANDIDATE_PROVIDER']))[0].ok, true);
+        await owner();
+        return { e, turn: pos.turn, sp: pos.sp };
+      };
+      const durable = async (e, candidates) => {
+        await asRole('service_role');
+        assert.equal((await rows('SELECT public.complete_post_response_candidate_provider_effect_v1($1, $2, $3::jsonb) AS ok', [e, 'VALIDATED_CANDIDATES', JSON.stringify(candidates)]))[0].ok, true, 'the candidate set became durable');
+        assert.equal((await rows('SELECT public.claim_post_response_intelligence_effect_v1($1, $2) AS ok', [e, 'HYPOTHESIS_PERSISTENCE']))[0].ok, true);
+        await owner();
+      };
+      // On a refusal the transaction is aborted; `refused` rolls back to its savepoint, which restores the role.
+      const propose = async (e, relationships) => { await asRole('service_role'); const [{ ok }] = await rows(`SELECT ${bare(PROPOSE)}($1, $2::jsonb) AS ok`, [e, JSON.stringify(relationships)]); await owner(); return ok; };
+      const persist = async (e) => { await asRole('service_role'); const [{ ok }] = await rows(`SELECT ${bare(GEN_WRAPPER)}($1) AS ok`, [e]); await owner(); return ok; };
+      const relationshipsOf = () => rows('SELECT hypothesis_id, related_hypothesis_ids, execution_id, source_turn_id FROM public.hypothesis_reading_relationships WHERE user_id = $1 ORDER BY hypothesis_id', [A]);
+      const g1 = await generation();
+      const [c1, c2] = [randomUUID(), randomUUID()];
+      // Refusals at the write boundary: nothing recorded.
+      for (const [related, message] of [
+        [[rB], /READING_RELATIONSHIP_RELATED_NOT_ADMISSIBLE/u], [[rRetired], /READING_RELATIONSHIP_RELATED_NOT_ADMISSIBLE/u], [[randomUUID()], /READING_RELATIONSHIP_RELATED_NOT_ADMISSIBLE/u],
+        [[rOwn, rB], /READING_RELATIONSHIP_RELATED_NOT_ADMISSIBLE/u], [[c1], /READING_RELATIONSHIP_SELF/u], [[rOwn, rOwn], /READING_RELATIONSHIP_DUPLICATE/u],
+        [Array.from({ length: 9 }, () => randomUUID()), /READING_RELATIONSHIP_LIMIT_EXCEEDED/u], [['not-a-reading'], /INVALID_READING_RELATIONSHIP_PROPOSAL/u],
+      ]) await refused(() => propose(g1.e, [{ hypothesisId: c1, relatedReadingIds: related }]), ['22023'], message);
+      for (const malformed of [
+        { hypothesisId: c1, relatedReadingIds: [rOwn] }, [{ hypothesisId: c1, relatedReadingIds: [rOwn], kind: 'SIMILAR' }], [{ hypothesisId: c1 }],
+        [{ hypothesisId: c1, relatedReadingIds: [rOwn] }, { hypothesisId: c1, relatedReadingIds: [] }], Array.from({ length: 6 }, () => ({ hypothesisId: randomUUID(), relatedReadingIds: [] })),
+      ]) await refused(() => propose(g1.e, malformed), ['22023'], /INVALID_READING_RELATIONSHIP_PROPOSAL/u);
+      assert.equal(await propose(randomUUID(), [{ hypothesisId: c1, relatedReadingIds: [rOwn] }]), false, 'an unknown execution: false, not an error');
+      assert.deepEqual(await rows('SELECT 1 FROM public.hypothesis_reading_relationship_proposals WHERE user_id = $1', [A]), [], 'nothing recorded');
+      // Accepted while the candidate claim is open; a re-run of the provider replaces it (the latest proposal is the proposal).
+      assert.equal(await propose(g1.e, [{ hypothesisId: c1, relatedReadingIds: [rOther] }, { hypothesisId: c2, relatedReadingIds: [] }]), true);
+      assert.equal(await propose(g1.e, [{ hypothesisId: c1, relatedReadingIds: [rOwn, rOther] }, { hypothesisId: c2, relatedReadingIds: [] }]), true);
+      assert.deepEqual((await rows('SELECT relationships FROM public.hypothesis_reading_relationship_proposals WHERE execution_id = $1', [g1.e]))[0].relationships,
+        [{ hypothesisId: c1, relatedReadingIds: [rOwn, rOther] }, { hypothesisId: c2, relatedReadingIds: [] }]);
+      // The candidate set becomes durable: the proposal is closed; then the Readings and their relationships persist together.
+      await durable(g1.e, [candidate(c1, 'You push harder at the end of the month.'), candidate(c2, 'Work pressure is a monthly cycle for you.')]);
+      await refused(() => propose(g1.e, [{ hypothesisId: c1, relatedReadingIds: [rOwn] }, { hypothesisId: c2, relatedReadingIds: [] }]), ['55000'], /READING_RELATIONSHIP_PROPOSAL_NOT_OPEN/u);
+      assert.equal(await persist(g1.e), true, 'persisted');
+      await nextTransaction();
+      const recorded = await relationshipsOf();
+      assert.deepEqual(recorded, [{ hypothesis_id: c1, related_hypothesis_ids: [rOwn, rOther], execution_id: g1.e, source_turn_id: g1.turn }], 'c1 relates to the two it named, in its order; c2, which named nothing, has no row');
+      assert.deepEqual((await rows('SELECT status FROM public.hypotheses WHERE id = ANY($1::uuid[])', [[c1, c2]])).map((h) => h.status), ['ACTIVE', 'ACTIVE'], 'both Readings persisted');
+      // Replays write nothing: the frozen core's bounded no-op, the relationship writer's identical answer.
+      assert.equal(await persist(g1.e), false, 'the frozen core answers a retry as a bounded no-op');
+      assert.equal((await rows(`SELECT ${bare(PERSIST_REL)}($1) AS n`, [g1.e]))[0].n, 0, 'an identical replay inserts nothing and refuses nothing');
+      assert.deepEqual(await relationshipsOf(), recorded);
+      // The same identity with a different payload fails closed (never replaced).
+      await refused(async () => {
+        await q('UPDATE public.hypothesis_reading_relationship_proposals SET relationships = $2::jsonb WHERE execution_id = $1', [g1.e, JSON.stringify([{ hypothesisId: c1, relatedReadingIds: [rOwn] }, { hypothesisId: c2, relatedReadingIds: [] }])]);
+        await rows(`SELECT ${bare(PERSIST_REL)}($1)`, [g1.e]);
+      }, ['22023'], /READING_RELATIONSHIP_IDENTITY_CONFLICT/u);
+      // A proposal that does not name exactly the durable candidate set: the whole persistence fails closed.
+      const g2 = await generation();
+      const [c3, c4] = [randomUUID(), randomUUID()];
+      assert.equal(await propose(g2.e, [{ hypothesisId: c3, relatedReadingIds: [rOwn] }]), true);
+      await durable(g2.e, [candidate(c3, 'Third statement of the person.'), candidate(c4, 'Fourth statement of the person.')]);
+      await refused(() => persist(g2.e), ['55000'], /READING_RELATIONSHIP_PROPOSAL_MISMATCH/u);
+      await nextTransaction();
+      assert.deepEqual(await rows('SELECT id FROM public.hypotheses WHERE id = ANY($1::uuid[])', [[c3, c4]]), [], 'no Reading without the relations it was authorized with');
+      assert.equal((await rows("SELECT state FROM public.post_response_intelligence_effects WHERE execution_id = $1 AND effect_key = 'HYPOTHESIS_PERSISTENCE'", [g2.e]))[0].state, 'CLAIMED', 'the persistence claim is still open for the retry');
+      // A related Reading retired between the proposal and the persistence: re-verified against canonical truth, fails closed.
+      const g3 = await generation();
+      const c5 = randomUUID();
+      assert.equal(await propose(g3.e, [{ hypothesisId: c5, relatedReadingIds: [rOwn] }]), true);
+      await durable(g3.e, [candidate(c5, 'Fifth statement of the person.')]);
+      await refused(async () => {
+        await q("UPDATE public.hypotheses SET status = 'RETIRED' WHERE id = $1", [rOwn]);
+        await persist(g3.e);
+      }, ['55000'], /READING_RELATIONSHIP_RELATED_NOT_ADMISSIBLE/u);
+      await nextTransaction();
+      assert.deepEqual(await rows('SELECT id FROM public.hypotheses WHERE id = $1', [c5]), [], 'nothing persisted');
+      assert.equal(await persist(g3.e), true, 'with rOwn current again, the same generation persists');
+      await nextTransaction();
+      assert.deepEqual((await relationshipsOf()).map((r) => [r.hypothesis_id, r.related_hypothesis_ids]), [[c1, [rOwn, rOther]], [c5, [rOwn]]].sort((x, y) => (x[0] < y[0] ? -1 : 1)));
+      // A generation that proposed nothing persists exactly as before Step B.
+      const g4 = await generation();
+      const c6 = randomUUID();
+      await durable(g4.e, [candidate(c6, 'Sixth statement of the person.')]);
+      assert.equal(await persist(g4.e), true);
+      await nextTransaction();
+      assert.deepEqual([(await rows('SELECT status FROM public.hypotheses WHERE id = $1', [c6]))[0].status, (await relationshipsOf()).length], ['ACTIVE', 2], 'no proposal, no relation, the Reading itself unaffected');
+      // E-C shows the forward relation of a Reading in the topic; a Reading that relates to nothing shows null.
+      for (const h of [c1, c2]) {
+        await q('SELECT * FROM public.historical_capture_begin_v1($1, $2, false)', [A, conv.session]);
+        const ctx = (await rows('SELECT * FROM public.historical_capture_context_v1($1)', [A]))[0];
+        await bind(A, conv.session, X, h, ctx.session_position, ctx.same_sp_event_sequence, ctx.world_version);
+        await nextTransaction();
+      }
+      const page = (await rt.call(A, KNOWLEDGE, [X, 32, 0]))[0];
+      assert.deepEqual([page.readings.find((r) => r.id === c1)?.relatedReadingIds, page.readings.find((r) => r.id === c2)?.relatedReadingIds], [[rOwn, rOther], null], 'the topic knowledge read shows the forward relation');
+      await refused(() => rt.call(B, KNOWLEDGE, [X, 32, 0]), ['42501'], /FORBIDDEN/u);
+      // The roles: the proposal reaches service_role only; the relationship writer reaches no role (the wrapper calls it).
+      await refused(async () => { await asRole('authenticated', A); await rows(`SELECT ${bare(PROPOSE)}($1, '[]'::jsonb)`, [g1.e]); }, ['42501']);
+      await refused(async () => { await asRole('service_role'); await rows(`SELECT ${bare(PERSIST_REL)}($1)`, [g1.e]); }, ['42501']);
+      await refused(async () => { await asRole('authenticated', A); await rows(`SELECT ${bare(PERSIST_REL)}($1)`, [g1.e]); }, ['42501']);
+    });
+    await report.isolated('S10 §12 / D-CTKL-11 the reply\'s supply: recorded for the person\'s open turn only (first record wins, an identical replay is a no-op); in the Session\'s context once the turn COMPLETED, never from a failed turn; developed there as that Session\'s event, without an appearance', async () => {
+      const A = await human();
+      const convA = await rt.provisionConversation(A, { turns: 2, unitsPerTurn: 1 });
+      await owner();
+      const X = await thread(A, convA.session, convA.units[0], 'الشغل', { worldVersion: convA.baseline + 1 });
+      await q('SELECT * FROM public.historical_capture_begin_v1($1, $2, false)', [A, convA.session]);
+      const rX = await reading(A, scopeOf(convA.session), { statement: 'Formed in A, bound to its topic.' });
+      const ctxA = (await rows('SELECT * FROM public.historical_capture_context_v1($1)', [A]))[0];
+      await bind(A, convA.session, X, rX, ctxA.session_position, ctxA.same_sp_event_sequence, ctxA.world_version);
+      const rLoose = await reading(A, scopeOf(convA.session), { statement: 'Formed in A, bound to nothing.' });
+      await nextTransaction();
+      const B = await human();
+      const rB = await reading(B, 'verifier-0213 their scope');
+      const convB = await rt.provisionConversation(A, { turns: 1, unitsPerTurn: 1 });
+      await owner();
+      // An open USER turn of B (its reply being generated), as the Conversation Runtime leaves it while it finalizes.
+      const openTurn = async () => { const t = randomUUID(); await owner(); await q("INSERT INTO public.conversation_turns (id, session_id, user_id, role, status, content) VALUES ($1, $2, $3, 'USER', 'GENERATING', 'x')", [t, convB.session, A]); return t; };
+      const supply = async (turn, ids) => { await asRole('service_role'); const [{ ok }] = await rows(`SELECT ${bare(SUPPLY)}($1, $2::uuid[]) AS ok`, [turn, ids]); await owner(); return ok; };
+      const inContext = async (h) => { await owner(); return (await rows(`SELECT ${bare(IN_CONTEXT)}($1, $2, $3) AS ok`, [A, convB.session, h]))[0].ok; };
+      const contextIds = async () => { await asRole('service_role'); const out = (await rows(`SELECT hypothesis_id FROM ${bare(BACKGROUND_IDS)}($1, $2)`, [A, convB.session])).map((r) => r.hypothesis_id); await owner(); return out; };
+      const t1 = await openTurn();
+      assert.deepEqual([await inContext(rX), await contextIds()], [false, []], 'B knows nothing of rX before a reply of B received it');
+      await refused(async () => { await asRole('authenticated', A); await rows(`SELECT ${bare(SUPPLY)}($1, $2::uuid[])`, [t1, [rX]]); }, ['42501']);
+      await refused(() => supply(t1, [rB]), ['42501'], /FORBIDDEN/u);
+      await refused(() => supply(t1, [rX, rB]), ['42501'], /FORBIDDEN/u);
+      for (const ids of [[], [rX, rX], Array.from({ length: 9 }, () => randomUUID())]) await refused(() => supply(t1, ids), ['22023'], /INVALID_READING_SUPPLY/u);
+      assert.equal(await supply(randomUUID(), [rX]), false, 'an unknown turn: false');
+      assert.equal(await supply(convB.units[0].turn, [rX]), false, 'a turn that is not open takes nothing');
+      assert.equal(await supply(t1, [rX]), true, 'the open turn of the person takes its supply');
+      assert.equal(await supply(t1, [rX]), true, 'an identical replay is a no-op');
+      await refused(() => supply(t1, [rX, rLoose]), ['22023'], /READING_SUPPLY_CONFLICT/u);
+      await refused(() => supply(t1, [rLoose]), ['22023'], /READING_SUPPLY_CONFLICT/u);
+      assert.deepEqual((await rows('SELECT user_id, session_id, hypothesis_ids FROM public.conversation_turn_reading_supplies WHERE source_turn_id = $1', [t1]))[0],
+        { user_id: A, session_id: convB.session, hypothesis_ids: [rX] }, 'the turn\'s own person and Session; the first record is the record');
+      assert.deepEqual([await inContext(rX), await contextIds()], [false, []], 'while the turn still generates, its supply is not the Session\'s context');
+      await q("UPDATE public.conversation_turns SET status = 'COMPLETED' WHERE id = $1", [t1]);
+      assert.deepEqual([await inContext(rX), await contextIds(), await inContext(rLoose)], [true, [rX], false], 'once the reply completed, what it received is in B\'s context - and only that');
+      // B's own execution develops rX: B's event at B's Live Head, B's projection shows it, no appearance (no topic of B bound it).
+      const pos = await rt.commitMessage(A, convB);
+      pos.turn = convB.units.at(-1).turn;
+      await owner();
+      const e = randomUUID();
+      await rows('SELECT * FROM public.acquire_post_response_intelligence_execution_v1($1, $2, $3, $4, $5, $6, $7, $8)', [e, randomUUID(), A, convB.session, pos.turn, '2.0', 'FAST', 'ALLOW']);
+      await asRole('service_role');
+      assert.equal((await rows('SELECT public.claim_post_response_intelligence_effect_v1($1, $2) AS ok', [e, 'MEMORY_WRITE']))[0].ok, true);
+      const fresh = randomUUID();
+      assert.equal((await rows("SELECT * FROM public.background_record_memory_v1($1, $2, 'PERSONAL_FACT', 'قلت إن الشغل بيزيد آخر الشهر', 0.9, 0.6, NULL)", [pos.turn, fresh]))[0].outcome, 'CREATED');
+      assert.equal((await rows('SELECT public.complete_post_response_memory_write_effect_v1($1, $2, $3) AS ok', [e, 'FRESH_EVIDENCE_CREATED', `memory:${fresh}`]))[0].ok, true);
+      assert.equal((await rows('SELECT public.claim_post_response_intelligence_effect_v1($1, $2) AS ok', [e, 'ASSOCIATION_PROVIDER']))[0].ok, true);
+      assert.equal((await rows('SELECT public.complete_post_response_association_provider_effect_v1($1, $2, $3::jsonb) AS ok',
+        [e, 'AUTHORIZED_COMMANDS', JSON.stringify([{ hypothesisId: rX, expectedVersion: 1, evidenceId: `memory:${fresh}`, evidenceRole: 'SUPPORTING' }])]))[0].ok, true);
+      const [{ ok }] = await rows('SELECT public.execute_post_response_hypothesis_update_batch_v1($1, $2::jsonb) AS ok', [e, JSON.stringify([{ updateId: randomUUID(), confidenceEvaluationId: randomUUID() }])]);
+      await owner();
+      assert.equal(ok, true, 'the batch applied');
+      const [effect] = await rows("SELECT state, result_code, result_payload FROM public.post_response_intelligence_effects WHERE execution_id = $1 AND effect_key = 'HYPOTHESIS_UPDATE_BATCH'", [e]);
+      assert.deepEqual([effect.state, effect.result_code, effect.result_payload[0].afterVersion], ['COMPLETED', 'UPDATES_APPLIED', 2]);
+      await nextTransaction();
+      assert.equal((await rows('SELECT version FROM public.hypotheses WHERE id = $1', [rX]))[0].version, 2, 'the Reading grew');
+      const advanced = (await readingEvents(rX)).find((ev) => ev.event_kind === 'VERSION_ADVANCED');
+      assert.deepEqual([advanced.session_id, advanced.session_position], [convB.session, pos.sp], 'as an event of B at B\'s Live Head');
+      assert.deepEqual(await rows('SELECT session_id, thread_id FROM public.thread_reading_bindings WHERE hypothesis_id = $1', [rX]), [{ session_id: convA.session, thread_id: X }], 'no topic of B bound it: no appearance in B');
+      const inB = await project(A, convB.session, pos.sp);
+      assert.deepEqual([readingAt(inB, rX)?.versionAtTc, inB.thread_reading_appearances.some((a) => a.hypothesisId === rX)], [2, false], 'B\'s projection shows the developed Reading, with no appearance');
+      assert.equal(readingAt(await project(A, convA.session, convA.liveHead), rX)?.versionAtTc, 1, 'A\'s history is untouched');
+      // A failed turn supplies nothing, and takes nothing more.
+      const t2 = await openTurn();
+      assert.equal(await supply(t2, [rLoose]), true);
+      await q("UPDATE public.conversation_turns SET status = 'FAILED' WHERE id = $1", [t2]);
+      assert.deepEqual([await inContext(rLoose), (await contextIds()).includes(rLoose), await supply(t2, [rLoose])], [false, false, false], 'a failed turn supplied nothing');
+    });
   } finally {
     await q('ROLLBACK');
     await owner();
@@ -905,6 +1192,20 @@ async function verifyCommitted(report) {
       const [record] = await ledger(user);
       assert.deepEqual([record.anchor_wv, await worldVersion(user), (await liveState2(user, session)).world_version], [v0 + 2, v0 + 2, String(v0 + 2)]);
       await owner();
+      // Step B: one row of each new relation for this person (a supply of a completed turn, a relationship, a proposal),
+      // committed, so the erasure below has something to remove.
+      const openTurn = randomUUID();
+      await q("INSERT INTO public.conversation_turns (id, session_id, user_id, role, status, content) VALUES ($1, $2, $3, 'USER', 'GENERATING', 'x')", [openTurn, session, user]);
+      const h1 = await reading(user, scopeOf(session), { statement: 'Erasure fixture one.' });
+      const h2 = await reading(user, scopeOf(session), { statement: 'Erasure fixture two.' });
+      await asRole('service_role');
+      assert.equal((await rows(`SELECT ${bare(SUPPLY)}($1, $2::uuid[]) AS ok`, [openTurn, [h1]]))[0].ok, true);
+      await owner();
+      await q("UPDATE public.conversation_turns SET status = 'COMPLETED' WHERE id = $1", [openTurn]);
+      const exec = await execution(user, session, openTurn);
+      await q('INSERT INTO public.hypothesis_reading_relationships (hypothesis_id, user_id, related_hypothesis_ids, execution_id, source_turn_id) VALUES ($1, $2, $3::uuid[], $4, $5)', [h1, user, [h2], exec, openTurn]);
+      await q("INSERT INTO public.hypothesis_reading_relationship_proposals (execution_id, user_id, relationships) VALUES ($1, $2, '[]'::jsonb)", [exec, user]);
+      for (const t of STEP_B_TABLES) assert.equal((await rows(`SELECT count(*)::int AS n FROM ${t} WHERE user_id = $1`, [user]))[0].n, 1, `${t} holds the fixture row`);
     });
   } finally {
     await second.client.end().catch(() => undefined);
@@ -917,6 +1218,7 @@ async function verifyCommitted(report) {
       const [{ outcome }] = await rows('SELECT public.server_erase_account_v1($1) AS outcome', [del.id]);
       await owner();
       assert.equal(outcome, 'ERASED');
+      for (const t of STEP_B_TABLES) assert.equal((await rows(`SELECT count(*)::int AS n FROM ${t} WHERE user_id = $1`, [user]))[0].n, 0, `${t}: erased with the account`);
     }
     await rt.removeFixtureHumans(fixture);
   }

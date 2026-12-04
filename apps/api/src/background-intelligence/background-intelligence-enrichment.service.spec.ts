@@ -96,6 +96,28 @@ describe('BackgroundIntelligenceEnrichmentService',()=>{const setup=(overrides:R
    expect(ungrounded.candidates.map(candidate=>candidate.statement)).toEqual(['I recover focus after small wins.']);
    expect(ungrounded.subjectGroundings).toEqual([{hypothesisId:ungrounded.candidates[0].hypothesisId,handles:[]}]);
   });
+  // CTKL-01 Step B (D-CTKL-10, Option R): the reliable Readings the provider is shown are the relatable universe; the
+  // authorized relation of every accepted candidate travels beside the frozen candidate shape; a relation outside the
+  // universe or duplicated rejects the candidate; with nothing shown, nothing is offered and nothing travels.
+  it('CTKL-01 Option R: offers the shown Readings as relatable and returns the authorized relations beside the frozen shape',async()=>{
+   const valid=await context(),a='30000000-0000-4000-8000-00000000000a',b='30000000-0000-4000-8000-00000000000b';
+   const record=(id:string,statement:string)=>({id,user_id:ids.user,statement,type:'CAUSAL',domain:'GENERAL',scope:`CONVERSATION_SESSION:${ids.session}`,origin:'SYSTEM_GENERATED',status:'ACTIVE',version:3,supporting_evidence_ids:[],contradicting_evidence_ids:[],competing_hypothesis_ids:[],assumptions:[],disconfirming_conditions:[],created_at:'2026-10-01T00:00:00Z',updated_at:'2026-10-02T00:00:00Z'});
+   const {service}=setup({listActiveMemories:jest.fn().mockResolvedValue([memory()]),listActiveHypotheses:jest.fn().mockResolvedValue([record(a,'Statement a.'),record(b,'Statement b.')]),readHypothesisEvidenceReliance:jest.fn().mockResolvedValue([{hypothesis_id:a,hypothesis_version:3,evidence_change:'NONE'},{hypothesis_id:b,hypothesis_version:3,evidence_change:'NONE'}])});
+   const generate=jest.fn().mockResolvedValue([proposal({relatedReadingIds:[b,a]}),proposal({statement:'I recover focus after small wins.',relatedReadingIds:[]}),proposal({statement:'A candidate related outside the universe.',relatedReadingIds:['30000000-0000-4000-8000-00000000000c']}),proposal({statement:'A candidate with a duplicated relation.',relatedReadingIds:[a,a]})]);
+   const plan=await service.generateHypothesisCandidatePlan(valid,generationInput(),{generate});
+   expect(generate.mock.calls[0][0].relatableReadingIds).toEqual([a,b]);
+   if(plan.code!=='VALIDATED_CANDIDATES')throw new Error('expected a validated plan');
+   expect(plan.candidates.map(candidate=>candidate.statement)).toEqual(['I give up when goals feel vague.','I recover focus after small wins.']);
+   for(const candidate of plan.candidates)expect('relatedReadingIds'in candidate).toBe(false);
+   expect(plan.readingRelationships).toEqual([{hypothesisId:plan.candidates[0].hypothesisId,relatedReadingIds:[b,a]},{hypothesisId:plan.candidates[1].hypothesisId,relatedReadingIds:[]}]);
+   // Nothing shown: nothing offered, a proposed relation is outside every universe, and the plan carries no relations at all.
+   const bare=jest.fn().mockResolvedValue([proposal({relatedReadingIds:[a]}),proposal({statement:'I recover focus after small wins.'})]);
+   const unrelated=await planSetup().service.generateHypothesisCandidatePlan(valid,generationInput(),{generate:bare});
+   expect(bare.mock.calls[0][0]).not.toHaveProperty('relatableReadingIds');
+   if(unrelated.code!=='VALIDATED_CANDIDATES')throw new Error('expected a validated plan');
+   expect(unrelated.candidates.map(candidate=>candidate.statement)).toEqual(['I recover focus after small wins.']);
+   expect(unrelated).not.toHaveProperty('readingRelationships');
+  });
  });
 
  describe('readHimHypothesisGenerationContext (HIM Runtime Consumption v1)',()=>{

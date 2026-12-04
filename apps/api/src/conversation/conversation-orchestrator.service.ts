@@ -613,7 +613,7 @@ export class ConversationOrchestratorService {
       });
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
-        assembled.request.questionContext !== undefined && questionForeground?.state === 'SELECTED' ? questionForeground.bindingId : undefined);
+        assembled.request.questionContext !== undefined && questionForeground?.state === 'SELECTED' ? questionForeground.bindingId : undefined, hypothesisResult);
       const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));
       // QIR-004 Fix 01: `consumed` is authorized by the FINAL NORMALIZED
       // REQUEST the provider actually received - never by the pre-budget
@@ -637,6 +637,7 @@ export class ConversationOrchestratorService {
       // with certainty throws into the existing failure path below (the turn fails, nothing is stored or shown, no extra
       // model call, no substitute wording).
       const voiceReply = voiceNote ? this.separateVoiceNoteChannel(candidate.content, safety.disposition === 'GUIDED') : null;
+      await this.recordReadingSupply(userTurn, hypothesisResult, assembled.request.hypothesisContext !== undefined);
       const finalized = await this.repository.finalizeTurn({
         sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id,
         assistantTurnId: randomUUID(), content: voiceReply ? voiceReply.text : candidate.content, safetyDisposition: safety.disposition,
@@ -712,8 +713,20 @@ export class ConversationOrchestratorService {
    *     reply, marked WITHHELD_TAIL, and no completed event is emitted, so no Memory or later intelligence ever treats
    *     an incomplete reply as complete. Nothing released and no complete reply: the turn fails exactly as today.
    */
+  // CTKL-01 Step B (§12 / D-CTKL-11): what the reply received - the Readings the grounded context included for this turn,
+  // recorded for the OPEN turn before it completes (the completion event starts the background that may develop them),
+  // only when the provider actually received the context. Fail-soft: a refused or failed record changes nothing about
+  // the reply. Retrieval is not knowledge formation (D-CTKL-11): nothing is shown, nothing is formed.
+  private async recordReadingSupply(userTurn: ConversationTurn, hypothesisResult: HypothesisReasoningContextResult | undefined, sent: boolean): Promise<void> {
+    if (!sent || hypothesisResult?.coverageState !== 'AVAILABLE' || hypothesisResult.selection === undefined) return;
+    const included = hypothesisResult.selection.filter((item) => item.included).map((item) => item.hypothesisId);
+    if (included.length === 0) return;
+    try { await this.repository.recordReadingSupply({ sourceTurnId: userTurn.id, hypothesisIds: included }); } catch { /* fail-soft: the reply stands */ }
+  }
+
   private async streamVoiceNoteReply(live: LiveReplySink, request: ModelRouterRequest, disposition: 'ALLOW' | 'GUIDED', path: ProcessingPath,
-    accessToken: string, userId: string, userTurn: ConversationTurn, claimed: ConversationTurn, questionBindingId: string | undefined): Promise<OrchestratedTurnResult> {
+    accessToken: string, userId: string, userTurn: ConversationTurn, claimed: ConversationTurn, questionBindingId: string | undefined,
+    hypothesisResult: HypothesisReasoningContextResult | undefined): Promise<OrchestratedTurnResult> {
     let releasedText = '';
     const streamed = await this.engine('model_router', path, () => this.router.stream!(request, {
       safetyGuided: disposition === 'GUIDED',
@@ -739,6 +752,7 @@ export class ConversationOrchestratorService {
           hints: streamed.hints.filter((hint) => hint.at > tailStart).map((hint) => ({ word: hint.word, at: hint.at - tailStart })),
         });
       }
+      await this.recordReadingSupply(userTurn, hypothesisResult, request.hypothesisContext !== undefined);
       const finalized = await this.repository.finalizeTurn({
         sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, assistantTurnId: randomUUID(), content: channel.text, safetyDisposition: disposition,
         ...(questionBindingId !== undefined ? { questionBindingId } : {}),

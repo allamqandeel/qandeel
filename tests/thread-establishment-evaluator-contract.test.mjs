@@ -544,12 +544,14 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   // reading-context's topic join) and 0199's one Home JOIN re-stated. It names the Thread table exactly eight times and the
   // Home table exactly once, and creates, alters, writes or deletes no Thread / Home row, establishes no Thread and
   // defines no placement. Exempt on exactly those terms; pinned by database/verify-migration-0213.mjs.
+  // CTKL-01 Step B (the Product Owner's Final Decisions, 2026-12-04; D-CTKL-15): 0213 re-creates 0072's appearance recorder
+  // with its write boundary; the recorder's own ownership check (a Thread of the person) is the NINTH mention. Still a read.
   const KNOWLEDGE_LINKS_MIGRATION = '0213_cross_topic_knowledge_links_01_v1.sql';
   const knowledgeLinks = read(`database/migrations/${KNOWLEDGE_LINKS_MIGRATION}`);
   assert.doesNotMatch(knowledgeLinks, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread(?:s|_homes)\b|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread(?:s|_homes)\b|thread_establish|ThreadEstablished|home_anchor|canonical_spatial|osdap|home_placement/iu,
     `${KNOWLEDGE_LINKS_MIGRATION} creates, writes or restructures no Thread / Home table, establishes no Thread and computes no placement`);
   assert.deepEqual([...knowledgeLinks.matchAll(/ALTER TABLE public\.(\w+)/gu)].map((m) => m[1]), ['conversation_thread_semantic_relations'], `${KNOWLEDGE_LINKS_MIGRATION} alters exactly the relation ledger`);
-  assert.equal((knowledgeLinks.match(/conversation_threads\b/gu) ?? []).length, 8, `${KNOWLEDGE_LINKS_MIGRATION} names the Thread table exactly eight times: ownership reads`);
+  assert.equal((knowledgeLinks.match(/conversation_threads\b/gu) ?? []).length, 9, `${KNOWLEDGE_LINKS_MIGRATION} names the Thread table exactly nine times: ownership reads`);
   assert.equal((knowledgeLinks.match(/conversation_thread_homes/gu) ?? []).length, 1, `${KNOWLEDGE_LINKS_MIGRATION} names the Home table exactly once: 0199's read JOIN`);
   assert.match(knowledgeLinks, /JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id/u, `${KNOWLEDGE_LINKS_MIGRATION} reads a committed Home by its Thread, as 0199 does`);
   for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {

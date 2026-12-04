@@ -63,6 +63,8 @@ export interface ConversationThreadKnowledgeReading {
   confidence: { targetVersion: number; missingInformationCodes: string[]; alternativeHypothesisIds: string[]; assumptions: string[] } | null;
   openGaps: Array<{ id: string; informationNeeded: string; whyItMatters: string }>;
   competingReadingIds: string[];
+  /** CTKL-01 Step B (D-CTKL-10): the Readings this Reading was formed as bearing on (set once, with the Reading); null when none. */
+  relatedReadingIds: string[] | null;
 }
 export interface ConversationThreadKnowledge {
   as_of: string;

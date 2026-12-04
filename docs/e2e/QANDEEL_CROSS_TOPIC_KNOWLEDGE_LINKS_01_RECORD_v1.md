@@ -4,7 +4,12 @@
 real-intelligence acceptance; the CP-1 Conditional Acceptance — Final PO Decisions & Targeted Completion Authorization,
 2026-12-03) — CP-1 CHECKPOINT COMMITTED LOCALLY (`cebb5575`) — TARGETED COMPLETION DELIVERED LOCALLY 2026-12-04 (§11 – §14;
 two CP-1 defects fixed; implicit retrieval, same-SP integrity, PG-02 v2 and larger-history proofs on the production
-paths) — CP-2 PENDING (temporal v2 mobile delivery, E-C client integration, D-CTKL-05, the HONOR proof, after
+paths) — STEP B DELIVERED LOCALLY 2026-12-04 (the Product Owner's "Final PO Decisions, Semantic Retrieval Completion &
+Scalable Knowledge Delivery", 2026-12-04; §15: D-CTKL-10 option R implemented as the minimum, the reply's supply as the
+§12 admission under D-CTKL-11, the D-CTKL-12 recommendation written before any new dependency, the D-CTKL-13 abundance
+proof, D-CTKL-15 done, D-CTKL-16 routed, the one §10 read correction with identical semantics proven) — CP-2 PENDING
+(temporal v2 mobile delivery, E-C client integration incl. `relatedReadingIds`, D-CTKL-05, D-CTKL-14 keyset cursor, the
+live-call supply path, the same-SP / Replay proofs of relationships and supply, the HONOR proof, after
 SEMANTIC-ZOOM-RICHNESS-01 merges and this task rebases) — NOT PUSHED — NO PULL REQUEST — NOT MERGED — NOT CLOSED`.
 `QAN-BL-INTEL-09`, `QAN-BL-INTEL-10` and `QAN-BL-VIS-05` stay open until CP-2's integrated evidence.
 
@@ -132,8 +137,11 @@ had.
 
 ## 6. Deliberately not implemented
 
-A relationship kind or storage beyond the anchor columns; Reading↔Reading cross-topic relation storage; a prompt
-restriction; relevance ranking; a backfill of legacy relation records; a Session parameter for `transition_hypothesis`
+A relationship kind taxonomy, a Reading↔Reading link ledger (option L), auto-linking by similarity or co-occurrence, a
+second intelligence engine (Step B implemented option R only, as a Reading's own fact: §15.1); a visible event for mere
+retrieval (D-CTKL-11); a reserved recent share, a changed ordering clause or any bound change in the reply context
+(D-CTKL-13: measured, decision for the Product Owner, §15.3); an embedding dependency (D-CTKL-12: recommendation only,
+§15.5); a dialect dictionary (D-CTKL-16); a prompt restriction; relevance ranking; a backfill of legacy relation records; a Session parameter for `transition_hypothesis`
 (no route exists); any mobile file (CP-2); the real-provider acceptance (planned, §8; no paid call); a second
 notification or projection mechanism; polling; Motion observer changes.
 
@@ -148,10 +156,12 @@ to be made concrete; items 6 – 12 come from the targeted completion (2026-12-0
    revised, the conversation's day, today, and what a Reading describes) stay distinct. Not deferred to `IDENTITY &
    PREFERENCES`. The server half already done here: every day the context carries is now computed on the one UTC clock
    (`conversation_started_on` was evaluated in the database session's zone — a CP-1 defect, §11.2).
-2. **Deep Reading relationships — proposal in §13, decision required.** Only `competing_hypothesis_ids` exists; nothing
-   authoritative produces supports / contradicts / refines. §13 proposes the smallest legitimate extension (option R: a
-   relationship is itself a Reading that names the Readings it relates) against the alternative ledger (option L), and
-   stops there: no ledger, protocol or taxonomy is designed without the decision.
+2. **Deep Reading relationships — decided (D-CTKL-10, 2026-12-04): option R, the minimum, implemented in Step B (§15.1).**
+   A relationship between Readings is a Reading's own fact — the Readings it names (a nullable array, at most eight) —
+   proposed by the generation that forms it while its candidate claim is open and judged against the durable candidate set
+   and canonical truth in the same transaction that persists the Readings; ownership, admissibility, existence, no
+   self-reference and the related Reading's own lifecycle are verified at the write boundary; no kind taxonomy, no ledger,
+   no second engine. §13 stays as the proposal that was decided.
 3. **The anchored relation law's consequence.** Unchanged (deliberate, proven: 0211 R2's control, §11.4 H1).
 4. **PG-02 inside the Session.** Unchanged; D-CTKL-08 verified in §14.
 5. **`selectedBy` — decided (D-CTKL-09): internal only.** The field is no longer on the wire to the model; the selection
@@ -159,29 +169,45 @@ to be made concrete; items 6 – 12 come from the targeted completion (2026-12-0
 6. **A Reading the reply consulted leaves no trace in the Session (D-CTKL-07 gap, §14).** A Reading reached by the
    `0171` index alone (`EVIDENCE_TERMS`) is used by the reply yet records no event in that Session: the Session's map and
    Replay never show that it was consulted. A "consulted here" disclosure would be a new event family under `0072`
-   (anchor, Replay meaning, Motion case) — a product decision, not an engineering gap to close silently.
+   (anchor, Replay meaning, Motion case) — a product decision, not an engineering gap to close silently. **Decided
+   (D-CTKL-11, 2026-12-04): retrieval is not knowledge formation; no visible event for mere retrieval.** What Step B adds
+   is internal: the Readings a reply received are recorded for the turn and enter the Session's context once the turn
+   completed (§15.2), so the Session's own execution may develop them — the development, if any, is the event.
 7. **Under abundance the oldest relevant knowledge is cut before the service sees it (§7.3 of the directive; §11.3 R7).**
    The database keeps the 16 most recently revised of the term-matched Readings, and the reader's own acts (open focus,
    contests) take slots under the 8 bound, so a 40-day-old grounded Reading can be absent while recent matched ones are
    present. **Focused decision:** is "the 16 most recently revised matched Readings" the right cut? **Minimum
    recommendation if not:** a formation-stable order for the in-context half (oldest first bound to the topic, then
    terms) or a reserved share of the 8 for in-context Readings that are not the reader's own acts — one ordering clause
-   in `get_my_reading_context_v1`, no ranking, no score, no new bound. Decision, not implementation.
+   in `get_my_reading_context_v1`, no ranking, no score, no new bound. Decision, not implementation. **Step B
+   (D-CTKL-13) measured it** (§15.3, `CONTEXT_SELECTION_PROOF_v1`): under abundance the 8 model slots are all in-context
+   Readings and the person's newest Readings do not reach the model; the 16 cut removed every term-matched Reading when
+   they were older than the topic-bound ones; the 8-item bound is what binds (the character budget binds only at the
+   schema maximum). The bounds were not changed; the decision stays the Product Owner's, now with numbers.
 8. **Two tokenizer facts of the `0171` index (§11.3).** «على» survives the stop list because the list holds it
    unnormalized («علي» after `ى → ي`), so a preposition bridges unrelated Memories; one-prefix stemming indexes «فقدان» as
    «قدان» while «بفقدان» asks for «فقدان». Owner: the ONE tokenizer (`MEM-AR-01A` / `S8A-03`); a change re-indexes
-   existing rows and «علي» is also a given name — its owner's decision.
+   existing rows and «علي» is also a given name — its owner's decision. **Decided (D-CTKL-16, 2026-12-04): routed to that
+   owner with the exact inputs and representations** (`SEMANTIC_RETRIEVAL_RECOMMENDATION_v1` §6); no dialect
+   dictionary; nothing changed here.
 9. **E-C offset pagination is incomplete under changing knowledge (§11.4 H4; the §11 verification item of the
    directive).** A formation between two pages shifts every later offset: one duplicate, one miss, the fresh Reading
    never seen. **Smallest CP-2 correction:** a keyset cursor over a formation-stable order (first bound / created instant
    then id, `after` = the last key seen) beside the existing `offset`; `as_of` is already returned; no permanent cap.
+   **Decided (D-CTKL-14, 2026-12-04): CP-2**, with the E-C client integration.
 10. **The appearance command honours caller-supplied coordinates (§11.4 H2).** `record_thread_reading_appearance_v1`
     (owner role only; production callers pass the capture context's head) wrote at a sealed position when asked to. The
     frozen digest catches it (moments withheld, truth currency DIVERGED), nothing is served silently. Smallest resolution:
-    the command takes its coordinates from the capture context only and refuses a position below the head. Not changed.
+    the command takes its coordinates from the capture context only and refuses a position below the head. **Decided and
+    done (D-CTKL-15, 2026-12-04; `0213` §7b):** the recorder writes at the Session's open head only — a sealed position,
+    an uncommitted position, an unreserved same-SP sequence and a World version ahead of the clock are refused at the
+    write boundary (verifier S8, with the sealed position byte-identical after the refusal).
 11. **Projection v2 at the open head costs ~2.4 s (p50) at 402 known Readings (§11.4 H4)**, about twice a sealed position
     with the same knowledge; the reply path never reads it (30 ms for the 48-row context). A CP-2 integration fact: the
-    mobile driver re-reads the open head on a revision advance, never on a poll. No threshold asserted.
+    mobile driver re-reads the open head on a revision advance, never on a poll. No threshold asserted. **Step B (§10):**
+    the L1 reliance leaf is re-created parse-once (`0213` §7c, the 0186 law verbatim, verifier K0d), and the reply-context
+    read's one plan-stability defect was found and corrected with identical semantics proven (§15.4): 209 ms → 7 ms at
+    2,098 Readings under stale statistics. The projection's own cost stays a CP-2 integration fact.
 12. **The earlier state of an open head is not addressable after it evolves (§11.4 H1, by design).** Identity
     distinguishes the two states (`{liveHead, sameSpEventSequence, worldVersion}`); the projection addresses `(S, TC)`
     only, and no fixed artifact ever represented the open head (HELD at P−1). No change recommended.
@@ -228,6 +254,23 @@ that is accepted as a stated limitation or whether the scenario is expected to p
   1932 pass, 1 fail - a parallel-run race in `qan-inf-02-windows-temp-harness-cleanup-contract` (it scanned the temp root
   while the `i03f` forward-safety contract held its own `qandeel-i03f-forward-*` directory there); the file alone 14 / 14;
   unrelated to this change and reported as found.
+- 2026-12-04 (Step B, the database): `verify-migration-0213.mjs` extended to 17 scenarios (K0d, S9, S10, C1's Step B
+  rows) — 17 / 17 on `ctkl18` (option R, the supply, the leaf) and again 17 / 17 on a fresh `ctkl19` after the reply-context
+  read's correction; the static database contracts (`npm run test:database`): 1 358 / 1 358.
+- 2026-12-04 (Step B, the API): `tsc --noEmit` clean; Jest over the touched suites (orchestrator, generator, enrichment,
+  policy, conversation repository, post-response repository, reasoning context): 7 suites, 510 / 510 (the enrichment spec
+  57 / 57 after the INTEL-TM-01 pin was restored). Full `node --test tests/*.mjs` (the glob including the Home placement
+  stress helper, which is not a test file): 1 937 tests, 1 924 pass, 13 fail — three causes, all this change's or the glob's:
+  the Home placement engine contract's pins on `0213` (the Thread-table mention count 8 → 9 — the D-CTKL-15 recorder's own
+  ownership check, as the Thread-establishment contract already pinned it; the table and REFERENCES census — Step B's three
+  tables; re-anchored with declared terms, 10 / 10), the INTEL-TM-01 consumer guard (the enrichment service must read the reliable list exactly where it builds the
+  request — restored byte-identical, the relatable universe derived from the request's own list, 25 / 25), the
+  forward-safety mirror (it reproduces the repository, so it failed with the two above and passed after them, 35 / 35),
+  and the stress helper itself (not a test; CI runs it from the engine contract under ts-node). AI-COST-01's generator
+  census re-pinned to the new blob with its declared reason. The D-CTKL-13 proof scripts and the read-correction proof:
+  `node --check` clean, run on `ctkl18` and `ctkl19` (§15.3, §15.4).
+- 2026-12-04 (Step B, final): after every Step B change (code and documents), the full `node --test tests/*.test.mjs`
+  (137 files): 1 933 tests, 1 933 pass, 0 fail, 0 skipped; the five document contracts 122 / 122.
 
 ## 10. Backlog reconciliation (BG-05 / BG-08, at CP-1; corrected by the conditional acceptance, 2026-12-04)
 
@@ -236,7 +279,7 @@ that is accepted as a stated limitation or whether the scenario is expected to p
 | `QAN-BL-INTEL-09` | included (D-CTKL-01); authority half implemented and the same-SP proof appended; open until CP-2's integrated evidence (device proof) |
 | `QAN-BL-INTEL-10` | admitted (BG-06); database half resolved by `0213`; **open until CP-2's integrated evidence** (the client's re-read on a revision advance, the observer on a device); tombstoned only then, with the PR and SHA |
 | `QAN-BL-VIS-05` | stays with Task 5; re-owned to `CTKL-01/SRS` at Task 5's closure (D-CTKL-02) |
-| `QAN-BL-CTX-01` | not reopened; evidence appended twice (D-CTKL-04 is selection by existing authorities, not a ranking; the retrieval portion CP-1 addresses, what still needs proof, and the residual that stays with its owner - the directive's §12; no duplicate, no closure) |
+| `QAN-BL-CTX-01` | not reopened; evidence appended three times (D-CTKL-04 is selection by existing authorities, not a ranking; the retrieval portion CP-1 addresses, what still needs proof, and the residual that stays with its owner - the directive's §12; Step B: the abundance proof's numbers, the supply path and the D-CTKL-12 recommendation - no bound, order or ranking changed; no duplicate, no closure) |
 | `QAN-BL-INTEL-07`, `QAN-BL-MOT-05`, `QAN-BL-VOICE-10/11`, `QAN-BL-INTEL-08`, `QAN-BL-CI-07`, H-3 / O-2, `HONOR-CORR-01` | unchanged |
 
 ## 11. Targeted completion (2026-12-04) under the CP-1 Conditional Acceptance
@@ -342,9 +385,22 @@ batch core's admission depend on the turn's terms, which the core does not hold 
 freeze: the admission would no longer be a stable predicate over authority. (2) Developing a Reading of X from a turn
 about Y binds it to Y's conversation without any recorded relation between X and Y — exactly the cross-topic link that
 §13 is about. The case therefore belongs in the deep-relationship proposal: under option R the turn forms a Reading of Y
-that names the Reading of X it relates to, and the Reading of X stays A's, unchanged. No extension is implemented.
+that names the Reading of X it relates to, and the Reading of X stays A's, unchanged. No extension was implemented at
+the targeted completion.
+
+**Step B (2026-12-04, the directive's §12 — "the smallest model-owned admission path, preserving attribution,
+authorization and capture").** Implemented as the reply's supply (§15.2): the Readings a reply actually received are
+recorded for the person's open turn, and once that turn COMPLETED they are in the Session's context — admissible targets
+for the Session's own execution, which develops them as that Session's event at its capture position, attributed to its
+own fresh Memory, authorized by the same batch core. The admission is a stable predicate over authority (a recorded fact
+of the turn, not the turn's terms re-derived), it is the model that decides whether anything relates (C-5.2), a failed or
+still-generating turn supplies nothing, and nothing appears on the Session's map from the supply alone (no topic of the
+Session bound the Reading; D-CTKL-11). Option R (§15.1) covers the relation itself when the model states one.
 
 ## 13. Deep Reading relationships — the focused proposal (the directive's §3; decision required, nothing designed beyond it)
+
+**Decided (D-CTKL-10, 2026-12-04): option R, the minimum, without a kind taxonomy — implemented in Step B (§15.1).** The
+proposal below is kept as written, as the decided text.
 
 1. **What exists.** `competing_hypothesis_ids`, written by generation; E-C exposes it as `competingReadingIds`. Nothing
    authoritative produces supports / contradicts / refines / develops between Readings; no table, writer, law family,
@@ -393,3 +449,114 @@ and has no "as it was" read — by design (the projection is that read).
 head (0213 S4; §11.4 H3); another person's source turn stays world-only; a delayed execution anchors at the head of its
 own time, not the turn's position; the resolution changes no Reading state and is visible as a contest transition; a
 withdrawn Reading's evidence is re-evaluated with the bound (32) unchanged.
+
+---
+
+## 15. Step B — the Final PO Decisions, Semantic Retrieval Completion & Scalable Knowledge Delivery (2026-12-04)
+
+Under the Product Owner's directive of 2026-12-04 (D-CTKL-10 – D-CTKL-16 and its §10 / §12 / §15 / §16). Delivered
+locally in the worktree, on top of `fe28862a` (Step A); not pushed. Report:
+`E:/QANDEEL_REPORTS/CROSS-TOPIC-KNOWLEDGE-LINKS-01/CTKL-01_STEP_B_REPORT_v1.md`. Prohibitions kept: no push, CI, PR,
+merge, paid call or device; Task 5's worktree, database and processes untouched; the production database untouched.
+
+### 15.1 D-CTKL-10 — option R, the minimum: a relationship is a Reading's own fact
+
+- **Database (`0213` §7d).** Three relations, owner `postgres`, RLS enabled, no role privilege, in the erasure
+  registry (`ACCOUNT_CASCADE`): `hypothesis_reading_relationship_proposals` (what a generation proposed while its
+  candidate claim was open), `hypothesis_reading_relationships` (the Reading's own fact: `related_hypothesis_ids`, one
+  to eight distinct ids, no self-reference, with the execution and the turn that formed it) and
+  `conversation_turn_reading_supplies` (§15.2). Writers: `propose_post_response_reading_relationships_v1` (service
+  role; only while CANDIDATE_PROVIDER is CLAIMED — `READING_RELATIONSHIP_PROPOSAL_NOT_OPEN` otherwise; a malformed list,
+  more than eight, a self, a duplicate or a related Reading that is not admissible for that Session is refused; a
+  re-proposal replaces) and `persist_authorized_reading_relationships_v1` (no role; called inside
+  `persist_post_response_hypothesis_generation_v1`, which is the `0072` text plus that one `PERFORM` inside its
+  persisted branch — so the relations are written in the same transaction as the Readings, after the durable candidate
+  set is known). At persistence the proposal must match the durable set (`_PROPOSAL_MISMATCH`), every target must exist
+  (`_TARGET_MISSING`), every related Reading must still be admissible — the person's own, not retired, in the Session's
+  context (`_RELATED_NOT_ADMISSIBLE`), and an identity conflict is refused; any refusal fails the persistence closed (no
+  Reading without the relations it was authorized with); an identical replay writes nothing. E-C
+  (`get_my_thread_knowledge_v1`) carries `relatedReadingIds` beside `competingReadingIds` (null when none). Verifier S9.
+- **Why a side relation and not a column on `hypotheses`.** The decision names "a nullable array of referenced Reading
+  IDs"; the array is exactly that, kept beside the Reading row rather than in it because every writer and projection of
+  the frozen row shape is pinned (the `0072` generation text, projection v2, E-C's column list, the batch core); one
+  row per Reading with the array is the same fact without re-opening those pins. The Reading's lifecycle, contest,
+  Confidence, reliance, events, appearance, Replay and Motion are untouched — the relation inherits them by being the
+  Reading's own fact; a retired related Reading is refused at the write and shown as retired after (no cascade of
+  withdrawal is invented: the relation names a Reading, and that Reading's standing is read where it always was).
+- **API.** The generation request offers the relatable universe — exactly the reliable active Readings the model is
+  shown (`relatableReadingIds`, derived from the request's own `existingActiveHypotheses`; the INTEL-TM-01 pin that the
+  reliable list is read where the request is built is byte-identical); the generator appends the relation guidance only
+  when a relatable Reading exists (a request without one is byte-identical to before), shows each Reading's id as
+  `readingId`, and the response schema offers `relatedReadingIds` as a strict enum over those ids (at most eight);
+  `authorizeReadingRelationships` (the authority, beside the policy) rejects a candidate whose list is malformed, over
+  eight, duplicated or outside the universe — never silently un-relating; the accepted selection travels in the durable
+  plan (`readingRelationships`, only when Readings were offered) and the repository records the proposal with
+  `propose_post_response_reading_relationships_v1` before the pinned grounded completion, failing the step closed if the
+  proposal is refused. The dispatcher, the grounded completion and the NO_ACCEPTED path are unchanged; the frozen
+  candidate shape is unchanged. AI-COST-01's generator census is re-pinned to the new blob with its declared reason.
+- **Not done, by decision:** a kind taxonomy; a link ledger; auto-linking; a prompt tuned to produce relations; a
+  mobile field (CP-2, with the E-C client integration); the same-SP and Replay proofs of a relationship Reading (CP-2).
+
+### 15.2 D-CTKL-11 and the directive's §12 — the reply's supply (retrieval is not knowledge formation)
+
+- The orchestrator records, before the turn is finalized and only when the reply was actually sent with a context, the
+  included Readings for the person's open turn (`record_turn_reading_supply_v1`, service role, one to eight of the
+  person's own Readings; the first record is the record, an identical replay a no-op, a different one refused; another
+  person's Reading refused; a turn that is not the person's USER turn in GENERATING answers false) — on the text path and
+  the voice-note path; fail-soft (a refused or failed record never fails the turn); the live-call path is CP-2.
+- `reading_in_session_context_v1` admits, as its third disjunct, the supplies of the Session's COMPLETED turns (never a
+  generating or failed turn), so the Session's own execution may develop such a Reading as that Session's event, exactly
+  as C-5 develops a topic-bound one; `background_session_context_reading_ids_v1` offers them to the provider under its
+  bound (32). Nothing is written to the Session's map by the supply alone (no appearance; D-CTKL-11: no visible event for
+  mere retrieval); the earlier conversation's history never changes. Verifier S10; the account erasure removes the rows
+  (C1).
+- **Known presentation residue (stated, not hidden):** a Reading developed from a supply, bound to no topic of the
+  Session, does not appear on that Session's map or in its Replay unless a later turn binds it to one of the Session's
+  topics — the consultation disclosure the Product Owner declined to invent (§7 item 6).
+
+### 15.3 D-CTKL-13 — context selection under abundance, measured
+
+`CONTEXT_SELECTION_PROOF_v1.md` (+ `proofs/`, JSON and plans). Five profiles on a disposable database, the API's own
+read and its TypeScript policy replayed over the returned rows; alternatives measured on the same rows. Findings: the
+8-item bound binds on every realistic profile (the 24,000-character budget is 12 – 38 % used; it binds only at the schema
+maximum, where two items fit); the 16-relevant bound cannot reach the model under the 8 bound; under abundance all 8
+slots are in-context Readings and the newest Readings are not handed over; the 16 cut removed every term-matched
+Reading when they were older than the topic-bound ones; a reserved share (6 + 2) hands the newest Reading at the cost of
+two relevant slots. **No bound, order, share, score or threshold changed**; `selectedBy` stays internal; the decision
+(§7 item 7) is the Product Owner's with these numbers. **Failure handling reviewed, no change:** a failed read omits the
+whole context and the turn proceeds with no Hypothesis field (omission, never fabrication); partial inclusion would risk a
+withheld item (INTEL-TM-01), so the all-or-nothing rule is the safe degradation.
+
+### 15.4 The directive's §10 — projection baseline, bottleneck and the one minimum correction
+
+The L1 reliance leaf is re-created parse-once (`0213` §7c; plpgsql, STABLE, the caller's rights, the 0186 CASE verbatim;
+verifier K0d) — database execution time of the projection stage only, 402 known Readings, 150 Memories, the open head: the
+standing leaf 2.9 → 0.3 ms per call, the change core 3.3 → 0.6 ms per Reading, projection v2 at the open head 1,073 → 296 ms
+p50 (8 runs; p95 1,321 → 332 ms); the standing identical over 159 inputs including nine malformed ones, the projection
+byte-identical (`proofs/reliance-leaf-task6-0213.json`). The comparable baseline before the leaf — `0211` against `0213`
+on the same fixture — showed no regression from this task's migration (projection v2 at the head 1,496 vs 1,550 ms p50,
+v1 497 vs 452 ms; `perf-base-0211-committed.json`, `perf-task6-0213-committed.json`). The reply-context read (`get_my_reading_context_v1`) had a plan-stability defect: two correlated
+sub-queries per active Reading, which under stale statistics fell to nested loops — 209 ms as a statement and 461 ms
+through the function at 2,098 active Readings, against 7 ms for the same statement with fresh statistics. Its body now
+builds the two predicate sets once, tests membership / overlap over the active set, computes the facets of the chosen rows
+from the row fetched by its key and projects from the chosen ids. **Identical semantics proven**: every column of every
+row, same order, on five profiles and two databases (`proofs/ctkl-context-read-explain.mjs`, `deepEqual`), the original
+body kept verbatim beside the proof; ≤ 7 ms at 2,098 Readings whatever the statistics; verifier 17 / 17 on a fresh build.
+No weighting, bound, column or index added. The read stays linear in the person's active Readings (an obligation noted,
+no further step proposed without a measured need).
+
+### 15.5 D-CTKL-12 — semantic retrieval: the compact recommendation before any new dependency
+
+`SEMANTIC_RETRIEVAL_RECOMMENDATION_v1.md`: the demonstrated limitation (no shared indexed term → not retrieved), what
+exists, the smallest grounded extension within existing authority (its §3 — a decision for the Product Owner, not
+implemented), and the one new dependency meaning-based retrieval would need (an embedding model: cost, storage, provider
+replaceability, isolation, re-index obligations, how it interacts with D-CTKL-13). No infrastructure, no paid call, no
+provider chosen.
+
+### 15.6 D-CTKL-15 — done (`0213` §7b; verifier S8); D-CTKL-16 — routed (§7 item 8; the recommendation's §6)
+
+### 15.7 CP-2 (unchanged owner, this task)
+
+D-CTKL-05; D-CTKL-14 (keyset cursor beside `offset`); the E-C client integration on Task 5's components, including
+`relatedReadingIds`; the live-call supply path; the same-SP and Replay proofs of a relationship Reading and of a
+supplied Reading's development; the HONOR proof; the temporal v2 mobile delivery and the knowledge-revision refresh.

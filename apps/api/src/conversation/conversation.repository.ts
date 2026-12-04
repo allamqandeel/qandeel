@@ -255,6 +255,16 @@ export class ConversationRepository {
     return rows[0] ? { userTurn: rows[0].user_turn, assistantTurn: rows[0].assistant_turn } : undefined;
   }
 
+  // CTKL-01 Step B (§12 / D-CTKL-11; migration 0213): the Readings this turn's reply received, recorded for the OPEN turn
+  // before it completes, so the turn's own background association may develop them as this Session's event. Retrieval
+  // forms nothing: the record is read only once the turn COMPLETED, and only by the Session's own intelligence. The
+  // definer derives the person and the Session from the turn itself; false means the turn was no longer open and nothing
+  // was written.
+  async recordReadingSupply(input: { sourceTurnId: string; hypothesisIds: readonly string[] }): Promise<boolean> {
+    const value = await this.serviceApi.rpc<boolean>('record_turn_reading_supply_v1', { p_source_turn_id: input.sourceTurnId, p_hypothesis_ids: [...input.hypothesisIds] });
+    return value === true;
+  }
+
   // S8B-04 (CP2, Fast Voice Path, D-S2): a voice-note reply whose whole failed the incremental output guard (or the
   // provider) AFTER a part of it was let through and may have been heard. The definer locks this GENERATING turn, stores
   // that part as the reply, records its delivery as WITHHELD_TAIL with the reason, and completes the turn WITHOUT a

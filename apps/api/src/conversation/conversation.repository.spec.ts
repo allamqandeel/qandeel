@@ -180,6 +180,19 @@ describe('ConversationRepository write authority', () => {
     });
   });
 
+  // CTKL-01 Step B (§12 / D-CTKL-11): the supply reaches the server authority channel by the turn alone; the definer answers.
+  it('records the Readings a reply received through the server authority channel, by the turn alone', async () => {
+    const dataApi = { request: jest.fn() } as unknown as jest.Mocked<SupabaseDataApiService>;
+    const serviceApi = serviceApiMock();
+    serviceApi.rpc.mockResolvedValue(true as never);
+    const repository = new ConversationRepository(dataApi, serviceApi, new CorrelationService());
+    await expect(repository.recordReadingSupply({ sourceTurnId: 'turn', hypothesisIds: ['reading-a', 'reading-b'] })).resolves.toBe(true);
+    expect(dataApi.request).not.toHaveBeenCalled();
+    expect(serviceApi.rpc).toHaveBeenCalledWith('record_turn_reading_supply_v1', { p_source_turn_id: 'turn', p_hypothesis_ids: ['reading-a', 'reading-b'] });
+    serviceApi.rpc.mockResolvedValue(false as never);
+    await expect(repository.recordReadingSupply({ sourceTurnId: 'turn', hypothesisIds: ['reading-a'] })).resolves.toBe(false);
+  });
+
   it('finalizes through the server authority channel carrying safety disposition and canonical metadata only', async () => {
     const dataApi = { request: jest.fn() } as unknown as jest.Mocked<SupabaseDataApiService>;
     const serviceApi = serviceApiMock();

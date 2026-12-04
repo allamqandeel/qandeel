@@ -68,9 +68,31 @@
 --      conversation's history (its own Session's events only, or its baseline) never gains what was learned later.
 --      Identity, lineage, evidence attribution (the execution's own fresh Memory) and ownership rules are unchanged; the
 --      model still decides whether anything relates (the authority only widens the universe it may choose from).
+--   7b. D-CTKL-15 (the Product Owner, 2026-12-04). The ONE appearance recorder (0072) trusted its coordinate arguments:
+--      a privileged caller could place an appearance at a SEALED position and only the Replay digest noticed, after the
+--      fact. It now refuses, at the write boundary, any position other than the Session's open head, any same-SP
+--      sequence the Session clock has not reserved, and any World version ahead of the person's clock. Every production
+--      caller (bind, the two derivation triggers, the §7 wrapper) already writes at the head from the capture context,
+--      so none changes; the idempotent return of an existing open appearance is kept (it writes nothing).
+--   7c. §10 / D-CTKL-13 (the Product Owner, 2026-12-04). The reliance leaf (0151 / 0152 / 0186 personal_evidence_standing_v1)
+--      is re-created ONCE as a parse-once plpgsql function: the same CASE, the evidence link parsed once per call instead
+--      of once per row of the person's memories (measured: the v2 head projection of 402 Readings 1 072 ms -> 296 ms, the
+--      answers byte-identical). A declared Controlled Change on a frozen predicate (the INTEL-TM-01 contract).
+--   7d. D-CTKL-10, Option R (2026-12-04). A relationship between Readings is itself a Reading: a generated Reading may
+--      carry the ids of the earlier Readings it relates to (nullable, at most eight), proposed by the generation's ONE
+--      provider call from the current Readings the server showed it, recorded while the candidate claim is open, judged
+--      against the durable candidate set and canonical truth when the Readings persist (the same transaction), immutable
+--      after. E-C answers it as relatedReadingIds. No second engine, no relation kinds, no inferred relation.
+--   8. §12 / D-CTKL-11 (2026-12-04). What a reply actually received is recorded for its turn BEFORE the turn completes
+--      (conversation_turn_reading_supplies); a Reading so supplied to a COMPLETED turn of a Session is in that Session's
+--      context (the third disjunct of reading_in_session_context_v1), so the turn's own background association may develop
+--      it - knowledge formation stays the model's; retrieval itself forms nothing and shows nothing. The context ids the
+--      association authority is offered are bounded (32, the most recently revised).
 --
 -- Unchanged: every projection family's shape; the 0198 shape guard of projection v2; the Replay moment reads (they wrap
--- the relation rule); user isolation; the account erasure (the new columns live on a CASCADEd ledger); Motion; v1 wires.
+-- the relation rule); user isolation; the account erasure (the new columns live on a CASCADEd ledger; the three records of
+-- Step B cascade from the account and are registered with the census); the frozen 0021 / 0036 writers and the hypotheses
+-- table (no new column); Motion; v1 wires.
 -- =====================================================================================================================
 
 BEGIN;
@@ -378,6 +400,81 @@ BEGIN
 END;$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
+-- 3b. THE THREE RECORDS OF STEP B (the Product Owner's Final Decisions, 2026-12-04): what a reply received, what a new
+--     Reading relates to, and the proposal that relates it. Postgres-owned, row-level security on, reachable by no
+--     application role; each hangs off the account (ON DELETE CASCADE) and off its parent row, and is registered with the
+--     account erasure census as ACCOUNT_CASCADE. No column is added to the frozen hypotheses table (0130 keeps every column
+--     but the six mutable ones immutable after INSERT, and the frozen 0021 writer takes no new argument), so the nullable
+--     "related Readings" of a Reading (D-CTKL-10) live in a 1:1 side record keyed by the Reading itself.
+-- ---------------------------------------------------------------------------------------------------------------------
+-- §12 / D-CTKL-11: the Readings a reply actually received (the ones the reasoning context included for the turn), recorded
+-- BEFORE the turn completes. Retrieval is not knowledge formation: this record forms nothing, revises nothing and shows
+-- nothing; it only lets the turn's own background association (the model's judgement) develop a Reading the reply used.
+CREATE TABLE public.conversation_turn_reading_supplies (
+  source_turn_id uuid PRIMARY KEY,
+  user_id uuid NOT NULL,
+  session_id uuid NOT NULL,
+  hypothesis_ids uuid[] NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT conversation_turn_reading_supplies_turn_fk FOREIGN KEY (source_turn_id) REFERENCES public.conversation_turns (id) ON DELETE CASCADE,
+  CONSTRAINT conversation_turn_reading_supplies_user_fk FOREIGN KEY (user_id) REFERENCES public.users (id) ON DELETE CASCADE,
+  CONSTRAINT conversation_turn_reading_supplies_session_fk FOREIGN KEY (session_id, user_id) REFERENCES public.conversation_sessions (id, user_id) ON DELETE CASCADE,
+  CONSTRAINT conversation_turn_reading_supplies_bound_check CHECK (cardinality(hypothesis_ids) BETWEEN 1 AND 8)
+);
+CREATE INDEX conversation_turn_reading_supplies_session_idx ON public.conversation_turn_reading_supplies (user_id, session_id);
+
+-- D-CTKL-10 (Option R): the Readings a Reading relates to - set once, when the Reading is persisted, from the proposal the
+-- same generation made; never extended, never rewritten (the writer answers an identical replay as a no-op and refuses a
+-- different payload under the same identity). The referenced Readings are the person's own and current when the relation
+-- was authorized; a later status change of a referenced Reading is read through that Reading itself (the id stays, the
+-- reader sees its present status); the account erasure removes everything with the account.
+CREATE TABLE public.hypothesis_reading_relationships (
+  hypothesis_id uuid PRIMARY KEY,
+  user_id uuid NOT NULL,
+  related_hypothesis_ids uuid[] NOT NULL,
+  execution_id uuid NOT NULL,
+  source_turn_id uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT hypothesis_reading_relationships_reading_fk FOREIGN KEY (hypothesis_id) REFERENCES public.hypotheses (id) ON DELETE CASCADE,
+  CONSTRAINT hypothesis_reading_relationships_user_fk FOREIGN KEY (user_id) REFERENCES public.users (id) ON DELETE CASCADE,
+  CONSTRAINT hypothesis_reading_relationships_execution_fk FOREIGN KEY (execution_id) REFERENCES public.post_response_intelligence_executions (id) ON DELETE CASCADE,
+  CONSTRAINT hypothesis_reading_relationships_bound_check CHECK (cardinality(related_hypothesis_ids) BETWEEN 1 AND 8),
+  CONSTRAINT hypothesis_reading_relationships_not_self_check CHECK (NOT (hypothesis_id = ANY (related_hypothesis_ids)))
+);
+CREATE INDEX hypothesis_reading_relationships_related_idx ON public.hypothesis_reading_relationships USING gin (related_hypothesis_ids);
+
+-- The generation's proposal (one per execution): recorded while the candidate claim is open, judged at persistence.
+CREATE TABLE public.hypothesis_reading_relationship_proposals (
+  execution_id uuid PRIMARY KEY,
+  user_id uuid NOT NULL,
+  relationships jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT hypothesis_reading_relationship_proposals_execution_fk FOREIGN KEY (execution_id) REFERENCES public.post_response_intelligence_executions (id) ON DELETE CASCADE,
+  CONSTRAINT hypothesis_reading_relationship_proposals_user_fk FOREIGN KEY (user_id) REFERENCES public.users (id) ON DELETE CASCADE,
+  CONSTRAINT hypothesis_reading_relationship_proposals_shape_check CHECK (jsonb_typeof(relationships) = 'array' AND jsonb_array_length(relationships) <= 5)
+);
+
+DO $$
+DECLARE
+  t text;
+  r text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['public.conversation_turn_reading_supplies', 'public.hypothesis_reading_relationships', 'public.hypothesis_reading_relationship_proposals'] LOOP
+    EXECUTE format('ALTER TABLE %s OWNER TO postgres', t);
+    EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('REVOKE ALL ON TABLE %s FROM PUBLIC', t);
+    FOREACH r IN ARRAY ARRAY['anon', 'authenticated', 'service_role', 'qandeel_replay_media'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN EXECUTE format('REVOKE ALL ON TABLE %s FROM %I', t, r); END IF;
+    END LOOP;
+  END LOOP;
+END$$;
+-- The account erasure removes every row (cascade from the account, the turn, the Reading and the execution).
+INSERT INTO account_erasure_private.coverage_registry (relation, coverage) VALUES
+    ('conversation_turn_reading_supplies', 'ACCOUNT_CASCADE'),
+    ('hypothesis_reading_relationships', 'ACCOUNT_CASCADE'),
+    ('hypothesis_reading_relationship_proposals', 'ACCOUNT_CASCADE');
+
+-- ---------------------------------------------------------------------------------------------------------------------
 -- 4. THE TOPICS OF A SESSION and a Reading IN A SESSION'S CONTEXT (shared by E-C, the reply context and §7).
 -- ---------------------------------------------------------------------------------------------------------------------
 -- The Threads a Session has bound, continued or established (the union server_read_call_attention_threads_v1 uses).
@@ -395,8 +492,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
      WHERE t.established_session_id = p_session_id AND t.user_id = p_user_id) x
 $$;
 
--- A Reading is in a Session's context when it is the Session's own (its scope) or currently bound, in any conversation
--- of the person, to one of the Session's topics (topic continuity is the continuity judgement's, never inferred here).
+-- A Reading is in a Session's context when it is the Session's own (its scope), or currently bound, in any conversation
+-- of the person, to one of the Session's topics (topic continuity is the continuity judgement's, never inferred here), or
+-- (§12 / D-CTKL-11, Step B) was supplied to a reply of this Session that COMPLETED - what the reply actually received,
+-- recorded by the server before the turn completed (never the turn's words, never the index; a stable record).
 CREATE FUNCTION public.reading_in_session_context_v1(p_user_id uuid, p_session_id uuid, p_hypothesis_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -406,23 +505,73 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       OR EXISTS (SELECT 1 FROM public.thread_reading_bindings b
                   WHERE b.hypothesis_id = p_hypothesis_id AND b.user_id = p_user_id AND b.unbound_sp IS NULL
                     AND b.thread_id IN (SELECT s.thread_id FROM public.session_thread_ids_v1(p_user_id, p_session_id) s))
+      OR EXISTS (SELECT 1 FROM public.conversation_turn_reading_supplies s
+                  JOIN public.conversation_turns t ON t.id = s.source_turn_id AND t.status = 'COMPLETED'
+                 WHERE s.session_id = p_session_id AND s.user_id = p_user_id AND p_hypothesis_id = ANY (s.hypothesis_ids))
 $$;
 
 -- The current Readings in a Session's context that are NOT the Session's own: what the background association authority
 -- may offer as targets beside the Session's own Readings (§7's admission, read ahead so the provider is offered exactly the
--- Readings the database will admit). service_role only; the owner is the execution's, never a caller's claim.
+-- Readings the database will admit). service_role only; the owner is the execution's, never a caller's claim. Bounded as
+-- the authority's own list is (the 32 most recently revised; the API refuses a longer answer) - D-CTKL-13.
 CREATE FUNCTION public.background_session_context_reading_ids_v1(p_user_id uuid, p_session_id uuid)
 RETURNS TABLE (hypothesis_id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT DISTINCT h.id
+  SELECT h.id
     FROM public.hypotheses h
-    JOIN public.thread_reading_bindings b ON b.hypothesis_id = h.id AND b.user_id = h.user_id AND b.unbound_sp IS NULL
    WHERE h.user_id = p_user_id
      AND h.status IN ('CANDIDATE', 'ACTIVE', 'SUPPORTED', 'MIXED', 'WEAK', 'REOPENED')
      AND h.scope <> 'CONVERSATION_SESSION:' || p_session_id::text
-     AND b.thread_id IN (SELECT s.thread_id FROM public.session_thread_ids_v1(p_user_id, p_session_id) s)
-   ORDER BY h.id
+     AND (EXISTS (SELECT 1 FROM public.thread_reading_bindings b
+                   WHERE b.hypothesis_id = h.id AND b.user_id = h.user_id AND b.unbound_sp IS NULL
+                     AND b.thread_id IN (SELECT s.thread_id FROM public.session_thread_ids_v1(p_user_id, p_session_id) s))
+          OR EXISTS (SELECT 1 FROM public.conversation_turn_reading_supplies s
+                      JOIN public.conversation_turns t ON t.id = s.source_turn_id AND t.status = 'COMPLETED'
+                     WHERE s.session_id = p_session_id AND s.user_id = p_user_id AND h.id = ANY (s.hypothesis_ids)))
+   ORDER BY h.updated_at DESC, h.id
+   LIMIT 32
 $$;
+
+-- §12 / D-CTKL-11: the server records, for ONE open turn of the person, the Readings its reply received. Keyed by the
+-- canonical source turn (the owner and the Session are the turn's, never a caller's claim); the turn must be the person's
+-- own USER turn still GENERATING (its reply is being finalized; a turn that is not open takes nothing - false); every
+-- Reading must be the person's; the first record of a turn is the record (an identical replay is a no-op, a different one
+-- is refused). It is read by reading_in_session_context_v1 only once the turn has COMPLETED, so a failed turn supplies
+-- nothing. service_role only.
+CREATE FUNCTION public.record_turn_reading_supply_v1(p_source_turn_id uuid, p_hypothesis_ids uuid[])
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  turn public.conversation_turns;
+  stored uuid[];
+BEGIN
+  IF p_source_turn_id IS NULL OR p_hypothesis_ids IS NULL OR cardinality(p_hypothesis_ids) NOT BETWEEN 1 AND 8
+     OR EXISTS (SELECT 1 FROM unnest(p_hypothesis_ids) x WHERE x IS NULL)
+     OR (SELECT count(DISTINCT x) FROM unnest(p_hypothesis_ids) x) <> cardinality(p_hypothesis_ids) THEN
+    RAISE EXCEPTION 'INVALID_READING_SUPPLY' USING ERRCODE = '22023',
+      DETAIL = 'A supply names one to eight distinct Readings.';
+  END IF;
+  SELECT t.* INTO turn FROM public.conversation_turns t
+   WHERE t.id = p_source_turn_id AND t.role = 'USER' AND t.status = 'GENERATING' FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  IF EXISTS (SELECT 1 FROM unnest(p_hypothesis_ids) x
+              WHERE NOT EXISTS (SELECT 1 FROM public.hypotheses h WHERE h.id = x AND h.user_id = turn.user_id)) THEN
+    RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE = '42501';
+  END IF;
+  INSERT INTO public.conversation_turn_reading_supplies (source_turn_id, user_id, session_id, hypothesis_ids)
+  VALUES (turn.id, turn.user_id, turn.session_id, p_hypothesis_ids)
+  ON CONFLICT (source_turn_id) DO NOTHING;
+  IF NOT FOUND THEN
+    SELECT s.hypothesis_ids INTO stored FROM public.conversation_turn_reading_supplies s WHERE s.source_turn_id = turn.id;
+    IF stored IS DISTINCT FROM p_hypothesis_ids THEN
+      RAISE EXCEPTION 'READING_SUPPLY_CONFLICT' USING ERRCODE = '22023',
+        DETAIL = 'The first record of what a turn''s reply received is the record; a different one is refused, not merged.';
+    END IF;
+  END IF;
+  RETURN true;
+END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. E-C: the caller's accumulated present-tense knowledge of ONE topic across all their conversations.
@@ -542,7 +691,10 @@ BEGIN
                                                ORDER BY g.created_at), '[]'::jsonb)
                         FROM public.information_gaps g
                        WHERE g.user_id = caller AND g.status = 'OPEN' AND h.id = ANY (g.related_hypothesis_ids)),
-         'competingReadingIds', to_jsonb(h.competing_hypothesis_ids)
+         'competingReadingIds', to_jsonb(h.competing_hypothesis_ids),
+         -- D-CTKL-10 (Step B): the Readings this Reading was formed in relation to; null when it relates to none.
+         'relatedReadingIds', (SELECT to_jsonb(rr.related_hypothesis_ids) FROM public.hypothesis_reading_relationships rr
+                                WHERE rr.hypothesis_id = h.id AND rr.user_id = caller)
        ) ORDER BY p.ordinal), '[]'::jsonb)
        FROM page p
        JOIN public.hypotheses h ON h.id = p.id AND h.user_id = caller
@@ -558,6 +710,12 @@ END$$;
 -- Each row carries its topic's present name (the person's alias, QANDEEL's name, the grounding wording) and the day its
 -- conversation began (in UTC, explicitly: the one clock of every date the context carries, whatever time zone the database
 -- session runs in - D-CTKL-05). The present reliance gate is the caller's (hypothesis_evidence_reliance_v1), read after this.
+-- Shape (Step B, the one §10 minimum correction, proven identical row for row on every abundance profile): the two relevance
+-- predicates are two sets built once - the Readings bound to this Session's topics, the evidence links of the term-matched
+-- Memories - tested by membership / array overlap over the active set; the facets of the CHOSEN rows (at most recent +
+-- relevant) come from the row fetched by its key, and the projection starts from the chosen ids. No per-Reading correlated
+-- subquery remains, so the cost is one indexed scan of the active set plus the chosen rows, whatever the planner's
+-- statistics say (the correlated shape fell to nested loops at 2,000 Readings under stale statistics: 209 ms against 7 ms).
 CREATE FUNCTION public.get_my_reading_context_v1(p_session_id uuid, p_terms text[], p_recent_limit integer DEFAULT 32, p_relevant_limit integer DEFAULT 16)
 RETURNS TABLE (id uuid, user_id uuid, statement text, type text, domain text, scope text, origin text, status text, version integer,
                supporting_evidence_ids text[], contradicting_evidence_ids text[], competing_hypothesis_ids uuid[],
@@ -590,22 +748,28 @@ BEGIN
       JOIN public.memories m ON m.id = t.memory_id AND m.user_id = caller
      WHERE t.user_id = caller AND t.term = ANY (coalesce(p_terms, '{}'::text[]))
        AND m.status = 'ACTIVE' AND (m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)
-  ), relevance AS MATERIALIZED (
-    SELECT a.id,
-           EXISTS (SELECT 1 FROM public.thread_reading_bindings b
-                    WHERE b.hypothesis_id = a.id AND b.user_id = caller AND b.unbound_sp IS NULL
-                      AND b.thread_id IN (SELECT st.thread_id FROM session_threads st)) AS by_topic,
-           EXISTS (SELECT 1 FROM term_memories tm
-                    WHERE tm.link = ANY (a.supporting_evidence_ids) OR tm.link = ANY (a.contradicting_evidence_ids)) AS by_terms
-      FROM active a
+  ), topic_readings AS MATERIALIZED (
+    -- The Readings currently bound to one of this Session's topics: one set, built once (the by_topic predicate).
+    SELECT DISTINCT b.hypothesis_id FROM public.thread_reading_bindings b
+     WHERE b.user_id = caller AND b.unbound_sp IS NULL AND b.thread_id IN (SELECT st.thread_id FROM session_threads st)
+  ), term_links AS MATERIALIZED (
+    -- The evidence links of the term-matched Memories as one array (the by_terms predicate: either evidence list overlaps it).
+    SELECT coalesce(array_agg(tm.link), '{}'::text[]) AS links FROM term_memories tm
   ), recent AS (
     SELECT a.id FROM active a ORDER BY a.updated_at DESC, a.id LIMIT p_recent_limit
   ), relevant AS (
-    SELECT a.id FROM active a JOIN relevance r ON r.id = a.id
-     WHERE (r.by_topic OR r.by_terms) AND a.id NOT IN (SELECT rc.id FROM recent rc)
+    SELECT a.id FROM active a, term_links tl
+     WHERE (a.id IN (SELECT tr.hypothesis_id FROM topic_readings tr) OR a.supporting_evidence_ids && tl.links OR a.contradicting_evidence_ids && tl.links)
+       AND a.id NOT IN (SELECT rc.id FROM recent rc)
      ORDER BY a.updated_at DESC, a.id LIMIT p_relevant_limit
   ), chosen AS (
     SELECT rc.id FROM recent rc UNION SELECT rv.id FROM relevant rv
+  ), relevance AS MATERIALIZED (
+    -- The two facets of the chosen Readings only (at most recent + relevant rows), from the row fetched by its key.
+    SELECT h.id,
+           (h.id IN (SELECT tr.hypothesis_id FROM topic_readings tr)) AS by_topic,
+           (h.supporting_evidence_ids && tl.links OR h.contradicting_evidence_ids && tl.links) AS by_terms
+      FROM chosen c JOIN public.hypotheses h ON h.id = c.id AND h.user_id = caller, term_links tl
   )
   SELECT a.id, a.user_id, a.statement, a.type, a.domain, a.scope, a.origin, a.status, a.version,
          a.supporting_evidence_ids, a.contradicting_evidence_ids, a.competing_hypothesis_ids, a.assumptions, a.disconfirming_conditions,
@@ -618,8 +782,8 @@ BEGIN
          tp.name AS topic_name,
          (SELECT (s.created_at AT TIME ZONE 'UTC')::date FROM public.conversation_sessions s
            WHERE s.user_id = caller AND a.scope = 'CONVERSATION_SESSION:' || s.id::text) AS conversation_started_on
-    FROM active a
-    JOIN chosen c ON c.id = a.id
+    FROM chosen c
+    JOIN public.hypotheses a ON a.id = c.id AND a.user_id = caller
     JOIN relevance r ON r.id = a.id
     LEFT JOIN LATERAL (
       -- The Reading's topic: one of this Session's topics when it is bound to one, else the topic it first appeared in.
@@ -849,6 +1013,278 @@ BEGIN
 END;$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
+-- 7b. D-CTKL-15: THE APPEARANCE RECORDER'S WRITE BOUNDARY. 0072's body verbatim plus the three refusals, placed after
+--     the idempotent return (an existing open appearance is answered, never re-coordinated) and before the INSERT.
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.record_thread_reading_appearance_v1(
+  p_user_id uuid, p_session_id uuid, p_thread_id uuid, p_hypothesis_id uuid,
+  p_session_position integer, p_event_sequence bigint, p_world_version bigint)
+RETURNS TABLE(binding_id uuid, bound_sp integer, unbound_sp integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  existing public.thread_reading_bindings;
+  derived uuid;
+  clock_sp integer;
+  clock_seq bigint;
+  world_now bigint;
+BEGIN
+  IF p_user_id IS NULL OR p_session_id IS NULL OR p_thread_id IS NULL OR p_hypothesis_id IS NULL
+     OR p_session_position IS NULL OR p_event_sequence IS NULL OR p_world_version IS NULL THEN
+    RAISE EXCEPTION 'INVALID_THREAD_READING_BINDING_IDENTITY' USING ERRCODE='22023';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.conversation_threads t WHERE t.id = p_thread_id AND t.user_id = p_user_id)
+     OR NOT EXISTS (SELECT 1 FROM public.hypotheses h WHERE h.id = p_hypothesis_id AND h.user_id = p_user_id) THEN
+    RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO existing FROM public.thread_reading_bindings b
+   WHERE b.session_id = p_session_id AND b.thread_id = p_thread_id AND b.hypothesis_id = p_hypothesis_id AND b.unbound_sp IS NULL;
+  IF FOUND THEN
+    binding_id := existing.binding_id; bound_sp := existing.bound_sp; unbound_sp := existing.unbound_sp;
+    RETURN NEXT; RETURN;
+  END IF;
+  -- CTKL-01 (0213) D-CTKL-15: the write boundary. An appearance is recorded at the Session's OPEN HEAD only, with a
+  -- same-SP sequence the Session clock has reserved and a World version the person's clock has reached. A sealed
+  -- position is history: it is never written, so the digest never has to catch it.
+  SELECT c.current_sp, c.same_sp_event_sequence INTO clock_sp, clock_seq
+    FROM public.session_semantic_clocks c WHERE c.session_id = p_session_id AND c.user_id = p_user_id;
+  IF NOT FOUND OR clock_sp IS NULL THEN
+    RAISE EXCEPTION 'SESSION_POSITION_NOT_ESTABLISHED' USING ERRCODE='55000',
+      DETAIL='An appearance needs a Session with a committed open head.';
+  END IF;
+  IF p_session_position <> clock_sp THEN
+    RAISE EXCEPTION 'THREAD_READING_APPEARANCE_POSITION_NOT_OPEN' USING ERRCODE='55000',
+      DETAIL=format('An appearance is recorded at the Session''s open head (%s) only; position %s is %s.',
+                    clock_sp, p_session_position, CASE WHEN p_session_position < clock_sp THEN 'sealed' ELSE 'not committed' END);
+  END IF;
+  IF p_event_sequence < 1 OR p_event_sequence > clock_seq THEN
+    RAISE EXCEPTION 'THREAD_READING_APPEARANCE_SEQUENCE_NOT_RESERVED' USING ERRCODE='55000',
+      DETAIL=format('Same-SP sequence %s is not reserved on the Session clock (reserved through %s).', p_event_sequence, clock_seq);
+  END IF;
+  SELECT w.current_version INTO world_now FROM public.historical_world_semantic_clocks w WHERE w.user_id = p_user_id;
+  IF world_now IS NULL OR p_world_version > world_now THEN
+    RAISE EXCEPTION 'THREAD_READING_APPEARANCE_WORLD_VERSION_AHEAD' USING ERRCODE='55000',
+      DETAIL=format('World version %s is ahead of the person''s World Semantic Clock (%s).', p_world_version, coalesce(world_now::text, 'none'));
+  END IF;
+  derived := public.canonical_uuid_v5_v1('11be3a36-745a-54fd-a938-3f14eaedee14'::uuid,
+    p_session_id::text || ':' || p_thread_id::text || ':' || p_hypothesis_id::text || ':' || p_session_position::text);
+  IF EXISTS (SELECT 1 FROM public.thread_reading_bindings b WHERE b.binding_id = derived) THEN
+    RAISE EXCEPTION 'THREAD_READING_BINDING_IDENTITY_CONFLICT' USING ERRCODE='22023',
+      DETAIL='The same appearance identity already exists with a different validity; a Session Position never carries two lives of one appearance.';
+  END IF;
+  INSERT INTO public.thread_reading_bindings (
+    binding_id, user_id, session_id, thread_id, hypothesis_id, bound_sp, bound_event_sequence, world_version)
+  VALUES (derived, p_user_id, p_session_id, p_thread_id, p_hypothesis_id, p_session_position, p_event_sequence, p_world_version);
+  binding_id := derived; bound_sp := p_session_position; unbound_sp := NULL;
+  RETURN NEXT;
+END;$$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 7c. §10 / D-CTKL-13, the ONE evidence-backed performance correction: the reliance leaf, parsed once. The 0151 / 0152 /
+--     0186 leaf personal_evidence_standing_v1 is an SQL function whose body holds a sublink, so it is never inlined and
+--     runs on a generic plan in which the evidence link is parsed (personal_evidence_memory_id_v1, a regular expression)
+--     for EVERY row of the person's memories (measured: ~219 evaluations per call, ~88 000 per head projection of 402
+--     Readings; the reliance gate took ~1 040 ms of a ~1 460 ms projection). Here the link is parsed ONCE per call and the
+--     lookup is the key probe it always meant to be. The CASE is 0186 E2's, verbatim; the answer is proven identical on
+--     every evidence link of the fixture and on malformed links (reliance-leaf-task6-0213.json: standing, change core and
+--     the whole v2 projection byte-identical; the v2 head projection 1 072 ms -> 296 ms). A Controlled Change on a frozen
+--     predicate, declared in tests/intel-tm-01-personal-evidence-truth-maintenance-contract.test.mjs. Owner and grants are
+--     the leaf's own (CREATE OR REPLACE keeps them).
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.personal_evidence_standing_v1(p_user_id uuid, p_evidence_id text, p_now timestamptz)
+RETURNS text LANGUAGE plpgsql STABLE SET search_path='' AS $$
+DECLARE
+  v_memory_id uuid := public.personal_evidence_memory_id_v1(p_evidence_id);
+  v_standing text;
+BEGIN
+  SELECT CASE
+      WHEN m.status IN ('DELETED','DISABLED') THEN 'WITHDRAWN'
+      WHEN m.status = 'SUPERSEDED' THEN 'CORRECTED'
+      WHEN m.status IN ('ACTIVE','EXPIRED') AND m.source IN ('USER_STATED','USER_CONFIRMED','MACHINE_ASR') AND m.type <> 'DERIVED_INSIGHT' AND a.subject = 'OTHER' THEN 'NOT_SELF'
+      WHEN m.status IN ('ACTIVE','EXPIRED') AND m.source IN ('USER_STATED','USER_CONFIRMED','MACHINE_ASR') AND m.type <> 'DERIVED_INSIGHT' AND a.subject IS NULL THEN 'UNATTRIBUTED'
+      WHEN m.status = 'EXPIRED' OR (m.expires_at IS NOT NULL AND m.expires_at <= p_now) THEN 'LAPSED'
+      WHEN m.status = 'ACTIVE' AND m.source IN ('USER_STATED','USER_CONFIRMED','MACHINE_ASR') AND m.type <> 'DERIVED_INSIGHT' AND a.subject = 'SELF' THEN 'CURRENT'
+      ELSE 'OTHER' END
+    INTO v_standing
+    FROM public.memories m
+    LEFT JOIN public.memory_subject_attributions a ON a.memory_id = m.id AND a.user_id = m.user_id
+   WHERE m.user_id = p_user_id AND m.id = v_memory_id;
+  RETURN coalesce(v_standing, 'OTHER');
+END$$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 7d. D-CTKL-10, Option R: a relationship between Readings is itself a Reading. The generation's ONE provider call
+--     proposes, for each candidate it accepts, the earlier Readings the candidate relates to (ids drawn only from the
+--     current Readings the server showed it); the server records the proposal while the candidate claim is OPEN (the set
+--     is not durable yet; a redelivery that re-runs the provider replaces it), judges it against the durable candidate set
+--     and canonical truth when the Readings are persisted, in the SAME transaction (the 0072 pattern of the subject
+--     groundings), and never afterwards. One engine, no relation kinds, no inferred relation: the model's judgement, the
+--     server's authorization.
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE FUNCTION public.propose_post_response_reading_relationships_v1(p_execution_id uuid, p_relationships jsonb)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  uuid_pattern constant text := '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$';
+  execution_row public.post_response_intelligence_executions;
+  entry jsonb;
+  related jsonb;
+  candidate_ids text[] := '{}';
+  related_ids uuid[];
+  related_id uuid;
+BEGIN
+  IF p_execution_id IS NULL OR p_relationships IS NULL OR jsonb_typeof(p_relationships) <> 'array' OR jsonb_array_length(p_relationships) > 5 THEN
+    RAISE EXCEPTION 'INVALID_READING_RELATIONSHIP_PROPOSAL' USING ERRCODE='22023',
+      DETAIL='A proposal is a list of at most five entries, one per accepted candidate.';
+  END IF;
+  SELECT * INTO execution_row FROM public.post_response_intelligence_executions e WHERE e.id = p_execution_id AND e.state = 'RUNNING' FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.post_response_intelligence_effects f
+                  WHERE f.execution_id = p_execution_id AND f.effect_key = 'CANDIDATE_PROVIDER' AND f.state = 'CLAIMED') THEN
+    RAISE EXCEPTION 'READING_RELATIONSHIP_PROPOSAL_NOT_OPEN' USING ERRCODE='55000',
+      DETAIL='A relationship proposal is recorded while the generation''s candidate claim is open, never after its candidate set became durable.';
+  END IF;
+  FOR entry IN SELECT e.value FROM jsonb_array_elements(p_relationships) AS e(value) LOOP
+    IF jsonb_typeof(entry) <> 'object'
+       OR (SELECT array_agg(k ORDER BY k COLLATE "C") FROM jsonb_object_keys(entry) k) IS DISTINCT FROM ARRAY['hypothesisId', 'relatedReadingIds']
+       OR jsonb_typeof(entry -> 'hypothesisId') <> 'string' OR (entry ->> 'hypothesisId') !~* uuid_pattern
+       OR jsonb_typeof(entry -> 'relatedReadingIds') <> 'array' THEN
+      RAISE EXCEPTION 'INVALID_READING_RELATIONSHIP_PROPOSAL' USING ERRCODE='22023',
+        DETAIL='An entry is exactly a candidate Hypothesis identity and its list of related Reading ids.';
+    END IF;
+    IF lower(entry ->> 'hypothesisId') = ANY (candidate_ids) THEN
+      RAISE EXCEPTION 'INVALID_READING_RELATIONSHIP_PROPOSAL' USING ERRCODE='22023', DETAIL='A candidate is related at most once.';
+    END IF;
+    candidate_ids := array_append(candidate_ids, lower(entry ->> 'hypothesisId'));
+    IF jsonb_array_length(entry -> 'relatedReadingIds') > 8 THEN
+      RAISE EXCEPTION 'READING_RELATIONSHIP_LIMIT_EXCEEDED' USING ERRCODE='22023';
+    END IF;
+    related_ids := '{}';
+    FOR related IN SELECT r.value FROM jsonb_array_elements(entry -> 'relatedReadingIds') AS r(value) LOOP
+      IF jsonb_typeof(related) <> 'string' OR (related #>> '{}') !~* uuid_pattern THEN
+        RAISE EXCEPTION 'INVALID_READING_RELATIONSHIP_PROPOSAL' USING ERRCODE='22023', DETAIL='A related Reading is named by its id.';
+      END IF;
+      related_id := (related #>> '{}')::uuid;
+      IF related_id = (entry ->> 'hypothesisId')::uuid THEN
+        RAISE EXCEPTION 'READING_RELATIONSHIP_SELF' USING ERRCODE='22023', DETAIL='A Reading does not relate to itself.';
+      END IF;
+      IF related_id = ANY (related_ids) THEN
+        RAISE EXCEPTION 'READING_RELATIONSHIP_DUPLICATE' USING ERRCODE='22023';
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM public.hypotheses h WHERE h.id = related_id AND h.user_id = execution_row.user_id
+                       AND h.status IN ('CANDIDATE', 'ACTIVE', 'SUPPORTED', 'MIXED', 'WEAK', 'REOPENED')) THEN
+        RAISE EXCEPTION 'READING_RELATIONSHIP_RELATED_NOT_ADMISSIBLE' USING ERRCODE='22023',
+          DETAIL='A relation names a current Reading of the generation''s owner and nothing else: no other person''s, no retired or rejected one, no unknown id.';
+      END IF;
+      related_ids := array_append(related_ids, related_id);
+    END LOOP;
+  END LOOP;
+  INSERT INTO public.hypothesis_reading_relationship_proposals (execution_id, user_id, relationships)
+  VALUES (p_execution_id, execution_row.user_id, p_relationships)
+  ON CONFLICT (execution_id) DO UPDATE SET relationships = EXCLUDED.relationships, created_at = CURRENT_TIMESTAMP;
+  RETURN true;
+END;$$;
+
+-- Persisting the authorized relationships of a generation, called by the persist wrapper below in the SAME transaction as
+-- the frozen core that created the Readings. The proposal must name exactly the durable candidate set (an empty list per
+-- candidate is the explicit "relates to nothing"); every related Reading is re-verified against canonical truth; identity
+-- is the Reading's own; an identical replay writes nothing; the same identity with a different payload fails closed.
+CREATE FUNCTION public.persist_authorized_reading_relationships_v1(p_execution_id uuid)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  proposal public.hypothesis_reading_relationship_proposals;
+  execution_row public.post_response_intelligence_executions;
+  candidate_effect public.post_response_intelligence_effects;
+  candidate_ids text[];
+  proposed_ids text[];
+  entry jsonb;
+  target uuid;
+  related_ids uuid[];
+  related_id uuid;
+  expected jsonb;
+  stored jsonb;
+  inserted integer := 0;
+BEGIN
+  SELECT * INTO proposal FROM public.hypothesis_reading_relationship_proposals p WHERE p.execution_id = p_execution_id;
+  IF NOT FOUND THEN
+    RETURN 0;
+  END IF;
+  SELECT * INTO execution_row FROM public.post_response_intelligence_executions e WHERE e.id = p_execution_id;
+  SELECT * INTO candidate_effect FROM public.post_response_intelligence_effects f
+   WHERE f.execution_id = p_execution_id AND f.effect_key = 'CANDIDATE_PROVIDER' AND f.state = 'COMPLETED';
+  IF NOT FOUND OR candidate_effect.result_code IS DISTINCT FROM 'VALIDATED_CANDIDATES' OR candidate_effect.result_payload IS NULL THEN
+    RAISE EXCEPTION 'READING_RELATIONSHIP_PROPOSAL_MISMATCH' USING ERRCODE='55000',
+      DETAIL='A relationship proposal belongs to the durable validated candidate set of its own generation.';
+  END IF;
+  SELECT coalesce(array_agg(lower(c.value ->> 'hypothesisId') ORDER BY lower(c.value ->> 'hypothesisId')), '{}') INTO candidate_ids
+    FROM jsonb_array_elements(candidate_effect.result_payload) AS c(value);
+  SELECT coalesce(array_agg(lower(e.value ->> 'hypothesisId') ORDER BY lower(e.value ->> 'hypothesisId')), '{}') INTO proposed_ids
+    FROM jsonb_array_elements(proposal.relationships) AS e(value);
+  IF proposed_ids IS DISTINCT FROM candidate_ids THEN
+    RAISE EXCEPTION 'READING_RELATIONSHIP_PROPOSAL_MISMATCH' USING ERRCODE='55000',
+      DETAIL='Exactly one entry per accepted candidate of the durable set; an empty list is the explicit statement that the candidate relates to nothing.';
+  END IF;
+  FOR entry IN SELECT e.value FROM jsonb_array_elements(proposal.relationships) AS e(value) LOOP
+    IF jsonb_array_length(entry -> 'relatedReadingIds') = 0 THEN
+      CONTINUE;
+    END IF;
+    target := (entry ->> 'hypothesisId')::uuid;
+    IF NOT EXISTS (SELECT 1 FROM public.hypotheses h WHERE h.id = target AND h.user_id = execution_row.user_id) THEN
+      RAISE EXCEPTION 'READING_RELATIONSHIP_TARGET_MISSING' USING ERRCODE='55000',
+        DETAIL='A relationship is recorded only for a Reading this generation actually persisted for its owner.';
+    END IF;
+    related_ids := '{}';
+    FOR related_id IN SELECT (r.value)::uuid FROM jsonb_array_elements_text(entry -> 'relatedReadingIds') AS r(value) LOOP
+      IF related_id = target OR related_id = ANY (related_ids)
+         OR NOT EXISTS (SELECT 1 FROM public.hypotheses h WHERE h.id = related_id AND h.user_id = execution_row.user_id
+                          AND h.status IN ('CANDIDATE', 'ACTIVE', 'SUPPORTED', 'MIXED', 'WEAK', 'REOPENED')) THEN
+        RAISE EXCEPTION 'READING_RELATIONSHIP_RELATED_NOT_ADMISSIBLE' USING ERRCODE='55000',
+          DETAIL='At persistence every related Reading is re-verified against canonical truth: the owner''s own, current, distinct, not the Reading itself.';
+      END IF;
+      related_ids := array_append(related_ids, related_id);
+    END LOOP;
+    expected := jsonb_build_object('hypothesis_id', target, 'user_id', execution_row.user_id, 'related_hypothesis_ids', to_jsonb(related_ids),
+                                   'execution_id', p_execution_id, 'source_turn_id', execution_row.source_turn_id);
+    INSERT INTO public.hypothesis_reading_relationships (hypothesis_id, user_id, related_hypothesis_ids, execution_id, source_turn_id)
+    VALUES (target, execution_row.user_id, related_ids, p_execution_id, execution_row.source_turn_id)
+    ON CONFLICT (hypothesis_id) DO NOTHING;
+    IF FOUND THEN
+      inserted := inserted + 1;
+    ELSE
+      SELECT to_jsonb(r) - 'created_at' INTO stored FROM public.hypothesis_reading_relationships r WHERE r.hypothesis_id = target;
+      IF stored IS DISTINCT FROM expected THEN
+        RAISE EXCEPTION 'READING_RELATIONSHIP_IDENTITY_CONFLICT' USING ERRCODE='22023',
+          DETAIL='A Reading''s relations are set once, with the Reading; a different payload under the same identity is refused, never replaced.';
+      END IF;
+    END IF;
+  END LOOP;
+  RETURN inserted;
+END;$$;
+
+-- The 0072 persist wrapper, redefined in place (its text kept; ONE more PERFORM): the authorized relationships of this
+-- generation become canonical in the SAME transaction as the Readings they belong to and the groundings they ride with.
+-- Owner and the service_role grant are the wrapper's own (CREATE OR REPLACE keeps them); the frozen core is untouched.
+CREATE OR REPLACE FUNCTION public.persist_post_response_hypothesis_generation_v1(p_execution_id uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  persisted boolean;
+BEGIN
+  PERFORM public.historical_capture_begin_for_execution_v1(p_execution_id);
+  persisted := public.persist_post_response_hypothesis_generation_v1_core(p_execution_id);
+  -- R2: the authorized subject groundings of this generation become canonical
+  -- in the SAME transaction as the Hypotheses they ground (sections 5A / 11A),
+  -- under the same execution association - a Hypothesis can never commit
+  -- without the grounding it was authorized with, and a retry the frozen core
+  -- answers as a bounded no-op persists nothing twice.
+  IF persisted THEN
+    PERFORM public.persist_authorized_subject_groundings_v1(p_execution_id);
+    -- CTKL-01 (0213) D-CTKL-10: the authorized Reading relationships, judged and recorded here, with the Readings.
+    PERFORM public.persist_authorized_reading_relationships_v1(p_execution_id);
+  END IF;
+  RETURN persisted;
+END;$$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
 -- 8. OWNERSHIP AND GRANTS. Postgres-owned; the server commands reach service_role only; the three Personal reads reach
 --    authenticated only; the helpers reach no role.
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -872,7 +1308,11 @@ BEGIN
     'public.get_my_thread_knowledge_v1(uuid,integer,integer)',
     'public.get_my_reading_context_v1(uuid,text[],integer,integer)',
     'public.background_apply_hypothesis_evidence_update_v1(uuid,uuid,uuid,uuid,integer,text,text)',
-    'public.execute_post_response_hypothesis_update_batch_v1_core(uuid,jsonb)'] LOOP
+    'public.execute_post_response_hypothesis_update_batch_v1_core(uuid,jsonb)',
+    'public.record_thread_reading_appearance_v1(uuid,uuid,uuid,uuid,integer,bigint,bigint)',
+    'public.record_turn_reading_supply_v1(uuid,uuid[])',
+    'public.propose_post_response_reading_relationships_v1(uuid,jsonb)',
+    'public.persist_authorized_reading_relationships_v1(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', fn);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
     FOREACH r IN ARRAY ARRAY['anon', 'authenticated', 'service_role', 'qandeel_replay_media'] LOOP
@@ -885,7 +1325,9 @@ BEGIN
       'public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)',
       'public.background_reevaluate_withdrawn_hypothesis_evidence_v2(uuid,uuid,integer)',
       'public.background_session_context_reading_ids_v1(uuid,uuid)',
-      'public.background_apply_hypothesis_evidence_update_v1(uuid,uuid,uuid,uuid,integer,text,text)'] LOOP
+      'public.background_apply_hypothesis_evidence_update_v1(uuid,uuid,uuid,uuid,integer,text,text)',
+      'public.record_turn_reading_supply_v1(uuid,uuid[])',
+      'public.propose_post_response_reading_relationships_v1(uuid,jsonb)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', fn);
     END LOOP;
   END IF;
@@ -914,7 +1356,9 @@ BEGIN
      OR position('CTKL-01 (0213)' IN (SELECT p.prosrc FROM pg_proc p
        WHERE p.oid = 'public.set_conversation_thread_alias_v1(uuid,text)'::regprocedure)) = 0
      OR position('reading_in_session_context_v1' IN (SELECT p.prosrc FROM pg_proc p
-       WHERE p.oid = 'public.execute_post_response_hypothesis_update_batch_v1_core(uuid,jsonb)'::regprocedure)) = 0 THEN
+       WHERE p.oid = 'public.execute_post_response_hypothesis_update_batch_v1_core(uuid,jsonb)'::regprocedure)) = 0
+     OR position('THREAD_READING_APPEARANCE_POSITION_NOT_OPEN' IN (SELECT p.prosrc FROM pg_proc p
+       WHERE p.oid = 'public.record_thread_reading_appearance_v1(uuid,uuid,uuid,uuid,integer,bigint,bigint)'::regprocedure)) = 0 THEN
     RAISE EXCEPTION '0213: the forward-replaced statements must be in place';
   END IF;
   IF NOT (SELECT p.proconfig @> ARRAY['lock_timeout=500ms'] FROM pg_proc p
@@ -929,6 +1373,9 @@ BEGIN
        OR has_function_privilege('authenticated', 'public.reading_in_session_context_v1(uuid,uuid,uuid)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'public.background_session_context_reading_ids_v1(uuid,uuid)', 'EXECUTE')
        OR has_function_privilege('authenticated', 'understanding_private.assert_session_correction_anchor_v1(uuid,uuid,uuid)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.record_thread_reading_appearance_v1(uuid,uuid,uuid,uuid,integer,bigint,bigint)', 'EXECUTE')
+       OR (EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role')
+           AND has_function_privilege('service_role', 'public.record_thread_reading_appearance_v1(uuid,uuid,uuid,uuid,integer,bigint,bigint)', 'EXECUTE'))
        OR has_table_privilege('authenticated', 'public.conversation_thread_semantic_relations', 'SELECT')
        OR has_table_privilege('authenticated', 'public.thread_reading_bindings', 'SELECT')
        OR NOT has_function_privilege('authenticated', 'public.get_session_live_state_v2(uuid)', 'EXECUTE')
@@ -947,6 +1394,64 @@ BEGIN
   IF (SELECT pg_get_function_result('public.get_session_live_state_v2(uuid)'::regprocedure))
      <> regexp_replace((SELECT pg_get_function_result('public.get_session_live_state_v1(uuid)'::regprocedure)), '\)$', ', world_version bigint)') THEN
     RAISE EXCEPTION '0213: the live state v2 is v1 plus one column';
+  END IF;
+END$$;
+
+-- Step B (2026-12-04): the parse-once leaf, the supply predicate and bound, the relationship authority, the three records.
+DO $$
+DECLARE
+  t text;
+  r text;
+  src text;
+BEGIN
+  SELECT p.prosrc INTO src FROM pg_proc p
+   WHERE p.proname = 'personal_evidence_standing_v1' AND p.pronamespace = 'public'::regnamespace AND p.pronargs = 3;
+  IF (SELECT l.lanname FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang
+       WHERE p.proname = 'personal_evidence_standing_v1' AND p.pronamespace = 'public'::regnamespace AND p.pronargs = 3) <> 'plpgsql'
+     OR position('v_memory_id' IN src) = 0
+     OR position('conversation_turn_reading_supplies' IN (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.reading_in_session_context_v1(uuid,uuid,uuid)'::regprocedure)) = 0
+     OR position('LIMIT 32' IN (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.background_session_context_reading_ids_v1(uuid,uuid)'::regprocedure)) = 0
+     OR position('persist_authorized_reading_relationships_v1' IN (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.persist_post_response_hypothesis_generation_v1(uuid)'::regprocedure)) = 0
+     OR position('READING_RELATIONSHIP_PROPOSAL_NOT_OPEN' IN (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.propose_post_response_reading_relationships_v1(uuid,jsonb)'::regprocedure)) = 0
+     OR position('relatedReadingIds' IN (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'public.get_my_thread_knowledge_v1(uuid,integer,integer)'::regprocedure)) = 0 THEN
+    RAISE EXCEPTION '0213: the Step B statements must be in place';
+  END IF;
+  -- The leaf keeps the 0186 law: the same seven standings in the same order.
+  IF position('WITHDRAWN' IN src) = 0 OR position('CORRECTED' IN src) < position('WITHDRAWN' IN src) OR position('NOT_SELF' IN src) < position('CORRECTED' IN src)
+     OR position('UNATTRIBUTED' IN src) < position('NOT_SELF' IN src) OR position('LAPSED' IN src) < position('UNATTRIBUTED' IN src)
+     OR position('CURRENT' IN src) < position('LAPSED' IN src) OR position('''OTHER'' END' IN src) < position('CURRENT' IN src) THEN
+    RAISE EXCEPTION '0213: the reliance leaf must keep the 0186 standing law';
+  END IF;
+  FOREACH t IN ARRAY ARRAY['public.conversation_turn_reading_supplies', 'public.hypothesis_reading_relationships', 'public.hypothesis_reading_relationship_proposals'] LOOP
+    IF NOT (SELECT c.relrowsecurity FROM pg_class c WHERE c.oid = t::regclass) OR (SELECT pg_get_userbyid(c.relowner) FROM pg_class c WHERE c.oid = t::regclass) <> 'postgres' THEN
+      RAISE EXCEPTION '0213: % must be postgres-owned with row-level security on', t;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM account_erasure_private.coverage_registry g WHERE g.relation = t::regclass::text AND g.coverage = 'ACCOUNT_CASCADE') THEN
+      RAISE EXCEPTION '0213: % must be registered with the account erasure census', t;
+    END IF;
+    FOREACH r IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r)
+         AND (has_table_privilege(r, t, 'SELECT') OR has_table_privilege(r, t, 'INSERT') OR has_table_privilege(r, t, 'UPDATE') OR has_table_privilege(r, t, 'DELETE')) THEN
+        RAISE EXCEPTION '0213: % reaches % directly', r, t;
+      END IF;
+    END LOOP;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_constraint c WHERE c.contype = 'f' AND c.confrelid = 'public.users'::regclass
+               AND c.conrelid::regclass::text NOT IN (SELECT g.relation FROM account_erasure_private.coverage_registry g)) THEN
+    RAISE EXCEPTION '0213: a relation referencing the account is unregistered';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated')
+     AND (has_function_privilege('authenticated', 'public.record_turn_reading_supply_v1(uuid,uuid[])', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.propose_post_response_reading_relationships_v1(uuid,jsonb)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.persist_authorized_reading_relationships_v1(uuid)', 'EXECUTE')) THEN
+    RAISE EXCEPTION '0213: the Step B commands are the server''s';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role')
+     AND (NOT has_function_privilege('service_role', 'public.record_turn_reading_supply_v1(uuid,uuid[])', 'EXECUTE')
+       OR NOT has_function_privilege('service_role', 'public.propose_post_response_reading_relationships_v1(uuid,jsonb)', 'EXECUTE')
+       OR has_function_privilege('service_role', 'public.persist_authorized_reading_relationships_v1(uuid)', 'EXECUTE')
+       OR NOT has_function_privilege('service_role', 'public.persist_post_response_hypothesis_generation_v1(uuid)', 'EXECUTE')) THEN
+    RAISE EXCEPTION '0213: service_role reaches exactly the two Step B commands and the persist wrapper';
   END IF;
 END$$;
 

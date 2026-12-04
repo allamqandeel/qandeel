@@ -138,6 +138,58 @@ describe('DeepSeekHypothesisCandidateGenerator', () => {
     expect(schemaOf(bare.mock.calls[0][0]).properties.candidates.items.properties).not.toHaveProperty('subjectGroundingHandles');
   });
 
+  // CTKL-01 Step B (D-CTKL-10, Option R): the Readings the server marked relatable carry their id; the schema admits
+  // relatedReadingIds only over those ids; a proposal may only select from them; without a relatable Reading the request
+  // is byte-for-byte what it was.
+  it('offers the relatable Readings by id as a strict enum and accepts only a subset of them back', async () => {
+    const READING_A = '40000000-0000-4000-8000-000000000001';
+    const READING_B = '40000000-0000-4000-8000-000000000002';
+    const existing = (id: string, statement: string) => ({
+      id, user_id: 'private-user', statement, type: 'CAUSAL' as const, domain: 'DECISION' as const, scope: request.scope, origin: 'SYSTEM_GENERATED' as const,
+      status: 'ACTIVE' as const, version: 1, supporting_evidence_ids: [evidenceId], contradicting_evidence_ids: [], competing_hypothesis_ids: [],
+      assumptions: [], disconfirming_conditions: [], created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    });
+    const shown = [existing(READING_A, 'Deadlines stall you.'), existing(READING_B, 'You defer when the choice is shared.')];
+    const relatable: HypothesisGenerationRequest = { ...request, existingActiveHypotheses: shown, relatableReadingIds: [READING_A, READING_B] };
+    const relatedProposal = { ...proposal, relatedReadingIds: [READING_B] };
+    const http = jest.fn().mockResolvedValue(completion(generated([relatedProposal])));
+    await expect(new DeepSeekHypothesisCandidateGenerator(config, clientOf(http)).generate(relatable)).resolves.toEqual([relatedProposal]);
+    const body = http.mock.calls[0][0];
+    expect(schemaOf(body).properties.candidates.items.required).toEqual([
+      'statement', 'type', 'domain', 'scope', 'supportingEvidenceIds', 'contradictingEvidenceIds', 'assumptions', 'disconfirmingConditions', 'relatedReadingIds',
+    ]);
+    expect(schemaOf(body).properties.candidates.items.properties.relatedReadingIds).toEqual({
+      type: 'array', minItems: 0, maxItems: 8, items: { type: 'string', enum: [READING_A, READING_B] },
+    });
+    const data = JSON.parse((body.messages[1].content as string).slice('<hypothesis_generation_data>'.length, -'</hypothesis_generation_data>'.length));
+    expect(data.existingActiveHypotheses.map((item: { readingId?: string; statement: string }) => [item.readingId, item.statement])).toEqual([[READING_A, 'Deadlines stall you.'], [READING_B, 'You defer when the choice is shared.']]);
+    expect(body.messages[0].content).toContain('relatedReadingIds');
+    for (const [output, label] of [
+      [[{ ...proposal }], 'a request with relatable Readings needs the field'],
+      [[{ ...proposal, relatedReadingIds: ['40000000-0000-4000-8000-00000000ffff'] }], 'an id outside the offered Readings'],
+      [[{ ...proposal, relatedReadingIds: [READING_A, READING_A] }], 'duplicates'],
+      [[{ ...proposal, relatedReadingIds: 'id' }], 'a non-list'],
+    ] as const) {
+      const rejectingHttp = jest.fn().mockResolvedValue(completion(generated(output)));
+      await expect(new DeepSeekHypothesisCandidateGenerator(config, clientOf(rejectingHttp)).generate(relatable))
+        .rejects.toEqual(new HypothesisCandidateGeneratorError('INVALID_STRUCTURED_OUTPUT'));
+      expect(label).toBeDefined();
+    }
+    // A relatable id that names no shown Reading is an invalid request; no call is made.
+    const unused = jest.fn();
+    await expect(new DeepSeekHypothesisCandidateGenerator(config, clientOf(unused)).generate({ ...request, existingActiveHypotheses: [shown[0]], relatableReadingIds: [READING_B] }))
+      .rejects.toEqual(new HypothesisCandidateGeneratorError('INVALID_STRUCTURED_OUTPUT'));
+    expect(unused).not.toHaveBeenCalled();
+    // Without a relatable Reading: the frozen shape, no id on the shown Readings, no relation instruction, a proposed relation is invalid output.
+    const bare = jest.fn().mockResolvedValue(completion(generated([{ ...proposal, relatedReadingIds: [READING_A] }])));
+    await expect(new DeepSeekHypothesisCandidateGenerator(config, clientOf(bare)).generate({ ...request, existingActiveHypotheses: [shown[0]] }))
+      .rejects.toEqual(new HypothesisCandidateGeneratorError('INVALID_STRUCTURED_OUTPUT'));
+    expect(schemaOf(bare.mock.calls[0][0]).properties.candidates.items.properties).not.toHaveProperty('relatedReadingIds');
+    const bareData = JSON.parse((bare.mock.calls[0][0].messages[1].content as string).slice('<hypothesis_generation_data>'.length, -'</hypothesis_generation_data>'.length));
+    expect(bareData.existingActiveHypotheses[0]).not.toHaveProperty('readingId');
+    expect(bare.mock.calls[0][0].messages[0].content).not.toContain('relatedReadingIds');
+  });
+
   it('serializes instruction-like text as escaped untrusted data without exposing extra Evidence metadata', async () => {
     const http = jest.fn().mockResolvedValue(completion(generated([])));
     await new DeepSeekHypothesisCandidateGenerator(config, clientOf(http)).generate(request);

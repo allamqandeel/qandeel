@@ -122,13 +122,6 @@ function migrationViolations(world) {
     || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(world.m0210)) {
     out.push('0210 does more than re-state the one call of the L3 core 0200 makes');
   }
-  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (0213, E-C): exactly one call of the L3 core (the reliance gate of the topic knowledge
-  // read) and exactly one call of L1 (each evidence link's present standing); neither predicate is redefined.
-  if ((code(world.m0213).match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 1
-    || (code(world.m0213).match(/public\.personal_evidence_standing_v1\(/gu) ?? []).length !== 1
-    || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(world.m0213)) {
-    out.push('0213 does more than call the L3 core once and L1 once');
-  }
   // MEM-AR-01C (K-2): in 0152 the predicates appear only inside their own two CREATE OR REPLACE bodies (the Controlled
   // Changes CC-M2' and CC-M3'), and nowhere else in that migration.
   const m0152 = code(world.m0152);
@@ -143,6 +136,26 @@ function migrationViolations(world) {
   const l1 = l1Start < 0 ? '' : m0186.slice(l1Start, m0186.indexOf('$$;', l1Start) + 3);
   if (!l1) out.push('0186 does not re-create L1 as its E2');
   if (/personal_evidence_standing_v1|hypothesis_evidence_change_core_v1/u.test(m0186.replace(l1, ''))) out.push('0186 references the L1 / L3 predicates outside its one E2 body');
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (0213, E-C): exactly one call of the L3 core (the reliance gate of the topic knowledge
+  // read) and exactly one call of L1 (each evidence link's present standing); L3 is never redefined.
+  // CTKL-01 Step B, Controlled Change §7c (the Product Owner's Final Decisions, 2026-12-04; D-CTKL-13 / §10): 0213 re-creates
+  // L1 ONCE, parse-once (plpgsql) - the 0186 E2 CASE verbatim, the lookup keyed by the memory id parsed once per call instead
+  // of once per row of the person's memories; the leaf's answer is proven identical (reliance-leaf-task6-0213.json). Outside
+  // that one body 0213 still calls L1 exactly once and L3 exactly once and redefines neither.
+  const m0213 = code(world.m0213);
+  const l1At0213 = m0213.indexOf('CREATE OR REPLACE FUNCTION public.personal_evidence_standing_v1(');
+  const l1Body0213 = l1At0213 < 0 ? '' : m0213.slice(l1At0213, m0213.indexOf('$$;', l1At0213) + 3);
+  if (!l1Body0213) out.push('0213 does not carry its one §7c re-creation of L1');
+  const rest0213 = m0213.replace(l1Body0213, '');
+  if ((rest0213.match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 1
+    || (rest0213.match(/public\.personal_evidence_standing_v1\(/gu) ?? []).length !== 1
+    || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(rest0213)) {
+    out.push('0213 does more than call the L3 core once and L1 once beside its one §7c re-creation of L1');
+  }
+  // The §7c body keeps the 0186 law: the same CASE, standing for standing, condition for condition.
+  const caseOf = (body) => body.slice(body.indexOf('CASE'), body.indexOf(' END', body.indexOf('CASE')) + 4).replace(/\s+/gu, ' ');
+  if (l1 && l1Body0213 && caseOf(l1Body0213) !== caseOf(l1)) out.push('0213 §7c changes the standing law of 0186 E2');
+  if (l1Body0213 && !/LANGUAGE plpgsql STABLE SET search_path=''/u.test(l1Body0213)) out.push('0213 §7c is not the parse-once plpgsql leaf');
   return out;
 }
 

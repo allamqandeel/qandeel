@@ -247,6 +247,7 @@ describe('ConversationOrchestratorService', () => {
     repository = {
       claimTurn: jest.fn(), finalizeTurn: jest.fn(), failTurn: jest.fn(), findTurn: jest.fn(),
       findAssistantForSource: jest.fn(), recoverExpiredGeneratingTurn: jest.fn(), finalizeMemoryControlTurn: jest.fn(),
+      recordReadingSupply: jest.fn().mockResolvedValue(true),
     } as unknown as jest.Mocked<ConversationRepository>;
     router = { generate: jest.fn().mockResolvedValue({ content: 'response', routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } }) };
     // QIR-004 retired ContextBuilder.assemble: the builder now owns canonical
@@ -1747,6 +1748,26 @@ describe('ConversationOrchestratorService', () => {
     expect(router.generate).toHaveBeenCalledWith(expect.objectContaining({ hypothesisContext: context }));
     expect(router.generate.mock.calls[0][0]).not.toHaveProperty('memoryContext');
     expect(router.generate.mock.calls[0][0].context).toEqual([{ role: 'USER', content: 'hello' }]);
+    // CTKL-01 (§12, D-CTKL-11): a context without a grounded selection records no supply.
+    expect(repository.recordReadingSupply).not.toHaveBeenCalled();
+  });
+
+  it('CTKL-01 (§12, D-CTKL-11): records the Readings the reply received for the open turn, before it completes; fail-soft', async () => {
+    const context = { contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 2, includedHypothesisCount: 1, truncated: true, hypotheses: [{ statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'USER_PROPOSED' as const, status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0, assumptions: [], disconfirmingConditions: [], confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 } }] };
+    const selection = [{ hypothesisId: 'reading-a', selectedBy: 'TOPIC_CONTINUITY' as const, included: true }, { hypothesisId: 'reading-b', selectedBy: 'RECENT' as const, included: false }];
+    hypothesisContext.build.mockResolvedValue({ coverageState: 'AVAILABLE', context, selection });
+    repository.claimTurn.mockResolvedValue(claimed); repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant });
+    await expect(orchestrator.orchestrate('token', 'user', userTurn)).resolves.toEqual({ userTurn: completedUser, assistantTurn: assistant });
+    // Only what reached the model, by the turn alone (the definer derives the person and the Session), before finalization.
+    expect(repository.recordReadingSupply).toHaveBeenCalledTimes(1);
+    expect(repository.recordReadingSupply).toHaveBeenCalledWith({ sourceTurnId: 'user-turn', hypothesisIds: ['reading-a'] });
+    expect(repository.recordReadingSupply.mock.invocationCallOrder[0]).toBeLessThan(repository.finalizeTurn.mock.invocationCallOrder[0]);
+    // A refused or failed record never fails the turn, and nothing is retried.
+    repository.recordReadingSupply.mockRejectedValueOnce(new Error('private failure'));
+    await expect(orchestrator.orchestrate('token', 'user', userTurn)).resolves.toEqual({ userTurn: completedUser, assistantTurn: assistant });
+    expect(repository.recordReadingSupply).toHaveBeenCalledTimes(2); expect(repository.failTurn).not.toHaveBeenCalled();
+    // The selection never reaches the provider.
+    expect(JSON.stringify(router.generate.mock.calls[0][0])).not.toMatch(/selectedBy|reading-a|reading-b/u);
   });
 
   it('omits the channel for EMPTY and fails closed before routing on query or invariant failure', async () => {

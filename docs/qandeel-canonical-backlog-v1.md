@@ -695,6 +695,22 @@ the earlier knowledge (R1b, R3) — there is no semantic bridge by design; the c
 When `CROSS-TOPIC-KNOWLEDGE-LINKS-01` is accepted, the portion above is recorded as completed by it; the residual stays
 here, no duplicate item is admitted and this item is not closed.
 
+*Evidence appended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` Step B (2026-12-04, under the Product Owner's "Final PO Decisions,
+Semantic Retrieval Completion & Scalable Knowledge Delivery", D-CTKL-11 / D-CTKL-12 / D-CTKL-13; effective from the merge
+of its pull request; no field changed; the item is not reopened and its owner stays `QAN-CTX-01`).* **Measured, not
+changed (D-CTKL-13):** on five abundance profiles the 8-item model bound is what binds (the 24,000-character budget is
+12 – 38 % used and binds only at the schema maximum); the database's 16-relevant bound cannot reach the model under the 8
+bound; under abundance all 8 slots are in-context Readings and the person's newest Readings are not handed over; the 16
+cut removed every term-matched Reading when they were older than the topic-bound ones (the record's §15.3,
+`CONTEXT_SELECTION_PROOF_v1`). No bound, ordering clause, share, score or threshold was changed; the "which 16, which 8"
+decision of the record's §7 item 7 stays the Product Owner's. **Internal admission, not an event (D-CTKL-11):** the
+Readings a reply received are recorded for the turn and enter the Session's context once it completed, so the Session's
+own execution may develop them; retrieval itself leaves no visible event. **The semantic bridge (D-CTKL-12):** one compact
+recommendation written before any new dependency (`SEMANTIC_RETRIEVAL_RECOMMENDATION_v1`); nothing built; the implicit
+reference that shares no indexed term is still not retrieved, by design, and stays with this item's owner. The Arabic
+tokenizer facts («على» unnormalized in the stop list; one-prefix stemming of «بفقدان») are routed to the ONE tokenizer's
+owner (`MEM-AR-01A` / `S8A-03`) with exact inputs (D-CTKL-16); no dialect dictionary.
+
 This entry freezes **no algorithm**. It does not choose embeddings, scores, thresholds, provider/model, storage, refresh cadence, ranking shape or UI. Those require the future Task Contract. The dedicated «سياق الكلام» / Live Context surface remains retired by P4-C1.
 
 ### `QAN-BL-VIS-01` — Heavy-History / Long-Term Living Analysis World Density + LOD Stress Proof
