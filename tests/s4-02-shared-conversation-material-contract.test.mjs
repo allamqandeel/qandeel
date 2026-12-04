@@ -88,7 +88,7 @@ test('4 — no Personal intelligence enters a Shared model call; the provider is
   const files = [`${API}/shared-conversation-model-input.ts`, `${API}/shared-conversation-reply.generator.ts`, `${API}/shared-world-conversation.service.ts`, `${CW}/shared-qandeel-reply.service.ts`,
     `${API}/shared-attribution-layer.ts`, `${API}/shared-attribution-notes.ts`, `${API}/shared-attribution-reading.ts`,
     // S8A-04 CP2 (2026-10-24, re-anchored): the World's knowledge and its recall are part of the Shared model input too.
-    `${API}/shared-world-knowledge.ts`, `${API}/shared-knowledge-recall.ts`, `${API}/deepseek-shared-knowledge-recall.ts`];
+    `${API}/shared-world-knowledge.ts`, `${API}/shared-knowledge-recall.ts`, `${API}/brain-shared-knowledge-recall.ts`];
   for (const file of files) {
     const text = code(file);
     assert.doesNotMatch(text, /from '\.\.\/(?:\.\.\/)?(?:memory|human-model|hypothesis|recommendation|question|background-intelligence|post-response-intelligence)\//u, `${file} reads no Personal intelligence`);

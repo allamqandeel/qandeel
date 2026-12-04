@@ -26,7 +26,7 @@ import { interpretMemoryControl } from '../memory/memory-control.interpreter';
 import { distinctiveWords } from '../memory/memory-control.resolution';
 import { containsObviousSecret } from '../memory/memory-write-evaluator.service';
 import type { MemoryRecord, MemoryType } from '../memory/memory.types';
-import { MAX_UNDERSTANDING_MEMORY_CHARS } from './deepseek-personal-understanding-capture.provider';
+import { MAX_UNDERSTANDING_MEMORY_CHARS } from './brain-personal-understanding-capture.provider';
 import { verifyMemoryProposals } from './personal-understanding-capture.verifier';
 import { verifySemanticCapture } from './personal-understanding-semantic.verifier';
 import {

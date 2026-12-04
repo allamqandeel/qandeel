@@ -81,10 +81,13 @@ test('nothing provisional is durable outside 0204, nothing is logged, the lane i
   assert.match(conversationModule, /process\.env\.NODE_ENV === 'test' \? null : productionLiveCallAttention\(process\.env, serviceApi, permits\)/u);
 });
 
-test('DeepSeek is the semantic authority, behind the SYNTHETIC_ONLY gate, through one accounted client', () => {
-  const evaluator = read(`${LANE}deepseek-attention-evaluator.ts`);
-  assert.match(evaluator, /assertDeepSeekFlashSelection\(environment, 'LIVE_ATTENTION'\);/u);
-  assert.match(evaluator, /requireDeepSeekQualification\(environment, /u);
-  assert.match(provider, /costLedgerDecorator\('LIVE_ATTENTION_EVALUATION'\)\(createDeepSeekClient\(config\)\)/u);
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the selected brain (GPT-6 Luna primary, DeepSeek retained) is the semantic authority; the evaluator
+// reads its role through the ONE role loader (selection + SYNTHETIC_ONLY gate + credential) and the provider builds its
+// client through the ONE accounted structured-brain factory. No provider is named in the lane.
+test('the selected brain is the semantic authority, behind the SYNTHETIC_ONLY gate, through one accounted client', () => {
+  const evaluator = read(`${LANE}brain-attention-evaluator.ts`);
+  assert.match(evaluator, /loadBrainRoleConfig\(environment, 'LIVE_ATTENTION', \{/u);
+  assert.doesNotMatch(code(evaluator), /DEEPSEEK_API_KEY|OPENAI_API_KEY|deepseek-client|openai-client|requireDeepSeekQualification|requireOpenAIQualification/u, 'the evaluator reads no credential and names no provider');
+  assert.match(provider, /createStructuredBrain\('LIVE_ATTENTION', config, 'LIVE_ATTENTION_EVALUATION', productionAiProviderCallAccounting\(\)\)/u);
   assert.match(types, /export type AttentionTrack = 'USER' \| 'QANDEEL';/u);
 });

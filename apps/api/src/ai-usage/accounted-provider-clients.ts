@@ -3,16 +3,17 @@
 // request, keep their own timeout and classification, and never learn about accounting. One call of the wrapped
 // transport is one external provider attempt, and therefore one ledger row.
 //
-// S8A-03 (D1): DeepSeek Chat Completions is the only production transport - the Model Router and the seven structured
-// adapters - so this is the only wrapper. The OpenAI Responses, Anthropic Messages and Gemini generateContent wrappers
-// were removed with their adapters. The ledger itself stays provider-neutral (its vocabulary and normalizers are those of
-// migrations 0135 / 0170), and no client of any other provider exists in production code.
+// S8A-03 (D1): DeepSeek Chat Completions was the only production transport. CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Product
+// Owner's OpenAI Intelligence Adoption decision, 2026-12-04): the OpenAI Responses transport (GPT-6 Luna, the primary
+// brain) is the second and the selected one; DeepSeek is retained, not the default, and nothing falls back between them.
+// The ledger itself stays provider-neutral (its vocabulary and normalizers are those of migrations 0135 / 0170); each
+// wrapper fixes its provider and reads that provider's own usage shape.
 //
 // Provider and model identity come from server authority only: the provider is fixed by the wrapper, and the model is
 // the one the adapter's server configuration put in the request. Nothing is read from a client request body.
 
 import type { AiProviderCallAccounting } from './ai-provider-call-accounting';
-import { normalizeDeepSeekChatCompletionsUsage } from './ai-usage-normalization';
+import { normalizeDeepSeekChatCompletionsUsage, normalizeOpenAIResponsesUsage } from './ai-usage-normalization';
 import type { AiFeatureFamily } from './ai-usage.types';
 
 function modelOf(body: unknown): string {
@@ -106,6 +107,110 @@ export function accountedDeepSeekStreamingChatCompletions(
         return { choices: [{ finish_reason: finishReason, message: { content } }], usage };
       },
       normalizeDeepSeekChatCompletionsUsage,
+      options.signal,
+    );
+  return { stream };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the OpenAI Responses transport - GPT-6 Luna, the selected primary brain.
+// ---------------------------------------------------------------------------------------------------------------
+
+interface ResponsesCreateClient {
+  responses: { create(...args: never[]): Promise<unknown> };
+}
+
+/** An OpenAI Responses client whose every `responses.create` is one accounted attempt. */
+export function accountedOpenAIResponsesClient<C extends ResponsesCreateClient>(
+  client: C,
+  featureFamily: AiFeatureFamily,
+  accounting: AiProviderCallAccounting,
+): C {
+  const create = (body: unknown, options?: unknown) => accounting.track(
+    { provider: 'OPENAI', requestedModel: modelOf(body), featureFamily },
+    () => (client.responses.create as (b: unknown, o?: unknown) => Promise<unknown>)(body, options),
+    normalizeOpenAIResponsesUsage,
+    signalOf(options),
+  );
+  return { responses: { create } } as unknown as C;
+}
+
+/**
+ * One streamed Response, aggregated in the non-streaming shape (`status`, `incomplete_details`, `output_text`, `usage`) so
+ * the unchanged usage normaliser reads it. Only the text deltas of the answer are kept: a reasoning summary, a refusal or
+ * any other item kind is never read into the reply.
+ */
+export interface OpenAIStreamedResponse {
+  readonly status: 'completed' | 'incomplete' | 'failed' | 'unknown';
+  readonly incomplete_details: { reason?: string } | null;
+  readonly output_text: string;
+  readonly usage: object | null;
+}
+
+/** A streamed Responses attempt: every answer text delta goes to `onDelta` in order, then the aggregate resolves. */
+export interface OpenAIStreamingResponsesClient {
+  stream(
+    body: object,
+    options: { timeout: number; maxRetries: 0; signal: AbortSignal },
+    onDelta: (content: string) => void,
+  ): Promise<OpenAIStreamedResponse>;
+}
+
+interface ResponsesStreamEvent {
+  type?: string;
+  delta?: unknown;
+  response?: { status?: unknown; incomplete_details?: unknown; usage?: unknown } | null;
+  message?: unknown;
+}
+
+/**
+ * The streaming counterpart of accountedOpenAIResponsesClient: the WHOLE stream is consumed inside ONE accounted invoke,
+ * so one streamed attempt is one ledger row, settled after the stream ends with the usage the provider reported in its
+ * terminal event. A stream that fails part-way (an abort included, an `error` event, or an `onDelta` that throws) settles
+ * FAILED with unknown usage and the error is re-thrown as it was.
+ */
+export function accountedOpenAIResponsesStream(
+  client: ResponsesCreateClient,
+  featureFamily: AiFeatureFamily,
+  accounting: AiProviderCallAccounting,
+): OpenAIStreamingResponsesClient {
+  const stream = (body: object, options: { timeout: number; maxRetries: 0; signal: AbortSignal }, onDelta: (content: string) => void) =>
+    accounting.track(
+      { provider: 'OPENAI', requestedModel: modelOf(body), featureFamily },
+      async (): Promise<OpenAIStreamedResponse> => {
+        const events: unknown = await (client.responses.create as (b: unknown, o?: unknown) => Promise<unknown>)(body, options);
+        if (!isAsyncIterable(events)) throw new Error('The provider did not return a stream.');
+        let text = '';
+        let status: OpenAIStreamedResponse['status'] = 'unknown';
+        let incomplete: OpenAIStreamedResponse['incomplete_details'] = null;
+        let usage: object | null = null;
+        const terminal = (event: ResponsesStreamEvent, kind: OpenAIStreamedResponse['status']) => {
+          status = kind;
+          const response = event.response;
+          if (response && typeof response.usage === 'object' && response.usage !== null) usage = response.usage;
+          if (response && typeof response.incomplete_details === 'object' && response.incomplete_details !== null) {
+            incomplete = response.incomplete_details as { reason?: string };
+          }
+        };
+        for await (const value of events) {
+          const event = value as ResponsesStreamEvent | null;
+          switch (event?.type) {
+            case 'response.output_text.delta':
+              if (typeof event.delta === 'string' && event.delta.length > 0) {
+                text += event.delta;
+                onDelta(event.delta);
+              }
+              break;
+            case 'response.completed': terminal(event, 'completed'); break;
+            case 'response.incomplete': terminal(event, 'incomplete'); break;
+            case 'response.failed': terminal(event, 'failed'); break;
+            case 'error': throw new Error('The provider reported a stream error.');
+            default: break;
+          }
+        }
+        return { status, incomplete_details: incomplete, output_text: text, usage };
+      },
+      normalizeOpenAIResponsesUsage,
       options.signal,
     );
   return { stream };

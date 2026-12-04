@@ -374,7 +374,7 @@ test('R2: the production A-1 path is the canonical subject-grounding authority e
   assert.match(enrichment, /eligibleSubjectGroundings/u);
   const authority = stripComments(read('apps/api/src/hypothesis/hypothesis-subject-grounding.authority.ts'));
   const types = stripComments(read('apps/api/src/hypothesis/hypothesis-subject-grounding.types.ts'));
-  const generator = stripComments(read('apps/api/src/hypothesis/deepseek-hypothesis-candidate.generator.ts'));
+  const generator = stripComments(read('apps/api/src/hypothesis/brain-hypothesis-candidate.generator.ts'));
   for (const [name, text] of [['the authority', authority], ['the types', types]]) {
     assert.doesNotMatch(text, /emergingFocusId|threadId|focusId|emerging_focus|thread_id|sessionId/u, `${name} never sees or accepts a focus, Thread or Session identity: handles only`);
   }
@@ -391,6 +391,7 @@ test('R2: the production A-1 path is the canonical subject-grounding authority e
   assert.match(generator, /eligibleSubjectGroundings: request\.eligibleSubjectGroundings\.map\(\(\{ handle, subjectText, startedSp, lastAttentionSp \}\) =>/u, 'the provider sees exactly the handle, the wording and the Session Positions');
   assert.match(generator, /items: \{ type: 'string', enum: \[\.\.\.handles\] \}/u, 'the provider schema enumerates exactly the issued handles');
   // RE-ANCHORED by S8A-03 (D1): the DeepSeek generator selects the instructions per request; a request without a
+  // (RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the generator is the provider-neutral brain adapter now; the selection is unchanged.)
   // universe still carries the base instructions alone, with no grounding sentence.
   // RE-ANCHORED by S8B-03 CP1 (2026-10-31, E5): the same selection is named `base`; the approved M-01 line is appended only
   // when a MACHINE_ASR Evidence item is present, so a request with no voice source still carries exactly the base.

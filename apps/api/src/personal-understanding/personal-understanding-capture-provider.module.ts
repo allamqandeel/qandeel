@@ -1,10 +1,9 @@
 import { Module } from '@nestjs/common';
-import { accountedDeepSeekChatCompletionsClient } from '../ai-usage/accounted-provider-clients';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
-import { createDeepSeekClient } from '../model-router/providers/deepseek/deepseek-client';
-import { DeepSeekPersonalUnderstandingCaptureProvider } from './deepseek-personal-understanding-capture.provider';
+import { createStructuredBrain } from '../model-router/structured-brain.factory';
+import { BrainPersonalUnderstandingCaptureProvider } from './brain-personal-understanding-capture.provider';
 import { FakePersonalUnderstandingCaptureProvider } from './fake-personal-understanding-capture.provider';
-import { loadPersonalUnderstandingCaptureDeepSeekConfig } from './personal-understanding-capture-provider.config';
+import { loadPersonalUnderstandingCaptureBrainConfig } from './personal-understanding-capture-provider.config';
 import { PERSONAL_UNDERSTANDING_CAPTURE_PROVIDER, type PersonalUnderstandingCaptureProviderV3 } from './personal-understanding.types';
 
 export function createConfiguredPersonalUnderstandingCaptureProvider(
@@ -14,9 +13,8 @@ export function createConfiguredPersonalUnderstandingCaptureProvider(
   // AI-COST-01: every capture attempt passes the one accounting boundary. S8A-03 CP2: DeepSeek Flash, behind the
   // SYNTHETIC_ONLY qualification gate; this is the adapter's only composition. Open Understanding (CP2 amendment §10):
   // capture schema v3 on the same call, client, accounting purpose and configuration.
-  const config = loadPersonalUnderstandingCaptureDeepSeekConfig(environment);
-  return new DeepSeekPersonalUnderstandingCaptureProvider(config, accountedDeepSeekChatCompletionsClient(
-    createDeepSeekClient(config), 'PERSONAL_UNDERSTANDING_CAPTURE', productionAiProviderCallAccounting()));
+  const config = loadPersonalUnderstandingCaptureBrainConfig(environment);
+  return new BrainPersonalUnderstandingCaptureProvider(config, createStructuredBrain('PERSONAL_UNDERSTANDING_CAPTURE', config, 'PERSONAL_UNDERSTANDING_CAPTURE', productionAiProviderCallAccounting()));
 }
 
 /** Defers construction to the first capture, as every structured provider does: no credential is needed to start the API. */

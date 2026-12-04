@@ -10,15 +10,14 @@
 //            DeepSeek may not run (a production process, an undeclared mode, no key), the placer is the refusing one, so the
 //            pass returns NO_PROVIDER before it leases, reads or spends anything — never a fallback or a fake point.
 //            `createQualificationSharedSpatialPlacer` is the synthetic harness's, with the accounting it is handed.
-import { accountedDeepSeekChatCompletionsClient } from '../ai-usage/accounted-provider-clients';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import type { AiProviderCallAccounting } from '../ai-usage/ai-provider-call-accounting';
-import { createDeepSeekClient } from '../model-router/providers/deepseek/deepseek-client';
-import { DeepSeekSharedKnowledgeRecaller } from './deepseek-shared-knowledge-recall';
-import { DeepSeekSharedSpatialPlacer } from './deepseek-shared-spatial-placer';
+import { createStructuredBrain } from '../model-router/structured-brain.factory';
+import { BrainSharedKnowledgeRecaller } from './brain-shared-knowledge-recall';
+import { BrainSharedSpatialPlacer } from './brain-shared-spatial-placer';
 import { FakeSharedKnowledgeRecaller, type SharedKnowledgeRecaller } from './shared-knowledge-recall';
 import {
-  loadSharedKnowledgeRecallDeepSeekConfig, loadSharedSpatialPlacementDeepSeekConfig, type SharedSocialMemoryDeepSeekConfig,
+  loadSharedKnowledgeRecallBrainConfig, loadSharedSpatialPlacementBrainConfig, type SharedSocialMemoryBrainConfig,
 } from './shared-social-memory-provider.config';
 import { FakeSharedSpatialPlacer, UnconfiguredSharedSpatialPlacer, type SharedSpatialPlacer } from './shared-spatial-placer';
 
@@ -28,9 +27,8 @@ export function createConfiguredSharedKnowledgeRecaller(environment: NodeJS.Proc
   return {
     recall: async (input, signal) => {
       resolved ??= (() => {
-        const config = loadSharedKnowledgeRecallDeepSeekConfig(environment);
-        return new DeepSeekSharedKnowledgeRecaller(config, accountedDeepSeekChatCompletionsClient(
-          createDeepSeekClient(config), 'SHARED_KNOWLEDGE_RECALL', productionAiProviderCallAccounting()));
+        const config = loadSharedKnowledgeRecallBrainConfig(environment);
+        return new BrainSharedKnowledgeRecaller(config, createStructuredBrain('SHARED_KNOWLEDGE_RECALL', config, 'SHARED_KNOWLEDGE_RECALL', productionAiProviderCallAccounting()));
       })();
       return resolved.recall(input, signal);
     },
@@ -40,23 +38,23 @@ export function createConfiguredSharedKnowledgeRecaller(environment: NodeJS.Proc
 /** The application's placer (S8A-04 CP2 §7). */
 export function createConfiguredSharedSpatialPlacer(environment: NodeJS.ProcessEnv = process.env): SharedSpatialPlacer {
   if (environment.NODE_ENV === 'test') return new FakeSharedSpatialPlacer();
-  let config: SharedSocialMemoryDeepSeekConfig;
+  let config: SharedSocialMemoryBrainConfig;
   try {
-    config = loadSharedSpatialPlacementDeepSeekConfig(environment);
+    config = loadSharedSpatialPlacementBrainConfig(environment);
   } catch {
     return new UnconfiguredSharedSpatialPlacer();
   }
-  return deepSeekSharedSpatialPlacer(config, productionAiProviderCallAccounting());
+  return brainSharedSpatialPlacer(config, productionAiProviderCallAccounting());
 }
 
 /** The synthetic qualification harness's DeepSeek placer (S8A-04 CP2 §11), with the accounting it is handed. */
 export function createQualificationSharedSpatialPlacer(
   environment: NodeJS.ProcessEnv, accounting: AiProviderCallAccounting,
 ): SharedSpatialPlacer {
-  return deepSeekSharedSpatialPlacer(loadSharedSpatialPlacementDeepSeekConfig(environment), accounting);
+  return brainSharedSpatialPlacer(loadSharedSpatialPlacementBrainConfig(environment), accounting);
 }
 
 /** The one DeepSeek placer composition: one accounted client, one call per pass, zero retries. */
-function deepSeekSharedSpatialPlacer(config: SharedSocialMemoryDeepSeekConfig, accounting: AiProviderCallAccounting): SharedSpatialPlacer {
-  return new DeepSeekSharedSpatialPlacer(config, accountedDeepSeekChatCompletionsClient(createDeepSeekClient(config), 'SHARED_SPATIAL_PLACEMENT', accounting));
+function brainSharedSpatialPlacer(config: SharedSocialMemoryBrainConfig, accounting: AiProviderCallAccounting): SharedSpatialPlacer {
+  return new BrainSharedSpatialPlacer(config, createStructuredBrain('SHARED_SPATIAL_PLACEMENT', config, 'SHARED_SPATIAL_PLACEMENT', accounting));
 }

@@ -160,7 +160,7 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (merged; 0212 verified free) and by CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 rebased
   // onto it (the Product Owner's decision of 2026-12-04; a declared re-anchor): 0212, historical reliance and topic
   // conversations, follows 0211, and exactly 0213, the knowledge links, follows 0212; the order before them is unchanged.
-  assert.deepEqual(migrations.slice(-24), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  assert.deepEqual(migrations.slice(-25), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',

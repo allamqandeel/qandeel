@@ -1,6 +1,6 @@
 // CALL-ATTR-01 (T-1, 2026-11-27) — the call path's provider work through the REAL production composition and the REAL
 // AI-COST-01 accounting boundary. What runs as shipped:
-//   - `productionLiveCallAttention`, with its `DeepSeekAttentionEvaluator` behind `costLedgerDecorator('LIVE_ATTENTION_EVALUATION')`;
+//   - `productionLiveCallAttention`, with its `BrainAttentionEvaluator` behind `costLedgerDecorator('LIVE_ATTENTION_EVALUATION')`;
 //   - a `CallAnalysisWorker` over the `ConversationSemanticEstablishmentService` that ConversationModule's own factory
 //     builds from the four binding values it registers (each a DeepSeek adapter behind its cost-ledger decorator and
 //     the foreground guard), read from the module's provider metadata, never re-composed here;
@@ -136,6 +136,7 @@ beforeEach(() => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'call-attr-01-test-service-role';
   process.env.DEEPSEEK_API_KEY = 'call-attr-01-test-key';
   process.env.DEEPSEEK_QUALIFICATION_MODE = 'SYNTHETIC_ONLY';
+  process.env.MODEL_PROVIDER = 'deepseek';
   process.env.LIVE_CALL_PROVISIONAL_ATTENTION = 'ON';
   delete process.env.EMERGENCY_CALL_SPEND_USD;
   network = new Network();

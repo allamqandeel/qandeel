@@ -216,7 +216,10 @@ test('the focus provider binding is lazy and never runs at construction, replay,
   // identity by default); it is still lazy - the config is read only inside the returned closure.
   // RE-ANCHORED by S8A-03 (D1): the environment and the accounting decorator are both REQUIRED (no ambient default,
   // no unaccounted identity decorator); the factory is still lazy - the config is read only inside the returned closure.
-  assert.match(binding, /export function deepSeekFocusResolutionBinding\(\s*environment: NodeJS\.ProcessEnv,\s*decorateClient: FocusResolutionClientDecorator,\s*\): FocusResolutionBindingFactory \{\s*return \(\) => \{\s*const config = loadFocusResolutionDeepSeekConfig\(environment\);/u);
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the binding receives the provider-call ACCOUNTING and builds the adapter's client through the ONE
+  // structured-brain factory (GPT-6 Luna primary, DeepSeek retained); it is still lazy.
+  assert.match(binding, /export function brainFocusResolutionBinding\(\s*environment: NodeJS\.ProcessEnv,[\s\S]*?accounting: AiProviderCallAccounting,\s*\): FocusResolutionBindingFactory \{\s*return \(\) => \{\s*const config = loadFocusResolutionBrainConfig\(environment\);/u);
+  assert.match(binding, /createStructuredBrain\('FOCUS_RESOLUTION', config, 'FOCUS_RESOLUTION', accounting\)/u, 'the one factory, the one accounting');
   assert.match(service, /this\.focus \?\?= this\.createFocusBinding\(\);/u);
   assert.match(service, /this\.segmentation \?\?= this\.createSegmentationBinding\(\);/u);
   // The factory is referenced exactly once, inside evaluateFocus, which runs
@@ -227,7 +230,7 @@ test('the focus provider binding is lazy and never runs at construction, replay,
   assert.ok(service.indexOf('const replayed = this.canonicalDelivery(snapshots);') < service.indexOf('await this.repository.readRuntimeContext('),
     'the replay / partial gate precedes the context read');
   assert.ok(service.indexOf('await this.repository.readRuntimeContext(') < service.indexOf('this.segment(userId, userTurn'), 'the context is read before any provider');
-  assert.doesNotMatch(runtimeCode, /OPENAI_API_KEY|process\.env\./u, 'no ambient credential read in the runtime');
+  assert.doesNotMatch(runtimeCode, /OPENAI_API_KEY|DEEPSEEK_API_KEY|process\.env\./u, 'no ambient credential read in the runtime');
 });
 
 test('stale retry is bounded to one, segmentation is reused, and only the exact typed stale error enters the branch', () => {

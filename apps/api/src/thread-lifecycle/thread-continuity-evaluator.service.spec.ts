@@ -1,9 +1,10 @@
 import type { CurrentCuInput } from '../conversational-focus/conversational-focus.types';
 import type { CanonicalCuFocusSemanticPayload } from '../conversational-focus/durable-focus-payload.types';
 import { FakeThreadContinuityProvider } from './fake-thread-continuity.provider';
-import { parseThreadContinuityResolutionOutput, parseThreadContinuityScreeningOutput } from './deepseek-thread-continuity.provider';
-import { deepSeekThreadContinuityBinding } from './thread-continuity-binding';
-import { loadThreadContinuityDeepSeekConfig, loadThreadContinuityProviderIdentity, THREAD_CONTINUITY_PROMPT_VERSION } from './thread-continuity-provider.config';
+import { parseThreadContinuityResolutionOutput, parseThreadContinuityScreeningOutput } from './brain-thread-continuity.provider';
+import { brainThreadContinuityBinding } from './thread-continuity-binding';
+import type { AiProviderCallAccounting } from '../ai-usage/ai-provider-call-accounting';
+import { loadThreadContinuityBrainConfig, loadThreadContinuityProviderIdentity, THREAD_CONTINUITY_PROMPT_VERSION } from './thread-continuity-provider.config';
 import { THREAD_CONTINUITY_SCHEMA_VERSION, ThreadContinuityProviderError, type ThreadContinuityResolutionProposal, type ThreadContinuityResolutionRequest } from './thread-continuity-provider.types';
 import { chunkDossiers, ThreadContinuityEvaluatorService } from './thread-continuity-evaluator.service';
 import { validateThreadContinuityResolution, validateThreadContinuityScreening } from './thread-continuity-validator';
@@ -210,22 +211,29 @@ describe('final resolution validation (cases 41-48)', () => {
       JSON.stringify({ ...bind(threadId(1)), threadId: 7 }), 'x'.repeat(100_001)]) {
       expect(() => parseThreadContinuityResolutionOutput(bad, request)).toThrow(ThreadContinuityProviderError);
     }
-    // The production binding reads only the provider identity; the credential is read on the first real call.
-    const environment = {} as NodeJS.ProcessEnv;
-    const decorate = jest.fn((client) => client);
-    expect(() => deepSeekThreadContinuityBinding(environment, decorate)).not.toThrow();
-    const binding = deepSeekThreadContinuityBinding(environment, decorate)();
+    // The production binding reads only the selected provider's identity; the credential is read on the first real call
+    // (CROSS-TOPIC-KNOWLEDGE-LINKS-01: the selection is explicit, and the binding takes the provider-call accounting).
+    const accounting = { track: jest.fn() } as unknown as AiProviderCallAccounting;
+    const environment = { MODEL_PROVIDER: 'deepseek' } as NodeJS.ProcessEnv;
+    expect(() => brainThreadContinuityBinding(environment, accounting)).not.toThrow();
+    const binding = brainThreadContinuityBinding(environment, accounting)();
     expect([binding.providerName, binding.providerModel]).toEqual(['DEEPSEEK', 'deepseek-flash']);
-    expect(decorate).not.toHaveBeenCalled();
     await expect(binding.provider.screen(request)).rejects.toThrow(/SYNTHETIC_ONLY/u);
-    expect(decorate).not.toHaveBeenCalled();
+    expect(accounting.track).not.toHaveBeenCalled();
+    const luna = brainThreadContinuityBinding({ MODEL_PROVIDER: 'openai' } as NodeJS.ProcessEnv, accounting)();
+    expect([luna.providerName, luna.providerModel]).toEqual(['OPENAI', 'gpt-6-luna']);
+    await expect(luna.provider.screen(request)).rejects.toThrow(/OPENAI_QUALIFICATION_MODE/u);
+    // No selection, no provider: neither credential is read, and nothing falls back to the other provider.
+    expect(() => brainThreadContinuityBinding({} as NodeJS.ProcessEnv, accounting)()).toThrow(/MODEL_PROVIDER must be openai or deepseek/u);
     expect(loadThreadContinuityProviderIdentity(environment)).toEqual({ provider: 'DEEPSEEK', model: 'deepseek-flash' });
-    expect(() => loadThreadContinuityDeepSeekConfig(environment)).toThrow(/SYNTHETIC_ONLY/u);
-    expect(() => loadThreadContinuityDeepSeekConfig({ OPENAI_API_KEY: 'k' } as NodeJS.ProcessEnv)).toThrow(/SYNTHETIC_ONLY/u);
-    expect(() => loadThreadContinuityDeepSeekConfig({ DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY' } as NodeJS.ProcessEnv)).toThrow(/DEEPSEEK_API_KEY/u);
-    expect(() => loadThreadContinuityDeepSeekConfig({ DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'k', NODE_ENV: 'production' } as NodeJS.ProcessEnv)).toThrow(/production/u);
-    expect(() => loadThreadContinuityProviderIdentity({ THREAD_CONTINUITY_PROVIDER: 'OPENAI' } as NodeJS.ProcessEnv)).toThrow(/must be DEEPSEEK/u);
-    expect(() => loadThreadContinuityProviderIdentity({ THREAD_CONTINUITY_MODEL: 'gpt-5-mini' } as NodeJS.ProcessEnv)).toThrow(/must be deepseek-flash/u);
-    expect(() => loadThreadContinuityDeepSeekConfig({ DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'k', THREAD_CONTINUITY_TIMEOUT_MS: '5' } as NodeJS.ProcessEnv)).toThrow(/TIMEOUT/u);
+    expect(() => loadThreadContinuityBrainConfig(environment)).toThrow(/SYNTHETIC_ONLY/u);
+    expect(() => loadThreadContinuityBrainConfig({ ...environment, OPENAI_API_KEY: 'k', OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY' } as NodeJS.ProcessEnv)).toThrow(/DEEPSEEK_QUALIFICATION_MODE/u);
+    expect(() => loadThreadContinuityBrainConfig({ ...environment, DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY' } as NodeJS.ProcessEnv)).toThrow(/DEEPSEEK_API_KEY/u);
+    expect(() => loadThreadContinuityBrainConfig({ ...environment, DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'k', NODE_ENV: 'production' } as NodeJS.ProcessEnv)).toThrow(/production/u);
+    expect(() => loadThreadContinuityProviderIdentity({ ...environment, THREAD_CONTINUITY_PROVIDER: 'OPENAI' } as NodeJS.ProcessEnv)).toThrow(/must be DEEPSEEK/u);
+    expect(() => loadThreadContinuityProviderIdentity({ ...environment, THREAD_CONTINUITY_MODEL: 'gpt-5-mini' } as NodeJS.ProcessEnv)).toThrow(/must be deepseek-flash/u);
+    expect(() => loadThreadContinuityProviderIdentity({ MODEL_PROVIDER: 'openai', THREAD_CONTINUITY_PROVIDER: 'DEEPSEEK' } as NodeJS.ProcessEnv)).toThrow(/must be OPENAI/u);
+    expect(() => loadThreadContinuityProviderIdentity({ MODEL_PROVIDER: 'openai', THREAD_CONTINUITY_MODEL: 'gpt-5-mini' } as NodeJS.ProcessEnv)).toThrow(/must be gpt-6-luna/u);
+    expect(() => loadThreadContinuityBrainConfig({ ...environment, DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'k', THREAD_CONTINUITY_TIMEOUT_MS: '5' } as NodeJS.ProcessEnv)).toThrow(/TIMEOUT/u);
   });
 });

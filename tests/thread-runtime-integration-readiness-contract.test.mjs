@@ -363,7 +363,10 @@ test('both semantic bindings are lazy and no Thread, Home or Origin payload reac
   // identity by default); it is still lazy - the config is read only inside the returned closure.
   // RE-ANCHORED by S8A-03 (D1): the environment and the accounting decorator are both REQUIRED (no ambient default,
   // no unaccounted identity decorator); the factory is still lazy - the config is read only inside the returned closure.
-  assert.match(binding, /export function deepSeekThreadEstablishmentBinding\(\s*environment: NodeJS\.ProcessEnv,\s*decorateClient: ThreadEstablishmentClientDecorator,\s*\): ThreadEstablishmentBindingFactory \{\s*return \(\) => \{\s*const config = loadThreadEstablishmentDeepSeekConfig\(environment\);/u);
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the binding receives the provider-call ACCOUNTING and builds the adapter's client through the ONE
+  // structured-brain factory (GPT-6 Luna primary, DeepSeek retained); it is still lazy.
+  assert.match(binding, /export function brainThreadEstablishmentBinding\(\s*environment: NodeJS\.ProcessEnv,[\s\S]*?accounting: AiProviderCallAccounting,\s*\): ThreadEstablishmentBindingFactory \{\s*return \(\) => \{\s*const config = loadThreadEstablishmentBrainConfig\(environment\);/u);
+  assert.match(binding, /createStructuredBrain\('THREAD_ESTABLISHMENT', config, 'THREAD_FORMATION', accounting\)/u, 'the one factory, the one accounting');
   assert.match(service, /this\.focus \?\?= this\.createFocusBinding\(\);/u);
   assert.match(service, /this\.thread \?\?= this\.createThreadBinding\(\);/u);
   assert.equal((service.match(/this\.createThreadBinding\(\)/gu) ?? []).length, 1);

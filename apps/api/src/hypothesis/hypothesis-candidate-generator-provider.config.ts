@@ -3,27 +3,25 @@
 // thinking budget was 0); the timeout bounds and zero retries are unchanged. The output bound fits DeepSeek: at most
 // five bounded proposals (MAX_GENERATED_HYPOTHESIS_CANDIDATES) need far less than Gemini's former 65 536-token ceiling.
 import { HYPOTHESIS_CANDIDATE_GENERATION_SCHEMA_VERSION } from './hypothesis-candidate-generator-provider.types';
-import { assertDeepSeekFlashSelection, DEEPSEEK_FLASH_MODEL, requireDeepSeekQualification } from '../model-router/providers/deepseek/deepseek-client';
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the brain is the selected one (OPENAI, GPT-6 Luna, or DEEPSEEK; no default,
+// no fallback), read through the ONE brain-role registry; this file keeps only the role's own bounds and identities.
+import { loadBrainRole, type BrainRoleConfig } from '../model-router/brain-provider';
 
 export const DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS = 5_000;
 export const DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_MAX_OUTPUT_TOKENS = 4_096;
 export const MAX_HYPOTHESIS_CANDIDATE_GENERATION_OUTPUT_TOKENS = 8_192;
 export const HYPOTHESIS_CANDIDATE_GENERATION_MAX_RETRIES = 0 as const;
 
-export interface HypothesisCandidateGenerationDeepSeekConfig {
-  provider: 'DEEPSEEK';
-  apiKey: string;
-  model: typeof DEEPSEEK_FLASH_MODEL;
+export interface HypothesisCandidateGenerationBrainConfig extends BrainRoleConfig {
   timeoutMs: number;
   maxOutputTokens: number;
   maxRetries: typeof HYPOTHESIS_CANDIDATE_GENERATION_MAX_RETRIES;
   schemaVersion: typeof HYPOTHESIS_CANDIDATE_GENERATION_SCHEMA_VERSION;
 }
 
-export function loadHypothesisCandidateGenerationDeepSeekConfig(
+export function loadHypothesisCandidateGenerationBrainConfig(
   environment: NodeJS.ProcessEnv = process.env,
-): HypothesisCandidateGenerationDeepSeekConfig {
-  assertDeepSeekFlashSelection(environment, 'HYPOTHESIS_CANDIDATE_GENERATION');
+): HypothesisCandidateGenerationBrainConfig {
   const timeoutMs = boundedInteger(
     environment.HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS,
     DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS,
@@ -36,9 +34,8 @@ export function loadHypothesisCandidateGenerationDeepSeekConfig(
     1_024, MAX_HYPOTHESIS_CANDIDATE_GENERATION_OUTPUT_TOKENS,
     'HYPOTHESIS_CANDIDATE_GENERATION_MAX_OUTPUT_TOKENS',
   );
-  const apiKey = requireDeepSeekQualification(environment, 'hypothesis candidate generation');
   return {
-    provider: 'DEEPSEEK', apiKey, model: DEEPSEEK_FLASH_MODEL, timeoutMs, maxOutputTokens,
+    ...loadBrainRole(environment, 'HYPOTHESIS_CANDIDATE_GENERATION'), timeoutMs, maxOutputTokens,
     maxRetries: HYPOTHESIS_CANDIDATE_GENERATION_MAX_RETRIES,
     schemaVersion: HYPOTHESIS_CANDIDATE_GENERATION_SCHEMA_VERSION,
   };

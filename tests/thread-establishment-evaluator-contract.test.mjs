@@ -31,7 +31,8 @@ const FOCUS_DIR = 'apps/api/src/conversational-focus';
 const PRODUCTION_FILES = [
   'fake-thread-establishment.provider.ts',
   'index.ts',
-  'deepseek-thread-establishment.provider.ts',
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the provider-neutral brain adapter (was deepseek-thread-establishment.provider.ts).
+  'brain-thread-establishment.provider.ts',
   'thread-establishment-evaluator.service.ts',
   'thread-establishment-provider.config.ts',
   'thread-establishment-provider.types.ts',
@@ -39,12 +40,12 @@ const PRODUCTION_FILES = [
   'thread-establishment.types.ts',
 ];
 const SPEC_FILES = [
-  'deepseek-thread-establishment.provider.spec.ts',
+  'brain-thread-establishment.provider.spec.ts',
   'thread-establishment-evaluator.service.spec.ts',
   'thread-establishment-validator.spec.ts',
 ];
-/** Everything but the OpenAI adapter: the pure semantic surface. */
-const SEMANTIC_FILES = PRODUCTION_FILES.filter((name) => name !== 'deepseek-thread-establishment.provider.ts');
+/** Everything but the brain adapter: the pure semantic surface. */
+const SEMANTIC_FILES = PRODUCTION_FILES.filter((name) => name !== 'brain-thread-establishment.provider.ts');
 
 function listFiles(dir) {
   const out = [];
@@ -66,7 +67,7 @@ const providerTypes = code['thread-establishment-provider.types.ts'];
 const config = code['thread-establishment-provider.config.ts'];
 const validator = code['thread-establishment-validator.ts'];
 const evaluator = code['thread-establishment-evaluator.service.ts'];
-const adapter = code['deepseek-thread-establishment.provider.ts'];
+const adapter = code['brain-thread-establishment.provider.ts'];
 const evaluatorSpec = read(`${THREAD_DIR}/thread-establishment-evaluator.service.spec.ts`);
 
 const rootPackage = readJson('package.json');
@@ -233,14 +234,18 @@ test('no database, Supabase, Nest, runtime, mobile or B1 runtime import; only th
     for (const match of text.matchAll(/from\s+'([^']+)'/gu)) {
       const specifier = match[1];
       if (specifier.startsWith('./')) continue;
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the provider-neutral structured-brain seam (the adapter) and the ONE role loader (the config) replace
+      // the DeepSeek client; no file of the directory names a provider.
       assert.ok(
-        specifier === '../model-router/providers/deepseek/deepseek-client' ||
+        specifier === '../model-router/structured-brain-client' ||
+          specifier === '../model-router/brain-provider' ||
           specifier === '../conversation-unit/cu-anchor-mapper' ||
           specifier === '../conversational-focus/conversational-focus.types' ||
           specifier === '../conversational-focus/durable-focus-payload.types',
-        `${name} imports ${specifier}; only ./*, the shared DeepSeek client (S8A-03), the pure T-03A1 anchor helper and the two B1 type modules are allowed`,
+        `${name} imports ${specifier}; only ./*, the structured-brain seam (adapter) and role loader (config), the pure T-03A1 anchor helper and the two B1 type modules are allowed`,
       );
-      if (specifier === '../model-router/providers/deepseek/deepseek-client') assert.ok(['deepseek-thread-establishment.provider.ts', 'thread-establishment-provider.config.ts', 'thread-establishment-binding.ts'].includes(name), `only the adapter, its configuration and its binding reach the DeepSeek client (${name})`);
+      if (specifier === '../model-router/structured-brain-client') assert.equal(name, 'brain-thread-establishment.provider.ts', `only the adapter reaches the structured-brain seam (${name})`);
+      if (specifier === '../model-router/brain-provider') assert.equal(name, 'thread-establishment-provider.config.ts', `only the configuration reaches the role loader (${name})`);
     }
     assert.doesNotMatch(text, /require\(/u, `${name} uses no require()`);
     assert.doesNotMatch(text, /\bimport\(/u, `${name} uses no dynamic import()`);
@@ -263,7 +268,11 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
     // registers the lazy Thread binding FACTORY for it (never a provider, never
     // the evaluator, never the validator). Both are pinned by the T-03D contract.
     .filter((file) => !file.startsWith('apps/api/src/live-focus/'))
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the ONE brain role table (model-router/brain-provider.ts) and its spec NAME the role
+    // THREAD_ESTABLISHMENT (its reasoning effort and environment prefix); they import nothing of the directory, which is asserted below.
+    .filter((file) => !/^apps\/api\/src\/model-router\/brain-provider(?:\.spec)?\.ts$/u.test(file))
     .filter((file) => /thread-establishment|ThreadEstablishment|validateThreadEstablishmentProposal|THREAD_ESTABLISHMENT/u.test(stripComments(read(file))));
+  assert.doesNotMatch(stripComments(read('apps/api/src/model-router/brain-provider.ts')), /thread-establishment|ThreadEstablishment|validateThreadEstablishmentProposal/u, 'the role table names the role, never the directory');
   assert.deepEqual(referencing, ['apps/api/src/conversation/conversation-temporal.controller.spec.ts', 'apps/api/src/conversation/conversation.module.ts'],
     'only the FINAL-chain wiring in ConversationModule (and the bootstrap spec that proves its factory symbols) references the directory');
   assert.doesNotMatch(stripComments(read('apps/api/src/conversation/conversation-temporal.controller.spec.ts')), /thread-establishment|ThreadEstablishmentEvaluatorService|validateThreadEstablishmentProposal/u,
@@ -598,15 +607,18 @@ test('the provider request is the one-CU input and nothing wider: no analytical 
   // One history entry is exactly attention kind, reason and stable focus id: no timestamp, no score, no count.
   assert.match(types, /export interface FocusAttentionHistoryEntry \{\s*readonly cuId: string;\s*readonly attentionKind: AttentionKind;\s*readonly attentionReason: AttentionReason;\s*readonly emergingFocusId: string \| null;\s*\}/u);
   // The adapter forwards exactly the request fields inside the untrusted envelope.
-  assert.match(adapter, /<thread_establishment_source>\$\{escapeDeepSeekData\(\{\s*schemaVersion: request\.schemaVersion,\s*knownTopics: request\.knownTopics \?\? \[\],\s*currentCu: request\.currentCu,\s*currentFocusSemantics: request\.currentFocusSemantics,\s*priorCus: request\.priorCus,\s*focusAttentionHistory: request\.focusAttentionHistory,\s*\}\)\}<\/thread_establishment_source>/u);
+  assert.match(adapter, /<thread_establishment_source>\$\{escapeBrainData\(\{\s*schemaVersion: request\.schemaVersion,\s*knownTopics: request\.knownTopics \?\? \[\],\s*currentCu: request\.currentCu,\s*currentFocusSemantics: request\.currentFocusSemantics,\s*priorCus: request\.priorCus,\s*focusAttentionHistory: request\.focusAttentionHistory,\s*\}\)\}<\/thread_establishment_source>/u);
 });
 
 test('the provider schema is strict, closed and structurally incapable of an offset, score, rationale, Thread id, Home or LF (task §8)', () => {
   // S8A-03: DeepSeek JSON Output carries the same closed schema inside the system instruction (the shared request
   // builder); the exported fail-closed parser enforces every part of it.
   assert.match(adapter, /schema: threadEstablishmentSchema\(request\),/u);
-  assert.match(adapter, /this\.client\.chat\.completions\.create\(\s*deepSeekJsonRequest\(\{/u);
-  assert.match(adapter, /deepSeekJsonContent\(response\)/u);
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): ONE neutral structured request through the structured-brain seam; the wire shape is the transport's.
+  assert.match(adapter, /this\.client\.complete\(\s*\{\s*instructions: INSTRUCTIONS,\s*schema: threadEstablishmentSchema\(request\),/u);
+  assert.match(adapter, /\{ timeout: this\.config\.timeoutMs, maxRetries: 0, signal: controller\.signal \},\s*\);\s*return parseProposal\(response\.content, request\);/u);
+  assert.equal((adapter.match(/this\.client\.complete\(/gu) ?? []).length, 1, 'exactly one brain request per proposal');
+  assert.doesNotMatch(adapter, /chat\.completions|responses\.create|deepSeekJson|openAI|DeepSeek/u, 'the adapter knows no provider wire');
   const opened = (adapter.match(/type: 'object'/gu) ?? []).length;
   const closed = (adapter.match(/additionalProperties: false/gu) ?? []).length;
   assert.ok(opened >= 2 && opened === closed, `every schema object (${opened}) is closed (${closed})`);
@@ -629,17 +641,18 @@ test('the provider schema is strict, closed and structurally incapable of an off
   assert.doesNotMatch(adapter, /retry|backoff|fallback|default(?:Proposal|Decision)/iu, 'no hidden retry or guessing fallback');
   assert.doesNotMatch(adapter, /fromEnvironment/u, 'the adapter cannot compose itself unaccounted');
   assert.match(adapter, /export function parseThreadEstablishmentOutput\(/u);
-  assert.match(read(`${THREAD_DIR}/deepseek-thread-establishment.provider.spec.ts`), /parseThreadEstablishmentOutput\(/u, 'the parser is tested apart from API invocation');
+  assert.match(read(`${THREAD_DIR}/brain-thread-establishment.provider.spec.ts`), /parseThreadEstablishmentOutput\(/u, 'the parser is tested apart from API invocation');
   // Config is never read at bootstrap: only the explicit environment loader reads the credential. S8A-03: the adapter
   // has no fromEnvironment, so the loader is declared once and called only by the lazy binding.
   const outsideLoader = Object.entries(code).filter(([name]) => name !== 'thread-establishment-provider.config.ts').map(([, text]) => text).join('\n');
   assert.doesNotMatch(outsideLoader, /process\.env\.|DEEPSEEK_API_KEY|OPENAI_API_KEY|THREAD_ESTABLISHMENT_PROVIDER\b|THREAD_ESTABLISHMENT_MODEL\b|THREAD_ESTABLISHMENT_TIMEOUT_MS/u, 'no ambient credential or environment read outside the explicit loader');
-  assert.equal((allCode.match(/loadThreadEstablishmentDeepSeekConfig\(/gu) ?? []).length, 1, 'declared once; the adapter itself never loads configuration');
+  assert.equal((allCode.match(/loadThreadEstablishmentBrainConfig\(/gu) ?? []).length, 1, 'declared once; the adapter itself never loads configuration');
   // S8A-03 (D1): DeepSeek Flash only, behind the SYNTHETIC_ONLY qualification gate; a leftover provider or model
   // selection fails loudly through the shared assertion.
-  assert.match(config, /assertDeepSeekFlashSelection\(environment, 'THREAD_ESTABLISHMENT'\);/u);
-  assert.match(config, /requireDeepSeekQualification\(environment, 'Thread establishment evaluation'\)/u);
-  assert.match(config, /model: DEEPSEEK_FLASH_MODEL,/u);
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the selection (GPT-6 Luna primary, DeepSeek retained), the SYNTHETIC_ONLY gate, the credential and the
+  // reasoning effort all come from the ONE role loader; the config names no provider, model or credential.
+  assert.match(config, /\.\.\.loadBrainRole\(environment, 'THREAD_ESTABLISHMENT'\),/u);
+  assert.doesNotMatch(config, /DEEPSEEK_API_KEY|DEEPSEEK_FLASH_MODEL|OPENAI_LUNA_MODEL|requireDeepSeekQualification|requireOpenAIQualification|assertDeepSeekFlashSelection|assertOpenAILunaSelection|deepseek-client|openai-client/u);
   assert.match(config, /environment\.THREAD_ESTABLISHMENT_TIMEOUT_MS/u);
   assert.doesNotMatch(config, /OPENAI_API_KEY|gpt-/u);
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9; was -v1): the prompt also asks for

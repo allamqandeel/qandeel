@@ -28,7 +28,8 @@ import {
 } from './conversation-thread-lifecycle-runtime.types';
 import { durableThreadFocusBindingId, durableThreadLifecycleEventId } from './durable-thread-lifecycle-canonicalizer';
 import { FakeThreadContinuityProvider } from './fake-thread-continuity.provider';
-import { deepSeekThreadContinuityBinding, type ThreadContinuityBinding } from './thread-continuity-binding';
+import { brainThreadContinuityBinding, type ThreadContinuityBinding } from './thread-continuity-binding';
+import type { AiProviderCallAccounting } from '../ai-usage/ai-provider-call-accounting';
 import { ThreadContinuityProviderError, type ThreadContinuityProvider, type ThreadContinuityResolutionProposal } from './thread-continuity-provider.types';
 import type { ThreadIdentityDossier } from './thread-continuity.types';
 
@@ -824,8 +825,8 @@ describe('bounded recovery, laziness and phase separation (cases 86-95)', () => 
     await rejection(new ConversationThreadLifecycleEstablishmentService(partial.boundary, explode, explode, explode, explode).establish(USER, exchange));
     expect(explode).not.toHaveBeenCalled();
     // The production continuity factory reads no key when called; a zero-CU, no-focus or already-bound exchange therefore needs none.
-    const environment = {} as NodeJS.ProcessEnv;
-    const binding = deepSeekThreadContinuityBinding(environment, (client) => client)();
+    const environment = { MODEL_PROVIDER: 'deepseek' } as NodeJS.ProcessEnv;
+    const binding = brainThreadContinuityBinding(environment, { track: jest.fn() } as unknown as AiProviderCallAccounting)();
     expect([binding.providerName, binding.providerModel]).toEqual(['DEEPSEEK', 'deepseek-flash']);
     await expect(binding.provider.screen({ schemaVersion: 1, currentCu: { cuId: U1_ID, sourceTurnId: USER_TURN, sourceRole: 'USER', committedText: U1, ordinalWithinTurn: 0 },
       currentFocusSemantics: { unit_id: U1_ID, functions: ['INFORM_REPORT'], sequence_position: 'UNMARKED', target_cu_id: null, references: [], claim_attributions: [], attention: { kind: 'START_NEW_FOCUS', reason: 'DIRECT_SUBJECT', emerging_focus_id: F_AHMED, creates_focus: true, grounding_reference_index: 0 } },

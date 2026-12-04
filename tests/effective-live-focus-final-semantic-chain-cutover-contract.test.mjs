@@ -283,15 +283,17 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   assert.match(moduleCode, /new ConversationSemanticRuntimeRepository\(serviceApi\)/u, 'the FINAL repository runs as service_role');
   // RE-ANCHORED by PROD-SEC-02: each lazy factory is registered inside guardForegroundBinding(...), itself a lazy factory
   // that constructs nothing at bootstrap and adds only the request-deadline check in front of the same provider.
-  assert.match(moduleCode, /\{ provide: CU_SEGMENTATION_BINDING_FACTORY, useValue: guardForegroundBinding\(deepSeekSegmentationBinding\) \}/u, 'the segmentation FACTORY, never its product');
+  assert.match(moduleCode, /\{ provide: CU_SEGMENTATION_BINDING_FACTORY, useValue: guardForegroundBinding\(brainSegmentationBinding\) \}/u, 'the segmentation FACTORY, never its product');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the three bindings receive the production provider-call accounting and build their clients through the
+  // ONE structured-brain factory (GPT-6 Luna primary, DeepSeek retained); the composition root names no provider.
   // RE-ANCHORED by AI-COST-01: each lazy factory also receives the provider-call accounting decorator for its transport
   // client. Creating the decorator constructs nothing, so the factory is still registered, never its product.
-  assert.match(moduleCode, /\{ provide: FOCUS_RESOLUTION_BINDING_FACTORY, useValue: guardForegroundBinding\(deepSeekFocusResolutionBinding\(process\.env, costLedgerDecorator\('FOCUS_RESOLUTION'\)\)\) \}/u);
-  assert.match(moduleCode, /\{ provide: THREAD_ESTABLISHMENT_BINDING_FACTORY, useValue: guardForegroundBinding\(deepSeekThreadEstablishmentBinding\(process\.env, costLedgerDecorator\('THREAD_FORMATION'\)\)\) \}/u);
-  assert.match(moduleCode, /\{ provide: THREAD_CONTINUITY_BINDING_FACTORY, useValue: guardForegroundBinding\(deepSeekThreadContinuityBinding\(process\.env, costLedgerDecorator\('THREAD_CONTINUITY'\)\)\) \}/u);
+  assert.match(moduleCode, /\{ provide: FOCUS_RESOLUTION_BINDING_FACTORY, useValue: guardForegroundBinding\(brainFocusResolutionBinding\(process\.env, productionAiProviderCallAccounting\(\)\)\) \}/u);
+  assert.match(moduleCode, /\{ provide: THREAD_ESTABLISHMENT_BINDING_FACTORY, useValue: guardForegroundBinding\(brainThreadEstablishmentBinding\(process\.env, productionAiProviderCallAccounting\(\)\)\) \}/u);
+  assert.match(moduleCode, /\{ provide: THREAD_CONTINUITY_BINDING_FACTORY, useValue: guardForegroundBinding\(brainThreadContinuityBinding\(process\.env, productionAiProviderCallAccounting\(\)\)\) \}/u);
   assert.doesNotMatch(moduleCode, /ConversationTemporalEstablishmentService|ConversationUnitRepository|ConversationFocusEstablishmentService|ConversationFocusRuntimeRepository|ConversationThreadEstablishmentService|ConversationThreadRuntimeRepository|ConversationThreadLifecycleEstablishmentService|ConversationThreadLifecycleRuntimeRepository/u,
     'no superseded runtime and no temporal-only fallback is registered');
-  assert.doesNotMatch(moduleCode, /DeepSeekFocusResolutionProvider|DeepSeekThreadEstablishmentProvider|DeepSeekThreadContinuityProvider|loadFocusResolutionDeepSeekConfig|loadThreadEstablishmentDeepSeekConfig|loadThreadContinuityDeepSeekConfig/u,
+  assert.doesNotMatch(moduleCode, /BrainFocusResolutionProvider|BrainThreadEstablishmentProvider|BrainThreadContinuityProvider|loadFocusResolutionBrainConfig|loadThreadEstablishmentBrainConfig|loadThreadContinuityBrainConfig|DeepSeekFocusResolutionProvider|createDeepSeekClient|createOpenAIClient/u,
     'no provider adapter and no credential is constructed at bootstrap');
   // (T-03C added its own authenticated historical disclosure controller beside the temporal one; the temporal controller itself is unchanged.)
   assert.match(conversationModule, /controllers: \[ConversationController, ConversationContextActivationController, ConversationTemporalController, ConversationHistoricalProjectionController\]/u);
@@ -413,7 +415,7 @@ test('bounded recovery: ONE shared semantic retry over BOTH exact stale tokens, 
   for (const lazy of ['this.segmentation ??= this.createSegmentationBinding();', 'this.focus ??= this.createFocusBinding();', 'this.thread ??= this.createThreadBinding();', 'this.continuity ??= this.createContinuityBinding();']) {
     assert.ok(service.includes(lazy), `lazy: ${lazy}`);
   }
-  assert.doesNotMatch(productionCode, /OPENAI_API_KEY|process\.env\./u);
+  assert.doesNotMatch(productionCode, /OPENAI_API_KEY|DEEPSEEK_API_KEY|process\.env\./u);
 });
 
 test('the wire is additive and closed: the LF reference identity and its effective SP, the frozen T-03A2 fields untouched, no label / Home / sequence / content', () => {

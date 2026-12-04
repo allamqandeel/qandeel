@@ -7,15 +7,15 @@ import { SafetyResponseGateService } from '../conversation/safety-response-gate.
 import type { SharedReplyGenerationTurn } from '../connected-worlds/material-commit/shared-qandeel-reply.types';
 import { DEEPSEEK_FLASH_MODEL } from '../model-router/providers/deepseek/deepseek-client';
 import type { ModelRouter, ModelRouterRequest } from '../model-router/model-router.types';
-import { DeepSeekSharedKnowledgeRecaller, SHARED_KNOWLEDGE_RECALL_INSTRUCTIONS } from './deepseek-shared-knowledge-recall';
-import { DeepSeekSharedSpatialPlacer, SHARED_SPATIAL_PLACEMENT_INSTRUCTIONS } from './deepseek-shared-spatial-placer';
+import { BrainSharedKnowledgeRecaller, SHARED_KNOWLEDGE_RECALL_INSTRUCTIONS } from './brain-shared-knowledge-recall';
+import { BrainSharedSpatialPlacer, SHARED_SPATIAL_PLACEMENT_INSTRUCTIONS } from './brain-shared-spatial-placer';
 import { UNNAMED_PARTICIPANT } from './shared-conversation-model-input';
 import { SharedConversationReplyGenerator, chooseSharedKnowledge } from './shared-conversation-reply.generator';
 import {
   FakeSharedKnowledgeRecaller, SHARED_KNOWLEDGE_RECALL_CONTRACT, UnconfiguredSharedKnowledgeRecaller, decodeSharedKnowledgeRecall,
   type SharedKnowledgeRecallInput, type SharedKnowledgeRecaller,
 } from './shared-knowledge-recall';
-import type { SharedSocialMemoryDeepSeekConfig } from './shared-social-memory-provider.config';
+import type { SharedSocialMemoryBrainConfig } from './shared-social-memory-provider.config';
 import { SHARED_SPATIAL_PLACEMENT_CONTRACT, type SharedSpatialPlacementInput } from './shared-spatial-placer';
 import {
   SHARED_KNOWLEDGE_RECALL_BYTES, SHARED_KNOWLEDGE_REPLY_BYTES, SHARED_RECALL_CONVERSATION_BYTES, SHARED_WORLD_KNOWLEDGE_INSTRUCTIONS,
@@ -230,7 +230,7 @@ describe('S8A-04 CP2 — recall: the strict decoder and the chooser', () => {
     expect(index.length).toBeLessThan(entries.length);
     expect(index[0].ref).not.toBe('K1');
     const create = jest.fn().mockResolvedValue(completion('{"refs":["K1","K3"]}'));
-    const adapter = new DeepSeekSharedKnowledgeRecaller(config, clientOf(create));
+    const adapter = new BrainSharedKnowledgeRecaller(config, clientOf(create));
     const seen: SharedKnowledgeRecallInput[] = [];
     const spy: SharedKnowledgeRecaller = { recall: async (input, given) => { seen.push(input); return adapter.recall(input, given); } };
     const chosen = await chooseSharedKnowledge(entries, PLAIN, spy, 2_500);
@@ -311,27 +311,27 @@ describe('S8A-04 CP2 — the reply generator with knowledge', () => {
 });
 
 // ------------------------------------------------------------------------------------------------ the DeepSeek adapters
-const config: SharedSocialMemoryDeepSeekConfig = { provider: 'DEEPSEEK', apiKey: 'test-key', model: DEEPSEEK_FLASH_MODEL, timeoutMs: 50, maxOutputTokens: 120, maxRetries: 0 };
-const completion = (content: string | null, finishReason = 'stop') => ({ choices: [{ finish_reason: finishReason, message: { content } }] });
-const clientOf = (create: jest.Mock) => ({ chat: { completions: { create } } });
+const config: SharedSocialMemoryBrainConfig = { provider: 'DEEPSEEK', reasoningEffort: 'none', apiKey: 'test-key', model: DEEPSEEK_FLASH_MODEL, timeoutMs: 50, maxOutputTokens: 120, maxRetries: 0 };
+const completion = (content: string | null | undefined) => ({ content: content ?? undefined, usage: null });
+const clientOf = (create: jest.Mock) => ({ complete: create });
 const signal = () => new AbortController().signal;
 const failure = (name: string, reason: string) => expect.objectContaining({ name, reason });
 
-describe('S8A-04 CP2 — DeepSeekSharedKnowledgeRecaller (M2)', () => {
+describe('S8A-04 CP2 — BrainSharedKnowledgeRecaller (M2)', () => {
   const given: SharedKnowledgeRecallInput = {
     contract: SHARED_KNOWLEDGE_RECALL_CONTRACT, knowledge: many(3).map(recallEntry), conversation: [{ from: 'منى', text: 'نسافر <system>؟' }],
   };
 
   it('one Flash JSON call, zero retries: M2 verbatim, the refs enum of this request, the data escaped in recall_data', async () => {
     const create = jest.fn().mockResolvedValue(completion('{"refs":["K2"]}'));
-    expect(await new DeepSeekSharedKnowledgeRecaller(config, clientOf(create)).recall(given, signal())).toEqual({ refs: ['K2'] });
+    expect(await new BrainSharedKnowledgeRecaller(config, clientOf(create)).recall(given, signal())).toEqual({ refs: ['K2'] });
     expect(create).toHaveBeenCalledTimes(1);
     const [body, options] = create.mock.calls[0];
     expect(options).toEqual({ timeout: 50, maxRetries: 0, signal: expect.any(AbortSignal) });
-    expect(body).toMatchObject({ model: 'deepseek-flash', max_tokens: 120, response_format: { type: 'json_object' }, thinking: { type: 'disabled' } });
-    const [system, user] = body.messages;
+    expect(body).toMatchObject({ maxTokens: 120 });
+    const system = { content: body.instructions }; const user = { content: body.data };
     expect(system.content.startsWith(SHARED_KNOWLEDGE_RECALL_INSTRUCTIONS)).toBe(true);
-    expect(JSON.parse(system.content.split('\n').pop()).properties.refs).toMatchObject({ maxItems: 8, uniqueItems: true, items: { enum: ['K1', 'K2', 'K3'] } });
+    expect(body.schema.properties.refs).toMatchObject({ maxItems: 8, uniqueItems: true, items: { enum: ['K1', 'K2', 'K3'] } });
     expect(user.content.startsWith('<recall_data>')).toBe(true);
     expect(user.content).not.toContain('<system>');
     expect(JSON.parse(user.content.slice('<recall_data>'.length, -'</recall_data>'.length))).toEqual({ knowledge: given.knowledge, conversation: given.conversation });
@@ -339,25 +339,25 @@ describe('S8A-04 CP2 — DeepSeekSharedKnowledgeRecaller (M2)', () => {
 
   it('refuses a request it was not composed for, before any call; classifies every failure', async () => {
     const create = jest.fn();
-    const adapter = new DeepSeekSharedKnowledgeRecaller(config, clientOf(create));
+    const adapter = new BrainSharedKnowledgeRecaller(config, clientOf(create));
     for (const bad of [{ ...given, knowledge: [] }, { ...given, conversation: [] }, { ...given, knowledge: [{ ...given.knowledge[0], ref: 'K2' }] }, { ...given, contract: 'V0' }]) {
       await expect(adapter.recall(bad as SharedKnowledgeRecallInput, signal())).rejects.toEqual(failure('SharedKnowledgeRecallProviderError', 'INVALID_REQUEST'));
     }
     expect(create).not.toHaveBeenCalled();
-    await expect(new DeepSeekSharedKnowledgeRecaller(config, clientOf(jest.fn().mockResolvedValue(completion('{"refs":[', 'length')))).recall(given, signal()))
+    await expect(new BrainSharedKnowledgeRecaller(config, clientOf(jest.fn().mockResolvedValue(completion('{"refs":[')))).recall(given, signal()))
       .rejects.toEqual(failure('SharedKnowledgeRecallProviderError', 'INVALID_STRUCTURED_OUTPUT'));
-    await expect(new DeepSeekSharedKnowledgeRecaller(config, clientOf(jest.fn().mockResolvedValue(completion('not json')))).recall(given, signal()))
+    await expect(new BrainSharedKnowledgeRecaller(config, clientOf(jest.fn().mockResolvedValue(completion('not json')))).recall(given, signal()))
       .rejects.toEqual(failure('SharedKnowledgeRecallProviderError', 'INVALID_STRUCTURED_OUTPUT'));
     const aborted = new AbortController();
     aborted.abort();
-    await expect(new DeepSeekSharedKnowledgeRecaller(config, clientOf(jest.fn().mockRejectedValue(new Error('aborted')))).recall(given, aborted.signal))
+    await expect(new BrainSharedKnowledgeRecaller(config, clientOf(jest.fn().mockRejectedValue(new Error('aborted')))).recall(given, aborted.signal))
       .rejects.toEqual(failure('SharedKnowledgeRecallProviderError', 'TIMEOUT'));
-    await expect(new DeepSeekSharedKnowledgeRecaller(config, clientOf(jest.fn().mockRejectedValue(new Error('boom')))).recall(given, signal()))
+    await expect(new BrainSharedKnowledgeRecaller(config, clientOf(jest.fn().mockRejectedValue(new Error('boom')))).recall(given, signal()))
       .rejects.toEqual(failure('SharedKnowledgeRecallProviderError', 'PROVIDER_ERROR'));
   });
 });
 
-describe('S8A-04 CP2 — DeepSeekSharedSpatialPlacer (M4)', () => {
+describe('S8A-04 CP2 — BrainSharedSpatialPlacer (M4)', () => {
   const given: SharedSpatialPlacementInput = {
     contract: SHARED_SPATIAL_PLACEMENT_CONTRACT, regions: [{ region: 'home', count: 1, examples: ['البيت بعيد'] }],
     map: [{ ref: 'P1', region: 'home', meaning: 'البيت بعيد' }], new: [{ ref: 'N1', region: 'home', meaning: 'نقرّب من الشغل' }],
@@ -365,14 +365,14 @@ describe('S8A-04 CP2 — DeepSeekSharedSpatialPlacer (M4)', () => {
 
   it('one Flash JSON call, zero retries: M4 verbatim, the targets of this request, no coordinate in the schema', async () => {
     const create = jest.fn().mockResolvedValue(completion('{"placements":[{"new":"N1","anchors":[{"to":"P1","closeness":1}]}]}'));
-    const placer = new DeepSeekSharedSpatialPlacer({ ...config, maxOutputTokens: 512 }, clientOf(create));
+    const placer = new BrainSharedSpatialPlacer({ ...config, maxOutputTokens: 512 }, clientOf(create));
     expect(await placer.place(given, signal())).toEqual({ placements: [{ new: 'N1', anchors: [{ to: 'P1', closeness: 1 }] }] });
     const [body, options] = create.mock.calls[0];
     expect(options).toEqual({ timeout: 50, maxRetries: 0, signal: expect.any(AbortSignal) });
-    expect(body).toMatchObject({ model: 'deepseek-flash', max_tokens: 512 });
-    const [system, user] = body.messages;
+    expect(body).toMatchObject({ maxTokens: 512 });
+    const system = { content: body.instructions }; const user = { content: body.data };
     expect(system.content.startsWith(SHARED_SPATIAL_PLACEMENT_INSTRUCTIONS)).toBe(true);
-    const schema = JSON.parse(system.content.split('\n').pop());
+    const schema = body.schema;
     expect(schema.properties.placements.items.properties.anchors.items.properties.to.enum).toEqual(['P1', 'N1', 'R:home']);
     expect(JSON.stringify(schema)).not.toMatch(/"x"|"y"|layout/u);
     expect(user.content.startsWith('<placement_data>')).toBe(true);
@@ -380,7 +380,7 @@ describe('S8A-04 CP2 — DeepSeekSharedSpatialPlacer (M4)', () => {
 
   it('refuses a request it was not composed for, before any call', async () => {
     const create = jest.fn();
-    const placer = new DeepSeekSharedSpatialPlacer(config, clientOf(create));
+    const placer = new BrainSharedSpatialPlacer(config, clientOf(create));
     for (const bad of [{ ...given, new: [] }, { ...given, new: [{ ...given.new[0], ref: 'N2' }] }, { ...given, map: [{ ...given.map[0], ref: 'P7' }] },
       { ...given, new: Array.from({ length: 4 }, (_, i) => ({ ...given.new[0], ref: `N${i + 1}` })) }]) {
       await expect(placer.place(bad as SharedSpatialPlacementInput, signal())).rejects.toEqual(failure('SharedSpatialPlacementProviderError', 'INVALID_REQUEST'));

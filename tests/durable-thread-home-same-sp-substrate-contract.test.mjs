@@ -72,16 +72,17 @@ const docsIndex = read('docs/README.md');
 
 /** The T-03B2a evaluator and the T-03B2b1 placement engine, pinned blob by blob. */
 // RE-PINNED by S8A-03 (D1): the T-03B2a adapter moved to DeepSeek Flash JSON Output (renamed file, index re-export,
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the adapter is provider-neutral again (`brain-thread-establishment.provider.ts`, the ONE structured-brain seam).
 // configuration, adapter spec and evaluator spec). Semantics, validator and evaluator service are unchanged and keep
 // their original pins.
 const FROZEN_BLOBS = {
   [`${THREAD_DIR}/fake-thread-establishment.provider.ts`]: 'cb6245af8b2dc2f9db773cf3e3078276a4e82694',
-  [`${THREAD_DIR}/index.ts`]: '8d0efe1447d9d19322efbd498661560286cca52e',
-  [`${THREAD_DIR}/deepseek-thread-establishment.provider.spec.ts`]: '15c97b2aa46a9efdb8781e39f053c0b19fc4559e' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): its schema keys and parse output (was ae63b0bd) */,
-  [`${THREAD_DIR}/deepseek-thread-establishment.provider.ts`]: '2e4f94d490599459abb0b111a5260584768bb1f7' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): two optional schema fields (was e34c43cb) */,
+  [`${THREAD_DIR}/index.ts`]: 'b59b1edc17f6b29dc3b9e5983b4bbdc8a08bfa53' /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): re-exports the renamed neutral adapter, was 8d0efe14 */,
+  [`${THREAD_DIR}/brain-thread-establishment.provider.spec.ts`]: '91ab1de36bc01ff16892d4e30f384fc3ca74f5f1' /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): neutral seam, was 15c97b2a */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): its schema keys and parse output (was ae63b0bd) */,
+  [`${THREAD_DIR}/brain-thread-establishment.provider.ts`]: '0bc13b0572dcdcf64cc5e4a7cd86a47c04719f72' /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): neutral seam, was 2e4f94d4 */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): two optional schema fields (was e34c43cb) */,
   [`${THREAD_DIR}/thread-establishment-evaluator.service.spec.ts`]: '0da3d073a35f3f7b1d44e5e4541081fd8faeab41' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the known topics and prompt v2 (was a3331c50) */,
   [`${THREAD_DIR}/thread-establishment-evaluator.service.ts`]: 'bb24af116e80bbb4fabc9103c1d4ca89d621867b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations (was 0ff65829) */,
-  [`${THREAD_DIR}/thread-establishment-provider.config.ts`]: '57247a0fe42567b9b692093f3262e5bba58d14d2' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): prompt version v1 -> v2 (was 264e3e30) */,
+  [`${THREAD_DIR}/thread-establishment-provider.config.ts`]: '8f13ea6cf2e3eb3ab9e67f7d2a804008ae5ffd77' /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the ONE role loader, was 57247a0f */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): prompt version v1 -> v2 (was 264e3e30) */,
   [`${THREAD_DIR}/thread-establishment-provider.types.ts`]: '139c5369be21e2dba331a624511b4ae468a3226e' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the request's known topics, the proposal's optional name / relations (was e3d26e95) */,
   [`${THREAD_DIR}/thread-establishment-validator.spec.ts`]: 'b830569f4ff73c15139490738f305671527641d9',
   [`${THREAD_DIR}/thread-establishment-validator.ts`]: '9b515e4eb15491e6899a87a887683ebf1a33a92a',
@@ -134,11 +135,11 @@ test('the frozen T-03B2a evaluator and T-03B2b1 placement engine are byte-identi
   // (T-03B2b3 adds exactly the ten runtime / Origin files listed last; they are
   // pinned by tests/thread-runtime-integration-readiness-contract.test.mjs.)
   assert.deepEqual(files, [
+    'brain-thread-establishment.provider.spec.ts', 'brain-thread-establishment.provider.ts',
     'conversation-thread-establishment.service.spec.ts', 'conversation-thread-establishment.service.ts',
     'conversation-thread-runtime-mapper.spec.ts', 'conversation-thread-runtime-mapper.ts',
     'conversation-thread-runtime.repository.spec.ts', 'conversation-thread-runtime.repository.ts',
     'conversation-thread-runtime.types.ts', 'conversational-origin-mapper.spec.ts', 'conversational-origin-mapper.ts',
-    'deepseek-thread-establishment.provider.spec.ts', 'deepseek-thread-establishment.provider.ts',
     'durable-thread-canonicalizer.spec.ts', 'durable-thread-canonicalizer.ts', 'durable-thread-payload.types.ts',
     'fake-thread-establishment.provider.ts', 'index.ts', 'thread-establishment-binding.ts',
     'thread-establishment-evaluator.service.spec.ts',

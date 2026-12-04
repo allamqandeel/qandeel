@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { FakeModelRouter } from './fake-model-router';
 import { MODEL_ROUTER, type ModelRouter } from './model-router.types';
-import { DeepSeekModelRouter } from './providers/deepseek/deepseek-model-router';
+import { replyRouterFor } from './reply-router.factory';
 import { ObservabilityModule } from '../observability/observability.module';
 import { TelemetryService } from '../observability/telemetry.service';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
@@ -14,14 +14,11 @@ export function createConfiguredModelRouter(
   if (!telemetry) throw new Error('TelemetryService is required for a production model router.');
 
   // AI-COST-01: every production reply attempt passes the one accounting boundary.
-  // S8A-03 (D1): DeepSeek is the only provider; there is no other router to select or fall back to. It stays
-  // qualification-only (synthetic data): its configuration refuses production and an undeclared mode.
-  switch (environment.MODEL_PROVIDER?.trim().toLowerCase()) {
-    case 'deepseek':
-      return DeepSeekModelRouter.fromEnvironment(telemetry, productionAiProviderCallAccounting());
-    default:
-      throw new Error('MODEL_PROVIDER must be deepseek.');
-  }
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Product Owner's OpenAI Intelligence Adoption decision, 2026-12-04): MODEL_PROVIDER
+  // names the ONE brain, OPENAI (GPT-6 Luna, primary) or DEEPSEEK (retained, not the default); there is no default and no
+  // fallback from one to the other. Each stays qualification-only (synthetic data): its configuration refuses production
+  // and an undeclared mode.
+  return replyRouterFor(environment).fromEnvironment(telemetry, productionAiProviderCallAccounting());
 }
 
 /**

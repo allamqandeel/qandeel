@@ -1,5 +1,5 @@
 import * as transports from './accounted-provider-clients';
-import { accountedDeepSeekChatCompletionsClient } from './accounted-provider-clients';
+import { accountedDeepSeekChatCompletionsClient, accountedOpenAIResponsesClient, accountedOpenAIResponsesStream } from './accounted-provider-clients';
 import { AiProviderCallAccounting, AiProviderCallAccountingUnavailableError, type AiProviderCallBeginRecord, type AiProviderCallSettleRecord } from './ai-provider-call-accounting';
 import { runWithAiUsageAttribution } from './ai-usage-attribution';
 import { SupabaseAiProviderCallLedger } from './ai-provider-call-ledger.repository';
@@ -20,9 +20,13 @@ function recordingAccounting(beginFails = false) {
 const attributed = <T>(work: () => Promise<T>) => runWithAiUsageAttribution({ userId: USER }, work);
 
 describe('AI-COST-01 accounted provider transports', () => {
-  it('S8A-03 (D1): DeepSeek Chat Completions is the only accounted transport', () => {
-    // S8B-04 CP2: its streaming counterpart is the same DeepSeek Chat Completions transport, streamed.
-    expect(Object.keys(transports).sort()).toEqual(['accountedDeepSeekChatCompletionsClient', 'accountedDeepSeekStreamingChatCompletions']);
+  it('CROSS-TOPIC-KNOWLEDGE-LINKS-01: exactly two accounted transports, one per brain provider, each with its streamed counterpart', () => {
+    // RE-ANCHORED from S8A-03 (D1): DeepSeek Chat Completions was the only accounted transport (S8B-04 CP2 added its stream).
+    // The Product Owner's OpenAI adoption (2026-12-04) adds the OpenAI Responses transport and its stream; nothing else.
+    expect(Object.keys(transports).sort()).toEqual([
+      'accountedDeepSeekChatCompletionsClient', 'accountedDeepSeekStreamingChatCompletions',
+      'accountedOpenAIResponsesClient', 'accountedOpenAIResponsesStream',
+    ]);
   });
 
   it('DeepSeek: a structured adapter request and its options reach the real client unchanged, the model comes from the server-built body', async () => {
@@ -76,6 +80,92 @@ describe('AI-COST-01 accounted provider transports', () => {
     await expect(attributed(() => client.chat.completions.create({ model: 'deepseek-flash' } as never))).rejects.toBe(failure);
     expect(r.begun[0]).toMatchObject({ provider: 'DEEPSEEK', featureFamily: 'HYPOTHESIS_CANDIDATE_GENERATION' });
     expect(r.settled[0]).toMatchObject({ outcome: 'FAILED', usage: { completeness: 'ABSENT' } });
+  });
+});
+
+describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 the accounted OpenAI Responses transport (GPT-6 Luna)', () => {
+  const LUNA_USAGE = { input_tokens: 30, input_tokens_details: { cached_tokens: 10, cache_write_tokens: 4 }, output_tokens: 7, output_tokens_details: { reasoning_tokens: 3 } };
+  const body = { model: 'gpt-6-luna', instructions: 'x', input: [{ role: 'user', content: '{}' }], max_output_tokens: 25_512, reasoning: { effort: 'low' }, store: false };
+  const options = { timeout: 5, maxRetries: 0 as const, signal: new AbortController().signal };
+
+  it('a structured request and its options reach the real client unchanged; the model comes from the server-built body; OpenAI\'s own usage partition', async () => {
+    const r = recordingAccounting();
+    const response = { status: 'completed', output_text: '{}', usage: LUNA_USAGE };
+    const create = jest.fn(async (_body: unknown, _options?: unknown) => response);
+    const client = accountedOpenAIResponsesClient({ responses: { create } }, 'FOCUS_RESOLUTION', r.accounting);
+    await expect(attributed(() => client.responses.create(body as never, options as never))).resolves.toBe(response);
+    expect(create).toHaveBeenCalledWith(body, options);
+    expect(r.begun[0]).toMatchObject({ provider: 'OPENAI', operation: 'OPENAI_RESPONSES_CREATE', requestedModel: 'gpt-6-luna', featureFamily: 'FOCUS_RESOLUTION' });
+    // input_tokens INCLUDES the cached and cache-written shares; reasoning tokens are inside output_tokens and are never added again.
+    expect(r.settled[0]).toMatchObject({ outcome: 'SUCCEEDED', usage: { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 16, CACHE_READ_INPUT_TOKEN: 10, CACHE_WRITE_INPUT_TOKEN: 4, OUTPUT_TOKEN: 7 } } });
+  });
+
+  it('a usage without cache_write_tokens is INCOMPLETE: the uncached input is not guessed (a real-provider verification item, never a silent zero)', async () => {
+    const r = recordingAccounting();
+    const create = jest.fn(async (_body: unknown, _options?: unknown) => ({ status: 'completed', output_text: '{}', usage: { input_tokens: 30, input_tokens_details: { cached_tokens: 10 }, output_tokens: 7 } }));
+    const client = accountedOpenAIResponsesClient({ responses: { create } }, 'CU_SEGMENTATION', r.accounting);
+    await attributed(() => client.responses.create(body as never, options as never));
+    expect(r.settled[0]).toMatchObject({ outcome: 'SUCCEEDED', usage: { completeness: 'INCOMPLETE', quantities: { CACHE_READ_INPUT_TOKEN: 10, OUTPUT_TOKEN: 7 } } });
+    expect(r.settled[0]!.usage).not.toMatchObject({ quantities: { INPUT_TOKEN: expect.anything() } });
+  });
+
+  it('no durable intent, no request; no attribution, no request', async () => {
+    const down = recordingAccounting(true);
+    const create = jest.fn(async (_body: unknown, _options?: unknown) => ({}));
+    const refusal = attributed(() => accountedOpenAIResponsesClient({ responses: { create } }, 'CU_SEGMENTATION', down.accounting).responses.create(body as never, options as never));
+    await expect(refusal).rejects.toBeInstanceOf(AiProviderCallAccountingUnavailableError);
+    await expect(refusal).rejects.toMatchObject({ status: 503 });
+    const r = recordingAccounting();
+    await expect(accountedOpenAIResponsesClient({ responses: { create } }, 'CU_SEGMENTATION', r.accounting).responses.create(body as never, options as never)).rejects.toBeInstanceOf(AiProviderCallAccountingUnavailableError);
+    expect(create).not.toHaveBeenCalled();
+    expect(r.begun).toHaveLength(0);
+  });
+
+  it('a provider failure is a FAILED attempt with unknown usage and is re-thrown as it was (a credential refusal and an exhausted balance included)', async () => {
+    for (const failure of [
+      Object.assign(new Error('bad gateway'), { status: 502 }),
+      Object.assign(new Error('invalid api key'), { status: 401 }),
+      Object.assign(new Error('insufficient_quota'), { status: 429, code: 'insufficient_quota' }),
+    ]) {
+      const r = recordingAccounting();
+      const client = accountedOpenAIResponsesClient({ responses: { create: jest.fn(async (_body: unknown, _options?: unknown) => { throw failure; }) } }, 'HYPOTHESIS_CANDIDATE_GENERATION', r.accounting);
+      await expect(attributed(() => client.responses.create(body as never, options as never))).rejects.toBe(failure);
+      expect(r.begun[0]).toMatchObject({ provider: 'OPENAI', featureFamily: 'HYPOTHESIS_CANDIDATE_GENERATION' });
+      expect(r.settled[0]).toMatchObject({ outcome: 'FAILED', usage: { completeness: 'ABSENT' } });
+    }
+  });
+
+  it('the stream: every answer text delta in order, one ledger row settled with the terminal event\'s usage; nothing else is read', async () => {
+    const r = recordingAccounting();
+    const events = [
+      { type: 'response.created', response: { status: 'in_progress' } },
+      { type: 'response.reasoning_summary_text.delta', delta: 'PRIVATE' },
+      { type: 'response.output_text.delta', delta: 'أهلاً ' },
+      { type: 'response.output_text.delta', delta: '' },
+      { type: 'response.output_text.delta', delta: 'بك' },
+      { type: 'response.output_text.done', text: 'أهلاً بك' },
+      { type: 'response.completed', response: { status: 'completed', usage: LUNA_USAGE } },
+    ];
+    const create = jest.fn(async () => (async function* () { for (const event of events) yield event; })());
+    const deltas: string[] = [];
+    const stream = accountedOpenAIResponsesStream({ responses: { create } }, 'CONVERSATION_REPLY', r.accounting);
+    const result = await attributed(() => stream.stream({ ...body, stream: true }, options, (delta) => { deltas.push(delta); }));
+    expect(result).toEqual({ status: 'completed', incomplete_details: null, output_text: 'أهلاً بك', usage: LUNA_USAGE });
+    expect(deltas).toEqual(['أهلاً ', 'بك']);
+    expect(r.begun).toEqual([expect.objectContaining({ provider: 'OPENAI', operation: 'OPENAI_RESPONSES_CREATE', requestedModel: 'gpt-6-luna', featureFamily: 'CONVERSATION_REPLY' })]);
+    expect(r.settled).toEqual([expect.objectContaining({ outcome: 'SUCCEEDED', usage: { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 16, CACHE_READ_INPUT_TOKEN: 10, CACHE_WRITE_INPUT_TOKEN: 4, OUTPUT_TOKEN: 7 } } })]);
+  });
+
+  it('the stream: an incomplete terminal event keeps its reason and usage; an error event or a non-stream is a FAILED attempt', async () => {
+    const r = recordingAccounting();
+    const incomplete = [{ type: 'response.output_text.delta', delta: 'x' }, { type: 'response.incomplete', response: { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, usage: LUNA_USAGE } }];
+    const stream = (events: unknown[]) => accountedOpenAIResponsesStream({ responses: { create: jest.fn(async () => (async function* () { for (const event of events) yield event; })()) } }, 'CONVERSATION_REPLY', r.accounting);
+    await expect(attributed(() => stream(incomplete).stream({ ...body, stream: true }, options, () => undefined)))
+      .resolves.toEqual({ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output_text: 'x', usage: LUNA_USAGE });
+    await expect(attributed(() => stream([{ type: 'error', message: 'x' }]).stream({ ...body, stream: true }, options, () => undefined))).rejects.toThrow('The provider reported a stream error.');
+    const plain = accountedOpenAIResponsesStream({ responses: { create: jest.fn(async () => ({ status: 'completed' })) } }, 'CONVERSATION_REPLY', r.accounting);
+    await expect(attributed(() => plain.stream({ ...body, stream: true }, options, () => undefined))).rejects.toThrow('The provider did not return a stream.');
+    expect(r.settled.map((record) => record.outcome)).toEqual(['SUCCEEDED', 'FAILED', 'FAILED']);
   });
 });
 
