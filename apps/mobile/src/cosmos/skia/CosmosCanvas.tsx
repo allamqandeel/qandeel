@@ -302,9 +302,13 @@ export interface PlacedLabel {
  * the selected statement. Drawn identically live (CosmosCanvas `VeilCanvas`), in the Replay frame and in the export.
  */
 export const BLOOM_VEIL = { color: [3 / 255, 4 / 255, 12 / 255] as const, sigma: 12, radius: 16, quiet: 0.34, bright: 0.5, selected: 0.6 } as const;
-/** The veil's rectangle for a placed label: its box, a little wider for the selected statement (breathing room). */
+/**
+ * The veil's rectangle for a placed label: its box grown by half the blur's sigma, so the haze under the glyphs keeps most
+ * of its alpha (HONOR, cont v5: at 2 pt the blur left about 55 - 70 % of it there); wider still for the selected
+ * statement (breathing room).
+ */
 export function veilRectOf(label: PlacedLabel): readonly [number, number, number, number] {
-  const g = label.veil === BLOOM_VEIL.selected ? 6 : 2;
+  const g = label.veil === BLOOM_VEIL.selected ? 10 : 6;
   return [label.box[0] - g, label.box[1] - g, label.box[2] + g, label.box[3] + g];
 }
 /**

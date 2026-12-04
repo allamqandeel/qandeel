@@ -281,14 +281,14 @@ describe('Knowledge Bloom clarification (2026-12-04) — a calm reading space be
     expect(s1.veil).toBe(BLOOM_VEIL.selected);
     expect(s1.size).toBeGreaterThanOrEqual(13);
     const [l, t] = veilRectOf(s1);
-    expect(s1.box[0] - l).toBe(6);
-    expect(s1.box[1] - t).toBe(6);
+    expect(s1.box[0] - l).toBe(10);
+    expect(s1.box[1] - t).toBe(10);
     expect(placed.find((x) => x.id === 'THREAD:t1')!.veil).toBeUndefined();
   });
   it('the underlay — veils, then leaders — is one description of the placed labels', () => {
     const placed = place([statement()], W, bloom([], { bright: [core(180, FOCUS_Y + 30)] }));
     const { veils, leaders } = bloomUnderlayOf(placed);
-    expect(veils).toEqual([{ id: 'READING:r1@b1#words', l: placed[0]!.box[0] - 2, t: placed[0]!.box[1] - 2, r: placed[0]!.box[2] + 2, b: placed[0]!.box[3] + 2, alpha: BLOOM_VEIL.quiet, color: 'rgba(3, 4, 12, 0.34)' }]);
+    expect(veils).toEqual([{ id: 'READING:r1@b1#words', l: placed[0]!.box[0] - 6, t: placed[0]!.box[1] - 6, r: placed[0]!.box[2] + 6, b: placed[0]!.box[3] + 6, alpha: BLOOM_VEIL.quiet, color: 'rgba(3, 4, 12, 0.34)' }]);
     // Its leader would be a stub once clear of the mark (the words stand right by it), so none is drawn.
     expect(leaders).toEqual([]);
   });

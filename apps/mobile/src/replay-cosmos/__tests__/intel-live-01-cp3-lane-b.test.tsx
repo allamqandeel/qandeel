@@ -299,7 +299,7 @@ describe('CP3 · C1: a Replay without Lane B draws exactly what it drew before C
   // and carry a soft veil (a name, only over a luminous mark or as the focused title); a leader is drawn as two strokes,
   // from a little clear of its mark. On the code without it (1e1a8667) this test yields the
   // previous pin (2a57ef2e…bf93). C1's claim is unaffected: the new pin is again computed with no Lane B.
-  const GOLDEN = '52b135d3acf808462b39b7870f297cbb0ccfbedfb050c353853895960a691840';
+  const GOLDEN = '9e665185860cde8914169b2edd923810f1cca905f8e0f88b36edc6263e1db129';
   const goldenScene = (): ReplayCosmosScene => {
     const inputs = [1, 2, 3, 4, 5, 6].map((ordinal) => ({ ordinal, tc: ordinal, windowStartMs: (ordinal - 1) * 4000, windowEndMs: ordinal * 4000, completeAtMs: ordinal * 4000, availability: { kind: 'UNRECORDED' as const } }));
     const r = buildReplayCosmosTimeline(inputs, { kind: 'FULL' }, { fps: 30, mode: 'UNESTABLISHED_PRESENTATION_GUARDS_ONLY', durationMs: 26_000 });
