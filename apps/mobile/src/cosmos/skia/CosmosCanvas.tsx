@@ -31,8 +31,8 @@
 // plays and the rung at rest is exactly the one drawn without motion. The camera's values are never read or written by
 // it; an item already present when the canvas mounts is drawn complete, so a return to the screen replays nothing.
 
-import { Canvas, Fill, Group, useImage, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BlurMask, Canvas, Fill, Group, Line, RoundedRect, useImage, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { AccessibilityInfo, PixelRatio, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -289,7 +289,30 @@ export interface PlacedLabel {
    * only where the label stands off its mark and a faint leader joins them.
    */
   readonly slot?: number; readonly anchor?: readonly [number, number];
+  /**
+   * Knowledge Bloom clarification (PO, 2026-12-04): the R1 dust veil behind a word label - its alpha, chosen by what lies
+   * beneath (a luminous mark, or quiet sky) and by focus; drawn as `veilRectOf` with `BLOOM_VEIL`'s blur. Absent: no veil.
+   */
+  readonly veil?: number;
 }
+/**
+ * The R1 dust veil (SZR-01 R1 §4, approved; Knowledge Bloom clarification 2026-12-04): a feathered dark rounded area behind
+ * substantive words, no edge and no card. `quiet`: over quiet sky; `bright`: over a luminous mark (the R1 value); `selected`:
+ * the selected statement. Drawn identically live (CosmosCanvas `VeilCanvas`), in the Replay frame and in the export.
+ */
+export const BLOOM_VEIL = { color: [3 / 255, 4 / 255, 12 / 255] as const, sigma: 12, radius: 16, quiet: 0.34, bright: 0.5, selected: 0.6 } as const;
+/** The veil's rectangle for a placed label: its box, a little wider for the selected statement (breathing room). */
+export function veilRectOf(label: PlacedLabel): readonly [number, number, number, number] {
+  const g = label.veil === BLOOM_VEIL.selected ? 6 : 2;
+  return [label.box[0] - g, label.box[1] - g, label.box[2] + g, label.box[3] + g];
+}
+/**
+ * The leader (Knowledge Bloom clarification): a soft dark underlay beneath a thin luminous core in the label's colour, so
+ * it reads over dark sky and over a bright core alike. Drawn identically live, in the Replay frame and in the export.
+ */
+export const BLOOM_LEADER = { under: 'rgba(2, 3, 10, 0.5)', underWidth: 3.2, core: 0.72, coreWidth: 1.2 } as const;
+/** How far beyond a mark's tap reach its light is treated as luminous when words choose a quieter place. */
+const BRIGHT_REACH = 1.6;
 /** SEMANTIC-ZOOM-RICHNESS-01 CP-1: the person's own words are drawn in this warm colour; nothing else is. */
 export const QUOTE_COLOR = 'rgb(250, 237, 204)';
 /** The line height of a word label, as a multiple of its size. */
@@ -313,6 +336,11 @@ export interface BloomPlacement {
   readonly reserved: readonly GlassBox[];
   readonly focus?: { readonly x: number; readonly y: number };
   readonly previous?: ReadonlyMap<string, number>;
+  /**
+   * Knowledge Bloom clarification: the rung's luminous marks (the stage layer's own hits, world points, reach in points).
+   * Words prefer a place clear of them and carry a stronger veil where none is; absent: every place counts as quiet.
+   */
+  readonly bright?: readonly StageHit[];
 }
 /** COSMOS E-2 final corrections (PO, 2026-11-21): `floor`, the glass y no label may reach (a host rail's top); `fit`, shorten an edge name instead of leaving it out (Personal). `bloom`: Knowledge Bloom (absent: the frozen placement, unchanged). */
 export interface LabelPlacementOptions { readonly floor?: number; readonly fit?: boolean; readonly bloom?: BloomPlacement }
@@ -444,7 +472,7 @@ interface Measured { readonly size: number; readonly text: string; readonly line
 
 function measureLabel(label: StageLabel, k: number, fontScale: number): Measured | null {
   const words = label.words === true;
-  const size = words ? clamp(12.5 * Math.pow(k, 0.6), 11, 16) : label.major ? clamp(23 * Math.pow(k, 0.6), 15, 30) : clamp(12.5 * Math.pow(k, 0.6), 10.5, 17);
+  const size = words ? clamp(12.5 * Math.pow(k, 0.6), label.whole === true ? 13 : 11, 16) : label.major ? clamp(23 * Math.pow(k, 0.6), 15, 30) : clamp(12.5 * Math.pow(k, 0.6), 10.5, 17);
   if (!words) {
     const text = label.text.length > LABEL_MAX_CHARS ? `${label.text.slice(0, LABEL_MAX_CHARS - 1)}…` : label.text;
     return { size, text, lines: 1, tall: size * fontScale + 5, w: Math.min(LABEL_WIDTH, text.length * size * fontScale * 0.58 + 8) };
@@ -472,7 +500,11 @@ function measureLabel(label: StageLabel, k: number, fontScale: number): Measured
  *    are never left out, take the first candidate clear of both, else the nearest clear row, else their own place;
  *  - BLOCKS: a label with `after` is laid directly beneath the label it follows, the two placed as one block (when the
  *    block does not fit, the lead alone; the follower is never laid without its lead);
- *  - LEADERS: a label laid away from its own place keeps its mark's glass point (`anchor`) for a faint leader.
+ *  - LEADERS: a label laid away from its own place keeps its mark's glass point (`anchor`) for a faint leader;
+ *  - QUIET (Knowledge Bloom clarification, 2026-12-04): words prefer the first candidate clear of every other luminous
+ *    mark (`bright`) over an earlier one across a bright core, and keep the place they held last time whatever lies
+ *    beneath it (no flicker under a small move); each word label carries its veil's strength (`veil`): the selected
+ *    statement's strongest (and its words at least 13 pt), over a luminous mark stronger than over quiet sky.
  * Nothing moves a mark or a hit: only words choose where they stand, and a label left out is disclosed by focus or zoom.
  */
 function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, camera: Camera3, width: number, height: number, focusY: number, fontScale: number,
@@ -511,6 +543,12 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
     }
     return [lo, hi];
   };
+  // Knowledge Bloom clarification: the rung's luminous marks on the glass (each a disc a little beyond its tap reach).
+  const discs = (bloom.bright ?? []).map((h) => ({ id: h.id, x: gx(h.x), y: gy(h.y), r: h.r * BRIGHT_REACH }))
+    .filter((d) => d.x + d.r > 0 && d.x - d.r < width && d.y + d.r > 0 && d.y - d.r < height);
+  // A box is quiet when no luminous mark but its own lies beneath it.
+  const quietFor = (own: string) => (box: GlassBox) => !discs.some((d) => d.id !== own
+    && Math.hypot(d.x - clamp(d.x, box[0], box[2]), d.y - clamp(d.y, box[1], box[3])) < d.r);
   let names = 0;
   for (const label of order) {
     const words = label.words === true;
@@ -532,20 +570,25 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
       if (px < -1.5 * width || px > 2.5 * width || py < -1.5 * height || py > 2.5 * height) return null;
       const boxAt = (cx: number, top: number, bw = w): GlassBox => [cx - bw / 2 - 5, top - 2, cx + bw / 2 + 5, top + tall];
       const ax = label.ax === undefined ? null : gx(label.ax); const ay = label.ay === undefined ? null : gy(label.ay);
+      const quiet = quietFor(label.id.split('#')[0]!);
       const emit = (cx: number, top: number, slot: number, moved: boolean, text = m.text, lw = m.w): PlacedLabel[] => {
         const color = label.quote === true ? QUOTE_COLOR : label.tint < 0 ? '#FFFFFF' : lightRgbOf(label.tint);
         const anchor = moved && ax !== null && ay !== null ? { anchor: [ax, ay] as const } : {};
+        const box: GlassBox = [cx - lw / 2 - 5, top - 2, cx + lw / 2 + 5, top + m.tall];
+        const underBox: GlassBox | null = f === null || follower === undefined ? null : [cx - f.w / 2 - 5, top + m.tall, cx + f.w / 2 + 5, top + m.tall + 2 + f.tall];
+        // The veil: the selected statement's strongest; otherwise by what lies beneath the block (luminous or quiet sky).
+        const calm = quiet(underBox === null ? box : [Math.min(box[0], underBox[0]), box[1], Math.max(box[2], underBox[2]), underBox[3]]);
+        const veil = !words ? undefined : whole ? BLOOM_VEIL.selected : calm ? BLOOM_VEIL.quiet : BLOOM_VEIL.bright;
         const lead: PlacedLabel = {
-          id: label.id, text, left: cx - LABEL_WIDTH / 2, top, size: m.size, major: label.major, color, slot, ...anchor,
-          box: [cx - lw / 2 - 5, top - 2, cx + lw / 2 + 5, top + m.tall],
-          ...(words ? { lines: m.lines, words: true, quote: label.quote === true } : {}),
+          id: label.id, text, left: cx - LABEL_WIDTH / 2, top, size: m.size, major: label.major, color, slot, ...anchor, box,
+          ...(words ? { lines: m.lines, words: true, quote: label.quote === true, veil } : {}),
         };
         if (f === null || follower === undefined) return [lead];
         const under = top + m.tall + 2;
         return [lead, {
           id: follower.id, text: f.text, left: cx - LABEL_WIDTH / 2, top: under, size: f.size, major: false, slot, lines: f.lines, words: true,
           quote: follower.quote === true, color: follower.quote === true ? QUOTE_COLOR : follower.tint < 0 ? '#FFFFFF' : lightRgbOf(follower.tint),
-          box: [cx - f.w / 2 - 5, under - 2, cx + f.w / 2 + 5, under + f.tall],
+          box: [cx - f.w / 2 - 5, under - 2, cx + f.w / 2 + 5, under + f.tall], veil: calm ? BLOOM_VEIL.quiet : BLOOM_VEIL.bright,
         }];
       };
       const own = boxAt(px, py);
@@ -604,15 +647,24 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
         }
         return slot === SHORTENED ? null : { cx: inward, top, text: m.text, w };
       };
+      // Knowledge Bloom clarification: words prefer a place clear of the luminous marks (a quieter part of the sky) over
+      // an earlier place across one; the place they held last time is kept whatever lies beneath, so a small move of the
+      // camera never makes them jump. Names keep the first clear place, as before.
+      let loud: { at: NonNullable<ReturnType<typeof fit>>; slot: number } | null = null;
+      const land = (at: NonNullable<ReturnType<typeof fit>>, slot: number) => {
+        const moved = (slot !== 0 && slot !== SHORTENED) || Math.abs(at.top - py) > LABEL_EDGE_SHIFT_MAX;
+        return emit(at.cx, at.top, slot, moved, at.text, at.text === m.text ? m.w : at.w);
+      };
       for (const slot of slots) {
         const at = fit(slot);
         if (at === null) continue;
         const box = boxAt(at.cx, at.top, at.w);
         if (clearOfChrome(box) && clearOfLabels(box)) {
-          const moved = (slot !== 0 && slot !== SHORTENED) || Math.abs(at.top - py) > LABEL_EDGE_SHIFT_MAX;
-          return emit(at.cx, at.top, slot, moved, at.text, at.text === m.text ? m.w : at.w);
+          if (!words || slot === first || quiet(box)) return land(at, slot);
+          loud ??= { at, slot };
         }
       }
+      if (loud !== null) return land(loud.at, loud.slot);
       if (!kept) return null;
       // The selected statement or title is never left out: the nearest row clear of the chrome and the labels, else of
       // the chrome, else its own place.
@@ -634,6 +686,46 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
   }
   return out;
 }
+
+/** A veil's colour at its alpha. */
+export const bloomVeilColorOf = (alpha: number) => `rgba(${BLOOM_VEIL.color.map((c) => Math.round(c * 255)).join(', ')}, ${alpha})`;
+/** Knowledge Bloom clarification: a word label's soft veil, in the layer's points, with its alpha and its colour at that alpha. */
+export interface BloomVeil { readonly id: string; readonly l: number; readonly t: number; readonly r: number; readonly b: number; readonly alpha: number; readonly color: string }
+/** Knowledge Bloom: a label's leader, from its mark to its words, in the layer's points, in the label's colour. */
+export interface BloomLeader { readonly id: string; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly color: string }
+/**
+ * What lies beneath a rung's words - their veils, then their leaders - computed once per layout. The ONE description the
+ * live LabelLayer, the Replay frame and the export's executor all draw (`BLOOM_VEIL`, `BLOOM_LEADER`).
+ */
+export function bloomUnderlayOf(labels: readonly PlacedLabel[]): { readonly veils: readonly BloomVeil[]; readonly leaders: readonly BloomLeader[] } {
+  const veils: BloomVeil[] = []; const leaders: BloomLeader[] = [];
+  for (const label of labels) {
+    if (label.veil !== undefined) { const [l, t, r, b] = veilRectOf(label); veils.push({ id: label.id, l, t, r, b, alpha: label.veil, color: bloomVeilColorOf(label.veil) }); }
+    const lead = leaderOf(label);
+    if (lead !== null) leaders.push({ id: label.id, x0: lead[0], y0: lead[1], x1: lead[2], y1: lead[3], color: label.color });
+  }
+  return { veils, leaders };
+}
+/**
+ * The underlay's Skia elements, in the layer's points: each veil a rounded rect under a normal blur of `BLOOM_VEIL.sigma`
+ * (the R1 soft haze; its edges blend into the sky), then each leader as two strokes - a dark under-stroke that keeps it
+ * seen over a bright core, then a core in the label's colour that keeps it seen over dark sky.
+ */
+export function bloomUnderlayElements(veils: readonly BloomVeil[], leaders: readonly BloomLeader[]): ReactElement[] {
+  return [
+    ...veils.map((v) => (
+      <RoundedRect key={`${v.id}#veil`} x={v.l} y={v.t} width={v.r - v.l} height={v.b - v.t} r={BLOOM_VEIL.radius} color={v.color}>
+        <BlurMask blur={BLOOM_VEIL.sigma} style="normal" />
+      </RoundedRect>
+    )),
+    ...leaders.flatMap((l) => [
+      <Line key={`${l.id}#under`} p1={{ x: l.x0, y: l.y0 }} p2={{ x: l.x1, y: l.y1 }} color={BLOOM_LEADER.under} strokeWidth={BLOOM_LEADER.underWidth} strokeCap="round" />,
+      <Line key={`${l.id}#leader`} p1={{ x: l.x0, y: l.y0 }} p2={{ x: l.x1, y: l.y1 }} color={l.color} opacity={BLOOM_LEADER.core} strokeWidth={BLOOM_LEADER.coreWidth} strokeCap="round" />,
+    ]),
+  ];
+}
+/** How far the underlay reaches beyond its rects: the blur's three sigmas. */
+const UNDERLAY_REACH = 3 * BLOOM_VEIL.sigma;
 
 /** Knowledge Bloom: the faint leader of a label laid away from its mark - from the mark to the nearest point of its words. */
 export function leaderOf(label: PlacedLabel): readonly [number, number, number, number] | null {
@@ -694,20 +786,25 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
       ],
     };
   });
+  // Knowledge Bloom clarification: the rung's veils and leaders, drawn once per layout on one static canvas the size of
+  // their bounds, beneath the words; it moves with the words on the UI thread and is never redrawn per frame.
+  const underlay = useMemo(() => {
+    const { veils, leaders } = bloomUnderlayOf(layout.labels);
+    if (veils.length + leaders.length === 0) return null;
+    const xs = [...veils.flatMap((v) => [v.l, v.r]), ...leaders.flatMap((l) => [l.x0, l.x1])];
+    const ys = [...veils.flatMap((v) => [v.t, v.b]), ...leaders.flatMap((l) => [l.y0, l.y1])];
+    const left = Math.floor(Math.max(-width, Math.min(...xs) - UNDERLAY_REACH)); const right = Math.ceil(Math.min(2 * width, Math.max(...xs) + UNDERLAY_REACH));
+    const top = Math.floor(Math.max(-height, Math.min(...ys) - UNDERLAY_REACH)); const bottom = Math.ceil(Math.min(2 * height, Math.max(...ys) + UNDERLAY_REACH));
+    if (right <= left || bottom <= top) return null;
+    return { left, top, width: right - left, height: bottom - top, elements: bloomUnderlayElements(veils, leaders) };
+  }, [layout.labels, width, height]);
   return (
     <Animated.View pointerEvents="none" style={[styles.labelLayer, { width, height }, style]}>
-      {layout.labels.map((label) => {
-        const leader = leaderOf(label);
-        if (leader === null) return null;
-        const [x0, y0, x1, y1] = leader;
-        const length = Math.hypot(x1 - x0, y1 - y0);
-        return (
-          <View key={`${label.id}#leader`} style={[styles.leader, {
-            left: (x0 + x1) / 2 - length / 2, top: (y0 + y1) / 2 - 0.5, width: length, backgroundColor: label.color,
-            transform: [{ rotate: `${Math.atan2(y1 - y0, x1 - x0)}rad` }],
-          }]} />
-        );
-      })}
+      {underlay === null ? null : (
+        <Canvas pointerEvents="none" style={{ position: 'absolute', left: underlay.left, top: underlay.top, width: underlay.width, height: underlay.height }}>
+          <Group transform={[{ translateX: -underlay.left }, { translateY: -underlay.top }]}>{underlay.elements}</Group>
+        </Canvas>
+      )}
       {layout.labels.map((label) => {
         const text = (
           <Text
@@ -1219,7 +1316,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
       // presentation-only overview); the others at their own rung's scale, where they are seen in a cross-fade.
       const scale = layer.rung === resting ? settled.camera.scale : rungScale(layer.rung);
       const options = labelReserved === undefined ? placement
-        : { ...placement, bloom: { reserved: labelReserved, focus: { x: size.width / 2, y: settled.focusY }, previous: host.slotsOf(layer.rung) } };
+        : { ...placement, bloom: { reserved: labelReserved, focus: { x: size.width / 2, y: settled.focusY }, previous: host.slotsOf(layer.rung), bright: layer.hits } };
       return { rung: layer.rung, scale, labels: placeLabels(layer.labels, layer.rung, scale, settled.camera, size.width, size.height, settled.focusY, fontScale, rtl, options) };
     }).filter((layout) => layout.labels.length > 0);
   }, [stage, settled, size, fontScale, rtl, mode, placement, labelReserved, host]);
@@ -1323,7 +1420,6 @@ const styles = StyleSheet.create({
    * Knowledge Bloom: a fine line from a mark to its words where they stand off it; quiet, never a second look. Continuation
    * round §2: one point at 0.45 - the hairline at 0.32 was not seen over the nebula on HONOR.
    */
-  leader: { position: 'absolute', height: 1, opacity: 0.45 },
   label: { textAlign: 'center', textShadowColor: SHADOW, textShadowOffset: { width: 0, height: 0 }, includeFontPadding: false },
   mark: { position: 'absolute' },
 });

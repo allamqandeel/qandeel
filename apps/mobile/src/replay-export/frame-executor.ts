@@ -18,11 +18,11 @@
  *
  * The plan crosses threads as a WIRE frame: numbers, and ids for the scene's prepared parts, each part sent once.
  */
-import { BlendMode, PaintStyle, StrokeCap, StrokeJoin, TileMode, type SkCanvas, type SkImage, type SkMatrix, type SkPaint, type SkParagraph, type SkRect, type SkShader } from '@shopify/react-native-skia';
+import { BlendMode, BlurStyle, PaintStyle, StrokeCap, StrokeJoin, TileMode, type SkCanvas, type SkImage, type SkMatrix, type SkPaint, type SkParagraph, type SkRect, type SkShader } from '@shopify/react-native-skia';
 
 import { TINT } from '../cosmos/core/stage';
 import { ATLAS_SAMPLING, PLATE_SAMPLING, rgbOf, type PreparedRung } from '../cosmos/skia/prepare';
-import { REPLAY_LEADER_ALPHA, REPLAY_PLATE_DRAWS, type ReplayFramePlan, type ReplayFrameImages } from '../replay-cosmos';
+import { REPLAY_LEADER_ALPHA, REPLAY_PLATE_DRAWS, REPLAY_UNDERLAY, type ReplayFramePlan, type ReplayFrameImages } from '../replay-cosmos';
 
 /** The Skia API the executor draws with: the app's on the device, CanvasKit's in the desktop parity test. */
 type SkiaApi = typeof import('@shopify/react-native-skia').Skia;
@@ -37,7 +37,9 @@ export interface ReplayWireLabelLayer {
   readonly layer: number | null;
   /** [paragraph id, left, top]. */
   readonly items: readonly (readonly [number, number, number])[];
-  /** Knowledge Bloom: [x0, y0, x1, y1, colour], each label's faint leader, drawn before the words. */
+  /** Knowledge Bloom clarification: [left, top, right, bottom, colour], each word label's soft veil, drawn first. */
+  readonly veils: readonly (readonly [number, number, number, number, string])[];
+  /** Knowledge Bloom: [x0, y0, x1, y1, colour], each label's leader (under-stroke, then core), drawn before the words. */
   readonly leaders: readonly (readonly [number, number, number, number, string])[];
 }
 export interface ReplayWireAdds {
@@ -85,6 +87,7 @@ export function createReplayWireEncoder(): { wire(plan: ReplayFramePlan): Replay
         labels: plan.labels.map((l) => ({
           a: plan.width / 2 + l.tx, b: plan.height / 2 + l.ty, sc: l.sc, layer: replayLayerAlpha(l.opacity),
           items: l.labels.map((x) => [idOf(x.paragraph, paragraphs), x.left, x.top] as const),
+          veils: l.veils.map((x) => [x.l, x.t, x.r, x.b, x.color] as const),
           leaders: l.leaders.map((x) => [x.x0, x.y0, x.x1, x.y1, x.color] as const),
         })),
         unit: plan.unit,
@@ -204,9 +207,18 @@ export function drawReplayWireFrame(Skia: SkiaApi, canvas: SkCanvas, store: Repl
     if (layer.layer === null) canvas.save();
     else { const paint = Skia.Paint(); paint.setAlphaf(layer.layer); canvas.saveLayer(paint); paint.dispose(); }
     canvas.concat(m);
+    const u = REPLAY_UNDERLAY;
+    for (const [l, t, r, b, color] of layer.veils) {
+      // The R1 soft haze: a rounded rect under a normal blur that follows the layer's scale (the element tree's BlurMask).
+      const paint = Skia.Paint(); paint.setColor(Skia.Color(color)); paint.setAntiAlias(true);
+      paint.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, u.veilSigma, true));
+      canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(l, t, r - l, b - t), u.veilRadius, u.veilRadius), paint); paint.dispose();
+    }
     for (const [x0, y0, x1, y1, color] of layer.leaders) {
-      const paint = Skia.Paint(); paint.setColor(Skia.Color(color)); paint.setAlphaf(REPLAY_LEADER_ALPHA); paint.setStrokeWidth(1); paint.setAntiAlias(true);
-      canvas.drawLine(x0, y0, x1, y1, paint); paint.dispose();
+      const under = Skia.Paint(); under.setColor(Skia.Color(u.under)); under.setStrokeWidth(u.underWidth); under.setStrokeCap(StrokeCap.Round); under.setAntiAlias(true);
+      canvas.drawLine(x0, y0, x1, y1, under); under.dispose();
+      const core = Skia.Paint(); core.setColor(Skia.Color(color)); core.setAlphaf(REPLAY_LEADER_ALPHA); core.setStrokeWidth(u.coreWidth); core.setStrokeCap(StrokeCap.Round); core.setAntiAlias(true);
+      canvas.drawLine(x0, y0, x1, y1, core); core.dispose();
     }
     for (const [id, left, top] of layer.items) {
       const paragraph = store.paragraphs.get(id);

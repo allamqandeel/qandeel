@@ -299,7 +299,9 @@ const DETECTORS = {
     // re-anchor): the frame also takes the word labels' line height from the SAME production label module.
     // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 Knowledge Bloom (directive 2026-12-04; a declared re-anchor): and each
     // label's faint leader (`leaderOf`), from the same module.
-    if (!/import \{ leaderOf, placeLabels, WORD_LINE_HEIGHT, type PlacedLabel \} from '\.\.\/cosmos\/skia\/CosmosCanvas';/u.test(frame)) out.push('labels are laid out by the production placeLabels');
+    // RE-ANCHORED again (Knowledge Bloom clarification, 2026-12-04; declared): the leaders and the words' veils come from
+    // the same module's one underlay (`bloomUnderlayOf`, drawn by `bloomUnderlayElements` in BLOOM_LEADER / BLOOM_VEIL).
+    if (!/import \{ BLOOM_LEADER, BLOOM_VEIL, bloomUnderlayElements, bloomUnderlayOf, placeLabels, WORD_LINE_HEIGHT, type BloomVeil, type PlacedLabel \} from '\.\.\/cosmos\/skia\/CosmosCanvas';/u.test(frame)) out.push('labels are laid out by the production placeLabels');
     if (!/knowledgeAt\(scene\.timeline, t\)/u.test(frame)) out.push('the knowledge drawn at t is the timeline knowledge');
     const history = c('history.ts');
     if (!/discloseReplayMoment\(version, moment, analysis\.analysis\)/u.test(history) || !/mapInspectionContext\(disclosed\.entry,/u.test(history)) out.push('every stage passes the S7-03 adapter and the T-04 scene derivation');

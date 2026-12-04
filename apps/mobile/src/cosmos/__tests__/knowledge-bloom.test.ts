@@ -6,10 +6,11 @@
 //    register), at normal and large text, in Arabic and English, on a normal and a small phone;
 //  - candidates adjacent to the mark, a faint leader where a label stands off its mark, a block for a question beneath
 //    the person's words, stability across a small pan, the visual focus deciding ties, a dense world;
-//  - without `bloom` the frozen placement is untouched (Shared, Public).
+//  - without `bloom` the frozen placement is untouched (Shared, Public);
+//  - the clarification (2026-12-04): words prefer a quieter place than a bright core, keep a held place, carry a veil.
 jest.mock('@shopify/react-native-skia', () => ({ FilterMode: { Nearest: 0, Linear: 1 }, MipmapMode: { None: 0, Nearest: 1, Linear: 2 }, Skia: {} }));
 import { compileStage, rungScale, type StageLabel } from '../core/stage';
-import { leaderOf, placeLabels, type GlassBox, type LabelPlacementOptions, type PlacedLabel } from '../skia/CosmosCanvas';
+import { BLOOM_VEIL, bloomUnderlayOf, leaderOf, placeLabels, veilRectOf, type GlassBox, type LabelPlacementOptions, type PlacedLabel } from '../skia/CosmosCanvas';
 
 const H = 740; const FOCUS_Y = H / 2; const RUNG = 3; const S = rungScale(RUNG);
 const HOME = { cx: 0, cy: 0, scale: S };
@@ -241,4 +242,56 @@ describe('continuation round §3 — «عائلتي» on HONOR: a lone statement
   });
   // Adjacent: within 24 pt of the mark.
   function near(box: GlassBox, x: number, y: number) { return Math.hypot(Math.max(box[0] - x, 0, x - box[2]), Math.max(box[1] - y, 0, y - box[3])) <= 24; }
+});
+
+describe('Knowledge Bloom clarification (2026-12-04) — a calm reading space beside the luminous marks', () => {
+  const W = 360;
+  // Another topic's luminous mark (a tap reach of 24 pt) just beneath the words' own place.
+  const core = (gx: number, gy: number, id = 'THREAD:t9') => ({ id, ...at(gx, gy, W), r: 24 });
+  const statement = () => words('READING:r1@b1#words', 180, FOCUS_Y, W);
+  it('words whose own place lies over a bright core stand across their mark, in quiet sky, with a light veil', () => {
+    const placed = place([statement()], W, bloom([], { bright: [core(180, FOCUS_Y + 30)] }));
+    const label = placed.find((l) => l.id === 'READING:r1@b1#words')!;
+    expect(label.slot).toBe(1);
+    expect(label.veil).toBe(BLOOM_VEIL.quiet);
+    // NEGATIVE CONTROL: without the luminous marks the words keep their own place.
+    expect(place([statement()], W, bloom()).find((l) => l.id === 'READING:r1@b1#words')!.slot).toBe(0);
+  });
+  it("the words' own mark is never a reason to move them", () => {
+    const own = place([statement()], W, bloom([], { bright: [core(180, FOCUS_Y - 10, 'READING:r1@b1')] }));
+    expect(own[0]!.slot).toBe(0);
+    expect(own[0]!.veil).toBe(BLOOM_VEIL.quiet);
+  });
+  it('where no quiet place is clear, the words stay at the first clear place, over the core, with a stronger veil', () => {
+    const cores = [core(180, FOCUS_Y + 30, 'THREAD:a'), core(180, FOCUS_Y - 40, 'THREAD:b'), core(260, FOCUS_Y - 10, 'THREAD:c'), core(100, FOCUS_Y - 10, 'THREAD:d')];
+    const label = place([statement()], W, bloom([], { bright: cores }))[0]!;
+    expect(label.slot).toBe(0);
+    expect(label.veil).toBe(BLOOM_VEIL.bright);
+  });
+  it('a place held last time is kept whatever lies beneath it now: no jump under a small camera move', () => {
+    const label = placeLabels([statement()], RUNG, S, { ...HOME, cx: 2 / S }, W, H, FOCUS_Y, 1, false,
+      bloom([], { bright: [core(180, FOCUS_Y + 30)], previous: new Map([['READING:r1@b1#words', 0]]) }))[0]!;
+    expect(label.slot).toBe(0);
+    expect(label.veil).toBe(BLOOM_VEIL.bright);
+  });
+  it('the selected statement carries the strongest veil, a wider breathing room, and words of at least 13 pt; a name carries none', () => {
+    const selected = words('READING:r1@b1#words', 180, 300, W, { emphasis: true, whole: true, lines: 0 });
+    const placed = place([selected, name('THREAD:t1', 180, 520, W)], W, bloom());
+    const s1 = placed.find((l) => l.id === 'READING:r1@b1#words')!;
+    expect(s1.veil).toBe(BLOOM_VEIL.selected);
+    expect(s1.size).toBeGreaterThanOrEqual(13);
+    const [l, t] = veilRectOf(s1);
+    expect(s1.box[0] - l).toBe(6);
+    expect(s1.box[1] - t).toBe(6);
+    expect(placed.find((x) => x.id === 'THREAD:t1')!.veil).toBeUndefined();
+  });
+  it('the underlay — veils, then leaders — is one description of the placed labels', () => {
+    const placed = place([statement()], W, bloom([], { bright: [core(180, FOCUS_Y + 30)] }));
+    const { veils, leaders } = bloomUnderlayOf(placed);
+    expect(veils).toEqual([{ id: 'READING:r1@b1#words', l: placed[0]!.box[0] - 2, t: placed[0]!.box[1] - 2, r: placed[0]!.box[2] + 2, b: placed[0]!.box[3] + 2, alpha: BLOOM_VEIL.quiet, color: 'rgba(3, 4, 12, 0.34)' }]);
+    expect(leaders.map((x) => x.id)).toEqual(leaderOf(placed[0]!) === null ? [] : ['READING:r1@b1#words']);
+  });
+  it('the frozen placement is untouched: no veil without Knowledge Bloom', () => {
+    expect(place([statement()], W, { fit: true, floor: H - 120 }).every((l) => l.veil === undefined)).toBe(true);
+  });
 });
