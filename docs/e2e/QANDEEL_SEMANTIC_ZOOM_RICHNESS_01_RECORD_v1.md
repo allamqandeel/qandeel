@@ -3,6 +3,11 @@
 **Task (2026-12-03):** `SEMANTIC-ZOOM-RICHNESS-01` (`RECOVERY-01` Task 5) — **CP-1 + CP-2 IMPLEMENTED — ONE DRAFT PULL
 REQUEST FOR REVIEW AND CI — NOT MERGED — NOT CLOSED.**
 
+**Final correction round (2026-12-04): Knowledge Bloom, F-SZR-01 – 03, the Session Formal Question, the Copy Gate CLOSED
+(8 rows), the performance pass and the device privacy guard are IMPLEMENTED in the same Draft pull request (§10). The
+consolidated device session is PENDING the Product Owner's device. NOT MERGED — NOT CLOSED.** §10 answers §7.2, §7.6 and
+§7.8 – §7.12, which stand below as they were proposed.
+
 - **Authority:** the Product Owner's "SEMANTIC-ZOOM-RICHNESS-01 — Final PO Visual Approval, Controlled Contract
   Correction & CP-1 / CP-2 Execution Authorization" (2026-12-03). The R1 visual direction is approved. CP-1 and CP-2 are
   authorized in one coherent Draft PR. **No merge is authorized.**
@@ -12,7 +17,8 @@ REQUEST FOR REVIEW AND CI — NOT MERGED — NOT CLOSED.**
   - H-1 – H-8, the historical statement authority (§5 correction of R1 §6.1);
   - P-1 – P-5, the statement-path boundary;
   - R-1 – R-14, the CP-1 / CP-2 rules;
-  - the Copy Gate, PROPOSED.
+  - the Copy Gate, CLOSED with 8 rows on 2026-12-04 (§10);
+  - §4A Knowledge Bloom (KB-1 – KB-8) and §4B the Session bloom (R-15), from the final correction round.
   
   This record gives the implementation and the evidence.
 - **Not used:** paid AI providers; the private QRE-01 conversation; any personal data. Every proof below is synthetic.
@@ -365,8 +371,18 @@ Read once, from the logs, on the pushed head `f61df7c7` (2026-12-03):
 
 Neither iOS gate has passed on any branch since 2026-11-30, `main` included (`7b1b5fcb`, `62cd3c7a`). The failing
 cases differ from run to run, and Maestro's late touches are among the causes. The same cases pass on the other
-devices of this run. They are therefore recorded per case, as above, and not as a defect of this change. The rerun on
-the next push is recorded here.
+devices of this run. They are therefore recorded per case, as above, and not as a defect of this change.
+
+Read once, on the pushed head `e831efcb` (2026-12-04):
+
+| Workflow | Result |
+|---|---|
+| Mobile CI (lint, tests), fast gate, VAL-01, Android | success; CI R1 holds |
+| iOS Replay gate | **failure** on iPhone SE / 16e en only: C-SEEK-PLAYING NOT TESTED (Maestro's late touches). Every other case passed. iPhone 17 ar, which failed on `f61df7c7`, passed |
+| iOS Targeted Gate (live call) | **failure** at ITG-07 ("the lane did not write the scenario's SET"), so ITG-04 / 05 / 06 / 08 / 09 are NOT TESTED. The identical ITG-07 failure occurred on `map-recovery-01` `cb2f64d9`, a branch this change does not touch |
+| iOS World gate, iOS simulator build, verify-api | still running at the read; read on the next push |
+
+The final candidate's run is recorded in §10.
 
 ---
 
@@ -381,3 +397,140 @@ the next push is recorded here.
 
 No new item is admitted. No item is tombstoned. The index is unchanged at 133 items. §7.9 – §7.12 wait on the Product
 Owner's decision. Each is dispositioned at this task's closure (BG-08): fixed here, admitted, or recorded as declined.
+
+---
+
+## 10. Final correction round (2026-12-04)
+
+**Authority:** the Product Owner's "SEMANTIC-ZOOM-RICHNESS-01 — Final PO Decisions, Knowledge Bloom Presentation &
+Consolidated Correction Round" (2026-12-04). It is one focused round inside Task 5 and the same Draft pull request #426.
+There is no CP-3. COSMOS S3-R2 and the R1 identity are not reopened. No new renderer, camera engine or knowledge
+engine is added, and no migration (projection V1 and `0212` are unchanged). **No merge is authorized.** The decisions
+answer §7.2, §7.6 and §7.8 – §7.12 above.
+
+### 10.1 What changed
+
+| Area | Change | Amendment |
+|---|---|---|
+| Knowledge Bloom | `placeLabels` gains one option, `bloom`. The Personal world and its Replay use it; Shared and Public keep the frozen placement byte for byte. | §4A KB-1 – KB-8 |
+| Order | Frozen weights first. Among equals: words before names, the last layout's labels, the stage's rank, nearness to the visual focus, id. Sort keys are computed once per label; labels beyond two screens are culled. | KB-1 |
+| Candidates | Own place, across the mark, right of it, left of it; the last slot first. | KB-2 |
+| Chrome | `labelReservedOf` (CosmosWorldView): the top controls, the depth rail's dots (measured), the current depth's title row and the register. Kept labels take the first clear candidate, else the nearest clear row. | KB-3 |
+| Leaders | A label off its own place keeps its mark's point; a hairline in its colour at 0.32 joins them, in the live view, the Replay frame and the export executor. | KB-4 |
+| Blocks | A follower (`after`) is laid directly beneath its lead, 2 pt apart; never without its lead. | KB-5 |
+| Stability | The host remembers each label's slot per rung; a small pan keeps it. Placement runs once per settle, never per frame. No motion is added; Reduced Motion is unchanged. | KB-6 |
+| Register (F-SZR-02) | One 44-pt row that scrolls sideways (`qandeel-cosmos-register:row`), whatever it holds. | KB-7 |
+| Session bloom | At the Session rung, the person's words «من كلامك» and, beneath them, «سأل قنديل: …» with the first Formal Question asked, from `questions` + `questionAppearances` (no new read: `rungWordsOf` gives the Session rung the same position's AO words). The PEEK carries the same line. | §4B R-15 |
+| Copy | «يعارضه» → «يدعو لمراجعته»; `readingWords.qandeelAsked` «سأل قنديل» / "QANDEEL asked". The gate is CLOSED with 8 rows (§11 of the directive). | §9 |
+| Task 7 interface | `BloomPlacement.focus`: the glass centre at the focal row live, the frame's centre in a Replay. Task 7's stage focus may drive it; Task 7 is not implemented. | KB-6 |
+
+### 10.2 The three findings (directive §9)
+
+| Finding | Problem (example) | Cause | Correction | Proof | Negative control |
+|---|---|---|---|---|---|
+| **F-SZR-01** | At AO on a small world the selected Reading's statement was not drawn; the topic's name stood in its place (§7.10). | Among equal weights the frozen order preferred nearness, and the name was nearer. | KB-1: words before names among equals; the selected statement is never left out. | `knowledge-bloom.test.ts`: the name is placed nearer the focus, and the statement still holds slot 0. Renders: Scenario B, 6 frames. | The frozen placement keeps only `THREAD:t1` (the name): the test fails. |
+| **F-SZR-02** | 300 Emerging Focus dots wrapped into rows that covered the stage. | The register wrapped (`flexWrap`). | KB-7: one horizontal row, 44 pt high. | `cosmos-world-view.test.tsx`: 300 dots, height 44, no wrap, a press on the 300th focuses it. | Restoring the wrap fails the height and wrap checks. |
+| **F-SZR-03** | Topic names overlapped «THE WHOLE WORLD» / «THE CONVERSATION» and the rail (§7.12). | The placement knew nothing of the chrome. | KB-3: reserved boxes measured by the host. | EN and AR at 412 pt @1 and 360 pt @1.3: no label crosses a reserved box. Renders: 30 frames, 0 overlaps. | The frozen placement lays a label across the title row: the test fails. |
+
+**§7.11, a Reading's tap.** The existing `nearestHit` already gives a Reading's mark the hit within its reach, with ties
+going to the first in the stage's order. `semantic-zoom-reading-tap.test.ts` proves it (3 tests). No code changed.
+The device observation in §6 was a nearer Emerging Focus mark, as the rule intends.
+
+### 10.3 Renderer proof (directive §8; kind: **R**, the actual renderer, desktop)
+
+The production `CosmosCanvas` was rendered through the Replay frame plan with the bloom option. These are 30 PNG frames
+plus `metrics-bloom.json`, outside the repository (`E:/QANDEEL_REPORTS/SEMANTIC-ZOOM-RICHNESS-01/bloom/`).
+
+| Scenario | Viewports | Frames | Placed | Words | Leaders | Off own place | Overlaps | Clipped | Min. font |
+|---|---|---|---|---|---|---|---|---|---|
+| A, free exploration (WORLD → SP) | AR 360, AR 320, EN 360 | 15 | 47 | 20 | 1 | 7 | 0 | 0 | 12.5 pt |
+| B, focused Reading (AO, SP) | AR 360, AR 320, EN 360 | 6 | 24 | 24 | 0 | 1 | 0 | 0 | 12.5 pt |
+| C, dense world (THREAD → AO) | AR 360, AR 320, EN 360 | 9 | 35 | 28 | 6 | 10 | 0 | 0 | 12.5 pt |
+
+- At the Session rung, the person's words and «سأل قنديل» stand as one block (Scenario A, rung 2).
+- In Scenario B the topic's name is not shown while a Reading is focused: words win (KB-1). This is the PO's rule, and
+  it is reported, not changed.
+- **Known limitation.** Arabic widths are estimated on the safe side, so a lead and its follower can stand a little
+  apart. The over-estimate is kept, because an under-estimate would cut a quotation with an ellipsis.
+
+### 10.4 Performance (directive §13)
+
+**The dominant cost, found first.** The CPU profile of the first bloom implementation showed its sort comparator
+dominating: about 134 ms at 3 000 labels and 511 ms at 10 000. The keys are now computed once per label, and each
+follower's lead is found through a set (O(n)). The frozen placement is unchanged.
+
+Headless placement time (kind: **T**, a test measurement; Jest on the desktop, median of 7):
+
+| Labels | Frozen | Bloom | Placed |
+|---|---|---|---|
+| 100 | 1 ms | 1 ms | 27 |
+| 500 | 4 ms | 6 ms | 29 |
+| 1 000 | 8 ms | 12 ms | 25 |
+| 3 000 | 26 ms | 29 ms | 24 |
+| 10 000 | 78 ms | 101 ms | 30 |
+
+- Placement runs once per settle, never per frame, so it is not in the pinch's frame time.
+- **Z-10 (AO → SP pinch ≥ ~47 fps)** was not met as an absolute in §6: 40.4 – 40.9 fps with words, against 42.7 – 42.8
+  without. The device pass compares three builds of the same commit on HONOR: the candidate, the same source with no
+  label layer mounted (`nolab`), and the same source with each label layer rasterised once into a GPU texture
+  (`hwtex`). These are build-only variants, never committed. Result: **PENDING the device session (10.8).**
+- The dense world is measured headless (3 000 labels in Jest: no overlap, no chrome crossing, ≤ 60 names,
+  deterministic, under 2 s). A dense device world was not seeded, because it would need many scripted calls.
+
+### 10.5 Session Formal Question (directive §10)
+
+The question is shown only from existing data (`questions` + `questionAppearances`, the first asked about that Reading
+in that conversation). It is neither generated nor paraphrased. `reading-words.test.ts` covers 7 cases: AR and EN, no
+question, a withheld Reading, the first asked, the stage bloom at SESSION, and `rungWordsOf`.
+
+### 10.6 NAV-05 (directive §12)
+
+The Product Owner accepts the synthetic HONOR proof (§6). The live natural-call validation is **retained as an
+obligation of `QANDEEL-REAL-EXPERIENCE-02`**. It was not tested here, and no natural call is claimed.
+
+### 10.7 Declared re-anchors (this round; each verified to fail with the change reverted)
+
+| Pin | Why |
+|---|---|
+| `intel-live-01-cp3-lane-b.test.tsx` GOLDEN → `7f0fab5e…` | Replay frames use the bloom placement. With only the bloom option reverted, the old pin `3a4dc8b2…` returns. |
+| `living-analysis-screen.golden.json` | The only diff is 13 `"onLayout": "[fn]"` lines on the depth rail (the rail is measured for KB-3). |
+| `LivingAnalysisMap.tsx` sha in the s7-03 / s7-04 contracts → `0802b8d6…` | The PEEK's question line (R-15). |
+| s7-03 frame import regex | `frame.tsx` imports `leaderOf` (KB-4). |
+| s8b-07 CP2-A.2 continuous-video executor import regex | `frame-executor.ts` imports `REPLAY_LEADER_ALPHA` (KB-8). The executor still computes nothing a frame shows. |
+
+### 10.8 Device validation (directive §14, §16, §17)
+
+**The privacy guard (§17), established before any device use.** `szrguard.sh` checks the foreground package
+non-visually (`dumpsys window`, `mCurrentFocus`) before and after every tap, swipe, text entry, Back, screenshot, UI
+dump and recording. A recording has a watchdog that checks every second.
+- A system surface is allowed only for a step named in advance, and only for input, never for capture.
+- Anything else in front stops the run. It kills and deletes the recording on the phone unpulled, deletes a capture
+  taken across a focus change, writes a sticky STOP marker and notifies the Product Owner.
+- Self-test: 18 / 18 against a stubbed `adb` with a synthetic unauthorized package (`com.example.synthetic.notproof`;
+  no personal application). With the guard disabled, 8 checks fail.
+- The accidental screenshot of the earlier session was deleted at the time (`run.log`). It is in no evidence package.
+  This was verified from the log only; its content was not inspected.
+
+**The consolidated session: PENDING.** It waits for the Product Owner to make the device available, with no overlap
+with Task 6. It covers:
+- E-B with two conversations on one topic (list, the Current marker, long names, margins, selection, landing, Back);
+- F-1 / F-2 re-photographed;
+- Bloom A / B / C live, in AR;
+- the Z-10 comparison (10.4);
+- Replay at the deep levels, and an exported video through the app's path.
+
+### 10.9 Backlog (BG-08 is at the task's closure, not in this change)
+
+| Item | Disposition in this round |
+|---|---|
+| `QAN-BL-NAV-05` | Synthetic proof accepted; the live natural call is retained by `QANDEEL-REAL-EXPERIENCE-02`. Status unchanged, `DEFERRED — OWNED`. |
+| `QAN-BL-VIS-05` | Task 6 owns it (directive §19). The owner field is reconciled in Task 5's closing change. |
+| `QAN-BL-REPLAY-PUB-01` | Kept. No Replay restriction is added (directive §15). |
+| `QAN-BL-INTEL-09` (presentation) | Unchanged from §9. The disclosure is Task 6's. |
+
+Ownership, per directive §19:
+- Task 6 owns E-C, F3, K-1.4, the INTEL-09 disclosure, INTEL-10, DB projection scalability and same-SP.
+- Task 7 owns camera choreography.
+- The release obligations are preserved.
+
+Nothing is admitted or tombstoned. The index is unchanged at 133 items.

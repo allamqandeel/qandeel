@@ -14,7 +14,7 @@
  * nothing disclosed, nothing invented - so the Replay and its video still play its message.
  */
 import type { DisclosedThreadRelation } from '@qandeel/runtime';
-import { PERSONAL_DEPTHS, personalStageWords } from '../cosmos/core/adapters';
+import { PERSONAL_DEPTHS, personalStageWords, rungWordsOf } from '../cosmos/core/adapters';
 import type { WordsDisclosure } from '../cosmos/core/reading-words';
 import type { StageWords } from '../cosmos/core/stage';
 import { analysisCopy } from '../analysis-language';
@@ -86,7 +86,8 @@ export function replayMomentScenes(
       }
     }
   }
-  return { status: 'READY', stage: replayMomentStage(moment.ordinal, scenes, names, rtl, reopened, relations, words), named: names.size, unnamed };
+  // Directive 2026-12-04 §10: the Session rung's blooms from the same moment's Analytical Object read, as the live map.
+  return { status: 'READY', stage: replayMomentStage(moment.ordinal, scenes, names, rtl, reopened, relations, rungWordsOf(words)), named: names.size, unnamed };
 }
 
 /**

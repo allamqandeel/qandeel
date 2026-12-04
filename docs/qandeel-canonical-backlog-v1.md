@@ -5175,6 +5175,11 @@ request). Documentation only; nothing here authorizes implementation (BG-07).
   - The synthetic HONOR leg ran on 2026-12-04 and passed twice: «Go to this place» was sent at a knowledge commit, and
     the place was reached once, when the context was fresh ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) §6).
   - Status unchanged until then.
+- **Progress (`SEMANTIC-ZOOM-RICHNESS-01` final correction round (2026-12-04), Draft pull request; no field changed).**
+  - The Product Owner's Final PO Decisions (§12) **accept the synthetic HONOR proof** of the correction.
+  - The live natural-call validation (a physical device, a real call, a knowledge change during it) is **retained as an
+    obligation of `QANDEEL-REAL-EXPERIENCE-02`**. It was not tested, and no natural call is claimed.
+  - The item is dispositioned at this task's closure (BG-08) on those terms ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) §10).
 
 ### `QAN-BL-VOICE-11` — Live Call Stalls After a Barge-In: the USER Half Is CLAIMED but Never PERMITted, and No Turn Commits Until a Server Restart — Production-Release Blocker
 
@@ -5226,6 +5231,10 @@ authorizes implementation (BG-07).
   worked (amendment R-12): the live delivery path is Task 6's work package. The re-own to
   `CROSS-TOPIC-KNOWLEDGE-LINKS-01` is proposed to the Product Owner ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) §9). Owner and status are unchanged until
   then.
+- **Progress (`SEMANTIC-ZOOM-RICHNESS-01` final correction round (2026-12-04); no field changed).** The Product Owner
+  decided (Final PO Decisions §19) that Task 6 (`CROSS-TOPIC-KNOWLEDGE-LINKS-01`) owns this item, with E-C, F3, K-1.4, the
+  INTEL-09 disclosure, INTEL-10, DB projection scalability and same-SP. The owner field is reconciled to Task 6 in Task
+  5's closing change (BG-08), not in this round ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) §10).
 
 ### `QAN-BL-INTEL-09` — A Reading Changed Outside the Conversation (Session-less: «I see it differently», a Direct Transition, PG-02 Re-evaluation) Is Never Disclosed to the Live Session That Is Open
 
@@ -8484,6 +8493,13 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
   - `QAN-BL-REPLAY-PUB-01`: P-3 attached.
 - **Admitted:** none. **Tombstoned:** none. The task is not closing in this change (BG-08 at its closure).
 - **Index after this change: 133 items (unchanged); 67 / 7 / 19 / 40 by status, 73 / 55 / 5 by severity.**
+- **Final correction round (2026-12-04; the same Draft pull request; no field changed):**
+  - `QAN-BL-NAV-05`: the synthetic HONOR proof is accepted by the Product Owner; the live natural-call validation is a
+    retained `QANDEEL-REAL-EXPERIENCE-02` obligation, not tested;
+  - `QAN-BL-VIS-05`: the Product Owner's §19 places it with Task 6; the owner field is reconciled in Task 5's closing
+    change;
+  - **Admitted:** none. **Tombstoned:** none. The task is not closing in this change.
+- **Index after this round: 133 items (unchanged); 67 / 7 / 19 / 40 by status, 73 / 55 / 5 by severity.**
 
 ## 8. What is deliberately not in this backlog
 

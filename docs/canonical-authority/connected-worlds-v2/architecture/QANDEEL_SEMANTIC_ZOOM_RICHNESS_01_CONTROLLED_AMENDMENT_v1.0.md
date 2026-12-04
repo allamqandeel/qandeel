@@ -5,6 +5,10 @@ Controlled Contract Correction & CP-1 / CP-2 Execution Authorization, 2026-12-03
 It binds only when the SEMANTIC-ZOOM-RICHNESS-01 pull request merges on the Product Owner's explicit authorization.
 Until then, the provisions it names stay in force as written.
 
+**Amended in the same candidate (2026-12-04)** by the Product Owner's "SEMANTIC-ZOOM-RICHNESS-01 — Final PO Decisions,
+Knowledge Bloom Presentation & Consolidated Correction Round": §4A Knowledge Bloom (KB-1 – KB-8), §4B the Session bloom
+and the Formal Question (R-15), the Copy Gate CLOSED (§9, 8 rows approved), and R-4 / R-6 / H-8 aligned with them.
+
 **Task:** `SEMANTIC-ZOOM-RICHNESS-01` (`RECOVERY-01` Task 5). **Implementation and evidence:** the
 [SEMANTIC-ZOOM-RICHNESS-01 record](../../../e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md).
 
@@ -68,7 +72,7 @@ The five states the Product Owner named stay distinct. Each has its own row.
 | Not authorized now | any · any · `SUPPORT_WITHDRAWN_BY_YOU` | **Mark only, no words** | None |
 
 Further rules:
-- **Supported conclusions.** «يدعمه» and «يعارضه» appear only under a `RELIED` Reading with `RECORDED` evidence. An
+- **Supported conclusions.** «يدعمه» and «يدعو لمراجعته» appear only under a `RELIED` Reading with `RECORDED` evidence. An
   `UNKNOWN` Reading's roots carry the qualification instead, so it is never presented as a supported conclusion.
 - **Challenging evidence.** A challenging item only weakens a Reading. It is never shown as refuting it.
 - **Not-relied states** show no words. Displaying them would need an explicit Product Owner authorization and an
@@ -182,14 +186,14 @@ because a world-only forget is not available inside the open session.
 
 ### H-8 — Copy (Copy Gate)
 
-The new rows below are proposed for the Copy Gate. «لم يتّضح بعد», «من كلامك» and «لم تعد قائمة» are reviewed in the same
+The rows below were proposed for the Copy Gate and are APPROVED (2026-12-04, §9). «لم يتّضح بعد», «من كلامك» and «لم تعد قائمة» are reviewed in the same
 gate.
 
 | Key | Arabic | English |
 |---|---|---|
 | records unavailable | «لا تتوفّر سجلات الأدلة لتلك اللحظة» | "Evidence records for that moment aren't available" |
 | supports | «يدعمه» | "Supports it" |
-| challenges | «يعارضه» | "Challenges it" |
+| challenges | «يدعو لمراجعته» | "Challenges it" |
 
 «لا يوجد دليل» is never used for missing records. A challenging observation only weakens a Reading.
 
@@ -241,7 +245,8 @@ Not changed, and recorded as a boundary fact:
 - A word label that cannot be placed whole is left out, never cut. Non-word labels keep their frozen order.
 
 **R-4 — Whole statements and leaders (AO).** At the Analytical Object rung:
-- the selected Reading's statement is drawn whole, with a leader to its mark;
+- the selected Reading's statement is drawn whole and is never left out; a faint leader joins it to its mark wherever
+  it stands off its own place (KB-4);
 - the other Readings' statements are drawn as R-2 allows;
 - the authority's Reading relations are drawn as faint filaments.
 
@@ -254,13 +259,79 @@ Not changed, and recorded as a boundary fact:
 **R-6 — Evidence (SP).** At the Source Provenance rung:
 - With a Reading selected, the rest of the world recedes and the selected Reading's evidence is drawn:
   - supporting: a filled mark on a solid root, with «يدعمه» / "Supports it";
-  - challenging: an open ring on a dashed root, with «يعارضه» / "Challenges it";
+  - challenging: an open ring on a dashed root, with «يدعو لمراجعته» / "Challenges it";
   - supporting items come first.
 - Supporting and challenging are never told apart by colour alone (V-05).
 - A challenging observation only weakens a Reading; no copy calls it false or refuted.
 - A Material is never quoted, and one the disclosure does not carry (withdrawn, or unknown at TC) is never named.
 - Where nothing is selected (a Replay moment), every Reading's evidence marks are drawn, and their words only where
   the label gate keeps them.
+
+## 4A. Knowledge Bloom (the Product Owner's directive 2026-12-04, §5 – §7)
+
+The smallest extension of the ONE label placement (`placeLabels`). The Personal world and its Replay use it; the Shared
+and Public worlds keep the frozen placement, byte for byte. Nothing moves a mark or a hit: only words choose where they
+stand, and a label that is not drawn is disclosed by focus or zoom.
+
+**KB-1 — Order.** The frozen weights decide first (the selected statement, then the selected subject's title, then the
+rest). Among equals:
+1. words before ordinary names, so at the rungs that carry words a Reading's understanding is said before a topic's name
+   (F-SZR-01);
+2. a label laid at the last layout of the same rung (stability);
+3. the stage's presentation rank (R-15: a Reading with a question first);
+4. nearness to the visual focus;
+5. id.
+
+The order is a function of the inputs alone; no label is prioritised by how many Readings an object has.
+
+**KB-2 — Candidates.** A label may stand at its own place, across its mark, or beside it (right, then left), each
+adjacent to its mark. The slot it held last time is tried first.
+
+**KB-3 — Occupancy.** No label is laid across the host's chrome: the current depth's title, the depth rail's dots, the
+top controls and the register, as the host measures them (`labelReserved`; F-SZR-03). No label is laid across another
+kept label. The selected statement and title, which are never left out, take the first candidate clear of both; else the
+nearest clear row; else their own place. The depth rail stands at the right in both languages.
+
+**KB-4 — Leaders.** A label laid away from its own place keeps its mark's glass point. A hairline in the label's own
+colour, at low alpha, joins them. At its own place a label has no leader.
+
+**KB-5 — Blocks.** A label that follows another (`after`: a Session question beneath the person's words) is laid
+directly beneath it, in the same block. When the block does not fit, the lead is laid alone. The follower is never laid
+without its lead.
+
+**KB-6 — Density, stability and motion.**
+- Disclosure is density-aware with no new fixed cap. The pre-existing per-rung name limit is unchanged.
+- A small pan keeps a still-valid label in its slot.
+- Placement runs once per settle, never per frame. No second motion engine and no "newly learned" animation are added.
+  Reduced Motion is unchanged.
+- The visual focus is a presentation signal (`BloomPlacement.focus`): the glass centre at the focal row live, and the
+  frame's centre in a Replay. It is the interface Task 7's stage focus may drive. Task 7 is not implemented here.
+
+**KB-7 — The register never covers the stage (F-SZR-02).** The register of objects with no place is ONE row that scrolls
+sideways, one 44-point target high, whatever it holds. Its dots, their targets and their accessibility are unchanged. A
+tap on a Reading's mark is the Reading's: the nearest hit within its reach, with ties going to the first in the stage's
+order.
+
+**KB-8 — Replay and export.** A Replay frame is laid out by the same placement, with no chrome reserved, the focus at the
+frame's centre and no remembered slots, so a frame stays a function of its inputs. The app's frame and the export's
+executor draw the same leaders.
+
+## 4B. The Session bloom and the Formal Question (directive 2026-12-04 §10; R1 §3.1)
+
+**R-15 — At the Session rung, one bloom per Reading mark.**
+- The person's own words that grounded the Reading: quoted, attributed «من كلامك» / "From your words", in the quote
+  colour. They are shown whole in at most two lines, or not shown; a cut inside a quotation would misquote.
+- Directly beneath, in the same block: the Formal Question QANDEEL asked about that Reading in this conversation,
+  «سأل قنديل: …» / "QANDEEL asked: …", whole or not shown.
+  - The question is the existing question's own text (`questions` + `questionAppearances`), the first asked.
+  - Nothing is generated, paraphrased or numbered.
+- A Reading with a question is laid first (KB-1 rank).
+- No statement is said at the Session rung (R-1).
+- A withheld Reading has neither.
+- **Source.** The Session rung's own read withholds the Analytical Object (the depth law). Its bloom therefore uses the
+  same position's Analytical Object read, which the map already holds (`rungWordsOf`). These are the sources R1 named.
+  Nothing more is read or disclosed.
+- The PEEK of a Reading carries the same question line.
 
 ## 5. The PEEK (CP-1c; R-7)
 
@@ -346,23 +417,26 @@ package.
 - A moment with no words is byte-identical to before (the frozen digest).
 - P-3, the video packages, is unchanged (§3).
 
-## 9. Copy Gate (CP-1 / CP-2) — PROPOSED, pending the Product Owner
+## 9. Copy Gate (CP-1 / CP-2) — CLOSED, 8 rows APPROVED by the Product Owner (2026-12-04)
 
 | Key | Arabic | English |
 |---|---|---|
 | `readingWords.supportsIt` | «يدعمه» | "Supports it" |
-| `readingWords.challengesIt` | «يعارضه» | "Challenges it" |
+| `readingWords.challengesIt` | «يدعو لمراجعته» | "Challenges it" |
 | `readingWords.notYetClear` | «لم يتّضح بعد» | "Not yet clear" |
 | `readingWords.fromYourWords` | «من كلامك» | "From your words" |
 | `readingWords.noLongerCurrent` | «لم تعد قائمة» | "No longer current" |
 | `readingWords.recordsUnavailable` | «لا تتوفّر سجلات الأدلة لتلك اللحظة» | "Evidence records for that moment aren't available" |
 | `conversationsMore` | «المزيد» | "More" |
+| `readingWords.qandeelAsked` | «سأل قنديل» | "QANDEEL asked" |
 
-The gate's status in code: `OPEN - 7 rows PROPOSED`.
+The gate's status in code: `CLOSED - 8 rows APPROVED by the Product Owner, 2026-12-04`. «سأل قنديل» is the Session
+phrase R1 named (R-15). No other copy was added in this round.
 
 The tests in `semantic-zoom-copy-gate.test.ts` guard these rules:
 - "challenges" never says false or refuted;
 - records-unavailable never claims deletion;
 - the role words stay short.
 
-E-B adds no other copy; it reuses the closed Slice B catalog rows. The Formal Question copy is not shipped.
+E-B adds no other copy; it reuses the closed Slice B catalog rows. The Formal Question is said with the approved
+«سأل قنديل» (R-15).

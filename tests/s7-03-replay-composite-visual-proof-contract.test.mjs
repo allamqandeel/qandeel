@@ -149,7 +149,7 @@ const FROZEN = [
   // RE-ANCHORED by LIVE-KNOWLEDGE-MOTION-01 (the PO's Final Correction & Completion Authorization, D-MOTION-02 APPROVED (LIMITED), 2026-12-03; a declared re-anchor): while «all my topics now» (CURRENT) is shown, the Personal composition attaches followCurrentWorldFreshness, which re-reads it through the existing controller only when the knowledge of the open-head disclosures the ONE cache already holds changed (no polling, no new read type); it detaches on leaving CURRENT. No Replay surface mounts or reads this composition. Previous pin 6762b3d0.
   // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (apps/mobile/src/integration/composition/LivingAnalysisMap.tsx) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
   // re-anchor: the Personal PEEK carries the inspected Reading's words (CP-1c, from the same disclosure by `sceneWordsOf`), holds «Go to this place» across the freshness window (QAN-BL-NAV-05), and a topic lands INSIDE its conversation's analysis with Back restoring the CURRENT context and the topic's conversations listed (CP-2 E-A / E-B); no Replay surface mounts or reads this composition. Previous pin: eacb31b2.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '5d7fd8fda789ca6a486078c5672826b3db51b7724753ad62ea9f475784848b19'],
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '0802b8d649030f920129df572f4fafaf9ac90d166e52e3598de377111a37b3be'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
@@ -297,7 +297,9 @@ const DETECTORS = {
     if (!/import \{ Lens, PlateFill, RungDraws, VOID \} from '\.\.\/cosmos\/skia\/parts';/u.test(frame)) out.push('the frame is drawn by the production COSMOS parts');
     // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 CP-1 (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
     // re-anchor): the frame also takes the word labels' line height from the SAME production label module.
-    if (!/import \{ placeLabels, WORD_LINE_HEIGHT, type PlacedLabel \} from '\.\.\/cosmos\/skia\/CosmosCanvas';/u.test(frame)) out.push('labels are laid out by the production placeLabels');
+    // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 Knowledge Bloom (directive 2026-12-04; a declared re-anchor): and each
+    // label's faint leader (`leaderOf`), from the same module.
+    if (!/import \{ leaderOf, placeLabels, WORD_LINE_HEIGHT, type PlacedLabel \} from '\.\.\/cosmos\/skia\/CosmosCanvas';/u.test(frame)) out.push('labels are laid out by the production placeLabels');
     if (!/knowledgeAt\(scene\.timeline, t\)/u.test(frame)) out.push('the knowledge drawn at t is the timeline knowledge');
     const history = c('history.ts');
     if (!/discloseReplayMoment\(version, moment, analysis\.analysis\)/u.test(history) || !/mapInspectionContext\(disclosed\.entry,/u.test(history)) out.push('every stage passes the S7-03 adapter and the T-04 scene derivation');

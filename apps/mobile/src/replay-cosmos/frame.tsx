@@ -24,13 +24,13 @@
  * and the facts name that state. Without it (every Replay whose calls attended to nothing, or whose answer is not bound)
  * the frame and its facts are exactly Lane A's.
  */
-import { Fill, Group, Paragraph, Skia, TextAlign, TextDirection, type SkImage, type SkPaint, type SkParagraph, type SkTextStyle, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
+import { Fill, Group, Line, Paragraph, Skia, TextAlign, TextDirection, type SkImage, type SkPaint, type SkParagraph, type SkTextStyle, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
 import type { ReactElement } from 'react';
 
 import type { NasijCamera } from '../cosmos/core/camera';
 import { rungScale } from '../cosmos/core/stage';
 import { Lens, PlateFill, RungDraws, VOID } from '../cosmos/skia/parts';
-import { placeLabels, WORD_LINE_HEIGHT, type PlacedLabel } from '../cosmos/skia/CosmosCanvas';
+import { leaderOf, placeLabels, WORD_LINE_HEIGHT, type PlacedLabel } from '../cosmos/skia/CosmosCanvas';
 import type { PreparedRung, PreparedStage } from '../cosmos/skia/prepare';
 import { depthOfLs, layerAlphaAt, plateMotions, plateOffsetOf, unheldMaskOf } from '../cosmos/skia/worklets';
 import type { ReplayAttentionPayload, ReplayAttentionTimeline } from './attention-lane';
@@ -123,13 +123,17 @@ export function replayFrameFacts(scene: ReplayCosmosScene, t: number): ReplayFra
 
 interface LabelPass { readonly anchor: NasijCamera; readonly layouts: readonly { readonly rung: number; readonly scale: number; readonly labels: readonly PlacedLabel[] }[] }
 
-/** The live `labelLayouts` memo for one stage at one anchor camera (no host rail in a Replay world). */
+/**
+ * The live `labelLayouts` memo for one stage at one anchor camera (no host rail in a Replay world). Knowledge Bloom
+ * (directive 2026-12-04): the Personal world's placement, with no chrome reserved over the frame, the visual focus at the
+ * frame's centre, and no remembered slots - a frame is a function of its inputs, so the app and the export agree.
+ */
 function labelPassOf(stage: ReplayMomentStage, anchor: NasijCamera, width: number, height: number, fontScale: number, rtl: boolean): LabelPass {
   const list = stage.list;
   const resting = Math.min(list.layers.length - 1, Math.max(0, Math.round(Math.log(anchor.scale) / Math.log(8))));
   const layouts = list.layers.filter((l) => l.labels.length > 0).map((layer) => {
     const scale = layer.rung === resting ? anchor.scale : rungScale(layer.rung);
-    return { rung: layer.rung, scale, labels: placeLabels(layer.labels, layer.rung, scale, anchor, width, height, height / 2, fontScale, rtl, { fit: true }) };
+    return { rung: layer.rung, scale, labels: placeLabels(layer.labels, layer.rung, scale, anchor, width, height, height / 2, fontScale, rtl, { fit: true, bloom: { reserved: [], focus: { x: width / 2, y: height / 2 } } }) };
   }).filter((l) => l.labels.length > 0);
   return { anchor, layouts };
 }
@@ -222,8 +226,12 @@ export interface ReplayPlatePlan { readonly x: number; readonly y: number; reado
 export const REPLAY_PLATE_DRAWS = { deep: { additive: false, alpha: 1 }, gas: { additive: true, alpha: 0.9 }, veil: { additive: true, alpha: 1 } } as const;
 export interface ReplayRungPlan { readonly key: string; readonly layer: PreparedRung; readonly opacity: number }
 export interface ReplayLabelPlan { readonly id: string; readonly paragraph: SkParagraph; readonly left: number; readonly top: number }
+/** Knowledge Bloom: a label's faint leader, from its mark to its words (the live LabelLayer's), in the layer's points. */
+export interface ReplayLeaderPlan { readonly id: string; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly color: string }
+/** The live leader's look: a hairline at this alpha in the label's own colour. */
+export const REPLAY_LEADER_ALPHA = 0.32;
 /** One rung's labels: the live LabelLayer's transform about the view's centre, under one layer opacity. */
-export interface ReplayLabelLayerPlan { readonly key: string; readonly tx: number; readonly ty: number; readonly sc: number; readonly opacity: number; readonly labels: readonly ReplayLabelPlan[] }
+export interface ReplayLabelLayerPlan { readonly key: string; readonly tx: number; readonly ty: number; readonly sc: number; readonly opacity: number; readonly labels: readonly ReplayLabelPlan[]; readonly leaders: readonly ReplayLeaderPlan[] }
 
 /**
  * Everything frame t draws, as numbers and the scene's prepared parts, in draw order — the ONE description of the
@@ -272,7 +280,8 @@ function labelPlansOf(key: string, scene: ReplayCosmosScene, stage: ReplayMoment
     const sc = s / layout.scale;
     const tx = focusX + (pass.anchor.cx - camera.cx) * s - width / 2;
     const ty = focusY + (pass.anchor.cy - camera.cy) * s + (height / 2 - focusY) * sc - height / 2;
-    out.push({ key: `${key}:${layout.rung}`, tx, ty, sc, opacity, labels: layout.labels.map((label) => ({ id: label.id, paragraph: paragraphOf(label, scene, cache), left: label.left, top: label.top })) });
+    out.push({ key: `${key}:${layout.rung}`, tx, ty, sc, opacity, labels: layout.labels.map((label) => ({ id: label.id, paragraph: paragraphOf(label, scene, cache), left: label.left, top: label.top })),
+      leaders: layout.labels.flatMap((label) => { const l = leaderOf(label); return l === null ? [] : [{ id: label.id, x0: l[0], y0: l[1], x1: l[2], y1: l[3], color: label.color }]; }) });
   }
   return out;
 }
@@ -332,6 +341,7 @@ function labelElements(plan: ReplayFramePlan): ReactElement[] {
   return plan.labels.map((layer) => (
     <Group key={layer.key} transform={[{ translateX: plan.width / 2 + layer.tx }, { translateY: plan.height / 2 + layer.ty }, { scale: layer.sc }, { translateX: -plan.width / 2 }, { translateY: -plan.height / 2 }]}
       layer={layer.opacity < 0.999 ? layerPaint(layer.opacity) : undefined}>
+      {layer.leaders.map((l) => <Line key={`${l.id}#leader`} p1={{ x: l.x0, y: l.y0 }} p2={{ x: l.x1, y: l.y1 }} color={l.color} opacity={REPLAY_LEADER_ALPHA} strokeWidth={1} />)}
       {layer.labels.map((label) => (unit === 1
         ? <Paragraph key={label.id} paragraph={label.paragraph} x={label.left} y={label.top} width={LABEL_WIDTH} />
         : (

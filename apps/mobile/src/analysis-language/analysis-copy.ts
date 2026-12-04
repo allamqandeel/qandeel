@@ -146,18 +146,20 @@ export const PERSONAL_CURRENT_WORLD_COPY_GATE = Object.freeze({
 });
 
 /**
- * SEMANTIC-ZOOM-RICHNESS-01 CP-1 / CP-2 Product Copy Gate - the six `readingWords` rows and `conversationsMore`, in both languages: OPEN. «يدعمه»,
- * «يعارضه», «لم يتّضح بعد», «من كلامك» and «لم تعد قائمة» are the R1 wording the Product Owner's directive (2026-12-03, §4)
- * names for the Copy Gate; the records-unavailable row is amendment H-8's proposal. CP-2 adds ONE row, «المزيد» / More (the
- * next page of a topic's conversations); every other E-B word REUSES the closed Slice B catalog rows (title, loading,
- * unavailable, tryAgain, untitled, current, busy). None is APPROVED until the Product Owner's Copy Gate decision; this pull
- * request is a Draft for that review.
+ * SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate - CLOSED by the Product Owner's "Final PO Decisions, Knowledge Bloom
+ * Presentation & Consolidated Correction Round" (2026-12-04, §11): the seven rows APPROVED with the wording and semantic
+ * qualifications given there. Challenging evidence is «يدعو لمراجعته» / "Challenges it": a challenge may weaken, qualify or
+ * motivate reconsideration of a Reading, never proving it false (the authority's one role, CONTRADICTING, carries exactly that
+ * meaning here). «من كلامك» is reserved for the person's own committed words; a Material summary is never a quotation.
+ * The SESSION Formal Question line adds ONE row, «سأل قنديل» / "QANDEEL asked" - the R1 wording the same directive names
+ * for it (§11), shown only for a question the record says QANDEEL asked in this conversation. Every E-B word other than
+ * «المزيد» reuses the closed Slice B catalog rows.
  */
 export const SEMANTIC_ZOOM_COPY_GATE = Object.freeze({
-  status: 'SEMANTIC-ZOOM-RICHNESS-01 PRODUCT COPY GATE (CP-1 / CP-2) - OPEN - 7 rows PROPOSED, pending the Product Owner',
-  approved: [] as readonly string[],
-  proposed: ['readingWords.supportsIt', 'readingWords.challengesIt', 'readingWords.notYetClear', 'readingWords.fromYourWords', 'readingWords.noLongerCurrent',
-    'readingWords.recordsUnavailable', 'conversationsMore'] as readonly string[],
+  status: 'SEMANTIC-ZOOM-RICHNESS-01 PRODUCT COPY GATE - CLOSED - 8 rows APPROVED by the Product Owner, 2026-12-04',
+  approved: ['readingWords.supportsIt', 'readingWords.challengesIt', 'readingWords.notYetClear', 'readingWords.fromYourWords', 'readingWords.noLongerCurrent',
+    'readingWords.recordsUnavailable', 'readingWords.qandeelAsked', 'conversationsMore'] as readonly string[],
+  proposed: [] as readonly string[],
 });
 
 const digits = (value: number): string => String(value);
@@ -222,8 +224,9 @@ const AR: AnalysisCopy = Object.freeze<AnalysisCopy>({
   currentWorldEmpty: 'لا موضوعات بعد',
   currentWorldUnavailable: 'تعذّر عرض موضوعاتك الآن.',
   readingWords: Object.freeze({
-    supportsIt: 'يدعمه', challengesIt: 'يعارضه', notYetClear: 'لم يتّضح بعد', fromYourWords: 'من كلامك', noLongerCurrent: 'لم تعد قائمة',
-    recordsUnavailable: 'لا تتوفّر سجلات الأدلة لتلك اللحظة',
+    // APPROVED 2026-12-04 - SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate (CLOSED), PO decision
+    supportsIt: 'يدعمه', challengesIt: 'يدعو لمراجعته', notYetClear: 'لم يتّضح بعد', fromYourWords: 'من كلامك', noLongerCurrent: 'لم تعد قائمة',
+    recordsUnavailable: 'لا تتوفّر سجلات الأدلة لتلك اللحظة', qandeelAsked: 'سأل قنديل',
   }),
   conversationsMore: 'المزيد',
 });
@@ -287,7 +290,7 @@ const EN: AnalysisCopy = Object.freeze<AnalysisCopy>({
   currentWorldUnavailable: "Your topics can't be shown right now.",
   readingWords: Object.freeze({
     supportsIt: 'Supports it', challengesIt: 'Challenges it', notYetClear: 'Not yet clear', fromYourWords: 'From your words', noLongerCurrent: 'No longer current',
-    recordsUnavailable: "Evidence records for that moment aren't available",
+    recordsUnavailable: "Evidence records for that moment aren't available", qandeelAsked: 'QANDEEL asked',
   }),
   conversationsMore: 'More',
 });

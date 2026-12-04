@@ -22,6 +22,8 @@ export interface ReadingWordsCopy {
   readonly fromYourWords: string;
   readonly noLongerCurrent: string;
   readonly recordsUnavailable: string;
+  /** «سأل قنديل» / "QANDEEL asked": the SESSION Formal Question line (Copy Gate, 2026-12-04). */
+  readonly qandeelAsked: string;
 }
 
 export type ReadingWordsState = 'SHOWN' | 'SHOWN_RECORDS_UNAVAILABLE' | 'WITHHELD';
@@ -50,9 +52,14 @@ export interface SceneWords {
   readonly groundings: ReadonlyMap<string, string>;
   /** By Reading id: what is not yet clear about it (an open Gap's needed information), «لم يتّضح بعد: …». */
   readonly unclear: ReadonlyMap<string, string>;
+  /**
+   * By Reading id: the Formal Question QANDEEL asked about it IN THIS CONVERSATION («سأل قنديل: …», the question's own
+   * text, whole) - a question that targets the Reading and whose appearance the Session rung records. Never generated.
+   */
+  readonly questions: ReadonlyMap<string, string>;
 }
 
-export const NO_SCENE_WORDS: SceneWords = Object.freeze({ readings: new Map(), evidence: new Map(), groundings: new Map(), unclear: new Map() });
+export const NO_SCENE_WORDS: SceneWords = Object.freeze({ readings: new Map(), evidence: new Map(), groundings: new Map(), unclear: new Map(), questions: new Map() });
 
 /** The Reading fields the words read (the live V2 Reading and the Replay V4 Reading both carry them). */
 export interface WordsReading {
@@ -67,13 +74,15 @@ export interface WordsMaterial { readonly id: string; readonly content: string }
 export interface WordsParticipation { readonly readingId: string; readonly materialId: string; readonly role: 'SUPPORTING' | 'CONTRADICTING' }
 export interface WordsMoment { readonly sp: number; readonly sourceRole: 'USER' | 'ASSISTANT'; readonly committedText: string }
 export interface WordsGap { readonly informationNeeded: string; readonly readingIds: readonly string[]; readonly statusAtTc: string }
+export interface WordsQuestion { readonly gapId: string; readonly questionText: string; readonly targetReadingIds: readonly string[] }
+export interface WordsQuestionAppearance { readonly gapId: string; readonly readingId: string; readonly appearedAtSp: number }
 type Rung<T> = { readonly status: 'DISCLOSED'; readonly value: T } | { readonly status: string };
 
 /** The rungs of one disclosure the words are taken from (a live HistoricalDisclosure or a Replay moment's analysis). */
 export interface WordsDisclosure {
   /** A Replay moment's Session rung carries no moments (its messages are the Replay's own): no grounding words are drawn. */
-  readonly session: Rung<{ readonly moments?: readonly WordsMoment[] }>;
-  readonly analyticalObject: Rung<{ readonly readings: readonly WordsReading[]; readonly materials: readonly WordsMaterial[]; readonly gaps: readonly WordsGap[] }>;
+  readonly session: Rung<{ readonly moments?: readonly WordsMoment[]; readonly questionAppearances?: readonly WordsQuestionAppearance[] }>;
+  readonly analyticalObject: Rung<{ readonly readings: readonly WordsReading[]; readonly materials: readonly WordsMaterial[]; readonly gaps: readonly WordsGap[]; readonly questions?: readonly WordsQuestion[] }>;
   readonly sourceProvenance: Rung<{ readonly evidenceParticipations: readonly WordsParticipation[] }>;
 }
 
@@ -121,6 +130,7 @@ export function sceneWordsOf(disclosure: WordsDisclosure, copy: ReadingWordsCopy
   }
 
   const groundings = new Map<string, string>();
+  const questions = new Map<string, string>();
   const session = disclosed(disclosure.session);
   if (session !== null) {
     for (const reading of ao.readings) {
@@ -129,6 +139,14 @@ export function sceneWordsOf(disclosure: WordsDisclosure, copy: ReadingWordsCopy
       const moment = (session.moments ?? []).find((m) => m.sp === at && m.sourceRole === 'USER');
       if (moment !== undefined && moment.committedText.trim().length > 0) groundings.set(reading.id, `${copy.fromYourWords}: ${quoteOf(moment.committedText.trim(), language)}`);
     }
+    // The Formal Question QANDEEL asked about a Reading in this conversation: its first recorded appearance (by position) whose
+    // question targets that Reading. A withheld Reading carries none (R-5); a question never asked here is never shown.
+    const asked = [...(session.questionAppearances ?? [])].sort((a, b) => a.appearedAtSp - b.appearedAtSp);
+    for (const appearance of asked) {
+      if (questions.has(appearance.readingId) || !readings.has(appearance.readingId) || !shown(appearance.readingId)) continue;
+      const question = (ao.questions ?? []).find((q) => q.gapId === appearance.gapId && q.targetReadingIds.includes(appearance.readingId));
+      if (question !== undefined && question.questionText.trim().length > 0) questions.set(appearance.readingId, `${copy.qandeelAsked}: ${question.questionText.trim()}`);
+    }
   }
 
   const unclear = new Map<string, string>();
@@ -136,7 +154,7 @@ export function sceneWordsOf(disclosure: WordsDisclosure, copy: ReadingWordsCopy
     if (gap.statusAtTc !== 'OPEN') continue;
     for (const id of gap.readingIds) if (readings.has(id) && shown(id) && !unclear.has(id)) unclear.set(id, `${copy.notYetClear}: ${gap.informationNeeded}`);
   }
-  return { readings, evidence, groundings, unclear };
+  return { readings, evidence, groundings, unclear, questions };
 }
 
 /** The person's own words, quoted in the language's own marks. Only a committed USER moment is ever quoted. */

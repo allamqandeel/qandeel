@@ -70,6 +70,11 @@ export interface StageWords {
   readonly language: WordsLanguage;
   /** The Analytical Object rung: Readings speak from here on. */
   readonly fromRung: number;
+  /**
+   * The Session rung (directive 2026-12-04, §10; R1 §3.1): each Reading mark blooms into the person's own words that
+   * grounded it and, beneath them, the Formal Question QANDEEL asked about it here. No statement is said at this rung.
+   */
+  readonly sessionRung: number;
   /** The Source Provenance rung: the selected Reading's evidence is drawn here, and the rest of the world recedes. */
   readonly evidenceRung: number;
   /** Reading pairs the authority related at this position (`READING:` ids), drawn as faint filaments. */
@@ -126,6 +131,14 @@ export interface StageLabel {
    * own words, in the quote colour; `above`, the label's box ends at `y` instead of starting there.
    */
   readonly lines?: number; readonly whole?: boolean; readonly words?: boolean; readonly quote?: boolean; readonly above?: boolean;
+  /**
+   * Knowledge Bloom (directive 2026-12-04): `after`, the id of the label this one is drawn directly beneath, in the same
+   * block (a SESSION question under the person's words); `rank`, a presentation priority among labels of equal weight
+   * (lower first; R1 §3.1: a Reading with a question first). Neither is a judgement of importance.
+   */
+  readonly after?: string; readonly rank?: number;
+  /** Knowledge Bloom: the world point of the mark a word label speaks for (absent: a name, on its own mark), for its leader. */
+  readonly ax?: number; readonly ay?: number;
 }
 export interface StageHit { readonly id: string; readonly x: number; readonly y: number; readonly r: number }
 export interface StageLayer {
@@ -259,14 +272,35 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
     // The records-unavailable qualification travels in the same label: the statement is never drawn without it.
     if (words.qualifier !== null) lines.push(words.qualifier);
     labels.push({ id: `${e.id}#words`, text: lines.join('\n'), x: lx, y: y + (below ? 14 : -14) * k, emphasis: selected, major: false, tint: e.dye,
-      lines: selected ? 0 : 2 + (words.qualifier === null ? 0 : 1), whole: selected, words: true, above: !below });
+      lines: selected ? 0 : 2 + (words.qualifier === null ? 0 : 1), whole: selected, words: true, above: !below, ax: x, ay: y });
     if (!selected) { if (open) evidenceOf(id, x, y, angle, e.id); return; }
     const grounding = sw.words.groundings.get(id);
     const extra = [grounding, sw.words.unclear.get(id)].filter((t): t is string => t !== undefined);
     extra.forEach((t, i) => labels.push({ id: `${e.id}#extra${i}`, text: t, x: lx, y: y + (below ? -14 - i * 40 : 14 + i * 40) * k, emphasis: false, major: false,
-      tint: TINT.PALE, lines: 3, words: true, quote: t === grounding, above: below }));
+      tint: TINT.PALE, lines: 3, words: true, quote: t === grounding, above: below, ax: x, ay: y }));
     if (rung < sw.evidenceRung) return;
     evidenceOf(id, x, y, angle, e.id);
+  };
+  // Directive 2026-12-04 §10 (R1 §3.1): at the Session rung, ONE bloom per Reading mark - the person's own words that grounded
+  // it (quoted, in the quote colour, whole in at most two lines or not shown: a cut inside a quotation would misquote) and, directly beneath in the same block, the
+  // Formal Question QANDEEL asked about it in this conversation («سأل قنديل: …», whole or not shown). A withheld Reading has
+  // neither (sceneWordsOf). No statement, no number, no connective is added.
+  const bloom = (e: Entity, x: number, y: number, angle: number) => {
+    if (sw === undefined) return;
+    const id = readingIdOf(e.id);
+    const grounding = sw.words.groundings.get(id);
+    const question = sw.words.questions.get(id);
+    if (grounding === undefined && question === undefined) return;
+    const below = Math.sin(angle) > 0;
+    const lx = x + Math.cos(angle) * 10 * k;
+    const ly = y + (below ? 14 : -14) * k;
+    const rank = question === undefined ? 1 : 0;
+    const lead = grounding === undefined ? undefined : `${e.id}#said`;
+    if (grounding !== undefined) labels.push({ id: `${e.id}#said`, text: grounding, x: lx, y: ly, emphasis: false, major: false, tint: TINT.PALE, lines: 2, words: true, quote: true, above: !below, rank, ax: x, ay: y });
+    if (question !== undefined) {
+      labels.push({ id: `${e.id}#asked`, text: question, x: lx, y: ly, emphasis: false, major: false, tint: TINT.PALE, lines: 3, words: true, above: !below, rank, ax: x, ay: y,
+        ...(lead === undefined ? {} : { after: lead }) });
+    }
   };
   // The evidence of one Reading at the Source Provenance rung: the selected one's, or - where nothing is selected (a
   // Replay moment) - every Reading's, its marks always drawn and its words only where the label gate keeps them.
@@ -293,7 +327,7 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
       }
       const fit = faithfulText(ev.text, sw.language, STATEMENT_MAX_CHARS);
       if (fit.kind !== 'NONE') {
-        labels.push({ id: `${markId}#ev${i}`, text: fit.text, x: mx, y: my + 10 * k, emphasis: false, major: false, tint: support ? TINT.PALE : TINT.GOLD, lines: 2, words: true });
+        labels.push({ id: `${markId}#ev${i}`, text: fit.text, x: mx, y: my + 10 * k, emphasis: false, major: false, tint: support ? TINT.PALE : TINT.GOLD, lines: 2, words: true, ax: mx, ay: my });
       }
     });
   };
@@ -328,6 +362,7 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
       hits.push({ id: e.id, x, y, r: 22 });
       if (e.label !== null) labels.push({ id: e.id, text: e.label, x: x + Math.cos(o.angle) * 10 * k, y: y + (Math.sin(o.angle) > 0 ? 9 : -24) * k, emphasis: selected, major: false, tint: e.dye });
       if (sw !== undefined && rung >= sw.fromRung) speak(e, x, y, o.angle, selected);
+      else if (sw !== undefined && rung === sw.sessionRung) bloom(e, x, y, o.angle);
       void host;
       continue;
     }

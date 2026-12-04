@@ -22,7 +22,7 @@ import { BlendMode, PaintStyle, StrokeCap, StrokeJoin, TileMode, type SkCanvas, 
 
 import { TINT } from '../cosmos/core/stage';
 import { ATLAS_SAMPLING, PLATE_SAMPLING, rgbOf, type PreparedRung } from '../cosmos/skia/prepare';
-import { REPLAY_PLATE_DRAWS, type ReplayFramePlan, type ReplayFrameImages } from '../replay-cosmos';
+import { REPLAY_LEADER_ALPHA, REPLAY_PLATE_DRAWS, type ReplayFramePlan, type ReplayFrameImages } from '../replay-cosmos';
 
 /** The Skia API the executor draws with: the app's on the device, CanvasKit's in the desktop parity test. */
 type SkiaApi = typeof import('@shopify/react-native-skia').Skia;
@@ -37,6 +37,8 @@ export interface ReplayWireLabelLayer {
   readonly layer: number | null;
   /** [paragraph id, left, top]. */
   readonly items: readonly (readonly [number, number, number])[];
+  /** Knowledge Bloom: [x0, y0, x1, y1, colour], each label's faint leader, drawn before the words. */
+  readonly leaders: readonly (readonly [number, number, number, number, string])[];
 }
 export interface ReplayWireAdds {
   readonly rungs: readonly (readonly [number, PreparedRung])[];
@@ -83,6 +85,7 @@ export function createReplayWireEncoder(): { wire(plan: ReplayFramePlan): Replay
         labels: plan.labels.map((l) => ({
           a: plan.width / 2 + l.tx, b: plan.height / 2 + l.ty, sc: l.sc, layer: replayLayerAlpha(l.opacity),
           items: l.labels.map((x) => [idOf(x.paragraph, paragraphs), x.left, x.top] as const),
+          leaders: l.leaders.map((x) => [x.x0, x.y0, x.x1, x.y1, x.color] as const),
         })),
         unit: plan.unit,
       };
@@ -201,6 +204,10 @@ export function drawReplayWireFrame(Skia: SkiaApi, canvas: SkCanvas, store: Repl
     if (layer.layer === null) canvas.save();
     else { const paint = Skia.Paint(); paint.setAlphaf(layer.layer); canvas.saveLayer(paint); paint.dispose(); }
     canvas.concat(m);
+    for (const [x0, y0, x1, y1, color] of layer.leaders) {
+      const paint = Skia.Paint(); paint.setColor(Skia.Color(color)); paint.setAlphaf(REPLAY_LEADER_ALPHA); paint.setStrokeWidth(1); paint.setAntiAlias(true);
+      canvas.drawLine(x0, y0, x1, y1, paint); paint.dispose();
+    }
     for (const [id, left, top] of layer.items) {
       const paragraph = store.paragraphs.get(id);
       if (paragraph === undefined) throw new Error('a paragraph was never sent');

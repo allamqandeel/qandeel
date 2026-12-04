@@ -106,15 +106,26 @@ export function personalScene(scene: MapScene, inspectedKey: string | null, rtl:
 /**
  * SEMANTIC-ZOOM-RICHNESS-01 CP-1: the words of ONE disclosure for its Personal scene - what `sceneWordsOf` decides may be
  * said, the Readings the authority related, and the rungs they speak at. Null when the Analytical Object is not disclosed.
+ *
+ * Directive 2026-12-04 §10: the Session rung's own read withholds the Analytical Object (the depth law), so it carries
+ * neither the link from a Reading to the person's words nor the Formal Question's text. The Session rung therefore draws
+ * its blooms from the SAME position's Analytical Object read (`rungWordsOf`), which the map already holds - the sources
+ * R1 named (`subjectGroundings` -> Moment, `questions` + `questionAppearances`); nothing more is read or disclosed.
  */
 export function personalStageWords(disclosure: WordsDisclosure, copy: ReadingWordsCopy, language: WordsLanguage): StageWords | null {
   if (disclosure.analyticalObject.status !== 'DISCLOSED') return null;
   const value = (disclosure.analyticalObject as { readonly value: { readonly readingRelations?: readonly { readonly a: string; readonly b: string }[] } }).value;
   return {
     words: sceneWordsOf(disclosure, copy, language), language,
-    fromRung: PERSONAL_DEPTHS.indexOf('ANALYTICAL_OBJECT'), evidenceRung: PERSONAL_DEPTHS.indexOf('SOURCE_PROVENANCE'),
+    fromRung: PERSONAL_DEPTHS.indexOf('ANALYTICAL_OBJECT'), evidenceRung: PERSONAL_DEPTHS.indexOf('SOURCE_PROVENANCE'), sessionRung: PERSONAL_DEPTHS.indexOf('SESSION'),
     relations: (value.readingRelations ?? []).map((r) => ({ a: `READING:${r.a}`, b: `READING:${r.b}` })),
   };
+}
+
+/** The words each rung's scene draws with: its own read's, except the Session rung, which takes the Analytical Object read's. */
+export function rungWordsOf(own: readonly (StageWords | null)[]): (StageWords | null)[] {
+  const session = PERSONAL_DEPTHS.indexOf('SESSION');
+  return own.map((words, rung) => (rung === session ? own[PERSONAL_DEPTHS.indexOf('ANALYTICAL_OBJECT')] ?? null : words));
 }
 
 const EMPTY_LAYER = (rung: number): StageLayer => ({ rung, sprites: [], lines: [], labels: [], hits: [] });

@@ -139,6 +139,12 @@ export interface CosmosCanvasProps {
   readonly testID?: string;
   /** COSMOS E-2 final corrections (PO, 2026-11-21, §6): the glass y of the host's bottom rail's top; no label reaches it. */
   readonly labelFloor?: number | null;
+  /**
+   * Knowledge Bloom (directive 2026-12-04): the glass the host's chrome occupies (the current depth's title, the depth
+   * rail, the top controls, the register). Given, the labels are laid out by the Knowledge Bloom placement and kept off it;
+   * absent (Shared, Public), the frozen placement, unchanged.
+   */
+  readonly labelReserved?: readonly GlassBox[];
   /** LIVE-KNOWLEDGE-MOTION-01: the marks whose committed knowledge resolves (Personal only; oldest first). */
   readonly motion?: readonly CanvasMotionItem[];
 }
@@ -261,6 +267,12 @@ export interface PlacedLabel {
   readonly id: string; readonly text: string; readonly left: number; readonly top: number; readonly size: number; readonly major: boolean; readonly color: string; readonly box: readonly [number, number, number, number];
   /** SEMANTIC-ZOOM-RICHNESS-01 CP-1 (absent: one line, the frozen label): the lines a word label is drawn in, and its look. */
   readonly lines?: number; readonly words?: boolean; readonly quote?: boolean;
+  /**
+   * Knowledge Bloom (directive 2026-12-04; absent outside it): `slot`, the candidate place it was laid at (0 its own, 1
+   * across its mark, 2 / 3 beside it), kept on the next layout of the same rung; `anchor`, its mark's glass point, present
+   * only where the label stands off its mark and a faint leader joins them.
+   */
+  readonly slot?: number; readonly anchor?: readonly [number, number];
 }
 /** SEMANTIC-ZOOM-RICHNESS-01 CP-1: the person's own words are drawn in this warm colour; nothing else is. */
 export const QUOTE_COLOR = 'rgb(250, 237, 204)';
@@ -271,8 +283,23 @@ export function wordLinesOf(text: string, size: number, fontScale: number): numb
   const perLine = Math.max(1, Math.floor((LABEL_WIDTH - 8) / (size * fontScale * 0.58)));
   return text.split('\n').reduce((n, part) => n + Math.max(1, Math.ceil(part.length / perLine)), 0);
 }
-/** COSMOS E-2 final corrections (PO, 2026-11-21): `floor`, the glass y no label may reach (a host rail's top); `fit`, shorten an edge name instead of leaving it out (Personal). */
-export interface LabelPlacementOptions { readonly floor?: number; readonly fit?: boolean }
+/** A glass rectangle: left, top, right, bottom. */
+export type GlassBox = readonly [number, number, number, number];
+/**
+ * Knowledge Bloom (the Product Owner's directive 2026-12-04, §5 - §7), the placement of the Personal world and its Replay.
+ * `reserved`: the glass the host's own chrome occupies (the current depth's title, the depth rail, the top controls, the
+ * register); no label is laid across it. `focus`: the glass point of the person's visual focus (absent: the glass centre
+ * at the focal row), which decides which of two colliding ordinary labels is said - a presentation signal, never a
+ * judgement of importance. `previous`: the slot each label held when the same rung was last laid out; a label still valid
+ * keeps that place and is laid first among its equals (absent in a Replay, whose frames are a function of their inputs).
+ */
+export interface BloomPlacement {
+  readonly reserved: readonly GlassBox[];
+  readonly focus?: { readonly x: number; readonly y: number };
+  readonly previous?: ReadonlyMap<string, number>;
+}
+/** COSMOS E-2 final corrections (PO, 2026-11-21): `floor`, the glass y no label may reach (a host rail's top); `fit`, shorten an edge name instead of leaving it out (Personal). `bloom`: Knowledge Bloom (absent: the frozen placement, unchanged). */
+export interface LabelPlacementOptions { readonly floor?: number; readonly fit?: boolean; readonly bloom?: BloomPlacement }
 export interface LabelLayout { readonly rung: number; /** The scale this rung's labels were laid out at. */ readonly scale: number; readonly labels: readonly PlacedLabel[] }
 
 const ARABIC = /[\u0600-\u06FF]/u;
@@ -290,6 +317,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
  * move: it is the selected subject, and it is drawn whole wherever its body is in view). Exported for its tests only.
  */
 export function placeLabels(labels: readonly StageLabel[], rung: number, scale: number, camera: Camera3, width: number, height: number, focusY: number, fontScale: number, rtl: boolean, options: LabelPlacementOptions = {}): PlacedLabel[] {
+  if (options.bloom !== undefined) return placeBloom(labels, rung, scale, camera, width, height, focusY, fontScale, options, options.bloom);
   const k = scale / rungScale(rung);
   const out: PlacedLabel[] = [];
   const taken: [number, number, number, number][] = [];
@@ -393,6 +421,180 @@ function placeWords(label: StageLabel, scale: number, camera: Camera3, width: nu
   };
 }
 
+const overlaps = (a: GlassBox, b: GlassBox): boolean => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+
+/** One label measured for the glass: its size, text, lines, height (with its aura's margin) and estimated width. */
+interface Measured { readonly size: number; readonly text: string; readonly lines: number; readonly tall: number; readonly w: number }
+
+function measureLabel(label: StageLabel, k: number, fontScale: number): Measured | null {
+  const words = label.words === true;
+  const size = words ? clamp(12.5 * Math.pow(k, 0.6), 11, 16) : label.major ? clamp(23 * Math.pow(k, 0.6), 15, 30) : clamp(12.5 * Math.pow(k, 0.6), 10.5, 17);
+  if (!words) {
+    const text = label.text.length > LABEL_MAX_CHARS ? `${label.text.slice(0, LABEL_MAX_CHARS - 1)}…` : label.text;
+    return { size, text, lines: 1, tall: size * fontScale + 5, w: Math.min(LABEL_WIDTH, text.length * size * fontScale * 0.58 + 8) };
+  }
+  const needed = wordLinesOf(label.text, size, fontScale);
+  const lines = label.whole === true || label.lines === 0 ? needed : Math.min(needed, label.lines ?? 1);
+  if (label.whole !== true && needed > lines) return null;
+  const longest = Math.max(...label.text.split('\n').map((part) => part.length));
+  return { size, text: label.text, lines, tall: lines * size * fontScale * WORD_LINE_HEIGHT + 5, w: Math.min(LABEL_WIDTH, longest * size * fontScale * 0.58 + 8) };
+}
+
+/**
+ * Knowledge Bloom (directive 2026-12-04, §5 - §7). The frozen gate's rules stay - a label is drawn whole or not at all,
+ * never cut by the glass, kept off the host's rail, a name within 24 pt of an edge left out, at most MAX_LABELS_PER_RUNG
+ * names - and it adds:
+ *  - ORDER: the frozen weights (the selected statement, then the selected subject's title, then the rest); among equals,
+ *    words before ordinary names (at the rungs that carry words, a Reading's understanding is said before a topic's
+ *    name), then a label laid last time (stability), then the stage's presentation rank, then nearness to the visual
+ *    focus, then id - a function of the inputs alone;
+ *  - CANDIDATES: a label may stand at its own place, across its mark, or beside it (right, then left), each adjacent to its
+ *    mark; the place it held last time is tried first;
+ *  - OCCUPANCY: no label is laid across the reserved chrome or a kept label; the selected statement and title, which are
+ *    never left out, take the first candidate clear of both, else the nearest clear row, else their own place;
+ *  - BLOCKS: a label with `after` is laid directly beneath the label it follows, the two placed as one block (when the
+ *    block does not fit, the lead alone; the follower is never laid without its lead);
+ *  - LEADERS: a label laid away from its own place keeps its mark's glass point (`anchor`) for a faint leader.
+ * Nothing moves a mark or a hit: only words choose where they stand, and a label left out is disclosed by focus or zoom.
+ */
+function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, camera: Camera3, width: number, height: number, focusY: number, fontScale: number,
+  options: LabelPlacementOptions, bloom: BloomPlacement): PlacedLabel[] {
+  const k = scale / rungScale(rung);
+  const out: PlacedLabel[] = [];
+  const taken: GlassBox[] = [];
+  // The depth rail stands at the RIGHT in both languages (PO, 2026-11-15); its column is also reserved by the host.
+  const railLeft = 10; const railRight = 50;
+  const floor = Math.min(height - 40, options.floor === undefined ? Infinity : options.floor - 5);
+  const fx = bloom.focus?.x ?? width / 2; const fy = bloom.focus?.y ?? focusY;
+  const gx = (x: number) => (x - camera.cx) * scale + width / 2;
+  const gy = (y: number) => (y - camera.cy) * scale + focusY;
+  const weight = (l: StageLabel) => Number(l.emphasis) + Number(l.major) * 2 + Number(l.whole === true) * 4;
+  const previous = bloom.previous;
+  const ids = new Set(labels.map((l) => l.id));
+  const followers = new Map<string, StageLabel>();
+  for (const l of labels) if (l.after !== undefined && ids.has(l.after) && !followers.has(l.after)) followers.set(l.after, l);
+  // The sort keys, computed once per label (a dense world sorts thousands); a label far beyond a pan's reach is not sorted.
+  const keyed = labels.filter((l) => (l.after === undefined || followers.get(l.after) !== l)
+    && Math.abs(gx(l.x) - width / 2) <= 2 * width && Math.abs(gy(l.y) - height / 2) <= 2 * height)
+    .map((l) => ({ l, w: weight(l), names: l.words === true ? 0 : 1, fresh: previous?.has(l.id) === true ? 0 : 1, rank: l.rank ?? 0, d: Math.hypot(gx(l.x) - fx, gy(l.y) - fy) }));
+  keyed.sort((a, b) => b.w - a.w || a.names - b.names || a.fresh - b.fresh || a.rank - b.rank || a.d - b.d || (a.l.id < b.l.id ? -1 : a.l.id > b.l.id ? 1 : 0));
+  const order = keyed.map((k) => k.l);
+  const clearOfChrome = (box: GlassBox) => !bloom.reserved.some((q) => overlaps(box, q));
+  const clearOfLabels = (box: GlassBox) => !taken.some((q) => overlaps(box, q));
+  const offGlass = (box: GlassBox) => box[2] <= 0 || box[0] >= width || box[3] <= 0 || box[1] >= height;
+  let names = 0;
+  for (const label of order) {
+    const words = label.words === true;
+    if (!words && names >= MAX_LABELS_PER_RUNG) continue;
+    const m = measureLabel(label, k, fontScale);
+    if (m === null) continue;
+    const follower = followers.get(label.id);
+    const fm = follower === undefined ? null : measureLabel(follower, k, fontScale);
+    const whole = label.whole === true;
+    const kept = whole || label.major;
+    // Lay the block (the label and its follower beneath it), or the label alone.
+    const attempt = (withFollower: boolean): PlacedLabel[] | null => {
+      const f = withFollower ? fm : null;
+      const w = Math.max(m.w, f?.w ?? 0);
+      const tall = m.tall + (f === null ? 0 : f.tall + 2);
+      const px = gx(label.x);
+      const py = gy(label.y) - (words && label.above === true ? tall - 5 : 0);
+      if (px < -1.5 * width || px > 2.5 * width || py < -1.5 * height || py > 2.5 * height) return null;
+      const boxAt = (cx: number, top: number, bw = w): GlassBox => [cx - bw / 2 - 5, top - 2, cx + bw / 2 + 5, top + tall];
+      const ax = label.ax === undefined ? null : gx(label.ax); const ay = label.ay === undefined ? null : gy(label.ay);
+      const emit = (cx: number, top: number, slot: number, moved: boolean, text = m.text, lw = m.w): PlacedLabel[] => {
+        const color = label.quote === true ? QUOTE_COLOR : label.tint < 0 ? '#FFFFFF' : lightRgbOf(label.tint);
+        const anchor = moved && ax !== null && ay !== null ? { anchor: [ax, ay] as const } : {};
+        const lead: PlacedLabel = {
+          id: label.id, text, left: cx - LABEL_WIDTH / 2, top, size: m.size, major: label.major, color, slot, ...anchor,
+          box: [cx - lw / 2 - 5, top - 2, cx + lw / 2 + 5, top + m.tall],
+          ...(words ? { lines: m.lines, words: true, quote: label.quote === true } : {}),
+        };
+        if (f === null || follower === undefined) return [lead];
+        const under = top + m.tall + 2;
+        return [lead, {
+          id: follower.id, text: f.text, left: cx - LABEL_WIDTH / 2, top: under, size: f.size, major: false, slot, lines: f.lines, words: true,
+          quote: follower.quote === true, color: follower.quote === true ? QUOTE_COLOR : follower.tint < 0 ? '#FFFFFF' : lightRgbOf(follower.tint),
+          box: [cx - f.w / 2 - 5, under - 2, cx + f.w / 2 + 5, under + f.tall],
+        }];
+      };
+      const own = boxAt(px, py);
+      const inView = px >= 0 && px <= width && py + tall >= 0 && py <= height;
+      if (!inView) {
+        // Kept for a pan, exactly as the frozen gate: wholly off the glass at rest, or not at all.
+        return offGlass(own) && clearOfLabels(own) ? emit(px, py, 0, false) : null;
+      }
+      if (!words && (px < 24 || px > width - 24)) return null;
+      // The candidate places, each adjacent to the mark: its own; across the mark; beside it, right then left.
+      const markX = ax ?? px;
+      const markY = ay ?? (words ? (label.above === true ? py + tall : py) : py);
+      const gap = words && ay !== null ? Math.abs(gy(label.y) - ay) : 6;
+      const across = words
+        ? (label.above === true ? markY + gap : markY - gap - tall + 5)
+        : py - tall - gap;
+      const tries: readonly (readonly [number, number])[] = [
+        [px, py], [px, across], [markX + w / 2 + 16, markY - tall / 2], [markX - w / 2 - 16, markY - tall / 2],
+      ];
+      const first = previous?.get(label.id);
+      const slots = first === undefined || first < 1 || first >= tries.length ? [0, 1, 2, 3] : [first, ...[0, 1, 2, 3].filter((n) => n !== first)];
+      const lowest = Math.max(96, floor - tall + 5);
+      const fit = (slot: number): { cx: number; top: number; text: string; w: number } | null => {
+        let [cx, top] = tries[slot];
+        const lifted = clamp(top, 96, lowest);
+        const liftMax = whole ? Infinity : label.major ? 2 * tall : LABEL_EDGE_SHIFT_MAX;
+        if (Math.abs(lifted - top) > liftMax) return null;
+        top = lifted;
+        const inward = clamp(cx, Math.min(w / 2 + railLeft, width / 2), Math.max(width - w / 2 - railRight, width / 2));
+        if (Math.abs(inward - cx) > LABEL_EDGE_SHIFT_MAX && !kept) {
+          // The frozen `fit`: an edge name, at its own place only, shortened to the room it has - still its own words.
+          if (slot !== 0 || options.fit !== true || words) return null;
+          const room = cx < width / 2 ? 2 * (cx + LABEL_EDGE_SHIFT_MAX - railLeft) : 2 * (width - railRight - cx + LABEL_EDGE_SHIFT_MAX);
+          const chars = Math.floor((room - 8) / (m.size * fontScale * 0.58));
+          if (chars < LABEL_FIT_MIN_CHARS || chars >= label.text.length) return null;
+          const text = `${label.text.slice(0, chars - 1).trimEnd()}…`;
+          const short = Math.min(LABEL_WIDTH, text.length * m.size * fontScale * 0.58 + 8);
+          const again = clamp(cx, Math.min(short / 2 + railLeft, width / 2), Math.max(width - short / 2 - railRight, width / 2));
+          if (Math.abs(again - cx) > LABEL_EDGE_SHIFT_MAX) return null;
+          return { cx: again, top, text, w: short };
+        }
+        return { cx: inward, top, text: m.text, w };
+      };
+      for (const slot of slots) {
+        const at = fit(slot);
+        if (at === null) continue;
+        const box = boxAt(at.cx, at.top, at.w);
+        if (clearOfChrome(box) && clearOfLabels(box)) return emit(at.cx, at.top, slot, slot !== 0 || Math.abs(at.top - py) > LABEL_EDGE_SHIFT_MAX, at.text, at.text === m.text ? m.w : at.w);
+      }
+      if (!kept) return null;
+      // The selected statement or title is never left out: the nearest row clear of the chrome and the labels, else of
+      // the chrome, else its own place.
+      const cx = clamp(px, Math.min(w / 2 + railLeft, width / 2), Math.max(width - w / 2 - railRight, width / 2));
+      const base = clamp(py, 96, lowest);
+      for (const clear of [(b: GlassBox) => clearOfChrome(b) && clearOfLabels(b), clearOfChrome]) {
+        if (clear(boxAt(cx, base))) return emit(cx, base, 0, Math.abs(base - py) > LABEL_EDGE_SHIFT_MAX);
+        for (let d = 8; d <= height; d += 8) {
+          if (base - d >= 96 && clear(boxAt(cx, base - d))) return emit(cx, base - d, 0, true);
+          if (base + d <= lowest && clear(boxAt(cx, base + d))) return emit(cx, base + d, 0, true);
+        }
+      }
+      return emit(cx, base, 0, false);
+    };
+    const placed = (fm !== null ? attempt(true) : null) ?? attempt(false);
+    if (placed === null) continue;
+    for (const p of placed) { taken.push(p.box); out.push(p); }
+    if (!words) names += 1;
+  }
+  return out;
+}
+
+/** Knowledge Bloom: the faint leader of a label laid away from its mark - from the mark to the nearest point of its words. */
+export function leaderOf(label: PlacedLabel): readonly [number, number, number, number] | null {
+  if (label.anchor === undefined) return null;
+  const [x, y] = label.anchor; const [l, t, r, b] = label.box;
+  const nx = clamp(x, l, r); const ny = clamp(y, t, b);
+  return Math.hypot(nx - x, ny - y) < 6 ? null : [x, y, nx, ny];
+}
+
 /**
  * One rung's labels: ONE animated view. Its children sit where they are at rest; the view is moved and scaled about its
  * centre on the UI thread so that every label follows its world point exactly.
@@ -446,6 +648,18 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
   });
   return (
     <Animated.View pointerEvents="none" style={[styles.labelLayer, { width, height }, style]}>
+      {layout.labels.map((label) => {
+        const leader = leaderOf(label);
+        if (leader === null) return null;
+        const [x0, y0, x1, y1] = leader;
+        const length = Math.hypot(x1 - x0, y1 - y0);
+        return (
+          <View key={`${label.id}#leader`} style={[styles.leader, {
+            left: (x0 + x1) / 2 - length / 2, top: (y0 + y1) / 2, width: length, backgroundColor: label.color,
+            transform: [{ rotate: `${Math.atan2(y1 - y0, x1 - x0)}rad` }],
+          }]} />
+        );
+      })}
       {layout.labels.map((label) => {
         const text = (
           <Text
@@ -507,7 +721,11 @@ function createHost(initial: CosmosCanvasProps) {
   let seq = 0;
   let firstFrame = false;
   let route: TapRoute | null = null;
+  let slots = new Map<number, ReadonlyMap<string, number>>();
   return {
+    /** Knowledge Bloom: each rung's slots as last laid out, so the next layout keeps a still-valid label in its place. */
+    remember(layouts: readonly LabelLayout[]) { slots = new Map(layouts.map((l) => [l.rung, new Map(l.labels.map((p) => [p.id, p.slot ?? 0]))])); },
+    slotsOf: (rung: number): ReadonlyMap<string, number> | undefined => slots.get(rung),
     bind(next: CosmosCanvasProps) { props = next; },
     props: () => props,
     /** COSMOS E-2 final corrections (§4): the labels as last laid out at rest, for re-aiming a tap on a drawn name. */
@@ -943,6 +1161,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   // ── labels and the accessible marks: recomputed when a settle is aimed (and when the stage changes), never per frame ──
   const fontScale = PixelRatio.getFontScale();
   const labelFloor = props.labelFloor ?? undefined;
+  const labelReserved = props.labelReserved;
   const placement = useMemo((): LabelPlacementOptions => ({ floor: labelFloor, fit: world === 'PERSONAL' }), [labelFloor, world]);
   const labelLayouts = useMemo((): LabelLayout[] => {
     if (size === null || mode === 'PLATES_ONLY') return [];
@@ -951,9 +1170,12 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
       // The rung at rest is laid out at the settled camera's own scale (which differs from the rung's only in the
       // presentation-only overview); the others at their own rung's scale, where they are seen in a cross-fade.
       const scale = layer.rung === resting ? settled.camera.scale : rungScale(layer.rung);
-      return { rung: layer.rung, scale, labels: placeLabels(layer.labels, layer.rung, scale, settled.camera, size.width, size.height, settled.focusY, fontScale, rtl, placement) };
+      const options = labelReserved === undefined ? placement
+        : { ...placement, bloom: { reserved: labelReserved, focus: { x: size.width / 2, y: settled.focusY }, previous: host.slotsOf(layer.rung) } };
+      return { rung: layer.rung, scale, labels: placeLabels(layer.labels, layer.rung, scale, settled.camera, size.width, size.height, settled.focusY, fontScale, rtl, options) };
     }).filter((layout) => layout.labels.length > 0);
-  }, [stage, settled, size, fontScale, rtl, mode, placement]);
+  }, [stage, settled, size, fontScale, rtl, mode, placement, labelReserved, host]);
+  useLayoutEffect(() => { host.remember(labelLayouts); }, [host, labelLayouts]);
   useLayoutEffect(() => {
     host.routeTo(size === null ? null : { layout: labelLayouts.find((layout) => layout.rung === rung), origin: settled.camera, focusY: settled.focusY, width: size.width });
   }, [host, labelLayouts, rung, settled, size]);
@@ -1049,6 +1271,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: VOID },
   labelLayer: { position: 'absolute', left: 0, top: 0 },
   labelBox: { position: 'absolute', width: LABEL_WIDTH, alignItems: 'center' },
+  /** Knowledge Bloom: a hairline from a mark to its words where they stand off it; quiet, never a second look. */
+  leader: { position: 'absolute', height: StyleSheet.hairlineWidth, opacity: 0.32 },
   label: { textAlign: 'center', textShadowColor: SHADOW, textShadowOffset: { width: 0, height: 0 }, includeFontPadding: false },
   mark: { position: 'absolute' },
 });

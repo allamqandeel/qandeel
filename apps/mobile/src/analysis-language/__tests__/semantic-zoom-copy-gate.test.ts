@@ -1,24 +1,25 @@
-// SEMANTIC-ZOOM-RICHNESS-01 CP-1 / CP-2 Product Copy Gate — OPEN. The six `readingWords` rows and CP-2's `conversationsMore`, held byte-exact in both languages
-// (Arabic authoritative), all PROPOSED and none APPROVED until the Product Owner's Copy Gate decision. A row whose wording
-// changes here changes on purpose: the gate is the one place it is pinned.
+// SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate — CLOSED (the Product Owner's decision, 2026-12-04, §11). The seven
+// `readingWords` rows and CP-2's `conversationsMore`, held byte-exact in both languages (Arabic authoritative), all APPROVED.
+// A row whose wording changes here changes on purpose: the gate is the one place it is pinned.
 import { SEMANTIC_ZOOM_COPY_GATE, analysisCopy } from '../analysis-copy';
 
 const ROWS = {
   supportsIt: ['يدعمه', 'Supports it'],
-  challengesIt: ['يعارضه', 'Challenges it'],
+  challengesIt: ['يدعو لمراجعته', 'Challenges it'],
   notYetClear: ['لم يتّضح بعد', 'Not yet clear'],
   fromYourWords: ['من كلامك', 'From your words'],
   noLongerCurrent: ['لم تعد قائمة', 'No longer current'],
   recordsUnavailable: ['لا تتوفّر سجلات الأدلة لتلك اللحظة', "Evidence records for that moment aren't available"],
+  qandeelAsked: ['سأل قنديل', 'QANDEEL asked'],
 } as const;
 
 const CP2 = { conversationsMore: ['المزيد', 'More'] } as const;
 
-describe('SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate (CP-1 / CP-2) — OPEN', () => {
-  it('every row is PROPOSED, none APPROVED, each byte-exact in Arabic and English', () => {
-    expect(SEMANTIC_ZOOM_COPY_GATE.status).toMatch(/OPEN - 7 rows PROPOSED, pending the Product Owner/u);
-    expect(SEMANTIC_ZOOM_COPY_GATE.approved).toEqual([]);
-    expect([...SEMANTIC_ZOOM_COPY_GATE.proposed].sort()).toEqual([...Object.keys(ROWS).map((key) => `readingWords.${key}`), ...Object.keys(CP2)].sort());
+describe('SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate — CLOSED', () => {
+  it('every row is APPROVED, none PROPOSED, each byte-exact in Arabic and English', () => {
+    expect(SEMANTIC_ZOOM_COPY_GATE.status).toMatch(/CLOSED - 8 rows APPROVED by the Product Owner, 2026-12-04/u);
+    expect(SEMANTIC_ZOOM_COPY_GATE.proposed).toEqual([]);
+    expect([...SEMANTIC_ZOOM_COPY_GATE.approved].sort()).toEqual([...Object.keys(ROWS).map((key) => `readingWords.${key}`), ...Object.keys(CP2)].sort());
     for (const [index, language] of (['ar', 'en'] as const).entries()) {
       const words = analysisCopy(language).readingWords;
       expect(Object.keys(words).sort()).toEqual(Object.keys(ROWS).sort());

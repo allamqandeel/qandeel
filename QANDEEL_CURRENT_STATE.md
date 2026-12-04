@@ -1,9 +1,9 @@
 # QANDEEL — Current State
 
-> **`SEMANTIC-ZOOM-RICHNESS-01` — CP-1 + CP-2 IMPLEMENTED — ONE DRAFT PULL REQUEST FOR REVIEW AND CI — NOT MERGED, NOT CLOSED — 2026-12-03, latest (status only; a dated addendum; the entries below are kept as written):**
+> **`SEMANTIC-ZOOM-RICHNESS-01` — CP-1 + CP-2 IMPLEMENTED + FINAL CORRECTION ROUND (2026-12-04) — ONE DRAFT PULL REQUEST FOR REVIEW AND CI — DEVICE SESSION PENDING — NOT MERGED, NOT CLOSED — 2026-12-04, latest (status only; a dated addendum; the entries below are kept as written):**
 > `RECOVERY-01` Task 5, under the Product Owner's Final PO Visual Approval, Controlled Contract Correction & CP-1 / CP-2
 > Execution Authorization (the R1 visual direction approved; no merge authorized). See the [record](docs/e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) and the
-> candidate [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_CONTROLLED_AMENDMENT_v1.0.md) (H-1 – H-8, P-1 – P-5, R-1 – R-14), which binds only on merge.
+> candidate [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_CONTROLLED_AMENDMENT_v1.0.md) (H-1 – H-8, P-1 – P-5, R-1 – R-15, KB-1 – KB-8), which binds only on merge.
 > - **CP-1:**
 >   - the Personal map says statements from the Analytical Object rung on, under the one gate (live: 0200; Replay: H-2,
 >     the reliance AT TC, migration `0212` v4);
@@ -22,16 +22,27 @@
 >   - no E-C.
 > - **Security:** the superseded moment reads v1 – v3 lose `authenticated` EXECUTE, proved by a direct call
 >   (verify-0212 Z0a). No cross-user path exists.
-> - **Copy Gate:** 7 rows PROPOSED, none approved.
+> - **Copy Gate:** CLOSED, 8 rows APPROVED by the Product Owner (2026-12-04), «يدعو لمراجعته» and «سأل قنديل» among them.
 > - **HONOR and CI (2026-12-04):**
 >   - HONOR synthetic validation run (record §6): NAV-05, E-A and D-5a PASS.
 >   - Z-10 NOT MET as an absolute: about 2 fps cost from the words.
 >   - Two list layout defects were found on the device and corrected.
 >   - CI on the first head read once (record §8): Mobile lint corrected (CI R1); API and the iOS Targeted gate pass.
 >   - The iOS Replay and World gates failed per case, as they have on every branch since 2026-11-30.
->   - Decisions for the Product Owner: record §7.8 – §7.12.
-> - **Backlog:** no item admitted or tombstoned. Progress notes on `QAN-BL-NAV-05`, `QAN-BL-VIS-05` (proposed re-own
->   to Task 6), `QAN-BL-INTEL-09` and `QAN-BL-REPLAY-PUB-01` (P-3).
+>   - Decisions for the Product Owner: record §7.8 – §7.12, answered by the final correction round.
+> - **Final correction round (2026-12-04; record §10):**
+>   - Knowledge Bloom on the Personal world and its Replay: candidates, chrome reserved, words before names, stable
+>     slots, leaders, blocks. Shared and Public keep the frozen placement;
+>   - F-SZR-01 – 03 corrected, each with a negative control;
+>   - the Session Formal Question «سأل قنديل», from existing data only;
+>   - the placement's dominant cost (its sort) removed: 3 000 labels in 29 ms headless;
+>   - the device privacy guard (§17) self-tested 18 / 18;
+>   - NAV-05's live natural call retained by `QANDEEL-REAL-EXPERIENCE-02` (not tested);
+>   - no migration; projection V1 kept;
+>   - the consolidated HONOR session is PENDING the Product Owner's device.
+> - **Backlog:** no item admitted or tombstoned. Progress notes on `QAN-BL-NAV-05`, `QAN-BL-VIS-05` (Task 6 owns it by
+>   the Product Owner's §19; the field is reconciled in Task 5's closing change), `QAN-BL-INTEL-09` and
+>   `QAN-BL-REPLAY-PUB-01` (P-3).
 >
 > **`LIVE-KNOWLEDGE-MOTION-01` — FINAL COMPLETION — INTEGRATED ON `main` `62cd3c7a` (MAP-RECOVERY-01, PR #424, MERGED) — ONE PULL REQUEST FOR REVIEW — NOT MERGED, NOT CLOSED — 2026-12-03, latest (status only; a dated addendum; the entries below are kept as written):** `RECOVERY-01` Task 4, `QAN-BL-MOT-05` (`HIGH`, production-release blocker, **still open**; final acceptance `QANDEEL-REAL-EXPERIENCE-02`). This is under the Product Owner's Final Correction & Completion Authorization and Bounded Final Completion Directive, per the [record](docs/e2e/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_RECORD_v1.md) §11 and the candidate [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_LIVE_KNOWLEDGE_MOTION_01_CONTROLLED_AMENDMENT_v1.0.md), which binds only on merge.
 >

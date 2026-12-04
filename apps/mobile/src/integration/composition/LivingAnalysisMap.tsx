@@ -828,6 +828,9 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
     if (grounding !== undefined) readingDetails.push({ key: 'words', text: grounding, tone: 'QUOTE' });
     const unclear = sceneWords.unclear.get(id);
     if (unclear !== undefined) readingDetails.push({ key: 'unclear', text: unclear, tone: 'PLAIN' });
+    // Directive 2026-12-04 §10: the Formal Question QANDEEL asked about it in this conversation, whole.
+    const asked = sceneWords.questions.get(id);
+    if (asked !== undefined) readingDetails.push({ key: 'asked', text: asked, tone: 'PLAIN' });
     for (const e of sceneWords.evidence.get(id) ?? []) readingDetails.push({ key: `${e.role}:${e.materialId}`, text: e.text, tone: e.role });
   }
   const reading = disclosedReading === null ? null
