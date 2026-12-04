@@ -23,8 +23,9 @@ export class HypothesisReasoningContextService {
     // for THIS turn of THIS conversation - the most recently revised ones and the ones in the turn's context (bound to one
     // of the Session's topics, or whose evidence carries the words just said), the latter first - each with the day it
     // was formed and last revised, its topic's present name and its conversation's day, so the reply never mistakes a
-    // Reading's own dates for the dates of what it is about. The database selects; nothing is weighed here. Without a
-    // turn (a caller with no Session), the unchanged current list.
+    // Reading's own dates for the dates of what it is about. The database selects; nothing is weighed here; WHY a row was
+    // selected is kept as the result's diagnostics, not shown to the model (D-CTKL-09). Without a turn (a caller with no
+    // Session), the unchanged current list.
     const grounded = turn === undefined ? null : await this.hypotheses.listReadingContext(token, turn.sessionId, termsOf(turn.content));
     const candidates: HypothesisRecord[] = grounded ?? await this.hypotheses.listActiveForUser(userId, token);
     if (!Array.isArray(candidates) || candidates.length > (grounded ? MAX_READING_CONTEXT_CANDIDATES : MAX_ACTIVE_HYPOTHESES)) this.reject();
@@ -66,6 +67,7 @@ export class HypothesisReasoningContextService {
       if (!evaluationsByTarget.has(evaluation.target_id)) evaluationsByTarget.set(evaluation.target_id, evaluation);
     }
     const included: HypothesisReasoningItem[] = [];
+    const includedIds = new Set<string>();
     let chars = 0;
     for (const candidate of ordered) {
       if (included.length === MAX_MODEL_HYPOTHESES) break;
@@ -88,7 +90,7 @@ export class HypothesisReasoningContextService {
       };
       const itemChars = stringCharacterCount(item);
       if (chars + itemChars > MAX_HYPOTHESIS_CONTEXT_STRING_CHARS) break;
-      included.push(item); chars += itemChars;
+      included.push(item); includedIds.add(candidate.id); chars += itemChars;
     }
     if (included.length === 0) this.reject();
     return { coverageState: 'AVAILABLE', context: {
@@ -97,7 +99,9 @@ export class HypothesisReasoningContextService {
       candidateHypothesisCount: reliable.length, includedHypothesisCount: included.length,
       truncated: included.length < reliable.length, hypotheses: included,
       ...(grounded ? { today: dayOf(new Date().toISOString()), timeZone: 'UTC' as const } : {}),
-    } };
+    },
+    // D-CTKL-09: why each candidate was selected stays beside the context, never inside it (the model is handed `context`).
+    ...(grounded ? { selection: grounded.map((row) => ({ hypothesisId: row.id, selectedBy: row.selection, included: includedIds.has(row.id) })) } : {}) };
   }
 
   /** CTKL-01: the grounding columns of a reading-context row - the database's own, refused whole when malformed. */
@@ -150,10 +154,10 @@ const READING_SELECTIONS: ReadonlySet<string> = new Set(['RECENT', 'TOPIC_CONTIN
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 /** The calendar day (UTC) of an instant: the only grain the model is given, never a time. */
 const dayOf = (instant: string): string => new Date(instant).toISOString().slice(0, 10);
-function groundingFacets(row: HypothesisReadingContextRow): Pick<HypothesisReasoningItem, 'formedOn' | 'lastRevisedOn' | 'topic' | 'fromConversationOn' | 'selectedBy'> {
-  return { formedOn: dayOf(row.created_at), lastRevisedOn: dayOf(row.updated_at), topic: row.topic_name, fromConversationOn: row.conversation_started_on, selectedBy: row.selection };
+function groundingFacets(row: HypothesisReadingContextRow): Pick<HypothesisReasoningItem, 'formedOn' | 'lastRevisedOn' | 'topic' | 'fromConversationOn'> {
+  return { formedOn: dayOf(row.created_at), lastRevisedOn: dayOf(row.updated_at), topic: row.topic_name, fromConversationOn: row.conversation_started_on };
 }
 function validText(value: unknown, max: number): value is string { return typeof value === 'string' && value.length > 0 && value.trim() === value && [...value].length <= max; }
 function validStringList(value: unknown, maxItems: number, maxChars: number): value is string[] { return Array.isArray(value) && value.length <= maxItems && new Set(value).size === value.length && value.every((item) => validText(item, maxChars)); }
 function validIds(value: unknown, max: number): value is string[] { return Array.isArray(value) && value.length <= max && new Set(value).size === value.length && value.every((id) => typeof id === 'string' && id.length > 0); }
-function stringCharacterCount(value: HypothesisReasoningItem): number { return [value.statement, value.type, value.domain, value.scope, value.origin, value.status, ...value.assumptions, ...value.disconfirmingConditions, value.confidence.state, ...[value.topic, value.formedOn, value.lastRevisedOn, value.fromConversationOn, value.selectedBy].filter((text): text is string => typeof text === 'string'), ...(value.confidence.state === 'EXACT_CURRENT_VERSION_EVALUATED' ? [value.confidence.calibrationState, value.confidence.stability, value.confidence.policyVersion, ...value.confidence.missingInformationCodes] : [])].reduce((sum, text) => sum + [...text].length, 0); }
+function stringCharacterCount(value: HypothesisReasoningItem): number { return [value.statement, value.type, value.domain, value.scope, value.origin, value.status, ...value.assumptions, ...value.disconfirmingConditions, value.confidence.state, ...[value.topic, value.formedOn, value.lastRevisedOn, value.fromConversationOn].filter((text): text is string => typeof text === 'string'), ...(value.confidence.state === 'EXACT_CURRENT_VERSION_EVALUATED' ? [value.confidence.calibrationState, value.confidence.stability, value.confidence.policyVersion, ...value.confidence.missingInformationCodes] : [])].reduce((sum, text) => sum + [...text].length, 0); }

@@ -53,4 +53,24 @@ describe('INTEL-TM-01 HypothesisService reliance', () => {
     const { hypotheses } = service([item('a')], [row('a', 3, 'MAYBE')]);
     await expect(hypotheses.listReliableActiveForUser('user', 'token')).rejects.toBeInstanceOf(HypothesisEvidenceRelianceIntegrityError);
   });
+  // CTKL-01 (D-CTKL-04): a grounded reading context (0213) holds up to the recent 32 and the turn's own 16; the database
+  // answers at most 32 ids per read (0151 raises INVALID_HYPOTHESIS_RELIANCE_REQUEST above it), so the read is paged.
+  it('pages a reading context larger than one database read, judging each page against exactly its own items', async () => {
+    const items = Array.from({ length: 48 }, (_, index) => item(`h${String(index).padStart(2, '0')}`));
+    const repository = { readEvidenceReliance: jest.fn(async (_token: string, ids: string[]) => ids.map((id) => row(id, id === 'h40' ? 4 : 3, id === 'h05' ? 'REVIEW_PENDING' : 'NONE'))) };
+    const hypotheses = new HypothesisService(repository as unknown as HypothesisRepository, {} as EvidenceService);
+    const reliance = await hypotheses.readEvidenceReliance('token', items);
+    expect(repository.readEvidenceReliance).toHaveBeenCalledTimes(2);
+    expect(repository.readEvidenceReliance.mock.calls.map(([, ids]) => ids.length)).toEqual([32, 16]);
+    expect(repository.readEvidenceReliance.mock.calls[1][1][0]).toBe('h32');
+    expect(reliance.size).toBe(47); // h40, answered for another version, is absent and so never usable
+    expect(reliance.get('h05')).toBe('REVIEW_PENDING');
+    expect(reliableOnly(items, reliance).map(({ id }) => id)).toEqual(items.map(({ id }) => id).filter((id) => id !== 'h05' && id !== 'h40'));
+  });
+  it('fails closed when a page answers an id that belongs to another page', async () => {
+    const items = Array.from({ length: 33 }, (_, index) => item(`h${index}`));
+    const repository = { readEvidenceReliance: jest.fn(async (_token: string, ids: string[]) => (ids.length === 1 ? [row('h0', 3, 'NONE')] : ids.map((id) => row(id, 3, 'NONE')))) };
+    const hypotheses = new HypothesisService(repository as unknown as HypothesisRepository, {} as EvidenceService);
+    await expect(hypotheses.readEvidenceReliance('token', items)).rejects.toBeInstanceOf(HypothesisEvidenceRelianceIntegrityError);
+  });
 });

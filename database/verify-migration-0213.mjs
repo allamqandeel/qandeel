@@ -729,7 +729,7 @@ async function verifyBehaviour(report) {
       assert.deepEqual(Object.keys(found).sort(), [old, termed].sort(), 'the old Readings relevant to this turn, and not the one nobody asked about');
       const ymd = (d) => (d instanceof Date ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : String(d).slice(0, 10));
       assert.deepEqual([found[old].selection, found[old].topic_thread_id, found[old].topic_name, ymd(found[old].conversation_started_on)],
-        ['TOPIC_CONTINUITY', X, 'مشروع التخرج', ymd(new Date())], 'the present name of the topic (the alias of the person wins) and the day');
+        ['TOPIC_CONTINUITY', X, 'مشروع التخرج', new Date().toISOString().slice(0, 10)], 'the present name of the topic (the alias of the person wins) and the day the conversation began, in UTC (D-CTKL-05: one clock for every date the context carries, whatever time zone the database session runs in)');
       assert.deepEqual([found[termed].selection, found[termed].topic_thread_id], ['EVIDENCE_TERMS', null]);
       assert.deepEqual(Object.keys(inB[0]).sort(), ['assumptions', 'competing_hypothesis_ids', 'contradicting_evidence_ids', 'conversation_started_on', 'created_at', 'disconfirming_conditions', 'domain', 'id', 'origin', 'scope',
         'selection', 'statement', 'status', 'supporting_evidence_ids', 'topic_name', 'topic_thread_id', 'type', 'updated_at', 'user_id', 'version'], 'the repository\'s columns plus the four facets');

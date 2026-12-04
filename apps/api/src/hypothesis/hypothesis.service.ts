@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { randomUUID } from 'node:crypto';
 import { EvidenceService } from '../memory/evidence.service';
 import { canTransitionHypothesis } from './hypothesis-lifecycle';
-import { projectEvidenceReliance, reliableOnly, type HypothesisEvidenceChange } from './hypothesis-evidence-reliance';
+import { MAX_RELIANCE_READ_IDS, projectEvidenceReliance, reliableOnly, type HypothesisEvidenceChange } from './hypothesis-evidence-reliance';
 import { HypothesisRepository } from './hypothesis.repository';
 import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_READING_CONTEXT_RECENT, MAX_READING_CONTEXT_RELATED, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type CreateHypothesisInput, type EvidenceRole, type HypothesisReadingContextRow, type HypothesisRecord, type HypothesisStatus, type HypothesisView } from './hypothesis.types';
 
@@ -36,10 +36,17 @@ export class HypothesisService {
   /**
    * INTEL-TM-01 (PG-02): the version-pinned reliance of these owned Hypotheses, read after them. Only NONE may be relied
    * on; an item answered for another version, or not answered, is absent and so never usable. A malformed answer throws.
+   * CTKL-01 (D-CTKL-04): a grounded reading context may hold more items than the database answers in one read (the
+   * recent and the turn's own together, 0213), so the read is paged at the database's bound, each page judged against
+   * exactly the items it asked for; the order of the items is never changed by the read.
    */
   async readEvidenceReliance(token: string, hypotheses: readonly HypothesisRecord[]): Promise<ReadonlyMap<string, HypothesisEvidenceChange>> {
-    if (hypotheses.length === 0) return new Map();
-    return projectEvidenceReliance(hypotheses, await this.repository.readEvidenceReliance(token, hypotheses.map(({ id }) => id)));
+    const reliance = new Map<string, HypothesisEvidenceChange>();
+    for (let start = 0; start < hypotheses.length; start += MAX_RELIANCE_READ_IDS) {
+      const page = hypotheses.slice(start, start + MAX_RELIANCE_READ_IDS);
+      for (const [id, change] of projectEvidenceReliance(page, await this.repository.readEvidenceReliance(token, page.map(({ id }) => id)))) reliance.set(id, change);
+    }
+    return reliance;
   }
   /** INTEL-TM-01: the current Hypotheses QANDEEL may rely on. Every provider-facing reader uses this, never the raw list. */
   async listReliableActiveForUser(userId: string, token: string): Promise<HypothesisRecord[]> {

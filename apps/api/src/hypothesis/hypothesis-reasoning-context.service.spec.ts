@@ -113,8 +113,15 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
     expect(hypotheses.listReadingContext).toHaveBeenCalledWith('token', 'session-1', ['كلمن', 'شغل', 'مدير']);
     expect(hypotheses.listActiveForUser).not.toHaveBeenCalled();
     expect(result.context.hypotheses.map((item) => item.statement)).toEqual(['statement b', 'statement a']);
-    expect(result.context.hypotheses[0]).toMatchObject({ formedOn: '2026-03-01', lastRevisedOn: '2026-11-20', topic: 'الشغل', fromConversationOn: '2026-03-01', selectedBy: 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS' });
-    expect(result.context.hypotheses[1]).toMatchObject({ topic: null, fromConversationOn: null, selectedBy: 'RECENT' });
+    expect(result.context.hypotheses[0]).toMatchObject({ formedOn: '2026-03-01', lastRevisedOn: '2026-11-20', topic: 'الشغل', fromConversationOn: '2026-03-01' });
+    expect(result.context.hypotheses[1]).toMatchObject({ topic: null, fromConversationOn: null });
+    // D-CTKL-09: why an item was selected is diagnostics beside the context, never a field the model sees.
+    expect(result.context.hypotheses.some((item) => 'selectedBy' in item)).toBe(false);
+    expect(JSON.stringify(result.context)).not.toContain('selectedBy');
+    expect(result.selection).toEqual([
+      { hypothesisId: 'b', selectedBy: 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', included: true },
+      { hypothesisId: 'a', selectedBy: 'RECENT', included: true },
+    ]);
     expect(result.context.today).toMatch(/^\d{4}-\d{2}-\d{2}$/u); expect(result.context.timeZone).toBe('UTC');
   });
   it('without the turn, the unchanged current list, no grounding at all', async () => {
@@ -123,7 +130,7 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
     if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
     expect(hypotheses.listReadingContext).not.toHaveBeenCalled();
     expect(result.context.today).toBeUndefined(); expect(result.context.timeZone).toBeUndefined();
-    expect('selectedBy' in result.context.hypotheses[0]).toBe(false);
+    expect('selectedBy' in result.context.hypotheses[0]).toBe(false); expect(result.selection).toBeUndefined();
   });
   it('refuses a malformed grounding column, a page over the bound, and nothing else', async () => {
     for (const bad of [{ selection: 'NEWEST' as never }, { conversation_started_on: 'yesterday' }, { topic_name: '' }, { updated_at: 'not a time' }]) {

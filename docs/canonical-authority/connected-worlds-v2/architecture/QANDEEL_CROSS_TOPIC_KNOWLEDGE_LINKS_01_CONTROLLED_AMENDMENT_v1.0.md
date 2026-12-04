@@ -3,9 +3,13 @@
 **Status:** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (the Final PO Decisions, Controlled Contract
 Amendment & Parallel Execution Authorization, 2026-12-03: D-CTKL-01 option B, D-CTKL-02 option S2 as the sub-work
 package CTKL-01/SRS, D-CTKL-03, D-CTKL-04 expanded, the mandatory cross-session Reading evolution) — CP-1 IMPLEMENTED
-LOCALLY (migration 0213, the API) — CP-2 PENDING — NOT PUSHED — NOT MERGED — NOT EFFECTIVE`. It binds only when the
-CROSS-TOPIC-KNOWLEDGE-LINKS-01 pull request merges on the Product Owner's explicit authorization. Until then every
-provision it amends stays in force as written.
+LOCALLY (migration 0213, the API; checkpoint cebb5575) — CP-1 CONDITIONALLY ACCEPTED (ENGINEERING ONLY) BY THE PRODUCT
+OWNER'S CP-1 Conditional Acceptance — Final PO Decisions & Targeted Completion Authorization (2026-12-03), WHICH ADDS
+D-CTKL-05 (time zone, a CP-2 obligation), D-CTKL-09 (selectedBy internal) AND THE OWNERSHIP CORRECTIONS OF §5 — CP-2
+PENDING — NOT PUSHED — NOT MERGED — NOT EFFECTIVE`. It binds only when the CROSS-TOPIC-KNOWLEDGE-LINKS-01 pull request
+merges on the Product Owner's explicit authorization. Until then every provision it amends stays in force as written.
+Every statement below that a limit is removed, an item resolved or an observer unchanged is **conditional on CP-2's
+integrated evidence** (§5.4); none is claimed by this text alone.
 
 **Task:** `CROSS-TOPIC-KNOWLEDGE-LINKS-01 — Knowledge Across Conversations, Topics and Time` (`RECOVERY-01` Task 6; it
 receives `QAN-BL-INTEL-09` and admits `QAN-BL-INTEL-10`). **Discovery:** `CTKL-01_DISCOVERY_REPORT_v1` (outside the
@@ -57,7 +61,7 @@ existing authority. The model still decides whether anything relates, what a top
    (no anchor: written before `0213`) keeps `0210`'s commit-instant law unchanged; no anchor is invented for it and no
    history is rewritten.
 3. Consequences, stated so no one has to infer them: a relation recorded after the Live Head moved on is first known at
-   the Live Head of its record, never at a sealed position (`QAN-BL-INTEL-10` is removed); a Session that was already
+   the Live Head of its record, never at a sealed position (`QAN-BL-INTEL-10`'s database half; the item stays open until CP-2's integrated evidence, §5.4); a Session that was already
    open when another Session recorded a relation does not learn it by commit instant — it learns it only through its own
    events, while a Session begun afterwards knows it by baseline (the `0072` rule, now applied to relations); the Replay
    moment read v3 (`0211`) shows relations from the moment QANDEEL actually held them.
@@ -69,7 +73,8 @@ existing authority. The model still decides whether anything relates, what a top
 5. **The signal.** `get_session_live_state_v2` = v1's columns + `world_version`; the additive route
    `GET /conversation/sessions/:sessionId/temporal/v2` answers `SessionTemporalSnapshotV2 = SessionTemporalSnapshot &
    { worldVersion }`. v1 (the RPC, the route, the wire type) is untouched for installed builds. A client that compares the
-   revision re-reads the open head when it advances (CP-2; Task 5 owns the mobile delivery and the map).
+   revision re-reads the open head when it advances (CP-2; this task owns the temporal v2 mobile delivery and the knowledge-revision
+   refresh, on Task 5's shared renderer and map components - §5.1).
 
 ### C-3 — One topic's knowledge across conversations (D-CTKL-03, E-C)
 
@@ -81,7 +86,10 @@ existing authority. The model still decides whether anything relates, what a top
    contests, its latest exact-version Confidence, its open gaps and its competing Readings.
 2. Reused authority only: no new table, no derived meaning, no reordering by the API. Bounded pages (`limit` 1..64,
    default 32; `offset >= 0`) with a total count; an unowned or unknown topic is not found; another person reads
-   nothing. Task 5 presents it (CP-2); this amendment adds no screen.
+   nothing. This task owns E-C's authority, server read and client integration and completes it in CP-2, after Task 5
+   merges, on Task 5's components (§5.1); this amendment adds no screen. CP-2 verifies the page read for completeness under
+   changing knowledge - the offset form is incomplete when a Reading forms between two pages (record §7 item 9) - and
+   introduces no permanent cap.
 
 ### C-4 — The reply is grounded in time and topic (D-CTKL-04, mandatory and expanded)
 
@@ -91,16 +99,17 @@ existing authority. The model still decides whether anything relates, what a top
    index returns for the turn's own terms (the ONE Memory tokenizer, `memoryRetrievalTerms`). The database orders the
    in-context Readings first; the API keeps that order and its frozen bounds (8 items, 24 000 characters, focus first,
    contests next). Recency stays one signal; it is no longer the only one. No embedding, similarity, score or rank is
-   introduced; `QAN-BL-CTX-01` is not reopened.
+   introduced; `QAN-BL-CTX-01` is not reopened. The present reliance gate is read for every candidate, paged at the
+   database's bound of 32 ids (§5.5).
 2. Each item carries `formedOn` and `lastRevisedOn` (the days QANDEEL formed and last revised it, UTC), `topic` (its
-   topic's present name, or null), `fromConversationOn` (the day its conversation began, or null) and `selectedBy`
-   (`RECENT`, `TOPIC_CONTINUITY`, `EVIDENCE_TERMS`, `TOPIC_CONTINUITY_AND_EVIDENCE_TERMS`). The envelope carries `today`
-   and `timeZone: 'UTC'`. The model is told, in the same preamble, that these are the dates of QANDEEL's own knowledge and
-   never the dates of anything a Reading describes, that `today` is the one date to reason from, and that `selectedBy`
-   says nothing about strength or truth. `hypotheses.created_at` is never treated as an event date.
+   topic's present name, or null), `fromConversationOn` (the day its conversation began, in UTC, or null). Why an item is present (`RECENT`,
+   `TOPIC_CONTINUITY`, `EVIDENCE_TERMS`, both) is an internal diagnostic the service returns beside the context and never
+   puts on the wire to the model (D-CTKL-09, §5.2). The envelope carries `today` and `timeZone: 'UTC'`. The model is told,
+   in the same preamble, that these are the dates of QANDEEL's own knowledge and never the dates of anything a Reading
+   describes, and that `today` is the one date to reason from. `hypotheses.created_at` is never treated as an event date.
 3. A caller that names no Session (the W3-CORR-U compiled proof, any Session-less caller) gets the unchanged current list
-   with no grounding facets. The person's time zone is not known server-side; `UTC` is stated explicitly and the gap is
-   reported to the Product Owner, not papered over.
+   with no grounding facets. Until CP-2 delivers D-CTKL-05 (§5.3) the person's time zone is not known server-side; `UTC`
+   is stated explicitly and every day the context carries is computed on that one clock.
 
 ### C-5 — A Reading grows in the conversation where its topic continues (the mandatory cross-session evolution)
 
@@ -121,8 +130,9 @@ existing authority. The model still decides whether anything relates, what a top
 No new relationship kind or storage beyond the anchor columns; no Reading↔Reading cross-topic relation storage
 (nothing authoritative produces it); no prompt restriction; no relevance ranking; no voice remediation; no Replay
 restriction; no second projection or notification mechanism; no polling; no backfill of legacy relation records; no
-change to Motion's observer (`knowledge-motion.ts`): under C-2 its `later()` branch sees formation, revision and
-withdrawal, and its `same()` branch becomes unreachable for relations, without a line changed.
+change to Motion's observer (`knowledge-motion.ts`) is made: under C-2 its `later()` branch is expected to see formation,
+revision and withdrawal, and its `same()` branch to become unreachable for relations, without a line changed - an
+expectation confirmed only by CP-2's integrated evidence (§5.4).
 
 ## 3. Amendments to earlier authority (each binds only on merge)
 
@@ -131,16 +141,56 @@ withdrawal, and its `same()` branch becomes unreachable for relations, without a
 | INTEL-RECOVERY-01 amendment, R-12.4 | "The historical view (`server_read_thread_relations_v1` with a position) answers what was understood AT that position" | The historical view answers what QANDEEL **held** at that position: a relation understood at `understood_sp` is known in Session S from its disclosure anchor onward — `(anchor_session_id = S AND anchor_session_position <= TC) OR anchor_world_version <= baseline(S)` — and a legacy record (no anchor) by `0210`'s commit-instant law. "Never earlier than its unit's position" stands; "known at that position" now also means "recorded before that position sealed". |
 | `0211` (header authority: "0210's law: a record of that session at or before it, or a record written before the unit at that position was committed") | the relation law the authorized reads wrap | Superseded for anchored records by C-2.2; `0211`'s reads (`thread_relations_known_v1`, `get_my_thread_relations_v1`, the Replay moment read v3) are unchanged in shape and wrap `0213`'s redefined reader. The applied migration file is historical text and is not edited; the authoritative statement is `0213`'s header and this table. |
 | `0072` wording (the availability law; [`historical-projection-v1.md`](../../../historical-projection-v1.md)) | "Availability of an event in Session S at TC is exactly: `(session_id = S AND session_position <= TC) OR world_version <= baseline(S)`" | One sentence added: a World Semantic Clock version may carry no event row (a name, alias or relation revision); membership is by event version ≤ baseline, so such a version is harmless. The relation ledger's anchored records are a family under the law. |
-| LIVE-KNOWLEDGE-MOTION-01 amendment, K-1.4 | "The minimum authoritative distinction … is for the Product Owner" | Decided (D-CTKL-02, S2): the `0210` writer advances the World Semantic Clock and anchors each record; the four residual limits of K-1.4 are withdrawn on merge (a relation written between two reads of one revision is seen at its own later revision and animates; a withdrawal is stated at its own revision; another Session's relation is known by this Session's events or baseline, never by position alone; nothing plays "one commit late" for want of a revision). K-1.4's same-revision rule stays as written — it is simply never reached for relations. |
+| LIVE-KNOWLEDGE-MOTION-01 amendment, K-1.4 | "The minimum authoritative distinction … is for the Product Owner" | Decided (D-CTKL-02, S2): the `0210` writer advances the World Semantic Clock and anchors each record; the four residual limits of K-1.4 are expected to fall, their withdrawal confirmed only by CP-2's integrated evidence (§5.4) (a relation written between two reads of one revision is seen at its own later revision and animates; a withdrawal is stated at its own revision; another Session's relation is known by this Session's events or baseline, never by position alone; nothing plays "one commit late" for want of a revision). K-1.4's same-revision rule stays as written — it is simply never reached for relations. |
 
 ## 4. Reconciled with
 
 - `QAN-BL-INTEL-09`: resolved in authority by C-1 (CP-1); its exit criterion (live disclosure proven on a physical
   device) is CP-2's.
-- `QAN-BL-INTEL-10` (admitted by this task): removed by C-2.3 on merge.
+- `QAN-BL-INTEL-10` (admitted by this task): its database half resolved by C-2.3; open until CP-2's integrated evidence
+  (§5.4), tombstoned only then.
 - `QAN-BL-VIS-05`: owned by `SEMANTIC-ZOOM-RICHNESS-01` while Task 5 is open; re-owned to `CTKL-01/SRS` at Task 5's
   closure, as Task 5 proposed; its exit criterion is CP-2's HONOR proof.
 - `QAN-BL-CTX-01`: not reopened; C-4 is additive provenance and database-side selection by two existing authorities, not
-  a relevance ranking; its owner stays `QAN-CTX-01`.
+  a relevance ranking; its owner stays `QAN-CTX-01`. The targeted completion recorded in it the cross-conversation
+  retrieval portion CP-1 addresses, what still needs proof and the residual that stays with its owner (§5.6; record §11.3).
 - `QAN-BL-INTEL-07`, `QAN-BL-MOT-05`, `QAN-BL-VOICE-10/11`, `QAN-BL-INTEL-08`, `QAN-BL-CI-07`: unchanged;
   `HONOR-CORR-01` stays suspended.
+
+## 5. The CP-1 Conditional Acceptance (2026-12-03) and the targeted completion (2026-12-04)
+
+The Product Owner's "CP-1 Conditional Acceptance — Final PO Decisions & Targeted Completion Authorization" granted
+**conditional engineering acceptance** of CP-1 — not knowledge acceptance, not temporal-authority acceptance, not
+real-intelligence acceptance — and corrected this amendment as follows. Evidence: the
+[record](../../../e2e/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md) §11 – §14.
+
+1. **Ownership (the directive's §11).** Task 5 (`SEMANTIC-ZOOM-RICHNESS-01`) owns the shared renderer, the five-depth
+   presentation, the R1 visual direction, PEEK, E-A / E-B and its own Replay / Export presentation contract. This task
+   owns E-C's authority, server read and client integration; the temporal v2 mobile delivery and the knowledge-revision
+   refresh; the correction transport; the reuse of Task 5's components; the integrated acceptance. E-C is completed in
+   this task's CP-2, after Task 5 merges, on Task 5's components. CP-2 verifies E-C's offset pagination for completeness
+   under changing knowledge (the targeted completion found it incomplete: a formation between two pages shifts every
+   later offset — record §7 item 9); the correction introduces no permanent cap.
+2. **D-CTKL-09.** `selectedBy` is internal only: not on the wire to the model, not in the preamble. The selection is a
+   diagnostic the reasoning-context service returns beside the context.
+3. **D-CTKL-05 (a CP-2 obligation of this task, not deferred).** The mobile client sends its IANA time zone as an
+   additive, backward-compatible field; the server validates it; the person's local date is derived from server time in
+   that zone; instants are persisted in UTC; an absent or invalid zone falls back to UTC, stated; `formedOn`,
+   `lastRevisedOn`, `fromConversationOn`, `today` and the dates a Reading describes stay five distinct things. The server
+   half is already in `0213`: every day the context carries is computed on the one UTC clock (the conversation's day was
+   evaluated in the database session's zone — a CP-1 defect, fixed with a negative control).
+4. **What stays conditional until CP-2's integrated evidence.** "All four residual limits of K-1.4 removed" (§3), "no
+   change to Motion's observer" (C-6), "every formation, revision and withdrawal is seen at its own revision" (C-2.3,
+   C-6) and "`QAN-BL-INTEL-10` resolved by the migration alone" (§4) are expectations the database half supports; none
+   is confirmed by this text. `QAN-BL-INTEL-09`, `QAN-BL-INTEL-10` and `QAN-BL-VIS-05` stay open until that evidence.
+5. **A CP-1 defect in C-4's path, fixed.** The reliance read behind C-4.1 sent up to 48 candidate ids in one call and the
+   database refuses more than 32, so every grounded context larger than the recent window — the cross-topic case —
+   was dropped whole before the model saw it. The read is now paged at the database's bound, each page judged against
+   its own items; the contract pins are untouched.
+6. **Reading relationships, consultation events and the retrieval cut.** Nothing new is designed here. The record
+   proposes the smallest legitimate extension for deep Reading relationships (§13: a relationship is itself a Reading),
+   names the consultation gap (§7 item 6) and the abundance cut (§7 item 7) and asks for decisions; no ledger, protocol,
+   taxonomy, ranking or threshold enters authority without them.
+7. **`CTKL-01 REAL-INTELLIGENCE ACCEPTANCE`** replaces the name `QRE-02` for the real-provider plan (record §8); before
+   any paid run the task returns the synthetic conversations, questions, provider / model, call counts, cost, evidence
+   and acceptance method, including the implicit cross-topic scenario.

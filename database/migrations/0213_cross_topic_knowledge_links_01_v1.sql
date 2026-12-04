@@ -556,7 +556,8 @@ END$$;
 -- conversation, to a topic of this Session), EVIDENCE_TERMS (linked as evidence to a Memory the 0171 index answers for
 -- the message's terms), or TOPIC_CONTINUITY_AND_EVIDENCE_TERMS. A recent row that is also relevant says the relevance.
 -- Each row carries its topic's present name (the person's alias, QANDEEL's name, the grounding wording) and the day its
--- conversation began. The present reliance gate is the caller's (hypothesis_evidence_reliance_v1), read after this.
+-- conversation began (in UTC, explicitly: the one clock of every date the context carries, whatever time zone the database
+-- session runs in - D-CTKL-05). The present reliance gate is the caller's (hypothesis_evidence_reliance_v1), read after this.
 CREATE FUNCTION public.get_my_reading_context_v1(p_session_id uuid, p_terms text[], p_recent_limit integer DEFAULT 32, p_relevant_limit integer DEFAULT 16)
 RETURNS TABLE (id uuid, user_id uuid, statement text, type text, domain text, scope text, origin text, status text, version integer,
                supporting_evidence_ids text[], contradicting_evidence_ids text[], competing_hypothesis_ids uuid[],
@@ -615,7 +616,7 @@ BEGIN
               ELSE 'RECENT' END AS selection,
          tp.thread_id AS topic_thread_id,
          tp.name AS topic_name,
-         (SELECT s.created_at::date FROM public.conversation_sessions s
+         (SELECT (s.created_at AT TIME ZONE 'UTC')::date FROM public.conversation_sessions s
            WHERE s.user_id = caller AND a.scope = 'CONVERSATION_SESSION:' || s.id::text) AS conversation_started_on
     FROM active a
     JOIN chosen c ON c.id = a.id

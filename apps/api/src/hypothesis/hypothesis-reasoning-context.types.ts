@@ -29,14 +29,25 @@ export interface HypothesisReasoningItem {
   /**
    * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-04, migration 0213) - present only on a grounded context (one built for a turn
    * of a conversation): the day QANDEEL first formed this Reading and the day it last revised it (never the day of
-   * anything the Reading is about), the present name of the topic it is bound to, the day the conversation it belongs to
-   * began, and why it is in this context at all (recent, the turn's topic continuity, the turn's own words).
+   * anything the Reading is about), the present name of the topic it is bound to, and the day the conversation it belongs
+   * to began. Why the item is here at all is NOT sent to the model (D-CTKL-09): it is the result's `selection`.
    */
   formedOn?: string;
   lastRevisedOn?: string;
   topic?: string | null;
   fromConversationOn?: string | null;
-  selectedBy?: HypothesisReadingSelection;
+}
+
+/**
+ * CTKL-01 (D-CTKL-09): retrieval provenance, kept OUT of the model-visible context - for every candidate of a grounded
+ * context, why the database selected it (recent, the turn's topic continuity, the turn's own words) and whether it
+ * reached the model. Read by retrieval tests, the context-selection diagnostics and the limited real-provider
+ * evaluation; never serialized into a provider request.
+ */
+export interface HypothesisReasoningSelectionDiagnostic {
+  readonly hypothesisId: string;
+  readonly selectedBy: HypothesisReadingSelection;
+  readonly included: boolean;
 }
 
 /** CTKL-01: the turn a grounded context is built for - the conversation it belongs to and the words just said. */
@@ -57,7 +68,8 @@ export interface HypothesisReasoningContext {
 
 export type HypothesisReasoningContextResult =
   | { coverageState: 'EMPTY'; candidateHypothesisCount: 0 }
-  | { coverageState: 'AVAILABLE'; context: HypothesisReasoningContext };
+  /** `selection` (CTKL-01, D-CTKL-09): present only on a grounded context; the orchestrators hand the model `context` alone. */
+  | { coverageState: 'AVAILABLE'; context: HypothesisReasoningContext; selection?: readonly HypothesisReasoningSelectionDiagnostic[] };
 
 export class HypothesisReasoningInvariantError extends Error {
   constructor() { super('HYPOTHESIS_REASONING_CONTEXT_INVARIANT'); this.name = 'HypothesisReasoningInvariantError'; }
