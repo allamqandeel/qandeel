@@ -563,7 +563,26 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   assert.equal((knowledgeLinks.match(/conversation_threads\b/gu) ?? []).length, 9, `${KNOWLEDGE_LINKS_MIGRATION} names the Thread table exactly nine times: ownership reads`);
   assert.equal((knowledgeLinks.match(/conversation_thread_homes/gu) ?? []).length, 1, `${KNOWLEDGE_LINKS_MIGRATION} names the Home table exactly once: 0199's read JOIN`);
   assert.match(knowledgeLinks, /JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id/u, `${KNOWLEDGE_LINKS_MIGRATION} reads a committed Home by its Thread, as 0199 does`);
-  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04), declared:
+  // 0214 re-states 0213's reply-context read as get_my_reading_context_v2, whose topic join reads the caller's OWN Threads
+  // by id and owner - its one mention of the Thread table - and whose session doors read Thread ids through 0213's helper.
+  // It ALTERs only the AI ledger's family CHECK and CREATEs four Reading tables (the keys, their index terms, the proposal
+  // that precedes them, the embedding index), whose REFERENCES name the Reading, the person and the execution. It
+  // creates, alters, writes or deletes no Thread / Home row, references no Thread, names no Home and defines no placement.
+  // Exempt on exactly those terms; pinned by database/verify-migration-0214.mjs.
+  const RETRIEVAL_MIGRATION = '0214_cross_topic_knowledge_links_01_semantic_retrieval_v1.sql';
+  const retrieval = read(`database/migrations/${RETRIEVAL_MIGRATION}`);
+  assert.doesNotMatch(retrieval, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|REFERENCES public\.conversation_thread|conversation_thread_homes|thread_establish|ThreadEstablished|thread_home|home_anchor|canonical_spatial|osdap|home_placement/iu,
+    `${RETRIEVAL_MIGRATION} creates, writes or restructures no Thread / Home table, references no Thread, names no Home and computes no placement`);
+  assert.deepEqual(retrieval.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu), ['ALTER TABLE public.ai_provider_calls', 'ALTER TABLE public.ai_provider_calls',
+    'CREATE TABLE public.reading_retrieval_keys', 'CREATE TABLE public.reading_retrieval_terms', 'CREATE TABLE public.reading_retrieval_key_proposals', 'CREATE TABLE public.reading_embeddings'],
+    `${RETRIEVAL_MIGRATION} alters only the ledger's family CHECK and creates the four Reading tables`);
+  assert.deepEqual(retrieval.match(/REFERENCES public\.\w+/gu), ['REFERENCES public.hypotheses', 'REFERENCES public.users', 'REFERENCES public.post_response_intelligence_executions',
+    'REFERENCES public.hypotheses', 'REFERENCES public.post_response_intelligence_executions', 'REFERENCES public.users', 'REFERENCES public.hypotheses'],
+    `${RETRIEVAL_MIGRATION} references the Reading, the person and the execution; no Thread`);
+  assert.equal((retrieval.match(/conversation_threads\b/gu) ?? []).length, 1, `${RETRIEVAL_MIGRATION} names the Thread table exactly once: the reply context's topic join, an ownership read`);
+  assert.match(retrieval, /JOIN public\.conversation_threads t ON t\.id = b\.thread_id AND t\.user_id = caller/u, `${RETRIEVAL_MIGRATION} reads only the caller's own Threads`);
+  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       // (0191's half coordinator checks and reads the World Thread-identity clock exactly as the FINAL 0071 coordinator
       // does - its stale-token contract - and touches no Thread or Home row; that clock's name is all it carries.)

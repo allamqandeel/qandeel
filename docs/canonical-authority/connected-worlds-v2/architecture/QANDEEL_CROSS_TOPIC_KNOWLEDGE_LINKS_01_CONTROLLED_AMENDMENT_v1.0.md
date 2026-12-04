@@ -173,6 +173,32 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
    position, attributed to its own fresh Memory, authorized by the same batch core; the model still decides whether
    anything relates. The live-call path is CP-2.
 
+### C-9 — Reading Retrieval Keys, the Reading embedding index and the hybrid read (the Product Owner's directive of 2026-12-04; `0214`)
+
+1. **Retrieval Keys are lookup aids, never knowledge.** The generation that forms a Reading may propose up to sixteen
+   short keys for it in the same call; no second call is made for them. The server keeps only lawful keys and derives the
+   Reading's index terms from its own words and its keys through the one `0171` tokenizer. Keys and terms are written in
+   the transaction that persists the Readings (the C-7 pattern), are erased with the Reading and the account, and are
+   never Evidence, never a fact about the person, never shown and never a Replay moment.
+2. **The embedding index is lifecycle-aware.** One vector per (Reading, model, dimensions, text format), bound to the
+   sha256 of the exact text it embeds. A changed text is new work, an unchanged one is never re-embedded, configurations
+   never mix in a read, and a retired or erased Reading leaves the index with it. Each person's texts are embedded under
+   that person's own attribution and settled in the provider-neutral ledger (`READING_RETRIEVAL_EMBEDDING`).
+3. **The hybrid read.** `get_my_reading_context_v2` replaces `v1` for every client role. It returns `v1`'s rows plus two
+   doors (the Reading's index terms; meaning) and one rank per door; without a query embedding and without Reading terms
+   it is exactly `v1`. Embeddings retrieve candidates only: they never form, revise, admit or rank knowledge on their own
+   and never decide what is true.
+4. **One fused order, no reserved shares.** The reply's grounded candidates are ordered by reciprocal rank fusion of the
+   doors (k = 60, no weights). This is the first relevance ordering of the reply context and is the directive's
+   Adaptive Knowledge Context; it amends C-4's "not a relevance ranking" for the order of grounded candidates only. The
+   priorities and bounds of C-4 are unchanged (the discussed item, then contested items, then this order; 8 items;
+   24,000 characters). No per-turn model call selects context.
+5. **Degradation is the lexical path.** A missing, failed or timed-out query embedding leaves the read's lexical doors
+   exactly as they were; nothing throws and no model is substituted. `READING_EMBEDDINGS` is `off` by default and stays
+   off in any foreground path at scale until pgvector (`0215`) replaces the exact SQL cosine (record §16.5).
+6. Every statement of C-9 binds only on merge. Its real-provider evidence (semantic recall, the 512 / 768 / 1536
+   comparison, rated cost) is the approved verification of record §16.8 and is not claimed here.
+
 ## 3. Amendments to earlier authority (each binds only on merge)
 
 | Authority | Provision | Amended wording |
@@ -194,7 +220,8 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
   a relevance ranking; its owner stays `QAN-CTX-01`. The targeted completion recorded in it the cross-conversation
   retrieval portion CP-1 addresses, what still needs proof and the residual that stays with its owner (§5.6; record §11.3).
   Step B appended the abundance measurement (D-CTKL-13; no bound, order or ranking changed), C-8 and the D-CTKL-12
-  recommendation (§5.8).
+  recommendation (§5.8). The hybrid-retrieval directive (2026-12-04) introduced the first relevance order of grounded
+  candidates (C-9.4, `0214`); the abundance measurement and the CP-2 tracking table are appended to it (record §16).
 - `QAN-BL-INTEL-07`, `QAN-BL-MOT-05`, `QAN-BL-VOICE-10/11`, `QAN-BL-INTEL-08`, `QAN-BL-CI-07`: unchanged;
   `HONOR-CORR-01` stays suspended.
 
@@ -246,3 +273,9 @@ real-intelligence acceptance — and corrected this amendment as follows. Eviden
    no dialect dictionary. The directive's §10: the reliance leaf parse-once and the reply-context read's one correction
    with identical semantics proven (record §15.4). Every statement of C-7 / C-8 binds only on merge; the same-SP and
    Replay proofs of a relationship Reading and of a supplied Reading's development are CP-2's integrated evidence.
+9. **Hybrid retrieval (2026-12-05, the Product Owner's "OpenAI Intelligence Adoption, Hybrid Retrieval, Adaptive
+   Knowledge Context & CP-2 Completion", 2026-12-04).** GPT-6 Luna is the primary brain, DeepSeek retained and not the
+   default, no fallback. C-9 adds Reading Retrieval Keys, the lifecycle-aware embedding index and the hybrid read v2
+   (`0214`; `v1` retired). Delivered locally with FAKE providers only; no paid call was made. `0215` (pgvector) and the
+   real-provider verification wait for the Product Owner's permission and approval (record §16.6, §16.8). Every
+   untested CP-2 requirement is tracked in record §16.7.

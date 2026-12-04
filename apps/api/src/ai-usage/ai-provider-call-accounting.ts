@@ -4,6 +4,7 @@ import {
   ABSENT_AI_USAGE,
   AI_MODEL_IDENTITY,
   AI_PROVIDER_OPERATION,
+  type AiEmbeddingOperation,
   type AiFeatureFamily,
   type AiProcessingPath,
   type AiProvider,
@@ -37,8 +38,8 @@ export interface AiProviderCallBeginRecord {
   readonly sourceTurnId: string | null;
   readonly provider: AiProvider;
   readonly requestedModel: string;
-  readonly operation: AiProviderOperation;
-  readonly featureFamily: AiFeatureFamily;
+  readonly operation: AiProviderOperation | AiEmbeddingOperation;
+  readonly featureFamily: AiProviderCallDescriptor['featureFamily'];
   readonly processingPath: AiProcessingPath | null;
   /** S8A-04 CP2 (0175): the Shared World and its causing message, both or neither; never with a session or turn. */
   readonly sourceWorldId?: string;
@@ -50,6 +51,8 @@ export interface AiProviderCallSettleRecord {
   readonly userId: string;
   readonly outcome: AiProviderCallOutcome;
   readonly usage: NormalizedAiUsage;
+  /** CTKL-01 (0214): the operation, when it is not the provider's one text operation (an embedding settles through v2). */
+  readonly operation?: AiEmbeddingOperation;
 }
 
 /** The durable ledger (migration 0135, service-role channel). */
@@ -61,7 +64,7 @@ export interface AiProviderCallLedger {
 /** Bounded, fail-soft operational signals. Labels are closed registries; never an id, a model string or a payload. */
 export interface AiProviderCallAccountingSignals {
   recordAiProviderCallAccounting(stage: 'begin' | 'settle', outcome: 'success' | 'failure' | 'unattributed'): void;
-  recordAiProviderCallSettlement(provider: AiProvider, featureFamily: AiFeatureFamily, outcome: AiProviderCallOutcome, usage: NormalizedAiUsage): void;
+  recordAiProviderCallSettlement(provider: AiProvider, featureFamily: AiProviderCallDescriptor['featureFamily'], outcome: AiProviderCallOutcome, usage: NormalizedAiUsage): void;
 }
 
 /** The correlation the request already holds (session / user turn), used only to fill a gap in the attribution. */
@@ -123,7 +126,7 @@ export class AiProviderCallAccounting {
         sourceTurnId: attribution.sourceTurnId ?? correlation?.turn_id ?? null,
         provider: descriptor.provider,
         requestedModel: descriptor.requestedModel,
-        operation: AI_PROVIDER_OPERATION[descriptor.provider],
+        operation: descriptor.operation ?? AI_PROVIDER_OPERATION[descriptor.provider],
         featureFamily: descriptor.featureFamily,
         processingPath: attribution.processingPath ?? null,
         ...(shared ? { sourceWorldId: attribution.sourceWorldId, sourceSharedMaterialId: attribution.sourceSharedMaterialId } : {}),
@@ -135,7 +138,7 @@ export class AiProviderCallAccounting {
     this.signal('begin', 'success');
 
     const settle = (outcome: AiProviderCallOutcome, usage: NormalizedAiUsage) =>
-      this.settle(descriptor, { callId, userId: attribution.userId, outcome, usage });
+      this.settle(descriptor, { callId, userId: attribution.userId, outcome, usage, ...(descriptor.operation ? { operation: descriptor.operation } : {}) });
 
     if (signal?.aborted) {
       await settle('CANCELLED_BEFORE_PROVIDER', ABSENT_AI_USAGE);

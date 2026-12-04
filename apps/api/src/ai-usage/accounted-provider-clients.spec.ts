@@ -1,5 +1,6 @@
 import * as transports from './accounted-provider-clients';
-import { accountedDeepSeekChatCompletionsClient, accountedOpenAIResponsesClient, accountedOpenAIResponsesStream } from './accounted-provider-clients';
+import { accountedDeepSeekChatCompletionsClient, accountedOpenAIEmbeddingsClient, accountedOpenAIResponsesClient, accountedOpenAIResponsesStream } from './accounted-provider-clients';
+import { normalizeOpenAIEmbeddingsUsage } from './ai-usage-normalization';
 import { AiProviderCallAccounting, AiProviderCallAccountingUnavailableError, type AiProviderCallBeginRecord, type AiProviderCallSettleRecord } from './ai-provider-call-accounting';
 import { runWithAiUsageAttribution } from './ai-usage-attribution';
 import { SupabaseAiProviderCallLedger } from './ai-provider-call-ledger.repository';
@@ -20,12 +21,14 @@ function recordingAccounting(beginFails = false) {
 const attributed = <T>(work: () => Promise<T>) => runWithAiUsageAttribution({ userId: USER }, work);
 
 describe('AI-COST-01 accounted provider transports', () => {
-  it('CROSS-TOPIC-KNOWLEDGE-LINKS-01: exactly two accounted transports, one per brain provider, each with its streamed counterpart', () => {
+  it('CROSS-TOPIC-KNOWLEDGE-LINKS-01: two accounted brain transports, each with its streamed counterpart, and the one embeddings transport', () => {
     // RE-ANCHORED from S8A-03 (D1): DeepSeek Chat Completions was the only accounted transport (S8B-04 CP2 added its stream).
     // The Product Owner's OpenAI adoption (2026-12-04) adds the OpenAI Responses transport and its stream; nothing else.
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05): the same directive's hybrid retrieval adds
+    // the OpenAI Embeddings transport (text-embedding-3-small), accounted under READING_RETRIEVAL_EMBEDDING.
     expect(Object.keys(transports).sort()).toEqual([
       'accountedDeepSeekChatCompletionsClient', 'accountedDeepSeekStreamingChatCompletions',
-      'accountedOpenAIResponsesClient', 'accountedOpenAIResponsesStream',
+      'accountedOpenAIEmbeddingsClient', 'accountedOpenAIResponsesClient', 'accountedOpenAIResponsesStream',
     ]);
   });
 
@@ -245,5 +248,47 @@ describe('S8A-04 CP2 — AI-COST-01 Shared correlation (Controlled Amendment §5
       .rejects.toBeInstanceOf(AiProviderCallAccountingUnavailableError);
     expect(create).not.toHaveBeenCalled();
     expect(r.begun).toHaveLength(0);
+  });
+});
+
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214): an embedding is one accounted attempt of its own operation, family and
+// usage partition (INPUT_TOKEN only), settled through settle v2 - never v1, which partitions by provider and refuses it.
+describe('CTKL-01 — accounted OpenAI embeddings (0214)', () => {
+  const response = { object: 'list', data: [{ index: 0, embedding: [0.6, 0.8] }], model: 'text-embedding-3-small', usage: { prompt_tokens: 7, total_tokens: 7 } };
+  it('begins the embeddings operation under the person\'s attribution before the request and settles INPUT_TOKEN only', async () => {
+    const r = recordingAccounting();
+    const create = jest.fn(async (_body: unknown, _options?: unknown) => { expect(r.begun).toHaveLength(1); return response; });
+    const client = accountedOpenAIEmbeddingsClient({ embeddings: { create } }, r.accounting);
+    const body = { model: 'text-embedding-3-small', input: ['a'], dimensions: 512, encoding_format: 'float' };
+    const options = { timeout: 5, maxRetries: 0 as const };
+    await expect(attributed(() => client.embeddings.create(body as never, options as never))).resolves.toBe(response);
+    expect(create).toHaveBeenCalledWith(body, options);
+    expect(r.begun[0]).toMatchObject({ provider: 'OPENAI', operation: 'OPENAI_EMBEDDINGS_CREATE', requestedModel: 'text-embedding-3-small', featureFamily: 'READING_RETRIEVAL_EMBEDDING', userId: USER });
+    expect(r.settled[0]).toMatchObject({ outcome: 'SUCCEEDED', operation: 'OPENAI_EMBEDDINGS_CREATE', usage: { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 7 } } });
+  });
+  it('without a durable intent there is no request', async () => {
+    const r = recordingAccounting(true);
+    const create = jest.fn(async (_body: unknown, _options?: unknown) => response);
+    const client = accountedOpenAIEmbeddingsClient({ embeddings: { create } }, r.accounting);
+    await expect(attributed(() => client.embeddings.create({ model: 'text-embedding-3-small', input: ['a'] } as never))).rejects.toBeDefined();
+    expect(create).not.toHaveBeenCalled();
+  });
+  it('normalizes the provider report: prompt_tokens is the input; a missing or contradictory report is ABSENT, never zero', () => {
+    expect(normalizeOpenAIEmbeddingsUsage(response)).toMatchObject({ completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 7 } });
+    expect(normalizeOpenAIEmbeddingsUsage({ usage: { prompt_tokens: 7 } })).toMatchObject({ completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 7 } });
+    for (const bad of [{}, { usage: null }, { usage: { total_tokens: 7 } }, { usage: { prompt_tokens: 7, total_tokens: 9 } }, { usage: { prompt_tokens: -1 } }, { usage: { prompt_tokens: 1.5 } }]) {
+      expect(normalizeOpenAIEmbeddingsUsage(bad)).toMatchObject({ completeness: 'ABSENT' });
+    }
+  });
+  it('the ledger settles an embedding through settle v2 with the provider-reported source, and everything else through v1', async () => {
+    const rpc = jest.fn().mockResolvedValue([{ settle_outcome: 'SETTLED' }]);
+    const ledger = new SupabaseAiProviderCallLedger({ rpc });
+    await ledger.settle({ callId: 'e', userId: USER, outcome: 'SUCCEEDED', operation: 'OPENAI_EMBEDDINGS_CREATE', usage: { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 7 } } });
+    await ledger.settle({ callId: 't', userId: USER, outcome: 'SUCCEEDED', usage: { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 1, OUTPUT_TOKEN: 1 } } });
+    expect(rpc).toHaveBeenNthCalledWith(1, 'settle_ai_provider_call_v2', {
+      p_call_id: 'e', p_user_id: USER, p_outcome: 'SUCCEEDED', p_usage_completeness: 'COMPLETE', p_usage: { INPUT_TOKEN: 7 }, p_usage_source: 'PROVIDER_REPORTED',
+    });
+    expect(rpc.mock.calls[1][0]).toBe('settle_ai_provider_call_v1');
+    expect(rpc.mock.calls[1][1]).not.toHaveProperty('p_usage_source');
   });
 });

@@ -74,6 +74,8 @@ export interface HypothesisCandidateProposal {
    * candidate; the server never repairs or infers a relation.
    */
   relatedReadingIds?: string[];
+  /** CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): retrieval aid written in the same call; the server keeps only lawful keys. */
+  retrievalKeys?: string[];
 }
 
 export interface HypothesisCandidateGenerator {

@@ -52,7 +52,7 @@ describe('BrainHypothesisCandidateGenerator', () => {
     expect(schemaOf(body).properties.candidates).toMatchObject({ type: 'array', minItems: 0, maxItems: 5 });
     expect(schemaOf(body).properties.candidates.items).toMatchObject({
       type: 'object', additionalProperties: false,
-      required: ['statement', 'type', 'domain', 'scope', 'supportingEvidenceIds', 'contradictingEvidenceIds', 'assumptions', 'disconfirmingConditions'],
+      required: ['statement', 'type', 'domain', 'scope', 'supportingEvidenceIds', 'contradictingEvidenceIds', 'assumptions', 'disconfirmingConditions', 'retrievalKeys'],
     });
     expect(JSON.stringify(body)).not.toContain('private-user');
     expect(JSON.stringify(body)).not.toContain(config.apiKey);
@@ -103,7 +103,7 @@ describe('BrainHypothesisCandidateGenerator', () => {
     await expect(new BrainHypothesisCandidateGenerator(config, clientOf(http)).generate(grounded)).resolves.toEqual([groundedProposal]);
     const body = http.mock.calls[0][0];
     expect(schemaOf(body).properties.candidates.items.required).toEqual([
-      'statement', 'type', 'domain', 'scope', 'supportingEvidenceIds', 'contradictingEvidenceIds', 'assumptions', 'disconfirmingConditions', 'subjectGroundingHandles',
+      'statement', 'type', 'domain', 'scope', 'supportingEvidenceIds', 'contradictingEvidenceIds', 'assumptions', 'disconfirmingConditions', 'retrievalKeys', 'subjectGroundingHandles',
     ]);
     expect(schemaOf(body).properties.candidates.items.properties.subjectGroundingHandles).toEqual({
       type: 'array', minItems: 0, maxItems: 8, items: { type: 'string', enum: [HANDLE_A, HANDLE_B] },
@@ -151,7 +151,7 @@ describe('BrainHypothesisCandidateGenerator', () => {
     await expect(new BrainHypothesisCandidateGenerator(config, clientOf(http)).generate(relatable)).resolves.toEqual([relatedProposal]);
     const body = http.mock.calls[0][0];
     expect(schemaOf(body).properties.candidates.items.required).toEqual([
-      'statement', 'type', 'domain', 'scope', 'supportingEvidenceIds', 'contradictingEvidenceIds', 'assumptions', 'disconfirmingConditions', 'relatedReadingIds',
+      'statement', 'type', 'domain', 'scope', 'supportingEvidenceIds', 'contradictingEvidenceIds', 'assumptions', 'disconfirmingConditions', 'retrievalKeys', 'relatedReadingIds',
     ]);
     expect(schemaOf(body).properties.candidates.items.properties.relatedReadingIds).toEqual({
       type: 'array', minItems: 0, maxItems: 8, items: { type: 'string', enum: [READING_A, READING_B] },
@@ -320,5 +320,30 @@ describe('BrainHypothesisCandidateGenerator', () => {
     expect(system.content).toContain(MACHINE_ASR_SOURCE_GUIDANCE);
     expect(user.content).toContain('"source":"MACHINE_ASR"');
     expect(user.content).toContain('"confirmedByTyping":true');
+  });
+
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the Reading Retrieval Keys are written in this same call - never a second call.
+  it('asks every proposal for at most sixteen Retrieval Keys in the same call, as a retrieval aid only', async () => {
+    const keyed = { ...proposal, retrievalKeys: ['ضغط الوقت', 'deadline pressure', 'الشغل'] };
+    const http = jest.fn().mockResolvedValue(completion(generated([keyed])));
+    await expect(new BrainHypothesisCandidateGenerator(config, clientOf(http)).generate(request)).resolves.toEqual([keyed]);
+    expect(http).toHaveBeenCalledTimes(1);
+    const body = http.mock.calls[0][0];
+    expect(schemaOf(body).properties.candidates.items.properties.retrievalKeys).toEqual({ type: 'array', minItems: 0, maxItems: 16, items: { type: 'string' } });
+    expect(body.instructions).toContain('set retrievalKeys to at most sixteen short lookup keys');
+    expect(body.instructions).toContain('never Evidence, never a fact about the person and never shown to anyone');
+  });
+
+  it('keeps a proposal whose keys are absent or imperfect strings (the server keeps the lawful ones) and refuses a non-string key', async () => {
+    const imperfect = { ...proposal, retrievalKeys: ['  padded  ', 'x'.repeat(80), 'dup', 'dup', ''] };
+    const http = jest.fn().mockResolvedValueOnce(completion(generated([proposal]))).mockResolvedValueOnce(completion(generated([imperfect])));
+    const generator = new BrainHypothesisCandidateGenerator(config, clientOf(http));
+    await expect(generator.generate(request)).resolves.toEqual([proposal]);
+    await expect(generator.generate(request)).resolves.toEqual([imperfect]);
+    for (const bad of [[1], 'key', Array.from({ length: 65 }, (_, i) => `k${i}`)]) {
+      const refused = jest.fn().mockResolvedValue(completion(generated([{ ...proposal, retrievalKeys: bad }])));
+      await expect(new BrainHypothesisCandidateGenerator(config, clientOf(refused)).generate(request))
+        .rejects.toEqual(new HypothesisCandidateGeneratorError('INVALID_STRUCTURED_OUTPUT'));
+    }
   });
 });

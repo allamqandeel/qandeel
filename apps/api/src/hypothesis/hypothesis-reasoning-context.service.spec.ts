@@ -4,7 +4,10 @@ import { CONFIDENCE_POLICY_VERSION, type ConfidenceEvaluationRecord } from './co
 import { HypothesisReasoningContextService } from './hypothesis-reasoning-context.service';
 import { HypothesisReasoningInvariantError, MAX_HYPOTHESIS_CONTEXT_STRING_CHARS, MAX_MODEL_HYPOTHESES } from './hypothesis-reasoning-context.types';
 import { HypothesisService } from './hypothesis.service';
-import { MAX_READING_CONTEXT_CANDIDATES, type HypothesisReadingContextRow, type HypothesisRecord } from './hypothesis.types';
+import { MAX_ACTIVE_HYPOTHESES, MAX_READING_CONTEXT_CANDIDATES, type HypothesisReadingContextRow, type HypothesisRecord } from './hypothesis.types';
+import { READING_FUSION_K, fusedOrder } from './reading-rank-fusion';
+import { readingQueryEmbedding } from './reading-query-embedding';
+import { fakeReadingEmbedder } from '../model-router/embeddings/fake-reading-embedder';
 
 const hypothesis = (id: string, statement = `statement ${id}`, version = 2): HypothesisRecord => ({
   id, user_id: 'user', statement, type: 'CAUSAL', domain: 'GENERAL', scope: 'current conversation',
@@ -96,7 +99,8 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
   const confidence = { listExactVersionsForTargets: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<ConfidenceRepository>;
   const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
     ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
-    selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_on: null, ...extra,
+    selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_on: null,
+    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, ...extra,
   });
   const make = (rows: HypothesisReadingContextRow[]) => {
     const hypotheses = {
@@ -105,12 +109,13 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
     } as unknown as jest.Mocked<HypothesisService>;
     return { hypotheses, service: new HypothesisReasoningContextService(hypotheses, evidence, confidence) };
   };
-  it('reads the reading context for the turn with its tokenized words, keeps the database order, and grounds each item and the envelope', async () => {
-    const inContext = row('b', { selection: 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', topic_thread_id: 't1', topic_name: 'الشغل', conversation_started_on: '2026-03-01' });
-    const { hypotheses, service } = make([inContext, row('a')]);
+  it('reads the reading context for the turn with its tokenized words, offers the fused order, and grounds each item and the envelope', async () => {
+    const inContext = row('b', { selection: 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', topic_thread_id: 't1', topic_name: 'الشغل', conversation_started_on: '2026-03-01', topic_rank: 1, evidence_terms_rank: 1 });
+    const { hypotheses, service } = make([row('a', { recent_rank: 1 }), inContext]);
     const result = await service.build('user', 'token', { sessionId: 'session-1', content: 'كلمني عن الشغل والمدير' });
     if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
-    expect(hypotheses.listReadingContext).toHaveBeenCalledWith('token', 'session-1', ['كلمن', 'شغل', 'مدير']);
+    // CTKL-01 (0214): no embedder is configured here, so the read has no meaning query (the lexical doors only).
+    expect(hypotheses.listReadingContext).toHaveBeenCalledWith('token', 'session-1', ['كلمن', 'شغل', 'مدير'], null);
     expect(hypotheses.listActiveForUser).not.toHaveBeenCalled();
     expect(result.context.hypotheses.map((item) => item.statement)).toEqual(['statement b', 'statement a']);
     expect(result.context.hypotheses[0]).toMatchObject({ formedOn: '2026-03-01', lastRevisedOn: '2026-11-20', topic: 'الشغل', fromConversationOn: '2026-03-01' });
@@ -119,9 +124,10 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
     expect(result.context.hypotheses.some((item) => 'selectedBy' in item)).toBe(false);
     expect(JSON.stringify(result.context)).not.toContain('selectedBy');
     expect(result.selection).toEqual([
-      { hypothesisId: 'b', selectedBy: 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', included: true },
-      { hypothesisId: 'a', selectedBy: 'RECENT', included: true },
+      { hypothesisId: 'a', selectedBy: 'RECENT', included: true, retrievedBy: ['RECENT'], fusedRank: 2 },
+      { hypothesisId: 'b', selectedBy: 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', included: true, retrievedBy: ['TOPIC_CONTINUITY', 'EVIDENCE_TERMS'], fusedRank: 1 },
     ]);
+    expect(result.meaningDoor).toBe('OFF');
     expect(result.context.today).toMatch(/^\d{4}-\d{2}-\d{2}$/u); expect(result.context.timeZone).toBe('UTC');
   });
   it('without the turn, the unchanged current list, no grounding at all', async () => {
@@ -133,7 +139,9 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
     expect('selectedBy' in result.context.hypotheses[0]).toBe(false); expect(result.selection).toBeUndefined();
   });
   it('refuses a malformed grounding column, a page over the bound, and nothing else', async () => {
-    for (const bad of [{ selection: 'NEWEST' as never }, { conversation_started_on: 'yesterday' }, { topic_name: '' }, { updated_at: 'not a time' }]) {
+    for (const bad of [{ selection: 'NEWEST' as never }, { conversation_started_on: 'yesterday' }, { topic_name: '' }, { updated_at: 'not a time' },
+      // CTKL-01 (0214): a door rank is a positive whole number or null - nothing else, and never missing.
+      { meaning_rank: 0 }, { recent_rank: 1.5 }, { reading_terms_rank: -1 }, { topic_rank: undefined as never }, { evidence_terms_rank: '1' as never }]) {
       const { service } = make([row('a', bad)]);
       await expect(service.build('user', 'token', { sessionId: 's', content: 'x' })).rejects.toBeInstanceOf(HypothesisReasoningInvariantError);
     }
@@ -184,5 +192,84 @@ describe('HypothesisReasoningContextService — INTEL-TM-01 evidence reliance', 
       readEvidenceReliance: jest.fn().mockRejectedValue(new Error('upstream')),
     } as unknown as jest.Mocked<HypothesisService>;
     await expect(new HypothesisReasoningContextService(hypotheses, evidence, confidence).build('user', 'token')).rejects.toThrow('upstream');
+  });
+});
+
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214): the hybrid read. The doors' ranks are fused by reciprocal rank fusion
+// (k = 60, the method's constant), the turn's meaning query is asked once and degrades to the lexical doors on any failure,
+// and the exact-version confidence of a grounded context larger than one confidence read is read in pages.
+describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)', () => {
+  const evidence = { listEligibleForUser: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<EvidenceService>;
+  const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
+    ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
+    selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_on: null,
+    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, ...extra,
+  });
+  const make = (rows: HypothesisReadingContextRow[], queryEmbedding?: unknown, confidence?: unknown) => {
+    const hypotheses = {
+      listReadingContext: jest.fn().mockResolvedValue(rows), listActiveForUser: jest.fn().mockResolvedValue([]),
+      readEvidenceReliance: jest.fn(async (_token: string, items: readonly HypothesisRecord[]) => new Map(items.map(({ id }) => [id, 'NONE']))),
+    } as unknown as jest.Mocked<HypothesisService>;
+    const confidenceRepository = (confidence ?? { listExactVersionsForTargets: jest.fn().mockResolvedValue([]) }) as jest.Mocked<ConfidenceRepository>;
+    return { hypotheses, confidenceRepository, service: new HypothesisReasoningContextService(hypotheses, evidence, confidenceRepository, undefined, queryEmbedding as never) };
+  };
+
+  it('fuses the doors by reciprocal rank: a Reading found by two doors rises above a first place in one; ties keep the database order', () => {
+    const rows = [row('first-recent', { recent_rank: 1 }), row('two-doors', { recent_rank: 3, meaning_rank: 2 }), row('tie-a', { reading_terms_rank: 5 }), row('tie-b', { meaning_rank: 5 })];
+    expect(READING_FUSION_K).toBe(60);
+    expect(1 / (60 + 3) + 1 / (60 + 2)).toBeGreaterThan(1 / (60 + 1));
+    expect(fusedOrder(rows).map(({ id }) => id)).toEqual(['two-doors', 'first-recent', 'tie-a', 'tie-b']);
+    expect(fusedOrder([rows[3], rows[2]]).map(({ id }) => id)).toEqual(['tie-b', 'tie-a']);
+  });
+
+  it('reserves no slots: eight Readings of one door fill the eight places when they rank higher', async () => {
+    const rows = [
+      ...Array.from({ length: 8 }, (_, i) => row(`meaning-${i}`, { selection: 'MEANING', meaning_rank: i + 1, recent_rank: i + 1 })),
+      ...Array.from({ length: 4 }, (_, i) => row(`recent-${i}`, { recent_rank: 9 + i })),
+    ];
+    const { service } = make(rows);
+    const result = await service.build('user', 'token', { sessionId: 's', content: 'x' });
+    if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
+    expect(result.context.hypotheses.map((item) => item.statement)).toEqual(Array.from({ length: 8 }, (_, i) => `statement meaning-${i}`));
+    expect(result.selection?.filter((item) => item.included).map((item) => item.hypothesisId)).toEqual(Array.from({ length: 8 }, (_, i) => `meaning-${i}`));
+    expect(JSON.stringify(result.context)).not.toMatch(/retrievedBy|fusedRank|selectedBy|_rank/u);
+  });
+
+  it('asks the meaning door once with the turn and passes the query of the configured model and dimensions', async () => {
+    const embedder = fakeReadingEmbedder(512);
+    const { hypotheses, service } = make([row('a', { selection: 'MEANING', meaning_rank: 1 })], readingQueryEmbedding(embedder, 1000));
+    const result = await service.build('user', 'token', { sessionId: 's', content: 'الشغل والمدير' });
+    if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
+    expect(embedder.calls).toBe(1);
+    const query = hypotheses.listReadingContext.mock.calls[0][3] as { embedding: number[]; model: string; dimensions: number };
+    expect(query).toMatchObject({ model: embedder.configuration.model, dimensions: 512 });
+    expect(query.embedding).toHaveLength(512);
+    expect(result.meaningDoor).toBe('QUERIED');
+    expect(result.selection?.[0]).toMatchObject({ retrievedBy: ['MEANING'], fusedRank: 1 });
+  });
+
+  it('degrades to the lexical doors when the embedding fails or times out, and never fails the context', async () => {
+    for (const embedder of [fakeReadingEmbedder(512, { fail: () => true }), { configuration: fakeReadingEmbedder(512).configuration, embed: () => new Promise<never>(() => undefined) }]) {
+      const { hypotheses, service } = make([row('a', { recent_rank: 1 })], readingQueryEmbedding(embedder as never, 50));
+      const result = await service.build('user', 'token', { sessionId: 's', content: 'كلام' });
+      if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
+      expect(hypotheses.listReadingContext.mock.calls[0][3]).toBeNull();
+      expect(result.meaningDoor).toBe('DEGRADED');
+      expect(result.context.hypotheses).toHaveLength(1);
+    }
+  });
+
+  it('reads the exact-version confidence of a context larger than one confidence read in pages, each within its bound', async () => {
+    const rows = Array.from({ length: MAX_ACTIVE_HYPOTHESES + 8 }, (_, i) => row(`r${i}`, { recent_rank: i + 1 }));
+    // The repository's own bound (confidence.repository): a read of more targets than MAX_ACTIVE_HYPOTHESES throws.
+    const listExactVersionsForTargets = jest.fn(async (_t: string, _u: string, targets: ReadonlyArray<{ id: string; version: number }>) => {
+      if (targets.length > MAX_ACTIVE_HYPOTHESES) throw new Error('CONFIDENCE_BULK_TARGET_BOUND_EXCEEDED');
+      return [];
+    });
+    const { service } = make(rows, undefined, { listExactVersionsForTargets });
+    const result = await service.build('user', 'token', { sessionId: 's', content: 'x' });
+    expect(result.coverageState).toBe('AVAILABLE');
+    expect(listExactVersionsForTargets.mock.calls.map((call) => call[2].length)).toEqual([MAX_ACTIVE_HYPOTHESES, 8]);
+    expect(listExactVersionsForTargets.mock.calls.flatMap((call) => call[2].map(({ id }) => id))).toEqual(rows.map(({ id }) => id));
   });
 });

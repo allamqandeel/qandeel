@@ -21,6 +21,8 @@ const src = {
   controller: read('apps/api/src/understanding/understanding.controller.ts'),
   reasoning: read('apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts'),
   reasoningTypes: read('apps/api/src/hypothesis/hypothesis-reasoning-context.types.ts'),
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the one place the read's doors are fused.
+  fusion: read('apps/api/src/hypothesis/reading-rank-fusion.ts'),
   api: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
   mobileController: read('apps/mobile/src/understanding/understanding-controller.ts'),
   strip: read('apps/mobile/src/understanding/UnderstandingDiscussionStrip.tsx'),
@@ -156,7 +158,19 @@ function providerPriorityViolations(world) {
   if (!/const ordered = \[\n\s+\.\.\.reliable\.filter\(\(\{ id \}\) => id === discussedId\),\n\s+\.\.\.reliable\.filter\(\(\{ id \}\) => id !== discussedId && underReview\.has\(id\)\),\n\s+\.\.\.reliable\.filter\(\(\{ id \}\) => id !== discussedId && !underReview\.has\(id\)\),\n\s+\];/u.test(code)) out.push('contests have no priority over ordinary items (20)');
   if (!/export const MAX_MODEL_HYPOTHESES = 8;/u.test(world.reasoningTypes) || !/export const MAX_HYPOTHESIS_CONTEXT_STRING_CHARS = 24_000;/u.test(world.reasoningTypes)) out.push('the hard bound was raised (21)');
   if (!/if \(included\.length === MAX_MODEL_HYPOTHESES\) break;/u.test(code) || !/if \(chars \+ itemChars > MAX_HYPOTHESIS_CONTEXT_STRING_CHARS\) break;/u.test(code)) out.push('the bound is not enforced — every hypothesis can be sent (22)');
-  if (/embedding|similarity|cosine|relevance|\.sort\(|\brank\w*\(|\bscore\w*\(/iu.test(code)) out.push('relevance ranking smuggled in (23)');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval
+  // directive, 2026-12-04): the "repository order" of a grounded context is the database's doors fused by reciprocal rank
+  // fusion in reading-rank-fusion (k = 60, no weights, no reserved share), and the turn may open the meaning door through
+  // the READING_QUERY_EMBEDDING seam. The service itself still computes no similarity, no relevance, no sort and no score:
+  // only the seam's names are set aside before the same detector runs, and the fusion module is held to exactly RRF.
+  const seamFree = code.replace(/READING_QUERY_EMBEDDING|ReadingQueryEmbedding|ReadingQueryOutcome|queryEmbedding|embedQuery|reading-query-embedding/gu, '');
+  if (/embedding|similarity|cosine|relevance|\.sort\(|\brank\w*\(|\bscore\w*\(/iu.test(seamFree)) out.push('relevance ranking smuggled in (23)');
+  if (!/const candidates: HypothesisRecord\[\] = grounded \? fusedOrder\(grounded\) : await this\.hypotheses\.listActiveForUser\(userId, token\);/u.test(code)) out.push('the grounded order is not the fused order of the database\'s doors (23)');
+  const fusion = ts(world.fusion);
+  if (!/export const READING_FUSION_K = 60;/u.test(fusion)
+    || !/READING_RANK_COLUMNS\.reduce\(\(sum, column\) => \(row\[column\] === null \? sum : sum \+ 1 \/ \(READING_FUSION_K \+ \(row\[column\] as number\)\)\), 0\)/u.test(fusion)
+    || !/\.sort\(\(x, y\) => \(y\.score - x\.score\) \|\| \(x\.at - y\.at\)\)/u.test(fusion)
+    || /similarity|cosine|relevance|weight|\* ?\d|Math\./iu.test(fusion)) out.push('the fusion is not exactly reciprocal rank fusion of the database\'s ranks (23)');
   // U-1's exact-version rule stays: the focus is honoured only at the exact version the database holds.
   if (!/candidates\.some\(\(\{ id, version \}\) => id === focus\.hypothesis_id && version === focus\.hypothesis_version\)/u.test(code)) out.push('the focus is silently rebound in the API instead of the database');
   return out;
@@ -263,6 +277,10 @@ const PLANTED = [
   ['21 MAX_MODEL_HYPOTHESES raised to hide the bug', 'providerPriorityViolations', () => plant('reasoningTypes', 'export const MAX_MODEL_HYPOTHESES = 8;', 'export const MAX_MODEL_HYPOTHESES = 32;')],
   ['22 all 32 hypotheses are sent', 'providerPriorityViolations', () => plant('reasoning', '      if (included.length === MAX_MODEL_HYPOTHESES) break;\n', '')],
   ['23 relevance ranking smuggled in', 'providerPriorityViolations', () => plant('reasoning', '    const eligibleIds = new Set(', '    ordered.sort((left, right) => relevance(right) - relevance(left));\n    const eligibleIds = new Set(')],
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the fusion is held to exactly RRF; a door weight or a similarity is caught.
+  ['23b a door weight smuggled into the fusion', 'providerPriorityViolations', () => plant('fusion', 'sum + 1 / (READING_FUSION_K + (row[column] as number))', 'sum + (column === \'meaning_rank\' ? 2 : 1) / (READING_FUSION_K + (row[column] as number))')],
+  ['23c the service ranks by the query embedding itself', 'providerPriorityViolations', () => plant('reasoning', '    const eligibleIds = new Set(', '    const nearest = cosine(meaning);\n    const eligibleIds = new Set(')],
+  ['23d the grounded order bypasses the fusion', 'providerPriorityViolations', () => plant('reasoning', 'grounded ? fusedOrder(grounded) :', 'grounded ? grounded :')],
   ['24 U-4 telemetry duplicated on the resolution', 'resolutionBoundaryViolations', () => plant('service', "        case 'NOT_UNDER_REVIEW':\n", "        case 'NOT_UNDER_REVIEW':\n          this.telemetry.recordOperationalOutcome('UNDERSTANDING_CONFIDENCE', 'confidence_reevaluate', 'success');\n")],
   ['25 YOU_DISAGREED disappears after resolution', 'historyViolations', () => plant('service', 'const contested = contests.flatMap(', "const contested = contests.filter((row) => row.lifecycle === 'UNDER_REVIEW').flatMap(")],
   ['25b the evolution reads only open contests', 'historyViolations', () => plant('repository', "      user_id: `eq.${userId}`, hypothesis_id: `eq.${hypothesisId}`, order: 'created_at.desc,id.asc', limit: String(MAX_DETAIL_EVOLUTION),\n    });\n    return this.dataApi.request<UnderstandingContestHistoryRow[]>", "      user_id: `eq.${userId}`, hypothesis_id: `eq.${hypothesisId}`, lifecycle: 'eq.UNDER_REVIEW', order: 'created_at.desc,id.asc', limit: String(MAX_DETAIL_EVOLUTION),\n    });\n    return this.dataApi.request<UnderstandingContestHistoryRow[]>")],

@@ -425,7 +425,8 @@ async function verifyCatalogue(report) {
       // RE-ANCHORED by MAP-RECOVERY-01 (2026-12-03, the Product Owner's Final CI Remediation authorization; amendment R-5, FIX-2; a declared re-anchor): exactly 0211, the topic relations read, follows 0210.
       '0211_map_recovery_01_v1.sql',
       // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (2026-12-03, the Product Owner's CP-1 / CP-2 execution authorization; a declared re-anchor): exactly 0212, the historical reliance and the conversations list, follows 0211.
-      '0212_semantic_zoom_richness_01_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212');
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-05, the Product Owner's Final Decisions of 2026-12-03 and the directive of 2026-12-04; a declared re-anchor): exactly 0213, the knowledge links, follows 0212, and exactly 0214, the hybrid Reading retrieval, follows 0213.
+      '0212_semantic_zoom_richness_01_v1.sql', '0213_cross_topic_knowledge_links_01_v1.sql', '0214_cross_topic_knowledge_links_01_semantic_retrieval_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214');
     const sql = readFileSync(new URL(`./migrations/${M0195}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
     const code = sql.replace(/^\s*--.*$/gmu, '').replace(/\$\$[\s\S]*?\$\$/gu, '$$$$');
     assert.equal((code.match(/^BEGIN;$/gmu) ?? []).length, 1);

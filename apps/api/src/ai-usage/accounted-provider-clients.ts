@@ -13,8 +13,8 @@
 // the one the adapter's server configuration put in the request. Nothing is read from a client request body.
 
 import type { AiProviderCallAccounting } from './ai-provider-call-accounting';
-import { normalizeDeepSeekChatCompletionsUsage, normalizeOpenAIResponsesUsage } from './ai-usage-normalization';
-import type { AiFeatureFamily } from './ai-usage.types';
+import { normalizeDeepSeekChatCompletionsUsage, normalizeOpenAIEmbeddingsUsage, normalizeOpenAIResponsesUsage } from './ai-usage-normalization';
+import { AI_EMBEDDING_OPERATION, type AiFeatureFamily } from './ai-usage.types';
 
 function modelOf(body: unknown): string {
   const model = (body as { model?: unknown } | null)?.model;
@@ -214,4 +214,25 @@ export function accountedOpenAIResponsesStream(
       options.signal,
     );
   return { stream };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214): the OpenAI Embeddings transport - text-embedding-3-small, the Reading
+// index and the turn's meaning-door query. Its own operation (OPENAI_EMBEDDINGS_CREATE) and family
+// (READING_RETRIEVAL_EMBEDDING): one attempt, one ledger row, settled through settle v2 with exactly INPUT_TOKEN.
+// ---------------------------------------------------------------------------------------------------------------
+
+interface EmbeddingsCreateClient {
+  embeddings: { create(...args: never[]): Promise<unknown> };
+}
+
+/** An OpenAI Embeddings client whose every `embeddings.create` is one accounted attempt. */
+export function accountedOpenAIEmbeddingsClient<C extends EmbeddingsCreateClient>(client: C, accounting: AiProviderCallAccounting): C {
+  const create = (body: unknown, options?: unknown) => accounting.track(
+    { provider: 'OPENAI', requestedModel: modelOf(body), featureFamily: 'READING_RETRIEVAL_EMBEDDING', operation: AI_EMBEDDING_OPERATION },
+    () => (client.embeddings.create as (b: unknown, o?: unknown) => Promise<unknown>)(body, options),
+    normalizeOpenAIEmbeddingsUsage,
+    signalOf(options),
+  );
+  return { embeddings: { create } } as unknown as C;
 }

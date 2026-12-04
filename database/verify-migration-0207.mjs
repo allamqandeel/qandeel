@@ -507,9 +507,10 @@ async function verifyCatalogue(report) {
       // RE-ANCHORED by INTEL-RECOVERY-01 (2026-12-02, a declared re-anchor): exactly 0210, the intelligence recovery, follows 0209.
       // RE-ANCHORED by MAP-RECOVERY-01 (2026-12-03, amendment R-5, FIX-2; a declared re-anchor): exactly 0211, the topic relations read, follows 0210.
       // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (2026-12-03; a declared re-anchor): exactly 0212 follows 0211. Previously: slice(-6), ending at 0211.
-      assert.deepEqual(files.slice(-7), [M0206, M0207, '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql', '0210_intel_recovery_01_v1.sql',
-        '0211_map_recovery_01_v1.sql', '0212_semantic_zoom_richness_01_v1.sql'],
-        '0207 follows 0206; exactly 0208 follows 0207, 0209 follows 0208, 0210 follows 0209, 0211 follows 0210, and 0212 follows 0211');
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-05; a declared re-anchor): exactly 0213 follows 0212 and 0214 follows 0213. Previously: slice(-7), ending at 0212.
+      assert.deepEqual(files.slice(-9), [M0206, M0207, '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql', '0210_intel_recovery_01_v1.sql',
+        '0211_map_recovery_01_v1.sql', '0212_semantic_zoom_richness_01_v1.sql', '0213_cross_topic_knowledge_links_01_v1.sql', '0214_cross_topic_knowledge_links_01_semantic_retrieval_v1.sql'],
+        '0207 follows 0206; exactly 0208 follows 0207, 0209 follows 0208, 0210 follows 0209, 0211 follows 0210, 0212 follows 0211, 0213 follows 0212, and 0214 follows 0213');
     } else {
       assert.equal(files.at(-1), M0207, '0207 is the last migration');
       assert.equal(files.at(-2), M0206, '0207 follows 0206');

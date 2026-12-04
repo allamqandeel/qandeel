@@ -1754,7 +1754,7 @@ describe('ConversationOrchestratorService', () => {
 
   it('CTKL-01 (§12, D-CTKL-11): records the Readings the reply received for the open turn, before it completes; fail-soft', async () => {
     const context = { contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 2, includedHypothesisCount: 1, truncated: true, hypotheses: [{ statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'USER_PROPOSED' as const, status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0, assumptions: [], disconfirmingConditions: [], confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 } }] };
-    const selection = [{ hypothesisId: 'reading-a', selectedBy: 'TOPIC_CONTINUITY' as const, included: true }, { hypothesisId: 'reading-b', selectedBy: 'RECENT' as const, included: false }];
+    const selection = [{ hypothesisId: 'reading-a', selectedBy: 'TOPIC_CONTINUITY' as const, included: true, retrievedBy: ['TOPIC_CONTINUITY' as const], fusedRank: 1 }, { hypothesisId: 'reading-b', selectedBy: 'RECENT' as const, included: false, retrievedBy: ['RECENT' as const], fusedRank: 2 }];
     hypothesisContext.build.mockResolvedValue({ coverageState: 'AVAILABLE', context, selection });
     repository.claimTurn.mockResolvedValue(claimed); repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant });
     await expect(orchestrator.orchestrate('token', 'user', userTurn)).resolves.toEqual({ userTurn: completedUser, assistantTurn: assistant });
@@ -1767,7 +1767,7 @@ describe('ConversationOrchestratorService', () => {
     await expect(orchestrator.orchestrate('token', 'user', userTurn)).resolves.toEqual({ userTurn: completedUser, assistantTurn: assistant });
     expect(repository.recordReadingSupply).toHaveBeenCalledTimes(2); expect(repository.failTurn).not.toHaveBeenCalled();
     // The selection never reaches the provider.
-    expect(JSON.stringify(router.generate.mock.calls[0][0])).not.toMatch(/selectedBy|reading-a|reading-b/u);
+    expect(JSON.stringify(router.generate.mock.calls[0][0])).not.toMatch(/selectedBy|retrievedBy|fusedRank|reading-a|reading-b/u);
   });
 
   it('omits the channel for EMPTY and fails closed before routing on query or invariant failure', async () => {

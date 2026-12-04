@@ -118,6 +118,20 @@ describe('BackgroundIntelligenceEnrichmentService',()=>{const setup=(overrides:R
    expect(unrelated.candidates.map(candidate=>candidate.statement)).toEqual(['I recover focus after small wins.']);
    expect(unrelated).not.toHaveProperty('readingRelationships');
   });
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): every accepted candidate carries exactly one Retrieval Keys entry - its lawful
+  // keys and its index terms - beside the frozen shape; a malformed key never rejects a candidate; a rejected candidate
+  // carries none.
+  it('CTKL-01 0214: every accepted candidate carries its lawful Retrieval Keys and index terms beside the frozen shape',async()=>{
+   const valid=await context();
+   const generate=jest.fn().mockResolvedValue([proposal({retrievalKeys:['  ضغط الوقت ','deadline','deadline','','x'.repeat(60)]}),proposal({statement:'I recover focus after small wins.'}),proposal({statement:'A candidate outside the scope.',scope:'OTHER'})]);
+   const plan=await planSetup().service.generateHypothesisCandidatePlan(valid,generationInput(),{generate});
+   if(plan.code!=='VALIDATED_CANDIDATES')throw new Error('expected a validated plan');
+   expect(plan.candidates).toHaveLength(2);
+   for(const candidate of plan.candidates)expect('retrievalKeys'in candidate).toBe(false);
+   expect(plan.readingRetrievalKeys?.map(entry=>[entry.hypothesisId,entry.retrievalKeys])).toEqual([[plan.candidates[0].hypothesisId,['ضغط الوقت','deadline']],[plan.candidates[1].hypothesisId,[]]]);
+   expect(plan.readingRetrievalKeys?.[0].retrievalTerms).toEqual(expect.arrayContaining(['deadline']));
+   expect(plan.readingRetrievalKeys?.[1].retrievalTerms.length).toBeGreaterThan(0);
+  });
  });
 
  describe('readHimHypothesisGenerationContext (HIM Runtime Consumption v1)',()=>{

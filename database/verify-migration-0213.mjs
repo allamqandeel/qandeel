@@ -52,6 +52,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
+import { HYBRID_READ_PROBE } from './reading-embedding-cost-family-0214.mjs';
 
 /** Performance evidence (printed as `0213 EVIDENCE {...}`, like 0208's): the new reads against the baseline they replace. */
 const evidence = {};
@@ -305,7 +306,9 @@ async function verifyCatalogue(report) {
       [ANCHOR_CHECK, true, []], [DISAGREE2_PRIVATE, true, ['authenticated']], [DISAGREE2, false, ['authenticated']],
       [PG02_2, true, ['service_role']], [PG02_1, true, ['service_role']],
       [SESSION_THREADS, true, []], [IN_CONTEXT, true, []],
-      [KNOWLEDGE, true, ['authenticated']], [CONTEXT, true, ['authenticated']],
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05): 0214 retires v1 of the read from every client
+      // role (v2, its exact superset, is the one read path; 0214's own verifier proves v2 = v1 row for row without a query).
+      [KNOWLEDGE, true, ['authenticated']], [CONTEXT, true, (await rows(HYBRID_READ_PROBE))[0].v2 ? [] : ['authenticated']],
       [BACKGROUND, true, ['service_role']], [BACKGROUND_IDS, true, ['service_role']], [BATCH_CORE, true, []],
       [SUPPLY, true, ['service_role']], [PROPOSE, true, ['service_role']], [PERSIST_REL, true, []], [GEN_WRAPPER, true, ['service_role']],
     ];
@@ -767,7 +770,16 @@ async function verifyBehaviour(report) {
       const s2 = await rt.provisionConversation(A, { turns: 1, unitsPerTurn: 1 });
       await owner();
       await continueThread(A, s2.session, s2.units[0], X);
-      const read = async (session, terms, recent = 32, relevant = 16, who = A) => rt.call(who, CONTEXT, [session, terms, recent, relevant]);
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05): once 0214 retires v1 from the client roles,
+      // its unchanged body is called by its owner under the person's own claims (auth.uid() is the same person).
+      const v1Retired = (await rows(HYBRID_READ_PROBE))[0].v2;
+      const read = async (session, terms, recent = 32, relevant = 16, who = A) => {
+        if (!v1Retired) return rt.call(who, CONTEXT, [session, terms, recent, relevant]);
+        await asRole('postgres', who);
+        const out = await rows(`SELECT * FROM ${bare(CONTEXT)}($1, $2, $3, $4)`, [session, terms, recent, relevant]);
+        await owner();
+        return out;
+      };
       const inB = await read(s2.session, ['قهوه', 'شغل']);
       assert.equal(inB.filter((r) => r.selection === 'RECENT').length, 32, 'the recent set is what it was');
       // Performance against the baseline it replaces at reply time: the plain recency list (what listActive reads today).

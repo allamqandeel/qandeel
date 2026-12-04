@@ -711,6 +711,24 @@ reference that shares no indexed term is still not retrieved, by design, and sta
 tokenizer facts («على» unnormalized in the stop list; one-prefix stemming of «بفقدان») are routed to the ONE tokenizer's
 owner (`MEM-AR-01A` / `S8A-03`) with exact inputs (D-CTKL-16); no dialect dictionary.
 
+*Evidence appended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` hybrid retrieval (2026-12-05, under the Product Owner's "OpenAI
+Intelligence Adoption, Hybrid Retrieval, Adaptive Knowledge Context & CP-2 Completion", 2026-12-04; local; effective from
+the merge of its pull request; no field changed; the item is not reopened and its owner stays `QAN-CTX-01`).* At the
+Product Owner's directive the reply's grounded Reading candidates are now **ordered**: migration `0214` adds Reading
+Retrieval Keys (proposed in the existing generation call), a lifecycle-aware Reading embedding index
+(`text-embedding-3-small`; 512 / 768 / 1536) and the hybrid read `get_my_reading_context_v2` (`v1` retired), and the
+service orders the doors by reciprocal rank fusion (k = 60, no weights, no reserved share, no per-turn model call). The
+bounds and priorities are unchanged. **Why this item is not reopened, stated for the Product Owner's confirmation:** the
+order covers one domain (the person's Readings) for one consumer (the reply's context); it exposes no client signal,
+drives no spatial recomposition, motion or presence, binds no Context Activation target, and the doors and fused place stay
+internal diagnostics. It is not the general cross-domain relevance contract this item owns, and "relevant" in the visual
+world is untouched. **Measured (FAKE embedder, synthetic):** the `0213` order handed the model no Reading about the turn's
+situation on three abundance profiles; the fused read handed 2 – 7 at the same bounds (record §16.4). **Not shown:** the
+implicit reference sharing no word with the turn (paraphrase) reached the model in no mode; real semantic recall is the
+approved real-provider verification's (record §16.8). The meaning door's exact SQL cosine is linear in a person's
+Readings, so it stays off in the foreground at scale until pgvector (`0215`, not implemented: the extension is a
+download that needs permission).
+
 This entry freezes **no algorithm**. It does not choose embeddings, scores, thresholds, provider/model, storage, refresh cadence, ranking shape or UI. Those require the future Task Contract. The dedicated «سياق الكلام» / Live Context surface remains retired by P4-C1.
 
 ### `QAN-BL-VIS-01` — Heavy-History / Long-Term Living Analysis World Density + LOD Stress Proof
@@ -8642,6 +8660,20 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
   Reading relationship proposal. Each is a decision the Product Owner asked to see, not a defect left silent; the two
   defects the proofs found in CP-1 (the reliance read above 32 candidates; the conversation day's clock) are fixed in the
   same change with negative controls.
+- **Index after this change: unchanged — 134 items; 68 / 7 / 19 / 40 by status, 73 / 56 / 5 by severity.**
+
+### `CROSS-TOPIC-KNOWLEDGE-LINKS-01` — hybrid retrieval under the OpenAI Intelligence Adoption directive (2026-12-05; local, effective from the merge of its pull request)
+
+- **The Product Owner's directive (2026-12-04):** GPT-6 Luna primary brain (DeepSeek retained, not the default, no
+  fallback); OpenAI embeddings with hybrid retrieval; Adaptive Knowledge Context; CP-2 completion with every untested item
+  tracked. Delivered locally with FAKE providers only (record §16); no paid call; not pushed.
+- **Evidence appended, no field changed:** `QAN-BL-CTX-01` (the first ordering of the reply's grounded Reading candidates,
+  `0214`; why the item is not reopened, for the Product Owner's confirmation; what is measured and what is not).
+- **Unchanged, open until CP-2's integrated evidence:** `QAN-BL-INTEL-09`, `QAN-BL-INTEL-10`, `QAN-BL-VIS-05` (CP-2's
+  tracking table, record §16.7).
+- **Not admitted, by design:** `0215` (pgvector) and the real-provider verification are this task's own CP-2 work, tracked
+  in record §16.6 – §16.8 under the task that owns them; they are not cross-task residue. The meaning door's linear cost is
+  the reason `0215` exists, recorded with numbers (record §16.5).
 - **Index after this change: unchanged — 134 items; 68 / 7 / 19 / 40 by status, 73 / 56 / 5 by severity.**
 
 ## 8. What is deliberately not in this backlog

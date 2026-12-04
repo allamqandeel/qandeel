@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { projectHimIntelligenceSnapshot } from '../human-model/him-intelligence-snapshot.projector';
+import { readingRetrievalEntry, type DurableReadingRetrievalKeys } from '../hypothesis/reading-retrieval-keys.authority';
 import { HIM_UUID, projectHimContextualCurrentSlot } from '../human-model/him-contextual-current-projection';
 import {
   HIM_BRAIN_CONTEXT_MATERIALIZATION_SOURCE,
@@ -219,15 +220,17 @@ export class BackgroundIntelligenceEnrichmentService {
   // or a malformed list rejects the candidate - never a silent un-relating) and the authorized selection travels in the
   // durable plan beside the frozen candidate shape, only when Readings were offered at all.
   const request:HypothesisGenerationRequest=withRelatableReadings({userId:context.userId,problem,domain,scope,eligibleEvidence:requested as EvidenceItem[],existingActiveHypotheses:await this.listReliableActiveHypotheses(context),maxCandidateCount:MAX_GENERATED_HYPOTHESIS_CANDIDATES,...(himContext?{himContext}:{}),...(subjectGroundingUniverse?{eligibleSubjectGroundings:subjectGroundingUniverse.entries}:{})});const proposals=await generator.generate(request);if(!Array.isArray(proposals))throw new BadRequestException('Generator returned an invalid candidate batch.');
-  const accepted:DurableGenerationCandidate[]=[],subjectGroundings:DurableSubjectGroundingSelection[]=[],readingRelationships:DurableReadingRelationshipSelection[]=[],seen=new Set<string>(),active=new Set(request.existingActiveHypotheses.map(item=>hypothesisCollisionKey(item.statement,item.scope)));
+  const accepted:DurableGenerationCandidate[]=[],subjectGroundings:DurableSubjectGroundingSelection[]=[],readingRelationships:DurableReadingRelationshipSelection[]=[],readingRetrievalKeys:DurableReadingRetrievalKeys[]=[],seen=new Set<string>(),active=new Set(request.existingActiveHypotheses.map(item=>hypothesisCollisionKey(item.statement,item.scope)));
   for(let index=0;index<proposals.length;index++){if(index>=request.maxCandidateCount)continue;const reason=validateHypothesisCandidate(proposals[index],request,seen,active);if(reason)continue;const proposal=proposals[index];
    const grounding=authorizeSubjectGroundingHandles(proposal.subjectGroundingHandles,request.eligibleSubjectGroundings);if(grounding.status!=='AUTHORIZED')continue;
    const related=authorizeReadingRelationships(proposal.relatedReadingIds,request.relatableReadingIds);if(related.status!=='AUTHORIZED')continue;
    accepted.push({hypothesisId:randomUUID(),statement:proposal.statement,type:proposal.type,domain:proposal.domain,scope:proposal.scope,supportingEvidenceIds:[...proposal.supportingEvidenceIds],contradictingEvidenceIds:[...proposal.contradictingEvidenceIds],assumptions:[...proposal.assumptions],disconfirmingConditions:[...proposal.disconfirmingConditions]});
    subjectGroundings.push({hypothesisId:accepted[accepted.length-1].hypothesisId,handles:[...grounding.handles]});
    readingRelationships.push({hypothesisId:accepted[accepted.length-1].hypothesisId,relatedReadingIds:[...related.relatedReadingIds]});
+   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): every accepted candidate carries its lawful Retrieval Keys and index terms.
+   readingRetrievalKeys.push(readingRetrievalEntry(accepted[accepted.length-1].hypothesisId,proposal.statement,proposal.retrievalKeys));
    active.add(hypothesisCollisionKey(proposal.statement,proposal.scope));}
-  return accepted.length===0?{code:'NO_ACCEPTED_CANDIDATES'}:{code:'VALIDATED_CANDIDATES',candidates:accepted,subjectGroundings,...(request.relatableReadingIds?{readingRelationships}:{})};
+  return accepted.length===0?{code:'NO_ACCEPTED_CANDIDATES'}:{code:'VALIDATED_CANDIDATES',candidates:accepted,subjectGroundings,...(request.relatableReadingIds?{readingRelationships}:{}),readingRetrievalKeys};
  }
 
  async evaluateHypothesisConfidence(context:BackgroundIntelligenceExecutionContext,hypothesisId:string):Promise<ConfidenceEvaluationRecord>{this.assert(context);const hypothesis=await this.data.findHypothesis(context,hypothesisId);if(!hypothesis)throw new NotFoundException('Hypothesis not found.');return this.data.createConfidenceEvaluation(context,randomUUID(),hypothesis.id,hypothesis.version);}

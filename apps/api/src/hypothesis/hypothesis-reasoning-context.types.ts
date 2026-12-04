@@ -1,5 +1,5 @@
 import type { ConfidenceMissingInformationCode } from './confidence.types';
-import type { HypothesisDomain, HypothesisOrigin, HypothesisReadingSelection, HypothesisStatus, HypothesisType } from './hypothesis.types';
+import type { HypothesisDomain, HypothesisOrigin, HypothesisReadingDoor, HypothesisReadingSelection, HypothesisStatus, HypothesisType } from './hypothesis.types';
 
 export const HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION = 1 as const;
 export const MAX_MODEL_HYPOTHESES = 8;
@@ -48,7 +48,13 @@ export interface HypothesisReasoningSelectionDiagnostic {
   readonly hypothesisId: string;
   readonly selectedBy: HypothesisReadingSelection;
   readonly included: boolean;
+  /** CTKL-01 (0214): every door the Reading came through, and its 1-based place in the fused order. */
+  readonly retrievedBy: readonly HypothesisReadingDoor[];
+  readonly fusedRank: number;
 }
+
+/** CTKL-01 (0214): whether the meaning door was asked this turn - OFF (no embedder), NO_QUERY, QUERIED or DEGRADED. */
+export type HypothesisMeaningDoorState = 'OFF' | 'NO_QUERY' | 'QUERIED' | 'DEGRADED';
 
 /** CTKL-01: the turn a grounded context is built for - the conversation it belongs to and the words just said. */
 export interface HypothesisReasoningTurn { readonly sessionId: string; readonly content: string }
@@ -69,7 +75,7 @@ export interface HypothesisReasoningContext {
 export type HypothesisReasoningContextResult =
   | { coverageState: 'EMPTY'; candidateHypothesisCount: 0 }
   /** `selection` (CTKL-01, D-CTKL-09): present only on a grounded context; the orchestrators hand the model `context` alone. */
-  | { coverageState: 'AVAILABLE'; context: HypothesisReasoningContext; selection?: readonly HypothesisReasoningSelectionDiagnostic[] };
+  | { coverageState: 'AVAILABLE'; context: HypothesisReasoningContext; selection?: readonly HypothesisReasoningSelectionDiagnostic[]; meaningDoor?: HypothesisMeaningDoorState };
 
 export class HypothesisReasoningInvariantError extends Error {
   constructor() { super('HYPOTHESIS_REASONING_CONTEXT_INVARIANT'); this.name = 'HypothesisReasoningInvariantError'; }

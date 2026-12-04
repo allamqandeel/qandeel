@@ -1526,6 +1526,12 @@ jobs:
       # grounded reading context of a turn (D-CTKL-04) and one owned topic's knowledge (E-C) are Personal reads.
       - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 knowledge links (0213) against real PostgreSQL
         run: npm run verify:cross-topic-knowledge-links-01:integration
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Product Owner's hybrid-retrieval directive, 2026-12-04): migration 0214 - the
+      # Reading Retrieval Keys written inside the existing generation call, the lifecycle-aware Reading embedding index
+      # (versioned, hash-bound, never re-embedded, user-isolated, erased with the account), the hybrid reply-context read v2
+      # (v1 retired) and the embedding operation in the cost ledger. FAKE vectors only: no provider is called here.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 hybrid retrieval (0214) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:retrieval
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

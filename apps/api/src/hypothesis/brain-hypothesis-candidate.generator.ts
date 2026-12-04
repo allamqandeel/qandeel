@@ -22,6 +22,7 @@ import {
 } from './hypothesis-subject-grounding.types';
 import { MAX_READING_RELATIONSHIPS_PER_CANDIDATE } from './hypothesis-reading-relationship.types';
 import { escapeBrainData, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
+import { MAX_PROPOSED_READING_RETRIEVAL_KEYS, MAX_READING_RETRIEVAL_KEYS } from './reading-retrieval-keys.authority';
 
 const MAX_RESPONSE_CHARACTERS = 1_000_000;
 
@@ -88,8 +89,15 @@ const READING_RELATIONSHIP_INSTRUCTIONS = [
   'Never invent, alter or reuse a readingId from elsewhere, never relate a proposal merely because it shares Evidence or wording, and never treat a readingId as Evidence; the server validates every id.',
 ].join(' ');
 
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214; PO directive 2026-12-04): the Reading Retrieval Keys are written inside
+// this same generation call - never a second call. They are a retrieval aid only; the server keeps the lawful ones.
+const READING_RETRIEVAL_KEY_INSTRUCTIONS = [
+  'For each proposal set retrievalKeys to at most sixteen short lookup keys (one to four words each) naming the situations, people, places and wordings in which this understanding could matter later - in the person\'s own wording and, where natural, in Egyptian Arabic, Modern Standard Arabic and English - or to an empty array.',
+  'retrievalKeys only help find the proposal again; they are never Evidence, never a fact about the person and never shown to anyone.',
+].join(' ');
+
 function instructionsFor(request: HypothesisGenerationRequest): string {
-  const instructions = baseInstructionsFor(request);
+  const instructions = `${baseInstructionsFor(request)} ${READING_RETRIEVAL_KEY_INSTRUCTIONS}`;
   return relatableReadingIds(request).length > 0 ? `${instructions} ${READING_RELATIONSHIP_INSTRUCTIONS}` : instructions;
 }
 
@@ -172,7 +180,7 @@ function proposalSchema(request: HypothesisGenerationRequest) {
           type: 'object', additionalProperties: false,
           required: [
             'statement', 'type', 'domain', 'scope', 'supportingEvidenceIds',
-            'contradictingEvidenceIds', 'assumptions', 'disconfirmingConditions',
+            'contradictingEvidenceIds', 'assumptions', 'disconfirmingConditions', 'retrievalKeys',
             ...(handles.length > 0 ? ['subjectGroundingHandles'] : []),
             ...(relatable.length > 0 ? ['relatedReadingIds'] : []),
           ],
@@ -185,6 +193,7 @@ function proposalSchema(request: HypothesisGenerationRequest) {
             contradictingEvidenceIds: evidenceList,
             assumptions: textList(MAX_ASSUMPTIONS),
             disconfirmingConditions: textList(MAX_DISCONFIRMING_CONDITIONS),
+            retrievalKeys: textList(MAX_READING_RETRIEVAL_KEYS),
             // T-03C R2: an enum over the server-issued handles, enforced by
             // validProposal - the provider can only ever select, never author, a
             // subject grounding.
@@ -299,8 +308,14 @@ function validProposal(value: unknown, request: HypothesisGenerationRequest): bo
   // it may only be absent or empty.
   const relatable = relatableReadingIds(request);
   const related = 'relatedReadingIds' in item;
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01: retrievalKeys may be absent or a list of strings; a key problem never invalidates the
+  // proposal (the server keeps only the lawful keys - reading-retrieval-keys.authority).
+  const keyed = 'retrievalKeys' in item;
+  if (keyed && !(Array.isArray(item.retrievalKeys) && item.retrievalKeys.length <= MAX_PROPOSED_READING_RETRIEVAL_KEYS &&
+    item.retrievalKeys.every((key) => typeof key === 'string'))) return false;
   const expected = [
     ...fields,
+    ...(keyed ? ['retrievalKeys'] : []),
     ...(handles.length > 0 || grounded ? ['subjectGroundingHandles'] : []),
     ...(relatable.length > 0 || related ? ['relatedReadingIds'] : []),
   ];

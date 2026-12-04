@@ -1,13 +1,15 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { EvidenceService } from '../memory/evidence.service';
 import { ConfidenceRepository, MAX_BULK_CONFIDENCE_ROWS } from './confidence.repository';
 import { CONFIDENCE_MISSING_INFORMATION_CODES, CONFIDENCE_POLICY_VERSION, type ConfidenceEvaluationRecord } from './confidence.types';
 import { HypothesisService } from './hypothesis.service';
 import { DISCUSSION_FOCUS_WINDOW_MS, HypothesisUserSignalRepository, type HypothesisDiscussionFocusRow } from './hypothesis-user-signal.repository';
 import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_EVIDENCE_LINKS_PER_ROLE, MAX_READING_CONTEXT_CANDIDATES, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type HypothesisReadingContextRow, type HypothesisRecord } from './hypothesis.types';
+import { READING_RANK_COLUMNS, fusedOrder, readingDoorsOf } from './reading-rank-fusion';
 import { reliableOnly } from './hypothesis-evidence-reliance';
 import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, MAX_HYPOTHESIS_CONTEXT_STRING_CHARS, MAX_MODEL_HYPOTHESES, type HypothesisReasoningContextResult, type HypothesisReasoningItem, type HypothesisReasoningTurn } from './hypothesis-reasoning-context.types';
 import { MAX_RETRIEVAL_QUERY_TERMS, memoryRetrievalTerms } from '../memory/memory-retrieval-terms';
+import { READING_QUERY_EMBEDDING, type ReadingQueryEmbedding, type ReadingQueryOutcome } from './reading-query-embedding';
 
 @Injectable()
 export class HypothesisReasoningContextService {
@@ -16,6 +18,8 @@ export class HypothesisReasoningContextService {
     // W3-MEGA-U: the reader's own explicit Understanding signals. Absent only where a caller composes the service
     // without the Hypothesis module (unit tests); the module always provides it.
     @Optional() private readonly signals?: HypothesisUserSignalRepository,
+    // CTKL-01 (0214): the turn's meaning-door query. Absent (null) unless READING_EMBEDDINGS=openai; it never throws.
+    @Optional() @Inject(READING_QUERY_EMBEDDING) private readonly queryEmbedding?: ReadingQueryEmbedding | null,
   ) {}
 
   async build(userId: string, token: string, turn?: HypothesisReasoningTurn): Promise<HypothesisReasoningContextResult> {
@@ -26,8 +30,16 @@ export class HypothesisReasoningContextService {
     // Reading's own dates for the dates of what it is about. The database selects; nothing is weighed here; WHY a row was
     // selected is kept as the result's diagnostics, not shown to the model (D-CTKL-09). Without a turn (a caller with no
     // Session), the unchanged current list.
-    const grounded = turn === undefined ? null : await this.hypotheses.listReadingContext(token, turn.sessionId, termsOf(turn.content));
-    const candidates: HypothesisRecord[] = grounded ?? await this.hypotheses.listActiveForUser(userId, token);
+    // CTKL-01 (0214): the turn's words are also embedded once, when an embedder is configured, to open the meaning door; a
+    // failure of any kind keeps the lexical doors exactly as they were (DEGRADED), never another model.
+    const meaning: ReadingQueryOutcome | null = turn === undefined || !this.queryEmbedding ? null : await this.queryEmbedding.embedQuery(turn.content);
+    const grounded = turn === undefined ? null
+      : await this.hypotheses.listReadingContext(token, turn.sessionId, termsOf(turn.content), meaning?.state === 'QUERIED' ? meaning.query : null);
+    if (grounded !== null && (!Array.isArray(grounded) || grounded.length > MAX_READING_CONTEXT_CANDIDATES)) this.reject();
+    // CTKL-01 (0214): a grounded context's candidates are the database's rows in the FUSED order of their doors
+    // (reading-rank-fusion: reciprocal rank fusion of the database's own ranks) - no door holds reserved slots and no fixed
+    // share is kept for any; a Reading found by several doors rises. Every priority below is unchanged.
+    const candidates: HypothesisRecord[] = grounded ? fusedOrder(grounded) : await this.hypotheses.listActiveForUser(userId, token);
     if (!Array.isArray(candidates) || candidates.length > (grounded ? MAX_READING_CONTEXT_CANDIDATES : MAX_ACTIVE_HYPOTHESES)) this.reject();
     if (candidates.length === 0) return { coverageState: 'EMPTY', candidateHypothesisCount: 0 };
     candidates.forEach((value) => this.validateHypothesis(value, userId));
@@ -39,7 +51,9 @@ export class HypothesisReasoningContextService {
       // whole context, exactly like every other read here.
       this.hypotheses.readEvidenceReliance(token, candidates),
       this.evidence.listEligibleForUser(userId, token),
-      this.confidence.listExactVersionsForTargets(token, userId, candidates.map(({ id, version }) => ({ id, version }))),
+      // CTKL-01: paged at the confidence read's own bound - a grounded context may hold more candidates than one read
+      // answers (0213: 48; 0214: 80), and one over-long read used to fail the whole context closed.
+      this.readExactConfidence(token, userId, candidates),
       this.signals ? this.signals.readOpenDiscussionFocus(token, userId) : Promise.resolve(null),
       // U3 (PG-01): the reader's explicit disagreements. A contested interpretation is never offered as uncontested.
       this.signals ? this.signals.listUnderReview(token, userId, candidates.map(({ id }) => id)) : Promise.resolve(new Set<string>()),
@@ -58,7 +72,7 @@ export class HypothesisReasoningContextService {
       ...reliable.filter(({ id }) => id !== discussedId && !underReview.has(id)),
     ];
     const eligibleIds = new Set(eligibleEvidence.map(({ evidenceId }) => evidenceId));
-    if (!Array.isArray(evaluations) || evaluations.length >= MAX_BULK_CONFIDENCE_ROWS) this.reject();
+    if (!Array.isArray(evaluations)) this.reject();
     const evaluationsByTarget = new Map<string, ConfidenceEvaluationRecord>();
     for (const evaluation of evaluations) {
       const target = candidates.find(({ id }) => id === evaluation.target_id);
@@ -101,14 +115,27 @@ export class HypothesisReasoningContextService {
       ...(grounded ? { today: dayOf(new Date().toISOString()), timeZone: 'UTC' as const } : {}),
     },
     // D-CTKL-09: why each candidate was selected stays beside the context, never inside it (the model is handed `context`).
-    ...(grounded ? { selection: grounded.map((row) => ({ hypothesisId: row.id, selectedBy: row.selection, included: includedIds.has(row.id) })) } : {}) };
+    ...(grounded ? { selection: diagnostics(grounded, candidates, includedIds), meaningDoor: meaning === null ? 'OFF' as const : meaning.state } : {}) };
+  }
+
+  /** The exact-version confidence of every candidate, read in pages of the repository's own bound, each page judged. */
+  private async readExactConfidence(token: string, userId: string, candidates: readonly HypothesisRecord[]) {
+    const evaluations = [];
+    for (let start = 0; start < candidates.length; start += MAX_ACTIVE_HYPOTHESES) {
+      const page = candidates.slice(start, start + MAX_ACTIVE_HYPOTHESES);
+      const rows = await this.confidence.listExactVersionsForTargets(token, userId, page.map(({ id, version }) => ({ id, version })));
+      if (!Array.isArray(rows) || rows.length >= MAX_BULK_CONFIDENCE_ROWS) this.reject();
+      evaluations.push(...rows);
+    }
+    return evaluations;
   }
 
   /** CTKL-01: the grounding columns of a reading-context row - the database's own, refused whole when malformed. */
   private validateGrounding(value: HypothesisReadingContextRow): void {
     if (!READING_SELECTIONS.has(value.selection) || !Number.isFinite(Date.parse(value.created_at)) || !Number.isFinite(Date.parse(value.updated_at)) ||
       (value.topic_thread_id !== null && typeof value.topic_thread_id !== 'string') || (value.topic_name !== null && !validText(value.topic_name, MAX_STATEMENT_LENGTH)) ||
-      (value.conversation_started_on !== null && !DAY.test(String(value.conversation_started_on)))) this.reject();
+      (value.conversation_started_on !== null && !DAY.test(String(value.conversation_started_on))) ||
+      READING_RANK_COLUMNS.some((column) => value[column] !== null && (!Number.isSafeInteger(value[column]) || (value[column] as number) < 1))) this.reject();
   }
 
   private validateHypothesis(value: HypothesisRecord, userId: string): void {
@@ -150,7 +177,12 @@ export class HypothesisReasoningContextService {
 
 /** CTKL-01: the words of the turn, as the Memory index tokenizes them (0171) - the one tokenizer of retrieval terms. */
 const termsOf = (content: string): string[] => memoryRetrievalTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
-const READING_SELECTIONS: ReadonlySet<string> = new Set(['RECENT', 'TOPIC_CONTINUITY', 'EVIDENCE_TERMS', 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS']);
+const READING_SELECTIONS: ReadonlySet<string> = new Set(['RECENT', 'TOPIC_CONTINUITY', 'EVIDENCE_TERMS', 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', 'READING_TERMS', 'MEANING']);
+/** D-CTKL-09: why each candidate is here (its kind, its doors, its place in the fused order) stays beside the context. */
+function diagnostics(rows: readonly HypothesisReadingContextRow[], fused: readonly HypothesisRecord[], includedIds: ReadonlySet<string>) {
+  const place = new Map(fused.map((row, i) => [row.id, i + 1]));
+  return rows.map((row) => ({ hypothesisId: row.id, selectedBy: row.selection, included: includedIds.has(row.id), retrievedBy: readingDoorsOf(row), fusedRank: place.get(row.id) as number }));
+}
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 /** The calendar day (UTC) of an instant: the only grain the model is given, never a time. */
 const dayOf = (instant: string): string => new Date(instant).toISOString().slice(0, 10);

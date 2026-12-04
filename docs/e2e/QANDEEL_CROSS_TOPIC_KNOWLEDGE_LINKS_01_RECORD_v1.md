@@ -7,7 +7,11 @@ two CP-1 defects fixed; implicit retrieval, same-SP integrity, PG-02 v2 and larg
 paths) — STEP B DELIVERED LOCALLY 2026-12-04 (the Product Owner's "Final PO Decisions, Semantic Retrieval Completion &
 Scalable Knowledge Delivery", 2026-12-04; §15: D-CTKL-10 option R implemented as the minimum, the reply's supply as the
 §12 admission under D-CTKL-11, the D-CTKL-12 recommendation written before any new dependency, the D-CTKL-13 abundance
-proof, D-CTKL-15 done, D-CTKL-16 routed, the one §10 read correction with identical semantics proven) — CP-2 PENDING
+proof, D-CTKL-15 done, D-CTKL-16 routed, the one §10 read correction with identical semantics proven) — HYBRID
+RETRIEVAL DELIVERED LOCALLY 2026-12-05 (the Product Owner's "OpenAI Intelligence Adoption, Hybrid Retrieval, Adaptive
+Knowledge Context & CP-2 Completion", 2026-12-04; §16: GPT-6 Luna primary brain `465a1ebc`, migration `0214` Reading
+Retrieval Keys + embedding index + hybrid read v2, reciprocal rank fusion, FAKE providers only, no paid call; `0215`
+pgvector and the real-provider verification NOT DONE, awaiting permission and approval) — CP-2 PENDING (the §16.7 table, plus
 (temporal v2 mobile delivery, E-C client integration incl. `relatedReadingIds`, D-CTKL-05, D-CTKL-14 keyset cursor, the
 live-call supply path, the same-SP / Replay proofs of relationships and supply, the HONOR proof, after
 SEMANTIC-ZOOM-RICHNESS-01 merges and this task rebases) — NOT PUSHED — NO PULL REQUEST — NOT MERGED — NOT CLOSED`.
@@ -560,3 +564,173 @@ provider chosen.
 D-CTKL-05; D-CTKL-14 (keyset cursor beside `offset`); the E-C client integration on Task 5's components, including
 `relatedReadingIds`; the live-call supply path; the same-SP and Replay proofs of a relationship Reading and of a
 supplied Reading's development; the HONOR proof; the temporal v2 mobile delivery and the knowledge-revision refresh.
+
+## 16. OpenAI Intelligence Adoption, Hybrid Retrieval and Adaptive Knowledge Context (the Product Owner's directive, 2026-12-04; local, 2026-12-05)
+
+**Directive:** "OpenAI Intelligence Adoption, Hybrid Retrieval, Adaptive Knowledge Context & CP-2 Completion" (2026-12-04).
+**State:** two local commits on `intel/cross-topic-knowledge-links-01` — `465a1ebc` (the brain) and the hybrid-retrieval
+commit that carries this section. **Not pushed, no pull request, not merged. No paid call was made. Synthetic data only;
+FAKE providers in every test.** The production database, Task 5's worktree and every private conversation were untouched.
+
+### 16.1 The brain (commit `465a1ebc`)
+
+GPT-6 Luna is the primary brain for the reply router and the fourteen structured roles, through the OpenAI Responses
+API behind the existing structured-brain seam (strict `json_schema`, `store: false`, per-role `reasoning.effort` from
+configuration, zero retries). DeepSeek Flash is retained and selectable, never the default. `MODEL_PROVIDER` names exactly
+one provider; there is no fallback and no automatic switch. Both providers stay behind their `SYNTHETIC_ONLY`
+qualification gates and are refused in production. Voice is unchanged (Speechmatics, Gemini).
+
+### 16.2 Migration `0214` — Reading Retrieval Keys, the Reading embedding index and the hybrid read
+
+Forward-only; `0001`–`0213` are byte-unchanged.
+
+1. **Cost ledger.** The operation (`OPENAI`, `OPENAI_EMBEDDINGS_CREATE`) is known, its COMPLETE usage is `[INPUT_TOKEN]`,
+   and the family `READING_RETRIEVAL_EMBEDDING` is admitted. Every earlier (provider, operation) partition is unchanged
+   (deploy guard). An embedding settles through `settle_ai_provider_call_v2`. No price card is written by the migration.
+2. **Reading Retrieval Keys.** The generation proposes up to sixteen short keys per Reading in the **same** call. The
+   server keeps only the lawful keys. The keys and the Reading's index terms (its own words, then its keys, through the
+   one `0171` tokenizer) are proposed while the candidate claim is open and persisted in the transaction that persists
+   the Readings — the Option R pattern of `0213`. Keys are never knowledge, never shown and never Evidence.
+3. **The embedding index.** One vector per (Reading, model, dimensions, text format), of the Reading's exact embedding
+   text, bound to its sha256. A vector can never describe another text, an unchanged Reading is never re-embedded, a new
+   model or dimension is a new configuration that reads never mix, and the vector is erased with the Reading and with the
+   account. Row-level security on, no client privilege, owner-scoped writer and work read for the service role only.
+4. **The hybrid read.** `get_my_reading_context_v2` returns `v1`'s rows and columns plus two doors (the Reading's own
+   index terms; meaning) and one rank per door. Without a query embedding and without Reading terms its rows, columns and
+   order are exactly `v1`'s (verifier K0). `v1` is retired from every client role.
+5. **The distance.** `reading_embedding_similarity_v1` is exact cosine similarity in plain SQL, so the lifecycle,
+   isolation and ranking are proven on every PostgreSQL the repository runs. `0215` is to replace its body with
+   pgvector's distance operator (§16.6).
+
+The meaning door's first form computed cosine inside a per-row inner scan (quadratic: 2.2 s at 200 Readings). It was
+corrected before any commit: a materialized `scored` set computes each vector's similarity once.
+
+### 16.3 The API
+
+- **Embedder seam** (`model-router/embeddings/`). `READING_EMBEDDINGS` is `off` (the default) or `openai`; dimensions
+  512, 768 or 1536; the same qualification gate as the brain; one accounted call per batch, zero retries, bounded and
+  abortable. The answer is read without trust (one vector per input, each index once, exact length, finite, never zero).
+  The FAKE embedder is constructed by tests and proofs only and is never selectable by environment.
+- **Index worker.** Off unless the embedder is configured, the server channel exists and the process is not under test.
+  Each cycle reads one batch of work, embeds each person's texts in one call under that person's own attribution, and
+  records through the server writer. A failure leaves the batch as work; one person's failure never holds back another's.
+- **The turn's meaning query.** Embedded once inside the reply's own attribution scope, bounded by its own timeout. Any
+  failure is `DEGRADED`: the read keeps its lexical doors exactly as before. It never throws and never substitutes a model.
+- **Adaptive Knowledge Context.** The grounded candidates are the database's rows in the fused order of their doors —
+  reciprocal rank fusion (Cormack, Clarke and Büttcher, 2009) with the method's constant k = 60, no weights, no reserved
+  share and no per-turn model call, in `reading-rank-fusion.ts`. The service's priorities and bounds are unchanged: the
+  discussed item, then contested items, then this order; 8 items; 24,000 characters. Why each item is present (its doors
+  and fused place) stays in the diagnostics beside the context, never inside it.
+- **A latent defect fixed.** A grounded context of more than 32 candidates sent one over-long confidence read, which the
+  repository refused, so the whole context failed closed. The confidence read is now paged at its own bound. Negative
+  control: with the paging reverted in place, the paging test fails (1 failed, 27 passed); restored, 28 / 28.
+- **Retrieval Keys in the generation.** `retrievalKeys` is in the strict schema and one instruction line. A missing key
+  list is accepted; a non-string or over-long list is a structural violation like any other. Imperfect strings are kept
+  and cleaned by the authority, so a malformed key never costs the person a Reading.
+
+### 16.4 Adaptive Knowledge Context under abundance — measured (synthetic, FAKE embedder)
+
+`proofs/ctkl-hybrid-abundance-proof.mjs` → `HYBRID_ABUNDANCE_PROOF_v1.json` (reports folder). One rolled-back
+transaction on a disposable PostgreSQL 17 at `0214`. It runs the **compiled production service** and the **compiled index
+cycle**. The turn is «أنا مضغوط عشان التسليم قرب ومش عارف أنام من السهر». "Targets" are Readings about the turn's situation
+that are neither bound to the topic nor reached by an evidence term.
+
+| Profile | Mode | Items | Targets handed | Newest handed | Characters |
+| --- | --- | ---: | ---: | --- | ---: |
+| H1 abundant (204 Readings) | A0 — `0213` order | 8 | 0 | no | 1,928 |
+| H1 | L — `0214` lexical, fused | 8 | 3 | yes | 1,844 |
+| H1 | H — `0214` lexical + FAKE meaning, fused | 8 | 7 | no | 1,818 |
+| H2 sparse (171 Readings) | A0 | 8 | 0 | yes | 1,839 |
+| H2 | L | 8 | 2 | yes | 1,842 |
+| H2 | H | 8 | 2 | yes | 1,845 |
+| H3 scale (1,104 Readings) | A0 | 8 | 0 | no | 1,928 |
+| H3 | L | 8 | 3 | yes | 1,840 |
+| H3 | H | 8 | 6 | no | 1,833 |
+
+What this shows, and what it does not:
+
+1. The `0213` order handed the model eight topic-bound Readings and none about the turn's situation. The fused read
+   reaches them through their Retrieval Keys and, with an embedder, through the meaning door, at the same item and
+   character bounds.
+2. Under abundance with the meaning door, the newest unrelated Reading no longer reaches the model, because Readings found
+   by two doors rise above a first place in one. This follows the existing rule that a relevant older Reading is not
+   displaced by a newer unrelated one. No 6 + 2 share was introduced (the directive).
+3. **The paraphrase class (4 Readings sharing no word with the turn) reached the model in no mode.** The FAKE embedder is
+   a hashed bag of words, so it cannot show semantic recall. Only the approved real-provider verification can measure it.
+
+### 16.5 Performance — the meaning door's cost is the exact SQL cosine
+
+| Measurement (p50) | Value |
+| --- | ---: |
+| `0214` verifier, 1,000 Readings, read without a query | 6.4 ms |
+| `0214` verifier, 1,000 Readings, meaning door at 512 / 1536 dimensions | 152 / 355 ms |
+| Abundance H3, 1,104 Readings: `v1` / `v2` lexical / `v2` + meaning (512) | 10.6 / 16.2 / 767 ms |
+| Diagnostic, 1,102 vectors at 512: the similarity function alone / `v2` + meaning / `v2` without a query | 361–477 / 477–644 / 12.7 ms |
+
+The diagnostic ran while the root contract suite was using the CPU, so its absolute numbers are high; the proportion is
+the finding. Exact cosine in SQL costs roughly 0.15–0.45 ms per 512-dimension vector and grows linearly with a person's
+Readings. **The meaning door must therefore stay off in a foreground path at scale until `0215` (pgvector) lands.**
+`READING_EMBEDDINGS` defaults to `off`, and the lexical doors are unaffected.
+
+### 16.6 Deliberately not implemented tonight, with the reason
+
+- **`0215` (pgvector).** The local disposable PostgreSQL 17 ships no `vector` extension, and obtaining it is a download
+  that needs the Product Owner's permission. A migration that cannot be verified locally is not written. Plan: `0215`
+  creates the extension, stores `vector(d)` beside or instead of `real[]`, replaces the body of
+  `reading_embedding_similarity_v1` (signature and semantics unchanged), and adds a per-configuration index only if the
+  measurement asks for it; CI installs the matching `postgresql-17-pgvector` package from a pinned source.
+- **The paid-verification launcher.** Its guards are specified in §16.8; it is not written until the Product Owner
+  approves the estimate, so nothing on disk can incur a charge tonight.
+
+### 16.7 CP-2 — the tracking table (every requirement, its state, and what verifies it)
+
+| # | CP-2 requirement (directive) | State on 2026-12-05 | What still verifies it |
+| --- | --- | --- | --- |
+| 1 | Option R — live | Implemented (Step B); FAKE proofs | Real-provider run; HONOR device proof — **NOT TESTED** |
+| 2 | Option R — cross-session | Implemented (Step B, `0213` verifier) | Real-provider run — **NOT TESTED** with Luna |
+| 3 | Option R — refinement and correction | Implemented (Step B) | Real-provider run; device proof — **NOT TESTED** |
+| 4 | Option R — historical authority | Implemented; `0213` verifier same-SP scenarios | Same-SP and Replay proofs of a relationship Reading — **NOT TESTED** |
+| 5 | E-C navigation with `relatedReadingIds` | Server read carries the field (Step B) | Client integration on Task 5's components — **NOT IMPLEMENTED** (mobile) |
+| 6 | Map integration and knowledge motion | Not changed in this task's CP-2 yet | Mobile integration and HONOR proof — **NOT IMPLEMENTED** |
+| 7 | Replay correctness | Server reads unchanged by `0214` | Replay proof of a supplied Reading's development — **NOT TESTED** |
+| 8 | Development visibility table | Diagnostics exist server-side (doors, fused place; internal) | Development-only surface — **NOT IMPLEMENTED** |
+| 9 | D-CTKL-05 the device's IANA time zone | Not implemented | Server validation + mobile delivery — **NOT IMPLEMENTED** |
+| 10 | D-CTKL-14 E-C keyset cursor | Not implemented | Server + client — **NOT IMPLEMENTED** |
+| 11 | Live-call supply path | Not implemented | Server + live-call proof — **NOT IMPLEMENTED** |
+| 12 | Temporal v2 on mobile; knowledge-revision refresh | Not implemented | Mobile delivery — **NOT IMPLEMENTED** |
+| 13 | Hybrid retrieval: keys, index, v2 read, fusion, degradation | Implemented; verifier 8 / 8; Jest; abundance proof (FAKE) | Real embeddings: semantic recall of paraphrases, 512 / 768 / 1536 on one fixture — **NOT TESTED** |
+| 14 | Dimensions 512 / 768 / 1536 on the same fixture | Plumbing and cost measured with FAKE vectors at all three | Quality comparison with real vectors — **NOT TESTED** |
+| 15 | pgvector | Exact SQL cosine stands in | `0215` — **NOT IMPLEMENTED** (download needs permission) |
+| 16 | Luna as primary brain (all roles) | Implemented (`465a1ebc`); FAKE providers | Real-provider run, per-role effort calibration — **NOT TESTED** |
+| 17 | Cost ledger extended and measured | Embedding operation and family admitted; settle v2 routing tested | Rated cost from real usage with registered price cards — **NOT TESTED** |
+| 18 | HONOR device proof | — | **NOT TESTED** (device not used tonight) |
+| 19 | Preserve Task 5 and Task 7 obligations | No Task 5 file touched; Task 7 obligations unchanged | Rebase check at push time |
+
+### 16.8 The initial real-provider verification — scope, guards and estimated cost (for approval; nothing was spent)
+
+Prices read from OpenAI's documentation on 2026-12-04: GPT-6 Luna $0.10 input, $0.01 cached input, $0.50 output per
+1M tokens; `text-embedding-3-small` $0.02 per 1M tokens (the same at every dimension).
+
+| Run (synthetic data only) | Calls | Tokens (estimate) | Estimated cost |
+| --- | ---: | --- | ---: |
+| Embeddings: 300 Readings + 100 queries, at 512, 768 and 1536 | 3 × ~7 | ~62,000 input | < $0.01 |
+| Luna Reading generation with Retrieval Keys | 50 | ~150,000 in / ~40,000 out | ~$0.04 |
+| Luna replies over the hybrid context (CP-2 scenarios) | 60 | ~360,000 in / ~60,000 out | ~$0.07 |
+| Luna structured roles for those turns | ~480 | ~960,000 in / ~190,000 out | ~$0.19 |
+| **Total** | | | **~$0.30** |
+
+Proposed hard cap for the run: **$2.00**, enforced by the launcher from the ledger's own rated cost. The launcher's guards:
+it refuses to start without an explicit approval token for that run; it reads the key from
+`%USERPROFILE%\.qandeel\openai-api-key.txt` into its own process only, never printing it; its network guard allows only
+`https://api.openai.com/v1/responses` and `/v1/embeddings`; it runs against a disposable database with price cards
+registered by the database owner; it uses synthetic persons only; and it stops at the cap.
+
+### 16.9 Verification log (2026-12-05)
+
+See the commit message of the hybrid-retrieval commit for the final counts of this change: the type check, the API Jest
+suite, the root contract suite, the forward-safety contract and the `0214` verifier with the chain verifiers.
+Re-anchored contracts, each marked "RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05)": AI-COST-01
+(the embeddings transport joins the census, the generator re-pinned, five new planted defects), W3-CORR-U U-5 (the fused
+order and the meaning-door seam declared; three new planted defects), Home placement and thread establishment (0214's one
+ownership read of the Thread table declared), the live-call migration tail, and the `0171`–`0213` verifiers' family and
+tail pins.

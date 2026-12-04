@@ -34,6 +34,8 @@ export class PostResponseIntelligenceRepository{
   // database does not take (no RUNNING execution holds the claim) stops here: nothing becomes durable for a plan whose
   // relations were not recorded. A plan that offered no Readings records nothing and runs the pinned completion alone.
   if(result.readingRelationships!==undefined&&!await this.booleanRpc('propose_post_response_reading_relationships_v1',{p_execution_id:id,p_relationships:result.readingRelationships}))return false;
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the Retrieval Keys proposal, recorded the same way, judged at persistence.
+  if(result.readingRetrievalKeys!==undefined&&!await this.booleanRpc('propose_post_response_reading_retrieval_keys_v1',{p_execution_id:id,p_proposal:result.readingRetrievalKeys}))return false;
   return this.booleanRpc('complete_post_response_grounded_candidates_v1',{p_execution_id:id,p_result_code:'VALIDATED_CANDIDATES',p_result_payload:result.candidates,p_subject_grounding:result.subjectGroundings});}
  /** Runs the ONE atomic server-side Hypothesis batch persistence command. The application supplies only the execution identity: the database reads the durable Candidate result itself, performs every create/attach/link write and the HYPOTHESIS_PERSISTENCE completion in one transaction, and rolls all of it back on any failure. */
  async persistHypothesisGeneration(id:string):Promise<boolean>{return this.booleanRpc('persist_post_response_hypothesis_generation_v1',{p_execution_id:id});}

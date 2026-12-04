@@ -17,6 +17,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { VOICE_COST_PROBE, VOICE_FAMILIES } from './voice-cost-families-0184.mjs';
 import { ATTENTION_COST_PROBE, ATTENTION_FAMILIES } from './live-attention-cost-family-0204.mjs';
+import { EMBEDDING_COST_PROBE, EMBEDDING_FAMILIES } from './reading-embedding-cost-family-0214.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -58,7 +59,9 @@ async function verify() {
     // RE-ANCHORED by S8B-02 CP1 (migration 0184, 2026-10-30): 0184 adds exactly the four voice families (0184's own verifier pins the full list); nothing else in this list changes.
     ...((await one(VOICE_COST_PROBE)).voice ? VOICE_FAMILIES : []),
     // RE-ANCHORED by INTEL-LIVE-01 CP1 (migration 0204, 2026-11-25): 0204 adds exactly LIVE_ATTENTION_EVALUATION (0204's own verifier proves it admitted); nothing else in this list changes.
-    ...((await one(ATTENTION_COST_PROBE)).attention ? ATTENTION_FAMILIES : [])];
+    ...((await one(ATTENTION_COST_PROBE)).attention ? ATTENTION_FAMILIES : []),
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05): 0214 adds exactly READING_RETRIEVAL_EMBEDDING (0214's own verifier proves it admitted); nothing else in this list changes.
+    ...((await one(EMBEDDING_COST_PROBE)).embedding ? EMBEDDING_FAMILIES : [])];
   assert.deepEqual([...def.matchAll(/'([A-Z_]+)'::text/gu)].map((match) => match[1]).sort(), [...expected].sort());
 
   await q('BEGIN');

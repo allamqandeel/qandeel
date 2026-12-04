@@ -83,6 +83,12 @@ const FILES = {
   replyFactory: 'apps/api/src/model-router/reply-router.factory.ts',
   liveCallRouter: 'apps/api/src/conversation/live-call-model-router.ts',
   healthProbe: 'apps/api/src/health/model-provider-health.probe.ts',
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04):
+  // the Reading embedder (text-embedding-3-small), its transport, its index worker and the turn's meaning query.
+  readingEmbedder: 'apps/api/src/model-router/embeddings/reading-embedder.ts',
+  openaiReadingEmbedder: 'apps/api/src/model-router/embeddings/openai-reading-embedder.ts',
+  readingIndexWorker: 'apps/api/src/hypothesis/reading-embedding-index.worker.ts',
+  readingQueryEmbedding: 'apps/api/src/hypothesis/reading-query-embedding.ts',
   cuAdapter: 'apps/api/src/conversation-unit/brain-cu-segmentation.provider.ts',
   focusAdapter: 'apps/api/src/conversational-focus/brain-focus-resolution.provider.ts',
   threadAdapter: 'apps/api/src/thread-establishment/brain-thread-establishment.provider.ts',
@@ -176,6 +182,9 @@ const CENSUS = [
   { transport: 'apps/api/src/model-router/providers/deepseek/deepseek-structured-brain.ts', provider: 'DEEPSEEK', family: null },
   { transport: 'apps/api/src/model-router/providers/openai/openai-client.ts', provider: 'OPENAI', family: null },
   { transport: 'apps/api/src/model-router/providers/openai/openai-model-router.ts', provider: 'OPENAI', family: 'CONVERSATION_REPLY' },
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04):
+  // the one embeddings transport, accounted under its own family and operation.
+  { transport: 'apps/api/src/model-router/embeddings/openai-reading-embedder.ts', provider: 'OPENAI', family: 'READING_RETRIEVAL_EMBEDDING', call: 'embeddings.create(' },
 ];
 const PROVIDER_CALL = { DEEPSEEK: 'chat.completions.create(', OPENAI: 'responses.create(' };
 /**
@@ -193,7 +202,7 @@ const ADAPTER_CENSUS = [
   // source is present (a typed request's bytes are unchanged). Same call, same family, same accounting and SYNTHETIC_ONLY gate.
   { key: 'intentAdapter', role: 'HYPOTHESIS_INTENT_EXTRACTION', family: 'HYPOTHESIS_INTENT_EXTRACTION', composition: 'intentModule', frozen: '91f8df6c5be940f6c613fd39b649ac9c2c97f1cd' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 0006109e, then 8b5d523b): reflective intent judged first by the model (amendment R-5) */ },
   { key: 'associationAdapter', role: 'HYPOTHESIS_EVIDENCE_ASSOCIATION', family: 'HYPOTHESIS_EVIDENCE_ASSOCIATION', composition: 'associationModule', frozen: '314b430376fb053987979845baad36bb8dd99b1f' },
-  { key: 'candidateAdapter', role: 'HYPOTHESIS_CANDIDATE_GENERATION', family: 'HYPOTHESIS_CANDIDATE_GENERATION', composition: 'candidateModule', frozen: 'faa63e42d341c35c0f809bb2fb3a14c16c00185e' /* RE-PINNED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 Step B (D-CTKL-10 Option R, 2026-12-04; was d1770991, then 2dc596f2): relatedReadingIds over the ids of the Readings the server marks relatable, the relation guidance appended only when one is shown (a request without one is byte-identical). Same call, same family, same accounting and SYNTHETIC_ONLY gate. */ },
+  { key: 'candidateAdapter', role: 'HYPOTHESIS_CANDIDATE_GENERATION', family: 'HYPOTHESIS_CANDIDATE_GENERATION', composition: 'candidateModule', frozen: '075b0297ab278e89121dcd1465cc3fd2e6ea63e2' /* RE-PINNED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; was faa63e42): the Reading Retrieval Keys are asked in this SAME call (the directive: "inside the existing generation call") - retrievalKeys in the schema, one instruction, a lenient structural check (the server keeps the lawful keys). Same call, same family, same accounting and SYNTHETIC_ONLY gate. */ /* RE-PINNED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 Step B (D-CTKL-10 Option R, 2026-12-04; was d1770991, then 2dc596f2): relatedReadingIds over the ids of the Readings the server marks relatable, the relation guidance appended only when one is shown (a request without one is byte-identical). Same call, same family, same accounting and SYNTHETIC_ONLY gate. */ },
   // S8A-03 CP2 (2026-10-23): the background Personal Understanding capture, the QIR-005 v2 fourth provider effect.
   // S8A-03 Living Personal Memory (2026-10-23): re-pinned for the schema-v2 capture (current items, family statements,
   // restatements and endings; amendment §9.5.1). Same call, same family, same accounting and SYNTHETIC_ONLY gate.
@@ -229,7 +238,8 @@ const ADAPTER_CENSUS = [
 ];
 // Kept wide on purpose: a reintroduced Anthropic Messages or Gemini transport, or a third SDK client, is still a census
 // entry that does not exist, so the census test fails on it.
-const PROVIDER_TRANSPORT = /\.responses\.create\(|\.messages\.create\(|\.chat\.completions\.create\(|generativelanguage\.googleapis\.com|new OpenAI\(|new Anthropic\(/u;
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04): an embeddings call is a provider transport too.
+const PROVIDER_TRANSPORT = /\.responses\.create\(|\.messages\.create\(|\.chat\.completions\.create\(|\.embeddings\.create\(|generativelanguage\.googleapis\.com|new OpenAI\(|new Anthropic\(/u;
 const ADAPTERS = ADAPTER_CENSUS.map((entry) => entry.key);
 /** The role configurations: each reads its brain through the ONE role loader and nothing else. */
 const ROLE_CONFIGS = ['cuConfig', 'focusConfig', 'threadConfig', 'continuityConfig', 'intentConfig', 'associationConfig', 'candidateConfig', 'understandingConfig', 'sharedReadingConfig',
@@ -240,7 +250,8 @@ const FOREIGN_PROVIDER = /ANTHROPIC_API_KEY|GOOGLE_AI_API_KEY|GEMINI_API_KEY|@an
 /** Reaching one of the two providers by name: allowed only in the files that ARE that provider's path or the one selection. */
 const OPENAI_REACH = /OPENAI_API_KEY|OPENAI_QUALIFICATION_MODE|api\.openai\.com|OpenAIModelRouter|createOpenAIClient|accountedOpenAIResponses|requireOpenAIQualification|openAIStructuredBrain|openAIStructuredRequest/u;
 const DEEPSEEK_REACH = /DEEPSEEK_API_KEY|DEEPSEEK_QUALIFICATION_MODE|api\.deepseek\.com|DeepSeekModelRouter|createDeepSeekClient|accountedDeepSeek|requireDeepSeekQualification|deepSeekStructuredBrain|deepSeekJsonRequest|deepSeekJsonContent/u;
-const OPENAI_ALLOWED = new Set(['openaiRouter', 'openaiClient', 'openaiRouterConfig', 'brainProvider', 'brainFactory', 'replyFactory', 'clients', 'healthProbe']);
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04): the Reading embedder's one composition passes the same qualification gate.
+const OPENAI_ALLOWED = new Set(['openaiRouter', 'openaiClient', 'openaiRouterConfig', 'brainProvider', 'brainFactory', 'replyFactory', 'clients', 'healthProbe', 'readingEmbedder']);
 const DEEPSEEK_ALLOWED = new Set(['deepseekRouter', 'deepseekClient', 'routerConfig', 'deepseekBrain', 'brainProvider', 'brainFactory', 'replyFactory', 'clients', 'healthProbe']);
 
 function listFiles(dir) {
@@ -283,6 +294,15 @@ function censusViolations(world) {
       || !/static forPublicQandeel\(telemetry: TelemetryService \| undefined, accounting: AiProviderCallAccounting\)/u.test(router)
       || !/static forLiveCall\(telemetry: TelemetryService \| undefined, accounting: AiProviderCallAccounting, fetchImpl: typeof fetch\)/u.test(router)) out.push(`the ${label} router has an unaccounted factory`);
   }
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04): the Reading embedder is
+  // built once, behind the brain's own qualification gate, and handed only the accounted embeddings wrapper; its transport
+  // is bounded and retry-free.
+  const embedder = ts(world.readingEmbedder);
+  if (!/const apiKey = requireOpenAIQualification\(environment, 'Reading embeddings'\);/u.test(embedder)
+    || !/return openAIReadingEmbedder\(accountedOpenAIEmbeddingsClient\(client, accounting\), settings\.configuration\);/u.test(embedder)
+    || (embedder.match(/createOpenAIClient\(/gu) ?? []).length !== 1) out.push('the Reading embedder builds or hands an unaccounted client');
+  if (!/\{ timeout: options\.timeoutMs, maxRetries: 0, \.\.\.\(options\.signal \? \{ signal: options\.signal \} : \{\}\) \}/u.test(ts(world.openaiReadingEmbedder))) out.push('the embeddings transport is not bounded and retry-free');
+  if (!/featureFamily: 'READING_RETRIEVAL_EMBEDDING', operation: AI_EMBEDDING_OPERATION/u.test(ts(world.clients))) out.push('READING_RETRIEVAL_EMBEDDING is not accounted under its own operation');
   // The ONE structured-brain factory: the accounted wrapper of the selected provider's raw client, nothing else, and the
   // raw client never leaves it.
   const brainFactory = ts(world.brainFactory);
@@ -403,7 +423,8 @@ function unknownViolations(world) {
   }
   if (!/inputTokens: number \| null;\s*outputTokens: number \| null;/u.test(ts(world.routerTypes))) out.push('(6) the router result cannot express unknown usage');
   const norm = ts(world.normalization);
-  if (!/if \(!usage\) return ABSENT_AI_USAGE;/u.test(norm) || (norm.match(/if \(!usage\) return ABSENT_AI_USAGE;/gu) ?? []).length !== 4) out.push('(6) a missing usage object is not ABSENT');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05; was 4): the embeddings normalizer is the fifth.
+  if (!/if \(!usage\) return ABSENT_AI_USAGE;/u.test(norm) || (norm.match(/if \(!usage\) return ABSENT_AI_USAGE;/gu) ?? []).length !== 5) out.push('(6) a missing usage object is not ABSENT');
   if (!/const cacheRead = count\(details\?\.cached_tokens\);\s*const cacheWrite = count\(details\?\.cache_write_tokens\);\s*if \(input === undefined \|\| cacheRead === undefined \|\| cacheWrite === undefined/u.test(norm)) out.push('(missing cache fields) an absent cache field is assumed uncached');
   if (!/INPUT_TOKEN: count\(usage\.input_tokens\),\s*CACHE_READ_INPUT_TOKEN: count\(usage\.cache_read_input_tokens\),\s*CACHE_WRITE_INPUT_TOKEN: count\(usage\.cache_creation_input_tokens\),/u.test(norm)) out.push('(missing cache fields) the Anthropic cache fields are not kept as reported');
   const rate = sql(fnBody(world.migration, 'public.ai_rate_provider_call_v1'));
@@ -436,10 +457,12 @@ function boundaryViolations(world) {
   // same boundary (one accounted invoke per streamed attempt); its two exported types carry no transport.
   // CROSS-TOPIC-KNOWLEDGE-LINKS-01: the OpenAI Responses create and stream are the third and fourth, through the same
   // boundary; exactly these four wrappers exist, each tracking inside the boundary.
-  const WRAPPERS = ['accountedDeepSeekChatCompletionsClient', 'accountedDeepSeekStreamingChatCompletions', 'accountedOpenAIResponsesClient', 'accountedOpenAIResponsesStream'];
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05): the OpenAI Embeddings wrapper is the fifth, through
+  // the same boundary (one accounted attempt per embeddings.create, its own family and operation).
+  const WRAPPERS = ['accountedDeepSeekChatCompletionsClient', 'accountedDeepSeekStreamingChatCompletions', 'accountedOpenAIResponsesClient', 'accountedOpenAIResponsesStream', 'accountedOpenAIEmbeddingsClient'];
   const exportedFunctions = (clientsCode.match(/^export function (\w+)/gmu) ?? []).map((line) => line.replace('export function ', ''));
   const exportedOther = (clientsCode.match(/^export (?!function |interface )/gmu) ?? []).length;
-  if (exportedFunctions.join(',') !== WRAPPERS.join(',') || exportedOther !== 0) out.push('(25) a transport wrapper beside the four exists');
+  if (exportedFunctions.join(',') !== WRAPPERS.join(',') || exportedOther !== 0) out.push('(25) a transport wrapper beside the five exists');
   for (const wrapper of WRAPPERS) {
     const body = between(clientsCode, `export function ${wrapper}`, '\n}\n');
     if (!/accounting\.track\(/u.test(body)) out.push(`(25) ${wrapper} reaches the provider outside the boundary`);
@@ -472,7 +495,9 @@ function privacyViolations(world) {
   // of the session and the turn — identities only.
   const allowed = ['p_call_id', 'p_call_id', 'p_call_id', 'p_feature_family', 'p_feature_family', 'p_operation', 'p_operation', 'p_outcome', 'p_processing_path', 'p_processing_path',
     'p_provider', 'p_provider', 'p_requested_model', 'p_requested_model', 'p_session_id', 'p_source_shared_material_id', 'p_source_turn_id', 'p_source_world_id', 'p_usage',
-    'p_usage_completeness', 'p_user_id', 'p_user_id', 'p_user_id'].sort();
+    'p_usage_completeness', 'p_usage_source', 'p_user_id', 'p_user_id', 'p_user_id'].sort();
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05): an embedding settles through settle v2, which adds
+  // p_usage_source - the fixed label PROVIDER_REPORTED, never content.
   if (JSON.stringify(keys) !== JSON.stringify(allowed)) out.push(`(13/14/28) the ledger sends more than identities and normalized numbers: ${keys.join(',')}`);
   if (!/p_usage: record\.usage\.completeness === 'ABSENT' \? \{\} : \{ \.\.\.record\.usage\.quantities \},/u.test(ledger)) out.push('(14) the ledger sends something other than the normalized quantities');
   if (!/settle_ai_provider_call_v1\(\s*p_call_id uuid, p_user_id uuid, p_outcome text, p_usage_completeness text, p_usage jsonb\s*\)/u.test(migration)) out.push('(28) the settlement command accepts more than outcome and normalized usage');
@@ -602,6 +627,10 @@ function attributionViolations(world) {
     out.push('the call analysis item is not attributed to its claim\'s payer, Session and turn');
   }
   if (!/withPostResponseAiUsageAttribution\(entry\.envelope, \(\) => this\.dispatcher\.dispatch\(entry\.envelope\)\)/u.test(ts(world.consumer))) out.push('post-response provider calls are not attributed');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04): an index batch is charged to the
+  // owner of the Readings it embeds, one person per call; the turn's meaning query runs inside the reply's own scope.
+  if (!/runWithAiUsageAttribution\(\{ userId \}, \(\) => embedder\.embed\(items\.map\(\(item\) => item\.embedding_text\), \{ timeoutMs \}\)\)/u.test(ts(world.readingIndexWorker))) out.push('a Reading embedding batch is not attributed to the owner of its Readings');
+  if (/runWithAiUsageAttribution|AsyncLocalStorage/u.test(ts(world.readingQueryEmbedding))) out.push('the meaning query opens its own attribution scope instead of the reply\'s');
   // S8A-04 CP1: the Shared semantic reading is charged to the sender the 0089 resolver names as the author of its message.
   // S8A-04 CP2 (0175): with the World and the causing message, for the reading and the placement alike.
   const pass = ts(world.sharedPlacePass);
@@ -625,7 +654,9 @@ function attributionViolations(world) {
 // ---------------------------------------------------------------------------------------------------------------
 const AI_PATH_KEYS = ['clients', 'production', 'deepseekRouter', 'deepseekClient', 'deepseekBrain', 'openaiRouter', 'openaiClient', 'registry', 'brainProvider', 'brainSeam', 'brainFactory',
   'replyFactory', 'liveCallRouter', 'routerModule', 'healthProbe', 'conversationModule', 'focusBinding', 'threadBinding', 'continuityBinding', 'intentModule', 'associationModule',
-  'candidateModule', 'understandingModule', 'sharedReadingModule', 'sharedMemoryModule', 'sharedJudgeModule', 'publicSemanticModule', 'publicReplyModule', 'attentionModule', ...ADAPTERS, ...CONFIGS];
+  'candidateModule', 'understandingModule', 'sharedReadingModule', 'sharedMemoryModule', 'sharedJudgeModule', 'publicSemanticModule', 'publicReplyModule', 'attentionModule', ...ADAPTERS, ...CONFIGS,
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05): the Reading embedding paths.
+  'readingEmbedder', 'openaiReadingEmbedder', 'readingIndexWorker', 'readingQueryEmbedding'];
 
 function brainSelectionViolations(world) {
   const out = [];
@@ -773,7 +804,7 @@ test('the provider-call census is complete: every production provider transport 
     .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
     .filter((file) => PROVIDER_TRANSPORT.test(ts(read(file))));
   assert.deepEqual(production.sort(), CENSUS.map((entry) => entry.transport).sort(), 'no production provider transport exists outside the census');
-  for (const entry of CENSUS.filter((e) => e.family)) assert.ok(read(entry.transport).includes(PROVIDER_CALL[entry.provider]), `${entry.transport} is a ${entry.provider} transport`);
+  for (const entry of CENSUS.filter((e) => e.family)) assert.ok(read(entry.transport).includes(entry.call ?? PROVIDER_CALL[entry.provider]), `${entry.transport} is a ${entry.provider} transport`);
   for (const entry of ADAPTER_CENSUS) {
     if (entry.frozen) assert.equal(gitBlobId(src[entry.key]), entry.frozen, `${FILES[entry.key]} is unchanged`);
     assert.doesNotMatch(ts(src[entry.key]), PROVIDER_TRANSPORT, `${FILES[entry.key]} is provider-neutral`);
@@ -914,6 +945,12 @@ const PLANTED = [
   ['ops: the gauges escape the fail-soft wrapper', 'operationsScanViolations', () => plant('worker', 'this.quietly(() => {\n        const t = this.telemetry;', '(() => {\n        const t = this.telemetry;')],
   ['ops: the operations signal is not fail-soft', 'operationsScanViolations', () => plant('worker', 'this.quietly(() => this.telemetry.recordOperationalOutcome(', '(() => this.telemetry.recordOperationalOutcome(')],
   ['ops: the registry drops the operations scan', 'operationsScanViolations', () => plant('telemetry', " ['AI_USAGE_ACCOUNTING',new Map([['operations_scan',new Set(['success',...OPERATION_FAILURES])]])],\n", '')],
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05): the Reading embedding paths.
+  ['CTKL-01 the Reading embedder hands the raw client', 'censusViolations', () => plant('readingEmbedder', 'openAIReadingEmbedder(accountedOpenAIEmbeddingsClient(client, accounting), settings.configuration)', 'openAIReadingEmbedder(client, settings.configuration)')],
+  ['CTKL-01 the Reading embedder skips the qualification gate', 'censusViolations', () => plant('readingEmbedder', "const apiKey = requireOpenAIQualification(environment, 'Reading embeddings');", "const apiKey = environment.OPENAI_API_KEY ?? '';")],
+  ['CTKL-01 the embeddings transport retries', 'censusViolations', () => plant('openaiReadingEmbedder', '{ timeout: options.timeoutMs, maxRetries: 0, ', '{ timeout: options.timeoutMs, maxRetries: 2, ')],
+  ['CTKL-01 an index batch is charged to nobody', 'attributionViolations', () => plant('readingIndexWorker', 'runWithAiUsageAttribution({ userId }, () => embedder.embed(items.map((item) => item.embedding_text), { timeoutMs }))', 'embedder.embed(items.map((item) => item.embedding_text), { timeoutMs })')],
+  ['CTKL-01 an embedding usage report is assumed complete', 'unknownViolations', () => plant('normalization', 'const usage = record(record(response)?.usage);\n  if (!usage) return ABSENT_AI_USAGE;\n  const input = count(usage.prompt_tokens);', 'const usage = record(record(response)?.usage);\n  const input = count(usage?.prompt_tokens);')],
   ['attribution: the foreground request is unattributed', 'attributionViolations', () => plant('conversationService', 'return runWithAiUsageAttribution({ userId }, () =>\n      runForegroundTurnWork(', 'return (() =>\n      runForegroundTurnWork(')],
   ['attribution: the committed voice-note turn is unattributed', 'attributionViolations', () => plant('conversationService', 'return runWithAiUsageAttribution({ userId }, () => runForegroundTurnWork(gate, foregroundTurnWorkDeadlineMs(), async () => {', 'return (() => runForegroundTurnWork(gate, foregroundTurnWorkDeadlineMs(), async () => {')],
   ['attribution: the live call reply is unattributed', 'attributionViolations', () => plant('liveCallReply', 'return runWithAiUsageAttribution({ userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId }, () => this.replyOnce(request));', 'return this.replyOnce(request);')],

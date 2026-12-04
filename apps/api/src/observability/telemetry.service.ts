@@ -3,7 +3,7 @@ import { metrics,SpanStatusCode,trace,type Attributes,type Span,type Tracer } fr
 import { CorrelationService } from './correlation.service';
 import{RUNTIME_ROUTING_MAX_COMPLEXITY_SCORE,RUNTIME_ROUTING_MIN_COMPLEXITY_SCORE,RUNTIME_ROUTING_POLICY_VERSION,isLegalCurrentRoutePair,isRuntimeRoutingPath,type RuntimeRoutingDecision}from'../intelligence-runtime/fast-deep-routing-contract';
 import{POST_RESPONSE_PROVIDER_BUDGET_DECISION_KEYS,POST_RESPONSE_PROVIDER_BUDGET_POLICY_VERSION,POST_RESPONSE_PROVIDER_EFFECT_KEYS}from'../post-response-intelligence/post-response-provider-budget';
-import{AI_FEATURE_FAMILIES,AI_GATEWAY_MEASURABLE_OPERATIONS,AI_PROVIDERS,AI_USAGE_KINDS,AI_USAGE_SOURCES,AI_VOICE_COMPLETE_USAGE_KINDS,AI_VOICE_FEATURE_FAMILIES,AI_VOICE_PROVIDER_OPERATIONS,type NormalizedAiUsage,type NormalizedAiVoiceUsage}from'../ai-usage/ai-usage.types';
+import{AI_EMBEDDING_FEATURE_FAMILIES,AI_FEATURE_FAMILIES,AI_GATEWAY_MEASURABLE_OPERATIONS,AI_PROVIDERS,AI_USAGE_KINDS,AI_USAGE_SOURCES,AI_VOICE_COMPLETE_USAGE_KINDS,AI_VOICE_FEATURE_FAMILIES,AI_VOICE_PROVIDER_OPERATIONS,type NormalizedAiUsage,type NormalizedAiVoiceUsage}from'../ai-usage/ai-usage.types';
 
 type Usage={inputTokens:number;outputTokens:number};
 type Instrument={add?:(value:number,attributes?:Attributes)=>void;record?:(value:number,attributes?:Attributes)=>void};
@@ -160,7 +160,8 @@ const OPERATIONS_POLICY_VERSION='1';
 // are closed registries - never a user, session, turn or call id, a model string, a price, a payload or an error.
 // Token quantities are metric VALUES, never labels.
 const AI_USAGE_PROVIDERS:ReadonlySet<string>=new Set(AI_PROVIDERS);
-const AI_USAGE_FEATURE_FAMILIES:ReadonlySet<string>=new Set(AI_FEATURE_FAMILIES);
+// CTKL-01 (0214): the embedding family is a settled provider call like any other; its label is admitted beside the text ones.
+const AI_USAGE_FEATURE_FAMILIES:ReadonlySet<string>=new Set([...AI_FEATURE_FAMILIES,...AI_EMBEDDING_FEATURE_FAMILIES]);
 const AI_USAGE_KIND_LABELS:ReadonlySet<string>=new Set(AI_USAGE_KINDS);
 const AI_USAGE_OUTCOMES:ReadonlySet<string>=new Set(['SUCCEEDED','FAILED','CANCELLED_BEFORE_PROVIDER']);
 const AI_USAGE_ACCOUNTING_OUTCOMES:ReadonlyMap<string,ReadonlySet<string>>=new Map([['begin',new Set(['success','failure','unattributed'])],['settle',new Set(['success','failure'])]]);

@@ -196,6 +196,22 @@ describe('PostResponseIntelligenceRepository.completeCandidateProvider', () => {
     expect(calls(mock)).toEqual([['rpc/complete_post_response_candidate_provider_effect_v1', { p_execution_id: executionId, p_result_code: 'NO_ACCEPTED_CANDIDATES', p_result_payload: null }]]);
   });
 
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the Retrieval Keys proposal is recorded the same way, after the relations and
+  // before the grounded completion; refused, nothing becomes durable.
+  it('CTKL-01 0214: records the Retrieval Keys proposal before the grounded completion, and stops when it is refused', async () => {
+    const keys = [{ hypothesisId: candidate.hypothesisId, retrievalKeys: ['month end'], retrievalTerms: ['push', 'harder', 'month', 'end'] }];
+    const mock = answering(true);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships, readingRetrievalKeys: keys })).resolves.toBe(true);
+    expect(calls(mock)).toEqual([
+      ['rpc/propose_post_response_reading_relationships_v1', { p_execution_id: executionId, p_relationships: relationships }],
+      ['rpc/propose_post_response_reading_retrieval_keys_v1', { p_execution_id: executionId, p_proposal: keys }],
+      ['rpc/complete_post_response_grounded_candidates_v1', { p_execution_id: executionId, p_result_code: 'VALIDATED_CANDIDATES', p_result_payload: [candidate], p_subject_grounding: grounding }],
+    ]);
+    const refused = answering(false);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRetrievalKeys: keys })).resolves.toBe(false);
+    expect(calls(refused).map(([rpc]) => rpc)).toEqual(['rpc/propose_post_response_reading_retrieval_keys_v1']);
+  });
+
   it('a proposal the database does not take stops before the completion: nothing becomes durable without its relations', async () => {
     const mock = answering(false);
     await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships })).resolves.toBe(false);

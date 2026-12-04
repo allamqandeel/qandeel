@@ -3,6 +3,7 @@ import type {
   AiProviderCallLedger,
   AiProviderCallSettleRecord,
 } from './ai-provider-call-accounting';
+import { AI_EMBEDDING_OPERATION } from './ai-usage.types';
 
 /** The one RPC capability the ledger needs: the explicit service-role channel, never a caller token. */
 export interface AiLedgerRpc {
@@ -48,13 +49,18 @@ export class SupabaseAiProviderCallLedger implements AiProviderCallLedger {
   }
 
   async settle(record: AiProviderCallSettleRecord): Promise<void> {
-    const rows = await this.serviceApi.rpc<Array<{ settle_outcome: string }>>('settle_ai_provider_call_v1', {
+    const body = {
       p_call_id: record.callId,
       p_user_id: record.userId,
       p_outcome: record.outcome,
       p_usage_completeness: record.usage.completeness,
       p_usage: record.usage.completeness === 'ABSENT' ? {} : { ...record.usage.quantities },
-    });
+    };
+    // CTKL-01 (0214): an embedding's COMPLETE usage is INPUT_TOKEN only - the operation's own partition, which only settle
+    // v2 knows (v1 partitions by provider). The usage is the provider's own report.
+    const rows = record.operation === AI_EMBEDDING_OPERATION
+      ? await this.serviceApi.rpc<Array<{ settle_outcome: string }>>('settle_ai_provider_call_v2', { ...body, p_usage_source: 'PROVIDER_REPORTED' })
+      : await this.serviceApi.rpc<Array<{ settle_outcome: string }>>('settle_ai_provider_call_v1', body);
     const outcome = rows?.[0]?.settle_outcome;
     if (outcome !== 'SETTLED' && outcome !== 'ALREADY_SETTLED') throw new Error('AI_PROVIDER_CALL_SETTLE_INTEGRITY');
   }
