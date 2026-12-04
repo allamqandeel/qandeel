@@ -97,6 +97,11 @@
  * case only: the PEEK scroller's `maxHeight` 589 → 128 and the PEEK's `paddingBottom` 469 → 8 (the 461 inset leaves
  * both), and ONE added host element after the scroller, `qandeel-personal-peek:inset` (height 461, no touch, hidden from
  * assistive technology). Every other case and value is byte-identical.
+ *
+ * SEMANTIC-ZOOM-RICHNESS-01 continuation round §6 (the bounded Z-10 pass, 2026-12-04) — DECLARED RE-ANCHOR: each COSMOS rung
+ * is drawn inside ONE clip Group (wide open while the rung is seen, empty while its opacity is 0). The golden was
+ * regenerated ONCE (old sha256 18aff4c0…, new fa4bbd3a…). Before it was committed, every clip Group of the new recording was
+ * replaced by its children and the result compared with the old recording: byte-identical. Nothing else changed.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -292,7 +292,10 @@ describe('CP3 · C1: a Replay without Lane B draws exactly what it drew before C
   // laid out by the Personal world's Knowledge Bloom placement. With only that option reverted in frame.tsx this test
   // still yields the previous pin (3a4dc8b2…ab75a); the facts are unchanged. C1's own claim - Lane B absent changes nothing
   // - is unaffected: the new pin is again computed with no Lane B.
-  const GOLDEN = '7f0fab5ec097ab9bc39d9e3a4b99ac94868b19528531998a3c95fccd972c1a7f';
+  // DECLARED RE-ANCHOR (SEMANTIC-ZOOM-RICHNESS-01, continuation round 2026-12-04 §2): a name knows its mark and a label may
+  // slide inward over it. With only those reverted (stage.ts, CosmosCanvas.tsx) this test yields the previous pin
+  // (7f0fab5e…1a7f). C1's claim is unaffected: the new pin is again computed with no Lane B.
+  const GOLDEN = '2a57ef2e790c8a79c05384bb9724ccf6366df76ec0ec602eda3a07c4c1e0bf93';
   const goldenScene = (): ReplayCosmosScene => {
     const inputs = [1, 2, 3, 4, 5, 6].map((ordinal) => ({ ordinal, tc: ordinal, windowStartMs: (ordinal - 1) * 4000, windowEndMs: ordinal * 4000, completeAtMs: ordinal * 4000, availability: { kind: 'UNRECORDED' as const } }));
     const r = buildReplayCosmosTimeline(inputs, { kind: 'FULL' }, { fps: 30, mode: 'UNESTABLISHED_PRESENTATION_GUARDS_ONLY', durationMs: 26_000 });

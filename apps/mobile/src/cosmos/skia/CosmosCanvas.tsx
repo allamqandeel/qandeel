@@ -210,24 +210,40 @@ interface MotionValues {
   readonly reduced: boolean;
 }
 
+/**
+ * SEMANTIC-ZOOM-RICHNESS-01 Z-10 pass (continuation round §6): a rung's clip, wide open while it is seen and EMPTY while its
+ * opacity is exactly 0 (at most two rungs are ever seen). An empty clip lets Skia reject the rung's atlas, hairlines and
+ * movers before any GPU work: at a deep rung the coarse rungs' haze and glow sprites are thousands of times the glass and
+ * were filled at alpha 0 on every frame. Plain rects in world units; nothing that is seen changes.
+ */
+export const RUNG_OPEN = { x: -1e7, y: -1e7, width: 2e7, height: 2e7 };
+export const RUNG_SHUT = { x: 0, y: 0, width: 0, height: 0 };
+export function rungClipOf(opacity: number): typeof RUNG_OPEN {
+  'worklet';
+  return opacity > 0 ? RUNG_OPEN : RUNG_SHUT;
+}
+
 /** One rung under one opacity derived on the UI thread. */
 const RungLayer = memo(function RungLayer({ layer, atlas, mode, ls, rungs, unheld, motion }: {
   readonly layer: PreparedRung; readonly atlas: SkImage | null; readonly mode: OverdrawMode; readonly motion: MotionValues;
 } & Pick<CameraValues, 'ls'> & RungValues) {
   const rung = layer.rung;
   const opacity = useDerivedValue(() => layerAlphaAt(depthOfLs(ls.get()), rungs.get(), unheld.get(), rung));
+  const clip = useDerivedValue(() => rungClipOf(opacity.get()));
   // The horizon is a hairline at every depth: one point wide whatever the scale.
   const hair = useDerivedValue(() => 1 / Math.exp(ls.get()));
   return (
-    <RungDraws layer={layer} atlas={atlas} mode={mode} opacity={opacity} hair={hair}>
-      {layer.movers.map((mover) => {
-        const play = motion.plan.get(mover.key);
-        return play === undefined ? null : (
-          <Mover key={mover.key} mover={mover} atlas={atlas} mode={mode} seq={play.seq} treatment={play.treatment}
-            reduced={motion.reduced} clock={motion.clock} seqs={motion.seqs} ats={motion.ats} />
-        );
-      })}
-    </RungDraws>
+    <Group clip={clip}>
+      <RungDraws layer={layer} atlas={atlas} mode={mode} opacity={opacity} hair={hair}>
+        {layer.movers.map((mover) => {
+          const play = motion.plan.get(mover.key);
+          return play === undefined ? null : (
+            <Mover key={mover.key} mover={mover} atlas={atlas} mode={mode} seq={play.seq} treatment={play.treatment}
+              reduced={motion.reduced} clock={motion.clock} seqs={motion.seqs} ats={motion.ats} />
+          );
+        })}
+      </RungDraws>
+    </Group>
   );
 });
 
@@ -449,9 +465,11 @@ function measureLabel(label: StageLabel, k: number, fontScale: number): Measured
  *    name), then a label laid last time (stability), then the stage's presentation rank, then nearness to the visual
  *    focus, then id - a function of the inputs alone;
  *  - CANDIDATES: a label may stand at its own place, across its mark, or beside it (right, then left), each adjacent to its
- *    mark; the place it held last time is tried first;
- *  - OCCUPANCY: no label is laid across the reserved chrome or a kept label; the selected statement and title, which are
- *    never left out, take the first candidate clear of both, else the nearest clear row, else their own place;
+ *    mark; then (continuation round, 2026-12-04, §2) its own row or the row across, slid inward as far as the glass needs
+ *    while it still stands over or under its own mark; last, a name shortened at its own place (the frozen `fit`). The
+ *    place it held last time is tried first. A Personal name knows its mark (`ax`, `ay`), so "beside" is beside the mark;
+ *  - OCCUPANCY: no label is laid across the reserved chrome or a kept label; the selected statement, title and name, which
+ *    are never left out, take the first candidate clear of both, else the nearest clear row, else their own place;
  *  - BLOCKS: a label with `after` is laid directly beneath the label it follows, the two placed as one block (when the
  *    block does not fit, the lead alone; the follower is never laid without its lead);
  *  - LEADERS: a label laid away from its own place keeps its mark's glass point (`anchor`) for a faint leader.
@@ -491,7 +509,8 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
     const follower = followers.get(label.id);
     const fm = follower === undefined ? null : measureLabel(follower, k, fontScale);
     const whole = label.whole === true;
-    const kept = whole || label.major;
+    // Continuation round §2: the selected (or focused) subject always says who it is - its title, its statement, its name.
+    const kept = whole || label.major || label.emphasis;
     // Lay the block (the label and its follower beneath it), or the label alone.
     const attempt = (withFollower: boolean): PlacedLabel[] | null => {
       const f = withFollower ? fm : null;
@@ -524,19 +543,23 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
         // Kept for a pan, exactly as the frozen gate: wholly off the glass at rest, or not at all.
         return offGlass(own) && clearOfLabels(own) ? emit(px, py, 0, false) : null;
       }
-      if (!words && (px < 24 || px > width - 24)) return null;
-      // The candidate places, each adjacent to the mark: its own; across the mark; beside it, right then left.
+      if (!words && !kept && (px < 24 || px > width - 24)) return null;
+      // The candidate places, each adjacent to the mark: its own; across the mark; beside it, right then left; then
+      // (continuation round §2) its own row and the row across, slid inward as far as the glass needs while the words
+      // still stand over or under their own mark, with a faint leader; last, a name at its own place shortened (the frozen
+      // `fit`). A name now knows its mark (`ax`, `ay`); one that does not is placed as before.
       const markX = ax ?? px;
       const markY = ay ?? (words ? (label.above === true ? py + tall : py) : py);
-      const gap = words && ay !== null ? Math.abs(gy(label.y) - ay) : 6;
-      const across = words
-        ? (label.above === true ? markY + gap : markY - gap - tall + 5)
-        : py - tall - gap;
+      const gap = ay !== null ? Math.abs(gy(label.y) - ay) : 6;
+      const under = words ? label.above !== true : ay === null || gy(label.y) >= ay;
+      const across = ay === null && !words ? py - tall - gap : under ? markY - gap - tall + 5 : markY + gap;
       const tries: readonly (readonly [number, number])[] = [
-        [px, py], [px, across], [markX + w / 2 + 16, markY - tall / 2], [markX - w / 2 - 16, markY - tall / 2],
+        [px, py], [px, across], [markX + w / 2 + 16, markY - tall / 2], [markX - w / 2 - 16, markY - tall / 2], [px, py], [px, across], [px, py],
       ];
+      const INWARD = [4, 5]; const SHORTENED = 6;
       const first = previous?.get(label.id);
-      const slots = first === undefined || first < 1 || first >= tries.length ? [0, 1, 2, 3] : [first, ...[0, 1, 2, 3].filter((n) => n !== first)];
+      const order = [0, 1, 2, 3, ...INWARD, SHORTENED];
+      const slots = first === undefined || first < 1 || first >= tries.length ? order : [first, ...order.filter((n) => n !== first)];
       const lowest = Math.max(96, floor - tall + 5);
       const fit = (slot: number): { cx: number; top: number; text: string; w: number } | null => {
         let [cx, top] = tries[slot];
@@ -545,9 +568,15 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
         if (Math.abs(lifted - top) > liftMax) return null;
         top = lifted;
         const inward = clamp(cx, Math.min(w / 2 + railLeft, width / 2), Math.max(width - w / 2 - railRight, width / 2));
+        if (INWARD.includes(slot)) {
+          // Slid inward as far as the glass demands (tried after the places that need no slide, or first when it held last
+          // time, so a small pan does not flip it), and never off its own mark.
+          if (markX < inward - w / 2 || markX > inward + w / 2) return null;
+          return { cx: inward, top, text: m.text, w };
+        }
         if (Math.abs(inward - cx) > LABEL_EDGE_SHIFT_MAX && !kept) {
           // The frozen `fit`: an edge name, at its own place only, shortened to the room it has - still its own words.
-          if (slot !== 0 || options.fit !== true || words) return null;
+          if (slot !== SHORTENED || options.fit !== true || words) return null;
           const room = cx < width / 2 ? 2 * (cx + LABEL_EDGE_SHIFT_MAX - railLeft) : 2 * (width - railRight - cx + LABEL_EDGE_SHIFT_MAX);
           const chars = Math.floor((room - 8) / (m.size * fontScale * 0.58));
           if (chars < LABEL_FIT_MIN_CHARS || chars >= label.text.length) return null;
@@ -557,13 +586,16 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
           if (Math.abs(again - cx) > LABEL_EDGE_SHIFT_MAX) return null;
           return { cx: again, top, text, w: short };
         }
-        return { cx: inward, top, text: m.text, w };
+        return slot === SHORTENED ? null : { cx: inward, top, text: m.text, w };
       };
       for (const slot of slots) {
         const at = fit(slot);
         if (at === null) continue;
         const box = boxAt(at.cx, at.top, at.w);
-        if (clearOfChrome(box) && clearOfLabels(box)) return emit(at.cx, at.top, slot, slot !== 0 || Math.abs(at.top - py) > LABEL_EDGE_SHIFT_MAX, at.text, at.text === m.text ? m.w : at.w);
+        if (clearOfChrome(box) && clearOfLabels(box)) {
+          const moved = (slot !== 0 && slot !== SHORTENED) || Math.abs(at.top - py) > LABEL_EDGE_SHIFT_MAX;
+          return emit(at.cx, at.top, slot, moved, at.text, at.text === m.text ? m.w : at.w);
+        }
       }
       if (!kept) return null;
       // The selected statement or title is never left out: the nearest row clear of the chrome and the labels, else of

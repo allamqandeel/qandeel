@@ -8,7 +8,7 @@
 //    the person's words, stability across a small pan, the visual focus deciding ties, a dense world;
 //  - without `bloom` the frozen placement is untouched (Shared, Public).
 jest.mock('@shopify/react-native-skia', () => ({ FilterMode: { Nearest: 0, Linear: 1 }, MipmapMode: { None: 0, Nearest: 1, Linear: 2 }, Skia: {} }));
-import { rungScale, type StageLabel } from '../core/stage';
+import { compileStage, rungScale, type StageLabel } from '../core/stage';
 import { leaderOf, placeLabels, type GlassBox, type LabelPlacementOptions, type PlacedLabel } from '../skia/CosmosCanvas';
 
 const H = 740; const FOCUS_Y = H / 2; const RUNG = 3; const S = rungScale(RUNG);
@@ -148,5 +148,66 @@ describe('the frozen placement is unchanged without Knowledge Bloom (Shared, Pub
     const W = 360;
     const placed = place([name('THREAD:a', 180, 300, W), words('READING:r@b#words', 100, 420, W)], W, { fit: true, floor: H - 120 });
     for (const l of placed) { expect(l.slot).toBeUndefined(); expect(l.anchor).toBeUndefined(); expect(leaderOf(l)).toBeNull(); }
+  });
+});
+
+describe('continuation round §2 / §3 — a label near the rail or wider than its room is slid inward over its own mark, not lost', () => {
+  // HONOR geometry (2026-12-04): a ~400 pt glass, the rail's column reserved at the right.
+  const W = 400;
+  const rail: GlassBox = [W - 46, 200, W, 560];
+  // A name knows its mark: it stands 20 world-points under it, as stage.ts lays a topic's name.
+  const named = (id: string, text: string, gx: number, gy: number, over: Partial<StageLabel> = {}) => {
+    const mark = at(gx, gy, W);
+    return name(id, gx, gy + 20 * (S / S), W, { text, ax: mark.x, ay: mark.y, y: mark.y + 20 / S, ...over });
+  };
+  // Adjacent: the words stand within 24 pt of their own mark (at it, across it, or beside it).
+  const near = (box: GlassBox, x: number, y: number) => Math.hypot(Math.max(box[0] - x, 0, x - box[2]), Math.max(box[1] - y, 0, y - box[3])) <= 24;
+
+  it('a topic name whose mark stands near the rail is said whole, beside its own mark, with a faint leader (f04: «الرياضة الصباحية»)', () => {
+    // f04 on HONOR (a 427 pt glass, the WORLD rung), through the stage and the placement together: the sport topic's mark
+    // 76 pt from the right edge with the rail's column beside it, «السفر 2026» below-left. Its own place needed a slide
+    // past 16 pt; shortened there it crossed the rail; beside it, at its label's row (a name knew no mark), it met
+    // «السفر 2026». Nothing was said.
+    const G = 427; const column: GlassBox = [G - 46, 264, G, 467];
+    const world = (gx: number, gy: number) => ({ x: gx - G / 2, y: gy - FOCUS_Y });
+    const stage = compileStage({ world: 'PERSONAL', rungs: 5, rtl: true, focusId: null, entities: [
+      { id: 'THREAD:travel', kind: 'THREAD', ...world(204, 430), dye: 2, label: 'السفر 2026', fromRung: 0 },
+      { id: 'THREAD:sport', kind: 'THREAD', ...world(351, 421), dye: 4, label: 'الرياضة الصباحية', fromRung: 0 },
+    ] });
+    const placed = placeLabels(stage.layers[0].labels, 0, 1, { cx: 0, cy: 0, scale: 1 }, G, H, FOCUS_Y, 1, true, bloom([column]));
+    const l = placed.find((p) => p.id === 'THREAD:sport');
+    expect(l?.text).toBe('الرياضة الصباحية');
+    expect(near(l!.box, 351, 421)).toBe(true);
+    expect(hits(l!.box, column)).toBe(false);
+    expect(leaderOf(l!)).not.toBeNull();
+    expect(overlapping(placed)).toEqual([]);
+  });
+
+  // f19's geometry, as the FAKE wire gives it (the «عائلتي» Reading, its statement disclosed and ungated): the placement
+  // says it - before this round too. A NON-REGRESSION check; why HONOR showed none is checked on the phone (label trace).
+  it('a lone statement wider than the room right of centre is said (f19: «عائلتي»), never across the rail', () => {
+    const statement = words('READING:fam@b#words', 300, 380, W, { text: 'كلما اشتد ضغط العمل زادت حاجتك إلى قرب العائلة', above: true });
+    const placed = place([statement], W, bloom([rail]));
+    expect(placed.map((l) => l.id)).toEqual(['READING:fam@b#words']);
+    expect(placed[0].text).toBe(statement.text);
+    expect(hits(placed[0].box, rail)).toBe(false);
+    expect(near(placed[0].box, 300, 366)).toBe(true);
+    expect(leaderOf(placed[0])).not.toBeNull();
+  });
+
+  it('a selected name is never left out, even beside the edge; an unselected one may stay silent', () => {
+    const edge = named('THREAD:edge', 'A rather long topic name', 392, 300);
+    expect(place([{ ...edge, emphasis: true }], W, bloom([rail])).map((l) => l.id)).toEqual(['THREAD:edge']);
+    expect(place([edge], W, bloom([rail]))).toEqual([]);
+  });
+
+  it('an inward place never lays words over another label and keeps its slot across a small pan', () => {
+    const neighbour = named('THREAD:left', 'العمل والمدير', 250, 400);
+    const sport = named('THREAD:sport', 'الرياضة الصباحية', 330, 400);
+    const first = place([neighbour, sport], W, bloom([rail]));
+    expect(overlapping(first)).toEqual([]);
+    const previous = new Map(first.map((l) => [l.id, l.slot ?? 0]));
+    const panned = placeLabels([neighbour, sport], RUNG, S, { ...HOME, cx: 2 / S }, W, H, FOCUS_Y, 1, false, bloom([rail], { previous }));
+    for (const l of first) expect(panned.find((p) => p.id === l.id)?.slot).toBe(l.slot);
   });
 });

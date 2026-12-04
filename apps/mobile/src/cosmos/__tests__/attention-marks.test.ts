@@ -46,6 +46,9 @@ function goldenScenes(): Record<string, () => Stage> {
   };
 }
 const sha = (stage: Stage) => createHash('sha256').update(JSON.stringify(stage)).digest('hex');
+// DECLARED RE-ANCHOR (SEMANTIC-ZOOM-RICHNESS-01, continuation round 2026-12-04 §2): a Personal topic's and Reading's name now
+// carries its own mark's point (`ax`, `ay`), for its leader. With only that reverted in stage.ts the previous pins
+// (personal 07e5555f…, personalInspected 2f5ba921…) are produced again; Public and Shared are unchanged.
 const GOLDEN = join(__dirname, '__golden__', 'stage-attention-undefined.golden.json');
 const WRITE = process.env.QANDEEL_WRITE_GOLDEN === '1';
 

@@ -137,7 +137,7 @@ export interface StageLabel {
    * (lower first; R1 §3.1: a Reading with a question first). Neither is a judgement of importance.
    */
   readonly after?: string; readonly rank?: number;
-  /** Knowledge Bloom: the world point of the mark a word label speaks for (absent: a name, on its own mark), for its leader. */
+  /** Knowledge Bloom: the world point of the mark a label speaks for (a word label's mark; a Personal name's own mark), for its leader. */
   readonly ax?: number; readonly ay?: number;
 }
 export interface StageHit { readonly id: string; readonly x: number; readonly y: number; readonly r: number }
@@ -360,7 +360,7 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
         if (selected) arc(line(TINT.GOLD, 0.9, 0.9), x, y, 12 * k, 0, TAU);
       });
       hits.push({ id: e.id, x, y, r: 22 });
-      if (e.label !== null) labels.push({ id: e.id, text: e.label, x: x + Math.cos(o.angle) * 10 * k, y: y + (Math.sin(o.angle) > 0 ? 9 : -24) * k, emphasis: selected, major: false, tint: e.dye });
+      if (e.label !== null) labels.push({ id: e.id, text: e.label, x: x + Math.cos(o.angle) * 10 * k, y: y + (Math.sin(o.angle) > 0 ? 9 : -24) * k, emphasis: selected, major: false, tint: e.dye, ax: x, ay: y });
       if (sw !== undefined && rung >= sw.fromRung) speak(e, x, y, o.angle, selected);
       else if (sw !== undefined && rung === sw.sessionRung) bloom(e, x, y, o.angle);
       void host;
@@ -376,7 +376,7 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
       // AMENDED (PO directive 'COSMOS E-2 Final Corrections', 2026-11-21, §2): a topic's name speaks Public's label language —
       // an ordinary label in its own body's hue, and the selected subject's bright title — instead of a hub title for every
       // topic. Sizes, colours and the contrast treatment are the canvas's, shared with Public; nothing else here changes.
-      if (e.label !== null) labels.push({ id: e.id, text: e.label, x: e.x, y: e.y + 20 * k, emphasis: selected, major: selected, tint: selected ? -1 : e.dye });
+      if (e.label !== null) labels.push({ id: e.id, text: e.label, x: e.x, y: e.y + 20 * k, emphasis: selected, major: selected, tint: selected ? -1 : e.dye, ax: e.x, ay: e.y });
       continue;
     }
     const receded = input.receded?.has(e.id) === true;
