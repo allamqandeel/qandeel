@@ -500,6 +500,17 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
   const clearOfChrome = (box: GlassBox) => !bloom.reserved.some((q) => overlaps(box, q));
   const clearOfLabels = (box: GlassBox) => !taken.some((q) => overlaps(box, q));
   const offGlass = (box: GlassBox) => box[2] <= 0 || box[0] >= width || box[3] <= 0 || box[1] >= height;
+  // The room a row leaves a label's centre band: the glass less the rail, narrowed by any reserved box beside the mark in
+  // that row (a box's aura of 5 pt and a hair kept clear). A box across the mark is not slid around.
+  const roomOf = (top: number, bottom: number, markX: number): readonly [number, number] => {
+    let lo = railLeft; let hi = width - railRight;
+    for (const q of bloom.reserved) {
+      if (q[1] >= bottom || q[3] <= top - 2) continue;
+      if (q[0] >= markX) hi = Math.min(hi, q[0] - 5.5);
+      else if (q[2] <= markX) lo = Math.max(lo, q[2] + 5.5);
+    }
+    return [lo, hi];
+  };
   let names = 0;
   for (const label of order) {
     const words = label.words === true;
@@ -567,7 +578,12 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
         const liftMax = whole ? Infinity : label.major ? 2 * tall : LABEL_EDGE_SHIFT_MAX;
         if (Math.abs(lifted - top) > liftMax) return null;
         top = lifted;
-        const inward = clamp(cx, Math.min(w / 2 + railLeft, width / 2), Math.max(width - w / 2 - railRight, width / 2));
+        // Continuation round §3: the slide also clears the host's chrome beside the mark in this row (the rail's column, the
+        // depth title), aura included - the glass's nominal rail alone left a box a fraction of a point across it.
+        const [lo, hi] = roomOf(top, top + tall, markX);
+        const inward = lo === railLeft && hi === width - railRight
+          ? clamp(cx, Math.min(w / 2 + railLeft, width / 2), Math.max(width - w / 2 - railRight, width / 2))
+          : lo + w / 2 <= hi - w / 2 ? clamp(cx, lo + w / 2, hi - w / 2) : (lo + hi) / 2;
         if (INWARD.includes(slot)) {
           // Slid inward as far as the glass demands (tried after the places that need no slide, or first when it held last
           // time, so a small pan does not flip it), and never off its own mark.
@@ -687,7 +703,7 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
         const length = Math.hypot(x1 - x0, y1 - y0);
         return (
           <View key={`${label.id}#leader`} style={[styles.leader, {
-            left: (x0 + x1) / 2 - length / 2, top: (y0 + y1) / 2, width: length, backgroundColor: label.color,
+            left: (x0 + x1) / 2 - length / 2, top: (y0 + y1) / 2 - 0.5, width: length, backgroundColor: label.color,
             transform: [{ rotate: `${Math.atan2(y1 - y0, x1 - x0)}rad` }],
           }]} />
         );
@@ -1303,8 +1319,11 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: VOID },
   labelLayer: { position: 'absolute', left: 0, top: 0 },
   labelBox: { position: 'absolute', width: LABEL_WIDTH, alignItems: 'center' },
-  /** Knowledge Bloom: a hairline from a mark to its words where they stand off it; quiet, never a second look. */
-  leader: { position: 'absolute', height: StyleSheet.hairlineWidth, opacity: 0.32 },
+  /**
+   * Knowledge Bloom: a fine line from a mark to its words where they stand off it; quiet, never a second look. Continuation
+   * round §2: one point at 0.45 - the hairline at 0.32 was not seen over the nebula on HONOR.
+   */
+  leader: { position: 'absolute', height: 1, opacity: 0.45 },
   label: { textAlign: 'center', textShadowColor: SHADOW, textShadowOffset: { width: 0, height: 0 }, includeFontPadding: false },
   mark: { position: 'absolute' },
 });

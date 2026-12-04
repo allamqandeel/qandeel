@@ -211,3 +211,34 @@ describe('continuation round §2 / §3 — a label near the rail or wider than i
     for (const l of first) expect(panned.find((p) => p.id === l.id)?.slot).toBe(l.slot);
   });
 });
+
+describe('continuation round §3 — «عائلتي» on HONOR: a lone statement beside the rail is said at rest (device input)', () => {
+  // The phone's own placement input (the build-only SZR_INPUT trace, 2026-12-04): its glass, focus row, camera, reserved
+  // chrome and the topic's title, at the AO and SP rungs. The statement's label is the stage's for the topic's one Reading,
+  // whose mark stands 55 pt right of and 29 pt above the topic's. Before this round its inward place stood 0.2 pt across
+  // the rail's column and, at AO, the title's own place 1 pt across the depth title, so the title went above its mark and
+  // nothing was said: the sparse topic told less than a dense one.
+  const G = 369.23077392578125; const TALL = 816; const FY = 452;
+  const statement = 'كلما اشتد ضغط العمل زادت حاجتك إلى قرب العائلة';
+  const cases: [string, number, number, number, number, GlassBox][] = [
+    // rung, scale, camera centre (cx, cy), the title's label y, the depth title's reserved row
+    ['AO', 3, 512, -59.704345703125, -59.8077392578125, [233, 425, 368, 469]],
+    ['SP', 4, 4096, -59.8289794921875, -59.8419189453125, [277, 469, 368, 513]],
+  ];
+  it.each(cases)('at %s the statement is said whole beside its mark, clear of the rail, and the title stays at its own place', (_r, rung, s, cy, titleY, depthRow) => {
+    const camera = { cx: -111.5284423828125, cy, scale: s };
+    const wx = (gx: number) => camera.cx + (gx - G / 2) / s; const wy = (gy: number) => cy + (gy - FY) / s;
+    const reserved: GlassBox[] = [[0, 0, 369, 139], [324, 293, 368, 514], depthRow, [10, 634, 232, 679]];
+    const title: StageLabel = { id: 'THREAD:fam', text: 'عائلتي', x: -111.5284423828125, y: titleY, emphasis: true, major: true, tint: -1, ax: -111.5284423828125, ay: -59.8468017578125 };
+    const words: StageLabel = { id: 'READING:r@b#words', text: statement, x: wx(248.3), y: wy(336.2), emphasis: false, major: false, tint: 4, lines: 2, whole: false, words: true, above: true, ax: wx(239.4), ay: wy(350.2) };
+    const placed = placeLabels([title, words], rung, s, camera, G, TALL, FY, 1, true, { floor: 620, fit: true, bloom: { reserved, focus: { x: G / 2, y: FY } } });
+    const said = placed.find((p) => p.id === 'READING:r@b#words');
+    expect(said?.text).toBe(statement);
+    expect(reserved.some((q) => hits(said!.box, q))).toBe(false);
+    expect(near(said!.box, 239.4, 350.2)).toBe(true);
+    expect(placed.find((p) => p.id === 'THREAD:fam')?.slot).toBe(0);
+    expect(overlapping(placed)).toEqual([]);
+  });
+  // Adjacent: within 24 pt of the mark.
+  function near(box: GlassBox, x: number, y: number) { return Math.hypot(Math.max(box[0] - x, 0, x - box[2]), Math.max(box[1] - y, 0, y - box[3])) <= 24; }
+});
