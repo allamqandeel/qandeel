@@ -4,9 +4,16 @@
 REQUEST FOR REVIEW AND CI — NOT MERGED — NOT CLOSED.**
 
 **Final correction round (2026-12-04): Knowledge Bloom, F-SZR-01 – 03, the Session Formal Question, the Copy Gate CLOSED
-(8 rows), the performance pass and the device privacy guard are IMPLEMENTED in the same Draft pull request (§10). The
-consolidated device session is PENDING the Product Owner's device. NOT MERGED — NOT CLOSED.** §10 answers §7.2, §7.6 and
-§7.8 – §7.12, which stand below as they were proposed.
+(8 rows), the performance pass and the device privacy guard are IMPLEMENTED in the same Draft pull request (§10).
+§10 answers §7.2, §7.6 and §7.8 – §7.12, which stand below as they were proposed.
+
+**Continuation round and Knowledge Bloom clarification (2026-12-04; §11):**
+- the device sessions ran on HONOR through the guarded path;
+- the continuation items §2 – §8 are dispositioned (§11.3);
+- Z-10 is MET (§11.5);
+- the clarification (KB-9) is verified on the device and in an encoded video.
+
+**NOT MERGED — NOT CLOSED — NOT ACCEPTED.**
 
 - **Authority:** the Product Owner's "SEMANTIC-ZOOM-RICHNESS-01 — Final PO Visual Approval, Controlled Contract
   Correction & CP-1 / CP-2 Execution Authorization" (2026-12-03). The R1 visual direction is approved. CP-1 and CP-2 are
@@ -18,7 +25,8 @@ consolidated device session is PENDING the Product Owner's device. NOT MERGED �
   - P-1 – P-5, the statement-path boundary;
   - R-1 – R-14, the CP-1 / CP-2 rules;
   - the Copy Gate, CLOSED with 8 rows on 2026-12-04 (§10);
-  - §4A Knowledge Bloom (KB-1 – KB-8) and §4B the Session bloom (R-15), from the final correction round.
+  - §4A Knowledge Bloom (KB-1 – KB-8) and §4B the Session bloom (R-15), from the final correction round, and KB-9 (a
+    calm reading space) from the Knowledge Bloom clarification.
   
   This record gives the implementation and the evidence.
 - **Not used:** paid AI providers; the private QRE-01 conversation; any personal data. Every proof below is synthetic.
@@ -511,8 +519,8 @@ dump and recording. A recording has a watchdog that checks every second.
 - The accidental screenshot of the earlier session was deleted at the time (`run.log`). It is in no evidence package.
   This was verified from the log only; its content was not inspected.
 
-**The consolidated session: PENDING.** It waits for the Product Owner to make the device available, with no overlap
-with Task 6. It covers:
+**The consolidated session: RUN on 2026-12-04, with results in §11** (session 1 in §11.2, the continuation round in
+§11.3 – §11.8). It covered:
 - E-B with two conversations on one topic (list, the Current marker, long names, margins, selection, landing, Back);
 - F-1 / F-2 re-photographed;
 - Bloom A / B / C live, in AR;
@@ -534,3 +542,199 @@ Ownership, per directive §19:
 - The release obligations are preserved.
 
 Nothing is admitted or tombstoned. The index is unchanged at 133 items.
+
+---
+
+## 11. Continuation round and the Knowledge Bloom clarification (2026-12-04)
+
+**Authority:**
+- the Product Owner's "SEMANTIC-ZOOM-RICHNESS-01 — Final Correction Round Continuation" (§1 – §12);
+- in the same round, "Knowledge Bloom — Focused Visual Clarification" ("Knowledge Richness, Visual Simplicity,
+  Comfortable Reading").
+
+This is the same Draft pull request #426 inside Task 5. There is no new migration (projection V1 and `0212` are
+unchanged). No paid provider was called; no private conversation or personal data was used. **No merge is authorized,
+and Task 5 is not accepted by this record.**
+
+### 11.1 What changed (local commits on top of `1dba5f79`)
+
+| Commit | Directive | Change |
+|---|---|---|
+| `06f661d0` | §2, §6 | A Personal name knows its mark (`ax`, `ay`). Two further candidates, its own row and the row across, slid inward while the words still stand over or under their own mark (slots 4 / 5), then the frozen shortened name (slot 6). The selected or focused name is never left out. **Z-10:** a rung at opacity 0 is drawn under an empty clip (`rungClipOf`). |
+| `ab01620f` | §3, §2 | The slide also clears the host's chrome beside the mark in its row (`roomOf`), so a lone statement beside the rail (f19, «عائلتي») is said at rest. The leader was made visible: 1 pt at 0.45 (superseded by KB-9). |
+| `1e1a8667` | (device finding) | «لم يتّضح بعد» says only the approved words. A Gap's `informationNeeded` is internal planning text in English (HONOR c17) and is never shown to the person. |
+| `19866175`, `05588f74`, `be379360` | Clarification | KB-9 (amendment §4A): a quieter place, a soft veil, a two-stroke leader, one underlay for live, Replay and export (11.6). |
+
+Declared re-anchors this round, each verified with the change reverted:
+- the lane-B golden: `2a57ef2e…` → `9e665185…`;
+- the s7-03 frame import pin and the s8b-07 executor import pin (`bloomUnderlayOf` / `REPLAY_UNDERLAY`);
+- the attention and LAM goldens of `06f661d0` (byte-identical apart from the rung clip).
+
+### 11.2 Device session 1 (HONOR ALI-NX1, APK `1dba5f79`)
+
+The guarded path refused an unauthorized surface (the guard proof), and these passed: F-SZR-03, dense words, F-SZR-01 on
+a selection, and «يدعمه» at Source Provenance. Replay with audio played (it needs the media pool).
+
+Findings carried into this round:
+- f04: «الرياضة الصباحية» was not said beside the rail → `06f661d0`;
+- f19: the «عائلتي» statement was absent at AO → `ab01620f`;
+- the FAKE run produced no Formal Question (→ §4 below), and the world had one Session only (→ §5);
+- Z-10 was about 35 fps (→ 11.5);
+- the Replay camera stopped at THREAD (Task 7; the deep proof framing below is proof-only).
+
+A guard STOP during a recording (the notification shade came in front) was reported to the Product Owner. One direct
+`uiautomator` call bypassed the guard; the Product Owner ruled that it must never recur, and it has not.
+
+### 11.3 Dispositions (directive §2 – §8)
+
+| § | Item | Disposition | Evidence (outside the repository, `E:/QANDEEL_REPORTS/SEMANTIC-ZOOM-RICHNESS-01/honor/run/cont/`) |
+|---|---|---|---|
+| §2 | Missing topic name | **PASS** | A name beside the rail is said beside its own mark with a leader. The selected name is always said. Silence is still allowed, and no name is forced or carded (`knowledge-bloom.test.ts`; device `g00`, `m00`). |
+| §3 | Single Reading in «عائلتي» | **PASS** | At AO the statement is said whole at rest, and the title stays clear of the rail (`g03`, `m02`). At SP its evidence «يدعمه · …» stands with a leader (`g04`, `m03`). |
+| §4 | Formal Question at SESSION | **PASS** | It is contract-valid and was produced through the production selection path (`select_formal_question_opportunity_v1`) on the disposable `szr_fq_live`, with the FAKE provider. The real renderer draws «سأل قنديل: …» at SESSION, RTL and distinguishable (`g02`, `k08`, `m06`). |
+| §5 | Two real Sessions | **PASS** | The list holds both, long names whole, «الحالية» on its own line and not clipped, inside the PEEK inset. Selecting the other Session lands on its topic. Back #1 closes the PEEK; Back #2 restores CURRENT, the focus and the rung (`e27` – `e32`). F-1 / F-2 re-photographed. E-C stays Task 6's. |
+| §6 | Z-10 profiling | **MET** | 11.5. |
+| §7 | Replay deep proof | **PASS, with findings** | 11.7. |
+| §8 | Video export through the app | **PASS, with findings** | 11.8. |
+| Clar. | Knowledge Bloom clarification | **PASS on device and in the encoded video; one tuning point for the Product Owner** | 11.6 – 11.8. |
+
+Observations for the Product Owner, not changed here:
+- the «المحادثات» header sits at the left end of its row: the row's flex layout is LTR while its text is RTL;
+- on HONOR the last row ends about 13 px above the screen edge (an automation limit only);
+- while a Reading of another topic is still inspected, a topic's statement and evidence are not drawn at its own SP
+  (`m14`). This is the existing inspection disclosure and was not investigated here.
+
+### 11.4 The Gap text (decision for the Product Owner)
+
+HONOR c17 showed «لم يتّضح بعد: Competing Hypotheses remain unassessed in the current Confidence snapshot.». The suffix
+is `0063`'s fixed English planning text (`informationNeeded`), which is never addressed to the person. `1e1a8667`
+removes it, so only the approved words are shown, on the stage and in the PEEK. Proven by `reading-words.test.ts` and
+`semantic-zoom-peek-words.test.tsx` (4 fail with the old line restored in place) and on the device (`h01`). The item is
+resolved inside Task 5; no backlog admission is needed. **Proposed:** the Product Owner confirms that a Gap is said only
+by the approved words until an authored, person-facing gap text exists.
+
+### 11.5 Z-10 (directive §6; one bounded profiling pass)
+
+**Cause.** Every rung's sprites and hairlines were drawn on every frame of a pinch, even at layer opacity 0.
+**Correction.** `rungClipOf` (`06f661d0`): a rung at opacity 0 is drawn under an empty clip. Nothing visible changes;
+the goldens are byte-identical apart from the clip.
+
+The HONOR measurement uses SurfaceFlinger `--latency` on the proof app's own layer, over three runs. It times one
+AO → SP pinch, entered by the AO chip:
+
+| Build | Work topic (dense) | Small topic («عائلتي») |
+|---|---|---|
+| Before (`1dba5f79`) | 34.2 – 34.8 fps, p95 49.9 ms, 3 – 4 frames > 50 ms | 34.6 – 37.0 fps |
+| After the rung clip (`06f661d0`) | 57.8 – 59.6 fps, p95 16.6 ms, 0 > 50 ms | 54.8 – 58.7 fps |
+| With the clarification (`be379360`) | 59.1 – 60.1 fps, p95 16.7 ms, 0 > 50 ms | 56.9 – 57.8 fps (fresh launch, words on screen) |
+
+**Task 7 implications.** The camera choreography Task 7 owns must keep the rung clip. Any multi-rung motion it adds
+draws only rungs whose layer opacity is above 0. A cross-fade that holds three rungs visible at once would bring back
+part of the cost. Placement still runs once per settle; Task 7 must not move it into the frame loop.
+
+### 11.6 Knowledge Bloom clarification (KB-9)
+
+| Request | Implementation |
+|---|---|
+| Prefer a nearby, quieter place | Words take the first candidate clear of every other luminous mark of the rung (its hit reach × 1.6) before one across a bright core. Names keep their places. |
+| Soft, localized dark haze where needed | The R1 dust veil: `rgba(3, 4, 12, α)`, blur sigma 12, rect grown by half a sigma, no edge. α is 0.34 in quiet sky, 0.50 over a luminous mark and 0.60 for the selected statement. A name is veiled only over a luminous mark (its own core included) or as the focused title. |
+| A subtle but visible leader | A dark under-stroke (3.2 pt) under a coloured core (1.2 pt at 0.72), starting 7 pt clear of the mark; a stub under 4 pt is not drawn. |
+| Selected statement: room, typography, contrast | Veil 0.60, 4 pt more room, words of at least 13 pt. |
+| Stable under small moves | A held place is kept whatever lies beneath it. Device: a small pan and back keeps every statement in place (`pan-stability.png`). |
+| No cards, borders or large overlays; no new renderer, no per-frame effect | One static Skia canvas per rung, sized to its veils and leaders, moved with the words on the UI thread. The Replay frame and the export's executor draw the same `bloomUnderlayOf`. |
+| Same in Live, Replay and Export | Desktop raw-frame parity, app tree vs. executor: a new case with veils and two-stroke leaders, 0 differing pixels. Device: 11.7, 11.8. |
+
+**Device iterations (HONOR, guarded):**
+- **cont v5 (`19866175`).** The veil muted the filaments under the words, with no edge (`k02` vs `h00`). Two defects
+  were found:
+  - the leader's dark under-stroke and round cap sat on the mark it names and dimmed it (`k03` vs `g04`, and at WORLD);
+  - the focused topic's own name stood unveiled over the bright converging roots at THREAD (`k07`).
+
+  At the work topic's AO the roots still crossed the glyphs: a 2 pt growth left only about 55 – 70 % of the veil under
+  the text.
+- **cont v6 (`05588f74`, `be379360`).** The marks are whole again (`m00`, `ao-v4-v5-v6.png`), and the topic's name reads
+  over its core (`thread-v5-v6.png`). At SESSION and AO every statement and both «سأل قنديل» questions read over the
+  starburst (`m06`, `m07`). The selected statement is said larger and on the strongest veil, with its leader from the
+  gold ring (`m08`). Z-10 is unchanged (11.5).
+
+**Tuning point for the Product Owner.** On the densest object (nine statements at the work topic's AO), the veils
+together mute the centre of the starburst. Its geometry, marks and roots stay visible. α and the growth are single
+constants (`BLOOM_VEIL`), if a lighter or stronger haze is wanted.
+
+**Tests.**
+- `knowledge-bloom.test.ts`: 11 new tests (quiet place, own mark, no quiet place, held place, selected statement, names,
+  the leader clear of its mark, one description, frozen untouched). In-place reverts of the quiet preference, the held
+  exception, the name veil and the leader trim each fail.
+- `s8b-07-cp2a2-frame-parity.test.tsx`: the new underlay case fails when the executor drops its veils or its
+  under-stroke.
+- Mobile Jest 360 / 360 suites, 4 471 passed (3 skipped); `tsc` 0; lint 0 errors.
+
+### 11.7 Replay deep proof (directive §7; proof-only framing)
+
+The product Replay camera stops at THREAD; the camera choreography is Task 7's and was not implemented here. To see the
+deeper rungs in Replay, a proof-only build (`szr01deep`) dives the Replay camera once into the first topic with at
+least five Readings. The build patch lives outside the repository (`deep-framing-patch.cjs`); it is not product code.
+Data: the disposable `szr_fq_live` cluster on `:55581`, FAKE provider, synthetic conversation, the Replay media pool
+of the proof harness.
+
+**Run 1 (deep v3, `19866175`).**
+- The player plays the whole conversation with its audio; the words, the speaker rows and the gap notes follow the
+  audio clock;
+- the dive passes THREAD → SESSION → AO → SP;
+- the historical Formal Question (`4efeee79`) is said at SESSION at its own instant and not before it: correct;
+- **finding (Task 7 / Replay selection):** at SP the frame shows the evidence of *all* the topic's Readings at once,
+  so evidence lines repeat and roots cross the text. Live shows only the inspected Reading's evidence. Which
+  Reading's evidence Replay says at SP belongs to Task 7's camera and selection, with this record as its input.
+
+**Run 2 (deep v4, `be379360`, with KB-9; `n-play-1` … `n-play-3`, three guarded 178 s recordings).**
+- THREAD: the topic's name reads over its own bright core on its veil (`nf/p2-strip.png`, 3:45 – 4:13; 4:55 – 7:38);
+- AO: the statements read whole, Arabic RTL, on soft veils that mute the filaments under the glyphs with no edge;
+  the starburst's marks and roots stay visible (`nf/p2-86-ao-crop.png`, 4:21);
+- the WORLD and mid-zoom frames keep their stars and filaments (`nf/p1-strip.png`);
+- **finding, unchanged (Task 7):** during the fast mid-zoom between WORLD and THREAD (about 2:14) the large topic names
+  are cut at the frame edges (`nf/p1-strip.png`).
+
+### 11.8 Video export through the app (directive §8)
+
+Both exports ran through the product path on the device: «إنشاء فيديو» → progress → «حفظ في الهاتف». The file was
+pulled only through a MediaStore query filtered by `owner_package_name` = the proof app; the Movies folder was never
+listed.
+
+| | Export 1 (deep v3, `19866175`) | Export 2 (deep v4, `be379360`, KB-9) |
+|---|---|---|
+| File | 58 728 799 bytes, SHA-256 `9cc68670…` | 58 151 551 bytes, SHA-256 `f32586ea…` |
+| Video | H.264, 720 × 1280, 30 fps, 518.37 s | H.264, 720 × 1280, 30 fps, 518.37 s |
+| Audio | AAC 48 kHz mono, mean −21.7 dB, max −0.6 dB | AAC 48 kHz mono, mean −21.7 dB, max −0.6 dB |
+| Full decode | clean | clean |
+
+Findings:
+- the words, the speaker rows and the Arabic are correct, and the historical Formal Question appears at its own
+  instant (export 1);
+- export 2 says KB-9 as the player does. At THREAD the topic's name reads over its core. At AO the statements read
+  whole on soft veils that mute the filaments under them, with no edge, and the marks stay whole
+  (`nf/e2-strip.png`, `nf/e2-261-crop.png`; 225 – 261 s);
+- **finding (Task 7 / Replay selection), as in the player:** at SP (268 s) the evidence of every Reading is said at
+  once. «يدعمه · أعمل مهندس برمجيات منذ خمس سنوات.» repeats three times, and the roots cross the evidence lines;
+- **finding (Task 7):** the mid-zoom labels are cut at the frame edges (export 1 at about 262 s, export 2 at about 134 s), as in the player.
+
+**Spending.** The server log has one `kind:"spend"` ledger line, `"providers":"FAKE","totalUsd":0.00226`. That is the
+FAKE provider's *notional* ledger entry. **Actual provider spending is $0.00:** no paid provider was called.
+
+### 11.9 Session conduct
+
+- Every touch, screenshot and recording went through the guard, after a non-visual check that the proof app was in
+  front. No personal application, notification or unrelated surface was inspected.
+- Two guard false positives (11:18 and 12:25) came from a session started without `SZR_PKG`, so the guard compared
+  against the wrong package. Both stopped the run, as designed. Nothing was captured, and the runs resumed with the
+  package set.
+- `pm list packages` without `--user 0` was refused for user 100, and was not used again.
+- A `firstWord` bug was found in the proof harness, which lives outside the repository.
+- For the Replay audio, the disposable `szr_fq_live` database had `REPLAY_AUDIO_DISTRIBUTION` switched on. That
+  database is not a product environment.
+- Cleanup: the proof apps were removed with `pm uninstall`, the adb reverses removed, the harness server and pool
+  stopped, and the `qandeel_replay_media` LOGIN revoked. No Home key, and no Back at a root.
+- The two synthetic proof exports (`QANDEEL_5b6b9fd8.mp4`, `QANDEEL_eef1463d.mp4`) stay in the phone's media store,
+  awaiting the Product Owner's decision; deleting them is permanent. The proof apps of earlier tasks (`lkm01*`,
+  `mr01honor`) were not touched.
+- Final local verification: root contracts 1 933 / 1 933, mobile Jest 360 / 360 suites (4 471 passed, 3 skipped),
+  task-closure governance 25 / 25.

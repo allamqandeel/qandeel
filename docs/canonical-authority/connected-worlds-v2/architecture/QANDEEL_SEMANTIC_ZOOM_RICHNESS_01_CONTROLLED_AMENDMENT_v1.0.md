@@ -8,6 +8,8 @@ Until then, the provisions it names stay in force as written.
 **Amended in the same candidate (2026-12-04)** by the Product Owner's "SEMANTIC-ZOOM-RICHNESS-01 — Final PO Decisions,
 Knowledge Bloom Presentation & Consolidated Correction Round": §4A Knowledge Bloom (KB-1 – KB-8), §4B the Session bloom
 and the Formal Question (R-15), the Copy Gate CLOSED (§9, 8 rows approved), and R-4 / R-6 / H-8 aligned with them.
+Amended again in the same candidate by the Product Owner's "Knowledge Bloom — Focused Visual Clarification"
+(2026-12-04): §4A KB-9, a calm reading space.
 
 **Task:** `SEMANTIC-ZOOM-RICHNESS-01` (`RECOVERY-01` Task 5). **Implementation and evidence:** the
 [SEMANTIC-ZOOM-RICHNESS-01 record](../../../e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md).
@@ -293,7 +295,7 @@ kept label. The selected statement and title, which are never left out, take the
 nearest clear row; else their own place. The depth rail stands at the right in both languages.
 
 **KB-4 — Leaders.** A label laid away from its own place keeps its mark's glass point. A hairline in the label's own
-colour, at low alpha, joins them. At its own place a label has no leader.
+colour, at low alpha, joins them. At its own place a label has no leader. KB-9 gives the leader its final look.
 
 **KB-5 — Blocks.** A label that follows another (`after`: a Session question beneath the person's words) is laid
 directly beneath it, in the same block. When the block does not fit, the lead is laid alone. The follower is never laid
@@ -315,6 +317,28 @@ order.
 **KB-8 — Replay and export.** A Replay frame is laid out by the same placement, with no chrome reserved, the focus at the
 frame's centre and no remembered slots, so a frame stays a function of its inputs. The app's frame and the export's
 executor draw the same leaders.
+
+**KB-9 — A calm reading space (the Product Owner's Knowledge Bloom clarification, 2026-12-04).** The cosmic identity is
+kept: no star, filament, relation, position or geometry moves, and no renderer, card or per-frame effect is added.
+- **Quieter place.** Words prefer the first candidate (KB-2) clear of every other luminous mark of their rung (its tap
+  reach × 1.6) over an earlier one across a bright core. A place held last time is kept whatever now lies beneath it,
+  so a small camera move never makes words jump (KB-6). Names keep their places.
+- **Soft veil.** Behind each word label lies the R1 dust veil (R1 §4): a rounded rect in `rgba(3, 4, 12, α)` under a
+  normal blur of sigma 12, grown by half a sigma so that the haze keeps most of its alpha under the glyphs. Its edges
+  fade into the sky. α is:
+  - 0.34 over quiet sky;
+  - 0.50 over a luminous mark;
+  - 0.60 for the selected statement, which also gets 4 pt more room and words of at least 13 pt.
+
+  A name has a veil only over a luminous mark (its own core included, at its plain reach), at 0.50. The focused title
+  has at least 0.34.
+- **Leader.** Two strokes: a dark under-stroke (3.2 pt, `rgba(2, 3, 10, 0.5)`), then a core in the label's colour
+  (1.2 pt at 0.72). It reads over dark sky and over a bright core alike. It starts 7 pt clear of its mark, so it never
+  dims the mark it names. A leader shorter than 4 pt after that is not drawn.
+- **One description, three surfaces.** `bloomUnderlayOf` describes a rung's veils and leaders once per layout.
+  - The live LabelLayer draws them on one static canvas, sized to their bounds. It moves with the words on the UI thread
+    and is never redrawn per frame.
+  - The Replay frame and the export's executor draw the same description, held to raw-frame parity.
 
 ## 4B. The Session bloom and the Formal Question (directive 2026-12-04 §10; R1 §3.1)
 

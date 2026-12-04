@@ -1,9 +1,9 @@
 # QANDEEL — Project Map
 
-> **`SEMANTIC-ZOOM-RICHNESS-01` — CP-1 + CP-2 IMPLEMENTED + FINAL CORRECTION ROUND (2026-12-04) — ONE DRAFT PULL REQUEST FOR REVIEW AND CI — DEVICE SESSION PENDING — NOT MERGED, NOT CLOSED — 2026-12-04, latest (status only; a dated addendum; the entries below are kept as written):**
+> **`SEMANTIC-ZOOM-RICHNESS-01` — CP-1 + CP-2 IMPLEMENTED + FINAL CORRECTION ROUND + CONTINUATION ROUND AND KNOWLEDGE BLOOM CLARIFICATION (2026-12-04) — ONE DRAFT PULL REQUEST FOR REVIEW AND CI — DEVICE SESSIONS RUN — NOT MERGED, NOT CLOSED, NOT ACCEPTED — 2026-12-04, latest (status only; a dated addendum; the entries below are kept as written):**
 > `RECOVERY-01` Task 5, under the Product Owner's Final PO Visual Approval, Controlled Contract Correction & CP-1 / CP-2
 > Execution Authorization (the R1 visual direction approved; no merge authorized). See the [record](docs/e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) and the
-> candidate [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_CONTROLLED_AMENDMENT_v1.0.md) (H-1 – H-8, P-1 – P-5, R-1 – R-15, KB-1 – KB-8), which binds only on merge.
+> candidate [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_CONTROLLED_AMENDMENT_v1.0.md) (H-1 – H-8, P-1 – P-5, R-1 – R-15, KB-1 – KB-9), which binds only on merge.
 > - **CP-1:**
 >   - the Personal map says statements from the Analytical Object rung on, under the one gate (live: 0200; Replay: H-2,
 >     the reliance AT TC, migration `0212` v4);
@@ -39,7 +39,19 @@
 >   - the device privacy guard (§17) self-tested 18 / 18;
 >   - NAV-05's live natural call retained by `QANDEEL-REAL-EXPERIENCE-02` (not tested);
 >   - no migration; projection V1 kept;
->   - the consolidated HONOR session is PENDING the Product Owner's device.
+>   - the consolidated HONOR session ran on 2026-12-04 (record §11).
+> - **Continuation round and Knowledge Bloom clarification (2026-12-04; record §11):**
+>   - every device step went through the guarded path;
+>   - names and statements slide inward over their own mark, and the selected name is always said;
+>   - a lone statement beside the rail is said;
+>   - «لم يتّضح بعد» says only the approved words;
+>   - two Sessions with Back restoring CURRENT, and a Formal Question at SESSION: PASS;
+>   - **Z-10 MET:** about 35 → 57 – 60 fps on HONOR, from the empty clip for rungs at opacity 0;
+>   - the Replay deep proof and an app-path video export: PASS with findings;
+>   - KB-9, a calm reading space (a quieter place, the R1 soft veil, a two-stroke leader clear of its mark), verified
+>     on the device and in the encoded video;
+>   - the Product Owner decides the Gap text and the veil tuning;
+>   - Task 5 is **not** accepted.
 > - **Backlog:** no item admitted or tombstoned. Progress notes on `QAN-BL-NAV-05`, `QAN-BL-VIS-05` (Task 6 owns it by
 >   the Product Owner's §19; the field is reconciled in Task 5's closing change), `QAN-BL-INTEL-09` and
 >   `QAN-BL-REPLAY-PUB-01` (P-3).

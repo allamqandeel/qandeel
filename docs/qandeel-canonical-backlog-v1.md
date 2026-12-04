@@ -8500,6 +8500,16 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
     change;
   - **Admitted:** none. **Tombstoned:** none. The task is not closing in this change.
 - **Index after this round: 133 items (unchanged); 67 / 7 / 19 / 40 by status, 73 / 55 / 5 by severity.**
+- **Continuation round and Knowledge Bloom clarification (2026-12-04; the same Draft pull request; no field changed; record §11):**
+  - `QAN-BL-NAV-05` and `QAN-BL-VIS-05`: unchanged from the final correction round;
+  - the Gap text («لم يتّضح بعد» with `informationNeeded`) is resolved inside Task 5 (record §11.4): not admitted;
+  - Z-10 is met by the rung clip (record §11.5). Keeping it under multi-rung camera motion, Replay's evidence
+    selection at SP and the video's mid-zoom label framing are kept for Task 7 as obligations of its own contract
+    (record §11.5, §11.7, §11.8). They are not admitted here, because Task 7's contract is the named owner the Product
+    Owner already designated for the camera choreography;
+  - KB-9 (amendment §4A) is implemented and device-verified; its veil tuning is a Product Owner decision, not an item;
+  - **Admitted:** none. **Tombstoned:** none. The task is not closing in this change.
+- **Index after this round: 133 items (unchanged); 67 / 7 / 19 / 40 by status, 73 / 55 / 5 by severity.**
 
 ## 8. What is deliberately not in this backlog
 
