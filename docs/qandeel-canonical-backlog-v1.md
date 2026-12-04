@@ -5172,6 +5172,8 @@ request). Documentation only; nothing here authorizes implementation (BG-07).
   - The exit criterion's device leg asks for a live call, which needs paid providers that the directive does not
     authorize. A synthetic HONOR leg (a knowledge change by operator act, no provider) is proposed and run ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md)
     §6). The disposition of the device leg is the Product Owner's ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) §7.8).
+  - The synthetic HONOR leg ran on 2026-12-04 and passed twice: «Go to this place» was sent at a knowledge commit, and
+    the place was reached once, when the context was fresh ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) §6).
   - Status unchanged until then.
 
 ### `QAN-BL-VOICE-11` — Live Call Stalls After a Barge-In: the USER Half Is CLAIMED but Never PERMITted, and No Turn Commits Until a Server Restart — Production-Release Blocker
@@ -8475,7 +8477,8 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
 
 - **Inherited (BG-05):** `QAN-BL-NAV-05` and `QAN-BL-VIS-05` (owned), and `QAN-BL-INTEL-09`'s presentation part.
 - **Progress notes, no field changed:**
-  - `QAN-BL-NAV-05`: corrected; the device leg's disposition is pending with the Product Owner;
+  - `QAN-BL-NAV-05`: corrected; the synthetic device leg passed; the live-call criterion's disposition is pending
+    with the Product Owner;
   - `QAN-BL-VIS-05`: not worked; re-own to Task 6 proposed;
   - `QAN-BL-INTEL-09`: presentation in place;
   - `QAN-BL-REPLAY-PUB-01`: P-3 attached.

@@ -170,7 +170,7 @@ Nothing was weakened. Each moved assertion is replaced by its stricter H-2 / E-A
 | `cosmos/__tests__/word-labels.test.ts` | — | the selected statement kept; whole-or-nothing; quote colour; order-independent keeping |
 | `integration/__tests__/semantic-zoom-nav-05.test.tsx` | 4 / 4 | NAV-05: held tap carried out once on the fresh context; fresh tap immediate; stale inspect of another subject REJECTED; hold dropped when no longer placed, never replayed |
 | `integration/__tests__/semantic-zoom-peek-words.test.tsx` | 4 / 4 | the PEEK's words at SP and AO; a withheld Reading shows none |
-| `integration/__tests__/semantic-zoom-topic-landing.test.tsx` | 13 / 13 | the inbox; the switch carries and drops the landing; the landing commits and inspects once; D-5a Back in order (PEEK, CURRENT restored with its focus, then as before); a topic no longer served shows the whole world; no CURRENT context means Back as before; the first depth is ANALYSIS only with a landing; BUSY in the approved words; E-B in EN and AR: 50 then «more» with the served cursor exactly → 53 rows, no cap; choices land, open plainly or land here; failure, then «try again» |
+| `integration/__tests__/semantic-zoom-topic-landing.test.tsx` | 14 / 14 | the inbox; the switch carries and drops the landing; the landing commits and inspects once; D-5a Back in order (PEEK, CURRENT restored with its focus, then as before); a topic no longer served shows the whole world; no CURRENT context means Back as before; the first depth is ANALYSIS only with a landing; BUSY in the approved words; E-B in EN and AR: 50 then «more» with the served cursor exactly → 53 rows, no cap; choices land, open plainly or land here; failure, then «try again»; (R1) from the open conversation's own PEEK it lands once and Back is as before; (HONOR F-1 / F-2) the «Current» marker is its own line and the list keeps the PEEK's side inset |
 | `conversation/__tests__/topic-conversations-client.test.ts` | 20 / 20 | the client's route and cursor; a page as served; 16 malformed pages refused as UNAVAILABLE, never a shorter list; 401 / 403 / 404 / offline; the controller only while live |
 | `replay-cosmos/__tests__/semantic-zoom-replay-words.test.ts` | 3 / 3 | the Replay says each moment's statements by the live map's rule (AR and EN), never before AO; `NOT_RELIED_*` and `SUPPORT_WITHDRAWN_BY_YOU` are marks without words; `UNKNOWN` is said with the records-unavailable qualification |
 | `analysis-language/__tests__/semantic-zoom-copy-gate.test.ts` | — | the 7 PROPOSED rows and their wording guards |
@@ -187,11 +187,31 @@ Nothing was weakened. Each moved assertion is replaced by its stricter H-2 / E-A
 | N4: the first depth ignores the landing | 1 |
 | N5: the CURRENT context dropped from the switch | 2 |
 | Replay words unwired in `history.ts` | 3 / 3 |
+| HONOR F-1 / F-2 correction reverted (the list as it was on the device) | 2 (EN and AR) |
 
 **Motion (R-13).** The change adds no animation API anywhere: no `withTiming`, `withSpring`, `useSharedValue`,
 `Animated`, `requestAnimationFrame`, `setInterval` or `Easing`. Words are stage labels on the one existing path.
 
 ### 4.1 Results recorded after the final local runs
+
+**CI R1 (2026-12-03, commit `d92d3f9b`).** Mobile CI on `f61df7c7` failed its lint gate: the React compiler's hooks
+rules in `LivingAnalysisMap.tsx` (a ref read during render, state set inside an effect, a callback the compiler could
+not preserve). The landing hold is now a ref with a request counter, the list's first page is asked for by a fetch that
+sets no state before its answer, and the «Go to this place» target is memoized. No behaviour changed. One test was
+added for a landing from the open conversation's own PEEK. `expo lint`: 0 errors. Mobile Jest on the affected set:
+105 suites, 1079 pass.
+
+**HONOR F-1 / F-2 correction (2026-12-04).** The device found two layout defects in this task's own E-B list (§6). Each
+row is now the name (at most two lines) and, on its own line, when it was or «Current», never cut. The list keeps the
+PEEK words' side inset, from one constant in `CosmosPeekWords.tsx` (`cosmosPeekChipStyles.inset`). It stays beside the
+PEEK's words, not inside them, so the closed Slice C words are unchanged. Verified:
+- `tsc` exit 0, `expo lint` 0 errors;
+- the 15 suites that render the PEEK or the map: 137 / 137;
+- the negative control above;
+- the `LivingAnalysisMap.tsx` pin re-anchored in s7-03 / s7-04;
+- root contracts: 1933 / 1933.
+
+The device evidence in §6 is for `d92d3f9b`, before this correction.
 
 **PostgreSQL chain.** Fresh database `szr_final` on the disposable cluster `:55581`, built as CI builds it: bootstrap,
 then every migration through `0212`. Every verifier ran in the workflow's order, up to the media worker.
@@ -231,10 +251,10 @@ Legend:
 | Z-4 no hindsight | verify-0212 Z1 – Z4 (AS OF TC) | PASS (PG) |
 | Z-5 authorization loss removes words | withheld Reading: no words, evidence or gap (U) | PASS (U) |
 | Z-6 inspection through the existing entitlement | peek-words, existing T-08 suites | PASS (U) |
-| Z-7 NAV-05 exit on a device during a knowledge change | NAV-05 suite (U) | U PASS; D PENDING (§6) |
-| Z-8 E-A lands with the topic inspected | topic-landing (U) | U PASS; D PENDING (§6); S per the iOS gates (§8) |
-| Z-9 Replay / export same words; export time within baseline | replay-words, world-stages (U) | U PASS; D PENDING (§6) |
-| Z-10 AO → SP pinch ≥ ~47 fps | — | D PENDING (§6) |
+| Z-7 NAV-05 exit on a device during a knowledge change | NAV-05 suite (U); HONOR, «Go to this place» sent at a knowledge commit, twice (§6) | PASS (U + D) |
+| Z-8 E-A lands with the topic inspected | topic-landing (U); HONOR (§6) | U PASS; D PASS within one Session (a landing in another Session NOT TESTED on the device: the synthetic world has one Session); S per the iOS gates (§8) |
+| Z-9 Replay / export same words; export time within baseline | replay-words, world-stages (U) | U PASS; D NOT TESTED: the Replay opened and played, but stayed at the whole-world rung (no seek or pinch took it deeper), and no export was run (§6) |
+| Z-10 AO → SP pinch ≥ ~47 fps | HONOR SurfaceFlinger, paired runs (§6) | **NOT MET as an absolute**: with words 40.4 – 40.9 fps, the same build without words 42.7 – 42.8, p95 33.3 ms, no stall; for the Product Owner (§7.9) |
 | Z-11 AR / EN, small screen, Reduced Motion | topic-landing AR / EN; R1 render proofs | U PASS; S per the iOS gates |
 | Z-12 Shared / Public digests byte-identical | existing digest suites, unchanged | PASS (U) |
 | Z-13 pinch / pan / double-tap / Back unchanged; Back extended only per D-5a | W1A pins unchanged; topic-landing Back order | PASS (U); S per the iOS gates |
@@ -242,15 +262,15 @@ Legend:
 | V-01 – V-04, V-06, V-13 | R1 render package (approved direction), reading-words, word-labels | PASS (U / R, R1) |
 | V-05 supporting vs challenging without colour alone | role words and root shapes (reading-words, stage) | PASS (U) |
 | V-07 suppression ≠ removal | word-labels; the hit stays | PASS (U) |
-| V-08 stable labels | word-labels order independence (U) | U PASS; D PENDING |
-| V-09 comfortable full inspection | existing sheet suites | U PASS; D / S PENDING |
+| V-08 stable labels | word-labels order independence (U); HONOR | U PASS; D: no label flicker seen across pinches; topic names overlap the rung titles at the whole-world rung (§6, §7.12) |
+| V-09 comfortable full inspection | existing sheet suites; HONOR | U PASS; D: the PEEK and the E-B list read on the device, two list defects found and corrected (F-1 / F-2, §4.1); S per the iOS gates |
 | V-10 small screen, long Arabic, much evidence | R1 renders (320×568) | R PASS; S per the iOS gates |
-| V-11 readable encoded Replay frames | — | D PENDING (export) |
+| V-11 readable encoded Replay frames | — | NOT TESTED: no export was run (§6) |
 | V-12 no false formation on navigation | R-13: no animation added; Motion suites | U PASS |
 | V-14 no unauthorized exposure | verify-0212 Z0a – Z5; P-1 – P-5 | PASS (U + PG) |
-| V-15 CURRENT → conversation and Back | topic-landing | U PASS; D PENDING; S per the iOS gates |
+| V-15 CURRENT → conversation and Back | topic-landing; HONOR (§6) | U PASS; D PASS; S per the iOS gates |
 | V-16 E-B reliable and owner-scoped | verify-0212 Z5 (cross-user and anon denial, paging); client suite | PASS (PG + U) |
-| V-17 integrated depth 3 – 5 on the renderer | R1 renders + stage suites | R PASS; D PENDING |
+| V-17 integrated depth 3 – 5 on the renderer | R1 renders + stage suites; HONOR | R PASS; D PARTIAL: at SP a Reading's evidence is said («Supports it» and its words); at AO no statement label was shown, because the label gate kept the topic's name (V-07: the mark stays) (§6, §7.10) |
 
 ---
 
@@ -266,7 +286,38 @@ LIVE-KNOWLEDGE-MOTION-01 one:
 
 No provider is called.
 
-**Status: PENDING.** The results are recorded here when the run completes.
+**Build and run.**
+- APK: the proof package `com.qandeel.mobile.szr01honor`, built from `d92d3f9b` (arm64-v8a release), SHA-256
+  `3f4276c55d0e9b29d7196723bae01bcc0214c252cf7733d597c44713b480ad19`. The Product app was not touched.
+- The world: a fresh database on the disposable cluster `:55581`. The turns were synthetic fixture lines through the
+  FAKE call. The microphone permission was answered «Only this time», for the proof package only.
+- Every tap was guarded by a focus check of the proof package. Three screen recordings and about 45 screenshots are
+  kept outside the repository (`E:/QANDEEL_REPORTS/SEMANTIC-ZOOM-RICHNESS-01/honor/`).
+
+**Results.**
+
+| Row | Result |
+|---|---|
+| Z-7 NAV-05 | **PASS, twice.** «Go to this place» was sent at the server's turn commit, while the map's context was not yet fresh. The camera went to the place once the context was fresh, once, with no second jump |
+| Z-8 / V-15 E-A and D-5a | **PASS.** From the CURRENT PEEK, «Open the original conversation» opened the conversation at moment 15 with its topic inspected and framed. Back: the PEEK closed; then CURRENT came back with its focus and rung; then the CURRENT PEEK closed |
+| E-B | Served (HTTP 200), one row, marked «Current». **Two layout defects:** F-1, a long name cut the marker; F-2, the list had no side inset. Both corrected after the run (§4.1) |
+| SP evidence words | **PASS.** «Supports it» and the evidence text, at SP, for the selected Reading |
+| AO statement label | Not shown. The Reading's mark orbits under the topic's name; the label gate kept the name and dropped the statement (V-07; the mark stays) |
+| Reading selection by tap | A tap on the Reading's mark selected the emerging focus nearby. This is the existing nearest-hit rule, unchanged by this task (§7.11) |
+| Z-10 | **NOT MET as an absolute.** AO → SP pinch, same device and world, three runs each: with words (no call) 40.4 – 40.9 fps; the same build with no words drawn 42.7 – 42.8 fps; during a call, short segments 40.1 – 44.0 fps. p95 33.3 ms in every run, one frame over 50 ms in two runs. For comparison, COSMOS-INT-01 recorded 46.8 – 47.2 fps for this pinch on this device. Words cost about 2 fps here |
+| Z-9 / V-11 | NOT TESTED. The Replay opened and played; it stayed at the whole-world rung, so words at depth were not seen, and no export was run |
+
+**Observations, not defects of this task:**
+- written turns from an earlier harness step showed garbled characters (the harness's own request encoding);
+- at the whole-world rung, topic names overlap the rung titles («THE WHOLE WORLD», «THE CONVERSATION») (§7.12).
+
+**Incident (reported to the Product Owner).** At the end of the cleanup, after Home, another app (the owner's own,
+not the proof package) was in the foreground and had been unlocked by its owner. All device input stopped at once.
+One screenshot taken for the focus check captured it by mistake; it was deleted at once and not kept. Nothing was
+tapped or typed in that app. The event is logged in the run log.
+
+**Cleanup.** The proof app was stopped, the adb reverse removed, and the proof APK left installed beside the Product
+app. No other session was using the device.
 
 ---
 
@@ -286,14 +337,36 @@ No provider is called.
 8. **`QAN-BL-NAV-05`'s device exit criterion asks for a live call.** A live call needs paid providers, which the
    directive does not authorize. The correction is implemented and proven in Jest with negative controls. The device
    leg is proposed on the synthetic proof world (§6), with a knowledge change by operator act and no provider. The
-   disposition is the Product Owner's.
+   disposition is the Product Owner's. That leg ran and passed twice (§6).
+9. **Z-10 is not met as an absolute** (§6): 40.4 – 40.9 fps with words against 42.7 – 42.8 for the same build without
+   them. The words cost about 2 fps, and the rest of the gap to the earlier 46.8 – 47.2 lies outside this change. Proposed
+   decisions: accept the measured cost, or require a performance pass before closure. The Product Owner decides.
+10. **The AO statement label can lose to the topic's name** under the label gate, so on a small world the device may show
+   no statement at AO (V-07 holds: the mark stays). Proposed: say whether the statement should win at AO for the
+   selected Reading. No change has been made.
+11. **A tap on a Reading's mark can select a nearer emerging focus** by the existing nearest-hit rule. Proposed: say
+   whether a Reading should win the hit at AO. No change has been made.
+12. **Topic names can overlap the rung titles at the whole-world rung** on the device. It is offered as an observation
+   for the visual owner; it is not part of this task's rows.
 
 ---
 
 ## 8. CI
 
-**Status: PENDING.** The pull request is pushed once and CI is read from its logs. The results are recorded here,
-including the iOS World, Targeted and Replay gates (BG-10: PASS / FAIL / NOT TESTED per case).
+Read once, from the logs, on the pushed head `f61df7c7` (2026-12-03):
+
+| Workflow | Result |
+|---|---|
+| API CI | success |
+| Mobile CI | **failure**: the lint gate (React compiler hooks rules). VAL-01 failed as its consequence. Corrected in CI R1 (§4.1) |
+| iOS Targeted Gate (live call) | success |
+| iOS Replay gate | **failure** on iPhone 17 ar only. «Choose a part» did not take the tap, so J-OPEN-ACTION, J-PART-EXACT and J-OPENS-PART are NOT TESTED. Every other case passed: J-OPENS-WHOLE, C-TIMELINE, C-PLAY-THROUGH, C-SEEK-PLAYING, C-SEEK-HELD and C-SEEK-BEFORE-PLAY. IOS-NATIVE-AUDIO is NOT TESTED by construction. iPhone 17 en and iPhone SE / 16e en: success |
+| iOS World gate | **failure.** iPhone 17 en: success, including every P-* case. iPhone SE / 16e en: the Personal door timed out, so the five P-* cases are NOT TESTED, and the S-*, U-* and P-LAND cases passed. iPhone 17 ar: cancelled at its time limit, no log |
+
+Neither iOS gate has passed on any branch since 2026-11-30, `main` included (`7b1b5fcb`, `62cd3c7a`). The failing
+cases differ from run to run, and Maestro's late touches are among the causes. The same cases pass on the other
+devices of this run. They are therefore recorded per case, as above, and not as a defect of this change. The rerun on
+the next push is recorded here.
 
 ---
 
@@ -301,9 +374,10 @@ including the iOS World, Targeted and Replay gates (BG-10: PASS / FAIL / NOT TES
 
 | Item | Disposition in this change |
 |---|---|
-| `QAN-BL-NAV-05` | Correction implemented (R-8) and proven (U + negative control). The device exit is pending (§6, §7.8). Status unchanged, `DEFERRED — OWNED` |
+| `QAN-BL-NAV-05` | Correction implemented (R-8) and proven (U + negative control). The synthetic device leg passed twice (§6). The disposition of the live-call criterion is the Product Owner's (§7.8). Status unchanged, `DEFERRED — OWNED` |
 | `QAN-BL-VIS-05` | Not worked (R-12). Proposed re-own to `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (Task 6), whose work package holds the live delivery path. Status unchanged until the Product Owner decides |
 | `QAN-BL-INTEL-09` (presentation part kept here) | The drawing of a disclosed Reading change («لم تعد قائمة», a withheld statement) is in place. The disclosure itself is Task 6's. No field changed |
 | `QAN-BL-REPLAY-PUB-01` | Progress note: P-3. A distributed Replay video does not revalidate present-binding state (a Material the person later withdraws). No field changed |
 
-No new item is admitted. No item is tombstoned. The index is unchanged at 133 items.
+No new item is admitted. No item is tombstoned. The index is unchanged at 133 items. §7.9 – §7.12 wait on the Product
+Owner's decision. Each is dispositioned at this task's closure (BG-08): fixed here, admitted, or recorded as declined.

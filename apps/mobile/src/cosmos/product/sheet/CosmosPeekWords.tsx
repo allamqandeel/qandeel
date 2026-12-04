@@ -92,8 +92,11 @@ export function CosmosPeekWords({ language, family, name = null, statement, read
 // The accepted COSMOS tokens (the sheet's ink, the quiet grey, gold, the hairline; the chips' glass).
 const C = { ink: '#E9EAF4', quiet: '#9A9DB4', gold: '#ECCC8A', glass: 'rgba(11, 13, 26, 0.62)', hair: 'rgba(233, 234, 244, 0.16)' } as const;
 
+// The PEEK's side inset; what the integration layer draws beside the words keeps it (cosmosPeekChipStyles.inset).
+const PEEK_INSET = 20;
+
 const styles = StyleSheet.create({
-  peek: { paddingHorizontal: 20, rowGap: 2 },
+  peek: { paddingHorizontal: PEEK_INSET, rowGap: 2 },
   family: { color: C.gold },
   name: { color: C.ink, fontWeight: '600' },
   statement: { color: C.ink },
@@ -118,6 +121,7 @@ const detailStyles = StyleSheet.create({
 // sheet's accepted tokens from here, so the one palette stays this module's.
 export const cosmosPeekChipStyles = StyleSheet.create({
   acts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingTop: 2 },
+  inset: { paddingHorizontal: PEEK_INSET },
   editor: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, width: '100%' },
   field: { flexGrow: 1, minWidth: 160, minHeight: 44, paddingHorizontal: 12, borderRadius: 12, color: C.ink, backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.hair },
   fieldFailed: { borderColor: C.gold },

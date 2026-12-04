@@ -1056,7 +1056,8 @@ function TopicConversationsList({ world, threadId, language, currentSessionId, o
   const rtl = language === 'ar';
   const words = { writingDirection: rtl ? 'rtl' : 'ltr', textAlign: rtl ? 'right' : 'left' } as const;
   return (
-    <View testID={`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversations`} style={peekStyles.acts} pointerEvents="box-none">
+    // Beside the PEEK's words, with their side inset (HONOR F-2).
+    <View testID={`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversations`} style={[peekStyles.acts, peekStyles.inset]} pointerEvents="box-none">
       <Text accessibilityRole="header" style={[peekStyles.chipText, words]}>{copy.title}</Text>
       {rows.map((row) => {
         const name = conversationDisplayName(row) ?? copy.untitled;
@@ -1064,7 +1065,11 @@ function TopicConversationsList({ world, threadId, language, currentSessionId, o
         return (
           <Pressable key={row.sessionId} testID={`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversation:${row.sessionId}`} accessibilityRole="button"
             accessibilityLabel={`${name} · ${when}`} onPress={() => onOpen(row)} style={peekStyles.press}>
-            <View style={peekStyles.chip}><Text numberOfLines={2} style={[peekStyles.chipText, words]}>{`${name} · ${when}`}</Text></View>
+            {/* The name may wrap or be cut; when it was (or «Current») is its own line and never is (HONOR F-1). */}
+            <View style={peekStyles.chip}>
+              <Text testID={`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversation-name:${row.sessionId}`} numberOfLines={2} style={[peekStyles.chipText, words]}>{name}</Text>
+              <Text testID={`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversation-when:${row.sessionId}`} style={[peekStyles.chipText, words]}>{when}</Text>
+            </View>
           </Pressable>
         );
       })}

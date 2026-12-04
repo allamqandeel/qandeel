@@ -10,6 +10,7 @@
  *        position there; one with no analysis opens as any conversation does.
  */
 import { act, cleanup, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider, type Metrics } from 'react-native-safe-area-context';
 
 import { analysisCopy } from '../../analysis-language';
@@ -302,6 +303,15 @@ describe('E-B — the topic\'s conversations', () => {
     expect(first.props.accessibilityLabel).toBe(`Title 0 · ${first.props.accessibilityLabel.split(' · ')[1]}`);
     // The open conversation is marked in the approved catalog word; a conversation with no title is its opening words.
     expect(m.view.getByTestId(`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversation:${SESSION_A}`, hidden).props.accessibilityLabel).toBe(`Opening 1 · ${copy.current}`);
+    // HONOR F-1: the marker is its own line, never cut with a long name; only the name is bounded.
+    const nameText = m.view.getByTestId(`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversation-name:${SESSION_A}`, hidden);
+    const whenText = m.view.getByTestId(`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversation-when:${SESSION_A}`, hidden);
+    expect([nameText.props.children, nameText.props.numberOfLines]).toEqual(['Opening 1', 2]);
+    expect([whenText.props.children, whenText.props.numberOfLines]).toEqual([copy.current, undefined]);
+    // HONOR F-2: the list keeps the PEEK words' own side inset.
+    const insetOf = (testID: string) => StyleSheet.flatten(m.view.getByTestId(testID, hidden).props.style).paddingHorizontal;
+    expect(insetOf(`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversations`)).toBeGreaterThan(0);
+    expect(insetOf(`${PERSONAL_CURRENT_PEEK_TEST_ID}:conversations`)).toBe(insetOf(PERSONAL_CURRENT_PEEK_TEST_ID));
     await press(m.view, `${PERSONAL_CURRENT_PEEK_TEST_ID}:conversations-more`);
     expect(asked).toHaveLength(2);
     const page1Last = rowOf(49);

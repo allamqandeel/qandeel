@@ -23,7 +23,13 @@
 > - **Security:** the superseded moment reads v1 – v3 lose `authenticated` EXECUTE, proved by a direct call
 >   (verify-0212 Z0a). No cross-user path exists.
 > - **Copy Gate:** 7 rows PROPOSED, none approved.
-> - **Pending:** the HONOR synthetic validation, CI, and the iOS gates (record §6 / §8).
+> - **HONOR and CI (2026-12-04):**
+>   - HONOR synthetic validation run (record §6): NAV-05, E-A and D-5a PASS.
+>   - Z-10 NOT MET as an absolute: about 2 fps cost from the words.
+>   - Two list layout defects were found on the device and corrected.
+>   - CI on the first head read once (record §8): Mobile lint corrected (CI R1); API and the iOS Targeted gate pass.
+>   - The iOS Replay and World gates failed per case, as they have on every branch since 2026-11-30.
+>   - Decisions for the Product Owner: record §7.8 – §7.12.
 > - **Backlog:** no item admitted or tombstoned. Progress notes on `QAN-BL-NAV-05`, `QAN-BL-VIS-05` (proposed re-own
 >   to Task 6), `QAN-BL-INTEL-09` and `QAN-BL-REPLAY-PUB-01` (P-3).
 >
