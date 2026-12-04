@@ -290,8 +290,9 @@ export interface PlacedLabel {
    */
   readonly slot?: number; readonly anchor?: readonly [number, number];
   /**
-   * Knowledge Bloom clarification (PO, 2026-12-04): the R1 dust veil behind a word label - its alpha, chosen by what lies
-   * beneath (a luminous mark, or quiet sky) and by focus; drawn as `veilRectOf` with `BLOOM_VEIL`'s blur. Absent: no veil.
+   * Knowledge Bloom clarification (PO, 2026-12-04): the R1 dust veil behind a label - its alpha, chosen by what lies
+   * beneath (a luminous mark, or quiet sky) and by focus; drawn as `veilRectOf` with `BLOOM_VEIL`'s blur. Every word label
+   * has one; a name only over a luminous mark (its own core included) or when it is the focused title. Absent: no veil.
    */
   readonly veil?: number;
 }
@@ -310,9 +311,11 @@ export function veilRectOf(label: PlacedLabel): readonly [number, number, number
  * The leader (Knowledge Bloom clarification): a soft dark underlay beneath a thin luminous core in the label's colour, so
  * it reads over dark sky and over a bright core alike. Drawn identically live, in the Replay frame and in the export.
  */
-export const BLOOM_LEADER = { under: 'rgba(2, 3, 10, 0.5)', underWidth: 3.2, core: 0.72, coreWidth: 1.2 } as const;
+export const BLOOM_LEADER = { under: 'rgba(2, 3, 10, 0.5)', underWidth: 3.2, core: 0.72, coreWidth: 1.2, clear: 7 } as const;
 /** How far beyond a mark's tap reach its light is treated as luminous when words choose a quieter place. */
 const BRIGHT_REACH = 1.6;
+/** A drawn leader shorter than this, once clear of its mark, is not drawn (a stub would read as a mark). */
+const LEADER_MIN = 4;
 /** SEMANTIC-ZOOM-RICHNESS-01 CP-1: the person's own words are drawn in this warm colour; nothing else is. */
 export const QUOTE_COLOR = 'rgb(250, 237, 204)';
 /** The line height of a word label, as a multiple of its size. */
@@ -504,7 +507,8 @@ function measureLabel(label: StageLabel, k: number, fontScale: number): Measured
  *  - QUIET (Knowledge Bloom clarification, 2026-12-04): words prefer the first candidate clear of every other luminous
  *    mark (`bright`) over an earlier one across a bright core, and keep the place they held last time whatever lies
  *    beneath it (no flicker under a small move); each word label carries its veil's strength (`veil`): the selected
- *    statement's strongest (and its words at least 13 pt), over a luminous mark stronger than over quiet sky.
+ *    statement's strongest (and its words at least 13 pt), over a luminous mark stronger than over quiet sky; a name has
+ *    one only over a luminous mark (its own core included) or as the focused title. Names keep their places.
  * Nothing moves a mark or a hit: only words choose where they stand, and a label left out is disclosed by focus or zoom.
  */
 function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, camera: Camera3, width: number, height: number, focusY: number, fontScale: number,
@@ -544,11 +548,13 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
     return [lo, hi];
   };
   // Knowledge Bloom clarification: the rung's luminous marks on the glass (each a disc a little beyond its tap reach).
-  const discs = (bloom.bright ?? []).map((h) => ({ id: h.id, x: gx(h.x), y: gy(h.y), r: h.r * BRIGHT_REACH }))
+  const discs = (bloom.bright ?? []).map((h) => ({ id: h.id, x: gx(h.x), y: gy(h.y), r: h.r * BRIGHT_REACH, reach: h.r }))
     .filter((d) => d.x + d.r > 0 && d.x - d.r < width && d.y + d.r > 0 && d.y - d.r < height);
   // A box is quiet when no luminous mark but its own lies beneath it.
   const quietFor = (own: string) => (box: GlassBox) => !discs.some((d) => d.id !== own
     && Math.hypot(d.x - clamp(d.x, box[0], box[2]), d.y - clamp(d.y, box[1], box[3])) < d.r);
+  // A name is lit when a luminous mark lies beneath it - its own core too, at its plain reach (a name stands just under it).
+  const litFor = (own: string) => (box: GlassBox) => discs.some((d) => Math.hypot(d.x - clamp(d.x, box[0], box[2]), d.y - clamp(d.y, box[1], box[3])) < (d.id === own ? d.reach : d.r));
   let names = 0;
   for (const label of order) {
     const words = label.words === true;
@@ -571,6 +577,7 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
       const boxAt = (cx: number, top: number, bw = w): GlassBox => [cx - bw / 2 - 5, top - 2, cx + bw / 2 + 5, top + tall];
       const ax = label.ax === undefined ? null : gx(label.ax); const ay = label.ay === undefined ? null : gy(label.ay);
       const quiet = quietFor(label.id.split('#')[0]!);
+      const lit = litFor(label.id.split('#')[0]!);
       const emit = (cx: number, top: number, slot: number, moved: boolean, text = m.text, lw = m.w): PlacedLabel[] => {
         const color = label.quote === true ? QUOTE_COLOR : label.tint < 0 ? '#FFFFFF' : lightRgbOf(label.tint);
         const anchor = moved && ax !== null && ay !== null ? { anchor: [ax, ay] as const } : {};
@@ -578,10 +585,13 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
         const underBox: GlassBox | null = f === null || follower === undefined ? null : [cx - f.w / 2 - 5, top + m.tall, cx + f.w / 2 + 5, top + m.tall + 2 + f.tall];
         // The veil: the selected statement's strongest; otherwise by what lies beneath the block (luminous or quiet sky).
         const calm = quiet(underBox === null ? box : [Math.min(box[0], underBox[0]), box[1], Math.max(box[2], underBox[2]), underBox[3]]);
-        const veil = !words ? undefined : whole ? BLOOM_VEIL.selected : calm ? BLOOM_VEIL.quiet : BLOOM_VEIL.bright;
+        // A name: none in quiet sky; over a luminous mark the R1 value; the focused title, at least the quiet one.
+        const veil = !words ? (lit(box) ? BLOOM_VEIL.bright : kept ? BLOOM_VEIL.quiet : undefined)
+          : whole ? BLOOM_VEIL.selected : calm ? BLOOM_VEIL.quiet : BLOOM_VEIL.bright;
         const lead: PlacedLabel = {
           id: label.id, text, left: cx - LABEL_WIDTH / 2, top, size: m.size, major: label.major, color, slot, ...anchor, box,
-          ...(words ? { lines: m.lines, words: true, quote: label.quote === true, veil } : {}),
+          ...(veil === undefined ? {} : { veil }),
+          ...(words ? { lines: m.lines, words: true, quote: label.quote === true } : {}),
         };
         if (f === null || follower === undefined) return [lead];
         const under = top + m.tall + 2;
@@ -702,7 +712,12 @@ export function bloomUnderlayOf(labels: readonly PlacedLabel[]): { readonly veil
   for (const label of labels) {
     if (label.veil !== undefined) { const [l, t, r, b] = veilRectOf(label); veils.push({ id: label.id, l, t, r, b, alpha: label.veil, color: bloomVeilColorOf(label.veil) }); }
     const lead = leaderOf(label);
-    if (lead !== null) leaders.push({ id: label.id, x0: lead[0], y0: lead[1], x1: lead[2], y1: lead[3], color: label.color });
+    if (lead === null) continue;
+    // Drawn from a little clear of the mark, so neither stroke ever dims the mark it names.
+    const [x0, y0, x1, y1] = lead; const length = Math.hypot(x1 - x0, y1 - y0);
+    if (length - BLOOM_LEADER.clear < LEADER_MIN) continue;
+    const t = BLOOM_LEADER.clear / length;
+    leaders.push({ id: label.id, x0: x0 + (x1 - x0) * t, y0: y0 + (y1 - y0) * t, x1, y1, color: label.color });
   }
   return { veils, leaders };
 }

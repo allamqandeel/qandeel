@@ -296,9 +296,10 @@ describe('CP3 · C1: a Replay without Lane B draws exactly what it drew before C
   // slide inward over it. With only those reverted (stage.ts, CosmosCanvas.tsx) this test yields the previous pin
   // (7f0fab5e…1a7f). C1's claim is unaffected: the new pin is again computed with no Lane B.
   // DECLARED RE-ANCHOR (SEMANTIC-ZOOM-RICHNESS-01, Knowledge Bloom clarification 2026-12-04): words prefer a quieter place
-  // and carry a soft veil; a leader is drawn as two strokes. On the code without it (1e1a8667) this test yields the
+  // and carry a soft veil (a name, only over a luminous mark or as the focused title); a leader is drawn as two strokes,
+  // from a little clear of its mark. On the code without it (1e1a8667) this test yields the
   // previous pin (2a57ef2e…bf93). C1's claim is unaffected: the new pin is again computed with no Lane B.
-  const GOLDEN = '5d280478c0ecbf47f3e95352e457de88dff64fe72c0e231682586c49e18ff489';
+  const GOLDEN = '52b135d3acf808462b39b7870f297cbb0ccfbedfb050c353853895960a691840';
   const goldenScene = (): ReplayCosmosScene => {
     const inputs = [1, 2, 3, 4, 5, 6].map((ordinal) => ({ ordinal, tc: ordinal, windowStartMs: (ordinal - 1) * 4000, windowEndMs: ordinal * 4000, completeAtMs: ordinal * 4000, availability: { kind: 'UNRECORDED' as const } }));
     const r = buildReplayCosmosTimeline(inputs, { kind: 'FULL' }, { fps: 30, mode: 'UNESTABLISHED_PRESENTATION_GUARDS_ONLY', durationMs: 26_000 });

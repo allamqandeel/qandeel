@@ -289,7 +289,30 @@ describe('Knowledge Bloom clarification (2026-12-04) — a calm reading space be
     const placed = place([statement()], W, bloom([], { bright: [core(180, FOCUS_Y + 30)] }));
     const { veils, leaders } = bloomUnderlayOf(placed);
     expect(veils).toEqual([{ id: 'READING:r1@b1#words', l: placed[0]!.box[0] - 2, t: placed[0]!.box[1] - 2, r: placed[0]!.box[2] + 2, b: placed[0]!.box[3] + 2, alpha: BLOOM_VEIL.quiet, color: 'rgba(3, 4, 12, 0.34)' }]);
-    expect(leaders.map((x) => x.id)).toEqual(leaderOf(placed[0]!) === null ? [] : ['READING:r1@b1#words']);
+    // Its leader would be a stub once clear of the mark (the words stand right by it), so none is drawn.
+    expect(leaders).toEqual([]);
+  });
+  it('a name in quiet sky has no veil; over a luminous mark - its own core included - the R1 one; the focused title at least a light one', () => {
+    const quietName = place([name('THREAD:q', 180, 200, W)], W, bloom())[0]!;
+    expect(quietName.veil).toBeUndefined();
+    const overOwn = place([name('THREAD:t1', 180, 320, W)], W, bloom([], { bright: [core(180, 300, 'THREAD:t1')] }))[0]!;
+    expect(overOwn.slot).toBe(0); // a name keeps its place: only the veil answers the light
+    expect(overOwn.veil).toBe(BLOOM_VEIL.bright);
+    const title = place([name('THREAD:t1', 180, 200, W, { major: true, emphasis: true, tint: -1 })], W, bloom())[0]!;
+    expect(title.veil).toBe(BLOOM_VEIL.quiet);
+    // NEGATIVE CONTROL: the frozen rule (veils for words only) leaves the name over its own core bare.
+    expect(place([name('THREAD:t1', 180, 320, W)], W, { fit: true, floor: H - 120 })[0]!.veil).toBeUndefined();
+  });
+  it('a drawn leader starts clear of its mark, so it never dims the mark; a stub is not drawn', () => {
+    const placed = place([statement()], W, bloom([], { bright: [core(180, FOCUS_Y + 30)] }));
+    const far: PlacedLabel = { ...placed[0]!, anchor: [placed[0]!.box[0] - 24, placed[0]!.box[3] + 18] };
+    const raw = leaderOf(far)!;
+    const [drawn] = bloomUnderlayOf([far]).leaders;
+    expect(Math.hypot(drawn!.x0 - raw[0], drawn!.y0 - raw[1])).toBeCloseTo(7, 6);
+    expect([drawn!.x1, drawn!.y1]).toEqual([raw[2], raw[3]]);
+    const stub: PlacedLabel = { ...placed[0]!, anchor: [placed[0]!.box[0] - 9, placed[0]!.box[1] + 4] };
+    expect(leaderOf(stub)).not.toBeNull();
+    expect(bloomUnderlayOf([stub]).leaders).toEqual([]);
   });
   it('the frozen placement is untouched: no veil without Knowledge Bloom', () => {
     expect(place([statement()], W, { fit: true, floor: H - 120 }).every((l) => l.veil === undefined)).toBe(true);
