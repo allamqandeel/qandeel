@@ -213,6 +213,23 @@ export interface DisclosedSubjectGrounding {
  */
 export type DisclosedReadingEvidenceChange = 'NONE' | 'REVIEW_PENDING' | 'NO_REMAINING_SUPPORT';
 
+/**
+ * SEMANTIC-ZOOM-RICHNESS-01 (migration 0212; controlled amendment H-1): the five questions a Replay moment answers
+ * separately for each Reading, as the server decided them. Never recomputed or inferred by a client.
+ *   relianceAtTc        did QANDEEL rely on it at the moment's TC (UNKNOWN exactly when the record is unavailable)
+ *   evidenceRecordAtTc  is the evidence record for TC available (the PRE_GATE / UNPOSITIONED split is metadata only)
+ *   presentRestriction  a genuine present-binding restriction: a supporting Material the person has since withdrawn
+ * The words are present exactly when relianceAtTc is RELIED or UNKNOWN and presentRestriction is NONE (H-2).
+ */
+export type ReadingRelianceAtTc = 'RELIED' | 'NOT_RELIED_REVIEW_PENDING' | 'NOT_RELIED_NO_REMAINING_SUPPORT' | 'UNKNOWN';
+export type ReadingEvidenceRecordAtTc = 'RECORDED' | 'NONE_EXISTED' | 'UNAVAILABLE_PRE_GATE' | 'UNAVAILABLE_UNPOSITIONED';
+export type ReadingPresentRestriction = 'NONE' | 'SUPPORT_WITHDRAWN_BY_YOU';
+export interface DisclosedHistoricalEvidence {
+  readonly relianceAtTc: ReadingRelianceAtTc;
+  readonly evidenceRecordAtTc: ReadingEvidenceRecordAtTc;
+  readonly presentRestriction: ReadingPresentRestriction;
+}
+
 export interface DisclosedReading {
   readonly id: string;
   /** The Reading's statement; null exactly when it is withheld (`evidenceChange` is not `NONE`). */
@@ -235,6 +252,11 @@ export interface DisclosedReading {
    * has no such key. A null is never shown as relied on.
    */
   readonly evidenceChange: DisclosedReadingEvidenceChange | null;
+  /**
+   * SEMANTIC-ZOOM-RICHNESS-01 (0212): present on a Replay moment's Reading only (the moment read v4), where
+   * `evidenceChange` is null; absent on the Personal projection. The statement is null exactly when it is withheld.
+   */
+  readonly historicalEvidence?: DisclosedHistoricalEvidence;
 }
 
 export interface DisclosedReadingRelation {

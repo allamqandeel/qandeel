@@ -230,12 +230,16 @@ function momentOf(row: unknown, index: number): ReplayMoment {
  * refused whole as UNAVAILABLE, never repaired and never passed on. 0169 has already re-digested the analysis to the
  * version's frozen point before this, so the narrowing reaches neither the digest nor the historical truth it guards.
  */
-function readingOf({ evidenceChange, ...reading }: DisclosedReading): ReplayReading {
+function readingOf({ evidenceChange, historicalEvidence, ...reading }: DisclosedReading): ReplayReading {
   if (!CANONICAL_READING_SCOPE.test(reading.scope)) return unavailable();
-  // A Replay moment reads the frozen V1 projection, which carries no reliance (COSMOS E-2 0200 gates V2 only): the key
-  // never crosses, and a Reading the mapper did not take from V1 is refused whole.
-  if (evidenceChange !== null || reading.statement === null) return unavailable();
-  return { ...reading, scope: REPLAY_READING_SCOPE_CLASS };
+  // A Replay moment never carries the present-axis reliance (COSMOS E-2 0200 gates the Personal projection V2 only).
+  // SEMANTIC-ZOOM-RICHNESS-01 (0212 v4): it carries the reliance AT TC instead, and its words exactly where amendment
+  // H-2 shows them; a Reading without it, or whose words disagree with it, is refused whole.
+  if (evidenceChange !== null || historicalEvidence === undefined) return unavailable();
+  const shown = (historicalEvidence.relianceAtTc === 'RELIED' || historicalEvidence.relianceAtTc === 'UNKNOWN')
+    && historicalEvidence.presentRestriction === 'NONE';
+  if (shown !== (reading.statement !== null)) return unavailable();
+  return { ...reading, scope: REPLAY_READING_SCOPE_CLASS, historicalEvidence };
 }
 
 /**
@@ -432,7 +436,7 @@ export class ReplayService {
     if (row.outcome !== 'AVAILABLE') return unavailable();
     let rungs;
     try {
-      const families = mapHistoricalAnalyticalFamilies(row.analysis, tc);
+      const families = mapHistoricalAnalyticalFamilies(row.analysis, tc, 'V4');
       rungs = discloseAnalyticalRungs(families, depth, mapThreadRelations(row.thread_relations, families.threads.map((thread) => thread.id)));
     } catch {
       // A malformed or incoherent analysis is transport corruption, never an empty understanding.

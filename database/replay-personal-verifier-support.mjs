@@ -180,9 +180,25 @@ export function createPersonalReplayRuntime(databaseUrl) {
     return retired;
   }
 
+  // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (migration 0212 A3; the Product Owner's CP-1 / CP-2 execution authorization,
+  // 2026-12-03, §6; controlled amendment §3 P-1): the moment reads v1 / v2 / v3 are SUPERSEDED by v4 and no application
+  // role reaches their wrappers or definers any more (verify-0212 proves it). A historical scenario that reads a moment
+  // through them runs the SAME definer as the SAME human, exactly as the retired step-by-step commands above.
+  const MOMENT_READS = new Set(['public.read_my_replay_moment_analysis_v1(uuid,uuid,integer)',
+    'public.read_my_replay_moment_analysis_v2(uuid,uuid,integer)', 'public.read_my_replay_moment_analysis_v3(uuid,uuid,integer)']);
+  let momentReadsRetired = null;
+  async function supersededMomentRead(fn) {
+    if (!MOMENT_READS.has(fn)) return false;
+    if (momentReadsRetired === null) {
+      await rt.asRole('postgres');
+      momentReadsRetired = (await rows("SELECT to_regprocedure('public.read_my_replay_moment_analysis_v4(uuid,uuid,integer)') IS NOT NULL AS applied"))[0].applied;
+    }
+    return momentReadsRetired;
+  }
+
   /** Calls one wrapper as exactly `uid` through the role PostgREST switches to; the claims are the human's own. */
   async function call(uid, fn, args = []) {
-    const viaDefiner = RETIRED.has(fn) && await stepByStepRetired();
+    const viaDefiner = (RETIRED.has(fn) && await stepByStepRetired()) || await supersededMomentRead(fn);
     await rt.asRole(viaDefiner ? 'postgres' : 'authenticated', uid);
     const name = (viaDefiner ? fn.replace(/^public\./u, 'replay_private.') : fn).replace(/\(.*$/u, '');
     const params = args.map((_, i) => `$${i + 1}`).join(', ');

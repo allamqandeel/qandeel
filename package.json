@@ -331,6 +331,7 @@
     "verify:replay-recovery-01:integration": "node --env-file-if-exists=.env database/verify-migration-0209.mjs",
     "verify:intel-recovery-01:integration": "node --env-file-if-exists=.env database/verify-migration-0210.mjs",
     "verify:map-recovery-01:integration": "node --env-file-if-exists=.env database/verify-migration-0211.mjs",
+    "verify:semantic-zoom-richness-01:integration": "node --env-file-if-exists=.env database/verify-migration-0212.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",
     "test:cosmos-e2-current-personal-world-contract": "node --test database/tests/cosmos-e2-current-personal-world-v1.test.mjs",
     "test:cosmos-e2-reading-reliance-contract": "node --test database/tests/cosmos-e2-reading-reliance-gate-v1.test.mjs",

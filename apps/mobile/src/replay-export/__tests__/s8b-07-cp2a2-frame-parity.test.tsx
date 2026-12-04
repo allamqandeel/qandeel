@@ -18,6 +18,8 @@ import { TextDecoder } from 'node:util';
 
 import type { SkImage, SkSurface, SkTypefaceFontProvider } from '@shopify/react-native-skia';
 
+import type { StageLabel } from '../../cosmos/core/stage';
+import { BLOOM_VEIL } from '../../cosmos/skia/CosmosCanvas';
 import { prepareStage } from '../../cosmos/skia/prepare';
 import { createReplayParagraphCache, ESTEDAD_FAMILY_MEDIUM, ESTEDAD_FAMILY_REGULAR, replayCosmosFrame, replayFramePlan, type ReplayCosmosScene, type ReplayFrameImages } from '../../replay-cosmos';
 import type { ReplayLabelFaces } from '../../replay-cosmos/label-typography';
@@ -151,6 +153,34 @@ describe('the export executor draws exactly the frame the app draws (raw-frame p
       }
     });
   }
+
+  // SEMANTIC-ZOOM-RICHNESS-01, Knowledge Bloom clarification (2026-12-04): words over another luminous mark stand across
+  // it with a leader (two strokes) and every word label carries its soft veil (a blurred rounded rect). The synthetic
+  // history has no words, so each rung gains two: the selected statement (the strongest veil) and an ordinary one.
+  it('the clarification veils and two-stroke leaders: every pixel of every frame equals the element tree', async () => {
+    const base = sceneWith('ESTEDAD_REGULAR_MEDIUM', null);
+    const withWords = (stage: ReplayCosmosScene['empty']['stage']): ReplayCosmosScene['empty']['stage'] => ({
+      ...stage,
+      list: { ...stage.list, layers: stage.list.layers.map((layer) => {
+        const [h0, h1] = layer.hits;
+        if (h0 === undefined) return layer;
+        const said = (id: string, h: typeof h0, text: string, selected: boolean): StageLabel => ({ id, text, x: h.x, y: h.y, ax: h.x, ay: h.y, words: true, lines: selected ? 0 : 2,
+          whole: selected, emphasis: selected, major: false, tint: 2 });
+        return { ...layer, labels: [...layer.labels, said(`W${layer.rung}#words`, h0, 'تقلق حين يتأخّر العمل عن موعده', true),
+          ...(h1 === undefined ? [] : [said(`V${layer.rung}#words`, h1, 'You worry when work runs late', false)])] };
+      }) },
+    });
+    const scene: ReplayCosmosScene = { ...base, stages: new Map([...base.stages].map(([o, s]) => [o, { ...s, stage: withWords(s.stage) }])) };
+    const plans = TIMES.map((t) => replayFramePlan(scene, images, t, VIEW.width, VIEW.height, true));
+    // Not vacuous: the frames carry veils (the selected statement's among them) and leaders.
+    expect(plans.flatMap((p) => p.labels.flatMap((l) => l.veils.map((v) => v.alpha)))).toContain(BLOOM_VEIL.selected);
+    expect(plans.some((p) => p.labels.some((l) => l.leaders.length > 0))).toBe(true);
+    const fromExecutor = executor(scene, TIMES, true);
+    for (const [i, t] of TIMES.entries()) {
+      const fromTree = await elementTree(scene, t, true);
+      expect({ t, ...compare(fromTree, fromExecutor[i]) }).toEqual({ t, differing: 0, max: 0 });
+    }
+  });
 
   it('the comparison sees the labels and the world (it is not comparing two empty frames)', async () => {
     const scene = sceneWith('ESTEDAD_REGULAR_MEDIUM', null);

@@ -288,7 +288,18 @@ function attentionOf(timeline: ReplayAttentionTimeline): ReplayFrameAttention {
 describe('CP3 · C1: a Replay without Lane B draws exactly what it drew before CP3', () => {
   // The pre-CP3 golden: frames and facts every 250 ms of the synthetic Replay (numbers rounded to 1e-6), computed on the
   // pre-CP3 replay-cosmos (HEAD 3c4298c5) and on this code — equal — then pinned.
-  const GOLDEN = '3a4dc8b2be5aa36bcc1783f5a0058bfef0053ec9a4f850ed0c0b2dc50f6ab75a';
+  // DECLARED RE-ANCHOR (SEMANTIC-ZOOM-RICHNESS-01, Knowledge Bloom, directive 2026-12-04): a Replay frame's labels are now
+  // laid out by the Personal world's Knowledge Bloom placement. With only that option reverted in frame.tsx this test
+  // still yields the previous pin (3a4dc8b2…ab75a); the facts are unchanged. C1's own claim - Lane B absent changes nothing
+  // - is unaffected: the new pin is again computed with no Lane B.
+  // DECLARED RE-ANCHOR (SEMANTIC-ZOOM-RICHNESS-01, continuation round 2026-12-04 §2): a name knows its mark and a label may
+  // slide inward over it. With only those reverted (stage.ts, CosmosCanvas.tsx) this test yields the previous pin
+  // (7f0fab5e…1a7f). C1's claim is unaffected: the new pin is again computed with no Lane B.
+  // DECLARED RE-ANCHOR (SEMANTIC-ZOOM-RICHNESS-01, Knowledge Bloom clarification 2026-12-04): words prefer a quieter place
+  // and carry a soft veil (a name, only over a luminous mark or as the focused title); a leader is drawn as two strokes,
+  // from a little clear of its mark. On the code without it (1e1a8667) this test yields the
+  // previous pin (2a57ef2e…bf93). C1's claim is unaffected: the new pin is again computed with no Lane B.
+  const GOLDEN = '9e665185860cde8914169b2edd923810f1cca905f8e0f88b36edc6263e1db129';
   const goldenScene = (): ReplayCosmosScene => {
     const inputs = [1, 2, 3, 4, 5, 6].map((ordinal) => ({ ordinal, tc: ordinal, windowStartMs: (ordinal - 1) * 4000, windowEndMs: ordinal * 4000, completeAtMs: ordinal * 4000, availability: { kind: 'UNRECORDED' as const } }));
     const r = buildReplayCosmosTimeline(inputs, { kind: 'FULL' }, { fps: 30, mode: 'UNESTABLISHED_PRESENTATION_GUARDS_ONLY', durationMs: 26_000 });

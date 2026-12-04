@@ -14,7 +14,10 @@
  * nothing disclosed, nothing invented - so the Replay and its video still play its message.
  */
 import type { DisclosedThreadRelation } from '@qandeel/runtime';
-import { PERSONAL_DEPTHS } from '../cosmos/core/adapters';
+import { PERSONAL_DEPTHS, personalStageWords, rungWordsOf } from '../cosmos/core/adapters';
+import type { WordsDisclosure } from '../cosmos/core/reading-words';
+import type { StageWords } from '../cosmos/core/stage';
+import { analysisCopy } from '../analysis-language';
 import { mapInspectionContext, type MapScene } from '../map';
 import type { ReplayHistoryMoment, ReplayHistoryVersion } from '../runtime-entry';
 import { sessionPosition } from '../state';
@@ -57,6 +60,10 @@ export function replayMomentScenes(
   let unnamed = 0;
   const reopened: string[] = [];
   let relations: readonly DisclosedThreadRelation[] = [];
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-1 (H-2): the words of each depth's read, taken from the read itself (its Materials
+  // included, which the map's disclosure does not carry), under the reliance AT TC the read answered.
+  const words: (StageWords | null)[] = [];
+  const copy = analysisCopy(rtl ? 'ar' : 'en').readingWords;
   for (const depth of PERSONAL_DEPTHS) {
     const analysis = analysisOf(moment.ordinal, depth);
     if (analysis === null || analysis.status === 'LOADING') return { status: 'PENDING' };
@@ -67,6 +74,7 @@ export function replayMomentScenes(
     const context = mapInspectionContext(disclosed.entry, { sessionId, tc: sessionPosition(at), depth });
     if (!context.ok) return { status: 'REFUSED', depth, reason: `SCENE_${context.derivation.status}` };
     scenes.push(context.context.scene);
+    words.push(personalStageWords(analysis.analysis as unknown as WordsDisclosure, copy, rtl ? 'ar' : 'en'));
     if (depth === 'WORLD') {
       // MAP-RECOVERY-01 FIX-2 (0211): the topics' established relations as known at this TC (the Replay's own disclosure).
       relations = context.context.disclosure.world.relations;
@@ -78,7 +86,8 @@ export function replayMomentScenes(
       }
     }
   }
-  return { status: 'READY', stage: replayMomentStage(moment.ordinal, scenes, names, rtl, reopened, relations), named: names.size, unnamed };
+  // Directive 2026-12-04 §10: the Session rung's blooms from the same moment's Analytical Object read, as the live map.
+  return { status: 'READY', stage: replayMomentStage(moment.ordinal, scenes, names, rtl, reopened, relations, rungWordsOf(words)), named: names.size, unnamed };
 }
 
 /**

@@ -405,7 +405,11 @@ const NOTHING = (f) => Object.entries(f).filter(([, n]) => n !== 0);
 async function verifyCatalogue(report) {
   await report.section('T-DB-01a the new definers: postgres-owned, SECURITY DEFINER, search_path pinned; executable by exactly their roles', async () => {
     await owner();
-    for (const [fn, roles] of Object.entries(NEW_DEFINERS)) {
+    // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (0212, amendment section 3 P-1; a declared re-anchor): where the moment read v4
+    // exists, the moment read v2 (wrapper and definer) is RETIRED - no role executes it. Everything else here is unchanged.
+    const [{ zoomed }] = await rows("SELECT to_regprocedure('public.read_my_replay_moment_analysis_v4(uuid,uuid,integer)') IS NOT NULL AS zoomed");
+    for (const [fn, granted] of Object.entries(NEW_DEFINERS)) {
+      const roles = zoomed && fn.includes('read_my_replay_moment_analysis_v2(') ? [] : granted;
       const [p] = await rows(`SELECT pg_get_userbyid(p.proowner) owner, p.prosecdef, p.proconfig, p.provolatile FROM pg_proc p
                                WHERE p.oid = $1::regprocedure`, [fn]);
       assert.equal(p.owner, 'postgres', `${fn} owner`);

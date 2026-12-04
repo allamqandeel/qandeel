@@ -32,6 +32,7 @@
 import type {
   DisclosedAnalyticalObjectRung,
   DisclosedEmergingFocus,
+  DisclosedHistoricalEvidence,
   DisclosedMaterial,
   DisclosedQuestionAppearance,
   DisclosedSourceProvenanceRung,
@@ -450,11 +451,44 @@ function decodeSessionRung(raw: unknown, tc: number): ReplaySessionAnalyticsView
   });
 }
 
+const RELIANCES_AT_TC = ['RELIED', 'NOT_RELIED_REVIEW_PENDING', 'NOT_RELIED_NO_REMAINING_SUPPORT', 'UNKNOWN'] as const;
+const EVIDENCE_RECORDS_AT_TC = ['RECORDED', 'NONE_EXISTED', 'UNAVAILABLE_PRE_GATE', 'UNAVAILABLE_UNPOSITIONED'] as const;
+const PRESENT_RESTRICTIONS = ['NONE', 'SUPPORT_WITHDRAWN_BY_YOU'] as const;
+
+/**
+ * SEMANTIC-ZOOM-RICHNESS-01 (0212, amendment H-1): a Replay Reading's reliance AS OF its moment. Unknown exactly when the
+ * evidence record for that moment is unavailable; with no evidence at all, nothing withholds reliance.
+ */
+function decodeHistoricalEvidence(raw: unknown, path: string): DisclosedHistoricalEvidence {
+  const evidence = shape(raw, path, ['relianceAtTc', 'evidenceRecordAtTc', 'presentRestriction']);
+  const decoded = Object.freeze({
+    relianceAtTc: vocabulary(evidence.relianceAtTc, `${path}.relianceAtTc`, RELIANCES_AT_TC),
+    evidenceRecordAtTc: vocabulary(evidence.evidenceRecordAtTc, `${path}.evidenceRecordAtTc`, EVIDENCE_RECORDS_AT_TC),
+    presentRestriction: vocabulary(evidence.presentRestriction, `${path}.presentRestriction`, PRESENT_RESTRICTIONS),
+  });
+  const unavailable = decoded.evidenceRecordAtTc === 'UNAVAILABLE_PRE_GATE' || decoded.evidenceRecordAtTc === 'UNAVAILABLE_UNPOSITIONED';
+  if ((decoded.relianceAtTc === 'UNKNOWN') !== unavailable) return refuse(`${path}: unknown exactly when the record is unavailable`);
+  if (decoded.evidenceRecordAtTc === 'NONE_EXISTED' && decoded.relianceAtTc !== 'RELIED') return refuse(`${path}: with no evidence nothing withholds reliance`);
+  return decoded;
+}
+
+/** Amendment H-2: a Reading's words are shown when it was relied on at TC, or its record is unavailable (with the
+ *  records-unavailable qualification), and the person has not since withdrawn what supported it. */
+export function readingWordsShown(evidence: DisclosedHistoricalEvidence): boolean {
+  return (evidence.relianceAtTc === 'RELIED' || evidence.relianceAtTc === 'UNKNOWN') && evidence.presentRestriction === 'NONE';
+}
+
 function decodeAnalyticalRung(raw: unknown, tc: number): ReplayAnalyticalObjectView {
   const base = 'analyticalObject.value';
   const value = shape(raw, base, ['readings', 'readingRelations', 'materials', 'gaps', 'questions', 'confidences']);
   const readings = list(value.readings, `${base}.readings`, (entry, path) => {
-    const reading = shape(entry, path, ['id', 'statement', 'type', 'domain', 'scope', 'origin', 'assumptions', 'disconfirmingConditions', 'statusAtTc', 'versionAtTc', 'lineage', 'subjectGroundings']);
+    const reading = shape(entry, path, ['id', 'statement', 'type', 'domain', 'scope', 'origin', 'assumptions', 'disconfirmingConditions', 'statusAtTc', 'versionAtTc', 'lineage', 'subjectGroundings', 'historicalEvidence']);
+    const historicalEvidence = decodeHistoricalEvidence(reading.historicalEvidence, `${path}.historicalEvidence`);
+    // SEMANTIC-ZOOM-RICHNESS-01 (0212, amendment H-2): the words cross exactly where the reliance AT TC shows them.
+    const shown = readingWordsShown(historicalEvidence);
+    const assumptions = texts(reading.assumptions, `${path}.assumptions`);
+    const disconfirmingConditions = texts(reading.disconfirmingConditions, `${path}.disconfirmingConditions`);
+    if (!shown && (reading.statement !== null || assumptions.length > 0 || disconfirmingConditions.length > 0)) return refuse(`${path}: a withheld Reading carries words`);
     const versionAtTc = integer(reading.versionAtTc, `${path}.versionAtTc`);
     const lineage = list(reading.lineage, `${path}.lineage`, (stepRaw, stepPath) => {
       const step = shape(stepRaw, stepPath, ['kind', 'fromStatus', 'toStatus', 'fromVersion', 'toVersion']);
@@ -473,20 +507,21 @@ function decodeAnalyticalRung(raw: unknown, tc: number): ReplayAnalyticalObjectV
     });
     return Object.freeze({
       id: identity(reading.id, `${path}.id`),
-      statement: text(reading.statement, `${path}.statement`),
+      statement: shown ? text(reading.statement, `${path}.statement`) : null,
       type: text(reading.type, `${path}.type`),
       domain: text(reading.domain, `${path}.domain`),
       scope: vocabulary(reading.scope, `${path}.scope`, READING_SCOPE_CLASSES),
       origin: text(reading.origin, `${path}.origin`),
-      assumptions: texts(reading.assumptions, `${path}.assumptions`),
-      disconfirmingConditions: texts(reading.disconfirmingConditions, `${path}.disconfirmingConditions`),
+      assumptions,
+      disconfirmingConditions,
       statusAtTc: text(reading.statusAtTc, `${path}.statusAtTc`),
       versionAtTc,
       lineage,
       subjectGroundings,
-      // A Replay moment reads the frozen V1 projection (0169), which carries no reliance: nothing crosses for it, so it is
-      // null here (COSMOS E-2 0200 gates the Personal projection only; Replay is unchanged).
+      // A Replay moment never carries the PRESENT reliance (COSMOS E-2 0200 gates the Personal projection only), so it is
+      // null here; SEMANTIC-ZOOM-RICHNESS-01 (0212) carries the reliance AT TC instead.
       evidenceChange: null,
+      historicalEvidence,
     });
   });
   const readingIds = new Set(readings.map((reading) => reading.id));

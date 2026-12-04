@@ -150,7 +150,11 @@ test('Layer A is ONE owner-scoped read and Layer B is a pure server function: no
   // RE-ANCHORED by MAP-RECOVERY-01 FIX-2 (Product Owner D1, 2026-12-02; migration 0211): a THIRD owner-scoped read — the
   // topics' established relations (get_my_thread_relations_v1), now or as known at the same Session and TC as the
   // projection, on the caller's own token. Read-only like the other two; the server-only 0210 reader is never exposed.
-  assert.equal((repository.match(/'rpc\//gu) ?? []).length, 3, 'exactly the V2 projection RPC, the 0199 current-world RPC and the 0211 relations RPC');
+  // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (Product Owner directive, 2026-12-03; migration 0212): a FOURTH
+  // owner-scoped read — one topic's conversations (get_my_thread_conversations_v1), a keyset page of 50 on the caller's own
+  // token, never a cap. Read-only like the other three.
+  assert.equal((repository.match(/'rpc\//gu) ?? []).length, 4, 'exactly the V2 projection RPC, the 0199 current-world RPC, the 0211 relations RPC and the 0212 topic-conversations RPC');
+  assert.match(repository, /'rpc\/get_my_thread_conversations_v1'/u, 'the fourth RPC is the 0212 owner-scoped topic-conversations read');
   assert.match(repository, /'rpc\/get_user_current_personal_world_v1'/u, 'the second RPC is the 0199 current-world read');
   assert.match(repository, /'rpc\/get_my_thread_relations_v1'/u, 'the third RPC is the 0211 owner-scoped relations read');
   assert.doesNotMatch(productionCode, /server_read_thread_relations_v1/u, 'the server-only 0210 reader never reaches the API');
@@ -190,8 +194,10 @@ test('the controller is the ONE authenticated historical read: typed refusals, n
   assert.match(controller, /@Get\('sessions\/:sessionId\/historical-projection'\)/u);
   // RE-ANCHORED by COSMOS E-2 Slice C: the controller carries a second GET — the user-level current Personal World
   // (GET /conversation/personal-world, 0199). Both are reads; there is still no write route here.
-  assert.equal((controller.match(/@(?:Get|Post|Put|Patch|Delete)\(/gu) ?? []).length, 2, 'exactly the historical-projection GET and the current-world GET');
-  assert.equal((controller.match(/@Get\(/gu) ?? []).length, 2, 'both routes are reads');
+  // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (2026-12-03; 0212): a third GET — one topic's conversations.
+  assert.equal((controller.match(/@(?:Get|Post|Put|Patch|Delete)\(/gu) ?? []).length, 3, 'exactly the historical-projection GET, the current-world GET and the topic-conversations GET');
+  assert.equal((controller.match(/@Get\(/gu) ?? []).length, 3, 'every route is a read');
+  assert.match(controller, /@Get\('personal-world\/threads\/:threadId\/conversations'\)/u, 'the third route is the topic-conversations read');
   assert.match(controller, /@Get\('personal-world'\)/u, 'the second route is the current-world read');
   assert.doesNotMatch(controller, /@Post|@Put|@Patch|@Delete|WebSocket|Sse|@Sse|EventEmitter|observable/u);
   // RE-ANCHORED by MAP-RECOVERY-01 FIX-2 (0211): with the relations read at the SAME Session and TC, for the Threads the

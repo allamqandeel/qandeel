@@ -19,6 +19,7 @@ import { resize } from '../../responsive/__fixtures__/composition';
 import type { Responder } from '../../runtime-entry/__fixtures__/runtime-entry';
 import { effectiveTC } from '../../state';
 import { LivingAnalysisMap, PERSONAL_PEEK_FAMILY_TEST_ID, PERSONAL_PEEK_TEST_ID } from '../composition/LivingAnalysisMap';
+import type { ConversationSwitchOutcome, ConversationSwitchTarget } from '../../conversation';
 import { productLocale } from '../locale/product-locale';
 import { harness, settle, SESSION_A, SESSION_B, type IntegrationHarness } from '../__fixtures__/integration';
 
@@ -64,22 +65,22 @@ interface Mounted {
   readonly h: IntegrationHarness;
   readonly view: RenderResult;
   readonly onAlias: jest.Mock<Promise<boolean>, [string, string]>;
-  readonly onOpenSource: jest.Mock<Promise<'SWITCHED'>, [string, number]>;
+  readonly onOpenConversation: jest.Mock<Promise<ConversationSwitchOutcome>, [Extract<ConversationSwitchTarget, { kind: 'OPEN' }>]>;
 }
 
 async function mount(language: 'en' | 'ar' = 'en', withAlias = true): Promise<Mounted> {
   const h = await harness({ liveHead: LIVE_HEAD, projection });
   harnesses.push(h);
   const onAlias = jest.fn<Promise<boolean>, [string, string]>(async () => true);
-  const onOpenSource = jest.fn<Promise<'SWITCHED'>, [string, number]>(async () => 'SWITCHED');
+  const onOpenConversation: jest.Mock<Promise<ConversationSwitchOutcome>, [Extract<ConversationSwitchTarget, { kind: 'OPEN' }>]> = jest.fn(async (_target: Extract<ConversationSwitchTarget, { kind: 'OPEN' }>) => 'SWITCHED' as const);
   const view = await render(
     <LivingAnalysisMap runtime={h.ready()} locale={productLocale(language, language === 'ar' ? 'RTL' : 'LTR')} insets={INSETS}
-        fontScale={1} envelope={{ width: 390, height: 844 }} registerSheetBack={jest.fn()} onAlias={withAlias ? onAlias : undefined} onOpenSource={onOpenSource} />,
+        fontScale={1} envelope={{ width: 390, height: 844 }} registerSheetBack={jest.fn()} onAlias={withAlias ? onAlias : undefined} onOpenConversation={onOpenConversation} />,
   );
   await act(async () => { await settle(); });
   await resize(view, 390, 844, { insetTop: 44, insetBottom: 34 });
   await act(async () => { await settle(); });
-  return { h, view, onAlias, onOpenSource };
+  return { h, view, onAlias, onOpenConversation };
 }
 
 const flush = () => act(async () => { await settle(); });
@@ -238,23 +239,27 @@ describe('Slice A (D-3 / D-4) — the Personal PEEK names the Thread from the wi
 });
 
 describe('Slice A (D-3) — Open where it began', () => {
-  it('in this conversation it commits the establishing Session Position through the kernel (no switch is asked)', async () => {
-    const { h, view, onOpenSource } = await mount('en');
+  // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A (2026-12-03): the position is committed AND the topic is inspected
+  // and framed there (T-04's direct jump); in another conversation the switch carries that landing (no CURRENT context).
+  it('in this conversation it commits the establishing Session Position through the kernel and lands on the topic there (no switch is asked)', async () => {
+    const { h, view, onOpenConversation } = await mount('en');
     await inspectThread(h, 'thread-a');
     expect(effectiveTC(h.ready().store.getState())).toBe(LIVE_HEAD);
     await act(async () => { fireEvent.press(view.getByTestId(`${PERSONAL_PEEK_TEST_ID}:source`, hidden)); });
     await flush();
+    await flush();
     expect(effectiveTC(h.ready().store.getState())).toBe(2);
-    expect(onOpenSource).not.toHaveBeenCalled();
+    expect(h.ready().store.getState().inspection?.canonicalIdentity.value).toMatchObject({ family: 'THREAD', id: 'thread-a' });
+    expect(onOpenConversation).not.toHaveBeenCalled();
   });
 
   it('in another conversation it asks the ONE switching seam for that Session at that position, and moves nothing here', async () => {
-    const { h, view, onOpenSource } = await mount('en');
+    const { h, view, onOpenConversation } = await mount('en');
     await inspectThread(h, 'thread-b');
     await act(async () => { fireEvent.press(view.getByTestId(`${PERSONAL_PEEK_TEST_ID}:source`, hidden)); });
     await flush();
-    expect(onOpenSource).toHaveBeenCalledTimes(1);
-    expect(onOpenSource).toHaveBeenCalledWith(SESSION_B, 3);
+    expect(onOpenConversation).toHaveBeenCalledTimes(1);
+    expect(onOpenConversation).toHaveBeenCalledWith({ kind: 'OPEN', sessionId: SESSION_B, sp: 3, land: { sp: 3, threadId: 'thread-b', back: null } });
     expect(effectiveTC(h.ready().store.getState())).toBe(LIVE_HEAD);
     expect(h.ready().bundle.sessionId).toBe(SESSION_A);
   });

@@ -21,6 +21,8 @@
 //  - AMENDED (LIVE-KNOWLEDGE-MOTION-01): a stage asked to `track` marks records where each one's own drawing lands in its
 //    layer (`spans`), so a host can resolve that mark alone. It draws nothing more and nothing less, and moves nothing.
 
+import { faithfulText, type SceneWords, type WordsLanguage } from './reading-words';
+
 export type WorldKind = 'PERSONAL' | 'SHARED' | 'PUBLIC';
 export type Dye = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type MarkKind = 'THREAD' | 'READING' | 'PLACE' | 'EXPERIENCE';
@@ -55,7 +57,31 @@ export interface SceneInput {
    * byte-identical to before. It changes nothing that is drawn.
    */
   readonly track?: ReadonlySet<string>;
+  /**
+   * SEMANTIC-ZOOM-RICHNESS-01 CP-1: the words the authority disclosed beside the Personal marks (statements, evidence, the
+   * person's grounding words), drawn from `fromRung` on. Undefined: the stage is byte-identical to before.
+   */
+  readonly words?: StageWords;
 }
+
+/** SEMANTIC-ZOOM-RICHNESS-01 CP-1: a scene's words, the rung a statement first speaks at, and the rung evidence speaks at. */
+export interface StageWords {
+  readonly words: SceneWords;
+  readonly language: WordsLanguage;
+  /** The Analytical Object rung: Readings speak from here on. */
+  readonly fromRung: number;
+  /**
+   * The Session rung (directive 2026-12-04, §10; R1 §3.1): each Reading mark blooms into the person's own words that
+   * grounded it and, beneath them, the Formal Question QANDEEL asked about it here. No statement is said at this rung.
+   */
+  readonly sessionRung: number;
+  /** The Source Provenance rung: the selected Reading's evidence is drawn here, and the rest of the world recedes. */
+  readonly evidenceRung: number;
+  /** Reading pairs the authority related at this position (`READING:` ids), drawn as faint filaments. */
+  readonly relations: readonly Tie[];
+}
+/** The longest an unselected statement may be drawn (two lines); a longer one is cut faithfully or not labelled. */
+export const STATEMENT_MAX_CHARS = 68;
 
 /**
  * LIVE-KNOWLEDGE-MOTION-01: where ONE tracked mark's own drawing sits in its layer. `sprites` is the instance range
@@ -96,7 +122,24 @@ export type Sprites = number[];
 export const SPRITE_STRIDE = 7;
 export interface Hairlines { readonly tint: number; readonly alpha: number; /** Width in points at the layer's rung. */ readonly width: number; /** [n, x0, y0, …] polylines. */ readonly data: number[] }
 /** `tint` -1 is the bright title colour; `major` is a hub's large title. */
-export interface StageLabel { readonly id: string; readonly text: string; readonly x: number; readonly y: number; readonly emphasis: boolean; readonly major: boolean; readonly tint: number }
+export interface StageLabel {
+  readonly id: string; readonly text: string; readonly x: number; readonly y: number; readonly emphasis: boolean; readonly major: boolean; readonly tint: number;
+  /**
+   * SEMANTIC-ZOOM-RICHNESS-01 CP-1 (absent: one line, as before): `lines` the most lines a word label may wrap to (0: as
+   * many as it needs); `whole`, the selected statement - never shortened, clipped or shrunk, and never left out; `words`
+   * marks a label of words (a statement, evidence, the person's words), drawn in the darker aura; `quote`, the person's
+   * own words, in the quote colour; `above`, the label's box ends at `y` instead of starting there.
+   */
+  readonly lines?: number; readonly whole?: boolean; readonly words?: boolean; readonly quote?: boolean; readonly above?: boolean;
+  /**
+   * Knowledge Bloom (directive 2026-12-04): `after`, the id of the label this one is drawn directly beneath, in the same
+   * block (a SESSION question under the person's words); `rank`, a presentation priority among labels of equal weight
+   * (lower first; R1 §3.1: a Reading with a question first). Neither is a judgement of importance.
+   */
+  readonly after?: string; readonly rank?: number;
+  /** Knowledge Bloom: the world point of the mark a label speaks for (a word label's mark; a Personal name's own mark), for its leader. */
+  readonly ax?: number; readonly ay?: number;
+}
 export interface StageHit { readonly id: string; readonly x: number; readonly y: number; readonly r: number }
 export interface StageLayer {
   readonly rung: number; readonly sprites: Sprites; readonly lines: readonly Hairlines[]; readonly labels: readonly StageLabel[]; readonly hits: readonly StageHit[];
@@ -201,6 +244,94 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
     }
   };
 
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-1: a Reading's words. Its statement (whole when selected; otherwise faithfully cut or not
+  // labelled, the mark staying), its qualification inseparable from it, the person's grounding words and what is not yet
+  // clear; at the Source Provenance rung, the selected Reading's evidence - supporting a filled mark on a solid root,
+  // challenging an open ring on a dashed root, each with its role's word - while every other Reading's words recede.
+  const sw = input.words;
+  const firstAt = new Map<string, { x: number; y: number }>();
+  const readingIdOf = (id: string): string => id.slice('READING:'.length).split('@')[0];
+  const receding = sw !== undefined && rung >= sw.evidenceRung && focus !== null && focus.kind === 'READING';
+  const speak = (e: Entity, x: number, y: number, angle: number, selected: boolean) => {
+    if (sw === undefined) return;
+    const id = readingIdOf(e.id);
+    if (!firstAt.has(id)) firstAt.set(id, { x, y });
+    const words = sw.words.readings.get(id);
+    if (words === undefined || words.statement === null) return;
+    if (receding && !selected) return;
+    const open = focus === null && rung >= sw.evidenceRung;
+    const below = Math.sin(angle) > 0;
+    const lx = x + Math.cos(angle) * 10 * k;
+    const lines: string[] = [];
+    if (selected) lines.push(words.statement);
+    else {
+      const fit = faithfulText(words.statement, sw.language, STATEMENT_MAX_CHARS);
+      if (fit.kind === 'NONE') { if (open) evidenceOf(id, x, y, angle, e.id); return; }
+      lines.push(fit.text);
+    }
+    // The records-unavailable qualification travels in the same label: the statement is never drawn without it.
+    if (words.qualifier !== null) lines.push(words.qualifier);
+    labels.push({ id: `${e.id}#words`, text: lines.join('\n'), x: lx, y: y + (below ? 14 : -14) * k, emphasis: selected, major: false, tint: e.dye,
+      lines: selected ? 0 : 2 + (words.qualifier === null ? 0 : 1), whole: selected, words: true, above: !below, ax: x, ay: y });
+    if (!selected) { if (open) evidenceOf(id, x, y, angle, e.id); return; }
+    const grounding = sw.words.groundings.get(id);
+    const extra = [grounding, sw.words.unclear.get(id)].filter((t): t is string => t !== undefined);
+    extra.forEach((t, i) => labels.push({ id: `${e.id}#extra${i}`, text: t, x: lx, y: y + (below ? -14 - i * 40 : 14 + i * 40) * k, emphasis: false, major: false,
+      tint: TINT.PALE, lines: 3, words: true, quote: t === grounding, above: below, ax: x, ay: y }));
+    if (rung < sw.evidenceRung) return;
+    evidenceOf(id, x, y, angle, e.id);
+  };
+  // Directive 2026-12-04 §10 (R1 §3.1): at the Session rung, ONE bloom per Reading mark - the person's own words that grounded
+  // it (quoted, in the quote colour, whole in at most two lines or not shown: a cut inside a quotation would misquote) and, directly beneath in the same block, the
+  // Formal Question QANDEEL asked about it in this conversation («سأل قنديل: …», whole or not shown). A withheld Reading has
+  // neither (sceneWordsOf). No statement, no number, no connective is added.
+  const bloom = (e: Entity, x: number, y: number, angle: number) => {
+    if (sw === undefined) return;
+    const id = readingIdOf(e.id);
+    const grounding = sw.words.groundings.get(id);
+    const question = sw.words.questions.get(id);
+    if (grounding === undefined && question === undefined) return;
+    const below = Math.sin(angle) > 0;
+    const lx = x + Math.cos(angle) * 10 * k;
+    const ly = y + (below ? 14 : -14) * k;
+    const rank = question === undefined ? 1 : 0;
+    const lead = grounding === undefined ? undefined : `${e.id}#said`;
+    if (grounding !== undefined) labels.push({ id: `${e.id}#said`, text: grounding, x: lx, y: ly, emphasis: false, major: false, tint: TINT.PALE, lines: 2, words: true, quote: true, above: !below, rank, ax: x, ay: y });
+    if (question !== undefined) {
+      labels.push({ id: `${e.id}#asked`, text: question, x: lx, y: ly, emphasis: false, major: false, tint: TINT.PALE, lines: 3, words: true, above: !below, rank, ax: x, ay: y,
+        ...(lead === undefined ? {} : { after: lead }) });
+    }
+  };
+  // The evidence of one Reading at the Source Provenance rung: the selected one's, or - where nothing is selected (a
+  // Replay moment) - every Reading's, its marks always drawn and its words only where the label gate keeps them.
+  const evidenceOf = (id: string, x: number, y: number, angle: number, markId: string) => {
+    if (sw === undefined) return;
+    const evidence = sw.words.evidence.get(id) ?? [];
+    const n = evidence.length;
+    const spread = Math.min(2.4, 0.5 * Math.max(0, n - 1));
+    evidence.forEach((ev, i) => {
+      const a = angle + (n === 1 ? 0 : -spread / 2 + (spread * i) / (n - 1));
+      const reach = (i % 2 === 0 ? 120 : 175) * k;
+      const mx = x + Math.cos(a) * reach; const my = y + Math.sin(a) * reach;
+      const support = ev.role === 'SUPPORTING';
+      if (support) {
+        line(TINT.PALE, 0.7, 1).push(2, x, y, mx, my);
+        put(mx, my, 26, SPRITE.HALO, TINT.PALE, 0.55); put(mx, my, 7, SPRITE.CORE, TINT.PALE, 1);
+      } else {
+        const dash = line(TINT.GOLD, 0.78, 1); const len = Math.hypot(mx - x, my - y); const step = 9 * k; const on = 5 * k;
+        for (let d = 0; d + on <= len; d += step) {
+          const t0 = d / len; const t1 = (d + on) / len;
+          dash.push(2, x + (mx - x) * t0, y + (my - y) * t0, x + (mx - x) * t1, y + (my - y) * t1);
+        }
+        arc(line(TINT.GOLD, 1, 1.3), mx, my, 6 * k, 0, TAU);
+      }
+      const fit = faithfulText(ev.text, sw.language, STATEMENT_MAX_CHARS);
+      if (fit.kind !== 'NONE') {
+        labels.push({ id: `${markId}#ev${i}`, text: fit.text, x: mx, y: my + 10 * k, emphasis: false, major: false, tint: support ? TINT.PALE : TINT.GOLD, lines: 2, words: true, ax: mx, ay: my });
+      }
+    });
+  };
+
   // An explicit, served relation of the focused Experience: the only strand a field world may draw.
   if (field && rung === last && input.ties && focus) for (const t of input.ties) { const a = byId.get(t.a); const c = byId.get(t.b); if (a && c) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); }
   // MAP-RECOVERY-01 FIX-2: a served, established relation of two of the person's topics, wherever both are drawn.
@@ -229,7 +360,9 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
         if (selected) arc(line(TINT.GOLD, 0.9, 0.9), x, y, 12 * k, 0, TAU);
       });
       hits.push({ id: e.id, x, y, r: 22 });
-      if (e.label !== null) labels.push({ id: e.id, text: e.label, x: x + Math.cos(o.angle) * 10 * k, y: y + (Math.sin(o.angle) > 0 ? 9 : -24) * k, emphasis: selected, major: false, tint: e.dye });
+      if (e.label !== null) labels.push({ id: e.id, text: e.label, x: x + Math.cos(o.angle) * 10 * k, y: y + (Math.sin(o.angle) > 0 ? 9 : -24) * k, emphasis: selected, major: false, tint: e.dye, ax: x, ay: y });
+      if (sw !== undefined && rung >= sw.fromRung) speak(e, x, y, o.angle, selected);
+      else if (sw !== undefined && rung === sw.sessionRung) bloom(e, x, y, o.angle);
       void host;
       continue;
     }
@@ -243,7 +376,7 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
       // AMENDED (PO directive 'COSMOS E-2 Final Corrections', 2026-11-21, §2): a topic's name speaks Public's label language —
       // an ordinary label in its own body's hue, and the selected subject's bright title — instead of a hub title for every
       // topic. Sizes, colours and the contrast treatment are the canvas's, shared with Public; nothing else here changes.
-      if (e.label !== null) labels.push({ id: e.id, text: e.label, x: e.x, y: e.y + 20 * k, emphasis: selected, major: selected, tint: selected ? -1 : e.dye });
+      if (e.label !== null) labels.push({ id: e.id, text: e.label, x: e.x, y: e.y + 20 * k, emphasis: selected, major: selected, tint: selected ? -1 : e.dye, ax: e.x, ay: e.y });
       continue;
     }
     const receded = input.receded?.has(e.id) === true;
@@ -277,6 +410,14 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
     node(e.x, e.y, 12, e.dye);
     hits.push({ id: e.id, x: e.x, y: e.y, r: 24 });
     if (e.label !== null) labels.push({ id: e.id, text: e.label, x: e.x, y: e.y + 16 * k, emphasis: false, major: false, tint: e.dye });
+  }
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-1: a relation the authority stated between two Readings, as a faint filament between their
+  // first drawn appearances. Nothing is related here that the server did not relate.
+  if (sw !== undefined && rung >= sw.fromRung) {
+    for (const t of sw.relations) {
+      const a = firstAt.get(readingIdOf(t.a)); const c = firstAt.get(readingIdOf(t.b));
+      if (a !== undefined && c !== undefined) curve(line(TINT.PALE, 0.28, 0.8), a.x, a.y, c.x, c.y, 0.22);
+    }
   }
   if (input.attention !== undefined && input.attention.length > 0) attend(input, rung, k, put, labels);
   const layer: StageLayer = { rung, sprites, lines: [...lineSets.values()].filter((l) => l.data.length > 0), labels, hits };

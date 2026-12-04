@@ -299,7 +299,11 @@ test('CP-β.2 (Q-5): the frames are drawn off the UI and JS threads, from the on
   const frame = read('apps/mobile/src/replay-cosmos/frame.tsx');
   assert.match(frame, /const plan = replayFramePlan\(scene, images, t, width, height, labels, driftMs\);/u, 'the app draws the same plan');
   const executor = read('apps/mobile/src/replay-export/frame-executor.ts');
-  assert.match(executor, /import \{ REPLAY_PLATE_DRAWS, type ReplayFramePlan, type ReplayFrameImages \} from '\.\.\/replay-cosmos';/u);
+  // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (Knowledge Bloom KB-8, 2026-12-04; a declared re-anchor): the executor draws
+  // the plan's leaders at the plan's one alpha, still computing nothing a frame shows.
+  // RE-ANCHORED again (SEMANTIC-ZOOM-RICHNESS-01, Knowledge Bloom clarification 2026-12-04; declared): it also draws the
+  // plan's veils and two-stroke leaders with the plan's one underlay look (REPLAY_UNDERLAY) - still deciding nothing.
+  assert.match(executor, /import \{ REPLAY_LEADER_ALPHA, REPLAY_PLATE_DRAWS, REPLAY_UNDERLAY, type ReplayFramePlan, type ReplayFrameImages \} from '\.\.\/replay-cosmos';/u);
   assert.doesNotMatch(executor, /cameraAt|knowledgeAt|attentionAt|plateOffsetOf|layerAlphaAt|placeLabels/u, 'the executor computes nothing a frame shows');
   assert.doesNotMatch(executor, /\.layout\(/u, 'no paragraph is laid out again off the JS thread');
   // Raw-render parity is against the app's ON-SCREEN frame: RN Skia's native recorder (an on-screen <Canvas> with

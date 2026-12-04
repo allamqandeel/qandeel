@@ -40,7 +40,7 @@ export { createCurrentPersonalWorldController } from './current-personal-world-c
 export type { CurrentWorldFreshnessSource } from './current-personal-world-freshness';
 export { currentKnowledgeOf, followCurrentWorldFreshness } from './current-personal-world-freshness';
 export { CONVERSATIONS_ENTRY_TEST_ID, ConversationsEntry } from './ConversationsEntry';
-export { CONVERSATION_CATALOG_TEST_ID, ConversationCatalogSurface, type ConversationSwitchOutcome, type ConversationSwitchTarget } from './ConversationCatalogSurface';
+export { CONVERSATION_CATALOG_TEST_ID, ConversationCatalogSurface, whenOf as conversationWhenOf, type ConversationLandingRequest, type ConversationSwitchOutcome, type ConversationSwitchTarget } from './ConversationCatalogSurface';
 
 export type { DirectedParagraph, ParagraphDirection, PhysicalSide } from './bidi';
 export { directedParagraphs, oppositeSide, paragraphDirection, readerDirection, readerSide, withDirectionMark } from './bidi';

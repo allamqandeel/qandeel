@@ -59,6 +59,8 @@ export interface ReadingFixture {
   readonly versionAtTc?: number;
   /** COSMOS E-2 (0200): the served reliance; a withheld Reading carries no words of its own (as the server sends it). */
   readonly evidenceChange?: DisclosedReadingEvidenceChange;
+  /** SEMANTIC-ZOOM-RICHNESS-01: the position its subject was grounded at (absent: no grounding, as before). */
+  readonly groundedAtSp?: number;
 }
 
 export interface MaterialFixture {
@@ -76,6 +78,9 @@ export interface DisclosureFixture {
   readonly focuses?: readonly FocusFixture[];
   readonly readings?: readonly ReadingFixture[];
   readonly materials?: readonly MaterialFixture[];
+  /** SEMANTIC-ZOOM-RICHNESS-01: the Source Provenance rung's evidence participations, and open gaps (absent: none, as before). */
+  readonly evidence?: readonly { readonly readingId: string; readonly materialId: string; readonly role: 'SUPPORTING' | 'CONTRADICTING' }[];
+  readonly gaps?: readonly { readonly readingIds: readonly string[]; readonly informationNeeded: string }[];
   /**
    * COSMOS-FINAL-01 F-1: the inspection the request carried. Answered over this fixture's world exactly as the server's
    * `resolveInspection` answers it (apps/api/src/historical-projection/historical-disclosure.ts); absent, `inspection: null`.
@@ -175,7 +180,7 @@ function reading(fixture: ReadingFixture): DisclosedReading {
         ? { kind: 'CREATED' as const, fromStatus: null, toStatus: 'ACTIVE', fromVersion: null, toVersion: 1 }
         : { kind: 'VERSION_ADVANCED' as const, fromStatus: 'ACTIVE', toStatus: 'ACTIVE', fromVersion: index, toVersion: index + 1 },
     ),
-    subjectGroundings: [],
+    subjectGroundings: fixture.groundedAtSp === undefined ? [] : [{ emergingFocusId: 'focus-1', groundedAtSp: fixture.groundedAtSp }],
     evidenceChange: fixture.evidenceChange ?? 'NONE',
   };
 }
@@ -232,11 +237,16 @@ export function disclosureFixture(fixture: DisclosureFixture): HistoricalDisclos
       statusAtTc: 'ACTIVE',
       expiry: { mapping: 'NO_EXPIRY', sp: null },
     })),
-    gaps: [],
+    gaps: (fixture.gaps ?? []).map((gap, index) => ({
+      id: `gap-${index + 1}`, informationNeeded: gap.informationNeeded, whyItMatters: null, userAnswerability: null, preferredQuestionType: null,
+      readingIds: gap.readingIds, statusAtTc: 'OPEN', openEpochAtTc: 1, closureReasonAtTc: null,
+    })),
     questions: [],
     confidences: [],
   };
-  const provenanceRung: DisclosedSourceProvenanceRung = { evidenceParticipations: [] };
+  const provenanceRung: DisclosedSourceProvenanceRung = {
+    evidenceParticipations: (fixture.evidence ?? []).map((e) => ({ readingId: e.readingId, materialId: e.materialId, evidenceId: `memory:${e.materialId}`, role: e.role })),
+  };
 
   return {
     sessionId,

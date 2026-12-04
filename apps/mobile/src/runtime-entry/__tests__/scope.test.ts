@@ -56,6 +56,9 @@ test('§12 — the public barrel is exactly this surface, and the three private 
   // COSMOS E-2 corrections, Slice C (PO D-5 = Option U, 2026-11-20; fed1982d) added exactly one: CurrentPersonalWorldApiClient,
   // the user-level current Personal World read beside the Session-bound projection (a plain class). This pin was missed
   // in fed1982d and caught by the first CI run on PR #402.
+  // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared re-anchor) added
+  // exactly one: TOPIC_CONVERSATIONS_PAGE_SIZE, the approved page size (50) of one topic's conversations - a page, never a
+  // cap (a number, not copy; the read itself is CurrentPersonalWorldApiClient's).
   expect(Object.keys(runtimeEntry).sort()).toEqual([
     'AccountApiClient',
     'ActivityApiClient',
@@ -94,6 +97,7 @@ test('§12 — the public barrel is exactly this surface, and the three private 
     'SIGN_UP_METADATA_KEYS',
     'SUPABASE_AUTH_OPTIONS',
     'SharedWorldApiClient',
+    'TOPIC_CONVERSATIONS_PAGE_SIZE',
     'UnderstandingApiClient',
     'bootstrapCanonicalRuntime',
     'callConnectUrl',

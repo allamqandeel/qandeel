@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { viewportEnvelope } from '../../../map/camera';
 import { semanticDepthWord } from '../../../orientation-chrome';
 import { compileStage } from '../../core/stage';
-import { COSMOS_BACK_TEST_ID, COSMOS_NEAREST_TEST_ID, COSMOS_OVERVIEW_COMPANION_TEST_ID, COSMOS_OVERVIEW_TEST_ID, COSMOS_RAIL_TEST_ID, COSMOS_REGISTER_TEST_ID, COSMOS_WORLD_VIEW_TEST_ID, CosmosWorldView, cosmosProductCopy, railTopOf, usableCentre, type CosmosWorldOwner, type CosmosWorldSnapshot } from '..';
+import { COSMOS_BACK_TEST_ID, COSMOS_NEAREST_TEST_ID, COSMOS_OVERVIEW_COMPANION_TEST_ID, COSMOS_OVERVIEW_TEST_ID, COSMOS_RAIL_TEST_ID, COSMOS_REGISTER_ROW_TEST_ID, COSMOS_REGISTER_TEST_ID, COSMOS_WORLD_VIEW_TEST_ID, CosmosWorldView, cosmosProductCopy, labelReservedOf, railTopOf, usableCentre, type CosmosWorldOwner, type CosmosWorldSnapshot } from '..';
 
 const GLASS = viewportEnvelope(390, 844, { top: 104, bottom: 220 })!;
 
@@ -223,6 +223,37 @@ describe('CosmosWorldView — the stage over an owner', () => {
     expect(view.getByTestId(`${COSMOS_REGISTER_TEST_ID}:READING:r9`).props.accessibilityState).toEqual({ selected: true });
     await act(async () => { set({ unplaced: [] }); });
     expect(view.queryByTestId(COSMOS_REGISTER_TEST_ID)).toBeNull();
+  });
+
+  // Directive 2026-12-04, F-SZR-02: on HONOR the wrapped register grew up over the lower half of the map and a tap meant for
+  // a Reading reached an Emerging Focus. It is now ONE row that scrolls sideways, whatever it holds.
+  it('F-SZR-02: the register is one row, one target high, however many objects it holds; each dot is still one inspection', async () => {
+    const { owner, acts, set } = fakeOwner({});
+    set({ unplaced: Array.from({ length: 300 }, (_, i) => ({ id: `EMERGING_FOCUS:e${i}`, family: 'EMERGING_FOCUS' as const })) });
+    view = await mount(owner);
+    const register = view.getByTestId(COSMOS_REGISTER_TEST_ID);
+    const style = Object.assign({}, ...[register.props.style].flat(3).filter(Boolean)) as Record<string, unknown>;
+    expect(style).toMatchObject({ position: 'absolute', height: 44, maxWidth: '60%' });
+    expect(style.flexWrap).toBeUndefined();
+    expect(view.getByTestId(COSMOS_REGISTER_ROW_TEST_ID).props.horizontal).toBe(true);
+    expect(view.getAllByLabelText(/^label:EMERGING_FOCUS:e/u)).toHaveLength(300);
+    acts.length = 0;
+    await press(view, `${COSMOS_REGISTER_TEST_ID}:EMERGING_FOCUS:e299`);
+    expect(acts).toEqual([{ kind: 'focus', args: ['EMERGING_FOCUS:e299'] }]);
+  });
+
+  // Directive 2026-12-04, F-SZR-03: the Personal world hands the stage the glass its chrome occupies, measured.
+  it('F-SZR-03: the stage is given the top controls, the rail dots, the current depth title and the register as reserved glass (Personal only)', () => {
+    const rail = [240, 300, 389, 520] as const;
+    expect(labelReservedOf('PERSONAL', 390, 160, rail, 2, [10, 560, 98, 604])).toEqual([
+      [0, 0, 390, 160], [345, 300, 389, 520], [240, 388, 389, 432], [10, 560, 98, 604],
+    ]);
+    // The title row follows the current depth; nothing measured yet, nothing reserved.
+    expect(labelReservedOf('PERSONAL', 390, null, rail, 0, null)).toEqual([[345, 300, 389, 520], [240, 300, 389, 344]]);
+    expect(labelReservedOf('PERSONAL', 390, null, null, 3, null)).toEqual([]);
+    // Shared and Public keep the frozen placement.
+    expect(labelReservedOf('SHARED', 390, 160, rail, 2, null)).toBeUndefined();
+    expect(labelReservedOf('PUBLIC', 390, 160, rail, 2, null)).toBeUndefined();
   });
 });
 

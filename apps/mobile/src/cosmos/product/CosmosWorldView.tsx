@@ -24,14 +24,14 @@
  * world's T-07 Return to World; without it the chip pans to the centre, as the fields do). The view decides nothing more.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { envelopeCenter, type ScreenPoint, type ViewportEnvelope } from '../../map/camera';
 import type { ChromeLanguage } from '../../orientation-chrome';
 import { absenceOf, type NasijAbsence } from '../core/absence';
 import { zoomAbout, type NasijCamera } from '../core/camera';
 import type { WorldKind } from '../core/stage';
-import { CosmosCanvas, type CosmosCanvasHandle } from '../skia/CosmosCanvas';
+import { CosmosCanvas, type CosmosCanvasHandle, type GlassBox } from '../skia/CosmosCanvas';
 import { cosmosProductCopy } from './copy';
 import { viewOf, type CosmosWorldOwner } from './owner-core';
 
@@ -40,6 +40,8 @@ export const COSMOS_BACK_TEST_ID = 'qandeel-cosmos-back';
 export const COSMOS_OVERVIEW_TEST_ID = 'qandeel-cosmos-overview';
 export const COSMOS_RAIL_TEST_ID = 'qandeel-cosmos-rail';
 export const COSMOS_REGISTER_TEST_ID = 'qandeel-cosmos-register';
+/** F-SZR-02: the register's one sideways-scrolling row. */
+export const COSMOS_REGISTER_ROW_TEST_ID = 'qandeel-cosmos-register:row';
 /** §16 A-2: the slot under the Overview chip that holds the host's Return to World while Overview is on. */
 export const COSMOS_OVERVIEW_COMPANION_TEST_ID = 'qandeel-cosmos-overview-companion';
 export const COSMOS_NEAREST_TEST_ID = 'qandeel-cosmos-nearest';
@@ -49,6 +51,30 @@ export const COSMOS_RELATION_TEST_ID_INFIX = ':relation:';
 
 /** Slice C: the register stands above the rail's rows (the line, the 44-point segments row, the 44-point words row). */
 const RAIL_CLEARANCE = 128;
+/** A measured view as a whole-point glass box (Knowledge Bloom's reserved chrome). */
+const boxOf = (event: LayoutChangeEvent): GlassBox => {
+  const { x, y, width, height } = event.nativeEvent.layout;
+  return [Math.floor(x), Math.floor(y), Math.ceil(x + width), Math.ceil(y + height)];
+};
+const sameBox = (a: GlassBox | null, b: GlassBox): boolean => a !== null && a.every((v, i) => v === b[i]);
+/**
+ * Knowledge Bloom (directive 2026-12-04, F-SZR-03): the glass the chrome occupies, which the Personal world's labels are
+ * never laid across - the top controls, the depth rail's dots (a 44-point column at its right edge), the current depth's
+ * title (the one bead that carries words: its row of the rail) and the register. Shared and Public: none (the frozen
+ * placement). Exported for its tests.
+ */
+export function labelReservedOf(world: WorldKind, width: number, controlsEnd: number | null, rail: GlassBox | null, rung: number, register: GlassBox | null): readonly GlassBox[] | undefined {
+  if (world !== 'PERSONAL') return undefined;
+  const out: GlassBox[] = [];
+  if (controlsEnd !== null) out.push([0, 0, width, controlsEnd]);
+  if (rail !== null) {
+    const [l, t, r, b] = rail;
+    out.push([r - 44, t, r, b]);
+    out.push([l, t + rung * 44, r, t + (rung + 1) * 44]);
+  }
+  if (register !== null) out.push(register);
+  return out;
+}
 
 /** D-9: a second tap within this window on nothing is one canonical zoom-IN step at the tapped point. */
 const DOUBLE_TAP_MS = 320;
@@ -196,6 +222,12 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   const [labelFloor, setLabelFloor] = useState<number | null>(null);
   const onRailLayout = useCallback((event: LayoutChangeEvent) => { railTop.current = event.nativeEvent.layout.y; setLabelFloor(event.nativeEvent.layout.y); }, []);
   useEffect(() => { if (rail === null) railTop.current = null; }, [rail]);
+  // Knowledge Bloom (directive 2026-12-04, F-SZR-03): the glass the chrome occupies, measured, so the Personal world's labels
+  // are never laid across the current depth's title, the depth rail or the register. Whole points only.
+  const [depthRailBox, setDepthRailBox] = useState<GlassBox | null>(null);
+  const [registerBox, setRegisterBox] = useState<GlassBox | null>(null);
+  const onDepthRailLayout = useCallback((event: LayoutChangeEvent) => { const next = boxOf(event); setDepthRailBox((current) => (sameBox(current, next) ? current : next)); }, []);
+  const onRegisterLayout = useCallback((event: LayoutChangeEvent) => { const next = boxOf(event); setRegisterBox((current) => (sameBox(current, next) ? current : next)); }, []);
   const onPinchEnd = useCallback((direction: 'IN' | 'OUT' | null, fx: number, fy: number, released: NasijCamera, named: string | null = null) => {
     if (leaveOverview()) return;
     const at = owner.getSnapshot();
@@ -248,6 +280,12 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   }, [leaveOverview, owner, settleNow]);
   const toNearest = useCallback((x: number, y: number) => { leaveOverview(); owner.goTo(x, y); settleNow(); }, [leaveOverview, owner, settleNow]);
 
+  const unplacedCount = snapshot.unplaced.length;
+  const labelReserved = useMemo(
+    () => labelReservedOf(world, glass.width, controlsEnd, depthRailBox, snapshot.rung, unplacedCount > 0 ? registerBox : null),
+    [world, controlsEnd, depthRailBox, registerBox, unplacedCount, glass.width, snapshot.rung],
+  );
+
   const absence: NasijAbsence = absenceOf({ status: snapshot.status, shown: snapshot.shown, worldIndex: snapshot.worldIndex }, snapshot.camera, view);
   const names = copy.rungs[snapshot.world];
   // The pill names where it returns to: the shallower rung, or the world's centre at the first rung. It stands down at
@@ -286,6 +324,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
         onActivate={activate}
         accessibleMarks={accessibleMarks}
         labelFloor={rail === null ? null : labelFloor}
+        labelReserved={labelReserved}
         motion={snapshot.motion}
         testID={testID}
       />
@@ -323,7 +362,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
       {/* The depth rail: the current depth is the lit point; a shallower depth can be returned to. Product Owner override
           (2026-11-15): the rail stays on the RIGHT in both languages — its side is never mirrored in RTL; its design,
           labels, size and interactions are the accepted ones. The label sits inboard of its dot, as on the right rail. */}
-      <View testID={COSMOS_RAIL_TEST_ID} pointerEvents="box-none" style={[styles.rail, { top: railTopOf(glass.height, controlsEnd, overviewAct !== null), right: glass.insetRight + 2 }]}>
+      <View testID={COSMOS_RAIL_TEST_ID} pointerEvents="box-none" onLayout={onDepthRailLayout} style={[styles.rail, { top: railTopOf(glass.height, controlsEnd, overviewAct !== null), right: glass.insetRight + 2 }]}>
         {/* Slice E D-3 (SE-FU-2): the line is drawn, never touched. */}
         <View pointerEvents="none" style={[styles.railLine, { right: 21.5 }]} />
         {names.map((name, i) => {
@@ -375,10 +414,14 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
         </View>
       )}
 
-      {/* G-6: the Personal objects disclosed with no place, at the start of the bottom edge, inspectable; no name is invented. */}
+      {/* G-6: the Personal objects disclosed with no place, at the start of the bottom edge, inspectable; no name is invented.
+          Directive 2026-12-04 (F-SZR-02): ONE row that scrolls sideways, never a block that grows up over the map (on HONOR the
+          wrapped register covered the lower half of the stage, and a tap meant for a Reading reached an Emerging Focus). Its
+          dots, their 44-point targets and their accessibility are unchanged; however many there are, it is one row high. */}
       {snapshot.unplaced.length === 0 ? null : (
-        <View testID={COSMOS_REGISTER_TEST_ID} pointerEvents="box-none"
+        <View testID={COSMOS_REGISTER_TEST_ID} pointerEvents="box-none" onLayout={onRegisterLayout}
           style={[styles.register, { bottom: glass.insetBottom + 10 + (rail === null ? 0 : RAIL_CLEARANCE), left: glass.insetLeft + 10 }]}>
+          <ScrollView testID={COSMOS_REGISTER_ROW_TEST_ID} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.registerRow}>
           {snapshot.unplaced.map((item) => {
             const on = item.id === snapshot.inspectedId;
             return (
@@ -388,6 +431,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
               </Pressable>
             );
           })}
+          </ScrollView>
         </View>
       )}
 
@@ -436,5 +480,6 @@ const styles = StyleSheet.create({
   absence: { maxWidth: '76%', alignItems: 'center', backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.hair, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 12 },
   absenceText: { fontSize: 16, lineHeight: 24, color: C.ink, textAlign: 'center' },
   absenceAct: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10 },
-  register: { position: 'absolute', flexDirection: 'row', flexWrap: 'wrap', maxWidth: '60%' },
+  register: { position: 'absolute', maxWidth: '60%', height: 44 },
+  registerRow: { flexDirection: 'row' },
 });

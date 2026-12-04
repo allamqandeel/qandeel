@@ -66,7 +66,7 @@ async function mount(language: 'en' | 'ar' = 'en') {
   const onAlias = jest.fn<Promise<boolean>, [string, string]>(async (threadId, alias) => { learned.set(threadId, alias.trim()); return true; });
   const view = await render(
     <LivingAnalysisMap runtime={h.ready()} locale={productLocale(language, language === 'ar' ? 'RTL' : 'LTR')} insets={INSETS}
-        fontScale={1} envelope={{ width: 390, height: 844 }} registerSheetBack={jest.fn()} onAlias={onAlias} onOpenSource={jest.fn()} />,
+        fontScale={1} envelope={{ width: 390, height: 844 }} registerSheetBack={jest.fn()} onAlias={onAlias} onOpenConversation={jest.fn()} />,
   );
   await act(async () => { await settle(); });
   await resize(view, 390, 844, { insetTop: 44, insetBottom: 34 });

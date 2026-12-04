@@ -61,7 +61,7 @@ async function mount(): Promise<{ h: IntegrationHarness; view: RenderResult; onA
   const onAlias = jest.fn<Promise<boolean>, [string, string]>(async () => true);
   const view = await render(
     <LivingAnalysisMap runtime={h.ready()} locale={productLocale('ar', 'RTL')} insets={{ top: 44, bottom: 34, left: 0, right: 0 }}
-        fontScale={1} envelope={{ width: 360, height: 780 }} registerSheetBack={jest.fn()} onAlias={onAlias} onOpenSource={jest.fn()} />,
+        fontScale={1} envelope={{ width: 360, height: 780 }} registerSheetBack={jest.fn()} onAlias={onAlias} onOpenConversation={jest.fn()} />,
   );
   await flush();
   await resize(view, 360, 780, { insetTop: 44, insetBottom: 220 });

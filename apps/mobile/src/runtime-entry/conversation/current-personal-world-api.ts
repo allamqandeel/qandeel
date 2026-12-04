@@ -8,13 +8,24 @@
  * Owner-scoped on the server (`auth.uid()`); this client carries the bearer the seam decides and nothing that names
  * the person. Unknown keys are refused: a world with a hole in it would be a quiet lie about what exists.
  */
-import type { CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation, ThreadNameSource, ThreadRelationKind } from '@qandeel/runtime';
+import type {
+  CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation, ThreadNameSource, ThreadRelationKind, TopicConversation, TopicConversationsCursor, TopicConversationsPage,
+} from '@qandeel/runtime';
 import type { RuntimeHttpFetch } from './conversation-session-api';
 
 export type CurrentPersonalWorldOutcome =
   | { readonly kind: 'READ'; readonly world: CurrentPersonalWorld }
   | { readonly kind: 'UNAUTHENTICATED' }
   | { readonly kind: 'UNAVAILABLE'; readonly detail: string };
+
+/** SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B: one page of one topic's conversations, or why there is none. */
+export type TopicConversationsOutcome =
+  | { readonly kind: 'READ'; readonly page: TopicConversationsPage }
+  | { readonly kind: 'UNAUTHENTICATED' }
+  | { readonly kind: 'UNAVAILABLE'; readonly detail: string };
+
+/** The approved page size (the Product Owner, 2026-12-03): a page, never a cap - `next` continues it. */
+export const TOPIC_CONVERSATIONS_PAGE_SIZE = 50;
 
 export interface CurrentPersonalWorldApiConfig {
   readonly baseUrl: string;
@@ -79,6 +90,50 @@ function decodeRelations(value: unknown, ids: ReadonlySet<string>): DisclosedThr
   return out;
 }
 
+const PAGE_KEYS = ['conversations', 'next'] as const;
+const CONVERSATION_KEYS = ['sessionId', 'latestSp', 'latestAt', 'title', 'opening', 'covered'] as const;
+const CURSOR_KEYS = ['afterLatestAt', 'afterSessionId'] as const;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const instantOf = (value: unknown): number | null => (typeof value === 'string' && value !== '' && !Number.isNaN(Date.parse(value)) ? Date.parse(value) : null);
+const textOrNull = (value: unknown): value is string | null => value === null || (typeof value === 'string' && value.trim() !== '');
+
+function decodeConversation(value: unknown): TopicConversation | null {
+  const row = exact(value, CONVERSATION_KEYS);
+  if (row === null || typeof row.sessionId !== 'string' || !UUID.test(row.sessionId)) return null;
+  if (typeof row.latestSp !== 'number' || !Number.isSafeInteger(row.latestSp) || row.latestSp < 1) return null;
+  if (instantOf(row.latestAt) === null || !textOrNull(row.title) || !textOrNull(row.opening) || typeof row.covered !== 'boolean') return null;
+  return { sessionId: row.sessionId, latestSp: row.latestSp, latestAt: row.latestAt as string, title: row.title, opening: row.opening, covered: row.covered };
+}
+
+/**
+ * A page as served, or null: at most a page of rows, each conversation once, newest first by (`latestAt`, `sessionId`), and
+ * a continuation exactly when the page is full - the key of its own last row. Anything else is a transport failure, never
+ * a shorter list: a list with a hole in it would be a quiet lie about where the topic grew.
+ */
+function decodePage(value: unknown): TopicConversationsPage | null {
+  const page = exact(value, PAGE_KEYS);
+  if (page === null || !Array.isArray(page.conversations) || page.conversations.length > TOPIC_CONVERSATIONS_PAGE_SIZE) return null;
+  const conversations: TopicConversation[] = [];
+  const seen = new Set<string>();
+  for (const item of page.conversations) {
+    const row = decodeConversation(item);
+    if (row === null || seen.has(row.sessionId)) return null;
+    const prior = conversations[conversations.length - 1];
+    if (prior !== undefined) {
+      const before = Date.parse(prior.latestAt); const at = Date.parse(row.latestAt);
+      if (at > before || (at === before && !(row.sessionId > prior.sessionId))) return null;
+    }
+    seen.add(row.sessionId);
+    conversations.push(row);
+  }
+  if (page.next === null) return { conversations, next: null };
+  const next = exact(page.next, CURSOR_KEYS);
+  const last = conversations[conversations.length - 1];
+  if (next === null || last === undefined || conversations.length !== TOPIC_CONVERSATIONS_PAGE_SIZE) return null;
+  if (next.afterSessionId !== last.sessionId || instantOf(next.afterLatestAt) !== Date.parse(last.latestAt)) return null;
+  return { conversations, next: { afterLatestAt: next.afterLatestAt as string, afterSessionId: last.sessionId } };
+}
+
 const detailOf = (cause: unknown, fallback: string): string => (cause instanceof Error && cause.message !== '' ? cause.message : fallback);
 
 export class CurrentPersonalWorldApiClient {
@@ -115,5 +170,30 @@ export class CurrentPersonalWorldApiClient {
     const relations = decodeRelations(row.relations, seen);
     if (relations === null) return { kind: 'UNAVAILABLE', detail: 'a current-world relation is malformed' };
     return { kind: 'READ', world: { asOf: row.asOf, threads, relations } };
+  }
+
+  /**
+   * SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B: one page of the conversations in which one of the caller's own topics grew
+   * (`GET /conversation/personal-world/threads/:threadId/conversations`, migration 0212), owner-scoped on the server. The
+   * first page has no cursor; each next page is asked with the cursor the previous one served, exactly.
+   */
+  async topicConversations(threadId: string, after: TopicConversationsCursor | null): Promise<TopicConversationsOutcome> {
+    const query = after === null ? '' : `?afterLatestAt=${encodeURIComponent(after.afterLatestAt)}&afterSessionId=${encodeURIComponent(after.afterSessionId)}`;
+    let response: Awaited<ReturnType<RuntimeHttpFetch>>;
+    try {
+      response = await this.config.fetch(`${this.config.baseUrl}/conversation/personal-world/threads/${encodeURIComponent(threadId)}/conversations${query}`, { method: 'GET', headers: { Accept: 'application/json' } });
+    } catch (cause) {
+      return { kind: 'UNAVAILABLE', detail: detailOf(cause, 'the request did not complete') };
+    }
+    if (response.status === 401 || response.status === 403) return { kind: 'UNAUTHENTICATED' };
+    if (!response.ok) return { kind: 'UNAVAILABLE', detail: `server responded ${response.status}` };
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      return { kind: 'UNAVAILABLE', detail: 'the response body could not be read' };
+    }
+    const page = decodePage(body);
+    return page === null ? { kind: 'UNAVAILABLE', detail: 'a topic-conversations page is malformed' } : { kind: 'READ', page };
   }
 }

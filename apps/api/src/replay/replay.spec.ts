@@ -64,12 +64,15 @@ const CALL = '88888888-8888-4888-8888-888888888888';
  * 0169 reads `get_session_historical_projection_v1`, so its Threads carry no `name` / `origin` (the shared fixture is the V2
  * Personal row since COSMOS E-2 Slice A; PR #402 CI caught the Replay spec feeding it V2).
  */
+const RELIED_AT_TC = { relianceAtTc: 'RELIED', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' } as const;
 function analysisOf(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   const { session_id: _s, live_head: _l, tc: _t, sealed: _x, revision: _r, moments: _m, ...families } = projectionRow();
   const materials = (families.materials as Record<string, unknown>[]).map(({ expiry: _e, ...material }) => material);
   const threads = (families.threads as Record<string, unknown>[]).map(({ name: _n, origin: _o, ...thread }) => thread);
-  // 0169 reads V1: its Readings carry no `evidenceChange` (COSMOS E-2 0200 gates the Personal V2 row only).
-  const readings = (families.readings as Record<string, unknown>[]).map(({ evidenceChange: _c, ...reading }) => reading);
+  // 0169 reads V1: its Readings carry no `evidenceChange` (COSMOS E-2 0200 gates the Personal V2 row only). SEMANTIC-ZOOM-
+  // RICHNESS-01 (0212 v4): each carries its reliance at TC instead (amendment H-1); here every Reading was relied on.
+  const readings = (families.readings as Record<string, unknown>[]).map(({ evidenceChange: _c, ...reading }) => ({
+    ...reading, ...RELIED_AT_TC }));
   return { ...families, threads, readings, materials, ...overrides };
 }
 /** REPLAY-DIST-01 M-3 (0208): the names the database resolved at TC, one per Thread of `analysisOf()`, in its order. */
@@ -489,8 +492,48 @@ describe('S7-01 - ReplayService', () => {
       const again = await service.momentAnalysis('token', REPLAY, VERSION, '2', 'SOURCE_PROVENANCE');
       expect(again).toEqual(deep);
       const unscoped = (items: readonly Record<string, unknown>[]) => items.map(({ scope: _scope, ...rest }) => rest);
-      expect(unscoped(deep.analyticalObject.value.readings)).toEqual(unscoped([reading, earlier]));
+      // 0212 v4: the row's three reliance-at-TC columns cross as the Reading's one `historicalEvidence` (amendment H-1).
+      const nested = (items: readonly Record<string, unknown>[]) => items.map(({ relianceAtTc, evidenceRecordAtTc, presentRestriction, ...rest }) => ({
+        ...rest, historicalEvidence: { relianceAtTc, evidenceRecordAtTc, presentRestriction } }));
+      expect(unscoped(deep.analyticalObject.value.readings)).toEqual(unscoped(nested([reading, earlier])));
       expect(deep.analyticalObject.value.readingRelations).toEqual(families.reading_relations);
+    });
+
+    // SEMANTIC-ZOOM-RICHNESS-01 (0212 v4; amendment H-2): a Reading's words cross exactly where its reliance AT TC shows them.
+    it.each([
+      ['relied on at TC', { relianceAtTc: 'RELIED', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' }, true],
+      ['no evidence at TC', { relianceAtTc: 'RELIED', evidenceRecordAtTc: 'NONE_EXISTED', presentRestriction: 'NONE' }, true],
+      ['records unavailable before the attribution backfill', { relianceAtTc: 'UNKNOWN', evidenceRecordAtTc: 'UNAVAILABLE_PRE_GATE', presentRestriction: 'NONE' }, true],
+      ['an unpositioned evidence change', { relianceAtTc: 'UNKNOWN', evidenceRecordAtTc: 'UNAVAILABLE_UNPOSITIONED', presentRestriction: 'NONE' }, true],
+      ['under review at TC', { relianceAtTc: 'NOT_RELIED_REVIEW_PENDING', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' }, false],
+      ['no remaining support at TC', { relianceAtTc: 'NOT_RELIED_NO_REMAINING_SUPPORT', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' }, false],
+      ['relied on, but its support since withdrawn by the person', { relianceAtTc: 'RELIED', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'SUPPORT_WITHDRAWN_BY_YOU' }, false],
+    ])('0212 H-2: a Reading %s crosses with its reliance, and its words only where H-2 shows them', async (_label, evidence, shown) => {
+      const families = analysisOf();
+      const [reading] = families.readings as Record<string, unknown>[];
+      const row = shown ? { ...reading, ...evidence } : { ...reading, ...evidence, statement: null, assumptions: [], disconfirmingConditions: [] };
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [row] }, thread_names: namesOf(), thread_relations: [] }]);
+      const deep = await service.momentAnalysis('token', REPLAY, VERSION, '2', 'SOURCE_PROVENANCE');
+      if (deep.outcome !== 'AVAILABLE' || deep.analyticalObject.status !== 'DISCLOSED') throw new Error('expected a disclosed analysis');
+      const [wire] = deep.analyticalObject.value.readings;
+      expect(wire.historicalEvidence).toEqual(evidence);
+      expect(wire.statement).toEqual(shown ? reading.statement : null);
+      if (!shown) expect(JSON.stringify(deep)).not.toContain(String(reading.statement));
+    });
+
+    it.each([
+      ['words on a Reading not relied on at TC', { relianceAtTc: 'NOT_RELIED_REVIEW_PENDING', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' }, {}],
+      ['words on a Reading whose support the person withdrew', { relianceAtTc: 'RELIED', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'SUPPORT_WITHDRAWN_BY_YOU' }, {}],
+      ['no words on a Reading relied on at TC', { relianceAtTc: 'RELIED', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' }, { statement: null }],
+      ['an unknown reliance on a recorded moment', { relianceAtTc: 'UNKNOWN', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' }, {}],
+      ['a withheld reliance with no evidence at all', { relianceAtTc: 'NOT_RELIED_NO_REMAINING_SUPPORT', evidenceRecordAtTc: 'NONE_EXISTED', presentRestriction: 'NONE' }, { statement: null, assumptions: [], disconfirmingConditions: [] }],
+      ['a reliance word outside the contract', { relianceAtTc: 'SUPPORTED', evidenceRecordAtTc: 'RECORDED', presentRestriction: 'NONE' }, {}],
+      ['no reliance at all', {}, {}],
+    ])('0212 H-2: refuses %s whole — never repaired, never passed on', async (_label, evidence, overrides) => {
+      const families = analysisOf();
+      const { relianceAtTc: _a, evidenceRecordAtTc: _b, presentRestriction: _c, ...bare } = (families.readings as Record<string, unknown>[])[0];
+      repository.momentAnalysis.mockResolvedValue([{ outcome: 'AVAILABLE', selected_ordinal: 2, tc: 2, analysis: { ...families, readings: [{ ...bare, ...evidence, ...overrides }] }, thread_names: namesOf(), thread_relations: [] }]);
+      await expect(service.momentAnalysis('token', REPLAY, VERSION, '2', 'SOURCE_PROVENANCE')).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
 
     it.each([
@@ -642,7 +685,7 @@ describe('S7-01 - ReplayRepository', () => {
       ['t', 'rpc/open_my_replay_selection_v1'],
       ['t', 'rpc/read_my_replay_capability_v1'], ['t', 'rpc/list_my_conversation_replays_v1'],
       ['t', 'rpc/read_my_replay_v1'], ['t', 'rpc/read_my_replay_version_v1'],
-      ['t', 'rpc/read_my_replay_moments_v2'], ['t', 'rpc/read_my_replay_moment_analysis_v3'],
+      ['t', 'rpc/read_my_replay_moments_v2'], ['t', 'rpc/read_my_replay_moment_analysis_v4'],
     ]);
     expect(JSON.parse(request.mock.calls[0][2].body)).toEqual({ p_command_id: COMMAND, p_session_id: SESSION, p_call_id: CALL, p_first_turn_id: TURN_A,
       p_last_turn_id: TURN_B });
