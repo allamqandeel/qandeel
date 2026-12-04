@@ -50,7 +50,11 @@ export interface SceneWords {
   readonly evidence: ReadonlyMap<string, readonly EvidenceWords[]>;
   /** By Reading id: the person's own words that grounded it («من كلامك: «…»»), quoted from a committed USER moment. */
   readonly groundings: ReadonlyMap<string, string>;
-  /** By Reading id: what is not yet clear about it (an open Gap's needed information), «لم يتّضح بعد: …». */
+  /**
+   * By Reading id: that something about it is not yet clear (an open Gap), «لم يتّضح بعد». Only the approved words: a Gap's
+   * `informationNeeded` is QANDEEL's own planning text (the automatic sync writes it as fixed English diagnostics), never
+   * addressed to the person (continuation round, HONOR c17).
+   */
   readonly unclear: ReadonlyMap<string, string>;
   /**
    * By Reading id: the Formal Question QANDEEL asked about it IN THIS CONVERSATION («سأل قنديل: …», the question's own
@@ -152,7 +156,7 @@ export function sceneWordsOf(disclosure: WordsDisclosure, copy: ReadingWordsCopy
   const unclear = new Map<string, string>();
   for (const gap of ao.gaps) {
     if (gap.statusAtTc !== 'OPEN') continue;
-    for (const id of gap.readingIds) if (readings.has(id) && shown(id) && !unclear.has(id)) unclear.set(id, `${copy.notYetClear}: ${gap.informationNeeded}`);
+    for (const id of gap.readingIds) if (readings.has(id) && shown(id) && !unclear.has(id)) unclear.set(id, copy.notYetClear);
   }
   return { readings, evidence, groundings, unclear, questions };
 }

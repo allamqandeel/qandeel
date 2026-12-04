@@ -92,7 +92,7 @@ describe('the PEEK of an inspected Reading carries its words', () => {
     const quote = language === 'ar' ? '«committed unit 3»' : '“committed unit 3”';
     expect(details(view)).toEqual([
       ['words', `${w.fromYourWords}: ${quote}`],
-      ['unclear', `${w.notYetClear}: whether it repeats`],
+      ['unclear', w.notYetClear],
       ['SUPPORTING:material-1', `${w.supportsIt} · content of material-1`],
       ['CONTRADICTING:material-2', `${w.challengesIt} · content of material-2`],
     ]);

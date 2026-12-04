@@ -77,7 +77,13 @@ describe('Z-2 — evidence, the person\'s words and what is not yet clear', () =
     expect(sceneWordsOf(assistant, AR, 'ar').groundings.has(R)).toBe(false);
   });
   it('what is not yet clear comes from an OPEN Gap only', () => {
-    expect(sceneWordsOf(disclosure(), AR, 'ar').unclear.get(R)).toBe('لم يتّضح بعد: how often this happens');
+    expect(sceneWordsOf(disclosure(), AR, 'ar').unclear.get(R)).toBe('لم يتّضح بعد');
+  });
+  it('a Gap\'s own text (QANDEEL\'s planning words, English diagnostics from the sync) never reaches the person (HONOR c17)', () => {
+    for (const language of ['ar', 'en'] as const) {
+      const said = sceneWordsOf(disclosure(), language === 'ar' ? AR : EN, language).unclear.get(R) ?? '';
+      expect(said).not.toContain('how often this happens');
+    }
   });
   it('a withheld Reading carries no evidence, no words and no gap of its own', () => {
     const words = sceneWordsOf(disclosure({ readings: [reading({ evidenceChange: 'REVIEW_PENDING', statement: null, subjectGroundings: [{ emergingFocusId: F, groundedAtSp: 2 }] })] }), EN, 'en');
