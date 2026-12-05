@@ -11,8 +11,11 @@
  * numbered synthetic line, so the words committed are the script's, not the person's), a streaming DeepSeek (fixed proof
  * text) and a speech synthesis that answers with a generated tone (so the reply can be HEARD and cut on the phone). The
  * conversation's history and its written-turn route are answered here from the same database, in the API's own shape: the
- * proof stands in for the conversation service, never for the call. F-01 is NOT installed (D-05-02: its voice waits on the
- * Product Owner): a reply that produces nothing closes FAILED in silence. No network, no paid API, no real voice, no
+ * proof stands in for the conversation service, never for the call. CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-VOICE-10): the
+ * call's recovery lines are the INSTALLED pinned recordings (apps/api/fixtures/voice-call-recovery), as the API loads them,
+ * and `POST /proof/reply-failure?kind=TRANSIENT|PERMANENT|TIMEOUT|SPEECH|off` makes every following reply fail that way at
+ * its source (the synthetic DeepSeek answers HTTP 503 / 401 or never answers; the tone synthesis fails before audio), so
+ * the REAL router classifies it and the REAL engine chooses and plays the line. No network, no paid API, no real voice, no
  * transcript of the person: the recognizer never hears words, and nothing is logged but counts and identifiers of THIS
  * synthetic proof.
  *
@@ -42,10 +45,11 @@
  *     node node_modules/ts-node/dist/bin.js --project apps/api/tsconfig.scripts.json apps/api/scripts/s8b-06-cp3-device-proof-server.ts
  */
 import 'reflect-metadata';
+import { APIError } from 'openai';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import {
-  Body, Controller, Get, HttpCode, HttpException, Module, Param, Post, Query, Req, UnauthorizedException, UseGuards, type INestApplication,
+  BadRequestException, Body, Controller, Get, HttpCode, HttpException, Module, Param, Post, Query, Req, UnauthorizedException, UseGuards, type INestApplication,
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { accountedDeepSeekStreamingChatCompletions } from '../src/ai-usage/accounted-provider-clients';
@@ -95,7 +99,8 @@ import { LiveCallRepository } from '../src/voice/call/live-call.repository';
 import { LiveCallService } from '../src/voice/call/live-call.service';
 import { LIVE_CALL_PATH } from '../src/voice/call/live-call.protocol';
 import { LIVE_CALL_STORE } from '../src/voice/call/live-call.store';
-import type { CallFailureLine } from '../src/voice/call-turn/call-failure-line';
+import { SpeechSynthesisFailure } from '../src/voice/speech-synthesis.adapter';
+import { callFailureLine, loadCallRecoveryLines } from '../src/voice/call-turn/call-failure-line';
 import { CallTurnRepository } from '../src/voice/call-turn/call-turn.repository';
 import { LiveCallAnalysisSignal } from '../src/voice/call-turn/live-call-analysis.signal';
 import { CallAttentionRepository } from '../src/live-attention/call-attention.repository';
@@ -432,6 +437,10 @@ class PgOwnerDataApi {
   }
 }
 
+/** CTKL-01 (QAN-BL-VOICE-10): how the following replies fail at their source, set by `POST /proof/reply-failure` (null: they do not). */
+type ProofReplyFailure = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'SPEECH';
+const proofReplyFailure: { kind: ProofReplyFailure | null } = { kind: null };
+
 /** The synthetic DeepSeek: one fixed proof reply per turn, streamed in three pieces (fixture text, not a model's). */
 class SyntheticDeepSeek {
   private k = 0;
@@ -440,6 +449,9 @@ class SyntheticDeepSeek {
     this.k += 1;
     const k = this.k;
     const signal = options.signal;
+    // The provider's own answers, as the SDK raises them (the router classifies by these classes and statuses only).
+    if (proofReplyFailure.kind === 'TRANSIENT') throw APIError.generate(503, { error: { message: 'synthetic' } }, undefined, new Headers());
+    if (proofReplyFailure.kind === 'PERMANENT') throw APIError.generate(401, { error: { message: 'synthetic' } }, undefined, new Headers());
     const wait = (ms: number) => new Promise<void>((resolve, reject) => {
       if (signal?.aborted) return reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
       const timer = setTimeout(resolve, ms);
@@ -449,7 +461,10 @@ class SyntheticDeepSeek {
       }, { once: true });
     });
     const content = (text: string) => ({ choices: [{ index: 0, delta: { content: text }, finish_reason: null }] });
+    const neverAnswers = proofReplyFailure.kind === 'TIMEOUT';
     async function* stream(): AsyncGenerator<Record<string, unknown>> {
+      // TIMEOUT: no first token ever comes; the router's own first-token bound ends it.
+      if (neverAnswers) await wait(600_000);
       await wait(300);
       yield content(`هذا رد اختباري رقم ${k} من خادم الإثبات.`);
       await wait(120);
@@ -473,6 +488,12 @@ class ProofToneSynthesis implements SpeechSynthesisAdapter {
   private static readonly CHUNKS = 150;
 
   synthesize(request: SpeechSynthesisRequest): SpeechSynthesisSession {
+    // SPEECH: the voice service fails before any audio (a known, retryable kind: the call tries once more, then gives up).
+    if (proofReplyFailure.kind === 'SPEECH') {
+      const failed = Promise.reject(new SpeechSynthesisFailure('UNAVAILABLE', false, true));
+      failed.catch(() => undefined);
+      return { result: failed, chunks: { async *[Symbol.asyncIterator]() { await failed; } } };
+    }
     let settle!: (result: SpeechSynthesisResult) => void;
     const result = new Promise<SpeechSynthesisResult>((resolve) => { settle = resolve; });
     result.catch(() => undefined);
@@ -595,7 +616,8 @@ async function main(): Promise<void> {
   };
   const recognizer = new FakeCallRecognizer(script, { finalDelayMs: 150 });
   const recognition: RealtimeRecognition = placedRecognition({ openStream: (request) => recognizer.openStream(request) });
-  const failureLine: CallFailureLine = { ar: [], en: [] };
+  // CTKL-01 (QAN-BL-VOICE-10): the installed, pinned recovery recordings, loaded and verified exactly as the API does.
+  const failureLine = callFailureLine(loadCallRecoveryLines());
   // R2: the analysis's one in-process signal: the engine kicks it at a commit, the first audio and an exchange's close, and
   // LiveCallService at the call's activation (S8B-05 CP3).
   const signal = new LiveCallAnalysisSignal();
@@ -920,6 +942,15 @@ async function main(): Promise<void> {
       else for (const epoch of openEpochs) heldEpochs.add(epoch);
       evidence('attention-hold', { on: on === '1', epochs: [...heldEpochs] });
       return { epochs: [...heldEpochs] };
+    }
+
+    /** CTKL-01 (QAN-BL-VOICE-10): how every following reply fails at its source, until `kind=off`. */
+    @Post('reply-failure')
+    replyFailure(@Query('kind') kind: string) {
+      if (!['TRANSIENT', 'PERMANENT', 'TIMEOUT', 'SPEECH', 'off'].includes(kind)) throw new BadRequestException();
+      proofReplyFailure.kind = kind === 'off' ? null : kind as ProofReplyFailure;
+      evidence('reply-failure', { kind: proofReplyFailure.kind });
+      return { kind: proofReplyFailure.kind };
     }
 
     /** INTEL-LIVE-01 CP2: cuts every live-call socket now (a network loss); the phone resumes on a new connection. */

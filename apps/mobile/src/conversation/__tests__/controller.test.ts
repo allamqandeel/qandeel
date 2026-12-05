@@ -345,6 +345,26 @@ describe('W1A-01 — the authoritative conversation-so-far', () => {
     await flush();
     expect(r.controller.getState().exchanges).toEqual([answered]);
   });
+
+  it('CTKL-01 QAN-BL-VOICE-10: a refresh asked while a read is in flight is followed by ONE more read (never a stale end)', async () => {
+    const r = rig();
+    const pending = exchange('fixture: words', { replyState: 'PENDING' });
+    r.controller.ensureHistory();
+    r.transport.answerRead(page([pending]));
+    await flush();
+    // A refresh starts; the call's REPLY_END asks again while it is in flight: shared now, one read follows it.
+    r.controller.ensureHistory();
+    r.controller.ensureHistory();
+    expect(r.transport.reads).toHaveLength(2);
+    r.transport.answerRead(page([pending]));
+    await flush();
+    expect(r.transport.reads).toHaveLength(3);
+    const failed = { ...pending, replyState: 'FAILED' as const };
+    r.transport.answerRead(page([failed]));
+    await flush();
+    expect(r.controller.getState().exchanges).toEqual([failed]);
+    expect(r.transport.reads).toHaveLength(3);
+  });
 });
 
 describe('W1A-01 — a committed turn restored as PENDING (e.g. after a crash)', () => {

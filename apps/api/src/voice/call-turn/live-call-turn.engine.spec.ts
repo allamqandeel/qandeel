@@ -1,4 +1,4 @@
-import { LiveCallConversationBinding, type LiveCallConversation, type LiveCallReplyOutcome, type LiveCallReplyRequest } from './live-call-conversation.port';
+import { LiveCallConversationBinding, type LiveCallConversation, type LiveCallReplyFailure, type LiveCallReplyOutcome, type LiveCallReplyRequest } from './live-call-conversation.port';
 import { LiveCallTurnEngine, type CallTurnObservation } from './live-call-turn.engine';
 import { InMemoryCallTurnStore } from './testing/in-memory-call-turn-store';
 import { FakeCallSynthesis, fakeCallSynthesisRoute } from './testing/fake-call-synthesis';
@@ -235,7 +235,11 @@ describe('S8B-05 CP2 the call turn engine (§3 – §8): voice in, a committed t
     expect(h.store.commits).toHaveLength(2);
     expect(h.store.commits[1]!.content).toBe('أنا هنا ولسه معاك');
     expect(h.store.exchanges[0]).toMatchObject({ index: 1, safety: 'GUIDED' });
-    expect(h.store.exchanges[0]!.closed).toMatchObject({ deliveryState: 'FAILED', reason: 'NEXT_TURN' });
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-VOICE-10, bounded close retries): the failed reply's own close now
+    // retries S3 on its bounded schedule, so once the context reads again either closer may be first - N1 or the reply's own
+    // GENERATION_FAILED close - with the same FAILED delivery and the same one stored Safety; nothing else is relaxed.
+    expect(h.store.exchanges[0]!.closed).toMatchObject({ deliveryState: 'FAILED' });
+    expect(['NEXT_TURN', 'GENERATION_FAILED']).toContain(h.store.exchanges[0]!.closed!.reason);
     expect(h.channel.of('REPLY_END').filter((e) => e.callTurnIndex === 1)).toEqual([expect.objectContaining({ deliveryState: 'FAILED' })]);
     expect(h.channel.of('TURN_COMMITTED')[1]).toMatchObject({ callTurnIndex: 2, role: 'USER' });
     // Every recovery was of turn 1's own words, never a default; the stored value never changes on a repeat.
@@ -289,7 +293,11 @@ describe('S8B-05 CP2 the call turn engine (§3 – §8): voice in, a committed t
     await until(() => h.channel.of('TURN_COMMITTED').length === 2, 8_000);
     expect(h.store.commits).toHaveLength(2);
     expect(h.store.commits[1]!.content).toBe('أنا هنا ولسه بكمل كلامي');
-    expect(h.store.exchanges[0]!.closed).toMatchObject({ deliveryState: 'FAILED', reason: 'NEXT_TURN' });
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-VOICE-10, bounded close retries): the failed reply's own close now
+    // retries S3 on its bounded schedule, so once the context reads again either closer may be first - N1 or the reply's own
+    // GENERATION_FAILED close - with the same FAILED delivery and the same one stored Safety; nothing else is relaxed.
+    expect(h.store.exchanges[0]!.closed).toMatchObject({ deliveryState: 'FAILED' });
+    expect(['NEXT_TURN', 'GENERATION_FAILED']).toContain(h.store.exchanges[0]!.closed!.reason);
     await until(() => requests.length === 2);
     expect(requests[1]).toMatchObject({ callTurnIndex: 2, content: 'أنا هنا ولسه بكمل كلامي' });
     h.stream.close();
@@ -444,16 +452,24 @@ describe('S8B-05 CP4 the call turn engine: barge-in, typed turns, drain, resume 
     second.stream.close();
   });
 
-  it('F-01: a reply that produced nothing plays the fixed line (heard on the QANDEEL track, not as reply speech) and closes FAILED', async () => {
-    const line: CallFailureLine = { ar: [Buffer.from([1]), Buffer.from([2]), Buffer.from([3])], en: [Buffer.from([4])] };
-    const failing: LiveCallConversation = {
-      reply: async (request) => {
-        await request.storeSafety('ALLOW');
-        return { kind: 'FAILED', stages: {} };
-      },
-      settleSafety: async () => undefined,
-    };
-    const h = harness(['مرحبا'], { conversation: failing, failureLine: line });
+  // CTKL-01 (QAN-BL-VOICE-10; RE-ANCHORED from S8B-05 CP4's single F-01): each recovery line has its own packet count here,
+  // so the chunks played name the line chosen.
+  const lines = (): CallFailureLine => ({
+    'CALL-R-01': [Buffer.from([11])],
+    'CALL-R-02': [Buffer.from([21]), Buffer.from([22])],
+    'CALL-R-03': [Buffer.from([1]), Buffer.from([2]), Buffer.from([3])],
+    'CALL-R-EN': [Buffer.from([41]), Buffer.from([42]), Buffer.from([43]), Buffer.from([44])],
+  });
+  const failingWith = (failure?: LiveCallReplyFailure): LiveCallConversation => ({
+    reply: async (request) => {
+      await request.storeSafety('ALLOW');
+      return { kind: 'FAILED', ...(failure ? { failure } : {}), stages: {} };
+    },
+    settleSafety: async () => undefined,
+  });
+
+  it('F-01 recovery: a reply that produced nothing plays the line for why (heard on the QANDEEL track, not as reply speech) and closes FAILED', async () => {
+    const h = harness(['مرحبا'], { conversation: failingWith('TRANSIENT'), failureLine: lines() });
     await h.speak('loud', 400);
     await h.speak('quiet', 1_000);
     await until(() => h.channel.of('REPLY_END').length === 1);
@@ -469,15 +485,60 @@ describe('S8B-05 CP4 the call turn engine: barge-in, typed turns, drain, resume 
     h.stream.close();
   });
 
-  it('F-01 not installed: nothing is played, and the reply closes FAILED with no chunk', async () => {
+  it.each([
+    ['TRANSIENT', 'مرحبا', 3], ['TIMEOUT', 'مرحبا', 3],
+    ['UNAVAILABLE', 'مرحبا', 1],
+    ['PERMANENT', 'مرحبا', 2], ['REFUSAL', 'مرحبا', 2], ['UNKNOWN', 'مرحبا', 2], [undefined, 'مرحبا', 2],
+    ['TRANSIENT', 'hello there', 4], ['PERMANENT', 'hello there', 4],
+    ['INTERRUPTED', 'مرحبا', 0],
+  ] as Array<[LiveCallReplyFailure | undefined, string, number]>)('F-01 recovery: %s in "%s" plays the truthful line (%d chunks), once, then closes FAILED', async (failure, words, chunks) => {
+    const h = harness([words], { conversation: failingWith(failure), failureLine: lines() });
+    await h.speak('loud', 400);
+    await h.speak('quiet', 1_000);
+    await until(() => h.channel.of('REPLY_END').length === 1);
+    expect(h.channel.replyAudio).toHaveLength(chunks);
+    expect(h.channel.of('REPLY_END')[0]).toEqual({ type: 'REPLY_END', callTurnIndex: 1, chunks, deliveryState: 'FAILED' });
+    expect(h.store.exchanges[0]!.closed).toMatchObject({ deliveryState: 'FAILED', heardMarkMs: 0, text: '' });
+    h.stream.close();
+  });
+
+  it('F-01 recovery: a person already speaking again is never talked over; their next turn answers them', async () => {
+    let fail!: () => void;
     const failing: LiveCallConversation = {
       reply: async (request) => {
         await request.storeSafety('ALLOW');
-        return { kind: 'FAILED', stages: {} };
+        await new Promise<void>((resolve) => { fail = resolve; });
+        return { kind: 'FAILED', failure: 'TRANSIENT', stages: {} };
       },
       settleSafety: async () => undefined,
     };
-    const h = harness(['مرحبا'], { conversation: failing, failureLine: null });
+    const h = harness(['مرحبا', 'تاني'], { conversation: failing, failureLine: lines() });
+    await h.speak('loud', 400);
+    await h.speak('quiet', 1_000);
+    await until(() => fail !== undefined);
+    await h.speak('loud', 200);
+    fail();
+    await until(() => h.channel.of('REPLY_END').length === 1);
+    expect(h.channel.replyAudio).toEqual([]);
+    expect(h.channel.of('REPLY_END')[0]).toEqual({ type: 'REPLY_END', callTurnIndex: 1, chunks: 0, deliveryState: 'FAILED' });
+    h.stream.close();
+  });
+
+  it('F-01 recovery: a rejected reply and an unbound conversation are not silent either', async () => {
+    const rejecting: LiveCallConversation = {
+      reply: async (request) => { await request.storeSafety('ALLOW'); throw new Error('boom'); },
+      settleSafety: async () => undefined,
+    };
+    const h = harness(['مرحبا'], { conversation: rejecting, failureLine: lines() });
+    await h.speak('loud', 400);
+    await h.speak('quiet', 1_000);
+    await until(() => h.channel.of('REPLY_END').length === 1);
+    expect(h.channel.replyAudio).toHaveLength(2); // UNKNOWN: CALL-R-02
+    h.stream.close();
+  });
+
+  it('F-01 not installed: nothing is played, and the reply closes FAILED with no chunk', async () => {
+    const h = harness(['مرحبا'], { conversation: failingWith('TRANSIENT'), failureLine: null });
     await h.speak('loud', 400);
     await h.speak('quiet', 1_000);
     await until(() => h.channel.of('REPLY_END').length === 1);

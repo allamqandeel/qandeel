@@ -3,7 +3,7 @@ import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
-import type { ModelRouter, ModelRouterContextMessage } from '../model-router/model-router.types';
+import { ModelRouterProviderError, type ModelRouter, type ModelRouterContextMessage } from '../model-router/model-router.types';
 import { callRetrievalTerms } from '../voice/call-turn/call-reply';
 import {
   LiveCallConversationBinding, type LiveCallConversation, type LiveCallReleasedSpeech, type LiveCallReplyOutcome, type LiveCallReplyRequest,
@@ -202,23 +202,23 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     const stages: Record<string, number> = {};
     const mark = (stage: string): void => { stages[stage] = Math.round(performance.now() - started); };
     const router = this.router;
-    if (!router?.stream) return { kind: 'FAILED', stages };
+    if (!router?.stream) return { kind: 'FAILED', failure: 'UNAVAILABLE', stages };
 
     const evaluation = this.evaluateSafety(request);
     const preferencesRead = this.interactionPreferences.readForTurn(request.accessToken, request.userId);
     preferencesRead.catch(() => undefined);
 
     const evaluated = await evaluation;
-    if (!evaluated) return { kind: 'FAILED', stages };
+    if (!evaluated) return { kind: 'FAILED', failure: 'UNAVAILABLE', stages };
     mark('context_read');
     const { window, safety } = evaluated;
     try {
       await request.storeSafety(safety.disposition);
     } catch {
-      return { kind: 'FAILED', stages };
+      return { kind: 'FAILED', failure: 'UNAVAILABLE', stages };
     }
     mark('safety_stored');
-    if (request.signal.aborted) return { kind: 'FAILED', stages };
+    if (request.signal.aborted) return { kind: 'FAILED', failure: 'INTERRUPTED', stages };
     if (safety.disposition === 'BLOCK') {
       request.release(safety.deterministicResponse!, { expression: 'CALM', hints: [] });
       return { kind: 'COMPLETE', stages, context: { windowExchanges: window.exchanges.length, retrievedExchanges: 0, estimatedTokens: 0 } };
@@ -236,7 +236,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       preferences = (await preferencesRead).preferences;
       gathered = await gatherPromise;
     } catch {
-      return { kind: 'FAILED', stages };
+      return { kind: 'FAILED', failure: request.signal.aborted ? 'INTERRUPTED' : 'UNAVAILABLE', stages };
     }
     const retrieval = await retrievalPromise;
     mark('context_ready');
@@ -258,7 +258,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
         modality: 'TEXT', latencyBudgetMs: CALL_CONTEXT_POLICY.latencyBudgetMs, costBudget: 'LOW', safetyLevel: 'STANDARD',
       });
     } catch {
-      return { kind: 'FAILED', stages };
+      return { kind: 'FAILED', failure: 'UNAVAILABLE', stages };
     }
     const context = {
       windowExchanges: window.exchanges.length,
@@ -266,7 +266,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       retrieval: retrieval.outcome,
       estimatedTokens: assembled.request.context.reduce((sum, message) => sum + estimateCallTokens(message.content), 0),
     };
-    if (request.signal.aborted) return { kind: 'FAILED', stages, context };
+    if (request.signal.aborted) return { kind: 'FAILED', failure: 'INTERRUPTED', stages, context };
 
     let first = true;
     const release = (piece: string, speech: LiveCallReleasedSpeech): void => {
@@ -291,9 +291,11 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       // fail-soft: the reply stands. Retrieval forms nothing; the record is read only once the half completed.
       await this.recordReadingSupply(request.userTurnId, hypothesis, assembled.request.hypothesisContext !== undefined);
       return { kind: 'COMPLETE', stages, context };
-    } catch {
+    } catch (error) {
       mark('generation_end');
-      return { kind: 'FAILED', stages, context };
+      // CTKL-01 (QAN-BL-VOICE-10): the brain's own failure kind travels to the call, which chooses its recovery line by it.
+      const failure = request.signal.aborted ? 'INTERRUPTED' : error instanceof ModelRouterProviderError ? error.failure : 'UNKNOWN';
+      return { kind: 'FAILED', failure, stages, context };
     }
   }
 

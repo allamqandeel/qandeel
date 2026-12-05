@@ -225,6 +225,11 @@ export function createConversationController(options: ConversationControllerOpti
   let retired = false;
   let historyRequested = false;
   let newestRead: Promise<void> | null = null;
+  /**
+   * CTKL-01 (QAN-BL-VOICE-10): a refresh asked for while a read is in flight (a call's REPLY_END, its turn) may concern a
+   * state the in-flight read began before - so ONE more read follows it, never a doubled one in parallel.
+   */
+  let newestAgain = false;
   let confirmationTimer: unknown = null;
   /** Committed PENDING turns under re-check, by user-turn id. An entry is never removed, so its count holds. */
   const rechecks = new Map<string, { count: number; timer: unknown; inFlight: boolean }>();
@@ -385,9 +390,12 @@ export function createConversationController(options: ConversationControllerOpti
     void transport.submitTurn(sessionId, { content, idempotencyKey: key }).then((outcome) => apply(content, key, outcome));
   }
 
-  /** Read the newest page. A read already in flight is shared, never doubled. */
-  function readNewest(): Promise<void> {
-    if (newestRead !== null) return newestRead;
+  /** Read the newest page. A read already in flight is shared, never doubled; `fresh` asks for one more read after it. */
+  function readNewest(fresh = false): Promise<void> {
+    if (newestRead !== null) {
+      if (fresh) newestAgain = true;
+      return newestRead;
+    }
     newestRead = transport.readHistory(sessionId).then((read) => {
       newestRead = null;
       if (!live()) return;
@@ -405,6 +413,10 @@ export function createConversationController(options: ConversationControllerOpti
       }
       // A read that could not answer still counts: a PREPARING record is asked about again, within the bound.
       watchPreparing();
+      if (newestAgain) {
+        newestAgain = false;
+        if (live()) void readNewest();
+      }
     });
     return newestRead;
   }
@@ -420,7 +432,7 @@ export function createConversationController(options: ConversationControllerOpti
     ensureHistory() {
       if (!live()) return;
       historyRequested = true;
-      void readNewest();
+      void readNewest(state.history === 'READY');
     },
     retryHistory() {
       if (!live() || !historyRequested || state.history !== 'UNAVAILABLE') return;

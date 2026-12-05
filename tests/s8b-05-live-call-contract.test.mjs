@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -519,13 +520,36 @@ test('0192 is forward-only, one transaction, opens no voice gate, grants no clie
   assert.doesNotMatch(codeOnly(proof), /api\.deepseek\.com|speechmatics\.com|googleapis\.com|aiplatform|openai\.com/u, 'the proof reaches no provider');
 });
 
-test('F-01 stays NOT_INSTALLED in the repository; the call plays it only from pinned files, and the engine logs nothing', () => {
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-VOICE-10 / F-01 recovery; the Product Owner's Final Corrective Execution
+// directive, 2026-12-05, §6; was: "F-01 stays NOT_INSTALLED in the repository"): Listen's F-01 stays NOT_INSTALLED, and the
+// call plays its own recovery lines - the PO-approved Egyptian copy and F-01's English line - from INSTALLED recordings, each
+// pinned by its sha256 and its approved text, chosen by why the reply failed; never synthesized, and the engine logs nothing.
+test('F-01 recovery: the call plays its pinned recovery recordings (Listen F-01 stays NOT_INSTALLED), never synthesized, and the engine logs nothing', () => {
   const manifest = JSON.parse(read('apps/api/fixtures/voice-tts/manifest.json'));
-  assert.deepEqual([manifest.state, manifest.files.ar, manifest.files.en], ['NOT_INSTALLED', null, null], 'no F-01 audio is committed (D-05-02)');
+  assert.deepEqual([manifest.state, manifest.files.ar, manifest.files.en], ['NOT_INSTALLED', null, null], 'no Listen F-01 audio is committed (D-05-02)');
+  const recovery = JSON.parse(read('apps/api/fixtures/voice-call-recovery/manifest.json'));
+  assert.equal(recovery.set, 'CALL-RECOVERY');
+  assert.equal(recovery.state, 'INSTALLED');
+  assert.deepEqual(Object.keys(recovery.lines).sort(), ['CALL-R-01', 'CALL-R-02', 'CALL-R-03', 'CALL-R-EN']);
+  assert.deepEqual(Object.fromEntries(Object.entries(recovery.lines).map(([id, l]) => [id, l.text])), {
+    'CALL-R-01': 'معلش، حصلت مشكلة في الاتصال لحظة.', 'CALL-R-02': 'ممكن تكمل، أنا معاك.', 'CALL-R-03': 'في مشكلة مؤقتة، خلينا نحاول تاني.',
+    'CALL-R-EN': "The spoken reply couldn't be completed. Writing is available.",
+  }, 'the approved copy, verbatim');
+  for (const [id, entry] of Object.entries(recovery.lines)) {
+    const bytes = readFileSync(join(root, 'apps/api/fixtures/voice-call-recovery', entry.file));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), entry.sha256, `${id} matches its pinned digest`);
+  }
   const line = codeOnly(read(`${CALL_TURN_DIR}call-failure-line.ts`));
   assert.match(line, /if \(loaded\.state !== 'READY'\) return null;/u, 'nothing is played while the files are not installed');
-  assert.doesNotMatch(line, /synthesize|SpeechSynthesis/u, 'F-01 is never synthesized at run time');
-  assert.match(codeOnly(read('apps/api/src/voice/voice.module.ts')), /provide: LIVE_CALL_FAILURE_LINE, useFactory: \(\) => callFailureLine\(loadSpokenFailureLine\(\)\)/u);
+  assert.match(line, /CALL_RECOVERY_DIGEST_MISMATCH/u, 'a file that does not match its digest refuses to load');
+  assert.doesNotMatch(line, /synthesize|SpeechSynthesis/u, 'no recovery line is synthesized at run time');
+  assert.match(line, /if \(cause === 'INTERRUPTED'\) return null;/u, 'the person interrupting hears no line');
+  assert.match(codeOnly(read('apps/api/src/voice/voice.module.ts')), /provide: LIVE_CALL_FAILURE_LINE, useFactory: \(\) => callFailureLine\(loadCallRecoveryLines\(\)\)/u);
+  const reply = codeOnly(read(`${CALL_TURN_DIR}call-reply.ts`));
+  assert.match(reply, /if \(this\.interrupted \|\| this\.closed \|\| this\.emitted\.length > 0 \|\| this\.failurePackets\.length > 0\) return;/u,
+    'once, never after reply audio, never over a closed exchange');
+  assert.match(codeOnly(read(`${CALL_TURN_DIR}live-call-turn.engine.ts`)), /if \(this\.endpointer\.state !== 'IDLE' \|\| this\.backlog\.length > 0 \|\| this\.finals\.length > 0\) \{/u,
+    'never over a person already speaking again');
   for (const path of files(CALL_TURN_DIR).filter((p) => !p.endsWith('.spec.ts') && !p.includes('/testing/'))) {
     assert.doesNotMatch(codeOnly(read(path)), /console\.|Logger\b|\.log\(/u, `${path} logs nothing`);
   }

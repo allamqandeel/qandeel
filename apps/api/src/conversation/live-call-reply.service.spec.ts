@@ -6,7 +6,8 @@ import { InteractionPreferencesService } from '../interaction-preferences/intera
 import type { InteractionPreferencesRepository } from '../interaction-preferences/interaction-preferences.repository';
 import type { MemoryRetrieverService } from '../memory/memory-retriever.service';
 import type { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
-import type { ModelRouter, ModelRouterRequest, ModelRouterStreamOptions } from '../model-router/model-router.types';
+import { ModelRouterProviderError, type ModelRouter, type ModelRouterRequest, type ModelRouterStreamOptions } from '../model-router/model-router.types';
+import type { ModelProviderFailureKind } from '../model-router/provider-failure';
 import { LiveCallConversationBinding, type LiveCallReplyRequest } from '../voice/call-turn/live-call-conversation.port';
 import { BehavioralResponsePolicyService, VOICE_SPOKEN_REPLY_GUIDANCE_TM_02, VOICE_DELIVERY_LINE_GUIDANCE_TM_01 } from './behavioral-response-policy.service';
 import { SafetyResponseGateService } from './safety-response-gate.service';
@@ -92,7 +93,7 @@ describe('S8B-05 CP2 the call context window (C2 + D-05-08) and the empty-reply 
 });
 
 function harness(options: {
-  safety?: Partial<SafetyResponseGateResult>; realGate?: boolean; window?: unknown[]; retrieval?: unknown[]; retrievalDelayMs?: number; storeFails?: boolean; stream?: 'COMPLETE' | 'THROW'; windowFails?: number;
+  safety?: Partial<SafetyResponseGateResult>; realGate?: boolean; window?: unknown[]; retrieval?: unknown[]; retrievalDelayMs?: number; storeFails?: boolean; stream?: 'COMPLETE' | 'THROW' | ModelProviderFailureKind; windowFails?: number;
   hypothesis?: unknown; readingSupply?: { recordReadingSupply: jest.Mock };
 } = {}) {
   const correlation = new CorrelationService();
@@ -134,6 +135,7 @@ function harness(options: {
       requests.push(request);
       streamOptions.push(opts);
       if (options.stream === 'THROW') throw new Error('provider');
+      if (options.stream !== undefined && options.stream !== 'COMPLETE') throw new ModelRouterProviderError('Model generation failed.', options.stream);
       opts.onRelease('أهلًا بك. ', { expression: 'CALM', hints: [] });
       return { kind: 'COMPLETE' as const, text: 'أهلًا بك. كيف حالك؟', tail: 'كيف حالك؟', expression: 'CALM' as const, hints: [], routingMetadata: { path: 'FAST' as const }, usage: { inputTokens: 1, outputTokens: 1 } };
     }),
@@ -323,8 +325,18 @@ describe('S8B-05 CP2 the LIVE_CALL REALTIME reply (contract §5, §10)', () => {
 
   it('a provider failure is FAILED; the deferred router fails closed when its provider cannot stream', async () => {
     const h = harness({ stream: 'THROW' });
-    expect((await h.reply()).kind).toBe('FAILED');
+    // CTKL-01 (QAN-BL-VOICE-10): an error that is not the router's own classified failure is UNKNOWN.
+    expect(await h.reply()).toMatchObject({ kind: 'FAILED', failure: 'UNKNOWN' });
     const router = deferredLiveCallRouter(() => ({ generate: jest.fn() }));
     await expect(router.stream!({} as ModelRouterRequest, { safetyGuided: false, onRelease: () => undefined })).rejects.toThrow('LIVE_CALL_ROUTER_CANNOT_STREAM');
+  });
+
+  it.each(['TRANSIENT', 'PERMANENT', 'TIMEOUT', 'REFUSAL', 'UNKNOWN'] as const)('CTKL-01 QAN-BL-VOICE-10: the brain failure kind %s travels to the call', async (kind) => {
+    expect(await harness({ stream: kind }).reply()).toMatchObject({ kind: 'FAILED', failure: kind });
+  });
+
+  it('CTKL-01 QAN-BL-VOICE-10: a reply that cannot be prepared is UNAVAILABLE (the context, the Safety store)', async () => {
+    expect(await harness({ windowFails: 5 }).reply()).toMatchObject({ kind: 'FAILED', failure: 'UNAVAILABLE' });
+    expect(await harness({ storeFails: true }).reply()).toMatchObject({ kind: 'FAILED', failure: 'UNAVAILABLE' });
   });
 });
