@@ -1011,7 +1011,7 @@ describe('INTEL-RECOVERY-01: one analysis order, bounded recovery and content-fr
       const recorded = withRecovery(h, deferral);
       const b = build(h);
       const result = await b.service.establish(USER, exchange);
-      expect(result).toBe(exchange);
+      expect(result).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
       expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
       expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
       expect(recorded.map((r) => [r.analysisPath, r.outcome, r.failureClass, r.codes])).toEqual([['TEXT', 'DEFERRED', null, []]]);
@@ -1428,7 +1428,7 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a failed writt
     const b = build(h, timingOut());
     const gate = workGate('GRANTED');
     const result = await runForegroundTurnWork(gate, 90_000, () => b.service.establish(USER, exchange));
-    expect(result).toBe(exchange);
+    expect(result).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
     expect(result.temporal).toBeUndefined();
     expect(d.requests).toEqual([{ userId: USER, sessionId: SESSION, userTurnId: USER_TURN, assistantTurnId: ASSISTANT_TURN, ownWorkLeaseId: 'lease-semantic' }]);
     expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
@@ -1441,7 +1441,7 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a failed writt
     const h = harness();
     const d = withDurable(h, 'ALREADY_QUEUED');
     const result = await build(h, timingOut()).service.establish(USER, exchange);
-    expect(result).toBe(exchange);
+    expect(result).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
     expect(d.requests[0].ownWorkLeaseId).toBeNull();
   });
 
@@ -1452,7 +1452,7 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a failed writt
     (h.boundary as ConversationSemanticRuntimeBoundary).readUnanalysedWrittenExchanges = jest.fn(async () => [earlier]);
     const d = withDurable(h);
     const b = build(h, new RoleScriptedSegmentation(NO_SEGMENTS));
-    expect(await b.service.establish(USER, exchange)).toBe(exchange);
+    expect(await b.service.establish(USER, exchange)).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
     expect(h.commitRequests.map((r) => r.userBatchId)).toEqual([automaticCommitBatchId(EARLIER_USER)]);
     expect(d.requests.map((r) => [r.userTurnId, r.assistantTurnId])).toEqual([[USER_TURN, ASSISTANT_TURN]]);
   });
@@ -1461,7 +1461,7 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a failed writt
     const h = harness({ snapshots: (batchId) => batchId === USER_BATCH ? complete(USER_BATCH, 'USER', 1, 2, 2) : absent() });
     const d = withDurable(h);
     const result = await build(h).service.establish(USER, exchange);
-    expect(result).toBe(exchange);
+    expect(result).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
     expect(d.requests).toHaveLength(1);
     expect(d.recorded.map((r) => [r.outcome, r.failureClass])).toEqual([['FAILED', 'STRUCTURAL'], ['DEFERRED', null]]);
   });
@@ -1494,11 +1494,56 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a failed writt
     const h = harness();
     const d = withDurable(h, 'ENQUEUED', 'DEFERRED');
     const b = build(h);
-    expect(await b.service.establish(USER, exchange)).toBe(exchange);
+    expect(await b.service.establish(USER, exchange)).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
     expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
     expect(d.requests).toEqual([]);
     expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
     expect(d.recorded.map((r) => r.outcome)).toEqual(['DEFERRED']);
+  });
+
+  // T6-B5 (PO Q5): a success answer only when the durable acceptance landed, and it says which state the exchange is in.
+  it('B5: an established exchange states COMPLETED with its temporal delivery; a durably queued failure states PENDING without one', async () => {
+    const ok = harness();
+    withDurable(ok);
+    const done = await build(ok).service.establish(USER, exchange);
+    expect([done.semanticEstablishment, done.temporal !== undefined]).toEqual(['COMPLETED', true]);
+    const failed = harness();
+    withDurable(failed);
+    const pending = await build(failed, timingOut()).service.establish(USER, exchange);
+    expect([pending.semanticEstablishment, pending.temporal]).toEqual(['PENDING', undefined]);
+    expect(pending.assistantTurn).toBe(exchange.assistantTurn);
+  });
+
+  it('B5: never an unconditional success - the durable enqueue failing (thrown, or not owned) answers 503, never PENDING', async () => {
+    for (const outcome of [new Error('connection reset'), 'IN_PROGRESS', 'ALREADY_ESTABLISHED'] as const) {
+      const h = harness();
+      const d = withDurable(h, outcome as Outcome | Error);
+      await expect(build(h, timingOut()).service.establish(USER, exchange)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(d.recorded.map((r) => r.outcome)).not.toContain('DEFERRED');
+    }
+  });
+
+  it('B5: the identical request retried (idempotent replay re-enters establishment) finds the exchange queued: PENDING again, zero provider calls, nothing enqueued twice', async () => {
+    const h = harness();
+    const d = withDurable(h);
+    const first = build(h, timingOut());
+    expect((await first.service.establish(USER, exchange)).semanticEstablishment).toBe('PENDING');
+    expect(d.requests).toHaveLength(1);
+    // The database now holds the exchange in the order: the replay's deferral answers ALREADY_QUEUED.
+    (h.boundary as ConversationSemanticRuntimeBoundary).deferTextExchangeToAnalysisOrder = jest.fn(async () => 'ALREADY_QUEUED' as const);
+    const again = build(h, timingOut());
+    const replay = await again.service.establish(USER, exchange);
+    expect([replay.semanticEstablishment, replay.temporal]).toEqual(['PENDING', undefined]);
+    expect(providerCounts(again)).toEqual([0, 0, 0, 0, 0]);
+    expect(d.requests).toHaveLength(1);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+  });
+
+  it('B5: a pair that is not completed carries no establishment state (nothing to establish)', async () => {
+    const h = harness();
+    withDurable(h);
+    const partial = { userTurn: exchange.userTurn };
+    expect(await build(h).service.establish(USER, partial)).toBe(partial);
   });
 
   it('a runtime without the recovery command keeps today\'s behaviour exactly (503)', async () => {
@@ -1623,7 +1668,7 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221) acceptance: a failed disclosure 
     const { m, h, b, newWorker, dispatch } = scenario();
     // 1. The request: the reply was finalized; its establishment times out; the request answers with the reply (200).
     const result = await runForegroundTurnWork(leaseGate(m), 90_000, () => b.service.establish(USER, exchange));
-    expect(result).toBe(exchange);
+    expect(result).toEqual({ ...exchange, semanticEstablishment: 'PENDING' });
     expect(result.temporal).toBeUndefined();
     expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
     expect(m.w.items.map((i) => [i.callId, i.state, i.attemptCount])).toEqual([[null, 'PENDING', 1]]);

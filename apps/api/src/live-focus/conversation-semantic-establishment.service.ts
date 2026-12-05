@@ -256,17 +256,18 @@ export class ConversationSemanticEstablishmentService {
       // INTEL-RECOVERY-01 (QRE-01 P16): one analysis order for written and spoken messages. A written exchange that
       // completes while earlier items of its session (a call's halves) are still open joins the END of that order; the
       // call analysis worker establishes it after them, so it is never analysed ahead of them, nor with their hindsight.
-      if (await this.deferBehindOpenItems(userId, userTurn, assistantTurn)) return result;
+      if (await this.deferBehindOpenItems(userId, userTurn, assistantTurn)) return { ...result, semanticEstablishment: 'PENDING' };
       // INTEL-RECOVERY-01 (C3): an earlier written exchange of this session that a provider failure left unanalysed is
       // analysed FIRST, in order, so it is never lost and never overtaken. If it still cannot be analysed, this one waits
       // with it (the same retryable unavailability) - nothing is analysed out of order or with hindsight.
       await this.catchUpWrittenExchanges(userId, userTurn);
-      return { ...result, temporal: await this.establishWritten(userId, userTurn, assistantTurn) };
+      return { ...result, temporal: await this.establishWritten(userId, userTurn, assistantTurn), semanticEstablishment: 'COMPLETED' };
     } catch (error) {
       // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): the failed exchange (with every earlier unestablished one of
       // its session) is handed to the durable analysis order, so it is established whether or not the person ever sends
       // another message. Once it is durably owned, the request answers like the deferral above: the reply, no temporal.
-      if (await this.recoverDurably(userId, userTurn, assistantTurn)) return result;
+      // T6-B5 (PO Q5): a success that says so (PENDING) only when the durable acceptance landed; otherwise the 503 below.
+      if (await this.recoverDurably(userId, userTurn, assistantTurn)) return { ...result, semanticEstablishment: 'PENDING' };
       if (error instanceof ConversationSemanticIntegrityError || error instanceof ConversationThreadLifecycleIntegrityError || error instanceof ConversationThreadIntegrityError) {
         throw new ServiceUnavailableException('Conversation semantic establishment failed an integrity check.', { cause: error });
       }
