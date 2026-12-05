@@ -359,6 +359,9 @@ class LaneConsumerModel {
   }
   stop(): Promise<void> { this.stopped = true; return this.redis.close(); }
   private pump(): void {
+    // Nothing starts after stop: a stopped drain's finally calls pump, and pump would start the same non-empty lane again,
+    // synchronously, forever (the RangeError in a PromiseRejectCallback at teardown of the first harness).
+    if (this.stopped) return;
     for (const lane of this.lanes.values()) {
       if (this.active >= this.capacity) return;
       if (lane.running || lane.queue.length === 0) continue;
@@ -439,7 +442,22 @@ async function simulate(sim: Simulation): Promise<SimResult> {
     }
   }
   // The live layer and the outbox publisher, per turn.
-  const workerQueues = new Map<string, Promise<void>>();
+  // One serial drain per session (the worker's order), as an explicit queue: chaining every item onto the previous
+  // promise built a chain as long as the backlog, and a diverging run overflowed the stack when it settled at teardown
+  // (`RangeError: Maximum call stack size exceeded` in a PromiseRejectCallback). The drain also stops with the run.
+  const workerQueues = new Map<string, { jobs: Array<() => Promise<void>>; draining: boolean }>();
+  let simulationStopped = false;
+  const enqueueWorker = (sessionId: string, job: () => Promise<void>): void => {
+    const queue = workerQueues.get(sessionId) ?? { jobs: [], draining: false };
+    workerQueues.set(sessionId, queue);
+    queue.jobs.push(job);
+    if (queue.draining) return;
+    queue.draining = true;
+    void (async () => {
+      try { while (queue.jobs.length > 0 && !simulationStopped) await queue.jobs.shift()!(); }
+      finally { queue.draining = false; }
+    })();
+  };
   sim.sessions.forEach((plan, s) => {
     const ids = sessionIds[s];
     plan.turnEnds.forEach((end, index) => {
@@ -456,9 +474,9 @@ async function simulate(sim: Simulation): Promise<SimResult> {
           // CALL: the call-analysis worker (kicked at EXCHANGE_CLOSED; one session drains serially) claims the item with the
           // session semantic lease (BUSY -> retry every 250 ms), runs the chain holding it, commits, releases.
           const holder = randomUUID();
-          const previous = workerQueues.get(ids.sessionId) ?? Promise.resolve();
-          workerQueues.set(ids.sessionId, previous.then(async () => {
+          enqueueWorker(ids.sessionId, async () => {
             for (;;) {
+              if (simulationStopped) return;
               const rows = await leaseApi.rpc<{ outcome: string }[]>('worker_take_session_semantic_lease', { p_user_id: ids.userId, p_session_id: ids.sessionId, p_holder: holder });
               if (rows[0].outcome === 'ACQUIRED') break;
               await sleep(250);
@@ -466,7 +484,7 @@ async function simulate(sim: Simulation): Promise<SimResult> {
             await sleep(cu + 6 * DB_MS);
             frontier.at.set(turnId, Date.now());
             await leaseApi.rpc('server_release_session_semantic_lease_v1', { p_session_id: ids.sessionId, p_holder: holder });
-          }));
+          });
         }
         setTimeout(() => stream.publish(turn, envelopeOf(turn)), PUBLISHER_DELAY_MS);
       }, end);
@@ -479,6 +497,7 @@ async function simulate(sim: Simulation): Promise<SimResult> {
   for (const stop of stops) await stop().catch(() => undefined);
   const stopped = Promise.all(runs);
   await jest.advanceTimersByTimeAsync(120_000);
+  simulationStopped = true;
   await stopped;
 
   const sessionOf = new Map<string, number>(); sessionIds.forEach((ids, i) => sessionOf.set(ids.sessionId, i));
@@ -536,7 +555,8 @@ describe('CTKL-01 - analysis backlog investigation (measurement proof, no produc
     report('consumer under test', { reclaimCount: RECLAIM_COUNT, f7TouchFence: consumer.includes('this.redis.touch(') });
     expect(gate).toContain('leaseWaitMs: 8_000, permitWaitMs: 5_000');
     // A text turn's semantic establishment runs AFTER the orchestrated turn (whose finalization committed the outbox event).
-    expect(conversation).toContain('return this.establishSemanticChain(userId, await this.orchestrator.orchestrate(accessToken, userId, turn));');
+    // D-CTKL-05 passes the person's zone as a spread of options (empty without one); the call order is the pinned fact.
+    expect(conversation).toContain('return this.establishSemanticChain(userId, await this.orchestrator.orchestrate(accessToken, userId, turn, ...options));');
     expect([DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS, DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS]).toEqual([8_000, 5_000, 5_000, 10_000]);
   });
 
