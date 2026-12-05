@@ -14,7 +14,7 @@ Retrieval Keys + embedding index + hybrid read v2, reciprocal rank fusion, FAKE 
 pgvector and the real-provider verification NOT DONE, awaiting permission and approval) — CORRECTIVE EXECUTION DELIVERED LOCALLY
 2026-12-05 (the Product Owner's Overnight Review, Corrective Execution & Completion Directive; §17: Adaptive Knowledge Context `0215`,
 brain-failure recovery with the 12-scenario proof, the live-call supply path, the real-provider verification — USD 0.0062 actual,
-5 of 16 role calls rejected by OpenAI strict mode (`QAN-BL-INTEL-12`), pgvector NOT IMPLEMENTED (blocked locally)) — CP-2 PENDING (the §16.7 table, plus
+5 of 16 role calls rejected by OpenAI strict mode (`QAN-BL-INTEL-12`, corrected and re-verified 16 / 16), pgvector NOT IMPLEMENTED (blocked locally)) — CP-2 PENDING (the §16.7 table, plus
 (temporal v2 mobile delivery, E-C client integration incl. `relatedReadingIds`, D-CTKL-05, D-CTKL-14 keyset cursor, the
 live-call supply path, the same-SP / Replay proofs of relationships and supply, the HONOR proof, after
 SEMANTIC-ZOOM-RICHNESS-01 merges and this task rebases) — NOT PUSHED — NO PULL REQUEST — NOT MERGED — NOT CLOSED`.
@@ -861,7 +861,8 @@ likely triggered. The item stays `DEFERRED — OWNED` by `QAN-CTX-01`.
   F-01 recordings are `NOT_INSTALLED`, and the mobile call owner ignores `REPLY_END` `FAILED` (it only re-reads history).
   This is the existing `QAN-BL-VOICE-10` (evidence appended; no duplicate admitted); the recordings are the Product
   Owner's listening choice.
-- **F-6 (CRITICAL for the OpenAI adoption; admitted as `QAN-BL-INTEL-12`, owner `CROSS-TOPIC-KNOWLEDGE-LINKS-01`).** Five
+- **F-6 (CRITICAL for the OpenAI adoption; admitted as `QAN-BL-INTEL-12`, owner `CROSS-TOPIC-KNOWLEDGE-LINKS-01`; corrected
+  and re-verified 16 / 16 in this change — §17.8; the original text follows).** Five
   structured roles' schemas are rejected by OpenAI strict mode (HTTP 400 `invalid_json_schema`, §17.8); on
   `MODEL_PROVIDER=openai` they fail closed on every call. Not fixed in this change: the fix (required + nullable
   properties, decoders accepting null as absent) touches five adapters' contracts and must be re-verified with the
@@ -912,6 +913,17 @@ No DeepSeek call, no fallback, no retry by the harness.
   (every property must be listed as required; optional values must be nullable). **On OpenAI these five roles fail closed on
   every call today** — a production defect of the Luna adoption (`465a1ebc`), admitted as `QAN-BL-INTEL-12` (owner this
   task; §17.7 F-6). The other nine roles answered schema-valid at 0.9 – 4.0 s.
+- **`QAN-BL-INTEL-12` corrected and re-verified (same day).** One generic correction in the OpenAI structured client
+  (`openAIStrictSchema` / `restoreOpenAIOptional`): the OpenAI request carries the strict form of the role's own schema
+  (every property required, optional ones nullable, `uniqueItems` dropped — every decoder re-checks it), and the answer is
+  mapped back (a `null` for an optional property is absent) before the role's own decoder; the role schemas, the decoders
+  and the DeepSeek path are unchanged. A second paid run of the roles stage alone: **16 / 16 schema-valid** (CU
+  segmentation 1.7 s, focus 5.4 s, thread establishment 1.3 s, continuity 1.4 / 1.4 s, intent 0.9 s, evidence 0.8 s,
+  candidate generation 6.5 s, personal capture 2.6 s, Shared reading 1.9 s, recall 0.7 s, placement 1.4 s, disclosure
+  0.7 s, Public 1.7 / 1.0 s, live attention 1.0 s), with each role's timeout at the top of its configured range (whether
+  every role fits its production default timeout, and the per-role reasoning-effort calibration, are NOT verified).
+- **Cumulative expenditure (both runs):** 470 attempts; **actual USD 0.009011** (465 attempts with provider-reported
+  usage); guard-settled USD 0.065544 of the USD 1.00 cap (the 5 rejected attempts at their reservation).
 - **Not covered by this run:** Arabic tokenizer findings; the hybrid read and adaptive context end to end against a
   database with real vectors (the run measured retrieval in memory, not through `get_my_reading_context_v3`); a
   reliability proof against the real provider (deliberately not induced).

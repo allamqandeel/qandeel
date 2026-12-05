@@ -757,7 +757,9 @@ function structuredRequestViolations(world) {
   const openai = ts(world.openaiClient);
   const structured = between(openai, 'export function openAIStructuredRequest(', '\n}\n');
   for (const field of ['model: role.model,', 'instructions: input.instructions,', "input: [{ role: 'user', content: input.data }],", 'max_output_tokens: openAIMaxOutputTokens(input.maxTokens, role.reasoningEffort),',
-    'reasoning: { effort: role.reasoningEffort },', "text: { format: { type: 'json_schema', name: role.schemaName, schema: input.schema as Record<string, unknown>, strict: true } },", 'store: false,']) {
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-12, 2026-12-05): the strict form of the role's own schema
+    // (every property required, optional ones nullable) - OpenAI rejected five roles' schemas with HTTP 400 otherwise.
+    'reasoning: { effort: role.reasoningEffort },', "text: { format: { type: 'json_schema', name: role.schemaName, schema: openAIStrictSchema(input.schema) as Record<string, unknown>, strict: true } },", 'store: false,']) {
     if (!structured.includes(field)) out.push(`(STRUCTURED) the OpenAI structured request lost ${field}`);
   }
   if (/tools|tool_choice|previous_response_id|safety_identifier|\buser:|summary/u.test(structured)) out.push('(STRUCTURED) the OpenAI structured request carries more than the schema answer');
@@ -766,7 +768,7 @@ function structuredRequestViolations(world) {
     out.push('(STRUCTURED) an incomplete, failed or empty OpenAI response can be parsed as an answer');
   }
   const openaiBrain = between(openai, 'export function openAIStructuredBrain(', '\n}\n');
-  if (!openaiBrain.includes('client.responses.create(openAIStructuredRequest(request, role), options)') || !openaiBrain.includes('content: openAIResponseContent(response)')) out.push('(STRUCTURED) the OpenAI structured transport bypasses the shared request or answer reader');
+  if (!openaiBrain.includes('client.responses.create(openAIStructuredRequest(request, role), options)') || !openaiBrain.includes('content: restoreOpenAIOptional(openAIResponseContent(response), request.schema)')) out.push('(STRUCTURED) the OpenAI structured transport bypasses the shared request or answer reader');
   // Every adapter: one neutral request, bounded, retry-free, abortable; unavailability classified by the seam; no provider wire.
   for (const key of ADAPTERS) {
     const adapter = ts(world[key]);

@@ -5477,6 +5477,11 @@ authorizes implementation beyond that task's own authorization (BG-07).
   the OpenAI brain these roles never produce an answer (DeepSeek's path is unaffected).
 - **Resolution required.** Strict-compatible schemas (every property required; optional values nullable) with decoders
   that read `null` as absent, preserving each role's semantics; re-verified with the provider (synthetic data).
+- **Resolution (local, 2026-12-05; effective from the merge of its pull request).** The OpenAI structured client sends the
+  strict form of each role's own schema and maps the answer back before the role's decoder (`openAIStrictSchema` /
+  `restoreOpenAIOptional`; `openai-strict-schema.spec.ts`); role schemas, decoders and the DeepSeek path unchanged.
+  Re-verified with the provider on synthetic data: 16 / 16 role calls schema-valid (the record's §17.8). Closed with this
+  task's closure.
 - **Owner.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (the Luna adoption, `465a1ebc`, is this task's); the first correction before its
   acceptance.
 - **Severity.** `CRITICAL` (for the OpenAI adoption).

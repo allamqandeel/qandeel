@@ -163,7 +163,7 @@ export function openAIStructuredRequest(input: StructuredBrainRequest, role: Ope
     input: [{ role: 'user', content: input.data }],
     max_output_tokens: openAIMaxOutputTokens(input.maxTokens, role.reasoningEffort),
     reasoning: { effort: role.reasoningEffort },
-    text: { format: { type: 'json_schema', name: role.schemaName, schema: input.schema as Record<string, unknown>, strict: true } },
+    text: { format: { type: 'json_schema', name: role.schemaName, schema: openAIStrictSchema(input.schema) as Record<string, unknown>, strict: true } },
     store: false,
   };
 }
@@ -196,7 +196,80 @@ export function openAIStructuredBrain(client: OpenAIResponsesClient, role: OpenA
   return {
     async complete(request, options): Promise<StructuredBrainCompletion> {
       const response = await client.responses.create(openAIStructuredRequest(request, role), options);
-      return { content: openAIResponseContent(response), usage: openAIResponseUsage(response) };
+      return { content: restoreOpenAIOptional(openAIResponseContent(response), request.schema), usage: openAIResponseUsage(response) };
     },
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// CTKL-01 (QAN-BL-INTEL-12, the real-provider verification of 2026-12-05): OpenAI strict structured output requires every
+// object property to be listed as required (an optional value is expressed as nullable) and rejects some keywords
+// (`uniqueItems`); five roles' schemas were answered HTTP 400 `invalid_json_schema`. The role's OWN schema is unchanged
+// (DeepSeek and every decoder keep it): the OpenAI request carries its strict form, and the answer is mapped back - a
+// `null` for a property the role's schema made optional (and does not itself allow null) is removed, so the role's own
+// decoder sees exactly the shape it always validated. A dropped keyword is never trusted: every decoder re-checks its
+// output (e.g. the Shared recall decoder refuses duplicate refs).
+// ---------------------------------------------------------------------------------------------------------------
+
+type JsonSchemaNode = Record<string, unknown>;
+const isSchemaNode = (value: unknown): value is JsonSchemaNode => value !== null && typeof value === 'object' && !Array.isArray(value);
+const OPENAI_STRICT_UNSUPPORTED = new Set(['uniqueItems']);
+
+function allowsNull(node: unknown): boolean {
+  if (!isSchemaNode(node)) return false;
+  if (node.type === 'null' || (Array.isArray(node.type) && node.type.includes('null'))) return true;
+  if (Array.isArray(node.enum) && node.enum.includes(null)) return true;
+  return Array.isArray(node.anyOf) && node.anyOf.some(allowsNull);
+}
+
+function nullable(node: JsonSchemaNode): JsonSchemaNode {
+  if (allowsNull(node)) return node;
+  if (typeof node.type === 'string' || Array.isArray(node.type)) {
+    const types = Array.isArray(node.type) ? node.type : [node.type];
+    return { ...node, type: [...types, 'null'], ...(Array.isArray(node.enum) ? { enum: [...node.enum, null] } : {}) };
+  }
+  return { anyOf: [node, { type: 'null' }] };
+}
+
+/** The strict form OpenAI accepts of a role's JSON schema (every property required; optional ones nullable). */
+export function openAIStrictSchema(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(openAIStrictSchema);
+  if (!isSchemaNode(schema)) return schema;
+  const out: JsonSchemaNode = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (OPENAI_STRICT_UNSUPPORTED.has(key)) continue;
+    out[key] = key === 'properties' || key === 'enum' || key === 'const' || key === 'required' ? value : openAIStrictSchema(value);
+  }
+  if (isSchemaNode(schema.properties)) {
+    const required = new Set(Array.isArray(schema.required) ? schema.required as string[] : []);
+    const properties: JsonSchemaNode = {};
+    for (const [name, child] of Object.entries(schema.properties)) {
+      const strict = openAIStrictSchema(child);
+      properties[name] = required.has(name) || !isSchemaNode(strict) ? strict : nullable(strict);
+    }
+    out.properties = properties;
+    out.required = Object.keys(properties);
+    if (out.additionalProperties === undefined) out.additionalProperties = false;
+  }
+  return out;
+}
+
+function stripOptionalNulls(value: unknown, schema: unknown): unknown {
+  if (!isSchemaNode(schema)) return value;
+  if (Array.isArray(value)) return isSchemaNode(schema.items) ? value.map((item) => stripOptionalNulls(item, schema.items)) : value;
+  if (!isSchemaNode(value) || !isSchemaNode(schema.properties)) return value;
+  const required = new Set(Array.isArray(schema.required) ? schema.required as string[] : []);
+  const out: JsonSchemaNode = {};
+  for (const [name, item] of Object.entries(value)) {
+    const child = schema.properties[name];
+    if (item === null && !required.has(name) && child !== undefined && !allowsNull(child)) continue;
+    out[name] = child === undefined ? item : stripOptionalNulls(item, child);
+  }
+  return out;
+}
+
+/** The answer in the role's own shape: an optional property OpenAI returned as null is absent. Unparseable stays as is. */
+export function restoreOpenAIOptional(content: string | undefined, schema: unknown): string | undefined {
+  if (content === undefined) return content;
+  try { return JSON.stringify(stripOptionalNulls(JSON.parse(content), schema)); } catch { return content; }
 }
