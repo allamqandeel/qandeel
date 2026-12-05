@@ -13,7 +13,9 @@
 //     delivery time and owner per entry;
 //   - the execution ledger with the 0022 semantics: one execution per source turn, acquire = insert-or-return (+1 attempt
 //     when RUNNING under another id), claim only while RUNNING and only once, completion only while RUNNING and CLAIMED,
-//     finish only while RUNNING;
+//     finish only while RUNNING; and, since CTKL-01 C-16 (0224), the owner fence: every command runs only for the current
+//     attempt (and the attempt holding the effect's claim), an interrupted effect is re-claimed ONCE by a later attempt,
+//     and MEMORY_WRITE is recovered from its durable outcome (the 0152 attribution the fenced writer records);
 //   - the Session Semantic Clock (current_sp, same_sp_event_sequence) and the world Thread identity version, and the live
 //     semantic establishment that commits against them (MODELLED): in a call the call-analysis worker, one item at a time
 //     per session under its unchanged claim-time 0191 lease; in text one establishment at a time per session. Each of the
@@ -53,6 +55,9 @@ const CU_MS = 10_600; // the measured high semantic-establishment (CU) latency o
 const SEGMENTATION_MS = 1_000; // the part of an establishment a stale re-evaluation does not repeat (backlog proof)
 const WORKER_RETRY_MS = 2_000; // the bounded retry delay after a counted provider failure (backlog proof, MODELLED)
 const DB_MS = 50;
+// CTKL-01 C-16: a canonical durable intent names at least one Evidence (recoverDurableIntentProviderResult), so a recovered
+// execution can read back the intent its first delivery completed.
+const INTENT_EVIDENCE = `memory:${randomUUID()}`;
 const USER = randomUUID();
 const SESSION = randomUUID();
 
@@ -181,53 +186,103 @@ class FakeStream {
   }
 }
 
-interface Execution { id: string; turnId: string; state: 'RUNNING' | 'COMPLETED' | 'SKIPPED' | 'QUARANTINED' | 'FAILED'; attempt_count: number; outcome?: string; stage?: string; effects: Map<string, IntelligenceEffectState> }
+interface Execution { id: string; turnId: string; state: 'RUNNING' | 'COMPLETED' | 'SKIPPED' | 'QUARANTINED' | 'FAILED'; attempt_count: number; outcome?: string; stage?: string; effects: Map<string, IntelligenceEffectState>;
+  /** CTKL-01 C-16 (0224): which attempt holds each fenced claim, and the attempt it was recovered from (null: never). */
+  claims: Map<string, { claimAttempt: number; recoveredFrom: number | null }>;
+  /** The Memory the fenced writer committed for this execution (0152: one per execution, attributed atomically). */
+  memory?: string }
 
 /** The 0022 execution ledger (and the typed completions after it), in memory. */
 class FakeLedger {
   readonly byTurn = new Map<string, Execution>();
+  reclaims = 0;
   private readonly byId = new Map<string, Execution>();
   private async rpc<T>(work: () => T): Promise<T> { await sleep(DB_MS); return work(); }
   /** CTKL-01 Addendum D: a clock-advancing write - ONE RPC (no lease around it), recorded by `onWrite`. */
   constructor(private readonly onWrite: (name: string) => void = () => undefined) {}
   private write<T>(name: string, work: () => T): Promise<T> { return this.rpc(() => { this.onWrite(name); return work(); }); }
   private running(id: string): Execution | undefined { const execution = this.byId.get(id); return execution?.state === 'RUNNING' ? execution : undefined; }
-  private complete(id: string, key: string, code: string, payload: unknown = null, reference: string | null = null): boolean {
-    const execution = this.running(id); const effect = execution?.effects.get(key);
-    if (!execution || effect?.state !== 'CLAIMED') return false;
+  /** CTKL-01 C-16 (0224 post_response_owner_fence_v1): the current owner of a RUNNING execution, holding the effect's claim when named. */
+  private owner(id: string, attempt: number, key?: string): Execution | undefined {
+    const execution = this.running(id);
+    if (!execution || execution.attempt_count !== attempt) return undefined;
+    if (key !== undefined && (execution.effects.get(key)?.state !== 'CLAIMED' || execution.claims.get(key)?.claimAttempt !== attempt)) return undefined;
+    return execution;
+  }
+  /** Counts what the fence refused (a stale owner's command). */
+  readonly fenced = { refused: 0 };
+  private complete(id: string, key: string, attempt: number, code: string, payload: unknown = null, reference: string | null = null): boolean {
+    const execution = this.owner(id, attempt, key);
+    if (!execution) { this.fenced.refused++; return false; }
     execution.effects.set(key, { effect_key: key, state: 'COMPLETED', result_code: code, result_reference: reference, result_payload: payload } as never);
     return true;
   }
-  private insertCompleted(id: string, key: string, code: string): boolean {
-    const execution = this.running(id); if (!execution || execution.effects.has(key)) return false;
+  /** The fenced post-response Memory writer (0224 background_record_memory_v2 over 0152): one attributed Memory per execution. */
+  writeMemory(turnId: string, attempt: number): { outcome: 'CREATED' | 'ALREADY_RECORDED' | 'OWNER_FENCED'; memoryId?: string } {
+    const execution = this.byTurn.get(turnId);
+    if (!execution || !this.owner(execution.id, attempt, 'MEMORY_WRITE')) { this.fenced.refused++; return { outcome: 'OWNER_FENCED' }; }
+    if (execution.memory) return { outcome: 'ALREADY_RECORDED', memoryId: execution.memory };
+    execution.memory = randomUUID(); this.memoriesWritten++;
+    return { outcome: 'CREATED', memoryId: execution.memory };
+  }
+  memoriesWritten = 0;
+  private insertCompleted(id: string, key: string, code: string, attempt: number): boolean {
+    const execution = this.owner(id, attempt); if (!execution || execution.effects.has(key)) return false;
     execution.effects.set(key, { effect_key: key, state: 'COMPLETED', result_code: code, result_reference: null, result_payload: null } as never);
     return true;
   }
   readonly repository = {
     acquire: (input: { id: string; eventId: string; userId: string; sessionId: string; sourceTurnId: string; processingPath: 'FAST' | 'DEEP' | null; safetyDisposition: string | null }) => this.rpc(() => {
       let execution = this.byTurn.get(input.sourceTurnId);
-      if (!execution) { execution = { id: input.id, turnId: input.sourceTurnId, state: 'RUNNING', attempt_count: 1, effects: new Map() }; this.byTurn.set(input.sourceTurnId, execution); this.byId.set(input.id, execution); }
+      if (!execution) { execution = { id: input.id, turnId: input.sourceTurnId, state: 'RUNNING', attempt_count: 1, effects: new Map(), claims: new Map() }; this.byTurn.set(input.sourceTurnId, execution); this.byId.set(input.id, execution); }
       else if (execution.state === 'RUNNING' && execution.id !== input.id) execution.attempt_count = Math.min(execution.attempt_count + 1, 5);
       return { id: execution.id, event_id: input.eventId, user_id: input.userId, session_id: input.sessionId, source_turn_id: input.sourceTurnId, event_version: '2.0', processing_path: input.processingPath, safety_disposition: input.safetyDisposition, state: execution.state, attempt_count: execution.attempt_count };
     }),
-    effects: (id: string) => this.rpc(() => [...(this.byId.get(id)?.effects.values() ?? [])].sort((a, b) => a.effect_key.localeCompare(b.effect_key))),
-    claim: (id: string, key: string) => this.rpc(() => {
-      const execution = this.running(id); if (!execution || execution.effects.has(key)) return false;
-      execution.effects.set(key, { effect_key: key, state: 'CLAIMED', result_code: null, result_reference: null, result_payload: null } as never); return true;
+    effects: (id: string) => this.rpc(() => { const execution = this.byId.get(id); return [...(execution?.effects.values() ?? [])].map(effect => ({ ...effect,
+      claim_attempt: execution!.claims.get(effect.effect_key)?.claimAttempt ?? null, recovered_from_attempt: execution!.claims.get(effect.effect_key)?.recoveredFrom ?? null })).sort((a, b) => a.effect_key.localeCompare(b.effect_key)); }),
+    claim: (id: string, key: string, attempt: number) => this.rpc(() => {
+      const execution = this.owner(id, attempt); if (!execution) { this.fenced.refused++; return false; } if (execution.effects.has(key)) return false;
+      execution.effects.set(key, { effect_key: key, state: 'CLAIMED', result_code: null, result_reference: null, result_payload: null } as never);
+      execution.claims.set(key, { claimAttempt: attempt, recoveredFrom: null }); return true;
     }),
-    completeMemory: (id: string, result: { decision: string; evidenceId?: string }) => this.rpc(() => result.decision === 'SKIP' ? this.complete(id, 'MEMORY_WRITE', 'NO_FRESH_EVIDENCE') : this.complete(id, 'MEMORY_WRITE', 'FRESH_EVIDENCE_CREATED', null, result.evidenceId ?? null)),
-    completeUnderstandingCapture: (id: string) => this.write('complete_post_response_personal_capture_v4', () => this.complete(id, 'UNDERSTANDING_CAPTURE_PROVIDER', 'NO_UNDERSTANDING_RECORDED') ? 'COMPLETED' : 'NO_OP'),
-    completeAssociation: (id: string, result: { code: string }) => this.rpc(() => this.complete(id, 'ASSOCIATION_PROVIDER', result.code)),
-    completeIntent: (id: string, result: { status: string; intent?: unknown }) => this.rpc(() => this.complete(id, 'INTENT_PROVIDER', result.status === 'AUTHORIZED' ? 'INTENT_AUTHORIZED' : 'INTENT_NOT_AUTHORIZED', result.intent ?? null)),
+    // CTKL-01 C-16 (0224 reclaim_post_response_intelligence_effect_v1): the ONE take-over of an interrupted claim.
+    reclaim: (id: string, key: string, attempt: number) => this.rpc(() => {
+      const execution = this.owner(id, attempt); if (!execution) return 'FENCED';
+      if (execution.effects.get(key)?.state !== 'CLAIMED') return 'NOT_CLAIMED';
+      const held = execution.claims.get(key);
+      if (held?.claimAttempt === attempt) return 'RECLAIMED';
+      if (held && held.recoveredFrom !== null) return 'RECOVERY_EXHAUSTED';
+      execution.claims.set(key, { claimAttempt: attempt, recoveredFrom: held?.claimAttempt ?? 0 }); this.reclaims++;
+      return 'RECLAIMED';
+    }),
+    // CTKL-01 C-16 A2 (0224 recover_post_response_memory_write_v1): the durable outcome decides; never a blind replay.
+    recoverMemoryWrite: (id: string, attempt: number) => this.rpc(() => {
+      const execution = this.owner(id, attempt); if (!execution) return { outcome: 'FENCED' };
+      if (execution.effects.get('MEMORY_WRITE')?.state !== 'CLAIMED') return { outcome: 'NOT_CLAIMED' };
+      const held = execution.claims.get('MEMORY_WRITE');
+      if (!execution.memory) {
+        if (held?.claimAttempt === attempt) return { outcome: 'RECLAIMED' };
+        if (held && held.recoveredFrom !== null) return { outcome: 'RECOVERY_EXHAUSTED' };
+        execution.claims.set('MEMORY_WRITE', { claimAttempt: attempt, recoveredFrom: held?.claimAttempt ?? 0 }); this.reclaims++;
+        return { outcome: 'RECLAIMED' };
+      }
+      execution.claims.set('MEMORY_WRITE', { claimAttempt: attempt, recoveredFrom: held?.recoveredFrom ?? held?.claimAttempt ?? 0 });
+      this.complete(id, 'MEMORY_WRITE', attempt, 'FRESH_EVIDENCE_CREATED', null, `memory:${execution.memory}`);
+      return { outcome: 'COMPLETED', disposition: 'CURRENT', freshEvidenceId: `memory:${execution.memory}` };
+    }),
+    completeMemory: (id: string, result: { decision: string; evidenceId?: string }, attempt: number) => this.rpc(() => result.decision === 'SKIP' ? this.complete(id, 'MEMORY_WRITE', attempt, 'NO_FRESH_EVIDENCE') : this.complete(id, 'MEMORY_WRITE', attempt, 'FRESH_EVIDENCE_CREATED', null, result.evidenceId ?? null)),
+    completeUnderstandingCapture: (id: string, _command: unknown, attempt: number) => this.write('complete_post_response_personal_capture_v5', () => this.complete(id, 'UNDERSTANDING_CAPTURE_PROVIDER', attempt, 'NO_UNDERSTANDING_RECORDED') ? 'COMPLETED' : 'NO_OP'),
+    completeAssociation: (id: string, result: { code: string }, attempt: number) => this.rpc(() => this.complete(id, 'ASSOCIATION_PROVIDER', attempt, result.code)),
+    completeIntent: (id: string, result: { status: string; intent?: unknown }, attempt: number) => this.rpc(() => this.complete(id, 'INTENT_PROVIDER', attempt, result.status === 'AUTHORIZED' ? 'INTENT_AUTHORIZED' : 'INTENT_NOT_AUTHORIZED', result.intent ?? null)),
     buildSubjectGroundingUniverse: (id: string) => this.rpc(() => ({ status: 'ESTABLISHED', universe: { executionId: id, frontierSp: null, entries: [] } })),
-    completeCandidateProvider: (id: string, plan: { code: string }) => this.rpc(() => this.complete(id, 'CANDIDATE_PROVIDER', plan.code)),
-    persistHypothesisGeneration: (id: string) => this.write('persist_post_response_hypothesis_generation_v1', () => this.complete(id, 'HYPOTHESIS_PERSISTENCE', 'HYPOTHESES_PERSISTED', [])),
-    executeHypothesisUpdateBatch: () => this.write('execute_post_response_hypothesis_update_batch_v1', () => false),
-    executeConfidenceBatch: (id: string) => this.write('execute_post_response_confidence_batch_v1', () => this.insertCompleted(id, 'CONFIDENCE_BATCH', 'NO_CONFIDENCE_TARGETS') ? 'COMPLETED' : 'NO_OP'),
-    completeHimBrainContextMaterialization: (id: string) => this.rpc(() => this.insertCompleted(id, 'HIM_BRAIN_CONTEXT_MATERIALIZATION', 'NO_HIM_BRAIN_CONTEXT') ? 'COMPLETED' : 'NO_OP'),
-    syncInformationGaps: () => this.write('sync_post_response_information_gaps_v1', () => ({ status: 'NO_INFORMATION_GAPS', gaps: [] })),
-    finish: (id: string, state: Execution['state'], outcome: string, stage: string) => this.rpc(() => {
-      const execution = this.running(id); if (!execution) return false;
+    completeCandidateProvider: (id: string, plan: { code: string }, attempt: number) => this.rpc(() => this.complete(id, 'CANDIDATE_PROVIDER', attempt, plan.code)),
+    persistHypothesisGeneration: (id: string, attempt: number) => this.write('persist_post_response_hypothesis_generation_v2', () => this.complete(id, 'HYPOTHESIS_PERSISTENCE', attempt, 'HYPOTHESES_PERSISTED', [])),
+    executeHypothesisUpdateBatch: () => this.write('execute_post_response_hypothesis_update_batch_v2', () => false),
+    executeConfidenceBatch: (id: string, attempt: number) => this.write('execute_post_response_confidence_batch_v2', () => this.insertCompleted(id, 'CONFIDENCE_BATCH', 'NO_CONFIDENCE_TARGETS', attempt) ? 'COMPLETED' : 'NO_OP'),
+    completeHimBrainContextMaterialization: (id: string, _result: unknown, attempt: number) => this.rpc(() => this.insertCompleted(id, 'HIM_BRAIN_CONTEXT_MATERIALIZATION', 'NO_HIM_BRAIN_CONTEXT', attempt) ? 'COMPLETED' : 'NO_OP'),
+    syncInformationGaps: (id: string, attempt: number) => this.write('sync_post_response_information_gaps_v2', () => { if (!this.owner(id, attempt)) { this.fenced.refused++; throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE'); } return { status: 'NO_INFORMATION_GAPS', gaps: [] }; }),
+    finish: (id: string, state: Execution['state'], outcome: string, stage: string, attempt: number) => this.rpc(() => {
+      const execution = this.owner(id, attempt); if (!execution) { this.fenced.refused++; return false; }
       execution.state = state; execution.outcome = outcome; execution.stage = stage; return true;
     }),
   };
@@ -309,6 +364,12 @@ interface Result {
   readonly pendingAtEnd: number;
   readonly overlappingDispatches: number;
   readonly duplicateProviderCalls: number;
+  /** CTKL-01 C-16: the most provider requests any ONE stage of any ONE turn made (1 = none repeated; 2 = one bounded recovery). */
+  readonly maxCallsPerStageTurn: number;
+  /** CTKL-01 C-16: durable re-claims (one per recovered interrupted effect), fenced stale commands, Memories written. */
+  readonly recoveries: number;
+  readonly fencedRefusals: number;
+  readonly memoriesWritten: number;
   readonly deferredByGate: number;
   readonly maxOutstanding: number;
   readonly maxLagMs: number;
@@ -349,7 +410,12 @@ async function simulate(label: string, scenario: Scenario): Promise<Result> {
     // CTKL-01 Addendum D: the two clock-advancing background writers (housekeeping; the Memory record), each ONE RPC.
     reevaluateWithdrawnHypothesisEvidence: async () => { await db(); analysis.advanceSameSp(); },
     readHimBrainContextMaterialization: async () => { await db(); return { code: 'NO_HIM_BRAIN_CONTEXT' }; },
-    evaluateAndWriteMemory: async () => { await db(); await db(); analysis.advanceSameSp(); return { decision: 'WRITE', type: 'GOAL', memoryId: randomUUID(), evidenceId: `memory:${randomUUID()}` }; },
+    // CTKL-01 C-16: the ONE fenced Memory writer (0224 v2 over 0152): a stale attempt is OWNER_FENCED and writes nothing.
+    evaluateAndWriteMemory: async (context: { sourceTurnId: string }, _content: string, attempt: number) => { await db(); await db();
+      const written = ledger.writeMemory(context.sourceTurnId, attempt);
+      if (written.outcome === 'OWNER_FENCED') return { decision: 'SKIP', reason: 'OWNER_FENCED', type: 'GOAL' };
+      if (written.outcome === 'CREATED') analysis.advanceSameSp();
+      return { decision: 'WRITE', type: 'GOAL', memoryId: written.memoryId!, evidenceId: `memory:${written.memoryId!}` }; },
     readTurnIsMemoryCommand: async () => { await db(); return false; },
     evaluateGenerationEligibility: async () => { await db(); return { eligibility: { status: 'ELIGIBLE', reason: 'TRIGGER_AND_EVIDENCE_AVAILABLE' }, triggerClassification: { status: 'TRIGGERED', reason: 'RECURRING_PATTERN' }, eligibleEvidence: [] }; },
     readTurnVoiceProvenance: async () => { await db(); return { asrConfidenceBand: 'HIGH' }; },
@@ -381,7 +447,7 @@ async function simulate(label: string, scenario: Scenario): Promise<Result> {
     const extraction = { extract: async (input: { currentTurn: { id: string } }) => {
       called('INTENT', input.currentTurn.id);
       try { await providerOf(latency('INTENT', input.currentTurn.id), DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS); } catch { return { status: 'NOT_AUTHORIZED', reason: 'PROVIDER_TIMEOUT' }; }
-      return { status: 'AUTHORIZED', intent: { problem: { text: 'p', source: 'CURRENT_USER_TURN', sourceTurnId: input.currentTurn.id }, domain: 'GENERAL', scope: { kind: 'CONVERSATION_SESSION', sessionId: SESSION, serialized: `CONVERSATION_SESSION:${SESSION}` }, evidenceIds: [] } };
+      return { status: 'AUTHORIZED', intent: { problem: { text: 'p', source: 'CURRENT_USER_TURN', sourceTurnId: input.currentTurn.id }, domain: 'GENERAL', scope: { kind: 'CONVERSATION_SESSION', sessionId: SESSION, serialized: `CONVERSATION_SESSION:${SESSION}` }, evidenceIds: [INTENT_EVIDENCE] } };
     } };
     const assembler = { assemble: () => ({ status: 'READY', request: { problem: 'p', domain: 'GENERAL', scope: `CONVERSATION_SESSION:${SESSION}`, evidenceIds: [] } }) };
     // The bound generator: one provider transport bounded by the configured timeout; a timeout THROWS (BrainHypothesisCandidateGenerator).
@@ -450,6 +516,8 @@ async function simulate(label: string, scenario: Scenario): Promise<Result> {
     pendingAtEnd: stream.pending() + stream.undelivered(),
     overlappingDispatches,
     duplicateProviderCalls: [...providerCalls.values()].filter(count => count > 1).length,
+    maxCallsPerStageTurn: Math.max(0, ...providerCalls.values()),
+    recoveries: ledger.reclaims, fencedRefusals: ledger.fenced.refused, memoriesWritten: ledger.memoriesWritten,
     deferredByGate,
     maxOutstanding: stream.stats.maxOutstanding,
     maxLagMs: Math.max(...stream.turns.map(turn => (turn.ackedAt ?? Number.POSITIVE_INFINITY) - turn.publishedAt)),
@@ -487,6 +555,18 @@ function expectNoLossNoOverlap(result: Result): void {
   expect(result.pendingAtEnd).toBe(0);
   expect(result.overlappingDispatches).toBe(0);
   expect(result.duplicateProviderCalls).toBe(0);
+  // CTKL-01 C-16: one Memory per turn, never duplicated.
+  expect(result.memoriesWritten).toBe(LIVE_CALL.turns);
+}
+/** CTKL-01 C-16: every turn completes; each interrupted effect cost at most ONE bounded extra provider request; no duplicate knowledge. */
+function expectRecoveredNoLoss(result: Result): void {
+  expect(result.byOutcome).toEqual({ 'COMPLETED/COMPLETED/DONE': LIVE_CALL.turns });
+  expect(result.lost).toBe(0);
+  expect(result.unacked).toBe(0);
+  expect(result.pendingAtEnd).toBe(0);
+  expect(result.maxCallsPerStageTurn).toBeLessThanOrEqual(2);
+  expect(result.duplicateProviderCalls).toBeLessThanOrEqual(result.recoveries);
+  expect(result.memoriesWritten).toBe(LIVE_CALL.turns);
 }
 
 describe('CTKL-01 §8 - consecutive live turns through the real post-response consumer, gate and dispatcher (no session lease, Addendum D)', () => {
@@ -527,9 +607,16 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
     expect(at10.lastAckMs).toBeLessThan(LIVE_CALL.turns * (at10.maxDispatchMs + 1_000) + 1_000);
   });
 
-  it('the measured GPT-6 Luna latencies: at 5 s the slower candidate calls are quarantined (knowledge lost), at 10 s every turn completes', async () => {
+  // RE-ANCHORED by CTKL-01 C-16: a timed-out candidate call is an interruption; the next delivery re-runs it ONCE through the
+  // recovery slot. The measured latency is deterministic per turn here, so the one recovery times out too and the turn ends
+  // durably at CANDIDATE_PROVIDER_RECOVERY_EXHAUSTED - exactly two requests, never a third. At 10 s nothing is interrupted.
+  it('the measured GPT-6 Luna latencies: at 5 s the slower candidate calls are recovered once and then end durably (knowledge lost), at 10 s every turn completes', async () => {
     const at5 = await simulate('1 instance, live call, measured latencies, candidate timeout 5 s', { instances: 1, liveCall: true, ...LIVE_CALL, candidateTimeoutMs: 5_000, latency: measured });
-    expect(at5.byOutcome).toEqual({ 'COMPLETED/COMPLETED/DONE': 2, 'QUARANTINED/INDETERMINATE_EFFECT/CANDIDATE_PROVIDER': 4 });
+    expect(at5.byOutcome).toEqual({ 'COMPLETED/COMPLETED/DONE': 2, 'QUARANTINED/INDETERMINATE_EFFECT/CANDIDATE_PROVIDER_RECOVERY_EXHAUSTED': 4 });
+    expect(at5.maxCallsPerStageTurn).toBe(2);
+    expect(at5.duplicateProviderCalls).toBe(4);
+    expect(at5.recoveries).toBe(4);
+    expect(at5.memoriesWritten).toBe(LIVE_CALL.turns);
     const at10 = await simulate('1 instance, live call, measured latencies, candidate timeout 10 s', { instances: 1, liveCall: true, ...LIVE_CALL, candidateTimeoutMs: 10_000, latency: measured });
     expectNoLossNoOverlap(at10);
   });
@@ -592,14 +679,17 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
 
   // A genuine stall (event loop or process frozen 90 s, far past the 30 s window): the entry is LEGITIMATELY reclaimed.
   // Fence 1 (Redis ownership): the stalled worker's late heartbeat and its ACK are refused - it neither steals the entry
-  // back nor acknowledges it from under its new owner. Fence 2 (the 0022 ledger, unchanged): the reclaiming delivery finds
-  // the stalled execution's CLAIMED provider effect and quarantines it as genuinely indeterminate (EFFECT_RECOVERY); the
-  // stalled worker's late completion is refused. No provider runs twice and no effect is written twice.
-  it('F-7: a worker stalled past the window is legitimately reclaimed, fenced in Redis and in the ledger, with no duplicate execution or knowledge', async () => {
+  // back nor acknowledges it from under its new owner. Fence 2 (the ledger owner fence, CTKL-01 C-16 / 0224): the reclaiming
+  // delivery is the execution's new owner; it recovers the stalled execution's CLAIMED effect ONCE (one bounded extra
+  // provider request) and completes the turn; the stalled worker's late completion is fenced. No effect is written twice.
+  // (RE-ANCHORED by C-16: before it, the reclaiming delivery quarantined the turn - EFFECT_RECOVERY - and its knowledge was lost.)
+  it('F-7 + C-16: a worker stalled past the window is legitimately reclaimed, fenced in Redis and in the ledger, and its turn is recovered with no duplicate knowledge', async () => {
     const result = await simulate('2 instances, text session, worst case, instance 1 stalls 90 s at 15 s', { instances: 2, liveCall: false, ...LIVE_CALL, candidateTimeoutMs: 10_000, latency: worstCase(10_000), events: [{ atMs: 15_000, instance: 1, kind: 'stall', forMs: 90_000 }] });
     expect(result.reclaimedWhileInFlight).toBe(1);
-    expect(result.byOutcome).toEqual({ 'COMPLETED/COMPLETED/DONE': LIVE_CALL.turns - 1, 'QUARANTINED/INDETERMINATE_EFFECT/EFFECT_RECOVERY': 1 });
-    expect(result.duplicateProviderCalls).toBe(0);
+    expectRecoveredNoLoss(result);
+    expect(result.recoveries).toBe(1);
+    expect(result.duplicateProviderCalls).toBe(1);
+    expect(result.fencedRefusals).toBeGreaterThanOrEqual(1);
     expect(result.touchRefused).toBeGreaterThanOrEqual(1);
     expect(result.ackRefused).toBe(1);
     expect(result.unacked).toBe(0);
@@ -612,13 +702,14 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
   // (Addendum D, 0222: not even the short write lease the AEA first gave each clock-advancing write), so a live call's stall
   // is now fenced exactly like a text session's: in Redis (the late heartbeat and ACK refused) and in the ledger (the
   // reclaiming delivery quarantines the genuinely indeterminate CLAIMED effect). Nothing runs twice and nothing overlaps.
-  it('F-7: in a live call the same stall is fenced in Redis and in the ledger exactly as in a text session (the delivery no longer holds the session lease)', async () => {
+  it('F-7 + C-16: in a live call the same stall is fenced in Redis and in the ledger exactly as in a text session, and the turn is recovered', async () => {
     const result = await simulate('2 instances, live call, worst case, instance 1 stalls 90 s at 15 s', { instances: 2, liveCall: true, ...LIVE_CALL, candidateTimeoutMs: 10_000, latency: worstCase(10_000), events: [{ atMs: 15_000, instance: 1, kind: 'stall', forMs: 90_000 }] });
     expect(result.reclaimedWhileInFlight).toBe(1);
-    expect(result.byOutcome).toEqual({ 'COMPLETED/COMPLETED/DONE': LIVE_CALL.turns - 1, 'QUARANTINED/INDETERMINATE_EFFECT/EFFECT_RECOVERY': 1 });
-    expect(result.duplicateProviderCalls).toBe(0);
+    expectRecoveredNoLoss(result);
+    expect(result.recoveries).toBe(1);
+    expect(result.duplicateProviderCalls).toBe(1);
     // The one overlap is the stalled worker's own dispatch beside the delivery that legitimately reclaimed it - fenced by
-    // the ledger (the reclaimer quarantines; the stalled dispatch's late claims and completions are refused), as in text.
+    // the ledger (the new owner recovers; the stalled dispatch's late claims and completions are refused), as in text.
     expect(result.overlappingDispatches).toBe(1);
     expect(result.ackRefused).toBe(1);
     expect(result.unacked).toBe(0);
@@ -629,14 +720,15 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
   // the ledger's existing recovery decides its one running turn. RE-ANCHORED by the CTKL-01 AEA (S1): a consumer now holds up
   // to POST_RESPONSE_HOLD_LIMIT entries, at most POST_RESPONSE_USER_HOLD_LIMIT per user (it read ONE at a time before), so a dead consumer can leave more than one held
   // entry - none of them started (one dispatch per user), each reclaimed after the window and run by the survivor.
-  it('F-7: a consumer killed mid-dispatch is reclaimed after the window; the ledger decides its turn and no unstarted entry is lost', async () => {
+  // RE-ANCHORED by CTKL-01 C-16: the dead worker's running turn is no longer quarantined (EFFECT_RECOVERY) - the survivor
+  // recovers its interrupted effect once, with at most one bounded extra provider request, and every turn completes.
+  it('F-7 + C-16: a consumer killed mid-dispatch is reclaimed after the window; the survivor recovers its turn and no entry is lost', async () => {
     const result = await simulate('2 instances, text session, worst case, instance 1 killed at 40 s', { instances: 2, liveCall: false, ...LIVE_CALL, candidateTimeoutMs: 10_000, latency: worstCase(10_000), events: [{ atMs: 40_000, instance: 1, kind: 'die' }] });
     expect(result.reclaims).toBeGreaterThanOrEqual(1);
     expect(result.reclaimedWhileInFlight).toBe(1); // the dead worker's dispatch never returns; nothing else it held had started
     expect(result.unacked).toBe(0);
     expect(result.pendingAtEnd).toBe(0);
-    expect(result.duplicateProviderCalls).toBe(0);
-    expect(result.byOutcome['COMPLETED/COMPLETED/DONE']).toBeGreaterThanOrEqual(LIVE_CALL.turns - 1);
-    expect(result.lost).toBe(result.byOutcome['QUARANTINED/INDETERMINATE_EFFECT/EFFECT_RECOVERY'] ?? 0);
+    expectRecoveredNoLoss(result);
+    expect(result.recoveries).toBeLessThanOrEqual(1);
   });
 });
