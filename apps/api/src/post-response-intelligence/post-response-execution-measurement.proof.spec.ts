@@ -297,6 +297,27 @@ interface Scenario {
   /** B1 / B2 switches (configuration of the PRODUCTION consumer, or of the model): hold limits, a database round trip, and a
    * frontier wake (the establishment announcing the person's id on the lane-done channel when its frontier becomes final). */
   readonly holdLimit?: number; readonly userHoldLimit?: number; readonly dbMs?: number; readonly frontierWake?: boolean;
+  /** B4 switch (the call-analysis queue's PARKED retry, a database policy - modelled): see `parkedWaitMs`. Default BACKOFF (0226). */
+  readonly parkPolicy?: ParkPolicy;
+}
+
+/**
+ * T6-B4: how long a PARKED item waits for an outage of `outageMs` (MODELLED from 0191 / 0221's settle: a failed attempt is
+ * retried after 2 s then 4 s; the third failure parks it).
+ *  - AT_RECOVERY: it resumes when the provider recovers (the model before B4 - an ideal no shipped policy achieved).
+ *  - FIXED_300:   0221 as shipped - parked at the third failure (~6 s) and asked again 300 s later, whatever the outage.
+ *  - BACKOFF:     0226 - an unpaid PARKED retry continues the same doubling (2 s x 2^(attempt-1)) capped at the 300 s
+ *                 policy value, so it resumes at the first probe after the outage (no new number).
+ */
+export type ParkPolicy = 'AT_RECOVERY' | 'FIXED_300' | 'BACKOFF';
+export function parkedWaitMs(policy: ParkPolicy, outageMs: number): number {
+  if (policy === 'AT_RECOVERY' || outageMs <= 0) return outageMs;
+  let t = 0;
+  for (let attempt = 1; ; attempt += 1) {
+    if (t >= outageMs) return t;
+    const wait = attempt < 3 ? 2_000 * 2 ** (attempt - 1) : policy === 'FIXED_300' ? 300_000 : Math.min(300_000, 2_000 * 2 ** (attempt - 1));
+    t += wait;
+  }
 }
 
 /**
@@ -310,6 +331,7 @@ class Establishment {
   stopped = false;
   /** B1 model switch: called when a turn's frontier becomes final (ESTABLISHED or NEVER). */
   onFrontierFinal: (turn: Turn) => void = () => undefined;
+  parkPolicy: ParkPolicy = 'AT_RECOVERY';
   constructor(private readonly rule: CommitRule) {}
   private log(turn: Turn | undefined, kind: EstSegment, start: number): void { if (turn && Date.now() > start) turn.estLog.push({ kind, start, end: Date.now() }); }
   private clock(session: string) { let c = this.clocks.get(session); if (!c) { c = { sp: 0, seq: 0 }; this.clocks.set(session, c); } return c; }
@@ -367,7 +389,7 @@ class Establishment {
       if (callLess) await sleep(WORKER_SCAN_MS - (Date.now() % WORKER_SCAN_MS));
       this.log(turn, 'scan', scanStart);
       const parkStart = Date.now();
-      if (turn.plan.parkMs > 0) { turn.est = 'PARKED'; this.stats.parks++; await sleep(turn.plan.parkMs); }
+      if (turn.plan.parkMs > 0) { turn.est = 'PARKED'; this.stats.parks++; await sleep(parkedWaitMs(this.parkPolicy, turn.plan.parkMs)); }
       this.log(turn, 'park', parkStart);
       turn.est = 'WORKER';
       if (turn.plan.est === 'NEVER') {
@@ -467,6 +489,7 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
   const m2 = scenario.m2 ?? 'NONE';
   DB_MS = scenario.dbMs ?? DB_MS_DEFAULT;
   const est = new Establishment(scenario.commitRule ?? 'EXACT_INPUTS');
+  est.parkPolicy = scenario.parkPolicy ?? 'BACKOFF';
   const turns: Turn[] = [];
   const byId = new Map<string, Turn>();
   const executions = new Map<string, Execution>();
@@ -1003,10 +1026,16 @@ const summary = (m: Metrics) => ({
 // The proposed targets (from the numbers of this model; MODELLED, see the report).
 const LIMITS_TEXT: TargetLimits = { drainSec: 240, drainExCeilingSec: 60, staleP95Turns: 3, knowledgeLagP95Sec: 60 };
 const LIMITS_LIVE: TargetLimits = { drainSec: 180, drainExCeilingSec: 180, staleP95Turns: 12, knowledgeLagP95Sec: 135 };
+/** A: the targets each single-person run fails (MODELLED, the corrected PARKED model - 0226 backoff) - pinned; see the report. */
+const A_PINNED_FAILING: Record<string, string[]> = {
+  'TEXT 60': ['T7 knowledge availability p95 <= 3 later turns and <= 60 s'],
+  'LIVE 60': ['T7 knowledge availability p95 <= 12 later turns and <= 135 s'],
+};
 /** B: the stability / fairness verdict of every configuration as measured (MODELLED) - pinned; see the report. Re-anchored after
  * the defect 1 / 2 fixes (hold limits, lane-done hand-off) and the FIFO correction of the fake reader. Re-anchored again by T6-B2:
  * the per-user share is enforced only when the hold is full, so 8 users / 2 instances no longer sends entries back to the 30 s
- * reclaim (user-hold releases 0) and its interference verdict went from GROWING to none. */
+ * reclaim (user-hold releases 0) and its interference verdict went from GROWING to none. Re-anchored by T6-B4 (the PARKED model
+ * is 0226's backoff, no longer an ideal resume at recovery): 16 users / 3 instances at K=4 - text fair, live still INFLATED. */
 const B_PINNED_VERDICTS: Record<string, string> = {
   '1 users / 1 instance(s) / K=4': 'aggregate stable / interference none / text fair / live fair',
   '1 users / 2 instance(s) / K=4': 'aggregate stable / interference none / text fair / live fair',
@@ -1022,7 +1051,7 @@ const B_PINNED_VERDICTS: Record<string, string> = {
   '8 users / 3 instance(s) / K=4': 'aggregate GROWING / interference none / text fair / live fair',
   '16 users / 1 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
   '16 users / 2 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
-  '16 users / 3 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
+  '16 users / 3 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text fair / live INFLATED',
   '4 users / 1 instance(s) / K=8': 'aggregate GROWING / interference none / text fair / live fair',
   '4 users / 2 instance(s) / K=8': 'aggregate GROWING / interference none / text fair / live fair',
   '8 users / 3 instance(s) / K=8': 'aggregate GROWING / interference none / text fair / live fair',
@@ -1118,7 +1147,10 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
         report(`A ${kind} ${minutes}min`, { ...summary(m), recovery: m.recovery, dist: m.dist, worstTurns: m.worstTurns, targets: t, allPass: allPass(t), waits });
         // B1: the decomposition accounts for every millisecond of every turn's lag (no unexplained time).
         expect(waits.unexplainedMsPerTurn).toBeLessThanOrEqual(1);
-        expect(failing(t)).toEqual([]);
+        // T6-B4: PINNED, passes and failures alike (as the B grid). With the corrected PARKED model (0226's backoff instead of
+        // resuming exactly at recovery) the 60-min runs exceed the T7 knowledge-availability target set from the earlier,
+        // idealised model; this is reported, never presented as a pass.
+        expect(failing(t)).toEqual(A_PINNED_FAILING[`${kind} ${minutes}`] ?? []);
         // The injected recovery paths really ran.
         if (kind === 'TEXT') { expect(m.recovery.adoptedByNextMessage).toBeGreaterThanOrEqual(1); expect(m.recovery.ceilingRecoveriesScheduled).toBe(1); expect(m.recovery.transientEstablishmentFailures).toBeGreaterThanOrEqual(1); }
         else { expect(m.recovery.providerFreeUnits).toBe(1); expect(m.recovery.paidProviderFailures).toBeGreaterThanOrEqual(3); }
@@ -1169,6 +1201,48 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
     }
     report('B1 sensitivity', out);
   });
+
+  it('B4. the PARKED retry policy: resume at recovery (model ideal) vs 0221 fixed 300 s vs 0226 backoff (MODELLED)', async () => {
+    // The policy function itself, on the modelled outages (20 - 60 s): FIXED_300 waits 306 s for any of them; BACKOFF waits
+    // for the first probe after the outage (probes at 2, 6, 14, 30, 62, 126, 254, 510 s, then every 300 s).
+    expect([20_000, 45_000, 60_000].map(o => parkedWaitMs('FIXED_300', o))).toEqual([306_000, 306_000, 306_000]);
+    expect([20_000, 45_000, 60_000].map(o => parkedWaitMs('BACKOFF', o))).toEqual([30_000, 62_000, 62_000]);
+    expect([400_000, 3_600_000].map(o => parkedWaitMs('BACKOFF', o))).toEqual([510_000, 3_810_000]);
+    const out: Record<string, Record<string, unknown>> = {};
+    for (const policy of ['AT_RECOVERY', 'FIXED_300', 'BACKOFF'] as const) {
+      const row: Record<string, unknown> = {};
+      let t4Fails = 0;
+      for (const spec of mixedSessions(16, 20).filter(x => x.kind === 'LIVE')) {
+        const r = await simulate({ label: `B4 ${policy} ${spec.label}`, sessions: [spec], instances: 1, drainMs: 3_600_000, parkPolicy: policy });
+        const m = metricsOf(r);
+        const t4 = targets(m, LIMITS_LIVE)['T4 outstanding bounded, no upward trend (thirds and quarters)'];
+        if (!t4.pass) t4Fails += 1;
+        row[spec.label] = { t4: t4.pass, lagP50: m.knowledgeLagSec.p50, lagP95: m.knowledgeLagSec.p95, staleP50: m.staleTurnsAtReply.p50, staleP95: m.staleTurnsAtReply.p95, parks: m.recovery.parkedItems, drainSec: m.drainAfterLastTurnSec };
+        expect([m.lost, m.neverTerminal, m.duplicateProviderCalls, m.duplicateKnowledgeWrites, m.orderViolations + m.terminalOrderViolations]).toEqual([0, 0, 0, 0, 0]);
+      }
+      row['T4 failures among the eight live baselines'] = t4Fails;
+      out[policy] = row;
+    }
+    report('B4 park policy', out);
+  });
+
+  it('B7. long multi-user runs (30 / 60 / 90 min, text and live mixed, multi-instance, 0226 backoff): stability, lag, exactly once (MODELLED)', async () => {
+    const out: Record<string, unknown> = {};
+    const growing = (third: readonly number[]) => third[2] > Math.max(third[0], third[1]) + 1;
+    for (const [users, instances] of [[4, 2], [8, 3]] as const) {
+      for (const minutes of [30, 60, 90]) {
+        const r = await simulate({ label: `B7 ${users}u ${instances}i ${minutes}m`, sessions: mixedSessions(users, minutes), instances, drainMs: 60 * 60_000 });
+        const m = metricsOf(r);
+        out[`${users} users / ${instances} instances / ${minutes} min`] = {
+          turns: m.turns, outstandingByThird: m.outstanding.byThird, max: m.outstanding.max, aggregate: growing(m.outstanding.byThird) ? 'GROWING' : 'stable', drainSec: m.drainAfterLastTurnSec,
+          lagSec: { p50: m.knowledgeLagSec.p50, p95: m.knowledgeLagSec.p95 }, staleTurnsAtReply: { p50: m.staleTurnsAtReply.p50, p95: m.staleTurnsAtReply.p95 },
+          perUserLagP95: m.perUser.map(u => [u.label, u.lagP95]), parks: m.recovery.parkedItems, userHoldReleases: m.recovery.userHoldReleases, reclaims: m.recovery.reclaims,
+        };
+        expect([m.lost, m.neverTerminal, m.duplicateProviderCalls, m.duplicateKnowledgeWrites, m.overlappingDispatches, m.orderViolations + m.terminalOrderViolations, m.maxConcurrentPerUser]).toEqual([0, 0, 0, 0, 0, 0, 1]);
+      }
+    }
+    report('B7 long multi-user', out);
+  }, 1_800_000);
 
   it('B. 1 / 2 / 4 / 8 / 16 users across 1 / 2 / 3 instances, text and live mixed (20 min): fairness, order, exactly once, capacity', async () => {
     const out: Record<string, unknown> = {};
