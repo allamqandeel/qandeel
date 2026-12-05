@@ -5,8 +5,8 @@
 // says which one it found. Synthetic data only: every vector is hand-built or seeded; no provider is called. Every scenario
 // runs inside one transaction that is rolled back.
 //
-//   V0  catalogue: v5's owner, definer posture, volatility and empty search_path; v4's columns exactly plus meaning_margin
-//       and meaning_offered; a body with no p_meaning_limit, no floor and no storage-specific operator; v5 reaches
+//   V0  catalogue: v5's owner, definer posture, volatility and empty search_path; v4's columns exactly plus meaning_margin,
+//       meaning_offered and meaning_scored; "no spread" decided exactly (max = min); a body with no p_meaning_limit, no floor and no storage-specific operator; v5 reaches
 //       authenticated only, v4 no role at all (retired), PUBLIC neither
 //   V1  validation: the embedding arguments are all or none; the door bound is 1..64; the seven-argument form is not v5
 //   V2  no query: v5 returns exactly v4's rows (v4 called as its owner under the person's claims), the two new columns NULL
@@ -23,10 +23,15 @@
 //       considered one relates to is not a row
 //   V8  few Readings: n = 1 (no spread: margin NULL, the nearest offered); n = 2 (margins -1 / +1, below sqrt(2 ln 2): the
 //       nearest alone)
-//   V9  cost: 1,100 and 5,000 Readings, v4 at k = 1 (as its owner) beside v5, timed; printed as 0227 EVIDENCE
+//   V9  cost: 1,100 and 5,000 Readings, v4 at k = 1 / 16 (as its owner) beside v5, timed (p50 of RUNS, interleaved);
+//       printed as 0227 EVIDENCE
+//   V10 no spread (C-4): n bit-identical similarities whose rounding noise makes stddev_pop non-zero AND would carry every
+//       margin over sqrt(2 ln n) - exactly ONE Reading (the smallest id) is offered, with no margin; meaning_scored = n
 //   N1  NEGATIVE CONTROL: every considered Reading enters the union (v4's coupling of breadth and supply) - V4 fails
 //   N2  NEGATIVE CONTROL: the background measured over the considered breadth only - V3 fails
 //   N3  NEGATIVE CONTROL: Option R seeded by every considered Reading - V7 fails
+//   N4  NEGATIVE CONTROL: the rounding-sensitive spread (stddev_pop alone, tested > 0) - V10 fails: every identical
+//       Reading is offered at once
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -35,13 +40,6 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
 
 const evidence = {};
-const timed = async (runs, fn) => {
-  const samples = [];
-  for (let i = 0; i < runs; i += 1) { const t0 = performance.now(); await fn(); samples.push(performance.now() - t0); }
-  samples.sort((x, y) => x - y);
-  const at = (f) => Number(samples[Math.min(samples.length - 1, Math.floor(f * samples.length))].toFixed(2));
-  return { runs, p50: at(0.5), p95: at(0.95), max: Number(samples.at(-1).toFixed(2)) };
-};
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -81,7 +79,8 @@ function oracle(query, fixture, door = DOOR) {
   const scored = fixture.map((x) => ({ id: x.id, s: cosine(query, x.v) })).sort((a, b) => (b.s - a.s) || byId(a.id, b.id));
   const n = scored.length;
   const centre = scored.reduce((t, x) => t + x.s, 0) / n;
-  const spread = Math.sqrt(scored.reduce((t, x) => t + (x.s - centre) ** 2, 0) / n);
+  // No spread is decided exactly (max = min), never by a rounding-sensitive spread > 0 test (C-4).
+  const spread = scored[0].s > scored[n - 1].s ? Math.sqrt(scored.reduce((t, x) => t + (x.s - centre) ** 2, 0) / n) : 0;
   const bar = n >= 2 ? Math.sqrt(2 * Math.log(n)) : null;
   const considered = scored.slice(0, door).map((x, i) => ({ ...x, rank: i + 1, margin: spread > 0 ? (x.s - centre) / spread : null }));
   const head = considered.filter((x) => x.margin !== null && bar !== null && x.margin >= bar);
@@ -204,13 +203,14 @@ async function personWith(vectors, { scope = null } = {}) {
 
 // ------------------------------------------------------------------ V0 catalogue
 async function verifyCatalogue(report) {
-  await report.section('V0 v5: owner, definer, STABLE, empty search_path; v4\'s columns + meaning_margin + meaning_offered; no k, no floor; authenticated only; v4 retired', async () => {
+  await report.section('V0 v5: owner, definer, STABLE, empty search_path; v4\'s columns + meaning_margin + meaning_offered + meaning_scored; exact no-spread; no k, no floor; authenticated only; v4 retired', async () => {
     evidence.storage = await storage();
     const [p] = await rows(`SELECT pg_get_userbyid(proowner) AS owner, prosecdef AS definer, provolatile AS volatility, proconfig AS config, prosrc AS body,
                                    pg_get_function_result(oid) AS result FROM pg_proc WHERE oid = $1::regprocedure`, [CONTEXT5]);
     assert.deepEqual([p.owner, p.definer, p.volatility, p.config], ['postgres', true, 's', ['search_path=""']]);
     const v4Result = await scalar('SELECT pg_get_function_result($1::regprocedure) AS r', [CONTEXT4]);
-    assert.equal(p.result, `${v4Result.slice(0, -1)}, meaning_margin double precision, meaning_offered boolean)`, 'v4\'s columns exactly, then the two evidence columns');
+    assert.equal(p.result, `${v4Result.slice(0, -1)}, meaning_margin double precision, meaning_offered boolean, meaning_scored integer)`, 'v4\'s columns exactly, then the three evidence columns');
+    assert.match(p.body, /CASE WHEN max\(s\.similarity\) > min\(s\.similarity\) THEN stddev_pop\(s\.similarity\) END AS spread/u, 'no spread is decided exactly (max = min)');
     assert.equal(p.body.split('public.reading_embedding_similarity_v1(e.embedding, p_query_embedding)').length - 1, 1, 'one similarity call, on the stored vector');
     assert.match(p.body, /ORDER BY s\.similarity DESC, s\.id LIMIT p_door_limit/u, 'the breadth is the door bound, ties by id');
     assert.match(p.body, /stddev_pop\(s\.similarity\)/u, 'the spread is measured over the scored set');
@@ -242,6 +242,7 @@ async function scenarioMargins() {
     for (const r of got) {
       const x = expected.considered.find((c) => c.id === r.id);
       assert.equal(r.meaning_rank, x.rank, `V3 door ${door}: the meaning rank is the exact cosine rank`);
+      assert.equal(r.meaning_scored, expected.n, `V3 door ${door}: meaning_scored is n (${expected.n} > the door bound: the breadth was saturated)`);
       assert.ok(Math.abs(r.meaning_margin - x.margin) <= MARGIN_TOLERANCE, `V3 door ${door}: the margin is measured over ALL ${expected.n} scored Readings (${r.meaning_margin} vs ${x.margin})`);
     }
   }
@@ -288,7 +289,41 @@ async function scenarioRelated() {
   assert.ok(!out.some((r) => r.id === considered || r.id === fromConsidered), 'V7 a merely considered Reading seeds nothing and is no row');
 }
 
-// ------------------------------------------------------------------ V1..V9, N1..N3 (one transaction, rolled back)
+/**
+ * C-4: identical stored vectors give bit-identical similarities. stddev_pop over them is often NOT zero (float8 rounding in
+ * the aggregate), and the resulting noise margins are all equal - when they pass the bar, a rounding-sensitive spread
+ * offers every considered Reading at once. The search finds, on the stored vector itself (the same similarity call v5
+ * makes, so it holds on either storage), a query and an n where the OLD rule would do exactly that.
+ */
+async function scenarioFlat() {
+  const next = prng(10227);
+  const base = unit(randomVector(next));
+  const { A, conv, fixture } = await personWith([base]);
+  let found = null;
+  for (let attempt = 0; attempt < 400 && !found; attempt += 1) {
+    const query = unit(randomVector(next));
+    await owner();
+    const [{ n }] = await rows(`WITH x AS (SELECT public.reading_embedding_similarity_v1(e.embedding, $2::real[]) AS s FROM public.reading_embeddings e WHERE e.hypothesis_id = $1)
+      SELECT min(g)::integer AS n FROM x CROSS JOIN generate_series(4, 48) g
+       CROSS JOIN LATERAL (SELECT avg(y.s) AS centre, stddev_pop(y.s) AS spread FROM (SELECT x.s AS s FROM generate_series(1, g)) y) a
+       WHERE (x.s - a.centre) / nullif(a.spread, 0) >= sqrt(2 * ln(g::double precision))`, [fixture[0].id, query]);
+    if (n !== null) found = { query, n };
+  }
+  assert.ok(found, 'V10 the search found a query whose rounding noise carries every identical margin over the bar');
+  for (let i = 1; i < found.n; i += 1) {
+    const id = await reading(A, scopeOf(conv.session));
+    await embed(A, id, base);
+    fixture.push({ id, v: base });
+  }
+  await revisedDaysAgo(fixture.map((x) => x.id), 400);
+  await nextTransaction();
+  const got = meaningRows(await read(A, conv.session, null, { embedding: found.query }));
+  assert.deepEqual(got.map((r) => [r.id, r.meaning_rank, r.meaning_margin, r.meaning_offered, r.meaning_scored]),
+    [[fixture.map((x) => x.id).sort(byId)[0], 1, null, true, found.n]], `V10 ${found.n} identical similarities: no spread, the smallest id alone`);
+  return found;
+}
+
+// ------------------------------------------------------------------ V1..V10, N1..N4 (one transaction, rolled back)
 async function verifyBehaviour(report) {
   const { isPgvector } = await storage();
   await owner();
@@ -328,8 +363,8 @@ async function verifyBehaviour(report) {
       for (const [terms, limit] of [[null, DOOR], [['قهوه', 'شغل'], DOOR], [['قهوه'], 2], [['قهوه'], 1]]) {
         const now = await read(A, conv.session, terms, { limit });
         assert.ok(now.length > 0);
-        for (const r of now) assert.deepEqual([r.meaning_margin, r.meaning_offered], [null, null], 'no meaning evidence without a query');
-        assert.deepEqual(now.map(({ meaning_margin: _m, meaning_offered: _o, ...rest }) => rest), await readV4(A, conv.session, terms, { limit }), `lexical ${JSON.stringify([terms, limit])}`);
+        for (const r of now) assert.deepEqual([r.meaning_margin, r.meaning_offered, r.meaning_scored], [null, null, null], 'no meaning evidence without a query');
+        assert.deepEqual(now.map(({ meaning_margin: _m, meaning_offered: _o, meaning_scored: _n, ...rest }) => rest), await readV4(A, conv.session, terms, { limit }), `lexical ${JSON.stringify([terms, limit])}`);
       }
     });
 
@@ -407,6 +442,11 @@ async function verifyBehaviour(report) {
       assert.ok(Math.abs(r2[0].meaning_margin - 1) <= MARGIN_TOLERANCE, 'V8 two Readings: the nearest stands one spread above the centre');
     });
 
+    await report.isolated('V10 no spread: bit-identical similarities (stddev_pop rounding noise over the bar) offer the smallest id alone, margin NULL', async () => {
+      const found = await scenarioFlat();
+      evidence.flat = { n: found.n };
+    });
+
     for (const total of [1100, 5000]) {
       await report.isolated(`V9 cost at ${total.toLocaleString('en-US')} Readings: v4 (k = 1) beside v5`, async () => {
         const P = await human();
@@ -428,10 +468,14 @@ async function verifyBehaviour(report) {
         for (const t of ['hypotheses', 'reading_embeddings']) await q(`ANALYZE public.${t}`);
         await nextTransaction();
         const probe = unit(Array.from({ length: DIMS }, (_, i) => Math.sin(i + 1)));
-        const runs = total > 2000 ? 3 : 5;
-        const v4k1 = await timed(runs, () => readV4(P, conv.session, null, { embedding: probe, k: 1 }));
-        const v4k16 = await timed(runs, () => readV4(P, conv.session, null, { embedding: probe, k: 16 }));
-        const v5 = await timed(runs, () => read(P, conv.session, null, { embedding: probe }));
+        // C-7: RUNS (>= 5) interleaved rounds after one warm-up of each, so a cache or a drifting machine favours no read.
+        const runs = Number(process.env.VERIFY_0227_RUNS ?? 7);
+        const calls = { v4k1: () => readV4(P, conv.session, null, { embedding: probe, k: 1 }), v4k16: () => readV4(P, conv.session, null, { embedding: probe, k: 16 }), v5: () => read(P, conv.session, null, { embedding: probe }) };
+        for (const fn of Object.values(calls)) await fn();
+        const samples = { v4k1: [], v4k16: [], v5: [] };
+        for (let i = 0; i < runs; i += 1) for (const [name, fn] of Object.entries(calls)) { const t0 = performance.now(); await fn(); samples[name].push(performance.now() - t0); }
+        const stat = (xs) => { const s = [...xs].sort((a, b) => a - b); return { runs: s.length, p50: Number(s[Math.floor(s.length / 2)].toFixed(1)), min: Number(s[0].toFixed(1)), max: Number(s.at(-1).toFixed(1)) }; };
+        const [v4k1, v4k16, v5] = [stat(samples.v4k1), stat(samples.v4k16), stat(samples.v5)];
         const out = await read(P, conv.session, null, { embedding: probe });
         assert.ok(out.length >= 1 && out.length <= DOOR, 'within the door bound');
         evidence[`cost${total}`] = { storage: isPgvector ? 'pgvector' : 'real[] exact SQL cosine', v4k1, v4k16, v5, v5Rows: out.length };
@@ -469,6 +513,10 @@ async function verifyBehaviour(report) {
       await defective((def) => def.replace('UNION SELECT mn.id FROM meaning mn WHERE mn.offered\n  ), related_ids', 'UNION SELECT mn.id FROM meaning mn WHERE mn.offered\n  ), seeds_all AS MATERIALIZED (SELECT sd.id FROM seeds sd UNION SELECT mn.id FROM meaning mn\n  ), related_ids')
         .replace('WHERE r.user_id = caller AND r.hypothesis_id IN (SELECT sd.id FROM seeds sd)', 'WHERE r.user_id = caller AND r.hypothesis_id IN (SELECT sd.id FROM seeds_all sd)'));
       await mustFail(() => scenarioRelated(), /V7 Option R reaches only from an OFFERED/u);
+    });
+    await report.isolated('N4 NEGATIVE CONTROL: the rounding-sensitive spread (stddev_pop > 0) - every identical Reading is offered at once', async () => {
+      await defective((def) => def.replace('CASE WHEN max(s.similarity) > min(s.similarity) THEN stddev_pop(s.similarity) END AS spread', 'stddev_pop(s.similarity) AS spread'));
+      await mustFail(() => scenarioFlat(), /V10 \d+ identical similarities/u);
     });
   } finally {
     await q('ROLLBACK');

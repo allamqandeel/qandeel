@@ -18,19 +18,23 @@
 -- their own centre, for this turn. The margin is relative to the person and the turn - never an absolute similarity, so no
 -- universal threshold exists anywhere in this read (record §18.3: no absolute floor separates related from unrelated).
 --
--- The evidence head. A Reading is offered by the meaning door on its own when its margin reaches sqrt(2 ln n): the expected
--- maximum of n draws of the person's background (the extreme-value location of n Gaussian draws; Donoho and Johnstone,
--- Biometrika 1994, "Ideal spatial adaptation by wavelet shrinkage" - the "universal" threshold of that literature, named so
--- because it needs no tuning, not because it is a fixed similarity: it is a margin that grows with the person's own n).
--- A Reading above it is unlikely to be merely the best of n unrelated Readings. The value is a property of the method and
--- of the person's n, not a constant tuned on QANDEEL's data - and it is MEASURED: on the 768-dimension calibration corpus
--- (record §18.3, real text-embedding-3-small vectors, 170 current Readings) sqrt(2 ln 170) = 3.205, where the per-turn
--- margin rule fitted on the TRAIN split under the objective declared before any number was seen was Z(3.25) (held-out
--- recall 0.600, unrelated turns 0.5 Readings each). When NO Reading stands out, the door offers its single nearest Reading -
--- the provisional behaviour (k = 1) that the real-Luna check found steers no unrelated reply (record §18.3b) - so the door
--- never offers less than it did, and Luna still judges what it is offered. Measured on the same corpus (offline, real
--- vectors; workstream C report): the head plus the nearest offers 1 - 3 Readings (mean 1.2) and reaches more gold than
--- k = 1 in every population (all gold-bearing turns 0.66 vs 0.62; multi-gold turns with no lexical overlap 0.37 vs 0.30).
+-- The evidence head. A Reading is offered by the meaning door on its own when its margin reaches sqrt(2 ln n): the
+-- UNIVERSAL THRESHOLD of Donoho and Johnstone (Biometrika 1994, "Ideal spatial adaptation by wavelet shrinkage") - the
+-- asymptotic upper envelope of the maximum of n Gaussian background draws (the probability that the largest of n unrelated
+-- draws exceeds it tends to 0). It is NOT their expected maximum, which is lower (about 2.7 standard deviations at
+-- n = 170, against sqrt(2 ln 170) = 3.205). Here it is a HEURISTIC: cosine similarities are not Gaussian, and the person's
+-- background contains the relevant Readings themselves (several strong ones widen the spread and can mask each other).
+-- It needs no tuning and grows with the person's own n; it is not a fixed similarity. Its provenance is declared: it was
+-- CHOSEN because, at the calibration corpus's n = 170 (record §18.3, real text-embedding-3-small vectors), it coincides
+-- with the per-turn margin rule Z(3.25) that was fitted on the corpus's TRAIN split - so its all-query figures are
+-- partly in-sample, and its scaling with n is unvalidated (n = 170 is the only real n measured). When NO Reading stands
+-- out, the door offers its single nearest Reading - the provisional behaviour (k = 1) that the real-Luna check found steers
+-- no unrelated reply (record §18.3b) - so the door never offers less than it did, and Luna still judges what it is offered.
+-- Measured on the same corpus (offline, real vectors; workstream C report), the head plus the nearest offers 1 - 3
+-- Readings (in practice k ~ 1.2): on the HELD-OUT split, gold recall 0.714 against 0.690 for k = 1 (1.34 offered per
+-- turn; 1.33 against 1.00 on unrelated turns) - a gain within noise; on all 140 queries 0.657 against 0.616. Recall is
+-- greater than k = 1 on NEGATION, CORRECTION, LEXICAL_DISTRACTOR, PEOPLE and CROSS_TOPIC turns, and EQUAL to it on
+-- PARAPHRASE, IMPLICIT and HISTORICAL turns; never lower.
 --
 -- What the breadth is for. The door CONSIDERS the nearest p_door_limit current Readings (the technical bound every door
 -- has: 64, MAX_READING_CONTEXT_DOOR). A considered Reading the door does not offer reaches the reply only when another door
@@ -47,9 +51,13 @@
 --        - the door scores every current vector of the configuration once (scored), takes its centre, spread and count
 --          (background), ranks the nearest p_door_limit (meaning, ties by id) and computes each one's margin and whether
 --          it is OFFERED (margin >= sqrt(2 ln n); else the nearest alone when none is);
---        - seeds and the union take the OFFERED meaning Readings only; every row with a meaning rank carries two more
+--        - seeds and the union take the OFFERED meaning Readings only; every row with a meaning rank carries three more
 --          columns: meaning_margin (double precision; NULL when the person has fewer than two scored Readings or no
---          spread) and meaning_offered (boolean); both NULL on a row without a meaning rank;
+--          spread - "no spread" is decided exactly, max(similarity) = min(similarity), never by a rounding-sensitive
+--          stddev > 0 test, so bit-identical similarities offer the nearest alone and never all considered Readings),
+--          meaning_offered (boolean) and meaning_scored (integer: n, the person's scored current Readings - when it
+--          exceeds p_door_limit the door's breadth was saturated, which the API reports, never silent); all three NULL on a
+--          row without a meaning rank;
 --        - a row's selection is 'MEANING' only when the meaning door offered it.
 --      Without a query embedding the meaning door is closed and the read is v4's exactly (proven by the verifier).
 --   2. RETIREMENT. v4 leaves every role (its body is unchanged; the historical verifiers call it as its owner under the
@@ -70,7 +78,7 @@ RETURNS TABLE (id uuid, user_id uuid, statement text, type text, domain text, sc
                assumptions text[], disconfirming_conditions text[], created_at timestamptz, updated_at timestamptz,
                selection text, topic_thread_id uuid, topic_name text, conversation_started_at timestamptz,
                recent_rank integer, topic_rank integer, evidence_terms_rank integer, reading_terms_rank integer, meaning_rank integer,
-               related_rank integer, meaning_margin double precision, meaning_offered boolean)
+               related_rank integer, meaning_margin double precision, meaning_offered boolean, meaning_scored integer)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 #variable_conflict use_column
 DECLARE
@@ -151,20 +159,23 @@ BEGIN
      WHERE cur.user_id = caller AND cur.status IN ('CANDIDATE', 'ACTIVE', 'SUPPORTED', 'MIXED', 'WEAK', 'REOPENED')
        AND sc.similarity IS NOT NULL
   ), background AS MATERIALIZED (
-    -- The person's own centre and spread for THIS turn, and n; the evidence bar is the expected maximum of n background
-    -- draws, sqrt(2 ln n) standard deviations above the centre (n = 1 gives no spread and therefore no margin).
-    SELECT count(*)::integer AS n, avg(s.similarity) AS centre, stddev_pop(s.similarity) AS spread,
+    -- The person's own centre and spread for THIS turn, and n; the evidence bar is the universal threshold sqrt(2 ln n)
+    -- standard deviations above the centre (the asymptotic upper envelope of the maximum of n background draws; a
+    -- heuristic here). No spread is decided exactly (max = min, n = 1 included): bit-identical similarities have no margin,
+    -- whatever rounding noise stddev_pop would report.
+    SELECT count(*)::integer AS n, avg(s.similarity) AS centre,
+           CASE WHEN max(s.similarity) > min(s.similarity) THEN stddev_pop(s.similarity) END AS spread,
            CASE WHEN count(*) >= 2 THEN sqrt(2 * ln(count(*)::double precision)) END AS bar
       FROM scored s
   ), considered AS MATERIALIZED (
     -- BREADTH: the nearest p_door_limit current Readings (the door bound every door has), ties by id, each with its margin.
     SELECT d.id, (row_number() OVER (ORDER BY d.similarity DESC, d.id))::integer AS rnk,
-           CASE WHEN b.spread > 0 THEN (d.similarity - b.centre) / b.spread END AS margin, b.bar
+           CASE WHEN b.spread > 0 THEN (d.similarity - b.centre) / b.spread END AS margin, b.bar, b.n
       FROM (SELECT s.id, s.similarity FROM scored s ORDER BY s.similarity DESC, s.id LIMIT p_door_limit) d
      CROSS JOIN background b
   ), meaning AS MATERIALIZED (
     -- SUPPLY: offered on its own when the margin reaches the bar (the evidence head); when none does, the nearest alone.
-    SELECT c.id, c.rnk, c.margin,
+    SELECT c.id, c.rnk, c.margin, c.n,
            (coalesce(c.margin >= c.bar, false)
             OR (c.rnk = 1 AND NOT EXISTS (SELECT 1 FROM considered x WHERE coalesce(x.margin >= x.bar, false)))) AS offered
       FROM considered c
@@ -206,7 +217,7 @@ BEGIN
          (SELECT s.created_at FROM public.conversation_sessions s
            WHERE s.user_id = caller AND a.scope = 'CONVERSATION_SESSION:' || s.id::text) AS conversation_started_at,
          rc.rnk AS recent_rank, tp.rnk AS topic_rank, et.rnk AS evidence_terms_rank, rt.rnk AS reading_terms_rank, mn.rnk AS meaning_rank,
-         rl.rnk AS related_rank, mn.margin AS meaning_margin, mn.offered AS meaning_offered
+         rl.rnk AS related_rank, mn.margin AS meaning_margin, mn.offered AS meaning_offered, mn.n AS meaning_scored
     FROM chosen c
     CROSS JOIN LATERAL (SELECT h.* FROM public.hypotheses h WHERE h.id = c.id LIMIT 1) a
     LEFT JOIN recent rc ON rc.id = a.id
@@ -266,10 +277,10 @@ DECLARE
   body text := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = v5);
   r text;
 BEGIN
-  -- v5 keeps v4's columns exactly and adds the meaning door's two evidence columns at the end.
-  IF pg_get_function_result(v5) <> left(pg_get_function_result(v4), -1) || ', meaning_margin double precision, meaning_offered boolean)'
+  -- v5 keeps v4's columns exactly and adds the meaning door's three evidence columns at the end.
+  IF pg_get_function_result(v5) <> left(pg_get_function_result(v4), -1) || ', meaning_margin double precision, meaning_offered boolean, meaning_scored integer)'
      OR right(pg_get_function_result(v4), 1) <> ')' THEN
-    RAISE EXCEPTION '0227: the read v5 keeps v4''s columns and adds meaning_margin and meaning_offered';
+    RAISE EXCEPTION '0227: the read v5 keeps v4''s columns and adds meaning_margin, meaning_offered and meaning_scored';
   END IF;
   IF (SELECT pg_get_userbyid(p.proowner) FROM pg_proc p WHERE p.oid = v5) <> 'postgres'
      OR (SELECT p.proconfig FROM pg_proc p WHERE p.oid = v5) IS DISTINCT FROM ARRAY['search_path=""']
@@ -283,6 +294,7 @@ BEGIN
      OR position('LIMIT p_door_limit) d' IN body) = 0
      OR position('sqrt(2 * ln(count(*)::double precision))' IN body) = 0
      OR position('UNION SELECT mn.id FROM meaning mn WHERE mn.offered' IN body) = 0
+     OR position('CASE WHEN max(s.similarity) > min(s.similarity) THEN stddev_pop(s.similarity) END AS spread' IN body) = 0
      OR body ~* 'p_meaning_limit|min_similarity|extensions\.|<=>' THEN
     RAISE EXCEPTION '0227: the meaning door considers the door bound, offers its evidence head (else the nearest), with no k and no floor';
   END IF;
