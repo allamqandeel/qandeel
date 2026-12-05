@@ -386,8 +386,17 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
     }
     this.telemetry?.recordPostResponseDispatch('event', `frontier_recovery_${outcome === 'RECOVERY_SCHEDULED' ? 'scheduled' : outcome === 'NOTHING_TO_RECOVER' ? 'nothing' : 'unavailable'}`);
   }
+  /**
+   * T6-B4: a wait that STARTS is counted by its reason ('wait_started_<reason>', no id, no content), and its end is the
+   * readiness-wait histogram (reason, outcome, duration): started minus ended, by reason, is the number of entries waiting
+   * now - a person's chain held behind a PENDING frontier (an item parked by a provider outage reads PENDING) is visible
+   * while it waits, not only after it.
+   */
   private waiting(entry: HeldEntry, reason: WaitReason, now: number): 'WAIT' {
-    if (entry.waitReason === null) entry.waitStartedAt = now;
+    if (entry.waitReason === null) {
+      entry.waitStartedAt = now;
+      this.telemetry?.recordPostResponseDispatch('event', `wait_started_${reason}`);
+    }
     entry.waitReason = reason;
     this.telemetry?.recordPostResponseDispatch('event','not_ready');
     return 'WAIT';

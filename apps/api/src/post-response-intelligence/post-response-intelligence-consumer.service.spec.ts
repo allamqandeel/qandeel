@@ -255,6 +255,8 @@ describe('PostResponseIntelligenceConsumerService', () => {
       expect(h.telemetry.recordPostResponseDispatch).toHaveBeenCalledWith('event', 'not_ready');
       expect(h.dispatch.mock.calls[0]).toEqual([envelope(1, 1)]); // no frontier final
       expect(h.telemetry.recordPostResponseReadinessWait.mock.calls).toEqual([['not_established', 'ready', 3_500]]);
+      // T6-B4: the wait was counted ONCE when it started (by reason, no id): started minus the histogram's count = waiting now.
+      expect(h.telemetry.recordPostResponseDispatch.mock.calls.filter(([op, outcome]: [string, string]) => op === 'event' && outcome.startsWith('wait_started_'))).toEqual([['event', 'wait_started_not_established']]);
       await h.stop();
     });
 
