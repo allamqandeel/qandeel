@@ -3,18 +3,15 @@
 // PostgreSQL (the whole chain applied). Synthetic data only: no provider is called and no text of any real conversation
 // exists in this file. Every behaviour scenario runs inside one transaction that is rolled back.
 //
-//   E0  catalogue: the three server functions (owner, definer posture, empty search_path, volatility, service_role only),
-//       the write lease policy (15 s, no role's), 0191's policy and functions unchanged; the write lease acquire is 0191's
-//       acquire statement plus exactly the declared edits; the housekeeping is 0213's statement plus exactly the declared
+//   E0  catalogue: the two server functions (owner, definer posture, empty search_path, volatility, service_role only),
+//       0191's policy and functions unchanged; the housekeeping is 0213's statement plus exactly the declared
 //       block; the two readiness indexes; the ordering epoch (an immutable constant no role's, = the migration's
 //       transaction time); the ledger outcome CHECK = 0022's plus exactly FRONTIER_NOT_ESTABLISHED (with SKIPPED, through
 //       0022's own finish command), an unknown code still refused
-//   E1  the write lease = 0191's acquire rule on every branch (differential, the same state through both): NOT_FOUND,
-//       NOT_REQUIRED (a text Session; an ENDED call with nothing open), ACQUIRED (an unended call; an ENDED call with an
-//       open item), BUSY with the reservation; refusals and roles
-//   E2  the lease against the worker: 15 s vs the worker's 120 s; the worker's claim is BUSY under a write lease; BUSY +
-//       reservation honoured by the worker's next claim; a lapsed short lease is taken by the worker; release is fenced by
-//       holder (an old holder cannot release a new owner's lease); a give-up release clears only its own reservation
+//   E1  (CTKL-01 Addendum D) the short session write lease 0220 first carried is RETIRED before shipping, superseded by
+//       0222's exact-input revalidation: neither its acquire nor its policy exists, no function of any schema carries a
+//       write-lease name, and 0191's acquire is its own statement (E0a). (E2, the write lease against the worker, retired
+//       with it: post-response takes no session lease at all.)
 //   E3  readiness frontier (four states) against the universe builder's and the 0072 helper's on every state: no reply
 //       yet, an ASSISTANT source, a text exchange before / after establishment (NOT_ESTABLISHED: nothing durable pending), a
 //       call exchange with its halves alive (PENDING) / established, a USER half abandoned while its reply's half is still
@@ -54,10 +51,11 @@ const { q, rows, asRole } = rt;
 const owner = () => asRole('postgres');
 const rejected = (operation, codes, message) => rt.rejected(operation, codes, message);
 
-const WRITE_LEASE = 'public.server_acquire_session_semantic_write_lease_v1(uuid,uuid,uuid)';
+// CTKL-01 Addendum D: the short write lease 0220 first carried, retired before shipping (0222) - asserted absent (E1).
+const RETIRED_WRITE_LEASE = 'public.server_acquire_session_semantic_write_lease_v1(uuid,uuid,uuid)';
+const RETIRED_POLICY = 'voice_private.session_semantic_write_lease_policy_v1()';
 const READINESS = 'public.server_post_response_readiness_v1(uuid,uuid,uuid)';
 const HOUSEKEEPING = 'public.background_reevaluate_withdrawn_hypothesis_evidence_v2(uuid,uuid,integer)';
-const POLICY = 'voice_private.session_semantic_write_lease_policy_v1()';
 const EPOCH = 'voice_private.post_response_ordering_epoch_v1()';
 const OUTCOMES_0022 = ['COMPLETED', 'SAFETY_SKIPPED', 'NOT_ELIGIBLE', 'INTENT_NOT_AUTHORIZED', 'ASSEMBLY_NOT_READY', 'AUTHORITY_REJECTED',
   'CANONICAL_MISMATCH', 'LEGACY_UNSUPPORTED', 'POISON_EVENT', 'MAX_ATTEMPTS', 'INDETERMINATE_EFFECT', 'EXECUTION_FAILED'];
@@ -194,18 +192,20 @@ function payload(content) {
     live: [{ unit_id: id, effective_kind: 'NONE', effective_ref: null, transition: false, reason_code: null, transition_event_id: null }],
   };
 }
-const HALF_SQL = `SELECT * FROM public.commit_conversation_units_call_half_v1($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,$12::jsonb,
-  $13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40)`;
+// RE-ANCHORED by CTKL-01 Addendum D (0222): the server commits through the v2 coordinators (the expected token is current_sp and
+// the identity version; the Same-SP event sequence is no input). v1 is revoked from every role.
+const HALF_SQL = `SELECT * FROM public.commit_conversation_units_call_half_v2($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,$12::jsonb,
+  $13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39)`;
 async function commitHalf(x, idx, half, turn, content) {
   const p = payload(content);
   const token = await tokenOf(x);
   return one(HALF_SQL, [x.session, x.user, x.call, idx, half, turn, randomUUID(), JSON.stringify(p.units), JSON.stringify(p.bundles), JSON.stringify(p.threads),
     JSON.stringify(p.lifecycles), JSON.stringify(p.live), ...PROVENANCE, ...FOCUS_PROVENANCE, ...THREAD_PROVENANCE, ...CONTINUITY_PROVENANCE,
-    LF_REDUCER_VERSION, token.sp, token.seq, token.version]);
+    LF_REDUCER_VERSION, token.sp, token.version]);
 }
-const EXCHANGE_SQL = `SELECT * FROM public.commit_finalized_exchange_with_full_semantic_chain_v1(
+const EXCHANGE_SQL = `SELECT * FROM public.commit_finalized_exchange_with_full_semantic_chain_v2(
   $1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,
-  $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44)`;
+  $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43)`;
 async function commitExchange(x, userTurn, userContent, assistantTurn, assistantContent) {
   const u = payload(userContent);
   const a = payload(assistantContent);
@@ -213,7 +213,7 @@ async function commitExchange(x, userTurn, userContent, assistantTurn, assistant
   return server(EXCHANGE_SQL, [x.session, x.user, userTurn, randomUUID(), JSON.stringify(u.units), JSON.stringify(u.bundles), JSON.stringify(u.threads),
     JSON.stringify(u.lifecycles), JSON.stringify(u.live), assistantTurn, randomUUID(), JSON.stringify(a.units), JSON.stringify(a.bundles),
     JSON.stringify(a.threads), JSON.stringify(a.lifecycles), JSON.stringify(a.live), ...PROVENANCE, ...FOCUS_PROVENANCE, ...THREAD_PROVENANCE,
-    ...CONTINUITY_PROVENANCE, LF_REDUCER_VERSION, token.sp, token.seq, token.version]);
+    ...CONTINUITY_PROVENANCE, LF_REDUCER_VERSION, token.sp, token.version]);
 }
 /** A completed text exchange through the text path's own commands (finalize writes its ConversationTurnCompleted). */
 async function textExchange(user, session, content = 'كان يوم طويل في الشغل.', reply = 'إيه اللي خلاه طويل؟', { finalize = true } = {}) {
@@ -240,12 +240,6 @@ async function textExchange(user, session, content = 'كان يوم طويل ف�
 const claim = (session, token) => one('SELECT * FROM public.server_claim_call_analysis_item_v1($1, $2)', [session, token]);
 const settle = (x, idx, half, token, outcome, code = null) =>
   one('SELECT * FROM public.server_settle_call_analysis_item_v1($1, $2, $3, $4, $5, $6, $7)', [x.session, x.call, idx, half, token, outcome, code]);
-const writeLease = (user, session, holder) => one(`SELECT * FROM ${WRITE_LEASE.replace(/\(.*$/u, '')}($1, $2, $3)`, [user, session, holder]);
-const lease0191 = (user, session, holder) => one(`SELECT * FROM ${LEASE_0191.replace(/\(.*$/u, '')}($1, $2, $3)`, [user, session, holder]);
-const release = (session, holder) => one('SELECT * FROM public.server_release_session_semantic_lease_v1($1, $2)', [session, holder]);
-const leaseRow = async (session) => (await rows(`SELECT holder, holder_kind, reserved_by,
-    extract(epoch FROM lease_until - acquired_at)::float8 AS held_for, extract(epoch FROM reserved_until - clock_timestamp())::float8 AS reserved_for,
-    lease_until > clock_timestamp() AS live FROM voice_private.session_semantic_leases WHERE session_id = $1`, [session]))[0] ?? null;
 const readiness = (user, session, turn) => one(`SELECT * FROM ${READINESS.replace(/\(.*$/u, '')}($1, $2, $3)`, [user, session, turn]);
 /** Abandons the head item of the call's order for a confirmed integrity failure, through the worker's own commands (B3). */
 async function abandonHead(x, idx, half) {
@@ -346,10 +340,10 @@ async function under0213(work) {
 
 // ------------------------------------------------------------------ E0 catalogue
 async function verifyCatalogue(report) {
-  await report.section('E0a the three server functions: postgres, definer, empty search_path, volatility, service_role only; the policy no role\'s; 0191\'s unchanged', async () => {
+  await report.section('E0a the two server functions: postgres, definer, empty search_path, volatility, service_role only; the epoch no role\'s; 0191\'s unchanged', async () => {
     await owner();
-    for (const [fn, volatility, granted] of [[WRITE_LEASE, 'v', ['service_role']], [READINESS, 's', ['service_role']], [HOUSEKEEPING, 'v', ['service_role']],
-      [POLICY, 'i', []], [EPOCH, 'i', []], [LEASE_0191, 'v', ['service_role']], [RELEASE_0191, 'v', ['service_role']]]) {
+    for (const [fn, volatility, granted] of [[READINESS, 's', ['service_role']], [HOUSEKEEPING, 'v', ['service_role']],
+      [EPOCH, 'i', []], [LEASE_0191, 'v', ['service_role']], [RELEASE_0191, 'v', ['service_role']]]) {
       const [p] = await rows('SELECT pg_get_userbyid(proowner) AS owner, prosecdef AS definer, proconfig AS config, provolatile AS volatility FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
       assert.deepEqual([p.owner, p.definer, p.config, p.volatility], ['postgres', true, ['search_path=""'], volatility], fn);
       for (const role of ['anon', 'authenticated', 'service_role']) {
@@ -357,25 +351,16 @@ async function verifyCatalogue(report) {
       }
       assert.equal((await rows("SELECT has_function_privilege('public', $1, 'EXECUTE') AS ok", [fn]))[0].ok, false, `PUBLIC on ${fn}`);
     }
-    const [r] = await rows('SELECT pg_get_function_result($1::regprocedure) AS lease, pg_get_function_result($2::regprocedure) AS ready, pg_get_function_arguments($2::regprocedure) AS args, pg_get_function_result($3::regprocedure) AS lease0191', [WRITE_LEASE, READINESS, LEASE_0191]);
-    assert.deepEqual([r.lease, r.ready, r.args], [r.lease0191, 'TABLE(frontier text, pending_predecessor_turn_id uuid)', 'p_user_id uuid, p_session_id uuid, p_source_turn_id uuid']);
-    assert.deepEqual(await rows(`SELECT ${POLICY.replace('()', '')}() AS s`), [{ s: 15 }], 'the write lease is 15 s');
+    const [r] = await rows('SELECT pg_get_function_result($1::regprocedure) AS ready, pg_get_function_arguments($1::regprocedure) AS args', [READINESS]);
+    assert.deepEqual([r.ready, r.args], ['TABLE(frontier text, pending_predecessor_turn_id uuid)', 'p_user_id uuid, p_session_id uuid, p_source_turn_id uuid']);
     const [p] = await rows('SELECT * FROM voice_private.call_analysis_policy_v1()');
     assert.deepEqual([p.item_lease_seconds, p.reservation_seconds], [120, 10], '0191\'s item lease and reservation are unchanged');
     // 0191's acquire and release are their 0191 statements (no later migration redefines them).
     const live0191 = (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [LEASE_0191]))[0].prosrc;
     assert.equal(live0191, bodyOf(STMT_0191_ACQUIRE), '0191\'s acquire, live, is its 0191 statement');
   });
-  await report.section('E0b the write lease is 0191\'s acquire statement plus exactly the declared edits; the housekeeping is 0213\'s plus exactly the declared block', async () => {
+  await report.section('E0b the housekeeping is 0213\'s statement plus exactly the declared block', async () => {
     await owner();
-    const live = (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [WRITE_LEASE]))[0].prosrc;
-    const expected = bodyOf(STMT_0191_ACQUIRE)
-      .replace('  policy record;\n', '  policy record;\n  v_write_lease_seconds integer;\n')
-      .replace('  SELECT * INTO policy FROM voice_private.call_analysis_policy_v1();\n',
-        '  SELECT * INTO policy FROM voice_private.call_analysis_policy_v1();\n  SELECT w.write_lease_seconds INTO v_write_lease_seconds FROM voice_private.session_semantic_write_lease_policy_v1() w;\n')
-      .replace("'POST_RESPONSE', policy.item_lease_seconds)", "'POST_RESPONSE', v_write_lease_seconds)");
-    assert.notEqual(expected, bodyOf(STMT_0191_ACQUIRE), 'the edits apply');
-    assert.equal(live, expected, 'the write lease acquire = 0191\'s acquire with the write lease length only');
     const hk = (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [HOUSEKEEPING]))[0].prosrc;
     assert.equal(hk, bodyOf(STMT_0220_HOUSEKEEPING), 'the live housekeeping is 0220\'s statement');
     const block = hk.slice(hk.indexOf('    -- CTKL-01 (0220)'), hk.indexOf('  END IF;\n  RETURN public.reevaluate_withdrawn'));
@@ -445,107 +430,16 @@ async function verifyBehaviour(report) {
   await owner();
   await q('BEGIN');
   try {
-    await report.isolated('E1 the write lease = 0191\'s acquire rule on every branch (the same state through both): NOT_FOUND, NOT_REQUIRED, ACQUIRED, BUSY + reservation; refusals and roles', async () => {
-      // Each branch through 0191's acquire in a savepoint, then through the write lease on the identical state.
-      const both = async (user, session, holder) => {
-        await q('SAVEPOINT via_0191');
-        const a = await lease0191(user, session, holder);
-        const after0191 = await leaseRow(session);
-        await q('ROLLBACK TO SAVEPOINT via_0191');
-        await q('RELEASE SAVEPOINT via_0191');
-        const b = await writeLease(user, session, holder);
-        const afterWrite = await leaseRow(session);
-        assert.equal(b.outcome, a.outcome, `the same outcome (${a.outcome})`);
-        assert.equal(b.lease_until === null, a.lease_until === null);
-        assert.deepEqual([afterWrite?.holder ?? null, afterWrite?.holder_kind ?? null, afterWrite?.reserved_by ?? null],
-          [after0191?.holder ?? null, after0191?.holder_kind ?? null, after0191?.reserved_by ?? null], 'the same lease row (holder, kind, reservation)');
-        return { outcome: b.outcome, write: afterWrite, lease0191: after0191 };
-      };
-      const branches = {};
-      const textUser = await human();
-      const textSession = await newSession(textUser);
-      await textExchange(textUser, textSession);
-      branches.notFoundForeign = (await both(textUser, (await newSession(await human())), randomUUID())).outcome;
-      branches.notFoundUnknown = (await both(textUser, randomUUID(), randomUUID())).outcome;
-      branches.textSession = (await both(textUser, textSession, randomUUID())).outcome;
-      const x = await activeCall();
-      const post = randomUUID();
-      const acquired = await both(x.user, x.session, post);
-      branches.unendedCall = acquired.outcome;
-      assert.equal(acquired.write.holder_kind, 'POST_RESPONSE');
-      assert.ok(Math.abs(acquired.write.held_for - 15) < 0.5 && Math.abs(acquired.lease0191.held_for - 120) < 0.5,
-        `the only difference is the length: ${acquired.write.held_for} s vs 0191's ${acquired.lease0191.held_for} s`);
-      assert.equal((await release(x.session, post)).outcome, 'RELEASED');
-      const t = await spokenTurn(x);
-      const worker = randomUUID();
-      assert.equal((await claim(x.session, worker)).outcome, 'CLAIMED');
-      const busy = await both(x.user, x.session, post);
-      branches.workerHolds = busy.outcome;
-      assert.deepEqual([busy.write.holder, busy.write.reserved_by], [worker, post], 'BUSY reserves the next turn for the caller');
-      assert.ok(Math.abs(busy.write.reserved_for - 10) < 0.5, `0191's reservation: ${busy.write.reserved_for} s`);
-      assert.equal((await settle(x, t.idx, 'USER', worker, 'RELEASE')).outcome, 'SETTLED');
-      assert.equal((await release(x.session, post)).outcome, 'RELEASED');
-      // An ENDED call with an open item still requires it; with nothing open it does not.
-      assert.equal(await endCall(x), 'ENDED');
-      branches.endedWithOpenItem = (await both(x.user, x.session, randomUUID())).outcome;
-      await q("UPDATE voice_private.call_analysis_queue SET queue_state = 'COMPLETE', settled_at = clock_timestamp() WHERE session_id = $1", [x.session]);
-      await q('UPDATE voice_private.session_semantic_leases SET holder = NULL, holder_kind = NULL, lease_until = NULL, acquired_at = NULL WHERE session_id = $1', [x.session]);
-      branches.endedNothingOpen = (await both(x.user, x.session, randomUUID())).outcome;
-      assert.deepEqual(branches, { notFoundForeign: 'NOT_FOUND', notFoundUnknown: 'NOT_FOUND', textSession: 'NOT_REQUIRED', unendedCall: 'ACQUIRED',
-        workerHolds: 'BUSY', endedWithOpenItem: 'ACQUIRED', endedNothingOpen: 'NOT_REQUIRED' });
-      for (const args of [[null, x.session, post], [x.user, null, post], [x.user, x.session, null]]) {
-        await rejected(() => writeLease(...args), ['22023'], /VOICE_REQUEST_INVALID/u);
-      }
-      for (const role of ['anon', 'authenticated']) {
-        await rejected(async () => { await asRole(role, x.user); await rows(`SELECT * FROM ${WRITE_LEASE.replace(/\(.*$/u, '')}($1, $2, $3)`, [x.user, x.session, post]); }, ['42501'], /permission denied/u);
-      }
-      evidence.writeLeaseBranches = branches;
-    });
-
-    await report.isolated('E2 the lease against the worker: 15 s vs 120 s; the claim BUSY under a write lease; the reservation honoured; a lapsed short lease taken by the worker; release fenced by holder; a give-up clears only its own reservation', async () => {
-      const x = await activeCall();
-      const t = await spokenTurn(x);
-      const [postA, postB, worker, worker2] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
-      // A write lease held: the worker's claim is BUSY (the write is never interleaved into an item).
-      const a = await writeLease(x.user, x.session, postA);
-      assert.equal(a.outcome, 'ACQUIRED');
-      const held = await leaseRow(x.session);
-      assert.ok(Math.abs(held.held_for - 15) < 0.5, `the write lease: ${held.held_for} s`);
-      assert.equal((await claim(x.session, worker)).outcome, 'BUSY', 'the worker waits for the short write');
-      // The same holder renews (one write after another), another post-response holder is BUSY and reserves.
-      assert.equal((await writeLease(x.user, x.session, postA)).outcome, 'ACQUIRED', 'the holder renews its own lease');
-      assert.equal((await writeLease(x.user, x.session, postB)).outcome, 'BUSY');
-      assert.equal((await leaseRow(x.session)).reserved_by, postB);
-      // A give-up (B stops waiting) clears only its own reservation; A's lease stands.
-      assert.equal((await release(x.session, postB)).outcome, 'RELEASED');
-      assert.deepEqual([(await leaseRow(x.session)).holder, (await leaseRow(x.session)).reserved_by], [postA, null], 'B\'s give-up cleared its reservation, not A\'s lease');
-      // A lapsed short lease (its holder died) is taken by the worker; the worker's lease is 120 s.
-      await q("UPDATE voice_private.session_semantic_leases SET lease_until = clock_timestamp() - interval '1 second' WHERE session_id = $1", [x.session]);
-      const c = await claim(x.session, worker);
-      assert.deepEqual([c.outcome, c.call_turn_index, c.half], ['CLAIMED', t.idx, 'USER']);
-      const w = await leaseRow(x.session);
-      assert.deepEqual([w.holder, w.holder_kind], [worker, 'CALL_ANALYSIS']);
-      assert.ok(Math.abs(w.held_for - 120) < 0.5, `the worker's item lease: ${w.held_for} s`);
-      // The old holder, back from the dead, cannot release the new owner's lease.
-      assert.equal((await release(x.session, postA)).outcome, 'RELEASED');
-      assert.deepEqual([(await leaseRow(x.session)).holder, (await leaseRow(x.session)).live], [worker, true], 'fenced by holder: the worker still holds');
-      // BUSY + reservation while the worker holds; a give-up of ANOTHER holder leaves this reservation alone.
-      assert.equal((await writeLease(x.user, x.session, postA)).outcome, 'BUSY');
-      assert.equal((await release(x.session, postB)).outcome, 'RELEASED');
-      assert.equal((await leaseRow(x.session)).reserved_by, postA, 'B\'s give-up does not clear A\'s reservation');
-      // The worker settles; its next claim honours A's reservation; A takes the lease (clearing its reservation), writes, releases.
-      assert.equal((await settle(x, t.idx, 'USER', worker, 'RELEASE')).outcome, 'SETTLED');
-      assert.equal((await claim(x.session, worker2)).outcome, 'BUSY', 'the reservation goes first');
-      assert.equal((await writeLease(x.user, x.session, postA)).outcome, 'ACQUIRED');
-      assert.equal((await leaseRow(x.session)).reserved_by, null, 'the taker\'s reservation is cleared');
-      assert.equal((await release(x.session, postA)).outcome, 'RELEASED');
-      assert.equal((await claim(x.session, worker2)).outcome, 'CLAIMED', 'released: the worker goes on');
-      // A give-up of the reserving holder itself: its reservation is gone and the worker is not held back by it.
-      assert.equal((await writeLease(x.user, x.session, postB)).outcome, 'BUSY');
-      assert.equal((await settle(x, t.idx, 'USER', worker2, 'RELEASE')).outcome, 'SETTLED');
-      assert.equal((await release(x.session, postB)).outcome, 'RELEASED');
-      assert.equal((await claim(x.session, worker)).outcome, 'CLAIMED', 'no orphaned reservation (S2)');
-      evidence.leaseLengths = { writeLeaseSeconds: Number(held.held_for.toFixed(3)), workerLeaseSeconds: Number(w.held_for.toFixed(3)) };
+    // RE-ANCHORED by CTKL-01 Addendum D (0222): E1 proved the short write lease equal to 0191's acquire rule on every
+    // branch and E2 proved it against the worker. The lease was retired before shipping (an analysis commit revalidates
+    // exactly its inputs, so post-response needs no session lease at all); E1 now proves it absent, and E2 is retired.
+    await report.isolated('E1 (Addendum D) the short session write lease is retired: neither its acquire nor its policy exists; no function carries a write-lease name; 0220 creates neither', async () => {
+      await owner();
+      const [g] = await rows('SELECT to_regprocedure($1) IS NULL AS no_acquire, to_regprocedure($2) IS NULL AS no_policy', [RETIRED_WRITE_LEASE, RETIRED_POLICY]);
+      assert.deepEqual(g, { no_acquire: true, no_policy: true }, 'the retired write lease and its policy do not exist');
+      assert.deepEqual(await rows("SELECT p.oid::regprocedure::text AS fn FROM pg_proc p WHERE p.proname LIKE '%write\\_lease%'"), [], 'no function of any schema carries a write-lease name');
+      assert.doesNotMatch(M0220, /CREATE (OR REPLACE )?FUNCTION [a-z_]+\.(server_acquire_session_semantic_write_lease_v1|session_semantic_write_lease_policy_v1)\(/u, '0220 creates neither');
+      evidence.writeLease = 'RETIRED before shipping (CTKL-01 Addendum D, 0222)';
     });
 
     await report.isolated('E3 readiness frontier (ESTABLISHED / PENDING / NOT_ESTABLISHED / NEVER) against the universe builder\'s and the 0072 helper\'s on every state; live work wins; refusals and roles', async () => {

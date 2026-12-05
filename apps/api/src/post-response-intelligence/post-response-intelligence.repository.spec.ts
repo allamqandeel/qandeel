@@ -258,36 +258,32 @@ describe('PostResponseIntelligenceRepository.readiness', () => {
   });
 });
 
-// CTKL-01 AEA (M1): exactly the seven clock-advancing post-response write RPCs run inside the short session write lease.
-describe('the session write lease wraps exactly the seven clock-advancing post-response writes', () => {
+// CTKL-01 Addendum D (migration 0222): the analysis commits revalidate exactly their inputs, so post-response takes NO
+// session lease at all - the 0220 short write lease was retired before shipping. The seven clock-advancing writes are plain
+// single RPCs again (each still serializes on the Session clock row lock in the database).
+describe('post-response takes no session lease: the seven clock-advancing writes are single RPCs', () => {
   const { readFileSync } = jest.requireActual<typeof import('node:fs')>('node:fs');
   const { join } = jest.requireActual<typeof import('node:path')>('node:path');
-  const wrapped = (file: string) => [...readFileSync(join(__dirname, file), 'utf8').matchAll(/withSessionWriteLease\(\s*\(\)\s*=>\s*this\.(?:booleanRpc|request)<?[^(]*\(\s*'(?:rpc\/)?([a-z0-9_]+)'/gu)].map(match => match[1]);
-  const calls = (file: string) => (readFileSync(join(__dirname, file), 'utf8').match(/withSessionWriteLease\(/gu) ?? []).length;
+  const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 
-  it('five in the post-response repository, two in the background data API, and no other call of the guard there', () => {
-    expect(wrapped('post-response-intelligence.repository.ts').sort()).toEqual([
-      'complete_post_response_personal_capture_v4', 'execute_post_response_confidence_batch_v1', 'execute_post_response_hypothesis_update_batch_v1',
-      'persist_post_response_hypothesis_generation_v1', 'sync_post_response_information_gaps_v1',
-    ]);
-    expect(calls('post-response-intelligence.repository.ts')).toBe(5);
-    expect(wrapped('../background-intelligence/background-intelligence-data-api.service.ts').sort()).toEqual([
-      'background_record_memory_v1', 'background_reevaluate_withdrawn_hypothesis_evidence_v2',
-    ]);
-    expect(calls('../background-intelligence/background-intelligence-data-api.service.ts')).toBe(2);
+  it('neither the post-response repository nor the background data API names a session lease', () => {
+    for (const file of ['post-response-intelligence.repository.ts', '../background-intelligence/background-intelligence-data-api.service.ts', 'post-response-intelligence-consumer.service.ts']) {
+      expect(source(file)).not.toMatch(/withSessionWriteLease|runWithPostResponseSession|session-write-lease|semantic_write_lease|session_semantic_lease/u);
+    }
+    for (const rpc of ['complete_post_response_personal_capture_v4', 'execute_post_response_confidence_batch_v1', 'execute_post_response_hypothesis_update_batch_v1',
+      'persist_post_response_hypothesis_generation_v1', 'sync_post_response_information_gaps_v1']) {
+      expect(source('post-response-intelligence.repository.ts')).toMatch(new RegExp(`\\(\\s*'(?:rpc/)?${rpc}'`, 'u'));
+    }
   });
 
-  it('inside a live-call dispatch scope the write runs between the acquire and the holder-fenced release', async () => {
-    const { runWithPostResponseSession } = jest.requireActual<typeof import('../live-analysis/session-write-lease')>('../live-analysis/session-write-lease');
+  it('a clock-advancing write issues exactly its own RPC - no acquire, no release', async () => {
     process.env.SUPABASE_URL = 'https://database.example.test/'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test-key';
     const order: string[] = [];
     const originalFetch = globalThis.fetch;
     globalThis.fetch = jest.fn(async (url: string) => { order.push(String(url).split('/rpc/')[1]); return { ok: true, status: 200, json: async () => true }; }) as unknown as typeof fetch;
-    const rpc = jest.fn(async (name: string) => { order.push(name); return [{ outcome: name.startsWith('server_acquire') ? 'ACQUIRED' : 'RELEASED' }]; });
     try {
-      await expect(runWithPostResponseSession({ userId: '00000000-0000-4000-8000-000000000001', sessionId: '00000000-0000-4000-8000-000000000002', transport: { rpc: rpc as never } },
-        () => new PostResponseIntelligenceRepository().persistHypothesisGeneration('10000000-0000-4000-8000-000000000005'))).resolves.toBe(true);
-      expect(order).toEqual(['server_acquire_session_semantic_write_lease_v1', 'persist_post_response_hypothesis_generation_v1', 'server_release_session_semantic_lease_v1']);
+      await expect(new PostResponseIntelligenceRepository().persistHypothesisGeneration('10000000-0000-4000-8000-000000000005')).resolves.toBe(true);
+      expect(order).toEqual(['persist_post_response_hypothesis_generation_v1']);
     } finally {
       globalThis.fetch = originalFetch; delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     }

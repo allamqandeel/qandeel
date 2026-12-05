@@ -43,7 +43,7 @@ import { liveCallTurnsApplied } from './live-call-0190-substitutions.mjs';
 import { liveCallHalvesApplied } from './live-call-0191-substitutions.mjs';
 import { liveCallTextTurnApplied } from './live-call-0192-substitutions.mjs';
 import { transientMediaApplied } from './transient-media-0196-census.mjs';
-import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207 } from './replay-rb2-census.mjs';
+import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207, voiceInternalsCtkl01 } from './replay-rb2-census.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -396,7 +396,8 @@ async function verifyCatalogue(report) {
       + (await clockMarksApplied(rows) ? voiceInternals0203().length : 0) // RE-ANCHORED by S8B-07 RB-2 / M-2 (0203's three)
       + (await callAttentionApplied(rows) ? voiceInternals0204().length : 0) // RE-ANCHORED by INTEL-LIVE-01 CP1 (0204's seven, 2026-11-25)
       + (await exportAudioApplied(rows) ? voiceInternals0206().length : 0) // RE-ANCHORED by S8B-07 CP-β.3 (0206's two, 2026-11-29)
-      + (await distributionDeliveryApplied(rows) ? voiceInternals0207().length : 0); // RE-ANCHORED by S8B-07 CP2-B (0207's seventeen after D2 (a), 2026-11-30)
+      + (await distributionDeliveryApplied(rows) ? voiceInternals0207().length : 0) // RE-ANCHORED by S8B-07 CP2-B (0207's seventeen after D2 (a), 2026-11-30)
+      + (await voiceInternalsCtkl01(rows)).length; // RE-ANCHORED by CTKL-01 Addendum D (0220's one and 0221's two; 0222 adds none)
     // RE-ANCHORED by S8B-07 RB-2 / S3 (migration 0202, 2026-11-24): plus the one 0202 internal (verify-migration-0202).
     // S8B-05 CP3 re-anchor (migration 0191): plus 0191's eight internals (verify-migration-0191 proves their shape).
     // S8B-05 CP4 re-anchor (migration 0192): plus 0192's one internal (verify-migration-0192 proves its shape).
@@ -472,6 +473,21 @@ async function verifyCatalogue(report) {
       assert.ok(text.includes(`(substitution "${substitution.key}" in database/voice-notes-0186-substitutions.mjs)`), `S0 ${substitution.key} is announced`);
       const name = /FUNCTION ([a-z_]+\.[a-z_0-9]+)\(/u.exec(writtenHeader(substitution))[1];
       const live = await rows(`SELECT p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname || '.' || p.proname = $1`, [name]);
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0213 §7c, D-CTKL-13; re-anchored with 0222 Addendum D, 2026-12-05; a
+      // declared re-anchor this pin had not received): once 0213 is applied, the reliance leaf personal_evidence_standing_v1 is
+      // 0213's CREATE OR REPLACE statement - 0186 E2's CASE verbatim, the evidence link parsed once - a Controlled Change on the
+      // frozen predicate, declared in tests/intel-tm-01-personal-evidence-truth-maintenance-contract.test.mjs and pinned by
+      // verify-migration-0213. Its presence is read from the catalogue (0213 creates conversation_turn_reading_supplies).
+      if (substitution.key === 'evidence-standing'
+        && (await rows("SELECT to_regclass('public.conversation_turn_reading_supplies') IS NOT NULL AS present"))[0].present) {
+        const m0213 = readFileSync(new URL('0213_cross_topic_knowledge_links_01_v1.sql', MIGRATIONS), 'utf8');
+        const start = m0213.indexOf('CREATE OR REPLACE FUNCTION public.personal_evidence_standing_v1(');
+        assert.ok(start >= 0 && m0213.indexOf('CREATE OR REPLACE FUNCTION public.personal_evidence_standing_v1(', start + 1) < 0, 'S0 0213 re-states the leaf exactly once');
+        const open = m0213.indexOf('$$', start);
+        const body0213 = m0213.slice(open + 2, m0213.indexOf('$$', open + 2));
+        assert.ok(live.some((r) => r.prosrc === body0213), `S0 ${substitution.key}: the live body is 0213's declared successor of the 0186 body`);
+        continue;
+      }
       assert.ok(live.some((r) => r.prosrc === written.body), `S0 ${substitution.key}: the live body is the 0186 body`);
     }
     const [{ src }] = await rows('SELECT prosrc AS src FROM pg_proc WHERE oid = $1::regprocedure', [V3]);

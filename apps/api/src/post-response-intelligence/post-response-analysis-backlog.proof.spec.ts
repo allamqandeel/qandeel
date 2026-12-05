@@ -6,20 +6,27 @@
 // stage, claim, budget and recovery branch), the REAL PostResponseIntelligenceConsumerService and the REAL
 // DatabasePostResponseBackgroundGate, on jest's fake clock, over in-memory models of everything below them (no network, no
 // provider, no database). Since the CTKL-01 Analysis Execution Architecture (Product Owner decision of 2026-12-05) the
-// consumer runs bounded per-user lanes with readiness before acquire, the gate is the shared permit only, and the seven
-// clock-advancing writes take the short session write lease through the REAL guard (session-write-lease.ts) - so the
-// "today" / production scenarios below measure THAT architecture:
+// consumer runs bounded per-user lanes with readiness before acquire and the gate is the shared permit only; since
+// Addendum D (migration 0222) post-response takes NO session lease at all and the analysis commits revalidate exactly their
+// inputs - so the "today" / production scenarios below measure THAT architecture:
 //   - provider stages answer after a latency taken from the MEASURED GPT-6 Luna synthetic latencies (record §17.8 / §8 sweep);
 //   - every database round trip (PostgREST RPC / table read) costs DB_MS of fake time - a MODELLED cost, not a measurement;
 //     the number of round trips per stage is COUNTED from the production code paths (see the inventory test);
-//   - the Redis stream / consumer group (XREADGROUP COUNT n BLOCK 1000, XAUTOCLAIM 30 s), the 0022 execution ledger and
-//     the 0191 session semantic lease (the worker's 120 s item lease; post-response's 0220 SHORT write lease of 15 s; BUSY
-//     reserves 10 s) are the models of post-response-consecutive-turns.proof; the 0220 readiness read answers the frontier
-//     below and the earliest earlier finalized turn of the user whose execution is absent or RUNNING;
+//   - the Redis stream / consumer group (XREADGROUP COUNT n BLOCK 1000, XAUTOCLAIM 30 s) and the 0022 execution ledger are
+//     the models of post-response-consecutive-turns.proof; the 0220 readiness read answers the frontier below and the
+//     earliest earlier finalized turn of the user whose execution is absent or RUNNING;
+//   - the Session Semantic Clock (current_sp, same_sp_event_sequence) per session and the world Thread identity version per
+//     user: each of the seven clock-advancing post-response writes advances ONLY the Same-SP sequence (every call counts as
+//     one advance - an upper bound), and an analysis commit moves current_sp (one SP per exchange - MODELLED);
 //   - the live semantic establishment (segmentation -> focus -> thread -> continuity) is modelled as the thing that
 //     establishes the source exchange's causal frontier (0072 post_response_source_causal_frontier_v1): for a TEXT turn it
 //     runs inside the request AFTER the outbox event was committed (conversation.service.ts establishSemanticChain); for a
-//     CALL exchange the call-analysis worker runs it holding the session semantic lease (0191 server_claim_call_analysis_item_v1).
+//     CALL exchange the call-analysis worker runs it under its claim-time session lease (0191, unchanged: one worker per
+//     session, serial). It reads its context token when it starts and commits after its computation under the commit rule
+//     in force: EXACT_INPUTS (0222, production: STALE only when current_sp or the identity version moved) or, as a labelled
+//     COUNTERFACTUAL, SAME_SP_SEQUENCE (v1's rule: any Same-SP advance is STALE). A STALE refusal earns ONE paid
+//     re-evaluation (segmentation reused: CU minus SEGMENTATION_MS); a second is a counted provider failure (R16), retried
+//     after WORKER_RETRY_MS; the third provider failure commits PROVIDER_FREE (L5) - lost live knowledge (all MODELLED).
 //   - `LaneConsumerModel` below is a TEST-LOCAL model of the candidate recommendation that preceded the AEA (ordered per
 //     user, parallel across users, bounded, no readiness read). It is not production code and is not wired anywhere.
 import { readFileSync } from 'node:fs';
@@ -30,7 +37,6 @@ import { PostResponseIntelligenceDispatcherService } from './post-response-intel
 import { PostResponseProviderBudgetService } from './post-response-provider-budget.service';
 import type { IntelligenceEffectState, PostResponseRedisConsumer, RedisRuntimeEventEntry } from './post-response-intelligence.types';
 import { DatabasePostResponseBackgroundGate } from '../live-analysis/post-response-background-gate';
-import { runWithPostResponseSession, withSessionWriteLease, type SessionWriteLeaseTransport } from '../live-analysis/session-write-lease';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
 import { DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS } from '../hypothesis/hypothesis-candidate-generator-provider.config';
 import { DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS } from '../hypothesis/hypothesis-intent-extraction-provider.config';
@@ -42,9 +48,8 @@ const STREAM_COUNT = 10;
 /** The XAUTOCLAIM COUNT the production consumer uses NOW (10 before F-7, 1 with F-7; read from the source - F-7 is in flight). */
 const RECLAIM_COUNT = Number(/xAutoClaim\([^)]*\{COUNT:(\d+)\}\)/u.exec(readFileSync(join(__dirname, 'redis-post-response-consumer.ts'), 'utf8'))?.[1] ?? 10);
 const READ_BLOCK_MS = 1_000;
-const SESSION_LEASE_MS = 120_000;
-const RESERVATION_MS = 10_000;
-const WRITE_LEASE_MS = 15_000; // 0220 write_lease_seconds (CTKL-01 AEA)
+const SEGMENTATION_MS = 1_000; // the segmentation share a stale re-evaluation reuses (the low measured band - MODELLED)
+const WORKER_RETRY_MS = 2_000; // the worker's retry after a counted provider failure (MODELLED)
 const PUBLISHER_DELAY_MS = 500; // runtime-event.publisher.ts polls the outbox every 1 000 ms: mean 500 ms (MODELLED)
 let DB_MS = 50; // MODELLED cost of one PostgREST round trip; reported at 20 and 50 ms
 
@@ -164,12 +169,14 @@ class FakeStream {
 // ---------------------------------------------------------------------------------------------------------------------
 // The 0022 execution ledger (and typed completions), in memory, recording when knowledge became durable.
 // ---------------------------------------------------------------------------------------------------------------------
-interface Execution { id: string; turnId: string; state: 'RUNNING' | 'COMPLETED' | 'SKIPPED' | 'QUARANTINED' | 'FAILED'; attempt_count: number; outcome?: string; stage?: string; effects: Map<string, IntelligenceEffectState>; memoryAt?: number; readingsAt?: number; finishedAt?: number }
+interface Execution { id: string; turnId: string; sessionId: string; state: 'RUNNING' | 'COMPLETED' | 'SKIPPED' | 'QUARANTINED' | 'FAILED'; attempt_count: number; outcome?: string; stage?: string; effects: Map<string, IntelligenceEffectState>; memoryAt?: number; readingsAt?: number; finishedAt?: number }
 class FakeLedger {
   readonly byTurn = new Map<string, Execution>();
   private readonly byId = new Map<string, Execution>();
-  constructor(private readonly acct: Accounting) {}
+  /** CTKL-01 Addendum D: `onClockWrite` records one Same-SP advance of the execution's session (no lease is taken). */
+  constructor(private readonly acct: Accounting, private readonly onClockWrite: (sessionId: string) => void = () => undefined) {}
   private rpc<T>(stage: string, work: () => T): Promise<T> { return this.acct.db(stage).then(work); }
+  private write<T>(stage: string, id: string, work: () => T): Promise<T> { return this.acct.db(stage).then(() => { const execution = this.byId.get(id); if (execution) this.onClockWrite(execution.sessionId); return work(); }); }
   private running(id: string): Execution | undefined { const execution = this.byId.get(id); return execution?.state === 'RUNNING' ? execution : undefined; }
   private complete(id: string, key: string, code: string, payload: unknown = null, reference: string | null = null): boolean {
     const execution = this.running(id); const effect = execution?.effects.get(key);
@@ -186,7 +193,7 @@ class FakeLedger {
   readonly repository = {
     acquire: (input: { id: string; sourceTurnId: string; userId: string; sessionId: string; eventId: string; processingPath: 'FAST' | 'DEEP' | null; safetyDisposition: string | null }) => this.rpc('01 acquire + effects', () => {
       let execution = this.byTurn.get(input.sourceTurnId);
-      if (!execution) { execution = { id: input.id, turnId: input.sourceTurnId, state: 'RUNNING', attempt_count: 1, effects: new Map() }; this.byTurn.set(input.sourceTurnId, execution); this.byId.set(input.id, execution); }
+      if (!execution) { execution = { id: input.id, turnId: input.sourceTurnId, sessionId: input.sessionId, state: 'RUNNING', attempt_count: 1, effects: new Map() }; this.byTurn.set(input.sourceTurnId, execution); this.byId.set(input.id, execution); }
       else if (execution.state === 'RUNNING' && execution.id !== input.id) execution.attempt_count = Math.min(execution.attempt_count + 1, 5);
       return { id: execution.id, event_id: input.eventId, user_id: input.userId, session_id: input.sessionId, source_turn_id: input.sourceTurnId, event_version: '2.0', processing_path: input.processingPath, safety_disposition: input.safetyDisposition, state: execution.state, attempt_count: execution.attempt_count };
     }),
@@ -199,19 +206,19 @@ class FakeLedger {
       const ok = result.decision === 'SKIP' ? this.complete(id, 'MEMORY_WRITE', 'NO_FRESH_EVIDENCE') : this.complete(id, 'MEMORY_WRITE', 'FRESH_EVIDENCE_CREATED', null, result.evidenceId ?? null);
       if (ok) this.byId.get(id)!.memoryAt = Date.now(); return ok;
     }),
-    // CTKL-01 AEA: the five clock-advancing repository writes go through the REAL session write lease guard.
-    completeUnderstandingCapture: (id: string) => withSessionWriteLease(() => this.rpc('07 understanding capture', () => this.complete(id, 'UNDERSTANDING_CAPTURE_PROVIDER', 'NO_UNDERSTANDING_RECORDED') ? 'COMPLETED' : 'NO_OP')),
+    // CTKL-01 Addendum D: the five clock-advancing repository writes are plain RPCs that advance the Same-SP sequence.
+    completeUnderstandingCapture: (id: string) => this.write('07 understanding capture', id, () => this.complete(id, 'UNDERSTANDING_CAPTURE_PROVIDER', 'NO_UNDERSTANDING_RECORDED') ? 'COMPLETED' : 'NO_OP'),
     completeAssociation: (id: string, result: { code: string }) => this.rpc('08 association', () => this.complete(id, 'ASSOCIATION_PROVIDER', result.code)),
     completeIntent: (id: string, result: { status: string; intent?: unknown }) => this.rpc('10 intent', () => this.complete(id, 'INTENT_PROVIDER', result.status === 'AUTHORIZED' ? 'INTENT_AUTHORIZED' : 'INTENT_NOT_AUTHORIZED', result.intent ?? null)),
     buildSubjectGroundingUniverse: (id: string) => this.rpc('11 HIM read + grounding universe', () => frontier.established(this.byId.get(id)!.turnId)
       ? { status: 'ESTABLISHED', universe: { executionId: id, frontierSp: null, entries: [] } }
       : { status: 'SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED' }),
     completeCandidateProvider: (id: string, plan: { code: string }) => this.rpc('12 candidate generation', () => this.complete(id, 'CANDIDATE_PROVIDER', plan.code)),
-    persistHypothesisGeneration: (id: string) => withSessionWriteLease(() => this.rpc('13 persistence', () => { const ok = this.complete(id, 'HYPOTHESIS_PERSISTENCE', 'HYPOTHESES_PERSISTED', []); if (ok) this.byId.get(id)!.readingsAt = Date.now(); return ok; })),
-    executeHypothesisUpdateBatch: () => withSessionWriteLease(() => this.rpc('09 update batch + gap sync', () => false)),
-    executeConfidenceBatch: (id: string) => withSessionWriteLease(() => this.rpc('14 confidence + gap sync + finish', () => this.insertCompleted(id, 'CONFIDENCE_BATCH', 'NO_CONFIDENCE_TARGETS') ? 'COMPLETED' : 'NO_OP')),
+    persistHypothesisGeneration: (id: string) => this.write('13 persistence', id, () => { const ok = this.complete(id, 'HYPOTHESIS_PERSISTENCE', 'HYPOTHESES_PERSISTED', []); if (ok) this.byId.get(id)!.readingsAt = Date.now(); return ok; }),
+    executeHypothesisUpdateBatch: (id: string) => this.write('09 update batch + gap sync', id, () => false),
+    executeConfidenceBatch: (id: string) => this.write('14 confidence + gap sync + finish', id, () => this.insertCompleted(id, 'CONFIDENCE_BATCH', 'NO_CONFIDENCE_TARGETS') ? 'COMPLETED' : 'NO_OP'),
     completeHimBrainContextMaterialization: (id: string) => this.rpc('05 brain context', () => this.insertCompleted(id, 'HIM_BRAIN_CONTEXT_MATERIALIZATION', 'NO_HIM_BRAIN_CONTEXT') ? 'COMPLETED' : 'NO_OP'),
-    syncInformationGaps: () => withSessionWriteLease(() => this.rpc('14 confidence + gap sync + finish', () => ({ status: 'NO_INFORMATION_GAPS', gaps: [] }))),
+    syncInformationGaps: (id: string) => this.write('14 confidence + gap sync + finish', id, () => ({ status: 'NO_INFORMATION_GAPS', gaps: [] })),
     finish: (id: string, state: Execution['state'], outcome: string, stage: string) => this.rpc('14 confidence + gap sync + finish', () => {
       const execution = this.running(id); if (!execution) return false;
       execution.state = state; execution.outcome = outcome; execution.stage = stage; execution.finishedAt = Date.now(); return true;
@@ -225,46 +232,59 @@ const frontier = {
   established(turnId: string): boolean { const at = this.at.get(turnId); return at === undefined || at <= Date.now(); },
 };
 
-/** The 0191 session semantic lease per session, shared by every instance and by the call-analysis worker model; post-response
- * takes it only as the 0220 SHORT write lease, around each clock-advancing write (CTKL-01 AEA). */
-function sessionLeaseApi(acct: Accounting, liveSessions: ReadonlySet<string>): SessionWriteLeaseTransport & { rpc: <T>(name: string, params: Record<string, unknown>) => Promise<T> } {
-  const leases = new Map<string, { holder: string | null; until: number; reservedBy: string | null; reservedUntil: number }>();
-  const get = (session: string) => { let l = leases.get(session); if (!l) { l = { holder: null, until: 0, reservedBy: null, reservedUntil: 0 }; leases.set(session, l); } return l; };
-  return {
-    rpc: async <T>(name: string, params: Record<string, unknown>): Promise<T> => {
-      await acct.db(name === 'worker_take_session_semantic_lease' ? 'call-analysis worker lease' : '00b session write leases');
-      const now = Date.now(); const holder = params.p_holder as string; const session = params.p_session_id as string;
-      let lease = get(session);
-      if (name === 'worker_take_session_semantic_lease') {
-        // 0191 server_claim_call_analysis_item_v1 -> take_session_semantic_lease_v1: respects another holder's live lease
-        // and another holder's live reservation; a BUSY claim reserves NOTHING.
-        const free = lease.holder === null || lease.until <= now || lease.holder === holder;
-        const reservedForOther = lease.reservedUntil > now && lease.reservedBy !== holder;
-        if (!free || reservedForOther) return [{ outcome: 'BUSY' }] as T;
-        const clear = lease.reservedBy === holder || lease.reservedUntil <= now;
-        leases.set(session, { holder, until: now + SESSION_LEASE_MS, reservedBy: clear ? null : lease.reservedBy, reservedUntil: clear ? 0 : lease.reservedUntil });
-        return [{ outcome: 'ACQUIRED' }] as T;
+/** The analysis commit rule: 0222's exact inputs (production), or v1's Same-SP sequence check (a labelled COUNTERFACTUAL). */
+type CommitRule = 'EXACT_INPUTS' | 'SAME_SP_SEQUENCE';
+interface AnalysisStats {
+  /** Same-SP advances by the seven post-response writes, and how many of them landed while a worker item was in progress. */
+  clockWrites: number; clockWritesDuringWorkerItem: number;
+  /** STALE refusals caused ONLY by post-response Same-SP advances (false conflicts) / by a genuine current_sp or identity move. */
+  staleFromPostResponse: number; genuineStale: number;
+  /** Paid establishment work beyond the first evaluation: stale re-evaluations and re-runs after a counted provider failure. */
+  paidReEvaluations: number; providerFailures: number; providerFreeUnits: number; commits: number;
+}
+/**
+ * CTKL-01 Addendum D: the Session Semantic Clock per session, the world Thread identity version per user, and the live
+ * semantic establishment that commits against them. Post-response takes no lease: its writes only advance the Same-SP
+ * sequence; an establishment reads its token when it starts and commits after its computation under `rule`.
+ */
+class AnalysisModel {
+  readonly stats: AnalysisStats = { clockWrites: 0, clockWritesDuringWorkerItem: 0, staleFromPostResponse: 0, genuineStale: 0, paidReEvaluations: 0, providerFailures: 0, providerFreeUnits: 0, commits: 0 };
+  private readonly clocks = new Map<string, { sp: number; seq: number }>();
+  private readonly identity = new Map<string, number>();
+  private readonly workerItems = new Set<string>();
+  constructor(private readonly rule: CommitRule) {}
+  private clock(session: string) { let c = this.clocks.get(session); if (!c) { c = { sp: 0, seq: 0 }; this.clocks.set(session, c); } return c; }
+  /** One clock-advancing post-response write (0072 reserve_session_same_sp_event_v1: the Same-SP sequence only). */
+  advanceSameSp(session: string): void { this.clock(session).seq++; this.stats.clockWrites++; if (this.workerItems.has(session)) this.stats.clockWritesDuringWorkerItem++; }
+  /** The call-analysis worker's item (its claim-time session lease is held for the whole item; nobody else takes it). */
+  async workerItem(session: string, user: string, cuMs: number): Promise<void> {
+    this.workerItems.add(session);
+    try { await this.establish(session, user, cuMs); } finally { this.workerItems.delete(session); }
+  }
+  /** Token read -> computation -> commit, with R16's one shared re-evaluation and L5's three paid attempts. */
+  async establish(session: string, user: string, cuMs: number): Promise<void> {
+    for (let attempt = 1; ; attempt++) {
+      let token = { ...this.clock(session), identity: this.identity.get(user) ?? 0 };
+      let computeMs = cuMs + 6 * DB_MS;
+      let retriesLeft = 1;
+      for (;;) {
+        await sleep(computeMs);
+        const now = this.clock(session);
+        const inputsMoved = now.sp !== token.sp || (this.identity.get(user) ?? 0) !== token.identity;
+        const sequenceMoved = now.seq !== token.seq;
+        if (!inputsMoved && !(this.rule === 'SAME_SP_SEQUENCE' && sequenceMoved)) { now.sp++; now.seq = 0; this.stats.commits++; return; }
+        if (inputsMoved) this.stats.genuineStale++; else this.stats.staleFromPostResponse++;
+        if (retriesLeft === 0) break;
+        retriesLeft--; this.stats.paidReEvaluations++;
+        token = { ...this.clock(session), identity: this.identity.get(user) ?? 0 };
+        computeMs = Math.max(0, cuMs - SEGMENTATION_MS) + 2 * DB_MS;
       }
-      if (name === 'server_acquire_session_semantic_write_lease_v1') {
-        if (!liveSessions.has(session)) return [{ outcome: 'NOT_REQUIRED' }] as T;
-        const free = lease.holder === null || lease.until <= now || lease.holder === holder;
-        const reservedForOther = lease.reservedUntil > now && lease.reservedBy !== holder;
-        if (free && !reservedForOther) {
-          const clear = lease.reservedBy === holder || lease.reservedUntil <= now;
-          leases.set(session, { holder, until: now + WRITE_LEASE_MS, reservedBy: clear ? null : lease.reservedBy, reservedUntil: clear ? 0 : lease.reservedUntil });
-          return [{ outcome: 'ACQUIRED' }] as T;
-        }
-        if (lease.reservedBy === null || lease.reservedUntil <= now || lease.reservedBy === holder) leases.set(session, { ...lease, reservedBy: holder, reservedUntil: now + RESERVATION_MS });
-        return [{ outcome: 'BUSY' }] as T;
-      }
-      if (name === 'server_release_session_semantic_lease_v1') {
-        if (lease.holder === holder) { lease = { ...lease, holder: null, until: 0 }; leases.set(session, lease); }
-        if (lease.reservedBy === holder) leases.set(session, { ...lease, reservedBy: null, reservedUntil: 0 });
-        return [{ outcome: 'RELEASED' }] as T;
-      }
-      throw new Error(`unexpected rpc ${name}`);
-    },
-  };
+      this.stats.providerFailures++;
+      if (attempt >= 3) { const now = this.clock(session); now.sp++; now.seq = 0; this.stats.providerFreeUnits++; this.stats.commits++; return; }
+      this.stats.paidReEvaluations++;
+      await sleep(WORKER_RETRY_MS);
+    }
+  }
 }
 
 /** One permit round trip to acquire and one to release (server_acquire/release_background_permit_v1); capacity never binds here. */
@@ -293,15 +313,16 @@ const envelopeOf = (turn: { turnId: string; userId: string; sessionId: string })
  *   HIM read                        background_read_him_conversation_snapshot_v1 1 (+ grounding universe 1)
  *   generateHypothesisCandidatePlan listEligibleEvidence 1 + listReliableActiveHypotheses 2, then the provider
  */
-function buildDispatcher(acct: Accounting, ledger: FakeLedger, profileOf: (turnId: string) => { profile: Profile; index: number }) {
+function buildDispatcher(acct: Accounting, ledger: FakeLedger, profileOf: (turnId: string) => { profile: Profile; index: number }, onClockWrite: (sessionId: string) => void = () => undefined) {
   const latency = (stage: Stage, turnId: string) => { const { profile, index } = profileOf(turnId); return pick(profile[stage], index); };
   const authority = { authorize: async (event: { subject_user_id: string; subject_session_id: string; subject_turn_id: string }, stage = '02 authority + canonical reread') => { await acct.db(stage, 3); return { outcome: 'AUTHORIZED', context: { userId: event.subject_user_id, sessionId: event.subject_session_id, sourceTurnId: event.subject_turn_id } }; } };
   const enrichment = {
     readCanonicalSourceTurn: async (context: { sourceTurnId: string; sessionId: string }) => { await acct.db('02 authority + canonical reread'); return { id: context.sourceTurnId, session_id: context.sessionId, role: 'USER', status: 'COMPLETED', source_turn_id: null, content: 'I keep postponing the thing that matters most to me.', processing_path: 'FAST', routing_reason: 'FAST_DEFAULT' }; },
-    // CTKL-01 AEA: the two clock-advancing background writers (housekeeping; the Memory record) through the REAL guard.
-    reevaluateWithdrawnHypothesisEvidence: () => withSessionWriteLease(async () => { await acct.db('03 withdrawn-evidence housekeeping'); return 0; }),
+    // CTKL-01 Addendum D: the two clock-advancing background writers, no lease. The housekeeping finds no work here, so it
+    // advances no clock (0220); the Memory record advances the Same-SP sequence once.
+    reevaluateWithdrawnHypothesisEvidence: async () => { await acct.db('03 withdrawn-evidence housekeeping'); return 0; },
     readHimBrainContextMaterialization: async () => { await acct.db('05 brain context'); return { code: 'NO_HIM_BRAIN_CONTEXT' }; },
-    evaluateAndWriteMemory: async () => { await acct.db('06 memory write', 2); return withSessionWriteLease(async () => { await acct.db('06 memory write'); return { decision: 'WRITE', type: 'GOAL', memoryId: randomUUID(), evidenceId: `memory:${randomUUID()}` }; }); },
+    evaluateAndWriteMemory: async (context: { sessionId: string }) => { await acct.db('06 memory write', 3); onClockWrite(context.sessionId); return { decision: 'WRITE', type: 'GOAL', memoryId: randomUUID(), evidenceId: `memory:${randomUUID()}` }; },
     readTurnIsMemoryCommand: async () => { await acct.db('09b eligibility'); return false; },
     evaluateGenerationEligibility: async () => { await acct.db('09b eligibility'); return { eligibility: { status: 'ELIGIBLE', reason: 'TRIGGER_AND_EVIDENCE_AVAILABLE' }, triggerClassification: { status: 'TRIGGERED', reason: 'MODEL_JUDGED' }, eligibleEvidence: [] }; },
     readTurnVoiceProvenance: async () => { await acct.db('09b eligibility'); return { asrConfidenceBand: 'HIGH' }; },
@@ -350,7 +371,7 @@ class LaneConsumerModel {
   private readonly lanes = new Map<string, { queue: RedisRuntimeEventEntry[]; running: boolean }>();
   private active = 0;
   maxActive = 0;
-  constructor(private readonly redis: PostResponseRedisConsumer, private readonly dispatcher: PostResponseIntelligenceDispatcherService, private readonly gate: DatabasePostResponseBackgroundGate, private readonly capacity: number, private readonly leases: SessionWriteLeaseTransport) {}
+  constructor(private readonly redis: PostResponseRedisConsumer, private readonly dispatcher: PostResponseIntelligenceDispatcherService, private readonly gate: DatabasePostResponseBackgroundGate, private readonly capacity: number) {}
   async run(): Promise<void> {
     await this.redis.connect();
     while (!this.stopped) {
@@ -387,10 +408,9 @@ class LaneConsumerModel {
         const entered = await this.gate.enter(entry.envelope);
         if (!entered) { await sleep(1_000); continue; }
         let terminal = false;
-        const subject = JSON.parse(entry.envelope) as { subject_user_id: string; subject_session_id: string };
-        try { terminal = await runWithPostResponseSession({ userId: subject.subject_user_id, sessionId: subject.subject_session_id, transport: this.leases }, () => withPostResponseAiUsageAttribution(entry.envelope, () => this.dispatcher.dispatch(entry.envelope))); } catch { terminal = false; } finally { await entered.release(); }
+        try { terminal = await withPostResponseAiUsageAttribution(entry.envelope, () => this.dispatcher.dispatch(entry.envelope)); } catch { terminal = false; } finally { await entered.release(); }
         // A drain that finishes its dispatch after stop leaves the entry unacknowledged (the stream is closed): the next
-        // consumer reclaims it, as for production. With write leases (CTKL-01 AEA) such a dispatch can now finish after stop.
+        // consumer reclaims it, as for production.
         if (this.stopped) break;
         if (terminal) { await this.redis.ack(entry.id); lane.queue.shift(); this.known.delete(entry.id); retries = 0; }
         else { await sleep(LANE_RETRY_BACKOFF_MS[Math.min(retries, LANE_RETRY_BACKOFF_MS.length - 1)]); retries++; }
@@ -416,8 +436,8 @@ interface Simulation {
   readonly instances: number;
   readonly sessions: readonly SessionPlan[];
   readonly horizonMs: number;
-  /** HYPOTHETICAL (evidence for the PO only): post-response takes no session lease at all, not even the short write lease (the worker still does). */
-  readonly postResponseWithoutSessionLease?: boolean;
+  /** The analysis commit rule (default EXACT_INPUTS = 0222, production); SAME_SP_SEQUENCE is v1's rule, a labelled COUNTERFACTUAL. */
+  readonly commitRule?: CommitRule;
 }
 interface TurnOutcome { readonly session: string; readonly index: number; readonly publishedAt: number; readonly lagMs: number; readonly deliveries: number; readonly state: string; readonly memoryAt?: number; readonly readingsAt?: number; readonly liveLayerDelayMs: number }
 interface SimResult {
@@ -425,18 +445,18 @@ interface SimResult {
   readonly bySession: Record<string, { turns: number; maxLagMs: number; meanLagMs: number; p50LagMs: number; lastLagMs: number; redelivered: number; notCompleted: number; maxStaleTurnsAtReply: number; meanStaleTurnsAtReply: number; maxLiveLayerDelayMs: number; states: Record<string, number> }>;
   readonly backlog: { maxOutstanding: number; series: number[]; drainAfterLastTurnMs: number };
   readonly deferredByGate: number;
+  /** CTKL-01 Addendum D: the analysis commits (stale refusals by cause, paid re-evaluations, provider-free units). */
+  readonly analysis: AnalysisStats;
 }
 
 async function simulate(sim: Simulation): Promise<SimResult> {
   const acct = new Accounting(); acct.enabled = false;
   frontier.at.clear();
   const stream = new FakeStream();
-  const ledger = new FakeLedger(acct);
+  const analysis = new AnalysisModel(sim.commitRule ?? 'EXACT_INPUTS');
+  const ledger = new FakeLedger(acct, session => analysis.advanceSameSp(session));
   const turnInfo = new Map<string, { profile: Profile; index: number; end: number; cu: number }>();
-  const liveSessions = new Set<string>();
-  const leaseApi = sessionLeaseApi(acct, liveSessions);
   const startedAt = Date.now();
-  const writeLeaseApi = sim.postResponseWithoutSessionLease ? sessionLeaseApi(acct, new Set()) : leaseApi;
   // CTKL-01 AEA: the 0220 readiness read. Turns of one user in turn order, registered at their finalization.
   const finalized: Array<{ turnId: string; userId: string }> = [];
   const readinessApi = { readiness: async (userId: string, _sessionId: string, turnId: string) => {
@@ -447,7 +467,6 @@ async function simulate(sim: Simulation): Promise<SimResult> {
     return { frontier: frontier.established(turnId) ? 'ESTABLISHED' as const : 'NOT_ESTABLISHED' as const, pendingPredecessorTurnId: pending?.turnId ?? null };
   } };
   const sessionIds = sim.sessions.map(() => ({ userId: randomUUID(), sessionId: randomUUID() }));
-  sim.sessions.forEach((plan, i) => { if (plan.liveCall) liveSessions.add(sessionIds[i].sessionId); });
   let deferredByGate = 0;
   const telemetry = { recordPostResponseDispatch: (operation: string, outcome: string) => { if (operation === 'event' && outcome === 'deferred') deferredByGate++; },
     // CTKL-01 AEA Addendum A-7: the readiness-wait histogram (not measured here).
@@ -455,14 +474,14 @@ async function simulate(sim: Simulation): Promise<SimResult> {
   const stops: Array<() => Promise<void>> = [];
   const runs: Promise<void>[] = [];
   for (let n = 0; n < sim.instances; n++) {
-    const dispatcher = buildDispatcher(acct, ledger, turnId => turnInfo.get(turnId)!);
+    const dispatcher = buildDispatcher(acct, ledger, turnId => turnInfo.get(turnId)!, session => analysis.advanceSameSp(session));
     const gate = new DatabasePostResponseBackgroundGate(countedPermits(acct));
     const redis = stream.consumer(`api-${n + 1}`);
     if (sim.consumer === 'PRODUCTION') {
-      const consumer = new PostResponseIntelligenceConsumerService(redis, dispatcher, telemetry as never, gate, readinessApi, writeLeaseApi);
+      const consumer = new PostResponseIntelligenceConsumerService(redis, dispatcher, telemetry as never, gate, readinessApi);
       runs.push((consumer as unknown as { run(): Promise<void> }).run()); stops.push(() => consumer.onModuleDestroy());
     } else {
-      const lanes = new LaneConsumerModel(redis, dispatcher, gate, sim.consumer.lanes, writeLeaseApi);
+      const lanes = new LaneConsumerModel(redis, dispatcher, gate, sim.consumer.lanes);
       runs.push(lanes.run()); stops.push(() => lanes.stop());
     }
   }
@@ -494,22 +513,22 @@ async function simulate(sim: Simulation): Promise<SimResult> {
       setTimeout(() => {
         finalized.push({ turnId, userId: ids.userId });
         if (cu > 0 && !plan.liveCall) {
-          // TEXT: the outbox event is committed at finalization, BEFORE the request runs the semantic establishment.
-          setTimeout(() => frontier.at.set(turnId, Date.now()), cu + 6 * DB_MS);
-        } else if (cu > 0) {
-          // CALL: the call-analysis worker (kicked at EXCHANGE_CLOSED; one session drains serially) claims the item with the
-          // session semantic lease (BUSY -> retry every 250 ms), runs the chain holding it, commits, releases.
-          const holder = randomUUID();
+          // TEXT: the outbox event is committed at finalization, BEFORE the request runs the semantic establishment (its
+          // commit under the rule in force; a refusal's bounded retries continue in the durable recovery, 0221 - MODELLED).
+          // A session's exchanges are established one at a time, in order (0210's one analysis order per session) - MODELLED.
           enqueueWorker(ids.sessionId, async () => {
-            for (;;) {
-              if (simulationStopped) return;
-              const rows = await leaseApi.rpc<{ outcome: string }[]>('worker_take_session_semantic_lease', { p_user_id: ids.userId, p_session_id: ids.sessionId, p_holder: holder });
-              if (rows[0].outcome === 'ACQUIRED') break;
-              await sleep(250);
-            }
-            await sleep(cu + 6 * DB_MS);
+            if (simulationStopped) return;
+            await analysis.establish(ids.sessionId, ids.userId, cu);
             frontier.at.set(turnId, Date.now());
-            await leaseApi.rpc('server_release_session_semantic_lease_v1', { p_session_id: ids.sessionId, p_holder: holder });
+          });
+        } else if (cu > 0) {
+          // CALL: the call-analysis worker (kicked at EXCHANGE_CLOSED; one session drains serially) takes the item under its
+          // claim-time session lease (0191, unchanged; post-response never takes it, so the claim is never BUSY here), reads its
+          // token, computes, and commits under the rule in force - while post-response writes interleave freely.
+          enqueueWorker(ids.sessionId, async () => {
+            if (simulationStopped) return;
+            await analysis.workerItem(ids.sessionId, ids.userId, cu);
+            frontier.at.set(turnId, Date.now());
           });
         }
         setTimeout(() => stream.publish(turn, envelopeOf(turn)), PUBLISHER_DELAY_MS);
@@ -549,7 +568,7 @@ async function simulate(sim: Simulation): Promise<SimResult> {
   }
   const lastPublish = Math.max(...outcomes.map(o => o.publishedAt));
   const lastAck = Math.max(...stream.turns.map(t => t.ackedAt ?? Number.POSITIVE_INFINITY));
-  return { turns: outcomes, bySession, backlog: { maxOutstanding: Math.max(0, ...series), series, drainAfterLastTurnMs: lastAck - lastPublish }, deferredByGate };
+  return { turns: outcomes, bySession, backlog: { maxOutstanding: Math.max(0, ...series), series, drainAfterLastTurnMs: lastAck - lastPublish }, deferredByGate, analysis: { ...analysis.stats } };
 }
 
 const report = (label: string, value: unknown) => process.stdout.write(`[CTKL-01 backlog investigation] ${label} ${JSON.stringify(value)}\n`);
@@ -597,16 +616,14 @@ describe('CTKL-01 - analysis backlog investigation (measurement proof, no produc
       const ledger = new FakeLedger(acct);
       const turn = { turnId: randomUUID(), userId: randomUUID(), sessionId: randomUUID() };
       const dispatcher = buildDispatcher(acct, ledger, () => ({ profile, index: 1 }));
-      const live = new Set([turn.sessionId]);
       const gate = new DatabasePostResponseBackgroundGate(countedPermits(acct));
-      const leases = sessionLeaseApi(acct, live);
       const began = Date.now();
-      const run = (async () => { const entered = await gate.enter(envelopeOf(turn)); const done = await runWithPostResponseSession({ userId: turn.userId, sessionId: turn.sessionId, transport: leases }, () => dispatcher.dispatch(envelopeOf(turn))); await entered!.release(); return done; })();
+      const run = (async () => { const entered = await gate.enter(envelopeOf(turn)); const done = await dispatcher.dispatch(envelopeOf(turn)); await entered!.release(); return done; })();
       await jest.advanceTimersByTimeAsync(60_000);
       expect(await run).toBe(true);
       const execution = ledger.byTurn.get(turn.turnId)!;
       expect(execution.state).toBe('COMPLETED');
-      const wall = execution.finishedAt! - began + DB_MS; // + the permit release after finish (the write leases are released before it)
+      const wall = execution.finishedAt! - began + DB_MS; // + the permit release after finish (no session lease is taken: Addendum D)
       const stages = [...acct.stages.entries()].sort((a, b) => a[0].localeCompare(b[0]));
       const total = stages.reduce((sum, [, c]) => sum + c.dbMs + c.providerMs, 0);
       expect(total).toBe(wall); // the stages account for the whole execution: it is strictly sequential
@@ -615,8 +632,7 @@ describe('CTKL-01 - analysis backlog investigation (measurement proof, no produc
       // could at best overlap (a) eligibility+intent with association, (b) brain context, housekeeping and the HIM/grounding
       // reads with the provider chain. Persistence, confidence and the gap sync stay last.
       const head = ms('00 gate (permit)') + ms('01 acquire + effects') + ms('02 authority + canonical reread');
-      // CTKL-01 AEA: each write lease brackets its write on the chain (acquire + release per clock-advancing write).
-      const chain = ms('00b session write leases') + ms('06 memory write') + ms('07 understanding capture') + Math.max(ms('08 association'), ms('09b eligibility') + ms('10 intent')) + ms('12 candidate generation') + ms('13 persistence') + ms('14 confidence + gap sync + finish');
+      const chain = ms('06 memory write') + ms('07 understanding capture') + Math.max(ms('08 association'), ms('09b eligibility') + ms('10 intent')) + ms('12 candidate generation') + ms('13 persistence') + ms('14 confidence + gap sync + finish');
       const sideBranches = Math.max(ms('03 withdrawn-evidence housekeeping'), ms('05 brain context'), ms('11 HIM read + grounding universe'));
       const criticalPath = head + Math.max(chain, sideBranches);
       rows[`${name} @ DB ${dbMs} ms`] = {
@@ -685,8 +701,14 @@ describe('CTKL-01 - analysis backlog investigation (measurement proof, no produc
     for (const [name, liveCall, cu] of [['text session', false, CU_CYCLE], ['live call session', true, CU_CYCLE]] as const) {
       const r = await simulate({ consumer: 'PRODUCTION', instances: 1, horizonMs: duration + 400_000, sessions: [{ label: 'U', liveCall, turnEnds: oneUser, profile: MEASURED_CYCLE, cuMs: cu }] });
       const third = Math.floor(r.backlog.series.length / 3);
-      out[`1 user, ${name}, production consumer`] = { ...r.bySession.U, maxOutstanding: r.backlog.maxOutstanding, outstandingFirstThirdMean: mean(r.backlog.series.slice(0, third)), outstandingLastThirdMean: mean(r.backlog.series.slice(2 * third, 3 * third)), drainAfterLastTurnSec: sec(r.backlog.drainAfterLastTurnMs) };
+      out[`1 user, ${name}, production consumer`] = { ...r.bySession.U, maxOutstanding: r.backlog.maxOutstanding, outstandingFirstThirdMean: mean(r.backlog.series.slice(0, third)), outstandingLastThirdMean: mean(r.backlog.series.slice(2 * third, 3 * third)), drainAfterLastTurnSec: sec(r.backlog.drainAfterLastTurnMs), analysis: r.analysis };
+      // CTKL-01 Addendum D acceptance: every turn completes, no false stale refusal, outstanding work does not grow across thirds.
+      expect(r.bySession.U.notCompleted).toBe(0);
+      expect(r.analysis.staleFromPostResponse).toBe(0);
+      expectNoGrowthAcrossThirds(r.backlog.series);
+      if (liveCall) expect(r.analysis.genuineStale).toBe(0);
     }
+    out['HISTORY (0220 write leases, retired; recorded at 78322b63)'] = { '1 user, live call session, production consumer': HISTORY_WRITE_LEASES['229-turn live session'] };
     // The text session's sensitivity: the modelled DB cost at 20 ms, and a 90-minute conversation (trend over time).
     DB_MS = 20;
     const fast = await simulate({ consumer: 'PRODUCTION', instances: 1, horizonMs: duration + 400_000, sessions: [{ label: 'U', liveCall: false, turnEnds: oneUser, profile: MEASURED_CYCLE, cuMs: CU_CYCLE }] });
@@ -700,24 +722,46 @@ describe('CTKL-01 - analysis backlog investigation (measurement proof, no produc
     report('long-conversation-1-user', out);
   });
 
-  it('7. live call: the session semantic lease is shared by the live layer and the post-response execution - its occupancy, measured', async () => {
+  it('7. live call: post-response takes no session lease and the analysis commits revalidate exactly their inputs (Addendum D)', async () => {
     const out: Record<string, unknown> = {};
     const thirty = naturalTurnEnds(30 * 60_000, 7);
     const six = [0, 3_000, 6_000, 9_000, 12_000, 15_000];
-    for (const [name, turnEnds, horizon, withoutLease, consumer] of [
-      ['6 fast exchanges, production consumer (write leases)', six, 600_000, false, 'PRODUCTION'],
-      ['6 fast exchanges, HYPOTHETICAL post-response without any session lease', six, 600_000, true, 'PRODUCTION'],
-      ['30-min call, production consumer (write leases)', thirty, 30 * 60_000 + 600_000, false, 'PRODUCTION'],
-      ['30-min call, test-local lanes model (4) (write leases)', thirty, 30 * 60_000 + 600_000, false, { lanes: 4 }],
-      ['30-min call, HYPOTHETICAL post-response without any session lease (production consumer)', thirty, 30 * 60_000 + 600_000, true, 'PRODUCTION'],
-    ] as const) {
-      const r = await simulate({ consumer, instances: 1, horizonMs: horizon, postResponseWithoutSessionLease: withoutLease, sessions: [{ label: 'C', liveCall: true, turnEnds, profile: MEASURED_CYCLE, cuMs: CU_CYCLE }] });
-      const third = Math.floor(r.backlog.series.length / 3);
-      const live = r.turns.map(t => t.liveLayerDelayMs).filter(Number.isFinite).sort((a, b) => a - b);
-      out[name] = { ...r.bySession.C, deferredByGate: r.deferredByGate, maxOutstanding: r.backlog.maxOutstanding, outstandingLastThirdMean: mean(r.backlog.series.slice(2 * third, 3 * third)),
-        liveLayerDelayP50Sec: sec(live[Math.floor(live.length / 2)] ?? 0), liveLayerDelayMaxSec: sec(live[live.length - 1] ?? 0) };
+    const COUNTERFACTUAL_30 = '30-min call, COUNTERFACTUAL: no post-response lease with the v1 Same-SP sequence check';
+    const rows = [
+      ['6 fast exchanges, production consumer (no post-response lease, exact-input revalidation)', six, 600_000, 'EXACT_INPUTS', 'PRODUCTION'],
+      ['30-min call, production consumer (no post-response lease, exact-input revalidation)', thirty, 30 * 60_000 + 600_000, 'EXACT_INPUTS', 'PRODUCTION'],
+      ['30-min call, test-local lanes model (4) (no post-response lease, exact-input revalidation)', thirty, 30 * 60_000 + 600_000, 'EXACT_INPUTS', { lanes: 4 }],
+      ['6 fast exchanges, COUNTERFACTUAL: no post-response lease with the v1 Same-SP sequence check', six, 600_000, 'SAME_SP_SEQUENCE', 'PRODUCTION'],
+      [COUNTERFACTUAL_30, thirty, 30 * 60_000 + 600_000, 'SAME_SP_SEQUENCE', 'PRODUCTION'],
+    ] as const;
+    const results: Record<string, SimResult> = {};
+    for (const [name, turnEnds, horizon, commitRule, consumer] of rows) {
+      const r = await simulate({ consumer, instances: 1, horizonMs: horizon, commitRule, sessions: [{ label: 'C', liveCall: true, turnEnds, profile: MEASURED_CYCLE, cuMs: CU_CYCLE }] });
+      results[name] = r;
+      const live = r.turns.map(t => t.liveLayerDelayMs).filter(Number.isFinite).sort((x, y) => x - y);
+      out[name] = { ...r.bySession.C, deferredByGate: r.deferredByGate, maxOutstanding: r.backlog.maxOutstanding, outstandingByThirdMean: thirds(r.backlog.series),
+        liveLayerDelayP50Sec: sec(live[Math.floor(live.length / 2)] ?? 0), liveLayerDelayMaxSec: sec(live[live.length - 1] ?? 0), analysis: r.analysis };
     }
+    out['HISTORY (0220 write leases, retired; recorded at 78322b63)'] = { '6 fast exchanges': HISTORY_WRITE_LEASES['6 fast exchanges'], '30-min call': HISTORY_WRITE_LEASES['30-min call'] };
     report('live-call-lease', out);
+    // Acceptance (production rows): every turn completes, post-response causes no stale refusal, no genuine one exists in a
+    // call (one serial worker), no paid re-evaluation, no provider-free unit, outstanding work does not grow across thirds -
+    // and post-response writes really do interleave with the worker's items (they no longer wait for them).
+    for (const [name, , , commitRule] of rows) {
+      if (commitRule !== 'EXACT_INPUTS') continue;
+      const r = results[name];
+      expect(r.bySession.C.notCompleted).toBe(0);
+      expect([r.analysis.staleFromPostResponse, r.analysis.genuineStale, r.analysis.providerFreeUnits, r.analysis.paidReEvaluations]).toEqual([0, 0, 0, 0]);
+      expect(r.analysis.commits).toBe(r.bySession.C.turns);
+      expect(r.analysis.clockWritesDuringWorkerItem).toBeGreaterThan(0);
+      expectNoGrowthAcrossThirds(r.backlog.series);
+    }
+    // The counterfactual shows what the sequence check alone would cost without a post-response lease: false refusals and
+    // paid re-evaluations, every one caused by post-response (why 0220 needed its lease, and why 0222 does not).
+    const counterfactual = results[COUNTERFACTUAL_30];
+    expect(counterfactual.analysis.staleFromPostResponse).toBeGreaterThan(0);
+    expect(counterfactual.analysis.genuineStale).toBe(0);
+    expect(counterfactual.analysis.paidReEvaluations).toBeGreaterThan(0);
   });
 
   it('6. N concurrent natural conversations on one instance: production consumer vs the test-local lanes model (15 minutes)', async () => {
@@ -738,9 +782,31 @@ describe('CTKL-01 - analysis backlog investigation (measurement proof, no produc
     const sessions = Array.from({ length: 3 }, (_, u) => ({ label: `U${u + 1}`, liveCall: true, turnEnds: naturalTurnEnds(duration, 11 + u, u * 2_000), profile: MEASURED_CYCLE, cuMs: CU_CYCLE }));
     const two = await simulate({ consumer: 'PRODUCTION', instances: 2, horizonMs: duration + 1_200_000, sessions });
     const all = Object.values(two.bySession);
-    out['3 users (live calls), production consumer, 2 instances'] = { worstMaxLagSec: sec(Math.max(...all.map(x => x.maxLagMs))), meanLagSec: sec(mean(all.map(x => x.meanLagMs))), maxOutstanding: two.backlog.maxOutstanding, notCompleted: all.reduce((s, x) => s + x.notCompleted, 0) };
+    out['3 users (live calls), production consumer, 2 instances'] = { worstMaxLagSec: sec(Math.max(...all.map(x => x.maxLagMs))), meanLagSec: sec(mean(all.map(x => x.meanLagMs))), maxOutstanding: two.backlog.maxOutstanding, notCompleted: all.reduce((s, x) => s + x.notCompleted, 0), outstandingByThirdMean: thirds(two.backlog.series), analysis: two.analysis };
+    out['HISTORY (0220 write leases, retired; recorded at 78322b63)'] = { '3 users (live calls), production consumer, 2 instances': HISTORY_WRITE_LEASES['3 users live calls 2 instances'] };
+    expect(all.reduce((s, x) => s + x.notCompleted, 0)).toBe(0);
+    expect([two.analysis.staleFromPostResponse, two.analysis.genuineStale, two.analysis.providerFreeUnits]).toEqual([0, 0, 0]);
+    expectNoGrowthAcrossThirds(two.backlog.series);
     report('n-users', out);
   });
 });
 
+/** The mean outstanding work in each third of the sampled series (one sample every 10 s over the horizon). */
+function thirds(series: readonly number[]): { first: number; middle: number; last: number } {
+  const third = Math.floor(series.length / 3);
+  return { first: mean(series.slice(0, third)), middle: mean(series.slice(third, 2 * third)), last: mean(series.slice(2 * third, 3 * third)) };
+}
+/** CTKL-01 Addendum D acceptance: outstanding work does not grow across thirds - the last third's mean is no higher than the
+ * larger of the first two (plus one entry of sampling noise). A diverging run fails this (the 0220 30-min call: 55.5). */
+function expectNoGrowthAcrossThirds(series: readonly number[]): void {
+  const t = thirds(series);
+  expect(t.last).toBeLessThanOrEqual(Math.max(t.first, t.middle) + 1);
+}
+/** The same scenarios measured at 78322b63 with the 0220 short write lease (retired before shipping by Addendum D). */
+const HISTORY_WRITE_LEASES = Object.freeze({
+  '6 fast exchanges': { turns: 6, notCompleted: 0, maxLagSec: 98.9, p50LagSec: 77.1, maxOutstanding: 6 },
+  '30-min call': { turns: 151, notCompleted: 25, p50LagSec: 912.1, maxOutstanding: 75, outstandingLastThirdMean: 55.53 },
+  '229-turn live session': { turns: 229, notCompleted: 82, p50LagSec: 1343.0, maxOutstanding: 115, outstandingFirstThirdMean: 26.56, outstandingLastThirdMean: 99.95 },
+  '3 users live calls 2 instances': { worstMaxLagSec: 935.4, meanLagSec: 568.1, maxOutstanding: 152, notCompleted: 0 },
+});
 function mean(values: readonly number[]): number { return values.length === 0 ? 0 : Math.round(values.reduce((a, b) => a + b, 0) / values.length * 100) / 100; }

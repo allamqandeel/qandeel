@@ -110,6 +110,32 @@ function withoutLiveCallRecreations(text) {
     return rest.replace(statement, '');
   }, text.replace(/\r\n/gu, '\n'));
 }
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222, Addendum D exact-input revalidation, QAN-BL-INTEL-13, 2026-12-05; a
+// declared re-anchor): migration 0222 re-states 0191's two coordinators as v2 - each its v1 statement with exactly the
+// declared edits (the Same-SP sequence argument, its validation and its stale comparison removed), proven against the live
+// v1 text by verify-migration-0222 (X1) - and those statements already touch the frozen Thread substrate exactly as v1
+// does. Its deploy guard (section 4) is a catalogue census: it names the analysis-context tables and their declared
+// writers as LITERALS and writes nothing (no statement in it inserts, updates, deletes, creates, alters, drops, grants or
+// revokes). Outside the two re-statements, the guard and its comments, 0222 must carry no Thread / Home substrate.
+const MIGRATION_0222 = '0222_cross_topic_knowledge_links_01_exact_input_revalidation_v1.sql';
+function without0222Restatements(text) {
+  let rest = text.replace(/\r\n/gu, '\n');
+  for (const name of ['commit_finalized_exchange_with_full_semantic_chain_v2', 'commit_conversation_units_call_half_v2']) {
+    const head = `CREATE FUNCTION public.${name}(`;
+    const start = rest.indexOf(head);
+    assert.ok(start >= 0 && rest.indexOf(head, start + 1) < 0, `${MIGRATION_0222} re-states ${name} exactly once`);
+    const end = rest.indexOf('END;$$;\n', start);
+    assert.ok(end > start, `${MIGRATION_0222} ${name} ends`);
+    rest = rest.slice(0, start) + rest.slice(end + 'END;$$;\n'.length);
+  }
+  const guardStart = rest.indexOf('-- 4. DEPLOY GUARD.');
+  const guardEnd = rest.indexOf('END$$;\n', guardStart);
+  assert.ok(guardStart >= 0 && guardEnd > guardStart, `${MIGRATION_0222} carries its deploy guard`);
+  const guard = rest.slice(guardStart, guardEnd).replace(/--[^\n]*/gu, '');
+  assert.doesNotMatch(guard, /^\s*(?:INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|GRANT|REVOKE)\b/imu, `${MIGRATION_0222}'s deploy guard writes nothing`);
+  rest = rest.slice(0, guardStart) + rest.slice(guardEnd + 'END$$;\n'.length);
+  return rest.replace(/--[^\n]*/gu, '');
+}
 
 test('the T-03B2a directory exists, exactly, separate from T-03B1, and is framework-agnostic', () => {
   assert.equal(existsSync(new URL(`${THREAD_DIR}/`, root)), true);
@@ -376,6 +402,11 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
     // exchanges through the half and the FINAL 0071 coordinators with the frozen TE-01 provenance exactly as the 0220
     // verifier does (to prove call-less recovery ordering against real committed history), and never imports this evaluator.
     'database/verify-migration-0221.mjs',
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 RE-ANCHOR (0222, Addendum D, 2026-12-05; declared): the 0222 verifier commits real call
+    // halves and exchanges through the v2 half and FINAL coordinators (and v1 as their owner) with the frozen TE-01
+    // provenance exactly as the 0221 verifier does (to prove exact-input revalidation against real committed history), and
+    // never imports this evaluator.
+    'database/verify-migration-0222.mjs',
   ];
   for (const file of [...listFiles(join(rootPath, 'apps/api/scripts')), ...listFiles(join(rootPath, 'apps/mobile/src')), ...listFiles(join(rootPath, 'database'))].map((f) => relative(f))) {
     if (B2B2_DATABASE_FILES.includes(file)) {
@@ -384,7 +415,10 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
       continue;
     }
     const text = file === `database/migrations/${VOICE_MIGRATION}` ? withoutVoiceRecreations(read(file))
-      : file === `database/migrations/${MIGRATION_0191}` ? withoutLiveCallRecreations(read(file)) : read(file);
+      : file === `database/migrations/${MIGRATION_0191}` ? withoutLiveCallRecreations(read(file))
+        // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222; declared): its header cites the provider types file it read
+        // (thread-establishment-provider.types.ts) as evidence; outside its re-statements, guard and comments it names nothing.
+        : file === `database/migrations/${MIGRATION_0222}` ? without0222Restatements(read(file)) : read(file);
     assert.doesNotMatch(text, /thread-establishment|ThreadEstablishment|THREAD_ESTABLISHMENT/u, `${file} does not reach the evaluator`);
   }
 });
@@ -640,7 +674,10 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
       // (0191's half coordinator checks and reads the World Thread-identity clock exactly as the FINAL 0071 coordinator
       // does - its stale-token contract - and touches no Thread or Home row; that clock's name is all it carries.)
       : name === MIGRATION_0191 ? withoutLiveCallRecreations(read(`database/migrations/${name}`)).replace(/world_thread_identity|_THREAD_IDENTITY_CONTEXT/giu, '')
-        : read(`database/migrations/${name}`);
+        // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222; declared): outside its two v1 re-statements and its deploy
+        // guard (see without0222Restatements), 0222 carries no Thread / Home substrate at all (not even the clock's name).
+        : name === MIGRATION_0222 ? without0222Restatements(read(`database/migrations/${name}`))
+          : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /thread_id|thread_establish|home_anchor|canonical_spatial|ThreadEstablished|conversation_threads|thread_home/iu, `${name} carries no Thread / Home substrate`);
   }
   assert.ok(!existsSync(new URL('database/verify-thread-establishment.mjs', root)));

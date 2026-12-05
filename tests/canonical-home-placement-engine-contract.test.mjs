@@ -744,7 +744,24 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   assert.equal((keysetRead.match(/conversation_thread_homes/gu) ?? []).length, 1, `${KEYSET_READ_MIGRATION} names the Home table exactly once: E-C's Home JOIN`);
   assert.match(keysetRead, /FROM public\.conversation_threads t\s+JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id\s+WHERE t\.id = p_thread_id AND t\.user_id = caller/u,
     `${KEYSET_READ_MIGRATION} reads the caller's own topic that has a committed Home`);
-  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222, Addendum D exact-input revalidation, QAN-BL-INTEL-13, 2026-12-05),
+  // declared: 0222 states the half and FINAL coordinators as v2 (their v1 without the Same-SP sequence argument) and its
+  // writer-census guard. The guard's context_tables literal names the Thread table and the Home table exactly once each - a
+  // catalogue census of which functions WRITE them, not a write - and the two coordinators insert only the world Thread
+  // Identity Clock row v1 already inserts. It creates, alters or drops no table, writes or deletes no Thread / Home row,
+  // references no table and defines no placement. Exempt on exactly those terms; pinned by database/verify-migration-0222.mjs.
+  const REVALIDATION_MIGRATION = '0222_cross_topic_knowledge_links_01_exact_input_revalidation_v1.sql';
+  const revalidation = read(`database/migrations/${REVALIDATION_MIGRATION}`).replace(/\r\n/gu, '\n');
+  assert.doesNotMatch(revalidation, /(?:CREATE|ALTER|DROP)\s+TABLE|(?:UPDATE|DELETE\s+FROM)\s+public\.|REFERENCES|home_anchor|canonical_spatial|osdap|home_placement/iu,
+    `${REVALIDATION_MIGRATION} creates, alters or drops no table, updates or deletes no row, references no table and computes no placement`);
+  assert.deepEqual(revalidation.match(/INSERT\s+INTO\s+public\.\w+/gu), ['INSERT INTO public.conversation_world_thread_identity_clocks', 'INSERT INTO public.conversation_world_thread_identity_clocks'],
+    `${REVALIDATION_MIGRATION} inserts only v1's own world Thread Identity Clock row, once per coordinator`);
+  assert.equal((revalidation.match(/conversation_threads\b/gu) ?? []).length, 1, `${REVALIDATION_MIGRATION} names the Thread table exactly once`);
+  assert.equal((revalidation.match(/conversation_thread_homes/gu) ?? []).length, 1, `${REVALIDATION_MIGRATION} names the Home table exactly once`);
+  const contextTables = revalidation.slice(revalidation.indexOf('context_tables constant text[] := ARRAY['), revalidation.indexOf('declared_writers constant text[]'));
+  assert.ok(contextTables.length > 0 && contextTables.includes("'conversation_threads'") && contextTables.includes("'conversation_thread_homes'"),
+    `${REVALIDATION_MIGRATION} names both only in its writer-census guard's context_tables literal`);
+  for (const name of migrations.filter((candidate) => candidate !== REVALIDATION_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       : name === MIGRATION_0191 ? withoutLiveCallRecreations(read(`database/migrations/${name}`)) : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /home_anchor|canonical_spatial|osdap|thread_home|home_placement|conversation_threads/iu, `${name} carries no Home substrate`);

@@ -497,7 +497,8 @@ export class ConversationSemanticEstablishmentService {
         // sequential Thread layer + LF, one Thread, one final Thread-layer and
         // one LF canonicalization.
         const evaluated = await this.evaluateExchange(userTurn.session_id, userId, halves, context, mode, notes);
-        // K. One integrated commit against BOTH exact tokens the context carried.
+        // K. One integrated commit against the context's exact input versions (current_sp and the world Thread identity
+        // version; CTKL-01 0222: the Same-SP sequence is no input).
         const committed = await this.repository.commitFinalizedExchangeWithFullSemanticChain({
           sessionId: userTurn.session_id,
           userId,
@@ -521,7 +522,6 @@ export class ConversationSemanticEstablishmentService {
           ...evaluated.lifecycleProvenance,
           ...evaluated.liveFocusProvenance,
           expectedCurrentSp: context.token.currentSp,
-          expectedSameSpEventSequence: context.token.sameSpEventSequence,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
         });
         await this.recordUnderstandings(userId, userTurn.session_id, notes,
@@ -597,7 +597,7 @@ export class ConversationSemanticEstablishmentService {
       try {
         // F -> J for the one half, against ONE context: no later turn is visible to it.
         const { halves: [evaluated], provenance } = await this.evaluateHalves(turn.session_id, userId, [half], context, mode, notes);
-        // K. One half commit against BOTH exact tokens the context carried.
+        // K. One half commit against the context's exact input versions (current_sp and the world Thread identity version).
         const committed = await commit({
           ...coordinates,
           units: half.batch.units,
@@ -611,7 +611,6 @@ export class ConversationSemanticEstablishmentService {
           ...provenance.lifecycleProvenance,
           ...provenance.liveFocusProvenance,
           expectedCurrentSp: context.token.currentSp,
-          expectedSameSpEventSequence: context.token.sameSpEventSequence,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
         });
         // A half's units take consecutive positions from its event's first SP, in unit order (0065's allocator).
@@ -1061,7 +1060,7 @@ const EMPTY_HALF_REPLAY: Omit<CommitCallHalfWithFullSemanticChainRequest, 'sessi
   threadEvaluatorVersion: '', threadPolicyVersion: '', threadProvider: '', threadModel: '', threadPromptVersion: '', threadSchemaVersion: 0,
   continuityEvaluatorVersion: '', continuityPolicyVersion: '', continuityProvider: '', continuityModel: '', continuityPromptVersion: '',
   continuitySchemaVersion: 0, lifecycleReducerVersion: '', lfReducerVersion: '',
-  expectedCurrentSp: null, expectedSameSpEventSequence: 0, expectedWorldThreadIdentityVersion: 0,
+  expectedCurrentSp: null, expectedWorldThreadIdentityVersion: 0,
 });
 
 /**

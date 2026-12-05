@@ -47,6 +47,7 @@ import { analyseRetryHazard, entryPoints, isWord, raiseCensus } from './data-api
 import { createRuntime, runVerifier } from './public-runtime-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { liveCallHalvesApplied, substitutedBody as liveCallHalfBody } from './live-call-0191-substitutions.mjs';
+import { RETIRED_V1_NAMES, V2_NAMES, exactInputRevalidationApplied } from './ctkl-01-0222-anchor.mjs';
 
 const rt = createRuntime(process.env.DATABASE_URL);
 const { q, rows, actAs } = rt;
@@ -206,7 +207,10 @@ const PRIOR_PT409 = ['public.begin_ai_provider_call_v1', 'public.settle_ai_provi
   'public.begin_ai_provider_call_v2',
   // RE-ANCHORED by S8B-02 CP1 (migration 0184, 2026-10-30): the voice begin and the voice-aware settle raise the same
   // 0135 ledger conflicts, PT409.
-  'public.begin_ai_provider_call_v3', 'public.settle_ai_provider_call_v2'];
+  'public.begin_ai_provider_call_v3', 'public.settle_ai_provider_call_v2',
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0217, the provider call termination; found while re-anchoring
+  // 0222): the v3 settle raises the same 0135 ledger settlement conflict, PT409 - not a stale-state site (the 23 stay 23).
+  'public.settle_ai_provider_call_v3'];
 /**
  * RE-ANCHORED by S8B-04 CP1 (migration 0187, 2026-11-01): a Listen segment's one paid admission refuses a provider call
  * id already in the ledger with the same 0135 AI-usage identity conflict - ONE site, that exact message, nothing else.
@@ -232,6 +236,12 @@ const LIVE_CALL_PT409 = ['public.server_begin_call_reply_speech_v1', 'public.ser
  * coordinator with exactly its declared O3a edit; verify-migration-0191 proves both.
  */
 const HALF_PT409 = { name: 'public.commit_conversation_units_call_half_v1', messages: ['STALE_CONVERSATIONAL_FOCUS_CONTEXT', 'STALE_THREAD_IDENTITY_CONTEXT'] };
+/**
+ * RE-ANCHORED by CTKL-01 Addendum D (migration 0222): the v2 FINAL and half coordinators are their v1 without the Same-SP
+ * sequence argument, with the same two non-retryable PT409 refusals each (exactly those messages), counted apart like the
+ * half coordinator (the 23 stay 23). service_role executes v2; v1 is executable by no role. verify-migration-0222 proves it.
+ */
+const V2_PT409 = { names: V2_NAMES.map((name) => `public.${name}`), messages: ['STALE_CONVERSATIONAL_FOCUS_CONTEXT', 'STALE_THREAD_IDENTITY_CONTEXT'] };
 
 // ------------------------------------------------------------------ session helpers
 /** A Data-API-shaped session inside the caller's transaction: the role PostgREST switches to, with its claims. */
@@ -326,6 +336,14 @@ async function verifyCatalog(report) {
       'execute_post_response_hypothesis_update_batch_v1_core', 'rotate_shared_world_invite_credential_v1']) {
       for (const role of ['anon', 'authenticated', 'service_role']) assert.equal(await executes(role, core), false, `${role} cannot execute the core ${core}`);
     }
+    // RE-ANCHORED by CTKL-01 Addendum D (0222): service_role executes the v2 coordinators; v1 is executable by no role.
+    if (await exactInputRevalidationApplied(rows)) {
+      delete entryRoles[RETIRED_V1_NAMES[1]];
+      for (const name of V2_NAMES) entryRoles[name] = 'service_role';
+      for (const name of RETIRED_V1_NAMES) {
+        for (const role of ['anon', 'authenticated', 'service_role']) assert.equal(await executes(role, name), false, `${role} cannot execute the retired ${name}`);
+      }
+    }
     for (const [entry, role] of Object.entries(entryRoles)) {
       assert.equal(await executes(role, entry), true, `${role} still executes ${entry}`);
       assert.equal(await executes('anon', entry), false, `anon cannot execute ${entry}`);
@@ -336,13 +354,15 @@ async function verifyCatalog(report) {
     const analysis = await analyse();
     const raisers = [...new Set(raiseCensus(analysis).filter((r) => r.code === 'PT409').map((r) => r.signature.slice(0, r.signature.indexOf('('))))].sort();
     const [{ shared }] = await rows("SELECT to_regprocedure('public.begin_ai_provider_call_v2(uuid, uuid, uuid, uuid, text, text, text, text, text)') IS NOT NULL AS shared");
-    const prior = PRIOR_PT409.filter((name) => shared || name !== 'public.begin_ai_provider_call_v2');
+    const [{ settleV3 }] = await rows("SELECT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'settle_ai_provider_call_v3' AND pronamespace = 'public'::regnamespace) AS \"settleV3\"");
+    const prior = PRIOR_PT409.filter((name) => shared || name !== 'public.begin_ai_provider_call_v2').filter((name) => settleV3 || name !== 'public.settle_ai_provider_call_v3');
     const [{ voice }] = await rows("SELECT to_regclass('voice_private.reply_speech_segments') IS NOT NULL AS voice");
     const [{ fast }] = await rows("SELECT to_regclass('voice_private.live_reply_streams') IS NOT NULL AS fast");
     const [{ liveCall }] = await rows("SELECT to_regclass('public.conversation_call_turns') IS NOT NULL AS \"liveCall\"");
     const halves = await liveCallHalvesApplied(rows);
+    const revalidation = await exactInputRevalidationApplied(rows);
     const expected = [...prior, ...(voice ? [VOICE_PT409.name] : []), ...(fast ? FAST_VOICE_PT409 : []), ...(liveCall ? LIVE_CALL_PT409 : []),
-      ...(halves ? [HALF_PT409.name] : []),
+      ...(halves ? [HALF_PT409.name] : []), ...(revalidation ? V2_PT409.names : []),
       ...TARGETS.filter((t) => t.sites !== 'CATCHER').map((t) => `public.${t.live}`)].sort();
     assert.deepEqual(raisers, expected);
     const voiceSites = raiseCensus(analysis).filter((r) => r.code === 'PT409' && r.signature.startsWith(`${VOICE_PT409.name}(`));
@@ -357,7 +377,11 @@ async function verifyCatalog(report) {
     }
     const halfSites = raiseCensus(analysis).filter((r) => r.code === 'PT409' && r.signature.startsWith(`${HALF_PT409.name}(`));
     assert.deepEqual(halfSites.map((r) => r.message).sort(), halves ? HALF_PT409.messages : [], '0191: exactly the two stale-token sites of the half coordinator');
-    const ledgerOrVoice = [...PRIOR_PT409, VOICE_PT409.name, ...FAST_VOICE_PT409, ...LIVE_CALL_PT409, HALF_PT409.name];
+    for (const name of V2_PT409.names) {
+      const sites = raiseCensus(analysis).filter((r) => r.code === 'PT409' && r.signature.startsWith(`${name}(`));
+      assert.deepEqual(sites.map((r) => r.message).sort(), revalidation ? V2_PT409.messages : [], `0222: exactly the two stale-token sites of ${name}`);
+    }
+    const ledgerOrVoice = [...PRIOR_PT409, VOICE_PT409.name, ...FAST_VOICE_PT409, ...LIVE_CALL_PT409, HALF_PT409.name, ...V2_PT409.names];
     assert.equal(raiseCensus(analysis).filter((r) => r.code === 'PT409' && !ledgerOrVoice.some((p) => r.signature.startsWith(`${p}(`))).length, 23, '23 stale-state sites');
   });
 }
@@ -509,7 +533,12 @@ async function verifyGuard(analysis = null) {
   const entries = new Map(entryPoints(a).map((e) => [e.name, e]));
   const findings = a.findings.filter((x) => !(x.kind === 'DYNAMIC_SQL' && x.signature === 'public.historical_event_identity_conflict_v1(text,uuid,jsonb)'));
   assert.deepEqual(findings, [], `every finding of the analysis is discharged: ${JSON.stringify(findings)}`);
-  for (const [name, messages] of Object.entries(DETERMINISTIC)) {
+  // RE-ANCHORED by CTKL-01 Addendum D (0222): the FINAL coordinator's Data API entry point is v2 once 0222 is applied (v1 is
+  // executable by no role, so it is no entry point); v2 answers exactly v1's two stale refusals with PT409.
+  const deterministic = entries.has(V2_NAMES[1])
+    ? Object.fromEntries(Object.entries(DETERMINISTIC).map(([name, messages]) => [name === RETIRED_V1_NAMES[1] ? V2_NAMES[1] : name, messages]))
+    : DETERMINISTIC;
+  for (const [name, messages] of Object.entries(deterministic)) {
     const e = entries.get(name);
     assert.ok(e, `${name} is a Data API entry point`);
     assert.deepEqual(e.retryable, [], `${name} lets no 40001 / 40P01 escape`);
@@ -520,7 +549,7 @@ async function verifyGuard(analysis = null) {
   for (const e of retained) {
     assert.deepEqual(e.retryable.map((x) => `${x.code}|${x.message}|${x.origin}`), [RETAINED[e.name][0]], `${e.name} lets exactly its classified raise escape`);
   }
-  const absorbed = [...entries.values()].filter((e) => e.reachesRetryableRaise && e.retryable.length === 0 && !(e.name in DETERMINISTIC));
+  const absorbed = [...entries.values()].filter((e) => e.reachesRetryableRaise && e.retryable.length === 0 && !(e.name in deterministic));
   const writerV2 = entries.has('complete_shared_semantic_place_v2');
   const recovered = entries.has('open_my_replay_selection_v1');
   const expectedAbsorbed = ABSORBED.filter((name) => name !== (writerV2 ? 'complete_shared_semantic_place_v1' : 'complete_shared_semantic_place_v2'))

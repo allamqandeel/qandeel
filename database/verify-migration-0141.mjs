@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import process from 'node:process';
 import pg from 'pg';
+import { finalCoordinatorName } from './ctkl-01-0222-anchor.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -195,7 +196,10 @@ async function verifyBoundary() {
     WHERE n.nspname = 'public' AND p.proname LIKE 'commit\\_%' AND has_function_privilege('service_role', p.oid, 'EXECUTE') ORDER BY 1`);
   assert.deepEqual(committing.filter((f) => /\bshared_private\./u.test(f.prosrc)).map((f) => f.proname), [],
     'no service_role `commit_%` endpoint reaches the Shared shared_private surface');
-  assert.ok(committing.some((f) => f.proname === 'commit_finalized_exchange_with_full_semantic_chain_v1'),
+  // RE-ANCHORED by CTKL-01 Addendum D (0222): the FINAL coordinator service_role executes is v2 once 0222 is applied (v1 is
+  // revoked from every role); the census itself is unchanged.
+  const finalCoordinator = await finalCoordinatorName(rows);
+  assert.ok(committing.some((f) => f.proname === finalCoordinator),
     'the historical T-03D FINAL coordinator keeps its service_role authority');
 
   stage = 'boundary: an unknown source kind is refused; a client cannot run the server pass';

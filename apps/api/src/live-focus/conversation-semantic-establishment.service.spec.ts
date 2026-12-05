@@ -586,7 +586,10 @@ describe('the finalized-exchange FINAL chain with effective LF (cases 59-71)', (
       [A1_ID, 'THREAD', T_AHMED, true, 'RETURN_TO_THREAD'],
       [A2_ID, 'THREAD', T_AHMED, false, null],
     ]);
-    expect([request.expectedCurrentSp, request.expectedSameSpEventSequence, request.expectedWorldThreadIdentityVersion]).toEqual([1, 3, 1]);
+    // RE-ANCHORED by CTKL-01 Addendum D (0222; declared): the commit carries exactly its two input versions - current_sp and
+    // the world Thread identity version - and no Same-SP sequence (the context's sequence 3 is not an analysis input).
+    expect([request.expectedCurrentSp, request.expectedWorldThreadIdentityVersion]).toEqual([1, 1]);
+    expect('expectedSameSpEventSequence' in request).toBe(false);
   });
 
   it('66. a later CU never alters an earlier LF: the reduction is sequential and the payloads are fixed before the commit', async () => {
@@ -672,7 +675,8 @@ describe('bounded recovery with BOTH stale authorities and no third one (cases 7
     const result = await b.service.establish(USER, exchange);
     expect(b.h.calls).toEqual(['snapshot:USER', 'snapshot:ASSISTANT', 'context', 'dossiers', 'commit', 'snapshot:USER', 'snapshot:ASSISTANT', 'context', 'dossiers', 'commit']);
     expect(providerCounts(b)).toEqual([2, 8, 4, 0, 0]);
-    expect(b.h.commitRequests.map((r) => [r.expectedCurrentSp, r.expectedSameSpEventSequence])).toEqual([[null, 0], [2, 1]]);
+    // RE-ANCHORED by CTKL-01 Addendum D (0222; declared): each attempt carries the current_sp of ITS context, never a sequence.
+    expect(b.h.commitRequests.map((r) => [r.expectedCurrentSp, 'expectedSameSpEventSequence' in r])).toEqual([[null, false], [2, false]]);
     expect(result.temporal?.liveHead).toBe(4);
   });
 
@@ -904,7 +908,9 @@ describe('S8B-05 CP3: call half establishment and the shared background permit',
     expect(b.segmentation.requests.map((r) => r.sourceRole)).toEqual(['USER']);
     expect(b.focus.requests.map((r) => r.currentCu.cuId)).toEqual([U1_ID, U2_ID]);
     const [request] = b.commitCallHalfWithFullSemanticChain.mock.calls[0];
-    expect(request).toMatchObject({ callId: CALL, callTurnIndex: 1, half: 'USER', sourceTurnId: USER_TURN, batchId: USER_BATCH, expectedCurrentSp: null, expectedSameSpEventSequence: 0, expectedWorldThreadIdentityVersion: 0 });
+    // RE-ANCHORED by CTKL-01 Addendum D (0222; declared): the v2 half commit carries no Same-SP sequence.
+    expect(request).toMatchObject({ callId: CALL, callTurnIndex: 1, half: 'USER', sourceTurnId: USER_TURN, batchId: USER_BATCH, expectedCurrentSp: null, expectedWorldThreadIdentityVersion: 0 });
+    expect('expectedSameSpEventSequence' in request).toBe(false);
     expect([request.units.length, request.focusUnits.length, request.threadUnits.length, request.lifecycleUnits.length, request.liveFocusUnits.length]).toEqual([2, 2, 2, 2, 2]);
     expect(result.delivery.committedEvents.map((e) => [e.firstSp, e.lastSp])).toEqual([[1, 2]]);
     expect(b.h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
@@ -929,7 +935,9 @@ describe('S8B-05 CP3: call half establishment and the shared background permit',
     expect(result.outcome).toBe('REPLAYED');
     expect(b.segmentation.requests).toHaveLength(0);
     expect(b.h.readRuntimeContext).not.toHaveBeenCalled();
-    expect(b.commitCallHalfWithFullSemanticChain.mock.calls[0][0]).toMatchObject({ units: [], focusUnits: [], liveFocusUnits: [], expectedSameSpEventSequence: 0 });
+    // RE-ANCHORED by CTKL-01 Addendum D (0222; declared): the replay payload carries no Same-SP sequence either.
+    expect(b.commitCallHalfWithFullSemanticChain.mock.calls[0][0]).toMatchObject({ units: [], focusUnits: [], liveFocusUnits: [], expectedCurrentSp: null, expectedWorldThreadIdentityVersion: 0 });
+    expect('expectedSameSpEventSequence' in b.commitCallHalfWithFullSemanticChain.mock.calls[0][0]).toBe(false);
   });
 
   it('a partial half fails closed before any provider', async () => {

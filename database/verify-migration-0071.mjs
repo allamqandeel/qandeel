@@ -26,6 +26,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';
 import pg from 'pg';
 import { liveCallHalvesApplied } from './live-call-0191-substitutions.mjs';
+import { EXCHANGE_V2, exactInputRevalidationApplied } from './ctkl-01-0222-anchor.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -267,7 +268,32 @@ const lfChange = (session, unitId, kind, ref, reason) => ({
 const lfSame = (unitId, kind, ref) => ({ unit_id: unitId, effective_kind: kind, effective_ref: ref, transition: false, reason_code: null, transition_event_id: null });
 const lfNone = (unitId) => lfSame(unitId, 'NONE', null);
 
-const exchange = (session, user, userTurn, userBatch, userUnits, userBundles, userThreads, userLifecycle, userLiveFocus,
+// RE-ANCHORED by CTKL-01 Addendum D (0222): this verifier proves the v1 FINAL coordinator's own behaviour (its provenance,
+// the Same-SP sequence check included). 0222 revokes v1 from every role and gives service_role v2, so once 0222 is applied
+// the scenarios that called v1 as service_role call it as its owner (postgres) and restore the caller's role after a successful call (a refused call is
+// rolled back to its savepoint, which restores the role itself). The application-role posture is asserted separately.
+let v1Retired = null;
+async function asV1Owner(operation) {
+  if (v1Retired === null) v1Retired = await exactInputRevalidationApplied(rows);
+  if (!v1Retired) return operation();
+  const [{ role }] = await rows('SELECT current_user AS role');
+  if (role !== 'service_role') return operation(); // anon / authenticated stay refused exactly as before
+  await q('RESET ROLE');
+  const result = await operation();
+  await q(`SET LOCAL ROLE ${role}`);
+  return result;
+}
+const exchange = (...args) => asV1Owner(() => exchangeV1(...args));
+/** The v2 FINAL coordinator (0222) as service_role calls it: v1's arguments without the Same-SP sequence. */
+const exchangeV2 = (session, user, userTurn, userBatch, userUnits, userBundles, userThreads, userLifecycle, userLiveFocus,
+  assistantTurn, assistantBatch, assistantUnits, assistantBundles, assistantThreads, assistantLifecycle, assistantLiveFocus, token) =>
+  rows(`SELECT * FROM commit_finalized_exchange_with_full_semantic_chain_v2(
+    $1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,
+    $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43)`,
+  [session, user, userTurn, userBatch, JSON.stringify(userUnits), JSON.stringify(userBundles), JSON.stringify(userThreads), JSON.stringify(userLifecycle), JSON.stringify(userLiveFocus),
+    assistantTurn, assistantBatch, JSON.stringify(assistantUnits), JSON.stringify(assistantBundles), JSON.stringify(assistantThreads), JSON.stringify(assistantLifecycle), JSON.stringify(assistantLiveFocus),
+    ...PROVENANCE, ...FOCUS_PROVENANCE, ...THREAD_PROVENANCE, ...CONTINUITY_PROVENANCE, LF_REDUCER_VERSION, token.sp, token.version]);
+const exchangeV1 = (session, user, userTurn, userBatch, userUnits, userBundles, userThreads, userLifecycle, userLiveFocus,
   assistantTurn, assistantBatch, assistantUnits, assistantBundles, assistantThreads, assistantLifecycle, assistantLiveFocus, token) =>
   rows(`SELECT * FROM commit_finalized_exchange_with_full_semantic_chain_v1(
     $1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,
@@ -455,9 +481,12 @@ async function verifyStaticAuthority() {
   // its two reads, the 0070 dossier page and the T-03A2 snapshot read;
   // authenticated executes exactly the two LF delivery reads beside the two
   // T-03A2 delivery reads; anon executes nothing; no table is reachable.
-  const serviceExecutable = [FINAL_COORDINATOR, FINAL_SNAPSHOT, FINAL_CONTEXT, DOSSIER_PAGE, LEGACY_SNAPSHOT];
+  // RE-ANCHORED by CTKL-01 Addendum D (0222): once 0222 is applied the final coordinator service_role executes is v2, and
+  // v1 (still listed, still existing) is executable by no role; v2 is held to the same posture below.
+  const v2Applied = await exactInputRevalidationApplied(rows);
+  const serviceExecutable = [...(v2Applied ? [EXCHANGE_V2] : [FINAL_COORDINATOR]), FINAL_SNAPSHOT, FINAL_CONTEXT, DOSSIER_PAGE, LEGACY_SNAPSHOT];
   const authenticatedExecutable = [LF_STATE_READ, LF_EVENTS_READ, TEMPORAL_STATE, DELIVERY_EVENTS];
-  const everything = [...lfFunctions.map(([signature]) => signature), DOSSIER_PAGE, LIFECYCLE_WRITER, LIFECYCLE_COORDINATOR, LIFECYCLE_SNAPSHOT, LIFECYCLE_CONTEXT, LIFECYCLE_AUDIT,
+  const everything = [...lfFunctions.map(([signature]) => signature), ...(v2Applied ? [EXCHANGE_V2] : []), DOSSIER_PAGE, LIFECYCLE_WRITER, LIFECYCLE_COORDINATOR, LIFECYCLE_SNAPSHOT, LIFECYCLE_CONTEXT, LIFECYCLE_AUDIT,
     THREAD_WRITER, THREAD_COORDINATOR, FOCUS_WRITER, FOCUS_COORDINATOR, SAME_SP_HELPER, LEGACY_PRODUCER, LEGACY_COORDINATOR, LEGACY_SNAPSHOT, TEMPORAL_STATE, DELIVERY_EVENTS];
   for (const role of ['anon', 'authenticated', 'service_role']) {
     for (const signature of everything) {
@@ -483,6 +512,7 @@ async function verifyStaticAuthority() {
   // by verify-migration-0145) is outside T-03D's ownership and outside this census.
   const COMMIT_FAMILY = "n.nspname='public' AND (p.proname LIKE 'commit\\_conversation\\_units%' OR p.proname LIKE 'commit\\_finalized\\_exchange%')";
   const halves = await liveCallHalvesApplied(rows);
+  const revalidation = await exactInputRevalidationApplied(rows);
   const family = await rows(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE ${COMMIT_FAMILY} ORDER BY p.proname`);
   eq(family.map((r) => r.proname), [
     'commit_conversation_units_v1', 'commit_conversation_units_with_focus_thread_lifecycle_v1', 'commit_conversation_units_with_focus_and_thread_v1',
@@ -492,10 +522,15 @@ async function verifyStaticAuthority() {
     // RE-ANCHORED by S8B-05 CP3 (migration 0191): the half coordinator of a numbered call turn joins the family (CA-05-01
     // R3, the D-05 amendment of contract v1.1 §1.5); verify-migration-0191 proves it.
     ...(halves ? ['commit_conversation_units_call_half_v1'] : []),
+    // RE-ANCHORED by CTKL-01 Addendum D (migration 0222): the v2 FINAL and half coordinators join the family (v1 stays,
+    // executable by no role); verify-migration-0222 proves them.
+    ...(revalidation ? ['commit_conversation_units_call_half_v2', 'commit_finalized_exchange_with_full_semantic_chain_v2'] : []),
   ].sort(), 'the T-03D conversation commit family is exactly the legacy, focus, Thread, lifecycle and FINAL committers');
   const committing = await rows(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE ${COMMIT_FAMILY} AND has_function_privilege('service_role', p.oid, 'EXECUTE') ORDER BY p.proname`);
   // After 0191 (D-05 as amended): the FINAL coordinator and the half coordinator, the writer still for no role.
-  eq(committing.map((r) => r.proname), [...(halves ? ['commit_conversation_units_call_half_v1'] : []), 'commit_finalized_exchange_with_full_semantic_chain_v1'],
+  // RE-ANCHORED by CTKL-01 Addendum D (0222): after 0222 the two committing functions are the v2 coordinators.
+  eq(committing.map((r) => r.proname), revalidation ? ['commit_conversation_units_call_half_v2', 'commit_finalized_exchange_with_full_semantic_chain_v2']
+    : [...(halves ? ['commit_conversation_units_call_half_v1'] : []), 'commit_finalized_exchange_with_full_semantic_chain_v1'],
     'exactly ONE committing function is executable by service_role after T-03D (and the 0191 half coordinator)');
   // The LF domain and nothing beside it.
   const columns = async (table) => (await rows("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name=$1 ORDER BY ordinal_position", [table])).map((c) => c.column_name);
@@ -1221,7 +1256,11 @@ async function verifyImmutabilityAndAcl(owner, world, other) {
     await rejected(() => q('SELECT * FROM public.conversation_live_focus_transitions LIMIT 1'), 'permission denied', ['42501']);
     if (role === 'service_role') {
       // The ONE live mutation path and its reads, as the application role: an exact replay through the FINAL coordinator.
-      const [replayed] = await exchange(...replayArgs(world, { sp: 42, seq: 0, version: '42' }));
+      // RE-ANCHORED by CTKL-01 Addendum D (0222): once 0222 is applied service_role commits through v2 (v1 refused, 42501).
+      const [replayed] = (await exactInputRevalidationApplied(rows))
+        ? await exchangeV2(...replayArgs(world, { sp: 42, seq: 0, version: '42' }))
+        : await exchange(...replayArgs(world, { sp: 42, seq: 0, version: '42' }));
+      if (await exactInputRevalidationApplied(rows)) await rejected(() => exchangeV1(...replayArgs(world, { sp: 42, seq: 0, version: '42' })), 'permission denied', ['42501']);
       eq(lfOf(replayed), { kind: 'THREAD', ref: threads.ahmed, sp: 3 }, 'service_role commits (here: replays) through the FINAL coordinator');
       strict((await snapshot(session, owner, world.turns.userTurn, world.userBatch)).full_semantic_capture_state, 'COMPLETE', 'service_role reads the FINAL snapshot');
       strict((await runtimeContext(session, owner)).current_live_focus_kind, 'THREAD', 'service_role reads the FINAL context');

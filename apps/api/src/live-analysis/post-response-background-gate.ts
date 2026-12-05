@@ -1,11 +1,11 @@
 // S8B-05 CP3 - the post-response execution's place in the shared background work (contract v1.1 §1.6, v1.2 A1 §3),
 // as AMENDED by the Product Owner's "Live Intelligence & Analysis Execution Recovery" decision (2026-12-05) and the
-// CTKL-01 Analysis Execution Architecture (AEA, M1).
+// CTKL-01 Analysis Execution Architecture (AEA, M1, as amended by Addendum D).
 //
 // One post-response delivery is one unit of background provider work: it takes ONE shared background permit (L2
-// respected, A1 §3 - unchanged). It no longer takes the session's semantic lease for the delivery: the lease now covers
-// only the post-response writes that advance the Session Semantic Clock, each inside a short session write lease taken
-// right before its RPC and released right after it (`session-write-lease.ts`), never across a provider call. A permit not
+// respected, A1 §3 - unchanged). It takes NO session semantic lease at all, neither for the delivery nor for a write: the
+// analysis commits revalidate exactly their inputs (migration 0222: current_sp and the world Thread identity version),
+// which no post-response write moves, and each write still serializes on the Session clock row lock. A permit not
 // granted in time leaves the delivery not started (null): the consumer keeps the entry and retries it in-process with a
 // bounded backoff. Delayed, never cancelled and never dropped; the dispatcher, its semantics and its budget are untouched.
 

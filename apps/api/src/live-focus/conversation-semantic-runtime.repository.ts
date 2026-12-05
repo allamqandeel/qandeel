@@ -302,9 +302,12 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
     }
   }
 
+  // CTKL-01 (migration 0222, Addendum D): both commits revalidate exactly their analysis inputs - current_sp and the world
+  // Thread identity version - never the Same-SP event sequence, which post-response captures advance without changing any
+  // input; v1 is retired (no role may call it).
   async commitFinalizedExchangeWithFullSemanticChain(request: CommitFinalizedExchangeWithFullSemanticChainRequest): Promise<FinalizedExchangeWithFullSemanticChainResult> {
     try {
-      const rows = await this.serviceApi.rpc<unknown[]>('commit_finalized_exchange_with_full_semantic_chain_v1', {
+      const rows = await this.serviceApi.rpc<unknown[]>('commit_finalized_exchange_with_full_semantic_chain_v2', {
         p_session_id: request.sessionId,
         p_user_id: request.userId,
         p_user_source_turn_id: request.userSourceTurnId,
@@ -347,7 +350,6 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
         p_lifecycle_reducer_version: request.lifecycleReducerVersion,
         p_lf_reducer_version: request.lfReducerVersion,
         p_expected_current_sp: request.expectedCurrentSp,
-        p_expected_same_sp_event_sequence: request.expectedSameSpEventSequence,
         p_expected_world_thread_identity_version: request.expectedWorldThreadIdentityVersion,
       });
       return mapFinalizedExchangeWithFullSemanticChainResult(Array.isArray(rows) ? rows[0] : undefined);
@@ -358,7 +360,7 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
 
   async commitCallHalfWithFullSemanticChain(request: CommitCallHalfWithFullSemanticChainRequest): Promise<CallHalfWithFullSemanticChainResult> {
     try {
-      const rows = await this.serviceApi.rpc<unknown[]>('commit_conversation_units_call_half_v1', {
+      const rows = await this.serviceApi.rpc<unknown[]>('commit_conversation_units_call_half_v2', {
         p_session_id: request.sessionId,
         p_user_id: request.userId,
         p_call_id: request.callId,
@@ -397,7 +399,6 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
         p_lifecycle_reducer_version: request.lifecycleReducerVersion,
         p_lf_reducer_version: request.lfReducerVersion,
         p_expected_current_sp: request.expectedCurrentSp,
-        p_expected_same_sp_event_sequence: request.expectedSameSpEventSequence,
         p_expected_world_thread_identity_version: request.expectedWorldThreadIdentityVersion,
       });
       return mapCallHalfWithFullSemanticChainResult(Array.isArray(rows) ? rows[0] : undefined);

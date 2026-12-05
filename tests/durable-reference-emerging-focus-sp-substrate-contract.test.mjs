@@ -280,7 +280,10 @@ test('the new writer, coordinator and context read are production-inert; the T-0
   for (const file of [...listFiles(join(rootPath, 'apps/api/scripts')), ...listFiles(join(rootPath, 'apps/mobile/src'))].map(relative)) {
     if (file === SEMANTIC_CHAIN_FIXTURE) {
       assert.doesNotMatch(read(file), /with_focus_v1|focus_runtime_context|durable-focus|canonicaliz/u, `${file} reaches no T-03B1b1 writer, context read or canonicalizer`);
-      assert.match(read(file), /commit_finalized_exchange_with_full_semantic_chain_v1/u, `${file} establishes the exchange through the ONE production coordinator`);
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0222, Addendum D, 2026-12-05; declared): the ONE production
+      // coordinator is now the 0222 v2 of 0071's (v1 is executable by no role), so the fixture names v2 and never v1.
+      assert.match(read(file), /commit_finalized_exchange_with_full_semantic_chain_v2/u, `${file} establishes the exchange through the ONE production coordinator`);
+      assert.doesNotMatch(read(file), /commit_finalized_exchange_with_full_semantic_chain_v1/u, `${file} never calls the retired v1 coordinator`);
       continue;
     }
     if (file === INTEL_04_PROOF) {

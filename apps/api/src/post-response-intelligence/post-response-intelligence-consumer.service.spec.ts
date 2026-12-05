@@ -92,7 +92,7 @@ function harness(options: { concurrency?: number; withGate?: boolean; dispatch?:
   h.gate = { enter: jest.fn(async () => ({ release: jest.fn(async () => undefined) })) };
   h.telemetry = { recordPostResponseDispatch: jest.fn(), recordPostResponseReadinessWait: jest.fn() };
   const service = new PostResponseIntelligenceConsumerService(redis as unknown as PostResponseRedisConsumer, { dispatch: h.dispatch } as unknown as PostResponseIntelligenceDispatcherService,
-    h.telemetry as never, options.withGate === false ? undefined : h.gate as unknown as PostResponseBackgroundGate, { readiness: h.readiness! }, { rpc: jest.fn() } as never, options.recovery);
+    h.telemetry as never, options.withGate === false ? undefined : h.gate as unknown as PostResponseBackgroundGate, { readiness: h.readiness! }, options.recovery);
   h.service = service;
   let task: Promise<void> | undefined;
   h.run = () => { task = (service as unknown as { run(): Promise<void> }).run(); return task; };

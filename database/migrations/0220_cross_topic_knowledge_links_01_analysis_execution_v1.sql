@@ -1,7 +1,8 @@
 -- =====================================================================================================================
 -- 0220 — CROSS-TOPIC-KNOWLEDGE-LINKS-01 (RECOVERY-01 Task 6): THE ANALYSIS EXECUTION ARCHITECTURE CORRECTION (the Product
 -- Owner's "Live Intelligence & Analysis Execution Recovery" decision, 2026-12-05: concurrent intelligence execution with
--- ordered, causally safe knowledge persistence). The database half of AEA-DESIGN-v1 (M1, S2, S3 + M3).
+-- ordered, causally safe knowledge persistence). The database half of AEA-DESIGN-v1 (S3 + M3; M1 / S2 as amended by
+-- Addendum D: post-response takes no session lease at all, see item 1).
 --
 -- The demonstrated facts (the M1 classification, file:line for every claim):
 --   * The ONLY way post-response work can fail a live analysis half's commit is by advancing the Session Semantic Clock's
@@ -17,16 +18,12 @@
 --
 -- What this migration adds (service_role only, SECURITY DEFINER, search_path '', schema-qualified):
 --
---   1. THE SHORT SESSION WRITE LEASE. server_acquire_session_semantic_write_lease_v1(user, session, holder) is 0191's
---      server_acquire_session_semantic_lease_v1 rule exactly - NOT_FOUND for a Session that is not the person's,
---      NOT_REQUIRED for a Session with no unended call and no open call analysis item (a text Session is unchanged),
---      ACQUIRED through voice_private.take_session_semantic_lease_v1 with holder kind POST_RESPONSE, BUSY with the
---      reservation of the next turn for 0191's reservation_seconds (which the worker's claim honours) - except the lease
---      length: write_lease_seconds = 15 (voice_private.session_semantic_write_lease_policy_v1, a constant of this
---      migration; 0191's policy function is not touched). The API takes it right before one clock-advancing write RPC and
---      releases it right after, through the EXISTING server_release_session_semantic_lease_v1 (fenced by holder: it drops
---      only that holder's lease and only that holder's reservation). A holder that dies blocks the analysis worker for
---      at most 15 s, not 120 s. The 0191 acquire, release, take and drop are unchanged and keep serving their callers.
+--   1. (RETIRED BEFORE SHIPPING.) This migration first carried a SHORT session write lease for the clock-advancing
+--      post-response writes. CTKL-01 Addendum D superseded it before 0220 was ever pushed: the half and exchange commits
+--      now revalidate exactly their analysis inputs (0222: current_sp and the world Thread identity version, not the
+--      Same-SP event sequence), so a post-response write can no longer make an analysis commit stale and post-response
+--      takes no session lease at all. Nothing of the write lease remains here; the 0191 acquire, release, take and drop
+--      are unchanged and keep serving the call-analysis worker.
 --   2. READINESS BEFORE ACQUIRE. server_post_response_readiness_v1(user, session, source turn) -> (frontier,
 --      pending_predecessor_turn_id), STABLE, asked by the consumer BEFORE the ledger acquire, so a not-ready delivery
 --      acquires nothing and consumes no attempt (AEA-DESIGN-v1 Addendum A; the coordinator's decisions of 2026-12-05):
@@ -106,45 +103,8 @@ BEGIN
 END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 1. THE SHORT SESSION WRITE LEASE (M1).
+-- 1. (Retired before shipping: the short session write lease, superseded by 0222's exact-input revalidation.)
 -- ---------------------------------------------------------------------------------------------------------------------
--- The write lease outlasts one protected write RPC (a short transaction, no provider call) by a wide margin; a holder that
--- dies frees the worker after at most this long. 0191's item lease (120 s) and reservation (10 s) are unchanged.
-CREATE FUNCTION voice_private.session_semantic_write_lease_policy_v1(OUT write_lease_seconds integer)
-LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT 15;
-$$;
-
--- 0191's acquire rule (server_acquire_session_semantic_lease_v1) exactly, with the short write lease.
-CREATE FUNCTION public.server_acquire_session_semantic_write_lease_v1(p_user_id uuid, p_session_id uuid, p_holder uuid)
-RETURNS TABLE (outcome text, lease_until timestamptz)
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
-DECLARE
-  policy record;
-  v_write_lease_seconds integer;
-BEGIN
-  SELECT * INTO policy FROM voice_private.call_analysis_policy_v1();
-  SELECT w.write_lease_seconds INTO v_write_lease_seconds FROM voice_private.session_semantic_write_lease_policy_v1() w;
-  IF p_user_id IS NULL OR p_session_id IS NULL OR p_holder IS NULL THEN
-    RAISE EXCEPTION 'VOICE_REQUEST_INVALID' USING ERRCODE = '22023';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.conversation_sessions s WHERE s.id = p_session_id AND s.user_id = p_user_id) THEN
-    RETURN QUERY SELECT 'NOT_FOUND'::text, NULL::timestamptz; RETURN;
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM voice_private.calls c WHERE c.session_id = p_session_id AND c.state <> 'ENDED')
-     AND NOT EXISTS (SELECT 1 FROM voice_private.call_analysis_queue q
-                      WHERE q.session_id = p_session_id AND q.queue_state NOT IN ('COMPLETE', 'ABANDONED_INTEGRITY')) THEN
-    RETURN QUERY SELECT 'NOT_REQUIRED'::text, NULL::timestamptz; RETURN;
-  END IF;
-  IF voice_private.take_session_semantic_lease_v1(p_session_id, p_user_id, p_holder, 'POST_RESPONSE', v_write_lease_seconds) THEN
-    RETURN QUERY SELECT 'ACQUIRED'::text, l.lease_until FROM voice_private.session_semantic_leases l WHERE l.session_id = p_session_id;
-    RETURN;
-  END IF;
-  UPDATE voice_private.session_semantic_leases l
-     SET reserved_by = p_holder, reserved_until = clock_timestamp() + make_interval(secs => policy.reservation_seconds)
-   WHERE l.session_id = p_session_id AND (l.reserved_by IS NULL OR l.reserved_until <= clock_timestamp() OR l.reserved_by = p_holder);
-  RETURN QUERY SELECT 'BUSY'::text, NULL::timestamptz;
-END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. READINESS BEFORE ACQUIRE (S3 + M3) AND ITS INDEXES.
@@ -317,17 +277,12 @@ ALTER TABLE public.post_response_intelligence_executions
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. OWNERSHIP AND LEAST PRIVILEGE: the server channel only; the policy constants no role's.
 -- ---------------------------------------------------------------------------------------------------------------------
-ALTER FUNCTION voice_private.session_semantic_write_lease_policy_v1() OWNER TO postgres;
 ALTER FUNCTION voice_private.post_response_ordering_epoch_v1() OWNER TO postgres;
-ALTER FUNCTION public.server_acquire_session_semantic_write_lease_v1(uuid, uuid, uuid) OWNER TO postgres;
 ALTER FUNCTION public.server_post_response_readiness_v1(uuid, uuid, uuid) OWNER TO postgres;
 ALTER FUNCTION public.background_reevaluate_withdrawn_hypothesis_evidence_v2(uuid, uuid, integer) OWNER TO postgres;
-REVOKE ALL ON FUNCTION voice_private.session_semantic_write_lease_policy_v1() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION voice_private.post_response_ordering_epoch_v1() FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION public.server_acquire_session_semantic_write_lease_v1(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.server_post_response_readiness_v1(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.background_reevaluate_withdrawn_hypothesis_evidence_v2(uuid, uuid, integer) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.server_acquire_session_semantic_write_lease_v1(uuid, uuid, uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.server_post_response_readiness_v1(uuid, uuid, uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.background_reevaluate_withdrawn_hypothesis_evidence_v2(uuid, uuid, integer) TO service_role;
 
@@ -338,16 +293,18 @@ DO $$
 DECLARE
   fn text;
 BEGIN
-  IF (SELECT w.write_lease_seconds FROM voice_private.session_semantic_write_lease_policy_v1() w) <> 15
-     OR (SELECT p.item_lease_seconds FROM voice_private.call_analysis_policy_v1() p) <> 120
+  IF (SELECT p.item_lease_seconds FROM voice_private.call_analysis_policy_v1() p) <> 120
      OR (SELECT p.reservation_seconds FROM voice_private.call_analysis_policy_v1() p) <> 10 THEN
-    RAISE EXCEPTION '0220: the write lease is 15 s; 0191''s item lease (120 s) and reservation (10 s) are unchanged';
+    RAISE EXCEPTION '0220: 0191''s item lease (120 s) and reservation (10 s) are unchanged';
   END IF;
   IF position('policy.item_lease_seconds' IN (SELECT p.prosrc FROM pg_proc p
-       WHERE p.oid = 'public.server_acquire_session_semantic_lease_v1(uuid,uuid,uuid)'::regprocedure)) = 0
-     OR position('v_write_lease_seconds' IN (SELECT p.prosrc FROM pg_proc p
-       WHERE p.oid = 'public.server_acquire_session_semantic_write_lease_v1(uuid,uuid,uuid)'::regprocedure)) = 0 THEN
-    RAISE EXCEPTION '0220: 0191''s acquire keeps its item lease; the write lease acquire uses the write lease';
+       WHERE p.oid = 'public.server_acquire_session_semantic_lease_v1(uuid,uuid,uuid)'::regprocedure)) = 0 THEN
+    RAISE EXCEPTION '0220: 0191''s acquire keeps its item lease';
+  END IF;
+  -- Retired before shipping (Addendum D): no session write lease exists.
+  IF to_regprocedure('public.server_acquire_session_semantic_write_lease_v1(uuid,uuid,uuid)') IS NOT NULL
+     OR to_regprocedure('voice_private.session_semantic_write_lease_policy_v1()') IS NOT NULL THEN
+    RAISE EXCEPTION '0220: the short session write lease is retired';
   END IF;
   IF position('CTKL-01 (0220)' IN (SELECT p.prosrc FROM pg_proc p
        WHERE p.oid = 'public.background_reevaluate_withdrawn_hypothesis_evidence_v2(uuid,uuid,integer)'::regprocedure)) = 0 THEN
@@ -357,7 +314,6 @@ BEGIN
     RAISE EXCEPTION '0220: readiness is a STABLE read';
   END IF;
   FOREACH fn IN ARRAY ARRAY[
-    'public.server_acquire_session_semantic_write_lease_v1(uuid,uuid,uuid)',
     'public.server_post_response_readiness_v1(uuid,uuid,uuid)',
     'public.background_reevaluate_withdrawn_hypothesis_evidence_v2(uuid,uuid,integer)',
     'public.server_acquire_session_semantic_lease_v1(uuid,uuid,uuid)',
@@ -368,7 +324,7 @@ BEGIN
       RAISE EXCEPTION '0220: % reaches the server channel only', fn;
     END IF;
   END LOOP;
-  FOREACH fn IN ARRAY ARRAY['voice_private.session_semantic_write_lease_policy_v1()', 'voice_private.post_response_ordering_epoch_v1()'] LOOP
+  FOREACH fn IN ARRAY ARRAY['voice_private.post_response_ordering_epoch_v1()'] LOOP
     IF has_function_privilege('service_role', fn, 'EXECUTE')
        OR has_function_privilege('authenticated', fn, 'EXECUTE')
        OR has_function_privilege('anon', fn, 'EXECUTE') THEN

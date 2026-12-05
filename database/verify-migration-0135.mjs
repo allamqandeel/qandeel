@@ -175,6 +175,10 @@ async function verifyCatalog() {
   // RE-ANCHORED by S8B-02 CP1 (migration 0184, 2026-10-30): the voice begin, the voice-aware settle and the two
   // operator reads that report the usage source are four more, all service_role.
   const voice = (await rows("SELECT to_regprocedure('public.begin_ai_provider_call_v3(uuid,uuid,uuid,uuid,text,text,text,text,text)') IS NOT NULL AS present"))[0].present;
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0217, F-5, re-anchored with 0222 Addendum D, 2026-12-05; a declared
+  // re-anchor this pin had not received): 0217's settle_ai_provider_call_v3 (v2 plus how the attempt ended) is executable by
+  // service_role alone once it exists - the one addition, and nothing else may be (verify-migration-0217 pins it).
+  const settleV3 = (await rows("SELECT to_regprocedure('public.settle_ai_provider_call_v3(uuid,uuid,text,text,jsonb,text,text,boolean)') IS NOT NULL AS present"))[0].present;
   assert.deepEqual(reachable.map((r) => `${r.role}:${r.fn}`).sort(),
     ['service_role:public.begin_ai_provider_call_v1(uuid,uuid,uuid,uuid,text,text,text,text,text)', ...(beginV2 ? ['service_role:public.begin_ai_provider_call_v2(uuid,uuid,uuid,uuid,text,text,text,text,text)'] : []),
       'service_role:public.server_read_ai_cost_aggregates_v1(timestamp with time zone,timestamp with time zone)',
@@ -183,7 +187,8 @@ async function verifyCatalog() {
       ...(voice ? ['service_role:public.begin_ai_provider_call_v3(uuid,uuid,uuid,uuid,text,text,text,text,text)',
         'service_role:public.server_read_ai_cost_aggregates_v2(timestamp with time zone,timestamp with time zone)',
         'service_role:public.server_read_ai_usage_operations_summary_v2(integer)',
-        'service_role:public.settle_ai_provider_call_v2(uuid,uuid,text,text,jsonb,text)'] : [])].sort(),
+        'service_role:public.settle_ai_provider_call_v2(uuid,uuid,text,text,jsonb,text)'] : []),
+      ...(settleV3 ? ['service_role:public.settle_ai_provider_call_v3(uuid,uuid,text,text,jsonb,text,text,boolean)'] : [])].sort(),
     'exactly five accounting functions (six once 0175 adds the Shared begin, ten once 0184 adds the voice four) are executable by an application role, all by service_role');
 
   stage = 'catalog: nothing seeded - no price, no Credit policy, no balance';

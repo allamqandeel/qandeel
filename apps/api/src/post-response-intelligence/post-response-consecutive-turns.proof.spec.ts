@@ -4,9 +4,9 @@
 // This proof drives consecutive ConversationTurnCompleted deliveries through the REAL consumer loop
 // (PostResponseIntelligenceConsumerService.run/cycle), the REAL dispatcher (every stage, the provider budget, the claims)
 // and the REAL post-response background gate (DatabasePostResponseBackgroundGate - since the CTKL-01 Analysis Execution
-// Architecture, Product Owner decision of 2026-12-05, the shared permit only) and the REAL session write lease guard
-// (session-write-lease.ts) around the seven clock-advancing writes. Everything below them is an in-memory model on jest's
-// fake clock - no network, no provider, no real sleeping:
+// Architecture, Product Owner decision of 2026-12-05, the shared permit only). Post-response takes NO session lease at all
+// (CTKL-01 Addendum D, 0222: the short write lease of 0220 was retired before shipping). Everything below them is an
+// in-memory model on jest's fake clock - no network, no provider, no real sleeping:
 //   - Redis Streams consumer group: XREADGROUP '>' COUNT n (the consumer asks for 1 since CTKL-01 F-7; default 10) BLOCK 1000
 //     and XAUTOCLAIM min-idle 30 000 COUNT 1 (was 10 before F-7), exactly the calls redis-post-response-consumer.ts makes
 //     (pinned by a source check below), with the pending-entries list (PEL),
@@ -14,8 +14,12 @@
 //   - the execution ledger with the 0022 semantics: one execution per source turn, acquire = insert-or-return (+1 attempt
 //     when RUNNING under another id), claim only while RUNNING and only once, completion only while RUNNING and CLAIMED,
 //     finish only while RUNNING;
-//   - the session semantic lease of 0191, taken by post-response only as the SHORT write lease of 0220 (15 s, BUSY reserves
-//     the next turn for 10 s; NOT_REQUIRED for a text session), right before each clock-advancing write and released after;
+//   - the Session Semantic Clock (current_sp, same_sp_event_sequence) and the world Thread identity version, and the live
+//     semantic establishment that commits against them (MODELLED): in a call the call-analysis worker, one item at a time
+//     per session under its unchanged claim-time 0191 lease; in text one establishment at a time per session. Each of the
+//     seven clock-advancing post-response writes advances only the Same-SP sequence (0072), and interleaves freely with the
+//     establishment. Under 0222 an establishment's commit refuses only when current_sp or the identity version moved; the
+//     v1 rule (also refusing on a Same-SP sequence move) is kept only as a labelled COUNTERFACTUAL;
 //   - the readiness read of 0220 (server_post_response_readiness_v1): the frontier is always established here; the
 //     pending predecessor is the earliest earlier completed turn of the user whose execution is absent or RUNNING;
 //   - every provider stage as "answers after its latency, or throws TIMEOUT at its configured timeout" - the candidate
@@ -24,7 +28,7 @@
 //
 // CTKL-01 F-7 (Product Owner approval, 2026-12-05): the Redis model also carries the fenced ownership the corrected adapter
 // gives the consumer - `touch` refreshes an entry's idle time and `ack` acknowledges it ONLY while the PEL names that
-// consumer as the owner - and an instance can be STALLED (every Redis, ledger, lease and provider step it would take waits
+// consumer as the owner - and an instance can be STALLED (every Redis, ledger, readiness and provider step it would take waits
 // until the stall ends, heartbeat included) or KILLED (none of them ever completes again).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,7 +38,6 @@ import { PostResponseIntelligenceDispatcherService } from './post-response-intel
 import { PostResponseProviderBudgetService } from './post-response-provider-budget.service';
 import type { IntelligenceEffectState, PostResponseRedisConsumer, RedisRuntimeEventEntry } from './post-response-intelligence.types';
 import { DatabasePostResponseBackgroundGate } from '../live-analysis/post-response-background-gate';
-import { withSessionWriteLease } from '../live-analysis/session-write-lease';
 import { UNGATED_BACKGROUND_PERMITS } from '../live-analysis/background-permits';
 import { DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS } from '../hypothesis/hypothesis-candidate-generator-provider.config';
 import { DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS } from '../hypothesis/hypothesis-intent-extraction-provider.config';
@@ -46,14 +49,17 @@ const STREAM_COUNT = 10; // XREADGROUP default COUNT of RedisPostResponseConsume
 const RECLAIM_COUNT = 1; // CTKL-01 F-7: XAUTOCLAIM COUNT of RedisPostResponseConsumer.reclaim()
 const READ_BLOCK_MS = 1_000; // XREADGROUP BLOCK
 const SESSION_LEASE_MS = 120_000; // 0191 call_analysis_policy_v1().item_lease_seconds
-const RESERVATION_MS = 10_000; // 0191 call_analysis_policy_v1().reservation_seconds
-const WRITE_LEASE_MS = 15_000; // 0220 write_lease_seconds (CTKL-01 AEA)
+const CU_MS = 10_600; // the measured high semantic-establishment (CU) latency of the backlog proof (CU high)
+const SEGMENTATION_MS = 1_000; // the part of an establishment a stale re-evaluation does not repeat (backlog proof)
+const WORKER_RETRY_MS = 2_000; // the bounded retry delay after a counted provider failure (backlog proof, MODELLED)
 const DB_MS = 50;
 const USER = randomUUID();
 const SESSION = randomUUID();
 
 type Stage = 'UNDERSTANDING' | 'ASSOCIATION' | 'INTENT' | 'CANDIDATE';
 interface Scenario {
+  /** CTKL-01 Addendum D: the analysis commit rule (0222 exact inputs by default; v1's sequence check as a COUNTERFACTUAL). */
+  readonly commitRule?: CommitRule;
   readonly instances: number;
   readonly liveCall: boolean;
   readonly turns: number;
@@ -182,9 +188,9 @@ class FakeLedger {
   readonly byTurn = new Map<string, Execution>();
   private readonly byId = new Map<string, Execution>();
   private async rpc<T>(work: () => T): Promise<T> { await sleep(DB_MS); return work(); }
-  /** CTKL-01 AEA: a clock-advancing write - through the REAL guard, recorded by `onWrite` (inside the guard). */
+  /** CTKL-01 Addendum D: a clock-advancing write - ONE RPC (no lease around it), recorded by `onWrite`. */
   constructor(private readonly onWrite: (name: string) => void = () => undefined) {}
-  private write<T>(name: string, work: () => T): Promise<T> { return withSessionWriteLease(() => this.rpc(() => { this.onWrite(name); return work(); })); }
+  private write<T>(name: string, work: () => T): Promise<T> { return this.rpc(() => { this.onWrite(name); return work(); }); }
   private running(id: string): Execution | undefined { const execution = this.byId.get(id); return execution?.state === 'RUNNING' ? execution : undefined; }
   private complete(id: string, key: string, code: string, payload: unknown = null, reference: string | null = null): boolean {
     const execution = this.running(id); const effect = execution?.effects.get(key);
@@ -235,38 +241,56 @@ function heldBy<T extends object>(target: T, hold: () => Promise<void>): T {
   } });
 }
 
-/** The 0191 session semantic lease as post-response now takes it: the 0220 SHORT write lease (the service-role RPC surface the
- * real session write lease guard calls). `held()`: a post-response holder holds it right now. `calls`: every RPC name. */
-function sessionLeaseApi(liveCall: boolean) {
-  let lease: { holder: string | null; until: number; reservedBy: string | null; reservedUntil: number } = { holder: null, until: 0, reservedBy: null, reservedUntil: 0 };
-  const calls: string[] = [];
-  return {
-    calls,
-    held: () => lease.holder !== null && lease.until > Date.now(),
-    rpc: async <T>(name: string, params: Record<string, unknown>): Promise<T> => {
-      calls.push(name);
-      await sleep(DB_MS);
-      const now = Date.now(); const holder = params.p_holder as string;
-      if (name === 'server_acquire_session_semantic_write_lease_v1') {
-        if (!liveCall) return [{ outcome: 'NOT_REQUIRED' }] as T;
-        const free = lease.holder === null || lease.until <= now || lease.holder === holder;
-        const reservedForOther = lease.reservedUntil > now && lease.reservedBy !== holder;
-        if (free && !reservedForOther) {
-          const clearReservation = lease.reservedBy === holder || lease.reservedUntil <= now;
-          lease = { holder, until: now + WRITE_LEASE_MS, reservedBy: clearReservation ? null : lease.reservedBy, reservedUntil: clearReservation ? 0 : lease.reservedUntil };
-          return [{ outcome: 'ACQUIRED' }] as T;
-        }
-        if (lease.reservedBy === null || lease.reservedUntil <= now || lease.reservedBy === holder) lease = { ...lease, reservedBy: holder, reservedUntil: now + RESERVATION_MS };
-        return [{ outcome: 'BUSY' }] as T;
+/** The analysis commit rule: 0222's exact inputs (production), or v1's Same-SP sequence check (a labelled COUNTERFACTUAL). */
+type CommitRule = 'EXACT_INPUTS' | 'SAME_SP_SEQUENCE';
+interface AnalysisStats {
+  /** Same-SP advances by the seven post-response writes, and how many of them landed while an establishment was in progress. */
+  clockWrites: number; clockWritesDuringEstablishment: number;
+  /** STALE refusals caused ONLY by post-response Same-SP advances (false conflicts) / by a genuine current_sp or identity move. */
+  staleFromPostResponse: number; genuineStale: number;
+  /** Paid establishment work beyond the first evaluation: stale re-evaluations and re-runs after a counted provider failure. */
+  paidReEvaluations: number; providerFailures: number; providerFreeUnits: number; commits: number;
+}
+/**
+ * CTKL-01 Addendum D (MODELLED, the same model as the backlog proof): the Session Semantic Clock, the world Thread identity
+ * version, and the semantic establishment that reads its token when it starts and commits after its computation under
+ * `rule` - with R16's one shared re-evaluation and L5's three paid attempts. One establishment at a time per session.
+ */
+class AnalysisModel {
+  readonly stats: AnalysisStats = { clockWrites: 0, clockWritesDuringEstablishment: 0, staleFromPostResponse: 0, genuineStale: 0, paidReEvaluations: 0, providerFailures: 0, providerFreeUnits: 0, commits: 0 };
+  private readonly clock = { sp: 0, seq: 0 };
+  private readonly identity = 0; // no world Thread identity move in these scenarios
+  private establishing = false;
+  private queue: Promise<void> = Promise.resolve();
+  constructor(private readonly rule: CommitRule) {}
+  /** One clock-advancing post-response write (0072 reserve_session_same_sp_event_v1: the Same-SP sequence only). */
+  advanceSameSp(): void { this.clock.seq++; this.stats.clockWrites++; if (this.establishing) this.stats.clockWritesDuringEstablishment++; }
+  /** The exchange's establishment, queued behind the session's earlier ones (six items: the chain stays short). */
+  enqueue(onCommitted: () => void): void {
+    this.queue = this.queue.then(async () => { this.establishing = true; try { await this.establish(); onCommitted(); } finally { this.establishing = false; } });
+  }
+  private async establish(): Promise<void> {
+    for (let attempt = 1; ; attempt++) {
+      let token = { ...this.clock, identity: this.identity };
+      let computeMs = CU_MS + 6 * DB_MS;
+      let retriesLeft = 1;
+      for (;;) {
+        await sleep(computeMs);
+        const inputsMoved = this.clock.sp !== token.sp || this.identity !== token.identity;
+        const sequenceMoved = this.clock.seq !== token.seq;
+        if (!inputsMoved && !(this.rule === 'SAME_SP_SEQUENCE' && sequenceMoved)) { this.clock.sp++; this.clock.seq = 0; this.stats.commits++; return; }
+        if (inputsMoved) this.stats.genuineStale++; else this.stats.staleFromPostResponse++;
+        if (retriesLeft === 0) break;
+        retriesLeft--; this.stats.paidReEvaluations++;
+        token = { ...this.clock, identity: this.identity };
+        computeMs = Math.max(0, CU_MS - SEGMENTATION_MS) + 2 * DB_MS;
       }
-      if (name === 'server_release_session_semantic_lease_v1') {
-        if (lease.holder === holder) lease = { ...lease, holder: null, until: 0 };
-        if (lease.reservedBy === holder) lease = { ...lease, reservedBy: null, reservedUntil: 0 };
-        return [{ outcome: 'RELEASED' }] as T;
-      }
-      throw new Error(`unexpected rpc ${name}`);
-    },
-  };
+      this.stats.providerFailures++;
+      if (attempt >= 3) { this.clock.sp++; this.clock.seq = 0; this.stats.providerFreeUnits++; this.stats.commits++; return; }
+      this.stats.paidReEvaluations++;
+      await sleep(WORKER_RETRY_MS);
+    }
+  }
 }
 
 const envelope = (turnId: string) => JSON.stringify({
@@ -295,17 +319,14 @@ interface Result {
   readonly reclaimedWhileInFlight: number;
   readonly ackRefused: number;
   readonly touchRefused: number;
-  /** CTKL-01 AEA: clock-advancing writes run, and how many of them ran while a post-response write lease was held. */
-  readonly clockWrites: number;
-  readonly clockWritesUnderLease: number;
-  /** CTKL-01 AEA: provider calls that started or ended while a post-response holder held the session lease. */
-  readonly providerCallsUnderLease: number;
+  /** CTKL-01 Addendum D: the clock writes, the establishment's refusals and re-evaluations, its commits. */
+  readonly analysis: AnalysisStats;
+  /** CTKL-01 Addendum D: semantic establishments not committed by the end of the run. */
+  readonly uncommittedEstablishments: number;
   /** CTKL-01 AEA: the most dispatches of this one user running at once, across every instance. */
   readonly maxConcurrentUserDispatches: number;
   /** CTKL-01 AEA: executions finished in turn order. */
   readonly finishedInTurnOrder: boolean;
-  /** CTKL-01 AEA: lease RPC names called (the 0191 delivery acquire must never appear). */
-  readonly leaseRpcNames: readonly string[];
   readonly executions: ReadonlyArray<{ state: string; outcome?: string; stage?: string }>;
 }
 
@@ -313,10 +334,10 @@ async function simulate(label: string, scenario: Scenario): Promise<Result> {
   const start = Date.now();
   const inFlight = new Map<string, number>();
   const stream = new FakeStream(turnId => (inFlight.get(turnId) ?? 0) > 0);
-  const leaseApi = sessionLeaseApi(scenario.liveCall);
-  let clockWrites = 0, clockWritesUnderLease = 0, providerCallsUnderLease = 0, runningDispatches = 0, maxConcurrentUserDispatches = 0;
+  const analysis = new AnalysisModel(scenario.commitRule ?? 'EXACT_INPUTS');
+  let runningDispatches = 0, maxConcurrentUserDispatches = 0, committedEstablishments = 0;
   const finishOrder: string[] = [];
-  const ledger = new FakeLedger(() => { clockWrites++; if (leaseApi.held()) clockWritesUnderLease++; });
+  const ledger = new FakeLedger(() => analysis.advanceSameSp());
   const turnIndex = new Map<string, number>();
   const providerCalls = new Map<string, number>();
   let overlappingDispatches = 0, maxDispatchMs = 0, deferredByGate = 0;
@@ -325,10 +346,10 @@ async function simulate(label: string, scenario: Scenario): Promise<Result> {
   const db = () => sleep(DB_MS);
   const enrichment = {
     readCanonicalSourceTurn: async (context: { sourceTurnId: string }) => { await db(); return { id: context.sourceTurnId, session_id: SESSION, role: 'USER', status: 'COMPLETED', source_turn_id: null, content: 'I keep postponing the thing that matters most to me.', processing_path: 'FAST', routing_reason: 'FAST_DEFAULT' }; },
-    // CTKL-01 AEA: the two clock-advancing background writers (housekeeping; the Memory record) through the REAL guard.
-    reevaluateWithdrawnHypothesisEvidence: () => withSessionWriteLease(async () => { await db(); clockWrites++; if (leaseApi.held()) clockWritesUnderLease++; }),
+    // CTKL-01 Addendum D: the two clock-advancing background writers (housekeeping; the Memory record), each ONE RPC.
+    reevaluateWithdrawnHypothesisEvidence: async () => { await db(); analysis.advanceSameSp(); },
     readHimBrainContextMaterialization: async () => { await db(); return { code: 'NO_HIM_BRAIN_CONTEXT' }; },
-    evaluateAndWriteMemory: async () => { await db(); return withSessionWriteLease(async () => { await db(); clockWrites++; if (leaseApi.held()) clockWritesUnderLease++; return { decision: 'WRITE', type: 'GOAL', memoryId: randomUUID(), evidenceId: `memory:${randomUUID()}` }; }); },
+    evaluateAndWriteMemory: async () => { await db(); await db(); analysis.advanceSameSp(); return { decision: 'WRITE', type: 'GOAL', memoryId: randomUUID(), evidenceId: `memory:${randomUUID()}` }; },
     readTurnIsMemoryCommand: async () => { await db(); return false; },
     evaluateGenerationEligibility: async () => { await db(); return { eligibility: { status: 'ELIGIBLE', reason: 'TRIGGER_AND_EVIDENCE_AVAILABLE' }, triggerClassification: { status: 'TRIGGERED', reason: 'RECURRING_PATTERN' }, eligibleEvidence: [] }; },
     readTurnVoiceProvenance: async () => { await db(); return { asrConfidenceBand: 'HIGH' }; },
@@ -354,8 +375,7 @@ async function simulate(label: string, scenario: Scenario): Promise<Result> {
     const control: InstanceControl = { frozenUntil: 0, dead: false }; controls.push(control);
     const hold = holdFor(control);
     const providerOf = async (latencyMs: number, timeoutMs: number) => {
-      if (leaseApi.held()) providerCallsUnderLease++;
-      try { await provider(latencyMs, timeoutMs); } finally { if (leaseApi.held()) providerCallsUnderLease++; await hold(); }
+      try { await provider(latencyMs, timeoutMs); } finally { await hold(); }
     };
     const authority = { authorize: async (event: { subject_user_id: string; subject_session_id: string; subject_turn_id: string }) => { await db(); await db(); await db(); return { outcome: 'AUTHORIZED', context: { userId: event.subject_user_id, sessionId: event.subject_session_id, sourceTurnId: event.subject_turn_id } }; } };
     const extraction = { extract: async (input: { currentTurn: { id: string } }) => {
@@ -390,16 +410,20 @@ async function simulate(label: string, scenario: Scenario): Promise<Result> {
     const telemetry = { recordPostResponseDispatch: (operation: string, outcome: string) => { if (operation === 'event' && outcome === 'deferred') deferredByGate++; },
     // CTKL-01 AEA Addendum A-7: the readiness-wait histogram (not measured here).
     recordPostResponseReadinessWait: () => undefined };
-    // ONE lease table and ONE ledger for every instance (it is PostgreSQL), each instance with its own permit-only gate.
+    // ONE ledger for every instance (it is PostgreSQL), each instance with its own permit-only gate; no session lease.
     const gate = new DatabasePostResponseBackgroundGate(UNGATED_BACKGROUND_PERMITS);
-    const consumer = new PostResponseIntelligenceConsumerService(stream.consumer(`api-${index + 1}`, control), dispatcher, telemetry as never, gate, heldBy(readinessApi, hold), heldBy(leaseApi, hold) as never);
+    const consumer = new PostResponseIntelligenceConsumerService(stream.consumer(`api-${index + 1}`, control), dispatcher, telemetry as never, gate, heldBy(readinessApi, hold));
     dispatchers.push(dispatcher); consumers.push(consumer);
     runs.push((consumer as unknown as { run(): Promise<void> }).run());
   }
   // The live turns: one completed turn every intervalMs (each completed exchange writes ONE outbox event, published once).
   for (let turn = 0; turn < scenario.turns; turn++) {
     const turnId = randomUUID(); turnIndex.set(turnId, turn);
-    setTimeout(() => stream.publish(turnId, envelope(turnId)), turn * scenario.intervalMs);
+    setTimeout(() => {
+      stream.publish(turnId, envelope(turnId));
+      // The exchange's semantic establishment (in a call the worker, kicked at EXCHANGE_CLOSED), one at a time per session.
+      analysis.enqueue(() => { committedEstablishments++; });
+    }, turn * scenario.intervalMs);
   }
   for (const event of scenario.events ?? []) {
     setTimeout(() => {
@@ -436,9 +460,8 @@ async function simulate(label: string, scenario: Scenario): Promise<Result> {
     reclaimedWhileInFlight: stream.stats.reclaimedWhileInFlight,
     ackRefused: stream.stats.ackRefused,
     touchRefused: stream.stats.touchRefused,
-    clockWrites, clockWritesUnderLease, providerCallsUnderLease, maxConcurrentUserDispatches,
+    analysis: { ...analysis.stats }, uncommittedEstablishments: scenario.turns - committedEstablishments, maxConcurrentUserDispatches,
     finishedInTurnOrder: finishOrder.every((turnId, i) => i === 0 || (turnIndex.get(turnId) ?? 0) > (turnIndex.get(finishOrder[i - 1]) ?? 0)),
-    leaseRpcNames: [...new Set(leaseApi.calls)].sort(),
     executions: executions.map(execution => ({ state: execution?.state ?? 'NONE', outcome: execution?.outcome, stage: execution?.stage })),
   };
   process.stdout.write(`[CTKL-01 consecutive-turns proof] ${JSON.stringify({ ...result, executions: undefined })}\n`);
@@ -466,7 +489,7 @@ function expectNoLossNoOverlap(result: Result): void {
   expect(result.duplicateProviderCalls).toBe(0);
 }
 
-describe('CTKL-01 §8 - consecutive live turns through the real post-response consumer, gate, write lease guard and dispatcher', () => {
+describe('CTKL-01 §8 - consecutive live turns through the real post-response consumer, gate and dispatcher (no session lease, Addendum D)', () => {
   beforeEach(() => { jest.useFakeTimers(); jest.spyOn(Math, 'random').mockReturnValue(0.5); });
   afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
 
@@ -480,6 +503,8 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
     const consumerSource = readFileSync(join(__dirname, 'post-response-intelligence-consumer.service.ts'), 'utf8');
     expect(consumerSource).toContain('const read = await this.redis.read(room);');
     expect(consumerSource).toContain('private readonly capacity = 2 * this.concurrency;');
+    // CTKL-01 Addendum D: the consumer takes no session lease (the 0220 write lease guard is gone).
+    expect(consumerSource).not.toMatch(/session[-_ ]write[-_ ]lease|withSessionWriteLease|SESSION_WRITE_LEASE_TRANSPORT/iu);
     expect(DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS).toBe(10_000);
     // The provider stages of ONE execution run strictly in sequence; their timeouts bound its provider time.
     const providerBound = (candidate: number) => DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS + DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS + DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS + candidate;
@@ -507,34 +532,38 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
     expectNoLossNoOverlap(at10);
   });
 
-  it('two API instances, live call: the session lease is untouched and an entry in progress is never reclaimed', async () => {
+  it('two API instances, live call: post-response takes no session lease and an entry in progress is never reclaimed', async () => {
     const result = await simulate('2 instances, live call, worst case, candidate timeout 10 s', { instances: 2, liveCall: true, ...LIVE_CALL, candidateTimeoutMs: 10_000, latency: worstCase(10_000) });
     expectNoLossNoOverlap(result);
     expect(result.reclaimedWhileInFlight).toBe(0);
   });
 
-  // CTKL-01 AEA (M1 + S3 + M3): in a live call every clock-advancing write runs inside the short session write lease, no
-  // provider call ever runs while post-response holds the lease, the gate never takes the delivery lease, and one user's
-  // executions never overlap and finish in turn order - on one instance and across two.
-  it('AEA: the session lease covers protected writes only, never a provider call; one user\'s turns run one at a time, in order', async () => {
+  // CTKL-01 Addendum D (0222, replacing the AEA's write-lease test): post-response takes no session lease; its seven
+  // clock-advancing writes interleave with the semantic establishment's items, and the establishment's commit refuses only
+  // on a current_sp or identity move - so no post-response write ever causes a stale refusal or a paid re-evaluation, and
+  // one user's executions still never overlap and finish in turn order - on one instance and across two. The COUNTERFACTUAL
+  // (the v1 sequence check with no post-response lease) shows the false refusals the old rule would cause.
+  it('Addendum D: post-response writes interleave with the establishment and cause no stale refusal; one user\'s turns run one at a time, in order', async () => {
     for (const instances of [1, 2]) {
-      const live = await simulate(`AEA ${instances} instance(s), live call, worst case, candidate timeout 10 s`, { instances, liveCall: true, ...LIVE_CALL, candidateTimeoutMs: 10_000, latency: worstCase(10_000) });
-      expectNoLossNoOverlap(live);
-      // Per completed execution here: housekeeping, Memory record, capture, persistence, confidence, final gap sync (the
-      // update batch and its gap sync run only after an AUTHORIZED association; this model's association proposes nothing).
-      expect(live.clockWrites).toBe(6 * LIVE_CALL.turns);
-      expect(live.clockWritesUnderLease).toBe(live.clockWrites);
-      expect(live.providerCallsUnderLease).toBe(0);
-      expect(live.leaseRpcNames).toEqual(['server_acquire_session_semantic_write_lease_v1', 'server_release_session_semantic_lease_v1']);
-      expect(live.maxConcurrentUserDispatches).toBe(1);
-      expect(live.finishedInTurnOrder).toBe(true);
-      const text = await simulate(`AEA ${instances} instance(s), text session, worst case, candidate timeout 10 s`, { instances, liveCall: false, ...LIVE_CALL, candidateTimeoutMs: 10_000, latency: worstCase(10_000) });
-      expectNoLossNoOverlap(text);
-      expect(text.clockWritesUnderLease).toBe(0); // NOT_REQUIRED, asked once per dispatch and remembered
-      expect(text.leaseRpcNames).toEqual(['server_acquire_session_semantic_write_lease_v1']);
-      expect(text.maxConcurrentUserDispatches).toBe(1);
-      expect(text.finishedInTurnOrder).toBe(true);
+      for (const liveCall of [true, false]) {
+        const result = await simulate(`Addendum D ${instances} instance(s), ${liveCall ? 'live call' : 'text session'}, worst case, candidate timeout 10 s`, { instances, liveCall, ...LIVE_CALL, candidateTimeoutMs: 10_000, latency: worstCase(10_000) });
+        expectNoLossNoOverlap(result);
+        // Per completed execution here: housekeeping, Memory record, capture, persistence, confidence, final gap sync (the
+        // update batch and its gap sync run only after an AUTHORIZED association; this model's association proposes nothing).
+        expect(result.analysis.clockWrites).toBe(6 * LIVE_CALL.turns);
+        expect(result.analysis.clockWritesDuringEstablishment).toBeGreaterThan(0);
+        expect([result.analysis.staleFromPostResponse, result.analysis.genuineStale, result.analysis.paidReEvaluations, result.analysis.providerFreeUnits]).toEqual([0, 0, 0, 0]);
+        expect(result.analysis.commits).toBe(LIVE_CALL.turns);
+        expect(result.uncommittedEstablishments).toBe(0);
+        expect(result.maxConcurrentUserDispatches).toBe(1);
+        expect(result.finishedInTurnOrder).toBe(true);
+      }
     }
+    const counterfactual = await simulate('COUNTERFACTUAL: 1 instance, live call, v1 Same-SP sequence check without a post-response lease', { instances: 1, liveCall: true, ...LIVE_CALL, candidateTimeoutMs: 10_000, latency: worstCase(10_000), commitRule: 'SAME_SP_SEQUENCE' });
+    expectNoLossNoOverlap(counterfactual); // post-response itself is unaffected; the establishment pays
+    expect(counterfactual.analysis.staleFromPostResponse).toBeGreaterThan(0);
+    expect(counterfactual.analysis.genuineStale).toBe(0);
+    expect(counterfactual.analysis.paidReEvaluations).toBeGreaterThan(0);
   });
 
   // CTKL-01 F-7 REGRESSION (was the `it.failing` DEFECT test of 5c253d3b). Before F-7, with more than one API instance and
@@ -577,8 +606,8 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
 
   // RE-ANCHORED by the CTKL-01 AEA (Product Owner decision of 2026-12-05): before it, the post-response delivery held the
   // 0191 session lease for its whole execution, so in a live call the stalled worker's lease DEFERRED the reclaiming
-  // delivery until the stall ended, and the turn completed. The delivery no longer holds the session lease (only each
-  // short clock-advancing write does, and a write lease held by a stalled worker lapses after 15 s), so a live call's stall
+  // delivery until the stall ended, and the turn completed. Post-response no longer takes the session lease at all
+  // (Addendum D, 0222: not even the short write lease the AEA first gave each clock-advancing write), so a live call's stall
   // is now fenced exactly like a text session's: in Redis (the late heartbeat and ACK refused) and in the ledger (the
   // reclaiming delivery quarantines the genuinely indeterminate CLAIMED effect). Nothing runs twice and nothing overlaps.
   it('F-7: in a live call the same stall is fenced in Redis and in the ledger exactly as in a text session (the delivery no longer holds the session lease)', async () => {

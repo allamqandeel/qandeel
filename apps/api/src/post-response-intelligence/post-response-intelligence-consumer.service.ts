@@ -4,7 +4,6 @@ import { runWithAiUsageAttribution, type AiUsageAttribution } from '../ai-usage/
 import { PostResponseIntelligenceDispatcherService } from './post-response-intelligence-dispatcher.service';
 import { POST_RESPONSE_FRONTIER_RECOVERY, POST_RESPONSE_READINESS, POST_RESPONSE_REDIS_CONSUMER, UnavailableFrontierRecovery, type FrontierRecoveryOutcome, type FrontierRecoveryPort, type PostResponseFrontierFinal, type PostResponseReadinessPort, type PostResponseRedisConsumer, type RedisRuntimeEventEntry } from './post-response-intelligence.types';
 import { POST_RESPONSE_BACKGROUND_GATE, type PostResponseBackgroundEntry, type PostResponseBackgroundGate } from '../live-analysis/post-response-background-gate';
-import { SESSION_WRITE_LEASE_TRANSPORT, runWithPostResponseSession, type SessionWriteLeaseTransport } from '../live-analysis/session-write-lease';
 
 /**
  * CTKL-01 F-7: how often EVERY entry this consumer holds (waiting, ready or running) is refreshed - a third of the
@@ -98,8 +97,9 @@ interface HeldEntry {
  *    predecessor rule is the cross-instance order; within this process a lane runs its FIRST READY entry, so an event
  *    published out of order never waits behind its own successor. A full hold in which every entry waits lets go of its
  *    newest entry whose predecessor is not held here (not acknowledged; reclaimed after 30 s), so the predecessor can be read.
- *  - The dispatch runs inside the subject's session scope (`runWithPostResponseSession`: its clock-advancing writes take
- *    the short session write lease) and inside the AI-COST-01 attribution. A permit not granted is retried in-process;
+ *  - The dispatch runs inside the AI-COST-01 attribution and takes NO session lease (CTKL-01 Addendum D: the analysis
+ *    commits revalidate exactly their inputs, 0222, so no post-response write can make them stale). A permit not granted
+ *    is retried in-process;
  *    a terminal dispatch is acknowledged as owner (F-7 fenced ACK); a non-terminal one is retried after a fixed 30 s.
  *  - F-7: every held entry is refreshed every POST_RESPONSE_HEARTBEAT_MS only while this consumer owns it; an entry whose
  *    ownership was lost is dropped silently. The 30 s reclaim stays for the entries of dead consumers.
@@ -130,7 +130,6 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
     @Optional() private readonly telemetry: TelemetryService | undefined,
     @Optional() @Inject(POST_RESPONSE_BACKGROUND_GATE) private readonly backgroundGate: PostResponseBackgroundGate | undefined,
     @Inject(POST_RESPONSE_READINESS) private readonly readiness: PostResponseReadinessPort,
-    @Inject(SESSION_WRITE_LEASE_TRANSPORT) private readonly leaseTransport: SessionWriteLeaseTransport,
     @Optional() @Inject(POST_RESPONSE_FRONTIER_RECOVERY) private readonly frontierRecovery: FrontierRecoveryPort = new UnavailableFrontierRecovery(),
   ) {}
   onModuleInit(): void { if (this.redis.enabled && process.env.NODE_ENV !== 'test') this.task = this.run(); }
@@ -333,7 +332,7 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
       let terminal: boolean;
       try {
         const final = entry.frontierFinal;
-        terminal = await this.inSession(entry, () => withPostResponseAiUsageAttribution(entry.envelope, () => final ? this.dispatcher.dispatch(entry.envelope, { frontierFinal: final }) : this.dispatcher.dispatch(entry.envelope)));
+        terminal = await withPostResponseAiUsageAttribution(entry.envelope, () => final ? this.dispatcher.dispatch(entry.envelope, { frontierFinal: final }) : this.dispatcher.dispatch(entry.envelope));
       } finally {
         await entered.release().catch(() => undefined);
       }
@@ -348,9 +347,6 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
     } finally {
       entry.running = false;
     }
-  }
-  private inSession<T>(entry: HeldEntry, work: () => Promise<T>): Promise<T> {
-    return entry.subject ? runWithPostResponseSession({ userId: entry.subject.userId, sessionId: entry.subject.sessionId, transport: this.leaseTransport }, work) : work();
   }
   /** F-7: acknowledged only as owner, and never refreshed after its ACK started (a beat in flight is awaited first). */
   private async acknowledge(entry: HeldEntry): Promise<void> {

@@ -285,7 +285,7 @@ export const EXPECTED_WORLD = Object.freeze({
  * Builds the whole deterministic world for one validation Session.
  *
  * Returns an ORDERED list of exchanges. Each carries exactly the sixteen payload arguments
- * `commit_finalized_exchange_with_full_semantic_chain_v1` takes before its provenance, plus the two
+ * `commit_finalized_exchange_with_full_semantic_chain_v2` takes before its provenance (the same sixteen as v1; 0222), plus the two
  * source texts the caller must have committed as real conversation turns first.
  *
  * It writes nothing and knows nothing about a database.

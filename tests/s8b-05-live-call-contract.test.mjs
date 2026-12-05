@@ -186,7 +186,11 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // re-anchor): exactly 0221 - call-less EXCHANGE items in voice_private.call_analysis_queue, run by the existing call analysis
   // worker through the same establishment - follows 0220; the head, claim, settle and deferral of 0191/0210 are forward-
   // replaced NULL-safe; the window grows by that one name (32 -> 33); the order before it is unchanged.
-  assert.deepEqual(migrations.slice(-33), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222, Addendum D exact-input revalidation, QAN-BL-INTEL-13, 2026-12-05; a
+  // declared re-anchor): exactly 0222 - the v2 half and FINAL coordinators that revalidate exactly current_sp and the world
+  // Thread identity version, v1 revoked from every role; 0220's short write lease retired before shipping - follows 0221;
+  // the window grows by that one name (33 -> 34); the order before it is unchanged.
+  assert.deepEqual(migrations.slice(-34), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -210,7 +214,9 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0220): the Analysis Execution Architecture correction.
     '0220_cross_topic_knowledge_links_01_analysis_execution_v1.sql',
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): Durable Semantic Recovery.
-    '0221_cross_topic_knowledge_links_01_durable_semantic_recovery_v1.sql'],
+    '0221_cross_topic_knowledge_links_01_durable_semantic_recovery_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222): Addendum D, exact-input revalidation.
+    '0222_cross_topic_knowledge_links_01_exact_input_revalidation_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');
@@ -595,6 +601,9 @@ test('M2 joins the CP3 matrix (five calls, post-response through the real gate),
   // decision of 2026-12-05; declared): the real post-response gate is permit-only - a delivery no longer takes the session
   // semantic lease, only its clock-advancing writes take the 0220 short write lease - so its constructor takes the permit gate
   // alone. The pin still requires the REAL gate over the REAL permit gate; M2 now measures permit contention only.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222, Addendum D, QAN-BL-INTEL-13; declared): the 0220 short write lease is
+  // retired - clock-advancing writes take no lease; the v2 coordinators revalidate exactly current_sp and the identity version.
+  // The constructor pin below is unchanged.
   assert.match(code, /new DatabasePostResponseBackgroundGate\(new DatabaseBackgroundPermitGate\(serviceApi\)\)/u, 'the post-response work takes the real gate');
   assert.match(code, /const base = mode\.key\.startsWith\('M2_'\) \? 'M0_M2' : 'M0';/u, 'M2 is measured against the same five calls with everything off');
   assert.match(code, /every post-response delivery ran, delayed and never dropped/u);

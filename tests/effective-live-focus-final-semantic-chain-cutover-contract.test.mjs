@@ -298,13 +298,20 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   // (T-03C added its own authenticated historical disclosure controller beside the temporal one; the temporal controller itself is unchanged.)
   assert.match(conversationModule, /controllers: \[ConversationController, ConversationContextActivationController, ConversationTemporalController, ConversationHistoricalProjectionController\]/u);
   // The FINAL repository: exactly the two 0071 reads, the 0070 dossier page and the ONE 0071 coordinator.
-  for (const rpc of ["'get_conversation_full_semantic_integrated_batch_snapshot_v1'", "'get_conversation_full_semantic_runtime_context_v1'", "'get_conversation_thread_identity_dossier_page_v1'", "'commit_finalized_exchange_with_full_semantic_chain_v1'"]) {
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222, Addendum D exact-input revalidation, QAN-BL-INTEL-13, 2026-12-05; a
+  // declared re-anchor): the ONE FINAL coordinator the repository calls is now its v2 (v1 without the Same-SP sequence
+  // argument; it revalidates exactly current_sp and the world Thread identity version). v1 is revoked from every role and
+  // the repository never names it. verify-migration-0222 proves the text and the behaviour.
+  for (const rpc of ["'get_conversation_full_semantic_integrated_batch_snapshot_v1'", "'get_conversation_full_semantic_runtime_context_v1'", "'get_conversation_thread_identity_dossier_page_v1'", "'commit_finalized_exchange_with_full_semantic_chain_v2'"]) {
     assert.ok(repository.includes(rpc), `the repository calls ${rpc}`);
   }
+  assert.ok(!repository.includes("'commit_finalized_exchange_with_full_semantic_chain_v1'") && !repository.includes("'commit_conversation_units_call_half_v1'"),
+    'the repository never calls a retired v1 coordinator');
   // RE-ANCHORED by S8B-05 CP3 (migration 0191; was: exactly four): the fifth call site is the half coordinator
   // commit_conversation_units_call_half_v1, the call analysis worker's ONE commit of one half of a numbered call turn,
   // over the same FINAL chain and the same two exact stale tokens; the text path still has its one 0071 coordinator.
-  assert.ok(repository.includes("'commit_conversation_units_call_half_v1'"), 'the repository calls the 0191 half coordinator');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222; declared): the half coordinator it calls is the 0222 v2 of 0191's.
+  assert.ok(repository.includes("'commit_conversation_units_call_half_v2'"), 'the repository calls the 0222 v2 of the 0191 half coordinator');
   // RE-ANCHORED by INTEL-RECOVERY-01 (migration 0210; was: exactly five): the sixth and seventh call sites are the
   // written exchange's deferral into the session's one analysis order (amendment R-3) and the content-free diagnostics
   // writer (R-4). Neither commits a semantic chain; the two coordinators above stay the only writers of one.

@@ -147,18 +147,20 @@ function payload(content) {
     live: [{ unit_id: id, effective_kind: 'NONE', effective_ref: null, transition: false, reason_code: null, transition_event_id: null }],
   };
 }
-const HALF_SQL = `SELECT * FROM public.commit_conversation_units_call_half_v1($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,$12::jsonb,
-  $13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40)`;
+// RE-ANCHORED by CTKL-01 Addendum D (0222): the server commits through the v2 coordinators (the expected token is current_sp and
+// the identity version; the Same-SP event sequence is no input). v1 is revoked from every role.
+const HALF_SQL = `SELECT * FROM public.commit_conversation_units_call_half_v2($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,$12::jsonb,
+  $13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39)`;
 async function commitHalf(x, idx, half, turn, content) {
   const p = payload(content);
   const token = await tokenOf(x);
   return one(HALF_SQL, [x.session, x.user, x.call, idx, half, turn, randomUUID(), JSON.stringify(p.units), JSON.stringify(p.bundles), JSON.stringify(p.threads),
     JSON.stringify(p.lifecycles), JSON.stringify(p.live), ...PROVENANCE, ...FOCUS_PROVENANCE, ...THREAD_PROVENANCE, ...CONTINUITY_PROVENANCE,
-    LF_REDUCER_VERSION, token.sp, token.seq, token.version]);
+    LF_REDUCER_VERSION, token.sp, token.version]);
 }
-const EXCHANGE_SQL = `SELECT * FROM public.commit_finalized_exchange_with_full_semantic_chain_v1(
+const EXCHANGE_SQL = `SELECT * FROM public.commit_finalized_exchange_with_full_semantic_chain_v2(
   $1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,
-  $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44)`;
+  $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43)`;
 /** Establishes a written exchange through the full coordinator (the API's commit), as the worker or the request would. */
 async function establish(user, session, e) {
   const x = { user, session };
@@ -168,7 +170,7 @@ async function establish(user, session, e) {
   return server(EXCHANGE_SQL, [session, user, e.userTurn, randomUUID(), JSON.stringify(u.units), JSON.stringify(u.bundles), JSON.stringify(u.threads),
     JSON.stringify(u.lifecycles), JSON.stringify(u.live), e.assistantTurn, randomUUID(), JSON.stringify(a.units), JSON.stringify(a.bundles),
     JSON.stringify(a.threads), JSON.stringify(a.lifecycles), JSON.stringify(a.live), ...PROVENANCE, ...FOCUS_PROVENANCE, ...THREAD_PROVENANCE,
-    ...CONTINUITY_PROVENANCE, LF_REDUCER_VERSION, token.sp, token.seq, token.version]);
+    ...CONTINUITY_PROVENANCE, LF_REDUCER_VERSION, token.sp, token.version]);
 }
 /** A completed written exchange through the text path's own commands. */
 async function textExchange(user, session, { finalize = true, content = 'كان يوم طويل في الشغل.', reply = 'إيه اللي خلاه طويل؟' } = {}) {

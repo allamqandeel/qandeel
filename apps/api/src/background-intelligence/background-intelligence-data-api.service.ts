@@ -14,8 +14,6 @@ import {
   isBackgroundIntelligenceEventContext,
 } from './background-intelligence-context.factory';
 import { type BackgroundIntelligenceExecutionContext, isBackgroundIntelligenceExecutionContext } from './background-intelligence-authority.service';
-// CTKL-01 AEA (M1): the two clock-advancing background writers run inside the SHORT session write lease when needed.
-import { withSessionWriteLease } from '../live-analysis/session-write-lease';
 
 const SESSION_FIELDS = 'id,status,channel';
 const TURN_FIELDS = 'id,session_id,role,status,source_turn_id';
@@ -81,7 +79,7 @@ export class BackgroundIntelligenceDataApiService {
   // the same transaction. The supplied Memory UUID is returned unchanged on CREATED, so `memory:<uuid>` stays exact.
   async recordMemory(context: BackgroundIntelligenceExecutionContext, input: BackgroundMemoryCreateInput): Promise<BackgroundMemoryRecordResult> {
     this.assertExecutionContext(context);
-    const rows = await withSessionWriteLease(() => this.request<Array<{ outcome: unknown; memory_id: unknown }>>('rpc/background_record_memory_v1', {
+    const rows = await this.request<Array<{ outcome: unknown; memory_id: unknown }>>('rpc/background_record_memory_v1', {
       method: 'POST',
       body: JSON.stringify({
         p_source_turn_id: context.sourceTurnId,
@@ -92,7 +90,7 @@ export class BackgroundIntelligenceDataApiService {
         p_importance: input.importance,
         p_expires_at: input.expiresAt ?? null,
       }),
-    }));
+    });
     const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : undefined;
     const outcome = row?.outcome;
     if (outcome === 'CREATED' || outcome === 'ALREADY_RECORDED') {
@@ -238,7 +236,7 @@ export class BackgroundIntelligenceDataApiService {
   // anchors each detachment as the Session's own event at its Live Head (world-only when no execution owns the turn).
   async reevaluateWithdrawnHypothesisEvidence(context:BackgroundIntelligenceExecutionContext,limit:number):Promise<unknown>{
     this.assertExecutionContext(context);
-    return withSessionWriteLease(()=>this.request<unknown>('rpc/background_reevaluate_withdrawn_hypothesis_evidence_v2',{method:'POST',body:JSON.stringify({p_user_id:context.userId,p_source_turn_id:context.sourceTurnId,p_limit:limit})}));
+    return this.request<unknown>('rpc/background_reevaluate_withdrawn_hypothesis_evidence_v2',{method:'POST',body:JSON.stringify({p_user_id:context.userId,p_source_turn_id:context.sourceTurnId,p_limit:limit})});
   }
 
   // CTKL-01 (migration 0213, §7): the current Readings in this execution's Session context that are NOT the Session's own -

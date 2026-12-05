@@ -1568,8 +1568,8 @@ jobs:
       - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 topic knowledge keyset cursor (0219) against real PostgreSQL
         run: npm run verify:cross-topic-knowledge-links-01:thread-knowledge-keyset
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0220; the Product Owner's "Live Intelligence & Analysis Execution Recovery" decision of
-      # 2026-12-05): the short Session write lease (0191's acquire rule on every branch, 15 s against the worker's 120 s, the
-      # reservation honoured, release fenced by holder), post-response readiness before the ledger acquire (the frontier equal
+      # 2026-12-05): the short Session write lease first carried here is RETIRED (Addendum D, superseded by 0222; proven
+      # absent), post-response readiness before the ledger acquire (the frontier equal
       # to the universe builder's on every state, NEVER for an abandoned exchange, the per-person predecessor in turn order)
       # and the housekeeping that advances no Session clock without work (the 0213 body re-installed as the negative control);
       # readiness timed at 5,000 and 20,000 outbox rows of one person.
@@ -1584,6 +1584,14 @@ jobs:
       # re-installed as the negative controls; erasure; two connections racing the same recovery.
       - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 durable semantic recovery (0221) against real PostgreSQL
         run: npm run verify:cross-topic-knowledge-links-01:durable-semantic-recovery
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222; QAN-BL-INTEL-13 Addendum D): exact-input revalidation of the analysis commits -
+      # the v2 half and FINAL coordinators are v1 with exactly the declared edits (the Same-SP sequence no input), a
+      # post-response capture between the token read and the commit no longer refuses (v1 on the same state does), a
+      # genuine current_sp or world Thread identity move still refuses, head of order / abandoned / replay unchanged, v1
+      # callable by no role, and 0222's analysis-context writer census re-run (a planted writer, caller or grant refused);
+      # v1's sequence check re-installed and the current_sp check removed as the negative controls.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 exact-input revalidation (0222) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:exact-input-revalidation
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.
