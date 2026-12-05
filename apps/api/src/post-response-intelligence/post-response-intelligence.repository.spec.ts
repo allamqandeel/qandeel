@@ -1,3 +1,4 @@
+import { PostResponseDatabaseError } from './post-response-database-error';
 import { PostResponseIntelligenceRepository } from './post-response-intelligence.repository';
 
 // Focused transport contract for the migration-0038 Information Gap sync
@@ -354,7 +355,7 @@ describe('PostResponseIntelligenceRepository fenced recovery transport (0224)', 
     let mock = respond(row('COMPLETED', `memory:${memoryId}`, 'CURRENT'));
     await expect(repo.recoverMemoryWrite(executionId, 2)).resolves.toEqual({ outcome: 'COMPLETED', disposition: 'CURRENT', freshEvidenceId: `memory:${memoryId}` });
     expect(sent(mock)).toEqual([['rpc/recover_post_response_memory_write_v1', { p_execution_id: executionId, p_attempt: 2 }]]);
-    for (const disposition of ['FORGOTTEN', 'WITHDRAWN', 'CORRECTED', 'SUPERSEDED', 'ENDED', 'EXPIRED', 'GONE']) {
+    for (const disposition of ['WITHDRAWN', 'CORRECTED', 'LAPSED', 'NOT_SELF', 'UNATTRIBUTED', 'OTHER']) {
       respond(row('COMPLETED', null, disposition));
       await expect(repo.recoverMemoryWrite(executionId, 2)).resolves.toEqual({ outcome: 'COMPLETED', disposition, freshEvidenceId: null });
     }
@@ -365,11 +366,74 @@ describe('PostResponseIntelligenceRepository fenced recovery transport (0224)', 
       await expect(repo.recoverMemoryWrite(executionId, 2)).resolves.toEqual({ outcome });
     }
     // A forgotten / corrected Memory can never come back as fresh Evidence, and nothing malformed is accepted.
-    for (const wrong of [row('COMPLETED', `memory:${memoryId}`, 'FORGOTTEN'), row('COMPLETED', null, 'CURRENT'), row('COMPLETED', 'memory:x', 'CURRENT'),
+    for (const wrong of [row('COMPLETED', `memory:${memoryId}`, 'WITHDRAWN'), row('COMPLETED', null, 'FORGOTTEN'), row('COMPLETED', null, 'ENDED'), row('COMPLETED', null, 'CURRENT'), row('COMPLETED', 'memory:x', 'CURRENT'),
       row('COMPLETED', null, 'NOT_COMMITTED'), row('RECLAIMED', null, 'CURRENT'), row('RECLAIMED', `memory:${memoryId}`, 'NOT_COMMITTED'),
       row('FENCED', `memory:${memoryId}`, null), row('DONE', null, null), [], null, 'COMPLETED']) {
       mock = respond(wrong);
       await expect(repo.recoverMemoryWrite(executionId, 2)).rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
     }
+  });
+});
+
+// CTKL-01 C-16 (review F1 / F2): the fenced acquire, and a typed Data API failure the dispatcher classifies without
+// reading message text - LOST (UNAVAILABLE: the outcome is unknown) or ANSWERED with a refusal (REFUSED).
+describe('PostResponseIntelligenceRepository C-16 transport typing and the fenced acquire', () => {
+  const executionId = '10000000-0000-4000-8000-000000000005';
+  const originalFetch = globalThis.fetch;
+  const originalUrl = process.env.SUPABASE_URL;
+  const originalKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  beforeEach(() => {
+    process.env.SUPABASE_URL = 'https://database.example.test/';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test-key';
+  });
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = originalUrl;
+    if (originalKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = originalKey;
+  });
+  const answer = (status: number, body: unknown) => {
+    globalThis.fetch = jest.fn().mockResolvedValue({ ok: status < 400, status, json: async () => { if (body === undefined) throw new Error('no json'); return body; } }) as unknown as typeof fetch;
+  };
+  const failureOf = async () => {
+    try { await new PostResponseIntelligenceRepository().persistHypothesisGeneration(executionId, 2); } catch (error) {
+      expect(error).toBeInstanceOf(PostResponseDatabaseError);
+      expect((error as Error).message).toBe('POST_RESPONSE_DATABASE_UNAVAILABLE');
+      return (error as PostResponseDatabaseError).failure;
+    }
+    throw new Error('expected a failure');
+  };
+
+  it('acquires through the fenced acquire', async () => {
+    const mock = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [{ id: executionId, attempt_count: 1 }] });
+    globalThis.fetch = mock as unknown as typeof fetch;
+    await new PostResponseIntelligenceRepository().acquire({ id: executionId, eventId: executionId, userId: executionId, sessionId: executionId, sourceTurnId: executionId, eventVersion: '2.0', processingPath: 'FAST', safetyDisposition: 'ALLOW' });
+    expect(String(mock.mock.calls[0][0])).toBe('https://database.example.test/rest/v1/rpc/acquire_post_response_intelligence_execution_v2');
+  });
+
+  it('a fetch that threw (connection lost, the request deadline) is a LOST round trip', async () => {
+    globalThis.fetch = jest.fn().mockRejectedValue(new Error('ECONNRESET')) as unknown as typeof fetch;
+    await expect(failureOf()).resolves.toBe('UNAVAILABLE');
+  });
+
+  it.each([
+    [503, undefined], [502, undefined], [504, { code: 'PGRST003' }], [408, undefined], [429, undefined], [500, undefined],
+    [503, { code: '08006' }], [500, { code: '57P01' }], [500, { code: '57014' }], [500, { code: '55P03' }], [500, { code: '40001' }], [500, { code: '40P01' }], [503, { code: '53300' }],
+  ])('HTTP %s %j is a LOST round trip (a transient class PostgreSQL / PostgREST define)', async (status, body) => {
+    answer(status, body);
+    await expect(failureOf()).resolves.toBe('UNAVAILABLE');
+  });
+
+  it.each([
+    [400, { code: '22023' }], [500, { code: '55000' }], [409, { code: 'PT409' }], [403, { code: '42501' }], [404, { code: 'PGRST202' }], [400, { code: 'P0001' }], [400, undefined],
+  ])('HTTP %s %j is a deterministic REFUSAL: the same request would get the same answer', async (status, body) => {
+    answer(status, body);
+    await expect(failureOf()).resolves.toBe('REFUSED');
+  });
+
+  it('a malformed 2xx answer stays an untyped failure (never an interruption)', async () => {
+    answer(200, [{ outcome: 'DONE', result_reference: null, disposition: null }]);
+    const error = await new PostResponseIntelligenceRepository().recoverMemoryWrite(executionId, 2).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(PostResponseDatabaseError);
   });
 });

@@ -123,16 +123,22 @@ export const POST_RESPONSE_PROVIDER_CALL_BUDGET_V2 = 4;
 /**
  * CTKL-01 C-16 (QIR-005 amendment, candidate; migration 0224) - the BOUNDED RECOVERY allowance of one durable execution.
  *
- * A provider effect whose durable claim was interrupted before its typed completion (the process died, or the provider or
- * database round trip failed) has an UNKNOWN outcome: the request may or may not have been emitted and billed. Its one
- * spent slot above is never refunded. The next run of the SAME execution may re-run that effect's ONE provider request
- * exactly once more, and only through this allowance: one recovery slot per interrupted provider effect, never more, so
- * the lifetime ceiling of one execution is the four slots above plus at most this many recovery slots. Like the slots, it
- * is a compile-time constant, scoped to the durable execution, reconstructed from durable state alone (0224's
- * recovered_from_attempt), never refunded and never raised at runtime. An effect whose recovery slot is spent and that is
- * interrupted again ends the execution durably (QUARANTINED at <EFFECT>_RECOVERY_EXHAUSTED) - there is no third request.
+ * A provider effect whose durable claim was GENUINELY interrupted before its typed completion (the process died or
+ * stalled, the provider timed out or was unavailable, the database round trip was lost - never a typed deterministic
+ * failure, which quarantines at once with no second request) has an UNKNOWN outcome: the request may or may not have
+ * been emitted and billed. Its one spent slot above is never refunded. The next run of the SAME execution may re-run that
+ * effect's ONE provider request exactly once more, and only through this allowance: one recovery slot per interrupted
+ * provider effect, never more. It is derived from the registry above (one per provider effect), so it cannot drift from
+ * it. The slot is spent when the durable re-claim succeeds, whether or not the re-run request is then emitted (the
+ * conservative rule: the bound is one re-claim per effect, so at most two requests per effect, never one more); the
+ * accounting rows (AI-COST) record what was actually emitted. Like the slots, it is a compile-time constant, scoped to
+ * the durable execution, reconstructed from durable state alone (0224's recovered_from_attempt) and never raised at
+ * runtime. An effect whose recovery slot is spent and that is interrupted again ends the execution durably (QUARANTINED
+ * at <EFFECT>_RECOVERY_EXHAUSTED) - there is no automatic third request. Only an audited operator re-drive
+ * (redrive_post_response_recovery_v1) grants that effect one further recovery, one per call, bounded by the delivery
+ * ceiling (at most two in an execution's life).
  */
-export const POST_RESPONSE_PROVIDER_RECOVERY_BUDGET_V1 = 4;
+export const POST_RESPONSE_PROVIDER_RECOVERY_BUDGET_V1 = POST_RESPONSE_PROVIDER_EFFECTS_V2.length;
 
 export const POST_RESPONSE_PROVIDER_BUDGET_POLICY_VERSION = '2';
 

@@ -232,6 +232,13 @@ describe('PROD-OPS-01 operational telemetry',()=>{
   expect(()=>t.recordOperationalOutcome('ACCOUNT_DELETION','erase','success')).not.toThrow();expect(()=>t.recordPrivacyOperationState('ACCOUNT_DELETION','stuck_due',1,60)).not.toThrow();});
 
 // INTEL-TM-01 (CC-4): the housekeeping step's relation — three outcome classes, nothing else, never a failure class.
+describe('CTKL-01 C-16 effect recovery telemetry',()=>{
+ it('emits exactly reclaimed and exhausted per recoverable effect, and nothing else',()=>{const t=new TelemetryService(new CorrelationService()),add=jest.fn();Object.assign(t as any,{operationalOutcomes:{add}});
+  for(const op of ['memory_write','intent_provider','candidate_provider','association_provider','hypothesis_persistence','understanding_capture_provider'])for(const outcome of ['reclaimed','exhausted','success','transport_failure'])t.recordOperationalOutcome('POST_RESPONSE_EFFECT_RECOVERY',op,outcome);
+  t.recordOperationalOutcome('POST_RESPONSE_EFFECT_RECOVERY','confidence_batch','exhausted');t.recordOperationalOutcome('POST_RESPONSE_EFFECT_RECOVERY','candidate_provider','exhausted','TRANSPORT');
+  expect(add).toHaveBeenCalledTimes(12);expect(new Set(add.mock.calls.map(([,labels])=>labels.outcome))).toEqual(new Set(['reclaimed','exhausted']));
+  for(const [,labels] of add.mock.calls)expect(Object.keys(labels).sort()).toEqual(['domain','operation','outcome','policy_version']);});
+});
 describe('INTEL-TM-01 truth-maintenance telemetry',()=>{
  it('emits exactly success, transport_failure and integrity_failure for withdrawal_reevaluate',()=>{const t=new TelemetryService(new CorrelationService()),add=jest.fn();Object.assign(t as any,{operationalOutcomes:{add}});
   for(const outcome of ['success','transport_failure','integrity_failure','retry_pending','ERROR: duplicate key'])t.recordOperationalOutcome('PERSONAL_EVIDENCE_TRUTH_MAINTENANCE','withdrawal_reevaluate',outcome);

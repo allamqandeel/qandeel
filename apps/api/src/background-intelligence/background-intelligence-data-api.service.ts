@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PostResponseDatabaseError, postResponseDatabaseFailureOf } from '../post-response-intelligence/post-response-database-error';
 import type { SessionStatus, TurnStatus } from '../conversation/conversation.types';
 import type { HimSnapshotSourceRow } from '../human-model/him-intelligence-snapshot.types';
 import type { HimBrainContextSourceRow } from '../human-model/him-brain-context.types';
@@ -324,9 +325,10 @@ export class BackgroundIntelligenceDataApiService {
         signal: AbortSignal.timeout(5000),
       });
     } catch {
-      throw new Error('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE');
+      // CTKL-01 C-16 (review F1): the same sanitized message, typed: a lost round trip is a genuine interruption.
+      throw new PostResponseDatabaseError('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE', 'UNAVAILABLE');
     }
-    if (!response.ok) throw new Error('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE');
+    if (!response.ok) throw new PostResponseDatabaseError('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE', await postResponseDatabaseFailureOf(response));
     if (response.status === 204) return undefined as T;
     return response.json() as Promise<T>;
   }

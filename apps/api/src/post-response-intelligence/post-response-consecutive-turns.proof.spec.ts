@@ -32,6 +32,7 @@
 // gives the consumer - `touch` refreshes an entry's idle time and `ack` acknowledges it ONLY while the PEL names that
 // consumer as the owner - and an instance can be STALLED (every Redis, ledger, readiness and provider step it would take waits
 // until the stall ends, heartbeat included) or KILLED (none of them ever completes again).
+import { HypothesisCandidateGeneratorError } from '../hypothesis/hypothesis-candidate-generator-provider.types';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -81,10 +82,11 @@ interface InstanceControl { frozenUntil: number; dead: boolean }
 interface TurnRecord { readonly turnId: string; readonly entryId: string; readonly publishedAt: number; ackedAt?: number; deliveries: number }
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
-class ProviderTimeout extends Error { readonly code = 'TIMEOUT'; }
+// CTKL-01 C-16 (review F1): the REAL throw of a provider that outran its deadline - the candidate generator's typed TIMEOUT
+// (the adapters' own classification). The other stages' services absorb it, as in production.
 async function provider(latencyMs: number, timeoutMs: number): Promise<void> {
   await sleep(Math.min(latencyMs, timeoutMs));
-  if (latencyMs > timeoutMs) throw new ProviderTimeout('TIMEOUT');
+  if (latencyMs > timeoutMs) throw new HypothesisCandidateGeneratorError('TIMEOUT');
 }
 
 const holdFor = (control: InstanceControl) => async (): Promise<void> => {

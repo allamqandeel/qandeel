@@ -57,7 +57,7 @@ export class PgPostResponseIntelligenceRepositoryAdapter implements A2Port<PostR
   }): Promise<IntelligenceExecution> {
     const rows = await this.db.asRole<IntelligenceExecution>(
       'service_role',
-      'SELECT * FROM public.acquire_post_response_intelligence_execution_v1($1, $2, $3, $4, $5, $6, $7, $8)',
+      'SELECT * FROM public.acquire_post_response_intelligence_execution_v2($1, $2, $3, $4, $5, $6, $7, $8)',
       [input.id, input.eventId, input.userId, input.sessionId, input.sourceTurnId, input.eventVersion, input.processingPath, input.safetyDisposition],
     );
     return rows[0];
