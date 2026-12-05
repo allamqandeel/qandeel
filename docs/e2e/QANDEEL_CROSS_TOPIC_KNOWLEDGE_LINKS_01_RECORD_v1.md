@@ -954,3 +954,7 @@ No DeepSeek call, no fallback, no retry by the harness.
 - Root contract suite: 1,930 / 1,930 (after `a28438ac`).
 - `0213` 17 / 17, `0214` 8 / 8, `0215` 8 / 8 on a fresh disposable chain (`10d73c04`).
 - The 12-scenario proof: 15 / 15; negative controls as stated.
+- After the `QAN-BL-INTEL-12` correction (`dc370c36`): API Jest 369 suites, 8,294 passed, 1 skipped; root contract suite
+  1,930 / 1,930 (AI-COST-01's structured-request pins re-anchored openly); the forward-safety contract 35 / 35; the paid
+  roles re-check 16 / 16. Mobile: no mobile file changed; the mobile suites run in CI.
+- CI: read on the consolidated Draft pull request and reported as it stands (never relabelled).
