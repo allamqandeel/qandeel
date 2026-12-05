@@ -118,6 +118,26 @@ BUILDERS.public_semantic_interpretation = (schema) => {
   return { ...synth(schema, schema), placementIntent };
 };
 
+// PERSONAL_UNDERSTANDING_CAPTURE (the `aea` stage's zero-cost harness proof): the generic synthesiser answers empty arrays,
+// which would leave the apply step and its negative control unexercised. A deterministic stand-in instead: with no known
+// item, the whole message (end punctuation trimmed) as ONE first-person PLANNED GOAL fact; with known items, the message
+// marks the first known item ENDED. It is not a model and proves nothing about what Luna proposes.
+BUILDERS.personal_understanding_capture = (schema, _body, data) => {
+  const inner = /<personal_understanding_data>([\s\S]*)<\/personal_understanding_data>/u.exec(data)?.[1];
+  if (!inner) throw new Unsatisfiable('capture:no-data');
+  const request = JSON.parse(inner);
+  const span = String(request.currentUserText ?? '').trim().replace(/[.!?؟،,]+$/u, '');
+  const known = Array.isArray(request.known) ? request.known : [];
+  const out = { facts: [], context: [], commands: [], memories: [] };
+  if (schema.required?.includes('confirmedKnown')) out.confirmedKnown = [];
+  if (!span) return out;
+  if (known.length === 0) {
+    out.facts.push({ span, owner: 'SELF', ownerBasis: 'IN_SPAN', evidence: null, personName: null, personRelation: null, polarity: 'AFFIRMED', modality: 'STATED',
+      temporal: 'PLANNED', type: 'GOAL', slot: null, importance: 'USEFUL', days: null, keys: ['synthetic'] });
+  } else out.context.push({ handle: known[0].handle, status: 'ENDED', span });
+  return out;
+};
+
 function structuredAnswer(body) {
   const format = body.text.format;
   const data = Array.isArray(body.input) ? String(body.input.at(-1)?.content ?? '') : String(body.input ?? '');

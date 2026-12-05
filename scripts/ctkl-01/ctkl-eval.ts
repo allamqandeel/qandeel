@@ -32,10 +32,20 @@
 //          new environment variable) sent to Luna through `OpenAIModelRouter.fromEnvironment(...).generate` exactly as the
 //          reply stage does, sequentially. The stage holds its OWN spend ceiling (E2E_STAGE_MAX_USD, USD 0.15): before each
 //          request, settled-in-stage + one request's worst reservation must stay within it, else the stage stops.
+//   aea    the bounded REAL-LUNA check of migration 0223 (QAN-BL-INTEL-13: the personal capture acts in the person's
+//          source-event order): the EXACT PERSONAL_UNDERSTANDING_CAPTURE v3 requests that the key-free database half
+//          (scripts/ctkl-01/ctkl-aea-luna.ts --step=assemble: the real authority, capture service and repository over the
+//          disposable database) wrote to `aea-requests.json` BESIDE the result file, sent through the REAL
+//          BrainPersonalUnderstandingCaptureProvider over `createStructuredBrain` (the production composition and the
+//          production configuration: no timeout / effort override), sequentially. The parsed answers go to
+//          `aea-results-<phase>.json` beside the result (synthetic only) for the key-free apply step. One phase per run
+//          (turn 2's request depends on turn 1's applied result); a phase whose results exist is never re-sent. At most ONE
+//          retry per request, only for a transient failure (TIMEOUT / UNAVAILABLE / PROVIDER_ERROR). The stage holds its OWN
+//          ceiling across both phases (AEA_STAGE_MAX_USD, USD 0.06): settled-in-stage + one request's worst reservation.
 // No reply, prompt, key or header is written to the result file. Replies go ONLY to the
 // optional review packet (CTKL_REVIEW_PACKET), synthetic data only.
 import { createHash } from 'node:crypto';
-import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
+import { existsSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { AiProviderCallAccounting } from '../../apps/api/src/ai-usage/ai-provider-call-accounting';
 import { runWithAiUsageAttribution } from '../../apps/api/src/ai-usage/ai-usage-attribution';
@@ -94,7 +104,7 @@ const RESULT = process.env.CTKL_RESULT ?? '';
 if (!RESULT) throw new Error('NOT RUN: CTKL_RESULT is required');
 const REVIEW = process.env.CTKL_REVIEW_PACKET ?? '';
 const STAGES = new Set((process.env.CTKL_STAGES ?? 'embed,reply,roles').split(',').map((s) => s.trim()).filter(Boolean));
-for (const s of STAGES) if (!['embed', 'reply', 'roles', 'calibrate', 'e2e'].includes(s)) throw new Error(`NOT RUN: unknown stage ${s}`);
+for (const s of STAGES) if (!['embed', 'reply', 'roles', 'calibrate', 'e2e', 'aea'].includes(s)) throw new Error(`NOT RUN: unknown stage ${s}`);
 const USER = '11111111-1111-4111-8111-111111111111';
 const log = (line: string) => console.log(`[ctkl-01 eval] ${line}`);
 
@@ -656,6 +666,60 @@ async function stageE2E(review: Json[]): Promise<Json> {
     stageCeilingUsd: E2E_STAGE_MAX_USD, rows };
 }
 
+// ================================================================================================ stage: aea
+// The Product Owner's ceiling for THIS check (2026-12-05): USD 0.06 guard-settled across both phases, inside the cumulative
+// USD 1.00 cap. One capture request reserves ~USD 0.0147 (2,048 output tokens + the reasoning reserve at USD 0.50 / 1M).
+const AEA_STAGE_MAX_USD = 0.06;
+const AEA_FIRST_RESERVATION_BOUND_USD = 0.016;
+const AEA_TRANSIENT = new Set(['TIMEOUT', 'UNAVAILABLE', 'PROVIDER_ERROR']);
+async function stageAEA(): Promise<Json> {
+  const dir = dirname(RESULT);
+  const requestsPath = join(dir, 'aea-requests.json');
+  const raw = readFileSync(requestsPath, 'utf8');
+  const file = JSON.parse(raw);
+  if (file.schema !== 'CTKL01_AEA_REQUESTS_V1' || ![1, 2].includes(file.phase)) throw new Error('aea: the requests file is not a CTKL-01 AEA file');
+  const resultsPath = join(dir, `aea-results-${file.phase}.json`);
+  if (existsSync(resultsPath)) throw new Error(`aea: phase ${file.phase} results already exist; nothing is re-sent`);
+  const priorUsd = file.phase === 2 ? Number(JSON.parse(readFileSync(join(dir, 'aea-results-1.json'), 'utf8')).phaseSettledUsd) : 0;
+  if (!Number.isFinite(priorUsd)) throw new Error('aea: the phase-1 spend is unreadable');
+  const cfg = loadPersonalUnderstandingCaptureBrainConfig(process.env); // the production configuration (no override)
+  const rows: Json[] = [];
+  let spentUsd = 0; let worstReservation = AEA_FIRST_RESERVATION_BOUND_USD; let stopped: string | null = null;
+  for (const item of file.requests) {
+    let row: Json = null;
+    for (let tries = 1; tries <= 2; tries += 1) {
+      if (priorUsd + spentUsd + worstReservation > AEA_STAGE_MAX_USD) { stopped = `stage ceiling USD ${AEA_STAGE_MAX_USD}: stopped before ${item.id} try ${tries}`; break; }
+      const seen: { content?: string; usage?: Json } = {};
+      const inner = createStructuredBrain('PERSONAL_UNDERSTANDING_CAPTURE', cfg, 'PERSONAL_UNDERSTANDING_CAPTURE', accounting);
+      // A pass-through observer: it records the raw answer and usage; it never alters the request or the answer.
+      const client: StructuredBrainClient = { async complete(request, options) { const c = await inner.complete(request, options); seen.content = c.content; seen.usage = c.usage; return c; } };
+      const provider = new BrainPersonalUnderstandingCaptureProvider(cfg, client);
+      const r = await withAttempts(() => attributed(() => provider.captureV3(item.request)));
+      spentUsd += sumUsd(r.attempts);
+      worstReservation = Math.max(worstReservation, ...r.attempts.map((a) => a.reservationUsd));
+      const failureCode = r.error ? String((r.error as Json)?.code ?? failureOf(r.error)) : null;
+      const last = r.attempts.at(-1);
+      row = { id: item.id, lang: item.lang, phase: file.phase, tries, outcome: r.error ? 'FAILED' : 'RESULT', failureCode, failure: r.error ? failureOf(r.error) : null,
+        output: r.value ?? null, rawAnswer: answerOf(seen.content), latencyMs: round(r.ms, 0), providerMs: last?.totalMs ?? null, attempts: r.attempts.length,
+        usage: last?.usage ?? seen.usage ?? null, httpStatus: last?.httpStatus ?? null, responseStatus: last?.status ?? null, costUsd: round(sumUsd(r.attempts), 6),
+        reservationUsd: round(last?.reservationUsd ?? null, 6), reasoningEffort: cfg.reasoningEffort ?? null, timeoutMs: cfg.timeoutMs };
+      log(`aea ${item.id} try ${tries}: ${row.outcome}${failureCode ? ` ${failureCode}` : ''} ${row.latencyMs} ms, USD ${row.costUsd} (stage ${round(priorUsd + spentUsd, 6)})`);
+      if (r.error && failureOf(r.error) === 'GUARD_REFUSED') { stopped = `${item.id}: guard refused`; break; }
+      if (!r.error || !AEA_TRANSIENT.has(String(failureCode))) break;
+    }
+    if (row) rows.push(row);
+    if (stopped) break;
+  }
+  const results = { schema: 'CTKL01_AEA_RESULTS_V1', mode: guard!.mode, phase: file.phase, requestsSha256: createHash('sha256').update(raw, 'utf8').digest('hex'),
+    note: 'SYNTHETIC text only: the parsed PERSONAL_UNDERSTANDING_CAPTURE answers, for the key-free apply step.', rows,
+    phaseSettledUsd: round(spentUsd, 6), stageSettledUsd: round(priorUsd + spentUsd, 6), stageCeilingUsd: AEA_STAGE_MAX_USD, ...(stopped ? { incomplete: stopped } : {}) };
+  // A stopped phase writes nothing for apply: its results would be partial.
+  if (!stopped) writeFileSync(resultsPath, JSON.stringify(results, null, 1));
+  return { requestsFile: 'aea-requests.json', phase: file.phase, resultsFile: stopped ? null : resultsPath.split(/[\\/]/u).pop(), requestsSha256: results.requestsSha256,
+    rows: rows.map(({ output: _output, rawAnswer: _raw, ...rest }) => rest), phaseSettledUsd: results.phaseSettledUsd, stageSettledUsd: results.stageSettledUsd, stageCeilingUsd: AEA_STAGE_MAX_USD,
+    ...(stopped ? { incomplete: stopped } : {}) };
+}
+
 // ================================================================================================ main
 async function main() {
   const self = await guard!.selfTest();
@@ -666,7 +730,7 @@ async function main() {
       selfTest: { allBlocked: self.allBlocked, probes: self.results.length }, scrubbedEnvNames: guard!.run.scrubbed },
     stageCostUsd: {} as Json };
   const review: Json[] = [];
-  const stages: Array<[string, () => Promise<Json>]> = [['embed', stageEmbed], ['reply', () => stageReply(review)], ['roles', stageRoles], ['calibrate', stageCalibrate], ['e2e', () => stageE2E(review)]];
+  const stages: Array<[string, () => Promise<Json>]> = [['embed', stageEmbed], ['reply', () => stageReply(review)], ['roles', stageRoles], ['calibrate', stageCalibrate], ['e2e', () => stageE2E(review)], ['aea', stageAEA]];
   for (const [name, fn] of stages) {
     if (!STAGES.has(name)) continue;
     const before = guard!.spend().attempts.length;
@@ -684,7 +748,7 @@ async function main() {
   if (REVIEW) { mkdirSync(dirname(REVIEW), { recursive: true }); writeFileSync(REVIEW, JSON.stringify({ note: 'SYNTHETIC conversations only; for human review.', mode: guard!.mode, replies: review }, null, 2)); }
   const t = guard!.totals();
   log(`done: ${t.attempts} provider attempts, settled USD ${t.settledUsd.toFixed(6)} of cap ${t.capUsd}; result written`);
-  const incomplete = ['embed', 'reply', 'roles', 'calibrate', 'e2e'].filter((s) => STAGES.has(s) && (result[s]?.incomplete || result[s]?.error));
+  const incomplete = ['embed', 'reply', 'roles', 'calibrate', 'e2e', 'aea'].filter((s) => STAGES.has(s) && (result[s]?.incomplete || result[s]?.error));
   process.exitCode = incomplete.length || result.guardRefusalsDuringRun.length ? 1 : 0;
 }
 
