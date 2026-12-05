@@ -96,17 +96,18 @@ export class PgBackgroundIntelligenceDataApiAdapter implements A2Port<Background
 
   // MEM-AR-01C (K-3): the smoke writes through the ONE guarded background writer, exactly as production does - never the
   // revoked legacy server_create_memory_v1, which would leave an unattributed, non-Evidence row.
-  async recordMemory(context: BackgroundIntelligenceExecutionContext, input: BackgroundMemoryCreateInput): Promise<BackgroundMemoryRecordResult> {
+  // CTKL-01 C-16 (0224): the FENCED writer, with the delivery's attempt, exactly as production issues it.
+  async recordMemory(context: BackgroundIntelligenceExecutionContext, input: BackgroundMemoryCreateInput, attempt: number): Promise<BackgroundMemoryRecordResult> {
     this.assertExecutionContext(context);
     const rows = await this.db.asRole<{ outcome: string; memory_id: string | null }>(
       'service_role',
-      'SELECT * FROM public.background_record_memory_v1($1, $2, $3, $4, $5, $6, $7)',
-      [context.sourceTurnId, input.id, input.type, input.content, input.confidence, input.importance, input.expiresAt ?? null],
+      'SELECT * FROM public.background_record_memory_v2($1, $2, $3, $4, $5, $6, $7, $8)',
+      [context.sourceTurnId, input.id, input.type, input.content, input.confidence, input.importance, input.expiresAt ?? null, attempt],
     );
     const [row] = rows;
     if (row?.outcome === 'CREATED' || row?.outcome === 'ALREADY_RECORDED') return { outcome: row.outcome, memoryId: row.memory_id as string };
     if ((row?.outcome === 'SKIPPED_COMMAND_TURN' || row?.outcome === 'EQUIVALENT_EXISTS' || row?.outcome === 'SUPERSEDED_BY_LATER_COMMAND'
-      || row?.outcome === 'LOW_CONFIDENCE_MACHINE_ASR') && row.memory_id === null) return { outcome: row.outcome };
+      || row?.outcome === 'LOW_CONFIDENCE_MACHINE_ASR' || row?.outcome === 'OWNER_FENCED') && row.memory_id === null) return { outcome: row.outcome };
     throw new Error('A2_SMOKE_BACKGROUND_MEMORY_RECORD_INTEGRITY');
   }
 

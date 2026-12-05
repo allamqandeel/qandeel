@@ -26,7 +26,24 @@ export type DurableIntentProviderResult={readonly status:'AUTHORIZED';readonly i
 /** INDETERMINATE covers a legacy null result, a malformed persisted result, mismatched provenance, and any impossible code/payload pairing. It is never NOT_AUTHORIZED. */
 export type IntentProviderRecovery=DurableIntentProviderResult|{readonly status:'INDETERMINATE'};
 export interface IntelligenceExecution{readonly id:string;readonly event_id:string;readonly user_id:string;readonly session_id:string;readonly source_turn_id:string;readonly event_version:'1.0'|'2.0';readonly processing_path:'FAST'|'DEEP'|null;readonly safety_disposition:'ALLOW'|'GUIDED'|'BLOCK'|null;readonly state:'RUNNING'|'COMPLETED'|'SKIPPED'|'QUARANTINED'|'FAILED';readonly attempt_count:number;}
-export interface IntelligenceEffectState{readonly effect_key:IntelligenceEffect;readonly state:'CLAIMED'|'COMPLETED';readonly result_code:IntelligenceEffectResultCode|null;readonly result_reference:string|null;readonly result_payload:unknown;}
+/** CTKL-01 C-16 (0224, list_post_response_intelligence_effects_v2): a fenced claim also names the attempt holding it (claim_attempt) and, once its one bounded recovery was used, the attempt it was recovered from (recovered_from_attempt; 0 = a claim made before 0224) and the durable recovery disposition. Absent / null: an unfenced claim, a managed effect or a pre-0224 row. */
+export interface IntelligenceEffectState{readonly effect_key:IntelligenceEffect;readonly state:'CLAIMED'|'COMPLETED';readonly result_code:IntelligenceEffectResultCode|null;readonly result_reference:string|null;readonly result_payload:unknown;readonly claim_attempt?:number|null;readonly recovered_from_attempt?:number|null;readonly recovery_disposition?:string|null;}
+/** CTKL-01 C-16 (0224): the effects an interrupted delivery leaves CLAIMED that the next delivery of the same execution may recover - each at most ONCE. MEMORY_WRITE is recovered from its durable outcome (never replayed blindly); the others are re-claimed. The managed effects never hold a claim across transactions, so a CLAIMED managed row stays an integrity quarantine. */
+export const RECOVERABLE_INTELLIGENCE_EFFECTS=['MEMORY_WRITE','UNDERSTANDING_CAPTURE_PROVIDER','ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER','HYPOTHESIS_PERSISTENCE']as const satisfies readonly ClaimableIntelligenceEffect[];
+export type RecoverableIntelligenceEffect=typeof RECOVERABLE_INTELLIGENCE_EFFECTS[number];
+export type ReclaimableIntelligenceEffect=Exclude<RecoverableIntelligenceEffect,'MEMORY_WRITE'>;
+/** reclaim_post_response_intelligence_effect_v1: RECLAIMED (this attempt now holds the effect), RECOVERY_EXHAUSTED (the one recovery was used and the effect was interrupted again), NOT_CLAIMED (nothing to take over), FENCED (this attempt is not the current owner). */
+export const EFFECT_RECLAIM_OUTCOMES=['RECLAIMED','RECOVERY_EXHAUSTED','NOT_CLAIMED','FENCED']as const;
+export type EffectReclaimOutcome=typeof EFFECT_RECLAIM_OUTCOMES[number];
+/** recover_post_response_memory_write_v1 (A2): what the durable state says about an interrupted MEMORY_WRITE. COMPLETED: the write had committed and the effect is now completed from the Memory's CURRENT standing (a fresh Evidence reference only when it is still current); RECLAIMED: nothing committed - this attempt holds the effect and runs the writer again. */
+export const MEMORY_WRITE_RECOVERY_DISPOSITIONS=['NOT_COMMITTED','CURRENT','FORGOTTEN','WITHDRAWN','CORRECTED','SUPERSEDED','ENDED','EXPIRED','GONE']as const;
+export type MemoryWriteRecoveryDisposition=typeof MEMORY_WRITE_RECOVERY_DISPOSITIONS[number];
+export type MemoryWriteRecovery=
+ |{readonly outcome:'COMPLETED';readonly disposition:Exclude<MemoryWriteRecoveryDisposition,'NOT_COMMITTED'>;readonly freshEvidenceId:`memory:${string}`|null}
+ |{readonly outcome:'RECLAIMED'}
+ |{readonly outcome:'RECOVERY_EXHAUSTED'|'NOT_CLAIMED'|'FENCED'};
+/** The stage suffix of the durable, observable terminal of a recovered effect interrupted again (outcome INDETERMINATE_EFFECT: the 0022 / 0220 outcome domain is not widened). */
+export const POST_RESPONSE_RECOVERY_EXHAUSTED_STAGE_SUFFIX='_RECOVERY_EXHAUSTED';
 export interface RedisRuntimeEventEntry{readonly id:string;readonly envelope:string;}
 /** CTKL-01 AEA (S3 + M3; migration 0220 server_post_response_readiness_v1; Addendum A-7): whether a delivery may start. `frontier` is the source exchange's causal frontier by the 0072 predicate - ESTABLISHED; PENDING (a live call-analysis item exists for the exchange: durable work guaranteed to resolve to ESTABLISHED or NEVER); NOT_ESTABLISHED (nothing durable pending); NEVER (it will never be established); `pendingPredecessorTurnId` is the earliest earlier completed turn of the same user that still counts as pending under A-1..A-3 (null: none). Identifiers only. */
 export const POST_RESPONSE_FRONTIER_STATES=['ESTABLISHED','PENDING','NOT_ESTABLISHED','NEVER']as const;

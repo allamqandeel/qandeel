@@ -123,7 +123,9 @@ export class BackgroundIntelligenceEnrichmentService {
  // W3-MEGA-M (E2E-D-13): an explicit conversational Memory command is the foreground's, answered from canonical
  // Memory truth in the same transaction as its reply. Background inference never re-applies it: "I like tea, but
  // don't rely on it" must not become a new Memory while the command disables the old one.
- async evaluateAndWriteMemory(context:BackgroundIntelligenceExecutionContext,currentUserContent:string):Promise<MemoryWriteResult>{
+ // CTKL-01 C-16 (0224): `attempt` is the calling delivery's ownership epoch of the execution; the fenced writer refuses a stale one
+ // (OWNER_FENCED: nothing written, and the fenced MEMORY_WRITE completion refuses it too).
+ async evaluateAndWriteMemory(context:BackgroundIntelligenceExecutionContext,currentUserContent:string,attempt:number):Promise<MemoryWriteResult>{
   this.assert(context);const decision=this.evaluator.evaluate(currentUserContent);if(decision.decision==='SKIP')return decision;if(interpretMemoryControl(currentUserContent))return{decision:'SKIP',reason:'MEMORY_CONTROL_COMMAND'};
   // IP-IMP-01 (WP2): a durable interaction-preference command is the foreground's too; it writes only the canonical
   // record (0153), never a Memory. The same deterministic grammar decides it here.
@@ -134,7 +136,7 @@ export class BackgroundIntelligenceEnrichmentService {
   const active=await this.data.listActiveMemories(context,MEMORY_WRITE_DUPLICATE_LOOKUP_LIMIT);const screen=screenMemoryCapture(candidate,active);if(screen)return{decision:'SKIP',reason:screen,type:candidate.type};
   // MEM-AR-01C: the database decides the write under the owner's lock. Only a Memory this execution recorded is fresh
   // Evidence (CREATED, or ALREADY_RECORDED on a replay); every other answer completes the effect with no Evidence.
-  const recorded=await this.data.recordMemory(context,{id:randomUUID(),...candidate,status:candidate.status??'ACTIVE'});
+  const recorded=await this.data.recordMemory(context,{id:randomUUID(),...candidate,status:candidate.status??'ACTIVE'},attempt);
   if(recorded.outcome!=='CREATED'&&recorded.outcome!=='ALREADY_RECORDED')return{decision:'SKIP',reason:recorded.outcome,type:candidate.type};
   // S8B-03 (E4): a MACHINE_ASR Memory (HIGH / MEDIUM only; a LOW band writes none) is fresh Evidence like a typed one
   // (0186 E1 / E2), so it proceeds to association. The S8B-02 skip line is removed.

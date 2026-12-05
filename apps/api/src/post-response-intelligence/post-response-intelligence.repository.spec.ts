@@ -30,13 +30,13 @@ describe('PostResponseIntelligenceRepository.syncInformationGaps', () => {
 
   it('POSTs only the execution identity to the exact narrow RPC with service-role authority', async () => {
     const mock = respond({ status: 'NO_INFORMATION_GAPS', gaps: [] });
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
       .resolves.toEqual({ status: 'NO_INFORMATION_GAPS', gaps: [] });
     expect(mock).toHaveBeenCalledTimes(1);
     const [url, init] = mock.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
-    expect(url).toBe('https://database.example.test/rest/v1/rpc/sync_post_response_information_gaps_v1');
+    expect(url).toBe('https://database.example.test/rest/v1/rpc/sync_post_response_information_gaps_v2');
     expect(init.method).toBe('POST');
-    expect(JSON.parse(init.body as string)).toEqual({ p_execution_id: executionId });
+    expect(JSON.parse(init.body as string)).toEqual({ p_execution_id: executionId, p_attempt: 3 });
     expect(init.headers.apikey).toBe('service-role-test-key');
     expect(init.headers.Authorization).toBe('Bearer service-role-test-key');
     const serialized = JSON.stringify({ url, body: init.body, headers: init.headers });
@@ -52,13 +52,13 @@ describe('PostResponseIntelligenceRepository.syncInformationGaps', () => {
       missingInformationCode: 'UNVERIFIED_ASSUMPTIONS',
     }];
     respond({ status: 'INFORMATION_GAPS_AVAILABLE', gaps });
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
       .resolves.toEqual({ status: 'INFORMATION_GAPS_AVAILABLE', gaps });
   });
 
   it('returns the bounded QUARANTINED result instead of throwing', async () => {
     respond({ status: 'QUARANTINED', reason: 'SOURCE_INTEGRITY_FAILURE' });
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
       .resolves.toEqual({ status: 'QUARANTINED', reason: 'SOURCE_INTEGRITY_FAILURE' });
   });
 
@@ -68,19 +68,19 @@ describe('PostResponseIntelligenceRepository.syncInformationGaps', () => {
     ['a bare boolean', true],
   ])('never trusts HTTP 2xx alone: %s is a sanitized failure', async (_label, body) => {
     respond(body);
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
       .rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
   });
 
   it('sanitizes a non-2xx response', async () => {
     respond({ message: 'permission denied for function sync_post_response_information_gaps_v1' }, false);
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
       .rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
   });
 
   it('sanitizes a transport-level failure', async () => {
     globalThis.fetch = jest.fn().mockRejectedValue(new Error('ECONNREFUSED 10.0.0.1:5432')) as unknown as typeof fetch;
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
       .rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
   });
 
@@ -88,7 +88,7 @@ describe('PostResponseIntelligenceRepository.syncInformationGaps', () => {
     delete process.env.SUPABASE_URL;
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     const mock = respond({ status: 'NO_INFORMATION_GAPS', gaps: [] });
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
       .rejects.toThrow('POST_RESPONSE_DATABASE_DISABLED');
     expect(mock).not.toHaveBeenCalled();
   });
@@ -127,11 +127,12 @@ describe('PostResponseIntelligenceRepository.completeUnderstandingCapture', () =
 
   it('sends one service-role RPC with aligned parallel arrays, person labels, forget / correct and the flattened terms', async () => {
     const fetchMock = respond('COMPLETED');
-    await expect(new PostResponseIntelligenceRepository().completeUnderstandingCapture(executionId, command)).resolves.toBe('COMPLETED');
+    await expect(new PostResponseIntelligenceRepository().completeUnderstandingCapture(executionId, command, 3)).resolves.toBe('COMPLETED');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     // RE-ANCHORED by S8B-03 (CP1, E6): the v4 command (v3 is its wrapper), with the typed confirmations (none here).
-    expect(url).toBe('https://database.example.test/rest/v1/rpc/complete_post_response_personal_capture_v4');
+    // RE-ANCHORED by CTKL-01 C-16 (0224): v5 = v4 run only by the attempt holding the claim (p_attempt).
+    expect(url).toBe('https://database.example.test/rest/v1/rpc/complete_post_response_personal_capture_v5');
     expect(JSON.parse(init.body)).toEqual({
       p_execution_id: executionId, p_memory_ids: ['a1', 'a2'], p_types: ['PERSONAL_FACT', 'PERSONAL_FACT'],
       p_contents: ['أنا ساكن في المعادي.', 'سلمى بقت مدرسة إنجليزي.'], p_importances: [0.65, 0.65], p_expires_at: [null, null],
@@ -140,7 +141,7 @@ describe('PostResponseIntelligenceRepository.completeUnderstandingCapture', () =
       p_index_slots: [null], p_index_temporals: ['CURRENT'], p_term_memory_ids: ['a1', 'a1', 'a2', 'b2', 'g7'], p_terms: ['ساكن', 'معاد', 'مدرس', 'شغل', 'ليلى'],
       p_reaffirmed_memory_ids: ['c3'], p_ended_memory_ids: ['d4'], p_forget_memory_ids: ['e5'],
       p_correct_memory_ids: ['f6'], p_correct_new_ids: ['g7'], p_correct_types: ['PERSONAL_FACT'], p_correct_contents: ['ليلى عندها 8 سنين.'],
-      p_correct_importances: [0.65], p_correct_slots: [null], p_correct_temporals: ['CURRENT'], p_confirmed_memory_ids: [],
+      p_correct_importances: [0.65], p_correct_slots: [null], p_correct_temporals: ['CURRENT'], p_confirmed_memory_ids: [], p_attempt: 3,
     });
     // No identity the database derives itself, no address form (not adopted), and the content-free audit never leaves the API.
     expect(JSON.parse(init.body)).not.toHaveProperty('p_user_id');
@@ -149,10 +150,10 @@ describe('PostResponseIntelligenceRepository.completeUnderstandingCapture', () =
 
   it('maps NO_OP and fails closed on any other answer or transport failure', async () => {
     respond('NO_OP');
-    await expect(new PostResponseIntelligenceRepository().completeUnderstandingCapture(executionId, command)).resolves.toBe('NO_OP');
+    await expect(new PostResponseIntelligenceRepository().completeUnderstandingCapture(executionId, command, 3)).resolves.toBe('NO_OP');
     for (const [body, ok] of [[true, true], [null, true], ['COMPLETED', false]] as const) {
       respond(body, ok);
-      await expect(new PostResponseIntelligenceRepository().completeUnderstandingCapture(executionId, command)).rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
+      await expect(new PostResponseIntelligenceRepository().completeUnderstandingCapture(executionId, command, 3)).rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
     }
   });
 });
@@ -183,17 +184,17 @@ describe('PostResponseIntelligenceRepository.completeCandidateProvider', () => {
 
   it('records the relations before the grounded completion, and only when the plan carries them', async () => {
     const mock = answering(true);
-    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships })).resolves.toBe(true);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships }, 3)).resolves.toBe(true);
     expect(calls(mock)).toEqual([
-      ['rpc/propose_post_response_reading_relationships_v1', { p_execution_id: executionId, p_relationships: relationships }],
-      ['rpc/complete_post_response_grounded_candidates_v1', { p_execution_id: executionId, p_result_code: 'VALIDATED_CANDIDATES', p_result_payload: [candidate], p_subject_grounding: grounding }],
+      ['rpc/propose_post_response_reading_relationships_v2', { p_execution_id: executionId, p_relationships: relationships, p_attempt: 3 }],
+      ['rpc/complete_post_response_grounded_candidates_v2', { p_execution_id: executionId, p_result_code: 'VALIDATED_CANDIDATES', p_result_payload: [candidate], p_subject_grounding: grounding, p_attempt: 3 }],
     ]);
     mock.mockClear();
-    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding })).resolves.toBe(true);
-    expect(calls(mock).map(([rpc]) => rpc)).toEqual(['rpc/complete_post_response_grounded_candidates_v1']);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding }, 3)).resolves.toBe(true);
+    expect(calls(mock).map(([rpc]) => rpc)).toEqual(['rpc/complete_post_response_grounded_candidates_v2']);
     mock.mockClear();
-    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'NO_ACCEPTED_CANDIDATES' })).resolves.toBe(true);
-    expect(calls(mock)).toEqual([['rpc/complete_post_response_candidate_provider_effect_v1', { p_execution_id: executionId, p_result_code: 'NO_ACCEPTED_CANDIDATES', p_result_payload: null }]]);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'NO_ACCEPTED_CANDIDATES' }, 3)).resolves.toBe(true);
+    expect(calls(mock)).toEqual([['rpc/complete_post_response_candidate_provider_effect_v2', { p_execution_id: executionId, p_result_code: 'NO_ACCEPTED_CANDIDATES', p_result_payload: null, p_attempt: 3 }]]);
   });
 
   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the Retrieval Keys proposal is recorded the same way, after the relations and
@@ -201,21 +202,21 @@ describe('PostResponseIntelligenceRepository.completeCandidateProvider', () => {
   it('CTKL-01 0214: records the Retrieval Keys proposal before the grounded completion, and stops when it is refused', async () => {
     const keys = [{ hypothesisId: candidate.hypothesisId, retrievalKeys: ['month end'], retrievalTerms: ['push', 'harder', 'month', 'end'] }];
     const mock = answering(true);
-    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships, readingRetrievalKeys: keys })).resolves.toBe(true);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships, readingRetrievalKeys: keys }, 3)).resolves.toBe(true);
     expect(calls(mock)).toEqual([
-      ['rpc/propose_post_response_reading_relationships_v1', { p_execution_id: executionId, p_relationships: relationships }],
-      ['rpc/propose_post_response_reading_retrieval_keys_v1', { p_execution_id: executionId, p_proposal: keys }],
-      ['rpc/complete_post_response_grounded_candidates_v1', { p_execution_id: executionId, p_result_code: 'VALIDATED_CANDIDATES', p_result_payload: [candidate], p_subject_grounding: grounding }],
+      ['rpc/propose_post_response_reading_relationships_v2', { p_execution_id: executionId, p_relationships: relationships, p_attempt: 3 }],
+      ['rpc/propose_post_response_reading_retrieval_keys_v2', { p_execution_id: executionId, p_proposal: keys, p_attempt: 3 }],
+      ['rpc/complete_post_response_grounded_candidates_v2', { p_execution_id: executionId, p_result_code: 'VALIDATED_CANDIDATES', p_result_payload: [candidate], p_subject_grounding: grounding, p_attempt: 3 }],
     ]);
     const refused = answering(false);
-    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRetrievalKeys: keys })).resolves.toBe(false);
-    expect(calls(refused).map(([rpc]) => rpc)).toEqual(['rpc/propose_post_response_reading_retrieval_keys_v1']);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRetrievalKeys: keys }, 3)).resolves.toBe(false);
+    expect(calls(refused).map(([rpc]) => rpc)).toEqual(['rpc/propose_post_response_reading_retrieval_keys_v2']);
   });
 
   it('a proposal the database does not take stops before the completion: nothing becomes durable without its relations', async () => {
     const mock = answering(false);
-    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships })).resolves.toBe(false);
-    expect(calls(mock).map(([rpc]) => rpc)).toEqual(['rpc/propose_post_response_reading_relationships_v1']);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships }, 3)).resolves.toBe(false);
+    expect(calls(mock).map(([rpc]) => rpc)).toEqual(['rpc/propose_post_response_reading_relationships_v2']);
   });
 });
 
@@ -270,8 +271,9 @@ describe('post-response takes no session lease: the seven clock-advancing writes
     for (const file of ['post-response-intelligence.repository.ts', '../background-intelligence/background-intelligence-data-api.service.ts', 'post-response-intelligence-consumer.service.ts']) {
       expect(source(file)).not.toMatch(/withSessionWriteLease|runWithPostResponseSession|session-write-lease|semantic_write_lease|session_semantic_lease/u);
     }
-    for (const rpc of ['complete_post_response_personal_capture_v4', 'execute_post_response_confidence_batch_v1', 'execute_post_response_hypothesis_update_batch_v1',
-      'persist_post_response_hypothesis_generation_v1', 'sync_post_response_information_gaps_v1']) {
+    // RE-ANCHORED by CTKL-01 C-16 (0224): the fenced v5 / v2 commands (each runs the earlier command inside the owner fence).
+    for (const rpc of ['complete_post_response_personal_capture_v5', 'execute_post_response_confidence_batch_v2', 'execute_post_response_hypothesis_update_batch_v2',
+      'persist_post_response_hypothesis_generation_v2', 'sync_post_response_information_gaps_v2']) {
       expect(source('post-response-intelligence.repository.ts')).toMatch(new RegExp(`\\(\\s*'(?:rpc/)?${rpc}'`, 'u'));
     }
   });
@@ -282,10 +284,92 @@ describe('post-response takes no session lease: the seven clock-advancing writes
     const originalFetch = globalThis.fetch;
     globalThis.fetch = jest.fn(async (url: string) => { order.push(String(url).split('/rpc/')[1]); return { ok: true, status: 200, json: async () => true }; }) as unknown as typeof fetch;
     try {
-      await expect(new PostResponseIntelligenceRepository().persistHypothesisGeneration('10000000-0000-4000-8000-000000000005')).resolves.toBe(true);
-      expect(order).toEqual(['persist_post_response_hypothesis_generation_v1']);
+      await expect(new PostResponseIntelligenceRepository().persistHypothesisGeneration('10000000-0000-4000-8000-000000000005', 3)).resolves.toBe(true);
+      expect(order).toEqual(['persist_post_response_hypothesis_generation_v2']);
     } finally {
       globalThis.fetch = originalFetch; delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    }
+  });
+});
+
+// CTKL-01 C-16 (QAN-BL-INTEL-13, migration 0224): the fenced ledger transport. Every command that changes the execution
+// carries the caller's attempt (the execution's attempt_count), the bounded re-claim and the MEMORY_WRITE recovery are
+// strictly parsed, and anything else is a sanitized transport failure - never a fabricated success.
+describe('PostResponseIntelligenceRepository fenced recovery transport (0224)', () => {
+  const executionId = '10000000-0000-4000-8000-000000000005';
+  const memoryId = '20000000-0000-4000-8000-000000000007';
+  const originalFetch = globalThis.fetch;
+  beforeEach(() => { process.env.SUPABASE_URL = 'https://database.example.test/'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test-key'; });
+  afterEach(() => { globalThis.fetch = originalFetch; delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY; });
+  const respond = (body: unknown) => {
+    const mock = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => body });
+    globalThis.fetch = mock as unknown as typeof fetch;
+    return mock;
+  };
+  const sent = (mock: jest.Mock) => mock.mock.calls.map(([url, init]) => [String(url).split('/rest/v1/')[1], JSON.parse((init as RequestInit).body as string)]);
+
+  it('claims, completes and finishes through the fenced commands with the attempt', async () => {
+    const repo = new PostResponseIntelligenceRepository();
+    let mock = respond(true);
+    await expect(repo.claim(executionId, 'INTENT_PROVIDER', 2)).resolves.toBe(true);
+    await expect(repo.completeMemory(executionId, { decision: 'SKIP', reason: 'NO_STABLE_FACT' } as never, 2)).resolves.toBe(true);
+    await expect(repo.completeIntent(executionId, { status: 'NOT_AUTHORIZED' } as never, 2)).resolves.toBe(true);
+    await expect(repo.completeAssociation(executionId, { code: 'NO_ASSOCIATION' }, 2)).resolves.toBe(true);
+    await expect(repo.executeHypothesisUpdateBatch(executionId, [], 2)).resolves.toBe(true);
+    await expect(repo.finish(executionId, 'COMPLETED', 'COMPLETED', 'DONE', 2)).resolves.toBe(true);
+    expect(sent(mock)).toEqual([
+      ['rpc/claim_post_response_intelligence_effect_v2', { p_execution_id: executionId, p_effect_key: 'INTENT_PROVIDER', p_attempt: 2 }],
+      ['rpc/complete_post_response_memory_write_effect_v2', { p_execution_id: executionId, p_result_code: 'NO_FRESH_EVIDENCE', p_result_reference: null, p_attempt: 2 }],
+      ['rpc/complete_post_response_intent_provider_effect_v2', { p_execution_id: executionId, p_result_code: 'INTENT_NOT_AUTHORIZED', p_result_payload: null, p_attempt: 2 }],
+      ['rpc/complete_post_response_association_provider_effect_v2', { p_execution_id: executionId, p_result_code: 'NO_ASSOCIATION', p_result_payload: null, p_attempt: 2 }],
+      ['rpc/execute_post_response_hypothesis_update_batch_v2', { p_execution_id: executionId, p_invocation_ids: [], p_attempt: 2 }],
+      ['rpc/finish_post_response_intelligence_execution_v2', { p_execution_id: executionId, p_state: 'COMPLETED', p_outcome_code: 'COMPLETED', p_stage: 'DONE', p_attempt: 2 }],
+    ]);
+    mock = respond('NO_OP');
+    await expect(repo.executeConfidenceBatch(executionId, 2)).resolves.toBe('NO_OP');
+    await expect(repo.completeHimBrainContextMaterialization(executionId, { code: 'NO_HIM_BRAIN_CONTEXT' } as never, 2)).resolves.toBe('NO_OP');
+    expect(sent(mock).map(([rpc, body]) => [rpc, body.p_attempt])).toEqual([
+      ['rpc/execute_post_response_confidence_batch_v2', 2], ['rpc/complete_post_response_him_brain_context_materialization_v2', 2]]);
+    mock = respond([]);
+    await repo.effects(executionId);
+    expect(sent(mock)).toEqual([['rpc/list_post_response_intelligence_effects_v2', { p_execution_id: executionId }]]);
+  });
+
+  it('reclaim: the four typed answers, and a transport failure on anything else', async () => {
+    const repo = new PostResponseIntelligenceRepository();
+    for (const answer of ['RECLAIMED', 'RECOVERY_EXHAUSTED', 'NOT_CLAIMED', 'FENCED'] as const) {
+      const mock = respond(answer);
+      await expect(repo.reclaim(executionId, 'CANDIDATE_PROVIDER', 4)).resolves.toBe(answer);
+      expect(sent(mock)).toEqual([['rpc/reclaim_post_response_intelligence_effect_v1', { p_execution_id: executionId, p_effect_key: 'CANDIDATE_PROVIDER', p_attempt: 4 }]]);
+    }
+    for (const wrong of ['COMPLETED', true, null, ['RECLAIMED']]) {
+      respond(wrong);
+      await expect(repo.reclaim(executionId, 'INTENT_PROVIDER', 4)).rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
+    }
+  });
+
+  it('recoverMemoryWrite: committed -> COMPLETED from the CURRENT standing; not committed -> RECLAIMED; strict otherwise', async () => {
+    const repo = new PostResponseIntelligenceRepository();
+    const row = (outcome: unknown, result_reference: unknown, disposition: unknown) => [{ outcome, result_reference, disposition }];
+    let mock = respond(row('COMPLETED', `memory:${memoryId}`, 'CURRENT'));
+    await expect(repo.recoverMemoryWrite(executionId, 2)).resolves.toEqual({ outcome: 'COMPLETED', disposition: 'CURRENT', freshEvidenceId: `memory:${memoryId}` });
+    expect(sent(mock)).toEqual([['rpc/recover_post_response_memory_write_v1', { p_execution_id: executionId, p_attempt: 2 }]]);
+    for (const disposition of ['FORGOTTEN', 'WITHDRAWN', 'CORRECTED', 'SUPERSEDED', 'ENDED', 'EXPIRED', 'GONE']) {
+      respond(row('COMPLETED', null, disposition));
+      await expect(repo.recoverMemoryWrite(executionId, 2)).resolves.toEqual({ outcome: 'COMPLETED', disposition, freshEvidenceId: null });
+    }
+    respond(row('RECLAIMED', null, 'NOT_COMMITTED'));
+    await expect(repo.recoverMemoryWrite(executionId, 2)).resolves.toEqual({ outcome: 'RECLAIMED' });
+    for (const outcome of ['RECOVERY_EXHAUSTED', 'NOT_CLAIMED', 'FENCED']) {
+      respond(row(outcome, null, null));
+      await expect(repo.recoverMemoryWrite(executionId, 2)).resolves.toEqual({ outcome });
+    }
+    // A forgotten / corrected Memory can never come back as fresh Evidence, and nothing malformed is accepted.
+    for (const wrong of [row('COMPLETED', `memory:${memoryId}`, 'FORGOTTEN'), row('COMPLETED', null, 'CURRENT'), row('COMPLETED', 'memory:x', 'CURRENT'),
+      row('COMPLETED', null, 'NOT_COMMITTED'), row('RECLAIMED', null, 'CURRENT'), row('RECLAIMED', `memory:${memoryId}`, 'NOT_COMMITTED'),
+      row('FENCED', `memory:${memoryId}`, null), row('DONE', null, null), [], null, 'COMPLETED']) {
+      mock = respond(wrong);
+      await expect(repo.recoverMemoryWrite(executionId, 2)).rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
     }
   });
 });

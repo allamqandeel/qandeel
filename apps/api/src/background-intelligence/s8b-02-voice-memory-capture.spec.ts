@@ -83,8 +83,8 @@ describe('S8B-02 CP1: P-1 is controlled configuration', () => {
       const context = await authorize();
       const { data, service } = enrichment(voice('HIGH'));
       process.env.MACHINE_ASR_MEMORY_CONFIDENCE_HIGH = '0.5';
-      await service.evaluateAndWriteMemory(context, FACT);
-      expect(data.recordMemory).toHaveBeenCalledWith(context, expect.objectContaining({ source: 'MACHINE_ASR', confidence: 0.82 }));
+      await service.evaluateAndWriteMemory(context, FACT,1);
+      expect(data.recordMemory).toHaveBeenCalledWith(context, expect.objectContaining({ source: 'MACHINE_ASR', confidence: 0.82 }),1);
       process.env.MACHINE_ASR_MEMORY_CONFIDENCE_HIGH = '0.97';
       expect(() => enrichment(voice('HIGH'))).toThrow(/below 0.95/u);
     } finally {
@@ -100,14 +100,14 @@ describe('S8B-02 CP1: the background capture of a voice turn', () => {
   it('a typed turn is unchanged: USER_STATED at the typed confidence, fresh Evidence', async () => {
     const context = await authorize();
     const { data, service } = enrichment(undefined);
-    await expect(service.evaluateAndWriteMemory(context, FACT)).resolves.toMatchObject({ decision: 'WRITE', type: 'PERSONAL_FACT' });
-    expect(data.recordMemory).toHaveBeenCalledWith(context, expect.objectContaining({ source: 'USER_STATED', confidence: 0.95 }));
+    await expect(service.evaluateAndWriteMemory(context, FACT,1)).resolves.toMatchObject({ decision: 'WRITE', type: 'PERSONAL_FACT' });
+    expect(data.recordMemory).toHaveBeenCalledWith(context, expect.objectContaining({ source: 'USER_STATED', confidence: 0.95 }),1);
   });
 
   it('LOW keeps nothing and reads nothing more', async () => {
     const context = await authorize();
     const { data, service } = enrichment(voice('LOW'));
-    await expect(service.evaluateAndWriteMemory(context, FACT)).resolves.toEqual({ decision: 'SKIP', reason: 'LOW_CONFIDENCE_MACHINE_ASR' });
+    await expect(service.evaluateAndWriteMemory(context, FACT,1)).resolves.toEqual({ decision: 'SKIP', reason: 'LOW_CONFIDENCE_MACHINE_ASR' });
     expect(data.listActiveMemories).not.toHaveBeenCalled();
     expect(data.recordMemory).not.toHaveBeenCalled();
   });
@@ -117,15 +117,15 @@ describe('S8B-02 CP1: the background capture of a voice turn', () => {
   it.each([['HIGH', 0.90], ['MEDIUM', 0.75]] as const)('%s writes MACHINE_ASR at %s and it is fresh Evidence (S8B-03 E4)', async (band, confidence) => {
     const context = await authorize();
     const { data, service } = enrichment(voice(band));
-    await expect(service.evaluateAndWriteMemory(context, FACT))
+    await expect(service.evaluateAndWriteMemory(context, FACT,1))
       .resolves.toEqual({ decision: 'WRITE', type: 'PERSONAL_FACT', memoryId: expect.any(String), evidenceId: expect.stringMatching(/^memory:/u) });
-    expect(data.recordMemory).toHaveBeenCalledWith(context, expect.objectContaining({ source: 'MACHINE_ASR', confidence, content: 'أنا ساكنة في مدينة نصر.' }));
+    expect(data.recordMemory).toHaveBeenCalledWith(context, expect.objectContaining({ source: 'MACHINE_ASR', confidence, content: 'أنا ساكنة في مدينة نصر.' }),1);
   });
 
   it('the typed grammar still decides first: a voice turn that would keep nothing reads no provenance', async () => {
     const context = await authorize();
     const { data, service } = enrichment(voice('HIGH'));
-    await expect(service.evaluateAndWriteMemory(context, 'hello')).resolves.toEqual({ decision: 'SKIP', reason: 'NO_SUPPORTED_EXPLICIT_PATTERN' });
+    await expect(service.evaluateAndWriteMemory(context, 'hello',1)).resolves.toEqual({ decision: 'SKIP', reason: 'NO_SUPPORTED_EXPLICIT_PATTERN' });
     expect(data.readTurnVoiceProvenance).not.toHaveBeenCalled();
   });
 });
@@ -178,8 +178,8 @@ describe('S8B-02 CP1: the provenance read and the writer answer', () => {
     const service = new BackgroundIntelligenceDataApiService();
     const input = { id: '20000000-0000-4000-8000-000000000001', type: 'PERSONAL_FACT' as const, content: 'x', source: 'MACHINE_ASR' as const, confidence: 0.9, importance: 0.65, status: 'ACTIVE' as const };
     (fetch as jest.Mock).mockResolvedValueOnce({ ok: true, status: 200, json: async () => [{ outcome: 'LOW_CONFIDENCE_MACHINE_ASR', memory_id: null }] } as Response);
-    await expect(service.recordMemory(context, input)).resolves.toEqual({ outcome: 'LOW_CONFIDENCE_MACHINE_ASR' });
+    await expect(service.recordMemory(context, input,1)).resolves.toEqual({ outcome: 'LOW_CONFIDENCE_MACHINE_ASR' });
     (fetch as jest.Mock).mockResolvedValueOnce({ ok: true, status: 200, json: async () => [{ outcome: 'LOW_CONFIDENCE_MACHINE_ASR', memory_id: input.id }] } as Response);
-    await expect(service.recordMemory(context, input)).rejects.toThrow('BACKGROUND_MEMORY_RECORD_INTEGRITY');
+    await expect(service.recordMemory(context, input,1)).rejects.toThrow('BACKGROUND_MEMORY_RECORD_INTEGRITY');
   });
 });
