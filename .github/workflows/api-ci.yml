@@ -49,7 +49,7 @@ jobs:
     # "Initialize containers", before any step ran: Docker Hub's anonymous pull limit, then Amazon ECR Public's
     # anonymous data quota (`toomanyrequests: Data limit exceeded`, both attempts on one head; ACCT-DEL-01). Both are
     # installed instead as packages from each project's own signed apt repository, at the exact versions the images
-    # carried (PostgreSQL 17.11, Redis 7.4.11), on the Ubuntu 24.04 runner those packages are built for - so the runner
+    # carried (PostgreSQL 17.11, Redis 7.4.11; PostgreSQL since 17.12, see PG_PACKAGE_VERSION), on the Ubuntu 24.04 runner those packages are built for - so the runner
     # is pinned rather than `ubuntu-latest`. Each repository's signing key is refused unless its fingerprint is the one
     # pinned in the install step; apt then refuses any index or package that key did not sign. A newer version is a
     # deliberate edit. DATABASE_URL, REDIS_URL, the database, the superuser, its password and the authentication are
@@ -69,7 +69,12 @@ jobs:
           PG_APT_SUITE: noble-pgdg-archive
           PG_KEY_URL: https://www.postgresql.org/media/keys/ACCC4CF8.asc
           PG_KEY_FINGERPRINT: B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
-          PG_PACKAGE_VERSION: '17.11-1.pgdg24.04+2'
+          # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (CI provisioning correction, 2026-12-05): 17.12, not 17.11. The signed suite's
+          # index (InRelease signed by the pinned key; Packages sha256 as listed) says pgvector 0.8.7-2.pgdg24.04+1 Depends:
+          # postgresql-17 (>> 17.12); under dpkg's version order 17.11-1.pgdg24.04+2 is below 17.12 and
+          # 17.12-1.pgdg24.04+1 is above it (a revision sorts above none). Run 47542880214 failed on exactly that pair. The
+          # step re-checks the constraint from the signed index with dpkg itself before installing anything.
+          PG_PACKAGE_VERSION: '17.12-1.pgdg24.04+1'
           # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0216, the Product Owner's decision of 2026-12-05): pgvector, built by
           # PGDG for this PostgreSQL 17 from the same signed archive suite, at an exact version.
           PGVECTOR_PACKAGE_VERSION: '0.8.7-2.pgdg24.04+1'
@@ -106,6 +111,20 @@ jobs:
           sudo chmod 0755 /usr/sbin/policy-rc.d
           sudo apt-get update -q -o Acquire::Retries=3 ||
             fail "apt-get update failed: a repository did not answer, or an index is not signed by its pinned key"
+          # The pinned pgvector build's own postgresql-17 constraint, read from the signed index, must hold for the pinned
+          # server version under dpkg's own comparison before anything is installed (fail closed; a newer pin re-checks).
+          pgvector_depends="$(apt-cache show "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" 2>/dev/null | awk -F': ' '$1 == "Depends" { print $2; exit }')"
+          [ -n "$pgvector_depends" ] || fail "the signed index has no postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION"
+          pg_constraint="$(printf '%s\n' "$pgvector_depends" | tr ',' '\n' | sed -n 's/^ *postgresql-17 *(\([<>=]*\) *\([^)]*\)).*/\1 \2/p')"
+          if [ -n "$pg_constraint" ]; then
+            pg_op="${pg_constraint%% *}"; pg_bound="${pg_constraint#* }"
+            case "$pg_op" in '>>') dpkg_op=gt;; '>='|'>') dpkg_op=ge;; '='|'==') dpkg_op=eq;; '<='|'<') dpkg_op=le;; '<<') dpkg_op=lt;; *) fail "unknown dependency operator '$pg_op' in '$pgvector_depends'";; esac
+            dpkg --compare-versions "$PG_PACKAGE_VERSION" "$dpkg_op" "$pg_bound" ||
+              fail "postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION requires postgresql-17 ($pg_op $pg_bound); the pinned $PG_PACKAGE_VERSION does not satisfy it"
+            echo "postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION requires postgresql-17 ($pg_op $pg_bound): $PG_PACKAGE_VERSION satisfies it"
+          else
+            echo "postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION carries no version bound on postgresql-17 ($pgvector_depends)"
+          fi
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends -o Acquire::Retries=3 -o Dpkg::Options::=--force-confold \
             "postgresql-17=$PG_PACKAGE_VERSION" "postgresql-client-17=$PG_PACKAGE_VERSION" \
             "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" \

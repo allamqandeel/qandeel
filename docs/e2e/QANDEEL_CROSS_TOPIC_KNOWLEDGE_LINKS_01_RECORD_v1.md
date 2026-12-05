@@ -1626,3 +1626,55 @@ A simulated run of both phases proved the harness first at zero cost.
 - **Scope, stated:** the capture stage only (the provider budget and the dispatcher's other stages were not driven), one run
   per language. It shows that the property holds with real Luna output on these synthetic turns; it is not a behaviour
   rate.
+
+### 18.14 CI provisioning correction (an independent review of head `ce1e4e5f`; the Product Owner's corrective directive, 2026-12-05)
+
+Two CI provisioning defects, not product-runtime failures; fixed together, with no CI waiver and no change to intelligence,
+retrieval, provider or mobile behaviour.
+
+- **FIX-1, API CI (run `47542880214`, job `145744963672`; failed while installing, before any test).**
+  - **The error:** `postgresql-17-pgvector : Depends: postgresql-17 (> 17.12) but 17.11-1.pgdg24.04+2 is to be installed`.
+    apt prints Debian's `>>` (strictly greater) as `>`.
+  - **The signed index:** `noble-pgdg-archive`, whose InRelease has a good signature by the pinned key
+    `B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8` and whose amd64 Packages sha256 equals InRelease's.
+    - `postgresql-17-pgvector 0.8.7-2.pgdg24.04+1` (and `0.8.7-1.pgdg24.04+2`) carry `Depends: postgresql-17 (>> 17.12)`.
+    - `0.8.7-1.pgdg24.04+1` and earlier carry no bound.
+  - **dpkg's version order:** a missing revision equals revision 0. So `17.11-1.pgdg24.04+2` is below 17.12 and
+    `17.12-1.pgdg24.04+1` is above it.
+  - **The correction:**
+    - `postgresql-17` and `postgresql-client-17` are pinned to `17.12-1.pgdg24.04+1`.
+    - pgvector stays `0.8.7-2.pgdg24.04+1`, PGDG's build for 17.12.
+    - Every dependency of the 17.12 packages is in the same suite (for example `libpq5 (>= 17.12)`).
+    - A fail-closed preflight re-reads the pinned pgvector build's own `postgresql-17` constraint from the signed index and
+      checks it with `dpkg --compare-versions` before installing.
+    - Signature verification, the exact pins and the post-install version checks are unchanged.
+  - **Local proof:** the preflight block runs against the real index record and a port of dpkg's comparison, which was
+    checked against dpkg reference cases.
+    - The corrected pair passes.
+    - The superseded pair fails with the exact constraint (the negative control).
+    - An unbounded build is reported.
+    - A version absent from the index fails.
+- **FIX-2, iOS Targeted Gate (run `47542880206`, job `145744875454`).**
+  - **The error:** "the brew postgresql@17 server lists pgvector 'none', not the installed 0.8.7_1".
+  - **The cause:** Homebrew's `pgvector` formula, 0.8.7 revision 1, builds only for `postgresql@18` and `postgresql@19`
+    (`depends_on ... => [:build, :test]`). It installs under `lib/postgresql@18` and `lib/postgresql@19`, which the 17 server
+    never searches.
+  - **The correction:**
+    - The gate builds pgvector from its v0.8.7 source archive with `postgresql@17`'s own `pg_config` and installs it into
+      that server's own directories.
+    - The archive's SHA-256 (`cac0b10c360f05b2d521200105ba3697e773d4cd3731f5a915a7e37ebe0bea85`) is the formula's own and was
+      verified independently. It is checked before extraction, and `vector.control` must declare 0.8.7.
+    - Before any migration, the server must list exactly 0.8.7 as available, and `CREATE EXTENSION vector` must succeed with
+      a working operator in a probe database, which is then dropped.
+    - Nothing is copied across PostgreSQL majors. The simulator interaction gate and its assertions are unchanged.
+- **Runs superseded by the corrected head:**
+  - The CI of `ce1e4e5f`.
+  - Its Focused Database Verification `47542880217` / `145744874972` succeeded on the digest-pinned
+    `pgvector/pgvector:0.8.7-pg17` image (all 223 migrations from zero). It selected only verifiers `0098` / `0099`, so it is
+    not evidence for the CTKL-01 verifiers.
+- **Where the verifiers run:** API CI runs `0213` – `0223` (including `0216` and `0218`) and the AEA integrity verifier against
+  real PostgreSQL 17 with pgvector.
+- **Local checks:**
+  - the 126 root contract files that read the workflows: 1,815 / 1,815;
+  - both edited run blocks pass `bash -n`;
+  - both workflows parse.
