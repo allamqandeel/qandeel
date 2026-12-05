@@ -258,17 +258,18 @@ const readiness = async (ctx, inst, e) => {
   return { frontier: r.frontier, pending: r.pending_predecessor_turn_id };
 };
 /** The consumer's delivery: readiness first; acquire only when ready (no attempt consumed otherwise). */
-async function deliver(ctx, inst, e, { expectReady = true } = {}) {
+// fenced: the application's fenced acquire (0224); the scenarios written before 0224 keep 0022's acquire and its semantics.
+async function deliver(ctx, inst, e, { expectReady = true, fenced = false } = {}) {
   const ready = await readiness(ctx, inst, e);
   if (expectReady) {
     assert.deepEqual([ready.frontier, ready.pending], ['ESTABLISHED', null], `the delivery of ${e.content} is ready`);
   }
   if (ready.pending !== null) return { ready, execution: null };
-  const row = await one(ctx, inst, 'SELECT * FROM public.acquire_post_response_intelligence_execution_v1($1, $2, $3, $4, $5, $6, $7, $8)',
+  const row = await one(ctx, inst, `SELECT * FROM public.acquire_post_response_intelligence_execution_${fenced ? 'v2' : 'v1'}($1, $2, $3, $4, $5, $6, $7, $8)`,
     [randomUUID(), e.eventId, e.user, e.session, e.userTurn, '2.0', 'FAST', 'ALLOW']);
   return { ready, execution: row };
 }
-const acquire = async (ctx, inst, e) => one(ctx, inst, 'SELECT * FROM public.acquire_post_response_intelligence_execution_v1($1, $2, $3, $4, $5, $6, $7, $8)',
+const acquire = async (ctx, inst, e, fenced = false) => one(ctx, inst, `SELECT * FROM public.acquire_post_response_intelligence_execution_${fenced ? 'v2' : 'v1'}($1, $2, $3, $4, $5, $6, $7, $8)`,
   [randomUUID(), e.eventId, e.user, e.session, e.userTurn, '2.0', 'FAST', 'ALLOW']);
 const claim = async (ctx, inst, exec, key) => (await one(ctx, inst, 'SELECT public.claim_post_response_intelligence_effect_v1($1, $2) AS ok', [exec, key])).ok;
 const finish = async (ctx, inst, exec, state = 'COMPLETED', code = 'COMPLETED', stage = 'DONE') =>
@@ -953,11 +954,11 @@ const claimsOf = async (ctx, exec) => Object.fromEntries((await ctx.own(`SELECT 
  * are fenced. Exactly one Memory and one Reading; every knowledge event anchored at the head of its commit; commit instants
  * contiguous (the Replay authority).
  */
-async function scenarioS9a(ctx) {
+async function scenarioS9a(ctx, { fenced = true } = {}) {
   const P = await human(ctx);
   const s = await newSession(ctx, P);
   const e = await exchange(ctx, P, s, 'بقيت بجري كل يوم الصبح.', 'من إمتى؟');
-  const { execution: x } = await deliver(ctx, 'A', e);
+  const { execution: x } = await deliver(ctx, 'A', e, { fenced });
   assert.equal(x.attempt_count, 1);
   assert.equal(await claimF(ctx, 'A', x.id, 'MEMORY_WRITE', 1), true);
   const m = randomUUID();
@@ -965,7 +966,7 @@ async function scenarioS9a(ctx) {
   assert.deepEqual([written.outcome, written.memory_id], ['CREATED', m]);
   assert.equal(await completeMemoryF(ctx, 'A', x.id, 'FRESH_EVIDENCE_CREATED', `memory:${m}`, 1), true);
   assert.equal(await claimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 1), true, 'S9a A claims the intent provider effect and dies during the call');
-  const redelivered = await acquire(ctx, 'B', e);
+  const redelivered = await acquire(ctx, 'B', e, fenced);
   assert.deepEqual([redelivered.id, redelivered.attempt_count], [x.id, 2], 'S9a the redelivery joins the execution on instance B');
   const before = await claimsOf(ctx, x.id);
   assert.deepEqual(before.MEMORY_WRITE.slice(0, 2), ['COMPLETED', 1], 'S9a the completed Memory effect is reused, never re-run');
@@ -1004,7 +1005,7 @@ async function scenarioS9b(ctx, { kind, outcome, standingIs, disposition }) {
   const P = await human(ctx);
   const s = await newSession(ctx, P);
   const e0 = await exchange(ctx, P, s, 'أنا ساكن في الإسكندرية.', 'من زمان؟');
-  const { execution: x0 } = await deliver(ctx, 'A', e0);
+  const { execution: x0 } = await deliver(ctx, 'A', e0, { fenced: true });
   assert.equal(await claimF(ctx, 'A', x0.id, 'MEMORY_WRITE', 1), true);
   const m0 = randomUUID();
   assert.equal((await recordMemoryF(ctx, 'A', e0, m0, 'PERSONAL_FACT', 'أنا ساكن في الإسكندرية', 1)).outcome, 'CREATED');
@@ -1015,7 +1016,7 @@ async function scenarioS9b(ctx, { kind, outcome, standingIs, disposition }) {
   await establish(ctx, t2);
   assert.equal(await standing(ctx, P, m0), standingIs, `S9b the ${kind} is reflected at once`);
   assert.equal((await readiness(ctx, 'B', t2)).pending, e0.userTurn, 'S9b the command turn\'s post-response waits for the interrupted execution');
-  assert.equal((await acquire(ctx, 'B', e0)).attempt_count, 2);
+  assert.equal((await acquire(ctx, 'B', e0, true)).attempt_count, 2);
   const r = await recoverF(ctx, 'B', x0.id, 2);
   assert.deepEqual([r.outcome, r.result_reference, r.disposition], ['COMPLETED', null, disposition], 'S9b the committed write is completed from its current standing');
   const [effect] = await ctx.own("SELECT result_code, result_reference FROM public.post_response_intelligence_effects WHERE execution_id = $1 AND effect_key = 'MEMORY_WRITE'", [x0.id]);
@@ -1038,16 +1039,17 @@ async function scenarioS9c(ctx) {
   const P = await human(ctx);
   const s = await newSession(ctx, P);
   const e0 = await exchange(ctx, P, s, 'أنا بشتغل في شركة كبيرة.', 'بتشتغل إيه فيها؟');
+  // The earlier turn only establishes the Memory the correction targets: written through the pre-0224 surface, unfenced.
   const { execution: x0 } = await deliver(ctx, 'A', e0);
   const m0 = await memoryWrite(ctx, 'A', x0.id, e0, 'PERSONAL_FACT', 'أنا بشتغل في شركة كبيرة');
   assert.equal(await finish(ctx, 'A', x0.id), true);
   const e1 = await exchange(ctx, P, s, 'أنا بشتغل في شركة كبيرة فعلًا.', 'تمام.');
-  const { execution: x1 } = await deliver(ctx, 'A', e1);
+  const { execution: x1 } = await deliver(ctx, 'A', e1, { fenced: true });
   assert.equal(await claimF(ctx, 'A', x1.id, 'MEMORY_WRITE', 1), true, 'S9c A claims and dies before its write');
   const t2 = await memoryCommand(ctx, P, s, { kind: 'CORRECT', outcome: 'CORRECTED', target: m0, content: 'أنا بشتغل في شركة صغيرة.', type: 'PERSONAL_FACT' });
   t2.reply = 'reply:CORRECTED';
   await establish(ctx, t2);
-  assert.equal((await acquire(ctx, 'B', e1)).attempt_count, 2);
+  assert.equal((await acquire(ctx, 'B', e1, true)).attempt_count, 2);
   const r = await recoverF(ctx, 'B', x1.id, 2);
   assert.deepEqual([r.outcome, r.disposition], ['RECLAIMED', 'NOT_COMMITTED'], 'S9c nothing committed: re-claimed once');
   const replay = await recordMemoryF(ctx, 'B', e1, randomUUID(), 'PERSONAL_FACT', 'أنا بشتغل في شركة كبيرة', 2);
@@ -1071,12 +1073,12 @@ async function scenarioS9d(ctx) {
   const P = await human(ctx);
   const s = await newSession(ctx, P);
   const e = await exchange(ctx, P, s, 'عايز أتعلم عزف العود.', 'جميل.');
-  const { execution: x } = await deliver(ctx, 'A', e);
+  const { execution: x } = await deliver(ctx, 'A', e, { fenced: true });
   assert.equal(await claimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 1), true);
-  assert.equal((await acquire(ctx, 'B', e)).attempt_count, 2);
+  assert.equal((await acquire(ctx, 'B', e, true)).attempt_count, 2);
   assert.equal(await reclaimF(ctx, 'B', x.id, 'INTENT_PROVIDER', 2), 'RECLAIMED');
   // B dies during its one extra provider request.
-  assert.equal((await acquire(ctx, 'A', e)).attempt_count, 3);
+  assert.equal((await acquire(ctx, 'A', e, true)).attempt_count, 3);
   assert.equal(await reclaimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 3), 'RECOVERY_EXHAUSTED', 'S9d the second interruption exhausts the recovery');
   assert.equal(await finishF(ctx, 'A', x.id, 3, 'QUARANTINED', 'INDETERMINATE_EFFECT', 'INTENT_PROVIDER_RECOVERY_EXHAUSTED'), true);
   assert.equal(await completeIntentF(ctx, 'B', x.id, e, [], 2), false, 'S9d the recovering owner\'s late answer is fenced');
@@ -1086,7 +1088,7 @@ async function scenarioS9d(ctx) {
   assert.deepEqual(claims.INTENT_PROVIDER, ['CLAIMED', 2, 1, 'RECLAIMED'], 'S9d the interrupted effect stays observable');
   const next = await exchange(ctx, P, s, 'هبدأ الأسبوع الجاي.', 'بالتوفيق.');
   assert.deepEqual(await readiness(ctx, 'B', next), { frontier: 'ESTABLISHED', pending: null }, 'S9d the exhausted execution has ended: the next turn is ready');
-  const { execution: xn } = await deliver(ctx, 'B', next);
+  const { execution: xn } = await deliver(ctx, 'B', next, { fenced: true });
   assert.equal(await finishF(ctx, 'B', xn.id, 1), true);
   return { terminal: `${ended.state}/${ended.outcome_code}/${ended.current_stage}`, claims };
 }
@@ -1100,7 +1102,7 @@ async function scenarioS9e(ctx) {
   const P = await human(ctx);
   const s = await newSession(ctx, P);
   const e = await exchange(ctx, P, s, 'بحب أقرا روايات تاريخية.', 'زي إيه؟');
-  const { execution: x } = await deliver(ctx, 'A', e);
+  const { execution: x } = await deliver(ctx, 'A', e, { fenced: true });
   assert.equal(await claimF(ctx, 'A', x.id, 'MEMORY_WRITE', 1), true);
   const m = randomUUID();
   assert.equal((await recordMemoryF(ctx, 'A', e, m, 'STABLE_PREFERENCE', 'بحب أقرا روايات تاريخية', 1)).outcome, 'CREATED');
@@ -1109,13 +1111,13 @@ async function scenarioS9e(ctx) {
   assert.equal(await completeIntentF(ctx, 'A', x.id, e, [`memory:${m}`], 1), true);
   await one(ctx, 'A', 'SELECT public.build_hypothesis_subject_grounding_universe_v1($1) AS u', [x.id]);
   assert.equal(await claimF(ctx, 'A', x.id, 'CANDIDATE_PROVIDER', 1), true, 'S9e A dies during the candidate provider call');
-  assert.equal((await acquire(ctx, 'B', e)).attempt_count, 2);
+  assert.equal((await acquire(ctx, 'B', e, true)).attempt_count, 2);
   assert.equal(await reclaimF(ctx, 'B', x.id, 'CANDIDATE_PROVIDER', 2), 'RECLAIMED');
   const R = randomUUID();
   assert.equal((await one(ctx, 'B', 'SELECT public.complete_post_response_candidate_provider_effect_v2($1, $2, $3::jsonb, $4) AS ok',
     [x.id, 'VALIDATED_CANDIDATES', JSON.stringify([candidate(R, s, 'You enjoy historical novels.', [`memory:${m}`])]), 2])).ok, true);
   assert.equal(await claimF(ctx, 'B', x.id, 'HYPOTHESIS_PERSISTENCE', 2), true, 'S9e B dies before the persistence commits');
-  assert.equal((await acquire(ctx, 'A', e)).attempt_count, 3);
+  assert.equal((await acquire(ctx, 'A', e, true)).attempt_count, 3);
   assert.equal(await reclaimF(ctx, 'A', x.id, 'CANDIDATE_PROVIDER', 3), 'NOT_CLAIMED', 'S9e the recovered candidate effect is complete');
   assert.equal(await reclaimF(ctx, 'A', x.id, 'HYPOTHESIS_PERSISTENCE', 3), 'RECLAIMED', 'S9e the persistence has its own one recovery');
   assert.equal((await one(ctx, 'B', 'SELECT public.persist_post_response_hypothesis_generation_v2($1, 2) AS ok', [x.id])).ok, false, 'S9e the dead owner cannot persist');
@@ -1209,7 +1211,7 @@ runVerifier(LABEL, async (setStage) => {
   await section('S8 evidence withdrawn mid-computation', async () => { evidence.S8 = await scenarioS8(ctx); });
   await section('S9a C-16 a provider effect interrupted by a worker death, recovered once on another instance', async () => { evidence.S9a = await scenarioS9a(ctx); });
   await section('S9b C-16 a committed Memory write interrupted, then CORRECTED before the recovery', async () => { evidence.S9b = await scenarioS9b(ctx, { kind: 'CORRECT', outcome: 'CORRECTED', standingIs: 'CORRECTED', disposition: 'CORRECTED' }); });
-  await section('S9b2 C-16 a committed Memory write interrupted, then FORGOTTEN before the recovery', async () => { evidence.S9b2 = await scenarioS9b(ctx, { kind: 'FORGET', outcome: 'FORGOTTEN', standingIs: 'WITHDRAWN', disposition: 'FORGOTTEN' }); });
+  await section('S9b2 C-16 a committed Memory write interrupted, then FORGOTTEN before the recovery', async () => { evidence.S9b2 = await scenarioS9b(ctx, { kind: 'FORGET', outcome: 'FORGOTTEN', standingIs: 'WITHDRAWN', disposition: 'WITHDRAWN' }); });
   await section('S9c C-16 an uncommitted Memory write interrupted, then a later correction: the re-run writer honours it', async () => { evidence.S9c = await scenarioS9c(ctx); });
   await section('S9d C-16 a second interruption ends in a durable, observable terminal state', async () => { evidence.S9d = await scenarioS9d(ctx); });
   await section('S9e C-16 the bound is per interrupted effect (candidate, then persistence)', async () => { evidence.S9e = await scenarioS9e(ctx); });
@@ -1232,7 +1234,9 @@ runVerifier(LABEL, async (setStage) => {
   });
   await section('N5 NEGATIVE CONTROL: the fence without its attempt comparison - the interrupted owner of S9a finishes', async () => {
     evidence.N5 = await negativeControl(FENCE_FN, replaceOnce(' OR v_attempt IS DISTINCT FROM p_attempt', ''),
-      (w) => scenarioS9a(w), /S9a the interrupted owner cannot finish/u);
+      // An UNFENCED execution: on a fenced one the execution guard refuses the stale finish as well (defence in depth),
+      // which would hide what this control isolates - the fence check's own attempt comparison.
+      (w) => scenarioS9a(w, { fenced: false }), /S9a the interrupted owner cannot finish/u);
   });
   await section('N6 NEGATIVE CONTROL: the re-claim without its bound - the second interruption of S9d is re-claimed again', async () => {
     evidence.N6 = await negativeControl(RECLAIM_FN, replaceOnce("  IF FOUND AND v_claim.recovered_from_attempt IS NOT NULL THEN RETURN 'RECOVERY_EXHAUSTED'; END IF;\n", ''),
