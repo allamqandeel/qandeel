@@ -1,0 +1,119 @@
+import { APIConnectionError, APIConnectionTimeoutError, APIError, APIUserAbortError } from 'openai';
+import type { ModelRouterStreamResult } from './model-router.types';
+
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (§5 of the Product Owner's Corrective Execution directive, 2026-12-05: "brain failure
+// must not terminate the conversation"). What kind of failure a conversational provider attempt ended in, and whether ONE
+// more attempt is allowed. Classification is by constructor identity, numeric HTTP status and the provider's own error
+// code field only: no message text is ever read. Both reply routers (OpenAI Responses, DeepSeek Chat Completions) use the
+// same OpenAI SDK error classes.
+//
+//   TRANSIENT    the request never produced an answer and the provider says it may succeed again: a connection that
+//                failed before any response, HTTP 408 / 409 / 429 (not quota) / 5xx. The ONLY retryable kind.
+//   PERMANENT    authentication, permission, configuration or quota (HTTP 400 / 401 / 403 / 404 / 422, or the
+//                `insufficient_quota` code): another attempt cannot succeed and is never made.
+//   TIMEOUT      the request ran out of its own time (the latency deadline, the first-token bound, the SDK timeout). The
+//                provider may already have worked (and billed) on it, so it is never retried: no duplicate cost.
+//   INTERRUPTED  the caller's own signal (the person barged in, the call ended): never retried, nothing is replayed.
+//   REFUSAL      the model declined to answer. Never retried, never bypassed, never substituted.
+//   UNKNOWN      anything else (a stream that ended without its terminal event, an unrecognised error). Not retried.
+
+export type ModelProviderFailureKind = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'INTERRUPTED' | 'REFUSAL' | 'UNKNOWN';
+
+/** Why the router's own controller aborted an attempt (null: it did not). */
+export type ProviderAbortCause = 'DEADLINE' | 'FIRST_TOKEN' | 'EXTERNAL' | null;
+
+export interface ProviderFailure {
+  readonly kind: ModelProviderFailureKind;
+  /** The provider's own retry guidance (Retry-After / retry-after-ms), when it gave one. */
+  readonly retryAfterMs: number | null;
+}
+
+const TRANSIENT_STATUSES = new Set([408, 409, 429]);
+const QUOTA_CODE = 'insufficient_quota';
+
+export function classifyProviderFailure(error: unknown, abortCause: ProviderAbortCause, now: number = Date.now()): ProviderFailure {
+  if (abortCause === 'EXTERNAL') return { kind: 'INTERRUPTED', retryAfterMs: null };
+  if (abortCause === 'DEADLINE' || abortCause === 'FIRST_TOKEN') return { kind: 'TIMEOUT', retryAfterMs: null };
+  if (error instanceof APIUserAbortError) return { kind: 'INTERRUPTED', retryAfterMs: null };
+  if (error instanceof APIConnectionTimeoutError) return { kind: 'TIMEOUT', retryAfterMs: null };
+  if (error instanceof APIConnectionError) return { kind: 'TRANSIENT', retryAfterMs: null };
+  if (error instanceof APIError && typeof error.status === 'number') {
+    const status = error.status;
+    if (status === 429 && error.code === QUOTA_CODE) return { kind: 'PERMANENT', retryAfterMs: null };
+    if (TRANSIENT_STATUSES.has(status) || status >= 500) return { kind: 'TRANSIENT', retryAfterMs: retryAfterMs(error.headers, now) };
+    if (status >= 400) return { kind: 'PERMANENT', retryAfterMs: null };
+  }
+  return { kind: 'UNKNOWN', retryAfterMs: null };
+}
+
+/** The provider's retry guidance: `retry-after-ms`, else `retry-after` in seconds or as an HTTP date. Null when absent. */
+export function retryAfterMs(headers: unknown, now: number = Date.now()): number | null {
+  const read = (name: string): string | null => {
+    if (headers && typeof (headers as { get?: unknown }).get === 'function') return (headers as Headers).get(name);
+    if (headers && typeof headers === 'object') { const value = (headers as Record<string, unknown>)[name]; return typeof value === 'string' ? value : null; }
+    return null;
+  };
+  const ms = Number(read('retry-after-ms'));
+  if (read('retry-after-ms') !== null && Number.isFinite(ms) && ms >= 0) return ms;
+  const after = read('retry-after');
+  if (after === null) return null;
+  const seconds = Number(after);
+  if (after.trim() !== '' && Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const date = Date.parse(after);
+  return Number.isFinite(date) ? Math.max(0, date - now) : null;
+}
+
+/**
+ * The SDK's own documented default backoff for its first retry (openai-node `calculateDefaultRetryTimeoutMillis`: 0.5 s,
+ * reduced by up to 25 % jitter), used only when the provider gave no Retry-After. QANDEEL keeps the SDK's retries at zero
+ * (`maxRetries: 0`) so that every attempt is its own accounted ledger row; this is the same pause the SDK would take.
+ */
+export function defaultFirstRetryDelayMs(random: () => number = Math.random): number {
+  return 500 * (1 - random() * 0.25);
+}
+
+/** At most one retry: two attempts in all. */
+export const MAX_PROVIDER_ATTEMPTS = 2;
+
+/**
+ * Whether ONE more attempt is allowed after a failed attempt: only a TRANSIENT failure, only before anything of the answer
+ * arrived (no released text, no delta: nothing is ever replayed and no generated output is paid twice), only while
+ * attempts remain, and only when the pause the provider asked for (or the SDK's default) still leaves the next attempt
+ * time inside the request's own latency budget - at least the first-token bound when one is configured.
+ */
+export function retryDecision(input: {
+  failure: ProviderFailure;
+  attempt: number;
+  answerStarted: boolean;
+  remainingMs: number;
+  firstTokenTimeoutMs?: number;
+  random?: () => number;
+}): { retry: true; delayMs: number } | { retry: false } {
+  if (input.failure.kind !== 'TRANSIENT' || input.answerStarted || input.attempt >= MAX_PROVIDER_ATTEMPTS) return { retry: false };
+  const delayMs = input.failure.retryAfterMs ?? defaultFirstRetryDelayMs(input.random);
+  const windowMs = input.remainingMs - delayMs;
+  if (windowMs <= 0 || (input.firstTokenTimeoutMs !== undefined && windowMs < input.firstTokenTimeoutMs)) return { retry: false };
+  return { retry: true, delayMs };
+}
+
+/** A pause that ends early (and reports so) when the caller's signal aborts: an interruption never waits out a backoff. */
+export function pause(ms: number, signal?: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) { resolve(false); return; }
+    const done = (completed: boolean) => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); resolve(completed); };
+    const onAbort = () => done(false);
+    const timer = setTimeout(() => done(true), ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/** One streamed attempt: a result (complete, or a started reply's released part), or a failure with whether it had started. */
+export type StreamAttemptOutcome =
+  | { readonly kind: 'RESULT'; readonly result: ModelRouterStreamResult }
+  | { readonly kind: 'FAILED'; readonly failure: ProviderFailure; readonly answerStarted: boolean };
+
+/** The content-free telemetry outcome of a failed attempt (MODEL_PROVIDER_ATTEMPT / fail). */
+export function providerFailureOutcome(kind: ModelProviderFailureKind, retried: boolean): string {
+  if (kind === 'TRANSIENT') return retried ? 'transient_retried' : 'transient_final';
+  return kind.toLowerCase();
+}

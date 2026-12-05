@@ -145,6 +145,8 @@ export interface OpenAIStreamedResponse {
   readonly incomplete_details: { reason?: string } | null;
   readonly output_text: string;
   readonly usage: object | null;
+  /** CTKL-01 (§5): the answer was the model's own refusal (its words were streamed to `onDelta` like answer text). */
+  readonly refused?: boolean;
 }
 
 /** A streamed Responses attempt: every answer text delta goes to `onDelta` in order, then the aggregate resolves. */
@@ -184,6 +186,7 @@ export function accountedOpenAIResponsesStream(
         let status: OpenAIStreamedResponse['status'] = 'unknown';
         let incomplete: OpenAIStreamedResponse['incomplete_details'] = null;
         let usage: object | null = null;
+        let refused = false;
         const terminal = (event: ResponsesStreamEvent, kind: OpenAIStreamedResponse['status']) => {
           status = kind;
           const response = event.response;
@@ -201,6 +204,15 @@ export function accountedOpenAIResponsesStream(
                 onDelta(event.delta);
               }
               break;
+            // CTKL-01 (§5, 2026-12-05): a refusal is the model's own answer - its words reach the same release guard as
+            // answer text (never retried, never bypassed, never replaced).
+            case 'response.refusal.delta':
+              if (typeof event.delta === 'string' && event.delta.length > 0) {
+                refused = true;
+                text += event.delta;
+                onDelta(event.delta);
+              }
+              break;
             case 'response.completed': terminal(event, 'completed'); break;
             case 'response.incomplete': terminal(event, 'incomplete'); break;
             case 'response.failed': terminal(event, 'failed'); break;
@@ -208,7 +220,7 @@ export function accountedOpenAIResponsesStream(
             default: break;
           }
         }
-        return { status, incomplete_details: incomplete, output_text: text, usage };
+        return { status, incomplete_details: incomplete, output_text: text, usage, ...(refused ? { refused } : {}) };
       },
       normalizeOpenAIResponsesUsage,
       options.signal,

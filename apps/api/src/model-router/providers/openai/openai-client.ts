@@ -131,6 +131,8 @@ export interface OpenAIResponseShape {
   status?: 'completed' | 'failed' | 'in_progress' | 'cancelled' | 'queued' | 'incomplete' | string;
   incomplete_details?: { reason?: string } | null;
   output_text?: string;
+  /** CTKL-01 (§5): read only for a `refusal` content part (the model's own refusal words); no other item is read. */
+  output?: ReadonlyArray<{ type?: string; content?: ReadonlyArray<{ type?: string; refusal?: unknown }> | null } | null> | null;
   usage?: {
     input_tokens?: unknown;
     input_tokens_details?: { cached_tokens?: unknown; cache_write_tokens?: unknown } | null;

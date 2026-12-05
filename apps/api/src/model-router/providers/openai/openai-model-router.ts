@@ -23,6 +23,15 @@ import {
   type OpenAIStreamingResponsesClient,
 } from '../../../ai-usage/accounted-provider-clients';
 import { runWithAiUsageProcessingPath } from '../../../ai-usage/ai-usage-attribution';
+import {
+  classifyProviderFailure,
+  pause,
+  providerFailureOutcome,
+  retryDecision,
+  type ProviderAbortCause,
+  type ProviderFailure,
+  type StreamAttemptOutcome,
+} from '../../provider-failure';
 
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Product Owner's OpenAI Intelligence Adoption decision, 2026-12-04): the
 // conversational reply on GPT-6 Luna through the Responses API, the mirror of the DeepSeek router (S8A-01 / S8B-04 CP2 /
@@ -78,15 +87,33 @@ export class OpenAIModelRouter implements ModelRouter {
   ) {}
 
   generate(request: ModelRouterRequest): Promise<ModelRouterResult> {
-    return runWithAiUsageProcessingPath(request.path, () => this.generateOnce(request));
+    return runWithAiUsageProcessingPath(request.path, () => this.generateWithinBudget(request));
   }
 
-  private async generateOnce(request: ModelRouterRequest): Promise<ModelRouterResult> {
+  /**
+   * CTKL-01 (§5, 2026-12-05): at most two attempts inside the request's ONE latency budget (provider-failure.ts): a second
+   * only after a TRANSIENT failure and only when the provider's retry guidance still fits. Each attempt is its own
+   * accounted ledger row; a permanent, refused, timed-out or interrupted attempt is final.
+   */
+  private async generateWithinBudget(request: ModelRouterRequest): Promise<ModelRouterResult> {
+    const deadline = Date.now() + request.latencyBudgetMs;
+    for (let attempt = 1; ; attempt += 1) {
+      const outcome = await this.generateOnce(request, deadline - Date.now());
+      if (outcome.kind === 'RESULT') return outcome.result;
+      const decision = retryDecision({ failure: outcome.failure, attempt, answerStarted: false, remainingMs: deadline - Date.now() });
+      this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure.kind, decision.retry));
+      if (!decision.retry) throw new ModelRouterProviderError(undefined, outcome.failure.kind);
+      await pause(decision.delayMs);
+    }
+  }
+
+  private async generateOnce(request: ModelRouterRequest, budgetMs: number): Promise<{ kind: 'RESULT'; result: ModelRouterResult } | { kind: 'FAILED'; failure: ProviderFailure }> {
     assertForegroundProviderBudget();
     const modelConfiguration = this.config.resolveModel(request.path);
-    const timeout = Math.min(request.latencyBudgetMs, this.config.timeoutMs);
+    const timeout = Math.max(1, Math.min(budgetMs, this.config.timeoutMs));
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeout);
+    let abortCause: ProviderAbortCause = null;
+    const timer = setTimeout(() => { abortCause = 'DEADLINE'; controller.abort(); }, timeout);
     const serverGuidance = composeServerGuidance(request);
 
     try {
@@ -94,25 +121,38 @@ export class OpenAIModelRouter implements ModelRouter {
         this.requestBody(request, serverGuidance, modelConfiguration),
         { timeout, maxRetries: 0, signal: controller.signal },
       );
-      const response = this.telemetry
-        ? await this.telemetry.withProvider('openai', modelConfiguration.model, request.path, timeout, call, (value) => {
-          const usage = responseUsage(value);
-          return usage.inputTokens !== null && usage.outputTokens !== null ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens } : undefined;
-        })
-        : await call();
-      // One complete answer only: an incomplete (bound reached, filtered), failed or empty response is a refusal to
-      // answer, never a partial reply.
-      const candidate = response.output_text;
-      if (response.status !== 'completed' || typeof candidate !== 'string') throw new ModelRouterProviderError();
+      let response: OpenAIResponseShape;
+      try {
+        response = this.telemetry
+          ? await this.telemetry.withProvider('openai', modelConfiguration.model, request.path, timeout, call, (value) => {
+            const usage = responseUsage(value);
+            return usage.inputTokens !== null && usage.outputTokens !== null ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens } : undefined;
+          })
+          : await call();
+      } catch (error) {
+        return { kind: 'FAILED', failure: classifyProviderFailure(error, abortCause) };
+      }
+      // One complete answer only: an incomplete (bound reached, filtered), failed or empty response is never a partial
+      // reply. CTKL-01 (§5): a model's own refusal is its answer - released through the same guard as any answer, never
+      // retried, never bypassed and never replaced; a refusal the provider filtered with no words is REFUSAL.
+      const refusal = responseRefusal(response);
+      const candidate = typeof response.output_text === 'string' && response.output_text.length > 0 ? response.output_text : refusal;
+      if (response.status !== 'completed' || typeof candidate !== 'string' || candidate.length === 0) {
+        return { kind: 'FAILED', failure: { kind: response.incomplete_details?.reason === 'content_filter' ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null } };
+      }
+      if (candidate === refusal) this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'answer', 'refusal_released');
 
       return {
-        content: releaseModelOutput(candidate, serverGuidance),
-        routingMetadata: { path: request.path },
-        // AI-COST-01: a usage the provider did not report is unknown, never zero.
-        usage: responseUsage(response),
+        kind: 'RESULT',
+        result: {
+          content: releaseModelOutput(candidate, serverGuidance),
+          routingMetadata: { path: request.path },
+          // AI-COST-01: a usage the provider did not report is unknown, never zero.
+          usage: responseUsage(response),
+        },
       };
     } catch {
-      throw new ModelRouterProviderError();
+      return { kind: 'FAILED', failure: { kind: 'UNKNOWN', retryAfterMs: null } };
     } finally {
       clearTimeout(timer);
     }
@@ -123,32 +163,57 @@ export class OpenAIModelRouter implements ModelRouter {
    * incremental release guard and every released piece reaches `onRelease` before the reply is complete.
    */
   stream(request: ModelRouterRequest, options: ModelRouterStreamOptions): Promise<ModelRouterStreamResult> {
-    return runWithAiUsageProcessingPath(request.path, () => this.streamOnce(request, options));
+    return runWithAiUsageProcessingPath(request.path, () => this.streamWithinBudget(request, options));
   }
 
-  private async streamOnce(request: ModelRouterRequest, options: ModelRouterStreamOptions): Promise<ModelRouterStreamResult> {
+  /**
+   * CTKL-01 (§5, 2026-12-05): the streamed reply's bounded retry - the same rule as `generate`, and only while NOTHING of
+   * the answer has arrived (no delta, so nothing was released, spoken or generated): a reply that has started is never
+   * replayed; its released part stands (WITHHELD_TAIL) exactly as before. An interruption ends the backoff at once.
+   */
+  private async streamWithinBudget(request: ModelRouterRequest, options: ModelRouterStreamOptions): Promise<ModelRouterStreamResult> {
+    const deadline = Date.now() + request.latencyBudgetMs;
+    for (let attempt = 1; ; attempt += 1) {
+      const outcome = await this.streamOnce(request, options, deadline - Date.now());
+      if (outcome.kind === 'RESULT') return outcome.result;
+      const decision = retryDecision({
+        failure: outcome.failure, attempt, answerStarted: outcome.answerStarted, remainingMs: deadline - Date.now(),
+        firstTokenTimeoutMs: this.config.firstTokenTimeoutMs,
+      });
+      this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure.kind, decision.retry));
+      if (!decision.retry) throw new ModelRouterProviderError(undefined, outcome.failure.kind);
+      // An interruption during the pause ends it at once: no second attempt, and the failure is the interruption.
+      if (!(await pause(decision.delayMs, options.signal))) throw new ModelRouterProviderError(undefined, 'INTERRUPTED');
+    }
+  }
+
+  private async streamOnce(request: ModelRouterRequest, options: ModelRouterStreamOptions, budgetMs: number): Promise<StreamAttemptOutcome> {
     assertForegroundProviderBudget();
     const streamingClient = this.streamingClient;
     if (!streamingClient) throw new ModelRouterProviderError();
     const modelConfiguration = this.config.resolveModel(request.path);
-    const timeout = Math.min(request.latencyBudgetMs, this.config.timeoutMs);
+    const timeout = Math.max(1, Math.min(budgetMs, this.config.timeoutMs));
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeout);
-    let firstToken = this.config.firstTokenTimeoutMs === undefined ? undefined : setTimeout(() => controller.abort(), this.config.firstTokenTimeoutMs);
-    const abortOnExternal = () => controller.abort();
-    if (options.signal?.aborted) controller.abort();
+    let abortCause: ProviderAbortCause = null;
+    const abortFor = (cause: Exclude<ProviderAbortCause, null>) => { if (abortCause === null) abortCause = cause; controller.abort(); };
+    const timer = setTimeout(() => abortFor('DEADLINE'), timeout);
+    let firstToken = this.config.firstTokenTimeoutMs === undefined ? undefined : setTimeout(() => abortFor('FIRST_TOKEN'), this.config.firstTokenTimeoutMs);
+    const abortOnExternal = () => abortFor('EXTERNAL');
+    if (options.signal?.aborted) abortFor('EXTERNAL');
     else options.signal?.addEventListener('abort', abortOnExternal, { once: true });
     const serverGuidance = composeServerGuidance(request);
     const guard = new IncrementalReleaseGuard({ serverGuidance, safetyGuided: options.safetyGuided });
     const routingMetadata = { path: request.path };
+    let answerStarted = false;
 
-    const withheld = (reason: ModelRouterStreamWithheldReason, usage: ModelRouterStreamUsage): ModelRouterStreamResult => {
+    const withheld = (reason: ModelRouterStreamWithheldReason, usage: ModelRouterStreamUsage, failure: ProviderFailure = { kind: 'UNKNOWN', retryAfterMs: null }): StreamAttemptOutcome => {
       const released = guard.releasedText;
-      if (released.length === 0) throw new ModelRouterProviderError();
-      return { kind: 'WITHHELD_TAIL', released, reason, routingMetadata, usage };
+      if (released.length === 0) return { kind: 'FAILED', failure, answerStarted };
+      return { kind: 'RESULT', result: { kind: 'WITHHELD_TAIL', released, reason, routingMetadata, usage } };
     };
 
     const onDelta = (content: string): void => {
+      if (content.length > 0) answerStarted = true;
       if (firstToken !== undefined && content.length > 0) {
         clearTimeout(firstToken);
         firstToken = undefined;
@@ -177,9 +242,10 @@ export class OpenAIModelRouter implements ModelRouter {
           return usage.inputTokens !== null && usage.outputTokens !== null ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens } : undefined;
         })
         : await call();
-    } catch {
+    } catch (error) {
+      const failure = classifyProviderFailure(error, abortCause);
       controller.abort();
-      return withheld('PROVIDER_FAILED', UNKNOWN_USAGE);
+      return withheld('PROVIDER_FAILED', UNKNOWN_USAGE, failure);
     } finally {
       clearTimeout(timer);
       if (firstToken !== undefined) clearTimeout(firstToken);
@@ -187,7 +253,10 @@ export class OpenAIModelRouter implements ModelRouter {
     }
 
     const usage = responseUsage(completion);
-    if (completion.status !== 'completed') return withheld('TRUNCATED', usage);
+    if (completion.refused === true) this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'answer', 'refusal_released');
+    if (completion.status !== 'completed') {
+      return withheld('TRUNCATED', usage, { kind: completion.incomplete_details?.reason === 'content_filter' ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null });
+    }
     let outcome: IncrementalReleaseOutcome;
     try {
       outcome = guard.end();
@@ -196,9 +265,9 @@ export class OpenAIModelRouter implements ModelRouter {
     }
     switch (outcome.kind) {
       case 'COMPLETE':
-        return { kind: 'COMPLETE', text: outcome.text, tail: outcome.tail, expression: outcome.expression, hints: outcome.hints, routingMetadata, usage };
+        return { kind: 'RESULT', result: { kind: 'COMPLETE', text: outcome.text, tail: outcome.tail, expression: outcome.expression, hints: outcome.hints, routingMetadata, usage } };
       case 'WITHHELD_TAIL':
-        return { kind: 'WITHHELD_TAIL', released: outcome.released, reason: outcome.reason, routingMetadata, usage };
+        return { kind: 'RESULT', result: { kind: 'WITHHELD_TAIL', released: outcome.released, reason: outcome.reason, routingMetadata, usage } };
       default:
         throw new ModelRouterProviderError();
     }
@@ -225,6 +294,13 @@ export class OpenAIModelRouter implements ModelRouter {
 }
 
 const UNKNOWN_USAGE: ModelRouterStreamUsage = { inputTokens: null, outputTokens: null };
+
+/** CTKL-01 (§5): the model's own refusal words in a completed Response (a `refusal` content part), or undefined. */
+function responseRefusal(response: OpenAIResponseShape): string | undefined {
+  const parts = (response.output ?? []).flatMap((item) => (item?.type === 'message' && Array.isArray(item.content) ? item.content : []));
+  const words = parts.filter((part) => part?.type === 'refusal' && typeof part.refusal === 'string').map((part) => part.refusal as string).join('');
+  return words.length > 0 ? words : undefined;
+}
 
 /** AI-COST-01: a usage the provider did not report is unknown, never zero. */
 function responseUsage(response: Pick<OpenAIResponseShape, 'usage'> | OpenAIStreamedResponse): ModelRouterStreamUsage {

@@ -175,13 +175,26 @@ describe('OpenAIModelRouter.stream (S8B-04 CP2 D-S2 on GPT-6 Luna)', () => {
     expect(none.settled[0]).toMatchObject({ outcome: 'SUCCEEDED', usage: { completeness: 'ABSENT' } });
   });
 
-  it('never reads a reasoning summary or a refusal into the reply', async () => {
-    const h = harness({ events: [reasoningDelta('PRIVATE CHAIN OF THOUGHT. '), reasoningDelta('MORE PRIVATE.'), refusalDelta('REFUSED TEXT'), ...streamOf(REPLY)] });
+  it('never reads a reasoning summary into the reply', async () => {
+    const h = harness({ events: [reasoningDelta('PRIVATE CHAIN OF THOUGHT. '), reasoningDelta('MORE PRIVATE.'), ...streamOf(REPLY)] });
     const result = await h.run({}, request('DEEP', 25_000));
     expect(result.kind).toBe('COMPLETE');
-    expect(JSON.stringify(result)).not.toMatch(/PRIVATE|REFUSED/u);
-    expect(h.pieces.join('')).not.toMatch(/PRIVATE|REFUSED/u);
+    expect(JSON.stringify(result)).not.toMatch(/PRIVATE/u);
+    expect(h.pieces.join('')).not.toMatch(/PRIVATE/u);
     if (result.kind === 'COMPLETE') expect(result.text).toBe(stored(REPLY));
+  });
+
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (§5-B of the Product Owner's Corrective Execution directive, 2026-12-05):
+  // a refusal is the model's own answer, handled naturally - its words pass the same release guard as any answer and are
+  // the reply; it is never retried, never bypassed and never replaced (was: a refusal was never read, so a refusing model
+  // produced a failed turn and silence).
+  it('releases a refusal as the answer, through the same guard, with no second attempt', async () => {
+    const h = harness({ events: [reasoningDelta('PRIVATE. '), refusalDelta('لا أستطيع المساعدة في هذا.'), completed()] });
+    const result = await h.run({}, request('DEEP', 25_000));
+    expect(result).toMatchObject({ kind: 'COMPLETE' });
+    if (result.kind === 'COMPLETE') expect(h.pieces.join('') + result.tail).toContain('لا أستطيع');
+    expect(h.create).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(result)).not.toMatch(/PRIVATE/u);
   });
 
   it('a guidance echo after a release is WITHHELD_TAIL; with nothing released it throws', async () => {

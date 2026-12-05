@@ -9,6 +9,7 @@ import type { QuestionContextV1 } from '../question/question-context.types';
 import type { SpeechHintCandidate } from '../speech-rendering/speech-markup';
 import type { SpeechExpression } from '../speech-rendering/speech-styles';
 import type { ModelOutputWithheldReason } from './model-output-release-guard';
+import type { ModelProviderFailureKind } from './provider-failure';
 
 export type ProcessingPath = 'FAST' | 'DEEP';
 
@@ -366,8 +367,14 @@ function escapeStructuredData(value: unknown): string {
 }
 
 export class ModelRouterProviderError extends Error {
-  constructor(message = 'Model generation failed.') {
+  /**
+   * CTKL-01 (§5, 2026-12-05): the kind of failure the LAST attempt ended in (provider-failure.ts), after any bounded
+   * retry. Content-free; UNKNOWN when nothing more is known.
+   */
+  readonly failure: ModelProviderFailureKind;
+  constructor(message = 'Model generation failed.', failure: ModelProviderFailureKind = 'UNKNOWN') {
     super(message);
     this.name = 'ModelRouterProviderError';
+    this.failure = failure;
   }
 }
