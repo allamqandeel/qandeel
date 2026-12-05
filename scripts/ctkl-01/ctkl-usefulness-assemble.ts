@@ -64,9 +64,13 @@ const DB = args.db ?? '';
 if (!/^[a-z0-9_]+$/u.test(DB)) throw new Error('--db must be a plain database name (a fresh one: it is refused otherwise)');
 const BASE = 'postgres://postgres:postgres@127.0.0.1:55561'; // the disposable cluster only
 if (!args.vectors || !args.out) throw new Error('--vectors=<calibration-vectors-*.json> and --out=<file> are required');
-const MODES = ['K0', 'K1', 'K8', 'K16', 'ADAPTIVE'] as const;
+// ADAPTIVE_POS is a MEASUREMENT mode only (review C-8; never sent to Luna, no production path): v5's rows with every
+// NON-OFFERED considered row whose margin is not above the person's own centre (margin <= 0, or none) stripped of its meaning
+// evidence - i.e. such a row no longer corroborates the other door in the rank fusion. It answers a PO design question.
+const MODES = ['K0', 'K1', 'K8', 'K16', 'ADAPTIVE', 'ADAPTIVE_POS'] as const;
 type Mode = typeof MODES[number];
-const kOf = (mode: Mode) => (mode === 'ADAPTIVE' ? null : Number(mode.slice(1)));
+const kOf = (mode: Mode) => (mode === 'ADAPTIVE' || mode === 'ADAPTIVE_POS' ? null : Number(mode.slice(1)));
+let scoredReadings = 0; // n of the seeded person (the K modes' v4 rows carry no n: the adapter supplies it)
 const TIME_ZONE = 'Africa/Cairo';
 const MODEL = OPENAI_EMBEDDING_MODEL;
 const DIMS = 768;
@@ -203,11 +207,13 @@ function serviceFor(user: string, mode: Mode) {
       if (path === 'rpc/get_my_reading_context_v5') {
         if ('p_meaning_limit' in body) throw new Error('the v5 request carries a meaning limit');
         const t0 = performance.now();
-        const rows = mode === 'ADAPTIVE'
-          ? await asPerson(user, V5, [body.p_session_id, body.p_terms, body.p_query_embedding, body.p_embedding_model, body.p_embedding_dimensions, body.p_door_limit])
+        const rows = k === null
+          ? (await asPerson(user, V5, [body.p_session_id, body.p_terms, body.p_query_embedding, body.p_embedding_model, body.p_embedding_dimensions, body.p_door_limit]))
+            .map((r: Json) => (mode === 'ADAPTIVE_POS' && r.meaning_offered === false && !(r.meaning_margin > 0)
+              ? { ...r, meaning_rank: null, meaning_margin: null, meaning_offered: null, meaning_scored: null } : r))
           : (await asPerson(user, V4, [body.p_session_id, body.p_terms, body.p_query_embedding, body.p_embedding_model, body.p_embedding_dimensions,
             body.p_query_embedding === null ? null : k, body.p_door_limit], true))
-            .map((r: Json) => ({ ...r, meaning_margin: null, meaning_offered: r.meaning_rank === null ? null : true }));
+            .map((r: Json) => ({ ...r, meaning_margin: null, meaning_offered: r.meaning_rank === null ? null : true, meaning_scored: r.meaning_rank === null ? null : scoredReadings }));
         timings.readMs = Number((performance.now() - t0).toFixed(1));
         timings.terms = body.p_terms;
         return rows.map((r: Json) => ({ ...r, created_at: iso(r.created_at), updated_at: iso(r.updated_at), conversation_started_at: r.conversation_started_at === null ? null : iso(r.conversation_started_at) }));
@@ -243,7 +249,7 @@ function serviceFor(user: string, mode: Mode) {
       return vectors[match.id];
     }),
   };
-  const queryEmbedding = k === 0 ? null : readingQueryEmbedding(embedder, 1_000);
+  const queryEmbedding = k === 0 ? null : readingQueryEmbedding(embedder, 1_000, 'OPEN');
   return new HypothesisReasoningContextService(hypotheses, evidence as never, confidence as never, signals as never, queryEmbedding, DEFAULT_READING_CONTEXT_BUDGETS);
 }
 
@@ -254,6 +260,7 @@ async function main() {
   const existing = (await q('SELECT count(*)::int AS n FROM public.hypotheses')).rows[0].n;
   if (existing !== 0) throw new Error(`the database ${DB} is not fresh (${existing} hypotheses): rebuild it with fresh-chain.cjs`);
   const person = await seed();
+  scoredReadings = person.counts.vectors;
   log(`seeded: ${JSON.stringify(person.counts)}`);
   const nameOf = new Map([...person.ids].map(([cid, hid]) => [hid, cid]));
   const oracle = await oracleProof(person.user, person.now, nameOf);
@@ -344,8 +351,15 @@ async function main() {
     turns, send,
   };
   mkdirSync(dirname(args.out), { recursive: true });
-  writeFileSync(args.out, JSON.stringify(out, null, 1));
-  for (const dir of (args['copy-to'] ?? '').split(',').filter(Boolean)) { mkdirSync(dir, { recursive: true }); copyFileSync(args.out, join(dir, 'usefulness-requests.json')); }
+  const text = JSON.stringify(out, null, 1);
+  writeFileSync(args.out, text);
+  // The stage refuses to send unless the file it reads hashes to this (review C-6): the operator copies both, never edits.
+  writeFileSync(`${args.out}.sha256`, `${sha256(text)}  usefulness-requests.json\n`);
+  for (const dir of (args['copy-to'] ?? '').split(',').filter(Boolean)) {
+    mkdirSync(dir, { recursive: true });
+    copyFileSync(args.out, join(dir, 'usefulness-requests.json'));
+    copyFileSync(`${args.out}.sha256`, join(dir, 'usefulness-requests.json.sha256'));
+  }
   const counts = turns.reduce((m: Json, t: Json) => ({ ...m, [t.difference]: (m[t.difference] ?? 0) + 1 }), {});
   log(`wrote ${turns.length} turns x ${MODES.length} modes; differences ${JSON.stringify(counts)}; send ${send.length} requests (${send.filter((s) => s.mode === 'K1').length} K1, ${send.filter((s) => s.mode === 'ADAPTIVE').length} ADAPTIVE)`);
   await client.end();

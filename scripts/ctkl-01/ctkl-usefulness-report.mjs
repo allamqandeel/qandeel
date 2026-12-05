@@ -30,7 +30,7 @@ function context(turns) {
       visiblePerTurn: r3(mean(rows.map(({ m }) => m.modelVisible.length))),
       nonGoldPerTurn: r3(mean(rows.map(({ m }) => m.nonGoldModelVisible))),
       hardNegativesPerTurn: r3(mean(rows.map(({ m }) => m.hardNegativesModelVisible.length))),
-      meaningOfferedPerTurn: r3(mean(rows.map(({ m }) => (mode === 'ADAPTIVE' ? m.meaningOffered.length : Math.min(Number(mode.slice(1)) || 0, 64))))),
+      meaningOfferedPerTurn: r3(mean(rows.map(({ m }) => (mode.startsWith('ADAPTIVE') ? m.meaningOffered.length : Math.min(Number(mode.slice(1)) || 0, 64))))),
       supersededVisible: rows.reduce((s, { m }) => s + m.supersededVisible, 0),
       budgetCutTurns: rows.filter(({ m }) => m.budgetCut > 0).length,
       knowledgeTokensA3: r3(mean(rows.map(({ m }) => m.knowledgeTokensA3))),
