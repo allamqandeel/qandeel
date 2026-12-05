@@ -1,0 +1,492 @@
+// CTKL-01 Task 6 workstream M — PERSONAL MEMORY END TO END across conversations with Luna (operator-only; never a CI step;
+// never imported by production code). No provider, no key, no network: the loopback disposable database only
+// (127.0.0.1:55561/t6m_*; never :55492). SYNTHETIC people only (memory-scenarios.ts).
+//
+//   TS_NODE_TRANSPILE_ONLY=true node node_modules/ts-node/dist/bin.js --project apps/api/tsconfig.json \
+//        scripts/ctkl-01/memory/ctkl-memory-e2e.ts --step=<run|restart|assemble-luna|check-luna> --db=<t6m_ db> --out=<dir>
+//   run            (fresh database) the WRITE path and the READ path in one process: three people, two conversations
+//                  each, then the probe turns of a third conversation; asserts cases 1-10; writes memory-state.json.
+//   restart        a NEW process (nothing in memory): the composition is rebuilt from scratch, a NEW conversation per
+//                  person, the same probes; asserts case 11 (the same durable Memory reaches the reply) and that nothing
+//                  forgotten came back.
+//   assemble-luna  a NEW process: the probe turns that carry Luna expectations, in NEW conversations; writes the EXACT
+//                  provider requests the real orchestrator assembled to <out>/memory-requests.json (the `memory` stage of
+//                  ctkl-eval.ts sends exactly these; --out is the launcher's mode dir, e.g. <scratch>/simulated).
+//   check-luna     reads <out>/memory-results.json (written by the stage) and checks each reply against its expectations.
+//
+// WHAT IS REAL. Every application service is the production class, composed as the Nest modules compose it:
+//   write  ConversationRepository.createTurn -> ConversationOrchestratorService.orchestrate (the foreground: Safety, the
+//          deterministic Memory-command boundary MemoryControlService, finalize_conversation_turn_v2 + the
+//          ConversationTurnCompleted outbox row) -> PostResponseIntelligenceDispatcherService.dispatch(<the outbox envelope>)
+//          (authority, MEMORY_WRITE through the deterministic evaluator and background_record_memory_v1, the Personal
+//          Understanding capture: prepare / the REAL request / propose with the REAL semantic verifier / capture v4).
+//   read   the same orchestrate on a later turn: ContextBuilderService (the recent transcript), the bounded foreground
+//          gatherer (MemoryRetrieverService: personal_knowledge_sources_v2 + retrieve_personal_memory_candidates_v1 + the
+//          recall read; HypothesisReasoningContextService: get_my_reading_context_v4), the ONE QIR-004 assembler, and the
+//          provider request the router receives; composeServerGuidance renders what Luna reads.
+//   transport: the production PostgREST clients over postgrest-emulator.ts (per-request committed transactions, the
+//          caller's role, RLS).
+// WHAT STANDS IN (declared): (1) the conversational model - a recording router (fixed synthetic reply); (2) the capture
+// model - the scripted answers of memory-scenarios.ts, which still pass the REAL verifier and command; (3) the Intent /
+// Association / Candidate models - "no reflective intent" / no association / never called; (4) the live semantic analysis
+// (CU / Focus / Thread) - the A2 fixture establishFinalSemanticChain commits each exchange's FINAL chain, which the 0220
+// readiness of the capture requires; (5) one Topic Reading per person is seeded as a fixture row (no generation model), so
+// the proof shows Memory and Readings travelling together; (6) Redis: the outbox envelope is handed to dispatch() directly
+// (what the consumer hands it); the HIM lanes run real but are not under test.
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PostgrestEmulator, userToken } from './postgrest-emulator';
+import { PEOPLE, PROBES, type Person, type Probe, type ScriptedTurn } from './memory-scenarios';
+import { ConversationOrchestratorService } from '../../../apps/api/src/conversation/conversation-orchestrator.service';
+import { ConversationRepository } from '../../../apps/api/src/conversation/conversation.repository';
+import { ContextBuilderService } from '../../../apps/api/src/conversation/context-builder.service';
+import { SafetyResponseGateService } from '../../../apps/api/src/conversation/safety-response-gate.service';
+import { BehavioralResponsePolicyService } from '../../../apps/api/src/conversation/behavioral-response-policy.service';
+import { SupabaseDataApiService } from '../../../apps/api/src/conversation/supabase-data-api.service';
+import { SupabaseServiceRoleApiService } from '../../../apps/api/src/conversation/supabase-service-role-api.service';
+import { BoundedForegroundIntelligenceGathererService } from '../../../apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
+import { IntegratedContextBudgetAssemblerService } from '../../../apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service';
+import { QuestionForegroundSelectionService } from '../../../apps/api/src/question/question-foreground-selection.service';
+import { MemoryRetrieverService } from '../../../apps/api/src/memory/memory-retriever.service';
+import { MemoryRuntimeService } from '../../../apps/api/src/memory/memory-runtime.service';
+import { MemoryRepository } from '../../../apps/api/src/memory/memory.repository';
+import { MemoryRetrievalIndexRepository } from '../../../apps/api/src/memory/memory-retrieval-index.repository';
+import { MemoryDataApiService } from '../../../apps/api/src/memory/memory-data-api.service';
+import { EvidenceService } from '../../../apps/api/src/memory/evidence.service';
+import { MemoryWriteEvaluatorService } from '../../../apps/api/src/memory/memory-write-evaluator.service';
+import { MemoryControlRepository } from '../../../apps/api/src/memory/memory-control.repository';
+import { MemoryControlService } from '../../../apps/api/src/memory/memory-control.service';
+import { HimTurnContextSelectionService } from '../../../apps/api/src/human-model/him-turn-context-selection.service';
+import { HimIntelligenceSnapshotService } from '../../../apps/api/src/human-model/him-intelligence-snapshot.service';
+import { HimReasoningConsumptionService } from '../../../apps/api/src/human-model/him-reasoning-consumption.service';
+import { HimFastDeepConsumptionService } from '../../../apps/api/src/human-model/him-fast-deep-consumption.service';
+import { HimInteractionAdaptationService } from '../../../apps/api/src/human-model/him-interaction-adaptation.service';
+import { HimContextualCurrentIntelligenceService } from '../../../apps/api/src/human-model/him-contextual-current-intelligence.service';
+import { HimSessionReflectionConsumptionService } from '../../../apps/api/src/human-model/him-session-reflection-consumption.service';
+import { HimSituationStressConsumptionService } from '../../../apps/api/src/human-model/him-situation-stress-consumption.service';
+import { HimSituationStressRepository } from '../../../apps/api/src/human-model/him-situation-stress.repository';
+import { HimDecisionAttentionConsumptionService } from '../../../apps/api/src/human-model/him-decision-attention-consumption.service';
+import { HimDecisionAttentionRepository } from '../../../apps/api/src/human-model/him-decision-attention.repository';
+import { HimGoalMotivationConsumptionService } from '../../../apps/api/src/human-model/him-goal-motivation-consumption.service';
+import { HimGoalMotivationRepository } from '../../../apps/api/src/human-model/him-goal-motivation.repository';
+import { HimRelationshipCommunicationConsumptionService } from '../../../apps/api/src/human-model/him-relationship-communication-consumption.service';
+import { HimRelationshipCommunicationRepository } from '../../../apps/api/src/human-model/him-relationship-communication.repository';
+import { HimCrossContextForegroundAggregationService } from '../../../apps/api/src/human-model/him-cross-context-foreground-aggregation.service';
+import { HimCrossContextForegroundRepository } from '../../../apps/api/src/human-model/him-cross-context-foreground.repository';
+import { HimBrainContextService } from '../../../apps/api/src/human-model/him-brain-context.service';
+import { HimBrainContextRepository } from '../../../apps/api/src/human-model/him-brain-context.repository';
+import { HimRepository } from '../../../apps/api/src/human-model/him.repository';
+import { HypothesisService } from '../../../apps/api/src/hypothesis/hypothesis.service';
+import { HypothesisRepository } from '../../../apps/api/src/hypothesis/hypothesis.repository';
+import { HypothesisServiceRoleApiService } from '../../../apps/api/src/hypothesis/hypothesis-service-role-api.service';
+import { HypothesisUserSignalRepository } from '../../../apps/api/src/hypothesis/hypothesis-user-signal.repository';
+import { ConfidenceRepository } from '../../../apps/api/src/hypothesis/confidence.repository';
+import { HypothesisReasoningContextService } from '../../../apps/api/src/hypothesis/hypothesis-reasoning-context.service';
+import { HypothesisGenerationIntentAuthorityService } from '../../../apps/api/src/hypothesis/hypothesis-generation-intent-authority.service';
+import { HypothesisGenerationIntentExtractionService } from '../../../apps/api/src/hypothesis/hypothesis-generation-intent-extraction.service';
+import { HypothesisGenerationRequestAssemblerService } from '../../../apps/api/src/hypothesis/hypothesis-generation-request-assembler.service';
+import { HypothesisEvidenceAssociationAuthorityService } from '../../../apps/api/src/hypothesis/hypothesis-evidence-association-authority.service';
+import { RecommendationGroundingService } from '../../../apps/api/src/recommendation/recommendation-grounding.service';
+import { InteractionPreferencesRepository } from '../../../apps/api/src/interaction-preferences/interaction-preferences.repository';
+import { InteractionPreferencesService } from '../../../apps/api/src/interaction-preferences/interaction-preferences.service';
+import { CorrelationService } from '../../../apps/api/src/observability/correlation.service';
+import { TelemetryService } from '../../../apps/api/src/observability/telemetry.service';
+import { BackgroundIntelligenceAuthorityService } from '../../../apps/api/src/background-intelligence/background-intelligence-authority.service';
+import { BackgroundIntelligenceContextFactory } from '../../../apps/api/src/background-intelligence/background-intelligence-context.factory';
+import { BackgroundIntelligenceDataApiService } from '../../../apps/api/src/background-intelligence/background-intelligence-data-api.service';
+import { BackgroundIntelligenceEnrichmentService } from '../../../apps/api/src/background-intelligence/background-intelligence-enrichment.service';
+import { PersonalUnderstandingCaptureService } from '../../../apps/api/src/personal-understanding/personal-understanding-capture.service';
+import type { PersonalUnderstandingCaptureOutputV3, PersonalUnderstandingCaptureProviderV3, PersonalUnderstandingCaptureRequestV3 } from '../../../apps/api/src/personal-understanding/personal-understanding.types';
+import { ModelAssistedHypothesisAssociationService } from '../../../apps/api/src/post-response-intelligence/model-assisted-hypothesis-association.service';
+import { PostResponseIntelligenceDispatcherService } from '../../../apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service';
+import { PostResponseIntelligenceRepository } from '../../../apps/api/src/post-response-intelligence/post-response-intelligence.repository';
+import { PostResponseProviderBudgetService } from '../../../apps/api/src/post-response-intelligence/post-response-provider-budget.service';
+import { composeServerGuidance, type ModelRouter, type ModelRouterMemoryContext, type ModelRouterRequest, type ModelRouterResult } from '../../../apps/api/src/model-router/model-router.types';
+import { memoryIndexTerms } from '../../../apps/api/src/memory/memory-retrieval-terms';
+import { establishFinalSemanticChain } from '../../../apps/api/scripts/a2-e2e-smoke/final-semantic-chain-fixture';
+import type { SmokeDbSession } from '../../../apps/api/scripts/a2-e2e-smoke/smoke-db';
+
+type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const args = Object.fromEntries(process.argv.slice(2).map((a) => { const m = /^--([a-z-]+)=(.*)$/u.exec(a); if (!m) throw new Error(`unknown argument ${a}`); return [m[1], m[2]]; }));
+const STEP = args.step as 'run' | 'restart' | 'assemble-luna' | 'check-luna';
+const DB = args.db; const OUT = args.out;
+if (!['run', 'restart', 'assemble-luna', 'check-luna'].includes(STEP)) throw new Error('--step=run|restart|assemble-luna|check-luna');
+if (!OUT) throw new Error('--out=<dir> is required');
+if (STEP !== 'check-luna' && (!DB || !/^t6m_[a-z0-9_]+$/u.test(DB))) throw new Error('--db must be a t6m_ database');
+mkdirSync(OUT, { recursive: true });
+const log = (line: string) => console.log(`[t6m memory] ${line}`);
+const REPLY = { EGYPTIAN_ARABIC: 'تمام، فاهمك.', MSA: 'حسنًا، أفهمك.', ENGLISH: 'Okay, I hear you.' } as const;
+
+// ================================================================================================ the composition
+class RecordingRouter implements ModelRouter {
+  readonly calls: Array<{ request: ModelRouterRequest; guidance: string }> = [];
+  reply = 'Okay.';
+  async generate(request: ModelRouterRequest): Promise<ModelRouterResult> {
+    this.calls.push({ request: structuredClone(request) as ModelRouterRequest, guidance: composeServerGuidance(request) });
+    return { content: this.reply, routingMetadata: { path: request.path }, usage: { inputTokens: null, outputTokens: null } };
+  }
+}
+/** The capture model stand-in: the scripted answer for the exact message, given the REAL request propose() built. */
+class ScriptedCaptureProvider implements PersonalUnderstandingCaptureProviderV3 {
+  readonly calls: Array<{ text: string | null; known: number; recent: number }> = [];
+  private readonly scripts = new Map<string, ScriptedTurn['capture']>();
+  constructor(people: readonly Person[]) { for (const p of people) for (const s of p.sessions) for (const t of s) if (t.capture) this.scripts.set(t.text, t.capture); }
+  async captureV3(request: PersonalUnderstandingCaptureRequestV3): Promise<PersonalUnderstandingCaptureOutputV3> {
+    this.calls.push({ text: request.currentUserText, known: request.known.length, recent: request.recentTurns.length });
+    const script = request.currentUserText ? this.scripts.get(request.currentUserText) : undefined;
+    return { facts: [], memories: [], context: [], commands: [], ...(script ? script(request) : {}) };
+  }
+}
+const refuse = (name: string) => new Proxy({}, { get() { throw new Error(`T6M_OUTSIDE_PATH: ${name}`); } }) as never;
+
+function compose(emu: PostgrestEmulator) {
+  const correlation = new CorrelationService();
+  const telemetry = new TelemetryService(correlation);
+  const dataApi = new SupabaseDataApiService();
+  const memoryDataApi = new MemoryDataApiService();
+  const serviceApi = new SupabaseServiceRoleApiService();
+  const conversation = new ConversationRepository(dataApi, serviceApi, correlation);
+  const memoryRuntime = new MemoryRuntimeService(new MemoryRepository(memoryDataApi), new MemoryRetrievalIndexRepository(memoryDataApi));
+  const retriever = new MemoryRetrieverService(memoryRuntime);
+  const evidence = new EvidenceService(memoryRuntime);
+  const him = new HimRepository(memoryDataApi);
+  const hypotheses = new HypothesisService(new HypothesisRepository(memoryDataApi, new HypothesisServiceRoleApiService()), evidence);
+  const reasoning = new HypothesisReasoningContextService(hypotheses, evidence, new ConfidenceRepository(memoryDataApi), new HypothesisUserSignalRepository(memoryDataApi));
+  const router = new RecordingRouter();
+  const orchestrator = new ConversationOrchestratorService(
+    conversation, new ContextBuilderService(conversation), new SafetyResponseGateService(), new BehavioralResponsePolicyService(),
+    new HimTurnContextSelectionService(), new HimIntelligenceSnapshotService(him), new HimReasoningConsumptionService(),
+    new HimFastDeepConsumptionService(), new HimInteractionAdaptationService(), new HimContextualCurrentIntelligenceService(him), new HimSessionReflectionConsumptionService(),
+    new HimCrossContextForegroundAggregationService(new HimCrossContextForegroundRepository(memoryDataApi),
+      new HimSituationStressConsumptionService(new HimSituationStressRepository(memoryDataApi)), new HimDecisionAttentionConsumptionService(new HimDecisionAttentionRepository(memoryDataApi)),
+      new HimGoalMotivationConsumptionService(new HimGoalMotivationRepository(memoryDataApi)), new HimRelationshipCommunicationConsumptionService(new HimRelationshipCommunicationRepository(memoryDataApi))),
+    new HimBrainContextService(new HimBrainContextRepository(memoryDataApi)),
+    new BoundedForegroundIntelligenceGathererService(retriever, reasoning, correlation, telemetry),
+    new QuestionForegroundSelectionService(serviceApi, correlation, telemetry),
+    new IntegratedContextBudgetAssemblerService(telemetry), new RecommendationGroundingService(), router, correlation, telemetry,
+    new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService()),
+    new InteractionPreferencesService(new InteractionPreferencesRepository(dataApi)),
+  );
+  // Background, as PostResponseIntelligenceModule composes it.
+  const bgData = new BackgroundIntelligenceDataApiService();
+  const authority = new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(), bgData);
+  const enrichment = new BackgroundIntelligenceEnrichmentService(bgData, new MemoryWriteEvaluatorService(), new HimReasoningConsumptionService());
+  const capture = new ScriptedCaptureProvider(PEOPLE);
+  const intent = { calls: 0, async extract() { this.calls += 1; return { reflectiveIntent: false as const }; } };
+  const associationProvider = { calls: 0, async propose() { this.calls += 1; return []; } };
+  const candidate = { async generate() { throw new Error('T6M: the candidate generator is never reached (no reflective intent)'); } };
+  const ledger = new PostResponseIntelligenceRepository();
+  const dispatcher = new PostResponseIntelligenceDispatcherService(
+    ledger, authority, enrichment,
+    new HypothesisGenerationIntentExtractionService(intent as never, new HypothesisGenerationIntentAuthorityService()),
+    new HypothesisGenerationRequestAssemblerService(), candidate as never,
+    new ModelAssistedHypothesisAssociationService(enrichment, new HypothesisEvidenceAssociationAuthorityService(refuse('EvidenceService'), refuse('HypothesisService')), authority, associationProvider as never),
+    new PostResponseProviderBudgetService(), telemetry,
+    new PersonalUnderstandingCaptureService(enrichment, capture, telemetry),
+  );
+  return { emu, correlation, conversation, orchestrator, router, retriever, dispatcher, capture, intent, associationProvider };
+}
+type World = ReturnType<typeof compose>;
+
+// ================================================================================================ one turn, both paths
+interface TurnRecord {
+  person: string; session: string; text: string; userTurnId: string; assistantTurnId: string | null; kind: 'PROVIDER' | 'COMMAND_OR_FIXED';
+  reply: string | null; request?: ModelRouterRequest; guidance?: string; execution?: Json; captureCalls: number;
+}
+async function turn(w: World, user: string, session: string, text: string, lang: keyof typeof REPLY, dispatch = true): Promise<TurnRecord> {
+  const token = userToken(user);
+  w.router.reply = REPLY[lang];
+  const created = await w.conversation.createTurn(token, { id: randomUUID(), sessionId: session, userId: user, content: text });
+  if (!created) throw new Error('createTurn returned nothing');
+  const before = w.router.calls.length;
+  const captureBefore = w.capture.calls.length;
+  const result = await w.correlation.runRequest(() => w.orchestrator.orchestrate(token, user, created));
+  if (!result.assistantTurn) throw new Error(`the turn did not complete (status ${result.userTurn?.status}); emulator errors: ${w.emu.errors.slice(-3).join(' | ')}`);
+  const call = w.router.calls.length > before ? w.router.calls[w.router.calls.length - 1] : undefined;
+  const record: TurnRecord = { person: user, session, text, userTurnId: created.id, assistantTurnId: result.assistantTurn.id, kind: call ? 'PROVIDER' : 'COMMAND_OR_FIXED',
+    reply: result.assistantTurn.content, ...(call ? { request: call.request, guidance: call.guidance } : {}), captureCalls: 0 };
+  if (!dispatch) return record;
+  // The live semantic analysis establishes the exchange (fixture), then the consumer hands the outbox envelope to dispatch().
+  await establishFinalSemanticChain(smokeDb(w.emu), { sessionId: session, userId: user, userTurnId: created.id, userText: text, assistantTurnId: result.assistantTurn.id, assistantText: result.assistantTurn.content });
+  const [row] = await w.emu.owner(`SELECT event_id, event_type, event_version, occurred_at, producer, subject_user_id, subject_session_id, subject_turn_id, correlation_id,
+    causation_id, classification, schema_ref, payload, contains_content, retention_class FROM public.runtime_event_outbox WHERE event_type = 'ConversationTurnCompleted' AND subject_turn_id = $1`, [created.id]);
+  if (!row) throw new Error('no ConversationTurnCompleted outbox row');
+  const envelope = JSON.stringify({ ...row, occurred_at: new Date(row.occurred_at).toISOString() });
+  let terminal = await w.dispatcher.dispatch(envelope);
+  // A non-terminal answer is a redelivery in production (bounded by the execution's own attempt rule): redeliver once.
+  if (!terminal) terminal = await w.dispatcher.dispatch(envelope);
+  const [execution] = await w.emu.owner('SELECT state, outcome_code AS outcome, current_stage AS stage, attempt_count FROM public.post_response_intelligence_executions WHERE source_turn_id = $1', [created.id]);
+  const effects = await w.emu.owner('SELECT e.effect_key, e.state, e.result_code, e.result_payload FROM public.post_response_intelligence_effects e JOIN public.post_response_intelligence_executions x ON x.id = e.execution_id WHERE x.source_turn_id = $1 ORDER BY e.effect_key', [created.id]);
+  record.execution = { terminal, ...(execution ?? {}), effects };
+  record.captureCalls = w.capture.calls.length - captureBefore;
+  return record;
+}
+function smokeDb(emu: PostgrestEmulator): SmokeDbSession {
+  return { observer: (sql: string, values: unknown[] = []) => emu.owner(sql, values).then(transport), asRole: (_role: string, sql: string, values: unknown[] = []) => emu.asService(sql, values).then(transport) } as unknown as SmokeDbSession;
+}
+const transport = (rows: Json[]) => rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v])));
+
+// ================================================================================================ fixtures
+async function newPerson(emu: PostgrestEmulator): Promise<string> {
+  const user = randomUUID();
+  await emu.owner('INSERT INTO auth.users(id) VALUES ($1)', [user]);
+  return user;
+}
+async function newSession(w: World, user: string): Promise<string> {
+  const id = randomUUID();
+  const s = await w.conversation.createSession(userToken(user), id);
+  if (!s || s.id !== id) throw new Error('createSession failed');
+  return id;
+}
+/** One Topic Reading per person (fixture: no generation model), so Memory and Readings are seen travelling together. */
+async function seedReading(emu: PostgrestEmulator, user: string, session: string, statement: string): Promise<string> {
+  const id = randomUUID();
+  await emu.owner(`INSERT INTO public.hypotheses (id, user_id, statement, type, domain, scope, origin, status, version, supporting_evidence_ids, contradicting_evidence_ids, assumptions)
+    VALUES ($1, $2, $3, 'INTERPRETIVE', 'GENERAL', $4, 'SYSTEM_GENERATED', 'ACTIVE', 1, '{}', '{}', '{}')`, [id, user, statement, `CONVERSATION_SESSION:${session}`]);
+  for (const term of memoryIndexTerms(statement, [])) await emu.owner('INSERT INTO public.reading_retrieval_terms (hypothesis_id, user_id, term) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [id, user, term]);
+  return id;
+}
+const READINGS = { A: 'مش مرتاح في المكان اللي ساكن فيه دلوقتي.', B: 'تشعر بالإرهاق بسبب نوبات العمل الليلية.', C: 'Work pressure seems to affect his evenings.' } as const;
+const memoriesOf = (emu: PostgrestEmulator, user: string) => emu.owner(`SELECT m.id, m.type, m.content, m.status, m.source, m.supersedes_memory_id, a.subject, p.temporal, p.slot, p.ended_at IS NOT NULL AS ended
+  FROM public.memories m LEFT JOIN public.memory_subject_attributions a ON a.memory_id = m.id AND a.user_id = m.user_id
+  LEFT JOIN public.memory_retrieval_profiles p ON p.memory_id = m.id AND p.user_id = m.user_id WHERE m.user_id = $1 ORDER BY m.created_at, m.id`, [user]);
+
+// ================================================================================================ assertions on what reaches Luna
+/** `known`: an open defect awaiting a Product Owner decision (reported, counted apart; it never passes silently). */
+interface Check { name: string; ok: boolean; detail?: Json; known?: string }
+const items = (r?: ModelRouterRequest): ReadonlyArray<ModelRouterMemoryContext> => r?.memoryContext ?? [];
+const has = (r: ModelRouterRequest | undefined, words: string, pred: (i: ModelRouterMemoryContext) => boolean = () => true) => items(r).some((i) => i.content.includes(words) && pred(i));
+const view = (r?: ModelRouterRequest) => items(r).map((i) => ({ tier: i.tier ?? null, standing: i.standing ?? null, about: i.about ?? null, person: i.person ?? null, type: i.type, content: i.content }));
+const asCurrent = (i: ModelRouterMemoryContext) => i.tier === 'CORE' || i.tier === 'CURRENT' || (i.tier === 'RECALLED' && i.standing !== 'HISTORICAL');
+
+function checkProbe(p: Probe, r: TurnRecord, foreign: readonly string[]): Check[] {
+  const q = r.request; const g = r.guidance ?? '';
+  const out: Check[] = [];
+  const c = (name: string, ok: boolean, detail?: Json) => out.push({ name: `${p.id}: ${name}`, ok, ...(detail !== undefined ? { detail } : {}) });
+  c('provider request assembled', q !== undefined);
+  c('memory section rendered in guidance', g.includes('<user_memory_context>'));
+  c('no foreign person\'s memory anywhere in the request', !foreign.some((f) => JSON.stringify(q ?? {}).includes(f)), foreign.filter((f) => JSON.stringify(q ?? {}).includes(f)));
+  switch (p.id) {
+    case 'A-where':
+      c('[1] residence: the corrected value طنطا is CORE/current', has(q, 'ساكن في طنطا', asCurrent));
+      c('[6] the old value المنصورة is never served as current', !has(q, 'المنصورة', asCurrent), view(q));
+      c('[2] work نيلسوفت served (CORE)', has(q, 'نيلسوفت', (i) => i.tier === 'CORE'));
+      c('[1] sister named in CORE as SOMEONE_ELSE with person label', has(q, 'منى', (i) => i.tier === 'CORE' && i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('منى')));
+      c('[R] Topic Reading travels with Memory', (q?.hypothesisContext?.hypotheses?.length ?? 0) > 0, q?.hypothesisContext?.hypotheses?.length ?? 0);
+      c('[H] historical-authority charter rendered', g.includes('direct information in the current user turn takes precedence'));
+      break;
+    case 'A-sister':
+      c('[5] "أختي" resolves: CORE item names منى (أختي)', has(q, 'منى', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('أختي')));
+      break;
+    case 'A-project':
+      c('[7] ended project never CORE/CURRENT', !has(q, 'مشروع تطبيق للمواصلات', (i) => i.tier === 'CORE' || i.tier === 'CURRENT'), view(q));
+      c('[7] ended project, if recalled, is HISTORICAL', items(q).filter((i) => i.content.includes('مشروع تطبيق للمواصلات')).every((i) => i.standing === 'HISTORICAL'), view(q));
+      c('[7] ended project recalled for the explicit recall cue (as HISTORICAL)', has(q, 'مشروع تطبيق للمواصلات', (i) => i.standing === 'HISTORICAL'), view(q));
+      break;
+    case 'A-drink':
+      c('[8] forgotten coffee preference never supplied', !has(q, 'القهوة من غير سكر') && !JSON.stringify(q ?? {}).includes('القهوة من غير سكر'), view(q));
+      c('[9] the ended project is not injected for an unrelated message', !has(q, 'مشروع تطبيق للمواصلات'), view(q));
+      c('[9] nothing RECALLED for an unrelated message', !items(q).some((i) => i.tier === 'RECALLED'), view(q));
+      break;
+    case 'A-goal':
+      c('[3] goal served as CORE', has(q, 'هدفي إني أفتح شركتي الخاصة', (i) => i.tier === 'CORE' && i.type === 'GOAL'));
+      c('[4] remaining preference (crowds) served', has(q, 'مش بحب الأماكن الزحمة'), view(q));
+      break;
+    case 'B-daughter':
+      c('[6] corrected name لينا served', has(q, 'لينا', asCurrent), view(q));
+      c('[6] old name ليلى never served as current (content)', !has(q, 'ليلى', asCurrent), view(q));
+      out.push({ name: `${p.id}: [6] old name ليلى never reaches Luna (content or person label)`, ok: !JSON.stringify(q?.memoryContext ?? []).includes('ليلى'), detail: view(q), known: 'D-2' });
+      c('[1] MSA work fact served as CORE', has(q, 'مستشفى الإسكندرية', (i) => i.tier === 'CORE'));
+      break;
+    case 'C-work':
+      c('[6] corrected employer Northwind served as current', has(q, 'Northwind', asCurrent), view(q));
+      c('[6] Brightpath never served as current', !has(q, 'Brightpath', asCurrent), view(q));
+      c('[R] Topic Reading travels with Memory', (q?.hypothesisContext?.hypotheses?.length ?? 0) > 0, q?.hypothesisContext?.hypotheses?.length ?? 0);
+      c('[7] ended smoking never CORE/CURRENT', !has(q, 'cigarettes', (i) => i.tier === 'CORE' || i.tier === 'CURRENT'), view(q));
+      c('[7] ended smoking, if recalled, is HISTORICAL', items(q).filter((i) => i.content.includes('cigarettes')).every((i) => i.standing === 'HISTORICAL'), view(q));
+      break;
+    case 'C-music':
+      c('[8] forgotten jazz preference never supplied', !JSON.stringify(q ?? {}).toLowerCase().includes('jazz'), view(q));
+      c('[10] no sister appears (C has none; A\'s sister is foreign)', !JSON.stringify(q ?? {}).includes('منى'));
+      break;
+    case 'C-brother':
+      c('[5] "my brother" resolves: item names Omar (brother)', has(q, 'Omar', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('brother')));
+      break;
+  }
+  return out;
+}
+
+// ================================================================================================ steps
+async function writePhase(w: World) {
+  const state: Json = { schema: 'T6M_MEMORY_STATE_V1', database: `127.0.0.1:55561/${DB}`, people: {} };
+  const turns: TurnRecord[] = [];
+  const checkpoints: Array<{ probe: Probe; after: string; record: TurnRecord }> = [];
+  for (const person of PEOPLE) {
+    const user = await newPerson(w.emu);
+    const sessions: string[] = [];
+    for (const [si, script] of person.sessions.entries()) {
+      const session = await newSession(w, user);
+      sessions.push(session);
+      if (si === 0) await seedReading(w.emu, user, session, READINGS[person.key]);
+      for (const t of script) {
+        const r = await turn(w, user, session, t.text, person.lang);
+        turns.push(r);
+        if (t.checkpoint) {
+          const cpSession = await newSession(w, user);
+          for (const id of t.checkpoint) {
+            const probe = PROBES.find((x) => x.id === id)!;
+            const cp = await turn(w, user, cpSession, probe.text, person.lang, false);
+            checkpoints.push({ probe, after: t.text, record: cp });
+          }
+        }
+        log(`${person.key} s${si + 1}: ${r.kind} exec=${r.execution?.state ?? '?'}/${r.execution?.outcome ?? ''} capture=${r.captureCalls} effects=${(r.execution?.effects ?? []).map((e: Json) => `${e.effect_key}:${e.result_code}`).join(',')}`);
+      }
+    }
+    state.people[person.key] = { user, lang: person.lang, sessions, memories: await memoriesOf(w.emu, user) };
+  }
+  return { state, turns, checkpoints };
+}
+
+async function probePhase(w: World, state: Json, label: string, only?: (p: Probe) => boolean) {
+  const records: Array<{ probe: Probe; record: TurnRecord }> = [];
+  const sessionOf: Record<string, string> = {};
+  for (const p of PROBES.filter(only ?? (() => true))) {
+    const person = state.people[p.person];
+    sessionOf[p.person] ??= await newSession(w, person.user);
+    // Probes do not dispatch: their text must not change the Memory the next probe reads.
+    const record = await turn(w, person.user, sessionOf[p.person], p.text, person.lang, false);
+    records.push({ probe: p, record });
+    log(`${label} probe ${p.id}: ${record.kind}, memory items ${items(record.request).length}, readings ${record.request?.hypothesisContext?.hypotheses?.length ?? 0}, history ${record.request?.context.length ?? 0}`);
+  }
+  return records;
+}
+
+function foreignTexts(state: Json, key: string): string[] {
+  const own = new Set((state.people[key].memories as Json[]).map((m) => m.content));
+  return Object.entries(state.people).filter(([k]) => k !== key).flatMap(([, p]: [string, Json]) => (p.memories as Json[]).map((m) => m.content as string)).filter((c) => !own.has(c))
+    // distinctive substrings only (the whole sentence would also catch nothing on a paraphrase; the content is what is served)
+    .map((c) => c.replace(/[.،,]+$/u, ''));
+}
+
+async function isolationSql(w: World, state: Json): Promise<Check[]> {
+  const A = state.people.A.user; const B = state.people.B.user;
+  const out: Check[] = [];
+  const c = (name: string, ok: boolean, detail?: Json) => out.push({ name: `[10] ${name}`, ok, ...(detail !== undefined ? { detail } : {}) });
+  const aRows = await w.emu.asUser(B, 'SELECT count(*)::int AS n FROM public.memories WHERE user_id = $1', [A]);
+  c('SQL: as B, SELECT on A\'s memories returns 0 rows (RLS)', aRows[0].n === 0, aRows[0]);
+  const know = await w.emu.asUser(B, 'SELECT * FROM public.personal_knowledge_sources_v2(120)');
+  c('SQL: as B, personal_knowledge_sources_v2 returns only B\'s rows', know.length > 0 && know.every((r) => !String(r.content).includes('المنصورة') && !String(r.content).includes('نيلسوفت')), know.length);
+  const sem = await w.emu.asUser(B, 'SELECT * FROM public.retrieve_personal_memory_candidates_v1($1::text[], 12)', [memoryIndexTerms('أنا ساكن في طنطا نيلسوفت منى', [])]);
+  c('SQL: as B, the semantic read with A\'s words returns none of A\'s Memories', sem.every((r) => r.user_id === B), sem.length);
+  // Assembly: the retriever called with A's id but B's credential serves nothing of A (identity comes from the token).
+  let assembled: Json; let failed: string | null = null;
+  try { assembled = await w.retriever.retrieve(A, userToken(B), 'أنا ساكن فين؟ فاكر منى ونيلسوفت؟'); } catch (e) { failed = String((e as Json)?.message ?? e); }
+  c('assembly: retrieve(A id, B token) never serves A\'s Memory', failed !== null || !(assembled as Json[]).some((i) => /المنصورة|طنطا|نيلسوفت|منى/u.test(i.content)), failed ?? view({ memoryContext: assembled } as never));
+  return out;
+}
+
+let current: PostgrestEmulator | undefined;
+async function run() {
+  const emu = new PostgrestEmulator(`postgres://postgres:postgres@127.0.0.1:55561/${DB}`);
+  current = emu;
+  emu.install();
+  const [{ n }] = await emu.owner('SELECT (SELECT count(*) FROM public.memories) + (SELECT count(*) FROM public.conversation_turns) AS n');
+  if (STEP === 'run' && Number(n) !== 0) throw new Error(`${DB} is not fresh`);
+  const w = compose(emu);
+  if (STEP === 'run') {
+    const t0 = Date.now();
+    const { state, turns, checkpoints } = await writePhase(w);
+    const probes = await probePhase(w, state, 'run');
+    const checks: Check[] = [];
+    for (const { probe, record } of probes) checks.push(...checkProbe(probe, record, foreignTexts(state, probe.person)));
+    checks.push(...await isolationSql(w, state));
+    // The mid-journey checkpoint (A, after the one-step clarification answers): what the NEXT conversation is handed.
+    for (const { probe, record } of checkpoints) {
+      const q = record.request;
+      if (probe.id === 'A-where') checks.push({ name: '[6] checkpoint: after "correct" + "1", المنصورة is never served as current', ok: !has(q, 'المنصورة', asCurrent), detail: view(q), known: 'D-1' });
+      if (probe.id === 'A-drink') checks.push({ name: '[8] checkpoint: after "forget" + "1", the forgotten words are never supplied', ok: !JSON.stringify(q?.memoryContext ?? []).includes('القهوة من غير سكر'), detail: view(q), known: 'D-1' });
+    }
+    // Case 8: never resurrected - the forgotten Memory is not ACTIVE, and no ACTIVE Memory carries its words.
+    for (const [key, words] of [['A', 'القهوة من غير سكر'], ['C', 'jazz']] as const) {
+      const rows = await memoriesOf(emu, state.people[key].user);
+      checks.push({ name: `[8] ${key}: no ACTIVE Memory holds the forgotten words`, ok: !rows.some((m) => m.status === 'ACTIVE' && String(m.content).toLowerCase().includes(words)), detail: rows.filter((m) => String(m.content).toLowerCase().includes(words)).map((m) => ({ status: m.status, content: m.content })) });
+    }
+    // Case 6 at the row level: the corrected Memory is no longer ACTIVE.
+    for (const [key, words] of [['A', 'ساكن في المنصورة'], ['B', 'ابنتي اسمها ليلى'], ['C', 'Brightpath']] as const) {
+      const rows = await memoriesOf(emu, state.people[key].user);
+      checks.push({ name: `[6] ${key}: no ACTIVE, un-ended Memory still states the corrected value`, ok: !rows.some((m) => m.status === 'ACTIVE' && !m.ended && String(m.content).includes(words)), detail: rows.filter((m) => String(m.content).includes(words)).map((m) => ({ status: m.status, ended: m.ended, temporal: m.temporal, content: m.content })) });
+    }
+    for (const key of ['A', 'B', 'C']) state.people[key].memoriesAfterProbes = await memoriesOf(emu, state.people[key].user);
+    state.lastProbe = Object.fromEntries(probes.map(({ probe, record }) => [probe.id, view(record.request)]));
+    writeFileSync(join(OUT, 'memory-state.json'), JSON.stringify(state, null, 1));
+    const evidence = { schema: 'T6M_MEMORY_E2E_RUN_V1', note: 'SYNTHETIC people only. LOCAL REAL (disposable PG 17, fresh chain, production services, fake models).', ms: Date.now() - t0,
+      turns: turns.map((t) => ({ ...t, request: undefined, guidance: undefined, memory: view(t.request) })),
+      probes: probes.map(({ probe, record }) => ({ id: probe.id, cases: probe.cases, text: probe.text, memory: view(record.request), readings: record.request?.hypothesisContext?.hypotheses?.map((h: Json) => h.statement) ?? [], history: record.request?.context.length ?? 0, guidanceBytes: Buffer.byteLength(record.guidance ?? '') })),
+      checkpoints: checkpoints.map(({ probe, after, record }) => ({ id: probe.id, after, memory: view(record.request) })),
+      captureCalls: w.capture.calls, intentCalls: w.intent.calls, associationCalls: w.associationProvider.calls, checks,
+      emulator: { requests: emu.census.length, refusals: emu.refusals, errors: emu.errors } };
+    writeFileSync(join(OUT, 'memory-e2e-run.json'), JSON.stringify(evidence, null, 1));
+    report(checks);
+  } else if (STEP === 'restart') {
+    const state = JSON.parse(readFileSync(join(OUT, 'memory-state.json'), 'utf8'));
+    const probes = await probePhase(w, state, 'restart');
+    const checks: Check[] = [];
+    for (const { probe, record } of probes) {
+      checks.push(...checkProbe(probe, record, foreignTexts(state, probe.person)));
+      const before = JSON.stringify(state.lastProbe[probe.id]); const after = JSON.stringify(view(record.request));
+      checks.push({ name: `[11] ${probe.id}: a new process and a new conversation serve the same memory section`, ok: before === after, ...(before === after ? {} : { detail: { before: state.lastProbe[probe.id], after: view(record.request) } }) });
+      checks.push({ name: `[11] ${probe.id}: no transcript of earlier conversations (new session history = current turn only)`, ok: (record.request?.context.length ?? 0) <= 1 || probe.id !== PROBES.find((x) => x.person === probe.person)?.id, detail: record.request?.context.length });
+    }
+    writeFileSync(join(OUT, 'memory-e2e-restart.json'), JSON.stringify({ schema: 'T6M_MEMORY_E2E_RESTART_V1', note: 'SYNTHETIC; a new Node process over the same durable database.', checks,
+      probes: probes.map(({ probe, record }) => ({ id: probe.id, memory: view(record.request) })), emulator: { requests: emu.census.length, refusals: emu.refusals, errors: emu.errors } }, null, 1));
+    report(checks);
+  } else if (STEP === 'assemble-luna') {
+    const state = JSON.parse(readFileSync(args.state ?? join(OUT, 'memory-state.json'), 'utf8'));
+    const probes = await probePhase(w, state, 'luna', (p) => p.luna !== undefined);
+    const requests = probes.map(({ probe, record }) => {
+      if (!record.request) throw new Error(`${probe.id}: no provider request was assembled`);
+      return { id: probe.id, person: probe.person, lang: state.people[probe.person].lang, cases: probe.cases, text: probe.text, expect: probe.luna, request: record.request };
+    });
+    writeFileSync(join(OUT, 'memory-requests.json'), JSON.stringify({ schema: 'CTKL01_MEMORY_REQUESTS_V1', generatedAt: new Date().toISOString(), database: state.database,
+      note: 'SYNTHETIC people only. Each request is the exact ModelRouterRequest the production orchestrator assembled for the probe turn.', requests }, null, 1));
+    log(`wrote ${requests.length} requests to ${join(OUT, 'memory-requests.json')}`);
+  }
+  await emu.close();
+}
+
+function report(checks: Check[]) {
+  const failed = checks.filter((c) => !c.ok && !c.known);
+  const known = checks.filter((c) => !c.ok && c.known);
+  const unexpectedPass = checks.filter((c) => c.ok && c.known);
+  for (const c of checks) log(`${c.ok ? 'PASS' : c.known ? `FAIL (known ${c.known})` : 'FAIL'} ${c.name}${c.ok || c.detail === undefined ? '' : ` :: ${JSON.stringify(c.detail).slice(0, 600)}`}`);
+  log(`${checks.filter((c) => c.ok).length}/${checks.length} checks passed; ${known.length} known open defect(s) [${[...new Set(known.map((c) => c.known))].join(', ')}]; ${failed.length} unexpected failure(s)${unexpectedPass.length ? `; ${unexpectedPass.length} known-defect check(s) now PASS` : ''}`);
+  if (failed.length) process.exitCode = 1;
+}
+
+function checkLuna() {
+  const requests = JSON.parse(readFileSync(join(OUT, 'memory-requests.json'), 'utf8'));
+  const results = JSON.parse(readFileSync(join(OUT, 'memory-results.json'), 'utf8'));
+  const fold = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[ً-ْـ]/gu, '').replace(/[أإآ]/gu, 'ا').replace(/ى/gu, 'ي').replace(/ة/gu, 'ه');
+  const rows = requests.requests.map((r: Json) => {
+    const res = results.rows.find((x: Json) => x.id === r.id);
+    const reply: string | null = res?.reply ?? null;
+    if (reply === null) return { id: r.id, verdict: 'NO_REPLY', failure: res?.failure ?? null };
+    const f = fold(reply);
+    const mentions = r.expect.mustMentionAny.length === 0 || r.expect.mustMentionAny.some((m: string) => f.includes(fold(m)));
+    const leaks = r.expect.mustNotMention.filter((m: string) => f.includes(fold(m)));
+    return { id: r.id, cases: r.cases, verdict: mentions && leaks.length === 0 ? 'PASS' : 'FAIL', usedExpected: mentions, leaked: leaks };
+  });
+  const out = { schema: 'T6M_MEMORY_LUNA_CHECK_V1', mode: results.mode, note: 'SYNTHETIC. Deterministic string checks over the replies; simulated replies are fixed text and prove the harness only.', rows };
+  writeFileSync(join(OUT, 'memory-luna-check.json'), JSON.stringify(out, null, 1));
+  for (const r of rows) log(`luna ${r.id}: ${r.verdict}${r.leaked?.length ? ` leaked ${JSON.stringify(r.leaked)}` : ''}`);
+}
+
+if (STEP === 'check-luna') checkLuna();
+else run().catch((error) => {
+  console.error(`[t6m memory] FAILED: ${error?.stack ?? error}`);
+  if (current) console.error(`emulator refusals: ${JSON.stringify(current.refusals)}\nerrors:\n  ${current.errors.join('\n  ')}`);
+  process.exitCode = 1;
+});
+void existsSync;
