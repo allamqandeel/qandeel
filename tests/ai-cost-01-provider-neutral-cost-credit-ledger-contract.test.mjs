@@ -432,7 +432,9 @@ function unknownViolations(world) {
   if (!/IF v_unpriced > 0 THEN\s+v_state := 'UNPRICED'; v_reason := 'NO_EFFECTIVE_PRICE_CARD';/u.test(rate) || /COALESCE\([pq]\.unit_price|COALESCE\(sum/u.test(rate)) out.push('(7) a missing rate is treated as zero');
   const accounting = ts(world.accounting);
   if (!/try \{\s*usage = readUsage\(value\);\s*\} catch \{\s*usage = ABSENT_AI_USAGE;\s*\}/u.test(accounting)) out.push('(8) a success without readable usage is treated as free');
-  if (!/catch \(error\) \{\s*await settle\('FAILED', ABSENT_AI_USAGE\);\s*throw error;\s*\}/u.test(accounting)) out.push('(9) a provider failure is treated as free');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (F-5, 0217, 2026-12-05): a thrown attempt still settles FAILED with ABSENT
+  // usage; the third argument records only how it ended (its termination and whether output reached the caller), never usage.
+  if (!/catch \(error\) \{\s*await settle\('FAILED', ABSENT_AI_USAGE, \{ termination: thrownTermination\(error, signal\), outputReceived: safelyTrue\(outputReceived\) \}\);\s*throw error;\s*\}/u.test(accounting)) out.push('(9) a provider failure is treated as free');
   const settle = sql(fnBody(world.migration, 'public.settle_ai_provider_call_v1'));
   if (!/WHEN p_usage_completeness = 'ABSENT' THEN p_outcome \|\| '_USAGE_UNKNOWN'/u.test(settle)) out.push('(8/9) an attempt with no usage is not *_USAGE_UNKNOWN');
   const summary = sql(fnBody(world.migration, 'public.server_read_ai_usage_operations_summary_v1'));
@@ -493,11 +495,13 @@ function privacyViolations(world) {
   const keys = [...ledger.matchAll(/\b(p_\w+):/gu)].map((m) => m[1]).sort();
   // S8A-04 CP2 (0175): the Shared begin sends the same identities and names, with the World and the causing message in place
   // of the session and the turn — identities only.
-  const allowed = ['p_call_id', 'p_call_id', 'p_call_id', 'p_feature_family', 'p_feature_family', 'p_operation', 'p_operation', 'p_outcome', 'p_processing_path', 'p_processing_path',
-    'p_provider', 'p_provider', 'p_requested_model', 'p_requested_model', 'p_session_id', 'p_source_shared_material_id', 'p_source_turn_id', 'p_source_world_id', 'p_usage',
+  const allowed = ['p_call_id', 'p_call_id', 'p_call_id', 'p_feature_family', 'p_feature_family', 'p_operation', 'p_operation', 'p_outcome', 'p_output_received', 'p_processing_path', 'p_processing_path',
+    'p_provider', 'p_provider', 'p_requested_model', 'p_requested_model', 'p_session_id', 'p_source_shared_material_id', 'p_source_turn_id', 'p_source_world_id', 'p_termination', 'p_usage',
     'p_usage_completeness', 'p_usage_source', 'p_user_id', 'p_user_id', 'p_user_id'].sort();
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05): an embedding settles through settle v2, which adds
   // p_usage_source - the fixed label PROVIDER_REPORTED, never content.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (F-5, 0217, 2026-12-05): every settlement goes through settle v3, which adds
+  // p_termination (one of eight fixed end labels) and p_output_received (a boolean) - how the attempt ended, never content.
   if (JSON.stringify(keys) !== JSON.stringify(allowed)) out.push(`(13/14/28) the ledger sends more than identities and normalized numbers: ${keys.join(',')}`);
   if (!/p_usage: record\.usage\.completeness === 'ABSENT' \? \{\} : \{ \.\.\.record\.usage\.quantities \},/u.test(ledger)) out.push('(14) the ledger sends something other than the normalized quantities');
   if (!/settle_ai_provider_call_v1\(\s*p_call_id uuid, p_user_id uuid, p_outcome text, p_usage_completeness text, p_usage jsonb\s*\)/u.test(migration)) out.push('(28) the settlement command accepts more than outcome and normalized usage');
@@ -862,7 +866,7 @@ const PLANTED = [
   ['6d the OpenAI router fabricates zero tokens', 'unknownViolations', () => plant('openaiRouter', 'return { inputTokens: count(usage?.input_tokens), outputTokens: count(usage?.output_tokens) };', 'return { inputTokens: count(usage?.input_tokens) ?? 0, outputTokens: count(usage?.output_tokens) };')],
   ['7 missing rate treated as zero', 'unknownViolations', () => plant('migration', "IF v_unpriced > 0 THEN\n      v_state := 'UNPRICED'; v_reason := 'NO_EFFECTIVE_PRICE_CARD';", "IF false THEN\n      v_state := 'UNPRICED'; v_reason := 'NO_EFFECTIVE_PRICE_CARD';")],
   ['8 success without usage treated as free', 'unknownViolations', () => plant('accounting', '} catch {\n      usage = ABSENT_AI_USAGE;\n    }', "} catch {\n      usage = { completeness: 'COMPLETE', quantities: {} };\n    }")],
-  ['9 failure treated as free without evidence', 'unknownViolations', () => plant('accounting', "await settle('FAILED', ABSENT_AI_USAGE);\n      throw error;", "await settle('FAILED', { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 0, OUTPUT_TOKEN: 0 } });\n      throw error;")],
+  ['9 failure treated as free without evidence', 'unknownViolations', () => plant('accounting', "await settle('FAILED', ABSENT_AI_USAGE, {", "await settle('FAILED', { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 0, OUTPUT_TOKEN: 0 } }, {")],
   ['10 provider call starts before durable intent', 'boundaryViolations', () => plant('accounting', 'const correlation = shared ? undefined : safely(this.correlation);', 'const early = await invoke();\n    void early;\n    const correlation = shared ? undefined : safely(this.correlation);')],
   ['11 a retry shares one call id', 'boundaryViolations', () => plant('accounting', 'const callId = this.newCallId();', 'const callId = this.callId;')],
   ['12 a replay creates a duplicate charge', 'boundaryViolations', () => plant('migration', "RAISE EXCEPTION 'AI_PROVIDER_CALL_SETTLEMENT_CONFLICT' USING ERRCODE = 'PT409';", 'NULL;')],
@@ -895,8 +899,8 @@ const PLANTED = [
   ['census: a binding makes its accounting optional', 'censusViolations', () => plant('focusBinding', 'accounting: AiProviderCallAccounting,', 'accounting?: AiProviderCallAccounting,')],
   ['census: an adapter regains an unaccounted factory', 'censusViolations', () => plant('cuAdapter', 'export class BrainCuSegmentationProvider implements CuSegmentationProvider {', 'export class BrainCuSegmentationProvider implements CuSegmentationProvider {\n  static fromEnvironment(): void {}')],
   ['census: a fifth accounted transport wrapper returns', 'boundaryViolations', () => plant('clients', 'export function accountedDeepSeekChatCompletionsClient', 'export function accountedAnthropicMessagesClient(): void {}\nexport function accountedDeepSeekChatCompletionsClient')],
-  ['census: the streamed DeepSeek wrapper reaches the provider outside the boundary', 'boundaryViolations', () => plant('clients', 'onDelta: (content: string) => void) =>\n    accounting.track(', 'onDelta: (content: string) => void) =>\n    untracked(')],
-  ['census: the streamed OpenAI wrapper reaches the provider outside the boundary', 'boundaryViolations', () => plant('clients', "    accounting.track(\n      { provider: 'OPENAI', requestedModel: modelOf(body), featureFamily },\n      async (): Promise<OpenAIStreamedResponse> => {", "    untracked(\n      { provider: 'OPENAI', requestedModel: modelOf(body), featureFamily },\n      async (): Promise<OpenAIStreamedResponse> => {")],
+  ['census: the streamed DeepSeek wrapper reaches the provider outside the boundary', 'boundaryViolations', () => plant('clients', "    return accounting.track(\n      { provider: 'DEEPSEEK', requestedModel: modelOf(body), featureFamily },\n      async (): Promise<DeepSeekStreamedCompletion> => {", "    return untracked(\n      { provider: 'DEEPSEEK', requestedModel: modelOf(body), featureFamily },\n      async (): Promise<DeepSeekStreamedCompletion> => {")],
+  ['census: the streamed OpenAI wrapper reaches the provider outside the boundary', 'boundaryViolations', () => plant('clients', "    return accounting.track(\n      { provider: 'OPENAI', requestedModel: modelOf(body), featureFamily },\n      async (): Promise<OpenAIStreamedResponse> => {", "    return untracked(\n      { provider: 'OPENAI', requestedModel: modelOf(body), featureFamily },\n      async (): Promise<OpenAIStreamedResponse> => {")],
   ['SEL: a third provider is selectable', 'brainSelectionViolations', () => plant('brainProvider', "case 'deepseek': return 'DEEPSEEK';", "case 'deepseek': return 'DEEPSEEK';\n    case 'anthropic': return 'DEEPSEEK';")],
   ['SEL: no selection falls back to DeepSeek', 'brainSelectionViolations', () => plant('brainProvider', "default: throw new Error('MODEL_PROVIDER must be openai or deepseek.');", "default: return 'DEEPSEEK';")],
   ['SEL: the reply router falls back instead of refusing', 'brainSelectionViolations', () => plant('replyFactory', "case 'DEEPSEEK': return DeepSeekModelRouter;", "case 'DEEPSEEK': return DeepSeekModelRouter;\n    default: return DeepSeekModelRouter;")],

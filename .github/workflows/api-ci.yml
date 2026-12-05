@@ -1538,6 +1538,11 @@ jobs:
       # read v2 and the supply v1; timing at 1,100 and 5,000 Readings. FAKE vectors only: no provider is called here.
       - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 Adaptive Knowledge Context (0215) against real PostgreSQL
         run: npm run verify:cross-topic-knowledge-links-01:adaptive-context
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0217; the Product Owner's Final Corrective Execution directive of 2026-12-05, §7, F-5):
+      # how a provider attempt ended - every end settles with its outcome through settle v3, the end and the partial-output
+      # fact are stored, consumed usage is rated whatever the end (a fixture Price Card, rolled back), replay and refusals.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 provider call termination (0217) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:provider-call-termination
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

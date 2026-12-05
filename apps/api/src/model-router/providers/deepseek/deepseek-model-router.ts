@@ -1,3 +1,4 @@
+import { noteProviderAbortCause } from '../../../ai-usage/ai-provider-call-accounting';
 import {
   ModelRouterProviderError,
   composeServerGuidance,
@@ -142,7 +143,7 @@ export class DeepSeekModelRouter implements ModelRouter {
     const timeout = Math.max(1, Math.min(budgetMs, this.config.timeoutMs));
     const controller = new AbortController();
     let abortCause: ProviderAbortCause = null;
-    const timer = setTimeout(() => { abortCause = 'DEADLINE'; controller.abort(); }, timeout);
+    const timer = setTimeout(() => { abortCause = 'DEADLINE'; noteProviderAbortCause(controller.signal, 'DEADLINE'); controller.abort(); }, timeout);
     const serverGuidance = composeServerGuidance(request);
 
     try {
@@ -219,7 +220,11 @@ export class DeepSeekModelRouter implements ModelRouter {
     const timeout = Math.max(1, Math.min(budgetMs, this.config.timeoutMs));
     const controller = new AbortController();
     let abortCause: ProviderAbortCause = null;
-    const abortFor = (cause: Exclude<ProviderAbortCause, null>) => { if (abortCause === null) abortCause = cause; controller.abort(); };
+    const abortFor = (cause: Exclude<ProviderAbortCause, null>) => {
+      if (abortCause === null) abortCause = cause;
+      noteProviderAbortCause(controller.signal, cause);
+      controller.abort();
+    };
     const timer = setTimeout(() => abortFor('DEADLINE'), timeout);
     // S8B-05 CP2: the live call's first-token budget; the first content delta clears it.
     let firstToken = this.config.firstTokenTimeoutMs === undefined ? undefined : setTimeout(() => abortFor('FIRST_TOKEN'), this.config.firstTokenTimeoutMs);

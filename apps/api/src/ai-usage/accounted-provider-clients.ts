@@ -12,9 +12,9 @@
 // Provider and model identity come from server authority only: the provider is fixed by the wrapper, and the model is
 // the one the adapter's server configuration put in the request. Nothing is read from a client request body.
 
-import type { AiProviderCallAccounting } from './ai-provider-call-accounting';
+import { AiProviderReportedFailure, markCallerStopped, type AiProviderCallAccounting } from './ai-provider-call-accounting';
 import { normalizeDeepSeekChatCompletionsUsage, normalizeOpenAIEmbeddingsUsage, normalizeOpenAIResponsesUsage } from './ai-usage-normalization';
-import { AI_EMBEDDING_OPERATION, type AiFeatureFamily } from './ai-usage.types';
+import { AI_EMBEDDING_OPERATION, type AiFeatureFamily, type AiProviderCallEnd, type AiProviderCallTermination } from './ai-usage.types';
 
 function modelOf(body: unknown): string {
   const model = (body as { model?: unknown } | null)?.model;
@@ -24,6 +24,45 @@ function modelOf(body: unknown): string {
 function signalOf(options: unknown): AbortSignal | undefined {
   const signal = (options as { signal?: unknown } | null | undefined)?.signal;
   return signal instanceof AbortSignal ? signal : undefined;
+}
+
+// CTKL-01 (F-5, 0217): how a returned value ended, from the provider's own terminal signal. A value is a success only when
+// the provider said it completed (exactly what each router accepts as an answer); anything else is FAILED with its end.
+
+/** DeepSeek's finish reason: `stop` completed; `length` / `content_filter` incomplete; no reason (a stream with no final chunk) unterminated. */
+function deepSeekTermination(finishReason: unknown, streamed: boolean): AiProviderCallTermination {
+  if (finishReason === 'stop') return 'COMPLETED';
+  if (finishReason === 'length' || finishReason === 'content_filter') return 'INCOMPLETE';
+  if ((finishReason === null || finishReason === undefined) && streamed) return 'UNTERMINATED';
+  return 'PROVIDER_FAILED';
+}
+
+function deepSeekUnaryEnd(value: unknown): AiProviderCallEnd {
+  const choice = (value as { choices?: Array<{ finish_reason?: unknown; message?: { content?: unknown } | null }> | null } | null)?.choices?.[0];
+  const content = choice?.message?.content;
+  return { termination: deepSeekTermination(choice?.finish_reason, false), outputReceived: typeof content === 'string' && content.length > 0 };
+}
+
+/** OpenAI's response status: `completed` (REFUSED when the only answer is the model's refusal); `incomplete`; `cancelled`; anything else failed. */
+function openAITermination(status: unknown, refusedOnly: boolean): AiProviderCallTermination {
+  if (status === 'completed') return refusedOnly ? 'REFUSED' : 'COMPLETED';
+  if (status === 'incomplete') return 'INCOMPLETE';
+  if (status === 'cancelled') return 'CANCELLED';
+  return 'PROVIDER_FAILED';
+}
+
+function openAIUnaryEnd(value: unknown): AiProviderCallEnd {
+  const response = value as { status?: unknown; output_text?: unknown; output?: Array<{ content?: Array<{ type?: unknown }> | null }> | null } | null;
+  const text = typeof response?.output_text === 'string' && response.output_text.length > 0;
+  const refusal = (response?.output ?? []).some((item) => (item?.content ?? []).some((part) => part?.type === 'refusal'));
+  return { termination: openAITermination(response?.status, refusal && !text), outputReceived: text || refusal };
+}
+
+/** The caller's `onDelta`, marked so an attempt it stopped ends CANCELLED (the caller's own decision, not a transport failure). */
+function callerDelta(onDelta: (content: string) => void): (content: string) => void {
+  return (content) => {
+    try { onDelta(content); } catch (error) { throw markCallerStopped(error); }
+  };
 }
 
 interface ChatCompletionsCreateClient {
@@ -41,6 +80,7 @@ export function accountedDeepSeekChatCompletionsClient<C extends ChatCompletions
     () => (client.chat.completions.create as (b: unknown, o?: unknown) => Promise<unknown>)(body, options),
     normalizeDeepSeekChatCompletionsUsage,
     signalOf(options),
+    deepSeekUnaryEnd,
   );
   return { chat: { completions: { create } } } as unknown as C;
 }
@@ -83,8 +123,10 @@ export function accountedDeepSeekStreamingChatCompletions(
   featureFamily: AiFeatureFamily,
   accounting: AiProviderCallAccounting,
 ): DeepSeekStreamingChatCompletionsClient {
-  const stream = (body: object, options: { timeout: number; maxRetries: 0; signal: AbortSignal }, onDelta: (content: string) => void) =>
-    accounting.track(
+  const stream = (body: object, options: { timeout: number; maxRetries: 0; signal: AbortSignal }, onDelta: (content: string) => void) => {
+    let received = false;
+    const deliver = callerDelta(onDelta);
+    return accounting.track(
       { provider: 'DEEPSEEK', requestedModel: modelOf(body), featureFamily },
       async (): Promise<DeepSeekStreamedCompletion> => {
         const chunks: unknown = await (client.chat.completions.create as (b: unknown, o?: unknown) => Promise<unknown>)(body, options);
@@ -100,7 +142,8 @@ export function accountedDeepSeekStreamingChatCompletions(
           const delta = choice?.delta?.content;
           if (typeof delta === 'string' && delta.length > 0) {
             content += delta;
-            onDelta(delta);
+            received = true;
+            deliver(delta);
           }
           if (typeof choice?.finish_reason === 'string') finishReason = choice.finish_reason;
         }
@@ -108,7 +151,10 @@ export function accountedDeepSeekStreamingChatCompletions(
       },
       normalizeDeepSeekChatCompletionsUsage,
       options.signal,
+      (value) => ({ termination: deepSeekTermination(value.choices[0].finish_reason, true), outputReceived: received }),
+      () => received,
     );
+  };
   return { stream };
 }
 
@@ -131,6 +177,7 @@ export function accountedOpenAIResponsesClient<C extends ResponsesCreateClient>(
     () => (client.responses.create as (b: unknown, o?: unknown) => Promise<unknown>)(body, options),
     normalizeOpenAIResponsesUsage,
     signalOf(options),
+    openAIUnaryEnd,
   );
   return { responses: { create } } as unknown as C;
 }
@@ -176,8 +223,10 @@ export function accountedOpenAIResponsesStream(
   featureFamily: AiFeatureFamily,
   accounting: AiProviderCallAccounting,
 ): OpenAIStreamingResponsesClient {
-  const stream = (body: object, options: { timeout: number; maxRetries: 0; signal: AbortSignal }, onDelta: (content: string) => void) =>
-    accounting.track(
+  const stream = (body: object, options: { timeout: number; maxRetries: 0; signal: AbortSignal }, onDelta: (content: string) => void) => {
+    let received = false;
+    const deliver = callerDelta(onDelta);
+    return accounting.track(
       { provider: 'OPENAI', requestedModel: modelOf(body), featureFamily },
       async (): Promise<OpenAIStreamedResponse> => {
         const events: unknown = await (client.responses.create as (b: unknown, o?: unknown) => Promise<unknown>)(body, options);
@@ -201,7 +250,8 @@ export function accountedOpenAIResponsesStream(
             case 'response.output_text.delta':
               if (typeof event.delta === 'string' && event.delta.length > 0) {
                 text += event.delta;
-                onDelta(event.delta);
+                received = true;
+                deliver(event.delta);
               }
               break;
             // CTKL-01 (§5, 2026-12-05): a refusal is the model's own answer - its words reach the same release guard as
@@ -210,13 +260,14 @@ export function accountedOpenAIResponsesStream(
               if (typeof event.delta === 'string' && event.delta.length > 0) {
                 refused = true;
                 text += event.delta;
-                onDelta(event.delta);
+                received = true;
+                deliver(event.delta);
               }
               break;
             case 'response.completed': terminal(event, 'completed'); break;
             case 'response.incomplete': terminal(event, 'incomplete'); break;
             case 'response.failed': terminal(event, 'failed'); break;
-            case 'error': throw new Error('The provider reported a stream error.');
+            case 'error': throw new AiProviderReportedFailure();
             default: break;
           }
         }
@@ -224,7 +275,11 @@ export function accountedOpenAIResponsesStream(
       },
       normalizeOpenAIResponsesUsage,
       options.signal,
+      // A stream with no terminal event (`unknown`) is UNTERMINATED, never a success; a completed refusal is REFUSED.
+      (value) => ({ termination: value.status === 'unknown' ? 'UNTERMINATED' : openAITermination(value.status, value.refused === true), outputReceived: received }),
+      () => received,
     );
+  };
   return { stream };
 }
 

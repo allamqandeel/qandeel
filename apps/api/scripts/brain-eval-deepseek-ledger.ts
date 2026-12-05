@@ -26,7 +26,8 @@ interface PgClient {
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { Client } = require('pg') as { Client: new (config: Record<string, unknown>) => PgClient };
 
-const LEDGER_RPC = new Set(['begin_ai_provider_call_v1', 'settle_ai_provider_call_v1']);
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (F-5, 0217, 2026-12-05): every settlement goes through settle v3.
+const LEDGER_RPC = new Set(['begin_ai_provider_call_v1', 'settle_ai_provider_call_v3']);
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/u;
 
 export interface LedgerRow {

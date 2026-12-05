@@ -126,7 +126,12 @@ test('40P01 is never converted, and PT409 is raised only by the eleven and the t
   // conflicts; its call half coordinator, the coordinator's sibling in the T-03D family, raises the same two over the same
   // two clocks. Four sites, two per function, and no other PT409.
   const m0191 = '0191_s8b_05_live_call_ordered_halves_v1.sql';
-  assert.deepEqual(raisingPt409, ['0135_ai_usage_cost_credit_ledger_v1.sql', M0150_NAME, m0170, m0175, m0184, m0187, m0188, m0190, m0191]);
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (F-5, 2026-12-05): 0217's settle_ai_provider_call_v3 (v2 plus how the attempt
+  // ended) carries the one 0135 settlement conflict, and no other PT409.
+  const m0217 = '0217_cross_topic_knowledge_links_01_provider_call_termination_v1.sql';
+  assert.deepEqual(raisingPt409, ['0135_ai_usage_cost_credit_ledger_v1.sql', M0150_NAME, m0170, m0175, m0184, m0187, m0188, m0190, m0191, m0217]);
+  assert.deepEqual(read(`${MIGRATIONS}/${m0217}`).replace(/--[^\n]*/gu, '').match(/RAISE EXCEPTION '[A-Z_]+' USING ERRCODE = 'PT409'/gu),
+    ["RAISE EXCEPTION 'AI_PROVIDER_CALL_SETTLEMENT_CONFLICT' USING ERRCODE = 'PT409'"], m0217);
   assert.deepEqual(read(`${MIGRATIONS}/${m0191}`).replace(/--[^\n]*/gu, '').match(/RAISE EXCEPTION '[A-Z_]+' USING ERRCODE\s*=\s*'PT409'/gu),
     Array(2).fill(["RAISE EXCEPTION 'STALE_CONVERSATIONAL_FOCUS_CONTEXT' USING ERRCODE='PT409'", "RAISE EXCEPTION 'STALE_THREAD_IDENTITY_CONTEXT' USING ERRCODE='PT409'"]).flat(), m0191);
   for (const name of [m0188, m0190]) {

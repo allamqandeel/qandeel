@@ -3476,7 +3476,8 @@ describe('ConversationOrchestratorService', () => {
       expect(repository.finalizeTurn).not.toHaveBeenCalled();
       expect(repository.failTurn).toHaveBeenCalledWith('session', 'user', 'user-turn');
       expect(begun).toHaveLength(1);
-      expect(settled).toEqual([expect.objectContaining({ outcome: 'SUCCEEDED' })]);
+      // CTKL-01 F-5: a filtered completion is never a success; its reported usage is kept (and rated).
+      expect(settled).toEqual([expect.objectContaining({ outcome: 'FAILED', end: { termination: 'INCOMPLETE', outputReceived: true }, usage: expect.objectContaining({ completeness: 'COMPLETE' }) })]);
     });
 
     it('an output that leaks an internal context container is withheld: nothing is saved', async () => {

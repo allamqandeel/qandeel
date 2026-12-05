@@ -87,7 +87,7 @@ class Network {
       this.begins.push(begin);
       return this.json(200, [{ begin_outcome: 'BEGUN', attempt_number: 1 }]);
     }
-    if (url === `${LEDGER}/rest/v1/rpc/settle_ai_provider_call_v1`) {
+    if (url === `${LEDGER}/rest/v1/rpc/settle_ai_provider_call_v3`) {
       this.settles.push({
         callId: String(body.p_call_id), userId: String(body.p_user_id), outcome: String(body.p_outcome),
         completeness: String(body.p_usage_completeness), usage: body.p_usage as Record<string, number>,

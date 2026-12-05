@@ -83,6 +83,26 @@ export const ABSENT_AI_USAGE: NormalizedAiUsage = Object.freeze({ completeness: 
 /** How one attempt ended, as the settlement command records it. */
 export type AiProviderCallOutcome = 'SUCCEEDED' | 'FAILED' | 'CANCELLED_BEFORE_PROVIDER';
 
+/**
+ * CTKL-01 (F-5, migration 0217): WHICH end an attempt that reached the provider had, content-free. COMPLETED and REFUSED
+ * settle SUCCEEDED; every other end settles FAILED (its reported usage is still kept and rated).
+ */
+export const AI_PROVIDER_CALL_TERMINATIONS = [
+  'COMPLETED', 'REFUSED', 'INCOMPLETE', 'PROVIDER_FAILED', 'UNTERMINATED', 'CANCELLED', 'TIMED_OUT', 'TRANSPORT_FAILED',
+] as const;
+export type AiProviderCallTermination = typeof AI_PROVIDER_CALL_TERMINATIONS[number];
+
+/** The end of one attempt the transport returned (or threw): its outcome follows from the termination. */
+export interface AiProviderCallEnd {
+  readonly termination: AiProviderCallTermination;
+  /** Whether any answer text reached the caller before the end (a FAILED attempt with output is a partial delivery). */
+  readonly outputReceived: boolean;
+}
+
+export function aiProviderCallEndOutcome(end: AiProviderCallEnd): 'SUCCEEDED' | 'FAILED' {
+  return end.termination === 'COMPLETED' || end.termination === 'REFUSED' ? 'SUCCEEDED' : 'FAILED';
+}
+
 /** The closed lifecycle of a call (migration 0135 `ai_provider_calls_state_check`). */
 export const AI_PROVIDER_CALL_STATES = [
   'PENDING',
