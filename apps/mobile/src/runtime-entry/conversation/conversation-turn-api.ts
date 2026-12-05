@@ -117,9 +117,16 @@ export interface ConversationTurnSubmission {
 
 export type ConversationUnknownReason = 'NETWORK' | 'SERVER_ERROR' | 'MALFORMED_RESPONSE';
 
+/**
+ * CTKL-01 T6-B5 (PO Q5): what the server states about the completed exchange's semantic establishment. PENDING: the
+ * analysis order durably owns it (the reply is final, nothing is to be sent again, its analysis arrives later); COMPLETED:
+ * established now. Absent when the server states nothing (an older server, or no completed pair).
+ */
+export type ConversationAnalysisState = 'COMPLETED' | 'PENDING';
+
 export type ConversationSubmitOutcome =
   /** The server answered with the committed turn — and, when it exists, QANDEEL's reply. */
-  | { readonly kind: 'ANSWERED'; readonly exchange: ConversationExchangeView }
+  | { readonly kind: 'ANSWERED'; readonly exchange: ConversationExchangeView; readonly analysis?: ConversationAnalysisState }
   /** Refused before admission (`4xx`, including `401`/`403`). Nothing was committed. */
   | { readonly kind: 'REFUSED'; readonly status: number }
   /** Never issued: the credential seam refused it. Nothing reached the network. */
@@ -312,7 +319,11 @@ export class ConversationTurnApiClient {
     if (!decoded.ok) return { kind: 'OUTCOME_UNKNOWN', reason: 'MALFORMED_RESPONSE' };
     // The server resolved the key to exactly this turn; one that carries a different key is not ours.
     if (decoded.value.userTurn.idempotencyKey !== submission.idempotencyKey) return { kind: 'OUTCOME_UNKNOWN', reason: 'MALFORMED_RESPONSE' };
-    return { kind: 'ANSWERED', exchange: decoded.value };
+    // T6-B5: the establishment state, when stated with a reply. Any other value is not ours to interpret and is ignored
+    // (the answer itself stays valid: the reply is the server's committed truth either way).
+    const analysis = isRecord(body) && decoded.value.reply !== null && (body.semanticEstablishment === 'PENDING' || body.semanticEstablishment === 'COMPLETED')
+      ? body.semanticEstablishment : undefined;
+    return analysis === undefined ? { kind: 'ANSWERED', exchange: decoded.value } : { kind: 'ANSWERED', exchange: decoded.value, analysis };
   }
 
   /** Read one page of the conversation-so-far. `before` is the oldest user turn the caller holds. */

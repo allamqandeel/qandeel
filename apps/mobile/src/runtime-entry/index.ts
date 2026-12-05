@@ -96,6 +96,7 @@ export type {
   ConversationReplyState,
   ConversationReplyView,
   ConversationSubmitOutcome,
+  ConversationAnalysisState,
   ConversationTurnApiConfig,
   ConversationTurnSubmission,
   ConversationUnknownReason,

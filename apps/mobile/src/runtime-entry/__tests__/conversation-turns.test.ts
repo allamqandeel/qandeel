@@ -40,6 +40,20 @@ describe('W1A-01 — POST /conversation/sessions/:sessionId/turns', () => {
     await expect(api.submitTurn(SESSION_A, { content: 'fixture: words', idempotencyKey: 'k-2' })).resolves.toEqual({ kind: 'ANSWERED', exchange: pending });
   });
 
+  it('CTKL-01 T6-B5: carries the stated analysis state of a completed reply (PENDING / COMPLETED); an unstated or unknown one is simply absent', async () => {
+    const view = exchange('fixture: words', { key: 'k-1' });
+    for (const [stated, expected] of [['PENDING', 'PENDING'], ['COMPLETED', 'COMPLETED'], [undefined, undefined], ['SOMETHING_ELSE', undefined]] as const) {
+      const { http, api } = client();
+      http.on('/turns', () => ({ status: 201, body: stated === undefined ? submitBody(view, SESSION_A) : { ...(submitBody(view, SESSION_A) as object), semanticEstablishment: stated } }));
+      const outcome = await api.submitTurn(SESSION_A, { content: 'fixture: words', idempotencyKey: 'k-1' });
+      expect(outcome).toEqual(expected === undefined ? { kind: 'ANSWERED', exchange: view } : { kind: 'ANSWERED', exchange: view, analysis: expected });
+    }
+    // A 503 (the durable acceptance did not land) stays OUTCOME_UNKNOWN: resolved by reading, never treated as pending.
+    const { http, api } = client();
+    http.on('/turns', () => ({ status: 503, body: { message: 'Conversation semantic establishment is unavailable.' } }));
+    await expect(api.submitTurn(SESSION_A, { content: 'fixture: words', idempotencyKey: 'k-1' })).resolves.toEqual({ kind: 'OUTCOME_UNKNOWN', reason: 'SERVER_ERROR' });
+  });
+
   it('a transport failure, a 5xx and an unreadable or mismatched body are OUTCOME_UNKNOWN — never "not sent"', async () => {
     const view = exchange('fixture: words', { key: 'k-1' });
     const cases: [string, (http: ReturnType<typeof httpDouble>) => void, string][] = [
