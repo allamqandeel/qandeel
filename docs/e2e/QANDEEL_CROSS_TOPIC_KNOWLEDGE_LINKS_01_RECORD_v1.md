@@ -11,7 +11,10 @@ proof, D-CTKL-15 done, D-CTKL-16 routed, the one §10 read correction with ident
 RETRIEVAL DELIVERED LOCALLY 2026-12-05 (the Product Owner's "OpenAI Intelligence Adoption, Hybrid Retrieval, Adaptive
 Knowledge Context & CP-2 Completion", 2026-12-04; §16: GPT-6 Luna primary brain `465a1ebc`, migration `0214` Reading
 Retrieval Keys + embedding index + hybrid read v2, reciprocal rank fusion, FAKE providers only, no paid call; `0215`
-pgvector and the real-provider verification NOT DONE, awaiting permission and approval) — CP-2 PENDING (the §16.7 table, plus
+pgvector and the real-provider verification NOT DONE, awaiting permission and approval) — CORRECTIVE EXECUTION DELIVERED LOCALLY
+2026-12-05 (the Product Owner's Overnight Review, Corrective Execution & Completion Directive; §17: Adaptive Knowledge Context `0215`,
+brain-failure recovery with the 12-scenario proof, the live-call supply path, the real-provider verification — USD 0.0062 actual,
+5 of 16 role calls rejected by OpenAI strict mode (`QAN-BL-INTEL-12`), pgvector NOT IMPLEMENTED (blocked locally)) — CP-2 PENDING (the §16.7 table, plus
 (temporal v2 mobile delivery, E-C client integration incl. `relatedReadingIds`, D-CTKL-05, D-CTKL-14 keyset cursor, the
 live-call supply path, the same-SP / Replay proofs of relationships and supply, the HONOR proof, after
 SEMANTIC-ZOOM-RICHNESS-01 merges and this task rebases) — NOT PUSHED — NO PULL REQUEST — NOT MERGED — NOT CLOSED`.
@@ -734,3 +737,208 @@ Re-anchored contracts, each marked "RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-0
 order and the meaning-door seam declared; three new planted defects), Home placement and thread establishment (0214's one
 ownership read of the Thread table declared), the live-call migration tail, and the `0171`–`0213` verifiers' family and
 tail pins.
+
+## 17. Overnight Review, Corrective Execution & Completion (the Product Owner's directive, 2026-12-05; local)
+
+The Product Owner's "Overnight Review, Corrective Execution & Completion Directive" (APPROVED FOR EXECUTION, 2026-12-05).
+Everything below is local to the worktree; nothing was pushed before the consolidated Draft pull request.
+
+### 17.1 Sync with `main` (§1)
+
+`main` was verified at `c2b5daec`; this branch already contains it, so no rebase was needed and Task 5 was not reopened.
+
+### 17.2 Adaptive Knowledge Context — migration `0215` (§3; commit `10d73c04`)
+
+- **No fixed count.** The 8-item bound is gone and no new fixed number replaces it. What reaches the model is decided by
+  an explicit, measured byte budget per role (`REPLY`, `LIVE_CALL`; `READING_CONTEXT_TOKEN_BUDGET_REPLY` /
+  `_LIVE_CALL`, 1 – 6,144 tokens at 4 bytes per token, default the whole slice), spent on the rendered package exactly
+  as the real builder renders it: the fixed bytes of the maximal envelope and the largest Recommendation first, then each
+  item's own escaped bytes, in priority order (discussed, contested, ordinary; each group in the fused order). The first
+  item that does not fit ends the list; a redundant statement (NFKC, case and whitespace folded) is skipped; nothing
+  fitting is EMPTY, never a fabricated context.
+- **The binding constraint is QIR-004's atomic 24,576-byte Hypothesis + Recommendation slice**, not the old 24,000
+  characters: the slice is unchanged (raising it is a controlled change for the Product Owner, §17.7 F-1).
+- **The database (`get_my_reading_context_v3`)** opens six doors — recent, topic continuity, the `0171` term index, the
+  Retrieval Keys, the meaning door and the Reading-to-Reading relationship — each bounded at 64 and unioned (at most
+  384), so a door no longer evicts another's Reading (proved: the evidence-term Reading that v2's 16-cut dropped now
+  arrives). `get_my_reading_context_v2` and supply v1 are retired from every role (`record_turn_reading_supply_v2`
+  accepts 1 – 384). Option R's limit is unchanged; confidence paging is preserved.
+- **The meaning floor** `READING_MEANING_MIN_SIMILARITY` is required to open the meaning door; without it the
+  configuration is UNCALIBRATED and nothing is embedded (no arbitrary default).
+- **Verified (synthetic, FAKE providers):** the `0215` verifier 8 / 8 (A0 – A7) on a fresh chain; `0213` 17 / 17 and
+  `0214` 8 / 8 re-anchored openly; hundreds to thousands of synthetic Readings (1,100 and 5,000): the lexical read p50
+  14 ms / 33 ms; the meaning door (exact SQL cosine over `real[]`) 148 / 201 / 377 ms at 1,100 and 610 / 955 /
+  1,695 ms at 5,000 Readings for 512 / 768 / 1536 dimensions; storage at 5,000 Readings 10.3 / 15.5 / 30.8 MB.
+
+### 17.3 Brain failure no longer ends the reply (§5) and the 12-scenario proof (§6; commit `0fb023ba`)
+
+- **A. Bounded retry.** `provider-failure.ts` classifies a failed attempt by SDK constructor identity, numeric HTTP status
+  and the provider's own code field only (no message text): `TRANSIENT` (connection failure before any response, 408,
+  409, 429 other than quota, 5xx), `PERMANENT` (400, 401, 403, 404, 422, `insufficient_quota`), `TIMEOUT` (the deadline,
+  the first-token bound, the SDK timeout), `INTERRUPTED` (the caller's signal), `REFUSAL`, `UNKNOWN`. Both reply routers
+  (OpenAI Responses and the retained DeepSeek Chat Completions) make at most two attempts inside the request's ONE latency
+  budget; the second only after a `TRANSIENT` failure, only before any delta arrived (nothing released, nothing replayed,
+  no generated output paid twice) and only when the provider's `Retry-After` / `retry-after-ms` pause — or the SDK's own
+  documented first-retry backoff (0.5 s less up to 25 % jitter) — still leaves the first-token window. A timeout is never
+  retried (the provider may already have billed it); a pause past the budget is never waited (no storm). Each attempt is
+  its own accounted ledger row under the turn's attribution.
+- **B. Refusals.** A refusal is the model's own answer: its words pass the same release guard as any answer and are the
+  reply; never retried, bypassed or replaced. A filtered completion with no words is `REFUSAL` and fails without a second
+  attempt. (This re-anchors the Luna stream spec of `465a1ebc`, which dropped refusal words, openly.)
+- **C. A nonessential analysis failure does not block the reply.** Already true and kept: a typed reply is finalized
+  before semantic establishment; an establishment failure answers a retryable 503 without touching the lifecycle, and the
+  client's reconcile reads the durable reply (`conversation-controller` reconcile; `GET .../turns`). The QIR-003
+  gatherer degrades approved availability failures and stays HARD FAIL CLOSED for invariant / authority violations: that
+  is user isolation, not analysis, and is unchanged (§9 change control).
+- **D. Embedding failure falls back to lexical.** Already true (`readingQueryEmbedding` → `DEGRADED`), proved in S8.
+- **E. No replay, no duplicates.** A reply that has started is never retried; its released part stands as
+  `WITHHELD_TAIL` exactly as before (S9b, S10).
+- **F. Permanent unavailability.** A typed turn shows the existing `replyFailed` / `sendUnconfirmed` states. In a live
+  call a reply that produced nothing closes `FAILED` and the fixed spoken failure line F-01 is still `NOT_INSTALLED` (the
+  Product Owner chooses its recordings by listening): the caller hears silence and the thread's re-read shows the failure.
+  That is the existing `QAN-BL-VOICE-10` (§17.7 F-4), not solved by this task.
+- **The proof** (`brain-failure-recovery.proof.spec.ts`; real SDK error classes, the real accounted transports, the real
+  routers and release guard; a fake provider only), live-call budgets (5 s request, 2 s first token):
+
+| Scenario | Outcome | Attempts | Ledger rows (settled) | First released piece | Total | Replay / duplicate |
+| --- | --- | ---: | --- | ---: | ---: | --- |
+| S1 network failure | COMPLETE | 2 | FAILED, SUCCEEDED | 444 ms | 445 ms | none |
+| S2 provider 503 | COMPLETE | 2 | FAILED, SUCCEEDED | 394 ms | 396 ms | none |
+| S3a rate limit, Retry-After 120 ms | COMPLETE | 2 | FAILED, SUCCEEDED | 129 ms | 130 ms | none |
+| S3b rate limit, Retry-After 30 s > budget | FAILED (TRANSIENT) | 1 | FAILED | — | 1 ms | none |
+| S4 first-token timeout (150 ms bound) | FAILED (TIMEOUT) | 1 | FAILED | — | 160 ms | none |
+| S5 refusal (streamed / typed) | COMPLETE / answer | 1 / 1 | SUCCEEDED | (tail) | 0 – 1 ms | none |
+| S6 auth 401 / quota | FAILED (PERMANENT) | 1 | FAILED | — | 0 – 1 ms | none |
+| S7 structured-analysis failure | cross-reference: `conversation.service.spec.ts` post-finalization establishment | — | — | — | — | — |
+| S8 embedding 503, then a hang past 120 ms | DEGRADED → lexical | — | — | — | 126 ms | — |
+| S9a stream ended with nothing | FAILED (UNKNOWN) | 1 | SUCCEEDED (F-5) | — | 0 ms | none |
+| S9b stream ended without terminal event after a release | WITHHELD_TAIL | 1 | SUCCEEDED (F-5) | 0 ms | 1 ms | none |
+| S10 503 mid-stream after a release | WITHHELD_TAIL | 1 | FAILED | 0 ms | 1 ms | none |
+| S11 barge-in during the retry pause | FAILED (INTERRUPTED) | 1 | FAILED | — | 45 ms | none |
+| S12 next turn after a permanent failure | COMPLETE | 1 | SUCCEEDED | 0 ms | 1 ms | none |
+
+  The extra cost of recovery is exactly one extra ledger row per recovered turn (S1 – S3a), settled `FAILED` with no
+  output tokens. "First released piece" is the instant audio can begin; Gemini TTS time is not part of this proof. A
+  negative control (an in-place revert to one attempt) fails 5 of the 15 tests.
+
+### 17.4 The live-call supply path (CP-2 item 11; commit `a28438ac`)
+
+A COMPLETE live-call reply records, for the call's USER half (a `GENERATING` USER turn while its reply streams), exactly
+the Readings its final request carried, through the unchanged `record_turn_reading_supply_v2`; fail-soft, nothing for a
+failed, withheld or ungrounded reply. Retrieval is still not an event. Negative control: removing the call fails the spec.
+
+### 17.5 pgvector (§2) — NOT IMPLEMENTED: blocked locally
+
+The local download of pgvector (micromamba) was **denied by the session's permission classifier**; it was not worked
+around. Without pgvector the disposable PostgreSQL every verifier uses cannot build a chain that requires the
+extension, so `0216` would be unverifiable locally and would break every later task's local verification. Two ways
+forward, for the Product Owner: permit the local pgvector download, or accept CI-only verification (pin
+`postgresql-17-pgvector` in API CI) with a local skip for the extension's scenarios. The evidence that motivates it is in
+§17.2: the exact SQL cosine costs 0.6 – 1.7 s at 5,000 Readings.
+
+### 17.6 `QAN-BL-CTX-01` — the reopen condition was not triggered
+
+Its reopen condition is (a) automatic when `QAN-CTX-01` starts, and (b) before any **production** feature claims
+item-level contextual relevance driving Living Analysis spatial recomposition, motion, presence, or a general
+cross-domain relevance selection. Neither happened: `QAN-CTX-01` has not started; the meaning door does select Readings
+by embedding similarity across topics, but only for the reply's internal context, behind `READING_EMBEDDINGS=openai`,
+qualification-only (synthetic data), closed until a calibrated floor exists, never exposed to a client and never driving
+the World. Limb (b) **must be re-evaluated before `READING_EMBEDDINGS` is enabled for production**; at that point it is
+likely triggered. The item stays `DEFERRED — OWNED` by `QAN-CTX-01`.
+
+### 17.7 Findings (admitted to the backlog where they qualify)
+
+- **F-1 (HIGH; admitted as `QAN-BL-INTEL-11`, `OPEN — UNASSIGNED`, a Product Owner decision).** The QIR-004 24,576-byte slice binds before any count: the measured fixed
+  overhead is ~5.6 KB, and a maximal Reading (with its grounding) alone exceeds the slice. Raising it is a controlled
+  change (QIR-004), not this task's.
+- **F-2 (MEDIUM, pre-existing).** An Arabic-heavy context whose whole package exceeds the slice is omitted whole
+  (QIR-004 atomicity), so the Readings that would fit are not offered. AKC now budgets inside the slice, so this happens
+  only when the fixed envelope alone is too large; recorded, not changed.
+- **F-3 (LOW).** The context read's plan is sensitive to stale statistics (a 1-row estimate on a fresh table produced a
+  quadratic plan, 865 ms at 5,000 Readings; with statistics 33 – 56 ms). Doors now join by key; autovacuum covers
+  production; recorded.
+- **F-4 (HIGH, production-release blocker, existing owner).** In a live call a reply that produced nothing is silent:
+  F-01 recordings are `NOT_INSTALLED`, and the mobile call owner ignores `REPLY_END` `FAILED` (it only re-reads history).
+  This is the existing `QAN-BL-VOICE-10` (evidence appended; no duplicate admitted); the recordings are the Product
+  Owner's listening choice.
+- **F-6 (CRITICAL for the OpenAI adoption; admitted as `QAN-BL-INTEL-12`, owner `CROSS-TOPIC-KNOWLEDGE-LINKS-01`).** Five
+  structured roles' schemas are rejected by OpenAI strict mode (HTTP 400 `invalid_json_schema`, §17.8); on
+  `MODEL_PROVIDER=openai` they fail closed on every call. Not fixed in this change: the fix (required + nullable
+  properties, decoders accepting null as absent) touches five adapters' contracts and must be re-verified with the
+  provider; it is the first correction before acceptance.
+- **F-5 (LOW).** The OpenAI streamed transport settles a stream that ended without its terminal event as `SUCCEEDED`
+  with unknown usage (S9). Usage is correctly unknown, never zero; the outcome label is debatable. Recorded.
+
+### 17.8 The real-provider verification (§4)
+
+One paid run, 2026-12-05, head `a28438ac`, synthetic data only (an invented 40-topic corpus; the repository's synthetic
+golden conversation suite), `scripts/ctkl-01/` (a preload network and spend guard: only `POST /v1/responses` and
+`/v1/embeddings`, prospective reservation of each request's upper-bound cost before sending, the cap holding settled +
+outstanding + new; the key read into the child process only, never printed). Prices and the model id were re-verified
+on developers.openai.com the same day (`gpt-6-luna` $0.10 / $0.01 / $0.50 per 1M; `text-embedding-3-small` $0.02).
+No DeepSeek call, no fallback, no retry by the harness.
+
+- **Expenditure.** 454 provider attempts. **Actual (provider-reported usage): USD 0.006196** over 449 attempts. **Guard
+  settlement: USD 0.062728** — the 5 attempts the provider rejected (HTTP 400, no usage reported) are charged at their
+  full reservation (USD 0.056533), the safe direction; a rejected request is not expected to be billed. The OpenAI
+  billing dashboard was not consulted (it is not reachable from this session).
+- **Embeddings — 512 / 768 / 1536 on the same fixture** (201 Readings, 132 queries; 102 with no lexical overlap, 59
+  cross-lingual Arabic / English, 19 with hard negatives):
+
+| Dimensions | recall@1 | recall@5 | recall@10 | MRR | nDCG@10 | recall@5, no overlap | recall@5, cross-lingual | query p50 / p95 | storage @5,000 | SQL cosine @5,000 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 512 | 0.309 | 0.602 | 0.688 | 0.544 | 0.529 | 0.570 | 0.585 | 206 / 235 ms | 10.3 MB | 610 ms |
+| 768 | 0.309 | **0.645** | **0.710** | 0.557 | 0.545 | **0.629** | **0.627** | 207 / 234 ms | 15.5 MB | 955 ms |
+| 1536 | **0.325** | 0.611 | 0.688 | **0.572** | **0.547** | 0.585 | 0.585 | 210 / 248 ms | 30.8 MB | 1,695 ms |
+
+  The three are close (n = 132; differences of ~0.04 are within sampling noise); request latency is the same; storage and
+  exact-cosine cost scale with dimension. **No dimension is chosen here** — the Product Owner decides (the directive:
+  not on storage alone); on this fixture 768 is never worse than 1536 on recall and costs half. **The meaning floor is
+  not calibrated**: the gold and non-gold similarity distributions overlap heavily (gold p50 ≈ 0.31 – 0.33; non-gold
+  p99 ≈ 0.33 – 0.36), so the F1-maximising floor (0.41 / 0.38 / 0.38) keeps only 27 – 35 % of gold pairs and the
+  gold-p5 floor (0.14 / 0.13 / 0.11) admits most non-gold. `READING_MEANING_MIN_SIMILARITY` therefore stays unset
+  (UNCALIBRATED, the meaning door closed); the meaning door is a ranking signal fused by RRF, and a floor needs a larger,
+  reviewed fixture.
+- **Luna replies (12 golden cases, Egyptian Arabic / MSA / English, FAST and DEEP):** 12 / 12 typed answers (p50
+  1,119 ms, p95 3,719 ms) and 12 / 12 live-call streams COMPLETE (first released piece p50 515 ms, p95 658 ms; total p50
+  798 ms). No failure, no retry needed.
+- **Context size vs time to first piece (live-call configuration):** 1,312 / 4,049 / 9,271 input tokens → first released
+  piece 457 – 526 / 447 – 1,112 / 573 – 594 ms (two repetitions each; the 1,112 ms is a single cold outlier). Up to
+  ~9 K tokens the context adds ~0.1 s at most, so the latency budget does not constrain the knowledge budget at this
+  scale — evidence for `QAN-BL-INTEL-11` (the QIR-004 slice, not latency, is what binds).
+- **The 14 roles (16 calls):** **11 schema-valid; 5 rejected by the provider, HTTP 400 `invalid_json_schema`** —
+  `FOCUS_RESOLUTION`, `HYPOTHESIS_INTENT_EXTRACTION`, `SHARED_SEMANTIC_READING`, `SHARED_KNOWLEDGE_RECALL` and
+  `PUBLIC_SEMANTIC_INTERPRETATION.assessCorrection`. Their request schemas do not meet OpenAI strict structured output
+  (every property must be listed as required; optional values must be nullable). **On OpenAI these five roles fail closed on
+  every call today** — a production defect of the Luna adoption (`465a1ebc`), admitted as `QAN-BL-INTEL-12` (owner this
+  task; §17.7 F-6). The other nine roles answered schema-valid at 0.9 – 4.0 s.
+- **Not covered by this run:** Arabic tokenizer findings; the hybrid read and adaptive context end to end against a
+  database with real vectors (the run measured retrieval in memory, not through `get_my_reading_context_v3`); a
+  reliability proof against the real provider (deliberately not induced).
+
+### 17.9 CP-2 — the tracking table, updated
+
+| # | CP-2 requirement | State on 2026-12-05 (§17) |
+| --- | --- | --- |
+| 1 – 4 | Option R live / cross-session / refinement / historical | Implemented (Step B); real-provider and device proofs — see §17.8; HONOR — **NOT TESTED** |
+| 5 | E-C navigation with `relatedReadingIds` | Server field present; mobile client — **NOT IMPLEMENTED** |
+| 6 | Map integration and knowledge motion | **NOT IMPLEMENTED** (mobile) |
+| 7 | Replay correctness of a supplied Reading's development | **NOT TESTED** |
+| 8 | Development visibility | Server diagnostics only; surface — **NOT IMPLEMENTED** |
+| 9 | D-CTKL-05 IANA time zone | **NOT IMPLEMENTED** (the read still grounds `today` in UTC) |
+| 10 | D-CTKL-14 E-C keyset cursor | **NOT IMPLEMENTED** |
+| 11 | Live-call supply path | **Implemented** (§17.4); live-call device proof — **NOT TESTED** |
+| 12 | Temporal v2 on mobile | **NOT IMPLEMENTED** |
+| 13 – 14 | Hybrid retrieval; 512 / 768 / 1536 | Implemented; real-vector comparison — see §17.8 |
+| 15 | pgvector | **NOT IMPLEMENTED** — blocked (§17.5) |
+| 16 – 17 | Luna all roles; cost ledger | Implemented; real-provider — see §17.8 |
+| 18 | HONOR device proof | **NOT TESTED** |
+| 19 | Task 5 / Task 7 obligations | Unchanged; no Task 7 camera work |
+
+### 17.10 Verification log (2026-12-05)
+
+- Type check (the API build configuration): clean.
+- API Jest: 368 suites, 8,289 passed, 1 skipped (after `0fb023ba`); the live-call reply spec 24 / 24 after `a28438ac`.
+- Root contract suite: 1,930 / 1,930 (after `a28438ac`).
+- `0213` 17 / 17, `0214` 8 / 8, `0215` 8 / 8 on a fresh disposable chain (`10d73c04`).
+- The 12-scenario proof: 15 / 15; negative controls as stated.

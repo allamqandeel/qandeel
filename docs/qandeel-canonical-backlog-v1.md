@@ -333,6 +333,8 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-VIS-05` | Late Live Delivery: After Some Commits the Map Issues No Projection Read for 5 – 17 s, With No HTTP Error | `SEMANTIC-ZOOM-RICHNESS-01` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-09` | A Reading Changed Outside the Conversation (Session-less: «I see it differently», a Direct Transition, PG-02 Re-evaluation) Is Never Disclosed to the Live Session That Is Open | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-10` | A Topic Relation Recorded After the Live Head Moved On Changes an Already Sealed Historical Position After the Fact; the Client Never Re-reads Sealed Entries | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-11` | The QIR-004 Atomic 24,576-Byte Hypothesis + Recommendation Slice Binds the Reply's Knowledge Context Before Any Count; a Maximal Reading Never Fits | `UNASSIGNED` | `HIGH` | `OPEN — UNASSIGNED` |
+| `QAN-BL-INTEL-12` | Five Structured Brain Roles' Schemas Are Rejected by OpenAI Strict Structured Output (HTTP 400 `invalid_json_schema`): They Fail Closed on Every Call Under `MODEL_PROVIDER=openai` | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `CRITICAL` | `DEFERRED — OWNED` |
 
 ---
 
@@ -730,6 +732,19 @@ Readings, so it stays off in the foreground at scale until pgvector (`0215`, not
 download that needs permission).
 
 This entry freezes **no algorithm**. It does not choose embeddings, scores, thresholds, provider/model, storage, refresh cadence, ranking shape or UI. Those require the future Task Contract. The dedicated «سياق الكلام» / Live Context surface remains retired by P4-C1.
+
+
+*Evidence appended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (2026-12-05, the Overnight Review, Corrective Execution &
+Completion Directive §9; effective from the merge of its pull request; no field changed; the item is not reopened and its
+owner stays `QAN-CTX-01`).* **The reopen condition was evaluated and NOT triggered.** Limb (a): `QAN-CTX-01` has not
+started. Limb (b): `0214` / `0215` add a meaning door that selects Readings by embedding similarity across topics and
+a byte budget that replaces the 8-item bound — but only for the reply's internal context, behind
+`READING_EMBEDDINGS=openai`, qualification-only (synthetic data), closed until a calibrated floor exists, never exposed
+to a client and never driving Living Analysis spatial recomposition, motion or presence. No production feature claims a
+general cross-domain relevance selection. **Limb (b) must be re-evaluated before `READING_EMBEDDINGS` is enabled for
+production; it is likely triggered then.** The implicit reference without a shared term is now retrievable by the
+meaning door when configured (the record's §16 – §17); this item's residual (one client-consumable relevance authority
+for the World) is unchanged.
 
 ### `QAN-BL-VIS-01` — Heavy-History / Long-Term Living Analysis World Density + LOD Stress Proof
 
@@ -4643,6 +4658,14 @@ unchanged. The real-provider validation of naming, relations and recovery is `QA
 
 Admitted at the Product Owner's explicit direction (2026-11-27). Nothing here authorizes implementation (BG-07).
 
+
+*Evidence appended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (2026-12-05, the Overnight Review directive §5-F; effective from
+the merge of its pull request; no field changed).* The reply routers now recover a transient provider failure with one
+bounded retry before any audio (the record's §17.3, S1 – S3a), which reduces how often a live-call reply produces
+nothing — but a reply that still produces nothing (a permanent failure, a timeout, an unrecovered transient) is still
+silent: F-01 is `NOT_INSTALLED` and the mobile call owner ignores `REPLY_END` `FAILED` (it only re-reads history).
+This item is unchanged and not closed; no duplicate is admitted.
+
 ### `QAN-BL-MOB-06` — Replay Stage Residual Stalls: 0 – 2 Stage Stalls of 66.6 – 99.9 ms per Playthrough on HONOR During Audio Playback (H-6, Cause Not Established)
 
 - **Title / Finding:** on HONOR ALI-NX1 (the CP2-A.1 corrected build `5417d12f`), the Replay's COSMOS stage layer shows
@@ -5421,6 +5444,43 @@ Admitted by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` CP-1 (2026-12-03; effective from th
 authorizes implementation beyond that task's own authorization (BG-07).
 
 ## 6. Tombstones
+
+
+### `QAN-BL-INTEL-11` — The QIR-004 Atomic 24,576-Byte Hypothesis + Recommendation Slice Binds the Reply's Knowledge Context Before Any Count; a Maximal Reading Never Fits
+
+- **Origin.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` Adaptive Knowledge Context (migration `0215`, 2026-12-05, under the
+  Product Owner's Overnight Review, Corrective Execution & Completion Directive §3; the record's §17.2 and §17.7 F-1).
+  Admitted under BG-06 after the identifier was checked free.
+- **Finding.** With the fixed 8-item bound removed, what reaches the model is spent from a measured byte budget on the
+  rendered package. The binding constraint is QIR-004's atomic `HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES = 24576` slice
+  (measured as `UTF8(composeServerGuidance(offered)) − base`): the fixed envelope plus the largest Recommendation is
+  about 5.6 KB, and a Reading at its schema maximum with its grounding alone exceeds the slice. A rich Arabic context
+  therefore carries far fewer Readings than the database offers (up to 384), whatever the per-role budget says.
+- **Why not resolved here.** The slice is a QIR-004 canonical contract value; raising it, or splitting Hypothesis from
+  Recommendation, is a controlled change with a cost and latency consequence the real-provider TTFT measurement must
+  inform. CTKL-01 implements no change to it.
+- **Owner.** `UNASSIGNED` — a Product Owner decision (raise the slice, split it, or keep it) is required before any task
+  owns it.
+- **Severity.** `HIGH`.
+- **Status.** `OPEN — UNASSIGNED` (a Product Owner decision is required before any task owns it).
+
+
+### `QAN-BL-INTEL-12` — Five Structured Brain Roles' Schemas Are Rejected by OpenAI Strict Structured Output (HTTP 400 `invalid_json_schema`): They Fail Closed on Every Call Under `MODEL_PROVIDER=openai`
+
+- **Origin.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01`'s real-provider verification (2026-12-05, the Overnight Review directive §4;
+  the record's §17.8, `REAL_PROVIDER_RESULT_v1`), predicted by a static check of the request schemas before the run.
+  Admitted under BG-06 after the identifier was checked free.
+- **Finding.** `FOCUS_RESOLUTION` (`topicRelations`), `HYPOTHESIS_INTENT_EXTRACTION` (`problemText`, `domain`,
+  `selectedEvidenceIds`), `SHARED_SEMANTIC_READING` (`absentHolder`), `SHARED_KNOWLEDGE_RECALL` and
+  `PUBLIC_SEMANTIC_INTERPRETATION.assessCorrection` (`placementIntent`) send `json_schema` formats with `strict: true`
+  whose properties are not all required; OpenAI answers HTTP 400 `invalid_json_schema` and the adapter fails closed. On
+  the OpenAI brain these roles never produce an answer (DeepSeek's path is unaffected).
+- **Resolution required.** Strict-compatible schemas (every property required; optional values nullable) with decoders
+  that read `null` as absent, preserving each role's semantics; re-verified with the provider (synthetic data).
+- **Owner.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (the Luna adoption, `465a1ebc`, is this task's); the first correction before its
+  acceptance.
+- **Severity.** `CRITICAL` (for the OpenAI adoption).
+- **Status.** `DEFERRED — OWNED`.
 
 ### `QAN-BL-INTEL-01` — Personal Evidence Invalidation → Derived Understanding Re-evaluation (PG-02)
 
