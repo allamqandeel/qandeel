@@ -26,8 +26,15 @@
 // loaders and classes (the `createConfigured*` factories bind the Supabase ledger); the composition is the same
 // `createStructuredBrain` call. (3) Role timeouts default to the TOP of each role's own range (CTKL_ROLE_TIMEOUTS=max) so the
 // run measures real latency rather than the production deadline; `default` keeps production's values.
+//   e2e    the END-TO-END semantic retrieval verification, phase 2: the EXACT reply requests that phase 1
+//          (scripts/ctkl-01/ctkl-e2e-assemble.ts: the database, the real HypothesisReasoningContextService and the QIR-004
+//          assembly, k = 1 / 8 / 16) wrote to `e2e-requests.json` BESIDE the result file (a fixed path under --scratch; no
+//          new environment variable) sent to Luna through `OpenAIModelRouter.fromEnvironment(...).generate` exactly as the
+//          reply stage does, sequentially. The stage holds its OWN spend ceiling (E2E_STAGE_MAX_USD, USD 0.15): before each
+//          request, settled-in-stage + one request's worst reservation must stay within it, else the stage stops.
 // No reply, prompt, key or header is written to the result file. Replies go ONLY to the
 // optional review packet (CTKL_REVIEW_PACKET), synthetic data only.
+import { createHash } from 'node:crypto';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { AiProviderCallAccounting } from '../../apps/api/src/ai-usage/ai-provider-call-accounting';
@@ -87,7 +94,7 @@ const RESULT = process.env.CTKL_RESULT ?? '';
 if (!RESULT) throw new Error('NOT RUN: CTKL_RESULT is required');
 const REVIEW = process.env.CTKL_REVIEW_PACKET ?? '';
 const STAGES = new Set((process.env.CTKL_STAGES ?? 'embed,reply,roles').split(',').map((s) => s.trim()).filter(Boolean));
-for (const s of STAGES) if (!['embed', 'reply', 'roles', 'calibrate'].includes(s)) throw new Error(`NOT RUN: unknown stage ${s}`);
+for (const s of STAGES) if (!['embed', 'reply', 'roles', 'calibrate', 'e2e'].includes(s)) throw new Error(`NOT RUN: unknown stage ${s}`);
 const USER = '11111111-1111-4111-8111-111111111111';
 const log = (line: string) => console.log(`[ctkl-01 eval] ${line}`);
 
@@ -607,6 +614,48 @@ async function stageCalibrate(): Promise<Json> {
     ...(missing.length ? { incomplete: `${missing.length} texts without a vector` } : {}) };
 }
 
+// ================================================================================================ stage: e2e
+// The Product Owner's ceiling for THIS stage (2026-12-05): USD 0.15 guard-settled, inside the cumulative USD 1.00 cap.
+const E2E_STAGE_MAX_USD = 0.15;
+// One request's worst reservation before the first is seen (the guard reserves body bytes x 0.125 + max_output x 0.50 per
+// 1M tokens: ~USD 0.016 for a 22 KB FAST body at 26,024 output tokens); afterwards the largest reservation seen, if larger.
+const E2E_FIRST_RESERVATION_BOUND_USD = 0.02;
+async function stageE2E(review: Json[]): Promise<Json> {
+  const requestsPath = join(dirname(RESULT), 'e2e-requests.json');
+  const raw = readFileSync(requestsPath, 'utf8');
+  const file = JSON.parse(raw);
+  if (file.schema !== 'CTKL01_E2E_REQUESTS_V1') throw new Error('e2e: the requests file is not a CTKL-01 phase-1 file');
+  const ks: number[] = file.lunaKs;
+  const textRouter = OpenAIModelRouter.fromEnvironment(undefined, accounting);
+  const rows: Json[] = [];
+  let spentUsd = 0; let worstReservation = E2E_FIRST_RESERVATION_BOUND_USD;
+  // Interleaved by turn (k = 1, 8, 16 of one turn, then the next), so a stop leaves whole turns comparable.
+  for (const turn of file.turns) {
+    for (const k of ks) {
+      const request = turn.perK[String(k)]?.request as ModelRouterRequest | null;
+      if (!request) { rows.push({ id: turn.id, k, outcome: 'NOT_SENT', failure: 'NO_REQUEST' }); continue; }
+      if (spentUsd + worstReservation > E2E_STAGE_MAX_USD) {
+        return { requestsFile: requestsPath.split(/[\\/]/u).pop(), requestsSha256: createHash('sha256').update(raw, 'utf8').digest('hex'), rows,
+          stageSettledUsd: round(spentUsd, 6), incomplete: `stage ceiling USD ${E2E_STAGE_MAX_USD}: stopped before ${turn.id} k=${k}` };
+      }
+      const r = await withAttempts(() => attributed(() => textRouter.generate(request)));
+      spentUsd += sumUsd(r.attempts);
+      worstReservation = Math.max(worstReservation, ...r.attempts.map((a) => a.reservationUsd));
+      const last = r.attempts.at(-1);
+      rows.push({ id: turn.id, k, outcome: r.error ? 'FAILED' : 'RESULT', failure: r.error ? failureOf(r.error) : null, totalMs: round(r.ms, 0), attempts: r.attempts.length,
+        usage: (r.value as Json)?.usage ?? null, providerUsage: last?.usage ?? null, providerStatus: last?.status ?? null, costUsd: round(sumUsd(r.attempts), 6),
+        reservationUsd: round(last?.reservationUsd ?? null, 6) });
+      review.push({ stage: 'e2e', id: turn.id, k, population: turn.population, reply: (r.value as Json)?.content ?? null });
+      log(`e2e ${turn.id} k=${k}: ${r.error ? `FAILED ${failureOf(r.error)}` : 'RESULT'} ${round(r.ms, 0)} ms, USD ${round(sumUsd(r.attempts), 6)} (stage ${round(spentUsd, 6)})`);
+      if (r.error && failureOf(r.error) === 'GUARD_REFUSED') return { rows, stageSettledUsd: round(spentUsd, 6), incomplete: `${turn.id} k=${k}: guard refused` };
+    }
+  }
+  const ok = rows.filter((x) => x.outcome === 'RESULT');
+  return { requestsFile: requestsPath.split(/[\\/]/u).pop(), requestsSha256: createHash('sha256').update(raw, 'utf8').digest('hex'), ks, turns: file.turns.length,
+    sent: rows.filter((x) => x.outcome !== 'NOT_SENT').length, results: ok.length, latencyMs: latency(ok.map((x) => x.totalMs)), stageSettledUsd: round(spentUsd, 6),
+    stageCeilingUsd: E2E_STAGE_MAX_USD, rows };
+}
+
 // ================================================================================================ main
 async function main() {
   const self = await guard!.selfTest();
@@ -617,7 +666,7 @@ async function main() {
       selfTest: { allBlocked: self.allBlocked, probes: self.results.length }, scrubbedEnvNames: guard!.run.scrubbed },
     stageCostUsd: {} as Json };
   const review: Json[] = [];
-  const stages: Array<[string, () => Promise<Json>]> = [['embed', stageEmbed], ['reply', () => stageReply(review)], ['roles', stageRoles], ['calibrate', stageCalibrate]];
+  const stages: Array<[string, () => Promise<Json>]> = [['embed', stageEmbed], ['reply', () => stageReply(review)], ['roles', stageRoles], ['calibrate', stageCalibrate], ['e2e', () => stageE2E(review)]];
   for (const [name, fn] of stages) {
     if (!STAGES.has(name)) continue;
     const before = guard!.spend().attempts.length;
@@ -635,7 +684,7 @@ async function main() {
   if (REVIEW) { mkdirSync(dirname(REVIEW), { recursive: true }); writeFileSync(REVIEW, JSON.stringify({ note: 'SYNTHETIC conversations only; for human review.', mode: guard!.mode, replies: review }, null, 2)); }
   const t = guard!.totals();
   log(`done: ${t.attempts} provider attempts, settled USD ${t.settledUsd.toFixed(6)} of cap ${t.capUsd}; result written`);
-  const incomplete = ['embed', 'reply', 'roles', 'calibrate'].filter((s) => STAGES.has(s) && (result[s]?.incomplete || result[s]?.error));
+  const incomplete = ['embed', 'reply', 'roles', 'calibrate', 'e2e'].filter((s) => STAGES.has(s) && (result[s]?.incomplete || result[s]?.error));
   process.exitCode = incomplete.length || result.guardRefusalsDuringRun.length ? 1 : 0;
 }
 

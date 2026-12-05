@@ -6,7 +6,9 @@
 //                                                                          zero cost: no key; the local stand-in answers
 //   node scripts/ctkl-01/ctkl-launch.mjs --paid --confirm-cap-usd=1.00 [--scratch=<dir>] [--stages=...]
 //                                                                          (stages: embed, reply, roles, calibrate - the
-//                                                                          768-dimension semantic calibration corpus)
+//                                                                          768-dimension semantic calibration corpus; e2e -
+//                                                                          the phase-1 requests <dir>/e2e-requests.json,
+//                                                                          written by ctkl-e2e-assemble.ts, sent to Luna)
 //                                                                          PAID, inside the USD 1.00 cap
 //
 // 1. Builds the child's environment from an allow-list (OS basics, the declared qualification mode, MODEL_PROVIDER=openai,
@@ -42,7 +44,7 @@ for (const a of args) if (!known.has(a) && !/^--(?:scratch|stages|confirm-cap-us
 const scratch = opt('scratch') ?? process.env.CTKL_SCRATCH;
 if (!scratch || !isAbsolute(scratch)) refuse('--scratch=<absolute dir> (or CTKL_SCRATCH) is required');
 const stages = opt('stages') ?? process.env.CTKL_STAGES ?? 'embed,reply,roles';
-if (!/^(?:embed|reply|roles|calibrate)(?:,(?:embed|reply|roles|calibrate))*$/u.test(stages)) refuse('--stages must list embed, reply, roles and/or calibrate');
+if (!/^(?:embed|reply|roles|calibrate|e2e)(?:,(?:embed|reply|roles|calibrate|e2e))*$/u.test(stages)) refuse('--stages must list embed, reply, roles, calibrate and/or e2e');
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
