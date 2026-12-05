@@ -23,13 +23,33 @@
 --   * The 0022 / 0024 / 0029 / 0031 / 0033 / 0034 / 0035 / 0038 / 0061 / 0072 / 0152 / 0186 / 0213 / 0214 / 0223 commands are
 --     NOT rewritten (their bodies, grants and pinned md5s stay byte-identical; every earlier verifier keeps running them). Each
 --     fenced command is a thin wrapper that checks the fence and then runs the existing command in the same transaction.
---   * No bypass: a claim made through the fence can be completed - and its knowledge written - only inside a fenced
---     wrapper. Three guard triggers refuse otherwise (55000 POST_RESPONSE_EFFECT_FENCED): the CLAIMED -> COMPLETED update of a
---     fenced effect, the post-response Memory writer's attribution row (the MEMORY_WRITE knowledge), and the Reading
---     proposals recorded while a fenced CANDIDATE_PROVIDER claim is open. A wrapper tells them it holds the fence through one
---     transaction-local setting it sets only after the check.
+--   * The fenced execution (review F2): the application acquires through acquire_post_response_intelligence_execution_v2,
+--     which runs 0022 / 0220's acquire unchanged and marks the execution FENCED. From then on NOTHING changes the execution's
+--     state / stage / outcome, inserts or updates one of its effects, writes its MEMORY_WRITE attribution or its Reading
+--     proposals unless the current owner (attempt = attempt_count) holds the fence inside a fenced command: the unchanged v1
+--     surface (claim, completions, finish, managed commands, the Memory writer) answers 55000 POST_RESPONSE_EXECUTION_FENCED /
+--     POST_RESPONSE_EFFECT_FENCED for a fenced execution. The v1 grants are deliberately KEPT: an execution acquired through
+--     v1 (every earlier verifier, and an old-code instance during a rolling deploy) is unfenced and behaves exactly as before
+--     0224, except that a claim made through claim_v2 keeps its own claim-holder guard. A wrapper tells the guards it holds the
+--     fence through one transaction-local setting it sets only after the check. Rolling deploy: once a new-code instance has
+--     acquired an execution, an old-code instance that joins it is fenced out of every write (its v1 calls raise 55000, its
+--     delivery is not acknowledged and is redelivered); it can consume a delivery attempt but cannot complete, finish or
+--     write anything. Before that, old code works on its own unfenced executions with the pre-0224 semantics.
+--   * Scope of the guards: they stop honest stale code. The owner token is a custom GUC; a hostile service_role session on a
+--     direct SQL connection can set it (one PostgREST request is one transaction and cannot). The epoch saturates with
+--     0022's attempt cap (LEAST(attempt_count + 1, 5)): deliveries at and beyond the fifth share attempt 5, so the fence
+--     cannot tell them apart and the dispatcher ends an interrupted execution at attempt 5 instead of recovering (C-16).
+--   * Deliberately unfenced (review F9; each is idempotent, re-derives its rows only from committed facts, and writes no
+--     effect row and no execution state, so a stale caller produces exactly what the owner would): the 0220 withdrawn-
+--     evidence maintenance (background_reevaluate_withdrawn_hypothesis_evidence_v2, run once per ALLOW execution before any
+--     effect), the 0072 subject-grounding universe build, and the body of the Information Gap synchronization (0038's "ONE
+--     idempotent" command; its v1 entry point stays callable, the application calls it only through the fenced wrapper).
 --
 -- THE BOUNDED RECOVERY:
+--   * Only a GENUINE interruption reaches it (review F1): the process died or stalled, the provider timed out or was
+--     unavailable, the database round trip was lost. A typed deterministic failure (a provider's INVALID_STRUCTURED_OUTPUT or
+--     PROVIDER_ERROR, a 22023 refusal, any non-transient database answer) quarantines the execution at once at the effect's
+--     own stage, with no second request - the dispatcher decides it from the typed errors alone, never from message text.
 --   * reclaim_post_response_intelligence_effect_v1: the current owner may take over a CLAIMED effect left by an earlier
 --     attempt ONCE (recovered_from_attempt records it; 0 names a pre-0224 claim). A second interruption of the same effect
 --     answers RECOVERY_EXHAUSTED and the dispatcher ends the execution QUARANTINED / INDETERMINATE_EFFECT at the stage
@@ -46,17 +66,28 @@
 --                                        writer runs again, re-checking the person's current state at ITS commit (0152's
 --                                        SUPERSEDED_BY_LATER_COMMAND, EQUIVALENT_EXISTS, the command turn).
 --       attribution present           -> the write committed; the effect is completed NOW, in this transaction, from the
---                                        Memory's CURRENT state, never from the interrupted run:
---                                        CURRENT     (ACTIVE, not expired, not ended)      -> FRESH_EVIDENCE_CREATED memory:<id>
---                                        FORGOTTEN   (DELETED)                             -> NO_FRESH_EVIDENCE
---                                        WITHDRAWN   (DISABLED)                            -> NO_FRESH_EVIDENCE
---                                        CORRECTED   (SUPERSEDED by a correction)          -> NO_FRESH_EVIDENCE
---                                        SUPERSEDED  (SUPERSEDED otherwise: restated)      -> NO_FRESH_EVIDENCE
---                                        ENDED       (the person ended it, 0172)           -> NO_FRESH_EVIDENCE
---                                        EXPIRED     (EXPIRED, past expiry, or not current)-> NO_FRESH_EVIDENCE
---                                        GONE        (the Memory row no longer exists)     -> NO_FRESH_EVIDENCE
+--                                        Memory's CURRENT standing as the ONE canonical engine states it
+--                                        (personal_evidence_standing_v1, 0151 / 0152 / 0186 / 0213 - review F6: no second
+--                                        standing engine), never from the interrupted run:
+--                                        CURRENT                                          -> FRESH_EVIDENCE_CREATED memory:<id>
+--                                        WITHDRAWN / CORRECTED / LAPSED / NOT_SELF /
+--                                        UNATTRIBUTED / OTHER                             -> NO_FRESH_EVIDENCE
 --                                        so a recovered effect can never hand forgotten, withdrawn, corrected, superseded or
---                                        ended knowledge to Association as fresh Evidence. The disposition is durable.
+--                                        lapsed knowledge to Association as fresh Evidence, and it hands out exactly what the
+--                                        fresh path and every evidence reader treat as current (an ENDED fact - 0172, a
+--                                        PAST truth the person ended - stays CURRENT evidence there and here). The
+--                                        disposition (the canonical standing) is durable.
+--   * redrive_post_response_recovery_v1 (review F3, the PO's "observable AND recoverable"): an execution that ended at
+--     <EFFECT>_RECOVERY_EXHAUSTED is not silent terminal loss. A service_role operator command, idempotent by its command id
+--     and audited (post_response_intelligence_recovery_redrives), grants exactly ONE further bounded recovery of that effect
+--     per call: it reopens the execution under its current epoch, clears that effect's used recovery (the audit row keeps
+--     it) and re-arms the turn's outbox event so the existing publisher redelivers it. Every guarantee stays: the fence (the
+--     next delivery is a new attempt), the standing re-check (MEMORY_WRITE), the QIR-005 recovery slot and AI-COST row of
+--     the one re-run request, and the epoch ceiling (refused when the next delivery would reach attempt 5). Each re-drive
+--     costs one delivery attempt and is refused at attempt 4, and an exhaustion happens at attempt 2 at the earliest, so one
+--     execution is re-driven at most twice in its life; its provider-request ceiling is the four slots + the four automatic
+--     recovery slots + one per audited re-drive. There is no automatic re-drive (on provider health or otherwise): that is
+--     a Product Owner question.
 --     The authority this needs already exists (0152 records the execution on the written Memory's attribution, atomically
 --     with the Memory); 0224 adds no column to the writer's rows.
 --
@@ -106,7 +137,8 @@ CREATE TABLE public.post_response_intelligence_effect_claims (
         AND recovery_disposition IS NOT NULL)),
   CONSTRAINT post_response_intelligence_effect_claims_disposition_check CHECK (recovery_disposition IS NULL OR (
     (effect_key = 'MEMORY_WRITE' AND recovery_disposition IN
-      ('NOT_COMMITTED','CURRENT','FORGOTTEN','WITHDRAWN','CORRECTED','SUPERSEDED','ENDED','EXPIRED','GONE'))
+      -- NOT_COMMITTED, or the canonical standing of the committed Memory (personal_evidence_standing_v1's vocabulary).
+      ('NOT_COMMITTED','CURRENT','WITHDRAWN','CORRECTED','LAPSED','NOT_SELF','UNATTRIBUTED','OTHER'))
     OR (effect_key <> 'MEMORY_WRITE' AND recovery_disposition = 'RECLAIMED')))
 );
 ALTER TABLE public.post_response_intelligence_effect_claims OWNER TO postgres;
@@ -115,6 +147,39 @@ REVOKE ALL ON TABLE public.post_response_intelligence_effect_claims FROM PUBLIC,
 -- The account erasure deletes the account's effects (0130), which cascades here.
 INSERT INTO account_erasure_private.coverage_registry (relation, coverage) VALUES
   ('post_response_intelligence_effect_claims', 'ACCOUNT_CASCADE');
+
+-- An execution the application acquired through the fenced acquire (acquire_post_response_intelligence_execution_v2):
+-- from then on only the current owner, inside a fenced command, changes it, its effects or their knowledge (section 3).
+CREATE TABLE public.post_response_intelligence_fenced_executions (
+  execution_id uuid PRIMARY KEY REFERENCES public.post_response_intelligence_executions (id) ON DELETE CASCADE,
+  fenced_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE public.post_response_intelligence_fenced_executions OWNER TO postgres;
+ALTER TABLE public.post_response_intelligence_fenced_executions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.post_response_intelligence_fenced_executions FROM PUBLIC, anon, authenticated, service_role;
+
+-- The audit of every operator re-drive of an exhausted recovery (section 4b): content-free, one row per command.
+CREATE TABLE public.post_response_intelligence_recovery_redrives (
+  command_id uuid PRIMARY KEY,
+  execution_id uuid NOT NULL REFERENCES public.post_response_intelligence_executions (id) ON DELETE CASCADE,
+  effect_key text NOT NULL,
+  exhausted_at_attempt integer NOT NULL,
+  interrupted_attempt integer NOT NULL,
+  redriven_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  CONSTRAINT post_response_intelligence_recovery_redrives_key_check CHECK (effect_key IN
+    ('MEMORY_WRITE','INTENT_PROVIDER','CANDIDATE_PROVIDER','ASSOCIATION_PROVIDER','HYPOTHESIS_PERSISTENCE','UNDERSTANDING_CAPTURE_PROVIDER')),
+  CONSTRAINT post_response_intelligence_recovery_redrives_attempt_check CHECK (
+    exhausted_at_attempt BETWEEN 1 AND 5 AND interrupted_attempt BETWEEN 0 AND 4)
+);
+CREATE INDEX post_response_intelligence_recovery_redrives_execution_idx
+  ON public.post_response_intelligence_recovery_redrives (execution_id);
+ALTER TABLE public.post_response_intelligence_recovery_redrives OWNER TO postgres;
+ALTER TABLE public.post_response_intelligence_recovery_redrives ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.post_response_intelligence_recovery_redrives FROM PUBLIC, anon, authenticated, service_role;
+-- The account erasure deletes the account's executions (0130), which cascades to both.
+INSERT INTO account_erasure_private.coverage_registry (relation, coverage) VALUES
+  ('post_response_intelligence_fenced_executions', 'ACCOUNT_CASCADE'),
+  ('post_response_intelligence_recovery_redrives', 'ACCOUNT_CASCADE');
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. THE FENCE CHECK (internal: no role executes it). Locks the execution row - the lock acquire takes - and answers whether
@@ -149,39 +214,69 @@ CREATE FUNCTION public.post_response_owner_leave_v1()
 RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$ SELECT set_config('qandeel.post_response_owner', '', true) $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 3. THE GUARDS: no completion, no MEMORY_WRITE knowledge and no Reading proposal of a FENCED claim outside a fenced wrapper.
---    A claim made without the fence (a pre-0224 claim, the managed commands' own transient claims) has no claims row and is
---    untouched.
+-- 3. THE GUARDS. A FENCED execution (acquired through the fenced acquire) is changed - its state / stage / outcome, its
+--    effects (claim, completion), its MEMORY_WRITE attribution, its Reading proposals - only by its current owner inside a
+--    fenced command (the owner token names attempt_count). On an UNFENCED execution (acquired through 0022's acquire: the
+--    earlier verifiers, an old-code instance) a claim made through claim_v2 keeps its claim-holder guard (the token names
+--    the claiming attempt) and everything else behaves exactly as before 0224. 55000 refuses a write that is not the owner's.
 -- ---------------------------------------------------------------------------------------------------------------------
+CREATE FUNCTION public.post_response_owner_token_ok_v1(p_execution_id uuid, p_effect_key text)
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_attempt integer; v_token text := current_setting('qandeel.post_response_owner', true);
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.post_response_intelligence_fenced_executions f WHERE f.execution_id = p_execution_id) THEN
+    SELECT e.attempt_count INTO v_attempt FROM public.post_response_intelligence_executions e WHERE e.id = p_execution_id;
+    RETURN v_token IS NOT DISTINCT FROM public.post_response_owner_token_v1(p_execution_id, v_attempt);
+  END IF;
+  IF p_effect_key IS NOT NULL THEN
+    SELECT c.claim_attempt INTO v_attempt FROM public.post_response_intelligence_effect_claims c
+     WHERE c.execution_id = p_execution_id AND c.effect_key = p_effect_key;
+    IF FOUND THEN RETURN v_token IS NOT DISTINCT FROM public.post_response_owner_token_v1(p_execution_id, v_attempt); END IF;
+  END IF;
+  RETURN true;
+END;$$;
+CREATE FUNCTION public.post_response_fenced_execution_guard_v1() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+  -- OLD.attempt_count: the epoch this change is made under (0022's acquire changes only attempt_count / updated_at and is
+  -- not guarded).
+  IF EXISTS (SELECT 1 FROM public.post_response_intelligence_fenced_executions f WHERE f.execution_id = OLD.id)
+     AND current_setting('qandeel.post_response_owner', true)
+         IS DISTINCT FROM public.post_response_owner_token_v1(OLD.id, OLD.attempt_count) THEN
+    RAISE EXCEPTION 'POST_RESPONSE_EXECUTION_FENCED' USING ERRCODE='55000',
+      DETAIL='A fenced execution is settled only by its current owner, inside a fenced command.';
+  END IF;
+  RETURN NEW;
+END;$$;
 CREATE FUNCTION public.post_response_fenced_completion_guard_v1() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE v_attempt integer;
 BEGIN
-  SELECT c.claim_attempt INTO v_attempt FROM public.post_response_intelligence_effect_claims c
-   WHERE c.execution_id = OLD.execution_id AND c.effect_key = OLD.effect_key;
-  IF FOUND AND current_setting('qandeel.post_response_owner', true)
-               IS DISTINCT FROM public.post_response_owner_token_v1(OLD.execution_id, v_attempt) THEN
+  -- Unfenced execution: only a claims-row claim still CLAIMED is guarded (the pre-0224 surface is otherwise untouched).
+  IF NOT public.post_response_owner_token_ok_v1(
+       CASE WHEN TG_OP = 'INSERT' THEN NEW.execution_id ELSE OLD.execution_id END,
+       CASE WHEN TG_OP = 'UPDATE' AND OLD.state = 'CLAIMED' THEN OLD.effect_key END) THEN
     RAISE EXCEPTION 'POST_RESPONSE_EFFECT_FENCED' USING ERRCODE='55000',
-      DETAIL='A fenced claim is completed only by the attempt that holds it, inside a fenced command.';
+      DETAIL='An effect of a fenced execution, or a fenced claim, changes only inside a fenced command of its owner.';
   END IF;
   RETURN NEW;
 END;$$;
 CREATE FUNCTION public.post_response_fenced_write_guard_v1() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE v_attempt integer;
 BEGIN
-  SELECT c.claim_attempt INTO v_attempt FROM public.post_response_intelligence_effect_claims c
-   WHERE c.execution_id = NEW.execution_id AND c.effect_key = TG_ARGV[0];
-  IF FOUND AND current_setting('qandeel.post_response_owner', true)
-               IS DISTINCT FROM public.post_response_owner_token_v1(NEW.execution_id, v_attempt) THEN
+  IF NOT public.post_response_owner_token_ok_v1(NEW.execution_id, TG_ARGV[0]) THEN
     RAISE EXCEPTION 'POST_RESPONSE_EFFECT_FENCED' USING ERRCODE='55000',
       DETAIL='The knowledge of a fenced claim is written only by the attempt that holds it, inside a fenced command.';
   END IF;
   RETURN NEW;
 END;$$;
+CREATE TRIGGER post_response_intelligence_executions_fenced_settlement
+  BEFORE UPDATE ON public.post_response_intelligence_executions
+  FOR EACH ROW WHEN (OLD.state IS DISTINCT FROM NEW.state OR OLD.current_stage IS DISTINCT FROM NEW.current_stage
+                     OR OLD.outcome_code IS DISTINCT FROM NEW.outcome_code)
+  EXECUTE FUNCTION public.post_response_fenced_execution_guard_v1();
 CREATE TRIGGER post_response_intelligence_effects_fenced_completion
-  BEFORE UPDATE ON public.post_response_intelligence_effects
-  FOR EACH ROW WHEN (OLD.state = 'CLAIMED') EXECUTE FUNCTION public.post_response_fenced_completion_guard_v1();
+  BEFORE INSERT OR UPDATE ON public.post_response_intelligence_effects
+  FOR EACH ROW EXECUTE FUNCTION public.post_response_fenced_completion_guard_v1();
 CREATE TRIGGER memory_subject_attributions_fenced_memory_write
   BEFORE INSERT ON public.memory_subject_attributions
   FOR EACH ROW WHEN (NEW.basis = 'FIRST_PERSON_CAPTURE' AND NEW.execution_id IS NOT NULL)
@@ -194,8 +289,20 @@ CREATE TRIGGER reading_retrieval_key_proposals_fenced
   FOR EACH ROW EXECUTE FUNCTION public.post_response_fenced_write_guard_v1('CANDIDATE_PROVIDER');
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 4. THE FENCED CLAIM, THE BOUNDED RE-CLAIM AND THE MEMORY_WRITE RECOVERY.
+-- 4. THE FENCED ACQUIRE, THE FENCED CLAIM, THE BOUNDED RE-CLAIM, THE MEMORY_WRITE RECOVERY AND THE RE-DRIVE.
 -- ---------------------------------------------------------------------------------------------------------------------
+-- 0022 / 0220's acquire, unchanged, then the execution is marked FENCED (once; idempotent for every later delivery).
+CREATE FUNCTION public.acquire_post_response_intelligence_execution_v2(p_id uuid, p_event_id uuid, p_user_id uuid, p_session_id uuid,
+  p_source_turn_id uuid, p_event_version text, p_processing_path text, p_safety_disposition text)
+RETURNS SETOF public.post_response_intelligence_executions LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE current public.post_response_intelligence_executions;
+BEGIN
+  SELECT * INTO current FROM public.acquire_post_response_intelligence_execution_v1(p_id, p_event_id, p_user_id, p_session_id,
+    p_source_turn_id, p_event_version, p_processing_path, p_safety_disposition);
+  INSERT INTO public.post_response_intelligence_fenced_executions (execution_id) VALUES (current.id) ON CONFLICT DO NOTHING;
+  RETURN NEXT current;
+END;$$;
+
 CREATE FUNCTION public.claim_post_response_intelligence_effect_v2(p_execution_id uuid, p_effect_key text, p_attempt integer)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
@@ -205,7 +312,12 @@ BEGIN
     RETURN public.claim_post_response_intelligence_effect_v1(p_execution_id, p_effect_key);
   END IF;
   IF NOT public.post_response_owner_fence_v1(p_execution_id, p_attempt, NULL) THEN RETURN false; END IF;
-  IF NOT public.claim_post_response_intelligence_effect_v1(p_execution_id, p_effect_key) THEN RETURN false; END IF;
+  PERFORM public.post_response_owner_enter_v1(p_execution_id, p_attempt);
+  IF NOT public.claim_post_response_intelligence_effect_v1(p_execution_id, p_effect_key) THEN
+    PERFORM public.post_response_owner_leave_v1();
+    RETURN false;
+  END IF;
+  PERFORM public.post_response_owner_leave_v1();
   INSERT INTO public.post_response_intelligence_effect_claims (execution_id, effect_key, claim_attempt)
   VALUES (p_execution_id, p_effect_key, p_attempt);
   RETURN true;
@@ -245,30 +357,6 @@ BEGIN
   RETURN 'RECLAIMED';
 END;$$;
 
--- A committed post-response Memory's CURRENT standing (internal).
-CREATE FUNCTION public.post_response_memory_recovery_disposition_v1(p_user_id uuid, p_memory_id uuid)
-RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
-DECLARE m public.memories; v_ended timestamptz;
-BEGIN
-  SELECT * INTO m FROM public.memories x WHERE x.id = p_memory_id AND x.user_id = p_user_id;
-  IF NOT FOUND THEN RETURN 'GONE'; END IF;
-  IF m.status = 'DELETED' THEN RETURN 'FORGOTTEN'; END IF;
-  IF m.status = 'DISABLED' THEN RETURN 'WITHDRAWN'; END IF;
-  IF m.status = 'SUPERSEDED' THEN
-    IF EXISTS (SELECT 1 FROM public.memory_equivalence_dispositions d
-                WHERE d.memory_id = p_memory_id AND d.user_id = p_user_id AND d.disposition = 'CORRECTED')
-       OR EXISTS (SELECT 1 FROM public.memory_control_commands c
-                   WHERE c.user_id = p_user_id AND c.target_memory_id = p_memory_id AND c.outcome IN ('CORRECTED','CORRECTED_TO_EXISTING')) THEN
-      RETURN 'CORRECTED';
-    END IF;
-    RETURN 'SUPERSEDED';
-  END IF;
-  SELECT r.ended_at INTO v_ended FROM public.memory_retrieval_profiles r WHERE r.memory_id = p_memory_id;
-  IF v_ended IS NOT NULL THEN RETURN 'ENDED'; END IF;
-  IF m.status <> 'ACTIVE' OR (m.expires_at IS NOT NULL AND m.expires_at <= CURRENT_TIMESTAMP) THEN RETURN 'EXPIRED'; END IF;
-  RETURN 'CURRENT';
-END;$$;
-
 -- outcome: COMPLETED (the effect was completed here from the durable outcome; result_reference set only for CURRENT),
 -- RECLAIMED (nothing committed: the caller holds the effect and runs the writer again), RECOVERY_EXHAUSTED, NOT_CLAIMED,
 -- FENCED. disposition: the durable decision recorded on the claims row.
@@ -300,8 +388,9 @@ BEGIN
     END IF;
     v_disposition := 'NOT_COMMITTED';
   ELSE
-    -- Committed: decided from durable state alone, so even a second interruption completes here (nothing re-runs).
-    v_disposition := public.post_response_memory_recovery_disposition_v1(v_user, v_memory);
+    -- Committed: decided from durable state alone, so even a second interruption completes here (nothing re-runs), by the
+    -- ONE canonical standing engine every evidence reader uses (review F6) - never a second implementation of it.
+    v_disposition := public.personal_evidence_standing_v1(v_user, 'memory:' || v_memory::text, CURRENT_TIMESTAMP);
   END IF;
   -- The interrupted attempt (kept from an earlier recovery; 0 for a pre-0224 claim). The caller's own claim (an attempt
   -- reconciling its own committed write) is not a recovery and records none.
@@ -329,6 +418,81 @@ BEGIN
   RETURN QUERY SELECT 'COMPLETED'::text, CASE WHEN v_disposition = 'CURRENT' THEN 'memory:' || v_memory::text END, v_disposition;
 END;$$;
 
+-- 4b. THE RE-DRIVE (review F3: the quarantine is observable AND recoverable). An operator command, service_role only, never
+--     called by the application and never automatic. It grants exactly ONE further bounded recovery of the ONE effect whose
+--     recovery was exhausted, per call:
+--       REDRIVEN                 the execution is RUNNING again under its current epoch (stage RECOVERY_REDRIVEN), the
+--                                effect's used recovery is cleared on its claims row (the audit row keeps it), and the turn's
+--                                outbox event is re-armed (PUBLISHED -> RETRY, due now) so the existing publisher redelivers
+--                                it; the next delivery is a NEW attempt that recovers the effect once, through every
+--                                ordinary guard (the fence, the canonical standing for MEMORY_WRITE, the QIR-005 recovery
+--                                slot and its AI-COST row).
+--       ALREADY_REDRIVEN         this command id was applied to this execution already (idempotent; nothing changes).
+--       NOT_EXHAUSTED            the execution did not end at <EFFECT>_RECOVERY_EXHAUSTED with that effect still CLAIMED
+--                                and its recovery used (any other terminal, a RUNNING execution, an unknown execution).
+--       DELIVERY_CEILING         the next delivery would reach 0022's attempt cap (5), where nothing is recovered.
+--       EVENT_NOT_REDELIVERABLE  the turn's outbox event is missing or QUARANTINED.
+--     A command id reused for another execution is refused (22023). Re-drives are bounded by the epoch ceiling: each one
+--     costs a delivery attempt and is refused at attempt 4, so one execution can be re-driven at most twice in its life.
+CREATE FUNCTION public.redrive_post_response_recovery_v1(p_execution_id uuid, p_command_id uuid)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  e public.post_response_intelligence_executions;
+  v_prior uuid;
+  v_effect text;
+  v_claim public.post_response_intelligence_effect_claims;
+  v_outbox text;
+BEGIN
+  IF p_execution_id IS NULL OR p_command_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_RECOVERY_REDRIVE' USING ERRCODE='22023';
+  END IF;
+  SELECT * INTO e FROM public.post_response_intelligence_executions x WHERE x.id = p_execution_id FOR UPDATE;
+  SELECT r.execution_id INTO v_prior FROM public.post_response_intelligence_recovery_redrives r WHERE r.command_id = p_command_id;
+  IF FOUND THEN
+    IF v_prior IS DISTINCT FROM p_execution_id THEN
+      RAISE EXCEPTION 'RECOVERY_REDRIVE_COMMAND_REUSED' USING ERRCODE='22023',
+        DETAIL='A re-drive command id names exactly one execution.';
+    END IF;
+    RETURN 'ALREADY_REDRIVEN';
+  END IF;
+  IF e.id IS NULL OR e.state <> 'QUARANTINED' OR e.outcome_code IS DISTINCT FROM 'INDETERMINATE_EFFECT' THEN RETURN 'NOT_EXHAUSTED'; END IF;
+  v_effect := CASE e.current_stage
+    WHEN 'MEMORY_WRITE_RECOVERY_EXHAUSTED' THEN 'MEMORY_WRITE'
+    WHEN 'INTENT_PROVIDER_RECOVERY_EXHAUSTED' THEN 'INTENT_PROVIDER'
+    WHEN 'CANDIDATE_PROVIDER_RECOVERY_EXHAUSTED' THEN 'CANDIDATE_PROVIDER'
+    WHEN 'ASSOCIATION_PROVIDER_RECOVERY_EXHAUSTED' THEN 'ASSOCIATION_PROVIDER'
+    WHEN 'HYPOTHESIS_PERSISTENCE_RECOVERY_EXHAUSTED' THEN 'HYPOTHESIS_PERSISTENCE'
+    WHEN 'UNDERSTANDING_CAPTURE_PROVIDER_RECOVERY_EXHAUSTED' THEN 'UNDERSTANDING_CAPTURE_PROVIDER' END;
+  IF v_effect IS NULL OR NOT EXISTS (SELECT 1 FROM public.post_response_intelligence_effects f
+       WHERE f.execution_id = p_execution_id AND f.effect_key = v_effect AND f.state = 'CLAIMED') THEN
+    RETURN 'NOT_EXHAUSTED';
+  END IF;
+  SELECT * INTO v_claim FROM public.post_response_intelligence_effect_claims c
+   WHERE c.execution_id = p_execution_id AND c.effect_key = v_effect FOR UPDATE;
+  IF NOT FOUND OR v_claim.recovered_from_attempt IS NULL THEN RETURN 'NOT_EXHAUSTED'; END IF;
+  IF e.attempt_count + 1 >= 5 THEN RETURN 'DELIVERY_CEILING'; END IF;
+  SELECT o.status INTO v_outbox FROM public.runtime_event_outbox o WHERE o.event_id = e.event_id FOR UPDATE;
+  IF NOT FOUND OR v_outbox = 'QUARANTINED' THEN RETURN 'EVENT_NOT_REDELIVERABLE'; END IF;
+  INSERT INTO public.post_response_intelligence_recovery_redrives
+    (command_id, execution_id, effect_key, exhausted_at_attempt, interrupted_attempt)
+  VALUES (p_command_id, p_execution_id, v_effect, e.attempt_count, v_claim.recovered_from_attempt);
+  UPDATE public.post_response_intelligence_effect_claims c
+     SET recovered_from_attempt = NULL, recovery_disposition = NULL, recovered_at = NULL
+   WHERE c.execution_id = p_execution_id AND c.effect_key = v_effect;
+  PERFORM public.post_response_owner_enter_v1(p_execution_id, e.attempt_count);
+  UPDATE public.post_response_intelligence_executions x
+     SET state = 'RUNNING', outcome_code = NULL, current_stage = 'RECOVERY_REDRIVEN', terminal_at = NULL, updated_at = CURRENT_TIMESTAMP
+   WHERE x.id = p_execution_id;
+  PERFORM public.post_response_owner_leave_v1();
+  IF v_outbox = 'PUBLISHED' THEN
+    UPDATE public.runtime_event_outbox o
+       SET status = 'RETRY', next_attempt_at = CURRENT_TIMESTAMP, published_at = NULL, transport_message_id = NULL,
+           updated_at = CURRENT_TIMESTAMP
+     WHERE o.event_id = e.event_id;
+  END IF;
+  RETURN 'REDRIVEN';
+END;$$;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. THE FENCED COMMANDS: the existing command, run only by the current owner (and, for an effect-bound command, only by
 --    the attempt holding the claim). A fenced-out caller gets the existing "lost" answer: false, NO_OP, OWNER_FENCED, or -
@@ -347,9 +511,13 @@ $$;
 
 CREATE FUNCTION public.finish_post_response_intelligence_execution_v2(p_execution_id uuid, p_state text, p_outcome_code text, p_stage text, p_attempt integer)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_result boolean;
 BEGIN
   IF NOT public.post_response_owner_fence_v1(p_execution_id, p_attempt, NULL) THEN RETURN false; END IF;
-  RETURN public.finish_post_response_intelligence_execution_v1(p_execution_id, p_state, p_outcome_code, p_stage);
+  PERFORM public.post_response_owner_enter_v1(p_execution_id, p_attempt);
+  v_result := public.finish_post_response_intelligence_execution_v1(p_execution_id, p_state, p_outcome_code, p_stage);
+  PERFORM public.post_response_owner_leave_v1();
+  RETURN v_result;
 END;$$;
 
 CREATE FUNCTION public.complete_post_response_memory_write_effect_v2(p_execution_id uuid, p_result_code text, p_result_reference text, p_attempt integer)
@@ -541,7 +709,10 @@ BEGIN
     'public.post_response_owner_leave_v1()',
     'public.post_response_fenced_completion_guard_v1()',
     'public.post_response_fenced_write_guard_v1()',
-    'public.post_response_memory_recovery_disposition_v1(uuid,uuid)',
+    'public.post_response_owner_token_ok_v1(uuid,text)',
+    'public.post_response_fenced_execution_guard_v1()',
+    'public.acquire_post_response_intelligence_execution_v2(uuid,uuid,uuid,uuid,uuid,text,text,text)',
+    'public.redrive_post_response_recovery_v1(uuid,uuid)',
     'public.claim_post_response_intelligence_effect_v2(uuid,text,integer)',
     'public.reclaim_post_response_intelligence_effect_v1(uuid,text,integer)',
     'public.recover_post_response_memory_write_v1(uuid,integer)',
@@ -566,6 +737,8 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role', f);
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
+    'public.acquire_post_response_intelligence_execution_v2(uuid,uuid,uuid,uuid,uuid,text,text,text)',
+    'public.redrive_post_response_recovery_v1(uuid,uuid)',
     'public.claim_post_response_intelligence_effect_v2(uuid,text,integer)',
     'public.reclaim_post_response_intelligence_effect_v1(uuid,text,integer)',
     'public.recover_post_response_memory_write_v1(uuid,integer)',
