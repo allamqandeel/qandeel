@@ -194,7 +194,13 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // re-anchor): exactly 0223 - the post-response capture may act on a Memory, and the known-memories read offers it, only when
   // the Memory's origin precedes the capture's source turn in the person's source-event order (never its acquisition time) -
   // follows 0222; 0191's functions are unchanged; the window grows by that one name (34 -> 35); the order before it is unchanged.
-  assert.deepEqual(migrations.slice(-35), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (Task 6 workstream B, 2026-12-06; a declared re-anchor): exactly 0226 - an
+  // unpaid PARKED analysis item resumes at the first probe after an outage (0221's settlement forward-replaced, its policy
+  // unchanged) - and exactly 0229 - the analysis commit fenced by the claim token, the claim's heartbeat, a written exchange
+  // committed only at the head of its session's order (0222's v2 wrapped, never edited) - follow 0223 (0224 / 0225 / 0227 /
+  // 0228 are other workstreams' numbers, absent on this branch); the window grows by those two names (35 -> 37); the order
+  // before them is unchanged.
+  assert.deepEqual(migrations.slice(-37), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -222,7 +228,11 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222): Addendum D, exact-input revalidation.
     '0222_cross_topic_knowledge_links_01_exact_input_revalidation_v1.sql',
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223): the capture source order.
-    '0223_cross_topic_knowledge_links_01_capture_source_order_v1.sql'],
+    '0223_cross_topic_knowledge_links_01_capture_source_order_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0226, Task 6 B4): the unpaid PARKED backoff.
+    '0226_cross_topic_knowledge_links_01_parked_unpaid_backoff_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0229, Task 6 B follow-up): the claim fence, heartbeat and head of order.
+    '0229_cross_topic_knowledge_links_01_analysis_claim_fence_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');

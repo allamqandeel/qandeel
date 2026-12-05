@@ -4,7 +4,9 @@ import { StaleConversationalFocusContextError } from '../conversational-focus/co
 import { ConversationThreadIntegrityError } from '../thread-establishment/conversation-thread-runtime.types';
 import { ConversationThreadLifecycleIntegrityError, StaleThreadIdentityContextError } from '../thread-lifecycle/conversation-thread-lifecycle-runtime.types';
 import { ConversationSemanticRuntimeRepository } from './conversation-semantic-runtime.repository';
-import { ConversationSemanticIntegrityError, type CommitCallHalfWithFullSemanticChainRequest, type CommitFinalizedExchangeWithFullSemanticChainRequest } from './conversation-semantic-runtime.types';
+import { CallHalfOrderError, ConversationSemanticIntegrityError, type CommitCallHalfWithFullSemanticChainRequest, type CommitFinalizedExchangeWithFullSemanticChainRequest } from './conversation-semantic-runtime.types';
+
+const TOKEN = '12121212-1212-4121-8121-121212121212';
 
 const SESSION = '33333333-3333-4333-8333-333333333333';
 const USER = '44444444-4444-4444-8444-444444444444';
@@ -63,7 +65,9 @@ describe('ConversationSemanticRuntimeRepository (cases 45-49)', () => {
       'get_conversation_thread_identity_dossier_page_v1',
       // RE-ANCHORED by CTKL-01 Addendum D (migration 0222; declared): the ONE FINAL coordinator is its v2, which revalidates
       // exactly current_sp and the world Thread identity version; v1 is executable by no role.
-      'commit_finalized_exchange_with_full_semantic_chain_v2',
+      // RE-ANCHORED by CTKL-01 T6-B (migration 0229; declared): the API reaches v2 only through the FENCED command, which
+      // takes the Session clock first, checks the claim and the head of order, and runs v2 in the same transaction.
+      'server_commit_finalized_exchange_v1',
     ]);
   });
 
@@ -82,18 +86,25 @@ describe('ConversationSemanticRuntimeRepository (cases 45-49)', () => {
     await new ConversationSemanticRuntimeRepository(api(rpc)).commitCallHalfWithFullSemanticChain(half).catch(() => undefined);
     expect(rpc).toHaveBeenCalledTimes(1);
     const [name, body] = rpc.mock.calls[0] as [string, Record<string, unknown>];
-    expect(name).toBe('commit_conversation_units_call_half_v2');
+    // RE-ANCHORED by CTKL-01 T6-B (migration 0229; declared): the fenced half command, v2's 39 arguments plus the claim token.
+    expect(name).toBe('server_commit_call_analysis_half_v1');
     expect([body.p_expected_current_sp, body.p_expected_world_thread_identity_version]).toEqual([4, 2]);
     expect(Object.keys(body).filter((key) => key.includes('same_sp_event_sequence'))).toEqual([]);
-    expect(Object.keys(body)).toHaveLength(39);
+    expect(Object.keys(body)).toHaveLength(40);
+    expect(body.p_claim_token).toBeNull();
+    await new ConversationSemanticRuntimeRepository(api(rpc)).commitCallHalfWithFullSemanticChain({ ...half, claimToken: TOKEN }).catch(() => undefined);
+    expect((rpc.mock.calls[1] as [string, Record<string, unknown>])[1].p_claim_token).toBe(TOKEN);
   });
 
   it('46. the commit body carries identity, coordinates, the five canonical payloads, provenance and BOTH exact input versions (current_sp, world identity; 0222) - no SP, sequence, from value, label or Home', async () => {
     const rpc = jest.fn().mockResolvedValue([COMMITTED]);
     await new ConversationSemanticRuntimeRepository(api(rpc)).commitFinalizedExchangeWithFullSemanticChain(REQUEST);
     const body = rpc.mock.calls[0][1] as Record<string, unknown>;
+    // RE-ANCHORED by CTKL-01 T6-B (0229; declared): plus the claim token (null on the written request path).
+    expect(body.p_claim_token).toBeNull();
     expect(Object.keys(body).sort()).toEqual([
       'p_assistant_batch_id', 'p_assistant_focus_units', 'p_assistant_lifecycle_units', 'p_assistant_live_focus_units', 'p_assistant_source_turn_id', 'p_assistant_thread_units', 'p_assistant_units',
+      'p_claim_token',
       'p_continuity_evaluator_version', 'p_continuity_model', 'p_continuity_policy_version', 'p_continuity_prompt_version', 'p_continuity_provider', 'p_continuity_schema_version',
       'p_evaluator_version', 'p_expected_current_sp', 'p_expected_world_thread_identity_version',
       'p_focus_evaluator_version', 'p_focus_model', 'p_focus_policy_version', 'p_focus_prompt_version', 'p_focus_provider', 'p_focus_schema_version',
@@ -153,6 +164,25 @@ describe('ConversationSemanticRuntimeRepository (cases 45-49)', () => {
       new DataApiError(409),
     ]) {
       await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(notStale))).commitFinalizedExchangeWithFullSemanticChain(REQUEST)).rejects.toBe(notStale);
+    }
+  });
+
+  it('47c. CTKL-01 T6-B (0229): the fenced commits carry the worker\'s claim token and type their two refusals as order refusals, nothing written', async () => {
+    const rpc = jest.fn().mockResolvedValue([COMMITTED]);
+    await new ConversationSemanticRuntimeRepository(api(rpc)).commitFinalizedExchangeWithFullSemanticChain({ ...REQUEST, claimToken: TOKEN });
+    expect((rpc.mock.calls[0] as [string, Record<string, unknown>])[1].p_claim_token).toBe(TOKEN);
+    for (const [message, reason] of [['CALL_ANALYSIS_NOT_HOLDER', 'NOT_HOLDER'], ['EXCHANGE_OUT_OF_ORDER', 'OUT_OF_ORDER']] as const) {
+      const refused = new DataApiError(500, { databaseCode: '55000', databaseMessage: message });
+      const exchange = new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(refused))).commitFinalizedExchangeWithFullSemanticChain(REQUEST);
+      await expect(exchange).rejects.toBeInstanceOf(CallHalfOrderError);
+      await expect(exchange).rejects.toMatchObject({ reason });
+    }
+    const notHolder = new DataApiError(500, { databaseCode: '55000', databaseMessage: 'CALL_ANALYSIS_NOT_HOLDER' });
+    const half = new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(notHolder))).commitCallHalfWithFullSemanticChain({ ...REQUEST, units: [], callId: 'c', callTurnIndex: 1, half: 'USER', sourceTurnId: 't', batchId: 'b' } as unknown as CommitCallHalfWithFullSemanticChainRequest);
+    await expect(half).rejects.toMatchObject({ name: 'CallHalfOrderError', reason: 'NOT_HOLDER' });
+    // Anything else keeps its own meaning: another code, or the same text under another code.
+    for (const other of [new DataApiError(500, { databaseCode: '22023', databaseMessage: 'CALL_ANALYSIS_NOT_HOLDER' }), new DataApiError(500, { databaseCode: '55000', databaseMessage: 'FULL_SEMANTIC_BATCH_INTEGRITY' })]) {
+      await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockRejectedValue(other))).commitFinalizedExchangeWithFullSemanticChain(REQUEST)).rejects.toBe(other);
     }
   });
 

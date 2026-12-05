@@ -118,6 +118,29 @@ function withoutLiveCallRecreations(text) {
 // writers as LITERALS and writes nothing (no statement in it inserts, updates, deletes, creates, alters, drops, grants or
 // revokes). Outside the two re-statements, the guard and its comments, 0222 must carry no Thread / Home substrate.
 const MIGRATION_0222 = '0222_cross_topic_knowledge_links_01_exact_input_revalidation_v1.sql';
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0229, Task 6 workstream B, 2026-12-06; declared): 0229 wraps 0222's two v2
+// coordinators in claim-fenced commands that pass v2's arguments through unchanged (so their argument lists name v2's
+// Thread-layer parameters and the world Thread-identity clock's version, exactly as v2's do), and its post-guard re-states
+// 0222's census (the analysis-context tables named as LITERALS, nothing written). Outside the two wrappers and that guard
+// it carries no Thread / Home substrate at all; the wrappers write nothing themselves (they call v2).
+const MIGRATION_0229 = '0229_cross_topic_knowledge_links_01_analysis_claim_fence_v1.sql';
+function without0229Wrappers(text) {
+  let rest = text.replace(/\r\n/gu, '\n');
+  for (const name of ['server_commit_call_analysis_half_v1', 'server_commit_finalized_exchange_v1']) {
+    const head = `CREATE FUNCTION public.${name}(`;
+    const start = rest.indexOf(head);
+    assert.ok(start >= 0 && rest.indexOf(head, start + 1) < 0, `${MIGRATION_0229} defines ${name} exactly once`);
+    const end = rest.indexOf('END;$$;\n', start);
+    assert.ok(end > start, `${MIGRATION_0229} ${name} ends`);
+    assert.doesNotMatch(rest.slice(start, end), /^\s*(?:INSERT|UPDATE|DELETE)\b/imu, `${MIGRATION_0229} ${name} writes nothing itself`);
+    rest = rest.slice(0, start) + rest.slice(end + 'END;$$;\n'.length);
+  }
+  const guardStart = rest.indexOf('-- 6. POST-GUARD');
+  const guardEnd = rest.indexOf('END$$;\n', guardStart);
+  assert.ok(guardStart >= 0 && guardEnd > guardStart, `${MIGRATION_0229} carries its post-guard`);
+  assert.doesNotMatch(rest.slice(guardStart, guardEnd), /^\s*(?:INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|GRANT|REVOKE)\b/imu, `${MIGRATION_0229}'s post-guard writes nothing`);
+  return rest.slice(0, guardStart) + rest.slice(guardEnd + 'END$$;\n'.length);
+}
 function without0222Restatements(text) {
   let rest = text.replace(/\r\n/gu, '\n');
   for (const name of ['commit_finalized_exchange_with_full_semantic_chain_v2', 'commit_conversation_units_call_half_v2']) {
@@ -412,6 +435,11 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
     // exactly as the 0221 / 0222 verifiers do (to prove attribution, ownership, Same-SP and history against real committed
     // turns), and never imports this evaluator.
     'database/verify-ctkl-01-aea-integrity.mjs',
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 RE-ANCHOR (0229, Task 6 workstream B, 2026-12-06; declared): the 0229 verifier commits
+    // real exchanges through 0229's fenced FINAL command (and so the v2 coordinator) with the frozen TE-01 provenance exactly
+    // as the 0222 verifier does (to prove the claim fence, the heartbeat and the head of order against real committed
+    // history), and never imports this evaluator.
+    'database/verify-migration-0229.mjs',
   ];
   for (const file of [...listFiles(join(rootPath, 'apps/api/scripts')), ...listFiles(join(rootPath, 'apps/mobile/src')), ...listFiles(join(rootPath, 'database'))].map((f) => relative(f))) {
     if (B2B2_DATABASE_FILES.includes(file)) {
@@ -695,7 +723,9 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
         // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222; declared): outside its two v1 re-statements and its deploy
         // guard (see without0222Restatements), 0222 carries no Thread / Home substrate at all (not even the clock's name).
         : name === MIGRATION_0222 ? without0222Restatements(read(`database/migrations/${name}`))
-          : read(`database/migrations/${name}`);
+          // RE-ANCHORED by CTKL-01 (0229; declared): see without0229Wrappers.
+          : name === MIGRATION_0229 ? without0229Wrappers(read(`database/migrations/${name}`))
+            : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /thread_id|thread_establish|home_anchor|canonical_spatial|ThreadEstablished|conversation_threads|thread_home/iu, `${name} carries no Thread / Home substrate`);
   }
   assert.ok(!existsSync(new URL('database/verify-thread-establishment.mjs', root)));

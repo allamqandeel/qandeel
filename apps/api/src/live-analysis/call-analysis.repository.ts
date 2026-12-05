@@ -27,6 +27,12 @@ export type CallAnalysisClaim =
 
 export type CallAnalysisSettleOutcome = 'COMPLETE' | 'RELEASE' | 'PROVIDER_FAILURE' | 'INTEGRITY_FAILURE';
 
+/** CTKL-01 T6-B (0229): the claim's heartbeat - RENEWED while the claim is live, LOST once it lapsed or moved, never revived. */
+export interface CallAnalysisRenewal {
+  readonly outcome: 'RENEWED' | 'LOST' | 'NOT_FOUND';
+  readonly leaseUntil: string | null;
+}
+
 export interface CallAnalysisSettlement {
   readonly outcome: 'SETTLED' | 'ALREADY_SETTLED' | 'NOT_HOLDER' | 'NOT_FOUND';
   readonly queueState: string | null;
@@ -51,6 +57,8 @@ export interface CallAnalysisStore {
     sessionId: string; callId: string | null; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string;
     outcome: CallAnalysisSettleOutcome; failureCode: string | null;
   }): Promise<CallAnalysisSettlement>;
+  /** CTKL-01 T6-B (0229): extends the live claim of the item (the heartbeat). Optional: a store without it never renews. */
+  renew?(input: { sessionId: string; callId: string | null; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string }): Promise<CallAnalysisRenewal>;
   readTurns(userId: string, sessionId: string, turnIds: readonly string[]): Promise<readonly ConversationTurn[]>;
   listUnsettledExchanges(limit: number): Promise<readonly UnsettledCallExchange[]>;
   readCallContext(userId: string, sessionId: string, callId: string, limit: number): Promise<unknown>;
@@ -111,6 +119,16 @@ export class CallAnalysisRepository implements CallAnalysisStore {
     );
     if (!row) throw new Error('The call analysis settlement returned no row.');
     return { outcome: row.outcome, queueState: row.queue_state, nextAttemptAt: row.next_attempt_at };
+  }
+
+  async renew(input: { sessionId: string; callId: string | null; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string }): Promise<CallAnalysisRenewal> {
+    const row = first<{ outcome: CallAnalysisRenewal['outcome']; lease_until: string | null }>(
+      await this.serviceApi.rpc('server_renew_call_analysis_claim_v1', {
+        p_session_id: input.sessionId, p_call_id: input.callId, p_call_turn_index: input.callTurnIndex, p_half: input.half, p_claim_token: input.claimToken,
+      }),
+    );
+    if (!row || (row.outcome !== 'RENEWED' && row.outcome !== 'LOST' && row.outcome !== 'NOT_FOUND')) throw new Error('The call analysis renewal returned an unknown outcome.');
+    return { outcome: row.outcome, leaseUntil: row.lease_until };
   }
 
   async readFailureClass(userId: string, sourceTurnId: string): Promise<string | null> {

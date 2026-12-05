@@ -916,6 +916,17 @@ describe('S8B-05 CP3: call half establishment and the shared background permit',
     expect(b.h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
   });
 
+  it('CTKL-01 T6-B (0229): the worker\'s claim token rides with the half commit and with its replay (both fenced)', async () => {
+    const b = halfBuild();
+    await b.service.establishCallHalf(USER, userHalf, generatingUser, { claimToken: 'token-h' });
+    expect(b.commitCallHalfWithFullSemanticChain.mock.calls[0][0].claimToken).toBe('token-h');
+    const stored = halfBuild({ snapshot: () => complete(USER_BATCH, 'USER', 1, 2, 2), commit: async (r) => ({ ...halfResult(r), outcome: 'REPLAYED' }) });
+    await stored.service.establishCallHalf(USER, userHalf, generatingUser, { claimToken: 'token-r' });
+    expect(stored.commitCallHalfWithFullSemanticChain.mock.calls.map((c) => c[0].claimToken)).toEqual(['token-r']);
+    const refused = halfBuild({ commit: async () => { throw new CallHalfOrderError('NOT_HOLDER'); } });
+    await expect(refused.service.establishCallHalf(USER, userHalf, generatingUser, { claimToken: 'stale' })).rejects.toMatchObject({ reason: 'NOT_HOLDER' });
+  });
+
   it('an empty reply is the zero-unit batch: no segmentation call, no focus call, one half commit', async () => {
     const b = halfBuild();
     const empty = turn({ id: ASSISTANT_TURN, role: 'ASSISTANT', content: '', source_turn_id: USER_TURN });
@@ -1544,6 +1555,43 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a failed writt
     withDurable(h);
     const partial = { userTurn: exchange.userTurn };
     expect(await build(h).service.establish(USER, partial)).toBe(partial);
+  });
+
+  // CTKL-01 T6-B (0229): the fenced exchange commit. The worker's claim token reaches the commit; the written request path
+  // carries none. An order refusal (OUT_OF_ORDER: an earlier item of the session is open; NOT_HOLDER: the order holds this
+  // exchange) is never retried provider-free and never recorded as an analysis failure: the request hands the exchange to
+  // the durable order and answers PENDING, exactly like the deferral.
+  it('0229: the worker\'s claim token reaches the exchange commit; the written request path sends none', async () => {
+    const worker = harness();
+    await build(worker).service.establishExchange(USER, exchange.userTurn, exchange.assistantTurn as ConversationTurn,
+      { backgroundPermitHeld: true, analysisPath: 'CALL_EXCHANGE', claimToken: 'token-1' });
+    expect(worker.commitRequests[0].claimToken).toBe('token-1');
+    const request = harness();
+    withDurable(request);
+    await build(request).service.establish(USER, exchange);
+    expect('claimToken' in request.commitRequests[0]).toBe(false);
+  });
+
+  it.each([['OUT_OF_ORDER'], ['NOT_HOLDER']] as const)('0229: a written commit refused for order (%s) joins the durable order and answers PENDING - no provider-free retry, no FAILED record', async (reason) => {
+    const h = harness({ commit: async () => { throw new CallHalfOrderError(reason); } });
+    const d = withDurable(h);
+    const b = build(h);
+    const result = await b.service.establish(USER, exchange);
+    expect([result.semanticEstablishment, result.temporal]).toEqual(['PENDING', undefined]);
+    expect(h.commitRequests).toHaveLength(1);
+    expect(h.commitRequests.every((r) => r.userBatchId === USER_BATCH)).toBe(true);
+    expect(d.requests.map((r) => r.userTurnId)).toEqual([USER_TURN]);
+    expect(d.recorded.map((r) => r.outcome)).toEqual(['DEFERRED']);
+  });
+
+  it('0229: on the worker\'s exchange path a fence refusal stays an order refusal (the worker releases it uncounted), never an outage', async () => {
+    const h = harness({ commit: async () => { throw new CallHalfOrderError('NOT_HOLDER'); } });
+    const d = withDurable(h);
+    const refused = build(h).service.establishExchange(USER, exchange.userTurn, exchange.assistantTurn as ConversationTurn,
+      { backgroundPermitHeld: true, analysisPath: 'CALL_EXCHANGE', claimToken: 'stale-token' });
+    await expect(refused).rejects.toBeInstanceOf(CallHalfOrderError);
+    await expect(refused).rejects.toMatchObject({ reason: 'NOT_HOLDER' });
+    expect(d.recorded).toEqual([]);
   });
 
   it('a runtime without the recovery command keeps today\'s behaviour exactly (503)', async () => {

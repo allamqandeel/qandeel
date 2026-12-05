@@ -177,6 +177,12 @@ export interface SemanticEstablishmentOptions {
   readonly mode?: FocusEvaluationMode;
   readonly analysisPath?: 'TEXT' | 'CALL_HALF' | 'CALL_EXCHANGE';
   readonly attempt?: number;
+  /**
+   * CTKL-01 T6-B (migration 0229): the call analysis worker's claim token for the item it establishes. The commit is
+   * fenced by it: a worker whose claim lapsed or was transferred commits nothing (CallHalfOrderError NOT_HOLDER).
+   * Absent on the written request path.
+   */
+  readonly claimToken?: string;
 }
 
 /** INTEL-RECOVERY-01: the content-free codes one establishment collected (whole-turn units, focus repairs, holds). */
@@ -316,6 +322,9 @@ export class ConversationSemanticEstablishmentService {
     try {
       return await this.establishExchange(userId, userTurn, assistantTurn, { analysisPath: 'TEXT' });
     } catch (error) {
+      // CTKL-01 T6-B (0229): an order refusal (the exchange belongs to the durable order, or an earlier item is open) is
+      // never retried here, provider-free or otherwise: the request hands the exchange to the order (recoverDurably).
+      if (error instanceof CallHalfOrderError) throw error;
       const failureClass = semanticFailureClass(error);
       if (!TEXT_PROVIDER_FREE_NOW.has(failureClass) && !(await this.paidAttemptsSpent(userId, userTurn, failureClass))) throw error;
       return this.establishExchange(userId, userTurn, assistantTurn, { analysisPath: 'TEXT', mode: 'PROVIDER_FREE' });
@@ -378,7 +387,7 @@ export class ConversationSemanticEstablishmentService {
     const notes = new DiagnosticNotes();
     const path = options.analysisPath ?? 'TEXT';
     try {
-      const delivery = await this.run(userId, userTurn, assistantTurn, options.backgroundPermitHeld === true, options.mode ?? 'PROVIDER', notes);
+      const delivery = await this.run(userId, userTurn, assistantTurn, options.backgroundPermitHeld === true, options.mode ?? 'PROVIDER', notes, options.claimToken);
       await this.recordEstablished(userId, userTurn, path, options, notes);
       return delivery;
     } catch (error) {
@@ -441,7 +450,7 @@ export class ConversationSemanticEstablishmentService {
   }
 
   private async run(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn, backgroundPermitHeld: boolean,
-    mode: FocusEvaluationMode, notes: DiagnosticNotes): Promise<ConversationLiveDelivery> {
+    mode: FocusEvaluationMode, notes: DiagnosticNotes, claimToken?: string): Promise<ConversationLiveDelivery> {
     // B. Stable automatic identities: technical idempotency, exactly T-03A2's.
     const userBatchId = automaticCommitBatchId(userTurn.id);
     const assistantBatchId = automaticCommitBatchId(assistantTurn.id);
@@ -464,7 +473,7 @@ export class ConversationSemanticEstablishmentService {
       : await this.permits.acquire(userId, 'TEXT_SEMANTIC_ANALYSIS', { respectCriticalWindow: false, maxWaitMs: TEXT_SEMANTIC_PERMIT_WAIT_MS });
     if (!backgroundPermitHeld && permit === null) throw new ConversationSemanticUnavailableError('BACKGROUND_CAPACITY_DEFERRED');
     try {
-      return await this.runEstablishment(userId, userTurn, assistantTurn, snapshots, userBatchId, assistantBatchId, mode, notes);
+      return await this.runEstablishment(userId, userTurn, assistantTurn, snapshots, userBatchId, assistantBatchId, mode, notes, claimToken);
     } finally {
       await permit?.release();
     }
@@ -479,6 +488,7 @@ export class ConversationSemanticEstablishmentService {
     assistantBatchId: string,
     mode: FocusEvaluationMode,
     notes: DiagnosticNotes,
+    claimToken?: string,
   ): Promise<ConversationLiveDelivery> {
     // D. One authoritative context, read outside any database lock.
     let context = await this.repository.readRuntimeContext({ sessionId: userTurn.session_id, userId });
@@ -524,6 +534,8 @@ export class ConversationSemanticEstablishmentService {
           ...evaluated.liveFocusProvenance,
           expectedCurrentSp: context.token.currentSp,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
+          // CTKL-01 T6-B (0229): the worker's claim fences its commit; the written request path has none.
+          ...(claimToken === undefined ? {} : { claimToken }),
         });
         await this.recordUnderstandings(userId, userTurn.session_id, notes,
           new Map([...committed.user_units, ...committed.assistant_units].map((unit) => [unit.id, unit.session_position])));
@@ -561,7 +573,7 @@ export class ConversationSemanticEstablishmentService {
     assertCallHalfRelation(item, turn);
     const notes = new DiagnosticNotes();
     try {
-      const established = await this.runCallHalf(userId, item, turn, options.mode ?? 'PROVIDER', notes);
+      const established = await this.runCallHalf(userId, item, turn, options.mode ?? 'PROVIDER', notes, options.claimToken);
       if (established.outcome === 'COMMITTED') await this.recordEstablished(userId, turn, 'CALL_HALF', options, notes);
       return established;
     } catch (error) {
@@ -570,12 +582,15 @@ export class ConversationSemanticEstablishmentService {
     }
   }
 
-  private async runCallHalf(userId: string, item: CallHalfItem, turn: ConversationTurn, mode: FocusEvaluationMode, notes: DiagnosticNotes): Promise<CallHalfEstablishment> {
+  private async runCallHalf(userId: string, item: CallHalfItem, turn: ConversationTurn, mode: FocusEvaluationMode, notes: DiagnosticNotes,
+    claimToken?: string): Promise<CallHalfEstablishment> {
     const commit = this.repository.commitCallHalfWithFullSemanticChain?.bind(this.repository);
     if (!commit) throw new ConversationSemanticIntegrityError('INVALID_CALL_HALF_RELATION');
     // B. The stable automatic identity, exactly T-03A2's.
     const batchId = automaticCommitBatchId(turn.id);
-    const coordinates = { sessionId: turn.session_id, userId, callId: item.callId, callTurnIndex: item.callTurnIndex, half: item.half, sourceTurnId: turn.id, batchId };
+    // CTKL-01 T6-B (0229): the worker's claim token rides with every commit of the half, the replay included (fenced).
+    const coordinates = { sessionId: turn.session_id, userId, callId: item.callId, callTurnIndex: item.callTurnIndex, half: item.half, sourceTurnId: turn.id, batchId,
+      ...(claimToken === undefined ? {} : { claimToken }) };
     // A half already in storage is replayed through the coordinator, which settles its item; nothing is evaluated.
     const replay = async (): Promise<CallHalfEstablishment> => this.halfFrom(turn.session_id, await commit({ ...coordinates, ...EMPTY_HALF_REPLAY }));
 
@@ -1000,6 +1015,9 @@ const INPUT_REJECTION_REASONS: ReadonlySet<string> = new Set([
 
 function classifyEstablishmentFailure(error: unknown): never {
   if (error instanceof ConversationSemanticIntegrityError || error instanceof ConversationSemanticUnavailableError) throw error;
+  // CTKL-01 T6-B (0229): an order refusal of the fenced exchange commit (NOT_HOLDER, OUT_OF_ORDER) stays what it is: the
+  // worker releases the item uncounted, the written request hands the exchange to the order. Never an outage.
+  if (error instanceof CallHalfOrderError) throw error;
   // The reused T-03B2b3 / T-03B3 mappers report their integrity failures in their own classes; they stay integrity.
   if (error instanceof ConversationThreadIntegrityError || error instanceof ConversationThreadLifecycleIntegrityError) throw error;
   // PROD-SEC-02: the request's foreground deadline stopped the walk before a further provider call. Nothing

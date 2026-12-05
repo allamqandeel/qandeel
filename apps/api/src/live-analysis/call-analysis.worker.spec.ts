@@ -61,8 +61,9 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
     const { w, semantic, permits, release } = worker(store);
     (w as unknown as { stopped: boolean }).stopped = false;
     await w.drain(SESSION);
+    // RE-ANCHORED by CTKL-01 T6-B (0229): the worker hands its claim token to the establishment (the commit is fenced by it).
     expect(semantic.establishExchange).toHaveBeenCalledWith(USER, expect.objectContaining({ id: 'p1' }), expect.objectContaining({ id: 'ap1' }),
-      { backgroundPermitHeld: true, mode: 'PROVIDER', analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+      { backgroundPermitHeld: true, mode: 'PROVIDER', analysisPath: 'CALL_EXCHANGE', attempt: 1, claimToken: expect.any(String) });
     expect(semantic.establishCallHalf.mock.calls.map((c) => [(c as unknown[])[1], ((c as unknown[])[2] as ConversationTurn).status])).toEqual([
       [{ callId: CALL, callTurnIndex: 1, half: 'USER' }, 'GENERATING'],
       [{ callId: CALL, callTurnIndex: 1, half: 'ASSISTANT' }, 'COMPLETED'],
@@ -117,7 +118,8 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
       (w as unknown as { stopped: boolean }).stopped = false;
       await w.drain(SESSION);
       expect(store.readFailureClass).toHaveBeenCalledWith(USER, 'u1');
-      expect((semantic.establishCallHalf.mock.calls[0] as unknown[])[3]).toEqual({ mode: expected, attempt: 4 });
+      // RE-ANCHORED by CTKL-01 T6-B (0229): the worker hands its claim token to the establishment (the commit is fenced by it).
+      expect((semantic.establishCallHalf.mock.calls[0] as unknown[])[3]).toEqual({ mode: expected, attempt: 4, claimToken: expect.any(String) });
     }
   });
 
@@ -127,7 +129,8 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
     (w as unknown as { stopped: boolean }).stopped = false;
     await w.drain(SESSION);
     expect(store.readFailureClass).not.toHaveBeenCalled();
-    expect((semantic.establishCallHalf.mock.calls[0] as unknown[])[3]).toEqual({ mode: 'PROVIDER', attempt: 3 });
+    // RE-ANCHORED by CTKL-01 T6-B (0229): the worker hands its claim token to the establishment (the commit is fenced by it).
+    expect((semantic.establishCallHalf.mock.calls[0] as unknown[])[3]).toEqual({ mode: 'PROVIDER', attempt: 3, claimToken: expect.any(String) });
   });
 
   it('no permit within the bound: released uncounted, nothing read, nothing established', async () => {
@@ -361,8 +364,9 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): call-less EXCHANGE items of a d
     const { w, semantic } = worker(store, { attentionSettlement: attention });
     (w as unknown as { stopped: boolean }).stopped = false;
     await w.drain(SESSION);
+    // RE-ANCHORED by CTKL-01 T6-B (0229): the worker hands its claim token to the establishment (the commit is fenced by it).
     expect(semantic.establishExchange).toHaveBeenCalledWith(USER, expect.objectContaining({ id: 'r1' }), expect.objectContaining({ id: 'ar1' }),
-      { backgroundPermitHeld: true, mode: 'PROVIDER', analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+      { backgroundPermitHeld: true, mode: 'PROVIDER', analysisPath: 'CALL_EXCHANGE', attempt: 1, claimToken: expect.any(String) });
     expect(store.inputs.map((i) => [i.callId, i.callTurnIndex, i.half, i.outcome])).toEqual([[null, 1, 'EXCHANGE', 'COMPLETE']]);
     expect(attention.settle).not.toHaveBeenCalled();
     expect(semantic.establishCallHalf).not.toHaveBeenCalled();
@@ -420,7 +424,8 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): call-less EXCHANGE items of a d
     (b.w as unknown as { stopped: boolean }).stopped = false;
     await b.w.drain(SESSION);
     expect(b.semantic.establishExchange).toHaveBeenCalledTimes(1);
-    expect((b.semantic.establishExchange.mock.calls[0] as unknown[])[3]).toEqual({ backgroundPermitHeld: true, mode: 'PROVIDER', analysisPath: 'CALL_EXCHANGE', attempt: 2 });
+    // RE-ANCHORED by CTKL-01 T6-B (0229): the worker hands its claim token to the establishment (the commit is fenced by it).
+    expect((b.semantic.establishExchange.mock.calls[0] as unknown[])[3]).toEqual({ backgroundPermitHeld: true, mode: 'PROVIDER', analysisPath: 'CALL_EXCHANGE', attempt: 2, claimToken: expect.any(String) });
     expect(reclaimed.inputs.map((i) => [i.callId, i.outcome])).toEqual([[null, 'COMPLETE']]);
   });
 
@@ -432,5 +437,171 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): call-less EXCHANGE items of a d
     await w.drain(SESSION);
     expect(semantic.establishCallHalf).not.toHaveBeenCalled();
     expect(store.inputs.map((i) => [i.outcome, i.failureCode])).toEqual([['INTEGRITY_FAILURE', 'CALL_ANALYSIS_ORDER_INVALID']]);
+  });
+});
+
+/**
+ * CTKL-01 T6-B (migration 0229, coordinator follow-ups 1 - 3): the claim's token fences the commit, the claim has a heartbeat
+ * while the provider is asked, and an item that settled for good wakes the post-response frontier. The store below models
+ * 0191 / 0229's lease rules exactly: a claim lasts the item lease (120 s); another worker's claim answers WAITING while it is
+ * live and takes the item once it lapsed; a renewal extends only a LIVE claim (never revives one); the commit's fence admits
+ * only the holder of the live claim.
+ */
+describe('CTKL-01 T6-B (0229): the claim fence, the heartbeat and the frontier wake', () => {
+  const LEASE_MS = 120_000;
+  function leasedStore() {
+    const item = { token: null as string | null, leaseUntil: 0, state: 'PENDING' as 'PENDING' | 'CLAIMED' | 'COMPLETE', attempts: 0 };
+    const commits: string[] = [];
+    const renewals: string[] = [];
+    const store: CallAnalysisStore & { item: typeof item; commits: string[]; renewals: string[]; claims: string[]; answers: string[]; fence(token: string | undefined): void } = {
+      item, commits, renewals, claims: [], answers: [],
+      listSessions: jest.fn(async () => [{ sessionId: SESSION, userId: USER }]),
+      claim: jest.fn(async (_session: string, token: string) => {
+        store.claims.push(token);
+        if (item.state === 'COMPLETE') { store.answers.push('IDLE'); return { outcome: 'IDLE' as const }; }
+        if (item.state === 'CLAIMED' && item.leaseUntil > Date.now() && item.token !== token) {
+          store.answers.push('WAITING');
+          return { outcome: 'WAITING' as const, nextAttemptAt: new Date(item.leaseUntil).toISOString() };
+        }
+        store.answers.push('CLAIMED');
+        item.state = 'CLAIMED'; item.token = token; item.leaseUntil = Date.now() + LEASE_MS; item.attempts += 1;
+        return claimed('USER', 1, 'u1', null, item.attempts);
+      }),
+      renew: jest.fn(async (input) => {
+        renewals.push(input.claimToken);
+        if (item.state !== 'CLAIMED' || item.token !== input.claimToken || item.leaseUntil <= Date.now()) return { outcome: 'LOST' as const, leaseUntil: null };
+        item.leaseUntil = Date.now() + LEASE_MS;
+        return { outcome: 'RENEWED' as const, leaseUntil: new Date(item.leaseUntil).toISOString() };
+      }),
+      settle: jest.fn(async (input) => {
+        if (item.token !== input.claimToken) return { outcome: 'NOT_HOLDER' as const, queueState: item.state, nextAttemptAt: null };
+        item.token = null; item.leaseUntil = 0;
+        if (input.outcome === 'RELEASE' && item.state === 'CLAIMED') item.state = 'PENDING';
+        return { outcome: item.state === 'COMPLETE' ? 'ALREADY_SETTLED' as const : 'SETTLED' as const, queueState: item.state, nextAttemptAt: null };
+      }),
+      /** 0229's fence: the holder of the LIVE claim, or CALL_ANALYSIS_NOT_HOLDER with nothing written. */
+      fence(token: string | undefined) {
+        if (item.state !== 'CLAIMED' || token === undefined || item.token !== token || item.leaseUntil <= Date.now()) throw new CallHalfOrderError('NOT_HOLDER');
+        commits.push(token);
+        item.state = 'COMPLETE';
+      },
+      readTurns: jest.fn(async (_user, _session, ids: readonly string[]) => ids.map((id) => turn(id, 'USER', 'COMPLETED'))),
+      listUnsettledExchanges: jest.fn(async () => []),
+      readCallContext: jest.fn(async () => []),
+      storeSafety: jest.fn(async () => 'STORED'),
+      closeEndedExchange: jest.fn(async () => 'CLOSED'),
+    };
+    return store;
+  }
+  /** A half whose provider work takes `ms`, then commits through the store's fence with the token it was given. */
+  const slowHalf = (store: ReturnType<typeof leasedStore>, ms: number) => jest.fn(async (_user: string, _item: unknown, _turn: unknown, options?: { claimToken?: string }) => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    store.fence(options?.claimToken);
+    return { outcome: 'COMMITTED' as const, delivery };
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  it('the token the worker claimed with is the token its establishment commits with (half and exchange)', async () => {
+    const store = fakeStore([claimed('USER', 1, 'u1'), claimed('EXCHANGE', 2, 'p2', 'ap2')]);
+    const { w, semantic } = worker(store);
+    (w as unknown as { stopped: boolean }).stopped = false;
+    await w.drain(SESSION);
+    const tokens = (store.claim as jest.Mock).mock.calls.map((call) => (call as unknown[])[1]);
+    expect(((semantic.establishCallHalf.mock.calls[0] as unknown[])[3] as { claimToken: string }).claimToken).toBe(tokens[0]);
+    expect(((semantic.establishExchange.mock.calls[0] as unknown[])[3] as { claimToken: string }).claimToken).toBe(tokens[1]);
+    expect(tokens[0]).not.toBe(tokens[1]);
+  });
+
+  it('a long provider call keeps its claim: the heartbeat renews it, a second worker answers WAITING, and the holder commits', async () => {
+    jest.useFakeTimers({ now: 1_000_000 });
+    const store = leasedStore();
+    const a = worker(store);
+    a.semantic.establishCallHalf = slowHalf(store, 200_000);
+    (a.w as unknown as { stopped: boolean }).stopped = false;
+    const draining = a.w.drain(SESSION);
+    await jest.advanceTimersByTimeAsync(150_000);
+    // 150 s after the claim - past the 120 s item lease - another instance's worker asks for the same session.
+    const b = worker(store);
+    (b.w as unknown as { stopped: boolean }).stopped = false;
+    await b.w.drain(SESSION);
+    await b.w.stop();
+    expect(b.semantic.establishCallHalf).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(60_000);
+    await draining;
+    await a.w.stop();
+    // A claims, B (150 s later) answers WAITING, A commits, A's next claim finds the order empty.
+    expect(store.answers).toEqual(['CLAIMED', 'WAITING', 'IDLE']);
+    expect(store.commits).toEqual([store.claims[0]]);
+    expect(store.renewals.length).toBeGreaterThanOrEqual(6);
+    expect(store.renewals.every((token) => token === store.claims[0])).toBe(true);
+    expect(store.item.state).toBe('COMPLETE');
+  });
+
+  it('a worker whose claim lapsed and moved commits nothing: the fence refuses it (NOT_HOLDER), it is released uncounted, and the holder commits once', async () => {
+    jest.useFakeTimers({ now: 2_000_000 });
+    const store = leasedStore();
+    const a = worker(store);
+    a.semantic.establishCallHalf = slowHalf(store, 200_000);
+    // The stalled worker's heartbeat never reaches the database (every renewal is lost in transport).
+    store.renew = jest.fn(async () => { throw new Error('socket hang up'); });
+    (a.w as unknown as { stopped: boolean }).stopped = false;
+    const draining = a.w.drain(SESSION);
+    await jest.advanceTimersByTimeAsync(130_000);
+    const b = worker(store);
+    b.semantic.establishCallHalf = slowHalf(store, 10_000);
+    (b.w as unknown as { stopped: boolean }).stopped = false;
+    const takeover = b.w.drain(SESSION);
+    await jest.advanceTimersByTimeAsync(80_000);
+    await Promise.all([draining, takeover]);
+    await a.w.stop();
+    await b.w.stop();
+    // A claims; its claim lapses unrenewed; B takes it over (transfer); A's commit is fenced; B commits once.
+    expect(store.answers.slice(0, 2)).toEqual(['CLAIMED', 'CLAIMED']);
+    expect(store.commits).toEqual([store.claims[1]]);
+    const settledA = a.observations.filter((o) => o.kind === 'SETTLED');
+    expect(settledA.map((o) => (o as { outcome: string }).outcome)).toEqual(['RELEASE']);
+    expect(settledA.map((o) => (o as { failure: string | null }).failure)).toEqual([null]);
+  });
+
+  it('the heartbeat stops at the first LOST (observed, never retried) and at its bound', async () => {
+    jest.useFakeTimers({ now: 3_000_000 });
+    const lost = leasedStore();
+    const a = worker(lost);
+    a.semantic.establishCallHalf = slowHalf(lost, 100_000);
+    lost.renew = jest.fn(async () => ({ outcome: 'LOST' as const, leaseUntil: null }));
+    (a.w as unknown as { stopped: boolean }).stopped = false;
+    const draining = a.w.drain(SESSION);
+    await jest.advanceTimersByTimeAsync(100_000);
+    await draining;
+    await a.w.stop();
+    expect(lost.renew).toHaveBeenCalledTimes(1);
+    expect(a.observations.filter((o) => o.kind === 'HEARTBEAT').map((o) => (o as { outcome: string }).outcome)).toEqual(['LOST']);
+
+    const bounded = leasedStore();
+    const c = worker(bounded);
+    c.semantic.establishCallHalf = slowHalf(bounded, 650_000);
+    (c.w as unknown as { stopped: boolean }).stopped = false;
+    const long = c.w.drain(SESSION);
+    await jest.advanceTimersByTimeAsync(650_000);
+    await long;
+    await c.w.stop();
+    // 600 s bound / 30 s beat: 19 renewals (the last at 570 s, live until 690 s), then the 20th beat finds the bound reached
+    // and stops - a worker still busy then loses the claim 120 s later (transferable); this one committed at 650 s.
+    expect(bounded.renewals).toHaveLength(19);
+    expect(bounded.commits).toHaveLength(1);
+    expect(c.observations.filter((o) => o.kind === 'HEARTBEAT').map((o) => (o as { outcome: string }).outcome)).toEqual(['BOUND_REACHED']);
+  });
+
+  it('frontier wake: an item that settled for good (COMPLETE / ABANDONED_INTEGRITY) wakes the person\'s frontier; a PARKED or RETRY_WAIT one does not; a failing wake fails nothing', async () => {
+    for (const [queueState, woken] of [['COMPLETE', true], ['ABANDONED_INTEGRITY', true], ['PARKED', false], ['RETRY_WAIT', false], ['PENDING', false]] as const) {
+      const store = fakeStore([claimed('USER', 1, 'u1')]);
+      store.settle = jest.fn(async () => ({ outcome: 'SETTLED' as const, queueState, nextAttemptAt: null }));
+      const frontierSettled = jest.fn(() => { throw new Error('publisher down'); });
+      const { w } = worker(store, { frontierSettled });
+      (w as unknown as { stopped: boolean }).stopped = false;
+      await expect(w.drain(SESSION)).resolves.toBeUndefined();
+      expect(frontierSettled.mock.calls).toEqual(woken ? [[USER]] : []);
+    }
   });
 });

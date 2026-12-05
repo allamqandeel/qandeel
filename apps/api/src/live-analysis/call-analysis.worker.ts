@@ -78,6 +78,14 @@ export const CALL_ANALYSIS_POLICY = Object.freeze({
   /** The latest a WAITING item's own timer is set (the scan covers anything later). */
   maxTimerMs: 30_000,
   sweepLimit: 20,
+  /**
+   * CTKL-01 T6-B (0229): the claim's heartbeat. Every heartbeatMs the worker extends its live claim to 0191's item lease
+   * (120 s) from now - one short statement, no lock or transaction held across the provider call. It stops on the first
+   * LOST (the claim lapsed or moved: never revived) and after maxClaimHoldMs (the bound: the claim then lapses within one
+   * lease and is transferable). A renewal lost in transport is retried at the next beat, inside the lease's margin.
+   */
+  heartbeatMs: 30_000,
+  maxClaimHoldMs: 600_000,
 });
 
 /** What the worker observed, for measurement only (no words, no content). */
@@ -93,7 +101,9 @@ export type CallAnalysisObservation =
     readonly kind: 'SETTLED'; readonly sessionId: string; readonly callTurnIndex: number; readonly half: CallAnalysisHalf;
     readonly outcome: CallAnalysisSettleOutcome; readonly failure: string | null; readonly queueState: string | null; readonly at: number;
   }
-  | { readonly kind: 'S3'; readonly sessionId: string; readonly callTurnIndex: number; readonly result: 'CLOSED' | 'LEFT_OPEN'; readonly at: number };
+  | { readonly kind: 'S3'; readonly sessionId: string; readonly callTurnIndex: number; readonly result: 'CLOSED' | 'LEFT_OPEN'; readonly at: number }
+  /** CTKL-01 T6-B (0229): the claim's heartbeat stopped because the claim was LOST, or at its bound. */
+  | { readonly kind: 'HEARTBEAT'; readonly sessionId: string; readonly callTurnIndex: number; readonly half: CallAnalysisHalf; readonly outcome: 'LOST' | 'BOUND_REACHED'; readonly at: number };
 
 /** S3's one gate after the call ended: the conversation's ONE fold and gate over the given reader (LiveCallReplyService). */
 export interface EndedCallSafety {
@@ -114,6 +124,12 @@ export interface CallAnalysisWorkerDeps {
   readonly now?: () => number;
   /** INTEL-LIVE-01 CP1: the attention settlement (0204), present only while the lane is ON. */
   readonly attentionSettlement?: CallAttentionSettlement;
+  /**
+   * CTKL-01 T6-B (frontier wake): told, never awaited, that an item of this person settled for good (COMPLETE or
+   * ABANDONED_INTEGRITY) - the frontier a post-response delivery of theirs may be waiting for. Best effort: a lost wake
+   * falls back to the consumer's own readiness backoff.
+   */
+  readonly frontierSettled?: (userId: string) => void;
 }
 
 /** INTEL-LIVE-01 CP1: the two 0204 settlement commands the worker uses. */
@@ -241,8 +257,24 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
       this.deps.observe?.({
         kind: 'SETTLED', sessionId, callTurnIndex: claim.callTurnIndex, half: claim.half, outcome, failure, queueState: settled.queueState, at: this.now(),
       });
+      // CTKL-01 T6-B (frontier wake): the item settled for good, so a post-response delivery waiting on it may run now.
+      if (settled.queueState === 'COMPLETE' || settled.queueState === 'ABANDONED_INTEGRITY') this.wakeFrontier(claim.userId);
     };
+    // CTKL-01 T6-B (0229): the claim's heartbeat runs from the claim until the item is settled.
+    const heartbeat = this.heartbeat(item);
+    try {
+      await this.processClaimed(sessionId, claim, token, settle);
+    } finally {
+      heartbeat.stop();
+    }
+  }
 
+  private async processClaimed(
+    sessionId: string,
+    claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>,
+    token: string,
+    settle: (outcome: CallAnalysisSettleOutcome, failure: string | null) => Promise<void>,
+  ): Promise<void> {
     // A1 §3: ONE permit for this item, before its context is read. L2 (M1): it waits while the reply is generating with
     // nothing heard yet. Not granted in time: released uncounted (RELEASE refunds the attempt) and asked again later.
     const permit = await this.deps.permits.acquire(claim.userId, 'CALL_ANALYSIS', {
@@ -260,7 +292,7 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
     }
     let released: Promise<void> | null = null;
     try {
-      const failure = await this.establish(sessionId, claim);
+      const failure = await this.establish(sessionId, claim, token);
       // The provider work is over: the slot goes back now, while the item is settled (the next item, here or anywhere,
       // need not wait for the settlement's round trip to find it free).
       released = permit.release();
@@ -288,19 +320,21 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
   private establish(
     sessionId: string,
     claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>,
+    token: string,
   ): Promise<{ readonly outcome: Exclude<CallAnalysisSettleOutcome, 'COMPLETE'>; readonly code: string | null } | null> {
     // CALL-ATTR-01: the claim's payer, session and committed source turn (the half's own turn; the USER turn of an EXCHANGE).
-    return runWithAiUsageAttribution({ userId: claim.userId, sessionId, sourceTurnId: claim.turnId }, () => this.establishAttributed(sessionId, claim));
+    return runWithAiUsageAttribution({ userId: claim.userId, sessionId, sourceTurnId: claim.turnId }, () => this.establishAttributed(sessionId, claim, token));
   }
 
   private async establishAttributed(
     sessionId: string,
     claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>,
+    token: string,
   ): Promise<{ readonly outcome: Exclude<CallAnalysisSettleOutcome, 'COMPLETE'>; readonly code: string | null } | null> {
     let mode: SemanticAnalysisMode = 'PROVIDER';
     try {
       mode = await this.modeFor(claim);
-      return await this.establishItem(sessionId, claim, mode);
+      return await this.establishItem(sessionId, claim, mode, token);
     } catch (error) {
       // INTEL-RECOVERY-01 (C3): the LAST paid attempt failed for a reason more attempts would pay for without helping
       // (`PROVIDER_FREE_AFTER`): the item is completed provider-free now, in this same claim, instead of first parking for
@@ -308,7 +342,7 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
       if (mode === 'PROVIDER' && claim.attemptCount >= CALL_ANALYSIS_POLICY.paidAttempts
         && error instanceof ConversationSemanticUnavailableError && PROVIDER_FREE_AFTER.has(semanticFailureClass(error))) {
         try {
-          return await this.establishItem(sessionId, claim, 'PROVIDER_FREE');
+          return await this.establishItem(sessionId, claim, 'PROVIDER_FREE', token);
         } catch (again) {
           return failureOf(again);
         }
@@ -322,6 +356,7 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
     sessionId: string,
     claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>,
     mode: SemanticAnalysisMode,
+    token: string,
   ): Promise<{ readonly outcome: Exclude<CallAnalysisSettleOutcome, 'COMPLETE'>; readonly code: string | null } | null> {
     const ids = claim.half === 'EXCHANGE' && claim.assistantTurnId ? [claim.turnId, claim.assistantTurnId] : [claim.turnId];
     const turns = await this.deps.store.readTurns(claim.userId, sessionId, ids);
@@ -334,14 +369,14 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
       // The full path returns its delivery without a replay flag, so an EXCHANGE item is observed as COMMITTED even when
       // it was replayed from storage (the CP3 proof measures that replay by its provider calls: zero).
       const delivery = await this.deps.semantic.establishExchange(claim.userId, turn, reply,
-        { backgroundPermitHeld: true, mode, analysisPath: 'CALL_EXCHANGE', attempt: claim.attemptCount });
+        { backgroundPermitHeld: true, mode, analysisPath: 'CALL_EXCHANGE', attempt: claim.attemptCount, claimToken: token });
       this.established(sessionId, claim, 'COMMITTED', delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), delivery.liveFocusTransitions.length);
       return null;
     }
     // A call's half always names its call (0221's CHECK); a claim that does not is refused before any provider work.
     if (claim.callId === null) return { outcome: 'INTEGRITY_FAILURE', code: 'CALL_ANALYSIS_ORDER_INVALID' };
     const result = await this.deps.semantic.establishCallHalf(claim.userId, { callId: claim.callId, callTurnIndex: claim.callTurnIndex, half: claim.half }, turn,
-      { mode, attempt: claim.attemptCount });
+      { mode, attempt: claim.attemptCount, claimToken: token });
     this.established(sessionId, claim, result.outcome, result.delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), result.delivery.liveFocusTransitions.length);
     return null;
   }
@@ -388,6 +423,51 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
         // The context could not be read or the store refused: left OPEN for the next scan, never a default disposition.
         this.deps.observe?.({ kind: 'S3', sessionId: exchange.sessionId, callTurnIndex: exchange.callTurnIndex, result: 'LEFT_OPEN', at: this.now() });
       }
+    }
+  }
+
+  /**
+   * CTKL-01 T6-B (0229): the claim's heartbeat. One renewal every heartbeatMs while the item is processed; stops on the
+   * first LOST / NOT_FOUND (the commit's fence then refuses this worker anyway) and at maxClaimHoldMs. Never awaited by
+   * the item: the provider work does not wait on it, and a renewal that fails in transport is retried at the next beat.
+   */
+  private heartbeat(item: { sessionId: string; callId: string | null; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string }): { stop(): void } {
+    const renew = this.deps.store.renew?.bind(this.deps.store);
+    if (!renew) return { stop: () => undefined };
+    const startedAt = this.now();
+    let stopped = false;
+    let timer: NodeJS.Timeout | null = null;
+    const end = (outcome: 'LOST' | 'BOUND_REACHED'): void => {
+      stopped = true;
+      this.deps.observe?.({ kind: 'HEARTBEAT', sessionId: item.sessionId, callTurnIndex: item.callTurnIndex, half: item.half, outcome, at: this.now() });
+    };
+    const beat = async (): Promise<void> => {
+      timer = null;
+      if (stopped) return;
+      if (this.now() - startedAt >= CALL_ANALYSIS_POLICY.maxClaimHoldMs) { end('BOUND_REACHED'); return; }
+      try {
+        const renewed = await renew(item);
+        if (renewed.outcome !== 'RENEWED') { end('LOST'); return; }
+      } catch {
+        // Lost in transport: the lease still has (item lease - heartbeat) of margin; the next beat asks again.
+      }
+      schedule();
+    };
+    const schedule = (): void => {
+      if (stopped) return;
+      timer = setTimeout(() => this.track(beat()), CALL_ANALYSIS_POLICY.heartbeatMs);
+      timer.unref?.();
+    };
+    schedule();
+    return { stop: () => { stopped = true; if (timer) clearTimeout(timer); timer = null; } };
+  }
+
+  /** CTKL-01 T6-B (frontier wake): best effort, never awaited, never failing the item. */
+  private wakeFrontier(userId: string): void {
+    try {
+      this.deps.frontierSettled?.(userId);
+    } catch {
+      // The post-response consumer's readiness backoff finds the settled frontier on its own.
     }
   }
 
