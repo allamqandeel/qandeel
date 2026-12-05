@@ -59,8 +59,9 @@ import {
   DeterministicIntentExtractionProvider,
 } from './a2-e2e-smoke/deterministic-providers';
 import { establishFinalSemanticChain } from './a2-e2e-smoke/final-semantic-chain-fixture';
-import { PgBackgroundIntelligenceDataApiAdapter } from './a2-e2e-smoke/pg-background-intelligence-data.adapter';
-import { PgPostResponseIntelligenceRepositoryAdapter } from './a2-e2e-smoke/pg-post-response-intelligence.adapter';
+import { A2_DATA_OUTSIDE, PgBackgroundIntelligenceDataApiAdapter } from './a2-e2e-smoke/pg-background-intelligence-data.adapter';
+import { A2_LEDGER_OUTSIDE, PgPostResponseIntelligenceRepositoryAdapter } from './a2-e2e-smoke/pg-post-response-intelligence.adapter';
+import { productionPort } from './a2-e2e-smoke/production-port';
 import { PgRuntimeEventAdminRepositoryAdapter } from './a2-e2e-smoke/pg-runtime-event-admin.adapter';
 import { SmokeDbSession } from './a2-e2e-smoke/smoke-db';
 
@@ -308,7 +309,8 @@ async function main(): Promise<void> {
     stage = 'OUTBOX_PUBLISH';
     // -----------------------------------------------------------------------
     const telemetry = new TelemetryService(new CorrelationService());
-    const adminRepository = new PgRuntimeEventAdminRepositoryAdapter(db) as unknown as RuntimeEventAdminRepository;
+    // CTKL-01: each adapter is held to its production class at compile time (production-port.ts), never cast blind.
+    const adminRepository = productionPort<RuntimeEventAdminRepository>()(new PgRuntimeEventAdminRepositoryAdapter(db), []);
     const publisher = new RuntimeEventPublisher(adminRepository, transport, telemetry);
     await transport.connect();
     const publishStart = performance.now();
@@ -326,9 +328,9 @@ async function main(): Promise<void> {
     stage = 'REDIS_READ';
     // -----------------------------------------------------------------------
     const pgDataAdapter = new PgBackgroundIntelligenceDataApiAdapter(db);
-    const dataApi = pgDataAdapter as unknown as BackgroundIntelligenceDataApiService;
+    const dataApi = productionPort<BackgroundIntelligenceDataApiService>()(pgDataAdapter, A2_DATA_OUTSIDE);
     const pgLedgerAdapter = new PgPostResponseIntelligenceRepositoryAdapter(db);
-    const ledger = pgLedgerAdapter as unknown as PostResponseIntelligenceRepository;
+    const ledger = productionPort<PostResponseIntelligenceRepository>()(pgLedgerAdapter, A2_LEDGER_OUTSIDE);
     const authority = new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(), dataApi);
     const enrichment = new BackgroundIntelligenceEnrichmentService(
       dataApi, new MemoryWriteEvaluatorService(),
@@ -354,8 +356,21 @@ async function main(): Promise<void> {
     assert.equal(envelope.payload.processing_path, 'FAST');
     assert.equal(envelope.payload.safety_disposition, 'ALLOW');
 
-    // One consumer-cycle equivalent: read → dispatch(real envelope) → ACK only
+    // CTKL-01 AEA (0220): the production consumer asks readiness BEFORE the dispatcher acquires - the source exchange's
+    // frontier (the 0072 predicate) and the earliest earlier turn of the same person still pending - and dispatches only
+    // when the frontier is ESTABLISHED (or NEVER, final) with no pending predecessor; otherwise it waits and acquires
+    // nothing. The real database answers through the ledger adapter, read by the production parser.
+    const readyToDispatch = async (delivery: string): Promise<void> => {
+      const executionsBefore = (await db.observer('SELECT id FROM public.post_response_intelligence_executions WHERE user_id = $1', [userId])).length;
+      assert.deepEqual(await ledger.readiness(userId, sessionId, sourceTurnId), { frontier: 'ESTABLISHED', pendingPredecessorTurnId: null },
+        `${delivery}: readiness answers ESTABLISHED with no pending earlier turn before the acquire`);
+      assert.equal((await db.observer('SELECT id FROM public.post_response_intelligence_executions WHERE user_id = $1', [userId])).length, executionsBefore,
+        `${delivery}: asking readiness acquires nothing`);
+    };
+
+    // One consumer-cycle equivalent: read → readiness → dispatch(real envelope) → ACK only
     // when terminal=true (mirrors PostResponseIntelligenceConsumerService).
+    await readyToDispatch('first delivery');
     const dispatchStart = performance.now();
     const terminal = await dispatcher.dispatch(entries[0].envelope);
     timings.background_dispatch_ms = performance.now() - dispatchStart;
@@ -753,6 +768,7 @@ async function main(): Promise<void> {
     const duplicateEntries = await consumer.read();
     assert.equal(duplicateEntries.length, 1, 'real consumer reads the duplicate delivery');
     assert.equal(duplicateEntries[0].envelope, entries[0].envelope, 'duplicate envelope is byte-identical');
+    await readyToDispatch('duplicate delivery');
     const duplicateTerminal = await dispatcher.dispatch(duplicateEntries[0].envelope);
     assert.equal(duplicateTerminal, true, 'duplicate dispatch is terminal');
     await consumer.ack(duplicateEntries[0].id);

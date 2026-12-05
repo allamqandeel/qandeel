@@ -7,9 +7,11 @@
 // service_role. It contains NO business logic: claiming, leasing, ack, retry
 // and quarantine rules all live in the canonical SECURITY DEFINER functions.
 import type { ClaimedRuntimeEvent, OutboxErrorCode } from '../../src/runtime-events/runtime-event.types';
+import type { RuntimeEventAdminRepository } from '../../src/runtime-events/runtime-event-admin.repository';
+import type { A2Port } from './production-port';
 import type { SmokeDbSession } from './smoke-db';
 
-export class PgRuntimeEventAdminRepositoryAdapter {
+export class PgRuntimeEventAdminRepositoryAdapter implements A2Port<RuntimeEventAdminRepository> {
   readonly enabled = true;
 
   constructor(private readonly db: SmokeDbSession) {}

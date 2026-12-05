@@ -146,8 +146,9 @@ import {
   DeterministicCandidateGenerator,
   DeterministicIntentExtractionProvider,
 } from './a2-e2e-smoke/deterministic-providers';
-import { PgBackgroundIntelligenceDataApiAdapter } from './a2-e2e-smoke/pg-background-intelligence-data.adapter';
+import { A2_DATA_OUTSIDE, PgBackgroundIntelligenceDataApiAdapter } from './a2-e2e-smoke/pg-background-intelligence-data.adapter';
 import { PgPostResponseIntelligenceRepositoryAdapter } from './a2-e2e-smoke/pg-post-response-intelligence.adapter';
+import { productionPort } from './a2-e2e-smoke/production-port';
 import { PgRuntimeEventAdminRepositoryAdapter } from './a2-e2e-smoke/pg-runtime-event-admin.adapter';
 import { establishFinalSemanticChain } from './a2-e2e-smoke/final-semantic-chain-fixture';
 import { SmokeDbSession } from './a2-e2e-smoke/smoke-db';
@@ -505,7 +506,7 @@ async function main(): Promise<void> {
     // fault injector so a LOST TRANSPORT (never a fabricated durable state) can
     // reproduce the exact canonical crash windows scenario F needs.
     const pgDataAdapter = new PgBackgroundIntelligenceDataApiAdapter(db);
-    const dataApi = pgDataAdapter as unknown as BackgroundIntelligenceDataApiService;
+    const dataApi = productionPort<BackgroundIntelligenceDataApiService>()(pgDataAdapter, A2_DATA_OUTSIDE);
     const pgLedgerAdapter = new PgPostResponseIntelligenceRepositoryAdapter(db);
     const { ledger, faults: ledgerFaults } = createHardeningPostResponseLedger(pgLedgerAdapter);
     const authority = new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(), dataApi);
@@ -553,7 +554,7 @@ async function main(): Promise<void> {
       return { dispatcher, association, intent, candidate };
     };
 
-    const adminRepository = new PgRuntimeEventAdminRepositoryAdapter(db) as unknown as RuntimeEventAdminRepository;
+    const adminRepository = productionPort<RuntimeEventAdminRepository>()(new PgRuntimeEventAdminRepositoryAdapter(db), []);
     const publisher = new RuntimeEventPublisher(adminRepository, transport, telemetry);
     await transport.connect();
     await consumer.connect();

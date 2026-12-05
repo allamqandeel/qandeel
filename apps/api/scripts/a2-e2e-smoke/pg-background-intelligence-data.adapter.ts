@@ -18,6 +18,7 @@ import {
   type BackgroundIntelligenceEventContext,
 } from '../../src/background-intelligence/background-intelligence-context.factory';
 import type {
+  BackgroundIntelligenceDataApiService,
   BackgroundCanonicalSourceTurn,
   BackgroundConversationSessionState,
   BackgroundConversationTurnState,
@@ -34,6 +35,7 @@ import type { EvidenceRole, HypothesisRecord } from '../../src/hypothesis/hypoth
 import type { HypothesisEvidenceRelianceRow } from '../../src/hypothesis/hypothesis-evidence-reliance';
 import type { HypothesisMutationResult, HypothesisUpdateRequest } from '../../src/hypothesis/hypothesis-update.types';
 import type { MemoryRecord } from '../../src/memory/memory.types';
+import type { A2Port } from './production-port';
 import type { SmokeDbSession } from './smoke-db';
 
 const SESSION_FIELDS = 'id, status, channel';
@@ -46,7 +48,14 @@ const MEMORY_FIELDS =
 const HYPOTHESIS_FIELDS =
   'id, user_id, statement, type, domain, scope, origin, status, version, supporting_evidence_ids, contradicting_evidence_ids, competing_hypothesis_ids, assumptions, disconfirming_conditions, created_at, updated_at';
 
-export class PgBackgroundIntelligenceDataApiAdapter {
+/**
+ * The production reads this smoke does not reproduce: the Personal Understanding capture's Memory reads (0172 / 0173 /
+ * 0186 / 0223) and its recent-turn read. The A2 path (association, intent, generation, update, Confidence, gaps, HIM)
+ * never reaches them; if it ever does, the call refuses by name (production-port.ts).
+ */
+export const A2_DATA_OUTSIDE = ['listUnindexedMemories', 'listCurrentStateMemories', 'listKnownMemories', 'listRecentTurns'] as const;
+
+export class PgBackgroundIntelligenceDataApiAdapter implements A2Port<BackgroundIntelligenceDataApiService, typeof A2_DATA_OUTSIDE[number]> {
   /** HIM Runtime Consumption v1: exact background HIM read count, so the smoke can prove zero re-consumption after durable Candidate completion. */
   himSnapshotReadCount = 0;
   /** QHIA-012: exact background Brain Context source read count, so the smoke can prove ONE execution-bound source request and zero recomputation on redelivery. */
@@ -169,14 +178,30 @@ export class PgBackgroundIntelligenceDataApiAdapter {
     );
   }
 
+  // CTKL-01 (0213 / 0220): v2, as production - the detachments are captured for the post-response execution that owns
+  // the source turn (its Session's own event), world-only when none does. v1 (world-only) is what this adapter used to call.
   async reevaluateWithdrawnHypothesisEvidence(context: BackgroundIntelligenceExecutionContext, limit: number): Promise<unknown> {
     this.assertExecutionContext(context);
     const rows = await this.db.asRole<{ reevaluated: number }>(
       'service_role',
-      'SELECT public.background_reevaluate_withdrawn_hypothesis_evidence_v1($1, $2) AS reevaluated',
-      [context.userId, limit],
+      'SELECT public.background_reevaluate_withdrawn_hypothesis_evidence_v2($1, $2, $3) AS reevaluated',
+      [context.userId, context.sourceTurnId, limit],
     );
     return rows[0]?.reevaluated;
+  }
+
+  // CTKL-01 (migration 0213, §7): the production read verbatim - the current Readings in this execution's Session context
+  // that are not the Session's own, decided by the database (background_session_context_reading_ids_v1, service_role
+  // only), for the owner and Session of the execution. Ids only; the same integrity refusal as production.
+  async listSessionContextReadingIds(context: BackgroundIntelligenceExecutionContext): Promise<string[]> {
+    this.assertExecutionContext(context);
+    const rows = await this.db.asRole<{ hypothesis_id: unknown }>(
+      'service_role',
+      'SELECT hypothesis_id FROM public.background_session_context_reading_ids_v1($1, $2)',
+      [context.userId, context.sessionId],
+    );
+    if (!Array.isArray(rows) || rows.some((row) => !row || typeof row.hypothesis_id !== 'string')) throw new Error('BACKGROUND_SESSION_CONTEXT_INTEGRITY');
+    return rows.map((row) => row.hypothesis_id as string);
   }
 
   async findHypothesis(context: BackgroundIntelligenceExecutionContext, id: string): Promise<HypothesisRecord | undefined> {

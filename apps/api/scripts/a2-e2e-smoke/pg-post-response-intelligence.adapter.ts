@@ -24,9 +24,15 @@ import type {
   IntelligenceEffectState,
   IntelligenceExecution,
 } from '../../src/post-response-intelligence/post-response-intelligence.types';
+import { parsePostResponseReadiness, type PostResponseIntelligenceRepository } from '../../src/post-response-intelligence/post-response-intelligence.repository';
+import type { PostResponseReadiness } from '../../src/post-response-intelligence/post-response-intelligence.types';
+import type { A2Port } from './production-port';
 import type { SmokeDbSession } from './smoke-db';
 
-export class PgPostResponseIntelligenceRepositoryAdapter {
+/** The production command this smoke does not reproduce: the Personal Understanding capture (0186 / 0223), never on the A2 path. */
+export const A2_LEDGER_OUTSIDE = ['completeUnderstandingCapture'] as const;
+
+export class PgPostResponseIntelligenceRepositoryAdapter implements A2Port<PostResponseIntelligenceRepository, typeof A2_LEDGER_OUTSIDE[number]> {
   /** Transport-only observability: how many times the canonical migration-0038 sync command was invoked. */
   informationGapSyncCount = 0;
   /** Transport-only observability: how many times the managed migration-0061 Brain Context completion command was invoked. */
@@ -105,10 +111,18 @@ export class PgPostResponseIntelligenceRepositoryAdapter {
     // T-03C R2: a validated plan goes through the grounded completion (the
     // frozen 0033 completion plus the authorized subject-grounding selection,
     // one transaction), exactly as the production repository issues it.
-    return result.code === 'NO_ACCEPTED_CANDIDATES'
-      ? this.booleanRpc('SELECT public.complete_post_response_candidate_provider_effect_v1($1, $2, $3::jsonb) AS value', [id, 'NO_ACCEPTED_CANDIDATES', null])
-      : this.booleanRpc('SELECT public.complete_post_response_grounded_candidates_v1($1, $2, $3::jsonb, $4::jsonb) AS value',
-        [id, 'VALIDATED_CANDIDATES', JSON.stringify(result.candidates), JSON.stringify(result.subjectGroundings)]);
+    if (result.code === 'NO_ACCEPTED_CANDIDATES') {
+      return this.booleanRpc('SELECT public.complete_post_response_candidate_provider_effect_v1($1, $2, $3::jsonb) AS value', [id, 'NO_ACCEPTED_CANDIDATES', null]);
+    }
+    // CTKL-01 Step B (0213, Option R) and 0214: as production, the generation's Reading-relationship and Retrieval Keys
+    // proposals are recorded while the candidate claim is still open, before the grounded completion; a proposal the
+    // database does not take stops here, and a plan that offered none records nothing.
+    if (result.readingRelationships !== undefined && !await this.booleanRpc(
+      'SELECT public.propose_post_response_reading_relationships_v1($1, $2::jsonb) AS value', [id, JSON.stringify(result.readingRelationships)])) return false;
+    if (result.readingRetrievalKeys !== undefined && !await this.booleanRpc(
+      'SELECT public.propose_post_response_reading_retrieval_keys_v1($1, $2::jsonb) AS value', [id, JSON.stringify(result.readingRetrievalKeys)])) return false;
+    return this.booleanRpc('SELECT public.complete_post_response_grounded_candidates_v1($1, $2, $3::jsonb, $4::jsonb) AS value',
+      [id, 'VALIDATED_CANDIDATES', JSON.stringify(result.candidates), JSON.stringify(result.subjectGroundings)]);
   }
 
   async persistHypothesisGeneration(id: string): Promise<boolean> {
@@ -168,6 +182,20 @@ export class PgPostResponseIntelligenceRepositoryAdapter {
 
   async finish(id: string, state: 'COMPLETED' | 'SKIPPED' | 'QUARANTINED' | 'FAILED', outcome: string, stage: string): Promise<boolean> {
     return this.booleanRpc('SELECT public.finish_post_response_intelligence_execution_v1($1, $2, $3, $4) AS value', [id, state, outcome, stage]);
+  }
+
+  // CTKL-01 AEA (0220): readiness BEFORE the acquire, as the production consumer asks it - the database answers the source
+  // exchange's frontier and the earliest earlier turn of the same user still pending. The production parser decides; anything
+  // but exactly one well-formed row is the production transport failure.
+  async readiness(userId: string, sessionId: string, sourceTurnId: string): Promise<PostResponseReadiness> {
+    const rows = await this.db.asRole<Record<string, unknown>>(
+      'service_role',
+      'SELECT frontier, pending_predecessor_turn_id FROM public.server_post_response_readiness_v1($1, $2, $3)',
+      [userId, sessionId, sourceTurnId],
+    );
+    const parsed = parsePostResponseReadiness(rows);
+    if (!parsed) throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');
+    return parsed;
   }
 
   private async booleanRpc(text: string, values: readonly unknown[]): Promise<boolean> {
