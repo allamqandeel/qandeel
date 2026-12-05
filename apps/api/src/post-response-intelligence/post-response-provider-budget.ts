@@ -120,6 +120,20 @@ export const POST_RESPONSE_PROVIDER_CALL_BUDGET_V1 = 3;
 /** QIR-005 v2: one slot per v2 provider effect, four in all; the same compile-time constant rules as v1. */
 export const POST_RESPONSE_PROVIDER_CALL_BUDGET_V2 = 4;
 
+/**
+ * CTKL-01 C-16 (QIR-005 amendment, candidate; migration 0224) - the BOUNDED RECOVERY allowance of one durable execution.
+ *
+ * A provider effect whose durable claim was interrupted before its typed completion (the process died, or the provider or
+ * database round trip failed) has an UNKNOWN outcome: the request may or may not have been emitted and billed. Its one
+ * spent slot above is never refunded. The next run of the SAME execution may re-run that effect's ONE provider request
+ * exactly once more, and only through this allowance: one recovery slot per interrupted provider effect, never more, so
+ * the lifetime ceiling of one execution is the four slots above plus at most this many recovery slots. Like the slots, it
+ * is a compile-time constant, scoped to the durable execution, reconstructed from durable state alone (0224's
+ * recovered_from_attempt), never refunded and never raised at runtime. An effect whose recovery slot is spent and that is
+ * interrupted again ends the execution durably (QUARANTINED at <EFFECT>_RECOVERY_EXHAUSTED) - there is no third request.
+ */
+export const POST_RESPONSE_PROVIDER_RECOVERY_BUDGET_V1 = 4;
+
 export const POST_RESPONSE_PROVIDER_BUDGET_POLICY_VERSION = '2';
 
 /**
@@ -165,6 +179,23 @@ export type PostResponseProviderBudgetRecorder =
 
 export function isPostResponseProviderEffect(value: string): value is PostResponseProviderEffect {
   return POST_RESPONSE_PROVIDER_EFFECT_KEYS.has(value);
+}
+
+/**
+ * CTKL-01 C-16: reconstructs the recovery slots ALREADY SPENT by a durable execution, from the durable effect ledger
+ * alone: a provider effect whose fenced claim records the attempt it was recovered from (0224 recovered_from_attempt,
+ * set atomically with the re-claim) has spent its one recovery slot, whatever happened after.
+ */
+export function reconstructSpentRecoverySlots(
+  effects: readonly Pick<IntelligenceEffectState, 'effect_key' | 'recovered_from_attempt'>[],
+): ReadonlySet<PostResponseProviderEffect> {
+  const recovered = new Set<PostResponseProviderEffect>();
+  for (const effect of effects) {
+    if (!isPostResponseProviderEffect(effect.effect_key)) continue;
+    if (typeof effect.recovered_from_attempt !== 'number') continue;
+    recovered.add(effect.effect_key);
+  }
+  return recovered;
 }
 
 /**
@@ -220,10 +251,19 @@ export function reconstructSpentProviderSlots(
  */
 export class PostResponseProviderBudget {
   private readonly spentSlots: Set<PostResponseProviderEffect>;
+  private readonly recoverySlots: Set<PostResponseProviderEffect>;
 
-  constructor(spent: ReadonlySet<PostResponseProviderEffect>, private readonly recorder: PostResponseProviderBudgetRecorder) {
+  constructor(
+    spent: ReadonlySet<PostResponseProviderEffect>,
+    private readonly recorder: PostResponseProviderBudgetRecorder,
+    recovered: ReadonlySet<PostResponseProviderEffect> = new Set(),
+  ) {
     this.spentSlots = new Set(spent);
+    this.recoverySlots = new Set(recovered);
   }
+
+  /** CTKL-01 C-16: recovery slots already spent by this durable execution (each one bounded extra provider request). */
+  get recoveries(): number { return this.recoverySlots.size; }
 
   /** Provider slots already spent by this durable execution. */
   get spent(): number { return this.spentSlots.size; }
@@ -251,6 +291,26 @@ export class PostResponseProviderBudget {
   spend(effect: PostResponseProviderEffect): void {
     if (this.spentSlots.has(effect)) return;
     this.spentSlots.add(effect);
+    this.record(effect, 'AUTHORIZED');
+  }
+
+  /**
+   * CTKL-01 C-16: decides whether the ONE bounded extra provider request of an INTERRUPTED provider effect may proceed to
+   * its durable re-claim. Only an effect whose own slot is already spent (it was claimed and its outcome is unknown) can
+   * be recovered, and only once: a spent recovery slot, or the recovery ceiling, refuses BEFORE any transport. Like
+   * authorize, it never spends.
+   */
+  authorizeRecovery(effect: PostResponseProviderEffect): PostResponseProviderBudgetAuthorization {
+    const refused = !this.spentSlots.has(effect) || this.recoverySlots.has(effect)
+      || this.recoverySlots.size >= POST_RESPONSE_PROVIDER_RECOVERY_BUDGET_V1;
+    if (refused) this.record(effect, 'EXHAUSTED');
+    return refused ? 'EXHAUSTED' : 'AUTHORIZED';
+  }
+
+  /** CTKL-01 C-16: marks the recovery slot permanently spent. Called ONLY after the durable re-claim succeeded. */
+  spendRecovery(effect: PostResponseProviderEffect): void {
+    if (this.recoverySlots.has(effect)) return;
+    this.recoverySlots.add(effect);
     this.record(effect, 'AUTHORIZED');
   }
 
