@@ -2,6 +2,7 @@ import { FakeHypothesisCandidateGenerator } from './fake-hypothesis-candidate.ge
 import { BrainHypothesisCandidateGenerator } from './brain-hypothesis-candidate.generator';
 import {
   DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_MAX_OUTPUT_TOKENS,
+  DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS,
   loadHypothesisCandidateGenerationBrainConfig,
 } from './hypothesis-candidate-generator-provider.config';
 import { createConfiguredHypothesisCandidateGenerator } from './hypothesis-candidate-generator-provider.module';
@@ -17,7 +18,7 @@ describe('HypothesisCandidateGeneratorProviderModule', () => {
     const environment = { NODE_ENV: 'development', ...QUALIFIED };
     expect(createConfiguredHypothesisCandidateGenerator(environment)).toBeInstanceOf(BrainHypothesisCandidateGenerator);
     expect(loadHypothesisCandidateGenerationBrainConfig(environment)).toEqual({
-      provider: 'DEEPSEEK', reasoningEffort: 'none', apiKey: 'test', model: 'deepseek-flash', timeoutMs: 5_000,
+      provider: 'DEEPSEEK', reasoningEffort: 'none', apiKey: 'test', model: 'deepseek-flash', timeoutMs: DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS,
       maxOutputTokens: DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_MAX_OUTPUT_TOKENS,
       maxRetries: 0, schemaVersion: 1,
     });

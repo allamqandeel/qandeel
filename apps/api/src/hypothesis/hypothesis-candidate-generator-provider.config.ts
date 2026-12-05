@@ -7,7 +7,10 @@ import { HYPOTHESIS_CANDIDATE_GENERATION_SCHEMA_VERSION } from './hypothesis-can
 // no fallback), read through the ONE brain-role registry; this file keeps only the role's own bounds and identities.
 import { loadBrainRole, type BrainRoleConfig } from '../model-router/brain-provider';
 
-export const DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS = 5_000;
+// CTKL-01 §8 (the per-role calibration, 2026-12-05): GPT-6 Luna at this role's `medium` effort answered in 3 967 / 6 489 /
+// 5 987 ms on the synthetic input, so 5 s cut two of three; `low` met the time but returned one alternative where `medium`
+// returned three. The role runs after the reply (post-response), so the default is the top of its range, not a lower effort.
+export const DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS = 10_000;
 export const DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_MAX_OUTPUT_TOKENS = 4_096;
 export const MAX_HYPOTHESIS_CANDIDATE_GENERATION_OUTPUT_TOKENS = 8_192;
 export const HYPOTHESIS_CANDIDATE_GENERATION_MAX_RETRIES = 0 as const;
