@@ -29,6 +29,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
+import { SUPPLY_READ_PROBE, readV4AsPerson } from './reading-context-supply-0227.mjs';
 
 const evidence = {};
 const timed = async (runs, fn) => {
@@ -191,9 +192,14 @@ const pad = (n) => String(n).padStart(2, '0');
 const utcDayOfInstant = (v) => (v === null ? null : new Date(v).toISOString().slice(0, 10));
 const dayOfDate = (v) => (v === null ? null : v instanceof Date ? `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}` : String(v).slice(0, 10));
 const withDay = (list, column, toDay) => list.map(({ [column]: value, ...rest }) => ({ ...rest, conversation_day: toDay(value) }));
-/** The read v4 as the person (authenticated, their own claims). */
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0227, Task 6 workstream C), openly: 0227 retires v4 from every client role
+// (v5 replaces it for the person). Where 0227 is applied (detected once, SUPPLY_READ_PROBE) v4 is called by its owner under
+// the person's own claims - the same rows - and R0 expects authenticated to hold v4 no longer. Nothing else changes.
+let v4Retired = false;
+let callV4 = (who, fn, args) => rt.call(who, fn, args);
+/** The read v4 as the person (authenticated, their own claims; RE-ANCHORED (0227): by its owner under them once retired). */
 const read = async (who, session, terms = null, { embedding = null, k = null, limit = DOOR } = {}) =>
-  withDay(await rt.call(who, CONTEXT4, [session, terms, embedding, embedding ? MODEL : null, embedding ? DIMS : null, embedding ? (k ?? DOOR) : null, limit]), 'conversation_started_at', utcDayOfInstant);
+  withDay(await callV4(who, CONTEXT4, [session, terms, embedding, embedding ? MODEL : null, embedding ? DIMS : null, embedding ? (k ?? DOOR) : null, limit]), 'conversation_started_at', utcDayOfInstant);
 /** The retired read v3, by its owner under the person's claims (no role holds it any more). */
 async function readV3(who, session, terms = null, { embedding = null, floor = null, limit = DOOR } = {}) {
   await asRole('postgres', who);
@@ -237,7 +243,7 @@ async function verifyCatalogue(report) {
     await owner();
     for (const role of ['anon', 'authenticated', 'service_role', 'qandeel_replay_media']) {
       if (!(await scalar('SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1) AS e', [role]))) continue;
-      assert.equal(await scalar("SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok", [role, CONTEXT4]), role === 'authenticated', `${role} on v4`);
+      assert.equal(await scalar("SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok", [role, CONTEXT4]), role === 'authenticated' && !v4Retired, `${role} on v4`);
       assert.equal(await scalar("SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok", [role, CONTEXT3]), false, `${role} on the retired v3`);
     }
     for (const fn of [CONTEXT4, CONTEXT3]) assert.equal(await scalar("SELECT has_function_privilege('public', $1, 'EXECUTE') AS ok", [fn]), false, `PUBLIC on ${fn}`);
@@ -255,7 +261,7 @@ async function verifyBehaviour(report) {
       const conv = await rt.provisionConversation(A, { turns: 1, unitsPerTurn: 1 });
       await owner();
       const query = unit(randomVector(prng(1)));
-      const call = (embedding, k) => rt.call(A, CONTEXT4, [conv.session, null, embedding, embedding ? MODEL : null, embedding ? DIMS : null, k, DOOR]);
+      const call = (embedding, k) => callV4(A, CONTEXT4, [conv.session, null, embedding, embedding ? MODEL : null, embedding ? DIMS : null, k, DOOR]);
       for (const k of [0, -1, 65, 1000]) await refused(() => call(query, k), ['22023'], /READING_CONTEXT_REQUEST_INVALID/u);
       await refused(() => call(query, null), ['22023'], /READING_CONTEXT_REQUEST_INVALID/u);
       await refused(() => call(null, 5), ['22023'], /READING_CONTEXT_REQUEST_INVALID/u);
@@ -520,6 +526,8 @@ runVerifier('0218', async (setStage) => {
   await q("SET lock_timeout = '10s'");
   await q("SET statement_timeout = '300s'");
   const report = createScenarioReport('0218', { query: q, restore: () => owner() });
+  v4Retired = (await rows(SUPPLY_READ_PROBE))[0].v5;
+  callV4 = readV4AsPerson(rt, v4Retired);
   setStage('catalogue');
   await verifyCatalogue(report);
   setStage('behaviour');

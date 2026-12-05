@@ -30,6 +30,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
+import { SUPPLY_READ_PROBE, readV4AsPerson } from './reading-context-supply-0227.mjs';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
 
 const evidence = {};
@@ -136,9 +137,13 @@ const insertVector = (user, hypothesisId, dims, embedding) => q(
   `INSERT INTO public.reading_embeddings (hypothesis_id, user_id, embedding_model, dimensions, text_format, content_sha256, embedding)
    SELECT h.id, h.user_id, $3, $4, 1, public.reading_embedding_sha256_v1(h.statement), $5::real[] FROM public.hypotheses h WHERE h.id = $1 AND h.user_id = $2`,
   [hypothesisId, user, MODEL, dims, embedding]);
-/** The read v4 as the person (authenticated, their own claims); k is the meaning door's limit. */
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0227, Task 6 workstream C), openly: 0227 retires v4 from every client role;
+// where it is applied (SUPPLY_READ_PROBE, detected once) v4 is called by its owner under the person's own claims - the same
+// rows. Nothing else changes.
+let callV4 = (who, fn, args) => rt.call(who, fn, args);
+/** The read v4 as the person (authenticated, their own claims; RE-ANCHORED (0227): by its owner under them once retired); k is the meaning door's limit. */
 const read = (who, session, terms = null, { embedding = null, k = DOOR, limit = DOOR, dims = DIMS } = {}) =>
-  rt.call(who, CONTEXT4, [session, terms, embedding, embedding ? MODEL : null, embedding ? dims : null, embedding ? k : null, limit]);
+  callV4(who, CONTEXT4, [session, terms, embedding, embedding ? MODEL : null, embedding ? dims : null, embedding ? k : null, limit]);
 const ids = (list, rank) => list.filter((r) => r[rank] !== null).sort((x, y) => x[rank] - y[rank]).map((r) => r.id);
 // ------------------------------------------------------------------ P0 catalogue
 async function verifyCatalogue(report) {
@@ -396,6 +401,7 @@ runVerifier('0216', async (setStage) => {
   await q("SET lock_timeout = '10s'");
   await q("SET statement_timeout = '300s'");
   const report = createScenarioReport('0216', { query: q, restore: () => owner() });
+  callV4 = readV4AsPerson(rt, (await rows(SUPPLY_READ_PROBE))[0].v5);
   setStage('catalogue');
   await verifyCatalogue(report);
   setStage('behaviour');
