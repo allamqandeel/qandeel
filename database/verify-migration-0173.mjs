@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import pg from 'pg';
+import { captureSourceOrderApplied } from './ctkl-01-0223-substitutions.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -375,7 +376,10 @@ async function verifyLivingState() {
   const nobody = await memory(me, { content: 'حد بيدرس.', subject: null });
   const e = await captureExecution(me, s);
   assert.equal(await capture(e.id, { ended: [brother], reaffirmed: [friend, nobody] }), 'COMPLETED');
-  assert.deepEqual((await effectOf(e.id)).result_payload, { memoryIds: [], indexedMemoryIds: [], updatedMemoryIds: [brother, friend], retiredMemoryIds: [] });
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0223, 2026-12-05): once 0223 is applied, a proposed operation that
+  // did not apply is counted in the result (content-free): here the restatement of the UNATTRIBUTED Memory, refused as before.
+  assert.deepEqual((await effectOf(e.id)).result_payload, { memoryIds: [], indexedMemoryIds: [], updatedMemoryIds: [brother, friend], retiredMemoryIds: [],
+    ...(await captureSourceOrderApplied(rows) ? { skippedOperations: 1 } : {}) });
   const ended = await stateOf(brother);
   assert.deepEqual([ended.temporal, ended.ended_execution_id], ['PAST', e.id]);
   assert.equal((await stateOf(friend)).restated_count, 1);

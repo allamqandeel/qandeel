@@ -407,6 +407,11 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
     // provenance exactly as the 0221 verifier does (to prove exact-input revalidation against real committed history), and
     // never imports this evaluator.
     'database/verify-migration-0222.mjs',
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 RE-ANCHOR (QAN-BL-INTEL-13 integrity verifier, 2026-12-05; declared): the S1-S8
+    // composition verifier establishes real exchanges through the 0222 v2 FINAL coordinator with the frozen TE-01 provenance
+    // exactly as the 0221 / 0222 verifiers do (to prove attribution, ownership, Same-SP and history against real committed
+    // turns), and never imports this evaluator.
+    'database/verify-ctkl-01-aea-integrity.mjs',
   ];
   for (const file of [...listFiles(join(rootPath, 'apps/api/scripts')), ...listFiles(join(rootPath, 'apps/mobile/src')), ...listFiles(join(rootPath, 'database'))].map((f) => relative(f))) {
     if (B2B2_DATABASE_FILES.includes(file)) {

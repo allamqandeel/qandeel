@@ -34,6 +34,7 @@ import { createPersonalReplayRuntime, runVerifier } from './replay-personal-veri
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { extractStatement } from './voice-foundation-0183-substitutions.mjs';
 import { MIGRATION_0186, SUBSTITUTIONS, substitutedStatement, writtenHeader } from './voice-notes-0186-substitutions.mjs';
+import { captureSourceOrderApplied, SUCCESSOR_OF_0186, substitutedBody0223 } from './ctkl-01-0223-substitutions.mjs';
 import {
   qandeelVoiceApplied, VOICE_CONSENT_V1, VOICE_CONSENT_V2, VOICE_CONSENT_V2_AR_SHA256, VOICE_CONSENT_V2_EN_SHA256,
 } from './qandeel-voice-0187-anchor.mjs';
@@ -486,6 +487,15 @@ async function verifyCatalogue(report) {
         const open = m0213.indexOf('$$', start);
         const body0213 = m0213.slice(open + 2, m0213.indexOf('$$', open + 2));
         assert.ok(live.some((r) => r.prosrc === body0213), `S0 ${substitution.key}: the live body is 0213's declared successor of the 0186 body`);
+        continue;
+      }
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0223, capture source order, 2026-12-05): once 0223 is applied,
+      // the capture v4 and the known-Memories read v2 are 0223's CREATE OR REPLACE statements - this 0186 statement with exactly
+      // the edits declared in database/ctkl-01-0223-substitutions.mjs (the acquisition-time guard replaced by the source-order
+      // rule, the read filtered by it, the skipped-operation count). verify-migration-0223 proves the text and the behaviour.
+      if (SUCCESSOR_OF_0186[substitution.key] && await captureSourceOrderApplied(rows)) {
+        assert.ok(live.some((r) => r.prosrc === substitutedBody0223(SUCCESSOR_OF_0186[substitution.key])),
+          `S0 ${substitution.key}: the live body is 0223's declared successor of the 0186 body`);
         continue;
       }
       assert.ok(live.some((r) => r.prosrc === written.body), `S0 ${substitution.key}: the live body is the 0186 body`);

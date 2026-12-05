@@ -999,7 +999,10 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    for(const durable of[recordedCapture(),recordedCapture({result_code:'NO_UNDERSTANDING_RECORDED',result_payload:null}),
     recordedCapture({result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[id.evidence]}}),
     // S8A-03 Open Understanding (0173): the payload may also name the Memories forgotten or replaced by a correction.
-    recordedCapture({result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[id.evidence]}})]){
+    recordedCapture({result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[id.evidence]}}),
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223): a proposed operation that did not apply is counted, content-free.
+    recordedCapture({result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[id.evidence],skippedOperations:2}}),
+    recordedCapture({result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:25}})]){
     const s=withCapture(capturePlan,[memoryWriteEffect(),durable]);maximalRun(s);
     await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
     expect(s.understanding.prepare).not.toHaveBeenCalled();
@@ -1009,6 +1012,17 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
     expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE');}});
 
   it.each([
+   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223): the skipped count is an integer 1..25, only beside the v3 lists or alone.
+   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:0}},
+   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:26}},
+   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:1.5}},
+   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:'1'}},
+   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:1,memoryIds:[]}},
+   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:[]},
+   {result_code:'UNDERSTANDING_RECORDED',result_payload:{skippedOperations:1}},
+   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[id.evidence],indexedMemoryIds:[],skippedOperations:1}},
+   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[],skippedOperations:1}},
+   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[id.evidence],skippedOperations:0}},
    {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[]}},
    {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:['not-a-uuid'],indexedMemoryIds:[]}},
    {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[id.evidence],indexedMemoryIds:[],content:'x'}},

@@ -1592,6 +1592,24 @@ jobs:
       # v1's sequence check re-installed and the current_sp check removed as the negative controls.
       - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 exact-input revalidation (0222) against real PostgreSQL
         run: npm run verify:cross-topic-knowledge-links-01:exact-input-revalidation
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223; QAN-BL-INTEL-13, a controlled forward correction found by the AEA integrity
+      # verification, S1): the personal capture acts in the person's source-event order - a Memory is changed (forget,
+      # correct, ended, typed confirmation, restate) and offered by the known-Memories read iff its ORIGIN (execution turn,
+      # command turn, or the acquisition-time fallback) precedes the capture's source turn, never by its acquisition time;
+      # the backlog order applies every operation, the read equals the write set, a later origin is neither shown nor
+      # changed, a refused operation is counted content-free (skippedOperations); the 0186 comparison re-installed and the
+      # read filter removed as the negative controls.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 capture source order (0223) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:capture-source-order
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
+      # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
+      # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
+      # computation finishes, a stalled worker after losing ownership, multi-instance work, evidence withdrawn
+      # mid-computation) with attribution, ownership, exactly-once, correction, frontier, Same-SP, isolation, history and
+      # time asserted; N1-N4 weaken one live function each inside a rolled-back transaction. Fixtures leave through the
+      # governed account erasure.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 analysis execution integrity (S1-S8) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:aea-integrity
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.
