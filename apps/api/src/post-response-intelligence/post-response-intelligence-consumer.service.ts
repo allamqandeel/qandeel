@@ -50,15 +50,22 @@ export const POST_RESPONSE_USER_HOLD_LIMIT_DEFAULT = 4;
 /**
  * CTKL-01 AEA (measurement defect 1, cross-user head-of-line blocking): how many entries one process holds at most, all users
  * together - POST_RESPONSE_HOLD_LIMIT, default 64, bounded 8..256. It replaces the hold of 2 x concurrency, which one user's
- * waiting backlog could fill so that another user's ready turn was not even read.
+ * waiting backlog could fill so that another user's ready turn was not even read. Derivation (B2 sweep, MODELLED, measurement
+ * v2): below capacity the hold must exceed the peak outstanding entries of one instance (21 at 4 users / 1 instance) or entries
+ * wait out the reclaim; 16 is too small, every value from 32 sends none back. 64 keeps a 2x margin; an entry id costs bytes.
+ * Near or over capacity no value is fair - that residual is capacity (K x instances), not this bound.
  */
 export function postResponseHoldLimit(value: string | undefined = process.env.POST_RESPONSE_HOLD_LIMIT): number {
   return boundedInteger(value, POST_RESPONSE_HOLD_LIMIT_DEFAULT, 8, 256);
 }
 /**
- * CTKL-01 AEA (measurement defect 1): how many entries of ONE user one process holds at most - POST_RESPONSE_USER_HOLD_LIMIT,
- * default 4, bounded 1..32. A user over it gets one entry let go (not acknowledged; it stays pending and returns through the
- * normal 30 s reclaim), so no user's backlog can take the room of the others.
+ * CTKL-01 AEA (measurement defect 1; B2 of the Task 6 completion): the share of a FULL hold one user keeps -
+ * POST_RESPONSE_USER_HOLD_LIMIT, default 4, bounded 1..32. It applies only under pressure: while the hold has room nothing is
+ * ever let go (no entry waits out the 30 s reclaim at ordinary loads). When the hold is full and another entry must be read,
+ * the user holding the most entries, if over this share, lets go of its newest entry that no other held entry of theirs waits
+ * for (not acknowledged; it returns through the 30 s reclaim), so no user's backlog can take the room of the others.
+ * Derivation (MODELLED, measurement v2): a let-go entry stays off its user's critical path while the entries the user keeps
+ * take longer than the reclaim window, i.e. share x the shortest execution (about 7.6 s) >= 30 s, so share >= 4.
  */
 export function postResponseUserHoldLimit(value: string | undefined = process.env.POST_RESPONSE_USER_HOLD_LIMIT): number {
   return boundedInteger(value, POST_RESPONSE_USER_HOLD_LIMIT_DEFAULT, 1, 32);
@@ -108,9 +115,10 @@ interface HeldEntry {
  *
  *  - Bounded and fair: at most POST_RESPONSE_CONCURRENCY dispatches at once, at most one per user in this process (the
  *    user's LANE), users served round-robin among ready lanes; at most POST_RESPONSE_HOLD_LIMIT entries held (it reads only
- *    what it can hold), at most POST_RESPONSE_USER_HOLD_LIMIT of them for one user: over it, the user's NEWEST entry that no
- *    other held entry of that user waits for is let go (not acknowledged; event 'user_hold_released', no ids) and comes back
- *    through the 30 s reclaim - so a user's predecessor is always kept and one user's backlog never blocks another user.
+ *    what it can hold). Only when the hold is FULL does the user holding the most entries, if over POST_RESPONSE_USER_HOLD_LIMIT,
+ *    let go of its NEWEST entry that no other held entry of that user waits for (not acknowledged; event 'user_hold_released',
+ *    no ids; it comes back through the 30 s reclaim) - so a user's predecessor is always kept, one user's backlog never blocks
+ *    another user, and at ordinary loads no entry ever waits out the reclaim window.
  *  - Readiness before acquire: right before a dispatch the entry's ownership is checked (fenced touch) and the database
  *    is asked whether it may start (`server_post_response_readiness_v1`). A pending predecessor (an earlier turn of the
  *    same user still pending), a PENDING frontier or a NOT_ESTABLISHED frontier means NOT READY: nothing is acquired, no
@@ -190,8 +198,12 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
       }
     }
   }
-  /** Reads only what it can hold: at most one reclaimed entry (XAUTOCLAIM COUNT 1) plus new entries up to the free room. */
+  /**
+   * Reads only what it can hold: at most one reclaimed entry (XAUTOCLAIM COUNT 1) plus new entries up to the free room. A full
+   * hold first asks the user holding the most entries to give up one if over its share (B2: pressure only), then waits for room.
+   */
   private async fill(): Promise<void> {
+    if (this.held.size >= this.capacity) this.relieveFullHold();
     await this.waitForRoom();
     if (this.stopped) return;
     const reclaimed = await this.redis.reclaim();
@@ -215,21 +227,24 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
         retryBackoffMs: POST_RESPONSE_RETRY_POLICY.firstBackoffMs, running: false, lost: false, refreshing: true,
         notEstablishedMs: 0, notEstablishedAt: null, pendingPredecessorTurnId: null, waitReason: null, waitStartedAt: 0, frontierFinal: null,
       });
-      this.enforceUserHoldLimit(lane);
     }
     if (this.held.size > 0) this.ensureHeartbeat();
     this.wake();
   }
   /**
-   * Defect 1: a user over POST_RESPONSE_USER_HOLD_LIMIT here gets ONE entry let go - not acknowledged, so it stays pending and
-   * comes back through the normal 30 s reclaim. Usually that is the entry just read (the user's newest). Never a running entry,
-   * and never one another held entry of this user is known to wait for (its pending predecessor), so a predecessor read late
-   * (an out-of-order publication, or one reclaimed from a dead owner) is kept and the successor it unblocks is let go instead:
-   * the held entries of a user are always the ones that can run first.
+   * Defect 1 under pressure only (B2): the hold is full and the reader needs room. The user holding the MOST entries, when over
+   * POST_RESPONSE_USER_HOLD_LIMIT, gets ONE entry let go - not acknowledged, so it stays pending and comes back through the
+   * normal 30 s reclaim - so another user's entry can be read. Never a running entry, and never one another held entry of this
+   * user is known to wait for (its pending predecessor), so a predecessor read late (an out-of-order publication, or one
+   * reclaimed from a dead owner) is kept and the successor it unblocks is let go instead: the held entries of a user are always
+   * the ones that can run first. While the hold has room nothing is let go.
    */
-  private enforceUserHoldLimit(lane: string): void {
-    const own = [...this.held.values()].filter(entry => entry.lane === lane);
-    if (own.length <= this.userHoldLimit) return;
+  private relieveFullHold(): void {
+    const byLane = new Map<string, HeldEntry[]>();
+    for (const entry of this.held.values()) { const own = byLane.get(entry.lane); if (own) own.push(entry); else byLane.set(entry.lane, [entry]); }
+    let own: HeldEntry[] | undefined;
+    for (const entries of byLane.values()) if (!own || entries.length > own.length) own = entries;
+    if (!own || own.length <= this.userHoldLimit) return;
     const awaited = new Set(own.map(entry => entry.pendingPredecessorTurnId).filter((turnId): turnId is string => turnId !== null));
     let candidate: HeldEntry | undefined;
     for (const entry of own) {

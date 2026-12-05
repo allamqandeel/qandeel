@@ -588,24 +588,38 @@ describe('PostResponseIntelligenceConsumerService', () => {
       await h.stop();
     });
 
-    it('deadlock safety over the per-user hold limit: a predecessor read late is kept, the successor it unblocks is let go (reclaimed later) and everything runs in order', async () => {
-      const h = harness({ concurrency: 1, userHoldLimit: 2 }); // one user holds at most 2
-      // Turns of one user, the predecessor rule over un-acknowledged turns: turn n waits for every turn below it.
-      const entryOf = new Map([[turn(1), '3-0'], [turn(2), '2-0'], [turn(3), '1-0']]);
+    it('deadlock safety over the per-user share of a FULL hold: a predecessor read late is kept, the successors it unblocks are let go (reclaimed later) and everything runs in order', async () => {
+      const h = harness({ concurrency: 1, holdLimit: 8, userHoldLimit: 2 }); // a full hold of 8; one user's share 2
+      // Nine turns of one user published newest first; the predecessor rule over un-acknowledged turns: turn n waits for every turn below it.
+      const entryOf = new Map(Array.from({ length: 9 }, (_, i) => [turn(9 - i), `${i + 1}-0`] as const));
       h.readiness.mockImplementation(async (_u, _s, t) => {
         const n = Number(t.slice(-12));
         for (let k = 1; k < n; k++) if (!h.redis.acked.includes(entryOf.get(turn(k))!)) return { frontier: 'ESTABLISHED', pendingPredecessorTurnId: turn(k) };
         return READY;
       });
-      h.redis.publish('1-0', envelope(1, 3));
-      h.redis.publish('2-0', envelope(1, 2));
-      h.redis.publish('3-0', envelope(1, 1));
+      for (let n = 9; n >= 1; n--) h.redis.publish(entryOf.get(turn(n))!, envelope(1, n));
       void h.run();
-      await jest.advanceTimersByTimeAsync(90_000);
-      expect(h.started).toEqual([turn(1), turn(2), turn(3)]);
-      expect(h.redis.acked).toEqual(['3-0', '2-0', '1-0']);
+      await jest.advanceTimersByTimeAsync(240_000);
+      expect(h.started).toEqual(Array.from({ length: 9 }, (_, i) => turn(i + 1))); // each once, in turn order
+      expect([...h.redis.acked].sort()).toEqual([...entryOf.values()].sort());
       expect(h.telemetry.recordPostResponseDispatch).toHaveBeenCalledWith('event', 'user_hold_released');
-      expect(h.telemetry.recordPostResponseDispatch).not.toHaveBeenCalledWith('event', 'released'); // the hold itself never filled
+      expect(h.redis.reclaim.mock.results.length).toBeGreaterThan(0);
+      await h.stop();
+    });
+
+    it('B2: nothing is let go while the hold has room - one user with twenty waiting turns keeps them all (no 30 s reclaim on its path)', async () => {
+      const h = harness({ concurrency: 1 }); // the shipped hold (64) and share (4)
+      let waiting = true;
+      h.readiness.mockImplementation(async () => waiting ? PENDING : READY);
+      for (let t = 1; t <= 20; t++) h.redis.publish(`${t}-0`, envelope(1, t));
+      void h.run();
+      await jest.advanceTimersByTimeAsync(5_000);
+      expect(h.telemetry.recordPostResponseDispatch).not.toHaveBeenCalledWith('event', 'user_hold_released');
+      expect(h.telemetry.recordPostResponseDispatch).not.toHaveBeenCalledWith('event', 'released');
+      waiting = false;
+      await jest.advanceTimersByTimeAsync(20_000); // well inside the 30 s reclaim window
+      expect(h.started).toEqual(Array.from({ length: 20 }, (_, i) => turn(i + 1)));
+      expect(h.redis.acked).toEqual(Array.from({ length: 20 }, (_, i) => `${i + 1}-0`));
       await h.stop();
     });
   });
@@ -651,23 +665,23 @@ describe('PostResponseIntelligenceConsumerService', () => {
   });
 
   describe('CTKL-01 AEA - measurement defects 1 (per-user hold) and 2 (cross-instance hand-off)', () => {
-    it('defect 1: one user holds at most POST_RESPONSE_USER_HOLD_LIMIT entries; the rest are let go unacknowledged and come back through the reclaim, and another user is never blocked behind them', async () => {
+    it('defect 1: over a FULL hold, the user holding the most entries gives up its newest ones (unacknowledged; back through the reclaim) so another user is never blocked behind them', async () => {
       const h = harness({ concurrency: 1, holdLimit: 8, userHoldLimit: 2 });
       let user1: PostResponseReadiness = PENDING; // user 1's turns wait on their frontier
       h.readiness.mockImplementation(async u => u === user(1) ? user1 : READY);
-      for (let t = 1; t <= 5; t++) h.redis.publish(`${t}-0`, envelope(1, t));
-      h.redis.publish('6-0', envelope(2, 6));
+      for (let t = 1; t <= 9; t++) h.redis.publish(`${t}-0`, envelope(1, t));
+      h.redis.publish('10-0', envelope(2, 10));
       void h.run();
       await jest.advanceTimersByTimeAsync(2_000);
-      expect(h.started).toEqual([turn(6)]); // user 2 ran although user 1 has five waiting turns
-      expect(h.redis.acked).toEqual(['6-0']);
-      expect(h.telemetry.recordPostResponseDispatch.mock.calls.filter(([op, outcome]) => op === 'event' && outcome === 'user_hold_released')).toHaveLength(3);
-      expect(['3-0', '4-0', '5-0'].every(id => h.redis.pel.has(id))).toBe(true); // let go, NOT acknowledged: still pending
+      expect(h.started).toEqual([turn(10)]); // user 2 ran although user 1's nine waiting turns filled the hold
+      expect(h.redis.acked).toEqual(['10-0']);
+      expect(h.telemetry.recordPostResponseDispatch.mock.calls.filter(([op, outcome]) => op === 'event' && outcome === 'user_hold_released')).toHaveLength(3); // 8 and 9 to read 9 and 10; then 7, once, to make room before a read that found nothing
+      expect(['7-0', '8-0', '9-0'].every(id => h.redis.pel.has(id))).toBe(true); // let go, NOT acknowledged: still pending
       expect(h.telemetry.recordPostResponseDispatch).not.toHaveBeenCalledWith('event', 'released');
       user1 = READY;
       await jest.advanceTimersByTimeAsync(120_000);
-      expect(h.started).toEqual([turn(6), turn(1), turn(2), turn(3), turn(4), turn(5)]); // each once, in order
-      expect(h.redis.acked).toEqual(['6-0', '1-0', '2-0', '3-0', '4-0', '5-0']);
+      expect(h.started).toEqual([turn(10), ...Array.from({ length: 9 }, (_, i) => turn(i + 1))]); // each once, in order
+      expect(h.redis.acked).toEqual(['10-0', ...Array.from({ length: 9 }, (_, i) => `${i + 1}-0`)]);
       expect(h.redis.reclaim.mock.results.length).toBeGreaterThan(0);
       await h.stop();
     });

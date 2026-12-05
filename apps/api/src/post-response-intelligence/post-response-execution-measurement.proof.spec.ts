@@ -43,7 +43,9 @@ const XAUTOCLAIM_MIN_IDLE_MS = 30_000;
 const RECLAIM_COUNT = 1;
 const READ_BLOCK_MS = 1_000;
 const PUBLISHER_DELAY_MS = 500;
-const DB_MS = 50;
+/** One database round trip (MODELLED). 50 ms unless a scenario sets `dbMs` (the B1 sensitivity). */
+const DB_MS_DEFAULT = 50;
+let DB_MS = DB_MS_DEFAULT;
 const CU_LOW = 1_000 + 1_500 + 1_000 + 1_000;
 const CU_HIGH = 1_700 + 5_400 + 2_100 + 1_400;
 const SEGMENTATION_MS = 1_000;
@@ -155,7 +157,9 @@ class FakeStream {
   readonly stats = { reclaims: 0, reclaimedWhileInFlight: 0, ackRefused: 0, touchRefused: 0, doubleAcks: 0, laneDonePublished: 0 };
   private readonly laneSubscribers = new Set<(userId: string) => void>();
   private acked = 0;
-  constructor(private readonly inFlight: (turnId: string) => boolean) {}
+  /** B1 instrumentation: the last instant an owner showed it still held the entry (delivery, fenced touch). */
+  private readonly lastHeld = new Map<string, number>();
+  constructor(private readonly inFlight: (turnId: string) => boolean, private readonly onUnheld: (turnId: string, start: number, end: number, kind: 'unread' | 'released') => void = () => undefined) {}
   publish(turnId: string, envelope: string): void {
     const entryId = `${this.records.length + 1}-0`;
     const record: StreamRecord = { turnId, entryId, publishedAt: Date.now(), deliveries: 0 };
@@ -167,6 +171,8 @@ class FakeStream {
     longestBlocked?.();
   }
   outstanding(): number { return this.records.length - this.acked; }
+  /** The lane-done channel from outside a consumer (the B1 frontier-wake switch): every connected instance hears it. */
+  announce(userId: string): void { this.stats.laneDonePublished++; for (const subscriber of [...this.laneSubscribers]) void Promise.resolve().then(() => subscriber(userId)); }
   pendingAtEnd(): number { return this.pel.size + (this.records.length - this.next); }
   consumer(name: string, control: InstanceControl): PostResponseRedisConsumer {
     const hold = holdFor(control);
@@ -177,12 +183,14 @@ class FakeStream {
     const owns = (entryId: string): boolean => {
       const entry = this.pel.get(entryId);
       if (entry?.owner !== name) { this.stats.touchRefused++; return false; }
-      entry.deliveredAt = Date.now(); return true;
+      entry.deliveredAt = Date.now(); this.lastHeld.set(entryId, Date.now()); return true;
     };
     const take = (count: number): RedisRuntimeEventEntry[] => {
       const batch: RedisRuntimeEventEntry[] = [];
       while (this.next < this.records.length && batch.length < count) {
         const record = this.records[this.next++];
+        if (Date.now() > record.publishedAt) this.onUnheld(record.turnId, record.publishedAt, Date.now(), 'unread');
+        this.lastHeld.set(record.entryId, Date.now());
         this.pel.set(record.entryId, { owner: name, deliveredAt: Date.now() }); record.deliveries++;
         batch.push({ id: record.entryId, envelope: this.envelopes.get(record.entryId)! });
       }
@@ -214,6 +222,8 @@ class FakeStream {
           const record = this.byEntry.get(entryId)!;
           this.stats.reclaims++;
           if (this.inFlight(record.turnId)) this.stats.reclaimedWhileInFlight++;
+          this.onUnheld(record.turnId, this.lastHeld.get(entryId) ?? entry.deliveredAt, Date.now(), 'released');
+          this.lastHeld.set(entryId, Date.now());
           this.pel.set(entryId, { owner: name, deliveredAt: Date.now() }); record.deliveries++;
           claimed.push({ id: entryId, envelope: this.envelopes.get(entryId)! });
         }
@@ -266,7 +276,13 @@ interface Turn {
   state?: string; finishedAt?: number; attempts: number;
   /** M2 model: association-branch time this execution did not spend on the wall clock (it overlapped the intent branch). */
   m2Branch: { startedAt?: number; hiddenMs: number; joined: boolean; firstGapSyncSeen: boolean; updateBatchRan: boolean };
+  /** B1 instrumentation: the establishment's timeline (what the frontier waited on), the instant the frontier became final
+   * (ESTABLISHED or NEVER), the stream entry's unheld intervals (not owned by any live hold: unread, or let go until a
+   * reclaim), the permit waits of its dispatches, and the provider time it spent. MODELLED; no production effect. */
+  estLog: Array<{ kind: EstSegment; start: number; end: number }>; frontierFinalAt?: number; abandonedAt?: number;
+  unheld: Array<{ start: number; end: number; kind: 'unread' | 'released' }>; gateWaits: Array<{ start: number; end: number }>; providerMs: number;
 }
+type EstSegment = 'order' | 'scan' | 'park' | 'compute' | 'retry' | 'recovery';
 interface Execution { id: string; turn: Turn; state: 'RUNNING' | 'COMPLETED' | 'SKIPPED' | 'QUARANTINED' | 'FAILED'; attempt_count: number; outcome?: string; stage?: string; effects: Map<string, IntelligenceEffectState> }
 
 type CommitRule = 'EXACT_INPUTS' | 'SAME_SP_SEQUENCE';
@@ -278,6 +294,9 @@ interface Scenario {
   /** NEGATIVE CONTROL only: the readiness model answers no pending predecessor (the 0220 rule removed). */
   readonly noPredecessorRule?: boolean;
   readonly concurrency?: number;
+  /** B1 / B2 switches (configuration of the PRODUCTION consumer, or of the model): hold limits, a database round trip, and a
+   * frontier wake (the establishment announcing the person's id on the lane-done channel when its frontier becomes final). */
+  readonly holdLimit?: number; readonly userHoldLimit?: number; readonly dbMs?: number; readonly frontierWake?: boolean;
 }
 
 /**
@@ -289,7 +308,10 @@ class Establishment {
   private readonly clocks = new Map<string, { sp: number; seq: number }>();
   private readonly queues = new Map<string, { jobs: Array<() => Promise<void>>; draining: boolean }>();
   stopped = false;
+  /** B1 model switch: called when a turn's frontier becomes final (ESTABLISHED or NEVER). */
+  onFrontierFinal: (turn: Turn) => void = () => undefined;
   constructor(private readonly rule: CommitRule) {}
+  private log(turn: Turn | undefined, kind: EstSegment, start: number): void { if (turn && Date.now() > start) turn.estLog.push({ kind, start, end: Date.now() }); }
   private clock(session: string) { let c = this.clocks.get(session); if (!c) { c = { sp: 0, seq: 0 }; this.clocks.set(session, c); } return c; }
   /** One clock-advancing post-response write: the Same-SP sequence only (0072); it never moves current_sp or identity. */
   advanceSameSp(session: string): void { this.clock(session).seq++; this.stats.clockWrites++; }
@@ -307,14 +329,16 @@ class Establishment {
     void (async () => { try { while (queue.jobs.length > 0 && !this.stopped) await queue.jobs.shift()!(); } finally { queue.draining = false; } })();
   }
   /** Token read -> computation -> commit under the rule in force, R16's one re-evaluation, L5's three paid attempts. */
-  private async compute(session: string, cuMs: number, forcedPaidFailures: number): Promise<{ providerFree: boolean }> {
+  private async compute(session: string, cuMs: number, forcedPaidFailures: number, turn?: Turn): Promise<{ providerFree: boolean }> {
     for (let attempt = 1; ; attempt++) {
       let token = { ...this.clock(session) };
       let computeMs = cuMs + 6 * DB_MS;
       let retriesLeft = 1;
       let failed = attempt <= forcedPaidFailures;
       for (;;) {
+        const computeStart = Date.now();
         await sleep(computeMs);
+        this.log(turn, 'compute', computeStart);
         if (failed) break;
         const now = this.clock(session);
         const sequenceMoved = now.seq !== token.seq;
@@ -328,24 +352,34 @@ class Establishment {
       this.stats.providerFailures++;
       if (attempt >= 3) { const now = this.clock(session); now.sp++; now.seq = 0; this.stats.providerFreeUnits++; this.stats.commits++; return { providerFree: true }; }
       this.stats.paidReEvaluations++;
+      const retryStart = Date.now();
       await sleep(WORKER_RETRY_MS);
+      this.log(turn, 'retry', retryStart);
     }
   }
   /** A durable (worker-owned) item: scan delay for call-less items, an optional park, then the establishment. */
   private workerJob(turn: Turn, callLess: boolean): () => Promise<void> {
+    const enqueuedAt = Date.now();
     return async () => {
       if (this.stopped) return;
+      this.log(turn, 'order', enqueuedAt);
+      const scanStart = Date.now();
       if (callLess) await sleep(WORKER_SCAN_MS - (Date.now() % WORKER_SCAN_MS));
+      this.log(turn, 'scan', scanStart);
+      const parkStart = Date.now();
       if (turn.plan.parkMs > 0) { turn.est = 'PARKED'; this.stats.parks++; await sleep(turn.plan.parkMs); }
+      this.log(turn, 'park', parkStart);
       turn.est = 'WORKER';
       if (turn.plan.est === 'NEVER') {
         // INTEGRITY confirmed twice -> ABANDONED_INTEGRITY (0191 B3): the head skips it from now on.
+        const computeStart = Date.now();
         await sleep(turn.plan.cuMs + 6 * DB_MS);
-        turn.est = 'ABANDONED'; this.stats.abandoned++; return;
+        this.log(turn, 'compute', computeStart);
+        turn.est = 'ABANDONED'; turn.abandonedAt = Date.now(); turn.frontierFinalAt = turn.abandonedAt; this.stats.abandoned++; this.onFrontierFinal(turn); return;
       }
       const forced = turn.plan.est === 'PAID_FAIL' && turn.kind === 'LIVE' ? 1 : turn.plan.est === 'PAID_FAIL_3' ? 3 : 0;
-      const { providerFree } = await this.compute(turn.sessionId, turn.plan.cuMs, forced);
-      turn.providerFree = providerFree; turn.est = 'DONE'; turn.establishedAt = Date.now();
+      const { providerFree } = await this.compute(turn.sessionId, turn.plan.cuMs, forced, turn);
+      turn.providerFree = providerFree; turn.est = 'DONE'; turn.establishedAt = Date.now(); turn.frontierFinalAt = turn.establishedAt; this.onFrontierFinal(turn);
     };
   }
   /** Turn finalization (the CTC outbox row committed). */
@@ -355,20 +389,24 @@ class Establishment {
     // B-2: an earlier crashed exchange is adopted by this request's failure handler (head of order), oldest first.
     const crashed = sessionTurns.filter(other => other.index < turn.index && other.est === 'CRASHED');
     const blocked = crashed.length > 0 || sessionTurns.some(other => other.index < turn.index && other.durable && other.est !== 'DONE' && other.est !== 'ABANDONED');
-    for (const other of crashed) { other.durable = true; other.est = 'QUEUED'; this.stats.adoptedByNextMessage++; this.enqueue(turn.sessionId, this.workerJob(other, true)); }
+    for (const other of crashed) { this.log(other, 'recovery', other.finalizedAt); other.durable = true; other.est = 'QUEUED'; this.stats.adoptedByNextMessage++; this.enqueue(turn.sessionId, this.workerJob(other, true)); }
     if (blocked) { turn.durable = true; turn.est = 'QUEUED'; this.enqueue(turn.sessionId, this.workerJob(turn, true)); return; }
     turn.est = 'REQUEST';
+    const requestAt = Date.now();
     this.enqueue(turn.sessionId, async () => {
       if (this.stopped) return;
+      this.log(turn, 'order', requestAt);
       if (turn.plan.est === 'TRANSIENT' || turn.plan.est === 'NEVER') {
+        const failedStart = Date.now();
         await sleep(turn.plan.cuMs + 6 * DB_MS); // the in-request attempt fails (typed, paid)
+        this.log(turn, 'compute', failedStart);
         this.stats.transientFailures++;
         turn.durable = true; turn.est = 'QUEUED'; // the failure handler enqueues durably (0221)
         this.enqueue(turn.sessionId, this.workerJob(turn, true));
         return;
       }
-      const { providerFree } = await this.compute(turn.sessionId, turn.plan.cuMs, 0);
-      turn.providerFree = providerFree; turn.est = 'DONE'; turn.establishedAt = Date.now();
+      const { providerFree } = await this.compute(turn.sessionId, turn.plan.cuMs, 0, turn);
+      turn.providerFree = providerFree; turn.est = 'DONE'; turn.establishedAt = Date.now(); turn.frontierFinalAt = turn.establishedAt; this.onFrontierFinal(turn);
     });
   }
   /** FrontierRecoveryPort at the ceiling: server_enqueue_text_exchange_recovery_v1. */
@@ -377,6 +415,7 @@ class Establishment {
     if (turn.est === 'DONE') return 'NOTHING_TO_RECOVER';
     if (turn.est === 'REQUEST') return 'UNAVAILABLE'; // IN_PROGRESS: a live work lease exists
     if (turn.durable) return 'RECOVERY_SCHEDULED'; // ALREADY_QUEUED
+    if (turn.est === 'CRASHED') this.log(turn, 'recovery', turn.finalizedAt);
     turn.durable = true; turn.est = 'QUEUED'; this.stats.ceilingRecoveries++;
     this.enqueue(turn.sessionId, this.workerJob(turn, true));
     return 'RECOVERY_SCHEDULED';
@@ -415,6 +454,7 @@ interface SimResult {
   readonly readinessWaitSamples: Array<{ reason: string; outcome: string; ms: number }>; readonly startedAt: number;
   /** Dispatches in flight on a faulted instance at the moment of its fault (the most it can strand). */
   readonly inFlightAtFaults: number;
+  readonly instanceLoad: ReadonlyArray<ReadonlyArray<{ at: number; running: number }>>; readonly concurrency: number;
 }
 
 async function simulate(scenario: Scenario): Promise<SimResult> {
@@ -425,6 +465,7 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
   idCounter = 0;
   const startedAt = Date.now();
   const m2 = scenario.m2 ?? 'NONE';
+  DB_MS = scenario.dbMs ?? DB_MS_DEFAULT;
   const est = new Establishment(scenario.commitRule ?? 'EXACT_INPUTS');
   const turns: Turn[] = [];
   const byId = new Map<string, Turn>();
@@ -433,7 +474,11 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
   const finalizedByUser = new Map<string, Turn[]>();
   const firstOpen = new Map<string, number>();
   const inFlight = new Map<string, number>();
-  const stream = new FakeStream(turnId => (inFlight.get(turnId) ?? 0) > 0);
+  const stream = new FakeStream(turnId => (inFlight.get(turnId) ?? 0) > 0, (turnId, start, end, kind) => byId.get(turnId)?.unheld.push({ start, end, kind }));
+  /** B1 instrumentation: each instance's running dispatches over time (capacity = POST_RESPONSE_CONCURRENCY dispatches). */
+  const instanceLoad: Array<Array<{ at: number; running: number }>> = Array.from({ length: scenario.instances }, () => [{ at: Date.now(), running: 0 }]);
+  const instanceRunning: number[] = Array.from({ length: scenario.instances }, () => 0);
+  const loadChange = (n: number, delta: number) => { instanceRunning[n] += delta; instanceLoad[n].push({ at: Date.now(), running: instanceRunning[n] }); };
   const telemetryCounts: Record<string, number> = {};
   const readinessWaitSamples: Array<{ reason: string; outcome: string; ms: number }> = [];
   const permitStats = { permitWaits: 0 };
@@ -536,6 +581,9 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
   const consumers: PostResponseIntelligenceConsumerService[] = [];
   const runs: Promise<void>[] = [];
   const priorConcurrency = process.env.POST_RESPONSE_CONCURRENCY;
+  const priorHold = [process.env.POST_RESPONSE_HOLD_LIMIT, process.env.POST_RESPONSE_USER_HOLD_LIMIT] as const;
+  if (scenario.holdLimit !== undefined) process.env.POST_RESPONSE_HOLD_LIMIT = String(scenario.holdLimit);
+  if (scenario.userHoldLimit !== undefined) process.env.POST_RESPONSE_USER_HOLD_LIMIT = String(scenario.userHoldLimit);
   if (scenario.concurrency !== undefined) process.env.POST_RESPONSE_CONCURRENCY = String(scenario.concurrency); else delete process.env.POST_RESPONSE_CONCURRENCY;
   for (let n = 0; n < scenario.instances; n++) {
     const control: InstanceControl = { frozenUntil: 0, dead: false }; controls.push(control);
@@ -549,7 +597,7 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
     const provider = async (turn: Turn, stage: string, latencyMs: number, timeoutMs: number, hidden = false) => {
       turn.providerCalls.set(stage, (turn.providerCalls.get(stage) ?? 0) + 1);
       const spent = Math.min(latencyMs, timeoutMs);
-      if (hidden) turn.m2Branch.hiddenMs += spent; else await sleep(spent);
+      if (hidden) turn.m2Branch.hiddenMs += spent; else { await sleep(spent); turn.providerMs += spent; }
       await hold();
       turn.lastProviderEndAt = Date.now();
       return latencyMs <= timeoutMs;
@@ -614,19 +662,29 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
       maxConcurrentPerUser = Math.max(maxConcurrentPerUser, runningPerUser.get(turn.userId)!);
       const record: { start: number; end?: number; instance: number } = { start: Date.now(), instance: n + 1 };
       turn.dispatches.push(record);
+      loadChange(n, 1);
       try { return await dispatch(raw, options); }
-      finally { record.end = Date.now(); inFlight.set(turn.id, inFlight.get(turn.id)! - 1); runningPerUser.set(turn.userId, runningPerUser.get(turn.userId)! - 1); }
+      finally { record.end = Date.now(); loadChange(n, -1); inFlight.set(turn.id, inFlight.get(turn.id)! - 1); runningPerUser.set(turn.userId, runningPerUser.get(turn.userId)! - 1); }
     };
     const telemetry = {
       recordPostResponseDispatch: (operation: string, outcome: string) => { const key = `${operation}:${outcome}`; telemetryCounts[key] = (telemetryCounts[key] ?? 0) + 1; },
       recordPostResponseReadinessWait: (reason: string, outcome: string, ms: number) => { readinessWaitSamples.push({ reason, outcome, ms }); },
     };
     const gate = new DatabasePostResponseBackgroundGate(permits);
+    const enter = gate.enter.bind(gate);
+    gate.enter = async (envelope: string) => {
+      const started = Date.now();
+      try { return await enter(envelope); } finally { const turn = byId.get((JSON.parse(envelope) as { subject_turn_id: string }).subject_turn_id); if (turn && Date.now() > started) turn.gateWaits.push({ start: started, end: Date.now() }); }
+    };
     const consumer = new PostResponseIntelligenceConsumerService(stream.consumer(`api-${n + 1}`, control), dispatcher, telemetry as never, gate, heldBy(readiness, hold), heldBy(recovery, hold));
     consumers.push(consumer);
     runs.push((consumer as unknown as { run(): Promise<void> }).run());
   }
   if (priorConcurrency === undefined) delete process.env.POST_RESPONSE_CONCURRENCY; else process.env.POST_RESPONSE_CONCURRENCY = priorConcurrency;
+  if (priorHold[0] === undefined) delete process.env.POST_RESPONSE_HOLD_LIMIT; else process.env.POST_RESPONSE_HOLD_LIMIT = priorHold[0];
+  if (priorHold[1] === undefined) delete process.env.POST_RESPONSE_USER_HOLD_LIMIT; else process.env.POST_RESPONSE_USER_HOLD_LIMIT = priorHold[1];
+  // B1 model switch: the frontier wake reaches every connected instance on the lane-done channel, like a delivery's.
+  if (scenario.frontierWake) est.onFrontierFinal = turn => stream.announce(turn.userId);
 
   // The conversations: finalization (CTC outbox row) -> establishment; the publisher 500 ms later.
   scenario.sessions.forEach(spec => {
@@ -635,7 +693,8 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
     spec.plans.forEach((plan, index) => {
       const turn: Turn = { id: nextId(), userId, sessionId, kind: spec.kind, label: spec.label, index, plan, finalizedAt: startedAt + plan.end, est: 'REQUEST', durable: false, providerFree: false,
         wait: { predecessor: 0, pending: 0, not_established: 0 }, dispatches: [], providerCalls: new Map(), writes: new Map(), attempts: 0,
-        m2Branch: { hiddenMs: 0, joined: false, firstGapSyncSeen: false, updateBatchRan: false } };
+        m2Branch: { hiddenMs: 0, joined: false, firstGapSyncSeen: false, updateBatchRan: false },
+        estLog: [], unheld: [], gateWaits: [], providerMs: 0 };
       turns.push(turn); byId.set(turn.id, turn); sessionTurns.push(turn);
       setTimeout(() => {
         const own = finalizedByUser.get(userId) ?? []; own.push(turn); finalizedByUser.set(userId, own);
@@ -665,7 +724,7 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
   await jest.advanceTimersByTimeAsync(120_000);
   est.stopped = true;
   await stopped;
-  return { label: scenario.label, turns, series, lastFinalizedAt: startedAt + lastEnd, establishment: { ...est.stats }, stream: { ...stream.stats }, pendingAtEnd: stream.pendingAtEnd(), unacked: stream.outstanding(), overlappingDispatches, maxConcurrentPerUser, telemetry: telemetryCounts, permitWaits: permitStats.permitWaits, readinessWaitSamples, startedAt, inFlightAtFaults };
+  return { label: scenario.label, turns, series, lastFinalizedAt: startedAt + lastEnd, establishment: { ...est.stats }, stream: { ...stream.stats }, pendingAtEnd: stream.pendingAtEnd(), unacked: stream.outstanding(), overlappingDispatches, maxConcurrentPerUser, telemetry: telemetryCounts, permitWaits: permitStats.permitWaits, readinessWaitSamples, startedAt, inFlightAtFaults, instanceLoad, concurrency: scenario.concurrency ?? 4 };
 }
 
 const envelopeOf = (turn: Turn) => JSON.stringify({
@@ -695,6 +754,122 @@ function slopePer10Min(series: readonly { at: number; outstanding: number }[], a
   const mx = pts.reduce((a, p) => a + p.at, 0) / pts.length, my = pts.reduce((a, p) => a + p.outstanding, 0) / pts.length;
   const num = pts.reduce((a, p) => a + (p.at - mx) * (p.outstanding - my), 0), den = pts.reduce((a, p) => a + (p.at - mx) ** 2, 0);
   return Math.round(num / den * 600_000 * 100) / 100;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// B1: the per-turn wait decomposition along the critical path (MODELLED). A turn's end-to-end lag (finalized -> terminal) is
+// cut into the intervals that bound it: the publisher; until it may start, whichever came LAST of its frontier (its
+// establishment timeline) and its predecessor's terminal (then the predecessor's own lifeline, recursively - the required
+// per-user causal chain); after it may start, the time its entry was unheld (unread, or let go until a reclaim), the permit,
+// the dispatch prologue, the time its holder was at capacity, and the rest (detection: backoff / hand-off); then its own
+// execution (provider time, database round trips, in-process retry waits). Every millisecond lands in exactly one bucket.
+// ---------------------------------------------------------------------------------------------------------------------
+const WAIT_BUCKETS = ['publish', 'estOrder', 'estScan', 'estPark', 'estCompute', 'estRetry', 'estRecovery', 'estOther', 'unread', 'released', 'capacity', 'permit', 'detect', 'prologue', 'provider', 'db', 'retryWait'] as const;
+type WaitBucket = typeof WAIT_BUCKETS[number];
+type WaitCause = 'SOFTWARE_WAIT' | 'REQUIRED_ORDER' | 'PROVIDER' | 'CAPACITY' | 'INFRASTRUCTURE';
+/** The cause classes the Product Owner asked for: software waiting / required order / provider / capacity (and fixed infrastructure). */
+const CAUSE_OF: Record<WaitBucket, WaitCause> = {
+  publish: 'INFRASTRUCTURE', estOrder: 'REQUIRED_ORDER', estScan: 'SOFTWARE_WAIT', estPark: 'PROVIDER', estCompute: 'PROVIDER', estRetry: 'PROVIDER',
+  estRecovery: 'SOFTWARE_WAIT', estOther: 'INFRASTRUCTURE', unread: 'SOFTWARE_WAIT', released: 'SOFTWARE_WAIT', capacity: 'CAPACITY', permit: 'CAPACITY',
+  detect: 'SOFTWARE_WAIT', prologue: 'INFRASTRUCTURE', provider: 'PROVIDER', db: 'INFRASTRUCTURE', retryWait: 'SOFTWARE_WAIT',
+};
+interface Decomposition { readonly buckets: Record<WaitBucket, number>; chainMs: number; readonly totalMs: number }
+const overlapMs = (a0: number, a1: number, b0: number, b1: number) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+/** [a, b] minus the given intervals. */
+function subtract(a: number, b: number, cuts: ReadonlyArray<{ start: number; end: number }>): Array<[number, number]> {
+  let parts: Array<[number, number]> = b > a ? [[a, b]] : [];
+  for (const cut of cuts) {
+    parts = parts.flatMap(([x, y]): Array<[number, number]> => {
+      if (cut.end <= x || cut.start >= y) return [[x, y]];
+      const kept: Array<[number, number]> = [];
+      if (cut.start > x) kept.push([x, cut.start]);
+      if (cut.end < y) kept.push([cut.end, y]);
+      return kept;
+    });
+  }
+  return parts;
+}
+/** Time inside [a, b] during which the instance ran at least `k` dispatches. */
+function atCapacityMs(load: ReadonlyArray<{ at: number; running: number }>, k: number, a: number, b: number): number {
+  let total = 0;
+  for (let i = 0; i < load.length; i++) {
+    const from = load[i].at, to = i + 1 < load.length ? load[i + 1].at : Number.POSITIVE_INFINITY;
+    if (load[i].running >= k) total += overlapMs(from, to, a, b);
+  }
+  return total;
+}
+function emptyBuckets(): Record<WaitBucket, number> { return Object.fromEntries(WAIT_BUCKETS.map(b => [b, 0])) as Record<WaitBucket, number>; }
+const EST_BUCKET: Record<EstSegment, WaitBucket> = { order: 'estOrder', scan: 'estScan', park: 'estPark', compute: 'estCompute', retry: 'estRetry', recovery: 'estRecovery' };
+function decompose(r: SimResult): Map<string, Decomposition> {
+  const predecessor = new Map<string, Turn | undefined>();
+  const byUser = new Map<string, Turn[]>();
+  for (const turn of r.turns) { const own = byUser.get(turn.userId) ?? []; own.push(turn); byUser.set(turn.userId, own); }
+  for (const own of byUser.values()) { own.sort((a, b) => a.index - b.index); own.forEach((turn, i) => predecessor.set(turn.id, own[i - 1])); }
+  const attribute = (turn: Turn, from: number, to: number, acc: Decomposition, depth: number): void => {
+    if (to <= from || turn.acquiredAt === undefined || turn.finishedAt === undefined) return;
+    const put = (bucket: WaitBucket, ms: number) => { if (ms <= 0) return; acc.buckets[bucket] += ms; if (depth > 0) acc.chainMs += ms; };
+    const add = (bucket: WaitBucket, a: number, b: number) => put(bucket, overlapMs(a, b, from, to));
+    const F = turn.finalizedAt, P = turn.publishedAt ?? F, A = turn.acquiredAt, Z = turn.finishedAt;
+    const pred = predecessor.get(turn.id);
+    const Q = pred?.finishedAt ?? Number.NEGATIVE_INFINITY;
+    const FF = turn.frontierFinalAt ?? A;
+    const R = Math.min(A, Math.max(P, FF, Q));
+    add('publish', F, P);
+    if (R > P) {
+      if (FF >= Q || !pred) {
+        let covered = 0;
+        for (const seg of turn.estLog) { const a = Math.max(seg.start, P), b = Math.min(seg.end, R); add(EST_BUCKET[seg.kind], a, b); covered += overlapMs(a, b, from, to); }
+        put('estOther', overlapMs(P, R, from, to) - covered);
+      } else attribute(pred, Math.max(P, from), Math.min(R, to), acc, depth + 1);
+    }
+    if (A > R) {
+      const acquiring = turn.dispatches.find(d => d.start <= A && (d.end ?? Number.POSITIVE_INFINITY) >= A);
+      const unheld = turn.unheld.filter(u => u.end > R && u.start < A);
+      for (const u of unheld) add(u.kind, Math.max(u.start, R), Math.min(u.end, A));
+      const gates = turn.gateWaits.filter(g => g.end > R && g.start < A);
+      for (const g of gates) add('permit', Math.max(g.start, R), Math.min(g.end, A));
+      const prologue = acquiring ? { start: Math.max(acquiring.start, R), end: A } : { start: A, end: A };
+      add('prologue', prologue.start, prologue.end);
+      const load = r.instanceLoad[(acquiring?.instance ?? 1) - 1];
+      for (const [a, b] of subtract(R, A, [...unheld, ...gates, prologue])) {
+        const x = Math.max(a, from), y = Math.min(b, to);
+        if (y <= x) continue;
+        const capacity = atCapacityMs(load, r.concurrency, x, y);
+        put('capacity', capacity); put('detect', (y - x) - capacity);
+      }
+    }
+    const runs = turn.dispatches.filter(d => d.end !== undefined && d.end > A && d.start < Z).map(d => ({ start: Math.max(d.start, A), end: Math.min(d.end!, Z) }));
+    const running = runs.reduce((a, d) => a + (d.end - d.start), 0);
+    const providerShare = running > 0 ? Math.min(1, turn.providerMs / running) : 0;
+    for (const d of runs) { const ms = overlapMs(d.start, d.end, from, to); put('provider', ms * providerShare); put('db', ms * (1 - providerShare)); }
+    for (const [a, b] of subtract(A, Z, runs)) add('retryWait', a, b);
+  };
+  const out = new Map<string, Decomposition>();
+  for (const turn of r.turns) {
+    if (turn.finishedAt === undefined) continue;
+    const acc: Decomposition = { buckets: emptyBuckets(), chainMs: 0, totalMs: turn.finishedAt - turn.finalizedAt };
+    attribute(turn, turn.finalizedAt, turn.finishedAt, acc, 0);
+    out.set(turn.id, acc);
+  }
+  return out;
+}
+/** Mean seconds per bucket and per cause, the share of the lag spent inside predecessors (the per-user chain), and the closure check. */
+function waitProfile(r: SimResult, filter: (turn: Turn) => boolean = () => true) {
+  const d = decompose(r);
+  const rows = r.turns.filter(turn => filter(turn) && d.has(turn.id)).map(turn => d.get(turn.id)!);
+  const n = Math.max(1, rows.length);
+  const lag = rows.reduce((a, x) => a + x.totalMs, 0) / n;
+  const buckets = Object.fromEntries(WAIT_BUCKETS.map(b => [b, sec(rows.reduce((a, x) => a + x.buckets[b], 0) / n)])) as Record<WaitBucket, number>;
+  const causes: Partial<Record<WaitCause, number>> = {};
+  for (const b of WAIT_BUCKETS) causes[CAUSE_OF[b]] = (causes[CAUSE_OF[b]] ?? 0) + rows.reduce((a, x) => a + x.buckets[b], 0) / n;
+  const unexplainedMs = rows.reduce((a, x) => a + Math.abs(x.totalMs - WAIT_BUCKETS.reduce((s2, b) => s2 + x.buckets[b], 0)), 0) / n;
+  return {
+    turns: rows.length, meanLagSec: sec(lag), buckets,
+    causesSec: Object.fromEntries(Object.entries(causes).map(([k, v]) => [k, sec(v ?? 0)])) as Record<WaitCause, number>,
+    causesShare: Object.fromEntries(Object.entries(causes).map(([k, v]) => [k, lag > 0 ? Math.round((v ?? 0) / lag * 1000) / 1000 : 0])) as Record<WaitCause, number>,
+    perUserChainShare: lag > 0 ? Math.round(rows.reduce((a, x) => a + x.chainMs, 0) / n / lag * 1000) / 1000 : 0,
+    unexplainedMsPerTurn: Math.round(unexplainedMs),
+  };
 }
 
 interface Metrics {
@@ -829,7 +1004,9 @@ const summary = (m: Metrics) => ({
 const LIMITS_TEXT: TargetLimits = { drainSec: 240, drainExCeilingSec: 60, staleP95Turns: 3, knowledgeLagP95Sec: 60 };
 const LIMITS_LIVE: TargetLimits = { drainSec: 180, drainExCeilingSec: 180, staleP95Turns: 12, knowledgeLagP95Sec: 135 };
 /** B: the stability / fairness verdict of every configuration as measured (MODELLED) - pinned; see the report. Re-anchored after
- * the defect 1 / 2 fixes (hold limits, lane-done hand-off) and the FIFO correction of the fake reader. */
+ * the defect 1 / 2 fixes (hold limits, lane-done hand-off) and the FIFO correction of the fake reader. Re-anchored again by T6-B2:
+ * the per-user share is enforced only when the hold is full, so 8 users / 2 instances no longer sends entries back to the 30 s
+ * reclaim (user-hold releases 0) and its interference verdict went from GROWING to none. */
 const B_PINNED_VERDICTS: Record<string, string> = {
   '1 users / 1 instance(s) / K=4': 'aggregate stable / interference none / text fair / live fair',
   '1 users / 2 instance(s) / K=4': 'aggregate stable / interference none / text fair / live fair',
@@ -841,7 +1018,7 @@ const B_PINNED_VERDICTS: Record<string, string> = {
   '4 users / 2 instance(s) / K=4': 'aggregate GROWING / interference none / text fair / live fair',
   '4 users / 3 instance(s) / K=4': 'aggregate GROWING / interference none / text fair / live fair',
   '8 users / 1 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
-  '8 users / 2 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text fair / live fair',
+  '8 users / 2 instance(s) / K=4': 'aggregate GROWING / interference none / text fair / live fair',
   '8 users / 3 instance(s) / K=4': 'aggregate GROWING / interference none / text fair / live fair',
   '16 users / 1 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
   '16 users / 2 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
@@ -937,7 +1114,10 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
         const m = metricsOf(r);
         results.set(`A ${kind} ${minutes}`, m);
         const t = targets(m, kind === 'TEXT' ? LIMITS_TEXT : LIMITS_LIVE);
-        report(`A ${kind} ${minutes}min`, { ...summary(m), recovery: m.recovery, dist: m.dist, worstTurns: m.worstTurns, targets: t, allPass: allPass(t) });
+        const waits = waitProfile(r);
+        report(`A ${kind} ${minutes}min`, { ...summary(m), recovery: m.recovery, dist: m.dist, worstTurns: m.worstTurns, targets: t, allPass: allPass(t), waits });
+        // B1: the decomposition accounts for every millisecond of every turn's lag (no unexplained time).
+        expect(waits.unexplainedMsPerTurn).toBeLessThanOrEqual(1);
         expect(failing(t)).toEqual([]);
         // The injected recovery paths really ran.
         if (kind === 'TEXT') { expect(m.recovery.adoptedByNextMessage).toBeGreaterThanOrEqual(1); expect(m.recovery.ceilingRecoveriesScheduled).toBe(1); expect(m.recovery.transientEstablishmentFailures).toBeGreaterThanOrEqual(1); }
@@ -954,6 +1134,41 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
   // ------------------------------------------------------------------------------- B. multi-user and multi-instance
   const mixedSessions = (users: number, minutes: number, seedBase = 500) => Array.from({ length: users }, (_, u) =>
     sessionPlan(`U${u + 1}-${u % 2 === 0 ? 'LIVE' : 'TEXT'}`, u % 2 === 0 ? 'LIVE' : 'TEXT', minutes * 60_000, seedBase + u, (u * 1_700) % 9_000, false));
+
+  // ------------------------------------------------------------------------------- B1. where the live lag comes from
+  it('B1. wait decomposition of the eight single-person live 20-min baselines (T4 / T7-strict causes, MODELLED)', async () => {
+    const out: Record<string, unknown> = {};
+    for (const spec of mixedSessions(16, 20).filter(x => x.kind === 'LIVE')) {
+      const r = await simulate({ label: `B1 ${spec.label}`, sessions: [spec], instances: 1, drainMs: 900_000 });
+      const m = metricsOf(r);
+      const waits = waitProfile(r);
+      out[spec.label] = { t4: targets(m, LIMITS_LIVE)['T4 outstanding bounded, no upward trend (thirds and quarters)'], stale: m.staleTurnsAtReply, lag: m.knowledgeLagSec, waits, parks: m.recovery.parkedItems, paidFailures: m.recovery.paidProviderFailures, releases: m.recovery.userHoldReleases, reclaims: m.recovery.reclaims };
+      expect(waits.unexplainedMsPerTurn).toBeLessThanOrEqual(1);
+    }
+    report('B1 live baselines', out);
+  });
+
+  it('B1. what removing each remaining wait would buy: a frontier wake (software) and fewer / faster database round trips (MODELLED sensitivity)', async () => {
+    const variants: Array<[string, Partial<Scenario>]> = [['shipped', {}], ['frontier wake', { frontierWake: true }], ['db 25 ms', { dbMs: 25 }], ['db 10 ms', { dbMs: 10 }]];
+    const profiles = [...mixedSessions(16, 20).filter(x => x.kind === 'LIVE'), sessionPlan('LIVE-30', 'LIVE', 30 * 60_000, 11), sessionPlan('TEXT-30', 'TEXT', 30 * 60_000, 7)];
+    const out: Record<string, Record<string, unknown>> = {};
+    for (const [name, variant] of variants) {
+      const row: Record<string, unknown> = {};
+      let t4Fails = 0;
+      for (const spec of profiles) {
+        const r = await simulate({ label: `B1 ${name} ${spec.label}`, sessions: [spec], instances: 1, drainMs: 900_000, ...variant });
+        const m = metricsOf(r);
+        const t4 = targets(m, spec.kind === 'TEXT' ? LIMITS_TEXT : LIMITS_LIVE)['T4 outstanding bounded, no upward trend (thirds and quarters)'].pass;
+        if (spec.label.startsWith('U') && !t4) t4Fails++;
+        const w = waitProfile(r);
+        row[spec.label] = { lagP50: m.knowledgeLagSec.p50, lagP95: m.knowledgeLagSec.p95, staleP50: m.staleTurnsAtReply.p50, staleP95: m.staleTurnsAtReply.p95, t4, software: w.causesSec.SOFTWARE_WAIT, detect: w.buckets.detect, computeMean: m.perUser[0].computeMean, lost: m.lost };
+        expect([m.lost, m.duplicateProviderCalls, m.duplicateKnowledgeWrites, m.orderViolations + m.terminalOrderViolations]).toEqual([0, 0, 0, 0]);
+      }
+      row['T4 failures among the eight live baselines'] = t4Fails;
+      out[name] = row;
+    }
+    report('B1 sensitivity', out);
+  });
 
   it('B. 1 / 2 / 4 / 8 / 16 users across 1 / 2 / 3 instances, text and live mixed (20 min): fairness, order, exactly once, capacity', async () => {
     const out: Record<string, unknown> = {};
@@ -1049,6 +1264,55 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
   // Found by this measurement as OPEN DEFECTS (it.failing), fixed in the consumer: defect 1 by POST_RESPONSE_HOLD_LIMIT (64)
   // and POST_RESPONSE_USER_HOLD_LIMIT (4) in place of the shared 2 x K hold; defect 2 by the lane-done pub/sub hand-off
   // (POST_RESPONSE_LANE_DONE_CHANNEL). The targets are UNCHANGED; each test still holds the defect's own assertion.
+  it('B2. hold limit x per-user share sweep (20 min, text and live mixed): the values are derived, not assumed (MODELLED)', async () => {
+    const minutes = 20;
+    const baseline = new Map<string, Metrics>();
+    for (const spec of mixedSessions(16, minutes)) baseline.set(spec.label, metricsOf(await simulate({ label: `alone ${spec.label}`, sessions: [spec], instances: 1, drainMs: 900_000 })));
+    // The configurations where the hold or the share can matter: below capacity with several users per instance (4u/1i, 8u/2i),
+    // near capacity (16u/3i, offered about 0.9 of the slots), and over capacity (8u/1i, offered about 1.34; 16u/2i behaves the same
+    // and was measured once for the report, then left out to keep this spec's run time bounded).
+    const configs: Array<[number, number]> = [[4, 1], [8, 2], [16, 3], [8, 1]];
+    const holds = [16, 32, 64, 128];
+    const shares = [2, 4, 8];
+    const out: Record<string, Record<string, unknown>> = {};
+    const integrity: Array<unknown[]> = [];
+    for (const [users, instances] of configs) {
+      const sessions = mixedSessions(users, minutes);
+      const row: Record<string, unknown> = {};
+      for (const holdLimit of holds) for (const userHoldLimit of shares) {
+        const r = await simulate({ label: `B2 ${users}u ${instances}i hold ${holdLimit} share ${userHoldLimit}`, sessions, instances, drainMs: 45 * 60_000, holdLimit, userHoldLimit });
+        const m = metricsOf(r);
+        const infl = m.perUser.map(u => ({ kind: u.kind, d: Math.round((u.lagP95 - baseline.get(u.label)!.perUser[0].lagP95) * 10) / 10 }));
+        const w = waitProfile(r);
+        row[`hold ${holdLimit} / share ${userHoldLimit}`] = {
+          textInflMax: Math.max(0, ...infl.filter(x => x.kind === 'TEXT').map(x => x.d)), liveInflMax: Math.max(0, ...infl.filter(x => x.kind === 'LIVE').map(x => x.d)),
+          lagP50: m.knowledgeLagSec.p50, lagP95: m.knowledgeLagSec.p95, outstandingByThird: m.outstanding.byThird, drainSec: m.drainAfterLastTurnSec,
+          userHoldReleases: m.recovery.userHoldReleases, valve: m.recovery.valveReleases, reclaims: m.recovery.reclaims, releasedWaitSecPerTurn: w.buckets.released, capacityWaitSecPerTurn: w.buckets.capacity,
+        };
+        integrity.push([users, instances, holdLimit, userHoldLimit, m.lost, m.neverTerminal, m.duplicateProviderCalls, m.duplicateKnowledgeWrites, m.overlappingDispatches, m.orderViolations + m.terminalOrderViolations, m.maxConcurrentPerUser]);
+      }
+      out[`${users} users / ${instances} instance(s) / K=4`] = row;
+    }
+    report('B2 sweep', out);
+    // Any value, any load: nothing lost or duplicated, per-user order, one execution per user at a time.
+    for (const x of integrity) expect(x.slice(4)).toEqual([0, 0, 0, 0, 0, 0, 1]);
+    // Below capacity the share is enforced only when the hold is full, so the hold limit is the only value that matters: it must
+    // exceed the peak outstanding entries of one instance (21 at 4u/1i, 38 over two instances at 8u/2i - MODELLED). A hold of 16
+    // is below that and sends entries back to the 30 s reclaim; every hold of 32 or more sends none, whatever the share. The
+    // shipped 64 keeps a 2x margin over the smallest sufficient value (an entry id costs bytes, a release costs 30 s).
+    const releases = (key: string, v: string) => (out[key][v] as { userHoldReleases: number }).userHoldReleases;
+    for (const key of ['4 users / 1 instance(s) / K=4', '8 users / 2 instance(s) / K=4']) {
+      for (const h of [32, 64, 128]) for (const sh of shares) expect([key, h, sh, releases(key, `hold ${h} / share ${sh}`)]).toEqual([key, h, sh, 0]);
+      expect(releases(key, 'hold 16 / share 4')).toBeGreaterThan(0);
+    }
+    // Near and over capacity no value is fair: the share only moves the inflation between text and live users (a small share
+    // favours text through releases), so the residual there is CAPACITY (offered load per slot), answered by K or instances.
+    const fair = (x: { textInflMax: number; liveInflMax: number }) => x.textInflMax <= 14 && x.liveInflMax <= 14;
+    for (const key of ['16 users / 3 instance(s) / K=4', '8 users / 1 instance(s) / K=4']) {
+      for (const [v, x] of Object.entries(out[key])) expect([key, v, fair(x as { textInflMax: number; liveInflMax: number })]).toEqual([key, v, false]);
+    }
+  }, 1_800_000);
+
   it('DEFECT 1 (one instance, K = 4; was: hold 2 x K shared across users): 4 users mixed - a text user must not wait more than one execution (14 s) longer than when alone', async () => {
     // Twice: with the shipped hold (POST_RESPONSE_HOLD_LIMIT 64, which alone no longer fills at 4 users) and with the OLD hold
     // size (8 = 2 x K, the bound's minimum), where only POST_RESPONSE_USER_HOLD_LIMIT keeps one user's backlog from blocking another.
