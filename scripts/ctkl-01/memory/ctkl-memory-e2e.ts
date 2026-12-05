@@ -9,6 +9,8 @@
 //   restart        a NEW process (nothing in memory): the composition is rebuilt from scratch, a NEW conversation per
 //                  person, the same probes; asserts case 11 (the same durable Memory reaches the reply) and that nothing
 //                  forgotten came back.
+//   degraded       a NEW process on a COPY of --db with the knowledge read renamed away: asserts what the contracted
+//                  fail-soft path (S8A-03 CP2 amendment §9.3, the CP2 selection) serves, and carries O-4; drops the copy.
 //   assemble-luna  a NEW process: the probe turns that carry Luna expectations, in NEW conversations; writes the EXACT
 //                  provider requests the real orchestrator assembled to <out>/memory-requests.json, ONLY after the same section,
 //                  ownership and transport checks pass (else it refuses and writes nothing; the `memory` stage of
@@ -112,14 +114,17 @@ import type { SmokeDbSession } from '../../../apps/api/scripts/a2-e2e-smoke/smok
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const m = /^--([a-z-]+)=(.*)$/u.exec(a); if (!m) throw new Error(`unknown argument ${a}`); return [m[1], m[2]]; }));
-const STEP = args.step as 'run' | 'restart' | 'assemble-luna' | 'check-luna';
+const STEP = args.step as 'run' | 'restart' | 'degraded' | 'assemble-luna' | 'check-luna';
 const DB = args.db; const OUT = args.out;
-if (!['run', 'restart', 'assemble-luna', 'check-luna'].includes(STEP)) throw new Error('--step=run|restart|assemble-luna|check-luna');
+if (!['run', 'restart', 'degraded', 'assemble-luna', 'check-luna'].includes(STEP)) throw new Error('--step=run|restart|degraded|assemble-luna|check-luna');
 if (!OUT) throw new Error('--out=<dir> is required');
 if (STEP !== 'check-luna' && (!DB || !/^t6m_[a-z0-9_]+$/u.test(DB))) throw new Error('--db must be a t6m_ database');
 mkdirSync(OUT, { recursive: true });
 const log = (line: string) => console.log(`[t6m memory] ${line}`);
 const REPO = resolve(__dirname, '..', '..', '..');
+// No @types/pg in this repository: the CTKL-01 scripts' convention (ctkl-aea-luna.ts, ctkl-e2e-assemble.ts).
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { Client: PgClient } = require('pg');
 const REPLY = { EGYPTIAN_ARABIC: 'تمام، فاهمك.', MSA: 'حسنًا، أفهمك.', ENGLISH: 'Okay, I hear you.' } as const;
 
 // ================================================================================================ the composition
@@ -447,9 +452,36 @@ async function isolationSql(w: World, state: Json): Promise<Check[]> {
   return out;
 }
 
+/**
+ * The degraded step's database: a COPY of --db (`<db>_degraded`, dropped at the end) in which the knowledge read
+ * personal_knowledge_sources_v2 is renamed away, so the production retriever takes its contracted fail-soft path.
+ */
+const KNOWLEDGE_READ = 'personal_knowledge_sources_v2';
+async function degradedCopy(source: string): Promise<string> {
+  const copy = `${source}_degraded`;
+  const admin = new PgClient({ connectionString: 'postgres://postgres:postgres@127.0.0.1:55561/postgres' });
+  await admin.connect();
+  try { await admin.query(`DROP DATABASE IF EXISTS "${copy}" WITH (FORCE)`); await admin.query(`CREATE DATABASE "${copy}" TEMPLATE "${source}"`); } finally { await admin.end(); }
+  const c = new PgClient({ connectionString: `postgres://postgres:postgres@127.0.0.1:55561/${copy}` });
+  await c.connect();
+  try {
+    const fns = (await c.query(`SELECT p.oid::regprocedure::text AS f FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = $1`, [KNOWLEDGE_READ])).rows;
+    if (fns.length !== 1) throw new Error(`degraded: expected exactly one ${KNOWLEDGE_READ}, found ${fns.length}`);
+    await c.query(`ALTER FUNCTION ${fns[0].f} RENAME TO ${KNOWLEDGE_READ}_absent`);
+  } finally { await c.end(); }
+  return copy;
+}
+async function dropCopy(copy: string) {
+  if (!/^t6m_[a-z0-9_]+_degraded$/u.test(copy)) throw new Error('degraded: refusing to drop a database that is not a t6m_ degraded copy');
+  const admin = new PgClient({ connectionString: 'postgres://postgres:postgres@127.0.0.1:55561/postgres' });
+  await admin.connect();
+  try { await admin.query(`DROP DATABASE IF EXISTS "${copy}" WITH (FORCE)`); } finally { await admin.end(); }
+}
+
 let current: PostgrestEmulator | undefined;
 async function run() {
-  const emu = new PostgrestEmulator(`postgres://postgres:postgres@127.0.0.1:55561/${DB}`);
+  const target = STEP === 'degraded' ? await degradedCopy(DB) : DB;
+  const emu = new PostgrestEmulator(`postgres://postgres:postgres@127.0.0.1:55561/${target}`);
   current = emu;
   emu.install();
   const [{ n }] = await emu.owner('SELECT (SELECT count(*) FROM public.memories) + (SELECT count(*) FROM public.conversation_turns) AS n');
@@ -504,6 +536,34 @@ async function run() {
     writeFileSync(join(OUT, 'memory-e2e-restart.json'), JSON.stringify({ schema: 'T6M_MEMORY_E2E_RESTART_V1', note: 'SYNTHETIC; a new Node process over the same durable database.', checks,
       probes: probes.map(({ probe, record }) => ({ id: probe.id, memory: view(record.request) })), emulator: { requests: emu.census.length, refusals: emu.refusals, errors: emu.errors } }, null, 1));
     report(checks);
+  } else if (STEP === 'degraded') {
+    // DEGRADED MODE (the knowledge read fails): S8A-03 CP2 amendment §9.3 binds the fallback - "if the picture cannot be
+    // read, it fails soft to the CP2 selection, byte-for-byte as before" - and personal-knowledge.projection.spec.ts pins
+    // that selection as "no tier, no HISTORICAL". This step asserts what that contract guarantees on the real path, and
+    // carries the one thing it does not (an ended Memory reaching Luna unlabelled) as the open contract gap O-4.
+    const state = JSON.parse(readFileSync(args.state ?? join(OUT, 'memory-state.json'), 'utf8'));
+    const probes = await probePhase(w, state, 'degraded');
+    const checks: Check[] = [];
+    const ENDED: Record<string, string> = { 'A-project': 'مشروع تطبيق للمواصلات', 'C-work': 'cigarettes' };
+    for (const { probe, record } of probes) {
+      const q = record.request; const whole = JSON.stringify(q ?? {});
+      const foreign = foreignOf(state, probe.person);
+      const c = (name: string, ok: boolean, detail?: Json, known?: string) => checks.push({ name: `${probe.id}: ${name}`, ok, ...(detail !== undefined ? { detail } : {}), ...(known ? { known } : {}) });
+      c('[D] degraded: the knowledge read failed and nothing else did', record.transport.failed.length > 0 && record.transport.failed.every((n) => n === KNOWLEDGE_READ), record.transport.failed);
+      c('[D] the turn still completes with a provider request', q !== undefined);
+      c('[D] the CP2 selection shape: no item carries a tier', items(q).every((i) => i.tier === undefined), view(q));
+      c('[D] Topic Readings are unaffected where expected', !READING_EXPECTED.has(probe.id) || (q?.hypothesisContext?.hypotheses?.length ?? 0) > 0);
+      c('[D][10] no foreign Memory, Reading or person name', ![...foreign.texts, ...foreign.readings, ...foreign.names].some((f) => whole.includes(f)), [...foreign.texts, ...foreign.readings, ...foreign.names].filter((f) => whole.includes(f)));
+      c('[D][8] no forgotten Memory is served', !/القهوة من غير سكر|jazz/iu.test(JSON.stringify(q?.memoryContext ?? [])), view(q));
+      c('[D][6] no corrected value is served', !/ساكن في المنصورة|Brightpath|ابنتي اسمها ليلى/u.test(JSON.stringify(q?.memoryContext ?? [])), view(q));
+      const ended = ENDED[probe.id];
+      if (ended) c('[D][7] an ended Memory, if served, is labelled HISTORICAL (open: contract gap O-4, §9.3 byte-for-byte)', items(q).filter((i) => i.content.includes(ended)).every((i) => i.standing === 'HISTORICAL'), view(q), 'O-4');
+    }
+    // Every emulator error must be the absent knowledge read, and there is no refusal.
+    checks.push({ name: '[T] degraded: 0 refusals; every emulator error is the absent knowledge read', ok: emu.refusals.length === 0 && emu.errors.length > 0 && emu.errors.every((e) => e.startsWith(`rpc/${KNOWLEDGE_READ}:`)), detail: { refusals: emu.refusals, errors: emu.errors.slice(0, 5) } });
+    writeFileSync(join(OUT, 'memory-e2e-degraded.json'), JSON.stringify({ schema: 'T6M_MEMORY_E2E_DEGRADED_V1', note: `SYNTHETIC; a copy of ${DB} with ${KNOWLEDGE_READ} renamed away (dropped after the step).`, checks,
+      probes: probes.map(({ probe, record }) => ({ id: probe.id, memory: view(record.request), failed: record.transport.failed })), emulator: { requests: emu.census.length, refusals: emu.refusals, errors: emu.errors.length } }, null, 1));
+    report(checks);
   } else if (STEP === 'assemble-luna') {
     const state = JSON.parse(readFileSync(args.state ?? join(OUT, 'memory-state.json'), 'utf8'));
     const probes = await probePhase(w, state, 'luna', (p) => p.luna !== undefined);
@@ -526,6 +586,7 @@ async function run() {
     log(`wrote ${requests.length} requests to ${join(OUT, 'memory-requests.json')} (head ${provenance.codeHead.slice(0, 8)}, latest migration ${provenance.latestMigrationInCode}, reading rpc ${[...new Set(requests.map((r) => r.readingContextRpc))].join(',')})`);
   }
   await emu.close();
+  if (target !== DB) await dropCopy(target);
 }
 
 function report(checks: Check[]) {
