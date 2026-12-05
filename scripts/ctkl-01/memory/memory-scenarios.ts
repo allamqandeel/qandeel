@@ -110,6 +110,10 @@ export const PERSON_C: Person = { key: 'C', lang: 'ENGLISH', sessions: [
     { text: 'My brother is coming to visit me next month.', capture: (r) => ({ facts: [
       fact('My brother is coming to visit me next month', { owner: 'OTHER', ownerBasis: 'KNOWN_MEMORY', evidence: handleOf(r, 'My brother Omar'), personName: 'Omar', personRelation: 'brother', temporal: 'PLANNED', keys: ['visit', 'brother'] }),
     ] }) },
+    // The CURRENT tier: a live temporary state of the person (bounded lifetime, verified days 1..14).
+    { text: "This week I'm on a work trip in Berlin.", capture: () => ({ facts: [
+      fact("I'm on a work trip in Berlin", { type: 'TEMPORARY_STATE', temporal: 'TEMPORARY', days: 7, keys: ['trip', 'Berlin', 'travel'] }),
+    ] }) },
     // Case 6: the foreground correction grammar ("I don't X anymore, I Y now").
     { text: "Actually I don't work at Brightpath anymore, I work at Northwind now." },
     // Case 7: negation / changed circumstances through capture (ENDED).

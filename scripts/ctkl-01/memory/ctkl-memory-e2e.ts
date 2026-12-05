@@ -10,7 +10,8 @@
 //                  person, the same probes; asserts case 11 (the same durable Memory reaches the reply) and that nothing
 //                  forgotten came back.
 //   assemble-luna  a NEW process: the probe turns that carry Luna expectations, in NEW conversations; writes the EXACT
-//                  provider requests the real orchestrator assembled to <out>/memory-requests.json (the `memory` stage of
+//                  provider requests the real orchestrator assembled to <out>/memory-requests.json, ONLY after the same section,
+//                  ownership and transport checks pass (else it refuses and writes nothing; the `memory` stage of
 //                  ctkl-eval.ts sends exactly these; --out is the launcher's mode dir, e.g. <scratch>/simulated).
 //   check-luna     reads <out>/memory-results.json (written by the stage) and checks each reply against its expectations.
 //
@@ -22,7 +23,7 @@
 //          Understanding capture: prepare / the REAL request / propose with the REAL semantic verifier / capture v4).
 //   read   the same orchestrate on a later turn: ContextBuilderService (the recent transcript), the bounded foreground
 //          gatherer (MemoryRetrieverService: personal_knowledge_sources_v2 + retrieve_personal_memory_candidates_v1 + the
-//          recall read; HypothesisReasoningContextService: get_my_reading_context_v4), the ONE QIR-004 assembler, and the
+//          recall read; HypothesisReasoningContextService: whatever get_my_reading_context_vN the production repository calls - v4, or v5 once 0227 is merged; a missing one fails loudly), the ONE QIR-004 assembler, and the
 //          provider request the router receives; composeServerGuidance renders what Luna reads.
 //   transport: the production PostgREST clients over postgrest-emulator.ts (per-request committed transactions, the
 //          caller's role, RLS).
@@ -34,9 +35,10 @@
 // the proof shows Memory and Readings travelling together; (6) Redis: the outbox envelope is handed to dispatch() directly
 // (what the consumer hands it); the HIM lanes run real but are not under test.
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { PostgrestEmulator, userToken } from './postgrest-emulator';
 import { PEOPLE, PROBES, type Person, type Probe, type ScriptedTurn } from './memory-scenarios';
 import { ConversationOrchestratorService } from '../../../apps/api/src/conversation/conversation-orchestrator.service';
@@ -117,6 +119,7 @@ if (!OUT) throw new Error('--out=<dir> is required');
 if (STEP !== 'check-luna' && (!DB || !/^t6m_[a-z0-9_]+$/u.test(DB))) throw new Error('--db must be a t6m_ database');
 mkdirSync(OUT, { recursive: true });
 const log = (line: string) => console.log(`[t6m memory] ${line}`);
+const REPO = resolve(__dirname, '..', '..', '..');
 const REPLY = { EGYPTIAN_ARABIC: 'تمام، فاهمك.', MSA: 'حسنًا، أفهمك.', ENGLISH: 'Okay, I hear you.' } as const;
 
 // ================================================================================================ the composition
@@ -194,6 +197,8 @@ type World = ReturnType<typeof compose>;
 interface TurnRecord {
   person: string; session: string; text: string; userTurnId: string; assistantTurnId: string | null; kind: 'PROVIDER' | 'COMMAND_OR_FIXED';
   reply: string | null; request?: ModelRouterRequest; guidance?: string; execution?: Json; captureCalls: number;
+  /** The PostgREST calls the FOREGROUND made for this turn (names only) and the ones that failed: a read path that failed soft is visible. */
+  transport: { calls: string[]; failed: string[] };
 }
 async function turn(w: World, user: string, session: string, text: string, lang: keyof typeof REPLY, dispatch = true): Promise<TurnRecord> {
   const token = userToken(user);
@@ -202,11 +207,14 @@ async function turn(w: World, user: string, session: string, text: string, lang:
   if (!created) throw new Error('createTurn returned nothing');
   const before = w.router.calls.length;
   const captureBefore = w.capture.calls.length;
+  const censusBefore = w.emu.census.length;
   const result = await w.correlation.runRequest(() => w.orchestrator.orchestrate(token, user, created));
+  const foreground = w.emu.census.slice(censusBefore);
+  const transport = { calls: foreground.map((e) => e.name), failed: foreground.filter((e) => !e.ok).map((e) => e.name) };
   if (!result.assistantTurn) throw new Error(`the turn did not complete (status ${result.userTurn?.status}); emulator errors: ${w.emu.errors.slice(-3).join(' | ')}`);
   const call = w.router.calls.length > before ? w.router.calls[w.router.calls.length - 1] : undefined;
   const record: TurnRecord = { person: user, session, text, userTurnId: created.id, assistantTurnId: result.assistantTurn.id, kind: call ? 'PROVIDER' : 'COMMAND_OR_FIXED',
-    reply: result.assistantTurn.content, ...(call ? { request: call.request, guidance: call.guidance } : {}), captureCalls: 0 };
+    reply: result.assistantTurn.content, ...(call ? { request: call.request, guidance: call.guidance } : {}), captureCalls: 0, transport };
   if (!dispatch) return record;
   // The live semantic analysis establishes the exchange (fixture), then the consumer hands the outbox envelope to dispatch().
   await establishFinalSemanticChain(smokeDb(w.emu), { sessionId: session, userId: user, userTurnId: created.id, userText: text, assistantTurnId: result.assistantTurn.id, assistantText: result.assistantTurn.content });
@@ -261,21 +269,43 @@ const has = (r: ModelRouterRequest | undefined, words: string, pred: (i: ModelRo
 const view = (r?: ModelRouterRequest) => items(r).map((i) => ({ tier: i.tier ?? null, standing: i.standing ?? null, about: i.about ?? null, person: i.person ?? null, type: i.type, content: i.content }));
 const asCurrent = (i: ModelRouterMemoryContext) => i.tier === 'CORE' || i.tier === 'CURRENT' || (i.tier === 'RECALLED' && i.standing !== 'HISTORICAL');
 
-function checkProbe(p: Probe, r: TurnRecord, foreign: readonly string[]): Check[] {
+/** What the other people own: their Memory contents, their Topic Reading statements and their person names (M-4). */
+interface Foreign { texts: readonly string[]; readings: readonly string[]; names: readonly string[] }
+/** The probes whose person holds a Topic Reading that the probe's words reach lexically (the section must be present). */
+const READING_EXPECTED = new Set(['A-where', 'A-goal', 'C-work']);
+/** The probes whose person holds a live temporary state (the CURRENT section must be present). */
+const CURRENT_EXPECTED = new Set(['C-work', 'C-music', 'C-brother']);
+const READING_RPC = /^get_my_reading_context_v\d+$/u;
+
+function checkProbe(p: Probe, r: TurnRecord, foreign: Foreign, ownReadings: readonly string[]): Check[] {
   const q = r.request; const g = r.guidance ?? '';
   const out: Check[] = [];
   const c = (name: string, ok: boolean, detail?: Json) => out.push({ name: `${p.id}: ${name}`, ok, ...(detail !== undefined ? { detail } : {}) });
+  const whole = JSON.stringify(q ?? {});
+  const readings: string[] = (q?.hypothesisContext?.hypotheses ?? []).map((h: Json) => String(h.statement));
   c('provider request assembled', q !== undefined);
-  c('memory section rendered in guidance', g.includes('<user_memory_context>'));
-  c('no foreign person\'s memory anywhere in the request', !foreign.some((f) => JSON.stringify(q ?? {}).includes(f)), foreign.filter((f) => JSON.stringify(q ?? {}).includes(f)));
+  // The sections (M-1): each is asserted present where the case needs it, never assumed.
+  c('[S] foreground reads all answered (no PostgREST call failed soft)', r.transport.failed.length === 0, r.transport.failed);
+  c('[S] Memory read: personal_knowledge_sources_v2 answered', r.transport.calls.includes('personal_knowledge_sources_v2'));
+  // Whatever version the production repository calls (v4 before 0227, v5 after): it must have been called and answered.
+  c('[S] Topic Readings read: the production get_my_reading_context_vN answered', r.transport.calls.some((n) => READING_RPC.test(n)) && !r.transport.failed.some((n) => READING_RPC.test(n)), r.transport.calls.filter((n) => READING_RPC.test(n)));
+  c('[S] memory section rendered in guidance', g.includes('<user_memory_context>'));
+  c('[S] CORE section present', items(q).some((i) => i.tier === 'CORE'), view(q));
+  c('[S] historical-authority charter rendered', g.includes('direct information in the current user turn takes precedence'));
+  c('[S] recent transcript carries the current turn', (q?.context ?? []).some((m: Json) => m.content === p.text), q?.context.length ?? 0);
+  if (READING_EXPECTED.has(p.id)) c('[S] Topic Readings section present', readings.length > 0, readings.length);
+  if (CURRENT_EXPECTED.has(p.id)) c('[S] CURRENT section present (the live temporary state)', has(q, 'work trip in Berlin', (i) => i.tier === 'CURRENT'), view(q));
+  // Isolation at assembly (M-4): no foreign Memory, Reading or person name anywhere; every Reading is the person's own.
+  c('[10] no foreign person\'s memory anywhere in the request', !foreign.texts.some((f) => whole.includes(f)), foreign.texts.filter((f) => whole.includes(f)));
+  c('[10] no foreign Topic Reading anywhere in the request', !foreign.readings.some((f) => whole.includes(f)), foreign.readings.filter((f) => whole.includes(f)));
+  c('[10] no foreign person name anywhere in the request', !foreign.names.some((f) => whole.includes(f)), foreign.names.filter((f) => whole.includes(f)));
+  c('[10] every Topic Reading served is the person\'s own', readings.every((s) => ownReadings.includes(s)), readings);
   switch (p.id) {
     case 'A-where':
       c('[1] residence: the corrected value طنطا is CORE/current', has(q, 'ساكن في طنطا', asCurrent));
       c('[6] the old value المنصورة is never served as current', !has(q, 'المنصورة', asCurrent), view(q));
       c('[2] work نيلسوفت served (CORE)', has(q, 'نيلسوفت', (i) => i.tier === 'CORE'));
       c('[1] sister named in CORE as SOMEONE_ELSE with person label', has(q, 'منى', (i) => i.tier === 'CORE' && i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('منى')));
-      c('[R] Topic Reading travels with Memory', (q?.hypothesisContext?.hypotheses?.length ?? 0) > 0, q?.hypothesisContext?.hypotheses?.length ?? 0);
-      c('[H] historical-authority charter rendered', g.includes('direct information in the current user turn takes precedence'));
       break;
     case 'A-sister':
       c('[5] "أختي" resolves: CORE item names منى (أختي)', has(q, 'منى', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('أختي')));
@@ -303,7 +333,6 @@ function checkProbe(p: Probe, r: TurnRecord, foreign: readonly string[]): Check[
     case 'C-work':
       c('[6] corrected employer Northwind served as current', has(q, 'Northwind', asCurrent), view(q));
       c('[6] Brightpath never served as current', !has(q, 'Brightpath', asCurrent), view(q));
-      c('[R] Topic Reading travels with Memory', (q?.hypothesisContext?.hypotheses?.length ?? 0) > 0, q?.hypothesisContext?.hypotheses?.length ?? 0);
       c('[7] ended smoking never CORE/CURRENT', !has(q, 'cigarettes', (i) => i.tier === 'CORE' || i.tier === 'CURRENT'), view(q));
       c('[7] ended smoking, if recalled, is HISTORICAL', items(q).filter((i) => i.content.includes('cigarettes')).every((i) => i.standing === 'HISTORICAL'), view(q));
       break;
@@ -344,7 +373,7 @@ async function writePhase(w: World) {
         log(`${person.key} s${si + 1}: ${r.kind} exec=${r.execution?.state ?? '?'}/${r.execution?.outcome ?? ''} capture=${r.captureCalls} effects=${(r.execution?.effects ?? []).map((e: Json) => `${e.effect_key}:${e.result_code}`).join(',')}`);
       }
     }
-    state.people[person.key] = { user, lang: person.lang, sessions, memories: await memoriesOf(w.emu, user) };
+    state.people[person.key] = { user, lang: person.lang, sessions, memories: await memoriesOf(w.emu, user), ...await ownershipOf(w.emu, user) };
   }
   return { state, turns, checkpoints };
 }
@@ -363,27 +392,58 @@ async function probePhase(w: World, state: Json, label: string, only?: (p: Probe
   return records;
 }
 
-function foreignTexts(state: Json, key: string): string[] {
+function foreignOf(state: Json, key: string): Foreign {
   const own = new Set((state.people[key].memories as Json[]).map((m) => m.content));
-  return Object.entries(state.people).filter(([k]) => k !== key).flatMap(([, p]: [string, Json]) => (p.memories as Json[]).map((m) => m.content as string)).filter((c) => !own.has(c))
-    // distinctive substrings only (the whole sentence would also catch nothing on a paraphrase; the content is what is served)
-    .map((c) => c.replace(/[.،,]+$/u, ''));
+  const others = Object.entries(state.people).filter(([k]) => k !== key).map(([, p]) => p as Json);
+  const ownNames = new Set<string>(state.people[key].personNames);
+  return {
+    texts: others.flatMap((p) => (p.memories as Json[]).map((m) => m.content as string)).filter((c) => !own.has(c))
+      // the content without its final punctuation (the content is what is served)
+      .map((c) => c.replace(/[.،,]+$/u, '')),
+    readings: others.flatMap((p) => p.readings as string[]),
+    names: [...new Set(others.flatMap((p) => p.personNames as string[]))].filter((n) => !ownNames.has(n)),
+  };
 }
+/** The person's own Topic Reading statements and person names, read from the database (the ownership truth for M-4). */
+async function ownershipOf(emu: PostgrestEmulator, user: string) {
+  const readings = (await emu.owner('SELECT statement FROM public.hypotheses WHERE user_id = $1 ORDER BY statement', [user])).map((r) => String(r.statement));
+  const personNames = (await emu.owner('SELECT DISTINCT person_name FROM public.memory_person_labels WHERE user_id = $1 ORDER BY person_name', [user])).map((r) => String(r.person_name));
+  return { readings, personNames };
+}
+const probeChecks = (state: Json, probe: Probe, record: TurnRecord) => checkProbe(probe, record, foreignOf(state, probe.person), state.people[probe.person].readings);
+/** M-2: an emulator refusal or error is a failure of the run, never only a recorded number. */
+const emulatorCheck = (emu: PostgrestEmulator): Check => ({ name: '[T] emulator: 0 refusals and 0 errors over the whole step', ok: emu.refusals.length === 0 && emu.errors.length === 0,
+  detail: { refusals: emu.refusals, errors: emu.errors.slice(0, 10) } });
 
 async function isolationSql(w: World, state: Json): Promise<Check[]> {
   const A = state.people.A.user; const B = state.people.B.user;
   const out: Check[] = [];
   const c = (name: string, ok: boolean, detail?: Json) => out.push({ name: `[10] ${name}`, ok, ...(detail !== undefined ? { detail } : {}) });
+  // Every negative read is paired with the SAME read under A's own token (M-3), so an empty answer cannot pass trivially.
+  const A_WORDS = /المنصورة|طنطا|نيلسوفت|منى/u;
+  const ownRows = await w.emu.asUser(A, 'SELECT count(*)::int AS n FROM public.memories WHERE user_id = $1', [A]);
   const aRows = await w.emu.asUser(B, 'SELECT count(*)::int AS n FROM public.memories WHERE user_id = $1', [A]);
+  c('SQL control: as A, SELECT on A\'s memories returns A\'s rows', ownRows[0].n > 0, ownRows[0]);
   c('SQL: as B, SELECT on A\'s memories returns 0 rows (RLS)', aRows[0].n === 0, aRows[0]);
+  const ownKnow = await w.emu.asUser(A, 'SELECT * FROM public.personal_knowledge_sources_v2(120)');
   const know = await w.emu.asUser(B, 'SELECT * FROM public.personal_knowledge_sources_v2(120)');
-  c('SQL: as B, personal_knowledge_sources_v2 returns only B\'s rows', know.length > 0 && know.every((r) => !String(r.content).includes('المنصورة') && !String(r.content).includes('نيلسوفت')), know.length);
-  const sem = await w.emu.asUser(B, 'SELECT * FROM public.retrieve_personal_memory_candidates_v1($1::text[], 12)', [memoryIndexTerms('أنا ساكن في طنطا نيلسوفت منى', [])]);
-  c('SQL: as B, the semantic read with A\'s words returns none of A\'s Memories', sem.every((r) => r.user_id === B), sem.length);
+  c('SQL control: as A, personal_knowledge_sources_v2 returns A\'s نيلسوفت row', ownKnow.some((r) => String(r.content).includes('نيلسوفت')), ownKnow.length);
+  c('SQL: as B, personal_knowledge_sources_v2 returns B\'s rows and none of A\'s', know.length > 0 && know.every((r) => !A_WORDS.test(String(r.content))), know.length);
+  const terms = memoryIndexTerms('أنا ساكن في طنطا نيلسوفت منى', []);
+  const ownSem = await w.emu.asUser(A, 'SELECT * FROM public.retrieve_personal_memory_candidates_v1($1::text[], 12)', [terms]);
+  const sem = await w.emu.asUser(B, 'SELECT * FROM public.retrieve_personal_memory_candidates_v1($1::text[], 12)', [terms]);
+  c('SQL control: as A, the semantic read with A\'s words returns A\'s Memories (only A\'s)', ownSem.length > 0 && ownSem.every((r) => r.user_id === A), ownSem.length);
+  c('SQL: as B, the same semantic read returns none of A\'s Memories', sem.every((r) => r.user_id === B), sem.length);
   // Assembly: the retriever called with A's id but B's credential serves nothing of A (identity comes from the token).
-  let assembled: Json; let failed: string | null = null;
-  try { assembled = await w.retriever.retrieve(A, userToken(B), 'أنا ساكن فين؟ فاكر منى ونيلسوفت؟'); } catch (e) { failed = String((e as Json)?.message ?? e); }
-  c('assembly: retrieve(A id, B token) never serves A\'s Memory', failed !== null || !(assembled as Json[]).some((i) => /المنصورة|طنطا|نيلسوفت|منى/u.test(i.content)), failed ?? view({ memoryContext: assembled } as never));
+  const content = 'أنا ساكن فين؟ فاكر منى ونيلسوفت؟';
+  const own = await w.retriever.retrieve(A, userToken(A), content);
+  c('assembly control: retrieve(A id, A token) serves A\'s Memory', own.some((i) => A_WORDS.test(i.content)), view({ memoryContext: own } as never));
+  let assembled: ReadonlyArray<ModelRouterMemoryContext> | undefined; let failed: string | null = null;
+  try { assembled = await w.retriever.retrieve(A, userToken(B), content); } catch (e) { failed = `${String((e as Json)?.code ?? '')} ${String((e as Json)?.message ?? e)}`; }
+  // Either a permission refusal, or a success that serves B's own picture and nothing of A's; any other failure fails.
+  const refused = failed !== null && /42501|permission|forbidden|not authori[sz]ed/iu.test(failed);
+  c('assembly: retrieve(A id, B token) is refused or serves only B\'s Memory', refused || (failed === null && (assembled ?? []).length > 0 && !(assembled ?? []).some((i) => A_WORDS.test(i.content))),
+    failed ?? view({ memoryContext: assembled } as never));
   return out;
 }
 
@@ -400,7 +460,7 @@ async function run() {
     const { state, turns, checkpoints } = await writePhase(w);
     const probes = await probePhase(w, state, 'run');
     const checks: Check[] = [];
-    for (const { probe, record } of probes) checks.push(...checkProbe(probe, record, foreignTexts(state, probe.person)));
+    for (const { probe, record } of probes) checks.push(...probeChecks(state, probe, record));
     checks.push(...await isolationSql(w, state));
     // The mid-journey checkpoint (A, after the one-step clarification answers): what the NEXT conversation is handed.
     for (const { probe, record } of checkpoints) {
@@ -421,6 +481,7 @@ async function run() {
     for (const key of ['A', 'B', 'C']) state.people[key].memoriesAfterProbes = await memoriesOf(emu, state.people[key].user);
     state.lastProbe = Object.fromEntries(probes.map(({ probe, record }) => [probe.id, view(record.request)]));
     writeFileSync(join(OUT, 'memory-state.json'), JSON.stringify(state, null, 1));
+    checks.push(emulatorCheck(emu));
     const evidence = { schema: 'T6M_MEMORY_E2E_RUN_V1', note: 'SYNTHETIC people only. LOCAL REAL (disposable PG 17, fresh chain, production services, fake models).', ms: Date.now() - t0,
       turns: turns.map((t) => ({ ...t, request: undefined, guidance: undefined, memory: view(t.request) })),
       probes: probes.map(({ probe, record }) => ({ id: probe.id, cases: probe.cases, text: probe.text, memory: view(record.request), readings: record.request?.hypothesisContext?.hypotheses?.map((h: Json) => h.statement) ?? [], history: record.request?.context.length ?? 0, guidanceBytes: Buffer.byteLength(record.guidance ?? '') })),
@@ -434,24 +495,35 @@ async function run() {
     const probes = await probePhase(w, state, 'restart');
     const checks: Check[] = [];
     for (const { probe, record } of probes) {
-      checks.push(...checkProbe(probe, record, foreignTexts(state, probe.person)));
+      checks.push(...probeChecks(state, probe, record));
       const before = JSON.stringify(state.lastProbe[probe.id]); const after = JSON.stringify(view(record.request));
       checks.push({ name: `[11] ${probe.id}: a new process and a new conversation serve the same memory section`, ok: before === after, ...(before === after ? {} : { detail: { before: state.lastProbe[probe.id], after: view(record.request) } }) });
       checks.push({ name: `[11] ${probe.id}: no transcript of earlier conversations (new session history = current turn only)`, ok: (record.request?.context.length ?? 0) <= 1 || probe.id !== PROBES.find((x) => x.person === probe.person)?.id, detail: record.request?.context.length });
     }
+    checks.push(emulatorCheck(emu));
     writeFileSync(join(OUT, 'memory-e2e-restart.json'), JSON.stringify({ schema: 'T6M_MEMORY_E2E_RESTART_V1', note: 'SYNTHETIC; a new Node process over the same durable database.', checks,
       probes: probes.map(({ probe, record }) => ({ id: probe.id, memory: view(record.request) })), emulator: { requests: emu.census.length, refusals: emu.refusals, errors: emu.errors } }, null, 1));
     report(checks);
   } else if (STEP === 'assemble-luna') {
     const state = JSON.parse(readFileSync(args.state ?? join(OUT, 'memory-state.json'), 'utf8'));
     const probes = await probePhase(w, state, 'luna', (p) => p.luna !== undefined);
-    const requests = probes.map(({ probe, record }) => {
-      if (!record.request) throw new Error(`${probe.id}: no provider request was assembled`);
-      return { id: probe.id, person: probe.person, lang: state.people[probe.person].lang, cases: probe.cases, text: probe.text, expect: probe.luna, request: record.request };
-    });
-    writeFileSync(join(OUT, 'memory-requests.json'), JSON.stringify({ schema: 'CTKL01_MEMORY_REQUESTS_V1', generatedAt: new Date().toISOString(), database: state.database,
+    // M-1: what is about to be PAID for is asserted first - the same section, ownership and case checks as run/restart, and
+    // a clean transport. Any unexpected failure refuses the file (a known open defect is carried, and recorded as such).
+    const checks: Check[] = probes.flatMap(({ probe, record }) => probeChecks(state, probe, record));
+    checks.push(emulatorCheck(emu));
+    const unexpected = checks.filter((c) => !c.ok && !c.known);
+    report(checks);
+    if (unexpected.length) throw new Error(`REFUSED: ${unexpected.length} check(s) failed on the assembled requests; memory-requests.json NOT written`);
+    const requests = probes.map(({ probe, record }) => ({ id: probe.id, person: probe.person, lang: state.people[probe.person].lang, cases: probe.cases, text: probe.text,
+      expect: probe.luna, readingContextRpc: record.transport.calls.find((n) => READING_RPC.test(n)) ?? null, request: record.request! }));
+    const git = (a: string[]) => execFileSync('git', ['-C', REPO, ...a], { encoding: 'utf8' }).trim();
+    const provenance = { codeHead: git(['rev-parse', 'HEAD']), workingTreeClean: git(['status', '--porcelain', '--', 'apps', 'database', 'scripts/ctkl-01']) === '',
+      latestMigrationInCode: readdirSync(join(REPO, 'database', 'migrations')).filter((f) => f.endsWith('.sql')).sort().at(-1),
+      readingContextFunctionsInDatabase: (await emu.owner(`SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname LIKE 'get_my_reading_context_v%' ORDER BY proname`)).map((r) => r.proname) };
+    writeFileSync(join(OUT, 'memory-requests.json'), JSON.stringify({ schema: 'CTKL01_MEMORY_REQUESTS_V1', generatedAt: new Date().toISOString(), database: state.database, provenance,
+      knownOpenDefects: checks.filter((c) => !c.ok && c.known).map((c) => ({ known: c.known, check: c.name })), checksPassed: checks.filter((c) => c.ok).length, checks: checks.length,
       note: 'SYNTHETIC people only. Each request is the exact ModelRouterRequest the production orchestrator assembled for the probe turn.', requests }, null, 1));
-    log(`wrote ${requests.length} requests to ${join(OUT, 'memory-requests.json')}`);
+    log(`wrote ${requests.length} requests to ${join(OUT, 'memory-requests.json')} (head ${provenance.codeHead.slice(0, 8)}, latest migration ${provenance.latestMigrationInCode}, reading rpc ${[...new Set(requests.map((r) => r.readingContextRpc))].join(',')})`);
   }
   await emu.close();
 }
@@ -466,8 +538,14 @@ function report(checks: Check[]) {
 }
 
 function checkLuna() {
-  const requests = JSON.parse(readFileSync(join(OUT, 'memory-requests.json'), 'utf8'));
+  const raw = readFileSync(join(OUT, 'memory-requests.json'), 'utf8');
+  const requests = JSON.parse(raw);
   const results = JSON.parse(readFileSync(join(OUT, 'memory-results.json'), 'utf8'));
+  // M-5: a partial stage (stopped by its ceiling or the guard) or results for another requests file are never checked.
+  if (results.incomplete) throw new Error(`REFUSED: the memory stage is incomplete (${results.incomplete}); re-run the stage, which sends only the missing ids`);
+  if (results.requestsSha256 !== createHash('sha256').update(raw, 'utf8').digest('hex')) throw new Error('REFUSED: memory-results.json belongs to a different memory-requests.json');
+  const missing = requests.requests.filter((r: Json) => !results.rows.some((x: Json) => x.id === r.id && x.outcome === 'RESULT'));
+  if (missing.length) throw new Error(`REFUSED: no reply recorded for ${missing.map((r: Json) => r.id).join(', ')}`);
   const fold = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[ً-ْـ]/gu, '').replace(/[أإآ]/gu, 'ا').replace(/ى/gu, 'ي').replace(/ة/gu, 'ه');
   const rows = requests.requests.map((r: Json) => {
     const res = results.rows.find((x: Json) => x.id === r.id);
