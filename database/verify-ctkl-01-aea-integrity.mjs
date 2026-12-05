@@ -37,6 +37,20 @@
 //   N2  NEGATIVE CONTROL: the post-response Memory writer accepts a terminated execution - S6a's stale write succeeds
 //   N3  NEGATIVE CONTROL: the call-analysis settlement ignores the claim token - S6b's stale worker resets the new owner's claim
 //   N4  NEGATIVE CONTROL: the withdrawn-evidence housekeeping effect removed - S8's withdrawn link stays on the Reading
+//   S9  C-16 (0224, the fenced bounded recovery of an interrupted post-response effect), with the fenced v2 commands:
+//       S9a a provider effect interrupted by a worker death, recovered ONCE on the other instance; the completed Memory effect
+//           reused; the interrupted owner's late completion / write / finish fenced; one Memory, one Reading, Same-SP + instants
+//       S9b / S9b2 a committed Memory write interrupted, then CORRECTED / FORGOTTEN (the real request-path command) before the
+//           recovery: completed NO_FRESH_EVIDENCE from the Memory's current standing, the writer never re-run
+//       S9c an uncommitted Memory write interrupted, then a later correction: re-claimed once, the re-run writer answers
+//           SUPERSEDED_BY_LATER_COMMAND
+//       S9d a second interruption of the same effect: RECOVERY_EXHAUSTED, a durable observable terminal, the next turn ready
+//       S9e the bound is per interrupted effect: CANDIDATE recovered on B, then HYPOTHESIS_PERSISTENCE recovered on A
+//   N5  NEGATIVE CONTROL: the fence without its attempt comparison - S9a's interrupted owner finishes the execution
+//   N6  NEGATIVE CONTROL: the re-claim without its recovery bound - S9d's second interruption is re-claimed again
+//   N7  NEGATIVE CONTROL: a blind MEMORY_WRITE replay - S9b's corrected Memory is not completed from its standing
+//   (S6a keeps proving the UNFENCED 0022 path - a v1 claim has no claims row and is untouched by 0224; the production
+//   dispatcher now takes the S9a path.)
 // Each negative control runs the SAME scenario code on one connection inside one transaction in which exactly one function is
 // replaced by a weakened copy of its LIVE definition (pg_get_functiondef), then rolled back; the weakening must change the
 // text and the scenario must fail at the named property.
@@ -912,6 +926,207 @@ async function scenarioS8(ctx) {
   return { integrity: await sessionIntegrity(ctx, s, 'S8'), detached: detached.out, persistence: persisted, readingPersisted: Boolean(r1), r0Status: r0.status };
 }
 
+// ------------------------------------------------------------------------------------------------------------------ S9 (C-16)
+// The fenced commands of 0224: every command carries the delivery's attempt (the execution's attempt_count at its acquire).
+const claimF = async (ctx, inst, exec, key, attempt) => (await one(ctx, inst, 'SELECT public.claim_post_response_intelligence_effect_v2($1, $2, $3) AS ok', [exec, key, attempt])).ok;
+const reclaimF = async (ctx, inst, exec, key, attempt) => (await one(ctx, inst, 'SELECT public.reclaim_post_response_intelligence_effect_v1($1, $2, $3) AS r', [exec, key, attempt])).r;
+const recoverF = (ctx, inst, exec, attempt) => one(ctx, inst, 'SELECT * FROM public.recover_post_response_memory_write_v1($1, $2)', [exec, attempt]);
+const recordMemoryF = (ctx, inst, e, memoryId, type, content, attempt) =>
+  one(ctx, inst, 'SELECT * FROM public.background_record_memory_v2($1, $2, $3, $4, 0.9, 0.6, NULL, $5)', [e.userTurn, memoryId, type, content, attempt]);
+const completeMemoryF = async (ctx, inst, exec, code, reference, attempt) =>
+  (await one(ctx, inst, 'SELECT public.complete_post_response_memory_write_effect_v2($1, $2, $3, $4) AS ok', [exec, code, reference, attempt])).ok;
+const finishF = async (ctx, inst, exec, attempt, state = 'COMPLETED', code = 'COMPLETED', stage = 'DONE') =>
+  (await one(ctx, inst, 'SELECT public.finish_post_response_intelligence_execution_v2($1, $2, $3, $4, $5) AS ok', [exec, state, code, stage, attempt])).ok;
+const intentPayload = (e, evidenceIds) => JSON.stringify({ problem: { text: e.content, source: 'CURRENT_USER_TURN', sourceTurnId: e.userTurn }, domain: 'WORK',
+  scope: { kind: 'CONVERSATION_SESSION', sessionId: e.session, serialized: scopeOf(e.session) }, evidenceIds });
+const completeIntentF = async (ctx, inst, exec, e, evidenceIds, attempt) =>
+  (await one(ctx, inst, 'SELECT public.complete_post_response_intent_provider_effect_v2($1, $2, $3::jsonb, $4) AS ok', [exec, 'INTENT_AUTHORIZED', intentPayload(e, evidenceIds), attempt])).ok;
+const claimsOf = async (ctx, exec) => Object.fromEntries((await ctx.own(`SELECT f.effect_key, f.state, c.claim_attempt, c.recovered_from_attempt, c.recovery_disposition
+    FROM public.post_response_intelligence_effects f LEFT JOIN public.post_response_intelligence_effect_claims c USING (execution_id, effect_key)
+   WHERE f.execution_id = $1`, [exec])).map((r) => [r.effect_key, [r.state, r.claim_attempt, r.recovered_from_attempt, r.recovery_disposition]]));
+
+/**
+ * S9a a provider effect interrupted by a worker's death and transferred to another instance (C-16). Instance A (attempt 1)
+ * writes the Memory (completed) and claims INTENT_PROVIDER, then dies during the provider call. The delivery is redelivered to
+ * instance B, which joins (attempt 2), REUSES the completed Memory effect, re-claims INTENT_PROVIDER once (its one bounded
+ * recovery) and finishes the whole chain - Reading, Confidence, gaps - under its attempt. A's late completion, write and finish
+ * are fenced. Exactly one Memory and one Reading; every knowledge event anchored at the head of its commit; commit instants
+ * contiguous (the Replay authority).
+ */
+async function scenarioS9a(ctx) {
+  const P = await human(ctx);
+  const s = await newSession(ctx, P);
+  const e = await exchange(ctx, P, s, 'بقيت بجري كل يوم الصبح.', 'من إمتى؟');
+  const { execution: x } = await deliver(ctx, 'A', e);
+  assert.equal(x.attempt_count, 1);
+  assert.equal(await claimF(ctx, 'A', x.id, 'MEMORY_WRITE', 1), true);
+  const m = randomUUID();
+  const written = (await anchored(ctx, e, 'S9a Memory', () => recordMemoryF(ctx, 'A', e, m, 'PERSONAL_FACT', 'بقيت بجري كل يوم الصبح', 1))).out;
+  assert.deepEqual([written.outcome, written.memory_id], ['CREATED', m]);
+  assert.equal(await completeMemoryF(ctx, 'A', x.id, 'FRESH_EVIDENCE_CREATED', `memory:${m}`, 1), true);
+  assert.equal(await claimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 1), true, 'S9a A claims the intent provider effect and dies during the call');
+  const redelivered = await acquire(ctx, 'B', e);
+  assert.deepEqual([redelivered.id, redelivered.attempt_count], [x.id, 2], 'S9a the redelivery joins the execution on instance B');
+  const before = await claimsOf(ctx, x.id);
+  assert.deepEqual(before.MEMORY_WRITE.slice(0, 2), ['COMPLETED', 1], 'S9a the completed Memory effect is reused, never re-run');
+  assert.deepEqual(before.INTENT_PROVIDER.slice(0, 3), ['CLAIMED', 1, null], 'S9a B finds the interrupted claim');
+  assert.equal(await reclaimF(ctx, 'B', x.id, 'INTENT_PROVIDER', 2), 'RECLAIMED', 'S9a B recovers the interrupted effect once');
+  // The interrupted owner comes back (its provider answer arrives late).
+  assert.equal(await completeIntentF(ctx, 'A', x.id, e, [`memory:${m}`], 1), false, 'S9a the interrupted owner\'s late completion is fenced');
+  assert.equal((await recordMemoryF(ctx, 'A', e, randomUUID(), 'PERSONAL_FACT', 'بقيت بجري كل يوم الصبح', 1)).outcome, 'OWNER_FENCED', 'S9a the interrupted owner writes no Memory');
+  assert.equal(await finishF(ctx, 'A', x.id, 1), false, 'S9a the interrupted owner cannot finish');
+  // B: its ONE extra provider request answered, the chain completes under attempt 2.
+  assert.equal(await completeIntentF(ctx, 'B', x.id, e, [`memory:${m}`], 2), true, 'S9a B completes the recovered effect');
+  await one(ctx, 'B', 'SELECT public.build_hypothesis_subject_grounding_universe_v1($1) AS u', [x.id]);
+  assert.equal(await claimF(ctx, 'B', x.id, 'CANDIDATE_PROVIDER', 2), true);
+  const R = randomUUID();
+  assert.equal((await one(ctx, 'B', 'SELECT public.complete_post_response_candidate_provider_effect_v2($1, $2, $3::jsonb, $4) AS ok',
+    [x.id, 'VALIDATED_CANDIDATES', JSON.stringify([candidate(R, s, 'You built a morning running habit.', [`memory:${m}`])]), 2])).ok, true);
+  assert.equal(await claimF(ctx, 'B', x.id, 'HYPOTHESIS_PERSISTENCE', 2), true);
+  assert.equal((await anchored(ctx, e, 'S9a Reading', async () => (await one(ctx, 'B', 'SELECT public.persist_post_response_hypothesis_generation_v2($1, 2) AS ok', [x.id])).ok)).out, true);
+  assert.equal((await anchored(ctx, e, 'S9a Confidence', async () => (await one(ctx, 'B', 'SELECT public.execute_post_response_confidence_batch_v2($1, 2) AS s', [x.id])).s)).out, 'COMPLETED');
+  await anchored(ctx, e, 'S9a gaps', () => one(ctx, 'B', 'SELECT public.sync_post_response_information_gaps_v2($1, 2) AS g', [x.id]));
+  assert.equal(await finishF(ctx, 'B', x.id, 2), true);
+  assert.equal(await countOf(ctx, 'SELECT count(*)::int AS n FROM public.memories WHERE user_id = $1', [P]), 1, 'S9a exactly one Memory');
+  assert.equal(await countOf(ctx, 'SELECT count(*)::int AS n FROM public.hypotheses WHERE user_id = $1', [P]), 1, 'S9a exactly one Reading');
+  const after = await claimsOf(ctx, x.id);
+  assert.deepEqual(after.INTENT_PROVIDER, ['COMPLETED', 2, 1, 'RECLAIMED'], 'S9a the recovery is durable and attributed');
+  return { claims: after, integrity: await sessionIntegrity(ctx, s, 'S9a') };
+}
+
+/**
+ * S9b a committed Memory write interrupted before its effect completed, then the person corrects / forgets that Memory (the
+ * real request-path command) BEFORE the recovery. The recovering instance completes the effect from the Memory's CURRENT
+ * standing - NO_FRESH_EVIDENCE - so no corrected or forgotten Memory is ever handed to Association; the writer is never
+ * re-run and the command's own turn waits for, then follows, the recovered execution.
+ */
+async function scenarioS9b(ctx, { kind, outcome, standingIs, disposition }) {
+  const P = await human(ctx);
+  const s = await newSession(ctx, P);
+  const e0 = await exchange(ctx, P, s, 'أنا ساكن في الإسكندرية.', 'من زمان؟');
+  const { execution: x0 } = await deliver(ctx, 'A', e0);
+  assert.equal(await claimF(ctx, 'A', x0.id, 'MEMORY_WRITE', 1), true);
+  const m0 = randomUUID();
+  assert.equal((await recordMemoryF(ctx, 'A', e0, m0, 'PERSONAL_FACT', 'أنا ساكن في الإسكندرية', 1)).outcome, 'CREATED');
+  // A dies after the write committed and before its effect completed.
+  const t2 = await memoryCommand(ctx, P, s, kind === 'CORRECT'
+    ? { kind, outcome, target: m0, content: 'أنا ساكن في القاهرة.', type: 'PERSONAL_FACT' } : { kind, outcome, target: m0 });
+  t2.reply = `reply:${outcome}`;
+  await establish(ctx, t2);
+  assert.equal(await standing(ctx, P, m0), standingIs, `S9b the ${kind} is reflected at once`);
+  assert.equal((await readiness(ctx, 'B', t2)).pending, e0.userTurn, 'S9b the command turn\'s post-response waits for the interrupted execution');
+  assert.equal((await acquire(ctx, 'B', e0)).attempt_count, 2);
+  const r = await recoverF(ctx, 'B', x0.id, 2);
+  assert.deepEqual([r.outcome, r.result_reference, r.disposition], ['COMPLETED', null, disposition], 'S9b the committed write is completed from its current standing');
+  const [effect] = await ctx.own("SELECT result_code, result_reference FROM public.post_response_intelligence_effects WHERE execution_id = $1 AND effect_key = 'MEMORY_WRITE'", [x0.id]);
+  assert.deepEqual([effect.result_code, effect.result_reference], ['NO_FRESH_EVIDENCE', null], `S9b a ${disposition} Memory is never fresh Evidence`);
+  assert.equal(await completeMemoryF(ctx, 'A', x0.id, 'FRESH_EVIDENCE_CREATED', `memory:${m0}`, 1), false, 'S9b the interrupted owner cannot resurrect it');
+  assert.equal(await finishF(ctx, 'B', x0.id, 2), true);
+  await commandTurnDone(ctx, 'B', t2);
+  const memories = await ctx.own('SELECT id, status FROM public.memories WHERE user_id = $1 ORDER BY created_at, id', [P]);
+  assert.equal(memories.filter((x) => x.id === m0).length, 1, 'S9b the writer was never re-run');
+  assert.equal(memories.length, kind === 'CORRECT' ? 2 : 1, 'S9b only the command wrote (a correction\'s successor)');
+  return { disposition: r.disposition, memories: memories.map((x) => x.status), integrity: await sessionIntegrity(ctx, s, `S9b ${kind}`) };
+}
+
+/**
+ * S9c a Memory write interrupted BEFORE it committed, then a later correction lands before the recovery. The recovering
+ * instance re-claims once (NOT_COMMITTED) and runs the ONE writer again, which re-checks the person's state at ITS commit and
+ * answers SUPERSEDED_BY_LATER_COMMAND: an earlier message never brings back words a later command corrected.
+ */
+async function scenarioS9c(ctx) {
+  const P = await human(ctx);
+  const s = await newSession(ctx, P);
+  const e0 = await exchange(ctx, P, s, 'أنا بشتغل في شركة كبيرة.', 'بتشتغل إيه فيها؟');
+  const { execution: x0 } = await deliver(ctx, 'A', e0);
+  const m0 = await memoryWrite(ctx, 'A', x0.id, e0, 'PERSONAL_FACT', 'أنا بشتغل في شركة كبيرة');
+  assert.equal(await finish(ctx, 'A', x0.id), true);
+  const e1 = await exchange(ctx, P, s, 'أنا بشتغل في شركة كبيرة فعلًا.', 'تمام.');
+  const { execution: x1 } = await deliver(ctx, 'A', e1);
+  assert.equal(await claimF(ctx, 'A', x1.id, 'MEMORY_WRITE', 1), true, 'S9c A claims and dies before its write');
+  const t2 = await memoryCommand(ctx, P, s, { kind: 'CORRECT', outcome: 'CORRECTED', target: m0, content: 'أنا بشتغل في شركة صغيرة.', type: 'PERSONAL_FACT' });
+  t2.reply = 'reply:CORRECTED';
+  await establish(ctx, t2);
+  assert.equal((await acquire(ctx, 'B', e1)).attempt_count, 2);
+  const r = await recoverF(ctx, 'B', x1.id, 2);
+  assert.deepEqual([r.outcome, r.disposition], ['RECLAIMED', 'NOT_COMMITTED'], 'S9c nothing committed: re-claimed once');
+  const replay = await recordMemoryF(ctx, 'B', e1, randomUUID(), 'PERSONAL_FACT', 'أنا بشتغل في شركة كبيرة', 2);
+  assert.equal(replay.outcome, 'SUPERSEDED_BY_LATER_COMMAND', 'S9c the re-run writer honours the later correction');
+  assert.equal((await recordMemoryF(ctx, 'A', e1, randomUUID(), 'PERSONAL_FACT', 'أنا بشتغل في شركة كبيرة', 1)).outcome, 'OWNER_FENCED', 'S9c the interrupted owner writes nothing');
+  assert.equal(await completeMemoryF(ctx, 'B', x1.id, 'NO_FRESH_EVIDENCE', null, 2), true);
+  assert.equal(await finishF(ctx, 'B', x1.id, 2), true);
+  await commandTurnDone(ctx, 'B', t2);
+  const memories = await ctx.own('SELECT id, status FROM public.memories WHERE user_id = $1 ORDER BY created_at, id', [P]);
+  assert.deepEqual(memories.map((x) => x.status), ['SUPERSEDED', 'ACTIVE'], 'S9c exactly the corrected Memory and its successor');
+  return { recovered: r.outcome, writer: replay.outcome, integrity: await sessionIntegrity(ctx, s, 'S9c') };
+}
+
+/**
+ * S9d a second interruption of the same effect ends the execution in a durable, observable terminal state (never an unlimited
+ * retry): A (attempt 1) and then B (attempt 2, the one recovery) both die holding INTENT_PROVIDER; the third delivery reads
+ * RECOVERY_EXHAUSTED and ends the execution QUARANTINED / INDETERMINATE_EFFECT at INTENT_PROVIDER_RECOVERY_EXHAUSTED; the claim
+ * row stays as the record. The person's next turn is not blocked.
+ */
+async function scenarioS9d(ctx) {
+  const P = await human(ctx);
+  const s = await newSession(ctx, P);
+  const e = await exchange(ctx, P, s, 'عايز أتعلم عزف العود.', 'جميل.');
+  const { execution: x } = await deliver(ctx, 'A', e);
+  assert.equal(await claimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 1), true);
+  assert.equal((await acquire(ctx, 'B', e)).attempt_count, 2);
+  assert.equal(await reclaimF(ctx, 'B', x.id, 'INTENT_PROVIDER', 2), 'RECLAIMED');
+  // B dies during its one extra provider request.
+  assert.equal((await acquire(ctx, 'A', e)).attempt_count, 3);
+  assert.equal(await reclaimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 3), 'RECOVERY_EXHAUSTED', 'S9d the second interruption exhausts the recovery');
+  assert.equal(await finishF(ctx, 'A', x.id, 3, 'QUARANTINED', 'INDETERMINATE_EFFECT', 'INTENT_PROVIDER_RECOVERY_EXHAUSTED'), true);
+  assert.equal(await completeIntentF(ctx, 'B', x.id, e, [], 2), false, 'S9d the recovering owner\'s late answer is fenced');
+  const [ended] = await ctx.own('SELECT state, outcome_code, current_stage FROM public.post_response_intelligence_executions WHERE id = $1', [x.id]);
+  assert.deepEqual([ended.state, ended.outcome_code, ended.current_stage], ['QUARANTINED', 'INDETERMINATE_EFFECT', 'INTENT_PROVIDER_RECOVERY_EXHAUSTED']);
+  const claims = await claimsOf(ctx, x.id);
+  assert.deepEqual(claims.INTENT_PROVIDER, ['CLAIMED', 2, 1, 'RECLAIMED'], 'S9d the interrupted effect stays observable');
+  const next = await exchange(ctx, P, s, 'هبدأ الأسبوع الجاي.', 'بالتوفيق.');
+  assert.deepEqual(await readiness(ctx, 'B', next), { frontier: 'ESTABLISHED', pending: null }, 'S9d the exhausted execution has ended: the next turn is ready');
+  const { execution: xn } = await deliver(ctx, 'B', next);
+  assert.equal(await finishF(ctx, 'B', xn.id, 1), true);
+  return { terminal: `${ended.state}/${ended.outcome_code}/${ended.current_stage}`, claims };
+}
+
+/**
+ * S9e the bound is per interrupted effect: CANDIDATE_PROVIDER interrupted on A (attempt 1) is recovered by B (attempt 2), which
+ * then dies holding HYPOTHESIS_PERSISTENCE (one atomic command: CLAIMED means it did not commit); A (attempt 3) recovers the
+ * persistence (its own one recovery, no provider request) and persists exactly one Reading.
+ */
+async function scenarioS9e(ctx) {
+  const P = await human(ctx);
+  const s = await newSession(ctx, P);
+  const e = await exchange(ctx, P, s, 'بحب أقرا روايات تاريخية.', 'زي إيه؟');
+  const { execution: x } = await deliver(ctx, 'A', e);
+  assert.equal(await claimF(ctx, 'A', x.id, 'MEMORY_WRITE', 1), true);
+  const m = randomUUID();
+  assert.equal((await recordMemoryF(ctx, 'A', e, m, 'STABLE_PREFERENCE', 'بحب أقرا روايات تاريخية', 1)).outcome, 'CREATED');
+  assert.equal(await completeMemoryF(ctx, 'A', x.id, 'FRESH_EVIDENCE_CREATED', `memory:${m}`, 1), true);
+  assert.equal(await claimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 1), true);
+  assert.equal(await completeIntentF(ctx, 'A', x.id, e, [`memory:${m}`], 1), true);
+  await one(ctx, 'A', 'SELECT public.build_hypothesis_subject_grounding_universe_v1($1) AS u', [x.id]);
+  assert.equal(await claimF(ctx, 'A', x.id, 'CANDIDATE_PROVIDER', 1), true, 'S9e A dies during the candidate provider call');
+  assert.equal((await acquire(ctx, 'B', e)).attempt_count, 2);
+  assert.equal(await reclaimF(ctx, 'B', x.id, 'CANDIDATE_PROVIDER', 2), 'RECLAIMED');
+  const R = randomUUID();
+  assert.equal((await one(ctx, 'B', 'SELECT public.complete_post_response_candidate_provider_effect_v2($1, $2, $3::jsonb, $4) AS ok',
+    [x.id, 'VALIDATED_CANDIDATES', JSON.stringify([candidate(R, s, 'You enjoy historical novels.', [`memory:${m}`])]), 2])).ok, true);
+  assert.equal(await claimF(ctx, 'B', x.id, 'HYPOTHESIS_PERSISTENCE', 2), true, 'S9e B dies before the persistence commits');
+  assert.equal((await acquire(ctx, 'A', e)).attempt_count, 3);
+  assert.equal(await reclaimF(ctx, 'A', x.id, 'CANDIDATE_PROVIDER', 3), 'NOT_CLAIMED', 'S9e the recovered candidate effect is complete');
+  assert.equal(await reclaimF(ctx, 'A', x.id, 'HYPOTHESIS_PERSISTENCE', 3), 'RECLAIMED', 'S9e the persistence has its own one recovery');
+  assert.equal((await one(ctx, 'B', 'SELECT public.persist_post_response_hypothesis_generation_v2($1, 2) AS ok', [x.id])).ok, false, 'S9e the dead owner cannot persist');
+  assert.equal((await anchored(ctx, e, 'S9e Reading', async () => (await one(ctx, 'A', 'SELECT public.persist_post_response_hypothesis_generation_v2($1, 3) AS ok', [x.id])).ok)).out, true);
+  assert.equal(await finishF(ctx, 'A', x.id, 3), true);
+  assert.equal(await countOf(ctx, 'SELECT count(*)::int AS n FROM public.hypotheses WHERE user_id = $1', [P]), 1, 'S9e exactly one Reading');
+  const claims = await claimsOf(ctx, x.id);
+  assert.deepEqual([claims.CANDIDATE_PROVIDER, claims.HYPOTHESIS_PERSISTENCE], [['COMPLETED', 2, 1, 'RECLAIMED'], ['COMPLETED', 3, 2, 'RECLAIMED']]);
+  return { claims, integrity: await sessionIntegrity(ctx, s, 'S9e') };
+}
+
 // ------------------------------------------------------------------------------------------------------------------ negative controls
 /**
  * One negative control: on a dedicated connection, inside ONE transaction, replace `fn` by a weakened copy of its LIVE
@@ -942,6 +1157,9 @@ const READINESS_FN = 'public.server_post_response_readiness_v1(uuid,uuid,uuid)';
 const RECORD_FN = 'public.background_record_memory_v1(uuid,uuid,text,text,double precision,double precision,timestamp with time zone)';
 const SETTLE_FN = 'public.server_settle_call_analysis_item_v1(uuid,uuid,integer,text,uuid,text,text)';
 const HOUSEKEEP_FN = 'public.background_reevaluate_withdrawn_hypothesis_evidence_v2(uuid,uuid,integer)';
+const FENCE_FN = 'public.post_response_owner_fence_v1(uuid,integer,text)';
+const RECLAIM_FN = 'public.reclaim_post_response_intelligence_effect_v1(uuid,text,integer)';
+const RECOVER_FN = 'public.recover_post_response_memory_write_v1(uuid,integer)';
 const replaceOnce = (from, to) => (def) => {
   assert.equal(def.split(from).length - 1, 1, `the weakening applies exactly once: ${from.slice(0, 80)}`);
   return def.replace(from, () => to);
@@ -989,6 +1207,12 @@ runVerifier(LABEL, async (setStage) => {
   await section('S6b a stalled call-analysis worker resumes after losing ownership', async () => { evidence.S6b = await scenarioS6CallAnalysis(ctx); });
   await section('S7 multi-instance work for the same person (two connections)', async () => { evidence.S7 = await scenarioS7(ctx); });
   await section('S8 evidence withdrawn mid-computation', async () => { evidence.S8 = await scenarioS8(ctx); });
+  await section('S9a C-16 a provider effect interrupted by a worker death, recovered once on another instance', async () => { evidence.S9a = await scenarioS9a(ctx); });
+  await section('S9b C-16 a committed Memory write interrupted, then CORRECTED before the recovery', async () => { evidence.S9b = await scenarioS9b(ctx, { kind: 'CORRECT', outcome: 'CORRECTED', standingIs: 'CORRECTED', disposition: 'CORRECTED' }); });
+  await section('S9b2 C-16 a committed Memory write interrupted, then FORGOTTEN before the recovery', async () => { evidence.S9b2 = await scenarioS9b(ctx, { kind: 'FORGET', outcome: 'FORGOTTEN', standingIs: 'WITHDRAWN', disposition: 'FORGOTTEN' }); });
+  await section('S9c C-16 an uncommitted Memory write interrupted, then a later correction: the re-run writer honours it', async () => { evidence.S9c = await scenarioS9c(ctx); });
+  await section('S9d C-16 a second interruption ends in a durable, observable terminal state', async () => { evidence.S9d = await scenarioS9d(ctx); });
+  await section('S9e C-16 the bound is per interrupted effect (candidate, then persistence)', async () => { evidence.S9e = await scenarioS9e(ctx); });
   setStage('negative controls');
   await section('N1 NEGATIVE CONTROL: the readiness predecessor rule removed - S1\'s ordering fails', async () => {
     evidence.N1 = await negativeControl(READINESS_FN, replaceOnce('WHERE o.subject_user_id = p_user_id', 'WHERE false AND o.subject_user_id = p_user_id'),
@@ -1005,6 +1229,18 @@ runVerifier(LABEL, async (setStage) => {
   await section('N4 NEGATIVE CONTROL: the withdrawn-evidence housekeeping removed - S8\'s withdrawn link stays', async () => {
     evidence.N4 = await negativeControl(HOUSEKEEP_FN, replaceOnce('RETURN public.reevaluate_withdrawn_hypothesis_evidence_core_v1(p_user_id, p_limit);', 'RETURN 0;'),
       (w) => scenarioS8(w), /S8 the housekeeping detaches the withdrawn link/u);
+  });
+  await section('N5 NEGATIVE CONTROL: the fence without its attempt comparison - the interrupted owner of S9a finishes', async () => {
+    evidence.N5 = await negativeControl(FENCE_FN, replaceOnce(' OR v_attempt IS DISTINCT FROM p_attempt', ''),
+      (w) => scenarioS9a(w), /S9a the interrupted owner cannot finish/u);
+  });
+  await section('N6 NEGATIVE CONTROL: the re-claim without its bound - the second interruption of S9d is re-claimed again', async () => {
+    evidence.N6 = await negativeControl(RECLAIM_FN, replaceOnce("  IF FOUND AND v_claim.recovered_from_attempt IS NOT NULL THEN RETURN 'RECOVERY_EXHAUSTED'; END IF;\n", ''),
+      (w) => scenarioS9d(w), /S9d the second interruption exhausts the recovery/u);
+  });
+  await section('N7 NEGATIVE CONTROL: a blind MEMORY_WRITE replay - the corrected Memory of S9b is not completed from its standing', async () => {
+    evidence.N7 = await negativeControl(RECOVER_FN, replaceOnce('  IF v_memory IS NULL THEN\n    IF v_found', '  v_memory := NULL;\n  IF v_memory IS NULL THEN\n    IF v_found'),
+      (w) => scenarioS9b(w, { kind: 'CORRECT', outcome: 'CORRECTED', standingIs: 'CORRECTED', disposition: 'CORRECTED' }), /S9b the committed write is completed from its current standing/u);
   });
   setStage('erasure');
   await report.section('Z erasure', erasePersons);
