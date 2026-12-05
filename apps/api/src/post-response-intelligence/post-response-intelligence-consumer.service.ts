@@ -5,6 +5,13 @@ import { PostResponseIntelligenceDispatcherService } from './post-response-intel
 import { POST_RESPONSE_REDIS_CONSUMER, type PostResponseRedisConsumer } from './post-response-intelligence.types';
 import { POST_RESPONSE_BACKGROUND_GATE, type PostResponseBackgroundGate } from '../live-analysis/post-response-background-gate';
 
+/**
+ * CTKL-01 F-7: how often the entries a cycle holds are refreshed while it works on them - a third of the unchanged 30 s
+ * stale-idle window of `RedisPostResponseConsumer.reclaim()`, so a live consumer's entry is never idle long enough to be
+ * taken as abandoned, and a dead consumer (which refreshes nothing) is still reclaimed after the window.
+ */
+export const POST_RESPONSE_HEARTBEAT_MS = 10_000;
+
 @Injectable()
 export class PostResponseIntelligenceConsumerService implements OnModuleInit, OnModuleDestroy {
   private stopped = false;
@@ -31,18 +38,53 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
       }
     }
   }
+  // CTKL-01 F-7: ONE new entry per read (plus at most one reclaimed), and every entry the cycle holds and has not finished
+  // is refreshed - only while this consumer still owns it - until the cycle is done with it, so nothing in progress or
+  // waiting here ages into "abandoned". The entry's ownership is checked again right before its work starts, and the ACK
+  // is accepted only from its owner: a consumer that stalled past the window and lost the entry starts nothing for it and
+  // acknowledges nothing for it. Its dispatch, if one was already running, meets the second fence in the durable ledger
+  // (one execution per turn; claims only while RUNNING and only once; a CLAIMED effect seen by a redelivery quarantines).
   private async cycle(): Promise<void> {
-    const entries = [...await this.redis.reclaim(), ...await this.redis.read()];
+    const entries = [...await this.redis.reclaim(), ...await this.redis.read(1)];
     this.telemetry?.recordPostResponseDispatch('reclaim','success');this.telemetry?.recordPostResponseDispatch('read','success');
-    for (const entry of entries) {
-      try {
-        const entered = this.backgroundGate ? await this.backgroundGate.enter(entry.envelope) : null;
-        if (this.backgroundGate && !entered) { this.telemetry?.recordPostResponseDispatch('event','deferred'); continue; }
-        try { if (await withPostResponseAiUsageAttribution(entry.envelope, () => this.dispatcher.dispatch(entry.envelope))){this.telemetry?.recordPostResponseDispatch('event','terminal');await this.redis.ack(entry.id);this.telemetry?.recordPostResponseDispatch('ack','success');} }
-        finally { await entered?.release(); }
+    const held = new Set(entries.map(entry => entry.id));
+    const heartbeat = this.heartbeat(held);
+    try {
+      for (const entry of entries) {
+        try {
+          if (!await this.redis.touch(entry.id)) { this.telemetry?.recordPostResponseDispatch('event','ownership_lost'); continue; }
+          const entered = this.backgroundGate ? await this.backgroundGate.enter(entry.envelope) : null;
+          if (this.backgroundGate && !entered) { this.telemetry?.recordPostResponseDispatch('event','deferred'); continue; }
+          try { if (await withPostResponseAiUsageAttribution(entry.envelope, () => this.dispatcher.dispatch(entry.envelope))){this.telemetry?.recordPostResponseDispatch('event','terminal');this.telemetry?.recordPostResponseDispatch('ack',await this.redis.ack(entry.id)?'success':'ownership_lost');} }
+          finally { await entered?.release(); }
+        }
+        catch { /* The pending entry is left for bounded reclaim after a transient failure. */ }
+        finally { held.delete(entry.id); await heartbeat.settled(); }
       }
-      catch { /* The pending entry is left for bounded reclaim after a transient failure. */ }
-    }
+    } finally { await heartbeat.stop(); }
+  }
+  /**
+   * CTKL-01 F-7: the fenced refresh of the entries a cycle still holds. One beat at a time; an entry the cycle has finished
+   * with is never refreshed again (the cycle awaits a beat already in flight before it moves on), and the beat never
+   * outlives the cycle (stopped and settled in its finally).
+   */
+  private heartbeat(held: Set<string>): { settled(): Promise<void>; stop(): Promise<void> } {
+    let beat: Promise<void> = Promise.resolve();
+    if (held.size === 0) return { settled: () => beat, stop: () => beat };
+    let beating = false;
+    const timer = setInterval(() => {
+      if (beating) return;
+      beating = true;
+      beat = (async () => {
+        for (const id of [...held]) {
+          if (!held.has(id)) continue;
+          // false: another consumer legitimately owns it now - stop refreshing it. A transport failure is retried next beat.
+          try { if (!await this.redis.touch(id)) held.delete(id); } catch { /* next beat */ }
+        }
+      })().finally(() => { beating = false; });
+    }, POST_RESPONSE_HEARTBEAT_MS);
+    timer.unref?.();
+    return { settled: () => beat, stop: () => { clearInterval(timer); return beat; } };
   }
   private waitForRetry(): Promise<void> { return new Promise(resolve => { this.resumeRetry = resolve; this.retryTimer = setTimeout(() => this.interruptRetry(), this.retryDelayMs); }); }
   private interruptRetry(): void { if (this.retryTimer) clearTimeout(this.retryTimer); this.retryTimer = undefined; const resume = this.resumeRetry; this.resumeRetry = undefined; resume?.(); }

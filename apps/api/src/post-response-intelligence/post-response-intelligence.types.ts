@@ -29,4 +29,5 @@ export interface IntelligenceExecution{readonly id:string;readonly event_id:stri
 export interface IntelligenceEffectState{readonly effect_key:IntelligenceEffect;readonly state:'CLAIMED'|'COMPLETED';readonly result_code:IntelligenceEffectResultCode|null;readonly result_reference:string|null;readonly result_payload:unknown;}
 export interface RedisRuntimeEventEntry{readonly id:string;readonly envelope:string;}
 export const POST_RESPONSE_REDIS_CONSUMER=Symbol('POST_RESPONSE_REDIS_CONSUMER');
-export interface PostResponseRedisConsumer{readonly enabled:boolean;connect():Promise<void>;read():Promise<readonly RedisRuntimeEventEntry[]>;reclaim():Promise<readonly RedisRuntimeEventEntry[]>;ack(id:string):Promise<void>;close():Promise<void>;}
+// CTKL-01 F-7: `read(count)` (the consumer asks for ONE), `touch` refreshes an owned entry's idle time and `ack` acknowledges, both only while this consumer still owns the entry (false: ownership lost).
+export interface PostResponseRedisConsumer{readonly enabled:boolean;connect():Promise<void>;read(count?:number):Promise<readonly RedisRuntimeEventEntry[]>;reclaim():Promise<readonly RedisRuntimeEventEntry[]>;touch(id:string):Promise<boolean>;ack(id:string):Promise<boolean>;close():Promise<void>;}
