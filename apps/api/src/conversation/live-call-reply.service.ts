@@ -16,6 +16,7 @@ import { SAFETY_RESPONSE_GATE, type SafetyResponseGate, type SafetyResponseGateR
 import { SupabaseDataApiService } from './supabase-data-api.service';
 import { ConversationRepository } from './conversation.repository';
 import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
+import { estimateInputTokens } from '../model-router/input-token-estimate';
 
 /** S8B-05 CP2 (contract §5, L1): the live call's own streaming router (REALTIME); null where no call reply may be generated. */
 export const LIVE_CALL_MODEL_ROUTER = Symbol('LIVE_CALL_MODEL_ROUTER');
@@ -40,7 +41,12 @@ export const CALL_CONTEXT_POLICY = {
 /** The recall cues of A1 §4: with one of them, one shared term is enough to retrieve an earlier exchange. */
 export const CALL_RECALL_CUES = ['فاكر', 'قلتلك', 'زي ما قلت'] as const;
 
-export const estimateCallTokens = (text: string): number => Math.ceil(Buffer.byteLength(text, 'utf8') / 4);
+/**
+ * CTKL-01 / QIR-004 Amendment A3 (QAN-BL-INTEL-11): the call's history and retrieval budgets spend ESTIMATED TOKENS (the one
+ * script-aware estimator, which errs high against Luna's reported counts), never UTF-8 bytes ÷ 4 - an Arabic letter is not
+ * charged its two bytes.
+ */
+export const estimateCallTokens = (text: string): number => estimateInputTokens(text);
 
 interface ContextRow { exchange_kind: 'PRE_CALL' | 'CALL'; call_turn_index: number | null; user_content: string; reply_content: string | null }
 interface RetrievalRow { call_turn_index: number; user_content: string; reply_content: string | null; matched_terms: number }

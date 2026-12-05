@@ -8,6 +8,16 @@ import {
   MANDATORY_CORE_BUDGET_BYTES,
   MEMORY_BUDGET_BYTES,
   QUESTION_BUDGET_BYTES,
+  GLOBAL_MODEL_INPUT_TOKEN_BUDGET,
+  MANDATORY_CORE_BUDGET_TOKENS,
+  HISTORY_BUDGET_TOKENS,
+  MEMORY_BUDGET_TOKENS,
+  HUMAN_INTELLIGENCE_BUDGET_TOKENS,
+  HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS,
+  QUESTION_BUDGET_TOKENS,
+  RESOURCE_BYTES_PER_BUDGET_TOKEN,
+  MODEL_OUTPUT_RESERVE_TOKENS,
+  MODEL_REQUEST_TOKEN_CEILING,
   type IntegratedContextAssemblyInput,
   type IntegratedContextAssemblyResult,
   type IntegratedContextBudgetSource,
@@ -16,9 +26,24 @@ import {
 import type { QuestionContextV1 } from '../question/question-context.types';
 import {
   composeServerGuidance,
+  hypothesisContextItemBytes,
+  hypothesisContextItemTokenUnits,
+  hypothesisRecommendationFixedBytes,
+  hypothesisRecommendationFixedTokenUnits,
   type ModelRouterContextMessage,
   type ModelRouterMemoryContext,
 } from '../model-router/model-router.types';
+import {
+  estimateSerializedRequestTokens,
+  INPUT_TOKEN_ESTIMATE_SCALE,
+  inputTokenUnits,
+  MESSAGE_OVERHEAD_TOKEN_UNITS,
+  REQUEST_OVERHEAD_TOKEN_UNITS,
+  tokensFromUnits,
+} from '../model-router/input-token-estimate';
+import { OPENAI_LIVE_CALL, OPENAI_MAX_OUTPUT_TOKENS } from '../model-router/providers/openai/openai-model-router.config';
+import { OPENAI_REASONING_EFFORTS, openAIMaxOutputTokens } from '../model-router/providers/openai/openai-client';
+import { DEEPSEEK_LIVE_CALL, DEEPSEEK_MAX_OUTPUT_TOKENS } from '../model-router/providers/deepseek/deepseek-model-router.config';
 import { buildHumanIntelligenceProviderSemantics } from '../model-router/human-intelligence-provider-semantics';
 import type { HumanIntelligenceProviderSemantics } from '../model-router/human-intelligence-provider-semantics.types';
 import type { HimModelContext } from '../human-model/him-fast-deep-consumption.types';
@@ -929,7 +954,8 @@ describe('QIR-006 atomic Question slice', () => {
   it('records NOT_PRESENT and renders nothing when no formal Question opportunity was selected', () => {
     const result = assembler().assemble(input());
     const decision = decisionFor(result, 'QUESTION');
-    expect(decision).toEqual({ source: 'QUESTION', outcome: 'NOT_PRESENT', offeredBytes: 0, retainedBytes: 0 });
+    // QIR-004 A3: the decision also carries its admission unit (estimated tokens); still nothing offered, nothing kept.
+    expect(decision).toEqual({ source: 'QUESTION', outcome: 'NOT_PRESENT', offeredBytes: 0, retainedBytes: 0, offeredTokens: 0, retainedTokens: 0 });
     expect(result.request.questionContext).toBeUndefined();
     expect(composeServerGuidance(result.request)).not.toContain('<question_context>');
   });
@@ -979,5 +1005,230 @@ describe('QIR-006 atomic Question slice', () => {
     const oneOver = assembler().assemble(input({ questionContext: { ...questionContext, informationObjective: `${exactObjective}q` } }));
     expect(decisionFor(oneOver, 'QUESTION').outcome).toBe('OMITTED_BUDGET');
     expect(oneOver.request.questionContext).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// QIR-004 AMENDMENT A3 - the token-measured admission (CROSS-TOPIC-KNOWLEDGE-
+// LINKS-01, QAN-BL-INTEL-11; the Product Owner's decision, 2026-12-05).
+// Deterministic pure fixtures; the estimator is the production one; no provider
+// count, no network.
+// ---------------------------------------------------------------------------
+describe('QIR-004 Amendment A3 - token-measured admission of the full serialized request', () => {
+  const units = inputTokenUnits;
+  const tokensOfSerialized = (result: IntegratedContextAssemblyResult): number => estimateSerializedRequestTokens({
+    instructions: composeServerGuidance(result.request), messages: result.request.context.map((message) => message.content),
+  });
+
+  it('declares the token slices as the frozen byte slices divided by 4, partitioning the 32,768-token input ceiling', () => {
+    expect([MANDATORY_CORE_BUDGET_TOKENS, HISTORY_BUDGET_TOKENS, MEMORY_BUDGET_TOKENS, HUMAN_INTELLIGENCE_BUDGET_TOKENS, HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS, QUESTION_BUDGET_TOKENS])
+      .toEqual([16384, 4096, 2048, 2048, 6144, 2048]);
+    expect(GLOBAL_MODEL_INPUT_TOKEN_BUDGET).toBe(32768);
+    expect(MANDATORY_CORE_BUDGET_TOKENS + HISTORY_BUDGET_TOKENS + MEMORY_BUDGET_TOKENS + HUMAN_INTELLIGENCE_BUDGET_TOKENS
+      + HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS + QUESTION_BUDGET_TOKENS).toBe(GLOBAL_MODEL_INPUT_TOKEN_BUDGET);
+    for (const [bytes, tokens] of [
+      [GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES, GLOBAL_MODEL_INPUT_TOKEN_BUDGET], [MANDATORY_CORE_BUDGET_BYTES, MANDATORY_CORE_BUDGET_TOKENS],
+      [HISTORY_BUDGET_BYTES, HISTORY_BUDGET_TOKENS], [MEMORY_BUDGET_BYTES, MEMORY_BUDGET_TOKENS],
+      [HUMAN_INTELLIGENCE_BUDGET_BYTES, HUMAN_INTELLIGENCE_BUDGET_TOKENS], [HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES, HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS],
+      [QUESTION_BUDGET_BYTES, QUESTION_BUDGET_TOKENS],
+    ]) expect(bytes).toBe(RESOURCE_BYTES_PER_BUDGET_TOKEN * tokens);
+  });
+
+  it('reserves at least every configured reply router\'s output and reasoning cap, per path, under one request ceiling', () => {
+    for (const path of ['FAST', 'DEEP'] as const) {
+      for (const effort of OPENAI_REASONING_EFFORTS) {
+        expect(openAIMaxOutputTokens(OPENAI_MAX_OUTPUT_TOKENS[path], effort)).toBeLessThanOrEqual(MODEL_OUTPUT_RESERVE_TOKENS[path]);
+      }
+      expect(DEEPSEEK_MAX_OUTPUT_TOKENS[path]).toBeLessThanOrEqual(MODEL_OUTPUT_RESERVE_TOKENS[path]);
+    }
+    // The live call assembles on FAST; its cap, even with its effort raised above none, is within FAST's reserve.
+    for (const effort of OPENAI_REASONING_EFFORTS) {
+      expect(openAIMaxOutputTokens(OPENAI_LIVE_CALL.maxOutputTokens, effort)).toBeLessThanOrEqual(MODEL_OUTPUT_RESERVE_TOKENS.FAST);
+    }
+    expect(DEEPSEEK_LIVE_CALL.maxOutputTokens).toBeLessThanOrEqual(MODEL_OUTPUT_RESERVE_TOKENS.FAST);
+    expect(MODEL_OUTPUT_RESERVE_TOKENS).toEqual({ FAST: 1024 + 25_000, DEEP: 2800 + 25_000 });
+    expect(MODEL_REQUEST_TOKEN_CEILING).toBe(GLOBAL_MODEL_INPUT_TOKEN_BUDGET + MODEL_OUTPUT_RESERVE_TOKENS.DEEP);
+    const deep = assembler().assemble(input({ path: 'DEEP', complexity: 'HIGH' }));
+    expect(deep.outputReserveTokens).toBe(27_800);
+    expect(deep.finalRequestTokens).toBe(deep.finalInputTokens + 27_800);
+  });
+
+  it('measures the FULL serialized request - instructions, every message with its role framing, the reply priming - exactly', () => {
+    const result = assembler().assemble(input({
+      ...conversation([...exchange('مرحبا، عامل إيه؟', 'تمام الحمد لله'), ...exchange('and you?', 'all good')], 'كمّل'),
+      memoryContext: [{ type: 'GOAL', content: 'يتعلم الألمانية لمنحة دراسية' }],
+      humanIntelligence: allActiveHumanIntelligence(), hypothesisContext: smallHypothesisContext, recommendationContext, questionContext,
+    }));
+    expect(result.finalInputTokens).toBe(tokensOfSerialized(result));
+    // The per-source tokens reconcile with the whole (each rounded up, so their sum is never below it).
+    const parts = result.mandatoryCoreTokens + result.decisions.reduce((total, decision) => total + decision.retainedTokens, 0);
+    expect(parts).toBeGreaterThanOrEqual(result.finalInputTokens);
+    expect(parts - result.finalInputTokens).toBeLessThan(result.decisions.length + 1);
+    // Mandatory Core = instructions + current user message, each framed, + the priming.
+    expect(result.mandatoryCoreTokens).toBe(tokensFromUnits(REQUEST_OVERHEAD_TOKEN_UNITS + 2 * MESSAGE_OVERHEAD_TOKEN_UNITS
+      + units(composeServerGuidance({ behavioralGuidance: BEHAVIOR })) + units('كمّل')));
+    expect(decisionFor(result, 'HISTORY').retainedTokens).toBe(tokensFromUnits(4 * MESSAGE_OVERHEAD_TOKEN_UNITS
+      + units('مرحبا، عامل إيه؟') + units('تمام الحمد لله') + units('and you?') + units('all good')));
+    for (const decision of result.decisions.filter((d) => d.outcome !== 'NOT_PRESENT')) expect(decision.retainedTokens).toBeGreaterThan(0);
+  });
+
+  it('admits by tokens: an Arabic and an English history of equal estimated tokens keep exactly the same exchanges', () => {
+    // Each Arabic exchange weighs exactly what each English exchange weighs (the English side lengthened with Latin
+    // letters, 19 units, and spaces, 25 units), and both histories overflow the 4,096-token slice.
+    const arabic = 'رحت الشغل بدري النهارده والمدير طلب مني أخلص التقرير قبل الضهر وأنا لسه ما خلصتش الجزء الأول منه خالص';
+    const base = 'I went to work early today and my manager asked me to finish the report before noon';
+    let english = '';
+    for (let x = 0; x < 25 && english === ''; x += 1) {
+      const rest = units(arabic) - units(base) - 19 * x;
+      if (rest >= 0 && rest % 25 === 0) english = base.replace(' ', ' '.repeat(1 + rest / 25)) + 's'.repeat(x);
+    }
+    expect(units(english)).toBe(units(arabic));
+    const history = (text: string) => Array.from({ length: 80 }, (_, i) => exchange(`${text} ${i % 10}`, `${text} ${(i + 1) % 10}`)).flat();
+    const ar = assembler().assemble(input(conversation(history(arabic))));
+    const en = assembler().assemble(input(conversation(history(english))));
+    expect(decisionFor(ar, 'HISTORY').outcome).toBe('PARTIALLY_RETAINED');
+    expect(ar.request.context.length).toBe(en.request.context.length);
+    expect(decisionFor(ar, 'HISTORY').retainedTokens).toBe(decisionFor(en, 'HISTORY').retainedTokens);
+    expect(decisionFor(ar, 'HISTORY').limitedBy).toBe('TOKEN_BUDGET');
+    expect(decisionFor(en, 'HISTORY').limitedBy).toBe('TOKEN_BUDGET');
+    // Equal tokens, unequal bytes: a byte rule would have decided these two differently.
+    expect(decisionFor(ar, 'HISTORY').retainedBytes).not.toBe(decisionFor(en, 'HISTORY').retainedBytes);
+  });
+
+  it('the byte ceiling never decides text without Latin letters (the estimator floor); only Latin-heavy text can reach it', () => {
+    // A floor proof over every class but a Latin letter: estimate >= bytes / 4.
+    for (const sample of ['قنديل', 'أخيرًا ، ؟', '١٢٣ 456', '😂 ✓ 漢字', '{"a":[1,2]}', '\n\t ', 'ﻻ ﷲ']) {
+      expect(units(sample)).toBeGreaterThanOrEqual(25 * utf8(sample));
+    }
+    // Arabic memory that overflows: the TOKEN slice decides, inside the byte ceiling.
+    const arabicMemory: ModelRouterMemoryContext[] = Array.from({ length: 60 }, (_, i) => ({ type: 'PERSONAL_FACT', content: `${'ساكن في حي هادئ قريب من الشغل '.repeat(4)}${i}`, about: 'USER' }));
+    const ar = assembler().assemble(input({ memoryContext: arabicMemory }));
+    expect(decisionFor(ar, 'MEMORY')).toMatchObject({ outcome: 'PARTIALLY_RETAINED', limitedBy: 'TOKEN_BUDGET' });
+    expect(decisionFor(ar, 'MEMORY').retainedBytes).toBeLessThanOrEqual(MEMORY_BUDGET_BYTES);
+    // Latin letters with no spaces are the only text dense enough in bytes to reach the byte ceiling first.
+    const latinMemory: ModelRouterMemoryContext[] = Array.from({ length: 60 }, (_, i) => ({ type: 'PERSONAL_FACT', content: `${'x'.repeat(400)}${i}` }));
+    const latin = assembler().assemble(input({ memoryContext: latinMemory }));
+    expect(decisionFor(latin, 'MEMORY')).toMatchObject({ outcome: 'PARTIALLY_RETAINED', limitedBy: 'BYTE_RESOURCE_CEILING' });
+    expect(decisionFor(latin, 'MEMORY').retainedTokens).toBeLessThan(MEMORY_BUDGET_TOKENS);
+  });
+
+  it('keeps every atomic source atomic under tokens: over its token slice the whole source is omitted (TOKEN_BUDGET)', () => {
+    const arabicReadings = hypothesisContext(Array.from({ length: 40 }, (_, i) => `${'قراءة عن العلاقة بين الشغل والضغط '.repeat(8)}${i}`));
+    const result = assembler().assemble(input({ hypothesisContext: arabicReadings, recommendationContext }));
+    expect(decisionFor(result, 'HYPOTHESIS_RECOMMENDATION')).toMatchObject({ outcome: 'OMITTED_BUDGET', retainedTokens: 0, limitedBy: 'TOKEN_BUDGET' });
+    expect(decisionFor(result, 'HYPOTHESIS_RECOMMENDATION').offeredTokens).toBeGreaterThan(HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS);
+    expect(result.request.hypothesisContext).toBeUndefined();
+    expect(result.request.recommendationContext).toBeUndefined();
+  });
+
+  it('fails CLOSED when Mandatory Core exceeds its token slice, without trimming the current user turn', () => {
+    // 30,000 Arabic letters: 60,000 bytes is inside the v1 64 KiB, but 16,500 estimated tokens is over 16,384.
+    const current = 'ق'.repeat(30_000);
+    expect(utf8(current)).toBeLessThan(MANDATORY_CORE_BUDGET_BYTES - baseGuidanceBytes());
+    expect(() => assembler().assemble(input(conversation([], current)))).toThrow(IntegratedContextBudgetInvariantError);
+  });
+
+  // The four cases the Product Owner named. Each records what was admitted and omitted, in estimated tokens; the cost
+  // and latency read-outs are in the amendment (A3 section A3.7), from these numbers.
+  // MIXED alternates an Arabic and an English statement (structure keys stay English JSON); ARABIC is Arabic statements only.
+  type KnowledgeScript = 'MIXED' | 'ARABIC';
+  const knowledgeItem = (i: number, script: KnowledgeScript): HypothesisReasoningItem => ({
+    ...hypothesisItem(script === 'ARABIC' || i % 2 === 0
+      ? `يبدو أن ضغط الشغل يزيد لما المدير يغيّر المواعيد في آخر لحظة، وده بيأثر على النوم وعلى المزاج طول الأسبوع ${i}`
+      : `The user seems to plan better when the week starts with one fixed priority and a short written list ${i}`),
+    assumptions: ['المواعيد بتتغير من غير إنذار'],
+    disconfirmingConditions: [script === 'ARABIC' ? 'يحكي عن أسبوع هادي رغم تغيير المواعيد' : 'the user reports a calm week despite changes'],
+  });
+  // The Adaptive Knowledge Context rule exactly as hypothesis-reasoning-context.service applies it: spend the slice's
+  // estimated tokens item by item on the rendered package, fixed part first, under the byte RESOURCE ceiling too, and stop
+  // at the first item that does not fit - no count. `stoppedBy` records which limit stopped it (evidence only).
+  const akcStops: Record<string, 'TOKEN_BUDGET' | 'BYTE_RESOURCE_CEILING' | 'ALL_FIT'> = {};
+  const builtKnowledge = (available: number, script: KnowledgeScript = 'MIXED'): HypothesisReasoningContext => {
+    const envelope: HypothesisReasoningContext = { ...hypothesisContext([]), candidateHypothesisCount: available, includedHypothesisCount: available, truncated: false };
+    let usedUnits = hypothesisRecommendationFixedTokenUnits(envelope);
+    let usedBytes = hypothesisRecommendationFixedBytes(envelope);
+    let stoppedBy: (typeof akcStops)[string] = 'ALL_FIT';
+    const items: HypothesisReasoningItem[] = [];
+    for (let i = 0; i < available; i += 1) {
+      const item = knowledgeItem(i, script);
+      const itemUnits = hypothesisContextItemTokenUnits(item);
+      const itemBytes = hypothesisContextItemBytes(item);
+      if (usedUnits + itemUnits > HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS * INPUT_TOKEN_ESTIMATE_SCALE) { stoppedBy = 'TOKEN_BUDGET'; break; }
+      if (usedBytes + itemBytes > HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES) { stoppedBy = 'BYTE_RESOURCE_CEILING'; break; }
+      items.push(item); usedUnits += itemUnits; usedBytes += itemBytes;
+    }
+    akcStops[`${available}:${script}`] = stoppedBy;
+    return { ...envelope, includedHypothesisCount: items.length, truncated: items.length < available, hypotheses: items };
+  };
+  const arabicTurn = (i: number) => exchange(`النهارده كان يوم طويل في الشغل والمدير غيّر ميعاد الاجتماع تاني ${i}`, `يبدو إن تغيير المواعيد بيضغطك، إيه أكتر حاجة تعباك فيه؟ ${i}`);
+  const cases = {
+    SIMPLE: () => input(conversation([], 'صباح الخير يا قنديل')),
+    COMPLEX: () => input({
+      path: 'DEEP', complexity: 'HIGH',
+      ...conversation([...arabicTurn(1), ...exchange('Can you help me plan my week?', 'Sure. What is the one thing that has to get done?'), ...arabicTurn(2), ...arabicTurn(3)], 'طب أبدأ بإيه؟'),
+      memoryContext: Array.from({ length: 10 }, (_, i): ModelRouterMemoryContext => ({ type: 'PERSONAL_FACT', content: i % 2 ? 'He commutes ninety minutes each way' : 'يتعلم الألمانية لمنحة دراسية', about: 'USER', tier: 'CORE' })),
+      humanIntelligence: allActiveHumanIntelligence(), hypothesisContext: builtKnowledge(6), recommendationContext, questionContext,
+    }),
+    ARABIC_HEAVY: () => input({
+      ...conversation(Array.from({ length: 60 }, (_, i) => arabicTurn(i)).flat(), 'فاكر لما كلمتك عن المدير؟ حصل نفس الموضوع تاني النهارده'),
+      memoryContext: Array.from({ length: 40 }, (_, i): ModelRouterMemoryContext => ({ type: 'PERSONAL_FACT', content: `${'ساكن في حي هادئ قريب من الشغل والمدرسة '.repeat(3)}${i}`, about: 'USER' })),
+      hypothesisContext: builtKnowledge(200, 'ARABIC'), recommendationContext,
+    }),
+    KNOWLEDGE_ABUNDANT: () => input({
+      ...conversation(arabicTurn(1), 'إيه اللي بيتكرر في كلامي عن الشغل؟'),
+      hypothesisContext: builtKnowledge(384), recommendationContext,
+    }),
+  } as const;
+
+  it.each(Object.keys(cases) as Array<keyof typeof cases>)('%s: admitted and omitted by estimated tokens, within the request ceiling', (name) => {
+    const result = assembler().assemble(cases[name]());
+    expect(result.finalInputTokens).toBe(tokensOfSerialized(result));
+    expect(result.finalInputTokens).toBeLessThanOrEqual(GLOBAL_MODEL_INPUT_TOKEN_BUDGET);
+    expect(result.finalRequestTokens).toBeLessThanOrEqual(MODEL_REQUEST_TOKEN_CEILING);
+    // The assembler itself never decides by bytes in these cases: every slice it limits, it limits by tokens.
+    for (const decision of result.decisions) {
+      if (decision.limitedBy) expect(decision.limitedBy).toBe('TOKEN_BUDGET');
+    }
+    const hr = decisionFor(result, 'HYPOTHESIS_RECOMMENDATION');
+    if (result.request.hypothesisContext) expect(hr.outcome).toBe('INCLUDED_FULL'); // what the AKC builds is never omitted whole
+    if (process.env.QIR_A3_EVIDENCE === '1') {
+      // eslint-disable-next-line no-console
+      console.log(`QIR_A3_EVIDENCE ${JSON.stringify({
+        name, path: result.request.path, finalInputTokens: result.finalInputTokens, finalTextBytes: result.finalTextBytes,
+        outputReserveTokens: result.outputReserveTokens, finalRequestTokens: result.finalRequestTokens, mandatoryCoreTokens: result.mandatoryCoreTokens,
+        historyMessages: result.request.context.length - 1, readings: result.request.hypothesisContext?.hypotheses.length ?? 0,
+        readingsAvailable: result.request.hypothesisContext?.candidateHypothesisCount ?? 0, memoryItems: result.request.memoryContext?.length ?? 0,
+        akcStops: { ...akcStops },
+        decisions: result.decisions.map((d) => [d.source, d.outcome, d.offeredTokens, d.retainedTokens, d.retainedBytes, d.limitedBy ?? '-']),
+      })}`);
+    }
+  });
+
+  it('SIMPLE spends little and COMPLEX more; nothing is added because space remains', () => {
+    const simple = assembler().assemble(cases.SIMPLE());
+    const complex = assembler().assemble(cases.COMPLEX());
+    expect(simple.decisions.every((d) => d.outcome === 'NOT_PRESENT')).toBe(true);
+    expect(simple.finalInputTokens).toBe(simple.mandatoryCoreTokens);
+    expect(complex.finalInputTokens).toBeGreaterThan(simple.finalInputTokens);
+    expect(complex.request.hypothesisContext?.hypotheses).toHaveLength(6);
+  });
+
+  it('ARABIC_HEAVY and KNOWLEDGE_ABUNDANT: the knowledge context is decided by the token slice, not by a count', () => {
+    const abundant = assembler().assemble(cases.KNOWLEDGE_ABUNDANT());
+    const readings = abundant.request.hypothesisContext!;
+    expect(readings.hypotheses.length).toBeGreaterThan(8); // the retired fixed bound
+    expect(readings.hypotheses.length).toBeLessThan(384);
+    expect(readings.truncated).toBe(true);
+    expect(decisionFor(abundant, 'HYPOTHESIS_RECOMMENDATION').retainedTokens).toBeLessThanOrEqual(HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS);
+    // Declared residual (A3.5): half of these statements are English, so the Latin-letter-heavy package reaches the
+    // unchanged v1 byte resource ceiling (24 KiB) before the 6,144-token slice. Byte capacity for Latin text is v1's.
+    expect(akcStops['384:MIXED']).toBe('BYTE_RESOURCE_CEILING');
+    const heavy = assembler().assemble(cases.ARABIC_HEAVY());
+    // Arabic statements: the TOKEN slice stops the knowledge context - Arabic never meets the byte ceiling first.
+    expect(akcStops['200:ARABIC']).toBe('TOKEN_BUDGET');
+    expect(heavy.request.hypothesisContext!.hypotheses.length).toBeLessThan(200);
+    expect(decisionFor(heavy, 'HISTORY')).toMatchObject({ outcome: 'PARTIALLY_RETAINED', limitedBy: 'TOKEN_BUDGET' });
+    expect(decisionFor(heavy, 'MEMORY')).toMatchObject({ outcome: 'PARTIALLY_RETAINED', limitedBy: 'TOKEN_BUDGET' });
+    expect(decisionFor(heavy, 'HYPOTHESIS_RECOMMENDATION').outcome).toBe('INCLUDED_FULL');
   });
 });

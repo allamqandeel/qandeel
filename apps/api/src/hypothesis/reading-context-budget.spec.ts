@@ -1,11 +1,14 @@
-import { HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
-import { DEFAULT_READING_CONTEXT_BUDGETS, READING_CONTEXT_MAX_TOKEN_BUDGET, readingContextLimitBytes, readReadingContextBudgets } from './reading-context-budget';
+import { HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS } from '../intelligence-runtime/integrated-context-budget-contract';
+import { DEFAULT_READING_CONTEXT_BUDGETS, READING_CONTEXT_MAX_TOKEN_BUDGET, readingContextLimitTokens, readReadingContextBudgets } from './reading-context-budget';
+import * as budget from './reading-context-budget';
 
 // CTKL-01 Adaptive Knowledge Context (0215): a role's budget may LOWER what reaches the model, never raise it past the
 // request's own atomic slice (QIR-004) - raising that is a controlled change, not a setting.
-describe('CTKL-01 reading context budgets (0215)', () => {
-  it('defaults every role to the request slice, in the estimator tokens', () => {
-    expect(READING_CONTEXT_MAX_TOKEN_BUDGET).toBe(HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES / 4);
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): the slice is a TOKEN slice (Amendment
+// A3), measured by the one conservative estimator; the retired bytes-per-token figure (CONTEXT_BYTES_PER_TOKEN = 4) is gone.
+describe('CTKL-01 reading context budgets (0215; QIR-004 A3)', () => {
+  it('defaults every role to the request slice, in estimated tokens', () => {
+    expect(READING_CONTEXT_MAX_TOKEN_BUDGET).toBe(HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS);
     expect(readReadingContextBudgets({})).toEqual(DEFAULT_READING_CONTEXT_BUDGETS);
     expect(DEFAULT_READING_CONTEXT_BUDGETS).toEqual({ REPLY: READING_CONTEXT_MAX_TOKEN_BUDGET, LIVE_CALL: READING_CONTEXT_MAX_TOKEN_BUDGET });
   });
@@ -15,9 +18,11 @@ describe('CTKL-01 reading context budgets (0215)', () => {
       expect(() => readReadingContextBudgets({ READING_CONTEXT_TOKEN_BUDGET_REPLY: value })).toThrow(/READING_CONTEXT_TOKEN_BUDGET_REPLY/u);
     }
   });
-  it('spends bytes: the token budget times four, never above the slice', () => {
-    expect(readingContextLimitBytes(2000)).toBe(8000);
-    expect(readingContextLimitBytes(READING_CONTEXT_MAX_TOKEN_BUDGET)).toBe(HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES);
-    expect(readingContextLimitBytes(10 ** 6)).toBe(HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES);
+  it('spends estimated tokens: the role budget, never above the slice; no bytes-per-token figure survives', () => {
+    expect(readingContextLimitTokens(2000)).toBe(2000);
+    expect(readingContextLimitTokens(READING_CONTEXT_MAX_TOKEN_BUDGET)).toBe(HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS);
+    expect(readingContextLimitTokens(10 ** 6)).toBe(HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS);
+    expect(Object.keys(budget)).not.toContain('CONTEXT_BYTES_PER_TOKEN');
+    expect(Object.keys(budget)).not.toContain('estimateContextTokens');
   });
 });

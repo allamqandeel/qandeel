@@ -11,6 +11,13 @@ import type { QuestionContextV1 } from '../question/question-context.types';
 
 // QIR-004 Integrated Context Budget & Conflict Resolution v1.
 //
+// AMENDMENT A3 (CROSS-TOPIC-KNOWLEDGE-LINKS-01, QAN-BL-INTEL-11; the Product Owner's decision, 2026-12-05) supersedes
+// the ADMISSION unit below: every slice and the global ceiling now ADMIT by estimated input TOKENS of the full serialized
+// request (model-router/input-token-estimate.ts; the token constants after the byte partition). The UTF-8 byte
+// constants stay exactly as frozen, as RESOURCE ceilings only (4 bytes per budget token). The v1 text that follows is
+// the historical v1 contract; where it says "not a token budget", A3 governs
+// (docs/integrated-context-budget-conflict-resolution-v1.md, Amendment A3).
+//
 // The ONE QANDEEL-owned, provider-neutral structural ceiling on normalized
 // model-input TEXT for a provider-generating turn.
 //
@@ -57,7 +64,54 @@ export const HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES = 24576;
 // illegal for QUESTION.
 export const QUESTION_BUDGET_BYTES = 8192;
 
+// QIR-004 AMENDMENT A3 - the token-measured admission (docs/integrated-context-budget-conflict-resolution-v1.md, A3).
+//
+// Every slice ADMITS by the conservative input-token estimate (model-router/input-token-estimate.ts) of what it adds to
+// the full serialized request: its rendered guidance, or for History its messages WITH their role framing. Mandatory
+// Core carries the instructions and the current user turn with their framing and the request's reply priming. No
+// provider token count is ever asked for (no paid or networked count per turn); no fixed count of items exists.
+//
+// Derivation: each token slice is its frozen byte slice divided by 4 - the repository's existing tokens-per-byte figure
+// (the live call's window, the Adaptive Knowledge Context), and below every bytes-per-token ratio GPT-6 Luna reported on
+// 2026-12-05 (4.29 - 5.41 over 27 rebuilt requests; A3 section A3.3) - so no slice holds fewer real tokens than v1 held
+// for the measured content. The isolation rules are unchanged: no borrowing, an absent source donates nothing.
+//
+//   16384 + 4096 + 2048 + 2048 + 6144 + 2048 = 32768 tokens
+//
+// The byte constants above remain as RESOURCE ceilings (each exactly 4 bytes per budget token). By the estimator's
+// floor (every code point except a Latin letter weighs >= a quarter token per UTF-8 byte), text without Latin letters
+// within a token slice is always within its byte ceiling: an Arabic package is decided by its tokens, never by its
+// bytes. Only Latin-letter-heavy text can reach a byte ceiling first, and there it keeps exactly its v1 capacity.
+export const GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 32768;
+export const MANDATORY_CORE_BUDGET_TOKENS = 16384;
+export const HISTORY_BUDGET_TOKENS = 4096;
+export const MEMORY_BUDGET_TOKENS = 2048;
+export const HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;
+export const HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS = 6144;
+export const QUESTION_BUDGET_TOKENS = 2048;
+
+/** Each byte resource ceiling is exactly this many bytes per budget token (A3: the floor makes it never bind Arabic). */
+export const RESOURCE_BYTES_PER_BUDGET_TOKEN = 4;
+
+// The output and reasoning RESERVE of a provider-generating request, per path: the most the configured reply routers
+// may generate, accounted beside the input so the whole request (input + reserve) has one stated ceiling. FAST: the
+// 1,024-token answer bound plus OpenAI's documented 25,000-token reasoning reserve (openai-client:
+// OPENAI_REASONING_RESERVE_TOKENS, added whenever the path reasons; FAST reasons at `low`). DEEP: 2,800 + 25,000
+// (DeepSeek counts its thinking inside its 2,800). The live call assembles on FAST and generates at most 160 (+ the
+// reserve only if its effort is raised above `none`), within FAST's reserve. The assembler spec pins every router's
+// configured cap at or below these.
+export const MODEL_OUTPUT_RESERVE_TOKENS: Readonly<Record<ProcessingPath, number>> = { FAST: 26024, DEEP: 27800 };
+
+/**
+ * The whole request: the input ceiling plus the largest reserve. A stated QANDEEL ceiling, not a provider window claim:
+ * it is far below GPT-6 Luna's 272,000-token long-context price threshold (scripts/ctkl-01/openai-guard.cjs); DeepSeek's
+ * window is not recorded in the repository (A3 section A3.9).
+ */
+export const MODEL_REQUEST_TOKEN_CEILING = GLOBAL_MODEL_INPUT_TOKEN_BUDGET + MODEL_OUTPUT_RESERVE_TOKENS.DEEP;
+
 export const INTEGRATED_CONTEXT_BUDGET_POLICY_VERSION = '1';
+// A3: the policy version above is the v1 contract's; A3's admission is versioned here.
+export const INTEGRATED_CONTEXT_TOKEN_BUDGET_AMENDMENT = 'A3';
 
 // The finite QIR-004 telemetry vocabularies. Numeric byte values are metric
 // VALUES, never labels.
@@ -151,6 +205,14 @@ export interface IntegratedContextSourceDecision {
   readonly outcome: IntegratedContextBudgetOutcome;
   readonly offeredBytes: number;
   readonly retainedBytes: number;
+  /** A3: the estimated input tokens the source offered and kept (its admission unit). */
+  readonly offeredTokens: number;
+  readonly retainedTokens: number;
+  /**
+   * A3: present only when something was left out - which limit decided: the TOKEN slice (the admission rule) or the
+   * byte RESOURCE ceiling (reachable only by Latin-letter-heavy text; never by text without Latin letters).
+   */
+  readonly limitedBy?: 'TOKEN_BUDGET' | 'BYTE_RESOURCE_CEILING';
 }
 
 /**
@@ -162,5 +224,12 @@ export interface IntegratedContextAssemblyResult {
   readonly request: ModelRouterRequest;
   readonly mandatoryCoreBytes: number;
   readonly finalTextBytes: number;
+  /** A3: Mandatory Core in estimated tokens (instructions + current user turn, their framing, the reply priming). */
+  readonly mandatoryCoreTokens: number;
+  /** A3: the full serialized request's estimated input tokens. */
+  readonly finalInputTokens: number;
+  /** A3: the path's output + reasoning reserve, and the whole request it implies (input + reserve). */
+  readonly outputReserveTokens: number;
+  readonly finalRequestTokens: number;
   readonly decisions: ReadonlyArray<IntegratedContextSourceDecision>;
 }

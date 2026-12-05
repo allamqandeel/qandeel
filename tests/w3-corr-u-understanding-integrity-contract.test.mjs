@@ -163,11 +163,18 @@ function providerPriorityViolations(world) {
   // now the request's own atomic Hypothesis + Recommendation slice (QIR-004), which a role's token budget may lower and
   // never raise (21), spent item by item on the rendered package and ending the list at the first item that does not fit
   // (22). The priority groups above still decide the order the budget is spent in.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): QIR-004 Amendment A3 made the slice a TOKEN slice
+  // (HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS) measured by the one conservative estimator; the retired bytes-per-token
+  // figure (CONTEXT_BYTES_PER_TOKEN = 4) is gone. The same two properties, in the new unit: the role budget is capped at
+  // the slice (21), and the list ends at the first item over the token budget OR the slice's byte resource ceiling (22).
   const budget = ts(world.budget);
-  if (!/return Math\.min\(tokens \* CONTEXT_BYTES_PER_TOKEN, HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES\);/u.test(budget)
-    || !/export const READING_CONTEXT_MAX_TOKEN_BUDGET = HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES \/ CONTEXT_BYTES_PER_TOKEN;/u.test(budget)
-    || !/value > READING_CONTEXT_MAX_TOKEN_BUDGET/u.test(budget)) out.push('the hard bound was raised (21)');
-  if (!/const limitBytes = readingContextLimitBytes\(tokens\);/u.test(code) || !/const itemBytes = hypothesisContextItemBytes\(item\);\n\s+if \(usedBytes \+ itemBytes > limitBytes\) break;/u.test(code)
+  if (!/return Math\.min\(tokens, HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS\);/u.test(budget)
+    || !/export const READING_CONTEXT_MAX_TOKEN_BUDGET = HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS;/u.test(budget)
+    || !/value > READING_CONTEXT_MAX_TOKEN_BUDGET/u.test(budget)
+    || /CONTEXT_BYTES_PER_TOKEN/u.test(budget)) out.push('the hard bound was raised (21)');
+  if (!/const limitTokens = readingContextLimitTokens\(tokens\);\n\s+const limitUnits = limitTokens \* INPUT_TOKEN_ESTIMATE_SCALE;\n\s+const limitBytes = HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES;/u.test(code)
+    || !/const itemUnits = hypothesisContextItemTokenUnits\(item\);\n\s+const itemBytes = hypothesisContextItemBytes\(item\);\n\s+if \(usedUnits \+ itemUnits > limitUnits \|\| usedBytes \+ itemBytes > limitBytes\) break;/u.test(code)
+    || !/let usedUnits = hypothesisRecommendationFixedTokenUnits\(/u.test(code)
     || !/let usedBytes = hypothesisRecommendationFixedBytes\(/u.test(code)) out.push('the bound is not enforced — every hypothesis can be sent (22)');
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval
   // directive, 2026-12-04): the "repository order" of a grounded context is the database's doors fused by reciprocal rank
@@ -286,9 +293,13 @@ const PLANTED = [
   ['19 the direct exact-owned disagreement is broken by an API prerequisite', 'noPrerequisiteViolations', () => plant('service', '      const rows = sessionId === undefined\n        ? await this.repository.recordDisagreement(token, commandId, hypothesis.id, seen)', "      if ((await this.repository.openDiscussion(token, hypothesis.id, seen)) !== 'OPENED') throw new NotFoundException('Understanding item not found.');\n      const rows = sessionId === undefined\n        ? await this.repository.recordDisagreement(token, commandId, hypothesis.id, seen)")],
   ['20 contests have no priority over ordinary items', 'providerPriorityViolations', () => plant('reasoning', '      ...reliable.filter(({ id }) => id !== discussedId && underReview.has(id)),\n      ...reliable.filter(({ id }) => id !== discussedId && !underReview.has(id)),\n', '      ...reliable.filter(({ id }) => id !== discussedId),\n')],
   // RE-ANCHORED by CTKL-01 (0215): the bound is the request slice, spent on the rendered package.
-  ['21 the request slice raised to hide the bug', 'providerPriorityViolations', () => plant('budget', 'return Math.min(tokens * CONTEXT_BYTES_PER_TOKEN, HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES);', 'return tokens * CONTEXT_BYTES_PER_TOKEN;')],
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): the same plants in the token unit (A3).
+  ['21 the request slice raised to hide the bug', 'providerPriorityViolations', () => plant('budget', 'return Math.min(tokens, HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS);', 'return tokens;')],
+  ['21c a bytes-per-token figure came back', 'providerPriorityViolations', () => plant('budget', 'export const READING_CONTEXT_MAX_TOKEN_BUDGET = HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS;', 'export const CONTEXT_BYTES_PER_TOKEN = 4;\nexport const READING_CONTEXT_MAX_TOKEN_BUDGET = HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS;')],
   ['21b a role budget allowed past the slice', 'providerPriorityViolations', () => plant('budget', 'value > READING_CONTEXT_MAX_TOKEN_BUDGET', 'value > 10 ** 9')],
-  ['22 all hypotheses are sent', 'providerPriorityViolations', () => plant('reasoning', '      if (usedBytes + itemBytes > limitBytes) break;\n', '')],
+  ['22 all hypotheses are sent', 'providerPriorityViolations', () => plant('reasoning', '      if (usedUnits + itemUnits > limitUnits || usedBytes + itemBytes > limitBytes) break;\n', '')],
+  ['22b the token budget is not enforced (bytes alone decide)', 'providerPriorityViolations', () => plant('reasoning', 'if (usedUnits + itemUnits > limitUnits || usedBytes + itemBytes > limitBytes) break;', 'if (usedBytes + itemBytes > limitBytes) break;')],
+  ['22c the byte resource ceiling is not held', 'providerPriorityViolations', () => plant('reasoning', 'if (usedUnits + itemUnits > limitUnits || usedBytes + itemBytes > limitBytes) break;', 'if (usedUnits + itemUnits > limitUnits) break;')],
   ['23 relevance ranking smuggled in', 'providerPriorityViolations', () => plant('reasoning', '    const eligibleIds = new Set(', '    ordered.sort((left, right) => relevance(right) - relevance(left));\n    const eligibleIds = new Set(')],
   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the fusion is held to exactly RRF; a door weight or a similarity is caught.
   ['23b a door weight smuggled into the fusion', 'providerPriorityViolations', () => plant('fusion', 'sum + 1 / (READING_FUSION_K + (row[column] as number))', 'sum + (column === \'meaning_rank\' ? 2 : 1) / (READING_FUSION_K + (row[column] as number))')],

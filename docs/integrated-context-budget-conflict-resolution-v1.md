@@ -593,3 +593,320 @@ Question selection, lifecycle, reservation, binding, and the provider-safe
 QuestionContext semantics are owned by the QIR-006 contract
 (`docs/question-information-gap-closed-loop-v1.md`); QIR-004 owns only the
 atomic 8 KiB structural slice recorded here.
+
+## Amendment A3 — the token-measured context budget (QAN-BL-INTEL-11)
+
+**Task:** CROSS-TOPIC-KNOWLEDGE-LINKS-01 — the approved QIR-004 amendment
+(backlog `QAN-BL-INTEL-11`). **Decision:** the Product Owner, 2026-12-05: a
+token-based measured budget (a model-compatible tokenizer or a calibrated
+conservative estimator); the full serialized request measured, role, other
+content and output/reasoning reserves accounted; no Arabic UTF-8 penalty, no
+fixed count, no paid per-turn token count; the simple, complex, Arabic-heavy and
+knowledge-abundant cases proven, with budgets documented with quality, latency
+and cost. This amendment is the reviewed, versioned superseding contract that
+the v1 text requires for any change to a frozen rule. It supersedes the
+**admission unit** of sections 4, 5, 8.3, 9, 10, 11 and 12. It retires nothing
+else, and every v1 statement above remains in force except where this section
+says otherwise.
+
+### A3.1 — The rule
+
+**The admission unit is estimated input tokens of the full serialized request; UTF-8 bytes no longer decide admission.**
+Every slice admits, retains, omits or fails closed by its **token** slice:
+
+- the instructions message (the rendered server guidance);
+- every conversation message, each with its role framing;
+- the reply priming of the request.
+
+**No provider token-count endpoint is ever called at runtime, and no tokenizer package is added.**
+The estimate is pure CPU work in one provider-neutral module,
+`apps/api/src/model-router/input-token-estimate.ts`. A provider count would
+be a paid or networked call on every turn, and a vendored tokenizer would be
+provider-specific and unverified for the reply providers QANDEEL configures.
+
+**Every v1 byte constant is unchanged and stays a resource ceiling of exactly 4 bytes per budget token.**
+The byte constants are 131072 global, 65536 Mandatory Core, 16384 History,
+8192 Memory, 8192 Human Intelligence, 24576 Hypothesis + Recommendation and
+8192 Question. Every byte measurement, byte proof and byte identity of v1 still
+runs, unchanged, beside the token rule. This bounds memory and the request
+body; it does not express a quality judgement.
+
+**For any text without Latin letters the byte ceiling can never bind before the token slice.**
+§A3.3 gives the floor that proves it. Arabic, digits, punctuation, emoji and
+other scripts are therefore always decided by tokens. Only Latin-letter-heavy
+text can reach a byte ceiling first, and then at exactly its v1 capacity. The
+assembler records which limit decided every source it limits, as
+`limitedBy: TOKEN_BUDGET | BYTE_RESOURCE_CEILING`.
+
+### A3.2 — The budgets and the reserves
+
+| Slice | Token slice (A3, admits) | Byte ceiling (v1, resource) | Bytes per token |
+| --- | ---: | ---: | ---: |
+| Global model input | `GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 32768` | 131072 | 4 |
+| Mandatory Core (fails closed) | `MANDATORY_CORE_BUDGET_TOKENS = 16384` | 65536 | 4 |
+| History (prefix, newest pairs) | `HISTORY_BUDGET_TOKENS = 4096` | 16384 | 4 |
+| Memory (ranked prefix) | `MEMORY_BUDGET_TOKENS = 2048` | 8192 | 4 |
+| Human Intelligence (atomic) | `HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048` | 8192 | 4 |
+| Hypothesis + Recommendation (atomic) | `HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS = 6144` | 24576 | 4 |
+| Question (atomic) | `QUESTION_BUDGET_TOKENS = 2048` | 8192 | 4 |
+
+The six token slices sum to exactly 32768, the same exact partition v1 had in
+bytes.
+
+**Derivation of the token slices.** Each token slice is its v1 byte slice
+divided by 4 (`RESOURCE_BYTES_PER_BUDGET_TOKEN = 4`). The divisor is not a
+quality claim. It is the smallest whole bytes-per-token that is at or below
+every bytes-per-token ratio Luna reported on the calibration set:
+
+- 4.29 – 4.52 on the JSON-heavy memory sweeps;
+- 5.29 – 5.41 on guidance-dominated requests.
+
+So a v1-sized slice of real QANDEEL context fits its A3 token slice. Pure
+Arabic text measures about 4.2 bytes per real Luna token (0.48 tokens a 2-byte
+letter). At the conservative 0.55 per letter it is 3.6 bytes per *estimated*
+token, so a slice full of pure Arabic admits up to 9 % fewer bytes than v1 did
+(§A3.6).
+
+**The output and reasoning reserve.** The reserve is accounted beside the
+input, so the whole request has one stated ceiling:
+
+| Path | `MODEL_OUTPUT_RESERVE_TOKENS` | Derivation |
+| --- | ---: | --- |
+| FAST (text replies and the live call) | 26024 | the 1,024-token FAST answer bound plus the OpenAI router's 25,000-token reasoning reserve (`OPENAI_REASONING_RESERVE_TOKENS`, added whenever the path reasons). DeepSeek FAST caps at 1,024. The live call generates at most 160, plus the reserve only if its effort is raised above `none`. |
+| DEEP | 27800 | the 2,800-token DEEP answer bound plus the same 25,000-token reasoning reserve. DeepSeek counts its thinking inside its 2,800. |
+
+`MODEL_REQUEST_TOKEN_CEILING = GLOBAL_MODEL_INPUT_TOKEN_BUDGET + MODEL_OUTPUT_RESERVE_TOKENS.DEEP`
+is 60568 tokens. Every assembled request proves
+`finalInputTokens + MODEL_OUTPUT_RESERVE_TOKENS[path] <= MODEL_REQUEST_TOKEN_CEILING`,
+or it fails closed. The assembler spec pins every configured router cap (OpenAI
+and DeepSeek, FAST, DEEP and the live call) at or below its path's reserve, so a
+router change that outgrows the reserve fails a test. The ceiling is a QANDEEL
+bound, not a provider window claim. It is far below GPT-6 Luna's 272,000-token
+long-context price threshold (`scripts/ctkl-01/openai-guard.cjs`). DeepSeek's
+window is not recorded in the repository (§A3.9).
+
+The Adaptive Knowledge Context (`hypothesis-reasoning-context.service`,
+`reading-context-budget`) spends the same unit. A role's budget is estimated
+tokens, capped at `HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS`, and it is spent
+item by item on the rendered package. The fixed part comes first, under the
+24576-byte resource ceiling as well. The context stops at the first item that
+does not fit, with no count. The retired `CONTEXT_BYTES_PER_TOKEN = 4` and
+`estimateContextTokens` no longer exist. A package the Adaptive Knowledge
+Context builds is therefore never omitted by the assembler.
+
+### A3.3 — The estimator and its derivation
+
+The estimate is a **sum of per-code-point weights**, kept in hundredths of a
+token (`INPUT_TOKEN_ESTIMATE_SCALE = 100`). No weight depends on a neighbour, so
+`units(a + b) = units(a) + units(b)` exactly. That additivity is what keeps the
+QIR-004 per-source accounting identity exact in tokens. Whole tokens are the
+units rounded up.
+
+| Code point | Weight (tokens) | Derivation |
+| --- | ---: | --- |
+| Latin letter | 0.19 per UTF-8 byte | Luna's guidance prose fits 0.16 – 0.17 per letter, with spaces at 0.25. 0.19 is 12 – 18 % above. |
+| Arabic letter or mark (`\p{scx=Arabic}`) | 0.55 | Luna's reported deltas for nine Arabic messages imply 0.33 – 0.53 per letter (median 0.48). 0.55 is at or above every one. 3-byte presentation forms take the floor (0.75). |
+| ASCII space | 0.25 | A space mostly merges into the next word. 0.25 keeps it at the floor. |
+| ASCII punctuation | 0.40 | JSON structure (`","`, `":"` merge). The 230-item memory sweep fits 0.35. |
+| Digit, any script | 1 | the byte-level upper bound for one ASCII digit |
+| Newline, other whitespace | 1 | at most one token each |
+| Other punctuation | 1 | at most one token each (Arabic comma and question mark, typographic quotes) |
+| Anything else (emoji, CJK, other scripts) | 1 per UTF-8 byte | the byte-level BPE upper bound: no token is shorter than one byte |
+| Per message (role framing) | 7 | The reported two-message deltas imply 4 – 6.5. Charged for the instructions message and for every context message. |
+| Per request (reply priming) | 3 | the reply priming |
+
+**The calibration set.** The estimate was calibrated offline against
+provider-**reported** input tokens. No call was made for this amendment. The
+requests came from the 2026-12-05 GPT-6 Luna paid run (CTKL-01 record §17.8,
+head `a28438ac`):
+
+- the 12 golden cases, each as a typed reply and as a live-call reply;
+- three live-call memory sweeps carrying 0, 77 and 230 memory items.
+
+All 27 requests were rebuilt byte for byte from the repository's golden suite
+and harness. The rebuilt sweep bodies matched the recorded 7,258, 19,774 and
+43,666 bytes exactly. The reported counts come from that run's result file,
+which sits outside the repository like the run's other evidence.
+
+| Request class | n | Reported input tokens | A3 estimate | Estimate ÷ reported | Reported bytes per token |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Typed replies (Arabic and English, FAST and DEEP) | 12 | 1,239 – 1,297 | 1,405 – 1,485 | 1.128 – 1.145 | 5.33 – 5.41 |
+| Live-call replies | 12 | 1,297 – 1,355 | 1,461 – 1,541 | 1.121 – 1.137 | 5.29 – 5.37 |
+| Memory sweep, 0 / 77 / 230 items | 3 | 1,312 / 4,049 / 9,271 | 1,480 / 4,455 / 10,267 | 1.128 / 1.100 / 1.107 | 5.36 / 4.52 / 4.29 |
+
+On every one of the 27 requests the estimate is 10.0 – 14.5 % **above** the
+reported count. It is conservative in the safe direction for an admission
+budget, and its error stays within a 5-point band across a 7× range of request
+sizes.
+
+The estimate is not exact per message. Two English deltas measured below the
+report: +12 estimated against +14 reported for one message, and +38 against +39 for one exchange. The whole-request margin
+absorbs that, but a short English message can be under-estimated by one or two
+tokens.
+
+**THE FLOOR.** Every code point except a Latin letter weighs at least a quarter
+token per UTF-8 byte:
+
+- an Arabic letter weighs 0.55 per 2 bytes;
+- a space 0.25 per 1 byte;
+- ASCII punctuation 0.40 per 1 byte;
+- a digit 1 per 1 byte;
+- everything else at least 1 per at most 4 bytes.
+
+So for any text without Latin letters, UTF-8 bytes ≤ 4 × estimated tokens. A
+text within a token slice of T is within 4T bytes, which is exactly its byte
+ceiling. The estimator spec proves the floor on Arabic, vocalised Arabic,
+presentation forms, Arabic-Indic digits, emoji, CJK, Greek, JSON punctuation
+and whitespace.
+
+**What the estimate is not:**
+
+- not a tokenizer;
+- not a provider's count;
+- not a billing figure (the provider-call ledger, migration 0135, is the
+  accounting authority);
+- not calibrated for DeepSeek (§A3.9).
+
+### A3.4 — What the calibration showed about the "Arabic UTF-8 penalty"
+
+On Luna an Arabic letter costs about 0.48 real tokens, or about 4.2 bytes per
+token. English guidance prose runs about 5.3 – 5.4 bytes per token. **Per byte,
+Arabic is the more expensive script in tokens.** A v1 byte slice therefore never
+admitted *fewer tokens* of Arabic than of English. It admitted fewer Arabic
+*words*, because the tokenizer itself spends roughly 1.7 – 2× as many tokens on
+an Arabic word as on an English one. A token budget cannot remove that
+tokenizer cost, and this amendment does not claim to.
+
+What A3 does guarantee:
+
+- **equal estimated tokens are admitted equally** in every script, proven
+  under "the A3 tests" below;
+- **bytes never decide for Arabic**, by the floor.
+
+### A3.5 — Invariants: kept or changed
+
+Atomicity, isolation without borrowing, stop-not-skip, the fail-closed Mandatory Core, Recommendation ownership and the exact accounting identity are kept.
+Each invariant is listed below.
+
+| Invariant (v1 section) | A3 | How |
+| --- | --- | --- |
+| Human Intelligence, Hypothesis + Recommendation and Question are ATOMIC (10, 11, A2) | **Kept** | Over its token slice the whole source is `OMITTED_BUDGET` (`TOKEN_BUDGET`), then the v1 byte decision runs verbatim (`BYTE_RESOURCE_CEILING`). `PARTIALLY_RETAINED` stays illegal for all three. |
+| Isolated slices, no borrowing, an absent source donates nothing (13) | **Kept** | Each source is measured only against its own token constant and its own byte constant. |
+| History: newest contiguous complete pairs, stop-not-skip (8.3) | **Kept** | The walk STOPS at the first older pair over the token slice or the byte ceiling. A pair carries its two messages' role framing. |
+| Memory: longest ranked prefix, stop-not-skip (9.2) | **Kept** | It stops at the first next item over either limit, and is never reranked, filtered or split. |
+| Mandatory Core is never trimmed and fails CLOSED (5) | **Kept, now in both units** | Over 16384 estimated tokens (the priming, the framed instructions and the framed current user turn) or over 65536 bytes, the turn fails closed with zero provider work. |
+| Recommendation never survives without its Hypothesis (11) | **Kept** | The v1 line is unchanged. |
+| Exact accounting identity on the REAL request (12.1) | **Kept, now in both units** | Σ per-source bytes = the final bytes, and Σ per-source estimate units = the final units of the full serialized request (instructions, every framed message, the priming). Either mismatch fails closed. |
+| Impossible final overflow fails closed (12.2) | **Kept, in both units** | `finalInputTokens > 32768` or `finalTextBytes > 131072` fails closed. |
+| The admission unit (4) | **Changed** | Estimated input tokens instead of UTF-8 bytes. Bytes stay the resource unit, and `.length` is still never used. |
+| Output / reasoning reserve | **Added** | Per path, plus `MODEL_REQUEST_TOKEN_CEILING`. |
+| Telemetry (16) | **Unchanged** | It still records bytes. Token figures are returned on the assembly result (`mandatoryCoreTokens`, `finalInputTokens`, `outputReserveTokens`, `finalRequestTokens`, and per source `offeredTokens`, `retainedTokens`, `limitedBy`), and no new metric or label is added. |
+| No migration, no provider call, pure synchronous CPU (3, 4) | **Kept** | — |
+
+**Declared residual.** Latin-letter-heavy content (English prose, Latin JSON
+keys) weighs 0.19 per byte, below the floor, so it can still meet a byte
+ceiling before its token slice. Its capacity there is exactly v1's. The
+knowledge-abundant case below shows it: half its Readings are English, and the
+Adaptive Knowledge Context stops at the 24576-byte ceiling at 5,806 estimated
+tokens of the 6,144-token slice. Removing this residual means raising the byte
+constants. Those are pinned by QIR-006 and the hardening contracts, which this
+amendment does not own, so the change is left to a Product Owner decision.
+
+### A3.6 — The four cases (assembler spec, `QIR_A3_EVIDENCE=1`)
+
+The four cases are named by the Product Owner and assembled by the real
+`IntegratedContextBudgetAssemblerService` on synthetic content. Token figures
+are A3 estimates. `limitedBy` is shown wherever a source was limited.
+
+| Case | Path | Final input (est. tokens) | Final text bytes | Mandatory Core (tokens) | Reserve | Whole request | What was admitted (tokens offered → kept) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| SIMPLE: one Arabic greeting | FAST | 238 | 1,063 | 238 | 26,024 | 26,262 | no optional source present; nothing is added because space remains |
+| COMPLEX: mixed history, 10 memories, all-active HI, 6 Readings, Recommendation, Question | DEEP | 4,791 | 20,935 | 235 | 27,800 | 32,591 | every source INCLUDED_FULL: History 261, Memory 532, HI 1,425, H+R 2,066, Question 275 |
+| ARABIC_HEAVY: 60 Arabic exchanges, 40 Arabic memories, 200 Arabic Readings | FAST | 12,404 | 44,380 | 256 | 26,024 | 38,428 | History 4,696 → 4,084 (the newest 52 of 60 exchanges, TOKEN_BUDGET); Memory 3,053 → 2,022 (26 of 40 items, TOKEN_BUDGET); H+R 6,043 INCLUDED_FULL (27 of 200 Readings; the AKC stopped on TOKEN_BUDGET, at 24,233 bytes, under the byte ceiling) |
+| KNOWLEDGE_ABUNDANT: 384 mixed Arabic/English Readings | FAST | 6,128 | 25,535 | 246 | 26,024 | 32,152 | H+R 5,806 INCLUDED_FULL (30 of 384 Readings; the AKC stopped on BYTE_RESOURCE_CEILING, the declared Latin residual of A3.5); History 77 |
+
+In all four the assembler itself never decided by bytes: every source it
+limited, it limited by `TOKEN_BUDGET`. Each case also proves that
+`finalInputTokens` equals the independent full-serialized estimate of the
+request it returned, that it is within 32768, and that the whole request is
+within 60568.
+
+### A3.7 — Cost and latency of these budgets
+
+Prices come only from the repository's record: GPT-6 Luna at $0.10 per 1M
+input tokens, $0.01 cached and $0.50 output, as verified on
+developers.openai.com on 2026-12-05 and recorded in CTKL-01 record §16.8 and
+§17.8. The input costs below are worst-case: they use the conservative
+estimate, which runs about 10 – 15 % above the reported count, and assume no
+caching.
+
+| Case | Input cost per turn | Output cost: observed / worst case | Latency evidence |
+| --- | ---: | --- | --- |
+| SIMPLE (238) | $0.000024 | $0.0000055 – $0.000102 (11 – 203 output tokens, the paid run) / $0.0130 (26,024 at FAST) | Below the smallest measured context. The typed reply measured p50 1,119 ms and p95 3,719 ms at about 1.3 K tokens. |
+| COMPLEX (4,791) | $0.00048 | same observed range / $0.0139 (27,800 at DEEP) | About the 4,049-reported-token point (4,455 estimated): first released piece 447 – 1,112 ms (the 1,112 is one cold outlier). |
+| ARABIC_HEAVY (12,404) | $0.00124 | same / $0.0130 | **Not measured.** The largest measured context is 9,271 reported tokens (10,267 estimated): first piece 573 – 594 ms. |
+| KNOWLEDGE_ABUNDANT (6,128) | $0.00061 | same / $0.0130 | Between the measured 4,049- and 9,271-token points. |
+| Global input budget (32,768) | $0.0033 | — | **Not measured.** |
+
+The record's measurement (live-call configuration) was 1,312 / 4,049 / 9,271
+input tokens against 457 – 526 / 447 – 1,112 / 573 – 594 ms to the first
+released piece. Up to about 9 K tokens the context adds about 0.1 s at most.
+
+**Latency did not set these budgets.** The A3 slices keep v1's capacity in a
+new unit. Whether to enlarge the Hypothesis + Recommendation slice is a Product
+Owner decision. On the evidence, the measured cost of more context is small,
+but quality at larger contexts and latency beyond 9 K tokens are not measured.
+
+**Quality.** No quality threshold is claimed for any number in this amendment.
+Each budget is derived from its v1 byte slice and the calibration ratio above,
+and each reserve from the configured router caps.
+
+### A3.8 — The live call
+
+The live call already assembles through this assembler on path FAST, so its
+whole request carries the FAST reserve. Its own per-call estimate
+(`estimateCallTokens` in `conversation/live-call-reply.service.ts`) is to use the
+same estimator (`estimateInputTokens`), which retires its separate
+bytes-per-token figure (UTF-8 bytes ÷ 4). That file is owned by the live-call change of
+CROSS-TOPIC-KNOWLEDGE-LINKS-01, not by this amendment.
+
+### A3.9 — DeepSeek and what is not calibrated
+
+- **DeepSeek's tokenizer is NOT CALIBRATED.** The repository records no DeepSeek
+  input-token count for Arabic or English. DeepSeek's retained, non-default reply
+  path is covered only by the same weights. Before DeepSeek serves Arabic
+  traffic as a default, a free offline comparison against its reported usage is
+  required.
+- **DeepSeek's context window is not recorded in the repository.** The 60568-token
+  request ceiling is a QANDEEL bound and makes no claim about it.
+- The Luna calibration covers Egyptian Arabic, MSA and English guidance-shaped
+  requests. Long purely-Arabic knowledge text was not measured on the provider.
+  Its estimate rests on the per-letter maximum observed (0.53) plus margin.
+- No calibration call was made for this amendment, and none is made at runtime.
+
+### The A3 tests
+
+- `apps/api/src/model-router/input-token-estimate.spec.ts` covers:
+  - Arabic, English, mixed, digits, emoji, other scripts and JSON;
+  - additivity;
+  - rounding;
+  - the floor;
+  - full serialized-request overhead;
+  - purity (no import, no tokenizer, no provider count).
+- `apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.spec.ts`
+  (describe "QIR-004 Amendment A3") covers:
+  - the constants and the reserves against every router cap;
+  - the full-serialized token identity;
+  - equal-token Arabic and English History admitted equally, while their bytes
+    differ;
+  - the floor, and that byte limits bind only Latin text;
+  - the atomic token omission;
+  - the Mandatory Core token fail-closed (30,000 Arabic letters: inside the v1
+    64 KiB, over 16384 tokens);
+  - the four cases.
+- `apps/api/src/hypothesis/hypothesis-reasoning-context.service.spec.ts` proves
+  that an Arabic and an English knowledge context of equal estimated tokens are
+  admitted equally.
+- `tests/integrated-context-budget-conflict-resolution-v1-contract.test.mjs`
+  pins the A3 rule and rejects named A3 regressions. Its re-anchored lines carry
+  the CROSS-TOPIC-KNOWLEDGE-LINKS-01 re-anchor comment.

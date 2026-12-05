@@ -64,9 +64,13 @@ export type HypothesisReadingOutcome = 'INCLUDED' | 'BUDGET' | 'REDUNDANT' | 'WI
 /** CTKL-01 (0215): the token budget a grounded context was built under, and what it spent - beside the context, never in it. */
 export interface HypothesisReasoningBudget {
   readonly role: ReadingContextRole;
-  /** The role's configured token budget (the estimator's tokens). */
+  /** The role's configured token budget (estimated tokens, QIR-004 Amendment A3). */
   readonly tokens: number;
-  /** What the role may spend on the rendered package: its budget, never more than the request's atomic slice (QIR-004). */
+  /** A3: what the role may spend on the rendered package, in estimated tokens: its budget, never more than the slice. */
+  readonly limitTokens: number;
+  /** A3: the package's upper-bound estimated tokens as built (fixed part + every included item) - the admission unit. */
+  readonly usedTokens: number;
+  /** The slice's byte RESOURCE ceiling (QIR-004 A3) - never the admission rule. */
   readonly limitBytes: number;
   /** The package's upper-bound bytes as built (fixed part + every included item). */
   readonly usedBytes: number;

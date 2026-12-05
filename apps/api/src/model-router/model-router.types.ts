@@ -10,6 +10,7 @@ import type { SpeechHintCandidate } from '../speech-rendering/speech-markup';
 import type { SpeechExpression } from '../speech-rendering/speech-styles';
 import type { ModelOutputWithheldReason } from './model-output-release-guard';
 import type { ModelProviderFailureKind } from './provider-failure';
+import { inputTokenUnits } from './input-token-estimate';
 
 export type ProcessingPath = 'FAST' | 'DEEP';
 
@@ -351,6 +352,31 @@ export function hypothesisRecommendationFixedBytes(envelope: HypothesisReasoning
   const base = { behavioralGuidance: '' };
   return Buffer.byteLength(composeServerGuidance({ ...base, hypothesisContext: { ...envelope, hypotheses: [] }, recommendationContext: largest }), 'utf8')
     - Buffer.byteLength(composeServerGuidance(base), 'utf8');
+}
+
+/**
+ * QIR-004 Amendment A3: the estimate units (input-token-estimate) one Hypothesis item adds to the rendered package - its
+ * escaped JSON and one separator. The estimate is additive per code point, so this is exact on the text the integrated
+ * context assembler admits by tokens (HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS).
+ */
+export function hypothesisContextItemTokenUnits(item: HypothesisReasoningItem): number {
+  return inputTokenUnits(`${escapeStructuredData(item)},`);
+}
+
+/**
+ * A3: the estimate units of the package with no Hypothesis item - the same maximal envelope and largest Recommendation as
+ * hypothesisRecommendationFixedBytes. Fixed units plus the sum of hypothesisContextItemTokenUnits is an exact upper bound of
+ * the package's offered units, so a context built within the token slice is never omitted by it.
+ */
+export function hypothesisRecommendationFixedTokenUnits(envelope: HypothesisReasoningContext): number {
+  const largest: RecommendationGroundingContext = {
+    contractVersion: 1, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', sourceContractVersion: 1, currentVersionConfidenceCoverage: 'PARTIAL',
+    actionableMissingInformationCodes: [...RECOMMENDATION_ACTIONABLE_MISSING_INFORMATION_CODES],
+    unverifiedAssumptionsPresent: false, contradictingEvidencePresent: false, sourceTruncated: false,
+  };
+  const base = { behavioralGuidance: '' };
+  return inputTokenUnits(composeServerGuidance({ ...base, hypothesisContext: { ...envelope, hypotheses: [] }, recommendationContext: largest }))
+    - inputTokenUnits(composeServerGuidance(base));
 }
 
 function memoryContextPreamble(memoryContext: ReadonlyArray<ModelRouterMemoryContext>): string {

@@ -54,6 +54,8 @@ const SOURCES = Object.freeze({
   telemetry: 'apps/api/src/observability/telemetry.service.ts',
   telemetrySpec: 'apps/api/src/observability/observability.spec.ts',
   humanIntelligenceFootprintSpec: 'apps/api/src/model-router/human-intelligence-prompt-footprint.spec.ts',
+  // QIR-004 Amendment A3: the one provider-neutral input-token estimate the admission unit runs on.
+  tokenEstimate: 'apps/api/src/model-router/input-token-estimate.ts',
 });
 const shipped = Object.freeze({
   ...Object.fromEntries(Object.entries(SOURCES).map(([key, path]) => [key, read(path)])),
@@ -183,6 +185,13 @@ const REQUIRED_DOC_STATEMENTS = Object.freeze([
   'the global ceiling remains exactly `131072` UTF-8 bytes and no other slice moved by a single byte',
   '**Question is ATOMIC**: its legal outcomes are exactly `NOT_PRESENT`, `INCLUDED_FULL` and `OMITTED_BUDGET`, and `PARTIALLY_RETAINED` is illegal for `QUESTION`',
   'the durable SELECTED reservation is not consumed: the QIR-006 finalization/terminal release authority releases it, never this assembler',
+  // Amendment A3 — the token-measured budget (CROSS-TOPIC-KNOWLEDGE-LINKS-01, QAN-BL-INTEL-11, PO 2026-12-05).
+  '## Amendment A3 — the token-measured context budget (QAN-BL-INTEL-11)',
+  '**The admission unit is estimated input tokens of the full serialized request; UTF-8 bytes no longer decide admission.**',
+  '**No provider token-count endpoint is ever called at runtime, and no tokenizer package is added.**',
+  '**Every v1 byte constant is unchanged and stays a resource ceiling of exactly 4 bytes per budget token.**',
+  '**For any text without Latin letters the byte ceiling can never bind before the token slice.**',
+  'Atomicity, isolation without borrowing, stop-not-skip, the fail-closed Mandatory Core, Recommendation ownership and the exact accounting identity are kept',
 ]);
 
 const executable = (source) => source.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/^\s*\/\/.*$/gmu, '');
@@ -244,14 +253,32 @@ function assertIntegratedContextBudgetContract(world) {
   if (!world.budgetContract.includes('export class IntegratedContextBudgetInvariantError extends Error {'))
     violated('the QIR-004 invariant error is one exported application-level identity');
 
-  // 4. The measurement unit is UTF-8 bytes through the canonical renderer -
+  // 4. The RESOURCE unit is UTF-8 bytes through the canonical renderer -
   //    never JavaScript `.length`, and never a vendor tokenizer.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): Amendment A3 makes estimated input tokens the ADMISSION unit
+  //    (section 4b below); UTF-8 bytes stay the resource unit, measured exactly as before.
   if (!world.assembler.includes("return Buffer.byteLength(value, 'utf8');"))
-    violated('the ONE measurement unit is UTF-8 bytes');
+    violated('the ONE resource unit is UTF-8 bytes');
   if (/\.content\.length|\.length\s*\)\s*;?\s*\/\/\s*bytes/u.test(exe.assembler))
     violated('raw JavaScript .length is never used as a byte budget');
   if (/tokeniz|tiktoken|encoding_for_model|bpe|token_count/iu.test(exe.assembler + exe.budgetContract))
     violated('no provider tokenizer or token-count model is introduced');
+  // 4b. AMENDMENT A3 - the ADMISSION unit is the one provider-neutral input-token
+  //     ESTIMATE: pure CPU, additive, imported once, never a tokenizer package and
+  //     never a provider token-count call (paid or networked per turn).
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): widened from the assembler to the estimator module.
+  if (typeof world.tokenEstimate !== 'string' || !world.tokenEstimate.includes('export function inputTokenUnits(text: string): number {'))
+    violated('A3: the one input-token estimate exists');
+  if (/tokeniz|tiktoken|encoding_for_model|bpe|token_count/iu.test(exe.tokenEstimate) || /countTokens|input_tokens|\.inputTokens|responses\.|\bfetch\(|\bimport\b|require\(/u.test(exe.tokenEstimate))
+    violated('A3: the estimate is pure - no tokenizer package, no provider token count, no import, no network');
+  if (/countTokens|input_tokens|\.inputTokens|responses\.|\bfetch\(/u.test(exe.assembler + exe.budgetContract))
+    violated('A3: the assembler never asks a provider to count tokens');
+  if (!exe.assembler.includes("} from '../model-router/input-token-estimate';"))
+    violated('A3: the assembler admits by the one shared estimate');
+  if (!exe.assembler.includes('return tokensFromUnits(units) <= budgetTokens;'))
+    violated('A3: a slice admits by whole estimated tokens, rounded up');
+  if (!exe.assembler.includes('return inputTokenUnits(content) + MESSAGE_OVERHEAD_TOKEN_UNITS;'))
+    violated('A3: a conversation message is measured WITH its role framing');
   // No semantic conflict classifier, no source vote, no second model pass.
   if (/embedding|cosine|similarity|conflictKeyword|semanticConflict|sourceVote|agreementScore/iu.test(exe.assembler))
     violated('no semantic contradiction detector, embedding classifier, or source vote is introduced');
@@ -289,6 +316,10 @@ function assertIntegratedContextBudgetContract(world) {
     violated('Mandatory Core over budget fails the turn CLOSED');
   if (!exe.assembler.includes('const mandatoryCoreBytes = provenByteCount(baseGuidanceBytes + currentUserBytes);'))
     violated('Mandatory Core is exactly base guidance plus the canonical current user turn');
+  if (!exe.assembler.includes('if (!withinTokens(mandatoryCoreUnits, MANDATORY_CORE_BUDGET_TOKENS)) throw new IntegratedContextBudgetInvariantError();'))
+    violated('A3: Mandatory Core over its TOKEN slice fails the turn CLOSED');
+  if (!exe.assembler.includes('const mandatoryCoreUnits = provenUnitCount(REQUEST_OVERHEAD_TOKEN_UNITS + MESSAGE_OVERHEAD_TOKEN_UNITS + baseGuidanceUnits + messageUnits(currentUserMessage.content));'))
+    violated('A3: Mandatory Core in tokens is the reply priming, the instructions message and the current user message, each framed');
   if (!exe.assembler.includes('context: [...(history.retained ?? []), currentUserMessage],'))
     violated('the current user turn is retained by identity and stays the final context message');
   if (/currentUserMessage\.content\.slice|currentUserContent\.slice|substring|truncateCurrentUser/u.test(exe.assembler))
@@ -298,8 +329,14 @@ function assertIntegratedContextBudgetContract(world) {
   //    truncation, no reordering, no summarization.
   const history = slice(exe.assembler, 'function retainNewestCompleteExchanges(', '\n}');
   if (!history) violated('the History retention algorithm exists as a bounded block');
-  if (!history.includes('if (candidateBytes > HISTORY_BUDGET_BYTES) break;'))
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): the stop is now in both units - the token slice admits, the
+  //    byte slice is the resource ceiling - and each STOPS (break), never skips.
+  if (!history.includes("if (!withinTokens(candidateUnits, HISTORY_BUDGET_TOKENS)) { limitedBy = 'TOKEN_BUDGET'; break; }"))
+    violated('History STOPS at the first older exchange that would exceed the TOKEN slice: it never skips it');
+  if (!history.includes("if (candidateBytes > HISTORY_BUDGET_BYTES) { limitedBy = 'BYTE_RESOURCE_CEILING'; break; }"))
     violated('History STOPS at the first older exchange that would exceed the slice: it never skips it');
+  if (/continue;/u.test(history))
+    violated('History never skips an exchange');
   if (!history.includes('const retained = pairs.slice(oldestRetainedIndex).flatMap((pair) => [...pair.messages]);'))
     violated('History retains whole newest contiguous exchanges in original chronological order');
   if (/\.sort\(|\.reverse\(|summari|\.slice\(0, HISTORY|content\.slice\(/u.test(history))
@@ -311,14 +348,31 @@ function assertIntegratedContextBudgetContract(world) {
   if (!memory) violated('the Memory retention algorithm exists as a bounded block');
   if (!memory.includes('const offeredBytes = this.contributionBytes(guidanceBase, baseGuidanceBytes, { memoryContext });'))
     violated('Memory is budgeted by its ACTUAL rendered incremental guidance contribution');
-  if (!memory.includes('if (candidateBytes > MEMORY_BUDGET_BYTES) break;'))
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): one stop over both units (tokens admit, bytes are the ceiling).
+  if (!memory.includes('if (!withinTokens(candidateUnits, MEMORY_BUDGET_TOKENS) || candidateBytes > MEMORY_BUDGET_BYTES) { limitedBy = limitOf(candidateUnits); break; }'))
     violated('Memory STOPS at the first over-budget next item: it is never skipped for a lower-ranked item');
-  if (!memory.includes('return { outcome: \'PARTIALLY_RETAINED\', retained: memoryContext.slice(0, retainedCount), offeredBytes, retainedBytes };'))
+  if (/continue;/u.test(memory))
+    violated('Memory never skips an item');
+  if (!memory.includes("return { outcome: 'PARTIALLY_RETAINED', retained: memoryContext.slice(0, retainedCount), offeredBytes, retainedBytes, offeredUnits, retainedUnits, limitedBy };"))
     violated('Memory retains the longest highest-ranked PREFIX, never a re-selected subset');
+  if (!memory.includes('const offeredUnits = this.contributionUnits(base, { memoryContext });'))
+    violated('A3: Memory is admitted by the estimated tokens of its ACTUAL rendered contribution');
   if (/\.sort\(|\.filter\(|\.reverse\(|rerank|content\.slice\(/u.test(memory))
     violated('Memory is never reranked, filtered, reordered, or split');
   if (!exe.assembler.includes('return provenByteCount(utf8Bytes(composeServerGuidance({ ...guidanceBase, ...source })) - baseGuidanceBytes);'))
     violated('the ONE incremental contribution measurement runs through the canonical renderer');
+  if (!exe.assembler.includes('return provenUnitCount(inputTokenUnits(composeServerGuidance({ ...base.projection, ...source })) - base.units);'))
+    violated('A3: the incremental contribution in tokens runs through the same canonical renderer');
+  // A3: every ATOMIC source is admitted by its token slice first, whole or not at all.
+  for (const [source, constant] of [['humanIntelligence', 'HUMAN_INTELLIGENCE_BUDGET_TOKENS'], ['packageSlice', 'HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS'], ['questionSlice', 'QUESTION_BUDGET_TOKENS']]) {
+    if (!new RegExp(`return atomicDecision\\(byBytes\\([^)]*\\), offeredUnits, ${constant}\\);`, 'u').test(exe.assembler))
+      violated(`A3: the atomic ${source} is admitted whole by ${constant}`);
+  }
+  const atomic = slice(exe.assembler, 'function atomicDecision<T>(', '\n}');
+  if (!atomic.includes("return { outcome: 'OMITTED_BUDGET', retained: undefined, offeredBytes: byBytes.offeredBytes, retainedBytes: 0, offeredUnits, retainedUnits: 0, limitedBy: 'TOKEN_BUDGET' };"))
+    violated('A3: an atomic source over its token slice is omitted WHOLE');
+  if (/PARTIALLY_RETAINED|\.slice\(/u.test(atomic))
+    violated('A3: an atomic token decision never retains part of a source');
 
   // 9. Human Intelligence is ATOMIC: whole envelope or nothing, never trimmed.
   const humanIntelligence = slice(exe.assembler, 'private retainAtomicHumanIntelligence(', '\n  }');
@@ -370,6 +424,47 @@ function assertIntegratedContextBudgetContract(world) {
     violated('the final total is measured on the REAL assembled request through the canonical renderer');
   if (!exe.assembler.includes('if (!Number.isSafeInteger(value) || value < 0) throw new IntegratedContextBudgetInvariantError();'))
     violated('impossible or negative byte accounting fails CLOSED');
+  // 11b. AMENDMENT A3: the same proofs in tokens, on the FULL serialized request,
+  //      plus the request ceiling with the path's output and reasoning reserve.
+  for (const proof of [
+    'if (!withinTokens(history.retainedUnits, HISTORY_BUDGET_TOKENS)) throw new IntegratedContextBudgetInvariantError();',
+    'if (!withinTokens(memory.retainedUnits, MEMORY_BUDGET_TOKENS)) throw new IntegratedContextBudgetInvariantError();',
+    'if (!withinTokens(humanIntelligence.retainedUnits, HUMAN_INTELLIGENCE_BUDGET_TOKENS)) throw new IntegratedContextBudgetInvariantError();',
+    'if (!withinTokens(hypothesisRecommendation.retainedUnits, HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS)) throw new IntegratedContextBudgetInvariantError();',
+    'if (!withinTokens(question.retainedUnits, QUESTION_BUDGET_TOKENS)) throw new IntegratedContextBudgetInvariantError();',
+    'if (finalInputUnits !== accountedUnits) throw new IntegratedContextBudgetInvariantError();',
+    'if (finalInputTokens > GLOBAL_MODEL_INPUT_TOKEN_BUDGET) throw new IntegratedContextBudgetInvariantError();',
+    'if (!Number.isSafeInteger(outputReserveTokens) || finalRequestTokens > MODEL_REQUEST_TOKEN_CEILING) throw new IntegratedContextBudgetInvariantError();',
+    'const outputReserveTokens = MODEL_OUTPUT_RESERVE_TOKENS[input.path];',
+  ]) {
+    if (!exe.assembler.includes(proof)) violated(`A3: the exact token accounting is proven: missing ${proof}`);
+  }
+  if (!exe.assembler.includes('REQUEST_OVERHEAD_TOKEN_UNITS + MESSAGE_OVERHEAD_TOKEN_UNITS + inputTokenUnits(composeServerGuidance(request))\n      + request.context.reduce((total, message) => total + messageUnits(message.content), 0),'))
+    violated('A3: the final token total is measured on the REAL serialized request: instructions, every framed message, the priming');
+  // The frozen A3 token partition: declared once each, summing to the global input budget, each slice exactly a
+  // quarter of its byte slice (so the byte ceiling is 4 bytes per budget token).
+  const TOKEN_BUDGETS = Object.freeze({
+    MANDATORY_CORE_BUDGET_TOKENS: [16384, 'MANDATORY_CORE_BUDGET_BYTES'],
+    HISTORY_BUDGET_TOKENS: [4096, 'HISTORY_BUDGET_BYTES'],
+    MEMORY_BUDGET_TOKENS: [2048, 'MEMORY_BUDGET_BYTES'],
+    HUMAN_INTELLIGENCE_BUDGET_TOKENS: [2048, 'HUMAN_INTELLIGENCE_BUDGET_BYTES'],
+    HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS: [6144, 'HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES'],
+    QUESTION_BUDGET_TOKENS: [2048, 'QUESTION_BUDGET_BYTES'],
+  });
+  let tokensAllocated = 0;
+  for (const [name, [value]] of Object.entries(TOKEN_BUDGETS)) {
+    if (!world.budgetContract.includes(`export const ${name} = ${value};`))
+      violated(`A3: the token slice is declared exactly: ${name} = ${value}`);
+    if (new RegExp(`${name} = (?!${value};)`, 'u').test(exe.budgetContract + exe.assembler))
+      violated(`A3: the token slice is never redefined: ${name}`);
+    tokensAllocated += value;
+  }
+  if (!world.budgetContract.includes('export const GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 32768;') || tokensAllocated !== 32768)
+    violated('A3: the token slices partition the 32768-token global input budget exactly');
+  if (!world.budgetContract.includes('export const RESOURCE_BYTES_PER_BUDGET_TOKEN = 4;'))
+    violated('A3: the byte resource ceiling is exactly 4 bytes per budget token');
+  if (!world.budgetContract.includes('export const MODEL_REQUEST_TOKEN_CEILING = GLOBAL_MODEL_INPUT_TOKEN_BUDGET + MODEL_OUTPUT_RESERVE_TOKENS.DEEP;'))
+    violated('A3: the request ceiling is the input budget plus the largest output/reasoning reserve');
 
   // 12. The ALWAYS-PRESENT integration authority charter, rendered exactly once
   //     as Mandatory Core - unconditionally, before every optional source block.
@@ -703,8 +798,15 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
         'if (mandatoryCoreBytes > MANDATORY_CORE_BUDGET_BYTES) return this.assemble({ ...input, currentUserContent: input.currentUserContent.slice(0, 100) });',
       ),
     }],
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): the byte stop line now names its limit.
     ['History started skipping an oversized newer exchange', {
-      assembler: shipped.assembler.replace('if (candidateBytes > HISTORY_BUDGET_BYTES) break;', 'if (candidateBytes > HISTORY_BUDGET_BYTES) continue;'),
+      assembler: shipped.assembler.replace("if (candidateBytes > HISTORY_BUDGET_BYTES) { limitedBy = 'BYTE_RESOURCE_CEILING'; break; }", "if (candidateBytes > HISTORY_BUDGET_BYTES) { limitedBy = 'BYTE_RESOURCE_CEILING'; continue; }"),
+    }],
+    ['A3: History started skipping an exchange over the token slice', {
+      assembler: shipped.assembler.replace("if (!withinTokens(candidateUnits, HISTORY_BUDGET_TOKENS)) { limitedBy = 'TOKEN_BUDGET'; break; }", "if (!withinTokens(candidateUnits, HISTORY_BUDGET_TOKENS)) { limitedBy = 'TOKEN_BUDGET'; continue; }"),
+    }],
+    ['A3: History stopped being admitted by tokens', {
+      assembler: shipped.assembler.replace("    if (!withinTokens(candidateUnits, HISTORY_BUDGET_TOKENS)) { limitedBy = 'TOKEN_BUDGET'; break; }\n", ''),
     }],
     ['History started being reordered', {
       assembler: shipped.assembler.replace(
@@ -712,8 +814,48 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
         'const retained = pairs.slice(oldestRetainedIndex).sort((a, b) => a.bytes - b.bytes).flatMap((pair) => [...pair.messages]);',
       ),
     }],
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): one stop line over both units.
     ['Memory started skipping the first over-budget item', {
-      assembler: shipped.assembler.replace('if (candidateBytes > MEMORY_BUDGET_BYTES) break;', 'if (candidateBytes > MEMORY_BUDGET_BYTES) continue;'),
+      assembler: shipped.assembler.replace('candidateBytes > MEMORY_BUDGET_BYTES) { limitedBy = limitOf(candidateUnits); break; }', 'candidateBytes > MEMORY_BUDGET_BYTES) { limitedBy = limitOf(candidateUnits); continue; }'),
+    }],
+    ['A3: Memory stopped being admitted by tokens', {
+      assembler: shipped.assembler.replace('if (!withinTokens(candidateUnits, MEMORY_BUDGET_TOKENS) || candidateBytes > MEMORY_BUDGET_BYTES)', 'if (candidateBytes > MEMORY_BUDGET_BYTES)'),
+    }],
+    ['A3: an atomic source started being admitted by bytes alone', {
+      assembler: shipped.assembler.replace('return atomicDecision(byBytes(), offeredUnits, HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS);', 'return { ...byBytes(), offeredUnits, retainedUnits: offeredUnits };'),
+    }],
+    ['A3: the atomic token omission started keeping part of the source', {
+      assembler: shipped.assembler.replace(
+        "return { outcome: 'OMITTED_BUDGET', retained: undefined, offeredBytes: byBytes.offeredBytes, retainedBytes: 0, offeredUnits, retainedUnits: 0, limitedBy: 'TOKEN_BUDGET' };",
+        "return { outcome: 'PARTIALLY_RETAINED', retained: byBytes.retained, offeredBytes: byBytes.offeredBytes, retainedBytes: 0, offeredUnits, retainedUnits: 0, limitedBy: 'TOKEN_BUDGET' };",
+      ),
+    }],
+    ['A3: Mandatory Core stopped failing closed on its token slice', {
+      assembler: shipped.assembler.replace('if (!withinTokens(mandatoryCoreUnits, MANDATORY_CORE_BUDGET_TOKENS)) throw new IntegratedContextBudgetInvariantError();', ''),
+    }],
+    ['A3: the token accounting identity guard was removed', {
+      assembler: shipped.assembler.replace('if (finalInputUnits !== accountedUnits) throw new IntegratedContextBudgetInvariantError();', ''),
+    }],
+    ['A3: the global token ceiling guard was removed', {
+      assembler: shipped.assembler.replace('if (finalInputTokens > GLOBAL_MODEL_INPUT_TOKEN_BUDGET) throw new IntegratedContextBudgetInvariantError();', ''),
+    }],
+    ['A3: the output/reasoning reserve stopped being enforced', {
+      assembler: shipped.assembler.replace('if (!Number.isSafeInteger(outputReserveTokens) || finalRequestTokens > MODEL_REQUEST_TOKEN_CEILING) throw new IntegratedContextBudgetInvariantError();', ''),
+    }],
+    ['A3: role framing stopped being counted', {
+      assembler: shipped.assembler.replace('return inputTokenUnits(content) + MESSAGE_OVERHEAD_TOKEN_UNITS;', 'return inputTokenUnits(content);'),
+    }],
+    ['A3: a token slice was widened', {
+      budgetContract: shipped.budgetContract.replace('export const HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS = 6144;', 'export const HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS = 12288;'),
+    }],
+    ['A3: the assembler started asking a provider to count tokens', {
+      assembler: `${shipped.assembler}\nconst counted = client.responses.inputTokens.count({ input });\n`,
+    }],
+    ['A3: the estimator started importing a tokenizer', {
+      tokenEstimate: `import { encoding_for_model } from 'tiktoken';\n${shipped.tokenEstimate}`,
+    }],
+    ['A3: the superseding amendment was withdrawn from the document', {
+      contractDoc: shipped.contractDoc.replace('## Amendment A3 — the token-measured context budget (QAN-BL-INTEL-11)', '## Amendment A3 — withdrawn'),
     }],
     ['Memory started being budgeted by raw content length', {
       assembler: shipped.assembler.replace(
