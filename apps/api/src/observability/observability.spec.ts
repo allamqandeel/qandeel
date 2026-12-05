@@ -231,6 +231,16 @@ describe('PROD-OPS-01 operational telemetry',()=>{
   Object.assign(t as any,{operationalOutcomes:{},privacyOperationStateCounts:{},privacyOperationOldestAges:{},privacyExportRecentFailures:{}});
   expect(()=>t.recordOperationalOutcome('ACCOUNT_DELETION','erase','success')).not.toThrow();expect(()=>t.recordPrivacyOperationState('ACCOUNT_DELETION','stuck_due',1,60)).not.toThrow();});
 
+// CTKL-01 T6-B (B4): the call analysis worker's settlements by the queue state they left, and its stopped claim heartbeats.
+describe('CTKL-01 T6-B call analysis telemetry',()=>{
+ it('emits exactly the six queue states for settle and lost / bound_reached for claim_heartbeat; nothing else, never a failure class',()=>{const t=new TelemetryService(new CorrelationService()),add=jest.fn();Object.assign(t as any,{operationalOutcomes:{add}});
+  for(const outcome of ['pending','claimed','retry_wait','parked','complete','abandoned_integrity','PARKED','not_holder','PROVIDER_UNREACHABLE'])t.recordOperationalOutcome('CALL_ANALYSIS','settle',outcome);
+  for(const outcome of ['lost','bound_reached','renewed'])t.recordOperationalOutcome('CALL_ANALYSIS','claim_heartbeat',outcome);
+  t.recordOperationalOutcome('CALL_ANALYSIS','settle','parked','TRANSPORT');t.recordOperationalOutcome('CALL_ANALYSIS','claim','success');
+  expect(add.mock.calls.map(([,labels])=>[labels.operation,labels.outcome])).toEqual([['settle','pending'],['settle','claimed'],['settle','retry_wait'],['settle','parked'],['settle','complete'],['settle','abandoned_integrity'],['claim_heartbeat','lost'],['claim_heartbeat','bound_reached']]);
+  for(const[,labels]of add.mock.calls)expect(Object.keys(labels).sort()).toEqual(['domain','operation','outcome','policy_version']);});
+});
+
 // INTEL-TM-01 (CC-4): the housekeeping step's relation — three outcome classes, nothing else, never a failure class.
 describe('CTKL-01 C-16 effect recovery telemetry',()=>{
  it('emits exactly reclaimed and exhausted per recoverable effect, and nothing else',()=>{const t=new TelemetryService(new CorrelationService()),add=jest.fn();Object.assign(t as any,{operationalOutcomes:{add}});
