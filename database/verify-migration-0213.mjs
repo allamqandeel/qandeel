@@ -54,6 +54,7 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
 import { HYBRID_READ_PROBE } from './reading-embedding-cost-family-0214.mjs';
 import { ADAPTIVE_READ_PROBE } from './reading-context-adaptive-0215.mjs';
+import { KEYSET_READ_PROBE } from './topic-knowledge-keyset-0219.mjs';
 
 /** Performance evidence (printed as `0213 EVIDENCE {...}`, like 0208's): the new reads against the baseline they replace. */
 const evidence = {};
@@ -103,6 +104,17 @@ const MIGRATION_0213 = readFileSync(new URL('./migrations/0213_cross_topic_knowl
 
 // ------------------------------------------------------------------ fixtures (the 0210 / 0211 / 0151 / 0034 ones)
 const bare = (fn) => fn.replace(/\(.*$/u, '');
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0219, D-CTKL-14, 2026-12-05): 0219 retires v1 of the topic
+// knowledge read from every role (v2 = v1's row plus the formation keyset cursor is the one read path; 0219's own verifier
+// proves v2's facets equal v1's Reading for Reading). Once it is applied, v1's unchanged body is called by its owner under
+// the person's own claims (auth.uid() is the same person), so every assertion below keeps proving v1 exactly.
+async function knowledgeV1(who, args) {
+  if (!(await rows(KEYSET_READ_PROBE))[0].v2) return rt.call(who, KNOWLEDGE, args);
+  await asRole('postgres', who);
+  const out = await rows(`SELECT * FROM ${bare(KNOWLEDGE)}($1, $2, $3)`, args);
+  await owner();
+  return out;
+}
 async function human() {
   const id = randomUUID();
   await rt.provisionHumans([id]);
@@ -309,7 +321,9 @@ async function verifyCatalogue(report) {
       [SESSION_THREADS, true, []], [IN_CONTEXT, true, []],
       // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05): 0214 retires v1 of the read from every client
       // role (v2, its exact superset, is the one read path; 0214's own verifier proves v2 = v1 row for row without a query).
-      [KNOWLEDGE, true, ['authenticated']], [CONTEXT, true, (await rows(HYBRID_READ_PROBE))[0].v2 ? [] : ['authenticated']],
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0219, D-CTKL-14): 0219 retires v1 of the topic knowledge read
+      // from every role (v2, v1's row plus the formation keyset cursor, is the one read path; proven by verify-migration-0219.mjs).
+      [KNOWLEDGE, true, (await rows(KEYSET_READ_PROBE))[0].v2 ? [] : ['authenticated']], [CONTEXT, true, (await rows(HYBRID_READ_PROBE))[0].v2 ? [] : ['authenticated']],
       [BACKGROUND, true, ['service_role']], [BACKGROUND_IDS, true, ['service_role']], [BATCH_CORE, true, []],
       // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0215, 2026-12-05): 0215 retires v1 of the supply from every
       // role (v2, the same law for one to 384 Readings, is the one supply path; 0215's own verifier proves it).
@@ -706,7 +720,7 @@ async function verifyBehaviour(report) {
       [randomUUID(), A, r2, [r1], ['UNVERIFIED_ASSUMPTIONS']]);
       await q(`INSERT INTO public.information_gaps (id, user_id, information_needed, why_it_matters, related_hypothesis_ids, user_answerability, status, version, provenance, open_epoch)
                VALUES ($1, $2, 'Whether the deadline is weekly.', 'It decides the pattern.', $3, 'UNASSESSED', 'OPEN', 1, 'QANDEEL_QUESTION_RUNTIME', 1)`, [randomUUID(), A, [r1]]);
-      const page = async (limit, offset, who = A) => (await rt.call(who, KNOWLEDGE, [X, limit, offset]))[0];
+      const page = async (limit, offset, who = A) => (await knowledgeV1(who, [X, limit, offset]))[0];
       evidence.threadKnowledgePage32 = await timed(20, () => page(32, 0));
       const k = await page(32, 0);
       assert.deepEqual(k.thread.name, { text: 'الشغل', source: 'GROUNDING_WORDING' });
@@ -744,8 +758,8 @@ async function verifyBehaviour(report) {
       const B = await human();
       await refused(() => page(32, 0, B), ['42501'], /FORBIDDEN/u);
       const unplaced = await thread(A, s1.session, await rt.commitMessage(A, s1), 'السفر', { home: false });
-      await refused(() => rt.call(A, KNOWLEDGE, [unplaced, 32, 0]), ['42501'], /FORBIDDEN/u);
-      for (const [limit, offset] of [[0, 0], [65, 0], [32, -1], [null, 0]]) await refused(() => rt.call(A, KNOWLEDGE, [X, limit, offset]), ['22023'], /THREAD_KNOWLEDGE_REQUEST_INVALID/u);
+      await refused(() => knowledgeV1(A, [unplaced, 32, 0]), ['42501'], /FORBIDDEN/u);
+      for (const [limit, offset] of [[0, 0], [65, 0], [32, -1], [null, 0]]) await refused(() => knowledgeV1(A, [X, limit, offset]), ['22023'], /THREAD_KNOWLEDGE_REQUEST_INVALID/u);
       await refused(async () => { await asRole('authenticated'); await q(`SELECT * FROM ${bare(KNOWLEDGE)}($1, 32, 0)`, [X]); }, ['42501']);
       await refused(async () => { await asRole('anon'); await q(`SELECT * FROM ${bare(KNOWLEDGE)}($1, 32, 0)`, [X]); }, ['42501']);
     });
@@ -1078,9 +1092,9 @@ async function verifyBehaviour(report) {
         await bind(A, conv.session, X, h, ctx.session_position, ctx.same_sp_event_sequence, ctx.world_version);
         await nextTransaction();
       }
-      const page = (await rt.call(A, KNOWLEDGE, [X, 32, 0]))[0];
+      const page = (await knowledgeV1(A, [X, 32, 0]))[0];
       assert.deepEqual([page.readings.find((r) => r.id === c1)?.relatedReadingIds, page.readings.find((r) => r.id === c2)?.relatedReadingIds], [[rOwn, rOther], null], 'the topic knowledge read shows the forward relation');
-      await refused(() => rt.call(B, KNOWLEDGE, [X, 32, 0]), ['42501'], /FORBIDDEN/u);
+      await refused(() => knowledgeV1(B, [X, 32, 0]), ['42501'], /FORBIDDEN/u);
       // The roles: the proposal reaches service_role only; the relationship writer reaches no role (the wrapper calls it).
       await refused(async () => { await asRole('authenticated', A); await rows(`SELECT ${bare(PROPOSE)}($1, '[]'::jsonb)`, [g1.e]); }, ['42501']);
       await refused(async () => { await asRole('service_role'); await rows(`SELECT ${bare(PERSIST_REL)}($1)`, [g1.e]); }, ['42501']);

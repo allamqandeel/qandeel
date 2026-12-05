@@ -23,6 +23,14 @@
 //       Reading-terms door (by matches, bounded); the meaning door (by cosine, bounded, one configuration, current Readings
 //       only, the similarity never returned); per-door ranks; isolation; refusals; timing at abundance (0214 EVIDENCE)
 //   C1  committed: the four relations' rows of a person are removed by the account erasure
+//
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migrations 0216 / 0218, 2026-12-05, §2 / §3), openly: 0216 narrows the
+// index to ONE configuration (text-embedding-3-small at 768 dimensions; pgvector storage, every other configuration
+// refused by the configuration law the work read, the writer, the retirement and the reads share). Where 0216 is applied
+// (detected as 0216's own verifier does: the configuration law refuses 512), the configuration this verifier exercises
+// is 768 and every "configurations never mix" assertion becomes the stronger one 0216 makes true: another configuration
+// is REFUSED (22023) rather than merely disjoint. Where 0216 is not applied, every assertion below is exactly 0214's
+// original (configuration 512, 768 and 1536 admitted and kept apart). Each re-anchored line names what it replaces.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -68,6 +76,24 @@ const BEGIN_V1 = 'SELECT * FROM public.begin_ai_provider_call_v1($1::uuid,$2::uu
 const SETTLE_V1 = 'SELECT * FROM public.settle_ai_provider_call_v1($1::uuid,$2::uuid,$3::text,$4::text,$5::jsonb)';
 const SETTLE_V2 = 'SELECT * FROM public.settle_ai_provider_call_v2($1::uuid,$2::uuid,$3::text,$4::text,$5::jsonb,$6::text)';
 const RANKS = ['recent_rank', 'topic_rank', 'evidence_terms_rank', 'reading_terms_rank', 'meaning_rank'];
+/**
+ * RE-ANCHORED by CTKL-01 (0216, §2): the configuration under test. Detected once, before any scenario, from the
+ * configuration law itself: false for 512 only where 0216 narrowed it to 768. D replaces the literal 512 of 0214's
+ * original (still 512 where 0216 is not applied); OTHER is a length of ANOTHER configuration (0214's original used 768
+ * as the wrong length for 512; under 0216 the wrong length for 768 is 512).
+ */
+let oneConfiguration = null;
+let D = null;
+let OTHER = null;
+async function detectConfiguration() {
+  await owner();
+  const [{ ok512, ok768 }] = await rows(`SELECT public.reading_embedding_configuration_valid_v1($1, 512) AS ok512, public.reading_embedding_configuration_valid_v1($1, 768) AS ok768`, [MODEL]);
+  assert.equal(ok768, true, 'text-embedding-3-small at 768 is admitted on every chain');
+  oneConfiguration = !ok512;
+  D = oneConfiguration ? 768 : 512;
+  OTHER = oneConfiguration ? 512 : 768;
+  evidence.configuration = oneConfiguration ? 'ONE (0216: text-embedding-3-small / 768)' : 'MANY (0214: 512 / 768 / 1536)';
+}
 
 // ------------------------------------------------------------------ fixtures (the 0213 ones, reduced to what 0214 needs)
 const bare = (fn) => fn.replace(/\(.*$/u, '');
@@ -234,7 +260,9 @@ async function verifyCatalogue(report) {
     assert.equal(await scalar(`SELECT ${bare(TEXT)}('A statement.', '{}') AS t`), 'A statement.');
     assert.equal(await scalar(`SELECT ${bare(TEXT)}('A statement.', ARRAY['ضغط', 'deadline']) AS t`), 'A statement.\nضغط\ndeadline');
     assert.equal(await scalar(`SELECT ${bare(SHA)}($1) AS h`, ['A statement.\nضغط\ndeadline']), sha256('A statement.\nضغط\ndeadline'), 'the hash is sha256 of the UTF-8 text, as the API computes it');
-    for (const [model, dims, ok] of [[MODEL, 512, true], [MODEL, 768, true], [MODEL, 1536, true], [MODEL, 256, false], [MODEL, 3072, false],
+    // RE-ANCHORED by CTKL-01 (0216): 512 and 1536 are admitted only where 0216 is not applied (replaces [MODEL, 512, true]
+    // and [MODEL, 1536, true]); 768 and every refusal are unchanged.
+    for (const [model, dims, ok] of [[MODEL, 512, !oneConfiguration], [MODEL, 768, true], [MODEL, 1536, !oneConfiguration], [MODEL, 256, false], [MODEL, 3072, false],
       ['text-embedding-3-large', 1536, false], [null, 512, false], [MODEL, null, false]]) {
       assert.equal(await scalar(`SELECT ${bare(CONFIG)}($1, $2) AS ok`, [model, dims]), ok, `${model}/${dims}`);
     }
@@ -380,7 +408,8 @@ async function verifyBehaviour(report) {
       assert.deepEqual((await rows('SELECT related_hypothesis_ids FROM public.hypothesis_reading_relationships WHERE hypothesis_id = $1', [c1]))[0].related_hypothesis_ids, [rOwn], 'the relationship of the same generation, in the same transaction');
       // The embedding text of a keyed Reading is its statement, then its keys; of a Reading without keys, its statement.
       await newest([c1, c2]);
-      const listed = Object.fromEntries((await work(512)).filter((w) => [c1, c2].includes(w.hypothesis_id)).map((w) => [w.hypothesis_id, w]));
+      // RE-ANCHORED by CTKL-01 (0216): work(D) replaces work(512).
+      const listed = Object.fromEntries((await work(D)).filter((w) => [c1, c2].includes(w.hypothesis_id)).map((w) => [w.hypothesis_id, w]));
       assert.deepEqual([listed[c1]?.embedding_text, listed[c1]?.content_sha256], ['You push harder at the end of the month.\nضغط نهاية الشهر\ndeadline pressure', sha256('You push harder at the end of the month.\nضغط نهاية الشهر\ndeadline pressure')]);
       assert.equal(listed[c2]?.embedding_text, 'Work pressure is a monthly cycle for you.');
       // Replays write nothing; the same identity with a different payload fails closed.
@@ -414,7 +443,7 @@ async function verifyBehaviour(report) {
       await refused(() => q("UPDATE public.reading_retrieval_keys SET retrieval_keys = ARRAY['other'] WHERE hypothesis_id = $1", [c1]).then(async () => {
         // The owner may write the table (no trigger guards it), so the identity law is what refuses a changed key set:
         // the writer recomputes the text and a vector of the old text is STALE.
-        await record(A, 512, [await entry(c1, vec(512, { 0: 1 }), ['ضغط نهاية الشهر', 'deadline pressure'])]);
+        await record(A, D, [await entry(c1, vec(D, { 0: 1 }), ['ضغط نهاية الشهر', 'deadline pressure'])]); // RE-ANCHORED (0216): D replaces 512
       }), ['22023'], /READING_EMBEDDING_STALE/u);
     });
 
@@ -425,62 +454,78 @@ async function verifyBehaviour(report) {
       const retired = await reading(A, 'verifier-0214 scope', { status: 'RETIRED' });
       const theirs = await reading(B, 'verifier-0214 their scope');
       await newest([r1, r2, r3, retired, theirs]);
-      for (const [model, dims, limit] of [[MODEL, 256, 4], ['text-embedding-3-large', 512, 4], [MODEL, 512, 0], [MODEL, 512, 65], [MODEL, 512, null]]) {
+      // RE-ANCHORED by CTKL-01 (0216): in E1 and C2, D replaces every literal 512 of the configuration under test, and OTHER
+      // replaces the literal 768 used as another configuration's length; each refusal keeps its single cause.
+      for (const [model, dims, limit] of [[MODEL, 256, 4], ['text-embedding-3-large', D, 4], [MODEL, D, 0], [MODEL, D, 65], [MODEL, D, null]]) {
         await refused(() => work(dims, limit, model), ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
       }
       const mine = (list) => list.filter((w) => [r1, r2, r3, retired, theirs].includes(w.hypothesis_id));
-      const pending512 = mine(await work(512));
+      const pending512 = mine(await work(D));
       assert.deepEqual(pending512.map((w) => w.hypothesis_id).sort(), [r1, r2, r3, theirs].sort(), 'current Readings of every person, never a retired one');
       for (const w of pending512) assert.equal(w.content_sha256, sha256(w.embedding_text));
       assert.equal(pending512.find((w) => w.hypothesis_id === theirs).user_id, B, 'each item names its own person');
-      assert.equal((await work(512, 2)).length, 2, 'bounded');
+      assert.equal((await work(D, 2)).length, 2, 'bounded');
       // The writer.
-      const v1 = vec(512, { 0: 1 });
-      const v2 = vec(512, { 1: 1 });
-      assert.equal(await record(A, 512, [await entry(r1, v1), await entry(r2, v2)]), 2);
-      assert.equal(await record(A, 512, [await entry(r1, v1), await entry(r2, v2)]), 0, 'an identical replay writes nothing');
-      await refused(async () => record(A, 512, [await entry(r1, v2)]), ['22023'], /READING_EMBEDDING_IDENTITY_CONFLICT/u);
-      await refused(async () => record(A, 512, [{ ...(await entry(r3, v1)), contentSha256: sha256('another text') }]), ['22023'], /READING_EMBEDDING_STALE/u);
-      await refused(async () => record(A, 512, [await entry(theirs, v1)]), ['42501'], /FORBIDDEN/u);
-      await refused(async () => record(B, 512, [await entry(r3, v1)]), ['42501'], /FORBIDDEN/u);
-      await refused(() => record(A, 512, [{ hypothesisId: randomUUID(), contentSha256: sha256('x'), embedding: v1 }]), ['42501'], /FORBIDDEN/u);
+      const v1 = vec(D, { 0: 1 });
+      const v2 = vec(D, { 1: 1 });
+      assert.equal(await record(A, D, [await entry(r1, v1), await entry(r2, v2)]), 2);
+      assert.equal(await record(A, D, [await entry(r1, v1), await entry(r2, v2)]), 0, 'an identical replay writes nothing');
+      await refused(async () => record(A, D, [await entry(r1, v2)]), ['22023'], /READING_EMBEDDING_IDENTITY_CONFLICT/u);
+      await refused(async () => record(A, D, [{ ...(await entry(r3, v1)), contentSha256: sha256('another text') }]), ['22023'], /READING_EMBEDDING_STALE/u);
+      await refused(async () => record(A, D, [await entry(theirs, v1)]), ['42501'], /FORBIDDEN/u);
+      await refused(async () => record(B, D, [await entry(r3, v1)]), ['42501'], /FORBIDDEN/u);
+      await refused(() => record(A, D, [{ hypothesisId: randomUUID(), contentSha256: sha256('x'), embedding: v1 }]), ['42501'], /FORBIDDEN/u);
       for (const bad of [
-        async () => [await entry(r3, vec(768, { 0: 1 }))], async () => [await entry(r3, vec(512, {}))], async () => [{ ...(await entry(r3, v1)), extra: 1 }],
+        async () => [await entry(r3, vec(OTHER, { 0: 1 }))], async () => [await entry(r3, vec(D, {}))], async () => [{ ...(await entry(r3, v1)), extra: 1 }],
         async () => [{ hypothesisId: r3, contentSha256: 'ABC', embedding: v1 }], async () => [{ ...(await entry(r3, v1)), embedding: ['1', ...v1.slice(1)] }],
         async () => [await entry(r3, v1), await entry(r3, v1)], async () => [], async () => Array.from({ length: 65 }, () => ({ hypothesisId: randomUUID(), contentSha256: sha256('x'), embedding: v1 })),
-      ]) await refused(async () => record(A, 512, await bad()), ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
+      ]) await refused(async () => record(A, D, await bad()), ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
       await refused(async () => record(A, 256, [await entry(r3, vec(256, { 0: 1 }))]), ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
-      await refused(async () => record(A, 512, [await entry(r3, v1)], 'text-embedding-3-large'), ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
-      await refused(async () => record(null, 512, [await entry(r3, v1)]), ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
+      await refused(async () => record(A, D, [await entry(r3, v1)], 'text-embedding-3-large'), ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
+      await refused(async () => record(null, D, [await entry(r3, v1)]), ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
       for (const role of ['anon', 'authenticated']) {
-        await refused(async () => { await asRole(role, A); await rows(`SELECT ${bare(RECORD)}($1, $2, 512, '[]'::jsonb)`, [A, MODEL]); }, ['42501']);
-        await refused(async () => { await asRole(role, A); await rows(`SELECT * FROM ${bare(WORK)}($1, 512, 4)`, [MODEL]); }, ['42501']);
-        await refused(async () => { await asRole(role, A); await rows(`SELECT ${bare(RETIRE)}($1, 512, 4)`, [MODEL]); }, ['42501']);
+        await refused(async () => { await asRole(role, A); await rows(`SELECT ${bare(RECORD)}($1, $2, $3, '[]'::jsonb)`, [A, MODEL, D]); }, ['42501']);
+        await refused(async () => { await asRole(role, A); await rows(`SELECT * FROM ${bare(WORK)}($1, $2, 4)`, [MODEL, D]); }, ['42501']);
+        await refused(async () => { await asRole(role, A); await rows(`SELECT ${bare(RETIRE)}($1, $2, 4)`, [MODEL, D]); }, ['42501']);
       }
       // Configurations never mix: what is done at 512 is still work at 768 and 1536.
-      assert.deepEqual(mine(await work(512)).map((w) => w.hypothesis_id).sort(), [r3, theirs].sort());
-      assert.deepEqual(mine(await work(768)).map((w) => w.hypothesis_id).sort(), [r1, r2, r3, theirs].sort());
-      assert.equal(await record(A, 1536, [await entry(r1, vec(1536, { 0: 1 }))]), 1);
-      assert.deepEqual(mine(await work(1536)).map((w) => w.hypothesis_id).sort(), [r2, r3, theirs].sort());
+      assert.deepEqual(mine(await work(D)).map((w) => w.hypothesis_id).sort(), [r3, theirs].sort());
+      if (!oneConfiguration) {
+        assert.deepEqual(mine(await work(768)).map((w) => w.hypothesis_id).sort(), [r1, r2, r3, theirs].sort());
+        assert.equal(await record(A, 1536, [await entry(r1, vec(1536, { 0: 1 }))]), 1);
+        assert.deepEqual(mine(await work(1536)).map((w) => w.hypothesis_id).sort(), [r2, r3, theirs].sort());
+      } else {
+        // RE-ANCHORED by CTKL-01 (0216): with one configuration there is no second one to stay apart from; it is REFUSED at
+        // every boundary (replaces: work(768) still lists r1/r2, record(A, 1536) writes 1, work(1536) lists r2/r3/theirs).
+        for (const dims of [512, 1536]) {
+          await refused(() => work(dims), ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
+          await refused(async () => record(A, dims, [await entry(r1, vec(dims, { 0: 1 }))]), ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
+          await refused(async () => { await asRole('service_role'); await rows(`SELECT ${bare(RETIRE)}($1, $2, 4)`, [MODEL, dims]); }, ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
+        }
+      }
       // A status change keeps the vector (no re-embedding); a retired Reading is no work.
       await q("UPDATE public.hypotheses SET status = 'RETIRED', version = version + 1 WHERE id = $1", [r2]);
       assert.equal(await scalar('SELECT count(*)::int AS n FROM public.reading_embeddings WHERE hypothesis_id = $1', [r2]), 1, 'the vector stays with the Reading');
       await q("UPDATE public.hypotheses SET status = 'REOPENED', version = version + 1 WHERE id = $1", [r2]);
-      assert.deepEqual(mine(await work(512)).map((w) => w.hypothesis_id).sort(), [r3, theirs].sort(), 'reopened: its vector is current, nothing to re-embed');
+      assert.deepEqual(mine(await work(D)).map((w) => w.hypothesis_id).sort(), [r3, theirs].sort(), 'reopened: its vector is current, nothing to re-embed');
       // Retiring a configuration: bounded deletes of that configuration only.
-      assert.equal(await scalar('SELECT count(*)::int AS n FROM public.reading_embeddings WHERE user_id = $1', [A]), 3);
-      await refused(async () => { await asRole('service_role'); await rows(`SELECT ${bare(RETIRE)}($1, 512, 0)`, [MODEL]); }, ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
-      const others = await scalar('SELECT count(*)::int AS n FROM public.reading_embeddings WHERE embedding_model = $1 AND dimensions = 512 AND user_id <> $2', [MODEL, A]);
+      // RE-ANCHORED by CTKL-01 (0216): A holds 3 vectors where 1536 was written above, 2 where it was refused.
+      assert.equal(await scalar('SELECT count(*)::int AS n FROM public.reading_embeddings WHERE user_id = $1', [A]), oneConfiguration ? 2 : 3);
+      await refused(async () => { await asRole('service_role'); await rows(`SELECT ${bare(RETIRE)}($1, $2, 0)`, [MODEL, D]); }, ['22023'], /READING_EMBEDDING_REQUEST_INVALID/u);
+      const others = await scalar('SELECT count(*)::int AS n FROM public.reading_embeddings WHERE embedding_model = $1 AND dimensions = $3 AND user_id <> $2', [MODEL, A, D]);
       const removed = [];
       for (;;) {
         await asRole('service_role');
-        const [{ n }] = await rows(`SELECT ${bare(RETIRE)}($1, 512, 1) AS n`, [MODEL]);
+        const [{ n }] = await rows(`SELECT ${bare(RETIRE)}($1, $2, 1) AS n`, [MODEL, D]);
         await owner();
         removed.push(n);
         if (n === 0) break;
       }
       assert.deepEqual(removed, [...Array(2 + others).fill(1), 0], 'one row per call under a bound of one, until none is left');
-      assert.deepEqual(await rows('SELECT hypothesis_id, dimensions FROM public.reading_embeddings WHERE user_id = $1', [A]), [{ hypothesis_id: r1, dimensions: 1536 }], 'the 1536 configuration is untouched');
+      // RE-ANCHORED by CTKL-01 (0216): where 1536 exists it is untouched (0214's original); with one configuration, retiring
+      // it leaves the person no vector at all (replaces [{ hypothesis_id: r1, dimensions: 1536 }] there).
+      assert.deepEqual(await rows('SELECT hypothesis_id, dimensions FROM public.reading_embeddings WHERE user_id = $1', [A]),
+        oneConfiguration ? [] : [{ hypothesis_id: r1, dimensions: 1536 }], oneConfiguration ? 'the only configuration retired: nothing left' : 'the 1536 configuration is untouched');
     });
 
     await report.isolated('C2 the hybrid read v2: v1 exactly without a query; the Reading-terms and meaning doors bounded, ranked, isolated, current only; refusals; timing at abundance', async () => {
@@ -534,30 +579,36 @@ async function verifyBehaviour(report) {
       assert.equal((await context(A, conv.session, ['زحمه'], null, null, 4, 0)).filter((r) => r.reading_terms_rank !== null).length, 0, 'relevant limit 0 closes the door');
 
       // The meaning door: synthetic directions around the query e0.
-      const q512 = vec(512, { 0: 1 });
-      assert.equal(await record(A, 512, [await entry(n1, vec(512, { 0: 1, 1: 0.1 })), await entry(n2, vec(512, { 0: 1, 1: 1 })), await entry(n3, vec(512, { 2: 1 })),
-        await entry(n4, vec(512, { 0: -1 })), await entry(nRetired, vec(512, { 0: 1 }))]), 5);
+      const q512 = vec(D, { 0: 1 }); // RE-ANCHORED (0216): the query of the configuration under test (D replaces 512)
+      assert.equal(await record(A, D, [await entry(n1, vec(D, { 0: 1, 1: 0.1 })), await entry(n2, vec(D, { 0: 1, 1: 1 })), await entry(n3, vec(D, { 2: 1 })),
+        await entry(n4, vec(D, { 0: -1 })), await entry(nRetired, vec(D, { 0: 1 }))]), 5);
       await q("UPDATE public.hypotheses SET status = 'RETIRED', version = version + 1 WHERE id = $1", [nRetired]);
-      assert.equal(await record(B, 512, [await entry(theirs, vec(512, { 0: 1 }))]), 1);
-      const meant = await context(A, conv.session, null, q512, 512, 4, 16);
+      assert.equal(await record(B, D, [await entry(theirs, vec(D, { 0: 1 }))]), 1);
+      const meant = await context(A, conv.session, null, q512, D, 4, 16);
       const byMeaning = meant.filter((r) => r.meaning_rank !== null).sort((x, y) => x.meaning_rank - y.meaning_rank);
       assert.deepEqual(byMeaning.map((r) => [r.id, r.meaning_rank, r.selection]), [[n1, 1, 'MEANING'], [n2, 2, 'MEANING'], [n3, 3, 'MEANING'], [n4, 4, 'MEANING']],
         'nearest first; a retired Reading never; another person\'s never');
       assert.ok(!Object.keys(meant[0]).some((k) => /similar|distance|score/u.test(k)), 'the similarity is never returned');
-      assert.equal((await context(A, conv.session, null, q512, 512, 4, 2)).filter((r) => r.meaning_rank !== null).length, 2, 'bounded by the relevant limit');
-      assert.equal((await context(A, conv.session, null, vec(768, { 0: 1 }), 768, 4, 16)).filter((r) => r.meaning_rank !== null).length, 0, 'a query of another configuration finds no vector of this one');
+      assert.equal((await context(A, conv.session, null, q512, D, 4, 2)).filter((r) => r.meaning_rank !== null).length, 2, 'bounded by the relevant limit');
+      if (!oneConfiguration) {
+        assert.equal((await context(A, conv.session, null, vec(768, { 0: 1 }), 768, 4, 16)).filter((r) => r.meaning_rank !== null).length, 0, 'a query of another configuration finds no vector of this one');
+      } else {
+        // RE-ANCHORED by CTKL-01 (0216): a query of another configuration is refused outright (replaces "finds no vector").
+        await refused(() => readV2(A, [conv.session, null, vec(OTHER, { 0: 1 }), MODEL, OTHER, 4, 16]), ['22023'], /READING_CONTEXT_REQUEST_INVALID/u);
+        await refused(() => readV2(A, [conv.session, null, vec(1536, { 0: 1 }), MODEL, 1536, 4, 16]), ['22023'], /READING_CONTEXT_REQUEST_INVALID/u);
+      }
       await q("UPDATE public.hypotheses SET status = 'REOPENED', version = version + 1 WHERE id = $1", [nRetired]);
-      assert.deepEqual((await context(A, conv.session, null, q512, 512, 4, 16)).filter((r) => r.meaning_rank === 1).map((r) => r.id), [nRetired], 'reopened, its unchanged vector counts again');
+      assert.deepEqual((await context(A, conv.session, null, q512, D, 4, 16)).filter((r) => r.meaning_rank === 1).map((r) => r.id), [nRetired], 'reopened, its unchanged vector counts again');
       // Doors together: a Reading found by two doors carries both ranks; the selection names the strongest kind.
       await indexTerms(A, n2, ['قهوه']);
-      const both = (await context(A, conv.session, ['قهوه'], q512, 512, 4, 16)).find((r) => r.id === n2);
+      const both = (await context(A, conv.session, ['قهوه'], q512, D, 4, 16)).find((r) => r.id === n2);
       assert.deepEqual([both.selection, both.reading_terms_rank !== null, both.meaning_rank !== null], ['READING_TERMS', true, true]);
 
       // Refusals.
       for (const args of [
-        [conv.session, null, q512, null, 512, 4, 16], [conv.session, null, q512, MODEL, null, 4, 16], [conv.session, null, null, MODEL, 512, 4, 16],
-        [conv.session, null, vec(511, { 0: 1 }), MODEL, 512, 4, 16], [conv.session, null, vec(512, {}), MODEL, 512, 4, 16], [conv.session, null, q512, 'text-embedding-3-large', 512, 4, 16],
-        [conv.session, null, vec(256, { 0: 1 }), MODEL, 256, 4, 16], [conv.session, null, [...vec(511, { 0: 1 }), 'NaN'], MODEL, 512, 4, 16],
+        [conv.session, null, q512, null, D, 4, 16], [conv.session, null, q512, MODEL, null, 4, 16], [conv.session, null, null, MODEL, D, 4, 16],
+        [conv.session, null, vec(D - 1, { 0: 1 }), MODEL, D, 4, 16], [conv.session, null, vec(D, {}), MODEL, D, 4, 16], [conv.session, null, q512, 'text-embedding-3-large', D, 4, 16],
+        [conv.session, null, vec(256, { 0: 1 }), MODEL, 256, 4, 16], [conv.session, null, [...vec(D - 1, { 0: 1 }), 'NaN'], MODEL, D, 4, 16],
         [conv.session, null, null, null, null, 0, 16], [conv.session, null, null, null, null, 33, 16], [conv.session, null, null, null, null, 4, 17],
         [conv.session, Array.from({ length: 65 }, (_, i) => `t${i}`), null, null, null, 4, 16],
       ]) await refused(() => readV2(A, args), ['22023'], /READING_CONTEXT_REQUEST_INVALID/u);
@@ -572,19 +623,19 @@ async function verifyBehaviour(report) {
       await q(`INSERT INTO public.hypotheses (id, user_id, statement, type, domain, scope, origin, status, version, supporting_evidence_ids, contradicting_evidence_ids, assumptions)
                SELECT gen_random_uuid(), $1, 'verifier-0214 abundance ' || g, 'BEHAVIORAL', 'WORK', 'verifier-0214 abundance', 'SYSTEM_GENERATED', 'ACTIVE', 1, '{}', '{}', ARRAY['x']
                  FROM generate_series(1, 1000) g`, [P]);
-      for (const dims of [512, 1536]) {
+      // RE-ANCHORED by CTKL-01 (0216): timed at every admitted configuration - 768 alone where 0216 is applied (replaces
+      // 512 and 1536 there; the evidence names its keys by dimensions, so the record says which it measured).
+      const timedDims = oneConfiguration ? [768] : [512, 1536];
+      for (const dims of timedDims) {
         await q(`INSERT INTO public.reading_embeddings (hypothesis_id, user_id, embedding_model, dimensions, text_format, content_sha256, embedding)
                  SELECT h.id, h.user_id, $2, $3, 1, public.reading_embedding_sha256_v1(h.statement),
                         ARRAY(SELECT (random() - 0.5)::real FROM generate_series(1, $3) WHERE h.id IS NOT NULL)
                    FROM public.hypotheses h WHERE h.user_id = $1`, [P, MODEL, dims]);
       }
       const probe = (dims) => Array.from({ length: dims }, (_, i) => Math.sin(i + 1));
-      evidence.hybridRead1000Readings = {
-        lexicalOnly: await timed(10, () => context(P, null, ['قهوه', 'شغل'])),
-        meaning512: await timed(10, () => context(P, null, ['قهوه', 'شغل'], probe(512), 512)),
-        meaning1536: await timed(10, () => context(P, null, ['قهوه', 'شغل'], probe(1536), 1536)),
-      };
-      assert.equal((await context(P, null, null, probe(1536), 1536)).filter((r) => r.meaning_rank !== null).length, 16);
+      evidence.hybridRead1000Readings = { lexicalOnly: await timed(10, () => context(P, null, ['قهوه', 'شغل'])) };
+      for (const dims of timedDims) evidence.hybridRead1000Readings[`meaning${dims}`] = await timed(10, () => context(P, null, ['قهوه', 'شغل'], probe(dims), dims));
+      assert.equal((await context(P, null, null, probe(timedDims.at(-1)), timedDims.at(-1))).filter((r) => r.meaning_rank !== null).length, 16);
     });
   } finally {
     await q('ROLLBACK');
@@ -609,7 +660,7 @@ async function verifyCommitted(report) {
       await q('INSERT INTO public.reading_retrieval_keys (hypothesis_id, user_id, retrieval_keys, execution_id) VALUES ($1, $2, ARRAY[\'ضغط\'], $3)', [h, user, exec]);
       await indexTerms(user, h, ['ضغط']);
       await q("INSERT INTO public.reading_retrieval_key_proposals (execution_id, user_id, proposal) VALUES ($1, $2, '[]'::jsonb)", [exec, user]);
-      assert.equal(await record(user, 512, [await entry(h, vec(512, { 0: 1 }), ['ضغط'])]), 1, 'the writer, as service_role');
+      assert.equal(await record(user, D, [await entry(h, vec(D, { 0: 1 }), ['ضغط'])]), 1, 'the writer, as service_role'); // RE-ANCHORED (0216): D replaces 512
       await q('COMMIT');
       for (const t of TABLES) assert.equal(await scalar(`SELECT count(*)::int AS n FROM ${t} WHERE user_id = $1`, [user]), 1, `${t} holds the fixture row`);
     });
@@ -633,6 +684,7 @@ runVerifier('0214', async (setStage) => {
   await q("SET lock_timeout = '10s'");
   await q("SET statement_timeout = '120s'");
   const report = createScenarioReport('0214', { query: q, restore: () => owner() });
+  await detectConfiguration();
   setStage('catalogue');
   await verifyCatalogue(report);
   setStage('behaviour');

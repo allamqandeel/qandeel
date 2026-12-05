@@ -505,7 +505,9 @@ test('a manual dispatch is REFUSED unless the workflow itself was dispatched fro
 
 test('the focused gate is registered and needs no secret', () => {
   const workflow = read('.github/workflows/focused-database-verification.yml');
-  assert.match(workflow, /image: postgres:17/u, 'the same PostgreSQL major version as API CI');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0216, pgvector approved and required, verified in CI): the service is the
+  // pgvector image of the SAME PostgreSQL major, pinned by digest; any other major (or an unpinned tag) still fails.
+  assert.match(workflow, /image: (?:postgres:17|pgvector\/pgvector:[0-9.]+-pg17@sha256:[0-9a-f]{64})\n/u, 'the same PostgreSQL major version as API CI');
   assert.doesNotMatch(workflow, /secrets\./u, 'a PostgreSQL-only gate needs no secret and must never be given one');
   assert.match(workflow, /permissions:\s*\n\s*contents: read/u, 'read is the whole of its authority');
   assert.match(workflow, /focused-verification-runner\.mjs --check-inputs/u, 'the inputs are answered for before the ref under test is fetched');

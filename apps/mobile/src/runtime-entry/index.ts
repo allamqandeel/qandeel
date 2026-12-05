@@ -102,6 +102,9 @@ export type {
   ConversationUserTurnView,
 } from './conversation/conversation-turn-api';
 export { CONVERSATION_HISTORY_PAGE_LIMIT, ConversationTurnApiClient, decodeSubmitResponse } from './conversation/conversation-turn-api';
+// CTKL-01 (D-CTKL-05): the phone's IANA zone, read by the call owner for the call's upgrade header (the turn transport
+// reads it inside this layer).
+export { deviceTimeZone } from './conversation/device-time-zone';
 export type {
   AccountApiConfig,
   AccountFirstUseOutcome,

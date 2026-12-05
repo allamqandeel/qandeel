@@ -14,12 +14,16 @@ import { openAIReadingEmbedder } from './openai-reading-embedder';
 // abortable). There is no fallback provider and no silent substitute: when the embedder is off, absent or failing, the
 // read keeps its lexical doors exactly as before (degradation, never a different model).
 
-/** The three dimensions the directive names, evaluated on one fixture (0214 refuses any other). */
-export const READING_EMBEDDING_DIMENSIONS = [512, 768, 1536] as const;
+/**
+ * The ONE approved length (the Product Owner's decision of 2026-12-05, after the 512 / 768 / 1536 evaluation of record §17.8):
+ * 0216 stores `vector(768)` and refuses any other configuration at every command and at the read, so a vector of another
+ * length can never be written, asked with, or mixed into the index.
+ */
+export const READING_EMBEDDING_DIMENSIONS = [768] as const;
 export type ReadingEmbeddingDimensions = typeof READING_EMBEDDING_DIMENSIONS[number];
 
-/** The model's own default length (OpenAI: text-embedding-3-small returns 1536 unless `dimensions` shortens it). */
-export const DEFAULT_READING_EMBEDDING_DIMENSIONS: ReadingEmbeddingDimensions = 1536;
+/** The configured length, sent as `dimensions` on every request (the model's own default, 1536, is never used). */
+export const DEFAULT_READING_EMBEDDING_DIMENSIONS: ReadingEmbeddingDimensions = 768;
 
 /** One batch of the index = one call; equal to the work read's own bound (0214 `server_read_reading_embedding_work_v1`). */
 export const MAX_READING_EMBEDDING_BATCH = 64;
@@ -53,11 +57,12 @@ export interface ReadingEmbeddingsSettings {
   /** The index worker's period. */
   readonly indexIntervalMs: number;
   /**
-   * CTKL-01 (0215): the meaning door's similarity floor for THIS configuration, measured on labelled synthetic data (the
-   * calibration of record §17); null until measured - the door then stays closed (UNCALIBRATED) and no query is embedded,
-   * so it never hands the model its nearest Readings merely because they are nearest.
+   * CTKL-01 (0218): how many of the nearest current Readings the RANK-ONLY meaning door returns for THIS configuration
+   * (1..64; record §17: no absolute similarity separates related from unrelated Readings, so there is no floor). Operator
+   * configuration with no default value of k here (the development value is a provisional calibration result, not the
+   * policy); null when unset - the door then stays closed (UNCALIBRATED) and no query is embedded.
    */
-  readonly meaningMinSimilarity: number | null;
+  readonly meaningDoorLimit: number | null;
 }
 
 const QUERY_TIMEOUT_DEFAULT_MS = 1_200;
@@ -84,23 +89,29 @@ export function readReadingEmbeddingsSettings(environment: NodeJS.ProcessEnv): R
   const rawDimensions = environment.OPENAI_EMBEDDING_DIMENSIONS?.trim();
   const dimensions = rawDimensions ? Number(rawDimensions) : DEFAULT_READING_EMBEDDING_DIMENSIONS;
   if (!(READING_EMBEDDING_DIMENSIONS as readonly number[]).includes(dimensions)) {
-    throw new Error(`OPENAI_EMBEDDING_DIMENSIONS must be one of ${READING_EMBEDDING_DIMENSIONS.join(', ')}.`);
+    throw new Error(`OPENAI_EMBEDDING_DIMENSIONS must be ${READING_EMBEDDING_DIMENSIONS.join(', ')} (the one approved configuration; unset means it).`);
   }
   return {
     configuration: { model: OPENAI_EMBEDDING_MODEL, dimensions: dimensions as ReadingEmbeddingDimensions },
     queryTimeoutMs: integerSetting(environment, 'READING_EMBEDDING_QUERY_TIMEOUT_MS', QUERY_TIMEOUT_DEFAULT_MS, 100, 4_000),
     indexTimeoutMs: integerSetting(environment, 'READING_EMBEDDING_INDEX_TIMEOUT_MS', INDEX_TIMEOUT_DEFAULT_MS, 1_000, 60_000),
     indexIntervalMs: integerSetting(environment, 'READING_EMBEDDING_INDEX_INTERVAL_MS', INDEX_INTERVAL_DEFAULT_MS, 5_000, 3_600_000),
-    meaningMinSimilarity: similarityFloor(environment.READING_MEANING_MIN_SIMILARITY),
+    meaningDoorLimit: meaningDoorLimit(environment),
   };
 }
 
-/** READING_MEANING_MIN_SIMILARITY: absent (uncalibrated) or a finite cosine in [-1, 1]; anything else stops the API. */
-function similarityFloor(value: string | undefined): number | null {
-  if (value === undefined || value.trim() === '') return null;
-  const floor = Number(value.trim());
-  if (!Number.isFinite(floor) || floor < -1 || floor > 1) throw new Error('READING_MEANING_MIN_SIMILARITY must be a number between -1 and 1.');
-  return floor;
+/**
+ * READING_MEANING_DOOR_LIMIT: absent (the door stays closed: UNCALIBRATED) or an integer from 1 to 64; anything else stops
+ * the API. The retired similarity floor (READING_MEANING_MIN_SIMILARITY, 0215) stops it too: it no longer means anything,
+ * and an operator must not believe a floor applies.
+ */
+function meaningDoorLimit(environment: NodeJS.ProcessEnv): number | null {
+  if (environment.READING_MEANING_MIN_SIMILARITY !== undefined && environment.READING_MEANING_MIN_SIMILARITY.trim() !== '') {
+    throw new Error('READING_MEANING_MIN_SIMILARITY is retired (the meaning door is rank-only): remove it and set READING_MEANING_DOOR_LIMIT.');
+  }
+  const raw = environment.READING_MEANING_DOOR_LIMIT?.trim();
+  if (raw === undefined || raw === '') return null;
+  return integerSetting(environment, 'READING_MEANING_DOOR_LIMIT', 0, 1, 64);
 }
 
 /** The production embedder: the accounted OpenAI transport, behind the brain's own qualification gate. */

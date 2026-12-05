@@ -168,7 +168,17 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // directive of 2026-12-05, §3; a declared re-anchor): exactly 0215, the Adaptive Knowledge Context read, follows 0214.
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (F-5, 2026-12-05; the Product Owner's Final Corrective Execution directive,
   // §7; a declared re-anchor): 0217, how each provider attempt ended, follows 0215; 0216 is reserved for pgvector (§3).
-  assert.deepEqual(migrations.slice(-28), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0216, the reserved number, 2026-12-05; the Product Owner's decisions of
+  // 2026-12-05: pgvector approved and required, 768 dimensions; a declared re-anchor): exactly 0216, the pgvector Reading
+  // index, takes its reserved place between 0215 and 0217; the window grows by that one name (28 -> 29); the order before
+  // and after it is unchanged.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0218, 2026-12-05; the Product Owner's rank-only decision - no universal
+  // similarity threshold; a declared re-anchor): exactly 0218, the read v4 with the rank-only meaning door, follows 0217;
+  // the window grows by that one name (29 -> 30); the order before it is unchanged.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0219, D-CTKL-14, 2026-12-05; the Product Owner's decision of 2026-12-04:
+  // "CP-2, with the E-C client integration"; a declared re-anchor): exactly 0219, the topic knowledge read v2 with its
+  // formation keyset cursor, follows 0218; the window grows by that one name (30 -> 31); the order before it is unchanged.
+  assert.deepEqual(migrations.slice(-31), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -181,8 +191,14 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
     '0209_replay_recovery_01_source_first_v1.sql', '0210_intel_recovery_01_v1.sql', '0211_map_recovery_01_v1.sql',
     '0212_semantic_zoom_richness_01_v1.sql',
     '0213_cross_topic_knowledge_links_01_v1.sql', '0214_cross_topic_knowledge_links_01_semantic_retrieval_v1.sql', '0215_cross_topic_knowledge_links_01_adaptive_knowledge_context_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0216 ...): the pgvector Reading index, at 768 dimensions.
+    '0216_cross_topic_knowledge_links_01_pgvector_v1.sql',
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (F-5, 2026-12-05): 0217 records how each provider attempt ended.
-    '0217_cross_topic_knowledge_links_01_provider_call_termination_v1.sql'],
+    '0217_cross_topic_knowledge_links_01_provider_call_termination_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0218, 2026-12-05): the read v4, the rank-only meaning door.
+    '0218_cross_topic_knowledge_links_01_rank_only_meaning_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0219, D-CTKL-14): the topic knowledge read v2, the formation keyset cursor.
+    '0219_cross_topic_knowledge_links_01_thread_knowledge_keyset_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');

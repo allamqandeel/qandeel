@@ -61,7 +61,7 @@ jobs:
       REDIS_URL: redis://localhost:6379
     steps:
       - {name: Checkout, uses: actions/checkout@v4}
-      - name: Install PostgreSQL 17 and Redis 7.4 from their official signed apt repositories
+      - name: Install PostgreSQL 17 (with pgvector) and Redis 7.4 from their official signed apt repositories
         env:
           # PGDG (the PostgreSQL project's apt repository). Its archive suite keeps every build it ever published, so
           # this exact pin does not disappear when a later 17.x minor replaces it in the main suite.
@@ -70,6 +70,9 @@ jobs:
           PG_KEY_URL: https://www.postgresql.org/media/keys/ACCC4CF8.asc
           PG_KEY_FINGERPRINT: B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
           PG_PACKAGE_VERSION: '17.11-1.pgdg24.04+2'
+          # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0216, the Product Owner's decision of 2026-12-05): pgvector, built by
+          # PGDG for this PostgreSQL 17 from the same signed archive suite, at an exact version.
+          PGVECTOR_PACKAGE_VERSION: '0.8.7-2.pgdg24.04+1'
           # Redis Ltd.'s own apt repository (packages.redis.io), which keeps every 7.4 build it published.
           REDIS_APT_URL: https://packages.redis.io/deb
           REDIS_APT_SUITE: noble
@@ -105,17 +108,19 @@ jobs:
             fail "apt-get update failed: a repository did not answer, or an index is not signed by its pinned key"
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends -o Acquire::Retries=3 -o Dpkg::Options::=--force-confold \
             "postgresql-17=$PG_PACKAGE_VERSION" "postgresql-client-17=$PG_PACKAGE_VERSION" \
+            "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" \
             "redis-server=$REDIS_PACKAGE_VERSION" "redis-tools=$REDIS_PACKAGE_VERSION" ||
-            fail "apt-get could not install postgresql-17 $PG_PACKAGE_VERSION and redis-server $REDIS_PACKAGE_VERSION from the signed repositories"
+            fail "apt-get could not install postgresql-17 $PG_PACKAGE_VERSION, postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION and redis-server $REDIS_PACKAGE_VERSION from the signed repositories"
           sudo rm -f /usr/sbin/policy-rc.d
           for pin in "postgresql-17=$PG_PACKAGE_VERSION" "postgresql-client-17=$PG_PACKAGE_VERSION" \
+            "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" \
             "redis-server=$REDIS_PACKAGE_VERSION" "redis-tools=$REDIS_PACKAGE_VERSION"; do
             installed="$(dpkg-query -W -f='${Version}' "${pin%%=*}" 2>/dev/null || true)"
             [ "$installed" = "${pin#*=}" ] || fail "${pin%%=*} is '${installed:-not installed}', not the pinned ${pin#*=}"
             echo "${pin%%=*} $installed"
           done
-          printf '### API CI databases\n- PostgreSQL `postgresql-17=%s` from %s %s (key %s)\n- Redis `redis-server=%s` from %s %s (key %s)\n' \
-            "$PG_PACKAGE_VERSION" "$PG_APT_URL" "$PG_APT_SUITE" "$PG_KEY_FINGERPRINT" \
+          printf '### API CI databases\n- PostgreSQL `postgresql-17=%s` with `postgresql-17-pgvector=%s` from %s %s (key %s)\n- Redis `redis-server=%s` from %s %s (key %s)\n' \
+            "$PG_PACKAGE_VERSION" "$PGVECTOR_PACKAGE_VERSION" "$PG_APT_URL" "$PG_APT_SUITE" "$PG_KEY_FINGERPRINT" \
             "$REDIS_PACKAGE_VERSION" "$REDIS_APT_URL" "$REDIS_APT_SUITE" "$REDIS_KEY_FINGERPRINT" >> "$GITHUB_STEP_SUMMARY"
       - name: Start PostgreSQL 17 and Redis 7.4 and prove both ready before any test
         run: |
@@ -1538,11 +1543,30 @@ jobs:
       # read v2 and the supply v1; timing at 1,100 and 5,000 Readings. FAKE vectors only: no provider is called here.
       - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 Adaptive Knowledge Context (0215) against real PostgreSQL
         run: npm run verify:cross-topic-knowledge-links-01:adaptive-context
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0216; the Product Owner's decisions of 2026-12-05: pgvector required, 768 dimensions):
+      # the Reading embedding index as extensions.vector(768) (one configuration, mixed dimensions impossible), the
+      # distance as pgvector's cosine (exact, per owner; no approximate index), real vectors read back through the read v4
+      # (0218), their lifecycle and isolation, and erasure. FAKE vectors only.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 pgvector Reading index (0216) against real PostgreSQL with pgvector
+        run: npm run verify:cross-topic-knowledge-links-01:pgvector
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0217; the Product Owner's Final Corrective Execution directive of 2026-12-05, §7, F-5):
       # how a provider attempt ended - every end settles with its outcome through settle v3, the end and the partial-output
       # fact are stored, consumed usage is rated whatever the end (a fixture Price Card, rolled back), replay and refusals.
       - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 provider call termination (0217) against real PostgreSQL
         run: npm run verify:cross-topic-knowledge-links-01:provider-call-termination
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0218; the Product Owner's rank-only decision: no universal similarity threshold): the
+      # read v4 - the meaning door returns exactly the k nearest current Readings by cosine (hand-built and seeded 768-d
+      # vectors against an exact cosine computed in the verifier; k = 1 returns one Reading even for an unrelated query),
+      # equal to v3 on every lexical door, v3 retired; F-3 at 5,000 and 20,000 Readings on pgvector's storage, stale
+      # statistics then ANALYZE, within the reply's foreground wait budget; the cost of ranking through the similarity
+      # function against pgvector's operator, printed. FAKE vectors only.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 rank-only meaning door (0218) against real PostgreSQL with pgvector
+        run: npm run verify:cross-topic-knowledge-links-01:rank-only-meaning
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0219; D-CTKL-14, the Product Owner's decision of 2026-12-04): the topic knowledge read v2 -
+      # the formation keyset cursor beside the offset (complete while a Reading forms, is revised or unbound between pages),
+      # v1 retired from every role, ownership, refusals and malformed cursors, 400 Readings walked at 64.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 topic knowledge keyset cursor (0219) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:thread-knowledge-keyset
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

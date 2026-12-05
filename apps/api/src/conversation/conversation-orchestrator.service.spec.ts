@@ -311,6 +311,16 @@ describe('ConversationOrchestratorService', () => {
     orchestrator = new ConversationOrchestratorService(repository, contextBuilder, safetyGate, behavioralPolicy, himSelector, himSnapshot, himBridge, himConsumptionPolicy, himAdaptation, himContextualCurrent, himReflectionConsumption, himCrossContextForeground, himBrainContext, foregroundGatherer, questionForegroundSelection, integratedContextBudget, recommendationGrounding, router,correlation,telemetry,memoryControl as never,interactionPreferences as never);
   });
 
+  // CTKL-01 (D-CTKL-05): the phone's zone reaches the grounded Hypothesis read as its clock; without it, no zone at all.
+  it('grounds the Hypothesis read on the person\'s clock when the typed turn carried their zone', async () => {
+    repository.claimTurn.mockResolvedValue(claimed);
+    repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant });
+    await orchestrator.orchestrate('token', 'user', userTurn, { timeZone: 'Africa/Cairo' });
+    expect(hypothesisContext.build).toHaveBeenLastCalledWith('user', 'token', expect.objectContaining({ sessionId: userTurn.session_id, timeZone: 'Africa/Cairo' }));
+    await orchestrator.orchestrate('token', 'user', userTurn);
+    expect('timeZone' in (hypothesisContext.build.mock.calls.at(-1)![2] as object)).toBe(false);
+  });
+
   it('orchestrates a successful TEXT turn through the router and persists exactly one assistant result', async () => {
     repository.claimTurn.mockResolvedValue(claimed);
     repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant });

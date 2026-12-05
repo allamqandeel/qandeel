@@ -12,6 +12,8 @@ export class FakeCallTurnChannel implements LiveCallTurnChannel {
   captureMs = 0;
   userEndMs: number | null = 0;
   token = 'token-a';
+  /** CTKL-01 (D-CTKL-05): the upgrade's validated zone, when a test gives one. */
+  timeZone?: string;
   private qandeelEnd = 0;
 
   constructor(

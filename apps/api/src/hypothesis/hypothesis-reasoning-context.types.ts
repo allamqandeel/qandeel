@@ -33,6 +33,8 @@ export interface HypothesisReasoningItem {
    * of a conversation): the day QANDEEL first formed this Reading and the day it last revised it (never the day of
    * anything the Reading is about), the present name of the topic it is bound to, and the day the conversation it belongs
    * to began. Why the item is here at all is NOT sent to the model (D-CTKL-09): it is the result's `selection`.
+   * D-CTKL-05: `formedOn` / `lastRevisedOn` are read in the context's `timeZone`; `fromConversationOn` is the database's
+   * UTC day (the read returns a date, not an instant).
    */
   formedOn?: string;
   lastRevisedOn?: string;
@@ -87,6 +89,11 @@ export interface HypothesisReasoningTurn {
   readonly content: string;
   /** CTKL-01 (0215): whose token budget the context is built under; the text reply's when absent. */
   readonly role?: ReadingContextRole;
+  /**
+   * CTKL-01 (D-CTKL-05): the person's IANA time zone as their phone sent it (the `X-Qandeel-Time-Zone` header of the turn's
+   * request, or of the call's upgrade). Validated where it is used; absent or invalid, the context is read in UTC, stated.
+   */
+  readonly timeZone?: string;
 }
 
 export interface HypothesisReasoningContext {
@@ -97,9 +104,14 @@ export interface HypothesisReasoningContext {
   includedHypothesisCount: number;
   truncated: boolean;
   hypotheses: readonly HypothesisReasoningItem[];
-  /** CTKL-01: on a grounded context, the day it was built (the one day to reason from) and the clock it is read in. */
+  /**
+   * CTKL-01: on a grounded context, the day it was built (the one day to reason from) and the clock it is read in.
+   * D-CTKL-05: `today` is the person's local date - server time read in `timeZone`, which is the zone their phone sent when
+   * it is a valid IANA zone, else 'UTC' (stated, never guessed). Each item's `formedOn` and `lastRevisedOn` are read on the
+   * same clock; instants stay UTC in storage.
+   */
   today?: string;
-  timeZone?: 'UTC';
+  timeZone?: string;
 }
 
 export type HypothesisReasoningContextResult =

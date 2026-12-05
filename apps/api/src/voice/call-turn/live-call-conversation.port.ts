@@ -28,6 +28,8 @@ export interface LiveCallReplyRequest {
    * text: the same Safety, context and REALTIME generation, without the spoken-reply guidance.
    */
   readonly channel?: 'SPEECH' | 'TEXT';
+  /** CTKL-01 (D-CTKL-05): the call's validated IANA zone (from its upgrade), or absent: the clock of the grounded context. */
+  readonly timeZone?: string;
   readonly accessToken: string;
   /** Aborts the generation (a newer turn closed this exchange, the call ended). */
   readonly signal: AbortSignal;

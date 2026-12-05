@@ -232,8 +232,9 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
 
     // The retrieval and Memory start only for a turn Safety lets through (a blocked turn reads nothing more).
     const retrievalPromise = this.retrieve(request, window.oldestCallIndex);
-    // CTKL-01 (D-CTKL-04): the call's own conversation grounds the Hypothesis read (0213).
-    const gatherPromise = this.foregroundIntelligenceGatherer.gather({ userId: request.userId, accessToken: request.accessToken, content: request.content, path: 'FAST', sessionId: request.sessionId, knowledgeRole: 'LIVE_CALL' });
+    // CTKL-01 (D-CTKL-04): the call's own conversation grounds the Hypothesis read (0213); D-CTKL-05: read on the person's
+    // clock when the call's upgrade carried their zone.
+    const gatherPromise = this.foregroundIntelligenceGatherer.gather({ userId: request.userId, accessToken: request.accessToken, content: request.content, path: 'FAST', sessionId: request.sessionId, knowledgeRole: 'LIVE_CALL', ...(request.timeZone !== undefined ? { timeZone: request.timeZone } : {}) });
     gatherPromise.catch(() => undefined);
 
     let preferences;

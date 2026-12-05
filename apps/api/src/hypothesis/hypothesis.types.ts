@@ -30,7 +30,7 @@ export interface HypothesisRecord {
 /**
  * CTKL-01 Adaptive Knowledge Context (migration 0215; the Product Owner's directive of 2026-12-05, §3): the read v3 has six
  * doors - recent (revised since the person's previous conversation began), topic, evidence terms, Reading terms, meaning
- * (above the calibrated floor) and related (Option R, one hop) - each with its own technical bound of 64 rows (a transport
+ * (0218, v4: the k nearest, rank-only) and related (Option R, one hop) - each with its own technical bound of 64 rows (a transport
  * and latency bound, measured in the 0215 verifier; a door that fills it is reported saturated, never silent). The rows
  * are their union, so at most 6 x 64. How many reach the model is decided by the role's token budget, not by a count.
  */
@@ -57,8 +57,8 @@ export interface ReadingContextQuery {
   readonly embedding: readonly number[];
   readonly model: string;
   readonly dimensions: number;
-  /** CTKL-01 (0215): the configuration's calibrated similarity floor; the meaning door returns nothing below it. */
-  readonly minSimilarity: number;
+  /** CTKL-01 (0218): how many of the nearest current Readings the rank-only meaning door returns (1..64; configuration). */
+  readonly meaningLimit: number;
 }
 export interface CreateHypothesisInput {
   statement: string; type: HypothesisType; domain: HypothesisDomain; scope: string; origin: HypothesisOrigin;

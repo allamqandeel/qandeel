@@ -414,7 +414,11 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
         `${file} names one function-creating statement: the locator of the 0150 batch core it compares, not a definition`);
       continue;
     }
-    if (file === 'database/verify-migration-0210.mjs' || file === 'database/verify-migration-0211.mjs') {
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0219, D-CTKL-14), declared on the 0210 / 0211 verifiers' exact terms:
+    // the 0219 verifier's topic fixture inserts ONE Home row per fixture Thread (the topic knowledge read joins the Home),
+    // the scheme id and engine version each a literal value exactly once; it computes, mirrors or calls no engine and
+    // defines no function.
+    if (file === 'database/verify-migration-0210.mjs' || file === 'database/verify-migration-0211.mjs' || file === 'database/verify-migration-0219.mjs') {
       const text = read(file);
       assert.equal((text.match(/OSDAP/gu) ?? []).length, 1, `${file} names the scheme exactly once, as a fixture value`);
       assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);
@@ -514,7 +518,10 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   // additive V2 projection, allocates no Home and no Thread and is pinned by its own contract; excluded from this census.)
   const THREAD_NAMES_MIGRATION = '0198_cosmos_e2_thread_names_v1.sql';
   const CURRENT_WORLD_MIGRATION_NAME = '0199_cosmos_e2_current_personal_world_v1.sql';
-  assert.deepEqual(migrations.filter((name) => name !== THREAD_NAMES_MIGRATION && name !== CURRENT_WORLD_MIGRATION_NAME && name !== '0200_cosmos_e2_reading_reliance_gate_v1.sql' && SUBSTRATE_MIGRATION_NAME.test(name)), [B2B2_MIGRATION, B2B3_MIGRATION, B3_MIGRATION],
+  assert.deepEqual(migrations.filter((name) => name !== THREAD_NAMES_MIGRATION && name !== CURRENT_WORLD_MIGRATION_NAME && name !== '0200_cosmos_e2_reading_reliance_gate_v1.sql'
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0219, D-CTKL-14): "thread_knowledge" in its name is the topic knowledge
+    // READ v2; it allocates, places and moves no Home and no Thread (its content is pinned in the census below).
+    && name !== '0219_cross_topic_knowledge_links_01_thread_knowledge_keyset_v1.sql' && SUBSTRATE_MIGRATION_NAME.test(name)), [B2B2_MIGRATION, B2B3_MIGRATION, B3_MIGRATION],
     'exactly one Home / Thread SUBSTRATE migration exists (T-03B2b2), plus the T-03B2b3 READ / AUDIT migration and the T-03B3 lifecycle migration');
   for (const name of [B3_MIGRATION, B3D_MIGRATION, C_MIGRATION]) {
     assert.doesNotMatch(read(`database/migrations/${name}`), /CREATE FUNCTION public\.(?:osdap_|compute_canonical_home_placement)|UPDATE public\.conversation_thread_homes|placement_x\s*=|placement_y\s*=/u,
@@ -709,7 +716,35 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     `${ADAPTIVE_MIGRATION} alters only the supply record's bound CHECK`);
   assert.equal((adaptive.match(/conversation_threads\b/gu) ?? []).length, 1, `${ADAPTIVE_MIGRATION} names the Thread table exactly once: the reply context's topic join`);
   assert.match(adaptive, /JOIN public\.conversation_threads t ON t\.id = b\.thread_id AND t\.user_id = caller/u, `${ADAPTIVE_MIGRATION} reads only the caller's own Threads`);
-  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0218, 2026-12-05; the Product Owner's rank-only decision), declared: 0218
+  // states the reply-context read as get_my_reading_context_v4, whose topic join reads the caller's OWN Threads by id and
+  // owner - its one mention of the Thread table - and whose session doors read Thread ids through 0213's helper. It
+  // creates, alters or drops no table, writes or deletes no Thread / Home row, references no table, names no Home and
+  // defines no placement. Exempt on exactly those terms; pinned by database/verify-migration-0218.mjs. (0216, the pgvector
+  // storage, re-states no read and carries no Thread substrate: it is held by the generic check below.)
+  const RANK_READ_MIGRATION = '0218_cross_topic_knowledge_links_01_rank_only_meaning_v1.sql';
+  const rankRead = read(`database/migrations/${RANK_READ_MIGRATION}`);
+  assert.doesNotMatch(rankRead, /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|REFERENCES public\.|home_anchor|canonical_spatial|osdap|thread_home|home_placement|thread_establish/iu,
+    `${RANK_READ_MIGRATION} writes no Thread / Home row, references no table, names no Home and computes no placement`);
+  assert.equal(rankRead.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu), null, `${RANK_READ_MIGRATION} creates, alters or drops no table`);
+  assert.equal((rankRead.match(/conversation_threads\b/gu) ?? []).length, 1, `${RANK_READ_MIGRATION} names the Thread table exactly once: the reply context's topic join, an ownership read`);
+  assert.match(rankRead, /JOIN public\.conversation_threads t ON t\.id = b\.thread_id AND t\.user_id = caller/u, `${RANK_READ_MIGRATION} reads only the caller's own Threads`);
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0219, D-CTKL-14, 2026-12-05; the Product Owner's decision of 2026-12-04),
+  // declared: 0219 states 0213's E-C read as get_my_thread_knowledge_v2 (the formation keyset cursor beside the offset) and
+  // retires v1. Its ownership check is 0213's - the caller's OWN Thread that has a committed Home: the Thread table named
+  // twice (the row type of that check and its FROM) and the Home table once (its JOIN) - and it reads the topic's bindings
+  // by Thread id. It creates, alters or drops no table, writes or deletes no Thread / Home row, references no table,
+  // establishes no Thread and defines no placement. Exempt on exactly those terms; pinned by database/verify-migration-0219.mjs.
+  const KEYSET_READ_MIGRATION = '0219_cross_topic_knowledge_links_01_thread_knowledge_keyset_v1.sql';
+  const keysetRead = read(`database/migrations/${KEYSET_READ_MIGRATION}`);
+  assert.doesNotMatch(keysetRead, /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|REFERENCES|home_anchor|canonical_spatial|osdap|home_placement|thread_establish|ThreadEstablished/iu,
+    `${KEYSET_READ_MIGRATION} writes no Thread / Home row, references no table, establishes no Thread and computes no placement`);
+  assert.equal(keysetRead.match(/(?:CREATE|ALTER|DROP)\s+TABLE/gu), null, `${KEYSET_READ_MIGRATION} creates, alters or drops no table`);
+  assert.equal((keysetRead.match(/conversation_threads\b/gu) ?? []).length, 2, `${KEYSET_READ_MIGRATION} names the Thread table exactly twice: E-C's ownership check`);
+  assert.equal((keysetRead.match(/conversation_thread_homes/gu) ?? []).length, 1, `${KEYSET_READ_MIGRATION} names the Home table exactly once: E-C's Home JOIN`);
+  assert.match(keysetRead, /FROM public\.conversation_threads t\s+JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id\s+WHERE t\.id = p_thread_id AND t\.user_id = caller/u,
+    `${KEYSET_READ_MIGRATION} reads the caller's own topic that has a committed Home`);
+  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       : name === MIGRATION_0191 ? withoutLiveCallRecreations(read(`database/migrations/${name}`)) : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /home_anchor|canonical_spatial|osdap|thread_home|home_placement|conversation_threads/iu, `${name} carries no Home substrate`);

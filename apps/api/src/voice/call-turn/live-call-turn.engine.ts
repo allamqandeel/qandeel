@@ -636,6 +636,7 @@ class CallTurnSession implements LiveCallSpeechStream {
     }
     void conversation.reply({
       userId: channel.userId, sessionId: channel.sessionId, callId: channel.callId, callTurnIndex, userTurnId, content,
+      ...(channel.timeZone !== undefined ? { timeZone: channel.timeZone } : {}),
       accessToken: channel.accessToken(), signal: reply.signal, storeSafety,
       release: (piece, speech) => reply.release(piece, speech),
     }).then(
@@ -674,6 +675,7 @@ class CallTurnSession implements LiveCallSpeechStream {
     }
     void conversation.reply({
       userId: channel.userId, sessionId: channel.sessionId, callId: channel.callId, callTurnIndex, userTurnId, content, channel: 'TEXT',
+      ...(channel.timeZone !== undefined ? { timeZone: channel.timeZone } : {}),
       accessToken: channel.accessToken(), signal: reply.signal, storeSafety, release: (piece) => reply.release(piece),
     }).then(
       (outcome) => {

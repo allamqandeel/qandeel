@@ -19,12 +19,22 @@
 //       first record wins; v1 unreachable
 //   A7  timing at accumulation: 1,100 and 5,000 Readings of one person, all doors open at the 64 bound, the meaning door at
 //       512 / 768 / 1536 dimensions (plain-SQL exact cosine; 0216 moves it to pgvector) - printed as 0215 EVIDENCE
+//
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migrations 0216 / 0218, 2026-12-05, §2 / §3), openly:
+//   - 0218 retires v3 from every client role (v4, rank-only, replaces it for the person). Where 0218 is applied (detected
+//     by RANK_READ_PROBE, as 0214 detects 0215), v3's unchanged body is called by its OWNER under the person's own claims
+//     (auth.uid() is the same person; every refusal below is still the body's own) - this replaces the call as
+//     authenticated - and A0 / A5 assert the stronger surface: v3 granted to no role, authenticated refused too.
+//   - 0216 narrows the index to text-embedding-3-small at 768. Where it is applied (detected by the configuration law
+//     refusing 512, as 0216's verifier does), A3 runs at 768 instead of 512 and A7 times 768 alone instead of
+//     512 / 768 / 1536 (the other two can no longer be stored). Where neither is applied, every assertion is 0215's own.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
+import { RANK_READ_PROBE } from './reading-context-rank-0218.mjs';
 
 const evidence = {};
 const timed = async (runs, fn) => {
@@ -46,6 +56,30 @@ const SUPPLY1 = 'public.record_turn_reading_supply_v1(uuid,uuid[])';
 const MODEL = 'text-embedding-3-small';
 const RANKS = ['recent_rank', 'topic_rank', 'evidence_terms_rank', 'reading_terms_rank', 'meaning_rank', 'related_rank'];
 const DOOR = 64;
+/**
+ * RE-ANCHORED by CTKL-01 (0216 / 0218): detected once before the scenarios. v3Retired: 0218 applied (v4 exists, v3 left
+ * every client role). D: the configuration A3 / A7 exercise - 768 where 0216 is applied, 0215's original 512 elsewhere.
+ */
+let v3Retired = null;
+let oneConfiguration = null;
+let D = null;
+async function detectChain() {
+  await asRole('postgres');
+  v3Retired = (await rows(RANK_READ_PROBE))[0].v4;
+  const [{ ok512, ok768 }] = await rows('SELECT public.reading_embedding_configuration_valid_v1($1, 512) AS ok512, public.reading_embedding_configuration_valid_v1($1, 768) AS ok768', [MODEL]);
+  assert.equal(ok768, true, 'text-embedding-3-small at 768 is admitted on every chain');
+  oneConfiguration = !ok512;
+  D = oneConfiguration ? 768 : 512;
+  evidence.chain = { v3Retired, configuration: oneConfiguration ? 'ONE (0216: 768)' : 'MANY (0214: 512 / 768 / 1536)' };
+}
+/** v3 as the person: as authenticated where it is granted; by its owner under the person's claims where 0218 retired it. */
+async function callV3(who, args) {
+  if (!v3Retired) return rt.call(who, CONTEXT3, args);
+  await asRole('postgres', who);
+  const out = await rows(`SELECT * FROM ${bare(CONTEXT3)}($1, $2, $3, $4, $5, $6, $7)`, args);
+  await asRole('postgres');
+  return out;
+}
 const bare = (fn) => fn.replace(/\(.*$/u, '');
 const vec = (dims, weights) => { const v = new Array(dims).fill(0); for (const [i, w] of Object.entries(weights)) v[Number(i)] = w; return v; };
 const scopeOf = (session) => `CONVERSATION_SESSION:${session}`;
@@ -152,9 +186,9 @@ async function embed(user, hypothesisId, dims, embedding) {
            SELECT h.id, h.user_id, $3, $4, 1, public.reading_embedding_sha256_v1(h.statement), $5::real[] FROM public.hypotheses h WHERE h.id = $1 AND h.user_id = $2`,
   [hypothesisId, user, MODEL, dims, embedding]);
 }
-/** The read v3 as the person (authenticated, their own claims). */
+/** The read v3 as the person (authenticated, their own claims; RE-ANCHORED (0218): by its owner under them once retired). */
 const read = (who, session, terms = null, { embedding = null, dims = null, floor = null, limit = DOOR } = {}) =>
-  rt.call(who, CONTEXT3, [session, terms, embedding, embedding ? MODEL : null, dims, floor, limit]);
+  callV3(who, [session, terms, embedding, embedding ? MODEL : null, dims, floor, limit]);
 /** v2 of the read, retired from the client roles by 0215: its unchanged body, by its owner, under the person's claims. */
 async function readV2(who, session, terms) {
   await asRole('postgres', who);
@@ -169,7 +203,8 @@ const ids = (list, rank) => list.filter((r) => r[rank] !== null).sort((x, y) => 
 async function verifyCatalogue(report) {
   await report.section('A0 v3 and the supply v2: owner, definer posture, empty search_path, role surface; v2 of the read and v1 of the supply retired; the bounds', async () => {
     await owner();
-    for (const [fn, granted] of [[CONTEXT3, ['authenticated']], [SUPPLY2, ['service_role']], [CONTEXT2, []], [SUPPLY1, []]]) {
+    // RE-ANCHORED by CTKL-01 (0218): v3 is granted to no role once 0218 retired it (replaces ['authenticated'] there).
+    for (const [fn, granted] of [[CONTEXT3, v3Retired ? [] : ['authenticated']], [SUPPLY2, ['service_role']], [CONTEXT2, []], [SUPPLY1, []]]) {
       const [p] = await rows('SELECT pg_get_userbyid(proowner) AS owner, prosecdef AS definer, proconfig AS config FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
       assert.deepEqual([p.owner, p.definer, p.config], ['postgres', true, ['search_path=""']], fn);
       for (const role of ['anon', 'authenticated', 'service_role']) {
@@ -257,29 +292,30 @@ async function verifyBehaviour(report) {
       const A = await human();
       const conv = await rt.provisionConversation(A, { turns: 1, unitsPerTurn: 1 });
       await owner();
+      // RE-ANCHORED by CTKL-01 (0216): D (768 where 0216 is applied) replaces each literal 512 of this scenario.
       const [same, near, orthogonal, opposite] = [await reading(A, 'verifier-0215 meaning'), await reading(A, 'verifier-0215 meaning'), await reading(A, 'verifier-0215 meaning'), await reading(A, 'verifier-0215 meaning')];
-      await embed(A, same, 512, vec(512, { 0: 1 }));
-      await embed(A, near, 512, vec(512, { 0: 1, 1: 1 }));
-      await embed(A, orthogonal, 512, vec(512, { 1: 1 }));
-      await embed(A, opposite, 512, vec(512, { 0: -1 }));
+      await embed(A, same, D, vec(D, { 0: 1 }));
+      await embed(A, near, D, vec(D, { 0: 1, 1: 1 }));
+      await embed(A, orthogonal, D, vec(D, { 1: 1 }));
+      await embed(A, opposite, D, vec(D, { 0: -1 }));
       await revisedDaysAgo([same, near, orthogonal, opposite], 400);
       await startedDaysAgo(conv.session, 0);
       await nextTransaction();
-      const query = vec(512, { 0: 1 });
-      const meant = async (floor) => ids(await read(A, conv.session, null, { embedding: query, dims: 512, floor }), 'meaning_rank');
+      const query = vec(D, { 0: 1 });
+      const meant = async (floor) => ids(await read(A, conv.session, null, { embedding: query, dims: D, floor }), 'meaning_rank');
       assert.deepEqual(await meant(0.9), [same]);
       assert.deepEqual(await meant(0.5), [same, near], 'cos 0.707 reaches 0.5');
       assert.deepEqual(await meant(0), [same, near, orthogonal]);
       assert.deepEqual(await meant(-1), [same, near, orthogonal, opposite], 'the floor -1 admits every vector: the door is the floor, never a count');
       assert.deepEqual(await meant(1), [same]);
-      const row = (await read(A, conv.session, null, { embedding: query, dims: 512, floor: 0.5 })).find((r) => r.id === near);
+      const row = (await read(A, conv.session, null, { embedding: query, dims: D, floor: 0.5 })).find((r) => r.id === near);
       assert.deepEqual([row.selection, row.meaning_rank], ['MEANING', 2]);
       assert.equal(Object.keys(row).some((k) => /similar|cosine|score|distance/iu.test(k)), false, 'no similarity is returned');
       // The floor and the query are a pair; out-of-range and NaN are refused.
       for (const args of [
-        [conv.session, null, query, MODEL, 512, null, DOOR], [conv.session, null, null, null, null, 0.5, DOOR],
-        [conv.session, null, query, MODEL, 512, 1.5, DOOR], [conv.session, null, query, MODEL, 512, -1.01, DOOR], [conv.session, null, query, MODEL, 512, 'NaN', DOOR],
-      ]) await refused(() => rt.call(A, CONTEXT3, args), ['22023'], /READING_CONTEXT_REQUEST_INVALID/u);
+        [conv.session, null, query, MODEL, D, null, DOOR], [conv.session, null, null, null, null, 0.5, DOOR],
+        [conv.session, null, query, MODEL, D, 1.5, DOOR], [conv.session, null, query, MODEL, D, -1.01, DOOR], [conv.session, null, query, MODEL, D, 'NaN', DOOR],
+      ]) await refused(() => callV3(A, args), ['22023'], /READING_CONTEXT_REQUEST_INVALID/u);
     });
 
     await report.isolated('A4 the related door: Option R one hop, both directions, from a relevance door only; current only; never a seed itself', async () => {
@@ -330,7 +366,11 @@ async function verifyBehaviour(report) {
       await refused(async () => { await asRole('anon'); await rows(`SELECT * FROM ${bare(CONTEXT3)}($1, NULL, NULL, NULL, NULL, NULL, 64)`, [conv.session]); }, ['42501'], /permission denied/u);
       for (const args of [[conv.session, null, null, null, null, null, 0], [conv.session, null, null, null, null, null, 65], [conv.session, null, null, null, null, null, null],
         [null, null, null, null, null, null, 64], [conv.session, Array.from({ length: 65 }, (_, i) => `t${i}`), null, null, null, null, 64]]) {
-        await refused(() => rt.call(A, CONTEXT3, args), ['22023'], /READING_CONTEXT_REQUEST_INVALID/u);
+        await refused(() => callV3(A, args), ['22023'], /READING_CONTEXT_REQUEST_INVALID/u);
+      }
+      if (v3Retired) {
+        // RE-ANCHORED by CTKL-01 (0218): the person's own role no longer reaches v3 either (an addition; nothing replaced).
+        await refused(async () => { await asRole('authenticated', A); await rows(`SELECT * FROM ${bare(CONTEXT3)}($1, NULL, NULL, NULL, NULL, NULL, 64)`, [conv.session]); }, ['42501'], /permission denied/u);
       }
       await refused(async () => { await asRole('authenticated', A); await rows(`SELECT * FROM ${bare(CONTEXT2)}($1, NULL, NULL, NULL, NULL, 32, 16)`, [conv.session]); }, ['42501'], /permission denied/u);
       await refused(async () => { await asRole('authenticated', A); await rows(`SELECT ${bare(SUPPLY2)}($1, $2::uuid[])`, [randomUUID(), [randomUUID()]]); }, ['42501'], /permission denied/u);
@@ -396,7 +436,8 @@ async function verifyBehaviour(report) {
         await analyze();
         const probe = (dims) => Array.from({ length: dims }, (_, i) => Math.sin(i + 1));
         const perTotal = { lexical: await timed(5, () => read(P, conv.session, ['قهوه', 'شغل'])) };
-        for (const dims of [512, 768, 1536]) {
+        // RE-ANCHORED by CTKL-01 (0216): 768 alone where 0216 is applied (replaces 512 / 768 / 1536 there).
+        for (const dims of oneConfiguration ? [768] : [512, 768, 1536]) {
           await owner();
           await q(`INSERT INTO public.reading_embeddings (hypothesis_id, user_id, embedding_model, dimensions, text_format, content_sha256, embedding)
                    SELECT h.id, h.user_id, $2, $3, 1, public.reading_embedding_sha256_v1(h.statement),
@@ -406,7 +447,7 @@ async function verifyBehaviour(report) {
           perTotal[`meaning${dims}`] = await timed(5, () => read(P, conv.session, ['قهوه', 'شغل'], { embedding: probe(dims), dims, floor: -1 }));
           perTotal[`storageBytes${dims}`] = Number(await scalar('SELECT sum(pg_column_size(embedding))::bigint AS n FROM public.reading_embeddings WHERE user_id = $1 AND dimensions = $2', [P, dims]));
         }
-        const full = await read(P, conv.session, ['قهوه', 'شغل'], { embedding: probe(512), dims: 512, floor: -1 });
+        const full = await read(P, conv.session, ['قهوه', 'شغل'], { embedding: probe(D), dims: D, floor: -1 }); // RE-ANCHORED (0216): D replaces 512
         perTotal.rows = full.length;
         perTotal.doorRows = Object.fromEntries(RANKS.map((rank) => [rank, ids(full, rank).length]));
         assert.ok(RANKS.every((rank) => perTotal.doorRows[rank] <= DOOR), 'no door exceeds its bound');
@@ -426,6 +467,7 @@ runVerifier('0215', async (setStage) => {
   await rt.client.connect();
   await q("SET lock_timeout = '10s'");
   await q("SET statement_timeout = '300s'");
+  await detectChain();
   const report = createScenarioReport('0215', { query: q, restore: () => owner() });
   setStage('catalogue');
   await verifyCatalogue(report);

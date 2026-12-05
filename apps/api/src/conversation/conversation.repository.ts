@@ -78,9 +78,11 @@ export class ConversationRepository {
    */
   // CTKL-01 E-C (migration 0213): what the caller knows about one of their topics, one read, one page of its Readings.
   // The database derives the caller and refuses a topic they do not own (42501 -> 403) or a page out of bounds (22023 -> 400).
-  readThreadKnowledge(accessToken: string, threadId: string, limit: number, offset: number): Promise<ConversationThreadKnowledge[]> {
-    return this.dataApi.request<ConversationThreadKnowledge[]>(accessToken, 'rpc/get_my_thread_knowledge_v1', {
-      method: 'POST', body: JSON.stringify({ p_thread_id: threadId, p_limit: limit, p_offset: offset }),
+  // D-CTKL-14 (migration 0219): v2, the one read path (v1 is retired from every role) - the page by offset or by the
+  // formation keyset cursor (`after`), never both; the answer carries `next_after`.
+  readThreadKnowledge(accessToken: string, threadId: string, limit: number, page: { offset: number | null; after: string | null }): Promise<ConversationThreadKnowledge[]> {
+    return this.dataApi.request<ConversationThreadKnowledge[]>(accessToken, 'rpc/get_my_thread_knowledge_v2', {
+      method: 'POST', body: JSON.stringify({ p_thread_id: threadId, p_limit: limit, p_offset: page.offset, p_after: page.after }),
     });
   }
 

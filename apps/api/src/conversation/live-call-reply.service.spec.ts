@@ -121,9 +121,10 @@ function harness(options: {
       : jest.fn().mockReturnValue({ category: 'NONE', disposition: 'ALLOW', ...options.safety }),
   } as unknown as jest.Mocked<SafetyResponseGate>;
   const memoryRetrieve = jest.fn().mockResolvedValue([]);
+  const hypothesisBuild = jest.fn().mockResolvedValue(options.hypothesis ?? { coverageState: 'EMPTY', candidateHypothesisCount: 0 });
   const gatherer = new BoundedForegroundIntelligenceGathererService(
     { retrieve: memoryRetrieve } as unknown as MemoryRetrieverService,
-    { build: jest.fn().mockResolvedValue(options.hypothesis ?? { coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as HypothesisReasoningContextService,
+    { build: hypothesisBuild } as unknown as HypothesisReasoningContextService,
     correlation, telemetry,
   );
   const preferences = new InteractionPreferencesService({ read: jest.fn().mockResolvedValue([]) } as unknown as InteractionPreferencesRepository);
@@ -145,7 +146,7 @@ function harness(options: {
     new IntegratedContextBudgetAssemblerService(telemetry), router, options.readingSupply as never);
   const order: string[] = [];
   const released: string[] = [];
-  const reply = (content = 'فاكر رقم الرحلة اللي قلتلك عليه؟') => {
+  const reply = (content = 'فاكر رقم الرحلة اللي قلتلك عليه؟', extra: Partial<LiveCallReplyRequest> = {}) => {
     const request: LiveCallReplyRequest = {
       userId: USER, sessionId: SESSION, callId: CALL, callTurnIndex: 6, userTurnId: TURN, content, accessToken: 'token-a', signal: new AbortController().signal,
       storeSafety: async (disposition) => {
@@ -157,9 +158,9 @@ function harness(options: {
         released.push(piece);
       },
     };
-    return service.reply(request);
+    return service.reply({ ...request, ...extra });
   };
-  return { service, binding, dataApi, paths, safety, router, requests, streamOptions, memoryRetrieve, order, released, reply };
+  return { service, binding, dataApi, paths, safety, router, requests, streamOptions, memoryRetrieve, hypothesisBuild, order, released, reply };
 }
 
 describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
@@ -184,6 +185,16 @@ describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
     expect((await harness({ readingSupply }).reply()).kind).toBe('COMPLETE');
     expect((await harness({ hypothesis: { coverageState: 'AVAILABLE', context }, readingSupply }).reply()).kind).toBe('COMPLETE');
     expect(readingSupply.recordReadingSupply).not.toHaveBeenCalled();
+  });
+
+  // D-CTKL-05: the call's zone (from its upgrade) is the clock of the call's grounded context; without it, none is handed.
+  it('grounds the call\'s reading context on the person\'s clock when the call carried their zone', async () => {
+    const h = harness();
+    expect((await h.reply('x', { timeZone: 'Africa/Cairo' })).kind).toBe('COMPLETE');
+    expect(h.hypothesisBuild).toHaveBeenLastCalledWith(USER, 'token-a', { sessionId: SESSION, content: 'x', role: 'LIVE_CALL', timeZone: 'Africa/Cairo' });
+    expect((await h.reply('y')).kind).toBe('COMPLETE');
+    expect(h.hypothesisBuild).toHaveBeenLastCalledWith(USER, 'token-a', { sessionId: SESSION, content: 'y', role: 'LIVE_CALL' });
+    expect('timeZone' in (h.hypothesisBuild.mock.calls.at(-1)![2] as object)).toBe(false);
   });
 });
 

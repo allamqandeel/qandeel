@@ -11,6 +11,7 @@ import { tokenDeadline, type CallTransport } from '../live-call.connection';
 import { LIVE_CALL_CLOSE, LIVE_CALL_PATH, LIVE_CALL_PROTOCOL } from '../live-call.protocol';
 import { LIVE_CALL_PROTOCOL_V2 } from '../live-call.protocol-v2';
 import { LIVE_CALL_PROTOCOL_V3 } from '../live-call.protocol-v3';
+import { PERSON_TIME_ZONE_HEADER, personTimeZone } from '../../../conversation/person-time-zone';
 import { acceptKey, encodeClose, encodeFrame, FrameParser, OPCODE } from './websocket-frames';
 
 /** Engineering safety bounds of the upgrade (code, not configuration; a change is a reviewed change). */
@@ -189,12 +190,14 @@ export class LiveCallGateway implements OnApplicationBootstrap, OnModuleDestroy 
     raw.setNoDelay?.(true);
     raw.setTimeout?.(0);
     this.calls.signal('upgrade', 'success');
-    this.wire(socket, identity, head, selected);
+    // CTKL-01 (D-CTKL-05): the phone's IANA zone rides in an upgrade header, additively (an old phone sends none; an older
+    // server ignores it); a missing or invalid zone is no refusal - the call's grounded context is then read in UTC.
+    this.wire(socket, identity, head, selected, personTimeZone(header(request, PERSON_TIME_ZONE_HEADER)));
   }
 
-  private wire(socket: Duplex, identity: { userId: string; accessToken: string }, head: Buffer, subprotocol: string): void {
+  private wire(socket: Duplex, identity: { userId: string; accessToken: string }, head: Buffer, subprotocol: string, timeZone?: string): void {
     const transport = new SocketTransport(socket, subprotocol);
-    const { connection, forget } = this.calls.attach(transport, identity.userId, tokenDeadline(identity.accessToken, Date.now()), undefined, identity.accessToken);
+    const { connection, forget } = this.calls.attach(transport, identity.userId, tokenDeadline(identity.accessToken, Date.now()), undefined, identity.accessToken, timeZone);
     const parser = new FrameParser();
     let gone = false;
     const lost = () => {

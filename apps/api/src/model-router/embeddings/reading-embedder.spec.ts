@@ -13,17 +13,25 @@ describe('CTKL-01 Reading embedder (0214)', () => {
     expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'off' })).toBeNull();
     expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai' })).toEqual({
       configuration: { model: OPENAI_EMBEDDING_MODEL, dimensions: DEFAULT_READING_EMBEDDING_DIMENSIONS },
-      queryTimeoutMs: 1_200, indexTimeoutMs: 15_000, indexIntervalMs: 30_000, meaningMinSimilarity: null,
+      queryTimeoutMs: 1_200, indexTimeoutMs: 15_000, indexIntervalMs: 30_000, meaningDoorLimit: null,
     });
-    // CTKL-01 (0215): the meaning door's floor is configuration measured on labelled synthetic data; absent = uncalibrated.
-    expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', READING_MEANING_MIN_SIMILARITY: '0.31' })?.meaningMinSimilarity).toBe(0.31);
-    for (const dimensions of ['512', '768', '1536']) {
-      expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: dimensions })?.configuration.dimensions).toBe(Number(dimensions));
+    // CTKL-01 (0218): the rank-only meaning door's k is configuration, any integer 1..64 (no value is the policy; k = 1 is
+    // a provisional development calibration result); absent = the door closed (UNCALIBRATED).
+    for (const k of [1, 3, 8, 64]) {
+      expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: String(k) })?.meaningDoorLimit).toBe(k);
     }
+    // CTKL-01 (0216): one approved configuration - 768 dimensions, the default; every other length stops the API.
+    expect(DEFAULT_READING_EMBEDDING_DIMENSIONS).toBe(768);
+    expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: '768' })?.configuration.dimensions).toBe(768);
     for (const environment of [
       { READING_EMBEDDINGS: 'fake' }, { READING_EMBEDDINGS: 'deepseek' }, { READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: '1024' },
+      { READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: '512' }, { READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: '1536' },
       { READING_EMBEDDINGS: 'openai', READING_EMBEDDING_QUERY_TIMEOUT_MS: '50' }, { READING_EMBEDDINGS: 'openai', READING_EMBEDDING_INDEX_INTERVAL_MS: 'soon' },
-      { READING_EMBEDDINGS: 'openai', READING_MEANING_MIN_SIMILARITY: '1.5' }, { READING_EMBEDDINGS: 'openai', READING_MEANING_MIN_SIMILARITY: 'high' },
+      { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: '0' }, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: '65' },
+      { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: '2.5' }, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: 'many' },
+      // The retired floor (0215) stops the API: it no longer means anything, and no operator may believe a floor applies.
+      { READING_EMBEDDINGS: 'openai', READING_MEANING_MIN_SIMILARITY: '0.31' },
+      { READING_EMBEDDINGS: 'openai', READING_MEANING_MIN_SIMILARITY: '0.31', READING_MEANING_DOOR_LIMIT: '1' },
     ]) expect(() => readReadingEmbeddingsSettings(environment)).toThrow();
   });
 
@@ -40,13 +48,13 @@ describe('CTKL-01 Reading embedder (0214)', () => {
       data: body.input.map((text, index) => ({ index, embedding: fakeVector(text, body.dimensions) })).reverse(),
       usage: { prompt_tokens: 3, total_tokens: 3 },
     }));
-    const embedder = openAIReadingEmbedder({ embeddings: { create } } as unknown as OpenAIEmbeddingsClient, { model: OPENAI_EMBEDDING_MODEL, dimensions: 512 });
+    const embedder = openAIReadingEmbedder({ embeddings: { create } } as unknown as OpenAIEmbeddingsClient, { model: OPENAI_EMBEDDING_MODEL, dimensions: 768 });
     const signal = new AbortController().signal;
     const vectors = await embedder.embed(['الشغل', 'المدير'], { timeoutMs: 900, signal });
     expect(create).toHaveBeenCalledTimes(1);
-    expect(create).toHaveBeenCalledWith({ model: OPENAI_EMBEDDING_MODEL, input: ['الشغل', 'المدير'], dimensions: 512, encoding_format: 'float' }, { timeout: 900, maxRetries: 0, signal });
+    expect(create).toHaveBeenCalledWith({ model: OPENAI_EMBEDDING_MODEL, input: ['الشغل', 'المدير'], dimensions: 768, encoding_format: 'float' }, { timeout: 900, maxRetries: 0, signal });
     // Answers are placed by their index, not their position.
-    expect(vectors).toEqual([fakeVector('الشغل', 512), fakeVector('المدير', 512)]);
+    expect(vectors).toEqual([fakeVector('الشغل', 768), fakeVector('المدير', 768)]);
     await expect(embedder.embed([], { timeoutMs: 900 })).rejects.toBeInstanceOf(ReadingEmbeddingUnavailableError);
     await expect(embedder.embed(['  '], { timeoutMs: 900 })).rejects.toBeInstanceOf(ReadingEmbeddingUnavailableError);
     await expect(embedder.embed(Array.from({ length: 65 }, () => 'x'), { timeoutMs: 900 })).rejects.toBeInstanceOf(ReadingEmbeddingUnavailableError);
@@ -77,7 +85,7 @@ describe('CTKL-01 Reading embedder (0214)', () => {
     expect(dot(a, b)).toBeCloseTo(1, 10);
     expect(dot(a, c)).toBeLessThan(dot(a, b));
     expect(embedder.calls).toBe(1);
-    await expect(fakeReadingEmbedder(512, { fail: () => true }).embed(['x'], { timeoutMs: 10 })).rejects.toBeInstanceOf(ReadingEmbeddingUnavailableError);
+    await expect(fakeReadingEmbedder(768, { fail: () => true }).embed(['x'], { timeoutMs: 10 })).rejects.toBeInstanceOf(ReadingEmbeddingUnavailableError);
   });
 
   it('the meaning query is the turn\'s own words, unchanged; an empty turn has none', () => {

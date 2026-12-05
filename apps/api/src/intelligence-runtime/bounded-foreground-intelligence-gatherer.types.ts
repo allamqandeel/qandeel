@@ -60,6 +60,8 @@ export interface BoundedForegroundIntelligenceGatherInput {
   readonly sessionId?: string;
   /** CTKL-01 (0215): whose knowledge token budget the grounded context is built under; the text reply's when absent. */
   readonly knowledgeRole?: ReadingContextRole;
+  /** CTKL-01 (D-CTKL-05): the person's IANA zone as their phone sent it; the grounded context is read in UTC without it. */
+  readonly timeZone?: string;
 }
 
 export interface BoundedForegroundIntelligenceGatherResult {

@@ -65,13 +65,34 @@ describe('ConversationService', () => {
   // the caller within the database's bound; the database's refusals become not-found (ownership) or a request error (page).
   describe('Personal topic knowledge (CTKL-01 E-C, migration 0213)', () => {
     const thread = '3e7a2b1c-5d4e-4f6a-9b8c-1d2e3f4a5b6c';
-    const knowledge = { as_of: 'now', thread: { id: thread, name: { text: 'الشغل', source: 'DISPLAY' }, origin: { sessionId: 's', sp: 1 } }, sessions: [], relations: [], reading_count: 0, readings: [] };
+    const knowledge = { as_of: 'now', thread: { id: thread, name: { text: 'الشغل', source: 'DISPLAY' }, origin: { sessionId: 's', sp: 1 } }, sessions: [], relations: [], reading_count: 0, readings: [], next_after: null };
+    // D-CTKL-14 (migration 0219): the page by offset OR by the formation keyset cursor the database answered as next_after.
+    const cursor = 'k1.42.3e7a2b1c-5d4e-4f6a-9b8c-1d2e3f4a5b6c';
     it('answers the database row as it is, with the default page, and passes an explicit page through', async () => {
       repository.readThreadKnowledge.mockResolvedValue([knowledge as never]);
       await expect(service.topicKnowledge('user-a', 'token-a', thread, {})).resolves.toBe(knowledge);
-      expect(repository.readThreadKnowledge).toHaveBeenCalledWith('token-a', thread, 32, 0);
+      expect(repository.readThreadKnowledge).toHaveBeenCalledWith('token-a', thread, 32, { offset: null, after: null });
       await service.topicKnowledge('user-a', 'token-a', thread, { limit: '64', offset: '32' });
-      expect(repository.readThreadKnowledge).toHaveBeenLastCalledWith('token-a', thread, 64, 32);
+      expect(repository.readThreadKnowledge).toHaveBeenLastCalledWith('token-a', thread, 64, { offset: 32, after: null });
+    });
+    it('passes the keyset cursor through unchanged (D-CTKL-14), and answers the next one as the database gave it', async () => {
+      const next = { ...knowledge, next_after: 'k1.43.4f8b3c2d-6e5f-4a7b-8c9d-2e3f4a5b6c7d' };
+      repository.readThreadKnowledge.mockResolvedValue([next as never]);
+      await expect(service.topicKnowledge('user-a', 'token-a', thread, { limit: '2', after: cursor })).resolves.toBe(next);
+      expect(repository.readThreadKnowledge).toHaveBeenLastCalledWith('token-a', thread, 2, { offset: null, after: cursor });
+    });
+    it('refuses offset and after together, and any cursor that is not exactly a next_after (never reaching the database)', async () => {
+      repository.readThreadKnowledge.mockClear();
+      const uuid = '3e7a2b1c-5d4e-4f6a-9b8c-1d2e3f4a5b6c';
+      for (const query of [
+        { offset: '0', after: cursor }, { after: '' }, { after: 'k1.' }, { after: `k2.1.${uuid}` }, { after: `k1.0.${uuid}` }, { after: `k1.01.${uuid}` },
+        { after: `k1.-1.${uuid}` }, { after: `k1.1234567890123456789.${uuid}` }, { after: `k1.1.${uuid.toUpperCase()}` }, { after: `k1.1.${uuid}
+` },
+        { after: `k1.1.${uuid}.2` }, { after: [cursor, cursor] }, { after: 42 },
+      ]) {
+        await expect(service.topicKnowledge('user-a', 'token-a', thread, query)).rejects.toBeInstanceOf(BadRequestException);
+      }
+      expect(repository.readThreadKnowledge).not.toHaveBeenCalled();
     });
     it('is not found for a topic the caller may not read, a malformed id, or an empty answer; a bad page is the caller\'s error', async () => {
       repository.readThreadKnowledge.mockRejectedValueOnce(new DataApiError(403));
@@ -233,6 +254,21 @@ describe('ConversationService', () => {
       .resolves.toEqual({ userTurn: turn });
     expect(repository.createTurn).toHaveBeenCalledTimes(1);
     expect(orchestrator.orchestrate).toHaveBeenCalledWith('token-a', 'user-a', turn);
+  });
+
+  // CTKL-01 (D-CTKL-05): the phone's zone (the controller's validated header) reaches the Orchestrator as the clock of the
+  // grounded reading context - on a new turn and on a replay alike; without it the call is exactly the one before.
+  it('hands the phone\'s time zone to the Orchestrator only when it was sent', async () => {
+    repository.findSession.mockResolvedValue(session);
+    repository.findTurnByIdempotencyKey.mockResolvedValue(undefined);
+    repository.createTurn.mockResolvedValue(turn);
+    await service.createTurn('user-a', 'token-a', session.id, { content: 'hello', idempotencyKey: 'client-1' }, 'Africa/Cairo');
+    expect(orchestrator.orchestrate).toHaveBeenLastCalledWith('token-a', 'user-a', turn, { timeZone: 'Africa/Cairo' });
+    await service.createTurn('user-a', 'token-a', session.id, { content: 'hello', idempotencyKey: 'client-2' });
+    expect(orchestrator.orchestrate.mock.calls.at(-1)).toEqual(['token-a', 'user-a', turn]);
+    repository.findTurnByIdempotencyKey.mockResolvedValue(turn);
+    await service.createTurn('user-a', 'token-a', session.id, { content: 'hello', idempotencyKey: 'client-1' }, 'America/Los_Angeles');
+    expect(orchestrator.orchestrate).toHaveBeenLastCalledWith('token-a', 'user-a', turn, { timeZone: 'America/Los_Angeles' });
   });
 
   it('replays a GENERATING idempotency winner through the orchestrator without creating a new USER turn', async () => {

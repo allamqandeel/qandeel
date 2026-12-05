@@ -8,8 +8,10 @@
 //          dimensions over the SYNTHETIC corpus (corpus.json). Readings are embedded in batches of the index bound
 //          (MAX_READING_EMBEDDING_BATCH) as the index worker does; each query alone, as the meaning door does per turn.
 //          Reported: recall@1/5/10, MRR, nDCG@10 (overall and per class: cross-lingual, no lexical overlap, hard-negative),
-//          per-request latency, tokens, cost, and the gold / non-gold cosine distributions with CANDIDATE floors for
-//          READING_MEANING_MIN_SIMILARITY (the F1-maximising value, gold p5 / p10) — reported, never chosen.
+//          per-request latency, tokens, cost, and the gold / non-gold cosine distributions with CANDIDATE floors (the
+//          F1-maximising value, gold p5 / p10) — diagnostic only: since 0218 the meaning door has no floor; it is the k
+//          nearest current Readings, k = READING_MEANING_DOOR_LIMIT (recall@1/5/10 above is the evidence for k; reported,
+//          never chosen; the retired READING_MEANING_MIN_SIMILARITY is refused by the embedder settings).
 //   reply  `OpenAIModelRouter.fromEnvironment` (text: generate) and `OpenAIModelRouter.forLiveCall` (stream through the
 //          incremental release guard) over 12 Golden Conversation cases (brain-eval.golden.suite.ts, production guidance
 //          via `evaluationGuidance`); then a context-size sweep (~0 / 2k / 6k tokens of synthetic memory context on one

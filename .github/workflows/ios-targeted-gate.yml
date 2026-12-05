@@ -106,13 +106,24 @@ jobs:
       # The proof server then runs --transpile-only: type-checking it in process held 658 MB beside the simulator.
       - name: Type-check the proof server (the gate runs it transpile-only)
         run: node node_modules/typescript/bin/tsc -p apps/api/tsconfig.scripts.json --noEmit
-      - name: Start a throwaway PostgreSQL 17 and apply the canonical bootstrap and every migration
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0216): the chain installs pgvector. Homebrew's `pgvector` formula is bottled against
+      # Homebrew's postgresql@17 and links its extension files into that server's lib / share directories; Homebrew keeps
+      # no versioned pgvector formula, so the pin is the version FAMILY API CI verifies exactly (0.8.x, PGDG 0.8.7): the
+      # installed version is printed, a different major / minor fails, and the brew postgresql@17 server must list the
+      # extension as available before any migration runs (the formula pairing, proven rather than assumed).
+      - name: Start a throwaway PostgreSQL 17 (with pgvector) and apply the canonical bootstrap and every migration
         run: |
-          brew install postgresql@17
+          set -eo pipefail
+          brew install postgresql@17 pgvector
+          pgvector_version="$(brew list --versions pgvector | awk '{print $2}')"
+          echo "Homebrew pgvector $pgvector_version for $(brew list --versions postgresql@17)"
+          case "$pgvector_version" in 0.8.*) ;; *) echo "::error::Homebrew pgvector is $pgvector_version, not the 0.8.x family API CI verifies (0.8.7)"; exit 1;; esac
           PGBIN="$(brew --prefix postgresql@17)/bin"
           "$PGBIN/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust -E UTF8 --locale=C
           "$PGBIN/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -c listen_addresses=127.0.0.1" -w start
           "$PGBIN/createdb" -h 127.0.0.1 -U postgres itg
+          available="$("$PGBIN/psql" "$DATABASE_URL" -tA -c "SELECT default_version FROM pg_available_extensions WHERE name = 'vector'")"
+          [ "$available" = "${pgvector_version%%_*}" ] || { echo "::error::the brew postgresql@17 server lists pgvector '${available:-none}', not the installed $pgvector_version"; exit 1; }
           "$PGBIN/psql" "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f database/supabase-compatible-bootstrap.sql
           for migration in database/migrations/*.sql; do "$PGBIN/psql" "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$migration" > /dev/null; done
           "$PGBIN/psql" "$DATABASE_URL" -tA -c "SELECT version()"

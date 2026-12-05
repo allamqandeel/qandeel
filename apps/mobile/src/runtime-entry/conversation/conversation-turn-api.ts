@@ -23,6 +23,7 @@
  */
 import { CredentialUnavailableError } from '../auth/request-credential';
 import type { RuntimeHttpFetch } from './conversation-session-api';
+import { deviceTimeZone, timeZoneHeader } from './device-time-zone';
 
 /** What the reader's side of one exchange is, decoded from the wire. */
 export interface ConversationUserTurnView {
@@ -135,6 +136,8 @@ export interface ConversationTurnApiConfig {
   readonly baseUrl: string;
   /** Always the AC-01 authorized seam in production: the bearer is decided at each request. */
   readonly fetch: RuntimeHttpFetch;
+  /** CTKL-01 (D-CTKL-05): the phone's IANA zone, or null; the device's own when absent (tests inject it). */
+  readonly timeZone?: () => string | null;
 }
 
 /** The largest history page the server serves. The client asks for exactly this, or less. */
@@ -287,7 +290,8 @@ export class ConversationTurnApiClient {
     try {
       response = await this.config.fetch(this.sessionPath(sessionId), {
         method: 'POST',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        // CTKL-01 (D-CTKL-05): the phone's zone rides in a header, additively; the body's shape is unchanged.
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...timeZoneHeader((this.config.timeZone ?? deviceTimeZone)()) },
         body: JSON.stringify({ content: submission.content, idempotencyKey: submission.idempotencyKey }),
       });
     } catch (cause) {

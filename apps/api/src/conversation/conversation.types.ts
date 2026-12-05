@@ -73,6 +73,12 @@ export interface ConversationThreadKnowledge {
   relations: ConversationThreadKnowledgeRelation[];
   reading_count: number;
   readings: ConversationThreadKnowledgeReading[];
+  /**
+   * D-CTKL-14 (migration 0219): the opaque cursor of the next page - pass it back as `after` - or null on the last page.
+   * The Readings come in formation order (first bound to this topic first), so a walk by this cursor is complete while
+   * knowledge changes: nothing already read shifts, and what forms during the walk is read at its end.
+   */
+  next_after: string | null;
 }
 
 export interface ConversationTurn {

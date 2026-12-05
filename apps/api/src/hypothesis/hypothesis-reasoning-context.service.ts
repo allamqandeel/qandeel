@@ -6,12 +6,15 @@ import { HypothesisService } from './hypothesis.service';
 import { DISCUSSION_FOCUS_WINDOW_MS, HypothesisUserSignalRepository, type HypothesisDiscussionFocusRow } from './hypothesis-user-signal.repository';
 import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_READING_DOORS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_EVIDENCE_LINKS_PER_ROLE, MAX_READING_CONTEXT_CANDIDATES, MAX_READING_CONTEXT_DOOR, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type HypothesisReadingContextRow, type HypothesisRecord } from './hypothesis.types';
 import { READING_RANK_COLUMNS, fusedOrder, readingDoorsOf } from './reading-rank-fusion';
-import { DEFAULT_READING_CONTEXT_BUDGETS, READING_CONTEXT_BUDGETS, readingContextLimitBytes, type ReadingContextBudgets } from './reading-context-budget';
-import { hypothesisContextItemBytes, hypothesisRecommendationFixedBytes } from '../model-router/model-router.types';
+import { DEFAULT_READING_CONTEXT_BUDGETS, READING_CONTEXT_BUDGETS, readingContextLimitTokens, type ReadingContextBudgets } from './reading-context-budget';
+import { hypothesisContextItemBytes, hypothesisContextItemTokenUnits, hypothesisRecommendationFixedBytes, hypothesisRecommendationFixedTokenUnits } from '../model-router/model-router.types';
+import { INPUT_TOKEN_ESTIMATE_SCALE, tokensFromUnits } from '../model-router/input-token-estimate';
+import { HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import { reliableOnly } from './hypothesis-evidence-reliance';
 import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, type HypothesisReadingOutcome, type HypothesisReasoningContextResult, type HypothesisReasoningItem, type HypothesisReasoningTurn } from './hypothesis-reasoning-context.types';
 import { MAX_RETRIEVAL_QUERY_TERMS, memoryRetrievalTerms } from '../memory/memory-retrieval-terms';
 import { READING_QUERY_EMBEDDING, type ReadingQueryEmbedding, type ReadingQueryOutcome } from './reading-query-embedding';
+import { validTimeZone } from '../activity/activity.service';
 
 @Injectable()
 export class HypothesisReasoningContextService {
@@ -88,17 +91,27 @@ export class HypothesisReasoningContextService {
     // exactly as the request carries it (the rendered, escaped package the integrated assembler measures); the budget ends
     // the list, not a count, and a context built within it is never omitted whole by the atomic slice. A statement already
     // included is not sent twice. Every candidate here is one the database's doors found for THIS turn.
+    // QIR-004 Amendment A3: the budget is ESTIMATED TOKENS (the assembler's admission unit), and the slice's byte resource
+    // ceiling is held too, so the assembler can never omit what was built here.
     const role = turn?.role ?? 'REPLY';
     const tokens = (this.budgets ?? DEFAULT_READING_CONTEXT_BUDGETS)[role];
-    const limitBytes = readingContextLimitBytes(tokens);
+    const limitTokens = readingContextLimitTokens(tokens);
+    const limitUnits = limitTokens * INPUT_TOKEN_ESTIMATE_SCALE;
+    const limitBytes = HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES;
     const included: HypothesisReasoningItem[] = [];
     const includedIds = new Set<string>();
     const outcomes = new Map<string, HypothesisReadingOutcome>(candidates.filter((candidate) => !reliable.includes(candidate)).map(({ id }) => [id, 'WITHHELD']));
     const statements = new Set<string>();
-    const today = grounded ? { today: dayOf(new Date().toISOString()), timeZone: 'UTC' as const } : {};
+    // D-CTKL-05: one clock per context - the person's zone when their phone sent a valid IANA zone, else UTC, stated. `today`
+    // is server time read in that zone; `formedOn` / `lastRevisedOn` are the stored UTC instants read in the same zone.
+    const timeZone = validTimeZone(turn?.timeZone) ?? 'UTC';
+    const dayOf = dayIn(timeZone);
+    const today = grounded ? { today: dayOf(new Date()), timeZone } : {};
     // The envelope at its longest (every count at its largest, 'false' over 'true'): an upper bound of the one returned.
-    let usedBytes = hypothesisRecommendationFixedBytes({ contractVersion: HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT',
-      coverageState: 'AVAILABLE', candidateHypothesisCount: reliable.length, includedHypothesisCount: reliable.length, truncated: false, hypotheses: [], ...today });
+    const longest = { contractVersion: HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const,
+      coverageState: 'AVAILABLE' as const, candidateHypothesisCount: reliable.length, includedHypothesisCount: reliable.length, truncated: false, hypotheses: [], ...today };
+    let usedUnits = hypothesisRecommendationFixedTokenUnits(longest);
+    let usedBytes = hypothesisRecommendationFixedBytes(longest);
     for (const candidate of ordered) {
       this.validateLinks(candidate);
       const evaluation = evaluationsByTarget.get(candidate.id);
@@ -115,13 +128,14 @@ export class HypothesisReasoningContextService {
         } : { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION', targetVersion: candidate.version },
         ...(candidate.id === discussedId ? { userDiscussion: 'OPENED_FROM_UNDERSTANDING' as const } : {}),
         ...(underReview.has(candidate.id) ? { userContest: 'UNDER_REVIEW' as const } : {}),
-        ...(grounded ? groundingFacets(candidate as HypothesisReadingContextRow) : {}),
+        ...(grounded ? groundingFacets(candidate as HypothesisReadingContextRow, dayOf) : {}),
       };
       const statement = sameStatement(candidate.statement);
       if (statements.has(statement)) { outcomes.set(candidate.id, 'REDUNDANT'); continue; }
+      const itemUnits = hypothesisContextItemTokenUnits(item);
       const itemBytes = hypothesisContextItemBytes(item);
-      if (usedBytes + itemBytes > limitBytes) break;
-      included.push(item); includedIds.add(candidate.id); statements.add(statement); outcomes.set(candidate.id, 'INCLUDED'); usedBytes += itemBytes;
+      if (usedUnits + itemUnits > limitUnits || usedBytes + itemBytes > limitBytes) break;
+      included.push(item); includedIds.add(candidate.id); statements.add(statement); outcomes.set(candidate.id, 'INCLUDED'); usedUnits += itemUnits; usedBytes += itemBytes;
     }
     for (const { id } of candidates) if (!outcomes.has(id)) outcomes.set(id, 'BUDGET');
     // Not even the first item fits the role's budget: the reply goes without this context rather than with a cut item.
@@ -135,7 +149,7 @@ export class HypothesisReasoningContextService {
     // D-CTKL-09: why each candidate was selected stays beside the context, never inside it (the model is handed `context`).
     ...(grounded ? {
       selection: diagnostics(grounded, candidates, outcomes), meaningDoor: meaning === null ? 'OFF' as const : meaning.state,
-      budget: { role, tokens, limitBytes, usedBytes, saturatedDoors: saturatedDoors(grounded) },
+      budget: { role, tokens, limitTokens, usedTokens: tokensFromUnits(usedUnits), limitBytes, usedBytes, saturatedDoors: saturatedDoors(grounded) },
     } : {}) };
   }
 
@@ -214,9 +228,23 @@ function saturatedDoors(rows: readonly HypothesisReadingContextRow[]) {
 /** Two statements are the same when they differ only in Unicode form, case or spacing. */
 const sameStatement = (statement: string): string => statement.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
-/** The calendar day (UTC) of an instant: the only grain the model is given, never a time. */
-const dayOf = (instant: string): string => new Date(instant).toISOString().slice(0, 10);
-function groundingFacets(row: HypothesisReadingContextRow): Pick<HypothesisReasoningItem, 'formedOn' | 'lastRevisedOn' | 'topic' | 'fromConversationOn'> {
+/**
+ * D-CTKL-05: the calendar day (YYYY-MM-DD) of an instant read in one IANA zone - the only grain the model is given, never a
+ * time. The zone is already validated (validTimeZone, else 'UTC').
+ */
+function dayIn(timeZone: string): (instant: string | Date) => string {
+  const format = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  return (instant) => {
+    const part = Object.fromEntries(format.formatToParts(new Date(instant)).map(({ type, value }) => [type, value]));
+    return `${part.year}-${part.month}-${part.day}`;
+  };
+}
+/**
+ * `fromConversationOn` is the database's own day (0213 - 0218: `(created_at AT TIME ZONE 'UTC')::date`): the read returns a
+ * date, not the instant, so it cannot be re-read in the person's zone without a new read version (D-CTKL-05's open part,
+ * reported to the Product Owner). It is passed through unchanged.
+ */
+function groundingFacets(row: HypothesisReadingContextRow, dayOf: (instant: string) => string): Pick<HypothesisReasoningItem, 'formedOn' | 'lastRevisedOn' | 'topic' | 'fromConversationOn'> {
   return { formedOn: dayOf(row.created_at), lastRevisedOn: dayOf(row.updated_at), topic: row.topic_name, fromConversationOn: row.conversation_started_on };
 }
 function validText(value: unknown, max: number): value is string { return typeof value === 'string' && value.length > 0 && value.trim() === value && [...value].length <= max; }

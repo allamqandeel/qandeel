@@ -174,9 +174,15 @@ function classifyHypothesisResult(value: unknown): HypothesisForegroundOutcome {
  * rejected/failed classification on a hard Hypothesis failure. Telemetry can
  * never alter an outcome.
  */
-/** CTKL-01 (D-CTKL-04): the turn the Hypothesis read is grounded in - only when the caller named its conversation. */
+/**
+ * CTKL-01 (D-CTKL-04): the turn the Hypothesis read is grounded in - only when the caller named its conversation.
+ * D-CTKL-05: with the person's zone when their phone sent one (validated by the reasoning service; absent, UTC).
+ */
 const turnOf = (input: BoundedForegroundIntelligenceGatherInput): HypothesisReasoningTurn | undefined =>
-  input.sessionId === undefined ? undefined : { sessionId: input.sessionId, content: input.content, role: input.knowledgeRole ?? 'REPLY' };
+  input.sessionId === undefined ? undefined : {
+    sessionId: input.sessionId, content: input.content, role: input.knowledgeRole ?? 'REPLY',
+    ...(input.timeZone !== undefined ? { timeZone: input.timeZone } : {}),
+  };
 
 @Injectable()
 export class BoundedForegroundIntelligenceGathererService {

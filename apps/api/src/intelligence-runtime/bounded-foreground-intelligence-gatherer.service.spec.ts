@@ -73,6 +73,10 @@ describe('BoundedForegroundIntelligenceGathererService (QIR-003)', () => {
       expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token', { sessionId: 'session-1', content: 'hello', role: 'REPLY' });
       await gatherer.gather({ userId: 'user', accessToken: 'token', content: 'hello', path: 'FAST', sessionId: 'session-1', knowledgeRole: 'LIVE_CALL' });
       expect(hypothesisContext.build).toHaveBeenLastCalledWith('user', 'token', { sessionId: 'session-1', content: 'hello', role: 'LIVE_CALL' });
+      // D-CTKL-05: the person's zone, when the caller has one, is handed on as the turn's clock; absent, no key at all.
+      expect(Object.keys(hypothesisContext.build.mock.calls[1][2] as object)).not.toContain('timeZone');
+      await gatherer.gather({ userId: 'user', accessToken: 'token', content: 'hello', path: 'FAST', sessionId: 'session-1', timeZone: 'Africa/Cairo' });
+      expect(hypothesisContext.build).toHaveBeenLastCalledWith('user', 'token', { sessionId: 'session-1', content: 'hello', role: 'REPLY', timeZone: 'Africa/Cairo' });
     });
 
     it('launches BOTH source reads synchronously before either settles, and never re-issues either read', async () => {

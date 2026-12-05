@@ -98,6 +98,11 @@ export interface OrchestrateOptions {
    * as before. Never passed for a typed turn.
    */
   readonly liveReply?: LiveReplySink;
+  /**
+   * CTKL-01 (D-CTKL-05): the person's IANA zone as their phone sent it with the typed turn (`X-Qandeel-Time-Zone`). It only
+   * sets the clock the grounded reading context is read in (validated there; absent or invalid, UTC, stated).
+   */
+  readonly timeZone?: string;
 }
 
 interface VoiceReplyChannel {
@@ -437,6 +442,8 @@ export class ConversationOrchestratorService {
       const foregroundGatherPromise = this.foregroundIntelligenceGatherer.gather({
         // CTKL-01 (D-CTKL-04): the turn's own conversation grounds the Hypothesis read (0213).
         userId, accessToken, content: userTurn.content, path: selection.path, sessionId: userTurn.session_id,
+        // CTKL-01 (D-CTKL-05): the clock of that read - the person's zone, when their phone sent one.
+        ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
       });
       // The swallow handler is attached IMMEDIATELY so a hard gather failure
       // that settles while the Human Intelligence lane is still being awaited

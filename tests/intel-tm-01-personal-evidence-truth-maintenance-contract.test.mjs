@@ -33,6 +33,12 @@ const M0210 = '0210_intel_recovery_01_v1.sql';
 // read (E-C) withholds a Reading's words through the L3 core exactly as projection v2 does and states each evidence link's
 // present standing through L1; it is admitted to CALL each once and to redefine neither (held to exactly that below).
 const M0213 = '0213_cross_topic_knowledge_links_01_v1.sql';
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 D-CTKL-14 (0219, 2026-12-05; the Product Owner's decision of 2026-12-04),
+// declared: 0219 states the topic knowledge read as get_my_thread_knowledge_v2 - 0213's E-C body with the formation keyset
+// cursor - so it carries 0213's two consumer calls exactly: the L3 core once (the words withheld as projection v2 withholds
+// them) and L1 once (each evidence link's present standing). Admitted on exactly those terms and held to them below: it
+// redefines neither predicate.
+const M0219 = '0219_cross_topic_knowledge_links_01_thread_knowledge_keyset_v1.sql';
 const RECORD = 'docs/e2e/QANDEEL_INTEL_TM_01_PERSONAL_EVIDENCE_TRUTH_MAINTENANCE_IMPLEMENTATION_RECORD_v1.md';
 const MARK = ' -- INTEL-TM-01 (0151)';
 const AR = Object.freeze({
@@ -77,7 +83,8 @@ const shipped = Object.freeze({
   // else of L1 / L3; it is held to exactly what 0200 is held to below.
   m0210: read(`${MIGRATIONS}/${M0210}`),
   m0213: read(`${MIGRATIONS}/${M0213}`),
-  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
+  m0219: read(`${MIGRATIONS}/${M0219}`),
+  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
   api: apiSources(),
   mobileApi: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
   mobileCopy: read('apps/mobile/src/understanding/copy.ts'),
@@ -156,6 +163,13 @@ function migrationViolations(world) {
   const caseOf = (body) => body.slice(body.indexOf('CASE'), body.indexOf(' END', body.indexOf('CASE')) + 4).replace(/\s+/gu, ' ');
   if (l1 && l1Body0213 && caseOf(l1Body0213) !== caseOf(l1)) out.push('0213 §7c changes the standing law of 0186 E2');
   if (l1Body0213 && !/LANGUAGE plpgsql STABLE SET search_path=''/u.test(l1Body0213)) out.push('0213 §7c is not the parse-once plpgsql leaf');
+  // 0219 (D-CTKL-14): the read v2 calls the L3 core once and L1 once, as 0213's E-C does, and redefines neither.
+  const m0219 = code(world.m0219);
+  if ((m0219.match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 1
+    || (m0219.match(/public\.personal_evidence_standing_v1\(/gu) ?? []).length !== 1
+    || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(m0219)) {
+    out.push('0219 does more than call the L3 core once and L1 once');
+  }
   return out;
 }
 

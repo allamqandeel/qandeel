@@ -129,6 +129,24 @@ describe('S8B-05 CP2 the call turn engine (§3 – §8): voice in, a committed t
     expect(h.recognizer.sessions[0]!.finalizes).toBe(2);
   });
 
+  // CTKL-01 (D-CTKL-05): the call's validated zone (from its upgrade) is handed to the conversation with each turn; a call
+  // whose upgrade carried none hands no zone at all (its context is read in UTC).
+  it('hands the call\'s time zone to the conversation with the turn, and none when the upgrade carried none', async () => {
+    const h = harness(['مرحبا', 'تاني']);
+    await h.speak('loud', 400);
+    await h.speak('quiet', 1_000);
+    await until(() => h.requests.length === 1);
+    expect('timeZone' in h.requests[0]!).toBe(false);
+    await until(() => h.store.calls.includes('finishGeneration'));
+    await h.playAll(1);
+    h.channel.timeZone = 'Africa/Cairo';
+    await h.speak('loud', 400);
+    await h.speak('quiet', 1_000);
+    await until(() => h.requests.length === 2);
+    expect(h.requests[1]).toMatchObject({ timeZone: 'Africa/Cairo', content: 'تاني' });
+    h.stream.close();
+  });
+
   it('N1: a new turn while QANDEEL is still speaking closes the open exchange INTERRUPTED, with only what was heard', async () => {
     const h = harness(['احكيلي عن يومك', 'لحظة واحدة']);
     await h.speak('loud', 400);

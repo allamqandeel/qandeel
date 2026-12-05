@@ -108,6 +108,21 @@ describe('ConversationRepository write authority', () => {
     expect(JSON.parse((init as RequestInit).body as string)).toEqual({ p_thread_id: 'thread-1', p_alias: 'My manager' });
   });
 
+  // CTKL-01 D-CTKL-14 (migration 0219): the topic knowledge read goes through v2, the one read path (v1 is retired from
+  // every role), with exactly the page the service chose - an offset or the keyset cursor, the other null.
+  it('reads a topic\'s knowledge through get_my_thread_knowledge_v2 with the offset or the cursor (D-CTKL-14)', async () => {
+    const dataApi = { request: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<SupabaseDataApiService>;
+    const repository = new ConversationRepository(dataApi, serviceApiMock(), new CorrelationService());
+    await repository.readThreadKnowledge('user-token', 'thread-1', 32, { offset: null, after: null });
+    await repository.readThreadKnowledge('user-token', 'thread-1', 64, { offset: 64, after: null });
+    await repository.readThreadKnowledge('user-token', 'thread-1', 2, { offset: null, after: 'k1.42.3e7a2b1c-5d4e-4f6a-9b8c-1d2e3f4a5b6c' });
+    expect(dataApi.request.mock.calls.map(([token, path, init]) => [token, path, JSON.parse((init as RequestInit).body as string)])).toEqual([
+      ['user-token', 'rpc/get_my_thread_knowledge_v2', { p_thread_id: 'thread-1', p_limit: 32, p_offset: null, p_after: null }],
+      ['user-token', 'rpc/get_my_thread_knowledge_v2', { p_thread_id: 'thread-1', p_limit: 64, p_offset: 64, p_after: null }],
+      ['user-token', 'rpc/get_my_thread_knowledge_v2', { p_thread_id: 'thread-1', p_limit: 2, p_offset: null, p_after: 'k1.42.3e7a2b1c-5d4e-4f6a-9b8c-1d2e3f4a5b6c' }],
+    ]);
+  });
+
   it('retries a rename that gave way to the person\'s own commits (55P03), a bounded number of times (REPLAY-DIST-01 M-3)', async () => {
     const row = { thread_id: 'thread-1', alias: 'My manager', created_at: 'now' };
     const gaveWay = () => new DataApiError(409, { databaseCode: '55P03' });
