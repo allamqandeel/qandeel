@@ -141,6 +141,32 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
     await w.stop();
   });
 
+  it('T6-B4: an unreachable provider is settled as a counted, unpaid failure; a PARKED item is asked again at the next attempt the database sets, never in a loop', async () => {
+    jest.useFakeTimers({ now: Date.parse('2026-12-06T00:00:00Z') });
+    try {
+      const store = fakeStore([claimed('USER', 1, 'u1', null, 3), { outcome: 'WAITING', nextAttemptAt: new Date(Date.now() + 8_000).toISOString() }]);
+      const { w, semantic } = worker(store);
+      semantic.establishCallHalf.mockRejectedValueOnce(providerFailure('UNAVAILABLE'));
+      (w as unknown as { stopped: boolean }).stopped = false;
+      await w.drain(SESSION);
+      // The failure is settled with its truthful, unpaid class (0226 parks it with the doubling, capped at 300 s).
+      expect(store.settled).toEqual([{ half: 'USER', outcome: 'PROVIDER_FAILURE', failureCode: 'PROVIDER_UNREACHABLE' }]);
+      expect(store.claim).toHaveBeenCalledTimes(2);
+      // Nothing is asked before the database's next attempt: no claim, no provider call while the item is parked.
+      await jest.advanceTimersByTimeAsync(7_900);
+      expect(store.claim).toHaveBeenCalledTimes(2);
+      expect(semantic.establishCallHalf).toHaveBeenCalledTimes(1);
+      // At the next attempt the worker asks again once (the probe); the order is IDLE in this fake, so the drain ends.
+      await jest.advanceTimersByTimeAsync(200);
+      expect(store.claim).toHaveBeenCalledTimes(3);
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(store.claim).toHaveBeenCalledTimes(3);
+      await w.stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('a missing turn is an integrity failure; WAITING and BUSY end the drain without a claim being lost', async () => {
     const store = fakeStore([claimed('USER', 1, 'u1'), { outcome: 'WAITING', nextAttemptAt: new Date(Date.now() + 60_000).toISOString() }]);
     (store.readTurns as jest.Mock).mockResolvedValueOnce([]);
