@@ -49,8 +49,10 @@ export class HypothesisReasoningContextService {
     // CTKL-01 (0227) - candidate breadth is not the number supplied. The meaning door CONSIDERS the person's nearest current
     // Readings up to the door bound every door has; it OFFERS on its own only its evidence head - the Readings whose
     // similarity stands at least sqrt(2 ln n) of the person's own standard deviations above the person's own centre for
-    // this turn (the expected maximum of n unrelated Readings; measured to coincide with the fitted per-turn rule of record
-    // §18.3) - and, when none does, its single nearest. A considered Reading it does not offer is a row only when another
+    // this turn (the universal threshold: the asymptotic upper envelope of the maximum of n Gaussian background draws - a
+    // heuristic for non-Gaussian similarities whose background contains the relevant Readings themselves; chosen because at
+    // the calibration corpus's n = 170 it coincides with the per-turn rule fitted on its TRAIN split, record §18.3) - and,
+    // when none does, its single nearest. A considered Reading it does not offer is a row only when another
     // door brings it, and its meaning rank then corroborates that door in the fusion. So relevance evidence decides
     // candidacy (the doors), and the token budget below decides how much of it is sent - no k, no fixed share, no floor.
     const candidates: HypothesisRecord[] = grounded ? fusedOrder(grounded) : await this.hypotheses.listActiveForUser(userId, token);
@@ -184,7 +186,10 @@ export class HypothesisReasoningContextService {
       READING_RANK_COLUMNS.some((column) => value[column] !== null && (!Number.isSafeInteger(value[column]) || (value[column] as number) < 1)) ||
       // 0227: the meaning evidence is present exactly on a considered row - a boolean and a finite margin or null.
       (value.meaning_rank === null) !== (value.meaning_offered === null) || (value.meaning_offered !== null && typeof value.meaning_offered !== 'boolean') ||
-      (value.meaning_margin !== null && (value.meaning_rank === null || typeof value.meaning_margin !== 'number' || !Number.isFinite(value.meaning_margin)))) this.reject();
+      (value.meaning_margin !== null && (value.meaning_rank === null || typeof value.meaning_margin !== 'number' || !Number.isFinite(value.meaning_margin))) ||
+      // ... and n with it: a whole number of scored Readings, at least the row's own rank.
+      (value.meaning_rank === null) !== (value.meaning_scored === null) ||
+      (value.meaning_scored !== null && (!Number.isSafeInteger(value.meaning_scored) || value.meaning_scored < (value.meaning_rank as number)))) this.reject();
   }
 
   private validateHypothesis(value: HypothesisRecord, userId: string): void {
@@ -236,9 +241,14 @@ function diagnostics(rows: readonly HypothesisReadingContextRow[], fused: readon
       ...(row.meaning_rank === null ? {} : { meaning: { rank: row.meaning_rank, margin: row.meaning_margin, offered: row.meaning_offered as boolean } }), outcome };
   });
 }
-/** CTKL-01 (0215): a door whose rows reached the read's technical bound had more Readings behind it. */
+/**
+ * CTKL-01 (0215): a door whose rows reached the read's technical bound had more Readings behind it. 0227: the meaning door's
+ * rows are only what it offered or another door corroborated, so its breadth is judged from n, the Readings it scored - more
+ * than the bound means Readings beyond it could not be considered (reported, never silent).
+ */
 function saturatedDoors(rows: readonly HypothesisReadingContextRow[]) {
-  return HYPOTHESIS_READING_DOORS.filter((_, i) => rows.filter((row) => row[READING_RANK_COLUMNS[i]] !== null).length >= MAX_READING_CONTEXT_DOOR);
+  return HYPOTHESIS_READING_DOORS.filter((door, i) => rows.filter((row) => row[READING_RANK_COLUMNS[i]] !== null).length >= MAX_READING_CONTEXT_DOOR ||
+    (door === 'MEANING' && rows.some((row) => row.meaning_scored !== null && row.meaning_scored > MAX_READING_CONTEXT_DOOR)));
 }
 /** Two statements are the same when they differ only in Unicode form, case or spacing. */
 const sameStatement = (statement: string): string => statement.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();

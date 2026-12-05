@@ -29,9 +29,12 @@ const evaluation = (target: HypothesisRecord, id = 'evaluation'): ConfidenceEval
 });
 
 // CTKL-01 (0227): a fixture row the meaning door considered is, unless the test says otherwise, one it offered (v5's evidence
-// columns); a test of the breadth sets meaning_offered: false (with another door) explicitly.
-const offeredWhenConsidered = (extra: Partial<HypothesisReadingContextRow>): Partial<HypothesisReadingContextRow> =>
-  (extra.meaning_rank !== undefined && extra.meaning_rank !== null && extra.meaning_offered === undefined ? { meaning_margin: 4, meaning_offered: true, ...extra } : extra);
+// columns) out of 60 scored Readings (below the door bound: not saturated); a test of the breadth sets meaning_offered: false
+// (with another door) explicitly, and a test of saturation sets meaning_scored.
+const offeredWhenConsidered = (extra: Partial<HypothesisReadingContextRow>): Partial<HypothesisReadingContextRow> => {
+  if (extra.meaning_rank === undefined || extra.meaning_rank === null) return extra;
+  return { ...(extra.meaning_offered === undefined ? { meaning_margin: 4, meaning_offered: true } : {}), meaning_scored: 60, ...extra };
+};
 
 describe('HypothesisReasoningContextService', () => {
   let hypotheses: jest.Mocked<HypothesisService>, evidence: jest.Mocked<EvidenceService>, confidence: jest.Mocked<ConfidenceRepository>, service: HypothesisReasoningContextService;
@@ -112,7 +115,7 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
   const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
     ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
     selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_at: null,
-    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, meaning_margin: null, meaning_offered: null, ...offeredWhenConsidered(extra),
+    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, meaning_margin: null, meaning_offered: null, meaning_scored: null, ...offeredWhenConsidered(extra),
   });
   const make = (rows: HypothesisReadingContextRow[]) => {
     const hypotheses = {
@@ -257,7 +260,7 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
   const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
     ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
     selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_at: null,
-    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, meaning_margin: null, meaning_offered: null, ...offeredWhenConsidered(extra),
+    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, meaning_margin: null, meaning_offered: null, meaning_scored: null, ...offeredWhenConsidered(extra),
   });
   const make = (rows: HypothesisReadingContextRow[], queryEmbedding?: unknown, confidence?: unknown) => {
     const hypotheses = {
@@ -292,7 +295,7 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
 
   it('asks the meaning door once with the turn and passes the query of the configured model and dimensions', async () => {
     const embedder = fakeReadingEmbedder(768);
-    const { hypotheses, service } = make([row('a', { selection: 'MEANING', meaning_rank: 1 })], readingQueryEmbedding(embedder, 1000));
+    const { hypotheses, service } = make([row('a', { selection: 'MEANING', meaning_rank: 1 })], readingQueryEmbedding(embedder, 1000, 'OPEN'));
     const result = await service.build('user', 'token', { sessionId: 's', content: 'الشغل والمدير' });
     if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
     expect(embedder.calls).toBe(1);
@@ -307,7 +310,7 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
 
   it('degrades to the lexical doors when the embedding fails or times out, and never fails the context', async () => {
     for (const embedder of [fakeReadingEmbedder(768, { fail: () => true }), { configuration: fakeReadingEmbedder(768).configuration, embed: () => new Promise<never>(() => undefined) }]) {
-      const { hypotheses, service } = make([row('a', { recent_rank: 1 })], readingQueryEmbedding(embedder as never, 50));
+      const { hypotheses, service } = make([row('a', { recent_rank: 1 })], readingQueryEmbedding(embedder as never, 50, 'OPEN'));
       const result = await service.build('user', 'token', { sessionId: 's', content: 'كلام' });
       if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
       expect(hypotheses.listReadingContext.mock.calls[0][3]).toBeNull();
@@ -340,7 +343,7 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
   const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
     ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
     selection: 'TOPIC_CONTINUITY', topic_thread_id: 't', topic_name: 'الشغل', conversation_started_at: '2026-03-01T09:00:00+00:00',
-    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, meaning_margin: null, meaning_offered: null, ...offeredWhenConsidered(extra),
+    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, meaning_margin: null, meaning_offered: null, meaning_scored: null, ...offeredWhenConsidered(extra),
   });
   const make = (rows: HypothesisReadingContextRow[], options: { budgets?: { REPLY: number; LIVE_CALL: number }; reliance?: Record<string, string>; queryEmbedding?: unknown } = {}) => {
     const hypotheses = {
@@ -411,7 +414,7 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
       row('c55', { selection: 'READING_TERMS', reading_terms_rank: 3, meaning_rank: 55, meaning_margin: -0.2, meaning_offered: false })];
     const lexical = row('lex', { selection: 'READING_TERMS', reading_terms_rank: 1 });
     const all = [...head, ...corroborated, lexical];
-    const embedded = () => ({ queryEmbedding: readingQueryEmbedding(fakeReadingEmbedder(768), 1000) });
+    const embedded = () => ({ queryEmbedding: readingQueryEmbedding(fakeReadingEmbedder(768), 1000, 'OPEN') });
     const result = await available(make(all, embedded()).service);
     expect(result.context.hypotheses).toHaveLength(all.length);
     // The fusion sees the meaning door corroborate the lexical door: a considered Reading's meaning rank lifts it above the
@@ -432,7 +435,7 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
   });
 
   it('CTKL-01 (0227): a Reading that only the meaning door brought and did NOT offer is the breadth leaking - the read is refused whole', async () => {
-    const embedded = () => ({ queryEmbedding: readingQueryEmbedding(fakeReadingEmbedder(768), 1000) });
+    const embedded = () => ({ queryEmbedding: readingQueryEmbedding(fakeReadingEmbedder(768), 1000, 'OPEN') });
     const leak = [row('h0', { selection: 'MEANING', meaning_rank: 1 }), row('m30', { selection: 'MEANING', meaning_rank: 30, meaning_margin: 0.1, meaning_offered: false })];
     await expect(make(leak, embedded()).service.build('user', 'token', { sessionId: 's', content: 'x' })).rejects.toThrow(HypothesisReasoningInvariantError);
     // The same Reading corroborated by any other door is lawful.
@@ -445,6 +448,10 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
       { meaning_rank: 1, meaning_offered: null }, { meaning_rank: null, meaning_offered: true }, { meaning_rank: 2, meaning_offered: 'yes' as never },
       { meaning_rank: null, meaning_margin: 1.5 }, { meaning_rank: 3, meaning_offered: true, meaning_margin: Number.NaN },
       { meaning_rank: 3, meaning_offered: true, meaning_margin: '2' as never }, { meaning_rank: 3, meaning_offered: true, meaning_margin: Number.POSITIVE_INFINITY },
+      // n, the Readings the door scored: present exactly with a meaning rank, a whole number, at least that rank.
+      { meaning_rank: 3, meaning_offered: true, meaning_margin: 4, meaning_scored: null }, { meaning_rank: null, meaning_scored: 60 },
+      { meaning_rank: 3, meaning_offered: true, meaning_margin: 4, meaning_scored: 2 }, { meaning_rank: 3, meaning_offered: true, meaning_margin: 4, meaning_scored: 60.5 },
+      { meaning_rank: 3, meaning_offered: true, meaning_margin: 4, meaning_scored: '60' as never },
     ] as Array<Partial<HypothesisReadingContextRow>>) {
       const bad = { ...row('x', { topic_rank: 1 }), ...extra };
       await expect(make([bad]).service.build('user', 'token', { sessionId: 's', content: 'x' })).rejects.toThrow(HypothesisReasoningInvariantError);
@@ -477,18 +484,35 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
     expect(live.context.hypotheses.length).toBeLessThan((await available(service, 'REPLY')).context.hypotheses.length);
   });
 
+  it('CTKL-01 (0227): the meaning door is reported saturated when it scored more Readings than its breadth could consider, never silently', async () => {
+    const embedded = { queryEmbedding: readingQueryEmbedding(fakeReadingEmbedder(768), 1000, 'OPEN') };
+    const offered = (n: number) => [row('h', { selection: 'MEANING', meaning_rank: 1, meaning_scored: n }), row('t', { topic_rank: 1 })];
+    expect((await available(make(offered(170), embedded).service)).budget?.saturatedDoors).toEqual(['MEANING']);
+    expect((await available(make(offered(MAX_READING_CONTEXT_DOOR), embedded).service)).budget?.saturatedDoors).toEqual([]);
+  });
+
   it('a door that filled its technical bound is reported saturated - more Readings stood behind it, never silently', async () => {
     const rows = Array.from({ length: MAX_READING_CONTEXT_DOOR }, (_, i) => row(`r${i}`, { topic_rank: i + 1, ...(i < 3 ? { recent_rank: i + 1 } : {}) }));
     const result = await available(make(rows).service);
     expect(result.budget?.saturatedDoors).toEqual(['TOPIC_CONTINUITY']);
   });
 
-  it('CTKL-01 (0227): the door has no k to configure - an embedder alone opens it and the query reaches the read', async () => {
+  it('CTKL-01 (C-11.2, 0227): the operator gate CLOSED keeps the door closed exactly as before - nothing embedded, no query reaches the read', async () => {
     const embedder = fakeReadingEmbedder(768);
-    const { hypotheses, service } = make([row('a', { topic_rank: 1 })], { queryEmbedding: readingQueryEmbedding(embedder, 1000) });
+    const { hypotheses, service } = make([row('a', { topic_rank: 1 })], { queryEmbedding: readingQueryEmbedding(embedder, 1000, 'CLOSED') });
+    const result = await available(service);
+    expect(embedder.calls).toBe(0);
+    expect(hypotheses.listReadingContext.mock.calls[0][3]).toBeNull();
+    expect(result.meaningDoor).toBe('UNCALIBRATED');
+  });
+
+  it('CTKL-01 (0227): the gate OPEN embeds the turn and the query reaches the read carrying no k', async () => {
+    const embedder = fakeReadingEmbedder(768);
+    const { hypotheses, service } = make([row('a', { topic_rank: 1 })], { queryEmbedding: readingQueryEmbedding(embedder, 1000, 'OPEN') });
     const result = await available(service);
     expect(embedder.calls).toBe(1);
     expect(hypotheses.listReadingContext.mock.calls[0][3]).not.toBeNull();
+    expect(Object.keys(hypotheses.listReadingContext.mock.calls[0][3] ?? {}).sort()).toEqual(['dimensions', 'embedding', 'model']);
     expect(result.meaningDoor).toBe('QUERIED');
   });
 

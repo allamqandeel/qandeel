@@ -65,7 +65,7 @@ describe('CTKL-01 Reading embedding index cycle (0214)', () => {
 describe('CTKL-01 the turn\'s meaning query (0214)', () => {
   it('QUERIED with the configured model and dimensions; NO_QUERY for an empty turn without a call; DEGRADED on failure, never a throw', async () => {
     const embedder = fakeReadingEmbedder(768);
-    const query = readingQueryEmbedding(embedder, 1_000);
+    const query = readingQueryEmbedding(embedder, 1_000, 'OPEN');
     const queried = await query.embedQuery('الشغل');
     expect(queried.state).toBe('QUERIED');
     // CTKL-01 (0227): the query carries the configuration and the vector - and no k (the door has none).
@@ -73,16 +73,16 @@ describe('CTKL-01 the turn\'s meaning query (0214)', () => {
     if (queried.state === 'QUERIED') expect(queried.query).toMatchObject({ model: 'text-embedding-3-small', dimensions: 768 });
     await expect(query.embedQuery('   ')).resolves.toEqual({ state: 'NO_QUERY' });
     expect(embedder.calls).toBe(1);
-    await expect(readingQueryEmbedding(fakeReadingEmbedder(768, { fail: () => true }), 1_000).embedQuery('x')).resolves.toEqual({ state: 'DEGRADED' });
+    await expect(readingQueryEmbedding(fakeReadingEmbedder(768, { fail: () => true }), 1_000, 'OPEN').embedQuery('x')).resolves.toEqual({ state: 'DEGRADED' });
     const wrongLength: ReadingEmbedder = { configuration: embedder.configuration, embed: async () => [[1, 0]] };
-    await expect(readingQueryEmbedding(wrongLength, 1_000).embedQuery('x')).resolves.toEqual({ state: 'DEGRADED' });
+    await expect(readingQueryEmbedding(wrongLength, 1_000, 'OPEN').embedQuery('x')).resolves.toEqual({ state: 'DEGRADED' });
   });
 
   it('a slow provider is cut at the timeout and aborted', async () => {
     let aborted = false;
     const slow: ReadingEmbedder = { configuration: fakeReadingEmbedder(768).configuration, embed: (_texts, options) => new Promise((_, reject) => { options.signal?.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')); }); }) };
     const started = Date.now();
-    await expect(readingQueryEmbedding(slow, 60).embedQuery('x')).resolves.toEqual({ state: 'DEGRADED' });
+    await expect(readingQueryEmbedding(slow, 60, 'OPEN').embedQuery('x')).resolves.toEqual({ state: 'DEGRADED' });
     expect(aborted).toBe(true);
     expect(Date.now() - started).toBeLessThan(2_000);
   });

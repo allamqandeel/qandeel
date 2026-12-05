@@ -13,10 +13,15 @@ describe('CTKL-01 Reading embedder (0214)', () => {
     expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'off' })).toBeNull();
     expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai' })).toEqual({
       configuration: { model: OPENAI_EMBEDDING_MODEL, dimensions: DEFAULT_READING_EMBEDDING_DIMENSIONS },
-      queryTimeoutMs: 1_200, indexTimeoutMs: 15_000, indexIntervalMs: 30_000,
+      meaningDoor: 'CLOSED', queryTimeoutMs: 1_200, indexTimeoutMs: 15_000, indexIntervalMs: 30_000,
     });
-    // CTKL-01 (0227): the meaning door has no k to configure - the settings carry none, and the embedder alone opens the door.
+    // CTKL-01 (C-11.2 as amended by 0227): the meaning door is CLOSED unless an operator opens it (READING_MEANING_DOOR=open);
+    // it has no k to configure - the settings carry none.
     expect(Object.keys(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai' }) ?? {})).not.toContain('meaningDoorLimit');
+    for (const [value, door] of [['', 'CLOSED'], ['closed', 'CLOSED'], ['CLOSED', 'CLOSED'], ['open', 'OPEN'], [' Open ', 'OPEN']]) {
+      expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: value })?.meaningDoor).toBe(door);
+    }
+    expect(() => readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: '1' })).toThrow(/READING_MEANING_DOOR=open/u);
     // CTKL-01 (0216): one approved configuration - 768 dimensions, the default; every other length stops the API.
     expect(DEFAULT_READING_EMBEDDING_DIMENSIONS).toBe(768);
     expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: '768' })?.configuration.dimensions).toBe(768);
@@ -29,6 +34,9 @@ describe('CTKL-01 Reading embedder (0214)', () => {
       ...['0', '1', '8', '16', '64', '65', '2.5', 'many'].map((k) => ({ READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: k })),
       // The retired floor (0215) stops the API: it no longer means anything, and no operator may believe a floor applies.
       { READING_EMBEDDINGS: 'openai', READING_MEANING_MIN_SIMILARITY: '0.31' },
+      // The gate takes exactly open or closed: a k, a boolean or a typo stops the API.
+      ...['1', '16', 'true', 'yes', 'opened'].map((value) => ({ READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: value })),
+      { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open', READING_MEANING_DOOR_LIMIT: '1' },
       { READING_EMBEDDINGS: 'openai', READING_MEANING_MIN_SIMILARITY: '0.31', READING_MEANING_DOOR_LIMIT: '1' },
     ]) expect(() => readReadingEmbeddingsSettings(environment)).toThrow();
   });

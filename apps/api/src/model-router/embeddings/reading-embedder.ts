@@ -48,8 +48,18 @@ export interface ReadingEmbedder {
   embed(texts: readonly string[], options: { readonly timeoutMs: number; readonly signal?: AbortSignal }): Promise<number[][]>;
 }
 
+/**
+ * CTKL-01 (controlled amendment C-11.2 / QAN-BL-CTX-01, as amended by 0227): the meaning door is CLOSED unless an operator
+ * opens it. Closed: no turn is embedded (no per-turn provider call, no cost) and retrieval is exactly the lexical path
+ * (state UNCALIBRATED, as before 0227). Open: the turn is embedded and the database decides what the door offers - there is
+ * no k to set. The index worker is not gated by it (READING_EMBEDDINGS alone governs the index).
+ */
+export type ReadingMeaningDoor = 'OPEN' | 'CLOSED';
+
 export interface ReadingEmbeddingsSettings {
   readonly configuration: ReadingEmbeddingConfiguration;
+  /** READING_MEANING_DOOR: open | closed (the default). */
+  readonly meaningDoor: ReadingMeaningDoor;
   /** The turn's query embedding: bounded well inside the reply's shared foreground read budget; on expiry, no meaning door. */
   readonly queryTimeoutMs: number;
   /** One index batch. */
@@ -87,10 +97,19 @@ export function readReadingEmbeddingsSettings(environment: NodeJS.ProcessEnv): R
   }
   return {
     configuration: { model: OPENAI_EMBEDDING_MODEL, dimensions: dimensions as ReadingEmbeddingDimensions },
+    meaningDoor: meaningDoorGate(environment),
     queryTimeoutMs: integerSetting(environment, 'READING_EMBEDDING_QUERY_TIMEOUT_MS', QUERY_TIMEOUT_DEFAULT_MS, 100, 4_000),
     indexTimeoutMs: integerSetting(environment, 'READING_EMBEDDING_INDEX_TIMEOUT_MS', INDEX_TIMEOUT_DEFAULT_MS, 1_000, 60_000),
     indexIntervalMs: integerSetting(environment, 'READING_EMBEDDING_INDEX_INTERVAL_MS', INDEX_INTERVAL_DEFAULT_MS, 5_000, 3_600_000),
   };
+}
+
+/** READING_MEANING_DOOR: absent / empty = closed; open or closed (any case); anything else stops the API. */
+function meaningDoorGate(environment: NodeJS.ProcessEnv): ReadingMeaningDoor {
+  const raw = environment.READING_MEANING_DOOR?.trim().toLowerCase() || 'closed';
+  if (raw === 'open') return 'OPEN';
+  if (raw === 'closed') return 'CLOSED';
+  throw new Error('READING_MEANING_DOOR must be open or closed (unset means closed).');
 }
 
 /**
@@ -107,7 +126,7 @@ function refuseRetiredMeaningSettings(environment: NodeJS.ProcessEnv): void {
     throw new Error('READING_MEANING_MIN_SIMILARITY is retired (the meaning door has no similarity floor): remove it.');
   }
   if (environment.READING_MEANING_DOOR_LIMIT !== undefined && environment.READING_MEANING_DOOR_LIMIT.trim() !== '') {
-    throw new Error('READING_MEANING_DOOR_LIMIT is retired (0227: the meaning door has no k - it offers its evidence head, else the nearest): remove it.');
+    throw new Error('READING_MEANING_DOOR_LIMIT is retired (0227: the meaning door has no k - it offers its evidence head, else the nearest): remove it; READING_MEANING_DOOR=open opens the door.');
   }
 }
 

@@ -55,10 +55,13 @@ export interface HypothesisReadingContextRow extends HypothesisRecord {
   /**
    * CTKL-01 (0227, v5): on a row the meaning door CONSIDERED (meaning_rank set) - its margin over the person's own similarity
    * distribution for the turn (null with fewer than two scored Readings or no spread) and whether the door OFFERED it on its
-   * own (margin >= sqrt(2 ln n), else the nearest alone). Both null on a row without a meaning rank.
+   * own (margin >= sqrt(2 ln n), else the nearest alone), and meaning_scored - n, the person's current Readings the door
+   * scored for the turn (when n exceeds the door bound, the door's breadth was saturated: reported, never silent). All three
+   * null on a row without a meaning rank.
    */
   meaning_margin: number | null;
   meaning_offered: boolean | null;
+  meaning_scored: number | null;
 }
 /** CTKL-01 (0214): the turn's embedding, of the one configuration the index holds; the meaning door opens only with it. */
 export interface ReadingContextQuery {

@@ -88,11 +88,11 @@ export interface HypothesisReasoningBudget {
 }
 
 /**
- * CTKL-01 (0214): whether the meaning door was asked this turn - OFF (no embedder), NO_QUERY, QUERIED or DEGRADED. 0227 retired
- * UNCALIBRATED: the door has no k to configure (its breadth is the door bound and what it offers is its evidence head), so an
- * embedder alone opens it.
+ * CTKL-01 (0214): whether the meaning door was asked this turn - OFF (no embedder), NO_QUERY, UNCALIBRATED (the operator gate
+ * READING_MEANING_DOOR is closed: nothing embedded, the lexical path only), QUERIED or DEGRADED. Since 0227 the door has no k:
+ * open, its breadth is the door bound and what it offers is its evidence head.
  */
-export type HypothesisMeaningDoorState = 'OFF' | 'NO_QUERY' | 'QUERIED' | 'DEGRADED';
+export type HypothesisMeaningDoorState = 'OFF' | 'NO_QUERY' | 'UNCALIBRATED' | 'QUERIED' | 'DEGRADED';
 
 /** CTKL-01: the turn a grounded context is built for - the conversation it belongs to and the words just said. */
 export interface HypothesisReasoningTurn {
