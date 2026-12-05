@@ -333,8 +333,9 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-VIS-05` | Late Live Delivery: After Some Commits the Map Issues No Projection Read for 5 – 17 s, With No HTTP Error | `SEMANTIC-ZOOM-RICHNESS-01` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-09` | A Reading Changed Outside the Conversation (Session-less: «I see it differently», a Direct Transition, PG-02 Re-evaluation) Is Never Disclosed to the Live Session That Is Open | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-10` | A Topic Relation Recorded After the Live Head Moved On Changes an Already Sealed Historical Position After the Fact; the Client Never Re-reads Sealed Entries | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `MEDIUM` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-11` | The QIR-004 Atomic 24,576-Byte Hypothesis + Recommendation Slice Binds the Reply's Knowledge Context Before Any Count; a Maximal Reading Never Fits | `UNASSIGNED` | `HIGH` | `OPEN — UNASSIGNED` |
+| `QAN-BL-INTEL-11` | The QIR-004 Atomic 24,576-Byte Hypothesis + Recommendation Slice Binds the Reply's Knowledge Context Before Any Count; a Maximal Reading Never Fits | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-12` | Five Structured Brain Roles' Schemas Are Rejected by OpenAI Strict Structured Output (HTTP 400 `invalid_json_schema`): They Fail Closed on Every Call Under `MODEL_PROVIDER=openai` | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `CRITICAL` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-13` | Live Intelligence & Analysis Execution: Post-response Serialised Behind the Session Lease (Long Live Calls Diverge; Multi-user Head-of-Line Blocking) — CRITICAL — ACTIVE TASK 6 CLOSURE BLOCKER — OWNED BY CROSS-TOPIC-KNOWLEDGE-LINKS-01 | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `CRITICAL` | `DEFERRED — OWNED` |
 
 ---
 
@@ -5443,9 +5444,6 @@ authorizes implementation (BG-07).
 Admitted by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` CP-1 (2026-12-03; effective from the merge of its pull request). Nothing here
 authorizes implementation beyond that task's own authorization (BG-07).
 
-## 6. Tombstones
-
-
 ### `QAN-BL-INTEL-11` — The QIR-004 Atomic 24,576-Byte Hypothesis + Recommendation Slice Binds the Reply's Knowledge Context Before Any Count; a Maximal Reading Never Fits
 
 - **Origin.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` Adaptive Knowledge Context (migration `0215`, 2026-12-05, under the
@@ -5460,9 +5458,18 @@ authorizes implementation beyond that task's own authorization (BG-07).
   Recommendation, is a controlled change with a cost and latency consequence the real-provider TTFT measurement must
   inform. CTKL-01 implements no change to it.
 - **Owner.** `UNASSIGNED` — a Product Owner decision (raise the slice, split it, or keep it) is required before any task
-  owns it.
+  owns it. *(As admitted; superseded below.)*
+- **The Product Owner's decision and its resolution (local, 2026-12-05; effective from the merge of its pull request).** The
+  Product Owner decided a token-based measured budget inside this task (the Final Corrective Execution & CP-2 Completion
+  directive §5). QIR-004 Amendment A3 (`docs/integrated-context-budget-conflict-resolution-v1.md`, A3.1 – A3.9; commit
+  `f466bdd8`) makes estimated input tokens of the full serialized request the admission unit; the Hypothesis +
+  Recommendation slice admits by 6,144 estimated tokens and 24,576 bytes stays its resource ceiling, so a maximal canonical
+  Arabic Reading fits; atomicity is kept ([record](e2e/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md) §18.7). The
+  decision gave the item its owner, so it is re-owned here; it is not tombstoned before the pull request merges (BG-04 needs
+  the PR and SHA). Closed with this task's closure.
+- **Owner.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (re-owned 2026-12-05 by the Product Owner's decision executed in this task).
 - **Severity.** `HIGH`.
-- **Status.** `OPEN — UNASSIGNED` (a Product Owner decision is required before any task owns it).
+- **Status.** `DEFERRED — OWNED` (was `OPEN — UNASSIGNED` until the Product Owner's decision).
 
 
 ### `QAN-BL-INTEL-12` — Five Structured Brain Roles' Schemas Are Rejected by OpenAI Strict Structured Output (HTTP 400 `invalid_json_schema`): They Fail Closed on Every Call Under `MODEL_PROVIDER=openai`
@@ -5486,6 +5493,72 @@ authorizes implementation beyond that task's own authorization (BG-07).
   acceptance.
 - **Severity.** `CRITICAL` (for the OpenAI adoption).
 - **Status.** `DEFERRED — OWNED`.
+
+### `QAN-BL-INTEL-13` — Live Intelligence & Analysis Execution: Post-response Serialised Behind the Session Lease (Long Live Calls Diverge; Multi-user Head-of-Line Blocking) — CRITICAL — ACTIVE TASK 6 CLOSURE BLOCKER — OWNED BY CROSS-TOPIC-KNOWLEDGE-LINKS-01
+
+- **Origin.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01`'s analysis-backlog investigation (2026-12-05, the Product Owner's decision
+  "F-7 & Analysis Backlog", item 3; commit `ea84938d`; the [record](e2e/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md)
+  §18.6, the M1 question), then the Product Owner's "Live Intelligence & Analysis Execution Recovery" decision and its
+  "Durable Semantic Recovery" clarification (2026-12-05), which made the correction this task's work. Admitted at the
+  Product Owner's explicit designation (BG-06) after the identifier was checked free. **It is not moved here so that the task
+  can close (BG-01 is not relaxed):** it is a current blocker of Task 6, fixed inside Task 6, and Task 6 does not close while
+  it is open.
+- **Finding.** Post-response intelligence was serialised behind the `0191` session lease:
+  1. during a live call the session's post-response execution held the session lease across its provider calls, so with
+     the call-analysis worker's own chain a long live call diverged whatever the instance count (modelled: 45 minutes, 146
+     outstanding, 12 turns quarantined at the five-attempt cap with their Reading generation lost);
+  2. a short lease around each clock-advancing write still waited behind the worker's whole-item lease (modelled: a
+     30-minute call, 25 of 151 turns never completed, p50 lag 912 s);
+  3. the analysis commits refused `STALE` on Same-SP advances made by post-response writes that are not inputs of the
+     analysis — a false conflict paid as re-evaluations and, at three, `PROVIDER_FREE` units (lost live knowledge);
+  4. one serial consumer loop per process served every person: an unrelated person's single turn waited behind another's
+     burst; and the first form of the fair consumer still blocked people behind each other through its shared hold and its
+     cross-instance hand-off (modelled: stability and fairness FAIL from 4 people at K = 4).
+- **Evidence.** The record §18.6 and §18.11; the measurement `E:/QANDEEL_REPORTS/CTKL-01/AEA_MEASUREMENT_v1.md` (outside the
+  repository). Every load figure is MODELLED (the production consumer, dispatcher and permit gate against fakes; measured
+  Luna latencies; a modelled database round trip), never measured on a database, a provider or a device.
+- **Implemented locally (2026-12-05; on the branch of Draft pull request #427, after its pushed head `bc8c0be1`; not
+  pushed, not merged; the controlled amendment's C-14 and C-15).** Commits `78322b63` (readiness `0220`, durable semantic
+  recovery `0221`, the fair consumer), `5129a4f7` (exact-input revalidation `0222`; post-response takes no session lease;
+  the write lease retired before shipping), `7a824641` (the amendment), `8be1a675` (capture source order `0223`; the
+  integrity verifier S1 – S8, N1 – N4), `d3128e53` (`FRONTIER_NOT_ESTABLISHED` bound to `FRONTIER_NEVER` only; the acquire's
+  concurrent-redelivery race, `verify-migration-0220` E7 with its negative control), `cfa84703` (the consumer's hold of 64
+  and 4 per person, the lane-done wake, one fenced `touchMany` per beat). Modelled after: a 30-minute live call completes
+  151 / 151 (p50 42.9 s, at most 7 outstanding); a single person's text and live sessions of 30 / 60 / 90 minutes lose
+  nothing; valve releases 0 in every configuration; 4 people / 2 instances text / live inflation 17.7 / 160.1 s → 0 / 0.1
+  s; lost 0, duplicates 0, order violations 0 in every configuration and fault case.
+- **Done since:** the bounded real-Luna check of `0223` (commit `f5af7948`; record §18.13): in Egyptian Arabic, MSA and
+  English, an intention and then its negation in the backlog order; under `0223` Luna's ending of turn 1's Memory was
+  applied in 3 / 3, and the same recorded answer against `0186`'s bodies dropped it silently in 3 / 3 (the result still
+  `UNDERSTANDING_RECORDED`); USD 0.001660 for 6 requests; the capture stage only, one run per language, not a behaviour rate.
+- **What remains.**
+  - HONOR CP-2 session 2, which needs the Product Owner to connect the phone (record §18.12);
+  - the Product Owner's decisions (record §18.11.8): M2, parallel branches inside one execution (modelled −9 to −15 %
+    compute, −11 to −16 s live p50; forbidden by QIR-005 §5.2 without an amendment; not implemented);
+    `INDETERMINATE_EFFECT` on instance death (about 2 turns per fault lose their remaining effects; a provider-effect
+    re-claim risks only a duplicate paid call, not duplicate knowledge, and needs a fenced re-claim migration and a
+    QIR-005 / AI-COST budget amendment; `MEMORY_WRITE` stays quarantined); the D-3 interpretation (the worker keeps its
+    claim-time lease through provider computation); `PARKED` reads `PENDING` with no ceiling; the user-visible change (a
+    failed written establishment that was durably queued answers 200 instead of 503); `k = 1` provisional; the per-person
+    hold cap returns entries to the 30 s reclaim (64 at 4 people / 2 instances); the residual load findings (8 people / 2
+    instances marginal interference, 1.67 against 1.57; 16 people / 3 instances at an offered load of 0.9 inflated, 27.4 /
+    127.4 s, and fair at K = 8; over-capacity configurations grow by definition);
+  - the push, and CI on the pushed head.
+- **Closure condition.** The Product Owner's acceptance criteria 1 – 12 for this correction, restated verbatim with their
+  evidence in the record §18.11.7 (MET: 1, 2, 5, 6, 8, 10; MET locally with a pending check: 9, 12; PARTIAL: 3, 4, 7, 11), are
+  all met or their residual is disposed of by the Product Owner, with HONOR session 2 and the decisions above (the real-Luna
+  check is done, §18.13). The closing change then tombstones this item with the PR and SHA; otherwise it stays the active
+  blocker.
+- **Owner.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (`RECOVERY-01` Task 6).
+- **Severity.** `CRITICAL`.
+- **Status.** `DEFERRED — OWNED` (the register's status for an open item with one named owner; it is not deferred work: it is
+  being implemented now inside Task 6 and is not moved to a deferred production-blocker category, per the Product Owner's
+  directive) — **CRITICAL — ACTIVE TASK 6 CLOSURE BLOCKER — OWNED BY CROSS-TOPIC-KNOWLEDGE-LINKS-01**.
+
+Admitted by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (2026-12-05, at the Product Owner's designation; effective from the merge of its
+pull request). Nothing here authorizes implementation beyond that task's own authorization (BG-07).
+
+## 6. Tombstones
 
 ### `QAN-BL-INTEL-01` — Personal Evidence Invalidation → Derived Understanding Re-evaluation (PG-02)
 
@@ -6530,19 +6603,30 @@ Tombstoned by `MAP-RECOVERY-01` under the Product Owner's Final Correction & Com
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 68 |
+| `DEFERRED — OWNED` | 71 |
 | `VALIDATION — OPEN` | 7 |
 | `OPEN — UNASSIGNED` | 19 |
 | `CLOSED — TOMBSTONE` | 40 |
-| **Total** | **134** |
+| **Total** | **137** |
 
 | Severity | Count |
 | --- | ---: |
-| `HIGH` | 73 |
+| `CRITICAL` | 2 |
+| `HIGH` | 74 |
 | `MEDIUM` | 56 |
 | `LOW` | 5 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`CROSS-TOPIC-KNOWLEDGE-LINKS-01`, the Final Corrective Execution and the Analysis Execution Architecture correction,
+2026-12-05; local, effective from the merge of its pull request; not the closing change):* 137 items (133 `QAN-BL-*` and
+`OPEN-06`, `OPEN-08`, `OPEN-09`, `OPEN-19`). It covers three changes since the last recount line (134): `QAN-BL-INTEL-11`
+(`HIGH`) and `QAN-BL-INTEL-12` (`DEFERRED — OWNED`, `CRITICAL`), admitted by the Overnight Review change without a recount
+line; `QAN-BL-INTEL-11` re-owned to `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (`OPEN — UNASSIGNED` → `DEFERRED — OWNED`) by the Product
+Owner's QIR-004 Amendment A3 decision; and `QAN-BL-INTEL-13` (`DEFERRED — OWNED`, `CRITICAL`) admitted. Counted mechanically
+from the §4 index, one row per ID, the four `OPEN-*` rows included: 71 / 7 / 19 / 40 by status, 2 / 74 / 56 / 5 by severity
+(`CRITICAL` / `HIGH` / `MEDIUM` / `LOW`; `CRITICAL` is the value the index carries for `QAN-BL-INTEL-12` and
+`QAN-BL-INTEL-13`, beyond the §2 taxonomy, as the Product Owner classified them).
 
 *Recount (`CROSS-TOPIC-KNOWLEDGE-LINKS-01` CP-1, the Product Owner's Final PO Decisions, Controlled Contract Amendment &
 Parallel Execution Authorization, 2026-12-03; effective from the merge of its pull request):* 134 items, with
@@ -8741,6 +8825,30 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
   the reason `0215` exists, recorded with numbers (record §16.5).
 - **Index after this change: unchanged — 134 items; 68 / 7 / 19 / 40 by status, 73 / 56 / 5 by severity.**
 
+### `CROSS-TOPIC-KNOWLEDGE-LINKS-01` — the Final Corrective Execution and the Analysis Execution Architecture correction (2026-12-05; local, effective from the merge of its pull request; not the closing change)
+
+- **The Product Owner's directives (2026-12-05):** "Final Corrective Execution & CP-2 Completion", "PO Decision: F-7 &
+  Analysis Backlog", "Live Intelligence & Analysis Execution Recovery" and its "Durable Semantic Recovery" clarification.
+  Delivered locally on the branch of Draft pull request #427 after its pushed head `bc8c0be1`; not pushed, not merged (the
+  [record](e2e/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md) §18).
+- **Admitted (BG-06, at the Product Owner's designation):** `QAN-BL-INTEL-13` (`CRITICAL`, owner
+  `CROSS-TOPIC-KNOWLEDGE-LINKS-01`) — CRITICAL — ACTIVE TASK 6 CLOSURE BLOCKER — OWNED BY CROSS-TOPIC-KNOWLEDGE-LINKS-01. Its
+  correction is implemented locally (migrations `0220` – `0223`, record §18.11); it is a current blocker of this task, not
+  laundered (BG-01): Task 6 does not close while it is open.
+- **Re-owned:** `QAN-BL-INTEL-11` to `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (`OPEN — UNASSIGNED` → `DEFERRED — OWNED`), because the
+  Product Owner decided QIR-004 Amendment A3 inside this task (commit `f466bdd8`; record §18.7); tombstoned by the closing
+  change with the PR and SHA.
+- **Placement corrected, no field changed:** the bodies of `QAN-BL-INTEL-11` and `QAN-BL-INTEL-12`, open items, had been
+  inserted below the §6 Tombstones heading when they were admitted; they now stand in §5 with `QAN-BL-INTEL-13`.
+- **Unchanged, with progress in the record:** `QAN-BL-INTEL-12` (corrected and re-verified, §17.8; the effort sweep, §18.4);
+  `QAN-BL-VOICE-10` (F-01 recovery delivered with HONOR device evidence, §18.2; its disposition is the closing change's);
+  `QAN-BL-INTEL-09`, `QAN-BL-INTEL-10`, `QAN-BL-VIS-05` (CP-2's mobile half delivered, §18.10; HONOR session 2 pending,
+  §18.12); `QAN-BL-CTX-01` (not reopened, §17.6).
+- **Evidence appended:** the bounded real-Luna check of `0223` (commit `f5af7948`, record §18.13) in `QAN-BL-INTEL-13`.
+- **Tombstoned:** none. The task is not closing in this change.
+- **Index after this change: 137 items (adds `QAN-BL-INTEL-13`; the one recount line in §7 also covers `QAN-BL-INTEL-11`
+  and `QAN-BL-INTEL-12`); 71 / 7 / 19 / 40 by status, 2 / 74 / 56 / 5 by severity (`CRITICAL` / `HIGH` / `MEDIUM` / `LOW`).**
+
 ## 8. What is deliberately not in this backlog
 
 - **Current unresolved blockers.** By BG-01 they do not belong here at all.
@@ -8831,7 +8939,7 @@ Inherited after T-12 closure reconciliation:
 | `CI-ANDROID-01 — Android Emulator CI Infrastructure Reliability` | `QAN-BL-CI-03` (admitted by S8A-04's closing change; identifier the Product Owner's) |
 | `PUB-REV-01 — Published Topic Revisions & Version-Continuous Public Discussion` | `QAN-BL-PUB-REV-01` (`PRE-LAUNCH BLOCKER`; admitted by S8A-05's closing change at the Product Owner's designation, 2026-10-27; must be done and tested before Stage 9 opens production publishing) |
 | `LA-VIS-01 — Living Analysis graphics-only fidelity upgrade` | none — no item names it; `QAN-BL-VIS-01` observed and left `OPEN — UNASSIGNED` (not closed by LA-VIS-01); `QAN-BL-CW-03` left `DEFERRED — OWNED`, unchanged; none admitted |
-| `CROSS-TOPIC-KNOWLEDGE-LINKS-01 — Knowledge Across Conversations, Topics and Time` | `QAN-BL-INTEL-09` (admitted by `LIVE-KNOWLEDGE-MOTION-01`; included in this contract, D-CTKL-01). *CP-1 (2026-12-03; local; effective from the merge of its pull request):* admitted `QAN-BL-INTEL-10`; evidence appended to `QAN-BL-CTX-01`; `QAN-BL-VIS-05` is re-owned to `CTKL-01/SRS` at `SEMANTIC-ZOOM-RICHNESS-01`'s closure (D-CTKL-02). *Targeted completion (2026-12-04; local; the Product Owner's CP-1 Conditional Acceptance, engineering only):* evidence appended to `QAN-BL-CTX-01` (the retrieval portion addressed, the residual with its owner), `QAN-BL-INTEL-09` and `QAN-BL-INTEL-10` (conditional; open until CP-2's integrated evidence); none admitted, none tombstoned |
+| `CROSS-TOPIC-KNOWLEDGE-LINKS-01 — Knowledge Across Conversations, Topics and Time` | `QAN-BL-INTEL-09` (admitted by `LIVE-KNOWLEDGE-MOTION-01`; included in this contract, D-CTKL-01). *CP-1 (2026-12-03; local; effective from the merge of its pull request):* admitted `QAN-BL-INTEL-10`; evidence appended to `QAN-BL-CTX-01`; `QAN-BL-VIS-05` is re-owned to `CTKL-01/SRS` at `SEMANTIC-ZOOM-RICHNESS-01`'s closure (D-CTKL-02). *Targeted completion (2026-12-04; local; the Product Owner's CP-1 Conditional Acceptance, engineering only):* evidence appended to `QAN-BL-CTX-01` (the retrieval portion addressed, the residual with its owner), `QAN-BL-INTEL-09` and `QAN-BL-INTEL-10` (conditional; open until CP-2's integrated evidence); none admitted, none tombstoned. *Overnight Review (2026-12-05; local):* admitted `QAN-BL-INTEL-11` and `QAN-BL-INTEL-12`. *Final Corrective Execution and the Analysis Execution Architecture correction (2026-12-05; local; not the closing change):* admitted `QAN-BL-INTEL-13` (CRITICAL — ACTIVE TASK 6 CLOSURE BLOCKER — OWNED BY CROSS-TOPIC-KNOWLEDGE-LINKS-01); `QAN-BL-INTEL-11` re-owned to this task (QIR-004 Amendment A3); none tombstoned |
 | `PROD-RETRY-01 — Data API 40001 Retry Hazard Closure` | `QAN-BL-PROD-06` — scope amended and resolved in the repository (migration `0150`); re-owned by its closing change to `HOSTED-DEPLOY-01` (not tombstoned: `0150` is not deployed); admitted `QAN-BL-PROD-07` |
 | `HOSTED-DEPLOY-01 — Hosted Database Catch-up Deployment & Data API Retry Gate` | `QAN-BL-PROD-06` — the hosted deployment gate; closes only on evidence read on the hosted project itself; `QAN-BL-PROD-08` (admitted by S6-06 CP1; listed here by ACCT-DEL-01); `QAN-BL-PROD-09` (admitted by ACCT-DEL-01's closing change, 2026-10-17, at the Product Owner's direction: a **mandatory condition** — no World opens in production without an automated, fail-closed account-deletion coverage check read on the hosted project); `QAN-BL-PROD-10` (admitted by S6-07's closing change, 2026-10-18: a photo object lost from the store blocks its owner's export bundle); `QAN-BL-PROD-11` (admitted by S8B-07 CP1-B, 2026-11-08; listed here by S8B-07 R-5; narrowed by R-5 to the `TRANSIENT_HANDOVER_DEGRADED` receiver and its alert); `QAN-BL-PROD-12` (admitted by S8B-07 R-5, 2026-11-09: V-24b under CP2-A's real video load, V-35b, Replay / Live Voice pool isolation and the Replay pool's general alerts) |
 | `PROD-RETRY-02 — Post-v16 Data API Retry Semantics` | `QAN-BL-PROD-07` |

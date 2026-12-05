@@ -17,7 +17,7 @@ k = 1 PROVISIONAL by the Product Owner's clarification, the E-C keyset cursor 02
 0217, as C-13; QIR-004 Amendment A3; F-01; §5.10) — THE "PO Decision: F-7 & Analysis Backlog" (2026-12-05; §5.11) — THE
 "Live Intelligence & Analysis Execution Recovery" DECISION AND ITS "Durable Semantic Recovery" CLARIFICATION (2026-12-05;
 the Analysis Execution Architecture as C-14, migrations 0220 – 0222, and the capture source order as C-15, migration
-0223 being implemented; QAN-BL-INTEL-13, ITS MEASUREMENT IN THE RECORD §18.11) — CP-2 DELIVERED LOCALLY IN PART, ITS HONOR DEVICE EVIDENCE PENDING — THE COMMITS AFTER THE REMOTE HEAD bc8c0be1
+0223, verified locally; QAN-BL-INTEL-13, ITS MEASUREMENT IN THE RECORD §18.11, THE ACTIVE CLOSURE BLOCKER) — CP-2 DELIVERED LOCALLY IN PART, ITS HONOR DEVICE EVIDENCE PENDING — THE COMMITS AFTER THE REMOTE HEAD bc8c0be1
 NOT PUSHED — NOT MERGED — NOT EFFECTIVE`. It binds only when the CROSS-TOPIC-KNOWLEDGE-LINKS-01 pull request
 merges on the Product Owner's explicit authorization. Until then every provision it amends stays in force as written.
 Every statement below that a limit is removed, an item resolved or an observer unchanged is **conditional on CP-2's
@@ -374,8 +374,13 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
    completes first may be analysed first, at its real acquisition time.
 6. **Bounded, fair concurrency.** The consumer runs up to `POST_RESPONSE_CONCURRENCY` dispatches at once (default 4,
    bounded 1..16), at most one per person per process (the person's lane), serving the ready lanes round-robin and
-   holding at most twice that many entries; a lane runs its first ready entry, so an event published out of order never
-   waits behind its own successor. The deadlock valve: when the hold is full and every held entry waits, the newest held
+   holding at most `POST_RESPONSE_HOLD_LIMIT` entries (default 64, bounded 8..256; it replaced a hold of twice the
+   concurrency, commit `cfa84703`), at most `POST_RESPONSE_USER_HOLD_LIMIT` of them for one person (default 4, bounded
+   1..32: over it, the person's newest entry that no other held entry of theirs waits on is let go, not acknowledged, and
+   returns through the 30 s reclaim); a lane runs its first ready entry, so an event published out of order never
+   waits behind its own successor. When a dispatch's owner has acknowledged it, it publishes the person's id on
+   `qandeel:post-response:lane-done:v1` (best effort, a user UUID only), which wakes that person's successor on any
+   instance; the backoff stays the fallback. The heartbeat refreshes every held entry in one fenced round trip. The deadlock valve: when the hold is full and every held entry waits, the newest held
    entry whose pending predecessor is not held by this process is let go (not acknowledged; reclaimed after the 30 s
    window); an entry waiting on its frontier, or on a predecessor held here, is never let go. A non-terminal dispatch or a failure is retried in-process after a fixed 30 s, so a genuine failure still
    quarantines at its fifth attempt after today's 120 s window, never sooner. The shared permits still bound real
@@ -421,7 +426,7 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
     lease under the `v1` rule left 50 not completed with 186 false stale refusals. **The measurement that decides
     `QAN-BL-INTEL-13` is recorded in the record §18.11**; no device or real-provider proof of C-14 is claimed here.
 
-### C-15 — A later message may act on a Memory by source order, not by acquisition time (`QAN-BL-INTEL-13`, AEA-DESIGN-v1 Addendum E; `0223`, being implemented)
+### C-15 — A later message may act on a Memory by source order, not by acquisition time (`QAN-BL-INTEL-13`, AEA-DESIGN-v1 Addendum E; `0223`, commit `8be1a675`)
 
 1. **The defect.** `complete_post_response_personal_capture_v4` (`0186`) lets a capture forget, correct, end, confirm or
    restate only a Memory whose ACQUISITION time is earlier than the capture's SOURCE TURN time
@@ -438,8 +443,9 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
    knowledge-acquisition time, applied to corrections. One internal rule is shared by the known-memories read and the
    write, so what the provider is shown is exactly what it may act on; a proposed operation that is skipped becomes
    visible (content-free). It restores correctness with no trade-off.
-3. **Not yet verified.** `0223` is being implemented at this text; its verification is pending and will be recorded in
-   the record §18.11. Nothing here claims it passed.
+3. **Verified locally (commit `8be1a675`).** `verify-migration-0223` 9 / 9 with its negative controls N1 / N2, and the
+   integrity verifier's S1 / S1c (intention then negation, both orders reach the same outcome), on a fresh chain; recorded
+   in the record §18.11. Not yet verified in CI.
 
 ## 3. Amendments to earlier authority (each binds only on merge)
 
@@ -457,7 +463,7 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
 | `0022` (the post-response ledger), `post_response_intelligence_executions.outcome_code` | `outcome_code text CHECK(outcome_code IS NULL OR outcome_code IN('COMPLETED','SAFETY_SKIPPED','NOT_ELIGIBLE','INTENT_NOT_AUTHORIZED','ASSEMBLY_NOT_READY','AUTHORITY_REJECTED','CANONICAL_MISMATCH','LEGACY_UNSUPPORTED','POISON_EVENT','MAX_ATTEMPTS','INDETERMINATE_EFFECT','EXECUTION_FAILED'))` | Every `0022` code kept and exactly one added, `FRONTIER_NOT_ESTABLISHED` (`0220`, the CHECK replaced under its own name), with its pairing in a CHECK of its own (`post_response_intelligence_executions_frontier_outcome_check`): `FRONTIER_NOT_ESTABLISHED` only with state `SKIPPED` and `current_stage` `FRONTIER_NEVER` (C-14.5). Reaching the wait ceiling is not final (C-14.7) and has no ledger outcome. Nothing else of the ledger changes. |
 | `0022` (the post-response ledger), `acquire_post_response_intelligence_execution_v1` | `INSERT ... ON CONFLICT(source_turn_id)DO NOTHING;` then the execution read by `source_turn_id`; the ledger is also unique on `event_id` and `id` | Forward-replaced under its own signature (`0220` item 6): the conflict is untargeted, so two instances acquiring one event at the same instant both resolve to the ONE execution (the second as its next attempt) instead of the second failing `23505` on the `event_id` key (measured: 92 of 400 simultaneous pairs under the `0022` body, 0 under `0220`'s, `verify-migration-0220` E7e). An `event_id` or `id` reused for a different source turn, which the untargeted conflict would otherwise swallow, is refused `EXECUTION_IDENTITY_MISMATCH` (22023). The identity check, the attempt counting, owner and grants are `0022`'s. |
 | QIR-004 (`docs/integrated-context-budget-conflict-resolution-v1.md`), §4.1 and §11 | §4.1: "The unit is UTF-8 BYTES, never JavaScript `.length` UTF-16 code units." §11: "Hypothesis and Recommendation share ONE package slice of exactly `24576` rendered provider-guidance UTF-8 bytes." | Superseded as the admission unit by that document's own Amendment A3 (`QAN-BL-INTEL-11`, commit `f466bdd8`), whose A3.1 reads: "The admission unit is estimated input tokens of the full serialized request; UTF-8 bytes no longer decide admission." The slice admits by `HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS = 6144`; 24 576 bytes stays its resource ceiling; atomicity is kept. A3 is the authoritative text; this row only locates it for C-10.2. |
-| `0186` (`complete_post_response_personal_capture_v4`, the capture's targets: `0186`:1890, :1910, :2039, :2052, :2064; the read `background_known_memories_v2`, :2096) | The same predicate at each of the five sites: `m.created_at < source_row.created_at` (a target Memory acquired before the capture's source turn was created); a target that fails it is skipped silently | A target is admitted when the Memory's ORIGIN precedes the capture's source turn in source-event order (turn order for a turn origin; the origin's source instant otherwise), by one internal rule shared with `background_known_memories_v2`, so the read shows exactly what the write may act on; a skipped proposed operation is recorded, content-free (`0223`, C-15). Verification pending (record §18.11). The applied migration file is historical text and is not edited. |
+| `0186` (`complete_post_response_personal_capture_v4`, the capture's targets: `0186`:1890, :1910, :2039, :2052, :2064; the read `background_known_memories_v2`, :2096) | The same predicate at each of the five sites: `m.created_at < source_row.created_at` (a target Memory acquired before the capture's source turn was created); a target that fails it is skipped silently | A target is admitted when the Memory's ORIGIN precedes the capture's source turn in source-event order (turn order for a turn origin; the origin's source instant otherwise), by one internal rule shared with `background_known_memories_v2`, so the read shows exactly what the write may act on; a skipped proposed operation is recorded, content-free (`0223`, C-15). Verified locally (record §18.11). The applied migration file is historical text and is not edited. |
 | INTEL-RECOVERY-01 amendment, R-10.3 | "Written path: a written exchange a failure left unanalysed is found again (`server_read_unanalysed_written_exchanges_v1`) and analysed FIRST, in order, when the person sends their next message. Nothing is analysed out of order or with hindsight; there is no timer and no periodic retry." | The next-message path stays. In addition, the request whose establishment failed enqueues the exchange durably on the existing call-analysis queue and the existing worker establishes it without a next message (`0221`, C-14.7), within the same one bound of three paid attempts (R-10.1). There is no new timer: the recovery runs on the existing worker's queue. Nothing is analysed out of order or with hindsight; a recovered exchange commits at its real, later instant. |
 
 ## 4. Reconciled with
@@ -477,8 +483,8 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
 - `QAN-BL-INTEL-07`, `QAN-BL-MOT-05`, `QAN-BL-VOICE-10/11`, `QAN-BL-INTEL-08`, `QAN-BL-CI-07`: unchanged;
   `HONOR-CORR-01` stays suspended.
 - `QAN-BL-INTEL-11` (admitted by this task, record §17.7 F-1): resolved in authority by QIR-004 Amendment A3 (C-10.2;
-  §3; commit `f466bdd8`): a maximal canonical Arabic Reading now fits the 6,144-token slice. Its backlog row still reads
-  `OPEN — UNASSIGNED`; its disposition is the closing change's.
+  §3; commit `f466bdd8`): a maximal canonical Arabic Reading now fits the 6,144-token slice. Its backlog row is re-owned to
+  this task (`DEFERRED — OWNED`, 2026-12-05, the Product Owner's A3 decision); its tombstone is the closing change's.
 - `QAN-BL-INTEL-12` (admitted by this task, owner this task): corrected (commit `dc370c36`: the OpenAI request carries the
   strict form of each role's own schema and the answer is mapped back before the role's decoder; the role schemas, the
   decoders and the DeepSeek path are unchanged) and re-verified with the provider, 16 / 16 schema-valid (record §17.8);
@@ -486,7 +492,7 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
   §18.4). Its disposition is the closing change's.
 - `QAN-BL-INTEL-13` (the Analysis Execution Architecture, C-14; `CRITICAL`, the active closure blocker of this task, owned
   by this task): it carries the analysis-backlog investigation's finding that a long live call diverged (record §18.6, the
-  M1 question). It is admitted to the backlog in the closing change; its disposition is decided at closure from the
+  M1 question). It was admitted to the backlog on 2026-12-05, before closure; its disposition is decided at closure from the
   measurement recorded in the record §18.11 — tombstoned only if that measurement meets its acceptance, otherwise it stays
   the active blocker.
 - `QAN-BL-VOICE-10`: the entry above ("unchanged") stands as of Step B. F-01 recovery was then delivered inside this task
