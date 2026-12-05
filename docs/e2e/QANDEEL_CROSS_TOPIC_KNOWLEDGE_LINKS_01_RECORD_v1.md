@@ -1678,3 +1678,110 @@ retrieval, provider or mobile behaviour.
   - the 126 root contract files that read the workflows: 1,815 / 1,815;
   - both edited run blocks pass `bash -n`;
   - both workflows parse.
+
+### 18.15 Bounded CI corrective action on head `baf55fd8` (the Product Owner's "TASK 6 — PR #427 — Bounded CI Corrective Action", 2026-12-05)
+
+Three CI failures on `baf55fd8`. None needed a product-runtime change, a contract change or a CI waiver.
+`QAN-BL-INTEL-13` stays active.
+
+- **FIX-1, API CI (run `47546713710`, job `145756947746`): `database/verify-migration-0134.mjs` still asserted the retired
+  bound of eight.**
+  - **The cause:**
+    - `0215` (commit `10d73c04`, the Adaptive Knowledge Context) retired `MAX_MODEL_HYPOTHESES = 8` and set no count in its place.
+    - QIR-004 Amendment A3 made the budget estimated tokens, still held within the slice's byte ceiling.
+    - The unit-level W3-CORR-U proof was re-anchored then. The real-PostgreSQL verifier was not, because a stale local
+      `apps/api/dist` let it pass. CI builds dist fresh, so it found `[10, 10, false]` where the old verifier expected
+      `[10, 8, true]`.
+    - Every API CI step after it was skipped, including the CTKL-01 verifiers `0213` – `0223` and the AEA integrity verifier.
+  - **The audit:**
+    - the stage-5 header promised "inside the bound of 8";
+    - the first build expected eight keys and `[10, 8, true]`;
+    - the disagreement and close builds expected eight keys each.
+    - No other assertion in `0134`, and no other verifier, depends on a count. `0135` is the only other verifier that
+      loads `apps/api/dist`.
+  - **The correction (no fixed number in place of eight):** stage 5 now measures every built context with the REAL
+    compiled QIR-004 / A3 measurement, the same functions the service spends and the assembler admits. It asserts all of
+    the following:
+    - the included items are exactly a prefix of the reader's priority order: the open discussion focus, then the
+      contests under review, then the repository order;
+    - `candidateHypothesisCount`, `includedHypothesisCount` and `truncated` are exact;
+    - the rendered package is within the token budget and within the byte ceiling;
+    - when the list is cut, the next item in the order would have crossed one of the two bounds;
+    - every item is at its Hypothesis's current version, and no confidence crosses versions;
+    - j's contest records the version disagreed with, and i's contest is untouched by j's disagreement and resolution;
+    - another reader's own contested and focused items never reach the context, and RLS hides that reader's rows;
+    - the same state builds the same context.
+  - **The cases:**
+    - *Fit:* all ten short items fit, which is more than eight; `[10, 10, false]`.
+    - *Truncation, Latin:* ten rich Latin Readings are cut by the byte ceiling at 4 of 10.
+    - *Truncation, Arabic:* ten rich Arabic Readings are cut by the token budget at 3 of 10, as the estimator's floor
+      predicts.
+    - In both truncation cases the focused and the contested items, last in repository order, are still sent first.
+  - **Negative controls, 11 per run, executed in CI every time:** planted defects in the compiled service, compiled in
+    memory beside it and never written to disk, must each fail the assertions:
+    - fit case: priority removed; contest priority removed; a fixed count of eight restored;
+    - each truncation case: budget enforcement removed; the other bound alone enforced; `truncated` reported false;
+      contest priority removed under the cut.
+  - **Real PostgreSQL:** a fresh full chain (bootstrap plus `0001` – `0223`, `0216` skipped locally because pgvector is CI
+    only) passes. Before the fix, with a freshly built dist, the old verifier failed exactly as CI did.
+  - **The scripts that never ran on `baf55fd8`:** the 127 API CI scripts after the `0134` step were run locally in CI order on
+    the same fresh chain.
+    - 114 / 127 passed.
+    - Four failed on a real defect, fixed in commit `6538de77`: `8be1a675` added `0223` but left the filename-order censuses of the `0194`, `0195`, `0196` and `0207` verifiers ending at `0222`. After the fix all four pass on a fresh chain.
+    - Two failed only because ts-node type-checked against this machine's junctioned `@qandeel/runtime` types; CI builds that package. Both pass transpile-only with their CI environment: `prove:live-analysis-synthetic` 113 checks, `prove:intel-04-lifecycle-synthetic` 22 / 22.
+    - **NOT RUN locally, so not PASS; they run in CI:**
+      - `verify:cross-topic-knowledge-links-01:pgvector` (`0216`): no pgvector here; the local download was denied.
+      - Two need the CI-pinned ffmpeg 9.0.2: the `s8b-07` media worker and media service proofs.
+      - Four need Redis: `post-response-dispatch`, the A2 smoke, Full Intelligence and Integrated Brain v2.
+- **FIX-2, iOS Targeted Gate (run `47546713586`, job `145756865146`): ITG-07. Classification B, a fixture / wiring defect.**
+  - **The timeline:** traced from the run's artifacts against the last green run, `47377043148` on main `c2b5daec`.
+    - Server-side, every boundary is present and faster than on main. The user turn's COMMITTED → CLAIMED step took 154 ms,
+      PERMIT (readiness) 1.34 s, and ESTABLISHED / SETTLED 1.81 s / 1.84 s, against 6.26 s / 6.27 s on main.
+    - The phone applied the attention frames (seq 1 – 5, 1 mark held).
+  - **The first missing boundary:** the client's authoritative snapshot read. Every `GET …/temporal/v2` (10 of 10) answered
+    500 `LIVE_FOCUS_DELIVERY_MISMATCH`, so:
+    - the phone made no `/temporal/events`, live-focus or `/historical-projection` reads;
+    - the Personal COSMOS owner never had a Live Head and never compiled a stage;
+    - the only digest row was the idle one.
+  - **The cause:**
+    - The proof server's PostgREST stand-in (`PgOwnerDataApi`) returned node-postgres rows as they came. node-postgres
+      decodes `bigint` (OID 20) as a string; PostgREST sends a JSON number.
+    - The CTKL-01 v2 read is the first owner read on the ITG path with a top-level `bigint` (`world_version`, 0213), and the
+      repository rightly refuses a non-integer.
+    - So this is not a product regression, not an obsolete synchronisation assumption (establishment is faster) and not a
+      runner failure.
+  - **The correction:** the owner hop decodes int8 as PostgREST does, a JSON number. Every other type keeps node-postgres'
+    decoding, and the service-role hop is unchanged. No timeout was raised and the repository's check was not loosened.
+  - **Local proof:** on a fresh full chain, the proof server, started exactly as the gate starts it, answered `GET
+    …/temporal/v2` with 200 `worldVersion: 0`. With the shim reverted in place it answered 500 `LIVE_FOCUS_DELIVERY_MISMATCH`,
+    which is the CI failure (the negative control). The full ITG-07 and the cases it never reached (ITG-04 – 06, 08, 09) need
+    the macOS gate, so they rerun in CI on this head.
+  - **An open observation (a hypothesis):** once v2 answers, a delivered knowledge revision may make a mounted topic-knowledge
+    list ask `GET /conversation/threads/:id/knowledge`. The proof server composes no controller for that route, so the list
+    would read UNAVAILABLE. That does not feed the stage compile.
+- **FIX-3, iOS World Gate en, iPhone 17 (run `47546713613`, job `145757404650`): the host, not the app or a fixture.**
+  - **The evidence matrix:**
+
+    | Case | i17-en | i17-ar | small-en (SE) |
+    |---|---|---|---|
+    | P-TAP-RAIL, P-TAP, F1-RESOLVED, P-PAN, P-PAN-RAIL | NOT TESTED | PASS | PASS |
+    | S-FAR-TAP | FAIL | PASS | PASS |
+    | all other cases (S-*, U-*, P-LAND, 13 XCUITest, X-*) | PASS | PASS | PASS |
+
+  - **The five NOT TESTED cases:**
+    - The very first Maestro launch hung at `Launch app` until the harness's 150 s bound (`p-launch` exit 124), and the
+      harness marks the five P cases NOT TESTED together.
+    - Personal Analysis did open on the same simulator and build later in the run (P-LAND, the native Personal tests).
+    - main (`c2b5daec`, run `47377043329`) failed identically with a normal boot. This branch changes nothing the World Gate
+      exercises.
+    - The harness's 150 s per-call bound is below `launch.yaml`'s own 180 s wait.
+  - **S-FAR-TAP:**
+    - Maestro reported the tap complete, but the screen stayed at Far, with no Back control.
+    - The host was stalled: one screenshot took at least 95 s, the step took 203 s against 20 – 28 s elsewhere, and "GL pipe
+      is running in software mode" appears only here.
+    - The same tap point passed in ar, in SE, and in every earlier job checked.
+    - A touch held past COSMOS's 400 ms tap limit on a starved host is a hypothesis; the harness keeps no simulator log for a
+      Shared step.
+  - **This matches the open `QAN-BL-CI-04`.** The simulator boot overran its 300 s limit on the same host, which is a symptom.
+  - **No harness change was made.** One would be an exception and needs the Product Owner's approval. NOT TESTED stays NOT
+    TESTED. This head does not touch the World Gate's paths, so the gate does not rerun on it.
