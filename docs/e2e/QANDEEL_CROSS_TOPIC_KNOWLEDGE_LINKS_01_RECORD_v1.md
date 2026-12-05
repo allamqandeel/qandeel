@@ -1785,3 +1785,64 @@ Three CI failures on `baf55fd8`. None needed a product-runtime change, a contrac
   - **This matches the open `QAN-BL-CI-04`.** The simulator boot overran its 300 s limit on the same host, which is a symptom.
   - **No harness change was made.** One would be an exception and needs the Product Owner's approval. NOT TESTED stays NOT
     TESTED. This head does not touch the World Gate's paths, so the gate does not rerun on it.
+
+### 18.16 Follow-up CI correction on head `4ce17a7b` (the Product Owner's "TASK 6 — PR #427 — Follow-up CI Correction", 2026-12-05)
+
+**The Product Owner's independent review accepted these results on `4ce17a7b`:**
+- iOS Targeted Gate `47561491617`: PASS, all nine ITG cases including ITG-07 and ITG-08.
+- Focused Database Verification: PASS.
+- Mobile CI: PASS.
+- Real-PostgreSQL verification of `0213` – `0223`: PASS.
+- Real pgvector verification of `0216` and `0218`: PASS.
+- The AEA integrity verifier: PASS.
+- The corrected W3-CORR-U verifier: PASS.
+
+They are kept as recorded.
+
+- **FIX-4, the A2 end-to-end runtime smoke (API CI `47561491614`, job `145803624884`).** The failure was `A2_E2E_RUNTIME_SMOKE
+  FAILED stage=REDIS_READ: this.data.listSessionContextReadingIds is not a function`.
+  - **The cause:** the smoke composes the REAL application services over PostgreSQL transport substitutes and handed them
+    over through `as unknown as`. That cast hid every drift between an adapter and its production class.
+  - **The audit:** each adapter's public surface and RPCs were compared with its class, and every Task 6 change to those
+    classes was checked. There were four drifts, all from Task 6:
+    1. `listSessionContextReadingIds` (0213) was missing.
+    2. `reevaluateWithdrawnHypothesisEvidence` still called the world-only `_v1`. Production calls `_v2` with the source turn
+       (0213 / 0220), which captures the detachment for the Session's own execution.
+    3. `completeCandidateProvider` dropped the Reading-relationship and Retrieval Keys proposals (0213 Option R, 0214), which
+       production records while the candidate claim is open.
+    4. `readiness` (0220) was missing. The smoke's consumer-cycle equivalent also dispatched without asking it, so it no
+       longer mirrored the production consumer's execution order.
+  - **Already missing on `main`, where the smoke passes:** the Personal Understanding capture's reads (`listUnindexedMemories`,
+    `listCurrentStateMemories`, `listKnownMemories`, `listRecentTurns`) and its command (`completeUnderstandingCapture`). Only
+    `PersonalUnderstandingCaptureService` calls them, and the A2 smoke does not compose it.
+  - The foreground adapters of the Full Intelligence and Integrated Brain v2 smokes match their classes.
+  - **The correction (no production change):**
+    - each drift now issues the production RPC verbatim, as `service_role`, for the execution's owner and Session, with
+      production's integrity refusal or parser;
+    - the session-context read returns exactly the database's answer, never a constant;
+    - both deliveries of the smoke ask readiness before the acquire and assert ESTABLISHED, no pending earlier turn, and
+      nothing acquired by asking;
+    - `production-port.ts`: each adapter `implements A2Port<Class, Outside>`, meaning the class's whole public surface with
+      production signatures, less the members it names as outside the A2 path. Those refuse by name if reached. The smoke
+      runs under type-checking ts-node, so a new production member is a compile error rather than a runtime gap.
+    - The Full Intelligence and Integrated Brain v2 smokes, which compose the same adapters, use the same contract.
+  - **Local verification (partial: this machine has no Redis, and getting one is a download):**
+    - The type-check of the scripts project reports no error in any smoke file. Its 20 errors are the junctioned
+      `@qandeel/runtime` types in `src`; CI builds that package.
+    - Negative control: removing `listSessionContextReadingIds` and `readiness` gives four compile errors (TS2420 / TS2345),
+      which the old casts hid.
+    - A real-PostgreSQL probe ran the smoke's FIXTURE and FINALIZE on a fresh chain, then the corrected adapters through the
+      production authority, and passed:
+      - readiness answers NOT_ESTABLISHED before the FINAL layer and ESTABLISHED after it, acquiring nothing;
+      - another person's turn is refused, 22023;
+      - the session-context ids equal the database's own answer;
+      - the v2 re-evaluation answers an integer;
+      - a member outside the A2 path refuses by name.
+    - The Full Intelligence adapter test: 6 / 6. The 11 static contract files that read these scripts: 78 / 78.
+    - The complete A2, Full Intelligence and Integrated Brain v2 smokes need Redis and run in API CI. They are NOT RUN here,
+      so they are not PASS.
+  - **Steps skipped by this failure in job `145803624884`:**
+    - the Full Intelligence transport adapters (run locally, 6 / 6);
+    - the Full Intelligence E2E smoke and Integrated Brain v2 (both compose the corrected adapters; Redis, CI only);
+    - the PROD-SEC-02 / PROD-OPS-01 / SEC-MATCH-00 / PROD-RETRY-01 live-PostgREST proof (no adapter involved; CI only).
+- **World Gate run `47561491682` on `4ce17a7b`:** SUCCESS in all four jobs (the impact plan; iPhone 17 en, 82 min; iPhone SE (3rd generation) / iPhone 16e en, 56 min; iPhone 17 ar, 92 min). The en iPhone 17 failure seen on `baf55fd8` (the 150 s `p-launch` harness bound under host starvation, §18.15) did not repeat, so no harness proposal is made. No harness, concurrency or criteria change was made. `QAN-BL-CI-04` keeps owning the 150 s outer bound against launch.yaml's 180 s inner allowance.
