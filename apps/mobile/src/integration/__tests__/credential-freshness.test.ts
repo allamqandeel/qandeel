@@ -224,7 +224,9 @@ describe('AC-01 — a token refresh reaches the wire without disturbing anything
     // All three catch-up routes and the coordinated projection actually ran.
     expect(after.filter((call) => call.url.includes('/temporal/events')).length).toBeGreaterThan(0);
     expect(after.filter((call) => call.url.includes('/temporal/live-focus-events')).length).toBeGreaterThan(0);
-    expect(after.filter((call) => call.url.endsWith('/temporal')).length).toBeGreaterThan(0);
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 (2026-12-05, declared re-anchor): the driver's snapshot is now the v2 read
+    // (`/temporal/v2`, the same snapshot plus the knowledge revision); it was `endsWith('/temporal')`. Same one request.
+    expect(after.filter((call) => call.url.endsWith('/temporal/v2')).length).toBeGreaterThan(0);
     expect(after.filter((call) => call.url.includes('/historical-projection')).length).toBeGreaterThan(0);
 
     // Every one of them on the refreshed credential, and token A never again.

@@ -410,6 +410,8 @@ export function createMobileRuntimeEntry(options: MobileRuntimeEntryOptions = {}
         foreground,
         isCurrent: () => !disposed && runtimeGeneration === bundle.runtimeGeneration,
         schedule,
+        // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2: the temporal v2 delivery - the same snapshot, with the knowledge revision.
+        knowledge: true,
       });
       liveDriver = { generation: bundle.runtimeGeneration, driver };
       return driver;

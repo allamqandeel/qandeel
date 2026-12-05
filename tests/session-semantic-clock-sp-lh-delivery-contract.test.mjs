@@ -266,9 +266,13 @@ test('FIX-T03A2-02: the transport binds every decoded response to the requested 
   const api = mobileCode['temporal-api.ts'];
   // Both routes bind, and they bind BEFORE returning a value.
   // (T-03D added the LF catch-up route under the same binding rule.)
-  assert.equal((api.match(/assertRequestedSession\(sessionId, /gu) ?? []).length, 3,
-    'the snapshot route and both catch-up routes each bind the requested Session');
-  assert.match(api, /assertRequestedSession\(sessionId, decoded\.value\.sessionId, 'snapshot'\);\s*\n\s*return decoded\.value;/u);
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 re-anchor (2026-12-05, amendment C-2.5): the temporal v2 snapshot route
+  // (`fetchSessionTemporalStateV2`, v1 plus the World Semantic Clock `worldVersion`) is a FOURTH route under the SAME
+  // binding rule - it binds the requested Session before returning, exactly as the v1 snapshot does, so both snapshot
+  // routes are pinned below. The rule is not weakened: every route still binds, and the count stays exact.
+  assert.equal((api.match(/assertRequestedSession\(sessionId, /gu) ?? []).length, 4,
+    'both snapshot routes (v1, v2) and both catch-up routes each bind the requested Session');
+  assert.equal((api.match(/assertRequestedSession\(sessionId, decoded\.value\.sessionId, 'snapshot'\);\s*\n\s*return decoded\.value;/gu) ?? []).length, 2);
   assert.equal((api.match(/assertRequestedSession\(sessionId, decoded\.value\.sessionId, 'response'\);\s*\n\s*return decoded\.value\.events;/gu) ?? []).length, 2);
   assert.match(api, /reason: 'INVALID_IDENTITY'/u, 'a foreign-Session payload is an identity rejection');
   assert.match(api, /throw new TemporalTransportError\(\{/u, 'and it fails closed rather than returning a value');

@@ -19,6 +19,7 @@ export type {
   LiveFocusTransitionWireEvent,
   LiveFocusWireValue,
   SessionTemporalSnapshot,
+  SessionTemporalSnapshotV2,
 } from '@qandeel/runtime';
 
 export type { CommittedUnitsResponse, LiveFocusEventsResponse, WireDecode, WireRejectionReason } from './temporal-wire';
@@ -35,7 +36,11 @@ export {
   decodeLiveFocusTransitionEvent,
   decodeLiveFocusWireValue,
   decodeSessionTemporalSnapshot,
+  decodeSessionTemporalSnapshotV2,
 } from './temporal-wire';
+
+export { knowledgeAhead } from './temporal-wire';
+export type { KnowledgeRevisionSource } from './temporal-wire';
 
 export type { LiveHeadSyncOutcome, LiveHeadSyncRejection } from './live-head-sync';
 export { applyCommittedUnitsEvent, applyCommittedUnitsPage, applyDecodedCommittedUnitsEvent } from './live-head-sync';

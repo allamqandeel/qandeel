@@ -117,12 +117,20 @@ export interface HttpDouble {
   /** Every subsequent request throws, simulating a transport failure. */
   failEverything(message?: string): void;
   restore(): void;
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2: the person's World Semantic Clock version this server answers on the v2 snapshot
+   * (`/temporal/v2`, 0 until set). A v2 read with no `/temporal/v2` route of its own is answered by the registered
+   * `/temporal` snapshot plus this version - exactly the contract's additive shape (v2 = v1 & { worldVersion }), so every
+   * test that serves or overrides the v1 snapshot serves the same live truth on v2.
+   */
+  setWorldVersion(version: number): void;
 }
 
 export function httpDouble(): HttpDouble {
   const calls: RecordedRequest[] = [];
   const routes: { fragment: string; responder: Responder }[] = [];
   let thrown: string | null = null;
+  let worldVersion = 0;
 
   const fetchImpl: RuntimeHttpFetch = async (input, init) => {
     const record: RecordedRequest = {
@@ -155,8 +163,13 @@ export function httpDouble(): HttpDouble {
       }
     });
     if (best !== null) {
-      const { status, body } = await (best as { responder: Responder }).responder(record);
-      return { ok: status >= 200 && status < 300, status, json: async () => body };
+      const chosen = best as { fragment: string; responder: Responder };
+      const { status, body } = await chosen.responder(record);
+      // CTKL-01 CP-2: the v2 snapshot, served from the v1 snapshot route (see `setWorldVersion`).
+      const v2FromV1 = chosen.fragment === '/temporal' && new URL(input).pathname.endsWith('/temporal/v2')
+        && status >= 200 && status < 300 && body !== null && typeof body === 'object' && !Array.isArray(body);
+      const served = v2FromV1 ? { ...(body as Record<string, unknown>), worldVersion } : body;
+      return { ok: status >= 200 && status < 300, status, json: async () => served };
     }
     return { ok: false, status: 404, json: async () => ({ code: 'NO_ROUTE' }) };
   };
@@ -174,6 +187,9 @@ export function httpDouble(): HttpDouble {
     },
     restore: () => {
       thrown = null;
+    },
+    setWorldVersion: (version) => {
+      worldVersion = version;
     },
   };
 }

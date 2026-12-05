@@ -297,7 +297,12 @@ const FROZEN = [
   // RE-ANCHORED by LIVE-KNOWLEDGE-MOTION-01 (the PO's Final Correction & Completion Authorization, D-MOTION-02 APPROVED (LIMITED), 2026-12-03; a declared re-anchor): while «all my topics now» (CURRENT) is shown, the Personal composition attaches followCurrentWorldFreshness, which re-reads it through the existing controller only when the knowledge of the open-head disclosures the ONE cache already holds changed (no polling, no new read type); it detaches on leaving CURRENT. No Replay surface mounts or reads this composition. Previous pin 6762b3d0.
   // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (apps/mobile/src/integration/composition/LivingAnalysisMap.tsx) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
   // re-anchor: the Personal PEEK carries the inspected Reading's words (CP-1c, from the same disclosure by `sceneWordsOf`), holds «Go to this place» across the freshness window (QAN-BL-NAV-05), and a topic lands INSIDE its conversation's analysis with Back restoring the CURRENT context and the topic's conversations listed (CP-2 E-A / E-B); no Replay surface mounts or reads this composition. Previous pin: eacb31b2.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '0802b8d649030f920129df572f4fafaf9ac90d166e52e3598de377111a37b3be'],
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 RE-ANCHOR (apps/mobile/src/integration/composition/LivingAnalysisMap.tsx) - the Product Owner's binding scope (directive §10,
+  // 2026-12-05; a declared re-anchor): the open-head re-read predicate is widened by the ONE knowledge predicate (`knowledgeAhead`: the live driver's temporal v2
+  // knowledge revision ahead of the held projection's `revision.worldVersion` - never on a poll, never on a mere retrieval, D-CTKL-11), and the CURRENT PEEK lists the
+  // focused topic's Readings (E-C, `TopicKnowledgeList`) after its conversations (E-B), inside Task 5's existing PEEK - no new screen; no Replay surface mounts or reads
+  // this composition. Previous pin 0802b8d6.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', 'bc7268377336d6a3c6c9761aa83822d0d245efaf0fe65dfde6708584c825fe27'],
 ];
 
 const shipped = () => {

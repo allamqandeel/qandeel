@@ -7,7 +7,7 @@
  */
 import type { CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation, TopicConversationsCursor } from '@qandeel/runtime';
 
-import type { CurrentPersonalWorldApiClient, TopicConversationsOutcome } from '../runtime-entry';
+import type { CurrentPersonalWorldApiClient, TopicConversationsOutcome, TopicKnowledgeOutcome, TopicKnowledgePageRequest } from '../runtime-entry';
 
 export type CurrentPersonalWorldStatus = 'IDLE' | 'LOADING' | 'READY' | 'UNAVAILABLE';
 
@@ -37,11 +37,17 @@ export interface CurrentPersonalWorldController {
    * Not held here: the list belongs to the open PEEK that asked for it; a retired generation reads nothing.
    */
   topicConversations(threadId: string, after: TopicConversationsCursor | null): Promise<TopicConversationsOutcome>;
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 E-C: one page of what QANDEEL knows now about one topic, read on the same
+   * identity-bound transport. Not held here: the knowledge belongs to the open PEEK that asked for it; a retired
+   * generation reads nothing.
+   */
+  topicKnowledge(threadId: string, request: TopicKnowledgePageRequest): Promise<TopicKnowledgeOutcome>;
   retire(): void;
 }
 
 export interface CurrentPersonalWorldControllerOptions {
-  readonly transport: Pick<CurrentPersonalWorldApiClient, 'read'> & Partial<Pick<CurrentPersonalWorldApiClient, 'topicConversations'>>;
+  readonly transport: Pick<CurrentPersonalWorldApiClient, 'read'> & Partial<Pick<CurrentPersonalWorldApiClient, 'topicConversations' | 'topicKnowledge'>>;
   readonly isCurrent: () => boolean;
 }
 
@@ -94,6 +100,12 @@ export function createCurrentPersonalWorldController(options: CurrentPersonalWor
       const read = options.transport.topicConversations;
       if (!live() || read === undefined) return { kind: 'UNAVAILABLE', detail: 'no current generation reads it' };
       const outcome = await read.call(options.transport, threadId, after);
+      return live() ? outcome : { kind: 'UNAVAILABLE', detail: 'the generation was retired' };
+    },
+    async topicKnowledge(threadId, request) {
+      const read = options.transport.topicKnowledge;
+      if (!live() || read === undefined) return { kind: 'UNAVAILABLE', detail: 'no current generation reads it' };
+      const outcome = await read.call(options.transport, threadId, request);
       return live() ? outcome : { kind: 'UNAVAILABLE', detail: 'the generation was retired' };
     },
     retire() {

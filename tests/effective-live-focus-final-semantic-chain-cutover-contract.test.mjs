@@ -496,7 +496,9 @@ test('the client ingests LF passively into the frozen T-02 kernel through the ON
   assert.match(mobileWire, /const SNAPSHOT_KEYS = \['sessionId', 'liveHead', 'liveFocus', 'liveFocusAtSp'\] as const;/u);
   assert.match(mobileWire, /const LIVE_FOCUS_EVENT_KEYS = \['type', 'version', 'sessionId', 'atSp', 'value'\] as const;/u, 'exact keys, no label, no sequence');
   assert.match(mobileApi, /async fetchLiveFocusEvents\(/u);
-  assert.equal((mobileApi.match(/assertRequestedSession\(sessionId, /gu) ?? []).length, 3, 'the LF route binds the requested Session too');
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 re-anchor (2026-12-05, amendment C-2.5): + the temporal v2 snapshot route, which
+  // binds the requested Session under the same rule (pinned exactly in the session-semantic-clock contract).
+  assert.equal((mobileApi.match(/assertRequestedSession\(sessionId, /gu) ?? []).length, 4, 'the LF route binds the requested Session too');
   const mobileText = [mobileWire, mobileApi, read(`${MOBILE_TEMPORAL_DIR}/live-focus-sync.ts`), mobileLhSync, mobileIndex].map(stripComments).join('\n');
   for (const forbidden of ['expo-router', 'useRouter', 'usePathname', '<Link', 'react-native', 'View', 'AsyncStorage', 'SecureStore', 'MMKV', 'SQLite', 'localStorage', 'persist(', 'EXPO_PUBLIC_', 'process.env', 'WebSocket', 'EventSource']) {
     assert.equal(mobileText.includes(forbidden), false, `the mobile temporal boundary must not reference ${forbidden}`);
