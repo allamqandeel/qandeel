@@ -185,15 +185,21 @@ async function embed(user, id, embedding) {
   await owner();
   assert.equal(n, 1, 'the vector is written');
 }
+// D-CTKL-05: v4 returns the conversation's start INSTANT where v3 returned its UTC day; for the row-for-row comparisons
+// both are reduced to that UTC day (conversation_day), so 'v4 equals v3' still means every other column is identical.
+const pad = (n) => String(n).padStart(2, '0');
+const utcDayOfInstant = (v) => (v === null ? null : new Date(v).toISOString().slice(0, 10));
+const dayOfDate = (v) => (v === null ? null : v instanceof Date ? `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}` : String(v).slice(0, 10));
+const withDay = (list, column, toDay) => list.map(({ [column]: value, ...rest }) => ({ ...rest, conversation_day: toDay(value) }));
 /** The read v4 as the person (authenticated, their own claims). */
-const read = (who, session, terms = null, { embedding = null, k = null, limit = DOOR } = {}) =>
-  rt.call(who, CONTEXT4, [session, terms, embedding, embedding ? MODEL : null, embedding ? DIMS : null, embedding ? (k ?? DOOR) : null, limit]);
+const read = async (who, session, terms = null, { embedding = null, k = null, limit = DOOR } = {}) =>
+  withDay(await rt.call(who, CONTEXT4, [session, terms, embedding, embedding ? MODEL : null, embedding ? DIMS : null, embedding ? (k ?? DOOR) : null, limit]), 'conversation_started_at', utcDayOfInstant);
 /** The retired read v3, by its owner under the person's claims (no role holds it any more). */
 async function readV3(who, session, terms = null, { embedding = null, floor = null, limit = DOOR } = {}) {
   await asRole('postgres', who);
   const out = await rows(`SELECT * FROM ${bare(CONTEXT3)}($1, $2, $3, $4, $5, $6, $7)`, [session, terms, embedding, embedding ? MODEL : null, embedding ? DIMS : null, floor, limit]);
   await owner();
-  return out;
+  return withDay(out, 'conversation_started_on', dayOfDate);
 }
 const ids = (list, rank) => list.filter((r) => r[rank] !== null).sort((x, y) => x[rank] - y[rank]).map((r) => r.id);
 const meant = async (who, session, query, k) => ids(await read(who, session, null, { embedding: query, k }), 'meaning_rank');
@@ -218,7 +224,12 @@ async function verifyCatalogue(report) {
     const [p] = await rows(`SELECT pg_get_userbyid(proowner) AS owner, prosecdef AS definer, provolatile AS volatility, proconfig AS config, prosrc AS body,
                                    pg_get_function_result(oid) AS result FROM pg_proc WHERE oid = $1::regprocedure`, [CONTEXT4]);
     assert.deepEqual([p.owner, p.definer, p.volatility, p.config], ['postgres', true, 's', ['search_path=""']]);
-    assert.equal(p.result, await scalar('SELECT pg_get_function_result($1::regprocedure) AS r', [CONTEXT3]), 'v4 returns v3\'s columns exactly');
+    // D-CTKL-05: v4 returns v3's columns exactly, except the conversation's day becomes its start instant (read in the
+    // person's zone by the API); nothing else differs.
+    const v3Result = await scalar('SELECT pg_get_function_result($1::regprocedure) AS r', [CONTEXT3]);
+    assert.ok(v3Result.includes('conversation_started_on date'), 'v3 returns the conversation day');
+    assert.equal(p.result, v3Result.replace('conversation_started_on date', 'conversation_started_at timestamp with time zone'),
+      'v4 returns v3\'s columns exactly, the conversation day replaced by its start instant');
     assert.ok(!/similar|cosine|score|distance/iu.test(p.result), 'no similarity is returned');
     assert.equal(p.body.split('public.reading_embedding_similarity_v1(e.embedding, p_query_embedding)').length - 1, 1, 'one similarity call, on the stored vector');
     assert.match(p.body, /ORDER BY sc\.similarity DESC, cur\.id LIMIT p_meaning_limit/u, 'ranked, ties by id, the first p_meaning_limit kept');

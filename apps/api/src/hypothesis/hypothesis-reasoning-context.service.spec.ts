@@ -106,7 +106,7 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
   const confidence = { listExactVersionsForTargets: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<ConfidenceRepository>;
   const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
     ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
-    selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_on: null,
+    selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_at: null,
     recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, ...extra,
   });
   const make = (rows: HypothesisReadingContextRow[]) => {
@@ -117,7 +117,7 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
     return { hypotheses, service: new HypothesisReasoningContextService(hypotheses, evidence, confidence) };
   };
   it('reads the reading context for the turn with its tokenized words, offers the fused order, and grounds each item and the envelope', async () => {
-    const inContext = row('b', { selection: 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', topic_thread_id: 't1', topic_name: 'الشغل', conversation_started_on: '2026-03-01', topic_rank: 1, evidence_terms_rank: 1 });
+    const inContext = row('b', { selection: 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', topic_thread_id: 't1', topic_name: 'الشغل', conversation_started_at: '2026-03-01T09:00:00+00:00', topic_rank: 1, evidence_terms_rank: 1 });
     const { hypotheses, service } = make([row('a', { recent_rank: 1 }), inContext]);
     const result = await service.build('user', 'token', { sessionId: 'session-1', content: 'كلمني عن الشغل والمدير' });
     if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
@@ -146,7 +146,7 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
     expect('selectedBy' in result.context.hypotheses[0]).toBe(false); expect(result.selection).toBeUndefined();
   });
   it('refuses a malformed grounding column, a page over the bound, and nothing else', async () => {
-    for (const bad of [{ selection: 'NEWEST' as never }, { conversation_started_on: 'yesterday' }, { topic_name: '' }, { updated_at: 'not a time' },
+    for (const bad of [{ selection: 'NEWEST' as never }, { conversation_started_at: 'yesterday' }, { topic_name: '' }, { updated_at: 'not a time' },
       // CTKL-01 (0214): a door rank is a positive whole number or null - nothing else, and never missing.
       { meaning_rank: 0 }, { recent_rank: 1.5 }, { reading_terms_rank: -1 }, { topic_rank: undefined as never }, { evidence_terms_rank: '1' as never },
       // 0215: the related door's rank obeys the same law.
@@ -165,7 +165,8 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
     beforeEach(() => { jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] }); });
     afterEach(() => { jest.useRealTimers(); });
     // Formed 22:30 UTC on 1 March (2 March in Cairo, 1 March in LA); revised 03:00 UTC on 20 November (19 November in LA).
-    const grounded = () => row('a', { recent_rank: 1, created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T03:00:00+00:00', conversation_started_on: '2026-03-01' });
+    // Its conversation began 22:10 UTC on 1 March (2 March in Cairo, 1 March in LA and in UTC).
+    const grounded = () => row('a', { recent_rank: 1, created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T03:00:00+00:00', conversation_started_at: '2026-03-01T22:10:00+00:00' });
     const context = async (timeZone?: string) => {
       const { service } = make([grounded()]);
       const result = await service.build('user', 'token', { sessionId: 's', content: 'x', ...(timeZone !== undefined ? { timeZone } : {}) });
@@ -185,8 +186,8 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
         expect(await context(bad)).toMatchObject({ today: '2026-12-03', timeZone: 'UTC' });
       }
     });
-    it('formedOn and lastRevisedOn are read on the same clock as today; fromConversationOn stays the database\'s UTC day', async () => {
-      expect((await context('Africa/Cairo')).hypotheses[0]).toMatchObject({ formedOn: '2026-03-02', lastRevisedOn: '2026-11-20', fromConversationOn: '2026-03-01' });
+    it('formedOn, lastRevisedOn and fromConversationOn are all read on the same clock as today (one clock per context)', async () => {
+      expect((await context('Africa/Cairo')).hypotheses[0]).toMatchObject({ formedOn: '2026-03-02', lastRevisedOn: '2026-11-20', fromConversationOn: '2026-03-02' });
       expect((await context('America/Los_Angeles')).hypotheses[0]).toMatchObject({ formedOn: '2026-03-01', lastRevisedOn: '2026-11-19', fromConversationOn: '2026-03-01' });
       expect((await context()).hypotheses[0]).toMatchObject({ formedOn: '2026-03-01', lastRevisedOn: '2026-11-20', fromConversationOn: '2026-03-01' });
     });
@@ -250,7 +251,7 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
   const evidence = { listEligibleForUser: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<EvidenceService>;
   const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
     ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
-    selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_on: null,
+    selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_at: null,
     recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, ...extra,
   });
   const make = (rows: HypothesisReadingContextRow[], queryEmbedding?: unknown, confidence?: unknown) => {
@@ -332,7 +333,7 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
   const confidence = { listExactVersionsForTargets: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<ConfidenceRepository>;
   const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
     ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
-    selection: 'TOPIC_CONTINUITY', topic_thread_id: 't', topic_name: 'الشغل', conversation_started_on: '2026-03-01',
+    selection: 'TOPIC_CONTINUITY', topic_thread_id: 't', topic_name: 'الشغل', conversation_started_at: '2026-03-01T09:00:00+00:00',
     recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, ...extra,
   });
   const make = (rows: HypothesisReadingContextRow[], options: { budgets?: { REPLY: number; LIVE_CALL: number }; reliance?: Record<string, string>; queryEmbedding?: unknown } = {}) => {

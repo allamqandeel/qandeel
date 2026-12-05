@@ -33,8 +33,8 @@ export interface HypothesisReasoningItem {
    * of a conversation): the day QANDEEL first formed this Reading and the day it last revised it (never the day of
    * anything the Reading is about), the present name of the topic it is bound to, and the day the conversation it belongs
    * to began. Why the item is here at all is NOT sent to the model (D-CTKL-09): it is the result's `selection`.
-   * D-CTKL-05: `formedOn` / `lastRevisedOn` are read in the context's `timeZone`; `fromConversationOn` is the database's
-   * UTC day (the read returns a date, not an instant).
+   * D-CTKL-05: all three days are read in the context's `timeZone` (one clock): `formedOn` / `lastRevisedOn` from the
+   * Reading's instants, `fromConversationOn` from its conversation's start instant (0218 v4).
    */
   formedOn?: string;
   lastRevisedOn?: string;

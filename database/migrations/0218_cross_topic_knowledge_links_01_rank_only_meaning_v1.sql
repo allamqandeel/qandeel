@@ -48,7 +48,7 @@ CREATE FUNCTION public.get_my_reading_context_v4(p_session_id uuid, p_terms text
 RETURNS TABLE (id uuid, user_id uuid, statement text, type text, domain text, scope text, origin text, status text, version integer,
                supporting_evidence_ids text[], contradicting_evidence_ids text[], competing_hypothesis_ids uuid[],
                assumptions text[], disconfirming_conditions text[], created_at timestamptz, updated_at timestamptz,
-               selection text, topic_thread_id uuid, topic_name text, conversation_started_on date,
+               selection text, topic_thread_id uuid, topic_name text, conversation_started_at timestamptz,
                recent_rank integer, topic_rank integer, evidence_terms_rank integer, reading_terms_rank integer, meaning_rank integer,
                related_rank integer)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -166,8 +166,10 @@ BEGIN
               ELSE 'RECENT' END AS selection,
          tpn.thread_id AS topic_thread_id,
          tpn.name AS topic_name,
-         (SELECT (s.created_at AT TIME ZONE 'UTC')::date FROM public.conversation_sessions s
-           WHERE s.user_id = caller AND a.scope = 'CONVERSATION_SESSION:' || s.id::text) AS conversation_started_on,
+         -- D-CTKL-05: the conversation's start INSTANT (v1 - v3 returned its UTC day): the API reads it in the person's zone,
+         -- on the same clock as `today`, `formedOn` and `lastRevisedOn` - one clock per context, whatever the zone.
+         (SELECT s.created_at FROM public.conversation_sessions s
+           WHERE s.user_id = caller AND a.scope = 'CONVERSATION_SESSION:' || s.id::text) AS conversation_started_at,
          rc.rnk AS recent_rank, tp.rnk AS topic_rank, et.rnk AS evidence_terms_rank, rt.rnk AS reading_terms_rank, mn.rnk AS meaning_rank,
          rl.rnk AS related_rank
     FROM chosen c
@@ -229,8 +231,10 @@ DECLARE
   body text := (SELECT p.prosrc FROM pg_proc p WHERE p.oid = v4);
   r text;
 BEGIN
-  IF pg_get_function_result(v4) <> pg_get_function_result(v3) THEN
-    RAISE EXCEPTION '0218: the read v4 keeps v3''s columns';
+  -- v4 keeps v3's columns exactly, except the conversation's day becomes its start instant (D-CTKL-05).
+  IF pg_get_function_result(v4) <> replace(pg_get_function_result(v3), 'conversation_started_on date', 'conversation_started_at timestamp with time zone')
+     OR position('conversation_started_on date' IN pg_get_function_result(v3)) = 0 THEN
+    RAISE EXCEPTION '0218: the read v4 keeps v3''s columns (the conversation day as its start instant)';
   END IF;
   IF (SELECT pg_get_userbyid(p.proowner) FROM pg_proc p WHERE p.oid = v4) <> 'postgres'
      OR (SELECT p.proconfig FROM pg_proc p WHERE p.oid = v4) IS DISTINCT FROM ARRAY['search_path=""']

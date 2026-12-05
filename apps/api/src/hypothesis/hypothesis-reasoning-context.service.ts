@@ -169,7 +169,7 @@ export class HypothesisReasoningContextService {
   private validateGrounding(value: HypothesisReadingContextRow): void {
     if (!READING_SELECTIONS.has(value.selection) || !Number.isFinite(Date.parse(value.created_at)) || !Number.isFinite(Date.parse(value.updated_at)) ||
       (value.topic_thread_id !== null && typeof value.topic_thread_id !== 'string') || (value.topic_name !== null && !validText(value.topic_name, MAX_STATEMENT_LENGTH)) ||
-      (value.conversation_started_on !== null && !DAY.test(String(value.conversation_started_on))) ||
+      (value.conversation_started_at !== null && !Number.isFinite(Date.parse(String(value.conversation_started_at)))) ||
       READING_RANK_COLUMNS.some((column) => value[column] !== null && (!Number.isSafeInteger(value[column]) || (value[column] as number) < 1))) this.reject();
   }
 
@@ -240,12 +240,12 @@ function dayIn(timeZone: string): (instant: string | Date) => string {
   };
 }
 /**
- * `fromConversationOn` is the database's own day (0213 - 0218: `(created_at AT TIME ZONE 'UTC')::date`): the read returns a
- * date, not the instant, so it cannot be re-read in the person's zone without a new read version (D-CTKL-05's open part,
- * reported to the Product Owner). It is passed through unchanged.
+ * D-CTKL-05: every day the context carries is read on ONE clock, the person's zone (UTC, stated, when none): `formedOn` and
+ * `lastRevisedOn` from the Reading's instants, `fromConversationOn` from its conversation's start instant (0218 v4).
  */
 function groundingFacets(row: HypothesisReadingContextRow, dayOf: (instant: string) => string): Pick<HypothesisReasoningItem, 'formedOn' | 'lastRevisedOn' | 'topic' | 'fromConversationOn'> {
-  return { formedOn: dayOf(row.created_at), lastRevisedOn: dayOf(row.updated_at), topic: row.topic_name, fromConversationOn: row.conversation_started_on };
+  return { formedOn: dayOf(row.created_at), lastRevisedOn: dayOf(row.updated_at), topic: row.topic_name,
+    fromConversationOn: row.conversation_started_at === null ? null : dayOf(row.conversation_started_at) };
 }
 function validText(value: unknown, max: number): value is string { return typeof value === 'string' && value.length > 0 && value.trim() === value && [...value].length <= max; }
 function validStringList(value: unknown, maxItems: number, maxChars: number): value is string[] { return Array.isArray(value) && value.length <= maxItems && new Set(value).size === value.length && value.every((item) => validText(item, maxChars)); }

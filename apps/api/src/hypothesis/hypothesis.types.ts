@@ -43,8 +43,8 @@ export interface HypothesisReadingContextRow extends HypothesisRecord {
   selection: HypothesisReadingSelection;
   topic_thread_id: string | null;
   topic_name: string | null;
-  /** The day (YYYY-MM-DD) the conversation this Reading belongs to began; null when it belongs to none. */
-  conversation_started_on: string | null;
+  /** The instant the conversation this Reading belongs to began (0218 v4; read in the person's zone, D-CTKL-05); null when none. */
+  conversation_started_at: string | null;
   recent_rank: number | null;
   topic_rank: number | null;
   evidence_terms_rank: number | null;
