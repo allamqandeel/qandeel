@@ -339,6 +339,8 @@
     "verify:cross-topic-knowledge-links-01:provider-call-termination": "node --env-file-if-exists=.env database/verify-migration-0217.mjs",
     "verify:cross-topic-knowledge-links-01:rank-only-meaning": "node --env-file-if-exists=.env database/verify-migration-0218.mjs",
     "verify:cross-topic-knowledge-links-01:thread-knowledge-keyset": "node --env-file-if-exists=.env database/verify-migration-0219.mjs",
+    "verify:cross-topic-knowledge-links-01:analysis-execution": "node --env-file-if-exists=.env database/verify-migration-0220.mjs",
+    "verify:cross-topic-knowledge-links-01:durable-semantic-recovery": "node --env-file-if-exists=.env database/verify-migration-0221.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",
     "test:cosmos-e2-current-personal-world-contract": "node --test database/tests/cosmos-e2-current-personal-world-v1.test.mjs",
     "test:cosmos-e2-reading-reliance-contract": "node --test database/tests/cosmos-e2-reading-reliance-gate-v1.test.mjs",

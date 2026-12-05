@@ -28,6 +28,25 @@ export type IntentProviderRecovery=DurableIntentProviderResult|{readonly status:
 export interface IntelligenceExecution{readonly id:string;readonly event_id:string;readonly user_id:string;readonly session_id:string;readonly source_turn_id:string;readonly event_version:'1.0'|'2.0';readonly processing_path:'FAST'|'DEEP'|null;readonly safety_disposition:'ALLOW'|'GUIDED'|'BLOCK'|null;readonly state:'RUNNING'|'COMPLETED'|'SKIPPED'|'QUARANTINED'|'FAILED';readonly attempt_count:number;}
 export interface IntelligenceEffectState{readonly effect_key:IntelligenceEffect;readonly state:'CLAIMED'|'COMPLETED';readonly result_code:IntelligenceEffectResultCode|null;readonly result_reference:string|null;readonly result_payload:unknown;}
 export interface RedisRuntimeEventEntry{readonly id:string;readonly envelope:string;}
+/** CTKL-01 AEA (S3 + M3; migration 0220 server_post_response_readiness_v1; Addendum A-7): whether a delivery may start. `frontier` is the source exchange's causal frontier by the 0072 predicate - ESTABLISHED; PENDING (a live call-analysis item exists for the exchange: durable work guaranteed to resolve to ESTABLISHED or NEVER); NOT_ESTABLISHED (nothing durable pending); NEVER (it will never be established); `pendingPredecessorTurnId` is the earliest earlier completed turn of the same user that still counts as pending under A-1..A-3 (null: none). Identifiers only. */
+export const POST_RESPONSE_FRONTIER_STATES=['ESTABLISHED','PENDING','NOT_ESTABLISHED','NEVER']as const;
+export type PostResponseFrontierState=typeof POST_RESPONSE_FRONTIER_STATES[number];
+export interface PostResponseReadiness{readonly frontier:PostResponseFrontierState;readonly pendingPredecessorTurnId:string|null;}
+export const POST_RESPONSE_READINESS=Symbol('POST_RESPONSE_READINESS');
+/** CTKL-01 AEA Addendum A-4: the consumer dispatches with the frontier FINAL only when readiness answered NEVER (the permanent failure); the value is the ledger stage recorded when the dispatcher's own frontier check still finds it not established (SKIPPED / FRONTIER_NOT_ESTABLISHED). Reaching the NOT_ESTABLISHED wait ceiling is NOT final (Product Owner clarification, 2026-12-05): it asks the FrontierRecoveryPort and keeps waiting. */
+export const POST_RESPONSE_FRONTIER_FINAL_STAGES=['FRONTIER_NEVER']as const;
+export type PostResponseFrontierFinal=typeof POST_RESPONSE_FRONTIER_FINAL_STAGES[number];
+export interface PostResponseDispatchOptions{readonly frontierFinal?:PostResponseFrontierFinal;}
+/** CTKL-01 AEA (Product Owner clarification, 2026-12-05): a NOT_ESTABLISHED frontier is a recoverable typed establishment failure and must be recovered even if the person never sends another message. When a NOT_ESTABLISHED wait reaches POST_RESPONSE_FRONTIER_WAIT_CEILING_MS the consumer asks this port, once per ceiling crossing, and keeps waiting (no SKIPPED, no attempt). The real recovery is specified separately; until then the default answers UNAVAILABLE. Identifiers only. */
+export const POST_RESPONSE_FRONTIER_RECOVERY=Symbol('POST_RESPONSE_FRONTIER_RECOVERY');
+export type FrontierRecoveryOutcome='RECOVERY_SCHEDULED'|'NOTHING_TO_RECOVER'|'UNAVAILABLE';
+export interface FrontierRecoverySubject{readonly userId:string;readonly sessionId:string;readonly turnId:string;}
+export interface FrontierRecoveryPort{recover(subject:FrontierRecoverySubject):Promise<FrontierRecoveryOutcome>;}
+/** The shipped default: no recovery exists yet - UNAVAILABLE, and the wait continues. */
+export class UnavailableFrontierRecovery implements FrontierRecoveryPort{async recover():Promise<FrontierRecoveryOutcome>{return'UNAVAILABLE';}}
+/** 0220 adds this code to the 0022 outcome CHECK. */
+export const POST_RESPONSE_FRONTIER_NOT_ESTABLISHED_OUTCOME='FRONTIER_NOT_ESTABLISHED';
+export interface PostResponseReadinessPort{readiness(userId:string,sessionId:string,sourceTurnId:string):Promise<PostResponseReadiness>;}
 export const POST_RESPONSE_REDIS_CONSUMER=Symbol('POST_RESPONSE_REDIS_CONSUMER');
 // CTKL-01 F-7: `read(count)` (the consumer asks for ONE), `touch` refreshes an owned entry's idle time and `ack` acknowledges, both only while this consumer still owns the entry (false: ownership lost).
 export interface PostResponseRedisConsumer{readonly enabled:boolean;connect():Promise<void>;read(count?:number):Promise<readonly RedisRuntimeEventEntry[]>;reclaim():Promise<readonly RedisRuntimeEventEntry[]>;touch(id:string):Promise<boolean>;ack(id:string):Promise<boolean>;close():Promise<void>;}

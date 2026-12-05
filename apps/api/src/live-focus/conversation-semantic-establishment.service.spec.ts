@@ -27,6 +27,10 @@ import type { ThreadIdentityDossier } from '../thread-lifecycle/thread-continuit
 import { ConversationSemanticEstablishmentService } from './conversation-semantic-establishment.service';
 import type { ConversationSemanticRuntimeBoundary } from './conversation-semantic-runtime.repository';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
+import { CallAnalysisWorker } from '../live-analysis/call-analysis.worker';
+import type { CallAnalysisClaim, CallAnalysisStore } from '../live-analysis/call-analysis.repository';
+import { DurableSemanticFrontierRecovery } from '../post-response-intelligence/durable-semantic-frontier-recovery';
+import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import {
   CallHalfOrderError,
   ConversationSemanticIntegrityError,
@@ -1388,5 +1392,313 @@ describe('INTEL-RECOVERY-01 final decisions: evolving topic relations (D1) and s
     // The provider is asked for the earlier exchange too: one segmentation request per turn of each exchange.
     expect(b.segmentation.requests).toHaveLength(4);
     expect(h.commitRequests.map((r) => r.userBatchId)).toEqual([automaticCommitBatchId(EARLIER_USER), USER_BATCH]);
+  });
+});
+
+describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a failed written establishment is recovered durably', () => {
+  type Recovery = Parameters<NonNullable<ConversationSemanticRuntimeBoundary['enqueueTextExchangeRecovery']>>[0];
+  type Recorded = Parameters<NonNullable<ConversationSemanticRuntimeBoundary['recordSemanticAnalysisDiagnostics']>>[0];
+  type Outcome = 'ENQUEUED' | 'ALREADY_QUEUED' | 'ALREADY_ESTABLISHED' | 'IN_PROGRESS';
+  const withDurable = (h: ReturnType<typeof harness>, outcome: Outcome | Error = 'ENQUEUED', deferral: 'DEFERRED' | 'NOT_DEFERRED' = 'NOT_DEFERRED') => {
+    const requests: Recovery[] = [];
+    const recorded: Recorded[] = [];
+    const boundary = h.boundary as ConversationSemanticRuntimeBoundary;
+    boundary.deferTextExchangeToAnalysisOrder = jest.fn(async () => deferral);
+    boundary.recordSemanticAnalysisDiagnostics = jest.fn(async (request: Recorded) => { recorded.push(request); });
+    boundary.enqueueTextExchangeRecovery = jest.fn(async (request: Recovery) => {
+      requests.push(request);
+      if (outcome instanceof Error) throw outcome;
+      return outcome;
+    });
+    return { requests, recorded };
+  };
+  const timingOut = () => new RoleScriptedSegmentation({ USER: new CuSegmentationProviderError('TIMEOUT'), ASSISTANT: SEGMENTS.ASSISTANT });
+
+  it('a timed-out establishment is queued durably under the request\'s own work lease, and answers like the deferral (the reply, no temporal)', async () => {
+    const h = harness();
+    const d = withDurable(h);
+    const b = build(h, timingOut());
+    const gate = workGate('GRANTED');
+    const result = await runForegroundTurnWork(gate, 90_000, () => b.service.establish(USER, exchange));
+    expect(result).toBe(exchange);
+    expect(result.temporal).toBeUndefined();
+    expect(d.requests).toEqual([{ userId: USER, sessionId: SESSION, userTurnId: USER_TURN, assistantTurnId: ASSISTANT_TURN, ownWorkLeaseId: 'lease-semantic' }]);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+    expect(d.recorded.map((r) => [r.analysisPath, r.outcome, r.failureClass])).toEqual([['TEXT', 'FAILED', 'PROVIDER_TIMEOUT'], ['TEXT', 'DEFERRED', null]]);
+    expect(gate.end).toHaveBeenCalledWith(USER_TURN, 'lease-semantic');
+    expect(JSON.stringify([d.requests, d.recorded])).not.toMatch(/[؀-ۿ]/u);
+  });
+
+  it('ALREADY_QUEUED is owned durably too; outside a request scope no lease is named', async () => {
+    const h = harness();
+    const d = withDurable(h, 'ALREADY_QUEUED');
+    const result = await build(h, timingOut()).service.establish(USER, exchange);
+    expect(result).toBe(exchange);
+    expect(d.requests[0].ownWorkLeaseId).toBeNull();
+  });
+
+  it('an earlier exchange the catch-up could not analyse goes with this one: ONE enqueue names this exchange (the database takes every earlier one, oldest first)', async () => {
+    const EARLIER_USER = '99999999-9999-4999-8999-999999999981';
+    const earlier = { userTurn: turn({ id: EARLIER_USER }), assistantTurn: turn({ id: '99999999-9999-4999-8999-999999999982', role: 'ASSISTANT', content: ASSISTANT_CONTENT, source_turn_id: EARLIER_USER }), stranded: false };
+    const h = harness({ commit: async () => { throw new Error('connection reset'); } });
+    (h.boundary as ConversationSemanticRuntimeBoundary).readUnanalysedWrittenExchanges = jest.fn(async () => [earlier]);
+    const d = withDurable(h);
+    const b = build(h, new RoleScriptedSegmentation(NO_SEGMENTS));
+    expect(await b.service.establish(USER, exchange)).toBe(exchange);
+    expect(h.commitRequests.map((r) => r.userBatchId)).toEqual([automaticCommitBatchId(EARLIER_USER)]);
+    expect(d.requests.map((r) => [r.userTurnId, r.assistantTurnId])).toEqual([[USER_TURN, ASSISTANT_TURN]]);
+  });
+
+  it('a STRUCTURAL failure is queued as well: the worker confirms an integrity failure twice before it is abandoned (B3)', async () => {
+    const h = harness({ snapshots: (batchId) => batchId === USER_BATCH ? complete(USER_BATCH, 'USER', 1, 2, 2) : absent() });
+    const d = withDurable(h);
+    const result = await build(h).service.establish(USER, exchange);
+    expect(result).toBe(exchange);
+    expect(d.requests).toHaveLength(1);
+    expect(d.recorded.map((r) => [r.outcome, r.failureClass])).toEqual([['FAILED', 'STRUCTURAL'], ['DEFERRED', null]]);
+  });
+
+  it('negative control: a successful establishment never enqueues - zero extra provider calls, the same commit', async () => {
+    const plain = harness();
+    const plainBuilt = build(plain);
+    await plainBuilt.service.establish(USER, exchange);
+    const h = harness();
+    const d = withDurable(h);
+    const b = build(h);
+    const result = await b.service.establish(USER, exchange);
+    expect(result.temporal).toBeDefined();
+    expect(d.requests).toEqual([]);
+    expect(providerCounts(b)).toEqual(providerCounts(plainBuilt));
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(1);
+    expect(d.recorded).toEqual([]);
+  });
+
+  it.each([['IN_PROGRESS'], ['ALREADY_ESTABLISHED'], [new Error('socket hang up')]] as const)(
+    'not owned durably (%s): today\'s retryable unavailability, and no deferral is recorded', async (outcome) => {
+      const h = harness();
+      const d = withDurable(h, outcome as Outcome | Error);
+      await expect(build(h, timingOut()).service.establish(USER, exchange)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(d.requests).toHaveLength(1);
+      expect(d.recorded.map((r) => r.outcome)).toEqual(['FAILED']);
+    });
+
+  it('a later message of the session joins the queue behind it (the deferral): nothing evaluated, nothing enqueued, nothing committed', async () => {
+    const h = harness();
+    const d = withDurable(h, 'ENQUEUED', 'DEFERRED');
+    const b = build(h);
+    expect(await b.service.establish(USER, exchange)).toBe(exchange);
+    expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+    expect(d.requests).toEqual([]);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+    expect(d.recorded.map((r) => r.outcome)).toEqual(['DEFERRED']);
+  });
+
+  it('a runtime without the recovery command keeps today\'s behaviour exactly (503)', async () => {
+    const h = harness();
+    await expect(build(h, timingOut()).service.establish(USER, exchange)).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+});
+
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, AEA-DESIGN-v1 Addendum B-8): THE ACCEPTANCE SCENARIO, with FAKE providers only.
+//
+// REAL: the establishment service (the request's establish(), its failure handler, establishExchange), the call analysis
+// worker (scan / drain / claim / permit / establish / settle, modeFor, failureOf) and the post-response safety net adapter
+// (DurableSemanticFrontierRecovery). MODELLED in memory, each rule the one migration 0221 / 0220 implement and
+// verify-migration-0221.mjs proves on PostgreSQL: the analysis order (call-less EXCHANGE items; ENQUEUED / ALREADY_QUEUED /
+// ALREADY_ESTABLISHED / IN_PROGRESS past the caller's own lease; attempts seeded from the paid-failure diagnostics; the
+// claim with its 120 s item lease reclaimed once lapsed; the settlement, COMPLETE only when committed), the committed
+// batches (the coordinator's commit; a replay reads them back complete), 0220's readiness (ESTABLISHED / PENDING / NEVER
+// / NOT_ESTABLISHED) and the post-response dispatch's frontier gate: candidate generation forms knowledge from the source
+// exchange's committed units only when readiness is ESTABLISHED. The real dispatcher is NOT driven here (its frontier rule
+// is the universe builder's, equal to readiness on every state - verify-migration-0220 E3).
+describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221) acceptance: a failed disclosure is understood with no further message', () => {
+  class TimesOutFirst extends RoleScriptedSegmentation {
+    private failed = false;
+    override async propose(request: CuSegmentationRequest): Promise<{ units: readonly SourceAnchor[] }> {
+      if (request.sourceRole === 'USER' && !this.failed) {
+        this.failed = true;
+        this.requests.push(request);
+        throw new CuSegmentationProviderError('TIMEOUT');
+      }
+      return super.propose(request);
+    }
+  }
+  type Item = {
+    callId: null; callTurnIndex: number; half: 'EXCHANGE'; turnId: string; assistantTurnId: string; state: string; attemptCount: number;
+    claimToken: string | null; leaseUntil: number; providerFree: boolean;
+  };
+  type Enqueued = 'ENQUEUED' | 'ALREADY_QUEUED' | 'ALREADY_ESTABLISHED' | 'IN_PROGRESS';
+  const LIVE_STATES = ['PENDING', 'CLAIMED', 'RETRY_WAIT', 'PARKED'];
+  function world() {
+    const w = {
+      now: 0, committed: false, items: [] as Item[], diagnostics: [] as { turn: string; outcome: string; cls: string | null }[],
+      leases: new Set<string>(), enqueues: [] as { userTurnId: string; ownLease: string | null }[],
+    };
+    const paid = (turnId: string) => w.diagnostics.filter((d) => d.turn === turnId && d.outcome === 'FAILED'
+      && ['PROVIDER_TIMEOUT', 'PROVIDER_REJECTED', 'INTERNAL', 'STALE'].includes(d.cls ?? '')).length;
+    const enqueue = (userTurnId: string, ownLease: string | null): Enqueued => {
+      w.enqueues.push({ userTurnId, ownLease });
+      if (w.items.some((i) => i.turnId === userTurnId)) return 'ALREADY_QUEUED';
+      if (w.committed) return 'ALREADY_ESTABLISHED';
+      if ([...w.leases].some((l) => l !== ownLease)) return 'IN_PROGRESS';
+      w.items.push({ callId: null, callTurnIndex: w.items.length + 1, half: 'EXCHANGE', turnId: userTurnId, assistantTurnId: ASSISTANT_TURN, state: 'PENDING',
+        attemptCount: Math.min(paid(userTurnId), 3), claimToken: null, leaseUntil: 0, providerFree: false });
+      return 'ENQUEUED';
+    };
+    const store: CallAnalysisStore = {
+      listSessions: async () => (w.items.some((i) => LIVE_STATES.includes(i.state)) ? [{ sessionId: SESSION, userId: USER }] : []),
+      claim: async (_session, token): Promise<CallAnalysisClaim> => {
+        const head = w.items.find((i) => LIVE_STATES.includes(i.state));
+        if (!head) return { outcome: 'IDLE' };
+        if (head.state === 'CLAIMED' && head.leaseUntil > w.now && head.claimToken !== token) return { outcome: 'WAITING', nextAttemptAt: null };
+        Object.assign(head, { state: 'CLAIMED', claimToken: token, leaseUntil: w.now + 120_000, attemptCount: head.attemptCount + 1 });
+        return {
+          outcome: 'CLAIMED', callId: head.callId, callTurnIndex: head.callTurnIndex, half: 'EXCHANGE', userId: USER, turnId: head.turnId,
+          assistantTurnId: head.assistantTurnId, attemptCount: head.attemptCount, providerFree: head.providerFree,
+        };
+      },
+      settle: async (input) => {
+        const item = w.items.find((i) => i.callId === input.callId && i.callTurnIndex === input.callTurnIndex && i.half === input.half);
+        if (!item) return { outcome: 'NOT_FOUND', queueState: null, nextAttemptAt: null };
+        if (item.claimToken !== input.claimToken) return { outcome: 'NOT_HOLDER', queueState: item.state, nextAttemptAt: null };
+        if (input.outcome === 'COMPLETE' && !w.committed) throw new Error('CALL_ANALYSIS_ITEM_NOT_ESTABLISHED');
+        item.state = input.outcome === 'COMPLETE' ? 'COMPLETE' : input.outcome === 'RELEASE' ? 'PENDING' : 'RETRY_WAIT';
+        item.claimToken = null;
+        return { outcome: 'SETTLED', queueState: item.state, nextAttemptAt: null };
+      },
+      readTurns: async (_u, _s, ids) => [userTurn, assistantTurn].filter((t) => ids.includes(t.id)),
+      listUnsettledExchanges: async () => [],
+      readCallContext: async () => [],
+      storeSafety: async () => 'STORED',
+      closeEndedExchange: async () => 'CLOSED',
+      readFailureClass: async (_u, turnId) => [...w.diagnostics].reverse().find((d) => d.turn === turnId && d.outcome === 'FAILED')?.cls ?? null,
+    };
+    const readiness = () => (w.committed ? 'ESTABLISHED'
+      : w.items.some((i) => LIVE_STATES.includes(i.state)) ? 'PENDING'
+        : w.items.some((i) => i.state === 'ABANDONED_INTEGRITY') ? 'NEVER' : 'NOT_ESTABLISHED');
+    return { w, store, enqueue, readiness };
+  }
+  const REPLAY = (batchId: string) => (batchId === USER_BATCH
+    ? complete(USER_BATCH, 'USER', 1, 2, 4, { live_focus_transition_count: 2, live_focus_transitions: [{ sessionPosition: 1, to: thread(T_AHMED) }, { sessionPosition: 2, to: thread(T_MANAGER) }], session_live_focus: thread(T_AHMED), session_live_focus_sp: 3 })
+    : complete(ASSISTANT_BATCH, 'ASSISTANT', 3, 2, 4, { live_focus_transition_count: 1, live_focus_transitions: [{ sessionPosition: 3, to: thread(T_AHMED) }], session_live_focus: thread(T_AHMED), session_live_focus_sp: 3 }));
+  function scenario() {
+    const m = world();
+    const h = harness({
+      snapshots: (batchId) => (m.w.committed ? REPLAY(batchId) : absent()),
+      commit: async (request) => { m.w.committed = true; return defaultCommit(request); },
+    });
+    const boundary = h.boundary as ConversationSemanticRuntimeBoundary;
+    boundary.deferTextExchangeToAnalysisOrder = jest.fn(async () => (m.w.items.some((i) => LIVE_STATES.includes(i.state)) ? 'DEFERRED' as const : 'NOT_DEFERRED' as const));
+    boundary.recordSemanticAnalysisDiagnostics = jest.fn(async (r: { sourceTurnId: string; outcome: string; failureClass: string | null }) => {
+      m.w.diagnostics.push({ turn: r.sourceTurnId, outcome: r.outcome, cls: r.failureClass });
+    });
+    boundary.enqueueTextExchangeRecovery = jest.fn(async (r: { userTurnId: string; ownWorkLeaseId: string | null }) => m.enqueue(r.userTurnId, r.ownWorkLeaseId));
+    const b = build(h, new TimesOutFirst(SEGMENTS));
+    const permits: BackgroundPermitGate = { acquire: jest.fn(async () => ({ waitedMs: 0, release: async () => undefined })) };
+    const newWorker = (store: CallAnalysisStore = m.store) => {
+      const worker = new CallAnalysisWorker({ store, semantic: b.service, permits, safety: { settleEndedCallSafety: async () => undefined }, start: 'AT_COMMIT' });
+      (worker as unknown as { stopped: boolean }).stopped = false;
+      return worker;
+    };
+    /** The post-response dispatch's frontier gate: knowledge forms from the committed source units only when ESTABLISHED. */
+    const dispatch = () => (m.readiness() === 'ESTABLISHED'
+      ? { stage: 'CANDIDATE_GENERATION', evidenceUnits: h.commitRequests.at(-1)?.userUnits.length ?? 0 }
+      : { stage: m.readiness() === 'NEVER' ? 'FRONTIER_NEVER' : 'FRONTIER_WAIT', evidenceUnits: 0 });
+    return { m, h, b, newWorker, dispatch };
+  }
+  const leaseGate = (m: ReturnType<typeof world>) => ({
+    begin: jest.fn(async () => { m.w.leases.add('lease-semantic'); return { outcome: 'GRANTED' as const, leaseId: 'lease-semantic' }; }),
+    end: jest.fn(async () => { m.w.leases.delete('lease-semantic'); }),
+  });
+
+  it('the disclosure\'s establishment times out in the request; with no further message the worker establishes it; readiness ESTABLISHED; knowledge forms', async () => {
+    const { m, h, b, newWorker, dispatch } = scenario();
+    // 1. The request: the reply was finalized; its establishment times out; the request answers with the reply (200).
+    const result = await runForegroundTurnWork(leaseGate(m), 90_000, () => b.service.establish(USER, exchange));
+    expect(result).toBe(exchange);
+    expect(result.temporal).toBeUndefined();
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+    expect(m.w.items.map((i) => [i.callId, i.state, i.attemptCount])).toEqual([[null, 'PENDING', 1]]);
+    expect(m.w.enqueues).toEqual([{ userTurnId: USER_TURN, ownLease: 'lease-semantic' }]);
+    expect(m.w.leases.size).toBe(0);
+    expect(m.readiness()).toBe('PENDING');
+    expect(dispatch().stage).toBe('FRONTIER_WAIT');
+    const requestCalls = providerCounts(b);
+    // 2. No further request. The worker's own scan finds the session and drains it.
+    const worker = newWorker();
+    const drained = jest.spyOn(worker, 'drain');
+    await worker.scan();
+    await new Promise((resolve) => { setImmediate(resolve); });
+    await Promise.all(drained.mock.results.map((r) => r.value));
+    expect(drained).toHaveBeenCalledWith(SESSION);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(1);
+    expect(m.w.items.map((i) => [i.state, i.attemptCount])).toEqual([['COMPLETE', 2]]);
+    // 3. Readiness ESTABLISHED; the post-response dispatch forms knowledge from the committed disclosure.
+    expect(m.readiness()).toBe('ESTABLISHED');
+    expect(dispatch()).toEqual({ stage: 'CANDIDATE_GENERATION', evidenceUnits: 2 });
+    // The worker's attempt asked the segmentation provider once per turn (the second paid attempt of ONE bound of three).
+    expect(providerCounts(b)[0] - requestCalls[0]).toBe(2);
+    expect(m.w.diagnostics.map((d) => [d.outcome, d.cls])).toEqual([['FAILED', 'PROVIDER_TIMEOUT'], ['DEFERRED', null]]);
+    await worker.stop();
+  });
+
+  it('variant: the worker dies after its commit, before its settlement; the lease lapses; the next worker replays with ZERO provider calls and no second commit', async () => {
+    const { m, h, b, newWorker, dispatch } = scenario();
+    await runForegroundTurnWork(leaseGate(m), 90_000, () => b.service.establish(USER, exchange));
+    // Worker A: its settlement never lands (the process died between the commit and the settle).
+    const dying: CallAnalysisStore = { ...m.store, settle: async () => { throw new Error('process killed'); } };
+    const a = newWorker(dying);
+    await a.drain(SESSION);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(1);
+    expect(m.w.items[0].state).toBe('CLAIMED');
+    expect(m.readiness()).toBe('ESTABLISHED');
+    const before = providerCounts(b);
+    // Within the item lease another worker only waits.
+    const early = newWorker();
+    await early.drain(SESSION);
+    expect([m.w.items[0].state, m.w.items[0].attemptCount]).toEqual(['CLAIMED', 2]);
+    // The 120 s item lease lapses: worker B reclaims the item and replays it from storage.
+    m.w.now += 120_001;
+    const worker = newWorker();
+    await worker.drain(SESSION);
+    expect(providerCounts(b)).toEqual(before);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(1);
+    expect(m.w.items.map((i) => [i.state, i.attemptCount])).toEqual([['COMPLETE', 3]]);
+    expect(dispatch()).toEqual({ stage: 'CANDIDATE_GENERATION', evidenceUnits: 2 });
+    await Promise.all([a.stop(), early.stop(), worker.stop()]);
+  });
+
+  it('variant: the request died before its failure handler ran; the post-response ceiling\'s safety net queues it (IN_PROGRESS while a request holds a lease)', async () => {
+    const { m, h, newWorker, dispatch } = scenario();
+    const rpc = jest.fn(async (_name: string, args: Record<string, unknown>) => m.enqueue(args.p_user_turn_id as string, args.p_own_work_lease_id as string | null));
+    const net = new DurableSemanticFrontierRecovery({ rpc } as unknown as SupabaseServiceRoleApiService);
+    m.w.leases.add('another-request');
+    expect(await net.recover({ userId: USER, sessionId: SESSION, turnId: USER_TURN })).toBe('UNAVAILABLE');
+    expect(m.w.items).toEqual([]);
+    m.w.leases.clear();
+    expect(m.readiness()).toBe('NOT_ESTABLISHED');
+    expect(await net.recover({ userId: USER, sessionId: SESSION, turnId: USER_TURN })).toBe('RECOVERY_SCHEDULED');
+    expect(await net.recover({ userId: USER, sessionId: SESSION, turnId: USER_TURN })).toBe('RECOVERY_SCHEDULED');
+    expect(m.w.items).toHaveLength(1);
+    expect(m.readiness()).toBe('PENDING');
+    const worker = newWorker();
+    await worker.drain(SESSION);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).toHaveBeenCalledTimes(1);
+    expect(dispatch()).toEqual({ stage: 'CANDIDATE_GENERATION', evidenceUnits: 2 });
+    expect(rpc.mock.calls.every(([name, args]) => name === 'server_enqueue_text_exchange_recovery_v1' && args.p_assistant_turn_id === null && args.p_own_work_lease_id === null)).toBe(true);
+    await worker.stop();
+  });
+
+  it('negative control: without the durable recovery (today\'s runtime) the same failure is a 503 and nothing establishes it without another message', async () => {
+    const { m, h, b, newWorker, dispatch } = scenario();
+    delete (h.boundary as ConversationSemanticRuntimeBoundary).enqueueTextExchangeRecovery;
+    await expect(runForegroundTurnWork(leaseGate(m), 90_000, () => b.service.establish(USER, exchange))).rejects.toBeInstanceOf(ServiceUnavailableException);
+    const worker = newWorker();
+    await worker.scan();
+    await worker.drain(SESSION);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+    expect(m.readiness()).toBe('NOT_ESTABLISHED');
+    expect(dispatch().stage).toBe('FRONTIER_WAIT');
+    await worker.stop();
   });
 });

@@ -368,6 +368,14 @@ test('nothing reaches the slice: not ConversationModule, ConversationService, Ap
     // through the FINAL 0071 coordinator with the frozen TE-01 provenance exactly as the 0191 verifier does (to prove the
     // semantic commit instants against the real multi-UPDATE transaction), and never imports this evaluator.
     'database/verify-migration-0201.mjs',
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 RE-ANCHOR (0220, 2026-12-05; declared): the 0220 verifier commits real call halves and
+    // exchanges through the half and the FINAL 0071 coordinators with the frozen TE-01 provenance exactly as the 0191
+    // verifier does (to prove the readiness frontier against real committed history), and never imports this evaluator.
+    'database/verify-migration-0220.mjs',
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 RE-ANCHOR (0221, 2026-12-05; declared): the 0221 verifier commits real call halves and
+    // exchanges through the half and the FINAL 0071 coordinators with the frozen TE-01 provenance exactly as the 0220
+    // verifier does (to prove call-less recovery ordering against real committed history), and never imports this evaluator.
+    'database/verify-migration-0221.mjs',
   ];
   for (const file of [...listFiles(join(rootPath, 'apps/api/scripts')), ...listFiles(join(rootPath, 'apps/mobile/src')), ...listFiles(join(rootPath, 'database'))].map((f) => relative(f))) {
     if (B2B2_DATABASE_FILES.includes(file)) {

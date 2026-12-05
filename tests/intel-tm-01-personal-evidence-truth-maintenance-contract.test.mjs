@@ -39,6 +39,12 @@ const M0213 = '0213_cross_topic_knowledge_links_01_v1.sql';
 // them) and L1 once (each evidence link's present standing). Admitted on exactly those terms and held to them below: it
 // redefines neither predicate.
 const M0219 = '0219_cross_topic_knowledge_links_01_thread_knowledge_keyset_v1.sql';
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0220, the Analysis Execution Architecture correction, 2026-12-05), declared:
+// 0220 forward-replaces background_reevaluate_withdrawn_hypothesis_evidence_v2 so that the capture opens only when the 0151
+// core is about to write. To know that, it locks the very hypotheses the core will select - the core's own selection, through
+// L1 - so it CALLS L1 exactly once and the L3 core never, and redefines neither (held to exactly that below; the core itself
+// is still the only writer, and database/verify-migration-0220.mjs E0b pins the body as 0213's with that one block).
+const M0220 = '0220_cross_topic_knowledge_links_01_analysis_execution_v1.sql';
 const RECORD = 'docs/e2e/QANDEEL_INTEL_TM_01_PERSONAL_EVIDENCE_TRUTH_MAINTENANCE_IMPLEMENTATION_RECORD_v1.md';
 const MARK = ' -- INTEL-TM-01 (0151)';
 const AR = Object.freeze({
@@ -84,7 +90,8 @@ const shipped = Object.freeze({
   m0210: read(`${MIGRATIONS}/${M0210}`),
   m0213: read(`${MIGRATIONS}/${M0213}`),
   m0219: read(`${MIGRATIONS}/${M0219}`),
-  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
+  m0220: read(`${MIGRATIONS}/${M0220}`),
+  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
   api: apiSources(),
   mobileApi: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
   mobileCopy: read('apps/mobile/src/understanding/copy.ts'),
@@ -169,6 +176,13 @@ function migrationViolations(world) {
     || (m0219.match(/public\.personal_evidence_standing_v1\(/gu) ?? []).length !== 1
     || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(m0219)) {
     out.push('0219 does more than call the L3 core once and L1 once');
+  }
+  // 0220 (CTKL-01 AEA): the housekeeping's pre-lock calls L1 once, never the L3 core, and redefines neither.
+  const m0220 = code(world.m0220);
+  if ((m0220.match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 0
+    || (m0220.match(/public\.personal_evidence_standing_v1\(/gu) ?? []).length !== 1
+    || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(m0220)) {
+    out.push('0220 does more than call L1 once');
   }
   return out;
 }

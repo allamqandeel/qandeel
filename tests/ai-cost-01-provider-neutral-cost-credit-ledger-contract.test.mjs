@@ -589,7 +589,11 @@ function deletionViolations(world) {
 function prodSec02Violations(world) {
   const out = [];
   if (gitBlobId(world.migration0131) !== 'e5da1036c62487fd3aae6529f84de9c203c32d6e') out.push('(23) migration 0131 changed');
-  if (gitBlobId(world.foreground) !== '22873e1b58963ca5fff41df13ceed6698041239f') out.push('(23) the foreground deadline / work-lease scope changed');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, Durable Semantic Recovery, 2026-12-05; a declared re-anchor; was:
+  // 22873e1b58963ca5fff41df13ceed6698041239f): the file gains ONE additive, read-only accessor, heldForegroundTurnWorkLease,
+  // which returns the id of the work lease the current scope already holds for a user turn (so the durable recovery can name
+  // its own lease). The deadline, the admission, the scope, the guard and every existing export are byte-identical.
+  if (gitBlobId(world.foreground) !== '37feb34f088e534ae480a1ae361e1e15d1a15ef7') out.push('(23) the foreground deadline / work-lease scope changed');
   for (const key of ['deepseekRouter', 'openaiRouter']) {
     const code = world[key];
     const guardAt = code.indexOf('assertForegroundProviderBudget();');
@@ -630,7 +634,10 @@ function attributionViolations(world) {
   if (!/return runWithAiUsageAttribution\(\{ userId: claim\.userId, sessionId, sourceTurnId: claim\.turnId \}, \(\) => this\.establishAttributed\(sessionId, claim\)\);/u.test(ts(world.callAnalysisWorker))) {
     out.push('the call analysis item is not attributed to its claim\'s payer, Session and turn');
   }
-  if (!/withPostResponseAiUsageAttribution\(entry\.envelope, \(\) => this\.dispatcher\.dispatch\(entry\.envelope\)\)/u.test(ts(world.consumer))) out.push('post-response provider calls are not attributed');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Analysis Execution Architecture correction, Addendum A-4; declared):
+  // the consumer's one dispatch call carries the frontier-final option for a NEVER frontier; both forms run inside the same
+  // withPostResponseAiUsageAttribution(entry.envelope, ...) scope, so every post-response provider call stays attributed.
+  if (!/withPostResponseAiUsageAttribution\(entry\.envelope, \(\) => final \? this\.dispatcher\.dispatch\(entry\.envelope, \{ frontierFinal: final \}\) : this\.dispatcher\.dispatch\(entry\.envelope\)\)/u.test(ts(world.consumer))) out.push('post-response provider calls are not attributed');
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04): an index batch is charged to the
   // owner of the Readings it embeds, one person per call; the turn's meaning query runs inside the reply's own scope.
   if (!/runWithAiUsageAttribution\(\{ userId \}, \(\) => embedder\.embed\(items\.map\(\(item\) => item\.embedding_text\), \{ timeoutMs \}\)\)/u.test(ts(world.readingIndexWorker))) out.push('a Reading embedding batch is not attributed to the owner of its Readings');

@@ -218,3 +218,78 @@ describe('PostResponseIntelligenceRepository.completeCandidateProvider', () => {
     expect(calls(mock).map(([rpc]) => rpc)).toEqual(['rpc/propose_post_response_reading_relationships_v1']);
   });
 });
+
+// CTKL-01 AEA (S3 + M3; migration 0220): the readiness port, asked before the ledger acquire.
+describe('PostResponseIntelligenceRepository.readiness', () => {
+  const USER = '00000000-0000-4000-8000-000000000001';
+  const SESSION = '00000000-0000-4000-8000-000000000002';
+  const TURN = '00000000-0000-4000-8000-000000000003';
+  const PREDECESSOR = '00000000-0000-4000-8000-000000000004';
+  const originalFetch = globalThis.fetch;
+  beforeEach(() => { process.env.SUPABASE_URL = 'https://database.example.test/'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test-key'; });
+  afterEach(() => { globalThis.fetch = originalFetch; delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY; });
+  const respond = (body: unknown, ok = true) => {
+    const mock = jest.fn().mockResolvedValue({ ok, status: ok ? 200 : 500, json: async () => body });
+    globalThis.fetch = mock as unknown as typeof fetch;
+    return mock;
+  };
+
+  it('POSTs the subject identities only to server_post_response_readiness_v1 and parses the one row', async () => {
+    const mock = respond([{ frontier: 'ESTABLISHED', pending_predecessor_turn_id: null }]);
+    await expect(new PostResponseIntelligenceRepository().readiness(USER, SESSION, TURN)).resolves.toEqual({ frontier: 'ESTABLISHED', pendingPredecessorTurnId: null });
+    const [url, init] = mock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://database.example.test/rest/v1/rpc/server_post_response_readiness_v1');
+    expect(JSON.parse(init.body as string)).toEqual({ p_user_id: USER, p_session_id: SESSION, p_source_turn_id: TURN });
+    respond([{ frontier: 'NOT_ESTABLISHED', pending_predecessor_turn_id: PREDECESSOR }]);
+    await expect(new PostResponseIntelligenceRepository().readiness(USER, SESSION, TURN)).resolves.toEqual({ frontier: 'NOT_ESTABLISHED', pendingPredecessorTurnId: PREDECESSOR });
+    respond([{ frontier: 'NEVER', pending_predecessor_turn_id: null }]);
+    await expect(new PostResponseIntelligenceRepository().readiness(USER, SESSION, TURN)).resolves.toEqual({ frontier: 'NEVER', pendingPredecessorTurnId: null });
+  });
+
+  it('fails closed on anything but exactly one well-formed row, and on a transport failure', async () => {
+    for (const body of [[], null, {}, [{ frontier: 'ESTABLISHED', pending_predecessor_turn_id: null }, { frontier: 'ESTABLISHED', pending_predecessor_turn_id: null }],
+      [{ frontier: 'READY', pending_predecessor_turn_id: null }], [{ frontier: 'ESTABLISHED' }], [{ frontier: 'ESTABLISHED', pending_predecessor_turn_id: 'not-a-uuid' }],
+      [{ frontier: null, pending_predecessor_turn_id: null }], [null]]) {
+      respond(body);
+      await expect(new PostResponseIntelligenceRepository().readiness(USER, SESSION, TURN)).rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
+    }
+    respond({}, false);
+    await expect(new PostResponseIntelligenceRepository().readiness(USER, SESSION, TURN)).rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
+  });
+});
+
+// CTKL-01 AEA (M1): exactly the seven clock-advancing post-response write RPCs run inside the short session write lease.
+describe('the session write lease wraps exactly the seven clock-advancing post-response writes', () => {
+  const { readFileSync } = jest.requireActual<typeof import('node:fs')>('node:fs');
+  const { join } = jest.requireActual<typeof import('node:path')>('node:path');
+  const wrapped = (file: string) => [...readFileSync(join(__dirname, file), 'utf8').matchAll(/withSessionWriteLease\(\s*\(\)\s*=>\s*this\.(?:booleanRpc|request)<?[^(]*\(\s*'(?:rpc\/)?([a-z0-9_]+)'/gu)].map(match => match[1]);
+  const calls = (file: string) => (readFileSync(join(__dirname, file), 'utf8').match(/withSessionWriteLease\(/gu) ?? []).length;
+
+  it('five in the post-response repository, two in the background data API, and no other call of the guard there', () => {
+    expect(wrapped('post-response-intelligence.repository.ts').sort()).toEqual([
+      'complete_post_response_personal_capture_v4', 'execute_post_response_confidence_batch_v1', 'execute_post_response_hypothesis_update_batch_v1',
+      'persist_post_response_hypothesis_generation_v1', 'sync_post_response_information_gaps_v1',
+    ]);
+    expect(calls('post-response-intelligence.repository.ts')).toBe(5);
+    expect(wrapped('../background-intelligence/background-intelligence-data-api.service.ts').sort()).toEqual([
+      'background_record_memory_v1', 'background_reevaluate_withdrawn_hypothesis_evidence_v2',
+    ]);
+    expect(calls('../background-intelligence/background-intelligence-data-api.service.ts')).toBe(2);
+  });
+
+  it('inside a live-call dispatch scope the write runs between the acquire and the holder-fenced release', async () => {
+    const { runWithPostResponseSession } = jest.requireActual<typeof import('../live-analysis/session-write-lease')>('../live-analysis/session-write-lease');
+    process.env.SUPABASE_URL = 'https://database.example.test/'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test-key';
+    const order: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = jest.fn(async (url: string) => { order.push(String(url).split('/rpc/')[1]); return { ok: true, status: 200, json: async () => true }; }) as unknown as typeof fetch;
+    const rpc = jest.fn(async (name: string) => { order.push(name); return [{ outcome: name.startsWith('server_acquire') ? 'ACQUIRED' : 'RELEASED' }]; });
+    try {
+      await expect(runWithPostResponseSession({ userId: '00000000-0000-4000-8000-000000000001', sessionId: '00000000-0000-4000-8000-000000000002', transport: { rpc: rpc as never } },
+        () => new PostResponseIntelligenceRepository().persistHypothesisGeneration('10000000-0000-4000-8000-000000000005'))).resolves.toBe(true);
+      expect(order).toEqual(['server_acquire_session_semantic_write_lease_v1', 'persist_post_response_hypothesis_generation_v1', 'server_release_session_semantic_lease_v1']);
+    } finally {
+      globalThis.fetch = originalFetch; delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    }
+  });
+});

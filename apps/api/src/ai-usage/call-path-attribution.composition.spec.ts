@@ -273,7 +273,8 @@ const TURN_ROWS: Record<string, ConversationTurn> = {
 };
 
 const claimed = (half: 'EXCHANGE' | 'USER' | 'ASSISTANT', userId: string, turnId: string, assistantTurnId: string | null = null, attemptCount = 1): CallAnalysisClaim => ({
-  outcome: 'CLAIMED', callId: CALL1, callTurnIndex: half === 'EXCHANGE' ? 0 : 1, half, userId, turnId, assistantTurnId, attemptCount,
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): a claim names whether its item is provider-free (false: a call's own item).
+  outcome: 'CLAIMED', callId: CALL1, callTurnIndex: half === 'EXCHANGE' ? 0 : 1, half, userId, turnId, assistantTurnId, attemptCount, providerFree: false,
 });
 
 /** The 0191 queue in memory: scripted claims, recorded settlements. */

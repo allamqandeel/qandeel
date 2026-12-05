@@ -1567,6 +1567,23 @@ jobs:
       # v1 retired from every role, ownership, refusals and malformed cursors, 400 Readings walked at 64.
       - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 topic knowledge keyset cursor (0219) against real PostgreSQL
         run: npm run verify:cross-topic-knowledge-links-01:thread-knowledge-keyset
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0220; the Product Owner's "Live Intelligence & Analysis Execution Recovery" decision of
+      # 2026-12-05): the short Session write lease (0191's acquire rule on every branch, 15 s against the worker's 120 s, the
+      # reservation honoured, release fenced by holder), post-response readiness before the ledger acquire (the frontier equal
+      # to the universe builder's on every state, NEVER for an abandoned exchange, the per-person predecessor in turn order)
+      # and the housekeeping that advances no Session clock without work (the 0213 body re-installed as the negative control);
+      # readiness timed at 5,000 and 20,000 outbox rows of one person.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 analysis execution (0220) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:analysis-execution
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221; QAN-BL-INTEL-13, the Product Owner's Durable Semantic Recovery clarification of
+      # 2026-12-05): call-less EXCHANGE items of 0191's analysis order (the key UNIQUE under its 0190 name, the per-session
+      # numbering, provider_free), the head ordering them first, the claim and settlement on NULL keys, the deferral of a
+      # session with no call, and the recovery command (ENQUEUED oldest first with attempts seeded from the paid-failure
+      # history, ALREADY_QUEUED, ALREADY_ESTABLISHED, IN_PROGRESS past the caller's own lease, STRANDED provider-free); a later
+      # call waits behind a call-less item; 0220's readiness PENDING / NEVER / ESTABLISHED; 0191's order and 0210's deferral
+      # re-installed as the negative controls; erasure; two connections racing the same recovery.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 durable semantic recovery (0221) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:durable-semantic-recovery
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

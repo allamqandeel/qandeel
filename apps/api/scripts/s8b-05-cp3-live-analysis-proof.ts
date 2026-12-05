@@ -711,7 +711,9 @@ async function main(): Promise<void> {
         adoptedAtActivation === preCall.length, `${adoptedAtActivation}/${preCall.length}`);
       // M2: each closed exchange's post-response delivery, never awaited by the call. Not entered in time, a delivery is
       // retried as the stream's reclaim would retry it: delayed, never dropped (bounded here so a defect fails the proof).
-      const postGate = mode.postResponse ? new DatabasePostResponseBackgroundGate(serviceApi, new DatabaseBackgroundPermitGate(serviceApi)) : null;
+      // CTKL-01 AEA (Product Owner, 2026-12-05): the real gate is permit-only now - the session lease is no longer taken
+      // for a delivery (only its short clock-advancing writes take the session write lease, which this model does not run).
+      const postGate = mode.postResponse ? new DatabasePostResponseBackgroundGate(new DatabaseBackgroundPermitGate(serviceApi)) : null;
       const postJobs: Array<Promise<boolean>> = [];
       const postResponse = postGate ? (x: Call) => {
         postJobs.push((async () => {

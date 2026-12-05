@@ -320,7 +320,12 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   // session's known topics are currently understood to relate (amendment R-12), for the focus judgement that may correct
   // it. It is a read; it commits nothing.
   assert.ok(repository.includes("'server_read_thread_relations_v1'"), 'the repository calls the 0210 relations reader');
-  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 11, 'exactly eleven RPC call sites');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, Durable Semantic Recovery, QAN-BL-INTEL-13, 2026-12-05; a declared
+  // re-anchor; was: exactly eleven): the twelfth call site enqueues a written exchange whose establishment failed into the
+  // session's one analysis order as a call-less EXCHANGE item, run later by the existing call analysis worker through the
+  // same establishment. It commits no semantic chain; the two coordinators above stay the only writers of one.
+  assert.ok(repository.includes("'server_enqueue_text_exchange_recovery_v1'"), 'the repository calls the 0221 recovery enqueue');
+  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 12, 'exactly twelve RPC call sites');
   assert.doesNotMatch(productionCode, /commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|with_focus_v1|with_focus_and_thread_v1|with_focus_thread_lifecycle_v1|commit_conversation_units_with_full_semantic_chain_v1/u,
     'no legacy, predecessor or per-batch writer is ever called from the runtime');
   // The T-03A2 delivery reads: the snapshot now comes from the authenticated LF snapshot read; the LF catch-up read exists beside the committed-CU one.
