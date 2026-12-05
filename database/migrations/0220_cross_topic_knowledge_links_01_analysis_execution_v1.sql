@@ -74,13 +74,26 @@
 --   5. THE LEDGER'S HONEST FRONTIER OUTCOME (A-4). The post_response_intelligence_executions outcome_code CHECK (0022) is
 --      forward-replaced under its own name with every 0022 code kept and exactly one added: FRONTIER_NOT_ESTABLISHED, which
 --      the consumer writes with state SKIPPED when candidate generation ends because the frontier is NEVER (current_stage
---      'FRONTIER_NEVER') or because a NOT_ESTABLISHED wait reached its ceiling (current_stage 'FRONTIER_WAIT_CEILING';
---      current_stage is free text). A second CHECK of its own name binds that pairing (the coordinator's decision of
---      2026-12-05): FRONTIER_NOT_ESTABLISHED only with state SKIPPED and current_stage FRONTIER_NEVER or
---      FRONTIER_WAIT_CEILING. Nothing else of the ledger changes.
+--      'FRONTIER_NEVER'; current_stage is free text). A NOT_ESTABLISHED wait that reaches its ceiling is NOT final (the
+--      Product Owner's "Durable Semantic Recovery" clarification, 2026-12-05): the consumer asks the durable recovery
+--      (0221) and keeps waiting, so it has no ledger outcome. A second CHECK of its own name binds the pairing:
+--      FRONTIER_NOT_ESTABLISHED only with state SKIPPED and current_stage FRONTIER_NEVER. Nothing else of the ledger
+--      changes.
+--   6. THE ACQUIRE'S CONCURRENT REDELIVERY (found by verify-ctkl-01-aea-integrity S7, multi-instance same user). 0022's
+--      acquire_post_response_intelligence_execution_v1 inserts with ON CONFLICT (source_turn_id) DO NOTHING, but the
+--      ledger is also unique on event_id (and on id). Two instances acquiring the same event at once both pass the
+--      arbiter pre-check; the second then waits on the first's event_id index entry and, that index not being an arbiter,
+--      fails 23505 (post_response_intelligence_executions_event_id_key) instead of joining as the next attempt. Only one
+--      execution row ever existed and the redelivery recovered, so no knowledge was lost or duplicated, but a robust
+--      acquire must not depend on a retry. The body is forward-replaced under its own signature with exactly two
+--      changes: the conflict is untargeted (every unique index is an arbiter, so the racing insert waits and then does
+--      nothing), and a call whose identifiers conflict with ANOTHER turn's execution (an event_id or id reused for a
+--      different source turn), which an untargeted DO NOTHING would otherwise swallow, is refused
+--      EXECUTION_IDENTITY_MISMATCH (22023) instead of 23505. Everything else, the identity check, the attempt counting
+--      and the returned row, is 0022's byte for byte; owner and grants are kept.
 --
 -- What this migration deliberately does NOT do: it changes no 0191 function, no policy value of 0191, no table shape, no
--- ledger semantic of 0022 beyond the one added outcome code, no frontier semantic (0072), no knowledge write guard; the
+-- ledger semantic of 0022 beyond the one added outcome code and the acquire's race (item 6), no frontier semantic (0072), no knowledge write guard; the
 -- consumer's handling of the four frontiers is the API's; it adds no per-person lease table (the predecessor rule IS the
 -- per-person order). Forward-only. Migrations 0001-0219 are byte-unchanged.
 -- =====================================================================================================================
@@ -268,11 +281,36 @@ ALTER TABLE public.post_response_intelligence_executions
   ADD CONSTRAINT post_response_intelligence_executions_outcome_code_check CHECK (outcome_code IS NULL OR outcome_code IN (
     'COMPLETED', 'SAFETY_SKIPPED', 'NOT_ELIGIBLE', 'INTENT_NOT_AUTHORIZED', 'ASSEMBLY_NOT_READY', 'AUTHORITY_REJECTED', 'CANONICAL_MISMATCH', 'LEGACY_UNSUPPORTED', 'POISON_EVENT', 'MAX_ATTEMPTS', 'INDETERMINATE_EFFECT', 'EXECUTION_FAILED',
     'FRONTIER_NOT_ESTABLISHED'));
--- The honest frontier outcome is a skip with one of its two declared stages, and nothing else.
+-- The honest frontier outcome is a skip at its one declared stage, and nothing else.
 ALTER TABLE public.post_response_intelligence_executions
   ADD CONSTRAINT post_response_intelligence_executions_frontier_outcome_check CHECK (
     outcome_code IS DISTINCT FROM 'FRONTIER_NOT_ESTABLISHED'
-    OR (state = 'SKIPPED' AND current_stage IN ('FRONTIER_NEVER', 'FRONTIER_WAIT_CEILING')));
+    OR (state = 'SKIPPED' AND current_stage = 'FRONTIER_NEVER'));
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 4b. THE ACQUIRE'S CONCURRENT REDELIVERY (item 6): 0022's body with an untargeted conflict and a refused foreign identity.
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+BEGIN
+  IF (SELECT md5(p.prosrc) FROM pg_proc p
+       WHERE p.oid = 'public.acquire_post_response_intelligence_execution_v1(uuid,uuid,uuid,uuid,uuid,text,text,text)'::regprocedure)
+     IS DISTINCT FROM 'e85b3999aafa955edeeb5e01df534a0f' THEN
+    RAISE EXCEPTION '0220: the acquire body in place must be 0022''s';
+  END IF;
+END$$;
+CREATE OR REPLACE FUNCTION public.acquire_post_response_intelligence_execution_v1(p_id uuid,p_event_id uuid,p_user_id uuid,p_session_id uuid,p_source_turn_id uuid,p_event_version text,p_processing_path text,p_safety_disposition text)
+RETURNS SETOF public.post_response_intelligence_executions LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE current public.post_response_intelligence_executions;
+BEGIN
+ INSERT INTO public.post_response_intelligence_executions(id,event_id,user_id,session_id,source_turn_id,event_version,processing_path,safety_disposition,state,current_stage)
+ VALUES(p_id,p_event_id,p_user_id,p_session_id,p_source_turn_id,p_event_version,p_processing_path,p_safety_disposition,'RUNNING','ACQUIRED')
+ ON CONFLICT DO NOTHING;
+ SELECT * INTO current FROM public.post_response_intelligence_executions WHERE source_turn_id=p_source_turn_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'EXECUTION_IDENTITY_MISMATCH' USING ERRCODE='22023';END IF;
+ IF current.event_id<>p_event_id OR current.user_id<>p_user_id OR current.session_id<>p_session_id THEN RAISE EXCEPTION 'EXECUTION_IDENTITY_MISMATCH' USING ERRCODE='22023';END IF;
+ IF current.state='RUNNING' AND current.id<>p_id THEN UPDATE public.post_response_intelligence_executions SET attempt_count=LEAST(attempt_count+1,5),updated_at=CURRENT_TIMESTAMP WHERE id=current.id RETURNING * INTO current;END IF;
+ RETURN NEXT current;
+END;$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. OWNERSHIP AND LEAST PRIVILEGE: the server channel only; the policy constants no role's.
@@ -343,12 +381,23 @@ BEGIN
      IS DISTINCT FROM $def$CHECK (((outcome_code IS NULL) OR (outcome_code = ANY (ARRAY['COMPLETED'::text, 'SAFETY_SKIPPED'::text, 'NOT_ELIGIBLE'::text, 'INTENT_NOT_AUTHORIZED'::text, 'ASSEMBLY_NOT_READY'::text, 'AUTHORITY_REJECTED'::text, 'CANONICAL_MISMATCH'::text, 'LEGACY_UNSUPPORTED'::text, 'POISON_EVENT'::text, 'MAX_ATTEMPTS'::text, 'INDETERMINATE_EFFECT'::text, 'EXECUTION_FAILED'::text, 'FRONTIER_NOT_ESTABLISHED'::text]))))$def$ THEN
     RAISE EXCEPTION '0220: the ledger outcome CHECK is 0022''s plus FRONTIER_NOT_ESTABLISHED';
   END IF;
-  -- ... and FRONTIER_NOT_ESTABLISHED is a SKIPPED execution at one of its two declared stages.
+  -- ... and FRONTIER_NOT_ESTABLISHED is a SKIPPED execution at its one declared stage.
   IF (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c
        WHERE c.conrelid = 'public.post_response_intelligence_executions'::regclass
          AND c.conname = 'post_response_intelligence_executions_frontier_outcome_check')
-     IS DISTINCT FROM $def$CHECK (((outcome_code IS DISTINCT FROM 'FRONTIER_NOT_ESTABLISHED'::text) OR ((state = 'SKIPPED'::text) AND (current_stage = ANY (ARRAY['FRONTIER_NEVER'::text, 'FRONTIER_WAIT_CEILING'::text])))))$def$ THEN
-    RAISE EXCEPTION '0220: FRONTIER_NOT_ESTABLISHED is bound to SKIPPED at FRONTIER_NEVER or FRONTIER_WAIT_CEILING';
+     IS DISTINCT FROM $def$CHECK (((outcome_code IS DISTINCT FROM 'FRONTIER_NOT_ESTABLISHED'::text) OR ((state = 'SKIPPED'::text) AND (current_stage = 'FRONTIER_NEVER'::text))))$def$ THEN
+    RAISE EXCEPTION '0220: FRONTIER_NOT_ESTABLISHED is bound to SKIPPED at FRONTIER_NEVER';
+  END IF;
+  -- The acquire: an untargeted conflict, a refused foreign identity, 0022's owner and grants (the server channel only).
+  IF (SELECT md5(p.prosrc) FROM pg_proc p
+       WHERE p.oid = 'public.acquire_post_response_intelligence_execution_v1(uuid,uuid,uuid,uuid,uuid,text,text,text)'::regprocedure)
+     IS DISTINCT FROM 'fbde4aa9c1c645a319bcd3c356e88ab6'
+     OR (SELECT pg_get_userbyid(p.proowner) FROM pg_proc p
+          WHERE p.oid = 'public.acquire_post_response_intelligence_execution_v1(uuid,uuid,uuid,uuid,uuid,text,text,text)'::regprocedure) <> 'postgres'
+     OR NOT has_function_privilege('service_role', 'public.acquire_post_response_intelligence_execution_v1(uuid,uuid,uuid,uuid,uuid,text,text,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.acquire_post_response_intelligence_execution_v1(uuid,uuid,uuid,uuid,uuid,text,text,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.acquire_post_response_intelligence_execution_v1(uuid,uuid,uuid,uuid,uuid,text,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION '0220: the acquire is 0022''s with an untargeted conflict and a refused foreign identity, on the server channel only';
   END IF;
 END$$;
 

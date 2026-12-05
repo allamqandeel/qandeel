@@ -28,6 +28,14 @@
 //       refusals unchanged
 //   E6  performance: the readiness read for one person with 5,000 and 20,000 ConversationTurnCompleted rows beside other
 //       people's rows; EXPLAIN ANALYZE and timings printed as 0220 EVIDENCE
+//   E7  the acquire's concurrent redelivery (item 6), on two real connections: the body is 0022's with an untargeted
+//       conflict and a refused foreign identity; a second instance acquiring the same event while the first holds it
+//       waits and then joins as attempt 2 of the ONE execution (the lock-wait path, which 0022's body also handled); if
+//       the first rolls back, the second owns a new execution; an event_id or id reused for another source turn is
+//       refused EXECUTION_IDENTITY_MISMATCH (22023) and writes nothing; and THE RACE ITSELF: 200 pairs of truly
+//       simultaneous acquires of one event raise nothing and leave one execution per turn at attempt 2 (0022's body
+//       raised 23505 on the event_id key in 92 of 400 such pairs when this was measured, the negative control).
+//       Committed rows of random identifiers, deleted at the end.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -36,6 +44,7 @@ import { createPersonalReplayRuntime, runVerifier } from './replay-personal-veri
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
 import { VOICE_CONSENT_V3 } from './qandeel-voice-0188-anchor.mjs';
+import pg from 'pg';
 
 const evidence = {};
 const timed = async (runs, fn) => {
@@ -386,16 +395,16 @@ async function verifyCatalogue(report) {
     assert.match(M0220, /DROP CONSTRAINT post_response_intelligence_executions_outcome_code_check,\n {2}ADD CONSTRAINT post_response_intelligence_executions_outcome_code_check/u);
     const [{ pairing }] = await rows(`SELECT pg_get_constraintdef(oid) AS pairing FROM pg_constraint
                                        WHERE conrelid = 'public.post_response_intelligence_executions'::regclass AND conname = 'post_response_intelligence_executions_frontier_outcome_check'`);
-    assert.equal(pairing, "CHECK (((outcome_code IS DISTINCT FROM 'FRONTIER_NOT_ESTABLISHED'::text) OR ((state = 'SKIPPED'::text) AND (current_stage = ANY (ARRAY['FRONTIER_NEVER'::text, 'FRONTIER_WAIT_CEILING'::text])))))",
-      'FRONTIER_NOT_ESTABLISHED is bound to SKIPPED at FRONTIER_NEVER or FRONTIER_WAIT_CEILING');
-    // Through 0022's own finish command: SKIPPED with the new code and either declared stage; every 0022 code still
+    assert.equal(pairing, "CHECK (((outcome_code IS DISTINCT FROM 'FRONTIER_NOT_ESTABLISHED'::text) OR ((state = 'SKIPPED'::text) AND (current_stage = 'FRONTIER_NEVER'::text))))",
+      'FRONTIER_NOT_ESTABLISHED is bound to SKIPPED at FRONTIER_NEVER');
+    // Through 0022's own finish command: SKIPPED with the new code at its declared stage; every 0022 code still
     // accepted; an unknown code still refused (23514).
     await q('BEGIN');
     try {
       const A = await human();
       const s = await newSession(A);
       const finish = (id, state, code, stage) => server('SELECT public.finish_post_response_intelligence_execution_v1($1, $2, $3, $4) AS ok', [id, state, code, stage]);
-      for (const stage of ['FRONTIER_NEVER', 'FRONTIER_WAIT_CEILING']) {
+      for (const stage of ['FRONTIER_NEVER']) {
         const id = await execution(A, s, await stagedTurn(A, s, new Date().toISOString()));
         assert.deepEqual(await finish(id, 'SKIPPED', 'FRONTIER_NOT_ESTABLISHED', stage), [{ ok: true }]);
         await owner();
@@ -412,7 +421,9 @@ async function verifyCatalogue(report) {
       for (const state of ['COMPLETED', 'QUARANTINED', 'FAILED']) {
         await rejected(() => finish(other, state, 'FRONTIER_NOT_ESTABLISHED', 'FRONTIER_NEVER'), ['23514'], /frontier_outcome_check/u);
       }
-      for (const stage of ['DELIVERY', 'FRONTIER_WAIT', 'frontier_never', 'CANDIDATE_GENERATION']) {
+      // FRONTIER_WAIT_CEILING included: reaching the wait ceiling is not final (Durable Semantic Recovery), so no ledger row
+      // may claim it.
+      for (const stage of ['DELIVERY', 'FRONTIER_WAIT', 'FRONTIER_WAIT_CEILING', 'frontier_never', 'CANDIDATE_GENERATION']) {
         await rejected(() => finish(other, 'SKIPPED', 'FRONTIER_NOT_ESTABLISHED', stage), ['23514'], /frontier_outcome_check/u);
       }
       // ... and every other code keeps its freedom of stage (the pairing binds only the new code).
@@ -779,6 +790,134 @@ async function verifyBehaviour(report) {
   }
 }
 
+const ACQUIRE = 'public.acquire_post_response_intelligence_execution_v1(uuid,uuid,uuid,uuid,uuid,text,text,text)';
+async function verifyAcquireRace(report) {
+  const STMT_0220_ACQUIRE = statement(M0220, 'CREATE OR REPLACE FUNCTION public.acquire_post_response_intelligence_execution_v1(', 'END;$$;');
+  const instances = [new pg.Client({ connectionString: process.env.DATABASE_URL }), new pg.Client({ connectionString: process.env.DATABASE_URL })];
+  const created = [];
+  try {
+    for (const c of instances) {
+      await c.connect();
+      await c.query("SET lock_timeout = '20s'");
+    }
+    const [c1, c2] = instances;
+    const call = (c, id, event, user, session, turn) =>
+      c.query('SELECT * FROM public.acquire_post_response_intelligence_execution_v1($1, $2, $3, $4, $5, $6, $7, $8)', [id, event, user, session, turn, '2.0', 'FAST', 'ALLOW']).then((r) => r.rows);
+    const begin = async (c) => { await c.query('BEGIN'); await c.query('SET LOCAL ROLE service_role'); };
+    const ident = () => ({ id: randomUUID(), event: randomUUID(), user: randomUUID(), session: randomUUID(), turn: randomUUID() });
+    /** Resolves once the connection is waiting on a lock (the racing insert behind the first instance's entry). */
+    const blocked = async (c) => {
+      const [{ pid }] = (await c.query('SELECT pg_backend_pid() AS pid')).rows;
+      return async () => {
+        for (let i = 0; i < 400; i += 1) {
+          const [{ waiting }] = await rows("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid = $1 AND wait_event_type = 'Lock') AS waiting", [pid]);
+          if (waiting) return;
+          await new Promise((r) => setTimeout(r, 25));
+        }
+        assert.fail('the second instance never waited on the first');
+      };
+    };
+    await report.section('E7a the acquire is 0022\'s body with an untargeted conflict and a refused foreign identity (postgres, service_role only)', async () => {
+      await owner();
+      const [f] = await rows(`SELECT p.prosrc, pg_get_userbyid(p.proowner) AS owner,
+                                     has_function_privilege('service_role', p.oid, 'EXECUTE') AS server,
+                                     has_function_privilege('authenticated', p.oid, 'EXECUTE') AS person,
+                                     has_function_privilege('anon', p.oid, 'EXECUTE') AS anon
+                                FROM pg_proc p WHERE p.oid = $1::regprocedure`, [ACQUIRE]);
+      assert.equal(f.prosrc, bodyOf(STMT_0220_ACQUIRE), 'the body in place is 0220\'s statement');
+      assert.deepEqual({ owner: f.owner, server: f.server, person: f.person, anon: f.anon }, { owner: 'postgres', server: true, person: false, anon: false });
+      assert.match(f.prosrc, /\n ON CONFLICT DO NOTHING;\n/u);
+      assert.doesNotMatch(f.prosrc, /ON CONFLICT ?\(/u, 'no targeted conflict remains');
+      assert.match(f.prosrc, /IF NOT FOUND THEN RAISE EXCEPTION 'EXECUTION_IDENTITY_MISMATCH' USING ERRCODE='22023';END IF;/u);
+    });
+    await report.section('E7b two instances, one event, the first holding it: the second waits and joins as attempt 2 of the ONE execution (the lock-wait path)', async () => {
+      const e = ident();
+      created.push(e.turn);
+      await begin(c1);
+      assert.deepEqual((await call(c1, e.id, e.event, e.user, e.session, e.turn)).map((r) => [r.id, r.attempt_count, r.state]), [[e.id, 1, 'RUNNING']]);
+      await begin(c2);
+      const waitFor = await blocked(c2);
+      const second = call(c2, randomUUID(), e.event, e.user, e.session, e.turn);
+      second.catch(() => undefined);
+      await waitFor();
+      await c1.query('COMMIT');
+      const joined = await second;
+      await c2.query('COMMIT');
+      assert.deepEqual(joined.map((r) => [r.id, r.attempt_count, r.state]), [[e.id, 2, 'RUNNING']], 'the redelivery joins the first execution');
+      await owner();
+      assert.deepEqual(await rows('SELECT id, attempt_count FROM public.post_response_intelligence_executions WHERE source_turn_id = $1', [e.turn]), [{ id: e.id, attempt_count: 2 }]);
+    });
+    await report.section('E7c two instances, one event, the first rolls back: the second owns a new execution (attempt 1)', async () => {
+      const e = ident();
+      created.push(e.turn);
+      const id2 = randomUUID();
+      await begin(c1);
+      await call(c1, e.id, e.event, e.user, e.session, e.turn);
+      await begin(c2);
+      const waitFor = await blocked(c2);
+      const second = call(c2, id2, e.event, e.user, e.session, e.turn);
+      second.catch(() => undefined);
+      await waitFor();
+      await c1.query('ROLLBACK');
+      const own = await second;
+      await c2.query('COMMIT');
+      assert.deepEqual(own.map((r) => [r.id, r.attempt_count]), [[id2, 1]]);
+      await owner();
+      assert.deepEqual(await rows('SELECT id FROM public.post_response_intelligence_executions WHERE source_turn_id = $1', [e.turn]), [{ id: id2 }]);
+    });
+    await report.section('E7d an event_id or an id reused for ANOTHER source turn is refused EXECUTION_IDENTITY_MISMATCH (22023) and writes nothing', async () => {
+      const e = ident();
+      created.push(e.turn);
+      await begin(c1);
+      await call(c1, e.id, e.event, e.user, e.session, e.turn);
+      await c1.query('COMMIT');
+      for (const [label, id, event] of [['the event_id', randomUUID(), e.event], ['the id', e.id, randomUUID()]]) {
+        const other = randomUUID();
+        await begin(c1);
+        await assert.rejects(call(c1, id, event, e.user, e.session, other),
+          (err) => err.code === '22023' && /EXECUTION_IDENTITY_MISMATCH/u.test(err.message), `${label} reused for another turn`);
+        await c1.query('ROLLBACK');
+        await owner();
+        assert.deepEqual(await rows('SELECT count(*)::int AS n FROM public.post_response_intelligence_executions WHERE source_turn_id = $1', [other]), [{ n: 0 }]);
+      }
+      // ... while the same identity for the same turn is still the ordinary redelivery (0022's identity check unchanged).
+      await begin(c1);
+      assert.deepEqual((await call(c1, randomUUID(), e.event, e.user, e.session, e.turn)).map((r) => r.attempt_count), [2]);
+      await assert.rejects(call(c1, randomUUID(), randomUUID(), e.user, e.session, e.turn), (err) => err.code === '22023');
+      await c1.query('ROLLBACK');
+    });
+    await report.section('E7e THE RACE: 200 pairs of simultaneous acquires of one event raise nothing; one execution per turn, at attempt 2', async () => {
+      for (const c of instances) await c.query('SET ROLE service_role');
+      const failures = {};
+      const turns = [];
+      for (let i = 0; i < 200; i += 1) {
+        const e = ident();
+        turns.push(e.turn);
+        created.push(e.turn);
+        const settled = await Promise.allSettled(instances.map((c) => call(c, randomUUID(), e.event, e.user, e.session, e.turn)));
+        for (const r of settled) {
+          if (r.status === 'rejected') {
+            const key = `${r.reason.code} ${r.reason.constraint ?? r.reason.message.slice(0, 60)}`;
+            failures[key] = (failures[key] ?? 0) + 1;
+          }
+        }
+      }
+      for (const c of instances) await c.query('RESET ROLE');
+      evidence.acquireRace = { pairs: turns.length, failures };
+      assert.deepEqual(failures, {}, 'no simultaneous acquire fails');
+      await owner();
+      assert.deepEqual(await rows(`SELECT count(DISTINCT source_turn_id)::int AS turns, count(*)::int AS executions, min(attempt_count) AS lo, max(attempt_count) AS hi
+                                     FROM public.post_response_intelligence_executions WHERE source_turn_id = ANY($1::uuid[])`, [turns]),
+        [{ turns: 200, executions: 200, lo: 2, hi: 2 }]);
+    });
+  } finally {
+    for (const c of instances) await c.query('ROLLBACK').catch(() => undefined);
+    await owner();
+    if (created.length) await q('DELETE FROM public.post_response_intelligence_executions WHERE source_turn_id = ANY($1::uuid[])', [created]);
+    for (const c of instances) await c.end().catch(() => undefined);
+  }
+}
+
 runVerifier('0220', async (setStage) => {
   await rt.client.connect();
   await q("SET lock_timeout = '10s'");
@@ -788,6 +927,8 @@ runVerifier('0220', async (setStage) => {
   await verifyCatalogue(report);
   setStage('behaviour');
   await verifyBehaviour(report);
+  setStage('acquire race');
+  await verifyAcquireRace(report);
   report.print();
   console.log(`0220 EVIDENCE ${JSON.stringify(evidence, (_, v) => (typeof v === 'bigint' ? v.toString() : v))}`);
   report.assertAllPassed();
