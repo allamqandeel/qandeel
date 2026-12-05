@@ -273,7 +273,7 @@ class FakeLedger {
       return { outcome: 'COMPLETED', disposition: 'CURRENT', freshEvidenceId: `memory:${execution.memory}` };
     }),
     completeMemory: (id: string, result: { decision: string; evidenceId?: string }, attempt: number) => this.rpc(() => result.decision === 'SKIP' ? this.complete(id, 'MEMORY_WRITE', attempt, 'NO_FRESH_EVIDENCE') : this.complete(id, 'MEMORY_WRITE', attempt, 'FRESH_EVIDENCE_CREATED', null, result.evidenceId ?? null)),
-    completeUnderstandingCapture: (id: string, _command: unknown, attempt: number) => this.write('complete_post_response_personal_capture_v5', () => this.complete(id, 'UNDERSTANDING_CAPTURE_PROVIDER', attempt, 'NO_UNDERSTANDING_RECORDED') ? 'COMPLETED' : 'NO_OP'),
+    completeUnderstandingCapture: (id: string, _command: unknown, attempt: number) => this.write('complete_post_response_personal_capture_v6', () => this.complete(id, 'UNDERSTANDING_CAPTURE_PROVIDER', attempt, 'NO_UNDERSTANDING_RECORDED') ? 'COMPLETED' : 'NO_OP'),
     completeAssociation: (id: string, result: { code: string }, attempt: number) => this.rpc(() => this.complete(id, 'ASSOCIATION_PROVIDER', attempt, result.code)),
     completeIntent: (id: string, result: { status: string; intent?: unknown }, attempt: number) => this.rpc(() => this.complete(id, 'INTENT_PROVIDER', attempt, result.status === 'AUTHORIZED' ? 'INTENT_AUTHORIZED' : 'INTENT_NOT_AUTHORIZED', result.intent ?? null)),
     buildSubjectGroundingUniverse: (id: string) => this.rpc(() => ({ status: 'ESTABLISHED', universe: { executionId: id, frontierSp: null, entries: [] } })),

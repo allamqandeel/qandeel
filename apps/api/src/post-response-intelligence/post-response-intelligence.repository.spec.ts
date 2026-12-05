@@ -122,7 +122,9 @@ describe('PostResponseIntelligenceRepository.completeUnderstandingCapture', () =
     ended: ['d4'],
     forget: ['e5'],
     corrections: [{ targetMemoryId: 'f6', memoryId: 'g7', type: 'PERSONAL_FACT' as const, content: 'ليلى عندها 8 سنين.', importance: 0.65, slot: null,
-      temporal: 'CURRENT' as const, terms: ['ليلى'] }],
+      temporal: 'CURRENT' as const, terms: ['ليلى'], personName: 'ليلى', personRelation: 'بنتي' },
+    { targetMemoryId: 'h8', memoryId: 'i9', type: 'PERSONAL_FACT' as const, content: 'أنا ساكن في طنطا.', importance: 0.65, slot: 'RESIDENCE' as const,
+      temporal: 'CURRENT' as const, terms: ['طنط'] }],
     audit: [{ part: 'fact' as const, index: 0, verdict: 'KEPT' }],
   };
 
@@ -133,16 +135,20 @@ describe('PostResponseIntelligenceRepository.completeUnderstandingCapture', () =
     const [url, init] = fetchMock.mock.calls[0];
     // RE-ANCHORED by S8B-03 (CP1, E6): the v4 command (v3 is its wrapper), with the typed confirmations (none here).
     // RE-ANCHORED by CTKL-01 C-16 (0224): v5 = v4 run only by the attempt holding the claim (p_attempt).
-    expect(url).toBe('https://database.example.test/rest/v1/rpc/complete_post_response_personal_capture_v5');
+    // RE-ANCHORED by CTKL-01 Task 6 D (0228, candidate): v6 = the fenced v4 plus each correction's verified person label
+    // (NULL when the correction named nobody) and the coverage of the turn's compound Memory.
+    expect(url).toBe('https://database.example.test/rest/v1/rpc/complete_post_response_personal_capture_v6');
     expect(JSON.parse(init.body)).toEqual({
       p_execution_id: executionId, p_memory_ids: ['a1', 'a2'], p_types: ['PERSONAL_FACT', 'PERSONAL_FACT'],
       p_contents: ['أنا ساكن في المعادي.', 'سلمى بقت مدرسة إنجليزي.'], p_importances: [0.65, 0.65], p_expires_at: [null, null],
       p_slots: ['RESIDENCE', null], p_temporals: ['CURRENT', 'CURRENT'], p_subjects: ['SELF', 'OTHER'],
       p_person_names: [null, 'سلمى'], p_person_relations: [null, 'مراتي'], p_index_memory_ids: ['b2'],
-      p_index_slots: [null], p_index_temporals: ['CURRENT'], p_term_memory_ids: ['a1', 'a1', 'a2', 'b2', 'g7'], p_terms: ['ساكن', 'معاد', 'مدرس', 'شغل', 'ليلى'],
+      p_index_slots: [null], p_index_temporals: ['CURRENT'], p_term_memory_ids: ['a1', 'a1', 'a2', 'b2', 'g7', 'i9'], p_terms: ['ساكن', 'معاد', 'مدرس', 'شغل', 'ليلى', 'طنط'],
       p_reaffirmed_memory_ids: ['c3'], p_ended_memory_ids: ['d4'], p_forget_memory_ids: ['e5'],
-      p_correct_memory_ids: ['f6'], p_correct_new_ids: ['g7'], p_correct_types: ['PERSONAL_FACT'], p_correct_contents: ['ليلى عندها 8 سنين.'],
-      p_correct_importances: [0.65], p_correct_slots: [null], p_correct_temporals: ['CURRENT'], p_confirmed_memory_ids: [], p_attempt: 3,
+      p_correct_memory_ids: ['f6', 'h8'], p_correct_new_ids: ['g7', 'i9'], p_correct_types: ['PERSONAL_FACT', 'PERSONAL_FACT'],
+      p_correct_contents: ['ليلى عندها 8 سنين.', 'أنا ساكن في طنطا.'], p_correct_importances: [0.65, 0.65], p_correct_slots: [null, 'RESIDENCE'],
+      p_correct_temporals: ['CURRENT', 'CURRENT'], p_correct_person_names: ['ليلى', null], p_correct_person_relations: ['بنتي', null],
+      p_confirmed_memory_ids: [], p_attempt: 3,
     });
     // No identity the database derives itself, no address form (not adopted), and the content-free audit never leaves the API.
     expect(JSON.parse(init.body)).not.toHaveProperty('p_user_id');
@@ -274,7 +280,8 @@ describe('post-response takes no session lease: the seven clock-advancing writes
     }
     // RE-ANCHORED by CTKL-01 C-16 (0224): the fenced v5 / v2 commands (each runs the earlier command inside the owner fence);
     // the Information Gap synchronization keeps QIR-006's stable v1 entry point (idempotent, deliberately unfenced).
-    for (const rpc of ['complete_post_response_personal_capture_v5', 'execute_post_response_confidence_batch_v2', 'execute_post_response_hypothesis_update_batch_v2',
+    // RE-ANCHORED by CTKL-01 Task 6 D (0228, candidate): the capture is v6 (v5's fence, then the labels and the coverage).
+    for (const rpc of ['complete_post_response_personal_capture_v6', 'execute_post_response_confidence_batch_v2', 'execute_post_response_hypothesis_update_batch_v2',
       'persist_post_response_hypothesis_generation_v2', 'sync_post_response_information_gaps_v1']) {
       expect(source('post-response-intelligence.repository.ts')).toMatch(new RegExp(`\\(\\s*'(?:rpc/)?${rpc}'`, 'u'));
     }

@@ -236,8 +236,12 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
     if (normalizeMemoryContent(verdict.kept.content) === normalizeMemoryContent(item.content)) { audit.push({ part: 'command', index, verdict: 'NO_CHANGE' }); return; }
     claimed.add(item.memoryId);
     correctionSpans.push(verdict.span);
+    // CTKL-01 Task 6 D-2 (candidate, 0228): a replacement that names the person itself carries that label, verified above by
+    // verifyFactV3's rule; an inherited one (the replacement named nobody) carries none, so the database decides from the old.
+    const named = item.subject === 'OTHER' && inherited === replacement;
     corrections.push({ targetMemoryId: item.memoryId, memoryId: verdict.kept.memoryId, type: verdict.kept.type, content: verdict.kept.content,
-      importance: verdict.kept.importance, slot: verdict.kept.slot, temporal: verdict.kept.temporal, terms: verdict.kept.terms });
+      importance: verdict.kept.importance, slot: verdict.kept.slot, temporal: verdict.kept.temporal, terms: verdict.kept.terms,
+      personName: named ? verdict.kept.personName : null, personRelation: named ? verdict.kept.personRelation : null });
     audit.push({ part: 'command', index, verdict: 'CORRECT' });
   });
 

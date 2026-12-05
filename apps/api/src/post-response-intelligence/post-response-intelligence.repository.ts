@@ -62,7 +62,9 @@ export class PostResponseIntelligenceRepository implements PostResponseReadiness
   const terms=[...command.items,...command.index,...command.corrections].flatMap(entry=>entry.terms.map(term=>({memoryId:entry.memoryId,term})));
   // S8B-03 (0186, E6): v4 - the database reads the turn's voice source and decides source, score and the allowed operations.
   // CTKL-01 C-16 (0224): v5 = v4 run only by the attempt holding the claim.
-  const value=await this.request<unknown>('rpc/complete_post_response_personal_capture_v5',{method:'POST',body:JSON.stringify({p_execution_id:id,
+  // CTKL-01 Task 6 D (0228, candidate): v6 = v5's fence and v4, then each correction's verified person label (D-2; NULL when the
+  // correction named nobody) and the coverage of this turn's compound MEMORY_WRITE Memory by its atomic facts (D-1).
+  const value=await this.request<unknown>('rpc/complete_post_response_personal_capture_v6',{method:'POST',body:JSON.stringify({p_execution_id:id,
    p_memory_ids:command.items.map(item=>item.memoryId),p_types:command.items.map(item=>item.type),p_contents:command.items.map(item=>item.content),
    p_importances:command.items.map(item=>item.importance),p_expires_at:command.items.map(item=>item.expiresAt),p_slots:command.items.map(item=>item.slot),
    p_temporals:command.items.map(item=>item.temporal),p_subjects:command.items.map(item=>item.subject),
@@ -73,7 +75,9 @@ export class PostResponseIntelligenceRepository implements PostResponseReadiness
    p_correct_memory_ids:command.corrections.map(c=>c.targetMemoryId),p_correct_new_ids:command.corrections.map(c=>c.memoryId),
    p_correct_types:command.corrections.map(c=>c.type),p_correct_contents:command.corrections.map(c=>c.content),
    p_correct_importances:command.corrections.map(c=>c.importance),p_correct_slots:command.corrections.map(c=>c.slot),
-   p_correct_temporals:command.corrections.map(c=>c.temporal),p_confirmed_memory_ids:command.confirmed??[],p_attempt:attempt})});
+   p_correct_temporals:command.corrections.map(c=>c.temporal),
+   p_correct_person_names:command.corrections.map(c=>c.personName??null),p_correct_person_relations:command.corrections.map(c=>c.personRelation??null),
+   p_confirmed_memory_ids:command.confirmed??[],p_attempt:attempt})});
   if(value==='COMPLETED'||value==='NO_OP')return value;throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');}
  /** CTKL-01 AEA (S3 + M3; migration 0220): asked BEFORE the ledger acquire, so a delivery that may not start yet acquires nothing and consumes no attempt. The application supplies the event's subject identities only; the database answers the source exchange's frontier (the 0072 predicate) and the earliest earlier completed turn of the same user whose execution is absent or RUNNING. Anything but exactly one well-formed row is a transport failure (fail closed: the delivery waits). */
  async readiness(userId:string,sessionId:string,sourceTurnId:string):Promise<PostResponseReadiness>{const value=await this.request<unknown>('rpc/server_post_response_readiness_v1',{method:'POST',body:JSON.stringify({p_user_id:userId,p_session_id:sessionId,p_source_turn_id:sourceTurnId})});const parsed=parsePostResponseReadiness(value);if(!parsed)throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');return parsed;}
