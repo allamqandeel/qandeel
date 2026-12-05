@@ -59,6 +59,9 @@ test('§12 — the public barrel is exactly this surface, and the three private 
   // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared re-anchor) added
   // exactly one: TOPIC_CONVERSATIONS_PAGE_SIZE, the approved page size (50) of one topic's conversations - a page, never a
   // cap (a number, not copy; the read itself is CurrentPersonalWorldApiClient's).
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 D-CTKL-05 (the decided time zone, a CP-2 obligation; a declared re-anchor) added exactly one:
+  // deviceTimeZone, the phone's IANA zone or null (a guarded runtime read, not copy), so the call owner sends it in the live
+  // call's upgrade header through this barrel (T-12P); the turn transport reads it inside this layer.
   expect(Object.keys(runtimeEntry).sort()).toEqual([
     'AccountApiClient',
     'ActivityApiClient',
@@ -110,6 +113,7 @@ test('§12 — the public barrel is exactly this surface, and the three private 
     'decodeCallTruth',
     'decodeSubmitResponse',
     'describeConfigFailure',
+    'deviceTimeZone',
     'isEmailIdentifier',
     'publicEntryLabel',
     'readMobilePublicConfig',

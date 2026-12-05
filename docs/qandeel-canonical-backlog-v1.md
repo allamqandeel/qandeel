@@ -332,6 +332,10 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-VOICE-11` | Live Call Stalls After a Barge-In: the USER Half Is CLAIMED but Never PERMITted, and No Turn Commits Until a Server Restart — Production-Release Blocker | `VOICE-RECOVERY` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-VIS-05` | Late Live Delivery: After Some Commits the Map Issues No Projection Read for 5 – 17 s, With No HTTP Error | `SEMANTIC-ZOOM-RICHNESS-01` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-09` | A Reading Changed Outside the Conversation (Session-less: «I see it differently», a Direct Transition, PG-02 Re-evaluation) Is Never Disclosed to the Live Session That Is Open | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-10` | A Topic Relation Recorded After the Live Head Moved On Changes an Already Sealed Historical Position After the Fact; the Client Never Re-reads Sealed Entries | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-11` | The QIR-004 Atomic 24,576-Byte Hypothesis + Recommendation Slice Binds the Reply's Knowledge Context Before Any Count; a Maximal Reading Never Fits | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-12` | Five Structured Brain Roles' Schemas Are Rejected by OpenAI Strict Structured Output (HTTP 400 `invalid_json_schema`): They Fail Closed on Every Call Under `MODEL_PROVIDER=openai` | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `CRITICAL` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-13` | Live Intelligence & Analysis Execution: Post-response Serialised Behind the Session Lease (Long Live Calls Diverge; Multi-user Head-of-Line Blocking) — CRITICAL — ACTIVE TASK 6 CLOSURE BLOCKER — OWNED BY CROSS-TOPIC-KNOWLEDGE-LINKS-01 | `CROSS-TOPIC-KNOWLEDGE-LINKS-01` | `CRITICAL` | `DEFERRED — OWNED` |
 
 ---
 
@@ -673,7 +677,75 @@ The backlog records the obligation only (BG-07).
 - **Required future properties:** one explicit runtime-backed relevance contract; fail-closed absence (no fabricated default/neutral score); preserve A15 non-equivalence (relevance is not importance, truth, confidence, evidence strength, priority, rank, certainty or correctness); preserve explicit user Context Activation as explicit and never silently auto-bind Goal / Situation / Decision / Relationship targets from inferred relevance; expose a client-consumable signal before visual spatialization; provide a non-spatial accessible equivalent and reduced-motion parity for any visual expression; do not let response-context selection and visual-world behavior silently invent incompatible independent meanings of "relevant".
 - **Status:** `DEFERRED — OWNED`
 
+*Evidence appended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` CP-1 (2026-12-03, the Product Owner's D-CTKL-04; effective from the
+merge of its pull request; no field changed).* The reply context of a turn is now selected by the database from two
+existing authorities beside recency - topic continuity (a Reading bound, in any conversation, to a topic of this Session)
+and the `0171` semantic index (a Reading whose evidence a Memory indexed under the turn's own terms) - with the
+in-context Readings first under the unchanged bound of 8, and each item grounded in time and topic (`0213`,
+`get_my_reading_context_v1`). It is selection by existing authorities and additive provenance, not a relevance ranking:
+no embedding, similarity, score or rank; the 8-item bound is unchanged. This item is not reopened and its owner is unchanged.
+
+*Evidence appended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` targeted completion (2026-12-04, under the Product Owner's CP-1
+Conditional Acceptance §12; effective from the merge of its pull request; no field changed; the item is not reopened and
+its owner stays `QAN-CTX-01`).* **The cross-conversation retrieval portion CP-1 addresses:** a Reading of an earlier
+conversation reaches the reply when the present Session continues its topic, or when the turn's own words equal a term the
+`0171` index holds for one of its evidence Memories (proven on the production path with synthetic persons: the record's
+§11.3, R2 / R4 / R6 / R8; a defect that dropped every such context larger than the recent window was found and fixed).
+**What still needs proof:** the same with a real provider (`CTKL-01 REAL-INTELLIGENCE ACCEPTANCE`, record §8).
+**What CP-1 does not address and leaves to this item's owner:** an implicit reference that shares no indexed term with
+the earlier knowledge (R1b, R3) — there is no semantic bridge by design; the cut under abundance (the database keeps the
+16 most recently revised matched Readings; record §7 item 7) is a focused decision for the Product Owner, not a ranking.
+When `CROSS-TOPIC-KNOWLEDGE-LINKS-01` is accepted, the portion above is recorded as completed by it; the residual stays
+here, no duplicate item is admitted and this item is not closed.
+
+*Evidence appended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` Step B (2026-12-04, under the Product Owner's "Final PO Decisions,
+Semantic Retrieval Completion & Scalable Knowledge Delivery", D-CTKL-11 / D-CTKL-12 / D-CTKL-13; effective from the merge
+of its pull request; no field changed; the item is not reopened and its owner stays `QAN-CTX-01`).* **Measured, not
+changed (D-CTKL-13):** on five abundance profiles the 8-item model bound is what binds (the 24,000-character budget is
+12 – 38 % used and binds only at the schema maximum); the database's 16-relevant bound cannot reach the model under the 8
+bound; under abundance all 8 slots are in-context Readings and the person's newest Readings are not handed over; the 16
+cut removed every term-matched Reading when they were older than the topic-bound ones (the record's §15.3,
+`CONTEXT_SELECTION_PROOF_v1`). No bound, ordering clause, share, score or threshold was changed; the "which 16, which 8"
+decision of the record's §7 item 7 stays the Product Owner's. **Internal admission, not an event (D-CTKL-11):** the
+Readings a reply received are recorded for the turn and enter the Session's context once it completed, so the Session's
+own execution may develop them; retrieval itself leaves no visible event. **The semantic bridge (D-CTKL-12):** one compact
+recommendation written before any new dependency (`SEMANTIC_RETRIEVAL_RECOMMENDATION_v1`); nothing built; the implicit
+reference that shares no indexed term is still not retrieved, by design, and stays with this item's owner. The Arabic
+tokenizer facts («على» unnormalized in the stop list; one-prefix stemming of «بفقدان») are routed to the ONE tokenizer's
+owner (`MEM-AR-01A` / `S8A-03`) with exact inputs (D-CTKL-16); no dialect dictionary.
+
+*Evidence appended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` hybrid retrieval (2026-12-05, under the Product Owner's "OpenAI
+Intelligence Adoption, Hybrid Retrieval, Adaptive Knowledge Context & CP-2 Completion", 2026-12-04; local; effective from
+the merge of its pull request; no field changed; the item is not reopened and its owner stays `QAN-CTX-01`).* At the
+Product Owner's directive the reply's grounded Reading candidates are now **ordered**: migration `0214` adds Reading
+Retrieval Keys (proposed in the existing generation call), a lifecycle-aware Reading embedding index
+(`text-embedding-3-small`; 512 / 768 / 1536) and the hybrid read `get_my_reading_context_v2` (`v1` retired), and the
+service orders the doors by reciprocal rank fusion (k = 60, no weights, no reserved share, no per-turn model call). The
+bounds and priorities are unchanged. **Why this item is not reopened, stated for the Product Owner's confirmation:** the
+order covers one domain (the person's Readings) for one consumer (the reply's context); it exposes no client signal,
+drives no spatial recomposition, motion or presence, binds no Context Activation target, and the doors and fused place stay
+internal diagnostics. It is not the general cross-domain relevance contract this item owns, and "relevant" in the visual
+world is untouched. **Measured (FAKE embedder, synthetic):** the `0213` order handed the model no Reading about the turn's
+situation on three abundance profiles; the fused read handed 2 – 7 at the same bounds (record §16.4). **Not shown:** the
+implicit reference sharing no word with the turn (paraphrase) reached the model in no mode; real semantic recall is the
+approved real-provider verification's (record §16.8). The meaning door's exact SQL cosine is linear in a person's
+Readings, so it stays off in the foreground at scale until pgvector (`0215`, not implemented: the extension is a
+download that needs permission).
+
 This entry freezes **no algorithm**. It does not choose embeddings, scores, thresholds, provider/model, storage, refresh cadence, ranking shape or UI. Those require the future Task Contract. The dedicated «سياق الكلام» / Live Context surface remains retired by P4-C1.
+
+
+*Evidence appended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (2026-12-05, the Overnight Review, Corrective Execution &
+Completion Directive §9; effective from the merge of its pull request; no field changed; the item is not reopened and its
+owner stays `QAN-CTX-01`).* **The reopen condition was evaluated and NOT triggered.** Limb (a): `QAN-CTX-01` has not
+started. Limb (b): `0214` / `0215` add a meaning door that selects Readings by embedding similarity across topics and
+a byte budget that replaces the 8-item bound — but only for the reply's internal context, behind
+`READING_EMBEDDINGS=openai`, qualification-only (synthetic data), closed until a calibrated floor exists, never exposed
+to a client and never driving Living Analysis spatial recomposition, motion or presence. No production feature claims a
+general cross-domain relevance selection. **Limb (b) must be re-evaluated before `READING_EMBEDDINGS` is enabled for
+production; it is likely triggered then.** The implicit reference without a shared term is now retrievable by the
+meaning door when configured (the record's §16 – §17); this item's residual (one client-consumable relevance authority
+for the World) is unchanged.
 
 ### `QAN-BL-VIS-01` — Heavy-History / Long-Term Living Analysis World Density + LOD Stress Proof
 
@@ -4587,6 +4659,14 @@ unchanged. The real-provider validation of naming, relations and recovery is `QA
 
 Admitted at the Product Owner's explicit direction (2026-11-27). Nothing here authorizes implementation (BG-07).
 
+
+*Evidence appended by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (2026-12-05, the Overnight Review directive §5-F; effective from
+the merge of its pull request; no field changed).* The reply routers now recover a transient provider failure with one
+bounded retry before any audio (the record's §17.3, S1 – S3a), which reduces how often a live-call reply produces
+nothing — but a reply that still produces nothing (a permanent failure, a timeout, an unrecovered transient) is still
+silent: F-01 is `NOT_INSTALLED` and the mobile call owner ignores `REPLY_END` `FAILED` (it only re-reads history).
+This item is unchanged and not closed; no duplicate is admitted.
+
 ### `QAN-BL-MOB-06` — Replay Stage Residual Stalls: 0 – 2 Stage Stalls of 66.6 – 99.9 ms per Playthrough on HONOR During Audio Playback (H-6, Cause Not Established)
 
 - **Title / Finding:** on HONOR ALI-NX1 (the CP2-A.1 corrected build `5417d12f`), the Replay's COSMOS stage layer shows
@@ -5306,8 +5386,177 @@ authorizes implementation (BG-07).
   Reading that no longer stands carries «لم تعد قائمة», and a withheld statement is a mark without words ([record](e2e/QANDEEL_SEMANTIC_ZOOM_RICHNESS_01_RECORD_v1.md) §1.4).
   The disclosure itself stays with `CROSS-TOPIC-KNOWLEDGE-LINKS-01`.
 
+- **Progress (`CROSS-TOPIC-KNOWLEDGE-LINKS-01` CP-1, 2026-12-03; effective from the merge of its pull request; no field
+  changed).** The Product Owner decided D-CTKL-01 option B: a correction made from inside an open Session is that
+  Session's event at its Live Head (migration `0213`: `record_understanding_disagreement_v2` with the validated
+  originating Session, `background_reevaluate_withdrawn_hypothesis_evidence_v2` for a PG-02 re-evaluation inside the
+  Session's own execution; world-only otherwise; never every open Session). The stated position is the Live Head at the
+  act, as a same-SP event; the stated Replay meaning is that the Session's Replay shows the correction at that moment and
+  earlier positions never move. Proven on a fresh PostgreSQL (`verify-migration-0213.mjs` S3 / S4). The live disclosure on
+  a physical device is CP-2's, after `SEMANTIC-ZOOM-RICHNESS-01` merges; until then this item stays open.
+- **Progress (`CROSS-TOPIC-KNOWLEDGE-LINKS-01` targeted completion, 2026-12-04, under the Product Owner's CP-1 Conditional
+  Acceptance — engineering only; effective from the merge of its pull request; no field changed).** The same-SP
+  integrity proof on the production paths (the record's §11.4 H1 – H3): a correction from inside the Session at a fixed
+  head P is a same-SP event at P with its own revision, live reflects it, the head does not move, the two states of the
+  same head are distinguishable by the revision token, earlier positions and every finalized Replay moment are
+  byte-identical, truth currency stays CURRENT; PG-02 v2 anchors at the head of its own execution. The physical-device
+  disclosure is still CP-2's; this item stays open until CP-2's integrated evidence, by the Product Owner's decision.
+
 Admitted by `LIVE-KNOWLEDGE-MOTION-01` (2026-12-03; effective from the merge of its pull request). Nothing here
 authorizes implementation (BG-07).
+
+### `QAN-BL-INTEL-10` — A Topic Relation Recorded After the Live Head Moved On Changes an Already Sealed Historical Position After the Fact; the Client Never Re-reads Sealed Entries
+
+- **Origin.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` discovery (2026-12-03; `CTKL-01_DISCOVERY_REPORT_v1` §G, executable checks
+  P2.7 – P2.8 on the production SQL path). Admitted under BG-06 at the Product Owner's Final PO Decisions, Controlled
+  Contract Amendment & Parallel Execution Authorization (2026-12-03), after the identifier was checked free.
+- **Finding.** `0210`'s relation law was `understood_sp <= TC` (a record of the Session at or before the position, or a
+  record written before the unit at that position was committed). A relation recorded AFTER the Live Head moved on - the
+  focus judgement runs after the canonical commit - therefore changed what an already SEALED historical position
+  answered, after the fact; and the client's Replay / historical cache never re-reads a sealed entry, so what the phone
+  held and what the database answered could differ. The ledger's `id` order and the position order also disagreed (a
+  record with a lower `understood_sp` recorded later won "latest per pair").
+- **Effects.** Historical truth moved under the reader; the Motion observer, which compares open-head disclosures by
+  revision, could not see a relation's own commit order (the K-1.4 limits).
+- **Resolution (CP-1, local; effective from the merge of its pull request).** D-CTKL-02 option S2: each new relation
+  record carries a disclosure anchor and is known by the `0072` law over it - first at the Live Head of its own record,
+  never at a sealed position; legacy records keep the old law, no history is rewritten. Proven on a fresh PostgreSQL
+  (`verify-migration-0213.mjs` S2a – S2c; `verify-migration-0210.mjs` T8 and `verify-migration-0211.mjs` R2 – R3
+  re-anchored with negative controls: a record made at Live Head 6 about position 3 is known from 6 only; a sealed
+  Replay moment never moves).
+  *Conditional (the Product Owner's CP-1 Conditional Acceptance, 2026-12-03; recorded 2026-12-04):* the database half
+  is proven; "resolved by the migration alone" is not claimed. The item stays open until CP-2's integrated evidence (the
+  client re-reads the open head on a revision advance and never re-reads a sealed entry it need not; the Motion observer
+  seen with the anchored ledger on a device). The targeted completion's same-SP proof (record §11.4 H1) adds: a relation
+  recorded at the head about an earlier position is known from the head only, and a finalized Replay Version over sealed
+  positions is byte-identical before and after it.
+- **Anti-duplication.** `QAN-BL-INTEL-09` (a Session-less Reading change is never disclosed to the open Session: the
+  opposite direction - knowledge that never arrives, not knowledge that arrives in the past); `QAN-BL-VIS-05` (late
+  delivery); `QAN-BL-NAV-05` (the freshness race). None covers a sealed position changing after the fact.
+- **Owner.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (`RECOVERY-01` Task 6; the sub-work package `CTKL-01/SRS`).
+- **Severity.** `MEDIUM`. Nothing is lost; a sealed historical answer could change after the fact.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The task's pull request merges with migration `0213`'s anchored relation law and its proofs, AND
+  CP-2's integrated evidence shows the client re-reading the open head on a revision advance (never a sealed entry it
+  need not) and the Motion observer with the anchored ledger on a device (the Product Owner's CP-1 Conditional
+  Acceptance, 2026-12-03); the closing change tombstones this item with the PR and SHA.
+
+Admitted by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` CP-1 (2026-12-03; effective from the merge of its pull request). Nothing here
+authorizes implementation beyond that task's own authorization (BG-07).
+
+### `QAN-BL-INTEL-11` — The QIR-004 Atomic 24,576-Byte Hypothesis + Recommendation Slice Binds the Reply's Knowledge Context Before Any Count; a Maximal Reading Never Fits
+
+- **Origin.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` Adaptive Knowledge Context (migration `0215`, 2026-12-05, under the
+  Product Owner's Overnight Review, Corrective Execution & Completion Directive §3; the record's §17.2 and §17.7 F-1).
+  Admitted under BG-06 after the identifier was checked free.
+- **Finding.** With the fixed 8-item bound removed, what reaches the model is spent from a measured byte budget on the
+  rendered package. The binding constraint is QIR-004's atomic `HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES = 24576` slice
+  (measured as `UTF8(composeServerGuidance(offered)) − base`): the fixed envelope plus the largest Recommendation is
+  about 5.6 KB, and a Reading at its schema maximum with its grounding alone exceeds the slice. A rich Arabic context
+  therefore carries far fewer Readings than the database offers (up to 384), whatever the per-role budget says.
+- **Why not resolved here.** The slice is a QIR-004 canonical contract value; raising it, or splitting Hypothesis from
+  Recommendation, is a controlled change with a cost and latency consequence the real-provider TTFT measurement must
+  inform. CTKL-01 implements no change to it.
+- **Owner.** `UNASSIGNED` — a Product Owner decision (raise the slice, split it, or keep it) is required before any task
+  owns it. *(As admitted; superseded below.)*
+- **The Product Owner's decision and its resolution (local, 2026-12-05; effective from the merge of its pull request).** The
+  Product Owner decided a token-based measured budget inside this task (the Final Corrective Execution & CP-2 Completion
+  directive §5). QIR-004 Amendment A3 (`docs/integrated-context-budget-conflict-resolution-v1.md`, A3.1 – A3.9; commit
+  `f466bdd8`) makes estimated input tokens of the full serialized request the admission unit; the Hypothesis +
+  Recommendation slice admits by 6,144 estimated tokens and 24,576 bytes stays its resource ceiling, so a maximal canonical
+  Arabic Reading fits; atomicity is kept ([record](e2e/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md) §18.7). The
+  decision gave the item its owner, so it is re-owned here; it is not tombstoned before the pull request merges (BG-04 needs
+  the PR and SHA). Closed with this task's closure.
+- **Owner.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (re-owned 2026-12-05 by the Product Owner's decision executed in this task).
+- **Severity.** `HIGH`.
+- **Status.** `DEFERRED — OWNED` (was `OPEN — UNASSIGNED` until the Product Owner's decision).
+
+
+### `QAN-BL-INTEL-12` — Five Structured Brain Roles' Schemas Are Rejected by OpenAI Strict Structured Output (HTTP 400 `invalid_json_schema`): They Fail Closed on Every Call Under `MODEL_PROVIDER=openai`
+
+- **Origin.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01`'s real-provider verification (2026-12-05, the Overnight Review directive §4;
+  the record's §17.8, `REAL_PROVIDER_RESULT_v1`), predicted by a static check of the request schemas before the run.
+  Admitted under BG-06 after the identifier was checked free.
+- **Finding.** `FOCUS_RESOLUTION` (`topicRelations`), `HYPOTHESIS_INTENT_EXTRACTION` (`problemText`, `domain`,
+  `selectedEvidenceIds`), `SHARED_SEMANTIC_READING` (`absentHolder`), `SHARED_KNOWLEDGE_RECALL` and
+  `PUBLIC_SEMANTIC_INTERPRETATION.assessCorrection` (`placementIntent`) send `json_schema` formats with `strict: true`
+  whose properties are not all required; OpenAI answers HTTP 400 `invalid_json_schema` and the adapter fails closed. On
+  the OpenAI brain these roles never produce an answer (DeepSeek's path is unaffected).
+- **Resolution required.** Strict-compatible schemas (every property required; optional values nullable) with decoders
+  that read `null` as absent, preserving each role's semantics; re-verified with the provider (synthetic data).
+- **Resolution (local, 2026-12-05; effective from the merge of its pull request).** The OpenAI structured client sends the
+  strict form of each role's own schema and maps the answer back before the role's decoder (`openAIStrictSchema` /
+  `restoreOpenAIOptional`; `openai-strict-schema.spec.ts`); role schemas, decoders and the DeepSeek path unchanged.
+  Re-verified with the provider on synthetic data: 16 / 16 role calls schema-valid (the record's §17.8). Closed with this
+  task's closure.
+- **Owner.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (the Luna adoption, `465a1ebc`, is this task's); the first correction before its
+  acceptance.
+- **Severity.** `CRITICAL` (for the OpenAI adoption).
+- **Status.** `DEFERRED — OWNED`.
+
+### `QAN-BL-INTEL-13` — Live Intelligence & Analysis Execution: Post-response Serialised Behind the Session Lease (Long Live Calls Diverge; Multi-user Head-of-Line Blocking) — CRITICAL — ACTIVE TASK 6 CLOSURE BLOCKER — OWNED BY CROSS-TOPIC-KNOWLEDGE-LINKS-01
+
+- **Origin.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01`'s analysis-backlog investigation (2026-12-05, the Product Owner's decision
+  "F-7 & Analysis Backlog", item 3; commit `ea84938d`; the [record](e2e/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md)
+  §18.6, the M1 question), then the Product Owner's "Live Intelligence & Analysis Execution Recovery" decision and its
+  "Durable Semantic Recovery" clarification (2026-12-05), which made the correction this task's work. Admitted at the
+  Product Owner's explicit designation (BG-06) after the identifier was checked free. **It is not moved here so that the task
+  can close (BG-01 is not relaxed):** it is a current blocker of Task 6, fixed inside Task 6, and Task 6 does not close while
+  it is open.
+- **Finding.** Post-response intelligence was serialised behind the `0191` session lease:
+  1. during a live call the session's post-response execution held the session lease across its provider calls, so with
+     the call-analysis worker's own chain a long live call diverged whatever the instance count (modelled: 45 minutes, 146
+     outstanding, 12 turns quarantined at the five-attempt cap with their Reading generation lost);
+  2. a short lease around each clock-advancing write still waited behind the worker's whole-item lease (modelled: a
+     30-minute call, 25 of 151 turns never completed, p50 lag 912 s);
+  3. the analysis commits refused `STALE` on Same-SP advances made by post-response writes that are not inputs of the
+     analysis — a false conflict paid as re-evaluations and, at three, `PROVIDER_FREE` units (lost live knowledge);
+  4. one serial consumer loop per process served every person: an unrelated person's single turn waited behind another's
+     burst; and the first form of the fair consumer still blocked people behind each other through its shared hold and its
+     cross-instance hand-off (modelled: stability and fairness FAIL from 4 people at K = 4).
+- **Evidence.** The record §18.6 and §18.11; the measurement `E:/QANDEEL_REPORTS/CTKL-01/AEA_MEASUREMENT_v1.md` (outside the
+  repository). Every load figure is MODELLED (the production consumer, dispatcher and permit gate against fakes; measured
+  Luna latencies; a modelled database round trip), never measured on a database, a provider or a device.
+- **Implemented locally (2026-12-05; on the branch of Draft pull request #427, after its pushed head `bc8c0be1`; not
+  pushed, not merged; the controlled amendment's C-14 and C-15).** Commits `78322b63` (readiness `0220`, durable semantic
+  recovery `0221`, the fair consumer), `5129a4f7` (exact-input revalidation `0222`; post-response takes no session lease;
+  the write lease retired before shipping), `7a824641` (the amendment), `8be1a675` (capture source order `0223`; the
+  integrity verifier S1 – S8, N1 – N4), `d3128e53` (`FRONTIER_NOT_ESTABLISHED` bound to `FRONTIER_NEVER` only; the acquire's
+  concurrent-redelivery race, `verify-migration-0220` E7 with its negative control), `cfa84703` (the consumer's hold of 64
+  and 4 per person, the lane-done wake, one fenced `touchMany` per beat). Modelled after: a 30-minute live call completes
+  151 / 151 (p50 42.9 s, at most 7 outstanding); a single person's text and live sessions of 30 / 60 / 90 minutes lose
+  nothing; valve releases 0 in every configuration; 4 people / 2 instances text / live inflation 17.7 / 160.1 s → 0 / 0.1
+  s; lost 0, duplicates 0, order violations 0 in every configuration and fault case.
+- **Done since:** the bounded real-Luna check of `0223` (commit `f5af7948`; record §18.13): in Egyptian Arabic, MSA and
+  English, an intention and then its negation in the backlog order; under `0223` Luna's ending of turn 1's Memory was
+  applied in 3 / 3, and the same recorded answer against `0186`'s bodies dropped it silently in 3 / 3 (the result still
+  `UNDERSTANDING_RECORDED`); USD 0.001660 for 6 requests; the capture stage only, one run per language, not a behaviour rate.
+- **What remains.**
+  - HONOR CP-2 session 2, which needs the Product Owner to connect the phone (record §18.12);
+  - the Product Owner's decisions (record §18.11.8): M2, parallel branches inside one execution (modelled −9 to −15 %
+    compute, −11 to −16 s live p50; forbidden by QIR-005 §5.2 without an amendment; not implemented);
+    `INDETERMINATE_EFFECT` on instance death (about 2 turns per fault lose their remaining effects; a provider-effect
+    re-claim risks only a duplicate paid call, not duplicate knowledge, and needs a fenced re-claim migration and a
+    QIR-005 / AI-COST budget amendment; `MEMORY_WRITE` stays quarantined); the D-3 interpretation (the worker keeps its
+    claim-time lease through provider computation); `PARKED` reads `PENDING` with no ceiling; the user-visible change (a
+    failed written establishment that was durably queued answers 200 instead of 503); `k = 1` provisional; the per-person
+    hold cap returns entries to the 30 s reclaim (64 at 4 people / 2 instances); the residual load findings (8 people / 2
+    instances marginal interference, 1.67 against 1.57; 16 people / 3 instances at an offered load of 0.9 inflated, 27.4 /
+    127.4 s, and fair at K = 8; over-capacity configurations grow by definition);
+  - the push, and CI on the pushed head.
+- **Closure condition.** The Product Owner's acceptance criteria 1 – 12 for this correction, restated verbatim with their
+  evidence in the record §18.11.7 (MET: 1, 2, 5, 6, 8, 10; MET locally with a pending check: 9, 12; PARTIAL: 3, 4, 7, 11), are
+  all met or their residual is disposed of by the Product Owner, with HONOR session 2 and the decisions above (the real-Luna
+  check is done, §18.13). The closing change then tombstones this item with the PR and SHA; otherwise it stays the active
+  blocker.
+- **Owner.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (`RECOVERY-01` Task 6).
+- **Severity.** `CRITICAL`.
+- **Status.** `DEFERRED — OWNED` (the register's status for an open item with one named owner; it is not deferred work: it is
+  being implemented now inside Task 6 and is not moved to a deferred production-blocker category, per the Product Owner's
+  directive) — **CRITICAL — ACTIVE TASK 6 CLOSURE BLOCKER — OWNED BY CROSS-TOPIC-KNOWLEDGE-LINKS-01**.
+
+Admitted by `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (2026-12-05, at the Product Owner's designation; effective from the merge of its
+pull request). Nothing here authorizes implementation beyond that task's own authorization (BG-07).
 
 ## 6. Tombstones
 
@@ -6354,19 +6603,35 @@ Tombstoned by `MAP-RECOVERY-01` under the Product Owner's Final Correction & Com
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 67 |
+| `DEFERRED — OWNED` | 71 |
 | `VALIDATION — OPEN` | 7 |
 | `OPEN — UNASSIGNED` | 19 |
 | `CLOSED — TOMBSTONE` | 40 |
-| **Total** | **133** |
+| **Total** | **137** |
 
 | Severity | Count |
 | --- | ---: |
-| `HIGH` | 73 |
-| `MEDIUM` | 55 |
+| `CRITICAL` | 2 |
+| `HIGH` | 74 |
+| `MEDIUM` | 56 |
 | `LOW` | 5 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`CROSS-TOPIC-KNOWLEDGE-LINKS-01`, the Final Corrective Execution and the Analysis Execution Architecture correction,
+2026-12-05; local, effective from the merge of its pull request; not the closing change):* 137 items (133 `QAN-BL-*` and
+`OPEN-06`, `OPEN-08`, `OPEN-09`, `OPEN-19`). It covers three changes since the last recount line (134): `QAN-BL-INTEL-11`
+(`HIGH`) and `QAN-BL-INTEL-12` (`DEFERRED — OWNED`, `CRITICAL`), admitted by the Overnight Review change without a recount
+line; `QAN-BL-INTEL-11` re-owned to `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (`OPEN — UNASSIGNED` → `DEFERRED — OWNED`) by the Product
+Owner's QIR-004 Amendment A3 decision; and `QAN-BL-INTEL-13` (`DEFERRED — OWNED`, `CRITICAL`) admitted. Counted mechanically
+from the §4 index, one row per ID, the four `OPEN-*` rows included: 71 / 7 / 19 / 40 by status, 2 / 74 / 56 / 5 by severity
+(`CRITICAL` / `HIGH` / `MEDIUM` / `LOW`; `CRITICAL` is the value the index carries for `QAN-BL-INTEL-12` and
+`QAN-BL-INTEL-13`, beyond the §2 taxonomy, as the Product Owner classified them).
+
+*Recount (`CROSS-TOPIC-KNOWLEDGE-LINKS-01` CP-1, the Product Owner's Final PO Decisions, Controlled Contract Amendment &
+Parallel Execution Authorization, 2026-12-03; effective from the merge of its pull request):* 134 items, with
+`QAN-BL-INTEL-10` (`DEFERRED — OWNED`, `MEDIUM`) added; counted mechanically: 68 / 7 / 19 / 40 by status, 73 / 56 / 5 by
+severity.
 
 *Recount (`LIVE-KNOWLEDGE-MOTION-01`, the Product Owner's Bounded Final Completion Directive, 2026-12-03):* 133 items,
 with `QAN-BL-INTEL-09` (`DEFERRED — OWNED`, `MEDIUM`) added; counted mechanically: 67 / 7 / 19 / 40 by status,
@@ -8511,6 +8776,79 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
   - **Admitted:** none. **Tombstoned:** none. The task is not closing in this change.
 - **Index after this round: 133 items (unchanged); 67 / 7 / 19 / 40 by status, 73 / 55 / 5 by severity.**
 
+### `CROSS-TOPIC-KNOWLEDGE-LINKS-01` — CP-1 (2026-12-03; local, effective from the merge of its pull request)
+
+- **Inherited (BG-05):** `QAN-BL-INTEL-09` — included in this contract (D-CTKL-01, option B); its authority half is
+  implemented in CP-1 and recorded in the item; its exit (device proof) is CP-2's. No other open item names this task.
+- **Admitted (BG-06):** `QAN-BL-INTEL-10` (a relation recorded after the Live Head moved on changed a sealed position;
+  `CROSS-TOPIC-KNOWLEDGE-LINKS-01`, `MEDIUM`), at the Product Owner's directive, after the identifier was checked free. It
+  is resolved by the same change (migration `0213`) and is tombstoned by the closing change with the PR and SHA.
+- **Evidence appended, no field changed:** `QAN-BL-CTX-01` (D-CTKL-04: selection by existing authorities beside recency,
+  not a ranking; the item is not reopened).
+- **Re-ownership deferred, by the directive:** `QAN-BL-VIS-05` stays with `SEMANTIC-ZOOM-RICHNESS-01` while Task 5 is
+  open and is re-owned to `CTKL-01/SRS` at Task 5's closure (D-CTKL-02).
+- **Unchanged:** `QAN-BL-INTEL-07` (CRITICAL; this task resolves demonstrated continuity and disclosure parts only, never
+  the whole), `QAN-BL-MOT-05`, `QAN-BL-VOICE-10`, `QAN-BL-VOICE-11`, `QAN-BL-INTEL-08`, `QAN-BL-CI-07`; the H-3 / O-2
+  evidence; `HONOR-CORR-01` suspended; every other release blocker.
+- **Index after this change: 134 items (adds `QAN-BL-INTEL-10`, removes none); 68 / 7 / 19 / 40 by status, 73 / 56 / 5 by
+  severity.**
+
+### `CROSS-TOPIC-KNOWLEDGE-LINKS-01` — targeted completion under the CP-1 Conditional Acceptance (2026-12-04; local, effective from the merge of its pull request)
+
+- **The Product Owner's CP-1 Conditional Acceptance (2026-12-03)** is engineering acceptance only; it keeps
+  `QAN-BL-INTEL-09`, `QAN-BL-INTEL-10` and `QAN-BL-VIS-05` open until CP-2's integrated evidence. The CP-1 entry above is
+  corrected accordingly: `QAN-BL-INTEL-10` is **not** tombstoned by migration `0213` alone; its exit criterion now names
+  the integrated evidence.
+- **Evidence appended, no field changed:** `QAN-BL-CTX-01` (the cross-conversation retrieval portion CP-1 addresses,
+  what still needs proof, and the residual that stays with its owner — the directive's §12; no duplicate item, no closure);
+  `QAN-BL-INTEL-09` (the same-SP integrity proof); `QAN-BL-INTEL-10` (conditional wording).
+- **Not admitted, by design (recorded in the task's record §7 for the Product Owner's decisions):** the consultation gap
+  (a Reading the reply reached through the index alone leaves no event in the Session), the abundance cut of the reading
+  context, two `0171` tokenizer facts (owner `MEM-AR-01A` / `S8A-03`), E-C offset pagination under changing knowledge
+  (corrected in this task's CP-2), the appearance command's caller-supplied coordinates (owner role only), and the deep
+  Reading relationship proposal. Each is a decision the Product Owner asked to see, not a defect left silent; the two
+  defects the proofs found in CP-1 (the reliance read above 32 candidates; the conversation day's clock) are fixed in the
+  same change with negative controls.
+- **Index after this change: unchanged — 134 items; 68 / 7 / 19 / 40 by status, 73 / 56 / 5 by severity.**
+
+### `CROSS-TOPIC-KNOWLEDGE-LINKS-01` — hybrid retrieval under the OpenAI Intelligence Adoption directive (2026-12-05; local, effective from the merge of its pull request)
+
+- **The Product Owner's directive (2026-12-04):** GPT-6 Luna primary brain (DeepSeek retained, not the default, no
+  fallback); OpenAI embeddings with hybrid retrieval; Adaptive Knowledge Context; CP-2 completion with every untested item
+  tracked. Delivered locally with FAKE providers only (record §16); no paid call; not pushed.
+- **Evidence appended, no field changed:** `QAN-BL-CTX-01` (the first ordering of the reply's grounded Reading candidates,
+  `0214`; why the item is not reopened, for the Product Owner's confirmation; what is measured and what is not).
+- **Unchanged, open until CP-2's integrated evidence:** `QAN-BL-INTEL-09`, `QAN-BL-INTEL-10`, `QAN-BL-VIS-05` (CP-2's
+  tracking table, record §16.7).
+- **Not admitted, by design:** `0215` (pgvector) and the real-provider verification are this task's own CP-2 work, tracked
+  in record §16.6 – §16.8 under the task that owns them; they are not cross-task residue. The meaning door's linear cost is
+  the reason `0215` exists, recorded with numbers (record §16.5).
+- **Index after this change: unchanged — 134 items; 68 / 7 / 19 / 40 by status, 73 / 56 / 5 by severity.**
+
+### `CROSS-TOPIC-KNOWLEDGE-LINKS-01` — the Final Corrective Execution and the Analysis Execution Architecture correction (2026-12-05; local, effective from the merge of its pull request; not the closing change)
+
+- **The Product Owner's directives (2026-12-05):** "Final Corrective Execution & CP-2 Completion", "PO Decision: F-7 &
+  Analysis Backlog", "Live Intelligence & Analysis Execution Recovery" and its "Durable Semantic Recovery" clarification.
+  Delivered locally on the branch of Draft pull request #427 after its pushed head `bc8c0be1`; not pushed, not merged (the
+  [record](e2e/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md) §18).
+- **Admitted (BG-06, at the Product Owner's designation):** `QAN-BL-INTEL-13` (`CRITICAL`, owner
+  `CROSS-TOPIC-KNOWLEDGE-LINKS-01`) — CRITICAL — ACTIVE TASK 6 CLOSURE BLOCKER — OWNED BY CROSS-TOPIC-KNOWLEDGE-LINKS-01. Its
+  correction is implemented locally (migrations `0220` – `0223`, record §18.11); it is a current blocker of this task, not
+  laundered (BG-01): Task 6 does not close while it is open.
+- **Re-owned:** `QAN-BL-INTEL-11` to `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (`OPEN — UNASSIGNED` → `DEFERRED — OWNED`), because the
+  Product Owner decided QIR-004 Amendment A3 inside this task (commit `f466bdd8`; record §18.7); tombstoned by the closing
+  change with the PR and SHA.
+- **Placement corrected, no field changed:** the bodies of `QAN-BL-INTEL-11` and `QAN-BL-INTEL-12`, open items, had been
+  inserted below the §6 Tombstones heading when they were admitted; they now stand in §5 with `QAN-BL-INTEL-13`.
+- **Unchanged, with progress in the record:** `QAN-BL-INTEL-12` (corrected and re-verified, §17.8; the effort sweep, §18.4);
+  `QAN-BL-VOICE-10` (F-01 recovery delivered with HONOR device evidence, §18.2; its disposition is the closing change's);
+  `QAN-BL-INTEL-09`, `QAN-BL-INTEL-10`, `QAN-BL-VIS-05` (CP-2's mobile half delivered, §18.10; HONOR session 2 pending,
+  §18.12); `QAN-BL-CTX-01` (not reopened, §17.6).
+- **Evidence appended:** the bounded real-Luna check of `0223` (commit `f5af7948`, record §18.13) in `QAN-BL-INTEL-13`.
+- **Tombstoned:** none. The task is not closing in this change.
+- **Index after this change: 137 items (adds `QAN-BL-INTEL-13`; the one recount line in §7 also covers `QAN-BL-INTEL-11`
+  and `QAN-BL-INTEL-12`); 71 / 7 / 19 / 40 by status, 2 / 74 / 56 / 5 by severity (`CRITICAL` / `HIGH` / `MEDIUM` / `LOW`).**
+
 ## 8. What is deliberately not in this backlog
 
 - **Current unresolved blockers.** By BG-01 they do not belong here at all.
@@ -8601,6 +8939,7 @@ Inherited after T-12 closure reconciliation:
 | `CI-ANDROID-01 — Android Emulator CI Infrastructure Reliability` | `QAN-BL-CI-03` (admitted by S8A-04's closing change; identifier the Product Owner's) |
 | `PUB-REV-01 — Published Topic Revisions & Version-Continuous Public Discussion` | `QAN-BL-PUB-REV-01` (`PRE-LAUNCH BLOCKER`; admitted by S8A-05's closing change at the Product Owner's designation, 2026-10-27; must be done and tested before Stage 9 opens production publishing) |
 | `LA-VIS-01 — Living Analysis graphics-only fidelity upgrade` | none — no item names it; `QAN-BL-VIS-01` observed and left `OPEN — UNASSIGNED` (not closed by LA-VIS-01); `QAN-BL-CW-03` left `DEFERRED — OWNED`, unchanged; none admitted |
+| `CROSS-TOPIC-KNOWLEDGE-LINKS-01 — Knowledge Across Conversations, Topics and Time` | `QAN-BL-INTEL-09` (admitted by `LIVE-KNOWLEDGE-MOTION-01`; included in this contract, D-CTKL-01). *CP-1 (2026-12-03; local; effective from the merge of its pull request):* admitted `QAN-BL-INTEL-10`; evidence appended to `QAN-BL-CTX-01`; `QAN-BL-VIS-05` is re-owned to `CTKL-01/SRS` at `SEMANTIC-ZOOM-RICHNESS-01`'s closure (D-CTKL-02). *Targeted completion (2026-12-04; local; the Product Owner's CP-1 Conditional Acceptance, engineering only):* evidence appended to `QAN-BL-CTX-01` (the retrieval portion addressed, the residual with its owner), `QAN-BL-INTEL-09` and `QAN-BL-INTEL-10` (conditional; open until CP-2's integrated evidence); none admitted, none tombstoned. *Overnight Review (2026-12-05; local):* admitted `QAN-BL-INTEL-11` and `QAN-BL-INTEL-12`. *Final Corrective Execution and the Analysis Execution Architecture correction (2026-12-05; local; not the closing change):* admitted `QAN-BL-INTEL-13` (CRITICAL — ACTIVE TASK 6 CLOSURE BLOCKER — OWNED BY CROSS-TOPIC-KNOWLEDGE-LINKS-01); `QAN-BL-INTEL-11` re-owned to this task (QIR-004 Amendment A3); none tombstoned |
 | `PROD-RETRY-01 — Data API 40001 Retry Hazard Closure` | `QAN-BL-PROD-06` — scope amended and resolved in the repository (migration `0150`); re-owned by its closing change to `HOSTED-DEPLOY-01` (not tombstoned: `0150` is not deployed); admitted `QAN-BL-PROD-07` |
 | `HOSTED-DEPLOY-01 — Hosted Database Catch-up Deployment & Data API Retry Gate` | `QAN-BL-PROD-06` — the hosted deployment gate; closes only on evidence read on the hosted project itself; `QAN-BL-PROD-08` (admitted by S6-06 CP1; listed here by ACCT-DEL-01); `QAN-BL-PROD-09` (admitted by ACCT-DEL-01's closing change, 2026-10-17, at the Product Owner's direction: a **mandatory condition** — no World opens in production without an automated, fail-closed account-deletion coverage check read on the hosted project); `QAN-BL-PROD-10` (admitted by S6-07's closing change, 2026-10-18: a photo object lost from the store blocks its owner's export bundle); `QAN-BL-PROD-11` (admitted by S8B-07 CP1-B, 2026-11-08; listed here by S8B-07 R-5; narrowed by R-5 to the `TRANSIENT_HANDOVER_DEGRADED` receiver and its alert); `QAN-BL-PROD-12` (admitted by S8B-07 R-5, 2026-11-09: V-24b under CP2-A's real video load, V-35b, Replay / Live Voice pool isolation and the Replay pool's general alerts) |
 | `PROD-RETRY-02 — Post-v16 Data API Retry Semantics` | `QAN-BL-PROD-07` |

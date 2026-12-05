@@ -1,6 +1,7 @@
 import type { EvidenceItem } from '../memory/evidence.types';
 import type { HimHypothesisGenerationContext } from './him-hypothesis-generation-context';
 import type { AuthorizedSubjectGroundingCandidate, SubjectGroundingRejectionReason } from './hypothesis-subject-grounding.types';
+import type { ReadingRelationshipRejectionReason } from './hypothesis-reading-relationship.types';
 import type { HypothesisDomain, HypothesisRecord, HypothesisType } from './hypothesis.types';
 
 export const MAX_GENERATED_HYPOTHESIS_CANDIDATES = 5;
@@ -40,6 +41,13 @@ export interface HypothesisGenerationRequest {
    * identity and may return only handles from this list.
    */
   eligibleSubjectGroundings?: ReadonlyArray<AuthorizedSubjectGroundingCandidate>;
+  /**
+   * CTKL-01 Step B (D-CTKL-10, Option R): the ids of the Readings in `existingActiveHypotheses` a candidate may relate to
+   * - exactly the person's reliable current Readings the server shows the model, nothing more. The provider sees each as
+   * `readingId` on the Reading it already sees, and may return only ids from this list. Optional ONLY to preserve frozen
+   * callers/tests; the production background generation path supplies it whenever it shows a Reading at all.
+   */
+  relatableReadingIds?: ReadonlyArray<string>;
 }
 
 export interface HypothesisCandidateProposal {
@@ -60,6 +68,14 @@ export interface HypothesisCandidateProposal {
    * candidate; the server never repairs, reparses or infers a grounding.
    */
   subjectGroundingHandles?: string[];
+  /**
+   * CTKL-01 Step B (D-CTKL-10): the Readings this proposal bears on - a subset of `relatableReadingIds`. Absent or empty
+   * means it relates to nothing. Any id outside the offered Readings, any duplicate and any malformed list REJECTS the
+   * candidate; the server never repairs or infers a relation.
+   */
+  relatedReadingIds?: string[];
+  /** CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): retrieval aid written in the same call; the server keeps only lawful keys. */
+  retrievalKeys?: string[];
 }
 
 export interface HypothesisCandidateGenerator {
@@ -75,7 +91,8 @@ export type HypothesisCandidateRejectionReason =
   | 'EVIDENCE_ROLE_CONFLICT'
   /** MEM-AR-01C CC-H1: the candidate cites no eligible supporting Evidence. */
   | 'NO_SUPPORTING_EVIDENCE'
-  | SubjectGroundingRejectionReason;
+  | SubjectGroundingRejectionReason
+  | ReadingRelationshipRejectionReason;
 
 export interface HypothesisGenerationResult {
   accepted: HypothesisRecord[];

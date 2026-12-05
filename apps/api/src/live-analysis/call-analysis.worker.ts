@@ -38,6 +38,10 @@
 // again. An unreachable provider costs nothing to wait for, so that item keeps waiting (PARKED, then asked again) rather
 // than being given up. The written exchanges deferred behind a call (0210, P16) are EXCHANGE items like the pre-call ones.
 //
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a written exchange whose in-request establishment failed is a
+// CALL-LESS EXCHANGE item of the same order (its callId is null), established exactly like the pre-call and deferred ones;
+// an item the database marks provider_free (a STRANDED exchange, 0210 D2) is completed PROVIDER_FREE with no provider call.
+//
 // Nothing here logs. Observations carry identifiers, instants and counts, never words.
 
 import { randomUUID } from 'node:crypto';
@@ -276,7 +280,7 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
   /** INTEL-LIVE-01 CP1: the half's attention settlement, never awaited by the queue (NOT_READY writes nothing; the sweep retries). */
   private settleAttention(claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>): void {
     const attention = this.deps.attentionSettlement;
-    if (!attention || claim.half === 'EXCHANGE') return;
+    if (!attention || claim.half === 'EXCHANGE' || claim.callId === null) return;
     this.track(attention.settle(claim.userId, claim.callId, claim.callTurnIndex, claim.half).then(() => undefined, () => undefined));
   }
 
@@ -334,6 +338,8 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
       this.established(sessionId, claim, 'COMMITTED', delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), delivery.liveFocusTransitions.length);
       return null;
     }
+    // A call's half always names its call (0221's CHECK); a claim that does not is refused before any provider work.
+    if (claim.callId === null) return { outcome: 'INTEGRITY_FAILURE', code: 'CALL_ANALYSIS_ORDER_INVALID' };
     const result = await this.deps.semantic.establishCallHalf(claim.userId, { callId: claim.callId, callTurnIndex: claim.callTurnIndex, half: claim.half }, turn,
       { mode, attempt: claim.attemptCount });
     this.established(sessionId, claim, result.outcome, result.delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), result.delivery.liveFocusTransitions.length);
@@ -346,6 +352,8 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
    * durable diagnostics, so a restarted worker decides exactly as the one before it. An unreadable class asks again.
    */
   private async modeFor(claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>): Promise<SemanticAnalysisMode> {
+    // CTKL-01 (0221): a STRANDED exchange is never asked of a provider (0210 D2).
+    if (claim.providerFree) return 'PROVIDER_FREE';
     if (claim.attemptCount <= CALL_ANALYSIS_POLICY.paidAttempts || !this.deps.store.readFailureClass) return 'PROVIDER';
     const latest = await this.deps.store.readFailureClass(claim.userId, claim.turnId).catch(() => null);
     return latest !== null && PROVIDER_FREE_AFTER.has(latest as SemanticFailureClass) ? 'PROVIDER_FREE' : 'PROVIDER';

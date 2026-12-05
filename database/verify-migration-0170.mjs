@@ -93,6 +93,11 @@ async function verify() {
       'service_role:public.server_read_ai_cost_aggregates_v2(timestamp with time zone,timestamp with time zone)',
       'service_role:public.server_read_ai_usage_operations_summary_v2(integer)',
       'service_role:public.settle_ai_provider_call_v2(uuid,uuid,text,text,jsonb,text)'] : []),
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0217, F-5, re-anchored with 0222 Addendum D, 2026-12-05; a declared
+    // re-anchor this pin had not received): 0217's settle_ai_provider_call_v3 (v2 plus how the attempt ended) is executable by
+    // service_role alone once it exists - the one addition, and nothing else may be (verify-migration-0217 pins it).
+    ...((await q("SELECT to_regprocedure('public.settle_ai_provider_call_v3(uuid,uuid,text,text,jsonb,text,text,boolean)') IS NOT NULL AS present")).rows[0].present
+      ? ['service_role:public.settle_ai_provider_call_v3(uuid,uuid,text,text,jsonb,text,text,boolean)'] : []),
   ].sort(), 'the executable surface is still exactly the five service-role functions (six once 0175 adds the Shared begin, ten once 0184 adds the voice four)');
 
   stage = 'registries: DEEPSEEK admitted with its own operation and partition; every 0135 provider unchanged';

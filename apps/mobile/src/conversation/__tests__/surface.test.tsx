@@ -288,6 +288,19 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
     expect(view.queryAllByText('إعادة المحاولة')).toHaveLength(0);
   });
 
+  it('CTKL-01 QAN-BL-VOICE-10: a call reply that closed FAILED with no words reads as the approved failure, never an empty bubble', async () => {
+    const base = exchange('fixture: words', { reply: '' });
+    const silent = { ...base, deliveryState: 'FAILED' as const };
+    const spoken = { ...exchange('fixture: more', { reply: 'fixture: a reply', order: 2 }), deliveryState: 'FAILED' as const };
+    const { view } = await mounted('ar', [silent, spoken]);
+    expect(view.getByTestId(`qandeel-reply-failed-${silent.userTurn.id}`).props.children).toBe('تعذّر إكمال رد قنديل.');
+    expect(view.queryByTestId(`qandeel-reply-${silent.reply!.id}`)).toBeNull();
+    // A FAILED call reply that has words keeps them (what was heard is the record).
+    expect(view.getByTestId(`qandeel-reply-${spoken.reply!.id}`)).toBeTruthy();
+    expect(view.queryByTestId(`qandeel-reply-failed-${spoken.userTurn.id}`)).toBeNull();
+    expect(view.queryAllByText('إعادة المحاولة')).toHaveLength(0);
+  });
+
   it('a committed turn still awaiting its reply shows the waiting line on QANDEEL’s side', async () => {
     const pending = exchange('fixture: words', { replyState: 'PENDING' });
     const { view } = await mounted('en', [pending]);

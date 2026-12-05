@@ -29,6 +29,22 @@ const M0152 = '0152_memory_subject_identity_atomicity_v1.sql';
 const M0186 = '0186_s8b_03_personal_voice_notes_v1.sql';
 const M0200 = '0200_cosmos_e2_reading_reliance_gate_v1.sql';
 const M0210 = '0210_intel_recovery_01_v1.sql';
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (0213; the Product Owner's Final Decisions, 2026-12-03, D-CTKL-03): the topic knowledge
+// read (E-C) withholds a Reading's words through the L3 core exactly as projection v2 does and states each evidence link's
+// present standing through L1; it is admitted to CALL each once and to redefine neither (held to exactly that below).
+const M0213 = '0213_cross_topic_knowledge_links_01_v1.sql';
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 D-CTKL-14 (0219, 2026-12-05; the Product Owner's decision of 2026-12-04),
+// declared: 0219 states the topic knowledge read as get_my_thread_knowledge_v2 - 0213's E-C body with the formation keyset
+// cursor - so it carries 0213's two consumer calls exactly: the L3 core once (the words withheld as projection v2 withholds
+// them) and L1 once (each evidence link's present standing). Admitted on exactly those terms and held to them below: it
+// redefines neither predicate.
+const M0219 = '0219_cross_topic_knowledge_links_01_thread_knowledge_keyset_v1.sql';
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0220, the Analysis Execution Architecture correction, 2026-12-05), declared:
+// 0220 forward-replaces background_reevaluate_withdrawn_hypothesis_evidence_v2 so that the capture opens only when the 0151
+// core is about to write. To know that, it locks the very hypotheses the core will select - the core's own selection, through
+// L1 - so it CALLS L1 exactly once and the L3 core never, and redefines neither (held to exactly that below; the core itself
+// is still the only writer, and database/verify-migration-0220.mjs E0b pins the body as 0213's with that one block).
+const M0220 = '0220_cross_topic_knowledge_links_01_analysis_execution_v1.sql';
 const RECORD = 'docs/e2e/QANDEEL_INTEL_TM_01_PERSONAL_EVIDENCE_TRUTH_MAINTENANCE_IMPLEMENTATION_RECORD_v1.md';
 const MARK = ' -- INTEL-TM-01 (0151)';
 const AR = Object.freeze({
@@ -72,7 +88,10 @@ const shipped = Object.freeze({
   // (QANDEEL's name, database/verify-migration-0210.mjs T0d), so it carries 0200's ONE call of the L3 core and nothing
   // else of L1 / L3; it is held to exactly what 0200 is held to below.
   m0210: read(`${MIGRATIONS}/${M0210}`),
-  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
+  m0213: read(`${MIGRATIONS}/${M0213}`),
+  m0219: read(`${MIGRATIONS}/${M0219}`),
+  m0220: read(`${MIGRATIONS}/${M0220}`),
+  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
   api: apiSources(),
   mobileApi: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
   mobileCopy: read('apps/mobile/src/understanding/copy.ts'),
@@ -131,6 +150,40 @@ function migrationViolations(world) {
   const l1 = l1Start < 0 ? '' : m0186.slice(l1Start, m0186.indexOf('$$;', l1Start) + 3);
   if (!l1) out.push('0186 does not re-create L1 as its E2');
   if (/personal_evidence_standing_v1|hypothesis_evidence_change_core_v1/u.test(m0186.replace(l1, ''))) out.push('0186 references the L1 / L3 predicates outside its one E2 body');
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (0213, E-C): exactly one call of the L3 core (the reliance gate of the topic knowledge
+  // read) and exactly one call of L1 (each evidence link's present standing); L3 is never redefined.
+  // CTKL-01 Step B, Controlled Change §7c (the Product Owner's Final Decisions, 2026-12-04; D-CTKL-13 / §10): 0213 re-creates
+  // L1 ONCE, parse-once (plpgsql) - the 0186 E2 CASE verbatim, the lookup keyed by the memory id parsed once per call instead
+  // of once per row of the person's memories; the leaf's answer is proven identical (reliance-leaf-task6-0213.json). Outside
+  // that one body 0213 still calls L1 exactly once and L3 exactly once and redefines neither.
+  const m0213 = code(world.m0213);
+  const l1At0213 = m0213.indexOf('CREATE OR REPLACE FUNCTION public.personal_evidence_standing_v1(');
+  const l1Body0213 = l1At0213 < 0 ? '' : m0213.slice(l1At0213, m0213.indexOf('$$;', l1At0213) + 3);
+  if (!l1Body0213) out.push('0213 does not carry its one §7c re-creation of L1');
+  const rest0213 = m0213.replace(l1Body0213, '');
+  if ((rest0213.match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 1
+    || (rest0213.match(/public\.personal_evidence_standing_v1\(/gu) ?? []).length !== 1
+    || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(rest0213)) {
+    out.push('0213 does more than call the L3 core once and L1 once beside its one §7c re-creation of L1');
+  }
+  // The §7c body keeps the 0186 law: the same CASE, standing for standing, condition for condition.
+  const caseOf = (body) => body.slice(body.indexOf('CASE'), body.indexOf(' END', body.indexOf('CASE')) + 4).replace(/\s+/gu, ' ');
+  if (l1 && l1Body0213 && caseOf(l1Body0213) !== caseOf(l1)) out.push('0213 §7c changes the standing law of 0186 E2');
+  if (l1Body0213 && !/LANGUAGE plpgsql STABLE SET search_path=''/u.test(l1Body0213)) out.push('0213 §7c is not the parse-once plpgsql leaf');
+  // 0219 (D-CTKL-14): the read v2 calls the L3 core once and L1 once, as 0213's E-C does, and redefines neither.
+  const m0219 = code(world.m0219);
+  if ((m0219.match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 1
+    || (m0219.match(/public\.personal_evidence_standing_v1\(/gu) ?? []).length !== 1
+    || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(m0219)) {
+    out.push('0219 does more than call the L3 core once and L1 once');
+  }
+  // 0220 (CTKL-01 AEA): the housekeeping's pre-lock calls L1 once, never the L3 core, and redefines neither.
+  const m0220 = code(world.m0220);
+  if ((m0220.match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 0
+    || (m0220.match(/public\.personal_evidence_standing_v1\(/gu) ?? []).length !== 1
+    || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(m0220)) {
+    out.push('0220 does more than call L1 once');
+  }
   return out;
 }
 

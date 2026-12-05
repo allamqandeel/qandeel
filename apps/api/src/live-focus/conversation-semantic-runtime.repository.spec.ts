@@ -4,7 +4,7 @@ import { StaleConversationalFocusContextError } from '../conversational-focus/co
 import { ConversationThreadIntegrityError } from '../thread-establishment/conversation-thread-runtime.types';
 import { ConversationThreadLifecycleIntegrityError, StaleThreadIdentityContextError } from '../thread-lifecycle/conversation-thread-lifecycle-runtime.types';
 import { ConversationSemanticRuntimeRepository } from './conversation-semantic-runtime.repository';
-import { ConversationSemanticIntegrityError, type CommitFinalizedExchangeWithFullSemanticChainRequest } from './conversation-semantic-runtime.types';
+import { ConversationSemanticIntegrityError, type CommitCallHalfWithFullSemanticChainRequest, type CommitFinalizedExchangeWithFullSemanticChainRequest } from './conversation-semantic-runtime.types';
 
 const SESSION = '33333333-3333-4333-8333-333333333333';
 const USER = '44444444-4444-4444-8444-444444444444';
@@ -26,7 +26,7 @@ const REQUEST: CommitFinalizedExchangeWithFullSemanticChainRequest = {
   continuityEvaluatorVersion: 'thread-continuity-evaluator-v1', continuityPolicyVersion: 'stage-1.3-thread-lifecycle-v1',
   continuityProvider: 'OPENAI', continuityModel: 'gpt-5-mini', continuityPromptVersion: 'thread-continuity-identity-v1', continuitySchemaVersion: 1,
   lifecycleReducerVersion: 'thread-lifecycle-reducer-v1', lfReducerVersion: 'live-focus-reducer-v1',
-  expectedCurrentSp: null, expectedSameSpEventSequence: 0, expectedWorldThreadIdentityVersion: 0,
+  expectedCurrentSp: null, expectedWorldThreadIdentityVersion: 0,
 };
 const ABSENT = {
   batch_exists: false, committed_unit_count: 0, units: [], commit_event: null, source_frontier: 0, live_head: null,
@@ -61,18 +61,41 @@ describe('ConversationSemanticRuntimeRepository (cases 45-49)', () => {
       'get_conversation_full_semantic_integrated_batch_snapshot_v1',
       'get_conversation_full_semantic_runtime_context_v1',
       'get_conversation_thread_identity_dossier_page_v1',
-      'commit_finalized_exchange_with_full_semantic_chain_v1',
+      // RE-ANCHORED by CTKL-01 Addendum D (migration 0222; declared): the ONE FINAL coordinator is its v2, which revalidates
+      // exactly current_sp and the world Thread identity version; v1 is executable by no role.
+      'commit_finalized_exchange_with_full_semantic_chain_v2',
     ]);
   });
 
-  it('46. the commit body carries identity, coordinates, the five canonical payloads, provenance and BOTH tokens - no SP, sequence, from value, label or Home', async () => {
+  it('45b. CTKL-01 Addendum D (0222): the half commit calls the v2 half coordinator with both exact input versions and no Same-SP sequence', async () => {
+    const rpc = jest.fn().mockResolvedValue([]);
+    // The exchange request's shared provenance and tokens, without its two halves' coordinates and payloads.
+    const shared = Object.fromEntries(Object.entries(REQUEST)
+      .filter(([key]) => !/^(?:user|assistant)(?:SourceTurnId|BatchId|Units|FocusUnits|ThreadUnits|LifecycleUnits|LiveFocusUnits)$/u.test(key))) as
+      Omit<CommitCallHalfWithFullSemanticChainRequest, 'callId' | 'callTurnIndex' | 'half' | 'sourceTurnId' | 'batchId' | 'units' | 'focusUnits' | 'threadUnits' | 'lifecycleUnits' | 'liveFocusUnits'>;
+    const half: CommitCallHalfWithFullSemanticChainRequest = {
+      ...shared, callId: '77777777-7777-4777-8777-777777777777', callTurnIndex: 1, half: 'USER', sourceTurnId: REQUEST.userSourceTurnId, batchId: REQUEST.userBatchId,
+      units: REQUEST.userUnits, focusUnits: REQUEST.userFocusUnits, threadUnits: REQUEST.userThreadUnits, lifecycleUnits: REQUEST.userLifecycleUnits, liveFocusUnits: REQUEST.userLiveFocusUnits,
+      expectedCurrentSp: 4, expectedWorldThreadIdentityVersion: 2,
+    };
+    // The empty answer is an integrity failure; only the call it made matters here.
+    await new ConversationSemanticRuntimeRepository(api(rpc)).commitCallHalfWithFullSemanticChain(half).catch(() => undefined);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    const [name, body] = rpc.mock.calls[0] as [string, Record<string, unknown>];
+    expect(name).toBe('commit_conversation_units_call_half_v2');
+    expect([body.p_expected_current_sp, body.p_expected_world_thread_identity_version]).toEqual([4, 2]);
+    expect(Object.keys(body).filter((key) => key.includes('same_sp_event_sequence'))).toEqual([]);
+    expect(Object.keys(body)).toHaveLength(39);
+  });
+
+  it('46. the commit body carries identity, coordinates, the five canonical payloads, provenance and BOTH exact input versions (current_sp, world identity; 0222) - no SP, sequence, from value, label or Home', async () => {
     const rpc = jest.fn().mockResolvedValue([COMMITTED]);
     await new ConversationSemanticRuntimeRepository(api(rpc)).commitFinalizedExchangeWithFullSemanticChain(REQUEST);
     const body = rpc.mock.calls[0][1] as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual([
       'p_assistant_batch_id', 'p_assistant_focus_units', 'p_assistant_lifecycle_units', 'p_assistant_live_focus_units', 'p_assistant_source_turn_id', 'p_assistant_thread_units', 'p_assistant_units',
       'p_continuity_evaluator_version', 'p_continuity_model', 'p_continuity_policy_version', 'p_continuity_prompt_version', 'p_continuity_provider', 'p_continuity_schema_version',
-      'p_evaluator_version', 'p_expected_current_sp', 'p_expected_same_sp_event_sequence', 'p_expected_world_thread_identity_version',
+      'p_evaluator_version', 'p_expected_current_sp', 'p_expected_world_thread_identity_version',
       'p_focus_evaluator_version', 'p_focus_model', 'p_focus_policy_version', 'p_focus_prompt_version', 'p_focus_provider', 'p_focus_schema_version',
       'p_lf_reducer_version', 'p_lifecycle_reducer_version', 'p_policy_version', 'p_segmentation_model', 'p_segmentation_prompt_version', 'p_segmentation_provider', 'p_session_id',
       'p_thread_evaluator_version', 'p_thread_model', 'p_thread_policy_version', 'p_thread_prompt_version', 'p_thread_provider', 'p_thread_schema_version',
@@ -80,7 +103,8 @@ describe('ConversationSemanticRuntimeRepository (cases 45-49)', () => {
     ]);
     expect(body.p_lf_reducer_version).toBe('live-focus-reducer-v1');
     const wire = JSON.stringify(body);
-    for (const forbidden of ['p_sp', 'p_session_position', 'p_same_sp_event_sequence', 'p_live_head', 'p_live_focus_kind', 'from_kind', 'placement', 'home_', 'label', 'expected_live_focus']) {
+    // RE-ANCHORED by CTKL-01 Addendum D (0222; declared): no Same-SP sequence of any name crosses the wire any more.
+    for (const forbidden of ['p_sp', 'p_session_position', 'p_same_sp_event_sequence', 'same_sp_event_sequence', 'p_live_head', 'p_live_focus_kind', 'from_kind', 'placement', 'home_', 'label', 'expected_live_focus']) {
       expect(forbidden in body).toBe(false);
       expect(wire.includes(forbidden)).toBe(false);
     }

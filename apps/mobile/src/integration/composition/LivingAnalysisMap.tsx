@@ -72,6 +72,14 @@
  * unchanged. Dismissal is presentation only (D-12): no act, no camera, no inspection and no history is written, and
  * nothing is read. A tap on the inspected object shows it again (SD-12). The Analysis's ONE hardware Back handler
  * (`DepthComposition`) asks it first (`registerSheetBack`, SD-5). Conversation and Replay stay in the top band.
+ *
+ * ## CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 — knowledge across conversations on these components (amendment C-2.5, C-3, C-7)
+ *
+ * Two additions, nothing of Task 5's presentation changed: the ONE open-head re-read predicate below is widened by the
+ * server's knowledge revision (temporal v2, delivered by the live driver - never polled), and the PEEK of a topic of «all
+ * my topics now» carries that topic's Readings across conversations (E-C, `TopicKnowledgeList`) beside its conversations
+ * (E-B). The conversation's own PEEK stays Session-bound under the temporal authority: present-tense E-C is never drawn
+ * at a Session Position.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -100,6 +108,8 @@ import {
   type ConversationSwitchOutcome, type ConversationSwitchTarget, type CurrentPersonalWorldController,
 } from '../../conversation';
 import { heldContextEntry, inspectionRequestOf } from '../projection/projection-coordinator';
+import { knowledgeAhead, type KnowledgeRevisionSource } from '../../temporal';
+import { TopicKnowledgeList } from './TopicKnowledgeList';
 import type { IntegrationSessionRuntime } from '../runtime/integration-runtime';
 import type { ProductLocale } from '../locale/product-locale';
 import { TIMELINE_TRACK_DEPTH, trackFromDisclosure } from '../timeline/disclosed-track-source';
@@ -169,6 +179,8 @@ export const PERSONAL_WORLD_MODE_CURRENT_TEST_ID = `${PERSONAL_WORLD_MODE_TEST_I
 export const PERSONAL_WORLD_MODE_NOTE_TEST_ID = `${PERSONAL_WORLD_MODE_TEST_ID}:note`;
 export const PERSONAL_CURRENT_PEEK_TEST_ID = 'qandeel-personal-current-peek';
 export const PERSONAL_CURRENT_PEEK_INSET_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:inset`;
+/** CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2: the CURRENT topic's knowledge across conversations (E-C) in its PEEK. */
+export const PERSONAL_CURRENT_PEEK_KNOWLEDGE_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:knowledge`;
 export type PersonalWorldMode = 'SESSION' | 'CURRENT';
 /** The rail's holder: the rail stays mounted in it, and is inert and hidden beneath an open PEEK. */
 export const PERSONAL_RAIL_HOLDER_TEST_ID = 'qandeel-personal-rail-holder';
@@ -268,15 +280,25 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
    * Live Focus transition the live driver already delivers (T-03, the same catch-up, no new request and no polling) is that
    * analysis arriving: when it moves at an unchanged Live Head while the map follows it, the held open-head disclosure of the
    * viewpoint is read again. A sealed (earlier) position never changes and is never re-read.
+   *
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 widens THIS predicate, and only this one (amendment C-2.5; record §7 item 11): the
+   * held open-head disclosure is also read again when the server's knowledge revision - the World Semantic Clock version the
+   * live driver delivers from its v2 snapshot (`onKnowledgeAdvanced`) - is ahead of the revision that disclosure carries
+   * (`knowledgeAhead`). A Reading formed or revised, a topic named, a relation understood: each advances it, and the map's
+   * knowledge motion then shows the development. A Reading a reply merely received advances nothing (D-CTKL-11), so it is
+   * never re-read and leaves no trace. Same gate as before: only the open head the map follows, never a sealed position.
    */
+  const knowledge = useSyncExternalStore(runtime.liveDriver.onKnowledgeAdvanced, runtime.liveDriver.knowledgeRevision);
   const lastLive = useRef(state.live);
   useEffect(() => {
     const before = lastLive.current;
     lastLive.current = state.live;
-    if (request === null || before === state.live || before.LH !== state.live.LH || request.tc !== state.live.LH) return;
+    if (request === null || request.tc !== state.live.LH) return;
     const held = bundle.projection.lookup(request.sessionId, request.tc, request.depth);
-    if (held.status === 'FETCHED' && !held.sealed) void projection.refresh(request);
-  }, [bundle.projection, projection, request, state.live]);
+    if (held.status !== 'FETCHED' || held.sealed) return;
+    const focusMoved = before !== state.live && before.LH === state.live.LH;
+    if (focusMoved || knowledgeAhead(held.value.revision.worldVersion, knowledge)) void projection.refresh(request);
+  }, [bundle.projection, knowledge, projection, request, state.live]);
   const trackEntry = trackRequest === null ? null : bundle.projection.lookup(trackRequest.sessionId, trackRequest.tc, trackRequest.depth);
 
   // T-05 owns the Track and this hands it one. `replaceDisclosed` preserves geometry within a Session
@@ -550,6 +572,7 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
           home={toSession}
           focused={focusedCurrent}
           currentSessionId={bundle.sessionId}
+          knowledge={runtime.liveDriver}
           registerSheetBack={registerStageBack}
           onAlias={aliasThenPropagate}
           onOpenTopic={openFromCurrent}
@@ -896,10 +919,12 @@ function WorldModeChips({ mode, language, onMode }: { readonly mode: PersonalWor
  * The Back chip at the first rung returns to this conversation's world. The PEEK is about the focused Thread: its served
  * name and hint, Slice A's acts (name it; open where it began), and nothing about a Session Position it does not have.
  */
-function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips, home, focused, currentSessionId, registerSheetBack, onAlias, onOpenTopic, onOpenPlain, busy }: {
+function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips, home, focused, currentSessionId, knowledge, registerSheetBack, onAlias, onOpenTopic, onOpenPlain, busy }: {
   readonly owner: CosmosWorldOwner; readonly world: CurrentPersonalWorldController; readonly glass: ViewportEnvelope;
   readonly language: ProductLocale['language']; readonly driftPaused: boolean; readonly chips: ReactNode; readonly home: () => void;
   readonly focused: string | null; readonly currentSessionId: string;
+  /** CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2: the live driver's knowledge revision, which re-reads the topic's knowledge. */
+  readonly knowledge: KnowledgeRevisionSource;
   readonly registerSheetBack?: (back: (() => boolean) | null) => void;
   readonly onAlias?: (threadId: string, alias: string) => Promise<boolean>;
   readonly onOpenTopic: (threadId: string, sessionId: string, sp: number) => void;
@@ -953,6 +978,9 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
               )} />
             <TopicConversationsList key={thread.id} world={world} threadId={thread.id} language={language} currentSessionId={currentSessionId}
               onOpen={(conversation) => (conversation.covered ? onOpenTopic(thread.id, conversation.sessionId, conversation.latestSp) : onOpenPlain(conversation.sessionId))} />
+            {/* CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 E-C: the topic's Readings across conversations, after Task 5's list. */}
+            <TopicKnowledgeList key={`knowledge:${thread.id}`} world={world} threadId={thread.id} language={language} knowledge={knowledge}
+              testID={PERSONAL_CURRENT_PEEK_KNOWLEDGE_TEST_ID} />
           </ScrollView>
           <View testID={PERSONAL_CURRENT_PEEK_INSET_TEST_ID} pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ height: glass.insetBottom }} />
           </>

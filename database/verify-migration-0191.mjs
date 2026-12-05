@@ -47,6 +47,7 @@ import { VOICE_CONSENT_V3 } from './qandeel-voice-0188-anchor.mjs';
 import { MIGRATION_0191, SUBSTITUTIONS, substitutedStatement, voiceInternals0191 } from './live-call-0191-substitutions.mjs';
 import { liveCallTextTurnApplied, substitutedBody as substitutedBody0192 } from './live-call-0192-substitutions.mjs';
 import { intelRecoveryApplied } from './intel-recovery-0210-substitutions.mjs';
+import { RETIRED_V1_NAMES, V2_NAMES, exactInputRevalidationApplied } from './ctkl-01-0222-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -207,9 +208,19 @@ const halfArgs = (x, idx, half, turn, content, token, batch = randomUUID()) => {
     JSON.stringify(p.lifecycles), JSON.stringify(p.live), ...PROVENANCE, ...FOCUS_PROVENANCE, ...THREAD_PROVENANCE, ...CONTINUITY_PROVENANCE,
     LF_REDUCER_VERSION, token.sp, token.seq, token.version];
 };
+// RE-ANCHORED by CTKL-01 Addendum D (0222): this verifier proves the v1 half and FINAL coordinators' own behaviour (their
+// provenance, the Same-SP sequence check of T5 included). 0222 revokes both from every role and gives service_role the v2
+// coordinators (verify-migration-0222), so once 0222 is applied these scenarios call v1 as its owner (postgres).
+let v1Retired = null;
+async function v1Commit(sql, values) {
+  if (v1Retired === null) v1Retired = await exactInputRevalidationApplied(rows);
+  if (!v1Retired) return server(sql, values);
+  await owner();
+  return rows(sql, values);
+}
 /** One analysis half through the half coordinator with the current tokens. */
 async function commitHalf(x, idx, half, turn, content, o = {}) {
-  return one(HALF_SQL, halfArgs(x, idx, half, turn, content, o.token ?? await tokenOf(x), o.batch));
+  return (await v1Commit(HALF_SQL, halfArgs(x, idx, half, turn, content, o.token ?? await tokenOf(x), o.batch)))[0];
 }
 const EXCHANGE_SQL = `SELECT * FROM public.commit_finalized_exchange_with_full_semantic_chain_v1(
   $1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,
@@ -218,7 +229,7 @@ async function commitExchange(x, userTurn, userContent, assistantTurn, assistant
   const u = payload(userContent);
   const a = payload(assistantContent);
   const token = await tokenOf(x);
-  return server(EXCHANGE_SQL, [x.session, x.user, userTurn, randomUUID(), JSON.stringify(u.units), JSON.stringify(u.bundles), JSON.stringify(u.threads),
+  return v1Commit(EXCHANGE_SQL, [x.session, x.user, userTurn, randomUUID(), JSON.stringify(u.units), JSON.stringify(u.bundles), JSON.stringify(u.threads),
     JSON.stringify(u.lifecycles), JSON.stringify(u.live), assistantTurn, randomUUID(), JSON.stringify(a.units), JSON.stringify(a.bundles),
     JSON.stringify(a.threads), JSON.stringify(a.lifecycles), JSON.stringify(a.live), ...PROVENANCE, ...FOCUS_PROVENANCE, ...THREAD_PROVENANCE,
     ...CONTINUITY_PROVENANCE, LF_REDUCER_VERSION, token.sp, token.seq, token.version]);
@@ -286,6 +297,8 @@ async function verifyCatalogue(report) {
   });
   await report.section('T0b every new definer postgres-owned, pinned, service_role only; every internal no role\'s', async () => {
     assert.ok(INTERNAL.length >= 8, `the internals: ${INTERNAL.length}`);
+    // RE-ANCHORED by CTKL-01 Addendum D (0222): the half coordinator is executable by no role once 0222 is applied.
+    const halfRetired = await exactInputRevalidationApplied(rows);
     for (const fn of [...DEFINERS, ...INTERNAL]) {
       const [p] = await rows(`SELECT pg_get_userbyid(p.proowner) AS owner, p.proconfig AS config, p.prosecdef AS definer,
           has_function_privilege('anon', p.oid, 'EXECUTE') AS anon, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS auth,
@@ -293,7 +306,7 @@ async function verifyCatalogue(report) {
       assert.equal(p.owner, 'postgres', fn);
       assert.deepEqual(p.config, ['search_path=""'], `${fn}: pinned`);
       assert.equal(p.definer, true, `${fn}: definer`);
-      assert.deepEqual([p.anon, p.auth, p.service], [false, false, DEFINERS.includes(fn)], `${fn}: roles`);
+      assert.deepEqual([p.anon, p.auth, p.service], [false, false, DEFINERS.includes(fn) && !(halfRetired && fn === HALF)], `${fn}: roles`);
     }
   });
   await report.section('T0c every forward-replaced function is its origin statement plus exactly the declared edits, in 0191 and live', async () => {
@@ -320,7 +333,8 @@ async function verifyCatalogue(report) {
     const committing = await rows(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public'
         AND (p.proname LIKE 'commit\\_conversation\\_units%' OR p.proname LIKE 'commit\\_finalized\\_exchange%')
         AND has_function_privilege('service_role', p.oid, 'EXECUTE') ORDER BY p.proname`);
-    assert.deepEqual(committing.map((r) => r.proname), ['commit_conversation_units_call_half_v1', 'commit_finalized_exchange_with_full_semantic_chain_v1']);
+    // RE-ANCHORED by CTKL-01 Addendum D (0222): after 0222 service_role commits through exactly the two v2 coordinators.
+    assert.deepEqual(committing.map((r) => r.proname), (await exactInputRevalidationApplied(rows)) ? [...V2_NAMES] : [...RETIRED_V1_NAMES]);
   });
   await report.section('T0e every end path goes through end_call_v1 (explicit, failed, server, grace, recovery, sweep, a new call\'s recovery)', async () => {
     for (const fn of ['server_begin_call_v1', 'server_suspend_call_v1', 'server_resume_call_v1', 'server_end_call_v1', 'server_sweep_calls_v1']) {
@@ -828,7 +842,11 @@ async function verifyRaces(report) {
       assert.equal(await segment(x, t.idx, 0, 'آه. ', 0, 400), 'REGISTERED');
       await audio(x, 'USER', x.end.USER + 1000);
       await owner();
-      const h = await sr(q, HALF_SQL, halfArgs(x, t.idx, 'USER', t.turn, t.content, await tokenOf(x)));
+      // RE-ANCHORED by CTKL-01 Addendum D (0222): v1 is called as its owner once 0222 is applied (see v1Commit).
+      const halfCall = halfArgs(x, t.idx, 'USER', t.turn, t.content, await tokenOf(x));
+      const h = (await exactInputRevalidationApplied(rows))
+        ? await (async () => { await q('BEGIN'); return (await q(HALF_SQL, halfCall)).rows[0]; })()
+        : await sr(q, HALF_SQL, halfCall);
       const started = Date.now();
       const b = sr(q2, COMMIT_SQL, commitArgs(x, { start: x.end.USER - 1000 }));
       assert.equal(await rt.stillPending(b, 200), true, 'the N1 close waits for the USER turn row');

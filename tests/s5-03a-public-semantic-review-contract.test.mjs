@@ -74,7 +74,7 @@ test('3 — PUBLIC PACKAGE ONLY: one server-channel reader that touches nothing 
   const service = code(`${API}/public-semantic.service.ts`);
   assert.match(service, /this\.repository\.workInput\(workId\)/u);
   for (const file of ['public-semantic.service.ts', 'public-semantic.repository.ts', 'public-semantic-interpreter.ts', 'public-semantic.controller.ts',
-    'deepseek-public-semantic-interpreter.ts', 'public-semantic-interpreter-provider.ts', 'public-semantic-interpreter-provider.config.ts', 'public-semantic-regions.ts']) {
+    'brain-public-semantic-interpreter.ts', 'public-semantic-interpreter-provider.ts', 'public-semantic-interpreter-provider.config.ts', 'public-semantic-regions.ts']) {
     assert.doesNotMatch(code(`${API}/${file}`), /memory|humanIntelligence|hypothes|SharedWorld|shared_world|provenance|matching|MODEL_ROUTER|ModelRouter|console\.|Logger/iu, `${file} holds no private context`);
   }
 });
@@ -113,12 +113,14 @@ test('5 — the provider boundary: neutral, deterministic under test, refusing o
   // RE-ANCHORED by S8A-05 CP3 (2026-10-27, Controlled Amendment A-4): the module binds the one production composition, which is the test interpreter
   // under test and otherwise ONLY DeepSeek Flash through the accounted client behind the SYNTHETIC_ONLY gate — built on first
   // use, refusing where DeepSeek may not run. Still no fallback: no Unconfigured stand-in, no other provider, no router.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): otherwise ONLY the selected brain (GPT-6 Luna primary, DeepSeek retained) through the ONE accounted
+  // structured-brain factory, behind the role loader's selection + SYNTHETIC_ONLY gate. Still no fallback.
   assert.match(code(`${API}/public-world.module.ts`), /provide: PUBLIC_SEMANTIC_INTERPRETER, useFactory: \(\) => createProductionPublicSemanticInterpreter\(process\.env\)/u);
   const provider = code(`${API}/public-semantic-interpreter-provider.ts`);
   assert.match(provider, /if \(environment\.NODE_ENV === 'test'\) return new FakePublicSemanticInterpreter\(\);\n\s+return deferredPublicSemanticInterpreter\(\(\) => \{/u);
-  assert.match(provider, /accountedDeepSeekChatCompletionsClient\(\s*createDeepSeekClient\(config\), 'PUBLIC_SEMANTIC_INTERPRETATION', productionAiProviderCallAccounting\(\)\)/u);
+  assert.match(provider, /createStructuredBrain\('PUBLIC_SEMANTIC_INTERPRETATION', config, 'PUBLIC_SEMANTIC_INTERPRETATION', productionAiProviderCallAccounting\(\)\)/u);
   assert.doesNotMatch(provider, /Unconfigured|ModelRouter|MODEL_PROVIDER|openai|anthropic|gemini|catch/iu, 'no stand-in, no other provider, no swallowed refusal');
-  assert.match(code(`${API}/public-semantic-interpreter-provider.config.ts`), /requireDeepSeekQualification\(environment, '[^']+'\)/u);
+  assert.match(code(`${API}/public-semantic-interpreter-provider.config.ts`), /loadBrainRole\(environment, 'PUBLIC_SEMANTIC_INTERPRETATION'\)/u);
   const types = read('apps/api/src/model-router/model-router.types.ts');
   assert.match(types, /task: 'CONVERSATIONAL_RESPONSE';/u, 'the conversational contract is not widened');
 });

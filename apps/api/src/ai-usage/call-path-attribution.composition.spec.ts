@@ -1,6 +1,6 @@
 // CALL-ATTR-01 (T-1, 2026-11-27) — the call path's provider work through the REAL production composition and the REAL
 // AI-COST-01 accounting boundary. What runs as shipped:
-//   - `productionLiveCallAttention`, with its `DeepSeekAttentionEvaluator` behind `costLedgerDecorator('LIVE_ATTENTION_EVALUATION')`;
+//   - `productionLiveCallAttention`, with its `BrainAttentionEvaluator` behind `costLedgerDecorator('LIVE_ATTENTION_EVALUATION')`;
 //   - a `CallAnalysisWorker` over the `ConversationSemanticEstablishmentService` that ConversationModule's own factory
 //     builds from the four binding values it registers (each a DeepSeek adapter behind its cost-ledger decorator and
 //     the foreground guard), read from the module's provider metadata, never re-composed here;
@@ -87,7 +87,7 @@ class Network {
       this.begins.push(begin);
       return this.json(200, [{ begin_outcome: 'BEGUN', attempt_number: 1 }]);
     }
-    if (url === `${LEDGER}/rest/v1/rpc/settle_ai_provider_call_v1`) {
+    if (url === `${LEDGER}/rest/v1/rpc/settle_ai_provider_call_v3`) {
       this.settles.push({
         callId: String(body.p_call_id), userId: String(body.p_user_id), outcome: String(body.p_outcome),
         completeness: String(body.p_usage_completeness), usage: body.p_usage as Record<string, number>,
@@ -136,6 +136,7 @@ beforeEach(() => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'call-attr-01-test-service-role';
   process.env.DEEPSEEK_API_KEY = 'call-attr-01-test-key';
   process.env.DEEPSEEK_QUALIFICATION_MODE = 'SYNTHETIC_ONLY';
+  process.env.MODEL_PROVIDER = 'deepseek';
   process.env.LIVE_CALL_PROVISIONAL_ATTENTION = 'ON';
   delete process.env.EMERGENCY_CALL_SPEND_USD;
   network = new Network();
@@ -272,7 +273,8 @@ const TURN_ROWS: Record<string, ConversationTurn> = {
 };
 
 const claimed = (half: 'EXCHANGE' | 'USER' | 'ASSISTANT', userId: string, turnId: string, assistantTurnId: string | null = null, attemptCount = 1): CallAnalysisClaim => ({
-  outcome: 'CLAIMED', callId: CALL1, callTurnIndex: half === 'EXCHANGE' ? 0 : 1, half, userId, turnId, assistantTurnId, attemptCount,
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): a claim names whether its item is provider-free (false: a call's own item).
+  outcome: 'CLAIMED', callId: CALL1, callTurnIndex: half === 'EXCHANGE' ? 0 : 1, half, userId, turnId, assistantTurnId, attemptCount, providerFree: false,
 });
 
 /** The 0191 queue in memory: scripted claims, recorded settlements. */

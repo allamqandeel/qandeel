@@ -36,7 +36,8 @@ function fakeStore(claims: CallAnalysisClaim[], unsettled: UnsettledCallExchange
   return store;
 }
 const claimed = (half: 'EXCHANGE' | 'USER' | 'ASSISTANT', index: number, turnId: string, assistantTurnId: string | null = null, attemptCount = 1): CallAnalysisClaim => ({
-  outcome: 'CLAIMED', callId: CALL, callTurnIndex: index, half, userId: USER, turnId, assistantTurnId, attemptCount,
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): a claim names whether its item is provider-free (false: a call's own item).
+  outcome: 'CLAIMED', callId: CALL, callTurnIndex: index, half, userId: USER, turnId, assistantTurnId, attemptCount, providerFree: false,
 });
 /** A provider-unavailable establishment whose cause carries the provider-neutral code (INTEL-RECOVERY-01). */
 const providerFailure = (code: 'UNAVAILABLE' | 'TIMEOUT' | 'PROVIDER_ERROR') =>
@@ -310,5 +311,100 @@ describe('INTEL-RECOVERY-01 completion round (C3): no park-and-wait after the la
     const { store, modes } = await drain(3, [providerFailure('TIMEOUT'), new Error('socket hang up')]);
     expect(modes).toEqual(['PROVIDER', 'PROVIDER_FREE']);
     expect(store.settled.map((s) => [s.outcome, s.failureCode])).toEqual([['PROVIDER_FAILURE', 'TRANSPORT']]);
+  });
+});
+
+describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): call-less EXCHANGE items of a durably recovered written exchange', () => {
+  const callLess = (index: number, turnId: string, assistantTurnId: string, attemptCount = 1, providerFree = false): CallAnalysisClaim => ({
+    outcome: 'CLAIMED', callId: null, callTurnIndex: index, half: 'EXCHANGE', userId: USER, turnId, assistantTurnId, attemptCount, providerFree,
+  });
+  /** Records every settlement input in full (the call key included). */
+  const recording = (claims: CallAnalysisClaim[], extra: Partial<CallAnalysisStore> = {}) => {
+    const store = fakeStore(claims);
+    const inputs: Parameters<CallAnalysisStore['settle']>[0][] = [];
+    const settle = store.settle;
+    store.settle = jest.fn(async (input) => { inputs.push(input); return settle(input); });
+    return Object.assign(store, extra, { inputs });
+  };
+  const modesOf = (semantic: ReturnType<typeof worker>['semantic']) =>
+    semantic.establishExchange.mock.calls.map((call) => ((call as unknown[])[3] as { mode: string }).mode);
+
+  it('a call-less item is established through the same establishExchange and settled COMPLETE on its NULL call key; no attention settlement', async () => {
+    const attention = { settle: jest.fn(async () => undefined), settleDue: jest.fn(async () => 0) };
+    const store = recording([callLess(1, 'r1', 'ar1')]);
+    const { w, semantic } = worker(store, { attentionSettlement: attention });
+    (w as unknown as { stopped: boolean }).stopped = false;
+    await w.drain(SESSION);
+    expect(semantic.establishExchange).toHaveBeenCalledWith(USER, expect.objectContaining({ id: 'r1' }), expect.objectContaining({ id: 'ar1' }),
+      { backgroundPermitHeld: true, mode: 'PROVIDER', analysisPath: 'CALL_EXCHANGE', attempt: 1 });
+    expect(store.inputs.map((i) => [i.callId, i.callTurnIndex, i.half, i.outcome])).toEqual([[null, 1, 'EXCHANGE', 'COMPLETE']]);
+    expect(attention.settle).not.toHaveBeenCalled();
+    expect(semantic.establishCallHalf).not.toHaveBeenCalled();
+  });
+
+  it('a provider_free item (a STRANDED exchange) is completed PROVIDER_FREE with no provider request and no class read', async () => {
+    const readFailureClass = jest.fn(async () => 'PROVIDER_TIMEOUT');
+    const store = recording([callLess(1, 'r1', 'ar1', 1, true)], { readFailureClass });
+    const { w, semantic } = worker(store);
+    (w as unknown as { stopped: boolean }).stopped = false;
+    await w.drain(SESSION);
+    expect(modesOf(semantic)).toEqual(['PROVIDER_FREE']);
+    expect(readFailureClass).not.toHaveBeenCalled();
+    expect(store.inputs.map((i) => i.outcome)).toEqual(['COMPLETE']);
+  });
+
+  it('attempts seeded from the request\'s paid failures share ONE bound of three: seeded 3 -> claim 4 completes provider-free; seeded 2 -> claim 3 is the last paid attempt', async () => {
+    const spent = recording([callLess(1, 'r1', 'ar1', 4)], { readFailureClass: jest.fn(async () => 'PROVIDER_TIMEOUT') });
+    const first = worker(spent);
+    (first.w as unknown as { stopped: boolean }).stopped = false;
+    await first.w.drain(SESSION);
+    expect(modesOf(first.semantic)).toEqual(['PROVIDER_FREE']);
+    const last = recording([callLess(1, 'r1', 'ar1', 3)], { readFailureClass: jest.fn(async () => null) });
+    const second = worker(last);
+    second.semantic.establishExchange.mockRejectedValueOnce(providerFailure('TIMEOUT'));
+    (second.w as unknown as { stopped: boolean }).stopped = false;
+    await second.w.drain(SESSION);
+    expect(modesOf(second.semantic)).toEqual(['PROVIDER', 'PROVIDER_FREE']);
+    expect(last.inputs.map((i) => [i.callId, i.outcome])).toEqual([[null, 'COMPLETE']]);
+  });
+
+  it('an integrity failure is settled twice (the database abandons it) and the order moves on to the next exchange - a blocked one never blocks later knowledge', async () => {
+    const store = recording([callLess(1, 'r1', 'ar1', 1), callLess(1, 'r1', 'ar1', 2), callLess(2, 'r2', 'ar2', 1)]);
+    const { w, semantic } = worker(store);
+    semantic.establishExchange
+      .mockRejectedValueOnce(new ConversationSemanticIntegrityError('INVALID_CALL_HALF_RELATION'))
+      .mockRejectedValueOnce(new ConversationSemanticIntegrityError('INVALID_CALL_HALF_RELATION'));
+    (w as unknown as { stopped: boolean }).stopped = false;
+    await w.drain(SESSION);
+    expect(store.inputs.map((i) => [i.callId, i.callTurnIndex, i.outcome, i.failureCode])).toEqual([
+      [null, 1, 'INTEGRITY_FAILURE', 'INVALID_CALL_HALF_RELATION'],
+      [null, 1, 'INTEGRITY_FAILURE', 'INVALID_CALL_HALF_RELATION'],
+      [null, 2, 'COMPLETE', null],
+    ]);
+  });
+
+  it('a lapsed claim is reclaimed by another worker: the same item, its next attempt, established once more through the replay path', async () => {
+    const dying = recording([callLess(1, 'r1', 'ar1', 1)]);
+    dying.settle = jest.fn(async () => { throw new Error('process killed'); });
+    const a = worker(dying);
+    (a.w as unknown as { stopped: boolean }).stopped = false;
+    await a.w.drain(SESSION);
+    const reclaimed = recording([callLess(1, 'r1', 'ar1', 2)]);
+    const b = worker(reclaimed);
+    (b.w as unknown as { stopped: boolean }).stopped = false;
+    await b.w.drain(SESSION);
+    expect(b.semantic.establishExchange).toHaveBeenCalledTimes(1);
+    expect((b.semantic.establishExchange.mock.calls[0] as unknown[])[3]).toEqual({ backgroundPermitHeld: true, mode: 'PROVIDER', analysisPath: 'CALL_EXCHANGE', attempt: 2 });
+    expect(reclaimed.inputs.map((i) => [i.callId, i.outcome])).toEqual([[null, 'COMPLETE']]);
+  });
+
+  it('a call half that arrives without its call is refused before any provider work (the database CHECK forbids it)', async () => {
+    const half: CallAnalysisClaim = { outcome: 'CLAIMED', callId: null, callTurnIndex: 1, half: 'USER', userId: USER, turnId: 'u1', assistantTurnId: null, attemptCount: 1, providerFree: false };
+    const store = recording([half]);
+    const { w, semantic } = worker(store);
+    (w as unknown as { stopped: boolean }).stopped = false;
+    await w.drain(SESSION);
+    expect(semantic.establishCallHalf).not.toHaveBeenCalled();
+    expect(store.inputs.map((i) => [i.outcome, i.failureCode])).toEqual([['INTEGRITY_FAILURE', 'CALL_ANALYSIS_ORDER_INVALID']]);
   });
 });

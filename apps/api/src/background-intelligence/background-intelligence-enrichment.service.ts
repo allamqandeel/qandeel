@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { projectHimIntelligenceSnapshot } from '../human-model/him-intelligence-snapshot.projector';
+import { readingRetrievalEntry, type DurableReadingRetrievalKeys } from '../hypothesis/reading-retrieval-keys.authority';
 import { HIM_UUID, projectHimContextualCurrentSlot } from '../human-model/him-contextual-current-projection';
 import {
   HIM_BRAIN_CONTEXT_MATERIALIZATION_SOURCE,
@@ -26,6 +27,8 @@ import { MAX_GENERATED_HYPOTHESIS_CANDIDATES, type HypothesisCandidateGenerator,
 import { hypothesisCollisionKey, normalizeGenerationInput, validateGenerationEvidenceIds, validateHypothesisCandidate } from '../hypothesis/hypothesis-generation.policy';
 import { PERSONAL_EVIDENCE_REEVALUATION_LIMIT, projectEvidenceReliance, reliableOnly } from '../hypothesis/hypothesis-evidence-reliance';
 import { authorizeSubjectGroundingHandles } from '../hypothesis/hypothesis-subject-grounding.authority';
+import { authorizeReadingRelationships } from '../hypothesis/hypothesis-reading-relationship.authority';
+import type { DurableReadingRelationshipSelection } from '../hypothesis/hypothesis-reading-relationship.types';
 import type { AuthorizedSubjectGroundingUniverse, DurableSubjectGroundingSelection } from '../hypothesis/hypothesis-subject-grounding.types';
 import type { DurableCandidateProviderResult, DurableGenerationCandidate } from '../post-response-intelligence/durable-generation-result';
 import type { ConfidenceEvaluationRecord } from '../hypothesis/confidence.types';
@@ -34,6 +37,9 @@ import type { HypothesisUpdateRequest, HypothesisUpdateResult } from '../hypothe
 import { BackgroundIntelligenceExecutionContext, isBackgroundIntelligenceExecutionContext } from './background-intelligence-authority.service';
 import { BACKGROUND_INTELLIGENCE_DATA_API } from './background-intelligence.types';
 import { type BackgroundCanonicalSourceTurn, type BackgroundIntelligenceDataApiService } from './background-intelligence-data-api.service';
+
+/** CTKL-01: the canonical UUID shape of a Reading id answered by the Session-context read. */
+const CONTEXT_READING_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 @Injectable()
 export class BackgroundIntelligenceEnrichmentService {
@@ -164,6 +170,14 @@ export class BackgroundIntelligenceEnrichmentService {
  // INTEL-TM-01 (CC-4): the bounded withdrawal housekeeping for this execution's reader. It runs no provider and owns no
  // retry: the database derives what is pending, and a later execution derives it again. It answers the number of
  // Hypotheses re-evaluated, and anything else is an integrity failure for the caller's fail-soft handling.
+ // CTKL-01 (0213, cross-session Reading evolution): the Readings in this Session's context beside its own - the ids the
+ // association authority may offer as targets. Ids only, bounded by the active cap; anything else is an integrity failure.
+ async listSessionContextReadingIds(context:BackgroundIntelligenceExecutionContext):Promise<ReadonlySet<string>>{
+  this.assert(context);const ids=await this.data.listSessionContextReadingIds(context);
+  if(!Array.isArray(ids)||ids.length>MAX_ACTIVE_HYPOTHESES||ids.some(id=>typeof id!=='string'||!CONTEXT_READING_ID.test(id)))throw new Error('BACKGROUND_SESSION_CONTEXT_INTEGRITY');
+  return new Set(ids);
+ }
+
  async reevaluateWithdrawnHypothesisEvidence(context:BackgroundIntelligenceExecutionContext):Promise<number>{
   this.assert(context);const count=await this.data.reevaluateWithdrawnHypothesisEvidence(context,PERSONAL_EVIDENCE_REEVALUATION_LIMIT);
   if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0||count>PERSONAL_EVIDENCE_REEVALUATION_LIMIT)throw new Error('PERSONAL_EVIDENCE_REEVALUATION_INTEGRITY');
@@ -200,14 +214,23 @@ export class BackgroundIntelligenceEnrichmentService {
  // universe no grounding is admissible at all.
  async generateHypothesisCandidatePlan(context:BackgroundIntelligenceExecutionContext,input:HypothesisGenerationInput,generator:HypothesisCandidateGenerator,himContext?:HimHypothesisGenerationContext,subjectGroundingUniverse?:AuthorizedSubjectGroundingUniverse):Promise<DurableCandidateProviderResult>{
   this.assert(context);const {problem,domain,scope}=normalizeGenerationInput(input);validateGenerationEvidenceIds(input.evidenceIds);const eligible=await this.listEligibleEvidence(context),eligibleById=new Map(eligible.map(item=>[item.evidenceId,item])),requested=input.evidenceIds.map(id=>eligibleById.get(id));if(requested.some(item=>!item))throw new BadRequestException('Generation evidence is not currently eligible.');
-  const request:HypothesisGenerationRequest={userId:context.userId,problem,domain,scope,eligibleEvidence:requested as EvidenceItem[],existingActiveHypotheses:await this.listReliableActiveHypotheses(context),maxCandidateCount:MAX_GENERATED_HYPOTHESIS_CANDIDATES,...(himContext?{himContext}:{}),...(subjectGroundingUniverse?{eligibleSubjectGroundings:subjectGroundingUniverse.entries}:{})};const proposals=await generator.generate(request);if(!Array.isArray(proposals))throw new BadRequestException('Generator returned an invalid candidate batch.');
-  const accepted:DurableGenerationCandidate[]=[],subjectGroundings:DurableSubjectGroundingSelection[]=[],seen=new Set<string>(),active=new Set(request.existingActiveHypotheses.map(item=>hypothesisCollisionKey(item.statement,item.scope)));
+  // CTKL-01 Step B (D-CTKL-10, Option R): the reliable current Readings the model is shown are exactly the Readings a
+  // candidate may relate to (they are the person's, user-wide - so a Reading met in another conversation is reachable);
+  // every accepted candidate's proposed relations are authorized against that exact list (an id outside it, a duplicate
+  // or a malformed list rejects the candidate - never a silent un-relating) and the authorized selection travels in the
+  // durable plan beside the frozen candidate shape, only when Readings were offered at all.
+  const request:HypothesisGenerationRequest=withRelatableReadings({userId:context.userId,problem,domain,scope,eligibleEvidence:requested as EvidenceItem[],existingActiveHypotheses:await this.listReliableActiveHypotheses(context),maxCandidateCount:MAX_GENERATED_HYPOTHESIS_CANDIDATES,...(himContext?{himContext}:{}),...(subjectGroundingUniverse?{eligibleSubjectGroundings:subjectGroundingUniverse.entries}:{})});const proposals=await generator.generate(request);if(!Array.isArray(proposals))throw new BadRequestException('Generator returned an invalid candidate batch.');
+  const accepted:DurableGenerationCandidate[]=[],subjectGroundings:DurableSubjectGroundingSelection[]=[],readingRelationships:DurableReadingRelationshipSelection[]=[],readingRetrievalKeys:DurableReadingRetrievalKeys[]=[],seen=new Set<string>(),active=new Set(request.existingActiveHypotheses.map(item=>hypothesisCollisionKey(item.statement,item.scope)));
   for(let index=0;index<proposals.length;index++){if(index>=request.maxCandidateCount)continue;const reason=validateHypothesisCandidate(proposals[index],request,seen,active);if(reason)continue;const proposal=proposals[index];
    const grounding=authorizeSubjectGroundingHandles(proposal.subjectGroundingHandles,request.eligibleSubjectGroundings);if(grounding.status!=='AUTHORIZED')continue;
+   const related=authorizeReadingRelationships(proposal.relatedReadingIds,request.relatableReadingIds);if(related.status!=='AUTHORIZED')continue;
    accepted.push({hypothesisId:randomUUID(),statement:proposal.statement,type:proposal.type,domain:proposal.domain,scope:proposal.scope,supportingEvidenceIds:[...proposal.supportingEvidenceIds],contradictingEvidenceIds:[...proposal.contradictingEvidenceIds],assumptions:[...proposal.assumptions],disconfirmingConditions:[...proposal.disconfirmingConditions]});
    subjectGroundings.push({hypothesisId:accepted[accepted.length-1].hypothesisId,handles:[...grounding.handles]});
+   readingRelationships.push({hypothesisId:accepted[accepted.length-1].hypothesisId,relatedReadingIds:[...related.relatedReadingIds]});
+   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): every accepted candidate carries its lawful Retrieval Keys and index terms.
+   readingRetrievalKeys.push(readingRetrievalEntry(accepted[accepted.length-1].hypothesisId,proposal.statement,proposal.retrievalKeys));
    active.add(hypothesisCollisionKey(proposal.statement,proposal.scope));}
-  return accepted.length===0?{code:'NO_ACCEPTED_CANDIDATES'}:{code:'VALIDATED_CANDIDATES',candidates:accepted,subjectGroundings};
+  return accepted.length===0?{code:'NO_ACCEPTED_CANDIDATES'}:{code:'VALIDATED_CANDIDATES',candidates:accepted,subjectGroundings,...(request.relatableReadingIds?{readingRelationships}:{}),readingRetrievalKeys};
  }
 
  async evaluateHypothesisConfidence(context:BackgroundIntelligenceExecutionContext,hypothesisId:string):Promise<ConfidenceEvaluationRecord>{this.assert(context);const hypothesis=await this.data.findHypothesis(context,hypothesisId);if(!hypothesis)throw new NotFoundException('Hypothesis not found.');return this.data.createConfidenceEvaluation(context,randomUUID(),hypothesis.id,hypothesis.version);}
@@ -261,4 +284,6 @@ export class BackgroundIntelligenceEnrichmentService {
  }
  private assert(context:BackgroundIntelligenceExecutionContext):void{if(!isBackgroundIntelligenceExecutionContext(context))throw new Error('BACKGROUND_INTELLIGENCE_AUTHORITY_REQUIRED');}
 }
+/** CTKL-01 Option R (D-CTKL-10): the Readings the model may relate a candidate to are exactly the reliable active Readings it is shown — the request's own list, nothing read beside it. */
+function withRelatableReadings(request:HypothesisGenerationRequest):HypothesisGenerationRequest{return request.existingActiveHypotheses.length>0?{...request,relatableReadingIds:request.existingActiveHypotheses.map(item=>item.id)}:request;}
 function boundedEvidence(value:unknown):value is ReadonlyArray<{evidenceId:string}>{if(!Array.isArray(value)||value.length>MAX_ELIGIBLE_EVIDENCE)return false;const ids=value.map(item=>item?.evidenceId);return ids.every(id=>typeof id==='string'&&id.startsWith('memory:')&&id.length>7)&&new Set(ids).size===ids.length;}

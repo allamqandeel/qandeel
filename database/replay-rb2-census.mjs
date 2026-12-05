@@ -111,3 +111,25 @@ export async function distributionDeliveryApplied(rows) {
   const [{ applied }] = await rows("SELECT to_regprocedure('public.server_commit_public_media_v1(uuid,uuid)') IS NOT NULL AS applied");
   return applied;
 }
+
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migrations 0220 and 0221, QAN-BL-INTEL-13). RE-ANCHORED by CTKL-01 Addendum D: these
+// internals were missing from the voice_private census. 0220 adds one (the post-response ordering epoch, an immutable
+// constant created through EXECUTE format, executable by no role); 0221 adds two (the session's analysis order lock and
+// its next index, executable by no role) and replaces 0191's head in place (not new). 0222 adds none. verify-migration-0220
+// and -0221 prove their shape. Each name is checked against its migration's text, so the census cannot drift from it.
+const CTKL01_INTERNALS = Object.freeze([
+  ['0220_cross_topic_knowledge_links_01_analysis_execution_v1.sql', 'voice_private.post_response_ordering_epoch_v1()', 'CREATE FUNCTION voice_private.post_response_ordering_epoch_v1('],
+  ['0221_cross_topic_knowledge_links_01_durable_semantic_recovery_v1.sql', 'voice_private.lock_session_analysis_order_v1(uuid,uuid)', 'CREATE FUNCTION voice_private.lock_session_analysis_order_v1('],
+  ['0221_cross_topic_knowledge_links_01_durable_semantic_recovery_v1.sql', 'voice_private.next_session_analysis_index_v1(uuid,voice_private.calls)', 'CREATE FUNCTION voice_private.next_session_analysis_index_v1('],
+]);
+
+/** The voice_private functions CTKL-01's 0220 and 0221 add that are applied to the database `rows` reads, as regprocedure text. */
+export async function voiceInternalsCtkl01(rows) {
+  const out = [];
+  for (const [file, sig, head] of CTKL01_INTERNALS) {
+    if (!readFileSync(new URL(file, MIGRATIONS), 'utf8').includes(head)) throw new Error(`${file} no longer creates ${sig}`);
+    const [{ applied }] = await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [sig]);
+    if (applied) out.push(sig);
+  }
+  return out;
+}

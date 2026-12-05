@@ -192,11 +192,13 @@ test('no B3 lifecycle, no LF, no T-03C, no Reading / Neighborhood / merge, no mo
     // RE-ANCHORED by MAP-RECOVERY-01 FIX-2 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared
     // re-anchor): index.d.ts re-exports the ADDITIVE `DisclosedThreadRelation` / `ThreadRelationKind`; the Thread lifecycle
     // wire it re-exports is unchanged. Previous blob 0a703a95.
-    // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; 0212; a declared
-    // re-anchor): index.d.ts re-exports the ADDITIVE `DisclosedHistoricalEvidence` (and its three vocabularies) and the E-B
-    // `TopicConversation*` types; the Thread lifecycle wire it re-exports is unchanged. Previous blob fccbac7a.
-    ['packages/runtime/src/index.d.ts', '8c927b4f6830f21717d1777aa2074461905bedda'],
-    ['packages/runtime/src/temporal.d.ts', '9d945e6f2d65bdefbc334b0bc5ac884789f21a89'],
+    // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (merged, 0212; index.d.ts re-exports the ADDITIVE `DisclosedHistoricalEvidence`
+    // and the E-B `TopicConversation*` types) and by CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 rebased onto it (the Product Owner's
+    // decision of 2026-12-04; D-CTKL-02 / S2; a declared re-anchor): temporal.d.ts gains the ADDITIVE `SessionTemporalSnapshotV2`
+    // (v1 plus `worldVersion`) and index.d.ts re-exports it beside Task 5's additions; the Thread lifecycle wire is unchanged.
+    // Previous blobs fccbac7a → 8c927b4f (index, Task 5) / 9d945e6f (temporal).
+    ['packages/runtime/src/index.d.ts', 'cc49d7a96acb3ace15f0ef1e9f357d6a5600804c'],
+    ['packages/runtime/src/temporal.d.ts', 'a30f3421f3d1b194cd0715dec21f0f5d8560d0c4'],
     ['packages/runtime/package.json', '932b837629f23b5cb765eda196fb659418d07916'],
   ]) {
     assert.equal(gitBlobId(read(file)), blob, `${file} is byte-identical`);
@@ -361,7 +363,10 @@ test('both semantic bindings are lazy and no Thread, Home or Origin payload reac
   // identity by default); it is still lazy - the config is read only inside the returned closure.
   // RE-ANCHORED by S8A-03 (D1): the environment and the accounting decorator are both REQUIRED (no ambient default,
   // no unaccounted identity decorator); the factory is still lazy - the config is read only inside the returned closure.
-  assert.match(binding, /export function deepSeekThreadEstablishmentBinding\(\s*environment: NodeJS\.ProcessEnv,\s*decorateClient: ThreadEstablishmentClientDecorator,\s*\): ThreadEstablishmentBindingFactory \{\s*return \(\) => \{\s*const config = loadThreadEstablishmentDeepSeekConfig\(environment\);/u);
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the binding receives the provider-call ACCOUNTING and builds the adapter's client through the ONE
+  // structured-brain factory (GPT-6 Luna primary, DeepSeek retained); it is still lazy.
+  assert.match(binding, /export function brainThreadEstablishmentBinding\(\s*environment: NodeJS\.ProcessEnv,[\s\S]*?accounting: AiProviderCallAccounting,\s*\): ThreadEstablishmentBindingFactory \{\s*return \(\) => \{\s*const config = loadThreadEstablishmentBrainConfig\(environment\);/u);
+  assert.match(binding, /createStructuredBrain\('THREAD_ESTABLISHMENT', config, 'THREAD_FORMATION', accounting\)/u, 'the one factory, the one accounting');
   assert.match(service, /this\.focus \?\?= this\.createFocusBinding\(\);/u);
   assert.match(service, /this\.thread \?\?= this\.createThreadBinding\(\);/u);
   assert.equal((service.match(/this\.createThreadBinding\(\)/gu) ?? []).length, 1);

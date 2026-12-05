@@ -92,6 +92,11 @@ test('keeps API CI aligned with the complete safe PostgreSQL 17 baseline', () =>
   assert.match(install.run, /signed-by=\/etc\/apt\/keyrings\/qandeel-ci-pgdg\.asc/u);
   assert.match(install.run, /signed-by=\/etc\/apt\/keyrings\/qandeel-ci-redis\.asc/u);
   assert.match(install.run, /"postgresql-17=\$PG_PACKAGE_VERSION"/u);
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0216, a declared addition): pgvector from the same signed PGDG suite, at an exact version
+  // checked after install like every other pin.
+  assert.match(install.env.PGVECTOR_PACKAGE_VERSION, /^\d+\.\d+\.\d+-\d+\.pgdg24\.04\+\d+$/u);
+  assert.match(install.run, /"postgresql-17-pgvector=\$PGVECTOR_PACKAGE_VERSION" \\\n[^\n]*"redis-server=/u);
+  assert.match(install.run, /for pin in [^;]*"postgresql-17-pgvector=\$PGVECTOR_PACKAGE_VERSION"/u);
   assert.match(install.run, /"redis-server=\$REDIS_PACKAGE_VERSION"/u);
   assert.doesNotMatch(install.run, /trusted=yes|allow-unauthenticated|allow-insecure/u, 'no signature check is waived');
   assert.match(start.run, /SHOW server_version/u);

@@ -186,6 +186,19 @@ Hypothesis + Recommendation, atomic Question, and one normalized QANDEEL-owned
 This is a structural, provider-neutral model-input text ceiling. It is **not** a
 claim about any model's token window.
 
+> **Superseded in its admission unit by QIR-004 Amendment A3 (2026-12-05).**
+> CROSS-TOPIC-KNOWLEDGE-LINKS-01, `QAN-BL-INTEL-11`, implemented the Product
+> Owner's decision of 2026-12-05. Every slice above now admits by **estimated
+> input tokens of the full serialized request**, at exactly a quarter of its byte
+> figure (32768 tokens in total), with per-path output and reasoning reserves.
+> The byte figures above are unchanged and remain resource ceilings. All the
+> structural rules frozen here are kept: no borrowing, the fail-closed Mandatory
+> Core, History and Memory prefixes, the atomic sources and the single normalized
+> request. The contract, the budgets, the estimator's derivation and the evidence
+> are in `docs/integrated-context-budget-conflict-resolution-v1.md`, section
+> "Amendment A3". This record is not rewritten: its baselines and verdicts stand
+> as recorded.
+
 ### Human Intelligence capacity closure evidence
 
 Two distinct facts are frozen side by side and must never be conflated:
@@ -468,7 +481,9 @@ Addendum A recovery, capacity and privacy conclusions above.
 Examples:
 
 - FAST/DEEP law change → a routing vNext contract;
-- context budget or slice change → a context-budget vNext contract;
+- context budget or slice change → a context-budget vNext contract (the first
+  such change is QIR-004 Amendment A3, the token-measured budget, 2026-12-05, in
+  `docs/integrated-context-budget-conflict-resolution-v1.md`);
 - provider cap or effect-registry change → a provider-budget vNext contract;
 - provider fallback or racing → a separate reliability architecture contract;
 - Question selection, closure or ranking change → a Question vNext contract;

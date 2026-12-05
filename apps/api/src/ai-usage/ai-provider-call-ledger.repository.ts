@@ -48,12 +48,21 @@ export class SupabaseAiProviderCallLedger implements AiProviderCallLedger {
   }
 
   async settle(record: AiProviderCallSettleRecord): Promise<void> {
-    const rows = await this.serviceApi.rpc<Array<{ settle_outcome: string }>>('settle_ai_provider_call_v1', {
+    const body = {
       p_call_id: record.callId,
       p_user_id: record.userId,
       p_outcome: record.outcome,
       p_usage_completeness: record.usage.completeness,
       p_usage: record.usage.completeness === 'ABSENT' ? {} : { ...record.usage.quantities },
+    };
+    // CTKL-01 (F-5, 0217): every attempt settles through v3 - the operation's own partition (an embedding's COMPLETE usage is
+    // INPUT_TOKEN only, which v1's provider partition never knew), the provider's own report, and how the attempt ended (none
+    // for a cancellation before the provider).
+    const rows = await this.serviceApi.rpc<Array<{ settle_outcome: string }>>('settle_ai_provider_call_v3', {
+      ...body,
+      p_usage_source: 'PROVIDER_REPORTED',
+      p_termination: record.end?.termination ?? null,
+      p_output_received: record.end ? record.end.outputReceived : null,
     });
     const outcome = rows?.[0]?.settle_outcome;
     if (outcome !== 'SETTLED' && outcome !== 'ALREADY_SETTLED') throw new Error('AI_PROVIDER_CALL_SETTLE_INTEGRITY');

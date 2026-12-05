@@ -35,7 +35,8 @@ const EVALUATOR_FILES = [
   'focus-resolution-provider.types.ts',
   'focus-resolution-validator.ts',
   'index.ts',
-  'deepseek-focus-resolution.provider.ts',
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the provider-neutral brain adapter (was deepseek-focus-resolution.provider.ts).
+  'brain-focus-resolution.provider.ts',
   // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-1): the provider-neutral answer reader that superseded the adapter's exact-key parser.
   'focus-resolution-proposal-reader.ts',
 ];
@@ -64,7 +65,7 @@ const SPEC_FILES = [
   'focus-anchor-mapper.spec.ts',
   'focus-resolution-binding.spec.ts',
   'focus-resolution-validator.spec.ts',
-  'deepseek-focus-resolution.provider.spec.ts',
+  'brain-focus-resolution.provider.spec.ts',
   'focus-resolution-proposal-reader.spec.ts',
 ];
 
@@ -92,7 +93,7 @@ const validator = code['focus-resolution-validator.ts'];
 const mapper = code['focus-anchor-mapper.ts'];
 const types = code['conversational-focus.types.ts'];
 const providerTypes = code['focus-resolution-provider.types.ts'];
-const adapter = code['deepseek-focus-resolution.provider.ts'];
+const adapter = code['brain-focus-resolution.provider.ts'];
 
 const rootPackage = await readJson('package.json');
 const apiPackage = await readJson('apps/api/package.json');
@@ -139,9 +140,9 @@ test('nothing outside the directory imports it: no ConversationModule, Conversat
     // registers the lazy focus binding FACTORY for it (never a provider, never
     // the evaluator itself). Both are pinned by the T-03D contract.
     .filter((file) => !file.startsWith('apps/api/src/live-focus/'))
-    .filter((file) => /conversational-focus|ConversationalFocusEvaluatorService|FocusResolutionProvider|DeepSeekFocusResolutionProvider|validateFocusResolutionProposal/u.test(stripComments(readFileSyncUtf8(file))));
+    .filter((file) => /conversational-focus|ConversationalFocusEvaluatorService|FocusResolutionProvider|BrainFocusResolutionProvider|DeepSeekFocusResolutionProvider|validateFocusResolutionProposal/u.test(stripComments(readFileSyncUtf8(file))));
   assert.deepEqual(referencing, ['apps/api/src/conversation/conversation.module.ts'], 'only the FINAL-chain wiring in ConversationModule references the directory');
-  assert.doesNotMatch(stripComments(readFileSyncUtf8('apps/api/src/conversation/conversation.module.ts')), /ConversationalFocusEvaluatorService|DeepSeekFocusResolutionProvider|validateFocusResolutionProposal|mapFocusAnchor/u,
+  assert.doesNotMatch(stripComments(readFileSyncUtf8('apps/api/src/conversation/conversation.module.ts')), /ConversationalFocusEvaluatorService|BrainFocusResolutionProvider|DeepSeekFocusResolutionProvider|validateFocusResolutionProposal|mapFocusAnchor/u,
     'ConversationModule registers a binding factory, never the evaluator, a provider adapter or the validator');
   // The T-03B2a / T-03B2b1 / T-03B2b2 SEMANTIC files may import only the two
   // pure type modules of this directory - never the evaluator service, a
@@ -183,13 +184,13 @@ test('nothing outside the directory imports it: no ConversationModule, Conversat
           `${file} may import only the B1 type authorities; found ${match[1]}`);
       }
     }
-    assert.doesNotMatch(stripComments(source), /ConversationFocusEstablishmentService|ConversationFocusRuntimeRepository|DeepSeekFocusResolutionProvider|validateFocusResolutionProposal|mapFocusAnchor/u,
+    assert.doesNotMatch(stripComments(source), /ConversationFocusEstablishmentService|ConversationFocusRuntimeRepository|BrainFocusResolutionProvider|DeepSeekFocusResolutionProvider|validateFocusResolutionProposal|mapFocusAnchor/u,
       `${file} does not reach the B1 orchestration service, its repository, the provider adapter, the validator or the anchor mapper`);
     if (!runtime) {
-      assert.doesNotMatch(stripComments(source), /ConversationalFocusEvaluatorService|FocusResolutionProvider|canonicalizePreparedFocusSequence|deepSeekFocusResolutionBinding/u,
+      assert.doesNotMatch(stripComments(source), /ConversationalFocusEvaluatorService|FocusResolutionProvider|canonicalizePreparedFocusSequence|brainFocusResolutionBinding|deepSeekFocusResolutionBinding/u,
         `${file} does not reach the B1 evaluator, providers or canonicalizer`);
     } else if (!file.endsWith('.spec.ts')) {
-      assert.doesNotMatch(stripComments(source), /deepSeekFocusResolutionBinding/u, `${file} constructs no production B1 binding of its own`);
+      assert.doesNotMatch(stripComments(source), /brainFocusResolutionBinding|deepSeekFocusResolutionBinding/u, `${file} constructs no production B1 binding of its own`);
     }
   }
   // T-03B3's production-inert FINAL Thread-layer runtime (thread-lifecycle)
@@ -202,14 +203,14 @@ test('nothing outside the directory imports it: no ConversationModule, Conversat
     for (const match of source.matchAll(/from\s+'([^']*conversational-focus[^']*)'/gu)) {
       assert.ok(B2B3_ALLOWED_FOCUS_IMPORTS.has(match[1]), `${file} may import only the listed B1 pieces; found ${match[1]}`);
     }
-    assert.doesNotMatch(stripComments(source), /ConversationFocusEstablishmentService|ConversationFocusRuntimeRepository|DeepSeekFocusResolutionProvider|validateFocusResolutionProposal|mapFocusAnchor/u,
+    assert.doesNotMatch(stripComments(source), /ConversationFocusEstablishmentService|ConversationFocusRuntimeRepository|BrainFocusResolutionProvider|DeepSeekFocusResolutionProvider|validateFocusResolutionProposal|mapFocusAnchor/u,
       `${file} does not reach the B1 orchestration service, its repository, the provider adapter, the validator or the anchor mapper`);
-    if (!file.endsWith('.spec.ts')) assert.doesNotMatch(stripComments(source), /deepSeekFocusResolutionBinding/u, `${file} constructs no production B1 binding of its own`);
+    if (!file.endsWith('.spec.ts')) assert.doesNotMatch(stripComments(source), /brainFocusResolutionBinding|deepSeekFocusResolutionBinding/u, `${file} constructs no production B1 binding of its own`);
   }
   // T-03D wires the FINAL chain in ConversationModule / ConversationService;
   // neither reaches the evaluator, a provider adapter or the validator directly.
   for (const [name, text] of [['ConversationModule', conversationModule], ['ConversationService', conversationService]]) {
-    assert.doesNotMatch(stripComments(text), /ConversationalFocusEvaluatorService|DeepSeekFocusResolutionProvider|validateFocusResolutionProposal|mapFocusAnchor|conversational-focus-evaluator/u, `${name} never reaches the T-03B1a evaluator directly`);
+    assert.doesNotMatch(stripComments(text), /ConversationalFocusEvaluatorService|BrainFocusResolutionProvider|DeepSeekFocusResolutionProvider|validateFocusResolutionProposal|mapFocusAnchor|conversational-focus-evaluator/u, `${name} never reaches the T-03B1a evaluator directly`);
   }
   for (const [name, text] of [['AppModule', appModule], ['the T-03A2 establishment service', establishment]]) {
     assert.doesNotMatch(stripComments(text), /conversational-focus|Focus|focus/u, `${name} is untouched by T-03B1a`);
@@ -426,8 +427,14 @@ test('the slice reaches nothing later: no Thread, Home, lifecycle, LF, mobile, M
         '../conversation-unit/temporal-delivery.repository',
       ].includes(specifier);
       // S8A-03 (D1): the one shared DeepSeek client module replaces the direct OpenAI SDK import.
-      assert.ok(specifier === '../model-router/providers/deepseek/deepseek-client' || specifier === '../conversation-unit/cu-anchor-mapper' || specifier === '../runtime-identity/uuid-v5' || runtimeAllowed,
-        `${name} imports ${specifier}; only ./*, the shared DeepSeek client, ../conversation-unit/cu-anchor-mapper, the neutral ../runtime-identity/uuid-v5 helper, and (runtime files only) the T-03A2 runtime pieces are allowed`);
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the provider-neutral structured-brain seam replaces the DeepSeek client: the adapter reaches only
+      // the seam's client type and helpers, the config only the ONE role loader, and the binding only the ONE factory and
+      // the accounting type. No file of the directory names a provider.
+      const brainSeamAllowed = (name === 'brain-focus-resolution.provider.ts' && specifier === '../model-router/structured-brain-client')
+        || (name === 'focus-resolution-provider.config.ts' && specifier === '../model-router/brain-provider')
+        || (name === 'focus-resolution-binding.ts' && ['../model-router/structured-brain.factory', '../ai-usage/ai-provider-call-accounting'].includes(specifier));
+      assert.ok(brainSeamAllowed || specifier === '../conversation-unit/cu-anchor-mapper' || specifier === '../runtime-identity/uuid-v5' || runtimeAllowed,
+        `${name} imports ${specifier}; only ./*, the structured-brain seam (adapter / config / binding), ../conversation-unit/cu-anchor-mapper, the neutral ../runtime-identity/uuid-v5 helper, and (runtime files only) the T-03A2 runtime pieces are allowed`);
       if (specifier === '../runtime-identity/uuid-v5') {
         assert.ok(CANONICALIZER_FILES.includes(name), `only the T-03B1b1 canonicalizer derives durable identity; ${name} may not`);
       }
@@ -435,11 +442,11 @@ test('the slice reaches nothing later: no Thread, Home, lifecycle, LF, mobile, M
     assert.doesNotMatch(text, /require\(/u, `${name} uses no require()`);
     assert.doesNotMatch(text, /\bimport\(/u, `${name} uses no dynamic import()`);
   }
-  assert.doesNotMatch(semanticCode, /ConversationUnitRepository|ConversationUnitCommitmentService|CuSegmentationProvider|DeepSeekCuSegmentationProvider|conversation-unit\.repository|conversation-unit-commitment/u);
+  assert.doesNotMatch(semanticCode, /ConversationUnitRepository|ConversationUnitCommitmentService|CuSegmentationProvider|BrainCuSegmentationProvider|DeepSeekCuSegmentationProvider|conversation-unit\.repository|conversation-unit-commitment/u);
   // The runtime orchestration reuses the T-03A2 segmentation evaluator and
   // identity derivation exactly, but never the durable unit repository, the
   // legacy producer RPC, or the live T-03A2 establishment service itself.
-  assert.doesNotMatch(runtimeCode, /ConversationUnitRepository|conversation-unit\.repository|commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|new ConversationTemporalEstablishmentService|DeepSeekCuSegmentationProvider/u);
+  assert.doesNotMatch(runtimeCode, /ConversationUnitRepository|conversation-unit\.repository|commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|new ConversationTemporalEstablishmentService|BrainCuSegmentationProvider|DeepSeekCuSegmentationProvider/u);
   assert.match(code['conversation-focus-establishment.service.ts'], /import type \{ CuSegmentationBinding, CuSegmentationBindingFactory \} from '\.\.\/conversation-unit\/conversation-temporal-establishment\.service';/u,
     'only the binding TYPES of the T-03A2 establishment module are consumed');
   // No mobile file knows this boundary.
@@ -476,10 +483,14 @@ test('the provider schema is strict, closed and structurally incapable of an off
   // builder); the exported fail-closed parser below enforces every part of it.
   // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-7; was: a per-request schema): one fixed schema, so the system message is a stable prefix.
   assert.match(adapter, /schema: FOCUS_RESOLUTION_SCHEMA,/u);
-  assert.match(adapter, /this\.client\.chat\.completions\.create\(\s*deepSeekJsonRequest\(\{/u);
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the adapter sends ONE neutral structured request (instructions, schema, data, maxTokens) through the
+  // structured-brain seam; the provider wire shape (Luna's Responses API or DeepSeek's JSON Output) is the transport's.
+  assert.match(adapter, /this\.client\.complete\(\s*\{\s*instructions: FOCUS_RESOLUTION_INSTRUCTIONS,\s*schema: FOCUS_RESOLUTION_SCHEMA,\s*data: focusResolutionData\(request\),\s*maxTokens: this\.config\.maxOutputTokens,\s*\},\s*\{ timeout: this\.config\.timeoutMs, maxRetries: 0, signal: controller\.signal \},\s*\);/u);
+  assert.equal((adapter.match(/this\.client\.complete\(/gu) ?? []).length, 1, 'exactly one brain request per proposal');
+  assert.doesNotMatch(adapter, /chat\.completions|responses\.create|deepSeekJson|openAI|DeepSeek/u, 'the adapter knows no provider wire');
   // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-1; was: the adapter's own exact-key parseProposal): the answer text goes to the provider-neutral
   // reader, which refuses only a non-object; element-level repair is the normaliser's, never a guess.
-  assert.match(adapter, /return readFocusResolutionProposal\(deepSeekJsonContent\(response\)\);/u);
+  assert.match(adapter, /return readFocusResolutionProposal\(response\.content\);/u);
   const opened = (adapter.match(/type: 'object'/gu) ?? []).length;
   const closed = (adapter.match(/additionalProperties: false/gu) ?? []).length;
   assert.ok(opened >= 6 && opened === closed, `every schema object (${opened}) is closed (${closed})`);
@@ -496,7 +507,7 @@ test('the provider schema is strict, closed and structurally incapable of an off
   assert.match(adapter, /<conversational_focus_source>/u, 'the request is an untrusted-data envelope');
   const reader = code['focus-resolution-proposal-reader.ts'];
   assert.match(reader, /catch \{\s*throw new FocusResolutionProviderError\('INVALID_STRUCTURED_OUTPUT'\);\s*\}/u, 'the reader fails closed on a non-object');
-  assert.doesNotMatch(reader, /deepseek|openai|anthropic|gemini/iu, 'the reader knows no provider');
+  assert.doesNotMatch(reader, /deepseek|openai|anthropic|gemini|luna/iu, 'the reader knows no provider');
   assert.doesNotMatch(adapter, /retry|backoff|fallback|default(?:Proposal|Attention)/iu, 'no hidden retry or guessing fallback');
   // The reader is exported and tested apart from API invocation; the adapter's own parser is retired.
   assert.match(reader, /export function readFocusResolutionProposal\(/u);
@@ -507,12 +518,13 @@ test('the provider schema is strict, closed and structurally incapable of an off
   const outsideLoader = Object.entries(code).filter(([name]) => name !== 'focus-resolution-provider.config.ts').map(([, text]) => text).join('\n');
   assert.doesNotMatch(outsideLoader, /process\.env\.|DEEPSEEK_API_KEY|OPENAI_API_KEY/u, 'no ambient credential read outside the explicit environment loader');
   // S8A-03: the adapter has no fromEnvironment (no unaccounted composition), so the loader is only declared here.
-  assert.equal((semanticCode.match(/loadFocusResolutionDeepSeekConfig\(/gu) ?? []).length, 1, 'declared once; the adapter itself never loads configuration');
+  assert.equal((semanticCode.match(/loadFocusResolutionBrainConfig\(/gu) ?? []).length, 1, 'declared once; the adapter itself never loads configuration');
+  assert.match(code['focus-resolution-provider.config.ts'], /\.\.\.loadBrainRole\(environment, 'FOCUS_RESOLUTION'\),/u, 'the role (selection, gate, credential, effort) comes from the ONE role loader');
   assert.doesNotMatch(adapter, /fromEnvironment/u, 'the adapter cannot compose itself unaccounted');
   // The T-03B1b2 lazy binding factory is the only other caller, and it calls
   // the loader inside the deferred closure, never at module or construction time.
-  assert.equal((runtimeCode.match(/loadFocusResolutionDeepSeekConfig\(/gu) ?? []).length, 1, 'called once more, lazily, by the runtime binding factory');
-  assert.match(code['focus-resolution-binding.ts'], /return \(\) => \{\s*const config = loadFocusResolutionDeepSeekConfig\(environment\);/u);
+  assert.equal((runtimeCode.match(/loadFocusResolutionBrainConfig\(/gu) ?? []).length, 1, 'called once more, lazily, by the runtime binding factory');
+  assert.match(code['focus-resolution-binding.ts'], /return \(\) => \{\s*const config = loadFocusResolutionBrainConfig\(environment\);/u);
 });
 
 test('the one-CU provider input holds no later CU (§6/§16)', () => {
@@ -615,6 +627,7 @@ test('the gate is registered at the root and in API CI, and MOB-CI-01 is untouch
   assert.equal((mobileCi.match(/needs\.plan\.outputs\.mobile_native_binary != 'NOT_RELEVANT'/gu) ?? []).length,
     (mobileCi.match(/^ {2}build-[a-z0-9-]+:$/gmu) ?? []).length, 'every job past the fast gate stays behind the classifier');
   // No new dependency: the shared DeepSeek client reuses the installed OpenAI-format SDK.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the OpenAI SDK also carries GPT-6 Luna (the Responses API); still the one dependency.
   assert.ok('openai' in apiPackage.dependencies);
   for (const name of ['zod', 'ajv', 'uuid', 'nanoid', '@anthropic-ai/sdk-focus', 'natural', 'compromise', 'franc']) {
     assert.equal(name in (apiPackage.dependencies ?? {}) || name in (apiPackage.devDependencies ?? {}), false, `${name} must not be introduced`);

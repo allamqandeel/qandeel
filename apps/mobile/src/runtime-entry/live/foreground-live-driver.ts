@@ -24,12 +24,22 @@
  * it to the last outcome the sync owner did not REJECT. `REJECTED` means the payload never became
  * client truth, and the seam stops the page there, so the cursor stops there too and the page is
  * re-requested from the last position that was genuinely accepted.
+ *
+ * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 — THE KNOWLEDGE REVISION (amendment C-2.5; record §7 item 11). With `knowledge` on,
+ * the snapshot this driver already reconciles against is the v2 one (`/temporal/v2`, v1 plus the person's World Semantic
+ * Clock version) - the same one request per cycle, no second read and no new timer. When a cycle has caught up and the
+ * revision it read is newer than the last one delivered, it is delivered (`knowledgeRevision`, `onKnowledgeAdvanced`):
+ * that, and only that, is when a reader may re-read knowledge - never on a poll of its own. A reply that merely received
+ * a Reading advances no revision (D-CTKL-11), so it is never delivered. A server without the v2 route (HTTP 404) is read
+ * through v1 for the rest of this driver's life, and no revision is ever invented for it.
  */
-import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot } from '@qandeel/runtime';
 import {
   applyCommittedUnitsPage,
   applyLiveFocusEventsPage,
   MAX_TEMPORAL_EVENT_PAGE,
+  TemporalTransportError,
+  type KnowledgeRevisionSource,
   type TemporalApiClient,
 } from '../../temporal';
 import { sessionPosition, type SessionPosition } from '../../state';
@@ -78,9 +88,14 @@ export interface ForegroundLiveDriverOptions {
   readonly pageLimit?: number;
   /** A hard bound so one cycle cannot page forever against a fast-moving Session. */
   readonly maxPagesPerCycle?: number;
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2: reconcile against the v2 snapshot and deliver the person's knowledge revision.
+   * Off (the default), the driver reads v1 exactly as before and its revision stays unknown (null).
+   */
+  readonly knowledge?: boolean;
 }
 
-export interface ForegroundLiveDriver {
+export interface ForegroundLiveDriver extends KnowledgeRevisionSource {
   /** Begin. Runs one catch-up immediately if foregrounded, then on the cadence. */
   start(): void;
   /** Stop issuing requests without retiring the driver. `start()` may follow. */
@@ -112,6 +127,10 @@ export function createForegroundLiveDriver(options: ForegroundLiveDriverOptions)
   let timer: TimerHandle | null = null;
   let committedAfterSp: SessionPosition | null = bundle.cursors.committedAfterSp;
   let liveFocusAfterSp: SessionPosition | null = bundle.cursors.liveFocusAfterSp;
+  // CTKL-01 CP-2: the v2 snapshot while the server answers it; the last revision delivered; who is told of a newer one.
+  let snapshotV2 = options.knowledge === true;
+  let knowledgeRevision: number | null = null;
+  const knowledgeListeners = new Set<() => void>();
 
   /** May an already-fetched payload still be applied? Generation and identity only. */
   function canApply(): boolean {
@@ -206,13 +225,40 @@ export function createForegroundLiveDriver(options: ForegroundLiveDriverOptions)
     return true;
   }
 
-  async function cycle(): Promise<void> {
+  /**
+   * CTKL-01 CP-2: the snapshot this cycle reconciles against - v2 (with the knowledge revision) while the server answers
+   * it, v1 otherwise. Only a 404 (no such route) falls back, once and for good; every other failure fails the cycle.
+   */
+  async function readSnapshot(client: TemporalApiClient): Promise<{ readonly snapshot: SessionTemporalSnapshot; readonly revision: number | null }> {
+    if (snapshotV2) {
+      try {
+        const snapshot = await client.fetchSessionTemporalStateV2(bundle.sessionId);
+        return { snapshot, revision: snapshot.worldVersion };
+      } catch (cause) {
+        if (!(cause instanceof TemporalTransportError && cause.failure.kind === 'HTTP' && cause.failure.status === 404)) throw cause;
+        snapshotV2 = false;
+      }
+    }
+    return { snapshot: await client.fetchSessionTemporalState(bundle.sessionId), revision: null };
+  }
+
+  /** CTKL-01 CP-2: deliver a revision newer than the last one delivered (never an older or an equal one). */
+  function deliverKnowledge(revision: number | null): void {
+    if (revision === null || (knowledgeRevision !== null && revision <= knowledgeRevision)) return;
+    knowledgeRevision = revision;
+    for (const listener of Array.from(knowledgeListeners)) {
+      try { listener(); } catch { /* a reader's failure is its own; delivery goes on */ }
+    }
+  }
+
+  /** One catch-up. Answers the knowledge revision it read when it ended caught up, otherwise null. */
+  async function cycle(): Promise<number | null> {
     // Reconcile against the authoritative snapshot FIRST. It is the target the catch-up aims at,
     // and it is also what makes a quiet Session cost one request instead of three.
     const snapshotClient = clientForRequest();
-    if (snapshotClient === null) return;
-    const snapshot = await snapshotClient.fetchSessionTemporalState(bundle.sessionId);
-    if (!canApply()) return;
+    if (snapshotClient === null) return null;
+    const { snapshot, revision } = await readSnapshot(snapshotClient);
+    if (!canApply()) return null;
     if (snapshot.sessionId !== bundle.sessionId) {
       throw new Error(`snapshot names Session ${snapshot.sessionId}, expected ${bundle.sessionId}`);
     }
@@ -229,23 +275,23 @@ export function createForegroundLiveDriver(options: ForegroundLiveDriverOptions)
     for (let page = 0; page < maxPages; page += 1) {
       const wantHead = behindHead() && !headExhausted;
       const wantFocus = behindFocus() && !focusExhausted;
-      if (!wantHead && !wantFocus) return;
+      if (!wantHead && !wantFocus) return revision;
 
       let committed: readonly ConversationalUnitsCommittedWireEvent[] = [];
       let focus: readonly LiveFocusTransitionWireEvent[] = [];
 
       if (wantHead) {
         const client = clientForRequest();
-        if (client === null) return;
+        if (client === null) return null;
         committed = await client.fetchCommittedEvents(bundle.sessionId, pageRequest(committedAfterSp));
-        if (!canApply()) return;
+        if (!canApply()) return null;
         if (committed.length === 0) headExhausted = true;
       }
       if (wantFocus) {
         const client = clientForRequest();
-        if (client === null) return;
+        if (client === null) return null;
         focus = await client.fetchLiveFocusEvents(bundle.sessionId, pageRequest(liveFocusAfterSp));
-        if (!canApply()) return;
+        if (!canApply()) return null;
         if (focus.length === 0) focusExhausted = true;
       }
 
@@ -266,13 +312,14 @@ export function createForegroundLiveDriver(options: ForegroundLiveDriverOptions)
       let applied = 0;
       for (const entry of entries) {
         if (entry.sp > watermark) break;
-        if (!canApply()) return;
+        if (!canApply()) return null;
         if (!applyOne(entry)) throw new Error(lastFailure ?? 'delivery refused');
         applied += 1;
       }
       // No progress is possible from here without new data; stop rather than spin.
-      if (applied === 0) return;
+      if (applied === 0) return revision;
     }
+    return null;
   }
 
   async function runCycle(): Promise<void> {
@@ -280,10 +327,12 @@ export function createForegroundLiveDriver(options: ForegroundLiveDriverOptions)
     if (cycleInFlight || !canRequest()) return;
     cycleInFlight = true;
     try {
-      await cycle();
+      const revision = await cycle();
       if (canApply()) {
         consecutiveFailures = 0;
         lastFailure = null;
+        // After the deliveries were applied, so a reader re-reads at the Live Head they reached.
+        deliverKnowledge(revision);
       }
     } catch (cause) {
       if (canApply()) {
@@ -331,6 +380,7 @@ export function createForegroundLiveDriver(options: ForegroundLiveDriverOptions)
       started = false;
       clearPendingTimer();
       unsubscribeForeground();
+      knowledgeListeners.clear();
     },
     requestImmediateCatchUp() {
       if (!canRequest()) return;
@@ -340,6 +390,14 @@ export function createForegroundLiveDriver(options: ForegroundLiveDriverOptions)
       }
       clearPendingTimer();
       void runCycle();
+    },
+    knowledgeRevision: () => knowledgeRevision,
+    onKnowledgeAdvanced(listener) {
+      if (disposed) return () => undefined;
+      knowledgeListeners.add(listener);
+      return () => {
+        knowledgeListeners.delete(listener);
+      };
     },
     getStatus: () => ({
       started,

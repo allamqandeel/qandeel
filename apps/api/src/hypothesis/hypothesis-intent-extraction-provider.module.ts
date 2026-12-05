@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
 import { FakeHypothesisIntentExtractionProvider } from './fake-hypothesis-intent-extraction.provider';
-import { DeepSeekHypothesisIntentExtractionProvider } from './deepseek-hypothesis-intent-extraction.provider';
-import { loadHypothesisIntentExtractionDeepSeekConfig } from './hypothesis-intent-extraction-provider.config';
-import { accountedDeepSeekChatCompletionsClient } from '../ai-usage/accounted-provider-clients';
-import { createDeepSeekClient } from '../model-router/providers/deepseek/deepseek-client';
+import { BrainHypothesisIntentExtractionProvider } from './brain-hypothesis-intent-extraction.provider';
+import { loadHypothesisIntentExtractionBrainConfig } from './hypothesis-intent-extraction-provider.config';
+import { createStructuredBrain } from '../model-router/structured-brain.factory';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import { HYPOTHESIS_INTENT_EXTRACTION_PROVIDER, type HypothesisIntentExtractionProvider } from './hypothesis-intent-extraction-provider.types';
 
@@ -13,9 +12,8 @@ export function createConfiguredHypothesisIntentExtractionProvider(
   if (environment.NODE_ENV === 'test') return new FakeHypothesisIntentExtractionProvider();
   // AI-COST-01: every extraction attempt passes the one accounting boundary. S8A-03: DeepSeek Flash, behind the
   // SYNTHETIC_ONLY qualification gate; this is the adapter's only composition.
-  const config = loadHypothesisIntentExtractionDeepSeekConfig(environment);
-  return new DeepSeekHypothesisIntentExtractionProvider(config, accountedDeepSeekChatCompletionsClient(
-    createDeepSeekClient(config), 'HYPOTHESIS_INTENT_EXTRACTION', productionAiProviderCallAccounting()));
+  const config = loadHypothesisIntentExtractionBrainConfig(environment);
+  return new BrainHypothesisIntentExtractionProvider(config, createStructuredBrain('HYPOTHESIS_INTENT_EXTRACTION', config, 'HYPOTHESIS_INTENT_EXTRACTION', productionAiProviderCallAccounting()));
 }
 
 /**

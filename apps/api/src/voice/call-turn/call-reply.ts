@@ -9,8 +9,9 @@ import { REPLY_SPEECH_MAX_AUDIO_BYTES, speechSegments } from '../listen/reply-li
 import { WAV_HEADER_BYTES } from '../listen/wav';
 import { SpeechAdmissionRefused } from '../speech-admission.guard';
 import { SpeechSynthesisFailure, type SpeechSynthesisUsage } from '../speech-synthesis.adapter';
+import type { CallRecoveryCause, CallRecoveryLineId } from './call-failure-line';
 import type { CallTurnStore, CloseReason, DeliveryState, GenerationEnd, ProviderSettleOutcome } from './call-turn.store';
-import type { LiveCallReleasedSpeech } from './live-call-conversation.port';
+import type { LiveCallReleasedSpeech, LiveCallReplyFailure } from './live-call-conversation.port';
 
 /** The route's PCM: signed 16-bit little-endian mono at 24 kHz, one 20 ms Opus frame = 480 samples = 960 bytes. */
 const REPLY_SAMPLE_RATE = DOWNLINK_OPUS.rate;
@@ -23,6 +24,13 @@ const SEGMENT_CONCURRENCY = 2;
 const MAX_PIECES = 64;
 const MAX_TERMS = 64;
 const MAX_TERM_LENGTH = 48;
+/**
+ * CTKL-01 (QAN-BL-VOICE-10): the bounded retries of the exchange's finish and close when the authority cannot be reached -
+ * the engine's own held-turn schedule (250 ms doubling, S8B-05 CP4), six attempts in all (~7.75 s). After the last one the
+ * exchange is left to the close that always follows (N1, the call's end, the sweep); the person is never left without the
+ * recovery line, which does not wait for the database.
+ */
+const SETTLE_RETRY_DELAYS_MS = [250, 500, 1_000, 2_000, 4_000] as const;
 
 /** The call's retrieval terms of a text (0190 `call_terms_valid_v1`: lower-case, 2 – 48 characters, at most 64). */
 export function callRetrievalTerms(text: string): string[] {
@@ -35,7 +43,7 @@ export type CallReplyEvent =
   | { readonly kind: 'FIRST_AUDIO'; readonly callTurnIndex: number; readonly at: number }
   | { readonly kind: 'REPLY_END'; readonly callTurnIndex: number; readonly at: number; readonly deliveryState: DeliveryState; readonly chunks: number }
   | { readonly kind: 'LATE'; readonly callTurnIndex: number; readonly what: 'CHUNK' | 'PLAYOUT' | 'BARGE_IN' }
-  | { readonly kind: 'FAILURE_LINE'; readonly callTurnIndex: number; readonly chunks: number; readonly at: number };
+  | { readonly kind: 'FAILURE_LINE'; readonly callTurnIndex: number; readonly chunks: number; readonly at: number; readonly line: CallRecoveryLineId; readonly cause: CallRecoveryCause };
 
 export interface CallReplyDeps {
   readonly store: CallTurnStore;
@@ -50,11 +58,13 @@ export interface CallReplyDeps {
    */
   readonly ensureSafety?: () => Promise<void>;
   /**
-   * S8B-05 CP4 (voice-runtime §4.5, CA-05-02): the fixed spoken failure line F-01 as reply packets (Opus 24 kHz, 20 ms) in
-   * the language of this exchange, played when nothing of the reply could be produced; null when its files are not
-   * installed (D-05-02): then nothing is played. Never synthesized, never reply speech.
+   * CTKL-01 (QAN-BL-VOICE-10; supersedes S8B-05 CP4's single F-01): the recovery line for why nothing of the reply could be
+   * spoken, as reply packets (Opus 24 kHz, 20 ms) in the language of this exchange; null when no line fits (the person
+   * interrupted, or is already speaking again) or its files are not installed. Never synthesized, never reply speech.
    */
-  readonly failureLine?: () => readonly Buffer[] | null;
+  readonly failureLine?: (cause: CallRecoveryCause) => { readonly id: CallRecoveryLineId; readonly packets: readonly Buffer[] } | null;
+  /** The pause between two attempts of the finish or the close (a test injects its own). */
+  readonly sleep?: (ms: number) => Promise<void>;
   /**
    * INTEL-LIVE-01 CP1: one whole piece of this reply, its VISIBLE text and its range on the call clock, once the phone
    * confirmed it played to its end (only what was heard is evidence). Synchronous; never awaited.
@@ -108,6 +118,7 @@ export class CallReply {
   private stopAt = Number.POSITIVE_INFINITY;
   private segmentFailed = false;
   private generation: 'COMPLETE' | 'WITHHELD_TAIL' | 'FAILED' | null = null;
+  private generationFailure: LiveCallReplyFailure | null = null;
   private emitEnded = false;
   private finishing = false;
   private finished: { readonly state: GenerationEnd; readonly producedMs: number } | null = null;
@@ -209,10 +220,11 @@ export class CallReply {
     this.wake();
   }
 
-  /** The conversation is done with this exchange (its generation outcome). */
-  generationEnded(kind: 'COMPLETE' | 'WITHHELD_TAIL' | 'FAILED'): void {
+  /** The conversation is done with this exchange (its generation outcome, and why it failed when it did). */
+  generationEnded(kind: 'COMPLETE' | 'WITHHELD_TAIL' | 'FAILED', failure?: LiveCallReplyFailure): void {
     if (this.generation) return;
     this.generation = kind;
+    if (kind === 'FAILED') this.generationFailure = failure ?? 'UNKNOWN';
     this.resolveSafety();
     this.wake();
     void this.maybeFinish();
@@ -561,18 +573,38 @@ export class CallReply {
     const state: GenerationEnd = producedMs === 0 ? 'FAILED'
       : this.generation === 'COMPLETE' && !this.segmentFailed && this.stopAt === Number.POSITIVE_INFINITY && !this.signal.aborted ? 'COMPLETE'
         : 'WITHHELD_TAIL';
+    // CTKL-01 (QAN-BL-VOICE-10): nothing of the reply could be spoken - the recovery line for WHY tells the person at once,
+    // before (and whatever) the database answers; never after speech was delivered (producedMs > 0 plays none).
+    if (producedMs === 0) this.sendFailureLine(this.generation === 'FAILED' ? this.generationFailure ?? 'UNKNOWN' : 'SPEECH');
     const channel = this.deps.channel;
-    const outcome = await this.deps.store.finishGeneration({
-      userId: channel.userId, callId: channel.callId, epoch: channel.epoch, callTurnIndex: this.callTurnIndex, state, producedMs,
-    }).catch(() => 'UNAVAILABLE');
-    if (outcome !== 'FINISHED' && outcome !== 'ALREADY_FINISHED') return;
+    const finished = await this.settleRetrying('finish', async () => {
+      const outcome = await this.deps.store.finishGeneration({
+        userId: channel.userId, callId: channel.callId, epoch: channel.epoch, callTurnIndex: this.callTurnIndex, state, producedMs,
+      }).catch(() => 'UNAVAILABLE');
+      return outcome === 'FINISHED' || outcome === 'ALREADY_FINISHED';
+    });
+    if (!finished) return;
     this.finished = { state, producedMs };
-    if (producedMs === 0) {
-      // Nothing of the reply could be spoken: the fixed line F-01 tells the person, then the exchange closes FAILED.
-      this.sendFailureLine();
-      await this.closeWith('GENERATION_FAILED');
-    }
+    // Nothing of the reply could be spoken: the exchange closes FAILED (the line, if any, already played).
+    if (producedMs === 0) await this.closeWith('GENERATION_FAILED');
     else await this.maybeClosePlayedOut();
+  }
+
+  /**
+   * One authority step (the finish, the close), retried on the bounded schedule while the exchange is still this reply's
+   * to settle (not interrupted, not closed elsewhere). True once it succeeded.
+   */
+  private async settleRetrying(step: 'finish' | 'close', attempt: () => Promise<boolean>): Promise<boolean> {
+    const sleep = this.deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    for (let tried = 0; ; tried += 1) {
+      if (this.interrupted || this.closed) return false;
+      if (await attempt()) return true;
+      if (tried >= SETTLE_RETRY_DELAYS_MS.length) {
+        this.deps.signal(step, 'unavailable');
+        return false;
+      }
+      await sleep(SETTLE_RETRY_DELAYS_MS[tried]!);
+    }
   }
 
   private async maybeClosePlayedOut(): Promise<void> {
@@ -583,42 +615,50 @@ export class CallReply {
   private async closeWith(reason: CloseReason): Promise<void> {
     if (this.closing || this.closed) return;
     this.closing = true;
-    // S3: an exchange is never closed without its stored Safety (the authority refuses it); recovered here first when the
-    // generation failed before storing it.
-    if (this.deps.ensureSafety && !(await this.settleSafety())) {
-      this.closing = false;
-      this.deps.signal('close', 'safety_unsettled');
-      return;
-    }
     const channel = this.deps.channel;
-    // The QANDEEL track holds what was confirmed before the close reads it (the heard mark is bounded by it).
-    await channel.settleQandeelTrack();
-    const result = await this.deps.store.close({
-      userId: channel.userId, callId: channel.callId, epoch: channel.epoch, callTurnIndex: this.callTurnIndex, reason, assistantTurnId: randomUUID(),
-      eventId: randomUUID(),
-    }).catch(() => null);
-    if (result && (result.outcome === 'CLOSED' || result.outcome === 'ALREADY_CLOSED') && result.deliveryState) {
-      this.abort();
-      this.announceEnd(result.deliveryState);
-      return;
-    }
+    // CTKL-01 (QAN-BL-VOICE-10): an exchange whose close cannot be made now is retried on the bounded schedule, never left
+    // open by one failed read.
+    await this.settleRetrying('close', async () => {
+      // S3: an exchange is never closed without its stored Safety (the authority refuses it); recovered here first when the
+      // generation failed before storing it.
+      if (this.deps.ensureSafety && !(await this.settleSafety())) {
+        this.deps.signal('close', 'safety_unsettled');
+        return false;
+      }
+      // The QANDEEL track holds what was confirmed before the close reads it (the heard mark is bounded by it).
+      await channel.settleQandeelTrack();
+      const result = await this.deps.store.close({
+        userId: channel.userId, callId: channel.callId, epoch: channel.epoch, callTurnIndex: this.callTurnIndex, reason, assistantTurnId: randomUUID(),
+        eventId: randomUUID(),
+      }).catch(() => null);
+      if (result && (result.outcome === 'CLOSED' || result.outcome === 'ALREADY_CLOSED') && result.deliveryState) {
+        this.abort();
+        this.announceEnd(result.deliveryState);
+        return true;
+      }
+      return false;
+    });
     this.closing = false;
   }
 
-  /** F-01's packets as REPLY_AUDIO of this exchange, from chunkSeq 0 (the reply produced none); nothing when not installed. */
-  private sendFailureLine(): void {
-    if (this.interrupted || this.failurePackets.length > 0) return;
-    const packets = this.deps.failureLine?.() ?? null;
-    if (!packets || packets.length === 0) {
-      this.deps.signal('failure_line', 'not_installed');
+  /**
+   * The recovery line's packets as REPLY_AUDIO of this exchange, from chunkSeq 0 (the reply produced none), once: never
+   * after reply audio, never over the person, never when the exchange is already closed; nothing when none fits.
+   */
+  private sendFailureLine(cause: CallRecoveryCause): void {
+    if (this.interrupted || this.closed || this.emitted.length > 0 || this.failurePackets.length > 0) return;
+    const line = this.deps.failureLine?.(cause) ?? null;
+    if (!line || line.packets.length === 0) {
+      this.deps.signal('failure_line', cause === 'INTERRUPTED' ? 'not_applicable' : 'none');
       return;
     }
+    const packets = line.packets;
     for (const packet of packets) {
       const chunkSeq = this.failurePackets.length;
       this.failurePackets.push(packet);
       this.deps.channel.sendReplyAudio({ callTurnIndex: this.callTurnIndex, chunkSeq, offsetMs: chunkSeq * AUDIO_PACKET_MS, packet });
     }
-    this.deps.observe({ kind: 'FAILURE_LINE', callTurnIndex: this.callTurnIndex, chunks: packets.length, at: this.deps.now() });
+    this.deps.observe({ kind: 'FAILURE_LINE', callTurnIndex: this.callTurnIndex, chunks: packets.length, at: this.deps.now(), line: line.id, cause });
     this.deps.signal('failure_line', 'played');
   }
 

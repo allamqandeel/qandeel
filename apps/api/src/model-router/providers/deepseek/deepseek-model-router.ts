@@ -1,3 +1,4 @@
+import { noteProviderAbortCause } from '../../../ai-usage/ai-provider-call-accounting';
 import {
   ModelRouterProviderError,
   composeServerGuidance,
@@ -23,6 +24,15 @@ import {
   type DeepSeekStreamingChatCompletionsClient,
 } from '../../../ai-usage/accounted-provider-clients';
 import { runWithAiUsageProcessingPath } from '../../../ai-usage/ai-usage-attribution';
+import {
+  classifyProviderFailure,
+  pause,
+  providerFailureOutcome,
+  retryDecision,
+  type ProviderAbortCause,
+  type ProviderFailure,
+  type StreamAttemptOutcome,
+} from '../../provider-failure';
 
 // S8A-01: DeepSeek through its OpenAI-format Chat Completions API. Only `message.content` is ever read: the reasoning
 // trace DeepSeek returns beside it in thinking mode is not part of the reply, so it is never read, kept, logged or sent
@@ -107,15 +117,33 @@ export class DeepSeekModelRouter implements ModelRouter {
   ) {}
 
   generate(request: ModelRouterRequest): Promise<ModelRouterResult> {
-    return runWithAiUsageProcessingPath(request.path, () => this.generateOnce(request));
+    return runWithAiUsageProcessingPath(request.path, () => this.generateWithinBudget(request));
   }
 
-  private async generateOnce(request: ModelRouterRequest): Promise<ModelRouterResult> {
+  /**
+   * CTKL-01 (§5, 2026-12-05): at most two attempts inside the request's ONE latency budget (provider-failure.ts), exactly
+   * as the OpenAI router: a second only after a TRANSIENT failure whose retry guidance still fits; each attempt its own
+   * ledger row; a permanent, filtered (REFUSAL), timed-out or interrupted attempt is final.
+   */
+  private async generateWithinBudget(request: ModelRouterRequest): Promise<ModelRouterResult> {
+    const deadline = Date.now() + request.latencyBudgetMs;
+    for (let attempt = 1; ; attempt += 1) {
+      const outcome = await this.generateOnce(request, deadline - Date.now());
+      if (outcome.kind === 'RESULT') return outcome.result;
+      const decision = retryDecision({ failure: outcome.failure, attempt, answerStarted: false, remainingMs: deadline - Date.now() });
+      this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure.kind, decision.retry));
+      if (!decision.retry) throw new ModelRouterProviderError(undefined, outcome.failure.kind);
+      await pause(decision.delayMs);
+    }
+  }
+
+  private async generateOnce(request: ModelRouterRequest, budgetMs: number): Promise<{ kind: 'RESULT'; result: ModelRouterResult } | { kind: 'FAILED'; failure: ProviderFailure }> {
     assertForegroundProviderBudget();
     const modelConfiguration = this.config.resolveModel(request.path);
-    const timeout = Math.min(request.latencyBudgetMs, this.config.timeoutMs);
+    const timeout = Math.max(1, Math.min(budgetMs, this.config.timeoutMs));
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeout);
+    let abortCause: ProviderAbortCause = null;
+    const timer = setTimeout(() => { abortCause = 'DEADLINE'; noteProviderAbortCause(controller.signal, 'DEADLINE'); controller.abort(); }, timeout);
     const serverGuidance = composeServerGuidance(request);
 
     try {
@@ -123,26 +151,36 @@ export class DeepSeekModelRouter implements ModelRouter {
         { ...this.requestBody(request, serverGuidance, modelConfiguration), stream: false },
         { timeout, maxRetries: 0, signal: controller.signal },
       );
-      const response = this.telemetry
-        ? await this.telemetry.withProvider('deepseek', modelConfiguration.model, request.path, timeout, call, value => value.usage && typeof value.usage.prompt_tokens === 'number' && typeof value.usage.completion_tokens === 'number' ? { inputTokens: value.usage.prompt_tokens, outputTokens: value.usage.completion_tokens } : undefined)
-        : await call();
-      // One complete answer only: a filtered, truncated, aborted or resource-starved completion is a refusal to answer,
-      // never a partial reply.
+      let response: Awaited<ReturnType<typeof call>>;
+      try {
+        response = this.telemetry
+          ? await this.telemetry.withProvider('deepseek', modelConfiguration.model, request.path, timeout, call, value => value.usage && typeof value.usage.prompt_tokens === 'number' && typeof value.usage.completion_tokens === 'number' ? { inputTokens: value.usage.prompt_tokens, outputTokens: value.usage.completion_tokens } : undefined)
+          : await call();
+      } catch (error) {
+        return { kind: 'FAILED', failure: classifyProviderFailure(error, abortCause) };
+      }
+      // One complete answer only: a filtered, truncated, aborted or resource-starved completion is never a partial
+      // reply. CTKL-01 (§5): a filtered completion (`content_filter`) is a REFUSAL - never retried or substituted.
       const choice = response.choices?.length === 1 ? response.choices[0] : undefined;
       const candidate = choice?.message?.content;
-      if (choice?.finish_reason !== 'stop' || typeof candidate !== 'string') throw new ModelRouterProviderError();
+      if (choice?.finish_reason !== 'stop' || typeof candidate !== 'string') {
+        return { kind: 'FAILED', failure: { kind: choice?.finish_reason === 'content_filter' ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null } };
+      }
 
       return {
-        content: releaseModelOutput(candidate, serverGuidance),
-        routingMetadata: { path: request.path },
-        // AI-COST-01: a usage the provider did not report is unknown, never zero.
-        usage: {
-          inputTokens: response.usage?.prompt_tokens ?? null,
-          outputTokens: response.usage?.completion_tokens ?? null,
+        kind: 'RESULT',
+        result: {
+          content: releaseModelOutput(candidate, serverGuidance),
+          routingMetadata: { path: request.path },
+          // AI-COST-01: a usage the provider did not report is unknown, never zero.
+          usage: {
+            inputTokens: response.usage?.prompt_tokens ?? null,
+            outputTokens: response.usage?.completion_tokens ?? null,
+          },
         },
       };
     } catch {
-      throw new ModelRouterProviderError();
+      return { kind: 'FAILED', failure: { kind: 'UNKNOWN', retryAfterMs: null } };
     } finally {
       clearTimeout(timer);
     }
@@ -154,36 +192,61 @@ export class DeepSeekModelRouter implements ModelRouter {
    * `generate` sends, plus `stream: true` and the usage chunk. Only `delta.content` is read: a reasoning trace never is.
    */
   stream(request: ModelRouterRequest, options: ModelRouterStreamOptions): Promise<ModelRouterStreamResult> {
-    return runWithAiUsageProcessingPath(request.path, () => this.streamOnce(request, options));
+    return runWithAiUsageProcessingPath(request.path, () => this.streamWithinBudget(request, options));
   }
 
-  private async streamOnce(request: ModelRouterRequest, options: ModelRouterStreamOptions): Promise<ModelRouterStreamResult> {
+  /** CTKL-01 (§5): the streamed reply's bounded retry, only while nothing of the answer has arrived (as the OpenAI router). */
+  private async streamWithinBudget(request: ModelRouterRequest, options: ModelRouterStreamOptions): Promise<ModelRouterStreamResult> {
+    const deadline = Date.now() + request.latencyBudgetMs;
+    for (let attempt = 1; ; attempt += 1) {
+      const outcome = await this.streamOnce(request, options, deadline - Date.now());
+      if (outcome.kind === 'RESULT') return outcome.result;
+      const decision = retryDecision({
+        failure: outcome.failure, attempt, answerStarted: outcome.answerStarted, remainingMs: deadline - Date.now(),
+        firstTokenTimeoutMs: this.config.firstTokenTimeoutMs,
+      });
+      this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure.kind, decision.retry));
+      if (!decision.retry) throw new ModelRouterProviderError(undefined, outcome.failure.kind);
+      // An interruption during the pause ends it at once: no second attempt, and the failure is the interruption.
+      if (!(await pause(decision.delayMs, options.signal))) throw new ModelRouterProviderError(undefined, 'INTERRUPTED');
+    }
+  }
+
+  private async streamOnce(request: ModelRouterRequest, options: ModelRouterStreamOptions, budgetMs: number): Promise<StreamAttemptOutcome> {
     assertForegroundProviderBudget();
     const streamingClient = this.streamingClient;
     if (!streamingClient) throw new ModelRouterProviderError();
     const modelConfiguration = this.config.resolveModel(request.path);
-    const timeout = Math.min(request.latencyBudgetMs, this.config.timeoutMs);
+    const timeout = Math.max(1, Math.min(budgetMs, this.config.timeoutMs));
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeout);
+    let abortCause: ProviderAbortCause = null;
+    const abortFor = (cause: Exclude<ProviderAbortCause, null>) => {
+      if (abortCause === null) abortCause = cause;
+      noteProviderAbortCause(controller.signal, cause);
+      controller.abort();
+    };
+    const timer = setTimeout(() => abortFor('DEADLINE'), timeout);
     // S8B-05 CP2: the live call's first-token budget; the first content delta clears it.
-    let firstToken = this.config.firstTokenTimeoutMs === undefined ? undefined : setTimeout(() => controller.abort(), this.config.firstTokenTimeoutMs);
-    const abortOnExternal = () => controller.abort();
-    if (options.signal?.aborted) controller.abort();
+    let firstToken = this.config.firstTokenTimeoutMs === undefined ? undefined : setTimeout(() => abortFor('FIRST_TOKEN'), this.config.firstTokenTimeoutMs);
+    const abortOnExternal = () => abortFor('EXTERNAL');
+    if (options.signal?.aborted) abortFor('EXTERNAL');
     else options.signal?.addEventListener('abort', abortOnExternal, { once: true });
     const serverGuidance = composeServerGuidance(request);
     const guard = new IncrementalReleaseGuard({ serverGuidance, safetyGuided: options.safetyGuided });
     const routingMetadata = { path: request.path };
+    let answerStarted = false;
 
-    // Nothing released: the turn fails exactly as `generate` fails. Something released: it is kept as what it is (it may
-    // already have been heard) and the rest is withheld.
-    const withheld = (reason: ModelRouterStreamWithheldReason, usage: ModelRouterStreamUsage): ModelRouterStreamResult => {
+    // Nothing released: the attempt failed (and may be retried, provider-failure.ts). Something released: it is kept as
+    // what it is (it may already have been heard) and the rest is withheld - never replayed.
+    const withheld = (reason: ModelRouterStreamWithheldReason, usage: ModelRouterStreamUsage, failure: ProviderFailure = { kind: 'UNKNOWN', retryAfterMs: null }): StreamAttemptOutcome => {
       const released = guard.releasedText;
-      if (released.length === 0) throw new ModelRouterProviderError();
-      return { kind: 'WITHHELD_TAIL', released, reason, routingMetadata, usage };
+      if (released.length === 0) return { kind: 'FAILED', failure, answerStarted };
+      return { kind: 'RESULT', result: { kind: 'WITHHELD_TAIL', released, reason, routingMetadata, usage } };
     };
 
     // Synchronous and in order; an onRelease that throws ends the stream as a provider failure.
     const onDelta = (content: string): void => {
+      if (content.length > 0) answerStarted = true;
       if (firstToken !== undefined && content.length > 0) {
         clearTimeout(firstToken);
         firstToken = undefined;
@@ -214,9 +277,10 @@ export class DeepSeekModelRouter implements ModelRouter {
             : undefined;
         })
         : await call();
-    } catch {
+    } catch (error) {
+      const failure = classifyProviderFailure(error, abortCause);
       controller.abort();
-      return withheld('PROVIDER_FAILED', UNKNOWN_USAGE);
+      return withheld('PROVIDER_FAILED', UNKNOWN_USAGE, failure);
     } finally {
       clearTimeout(timer);
       if (firstToken !== undefined) clearTimeout(firstToken);
@@ -225,7 +289,8 @@ export class DeepSeekModelRouter implements ModelRouter {
 
     const usage = streamedUsage(completion);
     // One complete answer only: a filtered, truncated or resource-starved stream is never a complete reply.
-    if (completion.choices[0]?.finish_reason !== 'stop') return withheld('TRUNCATED', usage);
+    const finish = completion.choices[0]?.finish_reason;
+    if (finish !== 'stop') return withheld('TRUNCATED', usage, { kind: finish === 'content_filter' ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null });
     let outcome: IncrementalReleaseOutcome;
     try {
       outcome = guard.end();
@@ -234,9 +299,9 @@ export class DeepSeekModelRouter implements ModelRouter {
     }
     switch (outcome.kind) {
       case 'COMPLETE':
-        return { kind: 'COMPLETE', text: outcome.text, tail: outcome.tail, expression: outcome.expression, hints: outcome.hints, routingMetadata, usage };
+        return { kind: 'RESULT', result: { kind: 'COMPLETE', text: outcome.text, tail: outcome.tail, expression: outcome.expression, hints: outcome.hints, routingMetadata, usage } };
       case 'WITHHELD_TAIL':
-        return { kind: 'WITHHELD_TAIL', released: outcome.released, reason: outcome.reason, routingMetadata, usage };
+        return { kind: 'RESULT', result: { kind: 'WITHHELD_TAIL', released: outcome.released, reason: outcome.reason, routingMetadata, usage } };
       default:
         throw new ModelRouterProviderError();
     }

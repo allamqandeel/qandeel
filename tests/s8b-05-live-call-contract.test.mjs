@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -157,10 +158,43 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // RE-ANCHORED by MAP-RECOVERY-01 (the Product Owner's Final Correction & Completion Authorization, 2026-12-02: "a
   // minimal forward migration 0211 is allowed"; 0211 verified free; a declared re-anchor): exactly 0211, the topic
   // relations' owner-scoped reads, follows 0210; the order before it is unchanged.
-  // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; 0212 verified
-  // free; a declared re-anchor): exactly 0212, historical reliance and topic conversations, follows 0211; the order before
-  // it is unchanged.
-  assert.deepEqual(migrations.slice(-24), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (merged; 0212 verified free) and by CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 rebased
+  // onto it (the Product Owner's decision of 2026-12-04; a declared re-anchor): 0212, historical reliance and topic
+  // conversations, follows 0211, and exactly 0213, the knowledge links, follows 0212; the order before them is unchanged.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214 verified free, 2026-12-05; the Product Owner's hybrid-retrieval
+  // directive of 2026-12-04; a declared re-anchor): exactly 0214, the Reading retrieval keys and embedding index, follows
+  // 0213; the order before it is unchanged.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0215 verified free, 2026-12-05; the Product Owner's Corrective Execution
+  // directive of 2026-12-05, §3; a declared re-anchor): exactly 0215, the Adaptive Knowledge Context read, follows 0214.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (F-5, 2026-12-05; the Product Owner's Final Corrective Execution directive,
+  // §7; a declared re-anchor): 0217, how each provider attempt ended, follows 0215; 0216 is reserved for pgvector (§3).
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0216, the reserved number, 2026-12-05; the Product Owner's decisions of
+  // 2026-12-05: pgvector approved and required, 768 dimensions; a declared re-anchor): exactly 0216, the pgvector Reading
+  // index, takes its reserved place between 0215 and 0217; the window grows by that one name (28 -> 29); the order before
+  // and after it is unchanged.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0218, 2026-12-05; the Product Owner's rank-only decision - no universal
+  // similarity threshold; a declared re-anchor): exactly 0218, the read v4 with the rank-only meaning door, follows 0217;
+  // the window grows by that one name (29 -> 30); the order before it is unchanged.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0219, D-CTKL-14, 2026-12-05; the Product Owner's decision of 2026-12-04:
+  // "CP-2, with the E-C client integration"; a declared re-anchor): exactly 0219, the topic knowledge read v2 with its
+  // formation keyset cursor, follows 0218; the window grows by that one name (30 -> 31); the order before it is unchanged.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0220, the Analysis Execution Architecture correction, 2026-12-05; a
+  // declared re-anchor): exactly 0220 - the post-response write lease, the readiness read and the housekeeping that opens the
+  // capture only when it writes - follows 0219; 0191's functions are unchanged; the window grows by that one name
+  // (31 -> 32); the order before it is unchanged.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, Durable Semantic Recovery, QAN-BL-INTEL-13, 2026-12-05; a declared
+  // re-anchor): exactly 0221 - call-less EXCHANGE items in voice_private.call_analysis_queue, run by the existing call analysis
+  // worker through the same establishment - follows 0220; the head, claim, settle and deferral of 0191/0210 are forward-
+  // replaced NULL-safe; the window grows by that one name (32 -> 33); the order before it is unchanged.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222, Addendum D exact-input revalidation, QAN-BL-INTEL-13, 2026-12-05; a
+  // declared re-anchor): exactly 0222 - the v2 half and FINAL coordinators that revalidate exactly current_sp and the world
+  // Thread identity version, v1 revoked from every role; 0220's short write lease retired before shipping - follows 0221;
+  // the window grows by that one name (33 -> 34); the order before it is unchanged.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223, capture source order, QAN-BL-INTEL-13, 2026-12-05; a declared
+  // re-anchor): exactly 0223 - the post-response capture may act on a Memory, and the known-memories read offers it, only when
+  // the Memory's origin precedes the capture's source turn in the person's source-event order (never its acquisition time) -
+  // follows 0222; 0191's functions are unchanged; the window grows by that one name (34 -> 35); the order before it is unchanged.
+  assert.deepEqual(migrations.slice(-35), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -171,7 +205,24 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
     // RE-ANCHORED by S8B-07 CP2-B (2026-11-30, 0207 verified free): exactly 0207, the video's delivery, follows 0206.
     '0207_s8b_07_replay_distribution_delivery_v1.sql', '0208_s8b_07_replay_dist_01_v1.sql',
     '0209_replay_recovery_01_source_first_v1.sql', '0210_intel_recovery_01_v1.sql', '0211_map_recovery_01_v1.sql',
-    '0212_semantic_zoom_richness_01_v1.sql'],
+    '0212_semantic_zoom_richness_01_v1.sql',
+    '0213_cross_topic_knowledge_links_01_v1.sql', '0214_cross_topic_knowledge_links_01_semantic_retrieval_v1.sql', '0215_cross_topic_knowledge_links_01_adaptive_knowledge_context_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0216 ...): the pgvector Reading index, at 768 dimensions.
+    '0216_cross_topic_knowledge_links_01_pgvector_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (F-5, 2026-12-05): 0217 records how each provider attempt ended.
+    '0217_cross_topic_knowledge_links_01_provider_call_termination_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0218, 2026-12-05): the read v4, the rank-only meaning door.
+    '0218_cross_topic_knowledge_links_01_rank_only_meaning_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0219, D-CTKL-14): the topic knowledge read v2, the formation keyset cursor.
+    '0219_cross_topic_knowledge_links_01_thread_knowledge_keyset_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0220): the Analysis Execution Architecture correction.
+    '0220_cross_topic_knowledge_links_01_analysis_execution_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): Durable Semantic Recovery.
+    '0221_cross_topic_knowledge_links_01_durable_semantic_recovery_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222): Addendum D, exact-input revalidation.
+    '0222_cross_topic_knowledge_links_01_exact_input_revalidation_v1.sql',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223): the capture source order.
+    '0223_cross_topic_knowledge_links_01_capture_source_order_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');
@@ -509,13 +560,36 @@ test('0192 is forward-only, one transaction, opens no voice gate, grants no clie
   assert.doesNotMatch(codeOnly(proof), /api\.deepseek\.com|speechmatics\.com|googleapis\.com|aiplatform|openai\.com/u, 'the proof reaches no provider');
 });
 
-test('F-01 stays NOT_INSTALLED in the repository; the call plays it only from pinned files, and the engine logs nothing', () => {
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-VOICE-10 / F-01 recovery; the Product Owner's Final Corrective Execution
+// directive, 2026-12-05, §6; was: "F-01 stays NOT_INSTALLED in the repository"): Listen's F-01 stays NOT_INSTALLED, and the
+// call plays its own recovery lines - the PO-approved Egyptian copy and F-01's English line - from INSTALLED recordings, each
+// pinned by its sha256 and its approved text, chosen by why the reply failed; never synthesized, and the engine logs nothing.
+test('F-01 recovery: the call plays its pinned recovery recordings (Listen F-01 stays NOT_INSTALLED), never synthesized, and the engine logs nothing', () => {
   const manifest = JSON.parse(read('apps/api/fixtures/voice-tts/manifest.json'));
-  assert.deepEqual([manifest.state, manifest.files.ar, manifest.files.en], ['NOT_INSTALLED', null, null], 'no F-01 audio is committed (D-05-02)');
+  assert.deepEqual([manifest.state, manifest.files.ar, manifest.files.en], ['NOT_INSTALLED', null, null], 'no Listen F-01 audio is committed (D-05-02)');
+  const recovery = JSON.parse(read('apps/api/fixtures/voice-call-recovery/manifest.json'));
+  assert.equal(recovery.set, 'CALL-RECOVERY');
+  assert.equal(recovery.state, 'INSTALLED');
+  assert.deepEqual(Object.keys(recovery.lines).sort(), ['CALL-R-01', 'CALL-R-02', 'CALL-R-03', 'CALL-R-EN']);
+  assert.deepEqual(Object.fromEntries(Object.entries(recovery.lines).map(([id, l]) => [id, l.text])), {
+    'CALL-R-01': 'معلش، حصلت مشكلة في الاتصال لحظة.', 'CALL-R-02': 'ممكن تكمل، أنا معاك.', 'CALL-R-03': 'في مشكلة مؤقتة، خلينا نحاول تاني.',
+    'CALL-R-EN': "The spoken reply couldn't be completed. Writing is available.",
+  }, 'the approved copy, verbatim');
+  for (const [id, entry] of Object.entries(recovery.lines)) {
+    const bytes = readFileSync(join(root, 'apps/api/fixtures/voice-call-recovery', entry.file));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), entry.sha256, `${id} matches its pinned digest`);
+  }
   const line = codeOnly(read(`${CALL_TURN_DIR}call-failure-line.ts`));
   assert.match(line, /if \(loaded\.state !== 'READY'\) return null;/u, 'nothing is played while the files are not installed');
-  assert.doesNotMatch(line, /synthesize|SpeechSynthesis/u, 'F-01 is never synthesized at run time');
-  assert.match(codeOnly(read('apps/api/src/voice/voice.module.ts')), /provide: LIVE_CALL_FAILURE_LINE, useFactory: \(\) => callFailureLine\(loadSpokenFailureLine\(\)\)/u);
+  assert.match(line, /CALL_RECOVERY_DIGEST_MISMATCH/u, 'a file that does not match its digest refuses to load');
+  assert.doesNotMatch(line, /synthesize|SpeechSynthesis/u, 'no recovery line is synthesized at run time');
+  assert.match(line, /if \(cause === 'INTERRUPTED'\) return null;/u, 'the person interrupting hears no line');
+  assert.match(codeOnly(read('apps/api/src/voice/voice.module.ts')), /provide: LIVE_CALL_FAILURE_LINE, useFactory: \(\) => callFailureLine\(loadCallRecoveryLines\(\)\)/u);
+  const reply = codeOnly(read(`${CALL_TURN_DIR}call-reply.ts`));
+  assert.match(reply, /if \(this\.interrupted \|\| this\.closed \|\| this\.emitted\.length > 0 \|\| this\.failurePackets\.length > 0\) return;/u,
+    'once, never after reply audio, never over a closed exchange');
+  assert.match(codeOnly(read(`${CALL_TURN_DIR}live-call-turn.engine.ts`)), /if \(this\.endpointer\.state !== 'IDLE' \|\| this\.backlog\.length > 0 \|\| this\.finals\.length > 0\) \{/u,
+    'never over a person already speaking again');
   for (const path of files(CALL_TURN_DIR).filter((p) => !p.endsWith('.spec.ts') && !p.includes('/testing/'))) {
     assert.doesNotMatch(codeOnly(read(path)), /console\.|Logger\b|\.log\(/u, `${path} logs nothing`);
   }
@@ -529,7 +603,14 @@ test('M2 joins the CP3 matrix (five calls, post-response through the real gate),
   const code = codeOnly(proof);
   assert.match(code, /\{ key: 'M0_M2', start: null, profile: null, calls: WORKLOAD\.m2Calls \}/u);
   assert.match(code, /key: `M2_\$\{profile\}`, start: 'AFTER_FIRST_AUDIO' as const, profile, calls: WORKLOAD\.m2Calls, postResponse: true/u);
-  assert.match(code, /new DatabasePostResponseBackgroundGate\(serviceApi, new DatabaseBackgroundPermitGate\(serviceApi\)\)/u, 'the post-response work takes the real gate');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Analysis Execution Architecture correction, M1; the Product Owner's
+  // decision of 2026-12-05; declared): the real post-response gate is permit-only - a delivery no longer takes the session
+  // semantic lease, only its clock-advancing writes take the 0220 short write lease - so its constructor takes the permit gate
+  // alone. The pin still requires the REAL gate over the REAL permit gate; M2 now measures permit contention only.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222, Addendum D, QAN-BL-INTEL-13; declared): the 0220 short write lease is
+  // retired - clock-advancing writes take no lease; the v2 coordinators revalidate exactly current_sp and the identity version.
+  // The constructor pin below is unchanged.
+  assert.match(code, /new DatabasePostResponseBackgroundGate\(new DatabaseBackgroundPermitGate\(serviceApi\)\)/u, 'the post-response work takes the real gate');
   assert.match(code, /const base = mode\.key\.startsWith\('M2_'\) \? 'M0_M2' : 'M0';/u, 'M2 is measured against the same five calls with everything off');
   assert.match(code, /every post-response delivery ran, delayed and never dropped/u);
   assert.doesNotMatch(code, /if \(impact\.M2_/u, 'M2 is reported, not enforced (the speed criterion stays the Product Owner\'s GCR-01)');

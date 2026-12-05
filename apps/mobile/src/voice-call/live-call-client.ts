@@ -101,6 +101,11 @@ export interface LiveCallClientOptions {
    * (no clock marks) v3, v1. The server's selection decides; a server that selects v2 or v1 gets exactly that.
    */
   readonly offerAttention?: boolean;
+  /**
+   * CTKL-01 (D-CTKL-05): the phone's IANA zone, sent additively in the upgrade's `X-Qandeel-Time-Zone` header (absent:
+   * no header; a server that predates it ignores it). It only sets the clock of the call's grounded context.
+   */
+  readonly timeZone?: string;
 }
 
 type LogItem =
@@ -267,7 +272,10 @@ export class LiveCallClient {
     try {
       const offered = this.options.offerClockMarks === true ? [LIVE_CALL_PROTOCOL_V2, LIVE_CALL_PROTOCOL] : LIVE_CALL_PROTOCOL;
       const withAttention = this.options.offerAttention === true ? [LIVE_CALL_PROTOCOL_V3, ...(typeof offered === 'string' ? [offered] : offered)] : offered;
-      socket = this.factory(this.options.url, withAttention, { Authorization: `Bearer ${this.options.accessToken()}` });
+      socket = this.factory(this.options.url, withAttention, {
+        Authorization: `Bearer ${this.options.accessToken()}`,
+        ...(this.options.timeZone !== undefined ? { 'X-Qandeel-Time-Zone': this.options.timeZone } : {}),
+      });
     } catch {
       this.lost(0);
       return;

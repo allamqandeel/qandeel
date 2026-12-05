@@ -2,7 +2,8 @@
  * W1A-01 — the Conversation turn transport: what it sends, what it accepts, and whose credential it
  * carries.
  */
-import { ConversationTurnApiClient, CONVERSATION_HISTORY_PAGE_LIMIT, createMobileRuntimeEntry } from '..';
+import { ConversationTurnApiClient, CONVERSATION_HISTORY_PAGE_LIMIT, createMobileRuntimeEntry, deviceTimeZone } from '..';
+import { timeZoneHeader } from '../conversation/device-time-zone';
 import { createAuthorizedFetch } from '../auth/request-credential';
 import { exchange, historyBody, submitBody } from '../../conversation/__fixtures__/conversation';
 import { SESSION_A, TEST_CONFIG, authPortDouble, httpDouble, settle } from '../__fixtures__/runtime-entry';
@@ -82,6 +83,35 @@ describe('W1A-01 — POST /conversation/sessions/:sessionId/turns', () => {
     http.on('/turns', () => ({ status: 503, body: {} }));
     await api.submitTurn(SESSION_A, { content: 'fixture: words', idempotencyKey: 'k-1' });
     expect(http.matching('/turns')).toHaveLength(1);
+  });
+
+  // CTKL-01 (D-CTKL-05): the phone's IANA zone rides in one header, additively; the body is unchanged, and when the runtime
+  // cannot name a zone no header is sent at all.
+  it('sends the phone’s time zone in the X-Qandeel-Time-Zone header, and omits it when unavailable; the body is unchanged', async () => {
+    const send = async (timeZone?: () => string | null) => {
+      const http = httpDouble();
+      const api = new ConversationTurnApiClient({ baseUrl: BASE, fetch: http.fetch, ...(timeZone ? { timeZone } : {}) });
+      http.on('/turns', () => ({ status: 201, body: submitBody(exchange('fixture: words', { key: 'k-1' }), SESSION_A) }));
+      await api.submitTurn(SESSION_A, { content: 'fixture: words', idempotencyKey: 'k-1' });
+      const [call] = http.calls;
+      expect(JSON.parse(call.body!)).toEqual({ content: 'fixture: words', idempotencyKey: 'k-1' });
+      return call.headers as Record<string, string>;
+    };
+    expect((await send(() => 'Africa/Cairo'))['X-Qandeel-Time-Zone']).toBe('Africa/Cairo');
+    expect('X-Qandeel-Time-Zone' in await send(() => null)).toBe(false);
+    // Unset, the device's own zone, exactly as the runtime resolves it.
+    expect((await send())['X-Qandeel-Time-Zone']).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  });
+
+  it('the device zone is read guarded: a runtime that cannot name one yields none, never a guessed default', () => {
+    const spy = jest.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => { throw new Error('no Intl'); });
+    try {
+      expect(deviceTimeZone()).toBeNull();
+      expect(timeZoneHeader(deviceTimeZone())).toEqual({});
+    } finally {
+      spy.mockRestore();
+    }
+    expect(timeZoneHeader('Asia/Kolkata')).toEqual({ 'X-Qandeel-Time-Zone': 'Asia/Kolkata' });
   });
 });
 

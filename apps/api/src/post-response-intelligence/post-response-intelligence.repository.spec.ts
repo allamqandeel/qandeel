@@ -156,3 +156,136 @@ describe('PostResponseIntelligenceRepository.completeUnderstandingCapture', () =
     }
   });
 });
+
+// CTKL-01 Step B (0213, D-CTKL-10 Option R): a validated plan that carries the authorized Reading relations records them
+// FIRST, while the candidate claim is still open, then runs the pinned grounded completion; a plan without them is the
+// pinned one call; a proposal the database does not take stops before the completion.
+describe('PostResponseIntelligenceRepository.completeCandidateProvider', () => {
+  const executionId = '10000000-0000-4000-8000-000000000005';
+  const originalFetch = globalThis.fetch;
+  const originalUrl = process.env.SUPABASE_URL;
+  const originalKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  beforeEach(() => { process.env.SUPABASE_URL = 'https://database.example.test/'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test-key'; });
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = originalUrl;
+    if (originalKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = originalKey;
+  });
+  const candidate = {
+    hypothesisId: '30000000-0000-4000-8000-000000000001', statement: 'You push harder at the end of the month.', type: 'BEHAVIORAL' as const, domain: 'WORK' as const,
+    scope: 'CONVERSATION_SESSION:20000000-0000-4000-8000-000000000002', supportingEvidenceIds: ['memory:30000000-0000-4000-8000-000000000003'],
+    contradictingEvidenceIds: [], assumptions: [], disconfirmingConditions: [],
+  };
+  const grounding = [{ hypothesisId: candidate.hypothesisId, handles: [] }];
+  const relationships = [{ hypothesisId: candidate.hypothesisId, relatedReadingIds: ['30000000-0000-4000-8000-000000000002'] }];
+  const answering = (value: boolean) => { const mock = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => value }); globalThis.fetch = mock as unknown as typeof fetch; return mock; };
+  const calls = (mock: jest.Mock) => mock.mock.calls.map(([url, init]) => [String(url).split('/rest/v1/')[1], JSON.parse((init as RequestInit).body as string)]);
+
+  it('records the relations before the grounded completion, and only when the plan carries them', async () => {
+    const mock = answering(true);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships })).resolves.toBe(true);
+    expect(calls(mock)).toEqual([
+      ['rpc/propose_post_response_reading_relationships_v1', { p_execution_id: executionId, p_relationships: relationships }],
+      ['rpc/complete_post_response_grounded_candidates_v1', { p_execution_id: executionId, p_result_code: 'VALIDATED_CANDIDATES', p_result_payload: [candidate], p_subject_grounding: grounding }],
+    ]);
+    mock.mockClear();
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding })).resolves.toBe(true);
+    expect(calls(mock).map(([rpc]) => rpc)).toEqual(['rpc/complete_post_response_grounded_candidates_v1']);
+    mock.mockClear();
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'NO_ACCEPTED_CANDIDATES' })).resolves.toBe(true);
+    expect(calls(mock)).toEqual([['rpc/complete_post_response_candidate_provider_effect_v1', { p_execution_id: executionId, p_result_code: 'NO_ACCEPTED_CANDIDATES', p_result_payload: null }]]);
+  });
+
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the Retrieval Keys proposal is recorded the same way, after the relations and
+  // before the grounded completion; refused, nothing becomes durable.
+  it('CTKL-01 0214: records the Retrieval Keys proposal before the grounded completion, and stops when it is refused', async () => {
+    const keys = [{ hypothesisId: candidate.hypothesisId, retrievalKeys: ['month end'], retrievalTerms: ['push', 'harder', 'month', 'end'] }];
+    const mock = answering(true);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships, readingRetrievalKeys: keys })).resolves.toBe(true);
+    expect(calls(mock)).toEqual([
+      ['rpc/propose_post_response_reading_relationships_v1', { p_execution_id: executionId, p_relationships: relationships }],
+      ['rpc/propose_post_response_reading_retrieval_keys_v1', { p_execution_id: executionId, p_proposal: keys }],
+      ['rpc/complete_post_response_grounded_candidates_v1', { p_execution_id: executionId, p_result_code: 'VALIDATED_CANDIDATES', p_result_payload: [candidate], p_subject_grounding: grounding }],
+    ]);
+    const refused = answering(false);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRetrievalKeys: keys })).resolves.toBe(false);
+    expect(calls(refused).map(([rpc]) => rpc)).toEqual(['rpc/propose_post_response_reading_retrieval_keys_v1']);
+  });
+
+  it('a proposal the database does not take stops before the completion: nothing becomes durable without its relations', async () => {
+    const mock = answering(false);
+    await expect(new PostResponseIntelligenceRepository().completeCandidateProvider(executionId, { code: 'VALIDATED_CANDIDATES', candidates: [candidate], subjectGroundings: grounding, readingRelationships: relationships })).resolves.toBe(false);
+    expect(calls(mock).map(([rpc]) => rpc)).toEqual(['rpc/propose_post_response_reading_relationships_v1']);
+  });
+});
+
+// CTKL-01 AEA (S3 + M3; migration 0220): the readiness port, asked before the ledger acquire.
+describe('PostResponseIntelligenceRepository.readiness', () => {
+  const USER = '00000000-0000-4000-8000-000000000001';
+  const SESSION = '00000000-0000-4000-8000-000000000002';
+  const TURN = '00000000-0000-4000-8000-000000000003';
+  const PREDECESSOR = '00000000-0000-4000-8000-000000000004';
+  const originalFetch = globalThis.fetch;
+  beforeEach(() => { process.env.SUPABASE_URL = 'https://database.example.test/'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test-key'; });
+  afterEach(() => { globalThis.fetch = originalFetch; delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY; });
+  const respond = (body: unknown, ok = true) => {
+    const mock = jest.fn().mockResolvedValue({ ok, status: ok ? 200 : 500, json: async () => body });
+    globalThis.fetch = mock as unknown as typeof fetch;
+    return mock;
+  };
+
+  it('POSTs the subject identities only to server_post_response_readiness_v1 and parses the one row', async () => {
+    const mock = respond([{ frontier: 'ESTABLISHED', pending_predecessor_turn_id: null }]);
+    await expect(new PostResponseIntelligenceRepository().readiness(USER, SESSION, TURN)).resolves.toEqual({ frontier: 'ESTABLISHED', pendingPredecessorTurnId: null });
+    const [url, init] = mock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://database.example.test/rest/v1/rpc/server_post_response_readiness_v1');
+    expect(JSON.parse(init.body as string)).toEqual({ p_user_id: USER, p_session_id: SESSION, p_source_turn_id: TURN });
+    respond([{ frontier: 'NOT_ESTABLISHED', pending_predecessor_turn_id: PREDECESSOR }]);
+    await expect(new PostResponseIntelligenceRepository().readiness(USER, SESSION, TURN)).resolves.toEqual({ frontier: 'NOT_ESTABLISHED', pendingPredecessorTurnId: PREDECESSOR });
+    respond([{ frontier: 'NEVER', pending_predecessor_turn_id: null }]);
+    await expect(new PostResponseIntelligenceRepository().readiness(USER, SESSION, TURN)).resolves.toEqual({ frontier: 'NEVER', pendingPredecessorTurnId: null });
+  });
+
+  it('fails closed on anything but exactly one well-formed row, and on a transport failure', async () => {
+    for (const body of [[], null, {}, [{ frontier: 'ESTABLISHED', pending_predecessor_turn_id: null }, { frontier: 'ESTABLISHED', pending_predecessor_turn_id: null }],
+      [{ frontier: 'READY', pending_predecessor_turn_id: null }], [{ frontier: 'ESTABLISHED' }], [{ frontier: 'ESTABLISHED', pending_predecessor_turn_id: 'not-a-uuid' }],
+      [{ frontier: null, pending_predecessor_turn_id: null }], [null]]) {
+      respond(body);
+      await expect(new PostResponseIntelligenceRepository().readiness(USER, SESSION, TURN)).rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
+    }
+    respond({}, false);
+    await expect(new PostResponseIntelligenceRepository().readiness(USER, SESSION, TURN)).rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
+  });
+});
+
+// CTKL-01 Addendum D (migration 0222): the analysis commits revalidate exactly their inputs, so post-response takes NO
+// session lease at all - the 0220 short write lease was retired before shipping. The seven clock-advancing writes are plain
+// single RPCs again (each still serializes on the Session clock row lock in the database).
+describe('post-response takes no session lease: the seven clock-advancing writes are single RPCs', () => {
+  const { readFileSync } = jest.requireActual<typeof import('node:fs')>('node:fs');
+  const { join } = jest.requireActual<typeof import('node:path')>('node:path');
+  const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
+
+  it('neither the post-response repository nor the background data API names a session lease', () => {
+    for (const file of ['post-response-intelligence.repository.ts', '../background-intelligence/background-intelligence-data-api.service.ts', 'post-response-intelligence-consumer.service.ts']) {
+      expect(source(file)).not.toMatch(/withSessionWriteLease|runWithPostResponseSession|session-write-lease|semantic_write_lease|session_semantic_lease/u);
+    }
+    for (const rpc of ['complete_post_response_personal_capture_v4', 'execute_post_response_confidence_batch_v1', 'execute_post_response_hypothesis_update_batch_v1',
+      'persist_post_response_hypothesis_generation_v1', 'sync_post_response_information_gaps_v1']) {
+      expect(source('post-response-intelligence.repository.ts')).toMatch(new RegExp(`\\(\\s*'(?:rpc/)?${rpc}'`, 'u'));
+    }
+  });
+
+  it('a clock-advancing write issues exactly its own RPC - no acquire, no release', async () => {
+    process.env.SUPABASE_URL = 'https://database.example.test/'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test-key';
+    const order: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = jest.fn(async (url: string) => { order.push(String(url).split('/rpc/')[1]); return { ok: true, status: 200, json: async () => true }; }) as unknown as typeof fetch;
+    try {
+      await expect(new PostResponseIntelligenceRepository().persistHypothesisGeneration('10000000-0000-4000-8000-000000000005')).resolves.toBe(true);
+      expect(order).toEqual(['persist_post_response_hypothesis_generation_v1']);
+    } finally {
+      globalThis.fetch = originalFetch; delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    }
+  });
+});

@@ -28,6 +28,8 @@ export interface LiveCallReplyRequest {
    * text: the same Safety, context and REALTIME generation, without the spoken-reply guidance.
    */
   readonly channel?: 'SPEECH' | 'TEXT';
+  /** CTKL-01 (D-CTKL-05): the call's validated IANA zone (from its upgrade), or absent: the clock of the grounded context. */
+  readonly timeZone?: string;
   readonly accessToken: string;
   /** Aborts the generation (a newer turn closed this exchange, the call ended). */
   readonly signal: AbortSignal;
@@ -37,9 +39,18 @@ export interface LiveCallReplyRequest {
   release(piece: string, speech: LiveCallReleasedSpeech): void;
 }
 
+/**
+ * CTKL-01 (QAN-BL-VOICE-10): why a FAILED generation failed - the brain's own failure kind after its bounded retry
+ * (TRANSIENT, PERMANENT, TIMEOUT, INTERRUPTED, REFUSAL, UNKNOWN), or UNAVAILABLE when the reply could not be prepared (no
+ * brain bound, the context or the Safety could not be read or stored). A class only; never words.
+ */
+export type LiveCallReplyFailure = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'INTERRUPTED' | 'REFUSAL' | 'UNKNOWN' | 'UNAVAILABLE';
+
 /** How the generation ended. `stages` are monotonic milliseconds from the request (latency evidence; no words). */
 export interface LiveCallReplyOutcome {
   readonly kind: 'COMPLETE' | 'WITHHELD_TAIL' | 'FAILED';
+  /** CTKL-01: present exactly when `kind` is FAILED. */
+  readonly failure?: LiveCallReplyFailure;
   readonly stages: Readonly<Record<string, number>>;
   /** The history pairs and the estimated tokens the model received (context-window evidence, D-05-08; no words). */
   readonly context?: {

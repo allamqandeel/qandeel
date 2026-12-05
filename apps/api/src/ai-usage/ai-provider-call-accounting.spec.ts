@@ -42,7 +42,7 @@ describe('AI-COST-01 accounting boundary', () => {
       callId: '00000000-0000-4000-8000-000000000001', userId: USER, sessionId: SESSION, sourceTurnId: TURN,
       provider: 'OPENAI', requestedModel: 'gpt-5-mini', operation: 'OPENAI_RESPONSES_CREATE', featureFamily: 'CU_SEGMENTATION', processingPath: null,
     }]);
-    expect(h.settled).toEqual([{ callId: '00000000-0000-4000-8000-000000000001', userId: USER, outcome: 'SUCCEEDED', usage: REPORTED }]);
+    expect(h.settled).toEqual([{ callId: '00000000-0000-4000-8000-000000000001', userId: USER, outcome: 'SUCCEEDED', usage: REPORTED, end: { termination: 'COMPLETED', outputReceived: false } }]);
   });
 
   it('refuses an unattributed call before any provider contact (no untracked spend)', async () => {
@@ -81,8 +81,14 @@ describe('AI-COST-01 accounting boundary', () => {
 
   it('a transport that answers failure as a value settles FAILED', async () => {
     const h = harness();
-    await attributed(() => h.accounting.track(DESCRIPTOR, async () => ({ ok: false }), () => ABSENT_AI_USAGE, undefined, (v) => (v.ok ? 'SUCCEEDED' : 'FAILED')));
-    expect(h.settled[0].outcome).toBe('FAILED');
+    // CTKL-01 F-5: the outcome follows the end the transport read from the value (never a success merely because it returned).
+    await attributed(() => h.accounting.track(DESCRIPTOR, async () => ({ ok: false }), () => ABSENT_AI_USAGE, undefined,
+      (v) => ({ termination: v.ok ? 'COMPLETED' : 'PROVIDER_FAILED', outputReceived: false })));
+    expect(h.settled[0]).toMatchObject({ outcome: 'FAILED', end: { termination: 'PROVIDER_FAILED', outputReceived: false } });
+    await attributed(() => h.accounting.track(DESCRIPTOR, async () => ({ ok: true }), () => ABSENT_AI_USAGE));
+    expect(h.settled[1]).toMatchObject({ outcome: 'SUCCEEDED', end: { termination: 'COMPLETED' } });
+    await attributed(() => h.accounting.track(DESCRIPTOR, async () => { throw new Error('network'); }, () => ABSENT_AI_USAGE, undefined, undefined, () => true)).catch(() => undefined);
+    expect(h.settled[2]).toMatchObject({ outcome: 'FAILED', end: { termination: 'TRANSPORT_FAILED', outputReceived: true } });
   });
 
   it('a request cancelled before it started is CANCELLED_BEFORE_PROVIDER and never reaches the provider', async () => {

@@ -26,14 +26,16 @@ const SNAPSHOT = { sessionId: 'session-1', liveHead: 12, liveFocus: { kind: 'THR
 
 function controller(overrides: Partial<{ snapshot: unknown; events: unknown; liveFocusEvents: unknown }> = {}) {
   const getSessionTemporalState = jest.fn().mockResolvedValue('snapshot' in overrides ? overrides.snapshot : SNAPSHOT);
+  const getSessionTemporalStateV2 = jest.fn().mockResolvedValue('snapshot' in overrides ? overrides.snapshot : { ...SNAPSHOT, worldVersion: 41 });
   const getCommittedEvents = jest.fn().mockResolvedValue('events' in overrides ? overrides.events : [EVENT]);
   const getLiveFocusEvents = jest.fn().mockResolvedValue('liveFocusEvents' in overrides ? overrides.liveFocusEvents : [LF_EVENT]);
   return {
     getSessionTemporalState,
+    getSessionTemporalStateV2,
     getCommittedEvents,
     getLiveFocusEvents,
     instance: new ConversationTemporalController(
-      { getSessionTemporalState, getCommittedEvents, getLiveFocusEvents } as unknown as TemporalDeliveryRepository,
+      { getSessionTemporalState, getSessionTemporalStateV2, getCommittedEvents, getLiveFocusEvents } as unknown as TemporalDeliveryRepository,
     ),
   };
 }
@@ -50,6 +52,15 @@ describe('ConversationTemporalController', () => {
   it('returns liveHead null with liveFocus NONE and never a zero sentinel', async () => {
     const { instance } = controller({ snapshot: { sessionId: 'session-1', liveHead: null, liveFocus: { kind: 'NONE' }, liveFocusAtSp: null } });
     await expect(instance.sessionTemporalState(request, 'session-1')).resolves.toEqual({ sessionId: 'session-1', liveHead: null, liveFocus: { kind: 'NONE' }, liveFocusAtSp: null });
+  });
+
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0213): v2 is v1 plus the World Semantic Clock version, on its own route, for the caller token only.
+  it('returns the live state v2 (LH + LF + worldVersion) for the caller token only, and 404 for an invisible Session', async () => {
+    const { instance, getSessionTemporalStateV2 } = controller();
+    await expect(instance.sessionTemporalStateV2(request, 'session-1')).resolves.toEqual({ ...SNAPSHOT, worldVersion: 41 });
+    expect(getSessionTemporalStateV2).toHaveBeenCalledWith('token-a', 'session-1');
+    expect(getSessionTemporalStateV2.mock.calls[0]).toHaveLength(2);
+    await expect(controller({ snapshot: undefined }).instance.sessionTemporalStateV2(request, 'session-x')).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('fails closed with 404 for a Session the caller cannot see', async () => {
@@ -95,7 +106,8 @@ describe('ConversationTemporalController', () => {
 
   it('exposes no Timeline, history, projection or return-to-live route', () => {
     const routes = Object.getOwnPropertyNames(ConversationTemporalController.prototype);
-    expect(routes.sort()).toEqual(['committedEvents', 'constructor', 'liveFocusEvents', 'sessionTemporalState']);
+    // CTKL-01 (0213) added the one v2 snapshot route; still no Timeline, history, projection or return-to-live route.
+    expect(routes.sort()).toEqual(['committedEvents', 'constructor', 'liveFocusEvents', 'sessionTemporalState', 'sessionTemporalStateV2']);
   });
 });
 

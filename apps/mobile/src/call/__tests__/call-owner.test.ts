@@ -85,6 +85,19 @@ async function active(over: Parameters<typeof setup>[0] = {}) {
   return { ...kit, socket };
 }
 
+// CTKL-01 (D-CTKL-05): the call's upgrade carries the phone's zone, read at the call's start; none when it cannot be named.
+describe('CTKL-01 D-CTKL-05 — the call carries the phone’s time zone', () => {
+  it('opens the call with the zone in the upgrade header, and with no such header when the runtime names none', async () => {
+    const zoned = await active({ timeZone: () => 'Africa/Cairo' });
+    expect(zoned.socket.headers).toEqual({ Authorization: 'Bearer token-1', 'X-Qandeel-Time-Zone': 'Africa/Cairo' });
+    const none = await active({ timeZone: () => null });
+    expect(none.socket.headers).toEqual({ Authorization: 'Bearer token-1' });
+    // Unset, the device's own zone.
+    const device = await active();
+    expect(device.socket.headers['X-Qandeel-Time-Zone']).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  });
+});
+
 describe('S8B-06 CP3 — the start: server truth, microphone, consent, one call', () => {
   it('a call the server still holds is never started twice: ALREADY_IN_CALL, nothing opened', async () => {
     const { owner, platform, sockets, calls } = setup({ truth: [{ kind: 'ACTIVE', callId: 'x', callState: 'ACTIVE', startedAt: null }] });

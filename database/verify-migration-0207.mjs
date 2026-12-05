@@ -507,9 +507,13 @@ async function verifyCatalogue(report) {
       // RE-ANCHORED by INTEL-RECOVERY-01 (2026-12-02, a declared re-anchor): exactly 0210, the intelligence recovery, follows 0209.
       // RE-ANCHORED by MAP-RECOVERY-01 (2026-12-03, amendment R-5, FIX-2; a declared re-anchor): exactly 0211, the topic relations read, follows 0210.
       // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (2026-12-03; a declared re-anchor): exactly 0212 follows 0211. Previously: slice(-6), ending at 0211.
-      assert.deepEqual(files.slice(-7), [M0206, M0207, '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql', '0210_intel_recovery_01_v1.sql',
-        '0211_map_recovery_01_v1.sql', '0212_semantic_zoom_richness_01_v1.sql'],
-        '0207 follows 0206; exactly 0208 follows 0207, 0209 follows 0208, 0210 follows 0209, 0211 follows 0210, and 0212 follows 0211');
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-05; a declared re-anchor): exactly 0213 follows 0212 and 0214 follows 0213. Previously: slice(-7), ending at 0212.
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222, Addendum D, QAN-BL-INTEL-13, 2026-12-05; a declared re-anchor): exactly 0215 .. 0222, the CROSS-TOPIC-KNOWLEDGE-LINKS-01 migrations, follow 0214 in filename order (this pin had not been carried past 0214). Previously: slice(-9), ending at 0214.
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223, capture source order, QAN-BL-INTEL-13, 2026-12-05; a declared re-anchor found by the PR #427 bounded CI corrective action, record §18.15): 0223 follows 0222. Previously: ending at 0222.
+      assert.deepEqual(files.slice(-18), [M0206, M0207, '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql', '0210_intel_recovery_01_v1.sql',
+        '0211_map_recovery_01_v1.sql', '0212_semantic_zoom_richness_01_v1.sql', '0213_cross_topic_knowledge_links_01_v1.sql', '0214_cross_topic_knowledge_links_01_semantic_retrieval_v1.sql',
+        '0215_cross_topic_knowledge_links_01_adaptive_knowledge_context_v1.sql', '0216_cross_topic_knowledge_links_01_pgvector_v1.sql', '0217_cross_topic_knowledge_links_01_provider_call_termination_v1.sql', '0218_cross_topic_knowledge_links_01_rank_only_meaning_v1.sql', '0219_cross_topic_knowledge_links_01_thread_knowledge_keyset_v1.sql', '0220_cross_topic_knowledge_links_01_analysis_execution_v1.sql', '0221_cross_topic_knowledge_links_01_durable_semantic_recovery_v1.sql', '0222_cross_topic_knowledge_links_01_exact_input_revalidation_v1.sql', '0223_cross_topic_knowledge_links_01_capture_source_order_v1.sql'],
+        '0207 follows 0206; exactly 0208 follows 0207, 0209 follows 0208, 0210 follows 0209, 0211 follows 0210, 0212 follows 0211, 0213 follows 0212, 0214 follows 0213, and 0215 .. 0223 follow 0214');
     } else {
       assert.equal(files.at(-1), M0207, '0207 is the last migration');
       assert.equal(files.at(-2), M0206, '0207 follows 0206');

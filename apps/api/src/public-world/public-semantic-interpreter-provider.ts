@@ -9,19 +9,17 @@
 //
 // The port's own `createConfiguredPublicSemanticInterpreter` stays the refusing default; this is the only place a
 // provider is chosen. The placement is not a provider: it is the database's deterministic, free P-dom rule.
-import { accountedDeepSeekChatCompletionsClient } from '../ai-usage/accounted-provider-clients';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
-import { createDeepSeekClient } from '../model-router/providers/deepseek/deepseek-client';
-import { DeepSeekPublicSemanticInterpreter } from './deepseek-public-semantic-interpreter';
+import { createStructuredBrain } from '../model-router/structured-brain.factory';
+import { BrainPublicSemanticInterpreter } from './brain-public-semantic-interpreter';
 import { FakePublicSemanticInterpreter, type PublicSemanticInterpreter } from './public-semantic-interpreter';
-import { loadPublicSemanticInterpretationDeepSeekConfig } from './public-semantic-interpreter-provider.config';
+import { loadPublicSemanticInterpretationBrainConfig } from './public-semantic-interpreter-provider.config';
 
 export function createProductionPublicSemanticInterpreter(environment: NodeJS.ProcessEnv = process.env): PublicSemanticInterpreter {
   if (environment.NODE_ENV === 'test') return new FakePublicSemanticInterpreter();
   return deferredPublicSemanticInterpreter(() => {
-    const config = loadPublicSemanticInterpretationDeepSeekConfig(environment);
-    return new DeepSeekPublicSemanticInterpreter(config, accountedDeepSeekChatCompletionsClient(
-      createDeepSeekClient(config), 'PUBLIC_SEMANTIC_INTERPRETATION', productionAiProviderCallAccounting()));
+    const config = loadPublicSemanticInterpretationBrainConfig(environment);
+    return new BrainPublicSemanticInterpreter(config, createStructuredBrain('PUBLIC_SEMANTIC_INTERPRETATION', config, 'PUBLIC_SEMANTIC_INTERPRETATION', productionAiProviderCallAccounting()));
   });
 }
 

@@ -185,11 +185,11 @@ test('the API temporal boundary exists and holds no conversation-lifecycle autho
   assert.match(code, /throw new ConversationTemporalIntegrityError\('INVALID_FINALIZED_EXCHANGE_RELATION'\)/u);
   // The provider is created lazily, never at bootstrap.
   assert.match(code, /this\.binding \?\?= this\.createBinding\(\);/u);
-  assert.doesNotMatch(code, /OPENAI_API_KEY/u, 'no provider credential is read here');
+  assert.doesNotMatch(code, /OPENAI_API_KEY|DEEPSEEK_API_KEY/u, 'no provider credential is read here');
   // RE-ANCHORED by PROD-SEC-02: the lazy factory is registered inside guardForegroundBinding(...), which is itself lazy.
-  assert.match(conversationModule, /useValue: guardForegroundBinding\(deepSeekSegmentationBinding\)/u,
+  assert.match(conversationModule, /useValue: guardForegroundBinding\(brainSegmentationBinding\)/u,
     'the module registers the FACTORY, never its product, so nothing is constructed at bootstrap');
-  assert.doesNotMatch(stripComments(conversationModule), /useValue: deepSeekSegmentationBinding\(\)/u);
+  assert.doesNotMatch(stripComments(conversationModule), /useValue: brainSegmentationBinding\(\)/u);
 });
 
 test('turn handling is two distinct technical phases', () => {
@@ -219,7 +219,11 @@ test('the temporal HTTP surface is delivery and catch-up only', () => {
   assert.match(code, /@Get\('sessions\/:sessionId\/temporal\/events'\)/u);
   // (T-03D added the LF transition catch-up read beside the two T-03A2 reads.)
   assert.match(code, /@Get\('sessions\/:sessionId\/temporal\/live-focus-events'\)/u);
-  assert.equal((code.match(/@Get\(|@Post\(|@Patch\(|@Put\(|@Delete\(/gu) ?? []).length, 3, 'exactly three read routes');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (the Product Owner's Final Decisions, 2026-12-03, D-CTKL-02 / S2;
+  // was: exactly three read routes): the additive temporal snapshot v2 - v1's answer plus the World Semantic Clock version
+  // - is a fourth READ, delivery only; v1 is untouched for installed builds.
+  assert.match(code, /@Get\('sessions\/:sessionId\/temporal\/v2'\)/u);
+  assert.equal((code.match(/@Get\(|@Post\(|@Patch\(|@Put\(|@Delete\(/gu) ?? []).length, 4, 'exactly four read routes');
   assert.match(code, /@UseGuards\(SupabaseAuthGuard\)/u, 'all routes are authenticated');
   for (const forbidden of ['/timeline', '/history', '/projection', 'WebSocket', 'Sse', '@Sse', 'EventEmitter', 'observable']) {
     assert.ok(!code.includes(forbidden), `the temporal surface must not expose ${forbidden}`);
@@ -262,9 +266,13 @@ test('FIX-T03A2-02: the transport binds every decoded response to the requested 
   const api = mobileCode['temporal-api.ts'];
   // Both routes bind, and they bind BEFORE returning a value.
   // (T-03D added the LF catch-up route under the same binding rule.)
-  assert.equal((api.match(/assertRequestedSession\(sessionId, /gu) ?? []).length, 3,
-    'the snapshot route and both catch-up routes each bind the requested Session');
-  assert.match(api, /assertRequestedSession\(sessionId, decoded\.value\.sessionId, 'snapshot'\);\s*\n\s*return decoded\.value;/u);
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 re-anchor (2026-12-05, amendment C-2.5): the temporal v2 snapshot route
+  // (`fetchSessionTemporalStateV2`, v1 plus the World Semantic Clock `worldVersion`) is a FOURTH route under the SAME
+  // binding rule - it binds the requested Session before returning, exactly as the v1 snapshot does, so both snapshot
+  // routes are pinned below. The rule is not weakened: every route still binds, and the count stays exact.
+  assert.equal((api.match(/assertRequestedSession\(sessionId, /gu) ?? []).length, 4,
+    'both snapshot routes (v1, v2) and both catch-up routes each bind the requested Session');
+  assert.equal((api.match(/assertRequestedSession\(sessionId, decoded\.value\.sessionId, 'snapshot'\);\s*\n\s*return decoded\.value;/gu) ?? []).length, 2);
   assert.equal((api.match(/assertRequestedSession\(sessionId, decoded\.value\.sessionId, 'response'\);\s*\n\s*return decoded\.value\.events;/gu) ?? []).length, 2);
   assert.match(api, /reason: 'INVALID_IDENTITY'/u, 'a foreign-Session payload is an identity rejection');
   assert.match(api, /throw new TemporalTransportError\(\{/u, 'and it fails closed rather than returning a value');

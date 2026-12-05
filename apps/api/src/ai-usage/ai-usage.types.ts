@@ -83,6 +83,26 @@ export const ABSENT_AI_USAGE: NormalizedAiUsage = Object.freeze({ completeness: 
 /** How one attempt ended, as the settlement command records it. */
 export type AiProviderCallOutcome = 'SUCCEEDED' | 'FAILED' | 'CANCELLED_BEFORE_PROVIDER';
 
+/**
+ * CTKL-01 (F-5, migration 0217): WHICH end an attempt that reached the provider had, content-free. COMPLETED and REFUSED
+ * settle SUCCEEDED; every other end settles FAILED (its reported usage is still kept and rated).
+ */
+export const AI_PROVIDER_CALL_TERMINATIONS = [
+  'COMPLETED', 'REFUSED', 'INCOMPLETE', 'PROVIDER_FAILED', 'UNTERMINATED', 'CANCELLED', 'TIMED_OUT', 'TRANSPORT_FAILED',
+] as const;
+export type AiProviderCallTermination = typeof AI_PROVIDER_CALL_TERMINATIONS[number];
+
+/** The end of one attempt the transport returned (or threw): its outcome follows from the termination. */
+export interface AiProviderCallEnd {
+  readonly termination: AiProviderCallTermination;
+  /** Whether any answer text reached the caller before the end (a FAILED attempt with output is a partial delivery). */
+  readonly outputReceived: boolean;
+}
+
+export function aiProviderCallEndOutcome(end: AiProviderCallEnd): 'SUCCEEDED' | 'FAILED' {
+  return end.termination === 'COMPLETED' || end.termination === 'REFUSED' ? 'SUCCEEDED' : 'FAILED';
+}
+
 /** The closed lifecycle of a call (migration 0135 `ai_provider_calls_state_check`). */
 export const AI_PROVIDER_CALL_STATES = [
   'PENDING',
@@ -101,12 +121,13 @@ export type AiCostRatingState = typeof AI_COST_RATING_STATES[number];
 /** The production Credit state. While no Product-authorized policy is active, it is this - never "0 Credits". */
 export const CREDIT_POLICY_NOT_ACTIVATED = 'CREDIT_POLICY_NOT_ACTIVATED';
 
-/** What one external attempt is, decided by server authority only - never by a request body. */
-export interface AiProviderCallDescriptor {
-  readonly provider: AiProvider;
-  readonly requestedModel: string;
-  readonly featureFamily: AiFeatureFamily;
-}
+/**
+ * What one external attempt is, decided by server authority only - never by a request body. A text attempt names its
+ * provider's one text operation implicitly; an embedding attempt (CTKL-01, 0214) names its operation and its family.
+ */
+export type AiProviderCallDescriptor =
+  | { readonly provider: AiProvider; readonly requestedModel: string; readonly featureFamily: AiFeatureFamily; readonly operation?: undefined }
+  | { readonly provider: 'OPENAI'; readonly requestedModel: string; readonly featureFamily: AiEmbeddingFeatureFamily; readonly operation: AiEmbeddingOperation };
 
 /** The model identity rule shared with every provider configuration and with migration 0135. */
 export const AI_MODEL_IDENTITY = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
@@ -127,9 +148,9 @@ export const AI_VOICE_PROVIDER_OPERATIONS = {
 export type AiVoiceProvider = keyof typeof AI_VOICE_PROVIDER_OPERATIONS;
 export type AiVoiceOperation = typeof AI_VOICE_PROVIDER_OPERATIONS[AiVoiceProvider][number];
 
-/** Every operation each provider may name in the ledger (migration 0184 `ai_provider_operation_is_known_v1`). */
+/** Every operation each provider may name in the ledger (migration 0184 `ai_provider_operation_is_known_v1`, widened by 0214). */
 export const AI_LEDGER_PROVIDER_OPERATIONS: Readonly<Record<AiProvider | AiVoiceProvider, readonly string[]>> = {
-  OPENAI: [AI_PROVIDER_OPERATION.OPENAI],
+  OPENAI: [AI_PROVIDER_OPERATION.OPENAI, 'OPENAI_EMBEDDINGS_CREATE'],
   ANTHROPIC: [AI_PROVIDER_OPERATION.ANTHROPIC],
   GEMINI: [AI_PROVIDER_OPERATION.GEMINI, ...AI_VOICE_PROVIDER_OPERATIONS.GEMINI],
   DEEPSEEK: [AI_PROVIDER_OPERATION.DEEPSEEK],
@@ -145,8 +166,27 @@ export const AI_VOICE_FEATURE_FAMILIES = [
 ] as const;
 export type AiVoiceFeatureFamily = typeof AI_VOICE_FEATURE_FAMILIES[number];
 
-/** Exactly migration 0184's `ai_provider_calls_feature_family_check`. */
-export const AI_LEDGER_FEATURE_FAMILIES = [...AI_FEATURE_FAMILIES, ...AI_VOICE_FEATURE_FAMILIES] as const;
+// ---------------------------------------------------------------------------------------------------------------------
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214; the Product Owner's directive, 2026-12-04): the EMBEDDING ledger
+// vocabulary. Like the voice section, it is kept beside the text registries: the text path's single operation per provider,
+// its families and its kinds are unchanged. An embedding is an OpenAI operation of its own whose COMPLETE usage is exactly
+// INPUT_TOKEN (an embedding has no output and no prompt cache), so it settles through settle v2
+// (`ai_complete_usage_kinds_v2(provider, operation)`), never through the provider-partitioned v1.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** The one embedding operation (text-embedding-3-small through the OpenAI Embeddings API). */
+export const AI_EMBEDDING_OPERATION = 'OPENAI_EMBEDDINGS_CREATE' as const;
+export type AiEmbeddingOperation = typeof AI_EMBEDDING_OPERATION;
+
+/** The capability that spends an embedding call: indexing a Reading, and embedding a turn's words to retrieve candidates. */
+export const AI_EMBEDDING_FEATURE_FAMILIES = ['READING_RETRIEVAL_EMBEDDING'] as const;
+export type AiEmbeddingFeatureFamily = typeof AI_EMBEDDING_FEATURE_FAMILIES[number];
+
+/** The kinds a COMPLETE embedding usage carries (migration 0214 `ai_complete_usage_kinds_v2`). */
+export const AI_EMBEDDING_COMPLETE_USAGE_KINDS: readonly AiUsageKind[] = ['INPUT_TOKEN'];
+
+/** Exactly the latest `ai_provider_calls_feature_family_check` (0184's, widened by 0204 and by 0214). */
+export const AI_LEDGER_FEATURE_FAMILIES = [...AI_FEATURE_FAMILIES, ...AI_VOICE_FEATURE_FAMILIES, ...AI_EMBEDDING_FEATURE_FAMILIES] as const;
 
 /**
  * The voice billable kinds:

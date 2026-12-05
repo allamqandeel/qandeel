@@ -5,12 +5,11 @@
 //   when the judge is composed: where DeepSeek may not run (a production process, an undeclared mode, no key) there is NO
 //   judge, and with no judge the reply collects no personal knowledge at all — an item that could not be checked is never
 //   used, and the reply is exactly what it was before CP3.
-import { accountedDeepSeekChatCompletionsClient } from '../ai-usage/accounted-provider-clients';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import type { SharedDisclosureCheckRequest, SharedDisclosureJudge } from '../connected-worlds/member-knowledge/shared-member-knowledge.types';
-import { createDeepSeekClient } from '../model-router/providers/deepseek/deepseek-client';
-import { DeepSeekSharedDisclosureJudge, sharedDisclosureCheckResult } from './deepseek-shared-disclosure-judge';
-import { loadSharedDisclosureJudgeDeepSeekConfig, type SharedSocialMemoryDeepSeekConfig } from './shared-social-memory-provider.config';
+import { createStructuredBrain } from '../model-router/structured-brain.factory';
+import { BrainSharedDisclosureJudge, sharedDisclosureCheckResult } from './brain-shared-disclosure-judge';
+import { loadSharedDisclosureJudgeBrainConfig, type SharedSocialMemoryBrainConfig } from './shared-social-memory-provider.config';
 
 /**
  * The deterministic test checker (NODE_ENV=test only; R4): a span is ENTAILED when its predicate contains its item's exact
@@ -34,12 +33,11 @@ export class FakeSharedDisclosureJudge implements SharedDisclosureJudge {
 /** The application's judge, or null where none may run. */
 export function createConfiguredSharedDisclosureJudge(environment: NodeJS.ProcessEnv = process.env): SharedDisclosureJudge | null {
   if (environment.NODE_ENV === 'test') return new FakeSharedDisclosureJudge();
-  let config: SharedSocialMemoryDeepSeekConfig;
+  let config: SharedSocialMemoryBrainConfig;
   try {
-    config = loadSharedDisclosureJudgeDeepSeekConfig(environment);
+    config = loadSharedDisclosureJudgeBrainConfig(environment);
   } catch {
     return null;
   }
-  return new DeepSeekSharedDisclosureJudge(config, accountedDeepSeekChatCompletionsClient(
-    createDeepSeekClient(config), 'SHARED_DISCLOSURE_JUDGE', productionAiProviderCallAccounting()));
+  return new BrainSharedDisclosureJudge(config, createStructuredBrain('SHARED_DISCLOSURE_JUDGE', config, 'SHARED_DISCLOSURE_JUDGE', productionAiProviderCallAccounting()));
 }

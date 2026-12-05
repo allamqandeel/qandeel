@@ -32,12 +32,13 @@ import { DataApiError } from '../../src/conversation/supabase-data-api.service';
 import { DatabaseBackgroundPermitGate } from '../../src/live-analysis/background-permits';
 import { CallAttentionRepository } from '../../src/live-attention/call-attention.repository';
 import { CallAttentionTracker } from '../../src/live-attention/call-attention.tracker';
-import { DeepSeekAttentionEvaluator, loadAttentionDeepSeekConfig } from '../../src/live-attention/deepseek-attention-evaluator';
+import { BrainAttentionEvaluator, loadAttentionBrainConfig } from '../../src/live-attention/brain-attention-evaluator';
 import {
   estimatedSpendUsd, type AttentionDevelopment, type AttentionEvaluationInput, type AttentionEvaluationResult, type AttentionEvaluator,
   type AttentionObservation, type AttentionUsage, type ProvisionalAttentionConfig,
 } from '../../src/live-attention/provisional-attention.types';
 import { createDeepSeekClient } from '../../src/model-router/providers/deepseek/deepseek-client';
+import { deepSeekStructuredBrain } from '../../src/model-router/providers/deepseek/deepseek-structured-brain';
 import type { LiveCallAttentionDisclosure } from '../../src/voice/call-turn/live-call-attention.port';
 import { CORPUS, RECALL_GATE, corpusWords, type Scenario, type Segment, type Track } from './corpus';
 
@@ -760,16 +761,18 @@ async function main(): Promise<void> {
     if (process.env.INTEL_LIVE_01_PAID !== 'AUTHORISED') throw new Error('INTEL_LIVE_01_PROOF_REFUSED: the paid run needs INTEL_LIVE_01_PAID=AUTHORISED');
     const keyFile = process.env.INTEL_LIVE_01_DEEPSEEK_KEY_FILE;
     if (!keyFile) throw new Error('INTEL_LIVE_01_DEEPSEEK_KEY_FILE is required');
-    const env = { ...process.env, DEEPSEEK_API_KEY: readFileSync(keyFile, 'utf8').trim(), DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY' };
-    const config = loadAttentionDeepSeekConfig(env);
-    const client = createDeepSeekClient(config);
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01: this paid corpus run is DeepSeek's recorded evidence (INTEL-LIVE-01), so it selects DeepSeek
+    // explicitly; the evaluator is the one provider-neutral evaluator over DeepSeek's structured transport.
+    const env = { ...process.env, MODEL_PROVIDER: 'deepseek', DEEPSEEK_API_KEY: readFileSync(keyFile, 'utf8').trim(), DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY' };
+    const config = loadAttentionBrainConfig(env);
+    const client = deepSeekStructuredBrain(createDeepSeekClient(config));
     meter = new SpendMeter(Number(process.env.INTEL_LIVE_01_DEEPSEEK_CEILING_USD ?? 0.28));
     const inputs: Record<string, unknown[]> = {};
     for (const id of RECALL_GATE) {
       const s = CORPUS.find((x) => x.id === id)!;
       const seen: unknown[] = [];
       inputs[id] = seen;
-      const real = meter.guard(new DeepSeekAttentionEvaluator(config, client));
+      const real = meter.guard(new BrainAttentionEvaluator(config, client));
       const recording: AttentionEvaluator = {
         evaluate: async (input, signal) => {
           const r = await real.evaluate(input, signal);

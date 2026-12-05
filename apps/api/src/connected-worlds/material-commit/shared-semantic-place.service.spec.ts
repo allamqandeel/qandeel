@@ -106,7 +106,7 @@ describe('SHARED-VIS-01 — one semantic pass over the frozen I-03 chain', () =>
   });
 
   it('S8A-04 CP2 §7: the application’s placer, where DeepSeek may not run, stops the pass before its lease, read or spend', async () => {
-    for (const environment of [{ NODE_ENV: 'production', DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'sk-test' }, { NODE_ENV: 'development' }]) {
+    for (const environment of [{ NODE_ENV: 'production', MODEL_PROVIDER: 'deepseek', DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'sk-test' }, { NODE_ENV: 'development' }]) {
       const { service, rpcs, reads } = harness({ placer: createConfiguredSharedSpatialPlacer(environment) });
       expect(await service.weave(REQUEST)).toEqual({ state: 'NOT_RUN', reason: 'NO_PROVIDER' });
       expect(rpcs).toEqual([]);

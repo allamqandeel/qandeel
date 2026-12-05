@@ -1,6 +1,6 @@
 import { readOggOpus } from './codec/ogg-opus';
 import { LiveCallConnection, LiveCallRegistry, tokenDeadline, type CallTransport } from './live-call.connection';
-import { NULL_LIVE_CALL_SPEECH_SINK, type LiveCallSpeechSink, type PlayoutVerdict, type TextTurnVerdict } from './live-call-speech.port';
+import { NULL_LIVE_CALL_SPEECH_SINK, type LiveCallSpeechSink, type LiveCallTurnChannel, type PlayoutVerdict, type TextTurnVerdict } from './live-call-speech.port';
 import { encodeAudioFrame, LIVE_CALL_CLOSE } from './live-call.protocol';
 import { InMemoryCallAuthority, ManualClock } from './testing/in-memory-call-authority';
 import { syntheticUplinkPackets } from './testing/synthetic-voice';
@@ -57,7 +57,9 @@ interface Harness {
   texts: Array<{ clientTurnId: string; text: string }>;
   textVerdict: { value: TextTurnVerdict };
   drains: string[];
-  connect: (opts?: { userId?: string; tokenExpiresAt?: number; registry?: LiveCallRegistry }) => { connection: LiveCallConnection; transport: FakeTransport };
+  /** CTKL-01 (D-CTKL-05): every channel the speech sink was opened with. */
+  channels: LiveCallTurnChannel[];
+  connect: (opts?: { userId?: string; tokenExpiresAt?: number; registry?: LiveCallRegistry; timeZone?: string }) => { connection: LiveCallConnection; transport: FakeTransport };
 }
 
 function harness(authenticate: (authorization: string) => Promise<{ userId: string }> = async () => ({ userId: USER })): Harness {
@@ -73,8 +75,9 @@ function harness(authenticate: (authorization: string) => Promise<{ userId: stri
   const texts: Harness['texts'] = [];
   const textVerdict: Harness['textVerdict'] = { value: { kind: 'COMMITTED' } };
   const drains: string[] = [];
+  const channels: LiveCallTurnChannel[] = [];
   const speech: LiveCallSpeechSink = {
-    open: () => ({
+    open: (channel) => (channels.push(channel), {
       push: (_pcm, captureMs) => void pushed.push(captureMs),
       playout: async (input) => { playouts.push(input); return verdict.value; },
       bargeIn: async (input) => { bargeIns.push(input); return 'APPLIED'; },
@@ -84,14 +87,14 @@ function harness(authenticate: (authorization: string) => Promise<{ userId: stri
     }),
   };
   return {
-    authority, clock, registry, signals, kicks, pushed, playouts, verdict, bargeIns, texts, textVerdict, drains,
+    authority, clock, registry, signals, kicks, pushed, playouts, verdict, bargeIns, texts, textVerdict, drains, channels,
     connect: (opts = {}) => {
       const transport = new FakeTransport();
       const connection = new LiveCallConnection(transport, opts.userId ?? USER, opts.tokenExpiresAt ?? clock.now() + 3_600_000, {
         store: authority, media: authority, speech, authenticate, registry: opts.registry ?? registry, clock,
         signal: (op, outcome) => void signals.push(`${op}:${outcome}`),
         analysisKick: (sessionId) => void kicks.push(sessionId),
-      });
+      }, '', opts.timeZone);
       return { connection, transport };
     },
   };
@@ -127,6 +130,24 @@ async function activeCall(h: Harness) {
 }
 
 describe('S8B-05 CP1 one live call connection (protocol v1 over the call authority)', () => {
+  // CTKL-01 (D-CTKL-05): the upgrade's validated zone reaches the call turn engine on the channel; none, no key at all.
+  it('opens the speech sink with the upgrade\'s time zone on the channel, and with none when the upgrade carried none', async () => {
+    const zoned = harness();
+    const { connection } = zoned.connect({ timeZone: 'Africa/Cairo' });
+    connection.onText(hello());
+    await settle();
+    await audio(zoned, connection, 1, 0, 1, 0, 0);
+    expect(zoned.channels).toHaveLength(1);
+    expect(zoned.channels[0]!.timeZone).toBe('Africa/Cairo');
+    const plain = harness();
+    const other = plain.connect().connection;
+    other.onText(hello());
+    await settle();
+    await audio(plain, other, 1, 0, 1, 0, 0);
+    expect(plain.channels).toHaveLength(1);
+    expect('timeZone' in plain.channels[0]!).toBe(false);
+  });
+
   it('begins CONNECTING, activates on the first audio, records the USER track and ends on END', async () => {
     const h = harness();
     const { connection, transport } = h.connect();

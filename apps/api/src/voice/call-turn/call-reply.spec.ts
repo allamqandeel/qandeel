@@ -21,7 +21,7 @@ async function until(condition: () => boolean, ms = 3_000): Promise<void> {
   }
 }
 
-async function exchange(synthesis: FakeCallSynthesisOptions = {}) {
+async function exchange(synthesis: FakeCallSynthesisOptions = {}, extra: Partial<ConstructorParameters<typeof CallReply>[0]> = {}) {
   const store = new InMemoryCallTurnStore();
   const channel = new FakeCallTurnChannel();
   channel.captureMs = 5_000;
@@ -32,6 +32,7 @@ async function exchange(synthesis: FakeCallSynthesisOptions = {}) {
   await store.storeSafety({ callTurnIndex: committed.callTurnIndex!, disposition: 'ALLOW' });
   const reply = new CallReply({
     store, route: fakeCallSynthesisRoute(adapter), channel, signal: (op, outcome) => signals.push(`${op}:${outcome}`), observe: (e) => events.push(e), now: Date.now,
+    ...extra,
   }, committed.callTurnIndex!);
   const finished = () => store.calls.includes('finishGeneration');
   /** Confirms the sent packets `from..to` (exclusive), each at its end. */
@@ -166,5 +167,81 @@ describe('S8B-05 CP2 a call reply: synthesis, REPLY_AUDIO, PLAYOUT truth and the
     expect(terms).toEqual([...new Set(terms)]);
     expect(terms.every((t) => t === t.toLowerCase() && t.length >= 2 && t.length <= 48)).toBe(true);
     expect(callRetrievalTerms('كلمة '.repeat(200)).length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe('CTKL-01 QAN-BL-VOICE-10 a call reply that produced no speech is never silent', () => {
+  const line = (id: 'CALL-R-01' | 'CALL-R-02' | 'CALL-R-03' | 'CALL-R-EN', n: number) => ({ id, packets: Array.from({ length: n }, (_, i) => Buffer.from([i + 1])) });
+
+  it('the generation own failure kind chooses the line, played before the close, once', async () => {
+    const asked: string[] = [];
+    const h = await exchange({}, { failureLine: (cause) => { asked.push(cause); return line('CALL-R-03', 3); } });
+    h.reply.generationEnded('FAILED', 'TIMEOUT');
+    h.reply.generationEnded('FAILED', 'PERMANENT');
+    await until(() => h.ends().length === 1);
+    expect(asked).toEqual(['TIMEOUT']);
+    expect(h.channel.replyAudio).toHaveLength(3);
+    expect(h.events.find((e) => e.kind === 'FAILURE_LINE')).toMatchObject({ line: 'CALL-R-03', cause: 'TIMEOUT', chunks: 3 });
+    expect(h.ends()[0]).toMatchObject({ chunks: 3, deliveryState: 'FAILED' });
+  });
+
+  it('a FAILED generation without a kind is UNKNOWN; a generated text whose voice never came is SPEECH', async () => {
+    const asked: string[] = [];
+    const failing = await exchange({}, { failureLine: (cause) => { asked.push(cause); return null; } });
+    failing.reply.generationEnded('FAILED');
+    await until(() => failing.ends().length === 1);
+    const speech = await exchange({ failFirst: 99 }, { failureLine: (cause) => { asked.push(cause); return null; } });
+    speech.reply.release(FIRST, CALM);
+    speech.reply.generationEnded('COMPLETE');
+    await until(() => speech.ends().length === 1);
+    expect(asked).toEqual(['UNKNOWN', 'SPEECH']);
+    expect(speech.ends()[0]).toMatchObject({ deliveryState: 'FAILED' });
+  });
+
+  it('no line after delivered speech: a reply cut after its first audio closes without any announcement', async () => {
+    const asked: string[] = [];
+    const h = await exchange({}, { failureLine: (cause) => { asked.push(cause); return line('CALL-R-02', 2); } });
+    h.reply.release(FIRST, CALM);
+    await until(() => h.channel.replyAudio.length > 0);
+    h.reply.generationEnded('FAILED', 'TRANSIENT');
+    await h.play(0, h.channel.replyAudio.length);
+    await until(() => h.ends().length === 1);
+    expect(asked).toEqual([]);
+    expect(h.events.some((e) => e.kind === 'FAILURE_LINE')).toBe(false);
+  });
+
+  it('an interrupted reply plays nothing and never finishes (the close that follows keeps what was heard)', async () => {
+    const asked: string[] = [];
+    const h = await exchange({}, { failureLine: (cause) => { asked.push(cause); return line('CALL-R-02', 2); } });
+    h.reply.interrupt(100);
+    h.reply.generationEnded('FAILED', 'INTERRUPTED');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(asked).toEqual([]);
+    expect(h.channel.replyAudio).toEqual([]);
+    expect(h.finished()).toBe(false);
+  });
+
+  it('a finish the authority cannot take now is retried on the bounded schedule, and the line does not wait for it', async () => {
+    const delays: number[] = [];
+    const h = await exchange({}, { failureLine: () => line('CALL-R-01', 1), sleep: async (ms) => { delays.push(ms); } });
+    const finish = h.store.finishGeneration.bind(h.store);
+    let refusals = 2;
+    h.store.finishGeneration = async (input) => { if (refusals-- > 0) throw new Error('unavailable'); return finish(input); };
+    h.reply.generationEnded('FAILED', 'UNAVAILABLE');
+    await until(() => h.ends().length === 1);
+    expect(delays).toEqual([250, 500]);
+    expect(h.channel.replyAudio).toHaveLength(1);
+    expect(h.ex().closed).toMatchObject({ deliveryState: 'FAILED', reason: 'GENERATION_FAILED' });
+  });
+
+  it('a close that keeps failing stops after the last bounded attempt (never an endless loop), the line already heard', async () => {
+    const delays: number[] = [];
+    const h = await exchange({}, { failureLine: () => line('CALL-R-03', 3), sleep: async (ms) => { delays.push(ms); } });
+    h.store.close = async () => { throw new Error('unavailable'); };
+    h.reply.generationEnded('FAILED', 'TRANSIENT');
+    await until(() => h.signals.includes('close:unavailable'));
+    expect(delays).toEqual([250, 500, 1_000, 2_000, 4_000]);
+    expect(h.channel.replyAudio).toHaveLength(3);
+    expect(h.ends()).toEqual([]);
   });
 });

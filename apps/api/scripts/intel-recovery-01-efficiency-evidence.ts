@@ -16,7 +16,7 @@
 //
 // Run: node node_modules/ts-node/dist/bin.js --project apps/api/tsconfig.scripts.json apps/api/scripts/intel-recovery-01-efficiency-evidence.ts
 
-import { ATTENTION_SCHEMA, attentionData, ATTENTION_INSTRUCTIONS, ATTENTION_MAX_OUTPUT_TOKENS, MAX_DEVELOPMENTS_PER_EVALUATION, MAX_LABEL_CHARS } from '../src/live-attention/deepseek-attention-evaluator';
+import { ATTENTION_SCHEMA, attentionData, ATTENTION_INSTRUCTIONS, ATTENTION_MAX_OUTPUT_TOKENS, MAX_DEVELOPMENTS_PER_EVALUATION, MAX_LABEL_CHARS } from '../src/live-attention/brain-attention-evaluator';
 import { ATTENTION_CONFIDENCES, ATTENTION_KINDS, type AttentionEvaluationInput } from '../src/live-attention/provisional-attention.types';
 import { CALL_ANALYSIS_POLICY } from '../src/live-analysis/call-analysis.worker';
 import { advanceAttentionWindow } from '../src/live-attention/call-attention.tracker';

@@ -61,7 +61,7 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import type { ConversationLiveDelivery, ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent } from '@qandeel/runtime';
 import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/conversation.types';
-import { enterForegroundTurnWork, ForegroundTurnDeadlineExceededError } from '../conversation/foreground-turn-work';
+import { enterForegroundTurnWork, ForegroundTurnDeadlineExceededError, heldForegroundTurnWorkLease } from '../conversation/foreground-turn-work';
 import { ConversationUnitCommitmentService } from '../conversation-unit/conversation-unit-commitment.service';
 import type { CuSegmentationBinding, CuSegmentationBindingFactory } from '../conversation-unit/conversation-temporal-establishment.service';
 import { CommitmentRejectedError, type CommitConversationUnitsRequest, type CommittedConversationUnitEventRow } from '../conversation-unit/conversation-unit.types';
@@ -263,11 +263,37 @@ export class ConversationSemanticEstablishmentService {
       await this.catchUpWrittenExchanges(userId, userTurn);
       return { ...result, temporal: await this.establishWritten(userId, userTurn, assistantTurn) };
     } catch (error) {
+      // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): the failed exchange (with every earlier unestablished one of
+      // its session) is handed to the durable analysis order, so it is established whether or not the person ever sends
+      // another message. Once it is durably owned, the request answers like the deferral above: the reply, no temporal.
+      if (await this.recoverDurably(userId, userTurn, assistantTurn)) return result;
       if (error instanceof ConversationSemanticIntegrityError || error instanceof ConversationThreadLifecycleIntegrityError || error instanceof ConversationThreadIntegrityError) {
         throw new ServiceUnavailableException('Conversation semantic establishment failed an integrity check.', { cause: error });
       }
       throw new ServiceUnavailableException('Conversation semantic establishment is unavailable.', { cause: error });
     }
+  }
+
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): true when the durable order now owns the exchange (ENQUEUED, or ALREADY_QUEUED).
+   * The request names its own work lease, so the database passes over it. Anything else (another request still working,
+   * an exchange already established, a live call, an enqueue that did not land) keeps today's retryable unavailability.
+   */
+  private async recoverDurably(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<boolean> {
+    const enqueue = this.repository.enqueueTextExchangeRecovery?.bind(this.repository);
+    if (!enqueue) return false;
+    let outcome: string;
+    try {
+      outcome = await enqueue({
+        userId, sessionId: userTurn.session_id, userTurnId: userTurn.id, assistantTurnId: assistantTurn.id,
+        ownWorkLeaseId: heldForegroundTurnWorkLease(userTurn.id),
+      });
+    } catch {
+      return false;
+    }
+    if (outcome !== 'ENQUEUED' && outcome !== 'ALREADY_QUEUED') return false;
+    await this.record(userId, userTurn, 'TEXT', 'DEFERRED', null, [], null);
+    return true;
   }
 
   /** INTEL-RECOVERY-01: DEFERRED (or already queued) when the exchange joined the session's analysis order. */
@@ -471,7 +497,8 @@ export class ConversationSemanticEstablishmentService {
         // sequential Thread layer + LF, one Thread, one final Thread-layer and
         // one LF canonicalization.
         const evaluated = await this.evaluateExchange(userTurn.session_id, userId, halves, context, mode, notes);
-        // K. One integrated commit against BOTH exact tokens the context carried.
+        // K. One integrated commit against the context's exact input versions (current_sp and the world Thread identity
+        // version; CTKL-01 0222: the Same-SP sequence is no input).
         const committed = await this.repository.commitFinalizedExchangeWithFullSemanticChain({
           sessionId: userTurn.session_id,
           userId,
@@ -495,7 +522,6 @@ export class ConversationSemanticEstablishmentService {
           ...evaluated.lifecycleProvenance,
           ...evaluated.liveFocusProvenance,
           expectedCurrentSp: context.token.currentSp,
-          expectedSameSpEventSequence: context.token.sameSpEventSequence,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
         });
         await this.recordUnderstandings(userId, userTurn.session_id, notes,
@@ -571,7 +597,7 @@ export class ConversationSemanticEstablishmentService {
       try {
         // F -> J for the one half, against ONE context: no later turn is visible to it.
         const { halves: [evaluated], provenance } = await this.evaluateHalves(turn.session_id, userId, [half], context, mode, notes);
-        // K. One half commit against BOTH exact tokens the context carried.
+        // K. One half commit against the context's exact input versions (current_sp and the world Thread identity version).
         const committed = await commit({
           ...coordinates,
           units: half.batch.units,
@@ -585,7 +611,6 @@ export class ConversationSemanticEstablishmentService {
           ...provenance.lifecycleProvenance,
           ...provenance.liveFocusProvenance,
           expectedCurrentSp: context.token.currentSp,
-          expectedSameSpEventSequence: context.token.sameSpEventSequence,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
         });
         // A half's units take consecutive positions from its event's first SP, in unit order (0065's allocator).
@@ -1035,7 +1060,7 @@ const EMPTY_HALF_REPLAY: Omit<CommitCallHalfWithFullSemanticChainRequest, 'sessi
   threadEvaluatorVersion: '', threadPolicyVersion: '', threadProvider: '', threadModel: '', threadPromptVersion: '', threadSchemaVersion: 0,
   continuityEvaluatorVersion: '', continuityPolicyVersion: '', continuityProvider: '', continuityModel: '', continuityPromptVersion: '',
   continuitySchemaVersion: 0, lifecycleReducerVersion: '', lfReducerVersion: '',
-  expectedCurrentSp: null, expectedSameSpEventSequence: 0, expectedWorldThreadIdentityVersion: 0,
+  expectedCurrentSp: null, expectedWorldThreadIdentityVersion: 0,
 });
 
 /**

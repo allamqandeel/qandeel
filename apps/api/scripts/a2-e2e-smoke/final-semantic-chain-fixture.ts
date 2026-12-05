@@ -89,12 +89,16 @@ export interface EstablishedExchange {
  * production coordinator of migration 0071, exactly as the foreground
  * establishment phase does after the durable ConversationTurnCompleted
  * publication. Returns the resulting Live Head.
+ *
+ * RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0222, Addendum D; declared): the production coordinator is now
+ * its v2 - v1 without the Same-SP sequence argument, revalidating exactly current_sp and the world Thread identity
+ * version. v1 is executable by no role, so the fixture calls v2 with the two exact input versions.
  */
 export async function establishFinalSemanticChain(
   db: SmokeDbSession, exchange: FinalizedExchangeSemantics,
 ): Promise<EstablishedExchange> {
-  const [clock] = await db.observer<{ current_sp: number | null; seq: string }>(
-    'SELECT current_sp, same_sp_event_sequence::text AS seq FROM public.session_semantic_clocks WHERE session_id = $1 AND user_id = $2',
+  const [clock] = await db.observer<{ current_sp: number | null }>(
+    'SELECT current_sp FROM public.session_semantic_clocks WHERE session_id = $1 AND user_id = $2',
     [exchange.sessionId, exchange.userId]);
   const [identity] = await db.observer<{ version: string }>(
     'SELECT COALESCE((SELECT current_version FROM public.conversation_world_thread_identity_clocks WHERE user_id = $1), 0)::text AS version',
@@ -103,9 +107,9 @@ export async function establishFinalSemanticChain(
   const assistantUnitId = randomUUID();
   const [committed] = await db.asRole<{ live_head: number }>(
     'service_role',
-    `SELECT * FROM public.commit_finalized_exchange_with_full_semantic_chain_v1(
+    `SELECT * FROM public.commit_finalized_exchange_with_full_semantic_chain_v2(
       $1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,
-      $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44)`,
+      $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43)`,
     [
       exchange.sessionId, exchange.userId,
       exchange.userTurnId, randomUUID(),
@@ -121,7 +125,7 @@ export async function establishFinalSemanticChain(
       JSON.stringify([noThreadAction(assistantUnitId)]),
       JSON.stringify([noLiveFocus(assistantUnitId)]),
       ...PROVENANCE, ...FOCUS_PROVENANCE, ...THREAD_PROVENANCE, ...CONTINUITY_PROVENANCE, LF_REDUCER_VERSION,
-      clock?.current_sp ?? null, Number(clock?.seq ?? 0), identity?.version ?? '0',
+      clock?.current_sp ?? null, identity?.version ?? '0',
     ]);
   if (typeof committed?.live_head !== 'number') {
     throw new Error('FINAL semantic establishment fixture did not commit the exchange');

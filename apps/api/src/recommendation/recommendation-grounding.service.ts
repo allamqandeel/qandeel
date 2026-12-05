@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CONFIDENCE_MISSING_INFORMATION_CODES, CONFIDENCE_POLICY_VERSION } from '../hypothesis/confidence.types';
-import { MAX_MODEL_HYPOTHESES, type HypothesisReasoningContext, type HypothesisReasoningItem, type HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
+import { type HypothesisReasoningContext, type HypothesisReasoningItem, type HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
+import { MAX_READING_CONTEXT_CANDIDATES } from '../hypothesis/hypothesis.types';
 import { RECOMMENDATION_ACTIONABLE_MISSING_INFORMATION_CODES, RECOMMENDATION_GROUNDING_CONTRACT_VERSION, RecommendationGroundingInvariantError, type RecommendationGroundingResult } from './recommendation-grounding.types';
 
 /**
@@ -41,7 +42,7 @@ export class RecommendationGroundingService {
     if (context.contractVersion !== 1 || context.source !== 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' ||
       context.coverageState !== 'AVAILABLE' || typeof context.truncated !== 'boolean' ||
       !Array.isArray(context.hypotheses) || context.hypotheses.length === 0 ||
-      context.hypotheses.length > MAX_MODEL_HYPOTHESES ||
+      context.hypotheses.length > MAX_READING_CONTEXT_CANDIDATES ||
       context.includedHypothesisCount !== context.hypotheses.length ||
       !Number.isSafeInteger(context.candidateHypothesisCount) ||
       context.candidateHypothesisCount < context.includedHypothesisCount ||

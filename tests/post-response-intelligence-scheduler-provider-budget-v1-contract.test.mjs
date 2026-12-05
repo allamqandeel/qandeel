@@ -413,7 +413,11 @@ function assertPostResponseProviderBudgetContract(world) {
 
   // 9. The true dependency ordering, read from the ONE dispatch composition
   //    body rather than from source-file layout, and no speculative parallelism.
-  const dispatchBody = slice(exe.dispatcher, ' async dispatch(raw:string)', ' private async materializeHimBrainContext(');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Analysis Execution Architecture correction, Addendum A-4; the Product
+  // Owner's decisions of 2026-12-05; declared): dispatch() gained ONE optional argument, the frontier-final option the
+  // consumer passes only for a NEVER frontier. The composition body is the same one body, from dispatch() to
+  // materializeHimBrainContext; the stage order below is read from it unchanged.
+  const dispatchBody = slice(exe.dispatcher, ' async dispatch(raw:string,options?:PostResponseDispatchOptions)', ' private async materializeHimBrainContext(');
   if (dispatchBody.length === 0) violated('the dispatch composition body is identifiable');
   const stageOrder = [
     ['Understanding capture provider', 'const understanding=await this.captureUnderstanding(execution,effects,completed,budget,'],

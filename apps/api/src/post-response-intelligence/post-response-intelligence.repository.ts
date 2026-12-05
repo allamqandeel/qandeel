@@ -10,10 +10,11 @@ import{parseInformationGapSyncResult}from'./information-gap-sync-result';
 import type{InformationGapSyncResult}from'./information-gap-sync-result';
 import type{DurableHimBrainContextResult}from'./durable-him-brain-context-result';
 import{CONFIDENCE_BATCH_COMMAND_STATUSES,HIM_BRAIN_CONTEXT_COMMAND_STATUSES}from'./post-response-intelligence.types';
-import type{ClaimableIntelligenceEffect,ConfidenceBatchCommandStatus,HimBrainContextCommandStatus,IntelligenceEffectState,IntelligenceExecution}from'./post-response-intelligence.types';
+import type{ClaimableIntelligenceEffect,ConfidenceBatchCommandStatus,HimBrainContextCommandStatus,IntelligenceEffectState,IntelligenceExecution,PostResponseReadiness,PostResponseReadinessPort}from'./post-response-intelligence.types';
+import{POST_RESPONSE_FRONTIER_STATES}from'./post-response-intelligence.types';
 
 @Injectable()
-export class PostResponseIntelligenceRepository{
+export class PostResponseIntelligenceRepository implements PostResponseReadinessPort{
  async acquire(input:{id:string;eventId:string;userId:string;sessionId:string;sourceTurnId:string;eventVersion:'1.0'|'2.0';processingPath:'FAST'|'DEEP'|null;safetyDisposition:'ALLOW'|'GUIDED'|'BLOCK'|null}):Promise<IntelligenceExecution>{return(await this.request<IntelligenceExecution[]>('rpc/acquire_post_response_intelligence_execution_v1',{method:'POST',body:JSON.stringify({p_id:input.id,p_event_id:input.eventId,p_user_id:input.userId,p_session_id:input.sessionId,p_source_turn_id:input.sourceTurnId,p_event_version:input.eventVersion,p_processing_path:input.processingPath,p_safety_disposition:input.safetyDisposition})}))[0];}
  async effects(id:string):Promise<readonly IntelligenceEffectState[]>{return this.request<IntelligenceEffectState[]>('rpc/list_post_response_intelligence_effects_v1',{method:'POST',body:JSON.stringify({p_execution_id:id})});}
  /** Ordinary claim-then-work claim. Both managed effects (HYPOTHESIS_UPDATE_BATCH, CONFIDENCE_BATCH) are excluded at compile time and rejected by the RPC: each is claimed, executed and completed inside its one-transaction execute command. There is no generic result-less completion left - every effect carries a typed durable result written by its own dedicated command. */
@@ -26,7 +27,17 @@ export class PostResponseIntelligenceRepository{
  /** T-03C R2/R3: builds (once) and reads the SERVER-built subject-grounding universe of the execution. The application supplies only the execution identity - never a userId, sessionId, focus or Thread id: the database derives the Session and the source finalized exchange from the execution, cuts the committed focuses at that exchange's IMMUTABLE causal semantic frontier as opaque per-execution handles, stores the universe durably and presents only handle + committed wording + Session Positions. A source exchange whose FINAL semantic establishment has not completed answers with the explicit SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED condition, which is returned as such - never rewritten into an empty universe and never into a database failure. A presentation that is neither is transport corruption. */
  async buildSubjectGroundingUniverse(id:string):Promise<SubjectGroundingUniverseResolution>{const value=await this.request<unknown>('rpc/build_hypothesis_subject_grounding_universe_v1',{method:'POST',body:JSON.stringify({p_execution_id:id})});const resolved=parseSubjectGroundingUniverseResolution(value);if(!resolved||(resolved.status==='ESTABLISHED'&&resolved.universe.executionId!==id))throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');return resolved;}
  /** Persists the exact post-validation canonical candidate plan atomically with CLAIMED -> COMPLETED on the canonical result_payload field. Only accepted canonical candidates with their pre-assigned stable Hypothesis UUIDs are durable: no raw provider output, no rejected proposal, no rejection reason. T-03C R2: a validated plan goes through the grounded completion, which runs the frozen 0033 completion and, in the SAME transaction, judges and stores the authorized subject-grounding selection against the execution's stored universe. */
- async completeCandidateProvider(id:string,result:DurableCandidateProviderResult):Promise<boolean>{return result.code==='NO_ACCEPTED_CANDIDATES'?this.booleanRpc('complete_post_response_candidate_provider_effect_v1',{p_execution_id:id,p_result_code:'NO_ACCEPTED_CANDIDATES',p_result_payload:null}):this.booleanRpc('complete_post_response_grounded_candidates_v1',{p_execution_id:id,p_result_code:'VALIDATED_CANDIDATES',p_result_payload:result.candidates,p_subject_grounding:result.subjectGroundings});}
+ async completeCandidateProvider(id:string,result:DurableCandidateProviderResult):Promise<boolean>{
+  if(result.code==='NO_ACCEPTED_CANDIDATES')return this.booleanRpc('complete_post_response_candidate_provider_effect_v1',{p_execution_id:id,p_result_code:'NO_ACCEPTED_CANDIDATES',p_result_payload:null});
+  // CTKL-01 Step B (D-CTKL-10, Option R; migration 0213): the generation's Reading-relationship proposal is recorded while
+  // the candidate claim is still OPEN - before the grounded completion makes the candidate set durable and closes it - and
+  // the database judges it against that durable set and canonical truth when the Readings are persisted. A proposal the
+  // database does not take (no RUNNING execution holds the claim) stops here: nothing becomes durable for a plan whose
+  // relations were not recorded. A plan that offered no Readings records nothing and runs the pinned completion alone.
+  if(result.readingRelationships!==undefined&&!await this.booleanRpc('propose_post_response_reading_relationships_v1',{p_execution_id:id,p_relationships:result.readingRelationships}))return false;
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the Retrieval Keys proposal, recorded the same way, judged at persistence.
+  if(result.readingRetrievalKeys!==undefined&&!await this.booleanRpc('propose_post_response_reading_retrieval_keys_v1',{p_execution_id:id,p_proposal:result.readingRetrievalKeys}))return false;
+  return this.booleanRpc('complete_post_response_grounded_candidates_v1',{p_execution_id:id,p_result_code:'VALIDATED_CANDIDATES',p_result_payload:result.candidates,p_subject_grounding:result.subjectGroundings});}
  /** Runs the ONE atomic server-side Hypothesis batch persistence command. The application supplies only the execution identity: the database reads the durable Candidate result itself, performs every create/attach/link write and the HYPOTHESIS_PERSISTENCE completion in one transaction, and rolls all of it back on any failure. */
  async persistHypothesisGeneration(id:string):Promise<boolean>{return this.booleanRpc('persist_post_response_hypothesis_generation_v1',{p_execution_id:id});}
  /** Runs the ONE managed A2.3c command. The application supplies only pre-generated audit/evaluation UUID identities - never a userId, sessionId, command payload, access token or user JWT: the database derives user/session from the execution and the commands from the durable ASSOCIATION_PROVIDER / AUTHORIZED_COMMANDS result, then claims, mutates, evaluates exact-version Confidence and completes HYPOTHESIS_UPDATE_BATCH in one transaction. Returns true only when UPDATES_APPLIED was durably written by this call. */
@@ -58,7 +69,19 @@ export class PostResponseIntelligenceRepository{
    p_correct_importances:command.corrections.map(c=>c.importance),p_correct_slots:command.corrections.map(c=>c.slot),
    p_correct_temporals:command.corrections.map(c=>c.temporal),p_confirmed_memory_ids:command.confirmed??[]})});
   if(value==='COMPLETED'||value==='NO_OP')return value;throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');}
+ /** CTKL-01 AEA (S3 + M3; migration 0220): asked BEFORE the ledger acquire, so a delivery that may not start yet acquires nothing and consumes no attempt. The application supplies the event's subject identities only; the database answers the source exchange's frontier (the 0072 predicate) and the earliest earlier completed turn of the same user whose execution is absent or RUNNING. Anything but exactly one well-formed row is a transport failure (fail closed: the delivery waits). */
+ async readiness(userId:string,sessionId:string,sourceTurnId:string):Promise<PostResponseReadiness>{const value=await this.request<unknown>('rpc/server_post_response_readiness_v1',{method:'POST',body:JSON.stringify({p_user_id:userId,p_session_id:sessionId,p_source_turn_id:sourceTurnId})});const parsed=parsePostResponseReadiness(value);if(!parsed)throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');return parsed;}
  async finish(id:string,state:'COMPLETED'|'SKIPPED'|'QUARANTINED'|'FAILED',outcome:string,stage:string):Promise<boolean>{return this.booleanRpc('finish_post_response_intelligence_execution_v1',{p_execution_id:id,p_state:state,p_outcome_code:outcome,p_stage:stage});}
  private async booleanRpc(name:string,body:Record<string,unknown>):Promise<boolean>{const value=await this.request<boolean>(`rpc/${name}`,{method:'POST',body:JSON.stringify(body)});return value===true;}
  private async request<T>(path:string,init:RequestInit):Promise<T>{const base=process.env.SUPABASE_URL?.replace(/\/$/u,''),key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!base||!key)throw new Error('POST_RESPONSE_DATABASE_DISABLED');let response:Response;try{response=await fetch(`${base}/rest/v1/${path}`,{...init,headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json'},signal:AbortSignal.timeout(5000)});}catch{throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');}if(!response.ok)throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');return response.status===204?undefined as T:response.json()as Promise<T>;}
+}
+const READINESS_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+/** CTKL-01 AEA: exactly one row, a known frontier state, and a null or UUID predecessor - or nothing. */
+export function parsePostResponseReadiness(value:unknown):PostResponseReadiness|null{
+ if(!Array.isArray(value)||value.length!==1)return null;
+ const row=value[0]as{frontier?:unknown;pending_predecessor_turn_id?:unknown}|null;
+ if(!row||typeof row.frontier!=='string'||!(POST_RESPONSE_FRONTIER_STATES as readonly string[]).includes(row.frontier))return null;
+ const predecessor=row.pending_predecessor_turn_id;
+ if(predecessor!==null&&(typeof predecessor!=='string'||!READINESS_UUID.test(predecessor)))return null;
+ return{frontier:row.frontier as PostResponseReadiness['frontier'],pendingPredecessorTurnId:predecessor};
 }

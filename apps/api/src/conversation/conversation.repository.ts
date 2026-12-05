@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type {
   ConversationExchange, ConversationSession, ConversationSessionCatalogEntry, ConversationSessionTitle,
-  ConversationThreadAlias, ConversationTurn,
+  ConversationThreadAlias, ConversationThreadKnowledge, ConversationTurn,
 } from './conversation.types';
 import { DataApiError, readDataApiUpstreamIdentity, SupabaseDataApiService } from './supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from './supabase-service-role-api.service';
@@ -76,6 +76,16 @@ export class ConversationRepository {
    * then gives way (55P03) rather than hold them up. An attempt that gave way wrote nothing, so it is retried a bounded
    * number of times, briefly; a rename that still cannot run fails as before.
    */
+  // CTKL-01 E-C (migration 0213): what the caller knows about one of their topics, one read, one page of its Readings.
+  // The database derives the caller and refuses a topic they do not own (42501 -> 403) or a page out of bounds (22023 -> 400).
+  // D-CTKL-14 (migration 0219): v2, the one read path (v1 is retired from every role) - the page by offset or by the
+  // formation keyset cursor (`after`), never both; the answer carries `next_after`.
+  readThreadKnowledge(accessToken: string, threadId: string, limit: number, page: { offset: number | null; after: string | null }): Promise<ConversationThreadKnowledge[]> {
+    return this.dataApi.request<ConversationThreadKnowledge[]>(accessToken, 'rpc/get_my_thread_knowledge_v2', {
+      method: 'POST', body: JSON.stringify({ p_thread_id: threadId, p_limit: limit, p_offset: page.offset, p_after: page.after }),
+    });
+  }
+
   async setThreadAlias(accessToken: string, threadId: string, alias: string): Promise<ConversationThreadAlias> {
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -245,6 +255,16 @@ export class ConversationRepository {
       p_session_id: input.sessionId, p_user_id: input.userId, p_source_turn_id: input.sourceTurnId, p_assistant_turn_id: input.assistantTurnId, p_content: input.content, p_safety_disposition: input.safetyDisposition, p_question_binding_id: input.questionBindingId ?? null, ...this.eventMetadata(),
     });
     return rows[0] ? { userTurn: rows[0].user_turn, assistantTurn: rows[0].assistant_turn } : undefined;
+  }
+
+  // CTKL-01 Step B (§12 / D-CTKL-11; migration 0213): the Readings this turn's reply received, recorded for the OPEN turn
+  // before it completes, so the turn's own background association may develop them as this Session's event. Retrieval
+  // forms nothing: the record is read only once the turn COMPLETED, and only by the Session's own intelligence. The
+  // definer derives the person and the Session from the turn itself; false means the turn was no longer open and nothing
+  // was written.
+  async recordReadingSupply(input: { sourceTurnId: string; hypothesisIds: readonly string[] }): Promise<boolean> {
+    const value = await this.serviceApi.rpc<boolean>('record_turn_reading_supply_v2', { p_source_turn_id: input.sourceTurnId, p_hypothesis_ids: [...input.hypothesisIds] });
+    return value === true;
   }
 
   // S8B-04 (CP2, Fast Voice Path, D-S2): a voice-note reply whose whole failed the incremental output guard (or the

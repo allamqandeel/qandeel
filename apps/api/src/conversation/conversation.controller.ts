@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { ConversationService } from './conversation.service';
+import { PERSON_TIME_ZONE_HEADER, personTimeZone } from './person-time-zone';
 
 @Controller('conversation')
 @UseGuards(SupabaseAuthGuard)
@@ -37,6 +38,14 @@ export class ConversationController {
     return this.conversations.renameThread(userId, accessToken, threadId, body);
   }
 
+  // CTKL-01 E-C (D-CTKL-03): what QANDEEL knows about one owned Personal topic (migration 0213), one page of its Readings -
+  // by `offset` or by the `after` cursor (D-CTKL-14, migration 0219).
+  @Get('threads/:threadId/knowledge')
+  topicKnowledge(@Req() request: AuthenticatedRequest, @Param('threadId') threadId: string, @Query() query: Record<string, unknown>) {
+    const { userId, accessToken } = request.authenticatedUser;
+    return this.conversations.topicKnowledge(userId, accessToken, threadId, query ?? {});
+  }
+
   @Get('sessions/:sessionId')
   resumeSession(@Req() request: AuthenticatedRequest, @Param('sessionId') sessionId: string) {
     const { userId, accessToken } = request.authenticatedUser;
@@ -50,10 +59,12 @@ export class ConversationController {
     return this.conversations.listTurns(userId, accessToken, sessionId, query);
   }
 
+  // CTKL-01 (D-CTKL-05): the phone's IANA zone rides in a header, additively - an old phone sends none and an older server
+  // ignores it; the body's strict shape is unchanged. Validated where it is used (absent or invalid: UTC, stated).
   @Post('sessions/:sessionId/turns')
-  createTurn(@Req() request: AuthenticatedRequest, @Param('sessionId') sessionId: string, @Body() body: unknown) {
+  createTurn(@Req() request: AuthenticatedRequest, @Param('sessionId') sessionId: string, @Body() body: unknown, @Headers(PERSON_TIME_ZONE_HEADER) timeZone?: unknown) {
     const { userId, accessToken } = request.authenticatedUser;
-    return this.conversations.createTurn(userId, accessToken, sessionId, body);
+    return this.conversations.createTurn(userId, accessToken, sessionId, body, personTimeZone(timeZone));
   }
 
   @Patch('sessions/:sessionId/turns/:turnId/cancel')

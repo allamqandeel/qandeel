@@ -51,15 +51,17 @@ const ENGINE_FILES = PRODUCTION_FILES.filter((name) => name !== 'home-placement-
 
 /** T-03B2a at canonical main 2a4209fe: byte-identical, by git blob id. */
 // RE-PINNED by S8A-03 (D1): the adapter moved to DeepSeek Flash JSON Output (renamed file, index re-export,
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the adapter is provider-neutral again - `brain-thread-establishment.provider.ts` behind the ONE
+// structured-brain seam (GPT-6 Luna primary, DeepSeek retained); the schema, prompt and parser are unchanged.
 // configuration, adapter spec and evaluator spec); the validator and evaluator service keep their original pins.
 const T03B2A_BLOBS = {
   'fake-thread-establishment.provider.ts': 'cb6245af8b2dc2f9db773cf3e3078276a4e82694',
-  'index.ts': '8d0efe1447d9d19322efbd498661560286cca52e',
-  'deepseek-thread-establishment.provider.spec.ts': '15c97b2aa46a9efdb8781e39f053c0b19fc4559e' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics (was ae63b0bd) */,
-  'deepseek-thread-establishment.provider.ts': '2e4f94d490599459abb0b111a5260584768bb1f7' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: two schema fields (was e34c43cb) */,
+  'index.ts': 'b59b1edc17f6b29dc3b9e5983b4bbdc8a08bfa53' /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): re-exports the renamed neutral adapter, was 8d0efe14 */,
+  'brain-thread-establishment.provider.spec.ts': '91ab1de36bc01ff16892d4e30f384fc3ca74f5f1' /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): neutral seam, was 15c97b2a */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics (was ae63b0bd) */,
+  'brain-thread-establishment.provider.ts': '0bc13b0572dcdcf64cc5e4a7cd86a47c04719f72' /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): neutral seam, was 2e4f94d4 */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: two schema fields (was e34c43cb) */,
   'thread-establishment-evaluator.service.spec.ts': '0da3d073a35f3f7b1d44e5e4541081fd8faeab41' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics (was a3331c50) */,
   'thread-establishment-evaluator.service.ts': 'bb24af116e80bbb4fabc9103c1d4ca89d621867b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 8440bf21): the neutral provider code carried on the rejection (amendment R-2); then by its completion round: the known topics passed to the judgement and its understanding returned beside the unchanged prepared result (R-8 / R-9) */,
-  'thread-establishment-provider.config.ts': '57247a0fe42567b9b692093f3262e5bba58d14d2' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: prompt version v1 -> v2 (was 264e3e30) */,
+  'thread-establishment-provider.config.ts': '8f13ea6cf2e3eb3ab9e67f7d2a804008ae5ffd77' /* RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the role (selection, gate, credential, effort) comes from the ONE role loader, was 57247a0f */ /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: prompt version v1 -> v2 (was 264e3e30) */,
   'thread-establishment-provider.types.ts': '139c5369be21e2dba331a624511b4ae468a3226e' /* RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1 / C2, amendment R-8 / R-9): the ONE establishing judgement also answers the topic's name and its relations to the person's known topics: the request's known topics, the proposal's optional name / relations (was e3d26e95) */,
   'thread-establishment-validator.spec.ts': 'b830569f4ff73c15139490738f305671527641d9',
   'thread-establishment-validator.ts': '9b515e4eb15491e6899a87a887683ebf1a33a92a',
@@ -394,7 +396,29 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
     // MAP-RECOVERY-01 FIX-2 (0211), declared on the 0210 verifier's exact terms: its relation fixture inserts ONE Home row
     // per fixture Thread (the current-world read joins the Home), the scheme id and engine version each a literal value
     // exactly once. It computes, mirrors or calls no engine and defines no function.
-    if (file === 'database/verify-migration-0210.mjs' || file === 'database/verify-migration-0211.mjs') {
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (0213; the Product Owner's Final PO Decisions, 2026-12-03, D-CTKL-02), declared on
+    // the 0210 / 0211 verifiers' exact terms: its topic fixture inserts ONE Home row per fixture Thread (E-C and the
+    // relation reads join the Home), the scheme id and engine version each a literal value exactly once. It computes,
+    // mirrors or calls no engine and defines no function; the one CREATE OR REPLACE FUNCTION text it carries is the
+    // locator of 0150's batch core statement, which it compares against 0213's re-statement (BODY_EXACT), never defines.
+    if (file === 'database/verify-migration-0213.mjs') {
+      const text = read(file);
+      assert.equal((text.match(/OSDAP/gu) ?? []).length, 1, `${file} names the scheme exactly once, as a fixture value`);
+      assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);
+      assert.match(text, /'QANDEEL_OSDAP_V1', \$6, 9, 0, \$6, 9,/u, `${file} the scheme is a literal value of the one fixture Home`);
+      assert.match(text, /'canonical-home-placement-engine-v1', \$3, \$4, \$5, 2\)/u, `${file} the engine version is a literal value of the one fixture Home`);
+      assert.equal((text.match(/INSERT INTO public\.conversation_thread_homes/gu) ?? []).length, 1, `${file} inserts exactly one fixture Home`);
+      assert.doesNotMatch(text, /placeCanonicalHome|resolveThreadHome|HomePlacementRequest|CanonicalHomePlacement|compute_canonical_home_placement|osdap_/u,
+        `${file} never defines, mirrors or calls an engine`);
+      assert.deepEqual(text.match(/CREATE (?:OR REPLACE )?FUNCTION[^'`)]*/gu), ['CREATE OR REPLACE FUNCTION public.execute_post_response_hypothesis_update_batch_v1_core('],
+        `${file} names one function-creating statement: the locator of the 0150 batch core it compares, not a definition`);
+      continue;
+    }
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0219, D-CTKL-14), declared on the 0210 / 0211 verifiers' exact terms:
+    // the 0219 verifier's topic fixture inserts ONE Home row per fixture Thread (the topic knowledge read joins the Home),
+    // the scheme id and engine version each a literal value exactly once; it computes, mirrors or calls no engine and
+    // defines no function.
+    if (file === 'database/verify-migration-0210.mjs' || file === 'database/verify-migration-0211.mjs' || file === 'database/verify-migration-0219.mjs') {
       const text = read(file);
       assert.equal((text.match(/OSDAP/gu) ?? []).length, 1, `${file} names the scheme exactly once, as a fixture value`);
       assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);
@@ -494,7 +518,10 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   // additive V2 projection, allocates no Home and no Thread and is pinned by its own contract; excluded from this census.)
   const THREAD_NAMES_MIGRATION = '0198_cosmos_e2_thread_names_v1.sql';
   const CURRENT_WORLD_MIGRATION_NAME = '0199_cosmos_e2_current_personal_world_v1.sql';
-  assert.deepEqual(migrations.filter((name) => name !== THREAD_NAMES_MIGRATION && name !== CURRENT_WORLD_MIGRATION_NAME && name !== '0200_cosmos_e2_reading_reliance_gate_v1.sql' && SUBSTRATE_MIGRATION_NAME.test(name)), [B2B2_MIGRATION, B2B3_MIGRATION, B3_MIGRATION],
+  assert.deepEqual(migrations.filter((name) => name !== THREAD_NAMES_MIGRATION && name !== CURRENT_WORLD_MIGRATION_NAME && name !== '0200_cosmos_e2_reading_reliance_gate_v1.sql'
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0219, D-CTKL-14): "thread_knowledge" in its name is the topic knowledge
+    // READ v2; it allocates, places and moves no Home and no Thread (its content is pinned in the census below).
+    && name !== '0219_cross_topic_knowledge_links_01_thread_knowledge_keyset_v1.sql' && SUBSTRATE_MIGRATION_NAME.test(name)), [B2B2_MIGRATION, B2B3_MIGRATION, B3_MIGRATION],
     'exactly one Home / Thread SUBSTRATE migration exists (T-03B2b2), plus the T-03B2b3 READ / AUDIT migration and the T-03B3 lifecycle migration');
   for (const name of [B3_MIGRATION, B3D_MIGRATION, C_MIGRATION]) {
     assert.doesNotMatch(read(`database/migrations/${name}`), /CREATE FUNCTION public\.(?:osdap_|compute_canonical_home_placement)|UPDATE public\.conversation_thread_homes|placement_x\s*=|placement_y\s*=/u,
@@ -628,7 +655,113 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   assert.equal((zoomSql.match(/conversation_threads\b/gu) ?? []).length, 1, `${ZOOM_MIGRATION} names the Thread table exactly once`);
   assert.match(zoomSql, /SELECT t\.established_session_id, t\.established_sp FROM public\.conversation_threads t\s+WHERE t\.id = p_thread_id AND t\.user_id = caller/u,
     `${ZOOM_MIGRATION} reads only the caller's own Thread's establishment`);
-  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (0213; the Product Owner's Final PO Decisions, 2026-12-03, D-CTKL-02 and
+  // D-CTKL-03), declared: 0213 ALTERs exactly one table, the 0210 relation ledger (its disclosure anchor, whose one
+  // REFERENCES is the Session); its writers re-state 0210's and 0208's ownership reads (t.id = … AND t.user_id = …),
+  // E-C reads the caller's own topic that has a committed Home (as 0199 / 0211 read it) and the reply context reads the
+  // caller's own Threads; so it names the Thread table exactly eight times and the Home table exactly once, in E-C's one
+  // read JOIN. It creates, alters, writes or deletes no Thread / Home row, references no Thread and defines no placement.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 Step B (D-CTKL-15, 2026-12-04), declared: 0213 §7b re-creates 0072's
+  // appearance recorder with its write boundary (the open head only), and the recorder's own ownership check
+  // (t.id = … AND t.user_id = …) is the NINTH mention, on the same terms (a read of the person's own Thread; no Thread /
+  // Home row created, altered, written or deleted) — as tests/thread-establishment-evaluator-contract.test.mjs pins it. Step B also
+  // CREATEs the three Option R tables (a turn's Reading supply, a Reading's relationships and the proposal that precedes
+  // them), each a Reading's or a turn's own fact — none a Thread / Home table — and their REFERENCES name the Session,
+  // the turn, the person, the Reading and the execution; still no Thread.
+  const KNOWLEDGE_LINKS_MIGRATION = '0213_cross_topic_knowledge_links_01_v1.sql';
+  const knowledgeLinks = read(`database/migrations/${KNOWLEDGE_LINKS_MIGRATION}`);
+  assert.doesNotMatch(knowledgeLinks, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread(?:s|_homes)\b|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread(?:s|_homes)\b|REFERENCES public\.conversation_thread|osdap|home_placement|home_anchor|canonical_spatial/iu,
+    `${KNOWLEDGE_LINKS_MIGRATION} creates, writes or restructures no Thread / Home table, references no Thread and computes no placement`);
+  assert.deepEqual(knowledgeLinks.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu), ['ALTER TABLE public.conversation_thread_semantic_relations',
+    'CREATE TABLE public.conversation_turn_reading_supplies', 'CREATE TABLE public.hypothesis_reading_relationships', 'CREATE TABLE public.hypothesis_reading_relationship_proposals'],
+    `${KNOWLEDGE_LINKS_MIGRATION} alters exactly one table (the 0210 relation ledger) and creates the three Option R tables, none of them a Thread / Home table`);
+  assert.deepEqual(knowledgeLinks.match(/REFERENCES public\.\w+/gu), ['REFERENCES public.conversation_sessions', 'REFERENCES public.conversation_turns', 'REFERENCES public.users',
+    'REFERENCES public.conversation_sessions', 'REFERENCES public.hypotheses', 'REFERENCES public.users', 'REFERENCES public.post_response_intelligence_executions',
+    'REFERENCES public.post_response_intelligence_executions', 'REFERENCES public.users'],
+    `${KNOWLEDGE_LINKS_MIGRATION} references the anchor's Session and the Option R tables' Session, turn, person, Reading and execution; no Thread`);
+  assert.equal((knowledgeLinks.match(/conversation_threads\b/gu) ?? []).length, 9, `${KNOWLEDGE_LINKS_MIGRATION} names the Thread table exactly nine times`);
+  assert.equal((knowledgeLinks.match(/conversation_thread_homes/gu) ?? []).length, 1, `${KNOWLEDGE_LINKS_MIGRATION} names the Home table exactly once`);
+  assert.match(knowledgeLinks, /FROM public\.conversation_threads t\s+JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id\s+WHERE t\.id = p_thread_id AND t\.user_id = caller/u,
+    `${KNOWLEDGE_LINKS_MIGRATION} E-C reads the caller's own topic that has a committed Home`);
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04), declared:
+  // 0214 re-states 0213's reply-context read as get_my_reading_context_v2, whose topic join reads the caller's OWN Threads
+  // by id and owner - its one mention of the Thread table - and whose session doors read Thread ids through 0213's helper.
+  // It ALTERs only the AI ledger's family CHECK and CREATEs four Reading tables (the keys, their index terms, the proposal
+  // that precedes them, the embedding index), whose REFERENCES name the Reading, the person and the execution. It
+  // creates, alters, writes or deletes no Thread / Home row, references no Thread, names no Home and defines no placement.
+  // Exempt on exactly those terms; pinned by database/verify-migration-0214.mjs.
+  const RETRIEVAL_MIGRATION = '0214_cross_topic_knowledge_links_01_semantic_retrieval_v1.sql';
+  const retrieval = read(`database/migrations/${RETRIEVAL_MIGRATION}`);
+  assert.doesNotMatch(retrieval, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|REFERENCES public\.conversation_thread|conversation_thread_homes|thread_establish|ThreadEstablished|thread_home|home_anchor|canonical_spatial|osdap|home_placement/iu,
+    `${RETRIEVAL_MIGRATION} creates, writes or restructures no Thread / Home table, references no Thread, names no Home and computes no placement`);
+  assert.deepEqual(retrieval.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu), ['ALTER TABLE public.ai_provider_calls', 'ALTER TABLE public.ai_provider_calls',
+    'CREATE TABLE public.reading_retrieval_keys', 'CREATE TABLE public.reading_retrieval_terms', 'CREATE TABLE public.reading_retrieval_key_proposals', 'CREATE TABLE public.reading_embeddings'],
+    `${RETRIEVAL_MIGRATION} alters only the ledger's family CHECK and creates the four Reading tables`);
+  assert.deepEqual(retrieval.match(/REFERENCES public\.\w+/gu), ['REFERENCES public.hypotheses', 'REFERENCES public.users', 'REFERENCES public.post_response_intelligence_executions',
+    'REFERENCES public.hypotheses', 'REFERENCES public.post_response_intelligence_executions', 'REFERENCES public.users', 'REFERENCES public.hypotheses'],
+    `${RETRIEVAL_MIGRATION} references the Reading, the person and the execution; no Thread`);
+  assert.equal((retrieval.match(/conversation_threads\b/gu) ?? []).length, 1, `${RETRIEVAL_MIGRATION} names the Thread table exactly once: the reply context's topic join`);
+  assert.match(retrieval, /JOIN public\.conversation_threads t ON t\.id = b\.thread_id AND t\.user_id = caller/u, `${RETRIEVAL_MIGRATION} reads only the caller's own Threads`);
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0215, 2026-12-05; the Product Owner's Corrective Execution directive of 2026-12-05,
+  // §3), declared: 0215 re-states the reply-context read as get_my_reading_context_v3, whose topic join reads the caller's
+  // OWN Threads by id and owner - its one mention of the Thread table - and whose session doors read Thread ids through
+  // 0213's helper. It ALTERs only the supply record's bound CHECK (twice: drop, re-add). It creates, alters, writes or
+  // deletes no Thread / Home row, references no table, names no Home and defines no placement. Exempt on exactly those
+  // terms; pinned by database/verify-migration-0215.mjs.
+  const ADAPTIVE_MIGRATION = '0215_cross_topic_knowledge_links_01_adaptive_knowledge_context_v1.sql';
+  const adaptive = read(`database/migrations/${ADAPTIVE_MIGRATION}`);
+  assert.doesNotMatch(adaptive, /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|REFERENCES public\.|home_anchor|canonical_spatial|osdap|thread_home|home_placement|thread_establish/iu,
+    `${ADAPTIVE_MIGRATION} writes no Thread / Home row, references no table, names no Home and computes no placement`);
+  assert.deepEqual(adaptive.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu), ['ALTER TABLE public.conversation_turn_reading_supplies', 'ALTER TABLE public.conversation_turn_reading_supplies'],
+    `${ADAPTIVE_MIGRATION} alters only the supply record's bound CHECK`);
+  assert.equal((adaptive.match(/conversation_threads\b/gu) ?? []).length, 1, `${ADAPTIVE_MIGRATION} names the Thread table exactly once: the reply context's topic join`);
+  assert.match(adaptive, /JOIN public\.conversation_threads t ON t\.id = b\.thread_id AND t\.user_id = caller/u, `${ADAPTIVE_MIGRATION} reads only the caller's own Threads`);
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0218, 2026-12-05; the Product Owner's rank-only decision), declared: 0218
+  // states the reply-context read as get_my_reading_context_v4, whose topic join reads the caller's OWN Threads by id and
+  // owner - its one mention of the Thread table - and whose session doors read Thread ids through 0213's helper. It
+  // creates, alters or drops no table, writes or deletes no Thread / Home row, references no table, names no Home and
+  // defines no placement. Exempt on exactly those terms; pinned by database/verify-migration-0218.mjs. (0216, the pgvector
+  // storage, re-states no read and carries no Thread substrate: it is held by the generic check below.)
+  const RANK_READ_MIGRATION = '0218_cross_topic_knowledge_links_01_rank_only_meaning_v1.sql';
+  const rankRead = read(`database/migrations/${RANK_READ_MIGRATION}`);
+  assert.doesNotMatch(rankRead, /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|REFERENCES public\.|home_anchor|canonical_spatial|osdap|thread_home|home_placement|thread_establish/iu,
+    `${RANK_READ_MIGRATION} writes no Thread / Home row, references no table, names no Home and computes no placement`);
+  assert.equal(rankRead.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu), null, `${RANK_READ_MIGRATION} creates, alters or drops no table`);
+  assert.equal((rankRead.match(/conversation_threads\b/gu) ?? []).length, 1, `${RANK_READ_MIGRATION} names the Thread table exactly once: the reply context's topic join, an ownership read`);
+  assert.match(rankRead, /JOIN public\.conversation_threads t ON t\.id = b\.thread_id AND t\.user_id = caller/u, `${RANK_READ_MIGRATION} reads only the caller's own Threads`);
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0219, D-CTKL-14, 2026-12-05; the Product Owner's decision of 2026-12-04),
+  // declared: 0219 states 0213's E-C read as get_my_thread_knowledge_v2 (the formation keyset cursor beside the offset) and
+  // retires v1. Its ownership check is 0213's - the caller's OWN Thread that has a committed Home: the Thread table named
+  // twice (the row type of that check and its FROM) and the Home table once (its JOIN) - and it reads the topic's bindings
+  // by Thread id. It creates, alters or drops no table, writes or deletes no Thread / Home row, references no table,
+  // establishes no Thread and defines no placement. Exempt on exactly those terms; pinned by database/verify-migration-0219.mjs.
+  const KEYSET_READ_MIGRATION = '0219_cross_topic_knowledge_links_01_thread_knowledge_keyset_v1.sql';
+  const keysetRead = read(`database/migrations/${KEYSET_READ_MIGRATION}`);
+  assert.doesNotMatch(keysetRead, /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|REFERENCES|home_anchor|canonical_spatial|osdap|home_placement|thread_establish|ThreadEstablished/iu,
+    `${KEYSET_READ_MIGRATION} writes no Thread / Home row, references no table, establishes no Thread and computes no placement`);
+  assert.equal(keysetRead.match(/(?:CREATE|ALTER|DROP)\s+TABLE/gu), null, `${KEYSET_READ_MIGRATION} creates, alters or drops no table`);
+  assert.equal((keysetRead.match(/conversation_threads\b/gu) ?? []).length, 2, `${KEYSET_READ_MIGRATION} names the Thread table exactly twice: E-C's ownership check`);
+  assert.equal((keysetRead.match(/conversation_thread_homes/gu) ?? []).length, 1, `${KEYSET_READ_MIGRATION} names the Home table exactly once: E-C's Home JOIN`);
+  assert.match(keysetRead, /FROM public\.conversation_threads t\s+JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id\s+WHERE t\.id = p_thread_id AND t\.user_id = caller/u,
+    `${KEYSET_READ_MIGRATION} reads the caller's own topic that has a committed Home`);
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222, Addendum D exact-input revalidation, QAN-BL-INTEL-13, 2026-12-05),
+  // declared: 0222 states the half and FINAL coordinators as v2 (their v1 without the Same-SP sequence argument) and its
+  // writer-census guard. The guard's context_tables literal names the Thread table and the Home table exactly once each - a
+  // catalogue census of which functions WRITE them, not a write - and the two coordinators insert only the world Thread
+  // Identity Clock row v1 already inserts. It creates, alters or drops no table, writes or deletes no Thread / Home row,
+  // references no table and defines no placement. Exempt on exactly those terms; pinned by database/verify-migration-0222.mjs.
+  const REVALIDATION_MIGRATION = '0222_cross_topic_knowledge_links_01_exact_input_revalidation_v1.sql';
+  const revalidation = read(`database/migrations/${REVALIDATION_MIGRATION}`).replace(/\r\n/gu, '\n');
+  assert.doesNotMatch(revalidation, /(?:CREATE|ALTER|DROP)\s+TABLE|(?:UPDATE|DELETE\s+FROM)\s+public\.|REFERENCES|home_anchor|canonical_spatial|osdap|home_placement/iu,
+    `${REVALIDATION_MIGRATION} creates, alters or drops no table, updates or deletes no row, references no table and computes no placement`);
+  assert.deepEqual(revalidation.match(/INSERT\s+INTO\s+public\.\w+/gu), ['INSERT INTO public.conversation_world_thread_identity_clocks', 'INSERT INTO public.conversation_world_thread_identity_clocks'],
+    `${REVALIDATION_MIGRATION} inserts only v1's own world Thread Identity Clock row, once per coordinator`);
+  assert.equal((revalidation.match(/conversation_threads\b/gu) ?? []).length, 1, `${REVALIDATION_MIGRATION} names the Thread table exactly once`);
+  assert.equal((revalidation.match(/conversation_thread_homes/gu) ?? []).length, 1, `${REVALIDATION_MIGRATION} names the Home table exactly once`);
+  const contextTables = revalidation.slice(revalidation.indexOf('context_tables constant text[] := ARRAY['), revalidation.indexOf('declared_writers constant text[]'));
+  assert.ok(contextTables.length > 0 && contextTables.includes("'conversation_threads'") && contextTables.includes("'conversation_thread_homes'"),
+    `${REVALIDATION_MIGRATION} names both only in its writer-census guard's context_tables literal`);
+  for (const name of migrations.filter((candidate) => candidate !== REVALIDATION_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       : name === MIGRATION_0191 ? withoutLiveCallRecreations(read(`database/migrations/${name}`)) : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /home_anchor|canonical_spatial|osdap|thread_home|home_placement|conversation_threads/iu, `${name} carries no Home substrate`);

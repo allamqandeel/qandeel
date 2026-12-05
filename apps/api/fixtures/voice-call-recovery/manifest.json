@@ -1,0 +1,31 @@
+{
+  "set": "CALL-RECOVERY",
+  "purpose": "CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-VOICE-10): the call recovery lines, pre-recorded once (gemini-3.8-flash-tts, Achird, S-01); never synthesized at run time",
+  "state": "INSTALLED",
+  "lines": {
+    "CALL-R-01": {
+      "text": "معلش، حصلت مشكلة في الاتصال لحظة.",
+      "file": "call-r-01.wav",
+      "sha256": "51762bd6f1d1704322dd2dcb860be322e1983202a886e13e21908cb3282904c2",
+      "contentType": "audio/wav"
+    },
+    "CALL-R-02": {
+      "text": "ممكن تكمل، أنا معاك.",
+      "file": "call-r-02.wav",
+      "sha256": "db3db0368621e03d3233b029df673c30c7a0188f16a3b72408c0b619f38ac042",
+      "contentType": "audio/wav"
+    },
+    "CALL-R-03": {
+      "text": "في مشكلة مؤقتة، خلينا نحاول تاني.",
+      "file": "call-r-03.wav",
+      "sha256": "6ce5ad29d1faba346c107eabd1d25ad626ae097bfa4d3727cc5ac2fd7feea342",
+      "contentType": "audio/wav"
+    },
+    "CALL-R-EN": {
+      "text": "The spoken reply couldn't be completed. Writing is available.",
+      "file": "call-r-en.wav",
+      "sha256": "674d3c5d7a89876ed2216186edcade8a389d318da265f29ab335d4c9f31e382a",
+      "contentType": "audio/wav"
+    }
+  }
+}

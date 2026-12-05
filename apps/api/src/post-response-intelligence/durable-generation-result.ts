@@ -4,6 +4,8 @@ import { hypothesisCollisionKey } from '../hypothesis/hypothesis-generation.poli
 import { MAX_GENERATED_HYPOTHESIS_CANDIDATES, MAX_GENERATION_EVIDENCE_ITEMS } from '../hypothesis/hypothesis-generation.types';
 import type { AuthorizedHypothesisGenerationIntent } from '../hypothesis/hypothesis-generation-intent-authority.types';
 import type { DurableSubjectGroundingSelection } from '../hypothesis/hypothesis-subject-grounding.types';
+import type { DurableReadingRelationshipSelection } from '../hypothesis/hypothesis-reading-relationship.types';
+import type { DurableReadingRetrievalKeys } from '../hypothesis/reading-retrieval-keys.authority';
 
 // Durable successful-generation result vocabularies. Both live on the same
 // effect ledger result fields the typed MEMORY_WRITE (0024), INTENT_PROVIDER
@@ -39,9 +41,21 @@ export interface DurableGenerationCandidate {
  * the database beside the frozen candidate payload - never inside it, so the
  * frozen 0033 candidate shape stays exact - and is judged again there.
  */
+/**
+ * CTKL-01 Step B (D-CTKL-10, Option R): `readingRelationships` is present exactly when the generation offered the model
+ * relatable Readings - one entry per accepted candidate (an empty list is the explicit "relates to nothing"). It is
+ * recorded as the generation's proposal while the candidate claim is open and judged by the database, against the durable
+ * candidate set and canonical truth, when the Readings are persisted. Recovery of a completed effect never reads it.
+ */
+/**
+ * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): `readingRetrievalKeys` carries one entry per accepted candidate (its lawful keys
+ * and index terms; empty lists are the explicit "none"). Like the relations it is recorded as the generation's proposal
+ * while the candidate claim is open and judged by the database when the Readings are persisted; never inside the frozen
+ * candidate shape, never read by recovery.
+ */
 export type DurableCandidateProviderResult =
   | { code: 'NO_ACCEPTED_CANDIDATES' }
-  | { code: 'VALIDATED_CANDIDATES'; candidates: DurableGenerationCandidate[]; subjectGroundings: DurableSubjectGroundingSelection[] };
+  | { code: 'VALIDATED_CANDIDATES'; candidates: DurableGenerationCandidate[]; subjectGroundings: DurableSubjectGroundingSelection[]; readingRelationships?: DurableReadingRelationshipSelection[]; readingRetrievalKeys?: DurableReadingRetrievalKeys[] };
 
 // Recovery of an already-COMPLETED CANDIDATE_PROVIDER effect. INDETERMINATE
 // means the durable result is legacy/null/malformed/foreign and the effect

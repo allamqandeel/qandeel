@@ -123,6 +123,35 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
   expect(s.ledger.finish).not.toHaveBeenCalled();
   expect((s.budgetTelemetry.recordPostResponseProviderBudget as jest.Mock).mock.calls.some(call=>call[0]==='CANDIDATE_PROVIDER')).toBe(false);
  });
+ // CTKL-01 AEA Addendum A-4: the same check is the safety net when the consumer dispatches with the frontier FINAL
+ // (readiness answered NEVER, the permanent failure): every frontier-independent stage has run as today, and the execution
+ // ends SKIPPED with the honest FRONTIER_NOT_ESTABLISHED at stage FRONTIER_NEVER - no provider, no claim.
+ it.each(['FRONTIER_NEVER'] as const)('with the frontier final (%s) a still-unestablished frontier ends the execution SKIPPED / FRONTIER_NOT_ESTABLISHED after the frontier-independent stages',async stage=>{
+  const s=eligibleRun(setup());s.extraction.extract.mockResolvedValue({status:'AUTHORIZED',intent:intent()} as never);
+  s.ledger.buildSubjectGroundingUniverse.mockResolvedValue({status:'SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED'} as never);
+  await expect(s.service.dispatch(JSON.stringify(event()),{frontierFinal:stage})).resolves.toBe(true);
+  expect(s.ledger.finish).toHaveBeenCalledTimes(1);
+  expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','FRONTIER_NOT_ESTABLISHED',stage);
+  expect(s.extraction.extract).toHaveBeenCalledTimes(1);
+  expect(s.ledger.buildSubjectGroundingUniverse).toHaveBeenCalledWith(id.execution);
+  expect((s.ledger.claim as jest.Mock).mock.calls.some(call=>call[1]==='CANDIDATE_PROVIDER')).toBe(false);
+  expect(s.enrichment.generateHypothesisCandidatePlan).not.toHaveBeenCalled();
+  expect((s.budgetTelemetry.recordPostResponseProviderBudget as jest.Mock).mock.calls.some(call=>call[0]==='CANDIDATE_PROVIDER')).toBe(false);
+ });
+ it('with the frontier final, a frontier the builder finds ESTABLISHED by then proceeds normally (no SKIPPED)',async()=>{
+  const s=eligibleRun(setup());s.extraction.extract.mockResolvedValue({status:'AUTHORIZED',intent:intent()} as never);
+  await s.service.dispatch(JSON.stringify(event()),{frontierFinal:'FRONTIER_NEVER'});
+  expect(s.enrichment.generateHypothesisCandidatePlan).toHaveBeenCalledTimes(1);
+  expect((s.ledger.finish as jest.Mock).mock.calls.some(call=>call[2]==='FRONTIER_NOT_ESTABLISHED')).toBe(false);
+ });
+ // The Product Owner's clarification of 2026-12-05: a NOT_ESTABLISHED wait at its ceiling is recoverable, never final -
+ // FRONTIER_WAIT_CEILING (or any other value) is not a flag, and the unestablished frontier stays non-terminal.
+ it.each(['FRONTIER_WAIT_CEILING','FRONTIER_SOMETIME'])('%s is not a frontier-final flag: the unestablished frontier stays non-terminal, as without it',async value=>{
+  const s=eligibleRun(setup());s.extraction.extract.mockResolvedValue({status:'AUTHORIZED',intent:intent()} as never);
+  s.ledger.buildSubjectGroundingUniverse.mockResolvedValue({status:'SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED'} as never);
+  await expect(s.service.dispatch(JSON.stringify(event()),{frontierFinal:value as never})).resolves.toBe(false);
+  expect(s.ledger.finish).not.toHaveBeenCalled();
+ });
  it('persists the exact typed candidate plan, runs the one atomic persistence command, and hands generation Confidence to the managed batch',async()=>{const s=eligibleRun(setup({confidence:confidenceBatchEffect([confidenceReceipt(durableCandidate().hypothesisId,1,evaluationId.first),confidenceReceipt(secondId,2,evaluationId.second)])}));s.extraction.extract.mockResolvedValue({status:'AUTHORIZED',intent:intent()} as never);const plan={code:'VALIDATED_CANDIDATES' as const,candidates:[durableCandidate(),durableCandidate({hypothesisId:secondId,statement:'A second distinct statement.'})],subjectGroundings:[{hypothesisId:durableCandidate().hypothesisId,handles:[]},{hypothesisId:secondId,handles:[]}]};s.enrichment.generateHypothesisCandidatePlan.mockResolvedValue(plan as never);await s.service.dispatch(JSON.stringify(event()));
    expect(s.enrichment.generateHypothesisCandidatePlan).toHaveBeenCalledTimes(1);expect(s.ledger.claim).toHaveBeenCalledWith(id.execution,'CANDIDATE_PROVIDER');expect(s.ledger.completeCandidateProvider).toHaveBeenCalledWith(id.execution,plan);expect(s.ledger.claim).toHaveBeenCalledWith(id.execution,'HYPOTHESIS_PERSISTENCE');expect(s.ledger.persistHypothesisGeneration).toHaveBeenCalledTimes(1);expect(s.ledger.persistHypothesisGeneration).toHaveBeenCalledWith(id.execution);
    // Generation Confidence is ONE managed database command carrying only the
@@ -970,7 +999,10 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    for(const durable of[recordedCapture(),recordedCapture({result_code:'NO_UNDERSTANDING_RECORDED',result_payload:null}),
     recordedCapture({result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[id.evidence]}}),
     // S8A-03 Open Understanding (0173): the payload may also name the Memories forgotten or replaced by a correction.
-    recordedCapture({result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[id.evidence]}})]){
+    recordedCapture({result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[id.evidence]}}),
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223): a proposed operation that did not apply is counted, content-free.
+    recordedCapture({result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[id.evidence],skippedOperations:2}}),
+    recordedCapture({result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:25}})]){
     const s=withCapture(capturePlan,[memoryWriteEffect(),durable]);maximalRun(s);
     await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
     expect(s.understanding.prepare).not.toHaveBeenCalled();
@@ -980,6 +1012,17 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
     expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE');}});
 
   it.each([
+   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223): the skipped count is an integer 1..25, only beside the v3 lists or alone.
+   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:0}},
+   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:26}},
+   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:1.5}},
+   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:'1'}},
+   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:1,memoryIds:[]}},
+   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:[]},
+   {result_code:'UNDERSTANDING_RECORDED',result_payload:{skippedOperations:1}},
+   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[id.evidence],indexedMemoryIds:[],skippedOperations:1}},
+   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[],skippedOperations:1}},
+   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[id.evidence],skippedOperations:0}},
    {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[]}},
    {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:['not-a-uuid'],indexedMemoryIds:[]}},
    {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[id.evidence],indexedMemoryIds:[],content:'x'}},

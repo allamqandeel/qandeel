@@ -3,7 +3,7 @@ import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
-import type { ModelRouter, ModelRouterContextMessage } from '../model-router/model-router.types';
+import { ModelRouterProviderError, type ModelRouter, type ModelRouterContextMessage } from '../model-router/model-router.types';
 import { callRetrievalTerms } from '../voice/call-turn/call-reply';
 import {
   LiveCallConversationBinding, type LiveCallConversation, type LiveCallReleasedSpeech, type LiveCallReplyOutcome, type LiveCallReplyRequest,
@@ -14,6 +14,9 @@ import { BEHAVIORAL_RESPONSE_POLICY, type BehavioralResponsePolicy } from './beh
 import { resolveConversationLocale } from './conversation-turn-locale';
 import { SAFETY_RESPONSE_GATE, type SafetyResponseGate, type SafetyResponseGateResult } from './safety-response-gate.types';
 import { SupabaseDataApiService } from './supabase-data-api.service';
+import { ConversationRepository } from './conversation.repository';
+import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
+import { estimateInputTokens } from '../model-router/input-token-estimate';
 
 /** S8B-05 CP2 (contract §5, L1): the live call's own streaming router (REALTIME); null where no call reply may be generated. */
 export const LIVE_CALL_MODEL_ROUTER = Symbol('LIVE_CALL_MODEL_ROUTER');
@@ -38,7 +41,12 @@ export const CALL_CONTEXT_POLICY = {
 /** The recall cues of A1 §4: with one of them, one shared term is enough to retrieve an earlier exchange. */
 export const CALL_RECALL_CUES = ['فاكر', 'قلتلك', 'زي ما قلت'] as const;
 
-export const estimateCallTokens = (text: string): number => Math.ceil(Buffer.byteLength(text, 'utf8') / 4);
+/**
+ * CTKL-01 / QIR-004 Amendment A3 (QAN-BL-INTEL-11): the call's history and retrieval budgets spend ESTIMATED TOKENS (the one
+ * script-aware estimator, which errs high against Luna's reported counts), never UTF-8 bytes ÷ 4 - an Arabic letter is not
+ * charged its two bytes.
+ */
+export const estimateCallTokens = (text: string): number => estimateInputTokens(text);
 
 interface ContextRow { exchange_kind: 'PRE_CALL' | 'CALL'; call_turn_index: number | null; user_content: string; reply_content: string | null }
 interface RetrievalRow { call_turn_index: number; user_content: string; reply_content: string | null; matched_terms: number }
@@ -158,6 +166,10 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     private readonly foregroundIntelligenceGatherer: BoundedForegroundIntelligenceGathererService,
     private readonly integratedContextBudget: IntegratedContextBudgetAssemblerService,
     @Optional() @Inject(LIVE_CALL_MODEL_ROUTER) private readonly router: ModelRouter | null = null,
+    // CTKL-01 CP-2 (D-CTKL-11, the live-call supply path): what the call's reply received is recorded for the call's USER
+    // half exactly as for a written turn (record_turn_reading_supply_v2; the half is a GENERATING USER turn while its reply
+    // streams). Optional: a runtime without it (unit tests) records nothing.
+    @Optional() @Inject(ConversationRepository) private readonly readingSupply: Pick<ConversationRepository, 'recordReadingSupply'> | null = null,
   ) {}
 
   onModuleInit(): void {
@@ -196,23 +208,23 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     const stages: Record<string, number> = {};
     const mark = (stage: string): void => { stages[stage] = Math.round(performance.now() - started); };
     const router = this.router;
-    if (!router?.stream) return { kind: 'FAILED', stages };
+    if (!router?.stream) return { kind: 'FAILED', failure: 'UNAVAILABLE', stages };
 
     const evaluation = this.evaluateSafety(request);
     const preferencesRead = this.interactionPreferences.readForTurn(request.accessToken, request.userId);
     preferencesRead.catch(() => undefined);
 
     const evaluated = await evaluation;
-    if (!evaluated) return { kind: 'FAILED', stages };
+    if (!evaluated) return { kind: 'FAILED', failure: 'UNAVAILABLE', stages };
     mark('context_read');
     const { window, safety } = evaluated;
     try {
       await request.storeSafety(safety.disposition);
     } catch {
-      return { kind: 'FAILED', stages };
+      return { kind: 'FAILED', failure: 'UNAVAILABLE', stages };
     }
     mark('safety_stored');
-    if (request.signal.aborted) return { kind: 'FAILED', stages };
+    if (request.signal.aborted) return { kind: 'FAILED', failure: 'INTERRUPTED', stages };
     if (safety.disposition === 'BLOCK') {
       request.release(safety.deterministicResponse!, { expression: 'CALM', hints: [] });
       return { kind: 'COMPLETE', stages, context: { windowExchanges: window.exchanges.length, retrievedExchanges: 0, estimatedTokens: 0 } };
@@ -220,7 +232,9 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
 
     // The retrieval and Memory start only for a turn Safety lets through (a blocked turn reads nothing more).
     const retrievalPromise = this.retrieve(request, window.oldestCallIndex);
-    const gatherPromise = this.foregroundIntelligenceGatherer.gather({ userId: request.userId, accessToken: request.accessToken, content: request.content, path: 'FAST' });
+    // CTKL-01 (D-CTKL-04): the call's own conversation grounds the Hypothesis read (0213); D-CTKL-05: read on the person's
+    // clock when the call's upgrade carried their zone.
+    const gatherPromise = this.foregroundIntelligenceGatherer.gather({ userId: request.userId, accessToken: request.accessToken, content: request.content, path: 'FAST', sessionId: request.sessionId, knowledgeRole: 'LIVE_CALL', ...(request.timeZone !== undefined ? { timeZone: request.timeZone } : {}) });
     gatherPromise.catch(() => undefined);
 
     let preferences;
@@ -229,7 +243,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       preferences = (await preferencesRead).preferences;
       gathered = await gatherPromise;
     } catch {
-      return { kind: 'FAILED', stages };
+      return { kind: 'FAILED', failure: request.signal.aborted ? 'INTERRUPTED' : 'UNAVAILABLE', stages };
     }
     const retrieval = await retrievalPromise;
     mark('context_ready');
@@ -251,7 +265,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
         modality: 'TEXT', latencyBudgetMs: CALL_CONTEXT_POLICY.latencyBudgetMs, costBudget: 'LOW', safetyLevel: 'STANDARD',
       });
     } catch {
-      return { kind: 'FAILED', stages };
+      return { kind: 'FAILED', failure: 'UNAVAILABLE', stages };
     }
     const context = {
       windowExchanges: window.exchanges.length,
@@ -259,7 +273,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       retrieval: retrieval.outcome,
       estimatedTokens: assembled.request.context.reduce((sum, message) => sum + estimateCallTokens(message.content), 0),
     };
-    if (request.signal.aborted) return { kind: 'FAILED', stages, context };
+    if (request.signal.aborted) return { kind: 'FAILED', failure: 'INTERRUPTED', stages, context };
 
     let first = true;
     const release = (piece: string, speech: LiveCallReleasedSpeech): void => {
@@ -280,11 +294,23 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
           hints: streamed.hints.filter((hint) => hint.at > tailStart).map((hint) => ({ word: hint.word, at: hint.at - tailStart })),
         });
       }
+      // CTKL-01 CP-2 (D-CTKL-11): only a COMPLETE reply, only the Readings the FINAL request carried (the QIR-004 rule), and
+      // fail-soft: the reply stands. Retrieval forms nothing; the record is read only once the half completed.
+      await this.recordReadingSupply(request.userTurnId, hypothesis, assembled.request.hypothesisContext !== undefined);
       return { kind: 'COMPLETE', stages, context };
-    } catch {
+    } catch (error) {
       mark('generation_end');
-      return { kind: 'FAILED', stages, context };
+      // CTKL-01 (QAN-BL-VOICE-10): the brain's own failure kind travels to the call, which chooses its recovery line by it.
+      const failure = request.signal.aborted ? 'INTERRUPTED' : error instanceof ModelRouterProviderError ? error.failure : 'UNKNOWN';
+      return { kind: 'FAILED', failure, stages, context };
     }
+  }
+
+  private async recordReadingSupply(userTurnId: string, hypothesis: HypothesisReasoningContextResult | undefined, sent: boolean): Promise<void> {
+    if (!this.readingSupply || !sent || hypothesis?.coverageState !== 'AVAILABLE' || hypothesis.selection === undefined) return;
+    const included = hypothesis.selection.filter((item) => item.included).map((item) => item.hypothesisId);
+    if (included.length === 0) return;
+    try { await this.readingSupply.recordReadingSupply({ sourceTurnId: userTurnId, hypothesisIds: included }); } catch { /* fail-soft: the reply stands */ }
   }
 
   /**

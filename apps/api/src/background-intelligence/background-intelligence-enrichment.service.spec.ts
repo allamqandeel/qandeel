@@ -96,6 +96,42 @@ describe('BackgroundIntelligenceEnrichmentService',()=>{const setup=(overrides:R
    expect(ungrounded.candidates.map(candidate=>candidate.statement)).toEqual(['I recover focus after small wins.']);
    expect(ungrounded.subjectGroundings).toEqual([{hypothesisId:ungrounded.candidates[0].hypothesisId,handles:[]}]);
   });
+  // CTKL-01 Step B (D-CTKL-10, Option R): the reliable Readings the provider is shown are the relatable universe; the
+  // authorized relation of every accepted candidate travels beside the frozen candidate shape; a relation outside the
+  // universe or duplicated rejects the candidate; with nothing shown, nothing is offered and nothing travels.
+  it('CTKL-01 Option R: offers the shown Readings as relatable and returns the authorized relations beside the frozen shape',async()=>{
+   const valid=await context(),a='30000000-0000-4000-8000-00000000000a',b='30000000-0000-4000-8000-00000000000b';
+   const record=(id:string,statement:string)=>({id,user_id:ids.user,statement,type:'CAUSAL',domain:'GENERAL',scope:`CONVERSATION_SESSION:${ids.session}`,origin:'SYSTEM_GENERATED',status:'ACTIVE',version:3,supporting_evidence_ids:[],contradicting_evidence_ids:[],competing_hypothesis_ids:[],assumptions:[],disconfirming_conditions:[],created_at:'2026-10-01T00:00:00Z',updated_at:'2026-10-02T00:00:00Z'});
+   const {service}=setup({listActiveMemories:jest.fn().mockResolvedValue([memory()]),listActiveHypotheses:jest.fn().mockResolvedValue([record(a,'Statement a.'),record(b,'Statement b.')]),readHypothesisEvidenceReliance:jest.fn().mockResolvedValue([{hypothesis_id:a,hypothesis_version:3,evidence_change:'NONE'},{hypothesis_id:b,hypothesis_version:3,evidence_change:'NONE'}])});
+   const generate=jest.fn().mockResolvedValue([proposal({relatedReadingIds:[b,a]}),proposal({statement:'I recover focus after small wins.',relatedReadingIds:[]}),proposal({statement:'A candidate related outside the universe.',relatedReadingIds:['30000000-0000-4000-8000-00000000000c']}),proposal({statement:'A candidate with a duplicated relation.',relatedReadingIds:[a,a]})]);
+   const plan=await service.generateHypothesisCandidatePlan(valid,generationInput(),{generate});
+   expect(generate.mock.calls[0][0].relatableReadingIds).toEqual([a,b]);
+   if(plan.code!=='VALIDATED_CANDIDATES')throw new Error('expected a validated plan');
+   expect(plan.candidates.map(candidate=>candidate.statement)).toEqual(['I give up when goals feel vague.','I recover focus after small wins.']);
+   for(const candidate of plan.candidates)expect('relatedReadingIds'in candidate).toBe(false);
+   expect(plan.readingRelationships).toEqual([{hypothesisId:plan.candidates[0].hypothesisId,relatedReadingIds:[b,a]},{hypothesisId:plan.candidates[1].hypothesisId,relatedReadingIds:[]}]);
+   // Nothing shown: nothing offered, a proposed relation is outside every universe, and the plan carries no relations at all.
+   const bare=jest.fn().mockResolvedValue([proposal({relatedReadingIds:[a]}),proposal({statement:'I recover focus after small wins.'})]);
+   const unrelated=await planSetup().service.generateHypothesisCandidatePlan(valid,generationInput(),{generate:bare});
+   expect(bare.mock.calls[0][0]).not.toHaveProperty('relatableReadingIds');
+   if(unrelated.code!=='VALIDATED_CANDIDATES')throw new Error('expected a validated plan');
+   expect(unrelated.candidates.map(candidate=>candidate.statement)).toEqual(['I recover focus after small wins.']);
+   expect(unrelated).not.toHaveProperty('readingRelationships');
+  });
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): every accepted candidate carries exactly one Retrieval Keys entry - its lawful
+  // keys and its index terms - beside the frozen shape; a malformed key never rejects a candidate; a rejected candidate
+  // carries none.
+  it('CTKL-01 0214: every accepted candidate carries its lawful Retrieval Keys and index terms beside the frozen shape',async()=>{
+   const valid=await context();
+   const generate=jest.fn().mockResolvedValue([proposal({retrievalKeys:['  ضغط الوقت ','deadline','deadline','','x'.repeat(60)]}),proposal({statement:'I recover focus after small wins.'}),proposal({statement:'A candidate outside the scope.',scope:'OTHER'})]);
+   const plan=await planSetup().service.generateHypothesisCandidatePlan(valid,generationInput(),{generate});
+   if(plan.code!=='VALIDATED_CANDIDATES')throw new Error('expected a validated plan');
+   expect(plan.candidates).toHaveLength(2);
+   for(const candidate of plan.candidates)expect('retrievalKeys'in candidate).toBe(false);
+   expect(plan.readingRetrievalKeys?.map(entry=>[entry.hypothesisId,entry.retrievalKeys])).toEqual([[plan.candidates[0].hypothesisId,['ضغط الوقت','deadline']],[plan.candidates[1].hypothesisId,[]]]);
+   expect(plan.readingRetrievalKeys?.[0].retrievalTerms).toEqual(expect.arrayContaining(['deadline']));
+   expect(plan.readingRetrievalKeys?.[1].retrievalTerms.length).toBeGreaterThan(0);
+  });
  });
 
  describe('readHimHypothesisGenerationContext (HIM Runtime Consumption v1)',()=>{
@@ -300,7 +336,11 @@ describe('BackgroundIntelligenceEnrichmentService',()=>{const setup=(overrides:R
    if(plan.code!=='VALIDATED_CANDIDATES')throw new Error('expected a validated plan');
    expect(plan.candidates.map(candidate=>candidate.statement)).toEqual(['I give up when goals feel vague.']);
    expect(plan.candidates[0].hypothesisId).not.toBe(a);});
-  it('the housekeeping sends only the authority-issued owner and the bound, and accepts only a bounded count',async()=>{const valid=await context(),step=jest.fn().mockResolvedValue(2),{service}=setup({reevaluateWithdrawnHypothesisEvidence:step});
+  it('CTKL-01: the Session-context Reading ids are read under the authority-issued context, bounded, ids only',async()=>{const valid=await context(),a='30000000-0000-4000-8000-000000000001',b='30000000-0000-4000-8000-000000000002',read=jest.fn().mockResolvedValue([a,b]),{service}=setup({listSessionContextReadingIds:read});
+   await expect(service.listSessionContextReadingIds(valid)).resolves.toEqual(new Set([a,b]));expect(read).toHaveBeenCalledWith(valid);
+   for(const malformed of[{},['not-a-uuid'],[null],Array.from({length:33},(_,i)=>`30000000-0000-4000-8000-${String(i).padStart(12,'0')}`)]){read.mockResolvedValueOnce(malformed);await expect(service.listSessionContextReadingIds(valid)).rejects.toThrow('BACKGROUND_SESSION_CONTEXT_INTEGRITY');}
+   await expect(service.listSessionContextReadingIds({...valid})).rejects.toThrow('BACKGROUND_INTELLIGENCE_AUTHORITY_REQUIRED');});
+ it('the housekeeping sends only the authority-issued owner and the bound, and accepts only a bounded count',async()=>{const valid=await context(),step=jest.fn().mockResolvedValue(2),{service}=setup({reevaluateWithdrawnHypothesisEvidence:step});
    await expect(service.reevaluateWithdrawnHypothesisEvidence(valid)).resolves.toBe(2);expect(step).toHaveBeenCalledWith(valid,32);
    for(const malformed of[-1,33,1.5,'2',null,[2]]){step.mockResolvedValueOnce(malformed);await expect(service.reevaluateWithdrawnHypothesisEvidence(valid)).rejects.toThrow('PERSONAL_EVIDENCE_REEVALUATION_INTEGRITY');}
    await expect(service.reevaluateWithdrawnHypothesisEvidence({...valid})).rejects.toThrow('BACKGROUND_INTELLIGENCE_AUTHORITY_REQUIRED');});

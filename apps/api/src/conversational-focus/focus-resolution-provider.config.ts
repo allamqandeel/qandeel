@@ -7,7 +7,9 @@
 // Nothing reads this at Nest bootstrap: the binding reads it on first actual need, so starting the API never requires a
 // provider key.
 
-import { assertDeepSeekFlashSelection, DEEPSEEK_FLASH_MODEL, requireDeepSeekQualification } from '../model-router/providers/deepseek/deepseek-client';
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the brain is the selected one (OPENAI, GPT-6 Luna, or DEEPSEEK; no default,
+// no fallback), read through the ONE brain-role registry; this file keeps only the role's own bounds and identities.
+import { loadBrainRole, type BrainRoleConfig } from '../model-router/brain-provider';
 
 export const DEFAULT_FOCUS_RESOLUTION_TIMEOUT_MS = 8_000;
 export const FOCUS_RESOLUTION_MAX_OUTPUT_TOKENS = 4_096;
@@ -20,10 +22,7 @@ export const FOCUS_RESOLUTION_MAX_RETRIES = 0 as const;
  */
 export const FOCUS_RESOLUTION_PROMPT_VERSION = 'focus-resolution-anchored-v4';
 
-export interface FocusResolutionDeepSeekConfig {
-  provider: 'DEEPSEEK';
-  apiKey: string;
-  model: typeof DEEPSEEK_FLASH_MODEL;
+export interface FocusResolutionBrainConfig extends BrainRoleConfig {
   timeoutMs: number;
   maxOutputTokens: typeof FOCUS_RESOLUTION_MAX_OUTPUT_TOKENS;
   maxRetries: typeof FOCUS_RESOLUTION_MAX_RETRIES;
@@ -31,16 +30,12 @@ export interface FocusResolutionDeepSeekConfig {
   schemaVersion: 1;
 }
 
-export function loadFocusResolutionDeepSeekConfig(
+export function loadFocusResolutionBrainConfig(
   environment: NodeJS.ProcessEnv = process.env,
-): FocusResolutionDeepSeekConfig {
-  assertDeepSeekFlashSelection(environment, 'FOCUS_RESOLUTION');
+): FocusResolutionBrainConfig {
   const timeoutMs = readTimeout(environment.FOCUS_RESOLUTION_TIMEOUT_MS);
-  const apiKey = requireDeepSeekQualification(environment, 'conversational focus resolution');
   return {
-    provider: 'DEEPSEEK',
-    apiKey,
-    model: DEEPSEEK_FLASH_MODEL,
+    ...loadBrainRole(environment, 'FOCUS_RESOLUTION'),
     timeoutMs,
     maxOutputTokens: FOCUS_RESOLUTION_MAX_OUTPUT_TOKENS,
     maxRetries: FOCUS_RESOLUTION_MAX_RETRIES,

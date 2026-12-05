@@ -45,9 +45,12 @@ export interface ConversationSemanticRuntimeContext extends ConversationThreadLi
   readonly currentLiveFocusSp: number | null;
 }
 
-/** The exact payload of `commit_finalized_exchange_with_full_semantic_chain_v1`. */
+/**
+ * The exact payload of `commit_finalized_exchange_with_full_semantic_chain_v2` (CTKL-01, migration 0222): the commit
+ * revalidates exactly its inputs - current_sp and the world Thread identity version - so it carries no Same-SP sequence.
+ */
 export interface CommitFinalizedExchangeWithFullSemanticChainRequest
-  extends CommitFinalizedExchangeWithThreadLifecycleRequest, CanonicalLiveFocusBatchProvenance {
+  extends Omit<CommitFinalizedExchangeWithThreadLifecycleRequest, 'expectedSameSpEventSequence'>, CanonicalLiveFocusBatchProvenance {
   readonly userLiveFocusUnits: readonly CanonicalLiveFocusPayload[];
   readonly assistantLiveFocusUnits: readonly CanonicalLiveFocusPayload[];
 }
@@ -126,7 +129,7 @@ export const MAX_SEMANTIC_STALE_CONTEXT_RETRIES = 1;
 /** S8B-05 CP3: the half of ONE numbered call turn that one call analysis item establishes. */
 export type CallHalf = 'USER' | 'ASSISTANT';
 
-/** The exact payload of `commit_conversation_units_call_half_v1` (migration 0191): ONE half, the FINAL chain, both tokens. */
+/** The exact payload of `commit_conversation_units_call_half_v2` (migrations 0191 / 0222): ONE half, the FINAL chain, both exact input versions. */
 export interface CommitCallHalfWithFullSemanticChainRequest
   extends Pick<CommitFinalizedExchangeWithFullSemanticChainRequest,
     | 'sessionId' | 'userId' | 'evaluatorVersion' | 'policyVersion' | 'segmentationProvider' | 'segmentationModel'
@@ -134,7 +137,7 @@ export interface CommitCallHalfWithFullSemanticChainRequest
     | 'focusPromptVersion' | 'focusSchemaVersion' | 'threadEvaluatorVersion' | 'threadPolicyVersion' | 'threadProvider'
     | 'threadModel' | 'threadPromptVersion' | 'threadSchemaVersion' | 'continuityEvaluatorVersion' | 'continuityPolicyVersion'
     | 'continuityProvider' | 'continuityModel' | 'continuityPromptVersion' | 'continuitySchemaVersion'
-    | 'lifecycleReducerVersion' | 'lfReducerVersion' | 'expectedCurrentSp' | 'expectedSameSpEventSequence'
+    | 'lifecycleReducerVersion' | 'lfReducerVersion' | 'expectedCurrentSp'
     | 'expectedWorldThreadIdentityVersion'> {
   readonly callId: string;
   readonly callTurnIndex: number;

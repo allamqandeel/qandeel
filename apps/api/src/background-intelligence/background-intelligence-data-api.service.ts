@@ -232,9 +232,21 @@ export class BackgroundIntelligenceDataApiService {
   // INTEL-TM-01 (CC-4): the bounded housekeeping. The database derives the pending work itself (links naming a Memory
   // the reader forgot or disabled), detaches them with an immutable record, one version step and the same-transaction
   // exact-version Confidence, and answers how many Hypotheses it re-evaluated. It decides no reliance.
+  // CTKL-01 (D-CTKL-01, INTEL-09; migration 0213): the v2 housekeeping names this execution's source turn, so the database
+  // anchors each detachment as the Session's own event at its Live Head (world-only when no execution owns the turn).
   async reevaluateWithdrawnHypothesisEvidence(context:BackgroundIntelligenceExecutionContext,limit:number):Promise<unknown>{
     this.assertExecutionContext(context);
-    return this.request<unknown>('rpc/background_reevaluate_withdrawn_hypothesis_evidence_v1',{method:'POST',body:JSON.stringify({p_user_id:context.userId,p_limit:limit})});
+    return this.request<unknown>('rpc/background_reevaluate_withdrawn_hypothesis_evidence_v2',{method:'POST',body:JSON.stringify({p_user_id:context.userId,p_source_turn_id:context.sourceTurnId,p_limit:limit})});
+  }
+
+  // CTKL-01 (migration 0213, §7): the current Readings in this execution's Session context that are NOT the Session's own -
+  // what the association authority may offer as targets beside them (the database's own admission, read ahead so the
+  // provider is offered exactly what the database will admit). Ids only; the owner is the execution's.
+  async listSessionContextReadingIds(context:BackgroundIntelligenceExecutionContext):Promise<string[]>{
+    this.assertExecutionContext(context);
+    const rows=await this.request<ReadonlyArray<{readonly hypothesis_id:string}>>('rpc/background_session_context_reading_ids_v1',{method:'POST',body:JSON.stringify({p_user_id:context.userId,p_session_id:context.sessionId})});
+    if(!Array.isArray(rows)||rows.some(row=>!row||typeof row.hypothesis_id!=='string'))throw new Error('BACKGROUND_SESSION_CONTEXT_INTEGRITY');
+    return rows.map(row=>row.hypothesis_id);
   }
 
   async findHypothesis(context:BackgroundIntelligenceExecutionContext,id:string):Promise<HypothesisRecord|undefined>{

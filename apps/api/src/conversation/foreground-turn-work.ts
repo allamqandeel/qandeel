@@ -129,6 +129,15 @@ export function guardForegroundBinding<B extends { readonly provider: object }>(
 }
 
 /**
+ * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): the id of the work lease THIS request holds for the user turn, or null (outside a
+ * scope, or no lease taken). Read-only: the durable recovery of a failed establishment names it so the database passes
+ * over the caller's own lease when it asks whether another request of the session is still working (IN_PROGRESS).
+ */
+export function heldForegroundTurnWorkLease(userTurnId: string): string | null {
+  return scopes.getStore()?.held.get(userTurnId) ?? null;
+}
+
+/**
  * Asks the database for this user turn's work lease before the first provider-bearing step of the exchange
  * (the generation claim, or the post-finalization semantic walk of an exchange that is not yet established).
  * A lease this request already holds is reused, so one exchange never counts twice.

@@ -372,10 +372,18 @@ async function verifyCatalog() {
     const notesKey = { 'public.personal_evidence_standing_v1': 'evidence-standing',
       'public.server_finalize_memory_control_turn_v2': 'memory-control-finalize',
       'public.background_record_memory_v1': 'background-memory-writer' }[name];
-    const expected = notesKey && await voiceNotesApplied(rows) ? normalizeBody(notesBody(notesKey))
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0213 §7c, D-CTKL-13; re-anchored with 0222 Addendum D, 2026-12-05; a
+    // declared re-anchor this pin had not received): once 0213 is applied, the reliance leaf personal_evidence_standing_v1 is
+    // 0213's CREATE OR REPLACE statement - 0186 E2's CASE verbatim, the evidence link parsed once - a Controlled Change on the
+    // frozen predicate, declared in tests/intel-tm-01-personal-evidence-truth-maintenance-contract.test.mjs and pinned by
+    // verify-migration-0213. Its presence is read from the catalogue (0213 creates conversation_turn_reading_supplies).
+    const knowledgeLinksStanding = name === 'public.personal_evidence_standing_v1'
+      && (await one("SELECT to_regclass('public.conversation_turn_reading_supplies') IS NOT NULL AS present")).present;
+    const expected = knowledgeLinksStanding ? bodyOf(readFileSync(join(MIGRATIONS, '0213_cross_topic_knowledge_links_01_v1.sql'), 'utf8'), name, { replace: true })
+      : notesKey && await voiceNotesApplied(rows) ? normalizeBody(notesBody(notesKey))
       : name === 'public.background_record_memory_v1' && await voiceFoundationApplied(rows)
         ? normalizeBody(substitutedBody('background-memory-writer')) : bodyOf(text0152, name, { replace });
-    assert.equal(await liveBody(signature), expected, `${name} is exactly the 0152 body (or its declared 0183 / 0186 successor)`);
+    assert.equal(await liveBody(signature), expected, `${name} is exactly the 0152 body (or its declared 0183 / 0186 / 0213 successor)`);
   }
   for (const [name, signature] of [
     ['public.reevaluate_withdrawn_hypothesis_evidence_core_v1', 'public.reevaluate_withdrawn_hypothesis_evidence_core_v1(uuid,integer)'],

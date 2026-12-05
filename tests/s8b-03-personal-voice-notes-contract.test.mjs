@@ -123,7 +123,7 @@ test('M-01 … M-03 are the model texts, verbatim, and M-01 / M-03 are added onl
   assert.ok(model.includes(`"${strip(rows.get('M-01').b)}"`), 'M-01');
   assert.ok(model.includes(`"${strip(rows.get('M-02').b)}"`), 'M-02');
   assert.ok(model.includes(`'${strip(rows.get('M-03').b)}'`), 'M-03');
-  assert.match(read('apps/api/src/hypothesis/deepseek-hypothesis-candidate.generator.ts'),
+  assert.match(read('apps/api/src/hypothesis/brain-hypothesis-candidate.generator.ts'),
     /return request\.eligibleEvidence\.some\(\(item\) => item\.source === 'MACHINE_ASR'\) \? `\$\{base\} \$\{MACHINE_ASR_SOURCE_GUIDANCE\}` : base;/u);
   assert.match(read('apps/api/src/model-router/model-router.types.ts'),
     /\$\{memoryContext\.some\(\(item\) => item\.source === 'MACHINE_ASR'\) \? ` \$\{MACHINE_ASR_SOURCE_GUIDANCE\}` : ''\}/u);

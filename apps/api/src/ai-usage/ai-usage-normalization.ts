@@ -127,3 +127,17 @@ export function normalizeGeminiGenerateContentUsage(body: unknown): NormalizedAi
   }
   return result({ INPUT_TOKEN: prompt - cached, CACHE_READ_INPUT_TOKEN: cached, OUTPUT_TOKEN: output }, output !== undefined);
 }
+
+/**
+ * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): OpenAI Embeddings API, `response.usage`. An embedding bills its input only:
+ * `prompt_tokens` is the input, `total_tokens` the same number. COMPLETE is exactly { INPUT_TOKEN }; a missing or
+ * contradictory report is ABSENT (unknown, never zero).
+ */
+export function normalizeOpenAIEmbeddingsUsage(response: unknown): NormalizedAiUsage {
+  const usage = record(record(response)?.usage);
+  if (!usage) return ABSENT_AI_USAGE;
+  const input = count(usage.prompt_tokens);
+  const total = count(usage.total_tokens);
+  if (input === undefined || (total !== undefined && total !== input)) return ABSENT_AI_USAGE;
+  return result({ INPUT_TOKEN: input }, true);
+}

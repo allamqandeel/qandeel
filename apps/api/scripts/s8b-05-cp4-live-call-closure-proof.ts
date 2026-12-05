@@ -62,14 +62,13 @@ import { LiveCallService } from '../src/voice/call/live-call.service';
 import { decodeReplyAudioFrame, encodeAudioFrame, LIVE_CALL_PATH, LIVE_CALL_PROTOCOL } from '../src/voice/call/live-call.protocol';
 import { LIVE_CALL_STORE } from '../src/voice/call/live-call.store';
 import { syntheticUplinkPackets } from '../src/voice/call/testing/synthetic-voice';
-import { callFailureLine, type CallFailureLine } from '../src/voice/call-turn/call-failure-line';
+import { CALL_RECOVERY_LINES, callFailureLine, loadCallRecoveryLines, type CallFailureLine, type CallRecoveryLineId } from '../src/voice/call-turn/call-failure-line';
 import { callRetrievalTerms } from '../src/voice/call-turn/call-reply';
 import { CallTurnRepository } from '../src/voice/call-turn/call-turn.repository';
 import { LiveCallConversationBinding } from '../src/voice/call-turn/live-call-conversation.port';
 import { LiveCallTurnEngine, type CallTurnObservation } from '../src/voice/call-turn/live-call-turn.engine';
 import { FakeCallSynthesis, fakeCallSynthesisRoute } from '../src/voice/call-turn/testing/fake-call-synthesis';
 import { FakeCallRecognizer, type FakeCallLine } from '../src/voice/call-turn/testing/fake-call-recognizer';
-import { loadSpokenFailureLine } from '../src/voice/failure-line/spoken-failure-line';
 import { pcmToWav } from '../src/voice/listen/wav';
 import type { RealtimeRecognition } from '../src/voice/live-note/live-voice-note.service';
 
@@ -109,7 +108,7 @@ class PgServiceRoleRpc {
   constructor(private readonly pool: PgPool) {}
 
   async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
-    if (!/^(?:server_[a-z0-9_]+|begin_ai_provider_call_v[12]|settle_ai_provider_call_v1)$/u.test(name)) throw new Error('S8B05_CP4_PROOF_RPC_NAME');
+    if (!/^(?:server_[a-z0-9_]+|begin_ai_provider_call_v[12]|settle_ai_provider_call_v3)$/u.test(name)) throw new Error('S8B05_CP4_PROOF_RPC_NAME');
     const entries = Object.entries(body);
     const args = entries.map(([key], i) => `${key} => $${i + 1}`).join(', ');
     const client = await this.pool.connect();
@@ -390,8 +389,12 @@ class SyntheticPhone {
   }
 }
 
-/** A temporary F-01 fixture: a generated 440 Hz tone per language (NOT the F-01 voice), pinned by digest, then removed. */
-function temporaryToneFailureLine(): { line: CallFailureLine; frames: number; dispose: () => void } {
+/**
+ * A temporary recovery-line fixture (RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01, QAN-BL-VOICE-10: the call's recovery lines
+ * supersede the single F-01 in calls): a generated 440 Hz tone per line, each its own length (NOT a voice), pinned by digest
+ * in a temporary directory, then removed.
+ */
+function temporaryToneFailureLine(): { line: CallFailureLine; dispose: () => void } {
   const dir = mkdtempSync(join(tmpdir(), 's8b05-cp4-f01-'));
   const tone = (ms: number) => {
     const samples = (DOWNLINK_OPUS.rate * ms) / 1000;
@@ -399,18 +402,20 @@ function temporaryToneFailureLine(): { line: CallFailureLine; frames: number; di
     for (let i = 0; i < samples; i += 1) pcm.writeInt16LE(Math.round(6_000 * Math.sin((2 * Math.PI * 440 * i) / DOWNLINK_OPUS.rate)), i * 2);
     return pcmToWav(pcm, DOWNLINK_OPUS.rate);
   };
-  const ar = tone(400);
-  const en = tone(300);
-  writeFileSync(join(dir, 'tone-ar.wav'), ar);
-  writeFileSync(join(dir, 'tone-en.wav'), en);
   const digest = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+  const lines: Record<string, { text: string; file: string; sha256: string; contentType: 'audio/wav' }> = {};
+  (Object.keys(CALL_RECOVERY_LINES) as CallRecoveryLineId[]).forEach((id, i) => {
+    const wav = tone(300 + 100 * i);
+    const file = `tone-${id.toLowerCase()}.wav`;
+    writeFileSync(join(dir, file), wav);
+    lines[id] = { text: CALL_RECOVERY_LINES[id].text, file, sha256: digest(wav), contentType: 'audio/wav' };
+  });
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify({
-    line: 'F-01', purpose: 'S8B-05 CP4 synthetic proof only: a generated tone, not the F-01 voice', state: 'INSTALLED',
-    files: { ar: { file: 'tone-ar.wav', sha256: digest(ar), contentType: 'audio/wav' }, en: { file: 'tone-en.wav', sha256: digest(en), contentType: 'audio/wav' } },
+    set: 'CALL-RECOVERY', purpose: 'S8B-05 CP4 synthetic proof only: generated tones, not the recovery voice', state: 'INSTALLED', lines,
   }));
-  const line = callFailureLine(loadSpokenFailureLine(dir));
+  const line = callFailureLine(loadCallRecoveryLines(dir));
   if (!line) throw new Error('S8B05_CP4_TONE_NOT_LOADED');
-  return { line, frames: line.ar.length, dispose: () => rmSync(dir, { recursive: true, force: true }) };
+  return { line, dispose: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 async function teardown(pool: PgPool, humans: string[], gates: Array<Record<string, unknown>>): Promise<void> {
@@ -478,8 +483,13 @@ async function main(): Promise<void> {
   const synthesis = new FakeCallSynthesis({ firstByteMs: 120, chunkMs: 8 });
   const tone = temporaryToneFailureLine();
   let failureInstalled = false;
-  // F-01 as the engines see it: the tone while "installed", nothing otherwise (the NOT_INSTALLED state).
-  const failureLine: CallFailureLine = { get ar() { return failureInstalled ? tone.line.ar : []; }, get en() { return failureInstalled ? tone.line.en : []; } };
+  // The recovery lines as the engines see them: the tones while "installed", nothing otherwise (the NOT_INSTALLED state).
+  const failureLine: CallFailureLine = {
+    get 'CALL-R-01'() { return failureInstalled ? tone.line['CALL-R-01'] : []; },
+    get 'CALL-R-02'() { return failureInstalled ? tone.line['CALL-R-02'] : []; },
+    get 'CALL-R-03'() { return failureInstalled ? tone.line['CALL-R-03'] : []; },
+    get 'CALL-R-EN'() { return failureInstalled ? tone.line['CALL-R-EN'] : []; },
+  };
   const observations: Array<CallTurnObservation & { instance: string }> = [];
   const objects = new InMemoryPrivateAudioObjectStore();
   const auth = {
@@ -869,12 +879,15 @@ async function main(): Promise<void> {
       await q.phone.closedCode;
       const rows = await exchangesOf(q.phone.callId);
       const qandeel = await trackPackets(q.phone.callId, 'QANDEEL');
-      const toneRecorded = qandeel.length === played1 && qandeel.every((packet, i) => packet.equals(tone.line.ar[i]!));
-      record('X8 F-01: played when nothing was produced (heard on the QANDEEL track, FAILED, heard 0); not installed: nothing played, FAILED, no chunk',
-        Number(end1.chunks) === tone.frames && end1.deliveryState === 'FAILED' && played1 === tone.frames && toneRecorded
+      // CTKL-01 (QAN-BL-VOICE-10): the line chosen for WHY the reply failed (the engine's own observation names it).
+      const chosen = observations.find((o) => o.kind === 'FAILURE_LINE' && o.callTurnIndex === f1) as { line?: CallRecoveryLineId; cause?: string } | undefined;
+      const chosenPackets = chosen?.line ? tone.line[chosen.line] : [];
+      const toneRecorded = chosenPackets.length > 0 && qandeel.length === played1 && qandeel.every((packet, i) => packet.equals(chosenPackets[i]!));
+      record('X8 F-01 recovery: the line for why is played when nothing was produced (heard on the QANDEEL track, FAILED, heard 0); not installed: nothing played, FAILED, no chunk',
+        Number(end1.chunks) === chosenPackets.length && end1.deliveryState === 'FAILED' && played1 === chosenPackets.length && toneRecorded
         && rows[0]!.delivery_state === 'FAILED' && rows[0]!.heard === 0 && Number(end2.chunks) === 0 && end2.deliveryState === 'FAILED'
         && q.phone.frames.every((f) => f.callTurnIndex !== f2),
-        { f01Chunks: end1.chunks, f01Played: played1, f01OnTheQandeelTrack: toneRecorded, firstDelivery: rows[0]!.delivery_state, firstHeardMs: rows[0]!.heard,
+        { recoveryLine: chosen?.line, recoveryCause: chosen?.cause, f01Chunks: end1.chunks, f01Played: played1, f01OnTheQandeelTrack: toneRecorded, firstDelivery: rows[0]!.delivery_state, firstHeardMs: rows[0]!.heard,
           notInstalledChunks: end2.chunks, notInstalledDelivery: end2.deliveryState });
 
       step('X9');

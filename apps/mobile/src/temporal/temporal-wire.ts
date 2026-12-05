@@ -23,7 +23,7 @@
  * `isSessionPosition`), so there is exactly one definition of "exact shape" on
  * the client.
  */
-import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, LiveFocusWireValue, SessionTemporalSnapshot } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, LiveFocusWireValue, SessionTemporalSnapshot, SessionTemporalSnapshotV2 } from '@qandeel/runtime';
 import { exactShapeIssue, isPlainRecord, isSessionPosition } from '../state';
 
 export const CONVERSATIONAL_UNITS_COMMITTED = 'CONVERSATIONAL_UNITS_COMMITTED';
@@ -40,6 +40,7 @@ export type WireRejectionReason =
   | 'INVALID_RANGE'
   | 'UNIT_COUNT_MISMATCH'
   | 'INVALID_LIVE_HEAD'
+  | 'INVALID_WORLD_VERSION'
   | 'INVALID_LIVE_FOCUS';
 
 export type WireDecode<T> =
@@ -48,6 +49,8 @@ export type WireDecode<T> =
 
 const EVENT_KEYS = ['type', 'version', 'sessionId', 'batchId', 'sourceTurnId', 'firstSp', 'lastSp', 'unitCount'] as const;
 const SNAPSHOT_KEYS = ['sessionId', 'liveHead', 'liveFocus', 'liveFocusAtSp'] as const;
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 (amendment C-2.5): the v2 snapshot is exactly v1's keys plus `worldVersion`.
+const SNAPSHOT_V2_KEYS = [...SNAPSHOT_KEYS, 'worldVersion'] as const;
 const LIVE_FOCUS_EVENT_KEYS = ['type', 'version', 'sessionId', 'atSp', 'value'] as const;
 
 function reject(reason: WireRejectionReason, detail: string): WireDecode<never> {
@@ -198,6 +201,24 @@ export function decodeSessionTemporalSnapshot(raw: unknown): WireDecode<SessionT
 }
 
 /**
+ * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 (amendment C-2.5; `GET /conversation/sessions/:sessionId/temporal/v2`): the v1
+ * snapshot's exact rules plus the person's World Semantic Clock version - a safe integer >= 0, the one revision that
+ * advances when their present knowledge is revised (a Reading formed, revised or detached; a topic named; a relation
+ * understood or corrected). A version, never a timestamp and never a Session Position. An extra or missing key is a
+ * malformed shape: a v1 body is not a v2 answer, and no version is ever invented for it.
+ */
+export function decodeSessionTemporalSnapshotV2(raw: unknown): WireDecode<SessionTemporalSnapshotV2> {
+  const issue = exactShapeIssue(raw, 'snapshot', SNAPSHOT_V2_KEYS);
+  if (issue) return reject('MALFORMED_SHAPE', issue);
+  const { worldVersion, ...v1 } = raw as Record<(typeof SNAPSHOT_V2_KEYS)[number], unknown>;
+  if (typeof worldVersion !== 'number' || !Number.isSafeInteger(worldVersion) || worldVersion < 0) {
+    return reject('INVALID_WORLD_VERSION', `snapshot.worldVersion: must be a safe integer >= 0, got ${String(worldVersion)}`);
+  }
+  const decoded = decodeSessionTemporalSnapshot(v1);
+  return decoded.ok ? { ok: true, value: { ...decoded.value, worldVersion } } : decoded;
+}
+
+/**
  * Decodes an ordered committed-CU catch-up page.
  *
  * Ascending `firstSp` order is part of the contract, so a page that arrives out
@@ -289,6 +310,38 @@ export function decodeLiveFocusEventsResponse(raw: unknown): WireDecode<LiveFocu
     return reject('INVALID_IDENTITY', `response.events: the transition at SP ${foreign.atSp} belongs to another Session`);
   }
   return { ok: true, value: { sessionId, events: page.value } };
+}
+
+/**
+ * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 — beside the v2 snapshot it reads, the temporal v2 mobile delivery's ONE knowledge
+ * predicate (kept in this module so the T-03 mobile temporal boundary stays exactly its pinned files) (amendment C-2.5; record
+ * §7 item 11, §11.1: this task owns `onKnowledgeAdvanced`, the one widened re-read predicate, and the knowledge-revision
+ * refresh).
+ *
+ * The server's knowledge revision is the person's World Semantic Clock version, read by the live driver's existing
+ * snapshot (v2, `worldVersion`). It advances only when knowledge is formed, revised, detached, named or related — never
+ * because a reply merely RECEIVED a Reading (D-CTKL-11 / C-8: the turn's supply writes no clock), so a Reading that was
+ * only retrieved leaves no re-read and no visible trace, and a development is the only thing that can be shown.
+ *
+ * A held read is due again exactly when the server's revision is AHEAD of the revision that read was taken at (or the
+ * read's revision is unknown while the server's is known). Equal or behind is never due: the read already holds that
+ * knowledge, so no request repeats and no loop can form. Nothing here schedules, polls or fetches.
+ */
+
+/** Where a reader learns the server's knowledge revision: the live driver's (null until a v2 snapshot was read). */
+export interface KnowledgeRevisionSource {
+  /** The latest World Semantic Clock version a v2 snapshot answered and the driver delivered, or null. */
+  knowledgeRevision(): number | null;
+  /** Called after each delivery whose revision is newer than the one before. Returns its unsubscribe. */
+  onKnowledgeAdvanced(listener: () => void): () => void;
+}
+
+/**
+ * THE predicate: is the server's knowledge revision ahead of what a held read knows? `known` is the revision the held read
+ * carries (a projection's `revision.worldVersion`) or the revision current when it was asked (null when none was known).
+ */
+export function knowledgeAhead(known: number | null, server: number | null): boolean {
+  return server !== null && (known === null || server > known);
 }
 
 /** Narrow guard for callers that only need to know whether a payload is an object. */

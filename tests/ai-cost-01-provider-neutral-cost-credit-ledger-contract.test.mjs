@@ -18,6 +18,18 @@ import { test } from 'node:test';
 // the structured adapters share one JSON Output request and one fail-closed completion envelope.
 // S8A-03 CP2 (2026-10-23): an eighth structured adapter, the background Personal Understanding capture, joins the census
 // under the same rules (family PERSONAL_UNDERSTANDING_CAPTURE, accounted, SYNTHETIC_ONLY, shared JSON envelope).
+//
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Product Owner's OpenAI Intelligence Adoption decision, 2026-12-04): GPT-6 Luna
+// (OpenAI, the Responses API) is the PRIMARY brain for development and evaluation; DeepSeek is retained, selectable and
+// never the default. The census is now the two reply routers, the two client modules, the ONE provider-neutral structured
+// brain seam (its factory and the DeepSeek structured transport) and the fourteen provider-neutral adapters. The ledger
+// stays provider-neutral (0135 / 0170 vocabulary). The detectors below hold: exactly two selectable providers and no third;
+// no default and no fallback (a success of the other provider never counts as the selected one's, and no hidden path reads
+// the other provider's key); every role reaches its brain through the ONE role loader (selection + SYNTHETIC_ONLY gate +
+// credential + reasoning effort) and the ONE accounted structured-brain factory; the DeepSeek JSON Output envelope is
+// unchanged; the OpenAI structured request is strict JSON Schema, stateless (store: false), bounded and retry-free, and
+// never a model other than gpt-6-luna; and the neutral seam never classifies a refused credential (401 / 403) or an
+// exhausted balance (429 insufficient_quota) as a transient "try later".
 
 const rootUrl = new URL('../', import.meta.url);
 const rootPath = decodeURIComponent(rootUrl.pathname).replace(/^\/([A-Za-z]:)/u, '$1');
@@ -59,15 +71,32 @@ const FILES = {
   deepseekRouter: 'apps/api/src/model-router/providers/deepseek/deepseek-model-router.ts',
   deepseekClient: 'apps/api/src/model-router/providers/deepseek/deepseek-client.ts',
   routerConfig: 'apps/api/src/model-router/providers/deepseek/deepseek-model-router.config.ts',
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01: the OpenAI (GPT-6 Luna) transport, the one brain selection, the neutral seam and its factory.
+  openaiRouter: 'apps/api/src/model-router/providers/openai/openai-model-router.ts',
+  openaiClient: 'apps/api/src/model-router/providers/openai/openai-client.ts',
+  openaiRouterConfig: 'apps/api/src/model-router/providers/openai/openai-model-router.config.ts',
+  registry: 'apps/api/src/model-router/model-profile.registry.ts',
+  brainProvider: 'apps/api/src/model-router/brain-provider.ts',
+  brainSeam: 'apps/api/src/model-router/structured-brain-client.ts',
+  brainFactory: 'apps/api/src/model-router/structured-brain.factory.ts',
+  deepseekBrain: 'apps/api/src/model-router/providers/deepseek/deepseek-structured-brain.ts',
+  replyFactory: 'apps/api/src/model-router/reply-router.factory.ts',
+  liveCallRouter: 'apps/api/src/conversation/live-call-model-router.ts',
   healthProbe: 'apps/api/src/health/model-provider-health.probe.ts',
-  cuAdapter: 'apps/api/src/conversation-unit/deepseek-cu-segmentation.provider.ts',
-  focusAdapter: 'apps/api/src/conversational-focus/deepseek-focus-resolution.provider.ts',
-  threadAdapter: 'apps/api/src/thread-establishment/deepseek-thread-establishment.provider.ts',
-  continuityAdapter: 'apps/api/src/thread-lifecycle/deepseek-thread-continuity.provider.ts',
-  intentAdapter: 'apps/api/src/hypothesis/deepseek-hypothesis-intent-extraction.provider.ts',
-  associationAdapter: 'apps/api/src/hypothesis/deepseek-hypothesis-evidence-association.provider.ts',
-  candidateAdapter: 'apps/api/src/hypothesis/deepseek-hypothesis-candidate.generator.ts',
-  understandingAdapter: 'apps/api/src/personal-understanding/deepseek-personal-understanding-capture.provider.ts',
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04):
+  // the Reading embedder (text-embedding-3-small), its transport, its index worker and the turn's meaning query.
+  readingEmbedder: 'apps/api/src/model-router/embeddings/reading-embedder.ts',
+  openaiReadingEmbedder: 'apps/api/src/model-router/embeddings/openai-reading-embedder.ts',
+  readingIndexWorker: 'apps/api/src/hypothesis/reading-embedding-index.worker.ts',
+  readingQueryEmbedding: 'apps/api/src/hypothesis/reading-query-embedding.ts',
+  cuAdapter: 'apps/api/src/conversation-unit/brain-cu-segmentation.provider.ts',
+  focusAdapter: 'apps/api/src/conversational-focus/brain-focus-resolution.provider.ts',
+  threadAdapter: 'apps/api/src/thread-establishment/brain-thread-establishment.provider.ts',
+  continuityAdapter: 'apps/api/src/thread-lifecycle/brain-thread-continuity.provider.ts',
+  intentAdapter: 'apps/api/src/hypothesis/brain-hypothesis-intent-extraction.provider.ts',
+  associationAdapter: 'apps/api/src/hypothesis/brain-hypothesis-evidence-association.provider.ts',
+  candidateAdapter: 'apps/api/src/hypothesis/brain-hypothesis-candidate.generator.ts',
+  understandingAdapter: 'apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts',
   cuConfig: 'apps/api/src/conversation-unit/cu-segmentation-provider.config.ts',
   focusConfig: 'apps/api/src/conversational-focus/focus-resolution-provider.config.ts',
   threadConfig: 'apps/api/src/thread-establishment/thread-establishment-provider.config.ts',
@@ -90,23 +119,23 @@ const FILES = {
   candidateModule: 'apps/api/src/hypothesis/hypothesis-candidate-generator-provider.module.ts',
   understandingModule: 'apps/api/src/personal-understanding/personal-understanding-capture-provider.module.ts',
   // S8A-04 CP1 (Product Owner D3, 2026-10-24): the Shared semantic reading, its config, its one composition and its pass.
-  sharedReadingAdapter: 'apps/api/src/shared-world/deepseek-shared-semantic-interpreter.ts',
+  sharedReadingAdapter: 'apps/api/src/shared-world/brain-shared-semantic-interpreter.ts',
   sharedReadingConfig: 'apps/api/src/shared-world/shared-semantic-interpreter-provider.config.ts',
   sharedReadingModule: 'apps/api/src/shared-world/shared-semantic-interpreter-provider.ts',
   sharedPlacePass: 'apps/api/src/connected-worlds/material-commit/shared-semantic-place.service.ts',
   // S8A-04 CP2 (2026-10-24, Product Owner Final Implementation Authorization): the Shared knowledge recall and the Shared
   // spatial placer, their config, their one composition, the 0175 Shared begin command and the reply generator.
-  sharedRecallAdapter: 'apps/api/src/shared-world/deepseek-shared-knowledge-recall.ts',
-  sharedPlacerAdapter: 'apps/api/src/shared-world/deepseek-shared-spatial-placer.ts',
+  sharedRecallAdapter: 'apps/api/src/shared-world/brain-shared-knowledge-recall.ts',
+  sharedPlacerAdapter: 'apps/api/src/shared-world/brain-shared-spatial-placer.ts',
   sharedMemoryConfig: 'apps/api/src/shared-world/shared-social-memory-provider.config.ts',
   sharedMemoryModule: 'apps/api/src/shared-world/shared-social-memory-provider.ts',
   // S8A-04 CP3 (2026-10-25, Product Owner Final Implementation Authorization): the Shared disclosure judge and its one
   // composition; its config loader lives in sharedMemoryConfig.
-  sharedJudgeAdapter: 'apps/api/src/shared-world/deepseek-shared-disclosure-judge.ts',
+  sharedJudgeAdapter: 'apps/api/src/shared-world/brain-shared-disclosure-judge.ts',
   sharedJudgeModule: 'apps/api/src/shared-world/shared-disclosure-judge-provider.ts',
   sharedReplyGenerator: 'apps/api/src/shared-world/shared-conversation-reply.generator.ts',
   // S8A-05 CP3 (2026-10-27, Controlled Amendment A-4): the Public semantic interpretation, its config and its one composition.
-  publicSemanticAdapter: 'apps/api/src/public-world/deepseek-public-semantic-interpreter.ts',
+  publicSemanticAdapter: 'apps/api/src/public-world/brain-public-semantic-interpreter.ts',
   publicSemanticConfig: 'apps/api/src/public-world/public-semantic-interpreter-provider.config.ts',
   publicSemanticModule: 'apps/api/src/public-world/public-semantic-interpreter-provider.ts',
   // S8A-05 CP4 (2026-10-27, Controlled Amendment A-5(d)): the Public QANDEEL reply's one composition — the same DeepSeek
@@ -114,7 +143,7 @@ const FILES = {
   publicReplyModule: 'apps/api/src/public-world/public-reply-model-router.ts',
   // INTEL-LIVE-01 CP1 (2026-11-25, Product Owner Final Execution Authorization): the live call's provisional attention
   // evaluator and its one composition, under its own 0204 family LIVE_ATTENTION_EVALUATION.
-  attentionAdapter: 'apps/api/src/live-attention/deepseek-attention-evaluator.ts',
+  attentionAdapter: 'apps/api/src/live-attention/brain-attention-evaluator.ts',
   attentionModule: 'apps/api/src/live-attention/live-attention.provider.ts',
   // CALL-ATTR-01 (2026-11-27): the call analysis worker, whose claimed items reach the semantic bindings' providers.
   callAnalysisWorker: 'apps/api/src/live-analysis/call-analysis.worker.ts',
@@ -143,19 +172,37 @@ const SERVICE_GRANTS = [
 // ---------------------------------------------------------------------------------------------------------------
 // S8A-03 (D1): the seven structured adapters were re-pinned when they moved to DeepSeek Flash; a later change to any of
 // them is a deliberate re-pin, never a drift. The client module is where the one SDK client is constructed.
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the transports are the two client modules (one SDK client each), the two
+// reply routers and the DeepSeek structured transport; the fourteen adapters are provider-neutral and reach a provider
+// only through the seam, so they are no longer transports. They were re-pinned when they moved behind the seam (their
+// prompts, schemas, envelopes and parsers unchanged); a later change to any of them is a deliberate re-pin, never a drift.
 const CENSUS = [
-  { transport: 'apps/api/src/model-router/providers/deepseek/deepseek-client.ts', family: null },
-  { transport: 'apps/api/src/model-router/providers/deepseek/deepseek-model-router.ts', family: 'CONVERSATION_REPLY' },
-  { transport: 'apps/api/src/conversation-unit/deepseek-cu-segmentation.provider.ts', family: 'CU_SEGMENTATION', frozen: '695bf77505e6ba1fa32a5b32312e102f77b45caf' },
-  { transport: 'apps/api/src/conversational-focus/deepseek-focus-resolution.provider.ts', family: 'FOCUS_RESOLUTION', frozen: '79cc4482c8a44c8b2c2baa1ba15d8ab02e6b17fa' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 22cd4f2e, then 04d7038e, then bcc5bf85): provider-neutral answer reading and the static focus prompt v2 (amendment R-1, R-7); prompt v3 lets an earlier unresolved unit be understood from a later one (R-10.4); prompt v4 lets the same judgement discover, correct or withdraw a relation between known topics, optionally (D1, R-12) */ },
-  { transport: 'apps/api/src/thread-establishment/deepseek-thread-establishment.provider.ts', family: 'THREAD_FORMATION', frozen: '2e4f94d490599459abb0b111a5260584768bb1f7' /* RE-ANCHORED by INTEL-RECOVERY-01 (was e34c43cb): the same establishment call also proposes the topic's name and relations, prompt v2 (amendment R-8, R-9) */ },
-  { transport: 'apps/api/src/thread-lifecycle/deepseek-thread-continuity.provider.ts', family: 'THREAD_CONTINUITY', frozen: '94e0005eea59fd2233ec5bab927bc4f9fcd22b2a' },
+  { transport: 'apps/api/src/model-router/providers/deepseek/deepseek-client.ts', provider: 'DEEPSEEK', family: null },
+  { transport: 'apps/api/src/model-router/providers/deepseek/deepseek-model-router.ts', provider: 'DEEPSEEK', family: 'CONVERSATION_REPLY' },
+  { transport: 'apps/api/src/model-router/providers/deepseek/deepseek-structured-brain.ts', provider: 'DEEPSEEK', family: null },
+  { transport: 'apps/api/src/model-router/providers/openai/openai-client.ts', provider: 'OPENAI', family: null },
+  { transport: 'apps/api/src/model-router/providers/openai/openai-model-router.ts', provider: 'OPENAI', family: 'CONVERSATION_REPLY' },
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04):
+  // the one embeddings transport, accounted under its own family and operation.
+  { transport: 'apps/api/src/model-router/embeddings/openai-reading-embedder.ts', provider: 'OPENAI', family: 'READING_RETRIEVAL_EMBEDDING', call: 'embeddings.create(' },
+];
+const PROVIDER_CALL = { DEEPSEEK: 'chat.completions.create(', OPENAI: 'responses.create(' };
+/**
+ * The fourteen structured adapters: each one's brain role (the ONE role table), its ledger family, the ONE composition that
+ * builds it through the structured-brain factory, and the accounting that composition passes (the production accounting,
+ * or the accounting it is HANDED where a synthetic harness shares the composition).
+ */
+const ADAPTER_CENSUS = [
+  { key: 'cuAdapter', role: 'CU_SEGMENTATION', family: 'CU_SEGMENTATION', composition: 'conversationModule', frozen: '7a1c68ac75f819abb6208d8e57d6829a82c37f5d' },
+  { key: 'focusAdapter', role: 'FOCUS_RESOLUTION', family: 'FOCUS_RESOLUTION', composition: 'focusBinding', handed: true, frozen: 'a3c32df0895886bda8840c76b4cabd80f1d6d4d5' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 22cd4f2e, then 04d7038e, then bcc5bf85, then 79cc4482): provider-neutral answer reading and the static focus prompt v2 (amendment R-1, R-7); prompt v3 lets an earlier unresolved unit be understood from a later one (R-10.4); prompt v4 lets the same judgement discover, correct or withdraw a relation between known topics, optionally (D1, R-12) */ },
+  { key: 'threadAdapter', role: 'THREAD_ESTABLISHMENT', family: 'THREAD_FORMATION', composition: 'threadBinding', handed: true, frozen: '0bc13b0572dcdcf64cc5e4a7cd86a47c04719f72' /* RE-ANCHORED by INTEL-RECOVERY-01 (was e34c43cb, then 2e4f94d4): the same establishment call also proposes the topic's name and relations, prompt v2 (amendment R-8, R-9) */ },
+  { key: 'continuityAdapter', role: 'THREAD_CONTINUITY', family: 'THREAD_CONTINUITY', composition: 'continuityBinding', handed: true, frozen: '5e1e5fe9a09a282d84f58089bdc7137a76129b09' },
   // S8B-03 CP1 (2026-10-31, Controlled Amendment E5, PO-approved contract v1.2): the three hypothesis adapters re-pinned for
   // the MACHINE_ASR source and confirmedByTyping on the outgoing items and the approved M-01 text, appended only when a voice
   // source is present (a typed request's bytes are unchanged). Same call, same family, same accounting and SYNTHETIC_ONLY gate.
-  { transport: 'apps/api/src/hypothesis/deepseek-hypothesis-intent-extraction.provider.ts', family: 'HYPOTHESIS_INTENT_EXTRACTION', frozen: '8b5d523b7fc8c044b44e15b4dfdde2425aaeca6b' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 0006109e): reflective intent judged first by the model (amendment R-5) */ },
-  { transport: 'apps/api/src/hypothesis/deepseek-hypothesis-evidence-association.provider.ts', family: 'HYPOTHESIS_EVIDENCE_ASSOCIATION', frozen: '873aac8f8964e1fd02c0464d0fafbaf890bceaa3' },
-  { transport: 'apps/api/src/hypothesis/deepseek-hypothesis-candidate.generator.ts', family: 'HYPOTHESIS_CANDIDATE_GENERATION', frozen: 'd177099176181343155fd936daa0ff5ec3253011' },
+  { key: 'intentAdapter', role: 'HYPOTHESIS_INTENT_EXTRACTION', family: 'HYPOTHESIS_INTENT_EXTRACTION', composition: 'intentModule', frozen: '91f8df6c5be940f6c613fd39b649ac9c2c97f1cd' /* RE-ANCHORED by INTEL-RECOVERY-01 (was 0006109e, then 8b5d523b): reflective intent judged first by the model (amendment R-5) */ },
+  { key: 'associationAdapter', role: 'HYPOTHESIS_EVIDENCE_ASSOCIATION', family: 'HYPOTHESIS_EVIDENCE_ASSOCIATION', composition: 'associationModule', frozen: '314b430376fb053987979845baad36bb8dd99b1f' },
+  { key: 'candidateAdapter', role: 'HYPOTHESIS_CANDIDATE_GENERATION', family: 'HYPOTHESIS_CANDIDATE_GENERATION', composition: 'candidateModule', frozen: '075b0297ab278e89121dcd1465cc3fd2e6ea63e2' /* RE-PINNED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; was faa63e42): the Reading Retrieval Keys are asked in this SAME call (the directive: "inside the existing generation call") - retrievalKeys in the schema, one instruction, a lenient structural check (the server keeps the lawful keys). Same call, same family, same accounting and SYNTHETIC_ONLY gate. */ /* RE-PINNED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 Step B (D-CTKL-10 Option R, 2026-12-04; was d1770991, then 2dc596f2): relatedReadingIds over the ids of the Readings the server marks relatable, the relation guidance appended only when one is shown (a request without one is byte-identical). Same call, same family, same accounting and SYNTHETIC_ONLY gate. */ },
   // S8A-03 CP2 (2026-10-23): the background Personal Understanding capture, the QIR-005 v2 fourth provider effect.
   // S8A-03 Living Personal Memory (2026-10-23): re-pinned for the schema-v2 capture (current items, family statements,
   // restatements and endings; amendment §9.5.1). Same call, same family, same accounting and SYNTHETIC_ONLY gate.
@@ -164,40 +211,48 @@ const CENSUS = [
   // family, same accounting and SYNTHETIC_ONLY gate.
   // S8B-03 CP1 (2026-10-31, E5 / E6): re-pinned for the approved M-02 (a voice message, by band) and M-03 (a typed message)
   // texts and the source on the known items; same call, family, accounting and gate.
-  { transport: 'apps/api/src/personal-understanding/deepseek-personal-understanding-capture.provider.ts', family: 'PERSONAL_UNDERSTANDING_CAPTURE', frozen: '93d2c3f5f3a87fcf71e8f8be47bcc4a93cc1a2e0' },
+  { key: 'understandingAdapter', role: 'PERSONAL_UNDERSTANDING_CAPTURE', family: 'PERSONAL_UNDERSTANDING_CAPTURE', composition: 'understandingModule', frozen: '57662e5bea1065113683d17cc1dfa0c858d947fe' },
   // S8A-04 CP1 (2026-10-24, Product Owner D3 / D4): the Shared semantic reading under its own family (migration 0174), through
   // the same shared client, JSON Output envelope, accounting boundary and SYNTHETIC_ONLY gate. Re-pinned 2026-10-24 for the
   // one §5.2 sentence the Product Owner approved at the CP1 Copy Gate (amendment §9.1); nothing else in the file changed.
   // S8A-04 CP2 (2026-10-24): re-pinned for the V2 reading — M1 appended to the CP1 text, unchanged, and the V2 data and schema
   // (Controlled Amendment §10.1, APPROVED at the CP2 Copy Gate). Same call, same family, same accounting and gate.
-  { transport: 'apps/api/src/shared-world/deepseek-shared-semantic-interpreter.ts', family: 'SHARED_SEMANTIC_READING', frozen: '3304ea502b00aba978b42203301900cdc6731f79' },
+  { key: 'sharedReadingAdapter', role: 'SHARED_SEMANTIC_READING', family: 'SHARED_SEMANTIC_READING', composition: 'sharedReadingModule', frozen: '7d7e8e20866e9155e4652cae1e353dd9a5fed571' },
   // S8A-04 CP2 (2026-10-24): the Shared knowledge recall (M2) and the Shared spatial placer (M4), each under its own 0175
   // family, through the same shared client, JSON Output envelope, accounting boundary and SYNTHETIC_ONLY gate.
-  { transport: 'apps/api/src/shared-world/deepseek-shared-knowledge-recall.ts', family: 'SHARED_KNOWLEDGE_RECALL', frozen: '21798d25753125f0ffb0fe00684c8d1278b5b088' },
-  { transport: 'apps/api/src/shared-world/deepseek-shared-spatial-placer.ts', family: 'SHARED_SPATIAL_PLACEMENT', frozen: 'a4431b99f3f05bca3211ab5b67c0b4df4ca06101' },
+  { key: 'sharedRecallAdapter', role: 'SHARED_KNOWLEDGE_RECALL', family: 'SHARED_KNOWLEDGE_RECALL', composition: 'sharedMemoryModule', frozen: '10acdee497439bae44d44942cbae4f84375433cb' },
+  { key: 'sharedPlacerAdapter', role: 'SHARED_SPATIAL_PLACEMENT', family: 'SHARED_SPATIAL_PLACEMENT', composition: 'sharedMemoryModule', handed: true, frozen: 'b4789f2475de7992a3628be4d5b84179a8e2dee4' },
   // S8A-04 CP3 (2026-10-25): the Shared disclosure judge under its own 0176 family, through the same shared client, JSON
   // Output envelope, accounting boundary and SYNTHETIC_ONLY gate; paid by the sender of the answered message. Re-pinned
   // 2026-10-26 for CP3-D V2 (Controlled Amendment R4, Trusted Claim Spans): ONE check per reply over opaque K-ids, the CG-6b′
   // text (PROPOSED at the Copy Gate), the per-request schema and the V2 policy reference; same family, client, envelope,
   // accounting boundary, payer and gate, zero retries.
-  { transport: 'apps/api/src/shared-world/deepseek-shared-disclosure-judge.ts', family: 'SHARED_DISCLOSURE_JUDGE', frozen: '08193972c2b94b2a53993a98f221acb8bd4fff86' },
+  { key: 'sharedJudgeAdapter', role: 'SHARED_DISCLOSURE_JUDGE', family: 'SHARED_DISCLOSURE_JUDGE', composition: 'sharedJudgeModule', frozen: '56a4d685cf8a435c291265874c4830155670c337' },
   // S8A-05 CP3 (2026-10-27, Controlled Amendment A-4): the Public semantic interpretation under its own 0181 family, through
   // the same shared client, JSON Output envelope, accounting boundary and SYNTHETIC_ONLY gate; paid by the publisher who
   // asked, zero retries. The Public placement is the database's deterministic rule: no transport, no family.
-  { transport: 'apps/api/src/public-world/deepseek-public-semantic-interpreter.ts', family: 'PUBLIC_SEMANTIC_INTERPRETATION', frozen: 'd5eedac546ccd570df63858dd44242ed77bf63fd' },
+  { key: 'publicSemanticAdapter', role: 'PUBLIC_SEMANTIC_INTERPRETATION', family: 'PUBLIC_SEMANTIC_INTERPRETATION', composition: 'publicSemanticModule', frozen: '58cf956f91d22a425b9f7d51c24cef3e230b2d66' },
   // INTEL-LIVE-01 CP1 (2026-11-25): the call's provisional attention evaluator under its own 0204 family, through the same
   // shared client, JSON Output envelope, accounting boundary and SYNTHETIC_ONLY gate; zero retries, its own 4 000 ms timeout.
-  { transport: 'apps/api/src/live-attention/deepseek-attention-evaluator.ts', family: 'LIVE_ATTENTION_EVALUATION' },
+  { key: 'attentionAdapter', role: 'LIVE_ATTENTION', family: 'LIVE_ATTENTION_EVALUATION', composition: 'attentionModule' },
 ];
-// Kept wide on purpose: a reintroduced OpenAI Responses, Anthropic Messages or Gemini transport is still a census entry
-// that does not exist, so the census test fails on it.
-const PROVIDER_TRANSPORT = /\.responses\.create\(|\.messages\.create\(|\.chat\.completions\.create\(|generativelanguage\.googleapis\.com|new OpenAI\(|new Anthropic\(/u;
-const ADAPTERS = ['cuAdapter', 'focusAdapter', 'threadAdapter', 'continuityAdapter', 'intentAdapter', 'associationAdapter', 'candidateAdapter', 'understandingAdapter', 'sharedReadingAdapter',
-  'sharedRecallAdapter', 'sharedPlacerAdapter', 'sharedJudgeAdapter', 'publicSemanticAdapter', 'attentionAdapter'];
-const CONFIGS = ['routerConfig', 'cuConfig', 'focusConfig', 'threadConfig', 'continuityConfig', 'intentConfig', 'associationConfig', 'candidateConfig', 'understandingConfig', 'sharedReadingConfig',
+// Kept wide on purpose: a reintroduced Anthropic Messages or Gemini transport, or a third SDK client, is still a census
+// entry that does not exist, so the census test fails on it.
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04): an embeddings call is a provider transport too.
+const PROVIDER_TRANSPORT = /\.responses\.create\(|\.messages\.create\(|\.chat\.completions\.create\(|\.embeddings\.create\(|generativelanguage\.googleapis\.com|new OpenAI\(|new Anthropic\(/u;
+const ADAPTERS = ADAPTER_CENSUS.map((entry) => entry.key);
+/** The role configurations: each reads its brain through the ONE role loader and nothing else. */
+const ROLE_CONFIGS = ['cuConfig', 'focusConfig', 'threadConfig', 'continuityConfig', 'intentConfig', 'associationConfig', 'candidateConfig', 'understandingConfig', 'sharedReadingConfig',
   'sharedMemoryConfig', 'publicSemanticConfig'];
-/** A provider other than DeepSeek, its credential, its SDK or its endpoint. */
-const FOREIGN_PROVIDER = /OPENAI_API_KEY|ANTHROPIC_API_KEY|GOOGLE_AI_API_KEY|GEMINI_API_KEY|@anthropic-ai\/|@google\/(?:genai|generative-ai)|api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|\bnew Anthropic\(|OpenAIModelRouter|ClaudeModelRouter|accountedOpenAIResponsesClient|accountedAnthropicMessagesClient|accountedGeminiTransport/u;
+const CONFIGS = ['routerConfig', 'openaiRouterConfig', ...ROLE_CONFIGS];
+/** A provider other than the two selectable ones, its credential, its SDK or its endpoint. */
+const FOREIGN_PROVIDER = /ANTHROPIC_API_KEY|GOOGLE_AI_API_KEY|GEMINI_API_KEY|@anthropic-ai\/|@google\/(?:genai|generative-ai)|api\.anthropic\.com|generativelanguage\.googleapis\.com|\bnew Anthropic\(|ClaudeModelRouter|GeminiModelRouter|accountedAnthropicMessagesClient|accountedGeminiTransport/u;
+/** Reaching one of the two providers by name: allowed only in the files that ARE that provider's path or the one selection. */
+const OPENAI_REACH = /OPENAI_API_KEY|OPENAI_QUALIFICATION_MODE|api\.openai\.com|OpenAIModelRouter|createOpenAIClient|accountedOpenAIResponses|requireOpenAIQualification|openAIStructuredBrain|openAIStructuredRequest/u;
+const DEEPSEEK_REACH = /DEEPSEEK_API_KEY|DEEPSEEK_QUALIFICATION_MODE|api\.deepseek\.com|DeepSeekModelRouter|createDeepSeekClient|accountedDeepSeek|requireDeepSeekQualification|deepSeekStructuredBrain|deepSeekJsonRequest|deepSeekJsonContent/u;
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04): the Reading embedder's one composition passes the same qualification gate.
+const OPENAI_ALLOWED = new Set(['openaiRouter', 'openaiClient', 'openaiRouterConfig', 'brainProvider', 'brainFactory', 'replyFactory', 'clients', 'healthProbe', 'readingEmbedder']);
+const DEEPSEEK_ALLOWED = new Set(['deepseekRouter', 'deepseekClient', 'routerConfig', 'deepseekBrain', 'brainProvider', 'brainFactory', 'replyFactory', 'clients', 'healthProbe']);
 
 function listFiles(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -209,65 +264,80 @@ function listFiles(dir) {
 /** Every production provider transport is in the census, and each census entry is composed through accounting. */
 function censusViolations(world) {
   const out = [];
-  // Composition: the one place each production adapter is built passes its client through the boundary.
-  if (!/case 'deepseek':\s*return DeepSeekModelRouter\.fromEnvironment\(telemetry, productionAiProviderCallAccounting\(\)\);/u.test(ts(world.routerModule))) {
-    out.push('the production Model Router is not composed with the accounting boundary');
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01: the ONE selection of the reply router (the application router, the Public QANDEEL
+  // reply and the live call all select through replyRouterFor), each composed with the production accounting boundary.
+  if (!/return replyRouterFor\(environment\)\.fromEnvironment\(telemetry, productionAiProviderCallAccounting\(\)\);/u.test(ts(world.routerModule))) {
+    out.push('the production Model Router is not composed through the one selection with the accounting boundary');
+  }
+  if (!/replyRouterFor\(environment\)\.forPublicQandeel\(undefined, productionAiProviderCallAccounting\(\)\)/u.test(ts(world.publicReplyModule))
+    || /createDeepSeekClient\(|createOpenAIClient\(|new OpenAI\(|\.fromEnvironment\(/u.test(ts(world.publicReplyModule))) out.push('PUBLIC_QANDEEL_REPLY is not accounted');
+  if (!/replyRouterFor\(process\.env\)\.forLiveCall\(telemetry, productionAiProviderCallAccounting\(\), liveCallFetch\(\)\)/u.test(ts(world.liveCallRouter))) {
+    out.push('the live call reply router is not composed through the one selection with the accounting boundary');
   }
   // RE-ANCHORED by S8B-04 CP2 (2026-11-02, Fast Voice Path D-S2): each factory builds ONE raw client and hands the router
   // only its accounted wrappers, the create and the stream, under the same family; the raw client itself is never handed.
-  const router = ts(world.deepseekRouter);
-  const accountedFactory = (name, family) => {
-    const block = between(router, `static ${name}(`, '\n  }\n');
-    return block.includes('const client = createDeepSeekClient(config);') && (block.match(/createDeepSeekClient\(/gu) ?? []).length === 1
-      && block.includes(`accountedDeepSeekChatCompletionsClient(client, '${family}', accounting)`)
-      && block.includes(`accountedDeepSeekStreamingChatCompletions(client, '${family}', accounting)`)
-      && !/[(,]\s*client\s*[,)]/u.test(block.replace(/accountedDeepSeek\w+\(client,/gu, ''));
-  };
-  if (!accountedFactory('fromEnvironment', 'CONVERSATION_REPLY')
-    || !/static fromEnvironment\(telemetry: TelemetryService \| undefined, accounting: AiProviderCallAccounting\)/u.test(ts(world.deepseekRouter))) out.push('the DeepSeek reply client is not accounted');
-  // S8A-05 CP4: the Public QANDEEL reply is the same router under its own family, composed with the production accounting.
-  if (!accountedFactory('forPublicQandeel', 'PUBLIC_QANDEEL_REPLY')
-    || !/static forPublicQandeel\(telemetry: TelemetryService \| undefined, accounting: AiProviderCallAccounting\)/u.test(ts(world.deepseekRouter))
-    || !/DeepSeekModelRouter\.forPublicQandeel\(undefined, productionAiProviderCallAccounting\(\)\)/u.test(ts(world.publicReplyModule))
-    || /createDeepSeekClient\(|new OpenAI\(|\.fromEnvironment\(/u.test(ts(world.publicReplyModule))) out.push('PUBLIC_QANDEEL_REPLY is not accounted');
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01: the same rule for both routers and all three factories of each.
+  const ROUTERS = [
+    ['deepseekRouter', 'createDeepSeekClient', 'accountedDeepSeekChatCompletionsClient', 'accountedDeepSeekStreamingChatCompletions', 'DeepSeek'],
+    ['openaiRouter', 'createOpenAIClient', 'accountedOpenAIResponsesClient', 'accountedOpenAIResponsesStream', 'OpenAI'],
+  ];
+  for (const [key, create, wrapCreate, wrapStream, label] of ROUTERS) {
+    const router = ts(world[key]);
+    for (const [name, family, args] of [['fromEnvironment', 'CONVERSATION_REPLY', 'config'], ['forPublicQandeel', 'PUBLIC_QANDEEL_REPLY', 'config'], ['forLiveCall', 'CONVERSATION_REPLY', 'config, fetchImpl']]) {
+      const block = between(router, `static ${name}(`, '\n  }\n');
+      const accounted = block.includes(`const client = ${create}(${args});`) && (block.match(new RegExp(`${create}\\(`, 'gu')) ?? []).length === 1
+        && block.includes(`${wrapCreate}(client, '${family}', accounting)`) && block.includes(`${wrapStream}(client, '${family}', accounting)`)
+        && !/[(,]\s*client\s*[,)]/u.test(block.replace(new RegExp(`${wrapCreate}\\(client,|${wrapStream}\\(client,`, 'gu'), ''));
+      if (!accounted) out.push(`the ${label} ${name} reply client is not accounted`);
+    }
+    if (!/static fromEnvironment\(telemetry: TelemetryService \| undefined, accounting: AiProviderCallAccounting\)/u.test(router)
+      || !/static forPublicQandeel\(telemetry: TelemetryService \| undefined, accounting: AiProviderCallAccounting\)/u.test(router)
+      || !/static forLiveCall\(telemetry: TelemetryService \| undefined, accounting: AiProviderCallAccounting, fetchImpl: typeof fetch\)/u.test(router)) out.push(`the ${label} router has an unaccounted factory`);
+  }
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04): the Reading embedder is
+  // built once, behind the brain's own qualification gate, and handed only the accounted embeddings wrapper; its transport
+  // is bounded and retry-free.
+  const embedder = ts(world.readingEmbedder);
+  if (!/const apiKey = requireOpenAIQualification\(environment, 'Reading embeddings'\);/u.test(embedder)
+    || !/return openAIReadingEmbedder\(accountedOpenAIEmbeddingsClient\(client, accounting\), settings\.configuration\);/u.test(embedder)
+    || (embedder.match(/createOpenAIClient\(/gu) ?? []).length !== 1) out.push('the Reading embedder builds or hands an unaccounted client');
+  if (!/\{ timeout: options\.timeoutMs, maxRetries: 0, \.\.\.\(options\.signal \? \{ signal: options\.signal \} : \{\}\) \}/u.test(ts(world.openaiReadingEmbedder))) out.push('the embeddings transport is not bounded and retry-free');
+  if (!/featureFamily: 'READING_RETRIEVAL_EMBEDDING', operation: AI_EMBEDDING_OPERATION/u.test(ts(world.clients))) out.push('READING_RETRIEVAL_EMBEDDING is not accounted under its own operation');
+  // The ONE structured-brain factory: the accounted wrapper of the selected provider's raw client, nothing else, and the
+  // raw client never leaves it.
+  const brainFactory = ts(world.brainFactory);
+  if (!/case 'OPENAI':\s*return openAIStructuredBrain\(\s*accountedOpenAIResponsesClient\(createOpenAIClient\(config\), featureFamily, accounting\),/u.test(brainFactory)
+    || !/case 'DEEPSEEK':\s*return deepSeekStructuredBrain\(accountedDeepSeekChatCompletionsClient\(createDeepSeekClient\(config\), featureFamily, accounting\)\);/u.test(brainFactory)
+    || (brainFactory.match(/createOpenAIClient\(|createDeepSeekClient\(/gu) ?? []).length !== 2) out.push('the structured-brain factory builds or hands an unaccounted client');
+  // Every adapter is composed through the factory, under its own role and family, with the production accounting (or the
+  // accounting the composition is handed); no composition builds a client beside the factory.
+  for (const { role, family, composition, handed } of ADAPTER_CENSUS) {
+    const text = ts(world[composition]);
+    if (!new RegExp(`createStructuredBrain\\('${role}', config, '${family}', ${handed ? 'accounting' : 'productionAiProviderCallAccounting\\(\\)'}\\)`, 'u').test(text)) out.push(`${family} is not accounted`);
+    if (/\.fromEnvironment\(environment\)|createDeepSeekClient\(|createOpenAIClient\(|new OpenAI\(/u.test(text)) out.push(`${composition} composes a client beside the structured-brain factory`);
+  }
   const module = ts(world.conversationModule);
-  if (!module.includes("costLedgerDecorator('CU_SEGMENTATION')(createDeepSeekClient(config))")) out.push('CU segmentation is not accounted');
-  for (const [factory, family] of [['deepSeekFocusResolutionBinding', 'FOCUS_RESOLUTION'], ['deepSeekThreadEstablishmentBinding', 'THREAD_FORMATION'], ['deepSeekThreadContinuityBinding', 'THREAD_CONTINUITY']]) {
-    if (!module.includes(`guardForegroundBinding(${factory}(process.env, costLedgerDecorator('${family}')))`)) out.push(`${factory} is not accounted`);
+  for (const [factory] of [['brainFocusResolutionBinding'], ['brainThreadEstablishmentBinding'], ['brainThreadContinuityBinding']]) {
+    if (!module.includes(`guardForegroundBinding(${factory}(process.env, productionAiProviderCallAccounting()))`)) out.push(`${factory} is not accounted`);
   }
   for (const key of ['focusBinding', 'threadBinding', 'continuityBinding']) {
-    if (!ts(world[key]).includes('decorateClient(createDeepSeekClient(config))')) out.push(`${key} does not apply its client decorator`);
-    // S8A-03: the decorator is required, so no composition of a binding can reach DeepSeek unaccounted.
-    if (/decorateClient\?:|decorateClient: \w+ = |decorateClient \?\?/u.test(ts(world[key]))) out.push(`${key} makes its accounting decorator optional`);
+    // S8A-03 / CROSS-TOPIC-KNOWLEDGE-LINKS-01: the accounting is required, so no composition of a binding can reach a brain unaccounted.
+    if (/accounting\?:|accounting: \w+ = |accounting \?\?/u.test(ts(world[key]))) out.push(`${key} makes its accounting optional`);
   }
-  if (!ts(world.production).includes('return (client) => accountedDeepSeekChatCompletionsClient(client, featureFamily, productionAiProviderCallAccounting());')) out.push('the semantic cost-ledger decorator is not the DeepSeek accounting wrapper');
-  for (const [key, family] of [['intentModule', 'HYPOTHESIS_INTENT_EXTRACTION'], ['associationModule', 'HYPOTHESIS_EVIDENCE_ASSOCIATION'], ['candidateModule', 'HYPOTHESIS_CANDIDATE_GENERATION'], ['understandingModule', 'PERSONAL_UNDERSTANDING_CAPTURE'], ['sharedReadingModule', 'SHARED_SEMANTIC_READING'],
-    ['publicSemanticModule', 'PUBLIC_SEMANTIC_INTERPRETATION']]) {
-    if (!new RegExp(`accountedDeepSeekChatCompletionsClient\\(\\s*createDeepSeekClient\\(config\\), '${family}', productionAiProviderCallAccounting\\(\\)\\)`, 'u').test(ts(world[key]))) out.push(`${family} is not accounted`);
-    if (/\.fromEnvironment\(environment\)/u.test(ts(world[key]))) out.push(`${key} composes the unaccounted fromEnvironment adapter in production`);
-  }
-  // S8A-04 CP2: the recall is composed through the boundary; the placer only for the synthetic harness, with the accounting
-  // it is handed — the application's placer stays the refusing one (§7), so it composes no client at all.
-  // RE-ANCHORED by S8A-04 CP2 §7 (2026-10-25, the placer binding): the application's placer and the harness's share ONE
-  // composition, so one accounted client is still built for the family; the application hands it the production accounting.
+  // S8A-03 (D1): the semantic cost-ledger decorator is retired with the factory; the production module exports the ONE accounting only.
+  if ((ts(world.production).match(/^export /gmu) ?? []).length !== 1 || !/export function productionAiProviderCallAccounting\(\)/u.test(ts(world.production))) out.push('a second production accounting composition exists');
+  // S8A-04 CP2 §7: the application's placer and the harness's share ONE composition; the application hands it the production accounting.
   const memory = ts(world.sharedMemoryModule);
-  if (!/return deepSeekSharedSpatialPlacer\(config, productionAiProviderCallAccounting\(\)\);/u.test(memory)) out.push('the application placer is not accounted in production');
-  if (!/accountedDeepSeekChatCompletionsClient\(\s*createDeepSeekClient\(config\), 'SHARED_KNOWLEDGE_RECALL', productionAiProviderCallAccounting\(\)\)/u.test(memory)) out.push('SHARED_KNOWLEDGE_RECALL is not accounted');
-  if (!/accountedDeepSeekChatCompletionsClient\(createDeepSeekClient\(config\), 'SHARED_SPATIAL_PLACEMENT', accounting\)/u.test(memory)
-    || !/createQualificationSharedSpatialPlacer\(\s*environment: NodeJS\.ProcessEnv, accounting: AiProviderCallAccounting,\s*\)/u.test(memory)) out.push('SHARED_SPATIAL_PLACEMENT is not accounted');
-  if ((memory.match(/createDeepSeekClient\(/gu) ?? []).length !== 2 || /\.fromEnvironment\(/u.test(memory)) out.push('the Shared memory composition builds an unaccounted client');
-  // S8A-04 CP3: the judge is composed through the boundary, in its own module, with exactly one client; where DeepSeek may
-  // not run there is no judge at all (null), never an unaccounted one.
-  const judge = ts(world.sharedJudgeModule);
-  if (!/accountedDeepSeekChatCompletionsClient\(\s*createDeepSeekClient\(config\), 'SHARED_DISCLOSURE_JUDGE', productionAiProviderCallAccounting\(\)\)/u.test(judge)
-    || (judge.match(/createDeepSeekClient\(/gu) ?? []).length !== 1 || /\.fromEnvironment\(/u.test(judge)) out.push('SHARED_DISCLOSURE_JUDGE is not accounted');
-  // INTEL-LIVE-01 CP1: the attention evaluator is composed through the boundary, in its one module, with exactly one client.
-  const attention = ts(world.attentionModule);
-  if (!attention.includes("costLedgerDecorator('LIVE_ATTENTION_EVALUATION')(createDeepSeekClient(config))")
-    || (attention.match(/createDeepSeekClient\(/gu) ?? []).length !== 1 || /\.fromEnvironment\(/u.test(attention)) out.push('LIVE_ATTENTION_EVALUATION is not accounted');
-  // No structured adapter can build its own client: each receives the accounted one by injection.
+  if (!/return brainSharedSpatialPlacer\(config, productionAiProviderCallAccounting\(\)\);/u.test(memory)) out.push('the application placer is not accounted in production');
+  if (!/createQualificationSharedSpatialPlacer\(\s*environment: NodeJS\.ProcessEnv, accounting: AiProviderCallAccounting,\s*\)/u.test(memory)) out.push('SHARED_SPATIAL_PLACEMENT is not accounted');
+  if ((memory.match(/createStructuredBrain\(/gu) ?? []).length !== 2) out.push('the Shared memory composition builds a brain beside its two');
+  if ((ts(world.sharedJudgeModule).match(/createStructuredBrain\(/gu) ?? []).length !== 1) out.push('SHARED_DISCLOSURE_JUDGE is not accounted');
+  if ((ts(world.attentionModule).match(/createStructuredBrain\(/gu) ?? []).length !== 1) out.push('LIVE_ATTENTION_EVALUATION is not accounted');
+  // No structured adapter can build its own client: each receives the accounted neutral client by injection, and reaches it once.
   for (const key of ADAPTERS) {
-    if (/fromEnvironment|createDeepSeekClient\(|new OpenAI\(/u.test(ts(world[key]))) out.push(`${key} can build an unaccounted client`);
+    const adapter = ts(world[key]);
+    if (/fromEnvironment|createDeepSeekClient\(|createOpenAIClient\(|new OpenAI\(|createStructuredBrain\(/u.test(adapter)) out.push(`${key} can build an unaccounted client`);
+    if ((adapter.match(/this\.client\.complete\(/gu) ?? []).length !== 1) out.push(`${key} does not reach its brain through exactly one seam call`);
   }
   return out;
 }
@@ -348,12 +418,13 @@ function arithmeticViolations(world) {
 
 function unknownViolations(world) {
   const out = [];
-  for (const key of ['normalization', 'accounting', 'clients', 'deepseekRouter']) {
+  for (const key of ['normalization', 'accounting', 'clients', 'deepseekRouter', 'openaiRouter', 'openaiClient', 'deepseekBrain']) {
     if (/\?\?\s*0\b|\|\|\s*0\b/u.test(ts(world[key]))) out.push(`(6) ${key} turns missing usage into zero`);
   }
   if (!/inputTokens: number \| null;\s*outputTokens: number \| null;/u.test(ts(world.routerTypes))) out.push('(6) the router result cannot express unknown usage');
   const norm = ts(world.normalization);
-  if (!/if \(!usage\) return ABSENT_AI_USAGE;/u.test(norm) || (norm.match(/if \(!usage\) return ABSENT_AI_USAGE;/gu) ?? []).length !== 4) out.push('(6) a missing usage object is not ABSENT');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05; was 4): the embeddings normalizer is the fifth.
+  if (!/if \(!usage\) return ABSENT_AI_USAGE;/u.test(norm) || (norm.match(/if \(!usage\) return ABSENT_AI_USAGE;/gu) ?? []).length !== 5) out.push('(6) a missing usage object is not ABSENT');
   if (!/const cacheRead = count\(details\?\.cached_tokens\);\s*const cacheWrite = count\(details\?\.cache_write_tokens\);\s*if \(input === undefined \|\| cacheRead === undefined \|\| cacheWrite === undefined/u.test(norm)) out.push('(missing cache fields) an absent cache field is assumed uncached');
   if (!/INPUT_TOKEN: count\(usage\.input_tokens\),\s*CACHE_READ_INPUT_TOKEN: count\(usage\.cache_read_input_tokens\),\s*CACHE_WRITE_INPUT_TOKEN: count\(usage\.cache_creation_input_tokens\),/u.test(norm)) out.push('(missing cache fields) the Anthropic cache fields are not kept as reported');
   const rate = sql(fnBody(world.migration, 'public.ai_rate_provider_call_v1'));
@@ -361,7 +432,9 @@ function unknownViolations(world) {
   if (!/IF v_unpriced > 0 THEN\s+v_state := 'UNPRICED'; v_reason := 'NO_EFFECTIVE_PRICE_CARD';/u.test(rate) || /COALESCE\([pq]\.unit_price|COALESCE\(sum/u.test(rate)) out.push('(7) a missing rate is treated as zero');
   const accounting = ts(world.accounting);
   if (!/try \{\s*usage = readUsage\(value\);\s*\} catch \{\s*usage = ABSENT_AI_USAGE;\s*\}/u.test(accounting)) out.push('(8) a success without readable usage is treated as free');
-  if (!/catch \(error\) \{\s*await settle\('FAILED', ABSENT_AI_USAGE\);\s*throw error;\s*\}/u.test(accounting)) out.push('(9) a provider failure is treated as free');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (F-5, 0217, 2026-12-05): a thrown attempt still settles FAILED with ABSENT
+  // usage; the third argument records only how it ended (its termination and whether output reached the caller), never usage.
+  if (!/catch \(error\) \{\s*await settle\('FAILED', ABSENT_AI_USAGE, \{ termination: thrownTermination\(error, signal\), outputReceived: safelyTrue\(outputReceived\) \}\);\s*throw error;\s*\}/u.test(accounting)) out.push('(9) a provider failure is treated as free');
   const settle = sql(fnBody(world.migration, 'public.settle_ai_provider_call_v1'));
   if (!/WHEN p_usage_completeness = 'ABSENT' THEN p_outcome \|\| '_USAGE_UNKNOWN'/u.test(settle)) out.push('(8/9) an attempt with no usage is not *_USAGE_UNKNOWN');
   const summary = sql(fnBody(world.migration, 'public.server_read_ai_usage_operations_summary_v1'));
@@ -381,14 +454,21 @@ function boundaryViolations(world) {
   if (!/if \(!attribution\) \{\s*this\.signal\('begin', 'unattributed'\);\s*throw new AiProviderCallAccountingUnavailableError\(\);\s*\}/u.test(track)) out.push('(25) an unattributed provider call is allowed');
   if (!/const callId = this\.newCallId\(\);/u.test(track) || /private (?:readonly )?callId|this\.callId\b/u.test(accounting)) out.push('(11) one call id is shared by several provider attempts');
   const clientsCode = ts(world.clients);
-  if (!/accounting\.track\(/u.test(between(clientsCode, 'export function accountedDeepSeekChatCompletionsClient', 'export '))) out.push('(25) accountedDeepSeekChatCompletionsClient reaches the provider outside the boundary');
   // S8A-03 (D1): the DeepSeek wrapper is the only accounted transport; no other provider wrapper exists to compose.
   // RE-ANCHORED by S8B-04 CP2 (2026-11-02, D-S2): the streamed DeepSeek reply is the second DeepSeek wrapper, through the
   // same boundary (one accounted invoke per streamed attempt); its two exported types carry no transport.
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01: the OpenAI Responses create and stream are the third and fourth, through the same
+  // boundary; exactly these four wrappers exist, each tracking inside the boundary.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05): the OpenAI Embeddings wrapper is the fifth, through
+  // the same boundary (one accounted attempt per embeddings.create, its own family and operation).
+  const WRAPPERS = ['accountedDeepSeekChatCompletionsClient', 'accountedDeepSeekStreamingChatCompletions', 'accountedOpenAIResponsesClient', 'accountedOpenAIResponsesStream', 'accountedOpenAIEmbeddingsClient'];
   const exportedFunctions = (clientsCode.match(/^export function (\w+)/gmu) ?? []).map((line) => line.replace('export function ', ''));
   const exportedOther = (clientsCode.match(/^export (?!function |interface )/gmu) ?? []).length;
-  if (exportedFunctions.join(',') !== 'accountedDeepSeekChatCompletionsClient,accountedDeepSeekStreamingChatCompletions' || exportedOther !== 0) out.push('(25) a second accounted transport wrapper exists');
-  if (!/accounting\.track\(/u.test(between(clientsCode, 'export function accountedDeepSeekStreamingChatCompletions', '\n}\n'))) out.push('(25) accountedDeepSeekStreamingChatCompletions reaches the provider outside the boundary');
+  if (exportedFunctions.join(',') !== WRAPPERS.join(',') || exportedOther !== 0) out.push('(25) a transport wrapper beside the five exists');
+  for (const wrapper of WRAPPERS) {
+    const body = between(clientsCode, `export function ${wrapper}`, '\n}\n');
+    if (!/accounting\.track\(/u.test(body)) out.push(`(25) ${wrapper} reaches the provider outside the boundary`);
+  }
   const settle = sql(fnBody(world.migration, 'public.settle_ai_provider_call_v1'));
   if (!/IF c\.call_state <> 'PENDING' THEN\s+IF c\.settlement_digest = v_digest THEN/u.test(settle) || !/RAISE EXCEPTION 'AI_PROVIDER_CALL_SETTLEMENT_CONFLICT' USING ERRCODE = 'PT409';/u.test(settle)
     || !/FOR UPDATE;/u.test(settle)) {
@@ -415,9 +495,13 @@ function privacyViolations(world) {
   const keys = [...ledger.matchAll(/\b(p_\w+):/gu)].map((m) => m[1]).sort();
   // S8A-04 CP2 (0175): the Shared begin sends the same identities and names, with the World and the causing message in place
   // of the session and the turn — identities only.
-  const allowed = ['p_call_id', 'p_call_id', 'p_call_id', 'p_feature_family', 'p_feature_family', 'p_operation', 'p_operation', 'p_outcome', 'p_processing_path', 'p_processing_path',
-    'p_provider', 'p_provider', 'p_requested_model', 'p_requested_model', 'p_session_id', 'p_source_shared_material_id', 'p_source_turn_id', 'p_source_world_id', 'p_usage',
-    'p_usage_completeness', 'p_user_id', 'p_user_id', 'p_user_id'].sort();
+  const allowed = ['p_call_id', 'p_call_id', 'p_call_id', 'p_feature_family', 'p_feature_family', 'p_operation', 'p_operation', 'p_outcome', 'p_output_received', 'p_processing_path', 'p_processing_path',
+    'p_provider', 'p_provider', 'p_requested_model', 'p_requested_model', 'p_session_id', 'p_source_shared_material_id', 'p_source_turn_id', 'p_source_world_id', 'p_termination', 'p_usage',
+    'p_usage_completeness', 'p_usage_source', 'p_user_id', 'p_user_id', 'p_user_id'].sort();
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05): an embedding settles through settle v2, which adds
+  // p_usage_source - the fixed label PROVIDER_REPORTED, never content.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (F-5, 0217, 2026-12-05): every settlement goes through settle v3, which adds
+  // p_termination (one of eight fixed end labels) and p_output_received (a boolean) - how the attempt ended, never content.
   if (JSON.stringify(keys) !== JSON.stringify(allowed)) out.push(`(13/14/28) the ledger sends more than identities and normalized numbers: ${keys.join(',')}`);
   if (!/p_usage: record\.usage\.completeness === 'ABSENT' \? \{\} : \{ \.\.\.record\.usage\.quantities \},/u.test(ledger)) out.push('(14) the ledger sends something other than the normalized quantities');
   if (!/settle_ai_provider_call_v1\(\s*p_call_id uuid, p_user_id uuid, p_outcome text, p_usage_completeness text, p_usage jsonb\s*\)/u.test(migration)) out.push('(28) the settlement command accepts more than outcome and normalized usage');
@@ -479,7 +563,9 @@ function authorityViolations(world) {
   if (/SECURITY DEFINER/u.test(register)) out.push('(18) price-card registration runs with elevated rights for its caller');
   // (17) Identity from server authority only: each wrapper fixes its provider; the turn body carries content only.
   const clients = ts(world.clients);
-  if (!clients.includes("{ provider: 'DEEPSEEK', requestedModel: modelOf(body), featureFamily }")) out.push('(17) the provider identity is not fixed by the server-side wrapper');
+  for (const provider of ['DEEPSEEK', 'OPENAI']) {
+    if ((clients.match(new RegExp(`\\{ provider: '${provider}', requestedModel: modelOf\\(body\\), featureFamily \\}`, 'gu')) ?? []).length !== 2) out.push(`(17) the ${provider} identity is not fixed by its two server-side wrappers`);
+  }
   if (/body\.provider|\bprovider:\s*\(?body/u.test(clients)) out.push('(17) the provider identity is read from a request body');
   if (!ts(world.conversationService).includes("const allowed = new Set(['content', 'idempotencyKey']);")) out.push('(17) a client turn body can carry provider or model identity');
   return out;
@@ -503,8 +589,12 @@ function deletionViolations(world) {
 function prodSec02Violations(world) {
   const out = [];
   if (gitBlobId(world.migration0131) !== 'e5da1036c62487fd3aae6529f84de9c203c32d6e') out.push('(23) migration 0131 changed');
-  if (gitBlobId(world.foreground) !== '22873e1b58963ca5fff41df13ceed6698041239f') out.push('(23) the foreground deadline / work-lease scope changed');
-  for (const key of ['deepseekRouter']) {
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, Durable Semantic Recovery, 2026-12-05; a declared re-anchor; was:
+  // 22873e1b58963ca5fff41df13ceed6698041239f): the file gains ONE additive, read-only accessor, heldForegroundTurnWorkLease,
+  // which returns the id of the work lease the current scope already holds for a user turn (so the durable recovery can name
+  // its own lease). The deadline, the admission, the scope, the guard and every existing export are byte-identical.
+  if (gitBlobId(world.foreground) !== '37feb34f088e534ae480a1ae361e1e15d1a15ef7') out.push('(23) the foreground deadline / work-lease scope changed');
+  for (const key of ['deepseekRouter', 'openaiRouter']) {
     const code = world[key];
     const guardAt = code.indexOf('assertForegroundProviderBudget();');
     const callAt = code.search(/this\.client\.(?:responses|messages|chat\.completions)\.create\(/u);
@@ -544,7 +634,14 @@ function attributionViolations(world) {
   if (!/return runWithAiUsageAttribution\(\{ userId: claim\.userId, sessionId, sourceTurnId: claim\.turnId \}, \(\) => this\.establishAttributed\(sessionId, claim\)\);/u.test(ts(world.callAnalysisWorker))) {
     out.push('the call analysis item is not attributed to its claim\'s payer, Session and turn');
   }
-  if (!/withPostResponseAiUsageAttribution\(entry\.envelope, \(\) => this\.dispatcher\.dispatch\(entry\.envelope\)\)/u.test(ts(world.consumer))) out.push('post-response provider calls are not attributed');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Analysis Execution Architecture correction, Addendum A-4; declared):
+  // the consumer's one dispatch call carries the frontier-final option for a NEVER frontier; both forms run inside the same
+  // withPostResponseAiUsageAttribution(entry.envelope, ...) scope, so every post-response provider call stays attributed.
+  if (!/withPostResponseAiUsageAttribution\(entry\.envelope, \(\) => final \? this\.dispatcher\.dispatch\(entry\.envelope, \{ frontierFinal: final \}\) : this\.dispatcher\.dispatch\(entry\.envelope\)\)/u.test(ts(world.consumer))) out.push('post-response provider calls are not attributed');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04): an index batch is charged to the
+  // owner of the Readings it embeds, one person per call; the turn's meaning query runs inside the reply's own scope.
+  if (!/runWithAiUsageAttribution\(\{ userId \}, \(\) => embedder\.embed\(items\.map\(\(item\) => item\.embedding_text\), \{ timeoutMs \}\)\)/u.test(ts(world.readingIndexWorker))) out.push('a Reading embedding batch is not attributed to the owner of its Readings');
+  if (/runWithAiUsageAttribution|AsyncLocalStorage/u.test(ts(world.readingQueryEmbedding))) out.push('the meaning query opens its own attribution scope instead of the reply\'s');
   // S8A-04 CP1: the Shared semantic reading is charged to the sender the 0089 resolver names as the author of its message.
   // S8A-04 CP2 (0175): with the World and the causing message, for the reading and the placement alike.
   const pass = ts(world.sharedPlacePass);
@@ -562,52 +659,97 @@ function attributionViolations(world) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// S8A-03 (D1 / F3 / SYNTHETIC_ONLY) - DeepSeek Flash is the only provider, behind the qualification gate, with one JSON
-// Output request shape and one fail-closed completion envelope for every structured adapter.
+// S8A-03 (D1 / F3 / SYNTHETIC_ONLY), re-anchored by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): exactly two selectable
+// providers (GPT-6 Luna primary, DeepSeek retained), one explicit selection, no default, no fallback, both behind their
+// SYNTHETIC_ONLY gates, reached only through the ONE role loader and the ONE structured-brain seam.
 // ---------------------------------------------------------------------------------------------------------------
-const AI_PATH_KEYS = ['clients', 'production', 'deepseekRouter', 'deepseekClient', 'routerConfig', 'routerModule', 'healthProbe', 'conversationModule',
-  'focusBinding', 'threadBinding', 'continuityBinding', 'intentModule', 'associationModule', 'candidateModule', 'understandingModule', 'sharedReadingModule', 'publicSemanticModule', ...ADAPTERS, ...CONFIGS];
+const AI_PATH_KEYS = ['clients', 'production', 'deepseekRouter', 'deepseekClient', 'deepseekBrain', 'openaiRouter', 'openaiClient', 'registry', 'brainProvider', 'brainSeam', 'brainFactory',
+  'replyFactory', 'liveCallRouter', 'routerModule', 'healthProbe', 'conversationModule', 'focusBinding', 'threadBinding', 'continuityBinding', 'intentModule', 'associationModule',
+  'candidateModule', 'understandingModule', 'sharedReadingModule', 'sharedMemoryModule', 'sharedJudgeModule', 'publicSemanticModule', 'publicReplyModule', 'attentionModule', ...ADAPTERS, ...CONFIGS,
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05): the Reading embedding paths.
+  'readingEmbedder', 'openaiReadingEmbedder', 'readingIndexWorker', 'readingQueryEmbedding'];
 
-function deepSeekOnlyViolations(world) {
+function brainSelectionViolations(world) {
   const out = [];
   for (const key of AI_PATH_KEYS) {
-    if (FOREIGN_PROVIDER.test(ts(world[key]))) out.push(`(D1) ${key} reaches a provider other than DeepSeek`);
-    if (/\bfetch\(/u.test(ts(world[key]))) out.push(`(D1) ${key} opens a raw HTTP path beside the one client`);
+    const code = ts(world[key]);
+    if (FOREIGN_PROVIDER.test(code)) out.push(`(D1) ${key} reaches a provider other than the two selectable ones`);
+    if (/\bfetch\(/u.test(code)) out.push(`(D1) ${key} opens a raw HTTP path beside the one client`);
+    if (OPENAI_REACH.test(code) && !OPENAI_ALLOWED.has(key)) out.push(`(SEL) ${key} reaches OpenAI around the role loader and the factory`);
+    if (DEEPSEEK_REACH.test(code) && !DEEPSEEK_ALLOWED.has(key)) out.push(`(SEL) ${key} reaches DeepSeek around the role loader and the factory`);
+    // A model is a quoted literal; import paths and prompt-version names are not models.
+    const models = [...code.matchAll(/['"`]((?:gpt|o[1-9]|deepseek|claude|gemini)-[\w.-]*)['"`]/gu)].map((m) => m[1]);
+    if (models.some((model) => model !== 'gpt-6-luna' && model !== 'deepseek-flash')) out.push(`(SEL) ${key} names a model other than gpt-6-luna or deepseek-flash`);
   }
-  const router = ts(world.routerModule);
-  if ((router.match(/\bcase '/gu) ?? []).length !== 1 || !/default:\s*throw new Error\('MODEL_PROVIDER must be deepseek\.'\);/u.test(router)) out.push('(D1) the Model Router selects or falls back to something other than DeepSeek');
+  // The ONE selection: exactly two cases, no default, no fallback; the reply router selects the same way.
+  const provider = ts(world.brainProvider);
+  const select = between(provider, 'export function selectBrainProvider(', '\n}\n');
+  if (!provider.includes("export const BRAIN_PROVIDERS = ['OPENAI', 'DEEPSEEK'] as const;") || (select.match(/\bcase '/gu) ?? []).length !== 2
+    || !/case 'openai': return 'OPENAI';\s*case 'deepseek': return 'DEEPSEEK';\s*default: throw new Error\('MODEL_PROVIDER must be openai or deepseek\.'\);/u.test(select)) {
+    out.push('(SEL) the brain selection admits a third provider, a default or a fallback');
+  }
+  const identity = between(provider, 'export function loadBrainRoleIdentity(', '\n}\n');
+  if (!identity.includes('assertOpenAILunaSelection(environment, role);') || !identity.includes('assertDeepSeekFlashSelection(environment, role);')) out.push('(SEL) a role lets an operator select another provider or model');
+  const role = between(provider, 'export function loadBrainRole(', '\n}\n');
+  if (/\?\?|\|\||catch|try/u.test(role)) out.push('(SEL) the role loader falls back between providers');
+  const reply = between(ts(world.replyFactory), 'export function replyRouterFor(', '\n}\n');
+  if (!/case 'OPENAI': return OpenAIModelRouter;\s*case 'DEEPSEEK': return DeepSeekModelRouter;/u.test(reply) || /default|\?\?|\|\|/u.test(reply)) out.push('(SEL) the reply router selection has a default or a fallback');
   const health = ts(world.healthProbe);
-  if (/case\s*'(?!deepseek')/u.test(health)) out.push('(D1) the health probe still configures another provider');
-  const client = ts(world.deepseekClient);
-  if (!client.includes("export const DEEPSEEK_API_BASE_URL = 'https://api.deepseek.com';") || !client.includes("export const DEEPSEEK_FLASH_MODEL = 'deepseek-flash';")) out.push('(D1) the DeepSeek endpoint or the Flash model is not a fixed constant');
-  const factory = between(client, 'export function createDeepSeekClient(', '\n}\n');
-  if (!/baseURL: DEEPSEEK_API_BASE_URL,/u.test(factory) || !/maxRetries: 0,/u.test(factory) || !/organization: null,\s*project: null,/u.test(factory)) out.push('(D1) the one DeepSeek client can leave DeepSeek, retry silently, or forward OpenAI organization headers');
-  if ((client.match(/new OpenAI\(/gu) ?? []).length !== 1) out.push('(D1) a second SDK client is constructed');
+  if ((health.match(/\bcase '/gu) ?? []).length !== 2
+    || !/case 'OPENAI': loadOpenAIModelRouterConfig\(environment\); return 'configured';\s*case 'DEEPSEEK': loadDeepSeekModelRouterConfig\(environment\); return 'configured';/u.test(health)) out.push('(D1) the health probe configures another provider, or stands one provider\'s configuration in for the other');
+  // Each client module: one SDK client, fixed endpoint, fixed model, zero retries, no OpenAI organization headers.
+  for (const [key, base, baseName, model] of [['deepseekClient', "export const DEEPSEEK_API_BASE_URL = 'https://api.deepseek.com';", 'DEEPSEEK_API_BASE_URL', "export const DEEPSEEK_FLASH_MODEL = 'deepseek-flash';"],
+    ['openaiClient', "export const OPENAI_API_BASE_URL = 'https://api.openai.com/v1';", 'OPENAI_API_BASE_URL', "export const OPENAI_LUNA_MODEL = 'gpt-6-luna';"]]) {
+    const client = ts(world[key]);
+    if (!client.includes(base) || !client.includes(model)) out.push(`(D1) ${key}: the endpoint or the model is not a fixed constant`);
+    const factory = between(client, key === 'openaiClient' ? 'export function createOpenAIClient(' : 'export function createDeepSeekClient(', '\n}\n');
+    if (!factory.includes(`baseURL: ${baseName},`) || !/maxRetries: 0,/u.test(factory) || !/organization: null,\s*project: null,/u.test(factory)) out.push(`(D1) ${key}: the one client can leave its provider, retry silently, or forward organization headers`);
+    if ((client.match(/new OpenAI\(/gu) ?? []).length !== 1) out.push(`(D1) ${key}: a second SDK client is constructed`);
+  }
+  // The registry resolves Luna only (no silent substitution of another paid OpenAI model).
+  const registry = ts(world.registry);
+  // The OpenAI profile and both resolvers name Luna only; the retained DeepSeek profile names deepseek-flash only.
+  if ((registry.match(/model: OPENAI_LUNA_MODEL[,}]/gu) ?? []).length !== 4 || [...registry.matchAll(/model: '([^']+)'/gu)].some((m) => m[1] !== 'deepseek-flash')) out.push('(SEL) the registry can resolve a model other than gpt-6-luna');
+  // The neutral seam: a refused credential and an exhausted balance are never "try later".
+  const unavailable = between(ts(world.brainSeam), 'export function isBrainUnavailable(', '\n}\n');
+  if (!unavailable.includes('if (value.status === 429) return !isBrainQuotaExhausted(error);') || !unavailable.includes('return value.status === 502 || value.status === 503 || value.status === 504;')
+    || /401|403|insufficient_quota/u.test(unavailable)) out.push('(SEL) the seam classifies a refused credential or an exhausted balance as transient');
   return out;
 }
 
 function syntheticOnlyViolations(world) {
   const out = [];
-  const client = ts(world.deepseekClient);
-  if (!client.includes("export const DEEPSEEK_SYNTHETIC_QUALIFICATION_MODE = 'SYNTHETIC_ONLY';")) out.push('(QUAL) the qualification mode is not SYNTHETIC_ONLY');
-  const gate = between(client, 'export function requireDeepSeekQualification(', '\n}\n');
-  if (!/if \(environment\.NODE_ENV === 'production'\) \{\s*throw new Error\(/u.test(gate)) out.push('(QUAL) the qualification gate admits a production process');
-  if (!/if \(environment\.DEEPSEEK_QUALIFICATION_MODE\?\.trim\(\) !== DEEPSEEK_SYNTHETIC_QUALIFICATION_MODE\) \{\s*throw new Error\(/u.test(gate)) out.push('(QUAL) the qualification gate admits an undeclared mode');
-  if (!/if \(!apiKey\) throw new Error\(/u.test(gate)) out.push('(QUAL) the qualification gate admits a missing key');
-  for (const key of CONFIGS) {
-    const config = ts(world[key]);
-    if (!/requireDeepSeekQualification\(environment, '[^']+'\)/u.test(config)) out.push(`(QUAL) ${key} skips the SYNTHETIC_ONLY qualification gate`);
-    if (/environment\.DEEPSEEK_API_KEY/u.test(config)) out.push(`(QUAL) ${key} reads the DeepSeek key around the gate`);
+  for (const [key, mode, modeName, gateName] of [['deepseekClient', "export const DEEPSEEK_SYNTHETIC_QUALIFICATION_MODE = 'SYNTHETIC_ONLY';", 'DEEPSEEK', 'requireDeepSeekQualification'],
+    ['openaiClient', "export const OPENAI_SYNTHETIC_QUALIFICATION_MODE = 'SYNTHETIC_ONLY';", 'OPENAI', 'requireOpenAIQualification']]) {
+    const client = ts(world[key]);
+    if (!client.includes(mode)) out.push(`(QUAL) ${key}: the qualification mode is not SYNTHETIC_ONLY`);
+    const gate = between(client, `export function ${gateName}(`, '\n}\n');
+    if (!/if \(environment\.NODE_ENV === 'production'\) \{\s*throw new Error\(/u.test(gate)) out.push(`(QUAL) ${key}: the qualification gate admits a production process`);
+    if (!new RegExp(`if \\(environment\\.${modeName}_QUALIFICATION_MODE\\?\\.trim\\(\\) !== ${modeName}_SYNTHETIC_QUALIFICATION_MODE\\) \\{\\s*throw new Error\\(`, 'u').test(gate)) out.push(`(QUAL) ${key}: the qualification gate admits an undeclared mode`);
+    if (!/if \(!apiKey\) throw new Error\(/u.test(gate)) out.push(`(QUAL) ${key}: the qualification gate admits a missing key`);
   }
-  for (const key of CONFIGS.filter((name) => name !== 'routerConfig')) {
+  // The ONE role loader passes the selected provider's gate and reads no key around it.
+  const provider = ts(world.brainProvider);
+  if (!provider.includes('apiKey: requireOpenAIQualification(environment, purpose),') || !provider.includes('apiKey: requireDeepSeekQualification(environment, purpose)')) out.push('(QUAL) the role loader skips a SYNTHETIC_ONLY qualification gate');
+  if (/environment\.(?:OPENAI|DEEPSEEK)_API_KEY/u.test(provider)) out.push('(QUAL) the role loader reads a provider key around its gate');
+  // Every role configuration reads its brain through the role loader, never a gate, a key, a provider or a model of its own.
+  for (const key of ROLE_CONFIGS) {
     const config = ts(world[key]);
-    if (!/assertDeepSeekFlashSelection\(environment, '[A-Z_]+'\)/u.test(config) || !/model: (?:DEEPSEEK_FLASH_MODEL|typeof DEEPSEEK_FLASH_MODEL)/u.test(config)) out.push(`(D1) ${key} lets an operator select another provider or model`);
+    if (!/\.\.\.loadBrainRole\(environment, '[A-Z_]+'\),/u.test(config)) out.push(`(QUAL) ${key} does not read its brain through the one role loader`);
+    if (/_API_KEY|requireDeepSeekQualification|requireOpenAIQualification|assertDeepSeekFlashSelection|assertOpenAILunaSelection|model: |provider: '/u.test(config)) out.push(`(QUAL) ${key} reads a key, a gate, a provider or a model around the role loader`);
+  }
+  if (!/loadBrainRoleConfig\(environment, 'LIVE_ATTENTION', \{/u.test(ts(world.attentionAdapter)) || /_API_KEY|requireDeepSeekQualification|requireOpenAIQualification/u.test(ts(world.attentionAdapter))) out.push('(QUAL) the attention evaluator reads its brain around the role loader');
+  // The two reply configurations pass their own provider's gate.
+  for (const [key, gateName] of [['routerConfig', 'requireDeepSeekQualification'], ['openaiRouterConfig', 'requireOpenAIQualification']]) {
+    const config = ts(world[key]);
+    if ((config.match(new RegExp(`${gateName}\\(environment, '[^']+'\\)`, 'gu')) ?? []).length !== 2 || /environment\.(?:OPENAI|DEEPSEEK)_API_KEY/u.test(config)) out.push(`(QUAL) ${key} skips the SYNTHETIC_ONLY qualification gate`);
   }
   return out;
 }
 
-function jsonOutputViolations(world) {
+function structuredRequestViolations(world) {
   const out = [];
+  // The retained DeepSeek JSON Output envelope is exactly S8A-03's (F3 / JSON).
   const client = ts(world.deepseekClient);
   const request = between(client, 'export function deepSeekJsonRequest(', '\n}\n');
   for (const field of ['model: DEEPSEEK_FLASH_MODEL,', "response_format: { type: 'json_object' },", "thinking: { type: 'disabled' },", 'max_tokens: input.maxTokens,', 'stream: false,']) {
@@ -620,21 +762,41 @@ function jsonOutputViolations(world) {
     || !/if \(choice\?\.finish_reason === 'insufficient_system_resource'\) throw new DeepSeekUnavailableError\(\);/u.test(content)) {
     out.push('(JSON) a truncated, empty, multi-choice or resource-starved completion can be parsed as an answer');
   }
+  const deepseekBrain = ts(world.deepseekBrain);
+  if (!deepseekBrain.includes('client.chat.completions.create(deepSeekJsonRequest(request), options)') || !deepseekBrain.includes('content: deepSeekJsonContent(response)')) out.push('(JSON) the DeepSeek structured transport bypasses the shared request or completion envelope');
+  // The OpenAI structured request: strict JSON Schema, one effort, stateless, no tools, no end-user identifier.
+  const openai = ts(world.openaiClient);
+  const structured = between(openai, 'export function openAIStructuredRequest(', '\n}\n');
+  for (const field of ['model: role.model,', 'instructions: input.instructions,', "input: [{ role: 'user', content: input.data }],", 'max_output_tokens: openAIMaxOutputTokens(input.maxTokens, role.reasoningEffort),',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-12, 2026-12-05): the strict form of the role's own schema
+    // (every property required, optional ones nullable) - OpenAI rejected five roles' schemas with HTTP 400 otherwise.
+    'reasoning: { effort: role.reasoningEffort },', "text: { format: { type: 'json_schema', name: role.schemaName, schema: openAIStrictSchema(input.schema) as Record<string, unknown>, strict: true } },", 'store: false,']) {
+    if (!structured.includes(field)) out.push(`(STRUCTURED) the OpenAI structured request lost ${field}`);
+  }
+  if (/tools|tool_choice|previous_response_id|safety_identifier|\buser:|summary/u.test(structured)) out.push('(STRUCTURED) the OpenAI structured request carries more than the schema answer');
+  const answer = between(openai, 'export function openAIResponseContent(', '\n}\n');
+  if (!answer.includes("if (response?.status === 'failed') throw new BrainUnavailableError(") || !answer.includes("return response?.status === 'completed' && typeof content === 'string' && content.trim().length > 0 ? content : undefined;")) {
+    out.push('(STRUCTURED) an incomplete, failed or empty OpenAI response can be parsed as an answer');
+  }
+  const openaiBrain = between(openai, 'export function openAIStructuredBrain(', '\n}\n');
+  if (!openaiBrain.includes('client.responses.create(openAIStructuredRequest(request, role), options)') || !openaiBrain.includes('content: restoreOpenAIOptional(openAIResponseContent(response), request.schema)')) out.push('(STRUCTURED) the OpenAI structured transport bypasses the shared request or answer reader');
+  // Every adapter: one neutral request, bounded, retry-free, abortable; unavailability classified by the seam; no provider wire.
   for (const key of ADAPTERS) {
     const adapter = ts(world[key]);
-    if (!adapter.includes('this.client.chat.completions.create(') || !adapter.includes('deepSeekJsonRequest({') || !/deepSeekJsonContent\(response\)/u.test(adapter)) out.push(`(JSON) ${key} bypasses the shared request or completion envelope`);
-    if (!/\{ timeout: this\.config\.timeoutMs, maxRetries: 0, signal: controller\.signal \}/u.test(adapter)) out.push(`(JSON) ${key} lost its bounded, retry-free, abortable call`);
+    if (!/this\.client\.complete\(\s*\{/u.test(adapter)) out.push(`(STRUCTURED) ${key} bypasses the structured-brain seam`);
+    if (!/\{ timeout: this\.config\.timeoutMs, maxRetries: 0, signal: controller\.signal \}/u.test(adapter)) out.push(`(STRUCTURED) ${key} lost its bounded, retry-free, abortable call`);
+    if (/chat\.completions|responses\.create|deepSeekJson|openAIStructured|openAIResponse|\.choices\b|output_text|finish_reason/u.test(adapter)) out.push(`(STRUCTURED) ${key} reaches a provider wire beside the seam`);
     // INTEL-LIVE-01 CP1: the attention port answers a closed result and never throws (the lane is off the voice path); its
     // classification of unavailability is the overloaded flag of PROVIDER_FAILED, which drives the lane's DEGRADED state.
     const classifies = key === 'attentionAdapter'
-      ? /return \{ kind: 'PROVIDER_FAILED', usage, providerMs, overloaded: isDeepSeekUnavailable\(error\) \};/u.test(adapter)
-      : /if \(isDeepSeekUnavailable\(error\)\) throw new \w+Error\('UNAVAILABLE'\);/u.test(adapter);
-    if (!classifies) out.push(`(JSON) ${key} no longer classifies unavailability`);
+      ? /return \{ kind: 'PROVIDER_FAILED', usage, providerMs, overloaded: isBrainUnavailable\(error\) \};/u.test(adapter)
+      : /if \(isBrainUnavailable\(error\)\) throw new \w+Error\('UNAVAILABLE'\);/u.test(adapter);
+    if (!classifies) out.push(`(STRUCTURED) ${key} no longer classifies unavailability through the seam`);
   }
   return out;
 }
 
-const DETECTORS = { deepSeekOnlyViolations, syntheticOnlyViolations, jsonOutputViolations, censusViolations, creditViolations, pricingViolations, arithmeticViolations, unknownViolations, boundaryViolations, privacyViolations, telemetryViolations, operationsScanViolations, authorityViolations, deletionViolations, prodSec02Violations, simulatorViolations, attributionViolations };
+const DETECTORS = { brainSelectionViolations, syntheticOnlyViolations, structuredRequestViolations, censusViolations, creditViolations, pricingViolations, arithmeticViolations, unknownViolations, boundaryViolations, privacyViolations, telemetryViolations, operationsScanViolations, authorityViolations, deletionViolations, prodSec02Violations, simulatorViolations, attributionViolations };
 
 // ---------------------------------------------------------------------------------------------------------------
 // The shipped tree.
@@ -655,8 +817,11 @@ test('the provider-call census is complete: every production provider transport 
     .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
     .filter((file) => PROVIDER_TRANSPORT.test(ts(read(file))));
   assert.deepEqual(production.sort(), CENSUS.map((entry) => entry.transport).sort(), 'no production provider transport exists outside the census');
-  for (const entry of CENSUS.filter((e) => e.frozen)) assert.equal(gitBlobId(read(entry.transport)), entry.frozen, `${entry.transport} is unchanged`);
-  for (const entry of CENSUS.filter((e) => e.family)) assert.ok(read(entry.transport).includes('chat.completions.create('), `${entry.transport} is a DeepSeek Chat Completions transport`);
+  for (const entry of CENSUS.filter((e) => e.family)) assert.ok(read(entry.transport).includes(entry.call ?? PROVIDER_CALL[entry.provider]), `${entry.transport} is a ${entry.provider} transport`);
+  for (const entry of ADAPTER_CENSUS) {
+    if (entry.frozen) assert.equal(gitBlobId(src[entry.key]), entry.frozen, `${FILES[entry.key]} is unchanged`);
+    assert.doesNotMatch(ts(src[entry.key]), PROVIDER_TRANSPORT, `${FILES[entry.key]} is provider-neutral`);
+  }
   // Health probes reach no provider; the operator-only evaluation harness is not production and is not imported by it.
   for (const file of listFiles(join(rootPath, 'apps/api/src/health'))) assert.doesNotMatch(read(file.slice(rootPath.length).replace(/\\/gu, '/').replace(/^\//u, '')), PROVIDER_TRANSPORT);
   const importsBrainEval = listFiles(join(rootPath, 'apps/api/src')).map((file) => file.slice(rootPath.length).replace(/\\/gu, '/').replace(/^\//u, ''))
@@ -665,18 +830,23 @@ test('the provider-call census is complete: every production provider transport 
   assert.deepEqual(censusViolations(src), []);
 });
 
-test('S8A-03 (D1): no production file reaches OpenAI, Anthropic or Gemini, reads their credentials or imports their SDKs', () => {
+test('CROSS-TOPIC-KNOWLEDGE-LINKS-01: exactly two providers; no production file reaches Anthropic or Gemini, and none reaches OpenAI or DeepSeek around the seam', () => {
   const production = listFiles(join(rootPath, 'apps/api/src'))
     .map((file) => file.slice(rootPath.length).replace(/\\/gu, '/').replace(/^\//u, ''))
     .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts') && !file.includes('/brain-eval/'));
   assert.deepEqual(production.filter((file) => FOREIGN_PROVIDER.test(ts(read(file)))), []);
-  assert.deepEqual(production.filter((file) => /\/providers\/(?:openai|anthropic|gemini)\//u.test(file) || /\/(?:openai|gemini|claude)-[\w.-]+\.ts$/u.test(file)), [], 'no OpenAI / Anthropic / Gemini adapter file remains');
-  // The historical bake-off harness keeps its recorded artifacts and labels, but reaches no provider but DeepSeek.
+  assert.deepEqual(production.filter((file) => /\/providers\/(?:anthropic|gemini)\//u.test(file) || /\/(?:gemini|claude)-[\w.-]+\.ts$/u.test(file)), [], 'no Anthropic / Gemini adapter file remains');
+  // Outside the provider paths, the one selection, the accounting wrappers and the health probe, nothing names a provider:
+  // the fourteen adapters, their configurations, their compositions and the application know only the seam.
+  const reachAllowed = new Set([...OPENAI_ALLOWED, ...DEEPSEEK_ALLOWED].map((key) => FILES[key]));
+  assert.deepEqual(production.filter((file) => !reachAllowed.has(file) && (OPENAI_REACH.test(ts(read(file))) || DEEPSEEK_REACH.test(ts(read(file))))), [], 'no production file reaches a provider around the seam');
+  // The historical bake-off harness keeps its recorded artifacts and labels, but reaches no router and no provider path.
   const harness = listFiles(join(rootPath, 'apps/api/src/brain-eval')).map((file) => file.slice(rootPath.length).replace(/\\/gu, '/').replace(/^\//u, ''))
     .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'));
-  assert.deepEqual(harness.filter((file) => /OpenAIModelRouter|ClaudeModelRouter|providers\/(?:openai|anthropic)\//u.test(read(file))), []);
+  assert.deepEqual(harness.filter((file) => /OpenAIModelRouter|ClaudeModelRouter|DeepSeekModelRouter|providers\/(?:openai|anthropic|deepseek)\//u.test(read(file))), []);
   const apiPackage = JSON.parse(read('apps/api/package.json'));
   assert.equal(apiPackage.dependencies?.['@anthropic-ai/sdk'], undefined, 'the Anthropic SDK is no longer a dependency');
+  assert.ok('openai' in apiPackage.dependencies, 'the one SDK (OpenAI-format; GPT-6 Luna and DeepSeek alike)');
   const rootPackage = JSON.parse(read('package.json'));
   for (const script of ['verify:openai:smoke', 'verify:claude:smoke', 'eval:brain:run']) assert.equal(rootPackage.scripts[script], undefined, `${script} is removed`);
 });
@@ -699,10 +869,11 @@ const PLANTED = [
   ['5 JS float used for money', 'arithmeticViolations', () => plant('simulation', 'return shiftExact(multiplyExact(exactInteger(quantity), parseExactDecimal(unitPrice)), exponent);', 'return parseExactDecimal(String(quantity * Number(unitPrice) / 1_000_000));')],
   ['6 missing usage treated as zero', 'unknownViolations', () => plant('normalization', 'const input = count(usage.input_tokens);', 'const input = count(usage.input_tokens) ?? 0;')],
   ['6b missing cache fields assumed uncached', 'unknownViolations', () => plant('normalization', 'const cacheWrite = count(details?.cache_write_tokens);', 'const cacheWrite = count(details?.cache_write_tokens) ?? 0;')],
-  ['6c the router fabricates zero tokens', 'unknownViolations', () => plant('deepseekRouter', 'inputTokens: response.usage?.prompt_tokens ?? null,', 'inputTokens: response.usage?.prompt_tokens ?? 0,')],
+  ['6c the DeepSeek router fabricates zero tokens', 'unknownViolations', () => plant('deepseekRouter', 'inputTokens: response.usage?.prompt_tokens ?? null,', 'inputTokens: response.usage?.prompt_tokens ?? 0,')],
+  ['6d the OpenAI router fabricates zero tokens', 'unknownViolations', () => plant('openaiRouter', 'return { inputTokens: count(usage?.input_tokens), outputTokens: count(usage?.output_tokens) };', 'return { inputTokens: count(usage?.input_tokens) ?? 0, outputTokens: count(usage?.output_tokens) };')],
   ['7 missing rate treated as zero', 'unknownViolations', () => plant('migration', "IF v_unpriced > 0 THEN\n      v_state := 'UNPRICED'; v_reason := 'NO_EFFECTIVE_PRICE_CARD';", "IF false THEN\n      v_state := 'UNPRICED'; v_reason := 'NO_EFFECTIVE_PRICE_CARD';")],
   ['8 success without usage treated as free', 'unknownViolations', () => plant('accounting', '} catch {\n      usage = ABSENT_AI_USAGE;\n    }', "} catch {\n      usage = { completeness: 'COMPLETE', quantities: {} };\n    }")],
-  ['9 failure treated as free without evidence', 'unknownViolations', () => plant('accounting', "await settle('FAILED', ABSENT_AI_USAGE);\n      throw error;", "await settle('FAILED', { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 0, OUTPUT_TOKEN: 0 } });\n      throw error;")],
+  ['9 failure treated as free without evidence', 'unknownViolations', () => plant('accounting', "await settle('FAILED', ABSENT_AI_USAGE, {", "await settle('FAILED', { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 0, OUTPUT_TOKEN: 0 } }, {")],
   ['10 provider call starts before durable intent', 'boundaryViolations', () => plant('accounting', 'const correlation = shared ? undefined : safely(this.correlation);', 'const early = await invoke();\n    void early;\n    const correlation = shared ? undefined : safely(this.correlation);')],
   ['11 a retry shares one call id', 'boundaryViolations', () => plant('accounting', 'const callId = this.newCallId();', 'const callId = this.callId;')],
   ['12 a replay creates a duplicate charge', 'boundaryViolations', () => plant('migration', "RAISE EXCEPTION 'AI_PROVIDER_CALL_SETTLEMENT_CONFLICT' USING ERRCODE = 'PT409';", 'NULL;')],
@@ -711,7 +882,8 @@ const PLANTED = [
   ['14b the ledger sends the raw response', 'privacyViolations', () => plant('ledger', 'p_outcome: record.outcome,', 'p_outcome: record.outcome,\n      p_raw_response: record,')],
   ['15 user id emitted as a telemetry label', 'telemetryViolations', () => plant('telemetry', "this.aiUsageAccounting.add?.(1,{stage,outcome,policy_version:AI_USAGE_POLICY_VERSION});", "this.aiUsageAccounting.add?.(1,{stage,outcome,user_id:stage,policy_version:AI_USAGE_POLICY_VERSION});")],
   ['16 price-card intervals overlap', 'pricingViolations', () => plant('migration', "RAISE EXCEPTION 'AI_PRICE_CARD_OVERLAP' USING ERRCODE = '23P01';", 'NULL;')],
-  ['17 provider identity supplied by a client body', 'authorityViolations', () => plant('clients', "{ provider: 'DEEPSEEK', requestedModel: modelOf(body), featureFamily }", "{ provider: (body as { provider: 'DEEPSEEK' }).provider, requestedModel: modelOf(body), featureFamily }")],
+  ['17 provider identity supplied by a client body (DeepSeek)', 'authorityViolations', () => plant('clients', "{ provider: 'DEEPSEEK', requestedModel: modelOf(body), featureFamily }", "{ provider: (body as { provider: 'DEEPSEEK' }).provider, requestedModel: modelOf(body), featureFamily }")],
+  ['17a provider identity supplied by a client body (OpenAI)', 'authorityViolations', () => plant('clients', "{ provider: 'OPENAI', requestedModel: modelOf(body), featureFamily }", "{ provider: (body as { provider: 'OPENAI' }).provider, requestedModel: modelOf(body), featureFamily }")],
   ['17b the turn body may carry a model', 'authorityViolations', () => plant('conversationService', "const allowed = new Set(['content', 'idempotencyKey']);", "const allowed = new Set(['content', 'idempotencyKey', 'model']);")],
   ['18 an authenticated client can modify price cards', 'authorityViolations', () => plant('migration', '\nCOMMIT;', '\nGRANT EXECUTE ON FUNCTION public.register_ai_price_card_v1(text, text, text, text, text, numeric, bigint, text, timestamptz, text) TO authenticated;\nCOMMIT;')],
   ['19 an authenticated client can write provider usage', 'authorityViolations', () => plant('migration', '\nCOMMIT;', '\nGRANT EXECUTE ON FUNCTION public.settle_ai_provider_call_v1(uuid, uuid, text, text, jsonb) TO authenticated;\nCOMMIT;')],
@@ -719,7 +891,8 @@ const PLANTED = [
   ['21 a production fake / test price card is active', 'pricingViolations', () => plant('migration', "  CONSTRAINT ai_price_cards_test_isolation_check CHECK ((card_class = 'TEST_ONLY') = (provider = 'TEST_PROVIDER')),\n", '')],
   ['22 no policy turns into zero Credits', 'creditViolations', () => plant('simulation', "!policy\n    ? { state: 'CREDIT_POLICY_NOT_SUPPLIED' }", "!policy\n    ? { state: 'SIMULATED', policyKey: '', policyVersion: 0, credits: '0' }")],
   ['23 PROD-SEC-02 limits weakened', 'prodSec02Violations', () => plant('migration0131', 'SELECT 1, 2, interval', 'SELECT 9, 9, interval')],
-  ['23b a reply router loses its deadline guard', 'prodSec02Violations', () => plant('deepseekRouter', '    assertForegroundProviderBudget();\n', '\n')],
+  ['23b the DeepSeek reply router loses its deadline guard', 'prodSec02Violations', () => plant('deepseekRouter', '    assertForegroundProviderBudget();\n', '\n')],
+  ['23c the OpenAI reply router loses its deadline guard', 'prodSec02Violations', () => plant('openaiRouter', '    assertForegroundProviderBudget();\n', '\n')],
   ['24 account deletion leaves directly linked orphan cost rows', 'deletionViolations', () => plant('migration', 'user_id uuid NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,', 'user_id uuid NOT NULL,')],
   ['24b an accounting guard blocks the erasure cascade', 'deletionViolations', () => plant('migration', "  IF TG_OP = 'DELETE' AND pg_catalog.pg_trigger_depth() > 1 THEN RETURN OLD; END IF;\n", '')],
   ['25 an accounting failure silently allows untracked provider calls', 'boundaryViolations', () => plant('accounting', "      this.signal('begin', 'failure');\n      throw new AiProviderCallAccountingUnavailableError();", "      this.signal('begin', 'failure');\n      return invoke();")],
@@ -727,37 +900,57 @@ const PLANTED = [
   ['26 the simulator mutates a live balance', 'simulatorViolations', () => plant('simulation', "} from './exact-decimal';", "} from './exact-decimal';\nimport { SupabaseAiProviderCallLedger } from './ai-provider-call-ledger.repository';")],
   ['27 historical Credit ratings rewritten after a policy change', 'creditViolations', () => plant('migration', 'CREATE TRIGGER reject_ai_credit_rating_mutation_v1 BEFORE UPDATE OR DELETE ON public.ai_credit_ratings', 'CREATE TRIGGER reject_ai_credit_rating_mutation_v1 BEFORE DELETE ON public.ai_credit_ratings')],
   ['28 the cost ledger accepts prompt / response text', 'privacyViolations', () => plant('migration', 'p_call_id uuid, p_user_id uuid, p_outcome text, p_usage_completeness text, p_usage jsonb\n)', 'p_call_id uuid, p_user_id uuid, p_outcome text, p_usage_completeness text, p_usage jsonb, p_response_text text\n)')],
-  ['census: a new production provider path bypasses the boundary', 'censusViolations', () => plant('associationModule', "accountedDeepSeekChatCompletionsClient(\n    createDeepSeekClient(config), 'HYPOTHESIS_EVIDENCE_ASSOCIATION', productionAiProviderCallAccounting())", 'createDeepSeekClient(config)')],
-  ['census: the semantic decorator stops accounting', 'censusViolations', () => plant('production', 'return (client) => accountedDeepSeekChatCompletionsClient(client, featureFamily, productionAiProviderCallAccounting());', 'return (client) => client;')],
-  ['census: a binding makes its accounting decorator optional', 'censusViolations', () => plant('focusBinding', 'decorateClient: FocusResolutionClientDecorator,', 'decorateClient?: FocusResolutionClientDecorator,')],
-  ['census: an adapter regains an unaccounted factory', 'censusViolations', () => plant('cuAdapter', 'export class DeepSeekCuSegmentationProvider implements CuSegmentationProvider {', 'export class DeepSeekCuSegmentationProvider implements CuSegmentationProvider {\n  static fromEnvironment(): void {}')],
-  ['census: a second accounted transport wrapper returns', 'boundaryViolations', () => plant('clients', 'export function accountedDeepSeekChatCompletionsClient', 'export function accountedOpenAIResponsesClient(): void {}\nexport function accountedDeepSeekChatCompletionsClient')],
-  ['census: the streamed wrapper reaches the provider outside the boundary', 'boundaryViolations', () => plant('clients', 'onDelta: (content: string) => void) =>\n    accounting.track(', 'onDelta: (content: string) => void) =>\n    untracked(')],
-  ['D1: the Model Router selects OpenAI again', 'deepSeekOnlyViolations', () => plant('routerModule', "case 'deepseek':", "case 'openai':\n    case 'deepseek':")],
-  ['D1: the Model Router falls back instead of refusing', 'deepSeekOnlyViolations', () => plant('routerModule', "throw new Error('MODEL_PROVIDER must be deepseek.');", 'return DeepSeekModelRouter.fromEnvironment(telemetry, productionAiProviderCallAccounting());')],
-  ['D1: a hidden fallback reads the OpenAI key', 'deepSeekOnlyViolations', () => plant('focusConfig', "const apiKey = requireDeepSeekQualification(environment, 'conversational focus resolution');", "const apiKey = requireDeepSeekQualification(environment, 'conversational focus resolution') || environment.OPENAI_API_KEY;")],
-  ['D1: an adapter calls Gemini over raw HTTP', 'deepSeekOnlyViolations', () => plant('candidateAdapter', 'const MAX_RESPONSE_CHARACTERS = 1_000_000;', "const MAX_RESPONSE_CHARACTERS = 1_000_000;\nvoid fetch('https://generativelanguage.googleapis.com/v1beta/models');")],
-  ['D1: the one client is pointed away from DeepSeek', 'deepSeekOnlyViolations', () => plant('deepseekClient', '    baseURL: DEEPSEEK_API_BASE_URL,', '    baseURL: process.env.OPENAI_BASE_URL,')],
-  ['D1: the one client retries silently', 'deepSeekOnlyViolations', () => plant('deepseekClient', '    maxRetries: 0,\n    timeout: config.timeoutMs,', '    maxRetries: 2,\n    timeout: config.timeoutMs,')],
-  ['D1: the health probe configures another provider', 'deepSeekOnlyViolations', () => plant('healthProbe', "case'deepseek':", "case'openai':return'configured';case'deepseek':")],
-  ['D1: a structured adapter lets the operator pick another model', 'syntheticOnlyViolations', () => plant('intentConfig', "assertDeepSeekFlashSelection(environment, 'HYPOTHESIS_INTENT_EXTRACTION');", '')],
-  ['QUAL: an adapter config skips the SYNTHETIC_ONLY gate', 'syntheticOnlyViolations', () => plant('associationConfig', "const apiKey = requireDeepSeekQualification(environment, 'hypothesis evidence association');", "const apiKey = environment.DEEPSEEK_API_KEY ?? '';")],
-  ['QUAL: the gate admits a production process', 'syntheticOnlyViolations', () => plant('deepseekClient', "  if (environment.NODE_ENV === 'production') {\n    throw new Error('DeepSeek is qualification-only and cannot be selected in production.');\n  }\n", '')],
-  ['QUAL: the gate admits an undeclared mode', 'syntheticOnlyViolations', () => plant('deepseekClient', 'if (environment.DEEPSEEK_QUALIFICATION_MODE?.trim() !== DEEPSEEK_SYNTHETIC_QUALIFICATION_MODE) {', 'if (false) {')],
-  ['F3: thinking is enabled for the structured functions', 'jsonOutputViolations', () => plant('deepseekClient', "    thinking: { type: 'disabled' },\n    max_tokens: input.maxTokens,", "    thinking: { type: 'enabled' },\n    max_tokens: input.maxTokens,")],
-  ['JSON: the request leaves JSON Output', 'jsonOutputViolations', () => plant('deepseekClient', "    response_format: { type: 'json_object' },\n    thinking:", "    response_format: { type: 'text' },\n    thinking:")],
-  ['JSON: the schema leaves the system message', 'jsonOutputViolations', () => plant('deepseekClient', '${input.instructions}\\n\\n${DEEPSEEK_JSON_OUTPUT_INSTRUCTION}\\n${JSON.stringify(input.schema)}', '${input.instructions}')],
-  ['JSON: a truncated completion is parsed as an answer', 'jsonOutputViolations', () => plant('deepseekClient', "return choice?.finish_reason === 'stop' && typeof content === 'string'", "return typeof content === 'string'")],
-  ['JSON: insufficient resources become an answer', 'jsonOutputViolations', () => plant('deepseekClient', "  if (choice?.finish_reason === 'insufficient_system_resource') throw new DeepSeekUnavailableError();\n", '')],
-  ['JSON: an adapter bypasses the completion envelope', 'jsonOutputViolations', () => plant('cuAdapter', 'return parseProposal(deepSeekJsonContent(response), request);', 'return parseProposal((response as any).choices[0].message.content, request);')],
-  ['JSON: an adapter retries behind the SDK', 'jsonOutputViolations', () => plant('threadAdapter', '{ timeout: this.config.timeoutMs, maxRetries: 0, signal: controller.signal }', '{ timeout: this.config.timeoutMs, maxRetries: 2, signal: controller.signal }')],
+  ['census: a new production provider path bypasses the boundary', 'censusViolations', () => plant('associationModule', "createStructuredBrain('HYPOTHESIS_EVIDENCE_ASSOCIATION', config, 'HYPOTHESIS_EVIDENCE_ASSOCIATION', productionAiProviderCallAccounting())", 'deepSeekStructuredBrain(createDeepSeekClient(config))')],
+  ['census: the structured-brain factory hands the raw OpenAI client', 'censusViolations', () => plant('brainFactory', 'accountedOpenAIResponsesClient(createOpenAIClient(config), featureFamily, accounting)', 'createOpenAIClient(config)')],
+  ['census: the structured-brain factory hands the raw DeepSeek client', 'censusViolations', () => plant('brainFactory', 'accountedDeepSeekChatCompletionsClient(createDeepSeekClient(config), featureFamily, accounting)', 'createDeepSeekClient(config)')],
+  ['census: a binding makes its accounting optional', 'censusViolations', () => plant('focusBinding', 'accounting: AiProviderCallAccounting,', 'accounting?: AiProviderCallAccounting,')],
+  ['census: an adapter regains an unaccounted factory', 'censusViolations', () => plant('cuAdapter', 'export class BrainCuSegmentationProvider implements CuSegmentationProvider {', 'export class BrainCuSegmentationProvider implements CuSegmentationProvider {\n  static fromEnvironment(): void {}')],
+  ['census: a fifth accounted transport wrapper returns', 'boundaryViolations', () => plant('clients', 'export function accountedDeepSeekChatCompletionsClient', 'export function accountedAnthropicMessagesClient(): void {}\nexport function accountedDeepSeekChatCompletionsClient')],
+  ['census: the streamed DeepSeek wrapper reaches the provider outside the boundary', 'boundaryViolations', () => plant('clients', "    return accounting.track(\n      { provider: 'DEEPSEEK', requestedModel: modelOf(body), featureFamily },\n      async (): Promise<DeepSeekStreamedCompletion> => {", "    return untracked(\n      { provider: 'DEEPSEEK', requestedModel: modelOf(body), featureFamily },\n      async (): Promise<DeepSeekStreamedCompletion> => {")],
+  ['census: the streamed OpenAI wrapper reaches the provider outside the boundary', 'boundaryViolations', () => plant('clients', "    return accounting.track(\n      { provider: 'OPENAI', requestedModel: modelOf(body), featureFamily },\n      async (): Promise<OpenAIStreamedResponse> => {", "    return untracked(\n      { provider: 'OPENAI', requestedModel: modelOf(body), featureFamily },\n      async (): Promise<OpenAIStreamedResponse> => {")],
+  ['SEL: a third provider is selectable', 'brainSelectionViolations', () => plant('brainProvider', "case 'deepseek': return 'DEEPSEEK';", "case 'deepseek': return 'DEEPSEEK';\n    case 'anthropic': return 'DEEPSEEK';")],
+  ['SEL: no selection falls back to DeepSeek', 'brainSelectionViolations', () => plant('brainProvider', "default: throw new Error('MODEL_PROVIDER must be openai or deepseek.');", "default: return 'DEEPSEEK';")],
+  ['SEL: the reply router falls back instead of refusing', 'brainSelectionViolations', () => plant('replyFactory', "case 'DEEPSEEK': return DeepSeekModelRouter;", "case 'DEEPSEEK': return DeepSeekModelRouter;\n    default: return DeepSeekModelRouter;")],
+  ['SEL: the application router bypasses the one selection', 'censusViolations', () => plant('routerModule', 'return replyRouterFor(environment).fromEnvironment(telemetry, productionAiProviderCallAccounting());', 'return DeepSeekModelRouter.fromEnvironment(telemetry, productionAiProviderCallAccounting());')],
+  ['SEL: a hidden fallback reads the other provider\'s key', 'syntheticOnlyViolations', () => plant('brainProvider', 'apiKey: requireOpenAIQualification(environment, purpose),', 'apiKey: requireOpenAIQualification(environment, purpose) || environment.DEEPSEEK_API_KEY,')],
+  ['SEL: a role reaches OpenAI around the role loader', 'brainSelectionViolations', () => plant('focusConfig', "...loadBrainRole(environment, 'FOCUS_RESOLUTION'),", "...loadBrainRole(environment, 'FOCUS_RESOLUTION'), apiKey: environment.OPENAI_API_KEY ?? '',")],
+  ['SEL: a role lets the operator select another provider or model', 'brainSelectionViolations', () => plant('brainProvider', '    assertOpenAILunaSelection(environment, role);\n', '')],
+  ['SEL: another paid OpenAI model is substituted', 'brainSelectionViolations', () => plant('registry', "  FAST: { model: OPENAI_LUNA_MODEL, reasoningEffort: 'low' },", "  FAST: { model: 'gpt-5-mini', reasoningEffort: 'low' },")],
+  ['SEL: the health probe stands one provider\'s configuration in for the other', 'brainSelectionViolations', () => plant('healthProbe', "case 'OPENAI': loadOpenAIModelRouterConfig(environment); return 'configured';", "case 'OPENAI': loadDeepSeekModelRouterConfig(environment); return 'configured';")],
+  ['SEL: an exhausted balance is classified as transient', 'brainSelectionViolations', () => plant('brainSeam', 'if (value.status === 429) return !isBrainQuotaExhausted(error);', 'if (value.status === 429) return true;')],
+  ['SEL: a refused credential is classified as transient', 'brainSelectionViolations', () => plant('brainSeam', 'return value.status === 502 || value.status === 503 || value.status === 504;', 'return value.status === 401 || value.status === 502 || value.status === 503 || value.status === 504;')],
+  ['D1: an adapter calls Gemini over raw HTTP', 'brainSelectionViolations', () => plant('candidateAdapter', 'const MAX_RESPONSE_CHARACTERS = 1_000_000;', "const MAX_RESPONSE_CHARACTERS = 1_000_000;\nvoid fetch('https://generativelanguage.googleapis.com/v1beta/models');")],
+  ['D1: the DeepSeek client is pointed away from DeepSeek', 'brainSelectionViolations', () => plant('deepseekClient', '    baseURL: DEEPSEEK_API_BASE_URL,', '    baseURL: process.env.OPENAI_BASE_URL,')],
+  ['D1: the DeepSeek client retries silently', 'brainSelectionViolations', () => plant('deepseekClient', '    maxRetries: 0,\n    timeout: config.timeoutMs,', '    maxRetries: 2,\n    timeout: config.timeoutMs,')],
+  ['D1: the OpenAI client is pointed away from OpenAI', 'brainSelectionViolations', () => plant('openaiClient', '    baseURL: OPENAI_API_BASE_URL,', '    baseURL: process.env.OPENAI_BASE_URL,')],
+  ['D1: the OpenAI client retries silently', 'brainSelectionViolations', () => plant('openaiClient', '    maxRetries: 0,\n    timeout: config.timeoutMs,', '    maxRetries: 2,\n    timeout: config.timeoutMs,')],
+  ['QUAL: an adapter config skips the role loader and reads the key', 'syntheticOnlyViolations', () => plant('associationConfig', "...loadBrainRole(environment, 'HYPOTHESIS_EVIDENCE_ASSOCIATION'), timeoutMs, maxOutputTokens,", "provider: 'DEEPSEEK' as const, apiKey: environment.DEEPSEEK_API_KEY ?? '', model: 'deepseek-flash' as const, reasoningEffort: 'none' as const, maxRetries: 0 as const, timeoutMs, maxOutputTokens,")],
+  ['QUAL: the DeepSeek gate admits a production process', 'syntheticOnlyViolations', () => plant('deepseekClient', "  if (environment.NODE_ENV === 'production') {\n    throw new Error('DeepSeek is qualification-only and cannot be selected in production.');\n  }\n", '')],
+  ['QUAL: the DeepSeek gate admits an undeclared mode', 'syntheticOnlyViolations', () => plant('deepseekClient', 'if (environment.DEEPSEEK_QUALIFICATION_MODE?.trim() !== DEEPSEEK_SYNTHETIC_QUALIFICATION_MODE) {', 'if (false) {')],
+  ['QUAL: the OpenAI gate admits a production process', 'syntheticOnlyViolations', () => plant('openaiClient', "  if (environment.NODE_ENV === 'production') {\n    throw new Error('OpenAI is qualification-only and cannot be selected in production.');\n  }\n", '')],
+  ['QUAL: the OpenAI gate admits an undeclared mode', 'syntheticOnlyViolations', () => plant('openaiClient', 'if (environment.OPENAI_QUALIFICATION_MODE?.trim() !== OPENAI_SYNTHETIC_QUALIFICATION_MODE) {', 'if (false) {')],
+  ['F3: thinking is enabled for the structured functions', 'structuredRequestViolations', () => plant('deepseekClient', "    thinking: { type: 'disabled' },\n    max_tokens: input.maxTokens,", "    thinking: { type: 'enabled' },\n    max_tokens: input.maxTokens,")],
+  ['JSON: the request leaves JSON Output', 'structuredRequestViolations', () => plant('deepseekClient', "    response_format: { type: 'json_object' },\n    thinking:", "    response_format: { type: 'text' },\n    thinking:")],
+  ['JSON: the schema leaves the system message', 'structuredRequestViolations', () => plant('deepseekClient', '${input.instructions}\\n\\n${DEEPSEEK_JSON_OUTPUT_INSTRUCTION}\\n${JSON.stringify(input.schema)}', '${input.instructions}')],
+  ['JSON: a truncated completion is parsed as an answer', 'structuredRequestViolations', () => plant('deepseekClient', "return choice?.finish_reason === 'stop' && typeof content === 'string'", "return typeof content === 'string'")],
+  ['JSON: insufficient resources become an answer', 'structuredRequestViolations', () => plant('deepseekClient', "  if (choice?.finish_reason === 'insufficient_system_resource') throw new DeepSeekUnavailableError();\n", '')],
+  ['JSON: the DeepSeek structured transport bypasses the envelope', 'structuredRequestViolations', () => plant('deepseekBrain', 'content: deepSeekJsonContent(response)', 'content: (response as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content')],
+  ['STRUCTURED: an adapter reaches a provider wire beside the seam', 'structuredRequestViolations', () => plant('cuAdapter', 'return parseProposal(response.content, request);', 'return parseProposal((response as unknown as { choices: { message: { content: string } }[] }).choices[0].message.content, request);')],
+  ['STRUCTURED: an adapter retries behind the SDK', 'structuredRequestViolations', () => plant('threadAdapter', '{ timeout: this.config.timeoutMs, maxRetries: 0, signal: controller.signal }', '{ timeout: this.config.timeoutMs, maxRetries: 2, signal: controller.signal }')],
+  ['STRUCTURED: the OpenAI request keeps state at the provider', 'structuredRequestViolations', () => plant('openaiClient', "strict: true } },\n    store: false,", "strict: true } },\n    store: true,")],
+  ['STRUCTURED: the OpenAI schema is not strict', 'structuredRequestViolations', () => plant('openaiClient', "strict: true } },\n    store: false,", "strict: false } },\n    store: false,")],
+  ['STRUCTURED: an incomplete OpenAI answer is parsed as an answer', 'structuredRequestViolations', () => plant('openaiClient', "return response?.status === 'completed' && typeof content === 'string'", "return typeof content === 'string'")],
   ['census: the DeepSeek reply client is composed unaccounted', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekChatCompletionsClient(client, 'CONVERSATION_REPLY', accounting)", 'client')],
-  ['census: the Public QANDEEL reply is composed unaccounted', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)", 'client')],
+  ['census: the Public QANDEEL reply is composed unaccounted (DeepSeek)', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)", 'client')],
   // S8B-04 CP2: the streamed reply is accounted exactly as the created one, from the same one raw client.
   ['census: the streamed DeepSeek reply is composed unaccounted', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekStreamingChatCompletions(client, 'CONVERSATION_REPLY', accounting)", 'client as never')],
-  ['census: the reply router builds a second raw client', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekStreamingChatCompletions(client, 'CONVERSATION_REPLY', accounting)", "accountedDeepSeekStreamingChatCompletions(createDeepSeekClient(config), 'CONVERSATION_REPLY', accounting)")],
-  ['census: the Public reply composition drops its family', 'censusViolations', () => plant('publicReplyModule', 'DeepSeekModelRouter.forPublicQandeel(undefined, productionAiProviderCallAccounting())', 'DeepSeekModelRouter.fromEnvironment(undefined, productionAiProviderCallAccounting())')],
-  ['census: a semantic binding is composed unaccounted', 'censusViolations', () => plant('conversationModule', "deepSeekFocusResolutionBinding(process.env, costLedgerDecorator('FOCUS_RESOLUTION'))", 'deepSeekFocusResolutionBinding()')],
+  ['census: the DeepSeek reply router builds a second raw client', 'censusViolations', () => plant('deepseekRouter', "accountedDeepSeekStreamingChatCompletions(client, 'CONVERSATION_REPLY', accounting)", "accountedDeepSeekStreamingChatCompletions(createDeepSeekClient(config), 'CONVERSATION_REPLY', accounting)")],
+  ['census: the OpenAI reply client is composed unaccounted', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesClient(client, 'CONVERSATION_REPLY', accounting)", 'client')],
+  ['census: the Public QANDEEL reply is composed unaccounted (OpenAI)', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)", 'client')],
+  ['census: the streamed OpenAI reply is composed unaccounted', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesStream(client, 'CONVERSATION_REPLY', accounting)", 'client as never')],
+  ['census: the OpenAI reply router builds a second raw client', 'censusViolations', () => plant('openaiRouter', "accountedOpenAIResponsesStream(client, 'CONVERSATION_REPLY', accounting)", "accountedOpenAIResponsesStream(createOpenAIClient(config), 'CONVERSATION_REPLY', accounting)")],
+  ['census: the Public reply composition drops its family', 'censusViolations', () => plant('publicReplyModule', 'replyRouterFor(environment).forPublicQandeel(undefined, productionAiProviderCallAccounting())', 'replyRouterFor(environment).fromEnvironment(undefined, productionAiProviderCallAccounting())')],
+  ['census: a semantic binding is composed unaccounted', 'censusViolations', () => plant('conversationModule', 'brainFocusResolutionBinding(process.env, productionAiProviderCallAccounting())', 'brainFocusResolutionBinding(process.env, { track: (_intent, invoke) => invoke() } as never)')],
   ['ops: a failed operations scan is swallowed by a silent catch', 'operationsScanViolations', () => plant('worker', "} catch (error) {\n        this.signal(classifyOperationalFailure(error) === 'TRANSPORT' ? 'transport_failure' : 'integrity_failure');\n        return;\n      }", '} catch {\n        return;\n      }')],
   ['ops: a silent outer catch {} returns around the scan', 'operationsScanViolations', () => plant('worker', '    } finally {\n      this.running = false;', '    } catch {\n      // retried on the next cycle\n    } finally {\n      this.running = false;')],
   ['ops: error text reaches the operations signal', 'operationsScanViolations', () => plant('worker', "this.signal(classifyOperationalFailure(error) === 'TRANSPORT' ? 'transport_failure' : 'integrity_failure');", 'this.signal((error as Error).message as never);')],
@@ -765,6 +958,12 @@ const PLANTED = [
   ['ops: the gauges escape the fail-soft wrapper', 'operationsScanViolations', () => plant('worker', 'this.quietly(() => {\n        const t = this.telemetry;', '(() => {\n        const t = this.telemetry;')],
   ['ops: the operations signal is not fail-soft', 'operationsScanViolations', () => plant('worker', 'this.quietly(() => this.telemetry.recordOperationalOutcome(', '(() => this.telemetry.recordOperationalOutcome(')],
   ['ops: the registry drops the operations scan', 'operationsScanViolations', () => plant('telemetry', " ['AI_USAGE_ACCOUNTING',new Map([['operations_scan',new Set(['success',...OPERATION_FAILURES])]])],\n", '')],
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05): the Reading embedding paths.
+  ['CTKL-01 the Reading embedder hands the raw client', 'censusViolations', () => plant('readingEmbedder', 'openAIReadingEmbedder(accountedOpenAIEmbeddingsClient(client, accounting), settings.configuration)', 'openAIReadingEmbedder(client, settings.configuration)')],
+  ['CTKL-01 the Reading embedder skips the qualification gate', 'censusViolations', () => plant('readingEmbedder', "const apiKey = requireOpenAIQualification(environment, 'Reading embeddings');", "const apiKey = environment.OPENAI_API_KEY ?? '';")],
+  ['CTKL-01 the embeddings transport retries', 'censusViolations', () => plant('openaiReadingEmbedder', '{ timeout: options.timeoutMs, maxRetries: 0, ', '{ timeout: options.timeoutMs, maxRetries: 2, ')],
+  ['CTKL-01 an index batch is charged to nobody', 'attributionViolations', () => plant('readingIndexWorker', 'runWithAiUsageAttribution({ userId }, () => embedder.embed(items.map((item) => item.embedding_text), { timeoutMs }))', 'embedder.embed(items.map((item) => item.embedding_text), { timeoutMs })')],
+  ['CTKL-01 an embedding usage report is assumed complete', 'unknownViolations', () => plant('normalization', 'const usage = record(record(response)?.usage);\n  if (!usage) return ABSENT_AI_USAGE;\n  const input = count(usage.prompt_tokens);', 'const usage = record(record(response)?.usage);\n  const input = count(usage?.prompt_tokens);')],
   ['attribution: the foreground request is unattributed', 'attributionViolations', () => plant('conversationService', 'return runWithAiUsageAttribution({ userId }, () =>\n      runForegroundTurnWork(', 'return (() =>\n      runForegroundTurnWork(')],
   ['attribution: the committed voice-note turn is unattributed', 'attributionViolations', () => plant('conversationService', 'return runWithAiUsageAttribution({ userId }, () => runForegroundTurnWork(gate, foregroundTurnWorkDeadlineMs(), async () => {', 'return (() => runForegroundTurnWork(gate, foregroundTurnWorkDeadlineMs(), async () => {')],
   ['attribution: the live call reply is unattributed', 'attributionViolations', () => plant('liveCallReply', 'return runWithAiUsageAttribution({ userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId }, () => this.replyOnce(request));', 'return this.replyOnce(request);')],

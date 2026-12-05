@@ -61,6 +61,29 @@ describe('HypothesisEvidenceAssociationAuthorityService', () => {
     expect((result as any).snapshot.candidateHypotheses.map((item: any) => item.hypothesisId)).toEqual([first.id, second.id]);
   });
 
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0213, §7): a Reading of another conversation that is in this Session's context
+  // (bound to one of its topics, as the database answered) is offered and authorized beside the Session's own; one that is
+  // not stays out of the universe, and a snapshot carrying it without the context set is refused whole.
+  it('CTKL-01: admits the Readings in the Session context beside the Session own, in repository order, and only those', () => {
+    const own = hypothesis({ id: id(1), statement: 'own' });
+    const inContext = hypothesis({ id: id(2), statement: 'from an earlier conversation', scope: 'CONVERSATION_SESSION:90000000-0000-4000-8000-000000000009' });
+    const elsewhere = hypothesis({ id: id(3), statement: 'not in context', scope: 'CONVERSATION_SESSION:90000000-0000-4000-8000-000000000008' });
+    const context = new Set([inContext.id]);
+    const prepared = service.prepareFromCanonicalState('user-a', SESSION, EVIDENCE_ID, [evidenceItem()], [own, inContext, elsewhere], context);
+    expect((prepared as any).snapshot.candidateHypotheses.map((item: any) => item.hypothesisId)).toEqual([own.id, inContext.id]);
+    const snapshot = (prepared as any).snapshot;
+    const proposals = [{ hypothesisId: inContext.id, evidenceRole: 'SUPPORTING' }];
+    expect(service.authorizeFromCanonicalState('user-a', SESSION, snapshot, proposals, [evidenceItem()], [own, inContext, elsewhere], context))
+      .toEqual({ status: 'AUTHORIZED', commands: [{ hypothesisId: inContext.id, expectedVersion: inContext.version, evidenceId: EVIDENCE_ID, evidenceRole: 'SUPPORTING' }] });
+    // The context set is the database's current answer: a target no longer in it is not authorized, and a snapshot that
+    // names it is no longer valid at all.
+    expect(service.authorizeFromCanonicalState('user-a', SESSION, snapshot, proposals, [evidenceItem()], [own, inContext, elsewhere], new Set()))
+      .toEqual({ status: 'NOT_AUTHORIZED', reason: 'INVARIANT_REJECTED' });
+    // Without a context set the frozen same-session rule is exactly what it was.
+    expect(service.prepareFromCanonicalState('user-a', SESSION, EVIDENCE_ID, [evidenceItem()], [inContext, elsewhere]))
+      .toEqual({ status: 'EMPTY', reason: 'NO_SAME_SESSION_HYPOTHESES' });
+  });
+
   it('returns EMPTY for no same-session candidates without falling back', async () => {
     hypotheses.listReliableActiveForUser.mockResolvedValue([hypothesis({ scope: 'GLOBAL' })]);
     await expect(service.prepare('user-a', 'token-a', SESSION, EVIDENCE_ID)).resolves.toEqual({

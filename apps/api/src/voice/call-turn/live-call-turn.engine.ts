@@ -614,7 +614,15 @@ class CallTurnSession implements LiveCallSpeechStream {
           accessToken: channel.accessToken(), storeSafety,
         });
       },
-      failureLine: () => failureLineFor(this.deps.failureLine, content),
+      // CTKL-01 (QAN-BL-VOICE-10): the line for why, only while the person is quiet (not speaking, nothing said waiting for
+      // its commit): a person already speaking again is answered by their next turn, never talked over.
+      failureLine: (cause) => {
+        if (this.endpointer.state !== 'IDLE' || this.backlog.length > 0 || this.finals.length > 0) {
+          this.deps.signal('failure_line', 'person_speaking');
+          return null;
+        }
+        return failureLineFor(this.deps.failureLine, cause, content);
+      },
     }, callTurnIndex);
     const storeSafety = async (disposition: 'ALLOW' | 'GUIDED' | 'BLOCK'): Promise<void> => {
       await this.storeSafety(callTurnIndex, disposition);
@@ -623,19 +631,20 @@ class CallTurnSession implements LiveCallSpeechStream {
     this.reply = reply;
     this.replies.set(callTurnIndex, reply);
     if (!conversation) {
-      reply.generationEnded('FAILED');
+      reply.generationEnded('FAILED', 'UNAVAILABLE');
       return;
     }
     void conversation.reply({
       userId: channel.userId, sessionId: channel.sessionId, callId: channel.callId, callTurnIndex, userTurnId, content,
+      ...(channel.timeZone !== undefined ? { timeZone: channel.timeZone } : {}),
       accessToken: channel.accessToken(), signal: reply.signal, storeSafety,
       release: (piece, speech) => reply.release(piece, speech),
     }).then(
       (outcome) => {
         this.deps.observe({ kind: 'REPLY_OUTCOME', callTurnIndex, outcome, at: Date.now() });
-        reply.generationEnded(outcome.kind);
+        reply.generationEnded(outcome.kind, outcome.failure);
       },
-      () => reply.generationEnded('FAILED'),
+      () => reply.generationEnded('FAILED', 'UNKNOWN'),
     );
   }
 
@@ -666,6 +675,7 @@ class CallTurnSession implements LiveCallSpeechStream {
     }
     void conversation.reply({
       userId: channel.userId, sessionId: channel.sessionId, callId: channel.callId, callTurnIndex, userTurnId, content, channel: 'TEXT',
+      ...(channel.timeZone !== undefined ? { timeZone: channel.timeZone } : {}),
       accessToken: channel.accessToken(), signal: reply.signal, storeSafety, release: (piece) => reply.release(piece),
     }).then(
       (outcome) => {

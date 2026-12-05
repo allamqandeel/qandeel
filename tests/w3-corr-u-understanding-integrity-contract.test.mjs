@@ -21,6 +21,10 @@ const src = {
   controller: read('apps/api/src/understanding/understanding.controller.ts'),
   reasoning: read('apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts'),
   reasoningTypes: read('apps/api/src/hypothesis/hypothesis-reasoning-context.types.ts'),
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the one place the read's doors are fused.
+  fusion: read('apps/api/src/hypothesis/reading-rank-fusion.ts'),
+  // CTKL-01 (0215): the one place the role's budget and the request slice it may never exceed are defined.
+  budget: read('apps/api/src/hypothesis/reading-context-budget.ts'),
   api: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
   mobileController: read('apps/mobile/src/understanding/understanding-controller.ts'),
   strip: read('apps/mobile/src/understanding/UnderstandingDiscussionStrip.tsx'),
@@ -154,9 +158,37 @@ function providerPriorityViolations(world) {
   // INTEL-TM-01 (0151) re-anchor: the same three groups in the same order, now over `reliable` — the current items QANDEEL
   // may still rely on (a withheld item is never offered, focused or contested-first).
   if (!/const ordered = \[\n\s+\.\.\.reliable\.filter\(\(\{ id \}\) => id === discussedId\),\n\s+\.\.\.reliable\.filter\(\(\{ id \}\) => id !== discussedId && underReview\.has\(id\)\),\n\s+\.\.\.reliable\.filter\(\(\{ id \}\) => id !== discussedId && !underReview\.has\(id\)\),\n\s+\];/u.test(code)) out.push('contests have no priority over ordinary items (20)');
-  if (!/export const MAX_MODEL_HYPOTHESES = 8;/u.test(world.reasoningTypes) || !/export const MAX_HYPOTHESIS_CONTEXT_STRING_CHARS = 24_000;/u.test(world.reasoningTypes)) out.push('the hard bound was raised (21)');
-  if (!/if \(included\.length === MAX_MODEL_HYPOTHESES\) break;/u.test(code) || !/if \(chars \+ itemChars > MAX_HYPOTHESIS_CONTEXT_STRING_CHARS\) break;/u.test(code)) out.push('the bound is not enforced — every hypothesis can be sent (22)');
-  if (/embedding|similarity|cosine|relevance|\.sort\(|\brank\w*\(|\bscore\w*\(/iu.test(code)) out.push('relevance ranking smuggled in (23)');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0215, 2026-12-05; the Product Owner's Corrective Execution
+  // directive, §3; a declared re-anchor): the fixed eight-item and 24,000-character bounds are retired. The hard bound is
+  // now the request's own atomic Hypothesis + Recommendation slice (QIR-004), which a role's token budget may lower and
+  // never raise (21), spent item by item on the rendered package and ending the list at the first item that does not fit
+  // (22). The priority groups above still decide the order the budget is spent in.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): QIR-004 Amendment A3 made the slice a TOKEN slice
+  // (HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS) measured by the one conservative estimator; the retired bytes-per-token
+  // figure (CONTEXT_BYTES_PER_TOKEN = 4) is gone. The same two properties, in the new unit: the role budget is capped at
+  // the slice (21), and the list ends at the first item over the token budget OR the slice's byte resource ceiling (22).
+  const budget = ts(world.budget);
+  if (!/return Math\.min\(tokens, HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS\);/u.test(budget)
+    || !/export const READING_CONTEXT_MAX_TOKEN_BUDGET = HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS;/u.test(budget)
+    || !/value > READING_CONTEXT_MAX_TOKEN_BUDGET/u.test(budget)
+    || /CONTEXT_BYTES_PER_TOKEN/u.test(budget)) out.push('the hard bound was raised (21)');
+  if (!/const limitTokens = readingContextLimitTokens\(tokens\);\n\s+const limitUnits = limitTokens \* INPUT_TOKEN_ESTIMATE_SCALE;\n\s+const limitBytes = HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES;/u.test(code)
+    || !/const itemUnits = hypothesisContextItemTokenUnits\(item\);\n\s+const itemBytes = hypothesisContextItemBytes\(item\);\n\s+if \(usedUnits \+ itemUnits > limitUnits \|\| usedBytes \+ itemBytes > limitBytes\) break;/u.test(code)
+    || !/let usedUnits = hypothesisRecommendationFixedTokenUnits\(/u.test(code)
+    || !/let usedBytes = hypothesisRecommendationFixedBytes\(/u.test(code)) out.push('the bound is not enforced — every hypothesis can be sent (22)');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval
+  // directive, 2026-12-04): the "repository order" of a grounded context is the database's doors fused by reciprocal rank
+  // fusion in reading-rank-fusion (k = 60, no weights, no reserved share), and the turn may open the meaning door through
+  // the READING_QUERY_EMBEDDING seam. The service itself still computes no similarity, no relevance, no sort and no score:
+  // only the seam's names are set aside before the same detector runs, and the fusion module is held to exactly RRF.
+  const seamFree = code.replace(/READING_QUERY_EMBEDDING|ReadingQueryEmbedding|ReadingQueryOutcome|queryEmbedding|embedQuery|reading-query-embedding/gu, '');
+  if (/embedding|similarity|cosine|relevance|\.sort\(|\brank\w*\(|\bscore\w*\(/iu.test(seamFree)) out.push('relevance ranking smuggled in (23)');
+  if (!/const candidates: HypothesisRecord\[\] = grounded \? fusedOrder\(grounded\) : await this\.hypotheses\.listActiveForUser\(userId, token\);/u.test(code)) out.push('the grounded order is not the fused order of the database\'s doors (23)');
+  const fusion = ts(world.fusion);
+  if (!/export const READING_FUSION_K = 60;/u.test(fusion)
+    || !/READING_RANK_COLUMNS\.reduce\(\(sum, column\) => \(row\[column\] === null \? sum : sum \+ 1 \/ \(READING_FUSION_K \+ \(row\[column\] as number\)\)\), 0\)/u.test(fusion)
+    || !/\.sort\(\(x, y\) => \(y\.score - x\.score\) \|\| \(x\.at - y\.at\)\)/u.test(fusion)
+    || /similarity|cosine|relevance|weight|\* ?\d|Math\./iu.test(fusion)) out.push('the fusion is not exactly reciprocal rank fusion of the database\'s ranks (23)');
   // U-1's exact-version rule stays: the focus is honoured only at the exact version the database holds.
   if (!/candidates\.some\(\(\{ id, version \}\) => id === focus\.hypothesis_id && version === focus\.hypothesis_version\)/u.test(code)) out.push('the focus is silently rebound in the API instead of the database');
   return out;
@@ -256,11 +288,23 @@ const PLANTED = [
   ['16 multiple contests under review for one item', 'lifecycleViolations', () => plant('migration', 'COMMIT;', 'DROP INDEX public.understanding_contests_one_under_review_idx;\nCOMMIT;')],
   ['17 another user can mutate a contest', 'privilegeViolations', () => plant('migration', 'GRANT SELECT ON TABLE public.understanding_contests TO authenticated;', 'GRANT SELECT, UPDATE ON TABLE public.understanding_contests TO authenticated;')],
   ['18 an open discussion becomes a prerequisite for disagreement', 'noPrerequisiteViolations', () => plant('migration', "  -- Never applied to a different interpretation than the one the reader disagreed with.\n  IF v_item.version <> p_expected_version THEN\n    RETURN QUERY SELECT 'STALE'::text, NULL::integer, NULL::integer, NULL::uuid;", "  IF NOT EXISTS (SELECT 1 FROM public.understanding_discussion_focus f WHERE f.user_id = v_user AND f.closed_at IS NULL) THEN\n    RETURN QUERY SELECT 'NOT_FOUND'::text, NULL::integer, NULL::integer, NULL::uuid; RETURN;\n  END IF;\n  IF v_item.version <> p_expected_version THEN\n    RETURN QUERY SELECT 'STALE'::text, NULL::integer, NULL::integer, NULL::uuid;")],
-  ['19 the direct exact-owned disagreement is broken by an API prerequisite', 'noPrerequisiteViolations', () => plant('service', '      const rows = await this.repository.recordDisagreement(token, commandId, hypothesis.id, seen);', "      if ((await this.repository.openDiscussion(token, hypothesis.id, seen)) !== 'OPENED') throw new NotFoundException('Understanding item not found.');\n      const rows = await this.repository.recordDisagreement(token, commandId, hypothesis.id, seen);")],
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (D-CTKL-01, 2026-12-03): the direct disagreement is the Session-less
+  // branch of one conditional (the Session-anchored v2 is the other); the planted prerequisite is placed before it.
+  ['19 the direct exact-owned disagreement is broken by an API prerequisite', 'noPrerequisiteViolations', () => plant('service', '      const rows = sessionId === undefined\n        ? await this.repository.recordDisagreement(token, commandId, hypothesis.id, seen)', "      if ((await this.repository.openDiscussion(token, hypothesis.id, seen)) !== 'OPENED') throw new NotFoundException('Understanding item not found.');\n      const rows = sessionId === undefined\n        ? await this.repository.recordDisagreement(token, commandId, hypothesis.id, seen)")],
   ['20 contests have no priority over ordinary items', 'providerPriorityViolations', () => plant('reasoning', '      ...reliable.filter(({ id }) => id !== discussedId && underReview.has(id)),\n      ...reliable.filter(({ id }) => id !== discussedId && !underReview.has(id)),\n', '      ...reliable.filter(({ id }) => id !== discussedId),\n')],
-  ['21 MAX_MODEL_HYPOTHESES raised to hide the bug', 'providerPriorityViolations', () => plant('reasoningTypes', 'export const MAX_MODEL_HYPOTHESES = 8;', 'export const MAX_MODEL_HYPOTHESES = 32;')],
-  ['22 all 32 hypotheses are sent', 'providerPriorityViolations', () => plant('reasoning', '      if (included.length === MAX_MODEL_HYPOTHESES) break;\n', '')],
+  // RE-ANCHORED by CTKL-01 (0215): the bound is the request slice, spent on the rendered package.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): the same plants in the token unit (A3).
+  ['21 the request slice raised to hide the bug', 'providerPriorityViolations', () => plant('budget', 'return Math.min(tokens, HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS);', 'return tokens;')],
+  ['21c a bytes-per-token figure came back', 'providerPriorityViolations', () => plant('budget', 'export const READING_CONTEXT_MAX_TOKEN_BUDGET = HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS;', 'export const CONTEXT_BYTES_PER_TOKEN = 4;\nexport const READING_CONTEXT_MAX_TOKEN_BUDGET = HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS;')],
+  ['21b a role budget allowed past the slice', 'providerPriorityViolations', () => plant('budget', 'value > READING_CONTEXT_MAX_TOKEN_BUDGET', 'value > 10 ** 9')],
+  ['22 all hypotheses are sent', 'providerPriorityViolations', () => plant('reasoning', '      if (usedUnits + itemUnits > limitUnits || usedBytes + itemBytes > limitBytes) break;\n', '')],
+  ['22b the token budget is not enforced (bytes alone decide)', 'providerPriorityViolations', () => plant('reasoning', 'if (usedUnits + itemUnits > limitUnits || usedBytes + itemBytes > limitBytes) break;', 'if (usedBytes + itemBytes > limitBytes) break;')],
+  ['22c the byte resource ceiling is not held', 'providerPriorityViolations', () => plant('reasoning', 'if (usedUnits + itemUnits > limitUnits || usedBytes + itemBytes > limitBytes) break;', 'if (usedUnits + itemUnits > limitUnits) break;')],
   ['23 relevance ranking smuggled in', 'providerPriorityViolations', () => plant('reasoning', '    const eligibleIds = new Set(', '    ordered.sort((left, right) => relevance(right) - relevance(left));\n    const eligibleIds = new Set(')],
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the fusion is held to exactly RRF; a door weight or a similarity is caught.
+  ['23b a door weight smuggled into the fusion', 'providerPriorityViolations', () => plant('fusion', 'sum + 1 / (READING_FUSION_K + (row[column] as number))', 'sum + (column === \'meaning_rank\' ? 2 : 1) / (READING_FUSION_K + (row[column] as number))')],
+  ['23c the service ranks by the query embedding itself', 'providerPriorityViolations', () => plant('reasoning', '    const eligibleIds = new Set(', '    const nearest = cosine(meaning);\n    const eligibleIds = new Set(')],
+  ['23d the grounded order bypasses the fusion', 'providerPriorityViolations', () => plant('reasoning', 'grounded ? fusedOrder(grounded) :', 'grounded ? grounded :')],
   ['24 U-4 telemetry duplicated on the resolution', 'resolutionBoundaryViolations', () => plant('service', "        case 'NOT_UNDER_REVIEW':\n", "        case 'NOT_UNDER_REVIEW':\n          this.telemetry.recordOperationalOutcome('UNDERSTANDING_CONFIDENCE', 'confidence_reevaluate', 'success');\n")],
   ['25 YOU_DISAGREED disappears after resolution', 'historyViolations', () => plant('service', 'const contested = contests.flatMap(', "const contested = contests.filter((row) => row.lifecycle === 'UNDER_REVIEW').flatMap(")],
   ['25b the evolution reads only open contests', 'historyViolations', () => plant('repository', "      user_id: `eq.${userId}`, hypothesis_id: `eq.${hypothesisId}`, order: 'created_at.desc,id.asc', limit: String(MAX_DETAIL_EVOLUTION),\n    });\n    return this.dataApi.request<UnderstandingContestHistoryRow[]>", "      user_id: `eq.${userId}`, hypothesis_id: `eq.${hypothesisId}`, lifecycle: 'eq.UNDER_REVIEW', order: 'created_at.desc,id.asc', limit: String(MAX_DETAIL_EVOLUTION),\n    });\n    return this.dataApi.request<UnderstandingContestHistoryRow[]>")],

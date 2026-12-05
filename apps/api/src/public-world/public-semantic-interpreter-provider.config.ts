@@ -1,26 +1,23 @@
 // S8A-05 CP3: the Public semantic interpretation runs on DeepSeek Flash only, through the shared DeepSeek client and its
 // SYNTHETIC_ONLY qualification gate. The provider and the model are fixed in code; zero retries.
-import { assertDeepSeekFlashSelection, DEEPSEEK_FLASH_MODEL, requireDeepSeekQualification } from '../model-router/providers/deepseek/deepseek-client';
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the brain is the selected one (OPENAI, GPT-6 Luna, or DEEPSEEK; no default,
+// no fallback), read through the ONE brain-role registry; this file keeps only the role's own bounds and identities.
+import { loadBrainRole, type BrainRoleConfig } from '../model-router/brain-provider';
 
 export const DEFAULT_PUBLIC_SEMANTIC_INTERPRETATION_TIMEOUT_MS = 15_000;
 export const PUBLIC_SEMANTIC_INTERPRETATION_MAX_OUTPUT_TOKENS = 1_024;
 export const PUBLIC_SEMANTIC_INTERPRETATION_MAX_RETRIES = 0 as const;
 
-export interface PublicSemanticInterpretationDeepSeekConfig {
-  provider: 'DEEPSEEK';
-  apiKey: string;
-  model: typeof DEEPSEEK_FLASH_MODEL;
+export interface PublicSemanticInterpretationBrainConfig extends BrainRoleConfig {
   timeoutMs: number;
   maxOutputTokens: typeof PUBLIC_SEMANTIC_INTERPRETATION_MAX_OUTPUT_TOKENS;
   maxRetries: typeof PUBLIC_SEMANTIC_INTERPRETATION_MAX_RETRIES;
 }
 
-export function loadPublicSemanticInterpretationDeepSeekConfig(environment: NodeJS.ProcessEnv = process.env): PublicSemanticInterpretationDeepSeekConfig {
-  assertDeepSeekFlashSelection(environment, 'PUBLIC_SEMANTIC_INTERPRETATION');
+export function loadPublicSemanticInterpretationBrainConfig(environment: NodeJS.ProcessEnv = process.env): PublicSemanticInterpretationBrainConfig {
   const timeoutMs = readTimeout(environment.PUBLIC_SEMANTIC_INTERPRETATION_TIMEOUT_MS);
-  const apiKey = requireDeepSeekQualification(environment, 'the Public semantic interpretation');
   return {
-    provider: 'DEEPSEEK', apiKey, model: DEEPSEEK_FLASH_MODEL, timeoutMs,
+    ...loadBrainRole(environment, 'PUBLIC_SEMANTIC_INTERPRETATION'), timeoutMs,
     maxOutputTokens: PUBLIC_SEMANTIC_INTERPRETATION_MAX_OUTPUT_TOKENS,
     maxRetries: PUBLIC_SEMANTIC_INTERPRETATION_MAX_RETRIES,
   };

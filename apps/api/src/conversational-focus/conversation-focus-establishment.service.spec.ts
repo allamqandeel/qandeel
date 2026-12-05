@@ -1,3 +1,4 @@
+import type { AiProviderCallAccounting } from '../ai-usage/ai-provider-call-accounting';
 import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/conversation.types';
 import { DataApiError } from '../conversation/supabase-data-api.service';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
@@ -20,7 +21,7 @@ import {
 } from './conversation-focus-runtime.types';
 import { PREPARED_ID_PREFIX } from './conversational-focus-evaluator.service';
 import { durableEmergingFocusId, durableReferenceHandleId } from './durable-focus-canonicalizer';
-import { deepSeekFocusResolutionBinding, type FocusResolutionBinding } from './focus-resolution-binding';
+import { brainFocusResolutionBinding, type FocusResolutionBinding } from './focus-resolution-binding';
 import { FocusResolutionProviderError, type FocusResolutionProposal, type FocusResolutionProvider, type FocusResolutionRequest } from './focus-resolution-provider.types';
 
 const SESSION = '33333333-3333-4333-8333-333333333333';
@@ -539,8 +540,8 @@ describe('provider failure, context validation and lazy binding (cases 23-26, 29
   });
 
   it('29/30. the focus binding is created only on first actual need, and construction needs no provider key', async () => {
-    const decorate = jest.fn((client) => client);
-    const factory = deepSeekFocusResolutionBinding({}, decorate);
+    const accounting = { track: jest.fn() } as unknown as AiProviderCallAccounting;
+    const factory = brainFocusResolutionBinding({}, accounting);
     const h = harness();
     // Creating the factory and the service reads no environment.
     const service = new ConversationFocusEstablishmentService(h.boundary, () => segmentationBinding(new RoleScriptedSegmentation(SEGMENTS)), factory);
@@ -555,12 +556,14 @@ describe('provider failure, context validation and lazy binding (cases 23-26, 29
     // Only a fresh exchange reaches the factory, and with no key it fails closed as unavailability.
     const error = await rejection(service.establish(USER, exchange));
     expect(error).toBeInstanceOf(ConversationFocusEstablishmentUnavailableError);
-    expect(String((error as Error).cause)).toMatch(/SYNTHETIC_ONLY/u);
-    expect(decorate).not.toHaveBeenCalled();
-    // With the synthetic qualification and a key, the factory yields the accounted DeepSeek binding without any network call.
-    const bound = deepSeekFocusResolutionBinding({ DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'k' }, decorate)();
+    expect(String((error as Error).cause)).toMatch(/MODEL_PROVIDER must be openai or deepseek/u);
+    expect(accounting.track).not.toHaveBeenCalled();
+    // With a selected brain, its synthetic qualification and its key, the factory yields the accounted binding without any network call.
+    const bound = brainFocusResolutionBinding({ MODEL_PROVIDER: 'deepseek', DEEPSEEK_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', DEEPSEEK_API_KEY: 'k' }, accounting)();
     expect([bound.providerName, bound.providerModel]).toEqual(['DEEPSEEK', 'deepseek-flash']);
-    expect(decorate).toHaveBeenCalledTimes(1);
+    const luna = brainFocusResolutionBinding({ MODEL_PROVIDER: 'openai', OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', OPENAI_API_KEY: 'k' }, accounting)();
+    expect([luna.providerName, luna.providerModel]).toEqual(['OPENAI', 'gpt-6-luna']);
+    expect(accounting.track).not.toHaveBeenCalled();
   });
 });
 

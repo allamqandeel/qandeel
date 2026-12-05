@@ -61,6 +61,8 @@ test('3 — provider-neutral and fail-closed: both Shared ports refuse outside t
   // provider and now composes nothing; its one composition (`shared-social-memory-provider.ts`) binds the test fake only in
   // tests, the accounted DeepSeek adapter where the SYNTHETIC_ONLY gate lets DeepSeek run, and the refusing placer
   // everywhere else — so wherever DeepSeek may not run, the pass still returns NO_PROVIDER before any lease, read or spend.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): both compositions build the SELECTED brain (GPT-6 Luna primary, DeepSeek retained) through the ONE
+  // accounted structured-brain factory; the role loader carries the selection, the SYNTHETIC_ONLY gate and the credential.
   for (const port of ['apps/api/src/shared-world/shared-semantic-interpreter.ts', 'apps/api/src/shared-world/shared-spatial-placer.ts']) {
     assert.doesNotMatch(code(port), /ModelRouter|model-router|fetch\(|https?:\/\//u, `${port} reaches no provider`);
   }
@@ -68,14 +70,15 @@ test('3 — provider-neutral and fail-closed: both Shared ports refuse outside t
   const placer = code('apps/api/src/shared-world/shared-social-memory-provider.ts');
   assert.match(placer, /export function createConfiguredSharedSpatialPlacer\(environment: NodeJS\.ProcessEnv = process\.env\): SharedSpatialPlacer \{\s*if \(environment\.NODE_ENV === 'test'\) return new FakeSharedSpatialPlacer\(\);/u,
     'the placer binds its fake only in tests');
-  assert.match(placer, /try \{\s*config = loadSharedSpatialPlacementDeepSeekConfig\(environment\);\s*\} catch \{\s*return new UnconfiguredSharedSpatialPlacer\(\);\s*\}\s*return deepSeekSharedSpatialPlacer\(config, productionAiProviderCallAccounting\(\)\);/u,
-    'the placer is DeepSeek only where the SYNTHETIC_ONLY gate lets it run, and refuses everywhere else');
-  assert.match(code('apps/api/src/shared-world/shared-social-memory-provider.config.ts'), /requireDeepSeekQualification\(environment, 'the Shared spatial placement'\)/u);
+  assert.match(placer, /try \{\s*config = loadSharedSpatialPlacementBrainConfig\(environment\);\s*\} catch \{\s*return new UnconfiguredSharedSpatialPlacer\(\);\s*\}\s*return brainSharedSpatialPlacer\(config, productionAiProviderCallAccounting\(\)\);/u,
+    'the placer is the selected brain only where the SYNTHETIC_ONLY gate lets it run, and refuses everywhere else');
+  assert.match(placer, /createStructuredBrain\('SHARED_SPATIAL_PLACEMENT', config, 'SHARED_SPATIAL_PLACEMENT', accounting\)/u);
+  assert.match(code('apps/api/src/shared-world/shared-social-memory-provider.config.ts'), /loadBrainRole\(environment, 'SHARED_SPATIAL_PLACEMENT'\)/u);
   assert.match(code('apps/api/src/shared-world/shared-world.module.ts'), /\{ provide: SHARED_SPATIAL_PLACER, useFactory: \(\) => createConfiguredSharedSpatialPlacer\(\) \}/u);
   const composition = code('apps/api/src/shared-world/shared-semantic-interpreter-provider.ts');
   assert.match(composition, /if \(environment\.NODE_ENV === 'test'\) return new FakeSharedSemanticInterpreter\(\);/u);
-  assert.match(composition, /accountedDeepSeekChatCompletionsClient\(\s*createDeepSeekClient\(config\), 'SHARED_SEMANTIC_READING', productionAiProviderCallAccounting\(\)\)/u);
-  assert.match(code('apps/api/src/shared-world/shared-semantic-interpreter-provider.config.ts'), /requireDeepSeekQualification\(environment, /u);
+  assert.match(composition, /createStructuredBrain\('SHARED_SEMANTIC_READING', config, 'SHARED_SEMANTIC_READING', productionAiProviderCallAccounting\(\)\)/u);
+  assert.match(code('apps/api/src/shared-world/shared-semantic-interpreter-provider.config.ts'), /loadBrainRole\(environment, 'SHARED_SEMANTIC_READING'\)/u);
   assert.match(code('apps/api/src/shared-world/shared-world.module.ts'), /\{ provide: SHARED_SEMANTIC_INTERPRETER, useFactory: \(\) => createConfiguredSharedSemanticInterpreter\(\) \}/u);
   const pass = code('apps/api/src/connected-worlds/material-commit/shared-semantic-place.service.ts');
   assert.match(pass, /materialKind: 'QANDEEL_ANALYSIS'/u);

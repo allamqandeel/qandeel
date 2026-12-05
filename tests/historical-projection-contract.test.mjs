@@ -362,7 +362,12 @@ test('R2: the production A-1 path is the canonical subject-grounding authority e
   const universeAt = dispatcher.indexOf('await this.ledger.buildSubjectGroundingUniverse(execution.id)');
   const claimAt = dispatcher.indexOf("await this.ledger.claim(execution.id,'CANDIDATE_PROVIDER')");
   assert.ok(universeAt > 0 && claimAt > universeAt, 'the universe is built from the durable execution BEFORE the CANDIDATE_PROVIDER claim, never from a caller');
-  const notEstablishedAt = dispatcher.indexOf("if(resolved.status===SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED)return false;");
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Analysis Execution Architecture correction, Addendum A-4; the Product
+  // Owner's decisions of 2026-12-05; declared): the unestablished-frontier branch now has two exits, both before the budget
+  // gate and the Candidate claim - non-terminal (false) exactly as before unless the consumer passed the frontier-final
+  // option (a NEVER frontier only), in which case the execution ends SKIPPED / FRONTIER_NOT_ESTABLISHED at stage
+  // FRONTIER_NEVER. The default stays non-terminal; nothing is claimed, spent or called on either exit.
+  const notEstablishedAt = dispatcher.indexOf("if(resolved.status===SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED){const final=options?.frontierFinal;return final!==undefined&&(POST_RESPONSE_FRONTIER_FINAL_STAGES as readonly string[]).includes(final)?this.terminal(execution,'SKIPPED',POST_RESPONSE_FRONTIER_NOT_ESTABLISHED_OUTCOME,final):false;}");
   assert.ok(notEstablishedAt > universeAt && notEstablishedAt < claimAt,
     'R3: a not-yet-established causal frontier returns non-terminal BEFORE the budget gate and the Candidate claim - no provider budget slot is spent and no provider is called');
   assert.ok(dispatcher.indexOf("budget.authorize('CANDIDATE_PROVIDER')") > notEstablishedAt, 'R3: the provider-budget invariant holds - the budget is consulted only once the causal universe is ready');
@@ -374,7 +379,7 @@ test('R2: the production A-1 path is the canonical subject-grounding authority e
   assert.match(enrichment, /eligibleSubjectGroundings/u);
   const authority = stripComments(read('apps/api/src/hypothesis/hypothesis-subject-grounding.authority.ts'));
   const types = stripComments(read('apps/api/src/hypothesis/hypothesis-subject-grounding.types.ts'));
-  const generator = stripComments(read('apps/api/src/hypothesis/deepseek-hypothesis-candidate.generator.ts'));
+  const generator = stripComments(read('apps/api/src/hypothesis/brain-hypothesis-candidate.generator.ts'));
   for (const [name, text] of [['the authority', authority], ['the types', types]]) {
     assert.doesNotMatch(text, /emergingFocusId|threadId|focusId|emerging_focus|thread_id|sessionId/u, `${name} never sees or accepts a focus, Thread or Session identity: handles only`);
   }
@@ -391,6 +396,7 @@ test('R2: the production A-1 path is the canonical subject-grounding authority e
   assert.match(generator, /eligibleSubjectGroundings: request\.eligibleSubjectGroundings\.map\(\(\{ handle, subjectText, startedSp, lastAttentionSp \}\) =>/u, 'the provider sees exactly the handle, the wording and the Session Positions');
   assert.match(generator, /items: \{ type: 'string', enum: \[\.\.\.handles\] \}/u, 'the provider schema enumerates exactly the issued handles');
   // RE-ANCHORED by S8A-03 (D1): the DeepSeek generator selects the instructions per request; a request without a
+  // (RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the generator is the provider-neutral brain adapter now; the selection is unchanged.)
   // universe still carries the base instructions alone, with no grounding sentence.
   // RE-ANCHORED by S8B-03 CP1 (2026-10-31, E5): the same selection is named `base`; the approved M-01 line is appended only
   // when a MACHINE_ASR Evidence item is present, so a request with no voice source still carries exactly the base.

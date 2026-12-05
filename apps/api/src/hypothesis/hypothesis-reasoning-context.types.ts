@@ -1,9 +1,11 @@
 import type { ConfidenceMissingInformationCode } from './confidence.types';
-import type { HypothesisDomain, HypothesisOrigin, HypothesisStatus, HypothesisType } from './hypothesis.types';
+import type { HypothesisDomain, HypothesisOrigin, HypothesisReadingDoor, HypothesisReadingSelection, HypothesisStatus, HypothesisType } from './hypothesis.types';
+import type { ReadingContextRole } from './reading-context-budget';
 
 export const HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION = 1 as const;
-export const MAX_MODEL_HYPOTHESES = 8;
-export const MAX_HYPOTHESIS_CONTEXT_STRING_CHARS = 24_000;
+// CTKL-01 Adaptive Knowledge Context (0215; the Product Owner's directive of 2026-12-05, §3): the fixed eight-item and
+// 24,000-character bounds are retired. How much reaches the model is the asking role's token budget
+// (reading-context-budget.ts); the structural bound of a context is the read's own (MAX_READING_CONTEXT_CANDIDATES).
 
 export interface HypothesisReasoningItem {
   statement: string;
@@ -26,6 +28,72 @@ export interface HypothesisReasoningItem {
   userDiscussion?: 'OPENED_FROM_UNDERSTANDING';
   /** W3-MEGA-U U3 (PG-01): present only on an item the reader explicitly disagreed with — Contested / Under Review. */
   userContest?: 'UNDER_REVIEW';
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-04, migration 0213) - present only on a grounded context (one built for a turn
+   * of a conversation): the day QANDEEL first formed this Reading and the day it last revised it (never the day of
+   * anything the Reading is about), the present name of the topic it is bound to, and the day the conversation it belongs
+   * to began. Why the item is here at all is NOT sent to the model (D-CTKL-09): it is the result's `selection`.
+   * D-CTKL-05: all three days are read in the context's `timeZone` (one clock): `formedOn` / `lastRevisedOn` from the
+   * Reading's instants, `fromConversationOn` from its conversation's start instant (0218 v4).
+   */
+  formedOn?: string;
+  lastRevisedOn?: string;
+  topic?: string | null;
+  fromConversationOn?: string | null;
+}
+
+/**
+ * CTKL-01 (D-CTKL-09): retrieval provenance, kept OUT of the model-visible context - for every candidate of a grounded
+ * context, why the database selected it (recent, the turn's topic continuity, the turn's own words) and whether it
+ * reached the model. Read by retrieval tests, the context-selection diagnostics and the limited real-provider
+ * evaluation; never serialized into a provider request.
+ */
+export interface HypothesisReasoningSelectionDiagnostic {
+  readonly hypothesisId: string;
+  readonly selectedBy: HypothesisReadingSelection;
+  readonly included: boolean;
+  /** CTKL-01 (0214): every door the Reading came through, and its 1-based place in the fused order. */
+  readonly retrievedBy: readonly HypothesisReadingDoor[];
+  readonly fusedRank: number;
+  /**
+   * CTKL-01 (0215): what became of it - INCLUDED; BUDGET (the role's token budget was spent before it); REDUNDANT (the same
+   * statement was already included); WITHHELD (QANDEEL may not rely on it: PG-02).
+   */
+  readonly outcome: HypothesisReadingOutcome;
+}
+export type HypothesisReadingOutcome = 'INCLUDED' | 'BUDGET' | 'REDUNDANT' | 'WITHHELD';
+
+/** CTKL-01 (0215): the token budget a grounded context was built under, and what it spent - beside the context, never in it. */
+export interface HypothesisReasoningBudget {
+  readonly role: ReadingContextRole;
+  /** The role's configured token budget (estimated tokens, QIR-004 Amendment A3). */
+  readonly tokens: number;
+  /** A3: what the role may spend on the rendered package, in estimated tokens: its budget, never more than the slice. */
+  readonly limitTokens: number;
+  /** A3: the package's upper-bound estimated tokens as built (fixed part + every included item) - the admission unit. */
+  readonly usedTokens: number;
+  /** The slice's byte RESOURCE ceiling (QIR-004 A3) - never the admission rule. */
+  readonly limitBytes: number;
+  /** The package's upper-bound bytes as built (fixed part + every included item). */
+  readonly usedBytes: number;
+  /** Doors whose rows reached the read's technical bound - more Readings were behind them (never silent). */
+  readonly saturatedDoors: readonly HypothesisReadingDoor[];
+}
+
+/** CTKL-01 (0214): whether the meaning door was asked this turn - OFF (no embedder), NO_QUERY, QUERIED or DEGRADED. */
+export type HypothesisMeaningDoorState = 'OFF' | 'NO_QUERY' | 'UNCALIBRATED' | 'QUERIED' | 'DEGRADED';
+
+/** CTKL-01: the turn a grounded context is built for - the conversation it belongs to and the words just said. */
+export interface HypothesisReasoningTurn {
+  readonly sessionId: string;
+  readonly content: string;
+  /** CTKL-01 (0215): whose token budget the context is built under; the text reply's when absent. */
+  readonly role?: ReadingContextRole;
+  /**
+   * CTKL-01 (D-CTKL-05): the person's IANA time zone as their phone sent it (the `X-Qandeel-Time-Zone` header of the turn's
+   * request, or of the call's upgrade). Validated where it is used; absent or invalid, the context is read in UTC, stated.
+   */
+  readonly timeZone?: string;
 }
 
 export interface HypothesisReasoningContext {
@@ -36,11 +104,20 @@ export interface HypothesisReasoningContext {
   includedHypothesisCount: number;
   truncated: boolean;
   hypotheses: readonly HypothesisReasoningItem[];
+  /**
+   * CTKL-01: on a grounded context, the day it was built (the one day to reason from) and the clock it is read in.
+   * D-CTKL-05: `today` is the person's local date - server time read in `timeZone`, which is the zone their phone sent when
+   * it is a valid IANA zone, else 'UTC' (stated, never guessed). Each item's `formedOn` and `lastRevisedOn` are read on the
+   * same clock; instants stay UTC in storage.
+   */
+  today?: string;
+  timeZone?: string;
 }
 
 export type HypothesisReasoningContextResult =
   | { coverageState: 'EMPTY'; candidateHypothesisCount: 0 }
-  | { coverageState: 'AVAILABLE'; context: HypothesisReasoningContext };
+  /** `selection` (CTKL-01, D-CTKL-09): present only on a grounded context; the orchestrators hand the model `context` alone. */
+  | { coverageState: 'AVAILABLE'; context: HypothesisReasoningContext; selection?: readonly HypothesisReasoningSelectionDiagnostic[]; meaningDoor?: HypothesisMeaningDoorState; budget?: HypothesisReasoningBudget };
 
 export class HypothesisReasoningInvariantError extends Error {
   constructor() { super('HYPOTHESIS_REASONING_CONTEXT_INVARIANT'); this.name = 'HypothesisReasoningInvariantError'; }

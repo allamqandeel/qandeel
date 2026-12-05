@@ -88,8 +88,8 @@ class Client {
   closed: Promise<{ code: number }>;
   private readonly ws: WebSocket;
 
-  constructor(url: string, token: string, protocols: string[] = [LIVE_CALL_PROTOCOL]) {
-    this.ws = new WebSocket(url, { protocols, headers: { authorization: `Bearer ${token}` } } as never);
+  constructor(url: string, token: string, protocols: string[] = [LIVE_CALL_PROTOCOL], headers: Record<string, string> = {}) {
+    this.ws = new WebSocket(url, { protocols, headers: { authorization: `Bearer ${token}`, ...headers } } as never);
     this.ws.binaryType = 'arraybuffer';
     this.ws.onmessage = (event) => void this.messages.push(JSON.parse(String(event.data)) as Record<string, unknown>);
     this.closed = new Promise((resolve) => {
@@ -302,4 +302,24 @@ describe('S8B-05 CP1 the live call gateway over a real WebSocket, with real auth
     while (calls.connectionsOf(USER_A) !== 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 10));
     expect(calls.connectionCount).toBe(0);
   });
+
+  // CTKL-01 (D-CTKL-05): the phone's IANA zone rides in an upgrade header, additively: a valid zone reaches the connection;
+  // an invalid or absent one is never a refusal (the upgrade is admitted exactly as before) and hands no zone at all.
+  it('hands the upgrade\'s valid X-Qandeel-Time-Zone to the connection, and nothing for an invalid or absent one', async () => {
+    const calls = booted.app.get(LiveCallService);
+    const attach = jest.spyOn(calls, 'attach');
+    try {
+      for (const headers of [{ 'X-Qandeel-Time-Zone': 'Africa/Cairo' }, { 'X-Qandeel-Time-Zone': 'Mars/Olympus_Mons' }, {}] as Array<Record<string, string>>) {
+        const client = new Client(booted.url, 'token-a', [LIVE_CALL_PROTOCOL], headers);
+        expect(await client.opened()).toBe(LIVE_CALL_PROTOCOL);
+        client.close();
+        await client.closed;
+        const deadline = Date.now() + 2000;
+        while (calls.connectionsOf(USER_A) !== 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 10));
+      }
+      expect(attach.mock.calls.map((call) => call[5])).toEqual(['Africa/Cairo', undefined, undefined]);
+    } finally {
+      attach.mockRestore();
+    }
+  }, 20_000);
 });

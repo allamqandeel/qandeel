@@ -58,6 +58,13 @@ export interface ConversationSemanticRuntimeBoundary {
   commitCallHalfWithFullSemanticChain?(request: CommitCallHalfWithFullSemanticChainRequest): Promise<CallHalfWithFullSemanticChainResult>;
   /** INTEL-RECOVERY-01 (0210, P16): a completed written exchange joins the END of its session's open analysis order. */
   deferTextExchangeToAnalysisOrder?(request: TextExchangeDeferralRequest): Promise<TextExchangeDeferral>;
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a written exchange whose establishment failed is handed to the
+   * durable analysis order (the call analysis worker establishes it through the same establishExchange), with every
+   * earlier unestablished exchange of its session, oldest first. IN_PROGRESS: another live work lease of the session
+   * exists (the caller's own is passed over). ALREADY_ESTABLISHED: nothing is queued and nothing is paid again.
+   */
+  enqueueTextExchangeRecovery?(request: TextExchangeRecoveryRequest): Promise<TextExchangeRecovery>;
   /** INTEL-RECOVERY-01 (0210): content-free diagnostics of one analysis (codes only). */
   recordSemanticAnalysisDiagnostics?(request: SemanticAnalysisDiagnosticsRecord): Promise<void>;
   /**
@@ -118,6 +125,17 @@ export interface TextExchangeDeferralRequest {
 }
 export type TextExchangeDeferral = 'DEFERRED' | 'ALREADY_QUEUED' | 'NOT_DEFERRED';
 
+export interface TextExchangeRecoveryRequest {
+  readonly userId: string;
+  readonly sessionId: string;
+  readonly userTurnId: string;
+  /** The reply, or null for the one finalized for the USER turn (the post-response safety net knows only the turn). */
+  readonly assistantTurnId: string | null;
+  /** The 0131 work lease the caller itself holds (the request whose establishment failed), or null. */
+  readonly ownWorkLeaseId: string | null;
+}
+export type TextExchangeRecovery = 'ENQUEUED' | 'ALREADY_QUEUED' | 'ALREADY_ESTABLISHED' | 'IN_PROGRESS';
+
 export interface SemanticAnalysisDiagnosticsRecord {
   readonly userId: string;
   readonly sessionId: string;
@@ -171,6 +189,18 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
       p_assistant_turn_id: request.assistantTurnId,
     });
     if (outcome === 'DEFERRED' || outcome === 'ALREADY_QUEUED' || outcome === 'NOT_DEFERRED') return outcome;
+    throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
+  }
+
+  async enqueueTextExchangeRecovery(request: TextExchangeRecoveryRequest): Promise<TextExchangeRecovery> {
+    const outcome = await this.serviceApi.rpc<unknown>('server_enqueue_text_exchange_recovery_v1', {
+      p_user_id: request.userId,
+      p_session_id: request.sessionId,
+      p_user_turn_id: request.userTurnId,
+      p_assistant_turn_id: request.assistantTurnId,
+      p_own_work_lease_id: request.ownWorkLeaseId,
+    });
+    if (outcome === 'ENQUEUED' || outcome === 'ALREADY_QUEUED' || outcome === 'ALREADY_ESTABLISHED' || outcome === 'IN_PROGRESS') return outcome;
     throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
   }
 
@@ -272,9 +302,12 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
     }
   }
 
+  // CTKL-01 (migration 0222, Addendum D): both commits revalidate exactly their analysis inputs - current_sp and the world
+  // Thread identity version - never the Same-SP event sequence, which post-response captures advance without changing any
+  // input; v1 is retired (no role may call it).
   async commitFinalizedExchangeWithFullSemanticChain(request: CommitFinalizedExchangeWithFullSemanticChainRequest): Promise<FinalizedExchangeWithFullSemanticChainResult> {
     try {
-      const rows = await this.serviceApi.rpc<unknown[]>('commit_finalized_exchange_with_full_semantic_chain_v1', {
+      const rows = await this.serviceApi.rpc<unknown[]>('commit_finalized_exchange_with_full_semantic_chain_v2', {
         p_session_id: request.sessionId,
         p_user_id: request.userId,
         p_user_source_turn_id: request.userSourceTurnId,
@@ -317,7 +350,6 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
         p_lifecycle_reducer_version: request.lifecycleReducerVersion,
         p_lf_reducer_version: request.lfReducerVersion,
         p_expected_current_sp: request.expectedCurrentSp,
-        p_expected_same_sp_event_sequence: request.expectedSameSpEventSequence,
         p_expected_world_thread_identity_version: request.expectedWorldThreadIdentityVersion,
       });
       return mapFinalizedExchangeWithFullSemanticChainResult(Array.isArray(rows) ? rows[0] : undefined);
@@ -328,7 +360,7 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
 
   async commitCallHalfWithFullSemanticChain(request: CommitCallHalfWithFullSemanticChainRequest): Promise<CallHalfWithFullSemanticChainResult> {
     try {
-      const rows = await this.serviceApi.rpc<unknown[]>('commit_conversation_units_call_half_v1', {
+      const rows = await this.serviceApi.rpc<unknown[]>('commit_conversation_units_call_half_v2', {
         p_session_id: request.sessionId,
         p_user_id: request.userId,
         p_call_id: request.callId,
@@ -367,7 +399,6 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
         p_lifecycle_reducer_version: request.lifecycleReducerVersion,
         p_lf_reducer_version: request.lfReducerVersion,
         p_expected_current_sp: request.expectedCurrentSp,
-        p_expected_same_sp_event_sequence: request.expectedSameSpEventSequence,
         p_expected_world_thread_identity_version: request.expectedWorldThreadIdentityVersion,
       });
       return mapCallHalfWithFullSemanticChainResult(Array.isArray(rows) ? rows[0] : undefined);
