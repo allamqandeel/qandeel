@@ -56,6 +56,13 @@ export interface HypothesisReasoningSelectionDiagnostic {
   readonly retrievedBy: readonly HypothesisReadingDoor[];
   readonly fusedRank: number;
   /**
+   * CTKL-01 (0227): present when the meaning door CONSIDERED this Reading - its rank among the person's nearest current
+   * Readings, its margin (how many of the person's own standard deviations its similarity stands above their own centre for
+   * this turn; null with fewer than two scored Readings or no spread) and whether the door OFFERED it on its own (its
+   * evidence head, else the nearest alone). A considered Reading not offered is here only because another door brought it.
+   */
+  readonly meaning?: { readonly rank: number; readonly margin: number | null; readonly offered: boolean };
+  /**
    * CTKL-01 (0215): what became of it - INCLUDED; BUDGET (the role's token budget was spent before it); REDUNDANT (the same
    * statement was already included); WITHHELD (QANDEEL may not rely on it: PG-02).
    */
@@ -80,8 +87,12 @@ export interface HypothesisReasoningBudget {
   readonly saturatedDoors: readonly HypothesisReadingDoor[];
 }
 
-/** CTKL-01 (0214): whether the meaning door was asked this turn - OFF (no embedder), NO_QUERY, QUERIED or DEGRADED. */
-export type HypothesisMeaningDoorState = 'OFF' | 'NO_QUERY' | 'UNCALIBRATED' | 'QUERIED' | 'DEGRADED';
+/**
+ * CTKL-01 (0214): whether the meaning door was asked this turn - OFF (no embedder), NO_QUERY, QUERIED or DEGRADED. 0227 retired
+ * UNCALIBRATED: the door has no k to configure (its breadth is the door bound and what it offers is its evidence head), so an
+ * embedder alone opens it.
+ */
+export type HypothesisMeaningDoorState = 'OFF' | 'NO_QUERY' | 'QUERIED' | 'DEGRADED';
 
 /** CTKL-01: the turn a grounded context is built for - the conversation it belongs to and the words just said. */
 export interface HypothesisReasoningTurn {

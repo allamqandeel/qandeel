@@ -269,12 +269,12 @@ describe('CTKL-01 §6 the 12-scenario deterministic failure-injection proof (liv
       embed: jest.fn(async () => { throw http(503); }),
     } as unknown as ReadingEmbedder;
     const started = performance.now();
-    expect(await readingQueryEmbedding(failing, 800, 1).embedQuery('كيف كان شغلك اليوم؟')).toEqual({ state: 'DEGRADED' });
+    expect(await readingQueryEmbedding(failing, 800).embedQuery('كيف كان شغلك اليوم؟')).toEqual({ state: 'DEGRADED' });
     const hanging: ReadingEmbedder = {
       configuration: { model: 'text-embedding-3-small', dimensions: 768 },
       embed: jest.fn(() => new Promise(() => undefined)),
     } as unknown as ReadingEmbedder;
-    expect(await readingQueryEmbedding(hanging, 120, 1).embedQuery('كيف كان شغلك اليوم؟')).toEqual({ state: 'DEGRADED' });
+    expect(await readingQueryEmbedding(hanging, 120).embedQuery('كيف كان شغلك اليوم؟')).toEqual({ state: 'DEGRADED' });
     const totalMs = Math.round(performance.now() - started);
     METRICS.push({ scenario: 'S8 embedding failure (503, then a hang past its 120 ms bound)', outcome: 'DEGRADED_TO_LEXICAL', attempts: 2, retries: 0, ledgerRows: 0, ledgerOutcomes: [], ledgerAttributedToTurn: true, firstReleaseMs: null, totalMs, extraLedgerRows: 0, duplicatePieces: false });
     expect(totalMs).toBeLessThan(1_000);

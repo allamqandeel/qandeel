@@ -40,12 +40,16 @@ export class HypothesisRepository {
   // CTKL-01 (migration 0214): the hybrid read v2 - v1's rows exactly when no query is given, plus the Reading-terms and
   // meaning doors and one rank per door. v1 is retired from every client role; this is the one read path.
   // CTKL-01 (migration 0218): v4 - the meaning door is rank-only (the k nearest current Readings, no floor); v3 is retired.
+  // CTKL-01 (migration 0227): v5 - no k. The meaning door CONSIDERS the nearest current Readings up to the same door bound as
+  // every door and OFFERS on its own only its evidence head (a margin over the person's own similarity distribution for the
+  // turn of at least sqrt(2 ln n)), else the nearest alone; each considered row carries its margin and whether it was
+  // offered. v4 is retired.
   readReadingContext(token: string, sessionId: string, terms: readonly string[], doorLimit: number, query: ReadingContextQuery | null = null): Promise<HypothesisReadingContextRow[]> {
-    return this.dataApi.request<HypothesisReadingContextRow[]>(token, 'rpc/get_my_reading_context_v4', {
+    return this.dataApi.request<HypothesisReadingContextRow[]>(token, 'rpc/get_my_reading_context_v5', {
       method: 'POST', body: JSON.stringify({
         p_session_id: sessionId, p_terms: terms,
         p_query_embedding: query ? query.embedding : null, p_embedding_model: query ? query.model : null, p_embedding_dimensions: query ? query.dimensions : null,
-        p_meaning_limit: query ? query.meaningLimit : null, p_door_limit: doorLimit,
+        p_door_limit: doorLimit,
       }),
     });
   }

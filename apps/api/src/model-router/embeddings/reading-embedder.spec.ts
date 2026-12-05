@@ -13,13 +13,10 @@ describe('CTKL-01 Reading embedder (0214)', () => {
     expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'off' })).toBeNull();
     expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai' })).toEqual({
       configuration: { model: OPENAI_EMBEDDING_MODEL, dimensions: DEFAULT_READING_EMBEDDING_DIMENSIONS },
-      queryTimeoutMs: 1_200, indexTimeoutMs: 15_000, indexIntervalMs: 30_000, meaningDoorLimit: null,
+      queryTimeoutMs: 1_200, indexTimeoutMs: 15_000, indexIntervalMs: 30_000,
     });
-    // CTKL-01 (0218): the rank-only meaning door's k is configuration, any integer 1..64 (no value is the policy; k = 1 is
-    // a provisional development calibration result); absent = the door closed (UNCALIBRATED).
-    for (const k of [1, 3, 8, 64]) {
-      expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: String(k) })?.meaningDoorLimit).toBe(k);
-    }
+    // CTKL-01 (0227): the meaning door has no k to configure - the settings carry none, and the embedder alone opens the door.
+    expect(Object.keys(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai' }) ?? {})).not.toContain('meaningDoorLimit');
     // CTKL-01 (0216): one approved configuration - 768 dimensions, the default; every other length stops the API.
     expect(DEFAULT_READING_EMBEDDING_DIMENSIONS).toBe(768);
     expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: '768' })?.configuration.dimensions).toBe(768);
@@ -27,8 +24,9 @@ describe('CTKL-01 Reading embedder (0214)', () => {
       { READING_EMBEDDINGS: 'fake' }, { READING_EMBEDDINGS: 'deepseek' }, { READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: '1024' },
       { READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: '512' }, { READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: '1536' },
       { READING_EMBEDDINGS: 'openai', READING_EMBEDDING_QUERY_TIMEOUT_MS: '50' }, { READING_EMBEDDINGS: 'openai', READING_EMBEDDING_INDEX_INTERVAL_MS: 'soon' },
-      { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: '0' }, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: '65' },
-      { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: '2.5' }, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: 'many' },
+      // CTKL-01 (0227): the retired k stops the API at ANY value, the old valid ones included (1, 8, 16, 64): no operator may
+      // believe a fixed count still applies.
+      ...['0', '1', '8', '16', '64', '65', '2.5', 'many'].map((k) => ({ READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: k })),
       // The retired floor (0215) stops the API: it no longer means anything, and no operator may believe a floor applies.
       { READING_EMBEDDINGS: 'openai', READING_MEANING_MIN_SIMILARITY: '0.31' },
       { READING_EMBEDDINGS: 'openai', READING_MEANING_MIN_SIMILARITY: '0.31', READING_MEANING_DOOR_LIMIT: '1' },

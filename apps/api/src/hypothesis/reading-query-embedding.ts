@@ -15,8 +15,6 @@ export type ReadingQueryOutcome =
   | { readonly state: 'QUERIED'; readonly query: ReadingContextQuery }
   /** The turn has no words to embed: no meaning door, nothing failed. */
   | { readonly state: 'NO_QUERY' }
-  /** CTKL-01 (0218): no meaning door limit is configured (READING_MEANING_DOOR_LIMIT unset) - the door stays closed and nothing is embedded. */
-  | { readonly state: 'UNCALIBRATED' }
   | { readonly state: 'DEGRADED' };
 
 export interface ReadingQueryEmbedding {
@@ -24,13 +22,15 @@ export interface ReadingQueryEmbedding {
   embedQuery(content: string): Promise<ReadingQueryOutcome>;
 }
 
-export function readingQueryEmbedding(embedder: ReadingEmbedder, timeoutMs: number, meaningLimit: number | null): ReadingQueryEmbedding {
+// CTKL-01 (0227): the query carries no k. 0218's READING_MEANING_DOOR_LIMIT is retired: the door's breadth is the door bound
+// every door has, and what it offers is decided by the database from the evidence it already computes (its margin over the
+// person's own similarity distribution for the turn), so an embedder alone opens the door - there is nothing to calibrate.
+export function readingQueryEmbedding(embedder: ReadingEmbedder, timeoutMs: number): ReadingQueryEmbedding {
   return {
     configuration: embedder.configuration,
     async embedQuery(content) {
       const text = readingQueryText(content);
       if (text === null) return { state: 'NO_QUERY' };
-      if (meaningLimit === null) return { state: 'UNCALIBRATED' };
       const controller = new AbortController();
       let timer: NodeJS.Timeout | undefined;
       const expiry = new Promise<never>((_, reject) => {
@@ -40,7 +40,7 @@ export function readingQueryEmbedding(embedder: ReadingEmbedder, timeoutMs: numb
       try {
         const [vector] = await Promise.race([embedder.embed([text], { timeoutMs, signal: controller.signal }), expiry]);
         if (!Array.isArray(vector) || vector.length !== embedder.configuration.dimensions) return { state: 'DEGRADED' };
-        return { state: 'QUERIED', query: { embedding: vector, model: embedder.configuration.model, dimensions: embedder.configuration.dimensions, meaningLimit } };
+        return { state: 'QUERIED', query: { embedding: vector, model: embedder.configuration.model, dimensions: embedder.configuration.dimensions } };
       } catch {
         return { state: 'DEGRADED' };
       } finally {
@@ -54,5 +54,5 @@ export function readingQueryEmbedding(embedder: ReadingEmbedder, timeoutMs: numb
 export function productionReadingQueryEmbedding(environment: NodeJS.ProcessEnv = process.env): ReadingQueryEmbedding | null {
   const settings = readReadingEmbeddingsSettings(environment);
   if (settings === null) return null;
-  return readingQueryEmbedding(createReadingEmbedder(settings, environment, productionAiProviderCallAccounting()), settings.queryTimeoutMs, settings.meaningDoorLimit);
+  return readingQueryEmbedding(createReadingEmbedder(settings, environment, productionAiProviderCallAccounting()), settings.queryTimeoutMs);
 }

@@ -28,6 +28,11 @@ const evaluation = (target: HypothesisRecord, id = 'evaluation'): ConfidenceEval
   provenance: 'QANDEEL_CONFIDENCE_RUNTIME', created_at: '2026-01-03', updated_at: '2026-01-03',
 });
 
+// CTKL-01 (0227): a fixture row the meaning door considered is, unless the test says otherwise, one it offered (v5's evidence
+// columns); a test of the breadth sets meaning_offered: false (with another door) explicitly.
+const offeredWhenConsidered = (extra: Partial<HypothesisReadingContextRow>): Partial<HypothesisReadingContextRow> =>
+  (extra.meaning_rank !== undefined && extra.meaning_rank !== null && extra.meaning_offered === undefined ? { meaning_margin: 4, meaning_offered: true, ...extra } : extra);
+
 describe('HypothesisReasoningContextService', () => {
   let hypotheses: jest.Mocked<HypothesisService>, evidence: jest.Mocked<EvidenceService>, confidence: jest.Mocked<ConfidenceRepository>, service: HypothesisReasoningContextService;
   beforeEach(() => {
@@ -107,7 +112,7 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
   const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
     ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
     selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_at: null,
-    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, ...extra,
+    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, meaning_margin: null, meaning_offered: null, ...offeredWhenConsidered(extra),
   });
   const make = (rows: HypothesisReadingContextRow[]) => {
     const hypotheses = {
@@ -252,7 +257,7 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
   const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
     ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
     selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_at: null,
-    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, ...extra,
+    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, meaning_margin: null, meaning_offered: null, ...offeredWhenConsidered(extra),
   });
   const make = (rows: HypothesisReadingContextRow[], queryEmbedding?: unknown, confidence?: unknown) => {
     const hypotheses = {
@@ -287,21 +292,22 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
 
   it('asks the meaning door once with the turn and passes the query of the configured model and dimensions', async () => {
     const embedder = fakeReadingEmbedder(768);
-    const { hypotheses, service } = make([row('a', { selection: 'MEANING', meaning_rank: 1 })], readingQueryEmbedding(embedder, 1000, 5));
+    const { hypotheses, service } = make([row('a', { selection: 'MEANING', meaning_rank: 1 })], readingQueryEmbedding(embedder, 1000));
     const result = await service.build('user', 'token', { sessionId: 's', content: 'الشغل والمدير' });
     if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
     expect(embedder.calls).toBe(1);
-    const query = hypotheses.listReadingContext.mock.calls[0][3] as { embedding: number[]; model: string; dimensions: number; meaningLimit: number };
-    // 0218: the configured k travels with the query; the database returns the k nearest current Readings (no floor).
-    expect(query).toMatchObject({ model: embedder.configuration.model, dimensions: 768, meaningLimit: 5 });
+    const query = hypotheses.listReadingContext.mock.calls[0][3] as { embedding: number[]; model: string; dimensions: number };
+    // 0227: the query carries the configuration and the vector and NO k - the database decides breadth and supply.
+    expect(Object.keys(query).sort()).toEqual(['dimensions', 'embedding', 'model']);
+    expect(query).toMatchObject({ model: embedder.configuration.model, dimensions: 768 });
     expect(query.embedding).toHaveLength(768);
     expect(result.meaningDoor).toBe('QUERIED');
-    expect(result.selection?.[0]).toMatchObject({ retrievedBy: ['MEANING'], fusedRank: 1 });
+    expect(result.selection?.[0]).toMatchObject({ retrievedBy: ['MEANING'], fusedRank: 1, meaning: { rank: 1, margin: 4, offered: true } });
   });
 
   it('degrades to the lexical doors when the embedding fails or times out, and never fails the context', async () => {
     for (const embedder of [fakeReadingEmbedder(768, { fail: () => true }), { configuration: fakeReadingEmbedder(768).configuration, embed: () => new Promise<never>(() => undefined) }]) {
-      const { hypotheses, service } = make([row('a', { recent_rank: 1 })], readingQueryEmbedding(embedder as never, 50, 5));
+      const { hypotheses, service } = make([row('a', { recent_rank: 1 })], readingQueryEmbedding(embedder as never, 50));
       const result = await service.build('user', 'token', { sessionId: 's', content: 'كلام' });
       if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
       expect(hypotheses.listReadingContext.mock.calls[0][3]).toBeNull();
@@ -334,7 +340,7 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
   const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
     ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
     selection: 'TOPIC_CONTINUITY', topic_thread_id: 't', topic_name: 'الشغل', conversation_started_at: '2026-03-01T09:00:00+00:00',
-    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, ...extra,
+    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, meaning_margin: null, meaning_offered: null, ...offeredWhenConsidered(extra),
   });
   const make = (rows: HypothesisReadingContextRow[], options: { budgets?: { REPLY: number; LIVE_CALL: number }; reliance?: Record<string, string>; queryEmbedding?: unknown } = {}) => {
     const hypotheses = {
@@ -395,35 +401,57 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
     expect(tight.budget?.usedTokens).toBeLessThanOrEqual(tokens);
   });
 
-  it('CTKL-01 (0218): a larger meaning door k delivers more candidates to the reply - and every one still passes the token budget', async () => {
-    // The read's own contract (proven by database/verify-migration-0218.mjs): the meaning door returns exactly the k
-    // nearest current Readings. Here the read is that contract: k meaning rows for the k the query carries.
-    const nearest = Array.from({ length: 64 }, (_, i) => row(`m${String(i).padStart(2, '0')}`, { selection: 'MEANING', topic_thread_id: null, topic_name: null, meaning_rank: i + 1 }));
-    const withK = (k: number, budgets?: { REPLY: number; LIVE_CALL: number }) => {
-      const built = make([], { queryEmbedding: readingQueryEmbedding(fakeReadingEmbedder(768), 1000, k), ...(budgets ? { budgets } : {}) });
-      built.hypotheses.listReadingContext.mockImplementation(async (_token: string, _session: string, _terms: readonly string[], query: { meaningLimit: number } | null = null) =>
-        (query === null ? [] : nearest.slice(0, query.meaningLimit)));
-      return built;
-    };
-    const delivered: number[] = [];
-    for (const k of [1, 3, 8]) {
-      const { hypotheses, service } = withK(k);
-      const result = await available(service);
-      expect((hypotheses.listReadingContext.mock.calls[0][3] as { meaningLimit: number }).meaningLimit).toBe(k);
-      expect(result.context.hypotheses.map((item) => item.statement)).toEqual(nearest.slice(0, k).map(({ statement }) => statement));
-      delivered.push(result.context.hypotheses.length);
-    }
-    expect(delivered).toEqual([1, 3, 8]);
-    // A larger k never bypasses the budget: under a budget that holds fewer items, the nearest ones that fit are included,
-    // the rest are BUDGET and the context says it was truncated.
-    // The budget that exactly held the four nearest: with k = 8 the same budget holds no more than that.
-    const tokens = (await available(withK(4).service)).budget?.usedTokens as number;
-    const tight = await available(withK(8, { REPLY: tokens, LIVE_CALL: tokens }).service);
-    const included = tight.context.hypotheses.length;
-    expect(included).toBeGreaterThan(0); expect(included).toBeLessThan(8);
-    expect(tight.selection?.filter((item) => item.outcome === 'BUDGET').map((item) => item.hypothesisId)).toEqual(nearest.slice(included, 8).map(({ id }) => id));
+  it('CTKL-01 (0227): breadth is not supply - the offered head and the corroborated considered Readings reach the reply, all within the token budget', async () => {
+    // The read's own contract (proven by database/verify-migration-0227.mjs): the meaning door considers up to 64 nearest
+    // Readings and returns as rows only the ones it OFFERED (its evidence head, else the nearest) and the considered ones
+    // another door also brought. Here the read is that contract: a head of three, and two deep considered Readings that the
+    // Reading-terms door corroborates.
+    const head = Array.from({ length: 3 }, (_, i) => row(`h${i}`, { selection: 'MEANING', meaning_rank: i + 1, meaning_margin: 5 - i, meaning_offered: true }));
+    const corroborated = [row('c40', { selection: 'READING_TERMS', reading_terms_rank: 2, meaning_rank: 40, meaning_margin: 0.4, meaning_offered: false }),
+      row('c55', { selection: 'READING_TERMS', reading_terms_rank: 3, meaning_rank: 55, meaning_margin: -0.2, meaning_offered: false })];
+    const lexical = row('lex', { selection: 'READING_TERMS', reading_terms_rank: 1 });
+    const all = [...head, ...corroborated, lexical];
+    const embedded = () => ({ queryEmbedding: readingQueryEmbedding(fakeReadingEmbedder(768), 1000) });
+    const result = await available(make(all, embedded()).service);
+    expect(result.context.hypotheses).toHaveLength(all.length);
+    // The fusion sees the meaning door corroborate the lexical door: a considered Reading's meaning rank lifts it above the
+    // lexical-only first place, and the evidence stays in the diagnostics, never in the context.
+    const place = Object.fromEntries((result.selection ?? []).map((d) => [d.hypothesisId, d.fusedRank]));
+    expect(place.c40).toBeLessThan(place.lex);
+    expect(result.selection?.find((d) => d.hypothesisId === 'c40')).toMatchObject({ retrievedBy: ['READING_TERMS', 'MEANING'], meaning: { rank: 40, margin: 0.4, offered: false } });
+    expect(result.selection?.find((d) => d.hypothesisId === 'lex')?.meaning).toBeUndefined();
+    expect(JSON.stringify(result.context)).not.toMatch(/margin|offered|meaning/u);
+    // Every candidate still passes the budget: under a budget that held two items alone, fewer than all are included (the
+    // envelope of a larger candidate set is larger too), in fused order, the rest BUDGET, the context honestly truncated.
+    const two = (await available(make(head.slice(0, 2), embedded()).service)).budget?.usedTokens as number;
+    const tight = await available(make(all, { ...embedded(), budgets: { REPLY: two, LIVE_CALL: two } }).service);
+    expect(tight.context.hypotheses.length).toBeGreaterThan(0); expect(tight.context.hypotheses.length).toBeLessThan(all.length);
+    expect(tight.selection?.filter((d) => d.outcome === 'BUDGET').length).toBe(all.length - tight.context.hypotheses.length);
     expect(tight.context.truncated).toBe(true);
-    expect(tight.budget?.usedTokens).toBeLessThanOrEqual(tokens);
+    expect(tight.budget?.usedTokens).toBeLessThanOrEqual(two);
+  });
+
+  it('CTKL-01 (0227): a Reading that only the meaning door brought and did NOT offer is the breadth leaking - the read is refused whole', async () => {
+    const embedded = () => ({ queryEmbedding: readingQueryEmbedding(fakeReadingEmbedder(768), 1000) });
+    const leak = [row('h0', { selection: 'MEANING', meaning_rank: 1 }), row('m30', { selection: 'MEANING', meaning_rank: 30, meaning_margin: 0.1, meaning_offered: false })];
+    await expect(make(leak, embedded()).service.build('user', 'token', { sessionId: 's', content: 'x' })).rejects.toThrow(HypothesisReasoningInvariantError);
+    // The same Reading corroborated by any other door is lawful.
+    const lawful = [leak[0], { ...leak[1], recent_rank: 1 }];
+    await expect(make(lawful, embedded()).service.build('user', 'token', { sessionId: 's', content: 'x' })).resolves.toMatchObject({ coverageState: 'AVAILABLE' });
+  });
+
+  it('CTKL-01 (0227): the meaning evidence columns are refused whole when malformed or present without a meaning rank', async () => {
+    for (const extra of [
+      { meaning_rank: 1, meaning_offered: null }, { meaning_rank: null, meaning_offered: true }, { meaning_rank: 2, meaning_offered: 'yes' as never },
+      { meaning_rank: null, meaning_margin: 1.5 }, { meaning_rank: 3, meaning_offered: true, meaning_margin: Number.NaN },
+      { meaning_rank: 3, meaning_offered: true, meaning_margin: '2' as never }, { meaning_rank: 3, meaning_offered: true, meaning_margin: Number.POSITIVE_INFINITY },
+    ] as Array<Partial<HypothesisReadingContextRow>>) {
+      const bad = { ...row('x', { topic_rank: 1 }), ...extra };
+      await expect(make([bad]).service.build('user', 'token', { sessionId: 's', content: 'x' })).rejects.toThrow(HypothesisReasoningInvariantError);
+    }
+    // A considered row with no margin (fewer than two scored Readings) is lawful.
+    await expect(make([row('one', { selection: 'MEANING', meaning_rank: 1, meaning_margin: null, meaning_offered: true })]).service.build('user', 'token', { sessionId: 's', content: 'x' }))
+      .resolves.toMatchObject({ coverageState: 'AVAILABLE' });
   });
 
   it('a statement already included is not sent twice (REDUNDANT), and the next distinct one still is', async () => {
@@ -455,13 +483,13 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
     expect(result.budget?.saturatedDoors).toEqual(['TOPIC_CONTINUITY']);
   });
 
-  it('without a configured meaning door limit the meaning door stays closed: nothing is embedded and no query reaches the read', async () => {
+  it('CTKL-01 (0227): the door has no k to configure - an embedder alone opens it and the query reaches the read', async () => {
     const embedder = fakeReadingEmbedder(768);
-    const { hypotheses, service } = make([row('a', { topic_rank: 1 })], { queryEmbedding: readingQueryEmbedding(embedder, 1000, null) });
+    const { hypotheses, service } = make([row('a', { topic_rank: 1 })], { queryEmbedding: readingQueryEmbedding(embedder, 1000) });
     const result = await available(service);
-    expect(embedder.calls).toBe(0);
-    expect(hypotheses.listReadingContext.mock.calls[0][3]).toBeNull();
-    expect(result.meaningDoor).toBe('UNCALIBRATED');
+    expect(embedder.calls).toBe(1);
+    expect(hypotheses.listReadingContext.mock.calls[0][3]).not.toBeNull();
+    expect(result.meaningDoor).toBe('QUERIED');
   });
 
   it('rich Arabic Readings: the context is built to fit the request slice, so the assembler never omits it whole', async () => {

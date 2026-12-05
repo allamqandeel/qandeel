@@ -46,11 +46,22 @@ export class HypothesisReasoningContextService {
     // CTKL-01 (0214): a grounded context's candidates are the database's rows in the FUSED order of their doors
     // (reading-rank-fusion: reciprocal rank fusion of the database's own ranks) - no door holds reserved slots and no fixed
     // share is kept for any; a Reading found by several doors rises. Every priority below is unchanged.
+    // CTKL-01 (0227) - candidate breadth is not the number supplied. The meaning door CONSIDERS the person's nearest current
+    // Readings up to the door bound every door has; it OFFERS on its own only its evidence head - the Readings whose
+    // similarity stands at least sqrt(2 ln n) of the person's own standard deviations above the person's own centre for
+    // this turn (the expected maximum of n unrelated Readings; measured to coincide with the fitted per-turn rule of record
+    // §18.3) - and, when none does, its single nearest. A considered Reading it does not offer is a row only when another
+    // door brings it, and its meaning rank then corroborates that door in the fusion. So relevance evidence decides
+    // candidacy (the doors), and the token budget below decides how much of it is sent - no k, no fixed share, no floor.
     const candidates: HypothesisRecord[] = grounded ? fusedOrder(grounded) : await this.hypotheses.listActiveForUser(userId, token);
     if (!Array.isArray(candidates) || candidates.length > (grounded ? MAX_READING_CONTEXT_CANDIDATES : MAX_ACTIVE_HYPOTHESES)) this.reject();
     if (candidates.length === 0) return { coverageState: 'EMPTY', candidateHypothesisCount: 0 };
     candidates.forEach((value) => this.validateHypothesis(value, userId));
     if (grounded) grounded.forEach((value) => this.validateGrounding(value));
+    // 0227's contract, held here too: a Reading that ONLY the meaning door brought is one it offered. A merely considered
+    // Reading arriving alone would be the breadth leaking into the reply (sixty-four unrelated Readings for an unrelated
+    // turn), so the read is refused whole, like any other malformed answer.
+    if (grounded && grounded.some((row) => row.meaning_offered === false && readingDoorsOf(row).every((door) => door === 'MEANING'))) this.reject();
     const [reliance, eligibleEvidence, evaluations, focus, underReview] = await Promise.all([
       // INTEL-TM-01 (PG-02): read after the list and pinned to its versions. An item QANDEEL may not rely on — linked to
       // forgotten, disabled or corrected information, or left with no eligible support — never reaches the model: not
@@ -170,7 +181,10 @@ export class HypothesisReasoningContextService {
     if (!READING_SELECTIONS.has(value.selection) || !Number.isFinite(Date.parse(value.created_at)) || !Number.isFinite(Date.parse(value.updated_at)) ||
       (value.topic_thread_id !== null && typeof value.topic_thread_id !== 'string') || (value.topic_name !== null && !validText(value.topic_name, MAX_STATEMENT_LENGTH)) ||
       (value.conversation_started_at !== null && !Number.isFinite(Date.parse(String(value.conversation_started_at)))) ||
-      READING_RANK_COLUMNS.some((column) => value[column] !== null && (!Number.isSafeInteger(value[column]) || (value[column] as number) < 1))) this.reject();
+      READING_RANK_COLUMNS.some((column) => value[column] !== null && (!Number.isSafeInteger(value[column]) || (value[column] as number) < 1)) ||
+      // 0227: the meaning evidence is present exactly on a considered row - a boolean and a finite margin or null.
+      (value.meaning_rank === null) !== (value.meaning_offered === null) || (value.meaning_offered !== null && typeof value.meaning_offered !== 'boolean') ||
+      (value.meaning_margin !== null && (value.meaning_rank === null || typeof value.meaning_margin !== 'number' || !Number.isFinite(value.meaning_margin)))) this.reject();
   }
 
   private validateHypothesis(value: HypothesisRecord, userId: string): void {
@@ -218,7 +232,8 @@ function diagnostics(rows: readonly HypothesisReadingContextRow[], fused: readon
   const place = new Map(fused.map((row, i) => [row.id, i + 1]));
   return rows.map((row) => {
     const outcome = outcomes.get(row.id) as HypothesisReadingOutcome;
-    return { hypothesisId: row.id, selectedBy: row.selection, included: outcome === 'INCLUDED', retrievedBy: readingDoorsOf(row), fusedRank: place.get(row.id) as number, outcome };
+    return { hypothesisId: row.id, selectedBy: row.selection, included: outcome === 'INCLUDED', retrievedBy: readingDoorsOf(row), fusedRank: place.get(row.id) as number,
+      ...(row.meaning_rank === null ? {} : { meaning: { rank: row.meaning_rank, margin: row.meaning_margin, offered: row.meaning_offered as boolean } }), outcome };
   });
 }
 /** CTKL-01 (0215): a door whose rows reached the read's technical bound had more Readings behind it. */

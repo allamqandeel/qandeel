@@ -56,13 +56,6 @@ export interface ReadingEmbeddingsSettings {
   readonly indexTimeoutMs: number;
   /** The index worker's period. */
   readonly indexIntervalMs: number;
-  /**
-   * CTKL-01 (0218): how many of the nearest current Readings the RANK-ONLY meaning door returns for THIS configuration
-   * (1..64; record §17: no absolute similarity separates related from unrelated Readings, so there is no floor). Operator
-   * configuration with no default value of k here (the development value is a provisional calibration result, not the
-   * policy); null when unset - the door then stays closed (UNCALIBRATED) and no query is embedded.
-   */
-  readonly meaningDoorLimit: number | null;
 }
 
 const QUERY_TIMEOUT_DEFAULT_MS = 1_200;
@@ -86,6 +79,7 @@ export function readReadingEmbeddingsSettings(environment: NodeJS.ProcessEnv): R
   const mode = environment.READING_EMBEDDINGS?.trim().toLowerCase() || 'off';
   if (mode === 'off') return null;
   if (mode !== 'openai') throw new Error('READING_EMBEDDINGS must be off or openai.');
+  refuseRetiredMeaningSettings(environment);
   const rawDimensions = environment.OPENAI_EMBEDDING_DIMENSIONS?.trim();
   const dimensions = rawDimensions ? Number(rawDimensions) : DEFAULT_READING_EMBEDDING_DIMENSIONS;
   if (!(READING_EMBEDDING_DIMENSIONS as readonly number[]).includes(dimensions)) {
@@ -96,22 +90,25 @@ export function readReadingEmbeddingsSettings(environment: NodeJS.ProcessEnv): R
     queryTimeoutMs: integerSetting(environment, 'READING_EMBEDDING_QUERY_TIMEOUT_MS', QUERY_TIMEOUT_DEFAULT_MS, 100, 4_000),
     indexTimeoutMs: integerSetting(environment, 'READING_EMBEDDING_INDEX_TIMEOUT_MS', INDEX_TIMEOUT_DEFAULT_MS, 1_000, 60_000),
     indexIntervalMs: integerSetting(environment, 'READING_EMBEDDING_INDEX_INTERVAL_MS', INDEX_INTERVAL_DEFAULT_MS, 5_000, 3_600_000),
-    meaningDoorLimit: meaningDoorLimit(environment),
   };
 }
 
 /**
- * READING_MEANING_DOOR_LIMIT: absent (the door stays closed: UNCALIBRATED) or an integer from 1 to 64; anything else stops
- * the API. The retired similarity floor (READING_MEANING_MIN_SIMILARITY, 0215) stops it too: it no longer means anything,
- * and an operator must not believe a floor applies.
+ * CTKL-01: the meaning door's retired settings stop the API, so an operator never believes one still applies.
+ *  - READING_MEANING_MIN_SIMILARITY (0215's absolute floor), retired by 0218: no absolute similarity separates related from
+ *    unrelated Readings (record §18.3).
+ *  - READING_MEANING_DOOR_LIMIT (0218's k), retired by 0227: the door no longer has a k. It considers the nearest current
+ *    Readings up to the door bound every door has and offers on its own only its evidence head (a margin over the person's
+ *    own similarity distribution for the turn of at least sqrt(2 ln n)), else the nearest alone - decided in the database
+ *    from what the door already computes (get_my_reading_context_v5); the reply's token budget then decides how much.
  */
-function meaningDoorLimit(environment: NodeJS.ProcessEnv): number | null {
+function refuseRetiredMeaningSettings(environment: NodeJS.ProcessEnv): void {
   if (environment.READING_MEANING_MIN_SIMILARITY !== undefined && environment.READING_MEANING_MIN_SIMILARITY.trim() !== '') {
-    throw new Error('READING_MEANING_MIN_SIMILARITY is retired (the meaning door is rank-only): remove it and set READING_MEANING_DOOR_LIMIT.');
+    throw new Error('READING_MEANING_MIN_SIMILARITY is retired (the meaning door has no similarity floor): remove it.');
   }
-  const raw = environment.READING_MEANING_DOOR_LIMIT?.trim();
-  if (raw === undefined || raw === '') return null;
-  return integerSetting(environment, 'READING_MEANING_DOOR_LIMIT', 0, 1, 64);
+  if (environment.READING_MEANING_DOOR_LIMIT !== undefined && environment.READING_MEANING_DOOR_LIMIT.trim() !== '') {
+    throw new Error('READING_MEANING_DOOR_LIMIT is retired (0227: the meaning door has no k - it offers its evidence head, else the nearest): remove it.');
+  }
 }
 
 /** The production embedder: the accounted OpenAI transport, behind the brain's own qualification gate. */
