@@ -1,0 +1,695 @@
+// CTKL-01 analysis-backlog INVESTIGATION (Product Owner, 2026-12-05): "where the approximately 15-second per-turn analysis
+// time is spent; which operations depend on earlier ones; the serialization scope; whether unrelated users delay each
+// other; whether an extended natural conversation produces an increasingly large backlog."
+//
+// MEASUREMENT PROOF ONLY - it changes no production code. It drives the REAL PostResponseIntelligenceDispatcherService (every
+// stage, claim, budget and recovery branch), the REAL PostResponseIntelligenceConsumerService loop and the REAL
+// DatabasePostResponseBackgroundGate, on jest's fake clock, over in-memory models of everything below them (no network, no
+// provider, no database):
+//   - provider stages answer after a latency taken from the MEASURED GPT-6 Luna synthetic latencies (record §17.8 / §8 sweep);
+//   - every database round trip (PostgREST RPC / table read) costs DB_MS of fake time - a MODELLED cost, not a measurement;
+//     the number of round trips per stage is COUNTED from the production code paths (see the inventory test);
+//   - the Redis stream / consumer group (XREADGROUP COUNT 10 BLOCK 1000, XAUTOCLAIM 30 s), the 0022 execution ledger and
+//     the 0191 session semantic lease (120 s, BUSY reserves 10 s) are the models of post-response-consecutive-turns.proof;
+//   - the live semantic establishment (segmentation -> focus -> thread -> continuity) is modelled as the thing that
+//     establishes the source exchange's causal frontier (0072 post_response_source_causal_frontier_v1): for a TEXT turn it
+//     runs inside the request AFTER the outbox event was committed (conversation.service.ts establishSemanticChain); for a
+//     CALL exchange the call-analysis worker runs it holding the session semantic lease (0191 server_claim_call_analysis_item_v1).
+//   - `LaneConsumerModel` below is a TEST-LOCAL model of a candidate recommendation (ordered per user, parallel across
+//     users, bounded). It is not production code and is not wired anywhere.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { PostResponseIntelligenceConsumerService, withPostResponseAiUsageAttribution } from './post-response-intelligence-consumer.service';
+import { PostResponseIntelligenceDispatcherService } from './post-response-intelligence-dispatcher.service';
+import { PostResponseProviderBudgetService } from './post-response-provider-budget.service';
+import type { IntelligenceEffectState, PostResponseRedisConsumer, RedisRuntimeEventEntry } from './post-response-intelligence.types';
+import { DatabasePostResponseBackgroundGate } from '../live-analysis/post-response-background-gate';
+import type { BackgroundPermitGate } from '../live-analysis/background-permits';
+import { DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS } from '../hypothesis/hypothesis-candidate-generator-provider.config';
+import { DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS } from '../hypothesis/hypothesis-intent-extraction-provider.config';
+import { DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS } from '../hypothesis/hypothesis-evidence-association-provider.config';
+import { DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS } from '../personal-understanding/personal-understanding-capture-provider.config';
+
+const XAUTOCLAIM_MIN_IDLE_MS = 30_000;
+const STREAM_COUNT = 10;
+/** The XAUTOCLAIM COUNT the production consumer uses NOW (10 before F-7, 1 with F-7; read from the source - F-7 is in flight). */
+const RECLAIM_COUNT = Number(/xAutoClaim\([^)]*\{COUNT:(\d+)\}\)/u.exec(readFileSync(join(__dirname, 'redis-post-response-consumer.ts'), 'utf8'))?.[1] ?? 10);
+const READ_BLOCK_MS = 1_000;
+const SESSION_LEASE_MS = 120_000;
+const RESERVATION_MS = 10_000;
+const PUBLISHER_DELAY_MS = 500; // runtime-event.publisher.ts polls the outbox every 1 000 ms: mean 500 ms (MODELLED)
+let DB_MS = 50; // MODELLED cost of one PostgREST round trip; reported at 20 and 50 ms
+
+type Stage = 'UNDERSTANDING' | 'ASSOCIATION' | 'INTENT' | 'CANDIDATE';
+type Profile = Record<Stage, readonly number[]>;
+/** MEASURED (synthetic) GPT-6 Luna latencies, record §17.8 / the §8 sweep: low / high ends of each band (ms). */
+const MEASURED_LOW: Profile = { UNDERSTANDING: [1_600], ASSOCIATION: [700], INTENT: [1_000], CANDIDATE: [3_100] };
+const MEASURED_HIGH: Profile = { UNDERSTANDING: [3_100], ASSOCIATION: [800], INTENT: [1_000], CANDIDATE: [6_500] };
+/** A turn-by-turn cycle across the measured bands (used for conversations). */
+const MEASURED_CYCLE: Profile = { UNDERSTANDING: [1_600, 2_350, 3_100], ASSOCIATION: [700, 750, 800], INTENT: [1_000], CANDIDATE: [3_100, 4_800, 6_500, 3_967, 6_489, 5_987] };
+/** The profile of post-response-consecutive-turns.proof (5c253d3b) that produced the reported 71 s: understanding,
+ * association and intent were TYPICAL guesses (3 / 2 / 2 s), only the candidate values were measured. */
+const PRIOR_PROOF_PROFILE: Profile = { UNDERSTANDING: [3_000], ASSOCIATION: [2_000], INTENT: [2_000], CANDIDATE: [3_967, 6_489, 5_987] };
+/** Live semantic establishment per exchange, MEASURED per-call latencies (segmentation, focus, thread, continuity), one call
+ * per layer, sequential (conversation-semantic-establishment.service.ts runEstablishment) + 6 DB round trips (MODELLED). */
+const CU_LOW = 1_000 + 1_500 + 1_000 + 1_000;
+const CU_HIGH = 1_700 + 5_400 + 2_100 + 1_400;
+const CU_CYCLE = [CU_LOW, Math.round((CU_LOW + CU_HIGH) / 2), CU_HIGH];
+
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+const pick = (list: readonly number[], index: number) => list[index % list.length];
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Stage accounting: every fake records its database round trips and provider time against the stage it belongs to.
+// ---------------------------------------------------------------------------------------------------------------------
+interface StageCost { rt: number; dbMs: number; providerMs: number }
+class Accounting {
+  readonly stages = new Map<string, StageCost>();
+  enabled = true;
+  private cost(stage: string): StageCost { let c = this.stages.get(stage); if (!c) { c = { rt: 0, dbMs: 0, providerMs: 0 }; this.stages.set(stage, c); } return c; }
+  /** `rt` sequential round trips. */
+  async db(stage: string, rt = 1): Promise<void> { for (let i = 0; i < rt; i++) { if (this.enabled) { const c = this.cost(stage); c.rt++; c.dbMs += DB_MS; } await sleep(DB_MS); } }
+  /** `rt` round trips issued with Promise.all, `depth` of them on the longest chain. */
+  async dbParallel(stage: string, rt: number, depth: number): Promise<void> { if (this.enabled) { const c = this.cost(stage); c.rt += rt; c.dbMs += depth * DB_MS; } await sleep(depth * DB_MS); }
+  async provider(stage: string, latencyMs: number, timeoutMs: number): Promise<boolean> {
+    const spent = Math.min(latencyMs, timeoutMs); if (this.enabled) this.cost(stage).providerMs += spent; await sleep(spent); return latencyMs <= timeoutMs;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Redis stream + consumer group (as post-response-consecutive-turns.proof), with per-turn envelopes.
+// ---------------------------------------------------------------------------------------------------------------------
+interface TurnRecord { readonly turnId: string; readonly userId: string; readonly sessionId: string; readonly entryId: string; readonly publishedAt: number; ackedAt?: number; deliveries: number }
+class FakeStream {
+  readonly turns: TurnRecord[] = [];
+  private readonly byEntry = new Map<string, TurnRecord>();
+  private readonly envelopes = new Map<string, string>();
+  private next = 0;
+  private readonly pel = new Map<string, { owner: string; deliveredAt: number }>();
+  private readonly waiters = new Set<() => void>();
+  readonly stats = { reclaims: 0 };
+  publish(turn: { turnId: string; userId: string; sessionId: string }, envelope: string): void {
+    const entryId = `${this.turns.length + 1}-0`;
+    const record: TurnRecord = { ...turn, entryId, publishedAt: Date.now(), deliveries: 0 };
+    this.turns.push(record); this.byEntry.set(entryId, record); this.envelopes.set(entryId, envelope);
+    for (const wake of [...this.waiters]) wake();
+  }
+  outstanding(): number { return this.turns.filter(turn => turn.ackedAt === undefined).length; }
+  consumer(name: string): PostResponseRedisConsumer {
+    let open = false;
+    const closers = new Set<() => void>();
+    const take = (count: number): RedisRuntimeEventEntry[] => {
+      const batch: RedisRuntimeEventEntry[] = [];
+      while (this.next < this.turns.length && batch.length < count) {
+        const record = this.turns[this.next++];
+        this.pel.set(record.entryId, { owner: name, deliveredAt: Date.now() }); record.deliveries++;
+        batch.push({ id: record.entryId, envelope: this.envelopes.get(record.entryId)! });
+      }
+      return batch;
+    };
+    return {
+      enabled: true,
+      connect: async () => { open = true; },
+      read: async (count = STREAM_COUNT) => {
+        if (!open) throw new Error('REDIS_UNAVAILABLE');
+        const ready = take(count); if (ready.length > 0) return ready;
+        await new Promise<void>((resolve, reject) => {
+          const done = () => { clearTimeout(timer); this.waiters.delete(done); closers.delete(close); resolve(); };
+          const close = () => { clearTimeout(timer); this.waiters.delete(done); closers.delete(close); reject(new Error('connection closed')); };
+          const timer = setTimeout(done, READ_BLOCK_MS);
+          this.waiters.add(done); closers.add(close);
+        });
+        return take(count);
+      },
+      reclaim: async () => {
+        if (!open) throw new Error('REDIS_UNAVAILABLE');
+        const claimed: RedisRuntimeEventEntry[] = [];
+        for (const [entryId, entry] of [...this.pel.entries()].sort((a, b) => Number.parseInt(a[0], 10) - Number.parseInt(b[0], 10))) {
+          if (claimed.length >= RECLAIM_COUNT) break;
+          if (Date.now() - entry.deliveredAt < XAUTOCLAIM_MIN_IDLE_MS) continue;
+          const record = this.byEntry.get(entryId)!;
+          this.stats.reclaims++;
+          this.pel.set(entryId, { owner: name, deliveredAt: Date.now() }); record.deliveries++;
+          claimed.push({ id: entryId, envelope: this.envelopes.get(entryId)! });
+        }
+        return claimed;
+      },
+      // F-7 (in flight in this worktree): touch / ack only while this consumer owns the pending entry.
+      touch: async (entryId: string) => {
+        if (!open) throw new Error('REDIS_UNAVAILABLE');
+        const entry = this.pel.get(entryId); if (!entry || entry.owner !== name) return false;
+        entry.deliveredAt = Date.now(); return true;
+      },
+      ack: async (entryId: string) => {
+        if (!open) throw new Error('REDIS_UNAVAILABLE');
+        const entry = this.pel.get(entryId); if (!entry || entry.owner !== name) return false;
+        this.pel.delete(entryId);
+        const record = this.byEntry.get(entryId)!;
+        if (record.ackedAt === undefined) record.ackedAt = Date.now();
+        return true;
+      },
+      close: async () => { open = false; for (const close of [...closers]) close(); },
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The 0022 execution ledger (and typed completions), in memory, recording when knowledge became durable.
+// ---------------------------------------------------------------------------------------------------------------------
+interface Execution { id: string; turnId: string; state: 'RUNNING' | 'COMPLETED' | 'SKIPPED' | 'QUARANTINED' | 'FAILED'; attempt_count: number; outcome?: string; stage?: string; effects: Map<string, IntelligenceEffectState>; memoryAt?: number; readingsAt?: number; finishedAt?: number }
+class FakeLedger {
+  readonly byTurn = new Map<string, Execution>();
+  private readonly byId = new Map<string, Execution>();
+  constructor(private readonly acct: Accounting) {}
+  private rpc<T>(stage: string, work: () => T): Promise<T> { return this.acct.db(stage).then(work); }
+  private running(id: string): Execution | undefined { const execution = this.byId.get(id); return execution?.state === 'RUNNING' ? execution : undefined; }
+  private complete(id: string, key: string, code: string, payload: unknown = null, reference: string | null = null): boolean {
+    const execution = this.running(id); const effect = execution?.effects.get(key);
+    if (!execution || effect?.state !== 'CLAIMED') return false;
+    execution.effects.set(key, { effect_key: key, state: 'COMPLETED', result_code: code, result_reference: reference, result_payload: payload } as never);
+    return true;
+  }
+  private insertCompleted(id: string, key: string, code: string): boolean {
+    const execution = this.running(id); if (!execution || execution.effects.has(key)) return false;
+    execution.effects.set(key, { effect_key: key, state: 'COMPLETED', result_code: code, result_reference: null, result_payload: null } as never);
+    return true;
+  }
+  private static readonly CLAIM_STAGE: Record<string, string> = { MEMORY_WRITE: '06 memory write', UNDERSTANDING_CAPTURE_PROVIDER: '07 understanding capture', ASSOCIATION_PROVIDER: '08 association', INTENT_PROVIDER: '10 intent', CANDIDATE_PROVIDER: '12 candidate generation', HYPOTHESIS_PERSISTENCE: '13 persistence' };
+  readonly repository = {
+    acquire: (input: { id: string; sourceTurnId: string; userId: string; sessionId: string; eventId: string; processingPath: 'FAST' | 'DEEP' | null; safetyDisposition: string | null }) => this.rpc('01 acquire + effects', () => {
+      let execution = this.byTurn.get(input.sourceTurnId);
+      if (!execution) { execution = { id: input.id, turnId: input.sourceTurnId, state: 'RUNNING', attempt_count: 1, effects: new Map() }; this.byTurn.set(input.sourceTurnId, execution); this.byId.set(input.id, execution); }
+      else if (execution.state === 'RUNNING' && execution.id !== input.id) execution.attempt_count = Math.min(execution.attempt_count + 1, 5);
+      return { id: execution.id, event_id: input.eventId, user_id: input.userId, session_id: input.sessionId, source_turn_id: input.sourceTurnId, event_version: '2.0', processing_path: input.processingPath, safety_disposition: input.safetyDisposition, state: execution.state, attempt_count: execution.attempt_count };
+    }),
+    effects: (id: string) => this.rpc('01 acquire + effects', () => [...(this.byId.get(id)?.effects.values() ?? [])].sort((a, b) => a.effect_key.localeCompare(b.effect_key))),
+    claim: (id: string, key: string) => this.rpc(FakeLedger.CLAIM_STAGE[key] ?? key, () => {
+      const execution = this.running(id); if (!execution || execution.effects.has(key)) return false;
+      execution.effects.set(key, { effect_key: key, state: 'CLAIMED', result_code: null, result_reference: null, result_payload: null } as never); return true;
+    }),
+    completeMemory: (id: string, result: { decision: string; evidenceId?: string }) => this.rpc('06 memory write', () => {
+      const ok = result.decision === 'SKIP' ? this.complete(id, 'MEMORY_WRITE', 'NO_FRESH_EVIDENCE') : this.complete(id, 'MEMORY_WRITE', 'FRESH_EVIDENCE_CREATED', null, result.evidenceId ?? null);
+      if (ok) this.byId.get(id)!.memoryAt = Date.now(); return ok;
+    }),
+    completeUnderstandingCapture: (id: string) => this.rpc('07 understanding capture', () => this.complete(id, 'UNDERSTANDING_CAPTURE_PROVIDER', 'NO_UNDERSTANDING_RECORDED') ? 'COMPLETED' : 'NO_OP'),
+    completeAssociation: (id: string, result: { code: string }) => this.rpc('08 association', () => this.complete(id, 'ASSOCIATION_PROVIDER', result.code)),
+    completeIntent: (id: string, result: { status: string; intent?: unknown }) => this.rpc('10 intent', () => this.complete(id, 'INTENT_PROVIDER', result.status === 'AUTHORIZED' ? 'INTENT_AUTHORIZED' : 'INTENT_NOT_AUTHORIZED', result.intent ?? null)),
+    buildSubjectGroundingUniverse: (id: string) => this.rpc('11 HIM read + grounding universe', () => frontier.established(this.byId.get(id)!.turnId)
+      ? { status: 'ESTABLISHED', universe: { executionId: id, frontierSp: null, entries: [] } }
+      : { status: 'SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED' }),
+    completeCandidateProvider: (id: string, plan: { code: string }) => this.rpc('12 candidate generation', () => this.complete(id, 'CANDIDATE_PROVIDER', plan.code)),
+    persistHypothesisGeneration: (id: string) => this.rpc('13 persistence', () => { const ok = this.complete(id, 'HYPOTHESIS_PERSISTENCE', 'HYPOTHESES_PERSISTED', []); if (ok) this.byId.get(id)!.readingsAt = Date.now(); return ok; }),
+    executeHypothesisUpdateBatch: () => this.rpc('09 update batch + gap sync', () => false),
+    executeConfidenceBatch: (id: string) => this.rpc('14 confidence + gap sync + finish', () => this.insertCompleted(id, 'CONFIDENCE_BATCH', 'NO_CONFIDENCE_TARGETS') ? 'COMPLETED' : 'NO_OP'),
+    completeHimBrainContextMaterialization: (id: string) => this.rpc('05 brain context', () => this.insertCompleted(id, 'HIM_BRAIN_CONTEXT_MATERIALIZATION', 'NO_HIM_BRAIN_CONTEXT') ? 'COMPLETED' : 'NO_OP'),
+    syncInformationGaps: () => this.rpc('14 confidence + gap sync + finish', () => ({ status: 'NO_INFORMATION_GAPS', gaps: [] })),
+    finish: (id: string, state: Execution['state'], outcome: string, stage: string) => this.rpc('14 confidence + gap sync + finish', () => {
+      const execution = this.running(id); if (!execution) return false;
+      execution.state = state; execution.outcome = outcome; execution.stage = stage; execution.finishedAt = Date.now(); return true;
+    }),
+  };
+}
+
+/** The source exchange's causal frontier (0072): established when the live semantic establishment of that turn commits. */
+const frontier = {
+  at: new Map<string, number>(),
+  established(turnId: string): boolean { const at = this.at.get(turnId); return at === undefined || at <= Date.now(); },
+};
+
+/** The 0191 session semantic lease per session, shared by every instance and by the call-analysis worker model. */
+function sessionLeaseApi(acct: Accounting, liveSessions: ReadonlySet<string>) {
+  const leases = new Map<string, { holder: string | null; until: number; reservedBy: string | null; reservedUntil: number }>();
+  const get = (session: string) => { let l = leases.get(session); if (!l) { l = { holder: null, until: 0, reservedBy: null, reservedUntil: 0 }; leases.set(session, l); } return l; };
+  return {
+    rpc: async <T>(name: string, params: Record<string, unknown>): Promise<T> => {
+      await acct.db('00 gate (session lease + permit)');
+      const now = Date.now(); const holder = params.p_holder as string; const session = params.p_session_id as string;
+      let lease = get(session);
+      if (name === 'worker_take_session_semantic_lease') {
+        // 0191 server_claim_call_analysis_item_v1 -> take_session_semantic_lease_v1: respects another holder's live lease
+        // and another holder's live reservation; a BUSY claim reserves NOTHING.
+        const free = lease.holder === null || lease.until <= now || lease.holder === holder;
+        const reservedForOther = lease.reservedUntil > now && lease.reservedBy !== holder;
+        if (!free || reservedForOther) return [{ outcome: 'BUSY' }] as T;
+        const clear = lease.reservedBy === holder || lease.reservedUntil <= now;
+        leases.set(session, { holder, until: now + SESSION_LEASE_MS, reservedBy: clear ? null : lease.reservedBy, reservedUntil: clear ? 0 : lease.reservedUntil });
+        return [{ outcome: 'ACQUIRED' }] as T;
+      }
+      if (name === 'server_acquire_session_semantic_lease_v1') {
+        if (!liveSessions.has(session)) return [{ outcome: 'NOT_REQUIRED' }] as T;
+        const free = lease.holder === null || lease.until <= now || lease.holder === holder;
+        const reservedForOther = lease.reservedUntil > now && lease.reservedBy !== holder;
+        if (free && !reservedForOther) {
+          const clear = lease.reservedBy === holder || lease.reservedUntil <= now;
+          leases.set(session, { holder, until: now + SESSION_LEASE_MS, reservedBy: clear ? null : lease.reservedBy, reservedUntil: clear ? 0 : lease.reservedUntil });
+          return [{ outcome: 'ACQUIRED' }] as T;
+        }
+        if (lease.reservedBy === null || lease.reservedUntil <= now || lease.reservedBy === holder) leases.set(session, { ...lease, reservedBy: holder, reservedUntil: now + RESERVATION_MS });
+        return [{ outcome: 'BUSY' }] as T;
+      }
+      if (name === 'server_release_session_semantic_lease_v1') {
+        if (lease.holder === holder) { lease = { ...lease, holder: null, until: 0 }; leases.set(session, lease); }
+        if (lease.reservedBy === holder) leases.set(session, { ...lease, reservedBy: null, reservedUntil: 0 });
+        return [{ outcome: 'RELEASED' }] as T;
+      }
+      throw new Error(`unexpected rpc ${name}`);
+    },
+  };
+}
+
+/** One permit round trip to acquire and one to release (server_acquire/release_background_permit_v1); capacity never binds here. */
+function countedPermits(acct: Accounting): BackgroundPermitGate {
+  return { acquire: async () => { await acct.db('00 gate (session lease + permit)'); return { waitedMs: 0, release: async () => { await acct.db('00 gate (session lease + permit)'); } }; } };
+}
+
+const envelopeOf = (turn: { turnId: string; userId: string; sessionId: string }) => JSON.stringify({
+  event_id: randomUUID(), event_type: 'ConversationTurnCompleted', event_version: '2.0', occurred_at: new Date().toISOString(), producer: 'conversation-service',
+  subject_user_id: turn.userId, subject_session_id: turn.sessionId, subject_turn_id: turn.turnId, correlation_id: null, causation_id: null, classification: 'SENSITIVE',
+  schema_ref: 'qandeel.runtime.conversation-turn-completed.v2',
+  payload: { user_id: turn.userId, session_id: turn.sessionId, source_turn_id: turn.turnId, terminal_status: 'COMPLETED', processing_path: 'FAST', routing_reason: 'FAST_DEFAULT', orchestration_id: null, safety_disposition: 'ALLOW' },
+  contains_content: false, retention_class: 'OPERATIONAL_EVENT_V1',
+});
+
+/**
+ * The REAL dispatcher over fakes whose database round trips follow the production code (counted in the inventory test):
+ *   authority.authorize            findSession + findSourceTurn + findCompletedAssistant          (3)
+ *   readCanonicalSourceTurn         1;  reevaluateWithdrawnHypothesisEvidence 1
+ *   brain context                   background_read_him_brain_context_source_v1 1 (+ ledger completion 1)
+ *   evaluateAndWriteMemory (WRITE)  readTurnVoiceProvenance + listActiveMemories + recordMemory   (3)
+ *   understanding.prepare           voice + listUnindexedMemories + listActiveMemories + listKnownMemories + listRecentTurns (5)
+ *   association.prepare             Promise.all(listEligibleEvidence, listReliableActiveHypotheses[list+reliance], listSessionContextReadingIds) 4 RT, depth 2
+ *   association.proposeAndAuthorize provider, then authorize reread (3), then the same Promise.all (4 RT, depth 2)
+ *   eligibility                     readTurnIsMemoryCommand 1 + listEligibleEvidence 1 + readTurnVoiceProvenance 1
+ *   HIM read                        background_read_him_conversation_snapshot_v1 1 (+ grounding universe 1)
+ *   generateHypothesisCandidatePlan listEligibleEvidence 1 + listReliableActiveHypotheses 2, then the provider
+ */
+function buildDispatcher(acct: Accounting, ledger: FakeLedger, profileOf: (turnId: string) => { profile: Profile; index: number }) {
+  const latency = (stage: Stage, turnId: string) => { const { profile, index } = profileOf(turnId); return pick(profile[stage], index); };
+  const authority = { authorize: async (event: { subject_user_id: string; subject_session_id: string; subject_turn_id: string }, stage = '02 authority + canonical reread') => { await acct.db(stage, 3); return { outcome: 'AUTHORIZED', context: { userId: event.subject_user_id, sessionId: event.subject_session_id, sourceTurnId: event.subject_turn_id } }; } };
+  const enrichment = {
+    readCanonicalSourceTurn: async (context: { sourceTurnId: string; sessionId: string }) => { await acct.db('02 authority + canonical reread'); return { id: context.sourceTurnId, session_id: context.sessionId, role: 'USER', status: 'COMPLETED', source_turn_id: null, content: 'I keep postponing the thing that matters most to me.', processing_path: 'FAST', routing_reason: 'FAST_DEFAULT' }; },
+    reevaluateWithdrawnHypothesisEvidence: async () => { await acct.db('03 withdrawn-evidence housekeeping'); return 0; },
+    readHimBrainContextMaterialization: async () => { await acct.db('05 brain context'); return { code: 'NO_HIM_BRAIN_CONTEXT' }; },
+    evaluateAndWriteMemory: async () => { await acct.db('06 memory write', 3); return { decision: 'WRITE', type: 'GOAL', memoryId: randomUUID(), evidenceId: `memory:${randomUUID()}` }; },
+    readTurnIsMemoryCommand: async () => { await acct.db('09b eligibility'); return false; },
+    evaluateGenerationEligibility: async () => { await acct.db('09b eligibility'); return { eligibility: { status: 'ELIGIBLE', reason: 'TRIGGER_AND_EVIDENCE_AVAILABLE' }, triggerClassification: { status: 'TRIGGERED', reason: 'MODEL_JUDGED' }, eligibleEvidence: [] }; },
+    readTurnVoiceProvenance: async () => { await acct.db('09b eligibility'); return { asrConfidenceBand: 'HIGH' }; },
+    readHimHypothesisGenerationContext: async () => { await acct.db('11 HIM read + grounding universe'); return { contractVersion: 1, source: 'HIM_STRUCTURED_STATE', contextKind: 'CONVERSATION_SESSION', metrics: [] }; },
+    generateHypothesisCandidatePlan: async (context: { sourceTurnId: string }) => {
+      await acct.db('12 candidate generation', 3);
+      const ok = await acct.provider('12 candidate generation', latency('CANDIDATE', context.sourceTurnId), DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS);
+      if (!ok) throw Object.assign(new Error('TIMEOUT'), { code: 'TIMEOUT' });
+      return { code: 'NO_ACCEPTED_CANDIDATES' };
+    },
+  };
+  const extraction = { extract: async (input: { currentTurn: { id: string; sessionId: string } }) => {
+    if (!await acct.provider('10 intent', latency('INTENT', input.currentTurn.id), DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS)) return { status: 'NOT_AUTHORIZED', reason: 'PROVIDER_TIMEOUT' };
+    const sessionId = input.currentTurn.sessionId;
+    // A canonical intent the durable recovery accepts (a redelivery recovers it with zero provider calls).
+    return { status: 'AUTHORIZED', intent: { problem: { text: 'p', source: 'CURRENT_USER_TURN', sourceTurnId: input.currentTurn.id }, domain: 'GENERAL', scope: { kind: 'CONVERSATION_SESSION', sessionId, serialized: `CONVERSATION_SESSION:${sessionId}` }, evidenceIds: [`memory:${randomUUID()}`] } };
+  } };
+  const assembler = { assemble: () => ({ status: 'READY', request: { problem: 'p', domain: 'GENERAL', scope: 'CONVERSATION_SESSION:x', evidenceIds: [] } }) };
+  const association = {
+    prepare: async () => { await acct.dbParallel('08 association', 4, 2); return { status: 'PREPARED', snapshot: {} }; },
+    proposeAndAuthorize: async (event: { subject_turn_id: string; subject_user_id: string; subject_session_id: string }) => {
+      await acct.provider('08 association', latency('ASSOCIATION', event.subject_turn_id), DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS);
+      await authority.authorize(event, '08 association');
+      await acct.dbParallel('08 association', 4, 2);
+      return { status: 'NO_ASSOCIATION' };
+    },
+  };
+  const understanding = {
+    prepare: async (context: { sourceTurnId: string }) => { await acct.db('07 understanding capture', 5); return { turnId: context.sourceTurnId, voiceBand: 'HIGH' }; },
+    propose: async (plan: { turnId: string }) => { await acct.provider('07 understanding capture', latency('UNDERSTANDING', plan.turnId), DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS); return { items: [], index: [], corrections: [], reaffirmed: [], ended: [], forget: [] }; },
+    withoutOtherPeople: (command: unknown) => command,
+  };
+  const generator = { generate: async () => [] };
+  return new PostResponseIntelligenceDispatcherService(ledger.repository as never, authority as never, enrichment as never, extraction as never, assembler as never, generator as never, association as never, new PostResponseProviderBudgetService(), undefined, understanding as never);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// TEST-LOCAL model of a candidate recommendation: one ordered lane per USER, at most `capacity` lanes running at once,
+// the same gate and the same dispatcher; a not-yet-terminal execution is retried IN ITS LANE (in order) with a bounded
+// backoff instead of waiting for the 30 s XAUTOCLAIM. NOT production code.
+// ---------------------------------------------------------------------------------------------------------------------
+const LANE_RETRY_BACKOFF_MS = [2_000, 4_000, 8_000, 16_000];
+class LaneConsumerModel {
+  private stopped = false;
+  private readonly known = new Set<string>();
+  private readonly lanes = new Map<string, { queue: RedisRuntimeEventEntry[]; running: boolean }>();
+  private active = 0;
+  maxActive = 0;
+  constructor(private readonly redis: PostResponseRedisConsumer, private readonly dispatcher: PostResponseIntelligenceDispatcherService, private readonly gate: DatabasePostResponseBackgroundGate, private readonly capacity: number) {}
+  async run(): Promise<void> {
+    await this.redis.connect();
+    while (!this.stopped) {
+      try {
+        const entries = [...await this.redis.reclaim(), ...await this.redis.read()];
+        for (const entry of entries) {
+          if (this.known.has(entry.id)) continue; // a self-reclaim of an entry already queued in this process
+          this.known.add(entry.id);
+          const key = (JSON.parse(entry.envelope) as { subject_user_id: string }).subject_user_id;
+          let lane = this.lanes.get(key); if (!lane) { lane = { queue: [], running: false }; this.lanes.set(key, lane); }
+          lane.queue.push(entry);
+        }
+        this.pump();
+      } catch { if (!this.stopped) await sleep(1_000); }
+    }
+  }
+  stop(): Promise<void> { this.stopped = true; return this.redis.close(); }
+  private pump(): void {
+    for (const lane of this.lanes.values()) {
+      if (this.active >= this.capacity) return;
+      if (lane.running || lane.queue.length === 0) continue;
+      lane.running = true; this.active++; this.maxActive = Math.max(this.maxActive, this.active);
+      void this.drain(lane);
+    }
+  }
+  private async drain(lane: { queue: RedisRuntimeEventEntry[]; running: boolean }): Promise<void> {
+    let retries = 0;
+    try {
+      while (lane.queue.length > 0 && !this.stopped) {
+        const entry = lane.queue[0];
+        const entered = await this.gate.enter(entry.envelope);
+        if (!entered) { await sleep(1_000); continue; }
+        let terminal = false;
+        try { terminal = await withPostResponseAiUsageAttribution(entry.envelope, () => this.dispatcher.dispatch(entry.envelope)); } catch { terminal = false; } finally { await entered.release(); }
+        if (terminal) { await this.redis.ack(entry.id); lane.queue.shift(); this.known.delete(entry.id); retries = 0; }
+        else { await sleep(LANE_RETRY_BACKOFF_MS[Math.min(retries, LANE_RETRY_BACKOFF_MS.length - 1)]); retries++; }
+      }
+    } finally { lane.running = false; this.active--; this.pump(); }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The simulation.
+// ---------------------------------------------------------------------------------------------------------------------
+interface SessionPlan {
+  readonly label: string;
+  readonly liveCall: boolean;
+  /** Turn-end times (ms from start): a text turn's finalization, or a call exchange's close. */
+  readonly turnEnds: readonly number[];
+  readonly profile: Profile;
+  /** Live semantic establishment duration per turn (cycled); 0 = frontier immediately established. */
+  readonly cuMs: readonly number[];
+}
+interface Simulation {
+  readonly consumer: 'SERIAL' | { readonly lanes: number };
+  readonly instances: number;
+  readonly sessions: readonly SessionPlan[];
+  readonly horizonMs: number;
+  /** HYPOTHETICAL (evidence for the PO only): the post-response gate does not take the session semantic lease (the worker still does). */
+  readonly postResponseWithoutSessionLease?: boolean;
+}
+interface TurnOutcome { readonly session: string; readonly index: number; readonly publishedAt: number; readonly lagMs: number; readonly deliveries: number; readonly state: string; readonly memoryAt?: number; readonly readingsAt?: number; readonly liveLayerDelayMs: number }
+interface SimResult {
+  readonly turns: TurnOutcome[];
+  readonly bySession: Record<string, { turns: number; maxLagMs: number; meanLagMs: number; p50LagMs: number; lastLagMs: number; redelivered: number; notCompleted: number; maxStaleTurnsAtReply: number; meanStaleTurnsAtReply: number; maxLiveLayerDelayMs: number; states: Record<string, number> }>;
+  readonly backlog: { maxOutstanding: number; series: number[]; drainAfterLastTurnMs: number };
+  readonly deferredByGate: number;
+}
+
+async function simulate(sim: Simulation): Promise<SimResult> {
+  const acct = new Accounting(); acct.enabled = false;
+  frontier.at.clear();
+  const stream = new FakeStream();
+  const ledger = new FakeLedger(acct);
+  const turnInfo = new Map<string, { profile: Profile; index: number; end: number; cu: number }>();
+  const liveSessions = new Set<string>();
+  const leaseApi = sessionLeaseApi(acct, liveSessions);
+  const startedAt = Date.now();
+  const gateLeaseApi = sim.postResponseWithoutSessionLease ? sessionLeaseApi(acct, new Set()) : leaseApi;
+  const sessionIds = sim.sessions.map(() => ({ userId: randomUUID(), sessionId: randomUUID() }));
+  sim.sessions.forEach((plan, i) => { if (plan.liveCall) liveSessions.add(sessionIds[i].sessionId); });
+  let deferredByGate = 0;
+  const telemetry = { recordPostResponseDispatch: (operation: string, outcome: string) => { if (operation === 'event' && outcome === 'deferred') deferredByGate++; } };
+  const stops: Array<() => Promise<void>> = [];
+  const runs: Promise<void>[] = [];
+  for (let n = 0; n < sim.instances; n++) {
+    const dispatcher = buildDispatcher(acct, ledger, turnId => turnInfo.get(turnId)!);
+    const gate = new DatabasePostResponseBackgroundGate(gateLeaseApi as never, countedPermits(acct));
+    const redis = stream.consumer(`api-${n + 1}`);
+    if (sim.consumer === 'SERIAL') {
+      const consumer = new PostResponseIntelligenceConsumerService(redis, dispatcher, telemetry as never, gate);
+      runs.push((consumer as unknown as { run(): Promise<void> }).run()); stops.push(() => consumer.onModuleDestroy());
+    } else {
+      const lanes = new LaneConsumerModel(redis, dispatcher, gate, sim.consumer.lanes);
+      runs.push(lanes.run()); stops.push(() => lanes.stop());
+    }
+  }
+  // The live layer and the outbox publisher, per turn.
+  const workerQueues = new Map<string, Promise<void>>();
+  sim.sessions.forEach((plan, s) => {
+    const ids = sessionIds[s];
+    plan.turnEnds.forEach((end, index) => {
+      const turnId = randomUUID();
+      const cu = pick(plan.cuMs, index);
+      turnInfo.set(turnId, { profile: plan.profile, index, end, cu });
+      const turn = { turnId, ...ids };
+      if (cu > 0) frontier.at.set(turnId, Number.POSITIVE_INFINITY);
+      setTimeout(() => {
+        if (cu > 0 && !plan.liveCall) {
+          // TEXT: the outbox event is committed at finalization, BEFORE the request runs the semantic establishment.
+          setTimeout(() => frontier.at.set(turnId, Date.now()), cu + 6 * DB_MS);
+        } else if (cu > 0) {
+          // CALL: the call-analysis worker (kicked at EXCHANGE_CLOSED; one session drains serially) claims the item with the
+          // session semantic lease (BUSY -> retry every 250 ms), runs the chain holding it, commits, releases.
+          const holder = randomUUID();
+          const previous = workerQueues.get(ids.sessionId) ?? Promise.resolve();
+          workerQueues.set(ids.sessionId, previous.then(async () => {
+            for (;;) {
+              const rows = await leaseApi.rpc<{ outcome: string }[]>('worker_take_session_semantic_lease', { p_user_id: ids.userId, p_session_id: ids.sessionId, p_holder: holder });
+              if (rows[0].outcome === 'ACQUIRED') break;
+              await sleep(250);
+            }
+            await sleep(cu + 6 * DB_MS);
+            frontier.at.set(turnId, Date.now());
+            await leaseApi.rpc('server_release_session_semantic_lease_v1', { p_session_id: ids.sessionId, p_holder: holder });
+          }));
+        }
+        setTimeout(() => stream.publish(turn, envelopeOf(turn)), PUBLISHER_DELAY_MS);
+      }, end);
+    });
+  });
+  const series: number[] = [];
+  const sampler = setInterval(() => series.push(stream.outstanding()), 10_000);
+  await jest.advanceTimersByTimeAsync(sim.horizonMs);
+  clearInterval(sampler);
+  for (const stop of stops) await stop().catch(() => undefined);
+  const stopped = Promise.all(runs);
+  await jest.advanceTimersByTimeAsync(120_000);
+  await stopped;
+
+  const sessionOf = new Map<string, number>(); sessionIds.forEach((ids, i) => sessionOf.set(ids.sessionId, i));
+  const outcomes: TurnOutcome[] = stream.turns.map(turn => {
+    const execution = ledger.byTurn.get(turn.turnId);
+    return { session: sim.sessions[sessionOf.get(turn.sessionId)!].label, index: turnInfo.get(turn.turnId)!.index, publishedAt: turn.publishedAt, lagMs: (turn.ackedAt ?? Number.POSITIVE_INFINITY) - turn.publishedAt, deliveries: turn.deliveries, state: execution ? `${execution.state}/${execution.stage ?? '-'}` : 'NONE', memoryAt: execution?.memoryAt, readingsAt: execution?.readingsAt,
+      // How late the LIVE layer (the call-analysis worker's commit = the live map's semantics) was versus running at once.
+      liveLayerDelayMs: (() => { const info = turnInfo.get(turn.turnId)!; const at = frontier.at.get(turn.turnId); return info.cu > 0 && at !== undefined ? at - (startedAt + info.end + info.cu + 6 * DB_MS) : 0; })() };
+  });
+  const bySession: SimResult['bySession'] = {};
+  for (const plan of sim.sessions) {
+    const own = outcomes.filter(o => o.session === plan.label).sort((a, b) => a.index - b.index);
+    const lags = own.map(o => o.lagMs).sort((a, b) => a - b);
+    // Knowledge staleness at the NEXT reply: when turn k's reply context is read (~ its publish time minus 2 s of reply
+    // generation), how many EARLIER turns of this conversation still have no persisted Readings (MODELLED read instant).
+    const stale = own.map(o => own.filter(p => p.index < o.index && (p.readingsAt ?? Number.POSITIVE_INFINITY) > o.publishedAt - PUBLISHER_DELAY_MS - 2_000).length);
+    bySession[plan.label] = {
+      turns: own.length, maxLagMs: lags[lags.length - 1], meanLagMs: Math.round(lags.reduce((a, b) => a + b, 0) / lags.length), p50LagMs: lags[Math.floor(lags.length / 2)],
+      lastLagMs: own[own.length - 1].lagMs, redelivered: own.filter(o => o.deliveries > 1).length, notCompleted: own.filter(o => !o.state.startsWith('COMPLETED')).length,
+      maxLiveLayerDelayMs: Math.max(...own.map(o => o.liveLayerDelayMs)), states: own.reduce<Record<string, number>>((acc, o) => { acc[o.state] = (acc[o.state] ?? 0) + 1; return acc; }, {}),
+      maxStaleTurnsAtReply: Math.max(...stale), meanStaleTurnsAtReply: Math.round((stale.reduce((a, b) => a + b, 0) / stale.length) * 100) / 100,
+    };
+  }
+  const lastPublish = Math.max(...outcomes.map(o => o.publishedAt));
+  const lastAck = Math.max(...stream.turns.map(t => t.ackedAt ?? Number.POSITIVE_INFINITY));
+  return { turns: outcomes, bySession, backlog: { maxOutstanding: Math.max(0, ...series), series, drainAfterLastTurnMs: lastAck - lastPublish }, deferredByGate };
+}
+
+const report = (label: string, value: unknown) => process.stdout.write(`[CTKL-01 backlog investigation] ${label} ${JSON.stringify(value)}\n`);
+function seeded(seed: number): () => number { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296; }; }
+/** A natural conversation: 8-20 s between turn ends (reply playout + the person's next turn), and every ~8th turn a burst
+ * of three quick exchanges 3 s apart. MODELLED arrival process. */
+function naturalTurnEnds(durationMs: number, seed: number, startMs = 0): number[] {
+  const random = seeded(seed); const ends: number[] = []; let t = startMs + 1_000; let k = 0;
+  while (t < startMs + durationMs) { ends.push(t); k++; t += k % 8 === 0 ? 3_000 : 8_000 + Math.round(random() * 12_000); if (k % 8 === 1 && ends.length > 1) { ends.push(t); t += 3_000; } }
+  return ends;
+}
+const sec = (ms: number) => Math.round(ms / 100) / 10;
+
+describe('CTKL-01 - analysis backlog investigation (measurement proof, no production change)', () => {
+  beforeEach(() => { jest.useFakeTimers(); jest.spyOn(Math, 'random').mockReturnValue(0.5); DB_MS = 50; });
+  afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
+
+  it('pins the production facts the model relies on (single serial consumer loop, stream calls, gate policy, timeouts)', () => {
+    const consumer = readFileSync(join(__dirname, 'post-response-intelligence-consumer.service.ts'), 'utf8');
+    const redis = readFileSync(join(__dirname, 'redis-post-response-consumer.ts'), 'utf8');
+    const gate = readFileSync(join(__dirname, '../live-analysis/post-response-background-gate.ts'), 'utf8');
+    const conversation = readFileSync(join(__dirname, '../conversation/conversation.service.ts'), 'utf8');
+    // ONE loop per process; every entry of a batch is awaited in sequence, for every user and session.
+    expect(consumer).toContain('while (!this.stopped) await this.cycle();');
+    expect(consumer).toContain('for (const entry of entries) {');
+    expect(consumer).toMatch(/await this\.backgroundGate\.enter\(entry\.envelope\)/u);
+    expect(redis).toContain(`BLOCK:${READ_BLOCK_MS}}`);
+    expect(redis).toContain(`xAutoClaim(this.stream,this.group,this.consumer,${XAUTOCLAIM_MIN_IDLE_MS},'0-0',{COUNT:${RECLAIM_COUNT}})`);
+    report('consumer under test', { reclaimCount: RECLAIM_COUNT, f7TouchFence: consumer.includes('this.redis.touch(') });
+    expect(gate).toContain('leaseWaitMs: 8_000, permitWaitMs: 5_000');
+    // A text turn's semantic establishment runs AFTER the orchestrated turn (whose finalization committed the outbox event).
+    expect(conversation).toContain('return this.establishSemanticChain(userId, await this.orchestrator.orchestrate(accessToken, userId, turn));');
+    expect([DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS, DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS]).toEqual([8_000, 5_000, 5_000, 10_000]);
+  });
+
+  it('1. one post-response execution, stage by stage (measured provider latencies, modelled DB cost), and its dependency-bound critical path', async () => {
+    const rows: Record<string, unknown> = {};
+    for (const dbMs of [20, 50]) for (const [name, profile] of [['measured-low', MEASURED_LOW], ['measured-high', MEASURED_HIGH], ['prior-proof profile', PRIOR_PROOF_PROFILE]] as const) {
+      DB_MS = dbMs;
+      const acct = new Accounting(); frontier.at.clear();
+      const ledger = new FakeLedger(acct);
+      const turn = { turnId: randomUUID(), userId: randomUUID(), sessionId: randomUUID() };
+      const dispatcher = buildDispatcher(acct, ledger, () => ({ profile, index: 1 }));
+      const live = new Set([turn.sessionId]);
+      const gate = new DatabasePostResponseBackgroundGate(sessionLeaseApi(acct, live) as never, countedPermits(acct));
+      const began = Date.now();
+      const run = (async () => { const entered = await gate.enter(envelopeOf(turn)); const done = await dispatcher.dispatch(envelopeOf(turn)); await entered!.release(); return done; })();
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(await run).toBe(true);
+      const execution = ledger.byTurn.get(turn.turnId)!;
+      expect(execution.state).toBe('COMPLETED');
+      const wall = execution.finishedAt! - began + 2 * DB_MS; // + the permit and lease releases after finish
+      const stages = [...acct.stages.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+      const total = stages.reduce((sum, [, c]) => sum + c.dbMs + c.providerMs, 0);
+      expect(total).toBe(wall); // the stages account for the whole execution: it is strictly sequential
+      const ms = (key: string) => { const c = acct.stages.get(key)!; return c.dbMs + c.providerMs; };
+      // Dependency-bound critical path (edges from the code, see the findings document §2): everything after authority
+      // could at best overlap (a) eligibility+intent with association, (b) brain context, housekeeping and the HIM/grounding
+      // reads with the provider chain. Persistence, confidence and the gap sync stay last.
+      const head = ms('00 gate (session lease + permit)') + ms('01 acquire + effects') + ms('02 authority + canonical reread');
+      const chain = ms('06 memory write') + ms('07 understanding capture') + Math.max(ms('08 association'), ms('09b eligibility') + ms('10 intent')) + ms('12 candidate generation') + ms('13 persistence') + ms('14 confidence + gap sync + finish');
+      const sideBranches = Math.max(ms('03 withdrawn-evidence housekeeping'), ms('05 brain context'), ms('11 HIM read + grounding universe'));
+      const criticalPath = head + Math.max(chain, sideBranches);
+      rows[`${name} @ DB ${dbMs} ms`] = {
+        totalMs: total, dbRoundTrips: stages.reduce((s, [, c]) => s + c.rt, 0), dbMs: stages.reduce((s, [, c]) => s + c.dbMs, 0), providerMs: stages.reduce((s, [, c]) => s + c.providerMs, 0),
+        dependencyBoundCriticalPathMs: criticalPath, savedByMaximalIntraExecutionConcurrencyMs: total - criticalPath,
+        stages: Object.fromEntries(stages.map(([k, c]) => [k, { rt: c.rt, dbMs: c.dbMs, providerMs: c.providerMs }])),
+      };
+    }
+    report('stage-breakdown', rows);
+  });
+
+  it('2. reproduces the reported 71 s and separates its causes (same 6 turns 3 s apart, one instance, live call)', async () => {
+    const sixFast = [0, 3_000, 6_000, 9_000, 12_000, 15_000];
+    const out: Record<string, unknown> = {};
+    // (a) exactly the earlier proof's conditions: prior profile, no live-layer interaction.
+    for (const [name, profile, cu] of [
+      ['prior profile, frontier always established (the 71 s case)', PRIOR_PROOF_PROFILE, [0]],
+      ['measured cycle, frontier always established', MEASURED_CYCLE, [0]],
+      ['measured cycle + call-analysis worker holding the session lease (CU low..high)', MEASURED_CYCLE, CU_CYCLE],
+    ] as const) {
+      const r = await simulate({ consumer: 'SERIAL', instances: 1, horizonMs: 600_000, sessions: [{ label: 'A', liveCall: true, turnEnds: sixFast, profile, cuMs: cu }] });
+      out[name] = { ...r.bySession.A, deferredByGate: r.deferredByGate, lagsSec: r.turns.map(t => sec(t.lagMs)) };
+    }
+    report('six-fast-turns', out);
+    expect((out['prior profile, frontier always established (the 71 s case)'] as { maxLagMs: number }).maxLagMs).toBeGreaterThan(65_000);
+  });
+
+  it('3. serialization scope: an unrelated user B waits behind user A (one instance, serial loop) - and with per-user lanes', async () => {
+    const aCall = [0, 3_000, 6_000, 9_000, 12_000, 15_000];
+    const out: Record<string, unknown> = {};
+    const bAlone = await simulate({ consumer: 'SERIAL', instances: 1, horizonMs: 300_000, sessions: [{ label: 'B', liveCall: false, turnEnds: [4_000], profile: MEASURED_CYCLE, cuMs: [CU_LOW] }] });
+    out['B alone (text turn at 4 s)'] = bAlone.bySession.B;
+    for (const [name, consumer, cu] of [
+      ['serial loop, A without live-layer contention', 'SERIAL', [0]],
+      ['serial loop, A with call-analysis worker contention', 'SERIAL', CU_CYCLE],
+      ['per-user lanes (4), A with call-analysis worker contention', { lanes: 4 }, CU_CYCLE],
+    ] as const) {
+      const r = await simulate({ consumer, instances: 1, horizonMs: 600_000, sessions: [
+        { label: 'A', liveCall: true, turnEnds: aCall, profile: MEASURED_CYCLE, cuMs: cu },
+        { label: 'B', liveCall: false, turnEnds: [4_000], profile: MEASURED_CYCLE, cuMs: [CU_LOW] },
+      ] });
+      out[name] = { A: r.bySession.A, B: r.bySession.B, deferredByGate: r.deferredByGate };
+    }
+    report('multi-user-interference', out);
+  });
+
+  it('4. text turns: the outbox event precedes the semantic establishment - the frontier race and its 30 s reclaim penalty', async () => {
+    const out: Record<string, unknown> = {};
+    const ends = [0, 15_000, 30_000, 45_000, 60_000, 75_000];
+    for (const [name, cu, consumer] of [
+      ['text, CU low (4.5 s)', [CU_LOW], 'SERIAL'], ['text, CU high (10.6 s)', [CU_HIGH], 'SERIAL'], ['text, CU cycle', CU_CYCLE, 'SERIAL'],
+      ['text, CU cycle, lanes with in-lane backoff', CU_CYCLE, { lanes: 4 }],
+    ] as const) {
+      const r = await simulate({ consumer, instances: 1, horizonMs: 400_000, sessions: [{ label: 'T', liveCall: false, turnEnds: ends, profile: MEASURED_CYCLE, cuMs: cu }] });
+      out[name] = { ...r.bySession.T, lagsSec: r.turns.map(t => sec(t.lagMs)) };
+    }
+    report('text-frontier-race', out);
+  });
+
+  it('5. a natural 45-minute conversation: steady state or unbounded backlog (one user; then N concurrent users)', async () => {
+    const out: Record<string, unknown> = {};
+    const duration = 45 * 60_000;
+    const oneUser = naturalTurnEnds(duration, 7);
+    const gaps = oneUser.slice(1).map((t, i) => t - oneUser[i]);
+    out.arrivals = { turns: oneUser.length, meanGapSec: sec(gaps.reduce((a, b) => a + b, 0) / gaps.length), minGapSec: sec(Math.min(...gaps)) };
+    for (const [name, liveCall, cu] of [['text session', false, CU_CYCLE], ['live call session', true, CU_CYCLE]] as const) {
+      const r = await simulate({ consumer: 'SERIAL', instances: 1, horizonMs: duration + 400_000, sessions: [{ label: 'U', liveCall, turnEnds: oneUser, profile: MEASURED_CYCLE, cuMs: cu }] });
+      const third = Math.floor(r.backlog.series.length / 3);
+      out[`1 user, ${name}, serial`] = { ...r.bySession.U, maxOutstanding: r.backlog.maxOutstanding, outstandingFirstThirdMean: mean(r.backlog.series.slice(0, third)), outstandingLastThirdMean: mean(r.backlog.series.slice(2 * third, 3 * third)), drainAfterLastTurnSec: sec(r.backlog.drainAfterLastTurnMs) };
+    }
+    // The text session's sensitivity: the modelled DB cost at 20 ms, and a 90-minute conversation (trend over time).
+    DB_MS = 20;
+    const fast = await simulate({ consumer: 'SERIAL', instances: 1, horizonMs: duration + 400_000, sessions: [{ label: 'U', liveCall: false, turnEnds: oneUser, profile: MEASURED_CYCLE, cuMs: CU_CYCLE }] });
+    out['1 user, text session, serial, DB 20 ms'] = { ...fast.bySession.U, maxOutstanding: fast.backlog.maxOutstanding, drainAfterLastTurnSec: sec(fast.backlog.drainAfterLastTurnMs) };
+    DB_MS = 50;
+    const ninety = naturalTurnEnds(90 * 60_000, 7);
+    const long = await simulate({ consumer: 'SERIAL', instances: 1, horizonMs: 90 * 60_000 + 600_000, sessions: [{ label: 'U', liveCall: false, turnEnds: ninety, profile: MEASURED_CYCLE, cuMs: CU_CYCLE }] });
+    const quarter = Math.floor(long.turns.length / 4);
+    const byQuarter = [0, 1, 2, 3].map(q => sec(mean(long.turns.slice(q * quarter, (q + 1) * quarter).map(t => t.lagMs))));
+    out['1 user, text session, serial, 90 min'] = { turns: long.turns.length, meanLagSecByQuarter: byQuarter, maxLagSec: sec(long.bySession.U.maxLagMs), maxOutstanding: long.backlog.maxOutstanding, notCompleted: long.bySession.U.notCompleted, drainAfterLastTurnSec: sec(long.backlog.drainAfterLastTurnMs) };
+    report('long-conversation-1-user', out);
+  });
+
+  it('7. live call: the session semantic lease is shared by the live layer and the post-response execution - its occupancy, measured', async () => {
+    const out: Record<string, unknown> = {};
+    const thirty = naturalTurnEnds(30 * 60_000, 7);
+    const six = [0, 3_000, 6_000, 9_000, 12_000, 15_000];
+    for (const [name, turnEnds, horizon, withoutLease, consumer] of [
+      ['6 fast exchanges, today (serial, lease)', six, 600_000, false, 'SERIAL'],
+      ['6 fast exchanges, HYPOTHETICAL post-response without the session lease', six, 600_000, true, 'SERIAL'],
+      ['30-min call, today (serial, lease)', thirty, 30 * 60_000 + 600_000, false, 'SERIAL'],
+      ['30-min call, lanes(4) (lease kept)', thirty, 30 * 60_000 + 600_000, false, { lanes: 4 }],
+      ['30-min call, HYPOTHETICAL post-response without the session lease (serial)', thirty, 30 * 60_000 + 600_000, true, 'SERIAL'],
+    ] as const) {
+      const r = await simulate({ consumer, instances: 1, horizonMs: horizon, postResponseWithoutSessionLease: withoutLease, sessions: [{ label: 'C', liveCall: true, turnEnds, profile: MEASURED_CYCLE, cuMs: CU_CYCLE }] });
+      const third = Math.floor(r.backlog.series.length / 3);
+      const live = r.turns.map(t => t.liveLayerDelayMs).filter(Number.isFinite).sort((a, b) => a - b);
+      out[name] = { ...r.bySession.C, deferredByGate: r.deferredByGate, maxOutstanding: r.backlog.maxOutstanding, outstandingLastThirdMean: mean(r.backlog.series.slice(2 * third, 3 * third)),
+        liveLayerDelayP50Sec: sec(live[Math.floor(live.length / 2)] ?? 0), liveLayerDelayMaxSec: sec(live[live.length - 1] ?? 0) };
+    }
+    report('live-call-lease', out);
+  });
+
+  it('6. N concurrent natural conversations on one instance: serial loop vs per-user lanes (15 minutes)', async () => {
+    const out: Record<string, unknown> = {};
+    const duration = 15 * 60_000;
+    for (const users of [1, 2, 3]) for (const consumer of ['SERIAL', { lanes: 4 }] as const) {
+      const sessions = Array.from({ length: users }, (_, u) => ({ label: `U${u + 1}`, liveCall: false, turnEnds: naturalTurnEnds(duration, 11 + u, u * 2_000), profile: MEASURED_CYCLE, cuMs: CU_CYCLE }));
+      const r = await simulate({ consumer, instances: 1, horizonMs: duration + 1_200_000, sessions });
+      const all = Object.values(r.bySession);
+      out[`${users} user(s), ${consumer === 'SERIAL' ? 'serial' : 'lanes(4)'}`] = {
+        turns: all.reduce((s, x) => s + x.turns, 0), worstMaxLagSec: sec(Math.max(...all.map(x => x.maxLagMs))), worstLastLagSec: sec(Math.max(...all.map(x => x.lastLagMs))),
+        meanLagSec: sec(mean(all.map(x => x.meanLagMs))), maxOutstanding: r.backlog.maxOutstanding, drainAfterLastTurnSec: sec(r.backlog.drainAfterLastTurnMs),
+        notCompleted: all.reduce((s, x) => s + x.notCompleted, 0), redelivered: all.reduce((s, x) => s + x.redelivered, 0), maxStaleTurnsAtReply: Math.max(...all.map(x => x.maxStaleTurnsAtReply)),
+        states: all.reduce<Record<string, number>>((acc, x) => { for (const [k, v] of Object.entries(x.states)) acc[k] = (acc[k] ?? 0) + v; return acc; }, {}),
+      };
+    }
+    // Two instances, serial loop, three users (the stream spreads entries over both consumers).
+    const sessions = Array.from({ length: 3 }, (_, u) => ({ label: `U${u + 1}`, liveCall: true, turnEnds: naturalTurnEnds(duration, 11 + u, u * 2_000), profile: MEASURED_CYCLE, cuMs: CU_CYCLE }));
+    const two = await simulate({ consumer: 'SERIAL', instances: 2, horizonMs: duration + 1_200_000, sessions });
+    const all = Object.values(two.bySession);
+    out['3 users (live calls), serial, 2 instances'] = { worstMaxLagSec: sec(Math.max(...all.map(x => x.maxLagMs))), meanLagSec: sec(mean(all.map(x => x.meanLagMs))), maxOutstanding: two.backlog.maxOutstanding, notCompleted: all.reduce((s, x) => s + x.notCompleted, 0) };
+    report('n-users', out);
+  });
+});
+
+function mean(values: readonly number[]): number { return values.length === 0 ? 0 : Math.round(values.reduce((a, b) => a + b, 0) / values.length * 100) / 100; }
