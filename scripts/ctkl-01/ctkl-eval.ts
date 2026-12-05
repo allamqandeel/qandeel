@@ -89,6 +89,7 @@ import { loadPublicSemanticInterpretationBrainConfig } from '../../apps/api/src/
 import { decodePublicSemanticAssessment, decodePublicSemanticProposal } from '../../apps/api/src/public-world/public-semantic-interpreter';
 import { BrainAttentionEvaluator, loadAttentionBrainConfig } from '../../apps/api/src/live-attention/brain-attention-evaluator';
 import { stageMemory } from './memory/ctkl-memory-stage';
+import { stageUsefulness } from './ctkl-usefulness-stage'; // usefulness: CTKL-01 Task 6 C, see that file
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -105,7 +106,7 @@ const RESULT = process.env.CTKL_RESULT ?? '';
 if (!RESULT) throw new Error('NOT RUN: CTKL_RESULT is required');
 const REVIEW = process.env.CTKL_REVIEW_PACKET ?? '';
 const STAGES = new Set((process.env.CTKL_STAGES ?? 'embed,reply,roles').split(',').map((s) => s.trim()).filter(Boolean));
-for (const s of STAGES) if (!['embed', 'reply', 'roles', 'calibrate', 'e2e', 'aea', 'memory'].includes(s)) throw new Error(`NOT RUN: unknown stage ${s}`);
+for (const s of STAGES) if (!['embed', 'reply', 'roles', 'calibrate', 'e2e', 'aea', 'usefulness', 'memory'].includes(s)) throw new Error(`NOT RUN: unknown stage ${s}`);
 const USER = '11111111-1111-4111-8111-111111111111';
 const log = (line: string) => console.log(`[ctkl-01 eval] ${line}`);
 
@@ -732,6 +733,7 @@ async function main() {
     stageCostUsd: {} as Json };
   const review: Json[] = [];
   const stages: Array<[string, () => Promise<Json>]> = [['embed', stageEmbed], ['reply', () => stageReply(review)], ['roles', stageRoles], ['calibrate', stageCalibrate], ['e2e', () => stageE2E(review)], ['aea', stageAEA],
+    ['usefulness', () => stageUsefulness({ resultPath: RESULT, review, router: OpenAIModelRouter.fromEnvironment(undefined, accounting), run: (work) => withAttempts(() => attributed(work)), failureOf, log })],
     ['memory', () => stageMemory({ resultPath: RESULT, mode: guard!.mode, generate: (r) => attributed(() => OpenAIModelRouter.fromEnvironment(undefined, accounting).generate(r)), withAttempts, failureOf, log })]];
   for (const [name, fn] of stages) {
     if (!STAGES.has(name)) continue;
@@ -750,7 +752,7 @@ async function main() {
   if (REVIEW) { mkdirSync(dirname(REVIEW), { recursive: true }); writeFileSync(REVIEW, JSON.stringify({ note: 'SYNTHETIC conversations only; for human review.', mode: guard!.mode, replies: review }, null, 2)); }
   const t = guard!.totals();
   log(`done: ${t.attempts} provider attempts, settled USD ${t.settledUsd.toFixed(6)} of cap ${t.capUsd}; result written`);
-  const incomplete = ['embed', 'reply', 'roles', 'calibrate', 'e2e', 'aea', 'memory'].filter((s) => STAGES.has(s) && (result[s]?.incomplete || result[s]?.error));
+  const incomplete = ['embed', 'reply', 'roles', 'calibrate', 'e2e', 'aea', 'usefulness', 'memory'].filter((s) => STAGES.has(s) && (result[s]?.incomplete || result[s]?.error));
   process.exitCode = incomplete.length || result.guardRefusalsDuringRun.length ? 1 : 0;
 }
 

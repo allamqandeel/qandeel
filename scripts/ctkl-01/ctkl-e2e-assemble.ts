@@ -1,3 +1,6 @@
+// SUPERSEDED by scripts/ctkl-01/ctkl-usefulness-assemble.ts (CTKL-01 Task 6 C, migration 0227): this script is the record of
+// the 18.3b run (head 081aa342) and runs only on a chain WITHOUT 0227 - it calls get_my_reading_context_v4 as the client role
+// (0227 revokes v4 from every client role) and passes the retired k. The successor reproduces its k = 0 / 1 / 8 / 16 modes.
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (CTKL-01) — END-TO-END semantic retrieval verification, PHASE 1: ASSEMBLE (operator-only;
 // never a CI step; never imported by production code). No provider, no key, no guard: the loopback disposable database
 // only (127.0.0.1:55561; never :55492). The Product Owner (2026-12-05): "E2E through the DB and context assembly with real
