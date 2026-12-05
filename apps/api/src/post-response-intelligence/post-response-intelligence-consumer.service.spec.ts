@@ -1,7 +1,7 @@
 import type { PostResponseIntelligenceDispatcherService } from './post-response-intelligence-dispatcher.service';
 import {
   POST_RESPONSE_FRONTIER_WAIT_CEILING_MS_DEFAULT, POST_RESPONSE_HEARTBEAT_MS, POST_RESPONSE_READINESS_POLICY, POST_RESPONSE_RETRY_POLICY, PostResponseIntelligenceConsumerService,
-  postResponseConcurrency, postResponseFrontierWaitCeilingMs,
+  postResponseConcurrency, postResponseFrontierWaitCeilingMs, postResponseHoldLimit, postResponseUserHoldLimit,
 } from './post-response-intelligence-consumer.service';
 import { UnavailableFrontierRecovery, type FrontierRecoveryPort, type PostResponseReadiness, type PostResponseRedisConsumer, type RedisRuntimeEventEntry } from './post-response-intelligence.types';
 import type { PostResponseBackgroundGate } from '../live-analysis/post-response-background-gate';
@@ -20,7 +20,7 @@ const NEVER: PostResponseReadiness = { frontier: 'NEVER', pendingPredecessorTurn
 /** One stream, one group, THIS consumer's pending entries (owner-fenced touch / ack), XAUTOCLAIM after 30 s idle. */
 class FakeRedis {
   readonly enabled = true;
-  private open = false;
+  protected open = false;
   private readonly entries: RedisRuntimeEventEntry[] = [];
   private next = 0;
   readonly pel = new Map<string, number>();
@@ -34,7 +34,7 @@ class FakeRedis {
     for (const entry of batch) this.pel.set(entry.id, Date.now());
     return batch;
   }
-  private idle(id: string): void { const at = this.pel.get(id); if (at !== undefined) this.maxIdle.set(id, Math.max(this.maxIdle.get(id) ?? 0, Date.now() - at)); }
+  protected idle(id: string): void { const at = this.pel.get(id); if (at !== undefined) this.maxIdle.set(id, Math.max(this.maxIdle.get(id) ?? 0, Date.now() - at)); }
   /** Another consumer now owns it. */
   steal(id: string): void { this.pel.delete(id); }
   readonly connect = jest.fn(async () => { this.open = true; });
@@ -59,6 +59,20 @@ class FakeRedis {
   readonly close = jest.fn(async () => { this.open = false; for (const close of [...this.closers]) close(); });
 }
 
+/** CTKL-01 AEA measurement defects: the same fake with the optional adapter methods (one fenced touch for many ids, lane-done pub/sub). */
+class PubSubRedis extends FakeRedis {
+  private laneDoneHandler: ((userId: string) => void) | undefined;
+  readonly published: string[] = [];
+  readonly setLaneDoneHandler = jest.fn((handler: ((userId: string) => void) | undefined) => { this.laneDoneHandler = handler; });
+  readonly publishLaneDone = jest.fn(async (userId: string) => { if (!this.open) throw new Error('REDIS_UNAVAILABLE'); this.published.push(userId); });
+  readonly touchMany = jest.fn(async (ids: readonly string[]) => {
+    if (!this.open) throw new Error('REDIS_UNAVAILABLE');
+    return ids.map(id => { if (!this.pel.has(id)) return false; this.idle(id); this.pel.set(id, Date.now()); return true; });
+  });
+  /** Another instance acknowledged a terminal dispatch of this user. */
+  laneDone(userId: string): void { this.laneDoneHandler?.(userId); }
+}
+
 interface Harness {
   redis: FakeRedis;
   service: PostResponseIntelligenceConsumerService;
@@ -74,9 +88,11 @@ interface Harness {
   stop(): Promise<void>;
 }
 
-function harness(options: { concurrency?: number; withGate?: boolean; dispatch?: (raw: string) => Promise<boolean>; recovery?: FrontierRecoveryPort } = {}): Harness {
+function harness(options: { concurrency?: number; holdLimit?: number; userHoldLimit?: number; redis?: FakeRedis; withGate?: boolean; dispatch?: (raw: string) => Promise<boolean>; recovery?: FrontierRecoveryPort } = {}): Harness {
   if (options.concurrency !== undefined) process.env.POST_RESPONSE_CONCURRENCY = String(options.concurrency);
-  const redis = new FakeRedis();
+  if (options.holdLimit !== undefined) process.env.POST_RESPONSE_HOLD_LIMIT = String(options.holdLimit);
+  if (options.userHoldLimit !== undefined) process.env.POST_RESPONSE_USER_HOLD_LIMIT = String(options.userHoldLimit);
+  const redis = options.redis ?? new FakeRedis();
   const running = new Map<string, number>();
   let runningAll = 0;
   const h = { redis, started: [] as string[], maxRunning: 0, maxRunningPerUser: 0 } as Partial<Harness> & { started: string[]; maxRunning: number; maxRunningPerUser: number };
@@ -112,7 +128,7 @@ function controlled(): { dispatch: (raw: string) => Promise<boolean>; finish(tur
 
 describe('PostResponseIntelligenceConsumerService', () => {
   beforeEach(() => { jest.useFakeTimers(); process.env.POST_RESPONSE_REDIS_RETRY_MS = '100'; jest.spyOn(Math, 'random').mockReturnValue(0.5); });
-  afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); delete process.env.POST_RESPONSE_REDIS_RETRY_MS; delete process.env.POST_RESPONSE_CONCURRENCY; delete process.env.POST_RESPONSE_FRONTIER_WAIT_CEILING_MS; });
+  afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); delete process.env.POST_RESPONSE_REDIS_RETRY_MS; delete process.env.POST_RESPONSE_CONCURRENCY; delete process.env.POST_RESPONSE_FRONTIER_WAIT_CEILING_MS; delete process.env.POST_RESPONSE_HOLD_LIMIT; delete process.env.POST_RESPONSE_USER_HOLD_LIMIT; });
 
   describe('the Redis connection (unchanged behaviour)', () => {
     it('recovers from initial connect failure and later processes work', async () => {
@@ -166,17 +182,22 @@ describe('PostResponseIntelligenceConsumerService', () => {
       expect(postResponseConcurrency('99')).toBe(16);
     });
 
-    it('runs at most POST_RESPONSE_CONCURRENCY dispatches at once and holds at most twice that many entries', async () => {
+    it('POST_RESPONSE_HOLD_LIMIT: default 64, bounded 8..256; POST_RESPONSE_USER_HOLD_LIMIT: default 4, bounded 1..32', () => {
+      expect([undefined, '', 'not a number', '3', '100.7', '999'].map(value => postResponseHoldLimit(value))).toEqual([64, 64, 64, 8, 100, 256]);
+      expect([undefined, '', 'not a number', '0', '5.5', '99'].map(value => postResponseUserHoldLimit(value))).toEqual([4, 4, 4, 1, 5, 32]);
+    });
+
+    it('runs at most POST_RESPONSE_CONCURRENCY dispatches at once and holds at most POST_RESPONSE_HOLD_LIMIT entries (no longer 2 x concurrency)', async () => {
       const c = controlled();
-      const h = harness({ concurrency: 2, dispatch: c.dispatch });
-      for (let n = 1; n <= 6; n++) h.redis.publish(`${n}-0`, envelope(n, n));
+      const h = harness({ concurrency: 2, holdLimit: 8, dispatch: c.dispatch });
+      for (let n = 1; n <= 12; n++) h.redis.publish(`${n}-0`, envelope(n, n));
       void h.run();
       await jest.advanceTimersByTimeAsync(10);
       expect(c.pending()).toHaveLength(2);
-      expect(h.redis.pel.size).toBe(4); // read only what it can hold: 2 x 2
-      expect(Math.max(...h.redis.read.mock.calls.map(call => call[0] as number))).toBeLessThanOrEqual(4);
-      for (let round = 0; round < 6; round++) { for (const id of c.pending()) c.finish(id); await jest.advanceTimersByTimeAsync(10); }
-      expect(h.redis.acked).toHaveLength(6);
+      expect(h.redis.pel.size).toBe(8); // read only what it can hold: the hold limit
+      expect(Math.max(...h.redis.read.mock.calls.map(call => call[0] as number))).toBeLessThanOrEqual(8);
+      for (let round = 0; round < 12; round++) { for (const id of c.pending()) c.finish(id); await jest.advanceTimersByTimeAsync(10); }
+      expect(h.redis.acked).toHaveLength(12);
       expect(h.maxRunning).toBe(2);
       await h.stop();
     });
@@ -567,8 +588,8 @@ describe('PostResponseIntelligenceConsumerService', () => {
       await h.stop();
     });
 
-    it('deadlock safety for a full hold: the newest waiting non-first entry is let go, the unread predecessor is read and everything runs in order', async () => {
-      const h = harness({ concurrency: 1 }); // holds at most 2
+    it('deadlock safety over the per-user hold limit: a predecessor read late is kept, the successor it unblocks is let go (reclaimed later) and everything runs in order', async () => {
+      const h = harness({ concurrency: 1, userHoldLimit: 2 }); // one user holds at most 2
       // Turns of one user, the predecessor rule over un-acknowledged turns: turn n waits for every turn below it.
       const entryOf = new Map([[turn(1), '3-0'], [turn(2), '2-0'], [turn(3), '1-0']]);
       h.readiness.mockImplementation(async (_u, _s, t) => {
@@ -583,34 +604,33 @@ describe('PostResponseIntelligenceConsumerService', () => {
       await jest.advanceTimersByTimeAsync(90_000);
       expect(h.started).toEqual([turn(1), turn(2), turn(3)]);
       expect(h.redis.acked).toEqual(['3-0', '2-0', '1-0']);
-      expect(h.telemetry.recordPostResponseDispatch).toHaveBeenCalledWith('event', 'released');
+      expect(h.telemetry.recordPostResponseDispatch).toHaveBeenCalledWith('event', 'user_hold_released');
+      expect(h.telemetry.recordPostResponseDispatch).not.toHaveBeenCalledWith('event', 'released'); // the hold itself never filled
       await h.stop();
     });
   });
 
   describe('CTKL-01 AEA - liveness of a full hold (coordinator decision Q1)', () => {
     it('a full hold whose every lane head waits on a predecessor not held here progresses: one released per cycle, everything runs in per-user order', async () => {
-      const h = harness({ concurrency: 1 }); // holds at most 2
-      const entryOf = new Map([[turn(11), '3-0'], [turn(21), '4-0']]);
-      const predecessorOf = new Map([[turn(12), turn(11)], [turn(22), turn(21)]]);
+      const h = harness({ concurrency: 1, holdLimit: 8 }); // holds at most 8
+      const USERS = 8;
+      const entryOf = new Map(Array.from({ length: USERS }, (_, i) => [turn((i + 1) * 10 + 1), `${USERS + i + 1}-0`] as const));
+      const predecessorOf = new Map(Array.from({ length: USERS }, (_, i) => [turn((i + 1) * 10 + 2), turn((i + 1) * 10 + 1)] as const));
       h.readiness.mockImplementation(async (_u, _s, t) => {
         const predecessor = predecessorOf.get(t);
         return predecessor && !h.redis.acked.includes(entryOf.get(predecessor)!) ? { frontier: 'ESTABLISHED', pendingPredecessorTurnId: predecessor } : READY;
       });
-      // Two users, each one's successor published first: the hold fills with two lane HEADS that both wait.
-      h.redis.publish('1-0', envelope(1, 12));
-      h.redis.publish('2-0', envelope(2, 22));
-      h.redis.publish('3-0', envelope(1, 11));
-      h.redis.publish('4-0', envelope(2, 21));
+      // Eight users, each one's successor published first: the hold fills with eight lane HEADS that all wait.
+      for (let u = 1; u <= USERS; u++) h.redis.publish(`${u}-0`, envelope(u, u * 10 + 2));
+      for (let u = 1; u <= USERS; u++) h.redis.publish(`${USERS + u}-0`, envelope(u, u * 10 + 1));
       void h.run();
       await jest.advanceTimersByTimeAsync(5_000);
       expect(h.telemetry.recordPostResponseDispatch.mock.calls.filter(([op, outcome]) => op === 'event' && outcome === 'released')).toHaveLength(1);
       await jest.advanceTimersByTimeAsync(120_000);
-      expect([...h.redis.acked].sort()).toEqual(['1-0', '2-0', '3-0', '4-0']);
+      expect([...h.redis.acked].sort()).toEqual(Array.from({ length: 2 * USERS }, (_, i) => `${i + 1}-0`).sort());
       const order = (first: string, then: string) => expect(h.redis.acked.indexOf(first)).toBeLessThan(h.redis.acked.indexOf(then));
-      order('3-0', '1-0'); // user 1: turn 11 before turn 12
-      order('4-0', '2-0'); // user 2: turn 21 before turn 22
-      expect(h.started.filter(t => t === turn(12) || t === turn(22))).toHaveLength(2); // each ran once
+      for (let u = 1; u <= USERS; u++) order(`${USERS + u}-0`, `${u}-0`); // each user: turn u1 before turn u2
+      for (let u = 1; u <= USERS; u++) expect(h.started.filter(t => t === turn(u * 10 + 2))).toHaveLength(1); // each ran once
       await h.stop();
     });
 
@@ -626,6 +646,105 @@ describe('PostResponseIntelligenceConsumerService', () => {
       stuck = false;
       await jest.advanceTimersByTimeAsync(10_000);
       expect(h.redis.acked).toEqual(['1-0', '2-0']);
+      await h.stop();
+    });
+  });
+
+  describe('CTKL-01 AEA - measurement defects 1 (per-user hold) and 2 (cross-instance hand-off)', () => {
+    it('defect 1: one user holds at most POST_RESPONSE_USER_HOLD_LIMIT entries; the rest are let go unacknowledged and come back through the reclaim, and another user is never blocked behind them', async () => {
+      const h = harness({ concurrency: 1, holdLimit: 8, userHoldLimit: 2 });
+      let user1: PostResponseReadiness = PENDING; // user 1's turns wait on their frontier
+      h.readiness.mockImplementation(async u => u === user(1) ? user1 : READY);
+      for (let t = 1; t <= 5; t++) h.redis.publish(`${t}-0`, envelope(1, t));
+      h.redis.publish('6-0', envelope(2, 6));
+      void h.run();
+      await jest.advanceTimersByTimeAsync(2_000);
+      expect(h.started).toEqual([turn(6)]); // user 2 ran although user 1 has five waiting turns
+      expect(h.redis.acked).toEqual(['6-0']);
+      expect(h.telemetry.recordPostResponseDispatch.mock.calls.filter(([op, outcome]) => op === 'event' && outcome === 'user_hold_released')).toHaveLength(3);
+      expect(['3-0', '4-0', '5-0'].every(id => h.redis.pel.has(id))).toBe(true); // let go, NOT acknowledged: still pending
+      expect(h.telemetry.recordPostResponseDispatch).not.toHaveBeenCalledWith('event', 'released');
+      user1 = READY;
+      await jest.advanceTimersByTimeAsync(120_000);
+      expect(h.started).toEqual([turn(6), turn(1), turn(2), turn(3), turn(4), turn(5)]); // each once, in order
+      expect(h.redis.acked).toEqual(['6-0', '1-0', '2-0', '3-0', '4-0', '5-0']);
+      expect(h.redis.reclaim.mock.results.length).toBeGreaterThan(0);
+      await h.stop();
+    });
+
+    it('defect 1: the heartbeat refreshes every held entry with ONE fenced touchMany per beat when the adapter offers it; a refused id is ownership lost', async () => {
+      const redis = new PubSubRedis();
+      const h = harness({ redis });
+      h.readiness.mockResolvedValue(PENDING);
+      for (let n = 1; n <= 3; n++) redis.publish(`${n}-0`, envelope(n, n));
+      void h.run();
+      await jest.advanceTimersByTimeAsync(10);
+      expect(redis.touchMany).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(POST_RESPONSE_HEARTBEAT_MS);
+      expect(redis.touchMany).toHaveBeenCalledTimes(1);
+      expect([...redis.touchMany.mock.calls[0][0]].sort()).toEqual(['1-0', '2-0', '3-0']);
+      redis.steal('2-0');
+      await jest.advanceTimersByTimeAsync(POST_RESPONSE_HEARTBEAT_MS);
+      expect(redis.touchMany).toHaveBeenCalledTimes(2);
+      expect(h.telemetry.recordPostResponseDispatch).toHaveBeenCalledWith('event', 'ownership_lost');
+      await jest.advanceTimersByTimeAsync(POST_RESPONSE_HEARTBEAT_MS);
+      expect([...redis.touchMany.mock.calls[2][0]].sort()).toEqual(['1-0', '3-0']); // dropped, never refreshed again
+      h.readiness.mockResolvedValue(READY);
+      await jest.advanceTimersByTimeAsync(20_000);
+      expect([...redis.acked].sort()).toEqual(['1-0', '3-0']);
+      expect(h.started).not.toContain(turn(2));
+      await h.stop();
+    });
+
+    it('defect 2: a lane-done message from ANY instance re-checks that user\'s waiting entries at once (not after the backoff); another user\'s message re-checks nothing', async () => {
+      const redis = new PubSubRedis();
+      const h = harness({ redis });
+      let predecessorDone = false;
+      const checks: number[] = [];
+      h.readiness.mockImplementation(async () => { checks.push(Date.now()); return predecessorDone ? READY : { frontier: 'ESTABLISHED', pendingPredecessorTurnId: turn(1) }; });
+      redis.publish('2-0', envelope(1, 2)); // turn 1 runs on another instance
+      void h.run();
+      expect(redis.setLaneDoneHandler).toHaveBeenCalledWith(expect.any(Function));
+      await jest.advanceTimersByTimeAsync(15_600); // checked at 0, 0.5, 1.5, 3.5, 7.5 and 15.5 s: the next check is due at 23.5 s
+      const before = checks.length;
+      predecessorDone = true; // the other instance acknowledged turn 1
+      redis.laneDone(user(2));
+      await jest.advanceTimersByTimeAsync(10);
+      expect(checks.length).toBe(before);
+      redis.laneDone(user(1));
+      await jest.advanceTimersByTimeAsync(10);
+      expect(checks.length).toBe(before + 1); // at once, about 8 s before its backoff would elapse
+      expect(h.started).toEqual([turn(2)]);
+      await h.stop();
+      expect(redis.setLaneDoneHandler).toHaveBeenLastCalledWith(undefined); // the subscription ends with the consumer
+    });
+
+    it('defect 2: announces the user only after a successful OWNER ACK of a terminal dispatch (never non-terminal, refused, or subject-less)', async () => {
+      const redis = new PubSubRedis();
+      const c = controlled();
+      const h = harness({ redis, dispatch: c.dispatch });
+      redis.publish('1-0', envelope(1, 1));
+      redis.publish('2-0', envelope(2, 2));
+      redis.publish('3-0', envelope(3, 3));
+      redis.publish('4-0', 'not json');
+      void h.run();
+      await jest.advanceTimersByTimeAsync(10);
+      expect(c.pending().sort()).toEqual([turn(1), turn(2), turn(3), 'not json'].sort());
+      c.finish(turn(2), false); // non-terminal: retried later, nothing announced
+      redis.steal('3-0');
+      c.finish(turn(3)); // terminal, but the ACK is refused (another owner): nothing announced
+      c.finish('not json'); // acknowledged, but no user: nothing announced
+      await jest.advanceTimersByTimeAsync(10);
+      expect(redis.published).toEqual([]);
+      redis.publishLaneDone.mockRejectedValueOnce(new Error('REDIS_UNAVAILABLE'));
+      c.finish(turn(1)); // terminal + owner ACK: announced (a failed publish changes nothing else)
+      await jest.advanceTimersByTimeAsync(10);
+      expect(redis.publishLaneDone.mock.calls).toEqual([[user(1)]]);
+      expect(redis.acked.sort()).toEqual(['1-0', '4-0']);
+      await jest.advanceTimersByTimeAsync(POST_RESPONSE_RETRY_POLICY.firstBackoffMs);
+      c.finish(turn(2));
+      await jest.advanceTimersByTimeAsync(10);
+      expect(redis.published).toEqual([user(2)]);
       await h.stop();
     });
   });

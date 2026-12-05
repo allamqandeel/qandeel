@@ -591,10 +591,12 @@ describe('CTKL-01 - analysis backlog investigation (measurement proof, no produc
     const redis = readFileSync(join(__dirname, 'redis-post-response-consumer.ts'), 'utf8');
     const gate = readFileSync(join(__dirname, '../live-analysis/post-response-background-gate.ts'), 'utf8');
     const conversation = readFileSync(join(__dirname, '../conversation/conversation.service.ts'), 'utf8');
-    // CTKL-01 AEA: ONE reader per process filling a bounded hold (2 x POST_RESPONSE_CONCURRENCY, default 4); one dispatch per
+    // CTKL-01 AEA: ONE reader per process filling a bounded hold (POST_RESPONSE_HOLD_LIMIT, default 64, at most
+    // POST_RESPONSE_USER_HOLD_LIMIT, default 4, per user - measurement defect 1; it was 2 x POST_RESPONSE_CONCURRENCY); one dispatch per
     // user at a time, readiness before acquire (500 ms doubling to 8 s), the permit per dispatch.
     expect(consumer).toContain('while (!this.stopped) await this.fill();');
-    expect(consumer).toContain('private readonly capacity = 2 * this.concurrency;');
+    expect(consumer).toContain('private readonly capacity = postResponseHoldLimit();');
+    expect(consumer).toContain('private readonly userHoldLimit = postResponseUserHoldLimit();');
     expect(consumer).toContain('export const POST_RESPONSE_CONCURRENCY_DEFAULT = 4;');
     expect(consumer).toContain('export const POST_RESPONSE_READINESS_POLICY = Object.freeze({ firstBackoffMs: 500, maxBackoffMs: 8_000 });');
     expect(consumer).toMatch(/await this\.backgroundGate\.enter\(entry\.envelope\)/u);

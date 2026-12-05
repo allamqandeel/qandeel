@@ -498,11 +498,13 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
     expect(source).toContain(`async read(count=${STREAM_COUNT})`);
     expect(source).toContain(`{COUNT:count,BLOCK:${READ_BLOCK_MS}}`);
     expect(source).toContain(`xAutoClaim(this.stream,this.group,this.consumer,${XAUTOCLAIM_MIN_IDLE_MS},'0-0',{COUNT:${RECLAIM_COUNT}})`);
-    // CTKL-01 F-7 as amended by the AEA (S1): the consumer reads only what it can hold (2 x POST_RESPONSE_CONCURRENCY); it
+    // CTKL-01 F-7 as amended by the AEA (S1) and the measurement defect 1 fix: the consumer reads only what it can hold
+    // (POST_RESPONSE_HOLD_LIMIT, at most POST_RESPONSE_USER_HOLD_LIMIT per user; it was 2 x POST_RESPONSE_CONCURRENCY); it
     // asked for ONE per read before. Every held entry is refreshed by the heartbeat.
     const consumerSource = readFileSync(join(__dirname, 'post-response-intelligence-consumer.service.ts'), 'utf8');
     expect(consumerSource).toContain('const read = await this.redis.read(room);');
-    expect(consumerSource).toContain('private readonly capacity = 2 * this.concurrency;');
+    expect(consumerSource).toContain('private readonly capacity = postResponseHoldLimit();');
+    expect(consumerSource).toContain('private readonly userHoldLimit = postResponseUserHoldLimit();');
     // CTKL-01 Addendum D: the consumer takes no session lease (the 0220 write lease guard is gone).
     expect(consumerSource).not.toMatch(/session[-_ ]write[-_ ]lease|withSessionWriteLease|SESSION_WRITE_LEASE_TRANSPORT/iu);
     expect(DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS).toBe(10_000);
@@ -625,7 +627,7 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
 
   // A consumer killed mid-dispatch sends no heartbeat: every entry it held is reclaimed after the unchanged 30 s window and
   // the ledger's existing recovery decides its one running turn. RE-ANCHORED by the CTKL-01 AEA (S1): a consumer now holds up
-  // to 2 x POST_RESPONSE_CONCURRENCY entries (it read ONE at a time before), so a dead consumer can leave more than one held
+  // to POST_RESPONSE_HOLD_LIMIT entries, at most POST_RESPONSE_USER_HOLD_LIMIT per user (it read ONE at a time before), so a dead consumer can leave more than one held
   // entry - none of them started (one dispatch per user), each reclaimed after the window and run by the survivor.
   it('F-7: a consumer killed mid-dispatch is reclaimed after the window; the ledger decides its turn and no unstarted entry is lost', async () => {
     const result = await simulate('2 instances, text session, worst case, instance 1 killed at 40 s', { instances: 2, liveCall: false, ...LIVE_CALL, candidateTimeoutMs: 10_000, latency: worstCase(10_000), events: [{ atMs: 40_000, instance: 1, kind: 'die' }] });

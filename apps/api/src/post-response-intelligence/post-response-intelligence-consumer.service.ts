@@ -45,6 +45,29 @@ export function postResponseConcurrency(value: string | undefined = process.env.
   const parsed = Number(value);
   return Number.isFinite(parsed) ? Math.min(16, Math.max(1, Math.trunc(parsed))) : POST_RESPONSE_CONCURRENCY_DEFAULT;
 }
+export const POST_RESPONSE_HOLD_LIMIT_DEFAULT = 64;
+export const POST_RESPONSE_USER_HOLD_LIMIT_DEFAULT = 4;
+/**
+ * CTKL-01 AEA (measurement defect 1, cross-user head-of-line blocking): how many entries one process holds at most, all users
+ * together - POST_RESPONSE_HOLD_LIMIT, default 64, bounded 8..256. It replaces the hold of 2 x concurrency, which one user's
+ * waiting backlog could fill so that another user's ready turn was not even read.
+ */
+export function postResponseHoldLimit(value: string | undefined = process.env.POST_RESPONSE_HOLD_LIMIT): number {
+  return boundedInteger(value, POST_RESPONSE_HOLD_LIMIT_DEFAULT, 8, 256);
+}
+/**
+ * CTKL-01 AEA (measurement defect 1): how many entries of ONE user one process holds at most - POST_RESPONSE_USER_HOLD_LIMIT,
+ * default 4, bounded 1..32. A user over it gets one entry let go (not acknowledged; it stays pending and returns through the
+ * normal 30 s reclaim), so no user's backlog can take the room of the others.
+ */
+export function postResponseUserHoldLimit(value: string | undefined = process.env.POST_RESPONSE_USER_HOLD_LIMIT): number {
+  return boundedInteger(value, POST_RESPONSE_USER_HOLD_LIMIT_DEFAULT, 1, 32);
+}
+function boundedInteger(value: string | undefined, fallback: number, min: number, max: number): number {
+  if (value === undefined || value.trim() === '') return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.min(max, Math.max(min, Math.trunc(parsed))) : fallback;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
@@ -84,13 +107,16 @@ interface HeldEntry {
  * 2026-12-05; S1 + S3 + M3, with F-7 kept): concurrent intelligence execution with ordered, causally safe persistence.
  *
  *  - Bounded and fair: at most POST_RESPONSE_CONCURRENCY dispatches at once, at most one per user in this process (the
- *    user's LANE), users served round-robin among ready lanes; at most 2 x concurrency entries held (it reads only what it
- *    can hold).
+ *    user's LANE), users served round-robin among ready lanes; at most POST_RESPONSE_HOLD_LIMIT entries held (it reads only
+ *    what it can hold), at most POST_RESPONSE_USER_HOLD_LIMIT of them for one user: over it, the user's NEWEST entry that no
+ *    other held entry of that user waits for is let go (not acknowledged; event 'user_hold_released', no ids) and comes back
+ *    through the 30 s reclaim - so a user's predecessor is always kept and one user's backlog never blocks another user.
  *  - Readiness before acquire: right before a dispatch the entry's ownership is checked (fenced touch) and the database
  *    is asked whether it may start (`server_post_response_readiness_v1`). A pending predecessor (an earlier turn of the
  *    same user still pending), a PENDING frontier or a NOT_ESTABLISHED frontier means NOT READY: nothing is acquired, no
  *    attempt is consumed, the entry stays held and refreshed and is re-checked with a bounded backoff, and at once when a
- *    local dispatch of the same user finishes. None of these waits has an end of its own: a NOT_ESTABLISHED wait asks the
+ *    dispatch of the same user finishes - locally, or on ANY instance (its owner publishes the user's id on
+ *    POST_RESPONSE_LANE_DONE_CHANNEL after the fenced ACK; the backoff stays the fallback, the valve the last resort). None of these waits has an end of its own: a NOT_ESTABLISHED wait asks the
  *    FrontierRecoveryPort each time it crosses POST_RESPONSE_FRONTIER_WAIT_CEILING_MS and keeps waiting. NEVER (the
  *    permanent failure) dispatches at once with the frontier FINAL (Addendum A-4): the dispatcher runs every
  *    frontier-independent stage and ends SKIPPED / FRONTIER_NOT_ESTABLISHED if it is still not established. The
@@ -112,7 +138,8 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
   private resumeRetry: (() => void) | undefined;
   private readonly retryDelayMs = boundedRetryDelay(process.env.POST_RESPONSE_REDIS_RETRY_MS);
   private readonly concurrency = postResponseConcurrency();
-  private readonly capacity = 2 * this.concurrency;
+  private readonly capacity = postResponseHoldLimit();
+  private readonly userHoldLimit = postResponseUserHoldLimit();
   private readonly frontierWaitCeilingMs = postResponseFrontierWaitCeilingMs();
   private readonly held = new Map<string, HeldEntry>();
   private readonly busyLanes = new Set<string>();
@@ -135,6 +162,7 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
   onModuleInit(): void { if (this.redis.enabled && process.env.NODE_ENV !== 'test') this.task = this.run(); }
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
+    this.redis.setLaneDoneHandler?.(undefined);
     this.interruptRetry();
     if (this.scheduleTimer) clearTimeout(this.scheduleTimer);
     this.scheduleTimer = undefined;
@@ -147,6 +175,8 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
     await this.redis.close().catch(() => undefined);
   }
   private async run(): Promise<void> {
+    // Defect 2: the subscription is opened by the adapter with each connection and closed with it.
+    if (!this.stopped) this.redis.setLaneDoneHandler?.(userId => this.laneDone(userId));
     while (!this.stopped) {
       try {
         await this.redis.connect();
@@ -178,14 +208,42 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
       // An entry already held here (a self-reclaim) stays as it is; nothing is admitted after the stop.
       if (this.stopped || this.held.has(entry.id)) continue;
       const parsed = parseDelivery(entry.envelope);
+      const lane = parsed.userId ?? `entry:${entry.id}`;
       this.held.set(entry.id, {
-        id: entry.id, envelope: entry.envelope, lane: parsed.userId ?? `entry:${entry.id}`, subject: parsed.subject,
+        id: entry.id, envelope: entry.envelope, lane, subject: parsed.subject,
         kind: 'NEW', dueAt: 0, readinessBackoffMs: POST_RESPONSE_READINESS_POLICY.firstBackoffMs,
         retryBackoffMs: POST_RESPONSE_RETRY_POLICY.firstBackoffMs, running: false, lost: false, refreshing: true,
         notEstablishedMs: 0, notEstablishedAt: null, pendingPredecessorTurnId: null, waitReason: null, waitStartedAt: 0, frontierFinal: null,
       });
+      this.enforceUserHoldLimit(lane);
     }
     if (this.held.size > 0) this.ensureHeartbeat();
+    this.wake();
+  }
+  /**
+   * Defect 1: a user over POST_RESPONSE_USER_HOLD_LIMIT here gets ONE entry let go - not acknowledged, so it stays pending and
+   * comes back through the normal 30 s reclaim. Usually that is the entry just read (the user's newest). Never a running entry,
+   * and never one another held entry of this user is known to wait for (its pending predecessor), so a predecessor read late
+   * (an out-of-order publication, or one reclaimed from a dead owner) is kept and the successor it unblocks is let go instead:
+   * the held entries of a user are always the ones that can run first.
+   */
+  private enforceUserHoldLimit(lane: string): void {
+    const own = [...this.held.values()].filter(entry => entry.lane === lane);
+    if (own.length <= this.userHoldLimit) return;
+    const awaited = new Set(own.map(entry => entry.pendingPredecessorTurnId).filter((turnId): turnId is string => turnId !== null));
+    let candidate: HeldEntry | undefined;
+    for (const entry of own) {
+      if (entry.running || (entry.subject && awaited.has(entry.subject.turnId))) continue;
+      if (!candidate || byStreamOrder(entry, candidate) > 0) candidate = entry;
+    }
+    if (!candidate) return;
+    this.telemetry?.recordPostResponseDispatch('event','user_hold_released');
+    this.drop(candidate);
+  }
+  /** Defect 2: a dispatch of this user finished on SOME instance (fenced ACK): the user's waiting entries are re-checked at once. */
+  private laneDone(userId: string): void {
+    if (this.stopped) return;
+    this.recheckLane(userId);
     this.wake();
   }
   /** Schedules on a later microtask, once: a finishing attempt never re-enters the scheduler synchronously. */
@@ -243,6 +301,8 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
       if (!this.held.has(entry.id) || entry.lost || entry.running) continue;
       const verdict = await this.check(entry);
       if (this.stopped) return;
+      // Let go while it was being checked (the per-user hold limit): it belongs to the reclaim now.
+      if (!this.held.has(entry.id)) continue;
       if (verdict === 'GONE') { this.drop(entry); continue; }
       if (verdict === 'WAIT') { this.notReady(entry); continue; }
       if (await this.execute(entry)) this.recheckLane(lane);
@@ -363,6 +423,9 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
     }
     this.telemetry?.recordPostResponseDispatch('ack', acked ? 'success' : 'ownership_lost');
     this.drop(entry);
+    // Defect 2: only after a successful OWNER ACK of a terminal dispatch, and only a user UUID (opaque, never logged). Best
+    // effort: a failed publish leaves the other instances on their readiness backoff.
+    if (acked && UUID.test(entry.lane)) void this.redis.publishLaneDone?.(entry.lane)?.catch(() => undefined);
   }
   private notReady(entry: HeldEntry): void {
     if (entry.lost) { this.drop(entry); return; }
@@ -428,18 +491,35 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
     if (this.beating) return;
     this.beating = true;
     this.beat = (async () => {
+      // Defect 1 (a hold of up to POST_RESPONSE_HOLD_LIMIT): one fenced round trip per beat when the adapter offers it. The
+      // ids are taken and sent in the same turn, so nothing whose ACK has started is in the batch (that ACK awaits this beat).
+      if (this.redis.touchMany) {
+        const due = [...this.held.values()].filter(entry => !entry.lost && entry.refreshing);
+        if (due.length === 0) return;
+        let owned: readonly boolean[];
+        try {
+          owned = await this.redis.touchMany(due.map(entry => entry.id));
+        } catch {
+          return; // next beat
+        }
+        if (owned.length !== due.length) return; // an unexpected reply proves nothing: next beat
+        due.forEach((entry, index) => { if (owned[index] === false) this.ownershipLost(entry); });
+        return;
+      }
       for (const entry of [...this.held.values()]) {
         if (!this.held.has(entry.id) || entry.lost || !entry.refreshing) continue;
         // false: another consumer legitimately owns it now - stop refreshing it. A transport failure is retried next beat.
         try {
-          if (!await this.redis.touch(entry.id)) {
-            entry.lost = true;
-            this.telemetry?.recordPostResponseDispatch('event','ownership_lost');
-            if (!entry.running) this.drop(entry);
-          }
+          if (!await this.redis.touch(entry.id)) this.ownershipLost(entry);
         } catch { /* next beat */ }
       }
     })().finally(() => { this.beating = false; });
+  }
+  private ownershipLost(entry: HeldEntry): void {
+    if (!this.held.has(entry.id) || entry.lost) return; // already let go or acknowledged meanwhile
+    entry.lost = true;
+    this.telemetry?.recordPostResponseDispatch('event','ownership_lost');
+    if (!entry.running) this.drop(entry);
   }
   private async stopHeartbeat(): Promise<void> {
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
