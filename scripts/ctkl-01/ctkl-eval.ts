@@ -85,7 +85,7 @@ const RESULT = process.env.CTKL_RESULT ?? '';
 if (!RESULT) throw new Error('NOT RUN: CTKL_RESULT is required');
 const REVIEW = process.env.CTKL_REVIEW_PACKET ?? '';
 const STAGES = new Set((process.env.CTKL_STAGES ?? 'embed,reply,roles').split(',').map((s) => s.trim()).filter(Boolean));
-for (const s of STAGES) if (!['embed', 'reply', 'roles'].includes(s)) throw new Error(`NOT RUN: unknown stage ${s}`);
+for (const s of STAGES) if (!['embed', 'reply', 'roles', 'calibrate'].includes(s)) throw new Error(`NOT RUN: unknown stage ${s}`);
 const USER = '11111111-1111-4111-8111-111111111111';
 const log = (line: string) => console.log(`[ctkl-01 eval] ${line}`);
 
@@ -538,6 +538,50 @@ async function stageRoles(): Promise<Json> {
       rolesWithStrictFindings: [...new Set(rows.filter((r) => r.strictSchemaFindings.some((f: string) => !f.startsWith('keyword:'))).map((r) => `${r.role}.${r.method}`))] } };
 }
 
+// ================================================================================================ stage: calibrate
+// CTKL-01 (the Product Owner's Final Corrective Execution directive, 2026-12-05, §2 / §4): the APPROVED configuration only
+// (text-embedding-3-small at 768 dimensions), over the SYNTHETIC semantic calibration corpus (semantic-calibration-corpus.json:
+// Egyptian Arabic, MSA and English; paraphrase, implicit, historical, lexical distractor, negation, correction, unrelated).
+// Readings are embedded in index batches, each query alone at the production query bound (as the meaning door does). The
+// VECTORS of this synthetic corpus are written beside the result (calibration-vectors-*.json) for the OFFLINE rule
+// evaluation (scripts/ctkl-01/semantic-calibration-evaluate.mjs) - nothing is chosen here.
+interface CalibrationCorpus { readings: Array<{ id: string; text: string }>; queries: Array<{ id: string; text: string }> }
+async function stageCalibrate(): Promise<Json> {
+  const corpus = JSON.parse(readFileSync(join(__dirname, 'semantic-calibration-corpus.json'), 'utf8')) as CalibrationCorpus;
+  const settings = readReadingEmbeddingsSettings({ ...process.env, READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: '768' } as NodeJS.ProcessEnv);
+  if (!settings || settings.configuration.dimensions !== 768) throw new Error('calibrate: the settings did not select 768 dimensions');
+  const embedder: ReadingEmbedder = createReadingEmbedder(settings, process.env, accounting);
+  const vectors: Record<string, number[]> = {};
+  const batchMs: number[] = []; const queryMs: number[] = []; const failures: Record<string, number> = {};
+  for (let i = 0; i < corpus.readings.length; i += MAX_READING_EMBEDDING_BATCH) {
+    const batch = corpus.readings.slice(i, i + MAX_READING_EMBEDDING_BATCH);
+    const r = await withAttempts(() => attributed(() => embedder.embed(batch.map((x) => x.text), { timeoutMs: settings.indexTimeoutMs })));
+    if (r.error) { const f = failureOf(r.error); failures[f] = (failures[f] ?? 0) + 1; if (f === 'GUARD_REFUSED') return { incomplete: 'guard refused' }; continue; }
+    batchMs.push(r.ms); batch.forEach((x, k) => { vectors[x.id] = r.value![k]; });
+  }
+  let queryTimeoutsAtProductionBound = 0;
+  for (const q of corpus.queries) {
+    let r = await withAttempts(() => attributed(() => embedder.embed([q.text], { timeoutMs: settings.queryTimeoutMs })));
+    if (r.error) {
+      const f = failureOf(r.error); failures[f] = (failures[f] ?? 0) + 1;
+      if (f === 'GUARD_REFUSED') return { incomplete: 'guard refused' };
+      queryTimeoutsAtProductionBound += 1;
+      r = await withAttempts(() => attributed(() => embedder.embed([q.text], { timeoutMs: settings.indexTimeoutMs })));
+      if (r.error) { const g = failureOf(r.error); failures[`retry:${g}`] = (failures[`retry:${g}`] ?? 0) + 1; continue; }
+    } else queryMs.push(r.ms);
+    vectors[q.id] = r.value![0];
+  }
+  const missing = [...corpus.readings, ...corpus.queries].filter((x) => !vectors[x.id]).map((x) => x.id);
+  const vectorsPath = RESULT.replace(/result-([^/\\]+)\.json$/u, 'calibration-vectors-$1.json');
+  if (vectorsPath === RESULT) throw new Error('calibrate: cannot name the vectors file');
+  writeFileSync(vectorsPath, JSON.stringify({ schema: 'CTKL01_CALIBRATION_VECTORS_V1', model: settings.configuration.model, dimensions: 768,
+    note: 'Vectors of the SYNTHETIC calibration corpus only.', vectors }));
+  return { model: settings.configuration.model, dimensions: 768, readings: corpus.readings.length, queries: corpus.queries.length, missing,
+    queryTimeoutMs: settings.queryTimeoutMs, indexTimeoutMs: settings.indexTimeoutMs, queryTimeoutsAtProductionBound, failures,
+    batchLatencyMs: latency(batchMs), queryLatencyMs: latency(queryMs), vectorsFile: vectorsPath.split(/[\\/]/u).pop(),
+    ...(missing.length ? { incomplete: `${missing.length} texts without a vector` } : {}) };
+}
+
 // ================================================================================================ main
 async function main() {
   const self = await guard!.selfTest();
@@ -548,7 +592,7 @@ async function main() {
       selfTest: { allBlocked: self.allBlocked, probes: self.results.length }, scrubbedEnvNames: guard!.run.scrubbed },
     stageCostUsd: {} as Json };
   const review: Json[] = [];
-  const stages: Array<[string, () => Promise<Json>]> = [['embed', stageEmbed], ['reply', () => stageReply(review)], ['roles', stageRoles]];
+  const stages: Array<[string, () => Promise<Json>]> = [['embed', stageEmbed], ['reply', () => stageReply(review)], ['roles', stageRoles], ['calibrate', stageCalibrate]];
   for (const [name, fn] of stages) {
     if (!STAGES.has(name)) continue;
     const before = guard!.spend().attempts.length;
@@ -566,7 +610,7 @@ async function main() {
   if (REVIEW) { mkdirSync(dirname(REVIEW), { recursive: true }); writeFileSync(REVIEW, JSON.stringify({ note: 'SYNTHETIC conversations only; for human review.', mode: guard!.mode, replies: review }, null, 2)); }
   const t = guard!.totals();
   log(`done: ${t.attempts} provider attempts, settled USD ${t.settledUsd.toFixed(6)} of cap ${t.capUsd}; result written`);
-  const incomplete = ['embed', 'reply', 'roles'].filter((s) => STAGES.has(s) && (result[s]?.incomplete || result[s]?.error));
+  const incomplete = ['embed', 'reply', 'roles', 'calibrate'].filter((s) => STAGES.has(s) && (result[s]?.incomplete || result[s]?.error));
   process.exitCode = incomplete.length || result.guardRefusalsDuringRun.length ? 1 : 0;
 }
 
