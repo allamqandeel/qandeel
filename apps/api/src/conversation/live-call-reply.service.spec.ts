@@ -93,6 +93,7 @@ describe('S8B-05 CP2 the call context window (C2 + D-05-08) and the empty-reply 
 
 function harness(options: {
   safety?: Partial<SafetyResponseGateResult>; realGate?: boolean; window?: unknown[]; retrieval?: unknown[]; retrievalDelayMs?: number; storeFails?: boolean; stream?: 'COMPLETE' | 'THROW'; windowFails?: number;
+  hypothesis?: unknown; readingSupply?: { recordReadingSupply: jest.Mock };
 } = {}) {
   const correlation = new CorrelationService();
   const telemetry = new TelemetryService(correlation);
@@ -121,7 +122,7 @@ function harness(options: {
   const memoryRetrieve = jest.fn().mockResolvedValue([]);
   const gatherer = new BoundedForegroundIntelligenceGathererService(
     { retrieve: memoryRetrieve } as unknown as MemoryRetrieverService,
-    { build: jest.fn().mockResolvedValue({ coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as HypothesisReasoningContextService,
+    { build: jest.fn().mockResolvedValue(options.hypothesis ?? { coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as HypothesisReasoningContextService,
     correlation, telemetry,
   );
   const preferences = new InteractionPreferencesService({ read: jest.fn().mockResolvedValue([]) } as unknown as InteractionPreferencesRepository);
@@ -139,7 +140,7 @@ function harness(options: {
   };
   const binding = new LiveCallConversationBinding();
   const service = new LiveCallReplyService(binding, dataApi, safety, new BehavioralResponsePolicyService(), preferences, gatherer,
-    new IntegratedContextBudgetAssemblerService(telemetry), router);
+    new IntegratedContextBudgetAssemblerService(telemetry), router, options.readingSupply as never);
   const order: string[] = [];
   const released: string[] = [];
   const reply = (content = 'فاكر رقم الرحلة اللي قلتلك عليه؟') => {
@@ -158,6 +159,31 @@ function harness(options: {
   };
   return { service, binding, dataApi, paths, safety, router, requests, streamOptions, memoryRetrieve, order, released, reply };
 }
+
+describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
+  const context = { contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 2, includedHypothesisCount: 1, truncated: true, hypotheses: [{ statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'USER_PROPOSED' as const, status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0, assumptions: [], disconfirmingConditions: [], confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 } }] };
+  const selection = [{ hypothesisId: 'reading-a', selectedBy: 'TOPIC_CONTINUITY' as const, included: true, retrievedBy: ['TOPIC_CONTINUITY' as const], fusedRank: 1, outcome: 'INCLUDED' as const }, { hypothesisId: 'reading-b', selectedBy: 'RECENT' as const, included: false, retrievedBy: ['RECENT' as const], fusedRank: 2, outcome: 'BUDGET' as const }];
+
+  it('records, for the call USER half, exactly the Readings the COMPLETE reply received; fail-soft', async () => {
+    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true) };
+    const h = harness({ hypothesis: { coverageState: 'AVAILABLE', context, selection }, readingSupply });
+    expect((await h.reply()).kind).toBe('COMPLETE');
+    expect(h.requests[0].hypothesisContext).toEqual(context);
+    expect(readingSupply.recordReadingSupply).toHaveBeenCalledTimes(1);
+    expect(readingSupply.recordReadingSupply).toHaveBeenCalledWith({ sourceTurnId: TURN, hypothesisIds: ['reading-a'] });
+
+    const failing = { recordReadingSupply: jest.fn().mockRejectedValue(new Error('down')) };
+    expect((await harness({ hypothesis: { coverageState: 'AVAILABLE', context, selection }, readingSupply: failing }).reply()).kind).toBe('COMPLETE');
+  });
+
+  it('records nothing for a failed reply, an empty context, or a context without a grounded selection', async () => {
+    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true) };
+    expect((await harness({ hypothesis: { coverageState: 'AVAILABLE', context, selection }, readingSupply, stream: 'THROW' }).reply()).kind).toBe('FAILED');
+    expect((await harness({ readingSupply }).reply()).kind).toBe('COMPLETE');
+    expect((await harness({ hypothesis: { coverageState: 'AVAILABLE', context }, readingSupply }).reply()).kind).toBe('COMPLETE');
+    expect(readingSupply.recordReadingSupply).not.toHaveBeenCalled();
+  });
+});
 
 describe('S8B-05 CP2 the LIVE_CALL REALTIME reply (contract §5, §10)', () => {
   it('binds itself only when its router streams', () => {

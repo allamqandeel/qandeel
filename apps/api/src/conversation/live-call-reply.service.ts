@@ -14,6 +14,8 @@ import { BEHAVIORAL_RESPONSE_POLICY, type BehavioralResponsePolicy } from './beh
 import { resolveConversationLocale } from './conversation-turn-locale';
 import { SAFETY_RESPONSE_GATE, type SafetyResponseGate, type SafetyResponseGateResult } from './safety-response-gate.types';
 import { SupabaseDataApiService } from './supabase-data-api.service';
+import { ConversationRepository } from './conversation.repository';
+import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
 
 /** S8B-05 CP2 (contract §5, L1): the live call's own streaming router (REALTIME); null where no call reply may be generated. */
 export const LIVE_CALL_MODEL_ROUTER = Symbol('LIVE_CALL_MODEL_ROUTER');
@@ -158,6 +160,10 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     private readonly foregroundIntelligenceGatherer: BoundedForegroundIntelligenceGathererService,
     private readonly integratedContextBudget: IntegratedContextBudgetAssemblerService,
     @Optional() @Inject(LIVE_CALL_MODEL_ROUTER) private readonly router: ModelRouter | null = null,
+    // CTKL-01 CP-2 (D-CTKL-11, the live-call supply path): what the call's reply received is recorded for the call's USER
+    // half exactly as for a written turn (record_turn_reading_supply_v2; the half is a GENERATING USER turn while its reply
+    // streams). Optional: a runtime without it (unit tests) records nothing.
+    @Optional() @Inject(ConversationRepository) private readonly readingSupply: Pick<ConversationRepository, 'recordReadingSupply'> | null = null,
   ) {}
 
   onModuleInit(): void {
@@ -281,11 +287,21 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
           hints: streamed.hints.filter((hint) => hint.at > tailStart).map((hint) => ({ word: hint.word, at: hint.at - tailStart })),
         });
       }
+      // CTKL-01 CP-2 (D-CTKL-11): only a COMPLETE reply, only the Readings the FINAL request carried (the QIR-004 rule), and
+      // fail-soft: the reply stands. Retrieval forms nothing; the record is read only once the half completed.
+      await this.recordReadingSupply(request.userTurnId, hypothesis, assembled.request.hypothesisContext !== undefined);
       return { kind: 'COMPLETE', stages, context };
     } catch {
       mark('generation_end');
       return { kind: 'FAILED', stages, context };
     }
+  }
+
+  private async recordReadingSupply(userTurnId: string, hypothesis: HypothesisReasoningContextResult | undefined, sent: boolean): Promise<void> {
+    if (!this.readingSupply || !sent || hypothesis?.coverageState !== 'AVAILABLE' || hypothesis.selection === undefined) return;
+    const included = hypothesis.selection.filter((item) => item.included).map((item) => item.hypothesisId);
+    if (included.length === 0) return;
+    try { await this.readingSupply.recordReadingSupply({ sourceTurnId: userTurnId, hypothesisIds: included }); } catch { /* fail-soft: the reply stands */ }
   }
 
   /**
