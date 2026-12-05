@@ -93,6 +93,15 @@ function measure(policy, population, poolOf = () => current) {
 }
 const table = Object.fromEntries(Object.entries(POPULATIONS).map(([name, pop]) => [name, Object.fromEntries(Object.entries(POLICIES).map(([p, f]) => [p, measure(f, pop)]))]));
 
+// C-2 (review): the bar was CHOSEN to coincide, at n = 170, with Z(3.25) - the per-turn rule fitted on the TRAIN split of
+// semantic-calibration-evaluate.mjs (query number's last digit 0-6 TRAIN, 7-9 HELD-OUT). Every adaptive figure over ALL
+// queries is therefore partly in-sample; HELD-OUT is the only out-of-sample evidence, and it is small.
+const splitOf = (t) => (Number(t.id.replace(/\D/gu, '')) % 10 <= 6 ? 'TRAIN' : 'HELD_OUT');
+const bySplit = Object.fromEntries(['TRAIN', 'HELD_OUT', 'ALL'].map((name) => [name, Object.fromEntries(Object.entries(POPULATIONS).map(([pop, members]) => {
+  const subset = name === 'ALL' ? members : members.filter((t) => splitOf(t) === name);
+  return [pop, Object.fromEntries(Object.entries(POLICIES).map(([p, fn]) => [p, measure(fn, subset)]))];
+}))]));
+
 // Sensitivity to n: every turn keeps its own gold; the rest of the person is a seeded sample of the other current Readings.
 function prng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const sensitivity = {};
@@ -126,7 +135,9 @@ const precisionOf = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => 
 const out = { schema: 'CTKL01_RETRIEVAL_USEFULNESS_OFFLINE_V1', label: 'REAL PROVIDER vectors (reused, record §18.3) - OFFLINE arithmetic, synthetic corpus',
   dimensions, currentReadings: current.length, supersededReadings: corpus.readings.length - current.length, doorBound: DOOR_BOUND,
   bar: Number(Math.sqrt(2 * Math.log(current.length)).toFixed(4)), populations: Object.fromEntries(Object.entries(POPULATIONS).map(([k, v]) => [k, v.length])),
-  table, sensitivity, evidenceByRank: precisionOf(byRank), evidenceByMargin: precisionOf(byEvidence),
+  table, bySplit, sensitivity, evidenceByRank: precisionOf(byRank), evidenceByMargin: precisionOf(byEvidence),
+  splitNote: 'TRAIN = query number last digit 0-6, HELD_OUT = 7-9 (semantic-calibration-evaluate.mjs). The bar coincides at n = 170 with Z(3.25) fitted on TRAIN: ALL and TRAIN adaptive figures are partly in-sample; HELD_OUT is out-of-sample but small (a gain there within noise).',
+  sensitivityNote: 'the n = 20..120 pools keep every turn\'s own gold (which inflates recall); only n = 170 is a real person-sized pool: the bar\'s scaling with n is NOT validated',
   note: 'tokens are the A3 estimate of the statement text only (the rendered item is larger); MULTI_NO_LEX uses the stated lexical proxy, not the 0171 tokenizer' };
 if (outPath) writeFileSync(outPath, JSON.stringify(out, null, 2));
 console.log(`${out.label}; n = ${current.length}, bar = ${out.bar}`);
@@ -134,5 +145,13 @@ for (const [name, rows] of Object.entries(table)) {
   console.log(`\n${name} (n=${POPULATIONS[name].length})`);
   for (const [p, x] of Object.entries(rows)) console.log(`  ${p.padEnd(30)} recall=${x.recall} full=${x.fullCoverage} offered/turn=${x.offeredPerTurn} (max ${x.maxOffered}) precision=${x.precision} irrelevant/turn=${x.irrelevantPerTurn} hardNeg=${x.hardNegativeOfferedRate} superseded=${x.supersededOffered} tokens=${x.estTokensOfferedPerTurn}${x.goldWithinBreadth !== undefined ? ` breadth=${x.goldWithinBreadth}` : ''}`);
 }
-console.log('\nsensitivity to n', JSON.stringify(sensitivity, null, 1));
+console.log('\nTRAIN / HELD-OUT / ALL (the bar coincides with the TRAIN-fitted Z(3.25) at n = 170: ALL and TRAIN are partly in-sample)');
+for (const pop of ['ALL_GOLD', 'MULTI_NO_LEX', 'UNRELATED', 'PARAPHRASE', 'IMPLICIT', 'HISTORICAL', 'NEGATION', 'CORRECTION', 'LEXICAL_DISTRACTOR', 'PEOPLE', 'CROSS_TOPIC']) {
+  for (const name of ['TRAIN', 'HELD_OUT', 'ALL']) {
+    const row = bySplit[name][pop];
+    const k1 = row['FIXED k=1 (0218, provisional)']; const ad = row['ADAPTIVE (0227)']; const k8 = row['FIXED k=8'];
+    console.log(`  ${pop.padEnd(19)} ${name.padEnd(8)} n=${String(k1.n).padStart(3)}  recall k1=${k1.recall} k8=${k8.recall} adaptive=${ad.recall}  offered/turn k1=${k1.offeredPerTurn} adaptive=${ad.offeredPerTurn}  hardNeg adaptive=${ad.hardNegativeOfferedRate}`);
+  }
+}
+console.log('\nsensitivity to n (pools keep each turn\'s gold - inflated; only n = 170 is real)', JSON.stringify(sensitivity, null, 1));
 console.log('evidence by rank', JSON.stringify(out.evidenceByRank), '\nevidence by margin', JSON.stringify(out.evidenceByMargin));
