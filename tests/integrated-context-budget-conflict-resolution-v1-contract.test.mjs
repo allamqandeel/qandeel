@@ -577,7 +577,11 @@ function assertIntegratedContextBudgetContract(world) {
     'fails the turn CLOSED with ZERO provider calls when the canonical conversation shape is malformed',
     'sends the always-present integration authority charter with every provider-generating turn',
     // QIR-004 Fix 01 regression matrix.
-    'uses a Hypothesis fixture the canonical Hypothesis Runtime could really produce',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0215, 2026-12-05; the Product Owner's Corrective Execution directive,
+    // §3; a declared re-anchor): the canonical builder now spends its budget on THIS slice in its bytes, so it can no
+    // longer produce an over-slice package; the realizability control proves the items canonical per field and that the
+    // builder's own measure would not offer them. Same control, renamed to what it now proves.
+    'uses Hypothesis items inside every canonical per-field cap, measured by the rule the real builder applies',
     'records available but NEVER consumed when the QIR-004 package budget omits a legitimately AVAILABLE Hypothesis',
     'still records consumed exactly once when the package fits and provider generation succeeds',
     'records no consumed outcome when provider generation fails',
@@ -875,7 +879,7 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
       orchestratorSpec: shipped.orchestratorSpec.replaceAll('records available but NEVER consumed when the QIR-004 package budget omits a legitimately AVAILABLE Hypothesis', 'skipped'),
     }],
     ['the canonical-realizability control was gutted from the orchestrator spec', {
-      orchestratorSpec: shipped.orchestratorSpec.replaceAll('uses a Hypothesis fixture the canonical Hypothesis Runtime could really produce', 'skipped'),
+      orchestratorSpec: shipped.orchestratorSpec.replaceAll('uses Hypothesis items inside every canonical per-field cap, measured by the rule the real builder applies', 'skipped'),
     }],
     ['the QIR-004 telemetry stopped being fail-soft', {
       assembler: shipped.assembler.replace('} catch { /* fail-soft: telemetry can never change assembly or the turn */ }', '}'),

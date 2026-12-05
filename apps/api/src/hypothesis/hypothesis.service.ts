@@ -4,7 +4,7 @@ import { EvidenceService } from '../memory/evidence.service';
 import { canTransitionHypothesis } from './hypothesis-lifecycle';
 import { MAX_RELIANCE_READ_IDS, projectEvidenceReliance, reliableOnly, type HypothesisEvidenceChange } from './hypothesis-evidence-reliance';
 import { HypothesisRepository } from './hypothesis.repository';
-import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_READING_CONTEXT_RECENT, MAX_READING_CONTEXT_RELATED, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type CreateHypothesisInput, type EvidenceRole, type HypothesisReadingContextRow, ReadingContextQuery, type HypothesisRecord, type HypothesisStatus, type HypothesisView } from './hypothesis.types';
+import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_READING_CONTEXT_DOOR, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type CreateHypothesisInput, type EvidenceRole, type HypothesisReadingContextRow, ReadingContextQuery, type HypothesisRecord, type HypothesisStatus, type HypothesisView } from './hypothesis.types';
 
 @Injectable()
 export class HypothesisService {
@@ -31,7 +31,7 @@ export class HypothesisService {
    * the turn's terms) - each with its topic's present name and its conversation's day. Read on the caller's own token.
    */
   listReadingContext(token: string, sessionId: string, terms: readonly string[], query: ReadingContextQuery | null = null): Promise<HypothesisReadingContextRow[]> {
-    return this.repository.readReadingContext(token, sessionId, terms, MAX_READING_CONTEXT_RECENT, MAX_READING_CONTEXT_RELATED, query);
+    return this.repository.readReadingContext(token, sessionId, terms, MAX_READING_CONTEXT_DOOR, query);
   }
   /**
    * INTEL-TM-01 (PG-02): the version-pinned reliance of these owned Hypotheses, read after them. Only NONE may be relied

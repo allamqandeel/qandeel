@@ -1,3 +1,4 @@
+import type { ReadingContextRole } from '../hypothesis/reading-context-budget';
 import type { ModelRouterMemoryContext, ProcessingPath } from '../model-router/model-router.types';
 import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
 
@@ -57,6 +58,8 @@ export interface BoundedForegroundIntelligenceGatherInput {
    * grounded reading context of this turn (0213); without it, the unchanged current list.
    */
   readonly sessionId?: string;
+  /** CTKL-01 (0215): whose knowledge token budget the grounded context is built under; the text reply's when absent. */
+  readonly knowledgeRole?: ReadingContextRole;
 }
 
 export interface BoundedForegroundIntelligenceGatherResult {

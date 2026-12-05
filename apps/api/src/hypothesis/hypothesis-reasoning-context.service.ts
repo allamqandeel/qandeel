@@ -4,10 +4,12 @@ import { ConfidenceRepository, MAX_BULK_CONFIDENCE_ROWS } from './confidence.rep
 import { CONFIDENCE_MISSING_INFORMATION_CODES, CONFIDENCE_POLICY_VERSION, type ConfidenceEvaluationRecord } from './confidence.types';
 import { HypothesisService } from './hypothesis.service';
 import { DISCUSSION_FOCUS_WINDOW_MS, HypothesisUserSignalRepository, type HypothesisDiscussionFocusRow } from './hypothesis-user-signal.repository';
-import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_EVIDENCE_LINKS_PER_ROLE, MAX_READING_CONTEXT_CANDIDATES, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type HypothesisReadingContextRow, type HypothesisRecord } from './hypothesis.types';
+import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_READING_DOORS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_EVIDENCE_LINKS_PER_ROLE, MAX_READING_CONTEXT_CANDIDATES, MAX_READING_CONTEXT_DOOR, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type HypothesisReadingContextRow, type HypothesisRecord } from './hypothesis.types';
 import { READING_RANK_COLUMNS, fusedOrder, readingDoorsOf } from './reading-rank-fusion';
+import { DEFAULT_READING_CONTEXT_BUDGETS, READING_CONTEXT_BUDGETS, readingContextLimitBytes, type ReadingContextBudgets } from './reading-context-budget';
+import { hypothesisContextItemBytes, hypothesisRecommendationFixedBytes } from '../model-router/model-router.types';
 import { reliableOnly } from './hypothesis-evidence-reliance';
-import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, MAX_HYPOTHESIS_CONTEXT_STRING_CHARS, MAX_MODEL_HYPOTHESES, type HypothesisReasoningContextResult, type HypothesisReasoningItem, type HypothesisReasoningTurn } from './hypothesis-reasoning-context.types';
+import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, type HypothesisReadingOutcome, type HypothesisReasoningContextResult, type HypothesisReasoningItem, type HypothesisReasoningTurn } from './hypothesis-reasoning-context.types';
 import { MAX_RETRIEVAL_QUERY_TERMS, memoryRetrievalTerms } from '../memory/memory-retrieval-terms';
 import { READING_QUERY_EMBEDDING, type ReadingQueryEmbedding, type ReadingQueryOutcome } from './reading-query-embedding';
 
@@ -20,6 +22,8 @@ export class HypothesisReasoningContextService {
     @Optional() private readonly signals?: HypothesisUserSignalRepository,
     // CTKL-01 (0214): the turn's meaning-door query. Absent (null) unless READING_EMBEDDINGS=openai; it never throws.
     @Optional() @Inject(READING_QUERY_EMBEDDING) private readonly queryEmbedding?: ReadingQueryEmbedding | null,
+    // CTKL-01 (0215): the roles' token budgets; the provisional defaults when a caller composes without the module.
+    @Optional() @Inject(READING_CONTEXT_BUDGETS) private readonly budgets?: ReadingContextBudgets,
   ) {}
 
   async build(userId: string, token: string, turn?: HypothesisReasoningTurn): Promise<HypothesisReasoningContextResult> {
@@ -80,11 +84,22 @@ export class HypothesisReasoningContextService {
       this.validateConfidence(evaluation, userId, target);
       if (!evaluationsByTarget.has(evaluation.target_id)) evaluationsByTarget.set(evaluation.target_id, evaluation);
     }
+    // CTKL-01 Adaptive Knowledge Context (0215): the role's budget is spent on the items in priority order, each counted
+    // exactly as the request carries it (the rendered, escaped package the integrated assembler measures); the budget ends
+    // the list, not a count, and a context built within it is never omitted whole by the atomic slice. A statement already
+    // included is not sent twice. Every candidate here is one the database's doors found for THIS turn.
+    const role = turn?.role ?? 'REPLY';
+    const tokens = (this.budgets ?? DEFAULT_READING_CONTEXT_BUDGETS)[role];
+    const limitBytes = readingContextLimitBytes(tokens);
     const included: HypothesisReasoningItem[] = [];
     const includedIds = new Set<string>();
-    let chars = 0;
+    const outcomes = new Map<string, HypothesisReadingOutcome>(candidates.filter((candidate) => !reliable.includes(candidate)).map(({ id }) => [id, 'WITHHELD']));
+    const statements = new Set<string>();
+    const today = grounded ? { today: dayOf(new Date().toISOString()), timeZone: 'UTC' as const } : {};
+    // The envelope at its longest (every count at its largest, 'false' over 'true'): an upper bound of the one returned.
+    let usedBytes = hypothesisRecommendationFixedBytes({ contractVersion: HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT',
+      coverageState: 'AVAILABLE', candidateHypothesisCount: reliable.length, includedHypothesisCount: reliable.length, truncated: false, hypotheses: [], ...today });
     for (const candidate of ordered) {
-      if (included.length === MAX_MODEL_HYPOTHESES) break;
       this.validateLinks(candidate);
       const evaluation = evaluationsByTarget.get(candidate.id);
       const item: HypothesisReasoningItem = {
@@ -102,20 +117,26 @@ export class HypothesisReasoningContextService {
         ...(underReview.has(candidate.id) ? { userContest: 'UNDER_REVIEW' as const } : {}),
         ...(grounded ? groundingFacets(candidate as HypothesisReadingContextRow) : {}),
       };
-      const itemChars = stringCharacterCount(item);
-      if (chars + itemChars > MAX_HYPOTHESIS_CONTEXT_STRING_CHARS) break;
-      included.push(item); includedIds.add(candidate.id); chars += itemChars;
+      const statement = sameStatement(candidate.statement);
+      if (statements.has(statement)) { outcomes.set(candidate.id, 'REDUNDANT'); continue; }
+      const itemBytes = hypothesisContextItemBytes(item);
+      if (usedBytes + itemBytes > limitBytes) break;
+      included.push(item); includedIds.add(candidate.id); statements.add(statement); outcomes.set(candidate.id, 'INCLUDED'); usedBytes += itemBytes;
     }
-    if (included.length === 0) this.reject();
+    for (const { id } of candidates) if (!outcomes.has(id)) outcomes.set(id, 'BUDGET');
+    // Not even the first item fits the role's budget: the reply goes without this context rather than with a cut item.
+    if (included.length === 0) return { coverageState: 'EMPTY', candidateHypothesisCount: 0 };
     return { coverageState: 'AVAILABLE', context: {
       contractVersion: HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION,
       source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
       candidateHypothesisCount: reliable.length, includedHypothesisCount: included.length,
-      truncated: included.length < reliable.length, hypotheses: included,
-      ...(grounded ? { today: dayOf(new Date().toISOString()), timeZone: 'UTC' as const } : {}),
+      truncated: included.length < reliable.length, hypotheses: included, ...today,
     },
     // D-CTKL-09: why each candidate was selected stays beside the context, never inside it (the model is handed `context`).
-    ...(grounded ? { selection: diagnostics(grounded, candidates, includedIds), meaningDoor: meaning === null ? 'OFF' as const : meaning.state } : {}) };
+    ...(grounded ? {
+      selection: diagnostics(grounded, candidates, outcomes), meaningDoor: meaning === null ? 'OFF' as const : meaning.state,
+      budget: { role, tokens, limitBytes, usedBytes, saturatedDoors: saturatedDoors(grounded) },
+    } : {}) };
   }
 
   /** The exact-version confidence of every candidate, read in pages of the repository's own bound, each page judged. */
@@ -177,12 +198,21 @@ export class HypothesisReasoningContextService {
 
 /** CTKL-01: the words of the turn, as the Memory index tokenizes them (0171) - the one tokenizer of retrieval terms. */
 const termsOf = (content: string): string[] => memoryRetrievalTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
-const READING_SELECTIONS: ReadonlySet<string> = new Set(['RECENT', 'TOPIC_CONTINUITY', 'EVIDENCE_TERMS', 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', 'READING_TERMS', 'MEANING']);
+const READING_SELECTIONS: ReadonlySet<string> = new Set(['RECENT', 'TOPIC_CONTINUITY', 'EVIDENCE_TERMS', 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', 'READING_TERMS', 'MEANING', 'RELATED']);
 /** D-CTKL-09: why each candidate is here (its kind, its doors, its place in the fused order) stays beside the context. */
-function diagnostics(rows: readonly HypothesisReadingContextRow[], fused: readonly HypothesisRecord[], includedIds: ReadonlySet<string>) {
+function diagnostics(rows: readonly HypothesisReadingContextRow[], fused: readonly HypothesisRecord[], outcomes: ReadonlyMap<string, HypothesisReadingOutcome>) {
   const place = new Map(fused.map((row, i) => [row.id, i + 1]));
-  return rows.map((row) => ({ hypothesisId: row.id, selectedBy: row.selection, included: includedIds.has(row.id), retrievedBy: readingDoorsOf(row), fusedRank: place.get(row.id) as number }));
+  return rows.map((row) => {
+    const outcome = outcomes.get(row.id) as HypothesisReadingOutcome;
+    return { hypothesisId: row.id, selectedBy: row.selection, included: outcome === 'INCLUDED', retrievedBy: readingDoorsOf(row), fusedRank: place.get(row.id) as number, outcome };
+  });
 }
+/** CTKL-01 (0215): a door whose rows reached the read's technical bound had more Readings behind it. */
+function saturatedDoors(rows: readonly HypothesisReadingContextRow[]) {
+  return HYPOTHESIS_READING_DOORS.filter((_, i) => rows.filter((row) => row[READING_RANK_COLUMNS[i]] !== null).length >= MAX_READING_CONTEXT_DOOR);
+}
+/** Two statements are the same when they differ only in Unicode form, case or spacing. */
+const sameStatement = (statement: string): string => statement.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 /** The calendar day (UTC) of an instant: the only grain the model is given, never a time. */
 const dayOf = (instant: string): string => new Date(instant).toISOString().slice(0, 10);
@@ -192,4 +222,3 @@ function groundingFacets(row: HypothesisReadingContextRow): Pick<HypothesisReaso
 function validText(value: unknown, max: number): value is string { return typeof value === 'string' && value.length > 0 && value.trim() === value && [...value].length <= max; }
 function validStringList(value: unknown, maxItems: number, maxChars: number): value is string[] { return Array.isArray(value) && value.length <= maxItems && new Set(value).size === value.length && value.every((item) => validText(item, maxChars)); }
 function validIds(value: unknown, max: number): value is string[] { return Array.isArray(value) && value.length <= max && new Set(value).size === value.length && value.every((id) => typeof id === 'string' && id.length > 0); }
-function stringCharacterCount(value: HypothesisReasoningItem): number { return [value.statement, value.type, value.domain, value.scope, value.origin, value.status, ...value.assumptions, ...value.disconfirmingConditions, value.confidence.state, ...[value.topic, value.formedOn, value.lastRevisedOn, value.fromConversationOn].filter((text): text is string => typeof text === 'string'), ...(value.confidence.state === 'EXACT_CURRENT_VERSION_EVALUATED' ? [value.confidence.calibrationState, value.confidence.stability, value.confidence.policyVersion, ...value.confidence.missingInformationCodes] : [])].reduce((sum, text) => sum + [...text].length, 0); }

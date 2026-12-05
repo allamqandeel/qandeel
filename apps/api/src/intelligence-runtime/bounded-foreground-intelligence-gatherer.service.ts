@@ -3,7 +3,8 @@ import type { ModelRouterMemoryContext, ProcessingPath } from '../model-router/m
 import { MemoryRetrieverService } from '../memory/memory-retriever.service';
 import { MemoryDataApiError } from '../memory/memory-data-api.service';
 import { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
-import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, MAX_MODEL_HYPOTHESES, type HypothesisReasoningContext, type HypothesisReasoningContextResult, type HypothesisReasoningTurn } from '../hypothesis/hypothesis-reasoning-context.types';
+import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvariantError, type HypothesisReasoningContext, type HypothesisReasoningContextResult, type HypothesisReasoningTurn } from '../hypothesis/hypothesis-reasoning-context.types';
+import { MAX_READING_CONTEXT_CANDIDATES } from '../hypothesis/hypothesis.types';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
 import {
@@ -105,7 +106,7 @@ function isCanonicalAvailableHypothesisContext(context: unknown): context is Hyp
   if (context === null || typeof context !== 'object' || Array.isArray(context)) return false;
   const record = context as Record<string, unknown>;
   const hypotheses = record.hypotheses;
-  if (!Array.isArray(hypotheses) || hypotheses.length === 0 || hypotheses.length > MAX_MODEL_HYPOTHESES) return false;
+  if (!Array.isArray(hypotheses) || hypotheses.length === 0 || hypotheses.length > MAX_READING_CONTEXT_CANDIDATES) return false;
   if (!hypotheses.every((item) => item !== null && typeof item === 'object' && !Array.isArray(item))) return false;
   const candidateCount = record.candidateHypothesisCount;
   return record.contractVersion === HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION
@@ -175,7 +176,7 @@ function classifyHypothesisResult(value: unknown): HypothesisForegroundOutcome {
  */
 /** CTKL-01 (D-CTKL-04): the turn the Hypothesis read is grounded in - only when the caller named its conversation. */
 const turnOf = (input: BoundedForegroundIntelligenceGatherInput): HypothesisReasoningTurn | undefined =>
-  input.sessionId === undefined ? undefined : { sessionId: input.sessionId, content: input.content };
+  input.sessionId === undefined ? undefined : { sessionId: input.sessionId, content: input.content, role: input.knowledgeRole ?? 'REPLY' };
 
 @Injectable()
 export class BoundedForegroundIntelligenceGathererService {

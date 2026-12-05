@@ -65,22 +65,30 @@ describe('CTKL-01 Reading embedding index cycle (0214)', () => {
 describe('CTKL-01 the turn\'s meaning query (0214)', () => {
   it('QUERIED with the configured model and dimensions; NO_QUERY for an empty turn without a call; DEGRADED on failure, never a throw', async () => {
     const embedder = fakeReadingEmbedder(768);
-    const query = readingQueryEmbedding(embedder, 1_000);
+    const query = readingQueryEmbedding(embedder, 1_000, 0.25);
     const queried = await query.embedQuery('الشغل');
     expect(queried.state).toBe('QUERIED');
-    if (queried.state === 'QUERIED') expect(queried.query).toMatchObject({ model: 'text-embedding-3-small', dimensions: 768 });
+    if (queried.state === 'QUERIED') expect(queried.query).toMatchObject({ model: 'text-embedding-3-small', dimensions: 768, minSimilarity: 0.25 });
     await expect(query.embedQuery('   ')).resolves.toEqual({ state: 'NO_QUERY' });
     expect(embedder.calls).toBe(1);
-    await expect(readingQueryEmbedding(fakeReadingEmbedder(768, { fail: () => true }), 1_000).embedQuery('x')).resolves.toEqual({ state: 'DEGRADED' });
+    await expect(readingQueryEmbedding(fakeReadingEmbedder(768, { fail: () => true }), 1_000, 0.25).embedQuery('x')).resolves.toEqual({ state: 'DEGRADED' });
     const wrongLength: ReadingEmbedder = { configuration: embedder.configuration, embed: async () => [[1, 0]] };
-    await expect(readingQueryEmbedding(wrongLength, 1_000).embedQuery('x')).resolves.toEqual({ state: 'DEGRADED' });
+    await expect(readingQueryEmbedding(wrongLength, 1_000, 0.25).embedQuery('x')).resolves.toEqual({ state: 'DEGRADED' });
+  });
+
+  it('CTKL-01 (0215): with no calibrated floor the door is UNCALIBRATED - nothing is embedded, nothing is spent', async () => {
+    const embedder = fakeReadingEmbedder(768);
+    const query = readingQueryEmbedding(embedder, 1_000, null);
+    await expect(query.embedQuery('الشغل')).resolves.toEqual({ state: 'UNCALIBRATED' });
+    await expect(query.embedQuery('   ')).resolves.toEqual({ state: 'NO_QUERY' });
+    expect(embedder.calls).toBe(0);
   });
 
   it('a slow provider is cut at the timeout and aborted', async () => {
     let aborted = false;
     const slow: ReadingEmbedder = { configuration: fakeReadingEmbedder(512).configuration, embed: (_texts, options) => new Promise((_, reject) => { options.signal?.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')); }); }) };
     const started = Date.now();
-    await expect(readingQueryEmbedding(slow, 60).embedQuery('x')).resolves.toEqual({ state: 'DEGRADED' });
+    await expect(readingQueryEmbedding(slow, 60, 0.25).embedQuery('x')).resolves.toEqual({ state: 'DEGRADED' });
     expect(aborted).toBe(true);
     expect(Date.now() - started).toBeLessThan(2_000);
   });

@@ -53,6 +53,7 @@ import { createPersonalReplayRuntime, runVerifier } from './replay-personal-veri
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
 import { HYBRID_READ_PROBE } from './reading-embedding-cost-family-0214.mjs';
+import { ADAPTIVE_READ_PROBE } from './reading-context-adaptive-0215.mjs';
 
 /** Performance evidence (printed as `0213 EVIDENCE {...}`, like 0208's): the new reads against the baseline they replace. */
 const evidence = {};
@@ -310,7 +311,9 @@ async function verifyCatalogue(report) {
       // role (v2, its exact superset, is the one read path; 0214's own verifier proves v2 = v1 row for row without a query).
       [KNOWLEDGE, true, ['authenticated']], [CONTEXT, true, (await rows(HYBRID_READ_PROBE))[0].v2 ? [] : ['authenticated']],
       [BACKGROUND, true, ['service_role']], [BACKGROUND_IDS, true, ['service_role']], [BATCH_CORE, true, []],
-      [SUPPLY, true, ['service_role']], [PROPOSE, true, ['service_role']], [PERSIST_REL, true, []], [GEN_WRAPPER, true, ['service_role']],
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0215, 2026-12-05): 0215 retires v1 of the supply from every
+      // role (v2, the same law for one to 384 Readings, is the one supply path; 0215's own verifier proves it).
+      [SUPPLY, true, (await rows(ADAPTIVE_READ_PROBE))[0].v3 ? [] : ['service_role']], [PROPOSE, true, ['service_role']], [PERSIST_REL, true, []], [GEN_WRAPPER, true, ['service_role']],
     ];
     for (const [fn, definer, granted] of expected) {
       const [p] = await rows('SELECT pg_get_userbyid(proowner) AS owner, prosecdef AS definer, proconfig AS config FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
@@ -1100,7 +1103,10 @@ async function verifyBehaviour(report) {
       await owner();
       // An open USER turn of B (its reply being generated), as the Conversation Runtime leaves it while it finalizes.
       const openTurn = async () => { const t = randomUUID(); await owner(); await q("INSERT INTO public.conversation_turns (id, session_id, user_id, role, status, content) VALUES ($1, $2, $3, 'USER', 'GENERATING', 'x')", [t, convB.session, A]); return t; };
-      const supply = async (turn, ids) => { await asRole('service_role'); const [{ ok }] = await rows(`SELECT ${bare(SUPPLY)}($1, $2::uuid[]) AS ok`, [turn, ids]); await owner(); return ok; };
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0215, 2026-12-05): once 0215 retires v1 from service_role, its
+      // unchanged body is called by its owner (the law it enforces does not depend on the caller's role).
+      const supplyRetired = (await rows(ADAPTIVE_READ_PROBE))[0].v3;
+      const supply = async (turn, ids) => { await asRole(supplyRetired ? 'postgres' : 'service_role'); const [{ ok }] = await rows(`SELECT ${bare(SUPPLY)}($1, $2::uuid[]) AS ok`, [turn, ids]); await owner(); return ok; };
       const inContext = async (h) => { await owner(); return (await rows(`SELECT ${bare(IN_CONTEXT)}($1, $2, $3) AS ok`, [A, convB.session, h]))[0].ok; };
       const contextIds = async () => { await asRole('service_role'); const out = (await rows(`SELECT hypothesis_id FROM ${bare(BACKGROUND_IDS)}($1, $2)`, [A, convB.session])).map((r) => r.hypothesis_id); await owner(); return out; };
       const t1 = await openTurn();

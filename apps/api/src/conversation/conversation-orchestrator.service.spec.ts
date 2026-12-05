@@ -1,6 +1,6 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import type { ModelRouter, ModelRouterRequest } from '../model-router/model-router.types';
-import { composeServerGuidance } from '../model-router/model-router.types';
+import { composeServerGuidance, hypothesisContextItemBytes, hypothesisRecommendationFixedBytes } from '../model-router/model-router.types';
 import { buildHumanIntelligenceProviderSemantics } from '../model-router/human-intelligence-provider-semantics';
 import { ConversationOrchestratorService } from './conversation-orchestrator.service';
 import { ConversationRepository } from './conversation.repository';
@@ -48,7 +48,7 @@ import { HypothesisGenerationService } from '../hypothesis/hypothesis-generation
 import type { HypothesisCandidateGenerator } from '../hypothesis/hypothesis-generation.types';
 import { HypothesisCandidateGeneratorError } from '../hypothesis/hypothesis-candidate-generator-provider.types';
 import { ConfidenceService } from '../hypothesis/confidence.service';
-import { HypothesisReasoningInvariantError, MAX_HYPOTHESIS_CONTEXT_STRING_CHARS, MAX_MODEL_HYPOTHESES } from '../hypothesis/hypothesis-reasoning-context.types';
+import { HypothesisReasoningInvariantError } from '../hypothesis/hypothesis-reasoning-context.types';
 // The CANONICAL Hypothesis-owned per-field caps, imported rather than copied,
 // so the QIR-004 Fix 01 oversized fixture is measured against the real limits.
 import { MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH } from '../hypothesis/hypothesis.types';
@@ -1744,7 +1744,7 @@ describe('ConversationOrchestratorService', () => {
     repository.claimTurn.mockResolvedValue(claimed); repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant });
     await orchestrator.orchestrate('token', 'user', userTurn);
     // CTKL-01 (D-CTKL-04): the read is grounded in this turn of this conversation.
-    expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token', { sessionId: 'session', content: 'hello' }); expect(router.generate).toHaveBeenCalledTimes(1);
+    expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token', { sessionId: 'session', content: 'hello', role: 'REPLY' }); expect(router.generate).toHaveBeenCalledTimes(1);
     expect(router.generate).toHaveBeenCalledWith(expect.objectContaining({ hypothesisContext: context }));
     expect(router.generate.mock.calls[0][0]).not.toHaveProperty('memoryContext');
     expect(router.generate.mock.calls[0][0].context).toEqual([{ role: 'USER', content: 'hello' }]);
@@ -1754,7 +1754,7 @@ describe('ConversationOrchestratorService', () => {
 
   it('CTKL-01 (§12, D-CTKL-11): records the Readings the reply received for the open turn, before it completes; fail-soft', async () => {
     const context = { contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 2, includedHypothesisCount: 1, truncated: true, hypotheses: [{ statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'USER_PROPOSED' as const, status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0, assumptions: [], disconfirmingConditions: [], confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 } }] };
-    const selection = [{ hypothesisId: 'reading-a', selectedBy: 'TOPIC_CONTINUITY' as const, included: true, retrievedBy: ['TOPIC_CONTINUITY' as const], fusedRank: 1 }, { hypothesisId: 'reading-b', selectedBy: 'RECENT' as const, included: false, retrievedBy: ['RECENT' as const], fusedRank: 2 }];
+    const selection = [{ hypothesisId: 'reading-a', selectedBy: 'TOPIC_CONTINUITY' as const, included: true, retrievedBy: ['TOPIC_CONTINUITY' as const], fusedRank: 1, outcome: 'INCLUDED' as const }, { hypothesisId: 'reading-b', selectedBy: 'RECENT' as const, included: false, retrievedBy: ['RECENT' as const], fusedRank: 2, outcome: 'BUDGET' as const }];
     hypothesisContext.build.mockResolvedValue({ coverageState: 'AVAILABLE', context, selection });
     repository.claimTurn.mockResolvedValue(claimed); repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant });
     await expect(orchestrator.orchestrate('token', 'user', userTurn)).resolves.toEqual({ userTurn: completedUser, assistantTurn: assistant });
@@ -3053,16 +3053,22 @@ describe('ConversationOrchestratorService', () => {
       }],
     };
 
-    // QIR-004 Fix 01 fixture: a Hypothesis context the CANONICAL Hypothesis
-    // Runtime could genuinely produce, whose rendered Hypothesis+Recommendation
-    // package nevertheless exceeds the atomic 24 KiB slice.
+    // QIR-004 Fix 01 fixture: a Hypothesis context of canonical items whose
+    // rendered Hypothesis+Recommendation package exceeds the atomic 24 KiB slice.
     //
     // Size comes only from LEGAL multi-byte UTF-8 content inside the canonical
     // per-field caps - never from malformed values the builder could not emit.
     // Arabic letters cost 2 UTF-8 bytes per code point, so two hypotheses that
-    // are individually canonical, and whose combined text stays inside the
-    // canonical 24 000 CODE POINT context cap, still render far past 24 576
-    // BYTES.
+    // are individually canonical, and whose combined text stayed inside the
+    // retired 24 000 CODE POINT context cap, still render far past 24 576 BYTES.
+    //
+    // CTKL-01 Adaptive Knowledge Context (migration 0215) closes that gap at the
+    // source: the canonical builder now spends its budget on THIS slice, in its
+    // bytes. Each of these items is canonical at every field's maximum, and even
+    // ONE no longer fits beside the package's fixed part, so the builder offers
+    // no context from them (EMPTY - record §17 lists this as a remaining finding
+    // of the slice's size). The package stays here as the defensive input the
+    // assembler must still omit whole, and Fix 01's telemetry law is unchanged.
     const arabicField = (codePoints: number, suffix: string): string =>
       `${'ا'.repeat(codePoints - suffix.length)}${suffix}`;
     const canonicalLargeHypothesisItem = (index: number) => ({
@@ -3083,19 +3089,11 @@ describe('ConversationOrchestratorService', () => {
       truncated: false,
       hypotheses: [canonicalLargeHypothesisItem(0), canonicalLargeHypothesisItem(1)],
     };
-    // Mirrors the canonical HypothesisReasoningContextService character cap so
-    // the fixture is measured by the SAME rule the real builder applies.
-    const canonicalCharacterCount = (item: typeof largeHypothesis['hypotheses'][number]): number =>
-      [item.statement, item.type, item.domain, item.scope, item.origin, item.status,
-        ...item.assumptions, ...item.disconfirmingConditions, item.confidence.state]
-        .reduce((total, text) => total + [...text].length, 0);
-
-    it('uses a Hypothesis fixture the canonical Hypothesis Runtime could really produce', () => {
+    it('uses Hypothesis items inside every canonical per-field cap, measured by the rule the real builder applies', () => {
       // Anti-collusion control. If this fixture drifted into a shape the
       // canonical builder cannot emit, the regression below would be proving
       // nothing - and the REAL QIR-003 gatherer in this suite would fail it
       // closed rather than reach QIR-004 at all.
-      expect(largeHypothesis.hypotheses.length).toBeLessThanOrEqual(MAX_MODEL_HYPOTHESES);
       for (const item of largeHypothesis.hypotheses) {
         for (const [text, cap] of [[item.statement, MAX_STATEMENT_LENGTH], [item.scope, MAX_SCOPE_LENGTH]] as const) {
           expect([...text].length).toBeLessThanOrEqual(cap);
@@ -3111,8 +3109,12 @@ describe('ConversationOrchestratorService', () => {
           }
         }
       }
-      expect(largeHypothesis.hypotheses.reduce((total, item) => total + canonicalCharacterCount(item), 0))
-        .toBeLessThanOrEqual(MAX_HYPOTHESIS_CONTEXT_STRING_CHARS);
+      // CTKL-01 (0215): the builder's own measure of the slice - the fixed part
+      // plus each item's rendered bytes. Not even the first fits, so the
+      // canonical builder offers no context from these items, never this package.
+      const fixed = hypothesisRecommendationFixedBytes(largeHypothesis);
+      const [first] = largeHypothesis.hypotheses.map(hypothesisContextItemBytes);
+      expect(fixed + first).toBeGreaterThan(HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES);
       // Canonical envelope invariants the QIR-003 boundary re-proves at runtime.
       expect(largeHypothesis.includedHypothesisCount).toBe(largeHypothesis.hypotheses.length);
       expect(largeHypothesis.candidateHypothesisCount).toBeGreaterThanOrEqual(largeHypothesis.includedHypothesisCount);

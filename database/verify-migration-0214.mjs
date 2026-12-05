@@ -29,6 +29,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
+import { ADAPTIVE_READ_PROBE } from './reading-context-adaptive-0215.mjs';
 
 /** Performance evidence (printed as `0214 EVIDENCE {...}`, like 0213's). */
 const evidence = {};
@@ -148,8 +149,20 @@ async function entry(id, embedding, keys = null) {
   const text = keys && keys.length ? `${statement}\n${keys.join('\n')}` : statement;
   return { hypothesisId: id, contentSha256: sha256(text), embedding };
 }
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0215, 2026-12-05): once 0215 retires v2 from the client roles,
+// its unchanged body is called by its owner under the person's own claims (auth.uid() is the same person; a refusal is
+// the body's own).
+let v2Retired = null;
+async function readV2(who, args) {
+  if (v2Retired === null) { await owner(); v2Retired = (await rows(ADAPTIVE_READ_PROBE))[0].v3; }
+  if (!v2Retired) return rt.call(who, CONTEXT2, args);
+  await asRole('postgres', who);
+  const out = await rows(`SELECT * FROM ${bare(CONTEXT2)}($1, $2, $3, $4, $5, $6, $7)`, args);
+  await owner();
+  return out;
+}
 const context = (who, session, termList, embedding = null, dims = null, recent = 32, relevant = 16, model = embedding ? MODEL : null) =>
-  rt.call(who, CONTEXT2, [session, termList, embedding, model, dims, recent, relevant]);
+  readV2(who, [session, termList, embedding, model, dims, recent, relevant]);
 async function contextV1(who, session, termList, recent = 32, relevant = 16) {
   // v1 is retired from every client role; the owner calls it with the person's claims, to compare row for row.
   await asRole('postgres', who);
@@ -186,7 +199,8 @@ async function verifyCatalogue(report) {
       [KEYS_VALID, false, []], [TERM_VALID, false, []], [TEXT, false, []], [SHA, false, []], [CONFIG, false, []], [VECTOR, false, []], [SIMILARITY, false, []],
       [PROPOSE_KEYS, true, ['service_role']], [PERSIST_KEYS, true, []], [GEN_WRAPPER, true, ['service_role']],
       [WORK, true, ['service_role']], [RECORD, true, ['service_role']], [RETIRE, true, ['service_role']],
-      [CONTEXT2, true, ['authenticated']], [CONTEXT1, true, []],
+      // RE-ANCHORED by CTKL-01 (0215): v2 leaves every role once v3 exists.
+      [CONTEXT2, true, (await rows(ADAPTIVE_READ_PROBE))[0].v3 ? [] : ['authenticated']], [CONTEXT1, true, []],
     ];
     for (const [fn, definer, granted] of expected) {
       const [p] = await rows('SELECT pg_get_userbyid(proowner) AS owner, prosecdef AS definer, proconfig AS config FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
@@ -546,9 +560,9 @@ async function verifyBehaviour(report) {
         [conv.session, null, vec(256, { 0: 1 }), MODEL, 256, 4, 16], [conv.session, null, [...vec(511, { 0: 1 }), 'NaN'], MODEL, 512, 4, 16],
         [conv.session, null, null, null, null, 0, 16], [conv.session, null, null, null, null, 33, 16], [conv.session, null, null, null, null, 4, 17],
         [conv.session, Array.from({ length: 65 }, (_, i) => `t${i}`), null, null, null, 4, 16],
-      ]) await refused(() => rt.call(A, CONTEXT2, args), ['22023'], /READING_CONTEXT_REQUEST_INVALID/u);
-      await refused(() => rt.call(B, CONTEXT2, [conv.session, null, null, null, null, 4, 16]), ['42501'], /FORBIDDEN/u);
-      await refused(() => rt.call(null, CONTEXT2, [null, null, null, null, null, 4, 16]), ['42501'], /FORBIDDEN/u);
+      ]) await refused(() => readV2(A, args), ['22023'], /READING_CONTEXT_REQUEST_INVALID/u);
+      await refused(() => readV2(B, [conv.session, null, null, null, null, 4, 16]), ['42501'], /FORBIDDEN/u);
+      await refused(() => readV2(null, [null, null, null, null, null, 4, 16]), ['42501'], /FORBIDDEN/u);
       await refused(async () => { await asRole('anon'); await rows(`SELECT * FROM ${bare(CONTEXT2)}(NULL, NULL, NULL, NULL, NULL, 4, 16)`); }, ['42501']);
       await refused(async () => { await asRole('authenticated', A); await rows(`SELECT * FROM ${bare(CONTEXT1)}(NULL, NULL, 4, 16)`); }, ['42501'], /permission denied/u);
 

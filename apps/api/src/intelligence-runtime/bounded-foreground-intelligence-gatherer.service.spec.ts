@@ -69,7 +69,10 @@ describe('BoundedForegroundIntelligenceGathererService (QIR-003)', () => {
     it('grounds the one Hypothesis read in the turn when the conversation is named', async () => {
       await gatherer.gather({ userId: 'user', accessToken: 'token', content: 'hello', path: 'FAST', sessionId: 'session-1' });
       expect(hypothesisContext.build).toHaveBeenCalledTimes(1);
-      expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token', { sessionId: 'session-1', content: 'hello' });
+      // CTKL-01 (0215): with the role whose token budget the context is built under - the reply's unless the caller names one.
+      expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token', { sessionId: 'session-1', content: 'hello', role: 'REPLY' });
+      await gatherer.gather({ userId: 'user', accessToken: 'token', content: 'hello', path: 'FAST', sessionId: 'session-1', knowledgeRole: 'LIVE_CALL' });
+      expect(hypothesisContext.build).toHaveBeenLastCalledWith('user', 'token', { sessionId: 'session-1', content: 'hello', role: 'LIVE_CALL' });
     });
 
     it('launches BOTH source reads synchronously before either settles, and never re-issues either read', async () => {

@@ -1,9 +1,11 @@
 import type { ConfidenceMissingInformationCode } from './confidence.types';
 import type { HypothesisDomain, HypothesisOrigin, HypothesisReadingDoor, HypothesisReadingSelection, HypothesisStatus, HypothesisType } from './hypothesis.types';
+import type { ReadingContextRole } from './reading-context-budget';
 
 export const HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION = 1 as const;
-export const MAX_MODEL_HYPOTHESES = 8;
-export const MAX_HYPOTHESIS_CONTEXT_STRING_CHARS = 24_000;
+// CTKL-01 Adaptive Knowledge Context (0215; the Product Owner's directive of 2026-12-05, §3): the fixed eight-item and
+// 24,000-character bounds are retired. How much reaches the model is the asking role's token budget
+// (reading-context-budget.ts); the structural bound of a context is the read's own (MAX_READING_CONTEXT_CANDIDATES).
 
 export interface HypothesisReasoningItem {
   statement: string;
@@ -51,13 +53,37 @@ export interface HypothesisReasoningSelectionDiagnostic {
   /** CTKL-01 (0214): every door the Reading came through, and its 1-based place in the fused order. */
   readonly retrievedBy: readonly HypothesisReadingDoor[];
   readonly fusedRank: number;
+  /**
+   * CTKL-01 (0215): what became of it - INCLUDED; BUDGET (the role's token budget was spent before it); REDUNDANT (the same
+   * statement was already included); WITHHELD (QANDEEL may not rely on it: PG-02).
+   */
+  readonly outcome: HypothesisReadingOutcome;
+}
+export type HypothesisReadingOutcome = 'INCLUDED' | 'BUDGET' | 'REDUNDANT' | 'WITHHELD';
+
+/** CTKL-01 (0215): the token budget a grounded context was built under, and what it spent - beside the context, never in it. */
+export interface HypothesisReasoningBudget {
+  readonly role: ReadingContextRole;
+  /** The role's configured token budget (the estimator's tokens). */
+  readonly tokens: number;
+  /** What the role may spend on the rendered package: its budget, never more than the request's atomic slice (QIR-004). */
+  readonly limitBytes: number;
+  /** The package's upper-bound bytes as built (fixed part + every included item). */
+  readonly usedBytes: number;
+  /** Doors whose rows reached the read's technical bound - more Readings were behind them (never silent). */
+  readonly saturatedDoors: readonly HypothesisReadingDoor[];
 }
 
 /** CTKL-01 (0214): whether the meaning door was asked this turn - OFF (no embedder), NO_QUERY, QUERIED or DEGRADED. */
-export type HypothesisMeaningDoorState = 'OFF' | 'NO_QUERY' | 'QUERIED' | 'DEGRADED';
+export type HypothesisMeaningDoorState = 'OFF' | 'NO_QUERY' | 'UNCALIBRATED' | 'QUERIED' | 'DEGRADED';
 
 /** CTKL-01: the turn a grounded context is built for - the conversation it belongs to and the words just said. */
-export interface HypothesisReasoningTurn { readonly sessionId: string; readonly content: string }
+export interface HypothesisReasoningTurn {
+  readonly sessionId: string;
+  readonly content: string;
+  /** CTKL-01 (0215): whose token budget the context is built under; the text reply's when absent. */
+  readonly role?: ReadingContextRole;
+}
 
 export interface HypothesisReasoningContext {
   contractVersion: 1;
@@ -75,7 +101,7 @@ export interface HypothesisReasoningContext {
 export type HypothesisReasoningContextResult =
   | { coverageState: 'EMPTY'; candidateHypothesisCount: 0 }
   /** `selection` (CTKL-01, D-CTKL-09): present only on a grounded context; the orchestrators hand the model `context` alone. */
-  | { coverageState: 'AVAILABLE'; context: HypothesisReasoningContext; selection?: readonly HypothesisReasoningSelectionDiagnostic[]; meaningDoor?: HypothesisMeaningDoorState };
+  | { coverageState: 'AVAILABLE'; context: HypothesisReasoningContext; selection?: readonly HypothesisReasoningSelectionDiagnostic[]; meaningDoor?: HypothesisMeaningDoorState; budget?: HypothesisReasoningBudget };
 
 export class HypothesisReasoningInvariantError extends Error {
   constructor() { super('HYPOTHESIS_REASONING_CONTEXT_INVARIANT'); this.name = 'HypothesisReasoningInvariantError'; }

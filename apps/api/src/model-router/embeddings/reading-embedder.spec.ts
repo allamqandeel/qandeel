@@ -13,14 +13,17 @@ describe('CTKL-01 Reading embedder (0214)', () => {
     expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'off' })).toBeNull();
     expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai' })).toEqual({
       configuration: { model: OPENAI_EMBEDDING_MODEL, dimensions: DEFAULT_READING_EMBEDDING_DIMENSIONS },
-      queryTimeoutMs: 1_200, indexTimeoutMs: 15_000, indexIntervalMs: 30_000,
+      queryTimeoutMs: 1_200, indexTimeoutMs: 15_000, indexIntervalMs: 30_000, meaningMinSimilarity: null,
     });
+    // CTKL-01 (0215): the meaning door's floor is configuration measured on labelled synthetic data; absent = uncalibrated.
+    expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', READING_MEANING_MIN_SIMILARITY: '0.31' })?.meaningMinSimilarity).toBe(0.31);
     for (const dimensions of ['512', '768', '1536']) {
       expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: dimensions })?.configuration.dimensions).toBe(Number(dimensions));
     }
     for (const environment of [
       { READING_EMBEDDINGS: 'fake' }, { READING_EMBEDDINGS: 'deepseek' }, { READING_EMBEDDINGS: 'openai', OPENAI_EMBEDDING_DIMENSIONS: '1024' },
       { READING_EMBEDDINGS: 'openai', READING_EMBEDDING_QUERY_TIMEOUT_MS: '50' }, { READING_EMBEDDINGS: 'openai', READING_EMBEDDING_INDEX_INTERVAL_MS: 'soon' },
+      { READING_EMBEDDINGS: 'openai', READING_MEANING_MIN_SIMILARITY: '1.5' }, { READING_EMBEDDINGS: 'openai', READING_MEANING_MIN_SIMILARITY: 'high' },
     ]) expect(() => readReadingEmbeddingsSettings(environment)).toThrow();
   });
 

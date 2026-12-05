@@ -27,17 +27,17 @@ export interface HypothesisRecord {
  * conversations - the most recently revised ones and the ones in the turn's context - each with how it was selected, its
  * topic's present name and its conversation's day. The record's own columns are the repository's, unchanged.
  */
-export const MAX_READING_CONTEXT_RECENT = 32;
-export const MAX_READING_CONTEXT_RELATED = 16;
 /**
- * CTKL-01 (migration 0214): the read v2 has three relevance doors, each bounded by the relevant limit - topic continuity
- * and evidence terms together (0213's), the Reading's own index terms, and meaning - beside the recent door. The rows are
- * their union, so at most 32 + 3 x 16.
+ * CTKL-01 Adaptive Knowledge Context (migration 0215; the Product Owner's directive of 2026-12-05, §3): the read v3 has six
+ * doors - recent (revised since the person's previous conversation began), topic, evidence terms, Reading terms, meaning
+ * (above the calibrated floor) and related (Option R, one hop) - each with its own technical bound of 64 rows (a transport
+ * and latency bound, measured in the 0215 verifier; a door that fills it is reported saturated, never silent). The rows
+ * are their union, so at most 6 x 64. How many reach the model is decided by the role's token budget, not by a count.
  */
-export const MAX_READING_CONTEXT_CANDIDATES = MAX_READING_CONTEXT_RECENT + 3 * MAX_READING_CONTEXT_RELATED;
-export type HypothesisReadingSelection = 'RECENT' | 'TOPIC_CONTINUITY' | 'EVIDENCE_TERMS' | 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS' | 'READING_TERMS' | 'MEANING';
-/** CTKL-01 (0214): the doors of the read; a row carries a 1-based rank for each door it came through, null otherwise. */
-export const HYPOTHESIS_READING_DOORS = ['RECENT', 'TOPIC_CONTINUITY', 'EVIDENCE_TERMS', 'READING_TERMS', 'MEANING'] as const;
+export const MAX_READING_CONTEXT_DOOR = 64;
+export const HYPOTHESIS_READING_DOORS = ['RECENT', 'TOPIC_CONTINUITY', 'EVIDENCE_TERMS', 'READING_TERMS', 'MEANING', 'RELATED'] as const;
+export const MAX_READING_CONTEXT_CANDIDATES = HYPOTHESIS_READING_DOORS.length * MAX_READING_CONTEXT_DOOR;
+export type HypothesisReadingSelection = 'RECENT' | 'TOPIC_CONTINUITY' | 'EVIDENCE_TERMS' | 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS' | 'READING_TERMS' | 'MEANING' | 'RELATED';
 export type HypothesisReadingDoor = typeof HYPOTHESIS_READING_DOORS[number];
 export interface HypothesisReadingContextRow extends HypothesisRecord {
   selection: HypothesisReadingSelection;
@@ -50,12 +50,15 @@ export interface HypothesisReadingContextRow extends HypothesisRecord {
   evidence_terms_rank: number | null;
   reading_terms_rank: number | null;
   meaning_rank: number | null;
+  related_rank: number | null;
 }
 /** CTKL-01 (0214): the turn's embedding, of the one configuration the index holds; the meaning door opens only with it. */
 export interface ReadingContextQuery {
   readonly embedding: readonly number[];
   readonly model: string;
   readonly dimensions: number;
+  /** CTKL-01 (0215): the configuration's calibrated similarity floor; the meaning door returns nothing below it. */
+  readonly minSimilarity: number;
 }
 export interface CreateHypothesisInput {
   statement: string; type: HypothesisType; domain: HypothesisDomain; scope: string; origin: HypothesisOrigin;

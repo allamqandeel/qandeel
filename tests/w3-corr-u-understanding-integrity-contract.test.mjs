@@ -23,6 +23,8 @@ const src = {
   reasoningTypes: read('apps/api/src/hypothesis/hypothesis-reasoning-context.types.ts'),
   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the one place the read's doors are fused.
   fusion: read('apps/api/src/hypothesis/reading-rank-fusion.ts'),
+  // CTKL-01 (0215): the one place the role's budget and the request slice it may never exceed are defined.
+  budget: read('apps/api/src/hypothesis/reading-context-budget.ts'),
   api: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
   mobileController: read('apps/mobile/src/understanding/understanding-controller.ts'),
   strip: read('apps/mobile/src/understanding/UnderstandingDiscussionStrip.tsx'),
@@ -156,8 +158,17 @@ function providerPriorityViolations(world) {
   // INTEL-TM-01 (0151) re-anchor: the same three groups in the same order, now over `reliable` — the current items QANDEEL
   // may still rely on (a withheld item is never offered, focused or contested-first).
   if (!/const ordered = \[\n\s+\.\.\.reliable\.filter\(\(\{ id \}\) => id === discussedId\),\n\s+\.\.\.reliable\.filter\(\(\{ id \}\) => id !== discussedId && underReview\.has\(id\)\),\n\s+\.\.\.reliable\.filter\(\(\{ id \}\) => id !== discussedId && !underReview\.has\(id\)\),\n\s+\];/u.test(code)) out.push('contests have no priority over ordinary items (20)');
-  if (!/export const MAX_MODEL_HYPOTHESES = 8;/u.test(world.reasoningTypes) || !/export const MAX_HYPOTHESIS_CONTEXT_STRING_CHARS = 24_000;/u.test(world.reasoningTypes)) out.push('the hard bound was raised (21)');
-  if (!/if \(included\.length === MAX_MODEL_HYPOTHESES\) break;/u.test(code) || !/if \(chars \+ itemChars > MAX_HYPOTHESIS_CONTEXT_STRING_CHARS\) break;/u.test(code)) out.push('the bound is not enforced — every hypothesis can be sent (22)');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0215, 2026-12-05; the Product Owner's Corrective Execution
+  // directive, §3; a declared re-anchor): the fixed eight-item and 24,000-character bounds are retired. The hard bound is
+  // now the request's own atomic Hypothesis + Recommendation slice (QIR-004), which a role's token budget may lower and
+  // never raise (21), spent item by item on the rendered package and ending the list at the first item that does not fit
+  // (22). The priority groups above still decide the order the budget is spent in.
+  const budget = ts(world.budget);
+  if (!/return Math\.min\(tokens \* CONTEXT_BYTES_PER_TOKEN, HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES\);/u.test(budget)
+    || !/export const READING_CONTEXT_MAX_TOKEN_BUDGET = HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES \/ CONTEXT_BYTES_PER_TOKEN;/u.test(budget)
+    || !/value > READING_CONTEXT_MAX_TOKEN_BUDGET/u.test(budget)) out.push('the hard bound was raised (21)');
+  if (!/const limitBytes = readingContextLimitBytes\(tokens\);/u.test(code) || !/const itemBytes = hypothesisContextItemBytes\(item\);\n\s+if \(usedBytes \+ itemBytes > limitBytes\) break;/u.test(code)
+    || !/let usedBytes = hypothesisRecommendationFixedBytes\(/u.test(code)) out.push('the bound is not enforced — every hypothesis can be sent (22)');
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval
   // directive, 2026-12-04): the "repository order" of a grounded context is the database's doors fused by reciprocal rank
   // fusion in reading-rank-fusion (k = 60, no weights, no reserved share), and the turn may open the meaning door through
@@ -274,8 +285,10 @@ const PLANTED = [
   // branch of one conditional (the Session-anchored v2 is the other); the planted prerequisite is placed before it.
   ['19 the direct exact-owned disagreement is broken by an API prerequisite', 'noPrerequisiteViolations', () => plant('service', '      const rows = sessionId === undefined\n        ? await this.repository.recordDisagreement(token, commandId, hypothesis.id, seen)', "      if ((await this.repository.openDiscussion(token, hypothesis.id, seen)) !== 'OPENED') throw new NotFoundException('Understanding item not found.');\n      const rows = sessionId === undefined\n        ? await this.repository.recordDisagreement(token, commandId, hypothesis.id, seen)")],
   ['20 contests have no priority over ordinary items', 'providerPriorityViolations', () => plant('reasoning', '      ...reliable.filter(({ id }) => id !== discussedId && underReview.has(id)),\n      ...reliable.filter(({ id }) => id !== discussedId && !underReview.has(id)),\n', '      ...reliable.filter(({ id }) => id !== discussedId),\n')],
-  ['21 MAX_MODEL_HYPOTHESES raised to hide the bug', 'providerPriorityViolations', () => plant('reasoningTypes', 'export const MAX_MODEL_HYPOTHESES = 8;', 'export const MAX_MODEL_HYPOTHESES = 32;')],
-  ['22 all 32 hypotheses are sent', 'providerPriorityViolations', () => plant('reasoning', '      if (included.length === MAX_MODEL_HYPOTHESES) break;\n', '')],
+  // RE-ANCHORED by CTKL-01 (0215): the bound is the request slice, spent on the rendered package.
+  ['21 the request slice raised to hide the bug', 'providerPriorityViolations', () => plant('budget', 'return Math.min(tokens * CONTEXT_BYTES_PER_TOKEN, HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES);', 'return tokens * CONTEXT_BYTES_PER_TOKEN;')],
+  ['21b a role budget allowed past the slice', 'providerPriorityViolations', () => plant('budget', 'value > READING_CONTEXT_MAX_TOKEN_BUDGET', 'value > 10 ** 9')],
+  ['22 all hypotheses are sent', 'providerPriorityViolations', () => plant('reasoning', '      if (usedBytes + itemBytes > limitBytes) break;\n', '')],
   ['23 relevance ranking smuggled in', 'providerPriorityViolations', () => plant('reasoning', '    const eligibleIds = new Set(', '    ordered.sort((left, right) => relevance(right) - relevance(left));\n    const eligibleIds = new Set(')],
   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the fusion is held to exactly RRF; a door weight or a similarity is caught.
   ['23b a door weight smuggled into the fusion', 'providerPriorityViolations', () => plant('fusion', 'sum + 1 / (READING_FUSION_K + (row[column] as number))', 'sum + (column === \'meaning_rank\' ? 2 : 1) / (READING_FUSION_K + (row[column] as number))')],

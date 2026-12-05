@@ -261,7 +261,7 @@ export class ConversationRepository {
   // definer derives the person and the Session from the turn itself; false means the turn was no longer open and nothing
   // was written.
   async recordReadingSupply(input: { sourceTurnId: string; hypothesisIds: readonly string[] }): Promise<boolean> {
-    const value = await this.serviceApi.rpc<boolean>('record_turn_reading_supply_v1', { p_source_turn_id: input.sourceTurnId, p_hypothesis_ids: [...input.hypothesisIds] });
+    const value = await this.serviceApi.rpc<boolean>('record_turn_reading_supply_v2', { p_source_turn_id: input.sourceTurnId, p_hypothesis_ids: [...input.hypothesisIds] });
     return value === true;
   }
 

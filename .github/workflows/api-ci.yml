@@ -1532,6 +1532,12 @@ jobs:
       # (v1 retired) and the embedding operation in the cost ledger. FAKE vectors only: no provider is called here.
       - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 hybrid retrieval (0214) against real PostgreSQL
         run: npm run verify:cross-topic-knowledge-links-01:retrieval
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0215; the Product Owner's Corrective Execution directive of 2026-12-05, §3): the
+      # Adaptive Knowledge Context read v3 (six doors, each its own bound; the recency window since the previous
+      # conversation; the calibrated meaning floor; Option R one hop), the supply v2 (one to 384) and the retirement of the
+      # read v2 and the supply v1; timing at 1,100 and 5,000 Readings. FAKE vectors only: no provider is called here.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 Adaptive Knowledge Context (0215) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:adaptive-context
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

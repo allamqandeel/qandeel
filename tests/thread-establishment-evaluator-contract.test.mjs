@@ -582,7 +582,21 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     `${RETRIEVAL_MIGRATION} references the Reading, the person and the execution; no Thread`);
   assert.equal((retrieval.match(/conversation_threads\b/gu) ?? []).length, 1, `${RETRIEVAL_MIGRATION} names the Thread table exactly once: the reply context's topic join, an ownership read`);
   assert.match(retrieval, /JOIN public\.conversation_threads t ON t\.id = b\.thread_id AND t\.user_id = caller/u, `${RETRIEVAL_MIGRATION} reads only the caller's own Threads`);
-  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0215, 2026-12-05; the Product Owner's Corrective Execution directive of 2026-12-05,
+  // §3), declared: 0215 re-states the reply-context read as get_my_reading_context_v3, whose topic join reads the caller's
+  // OWN Threads by id and owner - its one mention of the Thread table - and whose session doors read Thread ids through
+  // 0213's helper. It ALTERs only the supply record's bound CHECK (twice: drop, re-add). It creates, alters, writes or
+  // deletes no Thread / Home row, references no table, names no Home and defines no placement. Exempt on exactly those
+  // terms; pinned by database/verify-migration-0215.mjs.
+  const ADAPTIVE_MIGRATION = '0215_cross_topic_knowledge_links_01_adaptive_knowledge_context_v1.sql';
+  const adaptive = read(`database/migrations/${ADAPTIVE_MIGRATION}`);
+  assert.doesNotMatch(adaptive, /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|REFERENCES public\.|home_anchor|canonical_spatial|osdap|thread_home|home_placement|thread_establish/iu,
+    `${ADAPTIVE_MIGRATION} writes no Thread / Home row, references no table, names no Home and computes no placement`);
+  assert.deepEqual(adaptive.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu), ['ALTER TABLE public.conversation_turn_reading_supplies', 'ALTER TABLE public.conversation_turn_reading_supplies'],
+    `${ADAPTIVE_MIGRATION} alters only the supply record's bound CHECK`);
+  assert.equal((adaptive.match(/conversation_threads\b/gu) ?? []).length, 1, `${ADAPTIVE_MIGRATION} names the Thread table exactly once: the reply context's topic join, an ownership read`);
+  assert.match(adaptive, /JOIN public\.conversation_threads t ON t\.id = b\.thread_id AND t\.user_id = caller/u, `${ADAPTIVE_MIGRATION} reads only the caller's own Threads`);
+  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       // (0191's half coordinator checks and reads the World Thread-identity clock exactly as the FINAL 0071 coordinator
       // does - its stale-token contract - and touches no Thread or Home row; that clock's name is all it carries.)

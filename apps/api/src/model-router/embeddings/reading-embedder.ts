@@ -52,6 +52,12 @@ export interface ReadingEmbeddingsSettings {
   readonly indexTimeoutMs: number;
   /** The index worker's period. */
   readonly indexIntervalMs: number;
+  /**
+   * CTKL-01 (0215): the meaning door's similarity floor for THIS configuration, measured on labelled synthetic data (the
+   * calibration of record §17); null until measured - the door then stays closed (UNCALIBRATED) and no query is embedded,
+   * so it never hands the model its nearest Readings merely because they are nearest.
+   */
+  readonly meaningMinSimilarity: number | null;
 }
 
 const QUERY_TIMEOUT_DEFAULT_MS = 1_200;
@@ -85,7 +91,16 @@ export function readReadingEmbeddingsSettings(environment: NodeJS.ProcessEnv): R
     queryTimeoutMs: integerSetting(environment, 'READING_EMBEDDING_QUERY_TIMEOUT_MS', QUERY_TIMEOUT_DEFAULT_MS, 100, 4_000),
     indexTimeoutMs: integerSetting(environment, 'READING_EMBEDDING_INDEX_TIMEOUT_MS', INDEX_TIMEOUT_DEFAULT_MS, 1_000, 60_000),
     indexIntervalMs: integerSetting(environment, 'READING_EMBEDDING_INDEX_INTERVAL_MS', INDEX_INTERVAL_DEFAULT_MS, 5_000, 3_600_000),
+    meaningMinSimilarity: similarityFloor(environment.READING_MEANING_MIN_SIMILARITY),
   };
+}
+
+/** READING_MEANING_MIN_SIMILARITY: absent (uncalibrated) or a finite cosine in [-1, 1]; anything else stops the API. */
+function similarityFloor(value: string | undefined): number | null {
+  if (value === undefined || value.trim() === '') return null;
+  const floor = Number(value.trim());
+  if (!Number.isFinite(floor) || floor < -1 || floor > 1) throw new Error('READING_MEANING_MIN_SIMILARITY must be a number between -1 and 1.');
+  return floor;
 }
 
 /** The production embedder: the accounted OpenAI transport, behind the brain's own qualification gate. */

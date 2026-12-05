@@ -188,7 +188,7 @@ describe('ConversationRepository write authority', () => {
     const repository = new ConversationRepository(dataApi, serviceApi, new CorrelationService());
     await expect(repository.recordReadingSupply({ sourceTurnId: 'turn', hypothesisIds: ['reading-a', 'reading-b'] })).resolves.toBe(true);
     expect(dataApi.request).not.toHaveBeenCalled();
-    expect(serviceApi.rpc).toHaveBeenCalledWith('record_turn_reading_supply_v1', { p_source_turn_id: 'turn', p_hypothesis_ids: ['reading-a', 'reading-b'] });
+    expect(serviceApi.rpc).toHaveBeenCalledWith('record_turn_reading_supply_v2', { p_source_turn_id: 'turn', p_hypothesis_ids: ['reading-a', 'reading-b'] });
     serviceApi.rpc.mockResolvedValue(false as never);
     await expect(repository.recordReadingSupply({ sourceTurnId: 'turn', hypothesisIds: ['reading-a'] })).resolves.toBe(false);
   });

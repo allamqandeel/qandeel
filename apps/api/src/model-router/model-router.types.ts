@@ -3,8 +3,8 @@ import {
   HUMAN_INTELLIGENCE_PROVIDER_INSTRUCTIONS,
 } from './human-intelligence-provider-semantics';
 import type { HumanIntelligenceProviderSemantics } from './human-intelligence-provider-semantics.types';
-import type { HypothesisReasoningContext } from '../hypothesis/hypothesis-reasoning-context.types';
-import type { RecommendationGroundingContext } from '../recommendation/recommendation-grounding.types';
+import type { HypothesisReasoningContext, HypothesisReasoningItem } from '../hypothesis/hypothesis-reasoning-context.types';
+import { RECOMMENDATION_ACTIONABLE_MISSING_INFORMATION_CODES, type RecommendationGroundingContext } from '../recommendation/recommendation-grounding.types';
 import type { QuestionContextV1 } from '../question/question-context.types';
 import type { SpeechHintCandidate } from '../speech-rendering/speech-markup';
 import type { SpeechExpression } from '../speech-rendering/speech-styles';
@@ -324,6 +324,32 @@ export function memoryContextItemBytes(item: ModelRouterMemoryContext): number {
 export function memoryContextFixedBytes(): number {
   const all: ModelRouterMemoryContext[] = [{ type: '', content: '', source: 'MACHINE_ASR', standing: 'UNSETTLED', tier: 'CORE', person: '' }];
   return Buffer.byteLength(memoryContextPreamble(all), 'utf8') + Buffer.byteLength('\n<user_memory_context>\n[]\n</user_memory_context>', 'utf8');
+}
+
+/**
+ * CTKL-01 Adaptive Knowledge Context (migration 0215): the UTF-8 bytes one Hypothesis item adds to the rendered package -
+ * its escaped JSON and one separator - on the very text the integrated context assembler measures for its ATOMIC
+ * Hypothesis + Recommendation slice (HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES). The S8A-03 memory precedent, for Readings.
+ */
+export function hypothesisContextItemBytes(item: HypothesisReasoningItem): number {
+  return Buffer.byteLength(escapeStructuredData(item), 'utf8') + 1;
+}
+
+/**
+ * CTKL-01 (0215): the most the package costs with no Hypothesis item - both sections' preambles and tags, the given
+ * envelope with an empty list, and the largest Recommendation context the grounding can derive (every code, the longest
+ * coverage, every flag at its longer spelling). Fixed bytes plus the sum of hypothesisContextItemBytes is an exact upper
+ * bound of the package's offered bytes, so a context built within the slice is never omitted by it.
+ */
+export function hypothesisRecommendationFixedBytes(envelope: HypothesisReasoningContext): number {
+  const largest: RecommendationGroundingContext = {
+    contractVersion: 1, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT', sourceContractVersion: 1, currentVersionConfidenceCoverage: 'PARTIAL',
+    actionableMissingInformationCodes: [...RECOMMENDATION_ACTIONABLE_MISSING_INFORMATION_CODES],
+    unverifiedAssumptionsPresent: false, contradictingEvidencePresent: false, sourceTruncated: false,
+  };
+  const base = { behavioralGuidance: '' };
+  return Buffer.byteLength(composeServerGuidance({ ...base, hypothesisContext: { ...envelope, hypotheses: [] }, recommendationContext: largest }), 'utf8')
+    - Buffer.byteLength(composeServerGuidance(base), 'utf8');
 }
 
 function memoryContextPreamble(memoryContext: ReadonlyArray<ModelRouterMemoryContext>): string {

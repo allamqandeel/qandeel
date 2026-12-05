@@ -2,9 +2,12 @@ import { EvidenceService } from '../memory/evidence.service';
 import { ConfidenceRepository } from './confidence.repository';
 import { CONFIDENCE_POLICY_VERSION, type ConfidenceEvaluationRecord } from './confidence.types';
 import { HypothesisReasoningContextService } from './hypothesis-reasoning-context.service';
-import { HypothesisReasoningInvariantError, MAX_HYPOTHESIS_CONTEXT_STRING_CHARS, MAX_MODEL_HYPOTHESES } from './hypothesis-reasoning-context.types';
+import { HypothesisReasoningInvariantError } from './hypothesis-reasoning-context.types';
+import { DEFAULT_READING_CONTEXT_BUDGETS } from './reading-context-budget';
+import { composeServerGuidance, hypothesisContextItemBytes } from '../model-router/model-router.types';
+import { HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import { HypothesisService } from './hypothesis.service';
-import { MAX_ACTIVE_HYPOTHESES, MAX_READING_CONTEXT_CANDIDATES, type HypothesisReadingContextRow, type HypothesisRecord } from './hypothesis.types';
+import { MAX_ACTIVE_HYPOTHESES, MAX_READING_CONTEXT_CANDIDATES, MAX_READING_CONTEXT_DOOR, type HypothesisReadingContextRow, type HypothesisRecord } from './hypothesis.types';
 import { READING_FUSION_K, fusedOrder } from './reading-rank-fusion';
 import { readingQueryEmbedding } from './reading-query-embedding';
 import { fakeReadingEmbedder } from '../model-router/embeddings/fake-reading-embedder';
@@ -49,11 +52,12 @@ describe('HypothesisReasoningContextService', () => {
     const serialized = JSON.stringify(result.context); expect(serialized).not.toMatch(/memory:|evaluation|user_id|target_id|evidenceId|Evidence content/);
     expect(evidence.listEligibleForUser).toHaveBeenCalledTimes(1); expect(confidence.listExactVersionsForTargets).toHaveBeenCalledTimes(1);
   });
-  it('takes at most eight complete items and marks the deterministic prefix truncated', async () => {
+  // CTKL-01 Adaptive Knowledge Context (0215): no count ends the list - the fixed eight-item bound is retired.
+  it('has no count bound: ten small items all fit the default budget, in repository order, untruncated', async () => {
     hypotheses.listActiveForUser.mockResolvedValue(Array.from({ length: 10 }, (_, index) => hypothesis(String(index))));
     const result = await service.build('user', 'token'); if (result.coverageState !== 'AVAILABLE') throw new Error();
-    expect(result.context.hypotheses).toHaveLength(MAX_MODEL_HYPOTHESES); expect(result.context.truncated).toBe(true);
-    expect(result.context.hypotheses.map((item) => item.statement)).toEqual(Array.from({ length: 8 }, (_, index) => `statement ${index}`));
+    expect(result.context.hypotheses.map((item) => item.statement)).toEqual(Array.from({ length: 10 }, (_, index) => `statement ${index}`));
+    expect(result.context.truncated).toBe(false);
   });
   it('selects the first exact-version evaluation in canonical history order and never calls evaluation or writes', async () => {
     const target = hypothesis('h'); hypotheses.listActiveForUser.mockResolvedValue([target]);
@@ -64,14 +68,16 @@ describe('HypothesisReasoningContextService', () => {
     expect((hypotheses as unknown as { evaluateHypothesis?: jest.Mock }).evaluateHypothesis).toBeUndefined();
     expect((confidence as unknown as { create?: jest.Mock }).create).toBeUndefined();
   });
-  it('stops before the first over-budget item and never selects a later smaller item or truncates strings', async () => {
+  it('stops before the first item over the token budget and never selects a later smaller item or truncates strings', async () => {
     const large = (id: string) => ({ ...hypothesis(id, id.repeat(2000).slice(0, 2000)), assumptions: Array.from({ length: 8 }, (_, i) => `${i}${'a'.repeat(498)}`), disconfirming_conditions: Array.from({ length: 8 }, (_, i) => `${i}${'d'.repeat(498)}`) });
     const first = large('a'), second = large('b'), tooLarge = large('c'), later = hypothesis('later', 'small');
     hypotheses.listActiveForUser.mockResolvedValue([first, second, tooLarge, later]);
     const result = await service.build('user', 'token'); if (result.coverageState !== 'AVAILABLE') throw new Error();
-    expect(result.context.hypotheses).toHaveLength(2); expect(result.context.hypotheses[0].statement).toBe(first.statement);
+    // Each item is ~10 KB: the first fits the slice beside the package's fixed part, the second no longer does.
+    expect(result.context.hypotheses).toHaveLength(1); expect(result.context.hypotheses[0].statement).toBe(first.statement);
     expect(result.context.hypotheses.map((item) => item.statement)).not.toContain('small'); expect(result.context.truncated).toBe(true);
-    expect(result.context.hypotheses.reduce((sum, item) => sum + item.statement.length + item.scope.length + item.assumptions.join('').length + item.disconfirmingConditions.join('').length, 0)).toBeLessThanOrEqual(MAX_HYPOTHESIS_CONTEXT_STRING_CHARS);
+    // The budget is counted on the context as the model receives it.
+    expect(Buffer.byteLength(JSON.stringify(result.context), 'utf8')).toBeLessThanOrEqual(HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES);
   });
   it.each([
     ['ownership', { user_id: 'other' }], ['target', { target_id: 'other' }], ['type', { target_type: 'OTHER' }],
@@ -100,7 +106,7 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
   const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
     ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
     selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_on: null,
-    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, ...extra,
+    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, ...extra,
   });
   const make = (rows: HypothesisReadingContextRow[]) => {
     const hypotheses = {
@@ -124,8 +130,8 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
     expect(result.context.hypotheses.some((item) => 'selectedBy' in item)).toBe(false);
     expect(JSON.stringify(result.context)).not.toContain('selectedBy');
     expect(result.selection).toEqual([
-      { hypothesisId: 'a', selectedBy: 'RECENT', included: true, retrievedBy: ['RECENT'], fusedRank: 2 },
-      { hypothesisId: 'b', selectedBy: 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', included: true, retrievedBy: ['TOPIC_CONTINUITY', 'EVIDENCE_TERMS'], fusedRank: 1 },
+      { hypothesisId: 'a', selectedBy: 'RECENT', included: true, retrievedBy: ['RECENT'], fusedRank: 2, outcome: 'INCLUDED' },
+      { hypothesisId: 'b', selectedBy: 'TOPIC_CONTINUITY_AND_EVIDENCE_TERMS', included: true, retrievedBy: ['TOPIC_CONTINUITY', 'EVIDENCE_TERMS'], fusedRank: 1, outcome: 'INCLUDED' },
     ]);
     expect(result.meaningDoor).toBe('OFF');
     expect(result.context.today).toMatch(/^\d{4}-\d{2}-\d{2}$/u); expect(result.context.timeZone).toBe('UTC');
@@ -141,7 +147,9 @@ describe('HypothesisReasoningContextService — CTKL-01 grounded reading context
   it('refuses a malformed grounding column, a page over the bound, and nothing else', async () => {
     for (const bad of [{ selection: 'NEWEST' as never }, { conversation_started_on: 'yesterday' }, { topic_name: '' }, { updated_at: 'not a time' },
       // CTKL-01 (0214): a door rank is a positive whole number or null - nothing else, and never missing.
-      { meaning_rank: 0 }, { recent_rank: 1.5 }, { reading_terms_rank: -1 }, { topic_rank: undefined as never }, { evidence_terms_rank: '1' as never }]) {
+      { meaning_rank: 0 }, { recent_rank: 1.5 }, { reading_terms_rank: -1 }, { topic_rank: undefined as never }, { evidence_terms_rank: '1' as never },
+      // 0215: the related door's rank obeys the same law.
+      { related_rank: 0 }, { related_rank: undefined as never }]) {
       const { service } = make([row('a', bad)]);
       await expect(service.build('user', 'token', { sessionId: 's', content: 'x' })).rejects.toBeInstanceOf(HypothesisReasoningInvariantError);
     }
@@ -203,7 +211,7 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
   const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
     ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
     selection: 'RECENT', topic_thread_id: null, topic_name: null, conversation_started_on: null,
-    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, ...extra,
+    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, ...extra,
   });
   const make = (rows: HypothesisReadingContextRow[], queryEmbedding?: unknown, confidence?: unknown) => {
     const hypotheses = {
@@ -222,7 +230,7 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
     expect(fusedOrder([rows[3], rows[2]]).map(({ id }) => id)).toEqual(['tie-b', 'tie-a']);
   });
 
-  it('reserves no slots: eight Readings of one door fill the eight places when they rank higher', async () => {
+  it('reserves no slots and keeps no count: every candidate the budget holds reaches the model, in the fused order', async () => {
     const rows = [
       ...Array.from({ length: 8 }, (_, i) => row(`meaning-${i}`, { selection: 'MEANING', meaning_rank: i + 1, recent_rank: i + 1 })),
       ...Array.from({ length: 4 }, (_, i) => row(`recent-${i}`, { recent_rank: 9 + i })),
@@ -230,19 +238,21 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
     const { service } = make(rows);
     const result = await service.build('user', 'token', { sessionId: 's', content: 'x' });
     if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
-    expect(result.context.hypotheses.map((item) => item.statement)).toEqual(Array.from({ length: 8 }, (_, i) => `statement meaning-${i}`));
-    expect(result.selection?.filter((item) => item.included).map((item) => item.hypothesisId)).toEqual(Array.from({ length: 8 }, (_, i) => `meaning-${i}`));
+    const order = [...Array.from({ length: 8 }, (_, i) => `meaning-${i}`), ...Array.from({ length: 4 }, (_, i) => `recent-${i}`)];
+    expect(result.context.hypotheses.map((item) => item.statement)).toEqual(order.map((id) => `statement ${id}`));
+    expect(result.selection?.filter((item) => item.included).map((item) => item.hypothesisId)).toEqual(order);
     expect(JSON.stringify(result.context)).not.toMatch(/retrievedBy|fusedRank|selectedBy|_rank/u);
   });
 
   it('asks the meaning door once with the turn and passes the query of the configured model and dimensions', async () => {
     const embedder = fakeReadingEmbedder(512);
-    const { hypotheses, service } = make([row('a', { selection: 'MEANING', meaning_rank: 1 })], readingQueryEmbedding(embedder, 1000));
+    const { hypotheses, service } = make([row('a', { selection: 'MEANING', meaning_rank: 1 })], readingQueryEmbedding(embedder, 1000, 0.3));
     const result = await service.build('user', 'token', { sessionId: 's', content: 'الشغل والمدير' });
     if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
     expect(embedder.calls).toBe(1);
-    const query = hypotheses.listReadingContext.mock.calls[0][3] as { embedding: number[]; model: string; dimensions: number };
-    expect(query).toMatchObject({ model: embedder.configuration.model, dimensions: 512 });
+    const query = hypotheses.listReadingContext.mock.calls[0][3] as { embedding: number[]; model: string; dimensions: number; minSimilarity: number };
+    // 0215: the configuration's calibrated floor travels with the query; the database returns nothing below it.
+    expect(query).toMatchObject({ model: embedder.configuration.model, dimensions: 512, minSimilarity: 0.3 });
     expect(query.embedding).toHaveLength(512);
     expect(result.meaningDoor).toBe('QUERIED');
     expect(result.selection?.[0]).toMatchObject({ retrievedBy: ['MEANING'], fusedRank: 1 });
@@ -250,7 +260,7 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
 
   it('degrades to the lexical doors when the embedding fails or times out, and never fails the context', async () => {
     for (const embedder of [fakeReadingEmbedder(512, { fail: () => true }), { configuration: fakeReadingEmbedder(512).configuration, embed: () => new Promise<never>(() => undefined) }]) {
-      const { hypotheses, service } = make([row('a', { recent_rank: 1 })], readingQueryEmbedding(embedder as never, 50));
+      const { hypotheses, service } = make([row('a', { recent_rank: 1 })], readingQueryEmbedding(embedder as never, 50, 0.3));
       const result = await service.build('user', 'token', { sessionId: 's', content: 'كلام' });
       if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
       expect(hypotheses.listReadingContext.mock.calls[0][3]).toBeNull();
@@ -271,5 +281,128 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
     expect(result.coverageState).toBe('AVAILABLE');
     expect(listExactVersionsForTargets.mock.calls.map((call) => call[2].length)).toEqual([MAX_ACTIVE_HYPOTHESES, 8]);
     expect(listExactVersionsForTargets.mock.calls.flatMap((call) => call[2].map(({ id }) => id))).toEqual(rows.map(({ id }) => id));
+  });
+});
+
+// CTKL-01 Adaptive Knowledge Context (migration 0215; the Product Owner's directive of 2026-12-05, §3): the database's doors
+// decide which Readings are candidates (relevance); the asking role's TOKEN budget decides how much of them reaches the
+// model - never a count. A simple turn spends little; a rich one more; nothing is added because space remains.
+describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Context (0215)', () => {
+  const evidence = { listEligibleForUser: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<EvidenceService>;
+  const confidence = { listExactVersionsForTargets: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<ConfidenceRepository>;
+  const row = (id: string, extra: Partial<HypothesisReadingContextRow> = {}): HypothesisReadingContextRow => ({
+    ...hypothesis(id), created_at: '2026-03-01T22:30:00+00:00', updated_at: '2026-11-20T09:00:00+00:00',
+    selection: 'TOPIC_CONTINUITY', topic_thread_id: 't', topic_name: 'الشغل', conversation_started_on: '2026-03-01',
+    recent_rank: null, topic_rank: null, evidence_terms_rank: null, reading_terms_rank: null, meaning_rank: null, related_rank: null, ...extra,
+  });
+  const make = (rows: HypothesisReadingContextRow[], options: { budgets?: { REPLY: number; LIVE_CALL: number }; reliance?: Record<string, string>; queryEmbedding?: unknown } = {}) => {
+    const hypotheses = {
+      listReadingContext: jest.fn().mockResolvedValue(rows), listActiveForUser: jest.fn().mockResolvedValue([]),
+      readEvidenceReliance: jest.fn(async (_token: string, items: readonly HypothesisRecord[]) => new Map(items.map(({ id }) => [id, options.reliance?.[id] ?? 'NONE']))),
+    } as unknown as jest.Mocked<HypothesisService>;
+    return { hypotheses, service: new HypothesisReasoningContextService(hypotheses, evidence, confidence, undefined, options.queryEmbedding as never, options.budgets) };
+  };
+  const available = async (service: HypothesisReasoningContextService, role?: 'REPLY' | 'LIVE_CALL') => {
+    const result = await service.build('user', 'token', { sessionId: 's', content: 'الشغل والمدير', ...(role ? { role } : {}) });
+    if (result.coverageState !== 'AVAILABLE') throw new Error('expected AVAILABLE');
+    return result;
+  };
+
+  it('a rich turn that genuinely needs more than eight Readings receives all of them, within the measured budget', async () => {
+    const rows = Array.from({ length: 30 }, (_, i) => row(`r${i}`, { topic_rank: i + 1 }));
+    const result = await available(make(rows).service);
+    expect(result.context.hypotheses).toHaveLength(30);
+    expect([result.context.includedHypothesisCount, result.context.truncated]).toEqual([30, false]);
+    expect(result.selection?.every((item) => item.outcome === 'INCLUDED')).toBe(true);
+    // What was counted is at least what the request carries - the package exactly as the integrated assembler measures
+    // it, with the largest Recommendation the grounding can derive - and never more than the request's atomic slice.
+    expect(result.budget).toMatchObject({ role: 'REPLY', tokens: DEFAULT_READING_CONTEXT_BUDGETS.REPLY, limitBytes: HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES, saturatedDoors: [] });
+    const recommendation = { contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, sourceContractVersion: 1 as const, currentVersionConfidenceCoverage: 'PARTIAL' as const,
+      actionableMissingInformationCodes: ['NO_ELIGIBLE_EVIDENCE' as const, 'UNVERIFIED_ASSUMPTIONS' as const, 'COMPETING_HYPOTHESES_UNASSESSED' as const], unverifiedAssumptionsPresent: true, contradictingEvidencePresent: true, sourceTruncated: false };
+    const offered = Buffer.byteLength(composeServerGuidance({ behavioralGuidance: '', hypothesisContext: result.context, recommendationContext: recommendation }), 'utf8')
+      - Buffer.byteLength(composeServerGuidance({ behavioralGuidance: '' }), 'utf8');
+    expect(offered).toBeLessThanOrEqual(result.budget?.usedBytes as number);
+    expect(result.budget?.usedBytes).toBeLessThanOrEqual(HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES);
+  });
+
+  it('a simple turn spends a small context: two candidates, two items, a small fraction of the budget', async () => {
+    const result = await available(make([row('a', { recent_rank: 1 }), row('b', { recent_rank: 2 })]).service);
+    expect(result.context.hypotheses).toHaveLength(2);
+    // The package's fixed part (both sections' preambles) is the same for every turn; the items add little.
+    expect(result.context.hypotheses.reduce((sum, item) => sum + hypothesisContextItemBytes(item), 0)).toBeLessThan(HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES / 16);
+  });
+
+  it('the budget ends the list at the first item that does not fit; the rest are BUDGET, the context honestly truncated', async () => {
+    const rows = Array.from({ length: 30 }, (_, i) => row(`r${i}`, { topic_rank: i + 1 }));
+    const unbounded = await available(make(rows).service);
+    expect(unbounded.context.hypotheses).toHaveLength(30);
+    const tokens = Math.floor((unbounded.budget?.usedBytes as number) / 4 / 2);
+    const tight = await available(make(rows, { budgets: { REPLY: tokens, LIVE_CALL: tokens } }).service);
+    const included = tight.context.hypotheses.length;
+    expect(included).toBeGreaterThan(0); expect(included).toBeLessThan(30);
+    expect(tight.context.hypotheses.map((item) => item.statement)).toEqual(rows.slice(0, included).map(({ statement }) => statement));
+    expect(tight.selection?.filter((item) => item.outcome === 'BUDGET').map((item) => item.hypothesisId)).toEqual(rows.slice(included).map(({ id }) => id));
+    expect(tight.context.truncated).toBe(true);
+    expect(tight.budget).toMatchObject({ tokens, limitBytes: tokens * 4 });
+    expect(tight.budget?.usedBytes).toBeLessThanOrEqual(tokens * 4);
+  });
+
+  it('a statement already included is not sent twice (REDUNDANT), and the next distinct one still is', async () => {
+    const rows = [row('a', { topic_rank: 1, statement: 'He  avoids the manager' }), row('b', { topic_rank: 2, statement: 'he avoids the MANAGER' }), row('c', { topic_rank: 3 })];
+    const result = await available(make(rows).service);
+    expect(result.context.hypotheses.map((item) => item.statement)).toEqual(['He  avoids the manager', 'statement c']);
+    expect(result.selection?.map((item) => [item.hypothesisId, item.outcome])).toEqual([['a', 'INCLUDED'], ['b', 'REDUNDANT'], ['c', 'INCLUDED']]);
+  });
+
+  it('a Reading QANDEEL may not rely on is WITHHELD, never spent', async () => {
+    const result = await available(make([row('a', { topic_rank: 1 }), row('b', { topic_rank: 2 })], { reliance: { a: 'REVIEW_PENDING' } }).service);
+    expect(result.context.hypotheses.map((item) => item.statement)).toEqual(['statement b']);
+    expect(result.selection?.map((item) => item.outcome)).toEqual(['WITHHELD', 'INCLUDED']);
+  });
+
+  it('the live call spends its own role budget, not the reply\'s', async () => {
+    const rows = Array.from({ length: 20 }, (_, i) => row(`r${i}`, { topic_rank: i + 1 }));
+    const { service } = make(rows, { budgets: { REPLY: DEFAULT_READING_CONTEXT_BUDGETS.REPLY, LIVE_CALL: 2_000 } });
+    const live = await available(service, 'LIVE_CALL');
+    expect(live.budget).toMatchObject({ role: 'LIVE_CALL', tokens: 2_000, limitBytes: 8_000 });
+    expect(live.budget?.usedBytes).toBeLessThanOrEqual(8_000);
+    expect(live.context.hypotheses.length).toBeLessThan((await available(service, 'REPLY')).context.hypotheses.length);
+  });
+
+  it('a door that filled its technical bound is reported saturated - more Readings stood behind it, never silently', async () => {
+    const rows = Array.from({ length: MAX_READING_CONTEXT_DOOR }, (_, i) => row(`r${i}`, { topic_rank: i + 1, ...(i < 3 ? { recent_rank: i + 1 } : {}) }));
+    const result = await available(make(rows).service);
+    expect(result.budget?.saturatedDoors).toEqual(['TOPIC_CONTINUITY']);
+  });
+
+  it('without a calibrated floor the meaning door stays closed: nothing is embedded and no query reaches the read', async () => {
+    const embedder = fakeReadingEmbedder(512);
+    const { hypotheses, service } = make([row('a', { topic_rank: 1 })], { queryEmbedding: readingQueryEmbedding(embedder, 1000, null) });
+    const result = await available(service);
+    expect(embedder.calls).toBe(0);
+    expect(hypotheses.listReadingContext.mock.calls[0][3]).toBeNull();
+    expect(result.meaningDoor).toBe('UNCALIBRATED');
+  });
+
+  it('rich Arabic Readings: the context is built to fit the request slice, so the assembler never omits it whole', async () => {
+    // The retired bound counted 24,000 characters of some fields; Arabic is two UTF-8 bytes a character, so a context
+    // under it could exceed the 24,576-byte atomic slice and the reply lost ALL of it (record §17). Now: bytes, all of it.
+    const arabic = (n: number) => 'ق'.repeat(n);
+    const rows = Array.from({ length: 12 }, (_, i) => row(`r${i}`, { topic_rank: i + 1, statement: `${arabic(999)}${i}`, assumptions: Array.from({ length: 4 }, (_, n) => `${arabic(499)}${n}`) }));
+    // Seven of these were within the retired bound (7 x 3,000 characters) and twice the slice in bytes.
+    const characters = (r: HypothesisReadingContextRow) => r.statement.length + r.scope.length + r.assumptions.join('').length + r.disconfirming_conditions.join('').length;
+    expect(rows.slice(0, 7).reduce((sum, r) => sum + characters(r), 0)).toBeLessThan(24_000);
+    expect(rows.slice(0, 7).reduce((sum, r) => sum + Buffer.byteLength(r.statement + r.assumptions.join(''), 'utf8'), 0)).toBeGreaterThan(HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES);
+    const result = await available(make(rows).service);
+    expect(result.context.hypotheses.length).toBeGreaterThan(0);
+    expect(result.context.hypotheses.map((item) => item.statement)).toEqual(rows.slice(0, result.context.hypotheses.length).map(({ statement }) => statement));
+    expect(result.context.truncated).toBe(true);
+    expect(result.budget?.usedBytes).toBeLessThanOrEqual(HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES);
+  });
+
+  it('when not even the first item fits, the reply goes without this context (EMPTY), never with a cut item', async () => {
+    // The package's fixed part (both preambles) alone exceeds 400 bytes.
+    const { service } = make([row('a', { topic_rank: 1 })], { budgets: { REPLY: 100, LIVE_CALL: 100 } });
+    await expect(service.build('user', 'token', { sessionId: 's', content: 'x' })).resolves.toEqual({ coverageState: 'EMPTY', candidateHypothesisCount: 0 });
   });
 });

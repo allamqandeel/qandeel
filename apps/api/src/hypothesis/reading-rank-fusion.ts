@@ -7,12 +7,13 @@ import { HYPOTHESIS_READING_DOORS, type HypothesisReadingContextRow, type Hypoth
 // of 1 / (k + its rank in that door), with the method's published constant k = 60 - a property of the method, not a value
 // tuned on QANDEEL's data. There are no door weights, no reserved share for any door, no similarity value (the database
 // never returns one) and no model judgement. Ties keep the database's order. The reasoning context then applies its own
-// unchanged priorities (the discussed item, then contested items, then this order) and its unchanged bounds.
+// unchanged priorities (the discussed item, then contested items, then this order) and its token budget (0215: the
+// related door - Option R, one hop - is a sixth door like the others).
 
 export const READING_FUSION_K = 60;
 
 /** Each door's rank column, in the order of HYPOTHESIS_READING_DOORS. */
-export const READING_RANK_COLUMNS = ['recent_rank', 'topic_rank', 'evidence_terms_rank', 'reading_terms_rank', 'meaning_rank'] as const satisfies ReadonlyArray<keyof HypothesisReadingContextRow>;
+export const READING_RANK_COLUMNS = ['recent_rank', 'topic_rank', 'evidence_terms_rank', 'reading_terms_rank', 'meaning_rank', 'related_rank'] as const satisfies ReadonlyArray<keyof HypothesisReadingContextRow>;
 
 const fusionScore = (row: HypothesisReadingContextRow): number =>
   READING_RANK_COLUMNS.reduce((sum, column) => (row[column] === null ? sum : sum + 1 / (READING_FUSION_K + (row[column] as number))), 0);

@@ -39,12 +39,12 @@ export class HypothesisRepository {
   // owner-scoped path; the database derives the caller, refuses another person's Session (42501) and bounds the page.
   // CTKL-01 (migration 0214): the hybrid read v2 - v1's rows exactly when no query is given, plus the Reading-terms and
   // meaning doors and one rank per door. v1 is retired from every client role; this is the one read path.
-  readReadingContext(token: string, sessionId: string, terms: readonly string[], recentLimit: number, relatedLimit: number, query: ReadingContextQuery | null = null): Promise<HypothesisReadingContextRow[]> {
-    return this.dataApi.request<HypothesisReadingContextRow[]>(token, 'rpc/get_my_reading_context_v2', {
+  readReadingContext(token: string, sessionId: string, terms: readonly string[], doorLimit: number, query: ReadingContextQuery | null = null): Promise<HypothesisReadingContextRow[]> {
+    return this.dataApi.request<HypothesisReadingContextRow[]>(token, 'rpc/get_my_reading_context_v3', {
       method: 'POST', body: JSON.stringify({
         p_session_id: sessionId, p_terms: terms,
         p_query_embedding: query ? query.embedding : null, p_embedding_model: query ? query.model : null, p_embedding_dimensions: query ? query.dimensions : null,
-        p_recent_limit: recentLimit, p_relevant_limit: relatedLimit,
+        p_meaning_min_similarity: query ? query.minSimilarity : null, p_door_limit: doorLimit,
       }),
     });
   }
