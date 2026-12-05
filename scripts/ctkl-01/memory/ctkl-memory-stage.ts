@@ -5,7 +5,8 @@
 // replies to `memory-results.json` beside it for the key-free `--step=check-luna`. SYNTHETIC people only.
 //
 // It runs only inside ctkl-eval.ts, under scripts/ctkl-01/openai-guard.cjs (and, at zero cost, simulated-openai.cjs): every
-// request is reserved, capped and settled by the guard. One request per probe; no retry of a reply; a stage ceiling.
+// request is reserved, capped and settled by the guard. One request per probe; no retry of a reply; a stage ceiling. Each
+// reply is persisted as it arrives; a re-run never re-sends an id whose reply is recorded for the same requests file.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -40,11 +41,26 @@ export async function stageMemory(deps: MemoryStageDeps): Promise<Json> {
   const file = JSON.parse(raw);
   if (file.schema !== 'CTKL01_MEMORY_REQUESTS_V1' || !Array.isArray(file.requests)) throw new Error('memory: the requests file is not a CTKL-01 memory file');
   const resultsPath = join(dir, 'memory-results.json');
-  if (existsSync(resultsPath)) throw new Error('memory: results already exist; nothing is re-sent');
-  const rows: Json[] = [];
+  const requestsSha256 = createHash('sha256').update(raw, 'utf8').digest('hex');
+  // The re-send guard: a reply already recorded for THIS requests file is never sent again. A complete file sends nothing;
+  // a partial one (a stop at the ceiling, a guard refusal, a failed reply, a crash) resumes with only the ids that have no
+  // reply, and the spend already recorded counts against the same stage ceiling. Results for another requests file refuse.
+  const prior = existsSync(resultsPath) ? JSON.parse(readFileSync(resultsPath, 'utf8')) : null;
+  if (prior && prior.requestsSha256 !== requestsSha256) throw new Error('memory: memory-results.json belongs to a different requests file; nothing is sent');
+  if (prior && !prior.incomplete) throw new Error('memory: results are complete for this requests file; nothing is re-sent');
+  const recorded = new Map<string, Json>((prior?.rows ?? []).filter((x: Json) => x.outcome === 'RESULT').map((x: Json) => [x.id, x]));
+  const priorUsd = Number(prior?.stageSettledUsd ?? 0);
+  if (!Number.isFinite(priorUsd)) throw new Error('memory: the recorded spend is unreadable');
+  const rows: Json[] = [...recorded.values()];
   let spentUsd = 0; let worstReservation = MEMORY_FIRST_RESERVATION_BOUND_USD; let stopped: string | null = null;
+  const incompleteOf = () => stopped ?? (rows.filter((x) => x.outcome === 'RESULT').length < file.requests.length ? 'not every request has a reply; a re-run sends only those' : null);
+  // Each reply is persisted the moment it arrives, so a stop or a crash never loses a paid reply.
+  const persist = () => { const incomplete = incompleteOf(); writeFileSync(resultsPath, JSON.stringify({ schema: 'CTKL01_MEMORY_RESULTS_V1', mode: deps.mode, requestsSha256,
+    note: 'SYNTHETIC people only: the replies, for the key-free check-luna step.', rows, stageSettledUsd: round(priorUsd + spentUsd), stageCeilingUsd: MEMORY_STAGE_MAX_USD,
+    ...(incomplete ? { incomplete } : {}) }, null, 1)); };
   for (const item of file.requests) {
-    if (spentUsd + worstReservation > MEMORY_STAGE_MAX_USD) { stopped = `stage ceiling USD ${MEMORY_STAGE_MAX_USD}: stopped before ${item.id}`; break; }
+    if (recorded.has(item.id)) { deps.log(`memory ${item.id}: reply already recorded; not re-sent`); continue; }
+    if (priorUsd + spentUsd + worstReservation > MEMORY_STAGE_MAX_USD) { stopped = `stage ceiling USD ${MEMORY_STAGE_MAX_USD}: stopped before ${item.id}`; break; }
     const r = await deps.withAttempts(() => deps.generate(item.request as ModelRouterRequest));
     spentUsd += sumUsd(r.attempts);
     worstReservation = Math.max(worstReservation, ...r.attempts.map((a) => a.reservationUsd));
@@ -53,15 +69,14 @@ export async function stageMemory(deps: MemoryStageDeps): Promise<Json> {
     rows.push({ id: item.id, lang: item.lang, outcome: r.error ? 'FAILED' : 'RESULT', failure, reply: r.value?.content ?? null, latencyMs: round(r.ms, 0),
       attempts: r.attempts.length, usage: last?.usage ?? null, httpStatus: last?.httpStatus ?? null, responseStatus: last?.status ?? null,
       costUsd: round(sumUsd(r.attempts)), reservationUsd: round(last?.reservationUsd ?? null) });
-    deps.log(`memory ${item.id}: ${r.error ? `FAILED ${failure}` : 'RESULT'} ${round(r.ms, 0)} ms, USD ${round(sumUsd(r.attempts))} (stage ${round(spentUsd)})`);
-    if (failure === 'GUARD_REFUSED') { stopped = `${item.id}: guard refused`; break; }
+    if (failure === 'GUARD_REFUSED') stopped = `${item.id}: guard refused`;
+    persist();
+    deps.log(`memory ${item.id}: ${r.error ? `FAILED ${failure}` : 'RESULT'} ${round(r.ms, 0)} ms, USD ${round(sumUsd(r.attempts))} (stage ${round(priorUsd + spentUsd)})`);
+    if (stopped) break;
   }
-  const requestsSha256 = createHash('sha256').update(raw, 'utf8').digest('hex');
-  const results = { schema: 'CTKL01_MEMORY_RESULTS_V1', mode: deps.mode, requestsSha256, note: 'SYNTHETIC people only: the replies, for the key-free check-luna step.', rows,
-    stageSettledUsd: round(spentUsd), stageCeilingUsd: MEMORY_STAGE_MAX_USD, ...(stopped ? { incomplete: stopped } : {}) };
-  // A stopped stage writes nothing for the check: its results would be partial.
-  if (!stopped) writeFileSync(resultsPath, JSON.stringify(results, null, 1));
-  return { requestsFile: 'memory-requests.json', resultsFile: stopped ? null : 'memory-results.json', requestsSha256, sent: rows.length,
+  persist();
+  const incomplete = incompleteOf();
+  return { requestsFile: 'memory-requests.json', resultsFile: 'memory-results.json', requestsSha256, resumedWith: recorded.size, sentThisRun: rows.length - recorded.size,
     results: rows.filter((x) => x.outcome === 'RESULT').length, rows: rows.map(({ reply: _reply, ...rest }) => rest),
-    stageSettledUsd: results.stageSettledUsd, stageCeilingUsd: MEMORY_STAGE_MAX_USD, ...(stopped ? { incomplete: stopped } : {}) };
+    runSettledUsd: round(spentUsd), stageSettledUsd: round(priorUsd + spentUsd), stageCeilingUsd: MEMORY_STAGE_MAX_USD, ...(incomplete ? { incomplete } : {}) };
 }
