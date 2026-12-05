@@ -119,8 +119,10 @@ import {
 } from '../src/voice/speech-synthesis.adapter';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { Pool } = require('pg') as { Pool: new (config: { connectionString: string; max: number }) => PgPool };
-interface PgClient { query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; release(): void }
+const { Pool, types: pgTypes } = require('pg') as { Pool: new (config: { connectionString: string; max: number }) => PgPool; types: PgTypes };
+interface PgTypes { getTypeParser(oid: number, format?: string): (value: string) => unknown }
+interface PgQueryConfig { text: string; values?: unknown[]; types?: PgTypes }
+interface PgClient { query(text: string | PgQueryConfig, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; release(): void }
 interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; end(): Promise<void> }
 
 /** The ONE synthetic person of the proof and the proof app's matching in-memory identity (s806cp3-proof-world.ts). */
@@ -411,6 +413,15 @@ class PgServiceRoleRpc {
   }
 }
 
+/**
+ * CTKL-01 (ITG-07, run 47546713586): PostgREST answers a `bigint` column as a JSON NUMBER; node-postgres decodes int8
+ * (OID 20) as a string. The owner hop decodes it as PostgREST does, so an owner read that checks its integer type (the
+ * temporal v2 read's `world_version`, 0213) sees what production sends. Every other type keeps node-postgres' decoding.
+ */
+const POSTGREST_OWNER_TYPES: PgTypes = {
+  getTypeParser: (oid, format) => (oid === 20 && format !== 'binary' ? (value: string) => Number(value) : pgTypes.getTypeParser(oid, format)),
+};
+
 /** PostgREST's owner hop, as a shim: `authenticated` with the owner's claims, RPC only. */
 class PgOwnerDataApi {
   constructor(private readonly pool: PgPool) {}
@@ -426,7 +437,7 @@ class PgOwnerDataApi {
       await client.query('BEGIN');
       await client.query('SET LOCAL ROLE authenticated');
       await client.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: PROOF_USER, role: 'authenticated' })]);
-      const result = await client.query(`SELECT * FROM public.${name}(${args})`, entries.map(([, v]) => v));
+      const result = await client.query({ text: `SELECT * FROM public.${name}(${args})`, values: entries.map(([, v]) => v), types: POSTGREST_OWNER_TYPES });
       await client.query('COMMIT');
       return JSON.parse(JSON.stringify(result.rows)) as T;
     } catch (error) {
