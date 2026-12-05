@@ -46,7 +46,7 @@ if (!/^(?:embed|reply|roles|calibrate)(?:,(?:embed|reply|roles|calibrate))*$/u.t
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
-const PASS = /^(?:CTKL_(?:EMBED_DIMS|REPLY_CASES|SWEEP_REPEATS|ROLE_TIMEOUTS|ROLE_REPEATS|MAX_ATTEMPTS)|[A-Z_]+_REASONING_EFFORT)$/u;
+const PASS = /^(?:CTKL_(?:EMBED_DIMS|REPLY_CASES|SWEEP_REPEATS|ROLE_TIMEOUTS|ROLE_REPEATS|ROLE_EFFORTS|MAX_ATTEMPTS)|[A-Z_]+_REASONING_EFFORT)$/u;
 const baseEnv = () => {
   const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
   for (const [n, v] of Object.entries(process.env)) if (PASS.test(n)) env[n] = v;

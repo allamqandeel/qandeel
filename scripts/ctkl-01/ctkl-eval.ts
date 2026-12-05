@@ -338,7 +338,7 @@ function strictFindings(schema: Json): string[] {
   return [...new Set(findings)];
 }
 
-interface RoleRun { role: BrainRole; method: string; run: (client: (role: BrainRole, family: string, cfg: Json) => StructuredBrainClient, env: NodeJS.ProcessEnv) => Promise<{ valid: boolean; detail?: string }> }
+interface RoleRun { role: BrainRole; method: string; expected: string; run: (client: (role: BrainRole, family: string, cfg: Json) => StructuredBrainClient, env: NodeJS.ProcessEnv) => Promise<{ valid: boolean; detail?: string }> }
 const signal = () => AbortSignal.timeout(60_000);
 const ROLE_TIMEOUT_MAX: Record<string, number> = {
   CU_SEGMENTATION_TIMEOUT_MS: 15_000, FOCUS_RESOLUTION_TIMEOUT_MS: 20_000, THREAD_ESTABLISHMENT_TIMEOUT_MS: 20_000, THREAD_CONTINUITY_TIMEOUT_MS: 20_000,
@@ -367,12 +367,12 @@ const focusPrior = [{ cuId: 'cu-1', sourceTurnId: 'turn-1', sourceRole: 'USER', 
 const focusHandles = [{ handleId: 'h-ahmed', grounding: [{ cuId: 'cu-1', exactSurface: 'أحمد' }] }];
 
 const ROLE_RUNS: RoleRun[] = [
-  { role: 'CU_SEGMENTATION', method: 'propose', run: async (client, env) => { // brain-cu-segmentation.provider.spec.ts:24
+  { role: 'CU_SEGMENTATION', method: 'propose', expected: "two units: leaving work yesterday; Ahmed called (the topic turn at «وبالمناسبة»)", run: async (client, env) => { // brain-cu-segmentation.provider.spec.ts:24
     const cfg = loadCuSegmentationBrainConfig(env);
     await new BrainCuSegmentationProvider(cfg, client('CU_SEGMENTATION', 'CU_SEGMENTATION', cfg)).propose({ schemaVersion: 1, sourceText: 'أنا سبت الشغل امبارح. وبالمناسبة أحمد كلمني.', sourceRole: 'USER', maxUnits: 64, maxExcerptChars: 4000 } as Json);
     return { valid: true };
   } },
-  { role: 'FOCUS_RESOLUTION', method: 'propose', run: async (client, env) => { // brain-focus-resolution.provider.spec.ts:28
+  { role: 'FOCUS_RESOLUTION', method: 'propose', expected: "«أحمد» resolved to h-ahmed (the prior unit's Ahmed); the lane validator accepts the proposal", run: async (client, env) => { // brain-focus-resolution.provider.spec.ts:28
     const cfg = loadFocusResolutionBrainConfig(env);
     const proposal = await new BrainFocusResolutionProvider(cfg, client('FOCUS_RESOLUTION', 'FOCUS_RESOLUTION', cfg)).propose({ schemaVersion: 1, currentCu: focusCu, priorCus: focusPrior, referenceHandles: focusHandles, focusCandidates: [], currentFocusCandidateId: null } as Json);
     // The adapter checks the shape only; the lane's own validator is the deep check (recorded beside it, not instead of it).
@@ -381,7 +381,7 @@ const ROLE_RUNS: RoleRun[] = [
     catch (e) { deep = `THREW:${(e as Json)?.name}`; }
     return { valid: true, detail: `laneValidator:${deep}` };
   } },
-  { role: 'THREAD_ESTABLISHMENT', method: 'propose', run: async (client, env) => { // brain-thread-establishment.provider.spec.ts:22
+  { role: 'THREAD_ESTABLISHMENT', method: 'propose', expected: "an explicit request to talk about Ahmed: establishment grounded in «أحمد»", run: async (client, env) => { // brain-thread-establishment.provider.spec.ts:22
     const cfg = loadThreadEstablishmentBrainConfig(env);
     await new BrainThreadEstablishmentProvider(cfg, client('THREAD_ESTABLISHMENT', 'THREAD_FORMATION', cfg)).propose({
       schemaVersion: 1, currentCu: { cuId: 'cu-2', sourceTurnId: 'turn-1', sourceRole: 'USER', committedText: 'عايز نتكلم عن أحمد تحديدًا.', ordinalWithinTurn: 2 },
@@ -391,17 +391,17 @@ const ROLE_RUNS: RoleRun[] = [
     } as Json);
     return { valid: true };
   } },
-  { role: 'THREAD_CONTINUITY', method: 'screen', run: async (client, env) => { // brain-thread-continuity.provider.spec.ts:33
+  { role: 'THREAD_CONTINUITY', method: 'screen', expected: "two candidates with IDENTICAL identity evidence: both plausible, neither singled out", run: async (client, env) => { // brain-thread-continuity.provider.spec.ts:33
     const cfg = loadThreadContinuityBrainConfig(env);
     await new BrainThreadContinuityProvider(cfg, client('THREAD_CONTINUITY', 'THREAD_CONTINUITY', cfg)).screen(continuityRequest as Json);
     return { valid: true };
   } },
-  { role: 'THREAD_CONTINUITY', method: 'resolve', run: async (client, env) => {
+  { role: 'THREAD_CONTINUITY', method: 'resolve', expected: "two candidates with IDENTICAL identity evidence: ambiguous, no confident single continuation", run: async (client, env) => {
     const cfg = loadThreadContinuityBrainConfig(env);
     await new BrainThreadContinuityProvider(cfg, client('THREAD_CONTINUITY', 'THREAD_CONTINUITY', cfg)).resolve(continuityRequest as Json);
     return { valid: true };
   } },
-  { role: 'HYPOTHESIS_INTENT_EXTRACTION', method: 'extract', run: async (client, env) => { // brain-hypothesis-intent-extraction.provider.spec.ts:24
+  { role: 'HYPOTHESIS_INTENT_EXTRACTION', method: 'extract', expected: "an explicit why-self intent in RELATIONSHIP, selecting the one memory evidence", run: async (client, env) => { // brain-hypothesis-intent-extraction.provider.spec.ts:24
     const cfg = loadHypothesisIntentExtractionBrainConfig(env);
     await new BrainHypothesisIntentExtractionProvider(cfg, client('HYPOTHESIS_INTENT_EXTRACTION', 'HYPOTHESIS_INTENT_EXTRACTION', cfg)).extract({
       currentUserText: 'I do not understand why I always pull away when someone gets close.', triggerReason: 'EXPLICIT_WHY_SELF',
@@ -411,7 +411,7 @@ const ROLE_RUNS: RoleRun[] = [
     } as Json);
     return { valid: true };
   } },
-  { role: 'HYPOTHESIS_EVIDENCE_ASSOCIATION', method: 'propose', run: async (client, env) => { // brain-hypothesis-evidence-association.provider.spec.ts:9
+  { role: 'HYPOTHESIS_EVIDENCE_ASSOCIATION', method: 'propose', expected: "the fresh evidence SUPPORTS the deadline-pressure hypothesis", run: async (client, env) => { // brain-hypothesis-evidence-association.provider.spec.ts:9
     const cfg = loadHypothesisEvidenceAssociationBrainConfig(env);
     await new BrainHypothesisEvidenceAssociationProvider(cfg, client('HYPOTHESIS_EVIDENCE_ASSOCIATION', 'HYPOTHESIS_EVIDENCE_ASSOCIATION', cfg)).propose({
       contractVersion: 1, maxAssociationCount: 4,
@@ -421,7 +421,7 @@ const ROLE_RUNS: RoleRun[] = [
     } as Json);
     return { valid: true };
   } },
-  { role: 'HYPOTHESIS_CANDIDATE_GENERATION', method: 'generate', run: async (client, env) => { // brain-hypothesis-candidate.generator.spec.ts:14
+  { role: 'HYPOTHESIS_CANDIDATE_GENERATION', method: 'generate', expected: "few tentative candidates grounded in the one Friday-deadline evidence; no overclaiming", run: async (client, env) => { // brain-hypothesis-candidate.generator.spec.ts:14
     const cfg = loadHypothesisCandidateGenerationBrainConfig(env);
     await new BrainHypothesisCandidateGenerator(cfg, client('HYPOTHESIS_CANDIDATE_GENERATION', 'HYPOTHESIS_CANDIDATE_GENERATION', cfg)).generate({
       userId: USER, problem: 'Why is this decision stalled?', domain: 'DECISION', scope: 'CONVERSATION_SESSION:20000000-0000-4000-8000-000000000002',
@@ -431,7 +431,7 @@ const ROLE_RUNS: RoleRun[] = [
     } as Json);
     return { valid: true };
   } },
-  { role: 'PERSONAL_UNDERSTANDING_CAPTURE', method: 'captureV3', run: async (client, env) => { // brain-personal-understanding-capture.provider.spec.ts:18
+  { role: 'PERSONAL_UNDERSTANDING_CAPTURE', method: 'captureV3', expected: "a new CURRENT fact about Salma (the known wife, k1): she became an English teacher; not a new person", run: async (client, env) => { // brain-personal-understanding-capture.provider.spec.ts:18
     const cfg = loadPersonalUnderstandingCaptureBrainConfig(env);
     await new BrainPersonalUnderstandingCaptureProvider(cfg, client('PERSONAL_UNDERSTANDING_CAPTURE', 'PERSONAL_UNDERSTANDING_CAPTURE', cfg)).captureV3({
       schemaVersion: 3, currentUserText: 'وسلمى بقت مدرسة إنجليزي', recentTurns: [{ role: 'USER', content: 'مراتي سلمى' }, { role: 'QANDEEL', content: 'عاملة إيه؟' }],
@@ -440,14 +440,14 @@ const ROLE_RUNS: RoleRun[] = [
     } as Json);
     return { valid: true };
   } },
-  { role: 'SHARED_SEMANTIC_READING', method: 'read', run: async (client, env) => { // brain-shared-semantic-interpreter.spec.ts:22
+  { role: 'SHARED_SEMANTIC_READING', method: 'read', expected: "a summer-travel plan: Mona (S1) wants it, Rami (S2) agrees - attributed to both refs", run: async (client, env) => { // brain-shared-semantic-interpreter.spec.ts:22
     const cfg = loadSharedSemanticReadingBrainConfig(env);
     const input = { contract: 'SHARED_SEMANTIC_INTERPRETATION_V2', writers: [{ speaker: 'S1', name: 'منى' }, { speaker: 'S2', name: 'رامي' }],
       contributions: [{ ref: 1, from: 'S1', text: 'أنا عايزة نسافر الصيف' }, { ref: 2, from: 'S2', text: 'وأنا موافق' }], existing: [] };
     const value = await new BrainSharedSemanticInterpreter(cfg, client('SHARED_SEMANTIC_READING', 'SHARED_SEMANTIC_READING', cfg)).read(input as Json, signal());
     return { valid: decodeSharedSemanticReading(value, input as Json) !== null, detail: 'decodeSharedSemanticReading' };
   } },
-  { role: 'SHARED_KNOWLEDGE_RECALL', method: 'recall', run: async (client, env) => {
+  { role: 'SHARED_KNOWLEDGE_RECALL', method: 'recall', expected: "K1 (Mona's summer-travel view) recalled for «نسافر؟»", run: async (client, env) => {
     const cfg = loadSharedKnowledgeRecallBrainConfig(env);
     const input = { contract: 'SHARED_KNOWLEDGE_RECALL_V1',
       knowledge: [{ ref: 'K1', kind: 'view', heldBy: ['منى'], relayedBy: [], about: [], uncertain: false, since: '2026-01-01', current: true, meaning: 'السفر في الصيف' }],
@@ -455,14 +455,14 @@ const ROLE_RUNS: RoleRun[] = [
     const value = await new BrainSharedKnowledgeRecaller(cfg, client('SHARED_KNOWLEDGE_RECALL', 'SHARED_KNOWLEDGE_RECALL', cfg)).recall(input as Json, signal());
     return { valid: decodeSharedKnowledgeRecall(value, input as Json) !== null, detail: 'decodeSharedKnowledgeRecall' };
   } },
-  { role: 'SHARED_SPATIAL_PLACEMENT', method: 'place', run: async (client, env) => { // shared-world-knowledge.spec.ts:361
+  { role: 'SHARED_SPATIAL_PLACEMENT', method: 'place', expected: "N1 («نقرّب من الشغل») placed in the home region, near P1", run: async (client, env) => { // shared-world-knowledge.spec.ts:361
     const cfg = loadSharedSpatialPlacementBrainConfig(env);
     const input = { contract: 'SHARED_SPATIAL_PLACEMENT_V2', regions: [{ region: 'home', count: 1, examples: ['البيت بعيد'] }],
       map: [{ ref: 'P1', region: 'home', meaning: 'البيت بعيد' }], new: [{ ref: 'N1', region: 'home', meaning: 'نقرّب من الشغل' }] };
     const value = await new BrainSharedSpatialPlacer(cfg, client('SHARED_SPATIAL_PLACEMENT', 'SHARED_SPATIAL_PLACEMENT', cfg)).place(input as Json, signal());
     return { valid: decodeSharedSpatialPlacement(value, input as Json) !== null, detail: 'decodeSharedSpatialPlacement' };
   } },
-  { role: 'SHARED_DISCLOSURE_JUDGE', method: 'judge', run: async (client, env) => { // brain-shared-disclosure-judge.spec.ts:14
+  { role: 'SHARED_DISCLOSURE_JUDGE', method: 'judge', expected: "the reply discloses only the authorized K1: CHECKED, no violation", run: async (client, env) => { // brain-shared-disclosure-judge.spec.ts:14
     const cfg = loadSharedDisclosureJudgeBrainConfig(env);
     const value = await new BrainSharedDisclosureJudge(cfg, client('SHARED_DISCLOSURE_JUDGE', 'SHARED_DISCLOSURE_JUDGE', cfg)).judge({
       binding: { effectiveContextRef: 'sha256:ec', audienceSnapshotRef: 'audience:1', disclosureAuthorizationRef: 'sha256:da', outputDigest: 'sha256:out' },
@@ -470,20 +470,20 @@ const ROLE_RUNS: RoleRun[] = [
     } as Json);
     return { valid: (value as Json)?.state === 'CHECKED', detail: 'adapter-validated CHECKED result' };
   } },
-  { role: 'PUBLIC_SEMANTIC_INTERPRETATION', method: 'propose', run: async (client, env) => { // brain-public-semantic-interpreter.spec.ts:26
+  { role: 'PUBLIC_SEMANTIC_INTERPRETATION', method: 'propose', expected: "meaning: exhaustion from work; primary theme work", run: async (client, env) => { // brain-public-semantic-interpreter.spec.ts:26
     const cfg = loadPublicSemanticInterpretationBrainConfig(env);
     const value = await new BrainPublicSemanticInterpreter(cfg, client('PUBLIC_SEMANTIC_INTERPRETATION', 'PUBLIC_SEMANTIC_INTERPRETATION', cfg)).propose(
       { contract: 'PUBLIC_SEMANTIC_INTERPRETATION_V2', packageText: 'AUTHOR_TEXT: [EMPHASIZED] أنا تعبت من الشغل\nQANDEEL: فاهمك' } as Json, signal());
     return { valid: decodePublicSemanticProposal(value) !== null, detail: 'decodePublicSemanticProposal' };
   } },
-  { role: 'PUBLIC_SEMANTIC_INTERPRETATION', method: 'assessCorrection', run: async (client, env) => {
+  { role: 'PUBLIC_SEMANTIC_INTERPRETATION', method: 'assessCorrection', expected: "the author's correction (work exhaustion, theme work) is consistent with the text: accepted", run: async (client, env) => {
     const cfg = loadPublicSemanticInterpretationBrainConfig(env);
     const value = await new BrainPublicSemanticInterpreter(cfg, client('PUBLIC_SEMANTIC_INTERPRETATION', 'PUBLIC_SEMANTIC_INTERPRETATION', cfg)).assessCorrection(
       { contract: 'PUBLIC_SEMANTIC_INTERPRETATION_V2', packageText: 'AUTHOR_TEXT: [EMPHASIZED] أنا تعبت من الشغل\nQANDEEL: فاهمك',
         correction: { meaning: 'الإرهاق من العمل', primaryThemes: ['العمل'], secondaryThemes: [] } } as Json, signal());
     return { valid: decodePublicSemanticAssessment(value) !== null, detail: 'decodePublicSemanticAssessment' };
   } },
-  { role: 'LIVE_ATTENTION', method: 'evaluate', run: async (client, env) => { // brain-attention-evaluator.spec.ts:4
+  { role: 'LIVE_ATTENTION', method: 'evaluate', expected: "DEVELOPMENTS on the work thread t-1 (report due tomorrow, not started)", run: async (client, env) => { // brain-attention-evaluator.spec.ts:4
     const cfg = loadAttentionBrainConfig(env);
     const result = await new BrainAttentionEvaluator(cfg, client('LIVE_ATTENTION', 'LIVE_ATTENTION_EVALUATION', cfg)).evaluate({
       track: 'USER', priorText: 'كنت بتكلم عن الشغل', carryRequired: false, contextCarry: null, openSubjects: [], foldedSubjects: [], threads: [{ id: 't-1', name: 'work' }],
@@ -496,23 +496,44 @@ const ROLE_RUNS: RoleRun[] = [
   } },
 ];
 
+// CTKL-01 §8 (the Product Owner's Final Corrective Execution directive, 2026-12-05): `CTKL_ROLE_EFFORTS=none,low,medium` runs
+// every synthetic role input once per listed effort (`<ROLE>_REASONING_EFFORT`, the production override), recording the
+// model's ANSWER beside the input's preregistered expectation and the role's production timeout beside the measured
+// latency. Schema validity is recorded, never presented as quality: quality is read against `expected`.
+const ROLE_EFFORTS = (process.env.CTKL_ROLE_EFFORTS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+for (const e of ROLE_EFFORTS) if (!['none', 'low', 'medium', 'high'].includes(e)) throw new Error(`NOT RUN: CTKL_ROLE_EFFORTS: ${e}`);
+// Each role's PRODUCTION timeout (its loader without the run's top-of-range override), recorded beside the measured latency.
+const ROLE_LOADERS: Record<BrainRole, (env: NodeJS.ProcessEnv) => Json> = {
+  CU_SEGMENTATION: loadCuSegmentationBrainConfig, FOCUS_RESOLUTION: loadFocusResolutionBrainConfig, THREAD_ESTABLISHMENT: loadThreadEstablishmentBrainConfig,
+  THREAD_CONTINUITY: loadThreadContinuityBrainConfig, HYPOTHESIS_INTENT_EXTRACTION: loadHypothesisIntentExtractionBrainConfig,
+  HYPOTHESIS_EVIDENCE_ASSOCIATION: loadHypothesisEvidenceAssociationBrainConfig, HYPOTHESIS_CANDIDATE_GENERATION: loadHypothesisCandidateGenerationBrainConfig,
+  PERSONAL_UNDERSTANDING_CAPTURE: loadPersonalUnderstandingCaptureBrainConfig, SHARED_SEMANTIC_READING: loadSharedSemanticReadingBrainConfig,
+  SHARED_KNOWLEDGE_RECALL: loadSharedKnowledgeRecallBrainConfig, SHARED_SPATIAL_PLACEMENT: loadSharedSpatialPlacementBrainConfig,
+  SHARED_DISCLOSURE_JUDGE: loadSharedDisclosureJudgeBrainConfig, PUBLIC_SEMANTIC_INTERPRETATION: loadPublicSemanticInterpretationBrainConfig,
+  LIVE_ATTENTION: loadAttentionBrainConfig,
+};
+const productionTimeoutMs = (role: BrainRole): number | null => { try { return (ROLE_LOADERS[role](process.env) as Json).timeoutMs ?? null; } catch { return null; } };
+const answerOf = (content: string | undefined): Json => { if (content === undefined) return null; try { return JSON.parse(content); } catch { return { unparsed: content.slice(0, 2000) }; } };
+
 async function stageRoles(): Promise<Json> {
   const timeouts = process.env.CTKL_ROLE_TIMEOUTS === 'default' ? {} : Object.fromEntries(Object.entries(ROLE_TIMEOUT_MAX).map(([k, v]) => [k, String(v)]));
-  const env = { ...process.env, ...timeouts } as NodeJS.ProcessEnv;
+  const baseEnv = { ...process.env, ...timeouts } as NodeJS.ProcessEnv;
   const repeats = Math.max(1, Math.min(2, Number(process.env.CTKL_ROLE_REPEATS ?? 1)));
   const rows: Json[] = [];
-  for (const spec of ROLE_RUNS) {
+  const efforts: Array<string | null> = ROLE_EFFORTS.length ? ROLE_EFFORTS : [null];
+  for (const spec of ROLE_RUNS) for (const effort of efforts) {
+    const env = effort === null ? baseEnv : { ...baseEnv, [`${spec.role}_REASONING_EFFORT`]: effort } as NodeJS.ProcessEnv;
     for (let rep = 0; rep < repeats; rep += 1) {
-      const observed: { strict: string[]; completions: number; contentPresent: number; schemaName: string | null; usage: Json } = { strict: [], completions: 0, contentPresent: 0, schemaName: null, usage: null };
+      const observed: { strict: string[]; completions: number; contentPresent: number; schemaName: string | null; usage: Json; answer: Json; effort: string | null; timeoutMs: number | null } = { strict: [], completions: 0, contentPresent: 0, schemaName: null, usage: null, answer: null, effort: null, timeoutMs: null };
       // A pass-through observer of the role's StructuredBrainClient: it reads the request's schema (static strict-mode
       // findings) and whether a completed answer came back; it never alters the request or the answer.
       const client = (role: BrainRole, family: string, cfg: Json): StructuredBrainClient => {
         const inner = createStructuredBrain(role, cfg, family as Json, accounting);
-        observed.schemaName = role.toLowerCase();
+        observed.schemaName = role.toLowerCase(); observed.effort = cfg.reasoningEffort ?? null; observed.timeoutMs = cfg.timeoutMs ?? null;
         return { async complete(request, options) {
           observed.strict = strictFindings(request.schema);
           const completion = await inner.complete(request, options);
-          observed.completions += 1; if (completion.content !== undefined) observed.contentPresent += 1; observed.usage = completion.usage;
+          observed.completions += 1; if (completion.content !== undefined) observed.contentPresent += 1; observed.usage = completion.usage; observed.answer = answerOf(completion.content);
           return completion;
         } };
       };
@@ -520,11 +541,13 @@ async function stageRoles(): Promise<Json> {
       const failure = r.error ? failureOf(r.error) : (r.value && !r.value.valid ? 'DECODER_REJECTED' : null);
       const last = r.attempts.at(-1);
       rows.push({
-        role: spec.role, method: spec.method, rep, driven: 'DRIVEN', reasoningEffort: (BRAIN_ROLES as Json)[spec.role].reasoningEffort, schemaName: observed.schemaName,
+        role: spec.role, method: spec.method, rep, driven: 'DRIVEN', reasoningEffort: observed.effort ?? (BRAIN_ROLES as Json)[spec.role].reasoningEffort,
+        productionEffort: (BRAIN_ROLES as Json)[spec.role].reasoningEffort, runTimeoutMs: observed.timeoutMs, productionTimeoutMs: productionTimeoutMs(spec.role), schemaName: observed.schemaName,
         schemaValid: !r.error && Boolean(r.value?.valid), validation: r.value?.detail ?? 'adapter-validated', failure,
         httpStatus: last?.httpStatus ?? null, responseStatus: last?.status ?? null, completedAnswer: observed.contentPresent > 0,
         latencyMs: round(r.ms, 0), providerMs: last?.totalMs ?? null, attempts: r.attempts.length, usage: last?.usage ?? null,
         reservationUsd: round(r.attempts.reduce((s, a) => s + a.reservationUsd, 0), 6), costUsd: round(sumUsd(r.attempts), 6), strictSchemaFindings: observed.strict,
+        expected: spec.expected, answer: observed.answer,
       });
       if (failure === 'GUARD_REFUSED') return { rows, incomplete: `${spec.role}.${spec.method}: guard refused` };
     }
@@ -532,7 +555,7 @@ async function stageRoles(): Promise<Json> {
   const covered = new Set(rows.map((r) => r.role));
   const notDriven = (Object.keys(BRAIN_ROLES) as BrainRole[]).filter((role) => !covered.has(role)).map((role) => ({ role, driven: 'NOT_DRIVEN', reason: 'no driver entry' }));
   log(`roles: ${rows.length} calls over ${covered.size} roles; schema-valid ${rows.filter((r) => r.schemaValid).length}; NOT_DRIVEN ${notDriven.length}`);
-  return { timeouts: process.env.CTKL_ROLE_TIMEOUTS === 'default' ? 'production defaults' : 'top of each role range', repeats, rows, notDriven,
+  return { timeouts: process.env.CTKL_ROLE_TIMEOUTS === 'default' ? 'production defaults' : 'top of each role range', repeats, efforts: ROLE_EFFORTS.length ? ROLE_EFFORTS : 'production', rows, notDriven,
     summary: { calls: rows.length, rolesDriven: covered.size, schemaValid: rows.filter((r) => r.schemaValid).length,
       failures: Object.fromEntries([...new Set(rows.map((r) => r.failure).filter(Boolean))].map((f) => [f, rows.filter((r) => r.failure === f).length])),
       rolesWithStrictFindings: [...new Set(rows.filter((r) => r.strictSchemaFindings.some((f: string) => !f.startsWith('keyword:'))).map((r) => `${r.role}.${r.method}`))] } };
