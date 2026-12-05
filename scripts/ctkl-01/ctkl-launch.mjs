@@ -46,7 +46,7 @@ for (const a of args) if (!known.has(a) && !/^--(?:scratch|stages|confirm-cap-us
 const scratch = opt('scratch') ?? process.env.CTKL_SCRATCH;
 if (!scratch || !isAbsolute(scratch)) refuse('--scratch=<absolute dir> (or CTKL_SCRATCH) is required');
 const stages = opt('stages') ?? process.env.CTKL_STAGES ?? 'embed,reply,roles';
-if (!/^(?:embed|reply|roles|calibrate|e2e|aea)(?:,(?:embed|reply|roles|calibrate|e2e|aea))*$/u.test(stages)) refuse('--stages must list embed, reply, roles, calibrate, e2e and/or aea');
+if (!/^(?:embed|reply|roles|calibrate|e2e|aea|memory)(?:,(?:embed|reply|roles|calibrate|e2e|aea|memory))*$/u.test(stages)) refuse('--stages must list embed, reply, roles, calibrate, e2e, aea and/or memory');
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
