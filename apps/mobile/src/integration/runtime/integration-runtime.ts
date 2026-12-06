@@ -737,6 +737,10 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       sessionId: bundle.sessionId,
       transport: createCallAwareConversationTransport(turns, call),
       isCurrent,
+      // CTKL-01 T6-B R3 (review item 9): `analysisPending` is deliberately not read here, and that IS the contract. No
+      // pending-knowledge UI contract exists; the live driver (T-12P §2.7, runtime-entry/live/foreground-live-driver.ts) already
+      // catches up every FOREGROUND_CATCH_UP_INTERVAL_MS (5 s, live-driver-scheduler.ts) in the foreground, so a PENDING analysis arrives through the same
+      // catch-up as any other. One immediate catch-up per committed reply, pending or not.
       onReplyCommitted: () => built.liveDriver.requestImmediateCatchUp(),
     });
     const built: IntegrationSessionRuntime = {

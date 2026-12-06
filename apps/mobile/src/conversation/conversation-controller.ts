@@ -329,6 +329,7 @@ export function createConversationController(options: ConversationControllerOpti
   /**
    * The server confirmed the committed turn: it becomes history and the composer is freed. T6-B5: an answer whose analysis
    * is PENDING is a complete answer too - the reply is shown, nothing is re-sent, and the catch-up is told it is pending.
+   * R3 (review B5): ABANDONED is complete and final as well - nothing is pending, so the catch-up is told nothing more.
    */
   function commit(key: string, exchange: ConversationExchangeView, analysis?: ConversationAnalysisState): void {
     if (!owns(key)) return;

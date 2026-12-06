@@ -40,9 +40,9 @@ describe('W1A-01 — POST /conversation/sessions/:sessionId/turns', () => {
     await expect(api.submitTurn(SESSION_A, { content: 'fixture: words', idempotencyKey: 'k-2' })).resolves.toEqual({ kind: 'ANSWERED', exchange: pending });
   });
 
-  it('CTKL-01 T6-B5: carries the stated analysis state of a completed reply (PENDING / COMPLETED); an unstated or unknown one is simply absent', async () => {
+  it('CTKL-01 T6-B5: carries the stated analysis state of a completed reply (PENDING / COMPLETED / R3 ABANDONED); an unstated or unknown one is simply absent', async () => {
     const view = exchange('fixture: words', { key: 'k-1' });
-    for (const [stated, expected] of [['PENDING', 'PENDING'], ['COMPLETED', 'COMPLETED'], [undefined, undefined], ['SOMETHING_ELSE', undefined]] as const) {
+    for (const [stated, expected] of [['PENDING', 'PENDING'], ['COMPLETED', 'COMPLETED'], ['ABANDONED', 'ABANDONED'], [undefined, undefined], ['SOMETHING_ELSE', undefined]] as const) {
       const { http, api } = client();
       http.on('/turns', () => ({ status: 201, body: stated === undefined ? submitBody(view, SESSION_A) : { ...(submitBody(view, SESSION_A) as object), semanticEstablishment: stated } }));
       const outcome = await api.submitTurn(SESSION_A, { content: 'fixture: words', idempotencyKey: 'k-1' });

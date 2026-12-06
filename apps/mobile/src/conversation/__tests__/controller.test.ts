@@ -652,8 +652,9 @@ describe('CTKL-01 T6-B5 (PO Q5) — an answer whose analysis is PENDING is a com
     expect(r.transport.submissions).toHaveLength(1);
   });
 
-  it('COMPLETED (or an older server that states nothing) is the ordinary catch-up', async () => {
-    for (const analysis of ['COMPLETED', undefined] as const) {
+  it('COMPLETED, ABANDONED (R3) or an older server that states nothing is the ordinary catch-up', async () => {
+    // R3 (review B5): ABANDONED is final too - nothing is pending, nothing is sent again.
+    for (const analysis of ['COMPLETED', 'ABANDONED', undefined] as const) {
       const r = rig();
       await loaded(r, []);
       r.controller.setDraft('fixture: words');

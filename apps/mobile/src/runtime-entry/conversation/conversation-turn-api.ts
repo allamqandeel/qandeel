@@ -121,8 +121,11 @@ export type ConversationUnknownReason = 'NETWORK' | 'SERVER_ERROR' | 'MALFORMED_
  * CTKL-01 T6-B5 (PO Q5): what the server states about the completed exchange's semantic establishment. PENDING: the
  * analysis order durably owns it (the reply is final, nothing is to be sent again, its analysis arrives later); COMPLETED:
  * established now. Absent when the server states nothing (an older server, or no completed pair).
+ * ABANDONED (R3, review B5): the order holds the exchange but abandoned its analysis for integrity - the reply is final,
+ * nothing is to be sent again, and NO analysis of it will follow (so nothing is pending).
  */
-export type ConversationAnalysisState = 'COMPLETED' | 'PENDING';
+export type ConversationAnalysisState = 'COMPLETED' | 'PENDING' | 'ABANDONED';
+const ANALYSIS_STATES: ReadonlySet<unknown> = new Set<ConversationAnalysisState>(['COMPLETED', 'PENDING', 'ABANDONED']);
 
 export type ConversationSubmitOutcome =
   /** The server answered with the committed turn — and, when it exists, QANDEEL's reply. */
@@ -321,8 +324,8 @@ export class ConversationTurnApiClient {
     if (decoded.value.userTurn.idempotencyKey !== submission.idempotencyKey) return { kind: 'OUTCOME_UNKNOWN', reason: 'MALFORMED_RESPONSE' };
     // T6-B5: the establishment state, when stated with a reply. Any other value is not ours to interpret and is ignored
     // (the answer itself stays valid: the reply is the server's committed truth either way).
-    const analysis = isRecord(body) && decoded.value.reply !== null && (body.semanticEstablishment === 'PENDING' || body.semanticEstablishment === 'COMPLETED')
-      ? body.semanticEstablishment : undefined;
+    const analysis = isRecord(body) && decoded.value.reply !== null && ANALYSIS_STATES.has(body.semanticEstablishment)
+      ? body.semanticEstablishment as ConversationAnalysisState : undefined;
     return analysis === undefined ? { kind: 'ANSWERED', exchange: decoded.value } : { kind: 'ANSWERED', exchange: decoded.value, analysis };
   }
 
