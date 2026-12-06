@@ -61,7 +61,7 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
     const { w, semantic, permits, release } = worker(store);
     (w as unknown as { stopped: boolean }).stopped = false;
     await w.drain(SESSION);
-    // RE-ANCHORED by CTKL-01 T6-B (0229): the worker hands its claim token to the establishment (the commit is fenced by it).
+    // RE-ANCHORED by CTKL-01 T6-B (0226): the worker hands its claim token to the establishment (the commit is fenced by it).
     expect(semantic.establishExchange).toHaveBeenCalledWith(USER, expect.objectContaining({ id: 'p1' }), expect.objectContaining({ id: 'ap1' }),
       { backgroundPermitHeld: true, mode: 'PROVIDER', analysisPath: 'CALL_EXCHANGE', attempt: 1, claimToken: expect.any(String) });
     expect(semantic.establishCallHalf.mock.calls.map((c) => [(c as unknown[])[1], ((c as unknown[])[2] as ConversationTurn).status])).toEqual([
@@ -118,7 +118,7 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
       (w as unknown as { stopped: boolean }).stopped = false;
       await w.drain(SESSION);
       expect(store.readFailureClass).toHaveBeenCalledWith(USER, 'u1');
-      // RE-ANCHORED by CTKL-01 T6-B (0229): the worker hands its claim token to the establishment (the commit is fenced by it).
+      // RE-ANCHORED by CTKL-01 T6-B (0226): the worker hands its claim token to the establishment (the commit is fenced by it).
       expect((semantic.establishCallHalf.mock.calls[0] as unknown[])[3]).toEqual({ mode: expected, attempt: 4, claimToken: expect.any(String) });
     }
   });
@@ -129,7 +129,7 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
     (w as unknown as { stopped: boolean }).stopped = false;
     await w.drain(SESSION);
     expect(store.readFailureClass).not.toHaveBeenCalled();
-    // RE-ANCHORED by CTKL-01 T6-B (0229): the worker hands its claim token to the establishment (the commit is fenced by it).
+    // RE-ANCHORED by CTKL-01 T6-B (0226): the worker hands its claim token to the establishment (the commit is fenced by it).
     expect((semantic.establishCallHalf.mock.calls[0] as unknown[])[3]).toEqual({ mode: 'PROVIDER', attempt: 3, claimToken: expect.any(String) });
   });
 
@@ -152,7 +152,7 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
       semantic.establishCallHalf.mockRejectedValueOnce(providerFailure('UNAVAILABLE'));
       (w as unknown as { stopped: boolean }).stopped = false;
       await w.drain(SESSION);
-      // The failure is settled with its truthful, unpaid class (0226 parks it with the doubling, capped at 300 s).
+      // The failure is settled with its truthful, unpaid class (0225 parks it with the doubling, capped at 300 s).
       expect(store.settled).toEqual([{ half: 'USER', outcome: 'PROVIDER_FAILURE', failureCode: 'PROVIDER_UNREACHABLE' }]);
       expect(store.claim).toHaveBeenCalledTimes(2);
       // Nothing is asked before the database's next attempt: no claim, no provider call while the item is parked.
@@ -364,7 +364,7 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): call-less EXCHANGE items of a d
     const { w, semantic } = worker(store, { attentionSettlement: attention });
     (w as unknown as { stopped: boolean }).stopped = false;
     await w.drain(SESSION);
-    // RE-ANCHORED by CTKL-01 T6-B (0229): the worker hands its claim token to the establishment (the commit is fenced by it).
+    // RE-ANCHORED by CTKL-01 T6-B (0226): the worker hands its claim token to the establishment (the commit is fenced by it).
     expect(semantic.establishExchange).toHaveBeenCalledWith(USER, expect.objectContaining({ id: 'r1' }), expect.objectContaining({ id: 'ar1' }),
       { backgroundPermitHeld: true, mode: 'PROVIDER', analysisPath: 'CALL_EXCHANGE', attempt: 1, claimToken: expect.any(String) });
     expect(store.inputs.map((i) => [i.callId, i.callTurnIndex, i.half, i.outcome])).toEqual([[null, 1, 'EXCHANGE', 'COMPLETE']]);
@@ -424,7 +424,7 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): call-less EXCHANGE items of a d
     (b.w as unknown as { stopped: boolean }).stopped = false;
     await b.w.drain(SESSION);
     expect(b.semantic.establishExchange).toHaveBeenCalledTimes(1);
-    // RE-ANCHORED by CTKL-01 T6-B (0229): the worker hands its claim token to the establishment (the commit is fenced by it).
+    // RE-ANCHORED by CTKL-01 T6-B (0226): the worker hands its claim token to the establishment (the commit is fenced by it).
     expect((b.semantic.establishExchange.mock.calls[0] as unknown[])[3]).toEqual({ backgroundPermitHeld: true, mode: 'PROVIDER', analysisPath: 'CALL_EXCHANGE', attempt: 2, claimToken: expect.any(String) });
     expect(reclaimed.inputs.map((i) => [i.callId, i.outcome])).toEqual([[null, 'COMPLETE']]);
   });
@@ -441,13 +441,13 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): call-less EXCHANGE items of a d
 });
 
 /**
- * CTKL-01 T6-B (migration 0229, coordinator follow-ups 1 - 3): the claim's token fences the commit, the claim has a heartbeat
+ * CTKL-01 T6-B (migration 0226, coordinator follow-ups 1 - 3): the claim's token fences the commit, the claim has a heartbeat
  * while the provider is asked, and an item that settled for good wakes the post-response frontier. The store below models
- * 0191 / 0229's lease rules exactly: a claim lasts the item lease (120 s); another worker's claim answers WAITING while it is
+ * 0191 / 0226's lease rules exactly: a claim lasts the item lease (120 s); another worker's claim answers WAITING while it is
  * live and takes the item once it lapsed; a renewal extends only a LIVE claim (never revives one); the commit's fence admits
  * only the holder of the live claim.
  */
-describe('CTKL-01 T6-B (0229): the claim fence, the heartbeat and the frontier wake', () => {
+describe('CTKL-01 T6-B (0226): the claim fence, the heartbeat and the frontier wake', () => {
   const LEASE_MS = 120_000;
   function leasedStore() {
     const item = { token: null as string | null, leaseUntil: 0, state: 'PENDING' as 'PENDING' | 'CLAIMED' | 'COMPLETE', attempts: 0 };
@@ -479,7 +479,7 @@ describe('CTKL-01 T6-B (0229): the claim fence, the heartbeat and the frontier w
         if (input.outcome === 'RELEASE' && item.state === 'CLAIMED') item.state = 'PENDING';
         return { outcome: item.state === 'COMPLETE' ? 'ALREADY_SETTLED' as const : 'SETTLED' as const, queueState: item.state, nextAttemptAt: null };
       }),
-      /** 0229's fence: the holder of the LIVE claim, or CALL_ANALYSIS_NOT_HOLDER with nothing written. */
+      /** 0226's fence: the holder of the LIVE claim, or CALL_ANALYSIS_NOT_HOLDER with nothing written. */
       fence(token: string | undefined) {
         if (item.state !== 'CLAIMED' || token === undefined || item.token !== token || item.leaseUntil <= Date.now()) throw new CallHalfOrderError('NOT_HOLDER');
         commits.push(token);
@@ -517,7 +517,7 @@ describe('CTKL-01 T6-B (0229): the claim fence, the heartbeat and the frontier w
     jest.useFakeTimers({ now: 1_000_000 });
     const store = leasedStore();
     const a = worker(store);
-    a.semantic.establishCallHalf = slowHalf(store, 200_000);
+    a.semantic.establishCallHalf = slowHalf(store, 200_000) as unknown as jest.Mock;
     (a.w as unknown as { stopped: boolean }).stopped = false;
     const draining = a.w.drain(SESSION);
     await jest.advanceTimersByTimeAsync(150_000);
@@ -542,14 +542,14 @@ describe('CTKL-01 T6-B (0229): the claim fence, the heartbeat and the frontier w
     jest.useFakeTimers({ now: 2_000_000 });
     const store = leasedStore();
     const a = worker(store);
-    a.semantic.establishCallHalf = slowHalf(store, 200_000);
+    a.semantic.establishCallHalf = slowHalf(store, 200_000) as unknown as jest.Mock;
     // The stalled worker's heartbeat never reaches the database (every renewal is lost in transport).
     store.renew = jest.fn(async () => { throw new Error('socket hang up'); });
     (a.w as unknown as { stopped: boolean }).stopped = false;
     const draining = a.w.drain(SESSION);
     await jest.advanceTimersByTimeAsync(130_000);
     const b = worker(store);
-    b.semantic.establishCallHalf = slowHalf(store, 10_000);
+    b.semantic.establishCallHalf = slowHalf(store, 10_000) as unknown as jest.Mock;
     (b.w as unknown as { stopped: boolean }).stopped = false;
     const takeover = b.w.drain(SESSION);
     await jest.advanceTimersByTimeAsync(80_000);
@@ -568,7 +568,7 @@ describe('CTKL-01 T6-B (0229): the claim fence, the heartbeat and the frontier w
     jest.useFakeTimers({ now: 3_000_000 });
     const lost = leasedStore();
     const a = worker(lost);
-    a.semantic.establishCallHalf = slowHalf(lost, 100_000);
+    a.semantic.establishCallHalf = slowHalf(lost, 100_000) as unknown as jest.Mock;
     lost.renew = jest.fn(async () => ({ outcome: 'LOST' as const, leaseUntil: null }));
     (a.w as unknown as { stopped: boolean }).stopped = false;
     const draining = a.w.drain(SESSION);
@@ -580,7 +580,7 @@ describe('CTKL-01 T6-B (0229): the claim fence, the heartbeat and the frontier w
 
     const bounded = leasedStore();
     const c = worker(bounded);
-    c.semantic.establishCallHalf = slowHalf(bounded, 650_000);
+    c.semantic.establishCallHalf = slowHalf(bounded, 650_000) as unknown as jest.Mock;
     (c.w as unknown as { stopped: boolean }).stopped = false;
     const long = c.w.drain(SESSION);
     await jest.advanceTimersByTimeAsync(650_000);

@@ -302,10 +302,10 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   // declared re-anchor): the ONE FINAL coordinator the repository calls is now its v2 (v1 without the Same-SP sequence
   // argument; it revalidates exactly current_sp and the world Thread identity version). v1 is revoked from every role and
   // the repository never names it. verify-migration-0222 proves the text and the behaviour.
-  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B (migration 0229, the claim-fenced commits; declared): the repository
-  // reaches each v2 coordinator only through its 0229 fence (server_commit_finalized_exchange_v1 /
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B (migration 0226, the claim-fenced commits; declared): the repository
+  // reaches each v2 coordinator only through its 0226 fence (server_commit_finalized_exchange_v1 /
   // server_commit_call_analysis_half_v1: the Session clock first, the claim token, the head of order, then v2 in the same
-  // transaction) and names neither v2 directly. verify-migration-0229 proves the fence; verify-0222 X8 the census.
+  // transaction) and names neither v2 directly. verify-migration-0226 proves the fence; verify-0222 X8 the census.
   assert.ok(!repository.includes("'commit_finalized_exchange_with_full_semantic_chain_v2'") && !repository.includes("'commit_conversation_units_call_half_v2'"),
     'the repository never calls a v2 coordinator unfenced');
   for (const rpc of ["'get_conversation_full_semantic_integrated_batch_snapshot_v1'", "'get_conversation_full_semantic_runtime_context_v1'", "'get_conversation_thread_identity_dossier_page_v1'", "'server_commit_finalized_exchange_v1'"]) {
@@ -317,8 +317,8 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   // commit_conversation_units_call_half_v1, the call analysis worker's ONE commit of one half of a numbered call turn,
   // over the same FINAL chain and the same two exact stale tokens; the text path still has its one 0071 coordinator.
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222; declared): the half coordinator it calls is the 0222 v2 of 0191's.
-  // RE-ANCHORED by CTKL-01 T6-B (0229; declared): through its claim fence.
-  assert.ok(repository.includes("'server_commit_call_analysis_half_v1'"), 'the repository calls the 0222 v2 of the 0191 half coordinator through its 0229 fence');
+  // RE-ANCHORED by CTKL-01 T6-B (0226; declared): through its claim fence.
+  assert.ok(repository.includes("'server_commit_call_analysis_half_v1'"), 'the repository calls the 0222 v2 of the 0191 half coordinator through its 0226 fence');
   // RE-ANCHORED by INTEL-RECOVERY-01 (migration 0210; was: exactly five): the sixth and seventh call sites are the
   // written exchange's deferral into the session's one analysis order (amendment R-3) and the content-free diagnostics
   // writer (R-4). Neither commits a semantic chain; the two coordinators above stay the only writers of one.

@@ -477,14 +477,14 @@ async function verifyBehaviour(report) {
     });
     await report.isolated('X8 the analysis-context writer census: 0222\'s deploy guard passes on the live catalogue and refuses a planted writer, a planted caller of a writer, and v1 re-granted', async () => {
       await owner();
-      // RE-ANCHORED by CTKL-01 T6-B (migration 0229, the claim-fenced commits; declared): once 0229 is applied, the functions
-      // reaching an analysis-context writer are 0222's declared list plus exactly 0229's two fence wrappers (each calls v2 in
-      // its own transaction); 0229's post-guard re-states the census with them. Nothing else of the guard changes.
+      // RE-ANCHORED by CTKL-01 T6-B (migration 0226, the claim-fenced commits; declared): once 0226 is applied, the functions
+      // reaching an analysis-context writer are 0222's declared list plus exactly 0226's two fence wrappers (each calls v2 in
+      // its own transaction); 0226's post-guard re-states the census with them. Nothing else of the guard changes.
       // Previously: 0222's list only.
       const fenced = (await rows("SELECT to_regproc('public.server_commit_finalized_exchange_v1') IS NOT NULL AS applied"))[0].applied;
       const GUARD = fenced ? GUARD_0222.replace("    'commit_finalized_exchange_with_full_semantic_chain_v2'];",
         "    'commit_finalized_exchange_with_full_semantic_chain_v2',\n    'server_commit_call_analysis_half_v1',\n    'server_commit_finalized_exchange_v1'];") : GUARD_0222;
-      assert.ok(!fenced || GUARD !== GUARD_0222, 'the 0229 re-anchor applies exactly to the declared callers');
+      assert.ok(!fenced || GUARD !== GUARD_0222, 'the 0226 re-anchor applies exactly to the declared callers');
       await q(GUARD);
       const writers = declaredList('declared_writers');
       assert.ok(writers.length === 11 && writers.every((w) => !/post_response|hypothesis|memory|capture|gap|confidence/u.test(w)), 'no post-response function writes an analysis-context table');
@@ -504,7 +504,7 @@ async function verifyBehaviour(report) {
         BEGIN PERFORM public.persist_conversation_unit_focus_semantics_v1(NULL); END $f$`), /reaching an analysis-context writer/u);
       await guardRefuses(() => q(`GRANT EXECUTE ON FUNCTION ${HALF_V1} TO service_role`), /retired .* is callable by a role/u);
       await guardRefuses(() => q(`GRANT EXECUTE ON FUNCTION ${EXCHANGE_V1} TO PUBLIC`), /retired .* is callable by a role/u);
-      evidence.census = { declaredWriters: writers, declaredCallers: declaredList('declared_callers'), reAnchored0229: fenced };
+      evidence.census = { declaredWriters: writers, declaredCallers: declaredList('declared_callers'), reAnchored0226: fenced };
     });
 
     // The negative controls install a defective v2 (from its own canonical definition) and require the scenario to FAIL.

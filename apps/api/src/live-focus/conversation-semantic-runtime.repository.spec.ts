@@ -65,7 +65,7 @@ describe('ConversationSemanticRuntimeRepository (cases 45-49)', () => {
       'get_conversation_thread_identity_dossier_page_v1',
       // RE-ANCHORED by CTKL-01 Addendum D (migration 0222; declared): the ONE FINAL coordinator is its v2, which revalidates
       // exactly current_sp and the world Thread identity version; v1 is executable by no role.
-      // RE-ANCHORED by CTKL-01 T6-B (migration 0229; declared): the API reaches v2 only through the FENCED command, which
+      // RE-ANCHORED by CTKL-01 T6-B (migration 0226; declared): the API reaches v2 only through the FENCED command, which
       // takes the Session clock first, checks the claim and the head of order, and runs v2 in the same transaction.
       'server_commit_finalized_exchange_v1',
     ]);
@@ -86,7 +86,7 @@ describe('ConversationSemanticRuntimeRepository (cases 45-49)', () => {
     await new ConversationSemanticRuntimeRepository(api(rpc)).commitCallHalfWithFullSemanticChain(half).catch(() => undefined);
     expect(rpc).toHaveBeenCalledTimes(1);
     const [name, body] = rpc.mock.calls[0] as [string, Record<string, unknown>];
-    // RE-ANCHORED by CTKL-01 T6-B (migration 0229; declared): the fenced half command, v2's 39 arguments plus the claim token.
+    // RE-ANCHORED by CTKL-01 T6-B (migration 0226; declared): the fenced half command, v2's 39 arguments plus the claim token.
     expect(name).toBe('server_commit_call_analysis_half_v1');
     expect([body.p_expected_current_sp, body.p_expected_world_thread_identity_version]).toEqual([4, 2]);
     expect(Object.keys(body).filter((key) => key.includes('same_sp_event_sequence'))).toEqual([]);
@@ -100,7 +100,7 @@ describe('ConversationSemanticRuntimeRepository (cases 45-49)', () => {
     const rpc = jest.fn().mockResolvedValue([COMMITTED]);
     await new ConversationSemanticRuntimeRepository(api(rpc)).commitFinalizedExchangeWithFullSemanticChain(REQUEST);
     const body = rpc.mock.calls[0][1] as Record<string, unknown>;
-    // RE-ANCHORED by CTKL-01 T6-B (0229; declared): plus the claim token (null on the written request path).
+    // RE-ANCHORED by CTKL-01 T6-B (0226; declared): plus the claim token (null on the written request path).
     expect(body.p_claim_token).toBeNull();
     expect(Object.keys(body).sort()).toEqual([
       'p_assistant_batch_id', 'p_assistant_focus_units', 'p_assistant_lifecycle_units', 'p_assistant_live_focus_units', 'p_assistant_source_turn_id', 'p_assistant_thread_units', 'p_assistant_units',
@@ -167,7 +167,7 @@ describe('ConversationSemanticRuntimeRepository (cases 45-49)', () => {
     }
   });
 
-  it('47c. CTKL-01 T6-B (0229): the fenced commits carry the worker\'s claim token and type their two refusals as order refusals, nothing written', async () => {
+  it('47c. CTKL-01 T6-B (0226): the fenced commits carry the worker\'s claim token and type their two refusals as order refusals, nothing written', async () => {
     const rpc = jest.fn().mockResolvedValue([COMMITTED]);
     await new ConversationSemanticRuntimeRepository(api(rpc)).commitFinalizedExchangeWithFullSemanticChain({ ...REQUEST, claimToken: TOKEN });
     expect((rpc.mock.calls[0] as [string, Record<string, unknown>])[1].p_claim_token).toBe(TOKEN);

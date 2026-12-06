@@ -178,7 +178,7 @@ export interface SemanticEstablishmentOptions {
   readonly analysisPath?: 'TEXT' | 'CALL_HALF' | 'CALL_EXCHANGE';
   readonly attempt?: number;
   /**
-   * CTKL-01 T6-B (migration 0229): the call analysis worker's claim token for the item it establishes. The commit is
+   * CTKL-01 T6-B (migration 0226): the call analysis worker's claim token for the item it establishes. The commit is
    * fenced by it: a worker whose claim lapsed or was transferred commits nothing (CallHalfOrderError NOT_HOLDER).
    * Absent on the written request path.
    */
@@ -322,7 +322,7 @@ export class ConversationSemanticEstablishmentService {
     try {
       return await this.establishExchange(userId, userTurn, assistantTurn, { analysisPath: 'TEXT' });
     } catch (error) {
-      // CTKL-01 T6-B (0229): an order refusal (the exchange belongs to the durable order, or an earlier item is open) is
+      // CTKL-01 T6-B (0226): an order refusal (the exchange belongs to the durable order, or an earlier item is open) is
       // never retried here, provider-free or otherwise: the request hands the exchange to the order (recoverDurably).
       if (error instanceof CallHalfOrderError) throw error;
       const failureClass = semanticFailureClass(error);
@@ -534,7 +534,7 @@ export class ConversationSemanticEstablishmentService {
           ...evaluated.liveFocusProvenance,
           expectedCurrentSp: context.token.currentSp,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
-          // CTKL-01 T6-B (0229): the worker's claim fences its commit; the written request path has none.
+          // CTKL-01 T6-B (0226): the worker's claim fences its commit; the written request path has none.
           ...(claimToken === undefined ? {} : { claimToken }),
         });
         await this.recordUnderstandings(userId, userTurn.session_id, notes,
@@ -588,7 +588,7 @@ export class ConversationSemanticEstablishmentService {
     if (!commit) throw new ConversationSemanticIntegrityError('INVALID_CALL_HALF_RELATION');
     // B. The stable automatic identity, exactly T-03A2's.
     const batchId = automaticCommitBatchId(turn.id);
-    // CTKL-01 T6-B (0229): the worker's claim token rides with every commit of the half, the replay included (fenced).
+    // CTKL-01 T6-B (0226): the worker's claim token rides with every commit of the half, the replay included (fenced).
     const coordinates = { sessionId: turn.session_id, userId, callId: item.callId, callTurnIndex: item.callTurnIndex, half: item.half, sourceTurnId: turn.id, batchId,
       ...(claimToken === undefined ? {} : { claimToken }) };
     // A half already in storage is replayed through the coordinator, which settles its item; nothing is evaluated.
@@ -1015,7 +1015,7 @@ const INPUT_REJECTION_REASONS: ReadonlySet<string> = new Set([
 
 function classifyEstablishmentFailure(error: unknown): never {
   if (error instanceof ConversationSemanticIntegrityError || error instanceof ConversationSemanticUnavailableError) throw error;
-  // CTKL-01 T6-B (0229): an order refusal of the fenced exchange commit (NOT_HOLDER, OUT_OF_ORDER) stays what it is: the
+  // CTKL-01 T6-B (0226): an order refusal of the fenced exchange commit (NOT_HOLDER, OUT_OF_ORDER) stays what it is: the
   // worker releases the item uncounted, the written request hands the exchange to the order. Never an outage.
   if (error instanceof CallHalfOrderError) throw error;
   // The reused T-03B2b3 / T-03B3 mappers report their integrity failures in their own classes; they stay integrity.

@@ -27,7 +27,7 @@ export type CallAnalysisClaim =
 
 export type CallAnalysisSettleOutcome = 'COMPLETE' | 'RELEASE' | 'PROVIDER_FAILURE' | 'INTEGRITY_FAILURE';
 
-/** CTKL-01 T6-B (0229): the claim's heartbeat - RENEWED while the claim is live, LOST once it lapsed or moved, never revived. */
+/** CTKL-01 T6-B (0226): the claim's heartbeat - RENEWED while the claim is live, LOST once it lapsed or moved, never revived. */
 export interface CallAnalysisRenewal {
   readonly outcome: 'RENEWED' | 'LOST' | 'NOT_FOUND';
   readonly leaseUntil: string | null;
@@ -57,7 +57,7 @@ export interface CallAnalysisStore {
     sessionId: string; callId: string | null; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string;
     outcome: CallAnalysisSettleOutcome; failureCode: string | null;
   }): Promise<CallAnalysisSettlement>;
-  /** CTKL-01 T6-B (0229): extends the live claim of the item (the heartbeat). Optional: a store without it never renews. */
+  /** CTKL-01 T6-B (0226): extends the live claim of the item (the heartbeat). Optional: a store without it never renews. */
   renew?(input: { sessionId: string; callId: string | null; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string }): Promise<CallAnalysisRenewal>;
   readTurns(userId: string, sessionId: string, turnIds: readonly string[]): Promise<readonly ConversationTurn[]>;
   listUnsettledExchanges(limit: number): Promise<readonly UnsettledCallExchange[]>;

@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0229 — CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13), Task 6 workstream B, coordinator follow-up 1 and 4 (PO Q3, the
+-- 0226 — CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13), Task 6 workstream B, coordinator follow-up 1 and 4 (PO Q3, the
 -- directive's bar for a narrow execution-claim lease: "supports fencing, heartbeat and transfer, and cannot let a stale
 -- worker commit"): THE ANALYSIS COMMIT IS FENCED BY THE CLAIM, THE CLAIM HAS A HEARTBEAT, AND A WRITTEN EXCHANGE IS
 -- COMMITTED ONLY AT THE HEAD OF ITS SESSION'S ANALYSIS ORDER.
@@ -45,29 +45,29 @@
 -- integrity proof) seed their worlds through it as the server channel. The API's one seam
 -- (conversation-semantic-runtime.repository.ts) calls only the wrappers; retiring v2's grant is a follow-up that needs
 -- those verifiers re-anchored. No session lease or lock is held across a provider call (the heartbeat is one short
--- statement every 30 s); 0191's policy is unchanged. Forward-only; 0001 - 0226 are byte-unchanged.
+-- statement every 30 s); 0191's policy is unchanged. Forward-only; 0001 - 0225 are byte-unchanged.
 --
--- Verified by verify-migration-0229.mjs (real PostgreSQL, negative controls: a fence-less fence re-installed lets the
+-- Verified by verify-migration-0226.mjs (real PostgreSQL, negative controls: a fence-less fence re-installed lets the
 -- stale worker commit; a renew that ignores the lease revives a lapsed claim; a wrapper without the head check commits
 -- out of order).
 -- =====================================================================================================================
 
 BEGIN;
 
--- 0. PRE-GUARD: 0222's two v2 coordinators and 0226's settlement are in place; nothing of 0229 exists.
+-- 0. PRE-GUARD: 0222's two v2 coordinators and 0225's settlement are in place; nothing of 0226 exists.
 DO $$
 BEGIN
   IF to_regprocedure('public.commit_finalized_exchange_with_full_semantic_chain_v2(uuid,uuid,uuid,uuid,jsonb,jsonb,jsonb,jsonb,jsonb,uuid,uuid,jsonb,jsonb,jsonb,jsonb,jsonb,text,text,text,text,text,text,text,text,text,text,integer,text,text,text,text,text,integer,text,text,text,text,text,integer,text,text,integer,bigint)') IS NULL
      OR to_regprocedure('public.commit_conversation_units_call_half_v2(uuid,uuid,uuid,integer,text,uuid,uuid,jsonb,jsonb,jsonb,jsonb,jsonb,text,text,text,text,text,text,text,text,text,text,integer,text,text,text,text,text,integer,text,text,text,text,text,integer,text,text,integer,bigint)') IS NULL THEN
-    RAISE EXCEPTION '0229: 0222''s v2 coordinators must be in place';
+    RAISE EXCEPTION '0226: 0222''s v2 coordinators must be in place';
   END IF;
-  IF position('CTKL-01 T6-B4 (0226)' IN (SELECT p.prosrc FROM pg_proc p
+  IF position('CTKL-01 T6-B4 (0225)' IN (SELECT p.prosrc FROM pg_proc p
        WHERE p.oid = 'public.server_settle_call_analysis_item_v1(uuid,uuid,integer,text,uuid,text,text)'::regprocedure)) = 0 THEN
-    RAISE EXCEPTION '0229: 0226''s settlement must be in place';
+    RAISE EXCEPTION '0226: 0225''s settlement must be in place';
   END IF;
   IF to_regproc('public.server_renew_call_analysis_claim_v1') IS NOT NULL OR to_regproc('public.server_commit_finalized_exchange_v1') IS NOT NULL
      OR to_regproc('public.server_commit_call_analysis_half_v1') IS NOT NULL OR to_regproc('voice_private.call_analysis_commit_fence_v1') IS NOT NULL THEN
-    RAISE EXCEPTION '0229: no 0229 function may exist before this migration';
+    RAISE EXCEPTION '0226: no 0226 function may exist before this migration';
   END IF;
 END$$;
 
@@ -427,7 +427,7 @@ DECLARE
     'public.persist_conversation_thread_lifecycle_layer_v1',
     'public.persist_conversation_unit_focus_semantics_v1',
     'public.server_record_thread_semantic_knowledge_v1'];
-  -- 0222's declared callers plus exactly the two 0229 wrappers (CTKL-01 T6-B).
+  -- 0222's declared callers plus exactly the two 0226 wrappers (CTKL-01 T6-B).
   declared_callers constant text[] := ARRAY[
     'commit_conversation_units_call_half_v1',
     'commit_conversation_units_call_half_v2',
@@ -447,25 +447,25 @@ BEGIN
                             'public.server_commit_call_analysis_half_v1(uuid,uuid,uuid,uuid,integer,text,uuid,uuid,jsonb,jsonb,jsonb,jsonb,jsonb,text,text,text,text,text,text,text,text,text,text,integer,text,text,text,text,text,integer,text,text,text,text,text,integer,text,text,integer,bigint)'::regprocedure, 'public.server_commit_finalized_exchange_v1(uuid,uuid,uuid,uuid,uuid,jsonb,jsonb,jsonb,jsonb,jsonb,uuid,uuid,jsonb,jsonb,jsonb,jsonb,jsonb,text,text,text,text,text,text,text,text,text,text,integer,text,text,text,text,text,integer,text,text,text,text,text,integer,text,text,integer,bigint)'::regprocedure] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid = fn AND p.prosecdef AND p.provolatile = 'v'
                       AND p.proowner = 'postgres'::regrole AND p.proconfig = ARRAY['search_path=""']) THEN
-      RAISE EXCEPTION '0229: % is a postgres-owned VOLATILE definer with an empty search_path', fn;
+      RAISE EXCEPTION '0226: % is a postgres-owned VOLATILE definer with an empty search_path', fn;
     END IF;
     IF has_function_privilege('anon', fn, 'EXECUTE') OR has_function_privilege('authenticated', fn, 'EXECUTE')
        OR has_function_privilege('service_role', fn, 'EXECUTE') <> (fn <> 'voice_private.call_analysis_commit_fence_v1(uuid,uuid,uuid,integer,text,uuid,uuid)'::regprocedure)
        OR EXISTS (SELECT 1 FROM pg_proc p, aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a WHERE p.oid = fn AND a.grantee = 0) THEN
-      RAISE EXCEPTION '0229: % reaches the server channel only (the fence no role)', fn;
+      RAISE EXCEPTION '0226: % reaches the server channel only (the fence no role)', fn;
     END IF;
   END LOOP;
   IF (SELECT ARRAY[p.max_provider_attempts, p.retry_base_seconds, p.parked_retry_seconds, p.daily_attempt_budget,
                    p.integrity_confirmations, p.item_lease_seconds] FROM voice_private.call_analysis_policy_v1() p)
      IS DISTINCT FROM ARRAY[3, 2, 300, 2000, 2, 120] THEN
-    RAISE EXCEPTION '0229: 0191''s analysis policy is unchanged';
+    RAISE EXCEPTION '0226: 0191''s analysis policy is unchanged';
   END IF;
   SELECT COALESCE(array_agg(DISTINCT n.nspname || '.' || p.proname ORDER BY n.nspname || '.' || p.proname), '{}') INTO writers
     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
      AND p.prosrc ~* ('(insert\s+into|update|delete\s+from)\s+(public\.)?(' || array_to_string(context_tables, '|') || ')\M');
   IF writers IS DISTINCT FROM declared_writers THEN
-    RAISE EXCEPTION '0229: the analysis-context writer census is %, not the declared %', writers, declared_writers;
+    RAISE EXCEPTION '0226: the analysis-context writer census is %, not the declared %', writers, declared_writers;
   END IF;
   WITH RECURSIVE reach(name) AS (
     SELECT split_part(w, '.', 2) COLLATE "C" FROM unnest(declared_writers) w WHERE w <> 'personal_data_private.erase_personal_account_v1'
@@ -480,13 +480,13 @@ BEGIN
     FROM reach r
    WHERE r.name NOT IN (SELECT split_part(w, '.', 2) FROM unnest(declared_writers) w);
   IF callers IS DISTINCT FROM declared_callers THEN
-    RAISE EXCEPTION '0229: the functions reaching an analysis-context writer are %, not the declared %', callers, declared_callers;
+    RAISE EXCEPTION '0226: the functions reaching an analysis-context writer are %, not the declared %', callers, declared_callers;
   END IF;
   SELECT count(*) INTO v_count FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND (p.proname LIKE 'commit\_conversation\_units%' OR p.proname LIKE 'commit\_finalized\_exchange%')
      AND has_function_privilege('service_role', p.oid, 'EXECUTE');
   IF v_count <> 2 THEN
-    RAISE EXCEPTION '0229: of the conversation commit family exactly the two v2 coordinators commit for service_role (found %)', v_count;
+    RAISE EXCEPTION '0226: of the conversation commit family exactly the two v2 coordinators commit for service_role (found %)', v_count;
   END IF;
 END$$;
 

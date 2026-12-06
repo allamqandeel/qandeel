@@ -774,13 +774,13 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   const contextTables = revalidation.slice(revalidation.indexOf('context_tables constant text[] := ARRAY['), revalidation.indexOf('declared_writers constant text[]'));
   assert.ok(contextTables.length > 0 && contextTables.includes("'conversation_threads'") && contextTables.includes("'conversation_thread_homes'"),
     `${REVALIDATION_MIGRATION} names both only in its writer-census guard's context_tables literal`);
-  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0229, Task 6 workstream B, 2026-12-06), declared: 0229 wraps 0222's two v2
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0226, Task 6 workstream B, 2026-12-06), declared: 0226 wraps 0222's two v2
   // coordinators in claim-fenced commands and re-states 0222's writer-census post-guard. The guard's context_tables literal
   // names the Thread table and the Home table exactly once each - a catalogue census of which functions WRITE them, not a
-  // write - and the only rows 0229 writes are voice_private's analysis-queue item and session lease (the heartbeat). It
+  // write - and the only rows 0226 writes are voice_private's analysis-queue item and session lease (the heartbeat). It
   // creates, alters or drops no table, inserts, updates or deletes no public row, references no table and defines no
-  // placement. Exempt on exactly those terms; pinned by database/verify-migration-0229.mjs.
-  const CLAIM_FENCE_MIGRATION = '0229_cross_topic_knowledge_links_01_analysis_claim_fence_v1.sql';
+  // placement. Exempt on exactly those terms; pinned by database/verify-migration-0226.mjs.
+  const CLAIM_FENCE_MIGRATION = '0226_cross_topic_knowledge_links_01_analysis_claim_fence_v1.sql';
   const claimFence = read(`database/migrations/${CLAIM_FENCE_MIGRATION}`).replace(/\r\n/gu, '\n');
   assert.doesNotMatch(claimFence, /(?:CREATE|ALTER|DROP)\s+TABLE|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.|REFERENCES|home_anchor|canonical_spatial|osdap|home_placement/iu,
     `${CLAIM_FENCE_MIGRATION} creates, alters or drops no table, writes no public row, references no table and computes no placement`);

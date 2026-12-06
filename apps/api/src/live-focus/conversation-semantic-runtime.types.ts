@@ -54,7 +54,7 @@ export interface CommitFinalizedExchangeWithFullSemanticChainRequest
   readonly userLiveFocusUnits: readonly CanonicalLiveFocusPayload[];
   readonly assistantLiveFocusUnits: readonly CanonicalLiveFocusPayload[];
   /**
-   * CTKL-01 T6-B (migration 0229): the call analysis worker's claim token for the EXCHANGE item it holds; absent on the
+   * CTKL-01 T6-B (migration 0226): the call analysis worker's claim token for the EXCHANGE item it holds; absent on the
    * written request path. The fenced commit refuses a token that no longer holds a live claim (CALL_ANALYSIS_NOT_HOLDER).
    */
   readonly claimToken?: string;
@@ -154,7 +154,7 @@ export interface CommitCallHalfWithFullSemanticChainRequest
   readonly threadUnits: CommitFinalizedExchangeWithFullSemanticChainRequest['userThreadUnits'];
   readonly lifecycleUnits: CommitFinalizedExchangeWithFullSemanticChainRequest['userLifecycleUnits'];
   readonly liveFocusUnits: CommitFinalizedExchangeWithFullSemanticChainRequest['userLiveFocusUnits'];
-  /** CTKL-01 T6-B (0229): the worker's claim token for this half's item; the fenced commit refuses any other. */
+  /** CTKL-01 T6-B (0226): the worker's claim token for this half's item; the fenced commit refuses any other. */
   readonly claimToken?: string;
 }
 
@@ -173,7 +173,7 @@ export interface CallHalfWithFullSemanticChainResult {
  * is retryable once the earlier items settle; PREDECESSOR_ABANDONED and ITEM_ABANDONED mean the exchange was abandoned
  * for integrity (B3) and is never established later. None of them is a semantic answer.
  *
- * CTKL-01 T6-B (0229): NOT_HOLDER - the commit was refused because the caller does not hold the item's live claim (a
+ * CTKL-01 T6-B (0226): NOT_HOLDER - the commit was refused because the caller does not hold the item's live claim (a
  * lapsed or transferred worker claim, or a written request committing an exchange the durable order holds); OUT_OF_ORDER
  * also answers a written exchange committed while an earlier item of its session is open. Nothing was written either way.
  */

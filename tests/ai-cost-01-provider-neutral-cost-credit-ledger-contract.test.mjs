@@ -631,7 +631,7 @@ function attributionViolations(world) {
     || !/const attribution = \{ userId: channel\.userId, sessionId: channel\.sessionId \};\s*return \{ evaluate: \(input, signal\) => runWithAiUsageAttribution\(attribution, \(\) => evaluator\.evaluate\(input, signal\)\) \};/u.test(attention)) {
     out.push('the provisional attention evaluation is not attributed to the call connection\'s payer and Session alone');
   }
-  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B (migration 0229, the claim-fenced commit; declared): the attributed
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B (migration 0226, the claim-fenced commit; declared): the attributed
   // establishment also carries the worker's claim token (the commit fence); the attribution itself is unchanged.
   if (!/return runWithAiUsageAttribution\(\{ userId: claim\.userId, sessionId, sourceTurnId: claim\.turnId \}, \(\) => this\.establishAttributed\(sessionId, claim, token\)\);/u.test(ts(world.callAnalysisWorker))) {
     out.push('the call analysis item is not attributed to its claim\'s payer, Session and turn');

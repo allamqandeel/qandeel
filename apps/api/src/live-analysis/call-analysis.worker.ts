@@ -79,7 +79,7 @@ export const CALL_ANALYSIS_POLICY = Object.freeze({
   maxTimerMs: 30_000,
   sweepLimit: 20,
   /**
-   * CTKL-01 T6-B (0229): the claim's heartbeat. Every heartbeatMs the worker extends its live claim to 0191's item lease
+   * CTKL-01 T6-B (0226): the claim's heartbeat. Every heartbeatMs the worker extends its live claim to 0191's item lease
    * (120 s) from now - one short statement, no lock or transaction held across the provider call. It stops on the first
    * LOST (the claim lapsed or moved: never revived) and after maxClaimHoldMs (the bound: the claim then lapses within one
    * lease and is transferable). A renewal lost in transport is retried at the next beat, inside the lease's margin.
@@ -102,7 +102,7 @@ export type CallAnalysisObservation =
     readonly outcome: CallAnalysisSettleOutcome; readonly failure: string | null; readonly queueState: string | null; readonly at: number;
   }
   | { readonly kind: 'S3'; readonly sessionId: string; readonly callTurnIndex: number; readonly result: 'CLOSED' | 'LEFT_OPEN'; readonly at: number }
-  /** CTKL-01 T6-B (0229): the claim's heartbeat stopped because the claim was LOST, or at its bound. */
+  /** CTKL-01 T6-B (0226): the claim's heartbeat stopped because the claim was LOST, or at its bound. */
   | { readonly kind: 'HEARTBEAT'; readonly sessionId: string; readonly callTurnIndex: number; readonly half: CallAnalysisHalf; readonly outcome: 'LOST' | 'BOUND_REACHED'; readonly at: number };
 
 /** S3's one gate after the call ended: the conversation's ONE fold and gate over the given reader (LiveCallReplyService). */
@@ -260,7 +260,7 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
       // CTKL-01 T6-B (frontier wake): the item settled for good, so a post-response delivery waiting on it may run now.
       if (settled.queueState === 'COMPLETE' || settled.queueState === 'ABANDONED_INTEGRITY') this.wakeFrontier(claim.userId);
     };
-    // CTKL-01 T6-B (0229): the claim's heartbeat runs from the claim until the item is settled.
+    // CTKL-01 T6-B (0226): the claim's heartbeat runs from the claim until the item is settled.
     const heartbeat = this.heartbeat(item);
     try {
       await this.processClaimed(sessionId, claim, token, settle);
@@ -427,7 +427,7 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
   }
 
   /**
-   * CTKL-01 T6-B (0229): the claim's heartbeat. One renewal every heartbeatMs while the item is processed; stops on the
+   * CTKL-01 T6-B (0226): the claim's heartbeat. One renewal every heartbeatMs while the item is processed; stops on the
    * first LOST / NOT_FOUND (the commit's fence then refuses this worker anyway) and at maxClaimHoldMs. Never awaited by
    * the item: the provider work does not wait on it, and a renewal that fails in transport is retried at the next beat.
    */

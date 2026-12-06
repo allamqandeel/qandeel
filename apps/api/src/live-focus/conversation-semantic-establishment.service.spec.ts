@@ -916,7 +916,7 @@ describe('S8B-05 CP3: call half establishment and the shared background permit',
     expect(b.h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
   });
 
-  it('CTKL-01 T6-B (0229): the worker\'s claim token rides with the half commit and with its replay (both fenced)', async () => {
+  it('CTKL-01 T6-B (0226): the worker\'s claim token rides with the half commit and with its replay (both fenced)', async () => {
     const b = halfBuild();
     await b.service.establishCallHalf(USER, userHalf, generatingUser, { claimToken: 'token-h' });
     expect(b.commitCallHalfWithFullSemanticChain.mock.calls[0][0].claimToken).toBe('token-h');
@@ -1557,11 +1557,11 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a failed writt
     expect(await build(h).service.establish(USER, partial)).toBe(partial);
   });
 
-  // CTKL-01 T6-B (0229): the fenced exchange commit. The worker's claim token reaches the commit; the written request path
+  // CTKL-01 T6-B (0226): the fenced exchange commit. The worker's claim token reaches the commit; the written request path
   // carries none. An order refusal (OUT_OF_ORDER: an earlier item of the session is open; NOT_HOLDER: the order holds this
   // exchange) is never retried provider-free and never recorded as an analysis failure: the request hands the exchange to
   // the durable order and answers PENDING, exactly like the deferral.
-  it('0229: the worker\'s claim token reaches the exchange commit; the written request path sends none', async () => {
+  it('0226: the worker\'s claim token reaches the exchange commit; the written request path sends none', async () => {
     const worker = harness();
     await build(worker).service.establishExchange(USER, exchange.userTurn, exchange.assistantTurn as ConversationTurn,
       { backgroundPermitHeld: true, analysisPath: 'CALL_EXCHANGE', claimToken: 'token-1' });
@@ -1572,7 +1572,7 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a failed writt
     expect('claimToken' in request.commitRequests[0]).toBe(false);
   });
 
-  it.each([['OUT_OF_ORDER'], ['NOT_HOLDER']] as const)('0229: a written commit refused for order (%s) joins the durable order and answers PENDING - no provider-free retry, no FAILED record', async (reason) => {
+  it.each([['OUT_OF_ORDER'], ['NOT_HOLDER']] as const)('0226: a written commit refused for order (%s) joins the durable order and answers PENDING - no provider-free retry, no FAILED record', async (reason) => {
     const h = harness({ commit: async () => { throw new CallHalfOrderError(reason); } });
     const d = withDurable(h);
     const b = build(h);
@@ -1584,7 +1584,7 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a failed writt
     expect(d.recorded.map((r) => r.outcome)).toEqual(['DEFERRED']);
   });
 
-  it('0229: on the worker\'s exchange path a fence refusal stays an order refusal (the worker releases it uncounted), never an outage', async () => {
+  it('0226: on the worker\'s exchange path a fence refusal stays an order refusal (the worker releases it uncounted), never an outage', async () => {
     const h = harness({ commit: async () => { throw new CallHalfOrderError('NOT_HOLDER'); } });
     const d = withDurable(h);
     const refused = build(h).service.establishExchange(USER, exchange.userTurn, exchange.assistantTurn as ConversationTurn,

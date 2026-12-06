@@ -157,10 +157,10 @@ const CALL_HALF_ORDER: Readonly<Record<string, CallHalfOrderError['reason']>> = 
   CALL_HALF_OUT_OF_ORDER: 'OUT_OF_ORDER',
   CALL_HALF_PREDECESSOR_ABANDONED: 'PREDECESSOR_ABANDONED',
   SEMANTIC_ITEM_ABANDONED: 'ITEM_ABANDONED',
-  // CTKL-01 T6-B (0229): the commit fence - the caller does not hold the item's live claim.
+  // CTKL-01 T6-B (0226): the commit fence - the caller does not hold the item's live claim.
   CALL_ANALYSIS_NOT_HOLDER: 'NOT_HOLDER',
 };
-// CTKL-01 T6-B (0229): the fenced exchange commit's two refusals, each with nothing written. Its other refusals stay what they
+// CTKL-01 T6-B (0226): the fenced exchange commit's two refusals, each with nothing written. Its other refusals stay what they
 // were (the two stale conditions typed by `typedStale`, the rest as raised).
 const EXCHANGE_ORDER: Readonly<Record<string, CallHalfOrderError['reason']>> = {
   CALL_ANALYSIS_NOT_HOLDER: 'NOT_HOLDER',
@@ -328,7 +328,7 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
   // CTKL-01 (migration 0222, Addendum D): both commits revalidate exactly their analysis inputs - current_sp and the world
   // Thread identity version - never the Same-SP event sequence, which post-response captures advance without changing any
   // input; v1 is retired (no role may call it).
-  // CTKL-01 T6-B (migration 0229): both commits go through the FENCED commands, which take the Session clock first, refuse
+  // CTKL-01 T6-B (migration 0226): both commits go through the FENCED commands, which take the Session clock first, refuse
   // a caller that does not hold the item's live claim (and a written exchange that is not the head of its session's
   // analysis order), then run 0222's v2 coordinator unchanged in the same transaction. The API calls nothing else.
   async commitFinalizedExchangeWithFullSemanticChain(request: CommitFinalizedExchangeWithFullSemanticChainRequest): Promise<FinalizedExchangeWithFullSemanticChainResult> {

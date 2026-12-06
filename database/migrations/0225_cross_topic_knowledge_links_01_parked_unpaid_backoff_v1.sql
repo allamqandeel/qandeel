@@ -1,5 +1,5 @@
 -- =====================================================================================================================
--- 0226 — CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13), Task 6 workstream B4 (PO Q4): A PARKED ITEM RESUMES AT THE FIRST
+-- 0225 — CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13), Task 6 workstream B4 (PO Q4): A PARKED ITEM RESUMES AT THE FIRST
 -- PROBE AFTER A PROVIDER OUTAGE, NOT A FIXED 300 s LATER.
 --
 -- THE DEFECT (the evidence, MODELLED, post-response-execution-measurement.proof.spec.ts 'B4. the PARKED retry policy'):
@@ -22,7 +22,7 @@
 -- confirmations, 120 s lease); the claim (it still counts each probe in the daily attempt budget and refuses before
 -- next_attempt_at); NOT_HOLDER, ALREADY_SETTLED, COMPLETE, RELEASE, INTEGRITY_FAILURE, the bounded RETRY_WAIT.
 --
--- Forward-only. Verified by verify-migration-0226.mjs (real PostgreSQL, with negative controls: 0221's settlement
+-- Forward-only. Verified by verify-migration-0225.mjs (real PostgreSQL, with negative controls: 0221's settlement
 -- re-installed parks 300 s for the same failure).
 -- =====================================================================================================================
 
@@ -35,7 +35,7 @@ BEGIN
        WHERE p.oid = 'public.server_settle_call_analysis_item_v1(uuid,uuid,integer,text,uuid,text,text)'::regprocedure)) = 0
      OR position('q.call_id IS NOT DISTINCT FROM p_call_id' IN (SELECT p.prosrc FROM pg_proc p
        WHERE p.oid = 'public.server_settle_call_analysis_item_v1(uuid,uuid,integer,text,uuid,text,text)'::regprocedure)) = 0 THEN
-    RAISE EXCEPTION '0226: the settlement in place must be 0221''s';
+    RAISE EXCEPTION '0225: the settlement in place must be 0221''s';
   END IF;
 END$$;
 
@@ -115,7 +115,7 @@ BEGIN
     RETURN QUERY SELECT 'SETTLED'::text, 'RETRY_WAIT'::text, v_next; RETURN;
   END IF;
   IF v_item.attempt_count >= policy.max_provider_attempts THEN
-    -- CTKL-01 T6-B4 (0226): an UNPAID failure (the provider was not reached, nothing was asked, or the database / network
+    -- CTKL-01 T6-B4 (0225): an UNPAID failure (the provider was not reached, nothing was asked, or the database / network
     -- between) keeps the same doubling as the bounded retries, capped at the policy's parked delay, so the item resumes
     -- at the first probe after an outage instead of a fixed parked delay. Every other code keeps the fixed delay. Each
     -- probe is still a claim inside the daily attempt budget; no paid retry is added.
@@ -148,25 +148,25 @@ DECLARE
   settle_src text;
 BEGIN
   SELECT p.prosrc INTO settle_src FROM pg_proc p WHERE p.oid = fn;
-  IF position('CTKL-01 T6-B4 (0226)' IN settle_src) = 0
+  IF position('CTKL-01 T6-B4 (0225)' IN settle_src) = 0
      OR position($q$WHEN p_failure_code IN ('PROVIDER_UNREACHABLE', 'DEFERRED', 'TRANSPORT')$q$ IN settle_src) = 0
      OR position('ELSE policy.parked_retry_seconds END' IN settle_src) = 0
      OR position('NOT_HOLDER' IN settle_src) = 0
      OR position('policy.retry_base_seconds * (1 << (v_item.attempt_count - 1))' IN settle_src) = 0 THEN
-    RAISE EXCEPTION '0226: the settlement must differ from 0221''s only in the unpaid PARKED delay';
+    RAISE EXCEPTION '0225: the settlement must differ from 0221''s only in the unpaid PARKED delay';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid = fn AND p.prosecdef AND p.provolatile = 'v'
                     AND p.proowner = 'postgres'::regrole AND p.proconfig = ARRAY['search_path=""']) THEN
-    RAISE EXCEPTION '0226: the settlement is a postgres-owned VOLATILE definer with an empty search_path';
+    RAISE EXCEPTION '0225: the settlement is a postgres-owned VOLATILE definer with an empty search_path';
   END IF;
   IF NOT has_function_privilege('service_role', fn, 'EXECUTE')
      OR has_function_privilege('anon', fn, 'EXECUTE') OR has_function_privilege('authenticated', fn, 'EXECUTE') THEN
-    RAISE EXCEPTION '0226: the settlement reaches the server channel only';
+    RAISE EXCEPTION '0225: the settlement reaches the server channel only';
   END IF;
   IF (SELECT ARRAY[p.max_provider_attempts, p.retry_base_seconds, p.parked_retry_seconds, p.daily_attempt_budget,
                    p.integrity_confirmations, p.item_lease_seconds] FROM voice_private.call_analysis_policy_v1() p)
      IS DISTINCT FROM ARRAY[3, 2, 300, 2000, 2, 120] THEN
-    RAISE EXCEPTION '0226: 0191''s analysis policy is unchanged';
+    RAISE EXCEPTION '0225: 0191''s analysis policy is unchanged';
   END IF;
 END$$;
 

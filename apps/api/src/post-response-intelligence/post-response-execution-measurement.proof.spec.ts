@@ -300,7 +300,7 @@ interface Scenario {
    * host's publishLaneDone when a worker-owned item settles COMPLETE / ABANDONED_INTEGRITY), false (before: the readiness
    * backoff only), true (every establishment announces, the written request path included - not shipped). */
   readonly holdLimit?: number; readonly userHoldLimit?: number; readonly dbMs?: number; readonly frontierWake?: boolean | 'WORKER';
-  /** B4 switch (the call-analysis queue's PARKED retry, a database policy - modelled): see `parkedWaitMs`. Default BACKOFF (0226). */
+  /** B4 switch (the call-analysis queue's PARKED retry, a database policy - modelled): see `parkedWaitMs`. Default BACKOFF (0225). */
   readonly parkPolicy?: ParkPolicy;
 }
 
@@ -309,7 +309,7 @@ interface Scenario {
  * retried after 2 s then 4 s; the third failure parks it).
  *  - AT_RECOVERY: it resumes when the provider recovers (the model before B4 - an ideal no shipped policy achieved).
  *  - FIXED_300:   0221 as shipped - parked at the third failure (~6 s) and asked again 300 s later, whatever the outage.
- *  - BACKOFF:     0226 - an unpaid PARKED retry continues the same doubling (2 s x 2^(attempt-1)) capped at the 300 s
+ *  - BACKOFF:     0225 - an unpaid PARKED retry continues the same doubling (2 s x 2^(attempt-1)) capped at the 300 s
  *                 policy value, so it resumes at the first probe after the outage (no new number).
  */
 export type ParkPolicy = 'AT_RECOVERY' | 'FIXED_300' | 'BACKOFF';
@@ -1034,7 +1034,7 @@ const summary = (m: Metrics) => ({
 // The proposed targets (from the numbers of this model; MODELLED, see the report).
 const LIMITS_TEXT: TargetLimits = { drainSec: 240, drainExCeilingSec: 60, staleP95Turns: 3, knowledgeLagP95Sec: 60 };
 const LIMITS_LIVE: TargetLimits = { drainSec: 180, drainExCeilingSec: 180, staleP95Turns: 12, knowledgeLagP95Sec: 135 };
-/** A: the targets each single-person run fails (MODELLED, the corrected PARKED model - 0226 backoff) - pinned; see the report.
+/** A: the targets each single-person run fails (MODELLED, the corrected PARKED model - 0225 backoff) - pinned; see the report.
  * Re-anchored by T6-B follow-up 2 (the shipped worker frontier wake): TEXT 60 now meets T7 (its durably recovered items
  * announce their final frontier instead of waiting out the readiness backoff); LIVE 60 still fails T7. */
 const A_PINNED_FAILING: Record<string, string[]> = {
@@ -1044,7 +1044,7 @@ const A_PINNED_FAILING: Record<string, string[]> = {
  * the defect 1 / 2 fixes (hold limits, lane-done hand-off) and the FIFO correction of the fake reader. Re-anchored again by T6-B2:
  * the per-user share is enforced only when the hold is full, so 8 users / 2 instances no longer sends entries back to the 30 s
  * reclaim (user-hold releases 0) and its interference verdict went from GROWING to none. Re-anchored by T6-B4 (the PARKED model
- * is 0226's backoff, no longer an ideal resume at recovery): 16 users / 3 instances at K=4 - text fair, live still INFLATED.
+ * is 0225's backoff, no longer an ideal resume at recovery): 16 users / 3 instances at K=4 - text fair, live still INFLATED.
  * Re-anchored by T6-B follow-up 2 (the shipped worker frontier wake): 16 users / 3 instances at K=4 is over capacity (aggregate
  * GROWING) and its text verdict moves from fair to INFLATED - the earlier wake-ups move the inflation between text and live
  * users there, as the B2 sweep found for the share; it remains a capacity residual, fair at K=8 (unchanged). */
@@ -1165,7 +1165,7 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
         report(`A ${kind} ${minutes}min`, { ...summary(m), recovery: m.recovery, dist: m.dist, worstTurns: m.worstTurns, targets: t, allPass: allPass(t), waits });
         // B1: the decomposition accounts for every millisecond of every turn's lag (no unexplained time).
         expect(waits.unexplainedMsPerTurn).toBeLessThanOrEqual(1);
-        // T6-B4: PINNED, passes and failures alike (as the B grid). With the corrected PARKED model (0226's backoff instead of
+        // T6-B4: PINNED, passes and failures alike (as the B grid). With the corrected PARKED model (0225's backoff instead of
         // resuming exactly at recovery) the 60-min runs exceed the T7 knowledge-availability target set from the earlier,
         // idealised model; this is reported, never presented as a pass.
         expect(failing(t)).toEqual(A_PINNED_FAILING[`${kind} ${minutes}`] ?? []);
@@ -1221,7 +1221,7 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
     report('B1 sensitivity', out);
   });
 
-  it('B4. the PARKED retry policy: resume at recovery (model ideal) vs 0221 fixed 300 s vs 0226 backoff (MODELLED)', async () => {
+  it('B4. the PARKED retry policy: resume at recovery (model ideal) vs 0221 fixed 300 s vs 0225 backoff (MODELLED)', async () => {
     // The policy function itself, on the modelled outages (20 - 60 s): FIXED_300 waits 306 s for any of them; BACKOFF waits
     // for the first probe after the outage (probes at 2, 6, 14, 30, 62, 126, 254, 510 s, then every 300 s).
     expect([20_000, 45_000, 60_000].map(o => parkedWaitMs('FIXED_300', o))).toEqual([306_000, 306_000, 306_000]);
@@ -1245,7 +1245,7 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
     report('B4 park policy', out);
   });
 
-  it('B7. long multi-user runs (30 / 60 / 90 min, text and live mixed, multi-instance, 0226 backoff): stability, lag, exactly once (MODELLED)', async () => {
+  it('B7. long multi-user runs (30 / 60 / 90 min, text and live mixed, multi-instance, 0225 backoff): stability, lag, exactly once (MODELLED)', async () => {
     const out: Record<string, unknown> = {};
     const growing = (third: readonly number[]) => third[2] > Math.max(third[0], third[1]) + 1;
     for (const [users, instances] of [[4, 2], [8, 3]] as const) {
