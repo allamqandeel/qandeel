@@ -46,6 +46,9 @@ export function callAnalysisTelemetry(telemetry?: Pick<TelemetryService, 'record
       telemetry.recordOperationalOutcome('CALL_ANALYSIS', 'settle', observation.queueState.toLowerCase());
     } else if (observation.kind === 'HEARTBEAT') {
       telemetry.recordOperationalOutcome('CALL_ANALYSIS', 'claim_heartbeat', observation.outcome.toLowerCase());
+    } else if (observation.kind === 'RECOVERY_WAKE') {
+      // CTKL-01 T6-B R3: one count per recovery signal that woke parked items (never the sessions or how many).
+      telemetry.recordOperationalOutcome('CALL_ANALYSIS', 'recovery_wake', 'woken');
     }
   };
 }

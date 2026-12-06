@@ -59,6 +59,11 @@ export interface CallAnalysisStore {
   }): Promise<CallAnalysisSettlement>;
   /** CTKL-01 T6-B (0226): extends the live claim of the item (the heartbeat). Optional: a store without it never renews. */
   renew?(input: { sessionId: string; callId: string | null; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string }): Promise<CallAnalysisRenewal>;
+  /**
+   * CTKL-01 T6-B R3 (0225 R3-1): the recovery signal - pulls the next attempt of parked provider-path items to now, once in
+   * each item's life, and answers their sessions. Optional: a store without it never signals.
+   */
+  wakeRecovered?(limit: number): Promise<readonly string[]>;
   readTurns(userId: string, sessionId: string, turnIds: readonly string[]): Promise<readonly ConversationTurn[]>;
   listUnsettledExchanges(limit: number): Promise<readonly UnsettledCallExchange[]>;
   readCallContext(userId: string, sessionId: string, callId: string, limit: number): Promise<unknown>;
@@ -129,6 +134,11 @@ export class CallAnalysisRepository implements CallAnalysisStore {
     );
     if (!row || (row.outcome !== 'RENEWED' && row.outcome !== 'LOST' && row.outcome !== 'NOT_FOUND')) throw new Error('The call analysis renewal returned an unknown outcome.');
     return { outcome: row.outcome, leaseUntil: row.lease_until };
+  }
+
+  async wakeRecovered(limit: number): Promise<readonly string[]> {
+    const rows = await this.serviceApi.rpc<{ session_id: string }[]>('server_wake_recovered_call_analysis_v1', { p_limit: limit });
+    return [...new Set((Array.isArray(rows) ? rows : []).map((row) => row.session_id).filter((id): id is string => typeof id === 'string'))];
   }
 
   async readFailureClass(userId: string, sourceTurnId: string): Promise<string | null> {

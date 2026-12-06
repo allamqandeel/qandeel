@@ -236,8 +236,9 @@ describe('CTKL-01 T6-B call analysis telemetry',()=>{
  it('emits exactly the six queue states for settle and lost / bound_reached for claim_heartbeat; nothing else, never a failure class',()=>{const t=new TelemetryService(new CorrelationService()),add=jest.fn();Object.assign(t as any,{operationalOutcomes:{add}});
   for(const outcome of ['pending','claimed','retry_wait','parked','complete','abandoned_integrity','PARKED','not_holder','PROVIDER_UNREACHABLE'])t.recordOperationalOutcome('CALL_ANALYSIS','settle',outcome);
   for(const outcome of ['lost','bound_reached','renewed'])t.recordOperationalOutcome('CALL_ANALYSIS','claim_heartbeat',outcome);
+  for(const outcome of ['woken','sessions'])t.recordOperationalOutcome('CALL_ANALYSIS','recovery_wake',outcome);
   t.recordOperationalOutcome('CALL_ANALYSIS','settle','parked','TRANSPORT');t.recordOperationalOutcome('CALL_ANALYSIS','claim','success');
-  expect(add.mock.calls.map(([,labels])=>[labels.operation,labels.outcome])).toEqual([['settle','pending'],['settle','claimed'],['settle','retry_wait'],['settle','parked'],['settle','complete'],['settle','abandoned_integrity'],['claim_heartbeat','lost'],['claim_heartbeat','bound_reached']]);
+  expect(add.mock.calls.map(([,labels])=>[labels.operation,labels.outcome])).toEqual([['settle','pending'],['settle','claimed'],['settle','retry_wait'],['settle','parked'],['settle','complete'],['settle','abandoned_integrity'],['claim_heartbeat','lost'],['claim_heartbeat','bound_reached'],['recovery_wake','woken']]);
   for(const[,labels]of add.mock.calls)expect(Object.keys(labels).sort()).toEqual(['domain','operation','outcome','policy_version']);});
 });
 

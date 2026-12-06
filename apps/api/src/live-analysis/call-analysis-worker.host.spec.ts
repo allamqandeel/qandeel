@@ -83,6 +83,8 @@ describe('CTKL-01 T6-B: the call analysis worker host wiring', () => {
     observe?.({ kind: 'HEARTBEAT', ...base, outcome: 'BOUND_REACHED' });
     observe?.({ kind: 'KICK', sessionId: 'S', reason: 'SCAN', at: 1 });
     observe?.({ kind: 'CLAIMED', ...base, attempt: 1 });
+    // CTKL-01 T6-B R3: a recovery signal is one count, never its sessions or how many it woke
+    observe?.({ kind: 'RECOVERY_WAKE', sessions: 7, at: 1 });
     expect(recordOperationalOutcome.mock.calls).toEqual([
       ['CALL_ANALYSIS', 'settle', 'parked'],
       ['CALL_ANALYSIS', 'settle', 'retry_wait'],
@@ -91,6 +93,7 @@ describe('CTKL-01 T6-B: the call analysis worker host wiring', () => {
       ['CALL_ANALYSIS', 'settle', 'pending'],
       ['CALL_ANALYSIS', 'claim_heartbeat', 'lost'],
       ['CALL_ANALYSIS', 'claim_heartbeat', 'bound_reached'],
+      ['CALL_ANALYSIS', 'recovery_wake', 'woken'],
     ]);
     expect(JSON.stringify(recordOperationalOutcome.mock.calls)).not.toMatch(/PROVIDER_UNREACHABLE|"S"|USER/u);
     expect(callAnalysisTelemetry(undefined)).toBeUndefined();

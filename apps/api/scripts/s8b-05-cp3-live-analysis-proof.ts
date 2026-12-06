@@ -318,7 +318,7 @@ function userHalfStages(
 ): UserHalfStages[] {
   const out: UserHalfStages[] = [];
   for (const t of timings) {
-    const mine = observations.filter((o) => o.sessionId === t.session);
+    const mine = observations.filter((o) => 'sessionId' in o && o.sessionId === t.session);
     const isThis = (o: CallAnalysisObservation) => 'callTurnIndex' in o && o.callTurnIndex === t.idx && 'half' in o && o.half === 'USER';
     const est = mine.find((o) => o.kind === 'ESTABLISHED' && isThis(o));
     if (!est) continue;
@@ -771,7 +771,7 @@ async function main(): Promise<void> {
       if (mode.start) {
         const at = (o: CallAnalysisObservation) => o.at;
         const userHalf = (kind: CallAnalysisObservation['kind'], t: TurnTiming) =>
-          observations.find((o) => o.kind === kind && o.sessionId === t.session && 'callTurnIndex' in o && o.callTurnIndex === t.idx && 'half' in o && o.half === 'USER'
+          observations.find((o) => o.kind === kind && 'sessionId' in o && o.sessionId === t.session && 'callTurnIndex' in o && o.callTurnIndex === t.idx && 'half' in o && o.half === 'USER'
             && (o.kind !== 'PERMIT' || o.granted));
         // Named for what it measures: the commit to the USER half's permit GRANTED (the provider work starts after it;
         // commitToFirstProviderCallMs below is the first provider call itself).
