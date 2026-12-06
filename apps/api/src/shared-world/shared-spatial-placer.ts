@@ -15,7 +15,7 @@
 // widen the shape or smuggle a coordinate in.
 //
 // This port reaches no provider. The application's composition is `createConfiguredSharedSpatialPlacer` in
-// `shared-social-memory-provider.ts` (S8A-04 CP2 §7, bound 2026-10-25): DeepSeek Flash (`deepseek-shared-spatial-placer.ts`)
+// `shared-social-memory-provider.ts` (S8A-04 CP2 §7, bound 2026-10-25): DeepSeek Flash (`brain-shared-spatial-placer.ts`)
 // where the SYNTHETIC_ONLY gate lets DeepSeek run, and the refusing placer below everywhere else — never a hash, a random
 // point, a chronological spiral or any other fake geography. Nothing here logs anything.
 

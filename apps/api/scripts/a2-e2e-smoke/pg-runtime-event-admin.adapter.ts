@@ -7,9 +7,11 @@
 // service_role. It contains NO business logic: claiming, leasing, ack, retry
 // and quarantine rules all live in the canonical SECURITY DEFINER functions.
 import type { ClaimedRuntimeEvent, OutboxErrorCode } from '../../src/runtime-events/runtime-event.types';
+import type { RuntimeEventAdminRepository } from '../../src/runtime-events/runtime-event-admin.repository';
+import type { A2Port } from './production-port';
 import type { SmokeDbSession } from './smoke-db';
 
-export class PgRuntimeEventAdminRepositoryAdapter {
+export class PgRuntimeEventAdminRepositoryAdapter implements A2Port<RuntimeEventAdminRepository> {
   readonly enabled = true;
 
   constructor(private readonly db: SmokeDbSession) {}
@@ -35,6 +37,12 @@ export class PgRuntimeEventAdminRepositoryAdapter {
 
   async quarantine(eventId: string, claimToken: string, code: 'INVALID_EVENT' | 'MAX_ATTEMPTS_EXCEEDED'): Promise<boolean> {
     return this.booleanRpc('SELECT public.quarantine_runtime_event($1, $2, $3) AS value', [eventId, claimToken, code]);
+  }
+
+  // CTKL-01 Task 6 OC stream A (P1): 0230 section 2's automatic re-arm, through the same canonical function.
+  async rearmTransportQuarantined(batchSize: number): Promise<number> {
+    const rows = await this.db.asRole<{ value: number }>('service_role', 'SELECT public.rearm_transport_quarantined_runtime_events_v1($1) AS value', [batchSize]);
+    return Number(rows[0]?.value ?? 0);
   }
 
   private async booleanRpc(text: string, values: readonly unknown[]): Promise<boolean> {

@@ -307,6 +307,9 @@ Locally the keys are fixtures. The mechanism is proven; the quality of the model
 - **R2, context bound.** The same-slot unit is served whole inside both explicit bounds, or not at all (§2.4).
 - **R3, backfill starvation.** Unsendable Memories are settled without the model (§6), so four of them no longer block
   older eligible Memories.
+  *Amendment note (2026-12-06; binds on the merge of pull request #427).* "Still settled on a provider failure" (the capture
+  service case below) holds for a deterministic failure only. A typed `TIMEOUT` / `UNAVAILABLE` is a recoverable
+  interruption, recovered once and re-driven within bounds ([CROSS-TOPIC-KNOWLEDGE-LINKS-01 controlled amendment](QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_CONTROLLED_AMENDMENT_v1.0.md) C-20.4, C-20.8; PO-A1).
 
 Focused proofs:
 - the 0171 verifier: two employers at once are served together as `UNSETTLED`, and the read's signature names no
@@ -464,6 +467,11 @@ in 0171, so these are never projected:
   - the budget assembler keeps it `INCLUDED_FULL`;
   - long recalled details never crowd CORE out.
 - **Failure:** if the picture cannot be read, it fails soft to the CP2 selection, byte-for-byte as before.
+
+  *Amendment note (2026-12-06; binds on the merge of the CROSS-TOPIC-KNOWLEDGE-LINKS-01 pull request, #427; this record is
+  otherwise kept as written).* The sentence above is amended by the [CROSS-TOPIC-KNOWLEDGE-LINKS-01 controlled amendment](QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_CONTROLLED_AMENDMENT_v1.0.md) C-20.8 (O-4, `QAN-BL-INTEL-18`). The degraded
+  selection still has no tier, but an ended or `PAST` Memory in it is served `standing: "HISTORICAL"`, never as current, and
+  if that standing read fails no Memory is served. This makes §9.2's HISTORICAL rule hold in degraded mode too.
 
 **9.4 The living state (binding condition 3).** The same background capture call also receives up to ten of the user's
 current items, under opaque handles `c1` … `c10`. There is no new call, no new model and no call before the reply. For

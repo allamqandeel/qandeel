@@ -91,7 +91,7 @@ describe('S5-03A — PUBLIC PACKAGE ONLY: the interpreter sees exactly what the 
 
   it('holds no Personal, Shared, memory, Human Intelligence or account source to give the interpreter', () => {
     for (const file of ['public-semantic.service.ts', 'public-semantic.repository.ts', 'public-semantic-interpreter.ts', 'public-semantic.controller.ts',
-      'deepseek-public-semantic-interpreter.ts', 'public-semantic-interpreter-provider.ts', 'public-semantic-regions.ts']) {
+      'brain-public-semantic-interpreter.ts', 'public-semantic-interpreter-provider.ts', 'public-semantic-regions.ts']) {
       const text = readFileSync(join(__dirname, file), 'utf8').replace(/^\s*(\/\/|\*|\/\*\*).*$/gmu, '');
       expect(text).not.toMatch(/memory|bhimb|humanIntelligence|hypothes|shared_world|SharedWorld|provenance|matching|MODEL_ROUTER|ModelRouter|console\.|Logger|telemetry/iu);
     }

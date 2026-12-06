@@ -51,7 +51,8 @@ const B3_FILES = [
   'thread-continuity-provider.types.ts',
   'thread-continuity-provider.config.ts',
   'fake-thread-continuity.provider.ts',
-  'deepseek-thread-continuity.provider.ts',
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the provider-neutral brain adapter (was deepseek-thread-continuity.provider.ts).
+  'brain-thread-continuity.provider.ts',
   'thread-continuity-validator.ts',
   'thread-continuity-evaluator.service.ts',
   'thread-continuity-binding.ts',
@@ -71,7 +72,7 @@ const B3_SPECS = [
   'conversation-thread-lifecycle-runtime.repository.spec.ts',
   'conversation-thread-lifecycle-establishment.service.spec.ts',
   // S8A-03 (D1): the DeepSeek continuity adapter gains its own focused unit spec.
-  'deepseek-thread-continuity.provider.spec.ts',
+  'brain-thread-continuity.provider.spec.ts',
 ];
 
 const migration = read(`database/migrations/${MIGRATION}`);
@@ -86,7 +87,7 @@ const runtimeTypes = read(`${LIFECYCLE_DIR}/conversation-thread-lifecycle-runtim
 const reducer = stripComments(read(`${LIFECYCLE_DIR}/thread-lifecycle-reducer.ts`));
 const continuityTypes = read(`${LIFECYCLE_DIR}/thread-continuity.types.ts`);
 const evaluator = stripComments(read(`${LIFECYCLE_DIR}/thread-continuity-evaluator.service.ts`));
-const provider = read(`${LIFECYCLE_DIR}/deepseek-thread-continuity.provider.ts`);
+const provider = read(`${LIFECYCLE_DIR}/brain-thread-continuity.provider.ts`);
 const binding = read(`${LIFECYCLE_DIR}/thread-continuity-binding.ts`);
 const canonicalizer = read(`${LIFECYCLE_DIR}/durable-thread-lifecycle-canonicalizer.ts`);
 const lifecycleTypes = read(`${LIFECYCLE_DIR}/thread-lifecycle.types.ts`);
@@ -94,7 +95,7 @@ const productionCode = B3_FILES.map((name) => stripComments(read(`${LIFECYCLE_DI
 // The runtime proper: everything except the provider adapter (which carries the
 // prompt text) and the config module (which, exactly like the T-03B1a / T-03B2a
 // configs, is the ONE place that reads the credential when a real call is made).
-const runtimeCode = B3_FILES.filter((name) => !['deepseek-thread-continuity.provider.ts', 'thread-continuity-provider.config.ts'].includes(name))
+const runtimeCode = B3_FILES.filter((name) => !['brain-thread-continuity.provider.ts', 'thread-continuity-provider.config.ts'].includes(name))
   .map((name) => stripComments(read(`${LIFECYCLE_DIR}/${name}`))).join('\n');
 const conversationModule = read('apps/api/src/conversation/conversation.module.ts');
 const conversationService = read('apps/api/src/conversation/conversation.service.ts');
@@ -469,8 +470,10 @@ test('the continuity provider is lazy and strict, and no Thread, Home, binding o
   // identity by default, applied only where the adapter is built on the FIRST real call).
   // RE-ANCHORED by S8A-03: the environment and the accounting decorator are both REQUIRED, so no composition of the
   // binding can reach DeepSeek unaccounted or with an ambient environment.
-  assert.match(binding, /export function deepSeekThreadContinuityBinding\(\s*environment: NodeJS\.ProcessEnv,[\s\S]*?decorateClient: ThreadContinuityClientDecorator,\s*\): ThreadContinuityBindingFactory \{\s*return \(\) => \{\s*const identity = loadThreadContinuityProviderIdentity\(environment\);/u);
-  assert.match(binding, /const real = \(\): DeepSeekThreadContinuityProvider => \{\s*if \(adapter === undefined\) \{\s*const config = loadThreadContinuityDeepSeekConfig\(environment\);/u, 'the adapter (and the credential) is built on the FIRST real call');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the binding receives the provider-call ACCOUNTING and builds the adapter's client through the ONE
+  // structured-brain factory (GPT-6 Luna primary, DeepSeek retained); the identity is read first, the credential on the first real call.
+  assert.match(binding, /export function brainThreadContinuityBinding\(\s*environment: NodeJS\.ProcessEnv,[\s\S]*?accounting: AiProviderCallAccounting,\s*\): ThreadContinuityBindingFactory \{\s*return \(\) => \{\s*const identity = loadThreadContinuityProviderIdentity\(environment\);/u);
+  assert.match(binding, /const real = \(\): BrainThreadContinuityProvider => \{\s*if \(adapter === undefined\) \{\s*const config = loadThreadContinuityBrainConfig\(environment\);\s*adapter = new BrainThreadContinuityProvider\(config, createStructuredBrain\('THREAD_CONTINUITY', config, 'THREAD_CONTINUITY', accounting\)\);/u, 'the adapter (and the credential) is built on the FIRST real call');
   assert.match(service, /this\.continuity \?\?= this\.createContinuityBinding\(\);/u);
   assert.match(service, /this\.focus \?\?= this\.createFocusBinding\(\);/u);
   assert.match(service, /this\.thread \?\?= this\.createThreadBinding\(\);/u);
@@ -480,11 +483,15 @@ test('the continuity provider is lazy and strict, and no Thread, Home, binding o
   assert.doesNotMatch(runtimeCode, /DEEPSEEK_API_KEY|OPENAI_API_KEY|process\.env\./u, 'no ambient credential read in the runtime');
   assert.match(stripComments(read(`${LIFECYCLE_DIR}/thread-continuity-provider.config.ts`)), /export function loadThreadContinuityProviderIdentity\(environment: NodeJS\.ProcessEnv = process\.env\): ThreadContinuityProviderIdentity \{/u);
   const identityLoader = stripComments(read(`${LIFECYCLE_DIR}/thread-continuity-provider.config.ts`));
-  assert.doesNotMatch(identityLoader.slice(identityLoader.indexOf('export function loadThreadContinuityProviderIdentity('), identityLoader.indexOf('export function loadThreadContinuityDeepSeekConfig(')), /DEEPSEEK_API_KEY|requireDeepSeekQualification/u,
+  assert.match(identityLoader, /return loadBrainRoleIdentity\(environment, 'THREAD_CONTINUITY'\);/u, 'the identity is the role loader\'s identity (selection only)');
+  assert.doesNotMatch(identityLoader.slice(identityLoader.indexOf('export function loadThreadContinuityProviderIdentity('), identityLoader.indexOf('export function loadThreadContinuityBrainConfig(')), /DEEPSEEK_API_KEY|OPENAI_API_KEY|requireDeepSeekQualification|requireOpenAIQualification|loadBrainRole\(/u,
     'recording provenance never needs the credential');
   // S8A-03: DeepSeek JSON Output carries the closed schema inside the system instruction (the shared request builder).
-  assert.match(provider, /deepSeekJsonRequest\(\{/u);
-  assert.match(provider, /return deepSeekJsonContent\(response\);/u);
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): ONE neutral structured request through the structured-brain seam; the wire shape is the transport's.
+  assert.match(provider, /this\.client\.complete\(\s*\{\s*instructions,\s*schema,/u);
+  assert.match(provider, /return response\.content;/u);
+  assert.equal((stripComments(provider).match(/this\.client\.complete\(/gu) ?? []).length, 1, 'exactly one brain request per call');
+  assert.doesNotMatch(stripComments(provider), /chat\.completions|responses\.create|deepSeekJson|openAI|DeepSeek/u, 'the adapter knows no provider wire');
   assert.match(provider, /maxRetries: 0/u);
   assert.match(provider, /new AbortController\(\)/u);
   assert.match(provider, /additionalProperties: false/u);
@@ -510,11 +517,13 @@ test('the continuity provider is lazy and strict, and no Thread, Home, binding o
     // RE-ANCHORED by MAP-RECOVERY-01 FIX-2 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared
     // re-anchor): index.d.ts re-exports the ADDITIVE `DisclosedThreadRelation` / `ThreadRelationKind`; the Thread lifecycle
     // wire it re-exports is unchanged. Previous blob 0a703a95.
-    // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; 0212; a declared
-    // re-anchor): index.d.ts re-exports the ADDITIVE `DisclosedHistoricalEvidence` (and its three vocabularies) and the E-B
-    // `TopicConversation*` types; the Thread lifecycle wire it re-exports is unchanged. Previous blob fccbac7a.
-    ['packages/runtime/src/index.d.ts', '8c927b4f6830f21717d1777aa2074461905bedda'],
-    ['packages/runtime/src/temporal.d.ts', '9d945e6f2d65bdefbc334b0bc5ac884789f21a89'],
+    // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 (merged, 0212; index.d.ts re-exports the ADDITIVE `DisclosedHistoricalEvidence`
+    // and the E-B `TopicConversation*` types) and by CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 rebased onto it (the Product Owner's
+    // decision of 2026-12-04; D-CTKL-02 / S2; a declared re-anchor): temporal.d.ts gains the ADDITIVE `SessionTemporalSnapshotV2`
+    // (v1 plus `worldVersion`) and index.d.ts re-exports it beside Task 5's additions; the Thread lifecycle wire is unchanged.
+    // Previous blobs fccbac7a → 8c927b4f (index, Task 5) / 9d945e6f (temporal).
+    ['packages/runtime/src/index.d.ts', 'cc49d7a96acb3ace15f0ef1e9f357d6a5600804c'],
+    ['packages/runtime/src/temporal.d.ts', 'a30f3421f3d1b194cd0715dec21f0f5d8560d0c4'],
     ['packages/runtime/package.json', '932b837629f23b5cb765eda196fb659418d07916'],
   ]) {
     assert.equal(gitBlobId(read(file)), blob, `${file} is byte-identical`);

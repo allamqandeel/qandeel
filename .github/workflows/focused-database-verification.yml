@@ -39,7 +39,9 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:17
+        # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0216): the chain installs pgvector - the official pgvector image of PostgreSQL 17 at
+        # pgvector 0.8.7 (the version API CI installs from PGDG), pinned by digest.
+        image: pgvector/pgvector:0.8.7-pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
         env: {POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: qandeel_focused}
         ports: ['5432:5432']
         options: >-

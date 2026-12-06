@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PostResponseDatabaseError, postResponseDatabaseFailureOf } from '../post-response-intelligence/post-response-database-error';
 import type { SessionStatus, TurnStatus } from '../conversation/conversation.types';
 import type { HimSnapshotSourceRow } from '../human-model/him-intelligence-snapshot.types';
 import type { HimBrainContextSourceRow } from '../human-model/him-brain-context.types';
@@ -41,7 +42,10 @@ export interface BackgroundMemoryCreateInput {
 /** MEM-AR-01C: what background_record_memory_v1 committed for one capture. S8B-02 (0183): LOW_CONFIDENCE_MACHINE_ASR. */
 export type BackgroundMemoryRecordResult =
   | { readonly outcome: 'CREATED' | 'ALREADY_RECORDED'; readonly memoryId: string }
-  | { readonly outcome: 'SKIPPED_COMMAND_TURN' | 'EQUIVALENT_EXISTS' | 'SUPERSEDED_BY_LATER_COMMAND' | 'LOW_CONFIDENCE_MACHINE_ASR' };
+  | { readonly outcome: 'SKIPPED_COMMAND_TURN' | 'EQUIVALENT_EXISTS' | 'SUPERSEDED_BY_LATER_COMMAND' | 'LOW_CONFIDENCE_MACHINE_ASR' }
+  // CTKL-01 C-16 (0224): the calling delivery is no longer the execution's owner (a newer attempt took it over, or the
+  // attempt does not hold MEMORY_WRITE): nothing was written.
+  | { readonly outcome: 'OWNER_FENCED' };
 /** S8B-02 CP1 (migration 0183, VA-3): the voice provenance of a USER source turn. A typed turn has none. */
 export interface BackgroundTurnVoiceProvenance {
   readonly sourceModality: 'VOICE_NOTE' | 'LIVE_CALL_SPEECH';
@@ -77,9 +81,12 @@ export class BackgroundIntelligenceDataApiService {
   // (SUPERSEDED_BY_LATER_COMMAND) or one already remembered (EQUIVALENT_EXISTS); a replay of this execution answers the
   // Memory it already wrote (ALREADY_RECORDED). A new Memory is created with its SELF / FIRST_PERSON_CAPTURE subject in
   // the same transaction. The supplied Memory UUID is returned unchanged on CREATED, so `memory:<uuid>` stays exact.
-  async recordMemory(context: BackgroundIntelligenceExecutionContext, input: BackgroundMemoryCreateInput): Promise<BackgroundMemoryRecordResult> {
+  //
+  // CTKL-01 C-16 (0224): through the FENCED writer, background_record_memory_v2 - the same 0152 writer, run only while the
+  // caller's attempt (the execution's ownership epoch) still owns the execution and holds MEMORY_WRITE; otherwise OWNER_FENCED.
+  async recordMemory(context: BackgroundIntelligenceExecutionContext, input: BackgroundMemoryCreateInput, attempt: number): Promise<BackgroundMemoryRecordResult> {
     this.assertExecutionContext(context);
-    const rows = await this.request<Array<{ outcome: unknown; memory_id: unknown }>>('rpc/background_record_memory_v1', {
+    const rows = await this.request<Array<{ outcome: unknown; memory_id: unknown }>>('rpc/background_record_memory_v2', {
       method: 'POST',
       body: JSON.stringify({
         p_source_turn_id: context.sourceTurnId,
@@ -89,6 +96,7 @@ export class BackgroundIntelligenceDataApiService {
         p_confidence: input.confidence,
         p_importance: input.importance,
         p_expires_at: input.expiresAt ?? null,
+        p_attempt: attempt,
       }),
     });
     const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : undefined;
@@ -100,7 +108,7 @@ export class BackgroundIntelligenceDataApiService {
       return { outcome, memoryId: row.memory_id };
     }
     if ((outcome === 'SKIPPED_COMMAND_TURN' || outcome === 'EQUIVALENT_EXISTS' || outcome === 'SUPERSEDED_BY_LATER_COMMAND'
-      || outcome === 'LOW_CONFIDENCE_MACHINE_ASR') && row?.memory_id === null) {
+      || outcome === 'LOW_CONFIDENCE_MACHINE_ASR' || outcome === 'OWNER_FENCED') && row?.memory_id === null) {
       return { outcome };
     }
     throw new Error('BACKGROUND_MEMORY_RECORD_INTEGRITY');
@@ -232,9 +240,21 @@ export class BackgroundIntelligenceDataApiService {
   // INTEL-TM-01 (CC-4): the bounded housekeeping. The database derives the pending work itself (links naming a Memory
   // the reader forgot or disabled), detaches them with an immutable record, one version step and the same-transaction
   // exact-version Confidence, and answers how many Hypotheses it re-evaluated. It decides no reliance.
+  // CTKL-01 (D-CTKL-01, INTEL-09; migration 0213): the v2 housekeeping names this execution's source turn, so the database
+  // anchors each detachment as the Session's own event at its Live Head (world-only when no execution owns the turn).
   async reevaluateWithdrawnHypothesisEvidence(context:BackgroundIntelligenceExecutionContext,limit:number):Promise<unknown>{
     this.assertExecutionContext(context);
-    return this.request<unknown>('rpc/background_reevaluate_withdrawn_hypothesis_evidence_v1',{method:'POST',body:JSON.stringify({p_user_id:context.userId,p_limit:limit})});
+    return this.request<unknown>('rpc/background_reevaluate_withdrawn_hypothesis_evidence_v2',{method:'POST',body:JSON.stringify({p_user_id:context.userId,p_source_turn_id:context.sourceTurnId,p_limit:limit})});
+  }
+
+  // CTKL-01 (migration 0213, §7): the current Readings in this execution's Session context that are NOT the Session's own -
+  // what the association authority may offer as targets beside them (the database's own admission, read ahead so the
+  // provider is offered exactly what the database will admit). Ids only; the owner is the execution's.
+  async listSessionContextReadingIds(context:BackgroundIntelligenceExecutionContext):Promise<string[]>{
+    this.assertExecutionContext(context);
+    const rows=await this.request<ReadonlyArray<{readonly hypothesis_id:string}>>('rpc/background_session_context_reading_ids_v1',{method:'POST',body:JSON.stringify({p_user_id:context.userId,p_session_id:context.sessionId})});
+    if(!Array.isArray(rows)||rows.some(row=>!row||typeof row.hypothesis_id!=='string'))throw new Error('BACKGROUND_SESSION_CONTEXT_INTEGRITY');
+    return rows.map(row=>row.hypothesis_id);
   }
 
   async findHypothesis(context:BackgroundIntelligenceExecutionContext,id:string):Promise<HypothesisRecord|undefined>{
@@ -305,11 +325,17 @@ export class BackgroundIntelligenceDataApiService {
         signal: AbortSignal.timeout(5000),
       });
     } catch {
-      throw new Error('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE');
+      // CTKL-01 C-16 (review F1): the same sanitized message, typed: a lost round trip is a genuine interruption.
+      throw new PostResponseDatabaseError('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE', 'UNAVAILABLE');
     }
-    if (!response.ok) throw new Error('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE');
+    if (!response.ok) throw new PostResponseDatabaseError('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE', await postResponseDatabaseFailureOf(response));
     if (response.status === 204) return undefined as T;
-    return response.json() as Promise<T>;
+    // CTKL-01 C-16 (review R2-N2): a 2xx whose body read aborts or is not JSON is a LOST round trip, not a refusal.
+    try {
+      return await response.json() as T;
+    } catch {
+      throw new PostResponseDatabaseError('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE', 'UNAVAILABLE');
+    }
   }
 
   private assertOwnershipContext(context: BackgroundIntelligenceEventContext): void {

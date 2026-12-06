@@ -5,9 +5,14 @@
 //      bounded backfill of Memories whose semantic keys are not indexed yet, and, with a message, the current Memories the
 //      duplicate screen needs, what QANDEEL already knows and the turns just before. Nothing to do means no claim and no
 //      provider call. A read failure happens BEFORE the claim.
-//   2. `propose` - the ONE provider call and the server's semantic verification. A provider failure (timeout,
-//      unavailable, malformed answer) proposes nothing and indexes nothing, so the effect still completes and the backfill
-//      simply runs again on a later turn; a provider answer never becomes a Memory without passing the verifier.
+//   2. `propose` - the ONE provider call and the server's semantic verification. A deterministic provider failure (a
+//      malformed answer, a provider refusal) proposes nothing and indexes nothing, so the effect still completes and the
+//      backfill simply runs again on a later turn; a provider answer never becomes a Memory without passing the verifier.
+//      CTKL-01 Task 6 (PO-A1, 2026-12-06): a TRANSPORT-class failure - the provider's typed TIMEOUT or UNAVAILABLE (a
+//      connection failure, a rate limit, an unavailable service, the deadline, the AI-COST accounting being unavailable
+//      before any request) - is a recoverable interruption, not an answer: it is re-thrown, unchanged, so the dispatcher's
+//      fenced recovery (0224 / 0230) runs the ONE request again within the existing bounds instead of settling the turn's
+//      understanding as "nothing to record".
 // It never writes: the dispatcher hands the verified command to the ONE atomic database command. Since Open Understanding
 // (Product Owner decision 2026-10-24, CP2 amendment §10) that is capture schema v3 and migration 0173: DeepSeek reads the
 // meaning; `personal-understanding-semantic.verifier.ts` proves grounding, ownership and structure.
@@ -26,7 +31,7 @@ import { interpretMemoryControl } from '../memory/memory-control.interpreter';
 import { distinctiveWords } from '../memory/memory-control.resolution';
 import { containsObviousSecret } from '../memory/memory-write-evaluator.service';
 import type { MemoryRecord, MemoryType } from '../memory/memory.types';
-import { MAX_UNDERSTANDING_MEMORY_CHARS } from './deepseek-personal-understanding-capture.provider';
+import { MAX_UNDERSTANDING_MEMORY_CHARS } from './brain-personal-understanding-capture.provider';
 import { verifyMemoryProposals } from './personal-understanding-capture.verifier';
 import { verifySemanticCapture } from './personal-understanding-semantic.verifier';
 import {
@@ -37,6 +42,7 @@ import {
   MAX_UNDERSTANDING_RECENT_TURNS,
   PERSONAL_UNDERSTANDING_CAPTURE_PROVIDER,
   PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3,
+  PersonalUnderstandingCaptureProviderError,
   type PersonalUnderstandingCaptureCommandV3,
   type PersonalUnderstandingCaptureProviderV3,
   type UnderstandingKnownItem,
@@ -148,7 +154,8 @@ export class PersonalUnderstandingCaptureService {
           about: knownAbout(item), temporal: item.temporal, ended: item.ended, source: item.source, confirmedByTyping: item.confirmedByTyping })),
         ...(plan.message !== null && (plan.voiceBand === 'HIGH' || plan.voiceBand === 'MEDIUM') ? { voiceBand: plan.voiceBand } : {}),
       });
-    } catch {
+    } catch (error) {
+      if (isTransportInterruption(error)) throw error;
       return empty([...plan.settle], [{ part: 'fact', index: -1, verdict: 'PROVIDER_FAILED' }]);
     }
     const index = [...verifyMemoryProposals(output.memories, plan.backlog), ...plan.settle];
@@ -193,6 +200,11 @@ export class PersonalUnderstandingCaptureService {
       // Observability is best-effort.
     }
   }
+}
+
+/** CTKL-01 Task 6 (PO-A1): the provider's own transport classification - never message text, never a refusal. */
+function isTransportInterruption(error: unknown): boolean {
+  return error instanceof PersonalUnderstandingCaptureProviderError && (error.code === 'TIMEOUT' || error.code === 'UNAVAILABLE');
 }
 
 /** Whether an index entry belongs to a NEW Memory of this command (an item or a correction), not to a backfilled one. */

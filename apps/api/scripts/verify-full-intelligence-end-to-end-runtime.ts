@@ -51,6 +51,7 @@ import type { SupabaseServiceRoleApiService } from '../src/conversation/supabase
 import { MemoryRetrieverService } from '../src/memory/memory-retriever.service';
 import { MemoryRuntimeService } from '../src/memory/memory-runtime.service';
 import { MemoryRepository } from '../src/memory/memory.repository';
+import { MemoryRetrievalIndexRepository } from '../src/memory/memory-retrieval-index.repository';
 import type { MemoryDataApiService } from '../src/memory/memory-data-api.service';
 import { EvidenceService } from '../src/memory/evidence.service';
 import { HimTurnContextSelectionService } from '../src/human-model/him-turn-context-selection.service';
@@ -117,8 +118,9 @@ import {
   DeterministicCandidateGenerator,
   DeterministicIntentExtractionProvider,
 } from './a2-e2e-smoke/deterministic-providers';
-import { PgBackgroundIntelligenceDataApiAdapter } from './a2-e2e-smoke/pg-background-intelligence-data.adapter';
-import { PgPostResponseIntelligenceRepositoryAdapter } from './a2-e2e-smoke/pg-post-response-intelligence.adapter';
+import { A2_DATA_OUTSIDE, PgBackgroundIntelligenceDataApiAdapter } from './a2-e2e-smoke/pg-background-intelligence-data.adapter';
+import { A2_LEDGER_OUTSIDE, PgPostResponseIntelligenceRepositoryAdapter } from './a2-e2e-smoke/pg-post-response-intelligence.adapter';
+import { productionPort } from './a2-e2e-smoke/production-port';
 import { PgRuntimeEventAdminRepositoryAdapter } from './a2-e2e-smoke/pg-runtime-event-admin.adapter';
 import { establishFinalSemanticChain } from './a2-e2e-smoke/final-semantic-chain-fixture';
 import { SmokeDbSession } from './a2-e2e-smoke/smoke-db';
@@ -202,7 +204,10 @@ const RELEVANCE_AUTHORITY_RPC = 'read_him_session_context_bindings_v1';
 // durable completion must NEVER appear on the authenticated channel at all.
 const BRAIN_CONTEXT_FOREGROUND_RPC = 'read_him_brain_context_for_turn_v1';
 const BRAIN_CONTEXT_BACKGROUND_SOURCE_RPC = 'background_read_him_brain_context_source_v1';
-const BRAIN_CONTEXT_COMPLETION_RPC = 'complete_post_response_him_brain_context_materialization_v1';
+// CTKL-01 C-16 (0224): the background completes through the fenced v2 (it runs 0061's v1 inside the owner fence), so
+// the census names the v2 the background really calls AND the wrapped v1 - neither may appear on the authenticated channel.
+const BRAIN_CONTEXT_COMPLETION_RPC = 'complete_post_response_him_brain_context_materialization_v2';
+const BRAIN_CONTEXT_WRAPPED_COMPLETION_RPC = 'complete_post_response_him_brain_context_materialization_v1';
 const BRAIN_CONTEXT_EFFECT_KEY = 'HIM_BRAIN_CONTEXT_MATERIALIZATION';
 const BRAIN_CONTEXT_MATERIALIZED_CODE = 'HIM_BRAIN_CONTEXT_MATERIALIZED';
 // The one frozen Brain slot this fixture measures, on the exact Goal the
@@ -326,8 +331,12 @@ async function main(): Promise<void> {
     const telemetry = new TelemetryService(correlation);
     const conversationRepository = new ConversationRepository(conversationDataApi, serviceRoleApi, correlation);
     const contextBuilder = new ContextBuilderService(conversationRepository);
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 Task 6 (0229 / O-4): composed as production composes it (MemoryModule provides the
+    // retrieval index). Its knowledge-picture and semantic-index reads are not on this smoke's transport allow-list, so they
+    // fail soft exactly as the missing index did before (the CP2 selection is served); the degraded read now establishes each
+    // candidate's standing from memory_retrieval_profiles (an allow-listed table read) and serves nothing when it cannot.
     const memoryRuntime = new MemoryRuntimeService(
-      new MemoryRepository(memoryDataApi));
+      new MemoryRepository(memoryDataApi), new MemoryRetrievalIndexRepository(memoryDataApi));
     const memoryRetriever = new MemoryRetrieverService(memoryRuntime);
     const evidenceService = new EvidenceService(memoryRuntime);
     const himRepository = new HimRepository(memoryDataApi);
@@ -461,7 +470,7 @@ async function main(): Promise<void> {
         `${label}: every Brain Context attempt COMPLETED against real PostgreSQL - a successful authoritative read, never graceful degradation`);
       assert.equal(census.failures(BRAIN_CONTEXT_FOREGROUND_RPC), 0,
         `${label}: no Brain Context transport failure occurred`);
-      for (const backgroundOnly of [BRAIN_CONTEXT_BACKGROUND_SOURCE_RPC, BRAIN_CONTEXT_COMPLETION_RPC]) {
+      for (const backgroundOnly of [BRAIN_CONTEXT_BACKGROUND_SOURCE_RPC, BRAIN_CONTEXT_COMPLETION_RPC, BRAIN_CONTEXT_WRAPPED_COMPLETION_RPC]) {
         assert.equal(census.attempts(backgroundOnly), 0,
           `${label}: the foreground never reaches the background-only ${backgroundOnly}`);
       }
@@ -939,12 +948,27 @@ async function main(): Promise<void> {
     assert.equal(firstHypothesisContext.candidateHypothesisCount, 1);
     assert.equal(firstHypothesisContext.includedHypothesisCount, 1);
     assert.equal(firstHypothesisContext.truncated, false);
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-05, 0218 / 0227): each item now carries its grounding days and Topic, read on
+    // the context's ONE clock - formedOn / lastRevisedOn from the Reading's stored instants, fromConversationOn from its
+    // Session's start. They are derived here from the stored rows in the context's own stated zone, never from a guessed clock.
+    const groundingZone = firstHypothesisContext.timeZone ?? 'UTC';
+    const groundingDay = (instant: string): string => {
+      const part = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: groundingZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(new Date(instant)).map(({ type, value }) => [type, value]));
+      return `${part.year}-${part.month}-${part.day}`;
+    };
+    const [seededInstants] = await db.observer<{ created_at: string; updated_at: string; session_started_at: string }>(
+      `SELECT h.created_at::text AS created_at, h.updated_at::text AS updated_at, s.created_at::text AS session_started_at
+         FROM public.hypotheses h JOIN public.conversation_sessions s ON s.id = $2 WHERE h.id = $1`, [seededHypothesisId, sessionId]);
+    assert.ok(seededInstants, 'the seeded Hypothesis and its Session are readable to the observer');
     assert.deepEqual(firstHypothesisContext.hypotheses, [{
       statement: SEEDED_HYPOTHESIS_STATEMENT, type: 'CAUSAL', domain: 'GENERAL', scope: sessionScope,
       origin: 'SYSTEM_GENERATED', status: 'CANDIDATE', hypothesisVersion: 1,
       currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0,
       assumptions: [SEEDED_HYPOTHESIS_ASSUMPTION], disconfirmingConditions: [],
       confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION', targetVersion: 1 },
+      formedOn: groundingDay(seededInstants!.created_at), lastRevisedOn: groundingDay(seededInstants!.updated_at),
+      fromConversationOn: groundingDay(seededInstants!.session_started_at), topic: null,
     }], 'the seeded Hypothesis is consumed at version 1 with no current-version Confidence');
 
     // Recommendation grounding: real transform, coverage NONE (coverage only —
@@ -1018,7 +1042,7 @@ async function main(): Promise<void> {
     // -----------------------------------------------------------------------
     stage = 'OUTBOX_PUBLISH';
     // -----------------------------------------------------------------------
-    const adminRepository = new PgRuntimeEventAdminRepositoryAdapter(db) as unknown as RuntimeEventAdminRepository;
+    const adminRepository = productionPort<RuntimeEventAdminRepository>()(new PgRuntimeEventAdminRepositoryAdapter(db), []);
     const publisher = new RuntimeEventPublisher(adminRepository, transport, telemetry);
     await transport.connect();
     await publisher.processOnce();
@@ -1032,9 +1056,9 @@ async function main(): Promise<void> {
     stage = 'BACKGROUND_DISPATCH';
     // -----------------------------------------------------------------------
     const pgDataAdapter = new PgBackgroundIntelligenceDataApiAdapter(db);
-    const dataApi = pgDataAdapter as unknown as BackgroundIntelligenceDataApiService;
+    const dataApi = productionPort<BackgroundIntelligenceDataApiService>()(pgDataAdapter, A2_DATA_OUTSIDE);
     const pgLedgerAdapter = new PgPostResponseIntelligenceRepositoryAdapter(db);
-    const ledger = pgLedgerAdapter as unknown as PostResponseIntelligenceRepository;
+    const ledger = productionPort<PostResponseIntelligenceRepository>()(pgLedgerAdapter, A2_LEDGER_OUTSIDE);
     const authority = new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(), dataApi);
     const enrichment = new BackgroundIntelligenceEnrichmentService(
       dataApi, new MemoryWriteEvaluatorService(),

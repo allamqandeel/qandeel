@@ -93,8 +93,11 @@ async function thread(user, session, unit, wording, { worldVersion = null, home 
   await owner();
   return id;
 }
+/** The one thing COMMIT does to the capture context: a new transaction starts with none (0072; CTKL-01, 0213). */
+const fresh = async () => { await owner(); await q("SELECT set_config('qandeel.historical_capture_context', '', true)"); };
 /** QANDEEL's understanding of a pair, recorded by the server's own command (0210) at a committed position. */
 async function understand(user, threadId, relatedThreadId, relation, at) {
+  await fresh();
   await asRole('service_role');
   const [{ outcome }] = await rows(`SELECT ${UNDERSTAND.replace(/\(uuid.*$/u, '')}($1, $2, NULL, $3::jsonb, $4, $5, $6) AS outcome`,
     [user, threadId, JSON.stringify([{ relatedThreadId, relation }]), FOCUS, at.session, at.sp]);
@@ -182,18 +185,27 @@ async function verifyBehaviour(report) {
       await refused(async () => { await asRole('anon'); await q(`SELECT * FROM ${READ.replace(/\(uuid.*$/u, '')}(NULL, NULL)`); }, ['42501']);
     });
 
-    await report.isolated('R2 as known at each past position: no hindsight, each its own; another session by commit instant; no undisclosed endpoint', async () => {
+    await report.isolated('R2 as known at each past position: no hindsight, each its own; another session by its baseline, never by commit instant; no undisclosed endpoint', async () => {
+      // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0213, D-CTKL-02 / S2): a relation record carries the
+      // disclosure anchor of the transaction that made it, and the read follows 0072's law over that anchor. The
+      // understanding is recorded as the conversation advances, one transaction per record (the server's RPC), and what
+      // another open Session knows is decided by its baseline - as for every other historical fact - not by commit instant.
       const A = await human();
-      const conv = await rt.provisionConversation(A, { turns: 6, unitsPerTurn: 1 });
+      const conv = await rt.provisionConversation(A, { turns: 2, unitsPerTurn: 1 });
       await owner();
       const base = conv.baseline;
-      const [p1, p2, p3, p4, p5, p6] = conv.units;
+      const [p1, p2] = conv.units;
       const garden = await thread(A, conv.session, p1, 'الجنينة', { worldVersion: base + 1 });
       const house = await thread(A, conv.session, p2, 'البيت', { worldVersion: base + 2 });
-      const roses = await thread(A, conv.session, p4, 'الورد', { worldVersion: base + 3 });
+      const message = async () => { await fresh(); const m = await rt.commitMessage(A, conv); await owner(); return m; };
+      const p3 = await message();
       assert.equal(await understand(A, house, garden, 'RELATED', { session: conv.session, sp: p3.sp }), 'RECORDED');
+      const p4 = await message();
+      const roses = await thread(A, conv.session, p4, 'الورد', { worldVersion: base + 3 });
       assert.equal(await understand(A, roses, garden, 'PART_OF', { session: conv.session, sp: p4.sp }), 'RECORDED');
+      const p5 = await message();
       assert.equal(await understand(A, house, garden, 'CONTAINS', { session: conv.session, sp: p5.sp }), 'RECORDED');
+      const p6 = await message();
       assert.equal(await understand(A, roses, garden, 'NOT_RELATED', { session: conv.session, sp: p6.sp }), 'RECORDED');
       const seen = [];
       for (const tc of [1, 2, 3, 4, 5, 6]) seen.push(await relationsAt(A, conv.session, tc));
@@ -204,28 +216,41 @@ async function verifyBehaviour(report) {
         [pair(house, garden, 'CONTAINS'), pair(roses, garden, 'PART_OF')].sort((x, y) => (x.a === y.a ? (x.b < y.b ? -1 : 1) : x.a < y.a ? -1 : 1)),
         [pair(house, garden, 'CONTAINS')],
       ], 'nothing before it was understood; each position keeps its own; the correction and the withdrawal in place');
-      // A topic of ANOTHER session, related to the garden there: known by commit instant to a later position of this
-      // conversation, but the projection does not disclose that topic here, so it is never named.
+      // The negative control (QAN-BL-INTEL-10): understood ABOUT position 4 (where the roses were established), recorded now
+      // at Live Head 6: known from 6 only.
+      assert.equal(await understand(A, roses, house, 'RELATED', { session: conv.session, sp: p4.sp }), 'RECORDED');
+      assert.deepEqual(await relationsAt(A, conv.session, p4.sp), seen[3], 'position 4 keeps what it knew');
+      assert.deepEqual(await relationsAt(A, conv.session, p5.sp), seen[4], 'and position 5');
+      assert.deepEqual(await relationsAt(A, conv.session, p6.sp), [pair(house, garden, 'CONTAINS'), pair(roses, house, 'RELATED')]
+        .sort((x, y) => (x.a === y.a ? (x.b < y.b ? -1 : 1) : x.a < y.a ? -1 : 1)), 'known from the Live Head it was made at');
+      // A topic of ANOTHER session, related to the garden there, after this conversation reached position 6.
       const other = await newSession(A);
       const [o1, o2] = await units(A, other, 2);
       const elsewhere = await thread(A, other, o1, 'الشغل', { worldVersion: base + 50 });
       assert.equal(await understand(A, elsewhere, garden, 'RELATED', { session: other, sp: o2.sp }), 'RECORDED');
-      const later = await rt.commitMessage(A, conv);
-      // Committed after the record (the 0210 T8 fixture: a unit's created_at is the transaction's, so set it to now).
-      await rt.asReplica(async () => { await q('UPDATE public.conversation_units SET created_at = clock_timestamp() WHERE id = $1', [later.id]); });
-      await owner();
-      // The control: by 0210's law the record IS known at that position (so only the endpoint rule keeps it out).
+      const later = await message();
+      // The control: this conversation began before that record, so by 0072's law it does not know it - not even at a
+      // position committed after it (0210's commit-instant rule is withdrawn for anchored records).
       await asRole('service_role');
       const known = await rows(`SELECT thread_id FROM ${SERVER_READ.replace(/\(uuid.*$/u, '')}($1, $2, $3, $4)`, [A, [elsewhere, garden], conv.session, later.sp]);
       await owner();
-      assert.equal(known.length, 1, 'known by commit instant');
+      assert.equal(known.length, 0, 'an earlier open Session does not learn another Session\'s later record');
       const atLater = await relationsAt(A, conv.session, later.sp);
       assert.ok(atLater.every((r) => r.a !== elsewhere && r.b !== elsewhere), 'an endpoint the projection does not disclose is never named');
-      assert.deepEqual(await relationsNow(A), [pair(house, garden, 'CONTAINS'), pair(elsewhere, garden, 'RELATED')]
-        .sort((x, y) => (x.a === y.a ? (x.b < y.b ? -1 : 1) : x.a < y.a ? -1 : 1)), 'the current world knows both');
-      // A relation recorded in another session before this conversation's position was committed is known there (0210's law).
+      assert.deepEqual(await relationsNow(A), [pair(house, garden, 'CONTAINS'), pair(roses, house, 'RELATED'), pair(elsewhere, garden, 'RELATED')]
+        .sort((x, y) => (x.a === y.a ? (x.b < y.b ? -1 : 1) : x.a < y.a ? -1 : 1)), 'the current world knows all three');
+      // A Session begun afterwards knows it from its first position: its baseline covers the record.
+      const afterwards = await newSession(A);
+      const [n1] = await units(A, afterwards, 1);
+      await asRole('service_role');
+      const byBaseline = await rows(`SELECT thread_id FROM ${SERVER_READ.replace(/\(uuid.*$/u, '')}($1, $2, $3, $4)`, [A, [elsewhere, garden], afterwards, n1.sp]);
+      await owner();
+      assert.equal(byBaseline.length, 1, 'known by the baseline of a Session begun afterwards');
+      // The other conversation began after the garden, the house and the roses: its baseline discloses them (each relation
+      // record is a semantic revision of the world, F3), so it names what was known of them by then, and its own record.
       const seenThere = await relationsAt(A, other, o2.sp);
-      assert.deepEqual(seenThere, [], 'the projection of the other conversation does not disclose the garden either: nothing named');
+      assert.deepEqual(seenThere, [pair(house, garden, 'CONTAINS'), pair(roses, house, 'RELATED'), pair(elsewhere, garden, 'RELATED')]
+        .sort((x, y) => (x.a === y.a ? (x.b < y.b ? -1 : 1) : x.a < y.a ? -1 : 1)), 'the other conversation knows the world as it stood when it began, and its own record');
       // The projection's own refusals.
       const B = await human();
       await refused(() => rt.call(B, READ, [conv.session, 1]), ['42501', 'P0001'], /FORBIDDEN/u);
@@ -239,12 +264,15 @@ async function verifyBehaviour(report) {
       const base = conv.baseline;
       const garden = await thread(A, conv.session, conv.units[0], 'الجنينة', { worldVersion: base + 1 });
       const house = await thread(A, conv.session, conv.units[1], 'البيت', { worldVersion: base + 2 });
-      const m3 = await rt.commitMessage(A, conv);
+      // One transaction per message and per record, as the server runs them (CTKL-01, 0213: the record is anchored at the
+      // Live Head of its own transaction).
+      const message = async () => { await fresh(); const m = await rt.commitMessage(A, conv); await owner(); return m; };
+      const m3 = await message();
       assert.equal(await understand(A, house, garden, 'RELATED', { session: conv.session, sp: m3.sp }), 'RECORDED');
-      const m4 = await rt.commitMessage(A, conv);
+      const m4 = await message();
       assert.equal(await understand(A, house, garden, 'PART_OF', { session: conv.session, sp: m4.sp }), 'RECORDED');
       // One more message, so the fourth is sealed and its moment shows its own position.
-      await rt.commitMessage(A, conv);
+      await message();
       await rt.setGate();
       const r = await rt.bringTo(A, conv, 'FINALIZED', { first: 1, last: 4 });
       const read = async (ordinal, user = A) => (await rt.call(user, MOMENT3, [r.replay, r.version, ordinal]))[0];
@@ -265,6 +293,11 @@ async function verifyBehaviour(report) {
       assert.equal(await understand(A, house, garden, 'NOT_RELATED', { session: conv.session, sp: conv.liveHead }), 'RECORDED');
       for (let ordinal = 1; ordinal <= 4; ordinal += 1) {
         assert.deepEqual((await read(ordinal)).thread_relations, seen[ordinal - 1][1], `moment ${ordinal}: a later understanding never changes an old Replay`);
+      }
+      // Nor does a record made now ABOUT an old position (the negative control): the sealed moments never move.
+      assert.equal(await understand(A, house, garden, 'RELATED', { session: conv.session, sp: m3.sp }), 'RECORDED');
+      for (let ordinal = 1; ordinal <= 4; ordinal += 1) {
+        assert.deepEqual((await read(ordinal)).thread_relations, seen[ordinal - 1][1], `moment ${ordinal}: a late record about its position never reaches it`);
       }
       const B = await human();
       const stranger = await rt.call(B, MOMENT3, [r.replay, r.version, 3]);

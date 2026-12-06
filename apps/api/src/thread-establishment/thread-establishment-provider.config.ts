@@ -7,7 +7,9 @@
 // Nothing reads this at Nest bootstrap: the binding reads it on first actual need, so starting the API never requires a
 // provider key.
 
-import { assertDeepSeekFlashSelection, DEEPSEEK_FLASH_MODEL, requireDeepSeekQualification } from '../model-router/providers/deepseek/deepseek-client';
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the brain is the selected one (OPENAI, GPT-6 Luna, or DEEPSEEK; no default,
+// no fallback), read through the ONE brain-role registry; this file keeps only the role's own bounds and identities.
+import { loadBrainRole, type BrainRoleConfig } from '../model-router/brain-provider';
 
 export const DEFAULT_THREAD_ESTABLISHMENT_TIMEOUT_MS = 8_000;
 export const THREAD_ESTABLISHMENT_MAX_OUTPUT_TOKENS = 1_024;
@@ -21,10 +23,7 @@ export const THREAD_ESTABLISHMENT_MAX_RETRIES = 0 as const;
 // INTEL-RECOVERY-01 (C1 / C2): v2 adds the topic name, the relations to known topics and the sub-topic guidance.
 export const THREAD_ESTABLISHMENT_PROMPT_VERSION = 'thread-establishment-evidence-path-deepseek-v2';
 
-export interface ThreadEstablishmentDeepSeekConfig {
-  provider: 'DEEPSEEK';
-  apiKey: string;
-  model: typeof DEEPSEEK_FLASH_MODEL;
+export interface ThreadEstablishmentBrainConfig extends BrainRoleConfig {
   timeoutMs: number;
   maxOutputTokens: typeof THREAD_ESTABLISHMENT_MAX_OUTPUT_TOKENS;
   maxRetries: typeof THREAD_ESTABLISHMENT_MAX_RETRIES;
@@ -32,16 +31,12 @@ export interface ThreadEstablishmentDeepSeekConfig {
   schemaVersion: 1;
 }
 
-export function loadThreadEstablishmentDeepSeekConfig(
+export function loadThreadEstablishmentBrainConfig(
   environment: NodeJS.ProcessEnv = process.env,
-): ThreadEstablishmentDeepSeekConfig {
-  assertDeepSeekFlashSelection(environment, 'THREAD_ESTABLISHMENT');
+): ThreadEstablishmentBrainConfig {
   const timeoutMs = readTimeout(environment.THREAD_ESTABLISHMENT_TIMEOUT_MS);
-  const apiKey = requireDeepSeekQualification(environment, 'Thread establishment evaluation');
   return {
-    provider: 'DEEPSEEK',
-    apiKey,
-    model: DEEPSEEK_FLASH_MODEL,
+    ...loadBrainRole(environment, 'THREAD_ESTABLISHMENT'),
     timeoutMs,
     maxOutputTokens: THREAD_ESTABLISHMENT_MAX_OUTPUT_TOKENS,
     maxRetries: THREAD_ESTABLISHMENT_MAX_RETRIES,

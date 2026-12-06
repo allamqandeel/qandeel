@@ -86,9 +86,16 @@ describe('HypothesisGenerationIntentExtractionService', () => {
     ]);
   });
 
+  // CTKL-01 Task 6 (PO-A1): a transport failure is a recoverable interruption - re-thrown, typed and unchanged, with no
+  // retry here (the dispatcher's fenced recovery owns the one bounded re-request) and no NOT_AUTHORIZED settled.
+  it.each(['UNAVAILABLE', 'TIMEOUT'] as const)('re-throws the typed transport failure %s once, without retry or prose', async (code) => {
+    const failure = new HypothesisIntentExtractionProviderError(code);
+    provider.extract.mockRejectedValue(failure);
+    await expect(service.extract(input('Why do I keep changing careers?'))).rejects.toBe(failure);
+    expect(provider.extract).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
-    ['UNAVAILABLE', 'PROVIDER_UNAVAILABLE'],
-    ['TIMEOUT', 'PROVIDER_TIMEOUT'],
     ['INVALID_STRUCTURED_OUTPUT', 'INVALID_PROVIDER_OUTPUT'],
     ['PROVIDER_ERROR', 'PROVIDER_FAILED'],
   ] as const)('maps %s without retry or error prose', async (code, reason) => {

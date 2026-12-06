@@ -61,7 +61,7 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import type { ConversationLiveDelivery, ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent } from '@qandeel/runtime';
 import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/conversation.types';
-import { enterForegroundTurnWork, ForegroundTurnDeadlineExceededError } from '../conversation/foreground-turn-work';
+import { enterForegroundTurnWork, ForegroundTurnDeadlineExceededError, heldForegroundTurnWorkLease } from '../conversation/foreground-turn-work';
 import { ConversationUnitCommitmentService } from '../conversation-unit/conversation-unit-commitment.service';
 import type { CuSegmentationBinding, CuSegmentationBindingFactory } from '../conversation-unit/conversation-temporal-establishment.service';
 import { CommitmentRejectedError, type CommitConversationUnitsRequest, type CommittedConversationUnitEventRow } from '../conversation-unit/conversation-unit.types';
@@ -177,6 +177,12 @@ export interface SemanticEstablishmentOptions {
   readonly mode?: FocusEvaluationMode;
   readonly analysisPath?: 'TEXT' | 'CALL_HALF' | 'CALL_EXCHANGE';
   readonly attempt?: number;
+  /**
+   * CTKL-01 T6-B (migration 0226): the call analysis worker's claim token for the item it establishes. The commit is
+   * fenced by it: a worker whose claim lapsed or was transferred commits nothing (CallHalfOrderError NOT_HOLDER).
+   * Absent on the written request path.
+   */
+  readonly claimToken?: string;
 }
 
 /** INTEL-RECOVERY-01: the content-free codes one establishment collected (whole-turn units, focus repairs, holds). */
@@ -206,6 +212,9 @@ interface PositionedUnderstanding {
  * the problem, not the provider, so asking it again cannot help; the exchange is kept, uncertain, instead of refused.
  */
 const TEXT_PROVIDER_FREE_NOW: ReadonlySet<SemanticFailureClass> = new Set(['INTERNAL', 'STALE']);
+
+/** CTKL-01 T6-B R3: what a request states about an exchange the durable analysis order owns. */
+type QueuedStatement = Pick<OrchestratedTurnResult, 'semanticEstablishment' | 'temporal'>;
 
 /** S8B-05 CP3 (A1 §3): how long a text exchange's establishment waits for a shared background permit before deferring. */
 export const TEXT_SEMANTIC_PERMIT_WAIT_MS = 5_000;
@@ -256,13 +265,20 @@ export class ConversationSemanticEstablishmentService {
       // INTEL-RECOVERY-01 (QRE-01 P16): one analysis order for written and spoken messages. A written exchange that
       // completes while earlier items of its session (a call's halves) are still open joins the END of that order; the
       // call analysis worker establishes it after them, so it is never analysed ahead of them, nor with their hindsight.
-      if (await this.deferBehindOpenItems(userId, userTurn, assistantTurn)) return result;
+      const deferred = await this.deferBehindOpenItems(userId, userTurn, assistantTurn);
+      if (deferred) return { ...result, ...deferred };
       // INTEL-RECOVERY-01 (C3): an earlier written exchange of this session that a provider failure left unanalysed is
       // analysed FIRST, in order, so it is never lost and never overtaken. If it still cannot be analysed, this one waits
       // with it (the same retryable unavailability) - nothing is analysed out of order or with hindsight.
       await this.catchUpWrittenExchanges(userId, userTurn);
-      return { ...result, temporal: await this.establishWritten(userId, userTurn, assistantTurn) };
+      return { ...result, temporal: await this.establishWritten(userId, userTurn, assistantTurn), semanticEstablishment: 'COMPLETED' };
     } catch (error) {
+      // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): the failed exchange (with every earlier unestablished one of
+      // its session) is handed to the durable analysis order, so it is established whether or not the person ever sends
+      // another message. Once it is durably owned, the request answers like the deferral above: the reply, no temporal.
+      // T6-B5 (PO Q5): a success that says so (PENDING) only when the durable acceptance landed; otherwise the 503 below.
+      const recovered = await this.recoverDurably(userId, userTurn, assistantTurn);
+      if (recovered) return { ...result, ...recovered };
       if (error instanceof ConversationSemanticIntegrityError || error instanceof ConversationThreadLifecycleIntegrityError || error instanceof ConversationThreadIntegrityError) {
         throw new ServiceUnavailableException('Conversation semantic establishment failed an integrity check.', { cause: error });
       }
@@ -270,14 +286,72 @@ export class ConversationSemanticEstablishmentService {
     }
   }
 
-  /** INTEL-RECOVERY-01: DEFERRED (or already queued) when the exchange joined the session's analysis order. */
-  private async deferBehindOpenItems(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<boolean> {
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): true when the durable order now owns the exchange (ENQUEUED, or ALREADY_QUEUED).
+   * The request names its own work lease, so the database passes over it. Anything else (another request still working,
+   * an exchange already established, a live call, an enqueue that did not land) keeps today's retryable unavailability.
+   */
+  private async recoverDurably(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<QueuedStatement | null> {
+    const enqueue = this.repository.enqueueTextExchangeRecovery?.bind(this.repository);
+    if (!enqueue) return null;
+    let outcome: string;
+    try {
+      outcome = await enqueue({
+        userId, sessionId: userTurn.session_id, userTurnId: userTurn.id, assistantTurnId: assistantTurn.id,
+        ownWorkLeaseId: heldForegroundTurnWorkLease(userTurn.id),
+      });
+    } catch {
+      return null;
+    }
+    if (outcome === 'ENQUEUED') return this.pending(userId, userTurn);
+    if (outcome !== 'ALREADY_QUEUED') return null;
+    try {
+      return await this.queuedStatement(userId, userTurn, assistantTurn);
+    } catch {
+      // The state could not be read or replayed: not stated at all (the retryable unavailability below), never guessed.
+      return null;
+    }
+  }
+
+  /** INTEL-RECOVERY-01: the exchange joined (or was already in) the session's analysis order - stated accurately. */
+  private async deferBehindOpenItems(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<QueuedStatement | null> {
     const defer = this.repository.deferTextExchangeToAnalysisOrder?.bind(this.repository);
-    if (!defer) return false;
+    if (!defer) return null;
     const outcome = await defer({ userId, sessionId: userTurn.session_id, userTurnId: userTurn.id, assistantTurnId: assistantTurn.id });
-    if (outcome === 'NOT_DEFERRED') return false;
+    if (outcome === 'NOT_DEFERRED') return null;
+    if (outcome === 'DEFERRED') return this.pending(userId, userTurn);
+    return this.queuedStatement(userId, userTurn, assistantTurn);
+  }
+
+  /** The order owns the exchange and has not established it yet: PENDING, recorded as DEFERRED (codes only). */
+  private async pending(userId: string, userTurn: ConversationTurn): Promise<QueuedStatement> {
     await this.record(userId, userTurn, 'TEXT', 'DEFERRED', null, [], null);
-    return true;
+    return { semanticEstablishment: 'PENDING' };
+  }
+
+  /**
+   * CTKL-01 T6-B R3 (review B5): ALREADY_QUEUED names an item in ANY state, so its state is read. COMPLETE: the stored
+   * establishment is replayed from storage (zero provider calls; a replay that would need a provider is refused, never
+   * run) and stated COMPLETED with its temporal. ABANDONED_INTEGRITY: it will never be established - stated ABANDONED, not
+   * PENDING. Every other state is genuinely pending.
+   */
+  private async queuedStatement(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<QueuedStatement> {
+    const read = this.repository.readTextExchangeAnalysisState?.bind(this.repository);
+    const state = read ? await read({ userId, sessionId: userTurn.session_id, userTurnId: userTurn.id }) : 'PENDING';
+    if (state === 'COMPLETE') {
+      const temporal = await this.replayStored(userId, userTurn, assistantTurn);
+      if (temporal) return { semanticEstablishment: 'COMPLETED', temporal };
+      throw new ConversationSemanticIntegrityError('INCOMPLETE_FULL_SEMANTIC_CAPTURE');
+    }
+    if (state === 'ABANDONED_INTEGRITY') return { semanticEstablishment: 'ABANDONED' };
+    return this.pending(userId, userTurn);
+  }
+
+  /** The stored, canonical establishment of a completed exchange, or null: it reads storage only and never asks a provider. */
+  private async replayStored(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<ConversationLiveDelivery | null> {
+    assertFinalizedExchangeRelation(userTurn, assistantTurn);
+    const snapshots = await this.readSnapshots(userId, userTurn, assistantTurn, automaticCommitBatchId(userTurn.id), automaticCommitBatchId(assistantTurn.id));
+    return this.canonicalDelivery(userTurn.session_id, snapshots) ?? null;
   }
 
   /**
@@ -289,6 +363,9 @@ export class ConversationSemanticEstablishmentService {
     try {
       return await this.establishExchange(userId, userTurn, assistantTurn, { analysisPath: 'TEXT' });
     } catch (error) {
+      // CTKL-01 T6-B (0226): an order refusal (the exchange belongs to the durable order, or an earlier item is open) is
+      // never retried here, provider-free or otherwise: the request hands the exchange to the order (recoverDurably).
+      if (error instanceof CallHalfOrderError) throw error;
       const failureClass = semanticFailureClass(error);
       if (!TEXT_PROVIDER_FREE_NOW.has(failureClass) && !(await this.paidAttemptsSpent(userId, userTurn, failureClass))) throw error;
       return this.establishExchange(userId, userTurn, assistantTurn, { analysisPath: 'TEXT', mode: 'PROVIDER_FREE' });
@@ -351,7 +428,7 @@ export class ConversationSemanticEstablishmentService {
     const notes = new DiagnosticNotes();
     const path = options.analysisPath ?? 'TEXT';
     try {
-      const delivery = await this.run(userId, userTurn, assistantTurn, options.backgroundPermitHeld === true, options.mode ?? 'PROVIDER', notes);
+      const delivery = await this.run(userId, userTurn, assistantTurn, options.backgroundPermitHeld === true, options.mode ?? 'PROVIDER', notes, options.claimToken);
       await this.recordEstablished(userId, userTurn, path, options, notes);
       return delivery;
     } catch (error) {
@@ -378,6 +455,12 @@ export class ConversationSemanticEstablishmentService {
     }
     if (!(classified instanceof CallHalfOrderError)) {
       await this.record(userId, turn, path, 'FAILED', semanticFailureClass(classified), notes.codes, options.attempt ?? null);
+    } else if (classified.reason === 'NOT_HOLDER' && options.claimToken !== undefined && (options.mode ?? 'PROVIDER') === 'PROVIDER') {
+      // CTKL-01 T6-B R3 (review item 7): the worker's claim was lost while this attempt asked the provider - a paid attempt
+      // that ran out of time, recorded as such so the paid bound (provider-free completion) applies to it. An ORDER refusal
+      // (OUT_OF_ORDER, or a written request's NOT_HOLDER) is never a failure and records nothing.
+      notes.add('CALL_ANALYSIS_CLAIM_LOST');
+      await this.record(userId, turn, path, 'FAILED', 'PROVIDER_TIMEOUT', notes.codes, options.attempt ?? null);
     }
     throw classified;
   }
@@ -414,7 +497,7 @@ export class ConversationSemanticEstablishmentService {
   }
 
   private async run(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn, backgroundPermitHeld: boolean,
-    mode: FocusEvaluationMode, notes: DiagnosticNotes): Promise<ConversationLiveDelivery> {
+    mode: FocusEvaluationMode, notes: DiagnosticNotes, claimToken?: string): Promise<ConversationLiveDelivery> {
     // B. Stable automatic identities: technical idempotency, exactly T-03A2's.
     const userBatchId = automaticCommitBatchId(userTurn.id);
     const assistantBatchId = automaticCommitBatchId(assistantTurn.id);
@@ -437,7 +520,7 @@ export class ConversationSemanticEstablishmentService {
       : await this.permits.acquire(userId, 'TEXT_SEMANTIC_ANALYSIS', { respectCriticalWindow: false, maxWaitMs: TEXT_SEMANTIC_PERMIT_WAIT_MS });
     if (!backgroundPermitHeld && permit === null) throw new ConversationSemanticUnavailableError('BACKGROUND_CAPACITY_DEFERRED');
     try {
-      return await this.runEstablishment(userId, userTurn, assistantTurn, snapshots, userBatchId, assistantBatchId, mode, notes);
+      return await this.runEstablishment(userId, userTurn, assistantTurn, snapshots, userBatchId, assistantBatchId, mode, notes, claimToken);
     } finally {
       await permit?.release();
     }
@@ -452,6 +535,7 @@ export class ConversationSemanticEstablishmentService {
     assistantBatchId: string,
     mode: FocusEvaluationMode,
     notes: DiagnosticNotes,
+    claimToken?: string,
   ): Promise<ConversationLiveDelivery> {
     // D. One authoritative context, read outside any database lock.
     let context = await this.repository.readRuntimeContext({ sessionId: userTurn.session_id, userId });
@@ -471,7 +555,8 @@ export class ConversationSemanticEstablishmentService {
         // sequential Thread layer + LF, one Thread, one final Thread-layer and
         // one LF canonicalization.
         const evaluated = await this.evaluateExchange(userTurn.session_id, userId, halves, context, mode, notes);
-        // K. One integrated commit against BOTH exact tokens the context carried.
+        // K. One integrated commit against the context's exact input versions (current_sp and the world Thread identity
+        // version; CTKL-01 0222: the Same-SP sequence is no input).
         const committed = await this.repository.commitFinalizedExchangeWithFullSemanticChain({
           sessionId: userTurn.session_id,
           userId,
@@ -495,8 +580,9 @@ export class ConversationSemanticEstablishmentService {
           ...evaluated.lifecycleProvenance,
           ...evaluated.liveFocusProvenance,
           expectedCurrentSp: context.token.currentSp,
-          expectedSameSpEventSequence: context.token.sameSpEventSequence,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
+          // CTKL-01 T6-B (0226): the worker's claim fences its commit; the written request path has none.
+          ...(claimToken === undefined ? {} : { claimToken }),
         });
         await this.recordUnderstandings(userId, userTurn.session_id, notes,
           new Map([...committed.user_units, ...committed.assistant_units].map((unit) => [unit.id, unit.session_position])));
@@ -534,21 +620,25 @@ export class ConversationSemanticEstablishmentService {
     assertCallHalfRelation(item, turn);
     const notes = new DiagnosticNotes();
     try {
-      const established = await this.runCallHalf(userId, item, turn, options.mode ?? 'PROVIDER', notes);
+      const established = await this.runCallHalf(userId, item, turn, options.mode ?? 'PROVIDER', notes, options.claimToken);
       if (established.outcome === 'COMMITTED') await this.recordEstablished(userId, turn, 'CALL_HALF', options, notes);
       return established;
     } catch (error) {
-      if (error instanceof CallHalfOrderError) throw error;
+      // An order refusal is never a failure; a lost claim after a paid attempt is recorded by recordFailure (R3).
+      if (error instanceof CallHalfOrderError && error.reason !== 'NOT_HOLDER') throw error;
       return await this.recordFailure(userId, turn, 'CALL_HALF', options, notes, error);
     }
   }
 
-  private async runCallHalf(userId: string, item: CallHalfItem, turn: ConversationTurn, mode: FocusEvaluationMode, notes: DiagnosticNotes): Promise<CallHalfEstablishment> {
+  private async runCallHalf(userId: string, item: CallHalfItem, turn: ConversationTurn, mode: FocusEvaluationMode, notes: DiagnosticNotes,
+    claimToken?: string): Promise<CallHalfEstablishment> {
     const commit = this.repository.commitCallHalfWithFullSemanticChain?.bind(this.repository);
     if (!commit) throw new ConversationSemanticIntegrityError('INVALID_CALL_HALF_RELATION');
     // B. The stable automatic identity, exactly T-03A2's.
     const batchId = automaticCommitBatchId(turn.id);
-    const coordinates = { sessionId: turn.session_id, userId, callId: item.callId, callTurnIndex: item.callTurnIndex, half: item.half, sourceTurnId: turn.id, batchId };
+    // CTKL-01 T6-B (0226): the worker's claim token rides with every commit of the half, the replay included (fenced).
+    const coordinates = { sessionId: turn.session_id, userId, callId: item.callId, callTurnIndex: item.callTurnIndex, half: item.half, sourceTurnId: turn.id, batchId,
+      ...(claimToken === undefined ? {} : { claimToken }) };
     // A half already in storage is replayed through the coordinator, which settles its item; nothing is evaluated.
     const replay = async (): Promise<CallHalfEstablishment> => this.halfFrom(turn.session_id, await commit({ ...coordinates, ...EMPTY_HALF_REPLAY }));
 
@@ -571,7 +661,7 @@ export class ConversationSemanticEstablishmentService {
       try {
         // F -> J for the one half, against ONE context: no later turn is visible to it.
         const { halves: [evaluated], provenance } = await this.evaluateHalves(turn.session_id, userId, [half], context, mode, notes);
-        // K. One half commit against BOTH exact tokens the context carried.
+        // K. One half commit against the context's exact input versions (current_sp and the world Thread identity version).
         const committed = await commit({
           ...coordinates,
           units: half.batch.units,
@@ -585,7 +675,6 @@ export class ConversationSemanticEstablishmentService {
           ...provenance.lifecycleProvenance,
           ...provenance.liveFocusProvenance,
           expectedCurrentSp: context.token.currentSp,
-          expectedSameSpEventSequence: context.token.sameSpEventSequence,
           expectedWorldThreadIdentityVersion: context.worldThreadIdentityVersion,
         });
         // A half's units take consecutive positions from its event's first SP, in unit order (0065's allocator).
@@ -974,6 +1063,9 @@ const INPUT_REJECTION_REASONS: ReadonlySet<string> = new Set([
 
 function classifyEstablishmentFailure(error: unknown): never {
   if (error instanceof ConversationSemanticIntegrityError || error instanceof ConversationSemanticUnavailableError) throw error;
+  // CTKL-01 T6-B (0226): an order refusal of the fenced exchange commit (NOT_HOLDER, OUT_OF_ORDER) stays what it is: the
+  // worker releases the item uncounted, the written request hands the exchange to the order. Never an outage.
+  if (error instanceof CallHalfOrderError) throw error;
   // The reused T-03B2b3 / T-03B3 mappers report their integrity failures in their own classes; they stay integrity.
   if (error instanceof ConversationThreadIntegrityError || error instanceof ConversationThreadLifecycleIntegrityError) throw error;
   // PROD-SEC-02: the request's foreground deadline stopped the walk before a further provider call. Nothing
@@ -1035,7 +1127,7 @@ const EMPTY_HALF_REPLAY: Omit<CommitCallHalfWithFullSemanticChainRequest, 'sessi
   threadEvaluatorVersion: '', threadPolicyVersion: '', threadProvider: '', threadModel: '', threadPromptVersion: '', threadSchemaVersion: 0,
   continuityEvaluatorVersion: '', continuityPolicyVersion: '', continuityProvider: '', continuityModel: '', continuityPromptVersion: '',
   continuitySchemaVersion: 0, lifecycleReducerVersion: '', lfReducerVersion: '',
-  expectedCurrentSp: null, expectedSameSpEventSequence: 0, expectedWorldThreadIdentityVersion: 0,
+  expectedCurrentSp: null, expectedWorldThreadIdentityVersion: 0,
 });
 
 /**

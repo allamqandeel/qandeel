@@ -9,7 +9,7 @@ const event=(overrides:Partial<ClaimedRuntimeEvent>={}):ClaimedRuntimeEvent=>({e
 
 describe('RuntimeEventPublisher',()=>{
  const savedRedis=process.env.REDIS_URL;afterEach(()=>{if(savedRedis===undefined)delete process.env.REDIS_URL;else process.env.REDIS_URL=savedRedis;});
- const setup=(claimed:ClaimedRuntimeEvent[],publish:jest.Mock=jest.fn().mockResolvedValue('1-0'),telemetry:Partial<TelemetryService>={recordPublisherOperation:jest.fn()})=>{const repository={enabled:true,claim:jest.fn().mockResolvedValue(claimed),ack:jest.fn().mockResolvedValue(true),retry:jest.fn().mockResolvedValue(true),quarantine:jest.fn().mockResolvedValue(true)}as unknown as jest.Mocked<RuntimeEventAdminRepository>,transport={connect:jest.fn(),publish,close:jest.fn()}as unknown as jest.Mocked<RuntimeEventTransport>,publisher=new RuntimeEventPublisher(repository,transport,telemetry as TelemetryService);return{repository,transport,publisher,telemetry};};
+ const setup=(claimed:ClaimedRuntimeEvent[],publish:jest.Mock=jest.fn().mockResolvedValue('1-0'),telemetry:Partial<TelemetryService>={recordPublisherOperation:jest.fn()})=>{const repository={enabled:true,claim:jest.fn().mockResolvedValue(claimed),ack:jest.fn().mockResolvedValue(true),retry:jest.fn().mockResolvedValue(true),quarantine:jest.fn().mockResolvedValue(true),rearmTransportQuarantined:jest.fn().mockResolvedValue(0)}as unknown as jest.Mocked<RuntimeEventAdminRepository>,transport={connect:jest.fn(),publish,close:jest.fn()}as unknown as jest.Mocked<RuntimeEventTransport>,publisher=new RuntimeEventPublisher(repository,transport,telemetry as TelemetryService);return{repository,transport,publisher,telemetry};};
  it('is disabled without both configurations and never starts test polling',async()=>{const oldRedis=process.env.REDIS_URL;delete process.env.REDIS_URL;const{publisher,transport}=setup([]);expect(publisher.enabled).toBe(false);await publisher.onModuleInit();expect(transport.connect).not.toHaveBeenCalled();if(oldRedis)process.env.REDIS_URL=oldRedis;});
  it.each([
   ['missing service-role database configuration',false,'redis://configured','available','not_configured'],
@@ -39,7 +39,7 @@ describe('RuntimeEventPublisher',()=>{
   const supervised=(claimed:ClaimedRuntimeEvent[]=[])=>{
    const transport={readinessStatus:'degraded' as Readiness,connect:jest.fn(),publish:jest.fn().mockResolvedValue('1-0'),close:jest.fn().mockResolvedValue(undefined)};
    transport.connect.mockImplementation(async()=>{transport.readinessStatus='available';});
-   const repository={enabled:true,claim:jest.fn().mockResolvedValue(claimed),ack:jest.fn().mockResolvedValue(true),retry:jest.fn().mockResolvedValue(true),quarantine:jest.fn().mockResolvedValue(true)}as unknown as jest.Mocked<RuntimeEventAdminRepository>;
+   const repository={enabled:true,claim:jest.fn().mockResolvedValue(claimed),ack:jest.fn().mockResolvedValue(true),retry:jest.fn().mockResolvedValue(true),quarantine:jest.fn().mockResolvedValue(true),rearmTransportQuarantined:jest.fn().mockResolvedValue(0)}as unknown as jest.Mocked<RuntimeEventAdminRepository>;
    const telemetry={recordPublisherOperation:jest.fn()};
    const publisher=new RuntimeEventPublisher(repository,transport as unknown as RuntimeEventTransport,telemetry as unknown as TelemetryService);
    return{transport,repository,telemetry,publisher};
@@ -138,5 +138,49 @@ describe('RuntimeEventPublisher',()=>{
    expect(s.transport.connect).toHaveBeenCalledTimes(1);
    expect(s.repository.claim).toHaveBeenCalledTimes(0);
   });
+ 
+  // CTKL-01 Task 6 OC stream A (P1, 0230 section 2): the automatic re-arm of TRANSPORT-quarantined events runs only inside
+  // the supervision cycle and only when publishing works again - the transport is ready and the cycle published cleanly.
+  it('Task 6 P1 - re-arms transport-quarantined events after a clean batch, with its own claim batch size',async()=>{
+   const s=supervised([event()]);s.repository.rearmTransportQuarantined.mockResolvedValue(2);
+   await s.publisher.onModuleInit();await jest.advanceTimersByTimeAsync(1000);
+   expect(s.transport.publish).toHaveBeenCalledTimes(1);
+   expect(s.repository.rearmTransportQuarantined).toHaveBeenCalledWith(20);
+   expect(s.repository.rearmTransportQuarantined.mock.invocationCallOrder[0]).toBeGreaterThan(s.repository.ack.mock.invocationCallOrder[0]);
+   expect(s.telemetry.recordPublisherOperation).toHaveBeenCalledWith('rearm','success');
+   await s.publisher.onModuleDestroy();
+  });
+  it('Task 6 P1 - never re-arms in a cycle whose publish failed (publishing does not work yet)',async()=>{
+   const s=supervised([event()]);s.transport.publish.mockRejectedValue(new Error('redis gone'));
+   await s.publisher.onModuleInit();await jest.advanceTimersByTimeAsync(1000);
+   expect(s.repository.retry).toHaveBeenCalled();
+   expect(s.repository.rearmTransportQuarantined).not.toHaveBeenCalled();
+   await s.publisher.onModuleDestroy();
+  });
+  it('Task 6 P1 - never re-arms while the transport is unavailable, nor when the claim failed',async()=>{
+   const down=supervised();down.transport.connect.mockRejectedValue(new Error('redis down'));
+   await down.publisher.onModuleInit();await jest.advanceTimersByTimeAsync(3000);
+   expect(down.repository.rearmTransportQuarantined).not.toHaveBeenCalled();
+   await down.publisher.onModuleDestroy();
+   const claimFailed=supervised();claimFailed.repository.claim.mockRejectedValue(new Error('db down'));
+   await claimFailed.publisher.onModuleInit();await jest.advanceTimersByTimeAsync(1000);
+   expect(claimFailed.repository.rearmTransportQuarantined).not.toHaveBeenCalled();
+   await claimFailed.publisher.onModuleDestroy();
+  });
+  it('Task 6 P1 - a failed re-arm is fail-soft: one content-free failure, supervision continues',async()=>{
+   const s=supervised();s.repository.rearmTransportQuarantined.mockRejectedValue(new Error('raw db detail'));
+   await s.publisher.onModuleInit();await jest.advanceTimersByTimeAsync(2000);
+   expect(s.repository.rearmTransportQuarantined).toHaveBeenCalledTimes(2);
+   expect(s.telemetry.recordPublisherOperation).toHaveBeenCalledWith('rearm','failure');
+   expect(JSON.stringify(s.telemetry.recordPublisherOperation.mock.calls)).not.toContain('raw db detail');
+   await s.publisher.onModuleDestroy();
+  });
  });
+ it('Task 6 P1 - processOnce (the verifiers direct path) never re-arms',async()=>{const s=setup([event()]);await s.publisher.processOnce();expect(s.repository.rearmTransportQuarantined).not.toHaveBeenCalled();});
+ it('Task 6 P1 - an envelope that cannot be serialized is poison: INVALID_EVENT at once, never published, never a transport retry',async()=>{
+  const poison=event({payload:{user_id:IDS.user,session_id:IDS.session,source_turn_id:IDS.turn,terminal_status:'COMPLETED',processing_path:'FAST',routing_reason:'FAST_DEFAULT',orchestration_id:null}});
+  (poison.payload as Record<string,unknown>).toJSON=()=>{throw new Error('cannot serialize');};
+  const s=setup([poison]);await s.publisher.processOnce();
+  expect(s.transport.publish).not.toHaveBeenCalled();expect(s.repository.retry).not.toHaveBeenCalled();
+  expect(s.repository.quarantine).toHaveBeenCalledWith(IDS.event,IDS.claim,'INVALID_EVENT');});
 });

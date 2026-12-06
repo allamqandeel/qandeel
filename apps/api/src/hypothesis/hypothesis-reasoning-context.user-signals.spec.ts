@@ -114,8 +114,9 @@ describe('HypothesisReasoningContextService — U2 discussion focus', () => {
   });
 });
 
-// W3-CORR-U (U-1 + U-5) — the reader's explicit focus and their contests under review survive the hard model bound.
-describe('HypothesisReasoningContextService — W3-CORR-U focus + UNDER_REVIEW priority under MAX_MODEL_HYPOTHESES', () => {
+// W3-CORR-U (U-1 + U-5) — the reader's explicit focus and their contests under review come first, so they survive the
+// bound of what reaches the model. CTKL-01 (0215): that bound is the role's token budget, no longer eight items.
+describe('HypothesisReasoningContextService — W3-CORR-U focus + UNDER_REVIEW priority under the token budget', () => {
   const TEN = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
   let hypotheses: jest.Mocked<HypothesisService>, signals: jest.Mocked<HypothesisUserSignalRepository>, service: HypothesisReasoningContextService;
   const at = (id: string, version = 2, status: HypothesisRecord['status'] = 'ACTIVE') => ({ ...hypothesis(id), version, status });
@@ -135,7 +136,7 @@ describe('HypothesisReasoningContextService — W3-CORR-U focus + UNDER_REVIEW p
     value.hypotheses.map((item) => [item.statement.slice(-1), item.hypothesisVersion, item.userDiscussion ?? '-', item.userContest ?? '-']);
 
   it('the combined 10-hypothesis proof: focus first before and after the disagreement, contests next, resolution and close', async () => {
-    // Before: the reader opened j (v2) from Understanding; i was disagreed with earlier and sits past slot 8.
+    // Before: the reader opened j (v2) from Understanding; i was disagreed with earlier and sits ninth in repository order.
     const opened = recently();
     signals.readOpenDiscussionFocus.mockResolvedValue({ hypothesis_id: 'j', hypothesis_version: 2, opened_at: opened });
     signals.listUnderReview.mockResolvedValue(new Set(['i']));
@@ -143,8 +144,9 @@ describe('HypothesisReasoningContextService — W3-CORR-U focus + UNDER_REVIEW p
     expect(shape(now)).toEqual([
       ['j', 2, 'OPENED_FROM_UNDERSTANDING', '-'], ['i', 2, '-', 'UNDER_REVIEW'],
       ['a', 2, '-', '-'], ['b', 2, '-', '-'], ['c', 2, '-', '-'], ['d', 2, '-', '-'], ['e', 2, '-', '-'], ['f', 2, '-', '-'],
+      ['g', 2, '-', '-'], ['h', 2, '-', '-'],
     ]);
-    expect([now.candidateHypothesisCount, now.includedHypothesisCount, now.truncated]).toEqual([10, 8, true]);
+    expect([now.candidateHypothesisCount, now.includedHypothesisCount, now.truncated]).toEqual([10, 10, false]);
 
     // The reader disagrees with j: the database moves j to v3 (MIXED) and, in the same transaction, re-binds the open
     // focus to v3 with the SAME opened_at (migration 0134). j stays first, now marked BOTH ways.
@@ -155,6 +157,7 @@ describe('HypothesisReasoningContextService — W3-CORR-U focus + UNDER_REVIEW p
     expect(shape(now)).toEqual([
       ['j', 3, 'OPENED_FROM_UNDERSTANDING', 'UNDER_REVIEW'], ['i', 2, '-', 'UNDER_REVIEW'],
       ['a', 2, '-', '-'], ['b', 2, '-', '-'], ['c', 2, '-', '-'], ['d', 2, '-', '-'], ['e', 2, '-', '-'], ['f', 2, '-', '-'],
+      ['g', 2, '-', '-'], ['h', 2, '-', '-'],
     ]);
     // The focused contested item appears once, not twice.
     expect(now.hypotheses.filter((item) => item.statement === 'statement j')).toHaveLength(1);
@@ -170,37 +173,41 @@ describe('HypothesisReasoningContextService — W3-CORR-U focus + UNDER_REVIEW p
     now = await context();
     expect(shape(now).slice(0, 2)).toEqual([['j', 3, 'OPENED_FROM_UNDERSTANDING', '-'], ['i', 2, '-', 'UNDER_REVIEW']]);
 
-    // The reader ends the discussion: only userDiscussion goes; j returns to the repository order and the bound.
+    // The reader ends the discussion: only userDiscussion goes; j returns to its place in the repository order.
     signals.readOpenDiscussionFocus.mockResolvedValue(null);
     now = await context();
     expect(shape(now)).toEqual([
       ['i', 2, '-', 'UNDER_REVIEW'], ['a', 2, '-', '-'], ['b', 2, '-', '-'], ['c', 2, '-', '-'], ['d', 2, '-', '-'], ['e', 2, '-', '-'],
-      ['f', 2, '-', '-'], ['g', 2, '-', '-'],
+      ['f', 2, '-', '-'], ['g', 2, '-', '-'], ['h', 2, '-', '-'], ['j', 3, '-', '-'],
     ]);
   });
 
-  it('more contests than the bound: still exactly 8, deterministic in repository order, honestly truncated', async () => {
+  it('every item contested: the focus first, then the contests deterministic in repository order, none dropped by a count', async () => {
     signals.listUnderReview.mockResolvedValue(new Set(TEN));
     signals.readOpenDiscussionFocus.mockResolvedValue({ hypothesis_id: 'h', hypothesis_version: 2, opened_at: recently() });
     const now = await context();
-    expect(now.hypotheses.map((item) => item.statement.slice(-1))).toEqual(['h', 'a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    expect(now.hypotheses.map((item) => item.statement.slice(-1))).toEqual(['h', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j']);
     expect(now.hypotheses.every((item) => item.userContest === 'UNDER_REVIEW')).toBe(true);
-    expect([now.includedHypothesisCount, now.truncated]).toEqual([8, true]);
+    expect([now.includedHypothesisCount, now.truncated]).toEqual([10, false]);
   });
 
-  it('the character budget is still enforced with the priority applied, and truncation stays truthful', async () => {
+  it('the token budget is enforced with the priority applied, and truncation stays truthful', async () => {
     const heavy = (id: string) => ({ ...at(id), statement: `${'x'.repeat(1999)}${id}`, assumptions: Array.from({ length: 8 }, (_, n) => `${'y'.repeat(499)}${n}`) });
     hypotheses.listActiveForUser.mockResolvedValue(TEN.map(heavy));
     signals.readOpenDiscussionFocus.mockResolvedValue({ hypothesis_id: 'j', hypothesis_version: 2, opened_at: recently() });
     signals.listUnderReview.mockResolvedValue(new Set(['i']));
     const now = await context();
-    expect(now.hypotheses.map((item) => item.statement.slice(-1))).toEqual(['j', 'i', 'a']);
-    expect([now.includedHypothesisCount, now.truncated]).toEqual([3, true]);
+    const included = now.hypotheses.map((item) => item.statement.slice(-1));
+    // The reader's own acts first; then a prefix of the repository order, ended by the budget - never a later item.
+    expect(included.slice(0, 2)).toEqual(['j', 'i']);
+    expect(included.slice(2)).toEqual(TEN.slice(0, included.length - 2));
+    expect(included.length).toBeLessThan(TEN.length);
+    expect([now.includedHypothesisCount, now.truncated]).toEqual([included.length, true]);
   });
 
-  it('with no contest and no focus, the repository order and the cap are exactly as before — no relevance is invented', async () => {
+  it('with no contest and no focus, the repository order is exactly as before — no relevance is invented', async () => {
     const now = await context();
-    expect(now.hypotheses.map((item) => item.statement.slice(-1))).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+    expect(now.hypotheses.map((item) => item.statement.slice(-1))).toEqual(TEN);
     expect(now.hypotheses.some((item) => item.userDiscussion || item.userContest)).toBe(false);
   });
 });

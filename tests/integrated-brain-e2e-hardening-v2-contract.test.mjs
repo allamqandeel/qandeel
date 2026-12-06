@@ -456,7 +456,11 @@ function assertIntegratedBrainHardeningContract(world) {
   //      own contract: a later reviewed task that legitimately adds another
   //      duplicate-delivery scenario re-anchors it in the same reviewed change,
   //      exactly like the migration-terminal freeze above.
-  if (!world.redisConsumer.includes("this.client.xAutoClaim(this.stream,this.group,this.consumer,30000,'0-0',{COUNT:10})"))
+  //
+  //      RE-ANCHORED (CTKL-01 F-7, Product Owner approval 2026-12-05): the reclaim seam takes abandoned work ONE entry at a
+  //      time (COUNT 1, was COUNT 10) so a reclaimed entry never waits, un-refreshed, behind another in a local batch. The
+  //      30,000 ms stale-idle threshold this guard freezes is unchanged, and Scenario F still reclaims exactly one entry.
+  if (!world.redisConsumer.includes("this.client.xAutoClaim(this.stream,this.group,this.consumer,30000,'0-0',{COUNT:1})"))
     violated('the production reclaim seam and its frozen 30,000 ms stale-idle threshold are unchanged');
   if (!world.verifier.includes('const PRODUCTION_RECLAIM_IDLE_THRESHOLD_MS = 30000;'))
     violated('the verifier mirrors the frozen production stale-idle threshold exactly, and never redefines it');

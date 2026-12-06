@@ -3,7 +3,7 @@
  * AI-COST-01 accounting boundary and the REAL 0170 ledger commands, over a REAL local PostgreSQL carrying every migration.
  *
  * REAL, as shipped:
- *   - `productionLiveCallAttention` (its DeepSeek evaluator behind `costLedgerDecorator('LIVE_ATTENTION_EVALUATION')`),
+ *   - `productionLiveCallAttention` (its evaluator behind `createStructuredBrain('LIVE_ATTENTION', ..., 'LIVE_ATTENTION_EVALUATION')`),
  *     0204's writer and readers, 0191's shared background permits;
  *   - a `CallAnalysisWorker` composed as `CallAnalysisWorkerHost` composes it, over 0191's queue, and the
  *     `ConversationSemanticEstablishmentService` with ConversationModule's four production bindings (each a DeepSeek
@@ -45,21 +45,21 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { runWithAiUsageAttribution } from '../src/ai-usage/ai-usage-attribution';
-import { costLedgerDecorator } from '../src/ai-usage/production-ai-provider-call-accounting';
-import { ConversationModule } from '../src/conversation/conversation.module';
+import { productionAiProviderCallAccounting } from '../src/ai-usage/production-ai-provider-call-accounting';
+import { ConversationModule, callAnalysisChainTimeouts } from '../src/conversation/conversation.module';
 import { LiveCallReplyService } from '../src/conversation/live-call-reply.service';
 import { SafetyResponseGateService } from '../src/conversation/safety-response-gate.service';
 import type { SupabaseDataApiService } from '../src/conversation/supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from '../src/conversation/supabase-service-role-api.service';
 import { DatabaseBackgroundPermitGate } from '../src/live-analysis/background-permits';
 import { CallAnalysisRepository } from '../src/live-analysis/call-analysis.repository';
-import { CallAnalysisWorker, callAnalysisStart } from '../src/live-analysis/call-analysis.worker';
+import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs, callAnalysisStart } from '../src/live-analysis/call-analysis.worker';
 import { CallAttentionRepository } from '../src/live-attention/call-attention.repository';
-import { loadAttentionDeepSeekConfig } from '../src/live-attention/deepseek-attention-evaluator';
 import { productionLiveCallAttention, signallingAttentionSettlement } from '../src/live-attention/live-attention.provider';
 import { ConversationSemanticEstablishmentService } from '../src/live-focus/conversation-semantic-establishment.service';
 import { ConversationSemanticRuntimeRepository } from '../src/live-focus/conversation-semantic-runtime.repository';
-import { createDeepSeekClient } from '../src/model-router/providers/deepseek/deepseek-client';
+import { loadBrainRoleConfig } from '../src/model-router/brain-provider';
+import { createStructuredBrain } from '../src/model-router/structured-brain.factory';
 import { LiveCallConversationBinding } from '../src/voice/call-turn/live-call-conversation.port';
 import { LiveCallAnalysisSignal } from '../src/voice/call-turn/live-call-analysis.signal';
 import type { LiveCallAttentionChannel } from '../src/voice/call-turn/live-call-attention.port';
@@ -205,6 +205,11 @@ class DeepSeekTransport {
   }
 }
 
+// How the fake provider's answer settles under F-5: segmentation answers `stop`, every later layer runs out of resources.
+function settledAs(row: { family: string }): string {
+  return row.family === 'CU_SEGMENTATION' ? 'SUCCEEDED_USAGE_REPORTED' : 'FAILED_USAGE_REPORTED';
+}
+
 const checks: string[] = [];
 function check(name: string, ok: boolean, detail: unknown = ''): void {
   const text = typeof detail === 'string' ? detail : JSON.stringify(detail);
@@ -280,6 +285,9 @@ async function main(): Promise<void> {
   process.env.SUPABASE_URL = `http://127.0.0.1:${(gateway.address() as AddressInfo).port}`;
   process.env.SUPABASE_SERVICE_ROLE_KEY = WIRE ? signedJwt({ role: 'service_role' }) : 'call-attr-01-synthetic-service-role';
   // Synthetic qualification only: the key below is not a credential, and DeepSeek's transport never leaves this process.
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01: the brain is selected explicitly (no default). This proof replaces DeepSeek's transport, so it
+  // selects DeepSeek; the OpenAI composition goes through the same `createStructuredBrain` and the same accounting boundary.
+  process.env.MODEL_PROVIDER = 'deepseek';
   process.env.DEEPSEEK_API_KEY = 'call-attr-01-synthetic-key';
   process.env.DEEPSEEK_QUALIFICATION_MODE = 'SYNTHETIC_ONLY';
   process.env.LIVE_CALL_PROVISIONAL_ATTENTION = 'ON';
@@ -456,7 +464,7 @@ async function main(): Promise<void> {
       {} as never, {} as never, {} as never, {} as never, null);
     const worker = () => {
       const instance = new CallAnalysisWorker({
-        store: new CallAnalysisRepository(serverApi), semantic: semantic(), permits, safety: endedCallSafety, start: callAnalysisStart(),
+        store: new CallAnalysisRepository(serverApi), semantic: semantic(), permits, safety: endedCallSafety, start: callAnalysisStart(), maxClaimHoldMs: callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts()),
         attentionSettlement: signallingAttentionSettlement(new CallAttentionRepository(serverApi), lane),
       });
       workers.push(instance);
@@ -504,8 +512,10 @@ async function main(): Promise<void> {
       b1.map((r) => [r.family, r.session === p.session, r.turn === userItem.turn, r.attempt]));
     check('B1 the chain was admitted past segmentation under the same scope', b1.some((r) => r.family === 'CU_SEGMENTATION') && b1.some((r) => r.family !== 'CU_SEGMENTATION'),
       [...new Set(b1.map((r) => r.family))]);
-    check('B1 every begun attempt settled once with the reported usage (nothing PENDING)',
-      b1.every((r) => r.state === 'SUCCEEDED_USAGE_REPORTED' && r.completeness === 'COMPLETE' && tokens(r) === 111), b1.map((r) => [r.state, r.completeness]));
+    // CTKL-01 F-5 (0217, settle v3): a returned answer is a success only when the provider said it completed, so the later
+    // layer's out-of-resources answer settles FAILED_USAGE_REPORTED with its usage kept; segmentation (`stop`) succeeds.
+    check('B1 every begun attempt settled once with the reported usage (nothing PENDING; the outage FAILED by F-5)',
+      b1.every((r) => r.state === settledAs(r) && r.completeness === 'COMPLETE' && tokens(r) === 111), b1.map((r) => [r.family, r.state, r.completeness]));
     const afterFirst = (await queueOf(p.session)).find((i) => i.item === userItem.item)!;
     check('B1 the layer\'s outage is a counted retry of the item (RETRY_WAIT, attempt 1), never a lost or unattributed one',
       afterFirst.state === 'RETRY_WAIT' && afterFirst.attempts === 1, afterFirst);
@@ -523,17 +533,18 @@ async function main(): Promise<void> {
     check('B2 the recovered item, re-claimed by another worker instance, is attributed exactly as its first attempt (payer, Session, turn)',
       b2.length === b1.length && b2.every((r, k) => r.session === b1[k]!.session && r.turn === b1[k]!.turn && r.family === b1[k]!.family && r.user === p.user),
       b2.map((r) => [r.family, r.session === p.session, r.turn === userItem.turn, r.attempt]));
-    check('B2 the recovery\'s attempts are numbered after the first (0170 counts per source turn)', b2.every((r) => r.attempt === 2) && b2.every((r) => r.state === 'SUCCEEDED_USAGE_REPORTED'),
-      b2.map((r) => [r.attempt, r.state]));
+    check('B2 the recovery\'s attempts are numbered after the first (0170 counts per source turn)', b2.every((r) => r.attempt === 2) && b2.every((r) => r.state === settledAs(r)),
+      b2.map((r) => [r.attempt, r.family, r.state]));
 
     // The boundary itself, as the worker's scope would carry a turn that is not the payer's in that Session.
     const q = await person();
     const beforeTurnRefusal = deepseek.requests.length;
     const refusalsBeforeB3 = refusals.length;
-    const config = loadAttentionDeepSeekConfig(process.env);
-    const accounted = costLedgerDecorator('CU_SEGMENTATION')(createDeepSeekClient(config));
-    const crossTurn = await runWithAiUsageAttribution({ userId: q.user, sessionId: q.session, sourceTurnId: userItem.turn }, () => accounted.chat.completions.create(
-      { model: config.model, messages: [{ role: 'system', content: '"units"' }, { role: 'user', content: USER_TEXT }] } as never,
+    const config = loadBrainRoleConfig(process.env, 'CU_SEGMENTATION', { timeoutMs: 10_000, maxOutputTokens: 64 });
+    const accounted = createStructuredBrain('CU_SEGMENTATION', config, 'CU_SEGMENTATION', productionAiProviderCallAccounting());
+    const crossTurn = await runWithAiUsageAttribution({ userId: q.user, sessionId: q.session, sourceTurnId: userItem.turn }, () => accounted.complete(
+      { instructions: '"units"', schema: { type: 'object' }, data: USER_TEXT, maxTokens: config.maxOutputTokens },
+      { timeout: config.timeoutMs, maxRetries: 0, signal: new AbortController().signal },
     )).then(() => 'ADMITTED', (error: unknown) => (error as { constructor?: { name?: string } }).constructor?.name ?? 'REFUSED');
     check('B3 a turn that is not the payer\'s in that Session is refused by 0170 (42501) before any provider request',
       crossTurn !== 'ADMITTED' && JSON.stringify(refusals.slice(refusalsBeforeB3)) === JSON.stringify([{ rpc: 'begin_ai_provider_call_v1', status: 403, code: '42501' }])

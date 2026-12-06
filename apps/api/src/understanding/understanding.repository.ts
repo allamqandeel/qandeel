@@ -119,6 +119,18 @@ export class UnderstandingRepository {
   }
 
   /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-01 option B, INTEL-09; migration 0213): the same disagreement, made from
+   * inside one of the caller's OPEN conversations. The database validates the anchor itself (the caller's own open
+   * Session, the item known there) and records the correction as that Session's event at its Live Head, so the
+   * conversation's own history shows it where it happened; an invalid anchor refuses (22023) and records nothing.
+   */
+  recordDisagreementInSession(token: string, commandId: string, hypothesisId: string, expectedVersion: number, sessionId: string): Promise<UnderstandingDisagreementRow[]> {
+    return this.dataApi.request<UnderstandingDisagreementRow[]>(token, 'rpc/record_understanding_disagreement_v2', {
+      method: 'POST', body: JSON.stringify({ p_command_id: commandId, p_hypothesis_id: hypothesisId, p_expected_version: expectedVersion, p_session_id: sessionId }),
+    });
+  }
+
+  /**
    * S8A-05 CP2 — the reader's choice of this item, at the exact version they see, as the material of one of their own
    * Public topic drafts (migration 0180), on the caller's own token. The database derives the owner, re-reads the
    * item, refuses one that changed, is under review or is withheld, and stores a reference only: the summary is never

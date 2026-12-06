@@ -21,6 +21,14 @@ import {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ACTIVE_STATUSES = new Set([...HYPOTHESIS_STATUSES.slice(0, 5), 'REOPENED']);
+/**
+ * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0213, §7): a target is admitted when it is the Session's own Reading (its
+ * scope) OR a Reading in the Session's context - currently bound to one of the Session's topics, read from the database
+ * by the caller (never inferred here). With no context set, exactly the frozen same-session rule.
+ */
+const NO_CONTEXT: ReadonlySet<string> = new Set();
+const inSessionContext = (scope: string, id: string, sessionId: string, contextReadingIds: ReadonlySet<string>): boolean =>
+  scope === `CONVERSATION_SESSION:${sessionId}` || contextReadingIds.has(id);
 
 @Injectable()
 export class HypothesisEvidenceAssociationAuthorityService {
@@ -42,6 +50,7 @@ export class HypothesisEvidenceAssociationAuthorityService {
   prepareFromCanonicalState(
     userId: string, sessionId: string, freshEvidenceId: string,
     eligibleEvidence: ReadonlyArray<EvidenceItem>, activeHypotheses: ReadonlyArray<HypothesisRecord>,
+    contextReadingIds: ReadonlySet<string> = NO_CONTEXT,
   ): HypothesisEvidenceAssociationPreparation {
     if (!UUID.test(sessionId) || !/^memory:[0-9a-f-]{36}$/i.test(freshEvidenceId)) {
       return { status: 'NOT_AUTHORIZED', reason: 'INVARIANT_REJECTED' };
@@ -52,8 +61,8 @@ export class HypothesisEvidenceAssociationAuthorityService {
       activeHypotheses.some((item) => !this.validActive(item, userId))) {
       return { status: 'NOT_AUTHORIZED', reason: 'INVARIANT_REJECTED' };
     }
-    const scope = `CONVERSATION_SESSION:${sessionId}`;
-    const sameSession = activeHypotheses.filter((item) => item.scope === scope);
+    // The Session's own Readings and (CTKL-01) those in its context, in the repository order.
+    const sameSession = activeHypotheses.filter((item) => inSessionContext(item.scope, item.id, sessionId, contextReadingIds));
     if (sameSession.length === 0) return { status: 'EMPTY', reason: 'NO_SAME_SESSION_HYPOTHESES' };
 
     const candidates: HypothesisEvidenceAssociationCandidate[] = [];
@@ -83,7 +92,7 @@ export class HypothesisEvidenceAssociationAuthorityService {
     userId: string, token: string, sessionId: string,
     snapshot: HypothesisEvidenceAssociationSnapshot, proposals: unknown,
   ): Promise<HypothesisEvidenceAssociationAuthorization> {
-    if (!this.validSnapshot(snapshot, sessionId)) return { status: 'NOT_AUTHORIZED', reason: 'INVARIANT_REJECTED' };
+    if (!this.validSnapshot(snapshot, sessionId, NO_CONTEXT)) return { status: 'NOT_AUTHORIZED', reason: 'INVARIANT_REJECTED' };
     if (!Array.isArray(proposals)) return { status: 'NOT_AUTHORIZED', reason: 'INVALID_PROVIDER_OUTPUT' };
     if (proposals.length === 0) return { status: 'NO_ASSOCIATION' };
     if (proposals.length > MAX_FRESH_EVIDENCE_ASSOCIATIONS) return { status: 'NOT_AUTHORIZED', reason: 'BOUND_EXCEEDED' };
@@ -114,8 +123,9 @@ export class HypothesisEvidenceAssociationAuthorityService {
   authorizeFromCanonicalState(
     userId: string, sessionId: string, snapshot: HypothesisEvidenceAssociationSnapshot, proposals: unknown,
     currentlyEligibleEvidence: ReadonlyArray<EvidenceItem>, current: ReadonlyArray<HypothesisRecord>,
+    contextReadingIds: ReadonlySet<string> = NO_CONTEXT,
   ): HypothesisEvidenceAssociationAuthorization {
-    if (!this.validSnapshot(snapshot, sessionId)) return { status: 'NOT_AUTHORIZED', reason: 'INVARIANT_REJECTED' };
+    if (!this.validSnapshot(snapshot, sessionId, contextReadingIds)) return { status: 'NOT_AUTHORIZED', reason: 'INVARIANT_REJECTED' };
     if (!Array.isArray(proposals)) return { status: 'NOT_AUTHORIZED', reason: 'INVALID_PROVIDER_OUTPUT' };
     if (proposals.length === 0) return { status: 'NO_ASSOCIATION' };
     if (proposals.length > MAX_FRESH_EVIDENCE_ASSOCIATIONS) return { status: 'NOT_AUTHORIZED', reason: 'BOUND_EXCEEDED' };
@@ -145,11 +155,10 @@ export class HypothesisEvidenceAssociationAuthorityService {
     }
     const currentById = new Map(current.map((item) => [item.id, item]));
     const commands = [];
-    const scope = `CONVERSATION_SESSION:${sessionId}`;
     for (const proposal of parsed) {
       const candidate = supplied.get(proposal.hypothesisId)!;
       const target = currentById.get(proposal.hypothesisId);
-      if (!target || target.scope !== scope || target.version !== candidate.hypothesisVersion) {
+      if (!target || !inSessionContext(target.scope, target.id, sessionId, contextReadingIds) || target.version !== candidate.hypothesisVersion) {
         return { status: 'NOT_AUTHORIZED', reason: 'STALE_HYPOTHESIS_VERSION' };
       }
       const own = proposal.evidenceRole === 'SUPPORTING' ? target.supporting_evidence_ids : target.contradicting_evidence_ids;
@@ -191,13 +200,13 @@ export class HypothesisEvidenceAssociationAuthorityService {
       validTextList(value.disconfirming_conditions, MAX_DISCONFIRMING_CONDITIONS);
   }
 
-  private validSnapshot(value: HypothesisEvidenceAssociationSnapshot, sessionId: string): boolean {
+  private validSnapshot(value: HypothesisEvidenceAssociationSnapshot, sessionId: string, contextReadingIds: ReadonlySet<string>): boolean {
     return UUID.test(sessionId) && value?.contractVersion === HYPOTHESIS_EVIDENCE_ASSOCIATION_CONTRACT_VERSION &&
       value.maxAssociationCount === MAX_FRESH_EVIDENCE_ASSOCIATIONS &&
       /^memory:[0-9a-f-]{36}$/i.test(value.freshEvidence?.evidenceId) &&
       Array.isArray(value.candidateHypotheses) &&
       value.candidateHypotheses.length <= MAX_ASSOCIATION_HYPOTHESIS_CANDIDATES &&
-      value.candidateHypotheses.every((item) => item.scope === `CONVERSATION_SESSION:${sessionId}`);
+      value.candidateHypotheses.every((item) => inSessionContext(item.scope, item.hypothesisId, sessionId, contextReadingIds));
   }
 }
 

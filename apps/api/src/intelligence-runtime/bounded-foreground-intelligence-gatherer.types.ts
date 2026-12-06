@@ -1,3 +1,4 @@
+import type { ReadingContextRole } from '../hypothesis/reading-context-budget';
 import type { ModelRouterMemoryContext, ProcessingPath } from '../model-router/model-router.types';
 import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
 
@@ -52,6 +53,15 @@ export interface BoundedForegroundIntelligenceGatherInput {
   readonly accessToken: string;
   readonly content: string;
   readonly path: ProcessingPath;
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-04): the conversation this turn belongs to. With it, the Hypothesis read is the
+   * grounded reading context of this turn (0213); without it, the unchanged current list.
+   */
+  readonly sessionId?: string;
+  /** CTKL-01 (0215): whose knowledge token budget the grounded context is built under; the text reply's when absent. */
+  readonly knowledgeRole?: ReadingContextRole;
+  /** CTKL-01 (D-CTKL-05): the person's IANA zone as their phone sent it; the grounded context is read in UTC without it. */
+  readonly timeZone?: string;
 }
 
 export interface BoundedForegroundIntelligenceGatherResult {

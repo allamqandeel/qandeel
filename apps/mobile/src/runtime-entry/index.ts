@@ -81,8 +81,10 @@ export type {
 } from './conversation/conversation-catalog-api';
 export { ConversationCatalogApiClient } from './conversation/conversation-catalog-api';
 // COSMOS E-2 corrections, Slice C (the Product Owner's D-5, Option U): the user-level CURRENT Personal World.
-export type { CurrentPersonalWorldApiConfig, CurrentPersonalWorldOutcome, TopicConversationsOutcome } from './conversation/current-personal-world-api';
+export type { CurrentPersonalWorldApiConfig, CurrentPersonalWorldOutcome, TopicConversationsOutcome, TopicKnowledgeOutcome } from './conversation/current-personal-world-api';
 export { CurrentPersonalWorldApiClient, TOPIC_CONVERSATIONS_PAGE_SIZE } from './conversation/current-personal-world-api';
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2: E-C, one topic's knowledge across conversations (0213 / 0219).
+export type { TopicKnowledgeName, TopicKnowledgePage, TopicKnowledgePageRequest, TopicKnowledgeReading } from './conversation/topic-knowledge-wire';
 export type {
   ConversationExchangeView,
   ConversationVoiceNoteView,
@@ -94,12 +96,16 @@ export type {
   ConversationReplyState,
   ConversationReplyView,
   ConversationSubmitOutcome,
+  ConversationAnalysisState,
   ConversationTurnApiConfig,
   ConversationTurnSubmission,
   ConversationUnknownReason,
   ConversationUserTurnView,
 } from './conversation/conversation-turn-api';
 export { CONVERSATION_HISTORY_PAGE_LIMIT, ConversationTurnApiClient, decodeSubmitResponse } from './conversation/conversation-turn-api';
+// CTKL-01 (D-CTKL-05): the phone's IANA zone, read by the call owner for the call's upgrade header (the turn transport
+// reads it inside this layer).
+export { deviceTimeZone } from './conversation/device-time-zone';
 export type {
   AccountApiConfig,
   AccountFirstUseOutcome,

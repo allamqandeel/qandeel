@@ -12,6 +12,7 @@ import type {
   CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation, ThreadNameSource, ThreadRelationKind, TopicConversation, TopicConversationsCursor, TopicConversationsPage,
 } from '@qandeel/runtime';
 import type { RuntimeHttpFetch } from './conversation-session-api';
+import { decodeTopicKnowledgePage, TOPIC_KNOWLEDGE_PAGE_SIZE, topicKnowledgeQuery, type TopicKnowledgePage, type TopicKnowledgePageRequest } from './topic-knowledge-wire';
 
 export type CurrentPersonalWorldOutcome =
   | { readonly kind: 'READ'; readonly world: CurrentPersonalWorld }
@@ -21,6 +22,12 @@ export type CurrentPersonalWorldOutcome =
 /** SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B: one page of one topic's conversations, or why there is none. */
 export type TopicConversationsOutcome =
   | { readonly kind: 'READ'; readonly page: TopicConversationsPage }
+  | { readonly kind: 'UNAUTHENTICATED' }
+  | { readonly kind: 'UNAVAILABLE'; readonly detail: string };
+
+/** CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 E-C: one page of one topic's Readings across conversations, or why there is none. */
+export type TopicKnowledgeOutcome =
+  | { readonly kind: 'READ'; readonly page: TopicKnowledgePage }
   | { readonly kind: 'UNAUTHENTICATED' }
   | { readonly kind: 'UNAVAILABLE'; readonly detail: string };
 
@@ -195,5 +202,31 @@ export class CurrentPersonalWorldApiClient {
     }
     const page = decodePage(body);
     return page === null ? { kind: 'UNAVAILABLE', detail: 'a topic-conversations page is malformed' } : { kind: 'READ', page };
+  }
+
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 E-C (amendment C-3; D-CTKL-14): one page of what QANDEEL knows now about one of the
+   * caller's own topics (`GET /conversation/threads/:threadId/knowledge`, 0213 / 0219), owner-scoped on the server (an
+   * unowned or unknown topic answers 404, which is UNAVAILABLE here, never "nothing known"). The first page names no
+   * position; a next page is asked by the cursor the previous page served, exactly, or - from a server that serves none -
+   * by offset. The page is decoded at the boundary (`decodeTopicKnowledgePage`) and refused whole when it is malformed.
+   */
+  async topicKnowledge(threadId: string, request: TopicKnowledgePageRequest): Promise<TopicKnowledgeOutcome> {
+    let response: Awaited<ReturnType<RuntimeHttpFetch>>;
+    try {
+      response = await this.config.fetch(`${this.config.baseUrl}/conversation/threads/${encodeURIComponent(threadId)}/knowledge${topicKnowledgeQuery(request)}`, { method: 'GET', headers: { Accept: 'application/json' } });
+    } catch (cause) {
+      return { kind: 'UNAVAILABLE', detail: detailOf(cause, 'the request did not complete') };
+    }
+    if (response.status === 401 || response.status === 403) return { kind: 'UNAUTHENTICATED' };
+    if (!response.ok) return { kind: 'UNAVAILABLE', detail: `server responded ${response.status}` };
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      return { kind: 'UNAVAILABLE', detail: 'the response body could not be read' };
+    }
+    const page = decodeTopicKnowledgePage(body, threadId, TOPIC_KNOWLEDGE_PAGE_SIZE);
+    return page === null ? { kind: 'UNAVAILABLE', detail: 'a topic-knowledge page is malformed' } : { kind: 'READ', page };
   }
 }

@@ -1,6 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { TelemetryService } from '../observability/telemetry.service';
-import { PostResponseProviderBudget, reconstructSpentProviderSlots } from './post-response-provider-budget';
+import { PostResponseProviderBudget, reconstructSpentProviderSlots, reconstructSpentRecoverySlots } from './post-response-provider-budget';
 import type { IntelligenceEffectState } from './post-response-intelligence.types';
 
 /**
@@ -38,6 +38,8 @@ export class PostResponseProviderBudgetService {
     return new PostResponseProviderBudget(
       reconstructSpentProviderSlots(effects),
       (effect, decision) => this.telemetry?.recordPostResponseProviderBudget(effect, decision, processingPath),
+      // CTKL-01 C-16: the bounded recovery slots, from the same durable snapshot.
+      reconstructSpentRecoverySlots(effects),
     );
   }
 }

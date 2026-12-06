@@ -1,5 +1,6 @@
 import test from'node:test';import assert from'node:assert/strict';import{readFileSync}from'node:fs';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+// RE-ANCHORED by CTKL-01 C-16 (0224): every post-response knowledge command carries the owner's attempt (the fence epoch) and enters its fenced v2 RPC.
 const migration=read('../migrations/0035_confidence_batch_reliability_v1.sql'),verifier=read('../verify-migration-0035.mjs'),module=read('../../apps/api/src/post-response-intelligence/durable-confidence-batch-result.ts'),types=read('../../apps/api/src/post-response-intelligence/post-response-intelligence.types.ts'),repository=read('../../apps/api/src/post-response-intelligence/post-response-intelligence.repository.ts'),dispatcher=read('../../apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts'),packageJson=read('../../package.json'),workflow=read('../../.github/workflows/api-ci.yml');
 
 test('0035 adds exactly the bounded child work table, the validator and the managed command',()=>{
@@ -136,14 +137,14 @@ test('the effect types make CONFIDENCE_BATCH managed and remove the last generic
  assert.match(types,/CONFIDENCE_BATCH_COMMAND_STATUSES=\['COMPLETED','RETRY_PENDING','QUARANTINED','NO_OP'\]/u);
  assert.doesNotMatch(types,/GenericIntelligenceEffect/u);
  assert.doesNotMatch(repository,/GenericIntelligenceEffect|complete_post_response_intelligence_effect_v1/u);
- assert.match(repository,/executeConfidenceBatch\(id:string\):Promise<ConfidenceBatchCommandStatus>/u);
+ assert.match(repository,/executeConfidenceBatch\(id:string,attempt:number\):Promise<ConfidenceBatchCommandStatus>/u);
  const method=repository.split('\n').find(line=>line.includes('async executeConfidenceBatch'));
  assert.doesNotMatch(method,/userId|sessionId|hypothesis|target|evidence|token|jwt/iu);
 });
 
 test('the dispatcher runs the managed batch only, with the mandatory post-persistence resume path',()=>{
  assert.match(dispatcher,/recoverConfidenceBatchResult/u);
- assert.match(dispatcher,/this\.ledger\.executeConfidenceBatch\(execution\.id\)/u);
+ assert.match(dispatcher,/this\.ledger\.executeConfidenceBatch\(execution\.id,execution\.attempt_count\)/u);
  // The swallowing per-target application loop is gone for good.
  assert.doesNotMatch(dispatcher,/evaluateHypothesisConfidence/u);
  assert.doesNotMatch(dispatcher,/GenericIntelligenceEffect|this\.ledger\.complete\(/u);

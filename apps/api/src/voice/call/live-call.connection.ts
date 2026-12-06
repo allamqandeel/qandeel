@@ -198,6 +198,8 @@ export class LiveCallConnection {
     private readonly deps: CallConnectionDeps,
     /** The person's current access token (the upgrade's, then each TOKEN_REFRESH): owner reads of the call turn engine. */
     private accessToken = '',
+    /** CTKL-01 (D-CTKL-05): the person's validated IANA zone from the upgrade, or undefined (the context is read in UTC). */
+    private readonly timeZone?: string,
   ) {
     const now = deps.clock.now();
     this.v2 = transport.subprotocol === LIVE_CALL_PROTOCOL_V2;
@@ -551,6 +553,7 @@ export class LiveCallConnection {
       callId: this.callId!,
       sessionId: this.sessionId!,
       epoch: this.epoch!,
+      ...(this.timeZone !== undefined ? { timeZone: this.timeZone } : {}),
       accessToken: () => this.accessToken,
       latestCaptureMs: () => this.latestCaptureMs,
       settleUserTrack: () => settle(this.writer),

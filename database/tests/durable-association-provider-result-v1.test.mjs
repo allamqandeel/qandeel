@@ -1,5 +1,6 @@
 import test from'node:test';import assert from'node:assert/strict';import{readFileSync}from'node:fs';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+// RE-ANCHORED by CTKL-01 C-16 (0224): every post-response knowledge command carries the owner's attempt (the fence epoch) and enters its fenced v2 RPC.
 const migration=read('../migrations/0031_durable_association_provider_result_v1.sql'),verifier=read('../verify-migration-0031.mjs'),module=read('../../apps/api/src/post-response-intelligence/durable-association-result.ts'),types=read('../../apps/api/src/post-response-intelligence/post-response-intelligence.types.ts'),repository=read('../../apps/api/src/post-response-intelligence/post-response-intelligence.repository.ts'),dispatcher=read('../../apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts');
 
 test('0031 reuses the canonical result_payload field and adds no result column of its own',()=>{
@@ -69,18 +70,18 @@ test('the effect types exclude every typed effect from generic completion and ca
 });
 
 test('repository routes ASSOCIATION completion through its dedicated typed RPC on result_payload only',()=>{
- assert.match(repository,/complete_post_response_association_provider_effect_v1/u);
+ assert.match(repository,/complete_post_response_association_provider_effect_v2/u);
  assert.match(repository,/result\.code==='NO_ASSOCIATION'[\s\S]+p_result_payload:null[\s\S]+result\.commands/u);
  assert.doesNotMatch(repository,/result_commands|complete_post_response_association_effect_v1\b/u);
 });
 
 test('dispatcher persists and recovers the durable Association result, preserves durable Intent recovery, and performs no mutation',()=>{
  assert.match(dispatcher,/toDurableAssociationResult/u);assert.match(dispatcher,/recoverAssociationResult/u);
- assert.match(dispatcher,/completeAssociation\(execution\.id,durable\)/u);
+ assert.match(dispatcher,/completeAssociation\(execution\.id,durable,execution\.attempt_count\)/u);
  assert.match(dispatcher,/INDETERMINATE'\)return this\.terminal\(execution,'QUARANTINED','INDETERMINATE_EFFECT','ASSOCIATION_RECOVERY'\)/u);
  // Finding 06 stays intact: durable Intent recovery and typed Intent completion, never a local-only intent result.
  assert.match(dispatcher,/recoverDurableIntentProviderResult/u);
- assert.match(dispatcher,/completeIntent\(execution\.id,extracted\)/u);
+ assert.match(dispatcher,/completeIntent\(execution\.id,extracted,owner\)/u);
  assert.doesNotMatch(dispatcher,/let intentResult/u);
  assert.doesNotMatch(dispatcher,/HypothesisUpdateService|apply_hypothesis_evidence_update|attachHypothesisEvidence|createConfidenceEvaluation/u);
 });

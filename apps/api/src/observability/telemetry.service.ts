@@ -3,7 +3,7 @@ import { metrics,SpanStatusCode,trace,type Attributes,type Span,type Tracer } fr
 import { CorrelationService } from './correlation.service';
 import{RUNTIME_ROUTING_MAX_COMPLEXITY_SCORE,RUNTIME_ROUTING_MIN_COMPLEXITY_SCORE,RUNTIME_ROUTING_POLICY_VERSION,isLegalCurrentRoutePair,isRuntimeRoutingPath,type RuntimeRoutingDecision}from'../intelligence-runtime/fast-deep-routing-contract';
 import{POST_RESPONSE_PROVIDER_BUDGET_DECISION_KEYS,POST_RESPONSE_PROVIDER_BUDGET_POLICY_VERSION,POST_RESPONSE_PROVIDER_EFFECT_KEYS}from'../post-response-intelligence/post-response-provider-budget';
-import{AI_FEATURE_FAMILIES,AI_GATEWAY_MEASURABLE_OPERATIONS,AI_PROVIDERS,AI_USAGE_KINDS,AI_USAGE_SOURCES,AI_VOICE_COMPLETE_USAGE_KINDS,AI_VOICE_FEATURE_FAMILIES,AI_VOICE_PROVIDER_OPERATIONS,type NormalizedAiUsage,type NormalizedAiVoiceUsage}from'../ai-usage/ai-usage.types';
+import{AI_EMBEDDING_FEATURE_FAMILIES,AI_FEATURE_FAMILIES,AI_GATEWAY_MEASURABLE_OPERATIONS,AI_PROVIDERS,AI_USAGE_KINDS,AI_USAGE_SOURCES,AI_VOICE_COMPLETE_USAGE_KINDS,AI_VOICE_FEATURE_FAMILIES,AI_VOICE_PROVIDER_OPERATIONS,type NormalizedAiUsage,type NormalizedAiVoiceUsage}from'../ai-usage/ai-usage.types';
 
 type Usage={inputTokens:number;outputTokens:number};
 type Instrument={add?:(value:number,attributes?:Attributes)=>void;record?:(value:number,attributes?:Attributes)=>void};
@@ -68,6 +68,9 @@ const QUESTION_FOREGROUND_POLICY_VERSION='1';
 // operational failure; a cancelled or not-yet-due request is `superseded_expected`.
 const OPERATION_FAILURES=['transport_failure','integrity_failure'] as const;
 const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<string>>>=new Map([
+ // CTKL-01 T6-B (B4): the live call analysis worker - each settlement by the queue state it left (PARKED among them) and each
+ // claim heartbeat that stopped (lost, or at its bound). Never a person, session, turn, word or failure text.
+ ['CALL_ANALYSIS',new Map([['settle',new Set(['pending','claimed','retry_wait','parked','complete','abandoned_integrity'])],['claim_heartbeat',new Set(['lost','bound_reached'])],['recovery_wake',new Set(['woken'])],['claim',new Set(['budget_deferred'])]])],
  // S6-07 (CP4): the export bundle and its per-photo file route (QAN-BL-PRIV-04). A bundle that is not READY is not_ready; a
  // file whose photos moved since the manifest is superseded_expected; a store with no object for a live key is
  // integrity_failure. Never a person, photo, file name, size or count.
@@ -79,6 +82,12 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
  ['UNDERSTANDING_CONFIDENCE',new Map([['confidence_reevaluate',new Set(['success','retry_pending'])]])],
  // INTEL-TM-01 (CC-4): the fail-soft withdrawal housekeeping step of the post-response dispatcher. Outcome classes only.
  ['PERSONAL_EVIDENCE_TRUTH_MAINTENANCE',new Map([['withdrawal_reevaluate',new Set(['success',...OPERATION_FAILURES])]])],
+ // CTKL-01 C-16 (0224, review F3): the bounded recovery of an interrupted post-response effect, one operation per
+ // recoverable effect key. reclaimed: this delivery took the effect over once; exhausted: the one recovery was itself
+ // interrupted and the execution ended at <EFFECT>_RECOVERY_EXHAUSTED (re-drivable by the operator command); redriven (0230):
+ // the current owner re-drove its exhausted effect automatically and recovers it once more. Outcome classes only - never an execution, person, turn, payload or error.
+ ['POST_RESPONSE_EFFECT_RECOVERY',new Map(['memory_write','intent_provider','candidate_provider','association_provider','hypothesis_persistence','understanding_capture_provider']
+  .map((op):[string,ReadonlySet<string>]=>[op,new Set(['reclaimed','exhausted','redriven'])]))],
  // AI-COST-01: the accounting ledger's own health scan (migration 0135 operations summary).
  ['AI_USAGE_ACCOUNTING',new Map([['operations_scan',new Set(['success',...OPERATION_FAILURES])]])],
  // A3-02: the platform dispatcher (migration 0137). Finite outcome classes only - never a user, item, device, token,
@@ -106,6 +115,9 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
  // the four owner commands and the sweeper. A refusal the database decided (gate, consent, not theirs, not a voice-note
  // reply, a second listen) is refused_expected; a full queue or an open breaker is overloaded; a repeat answered from
  // the store is replayed. Never a person, turn, listen, segment, word, hint, expression or byte.
+ // CTKL-01 (§5, 2026-12-05): a conversational provider attempt that failed - by kind, and whether the ONE bounded retry
+ // was taken - and a model refusal released as the answer. Never a person, turn, prompt, word, status text or header.
+ ['MODEL_PROVIDER_ATTEMPT',new Map([['fail',new Set(['transient_retried','transient_final','permanent','timeout','interrupted','refusal','unknown'])],['answer',new Set(['refusal_released'])]])],
  ['VOICE_REPLY_CHANNEL',new Map([['separate',new Set(['success','malformed','leak'])],['record',new Set(['success',...OPERATION_FAILURES])]])],
  ['VOICE_LISTEN',new Map([...['start','synthesis','audio','cancel'].map((op):[string,ReadonlySet<string>]=>[op,new Set(['success','replayed','in_progress','refused_expected','overloaded','provider_failure',...OPERATION_FAILURES])]),['sweep',new Set(['success',...OPERATION_FAILURES])]])],
  // S8B-05 (CP1): the live call (0189) - its commands, its lease, its connection's endings and the call sweep. A fenced
@@ -160,7 +172,8 @@ const OPERATIONS_POLICY_VERSION='1';
 // are closed registries - never a user, session, turn or call id, a model string, a price, a payload or an error.
 // Token quantities are metric VALUES, never labels.
 const AI_USAGE_PROVIDERS:ReadonlySet<string>=new Set(AI_PROVIDERS);
-const AI_USAGE_FEATURE_FAMILIES:ReadonlySet<string>=new Set(AI_FEATURE_FAMILIES);
+// CTKL-01 (0214): the embedding family is a settled provider call like any other; its label is admitted beside the text ones.
+const AI_USAGE_FEATURE_FAMILIES:ReadonlySet<string>=new Set([...AI_FEATURE_FAMILIES,...AI_EMBEDDING_FEATURE_FAMILIES]);
 const AI_USAGE_KIND_LABELS:ReadonlySet<string>=new Set(AI_USAGE_KINDS);
 const AI_USAGE_OUTCOMES:ReadonlySet<string>=new Set(['SUCCEEDED','FAILED','CANCELLED_BEFORE_PROVIDER']);
 const AI_USAGE_ACCOUNTING_OUTCOMES:ReadonlyMap<string,ReadonlySet<string>>=new Map([['begin',new Set(['success','failure','unattributed'])],['settle',new Set(['success','failure'])]]);
@@ -177,6 +190,8 @@ const AI_GATEWAY_MEASURABLE:ReadonlySet<string>=new Set(AI_GATEWAY_MEASURABLE_OP
 @Injectable()
 export class TelemetryService{
  private readonly postResponseDispatchOperations:Instrument=this.safe<Instrument>(()=>metrics.getMeter('qandeel-api').createCounter('qandeel.post_response_dispatch.operations'),{});
+ // CTKL-01 AEA Addendum A-5 / A-7: how long a delivery waited before it could start, by why it waited and how the wait ended. Low-cardinality labels only - never an id or content.
+ private readonly postResponseReadinessWaits:Instrument=this.safe<Instrument>(()=>metrics.getMeter('qandeel-api').createHistogram('qandeel.post_response.readiness_wait',{unit:'ms'}),{});
  private readonly routingDecisions:Instrument=this.safe<Instrument>(()=>metrics.getMeter('qandeel-api').createCounter('qandeel.routing.decisions'),{});
  private readonly foregroundIntelligenceSourceOutcomes:Instrument=this.safe<Instrument>(()=>metrics.getMeter('qandeel-api').createCounter('qandeel.foreground.intelligence.source'),{});
  private readonly contextBudgetSourceDecisions:Instrument=this.safe<Instrument>(()=>metrics.getMeter('qandeel-api').createCounter('qandeel.context_budget.source_decisions'),{});
@@ -371,8 +386,9 @@ export class TelemetryService{
  recordHypothesisGenerationRequestAssembly(outcome:'ready'|'not_ready'|'invariant_rejected',path?:string):void{this.safeVoid(()=>this.hypothesisGenerationRequestAssemblyOutcomes.add?.(1,{outcome,...(path?{processing_path:path}:{}),contract_version:'1'}));}
  recordControlledHypothesisGeneration(outcome:'invoked'|'accepted_nonzero'|'accepted_zero'|'generator_unavailable'|'generator_timeout'|'invalid_generator_output'|'generation_failed',path?:string):void{this.safeVoid(()=>this.controlledHypothesisGenerationOutcomes.add?.(1,{outcome,...(path?{processing_path:path}:{}),contract_version:'1'}));}
  recordPostGenerationConfidence(outcome:'skipped_zero_accepted'|'evaluated_all'|'evaluated_partial'|'evaluated_none',path:string,acceptedCount:number,evaluatedCount:number):void{this.safeVoid(()=>this.postGenerationConfidenceOutcomes.add?.(1,{outcome,processing_path:path,contract_version:'1',accepted_count:acceptedCount,evaluated_count:evaluatedCount}));}
- recordPublisherOperation(operation:'connect'|'claim'|'publish'|'ack'|'retry'|'quarantine'|'close',outcome:'success'|'failure'|'conflict'):void{this.safeVoid(()=>this.publisherOperations.add?.(1,{operation,outcome,transport:'redis_streams'}));}
+ recordPublisherOperation(operation:'connect'|'claim'|'publish'|'ack'|'retry'|'quarantine'|'rearm'|'close',outcome:'success'|'failure'|'conflict'):void{this.safeVoid(()=>this.publisherOperations.add?.(1,{operation,outcome,transport:'redis_streams'}));}
  recordPostResponseDispatch(operation:'connect'|'read'|'reclaim'|'ack'|'event'|'authority'|'execution'|'effect',outcome:string):void{this.safeVoid(()=>this.postResponseDispatchOperations.add?.(1,{operation,outcome,contract_version:'1'}));}
+ recordPostResponseReadinessWait(reason:'predecessor'|'pending'|'not_established',outcome:'ready'|'never',waitedMs:number):void{this.safeVoid(()=>this.postResponseReadinessWaits.record?.(Math.max(0,Math.round(waitedMs)),{reason,outcome,contract_version:'1'}));}
  private async span<T>(name:string,dimensions:Record<string,string|undefined>,work:()=>Promise<T>|T):Promise<T>{const start=this.now();return this.traceOnce(name,this.spanAttributes(dimensions),work,(span,outcome)=>{this.safeVoid(()=>span.setAttribute('qandeel.outcome',outcome));if(outcome==='error')this.safeVoid(()=>span.setStatus({code:SpanStatusCode.ERROR}));this.safeVoid(()=>this.engineDuration.record?.(this.now()-start,this.metricAttributes(dimensions)));});}
  private async providerSpan<T>(provider:string,model:string,path:string,timeout:number,work:()=>Promise<T>,readUsage?:(value:T)=>Usage|undefined):Promise<T>{const dimensions={provider,model,processing_path:path},start=this.now();this.safeVoid(()=>this.providerCalls.add?.(1,dimensions));try{return await this.traceOnce('qandeel.provider',this.spanAttributes({...dimensions,timeout:String(timeout)}),work,(span,outcome,value)=>{this.safeVoid(()=>span.setAttribute('qandeel.outcome',outcome));if(outcome==='error'){this.safeVoid(()=>span.setStatus({code:SpanStatusCode.ERROR}));this.safeVoid(()=>this.providerErrors.add?.(1,{...dimensions,outcome:'error'}));}else{const usage=this.safe(()=>readUsage?.(value as T),undefined);if(usage){this.safeVoid(()=>this.inputTokens.add?.(usage.inputTokens,dimensions));this.safeVoid(()=>this.outputTokens.add?.(usage.outputTokens,dimensions));}}});}finally{this.safeVoid(()=>this.providerDuration.record?.(this.now()-start,dimensions));}}
  private async traceOnce<T>(name:string,attributes:Attributes,work:()=>Promise<T>|T,finish:(span:Span,outcome:'success'|'error',value?:T)=>void):Promise<T>{let workPromise:Promise<T>|undefined;const runOnce=()=>workPromise??=Promise.resolve().then(work);try{return await this.tracer.startActiveSpan(name,{attributes},async span=>{try{const value=await runOnce();this.safeVoid(()=>finish(span,'success',value));return value;}catch(error){this.safeVoid(()=>finish(span,'error'));throw error;}finally{this.safeVoid(()=>span.end());}});}catch(error){if(workPromise)return workPromise;return runOnce();}}

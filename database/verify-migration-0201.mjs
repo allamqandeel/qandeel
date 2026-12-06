@@ -140,9 +140,11 @@ const clockOf = async (session) =>
 const versionOf = async (user) =>
   (await rows('SELECT COALESCE((SELECT current_version FROM public.conversation_world_thread_identity_clocks WHERE user_id = $1), 0)::text AS v', [user]))[0].v;
 const tokenOf = async (x) => ({ ...(await clockOf(x.session)), version: await versionOf(x.user) });
-const EXCHANGE_SQL = `SELECT * FROM public.commit_finalized_exchange_with_full_semantic_chain_v1(
+// RE-ANCHORED by CTKL-01 Addendum D (0222): the server commits through the v2 coordinators (the expected token is current_sp and
+// the identity version; the Same-SP event sequence is no input). v1 is revoked from every role.
+const EXCHANGE_SQL = `SELECT * FROM public.commit_finalized_exchange_with_full_semantic_chain_v2(
   $1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,
-  $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44)`;
+  $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43)`;
 /** The real semantic commit (the FINAL coordinator, as the server calls it), inside the caller's open transaction. */
 async function exchangeIn(x, turns, token = null) {
   const t = token ?? await tokenOf(x);
@@ -152,7 +154,7 @@ async function exchangeIn(x, turns, token = null) {
     JSON.stringify(u.units), JSON.stringify(u.bundles), JSON.stringify(u.threads), JSON.stringify(u.lifecycles), JSON.stringify(u.live),
     turns.assistantTurn, randomUUID(), JSON.stringify(a.units), JSON.stringify(a.bundles), JSON.stringify(a.threads),
     JSON.stringify(a.lifecycles), JSON.stringify(a.live), ...PROVENANCE, ...FOCUS_PROVENANCE, ...THREAD_PROVENANCE,
-    ...CONTINUITY_PROVENANCE, LF_REDUCER_VERSION, t.sp, t.seq, t.version]))[0]);
+    ...CONTINUITY_PROVENANCE, LF_REDUCER_VERSION, t.sp, t.version]))[0]);
 }
 /** A person whose Session holds one committed semantic exchange (so the clock has an SP and the ledger one row). */
 async function established() {
@@ -409,8 +411,10 @@ async function verifyCommits(report, fixtures) {
     assert.deepEqual(await clockOf(x.session), beforeClock);
 
     const turns = await completedTurns(x, 'نمت متأخر.', 'كام ساعة؟');
-    const stale = { ...(await tokenOf(x)), seq: '0' };
-    assert.notEqual(beforeClock.seq, '0', 'the token is genuinely stale');
+    // RE-ANCHORED by CTKL-01 Addendum D (0222): the Same-SP sequence is no input of the commit any more, so the stale token
+    // names a committed position the clock is not at (it was seq '0' under v1).
+    const stale = { ...(await tokenOf(x)), sp: beforeClock.sp + 1 };
+    assert.notEqual(stale.sp, beforeClock.sp, 'the token is genuinely stale');
     let error;
     try { await tx(() => exchangeIn(x, turns, stale)); } catch (caught) { error = caught; }
     assert.ok(error && ['PT409', '40001'].includes(error.code), `a stale token aborts the commit: ${error?.code} ${error?.message}`);

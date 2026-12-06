@@ -11,12 +11,13 @@ import type {
   ConversationSessionCatalogEntry,
   ConversationSessionTitle,
   ConversationThreadAlias,
+  ConversationThreadKnowledge,
   ConversationTurn,
   OrchestratedTurnResult,
 } from './conversation.types';
 import { DataApiError, readDataApiUpstreamIdentity } from './supabase-data-api.service';
 import { foregroundTurnWorkDeadlineMs, runForegroundTurnWork, type ForegroundTurnWorkGate } from './foreground-turn-work';
-import { ConversationOrchestratorService } from './conversation-orchestrator.service';
+import { ConversationOrchestratorService, type OrchestrateOptions } from './conversation-orchestrator.service';
 import { ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
 import { CorrelationService } from '../observability/correlation.service';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
@@ -49,6 +50,21 @@ import { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
 const HISTORY_DEFAULT_LIMIT = 50;
 const HISTORY_MAX_LIMIT = 100;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+/** CTKL-01 E-C: one page of a topic's Readings (the database's own bound, 0213). */
+const THREAD_KNOWLEDGE_PAGE_DEFAULT = 32;
+const THREAD_KNOWLEDGE_PAGE_MAX = 64;
+/**
+ * CTKL-01 D-CTKL-14 (migration 0219): the topic knowledge cursor - an opaque formation key the database answered as
+ * `next_after` ('k1.' + the first-binding revision + '.' + the Reading id). Validated here exactly as the database validates
+ * it, so a malformed cursor never reaches the database; its meaning stays the database's.
+ */
+const THREAD_KNOWLEDGE_CURSOR = /^k1.[1-9][0-9]{0,17}.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+function pageNumber(value: unknown, fallback: number, min: number, max: number, name: string): number {
+  if (value === undefined) return fallback;
+  const parsed = typeof value === 'string' && /^\d{1,15}$/u.test(value) ? Number(value) : Number.NaN;
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) throw new BadRequestException(`${name} must be an integer between ${min} and ${max}.`);
+  return parsed;
+}
 
 /**
  * COSMOS E-2 corrections, Slice B (the Product Owner's D-2, 2026-11-20): the bounds of the conversation catalog. The
@@ -116,6 +132,33 @@ export class ConversationService {
   }
 
   /** Slice A: append the caller's alias for one owned Thread. A Thread the caller does not own is not found. */
+  /**
+   * CTKL-01 E-C (D-CTKL-03, migration 0213): what QANDEEL knows about one owned topic - one database read, one page of
+   * its Readings (1..64, default 32; offset >= 0). An unowned or unknown topic is not found; the database's own refusal
+   * of the page is the caller's request error. Nothing is derived or reordered here.
+   * D-CTKL-14 (migration 0219): the page is chosen by `offset` or by `after` (the `next_after` cursor of the previous page,
+   * complete under changing knowledge), never both; neither is the first page. The Readings come in formation order.
+   */
+  async topicKnowledge(_userId: string, accessToken: string, threadId: string, query: Record<string, unknown>): Promise<ConversationThreadKnowledge> {
+    if (!UUID_PATTERN.test(threadId)) throw new NotFoundException('Thread was not found.');
+    const limit = pageNumber(query.limit, THREAD_KNOWLEDGE_PAGE_DEFAULT, 1, THREAD_KNOWLEDGE_PAGE_MAX, 'limit');
+    if (query.offset !== undefined && query.after !== undefined) throw new BadRequestException('Use offset or after, not both.');
+    const offset = query.offset === undefined ? null : pageNumber(query.offset, 0, 0, Number.MAX_SAFE_INTEGER, 'offset');
+    const after = query.after === undefined ? null : query.after;
+    if (after !== null && (typeof after !== 'string' || !THREAD_KNOWLEDGE_CURSOR.test(after))) {
+      throw new BadRequestException('after must be the next_after cursor of a previous page.');
+    }
+    try {
+      const rows = await this.repository.readThreadKnowledge(accessToken, threadId, limit, { offset, after });
+      if (!Array.isArray(rows) || rows.length !== 1) throw new NotFoundException('Thread was not found.');
+      return rows[0];
+    } catch (error) {
+      if (error instanceof DataApiError && (error.status === 403 || error.status === 401)) throw new NotFoundException('Thread was not found.');
+      if (error instanceof DataApiError && error.status === 400) throw new BadRequestException('The requested page is out of bounds.');
+      throw error;
+    }
+  }
+
   async renameThread(_userId: string, accessToken: string, threadId: string, body: unknown): Promise<ConversationThreadAlias> {
     if (!UUID_PATTERN.test(threadId)) throw new NotFoundException('Thread was not found.');
     const alias = this.validateThreadAlias(body);
@@ -186,8 +229,10 @@ export class ConversationService {
    * database work lease of the exchange it advances, returned however the request ends. The admission bound
    * itself lives in `create_user_conversation_turn` (migration 0131); a refused NEW admission commits nothing
    * and answers the typed 429 below, before any orchestration, provider or semantic work.
+   * CTKL-01 (D-CTKL-05): `timeZone` is the phone's validated IANA zone (the controller's header), or undefined; it only
+   * sets the clock of the turn's grounded reading context.
    */
-  async createTurn(userId: string, accessToken: string, sessionId: string, body: unknown): Promise<OrchestratedTurnResult> {
+  async createTurn(userId: string, accessToken: string, sessionId: string, body: unknown, timeZone?: string): Promise<OrchestratedTurnResult> {
     const input = this.validateTurnInput(body);
     const gate: ForegroundTurnWorkGate = {
       begin: (workSessionId, userTurnId) => this.turnWork.begin(workSessionId, userId, userTurnId),
@@ -196,7 +241,7 @@ export class ConversationService {
     // AI-COST-01: every provider attempt of this request (reply and semantic establishment) is charged to the
     // authenticated reader; the session and user turn come from the canonical correlation bound below.
     return runWithAiUsageAttribution({ userId }, () =>
-      runForegroundTurnWork(gate, foregroundTurnWorkDeadlineMs(), () => this.admitAndRunTurn(userId, accessToken, sessionId, input)));
+      runForegroundTurnWork(gate, foregroundTurnWorkDeadlineMs(), () => this.admitAndRunTurn(userId, accessToken, sessionId, input, timeZone)));
   }
 
   /**
@@ -220,7 +265,10 @@ export class ConversationService {
     }));
   }
 
-  private async admitAndRunTurn(userId: string, accessToken: string, sessionId: string, input: { content: string; idempotencyKey?: string }): Promise<OrchestratedTurnResult> {
+  private async admitAndRunTurn(userId: string, accessToken: string, sessionId: string, input: { content: string; idempotencyKey?: string }, timeZone?: string): Promise<OrchestratedTurnResult> {
+    // CTKL-01 (D-CTKL-05): the phone's zone, when it sent one, reaches the Orchestrator only as the clock of the grounded
+    // reading context; without it every call is exactly the one before (no options argument at all).
+    const options: [] | [OrchestrateOptions] = timeZone === undefined ? [] : [{ timeZone }];
     const session = await this.resumeSession(userId, accessToken, sessionId);
     // Idempotent replay is resolved first: a turn that was already admitted
     // durably under this key is returned regardless of the session's later
@@ -228,7 +276,7 @@ export class ConversationService {
     // turn admission.
     if (input.idempotencyKey) {
       const existing = await this.repository.findTurnByIdempotencyKey(accessToken, sessionId, userId, input.idempotencyKey);
-      if (existing){this.correlation.bindCanonical(existing.session_id,existing.id);return this.establishSemanticChain(userId, await this.orchestrator.orchestrate(accessToken, userId, existing));}
+      if (existing){this.correlation.bindCanonical(existing.session_id,existing.id);return this.establishSemanticChain(userId, await this.orchestrator.orchestrate(accessToken, userId, existing, ...options));}
     }
     // Only NEW turn creation requires an ACTIVE/TEXT parent. The database
     // definer command (migration 0030) is authoritative for this admission;
@@ -250,12 +298,12 @@ export class ConversationService {
       if (isTurnAdmissionLimited(error)) throw new HttpException({ code: TURN_ADMISSION_LIMITED }, HttpStatus.TOO_MANY_REQUESTS);
       if (input.idempotencyKey && error instanceof DataApiError && error.status === 409) {
         const winner = await this.repository.findTurnByIdempotencyKey(accessToken, sessionId, userId, input.idempotencyKey);
-        if (winner){this.correlation.bindCanonical(winner.session_id,winner.id);return this.establishSemanticChain(userId, await this.orchestrator.orchestrate(accessToken, userId, winner));}
+        if (winner){this.correlation.bindCanonical(winner.session_id,winner.id);return this.establishSemanticChain(userId, await this.orchestrator.orchestrate(accessToken, userId, winner, ...options));}
       }
       throw error;
     }
     this.correlation.bindCanonical(turn.session_id,turn.id);
-    return this.establishSemanticChain(userId, await this.orchestrator.orchestrate(accessToken, userId, turn));
+    return this.establishSemanticChain(userId, await this.orchestrator.orchestrate(accessToken, userId, turn, ...options));
   }
 
   /**

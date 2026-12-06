@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
+// RE-ANCHORED by CTKL-01 C-16 (0224): every post-response knowledge command carries the owner's attempt (the fence epoch) and enters its fenced v2 RPC.
 const migration = await readFile(new URL('../migrations/0026_memory_authority_hardening_v1.sql', import.meta.url), 'utf8');
 
 const CREATE = 'server_create_memory_v1(uuid,uuid,text,text,text,double precision,double precision,text,timestamptz)';
@@ -175,7 +176,7 @@ test('wires the background Memory write and the repository to the narrow server 
   // MEM-AR-01C (migration 0152) re-anchor: the 0026 commands are no longer service_role's. The background path writes
   // through the ONE guarded background writer, named by the source turn - the database derives the owner from the
   // durable execution, so the caller no longer supplies one.
-  assert.match(background, /rpc\/background_record_memory_v1/u);
+  assert.match(background, /rpc\/background_record_memory_v2/u);
   assert.match(background, /p_source_turn_id: context\.sourceTurnId/u);
   assert.doesNotMatch(background, /rpc\/server_create_memory_v1/u);
   // No direct Memory table write survives on the background path.

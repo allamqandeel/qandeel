@@ -16,7 +16,7 @@ import {
 } from './personal-knowledge.projection';
 import { MemoryRuntimeService } from './memory-runtime.service';
 import { normalizeArabicComparison } from './arabic-text';
-import { lexicalMemoryTokens, MAX_RETRIEVAL_QUERY_TERMS, memoryRetrievalTerms } from './memory-retrieval-terms';
+import { lexicalMemoryTokens, MAX_RETRIEVAL_QUERY_TERMS, memoryQueryTerms, memoryRetrievalTerms } from './memory-retrieval-terms';
 
 export const MEMORY_CANDIDATE_LIMIT = 32;
 export const MAX_SELECTED_MEMORIES = 4;
@@ -58,7 +58,8 @@ export class MemoryRetrieverService {
 
   // S8A-03 Living Personal Memory: and on EVERY turn the knowledge picture (CORE + CURRENT), projected from one more
   // read launched in parallel with the two paths - still no model call at read time, and no serial stage. The picture
-  // is fail-soft too: a failed knowledge read serves exactly the CP2 selection below.
+  // is fail-soft too: a failed knowledge read serves the CP2 selection below, its ended / PAST items labelled HISTORICAL
+  // (CTKL-01 0229, the S8A-03 CP2 §9.3 amendment; see degraded()).
   // S8A-03 CP2 (Founder option B): two paths, and no model call at read time.
   //   * The recall path, unchanged: an explicit recall cue or personal signal still reads the 32 most recent eligible
   //     Memories and ranks them lexically.
@@ -68,14 +69,35 @@ export class MemoryRetrieverService {
   // The semantic path is additive and fail-soft: an index failure serves the recall path alone, never an error.
   async retrieve(userId: string, accessToken: string, content: string): Promise<ReadonlyArray<ModelRouterMemoryContext>> {
     const recall = this.shouldRetrieve(content);
-    const terms = memoryRetrievalTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
+    const terms = memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
     const [knowledge, recent, semantic] = await Promise.all([
       this.knowledge(accessToken),
       recall ? this.runtime.listActiveForUser(userId, accessToken, MEMORY_CANDIDATE_LIMIT) : Promise.resolve([]),
       terms.length > 0 ? this.semantic(userId, accessToken, terms) : Promise.resolve([]),
     ]);
-    if (knowledge === undefined) return recall || terms.length > 0 ? selectMemories(content, recent, semantic) : [];
+    if (knowledge === undefined) return recall || terms.length > 0 ? this.degraded(accessToken, content, recent, semantic) : [];
     return composeMemoryContext(content, knowledge, recent, semantic);
+  }
+
+  /**
+   * CTKL-01 0229 — the S8A-03 CP2 §9.3 amendment the Product Owner directed (O-4). When the knowledge picture cannot be
+   * read, the CP2 selection is served as before (no tier), except that a Memory's standing is never left unknown: the
+   * living state of every candidate is read on its own (memory_retrieval_profiles, the rows the picture projects it from)
+   * and an ended or PAST Memory is served HISTORICAL. If that read fails too, no candidate's standing can be established
+   * safely, so none is served.
+   */
+  private async degraded(
+    accessToken: string, content: string, recent: ReadonlyArray<MemoryRecord>, semantic: ReadonlyArray<SemanticMemoryCandidate>,
+  ): Promise<ReadonlyArray<ModelRouterMemoryContext>> {
+    const ids = [...new Set([...recent.map((memory) => memory.id), ...semantic.map((row) => row.memory.id)])];
+    if (ids.length === 0) return [];
+    let historical: Set<string>;
+    try {
+      historical = await this.runtime.readHistoricalMemoryIds(accessToken, ids);
+    } catch {
+      return [];
+    }
+    return selectMemories(content, recent, semantic, { historical });
   }
 
   private async knowledge(accessToken: string): Promise<PersonalKnowledgeSource[] | undefined> {
@@ -187,7 +209,8 @@ export function selectMemories(
   let bytes = 0;
   const served = (member: Candidate): ModelRouterMemoryContext => {
     const { memory } = member;
-    const historical = options.tier !== undefined && !member.unsettled &&
+    // CTKL-01 0229 (§9.3 amendment): the degraded read passes the living state alone (no tier), and it labels too.
+    const historical = (options.tier !== undefined || options.historical !== undefined) && !member.unsettled &&
       (options.historical?.has(memory.id) === true || isHistoricalKnowledge({ ended: false, temporal: null, content: memory.content }));
     return {
       type: memory.type, content: memory.content, source: memory.source, about: aboutOf(memory),

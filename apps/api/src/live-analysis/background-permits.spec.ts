@@ -1,8 +1,6 @@
 import { DatabaseBackgroundPermitGate, UNGATED_BACKGROUND_PERMITS } from './background-permits';
-import { DatabasePostResponseBackgroundGate, POST_RESPONSE_GATE_POLICY } from './post-response-background-gate';
 
 const USER = '44444444-4444-4444-8444-444444444444';
-const SESSION = '33333333-3333-4333-8333-333333333333';
 
 function clockedRpc(outcomes: string[]) {
   let now = 0;
@@ -83,39 +81,4 @@ describe('S8B-05 CP3: the shared background permits', () => {
   });
 });
 
-describe('S8B-05 CP3: the post-response background gate', () => {
-  const envelope = JSON.stringify({ subject_user_id: USER, subject_session_id: SESSION, subject_turn_id: USER });
-  const granted = { acquire: jest.fn(async () => ({ waitedMs: 0, release: jest.fn(async () => undefined) })) };
-
-  it('a text session needs no lease; one permit with L2 respected', async () => {
-    const rpc = jest.fn(async () => [{ outcome: 'NOT_REQUIRED' }]);
-    const gate = new DatabasePostResponseBackgroundGate({ rpc: rpc as never }, granted);
-    const entry = await gate.enter(envelope);
-    expect(entry).not.toBeNull();
-    expect(granted.acquire).toHaveBeenCalledWith(USER, 'POST_RESPONSE_INTELLIGENCE', { respectCriticalWindow: true, maxWaitMs: POST_RESPONSE_GATE_POLICY.permitWaitMs });
-    await entry!.release();
-    expect(rpc).toHaveBeenCalledTimes(1);
-  });
-
-  it('a session held by the call analysis worker is waited for, then left for reclaim (null), never cancelled', async () => {
-    let now = 0;
-    const rpc = jest.fn(async () => [{ outcome: 'BUSY' }]);
-    const gate = new DatabasePostResponseBackgroundGate({ rpc: rpc as never }, granted, async (ms) => { now += ms; }, () => now);
-    expect(await gate.enter(envelope)).toBeNull();
-    expect(now).toBeGreaterThanOrEqual(POST_RESPONSE_GATE_POLICY.leaseWaitMs);
-  });
-
-  it('an acquired lease is returned with the permit, and returned at once when no permit is granted', async () => {
-    const rpc = jest.fn(async (name: string) => [{ outcome: name === 'server_acquire_session_semantic_lease_v1' ? 'ACQUIRED' : 'RELEASED' }]);
-    const gate = new DatabasePostResponseBackgroundGate({ rpc: rpc as never }, { acquire: jest.fn(async () => null) });
-    expect(await gate.enter(envelope)).toBeNull();
-    expect(rpc.mock.calls.map((c) => c[0])).toEqual(['server_acquire_session_semantic_lease_v1', 'server_release_session_semantic_lease_v1']);
-  });
-
-  it('an envelope naming no valid subject is not gated (the dispatcher refuses it on its own terms)', async () => {
-    const rpc = jest.fn();
-    const gate = new DatabasePostResponseBackgroundGate({ rpc: rpc as never }, granted);
-    expect(await gate.enter('not json')).not.toBeNull();
-    expect(rpc).not.toHaveBeenCalled();
-  });
-});
+// The post-response gate's own spec is post-response-background-gate.spec.ts (CTKL-01 AEA: permit only, no session lease).

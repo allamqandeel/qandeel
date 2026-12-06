@@ -4,6 +4,7 @@ import {
   ABSENT_AI_USAGE,
   AI_MODEL_IDENTITY,
   AI_PROVIDER_OPERATION,
+  type AiEmbeddingOperation,
   type AiFeatureFamily,
   type AiProcessingPath,
   type AiProvider,
@@ -11,6 +12,9 @@ import {
   type AiProviderCallOutcome,
   type AiProviderOperation,
   type NormalizedAiUsage,
+  aiProviderCallEndOutcome,
+  type AiProviderCallEnd,
+  type AiProviderCallTermination,
 } from './ai-usage.types';
 
 // AI-COST-01 - THE accounting boundary every production provider attempt passes through.
@@ -37,8 +41,8 @@ export interface AiProviderCallBeginRecord {
   readonly sourceTurnId: string | null;
   readonly provider: AiProvider;
   readonly requestedModel: string;
-  readonly operation: AiProviderOperation;
-  readonly featureFamily: AiFeatureFamily;
+  readonly operation: AiProviderOperation | AiEmbeddingOperation;
+  readonly featureFamily: AiProviderCallDescriptor['featureFamily'];
   readonly processingPath: AiProcessingPath | null;
   /** S8A-04 CP2 (0175): the Shared World and its causing message, both or neither; never with a session or turn. */
   readonly sourceWorldId?: string;
@@ -50,6 +54,10 @@ export interface AiProviderCallSettleRecord {
   readonly userId: string;
   readonly outcome: AiProviderCallOutcome;
   readonly usage: NormalizedAiUsage;
+  /** CTKL-01 (0214): the operation, when it is not the provider's one text operation (an embedding settles through v2). */
+  readonly operation?: AiEmbeddingOperation;
+  /** CTKL-01 (F-5, 0217): how an attempt that reached the provider ended; absent only for CANCELLED_BEFORE_PROVIDER. */
+  readonly end?: AiProviderCallEnd;
 }
 
 /** The durable ledger (migration 0135, service-role channel). */
@@ -61,7 +69,7 @@ export interface AiProviderCallLedger {
 /** Bounded, fail-soft operational signals. Labels are closed registries; never an id, a model string or a payload. */
 export interface AiProviderCallAccountingSignals {
   recordAiProviderCallAccounting(stage: 'begin' | 'settle', outcome: 'success' | 'failure' | 'unattributed'): void;
-  recordAiProviderCallSettlement(provider: AiProvider, featureFamily: AiFeatureFamily, outcome: AiProviderCallOutcome, usage: NormalizedAiUsage): void;
+  recordAiProviderCallSettlement(provider: AiProvider, featureFamily: AiProviderCallDescriptor['featureFamily'], outcome: AiProviderCallOutcome, usage: NormalizedAiUsage): void;
 }
 
 /** The correlation the request already holds (session / user turn), used only to fill a gap in the attribution. */
@@ -78,6 +86,53 @@ export class AiProviderCallAccountingUnavailableError extends Error {
     this.name = 'AiProviderCallAccountingUnavailableError';
     Object.setPrototypeOf(this, new.target.prototype);
   }
+}
+
+const COMPLETED_END: AiProviderCallEnd = Object.freeze({ termination: 'COMPLETED', outputReceived: false });
+
+/**
+ * Why a caller aborted its own attempt (the routers note it on their controller's signal before aborting): its deadline
+ * (DEADLINE, FIRST_TOKEN) ends TIMED_OUT; anything else - the person interrupting, the turn cancelled - ends CANCELLED.
+ */
+export type ProviderAbortNote = 'DEADLINE' | 'FIRST_TOKEN' | 'EXTERNAL';
+const ABORT_NOTES = new WeakMap<AbortSignal, ProviderAbortNote>();
+
+export function noteProviderAbortCause(signal: AbortSignal, cause: ProviderAbortNote): void {
+  if (!ABORT_NOTES.has(signal)) ABORT_NOTES.set(signal, cause);
+}
+
+/** An error a transport throws for the provider's own declared failure (a stream `error` event). */
+export class AiProviderReportedFailure extends Error {
+  constructor() {
+    super('The provider reported a failure.');
+    this.name = 'AiProviderReportedFailure';
+  }
+}
+
+const CALLER_STOPPED = new WeakSet<object>();
+
+/** Marks an error the caller's own delta handler threw (the caller stopped the attempt); returns it unchanged. */
+export function markCallerStopped(error: unknown): unknown {
+  if (error !== null && typeof error === 'object') CALLER_STOPPED.add(error);
+  return error;
+}
+
+/** How an attempt that threw ended: the caller's abort (its deadline or a cancellation), the provider's report, the transport. */
+function thrownTermination(error: unknown, signal: AbortSignal | undefined): AiProviderCallTermination {
+  if (error instanceof AiProviderReportedFailure) return 'PROVIDER_FAILED';
+  if (error !== null && typeof error === 'object' && CALLER_STOPPED.has(error)) return 'CANCELLED';
+  if (signal?.aborted) {
+    const note = ABORT_NOTES.get(signal);
+    return note === 'DEADLINE' || note === 'FIRST_TOKEN' ? 'TIMED_OUT' : 'CANCELLED';
+  }
+  const name = (error as { name?: unknown } | null)?.name;
+  if (typeof name === 'string' && /timeout/iu.test(name)) return 'TIMED_OUT';
+  if (typeof name === 'string' && /abort/iu.test(name)) return 'CANCELLED';
+  return 'TRANSPORT_FAILED';
+}
+
+function safelyTrue(read: () => boolean): boolean {
+  try { return read() === true; } catch { return false; }
 }
 
 function abortedBeforeProvider(): Error {
@@ -99,8 +154,13 @@ export class AiProviderCallAccounting {
     invoke: () => Promise<T>,
     readUsage: (value: T) => NormalizedAiUsage,
     signal?: AbortSignal,
-    /** For a transport that answers a failure as a value (an HTTP error status), how that value ended. */
-    outcomeOf: (value: T) => 'SUCCEEDED' | 'FAILED' = () => 'SUCCEEDED',
+    /**
+     * How the returned value ended (CTKL-01 F-5: from the provider's own terminal signal - a value is never a success merely
+     * because the transport returned it). Absent, a returned value COMPLETED.
+     */
+    endOf: (value: T) => AiProviderCallEnd = () => COMPLETED_END,
+    /** Whether any answer text reached the caller so far (read when the attempt throws: a partial delivery). */
+    outputReceived: () => boolean = () => false,
   ): Promise<T> {
     const attribution = currentAiUsageAttribution();
     if (!attribution) {
@@ -123,7 +183,7 @@ export class AiProviderCallAccounting {
         sourceTurnId: attribution.sourceTurnId ?? correlation?.turn_id ?? null,
         provider: descriptor.provider,
         requestedModel: descriptor.requestedModel,
-        operation: AI_PROVIDER_OPERATION[descriptor.provider],
+        operation: descriptor.operation ?? AI_PROVIDER_OPERATION[descriptor.provider],
         featureFamily: descriptor.featureFamily,
         processingPath: attribution.processingPath ?? null,
         ...(shared ? { sourceWorldId: attribution.sourceWorldId, sourceSharedMaterialId: attribution.sourceSharedMaterialId } : {}),
@@ -134,8 +194,10 @@ export class AiProviderCallAccounting {
     }
     this.signal('begin', 'success');
 
-    const settle = (outcome: AiProviderCallOutcome, usage: NormalizedAiUsage) =>
-      this.settle(descriptor, { callId, userId: attribution.userId, outcome, usage });
+    const settle = (outcome: AiProviderCallOutcome, usage: NormalizedAiUsage, end?: AiProviderCallEnd) =>
+      this.settle(descriptor, {
+        callId, userId: attribution.userId, outcome, usage, ...(descriptor.operation ? { operation: descriptor.operation } : {}), ...(end ? { end } : {}),
+      });
 
     if (signal?.aborted) {
       await settle('CANCELLED_BEFORE_PROVIDER', ABSENT_AI_USAGE);
@@ -146,22 +208,22 @@ export class AiProviderCallAccounting {
       value = await invoke();
     } catch (error) {
       // A failed attempt may still have been billed; nothing says it was free, so its usage is unknown.
-      await settle('FAILED', ABSENT_AI_USAGE);
+      await settle('FAILED', ABSENT_AI_USAGE, { termination: thrownTermination(error, signal), outputReceived: safelyTrue(outputReceived) });
       throw error;
     }
     let usage: NormalizedAiUsage;
-    let outcome: 'SUCCEEDED' | 'FAILED';
+    let end: AiProviderCallEnd;
     try {
       usage = readUsage(value);
     } catch {
       usage = ABSENT_AI_USAGE;
     }
     try {
-      outcome = outcomeOf(value);
+      end = endOf(value);
     } catch {
-      outcome = 'FAILED';
+      end = { termination: 'PROVIDER_FAILED', outputReceived: safelyTrue(outputReceived) };
     }
-    await settle(outcome, usage);
+    await settle(aiProviderCallEndOutcome(end), usage, end);
     return value;
   }
 

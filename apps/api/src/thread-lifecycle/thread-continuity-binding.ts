@@ -1,7 +1,7 @@
 // T-03B3 - the lazy Thread Continuity provider binding seam, mirroring the
 // T-03B1b2 focus binding and the T-03B2b3 Thread binding - and stricter.
 //
-// The real DeepSeek adapter is constructed on the FIRST ACTUAL CALL - never at
+// The real brain adapter is constructed on the FIRST ACTUAL CALL - never at
 // module import, never at API bootstrap, never at service construction, never
 // for a complete replay, an invalid exchange, a partial / legacy exchange, a
 // same-Session already-bound focus, a CU with no independent focus or a
@@ -11,7 +11,7 @@
 // never requires the key. Tests inject a deterministic fake through the same
 // seam, and CI makes no live provider request.
 
-import { loadThreadContinuityDeepSeekConfig, loadThreadContinuityProviderIdentity } from './thread-continuity-provider.config';
+import { loadThreadContinuityBrainConfig, loadThreadContinuityProviderIdentity } from './thread-continuity-provider.config';
 import type {
   ThreadContinuityProvider,
   ThreadContinuityResolutionProposal,
@@ -19,8 +19,9 @@ import type {
   ThreadContinuityScreeningProposal,
   ThreadContinuityScreeningRequest,
 } from './thread-continuity-provider.types';
-import { DeepSeekThreadContinuityProvider } from './deepseek-thread-continuity.provider';
-import { createDeepSeekClient, type DeepSeekJsonClient } from '../model-router/providers/deepseek/deepseek-client';
+import { BrainThreadContinuityProvider } from './brain-thread-continuity.provider';
+import type { AiProviderCallAccounting } from '../ai-usage/ai-provider-call-accounting';
+import { createStructuredBrain } from '../model-router/structured-brain.factory';
 
 /** The Thread-continuity binding actually used for one exchange. */
 export interface ThreadContinuityBinding {
@@ -31,27 +32,25 @@ export interface ThreadContinuityBinding {
 
 export type ThreadContinuityBindingFactory = () => ThreadContinuityBinding;
 
-/** Decorates the transport client the adapter is built with (AI-COST-01 provider-call accounting). */
-export type ThreadContinuityClientDecorator = (client: DeepSeekJsonClient) => DeepSeekJsonClient;
-
 /**
  * The production factory. Calling the returned function reads the provider
  * identity only; the adapter (and the credential) is constructed on the first
  * real screening or resolution call.
  */
-export function deepSeekThreadContinuityBinding(
+export function brainThreadContinuityBinding(
   environment: NodeJS.ProcessEnv,
-  // AI-COST-01: the composition root passes the provider-call accounting decorator for the transport client. S8A-03:
-  // it is required, so no composition of this binding can reach DeepSeek unaccounted.
-  decorateClient: ThreadContinuityClientDecorator,
+  // AI-COST-01: the composition root passes the provider-call accounting; the adapter's client is built through the ONE
+  // structured-brain factory (CROSS-TOPIC-KNOWLEDGE-LINKS-01), so no composition of this binding can reach a brain
+  // unaccounted or through a provider that was not selected.
+  accounting: AiProviderCallAccounting,
 ): ThreadContinuityBindingFactory {
   return () => {
     const identity = loadThreadContinuityProviderIdentity(environment);
-    let adapter: DeepSeekThreadContinuityProvider | undefined;
-    const real = (): DeepSeekThreadContinuityProvider => {
+    let adapter: BrainThreadContinuityProvider | undefined;
+    const real = (): BrainThreadContinuityProvider => {
       if (adapter === undefined) {
-        const config = loadThreadContinuityDeepSeekConfig(environment);
-        adapter = new DeepSeekThreadContinuityProvider(config, decorateClient(createDeepSeekClient(config)));
+        const config = loadThreadContinuityBrainConfig(environment);
+        adapter = new BrainThreadContinuityProvider(config, createStructuredBrain('THREAD_CONTINUITY', config, 'THREAD_CONTINUITY', accounting));
       }
       return adapter;
     };

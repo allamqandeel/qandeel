@@ -161,7 +161,12 @@ function explicitTriggerViolations(world) {
     .replace('When genuine evidence supports disagreement, say so clearly and respectfully instead of agreeing to please. Explain the reason without moralizing, humiliating the user or arguing to win.', '')
     // S8A-02 Round 2 re-anchor (2026-10-21): the approved core v3 paragraph 7 (the Round 2 Copy Gate), the same kind of
     // guidance TO the model; exactly that sentence is excluded too.
-    .replace('When genuine evidence supports disagreement, say so clearly and respectfully instead of agreeing to please. Give your reasons without repeating them, and keep the explanation an important decision needs, without moralizing, humiliating the user or arguing to win.', '');
+    .replace('When genuine evidence supports disagreement, say so clearly and respectfully instead of agreeing to please. Give your reasons without repeating them, and keep the explanation an important decision needs, without moralizing, humiliating the user or arguing to win.', '')
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 re-anchor (E-C, D-CTKL-03, 2026-12-03): the topic knowledge read's wire type carries
+    // the reader's own RECORDED contests as the database answers them (W3-MEGA-U's own term), which is a read of what was
+    // explicitly recorded, not an interception of what the reader types; exactly that one interface is excluded, so any
+    // other occurrence anywhere on the path is still caught.
+    .replace(/export interface ConversationThreadKnowledgeReading \{[\s\S]*?\n\}/u, '');
   if (/disagree|contest|I see it differently|أراه بشكل مختلف/iu.test(path)) out.push('the conversation path interprets what the reader says as a disagreement');
   if (!/onPress=\{\(\) => \{\n\s*void controller\.disagree\(\);/u.test(world.strip)) out.push('the act is not one explicit control');
   return out;

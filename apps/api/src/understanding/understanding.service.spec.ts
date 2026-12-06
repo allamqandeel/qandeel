@@ -6,6 +6,7 @@ import type { HypothesisService } from '../hypothesis/hypothesis.service';
 import type { HypothesisRecord } from '../hypothesis/hypothesis.types';
 import type { EvidenceService } from '../memory/evidence.service';
 import { DataApiError } from '../conversation/supabase-data-api.service';
+import { MemoryDataApiError } from '../memory/memory-data-api.service';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
 import { understandingItemRef, understandingRevision } from './understanding-projection';
@@ -56,7 +57,7 @@ describe('UnderstandingService', () => {
     confidence = { listExactVersionsForTargets: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<ConfidenceRepository>;
     repository = {
       listEvidenceUpdates: jest.fn().mockResolvedValue([]), listLifecycleTransitions: jest.fn().mockResolvedValue([]),
-      listContestsUnderReview: jest.fn().mockResolvedValue([]), recordDisagreement: jest.fn(),
+      listContestsUnderReview: jest.fn().mockResolvedValue([]), recordDisagreement: jest.fn(), recordDisagreementInSession: jest.fn(),
       listContestHistory: jest.fn().mockResolvedValue([]), resolveDisagreement: jest.fn(),
       openDiscussion: jest.fn(), closeDiscussion: jest.fn(), setPublicTopicSource: jest.fn(),
     } as unknown as jest.Mocked<UnderstandingRepository>;
@@ -227,6 +228,42 @@ describe('UnderstandingService', () => {
     const recorded = (over: Record<string, unknown> = {}) => [{ outcome: 'RECORDED', contested_version: 3, reevaluated_version: 4, confidence_evaluation_id: EVAL, ...over }];
     // A recorded contest is under review until the reader resolves it (W3-CORR-U).
     beforeEach(() => repository.listContestsUnderReview.mockResolvedValue([{ hypothesis_id: H1, reevaluation_after_version: 4, created_at: '2026-09-30T10:00:00Z' }]));
+
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-01 option B, INTEL-09; migration 0213): an optional sessionId anchors the
+    // disagreement to the caller's open conversation through the v2 record; the two-key body still takes the v1 record.
+    it('CTKL-01: a disagreement made inside an open conversation takes the Session-anchored record; without a sessionId, the v1 record', async () => {
+      const SESSION = '7c0f3a2e-1b4d-4e5f-8a9b-0c1d2e3f4a5b';
+      hypotheses.listActiveForUser.mockResolvedValue([hypothesis(H1, { version: 3 })]);
+      (repository.recordDisagreementInSession as jest.Mock).mockResolvedValue(recorded());
+      await expect(service.disagree(USER, 'token', understandingItemRef(USER, H1), { commandId: COMMAND, revision: understandingRevision(USER, H1, 3), sessionId: SESSION.toUpperCase() }))
+        .resolves.toEqual({ underReview: true, revision: understandingRevision(USER, H1, 4) });
+      expect(repository.recordDisagreementInSession).toHaveBeenCalledWith('token', COMMAND, H1, 3, SESSION);
+      expect(repository.recordDisagreement).not.toHaveBeenCalled();
+      (repository.recordDisagreement as jest.Mock).mockResolvedValue(recorded());
+      await expect(ask(3)).resolves.toEqual({ underReview: true, revision: understandingRevision(USER, H1, 4) });
+      expect(repository.recordDisagreement).toHaveBeenCalledWith('token', COMMAND, H1, 3);
+      expect(repository.recordDisagreementInSession).toHaveBeenCalledTimes(1);
+    });
+
+    it('CTKL-01: a malformed sessionId, an extra key beside it, or an anchor the database refuses is a 400 and records nothing', async () => {
+      hypotheses.listActiveForUser.mockResolvedValue([hypothesis(H1, { version: 3 })]);
+      for (const body of [
+        { commandId: COMMAND, revision: understandingRevision(USER, H1, 3), sessionId: 'not-a-uuid' },
+        { commandId: COMMAND, revision: understandingRevision(USER, H1, 3), sessionId: 7 },
+        { commandId: COMMAND, revision: understandingRevision(USER, H1, 3), sessionId: '7c0f3a2e-1b4d-4e5f-8a9b-0c1d2e3f4a5b', extra: 1 },
+      ]) {
+        await expect(service.disagree(USER, 'token', understandingItemRef(USER, H1), body)).rejects.toBeInstanceOf(BadRequestException);
+      }
+      expect(repository.recordDisagreementInSession).not.toHaveBeenCalled();
+      expect(repository.recordDisagreement).not.toHaveBeenCalled();
+      (repository.recordDisagreementInSession as jest.Mock).mockRejectedValue(new MemoryDataApiError(400));
+      await expect(service.disagree(USER, 'token', understandingItemRef(USER, H1), { commandId: COMMAND, revision: understandingRevision(USER, H1, 3), sessionId: '7c0f3a2e-1b4d-4e5f-8a9b-0c1d2e3f4a5b' }))
+        .rejects.toMatchObject({ status: 400, response: { code: 'UNDERSTANDING_SESSION_ANCHOR_INVALID' } });
+      (repository.recordDisagreementInSession as jest.Mock).mockRejectedValue(new MemoryDataApiError(503));
+      await expect(service.disagree(USER, 'token', understandingItemRef(USER, H1), { commandId: COMMAND, revision: understandingRevision(USER, H1, 3), sessionId: '7c0f3a2e-1b4d-4e5f-8a9b-0c1d2e3f4a5b' }))
+        .rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(confidenceRuntime.ensureHypothesisVersionEvaluation).not.toHaveBeenCalled();
+    });
 
     it('W3-CORR-U: a replayed command whose contest was since resolved is told the item changed — never "under review"', async () => {
       hypotheses.listActiveForUser.mockResolvedValue([hypothesis(H1, { version: 4, status: 'MIXED' })]);

@@ -16,8 +16,8 @@
  * payload that fails runtime validation throws instead of returning a partial
  * or invented value.
  */
-import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot } from '@qandeel/runtime';
-import { decodeCommittedUnitsResponse, decodeLiveFocusEventsResponse, decodeSessionTemporalSnapshot, type WireRejectionReason } from './temporal-wire';
+import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot, SessionTemporalSnapshotV2 } from '@qandeel/runtime';
+import { decodeCommittedUnitsResponse, decodeLiveFocusEventsResponse, decodeSessionTemporalSnapshot, decodeSessionTemporalSnapshotV2, type WireRejectionReason } from './temporal-wire';
 
 /** The maximum catch-up page the server accepts. */
 export const MAX_TEMPORAL_EVENT_PAGE = 256;
@@ -102,6 +102,19 @@ export class TemporalApiClient {
   async fetchSessionTemporalState(sessionId: string): Promise<SessionTemporalSnapshot> {
     const body = await this.get(`${this.base(sessionId)}/temporal`);
     const decoded = decodeSessionTemporalSnapshot(body);
+    if (!decoded.ok) throw new TemporalTransportError({ kind: 'INVALID_PAYLOAD', reason: decoded.reason, detail: decoded.detail });
+    assertRequestedSession(sessionId, decoded.value.sessionId, 'snapshot');
+    return decoded.value;
+  }
+
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 (amendment C-2.5): `GET /conversation/sessions/:sessionId/temporal/v2` - the same
+   * snapshot plus the person's World Semantic Clock version (`worldVersion`), under the same Session binding and the same
+   * fail-closed rules. v1 above is untouched for every caller that does not ask for the revision.
+   */
+  async fetchSessionTemporalStateV2(sessionId: string): Promise<SessionTemporalSnapshotV2> {
+    const body = await this.get(`${this.base(sessionId)}/temporal/v2`);
+    const decoded = decodeSessionTemporalSnapshotV2(body);
     if (!decoded.ok) throw new TemporalTransportError({ kind: 'INVALID_PAYLOAD', reason: decoded.reason, detail: decoded.detail });
     assertRequestedSession(sessionId, decoded.value.sessionId, 'snapshot');
     return decoded.value;

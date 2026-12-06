@@ -1,6 +1,8 @@
 // S8A-04 CP2: recall and placement run on DeepSeek Flash only, through the shared DeepSeek client and its SYNTHETIC_ONLY
 // qualification gate, like the CP1 reading. The provider and the model are fixed in code; zero retries.
-import { assertDeepSeekFlashSelection, DEEPSEEK_FLASH_MODEL, requireDeepSeekQualification } from '../model-router/providers/deepseek/deepseek-client';
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the brain is the selected one (OPENAI, GPT-6 Luna, or DEEPSEEK; no default,
+// no fallback), read through the ONE brain-role registry; this file keeps only the role's own bounds and identities.
+import { loadBrainRole, type BrainRoleConfig } from '../model-router/brain-provider';
 
 /** Recall's own bound (§3.2): never longer than the slack the turn has, which is at most 2.5 s. */
 export const SHARED_KNOWLEDGE_RECALL_TIMEOUT_MS = 2_500;
@@ -8,30 +10,23 @@ export const SHARED_KNOWLEDGE_RECALL_MAX_OUTPUT_TOKENS = 120;
 export const DEFAULT_SHARED_SPATIAL_PLACEMENT_TIMEOUT_MS = 15_000;
 export const SHARED_SPATIAL_PLACEMENT_MAX_OUTPUT_TOKENS = 512;
 
-export interface SharedSocialMemoryDeepSeekConfig {
-  provider: 'DEEPSEEK';
-  apiKey: string;
-  model: typeof DEEPSEEK_FLASH_MODEL;
+export interface SharedSocialMemoryBrainConfig extends BrainRoleConfig {
   timeoutMs: number;
   maxOutputTokens: number;
   maxRetries: 0;
 }
 
-export function loadSharedKnowledgeRecallDeepSeekConfig(environment: NodeJS.ProcessEnv = process.env): SharedSocialMemoryDeepSeekConfig {
-  assertDeepSeekFlashSelection(environment, 'SHARED_KNOWLEDGE_RECALL');
-  const apiKey = requireDeepSeekQualification(environment, 'the Shared knowledge recall');
+export function loadSharedKnowledgeRecallBrainConfig(environment: NodeJS.ProcessEnv = process.env): SharedSocialMemoryBrainConfig {
   return {
-    provider: 'DEEPSEEK', apiKey, model: DEEPSEEK_FLASH_MODEL, timeoutMs: SHARED_KNOWLEDGE_RECALL_TIMEOUT_MS,
+    ...loadBrainRole(environment, 'SHARED_KNOWLEDGE_RECALL'), timeoutMs: SHARED_KNOWLEDGE_RECALL_TIMEOUT_MS,
     maxOutputTokens: SHARED_KNOWLEDGE_RECALL_MAX_OUTPUT_TOKENS, maxRetries: 0,
   };
 }
 
-export function loadSharedSpatialPlacementDeepSeekConfig(environment: NodeJS.ProcessEnv = process.env): SharedSocialMemoryDeepSeekConfig {
-  assertDeepSeekFlashSelection(environment, 'SHARED_SPATIAL_PLACEMENT');
+export function loadSharedSpatialPlacementBrainConfig(environment: NodeJS.ProcessEnv = process.env): SharedSocialMemoryBrainConfig {
   const timeoutMs = readTimeout(environment.SHARED_SPATIAL_PLACEMENT_TIMEOUT_MS);
-  const apiKey = requireDeepSeekQualification(environment, 'the Shared spatial placement');
   return {
-    provider: 'DEEPSEEK', apiKey, model: DEEPSEEK_FLASH_MODEL, timeoutMs,
+    ...loadBrainRole(environment, 'SHARED_SPATIAL_PLACEMENT'), timeoutMs,
     maxOutputTokens: SHARED_SPATIAL_PLACEMENT_MAX_OUTPUT_TOKENS, maxRetries: 0,
   };
 }
@@ -44,11 +39,9 @@ export function loadSharedSpatialPlacementDeepSeekConfig(environment: NodeJS.Pro
 export const SHARED_DISCLOSURE_JUDGE_TIMEOUT_MS = 6_000;
 export const SHARED_DISCLOSURE_JUDGE_MAX_OUTPUT_TOKENS = 600;
 
-export function loadSharedDisclosureJudgeDeepSeekConfig(environment: NodeJS.ProcessEnv = process.env): SharedSocialMemoryDeepSeekConfig {
-  assertDeepSeekFlashSelection(environment, 'SHARED_DISCLOSURE_JUDGE');
-  const apiKey = requireDeepSeekQualification(environment, 'the Shared disclosure judge');
+export function loadSharedDisclosureJudgeBrainConfig(environment: NodeJS.ProcessEnv = process.env): SharedSocialMemoryBrainConfig {
   return {
-    provider: 'DEEPSEEK', apiKey, model: DEEPSEEK_FLASH_MODEL, timeoutMs: SHARED_DISCLOSURE_JUDGE_TIMEOUT_MS,
+    ...loadBrainRole(environment, 'SHARED_DISCLOSURE_JUDGE'), timeoutMs: SHARED_DISCLOSURE_JUDGE_TIMEOUT_MS,
     maxOutputTokens: SHARED_DISCLOSURE_JUDGE_MAX_OUTPUT_TOKENS, maxRetries: 0,
   };
 }

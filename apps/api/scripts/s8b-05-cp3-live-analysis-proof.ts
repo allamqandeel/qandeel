@@ -40,7 +40,8 @@ import { CuSegmentationProviderError, type CuSegmentationProvider, type CuSegmen
 import { DatabaseBackgroundPermitGate } from '../src/live-analysis/background-permits';
 import { DatabasePostResponseBackgroundGate } from '../src/live-analysis/post-response-background-gate';
 import { CallAnalysisRepository } from '../src/live-analysis/call-analysis.repository';
-import { CallAnalysisWorker, type CallAnalysisObservation, type CallAnalysisStart } from '../src/live-analysis/call-analysis.worker';
+import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs, type CallAnalysisObservation, type CallAnalysisStart } from '../src/live-analysis/call-analysis.worker';
+import { callAnalysisChainTimeouts } from '../src/conversation/conversation.module';
 import { ConversationSemanticEstablishmentService } from '../src/live-focus/conversation-semantic-establishment.service';
 import { ConversationSemanticRuntimeRepository } from '../src/live-focus/conversation-semantic-runtime.repository';
 import { FakeThreadContinuityProvider } from '../src/thread-lifecycle/fake-thread-continuity.provider';
@@ -159,7 +160,9 @@ const tracer = {
  * PostgREST's service_role hop, as a shim: the same definer, the same role, JSON values, the same error identity.
  * S8B05_CP3_RPC_RTT_MS adds a fixed delay to every RPC: the hosted hop's round trip, which loopback does not have.
  */
-const RPC_NAME = /^(?:server_[a-z0-9_]+|commit_conversation_units_call_half_v1|commit_finalized_exchange_with_full_semantic_chain_v1|get_conversation_full_semantic_integrated_batch_snapshot_v1|get_conversation_full_semantic_runtime_context_v1|get_conversation_thread_identity_dossier_page_v1)$/u;
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0222, Addendum D; declared): the repository commits through the v2
+// half and FINAL coordinators (v1 without the Same-SP sequence argument); v1 is executable by no role, so the allowlist names v2.
+const RPC_NAME = /^(?:server_[a-z0-9_]+|commit_conversation_units_call_half_v2|commit_finalized_exchange_with_full_semantic_chain_v2|get_conversation_full_semantic_integrated_batch_snapshot_v1|get_conversation_full_semantic_runtime_context_v1|get_conversation_thread_identity_dossier_page_v1)$/u;
 const RPC_RTT_MS = Number(process.env.S8B05_CP3_RPC_RTT_MS ?? 0);
 class PgServiceRoleRpc {
   calls = 0;
@@ -284,12 +287,17 @@ const percentile = (values: readonly number[], p: number): number | null => {
 const summary = (values: readonly number[]) => ({ n: values.length, p50: percentile(values, 50), p95: percentile(values, 95), max: values.length ? Math.round(Math.max(...values)) : null });
 
 /** The RPCs the analysis runtime makes (the synthetic driver's own commands are left out of the breakdown). */
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0222, Addendum D; declared): the repository commits through the v2
+// half and FINAL coordinators (v1 without the Same-SP sequence argument); v1 is executable by no role, so the allowlist names v2.
 const STAGE_OF_RPC: Record<string, string> = {
   server_read_call_analysis_turns_v1: 'readTurns',
   get_conversation_full_semantic_integrated_batch_snapshot_v1: 'snapshotRead',
   get_conversation_full_semantic_runtime_context_v1: 'contextRead',
   get_conversation_thread_identity_dossier_page_v1: 'dossierRead',
-  commit_conversation_units_call_half_v1: 'commitRpc',
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B (migration 0226; declared): the worker commits through the claim-fenced
+  // wrappers, so the commit stage is keyed on the names production calls (v2 is now reached only inside them).
+  server_commit_call_analysis_half_v1: 'commitRpc',
+  server_commit_finalized_exchange_v1: 'commitRpc',
 };
 const STAGE_OF_PROVIDER: Record<string, string> = {
   PROVIDER_SEGMENTATION: 'segmentation', PROVIDER_FOCUS: 'focus', PROVIDER_THREAD: 'thread', PROVIDER_CONTINUITY: 'continuity',
@@ -311,7 +319,7 @@ function userHalfStages(
 ): UserHalfStages[] {
   const out: UserHalfStages[] = [];
   for (const t of timings) {
-    const mine = observations.filter((o) => o.sessionId === t.session);
+    const mine = observations.filter((o) => 'sessionId' in o && o.sessionId === t.session);
     const isThis = (o: CallAnalysisObservation) => 'callTurnIndex' in o && o.callTurnIndex === t.idx && 'half' in o && o.half === 'USER';
     const est = mine.find((o) => o.kind === 'ESTABLISHED' && isThis(o));
     if (!est) continue;
@@ -412,11 +420,14 @@ function analysisWorker(serviceApi: SupabaseServiceRoleApiService, prov: Provide
   );
   // The same service, its two entry points run inside the item's measurement scope (nothing else changes).
   const measured: Pick<ConversationSemanticEstablishmentService, 'establishCallHalf' | 'establishExchange'> = {
-    establishCallHalf: (userId, item, turn) => tracer.item.run({ session: turn.session_id }, () => semantic.establishCallHalf(userId, item, turn)),
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B (migration 0226; declared): the worker's options carry the item's claim
+    // token, which the fenced half commit requires; the measuring wrapper passes them through (it dropped them before).
+    establishCallHalf: (userId, item, turn, options) => tracer.item.run({ session: turn.session_id }, () => semantic.establishCallHalf(userId, item, turn, options)),
     establishExchange: (userId, turn, reply, options) => tracer.item.run({ session: turn.session_id }, () => semantic.establishExchange(userId, turn, reply, options)),
   };
   return new CallAnalysisWorker({
     store: new CallAnalysisRepository(serviceApi), semantic: measured, permits, safety: endedCallSafety(), start,
+    maxClaimHoldMs: callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts()),
     observe: (o) => { observations.push({ ...o, instance } as unknown as CallAnalysisObservation); onObserve?.(o); },
     now,
   });
@@ -711,7 +722,9 @@ async function main(): Promise<void> {
         adoptedAtActivation === preCall.length, `${adoptedAtActivation}/${preCall.length}`);
       // M2: each closed exchange's post-response delivery, never awaited by the call. Not entered in time, a delivery is
       // retried as the stream's reclaim would retry it: delayed, never dropped (bounded here so a defect fails the proof).
-      const postGate = mode.postResponse ? new DatabasePostResponseBackgroundGate(serviceApi, new DatabaseBackgroundPermitGate(serviceApi)) : null;
+      // CTKL-01 AEA (Product Owner, 2026-12-05): the real gate is permit-only now - the session lease is no longer taken
+      // for a delivery (only its short clock-advancing writes take the session write lease, which this model does not run).
+      const postGate = mode.postResponse ? new DatabasePostResponseBackgroundGate(new DatabaseBackgroundPermitGate(serviceApi)) : null;
       const postJobs: Array<Promise<boolean>> = [];
       const postResponse = postGate ? (x: Call) => {
         postJobs.push((async () => {
@@ -760,7 +773,7 @@ async function main(): Promise<void> {
       if (mode.start) {
         const at = (o: CallAnalysisObservation) => o.at;
         const userHalf = (kind: CallAnalysisObservation['kind'], t: TurnTiming) =>
-          observations.find((o) => o.kind === kind && o.sessionId === t.session && 'callTurnIndex' in o && o.callTurnIndex === t.idx && 'half' in o && o.half === 'USER'
+          observations.find((o) => o.kind === kind && 'sessionId' in o && o.sessionId === t.session && 'callTurnIndex' in o && o.callTurnIndex === t.idx && 'half' in o && o.half === 'USER'
             && (o.kind !== 'PERMIT' || o.granted));
         // Named for what it measures: the commit to the USER half's permit GRANTED (the provider work starts after it;
         // commitToFirstProviderCallMs below is the first provider call itself).

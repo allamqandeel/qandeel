@@ -46,6 +46,7 @@
  * a row, so the record becomes playable once the writer (or recovery) has sealed it. Nothing else re-reads after a call.
  */
 import type {
+  ConversationAnalysisState,
   ConversationExchangeView,
   ConversationFinishedCallView,
   ConversationHistoryOutcome,
@@ -129,8 +130,12 @@ export interface ConversationControllerOptions {
   readonly transport: ConversationTransport;
   /** The runtime generation's own liveness check. An answer arriving after retirement changes nothing. */
   readonly isCurrent: () => boolean;
-  /** A reply was committed: ask the Analysis owners to catch up now. Never a second store writer. */
-  readonly onReplyCommitted: () => void;
+  /**
+   * A reply was committed: ask the Analysis owners to catch up now. Never a second store writer. CTKL-01 T6-B5: when the
+   * server stated that the exchange's analysis is still PENDING (durably queued; the reply itself is final), the call says
+   * so - the catch-up will not find that exchange's analysis yet, and nothing is to be sent again for it.
+   */
+  readonly onReplyCommitted: (reply?: { readonly analysisPending: true }) => void;
   /** Mints a submission key. Injectable so a test can name keys; production uses the default. */
   readonly newSubmissionKey?: () => string;
   readonly setTimer?: (callback: () => void, ms: number) => unknown;
@@ -225,6 +230,11 @@ export function createConversationController(options: ConversationControllerOpti
   let retired = false;
   let historyRequested = false;
   let newestRead: Promise<void> | null = null;
+  /**
+   * CTKL-01 (QAN-BL-VOICE-10): a refresh asked for while a read is in flight (a call's REPLY_END, its turn) may concern a
+   * state the in-flight read began before - so ONE more read follows it, never a doubled one in parallel.
+   */
+  let newestAgain = false;
   let confirmationTimer: unknown = null;
   /** Committed PENDING turns under re-check, by user-turn id. An entry is never removed, so its count holds. */
   const rechecks = new Map<string, { count: number; timer: unknown; inFlight: boolean }>();
@@ -316,12 +326,19 @@ export function createConversationController(options: ConversationControllerOpti
   /** Is `key` still the unresolved submission? Every late answer is checked against this. */
   const owns = (key: string) => state.submission !== null && state.submission.key === key;
 
-  /** The server confirmed the committed turn: it becomes history and the composer is freed. */
-  function commit(key: string, exchange: ConversationExchangeView): void {
+  /**
+   * The server confirmed the committed turn: it becomes history and the composer is freed. T6-B5: an answer whose analysis
+   * is PENDING is a complete answer too - the reply is shown, nothing is re-sent, and the catch-up is told it is pending.
+   * R3 (review B5): ABANDONED is complete and final as well - nothing is pending, so the catch-up is told nothing more.
+   */
+  function commit(key: string, exchange: ConversationExchangeView, analysis?: ConversationAnalysisState): void {
     if (!owns(key)) return;
     stopConfirmationWindow();
     update({ exchanges: mergeExchanges(state.exchanges, [exchange]), submission: null, draft: '' });
-    if (exchange.replyState === 'COMPLETED') onReplyCommitted();
+    if (exchange.replyState === 'COMPLETED') {
+      if (analysis === 'PENDING') onReplyCommitted({ analysisPending: true });
+      else onReplyCommitted();
+    }
   }
 
   /**
@@ -359,7 +376,7 @@ export function createConversationController(options: ConversationControllerOpti
     if (!live() || !owns(key)) return;
     switch (outcome.kind) {
       case 'ANSWERED':
-        commit(key, outcome.exchange);
+        commit(key, outcome.exchange, outcome.analysis);
         return;
       case 'REFUSED':
       case 'NOT_ISSUED':
@@ -385,9 +402,12 @@ export function createConversationController(options: ConversationControllerOpti
     void transport.submitTurn(sessionId, { content, idempotencyKey: key }).then((outcome) => apply(content, key, outcome));
   }
 
-  /** Read the newest page. A read already in flight is shared, never doubled. */
-  function readNewest(): Promise<void> {
-    if (newestRead !== null) return newestRead;
+  /** Read the newest page. A read already in flight is shared, never doubled; `fresh` asks for one more read after it. */
+  function readNewest(fresh = false): Promise<void> {
+    if (newestRead !== null) {
+      if (fresh) newestAgain = true;
+      return newestRead;
+    }
     newestRead = transport.readHistory(sessionId).then((read) => {
       newestRead = null;
       if (!live()) return;
@@ -405,6 +425,10 @@ export function createConversationController(options: ConversationControllerOpti
       }
       // A read that could not answer still counts: a PREPARING record is asked about again, within the bound.
       watchPreparing();
+      if (newestAgain) {
+        newestAgain = false;
+        if (live()) void readNewest();
+      }
     });
     return newestRead;
   }
@@ -420,7 +444,7 @@ export function createConversationController(options: ConversationControllerOpti
     ensureHistory() {
       if (!live()) return;
       historyRequested = true;
-      void readNewest();
+      void readNewest(state.history === 'READY');
     },
     retryHistory() {
       if (!live() || !historyRequested || state.history !== 'UNAVAILABLE') return;

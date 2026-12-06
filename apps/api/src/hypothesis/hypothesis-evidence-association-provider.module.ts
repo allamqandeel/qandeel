@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
 import { FakeHypothesisEvidenceAssociationProvider } from './fake-hypothesis-evidence-association.provider';
-import { DeepSeekHypothesisEvidenceAssociationProvider } from './deepseek-hypothesis-evidence-association.provider';
-import { loadHypothesisEvidenceAssociationDeepSeekConfig } from './hypothesis-evidence-association-provider.config';
-import { accountedDeepSeekChatCompletionsClient } from '../ai-usage/accounted-provider-clients';
-import { createDeepSeekClient } from '../model-router/providers/deepseek/deepseek-client';
+import { BrainHypothesisEvidenceAssociationProvider } from './brain-hypothesis-evidence-association.provider';
+import { loadHypothesisEvidenceAssociationBrainConfig } from './hypothesis-evidence-association-provider.config';
+import { createStructuredBrain } from '../model-router/structured-brain.factory';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import { HYPOTHESIS_EVIDENCE_ASSOCIATION_PROVIDER, type HypothesisEvidenceAssociationProvider } from './hypothesis-evidence-association-provider.types';
 
@@ -11,9 +10,8 @@ export function createConfiguredHypothesisEvidenceAssociationProvider(environmen
   if (environment.NODE_ENV === 'test') return new FakeHypothesisEvidenceAssociationProvider();
   // AI-COST-01: every proposal attempt passes the one accounting boundary. S8A-03: DeepSeek Flash, behind the
   // SYNTHETIC_ONLY qualification gate; this is the adapter's only composition.
-  const config = loadHypothesisEvidenceAssociationDeepSeekConfig(environment);
-  return new DeepSeekHypothesisEvidenceAssociationProvider(config, accountedDeepSeekChatCompletionsClient(
-    createDeepSeekClient(config), 'HYPOTHESIS_EVIDENCE_ASSOCIATION', productionAiProviderCallAccounting()));
+  const config = loadHypothesisEvidenceAssociationBrainConfig(environment);
+  return new BrainHypothesisEvidenceAssociationProvider(config, createStructuredBrain('HYPOTHESIS_EVIDENCE_ASSOCIATION', config, 'HYPOTHESIS_EVIDENCE_ASSOCIATION', productionAiProviderCallAccounting()));
 }
 /**
  * Defers association-provider construction to the first proposal, for the same reason as

@@ -1,9 +1,36 @@
-import{randomUUID}from'node:crypto';import{PersonalUnderstandingCaptureService}from'../personal-understanding/personal-understanding-capture.service';import{Inject,Injectable,Optional}from'@nestjs/common';import{BackgroundIntelligenceAuthorityService}from'../background-intelligence/background-intelligence-authority.service';import type{BackgroundIntelligenceExecutionContext}from'../background-intelligence/background-intelligence-authority.service';import{BackgroundIntelligenceEnrichmentService}from'../background-intelligence/background-intelligence-enrichment.service';import{HypothesisGenerationIntentExtractionService}from'../hypothesis/hypothesis-generation-intent-extraction.service';import type{AuthorizedHypothesisGenerationIntent}from'../hypothesis/hypothesis-generation-intent-authority.types';import{HypothesisGenerationRequestAssemblerService}from'../hypothesis/hypothesis-generation-request-assembler.service';import{HYPOTHESIS_CANDIDATE_GENERATOR,type BoundHypothesisCandidateGenerator}from'../hypothesis/hypothesis-candidate-generator-provider.types';import type{HimHypothesisGenerationContext}from'../hypothesis/him-hypothesis-generation-context';import type{HypothesisEvidenceAssociationSnapshot}from'../hypothesis/hypothesis-evidence-association.types';import{isValidRuntimeEventEnvelope,type RuntimeEventEnvelope}from'../runtime-events/runtime-event.types';import{recoverAssociationResult,toDurableAssociationResult}from'./durable-association-result';import type{AssociationRecovery,DurableAssociationResult}from'./durable-association-result';import{recoverConfidenceBatchResult}from'./durable-confidence-batch-result';import{recoverCandidateProviderResult,recoverHypothesisPersistenceResult}from'./durable-generation-result';import type{CandidateProviderRecovery,DurableCandidateProviderResult}from'./durable-generation-result';import{recoverHimBrainContextResult}from'./durable-him-brain-context-result';import type{DurableHimBrainContextResult}from'./durable-him-brain-context-result';import{recoverHypothesisUpdateBatchResult}from'./durable-hypothesis-update-batch-result';import{recoverDurableIntentProviderResult}from'./durable-intent-provider-result';import{ModelAssistedHypothesisAssociationService}from'./model-assisted-hypothesis-association.service';import{PostResponseIntelligenceRepository}from'./post-response-intelligence.repository';import{POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_OUTCOME,POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_STAGE}from'./post-response-provider-budget';import type{PostResponseProviderBudget}from'./post-response-provider-budget';import{PostResponseProviderBudgetService}from'./post-response-provider-budget.service';import{classifyOperationalFailure}from'../observability/operational-failure';import{TelemetryService}from'../observability/telemetry.service';import type{ConfidenceBatchCommandStatus,HimBrainContextCommandStatus,IntelligenceEffect,IntelligenceEffectState,IntelligenceExecution}from'./post-response-intelligence.types';import{SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED}from'../hypothesis/hypothesis-subject-grounding.types';import type{AuthorizedSubjectGroundingUniverse}from'../hypothesis/hypothesis-subject-grounding.types';
+import{randomUUID}from'node:crypto';import{isRecoverableInterruption}from'./post-response-interruption';import{PersonalUnderstandingCaptureService}from'../personal-understanding/personal-understanding-capture.service';import{Inject,Injectable,Optional}from'@nestjs/common';import{BackgroundIntelligenceAuthorityService}from'../background-intelligence/background-intelligence-authority.service';import type{BackgroundIntelligenceExecutionContext}from'../background-intelligence/background-intelligence-authority.service';import{BackgroundIntelligenceEnrichmentService}from'../background-intelligence/background-intelligence-enrichment.service';import{HypothesisGenerationIntentExtractionService}from'../hypothesis/hypothesis-generation-intent-extraction.service';import type{AuthorizedHypothesisGenerationIntent}from'../hypothesis/hypothesis-generation-intent-authority.types';import{HypothesisGenerationRequestAssemblerService}from'../hypothesis/hypothesis-generation-request-assembler.service';import{HYPOTHESIS_CANDIDATE_GENERATOR,type BoundHypothesisCandidateGenerator}from'../hypothesis/hypothesis-candidate-generator-provider.types';import type{HimHypothesisGenerationContext}from'../hypothesis/him-hypothesis-generation-context';import type{HypothesisEvidenceAssociationSnapshot}from'../hypothesis/hypothesis-evidence-association.types';import{isValidRuntimeEventEnvelope,type RuntimeEventEnvelope}from'../runtime-events/runtime-event.types';import{recoverAssociationResult,toDurableAssociationResult}from'./durable-association-result';import type{AssociationRecovery,DurableAssociationResult}from'./durable-association-result';import{recoverConfidenceBatchResult}from'./durable-confidence-batch-result';import{recoverCandidateProviderResult,recoverHypothesisPersistenceResult}from'./durable-generation-result';import type{CandidateProviderRecovery,DurableCandidateProviderResult}from'./durable-generation-result';import{recoverHimBrainContextResult}from'./durable-him-brain-context-result';import type{DurableHimBrainContextResult}from'./durable-him-brain-context-result';import{recoverHypothesisUpdateBatchResult}from'./durable-hypothesis-update-batch-result';import{recoverDurableIntentProviderResult}from'./durable-intent-provider-result';import{ModelAssistedHypothesisAssociationService}from'./model-assisted-hypothesis-association.service';import{PostResponseIntelligenceRepository}from'./post-response-intelligence.repository';import{POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_OUTCOME,POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_STAGE}from'./post-response-provider-budget';import type{PostResponseProviderBudget,PostResponseProviderEffect}from'./post-response-provider-budget';import{PostResponseProviderBudgetService}from'./post-response-provider-budget.service';import{classifyOperationalFailure}from'../observability/operational-failure';import{TelemetryService}from'../observability/telemetry.service';import type{ConfidenceBatchCommandStatus,HimBrainContextCommandStatus,IntelligenceEffect,IntelligenceEffectState,IntelligenceExecution,PostResponseDispatchOptions,RecoverableIntelligenceEffect}from'./post-response-intelligence.types';import{POST_RESPONSE_DELIVERY_CEILING,POST_RESPONSE_FRONTIER_FINAL_STAGES,POST_RESPONSE_FRONTIER_NOT_ESTABLISHED_OUTCOME,POST_RESPONSE_RECOVERY_EXHAUSTED_STAGE_SUFFIX,RECOVERABLE_INTELLIGENCE_EFFECTS}from'./post-response-intelligence.types';import{SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED}from'../hypothesis/hypothesis-subject-grounding.types';import type{AuthorizedSubjectGroundingUniverse}from'../hypothesis/hypothesis-subject-grounding.types';
 
+type ProviderEffectOpening='OPEN'|'LOST'|'PROVIDER_BUDGET_EXHAUSTED'|'RECOVERY_EXHAUSTED';
 @Injectable()
 export class PostResponseIntelligenceDispatcherService{
  constructor(private readonly ledger:PostResponseIntelligenceRepository,private readonly authority:BackgroundIntelligenceAuthorityService,private readonly enrichment:BackgroundIntelligenceEnrichmentService,private readonly extraction:HypothesisGenerationIntentExtractionService,private readonly assembler:HypothesisGenerationRequestAssemblerService,@Inject(HYPOTHESIS_CANDIDATE_GENERATOR)private readonly generator:BoundHypothesisCandidateGenerator,private readonly association:ModelAssistedHypothesisAssociationService,private readonly providerBudget:PostResponseProviderBudgetService,@Optional()private readonly telemetry?:TelemetryService,@Optional()private readonly understanding?:PersonalUnderstandingCaptureService){}
- async dispatch(raw:string):Promise<boolean>{let event:RuntimeEventEnvelope;try{event=JSON.parse(raw)as RuntimeEventEnvelope;}catch{return true;}if(!isValidRuntimeEventEnvelope(event))return true;if(event.event_type!=='ConversationTurnCompleted')return true;const v2=event.event_version==='2.0';const execution=await this.ledger.acquire({id:randomUUID(),eventId:event.event_id,userId:event.subject_user_id,sessionId:event.subject_session_id,sourceTurnId:event.subject_turn_id,eventVersion:event.event_version,processingPath:(event.payload.processing_path??null)as'FAST'|'DEEP'|null,safetyDisposition:v2?event.payload.safety_disposition as'ALLOW'|'GUIDED'|'BLOCK':null});if(execution.state!=='RUNNING')return true;const effects=await this.ledger.effects(execution.id);if(effects.some(effect=>effect.state==='CLAIMED'))return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','EFFECT_RECOVERY');if(execution.attempt_count>=5)return this.terminal(execution,'QUARANTINED','MAX_ATTEMPTS','DELIVERY');if(!v2)return this.terminal(execution,'SKIPPED','LEGACY_UNSUPPORTED','VALIDATION');const authorized=await this.authority.authorize(event);if(authorized.outcome!=='AUTHORIZED'||!authorized.context)return this.terminal(execution,'QUARANTINED',authorized.outcome==='NOT_AUTHORIZED_OWNER_MISMATCH'?'CANONICAL_MISMATCH':'AUTHORITY_REJECTED','AUTHORITY');if(execution.safety_disposition!=='ALLOW')return this.terminal(execution,'SKIPPED','SAFETY_SKIPPED','SAFETY');const context=authorized.context;const turn=await this.enrichment.readCanonicalSourceTurn(context);if(turn.processing_path!==execution.processing_path)return this.terminal(execution,'QUARANTINED','CANONICAL_MISMATCH','CANONICAL_REREAD');
+ async dispatch(raw:string,options?:PostResponseDispatchOptions):Promise<boolean>{let event:RuntimeEventEnvelope;try{event=JSON.parse(raw)as RuntimeEventEnvelope;}catch{return true;}if(!isValidRuntimeEventEnvelope(event))return true;if(event.event_type!=='ConversationTurnCompleted')return true;const v2=event.event_version==='2.0';const execution=await this.ledger.acquire({id:randomUUID(),eventId:event.event_id,userId:event.subject_user_id,sessionId:event.subject_session_id,sourceTurnId:event.subject_turn_id,eventVersion:event.event_version,processingPath:(event.payload.processing_path??null)as'FAST'|'DEEP'|null,safetyDisposition:v2?event.payload.safety_disposition as'ALLOW'|'GUIDED'|'BLOCK':null});if(execution.state!=='RUNNING')return true;let effects=await this.ledger.effects(execution.id);
+   // CTKL-01 C-16 (QAN-BL-INTEL-13; migration 0224): an effect an earlier delivery of THIS execution left CLAIMED is no
+   // longer a quarantine of everything after it. This delivery is the execution's current owner (its attempt number,
+   // execution.attempt_count, is the fence epoch every command below carries), and it recovers that ONE interrupted
+   // effect at most ONCE: MEMORY_WRITE from its durable outcome (never a blind replay), a provider effect by re-running
+   // its ONE provider request through the QIR-005 recovery slot, persistence by re-running its one atomic command. More
+   // than one CLAIMED effect, a CLAIMED managed effect, or a claim not held by an EARLIER attempt is impossible under the
+   // sequential DAG and stays the integrity quarantine. An effect whose one recovery was itself interrupted is RE-DRIVEN
+   // AUTOMATICALLY by this delivery (Task 6 OC outcome 2, 0230): the database clears the used recovery under the fence and
+   // audits it, and the effect is recovered once more through the same commands - at most once per delivery, never at the
+   // delivery ceiling, so at most twice in the execution's life (0224's re-drive bound). A stale delivery is fenced by the database:
+   // it reads the existing "lost" answers and never claims, completes, writes or finishes after this one took over.
+   const interruption=interruptedEffect(effects,execution.attempt_count);
+   if(interruption==='INDETERMINATE')return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','EFFECT_RECOVERY');
+   // The delivery ceiling still wins: at the last attempt nothing is recovered (the CLAIMED row stays, observable).
+   if(interruption&&execution.attempt_count>=5)return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','EFFECT_RECOVERY');
+   if(execution.attempt_count>=5)return this.terminal(execution,'QUARANTINED','MAX_ATTEMPTS','DELIVERY');
+   // A committed MEMORY_WRITE completes from durable state even after a second interruption, so only the database decides it
+   // (openMemoryWrite re-drives it only when the database answers RECOVERY_EXHAUSTED: nothing committed). Every other exhausted
+   // effect is re-driven here, BEFORE the provider budget is reconstructed below from the re-read durable ledger - so its
+   // recovery slot is the one 0224's cleared recovered_from_attempt now grants, never a slot raised at runtime.
+   if(interruption?.exhausted&&interruption.effect!=='MEMORY_WRITE'){
+    const redriven=await this.redriveAutomatically(execution,interruption.effect);
+    if(redriven==='FENCED')return true;
+    if(redriven!=='REDRIVEN')return this.recoveryExhausted(execution,interruption.effect);
+    effects=await this.ledger.effects(execution.id);}
+   const interrupted=interruption?.effect;const owner=execution.attempt_count;if(!v2)return this.terminal(execution,'SKIPPED','LEGACY_UNSUPPORTED','VALIDATION');const authorized=await this.authority.authorize(event);if(authorized.outcome!=='AUTHORIZED'||!authorized.context)return this.terminal(execution,'QUARANTINED',authorized.outcome==='NOT_AUTHORIZED_OWNER_MISMATCH'?'CANONICAL_MISMATCH':'AUTHORITY_REJECTED','AUTHORITY');if(execution.safety_disposition!=='ALLOW')return this.terminal(execution,'SKIPPED','SAFETY_SKIPPED','SAFETY');const context=authorized.context;const turn=await this.enrichment.readCanonicalSourceTurn(context);if(turn.processing_path!==execution.processing_path)return this.terminal(execution,'QUARANTINED','CANONICAL_MISMATCH','CANONICAL_REREAD');
    // INTEL-TM-01 (CC-4): the ONE fail-soft step. For every ALLOW execution, after the canonical reread and before any
    // step that can end the execution early, the reader's withdrawal housekeeping runs once (no provider, no effect key,
    // no retry of its own). It decides no reliance - that is read from committed facts by every consumer - so its failure
@@ -23,9 +50,10 @@ export class PostResponseIntelligenceDispatcherService{
   //
   // Both CLAIMED and COMPLETED provider effects count as spent, and a spent slot
   // is never refunded: after a durable claim the runtime can never prove that no
-  // external provider request was emitted. A pre-existing CLAIMED effect is not
-  // replayed here either - it already quarantined above under the canonical
-  // indeterminate-effect rule.
+  // external provider request was emitted. CTKL-01 C-16: an interrupted provider
+  // effect re-runs its ONE request only through the separate, bounded recovery
+  // slot (one per interrupted provider effect, reconstructed from the same
+  // durable snapshot), never through a refunded slot.
   const budget=this.providerBudget.open(effects,execution.processing_path);
   // QHIA-012 Brain Context materialization runs HERE - after event validation,
   // execution acquisition, canonical execution authority, canonical source-turn
@@ -62,18 +90,29 @@ export class PostResponseIntelligenceDispatcherService{
   if(completed.has('HYPOTHESIS_PERSISTENCE'))return this.resumeGenerationConfidence(execution,effects,budget);
   const persistedMemory=effects.find(effect=>effect.effect_key==='MEMORY_WRITE'&&effect.state==='COMPLETED');let freshEvidenceId:string|undefined;
   if(persistedMemory){if(persistedMemory.result_code==='NO_FRESH_EVIDENCE'&&persistedMemory.result_reference===null){}else if(persistedMemory.result_code==='FRESH_EVIDENCE_CREATED'&&validEvidenceReference(persistedMemory.result_reference))freshEvidenceId=persistedMemory.result_reference;else return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','ASSOCIATION_RECOVERY');}
-  else{if(!await this.ledger.claim(execution.id,'MEMORY_WRITE'))return true;try{const result=await this.enrichment.evaluateAndWriteMemory(context,turn.content);if(!await this.ledger.completeMemory(execution.id,result))return true;completed.add('MEMORY_WRITE');if(result.decision==='WRITE')freshEvidenceId=result.evidenceId;}catch{return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','MEMORY_WRITE');}}
+  else{
+   // CTKL-01 C-16 A2: an interrupted MEMORY_WRITE is decided by its durable outcome. Committed: it completes now from the
+   // Memory's CURRENT standing (fresh Evidence only while still current - never forgotten, withdrawn, corrected,
+   // superseded or ended knowledge). Not committed: this attempt holds it and the writer runs once more, re-checking the
+   // person's current state at its own commit.
+   const opened=await this.openMemoryWrite(execution,interrupted);
+   if(opened==='LOST')return true;
+   if(opened==='RECOVERY_EXHAUSTED')return this.recoveryExhausted(execution,'MEMORY_WRITE');
+   if(opened!=='OPEN'){completed.add('MEMORY_WRITE');freshEvidenceId=opened.freshEvidenceId??undefined;}
+   else{try{const result=await this.enrichment.evaluateAndWriteMemory(context,turn.content,owner);if(!await this.ledger.completeMemory(execution.id,result,owner))return true;completed.add('MEMORY_WRITE');if(result.decision==='WRITE')freshEvidenceId=result.evidenceId;}catch(error){return isRecoverableInterruption(error)?this.interrupted(execution,'MEMORY_WRITE',interrupted):this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','MEMORY_WRITE');}}}
   // S8A-03 CP2 (QIR-005 v2): the fourth provider effect, AFTER the deterministic MEMORY_WRITE (whose result, fresh
   // Evidence and contract are unchanged) and BEFORE Association. See captureUnderstanding below.
-  const understanding=await this.captureUnderstanding(execution,effects,completed,budget,context,turn.content);
+  const understanding=await this.captureUnderstanding(execution,effects,completed,budget,context,turn.content,interrupted);
   if(understanding==='FAILED')return false;
+  if(understanding==='INTERRUPTED')return this.interrupted(execution,'UNDERSTANDING_CAPTURE_PROVIDER',interrupted);
+  if(understanding==='RECOVERY_EXHAUSTED')return this.recoveryExhausted(execution,'UNDERSTANDING_CAPTURE_PROVIDER');
   if(understanding==='LOST')return true;
   if(understanding==='PROVIDER_BUDGET_EXHAUSTED')return this.providerBudgetExhausted(execution);
   if(understanding==='QUARANTINED')return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','UNDERSTANDING_CAPTURE_PROVIDER');
   // A durably COMPLETED ASSOCIATION_PROVIDER carries its own post-authority result, so a redelivery recovers the exact NO_ASSOCIATION or authorized command batch instead of losing it with the process. Recovery is deterministic: a legacy result-less completion, a malformed payload, or a payload bound to different Evidence is INDETERMINATE and quarantines - never a provider replay, never inference. Fresh and recovered Association converge on the same durable-equivalent value, which A2.3c consumes below.
   if(!freshEvidenceId&&completed.has('ASSOCIATION_PROVIDER'))return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','ASSOCIATION_RECOVERY');
   let association:Exclude<AssociationRecovery,{status:'INDETERMINATE'}>|undefined;
-  if(freshEvidenceId){if(completed.has('ASSOCIATION_PROVIDER')){const recovered=recoverAssociationResult(effects.find(effect=>effect.effect_key==='ASSOCIATION_PROVIDER')!,freshEvidenceId);if(recovered.status==='INDETERMINATE')return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','ASSOCIATION_RECOVERY');budget.recover('ASSOCIATION_PROVIDER');association=recovered;}else{const preparation=await this.association.prepare(context,freshEvidenceId);if(preparation.status==='NOT_AUTHORIZED')return this.terminal(execution,'QUARANTINED','AUTHORITY_REJECTED','ASSOCIATION_PREPARATION');if(preparation.status==='PREPARED'){const durable=await this.completeAssociation(execution,budget,completed,event,context,preparation.snapshot);if(durable==='PROVIDER_BUDGET_EXHAUSTED')return this.providerBudgetExhausted(execution);if(!durable)return true;association=durable.code==='NO_ASSOCIATION'?{status:'NO_ASSOCIATION'}:{status:'AUTHORIZED_COMMANDS',commands:durable.commands};}}}
+  if(freshEvidenceId){if(completed.has('ASSOCIATION_PROVIDER')){const recovered=recoverAssociationResult(effects.find(effect=>effect.effect_key==='ASSOCIATION_PROVIDER')!,freshEvidenceId);if(recovered.status==='INDETERMINATE')return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','ASSOCIATION_RECOVERY');budget.recover('ASSOCIATION_PROVIDER');association=recovered;}else{const preparation=await this.association.prepare(context,freshEvidenceId);if(preparation.status==='NOT_AUTHORIZED')return this.terminal(execution,'QUARANTINED','AUTHORITY_REJECTED','ASSOCIATION_PREPARATION');if(preparation.status==='PREPARED'){const durable=await this.completeAssociation(execution,budget,completed,event,context,preparation.snapshot,interrupted);if(durable==='PROVIDER_BUDGET_EXHAUSTED')return this.providerBudgetExhausted(execution);if(durable==='RECOVERY_EXHAUSTED')return this.recoveryExhausted(execution,'ASSOCIATION_PROVIDER');if(durable==='INTERRUPTED')return this.interrupted(execution,'ASSOCIATION_PROVIDER',interrupted);if(!durable)return true;association=durable.code==='NO_ASSOCIATION'?{status:'NO_ASSOCIATION'}:{status:'AUTHORIZED_COMMANDS',commands:durable.commands};}}}
   // A2.3c: the durable authorized command batch is consumed automatically - and
   // exactly once - by the ONE managed database command, BEFORE the generation
   // provider reads active Hypotheses. The application never claims the managed
@@ -90,7 +129,7 @@ export class PostResponseIntelligenceDispatcherService{
   if(!association||association.status==='NO_ASSOCIATION'){if(persistedUpdateBatch)return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','HYPOTHESIS_UPDATE_BATCH_RECOVERY');}
   else if(persistedUpdateBatch){if(recoverHypothesisUpdateBatchResult(persistedUpdateBatch,association.commands).status!=='UPDATES_APPLIED')return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','HYPOTHESIS_UPDATE_BATCH_RECOVERY');}
   else{const invocationIds=association.commands.map(()=>({updateId:randomUUID(),confidenceEvaluationId:randomUUID()}));
-   let executed=false;try{executed=await this.ledger.executeHypothesisUpdateBatch(execution.id,invocationIds);}catch{executed=false;}
+   let executed=false;try{executed=await this.ledger.executeHypothesisUpdateBatch(execution.id,invocationIds,owner);}catch{executed=false;}
    if(!executed){
     // The managed command is atomic but HTTP transport is not: a lost response
     // may follow a committed transaction. Reconcile from durable state before
@@ -131,9 +170,12 @@ export class PostResponseIntelligenceDispatcherService{
    // transport and claims nothing; a failed durable claim consumes no slot and
    // also calls no provider; only a SUCCEEDED claim spends the slot, and only
    // then is the single provider transport attempt made.
-   if(budget.authorize('INTENT_PROVIDER')==='EXHAUSTED')return this.providerBudgetExhausted(execution);
-   if(!await this.ledger.claim(execution.id,'INTENT_PROVIDER'))return true;budget.spend('INTENT_PROVIDER');let extracted:Awaited<ReturnType<HypothesisGenerationIntentExtractionService['extract']>>;try{extracted=await this.extraction.extract({currentTurn:{id:turn.id,sessionId:turn.session_id,role:'USER',status:'COMPLETED',text:turn.content},eligibility:assessment.eligibility,triggerReason:assessment.triggerClassification.reason,eligibleEvidence:assessment.eligibleEvidence});}catch{await this.ledger.finish(execution.id,'QUARANTINED','INDETERMINATE_EFFECT','INTENT_PROVIDER');return true;}
-   if(!await this.ledger.completeIntent(execution.id,extracted))return true;completed.add('INTENT_PROVIDER');if(extracted.status!=='AUTHORIZED')return this.terminal(execution,'SKIPPED','INTENT_NOT_AUTHORIZED','INTENT');intent=extracted.intent;}
+   // CTKL-01 C-16: an interrupted Intent re-runs through the recovery slot instead (reopenProviderEffect).
+   let opened:ProviderEffectOpening;if(interrupted==='INTENT_PROVIDER')opened=await this.reopenProviderEffect(execution,budget,'INTENT_PROVIDER');else if(budget.authorize('INTENT_PROVIDER')==='EXHAUSTED')opened='PROVIDER_BUDGET_EXHAUSTED';else if(!await this.ledger.claim(execution.id,'INTENT_PROVIDER',execution.attempt_count))opened='LOST';else{budget.spend('INTENT_PROVIDER');opened='OPEN';}
+   if(opened==='PROVIDER_BUDGET_EXHAUSTED')return this.providerBudgetExhausted(execution);
+   if(opened==='RECOVERY_EXHAUSTED')return this.recoveryExhausted(execution,'INTENT_PROVIDER');
+   if(opened==='LOST')return true;let extracted:Awaited<ReturnType<HypothesisGenerationIntentExtractionService['extract']>>;try{extracted=await this.extraction.extract({currentTurn:{id:turn.id,sessionId:turn.session_id,role:'USER',status:'COMPLETED',text:turn.content},eligibility:assessment.eligibility,triggerReason:assessment.triggerClassification.reason,eligibleEvidence:assessment.eligibleEvidence});}catch(error){return isRecoverableInterruption(error)?this.interrupted(execution,'INTENT_PROVIDER',interrupted):this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','INTENT_PROVIDER');}
+   if(!await this.ledger.completeIntent(execution.id,extracted,owner))return true;completed.add('INTENT_PROVIDER');if(extracted.status!=='AUTHORIZED')return this.terminal(execution,'SKIPPED','INTENT_NOT_AUTHORIZED','INTENT');intent=extracted.intent;}
   const assembled=this.assembler.assemble(intent);if(assembled.status!=='READY')return this.terminal(execution,'SKIPPED','ASSEMBLY_NOT_READY','ASSEMBLY');
   // Finding 08: generation is sequential, typed and durable. The Candidate
   // stage persists the exact post-validation canonical plan (stable Hypothesis
@@ -174,18 +216,30 @@ export class PostResponseIntelligenceDispatcherService{
    // provider and returns non-terminal (non-ACK), so the existing bounded
    // delivery-attempt policy retries it once the FINAL semantic phase has
    // committed - exactly the recovery path a HIM read failure already uses.
+   //
+   // CTKL-01 AEA Addendum A-4: that check stays the safety net. Only when the
+   // consumer dispatches with the frontier FINAL (readiness answered NEVER: the
+   // permanent failure) and the builder still finds it not established does the
+   // execution end - SKIPPED with the honest FRONTIER_NOT_ESTABLISHED at stage
+   // FRONTIER_NEVER - after every frontier-independent stage above ran as today.
+   // If the builder finds it ESTABLISHED by then, generation proceeds normally.
+   // A NOT_ESTABLISHED wait at its ceiling is never final (Product Owner,
+   // 2026-12-05): the consumer asks the frontier recovery and keeps waiting.
    let subjectGroundingUniverse:AuthorizedSubjectGroundingUniverse;
    try{const resolved=await this.ledger.buildSubjectGroundingUniverse(execution.id);
-    if(resolved.status===SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED)return false;
+    if(resolved.status===SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED){const final=options?.frontierFinal;return final!==undefined&&(POST_RESPONSE_FRONTIER_FINAL_STAGES as readonly string[]).includes(final)?this.terminal(execution,'SKIPPED',POST_RESPONSE_FRONTIER_NOT_ESTABLISHED_OUTCOME,final):false;}
     subjectGroundingUniverse=resolved.universe;}catch{return false;}
    // QIR-005: the centralized provider-budget gate sits between the HIM read and
    // the Candidate claim, so BOTH fail-closed rules hold at once - a HIM
    // read/integrity failure still claims nothing and calls no provider, and an
    // exhausted budget still issues ZERO provider transport and leaves
    // CANDIDATE_PROVIDER unclaimed.
-   if(budget.authorize('CANDIDATE_PROVIDER')==='EXHAUSTED')return this.providerBudgetExhausted(execution);
-   if(!await this.ledger.claim(execution.id,'CANDIDATE_PROVIDER'))return true;budget.spend('CANDIDATE_PROVIDER');let plan:DurableCandidateProviderResult;try{plan=await this.enrichment.generateHypothesisCandidatePlan(context,assembled.request,this.generator,himContext,subjectGroundingUniverse);}catch{return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','CANDIDATE_PROVIDER');}
-   if(!await this.ledger.completeCandidateProvider(execution.id,plan))return true;completed.add('CANDIDATE_PROVIDER');candidate=plan.code==='NO_ACCEPTED_CANDIDATES'?{status:'NO_ACCEPTED_CANDIDATES'}:{status:'VALIDATED_CANDIDATES',candidates:plan.candidates};}
+   // CTKL-01 C-16: an interrupted Candidate re-runs through the recovery slot; its earlier Reading proposals go with the re-claim.
+   let opened:ProviderEffectOpening;if(interrupted==='CANDIDATE_PROVIDER')opened=await this.reopenProviderEffect(execution,budget,'CANDIDATE_PROVIDER');else if(budget.authorize('CANDIDATE_PROVIDER')==='EXHAUSTED')opened='PROVIDER_BUDGET_EXHAUSTED';else if(!await this.ledger.claim(execution.id,'CANDIDATE_PROVIDER',execution.attempt_count))opened='LOST';else{budget.spend('CANDIDATE_PROVIDER');opened='OPEN';}
+   if(opened==='PROVIDER_BUDGET_EXHAUSTED')return this.providerBudgetExhausted(execution);
+   if(opened==='RECOVERY_EXHAUSTED')return this.recoveryExhausted(execution,'CANDIDATE_PROVIDER');
+   if(opened==='LOST')return true;let plan:DurableCandidateProviderResult;try{plan=await this.enrichment.generateHypothesisCandidatePlan(context,assembled.request,this.generator,himContext,subjectGroundingUniverse);}catch(error){return isRecoverableInterruption(error)?this.interrupted(execution,'CANDIDATE_PROVIDER',interrupted):this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','CANDIDATE_PROVIDER');}
+   if(!await this.ledger.completeCandidateProvider(execution.id,plan,owner))return true;completed.add('CANDIDATE_PROVIDER');candidate=plan.code==='NO_ACCEPTED_CANDIDATES'?{status:'NO_ACCEPTED_CANDIDATES'}:{status:'VALIDATED_CANDIDATES',candidates:plan.candidates};}
   // Persistence is ONE atomic database command: every create/attach/link write
   // and the HYPOTHESIS_PERSISTENCE completion (with the exact ordered persisted
   // Hypothesis UUID list) commit in one transaction, so a mid-batch failure -
@@ -197,7 +251,10 @@ export class PostResponseIntelligenceDispatcherService{
   // collapse to accepted=[].
   const persistedPersistence=effects.find(effect=>effect.effect_key==='HYPOTHESIS_PERSISTENCE'&&effect.state==='COMPLETED');let acceptedHypothesisIds:readonly string[];
   if(persistedPersistence){const recovered=recoverHypothesisPersistenceResult(persistedPersistence,candidate);if(recovered.status==='INDETERMINATE')return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','HYPOTHESIS_PERSISTENCE_RECOVERY');acceptedHypothesisIds=recovered.hypothesisIds;}
-  else{if(!await this.ledger.claim(execution.id,'HYPOTHESIS_PERSISTENCE'))return true;try{if(!await this.ledger.persistHypothesisGeneration(execution.id))return true;}catch{return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','HYPOTHESIS_PERSISTENCE');}
+  else{
+   // CTKL-01 C-16: CLAIMED persistence never committed (one atomic command), so its one recovery re-runs it - no provider.
+   const opened=interrupted==='HYPOTHESIS_PERSISTENCE'?await this.reopenPersistence(execution):await this.ledger.claim(execution.id,'HYPOTHESIS_PERSISTENCE',execution.attempt_count)?'OPEN':'LOST';if(opened==='RECOVERY_EXHAUSTED')return this.recoveryExhausted(execution,'HYPOTHESIS_PERSISTENCE');if(opened==='LOST')return true;
+   try{if(!await this.ledger.persistHypothesisGeneration(execution.id,owner))return true;}catch(error){return isRecoverableInterruption(error)?this.interrupted(execution,'HYPOTHESIS_PERSISTENCE',interrupted):this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','HYPOTHESIS_PERSISTENCE');}
    completed.add('HYPOTHESIS_PERSISTENCE');acceptedHypothesisIds=candidate.status==='VALIDATED_CANDIDATES'?candidate.candidates.map(item=>item.hypothesisId):[];}
   return this.confidenceBatch(execution,effects,acceptedHypothesisIds);}
  // The managed QHIA-012 Brain Context materialization stage.
@@ -243,7 +300,7 @@ export class PostResponseIntelligenceDispatcherService{
   let result:DurableHimBrainContextResult;
   try{result=await this.enrichment.readHimBrainContextMaterialization(context,execution.id);}catch{return'FAILED';}
   let status:HimBrainContextCommandStatus;
-  try{status=await this.ledger.completeHimBrainContextMaterialization(execution.id,result);}catch{status='NO_OP';}
+  try{status=await this.ledger.completeHimBrainContextMaterialization(execution.id,result,execution.attempt_count);}catch{status='NO_OP';}
   if(status==='COMPLETED'||status==='ALREADY_COMPLETED')return'MATERIALIZED';
   if(status==='QUARANTINED')return'QUARANTINED';
   // The managed command is atomic but HTTP transport is not: a lost response may
@@ -290,7 +347,7 @@ export class PostResponseIntelligenceDispatcherService{
  private async confidenceBatch(execution:IntelligenceExecution,effects:readonly IntelligenceEffectState[],hypothesisIds:readonly string[]):Promise<boolean>{
   const persisted=effects.find(effect=>effect.effect_key==='CONFIDENCE_BATCH'&&effect.state==='COMPLETED');
   if(persisted)return this.finishConfidence(execution,persisted,hypothesisIds);
-  let status:ConfidenceBatchCommandStatus|undefined;try{status=await this.ledger.executeConfidenceBatch(execution.id);}catch{status=undefined;}
+  let status:ConfidenceBatchCommandStatus|undefined;try{status=await this.ledger.executeConfidenceBatch(execution.id,execution.attempt_count);}catch{status=undefined;}
   if(status==='RETRY_PENDING')return false;
   if(status==='QUARANTINED')return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','CONFIDENCE_BATCH');
   let reread:readonly IntelligenceEffectState[];try{reread=await this.ledger.effects(execution.id);}catch{return false;}
@@ -325,7 +382,9 @@ export class PostResponseIntelligenceDispatcherService{
  // its typed durable result atomically with completion, and any non-success
  // (including a NOT_AUTHORIZED reauthorization) fails closed as indeterminate -
  // no Hypothesis mutation, no provider replay.
- private async completeAssociation(execution:IntelligenceExecution,budget:PostResponseProviderBudget,completed:Set<IntelligenceEffect>,event:RuntimeEventEnvelope,context:BackgroundIntelligenceExecutionContext,snapshot:HypothesisEvidenceAssociationSnapshot):Promise<DurableAssociationResult|'PROVIDER_BUDGET_EXHAUSTED'|undefined>{if(budget.authorize('ASSOCIATION_PROVIDER')==='EXHAUSTED')return'PROVIDER_BUDGET_EXHAUSTED';if(!await this.ledger.claim(execution.id,'ASSOCIATION_PROVIDER'))return undefined;budget.spend('ASSOCIATION_PROVIDER');let durable;try{durable=toDurableAssociationResult(await this.association.proposeAndAuthorize(event,context,snapshot));}catch{await this.ledger.finish(execution.id,'QUARANTINED','INDETERMINATE_EFFECT','ASSOCIATION_PROVIDER');return undefined;}if(!durable){await this.ledger.finish(execution.id,'QUARANTINED','INDETERMINATE_EFFECT','ASSOCIATION_PROVIDER');return undefined;}if(!await this.ledger.completeAssociation(execution.id,durable))return undefined;completed.add('ASSOCIATION_PROVIDER');return durable;}
+ // CTKL-01 C-16: a transport / process interruption of the provider round trip is INTERRUPTED (recovered once by the
+ // next delivery); a provider answer that yields no durable result is a deterministic outcome and still quarantines.
+ private async completeAssociation(execution:IntelligenceExecution,budget:PostResponseProviderBudget,completed:Set<IntelligenceEffect>,event:RuntimeEventEnvelope,context:BackgroundIntelligenceExecutionContext,snapshot:HypothesisEvidenceAssociationSnapshot,interrupted:RecoverableIntelligenceEffect|undefined):Promise<DurableAssociationResult|'PROVIDER_BUDGET_EXHAUSTED'|'RECOVERY_EXHAUSTED'|'INTERRUPTED'|undefined>{let opened:ProviderEffectOpening;if(interrupted==='ASSOCIATION_PROVIDER')opened=await this.reopenProviderEffect(execution,budget,'ASSOCIATION_PROVIDER');else if(budget.authorize('ASSOCIATION_PROVIDER')==='EXHAUSTED')opened='PROVIDER_BUDGET_EXHAUSTED';else if(!await this.ledger.claim(execution.id,'ASSOCIATION_PROVIDER',execution.attempt_count))opened='LOST';else{budget.spend('ASSOCIATION_PROVIDER');opened='OPEN';}if(opened!=='OPEN')return opened==='LOST'?undefined:opened;let durable;try{durable=toDurableAssociationResult(await this.association.proposeAndAuthorize(event,context,snapshot));}catch(error){if(isRecoverableInterruption(error))return'INTERRUPTED';await this.ledger.finish(execution.id,'QUARANTINED','INDETERMINATE_EFFECT','ASSOCIATION_PROVIDER',execution.attempt_count);return undefined;}if(!durable){await this.ledger.finish(execution.id,'QUARANTINED','INDETERMINATE_EFFECT','ASSOCIATION_PROVIDER',execution.attempt_count);return undefined;}if(!await this.ledger.completeAssociation(execution.id,durable,execution.attempt_count))return undefined;completed.add('ASSOCIATION_PROVIDER');return durable;}
  // QIR-005 hard provider-budget exhaustion. Under the valid v1 DAG this is
  // unreachable during a legitimate execution, so it is an integrity/contract
  // violation rather than ordinary optional degradation: ZERO provider transport
@@ -339,35 +398,94 @@ export class PostResponseIntelligenceDispatcherService{
  // and nothing is re-proposed or re-written. Otherwise the read-only preparation runs BEFORE any claim, so a database
  // failure there claims nothing and calls no provider (non-terminal, the bounded redelivery retries it); nothing to
  // propose claims nothing at all. Then the QIR-005 law: authorize -> durable claim -> spend -> at most ONE provider
- // transport. A provider failure proposes nothing (the effect still completes, NO_UNDERSTANDING_RECORDED), and the ONE
+ // transport. A deterministic provider failure proposes nothing (the effect still completes, NO_UNDERSTANDING_RECORDED;
+ // CTKL-01 Task 6 PO-A1: a typed TIMEOUT / UNAVAILABLE is re-thrown by propose, an interruption recovered below), and the ONE
  // atomic 0171 command writes every verified Memory, the backfill index and the typed completion together. A
- // transport failure after the claim leaves the effect CLAIMED, which the canonical indeterminate-effect rule
- // quarantines on redelivery - never a replay.
- private async captureUnderstanding(execution:IntelligenceExecution,effects:readonly IntelligenceEffectState[],completed:Set<IntelligenceEffect>,budget:PostResponseProviderBudget,context:BackgroundIntelligenceExecutionContext,content:string):Promise<'DONE'|'FAILED'|'LOST'|'PROVIDER_BUDGET_EXHAUSTED'|'QUARANTINED'>{
+ // transport failure after the claim leaves the effect CLAIMED. CTKL-01 C-16: the next delivery re-runs its ONE provider
+ // request once, through the recovery slot (the atomic command means nothing of the interrupted run was written).
+ private async captureUnderstanding(execution:IntelligenceExecution,effects:readonly IntelligenceEffectState[],completed:Set<IntelligenceEffect>,budget:PostResponseProviderBudget,context:BackgroundIntelligenceExecutionContext,content:string,interrupted:RecoverableIntelligenceEffect|undefined):Promise<'DONE'|'FAILED'|'LOST'|'PROVIDER_BUDGET_EXHAUSTED'|'QUARANTINED'|'RECOVERY_EXHAUSTED'|'INTERRUPTED'>{
   if(!this.understanding)return'DONE';
-  const durable=effects.find(effect=>effect.effect_key==='UNDERSTANDING_CAPTURE_PROVIDER');
+  const durable=effects.find(effect=>effect.effect_key==='UNDERSTANDING_CAPTURE_PROVIDER'&&effect.state==='COMPLETED');
   if(durable){if(!validUnderstandingCaptureResult(durable))return'QUARANTINED';budget.recover('UNDERSTANDING_CAPTURE_PROVIDER');return'DONE';}
   let plan:Awaited<ReturnType<PersonalUnderstandingCaptureService['prepare']>>;try{plan=await this.understanding.prepare(context,content);}catch{return'FAILED';}
   if(!plan)return'DONE';
-  if(budget.authorize('UNDERSTANDING_CAPTURE_PROVIDER')==='EXHAUSTED')return'PROVIDER_BUDGET_EXHAUSTED';
-  if(!await this.ledger.claim(execution.id,'UNDERSTANDING_CAPTURE_PROVIDER'))return'LOST';budget.spend('UNDERSTANDING_CAPTURE_PROVIDER');
+  let opened:ProviderEffectOpening;if(interrupted==='UNDERSTANDING_CAPTURE_PROVIDER')opened=await this.reopenProviderEffect(execution,budget,'UNDERSTANDING_CAPTURE_PROVIDER');else if(budget.authorize('UNDERSTANDING_CAPTURE_PROVIDER')==='EXHAUSTED')opened='PROVIDER_BUDGET_EXHAUSTED';else if(!await this.ledger.claim(execution.id,'UNDERSTANDING_CAPTURE_PROVIDER',execution.attempt_count))opened='LOST';else{budget.spend('UNDERSTANDING_CAPTURE_PROVIDER');opened='OPEN';}if(opened!=='OPEN')return opened;
   // S8B-03 (E11): capture v4 refuses a person label of a HIGH voice turn that holds a word heard below T_HIGH (words this
   // server never sees); the same command is then completed once more without facts about someone else.
-  try{const command=await this.understanding.propose(plan);let answer:'COMPLETED'|'NO_OP';try{answer=await this.ledger.completeUnderstandingCapture(execution.id,command);}catch(error){if(plan.voiceBand!=='HIGH'||!command.items.some(item=>item.subject==='OTHER'))throw error;answer=await this.ledger.completeUnderstandingCapture(execution.id,this.understanding.withoutOtherPeople(command));}if(answer!=='COMPLETED')return'LOST';}catch{return'QUARANTINED';}
+  try{const command=await this.understanding.propose(plan);let answer:'COMPLETED'|'NO_OP';try{answer=await this.ledger.completeUnderstandingCapture(execution.id,command,execution.attempt_count);}catch(error){if(plan.voiceBand!=='HIGH'||!command.items.some(item=>item.subject==='OTHER'))throw error;answer=await this.ledger.completeUnderstandingCapture(execution.id,this.understanding.withoutOtherPeople(command),execution.attempt_count);}if(answer!=='COMPLETED')return'LOST';}catch(error){return isRecoverableInterruption(error)?'INTERRUPTED':'QUARANTINED';}
   completed.add('UNDERSTANDING_CAPTURE_PROVIDER');return'DONE';}
  private providerBudgetExhausted(execution:IntelligenceExecution):Promise<true>{
   return this.terminal(execution,'QUARANTINED',POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_OUTCOME,POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_STAGE);}
- private async terminal(execution:IntelligenceExecution,state:'COMPLETED'|'SKIPPED'|'QUARANTINED',outcome:string,stage:string):Promise<true>{await this.ledger.finish(execution.id,state,outcome,stage);return true;}
+ // CTKL-01 C-16 (0224): the fenced opening of a provider effect. Fresh: the QIR-005 law unchanged (authorize -> durable
+ // claim -> spend -> ONE transport). Interrupted by an earlier attempt: the bounded recovery (authorizeRecovery -> the
+ // durable one-time re-claim -> spendRecovery -> ONE transport), so the extra request is accounted, capped and durable
+ // before it can be emitted. RECOVERY_EXHAUSTED: the database says the one recovery was already used.
+ // CTKL-01 C-16: the RECOVERY half of opening a provider effect (the fresh half is inline at each effect, QIR-005's
+ // central law): the recovery slot is authorized BEFORE the durable re-claim and spent only AFTER it succeeded.
+ private async reopenProviderEffect(execution:IntelligenceExecution,budget:PostResponseProviderBudget,effect:PostResponseProviderEffect):Promise<ProviderEffectOpening>{
+  if(budget.authorizeRecovery(effect)==='EXHAUSTED')return'PROVIDER_BUDGET_EXHAUSTED';
+  const reclaimed=await this.ledger.reclaim(execution.id,effect,execution.attempt_count);
+  if(reclaimed==='RECOVERY_EXHAUSTED')return'RECOVERY_EXHAUSTED';
+  if(reclaimed!=='RECLAIMED')return'LOST';
+  budget.spendRecovery(effect);this.recordRecovery(effect,'reclaimed');return'OPEN';}
+ private async reopenPersistence(execution:IntelligenceExecution):Promise<'OPEN'|'LOST'|'RECOVERY_EXHAUSTED'>{
+  const reclaimed=await this.ledger.reclaim(execution.id,'HYPOTHESIS_PERSISTENCE',execution.attempt_count);
+  if(reclaimed==='RECLAIMED')this.recordRecovery('HYPOTHESIS_PERSISTENCE','reclaimed');
+  return reclaimed==='RECLAIMED'?'OPEN':reclaimed==='RECOVERY_EXHAUSTED'?'RECOVERY_EXHAUSTED':'LOST';}
+ private async openMemoryWrite(execution:IntelligenceExecution,interrupted:RecoverableIntelligenceEffect|undefined):Promise<'OPEN'|'LOST'|'RECOVERY_EXHAUSTED'|{readonly freshEvidenceId:`memory:${string}`|null}>{
+  if(interrupted!=='MEMORY_WRITE')return await this.ledger.claim(execution.id,'MEMORY_WRITE',execution.attempt_count)?'OPEN':'LOST';
+  let recovered=await this.ledger.recoverMemoryWrite(execution.id,execution.attempt_count);
+  // Task 6 OC (0230): nothing committed and the one recovery used - re-driven automatically, then decided again from the
+  // durable outcome (the re-run writer re-checks the person's state at its own commit: nothing forgotten comes back).
+  if(recovered.outcome==='RECOVERY_EXHAUSTED'){const redriven=await this.redriveAutomatically(execution,'MEMORY_WRITE');if(redriven==='FENCED')return'LOST';if(redriven==='REDRIVEN')recovered=await this.ledger.recoverMemoryWrite(execution.id,execution.attempt_count);}
+  if(recovered.outcome==='COMPLETED'||recovered.outcome==='RECLAIMED')this.recordRecovery('MEMORY_WRITE','reclaimed');
+  if(recovered.outcome==='COMPLETED')return{freshEvidenceId:recovered.freshEvidenceId};
+  if(recovered.outcome==='RECLAIMED')return'OPEN';
+  return recovered.outcome==='RECOVERY_EXHAUSTED'?'RECOVERY_EXHAUSTED':'LOST';}
+ // CTKL-01 C-16: a GENUINE interruption after a successful claim (isRecoverableInterruption: the provider timed out or was
+ // unavailable, the database round trip was lost; review F1 - a typed deterministic failure quarantines at once instead,
+ // with no second request) leaves the effect
+ // CLAIMED and the delivery un-acknowledged, so the next delivery of the same execution recovers it once - no new user
+ // message is needed. The same interruption DURING that recovery is left the same way (Task 6 OC, 0230): the next delivery
+ // re-drives it automatically - unless that delivery would be 0022's last, where nothing is recovered, so it ends durably now.
+ private interrupted(execution:IntelligenceExecution,effect:RecoverableIntelligenceEffect,interrupted:RecoverableIntelligenceEffect|undefined):Promise<boolean>{
+  return interrupted===effect&&execution.attempt_count+1>=POST_RESPONSE_DELIVERY_CEILING?this.recoveryExhausted(execution,effect):Promise.resolve(false);}
+ // Task 6 OC (0230): the automatic re-drive of this delivery's exhausted effect, decided and audited by the database under the
+ // fence (one per delivery attempt, never at the ceiling). Counted beside reclaimed / exhausted, content-free.
+ private async redriveAutomatically(execution:IntelligenceExecution,effect:RecoverableIntelligenceEffect){
+  const outcome=await this.ledger.redriveRecoveryAutomatically(execution.id,effect,execution.attempt_count);
+  if(outcome==='REDRIVEN')this.recordRecovery(effect,'redriven');
+  return outcome;}
+ // Review F3: the terminal is observable (a content-free counter with the effect, beside the durable stage) and recoverable
+ // (redrive_post_response_recovery_v1, an audited operator command; since 0230 it is reached only where no automatic re-drive
+ // remains: at the delivery ceiling, or for an execution that ended exhausted before 0230).
+ private recoveryExhausted(execution:IntelligenceExecution,effect:RecoverableIntelligenceEffect):Promise<true>{
+  this.recordRecovery(effect,'exhausted');
+  return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT',`${effect}${POST_RESPONSE_RECOVERY_EXHAUSTED_STAGE_SUFFIX}`);}
+ private recordRecovery(effect:RecoverableIntelligenceEffect,outcome:'reclaimed'|'exhausted'|'redriven'):void{
+  try{this.telemetry?.recordOperationalOutcome('POST_RESPONSE_EFFECT_RECOVERY',effect.toLowerCase(),outcome);}catch{/* losing a signal is acceptable */}}
+ private async terminal(execution:IntelligenceExecution,state:'COMPLETED'|'SKIPPED'|'QUARANTINED',outcome:string,stage:string):Promise<true>{await this.ledger.finish(execution.id,state,outcome,stage,execution.attempt_count);return true;}
 }
+/** CTKL-01 C-16: the one effect an earlier attempt of this execution left CLAIMED, and whether its one recovery was already used (its claim records the attempt it was recovered from). Nothing CLAIMED: undefined. More than one, a managed effect, or a claim not held by an EARLIER attempt: INDETERMINATE. */
+function interruptedEffect(effects:readonly IntelligenceEffectState[],owner:number):{readonly effect:RecoverableIntelligenceEffect;readonly exhausted:boolean}|'INDETERMINATE'|undefined{
+ const claimed=effects.filter(effect=>effect.state==='CLAIMED');
+ if(claimed.length===0)return undefined;
+ const only=claimed[0];
+ if(claimed.length>1||!(RECOVERABLE_INTELLIGENCE_EFFECTS as readonly string[]).includes(only.effect_key))return'INDETERMINATE';
+ // A claim made before 0224 records no attempt; it was made by SOME delivery before this one, so it is at most attempt owner-1 (and the first attempt itself can hold nothing older).
+ if((only.claim_attempt??1)>=owner)return'INDETERMINATE';
+ return{effect:only.effect_key as RecoverableIntelligenceEffect,exhausted:typeof only.recovered_from_attempt==='number'};}
 function validEvidenceReference(value:string|null):value is `memory:${string}`{return typeof value==='string'&&/^memory:[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value);}
-/** S8A-03 CP2: a recoverable UNDERSTANDING_CAPTURE_PROVIDER row is COMPLETED with one of its two typed results (0171 / 0172 / 0173 enforce the payload itself); anything else - CLAIMED included - is indeterminate. The payload is the 0171 shape; since 0172, the same plus updatedMemoryIds (existing Memories restated or ended); since 0173 (Open Understanding), the same plus retiredMemoryIds (Memories forgotten or replaced by a correction), with the v3 bounds (new 6 + corrected 2, retired 3 + 2, living updates 20). Earlier shapes stay valid: a completed row is never rewritten. */
+/** S8A-03 CP2: a recoverable UNDERSTANDING_CAPTURE_PROVIDER row is COMPLETED with one of its two typed results (0171 / 0172 / 0173 enforce the payload itself); anything else - CLAIMED included - is indeterminate. The payload is the 0171 shape; since 0172, the same plus updatedMemoryIds (existing Memories restated or ended); since 0173 (Open Understanding), the same plus retiredMemoryIds (Memories forgotten or replaced by a correction), with the v3 bounds (new 6 + corrected 2, retired 3 + 2, living updates 20). Earlier shapes stay valid: a completed row is never rewritten. CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223): when an operation the provider proposed on an earlier Memory did not apply, the result also carries skippedOperations (an integer 1..25, content-free) - beside the v3 lists, or as the whole payload of NO_UNDERSTANDING_RECORDED (0223's two validators). */
 function validUnderstandingCaptureResult(effect:IntelligenceEffectState):boolean{
  if(effect.state!=='COMPLETED'||effect.result_reference!==null)return false;
- if(effect.result_code==='NO_UNDERSTANDING_RECORDED')return effect.result_payload===null;
+ const skipped=(value:unknown):boolean=>Number.isInteger(value)&&(value as number)>=1&&(value as number)<=25;
+ if(effect.result_code==='NO_UNDERSTANDING_RECORDED')return effect.result_payload===null||(typeof effect.result_payload==='object'&&!Array.isArray(effect.result_payload)&&Object.keys(effect.result_payload).join()==='skippedOperations'&&skipped((effect.result_payload as{skippedOperations?:unknown}).skippedOperations));
  if(effect.result_code!=='UNDERSTANDING_RECORDED')return false;
  const payload=effect.result_payload as{memoryIds?:unknown;indexedMemoryIds?:unknown;updatedMemoryIds?:unknown}|null;
  const ids=(value:unknown,max:number):value is string[]=>Array.isArray(value)&&value.length<=max&&value.every(id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(id));
  if(!payload||typeof payload!=='object')return false;const keys=Object.keys(payload).sort().join();
  if(keys==='indexedMemoryIds,memoryIds')return ids(payload.memoryIds,3)&&ids(payload.indexedMemoryIds,4)&&payload.memoryIds.length+payload.indexedMemoryIds.length>0;
+ if(keys==='indexedMemoryIds,memoryIds,retiredMemoryIds,skippedOperations,updatedMemoryIds'){const{skippedOperations,...lists}=payload as Record<string,unknown>;return skipped(skippedOperations)&&validUnderstandingCaptureResult({...effect,result_payload:lists});}
  if(keys==='indexedMemoryIds,memoryIds,retiredMemoryIds,updatedMemoryIds'){const p=payload as{memoryIds?:unknown;indexedMemoryIds?:unknown;updatedMemoryIds?:unknown;retiredMemoryIds?:unknown};return ids(p.memoryIds,8)&&ids(p.indexedMemoryIds,4)&&ids(p.updatedMemoryIds,20)&&ids(p.retiredMemoryIds,5)&&p.memoryIds.length+p.indexedMemoryIds.length+p.updatedMemoryIds.length+p.retiredMemoryIds.length>0;}
  return keys==='indexedMemoryIds,memoryIds,updatedMemoryIds'&&ids(payload.memoryIds,3)&&ids(payload.indexedMemoryIds,4)&&ids(payload.updatedMemoryIds,13)&&payload.memoryIds.length+payload.indexedMemoryIds.length+payload.updatedMemoryIds.length>0;}

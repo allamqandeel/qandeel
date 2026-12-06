@@ -207,12 +207,18 @@ describe('S8A-05 CP4 — the Public reply\'s provider composition (A-5(d))', () 
     expect(module).toContain('{ provide: PublicQandeelGenerator, useFactory: (safety: SafetyResponseGateService) => new PublicQandeelGenerator(createPublicQandeelModelRouter(process.env), safety), inject: [SafetyResponseGateService] }');
     expect(module).not.toMatch(/provide: MODEL_ROUTER/u);
     const composition = readFileSync(join(__dirname, 'public-reply-model-router.ts'), 'utf8');
-    expect(composition).toContain('DeepSeekModelRouter.forPublicQandeel(undefined, productionAiProviderCallAccounting())');
-    const router = readFileSync(join(__dirname, '../model-router/providers/deepseek/deepseek-model-router.ts'), 'utf8');
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01: the selected brain's router (OpenAI GPT-6 Luna or the retained DeepSeek), through the ONE factory.
+    expect(composition).toContain('replyRouterFor(environment).forPublicQandeel(undefined, productionAiProviderCallAccounting())');
+    const deepSeek = readFileSync(join(__dirname, '../model-router/providers/deepseek/deepseek-model-router.ts'), 'utf8');
     // S8B-04 CP2: one raw client feeds the accounted create and the accounted stream, both under the router's own family.
-    expect(router).toContain("accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)");
-    expect(router).toContain("accountedDeepSeekStreamingChatCompletions(client, 'PUBLIC_QANDEEL_REPLY', accounting)");
-    expect(router).toContain("accountedDeepSeekChatCompletionsClient(client, 'CONVERSATION_REPLY', accounting)");
-    expect(router).toContain("accountedDeepSeekStreamingChatCompletions(client, 'CONVERSATION_REPLY', accounting)");
+    expect(deepSeek).toContain("accountedDeepSeekChatCompletionsClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)");
+    expect(deepSeek).toContain("accountedDeepSeekStreamingChatCompletions(client, 'PUBLIC_QANDEEL_REPLY', accounting)");
+    expect(deepSeek).toContain("accountedDeepSeekChatCompletionsClient(client, 'CONVERSATION_REPLY', accounting)");
+    expect(deepSeek).toContain("accountedDeepSeekStreamingChatCompletions(client, 'CONVERSATION_REPLY', accounting)");
+    const openAI = readFileSync(join(__dirname, '../model-router/providers/openai/openai-model-router.ts'), 'utf8');
+    expect(openAI).toContain("accountedOpenAIResponsesClient(client, 'PUBLIC_QANDEEL_REPLY', accounting)");
+    expect(openAI).toContain("accountedOpenAIResponsesStream(client, 'PUBLIC_QANDEEL_REPLY', accounting)");
+    expect(openAI).toContain("accountedOpenAIResponsesClient(client, 'CONVERSATION_REPLY', accounting)");
+    expect(openAI).toContain("accountedOpenAIResponsesStream(client, 'CONVERSATION_REPLY', accounting)");
   });
 });

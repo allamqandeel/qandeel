@@ -283,26 +283,42 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   assert.match(moduleCode, /new ConversationSemanticRuntimeRepository\(serviceApi\)/u, 'the FINAL repository runs as service_role');
   // RE-ANCHORED by PROD-SEC-02: each lazy factory is registered inside guardForegroundBinding(...), itself a lazy factory
   // that constructs nothing at bootstrap and adds only the request-deadline check in front of the same provider.
-  assert.match(moduleCode, /\{ provide: CU_SEGMENTATION_BINDING_FACTORY, useValue: guardForegroundBinding\(deepSeekSegmentationBinding\) \}/u, 'the segmentation FACTORY, never its product');
+  assert.match(moduleCode, /\{ provide: CU_SEGMENTATION_BINDING_FACTORY, useValue: guardForegroundBinding\(brainSegmentationBinding\) \}/u, 'the segmentation FACTORY, never its product');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the three bindings receive the production provider-call accounting and build their clients through the
+  // ONE structured-brain factory (GPT-6 Luna primary, DeepSeek retained); the composition root names no provider.
   // RE-ANCHORED by AI-COST-01: each lazy factory also receives the provider-call accounting decorator for its transport
   // client. Creating the decorator constructs nothing, so the factory is still registered, never its product.
-  assert.match(moduleCode, /\{ provide: FOCUS_RESOLUTION_BINDING_FACTORY, useValue: guardForegroundBinding\(deepSeekFocusResolutionBinding\(process\.env, costLedgerDecorator\('FOCUS_RESOLUTION'\)\)\) \}/u);
-  assert.match(moduleCode, /\{ provide: THREAD_ESTABLISHMENT_BINDING_FACTORY, useValue: guardForegroundBinding\(deepSeekThreadEstablishmentBinding\(process\.env, costLedgerDecorator\('THREAD_FORMATION'\)\)\) \}/u);
-  assert.match(moduleCode, /\{ provide: THREAD_CONTINUITY_BINDING_FACTORY, useValue: guardForegroundBinding\(deepSeekThreadContinuityBinding\(process\.env, costLedgerDecorator\('THREAD_CONTINUITY'\)\)\) \}/u);
+  assert.match(moduleCode, /\{ provide: FOCUS_RESOLUTION_BINDING_FACTORY, useValue: guardForegroundBinding\(brainFocusResolutionBinding\(process\.env, productionAiProviderCallAccounting\(\)\)\) \}/u);
+  assert.match(moduleCode, /\{ provide: THREAD_ESTABLISHMENT_BINDING_FACTORY, useValue: guardForegroundBinding\(brainThreadEstablishmentBinding\(process\.env, productionAiProviderCallAccounting\(\)\)\) \}/u);
+  assert.match(moduleCode, /\{ provide: THREAD_CONTINUITY_BINDING_FACTORY, useValue: guardForegroundBinding\(brainThreadContinuityBinding\(process\.env, productionAiProviderCallAccounting\(\)\)\) \}/u);
   assert.doesNotMatch(moduleCode, /ConversationTemporalEstablishmentService|ConversationUnitRepository|ConversationFocusEstablishmentService|ConversationFocusRuntimeRepository|ConversationThreadEstablishmentService|ConversationThreadRuntimeRepository|ConversationThreadLifecycleEstablishmentService|ConversationThreadLifecycleRuntimeRepository/u,
     'no superseded runtime and no temporal-only fallback is registered');
-  assert.doesNotMatch(moduleCode, /DeepSeekFocusResolutionProvider|DeepSeekThreadEstablishmentProvider|DeepSeekThreadContinuityProvider|loadFocusResolutionDeepSeekConfig|loadThreadEstablishmentDeepSeekConfig|loadThreadContinuityDeepSeekConfig/u,
+  assert.doesNotMatch(moduleCode, /BrainFocusResolutionProvider|BrainThreadEstablishmentProvider|BrainThreadContinuityProvider|loadFocusResolutionBrainConfig|loadThreadEstablishmentBrainConfig|loadThreadContinuityBrainConfig|DeepSeekFocusResolutionProvider|createDeepSeekClient|createOpenAIClient/u,
     'no provider adapter and no credential is constructed at bootstrap');
   // (T-03C added its own authenticated historical disclosure controller beside the temporal one; the temporal controller itself is unchanged.)
   assert.match(conversationModule, /controllers: \[ConversationController, ConversationContextActivationController, ConversationTemporalController, ConversationHistoricalProjectionController\]/u);
   // The FINAL repository: exactly the two 0071 reads, the 0070 dossier page and the ONE 0071 coordinator.
-  for (const rpc of ["'get_conversation_full_semantic_integrated_batch_snapshot_v1'", "'get_conversation_full_semantic_runtime_context_v1'", "'get_conversation_thread_identity_dossier_page_v1'", "'commit_finalized_exchange_with_full_semantic_chain_v1'"]) {
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222, Addendum D exact-input revalidation, QAN-BL-INTEL-13, 2026-12-05; a
+  // declared re-anchor): the ONE FINAL coordinator the repository calls is now its v2 (v1 without the Same-SP sequence
+  // argument; it revalidates exactly current_sp and the world Thread identity version). v1 is revoked from every role and
+  // the repository never names it. verify-migration-0222 proves the text and the behaviour.
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B (migration 0226, the claim-fenced commits; declared): the repository
+  // reaches each v2 coordinator only through its 0226 fence (server_commit_finalized_exchange_v1 /
+  // server_commit_call_analysis_half_v1: the Session clock first, the claim token, the head of order, then v2 in the same
+  // transaction) and names neither v2 directly. verify-migration-0226 proves the fence; verify-0222 X8 the census.
+  assert.ok(!repository.includes("'commit_finalized_exchange_with_full_semantic_chain_v2'") && !repository.includes("'commit_conversation_units_call_half_v2'"),
+    'the repository never calls a v2 coordinator unfenced');
+  for (const rpc of ["'get_conversation_full_semantic_integrated_batch_snapshot_v1'", "'get_conversation_full_semantic_runtime_context_v1'", "'get_conversation_thread_identity_dossier_page_v1'", "'server_commit_finalized_exchange_v1'"]) {
     assert.ok(repository.includes(rpc), `the repository calls ${rpc}`);
   }
+  assert.ok(!repository.includes("'commit_finalized_exchange_with_full_semantic_chain_v1'") && !repository.includes("'commit_conversation_units_call_half_v1'"),
+    'the repository never calls a retired v1 coordinator');
   // RE-ANCHORED by S8B-05 CP3 (migration 0191; was: exactly four): the fifth call site is the half coordinator
   // commit_conversation_units_call_half_v1, the call analysis worker's ONE commit of one half of a numbered call turn,
   // over the same FINAL chain and the same two exact stale tokens; the text path still has its one 0071 coordinator.
-  assert.ok(repository.includes("'commit_conversation_units_call_half_v1'"), 'the repository calls the 0191 half coordinator');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222; declared): the half coordinator it calls is the 0222 v2 of 0191's.
+  // RE-ANCHORED by CTKL-01 T6-B (0226; declared): through its claim fence.
+  assert.ok(repository.includes("'server_commit_call_analysis_half_v1'"), 'the repository calls the 0222 v2 of the 0191 half coordinator through its 0226 fence');
   // RE-ANCHORED by INTEL-RECOVERY-01 (migration 0210; was: exactly five): the sixth and seventh call sites are the
   // written exchange's deferral into the session's one analysis order (amendment R-3) and the content-free diagnostics
   // writer (R-4). Neither commits a semantic chain; the two coordinators above stay the only writers of one.
@@ -318,7 +334,16 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   // session's known topics are currently understood to relate (amendment R-12), for the focus judgement that may correct
   // it. It is a read; it commits nothing.
   assert.ok(repository.includes("'server_read_thread_relations_v1'"), 'the repository calls the 0210 relations reader');
-  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 11, 'exactly eleven RPC call sites');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, Durable Semantic Recovery, QAN-BL-INTEL-13, 2026-12-05; a declared
+  // re-anchor; was: exactly eleven): the twelfth call site enqueues a written exchange whose establishment failed into the
+  // session's one analysis order as a call-less EXCHANGE item, run later by the existing call analysis worker through the
+  // same establishment. It commits no semantic chain; the two coordinators above stay the only writers of one.
+  assert.ok(repository.includes("'server_enqueue_text_exchange_recovery_v1'"), 'the repository calls the 0221 recovery enqueue');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 Task 6 (0226, B5 / review X, 2026-12-06; a declared re-anchor; was: exactly
+  // twelve): the thirteenth call site READS the state of a written exchange already queued by 0221 (COMPLETE replays the
+  // stored analysis, ABANDONED_INTEGRITY answers ABANDONED, otherwise PENDING). A read only: it commits nothing.
+  assert.ok(repository.includes("'server_read_text_exchange_analysis_state_v1'"), 'the repository calls the 0226 queued-exchange state read');
+  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 13, 'exactly thirteen RPC call sites');
   assert.doesNotMatch(productionCode, /commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|with_focus_v1|with_focus_and_thread_v1|with_focus_thread_lifecycle_v1|commit_conversation_units_with_full_semantic_chain_v1/u,
     'no legacy, predecessor or per-batch writer is ever called from the runtime');
   // The T-03A2 delivery reads: the snapshot now comes from the authenticated LF snapshot read; the LF catch-up read exists beside the committed-CU one.
@@ -328,7 +353,11 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   assert.doesNotMatch(deliveryRepository, /get_session_temporal_state_v1/u, 'the LH + LF snapshot replaces the LH-only read on the API');
   const controller = stripComments(temporalController);
   assert.match(controller, /@Get\('sessions\/:sessionId\/temporal\/live-focus-events'\)/u);
-  assert.equal((controller.match(/@Get\(|@Post\(|@Patch\(|@Put\(|@Delete\(/gu) ?? []).length, 3, 'exactly three read routes: snapshot, committed-CU catch-up, LF catch-up');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-02 / S2, migration 0213): the v2 snapshot route (v1 plus the
+  // person's World Semantic Clock version, the semantic revision signal) is the fourth read; v1 and its RPC are unchanged.
+  assert.match(controller, /@Get\('sessions\/:sessionId\/temporal\/v2'\)/u, 'the v2 snapshot route (CTKL-01)');
+  assert.ok(deliveryRepository.includes("'rpc/get_session_live_state_v2'"), 'the delivery repository calls the v2 live-state read (CTKL-01)');
+  assert.equal((controller.match(/@Get\(|@Post\(|@Patch\(|@Put\(|@Delete\(/gu) ?? []).length, 4, 'exactly four read routes: snapshot, snapshot v2, committed-CU catch-up, LF catch-up');
   assert.match(controller, /@UseGuards\(SupabaseAuthGuard\)/u);
   assert.doesNotMatch(controller, /WebSocket|Sse|@Sse|EventEmitter|observable|\/timeline|\/history|\/projection|\/locate|\/return/u);
   // Database: exactly one committing function for service_role, the T-03A2 writers revoked, the LF reads opened.
@@ -383,8 +412,11 @@ test('bounded recovery: ONE shared semantic retry over BOTH exact stale tokens, 
   for (const reason of ['PROVIDER_UNAVAILABLE', 'TRANSPORT_UNAVAILABLE', 'STALE_CONTEXT_RETRY_EXHAUSTED']) assert.ok(runtimeTypes.includes(reason));
   // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-4): 'FAILED' now also names a content-free diagnostics OUTCOME of one
   // analysis (never a turn state). Exactly those three occurrences are set aside; any other 'FAILED' still fails here.
-  const diagnosticsOutcomes = [/'ESTABLISHED' \| 'FAILED' \| 'DEFERRED'/gu, /path, 'FAILED', semanticFailureClass\(classified\)/gu];
-  assert.equal(diagnosticsOutcomes.reduce((n, pattern) => n + (productionCode.match(pattern) ?? []).length, 0), 3, 'the diagnostics outcome appears exactly three times');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 Task 6 (B round 3, review item 7, 2026-12-06; a declared re-anchor; was:
+  // three): a fourth - the worker's claim lost after a paid attempt is that analysis's diagnostics outcome FAILED /
+  // PROVIDER_TIMEOUT (so the paid bound applies to it), never a turn state.
+  const diagnosticsOutcomes = [/'ESTABLISHED' \| 'FAILED' \| 'DEFERRED'/gu, /path, 'FAILED', semanticFailureClass\(classified\)/gu, /path, 'FAILED', 'PROVIDER_TIMEOUT'/gu];
+  assert.equal(diagnosticsOutcomes.reduce((n, pattern) => n + (productionCode.match(pattern) ?? []).length, 0), 4, 'the diagnostics outcome appears exactly four times');
   const withoutDiagnosticsOutcomes = diagnosticsOutcomes.reduce((code, pattern) => code.replace(pattern, ''), productionCode);
   assert.doesNotMatch(withoutDiagnosticsOutcomes, /failTurn|FAILED|regenerat|markFailed/u, 'a technical failure never fails or regenerates a completed turn');
   // The replay / partial gate precedes the context read; the context precedes any provider; the relation gate is first and outside the try.
@@ -409,7 +441,7 @@ test('bounded recovery: ONE shared semantic retry over BOTH exact stale tokens, 
   for (const lazy of ['this.segmentation ??= this.createSegmentationBinding();', 'this.focus ??= this.createFocusBinding();', 'this.thread ??= this.createThreadBinding();', 'this.continuity ??= this.createContinuityBinding();']) {
     assert.ok(service.includes(lazy), `lazy: ${lazy}`);
   }
-  assert.doesNotMatch(productionCode, /OPENAI_API_KEY|process\.env\./u);
+  assert.doesNotMatch(productionCode, /OPENAI_API_KEY|DEEPSEEK_API_KEY|process\.env\./u);
 });
 
 test('the wire is additive and closed: the LF reference identity and its effective SP, the frozen T-03A2 fields untouched, no label / Home / sequence / content', () => {
@@ -490,7 +522,9 @@ test('the client ingests LF passively into the frozen T-02 kernel through the ON
   assert.match(mobileWire, /const SNAPSHOT_KEYS = \['sessionId', 'liveHead', 'liveFocus', 'liveFocusAtSp'\] as const;/u);
   assert.match(mobileWire, /const LIVE_FOCUS_EVENT_KEYS = \['type', 'version', 'sessionId', 'atSp', 'value'\] as const;/u, 'exact keys, no label, no sequence');
   assert.match(mobileApi, /async fetchLiveFocusEvents\(/u);
-  assert.equal((mobileApi.match(/assertRequestedSession\(sessionId, /gu) ?? []).length, 3, 'the LF route binds the requested Session too');
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 re-anchor (2026-12-05, amendment C-2.5): + the temporal v2 snapshot route, which
+  // binds the requested Session under the same rule (pinned exactly in the session-semantic-clock contract).
+  assert.equal((mobileApi.match(/assertRequestedSession\(sessionId, /gu) ?? []).length, 4, 'the LF route binds the requested Session too');
   const mobileText = [mobileWire, mobileApi, read(`${MOBILE_TEMPORAL_DIR}/live-focus-sync.ts`), mobileLhSync, mobileIndex].map(stripComments).join('\n');
   for (const forbidden of ['expo-router', 'useRouter', 'usePathname', '<Link', 'react-native', 'View', 'AsyncStorage', 'SecureStore', 'MMKV', 'SQLite', 'localStorage', 'persist(', 'EXPO_PUBLIC_', 'process.env', 'WebSocket', 'EventSource']) {
     assert.equal(mobileText.includes(forbidden), false, `the mobile temporal boundary must not reference ${forbidden}`);

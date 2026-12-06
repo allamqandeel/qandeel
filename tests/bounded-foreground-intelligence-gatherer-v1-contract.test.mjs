@@ -281,7 +281,10 @@ function assertBoundedForegroundIntelligenceGathererContract(world) {
   for (const proof of [
     'record.contractVersion === HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION',
     "record.source === 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT'",
-    'hypotheses.length === 0 || hypotheses.length > MAX_MODEL_HYPOTHESES',
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0215, 2026-12-05; the Product Owner's Corrective Execution directive,
+    // §3; a declared re-anchor): the fixed eight-item bound is retired - what reaches the model is the role's budget on
+    // the request's own slice - so the envelope's structural bound is the reading-context read's own.
+    'hypotheses.length === 0 || hypotheses.length > MAX_READING_CONTEXT_CANDIDATES',
     "typeof record.truncated === 'boolean'",
     'record.includedHypothesisCount === hypotheses.length',
     'Number.isSafeInteger(candidateCount)',
@@ -737,7 +740,8 @@ test('G5 - the guard is structurally independent of every mutable census gap', (
   // The guard function itself never names a mutable-gap literal: not a vendor
   // model identifier, not a routing threshold, and not a cap VALUE. Fix 01
   // deliberately requires the envelope validator to reference the canonical
-  // Hypothesis-owned MAX_MODEL_HYPOTHESES constant BY NAME - that reuse is
+  // Hypothesis-owned bound constant BY NAME (MAX_MODEL_HYPOTHESES until CTKL-01
+  // 0215 retired it; MAX_READING_CONTEXT_CANDIDATES since) - that reuse is
   // cap-value-neutral, so what stays banned is any VALUE freeze of a cap
   // (an `=`-assignment shape), never the canonical symbol reference.
   const guardSource = assertBoundedForegroundIntelligenceGathererContract.toString();
@@ -746,6 +750,7 @@ test('G5 - the guard is structurally independent of every mutable census gap', (
     'MAX_SELECTED_MEMORIES',
     'MAX_MODEL_HYPOTHESES =',
     'MAX_HYPOTHESIS_CONTEXT_STRING_CHARS',
+    'MAX_READING_CONTEXT_CANDIDATES =',
     ['claude', '-'].join(''),
     ['gpt', '-'].join(''),
     ['gem', 'ini'].join(''),

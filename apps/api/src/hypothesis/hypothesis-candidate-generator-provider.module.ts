@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
 import { FakeHypothesisCandidateGenerator } from './fake-hypothesis-candidate.generator';
-import { DeepSeekHypothesisCandidateGenerator } from './deepseek-hypothesis-candidate.generator';
-import { loadHypothesisCandidateGenerationDeepSeekConfig } from './hypothesis-candidate-generator-provider.config';
-import { accountedDeepSeekChatCompletionsClient } from '../ai-usage/accounted-provider-clients';
-import { createDeepSeekClient } from '../model-router/providers/deepseek/deepseek-client';
+import { BrainHypothesisCandidateGenerator } from './brain-hypothesis-candidate.generator';
+import { loadHypothesisCandidateGenerationBrainConfig } from './hypothesis-candidate-generator-provider.config';
+import { createStructuredBrain } from '../model-router/structured-brain.factory';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import { HYPOTHESIS_CANDIDATE_GENERATOR, type BoundHypothesisCandidateGenerator } from './hypothesis-candidate-generator-provider.types';
 
@@ -13,9 +12,8 @@ export function createConfiguredHypothesisCandidateGenerator(
   if (environment.NODE_ENV === 'test') return new FakeHypothesisCandidateGenerator();
   // AI-COST-01: every generation attempt passes the one accounting boundary. S8A-03: DeepSeek Flash, behind the
   // SYNTHETIC_ONLY qualification gate; this is the adapter's only composition.
-  const config = loadHypothesisCandidateGenerationDeepSeekConfig(environment);
-  return new DeepSeekHypothesisCandidateGenerator(config, accountedDeepSeekChatCompletionsClient(
-    createDeepSeekClient(config), 'HYPOTHESIS_CANDIDATE_GENERATION', productionAiProviderCallAccounting()));
+  const config = loadHypothesisCandidateGenerationBrainConfig(environment);
+  return new BrainHypothesisCandidateGenerator(config, createStructuredBrain('HYPOTHESIS_CANDIDATE_GENERATION', config, 'HYPOTHESIS_CANDIDATE_GENERATION', productionAiProviderCallAccounting()));
 }
 
 /**

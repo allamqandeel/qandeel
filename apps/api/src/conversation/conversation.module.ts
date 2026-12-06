@@ -32,19 +32,25 @@ import { QuestionForegroundSelectionService } from '../question/question-foregro
 import { ConversationTemporalController } from './conversation-temporal.controller';
 import type { CuSegmentationBinding, CuSegmentationBindingFactory } from '../conversation-unit/conversation-temporal-establishment.service';
 import { TemporalDeliveryRepository } from '../conversation-unit/temporal-delivery.repository';
-import { DeepSeekCuSegmentationProvider } from '../conversation-unit/deepseek-cu-segmentation.provider';
-import { loadCuSegmentationDeepSeekConfig } from '../conversation-unit/cu-segmentation-provider.config';
-import { deepSeekFocusResolutionBinding, type FocusResolutionBindingFactory } from '../conversational-focus/focus-resolution-binding';
-import { deepSeekThreadEstablishmentBinding, type ThreadEstablishmentBindingFactory } from '../thread-establishment/thread-establishment-binding';
-import { deepSeekThreadContinuityBinding, type ThreadContinuityBindingFactory } from '../thread-lifecycle/thread-continuity-binding';
-import { createDeepSeekClient } from '../model-router/providers/deepseek/deepseek-client';
+import { BrainCuSegmentationProvider } from '../conversation-unit/brain-cu-segmentation.provider';
+import { DEFAULT_CU_SEGMENTATION_TIMEOUT_MS, loadCuSegmentationBrainConfig } from '../conversation-unit/cu-segmentation-provider.config';
+import { MAX_UNITS_PER_COMMIT_BATCH } from '../conversation-unit/conversation-unit.types';
+import { DEFAULT_FOCUS_RESOLUTION_TIMEOUT_MS } from '../conversational-focus/focus-resolution-provider.config';
+import { DEFAULT_THREAD_ESTABLISHMENT_TIMEOUT_MS } from '../thread-establishment/thread-establishment-provider.config';
+import { DEFAULT_THREAD_CONTINUITY_TIMEOUT_MS } from '../thread-lifecycle/thread-continuity-provider.config';
+import { brainFocusResolutionBinding, type FocusResolutionBindingFactory } from '../conversational-focus/focus-resolution-binding';
+import { brainThreadEstablishmentBinding, type ThreadEstablishmentBindingFactory } from '../thread-establishment/thread-establishment-binding';
+import { brainThreadContinuityBinding, type ThreadContinuityBindingFactory } from '../thread-lifecycle/thread-continuity-binding';
+import { createStructuredBrain } from '../model-router/structured-brain.factory';
 import { ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
 import { DatabaseBackgroundPermitGate, UNGATED_BACKGROUND_PERMITS, type BackgroundPermitGate } from '../live-analysis/background-permits';
-import { BACKGROUND_PERMIT_GATE, CallAnalysisWorkerHost } from '../live-analysis/call-analysis-worker.host';
+import { BACKGROUND_PERMIT_GATE, CALL_ANALYSIS_CLAIM_BOUND_MS, CallAnalysisWorkerHost } from '../live-analysis/call-analysis-worker.host';
+import { CALL_ANALYSIS_POLICY, callAnalysisClaimBoundMs, configuredLayerTimeoutMs, type CallAnalysisChainTimeouts } from '../live-analysis/call-analysis.worker';
+import { PostResponseIntelligenceModule } from '../post-response-intelligence/post-response-intelligence.module';
 import { ConversationSemanticRuntimeRepository } from '../live-focus/conversation-semantic-runtime.repository';
 import { ConversationHistoricalProjectionController } from './conversation-historical-projection.controller';
 import { HistoricalProjectionRepository } from '../historical-projection/historical-projection.repository';
-import { costLedgerDecorator } from '../ai-usage/production-ai-provider-call-accounting';
+import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import type { ModelRouter } from '../model-router/model-router.types';
 import { TelemetryService } from '../observability/telemetry.service';
 import { LIVE_CALL_MODEL_ROUTER, LiveCallReplyService } from './live-call-reply.service';
@@ -63,11 +69,11 @@ import type { LiveCallAttention } from '../voice/call-turn/live-call-attention.p
  */
 export const CU_SEGMENTATION_BINDING_FACTORY = Symbol('CU_SEGMENTATION_BINDING_FACTORY');
 
-function deepSeekSegmentationBinding(): CuSegmentationBinding {
-  const config = loadCuSegmentationDeepSeekConfig();
+function brainSegmentationBinding(): CuSegmentationBinding {
+  const config = loadCuSegmentationBrainConfig();
   return {
     // AI-COST-01: every segmentation attempt passes the one accounting boundary.
-    provider: new DeepSeekCuSegmentationProvider(config, costLedgerDecorator('CU_SEGMENTATION')(createDeepSeekClient(config))),
+    provider: new BrainCuSegmentationProvider(config, createStructuredBrain('CU_SEGMENTATION', config, 'CU_SEGMENTATION', productionAiProviderCallAccounting())),
     providerName: config.provider,
     providerModel: config.model,
   };
@@ -85,10 +91,25 @@ export const FOCUS_RESOLUTION_BINDING_FACTORY = Symbol('FOCUS_RESOLUTION_BINDING
 export const THREAD_ESTABLISHMENT_BINDING_FACTORY = Symbol('THREAD_ESTABLISHMENT_BINDING_FACTORY');
 export const THREAD_CONTINUITY_BINDING_FACTORY = Symbol('THREAD_CONTINUITY_BINDING_FACTORY');
 
+/**
+ * CTKL-01 T6-B R3: the configured timeouts of one claimed call-analysis item's provider chain, read here - the one wiring
+ * that may reach those layers' directories - for the worker's derived claim bound (callAnalysisClaimBoundMs).
+ */
+export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = process.env): CallAnalysisChainTimeouts {
+  return {
+    segmentationMs: configuredLayerTimeoutMs(environment, 'CU_SEGMENTATION_TIMEOUT_MS', DEFAULT_CU_SEGMENTATION_TIMEOUT_MS),
+    focusMs: configuredLayerTimeoutMs(environment, 'FOCUS_RESOLUTION_TIMEOUT_MS', DEFAULT_FOCUS_RESOLUTION_TIMEOUT_MS),
+    threadMs: configuredLayerTimeoutMs(environment, 'THREAD_ESTABLISHMENT_TIMEOUT_MS', DEFAULT_THREAD_ESTABLISHMENT_TIMEOUT_MS),
+    continuityMs: configuredLayerTimeoutMs(environment, 'THREAD_CONTINUITY_TIMEOUT_MS', DEFAULT_THREAD_CONTINUITY_TIMEOUT_MS),
+    unitsPerHalf: MAX_UNITS_PER_COMMIT_BATCH,
+  };
+}
+
 // S8B-03 (CP1): VoiceModule (the transcription worker and its port binding) is composed here because a committed Voice
 // Note's turn runs through ConversationService (VOICE_NOTE_TURN_RUNNER); its routes and repository arrive re-exported.
 @Module({
-  imports: [ModelRouterModule, MemoryModule, HimModule, HypothesisModule, RecommendationModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule],
+  // CTKL-01 T6-B: PostResponseIntelligenceModule for its lane-done publisher (the live analysis worker's frontier wake).
+  imports: [ModelRouterModule, MemoryModule, HimModule, HypothesisModule, RecommendationModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule, PostResponseIntelligenceModule],
   // QHIA-011A: the explicit session context activation entry is its own
   // authenticated controller. It is a separate product command surface, never
   // part of create-turn input and never reached from a normal turn.
@@ -155,10 +176,10 @@ export const THREAD_CONTINUITY_BINDING_FACTORY = Symbol('THREAD_CONTINUITY_BINDI
     // PROD-SEC-02: each foreground semantic provider is reached only through a binding guarded by the request's
     // foreground deadline, so no provider request opens after it. The frozen provider classes stay untouched.
     // AI-COST-01: and each one's transport client passes the one provider-call accounting boundary.
-    { provide: CU_SEGMENTATION_BINDING_FACTORY, useValue: guardForegroundBinding(deepSeekSegmentationBinding) },
-    { provide: FOCUS_RESOLUTION_BINDING_FACTORY, useValue: guardForegroundBinding(deepSeekFocusResolutionBinding(process.env, costLedgerDecorator('FOCUS_RESOLUTION'))) },
-    { provide: THREAD_ESTABLISHMENT_BINDING_FACTORY, useValue: guardForegroundBinding(deepSeekThreadEstablishmentBinding(process.env, costLedgerDecorator('THREAD_FORMATION'))) },
-    { provide: THREAD_CONTINUITY_BINDING_FACTORY, useValue: guardForegroundBinding(deepSeekThreadContinuityBinding(process.env, costLedgerDecorator('THREAD_CONTINUITY'))) },
+    { provide: CU_SEGMENTATION_BINDING_FACTORY, useValue: guardForegroundBinding(brainSegmentationBinding) },
+    { provide: FOCUS_RESOLUTION_BINDING_FACTORY, useValue: guardForegroundBinding(brainFocusResolutionBinding(process.env, productionAiProviderCallAccounting())) },
+    { provide: THREAD_ESTABLISHMENT_BINDING_FACTORY, useValue: guardForegroundBinding(brainThreadEstablishmentBinding(process.env, productionAiProviderCallAccounting())) },
+    { provide: THREAD_CONTINUITY_BINDING_FACTORY, useValue: guardForegroundBinding(brainThreadContinuityBinding(process.env, productionAiProviderCallAccounting())) },
     {
       provide: ConversationSemanticRuntimeRepository,
       useFactory: (serviceApi: SupabaseServiceRoleApiService) => new ConversationSemanticRuntimeRepository(serviceApi),
@@ -219,6 +240,8 @@ export const THREAD_CONTINUITY_BINDING_FACTORY = Symbol('THREAD_CONTINUITY_BINDI
     },
     LiveCallReplyService,
     // S8B-05 CP3: the Durable Ordered Analysis Worker - Live Analysis DURING the call, one half at a time, in 0191's order.
+    // CTKL-01 T6-B R3: its claim bound, derived from the chain's configured timeouts.
+    { provide: CALL_ANALYSIS_CLAIM_BOUND_MS, useFactory: (): number => callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts()) },
     CallAnalysisWorkerHost,
     // INTEL-LIVE-01 CP1: the call's provisional attention lane - OFF unless LIVE_CALL_PROVISIONAL_ATTENTION is ON; a test
     // process binds none. The host registers it into VoiceModule's LiveCallAttentionBinding at start.

@@ -11,18 +11,29 @@ export type CallAnalysisHalf = 'EXCHANGE' | 'USER' | 'ASSISTANT';
 export type CallAnalysisClaim =
   | {
     readonly outcome: 'CLAIMED';
-    readonly callId: string;
+    /** CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): null for a call-less EXCHANGE item (a written exchange recovered durably). */
+    readonly callId: string | null;
     readonly callTurnIndex: number;
     readonly half: CallAnalysisHalf;
     readonly userId: string;
     readonly turnId: string;
     readonly assistantTurnId: string | null;
     readonly attemptCount: number;
+    /** CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): the item is completed with no provider request (a STRANDED exchange, 0210 D2). */
+    readonly providerFree: boolean;
   }
   | { readonly outcome: 'IDLE' | 'BUSY' }
-  | { readonly outcome: 'WAITING' | 'BUDGET_EXHAUSTED'; readonly nextAttemptAt: string | null };
+  | { readonly outcome: 'WAITING'; readonly nextAttemptAt: string | null }
+  /** TASK 6 OC-B: the head was parked by the daily attempt budget until `nextAttemptAt` (the next UTC day); its turn index, for the count. */
+  | { readonly outcome: 'BUDGET_EXHAUSTED'; readonly nextAttemptAt: string | null; readonly callTurnIndex: number | null };
 
 export type CallAnalysisSettleOutcome = 'COMPLETE' | 'RELEASE' | 'PROVIDER_FAILURE' | 'INTEGRITY_FAILURE';
+
+/** CTKL-01 T6-B (0226): the claim's heartbeat - RENEWED while the claim is live, LOST once it lapsed or moved, never revived. */
+export interface CallAnalysisRenewal {
+  readonly outcome: 'RENEWED' | 'LOST' | 'NOT_FOUND';
+  readonly leaseUntil: string | null;
+}
 
 export interface CallAnalysisSettlement {
   readonly outcome: 'SETTLED' | 'ALREADY_SETTLED' | 'NOT_HOLDER' | 'NOT_FOUND';
@@ -45,9 +56,16 @@ export interface CallAnalysisStore {
   listSessions(limit: number): Promise<readonly { readonly sessionId: string; readonly userId: string }[]>;
   claim(sessionId: string, claimToken: string): Promise<CallAnalysisClaim>;
   settle(input: {
-    sessionId: string; callId: string; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string;
+    sessionId: string; callId: string | null; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string;
     outcome: CallAnalysisSettleOutcome; failureCode: string | null;
   }): Promise<CallAnalysisSettlement>;
+  /** CTKL-01 T6-B (0226): extends the live claim of the item (the heartbeat). Optional: a store without it never renews. */
+  renew?(input: { sessionId: string; callId: string | null; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string }): Promise<CallAnalysisRenewal>;
+  /**
+   * CTKL-01 T6-B R3 (0225 R3-1): the recovery signal - pulls the next attempt of parked provider-path items to now, once in
+   * each item's life, and answers their sessions. Optional: a store without it never signals.
+   */
+  wakeRecovered?(limit: number): Promise<readonly string[]>;
   readTurns(userId: string, sessionId: string, turnIds: readonly string[]): Promise<readonly ConversationTurn[]>;
   listUnsettledExchanges(limit: number): Promise<readonly UnsettledCallExchange[]>;
   readCallContext(userId: string, sessionId: string, callId: string, limit: number): Promise<unknown>;
@@ -62,6 +80,7 @@ const first = <T>(rows: unknown): T | undefined => (Array.isArray(rows) ? (rows[
 interface ClaimRow {
   outcome: string; call_id: string | null; call_turn_index: number | null; half: string | null; user_id: string | null;
   turn_id: string | null; assistant_turn_id: string | null; attempt_count: number | null; next_attempt_at: string | null;
+  provider_free?: boolean | null;
 }
 
 export class CallAnalysisRepository implements CallAnalysisStore {
@@ -76,18 +95,20 @@ export class CallAnalysisRepository implements CallAnalysisStore {
     const row = first<ClaimRow>(await this.serviceApi.rpc('server_claim_call_analysis_item_v1', { p_session_id: sessionId, p_claim_token: claimToken }));
     switch (row?.outcome) {
       case 'CLAIMED':
-        if (!row.call_id || row.call_turn_index === null || !row.user_id || !row.turn_id
+        // A call's half always names its call; only an EXCHANGE item may be call-less (0221).
+        if ((!row.call_id && row.half !== 'EXCHANGE') || row.call_turn_index === null || !row.user_id || !row.turn_id
           || (row.half !== 'EXCHANGE' && row.half !== 'USER' && row.half !== 'ASSISTANT')) break;
         return {
-          outcome: 'CLAIMED', callId: row.call_id, callTurnIndex: row.call_turn_index, half: row.half, userId: row.user_id,
-          turnId: row.turn_id, assistantTurnId: row.assistant_turn_id, attemptCount: row.attempt_count ?? 0,
+          outcome: 'CLAIMED', callId: row.call_id ?? null, callTurnIndex: row.call_turn_index, half: row.half, userId: row.user_id,
+          turnId: row.turn_id, assistantTurnId: row.assistant_turn_id, attemptCount: row.attempt_count ?? 0, providerFree: row.provider_free === true,
         };
       case 'IDLE':
       case 'BUSY':
         return { outcome: row.outcome };
       case 'WAITING':
-      case 'BUDGET_EXHAUSTED':
         return { outcome: row.outcome, nextAttemptAt: row.next_attempt_at };
+      case 'BUDGET_EXHAUSTED':
+        return { outcome: row.outcome, nextAttemptAt: row.next_attempt_at, callTurnIndex: row.call_turn_index };
       default:
         break;
     }
@@ -95,7 +116,7 @@ export class CallAnalysisRepository implements CallAnalysisStore {
   }
 
   async settle(input: {
-    sessionId: string; callId: string; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string;
+    sessionId: string; callId: string | null; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string;
     outcome: CallAnalysisSettleOutcome; failureCode: string | null;
   }): Promise<CallAnalysisSettlement> {
     const row = first<{ outcome: CallAnalysisSettlement['outcome']; queue_state: string | null; next_attempt_at: string | null }>(
@@ -106,6 +127,21 @@ export class CallAnalysisRepository implements CallAnalysisStore {
     );
     if (!row) throw new Error('The call analysis settlement returned no row.');
     return { outcome: row.outcome, queueState: row.queue_state, nextAttemptAt: row.next_attempt_at };
+  }
+
+  async renew(input: { sessionId: string; callId: string | null; callTurnIndex: number; half: CallAnalysisHalf; claimToken: string }): Promise<CallAnalysisRenewal> {
+    const row = first<{ outcome: CallAnalysisRenewal['outcome']; lease_until: string | null }>(
+      await this.serviceApi.rpc('server_renew_call_analysis_claim_v1', {
+        p_session_id: input.sessionId, p_call_id: input.callId, p_call_turn_index: input.callTurnIndex, p_half: input.half, p_claim_token: input.claimToken,
+      }),
+    );
+    if (!row || (row.outcome !== 'RENEWED' && row.outcome !== 'LOST' && row.outcome !== 'NOT_FOUND')) throw new Error('The call analysis renewal returned an unknown outcome.');
+    return { outcome: row.outcome, leaseUntil: row.lease_until };
+  }
+
+  async wakeRecovered(limit: number): Promise<readonly string[]> {
+    const rows = await this.serviceApi.rpc<{ session_id: string }[]>('server_wake_recovered_call_analysis_v1', { p_limit: limit });
+    return [...new Set((Array.isArray(rows) ? rows : []).map((row) => row.session_id).filter((id): id is string => typeof id === 'string'))];
   }
 
   async readFailureClass(userId: string, sourceTurnId: string): Promise<string | null> {

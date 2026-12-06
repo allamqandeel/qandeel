@@ -11,8 +11,11 @@
  * numbered synthetic line, so the words committed are the script's, not the person's), a streaming DeepSeek (fixed proof
  * text) and a speech synthesis that answers with a generated tone (so the reply can be HEARD and cut on the phone). The
  * conversation's history and its written-turn route are answered here from the same database, in the API's own shape: the
- * proof stands in for the conversation service, never for the call. F-01 is NOT installed (D-05-02: its voice waits on the
- * Product Owner): a reply that produces nothing closes FAILED in silence. No network, no paid API, no real voice, no
+ * proof stands in for the conversation service, never for the call. CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-VOICE-10): the
+ * call's recovery lines are the INSTALLED pinned recordings (apps/api/fixtures/voice-call-recovery), as the API loads them,
+ * and `POST /proof/reply-failure?kind=TRANSIENT|PERMANENT|TIMEOUT|SPEECH|off` makes every following reply fail that way at
+ * its source (the synthetic DeepSeek answers HTTP 503 / 401 or never answers; the tone synthesis fails before audio), so
+ * the REAL router classifies it and the REAL engine chooses and plays the line. No network, no paid API, no real voice, no
  * transcript of the person: the recognizer never hears words, and nothing is logged but counts and identifiers of THIS
  * synthetic proof.
  *
@@ -42,10 +45,11 @@
  *     node node_modules/ts-node/dist/bin.js --project apps/api/tsconfig.scripts.json apps/api/scripts/s8b-06-cp3-device-proof-server.ts
  */
 import 'reflect-metadata';
+import { APIError } from 'openai';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import {
-  Body, Controller, Get, HttpCode, HttpException, Module, Param, Post, Query, Req, UnauthorizedException, UseGuards, type INestApplication,
+  BadRequestException, Body, Controller, Get, HttpCode, HttpException, Module, Param, Post, Query, Req, UnauthorizedException, UseGuards, type INestApplication,
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { accountedDeepSeekStreamingChatCompletions } from '../src/ai-usage/accounted-provider-clients';
@@ -66,7 +70,8 @@ import { TemporalDeliveryRepository } from '../src/conversation-unit/temporal-de
 import { HistoricalProjectionRepository } from '../src/historical-projection/historical-projection.repository';
 import { DatabaseBackgroundPermitGate } from '../src/live-analysis/background-permits';
 import { CallAnalysisRepository } from '../src/live-analysis/call-analysis.repository';
-import { CallAnalysisWorker, callAnalysisStart, type CallAnalysisObservation } from '../src/live-analysis/call-analysis.worker';
+import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs, callAnalysisStart, type CallAnalysisObservation } from '../src/live-analysis/call-analysis.worker';
+import { callAnalysisChainTimeouts } from '../src/conversation/conversation.module';
 import { ConversationSemanticEstablishmentService } from '../src/live-focus/conversation-semantic-establishment.service';
 import { ConversationSemanticRuntimeRepository } from '../src/live-focus/conversation-semantic-runtime.repository';
 import { FakeThreadContinuityProvider } from '../src/thread-lifecycle/fake-thread-continuity.provider';
@@ -95,7 +100,8 @@ import { LiveCallRepository } from '../src/voice/call/live-call.repository';
 import { LiveCallService } from '../src/voice/call/live-call.service';
 import { LIVE_CALL_PATH } from '../src/voice/call/live-call.protocol';
 import { LIVE_CALL_STORE } from '../src/voice/call/live-call.store';
-import type { CallFailureLine } from '../src/voice/call-turn/call-failure-line';
+import { SpeechSynthesisFailure } from '../src/voice/speech-synthesis.adapter';
+import { callFailureLine, loadCallRecoveryLines } from '../src/voice/call-turn/call-failure-line';
 import { CallTurnRepository } from '../src/voice/call-turn/call-turn.repository';
 import { LiveCallAnalysisSignal } from '../src/voice/call-turn/live-call-analysis.signal';
 import { CallAttentionRepository } from '../src/live-attention/call-attention.repository';
@@ -114,8 +120,10 @@ import {
 } from '../src/voice/speech-synthesis.adapter';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { Pool } = require('pg') as { Pool: new (config: { connectionString: string; max: number }) => PgPool };
-interface PgClient { query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; release(): void }
+const { Pool, types: pgTypes } = require('pg') as { Pool: new (config: { connectionString: string; max: number }) => PgPool; types: PgTypes };
+interface PgTypes { getTypeParser(oid: number, format?: string): (value: string) => unknown }
+interface PgQueryConfig { text: string; values?: unknown[]; types?: PgTypes }
+interface PgClient { query(text: string | PgQueryConfig, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; release(): void }
 interface PgPool { connect(): Promise<PgClient>; query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>; end(): Promise<void> }
 
 /** The ONE synthetic person of the proof and the proof app's matching in-memory identity (s806cp3-proof-world.ts). */
@@ -365,7 +373,12 @@ function placedRecognition(inner: RealtimeRecognition): RealtimeRecognition {
 }
 
 /** R2: the semantic establishment's RPCs (the S8B-05 CP3 analysis proof's allowlist), beside the server_* functions. */
-const SEMANTIC_RPC = /^(?:commit_conversation_units_call_half_v1|commit_finalized_exchange_with_full_semantic_chain_v1|get_conversation_full_semantic_integrated_batch_snapshot_v1|get_conversation_full_semantic_runtime_context_v1|get_conversation_thread_identity_dossier_page_v1)$/u;
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0222, Addendum D; declared): the repository commits through the v2
+// half and FINAL coordinators (v1 without the Same-SP sequence argument); v1 is executable by no role, so the allowlist names v2.
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B (migration 0226; declared): production now commits through the claim-fenced
+// server_commit_call_analysis_half_v1 / server_commit_finalized_exchange_v1 wrappers; their jsonb arguments are encoded as the
+// v2 coordinators' are (a server_* name alone would leave an array of objects a Postgres array literal, 22P02).
+const SEMANTIC_RPC = /^(?:server_commit_call_analysis_half_v1|server_commit_finalized_exchange_v1|commit_conversation_units_call_half_v2|commit_finalized_exchange_with_full_semantic_chain_v2|get_conversation_full_semantic_integrated_batch_snapshot_v1|get_conversation_full_semantic_runtime_context_v1|get_conversation_thread_identity_dossier_page_v1)$/u;
 
 /** A value as PostgREST would pass it: the call RPCs' arrays as they are; the semantic RPCs' as the CP3 proof encodes them. */
 function rpcValue(name: string, v: unknown): unknown {
@@ -382,7 +395,7 @@ class PgServiceRoleRpc {
   constructor(private readonly pool: PgPool) {}
 
   async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
-    if (!/^(?:server_[a-z0-9_]+|begin_ai_provider_call_v[12]|settle_ai_provider_call_v1)$/u.test(name) && !SEMANTIC_RPC.test(name)) throw new Error('S806CP3_PROOF_RPC_NAME');
+    if (!/^(?:server_[a-z0-9_]+|begin_ai_provider_call_v[12]|settle_ai_provider_call_v3)$/u.test(name) && !SEMANTIC_RPC.test(name)) throw new Error('S806CP3_PROOF_RPC_NAME');
     const entries = Object.entries(body);
     const args = entries.map(([key], i) => `${key} => $${i + 1}`).join(', ');
     const client = await this.pool.connect();
@@ -404,6 +417,15 @@ class PgServiceRoleRpc {
   }
 }
 
+/**
+ * CTKL-01 (ITG-07, run 47546713586): PostgREST answers a `bigint` column as a JSON NUMBER; node-postgres decodes int8
+ * (OID 20) as a string. The owner hop decodes it as PostgREST does, so an owner read that checks its integer type (the
+ * temporal v2 read's `world_version`, 0213) sees what production sends. Every other type keeps node-postgres' decoding.
+ */
+const POSTGREST_OWNER_TYPES: PgTypes = {
+  getTypeParser: (oid, format) => (oid === 20 && format !== 'binary' ? (value: string) => Number(value) : pgTypes.getTypeParser(oid, format)),
+};
+
 /** PostgREST's owner hop, as a shim: `authenticated` with the owner's claims, RPC only. */
 class PgOwnerDataApi {
   constructor(private readonly pool: PgPool) {}
@@ -419,7 +441,7 @@ class PgOwnerDataApi {
       await client.query('BEGIN');
       await client.query('SET LOCAL ROLE authenticated');
       await client.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: PROOF_USER, role: 'authenticated' })]);
-      const result = await client.query(`SELECT * FROM public.${name}(${args})`, entries.map(([, v]) => v));
+      const result = await client.query({ text: `SELECT * FROM public.${name}(${args})`, values: entries.map(([, v]) => v), types: POSTGREST_OWNER_TYPES });
       await client.query('COMMIT');
       return JSON.parse(JSON.stringify(result.rows)) as T;
     } catch (error) {
@@ -432,6 +454,10 @@ class PgOwnerDataApi {
   }
 }
 
+/** CTKL-01 (QAN-BL-VOICE-10): how the following replies fail at their source, set by `POST /proof/reply-failure` (null: they do not). */
+type ProofReplyFailure = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'SPEECH';
+const proofReplyFailure: { kind: ProofReplyFailure | null } = { kind: null };
+
 /** The synthetic DeepSeek: one fixed proof reply per turn, streamed in three pieces (fixture text, not a model's). */
 class SyntheticDeepSeek {
   private k = 0;
@@ -440,6 +466,9 @@ class SyntheticDeepSeek {
     this.k += 1;
     const k = this.k;
     const signal = options.signal;
+    // The provider's own answers, as the SDK raises them (the router classifies by these classes and statuses only).
+    if (proofReplyFailure.kind === 'TRANSIENT') throw APIError.generate(503, { error: { message: 'synthetic' } }, undefined, new Headers());
+    if (proofReplyFailure.kind === 'PERMANENT') throw APIError.generate(401, { error: { message: 'synthetic' } }, undefined, new Headers());
     const wait = (ms: number) => new Promise<void>((resolve, reject) => {
       if (signal?.aborted) return reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
       const timer = setTimeout(resolve, ms);
@@ -449,7 +478,10 @@ class SyntheticDeepSeek {
       }, { once: true });
     });
     const content = (text: string) => ({ choices: [{ index: 0, delta: { content: text }, finish_reason: null }] });
+    const neverAnswers = proofReplyFailure.kind === 'TIMEOUT';
     async function* stream(): AsyncGenerator<Record<string, unknown>> {
+      // TIMEOUT: no first token ever comes; the router's own first-token bound ends it.
+      if (neverAnswers) await wait(600_000);
       await wait(300);
       yield content(`هذا رد اختباري رقم ${k} من خادم الإثبات.`);
       await wait(120);
@@ -473,6 +505,12 @@ class ProofToneSynthesis implements SpeechSynthesisAdapter {
   private static readonly CHUNKS = 150;
 
   synthesize(request: SpeechSynthesisRequest): SpeechSynthesisSession {
+    // SPEECH: the voice service fails before any audio (a known, retryable kind: the call tries once more, then gives up).
+    if (proofReplyFailure.kind === 'SPEECH') {
+      const failed = Promise.reject(new SpeechSynthesisFailure('UNAVAILABLE', false, true));
+      failed.catch(() => undefined);
+      return { result: failed, chunks: { async *[Symbol.asyncIterator]() { await failed; } } };
+    }
     let settle!: (result: SpeechSynthesisResult) => void;
     const result = new Promise<SpeechSynthesisResult>((resolve) => { settle = resolve; });
     result.catch(() => undefined);
@@ -595,7 +633,8 @@ async function main(): Promise<void> {
   };
   const recognizer = new FakeCallRecognizer(script, { finalDelayMs: 150 });
   const recognition: RealtimeRecognition = placedRecognition({ openStream: (request) => recognizer.openStream(request) });
-  const failureLine: CallFailureLine = { ar: [], en: [] };
+  // CTKL-01 (QAN-BL-VOICE-10): the installed, pinned recovery recordings, loaded and verified exactly as the API does.
+  const failureLine = callFailureLine(loadCallRecoveryLines());
   // R2: the analysis's one in-process signal: the engine kicks it at a commit, the first audio and an exchange's close, and
   // LiveCallService at the call's activation (S8B-05 CP3).
   const signal = new LiveCallAnalysisSignal();
@@ -697,7 +736,7 @@ async function main(): Promise<void> {
     permits,
   );
   const worker = new CallAnalysisWorker({
-    store: new CallAnalysisRepository(serverApi), semantic, permits, safety: replyService, start: callAnalysisStart(),
+    store: new CallAnalysisRepository(serverApi), semantic, permits, safety: replyService, start: callAnalysisStart(), maxClaimHoldMs: callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts()),
     // INTEL-LIVE-01 CP1: the attention settlement, composed as CallAnalysisWorkerHost composes it, only while the lane is ON.
     attentionSettlement: attentionLane ? signallingAttentionSettlement(new CallAttentionRepository(serverApi), attentionLane) : undefined,
     // Ids, counts and outcomes only; the periodic scan's kicks are left out.
@@ -920,6 +959,15 @@ async function main(): Promise<void> {
       else for (const epoch of openEpochs) heldEpochs.add(epoch);
       evidence('attention-hold', { on: on === '1', epochs: [...heldEpochs] });
       return { epochs: [...heldEpochs] };
+    }
+
+    /** CTKL-01 (QAN-BL-VOICE-10): how every following reply fails at its source, until `kind=off`. */
+    @Post('reply-failure')
+    replyFailure(@Query('kind') kind: string) {
+      if (!['TRANSIENT', 'PERMANENT', 'TIMEOUT', 'SPEECH', 'off'].includes(kind)) throw new BadRequestException();
+      proofReplyFailure.kind = kind === 'off' ? null : kind as ProofReplyFailure;
+      evidence('reply-failure', { kind: proofReplyFailure.kind });
+      return { kind: proofReplyFailure.kind };
     }
 
     /** INTEL-LIVE-01 CP2: cuts every live-call socket now (a network loss); the phone resumes on a new connection. */

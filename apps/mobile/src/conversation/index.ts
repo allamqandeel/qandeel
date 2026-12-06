@@ -39,6 +39,9 @@ export type { CurrentPersonalWorldController, CurrentPersonalWorldControllerOpti
 export { createCurrentPersonalWorldController } from './current-personal-world-controller';
 export type { CurrentWorldFreshnessSource } from './current-personal-world-freshness';
 export { currentKnowledgeOf, followCurrentWorldFreshness } from './current-personal-world-freshness';
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2: the walk over one topic's knowledge (E-C) and its Reading relations.
+export type { RelatedReadings, TopicKnowledgeWalk } from './topic-knowledge';
+export { continueTopicKnowledgeWalk, FIRST_TOPIC_KNOWLEDGE_PAGE, relatedReadingsOf, topicKnowledgeRereadTarget } from './topic-knowledge';
 export { CONVERSATIONS_ENTRY_TEST_ID, ConversationsEntry } from './ConversationsEntry';
 export { CONVERSATION_CATALOG_TEST_ID, ConversationCatalogSurface, whenOf as conversationWhenOf, type ConversationLandingRequest, type ConversationSwitchOutcome, type ConversationSwitchTarget } from './ConversationCatalogSurface';
 

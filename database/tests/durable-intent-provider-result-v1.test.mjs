@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+// RE-ANCHORED by CTKL-01 C-16 (0224): every post-response knowledge command carries the owner's attempt (the fence epoch) and enters its fenced v2 RPC.
 const migration = read('../migrations/0029_durable_intent_provider_result_v1.sql');
 const previous = read('../migrations/0024_durable_memory_effect_result_v1.sql');
 const types = read('../../apps/api/src/post-response-intelligence/post-response-intelligence.types.ts');
@@ -150,13 +151,13 @@ test('migration 0029 introduces no Association typed-result contract of its own'
   assert.doesNotMatch(migration, /ASSOCIATION_AUTHORIZED|ASSOCIATION_NOT_AUTHORIZED|complete_post_response_association/iu);
   // The Association typed result arrived later in migration 0031 with its own
   // dedicated command surface; it never rides the Intent completion RPC.
-  assert.match(repository, /completeAssociation\(id:string,result:DurableAssociationResult\)/u);
+  assert.match(repository, /completeAssociation\(id:string,result:DurableAssociationResult,attempt:number\)/u);
   assert.doesNotMatch(repository, /complete_post_response_intent_provider_effect_v1[^\n]*AUTHORIZED_COMMANDS/u);
 });
 
 test('the repository exposes a typed Intent completion and excludes typed effects from the generic one', () => {
-  assert.match(repository, /completeIntent\(id:string,result:HypothesisGenerationIntentExtractionResult\)/u);
-  assert.match(repository, /result\.status==='AUTHORIZED'\?this\.booleanRpc\('complete_post_response_intent_provider_effect_v1',\{p_execution_id:id,p_result_code:'INTENT_AUTHORIZED',p_result_payload:result\.intent\}\)/u);
+  assert.match(repository, /completeIntent\(id:string,result:HypothesisGenerationIntentExtractionResult,attempt:number\)/u);
+  assert.match(repository, /result\.status==='AUTHORIZED'\?this\.booleanRpc\('complete_post_response_intent_provider_effect_v2',\{p_execution_id:id,p_result_code:'INTENT_AUTHORIZED',p_result_payload:result\.intent,p_attempt:attempt\}\)/u);
   assert.match(repository, /p_result_code:'INTENT_NOT_AUTHORIZED',p_result_payload:null/u);
   // Migration 0031 widened the excluded typed set with ASSOCIATION_PROVIDER,
   // migration 0033 with both generation effects, and migration 0035 removed the
@@ -186,11 +187,11 @@ test('the dispatcher recovers durable Intent results instead of completing gener
   assert.match(dispatcher, /recovered\.status==='NOT_AUTHORIZED'\)return this\.terminal\(execution,'SKIPPED','INTENT_NOT_AUTHORIZED','INTENT'\)/u);
   // A fresh run claims, extracts once, then persists the typed result before
   // consuming it.
-  assert.ok(dispatcher.indexOf("this.ledger.claim(execution.id,'INTENT_PROVIDER')") <
+  assert.ok(dispatcher.indexOf("this.ledger.claim(execution.id,'INTENT_PROVIDER',execution.attempt_count)") <
     dispatcher.indexOf('this.extraction.extract('));
   assert.ok(dispatcher.indexOf('this.extraction.extract(') <
-    dispatcher.indexOf('this.ledger.completeIntent(execution.id,extracted)'));
-  assert.ok(dispatcher.indexOf('this.ledger.completeIntent(execution.id,extracted)') <
+    dispatcher.indexOf('this.ledger.completeIntent(execution.id,extracted,owner)'));
+  assert.ok(dispatcher.indexOf('this.ledger.completeIntent(execution.id,extracted,owner)') <
     dispatcher.indexOf('this.assembler.assemble(intent)'));
   // The recovered intent is the only thing the assembler ever sees.
   assert.match(dispatcher, /const assembled=this\.assembler\.assemble\(intent\);/u);

@@ -80,6 +80,8 @@ const shipped = Object.freeze(Object.fromEntries(Object.entries(SOURCES).map(([k
 const FOREGROUND_RPC = 'rpc/read_him_brain_context_for_turn_v1';
 const BACKGROUND_SOURCE_RPC = 'rpc/background_read_him_brain_context_source_v1';
 const COMPLETION_RPC = 'rpc/complete_post_response_him_brain_context_materialization_v1';
+// CTKL-01 C-16 (0224): the fenced v2 the background now calls is equally background-only.
+const FENCED_COMPLETION_RPC = 'rpc/complete_post_response_him_brain_context_materialization_v2';
 const EFFECT_KEY = 'HIM_BRAIN_CONTEXT_MATERIALIZATION';
 const REGISTRY = [
   [1, 'DECISION_SELF_CONFIDENCE', 'DECISION', 'hse.self-confidence'],
@@ -213,7 +215,7 @@ function assertBrainContextBridgeContract(sources) {
   if ((exe.brainRepository.match(/this\.dataApi\.request/gu) ?? []).length !== 1)
     violated('the Brain Context repository holds exactly one external Data API call site');
   if (!exe.brainRepository.includes(`'${FOREGROUND_RPC}'`)) violated('the repository requests the migration-0061 foreground endpoint');
-  for (const forbidden of [BACKGROUND_SOURCE_RPC, COMPLETION_RPC, 'rpc/read_him_session_context_bindings_v1', 'rpc/read_him_contextual_current_intelligence_batch_v1', 'rpc/read_him_latest_measurement_v1', 'HimSessionContextBindingRepository', 'HimRepository', 'PostResponseIntelligenceRepository']) {
+  for (const forbidden of [BACKGROUND_SOURCE_RPC, COMPLETION_RPC, FENCED_COMPLETION_RPC, 'rpc/read_him_session_context_bindings_v1', 'rpc/read_him_contextual_current_intelligence_batch_v1', 'rpc/read_him_latest_measurement_v1', 'HimSessionContextBindingRepository', 'HimRepository', 'PostResponseIntelligenceRepository']) {
     if (exe.brainRepository.includes(forbidden) || exe.brainService.includes(forbidden))
       violated(`the foreground application performs no separate relevance, metric, or background read: found ${forbidden}`);
   }
@@ -376,7 +378,7 @@ function assertBrainContextBridgeContract(sources) {
   }
   if (!exe.smokeAdapters.includes("'read_him_brain_context_for_turn_v1'"))
     violated('the smoke authenticated RPC allowlist recognises the foreground Brain Context transport');
-  for (const backgroundOnly of ['background_read_him_brain_context_source_v1', 'complete_post_response_him_brain_context_materialization_v1']) {
+  for (const backgroundOnly of ['background_read_him_brain_context_source_v1', 'complete_post_response_him_brain_context_materialization_v1', 'complete_post_response_him_brain_context_materialization_v2']) {
     if (exe.smokeAdapters.includes(`'${backgroundOnly}'`))
       violated(`${backgroundOnly} is a background authority and must never be reachable on the smoke authenticated channel`);
   }

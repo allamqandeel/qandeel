@@ -4,7 +4,9 @@
 // qualification gate. The provider and the model are fixed in code; a bounded timeout and zero provider-side retries
 // are unchanged. No new dependency is introduced.
 
-import { assertDeepSeekFlashSelection, DEEPSEEK_FLASH_MODEL, requireDeepSeekQualification } from '../model-router/providers/deepseek/deepseek-client';
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the brain is the selected one (OPENAI, GPT-6 Luna, or DEEPSEEK; no default,
+// no fallback), read through the ONE brain-role registry; this file keeps only the role's own bounds and identities.
+import { loadBrainRole, type BrainRoleConfig } from '../model-router/brain-provider';
 
 export const DEFAULT_CU_SEGMENTATION_TIMEOUT_MS = 5_000;
 export const CU_SEGMENTATION_MAX_OUTPUT_TOKENS = 2_048;
@@ -18,10 +20,7 @@ export const CU_SEGMENTATION_MAX_RETRIES = 0 as const;
  */
 export const CU_SEGMENTATION_PROMPT_VERSION = 'cu-segmentation-anchored-deepseek-v1';
 
-export interface CuSegmentationDeepSeekConfig {
-  provider: 'DEEPSEEK';
-  apiKey: string;
-  model: typeof DEEPSEEK_FLASH_MODEL;
+export interface CuSegmentationBrainConfig extends BrainRoleConfig {
   timeoutMs: number;
   maxOutputTokens: typeof CU_SEGMENTATION_MAX_OUTPUT_TOKENS;
   maxRetries: typeof CU_SEGMENTATION_MAX_RETRIES;
@@ -29,16 +28,12 @@ export interface CuSegmentationDeepSeekConfig {
   schemaVersion: 1;
 }
 
-export function loadCuSegmentationDeepSeekConfig(
+export function loadCuSegmentationBrainConfig(
   environment: NodeJS.ProcessEnv = process.env,
-): CuSegmentationDeepSeekConfig {
-  assertDeepSeekFlashSelection(environment, 'CU_SEGMENTATION');
+): CuSegmentationBrainConfig {
   const timeoutMs = readTimeout(environment.CU_SEGMENTATION_TIMEOUT_MS);
-  const apiKey = requireDeepSeekQualification(environment, 'conversational unit segmentation');
   return {
-    provider: 'DEEPSEEK',
-    apiKey,
-    model: DEEPSEEK_FLASH_MODEL,
+    ...loadBrainRole(environment, 'CU_SEGMENTATION'),
     timeoutMs,
     maxOutputTokens: CU_SEGMENTATION_MAX_OUTPUT_TOKENS,
     maxRetries: CU_SEGMENTATION_MAX_RETRIES,

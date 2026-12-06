@@ -23,14 +23,14 @@ const SESSION = '11111111-1111-4111-8111-111111111111';
 interface Rig {
   controller: ConversationController;
   transport: ScriptedTransport;
-  catchUps: { count: number };
+  catchUps: { count: number; pending: boolean[] };
   current: { value: boolean };
   timers: { callback: () => void; ms: number; cleared: boolean }[];
 }
 
 function rig(keys: string[] = ['key-1', 'key-2', 'key-3']): Rig {
   const transport = scriptedTransport();
-  const catchUps = { count: 0 };
+  const catchUps = { count: 0, pending: [] as boolean[] };
   const current = { value: true };
   const timers: Rig['timers'] = [];
   const queue = [...keys];
@@ -38,8 +38,9 @@ function rig(keys: string[] = ['key-1', 'key-2', 'key-3']): Rig {
     sessionId: SESSION,
     transport,
     isCurrent: () => current.value,
-    onReplyCommitted: () => {
+    onReplyCommitted: (reply) => {
       catchUps.count += 1;
+      catchUps.pending.push(reply?.analysisPending === true);
     },
     newSubmissionKey: () => {
       const next = queue.shift();
@@ -345,6 +346,26 @@ describe('W1A-01 — the authoritative conversation-so-far', () => {
     await flush();
     expect(r.controller.getState().exchanges).toEqual([answered]);
   });
+
+  it('CTKL-01 QAN-BL-VOICE-10: a refresh asked while a read is in flight is followed by ONE more read (never a stale end)', async () => {
+    const r = rig();
+    const pending = exchange('fixture: words', { replyState: 'PENDING' });
+    r.controller.ensureHistory();
+    r.transport.answerRead(page([pending]));
+    await flush();
+    // A refresh starts; the call's REPLY_END asks again while it is in flight: shared now, one read follows it.
+    r.controller.ensureHistory();
+    r.controller.ensureHistory();
+    expect(r.transport.reads).toHaveLength(2);
+    r.transport.answerRead(page([pending]));
+    await flush();
+    expect(r.transport.reads).toHaveLength(3);
+    const failed = { ...pending, replyState: 'FAILED' as const };
+    r.transport.answerRead(page([failed]));
+    await flush();
+    expect(r.controller.getState().exchanges).toEqual([failed]);
+    expect(r.transport.reads).toHaveLength(3);
+  });
 });
 
 describe('W1A-01 — a committed turn restored as PENDING (e.g. after a crash)', () => {
@@ -608,5 +629,61 @@ describe('S8B-07 CP1-B — A0 → A1: a PREPARING call record is read again unti
     expect(timer.cleared).toBe(true);
     timer.callback();
     expect(r.transport.reads).toHaveLength(1);
+  });
+});
+
+describe('CTKL-01 T6-B5 (PO Q5) — an answer whose analysis is PENDING is a complete answer', () => {
+  it('shows the reply, frees the composer, tells the catch-up the analysis is pending, and sends nothing again', async () => {
+    const r = rig();
+    await loaded(r, []);
+    r.controller.setDraft('fixture: words');
+    r.controller.send();
+    const answered = exchange('fixture: words', { key: 'key-1' });
+    r.transport.answerSubmit({ kind: 'ANSWERED', exchange: answered, analysis: 'PENDING' });
+    await flush();
+
+    expect(r.controller.getState().exchanges).toEqual([answered]);
+    expect(r.controller.getState().submission).toBeNull();
+    expect(r.controller.getState().draft).toBe('');
+    expect(r.catchUps.pending).toEqual([true]);
+    // No resubmission and no re-entry: nothing is read or sent again for it, whatever time passes.
+    for (const timer of [...r.timers]) if (!timer.cleared) timer.callback();
+    await flush();
+    expect(r.transport.submissions).toHaveLength(1);
+  });
+
+  it('COMPLETED, ABANDONED (R3) or an older server that states nothing is the ordinary catch-up', async () => {
+    // R3 (review B5): ABANDONED is final too - nothing is pending, nothing is sent again.
+    for (const analysis of ['COMPLETED', 'ABANDONED', undefined] as const) {
+      const r = rig();
+      await loaded(r, []);
+      r.controller.setDraft('fixture: words');
+      r.controller.send();
+      const answered = exchange('fixture: words', { key: 'key-1' });
+      r.transport.answerSubmit(analysis === undefined ? { kind: 'ANSWERED', exchange: answered } : { kind: 'ANSWERED', exchange: answered, analysis });
+      await flush();
+      expect(r.catchUps.pending).toEqual([false]);
+      expect(r.transport.submissions).toHaveLength(1);
+    }
+  });
+
+  it('a retried identical request (the unconfirmed "Try again") goes under the SAME key and resolves to the same turn: one exchange, still pending', async () => {
+    const r = rig();
+    await loaded(r, []);
+    r.controller.setDraft('fixture: words');
+    r.controller.send();
+    r.transport.answerSubmit({ kind: 'OUTCOME_UNKNOWN', reason: 'NETWORK' });
+    await flush();
+    r.transport.answerRead(page([]));
+    await flush();
+    expect(r.controller.getState().submission?.phase).toBe('UNCONFIRMED');
+    r.controller.retrySubmission();
+    const answered = exchange('fixture: words', { key: 'key-1' });
+    r.transport.answerSubmit({ kind: 'ANSWERED', exchange: answered, analysis: 'PENDING' });
+    await flush();
+
+    expect(r.transport.submissions.map((x) => x.submission.idempotencyKey)).toEqual(['key-1', 'key-1']);
+    expect(r.controller.getState().exchanges).toEqual([answered]);
+    expect(r.catchUps.pending).toEqual([true]);
   });
 });

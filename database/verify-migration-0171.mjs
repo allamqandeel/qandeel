@@ -33,6 +33,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { VOICE_COST_PROBE, VOICE_FAMILIES } from './voice-cost-families-0184.mjs';
 import { ATTENTION_COST_PROBE, ATTENTION_FAMILIES } from './live-attention-cost-family-0204.mjs';
+import { EMBEDDING_COST_PROBE, EMBEDDING_FAMILIES } from './reading-embedding-cost-family-0214.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -236,7 +237,9 @@ async function verifyCatalog() {
   const { voice } = await one(VOICE_COST_PROBE);
   // RE-ANCHORED by INTEL-LIVE-01 CP1 (migration 0204, 2026-11-25): 0204 adds exactly LIVE_ATTENTION_EVALUATION (0204's own verifier proves it admitted), so twenty.
   const { attention } = await one(ATTENTION_COST_PROBE);
-  assert.equal((await constraintDef('public.ai_provider_calls', 'ai_provider_calls_feature_family_check')).match(/'[A-Z_]+'::text/gu).length, 15 + (voice ? VOICE_FAMILIES.length : 0) + (attention ? ATTENTION_FAMILIES.length : 0));
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05): 0214 adds exactly READING_RETRIEVAL_EMBEDDING (0214's own verifier proves it admitted), so twenty-one.
+  const { embedding } = await one(EMBEDDING_COST_PROBE);
+  assert.equal((await constraintDef('public.ai_provider_calls', 'ai_provider_calls_feature_family_check')).match(/'[A-Z_]+'::text/gu).length, 15 + (voice ? VOICE_FAMILIES.length : 0) + (attention ? ATTENTION_FAMILIES.length : 0) + (embedding ? EMBEDDING_FAMILIES.length : 0));
   assert.match(await constraintDef('public.memory_subject_attributions', 'memory_subject_attributions_basis_check'), /'MODEL_ASSISTED_CAPTURE'::text/u);
   assert.match(await constraintDef('public.memory_subject_attributions', 'memory_subject_attributions_capture_self_check'), /MODEL_ASSISTED_CAPTURE.*OR \(subject = 'SELF'::text\)/u);
 }

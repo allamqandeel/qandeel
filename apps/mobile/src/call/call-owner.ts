@@ -28,12 +28,13 @@
  * Nothing here logs, stores or inspects audio or words; nothing persists.
  */
 import type { ChromeLanguage } from '../orientation-chrome/types';
-import type {
-  CallTruthRead,
-  ConversationExchangeView,
-  ConversationHistoryOutcome,
-  ConversationSubmitOutcome,
-  ConversationTurnSubmission,
+import {
+  deviceTimeZone,
+  type CallTruthRead,
+  type ConversationExchangeView,
+  type ConversationHistoryOutcome,
+  type ConversationSubmitOutcome,
+  type ConversationTurnSubmission,
 } from '../runtime-entry';
 import type { LiveCallClientEvent, LiveCallSocketFactory, LiveCallTimers } from '../voice-call/live-call-client';
 import { LiveCallController, LiveCallStartError, type LiveCallControllerEvent, type LiveCallOutcome } from '../voice-call/live-call-controller';
@@ -106,6 +107,8 @@ export interface CallOwnerOptions {
   readonly consent: (start: () => Promise<void>) => Promise<'READY' | 'ASKED' | 'UNAVAILABLE'>;
   readonly requestMicrophone: () => Promise<boolean>;
   readonly language: () => ChromeLanguage;
+  /** CTKL-01 (D-CTKL-05): the phone's IANA zone at the call's start, or null; the device's own when absent (tests inject it). */
+  readonly timeZone?: () => string | null;
   /** A turn of the call was committed, or a reply ended: the conversation reads its newest page, the Analysis catches up. */
   readonly onCallTurn: () => void;
   /** The call ended: what waited for it (attention) is read again. */
@@ -217,6 +220,12 @@ export function noticeOf(outcome: LiveCallOutcome, activeForMs: number | null, u
     default:
       return { notice: 'STOPPED', chosen: false };
   }
+}
+
+/** CTKL-01 (D-CTKL-05): the call's `timeZone` session option - the phone's zone when the runtime names one, else none. */
+function timeZoneOf(options: CallOwnerOptions): { readonly timeZone?: string } {
+  const zone = (options.timeZone ?? deviceTimeZone)();
+  return zone === null ? {} : { timeZone: zone };
 }
 
 export function createCallOwner(options: CallOwnerOptions): CallOwner {
@@ -524,6 +533,8 @@ export function createCallOwner(options: CallOwnerOptions): CallOwner {
         insecureLoopbackForProof: options.insecureLoopbackForProof === true,
         // INTEL-LIVE-01 CP2 (D-3): v3 first on both platforms; the session adds v2 only where the engine has clock marks.
         offerAttention: true,
+        // CTKL-01 (D-CTKL-05): the phone's zone, read at the call's start, in the upgrade header (none when the runtime cannot say).
+        ...timeZoneOf(options),
       },
       // G1.2: the call starts on the loudspeaker (CANDIDATE J4); the platform owns the route from then on.
       engineOptions: { route: 'SPEAKER', capture: 'VOICE_COMMUNICATION', aec: true, bargeIn: 'STOP' },

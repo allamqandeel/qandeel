@@ -1,8 +1,8 @@
 // INTEL-LIVE-01 CP1 — the provisional attention lane's ONE composition, and its registration into the call turn engine.
 //
 // OFF unless LIVE_CALL_PROVISIONAL_ATTENTION is exactly ON (the ON / OFF switch the A4 gate measures). ON, the evaluator is
-// DeepSeek Flash behind the SYNTHETIC_ONLY qualification gate, through ONE accounted client
-// (AI-COST-01 `costLedgerDecorator('LIVE_ATTENTION_EVALUATION')`), the writer is 0204's, and the permits are 0191's shared
+// the selected brain behind its SYNTHETIC_ONLY qualification gate, through ONE accounted client
+// (AI-COST-01 `createStructuredBrain('LIVE_ATTENTION', …, 'LIVE_ATTENTION_EVALUATION', accounting)`), the writer is 0204's, and the permits are 0191's shared
 // background permits (PROVISIONAL_ATTENTION, no wait, L2 respected). EMERGENCY_CALL_SPEND_USD (A2 §1) is unset by default:
 // the guard is then disabled.
 //
@@ -13,16 +13,16 @@
 
 import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
-import { costLedgerDecorator } from '../ai-usage/production-ai-provider-call-accounting';
+import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
-import { createDeepSeekClient } from '../model-router/providers/deepseek/deepseek-client';
+import { createStructuredBrain } from '../model-router/structured-brain.factory';
 import {
   LiveCallAttentionBinding, type LiveCallAttention, type LiveCallAttentionChannel, type LiveCallAttentionSession,
 } from '../voice/call-turn/live-call-attention.port';
 import { CallAttentionRepository, type CallAttentionStore, type SettledDueHalf } from './call-attention.repository';
 import { CallAttentionTracker } from './call-attention.tracker';
-import { DeepSeekAttentionEvaluator, loadAttentionDeepSeekConfig } from './deepseek-attention-evaluator';
+import { BrainAttentionEvaluator, loadAttentionBrainConfig } from './brain-attention-evaluator';
 import type { AttentionEvaluator, AttentionObservation, ProvisionalAttentionConfig } from './provisional-attention.types';
 
 export const LIVE_CALL_PROVISIONAL_ATTENTION_ENV = 'LIVE_CALL_PROVISIONAL_ATTENTION';
@@ -135,8 +135,8 @@ export function productionLiveCallAttention(
   permits: BackgroundPermitGate,
 ): LiveCallAttention | null {
   if (environment[LIVE_CALL_PROVISIONAL_ATTENTION_ENV]?.trim() !== 'ON') return null;
-  const config = loadAttentionDeepSeekConfig(environment);
-  const evaluator = new DeepSeekAttentionEvaluator(config, costLedgerDecorator('LIVE_ATTENTION_EVALUATION')(createDeepSeekClient(config)));
+  const config = loadAttentionBrainConfig(environment);
+  const evaluator = new BrainAttentionEvaluator(config, createStructuredBrain('LIVE_ATTENTION', config, 'LIVE_ATTENTION_EVALUATION', productionAiProviderCallAccounting()));
   return liveCallAttentionOf({
     evaluator, store: new CallAttentionRepository(serviceApi), permits,
     config: { emergencyCallSpendUsd: readEmergencyCallSpendUsd(environment) },

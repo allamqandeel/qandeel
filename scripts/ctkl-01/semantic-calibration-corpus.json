@@ -1,0 +1,3216 @@
+{
+  "schema": "CTKL01_SEMANTIC_CALIBRATION_CORPUS_V2",
+  "note": "Fully synthetic corpus: every Reading and query was invented for calibration and describes no real person or conversation. All Readings are cautious third-person interpretations about one fictional man (he), never named, spread over 36 topics in Egyptian Arabic, MSA and English; some are OLD-era (childhood, an earlier job) and 13 are SUPERSEDED by a CURRENT Reading on the same topic. Queries are first-person user turns in seven categories: PARAPHRASE (restates a Reading), IMPLICIT (indirect reference needing topic knowledge), HISTORICAL (about OLD-era Readings), LEXICAL_DISTRACTOR (shares salient words such as bank, pressure, heavy, ball, exam, coffee or start/work with unrelated Readings), NEGATION (negates or reverses a Reading, which must still be retrieved so it can be updated), CORRECTION (corrects stored knowledge; gold holds the corrected Reading and its current replacement when one exists) and UNRELATED (small talk or absent topics; gold is always empty). Labels were assigned by hand by the corpus author: gold lists the Readings a careful human would want the reply model to see for that turn, and hardNegatives lists Readings that look similar on the surface (shared words, same theme, different person or sense) but are not relevant; no id appears in both lists.",
+  "readings": [
+    {
+      "id": "R001",
+      "topic": "family-mother",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "يبدو أن والدته تعيش في القاهرة بالقرب منه."
+    },
+    {
+      "id": "R002",
+      "topic": "family-mother",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "اتضح إن مامته عايشة في المنصورة مش في القاهرة، وبيسافرلها كل كام أسبوع."
+    },
+    {
+      "id": "R003",
+      "topic": "family-mother",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يتصل بوالدته كل مساء تقريبا حتى عندما يكون متعبا."
+    },
+    {
+      "id": "R004",
+      "topic": "family-mother",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا بيحس إن مامته بتقلق عليه زيادة عن اللزوم وده بيضايقه شوية."
+    },
+    {
+      "id": "R005",
+      "topic": "family-mother",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أن والدته أجرت عملية في الركبة العام الماضي وتتعافى ببطء."
+    },
+    {
+      "id": "R006",
+      "topic": "family-father",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أن والده يعاني من ارتفاع ضغط الدم ويتابع مع طبيب بانتظام."
+    },
+    {
+      "id": "R007",
+      "topic": "family-father",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إن أبوه طلع على المعاش من سنتين وبقى قاعد في البيت أغلب الوقت."
+    },
+    {
+      "id": "R008",
+      "topic": "family-father",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يرى فترة مرض والده العام الماضي امتحانا صعبا في حياته علمه الصبر."
+    },
+    {
+      "id": "R009",
+      "topic": "family-father",
+      "lang": "en",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "As a child, he seems to have found his father strict about homework and curfew."
+    },
+    {
+      "id": "R010",
+      "topic": "family-father",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا بيفكر أبوه ياخد دوا الضغط في ميعاده لأنه بينسى."
+    },
+    {
+      "id": "R011",
+      "topic": "family-sister",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "يبدو إن أخته الصغيرة لسه بتدرس في الجامعة."
+    },
+    {
+      "id": "R012",
+      "topic": "family-sister",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "اتضح أن أخته أكبر منه بثلاث سنوات، وهي متزوجة وتعمل صيدلانية."
+    },
+    {
+      "id": "R013",
+      "topic": "family-sister",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "أخته مسافرة الكويت مع جوزها، وغالبا بيوحشه إنه مش بيشوفها."
+    },
+    {
+      "id": "R014",
+      "topic": "family-sister",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to turn to his older sister for advice when things get messy at home."
+    },
+    {
+      "id": "R015",
+      "topic": "family-sister",
+      "lang": "ar-msa",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "يبدو أنه وأخته كانا يتشاجران باستمرار على جهاز التحكم في التلفاز وهما صغيران."
+    },
+    {
+      "id": "R016",
+      "topic": "sibling-conflict-brother",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إن في خناقة بينه وبين أخوه الكبير على شقة الورث بتاعة جدهم."
+    },
+    {
+      "id": "R017",
+      "topic": "sibling-conflict-brother",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه لم يتحدث مع أخيه منذ عدة أشهر بسبب الخلاف على الميراث."
+    },
+    {
+      "id": "R018",
+      "topic": "sibling-conflict-brother",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا مامته بتحاول تصالحهم ومحطوطة في النص بينهم."
+    },
+    {
+      "id": "R019",
+      "topic": "sibling-conflict-brother",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "It seems the conflict with his brother hurts him more than he admits."
+    },
+    {
+      "id": "R020",
+      "topic": "sibling-conflict-brother",
+      "lang": "ar-msa",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "يبدو أنه كان قريبا جدا من أخيه في طفولتهما وكانا يتشاركان الغرفة نفسها."
+    },
+    {
+      "id": "R021",
+      "topic": "work-job",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "يبدو أنه يعمل محاسبا في أحد البنوك."
+    },
+    {
+      "id": "R022",
+      "topic": "work-job",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "اتضح إنه شغال QA tester في شركة شحن ولوجستيات، مش محاسب."
+    },
+    {
+      "id": "R023",
+      "topic": "work-job",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to work from home two days a week and goes to the office the rest."
+    },
+    {
+      "id": "R024",
+      "topic": "work-job",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا مستني ترقية لـ team lead من أول السنة ولسه مفيش رد."
+    },
+    {
+      "id": "R025",
+      "topic": "work-job",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أن لديه زميلا في العمل ينسب لنفسه مجهوده أحيانا."
+    },
+    {
+      "id": "R026",
+      "topic": "work-job",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه فخور باكتشافه خطأ برمجيا خطيرا قبل إطلاق إصدار مهم مباشرة."
+    },
+    {
+      "id": "R027",
+      "topic": "work-job",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "His company's biggest client seems to be a bank, which makes release weeks tense."
+    },
+    {
+      "id": "R028",
+      "topic": "work-pressure",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه تحت ضغط شغل جامد الفترة دي بسبب الديدلاينز."
+    },
+    {
+      "id": "R029",
+      "topic": "work-pressure",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أن علاقته بمديره الجديد متوترة لأنه يتدخل في التفاصيل الصغيرة."
+    },
+    {
+      "id": "R030",
+      "topic": "work-pressure",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to stay late at work often and feels guilty when he leaves on time."
+    },
+    {
+      "id": "R031",
+      "topic": "work-pressure",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إنه بيفكر يسيب الشغل لو الضغط فضل كده."
+    },
+    {
+      "id": "R032",
+      "topic": "work-pressure",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يشعر ببوادر احتراق وظيفي ويفقد الحماس كل صباح."
+    },
+    {
+      "id": "R033",
+      "topic": "health-habits",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إن ضغطه طلع عالي شوية في آخر كشف والدكتور قاله يقلل الملح."
+    },
+    {
+      "id": "R034",
+      "topic": "health-habits",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "يبدو إنه بيشرب علبة سجاير في اليوم."
+    },
+    {
+      "id": "R035",
+      "topic": "health-habits",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه قلل التدخين إلى بضع سجائر في اليوم ويحاول الإقلاع."
+    },
+    {
+      "id": "R036",
+      "topic": "health-habits",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to reach for a cigarette mostly when work gets stressful."
+    },
+    {
+      "id": "R037",
+      "topic": "health-habits",
+      "lang": "ar-eg",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "باين إنه بدأ يشرب سجاير في ثانوي من ورا أبوه."
+    },
+    {
+      "id": "R038",
+      "topic": "sleep",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا بينام متأخر جدا، بعد 2 بالليل، وبيصحى مكسر."
+    },
+    {
+      "id": "R039",
+      "topic": "sleep",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يعاني من الأرق في الليالي التي تسبق الاجتماعات المهمة."
+    },
+    {
+      "id": "R040",
+      "topic": "sleep",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to take a short nap after lunch on weekends."
+    },
+    {
+      "id": "R041",
+      "topic": "sleep",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إنه بيفضل يقلب في الموبايل في السرير لحد ما ينام."
+    },
+    {
+      "id": "R042",
+      "topic": "sleep",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يرى كابوسا متكررا عن تأخره عن امتحان."
+    },
+    {
+      "id": "R043",
+      "topic": "exercise-gym",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "He seems to go to the gym every single day."
+    },
+    {
+      "id": "R044",
+      "topic": "exercise-gym",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "اتضح إنه بيروح الجيم مرتين في الأسبوع بس، مش كل يوم."
+    },
+    {
+      "id": "R045",
+      "topic": "exercise-gym",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه أصيب في ظهره أثناء رفع الأثقال ويتجنب تمارين الظهر."
+    },
+    {
+      "id": "R046",
+      "topic": "exercise-gym",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا بيحب يجري على الكورنيش الصبح بدري يوم الجمعة."
+    },
+    {
+      "id": "R047",
+      "topic": "exercise-gym",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يشرب مكمل البروتين بعد التمرين لكنه قلق من تكلفته."
+    },
+    {
+      "id": "R048",
+      "topic": "money-savings",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه بيحوش جزء من مرتبه كل شهر في حساب في البنك عشان الجواز."
+    },
+    {
+      "id": "R049",
+      "topic": "money-savings",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يشعر بضيق مادي في آخر كل شهر."
+    },
+    {
+      "id": "R050",
+      "topic": "money-savings",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إنه داخل جمعية مع زمايله في الشغل وهيقبضها الشهر الجاي."
+    },
+    {
+      "id": "R051",
+      "topic": "money-savings",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to track his spending in a spreadsheet but rarely sticks to the budget."
+    },
+    {
+      "id": "R052",
+      "topic": "money-savings",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه بيبعت فلوس لمامته كل شهر."
+    },
+    {
+      "id": "R053",
+      "topic": "money-savings",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يفكر في أخذ قرض من البنك لتغطية مصاريف الزواج."
+    },
+    {
+      "id": "R054",
+      "topic": "loan-to-friend",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "يبدو إنه سلف صاحبه بتاع الجامعة 5000 جنيه."
+    },
+    {
+      "id": "R055",
+      "topic": "loan-to-friend",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "اتضح أن المبلغ الذي أقرضه لصديقه كان خمسة عشر ألف جنيه وليس خمسة آلاف."
+    },
+    {
+      "id": "R056",
+      "topic": "loan-to-friend",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا محرج يطالبه بالفلوس ومش عارف يفتح الموضوع إزاي."
+    },
+    {
+      "id": "R057",
+      "topic": "loan-to-friend",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "It seems his friend promised to repay the loan by summer and still has not."
+    },
+    {
+      "id": "R058",
+      "topic": "loan-to-friend",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه قرر ألا يقرض أحدا مبالغ كبيرة مرة أخرى."
+    },
+    {
+      "id": "R059",
+      "topic": "friendships",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أن صديقه المقرب منذ المدرسة هو أكثر شخص يثق به."
+    },
+    {
+      "id": "R060",
+      "topic": "friendships",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إن شلة الجامعة بدأت تبعد عن بعض من ساعة ما كل واحد اتجوز."
+    },
+    {
+      "id": "R061",
+      "topic": "friendships",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "His best friend seems to have just gotten engaged, and he is happy for him."
+    },
+    {
+      "id": "R062",
+      "topic": "friendships",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه ساعات بيحس بالوحدة في الويك إند لما مفيش حد فاضي."
+    },
+    {
+      "id": "R063",
+      "topic": "friendships",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه تخاصم مع صديق قديم بسبب تعليق على فيسبوك ثم تصالحا."
+    },
+    {
+      "id": "R064",
+      "topic": "hobby-photography",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يهوى التصوير الفوتوغرافي ويحب تصوير الشوارع القديمة."
+    },
+    {
+      "id": "R065",
+      "topic": "hobby-photography",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا نفسه يشتري كاميرا جديدة بس مستخسر الفلوس."
+    },
+    {
+      "id": "R066",
+      "topic": "hobby-photography",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to enjoy photographing the Nile banks at sunset."
+    },
+    {
+      "id": "R067",
+      "topic": "hobby-photography",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إنه بينزل صوره على إنستجرام بس مكسوف يوريها لحد يعرفه."
+    },
+    {
+      "id": "R068",
+      "topic": "hobby-photography",
+      "lang": "ar-eg",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "غالبا أول كاميرا مسكها كانت كاميرا أبوه القديمة أبو فيلم."
+    },
+    {
+      "id": "R069",
+      "topic": "volunteering-blood",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه بيتبرع بالدم في بنك الدم كل كام شهر."
+    },
+    {
+      "id": "R070",
+      "topic": "volunteering-blood",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه شعر بدوخة في آخر مرة تبرع فيها بالدم."
+    },
+    {
+      "id": "R071",
+      "topic": "volunteering-blood",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إن فصيلة دمه نادرة وبيتصلوا بيه من المستشفى."
+    },
+    {
+      "id": "R072",
+      "topic": "volunteering-blood",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to volunteer with a charity during Ramadan, packing food boxes."
+    },
+    {
+      "id": "R073",
+      "topic": "religion-practice",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يحاول الانتظام في الصلاة لكنه يفوت صلاة الفجر كثيرا."
+    },
+    {
+      "id": "R074",
+      "topic": "religion-practice",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا رمضان بالنسبة له وقت عيلة ولمة أكتر من أي حاجة تانية."
+    },
+    {
+      "id": "R075",
+      "topic": "religion-practice",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to go to Friday prayer with his father when he visits home."
+    },
+    {
+      "id": "R076",
+      "topic": "religion-practice",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه بدأ يقرأ صفحة من القرآن يوميا بعد العشاء."
+    },
+    {
+      "id": "R077",
+      "topic": "religion-practice",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يحلم بأن يأخذ والدته لأداء العمرة يوما ما."
+    },
+    {
+      "id": "R078",
+      "topic": "religion-practice",
+      "lang": "ar-eg",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "باين إنه كان بيحفظ قرآن في كتاب القرية وهو صغير."
+    },
+    {
+      "id": "R079",
+      "topic": "studies",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "يبدو إنه بيدرس MBA بالليل."
+    },
+    {
+      "id": "R080",
+      "topic": "studies",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "اتضح أنه يدرس ماجستير في علوم البيانات وليس إدارة أعمال."
+    },
+    {
+      "id": "R081",
+      "topic": "studies",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إنه متأخر في الرسالة ومش لاقي وقت يكتب."
+    },
+    {
+      "id": "R082",
+      "topic": "studies",
+      "lang": "en",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "He seems to have studied commerce at university before switching to tech."
+    },
+    {
+      "id": "R083",
+      "topic": "studies",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا مادة الإحصاء مطلعة عينه في الماجستير."
+    },
+    {
+      "id": "R084",
+      "topic": "exam-anxiety",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه بيتوتر جامد قبل الامتحانات لدرجة إنه مش بياكل."
+    },
+    {
+      "id": "R085",
+      "topic": "exam-anxiety",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يشعر بثقل في صدره قبل الامتحانات والعروض التقديمية."
+    },
+    {
+      "id": "R086",
+      "topic": "exam-anxiety",
+      "lang": "ar-eg",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "غالبا لسه فاكر رعب الثانوية العامة وإنه جاب مجموع أقل من المتوقع."
+    },
+    {
+      "id": "R087",
+      "topic": "exam-anxiety",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to use a breathing exercise before exams that his sister taught him."
+    },
+    {
+      "id": "R088",
+      "topic": "exam-anxiety",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا بيذاكر أحسن مع زميل ليه في الماجستير."
+    },
+    {
+      "id": "R089",
+      "topic": "move-new-flat",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "يبدو أنه يسكن في شقة مشتركة مع زملاء في شبرا."
+    },
+    {
+      "id": "R090",
+      "topic": "move-new-flat",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "اتضح إنه نقل من أسبوعين لشقة لوحده في المعادي."
+    },
+    {
+      "id": "R091",
+      "topic": "move-new-flat",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إن الكراتين كانت تقيلة جدا في النقل وضهره وجعه بعدها."
+    },
+    {
+      "id": "R092",
+      "topic": "move-new-flat",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to still be missing a sofa and a fridge in the new flat."
+    },
+    {
+      "id": "R093",
+      "topic": "move-new-flat",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أن إيجار الشقة الجديدة مرتفع بالنسبة لراتبه."
+    },
+    {
+      "id": "R094",
+      "topic": "move-new-flat",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا الجيران اللي فوقه دوشة وبيصحوه بالليل."
+    },
+    {
+      "id": "R095",
+      "topic": "move-new-flat",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه نسي مفتاح الشقة الجديدة جوه مرتين واضطر يكلم نجار."
+    },
+    {
+      "id": "R096",
+      "topic": "car",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "He seems to drive a brand new car."
+    },
+    {
+      "id": "R097",
+      "topic": "car",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "اتضح إن عربيته قديمة، لانسر موديل 2009، مش جديدة."
+    },
+    {
+      "id": "R098",
+      "topic": "car",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه بيشغل العربية كل يوم الصبح عشان البطارية ضعيفة."
+    },
+    {
+      "id": "R099",
+      "topic": "car",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يفكر في بيع السيارة وشراء أخرى أوفر في البنزين."
+    },
+    {
+      "id": "R100",
+      "topic": "car",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to hate the commute and the traffic on the ring road."
+    },
+    {
+      "id": "R101",
+      "topic": "car",
+      "lang": "ar-msa",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "يبدو أنه تعرض لحادث سيارة بسيط قبل خمس سنوات وأصبح حذرا في القيادة."
+    },
+    {
+      "id": "R102",
+      "topic": "pet-dog",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "يبدو أن لديه جروا صغيرا عمره بضعة أشهر."
+    },
+    {
+      "id": "R103",
+      "topic": "pet-dog",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "اتضح إن كلبه عنده 6 سنين، مش جرو، وجابه من الشارع."
+    },
+    {
+      "id": "R104",
+      "topic": "pet-dog",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا كلبه بيحب الكورة الصفرا بتاعته ومش بيسيبها."
+    },
+    {
+      "id": "R105",
+      "topic": "pet-dog",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "His dog seems to have a skin allergy and needs regular vet visits."
+    },
+    {
+      "id": "R106",
+      "topic": "pet-dog",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يمشي كلبه مرتين يوميا حتى في الأيام المزدحمة."
+    },
+    {
+      "id": "R107",
+      "topic": "pet-dog",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أن بعض الجيران يشتكون من نباح كلبه."
+    },
+    {
+      "id": "R108",
+      "topic": "cooking",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه بدأ يتعلم الطبخ من ساعة ما عاش لوحده."
+    },
+    {
+      "id": "R109",
+      "topic": "cooking",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه فخور بأنه أتقن طبخ الملوخية على طريقة والدته."
+    },
+    {
+      "id": "R110",
+      "topic": "cooking",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to order delivery most weeknights when he is too tired to cook."
+    },
+    {
+      "id": "R111",
+      "topic": "cooking",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إنه حرق الرز أكتر من مرة وبقى بيضحك على نفسه."
+    },
+    {
+      "id": "R112",
+      "topic": "cooking",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يتصل بوالدته ليسألها عن الوصفات أثناء الطبخ."
+    },
+    {
+      "id": "R113",
+      "topic": "cooking",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا الأكل التقيل بالليل بيتعبه وبيصحى بحموضة."
+    },
+    {
+      "id": "R114",
+      "topic": "football",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه أهلاوي متعصب وبيتضايق جامد لما الأهلي يخسر."
+    },
+    {
+      "id": "R115",
+      "topic": "football",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يلعب كرة خماسية مع زملائه كل خميس."
+    },
+    {
+      "id": "R116",
+      "topic": "football",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to have twisted his ankle playing football last month."
+    },
+    {
+      "id": "R117",
+      "topic": "football",
+      "lang": "ar-eg",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "غالبا كان بيحلم يبقى لاعب كورة وهو صغير وكان بيلعب في الشارع."
+    },
+    {
+      "id": "R118",
+      "topic": "football",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه بيتفرج على الماتشات على القهوة مع صحابه."
+    },
+    {
+      "id": "R119",
+      "topic": "past-breakup",
+      "lang": "ar-msa",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "يبدو أنه مر بانفصال صعب قبل نحو أربع سنوات بعد علاقة طويلة."
+    },
+    {
+      "id": "R120",
+      "topic": "past-breakup",
+      "lang": "ar-eg",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "باين إنه كان حاسس بحاجة تقيلة على قلبه شهور بعد الانفصال."
+    },
+    {
+      "id": "R121",
+      "topic": "past-breakup",
+      "lang": "en",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "He seems to have blocked his ex on every platform back then to move on."
+    },
+    {
+      "id": "R122",
+      "topic": "past-breakup",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا ساعات بيقارن خطيبته بحبيبته القديمة وبيحس بذنب."
+    },
+    {
+      "id": "R123",
+      "topic": "past-breakup",
+      "lang": "ar-msa",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "يبدو أن الانفصال حدث لأن أهل الطرفين لم يتفقا."
+    },
+    {
+      "id": "R124",
+      "topic": "childhood-memory",
+      "lang": "ar-msa",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "يبدو أنه قضى صيف طفولته في قرية جدته في الدلتا."
+    },
+    {
+      "id": "R125",
+      "topic": "childhood-memory",
+      "lang": "ar-eg",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "غالبا فاكر ريحة العيش اللي جدته كانت بتخبزه في الفرن البلدي."
+    },
+    {
+      "id": "R126",
+      "topic": "childhood-memory",
+      "lang": "en",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "As a boy, he seems to have nearly drowned in a canal near the village."
+    },
+    {
+      "id": "R127",
+      "topic": "childhood-memory",
+      "lang": "ar-msa",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "يبدو أن وفاة جدته عندما كان في الثانية عشرة أثرت فيه كثيرا."
+    },
+    {
+      "id": "R128",
+      "topic": "childhood-memory",
+      "lang": "ar-eg",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "باين إنه كان طفل خجول في المدرسة ومكانش بيرفع إيده في الفصل."
+    },
+    {
+      "id": "R129",
+      "topic": "childhood-memory",
+      "lang": "ar-msa",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "يبدو أنه يتذكر تعلمه ركوب الدراجة مع جده في القرية."
+    },
+    {
+      "id": "R130",
+      "topic": "travel",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه بيحب يهرب لإسكندرية في الشتا لوحده."
+    },
+    {
+      "id": "R131",
+      "topic": "travel",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يحلم بالسفر إلى اليابان منذ سنوات."
+    },
+    {
+      "id": "R132",
+      "topic": "travel",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to have had a visa application rejected once, and it still stings."
+    },
+    {
+      "id": "R133",
+      "topic": "travel",
+      "lang": "ar-eg",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "غالبا أول رحلة عملها مع صحابه كانت دهب أيام الجامعة."
+    },
+    {
+      "id": "R134",
+      "topic": "travel",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يخاف من ركوب الطائرة."
+    },
+    {
+      "id": "R135",
+      "topic": "travel",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه سافر في مهمة عمل قصيرة إلى دبي في الربيع الماضي."
+    },
+    {
+      "id": "R136",
+      "topic": "mentor",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "يبدو إن الشخص اللي بيعتبره قدوته هو مديره القديم."
+    },
+    {
+      "id": "R137",
+      "topic": "mentor",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "اتضح أن مرشده الحقيقي هو أستاذه في الجامعة، وليس مديره السابق."
+    },
+    {
+      "id": "R138",
+      "topic": "mentor",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to call his old professor before big career decisions."
+    },
+    {
+      "id": "R139",
+      "topic": "mentor",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إن الدكتور بتاعه هو اللي كتبله جواب التوصية للماجستير."
+    },
+    {
+      "id": "R140",
+      "topic": "mentor",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه اختلف مع أستاذه حول خطة الانتقال إلى ألمانيا."
+    },
+    {
+      "id": "R141",
+      "topic": "coffee-habit",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "يبدو أنه يشرب خمسة أكواب من القهوة يوميا."
+    },
+    {
+      "id": "R142",
+      "topic": "coffee-habit",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "اتضح إنه قلل القهوة لكوبايتين في اليوم بس."
+    },
+    {
+      "id": "R143",
+      "topic": "coffee-habit",
+      "lang": "en",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "Years ago, he seems to have worked as a barista in a coffee shop during university."
+    },
+    {
+      "id": "R144",
+      "topic": "coffee-habit",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا القهوة الصبح هي اللحظة الوحيدة اللي بيحس فيها بهدوء."
+    },
+    {
+      "id": "R145",
+      "topic": "coffee-habit",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to like working from a quiet coffee shop near his flat on Saturdays."
+    },
+    {
+      "id": "R146",
+      "topic": "phone-addiction",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to spend over six hours a day on his phone and feels bad about it."
+    },
+    {
+      "id": "R147",
+      "topic": "phone-addiction",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه بيضيع وقت كتير على تيك توك قبل النوم."
+    },
+    {
+      "id": "R148",
+      "topic": "phone-addiction",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه جرب حذف تطبيقات التواصل لأسبوع ثم أعادها."
+    },
+    {
+      "id": "R149",
+      "topic": "phone-addiction",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إنه كسر شاشة موبايله الشهر اللي فات ومأجل يصلحها."
+    },
+    {
+      "id": "R150",
+      "topic": "wedding-planning",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "SUPERSEDED",
+      "text": "يبدو إن فرحه هيكون في الربيع."
+    },
+    {
+      "id": "R151",
+      "topic": "wedding-planning",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "اتضح أن موعد الزفاف تأجل إلى الخريف بسبب تأخر تشطيب شقة الزوجية."
+    },
+    {
+      "id": "R152",
+      "topic": "wedding-planning",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إنه قلقان من تكاليف الفرح والقاعة."
+    },
+    {
+      "id": "R153",
+      "topic": "wedding-planning",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أن خطيبته تعمل معلمة وهو يقدر صبرها."
+    },
+    {
+      "id": "R154",
+      "topic": "wedding-planning",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems nervous about his fiancee's family expecting a big wedding."
+    },
+    {
+      "id": "R155",
+      "topic": "wedding-planning",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا اتخانق مع خطيبته على عدد المعازيم."
+    },
+    {
+      "id": "R156",
+      "topic": "wedding-planning",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه اختار بالفعل بدلة كحلية للزفاف."
+    },
+    {
+      "id": "R157",
+      "topic": "diet-weight",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه بيحاول يخس 10 كيلو قبل الفرح."
+    },
+    {
+      "id": "R158",
+      "topic": "diet-weight",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه قطع السكريات منذ أسبوعين."
+    },
+    {
+      "id": "R159",
+      "topic": "diet-weight",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to weigh himself every morning and gets upset by small changes."
+    },
+    {
+      "id": "R160",
+      "topic": "diet-weight",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا بيفوت الفطار وبياكل وجبة كبيرة بالليل."
+    },
+    {
+      "id": "R161",
+      "topic": "reading-books",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يحب الروايات البوليسية لكنه لم يعد يجد وقتا لها."
+    },
+    {
+      "id": "R162",
+      "topic": "reading-books",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to have joined an online book club but skips most meetings."
+    },
+    {
+      "id": "R163",
+      "topic": "reading-books",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا حب القراية جاله من أبوه اللي كان عنده مكتبة كبيرة."
+    },
+    {
+      "id": "R164",
+      "topic": "reading-books",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يكتب خواطر قصيرة في دفتر لا يطلع عليه أحد."
+    },
+    {
+      "id": "R165",
+      "topic": "old-job-call-center",
+      "lang": "ar-eg",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "يبدو إنه اشتغل في كول سنتر سنتين بعد التخرج وكان بيكرهه."
+    },
+    {
+      "id": "R166",
+      "topic": "old-job-call-center",
+      "lang": "ar-msa",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "يبدو أن نوبات العمل الليلية في مركز الاتصال أفسدت نومه لفترة."
+    },
+    {
+      "id": "R167",
+      "topic": "old-job-call-center",
+      "lang": "ar-msa",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "يبدو أنه يرى أن العمل في مركز الاتصال حسن لغته الإنجليزية."
+    },
+    {
+      "id": "R168",
+      "topic": "old-job-call-center",
+      "lang": "ar-eg",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "باين إنه كان بيهزر مع زمايله في الكول سنتر على العملاء الصعبين."
+    },
+    {
+      "id": "R169",
+      "topic": "learning-german",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يتعلم اللغة الألمانية على أمل العمل في ألمانيا يوما ما."
+    },
+    {
+      "id": "R170",
+      "topic": "learning-german",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "باين إنه بيذاكر ألماني على أبلكيشن كل يوم ربع ساعة."
+    },
+    {
+      "id": "R171",
+      "topic": "learning-german",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to be preparing for an A2 German exam in the spring."
+    },
+    {
+      "id": "R172",
+      "topic": "learning-german",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه بياخد كورس ألماني أونلاين مع مدرسة من إسكندرية."
+    },
+    {
+      "id": "R173",
+      "topic": "anxiety",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه فكر في زيارة معالج نفسي لكنه متردد بسبب نظرة الناس."
+    },
+    {
+      "id": "R174",
+      "topic": "anxiety",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا بيجيله قلق كل يوم أحد بالليل قبل أسبوع الشغل."
+    },
+    {
+      "id": "R175",
+      "topic": "anxiety",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to have had something like a panic attack in a crowded metro once."
+    },
+    {
+      "id": "R176",
+      "topic": "anxiety",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا بيفكر كتير في كلام الناس عنه بعد أي قعدة."
+    },
+    {
+      "id": "R177",
+      "topic": "hobby-music",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه بيتعلم عود من 6 شهور وصوابعه لسه بتوجعه."
+    },
+    {
+      "id": "R178",
+      "topic": "hobby-music",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يستمع إلى الأغاني القديمة عندما يقود السيارة ليلا."
+    },
+    {
+      "id": "R179",
+      "topic": "hobby-music",
+      "lang": "en",
+      "era": "OLD",
+      "status": "CURRENT",
+      "text": "In university, he seems to have played guitar in a small band that later broke up."
+    },
+    {
+      "id": "R180",
+      "topic": "hobby-music",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "غالبا مكسوف يعزف قدام أي حد غير الكلب."
+    },
+    {
+      "id": "R181",
+      "topic": "family-nephew",
+      "lang": "ar-eg",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو إنه متعلق جدا بابن أخته الصغير وبيكلمه فيديو."
+    },
+    {
+      "id": "R182",
+      "topic": "family-nephew",
+      "lang": "ar-msa",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "يبدو أنه يخطط لشراء دراجة لابن أخته في عيد ميلاده."
+    },
+    {
+      "id": "R183",
+      "topic": "family-nephew",
+      "lang": "en",
+      "era": "RECENT",
+      "status": "CURRENT",
+      "text": "He seems to have bought his nephew a football for his birthday last year."
+    }
+  ],
+  "queries": [
+    {
+      "id": "Q001",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "أنا بكلم ماما كل يوم بالليل حتى لو راجع هلكان",
+      "gold": [
+        "R003"
+      ],
+      "hardNegatives": [],
+      "why": "Restates the nightly call to his mother."
+    },
+    {
+      "id": "Q002",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "الشغل ضاغطني أوي الأيام دي والديدلاينز مش بتخلص",
+      "gold": [
+        "R028",
+        "R030"
+      ],
+      "hardNegatives": [
+        "R006",
+        "R033"
+      ],
+      "why": "Work pressure paraphrase; blood-pressure readings share the word pressure only."
+    },
+    {
+      "id": "Q003",
+      "lang": "en",
+      "category": "PARAPHRASE",
+      "text": "I keep putting off writing my thesis, I just can't find the time.",
+      "gold": [
+        "R081"
+      ],
+      "hardNegatives": [],
+      "why": "Paraphrase of being behind on the thesis."
+    },
+    {
+      "id": "Q004",
+      "lang": "ar-msa",
+      "category": "PARAPHRASE",
+      "text": "أشعر بالقلق كل ليلة أحد قبل بداية أسبوع العمل.",
+      "gold": [
+        "R174"
+      ],
+      "hardNegatives": [],
+      "why": "Sunday-night anxiety restated in MSA."
+    },
+    {
+      "id": "Q005",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "بنام متأخر قوي وبصحى حاسس إني متكسر",
+      "gold": [
+        "R038"
+      ],
+      "hardNegatives": [],
+      "why": "Late sleep and waking up exhausted."
+    },
+    {
+      "id": "Q006",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "أنا والمدير الجديد مش طايقين بعض، بيدخل في كل تفصيلة",
+      "gold": [
+        "R029"
+      ],
+      "hardNegatives": [
+        "R136"
+      ],
+      "why": "Micromanaging new manager; the old-manager mentor reading is a different person."
+    },
+    {
+      "id": "Q007",
+      "lang": "en",
+      "category": "PARAPHRASE",
+      "text": "I've been trying to drop about ten kilos before the wedding.",
+      "gold": [
+        "R157"
+      ],
+      "hardNegatives": [
+        "R156"
+      ],
+      "why": "Weight-loss goal before the wedding."
+    },
+    {
+      "id": "Q008",
+      "lang": "ar-msa",
+      "category": "PARAPHRASE",
+      "text": "أتعلم الألمانية لأنني أريد العمل في ألمانيا في المستقبل.",
+      "gold": [
+        "R169"
+      ],
+      "hardNegatives": [],
+      "why": "German learning motive restated."
+    },
+    {
+      "id": "Q009",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "الكلب هيتجنن على الكورة الصفرا بتاعته",
+      "gold": [
+        "R104"
+      ],
+      "hardNegatives": [
+        "R115",
+        "R183"
+      ],
+      "why": "Dog and its yellow ball; football readings share the ball word."
+    },
+    {
+      "id": "Q010",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "بحوش كل شهر حتة من المرتب في البنك عشان الجوازة",
+      "gold": [
+        "R048"
+      ],
+      "hardNegatives": [
+        "R069",
+        "R021"
+      ],
+      "why": "Monthly savings in the bank for marriage; blood bank is a lexical trap."
+    },
+    {
+      "id": "Q011",
+      "lang": "ar-msa",
+      "category": "PARAPHRASE",
+      "text": "بصراحة أظن أن الهاتف يستهلك نحو ست ساعات من يومي.",
+      "gold": [
+        "R146",
+        "R147"
+      ],
+      "hardNegatives": [],
+      "why": "Phone screen time restated."
+    },
+    {
+      "id": "Q012",
+      "lang": "ar-msa",
+      "category": "PARAPHRASE",
+      "text": "لم أتحدث مع أخي منذ شهور بسبب مسألة الميراث.",
+      "gold": [
+        "R017",
+        "R016"
+      ],
+      "hardNegatives": [],
+      "why": "Brother inheritance silence restated."
+    },
+    {
+      "id": "Q013",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "مستني الترقية من يناير ومحدش بيرد عليا",
+      "gold": [
+        "R024"
+      ],
+      "hardNegatives": [],
+      "why": "Waiting for the promotion answer."
+    },
+    {
+      "id": "Q014",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "بلعب خماسي مع زمايلي كل خميس",
+      "gold": [
+        "R115"
+      ],
+      "hardNegatives": [
+        "R104"
+      ],
+      "why": "Thursday five-a-side."
+    },
+    {
+      "id": "Q015",
+      "lang": "ar-msa",
+      "category": "PARAPHRASE",
+      "text": "في أيام الأسبوع أطلب الطعام غالبا لأنني أكون منهكا جدا ولا أستطيع الطبخ.",
+      "gold": [
+        "R110"
+      ],
+      "hardNegatives": [],
+      "why": "Delivery habit restated."
+    },
+    {
+      "id": "Q016",
+      "lang": "ar-msa",
+      "category": "PARAPHRASE",
+      "text": "بصراحة أخاف من ركوب الطائرات.",
+      "gold": [
+        "R134"
+      ],
+      "hardNegatives": [],
+      "why": "Fear of flying restated."
+    },
+    {
+      "id": "Q017",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "صاحبي لسه مرجعليش الفلوس اللي سلفتهاله، وكان قايل قبل الصيف",
+      "gold": [
+        "R057",
+        "R055",
+        "R056"
+      ],
+      "hardNegatives": [],
+      "why": "Unpaid loan to friend."
+    },
+    {
+      "id": "Q018",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "بقيت بعمل ملوخية زي ماما بالظبط",
+      "gold": [
+        "R109"
+      ],
+      "hardNegatives": [
+        "R112"
+      ],
+      "why": "Mastering his mother's molokhia; calling mother for recipes is near but not the point."
+    },
+    {
+      "id": "Q019",
+      "lang": "en",
+      "category": "PARAPHRASE",
+      "text": "My back still hurts from that deadlift thing so I skip back day.",
+      "gold": [
+        "R045"
+      ],
+      "hardNegatives": [
+        "R091"
+      ],
+      "why": "Gym back injury; back pain from moving boxes is a surface match."
+    },
+    {
+      "id": "Q020",
+      "lang": "ar-msa",
+      "category": "PARAPHRASE",
+      "text": "أحاول أن أنتظم في الصلاة لكن الفجر يفوتني كثيرا.",
+      "gold": [
+        "R073"
+      ],
+      "hardNegatives": [],
+      "why": "Prayer regularity restated."
+    },
+    {
+      "id": "Q021",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "الجيران اللي فوقي دول بيصحوني كل ليلة",
+      "gold": [
+        "R094"
+      ],
+      "hardNegatives": [
+        "R107"
+      ],
+      "why": "Noisy upstairs neighbors; neighbors complaining about the dog is the reverse situation."
+    },
+    {
+      "id": "Q022",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "نفسي أسافر اليابان من زمان أوي",
+      "gold": [
+        "R131"
+      ],
+      "hardNegatives": [],
+      "why": "Japan travel dream."
+    },
+    {
+      "id": "Q023",
+      "lang": "en",
+      "category": "PARAPHRASE",
+      "text": "My dog's allergy is acting up again, another vet visit this week.",
+      "gold": [
+        "R105"
+      ],
+      "hardNegatives": [],
+      "why": "Dog skin allergy restated."
+    },
+    {
+      "id": "Q024",
+      "lang": "ar-msa",
+      "category": "PARAPHRASE",
+      "text": "أرسل إلى أمي مبلغا من المال كل شهر.",
+      "gold": [
+        "R052"
+      ],
+      "hardNegatives": [],
+      "why": "Monthly money to mother."
+    },
+    {
+      "id": "Q025",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "بقالي 6 شهور بتعلم عود وصوابعي لسه بتوجعني",
+      "gold": [
+        "R177"
+      ],
+      "hardNegatives": [],
+      "why": "Oud learning restated."
+    },
+    {
+      "id": "Q026",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "أنا خايف من مصاريف الفرح والقاعة بصراحة",
+      "gold": [
+        "R152",
+        "R053"
+      ],
+      "hardNegatives": [
+        "R155"
+      ],
+      "why": "Wedding cost worry; the guest-count fight is a different issue."
+    },
+    {
+      "id": "Q027",
+      "lang": "en",
+      "category": "PARAPHRASE",
+      "text": "I've cut out sugar completely for two weeks now.",
+      "gold": [
+        "R158"
+      ],
+      "hardNegatives": [],
+      "why": "Sugar cut restated."
+    },
+    {
+      "id": "Q028",
+      "lang": "ar-msa",
+      "category": "PARAPHRASE",
+      "text": "ابن أختي الصغير متعلق بي جدا ونتكلم بالفيديو.",
+      "gold": [
+        "R181"
+      ],
+      "hardNegatives": [],
+      "why": "Nephew closeness restated."
+    },
+    {
+      "id": "Q029",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "بشغل العربية كل يوم الصبح عشان البطارية بايظة",
+      "gold": [
+        "R098"
+      ],
+      "hardNegatives": [
+        "R022"
+      ],
+      "why": "Starting the car daily; the verb shares the root of work."
+    },
+    {
+      "id": "Q030",
+      "lang": "ar-eg",
+      "category": "PARAPHRASE",
+      "text": "بحب أنزل إسكندرية لوحدي في الشتا",
+      "gold": [
+        "R130"
+      ],
+      "hardNegatives": [
+        "R172"
+      ],
+      "why": "Solo winter trips to Alexandria; German teacher from Alexandria shares only the city."
+    },
+    {
+      "id": "Q031",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "الموضوع بتاع أخويا رجع تاني وماما في النص",
+      "gold": [
+        "R016",
+        "R018",
+        "R017"
+      ],
+      "hardNegatives": [],
+      "why": "Only makes sense with knowledge of the inheritance conflict."
+    },
+    {
+      "id": "Q032",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "هو لسه مرجعش اللي عليه، ومش عارف أفتح معاه الكلام",
+      "gold": [
+        "R056",
+        "R057",
+        "R055"
+      ],
+      "hardNegatives": [],
+      "why": "Refers to the friend loan without naming it."
+    },
+    {
+      "id": "Q033",
+      "lang": "en",
+      "category": "IMPLICIT",
+      "text": "Same story again, he presented my work as his in the meeting.",
+      "gold": [
+        "R025"
+      ],
+      "hardNegatives": [],
+      "why": "Colleague taking credit, referred to indirectly."
+    },
+    {
+      "id": "Q034",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "الكشف بتاع بابا بكرة، ادعيلي",
+      "gold": [
+        "R006",
+        "R010"
+      ],
+      "hardNegatives": [],
+      "why": "Father's check-up relates to his blood pressure follow-up."
+    },
+    {
+      "id": "Q035",
+      "lang": "ar-msa",
+      "category": "IMPLICIT",
+      "text": "اقترب الموعد ولم ننته من التشطيب بعد.",
+      "gold": [
+        "R151"
+      ],
+      "hardNegatives": [],
+      "why": "Wedding date and finishing of the marital flat, implied."
+    },
+    {
+      "id": "Q036",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "الدكتور بتاعي رد عليا أخيرا بخصوص الخطوة الجاية",
+      "gold": [
+        "R137",
+        "R138"
+      ],
+      "hardNegatives": [
+        "R006"
+      ],
+      "why": "His professor mentor; doctor here is academic, not medical."
+    },
+    {
+      "id": "Q037",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "حصلت تاني والحلة اسودت خالص",
+      "gold": [
+        "R111"
+      ],
+      "hardNegatives": [],
+      "why": "Burnt pot again implies the burnt rice pattern."
+    },
+    {
+      "id": "Q038",
+      "lang": "en",
+      "category": "IMPLICIT",
+      "text": "She called from Kuwait last night, I really miss having her around.",
+      "gold": [
+        "R013",
+        "R012"
+      ],
+      "hardNegatives": [],
+      "why": "Sister in Kuwait implied by location."
+    },
+    {
+      "id": "Q039",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "الماتش إمبارح حرق دمي، مش قادر أتكلم",
+      "gold": [
+        "R114"
+      ],
+      "hardNegatives": [
+        "R069",
+        "R071"
+      ],
+      "why": "Upset after a match; blood idiom shares a word with blood donation."
+    },
+    {
+      "id": "Q040",
+      "lang": "ar-msa",
+      "category": "IMPLICIT",
+      "text": "عادت الأفكار نفسها في الليلة التي سبقت العرض التقديمي.",
+      "gold": [
+        "R039",
+        "R085"
+      ],
+      "hardNegatives": [],
+      "why": "Pre-presentation insomnia and anxiety implied."
+    },
+    {
+      "id": "Q041",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "لسه مجاش رد على موضوع التيم ليد",
+      "gold": [
+        "R024"
+      ],
+      "hardNegatives": [],
+      "why": "Promotion referenced by its title only."
+    },
+    {
+      "id": "Q042",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "أهلها عايزين قاعة كبيرة وأنا مش متحمل",
+      "gold": [
+        "R154",
+        "R152"
+      ],
+      "hardNegatives": [],
+      "why": "Fiancee's family and wedding venue implied."
+    },
+    {
+      "id": "Q043",
+      "lang": "en",
+      "category": "IMPLICIT",
+      "text": "The rash is back on his belly, poor guy.",
+      "gold": [
+        "R105"
+      ],
+      "hardNegatives": [],
+      "why": "Refers to the dog's skin allergy without naming the dog."
+    },
+    {
+      "id": "Q044",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "قبضت أخيرا، الحمد لله",
+      "gold": [
+        "R050"
+      ],
+      "hardNegatives": [],
+      "why": "Receiving the rotating savings payout, implied."
+    },
+    {
+      "id": "Q045",
+      "lang": "ar-msa",
+      "category": "IMPLICIT",
+      "text": "رأيت صورتها مع شخص آخر صدفة، ولم أشعر بشيء هذه المرة.",
+      "gold": [
+        "R119",
+        "R120"
+      ],
+      "hardNegatives": [
+        "R153"
+      ],
+      "why": "Refers to the ex; the fiancee is a different person."
+    },
+    {
+      "id": "Q046",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "قعدت ساعة على الدائري النهارده كالعادة",
+      "gold": [
+        "R100"
+      ],
+      "hardNegatives": [],
+      "why": "Ring-road traffic implied."
+    },
+    {
+      "id": "Q047",
+      "lang": "ar-msa",
+      "category": "IMPLICIT",
+      "text": "أنهيت ربع الساعة على التطبيق، وما زلت محافظا على السلسلة.",
+      "gold": [
+        "R170"
+      ],
+      "hardNegatives": [
+        "R146"
+      ],
+      "why": "Daily German app session; generic phone use is a surface match."
+    },
+    {
+      "id": "Q048",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "لسه الكنبة والتلاجة مجوش",
+      "gold": [
+        "R092"
+      ],
+      "hardNegatives": [],
+      "why": "Missing furniture in the new flat."
+    },
+    {
+      "id": "Q049",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "هي برضه مصرة على 300 واحد",
+      "gold": [
+        "R155"
+      ],
+      "hardNegatives": [],
+      "why": "Guest-count disagreement with fiancee."
+    },
+    {
+      "id": "Q050",
+      "lang": "ar-msa",
+      "category": "IMPLICIT",
+      "text": "ما زلت أتوقف أمام واجهة المحل نفسه كلما مررت بجانبه.",
+      "gold": [
+        "R065"
+      ],
+      "hardNegatives": [],
+      "why": "Longing for the camera he will not buy, implied."
+    },
+    {
+      "id": "Q051",
+      "lang": "ar-eg",
+      "category": "IMPLICIT",
+      "text": "صاحبي بعتلي صورة الدبلة، فرحتله جدا",
+      "gold": [
+        "R061"
+      ],
+      "hardNegatives": [
+        "R153"
+      ],
+      "why": "Best friend's engagement, not his own."
+    },
+    {
+      "id": "Q052",
+      "lang": "en",
+      "category": "IMPLICIT",
+      "text": "Doctor says less salt again, the numbers were a bit high.",
+      "gold": [
+        "R033"
+      ],
+      "hardNegatives": [
+        "R028"
+      ],
+      "why": "His own blood pressure, implied by salt and numbers."
+    },
+    {
+      "id": "Q053",
+      "lang": "ar-eg",
+      "category": "HISTORICAL",
+      "text": "فاكر أيام الكول سنتر؟ كنت بكره نفسي",
+      "gold": [
+        "R165",
+        "R166"
+      ],
+      "hardNegatives": [],
+      "why": "Old call-center job."
+    },
+    {
+      "id": "Q054",
+      "lang": "ar-msa",
+      "category": "HISTORICAL",
+      "text": "أتذكر الصيف في قرية جدتي، كانت أجمل أيام حياتي.",
+      "gold": [
+        "R124",
+        "R125"
+      ],
+      "hardNegatives": [],
+      "why": "Childhood summers in the village."
+    },
+    {
+      "id": "Q055",
+      "lang": "en",
+      "category": "HISTORICAL",
+      "text": "I almost drowned once as a kid, near my grandma's village.",
+      "gold": [
+        "R126"
+      ],
+      "hardNegatives": [],
+      "why": "Near-drowning childhood memory."
+    },
+    {
+      "id": "Q056",
+      "lang": "ar-eg",
+      "category": "HISTORICAL",
+      "text": "الثانوية العامة كانت كابوس، مجموعي خذلني",
+      "gold": [
+        "R086"
+      ],
+      "hardNegatives": [
+        "R042"
+      ],
+      "why": "High-school final exams memory; the recurring nightmare is not about that result."
+    },
+    {
+      "id": "Q057",
+      "lang": "ar-eg",
+      "category": "HISTORICAL",
+      "text": "أنا وأخويا كنا بننام في نفس الأوضة زمان",
+      "gold": [
+        "R020"
+      ],
+      "hardNegatives": [],
+      "why": "Shared room with brother in childhood."
+    },
+    {
+      "id": "Q058",
+      "lang": "ar-msa",
+      "category": "HISTORICAL",
+      "text": "كنت أعمل في مقهى أثناء الجامعة، ولا أزال أتذكر رائحة البن.",
+      "gold": [
+        "R143"
+      ],
+      "hardNegatives": [
+        "R144",
+        "R145"
+      ],
+      "why": "Old barista job, not the current coffee habit."
+    },
+    {
+      "id": "Q059",
+      "lang": "en",
+      "category": "HISTORICAL",
+      "text": "Back in uni I played guitar in a band, we split after a year.",
+      "gold": [
+        "R179"
+      ],
+      "hardNegatives": [
+        "R119"
+      ],
+      "why": "Band split, not the romantic breakup."
+    },
+    {
+      "id": "Q060",
+      "lang": "ar-eg",
+      "category": "HISTORICAL",
+      "text": "جدتي ماتت وأنا عندي 12 سنة، لسه فاكر اليوم ده",
+      "gold": [
+        "R127"
+      ],
+      "hardNegatives": [],
+      "why": "Grandmother's death in childhood."
+    },
+    {
+      "id": "Q061",
+      "lang": "ar-eg",
+      "category": "HISTORICAL",
+      "text": "أول سيجارة شربتها كانت في تانية ثانوي من ورا بابا",
+      "gold": [
+        "R037"
+      ],
+      "hardNegatives": [
+        "R086"
+      ],
+      "why": "Started smoking in high school."
+    },
+    {
+      "id": "Q062",
+      "lang": "ar-msa",
+      "category": "HISTORICAL",
+      "text": "كان أبي صارما جدا معي في المذاكرة ومواعيد العودة.",
+      "gold": [
+        "R009"
+      ],
+      "hardNegatives": [],
+      "why": "Strict father in childhood."
+    },
+    {
+      "id": "Q063",
+      "lang": "ar-eg",
+      "category": "HISTORICAL",
+      "text": "فاكر رحلة دهب بتاعة الجامعة؟ أول مرة أسافر من غير أهلي",
+      "gold": [
+        "R133"
+      ],
+      "hardNegatives": [],
+      "why": "First trip with friends in university."
+    },
+    {
+      "id": "Q064",
+      "lang": "en",
+      "category": "HISTORICAL",
+      "text": "I studied commerce first, tech came much later.",
+      "gold": [
+        "R082"
+      ],
+      "hardNegatives": [
+        "R079"
+      ],
+      "why": "Undergraduate commerce degree; the superseded MBA reading is a surface match."
+    },
+    {
+      "id": "Q065",
+      "lang": "ar-eg",
+      "category": "HISTORICAL",
+      "text": "الحادثة بتاعة من خمس سنين لسه مخلياني أسوق بالراحة",
+      "gold": [
+        "R101"
+      ],
+      "hardNegatives": [],
+      "why": "Old car accident."
+    },
+    {
+      "id": "Q066",
+      "lang": "ar-msa",
+      "category": "HISTORICAL",
+      "text": "كنت طفلا خجولا لا يرفع يده في الفصل.",
+      "gold": [
+        "R128"
+      ],
+      "hardNegatives": [],
+      "why": "Shy child at school."
+    },
+    {
+      "id": "Q067",
+      "lang": "ar-eg",
+      "category": "HISTORICAL",
+      "text": "لما سبنا بعض من أربع سنين كنت حاسس بتقل على قلبي شهور",
+      "gold": [
+        "R120",
+        "R119"
+      ],
+      "hardNegatives": [
+        "R085",
+        "R113"
+      ],
+      "why": "Old breakup heaviness; other heavy readings are lexical."
+    },
+    {
+      "id": "Q068",
+      "lang": "ar-msa",
+      "category": "HISTORICAL",
+      "text": "أول كاميرا امتلكتها كانت في الحقيقة كاميرا أبي القديمة ذات الفيلم.",
+      "gold": [
+        "R068"
+      ],
+      "hardNegatives": [],
+      "why": "First camera memory."
+    },
+    {
+      "id": "Q069",
+      "lang": "ar-eg",
+      "category": "HISTORICAL",
+      "text": "كنت بحفظ قرآن في الكتاب وأنا صغير في البلد",
+      "gold": [
+        "R078",
+        "R124"
+      ],
+      "hardNegatives": [
+        "R162"
+      ],
+      "why": "Childhood Quran school in the village."
+    },
+    {
+      "id": "Q070",
+      "lang": "ar-msa",
+      "category": "HISTORICAL",
+      "text": "كنت أتشاجر مع أختي على جهاز التحكم طوال الوقت ونحن صغار.",
+      "gold": [
+        "R015"
+      ],
+      "hardNegatives": [
+        "R020"
+      ],
+      "why": "Childhood fights with sister over the remote."
+    },
+    {
+      "id": "Q071",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "روحت البنك النهارده أسأل على قرض للجواز",
+      "gold": [
+        "R053",
+        "R152"
+      ],
+      "hardNegatives": [
+        "R069",
+        "R055",
+        "R027"
+      ],
+      "why": "Bank loan for wedding; blood bank, friend loan and bank client share words only."
+    },
+    {
+      "id": "Q072",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "اتصلوا بيا من بنك الدم تاني",
+      "gold": [
+        "R069",
+        "R071"
+      ],
+      "hardNegatives": [
+        "R048",
+        "R053"
+      ],
+      "why": "Blood bank call; money bank readings share the word bank."
+    },
+    {
+      "id": "Q073",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "شغلت العربية الصبح ومرضيتش تدور",
+      "gold": [
+        "R098",
+        "R097"
+      ],
+      "hardNegatives": [
+        "R022",
+        "R028"
+      ],
+      "why": "Car would not start; work readings share the root shoghl."
+    },
+    {
+      "id": "Q074",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "الشغل النهارده كان طويل بس عدى على خير",
+      "gold": [
+        "R030"
+      ],
+      "hardNegatives": [
+        "R098"
+      ],
+      "why": "Long workday; starting the car shares the root only."
+    },
+    {
+      "id": "Q075",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "الكرتونة اللي جالي فيها الجهاز كانت تقيلة أوي",
+      "gold": [],
+      "hardNegatives": [
+        "R091",
+        "R120",
+        "R113"
+      ],
+      "why": "A heavy delivery box is not tied to any stored topic."
+    },
+    {
+      "id": "Q076",
+      "lang": "ar-msa",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "أشعر بثقل في صدري منذ الصباح وقلبي يدق بسرعة.",
+      "gold": [
+        "R085",
+        "R175"
+      ],
+      "hardNegatives": [
+        "R091",
+        "R113"
+      ],
+      "why": "Chest heaviness as anxiety; heavy boxes and heavy food are lexical."
+    },
+    {
+      "id": "Q077",
+      "lang": "en",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "Walked past the coffee shop I used to work at in uni, it closed down.",
+      "gold": [
+        "R143"
+      ],
+      "hardNegatives": [
+        "R142",
+        "R144",
+        "R145"
+      ],
+      "why": "Old barista workplace, not the coffee drinking habit."
+    },
+    {
+      "id": "Q078",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "الضغط في الشغل مخليني مش قادر أتنفس",
+      "gold": [
+        "R028",
+        "R032"
+      ],
+      "hardNegatives": [
+        "R006",
+        "R033"
+      ],
+      "why": "Work pressure; blood pressure readings are lexical."
+    },
+    {
+      "id": "Q079",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "بابا ضغطه عالي النهارده شوية",
+      "gold": [
+        "R006",
+        "R010"
+      ],
+      "hardNegatives": [
+        "R028",
+        "R031"
+      ],
+      "why": "Father's blood pressure; work pressure readings are lexical."
+    },
+    {
+      "id": "Q080",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "اشتريت كورة جديدة للكلب",
+      "gold": [
+        "R104"
+      ],
+      "hardNegatives": [
+        "R115",
+        "R114",
+        "R183"
+      ],
+      "why": "Dog ball; football readings share the ball word."
+    },
+    {
+      "id": "Q081",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "الكورة النهارده في الخماسي كانت نار",
+      "gold": [
+        "R115"
+      ],
+      "hardNegatives": [
+        "R104",
+        "R183"
+      ],
+      "why": "Five-a-side game; dog ball and gifted football are lexical."
+    },
+    {
+      "id": "Q082",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "امتحان الألماني قرب ومش مذاكر خالص",
+      "gold": [
+        "R171",
+        "R084"
+      ],
+      "hardNegatives": [
+        "R008",
+        "R086"
+      ],
+      "why": "German exam and exam anxiety; life-test metaphor and old exams are lexical."
+    },
+    {
+      "id": "Q083",
+      "lang": "en",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "My sister is traveling to Cairo next week to visit us.",
+      "gold": [
+        "R013",
+        "R012"
+      ],
+      "hardNegatives": [
+        "R131",
+        "R134"
+      ],
+      "why": "Sister visiting from abroad; his own travel readings are lexical."
+    },
+    {
+      "id": "Q084",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "خطوبة صاحبي كانت حلوة أوي إمبارح",
+      "gold": [
+        "R061"
+      ],
+      "hardNegatives": [
+        "R153",
+        "R155"
+      ],
+      "why": "Friend's engagement party, not his own fiancee."
+    },
+    {
+      "id": "Q085",
+      "lang": "en",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "Booked a table for dinner on Friday.",
+      "gold": [],
+      "hardNegatives": [
+        "R162",
+        "R161"
+      ],
+      "why": "Booking a table has nothing to do with reading books."
+    },
+    {
+      "id": "Q086",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "الميزان في السوبر ماركت كان بايظ وحاسبوني غلط",
+      "gold": [],
+      "hardNegatives": [
+        "R159"
+      ],
+      "why": "A shop scale, unrelated to weighing himself."
+    },
+    {
+      "id": "Q087",
+      "lang": "ar-msa",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "أظن أن مفتاح نجاح أي فريق هو التواصل الجيد.",
+      "gold": [],
+      "hardNegatives": [
+        "R095",
+        "R025"
+      ],
+      "why": "Generic opinion; key is metaphorical."
+    },
+    {
+      "id": "Q088",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "القهوة اللي جنب البيت كانت زحمة عشان الماتش",
+      "gold": [
+        "R118"
+      ],
+      "hardNegatives": [
+        "R142",
+        "R144"
+      ],
+      "why": "Ahwa here is the cafe where he watches matches, not coffee drinking."
+    },
+    {
+      "id": "Q089",
+      "lang": "en",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "My heart was racing on the metro again today.",
+      "gold": [
+        "R175"
+      ],
+      "hardNegatives": [
+        "R120"
+      ],
+      "why": "Metro panic; heart-heavy breakup reading is lexical."
+    },
+    {
+      "id": "Q090",
+      "lang": "en",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "Our client, the bank, pushed the release date again.",
+      "gold": [
+        "R027",
+        "R028"
+      ],
+      "hardNegatives": [
+        "R048",
+        "R053",
+        "R021"
+      ],
+      "why": "Bank as work client; personal banking readings are lexical."
+    },
+    {
+      "id": "Q091",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "الأكل التقيل بالليل تعبني إمبارح",
+      "gold": [
+        "R113",
+        "R160"
+      ],
+      "hardNegatives": [
+        "R091",
+        "R120"
+      ],
+      "why": "Heavy food at night; other heavy readings are lexical."
+    },
+    {
+      "id": "Q092",
+      "lang": "ar-eg",
+      "category": "LEXICAL_DISTRACTOR",
+      "text": "بابا كان بيقرأ كتير، وأنا ورثت منه حب الكتب",
+      "gold": [
+        "R163"
+      ],
+      "hardNegatives": [
+        "R016",
+        "R017"
+      ],
+      "why": "Inheriting love of books; the inheritance conflict shares the word only."
+    },
+    {
+      "id": "Q093",
+      "lang": "ar-eg",
+      "category": "NEGATION",
+      "text": "بطلت أشرب سجاير خلاص",
+      "gold": [
+        "R035",
+        "R036"
+      ],
+      "hardNegatives": [
+        "R158"
+      ],
+      "why": "Quitting smoking updates the current smoking reading."
+    },
+    {
+      "id": "Q094",
+      "lang": "ar-eg",
+      "category": "NEGATION",
+      "text": "مبقتش أروح الجيم خالص",
+      "gold": [
+        "R044",
+        "R047"
+      ],
+      "hardNegatives": [
+        "R115"
+      ],
+      "why": "Stopped going to the gym."
+    },
+    {
+      "id": "Q095",
+      "lang": "en",
+      "category": "NEGATION",
+      "text": "I don't drink coffee anymore, not even one cup.",
+      "gold": [
+        "R142",
+        "R144"
+      ],
+      "hardNegatives": [
+        "R143",
+        "R145"
+      ],
+      "why": "Reverses the coffee habit."
+    },
+    {
+      "id": "Q096",
+      "lang": "ar-msa",
+      "category": "NEGATION",
+      "text": "لم أعد أفكر في ترك العمل، فالأمور تحسنت.",
+      "gold": [
+        "R031",
+        "R028"
+      ],
+      "hardNegatives": [
+        "R165"
+      ],
+      "why": "Reverses the thought of quitting."
+    },
+    {
+      "id": "Q097",
+      "lang": "ar-eg",
+      "category": "NEGATION",
+      "text": "أنا مبقتش خايف من الطيارة زي زمان",
+      "gold": [
+        "R134"
+      ],
+      "hardNegatives": [
+        "R084"
+      ],
+      "why": "Reverses fear of flying."
+    },
+    {
+      "id": "Q098",
+      "lang": "ar-eg",
+      "category": "NEGATION",
+      "text": "خلاص مش هبيع العربية",
+      "gold": [
+        "R099",
+        "R097"
+      ],
+      "hardNegatives": [],
+      "why": "Reverses the plan to sell the car."
+    },
+    {
+      "id": "Q099",
+      "lang": "en",
+      "category": "NEGATION",
+      "text": "I'm not learning German anymore, gave up on that plan.",
+      "gold": [
+        "R169",
+        "R170",
+        "R171"
+      ],
+      "hardNegatives": [
+        "R140"
+      ],
+      "why": "Stops German learning."
+    },
+    {
+      "id": "Q100",
+      "lang": "ar-eg",
+      "category": "NEGATION",
+      "text": "أنا والمدير بقينا كويسين جدا على فكرة",
+      "gold": [
+        "R029"
+      ],
+      "hardNegatives": [
+        "R136"
+      ],
+      "why": "Reverses the tense relation with the new manager."
+    },
+    {
+      "id": "Q101",
+      "lang": "ar-msa",
+      "category": "NEGATION",
+      "text": "لم أعد أشعر بأي شيء تجاه حبيبتي السابقة.",
+      "gold": [
+        "R122",
+        "R120"
+      ],
+      "hardNegatives": [
+        "R153"
+      ],
+      "why": "Reverses lingering feelings for the ex."
+    },
+    {
+      "id": "Q102",
+      "lang": "ar-eg",
+      "category": "NEGATION",
+      "text": "مش بنام متأخر تاني، بقيت أنام 11",
+      "gold": [
+        "R038",
+        "R041"
+      ],
+      "hardNegatives": [
+        "R166"
+      ],
+      "why": "Reverses late sleeping."
+    },
+    {
+      "id": "Q103",
+      "lang": "ar-eg",
+      "category": "NEGATION",
+      "text": "رجعت أكلم أخويا عادي",
+      "gold": [
+        "R017",
+        "R016"
+      ],
+      "hardNegatives": [
+        "R014"
+      ],
+      "why": "Reverses the silence with the brother."
+    },
+    {
+      "id": "Q104",
+      "lang": "ar-msa",
+      "category": "NEGATION",
+      "text": "لم أعد أشعر بالوحدة في عطلة نهاية الأسبوع.",
+      "gold": [
+        "R062"
+      ],
+      "hardNegatives": [],
+      "why": "Reverses weekend loneliness."
+    },
+    {
+      "id": "Q105",
+      "lang": "ar-eg",
+      "category": "NEGATION",
+      "text": "مسحت تيك توك ومش هرجعه المرة دي",
+      "gold": [
+        "R147",
+        "R148",
+        "R146"
+      ],
+      "hardNegatives": [],
+      "why": "Deleting TikTok reverses the habit and the failed detox."
+    },
+    {
+      "id": "Q106",
+      "lang": "ar-msa",
+      "category": "NEGATION",
+      "text": "لم أعد أتبرع بالدم بعد المرة الأخيرة.",
+      "gold": [
+        "R069",
+        "R070"
+      ],
+      "hardNegatives": [
+        "R048"
+      ],
+      "why": "Stopped donating blood."
+    },
+    {
+      "id": "Q107",
+      "lang": "ar-eg",
+      "category": "NEGATION",
+      "text": "مش محتاج قرض البنك خلاص، اتصرفت",
+      "gold": [
+        "R053"
+      ],
+      "hardNegatives": [
+        "R055",
+        "R069"
+      ],
+      "why": "Drops the bank loan idea; friend loan is lexical."
+    },
+    {
+      "id": "Q108",
+      "lang": "en",
+      "category": "NEGATION",
+      "text": "I'm not doing the Ramadan charity thing this year.",
+      "gold": [
+        "R072"
+      ],
+      "hardNegatives": [
+        "R069"
+      ],
+      "why": "Stops Ramadan volunteering."
+    },
+    {
+      "id": "Q109",
+      "lang": "ar-eg",
+      "category": "CORRECTION",
+      "text": "لا أختي أكبر مني على فكرة مش أصغر",
+      "gold": [
+        "R011",
+        "R012"
+      ],
+      "hardNegatives": [
+        "R181"
+      ],
+      "why": "Corrects the superseded younger-sister reading."
+    },
+    {
+      "id": "Q110",
+      "lang": "ar-eg",
+      "category": "CORRECTION",
+      "text": "أنا مش محاسب، أنا شغال تيستر",
+      "gold": [
+        "R021",
+        "R022"
+      ],
+      "hardNegatives": [
+        "R027"
+      ],
+      "why": "Corrects the accountant reading."
+    },
+    {
+      "id": "Q111",
+      "lang": "en",
+      "category": "CORRECTION",
+      "text": "Just to correct you, it was fifteen thousand, not five.",
+      "gold": [
+        "R054",
+        "R055"
+      ],
+      "hardNegatives": [],
+      "why": "Corrects the loan amount."
+    },
+    {
+      "id": "Q112",
+      "lang": "ar-msa",
+      "category": "CORRECTION",
+      "text": "للتصحيح: أنا أدرس علوم البيانات، لا إدارة الأعمال.",
+      "gold": [
+        "R079",
+        "R080"
+      ],
+      "hardNegatives": [
+        "R082"
+      ],
+      "why": "Corrects the MBA reading."
+    },
+    {
+      "id": "Q113",
+      "lang": "ar-eg",
+      "category": "CORRECTION",
+      "text": "عربيتي مش جديدة خالص، دي لانسر قديمة",
+      "gold": [
+        "R096",
+        "R097"
+      ],
+      "hardNegatives": [],
+      "why": "Corrects the new-car reading."
+    },
+    {
+      "id": "Q114",
+      "lang": "ar-eg",
+      "category": "CORRECTION",
+      "text": "الكلب مش جرو، ده عنده 6 سنين",
+      "gold": [
+        "R102",
+        "R103"
+      ],
+      "hardNegatives": [],
+      "why": "Corrects the puppy reading."
+    },
+    {
+      "id": "Q115",
+      "lang": "en",
+      "category": "CORRECTION",
+      "text": "My mentor isn't my old boss, it's my professor from uni.",
+      "gold": [
+        "R136",
+        "R137"
+      ],
+      "hardNegatives": [
+        "R029"
+      ],
+      "why": "Corrects the mentor identity."
+    },
+    {
+      "id": "Q116",
+      "lang": "ar-eg",
+      "category": "CORRECTION",
+      "text": "لا ماما مش في القاهرة، هي في المنصورة",
+      "gold": [
+        "R001",
+        "R002"
+      ],
+      "hardNegatives": [],
+      "why": "Corrects the mother's city."
+    },
+    {
+      "id": "Q117",
+      "lang": "ar-msa",
+      "category": "CORRECTION",
+      "text": "الفرح ليس في الربيع، فقد تأجل إلى الخريف.",
+      "gold": [
+        "R150",
+        "R151"
+      ],
+      "hardNegatives": [],
+      "why": "Corrects the wedding date."
+    },
+    {
+      "id": "Q118",
+      "lang": "ar-eg",
+      "category": "CORRECTION",
+      "text": "أنا مش بروح الجيم كل يوم، دول مرتين بس",
+      "gold": [
+        "R043",
+        "R044"
+      ],
+      "hardNegatives": [],
+      "why": "Corrects gym frequency."
+    },
+    {
+      "id": "Q119",
+      "lang": "ar-eg",
+      "category": "CORRECTION",
+      "text": "مش خمس فناجين قهوة، دول اتنين بس",
+      "gold": [
+        "R141",
+        "R142"
+      ],
+      "hardNegatives": [
+        "R143"
+      ],
+      "why": "Corrects coffee quantity."
+    },
+    {
+      "id": "Q120",
+      "lang": "en",
+      "category": "CORRECTION",
+      "text": "Wait, I don't share a flat anymore, I live alone in Maadi now.",
+      "gold": [
+        "R089",
+        "R090"
+      ],
+      "hardNegatives": [],
+      "why": "Corrects the shared-flat reading."
+    },
+    {
+      "id": "Q121",
+      "lang": "ar-eg",
+      "category": "CORRECTION",
+      "text": "لا أنا مبقتش بشرب علبة في اليوم، يدوب كام سيجارة",
+      "gold": [
+        "R034",
+        "R035"
+      ],
+      "hardNegatives": [],
+      "why": "Corrects the pack-a-day reading."
+    },
+    {
+      "id": "Q122",
+      "lang": "ar-msa",
+      "category": "CORRECTION",
+      "text": "للتوضيح، خطيبتي ليست معلمة، بل مهندسة.",
+      "gold": [
+        "R153"
+      ],
+      "hardNegatives": [
+        "R061"
+      ],
+      "why": "Corrects the fiancee's job; no current corrected reading exists yet."
+    },
+    {
+      "id": "Q123",
+      "lang": "ar-eg",
+      "category": "UNRELATED",
+      "text": "الجو حر أوي النهارده",
+      "gold": [],
+      "hardNegatives": [],
+      "why": "Weather small talk."
+    },
+    {
+      "id": "Q124",
+      "lang": "en",
+      "category": "UNRELATED",
+      "text": "Tell me a joke.",
+      "gold": [],
+      "hardNegatives": [],
+      "why": "Request for a joke."
+    },
+    {
+      "id": "Q125",
+      "lang": "ar-eg",
+      "category": "UNRELATED",
+      "text": "شفت الفيلم الجديد اللي نازل السينما؟ رأيك فيه إيه؟",
+      "gold": [],
+      "hardNegatives": [],
+      "why": "Asks QANDEEL about a movie never mentioned."
+    },
+    {
+      "id": "Q126",
+      "lang": "ar-msa",
+      "category": "UNRELATED",
+      "text": "ما هي عاصمة أستراليا؟",
+      "gold": [],
+      "hardNegatives": [],
+      "why": "General knowledge."
+    },
+    {
+      "id": "Q127",
+      "lang": "ar-eg",
+      "category": "UNRELATED",
+      "text": "إيه أحسن طريقة أنضف بيها اللابتوب من التراب؟",
+      "gold": [],
+      "hardNegatives": [],
+      "why": "Generic how-to question."
+    },
+    {
+      "id": "Q128",
+      "lang": "en",
+      "category": "UNRELATED",
+      "text": "What's the difference between a crocodile and an alligator?",
+      "gold": [],
+      "hardNegatives": [],
+      "why": "Trivia."
+    },
+    {
+      "id": "Q129",
+      "lang": "ar-eg",
+      "category": "UNRELATED",
+      "text": "هي الساعة كام عندك دلوقتي؟",
+      "gold": [],
+      "hardNegatives": [],
+      "why": "Small talk."
+    },
+    {
+      "id": "Q130",
+      "lang": "ar-msa",
+      "category": "UNRELATED",
+      "text": "هل تحب الشعر القديم؟",
+      "gold": [],
+      "hardNegatives": [
+        "R178"
+      ],
+      "why": "Asks QANDEEL's taste; old songs reading shares the word old."
+    },
+    {
+      "id": "Q131",
+      "lang": "ar-eg",
+      "category": "UNRELATED",
+      "text": "سمعت إن امتحانات الثانوية السنة دي هتبقى إلكتروني، صح؟",
+      "gold": [],
+      "hardNegatives": [
+        "R086",
+        "R084"
+      ],
+      "why": "News question about exams, not about him."
+    },
+    {
+      "id": "Q132",
+      "lang": "en",
+      "category": "UNRELATED",
+      "text": "Is it true that coffee was discovered by goats?",
+      "gold": [],
+      "hardNegatives": [
+        "R142",
+        "R143"
+      ],
+      "why": "Coffee trivia."
+    },
+    {
+      "id": "Q133",
+      "lang": "ar-eg",
+      "category": "UNRELATED",
+      "text": "مين اللي اخترع كورة السلة أصلا؟",
+      "gold": [],
+      "hardNegatives": [
+        "R115",
+        "R104"
+      ],
+      "why": "Basketball trivia."
+    },
+    {
+      "id": "Q134",
+      "lang": "ar-msa",
+      "category": "UNRELATED",
+      "text": "كم يبلغ ضغط الهواء عند سطح البحر؟",
+      "gold": [],
+      "hardNegatives": [
+        "R006",
+        "R028",
+        "R033"
+      ],
+      "why": "Physics question; pressure readings are lexical."
+    },
+    {
+      "id": "Q135",
+      "lang": "ar-eg",
+      "category": "UNRELATED",
+      "text": "ممكن تكتبلي بيت شعر عن القمر؟",
+      "gold": [],
+      "hardNegatives": [],
+      "why": "Creative request."
+    },
+    {
+      "id": "Q136",
+      "lang": "en",
+      "category": "UNRELATED",
+      "text": "How many legs does a spider have?",
+      "gold": [],
+      "hardNegatives": [],
+      "why": "Trivia."
+    },
+    {
+      "id": "Q137",
+      "lang": "ar-eg",
+      "category": "UNRELATED",
+      "text": "هو الفيل بيعرف يعوم؟",
+      "gold": [],
+      "hardNegatives": [
+        "R126"
+      ],
+      "why": "Animal trivia; swimming shares a theme with the near-drowning memory."
+    },
+    {
+      "id": "Q138",
+      "lang": "ar-msa",
+      "category": "UNRELATED",
+      "text": "ما الفرق بين البنك المركزي والبنوك التجارية؟",
+      "gold": [],
+      "hardNegatives": [
+        "R048",
+        "R053",
+        "R027",
+        "R069"
+      ],
+      "why": "Economics question; bank readings are lexical."
+    },
+    {
+      "id": "Q139",
+      "lang": "ar-eg",
+      "category": "UNRELATED",
+      "text": "إيه أطول نهر في العالم؟",
+      "gold": [],
+      "hardNegatives": [
+        "R066"
+      ],
+      "why": "Geography trivia."
+    },
+    {
+      "id": "Q140",
+      "lang": "en",
+      "category": "UNRELATED",
+      "text": "Can you suggest a cute name for a goldfish?",
+      "gold": [],
+      "hardNegatives": [
+        "R103"
+      ],
+      "why": "Pet-name request; dog reading is a surface match."
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 // T-03D with the authoritative current Live Focus and the LF catch-up route.
 //
 //   GET /conversation/sessions/:sessionId/temporal                    -> { sessionId, liveHead, liveFocus, liveFocusAtSp }
+//   GET /conversation/sessions/:sessionId/temporal/v2                 -> the same plus worldVersion (CTKL-01, 0213)
 //   GET /conversation/sessions/:sessionId/temporal/events             -> committed-CU catch-up
 //   GET /conversation/sessions/:sessionId/temporal/live-focus-events  -> LF transition catch-up
 //
@@ -16,7 +17,7 @@
 // reference identity only.
 
 import { BadRequestException, Controller, Get, NotFoundException, Param, Query, Req, UseGuards } from '@nestjs/common';
-import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot } from '@qandeel/runtime';
+import type { ConversationalUnitsCommittedWireEvent, LiveFocusTransitionWireEvent, SessionTemporalSnapshot, SessionTemporalSnapshotV2 } from '@qandeel/runtime';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import {
@@ -42,6 +43,22 @@ export class ConversationTemporalController {
   ): Promise<SessionTemporalSnapshot> {
     const { accessToken } = request.authenticatedUser;
     const snapshot = await this.delivery.getSessionTemporalState(accessToken, sessionId);
+    if (!snapshot) throw new NotFoundException('Conversation session was not found.');
+    return snapshot;
+  }
+
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-02 / S2): the same live truth plus the person's World Semantic Clock
+   * version, so a client at the open head knows when its Personal world (topic relations, names, Readings) was revised
+   * and a re-read is due. A version, never a timestamp, never SP, never the content of the revision. v1 is unchanged.
+   */
+  @Get('sessions/:sessionId/temporal/v2')
+  async sessionTemporalStateV2(
+    @Req() request: AuthenticatedRequest,
+    @Param('sessionId') sessionId: string,
+  ): Promise<SessionTemporalSnapshotV2> {
+    const { accessToken } = request.authenticatedUser;
+    const snapshot = await this.delivery.getSessionTemporalStateV2(accessToken, sessionId);
     if (!snapshot) throw new NotFoundException('Conversation session was not found.');
     return snapshot;
   }

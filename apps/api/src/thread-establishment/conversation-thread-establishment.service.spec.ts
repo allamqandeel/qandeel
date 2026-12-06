@@ -1,3 +1,4 @@
+import type { AiProviderCallAccounting } from '../ai-usage/ai-provider-call-accounting';
 import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/conversation.types';
 import { DataApiError } from '../conversation/supabase-data-api.service';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
@@ -9,7 +10,7 @@ import { automaticCommitBatchId, automaticCommitUnitId } from '../conversation-u
 import { StaleConversationalFocusContextError } from '../conversational-focus/conversation-focus-runtime.types';
 import { PREPARED_ID_PREFIX } from '../conversational-focus/conversational-focus-evaluator.service';
 import { durableEmergingFocusId, durableReferenceHandleId } from '../conversational-focus/durable-focus-canonicalizer';
-import { deepSeekFocusResolutionBinding, type FocusResolutionBinding } from '../conversational-focus/focus-resolution-binding';
+import { brainFocusResolutionBinding, type FocusResolutionBinding } from '../conversational-focus/focus-resolution-binding';
 import { FocusResolutionProviderError, type FocusResolutionProposal, type FocusResolutionProvider, type FocusResolutionRequest } from '../conversational-focus/focus-resolution-provider.types';
 import { assertThreadProvenanceAgreement, buildPreparedThreadCuInputs, ConversationThreadEstablishmentService } from './conversation-thread-establishment.service';
 import { ConversationThreadRuntimeRepository, type ConversationThreadRuntimeBoundary } from './conversation-thread-runtime.repository';
@@ -22,7 +23,7 @@ import {
   type IntegratedFocusThreadBatchSnapshot,
 } from './conversation-thread-runtime.types';
 import { durableThreadId } from './durable-thread-canonicalizer';
-import { deepSeekThreadEstablishmentBinding, type ThreadEstablishmentBinding } from './thread-establishment-binding';
+import { brainThreadEstablishmentBinding, type ThreadEstablishmentBinding } from './thread-establishment-binding';
 import { ThreadEstablishmentProviderError, type ThreadEstablishmentProposal, type ThreadEstablishmentProvider, type ThreadEstablishmentRequest } from './thread-establishment-provider.types';
 
 const SESSION = '33333333-3333-4333-8333-333333333333';
@@ -641,9 +642,11 @@ describe('bounded recovery and phase separation (cases 63-73)', () => {
     expect(explode).not.toHaveBeenCalled();
     // And the production factories read the environment only when CALLED.
     const environment = {} as NodeJS.ProcessEnv;
-    expect(() => deepSeekThreadEstablishmentBinding(environment, (client) => client)).not.toThrow();
-    expect(() => deepSeekFocusResolutionBinding(environment, (client) => client)).not.toThrow();
-    expect(() => deepSeekThreadEstablishmentBinding(environment, (client) => client)()).toThrow(/SYNTHETIC_ONLY/u);
+    const accounting = { track: jest.fn() } as unknown as AiProviderCallAccounting;
+    expect(() => brainThreadEstablishmentBinding(environment, accounting)).not.toThrow();
+    expect(() => brainFocusResolutionBinding(environment, accounting)).not.toThrow();
+    expect(() => brainThreadEstablishmentBinding(environment, accounting)()).toThrow(/MODEL_PROVIDER must be openai or deepseek/u);
+    expect(accounting.track).not.toHaveBeenCalled();
   });
 
   it('71. every Thread decision of one exchange must carry the SAME provenance, or the capture is refused', async () => {

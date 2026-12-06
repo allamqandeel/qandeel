@@ -49,7 +49,7 @@ jobs:
     # "Initialize containers", before any step ran: Docker Hub's anonymous pull limit, then Amazon ECR Public's
     # anonymous data quota (`toomanyrequests: Data limit exceeded`, both attempts on one head; ACCT-DEL-01). Both are
     # installed instead as packages from each project's own signed apt repository, at the exact versions the images
-    # carried (PostgreSQL 17.11, Redis 7.4.11), on the Ubuntu 24.04 runner those packages are built for - so the runner
+    # carried (PostgreSQL 17.11, Redis 7.4.11; PostgreSQL since 17.12, see PG_PACKAGE_VERSION), on the Ubuntu 24.04 runner those packages are built for - so the runner
     # is pinned rather than `ubuntu-latest`. Each repository's signing key is refused unless its fingerprint is the one
     # pinned in the install step; apt then refuses any index or package that key did not sign. A newer version is a
     # deliberate edit. DATABASE_URL, REDIS_URL, the database, the superuser, its password and the authentication are
@@ -61,7 +61,7 @@ jobs:
       REDIS_URL: redis://localhost:6379
     steps:
       - {name: Checkout, uses: actions/checkout@v4}
-      - name: Install PostgreSQL 17 and Redis 7.4 from their official signed apt repositories
+      - name: Install PostgreSQL 17 (with pgvector) and Redis 7.4 from their official signed apt repositories
         env:
           # PGDG (the PostgreSQL project's apt repository). Its archive suite keeps every build it ever published, so
           # this exact pin does not disappear when a later 17.x minor replaces it in the main suite.
@@ -69,7 +69,15 @@ jobs:
           PG_APT_SUITE: noble-pgdg-archive
           PG_KEY_URL: https://www.postgresql.org/media/keys/ACCC4CF8.asc
           PG_KEY_FINGERPRINT: B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
-          PG_PACKAGE_VERSION: '17.11-1.pgdg24.04+2'
+          # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (CI provisioning correction, 2026-12-05): 17.12, not 17.11. The signed suite's
+          # index (InRelease signed by the pinned key; Packages sha256 as listed) says pgvector 0.8.7-2.pgdg24.04+1 Depends:
+          # postgresql-17 (>> 17.12); under dpkg's version order 17.11-1.pgdg24.04+2 is below 17.12 and
+          # 17.12-1.pgdg24.04+1 is above it (a revision sorts above none). Run 47542880214 failed on exactly that pair. The
+          # step re-checks the constraint from the signed index with dpkg itself before installing anything.
+          PG_PACKAGE_VERSION: '17.12-1.pgdg24.04+1'
+          # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0216, the Product Owner's decision of 2026-12-05): pgvector, built by
+          # PGDG for this PostgreSQL 17 from the same signed archive suite, at an exact version.
+          PGVECTOR_PACKAGE_VERSION: '0.8.7-2.pgdg24.04+1'
           # Redis Ltd.'s own apt repository (packages.redis.io), which keeps every 7.4 build it published.
           REDIS_APT_URL: https://packages.redis.io/deb
           REDIS_APT_SUITE: noble
@@ -103,19 +111,35 @@ jobs:
           sudo chmod 0755 /usr/sbin/policy-rc.d
           sudo apt-get update -q -o Acquire::Retries=3 ||
             fail "apt-get update failed: a repository did not answer, or an index is not signed by its pinned key"
+          # The pinned pgvector build's own postgresql-17 constraint, read from the signed index, must hold for the pinned
+          # server version under dpkg's own comparison before anything is installed (fail closed; a newer pin re-checks).
+          pgvector_depends="$(apt-cache show "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" 2>/dev/null | awk -F': ' '$1 == "Depends" { print $2; exit }')"
+          [ -n "$pgvector_depends" ] || fail "the signed index has no postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION"
+          pg_constraint="$(printf '%s\n' "$pgvector_depends" | tr ',' '\n' | sed -n 's/^ *postgresql-17 *(\([<>=]*\) *\([^)]*\)).*/\1 \2/p')"
+          if [ -n "$pg_constraint" ]; then
+            pg_op="${pg_constraint%% *}"; pg_bound="${pg_constraint#* }"
+            case "$pg_op" in '>>') dpkg_op=gt;; '>='|'>') dpkg_op=ge;; '='|'==') dpkg_op=eq;; '<='|'<') dpkg_op=le;; '<<') dpkg_op=lt;; *) fail "unknown dependency operator '$pg_op' in '$pgvector_depends'";; esac
+            dpkg --compare-versions "$PG_PACKAGE_VERSION" "$dpkg_op" "$pg_bound" ||
+              fail "postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION requires postgresql-17 ($pg_op $pg_bound); the pinned $PG_PACKAGE_VERSION does not satisfy it"
+            echo "postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION requires postgresql-17 ($pg_op $pg_bound): $PG_PACKAGE_VERSION satisfies it"
+          else
+            echo "postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION carries no version bound on postgresql-17 ($pgvector_depends)"
+          fi
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends -o Acquire::Retries=3 -o Dpkg::Options::=--force-confold \
             "postgresql-17=$PG_PACKAGE_VERSION" "postgresql-client-17=$PG_PACKAGE_VERSION" \
+            "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" \
             "redis-server=$REDIS_PACKAGE_VERSION" "redis-tools=$REDIS_PACKAGE_VERSION" ||
-            fail "apt-get could not install postgresql-17 $PG_PACKAGE_VERSION and redis-server $REDIS_PACKAGE_VERSION from the signed repositories"
+            fail "apt-get could not install postgresql-17 $PG_PACKAGE_VERSION, postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION and redis-server $REDIS_PACKAGE_VERSION from the signed repositories"
           sudo rm -f /usr/sbin/policy-rc.d
           for pin in "postgresql-17=$PG_PACKAGE_VERSION" "postgresql-client-17=$PG_PACKAGE_VERSION" \
+            "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" \
             "redis-server=$REDIS_PACKAGE_VERSION" "redis-tools=$REDIS_PACKAGE_VERSION"; do
             installed="$(dpkg-query -W -f='${Version}' "${pin%%=*}" 2>/dev/null || true)"
             [ "$installed" = "${pin#*=}" ] || fail "${pin%%=*} is '${installed:-not installed}', not the pinned ${pin#*=}"
             echo "${pin%%=*} $installed"
           done
-          printf '### API CI databases\n- PostgreSQL `postgresql-17=%s` from %s %s (key %s)\n- Redis `redis-server=%s` from %s %s (key %s)\n' \
-            "$PG_PACKAGE_VERSION" "$PG_APT_URL" "$PG_APT_SUITE" "$PG_KEY_FINGERPRINT" \
+          printf '### API CI databases\n- PostgreSQL `postgresql-17=%s` with `postgresql-17-pgvector=%s` from %s %s (key %s)\n- Redis `redis-server=%s` from %s %s (key %s)\n' \
+            "$PG_PACKAGE_VERSION" "$PGVECTOR_PACKAGE_VERSION" "$PG_APT_URL" "$PG_APT_SUITE" "$PG_KEY_FINGERPRINT" \
             "$REDIS_PACKAGE_VERSION" "$REDIS_APT_URL" "$REDIS_APT_SUITE" "$REDIS_KEY_FINGERPRINT" >> "$GITHUB_STEP_SUMMARY"
       - name: Start PostgreSQL 17 and Redis 7.4 and prove both ready before any test
         run: |
@@ -1520,6 +1544,109 @@ jobs:
       # and the owner's conversations of one topic, keyset-paged by 50 with no cap (E-B).
       - name: Verify SEMANTIC-ZOOM-RICHNESS-01 historical reliance and topic conversations (0212) against real PostgreSQL
         run: npm run verify:semantic-zoom-richness-01:integration
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Product Owner's Final Decisions, 2026-12-03): migration 0213 - a Reading is
+      # anchored where it was formed and where it appears (INTEL-09, D-CTKL-01), a topic relation is anchored like every other
+      # historical fact (D-CTKL-02), the Readings in a Session's context grow in that Session (cross-session evolution), the
+      # grounded reading context of a turn (D-CTKL-04) and one owned topic's knowledge (E-C) are Personal reads.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 knowledge links (0213) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:integration
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Product Owner's hybrid-retrieval directive, 2026-12-04): migration 0214 - the
+      # Reading Retrieval Keys written inside the existing generation call, the lifecycle-aware Reading embedding index
+      # (versioned, hash-bound, never re-embedded, user-isolated, erased with the account), the hybrid reply-context read v2
+      # (v1 retired) and the embedding operation in the cost ledger. FAKE vectors only: no provider is called here.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 hybrid retrieval (0214) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:retrieval
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0215; the Product Owner's Corrective Execution directive of 2026-12-05, §3): the
+      # Adaptive Knowledge Context read v3 (six doors, each its own bound; the recency window since the previous
+      # conversation; the calibrated meaning floor; Option R one hop), the supply v2 (one to 384) and the retirement of the
+      # read v2 and the supply v1; timing at 1,100 and 5,000 Readings. FAKE vectors only: no provider is called here.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 Adaptive Knowledge Context (0215) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:adaptive-context
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0216; the Product Owner's decisions of 2026-12-05: pgvector required, 768 dimensions):
+      # the Reading embedding index as extensions.vector(768) (one configuration, mixed dimensions impossible), the
+      # distance as pgvector's cosine (exact, per owner; no approximate index), real vectors read back through the read v4
+      # (0218), their lifecycle and isolation, and erasure. FAKE vectors only.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 pgvector Reading index (0216) against real PostgreSQL with pgvector
+        run: npm run verify:cross-topic-knowledge-links-01:pgvector
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0217; the Product Owner's Final Corrective Execution directive of 2026-12-05, §7, F-5):
+      # how a provider attempt ended - every end settles with its outcome through settle v3, the end and the partial-output
+      # fact are stored, consumed usage is rated whatever the end (a fixture Price Card, rolled back), replay and refusals.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 provider call termination (0217) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:provider-call-termination
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0218; the Product Owner's rank-only decision: no universal similarity threshold): the
+      # read v4 - the meaning door returns exactly the k nearest current Readings by cosine (hand-built and seeded 768-d
+      # vectors against an exact cosine computed in the verifier; k = 1 returns one Reading even for an unrelated query),
+      # equal to v3 on every lexical door, v3 retired; F-3 at 5,000 and 20,000 Readings on pgvector's storage, stale
+      # statistics then ANALYZE, within the reply's foreground wait budget; the cost of ranking through the similarity
+      # function against pgvector's operator, printed. FAKE vectors only.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 rank-only meaning door (0218) against real PostgreSQL with pgvector
+        run: npm run verify:cross-topic-knowledge-links-01:rank-only-meaning
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0219; D-CTKL-14, the Product Owner's decision of 2026-12-04): the topic knowledge read v2 -
+      # the formation keyset cursor beside the offset (complete while a Reading forms, is revised or unbound between pages),
+      # v1 retired from every role, ownership, refusals and malformed cursors, 400 Readings walked at 64.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 topic knowledge keyset cursor (0219) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:thread-knowledge-keyset
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0220; the Product Owner's "Live Intelligence & Analysis Execution Recovery" decision of
+      # 2026-12-05): the short Session write lease first carried here is RETIRED (Addendum D, superseded by 0222; proven
+      # absent), post-response readiness before the ledger acquire (the frontier equal
+      # to the universe builder's on every state, NEVER for an abandoned exchange, the per-person predecessor in turn order)
+      # and the housekeeping that advances no Session clock without work (the 0213 body re-installed as the negative control);
+      # readiness timed at 5,000 and 20,000 outbox rows of one person.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 analysis execution (0220) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:analysis-execution
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221; QAN-BL-INTEL-13, the Product Owner's Durable Semantic Recovery clarification of
+      # 2026-12-05): call-less EXCHANGE items of 0191's analysis order (the key UNIQUE under its 0190 name, the per-session
+      # numbering, provider_free), the head ordering them first, the claim and settlement on NULL keys, the deferral of a
+      # session with no call, and the recovery command (ENQUEUED oldest first with attempts seeded from the paid-failure
+      # history, ALREADY_QUEUED, ALREADY_ESTABLISHED, IN_PROGRESS past the caller's own lease, STRANDED provider-free); a later
+      # call waits behind a call-less item; 0220's readiness PENDING / NEVER / ESTABLISHED; 0191's order and 0210's deferral
+      # re-installed as the negative controls; erasure; two connections racing the same recovery.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 durable semantic recovery (0221) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:durable-semantic-recovery
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222; QAN-BL-INTEL-13 Addendum D): exact-input revalidation of the analysis commits -
+      # the v2 half and FINAL coordinators are v1 with exactly the declared edits (the Same-SP sequence no input), a
+      # post-response capture between the token read and the commit no longer refuses (v1 on the same state does), a
+      # genuine current_sp or world Thread identity move still refuses, head of order / abandoned / replay unchanged, v1
+      # callable by no role, and 0222's analysis-context writer census re-run (a planted writer, caller or grant refused);
+      # v1's sequence check re-installed and the current_sp check removed as the negative controls.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 exact-input revalidation (0222) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:exact-input-revalidation
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223; QAN-BL-INTEL-13, a controlled forward correction found by the AEA integrity
+      # verification, S1): the personal capture acts in the person's source-event order - a Memory is changed (forget,
+      # correct, ended, typed confirmation, restate) and offered by the known-Memories read iff its ORIGIN (execution turn,
+      # command turn, or the acquisition-time fallback) precedes the capture's source turn, never by its acquisition time;
+      # the backlog order applies every operation, the read equals the write set, a later origin is neither shown nor
+      # changed, a refused operation is counted content-free (skippedOperations); the 0186 comparison re-installed and the
+      # read filter removed as the negative controls.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 capture source order (0223) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:capture-source-order
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 Task 6 (0224 - 0231): each migration's own verifier with its embedded negative controls,
+      # against real PostgreSQL (previously run only locally; registered by the Task 6 Final Product Outcome Correction).
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 fenced recovery of an interrupted post-response effect (C-16) (0224) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:fenced-effect-recovery
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 unpaid PARKED backoff and the recovery wake (C-17) (0225) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:parked-unpaid-backoff
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 analysis claim fence, heartbeat and head of order (C-17) (0226) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:analysis-claim-fence
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 adaptive meaning supply (C-18) (0227) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:adaptive-meaning-supply
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 memory compound coverage and the corrected label (C-19) (0228) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:memory-compound-correction-label
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 memory integrity residuals and a foreground command history (Task 6 outcome correction) (0229) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:memory-integrity-residuals
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 bounded automatic re-drive and outbox re-arm (Task 6 outcome correction) (0230) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:automatic-recovery-redrive
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 unpaid probe refund, locked-item claim and first attempts outside the daily budget (Task 6 outcome correction) (0231) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:unpaid-probe-attempt-refund
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
+      # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
+      # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
+      # computation finishes, a stalled worker after losing ownership, multi-instance work, evidence withdrawn
+      # mid-computation) with attribution, ownership, exactly-once, correction, frontier, Same-SP, isolation, history and
+      # time asserted; N1-N4 weaken one live function each inside a rolled-back transaction. Fixtures leave through the
+      # governed account erasure.
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 analysis execution integrity (S1-S8) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:aea-integrity
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.

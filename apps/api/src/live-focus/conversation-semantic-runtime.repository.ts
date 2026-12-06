@@ -17,7 +17,7 @@
 // any status-only transport error stay what they are. No Home coordinate,
 // LF label, SP or same-SP sequence crosses this boundary as authority.
 
-import { DataApiError, readDataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
+import { DataApiError, readDataApiUpstreamIdentity, type DataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
 import type { ConversationTurn } from '../conversation/conversation.types';
 import type { SemanticFailureClass } from './semantic-failure-class';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
@@ -58,6 +58,18 @@ export interface ConversationSemanticRuntimeBoundary {
   commitCallHalfWithFullSemanticChain?(request: CommitCallHalfWithFullSemanticChainRequest): Promise<CallHalfWithFullSemanticChainResult>;
   /** INTEL-RECOVERY-01 (0210, P16): a completed written exchange joins the END of its session's open analysis order. */
   deferTextExchangeToAnalysisOrder?(request: TextExchangeDeferralRequest): Promise<TextExchangeDeferral>;
+  /**
+   * CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a written exchange whose establishment failed is handed to the
+   * durable analysis order (the call analysis worker establishes it through the same establishExchange), with every
+   * earlier unestablished exchange of its session, oldest first. IN_PROGRESS: another live work lease of the session
+   * exists (the caller's own is passed over). ALREADY_ESTABLISHED: nothing is queued and nothing is paid again.
+   */
+  enqueueTextExchangeRecovery?(request: TextExchangeRecoveryRequest): Promise<TextExchangeRecovery>;
+  /**
+   * CTKL-01 T6-B R3 (0226 R3-B5): the queue state of a written exchange's item (NONE when the order holds none), so an
+   * ALREADY_QUEUED answer is stated accurately (COMPLETED, ABANDONED or PENDING).
+   */
+  readTextExchangeAnalysisState?(request: { readonly userId: string; readonly sessionId: string; readonly userTurnId: string }): Promise<TextExchangeAnalysisState>;
   /** INTEL-RECOVERY-01 (0210): content-free diagnostics of one analysis (codes only). */
   recordSemanticAnalysisDiagnostics?(request: SemanticAnalysisDiagnosticsRecord): Promise<void>;
   /**
@@ -118,6 +130,20 @@ export interface TextExchangeDeferralRequest {
 }
 export type TextExchangeDeferral = 'DEFERRED' | 'ALREADY_QUEUED' | 'NOT_DEFERRED';
 
+export interface TextExchangeRecoveryRequest {
+  readonly userId: string;
+  readonly sessionId: string;
+  readonly userTurnId: string;
+  /** The reply, or null for the one finalized for the USER turn (the post-response safety net knows only the turn). */
+  readonly assistantTurnId: string | null;
+  /** The 0131 work lease the caller itself holds (the request whose establishment failed), or null. */
+  readonly ownWorkLeaseId: string | null;
+}
+export type TextExchangeRecovery = 'ENQUEUED' | 'ALREADY_QUEUED' | 'ALREADY_ESTABLISHED' | 'IN_PROGRESS';
+/** CTKL-01 T6-B R3: a written exchange's item in the durable analysis order (0191 / 0221 queue states), or NONE. */
+export type TextExchangeAnalysisState = 'NONE' | 'PENDING' | 'CLAIMED' | 'RETRY_WAIT' | 'PARKED' | 'COMPLETE' | 'ABANDONED_INTEGRITY';
+const TEXT_EXCHANGE_ANALYSIS_STATES: ReadonlySet<string> = new Set(['NONE', 'PENDING', 'CLAIMED', 'RETRY_WAIT', 'PARKED', 'COMPLETE', 'ABANDONED_INTEGRITY']);
+
 export interface SemanticAnalysisDiagnosticsRecord {
   readonly userId: string;
   readonly sessionId: string;
@@ -139,10 +165,33 @@ const CALL_HALF_ORDER: Readonly<Record<string, CallHalfOrderError['reason']>> = 
   CALL_HALF_OUT_OF_ORDER: 'OUT_OF_ORDER',
   CALL_HALF_PREDECESSOR_ABANDONED: 'PREDECESSOR_ABANDONED',
   SEMANTIC_ITEM_ABANDONED: 'ITEM_ABANDONED',
+  // CTKL-01 T6-B (0226): the commit fence - the caller does not hold the item's live claim.
+  CALL_ANALYSIS_NOT_HOLDER: 'NOT_HOLDER',
 };
+// CTKL-01 T6-B (0226): the fenced exchange commit's two refusals, each with nothing written. Its other refusals stay what they
+// were (the two stale conditions typed by `typedStale`, the rest as raised).
+const EXCHANGE_ORDER: Readonly<Record<string, CallHalfOrderError['reason']>> = {
+  CALL_ANALYSIS_NOT_HOLDER: 'NOT_HOLDER',
+  EXCHANGE_OUT_OF_ORDER: 'OUT_OF_ORDER',
+};
+/** The upstream identity of a Data API refusal, read in ONE place (the repository's single reader). */
+function upstreamIdentity(error: unknown): DataApiUpstreamIdentity | null {
+  return error instanceof DataApiError ? readDataApiUpstreamIdentity(error) : null;
+}
+function typedExchange(error: unknown): never {
+  const identity = upstreamIdentity(error);
+  if (identity) {
+    const { databaseCode, databaseMessage } = identity;
+    if (databaseCode === '55000' && databaseMessage !== undefined && Object.hasOwn(EXCHANGE_ORDER, databaseMessage)) {
+      throw new CallHalfOrderError(EXCHANGE_ORDER[databaseMessage]);
+    }
+  }
+  return typedStale(error);
+}
 function typedCallHalf(error: unknown): never {
-  if (error instanceof DataApiError) {
-    const { databaseCode, databaseMessage } = readDataApiUpstreamIdentity(error);
+  const identity = upstreamIdentity(error);
+  if (identity) {
+    const { databaseCode, databaseMessage } = identity;
     if (databaseCode === '55000' && databaseMessage !== undefined && Object.hasOwn(CALL_HALF_ORDER, databaseMessage)) {
       throw new CallHalfOrderError(CALL_HALF_ORDER[databaseMessage]);
     }
@@ -171,6 +220,28 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
       p_assistant_turn_id: request.assistantTurnId,
     });
     if (outcome === 'DEFERRED' || outcome === 'ALREADY_QUEUED' || outcome === 'NOT_DEFERRED') return outcome;
+    throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
+  }
+
+  async enqueueTextExchangeRecovery(request: TextExchangeRecoveryRequest): Promise<TextExchangeRecovery> {
+    const outcome = await this.serviceApi.rpc<unknown>('server_enqueue_text_exchange_recovery_v1', {
+      p_user_id: request.userId,
+      p_session_id: request.sessionId,
+      p_user_turn_id: request.userTurnId,
+      p_assistant_turn_id: request.assistantTurnId,
+      p_own_work_lease_id: request.ownWorkLeaseId,
+    });
+    if (outcome === 'ENQUEUED' || outcome === 'ALREADY_QUEUED' || outcome === 'ALREADY_ESTABLISHED' || outcome === 'IN_PROGRESS') return outcome;
+    throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
+  }
+
+  async readTextExchangeAnalysisState(request: { readonly userId: string; readonly sessionId: string; readonly userTurnId: string }): Promise<TextExchangeAnalysisState> {
+    const state = await this.serviceApi.rpc<unknown>('server_read_text_exchange_analysis_state_v1', {
+      p_user_id: request.userId,
+      p_session_id: request.sessionId,
+      p_user_turn_id: request.userTurnId,
+    });
+    if (typeof state === 'string' && TEXT_EXCHANGE_ANALYSIS_STATES.has(state)) return state as TextExchangeAnalysisState;
     throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
   }
 
@@ -272,9 +343,16 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
     }
   }
 
+  // CTKL-01 (migration 0222, Addendum D): both commits revalidate exactly their analysis inputs - current_sp and the world
+  // Thread identity version - never the Same-SP event sequence, which post-response captures advance without changing any
+  // input; v1 is retired (no role may call it).
+  // CTKL-01 T6-B (migration 0226): both commits go through the FENCED commands, which take the Session clock first, refuse
+  // a caller that does not hold the item's live claim (and a written exchange that is not the head of its session's
+  // analysis order), then run 0222's v2 coordinator unchanged in the same transaction. The API calls nothing else.
   async commitFinalizedExchangeWithFullSemanticChain(request: CommitFinalizedExchangeWithFullSemanticChainRequest): Promise<FinalizedExchangeWithFullSemanticChainResult> {
     try {
-      const rows = await this.serviceApi.rpc<unknown[]>('commit_finalized_exchange_with_full_semantic_chain_v1', {
+      const rows = await this.serviceApi.rpc<unknown[]>('server_commit_finalized_exchange_v1', {
+        p_claim_token: request.claimToken ?? null,
         p_session_id: request.sessionId,
         p_user_id: request.userId,
         p_user_source_turn_id: request.userSourceTurnId,
@@ -317,18 +395,18 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
         p_lifecycle_reducer_version: request.lifecycleReducerVersion,
         p_lf_reducer_version: request.lfReducerVersion,
         p_expected_current_sp: request.expectedCurrentSp,
-        p_expected_same_sp_event_sequence: request.expectedSameSpEventSequence,
         p_expected_world_thread_identity_version: request.expectedWorldThreadIdentityVersion,
       });
       return mapFinalizedExchangeWithFullSemanticChainResult(Array.isArray(rows) ? rows[0] : undefined);
     } catch (error) {
-      return typedStale(error);
+      return typedExchange(error);
     }
   }
 
   async commitCallHalfWithFullSemanticChain(request: CommitCallHalfWithFullSemanticChainRequest): Promise<CallHalfWithFullSemanticChainResult> {
     try {
-      const rows = await this.serviceApi.rpc<unknown[]>('commit_conversation_units_call_half_v1', {
+      const rows = await this.serviceApi.rpc<unknown[]>('server_commit_call_analysis_half_v1', {
+        p_claim_token: request.claimToken ?? null,
         p_session_id: request.sessionId,
         p_user_id: request.userId,
         p_call_id: request.callId,
@@ -367,7 +445,6 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
         p_lifecycle_reducer_version: request.lifecycleReducerVersion,
         p_lf_reducer_version: request.lfReducerVersion,
         p_expected_current_sp: request.expectedCurrentSp,
-        p_expected_same_sp_event_sequence: request.expectedSameSpEventSequence,
         p_expected_world_thread_identity_version: request.expectedWorldThreadIdentityVersion,
       });
       return mapCallHalfWithFullSemanticChainResult(Array.isArray(rows) ? rows[0] : undefined);

@@ -37,4 +37,14 @@ export class MemoryRuntimeService {
     if (!this.index) return Promise.reject(new Error('MEMORY_RETRIEVAL_INDEX_UNAVAILABLE'));
     return this.index.readPersonalKnowledgeSources(accessToken, limit);
   }
+
+  /**
+   * CTKL-01 0229 (the S8A-03 CP2 §9.3 amendment, O-4): which of these Memories the living state marks as history (ended, or
+   * PAST in its index) - read straight from the caller's own memory_retrieval_profiles, the rows the knowledge read
+   * projects that state from, so it does not depend on the knowledge read that failed.
+   */
+  readHistoricalMemoryIds(accessToken: string, ids: readonly string[]): Promise<Set<string>> {
+    if (!this.index) return Promise.reject(new Error('MEMORY_RETRIEVAL_INDEX_UNAVAILABLE'));
+    return this.index.readHistoricalMemoryIds(accessToken, ids);
+  }
 }

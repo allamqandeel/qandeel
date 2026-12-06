@@ -149,9 +149,18 @@ async function verifyCatalog() {
   assert.match(constraints.memory_control_commands_kind_check, /INSPECT.*REMEMBER.*CORRECT.*FORGET.*DISABLE/u);
   assert.ok(constraints.memory_control_commands_shape_check, 'every outcome has one lawful shape');
   const triggers = await rows(`SELECT t.tgname, pg_get_triggerdef(t.oid) AS def FROM pg_trigger t
-    WHERE t.tgrelid = 'public.memory_control_commands'::regclass AND NOT t.tgisinternal`);
-  assert.deepEqual(triggers.map((t) => t.tgname), ['memory_control_commands_facts_immutable']);
-  assert.match(triggers[0].def, /BEFORE UPDATE ON public\.memory_control_commands FOR EACH ROW/u);
+    WHERE t.tgrelid = 'public.memory_control_commands'::regclass AND NOT t.tgisinternal ORDER BY t.tgname`);
+  // RE-ANCHORED by CTKL-01 Task 6 FINAL PRODUCT OUTCOME CORRECTION (migration 0229, PO-D9 / O-1): once 0229 is applied the
+  // command record also carries an AFTER INSERT trigger for CORRECT / CORRECTED that gives an OTHER successor the corrected
+  // Memory's verified person label (it writes memory_person_labels only; the command row stays immutable). 0229 creates
+  // get_my_memory_compound_coverage_v1; verify-migration-0229 proves the trigger.
+  const residuals = (await rows("SELECT to_regproc('public.get_my_memory_compound_coverage_v1') IS NOT NULL AS present"))[0].present;
+  assert.deepEqual(triggers.map((t) => t.tgname), [...(residuals ? ['memory_control_commands_carry_correction_label'] : []), 'memory_control_commands_facts_immutable']);
+  assert.match(triggers.find((t) => t.tgname === 'memory_control_commands_facts_immutable').def, /BEFORE UPDATE ON public\.memory_control_commands FOR EACH ROW/u);
+  if (residuals) {
+    assert.match(triggers.find((t) => t.tgname === 'memory_control_commands_carry_correction_label').def,
+      /AFTER INSERT ON public\.memory_control_commands FOR EACH ROW WHEN \(\(\(new\.kind = 'CORRECT'::text\) AND \(new\.outcome = 'CORRECTED'::text\)\)\) EXECUTE FUNCTION memory_carry_correction_label_v1\(\)/u);
+  }
 
   stage = 'catalog: row-level security and grants';
   const [{ rls }] = await rows("SELECT relrowsecurity AS rls FROM pg_class WHERE oid = 'public.memory_control_commands'::regclass");

@@ -65,6 +65,20 @@ describe('BoundedForegroundIntelligenceGathererService (QIR-003)', () => {
   });
 
   describe('concurrent launch (no serial Memory -> Hypothesis stage)', () => {
+    // CTKL-01 (D-CTKL-04): a caller that names its conversation grounds the Hypothesis read in this turn; one read still.
+    it('grounds the one Hypothesis read in the turn when the conversation is named', async () => {
+      await gatherer.gather({ userId: 'user', accessToken: 'token', content: 'hello', path: 'FAST', sessionId: 'session-1' });
+      expect(hypothesisContext.build).toHaveBeenCalledTimes(1);
+      // CTKL-01 (0215): with the role whose token budget the context is built under - the reply's unless the caller names one.
+      expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token', { sessionId: 'session-1', content: 'hello', role: 'REPLY' });
+      await gatherer.gather({ userId: 'user', accessToken: 'token', content: 'hello', path: 'FAST', sessionId: 'session-1', knowledgeRole: 'LIVE_CALL' });
+      expect(hypothesisContext.build).toHaveBeenLastCalledWith('user', 'token', { sessionId: 'session-1', content: 'hello', role: 'LIVE_CALL' });
+      // D-CTKL-05: the person's zone, when the caller has one, is handed on as the turn's clock; absent, no key at all.
+      expect(Object.keys(hypothesisContext.build.mock.calls[1][2] as object)).not.toContain('timeZone');
+      await gatherer.gather({ userId: 'user', accessToken: 'token', content: 'hello', path: 'FAST', sessionId: 'session-1', timeZone: 'Africa/Cairo' });
+      expect(hypothesisContext.build).toHaveBeenLastCalledWith('user', 'token', { sessionId: 'session-1', content: 'hello', role: 'REPLY', timeZone: 'Africa/Cairo' });
+    });
+
     it('launches BOTH source reads synchronously before either settles, and never re-issues either read', async () => {
       const memory = deferred<never[]>();
       const hypothesis = deferred<HypothesisReasoningContextResult>();
@@ -77,7 +91,7 @@ describe('BoundedForegroundIntelligenceGathererService (QIR-003)', () => {
       expect(memoryRetriever.retrieve).toHaveBeenCalledTimes(1);
       expect(memoryRetriever.retrieve).toHaveBeenCalledWith('user', 'token', 'hello');
       expect(hypothesisContext.build).toHaveBeenCalledTimes(1);
-      expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token');
+      expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token', undefined);
       hypothesis.resolve(emptyHypothesis);
       memory.resolve([]);
       await expect(pending).resolves.toEqual({ memory: { state: 'LEGITIMATE_EMPTY' }, hypothesis: { state: 'LEGITIMATE_EMPTY', value: emptyHypothesis } });

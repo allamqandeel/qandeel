@@ -248,6 +248,13 @@ export interface VerifiedUnderstandingCorrection {
   readonly slot: UnderstandingSlot | null;
   readonly temporal: UnderstandingTemporal;
   readonly terms: readonly string[];
+  /**
+   * CTKL-01 Task 6 D-2 (candidate, migration 0228 capture v6): the person label the corrected fact itself names, verified by
+   * the same grounding rule as a new item's (PERSON_NOT_GROUNDED otherwise). Null / absent when the replacement names nobody:
+   * the database then keeps the old label, minus a name the correction replaced. Never set on the user's own fact.
+   */
+  readonly personName?: string | null;
+  readonly personRelation?: string | null;
 }
 
 /** Content-free reasons the v3 verifier refused a proposal (safe for counters and tests, never carries the words). */

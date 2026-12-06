@@ -45,11 +45,19 @@ export interface ConversationSemanticRuntimeContext extends ConversationThreadLi
   readonly currentLiveFocusSp: number | null;
 }
 
-/** The exact payload of `commit_finalized_exchange_with_full_semantic_chain_v1`. */
+/**
+ * The exact payload of `commit_finalized_exchange_with_full_semantic_chain_v2` (CTKL-01, migration 0222): the commit
+ * revalidates exactly its inputs - current_sp and the world Thread identity version - so it carries no Same-SP sequence.
+ */
 export interface CommitFinalizedExchangeWithFullSemanticChainRequest
-  extends CommitFinalizedExchangeWithThreadLifecycleRequest, CanonicalLiveFocusBatchProvenance {
+  extends Omit<CommitFinalizedExchangeWithThreadLifecycleRequest, 'expectedSameSpEventSequence'>, CanonicalLiveFocusBatchProvenance {
   readonly userLiveFocusUnits: readonly CanonicalLiveFocusPayload[];
   readonly assistantLiveFocusUnits: readonly CanonicalLiveFocusPayload[];
+  /**
+   * CTKL-01 T6-B (migration 0226): the call analysis worker's claim token for the EXCHANGE item it holds; absent on the
+   * written request path. The fenced commit refuses a token that no longer holds a live claim (CALL_ANALYSIS_NOT_HOLDER).
+   */
+  readonly claimToken?: string;
 }
 
 /** The single row the FINAL coordinator returns. */
@@ -126,7 +134,7 @@ export const MAX_SEMANTIC_STALE_CONTEXT_RETRIES = 1;
 /** S8B-05 CP3: the half of ONE numbered call turn that one call analysis item establishes. */
 export type CallHalf = 'USER' | 'ASSISTANT';
 
-/** The exact payload of `commit_conversation_units_call_half_v1` (migration 0191): ONE half, the FINAL chain, both tokens. */
+/** The exact payload of `commit_conversation_units_call_half_v2` (migrations 0191 / 0222): ONE half, the FINAL chain, both exact input versions. */
 export interface CommitCallHalfWithFullSemanticChainRequest
   extends Pick<CommitFinalizedExchangeWithFullSemanticChainRequest,
     | 'sessionId' | 'userId' | 'evaluatorVersion' | 'policyVersion' | 'segmentationProvider' | 'segmentationModel'
@@ -134,7 +142,7 @@ export interface CommitCallHalfWithFullSemanticChainRequest
     | 'focusPromptVersion' | 'focusSchemaVersion' | 'threadEvaluatorVersion' | 'threadPolicyVersion' | 'threadProvider'
     | 'threadModel' | 'threadPromptVersion' | 'threadSchemaVersion' | 'continuityEvaluatorVersion' | 'continuityPolicyVersion'
     | 'continuityProvider' | 'continuityModel' | 'continuityPromptVersion' | 'continuitySchemaVersion'
-    | 'lifecycleReducerVersion' | 'lfReducerVersion' | 'expectedCurrentSp' | 'expectedSameSpEventSequence'
+    | 'lifecycleReducerVersion' | 'lfReducerVersion' | 'expectedCurrentSp'
     | 'expectedWorldThreadIdentityVersion'> {
   readonly callId: string;
   readonly callTurnIndex: number;
@@ -146,6 +154,8 @@ export interface CommitCallHalfWithFullSemanticChainRequest
   readonly threadUnits: CommitFinalizedExchangeWithFullSemanticChainRequest['userThreadUnits'];
   readonly lifecycleUnits: CommitFinalizedExchangeWithFullSemanticChainRequest['userLifecycleUnits'];
   readonly liveFocusUnits: CommitFinalizedExchangeWithFullSemanticChainRequest['userLiveFocusUnits'];
+  /** CTKL-01 T6-B (0226): the worker's claim token for this half's item; the fenced commit refuses any other. */
+  readonly claimToken?: string;
 }
 
 /** The single row the half coordinator returns: COMMITTED now, or REPLAYED from storage (no token check). */
@@ -162,9 +172,13 @@ export interface CallHalfWithFullSemanticChainResult {
  * S8B-05 CP3: the ordering conditions of the session's call analysis order (0191), each with nothing written. OUT_OF_ORDER
  * is retryable once the earlier items settle; PREDECESSOR_ABANDONED and ITEM_ABANDONED mean the exchange was abandoned
  * for integrity (B3) and is never established later. None of them is a semantic answer.
+ *
+ * CTKL-01 T6-B (0226): NOT_HOLDER - the commit was refused because the caller does not hold the item's live claim (a
+ * lapsed or transferred worker claim, or a written request committing an exchange the durable order holds); OUT_OF_ORDER
+ * also answers a written exchange committed while an earlier item of its session is open. Nothing was written either way.
  */
 export class CallHalfOrderError extends Error {
-  constructor(readonly reason: 'OUT_OF_ORDER' | 'PREDECESSOR_ABANDONED' | 'ITEM_ABANDONED') {
+  constructor(readonly reason: 'OUT_OF_ORDER' | 'PREDECESSOR_ABANDONED' | 'ITEM_ABANDONED' | 'NOT_HOLDER') {
     super(`Call half establishment refused by the analysis order: ${reason}.`);
     this.name = 'CallHalfOrderError';
     Object.setPrototypeOf(this, new.target.prototype);

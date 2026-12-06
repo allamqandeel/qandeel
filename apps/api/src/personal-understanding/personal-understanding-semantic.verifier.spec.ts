@@ -92,6 +92,30 @@ describe('Open Understanding semantic verifier (capture v3)', () => {
     expect(r.audit.map((a) => a.verdict)).toEqual(['CORRECT', 'FORGET', 'UNKNOWN_HANDLE']);
   });
 
+  // CTKL-01 Task 6 D-2 (candidate, migration 0228): a correction that names the person carries that verified label to the
+  // database (capture v6), by the SAME grounding rule as a new item; one that names nobody carries none (the database keeps
+  // the old label, minus a name the correction replaced).
+  it('carries the verified person label of a corrected name; an ungrounded name refuses the correction; no name, no label', () => {
+    const k1 = known('k1', 'ابنتي اسمها ليلى.', { subject: 'OTHER', type: 'RELATIONSHIP_CONTEXT', personName: 'ليلى', personRelation: 'ابنتي' });
+    const message = 'أودّ التصحيح: اسم ابنتي في الحقيقة لينا، فقد أخطأتُ في كتابته.';
+    const named = verifySemanticCapture(output({ commands: [{ kind: 'CORRECT', handle: 'k1', span: 'أودّ التصحيح: اسم ابنتي في الحقيقة لينا',
+      replacement: fact({ span: 'اسم ابنتي في الحقيقة لينا', owner: 'OTHER', ownerBasis: 'IN_SPAN', personName: 'لينا', personRelation: 'ابنتي', type: 'RELATIONSHIP_CONTEXT' }) }] }),
+    ctx(message, { known: [k1] }));
+    expect(named.corrections).toEqual([expect.objectContaining({ targetMemoryId: k1.memoryId, content: 'اسم ابنتي في الحقيقة لينا.', personName: 'لينا', personRelation: 'ابنتي' })]);
+    const ungrounded = verifySemanticCapture(output({ commands: [{ kind: 'CORRECT', handle: 'k1', span: 'أودّ التصحيح: اسم ابنتي في الحقيقة لينا',
+      replacement: fact({ span: 'اسم ابنتي في الحقيقة لينا', owner: 'OTHER', ownerBasis: 'IN_SPAN', personName: 'ريم', personRelation: 'ابنتي', type: 'RELATIONSHIP_CONTEXT' }) }] }),
+    ctx(message, { known: [k1] }));
+    expect(ungrounded.corrections).toEqual([]);
+    expect(ungrounded.audit.map((a) => a.verdict)).toEqual(['REPLACEMENT_REJECTED:PERSON_NOT_GROUNDED']);
+    const unnamed = verifySemanticCapture(output({ commands: [{ kind: 'CORRECT', handle: 'k1', span: 'أودّ التصحيح: اسم ابنتي في الحقيقة لينا',
+      replacement: fact({ span: 'اسم ابنتي في الحقيقة لينا', owner: 'OTHER', ownerBasis: 'IN_SPAN', type: 'RELATIONSHIP_CONTEXT' }) }] }),
+    ctx(message, { known: [k1] }));
+    expect(unnamed.corrections).toEqual([expect.objectContaining({ content: 'اسم ابنتي في الحقيقة لينا.', personName: null, personRelation: null })]);
+    const self = verifySemanticCapture(output({ commands: [{ kind: 'CORRECT', handle: 'k2', span: 'صحح', replacement: fact({ span: 'أنا ساكن في طنطا' }) }] }),
+      ctx('صحح: أنا ساكن في طنطا', { known: [known('k2', 'أنا ساكن في المنصورة.')] }));
+    expect(self.corrections).toEqual([expect.objectContaining({ personName: null, personRelation: null })]);
+  });
+
   it('ends a known item only on ENDED; a planned ending changes nothing, and each handle acts once', () => {
     const k1 = known('k1', 'شغال في مرسى.');
     const k2 = known('k2', 'بدرس ألماني.', { type: 'GOAL' });

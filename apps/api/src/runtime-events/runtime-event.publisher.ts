@@ -6,6 +6,12 @@ import { isValidRuntimeEvent,type ClaimedRuntimeEvent,type RuntimeEventEnvelope 
 import { TelemetryService } from '../observability/telemetry.service';
 
 const MAX_ATTEMPTS=5;
+// CTKL-01 Task 6 OC stream A (P1, migration 0230 section 2): the automatic re-arm of an event 0019 quarantined after
+// MAX_ATTEMPTS for a TRANSPORT-class failure (MAX_ATTEMPTS_EXCEEDED; never INVALID_EVENT). It runs only inside the existing
+// supervision cycle and only when publishing works again: the transport is ready AND this cycle's batch claimed and
+// published with no failure. Its batch is this publisher's own claim batch; each re-arm restores exactly MAX_ATTEMPTS
+// attempts, and the database caps an event at MAX_ATTEMPTS automatic re-arms (both bounds reused, none new).
+const BATCH_SIZE=20;
 @Injectable()
 export class RuntimeEventPublisher implements OnModuleInit,OnModuleDestroy{
  private timer:NodeJS.Timeout|undefined;private running=false;private stopped=false;
@@ -26,14 +32,19 @@ export class RuntimeEventPublisher implements OnModuleInit,OnModuleDestroy{
  // repository.claim — transport unavailability must never consume outbox
  // delivery attempts. A successful reconnect resumes the normal batch path in
  // the same cycle. The next scheduled cycle is the next retry opportunity.
- async superviseOnce():Promise<void>{if(this.running||this.stopped)return;this.running=true;try{if(!this.transportAvailable()){try{await this.transport.connect();this.observe('connect','success');}catch{this.observe('connect','failure');return;}if(!this.transportAvailable())return;}await this.processBatch();}finally{this.running=false;}}
+ async superviseOnce():Promise<void>{if(this.running||this.stopped)return;this.running=true;try{if(!this.transportAvailable()){try{await this.transport.connect();this.observe('connect','success');}catch{this.observe('connect','failure');return;}if(!this.transportAvailable())return;}if(await this.processBatch()&&this.transportAvailable())await this.rearmTransportQuarantined();}finally{this.running=false;}}
  async processOnce():Promise<void>{if(this.running)return;this.running=true;try{await this.processBatch();}finally{this.running=false;}}
  private transportAvailable():boolean{const status=this.transport.readinessStatus;return status===undefined||status==='available';}
- private async processBatch():Promise<void>{const token=randomUUID();try{const events=await this.repository.claim(20,30,token);this.observe('claim','success');for(const event of events)await this.dispatch(event);}catch{this.observe('claim','failure');}}
- private async dispatch(event:ClaimedRuntimeEvent):Promise<void>{if(!isValidRuntimeEvent(event)){await this.quarantine(event,'INVALID_EVENT');return;}if(event.attempt_count>MAX_ATTEMPTS){await this.quarantine(event,'MAX_ATTEMPTS_EXCEEDED');return;}let messageId:string;try{messageId=await this.transport.publish(this.envelope(event));this.observe('publish','success');}catch{this.observe('publish','failure');await this.retryOrQuarantine(event);return;}try{const acked=await this.repository.ack(event.event_id,event.claim_token,messageId);this.observe('ack',acked?'success':'conflict');}catch{this.observe('ack','failure');await this.retryOrQuarantine(event);}}
+ // Whether the batch published cleanly (claimed, and no publish or ack failed): the "publishing works again" evidence.
+ private async processBatch():Promise<boolean>{const token=randomUUID();let events:ClaimedRuntimeEvent[];try{events=await this.repository.claim(BATCH_SIZE,30,token);this.observe('claim','success');}catch{this.observe('claim','failure');return false;}let clean=true;for(const event of events)clean=await this.dispatch(event)&&clean;return clean;}
+ private async rearmTransportQuarantined():Promise<void>{try{const rearmed=await this.repository.rearmTransportQuarantined(BATCH_SIZE);if(rearmed>0)this.observe('rearm','success');}catch{this.observe('rearm','failure');}}
+ // Poison never reaches the transport: an envelope that fails validation, or (Task 6 OC P1) that cannot be serialized, is
+ // INVALID_EVENT at once, so every MAX_ATTEMPTS_EXCEEDED quarantine is a transport-class one (the class 0230 re-arms).
+ private async dispatch(event:ClaimedRuntimeEvent):Promise<boolean>{if(!isValidRuntimeEvent(event)||!serializable(this.envelope(event))){await this.quarantine(event,'INVALID_EVENT');return true;}if(event.attempt_count>MAX_ATTEMPTS){await this.quarantine(event,'MAX_ATTEMPTS_EXCEEDED');return true;}let messageId:string;try{messageId=await this.transport.publish(this.envelope(event));this.observe('publish','success');}catch{this.observe('publish','failure');await this.retryOrQuarantine(event);return false;}try{const acked=await this.repository.ack(event.event_id,event.claim_token,messageId);this.observe('ack',acked?'success':'conflict');return true;}catch{this.observe('ack','failure');await this.retryOrQuarantine(event);return false;}}
  private async retryOrQuarantine(event:ClaimedRuntimeEvent):Promise<void>{if(event.attempt_count>=MAX_ATTEMPTS){await this.quarantine(event,'MAX_ATTEMPTS_EXCEEDED');return;}try{const retried=await this.repository.retry(event.event_id,event.claim_token,'TRANSPORT_UNAVAILABLE',new Date(Date.now()+this.backoff(event.attempt_count)));this.observe('retry',retried?'success':'conflict');}catch{this.observe('retry','failure');}}
  private async quarantine(event:ClaimedRuntimeEvent,code:'INVALID_EVENT'|'MAX_ATTEMPTS_EXCEEDED'):Promise<void>{try{const quarantined=await this.repository.quarantine(event.event_id,event.claim_token,code);this.observe('quarantine',quarantined?'success':'conflict');}catch{this.observe('quarantine','failure');}}
  private backoff(attempt:number):number{return Math.min(300_000,1000*2**Math.max(0,attempt-1));}
  private envelope(event:ClaimedRuntimeEvent):RuntimeEventEnvelope{const{status:_,attempt_count:__,claim_token:___,claimed_at:____,lease_expires_at:_____,...envelope}=event;return envelope;}
- private observe(operation:'connect'|'claim'|'publish'|'ack'|'retry'|'quarantine'|'close',outcome:'success'|'failure'|'conflict'):void{try{this.telemetry.recordPublisherOperation(operation,outcome);}catch{}}
+ private observe(operation:'connect'|'claim'|'publish'|'ack'|'retry'|'quarantine'|'rearm'|'close',outcome:'success'|'failure'|'conflict'):void{try{this.telemetry.recordPublisherOperation(operation,outcome);}catch{}}
 }
+function serializable(envelope:RuntimeEventEnvelope):boolean{try{return typeof JSON.stringify(envelope)==='string';}catch{return false;}}

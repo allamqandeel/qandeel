@@ -43,6 +43,44 @@ export interface ConversationThreadAlias {
   created_at: string;
 }
 
+/**
+ * CROSS-TOPIC-KNOWLEDGE-LINKS-01 E-C (D-CTKL-03, migration 0213): what QANDEEL knows about ONE owned topic, as the database
+ * answers it in one read - the topic's present name and origin, the conversations it ran through, its established
+ * relations, and its Readings with their appearances, lineage, evidence, contests, confidence and open gaps. The
+ * database's own shape; the API neither adds to nor reorders it.
+ */
+export interface ConversationThreadKnowledgeThread { id: string; name: { text: string; source: 'ALIAS' | 'DISPLAY' }; origin: { sessionId: string; sp: number } }
+export interface ConversationThreadKnowledgeSession { sessionId: string; firstSp: number; lastSp: number; firstAt: string; startedAt: string }
+export interface ConversationThreadKnowledgeRelation { a: string; b: string; kind: string }
+export interface ConversationThreadKnowledgeReading {
+  id: string; type: string; domain: string; origin: string; scope: string; status: string; version: number;
+  firstFormed: string; lastRevised: string; evidenceChange: string | null;
+  statement: string; assumptions: string[]; disconfirmingConditions: string[];
+  appearances: Array<{ sessionId: string; boundSp: number; at: string }>;
+  lineage: Array<{ kind: string; fromStatus: string | null; toStatus: string | null; fromVersion: number | null; toVersion: number | null; sessionId: string | null; sp: number | null; at: string }>;
+  evidence: Array<{ id: string; role: string; standing: string }>;
+  contests: Array<{ contestedVersion: number; lifecycle: string; at: string; resolvedAt: string | null; resolutionReason: string | null }>;
+  confidence: { targetVersion: number; missingInformationCodes: string[]; alternativeHypothesisIds: string[]; assumptions: string[] } | null;
+  openGaps: Array<{ id: string; informationNeeded: string; whyItMatters: string }>;
+  competingReadingIds: string[];
+  /** CTKL-01 Step B (D-CTKL-10): the Readings this Reading was formed as bearing on (set once, with the Reading); null when none. */
+  relatedReadingIds: string[] | null;
+}
+export interface ConversationThreadKnowledge {
+  as_of: string;
+  thread: ConversationThreadKnowledgeThread;
+  sessions: ConversationThreadKnowledgeSession[];
+  relations: ConversationThreadKnowledgeRelation[];
+  reading_count: number;
+  readings: ConversationThreadKnowledgeReading[];
+  /**
+   * D-CTKL-14 (migration 0219): the opaque cursor of the next page - pass it back as `after` - or null on the last page.
+   * The Readings come in formation order (first bound to this topic first), so a walk by this cursor is complete while
+   * knowledge changes: nothing already read shifts, and what forms during the walk is read at its end.
+   */
+  next_after: string | null;
+}
+
 export interface ConversationTurn {
   id: string;
   session_id: string;
@@ -71,7 +109,19 @@ export interface OrchestratedTurnResult {
    * transitions of the exchange); the frozen LH fields are unchanged.
    */
   temporal?: ConversationTemporalDelivery;
+  /**
+   * CTKL-01 T6-B5 (PO Q5): the state of the exchange's semantic establishment, stated on every completed USER + ASSISTANT
+   * pair. COMPLETED: established now (or replayed from storage) and `temporal` carries it. PENDING: the database's analysis
+   * order durably owns the exchange (a deferral behind open items, or a failed establishment durably queued); the reply is
+   * final, nothing needs to be sent again, and `temporal` is absent until the worker establishes it. A failure that was NOT
+   * durably queued is never PENDING: it is a retryable 503. Absent while the exchange is not a completed pair.
+   * ABANDONED (R3, review B5): the order holds the exchange but abandoned its analysis for integrity (0191 B3, confirmed
+   * twice): the reply is final, nothing needs to be sent again, and no analysis of it will follow.
+   */
+  semanticEstablishment?: SemanticEstablishmentState;
 }
+
+export type SemanticEstablishmentState = 'COMPLETED' | 'PENDING' | 'ABANDONED';
 
 export interface ConversationExchange {
   userTurn: ConversationTurn;

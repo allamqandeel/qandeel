@@ -11,9 +11,11 @@ import {
   POST_RESPONSE_EFFECT_PROVIDER_CLASSIFICATION_V2,
   POST_RESPONSE_PROVIDER_EFFECTS_V1,
   POST_RESPONSE_PROVIDER_EFFECTS_V2,
+  POST_RESPONSE_PROVIDER_RECOVERY_BUDGET_V1,
   PostResponseProviderBudget,
   isPostResponseProviderEffect,
   reconstructSpentProviderSlots,
+  reconstructSpentRecoverySlots,
   type PostResponseProviderEffect,
 } from './post-response-provider-budget';
 
@@ -176,6 +178,59 @@ describe('QIR-005 post-response provider budget contract', () => {
     expect(POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_STAGE).toBe('PROVIDER_BUDGET');
     // The stage survives the migration-0022 `left(p_stage,64)` truncation intact.
     expect(POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_STAGE.length).toBeLessThanOrEqual(64);
+  });
+});
+
+// CTKL-01 C-16 (QIR-005 amendment, candidate; migration 0224): the bounded recovery allowance. One recovery slot per
+// interrupted provider effect, separate from the four slots (which stay spent and are never refunded), reconstructed
+// from durable state alone, spent only after the durable re-claim, and never reopened.
+describe('CTKL-01 C-16 bounded recovery allowance', () => {
+  const MIGRATION_0224_STAGE_LIMIT = 64;
+  it('is one slot per provider effect, a compile-time constant equal to the provider registry size', () => {
+    expect(POST_RESPONSE_PROVIDER_RECOVERY_BUDGET_V1).toBe(POST_RESPONSE_PROVIDER_EFFECTS_V2.length);
+    for (const effect of POST_RESPONSE_PROVIDER_EFFECTS_V2) expect(`${effect}_RECOVERY_EXHAUSTED`.length).toBeLessThanOrEqual(MIGRATION_0224_STAGE_LIMIT);
+  });
+  it('authorizes a recovery only for an effect whose own slot is spent, once, and spends only on an explicit spendRecovery', () => {
+    const recorded: Array<[string, string]> = [];
+    const budget = new PostResponseProviderBudget(new Set<PostResponseProviderEffect>(['INTENT_PROVIDER']), (e, d) => { recorded.push([e, d]); });
+    expect(budget.authorizeRecovery('CANDIDATE_PROVIDER')).toBe('EXHAUSTED'); // never claimed: nothing to recover
+    expect(budget.authorizeRecovery('INTENT_PROVIDER')).toBe('AUTHORIZED');
+    expect(budget.authorizeRecovery('INTENT_PROVIDER')).toBe('AUTHORIZED'); // authorizing never spends
+    expect(budget.recoveries).toBe(0);
+    budget.spendRecovery('INTENT_PROVIDER');
+    budget.spendRecovery('INTENT_PROVIDER'); // idempotent
+    expect(budget.recoveries).toBe(1);
+    expect(budget.authorizeRecovery('INTENT_PROVIDER')).toBe('EXHAUSTED'); // the one recovery is spent
+    // The primary slots are untouched: still spent, never refunded.
+    expect(budget.spent).toBe(1);
+    expect(budget.authorize('INTENT_PROVIDER')).toBe('EXHAUSTED');
+    expect(recorded).toEqual([['CANDIDATE_PROVIDER', 'EXHAUSTED'], ['INTENT_PROVIDER', 'AUTHORIZED'], ['INTENT_PROVIDER', 'EXHAUSTED'], ['INTENT_PROVIDER', 'EXHAUSTED']]);
+  });
+  it('reconstructs spent recovery slots from durable state alone (0224 recovered_from_attempt), across reopenings', () => {
+    const durable = [
+      { effect_key: 'INTENT_PROVIDER' as const, recovered_from_attempt: 1 },
+      { effect_key: 'CANDIDATE_PROVIDER' as const, recovered_from_attempt: 0 }, // a claim made before 0224, recovered
+      { effect_key: 'ASSOCIATION_PROVIDER' as const, recovered_from_attempt: null },
+      { effect_key: 'UNDERSTANDING_CAPTURE_PROVIDER' as const },
+      { effect_key: 'HYPOTHESIS_PERSISTENCE' as const, recovered_from_attempt: 1 }, // not a provider effect
+    ];
+    expect([...reconstructSpentRecoverySlots(durable)].sort()).toEqual(['CANDIDATE_PROVIDER', 'INTENT_PROVIDER']);
+    for (const _delivery of ['first', 'duplicate', 'restart']) {
+      const budget = new PostResponseProviderBudget(new Set(POST_RESPONSE_PROVIDER_EFFECTS_V2), () => undefined, reconstructSpentRecoverySlots(durable));
+      expect(budget.recoveries).toBe(2);
+      expect(budget.authorizeRecovery('INTENT_PROVIDER')).toBe('EXHAUSTED');
+      expect(budget.authorizeRecovery('ASSOCIATION_PROVIDER')).toBe('AUTHORIZED');
+    }
+  });
+  it('the lifetime ceiling of one execution is the four slots plus at most one recovery per provider effect - never more', () => {
+    const budget = new PostResponseProviderBudget(new Set(POST_RESPONSE_PROVIDER_EFFECTS_V2), () => undefined);
+    let requests = POST_RESPONSE_PROVIDER_CALL_BUDGET_V2;
+    for (let round = 0; round < 3; round += 1) {
+      for (const effect of POST_RESPONSE_PROVIDER_EFFECTS_V2) {
+        if (budget.authorizeRecovery(effect) === 'AUTHORIZED') { budget.spendRecovery(effect); requests += 1; }
+      }
+    }
+    expect(requests).toBe(POST_RESPONSE_PROVIDER_CALL_BUDGET_V2 + POST_RESPONSE_PROVIDER_RECOVERY_BUDGET_V1);
   });
 });
 

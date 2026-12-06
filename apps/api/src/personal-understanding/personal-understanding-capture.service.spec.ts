@@ -120,7 +120,8 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
       await service.propose(plan!, NOW);
       expect(provider.calls[0].memories).toEqual([{ handle: 'm1', type: 'PERSONAL_FACT', content: 'بشتغل مهندس.' }]);
       expect(JSON.stringify(provider.calls)).not.toContain('1234');
-      provider.setFailure('TIMEOUT');
+      // CTKL-01 Task 6 (PO-A1): a TIMEOUT is now an interruption (re-thrown); a deterministic failure still settles.
+      provider.setFailure('PROVIDER_ERROR');
       const failed = await service.propose(plan!, NOW);
       expect(failed).toMatchObject({ items: [], index: [{ memoryId: ID(2), slot: null, temporal: 'CURRENT', terms: [] }], reaffirmed: [], ended: [], forget: [], corrections: [] });
     });
@@ -181,11 +182,23 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
     expect(command.corrections).toEqual([expect.objectContaining({ targetMemoryId: ID(9), content: 'ليلى عندها 8.' })]);
   });
 
-  it('a provider failure proposes nothing and indexes nothing, so the backfill runs again later', async () => {
+  // RE-ANCHORED by CTKL-01 Task 6 (PO-A1, 2026-12-06): only a DETERMINISTIC provider failure (a malformed answer, a provider
+  // refusal) settles as nothing recorded; a transport failure is a recoverable interruption the dispatcher's fenced
+  // recovery re-runs (0224 / 0230), so it is re-thrown, typed and unchanged, after exactly one request.
+  it.each(['INVALID_STRUCTURED_OUTPUT', 'PROVIDER_ERROR'] as const)('a deterministic provider failure (%s) proposes nothing and indexes nothing, so the backfill runs again later', async (code) => {
     const { service, provider } = setup([{ memoryId: ID(1), type: 'PERSONAL_FACT' as never, content: 'بشتغل مهندس.' }]);
-    provider.setFailure('TIMEOUT');
+    provider.setFailure(code);
     const plan = await service.prepare(context, 'أنا ساكن في المعادي', NOW);
-    await expect(service.propose(plan!, NOW)).resolves.toMatchObject({ items: [], index: [], reaffirmed: [], ended: [], forget: [], corrections: [] });
+    await expect(service.propose(plan!, NOW)).resolves.toMatchObject({ items: [], index: [], reaffirmed: [], ended: [], forget: [], corrections: [],
+      audit: [{ part: 'fact', index: -1, verdict: 'PROVIDER_FAILED' }] });
+  });
+
+  it.each(['TIMEOUT', 'UNAVAILABLE'] as const)('a transport failure (%s) is a recoverable interruption: re-thrown typed after one request, nothing settled', async (code) => {
+    const { service, provider } = setup([{ memoryId: ID(1), type: 'PERSONAL_FACT' as never, content: 'بشتغل مهندس.' }]);
+    provider.setFailure(code);
+    const plan = await service.prepare(context, 'أنا ساكن في المعادي', NOW);
+    await expect(service.propose(plan!, NOW)).rejects.toMatchObject({ name: 'PersonalUnderstandingCaptureProviderError', code });
+    expect(provider.calls).toHaveLength(1);
   });
 
   it('a read failure happens before any claim and surfaces to the dispatcher', async () => {

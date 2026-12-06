@@ -62,10 +62,12 @@ function writerSurfaceViolations(w) {
   for (const [path, text] of Object.entries(w.runtime)) {
     for (const writer of LEGACY_WRITERS) if (new RegExp(`['"/]${writer}['"(]`, 'u').test(code(text))) out.push(`${path} calls the revoked ${writer}`);
     if (/server_finalize_memory_control_turn_v2/u.test(code(text)) && !/conversation\.repository\.ts$|scripts\/ci-01\//u.test(path)) out.push(`${path} calls finalize v2 outside the Conversation repository`);
-    if (/background_record_memory_v1/u.test(code(text)) && !/background-intelligence-data-api\.service\.ts$|a2-e2e-smoke\/pg-background-intelligence-data\.adapter\.ts$/u.test(path)) out.push(`${path} calls the background writer outside the background data port`);
+    if (/background_record_memory_v[12]/u.test(code(text)) && !/background-intelligence-data-api\.service\.ts$|a2-e2e-smoke\/pg-background-intelligence-data\.adapter\.ts$/u.test(path)) out.push(`${path} calls the background writer outside the background data port`);
   }
   if (!/'server_finalize_memory_control_turn_v2'/u.test(w.conversationRepository)) out.push('the Conversation repository does not finalize through v2');
-  if (!/'rpc\/background_record_memory_v1'/u.test(w.backgroundData)) out.push('the background data port does not write through background_record_memory_v1');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 C-16 (0224; declared): the background data port writes through the fenced
+  // background_record_memory_v2, which runs the ONE guarded background writer (v1) inside the owner fence.
+  if (!/'rpc\/background_record_memory_v2'/u.test(w.backgroundData)) out.push('the background data port does not write through background_record_memory_v2 (the fenced v1)');
   if (/p_user_id/u.test(w.backgroundData.slice(w.backgroundData.indexOf('async recordMemory('), w.backgroundData.indexOf('async readCanonicalSourceTurn(')))) out.push('the background writer is told the owner instead of deriving it from the execution');
   return out;
 }

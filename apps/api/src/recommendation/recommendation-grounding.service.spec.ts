@@ -1,3 +1,4 @@
+import { MAX_READING_CONTEXT_CANDIDATES } from '../hypothesis/hypothesis.types';
 import { CONFIDENCE_POLICY_VERSION, type ConfidenceMissingInformationCode } from '../hypothesis/confidence.types';
 import type { HypothesisReasoningContext, HypothesisReasoningContextResult, HypothesisReasoningItem } from '../hypothesis/hypothesis-reasoning-context.types';
 import { RecommendationGroundingService } from './recommendation-grounding.service';
@@ -135,7 +136,9 @@ describe('RecommendationGroundingService', () => {
     });
     it('rejects an empty included array and an over-bound included array', () => {
       expect(() => service.ground(available([], { candidateHypothesisCount: 1, truncated: true }))).toThrow(RecommendationGroundingInvariantError);
-      expect(() => service.ground(available(Array.from({ length: 9 }, () => item())))).toThrow(RecommendationGroundingInvariantError);
+      // CTKL-01 (0215): the structural bound is the reading-context read's own; no count of eight remains.
+      expect(() => service.ground(available(Array.from({ length: MAX_READING_CONTEXT_CANDIDATES + 1 }, () => item())))).toThrow(RecommendationGroundingInvariantError);
+      expect(service.ground(available(Array.from({ length: 9 }, () => item()))).coverageState).toBe('AVAILABLE');
     });
     it.each([
       ['evaluated target-version mismatch', { confidence: { ...evaluated(), targetVersion: 1 } }],

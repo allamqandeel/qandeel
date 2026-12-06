@@ -106,12 +106,43 @@ jobs:
       # The proof server then runs --transpile-only: type-checking it in process held 658 MB beside the simulator.
       - name: Type-check the proof server (the gate runs it transpile-only)
         run: node node_modules/typescript/bin/tsc -p apps/api/tsconfig.scripts.json --noEmit
-      - name: Start a throwaway PostgreSQL 17 and apply the canonical bootstrap and every migration
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0216): the chain installs pgvector. Homebrew's `pgvector` formula (0.8.7, revision 1) is
+      # built ONLY for postgresql@18 and postgresql@19 (`depends_on "postgresql@18"/"postgresql@19" => [:build, :test]`, files
+      # installed under lib/postgresql@18 and lib/postgresql@19), so the postgresql@17 server this gate runs never sees it
+      # (run 47542880206: "lists pgvector 'none'"). A library built for another major must not be copied in: the extension is
+      # built here from pgvector's own v0.8.7 source archive (SHA-256 pinned, the same archive and hash Homebrew's formula
+      # uses, verified before extraction) with postgresql@17's own pg_config, and installed into that server's own
+      # directories. Before any migration runs, the server must list exactly 0.8.7 as available AND `CREATE EXTENSION vector`
+      # must succeed (the server loads the library: a build for another major is refused there); the probe database is then
+      # dropped, so the chain itself installs the extension through 0216 exactly as everywhere else.
+      - name: Start a throwaway PostgreSQL 17 (with pgvector) and apply the canonical bootstrap and every migration
+        env:
+          PGVECTOR_VERSION: '0.8.7'
+          PGVECTOR_SOURCE_SHA256: 'cac0b10c360f05b2d521200105ba3697e773d4cd3731f5a915a7e37ebe0bea85'
         run: |
+          set -eo pipefail
           brew install postgresql@17
           PGBIN="$(brew --prefix postgresql@17)/bin"
+          PG_CONFIG="$PGBIN/pg_config"
+          echo "Homebrew $(brew list --versions postgresql@17); pg_config $("$PG_CONFIG" --version); pkglibdir $("$PG_CONFIG" --pkglibdir); sharedir $("$PG_CONFIG" --sharedir)"
+          case "$("$PG_CONFIG" --version)" in "PostgreSQL 17."*) ;; *) echo "::error::pg_config is $("$PG_CONFIG" --version), not PostgreSQL 17"; exit 1;; esac
+          curl --fail --location --silent --show-error --output "$RUNNER_TEMP/pgvector.tar.gz" "https://github.com/pgvector/pgvector/archive/refs/tags/v${PGVECTOR_VERSION}.tar.gz"
+          echo "${PGVECTOR_SOURCE_SHA256}  ${RUNNER_TEMP}/pgvector.tar.gz" | shasum -a 256 --check --strict
+          mkdir -p "$RUNNER_TEMP/pgvector-src"
+          tar -xzf "$RUNNER_TEMP/pgvector.tar.gz" -C "$RUNNER_TEMP/pgvector-src" --strip-components=1
+          grep -qx "default_version = '${PGVECTOR_VERSION}'" "$RUNNER_TEMP/pgvector-src/vector.control" || { echo "::error::the pgvector source is not ${PGVECTOR_VERSION}"; exit 1; }
+          make -C "$RUNNER_TEMP/pgvector-src" PG_CONFIG="$PG_CONFIG" OPTFLAGS=""
+          make -C "$RUNNER_TEMP/pgvector-src" PG_CONFIG="$PG_CONFIG" OPTFLAGS="" install
+          ls -l "$("$PG_CONFIG" --pkglibdir)"/vector.* "$("$PG_CONFIG" --sharedir)/extension/vector.control" "$("$PG_CONFIG" --sharedir)/extension/vector--${PGVECTOR_VERSION}.sql"
           "$PGBIN/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust -E UTF8 --locale=C
           "$PGBIN/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -c listen_addresses=127.0.0.1" -w start
+          available="$("$PGBIN/psql" -h 127.0.0.1 -U postgres -d postgres -tA -c "SELECT default_version FROM pg_available_extensions WHERE name = 'vector'")"
+          [ "$available" = "$PGVECTOR_VERSION" ] || { echo "::error::the postgresql@17 server lists pgvector '${available:-none}', not the built $PGVECTOR_VERSION"; exit 1; }
+          "$PGBIN/createdb" -h 127.0.0.1 -U postgres pgvector_probe
+          created="$("$PGBIN/psql" -h 127.0.0.1 -U postgres -d pgvector_probe -v ON_ERROR_STOP=1 -q -tA -c "CREATE EXTENSION vector" -c "SELECT extversion FROM pg_extension WHERE extname = 'vector'" -c "SELECT '[1,2,3]'::vector <=> '[1,2,4]'::vector IS NOT NULL" | tail -n 2 | tr '\n' ' ')"
+          [ "$created" = "$PGVECTOR_VERSION t " ] || { echo "::error::CREATE EXTENSION vector on postgresql@17 did not give $PGVECTOR_VERSION with a working operator (got '$created')"; exit 1; }
+          "$PGBIN/dropdb" -h 127.0.0.1 -U postgres pgvector_probe
+          echo "pgvector $PGVECTOR_VERSION built for and created on $("$PGBIN/psql" -h 127.0.0.1 -U postgres -d postgres -tA -c 'SHOW server_version')"
           "$PGBIN/createdb" -h 127.0.0.1 -U postgres itg
           "$PGBIN/psql" "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f database/supabase-compatible-bootstrap.sql
           for migration in database/migrations/*.sql; do "$PGBIN/psql" "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$migration" > /dev/null; done

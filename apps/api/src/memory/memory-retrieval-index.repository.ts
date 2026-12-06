@@ -46,4 +46,24 @@ export class MemoryRetrievalIndexRepository {
       return row as unknown as PersonalKnowledgeSource;
     });
   }
+
+  // CTKL-01 0229 (the S8A-03 CP2 §9.3 amendment, O-4): the living state of these Memories, from the caller's own
+  // memory_retrieval_profiles under RLS (0171 / 0172: SELECT for the owner). A Memory with no profile row was never ended
+  // (ended_at lives only there) and has no index time. A malformed or foreign row is an integrity failure.
+  async readHistoricalMemoryIds(accessToken: string, ids: readonly string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    if (!ids.every((id) => UUID.test(id))) throw new Error('MEMORY_STANDING_READ_INTEGRITY');
+    const query = new URLSearchParams({ select: 'memory_id,temporal,ended_at', memory_id: `in.(${ids.join(',')})` });
+    const rows = await this.dataApi.request<unknown>(accessToken, `memory_retrieval_profiles?${query}`);
+    if (!Array.isArray(rows)) throw new Error('MEMORY_STANDING_READ_INTEGRITY');
+    const historical = new Set<string>();
+    for (const row of rows as Array<Record<string, unknown>>) {
+      if (typeof row?.memory_id !== 'string' || !ids.includes(row.memory_id) || !(row.temporal === null || typeof row.temporal === 'string')
+          || !(row.ended_at === null || typeof row.ended_at === 'string')) throw new Error('MEMORY_STANDING_READ_INTEGRITY');
+      if (row.ended_at !== null || row.temporal === 'PAST') historical.add(row.memory_id);
+    }
+    return historical;
+  }
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;

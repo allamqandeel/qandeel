@@ -14,7 +14,9 @@
 // Nothing reads this at Nest bootstrap, so starting the API never requires a
 // continuity-provider key.
 
-import { assertDeepSeekFlashSelection, DEEPSEEK_FLASH_MODEL, requireDeepSeekQualification } from '../model-router/providers/deepseek/deepseek-client';
+// CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the brain is the selected one (OPENAI, GPT-6 Luna, or DEEPSEEK; no default,
+// no fallback), read through the ONE brain-role registry; this file keeps only the role's own bounds and identities.
+import { loadBrainRole, loadBrainRoleIdentity, type BrainRoleConfig } from '../model-router/brain-provider';
 
 export const DEFAULT_THREAD_CONTINUITY_TIMEOUT_MS = 8_000;
 export const THREAD_CONTINUITY_MAX_OUTPUT_TOKENS = 1_024;
@@ -27,13 +29,9 @@ export const THREAD_CONTINUITY_MAX_RETRIES = 0 as const;
  */
 export const THREAD_CONTINUITY_PROMPT_VERSION = 'thread-continuity-identity-deepseek-v1';
 
-export interface ThreadContinuityProviderIdentity {
-  provider: 'DEEPSEEK';
-  model: typeof DEEPSEEK_FLASH_MODEL;
-}
+export type ThreadContinuityProviderIdentity = Pick<BrainRoleConfig, 'provider' | 'model'>;
 
-export interface ThreadContinuityDeepSeekConfig extends ThreadContinuityProviderIdentity {
-  apiKey: string;
+export interface ThreadContinuityBrainConfig extends BrainRoleConfig {
   timeoutMs: number;
   maxOutputTokens: typeof THREAD_CONTINUITY_MAX_OUTPUT_TOKENS;
   maxRetries: typeof THREAD_CONTINUITY_MAX_RETRIES;
@@ -43,19 +41,15 @@ export interface ThreadContinuityDeepSeekConfig extends ThreadContinuityProvider
 
 /** The provider identity alone. Reads NO credential. */
 export function loadThreadContinuityProviderIdentity(environment: NodeJS.ProcessEnv = process.env): ThreadContinuityProviderIdentity {
-  assertDeepSeekFlashSelection(environment, 'THREAD_CONTINUITY');
-  return { provider: 'DEEPSEEK', model: DEEPSEEK_FLASH_MODEL };
+  return loadBrainRoleIdentity(environment, 'THREAD_CONTINUITY');
 }
 
-export function loadThreadContinuityDeepSeekConfig(
+export function loadThreadContinuityBrainConfig(
   environment: NodeJS.ProcessEnv = process.env,
-): ThreadContinuityDeepSeekConfig {
-  const identity = loadThreadContinuityProviderIdentity(environment);
+): ThreadContinuityBrainConfig {
   const timeoutMs = readTimeout(environment.THREAD_CONTINUITY_TIMEOUT_MS);
-  const apiKey = requireDeepSeekQualification(environment, 'Thread continuity evaluation');
   return {
-    ...identity,
-    apiKey,
+    ...loadBrainRole(environment, 'THREAD_CONTINUITY'),
     timeoutMs,
     maxOutputTokens: THREAD_CONTINUITY_MAX_OUTPUT_TOKENS,
     maxRetries: THREAD_CONTINUITY_MAX_RETRIES,

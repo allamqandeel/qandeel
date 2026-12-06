@@ -48,7 +48,7 @@ import { liveCallHalvesApplied, substitutedBody as liveCallHalfBody, voiceIntern
 import { replayRecoveryApplied, replayRecoverySuccessor, substitutedBody as replayRecoveryBody } from './replay-recovery-0209-substitutions.mjs';
 import { liveCallTextTurnApplied, voiceInternals0192 } from './live-call-0192-substitutions.mjs';
 import { transientMediaApplied, voiceInternals0196 } from './transient-media-0196-census.mjs';
-import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207 } from './replay-rb2-census.mjs';
+import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207, voiceInternalsCtkl01 } from './replay-rb2-census.mjs';
 
 // S8B-03 re-anchor (migration 0186): the approved consent text 0186 installs, and the one current text after any run.
 const NOTES_CONSENT_VERSION = 'VOICE_RECORDING_V1';
@@ -487,6 +487,10 @@ async function verifyCatalogue(report) {
       assert.equal(internals.length, 17, 'S0b 0207 names seventeen new voice_private internals'); // RE-ANCHORED by S8B-07 CP2-B D2 (a) (the window guard and its read, 2026-11-30)
       declared.push(...internals);
     }
+    // RE-ANCHORED by CTKL-01 Addendum D (migrations 0220 / 0221; 0222 adds none): 0220's ordering epoch and 0221's order lock
+    // and next index, executable by no role, held to the same rules; verify-migration-0220 / -0221 prove their shape.
+    // RE-ANCHORED by CTKL-01 T6-B (migration 0226): and 0226's commit fence (voiceInternalsCtkl01; verify-migration-0226).
+    declared.push(...await voiceInternalsCtkl01(rows));
     const functions = await rows(`SELECT p.oid::regprocedure::text AS sig, n.nspname AS schema, p.proname AS name, p.prosecdef AS definer,
           p.proconfig AS config, pg_get_userbyid(p.proowner) AS owner,
           EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0) AS to_public

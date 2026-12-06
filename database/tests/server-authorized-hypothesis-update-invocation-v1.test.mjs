@@ -1,5 +1,6 @@
 import test from'node:test';import assert from'node:assert/strict';import{readFileSync}from'node:fs';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+// RE-ANCHORED by CTKL-01 C-16 (0224): every post-response knowledge command carries the owner's attempt (the fence epoch) and enters its fenced v2 RPC.
 const migration=read('../migrations/0032_server_authorized_hypothesis_update_invocation_v1.sql'),verifier=read('../verify-migration-0032.mjs'),policy=read('../../apps/api/src/hypothesis/hypothesis-update.policy.ts'),updateService=read('../../apps/api/src/hypothesis/hypothesis-update.service.ts'),dataApi=read('../../apps/api/src/background-intelligence/background-intelligence-data-api.service.ts'),enrichment=read('../../apps/api/src/background-intelligence/background-intelligence-enrichment.service.ts'),dispatcher=read('../../apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts'),migration0008=read('../migrations/0008_hypothesis_update_loop.sql'),migration0028=read('../migrations/0028_canonical_evidence_eligibility_v1.sql');
 
 const section=(source,start,end)=>{const from=source.indexOf(start);assert.notEqual(from,-1,`missing ${start}`);const to=end?source.indexOf(end,from):source.length;return source.slice(from,to===-1?source.length:to);};
@@ -102,7 +103,7 @@ test('the dispatcher never invokes the process-level update boundary and runs no
  // and the raw mutation RPC stay unreachable from the dispatcher.
  assert.doesNotMatch(dispatcher,/applyAuthorizedHypothesisUpdate|applyHypothesisUpdate\(|background_apply_hypothesis_evidence_update|HypothesisUpdateService|apply_hypothesis_evidence_update/u);
  assert.match(dispatcher,/recoverAssociationResult/u);
- assert.match(dispatcher,/executeHypothesisUpdateBatch\(execution\.id,invocationIds\)/u);
+ assert.match(dispatcher,/executeHypothesisUpdateBatch\(execution\.id,invocationIds,owner\)/u);
  assert.doesNotMatch(dispatcher,/MUTATION_/u);
 });
 

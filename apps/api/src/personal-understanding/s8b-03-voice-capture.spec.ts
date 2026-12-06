@@ -1,7 +1,7 @@
 // S8B-03 (CP1, E5 / E6 / E9 / E11, A10 / A14 / A15 / A22) — Open Understanding and a MACHINE_ASR source: the model lines
 // M-01 … M-03 (approved verbatim), the per-band operations capture v4 allows, and the typed path left byte for byte as it
 // was. The database refuses anything else (0186 v4) and is proven by database/verify-migration-0186.mjs.
-import { PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS, captureInstructions } from './deepseek-personal-understanding-capture.provider';
+import { PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS, captureInstructions } from './brain-personal-understanding-capture.provider';
 import { PersonalUnderstandingCaptureService } from './personal-understanding-capture.service';
 import type { PersonalUnderstandingCaptureCommandV3, PersonalUnderstandingCaptureRequestV3 } from './personal-understanding.types';
 import { MACHINE_ASR_SOURCE_GUIDANCE, TYPED_CONFIRMATION_GUIDANCE, voiceMessageGuidance } from '../memory/machine-asr-model-copy';

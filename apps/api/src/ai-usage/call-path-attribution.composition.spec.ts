@@ -1,6 +1,6 @@
 // CALL-ATTR-01 (T-1, 2026-11-27) — the call path's provider work through the REAL production composition and the REAL
 // AI-COST-01 accounting boundary. What runs as shipped:
-//   - `productionLiveCallAttention`, with its `DeepSeekAttentionEvaluator` behind `costLedgerDecorator('LIVE_ATTENTION_EVALUATION')`;
+//   - `productionLiveCallAttention`, with its `BrainAttentionEvaluator` behind `costLedgerDecorator('LIVE_ATTENTION_EVALUATION')`;
 //   - a `CallAnalysisWorker` over the `ConversationSemanticEstablishmentService` that ConversationModule's own factory
 //     builds from the four binding values it registers (each a DeepSeek adapter behind its cost-ledger decorator and
 //     the foreground guard), read from the module's provider metadata, never re-composed here;
@@ -12,11 +12,11 @@
 //     PostgREST and PostgreSQL.
 //   - the call's own stores (the 0204 writer, the 0191 queue, the semantic runtime reads), which hold no accounting.
 // Nothing here is a fake evaluator: an evaluator that bypassed the boundary would prove nothing.
-import { ConversationModule } from '../conversation/conversation.module';
+import { ConversationModule, callAnalysisChainTimeouts } from '../conversation/conversation.module';
 import type { ConversationTurn } from '../conversation/conversation.types';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
 import type { CallAnalysisClaim, CallAnalysisSettleOutcome, CallAnalysisStore } from '../live-analysis/call-analysis.repository';
-import { CallAnalysisWorker } from '../live-analysis/call-analysis.worker';
+import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs } from '../live-analysis/call-analysis.worker';
 import { productionLiveCallAttention } from '../live-attention/live-attention.provider';
 import { ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
 import type { ConversationSemanticRuntimeBoundary } from '../live-focus/conversation-semantic-runtime.repository';
@@ -87,7 +87,7 @@ class Network {
       this.begins.push(begin);
       return this.json(200, [{ begin_outcome: 'BEGUN', attempt_number: 1 }]);
     }
-    if (url === `${LEDGER}/rest/v1/rpc/settle_ai_provider_call_v1`) {
+    if (url === `${LEDGER}/rest/v1/rpc/settle_ai_provider_call_v3`) {
       this.settles.push({
         callId: String(body.p_call_id), userId: String(body.p_user_id), outcome: String(body.p_outcome),
         completeness: String(body.p_usage_completeness), usage: body.p_usage as Record<string, number>,
@@ -136,6 +136,7 @@ beforeEach(() => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'call-attr-01-test-service-role';
   process.env.DEEPSEEK_API_KEY = 'call-attr-01-test-key';
   process.env.DEEPSEEK_QUALIFICATION_MODE = 'SYNTHETIC_ONLY';
+  process.env.MODEL_PROVIDER = 'deepseek';
   process.env.LIVE_CALL_PROVISIONAL_ATTENTION = 'ON';
   delete process.env.EMERGENCY_CALL_SPEND_USD;
   network = new Network();
@@ -272,7 +273,8 @@ const TURN_ROWS: Record<string, ConversationTurn> = {
 };
 
 const claimed = (half: 'EXCHANGE' | 'USER' | 'ASSISTANT', userId: string, turnId: string, assistantTurnId: string | null = null, attemptCount = 1): CallAnalysisClaim => ({
-  outcome: 'CLAIMED', callId: CALL1, callTurnIndex: half === 'EXCHANGE' ? 0 : 1, half, userId, turnId, assistantTurnId, attemptCount,
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): a claim names whether its item is provider-free (false: a call's own item).
+  outcome: 'CLAIMED', callId: CALL1, callTurnIndex: half === 'EXCHANGE' ? 0 : 1, half, userId, turnId, assistantTurnId, attemptCount, providerFree: false,
 });
 
 /** The 0191 queue in memory: scripted claims, recorded settlements. */
@@ -335,6 +337,7 @@ function analysisWorker(claims: CallAnalysisClaim[]) {
   const q = queue(claims);
   const worker = new CallAnalysisWorker({
     store: q.store, semantic, permits: GRANTED, start: 'AT_COMMIT',
+    maxClaimHoldMs: callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts({})),
     safety: { settleEndedCallSafety: async () => undefined },
   });
   (worker as unknown as { stopped: boolean }).stopped = false;
@@ -396,5 +399,13 @@ describe('CALL-ATTR-01 T-1: committed call analysis through the production compo
     expect(network.refusedBegins).toEqual([]);
     expect(network.deepseek).toEqual([]);
     expect(settled).toEqual([{ half: 'USER', outcome: 'PROVIDER_FAILURE' }]);
+  });
+});
+
+describe('CTKL-01 T6-B R3: ConversationModule derives the call-analysis claim bound from the layers\' configured timeouts', () => {
+  it('reads each layer\'s own default, an environment override when it is a positive integer, and the unit batch', () => {
+    expect(callAnalysisChainTimeouts({})).toEqual({ segmentationMs: 5_000, focusMs: 8_000, threadMs: 8_000, continuityMs: 8_000, unitsPerHalf: 64 });
+    expect(callAnalysisChainTimeouts({ FOCUS_RESOLUTION_TIMEOUT_MS: '2000', CU_SEGMENTATION_TIMEOUT_MS: 'x' })).toMatchObject({ segmentationMs: 5_000, focusMs: 2_000 });
+    expect(callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts({}))).toBe(6_164_000);
   });
 });

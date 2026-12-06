@@ -213,6 +213,14 @@ const PERSONAL_ROW_MAX_SHARE = 0.3;
 const THREAD_GUTTER = 24;
 const SLAB_END_INSET = 40;
 const REPLY_END_INSET = 48;
+
+/**
+ * CTKL-01 (QAN-BL-VOICE-10): a call reply that closed FAILED with no words (nothing of it could be spoken, so nothing was
+ * stored) is a failed reply, never an empty bubble: it reads as the approved failure line (W1A-01 `replyFailed`).
+ */
+export function replyWithoutWords(exchange: ConversationExchangeView): boolean {
+  return exchange.reply !== null && exchange.deliveryState === 'FAILED' && exchange.reply.content.trim() === '';
+}
 /** COSMOS-FINAL-01 E-1 (PO UI-Polish Addendum): the space above the reader's turn and above QANDEEL's, slightly tighter. */
 const UTTERANCE_GAP = 22;
 const REPLY_GAP = 12;
@@ -411,6 +419,7 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
   const trailer = exchangeTrailer === null ? null : exchangeTrailer(exchange);
   // A reply still produced shows the words released so far, as a reply's words; the committed reply replaces them.
   const releasedText = exchange.reply === null && exchange.replyState === 'PENDING' && companion?.text ? companion.text : null;
+  const failedWithoutWords = replyWithoutWords(exchange);
   const companionControl = companion?.control ? (
     <View testID={`qandeel-reply-companion-${exchange.userTurn.id}`} style={{ alignSelf: alignSelfFor(theirs), marginTop: 4 }}>{companion.control}</View>
   ) : null;
@@ -434,7 +443,7 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
       </View>
       )}
 
-      {exchange.reply !== null ? (
+      {exchange.reply !== null && !failedWithoutWords ? (
         // QANDEEL — open on the World, from the opposite edge. No surface of its own.
         <View
           testID={`qandeel-reply-${exchange.reply.id}`}
@@ -457,7 +466,7 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
             <Paragraphs text={releasedText} fallback={fallback} palette={palette} role="body" />
           </Attributed>
         </View>
-      ) : exchange.replyState === 'FAILED' ? (
+      ) : exchange.replyState === 'FAILED' || failedWithoutWords ? (
         <StatusLine text={copy.replyFailed} tone="failure" side={theirs} palette={palette} language={language} testID={`qandeel-reply-failed-${exchange.userTurn.id}`} />
       ) : (
         <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID={`qandeel-reply-pending-${exchange.userTurn.id}`} />
@@ -492,7 +501,7 @@ function SelectingExchangeRow({ exchange, copy, palette, language, contentWidth,
           </Attributed>
         </View>
       </Selectable>
-      {exchange.reply !== null ? (
+      {exchange.reply !== null && !replyWithoutWords(exchange) ? (
         <Selectable id={exchange.reply.id} label={copy.replyTurnName(exchange.reply.content)} gap={REPLY_GAP} side={theirs} selection={selection} palette={palette} language={language}>
           <View
             testID={`qandeel-reply-${exchange.reply.id}`}
@@ -503,7 +512,7 @@ function SelectingExchangeRow({ exchange, copy, palette, language, contentWidth,
             </Attributed>
           </View>
         </Selectable>
-      ) : exchange.replyState === 'FAILED' ? (
+      ) : exchange.replyState === 'FAILED' || replyWithoutWords(exchange) ? (
         <StatusLine text={copy.replyFailed} tone="failure" side={theirs} palette={palette} language={language} testID={`qandeel-reply-failed-${exchange.userTurn.id}`} />
       ) : (
         <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID={`qandeel-reply-pending-${exchange.userTurn.id}`} />
@@ -566,8 +575,8 @@ export function ConversationSurface({
   useEffect(() => {
     const seen = announced.current;
     const phase = state.submission === null ? null : `${state.submission.key}:${state.submission.phase}`;
-    const failed = new Set(state.exchanges.filter((e) => e.replyState === 'FAILED').map((e) => e.userTurn.id));
-    const replies = new Set(state.exchanges.filter((e) => e.reply !== null).map((e) => e.reply!.id));
+    const failed = new Set(state.exchanges.filter((e) => e.replyState === 'FAILED' || replyWithoutWords(e)).map((e) => e.userTurn.id));
+    const replies = new Set(state.exchanges.filter((e) => e.reply !== null && !replyWithoutWords(e)).map((e) => e.reply!.id));
     if (seen === null) {
       // The first read is the conversation-so-far, not news: nothing is announced for it.
       announced.current = { submission: phase, refused: state.refused, failed, replies, history: state.history };
@@ -578,10 +587,10 @@ export function ConversationSurface({
     }
     if (state.refused && !seen.refused) AccessibilityInfo.announceForAccessibility(copy.sendRefused);
     for (const exchange of state.exchanges) {
-      if (exchange.reply !== null && !seen.replies.has(exchange.reply.id) && seen.history === 'READY') {
+      if (exchange.reply !== null && !replyWithoutWords(exchange) && !seen.replies.has(exchange.reply.id) && seen.history === 'READY') {
         AccessibilityInfo.announceForAccessibility(copy.replyTurnName(exchange.reply.content));
       }
-      if (exchange.replyState === 'FAILED' && !seen.failed.has(exchange.userTurn.id) && seen.history === 'READY') {
+      if ((exchange.replyState === 'FAILED' || replyWithoutWords(exchange)) && !seen.failed.has(exchange.userTurn.id) && seen.history === 'READY') {
         AccessibilityInfo.announceForAccessibility(copy.replyFailed);
       }
     }

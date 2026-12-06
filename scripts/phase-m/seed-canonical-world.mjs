@@ -20,7 +20,11 @@
  * | `authenticated` | `create_user_conversation_turn` |
  * | `service_role` | `claim_conversation_turn` |
  * | `service_role` | `finalize_conversation_turn_v2` |
- * | `service_role` | `commit_finalized_exchange_with_full_semantic_chain_v1` |
+ * | `service_role` | `commit_finalized_exchange_with_full_semantic_chain_v2` |
+ *
+ * (RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01, migration 0222, Addendum D; declared: the FINAL coordinator
+ * `service_role` may execute is now v2 - v1 without the Same-SP sequence argument, revalidating exactly current_sp and
+ * the world Thread identity version. v1 is executable by no role. `verify-migration-0222.mjs` proves it.)
  *
  * That last one is the FINAL semantic authority. `verify-migration-0071.mjs` proves it is the only
  * committing function `service_role` may execute after the T-03D cutover, so there is no second path
@@ -152,9 +156,10 @@ async function tokenFor(sessionId, userId) {
   };
 }
 
-const COORDINATOR = `SELECT * FROM public.commit_finalized_exchange_with_full_semantic_chain_v1(
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0222; declared): v2, 43 arguments - the Same-SP sequence is no input.
+const COORDINATOR = `SELECT * FROM public.commit_finalized_exchange_with_full_semantic_chain_v2(
   $1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,
-  $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44)`;
+  $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43)`;
 
 const applied = [];
 for (const exchange of world.exchanges) {
@@ -181,7 +186,7 @@ for (const exchange of world.exchanges) {
       JSON.stringify(exchange.assistantUnits), JSON.stringify(exchange.assistantBundles), JSON.stringify(exchange.assistantThreads),
       JSON.stringify(exchange.assistantLifecycle), JSON.stringify(exchange.assistantLiveFocus),
       ...PROVENANCE, ...FOCUS_PROVENANCE, ...THREAD_PROVENANCE, ...CONTINUITY_PROVENANCE, LF_REDUCER_VERSION,
-      token.sp, token.seq, token.version,
+      token.sp, token.version,
     ]);
     if (!result) throw new Error(`${exchange.label}: the canonical authority returned no result`);
     await client.query('RESET ROLE');

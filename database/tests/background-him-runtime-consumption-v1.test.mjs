@@ -1,5 +1,6 @@
 import test from'node:test';import assert from'node:assert/strict';import{readFileSync}from'node:fs';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+// RE-ANCHORED by CTKL-01 C-16 (0224): every post-response knowledge command carries the owner's attempt (the fence epoch) and enters its fenced v2 RPC.
 const sql=read('../migrations/0037_background_him_runtime_consumption_v1.sql'),foundation=read('../migrations/0018_him_intelligence_snapshot_foundation_v1.sql'),verifier=read('../verify-migration-0037.mjs'),dataApi=read('../../apps/api/src/background-intelligence/background-intelligence-data-api.service.ts'),enrichment=read('../../apps/api/src/background-intelligence/background-intelligence-enrichment.service.ts'),dispatcher=read('../../apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts'),packageJson=read('../../package.json'),workflow=read('../../.github/workflows/api-ci.yml');
 test('0037 adds exactly one internal explicit-identity core, one authenticated wrapper, and one session-only service-role wrapper',()=>{
  assert.match(sql,/CREATE FUNCTION public\.read_him_intelligence_snapshot_core_v1\(p_user_id uuid,p_context_kind text,p_context_id text\)/u);
@@ -39,7 +40,7 @@ test('the application background path uses only the narrow wrapper before the Ca
  assert.match(enrichment,/projectHimIntelligenceSnapshot\('CONVERSATION_SESSION',context\.sessionId,rows\)/u);
  assert.match(enrichment,/himReasoning\.transform/u);
  const fresh=dispatcher.slice(dispatcher.indexOf("completed.has('HYPOTHESIS_PERSISTENCE'))return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','HYPOTHESIS_PERSISTENCE_RECOVERY')"));
- assert.ok(fresh.indexOf('readHimHypothesisGenerationContext')<fresh.indexOf("claim(execution.id,'CANDIDATE_PROVIDER')"),'HIM is read BEFORE the Candidate effect claim');
+ assert.ok(fresh.indexOf('readHimHypothesisGenerationContext')<fresh.indexOf("claim(execution.id,'CANDIDATE_PROVIDER',execution.attempt_count)"),'HIM is read BEFORE the Candidate effect claim');
  assert.match(dispatcher,/catch\{return false;\}/u);
 });
 test('the verifier and CI wire the 0037 gate after the HIM snapshot verifier and before the background gates',()=>{

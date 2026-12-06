@@ -9,19 +9,17 @@
 // CP1 bound only the interpreter (D4). S8A-04 CP2 §7 binds the Shared spatial placer too (`shared-social-memory-provider.ts`);
 // where DeepSeek may not run, that placer is the refusing one, so the place pass still returns NO_PROVIDER before it leases,
 // reads or spends anything.
-import { accountedDeepSeekChatCompletionsClient } from '../ai-usage/accounted-provider-clients';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
-import { createDeepSeekClient } from '../model-router/providers/deepseek/deepseek-client';
-import { DeepSeekSharedSemanticInterpreter } from './deepseek-shared-semantic-interpreter';
+import { createStructuredBrain } from '../model-router/structured-brain.factory';
+import { BrainSharedSemanticInterpreter } from './brain-shared-semantic-interpreter';
 import { FakeSharedSemanticInterpreter, type SharedSemanticInterpreter } from './shared-semantic-interpreter';
-import { loadSharedSemanticReadingDeepSeekConfig } from './shared-semantic-interpreter-provider.config';
+import { loadSharedSemanticReadingBrainConfig } from './shared-semantic-interpreter-provider.config';
 
 export function createConfiguredSharedSemanticInterpreter(environment: NodeJS.ProcessEnv = process.env): SharedSemanticInterpreter {
   if (environment.NODE_ENV === 'test') return new FakeSharedSemanticInterpreter();
   return deferredSharedSemanticInterpreter(() => {
-    const config = loadSharedSemanticReadingDeepSeekConfig(environment);
-    return new DeepSeekSharedSemanticInterpreter(config, accountedDeepSeekChatCompletionsClient(
-      createDeepSeekClient(config), 'SHARED_SEMANTIC_READING', productionAiProviderCallAccounting()));
+    const config = loadSharedSemanticReadingBrainConfig(environment);
+    return new BrainSharedSemanticInterpreter(config, createStructuredBrain('SHARED_SEMANTIC_READING', config, 'SHARED_SEMANTIC_READING', productionAiProviderCallAccounting()));
   });
 }
 

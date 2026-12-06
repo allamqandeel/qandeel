@@ -48,7 +48,8 @@ import { TemporalDeliveryRepository } from '../src/conversation-unit/temporal-de
 import { HistoricalProjectionRepository } from '../src/historical-projection/historical-projection.repository';
 import { DatabaseBackgroundPermitGate } from '../src/live-analysis/background-permits';
 import { CallAnalysisRepository } from '../src/live-analysis/call-analysis.repository';
-import { CallAnalysisWorker, callAnalysisStart, type CallAnalysisObservation } from '../src/live-analysis/call-analysis.worker';
+import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs, callAnalysisStart, type CallAnalysisObservation } from '../src/live-analysis/call-analysis.worker';
+import { callAnalysisChainTimeouts } from '../src/conversation/conversation.module';
 import { ConversationSemanticEstablishmentService } from '../src/live-focus/conversation-semantic-establishment.service';
 import { ConversationSemanticRuntimeRepository } from '../src/live-focus/conversation-semantic-runtime.repository';
 import { FakeThreadContinuityProvider } from '../src/thread-lifecycle/fake-thread-continuity.provider';
@@ -88,7 +89,9 @@ function loopbackUrl(): string {
 const refusals: Array<{ rpc: string; code: string | undefined; token: string }> = [];
 
 /** PostgREST's service_role hop, as a shim: the same definer, the same role, JSON values, the same error identity. */
-const SERVER_RPC = /^(?:server_[a-z0-9_]+|commit_conversation_units_call_half_v1|commit_finalized_exchange_with_full_semantic_chain_v1|get_conversation_full_semantic_integrated_batch_snapshot_v1|get_conversation_full_semantic_runtime_context_v1|get_conversation_thread_identity_dossier_page_v1)$/u;
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0222, Addendum D; declared): the repository commits through the v2
+// half and FINAL coordinators (v1 without the Same-SP sequence argument); v1 is executable by no role, so the allowlist names v2.
+const SERVER_RPC = /^(?:server_[a-z0-9_]+|commit_conversation_units_call_half_v2|commit_finalized_exchange_with_full_semantic_chain_v2|get_conversation_full_semantic_integrated_batch_snapshot_v1|get_conversation_full_semantic_runtime_context_v1|get_conversation_thread_identity_dossier_page_v1)$/u;
 class PgServiceRoleRpc {
   constructor(private readonly pool: PgPool) {}
   async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
@@ -443,7 +446,7 @@ async function main(): Promise<void> {
       .map((r) => ({ item: `${r.i}:${r.half}`, state: String(r.s), attempts: Number(r.a), failure: r.f as string | null, settledAt: r.settled_at ? new Date(String(r.settled_at)).getTime() : null }));
     const worker = (providers: ReturnType<typeof fakeProviders>, observations: CallAnalysisObservation[]) => new CallAnalysisWorker({
       store: new CallAnalysisRepository(serverApi), semantic: semanticService(serverApi, providers), permits: new DatabaseBackgroundPermitGate(serverApi),
-      safety: endedCallSafety(), start: callAnalysisStart(), observe: (o) => { observations.push(o); },
+      safety: endedCallSafety(), start: callAnalysisStart(), maxClaimHoldMs: callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts()), observe: (o) => { observations.push(o); },
     });
     const waitFor = async (what: () => Promise<boolean>, timeoutMs: number, label: string) => {
       const started = Date.now();
