@@ -27,6 +27,9 @@
 #                  taken held; Play goes on from the last to the end. Where the Pause falls does not matter (run
 #                  46037104976, i17-ar: Maestro's Pause fell in moment 6, after moment 5 had been read).
 #   C-SEEK-BEFORE-PLAY before any Play, a step (50%, moment 3) is drawn there with nothing playing; Play goes on from it.
+#   R-FREE-CAMERA  COSMOS-CAMERA-MOTION-UNIFICATION-01 (Task 7): in the whole conversation's open Replay, a pan on the
+#                  COSMOS stage hands the camera to the reader ("Guided view" chip), it stays theirs, and the chip hands
+#                  it back to the guided plan (see the case below).
 # NOT TESTED here, by construction: what the native audio engine makes audible on iOS (the synthetic player plays nothing).
 #
 # A Maestro start takes 10-30 s on the runner, longer than the part itself: every timed sequence (Play, a moment
@@ -39,7 +42,7 @@ PORT="${MAESTRO_IOS_DRIVER_PORT:-22087}"; L="${GATE_LANG:-en}"
 mkdir -p "$OUT"; LOG="$OUT/gate.log"; RES="$OUT/results.tsv"; printf 'case\tresult\tdetail\n' > "$RES"
 # say, result (one row per case, its detail on one line) and validate_results (the exact case set)
 . "$HERE/results.sh"
-CASES=(J-OPEN-ACTION J-PART-EXACT J-OPENS-PART J-OPENS-WHOLE C-TIMELINE C-PLAY-THROUGH C-SEEK-PLAYING C-SEEK-HELD C-SEEK-BEFORE-PLAY IOS-NATIVE-AUDIO)
+CASES=(J-OPEN-ACTION J-PART-EXACT J-OPENS-PART J-OPENS-WHOLE R-FREE-CAMERA C-TIMELINE C-PLAY-THROUGH C-SEEK-PLAYING C-SEEK-HELD C-SEEK-BEFORE-PLAY IOS-NATIVE-AUDIO)
 # mt <name> <flow> [KEY=value]...: one Maestro flow. A timed sequence ("*-steps") also keeps Maestro's own command
 # timing (<name>.timing.txt: each command's kind, status, start and duration; no screen content).
 mt() { local n="$1" f="$2"; shift 2; local a=() d=(); for kv in "$@"; do a+=(-e "$kv"); done
@@ -147,16 +150,44 @@ else
   shot j-failed; dump j-failed
   for c in J-OPEN-ACTION J-PART-EXACT J-OPENS-PART; do result "$c" 'NOT TESTED' "precondition: $JWHY"; done
 fi
+# ── Free camera (COSMOS-CAMERA-MOTION-UNIFICATION-01, Task 7) ──────────────────────────────────────────────────────
+# R-FREE-CAMERA: in the open Replay of the whole conversation, one pan on the COSMOS stage hands the camera to the
+# reader — the "Guided view" chip (qandeel-replay-guided-camera) appears — and it stays theirs: 3 s later (playing, when
+# the player offers Play) the chip is still there, so the guided plan did not take the camera back. One tap on the chip
+# hands the camera back to the guided plan, and the chip goes. Judged inside the player (its modal root hides anything
+# beside it), before the journey's own readout is read.
+# on_stage <name>: "yes" when both of the pan's literal points (25%,28% and 65%,28% of the root) lie on the stage.
+on_stage() { local fr root; dump "$1"
+  fr="$(q "$1" id qandeel-replay-cosmos | head -n 1 | sed -n 's/.*frame=\([0-9,.-]*\).*/\1/p')"; root="$(q "$1" root)"
+  [ -n "$fr" ] && [ "$root" != none ] || { echo none; return 1; }
+  node -e 'const [fr, root] = process.argv.slice(1); const [x, y, w, h] = fr.split(",").map(Number); const [rx, ry, rw, rh] = root.split(",").map(Number);
+    const inside = (px, py) => { const sx = rx + px * rw, sy = ry + py * rh; return sx > x && sx < x + w && sy > y && sy < y + h; };
+    process.stdout.write(inside(0.25, 0.28) && inside(0.65, 0.28) ? "yes" : "no")' "$fr" "$root"; }
+FREE_RESULT='NOT TESTED'; FREE_DETAIL='precondition: the Replay player of the whole conversation did not open'
+free_camera() {
+  local where; where="$(on_stage "$1-stage")"
+  if [ "$where" != yes ]; then FREE_DETAIL="precondition: the COSMOS stage (qandeel-replay-cosmos) is not drawn under the pan's points ($where)"; return; fi
+  mt "$1-pan" stage-pan.yaml || { FREE_RESULT=FAIL; FREE_DETAIL='the pan across the stage was not delivered'; shot "$1-pan-failed"; return; }
+  if ! mt "$1-chip" wait-id.yaml ID=qandeel-replay-guided-camera MS=5000; then FREE_RESULT=FAIL; FREE_DETAIL='after a pan on the stage, no "Guided view" chip within 5 s'; shot "$1-no-chip"; dump "$1-no-chip"; return; fi
+  shot "$1-manual"
+  local played=no; if [ "$(q "$1-stage" id qandeel-replay-play | head -n 1)" != none ]; then mt "$1-play" tap.yaml ID=qandeel-replay-play && played=yes; fi
+  sleep 3; dump "$1-held"; shot "$1-held"
+  if [ "$(q "$1-held" id qandeel-replay-guided-camera | head -n 1)" = none ]; then FREE_RESULT=FAIL; FREE_DETAIL="the chip went away by itself within 3 s (playing: $played): the camera was taken back from the reader"; return; fi
+  if mt "$1-return" tap.yaml ID=qandeel-replay-guided-camera && mt "$1-gone" gone.yaml ID=qandeel-replay-guided-camera MS=5000; then
+    shot "$1-guided"; FREE_RESULT=PASS; FREE_DETAIL="a pan took the camera (chip shown), it stayed the reader's for 3 s (playing: $played), and the chip handed it back to the guided plan"
+  else FREE_RESULT=FAIL; FREE_DETAIL='the chip did not take the tap, or stayed after it (the camera was not handed back)'; shot "$1-return-failed"; dump "$1-return-failed"; fi
+}
 JWHY=''
 if to_entry w && mt w-whole tap.yaml ID=qandeel-replay-choose-whole; then
   if mt w-player wait-id.yaml ID=qandeel-replay-player MS=15000; then
-    shot w-player; sent="$(sent_open w-sent)"
+    shot w-player; free_camera w-free; sent="$(sent_open w-sent)"
     if [ "$sent" = 'open=WHOLE' ]; then result J-OPENS-WHOLE PASS "the whole conversation opened in one act ($sent)"
     else result J-OPENS-WHOLE FAIL "the player opened, but the act named \"$sent\", not the whole (open=WHOLE)"; fi
   else shot w-player-failed; dump w-player-failed; result J-OPENS-WHOLE FAIL 'no Replay player within 15 s of choosing the whole conversation'; fi
 else
   shot w-failed; dump w-failed; result J-OPENS-WHOLE 'NOT TESTED' "precondition: ${JWHY:-the whole conversation could not be chosen}"
 fi
+result R-FREE-CAMERA "$FREE_RESULT" "$FREE_DETAIL"
 
 # ── Continuous (R-2 / O-4, R-3 / O-5) ──────────────────────────────────────────────────────────────────────────────
 # open_player <name>: a cold launch into the continuous scene, the player shown with its timeline read (nothing played).

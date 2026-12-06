@@ -1,0 +1,10 @@
+# COSMOS-CAMERA-MOTION-UNIFICATION-01 (Task 7) iOS Replay gate: one 600 ms pan across the Replay's COSMOS stage
+# (25%,28% -> 65%,28%; the runner checks first that both points lie on the stage). Every value is a literal: Maestro
+# resolves a swipe's start, end and duration BEFORE ${} substitution.
+appId: com.qandeel.mobile
+---
+- swipe:
+    waitToSettleTimeoutMs: 1500
+    start: "25%,28%"
+    end: "65%,28%"
+    duration: 600
