@@ -64,12 +64,15 @@ const DB = args.db ?? '';
 if (!/^[a-z0-9_]+$/u.test(DB)) throw new Error('--db must be a plain database name (a fresh one: it is refused otherwise)');
 const BASE = 'postgres://postgres:postgres@127.0.0.1:55561'; // the disposable cluster only
 if (!args.vectors || !args.out) throw new Error('--vectors=<calibration-vectors-*.json> and --out=<file> are required');
-// ADAPTIVE_POS is a MEASUREMENT mode only (review C-8; never sent to Luna, no production path): v5's rows with every
-// NON-OFFERED considered row whose margin is not above the person's own centre (margin <= 0, or none) stripped of its meaning
-// evidence - i.e. such a row no longer corroborates the other door in the rank fusion. It answers a PO design question.
-const MODES = ['K0', 'K1', 'K8', 'K16', 'ADAPTIVE', 'ADAPTIVE_POS'] as const;
+// ADAPTIVE_BREADTH is a MEASUREMENT mode only (never sent to Luna, no production path): 0227 as first integrated, where a
+// NON-OFFERED considered row that another door brought still carried its meaning rank into the rank fusion. The TASK 6
+// product-outcome correction (stream C) made the door take part in the fusion with what it OFFERS only
+// (apps/api/src/hypothesis/reading-rank-fusion.ts); this mode reproduces the earlier fusion by marking such a row offered
+// (it already has another door, so the read stays lawful), for the paired before / after. It supersedes ADAPTIVE_POS (review
+// C-8, margin > 0 corroboration), which the correction makes identical to ADAPTIVE.
+const MODES = ['K0', 'K1', 'K8', 'K16', 'ADAPTIVE', 'ADAPTIVE_BREADTH'] as const;
 type Mode = typeof MODES[number];
-const kOf = (mode: Mode) => (mode === 'ADAPTIVE' || mode === 'ADAPTIVE_POS' ? null : Number(mode.slice(1)));
+const kOf = (mode: Mode) => (mode === 'ADAPTIVE' || mode === 'ADAPTIVE_BREADTH' ? null : Number(mode.slice(1)));
 let scoredReadings = 0; // n of the seeded person (the K modes' v4 rows carry no n: the adapter supplies it)
 const TIME_ZONE = 'Africa/Cairo';
 const MODEL = OPENAI_EMBEDDING_MODEL;
@@ -209,8 +212,7 @@ function serviceFor(user: string, mode: Mode) {
         const t0 = performance.now();
         const rows = k === null
           ? (await asPerson(user, V5, [body.p_session_id, body.p_terms, body.p_query_embedding, body.p_embedding_model, body.p_embedding_dimensions, body.p_door_limit]))
-            .map((r: Json) => (mode === 'ADAPTIVE_POS' && r.meaning_offered === false && !(r.meaning_margin > 0)
-              ? { ...r, meaning_rank: null, meaning_margin: null, meaning_offered: null, meaning_scored: null } : r))
+            .map((r: Json) => (mode === 'ADAPTIVE_BREADTH' && r.meaning_offered === false ? { ...r, meaning_offered: true } : r))
           : (await asPerson(user, V4, [body.p_session_id, body.p_terms, body.p_query_embedding, body.p_embedding_model, body.p_embedding_dimensions,
             body.p_query_embedding === null ? null : k, body.p_door_limit], true))
             .map((r: Json) => ({ ...r, meaning_margin: null, meaning_offered: r.meaning_rank === null ? null : true, meaning_scored: r.meaning_rank === null ? null : scoredReadings }));

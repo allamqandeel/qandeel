@@ -27,6 +27,10 @@ function context(turns) {
     out[mode] = {
       goldRecall: r3(mean(withGold.map(({ t, m }) => m.goldModelVisible.length / t.gold.length))),
       allGoldVisible: r3(mean(withGold.map(({ t, m }) => (m.goldModelVisible.length === t.gold.length ? 1 : 0)))),
+      // Where the best-placed gold Reading sits in what Luna reads (the fused order the budget spends): 1 / (place), 0 when no
+      // gold is visible; and the share of turns whose FIRST Reading is gold. Placement only - the visible set is goldRecall's.
+      goldReciprocalRank: r3(mean(withGold.map(({ t, m }) => { const at = t.gold.map((g) => m.modelVisible.indexOf(g)).filter((i) => i >= 0); return at.length ? 1 / (Math.min(...at) + 1) : 0; }))),
+      goldFirst: r3(mean(withGold.map(({ t, m }) => (t.gold.includes(m.modelVisible[0]) ? 1 : 0)))),
       visiblePerTurn: r3(mean(rows.map(({ m }) => m.modelVisible.length))),
       nonGoldPerTurn: r3(mean(rows.map(({ m }) => m.nonGoldModelVisible))),
       hardNegativesPerTurn: r3(mean(rows.map(({ m }) => m.hardNegativesModelVisible.length))),

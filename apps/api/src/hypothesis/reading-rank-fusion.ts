@@ -18,9 +18,22 @@ export const READING_RANK_COLUMNS = ['recent_rank', 'topic_rank', 'evidence_term
 const fusionScore = (row: HypothesisReadingContextRow): number =>
   READING_RANK_COLUMNS.reduce((sum, column) => (row[column] === null ? sum : sum + 1 / (READING_FUSION_K + (row[column] as number))), 0);
 
+/**
+ * TASK 6 product-outcome correction (stream C): the meaning door takes part in the fusion with what it OFFERS (0227 / C-18:
+ * the person's own evidence head for this turn, else the nearest alone), never with what it merely CONSIDERED. A considered
+ * Reading that another door brought keeps its meaning rank, margin and offered flag on the row (the diagnostics and the
+ * saturation report read them), but carries no meaning rank into the fusion: below the person's own bar, a meaning rank is
+ * not evidence of relevance (record §19.4: offered 0.759 gold against 0.0145 below the bar, a chance level of about 0.008),
+ * and counting it as a second door ranked the turn's evidence head below lexical rows it had not found - the turn's best
+ * placed gold Reading sank in 21 of 118 calibration turns and rose in 4 (from 2nd to 25th of 26 in one), while the visible set
+ * did not change (LOCAL REAL, the real service and assembly over the calibration corpus).
+ * One criterion now decides both what the door offers and what it corroborates.
+ */
+const fusionRanks = <T extends HypothesisReadingContextRow>(row: T): T => (row.meaning_offered === false ? { ...row, meaning_rank: null } : row);
+
 /** The rows in fused order; ties keep the database's order. */
 export function fusedOrder<T extends HypothesisReadingContextRow>(rows: readonly T[]): T[] {
-  return rows.map((row, at) => ({ row, at, score: fusionScore(row) })).sort((x, y) => (y.score - x.score) || (x.at - y.at)).map(({ row }) => row);
+  return rows.map((row, at) => ({ row, at, score: fusionScore(fusionRanks(row)) })).sort((x, y) => (y.score - x.score) || (x.at - y.at)).map(({ row }) => row);
 }
 
 /** Every door a row came through. */

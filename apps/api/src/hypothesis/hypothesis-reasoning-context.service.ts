@@ -53,7 +53,8 @@ export class HypothesisReasoningContextService {
     // heuristic for non-Gaussian similarities whose background contains the relevant Readings themselves; chosen because at
     // the calibration corpus's n = 170 it coincides with the per-turn rule fitted on its TRAIN split, record §18.3) - and,
     // when none does, its single nearest. A considered Reading it does not offer is a row only when another
-    // door brings it, and its meaning rank then corroborates that door in the fusion. So relevance evidence decides
+    // door brings it, and it then carries no meaning rank into the fusion (reading-rank-fusion: the door takes part with what it
+    // offers, the TASK 6 product-outcome correction; its rank stays in the diagnostics). So relevance evidence decides
     // candidacy (the doors), and the token budget below decides how much of it is sent - no k, no fixed share, no floor.
     const candidates: HypothesisRecord[] = grounded ? fusedOrder(grounded) : await this.hypotheses.listActiveForUser(userId, token);
     if (!Array.isArray(candidates) || candidates.length > (grounded ? MAX_READING_CONTEXT_CANDIDATES : MAX_ACTIVE_HYPOTHESES)) this.reject();

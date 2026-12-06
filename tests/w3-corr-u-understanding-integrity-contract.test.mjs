@@ -189,6 +189,10 @@ function providerPriorityViolations(world) {
     || !/READING_RANK_COLUMNS\.reduce\(\(sum, column\) => \(row\[column\] === null \? sum : sum \+ 1 \/ \(READING_FUSION_K \+ \(row\[column\] as number\)\)\), 0\)/u.test(fusion)
     || !/\.sort\(\(x, y\) => \(y\.score - x\.score\) \|\| \(x\.at - y\.at\)\)/u.test(fusion)
     || /similarity|cosine|relevance|weight|\* ?\d|Math\./iu.test(fusion)) out.push('the fusion is not exactly reciprocal rank fusion of the database\'s ranks (23)');
+  // TASK 6 product-outcome correction (stream C): the meaning door takes part in the fusion with what it OFFERS (0227's evidence
+  // head, else the nearest); a merely considered row keeps its meaning rank for the diagnostics but carries none into the fusion.
+  if (!fusion.includes('const fusionRanks = <T extends HypothesisReadingContextRow>(row: T): T => (row.meaning_offered === false ? { ...row, meaning_rank: null } : row);')
+    || !fusion.includes('score: fusionScore(fusionRanks(row))')) out.push('a merely considered meaning rank corroborates the fusion (23)');
   // U-1's exact-version rule stays: the focus is honoured only at the exact version the database holds.
   if (!/candidates\.some\(\(\{ id, version \}\) => id === focus\.hypothesis_id && version === focus\.hypothesis_version\)/u.test(code)) out.push('the focus is silently rebound in the API instead of the database');
   return out;
@@ -303,6 +307,7 @@ const PLANTED = [
   ['23 relevance ranking smuggled in', 'providerPriorityViolations', () => plant('reasoning', '    const eligibleIds = new Set(', '    ordered.sort((left, right) => relevance(right) - relevance(left));\n    const eligibleIds = new Set(')],
   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the fusion is held to exactly RRF; a door weight or a similarity is caught.
   ['23b a door weight smuggled into the fusion', 'providerPriorityViolations', () => plant('fusion', 'sum + 1 / (READING_FUSION_K + (row[column] as number))', 'sum + (column === \'meaning_rank\' ? 2 : 1) / (READING_FUSION_K + (row[column] as number))')],
+  ['23e a merely considered meaning rank corroborates the fusion again', 'providerPriorityViolations', () => plant('fusion', 'score: fusionScore(fusionRanks(row))', 'score: fusionScore(row)')],
   ['23c the service ranks by the query embedding itself', 'providerPriorityViolations', () => plant('reasoning', '    const eligibleIds = new Set(', '    const nearest = cosine(meaning);\n    const eligibleIds = new Set(')],
   ['23d the grounded order bypasses the fusion', 'providerPriorityViolations', () => plant('reasoning', 'grounded ? fusedOrder(grounded) :', 'grounded ? grounded :')],
   ['24 U-4 telemetry duplicated on the resolution', 'resolutionBoundaryViolations', () => plant('service', "        case 'NOT_UNDER_REVIEW':\n", "        case 'NOT_UNDER_REVIEW':\n          this.telemetry.recordOperationalOutcome('UNDERSTANDING_CONFIDENCE', 'confidence_reevaluate', 'success');\n")],

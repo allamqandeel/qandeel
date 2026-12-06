@@ -279,6 +279,21 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
     expect(fusedOrder([rows[3], rows[2]]).map(({ id }) => id)).toEqual(['tie-b', 'tie-a']);
   });
 
+  it('TASK 6 stream C: the meaning door fuses with what it offers - a merely considered meaning rank never outranks the evidence head', () => {
+    // The calibration failure, in miniature: the head (offered, no other door) against a lexical row the door merely
+    // considered at rank 30. Counted as a second door, the considered rank would put the lexical row first
+    // (1/62 + 1/90 > 1/61); the door's evidence is what it offered, so the head comes first and the lexical row keeps its own
+    // door's place. The row itself is not altered: its meaning rank stays for the diagnostics.
+    const lexical = row('lexical', { selection: 'READING_TERMS', reading_terms_rank: 2, meaning_rank: 30, meaning_margin: 0.8, meaning_offered: false });
+    const head = row('head', { selection: 'MEANING', meaning_rank: 1, meaning_margin: 4.1, meaning_offered: true });
+    expect(1 / (60 + 2) + 1 / (60 + 30)).toBeGreaterThan(1 / (60 + 1));
+    expect(fusedOrder([lexical, head]).map(({ id }) => id)).toEqual(['head', 'lexical']);
+    expect(lexical.meaning_rank).toBe(30);
+    // An OFFERED meaning rank still corroborates another door exactly as before (two doors agreeing rise).
+    const both = row('both', { selection: 'READING_TERMS', reading_terms_rank: 3, meaning_rank: 2, meaning_margin: 3.9, meaning_offered: true });
+    expect(fusedOrder([head, both]).map(({ id }) => id)).toEqual(['both', 'head']);
+  });
+
   it('reserves no slots and keeps no count: every candidate the budget holds reaches the model, in the fused order', async () => {
     const rows = [
       ...Array.from({ length: 8 }, (_, i) => row(`meaning-${i}`, { selection: 'MEANING', meaning_rank: i + 1, recent_rank: i + 1 })),
@@ -417,10 +432,12 @@ describe('HypothesisReasoningContextService — CTKL-01 Adaptive Knowledge Conte
     const embedded = () => ({ queryEmbedding: readingQueryEmbedding(fakeReadingEmbedder(768), 1000, 'OPEN') });
     const result = await available(make(all, embedded()).service);
     expect(result.context.hypotheses).toHaveLength(all.length);
-    // The fusion sees the meaning door corroborate the lexical door: a considered Reading's meaning rank lifts it above the
-    // lexical-only first place, and the evidence stays in the diagnostics, never in the context.
+    // TASK 6 product-outcome correction (stream C): the meaning door takes part in the fusion with what it OFFERS. A considered
+    // Reading another door brought keeps its meaning evidence in the diagnostics, but its meaning rank (below the person's own
+    // bar) no longer lifts it: the lexical door's own order stands (lex 1st, c40 2nd, c55 3rd in that door).
     const place = Object.fromEntries((result.selection ?? []).map((d) => [d.hypothesisId, d.fusedRank]));
-    expect(place.c40).toBeLessThan(place.lex);
+    expect(place.lex).toBeLessThan(place.c40);
+    expect(place.c40).toBeLessThan(place.c55);
     expect(result.selection?.find((d) => d.hypothesisId === 'c40')).toMatchObject({ retrievedBy: ['READING_TERMS', 'MEANING'], meaning: { rank: 40, margin: 0.4, offered: false } });
     expect(result.selection?.find((d) => d.hypothesisId === 'lex')?.meaning).toBeUndefined();
     expect(JSON.stringify(result.context)).not.toMatch(/margin|offered|meaning/u);
