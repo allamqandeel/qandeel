@@ -1550,6 +1550,78 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a failed writt
     expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
   });
 
+  // CTKL-01 T6-B R3 (review B5, repro S2): ALREADY_QUEUED names an item in ANY state, so the item's state is read (0226's
+  // server_read_text_exchange_analysis_state_v1). COMPLETE: the stored establishment is replayed from storage and stated
+  // COMPLETED with its temporal - zero provider calls. ABANDONED_INTEGRITY: stated ABANDONED (it will never be analysed),
+  // never PENDING. Only a genuinely pending item is PENDING.
+  type QueuedState = Awaited<ReturnType<NonNullable<ConversationSemanticRuntimeBoundary['readTextExchangeAnalysisState']>>>;
+  const queued = (h: ReturnType<typeof harness>, state: QueuedState, via: 'DEFER' | 'ENQUEUE' = 'DEFER') => {
+    const d = withDurable(h, 'ALREADY_QUEUED');
+    const boundary = h.boundary as ConversationSemanticRuntimeBoundary;
+    if (via === 'DEFER') boundary.deferTextExchangeToAnalysisOrder = jest.fn(async () => 'ALREADY_QUEUED' as const);
+    boundary.readTextExchangeAnalysisState = jest.fn(async () => state);
+    return d;
+  };
+  const stored = (batchId: string) => (batchId === USER_BATCH ? complete(USER_BATCH, 'USER', 1, 2, 4) : complete(ASSISTANT_BATCH, 'ASSISTANT', 3, 2, 4));
+
+  it('R3 B5 (S2): a retried request whose exchange the order already COMPLETED answers COMPLETED with the stored temporal - zero provider calls, nothing enqueued, no DEFERRED record', async () => {
+    const h = harness({ snapshots: stored });
+    const d = queued(h, 'COMPLETE');
+    const b = build(h);
+    const result = await b.service.establish(USER, exchange);
+    expect(result.semanticEstablishment).toBe('COMPLETED');
+    expect(result.temporal).toEqual(expect.objectContaining({ liveHead: 4 }));
+    expect(result.temporal?.committedEvents.map((e) => e.sourceTurnId)).toEqual([USER_TURN, ASSISTANT_TURN]);
+    expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+    expect(h.commitFinalizedExchangeWithFullSemanticChain).not.toHaveBeenCalled();
+    expect(d.requests).toEqual([]);
+    expect(d.recorded).toEqual([]);
+    expect((h.boundary as ConversationSemanticRuntimeBoundary).readTextExchangeAnalysisState).toHaveBeenCalledWith({ userId: USER, sessionId: SESSION, userTurnId: USER_TURN });
+  });
+
+  it('R3 B5: the same on the durable-recovery path (the request failed, the enqueue answers ALREADY_QUEUED, the order completed it meanwhile)', async () => {
+    // the first two snapshot reads (the request's own establishment) find nothing; the order's commit is stored by the time it reads again
+    const h = harness({ snapshots: (batchId, round) => (round <= 1 ? absent() : stored(batchId)) });
+    const d = queued(h, 'COMPLETE', 'ENQUEUE');
+    const b = build(h, timingOut());
+    const result = await b.service.establish(USER, exchange);
+    expect([result.semanticEstablishment, result.temporal?.liveHead]).toEqual(['COMPLETED', 4]);
+    expect(d.requests).toHaveLength(1);
+    expect(d.recorded.map((r) => r.outcome)).toEqual(['FAILED']);
+  });
+
+  it('R3 B5: an exchange the order ABANDONED for integrity answers ABANDONED (not PENDING) - no temporal, zero provider calls, no DEFERRED record', async () => {
+    for (const via of ['DEFER', 'ENQUEUE'] as const) {
+      const h = harness();
+      const d = queued(h, 'ABANDONED_INTEGRITY', via);
+      const b = build(h, via === 'ENQUEUE' ? timingOut() : undefined);
+      const result = await b.service.establish(USER, exchange);
+      expect([result.semanticEstablishment, result.temporal]).toEqual(['ABANDONED', undefined]);
+      expect(d.recorded.map((r) => r.outcome)).not.toContain('DEFERRED');
+      if (via === 'DEFER') expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+    }
+  });
+
+  it('R3 B5: only a genuinely pending item is PENDING (PENDING, CLAIMED, RETRY_WAIT, PARKED, and NONE - a race the order still owns)', async () => {
+    for (const state of ['PENDING', 'CLAIMED', 'RETRY_WAIT', 'PARKED', 'NONE'] as const) {
+      const h = harness();
+      const d = queued(h, state);
+      const b = build(h);
+      const result = await b.service.establish(USER, exchange);
+      expect([result.semanticEstablishment, result.temporal]).toEqual(['PENDING', undefined]);
+      expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+      expect(d.recorded.map((r) => r.outcome)).toEqual(['DEFERRED']);
+    }
+  });
+
+  it('R3 B5: COMPLETE whose stored establishment cannot be replayed is never guessed and never re-asked of a provider: a retryable 503', async () => {
+    const h = harness();
+    queued(h, 'COMPLETE');
+    const b = build(h);
+    await expect(b.service.establish(USER, exchange)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(providerCounts(b)).toEqual([0, 0, 0, 0, 0]);
+  });
+
   it('B5: a pair that is not completed carries no establishment state (nothing to establish)', async () => {
     const h = harness();
     withDurable(h);
@@ -1584,14 +1656,25 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221, QAN-BL-INTEL-13): a failed writt
     expect(d.recorded.map((r) => r.outcome)).toEqual(['DEFERRED']);
   });
 
-  it('0226: on the worker\'s exchange path a fence refusal stays an order refusal (the worker releases it uncounted), never an outage', async () => {
+  // RE-ANCHORED by CTKL-01 T6-B R3 (review item 7): the worker's NOT_HOLDER after a PROVIDER attempt is a lost claim of a
+  // PAID attempt: still a CallHalfOrderError (never an outage, never retried here), but recorded as the paid timeout it was
+  // (PROVIDER_TIMEOUT + CALL_ANALYSIS_CLAIM_LOST), so the paid bound and the provider-free completion apply. A
+  // PROVIDER_FREE attempt (nothing paid) and an OUT_OF_ORDER refusal record nothing.
+  it('0226 / R3: on the worker\'s exchange path a fence refusal stays an order refusal, never an outage; a lost claim of a PAID attempt is recorded as a paid timeout', async () => {
     const h = harness({ commit: async () => { throw new CallHalfOrderError('NOT_HOLDER'); } });
     const d = withDurable(h);
     const refused = build(h).service.establishExchange(USER, exchange.userTurn, exchange.assistantTurn as ConversationTurn,
       { backgroundPermitHeld: true, analysisPath: 'CALL_EXCHANGE', claimToken: 'stale-token' });
     await expect(refused).rejects.toBeInstanceOf(CallHalfOrderError);
     await expect(refused).rejects.toMatchObject({ reason: 'NOT_HOLDER' });
-    expect(d.recorded).toEqual([]);
+    expect(d.recorded.map((r) => [r.analysisPath, r.outcome, r.failureClass, r.codes])).toEqual([['CALL_EXCHANGE', 'FAILED', 'PROVIDER_TIMEOUT', ['CALL_ANALYSIS_CLAIM_LOST']]]);
+    for (const [reason, mode] of [['NOT_HOLDER', 'PROVIDER_FREE'], ['OUT_OF_ORDER', 'PROVIDER']] as const) {
+      const q = harness({ commit: async () => { throw new CallHalfOrderError(reason); } });
+      const e = withDurable(q);
+      await expect(build(q).service.establishExchange(USER, exchange.userTurn, exchange.assistantTurn as ConversationTurn,
+        { backgroundPermitHeld: true, analysisPath: 'CALL_EXCHANGE', claimToken: 'stale-token', mode })).rejects.toBeInstanceOf(CallHalfOrderError);
+      expect(e.recorded).toEqual([]);
+    }
   });
 
   it('a runtime without the recovery command keeps today\'s behaviour exactly (503)', async () => {

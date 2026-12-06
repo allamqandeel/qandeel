@@ -257,6 +257,18 @@ describe('INTEL-RECOVERY-01 completion round: the three 0210 commands', () => {
     await expect(unpaired.readUnanalysedWrittenExchanges({ userId: USER, sessionId: SESSION, beforeUserTurnId: 'u3' })).rejects.toBeInstanceOf(ConversationSemanticIntegrityError);
   });
 
+  it('CTKL-01 T6-B R3 (B5): reads a written exchange\'s queue state through 0226\'s read (ids only); an unknown answer is an integrity failure', async () => {
+    for (const state of ['NONE', 'PENDING', 'CLAIMED', 'RETRY_WAIT', 'PARKED', 'COMPLETE', 'ABANDONED_INTEGRITY'] as const) {
+      const rpc = jest.fn().mockResolvedValue(state);
+      expect(await new ConversationSemanticRuntimeRepository(api(rpc)).readTextExchangeAnalysisState({ userId: USER, sessionId: SESSION, userTurnId: 'u1' })).toBe(state);
+      expect(rpc).toHaveBeenCalledWith('server_read_text_exchange_analysis_state_v1', { p_user_id: USER, p_session_id: SESSION, p_user_turn_id: 'u1' });
+    }
+    for (const bad of ['DONE', null, 1]) {
+      await expect(new ConversationSemanticRuntimeRepository(api(jest.fn().mockResolvedValue(bad))).readTextExchangeAnalysisState({ userId: USER, sessionId: SESSION, userTurnId: 'u1' }))
+        .rejects.toBeInstanceOf(ConversationSemanticIntegrityError);
+    }
+  });
+
   it('reads a turn\'s failure history as a count and a class; a malformed answer is an integrity failure (C3)', async () => {
     const rpc = jest.fn().mockResolvedValue([{ paid_failures: 3, latest_class: 'PROVIDER_TIMEOUT' }]);
     expect(await new ConversationSemanticRuntimeRepository(api(rpc)).readSemanticFailureHistory({ userId: USER, sourceTurnId: 'u1' }))

@@ -65,6 +65,11 @@ export interface ConversationSemanticRuntimeBoundary {
    * exists (the caller's own is passed over). ALREADY_ESTABLISHED: nothing is queued and nothing is paid again.
    */
   enqueueTextExchangeRecovery?(request: TextExchangeRecoveryRequest): Promise<TextExchangeRecovery>;
+  /**
+   * CTKL-01 T6-B R3 (0226 R3-B5): the queue state of a written exchange's item (NONE when the order holds none), so an
+   * ALREADY_QUEUED answer is stated accurately (COMPLETED, ABANDONED or PENDING).
+   */
+  readTextExchangeAnalysisState?(request: { readonly userId: string; readonly sessionId: string; readonly userTurnId: string }): Promise<TextExchangeAnalysisState>;
   /** INTEL-RECOVERY-01 (0210): content-free diagnostics of one analysis (codes only). */
   recordSemanticAnalysisDiagnostics?(request: SemanticAnalysisDiagnosticsRecord): Promise<void>;
   /**
@@ -135,6 +140,9 @@ export interface TextExchangeRecoveryRequest {
   readonly ownWorkLeaseId: string | null;
 }
 export type TextExchangeRecovery = 'ENQUEUED' | 'ALREADY_QUEUED' | 'ALREADY_ESTABLISHED' | 'IN_PROGRESS';
+/** CTKL-01 T6-B R3: a written exchange's item in the durable analysis order (0191 / 0221 queue states), or NONE. */
+export type TextExchangeAnalysisState = 'NONE' | 'PENDING' | 'CLAIMED' | 'RETRY_WAIT' | 'PARKED' | 'COMPLETE' | 'ABANDONED_INTEGRITY';
+const TEXT_EXCHANGE_ANALYSIS_STATES: ReadonlySet<string> = new Set(['NONE', 'PENDING', 'CLAIMED', 'RETRY_WAIT', 'PARKED', 'COMPLETE', 'ABANDONED_INTEGRITY']);
 
 export interface SemanticAnalysisDiagnosticsRecord {
   readonly userId: string;
@@ -224,6 +232,16 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
       p_own_work_lease_id: request.ownWorkLeaseId,
     });
     if (outcome === 'ENQUEUED' || outcome === 'ALREADY_QUEUED' || outcome === 'ALREADY_ESTABLISHED' || outcome === 'IN_PROGRESS') return outcome;
+    throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
+  }
+
+  async readTextExchangeAnalysisState(request: { readonly userId: string; readonly sessionId: string; readonly userTurnId: string }): Promise<TextExchangeAnalysisState> {
+    const state = await this.serviceApi.rpc<unknown>('server_read_text_exchange_analysis_state_v1', {
+      p_user_id: request.userId,
+      p_session_id: request.sessionId,
+      p_user_turn_id: request.userTurnId,
+    });
+    if (typeof state === 'string' && TEXT_EXCHANGE_ANALYSIS_STATES.has(state)) return state as TextExchangeAnalysisState;
     throw new ConversationSemanticIntegrityError('INVALID_SEMANTIC_RUNTIME_CONTEXT');
   }
 

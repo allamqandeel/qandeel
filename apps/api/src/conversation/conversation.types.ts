@@ -115,11 +115,13 @@ export interface OrchestratedTurnResult {
    * order durably owns the exchange (a deferral behind open items, or a failed establishment durably queued); the reply is
    * final, nothing needs to be sent again, and `temporal` is absent until the worker establishes it. A failure that was NOT
    * durably queued is never PENDING: it is a retryable 503. Absent while the exchange is not a completed pair.
+   * ABANDONED (R3, review B5): the order holds the exchange but abandoned its analysis for integrity (0191 B3, confirmed
+   * twice): the reply is final, nothing needs to be sent again, and no analysis of it will follow.
    */
   semanticEstablishment?: SemanticEstablishmentState;
 }
 
-export type SemanticEstablishmentState = 'COMPLETED' | 'PENDING';
+export type SemanticEstablishmentState = 'COMPLETED' | 'PENDING' | 'ABANDONED';
 
 export interface ConversationExchange {
   userTurn: ConversationTurn;

@@ -213,6 +213,9 @@ interface PositionedUnderstanding {
  */
 const TEXT_PROVIDER_FREE_NOW: ReadonlySet<SemanticFailureClass> = new Set(['INTERNAL', 'STALE']);
 
+/** CTKL-01 T6-B R3: what a request states about an exchange the durable analysis order owns. */
+type QueuedStatement = Pick<OrchestratedTurnResult, 'semanticEstablishment' | 'temporal'>;
+
 /** S8B-05 CP3 (A1 §3): how long a text exchange's establishment waits for a shared background permit before deferring. */
 export const TEXT_SEMANTIC_PERMIT_WAIT_MS = 5_000;
 
@@ -262,7 +265,8 @@ export class ConversationSemanticEstablishmentService {
       // INTEL-RECOVERY-01 (QRE-01 P16): one analysis order for written and spoken messages. A written exchange that
       // completes while earlier items of its session (a call's halves) are still open joins the END of that order; the
       // call analysis worker establishes it after them, so it is never analysed ahead of them, nor with their hindsight.
-      if (await this.deferBehindOpenItems(userId, userTurn, assistantTurn)) return { ...result, semanticEstablishment: 'PENDING' };
+      const deferred = await this.deferBehindOpenItems(userId, userTurn, assistantTurn);
+      if (deferred) return { ...result, ...deferred };
       // INTEL-RECOVERY-01 (C3): an earlier written exchange of this session that a provider failure left unanalysed is
       // analysed FIRST, in order, so it is never lost and never overtaken. If it still cannot be analysed, this one waits
       // with it (the same retryable unavailability) - nothing is analysed out of order or with hindsight.
@@ -273,7 +277,8 @@ export class ConversationSemanticEstablishmentService {
       // its session) is handed to the durable analysis order, so it is established whether or not the person ever sends
       // another message. Once it is durably owned, the request answers like the deferral above: the reply, no temporal.
       // T6-B5 (PO Q5): a success that says so (PENDING) only when the durable acceptance landed; otherwise the 503 below.
-      if (await this.recoverDurably(userId, userTurn, assistantTurn)) return { ...result, semanticEstablishment: 'PENDING' };
+      const recovered = await this.recoverDurably(userId, userTurn, assistantTurn);
+      if (recovered) return { ...result, ...recovered };
       if (error instanceof ConversationSemanticIntegrityError || error instanceof ConversationThreadLifecycleIntegrityError || error instanceof ConversationThreadIntegrityError) {
         throw new ServiceUnavailableException('Conversation semantic establishment failed an integrity check.', { cause: error });
       }
@@ -286,9 +291,9 @@ export class ConversationSemanticEstablishmentService {
    * The request names its own work lease, so the database passes over it. Anything else (another request still working,
    * an exchange already established, a live call, an enqueue that did not land) keeps today's retryable unavailability.
    */
-  private async recoverDurably(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<boolean> {
+  private async recoverDurably(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<QueuedStatement | null> {
     const enqueue = this.repository.enqueueTextExchangeRecovery?.bind(this.repository);
-    if (!enqueue) return false;
+    if (!enqueue) return null;
     let outcome: string;
     try {
       outcome = await enqueue({
@@ -296,21 +301,57 @@ export class ConversationSemanticEstablishmentService {
         ownWorkLeaseId: heldForegroundTurnWorkLease(userTurn.id),
       });
     } catch {
-      return false;
+      return null;
     }
-    if (outcome !== 'ENQUEUED' && outcome !== 'ALREADY_QUEUED') return false;
-    await this.record(userId, userTurn, 'TEXT', 'DEFERRED', null, [], null);
-    return true;
+    if (outcome === 'ENQUEUED') return this.pending(userId, userTurn);
+    if (outcome !== 'ALREADY_QUEUED') return null;
+    try {
+      return await this.queuedStatement(userId, userTurn, assistantTurn);
+    } catch {
+      // The state could not be read or replayed: not stated at all (the retryable unavailability below), never guessed.
+      return null;
+    }
   }
 
-  /** INTEL-RECOVERY-01: DEFERRED (or already queued) when the exchange joined the session's analysis order. */
-  private async deferBehindOpenItems(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<boolean> {
+  /** INTEL-RECOVERY-01: the exchange joined (or was already in) the session's analysis order - stated accurately. */
+  private async deferBehindOpenItems(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<QueuedStatement | null> {
     const defer = this.repository.deferTextExchangeToAnalysisOrder?.bind(this.repository);
-    if (!defer) return false;
+    if (!defer) return null;
     const outcome = await defer({ userId, sessionId: userTurn.session_id, userTurnId: userTurn.id, assistantTurnId: assistantTurn.id });
-    if (outcome === 'NOT_DEFERRED') return false;
+    if (outcome === 'NOT_DEFERRED') return null;
+    if (outcome === 'DEFERRED') return this.pending(userId, userTurn);
+    return this.queuedStatement(userId, userTurn, assistantTurn);
+  }
+
+  /** The order owns the exchange and has not established it yet: PENDING, recorded as DEFERRED (codes only). */
+  private async pending(userId: string, userTurn: ConversationTurn): Promise<QueuedStatement> {
     await this.record(userId, userTurn, 'TEXT', 'DEFERRED', null, [], null);
-    return true;
+    return { semanticEstablishment: 'PENDING' };
+  }
+
+  /**
+   * CTKL-01 T6-B R3 (review B5): ALREADY_QUEUED names an item in ANY state, so its state is read. COMPLETE: the stored
+   * establishment is replayed from storage (zero provider calls; a replay that would need a provider is refused, never
+   * run) and stated COMPLETED with its temporal. ABANDONED_INTEGRITY: it will never be established - stated ABANDONED, not
+   * PENDING. Every other state is genuinely pending.
+   */
+  private async queuedStatement(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<QueuedStatement> {
+    const read = this.repository.readTextExchangeAnalysisState?.bind(this.repository);
+    const state = read ? await read({ userId, sessionId: userTurn.session_id, userTurnId: userTurn.id }) : 'PENDING';
+    if (state === 'COMPLETE') {
+      const temporal = await this.replayStored(userId, userTurn, assistantTurn);
+      if (temporal) return { semanticEstablishment: 'COMPLETED', temporal };
+      throw new ConversationSemanticIntegrityError('INCOMPLETE_FULL_SEMANTIC_CAPTURE');
+    }
+    if (state === 'ABANDONED_INTEGRITY') return { semanticEstablishment: 'ABANDONED' };
+    return this.pending(userId, userTurn);
+  }
+
+  /** The stored, canonical establishment of a completed exchange, or null: it reads storage only and never asks a provider. */
+  private async replayStored(userId: string, userTurn: ConversationTurn, assistantTurn: ConversationTurn): Promise<ConversationLiveDelivery | null> {
+    assertFinalizedExchangeRelation(userTurn, assistantTurn);
+    const snapshots = await this.readSnapshots(userId, userTurn, assistantTurn, automaticCommitBatchId(userTurn.id), automaticCommitBatchId(assistantTurn.id));
+    return this.canonicalDelivery(userTurn.session_id, snapshots) ?? null;
   }
 
   /**
@@ -414,6 +455,12 @@ export class ConversationSemanticEstablishmentService {
     }
     if (!(classified instanceof CallHalfOrderError)) {
       await this.record(userId, turn, path, 'FAILED', semanticFailureClass(classified), notes.codes, options.attempt ?? null);
+    } else if (classified.reason === 'NOT_HOLDER' && options.claimToken !== undefined && (options.mode ?? 'PROVIDER') === 'PROVIDER') {
+      // CTKL-01 T6-B R3 (review item 7): the worker's claim was lost while this attempt asked the provider - a paid attempt
+      // that ran out of time, recorded as such so the paid bound (provider-free completion) applies to it. An ORDER refusal
+      // (OUT_OF_ORDER, or a written request's NOT_HOLDER) is never a failure and records nothing.
+      notes.add('CALL_ANALYSIS_CLAIM_LOST');
+      await this.record(userId, turn, path, 'FAILED', 'PROVIDER_TIMEOUT', notes.codes, options.attempt ?? null);
     }
     throw classified;
   }
@@ -577,7 +624,8 @@ export class ConversationSemanticEstablishmentService {
       if (established.outcome === 'COMMITTED') await this.recordEstablished(userId, turn, 'CALL_HALF', options, notes);
       return established;
     } catch (error) {
-      if (error instanceof CallHalfOrderError) throw error;
+      // An order refusal is never a failure; a lost claim after a paid attempt is recorded by recordFailure (R3).
+      if (error instanceof CallHalfOrderError && error.reason !== 'NOT_HOLDER') throw error;
       return await this.recordFailure(userId, turn, 'CALL_HALF', options, notes, error);
     }
   }
