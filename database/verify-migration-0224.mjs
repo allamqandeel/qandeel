@@ -265,7 +265,7 @@ async function verifyCatalogue(report) {
 async function verifyBehaviour(report) {
   await q('BEGIN');
   try {
-    await report.isolated('F1 a stale attempt cannot claim, complete, finish, write a Memory or sync once a newer delivery joined', async () => {
+    await report.isolated('F1 a stale attempt cannot claim, complete, finish or write a Memory once a newer delivery joined', async () => {
       const f = await fixture();
       assert.equal(await claim(f.x, 'MEMORY_WRITE', 1), true);
       assert.equal((await claimRow(f.x, 'MEMORY_WRITE')).claim_attempt, 1);
