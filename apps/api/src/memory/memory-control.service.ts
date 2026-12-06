@@ -192,7 +192,7 @@ export class MemoryControlService {
         // A Memory that already says the new thing is not what is being corrected.
         const correctable = collapseEquivalents(current.filter((memory) => !replacementKeys.has(normalizeMemoryContent(memory.content))));
         const resolution = resolveMemoryTarget(intent.previous, correctable, shared);
-        if (resolution.state === 'RESOLVED') return this.correction(language, resolution.memory, intent.replacement, now, current, undefined, false, intent.asSaid);
+        if (resolution.state === 'RESOLVED') return this.correction(language, resolution.memory, intent.replacement, now, current, undefined, false, intent.asSaid, undefined, intent.previous);
         // L-12: the fact being corrected is found first; the chosen one's correction then keeps any Memory that already
         // holds the new value (CORRECTED_TO_EXISTING), or asks whom it is about (L-11).
         if (resolution.state === 'AMBIGUOUS') {
@@ -282,14 +282,40 @@ export class MemoryControlService {
    * holds the new value is named, so the database keeps that one instead of a second copy (CORRECTED_TO_EXISTING).
    * L-11: when neither the words nor the target say whom the fact is about and the new value is already remembered with
    * an established subject, QANDEEL asks the subject question and changes nothing; `confirmed` is the user's answer.
+   *
+   * CTKL-01 0229 (O-1-AR): a correction changes only what the person corrected. When the corrected Memory is about
+   * someone else and the person did not speak in the first person («لا مش اسمه كريم، اسمه كمال.» against «أخويا اسمه
+   * كريم.»), the successor is the TARGET's wording with only the negated words replaced in place («أخويا اسمه كمال.»),
+   * about the same person: its subject is inherited (or the one the person confirmed), never re-read from the target's
+   * wording (0229 then carries / re-derives the person label). The Arabic grammar's first-person «أنا» is
+   * never put on a statement about someone else: when the negated words do not occur exactly once in the target's text,
+   * an in-place replacement is not defined and nothing is written. The subject question is not asked: the subject is
+   * already established (OTHER), and L-11 (0152) refuses that question for an attributed fact. A question this command
+   * already asked is closed with CLARIFICATION_DECLINED; otherwise the turn stays ordinary conversation, as when the old
+   * value is not found. First-person corrections are unchanged.
    */
   private correction(
     language: MemoryControlLanguage, target: MemoryRecord, replacementWords: string, now: Date,
     current: ReadonlyArray<MemoryRecord>, answersCommandId?: string, inherit = false, subjectWords = replacementWords,
-    confirmed?: MemorySubject,
+    confirmed?: MemorySubject, previous?: string,
   ): MemoryControlPlan | null {
-    const decision = this.evaluator.explicitStatementCandidate(replacementWords, now, fallbackType(target.type));
     const answering = answersCommandId ? { answersCommandId } : {};
+    // `subjectWords` differs from `replacementWords` only when the person did not say whom the new value is about (asSaid).
+    const unsaid = subjectWords !== replacementWords;
+    let inPlaceWording = false;
+    if (unsaid && (confirmed ?? target.subject) === 'OTHER') {
+      const inPlace = previous ? replaceInPlace(target.content, previous, subjectWords) : null;
+      if (inPlace === null) {
+        // No defined wording, so nothing is written. A question this correction asked is closed truthfully; otherwise the
+        // words stay what they are when the old value is not found: ordinary conversation, not a Memory command.
+        return answersCommandId
+          ? { kind: 'CORRECT', outcome: 'CLARIFICATION_DECLINED', candidateMemoryIds: [], ...answering, reply: plainReply(language, 'CLARIFICATION_DECLINED') }
+          : null;
+      }
+      replacementWords = inPlace;
+      inPlaceWording = true;
+    }
+    const decision = this.evaluator.explicitStatementCandidate(replacementWords, now, fallbackType(target.type));
     if (decision.decision === 'SKIP') {
       return decision.reason === 'SENSITIVE_DATA'
         ? { kind: 'CORRECT', outcome: 'DECLINED_SENSITIVE', candidateMemoryIds: [], ...answering, reply: plainReply(language, 'DECLINED_SENSITIVE') }
@@ -299,7 +325,8 @@ export class MemoryControlService {
     const type = inherit ? fallbackType(target.type) : decision.candidate.type;
     const importance = inherit ? MEMORY_IMPORTANCE[fallbackType(target.type)] : decision.candidate.importance;
     const expiresAt = inherit ? target.expires_at ?? undefined : decision.candidate.expiresAt;
-    const screened = this.subjectOf(subjectWords, now);
+    // The target's own wording is not re-read for a subject: it keeps the target's (inherited) or the confirmed one.
+    const screened: MemorySubjectScreen = inPlaceWording ? 'AMBIGUOUS' : this.subjectOf(subjectWords, now);
     const subject = confirmed ?? (screened === 'AMBIGUOUS' ? undefined : screened);
     const successorSubject = subject ?? target.subject ?? null;
     const keys = memoryDuplicateKeys(content);
@@ -393,7 +420,7 @@ export class MemoryControlService {
     const negation = original.natural === 'NO_LONGER' || original.natural === 'STOPPED';
     const rows = await this.repository.listControllable(turn.accessToken, turn.userId);
     const current = rows.filter((memory) => memory.user_id === turn.userId && isCurrent(memory, now));
-    return this.correction(language, target, original.replacement, now, current, pending.commandId, negation, original.asSaid, answer);
+    return this.correction(language, target, original.replacement, now, current, pending.commandId, negation, original.asSaid, answer, original.previous);
   }
 
   private async planAnswer(
@@ -440,7 +467,7 @@ export class MemoryControlService {
       const negation = original.natural === 'NO_LONGER' || original.natural === 'STOPPED';
       const rows = await this.repository.listControllable(turn.accessToken, turn.userId);
       const current = rows.filter((memory) => memory.user_id === turn.userId && isCurrent(memory, now));
-      return this.correction(language, chosen, original.replacement, now, current, pending.commandId, negation, original.asSaid);
+      return this.correction(language, chosen, original.replacement, now, current, pending.commandId, negation, original.asSaid, undefined, original.previous);
     }
     return { ...lifecycleChange(pending.kind, language, chosen), ...answering };
   }
@@ -509,6 +536,16 @@ function collapseEquivalents(rows: ReadonlyArray<MemoryRecord>): MemoryRecord[] 
 
 function fallbackType(type: MemoryType): Exclude<MemoryType, 'DERIVED_INSIGHT'> {
   return type === 'DERIVED_INSIGHT' ? 'PERSONAL_FACT' : type;
+}
+
+/**
+ * CTKL-01 0229 (O-1-AR): `text` with the one occurrence of `previous` replaced by `replacement`, or null when the negated
+ * words do not occur exactly once (an in-place replacement is then not defined). Nothing else of the text changes.
+ */
+function replaceInPlace(text: string, previous: string, replacement: string): string | null {
+  const at = text.indexOf(previous);
+  if (!previous || !replacement || at < 0 || text.indexOf(previous, at + 1) >= 0) return null;
+  return `${text.slice(0, at)}${replacement}${text.slice(at + previous.length)}`;
 }
 
 function clarification(
