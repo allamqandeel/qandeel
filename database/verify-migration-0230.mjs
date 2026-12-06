@@ -582,7 +582,10 @@ async function verifyConcurrency(report) {
       assert.equal(await reclaim(f.x, 'INTENT_PROVIDER', 3), 'RECLAIMED');
       assert.equal((await join(f)).attempt_count, 4);
       await q('COMMIT');
-      assert.equal((await second.query('SELECT public.redrive_post_response_recovery_automatically_v1($1, $2, 3) AS r', [f.x, 'INTENT_PROVIDER'])).rows[0].r, 'FENCED');
+      // The statement text is held apart from the teardown below, whose best-effort ROLLBACK the H2 scan would otherwise
+      // read as this call's swallowed refusal.
+      const staleRedrive = 'SELECT public.redrive_post_response_recovery_automatically_v1($1, $2, 3) AS r';
+      assert.equal((await second.query(staleRedrive, [f.x, 'INTENT_PROVIDER'])).rows[0].r, 'FENCED');
     } finally {
       await q('ROLLBACK').catch(() => undefined);
       await second.end().catch(() => undefined);
