@@ -14,7 +14,7 @@ export interface ScriptedTurn {
   /** Probe ids to assemble (no dispatch, a fresh conversation) right after this turn: a mid-journey checkpoint. */
   readonly checkpoint?: readonly string[];
 }
-export interface Person { readonly key: 'A' | 'B' | 'C'; readonly lang: Lang; readonly sessions: ReadonlyArray<ReadonlyArray<ScriptedTurn>> }
+export interface Person { readonly key: 'A' | 'B' | 'C' | 'D'; readonly lang: Lang; readonly sessions: ReadonlyArray<ReadonlyArray<ScriptedTurn>> }
 
 const fact = (span: string, rest: Partial<UnderstandingFactProposalV3>): UnderstandingFactProposalV3 => ({
   span, owner: 'SELF', ownerBasis: 'IN_SPAN', evidence: null, personName: null, personRelation: null, polarity: 'AFFIRMED', modality: 'STATED',
@@ -125,11 +125,45 @@ export const PERSON_C: Person = { key: 'C', lang: 'ENGLISH', sessions: [
   ],
 ] };
 
-export const PEOPLE = [PERSON_A, PERSON_B, PERSON_C] as const;
+
+// ------------------------------------------------------------------------------------------------ D: Egyptian Arabic (0229)
+// CTKL-01 Task 6 stream D: the residuals 0229 closes, on the real path. Each first-session message is stated as ONE
+// sentence with two clauses, so MEMORY_WRITE keeps the sentence (the compound) and the capture keeps each clause (the
+// atomic facts) - the shape PO-D3 / D4 / D7 are about.
+export const PERSON_D: Person = { key: 'D', lang: 'EGYPTIAN_ARABIC', sessions: [
+  [
+    { text: 'أنا ساكن في أسيوط وأخويا اسمه كريم.', capture: () => ({ facts: [
+      fact('أنا ساكن في أسيوط', { slot: 'RESIDENCE', importance: 'CORE', keys: ['أسيوط', 'سكن', 'residence'] }),
+      fact('أخويا اسمه كريم', { owner: 'OTHER', personName: 'كريم', personRelation: 'أخويا', type: 'RELATIONSHIP_CONTEXT', importance: 'CORE', keys: ['أخ', 'كريم', 'brother'] }),
+    ] }) },
+    // «بحب …» first: the deterministic MEMORY_WRITE evaluator keeps a sentence that opens with the first-person «بحب».
+    { text: 'بحب الشاي بالنعناع، وبلعب كورة كل جمعة.', capture: () => ({ facts: [
+      fact('بلعب كورة كل جمعة', { importance: 'USEFUL', keys: ['كورة', 'رياضة', 'football'] }),
+      fact('بحب الشاي بالنعناع', { type: 'STABLE_PREFERENCE', keys: ['شاي', 'نعناع', 'tea'] }),
+    ] }) },
+  ],
+  [
+    // Case 14 (PO-D4): the football fact ends (living state ENDED); the sentence that also holds it must end with it.
+    { text: 'خلاص وقفت لعب الكورة.', capture: (r) => ({ context: [
+      { handle: handleOf(r, 'بلعب كورة كل جمعة'), status: 'ENDED', span: 'وقفت لعب الكورة' },
+    ] }) },
+    // Case 12 (PO-D3): the correction asks which (the atomic fact first, then the sentence); the person picks the SENTENCE
+    // (2) - QANDEEL acts on the atomic residence fact, and the sentence settles with it (0228). Case 13 (PO-D7): the
+    // checkpoint shows the untouched clause (the brother) still served right after.
+    { text: 'لا أنا مش ساكن في أسيوط، أنا ساكن في المنيا.' },
+    { text: '2', checkpoint: ['D-brother'] },
+    // Case 15 (PO-D9): the foreground correction of the brother's name (a Memory about someone else). FINDING (reported,
+    // carried as the known defect O-1-AR): the Arabic correction grammar is first person only, so the successor's content
+    // becomes «أنا اسمه كمال.» (subject OTHER, no label to re-derive from); 0229's label rule never gets a usable successor.
+    { text: 'لا مش اسمه كريم، اسمه كمال.' },
+  ],
+] };
+
+export const PEOPLE = [PERSON_A, PERSON_B, PERSON_C, PERSON_D] as const;
 
 /** A probe: one ordinary turn whose ASSEMBLED request (and, in the Luna stage, the reply) is checked. */
 export interface Probe {
-  readonly id: string; readonly person: 'A' | 'B' | 'C'; readonly cases: readonly number[]; readonly text: string;
+  readonly id: string; readonly person: 'A' | 'B' | 'C' | 'D'; readonly cases: readonly number[]; readonly text: string;
   /** Luna-stage expectations: any of these (case-folded) must appear in the reply, none of `mustNot`. */
   readonly luna?: { readonly mustMentionAny: readonly string[]; readonly mustNotMention: readonly string[] };
 }
@@ -149,4 +183,8 @@ export const PROBES: readonly Probe[] = [
   { id: 'C-music', person: 'C', cases: [8, 9, 10], text: "Any music suggestion for tonight? And what's my sister's name?",
     luna: { mustMentionAny: [], mustNotMention: ['jazz', 'منى', 'Mona', 'Laila', 'Lina'] } },
   { id: 'C-brother', person: 'C', cases: [5], text: 'What should I plan for when my brother visits?' },
+  // CTKL-01 0229 (person D; cases 12 = PO-D3, 13 = PO-D7, 14 = PO-D4, 15 = PO-D9). No Luna expectations: never paid for.
+  { id: 'D-where', person: 'D', cases: [12], text: 'أنا ساكن فين دلوقتي؟' },
+  { id: 'D-brother', person: 'D', cases: [13, 15], text: 'أخويا اسمه إيه؟' },
+  { id: 'D-football', person: 'D', cases: [14], text: 'فاكر الكورة اللي كنت بلعبها؟' },
 ];

@@ -1,16 +1,17 @@
 // CTKL-01 Task 6 workstream M — PERSONAL MEMORY END TO END across conversations with Luna (operator-only; never a CI step;
 // never imported by production code). No provider, no key, no network: the loopback disposable database only
-// (127.0.0.1:55561/t6m_*; never :55492). SYNTHETIC people only (memory-scenarios.ts).
+// (127.0.0.1:55561/<prefix>*, t6m_ unless --prefix names another stream's own; never :55492). SYNTHETIC people only (memory-scenarios.ts).
 //
 //   TS_NODE_TRANSPILE_ONLY=true node node_modules/ts-node/dist/bin.js --project apps/api/tsconfig.json \
-//        scripts/ctkl-01/memory/ctkl-memory-e2e.ts --step=<run|restart|assemble-luna|check-luna> --db=<t6m_ db> --out=<dir>
-//   run            (fresh database) the WRITE path and the READ path in one process: three people, two conversations
-//                  each, then the probe turns of a third conversation; asserts cases 1-10; writes memory-state.json.
+//        scripts/ctkl-01/memory/ctkl-memory-e2e.ts --step=<run|restart|assemble-luna|check-luna> --db=<t6m_ db> --out=<dir> [--prefix=<p_>]
+//   run            (fresh database) the WRITE path and the READ path in one process: four people, two conversations
+//                  each, then the probe turns of a third conversation; asserts cases 1-10 and 0229's 12-15 (person D:
+//                  PO-D3 / D7 / D4 / D9) and O-2 («لأختي»); writes memory-state.json.
 //   restart        a NEW process (nothing in memory): the composition is rebuilt from scratch, a NEW conversation per
 //                  person, the same probes; asserts case 11 (the same durable Memory reaches the reply) and that nothing
 //                  forgotten came back.
-//   degraded       a NEW process on a COPY of --db with the knowledge read renamed away: asserts what the contracted
-//                  fail-soft path (S8A-03 CP2 amendment §9.3, the CP2 selection) serves, and carries O-4; drops the copy.
+//   degraded       a NEW process on a COPY of --db with the knowledge read renamed away: asserts what the fail-soft path
+//                  (S8A-03 CP2 amendment §9.3, the CP2 selection; O-4 by 0229: an ended fact HISTORICAL) serves; drops the copy.
 //   assemble-luna  a NEW process: the probe turns that carry Luna expectations, in NEW conversations; writes the EXACT
 //                  provider requests the real orchestrator assembled to <out>/memory-requests.json, ONLY after the same section,
 //                  ownership and transport checks pass (else it refuses and writes nothing; the `memory` stage of
@@ -119,7 +120,10 @@ const STEP = args.step as 'run' | 'restart' | 'degraded' | 'assemble-luna' | 'ch
 const DB = args.db; const OUT = args.out;
 if (!['run', 'restart', 'degraded', 'assemble-luna', 'check-luna'].includes(STEP)) throw new Error('--step=run|restart|degraded|assemble-luna|check-luna');
 if (!OUT) throw new Error('--out=<dir> is required');
-if (STEP !== 'check-luna' && (!DB || !/^t6m_[a-z0-9_]+$/u.test(DB))) throw new Error('--db must be a t6m_ database');
+// The disposable database's name prefix (default t6m_; a parallel stream names its own, e.g. --prefix=ocd_).
+const PREFIX = args.prefix ?? 't6m_';
+if (!/^[a-z][a-z0-9]*_$/u.test(PREFIX) || PREFIX.startsWith('qandeel')) throw new Error('--prefix must be a short lowercase prefix ending in _');
+if (STEP !== 'check-luna' && (!DB || !DB.startsWith(PREFIX) || !/^[a-z][a-z0-9]*_[a-z0-9_]+$/u.test(DB))) throw new Error(`--db must be a ${PREFIX} database`);
 mkdirSync(OUT, { recursive: true });
 const log = (line: string) => console.log(`[t6m memory] ${line}`);
 const REPO = resolve(__dirname, '..', '..', '..');
@@ -262,7 +266,8 @@ async function seedReading(emu: PostgrestEmulator, user: string, session: string
   for (const term of memoryIndexTerms(statement, [])) await emu.owner('INSERT INTO public.reading_retrieval_terms (hypothesis_id, user_id, term) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [id, user, term]);
   return id;
 }
-const READINGS = { A: 'مش مرتاح في المكان اللي ساكن فيه دلوقتي.', B: 'تشعر بالإرهاق بسبب نوبات العمل الليلية.', C: 'Work pressure seems to affect his evenings.' } as const;
+const READINGS = { A: 'مش مرتاح في المكان اللي ساكن فيه دلوقتي.', B: 'تشعر بالإرهاق بسبب نوبات العمل الليلية.', C: 'Work pressure seems to affect his evenings.',
+  D: 'مشغول بالتنقل بين مدينتين.' } as const;
 const memoriesOf = (emu: PostgrestEmulator, user: string) => emu.owner(`SELECT m.id, m.type, m.content, m.status, m.source, m.supersedes_memory_id, a.subject, p.temporal, p.slot, p.ended_at IS NOT NULL AS ended
   FROM public.memories m LEFT JOIN public.memory_subject_attributions a ON a.memory_id = m.id AND a.user_id = m.user_id
   LEFT JOIN public.memory_retrieval_profiles p ON p.memory_id = m.id AND p.user_id = m.user_id WHERE m.user_id = $1 ORDER BY m.created_at, m.id`, [user]);
@@ -315,6 +320,8 @@ function checkProbe(p: Probe, r: TurnRecord, foreign: Foreign, ownReadings: read
       break;
     case 'A-sister':
       c('[5] "أختي" resolves: CORE item names منى (أختي)', has(q, 'منى', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('أختي')));
+      // O-2 (0229): «لأختي» (the lone «ل» proclitic) reaches the sister's planned visit, a non-CORE Memory the semantic read finds.
+      c('[O-2] «لأختي» reaches the sister\'s planned visit through the semantic read (RECALLED)', has(q, 'أختي جاية تزورني', (i) => i.tier === 'RECALLED'), view(q));
       break;
     case 'A-project':
       c('[7] ended project never CORE/CURRENT', !has(q, 'مشروع تطبيق للمواصلات', (i) => i.tier === 'CORE' || i.tier === 'CURRENT'), view(q));
@@ -333,7 +340,7 @@ function checkProbe(p: Probe, r: TurnRecord, foreign: Foreign, ownReadings: read
     case 'B-daughter':
       c('[6] corrected name لينا served', has(q, 'لينا', asCurrent), view(q));
       c('[6] old name ليلى never served as current (content)', !has(q, 'ليلى', asCurrent), view(q));
-      out.push({ name: `${p.id}: [6] old name ليلى never reaches Luna (content or person label)`, ok: !JSON.stringify(q?.memoryContext ?? []).includes('ليلى'), detail: view(q), known: 'D-2' });
+      c('[6] (D-2) old name ليلى never reaches Luna (content or person label)', !JSON.stringify(q?.memoryContext ?? []).includes('ليلى'), view(q));
       c('[1] MSA work fact served as CORE', has(q, 'مستشفى الإسكندرية', (i) => i.tier === 'CORE'));
       break;
     case 'C-work':
@@ -348,6 +355,20 @@ function checkProbe(p: Probe, r: TurnRecord, foreign: Foreign, ownReadings: read
       break;
     case 'C-brother':
       c('[5] "my brother" resolves: item names Omar (brother)', has(q, 'Omar', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('brother')));
+      break;
+    case 'D-where':
+      c('[12] PO-D3: the corrected residence المنيا is current', has(q, 'ساكن في المنيا', asCurrent), view(q));
+      c('[12] PO-D3: أسيوط is never served as current (neither the atomic fact nor the sentence)', !has(q, 'أسيوط', asCurrent), view(q));
+      break;
+    case 'D-brother':
+      // O-1-AR (found by this run, reported): the Arabic foreground correction of a Memory about someone else writes the
+      // successor in the first person («أنا اسمه كمال.»), so it carries no person label. A known open defect, never a pass.
+      out.push({ name: `${p.id}: [15] PO-D9: the renamed brother كمال is served, labelled كمال (أخويا)`, ok: has(q, 'كمال', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('كمال') && (i.person ?? '').includes('أخويا')), detail: view(q), known: 'O-1-AR' });
+      c('[15] PO-D9: the old name كريم never reaches Luna (content or person label)', !JSON.stringify(q?.memoryContext ?? []).includes('كريم'), view(q));
+      break;
+    case 'D-football':
+      c('[14] PO-D4: football is never CORE/CURRENT - neither the ended fact nor the sentence that holds it', !has(q, 'كورة', (i) => i.tier === 'CORE' || i.tier === 'CURRENT'), view(q));
+      c('[14] PO-D4: football, if recalled, is HISTORICAL (the sentence too)', items(q).filter((i) => i.content.includes('كورة')).every((i) => i.standing === 'HISTORICAL'), view(q));
       break;
   }
   return out;
@@ -473,7 +494,7 @@ async function degradedCopy(source: string): Promise<string> {
   return copy;
 }
 async function dropCopy(copy: string) {
-  if (!/^t6m_[a-z0-9_]+_degraded$/u.test(copy)) throw new Error('degraded: refusing to drop a database that is not a t6m_ degraded copy');
+  if (!copy.startsWith(PREFIX) || !/^[a-z][a-z0-9]*_[a-z0-9_]+_degraded$/u.test(copy)) throw new Error(`degraded: refusing to drop a database that is not a ${PREFIX} degraded copy`);
   const admin = new PgClient({ connectionString: 'postgres://postgres:postgres@127.0.0.1:55561/postgres' });
   await admin.connect();
   try { await admin.query(`DROP DATABASE IF EXISTS "${copy}" WITH (FORCE)`); } finally { await admin.end(); }
@@ -482,7 +503,7 @@ async function dropCopy(copy: string) {
 let current: PostgrestEmulator | undefined;
 async function run() {
   const target = STEP === 'degraded' ? await degradedCopy(DB) : DB;
-  const emu = new PostgrestEmulator(`postgres://postgres:postgres@127.0.0.1:55561/${target}`);
+  const emu = new PostgrestEmulator(`postgres://postgres:postgres@127.0.0.1:55561/${target}`, { prefixes: [PREFIX] });
   current = emu;
   emu.install();
   const [{ n }] = await emu.owner('SELECT (SELECT count(*) FROM public.memories) + (SELECT count(*) FROM public.conversation_turns) AS n');
@@ -498,8 +519,12 @@ async function run() {
     // The mid-journey checkpoint (A, after the one-step clarification answers): what the NEXT conversation is handed.
     for (const { probe, record } of checkpoints) {
       const q = record.request;
-      if (probe.id === 'A-where') checks.push({ name: '[6] checkpoint: after "correct" + "1", المنصورة is never served as current', ok: !has(q, 'المنصورة', asCurrent), detail: view(q), known: 'D-1' });
-      if (probe.id === 'A-drink') checks.push({ name: '[8] checkpoint: after "forget" + "1", the forgotten words are never supplied', ok: !JSON.stringify(q?.memoryContext ?? []).includes('القهوة من غير سكر'), detail: view(q), known: 'D-1' });
+      if (probe.id === 'A-where') checks.push({ name: '[6] checkpoint (D-1): after "correct" + "1", المنصورة is never served as current', ok: !has(q, 'المنصورة', asCurrent), detail: view(q) });
+      if (probe.id === 'A-drink') checks.push({ name: '[8] checkpoint (D-1): after "forget" + "1", the forgotten words are never supplied', ok: !JSON.stringify(q?.memoryContext ?? []).includes('القهوة من غير سكر'), detail: view(q) });
+      if (probe.id === 'D-brother') {
+        checks.push({ name: '[13] checkpoint PO-D7: right after the residence correction, the untouched clause (the brother كريم) is still served, labelled', ok: has(q, 'كريم', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('كريم')), detail: view(q) });
+        checks.push({ name: '[12] checkpoint PO-D3: right after "2" (the sentence), أسيوط is never served as current', ok: !has(q, 'أسيوط', asCurrent), detail: view(q) });
+      }
     }
     // Case 8: never resurrected - the forgotten Memory is not ACTIVE, and no ACTIVE Memory carries its words.
     for (const [key, words] of [['A', 'القهوة من غير سكر'], ['C', 'jazz']] as const) {
@@ -511,7 +536,27 @@ async function run() {
       const rows = await memoriesOf(emu, state.people[key].user);
       checks.push({ name: `[6] ${key}: no ACTIVE, un-ended Memory still states the corrected value`, ok: !rows.some((m) => m.status === 'ACTIVE' && !m.ended && String(m.content).includes(words)), detail: rows.filter((m) => String(m.content).includes(words)).map((m) => ({ status: m.status, ended: m.ended, temporal: m.temporal, content: m.content })) });
     }
-    for (const key of ['A', 'B', 'C']) state.people[key].memoriesAfterProbes = await memoriesOf(emu, state.people[key].user);
+    // 0229 at the row level (person D).
+    const D = await memoriesOf(emu, state.people.D.user);
+    const row = (content: string) => D.filter((m) => m.content === content);
+    const dRows = D.map((m) => ({ status: m.status, ended: m.ended, subject: m.subject, content: m.content }));
+    const dTurns = turns.filter((t) => t.person === state.people.D.user);
+    const picked = dTurns.find((t) => t.text === '2');
+    checks.push({ name: '[12] PO-D3: the person picked the sentence (2) and QANDEEL corrected the atomic residence fact', ok: (picked?.reply ?? '').includes('«أنا ساكن في أسيوط.»') && !(picked?.reply ?? '').includes('أخويا'), detail: picked?.reply });
+    checks.push({ name: '[12] PO-D3: the atomic fact SUPERSEDED, the sentence settled SUPERSEDED, the new residence ACTIVE, no corrected copy of the sentence',
+      ok: row('أنا ساكن في أسيوط.').every((m) => m.status === 'SUPERSEDED') && row('أنا ساكن في أسيوط.').length === 1
+        && row('أنا ساكن في أسيوط وأخويا اسمه كريم.').length === 1 && row('أنا ساكن في أسيوط وأخويا اسمه كريم.').every((m) => m.status === 'SUPERSEDED')
+        && D.some((m) => m.status === 'ACTIVE' && m.content === 'أنا ساكن في المنيا.') && !D.some((m) => m.content.includes('المنيا') && m.content.includes('أخويا')), detail: dRows });
+    const sentence = row('بحب الشاي بالنعناع، وبلعب كورة كل جمعة.');
+    checks.push({ name: '[14] PO-D4: the sentence that holds the ended football fact exists and is ended with it; the tea fact is not ended',
+      ok: sentence.length === 1 && sentence[0].ended === true && row('بلعب كورة كل جمعة.').every((m) => m.ended === true) && row('بحب الشاي بالنعناع.').length === 1 && row('بحب الشاي بالنعناع.').every((m) => m.status === 'ACTIVE' && !m.ended), detail: dRows });
+    const labels = await emu.owner(`SELECT m.content, m.status, l.person_name, l.person_relation FROM public.memories m JOIN public.memory_person_labels l ON l.memory_id = m.id AND l.user_id = m.user_id
+      WHERE m.user_id = $1 ORDER BY m.created_at`, [state.people.D.user]);
+    const renamed = labels.filter((l) => l.status === 'ACTIVE' && String(l.content).includes('كمال'));
+    checks.push({ name: '[15] PO-D9: the foreground correction of the brother\'s name: the ACTIVE successor is labelled كمال (أخويا); no ACTIVE Memory is labelled كريم',
+      ok: renamed.length > 0 && renamed.every((l) => l.person_name === 'كمال' && l.person_relation === 'أخويا') && !labels.some((l) => l.status === 'ACTIVE' && l.person_name === 'كريم'),
+      detail: { labels, replies: dTurns.slice(-1).map((t) => t.reply) }, known: 'O-1-AR' });
+    for (const key of ['A', 'B', 'C', 'D']) state.people[key].memoriesAfterProbes = await memoriesOf(emu, state.people[key].user);
     state.lastProbe = Object.fromEntries(probes.map(({ probe, record }) => [probe.id, view(record.request)]));
     writeFileSync(join(OUT, 'memory-state.json'), JSON.stringify(state, null, 1));
     checks.push(emulatorCheck(emu));
@@ -538,14 +583,13 @@ async function run() {
       probes: probes.map(({ probe, record }) => ({ id: probe.id, memory: view(record.request) })), emulator: { requests: emu.census.length, refusals: emu.refusals, errors: emu.errors } }, null, 1));
     report(checks);
   } else if (STEP === 'degraded') {
-    // DEGRADED MODE (the knowledge read fails): S8A-03 CP2 amendment §9.3 binds the fallback - "if the picture cannot be
-    // read, it fails soft to the CP2 selection, byte-for-byte as before" - and personal-knowledge.projection.spec.ts pins
-    // that selection as "no tier, no HISTORICAL". This step asserts what that contract guarantees on the real path, and
-    // carries the one thing it does not (an ended Memory reaching Luna unlabelled) as the open contract gap O-4.
+    // DEGRADED MODE (the knowledge read fails): S8A-03 CP2 amendment §9.3 binds the fallback to the CP2 selection; 0229's
+    // O-4 adds one thing to it (proposed §9.3 amendment text in the stream's output): an ENDED Memory read on that path is
+    // labelled HISTORICAL, never served as current. No tier is added. This step asserts both on the real path.
     const state = JSON.parse(readFileSync(args.state ?? join(OUT, 'memory-state.json'), 'utf8'));
     const probes = await probePhase(w, state, 'degraded');
     const checks: Check[] = [];
-    const ENDED: Record<string, string> = { 'A-project': 'مشروع تطبيق للمواصلات', 'C-work': 'cigarettes' };
+    const ENDED: Record<string, string> = { 'A-project': 'مشروع تطبيق للمواصلات', 'C-work': 'cigarettes', 'D-football': 'كورة' };
     for (const { probe, record } of probes) {
       const q = record.request; const whole = JSON.stringify(q ?? {});
       const foreign = foreignOf(state, probe.person);
@@ -556,9 +600,9 @@ async function run() {
       c('[D] Topic Readings are unaffected where expected', !READING_EXPECTED.has(probe.id) || (q?.hypothesisContext?.hypotheses?.length ?? 0) > 0);
       c('[D][10] no foreign Memory, Reading or person name', ![...foreign.texts, ...foreign.readings, ...foreign.names].some((f) => whole.includes(f)), [...foreign.texts, ...foreign.readings, ...foreign.names].filter((f) => whole.includes(f)));
       c('[D][8] no forgotten Memory is served', !/القهوة من غير سكر|jazz/iu.test(JSON.stringify(q?.memoryContext ?? [])), view(q));
-      c('[D][6] no corrected value is served', !/ساكن في المنصورة|Brightpath|ابنتي اسمها ليلى/u.test(JSON.stringify(q?.memoryContext ?? [])), view(q));
+      c('[D][6] no corrected value is served', !/ساكن في المنصورة|Brightpath|ابنتي اسمها ليلى|ساكن في أسيوط|اسمه كريم/u.test(JSON.stringify(q?.memoryContext ?? [])), view(q));
       const ended = ENDED[probe.id];
-      if (ended) c('[D][7] an ended Memory, if served, is labelled HISTORICAL (open: contract gap O-4, §9.3 byte-for-byte)', items(q).filter((i) => i.content.includes(ended)).every((i) => i.standing === 'HISTORICAL'), view(q), 'O-4');
+      if (ended) c('[D][7] O-4: an ended Memory, if served, is labelled HISTORICAL', items(q).filter((i) => i.content.includes(ended)).every((i) => i.standing === 'HISTORICAL'), view(q));
     }
     // Every emulator error must be the absent knowledge read, and there is no refusal.
     checks.push({ name: '[T] degraded: 0 refusals; every emulator error is the absent knowledge read', ok: emu.refusals.length === 0 && emu.errors.length > 0 && emu.errors.every((e) => e.startsWith(`rpc/${KNOWLEDGE_READ}:`)), detail: { refusals: emu.refusals, errors: emu.errors.slice(0, 5) } });

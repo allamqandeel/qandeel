@@ -173,7 +173,8 @@ export class PostgrestEmulator {
     return rows[0]?.v;
   }
 
-  private static readonly TABLES = new Set(['conversation_sessions', 'conversation_turns', 'memories', 'hypotheses', 'confidence_evaluations', 'interaction_preferences', 'understanding_discussion_focus', 'understanding_contests']);
+  // CTKL-01 0229 (O-4): memory_retrieval_profiles - the degraded Memory read's standing read (the owner's rows under RLS).
+  private static readonly TABLES = new Set(['conversation_sessions', 'conversation_turns', 'memories', 'hypotheses', 'confidence_evaluations', 'interaction_preferences', 'understanding_discussion_focus', 'understanding_contests', 'memory_retrieval_profiles']);
   private static readonly EMBEDS = new Map([
     ['memory_subject_attributions(subject)', "(SELECT coalesce(json_agg(json_build_object('subject', r.subject)), '[]'::json) FROM public.memory_subject_attributions r WHERE r.memory_id = t.id AND r.user_id = t.user_id) AS memory_subject_attributions"],
     ['memory_typed_confirmations(memory_id)', "(SELECT coalesce(json_agg(json_build_object('memory_id', r.memory_id) ORDER BY r.source_turn_id), '[]'::json) FROM public.memory_typed_confirmations r WHERE r.memory_id = t.id AND r.user_id = t.user_id) AS memory_typed_confirmations"],
