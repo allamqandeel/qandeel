@@ -339,7 +339,7 @@ async function assemble(phase: number) {
     const context = await contextOf(e.userTurn);
     const plan = await enrichmentPlan(context, e.content);
     if (!plan) throw new Error(`aea ${sc.lang}: prepare found nothing to capture for turn ${phase}`);
-    if (!await repository.claim(execution.id, KEY)) throw new Error(`aea ${sc.lang}: the capture claim was refused`);
+    if (!await repository.claim(execution.id, KEY, execution.attempt_count)) throw new Error(`aea ${sc.lang}: the capture claim was refused`);
     const request = await requestOf(plan);
     sc.executions[String(phase)] = execution.id;
     sc.plans[String(phase)] = JSON.parse(JSON.stringify(plan));
@@ -396,6 +396,8 @@ async function apply(phase: number) {
     if (!sent || !row) throw new Error(`aea: ${id} has no request or result`);
     const executionId = sc.executions[String(phase)];
     const plan = sc.plans[String(phase)];
+    // CTKL-01 C-16 (0224): every post-response command carries the owner's attempt (the fence epoch) recorded at acquire.
+    const attempt: number = sc.evidence[`assemble${phase}`].attempt;
     const command = await new PersonalUnderstandingCaptureService(enrichment, replay(row, sha256(JSON.stringify(sent.request)))).propose(plan);
     const entry: Json = { lang: sc.lang, phase, executionId, lunaOutcome: row.outcome, lunaFailure: row.failureCode ?? null, verifiedCommand: commandSummary(command) };
     const before = iso(await memoriesOf(sc.user));
@@ -403,11 +405,11 @@ async function apply(phase: number) {
       const m1: string[] = sc.evidence.assemble2.turn1MemoryIds ?? [];
       entry.turn1MemoryIds = m1;
       entry.operationsOnTurn1Memory = Object.fromEntries(m1.map((m) => [m, operationsOn(command, m)]));
-      entry.negativeControl = await negativeControl(sc, executionId, command, m1, state.md5_0223);
+      entry.negativeControl = await negativeControl(sc, executionId, attempt, command, m1, state.md5_0223);
     }
-    const answer = await repository.completeUnderstandingCapture(executionId, command);
+    const answer = await repository.completeUnderstandingCapture(executionId, command, attempt);
     const effect = await effectOf(executionId);
-    const finished = await repository.finish(executionId, 'COMPLETED', 'COMPLETED', 'DONE');
+    const finished = await repository.finish(executionId, 'COMPLETED', 'COMPLETED', 'DONE', attempt);
     const after = iso(await memoriesOf(sc.user));
     entry.under0223 = { answer, effect, finished, memoriesBefore: before, memoriesAfter: after };
     entry.createdMemoryIds = after.filter((m: Json) => !before.some((b: Json) => b.id === m.id)).map((m: Json) => m.id);
@@ -432,7 +434,7 @@ async function apply(phase: number) {
  * prosrc = 0223's pre-guard values), the SAME verified command completed through the same repository call, the outcome
  * read, rolled back; then 0223's bodies verified back by md5 and the capture effect verified CLAIMED again.
  */
-async function negativeControl(sc: ScenarioState, executionId: string, command: Json, m1: string[], md5_0223: Json) {
+async function negativeControl(sc: ScenarioState, executionId: string, attempt: number, command: Json, m1: string[], md5_0223: Json) {
   const e2 = sc.turns[1];
   await client.query('BEGIN');
   txMode = 'savepoint';
@@ -444,7 +446,7 @@ async function negativeControl(sc: ScenarioState, executionId: string, command: 
     if (installed.capture !== MD5_0186.capture || installed.known !== MD5_0186.known) throw new Error('aea: the re-installed bodies are not 0186\'s');
     const knownPre = (await asService('SELECT memory_id FROM public.background_known_memories_v2($1, 40)', [e2.userTurn])).map((r) => r.memory_id);
     const before = iso(await memoriesOf(sc.user));
-    const answer = await repository.completeUnderstandingCapture(executionId, command);
+    const answer = await repository.completeUnderstandingCapture(executionId, command, attempt);
     const effect = await effectOf(executionId);
     const after = iso(await memoriesOf(sc.user));
     observed = { installedMd5: installed, knownOfferedPre0223: knownPre, turn1MemoryOfferedPre0223: m1.length > 0 && m1.every((m) => knownPre.includes(m)), answer, effect, memoriesBefore: before, memoriesAfter: after,

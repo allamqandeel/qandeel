@@ -203,7 +203,10 @@ const RELEVANCE_AUTHORITY_RPC = 'read_him_session_context_bindings_v1';
 // durable completion must NEVER appear on the authenticated channel at all.
 const BRAIN_CONTEXT_FOREGROUND_RPC = 'read_him_brain_context_for_turn_v1';
 const BRAIN_CONTEXT_BACKGROUND_SOURCE_RPC = 'background_read_him_brain_context_source_v1';
-const BRAIN_CONTEXT_COMPLETION_RPC = 'complete_post_response_him_brain_context_materialization_v1';
+// CTKL-01 C-16 (0224): the background completes through the fenced v2 (it runs 0061's v1 inside the owner fence), so
+// the census names the v2 the background really calls AND the wrapped v1 - neither may appear on the authenticated channel.
+const BRAIN_CONTEXT_COMPLETION_RPC = 'complete_post_response_him_brain_context_materialization_v2';
+const BRAIN_CONTEXT_WRAPPED_COMPLETION_RPC = 'complete_post_response_him_brain_context_materialization_v1';
 const BRAIN_CONTEXT_EFFECT_KEY = 'HIM_BRAIN_CONTEXT_MATERIALIZATION';
 const BRAIN_CONTEXT_MATERIALIZED_CODE = 'HIM_BRAIN_CONTEXT_MATERIALIZED';
 // The one frozen Brain slot this fixture measures, on the exact Goal the
@@ -462,7 +465,7 @@ async function main(): Promise<void> {
         `${label}: every Brain Context attempt COMPLETED against real PostgreSQL - a successful authoritative read, never graceful degradation`);
       assert.equal(census.failures(BRAIN_CONTEXT_FOREGROUND_RPC), 0,
         `${label}: no Brain Context transport failure occurred`);
-      for (const backgroundOnly of [BRAIN_CONTEXT_BACKGROUND_SOURCE_RPC, BRAIN_CONTEXT_COMPLETION_RPC]) {
+      for (const backgroundOnly of [BRAIN_CONTEXT_BACKGROUND_SOURCE_RPC, BRAIN_CONTEXT_COMPLETION_RPC, BRAIN_CONTEXT_WRAPPED_COMPLETION_RPC]) {
         assert.equal(census.attempts(backgroundOnly), 0,
           `${label}: the foreground never reaches the background-only ${backgroundOnly}`);
       }
