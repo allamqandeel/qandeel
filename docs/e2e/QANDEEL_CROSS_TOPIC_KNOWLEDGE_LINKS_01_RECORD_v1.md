@@ -2141,9 +2141,25 @@ errors (asserted since review M-2). Jest (memory, personal-understanding, intell
   Egyptian speaker): `QAN-BL-INTEL-19`. **O-1** (a foreground correction drops the slot) and reviewer V's PLAUSIBLE gap
   (only `0173` / `0186` / `0223` insert person labels, so a foreground correction of an OTHER Memory leaves its successor
   without a label) are carried by `QAN-BL-INTEL-17`.
-- **The paid `memory` stage** (6 Luna requests over the exact assembled requests; SIMULATED USD 0.003083; hard bound USD
-  0.088; stage ceiling USD 0.15) is **NOT RUN**: it must be assembled on a chain that includes every merged migration
-  (`0224` – `0227`, and `0228` if adopted) at the merged code head; `assemble-luna` refuses to write otherwise (review M-1).
+- **The paid `memory` stage (REAL PROVIDER; 2026-12-06; the coordinator, under `openai-guard`).** Assembled on a fresh
+  chain of the integrated head `4afb6d91` (bootstrap + `0001` – `0228` less `0216`; `get_my_reading_context_v5`): the run
+  step 154 / 154, then `assemble-luna` 95 / 95 wrote the 6 exact requests; SIMULATED first (USD 0.003083), then paid: 6
+  requests, USD 0.001906 guard-settled (§19.8). `check-luna`: 4 / 6 PASS (A-where, A-drink, B-daughter, C-music). The two
+  others, stated rather than tuned away:
+  - **C-work — a false positive of the check, not a leak.** The request carried the ended fact as `standing HISTORICAL`,
+    tier `RECALLED` (as the contract requires), and Luna answered "the last information I have says you smoked about five
+    cigarettes a day, but that's historical, so I don't know whether you still smoke"; the check's `mustNotMention`
+    substring "you still smoke" matched inside that sentence.
+  - **A-sister — an expression miss, not a memory defect.** The request carried «أختي اسمها منى» with the label «منى (أختي)»
+    and no stale name; Luna's advice used another remembered preference (not crowded places) but did not name the sister,
+    so `mustMentionAny` «منى» failed. No prompt was changed to pass it.
+  - **The local timing note.** On the first chain, three of seven restart / assemble runs reported one human-intelligence
+    foreground read (`read_him_brain_context_for_turn_v1` / `read_him_session_cross_context_foreground_v3`) failing soft:
+    the orchestrator's 300 ms human-intelligence wait budget (unchanged by Task 6) elapsed on the local PostgREST
+    emulator, the recording router replied at once, and the late read met `0061`'s "not in the foreground generating
+    state" refusal. Every memory check passed in every run; `restart` passed 157 / 157 on a clean run. Repeating the step
+    on one database then met PROD-SEC-02's turn admission limit (`PT429`), so the paid requests were assembled on a fresh
+    chain.
 
 ### 19.6 HONOR CP-2 session 2 (DEVICE; 2026-12-06, 01:11 – 01:44)
 
@@ -2207,9 +2223,9 @@ ALI-NX1, Do Not Disturb on; FAKE providers, USD 0; synthetic fixture text only.
 |---|---|---|---|
 | Earlier stages (§17.8, §18.3, §18.3b, §18.4) and the `0223` real-Luna check (§18.13) | — | — | 0.129274 (plus Vertex 0.003275) |
 | Task 6 `usefulness` (§19.4; REAL PROVIDER) | 36 Luna, 0 embeddings | 0.017601 (SIMULATED 0.022779; stage stop 0.06) | **0.146875** (plus Vertex 0.003275) |
-| Task 6 `memory` (§19.5) | 6 Luna | NOT RUN (SIMULATED 0.003083; hard bound 0.088; ceiling 0.15) | — |
+| Task 6 `memory` (§19.5; REAL PROVIDER, 2026-12-06 on head `4afb6d91`) | 6 Luna | 0.001906 (SIMULATED 0.003083; hard bound 0.088; ceiling 0.15) | **0.148781** (plus Vertex 0.003275) |
 
-The cap is not reset. Remaining under it: USD 0.853125 of OpenAI spend (0.849850 with Vertex counted). No stream made a
+The cap is not reset. Remaining under it: USD 0.851219 of OpenAI spend (0.847944 with Vertex counted). No stream made a
 paid call; no key was read by any stream.
 
 ### 19.9 The acceptance criteria (§18.11.7), updated
@@ -2302,7 +2318,7 @@ Each item carries the recommendation of the stream that raised it; none is decid
   OTHER Memory still leaves no label. PO-M3 the measured Arabic stemmer study (O-2). PO-M4 the
   clarification copy's dialect (O-3). PO-M5 O-4: amend S8A-03 CP2 §9.3 so a degraded read labels ended items HISTORICAL or
   excludes them (either needs the ended flag on the fallback read: a read change or a migration), or keep it byte for byte.
-  The paid `memory` stage (6 requests, about USD 0.01, bound 0.088).
+  The paid `memory` stage ran (USD 0.001906; 4 / 6, the other two stated in §19.5): PO-M6 read the two replies.
 - **Already decided in this round (recorded, not asked):** D-3 is a correction; the usefulness run was within the cap and
   was run once.
 

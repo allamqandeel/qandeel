@@ -853,6 +853,6 @@ real-intelligence acceptance — and corrected this amendment as follows. Eviden
     kept, replacing C-11.2), each verified locally. C-19 (`0228`, the D-1 / D-2 memory fix) is a CANDIDATE that binds only if
     the Product Owner approves it at merge (integrated as a candidate; review Y applied). Not claimed: CI on any of these (`__CI__`), the integrated head's
     full regression (`__REG__`), device evidence of `0224` – `0228`. Paid spend under
-    the USD 1.00 cap: the `usefulness` stage USD 0.017601 (REAL PROVIDER, 36 requests), cumulative 0.146875 (plus Vertex
-    0.003275); the `memory` stage NOT RUN. `QAN-BL-INTEL-13` stays the active closure blocker; the Product Owner's decisions
+    the USD 1.00 cap: the `usefulness` stage USD 0.017601 (REAL PROVIDER, 36 requests), and the `memory` stage USD 0.001906 (6 requests), cumulative 0.148781 (plus Vertex
+    0.003275). `QAN-BL-INTEL-13` stays the active closure blocker; the Product Owner's decisions
     are listed in record §19.12. Task 7 does not begin.
