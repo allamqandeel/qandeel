@@ -217,9 +217,38 @@ describe('S8A-03 Living Personal Memory - the read path', () => {
     await pending;
   });
 
-  it('is fail-soft: a failed knowledge read serves exactly the CP2 selection', async () => {
-    const r = runtime(async () => { throw new Error('PERSONAL_KNOWLEDGE_READ_INTEGRITY'); });
+  it('is fail-soft: a failed knowledge read with nothing to serve serves nothing, and reads no standing', async () => {
+    const r = { ...runtime(async () => { throw new Error('PERSONAL_KNOWLEDGE_READ_INTEGRITY'); }), readHistoricalMemoryIds: jest.fn() };
     await expect(new MemoryRetrieverService(r as unknown as MemoryRuntimeService).retrieve('user-a', 'token-a', 'تمام')).resolves.toEqual([]);
+    expect(r.readHistoricalMemoryIds).not.toHaveBeenCalled();
+  });
+
+  // CTKL-01 0229 — the S8A-03 CP2 §9.3 amendment the Product Owner directed (O-4; it replaces "byte-for-byte as before"):
+  // a degraded read never presents an ended fact as current.
+  it('§9.3 amended: a failed knowledge read serves the CP2 selection (no tier) with an ended Memory labelled HISTORICAL', async () => {
+    const ended = row('بدخن خمس سجاير في اليوم.', { slot: 'SMOKING' });
+    const job = row('بشتغل في فودافون.', { slot: 'EMPLOYER' });
+    const r = {
+      ...runtime(async () => { throw new Error('PERSONAL_KNOWLEDGE_READ_INTEGRITY'); }),
+      retrieveSemanticCandidates: jest.fn().mockResolvedValue([hit(ended), hit(job)]),
+      readHistoricalMemoryIds: jest.fn().mockResolvedValue(new Set([ended.id])),
+    };
+    const context = await new MemoryRetrieverService(r as unknown as MemoryRuntimeService).retrieve('user-a', 'token-a', 'سجاير فودافون');
+    expect(r.readHistoricalMemoryIds).toHaveBeenCalledWith('token-a', [ended.id, job.id]);
+    expect(context.map((item) => [item.content, item.standing, item.tier])).toEqual(expect.arrayContaining([
+      [ended.content, 'HISTORICAL', undefined], [job.content, undefined, undefined],
+    ]));
+    expect(context).toHaveLength(2);
+  });
+
+  it('§9.3 amended: when the standing read fails too, no candidate whose standing is unknown is served', async () => {
+    const ended = row('بدخن خمس سجاير في اليوم.', { slot: 'SMOKING' });
+    const r = {
+      ...runtime(async () => { throw new Error('PERSONAL_KNOWLEDGE_READ_INTEGRITY'); }),
+      retrieveSemanticCandidates: jest.fn().mockResolvedValue([hit(ended)]),
+      readHistoricalMemoryIds: jest.fn().mockRejectedValue(new Error('MEMORY_STANDING_READ_INTEGRITY')),
+    };
+    await expect(new MemoryRetrieverService(r as unknown as MemoryRuntimeService).retrieve('user-a', 'token-a', 'سجاير')).resolves.toEqual([]);
   });
 });
 

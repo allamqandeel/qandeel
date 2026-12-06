@@ -17,7 +17,12 @@ describe('MemoryRetrieverService', () => {
   let retriever: MemoryRetrieverService;
 
   beforeEach(() => {
-    runtime = { listActiveForUser: jest.fn().mockResolvedValue([]), retrieveSemanticCandidates: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<MemoryRuntimeService>;
+    // CTKL-01 0229 (S8A-03 CP2 §9.3 amendment): with no knowledge read these runs take the degraded path, which now reads
+    // the living state of its candidates first; none of these Memories is ended, so the CP2 selection is what is served.
+    runtime = {
+      listActiveForUser: jest.fn().mockResolvedValue([]), retrieveSemanticCandidates: jest.fn().mockResolvedValue([]),
+      readHistoricalMemoryIds: jest.fn().mockResolvedValue(new Set()),
+    } as unknown as jest.Mocked<MemoryRuntimeService>;
     retriever = new MemoryRetrieverService(runtime);
   });
 
