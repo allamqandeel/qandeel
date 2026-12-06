@@ -81,6 +81,10 @@ const AUTHENTICATED_RPC_ALLOWLIST = new Set([
   // INTEL-TM-01 (migration 0151): the owner's evidence-reliance read. The production Hypothesis reasoning context reads
   // it after the active list, pinned to its versions, so a turn with current Hypotheses issues exactly this request.
   'hypothesis_evidence_reliance_v1',
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migrations 0213 / 0214 / 0218 / 0227): the reply's ONE Readings read, owner-scoped and
+  // read-only - HypothesisRepository.readReadingContext asks exactly this version (v5: no k); every earlier version is
+  // retired from client roles and deliberately ABSENT here, so a regression to one is refused and named.
+  'get_my_reading_context_v5',
 ]);
 const SERVICE_ROLE_RPC_ALLOWLIST = new Set([
   'claim_conversation_turn',
@@ -91,6 +95,9 @@ const SERVICE_ROLE_RPC_ALLOWLIST = new Set([
   'finalize_conversation_turn_v2',
   'fail_conversation_turn',
   'select_formal_question_opportunity_v1',
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0215): the Readings a reply received, recorded for the OPEN turn before it
+  // completes - ConversationRepository.recordReadingSupply, called by the Orchestrator only when Readings were included.
+  'record_turn_reading_supply_v2',
 ]);
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/u;
 const SELECT_LIST = /^[a-z_][a-z0-9_,]*$/u;
