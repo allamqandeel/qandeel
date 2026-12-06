@@ -165,6 +165,9 @@ async function laterTurn(f) {
   await q("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: f.user, role: 'authenticated' })]);
   await q('SELECT * FROM public.create_user_conversation_turn($1, $2, $3, $4)', [t.turn, f.session, 'synthetic sentence two.', null]);
   await owner();
+  // Every scenario runs in ONE transaction, so both turns carry the same now(): the readiness order (created_at, id) would
+  // then fall to the random ids and the "earlier turn" would be earlier only half the time. The later turn is later.
+  await q("UPDATE public.conversation_turns SET created_at = (SELECT p.created_at FROM public.conversation_turns p WHERE p.id = $2) + interval '1 millisecond' WHERE id = $1", [t.turn, f.turn]);
   await svc('SELECT * FROM public.claim_conversation_turn($1, $2, $3, $4, $5)', [f.session, f.user, t.turn, 'FAST', 'RUNTIME_ROUTING_V2_FAST_DEFAULT']);
   await svc('SELECT * FROM public.finalize_conversation_turn_v2($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
     [f.session, f.user, t.turn, t.assistant, 'synthetic reply two.', 'ALLOW', t.event, null, null, null]);
