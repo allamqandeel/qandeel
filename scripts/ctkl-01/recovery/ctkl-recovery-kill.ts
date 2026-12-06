@@ -295,8 +295,11 @@ const CASES: Case[] = [
   { id: 'K8', title: 'INTENT: every instance dies - the bound: the delivery ceiling (0022 attempt 5) ends it, requests bounded', steps: [kill('INTENT_PROVIDER'), kill('INTENT_PROVIDER'), kill('INTENT_PROVIDER'), kill('INTENT_PROVIDER'), {}],
     check: (r) => [...(r.execution.state === 'QUARANTINED' && r.execution.outcome === 'INDETERMINATE_EFFECT' ? [] : [`execution ${JSON.stringify(r.execution)} (expected the ceiling quarantine)`]),
       ...(count(r, 'INTENT_PROVIDER') <= 4 ? [] : [`INTENT requests ${count(r, 'INTENT_PROVIDER')} > 4`]), ...(r.execution.attempt_count === 5 ? [] : ['attempt 5'])] },
-  { id: 'K9', title: 'UNDERSTANDING: a typed TIMEOUT twice (no death) - recovered automatically at the next delivery', steps: [{ fail: 'UNDERSTANDING_CAPTURE_PROVIDER' }, { fail: 'UNDERSTANDING_CAPTURE_PROVIDER' }, {}],
-    check: (r) => [...completed(r, ['UNDERSTANDING_CAPTURE_PROVIDER', 'INTENT_PROVIDER']), ...(count(r, 'UNDERSTANDING_CAPTURE_PROVIDER') === 3 ? [] : [`capture requests ${count(r, 'UNDERSTANDING_CAPTURE_PROVIDER')} (expected 3)`])] },
+  // K9 records a CONTRACT boundary, not a recovery: the Personal Understanding capture SETTLES a provider failure (CP2 contract
+  // section 7.4 R3, audit PROVIDER_FAILED), so a typed TIMEOUT never reaches C-16's recovery there. Changing that is a product
+  // decision (reported in the Task 6 OC stream A report), so the harness asserts today's contract: one request, nothing recovered.
+  { id: 'K9', title: 'UNDERSTANDING: a typed TIMEOUT (no death) is SETTLED by the capture contract (CP2 7.4 R3) - one request, no recovery', steps: [{ fail: 'UNDERSTANDING_CAPTURE_PROVIDER' }, {}],
+    check: (r) => [...completed(r, ['UNDERSTANDING_CAPTURE_PROVIDER', 'INTENT_PROVIDER']), ...(count(r, 'UNDERSTANDING_CAPTURE_PROVIDER') === 1 ? [] : [`capture requests ${count(r, 'UNDERSTANDING_CAPTURE_PROVIDER')} (expected 1: the contract settles the failure)`]), ...(r.redrives.length === 0 ? [] : ['no re-drive'])] },
   { id: 'K10', title: 'ASSOCIATION: a DETERMINISTIC failure (INVALID_STRUCTURED_OUTPUT) quarantines at once; a later delivery changes nothing', steps: [{ fail: 'ASSOCIATION_PROVIDER', failCode: 'INVALID_STRUCTURED_OUTPUT' }, {}],
     check: (r) => [...(r.execution.state === 'QUARANTINED' && r.execution.stage === 'ASSOCIATION_PROVIDER' ? [] : [`execution ${JSON.stringify(r.execution)} (expected QUARANTINED at ASSOCIATION_PROVIDER)`]),
       ...(count(r, 'ASSOCIATION_PROVIDER') === 1 ? [] : [`association requests ${count(r, 'ASSOCIATION_PROVIDER')} (expected 1)`]), ...(r.redrives.length === 0 ? [] : ['no re-drive of a deterministic failure'])] },

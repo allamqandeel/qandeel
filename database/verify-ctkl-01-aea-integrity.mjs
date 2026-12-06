@@ -44,11 +44,25 @@
 //           recovery: completed NO_FRESH_EVIDENCE from the Memory's current standing, the writer never re-run
 //       S9c an uncommitted Memory write interrupted, then a later correction: re-claimed once, the re-run writer answers
 //           SUPERSEDED_BY_LATER_COMMAND
-//       S9d a second interruption of the same effect: RECOVERY_EXHAUSTED, a durable observable terminal, the next turn ready
+//       S9d a second interruption of the same effect: RECOVERY_EXHAUSTED; an execution that ENDED there (before 0230, or at
+//           the ceiling) is a durable observable terminal, never re-driven automatically; the next turn ready
 //       S9e the bound is per interrupted effect: CANDIDATE recovered on B, then HYPOTHESIS_PERSISTENCE recovered on A
+//   S10 Task 6 OC outcome 2 (0230, the bounded AUTOMATIC re-drive of an exhausted recovery):
+//       S10a a recovery interrupted again is re-driven automatically by the next delivery on the other instance, which
+//            completes the effect; the dead owners are fenced; one AUTOMATIC audit row
+//       S10b an uncommitted Memory write interrupted twice, then a later correction: re-driven, re-claimed, and the re-run
+//            writer answers SUPERSEDED_BY_LATER_COMMAND - nothing corrected comes back
+//       S10c a committed Memory write interrupted twice, then FORGOTTEN: never re-driven (NOT_EXHAUSTED), completed from its
+//            standing (WITHDRAWN, NO_FRESH_EVIDENCE) - the forgotten Memory is not resurrected
+//       S10d the bound: every delivery dies - re-driven at 3 and at 4, the ceiling (attempt 5) ends it durably; the next
+//            turn ready
 //   N5  NEGATIVE CONTROL: the fence without its attempt comparison - S9a's interrupted owner finishes the execution
 //   N6  NEGATIVE CONTROL: the re-claim without its recovery bound - S9d's second interruption is re-claimed again
 //   N7  NEGATIVE CONTROL: a blind MEMORY_WRITE replay - S9b's corrected Memory is not completed from its standing
+//   N8  NEGATIVE CONTROL: the automatic re-drive without its fence - S9d's ended execution is re-driven
+//   N9  NEGATIVE CONTROL: the automatic re-drive without its committed-Memory guard - S10c's committed write is re-driven
+//   N10 NEGATIVE CONTROL: the automatic re-drive without its delivery ceiling - S10d's attempt 5 is re-driven (the table's
+//       own AUTOMATIC backstop refuses the row: defence in depth, so the control fails at the ceiling assertion's refusal)
 //   (S6a keeps proving the UNFENCED 0022 path - a v1 claim has no claims row and is untouched by 0224; the production
 //   dispatcher now takes the S9a path.)
 // Each negative control runs the SAME scenario code on one connection inside one transaction in which exactly one function is
@@ -932,6 +946,10 @@ async function scenarioS8(ctx) {
 const claimF = async (ctx, inst, exec, key, attempt) => (await one(ctx, inst, 'SELECT public.claim_post_response_intelligence_effect_v2($1, $2, $3) AS ok', [exec, key, attempt])).ok;
 const reclaimF = async (ctx, inst, exec, key, attempt) => (await one(ctx, inst, 'SELECT public.reclaim_post_response_intelligence_effect_v1($1, $2, $3) AS r', [exec, key, attempt])).r;
 const recoverF = (ctx, inst, exec, attempt) => one(ctx, inst, 'SELECT * FROM public.recover_post_response_memory_write_v1($1, $2)', [exec, attempt]);
+// Task 6 OC (0230): the automatic re-drive the dispatcher asks for when it finds its interrupted effect exhausted.
+const autoF = async (ctx, inst, exec, key, attempt) => (await one(ctx, inst, 'SELECT public.redrive_post_response_recovery_automatically_v1($1, $2, $3) AS r', [exec, key, attempt])).r;
+const automaticOf = async (ctx, exec) => (await ctx.own("SELECT effect_key, exhausted_at_attempt, interrupted_attempt, honoured_attempt FROM public.post_response_intelligence_recovery_redrives WHERE execution_id = $1 AND origin = 'AUTOMATIC' ORDER BY honoured_attempt", [exec]))
+  .map((r) => [r.effect_key, r.exhausted_at_attempt, r.interrupted_attempt, r.honoured_attempt]);
 const recordMemoryF = (ctx, inst, e, memoryId, type, content, attempt) =>
   one(ctx, inst, 'SELECT * FROM public.background_record_memory_v2($1, $2, $3, $4, 0.9, 0.6, NULL, $5)', [e.userTurn, memoryId, type, content, attempt]);
 const completeMemoryF = async (ctx, inst, exec, code, reference, attempt) =>
@@ -1064,10 +1082,11 @@ async function scenarioS9c(ctx) {
 }
 
 /**
- * S9d a second interruption of the same effect ends the execution in a durable, observable terminal state (never an unlimited
- * retry): A (attempt 1) and then B (attempt 2, the one recovery) both die holding INTENT_PROVIDER; the third delivery reads
- * RECOVERY_EXHAUSTED and ends the execution QUARANTINED / INDETERMINATE_EFFECT at INTENT_PROVIDER_RECOVERY_EXHAUSTED; the claim
- * row stays as the record. The person's next turn is not blocked.
+ * S9d a second interruption of the same effect: A (attempt 1) and then B (attempt 2, the one recovery) both die holding
+ * INTENT_PROVIDER; the third delivery reads RECOVERY_EXHAUSTED. Since 0230 the dispatcher re-drives it automatically there
+ * (S10a); THIS scenario stands for an execution that ENDED at INTENT_PROVIDER_RECOVERY_EXHAUSTED - before 0230, or at the
+ * delivery ceiling - which is a durable, observable terminal (never an unlimited retry): the claim row stays as the record,
+ * the automatic re-drive refuses it (FENCED: only the audited operator re-drive reopens it), and the next turn is not blocked.
  */
 async function scenarioS9d(ctx) {
   const P = await human(ctx);
@@ -1082,6 +1101,7 @@ async function scenarioS9d(ctx) {
   assert.equal(await reclaimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 3), 'RECOVERY_EXHAUSTED', 'S9d the second interruption exhausts the recovery');
   assert.equal(await finishF(ctx, 'A', x.id, 3, 'QUARANTINED', 'INDETERMINATE_EFFECT', 'INTENT_PROVIDER_RECOVERY_EXHAUSTED'), true);
   assert.equal(await completeIntentF(ctx, 'B', x.id, e, [], 2), false, 'S9d the recovering owner\'s late answer is fenced');
+  assert.equal(await autoF(ctx, 'A', x.id, 'INTENT_PROVIDER', 3), 'FENCED', 'S9d an ended execution is never re-driven automatically');
   const [ended] = await ctx.own('SELECT state, outcome_code, current_stage FROM public.post_response_intelligence_executions WHERE id = $1', [x.id]);
   assert.deepEqual([ended.state, ended.outcome_code, ended.current_stage], ['QUARANTINED', 'INDETERMINATE_EFFECT', 'INTENT_PROVIDER_RECOVERY_EXHAUSTED']);
   const claims = await claimsOf(ctx, x.id);
@@ -1129,6 +1149,137 @@ async function scenarioS9e(ctx) {
   return { claims, integrity: await sessionIntegrity(ctx, s, 'S9e') };
 }
 
+/**
+ * S10a Task 6 OC (0230): A (attempt 1) dies holding INTENT_PROVIDER, B (attempt 2) recovers it once and dies too; A's delivery
+ * (attempt 3) reads RECOVERY_EXHAUSTED and RE-DRIVES it automatically - the database clears the used recovery under the fence
+ * and audits it - then recovers it once more through the unchanged re-claim and completes. B's late answer is fenced.
+ */
+async function scenarioS10a(ctx) {
+  const P = await human(ctx);
+  const s = await newSession(ctx, P);
+  const e = await exchange(ctx, P, s, 'نفسي أتعلم الخط العربي.', 'حلو.');
+  const { execution: x } = await deliver(ctx, 'A', e, { fenced: true });
+  assert.equal(await claimF(ctx, 'A', x.id, 'MEMORY_WRITE', 1), true);
+  const m = randomUUID();
+  assert.equal((await recordMemoryF(ctx, 'A', e, m, 'STABLE_PREFERENCE', 'نفسي أتعلم الخط العربي', 1)).outcome, 'CREATED');
+  assert.equal(await completeMemoryF(ctx, 'A', x.id, 'FRESH_EVIDENCE_CREATED', `memory:${m}`, 1), true);
+  assert.equal(await claimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 1), true);
+  assert.equal((await acquire(ctx, 'B', e, true)).attempt_count, 2);
+  assert.equal(await reclaimF(ctx, 'B', x.id, 'INTENT_PROVIDER', 2), 'RECLAIMED');
+  assert.equal((await acquire(ctx, 'A', e, true)).attempt_count, 3);
+  assert.equal(await reclaimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 3), 'RECOVERY_EXHAUSTED', 'S10a the second interruption exhausts the one recovery');
+  assert.equal(await autoF(ctx, 'B', x.id, 'INTENT_PROVIDER', 2), 'FENCED', 'S10a the dead recovering owner cannot re-drive');
+  assert.equal(await autoF(ctx, 'A', x.id, 'INTENT_PROVIDER', 3), 'REDRIVEN', 'S10a the current owner re-drives it automatically');
+  assert.equal(await reclaimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 3), 'RECLAIMED', 'S10a and recovers it once more');
+  assert.equal(await autoF(ctx, 'A', x.id, 'INTENT_PROVIDER', 3), 'NOT_EXHAUSTED', 'S10a one re-drive per delivery');
+  assert.equal(await completeIntentF(ctx, 'B', x.id, e, [`memory:${m}`], 2), false, 'S10a B\'s late answer is fenced');
+  assert.equal(await completeIntentF(ctx, 'A', x.id, e, [`memory:${m}`], 3), true);
+  assert.equal(await finishF(ctx, 'A', x.id, 3), true);
+  const claims = await claimsOf(ctx, x.id);
+  assert.deepEqual(claims.INTENT_PROVIDER, ['COMPLETED', 3, 2, 'RECLAIMED'], 'S10a the recovery is durable and attributed');
+  const audit = await automaticOf(ctx, x.id);
+  assert.deepEqual(audit, [['INTENT_PROVIDER', 2, 1, 3]], 'S10a exactly one AUTOMATIC audit row');
+  return { claims, audit, integrity: await sessionIntegrity(ctx, s, 'S10a') };
+}
+
+/**
+ * S10b an uncommitted Memory write interrupted twice (A at 1, B at 2 after its re-claim), then a later correction lands; A's
+ * delivery (attempt 3) reads RECOVERY_EXHAUSTED, re-drives it automatically, re-claims it (NOT_COMMITTED) and runs the ONE
+ * writer again, which re-checks the person's state at its own commit: SUPERSEDED_BY_LATER_COMMAND.
+ */
+async function scenarioS10b(ctx) {
+  const P = await human(ctx);
+  const s = await newSession(ctx, P);
+  const e0 = await exchange(ctx, P, s, 'أنا بشتغل مدرس.', 'بتدرّس إيه؟');
+  const { execution: x0 } = await deliver(ctx, 'A', e0);
+  const m0 = await memoryWrite(ctx, 'A', x0.id, e0, 'PERSONAL_FACT', 'أنا بشتغل مدرس');
+  assert.equal(await finish(ctx, 'A', x0.id), true);
+  const e1 = await exchange(ctx, P, s, 'أنا بشتغل مدرس فعلًا.', 'تمام.');
+  const { execution: x1 } = await deliver(ctx, 'A', e1, { fenced: true });
+  assert.equal(await claimF(ctx, 'A', x1.id, 'MEMORY_WRITE', 1), true, 'S10b A dies before its write');
+  assert.equal((await acquire(ctx, 'B', e1, true)).attempt_count, 2);
+  assert.equal((await recoverF(ctx, 'B', x1.id, 2)).outcome, 'RECLAIMED', 'S10b B re-claims and dies before its write');
+  const t2 = await memoryCommand(ctx, P, s, { kind: 'CORRECT', outcome: 'CORRECTED', target: m0, content: 'أنا بشتغل مهندس.', type: 'PERSONAL_FACT' });
+  t2.reply = 'reply:CORRECTED';
+  await establish(ctx, t2);
+  assert.equal((await acquire(ctx, 'A', e1, true)).attempt_count, 3);
+  assert.equal((await recoverF(ctx, 'A', x1.id, 3)).outcome, 'RECOVERY_EXHAUSTED');
+  assert.equal(await autoF(ctx, 'A', x1.id, 'MEMORY_WRITE', 3), 'REDRIVEN', 'S10b nothing committed: re-driven automatically');
+  const r = await recoverF(ctx, 'A', x1.id, 3);
+  assert.deepEqual([r.outcome, r.disposition], ['RECLAIMED', 'NOT_COMMITTED']);
+  const replay = await recordMemoryF(ctx, 'A', e1, randomUUID(), 'PERSONAL_FACT', 'أنا بشتغل مدرس', 3);
+  assert.equal(replay.outcome, 'SUPERSEDED_BY_LATER_COMMAND', 'S10b the re-run writer honours the later correction');
+  assert.equal((await recordMemoryF(ctx, 'B', e1, randomUUID(), 'PERSONAL_FACT', 'أنا بشتغل مدرس', 2)).outcome, 'OWNER_FENCED', 'S10b the dead owner writes nothing');
+  assert.equal(await completeMemoryF(ctx, 'A', x1.id, 'NO_FRESH_EVIDENCE', null, 3), true);
+  assert.equal(await finishF(ctx, 'A', x1.id, 3), true);
+  await commandTurnDone(ctx, 'B', t2);
+  const memories = await ctx.own('SELECT id, status FROM public.memories WHERE user_id = $1 ORDER BY created_at, id', [P]);
+  assert.deepEqual(memories.map((x) => x.status), ['SUPERSEDED', 'ACTIVE'], 'S10b exactly the corrected Memory and its successor');
+  return { writer: replay.outcome, audit: await automaticOf(ctx, x1.id), integrity: await sessionIntegrity(ctx, s, 'S10b') };
+}
+
+/**
+ * S10c a Memory write COMMITTED by the recovering owner (B, attempt 2) whose effect never completed, then the person FORGETS it
+ * (the real request-path command); A's delivery (attempt 3) is refused the automatic re-drive (a committed write never re-runs)
+ * and completes the effect from the Memory's current standing: WITHDRAWN, NO_FRESH_EVIDENCE; one row, still DELETED.
+ */
+async function scenarioS10c(ctx) {
+  const P = await human(ctx);
+  const s = await newSession(ctx, P);
+  const e0 = await exchange(ctx, P, s, 'أنا عندي قطة اسمها لولو.', 'اسم لطيف.');
+  const { execution: x0 } = await deliver(ctx, 'A', e0, { fenced: true });
+  assert.equal(await claimF(ctx, 'A', x0.id, 'MEMORY_WRITE', 1), true, 'S10c A dies before its write');
+  assert.equal((await acquire(ctx, 'B', e0, true)).attempt_count, 2);
+  assert.equal((await recoverF(ctx, 'B', x0.id, 2)).outcome, 'RECLAIMED');
+  const m0 = randomUUID();
+  assert.equal((await recordMemoryF(ctx, 'B', e0, m0, 'PERSONAL_FACT', 'أنا عندي قطة اسمها لولو', 2)).outcome, 'CREATED', 'S10c B commits and dies before its effect completes');
+  const t2 = await memoryCommand(ctx, P, s, { kind: 'FORGET', outcome: 'FORGOTTEN', target: m0 });
+  t2.reply = 'reply:FORGOTTEN';
+  await establish(ctx, t2);
+  assert.equal((await acquire(ctx, 'A', e0, true)).attempt_count, 3);
+  assert.equal(await autoF(ctx, 'A', x0.id, 'MEMORY_WRITE', 3), 'NOT_EXHAUSTED', 'S10c a committed write is never re-driven');
+  const r = await recoverF(ctx, 'A', x0.id, 3);
+  assert.deepEqual([r.outcome, r.result_reference, r.disposition], ['COMPLETED', null, 'WITHDRAWN'], 'S10c completed from the current standing');
+  assert.equal(await completeMemoryF(ctx, 'B', x0.id, 'FRESH_EVIDENCE_CREATED', `memory:${m0}`, 2), false, 'S10c the dead owner cannot resurrect it');
+  assert.equal(await finishF(ctx, 'A', x0.id, 3), true);
+  await commandTurnDone(ctx, 'B', t2);
+  const memories = await ctx.own('SELECT id, status FROM public.memories WHERE user_id = $1', [P]);
+  assert.deepEqual(memories.map((x) => [x.id === m0, x.status]), [[true, 'DELETED']], 'S10c one row, still forgotten');
+  return { disposition: r.disposition, audit: await automaticOf(ctx, x0.id), integrity: await sessionIntegrity(ctx, s, 'S10c') };
+}
+
+/**
+ * S10d the bound: every delivery dies holding INTENT_PROVIDER. Re-driven automatically at attempt 3 and at attempt 4; at the
+ * delivery ceiling (attempt 5, 0022) the dispatcher ends it durably at EFFECT_RECOVERY without asking (the database would
+ * answer DELIVERY_CEILING). Two AUTOMATIC rows, at most four requests; the person's next turn is ready.
+ */
+async function scenarioS10d(ctx) {
+  const P = await human(ctx);
+  const s = await newSession(ctx, P);
+  const e = await exchange(ctx, P, s, 'بفكر أسافر أسوان.', 'إمتى؟');
+  const { execution: x } = await deliver(ctx, 'A', e, { fenced: true });
+  assert.equal(await claimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 1), true);
+  assert.equal((await acquire(ctx, 'B', e, true)).attempt_count, 2);
+  assert.equal(await reclaimF(ctx, 'B', x.id, 'INTENT_PROVIDER', 2), 'RECLAIMED');
+  for (const [inst, attempt] of [['A', 3], ['B', 4]]) {
+    assert.equal((await acquire(ctx, inst, e, true)).attempt_count, attempt);
+    assert.equal(await reclaimF(ctx, inst, x.id, 'INTENT_PROVIDER', attempt), 'RECOVERY_EXHAUSTED');
+    assert.equal(await autoF(ctx, inst, x.id, 'INTENT_PROVIDER', attempt), 'REDRIVEN', `S10d re-driven at attempt ${attempt}`);
+    assert.equal(await reclaimF(ctx, inst, x.id, 'INTENT_PROVIDER', attempt), 'RECLAIMED');
+  }
+  assert.equal((await acquire(ctx, 'A', e, true)).attempt_count, 5);
+  assert.equal(await reclaimF(ctx, 'A', x.id, 'INTENT_PROVIDER', 5), 'RECOVERY_EXHAUSTED');
+  assert.equal(await autoF(ctx, 'A', x.id, 'INTENT_PROVIDER', 5), 'DELIVERY_CEILING', 'S10d nothing is recovered at the ceiling');
+  assert.equal(await finishF(ctx, 'A', x.id, 5, 'QUARANTINED', 'INDETERMINATE_EFFECT', 'EFFECT_RECOVERY'), true);
+  const audit = await automaticOf(ctx, x.id);
+  assert.deepEqual(audit, [['INTENT_PROVIDER', 2, 1, 3], ['INTENT_PROVIDER', 3, 2, 4]], 'S10d two AUTOMATIC re-drives in the execution\'s life');
+  const next = await exchange(ctx, P, s, 'يمكن الشهر الجاي.', 'تمام.');
+  assert.deepEqual(await readiness(ctx, 'B', next), { frontier: 'ESTABLISHED', pending: null }, 'S10d the ended execution does not block the next turn');
+  const { execution: xn } = await deliver(ctx, 'B', next, { fenced: true });
+  assert.equal(await finishF(ctx, 'B', xn.id, 1), true);
+  return { audit, claims: await claimsOf(ctx, x.id) };
+}
+
 // ------------------------------------------------------------------------------------------------------------------ negative controls
 /**
  * One negative control: on a dedicated connection, inside ONE transaction, replace `fn` by a weakened copy of its LIVE
@@ -1162,6 +1313,7 @@ const HOUSEKEEP_FN = 'public.background_reevaluate_withdrawn_hypothesis_evidence
 const FENCE_FN = 'public.post_response_owner_fence_v1(uuid,integer,text)';
 const RECLAIM_FN = 'public.reclaim_post_response_intelligence_effect_v1(uuid,text,integer)';
 const RECOVER_FN = 'public.recover_post_response_memory_write_v1(uuid,integer)';
+const AUTO_FN = 'public.redrive_post_response_recovery_automatically_v1(uuid,text,integer)';
 const replaceOnce = (from, to) => (def) => {
   assert.equal(def.split(from).length - 1, 1, `the weakening applies exactly once: ${from.slice(0, 80)}`);
   return def.replace(from, () => to);
@@ -1215,6 +1367,10 @@ runVerifier(LABEL, async (setStage) => {
   await section('S9c C-16 an uncommitted Memory write interrupted, then a later correction: the re-run writer honours it', async () => { evidence.S9c = await scenarioS9c(ctx); });
   await section('S9d C-16 a second interruption ends in a durable, observable terminal state', async () => { evidence.S9d = await scenarioS9d(ctx); });
   await section('S9e C-16 the bound is per interrupted effect (candidate, then persistence)', async () => { evidence.S9e = await scenarioS9e(ctx); });
+  await section('S10a Task 6 OC a recovery interrupted again is re-driven automatically on the other instance and completes', async () => { evidence.S10a = await scenarioS10a(ctx); });
+  await section('S10b Task 6 OC an uncommitted Memory write interrupted twice, then corrected: re-driven, the writer honours the correction', async () => { evidence.S10b = await scenarioS10b(ctx); });
+  await section('S10c Task 6 OC a committed Memory write interrupted twice, then forgotten: never re-driven, not resurrected', async () => { evidence.S10c = await scenarioS10c(ctx); });
+  await section('S10d Task 6 OC the bound: re-driven at 3 and 4, the ceiling ends it durably, the next turn ready', async () => { evidence.S10d = await scenarioS10d(ctx); });
   setStage('negative controls');
   await section('N1 NEGATIVE CONTROL: the readiness predecessor rule removed - S1\'s ordering fails', async () => {
     evidence.N1 = await negativeControl(READINESS_FN, replaceOnce('WHERE o.subject_user_id = p_user_id', 'WHERE false AND o.subject_user_id = p_user_id'),
@@ -1245,6 +1401,18 @@ runVerifier(LABEL, async (setStage) => {
   await section('N7 NEGATIVE CONTROL: a blind MEMORY_WRITE replay - the corrected Memory of S9b is not completed from its standing', async () => {
     evidence.N7 = await negativeControl(RECOVER_FN, replaceOnce('  IF v_memory IS NULL THEN\n    IF v_found', '  v_memory := NULL;\n  IF v_memory IS NULL THEN\n    IF v_found'),
       (w) => scenarioS9b(w, { kind: 'CORRECT', outcome: 'CORRECTED', standingIs: 'CORRECTED', disposition: 'CORRECTED' }), /S9b the committed write is completed from its current standing/u);
+  });
+  await section('N8 NEGATIVE CONTROL: the automatic re-drive without its fence - S9d\'s ended execution is re-driven', async () => {
+    evidence.N8 = await negativeControl(AUTO_FN, replaceOnce("IF NOT public.post_response_owner_fence_v1(p_execution_id, p_attempt, NULL) THEN RETURN 'FENCED'; END IF;", ''),
+      (w) => scenarioS9d(w), /S9d an ended execution is never re-driven automatically/u);
+  });
+  await section('N9 NEGATIVE CONTROL: the automatic re-drive without its committed-Memory guard - S10c\'s committed write is re-driven', async () => {
+    evidence.N9 = await negativeControl(AUTO_FN, replaceOnce('IF EXISTS (SELECT 1 FROM public.memory_subject_attributions a', 'IF false AND EXISTS (SELECT 1 FROM public.memory_subject_attributions a'),
+      (w) => scenarioS10c(w), /S10c a committed write is never re-driven/u);
+  });
+  await section('N10 NEGATIVE CONTROL: the automatic re-drive without its delivery ceiling - S10d\'s attempt 5 is re-driven', async () => {
+    evidence.N10 = await negativeControl(AUTO_FN, replaceOnce("IF p_attempt >= 5 THEN RETURN 'DELIVERY_CEILING'; END IF;", ''),
+      (w) => scenarioS10d(w), /post_response_intelligence_recovery_redrives_automatic_check/u);
   });
   setStage('erasure');
   await report.section('Z erasure', erasePersons);
