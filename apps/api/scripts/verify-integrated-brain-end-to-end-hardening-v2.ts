@@ -1901,10 +1901,15 @@ async function main(): Promise<void> {
     assert.equal(durableProviderSlots(f2EffectsAfter).size, POST_RESPONSE_PROVIDER_CALL_BUDGET_V1,
       'F4: across the crash and the one recovery the lifecycle holds exactly the QIR-005 provider slots - none refunded, none extra');
 
-    // F2X - the fail-safe quarantine (the pre-C-16 F2 intent, kept): the ONE recovery is itself interrupted, so the third
-    // delivery finds the effect CLAIMED again with the recovery spent. It quarantines at <EFFECT>_RECOVERY_EXHAUSTED with
-    // ZERO new provider calls and an unchanged spent set - there is no third request (C-16; only an audited operator
-    // re-drive). Its own user and Session, so the turn's Memory capture is fresh (Association runs only on fresh evidence).
+    // F2X - the fail-safe quarantine, RE-ANCHORED (CTKL-01 Task 6 OC stream A, migration 0230: the bounded AUTOMATIC
+    // re-drive; the coordinator's declared re-anchor of 2026-12-06). Cause: before 0230 the third delivery of an effect whose
+    // ONE recovery was itself interrupted quarantined at <EFFECT>_RECOVERY_EXHAUSTED with zero new calls (only an audited
+    // operator re-drive came back). Now the current owner's delivery re-drives it automatically - at attempts 3 and 4 only,
+    // audited AUTOMATIC in 0224's re-drive table - and 0022's delivery ceiling (attempt 5) ends it durably. The intent is
+    // asserted exactly, not relaxed: every one of deliveries 1-4 crashes after its durable claim, so the Association
+    // transport runs exactly FOUR times (the bound: at most four requests per provider effect), deliveries 3 and 4 each
+    // record exactly one AUTOMATIC re-drive, and the fifth delivery quarantines INDETERMINATE_EFFECT at EFFECT_RECOVERY with
+    // ZERO new provider calls and the spent set unchanged. Its own user and Session (Association runs on fresh evidence).
     const exhaustionUserId = await provisionUser();
     const sessionExhaustion = randomUUID();
     await db.setAuthenticatedClaims(exhaustionUserId);
@@ -1916,30 +1921,40 @@ async function main(): Promise<void> {
     await db.clearAuthenticatedClaims();
     const f2xCycle = buildDispatcher(exhaustionSeededHypothesisId);
     ledgerFaults.failNextAssociationCompletionTransport();
-    const f2xDelivery = await deliverTo(f2xTurnId);
-    await assert.rejects(() => f2xCycle.dispatcher.dispatch(f2xDelivery.envelope), /ASSOCIATION_COMPLETION_TRANSPORT_LOST/u,
+    let f2xEntry: { id: string; envelope: string } = await deliverTo(f2xTurnId);
+    await assert.rejects(() => f2xCycle.dispatcher.dispatch(f2xEntry.envelope), /ASSOCIATION_COMPLETION_TRANSPORT_LOST/u,
       'F2X anti-vacuity: the first crash window is genuine');
-    ledgerFaults.failNextAssociationCompletionTransport();
-    const f2xFirstReclaim = await reclaimOriginalPendingEntry('F2X', f2xDelivery);
-    await assert.rejects(() => f2xCycle.dispatcher.dispatch(f2xFirstReclaim.envelope), /ASSOCIATION_COMPLETION_TRANSPORT_LOST/u,
-      'F2X anti-vacuity: the ONE recovery request really ran and was itself interrupted after its durable re-claim');
-    assert.equal(ledgerFaults.armed, 0);
-    assert.equal(f2xCycle.association.callCount, 2, 'F2X anti-vacuity: the original request and the one recovery request ran');
+    for (const attempt of [2, 3, 4]) {
+      ledgerFaults.failNextAssociationCompletionTransport();
+      f2xEntry = await reclaimOriginalPendingEntry('F2X', f2xEntry);
+      await assert.rejects(() => f2xCycle.dispatcher.dispatch(f2xEntry.envelope), /ASSOCIATION_COMPLETION_TRANSPORT_LOST/u,
+        `F2X anti-vacuity: delivery ${attempt} really requested the Association again and crashed after its durable re-claim`);
+      assert.equal(ledgerFaults.armed, 0);
+      assert.equal(f2xCycle.association.callCount, attempt, `F2X: delivery ${attempt} made exactly one more Association request`);
+    }
     const f2xExecution = await executionFor(f2xTurnId);
+    assert.equal(Number(f2xExecution?.attempt_count), 4);
+    assert.equal(f2xExecution?.state, 'RUNNING', 'F2X: never quarantined in between - the person\'s later turns keep their order');
+    assert.deepEqual((await db.observer(
+      "SELECT effect_key, honoured_attempt FROM public.post_response_intelligence_recovery_redrives WHERE execution_id = $1 AND origin = 'AUTOMATIC' ORDER BY honoured_attempt",
+      [String(f2xExecution!.id)])).map((row) => [String(row.effect_key), Number(row.honoured_attempt)]),
+    [['ASSOCIATION_PROVIDER', 3], ['ASSOCIATION_PROVIDER', 4]], 'F2X: exactly two AUTOMATIC re-drives, at attempts 3 and 4 (0224\'s re-drive bound)');
     const f2xSlotsBefore = [...durableProviderSlots(await effectRows(String(f2xExecution!.id)))];
     const transportsBeforeF2xExhaustion = backgroundProviderTransports();
-    const f2xSecondReclaim = await reclaimOriginalPendingEntry('F2X', f2xFirstReclaim);
-    assert.equal(await f2xCycle.dispatcher.dispatch(f2xSecondReclaim.envelope), true,
-      'F2X: the exhausted recovery resolves terminally on the RECLAIMED original entry');
-    await consumer.ack(f2xSecondReclaim.id);
+    const f2xCeiling = await reclaimOriginalPendingEntry('F2X', f2xEntry);
+    assert.equal(await f2xCycle.dispatcher.dispatch(f2xCeiling.envelope), true,
+      'F2X: the delivery ceiling resolves terminally on the RECLAIMED original entry');
+    await consumer.ack(f2xCeiling.id);
     const f2xExhausted = await executionFor(f2xTurnId);
-    assert.equal(f2xExhausted?.state, 'QUARANTINED', 'F2: the existing fail-safe quarantine semantics are unchanged');
+    assert.equal(f2xExhausted?.state, 'QUARANTINED', 'F2X: the fail-safe quarantine at the delivery ceiling');
     assert.equal(f2xExhausted?.outcome_code, 'INDETERMINATE_EFFECT');
-    assert.equal(f2xExhausted?.current_stage, 'ASSOCIATION_PROVIDER_RECOVERY_EXHAUSTED');
+    assert.equal(f2xExhausted?.current_stage, 'EFFECT_RECOVERY');
+    assert.equal(Number(f2xExhausted?.attempt_count), 5);
+    assert.equal(f2xCycle.association.callCount, 4, 'F2X: at most four Association requests in the execution\'s life');
     assert.equal(backgroundProviderTransports(), transportsBeforeF2xExhaustion,
-      'F2: recovery of a CLAIMED provider effect whose one recovery is spent makes ZERO new provider calls and replays nothing');
+      'F2X: the ceiling delivery makes ZERO new provider calls and replays nothing');
     assert.deepEqual([...durableProviderSlots(await effectRows(String(f2xExecution!.id)))], f2xSlotsBefore,
-      'F4: the reconstructed spent set is unchanged across the crash and the recovery delivery');
+      'F4: the reconstructed spent set is unchanged across the crash and the ceiling delivery');
     // E4 - the finalized response is isolated from the background work: the F2 recovery AND the F2X hard failure.
     // The canonical assistant turn is re-read through the AUTHENTICATED owner
     // path, so this is the finalized response as the user would see it.
@@ -2081,9 +2096,10 @@ async function main(): Promise<void> {
     assert.ok(droppedDeliveries.length > 0, 'H anti-vacuity: undispatched deliveries really were observed and acknowledged');
     // The real production reclaim seam ran for BOTH canonical crash/checkpoint
     // recoveries, and every delivery of the whole run is resolved.
-    // CTKL-01 Task 6 (C-16 re-anchor of F2): F2X adds two real reclaims (the one recovery and the exhausted delivery), so 4.
-    assert.equal(realReclaimRecoveries, 4,
-      'H: both canonical F2 and F3 recoveries re-entered through the REAL RedisPostResponseConsumer.reclaim() (and the two F2X reclaims)');
+    // CTKL-01 Task 6 (C-16 re-anchor of F2): F2X added two real reclaims (the one recovery and the exhausted delivery), so 4.
+    // RE-ANCHORED (Task 6 OC stream A, 0230): F2X now reclaims four times (deliveries 2, 3, 4 and the ceiling delivery 5), so 6.
+    assert.equal(realReclaimRecoveries, 6,
+      'H: both canonical F2 and F3 recoveries re-entered through the REAL RedisPostResponseConsumer.reclaim() (and the four F2X reclaims)');
     assert.equal((await redisObserver.xPending(STREAM, GROUP)).pending, 0,
       'H: no Redis delivery is left pending - every reclaimed and duplicate entry was resolved and ACKed');
 
