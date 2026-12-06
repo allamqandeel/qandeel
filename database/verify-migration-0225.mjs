@@ -12,7 +12,7 @@
 //   P4  the claim still refuses before next_attempt_at (WAITING), counts every probe in the person's daily attempt budget,
 //       and parks BUDGET_EXHAUSTED at the budget (unchanged). TASK 6 OC-B re-anchor (declared): its probes are emitted
 //       requests (a PENDING analysis ledger row each), because since 0231 a probe that provably began no provider attempt
-//       gives its daily attempt back (verify-migration-0231.mjs U1)
+//       gives its daily attempt back (verify-migration-0231.mjs U1), and an item's first attempt is not counted (F1)
 //   P5  a stale holder's settlement is NOT_HOLDER and changes nothing; RELEASE refunds (unchanged)
 //   N1  NEGATIVE CONTROL: 0221's settlement re-installed (in the rolled-back transaction) parks the same unpaid failure
 //       300 s - P1 detects the defect this migration corrects
@@ -218,7 +218,8 @@ async function verifyBehaviour(report) {
       assert.equal(waiting.outcome, 'WAITING', 'parked: not before its probe');
       await owner();
       const [d1] = await rows("SELECT attempts FROM voice_private.call_analysis_attempt_days WHERE user_id = $1 AND attempt_day = (clock_timestamp() AT TIME ZONE 'UTC')::date", [x.A]);
-      assert.equal(d1.attempts, 3, 'three claims, three attempts; the refused claim consumed none');
+      // TASK 6 OC-B re-anchor (declared): since 0231 the item's first attempt is not counted (verify-migration-0231.mjs F1).
+      assert.equal(d1.attempts, 2, 'three claims: the first attempt is not counted, two retries are; the refused claim consumed none');
       await q("UPDATE voice_private.call_analysis_attempt_days SET attempts = 2000 WHERE user_id = $1 AND attempt_day = (clock_timestamp() AT TIME ZONE 'UTC')::date", [x.A]);
       await due(x.s);
       const exhausted = await claim(x.s, randomUUID());

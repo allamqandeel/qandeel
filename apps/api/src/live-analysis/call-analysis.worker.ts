@@ -142,8 +142,9 @@ export type CallAnalysisObservation =
   /** CTKL-01 T6-B R3 (0225 R3-1): the recovery signal woke parked items of these many sessions (a count, nothing else). */
   | { readonly kind: 'RECOVERY_WAKE'; readonly sessions: number; readonly at: number }
   /**
-   * TASK 6 OC-B: the head of this session was refused by the person's daily attempt budget (0191): it is PARKED, durably and
-   * whole, until the budget allows again (the next UTC day), never skipped or dropped. Counted, content-free.
+   * TASK 6 OC-B: a retry of the head of this session was refused by the person's daily attempt budget (0191; since 0231 an
+   * item's first attempt is never counted): it is PARKED, durably and whole, until the budget allows again (the next UTC
+   * day), never skipped or dropped. Counted, content-free.
    */
   | { readonly kind: 'BUDGET_DEFERRED'; readonly sessionId: string; readonly callTurnIndex: number | null; readonly until: string | null; readonly at: number };
 

@@ -5,6 +5,8 @@
 //   C0  catalogue: the settlement keeps its signature, owner, definer, empty search_path, VOLATILE and the server channel
 //       only; 0191's policy is unchanged (3, 2 s, 300 s, 2000 per day, 2, 120 s); the recovery wake's partial index is
 //       its predicate; the four analysis families of the refund are the establishment's four bindings (source pin)
+//   (Since 0231 an item's FIRST attempt is not counted in the daily budget; U1 - U5, B1 and R1 therefore begin with that
+//   first attempt - an unpaid failure that began nothing - so that the probe they measure is a counted retry.)
 //   U1  an unpaid probe (PROVIDER_UNREACHABLE / DEFERRED / TRANSPORT) whose claim began no analysis provider attempt gives
 //       its attempt back - the attempt count, the backoff and the parked state are 0225's
 //   U2  an analysis-family ledger row started since the claim (PENDING, FAILED usage unknown, SUCCEEDED) keeps the attempt
@@ -16,9 +18,17 @@
 //   B1  THE DAILY CEILING: at 2,000 counted attempts the claim parks the head DURABLY (PARKED, DAILY_BUDGET_EXHAUSTED,
 //       next attempt the next UTC midnight, attempt count unchanged, nothing deleted), the recovery wake does not touch it,
 //       and the same item is claimed again as soon as the budget allows - a deferral, never a drop
+//   F1  THE FIRST ATTEMPT IS NOT RATIONED: a heavy caller (2,001 items in one UTC day) has every item's first attempt
+//       claimed that day while a retry storm of the same person is capped at 2,000 and parks DAILY_BUDGET_EXHAUSTED (a
+//       deferral, never a drop); the daily count stays at 2,000 throughout, and a first attempt's RELEASE or unpaid
+//       settlement gives nothing back (only a counted attempt is returned)
 //   N1  NEGATIVE CONTROL: 0225's settlement re-installed (in the rolled-back transaction) gives nothing back (U1 fails)
 //   N2  NEGATIVE CONTROL: a ledger-blind refund (the ledger condition removed) gives back an attempt that began a paid
 //       request (U2 fails)
+//   N4  NEGATIVE CONTROL: a claim that counts first attempts again (the first-attempt condition removed) parks the heavy
+//       caller's first attempts DAILY_BUDGET_EXHAUSTED (F1 fails)
+//   N5  NEGATIVE CONTROL: a settlement that gives back an uncounted first attempt (both "counted only" conditions removed)
+//       takes a retry's count away (F1's last part fails)
 //   THE CLAIM RACE (two committed connections; the person is erased afterwards):
 //   R1  a claim that waited on the session lease while another connection claimed AND settled the same item (its lease
 //       dropped) answers WAITING: the item stays in its retry wait, its attempt count and the daily budget unchanged, the
@@ -155,6 +165,16 @@ async function probe(x, code, { emit = null, outcome = 'PROVIDER_FAILURE' } = {}
   return r;
 }
 
+/**
+ * An item's first attempt (0231: not counted in the daily budget), failed unpaid with no ledger row, so that the next
+ * claim of the item is a counted retry - the probes the scenarios below measure.
+ */
+async function firstAttempt(x) {
+  const r = await probe(x, 'DEFERRED');
+  assert.equal(r.queue_state, 'RETRY_WAIT');
+  assert.equal((await itemOf(x.s)).attempt_count, 1);
+}
+
 /** U1: three unpaid probes that began nothing are given back; their states and delays are 0225's. Returns the evidence. */
 async function unpaidRefund() {
   const evidence = {};
@@ -180,6 +200,7 @@ async function ledgerKeepsPaid() {
   const evidence = {};
   for (const state of ['PENDING', 'FAILED_USAGE_UNKNOWN', 'SUCCEEDED_USAGE_UNKNOWN']) {
     const x = await queuedItem();
+    await firstAttempt(x);
     await probe(x, 'PROVIDER_UNREACHABLE', { emit: { state, family: ANALYSIS_FAMILIES[evidence.n = ((evidence.n ?? -1) + 1) % 4] } });
     const left = await attemptsToday(x.A);
     assert.equal(left, 1, `an analysis request begun under the claim (${state}) keeps the attempt counted`);
@@ -187,19 +208,88 @@ async function ledgerKeepsPaid() {
   }
   for (const family of ANALYSIS_FAMILIES) {
     const x = await queuedItem();
+    await firstAttempt(x);
     await probe(x, 'DEFERRED', { emit: { state: 'FAILED_USAGE_UNKNOWN', family } });
     assert.equal(await attemptsToday(x.A), 1, `${family} counts`);
   }
   const before = await queuedItem();
+  await firstAttempt(before);
   await ledgerRow(before.A, { state: 'FAILED_USAGE_UNKNOWN', startedOffset: -30 });
   await probe(before, 'PROVIDER_UNREACHABLE');
   assert.equal(await attemptsToday(before.A), 0, 'a row started before the claim is not this claim\'s');
   const reply = await queuedItem();
+  await firstAttempt(reply);
   await probe(reply, 'PROVIDER_UNREACHABLE', { emit: { state: 'SUCCEEDED_USAGE_UNKNOWN', family: 'CONVERSATION_REPLY' } });
   assert.equal(await attemptsToday(reply.A), 0, 'the person\'s reply is not the analysis');
   evidence.beforeClaim = 0;
   evidence.reply = 0;
   return evidence;
+}
+
+/** Today's UTC date as the database sees it. */
+async function today() {
+  await owner();
+  return (await rows("SELECT (clock_timestamp() AT TIME ZONE 'UTC')::date::text AS d"))[0].d;
+}
+/**
+ * F1: one person. A retry storm on one item (its earlier retries of the day stand as 1,997 counted attempts; its last
+ * three are real) reaches the budget and parks DAILY_BUDGET_EXHAUSTED. Then, the same UTC day, the person's 2,001 analysis
+ * items of another session each get their first attempt (the establishment's completion is the owner's write: what is
+ * measured is the claim). A first attempt's RELEASE and unpaid settlement give nothing back.
+ */
+async function heavyCaller() {
+  const day = await today();
+  const storm = await queuedItem();
+  const A = storm.A;
+  await firstAttempt(storm);
+  await owner();
+  await q("INSERT INTO voice_private.call_analysis_attempt_days (user_id, attempt_day, attempts) VALUES ($1, (clock_timestamp() AT TIME ZONE 'UTC')::date, 1997) ON CONFLICT (user_id, attempt_day) DO UPDATE SET attempts = 1997", [A]);
+  for (let i = 0; i < 3; i += 1) await probe(storm, 'PROVIDER_UNREACHABLE', { emit: { state: 'FAILED_USAGE_UNKNOWN' } });
+  assert.equal(await attemptsToday(A), 2000, 'the storm\'s retries are counted up to the budget');
+  await due(storm.s);
+  const capped = await claim(storm.s, randomUUID());
+  assert.equal(capped.outcome, 'BUDGET_EXHAUSTED', 'the retry storm is capped');
+  const parked = await itemOf(storm.s);
+  assert.deepEqual([parked.queue_state, parked.last_failure], ['PARKED', 'DAILY_BUDGET_EXHAUSTED'], 'a durable deferral, never a drop');
+  // The heavy caller's other session: 2,001 analysis items (copies of one queued exchange, numbered after it).
+  const s2 = await newSession(A);
+  const e2 = await textExchange(A, s2);
+  const [r] = await server('SELECT public.server_enqueue_text_exchange_recovery_v1($1, $2, $3, $4, NULL) AS o', [A, s2, e2.userTurn, e2.assistantTurn]);
+  assert.equal(r.o, 'ENQUEUED');
+  await owner();
+  await q(`INSERT INTO voice_private.call_analysis_queue (call_id, call_turn_index, half, user_id, session_id, turn_id, assistant_turn_id)
+           SELECT NULL, q.call_turn_index + g, 'EXCHANGE', q.user_id, q.session_id, q.turn_id, q.assistant_turn_id
+             FROM voice_private.call_analysis_queue q, generate_series(1, 2000) g WHERE q.session_id = $1`, [s2]);
+  const token = randomUUID();
+  let claimed = 0;
+  for (let i = 0; i < 2001; i += 1) {
+    const [c] = await rows('SELECT outcome, call_turn_index FROM public.server_claim_call_analysis_item_v1($1, $2)', [s2, token]);
+    assert.equal(c.outcome, 'CLAIMED', `the first attempt of item ${i + 1} of 2,001 is claimed (got ${c.outcome})`);
+    await q("UPDATE voice_private.call_analysis_queue SET queue_state = 'COMPLETE', claim_token = NULL, lease_until = NULL, settled_at = clock_timestamp() WHERE session_id = $1 AND call_id IS NULL AND call_turn_index = $2", [s2, c.call_turn_index]);
+    claimed += 1;
+  }
+  const [{ open }] = await rows("SELECT count(*)::int AS open FROM voice_private.call_analysis_queue WHERE session_id = $1 AND queue_state <> 'COMPLETE'", [s2]);
+  assert.equal(open, 0, 'every item of the heavy caller was analysed');
+  assert.equal(await today(), day, 'the same UTC day');
+  assert.equal(await attemptsToday(A), 2000, 'first attempts consumed nothing; the storm\'s count stands');
+  assert.equal((await claim(storm.s, randomUUID())).outcome, 'WAITING', 'the capped retry still waits for its UTC midnight');
+  await firstAttemptGivesNothingBack();
+  return { firstAttemptsClaimed: claimed, stormCappedAt: 2000, stormParked: parked.last_failure, attemptsAfter: 2000 };
+}
+/** A first attempt gives nothing back: neither its RELEASE nor its unpaid settlement takes a retry's count. */
+async function firstAttemptGivesNothingBack() {
+  const rel = await queuedItem();
+  await owner();
+  await q("INSERT INTO voice_private.call_analysis_attempt_days (user_id, attempt_day, attempts) VALUES ($1, (clock_timestamp() AT TIME ZONE 'UTC')::date, 5)", [rel.A]);
+  const t = randomUUID();
+  const c = await claim(rel.s, t);
+  assert.equal(c.outcome, 'CLAIMED');
+  assert.equal((await settle(rel.s, c.call_turn_index, t, 'RELEASE')).queue_state, 'PENDING');
+  assert.equal(await attemptsToday(rel.A), 5, 'a first attempt\'s RELEASE gives nothing back');
+  await probe(rel, 'DEFERRED');
+  assert.equal(await attemptsToday(rel.A), 5, 'a first attempt\'s unpaid settlement gives nothing back');
+  await probe(rel, 'DEFERRED');
+  assert.equal(await attemptsToday(rel.A), 5, 'its counted retry, provably unpaid, is given back');
 }
 
 async function verifyCatalogue(report) {
@@ -253,6 +343,7 @@ async function verifyBehaviour(report) {
     await report.isolated('U3 a paid class is never given back, with or without a ledger row', async () => {
       for (const code of ['PROVIDER_TIMEOUT', 'PROVIDER_REJECTED', 'PROVIDER_INVALID_OUTPUT']) {
         const x = await queuedItem();
+        await probe(x, code); // its first attempt, not counted
         await probe(x, code);
         await probe(x, code, { emit: { state: 'FAILED_USAGE_UNKNOWN' } });
         assert.equal(await attemptsToday(x.A), 2, `${code} stays counted`);
@@ -260,11 +351,14 @@ async function verifyBehaviour(report) {
     });
     await report.isolated('U4 a row cancelled before the provider alone is given back', async () => {
       const x = await queuedItem();
+      await firstAttempt(x);
       await probe(x, 'DEFERRED', { emit: { state: 'CANCELLED_BEFORE_PROVIDER', family: 'FOCUS_RESOLUTION' } });
       assert.equal(await attemptsToday(x.A), 0);
     });
     await report.isolated('U5 a token that no longer holds the lease gives nothing back (NOT_HOLDER); RELEASE refunds once', async () => {
       const x = await queuedItem();
+      await firstAttempt(x);
+      await due(x.s);
       const token = randomUUID();
       const c = await claim(x.s, token);
       assert.equal(c.outcome, 'CLAIMED');
@@ -277,6 +371,7 @@ async function verifyBehaviour(report) {
       // a lease that expired and was taken by another claim: the old token's late settlement is NOT_HOLDER, nothing given back
       const t1 = randomUUID();
       const c1 = await claim(x.s, t1);
+      assert.equal(c1.outcome, 'CLAIMED');
       await owner();
       await q("UPDATE voice_private.session_semantic_leases SET lease_until = clock_timestamp() - interval '1 second' WHERE session_id = $1", [x.s]);
       await q("UPDATE voice_private.call_analysis_queue SET lease_until = clock_timestamp() - interval '1 second' WHERE session_id = $1", [x.s]);
@@ -289,14 +384,16 @@ async function verifyBehaviour(report) {
     });
     await report.isolated('B1 the daily ceiling: a durable PARKED deferral to the next UTC midnight, not woken, claimed again when the budget allows; nothing dropped', async () => {
       const x = await queuedItem();
+      await firstAttempt(x);
       await owner();
+      await due(x.s);
       await q("INSERT INTO voice_private.call_analysis_attempt_days (user_id, attempt_day, attempts) VALUES ($1, (clock_timestamp() AT TIME ZONE 'UTC')::date, 2000)", [x.A]);
       const refused = await claim(x.s, randomUUID());
       assert.equal(refused.outcome, 'BUDGET_EXHAUSTED');
       const [midnight] = await rows("SELECT (((clock_timestamp() AT TIME ZONE 'UTC')::date + 1)::timestamp AT TIME ZONE 'UTC') AS m");
       assert.equal(new Date(refused.next_attempt_at).getTime(), new Date(midnight.m).getTime(), 'deferred to the next UTC midnight');
       const parked = await itemOf(x.s);
-      assert.deepEqual([parked.queue_state, parked.last_failure, parked.attempt_count], ['PARKED', 'DAILY_BUDGET_EXHAUSTED', 0], 'durable, uncounted');
+      assert.deepEqual([parked.queue_state, parked.last_failure, parked.attempt_count], ['PARKED', 'DAILY_BUDGET_EXHAUSTED', 1], 'durable, uncounted');
       assert.equal(await attemptsToday(x.A), 2000, 'the refused claim consumed nothing');
       const woken = (await server('SELECT session_id FROM public.server_wake_recovered_call_analysis_v1($1)', [1000])).map((r) => r.session_id);
       assert.ok(!woken.includes(x.s), 'the provider recovery never wakes a budget deferral');
@@ -320,14 +417,44 @@ async function verifyBehaviour(report) {
     await report.isolated('N2 NEGATIVE CONTROL: a ledger-blind refund gives back an attempt that began a paid request (U2 detects it)', async () => {
       await owner();
       const [{ def }] = await rows('SELECT pg_get_functiondef($1::regprocedure) AS def', [SETTLE]);
-      const from = "AND v_claimed_at IS NOT NULL\n     AND NOT EXISTS (";
+      const from = "AND v_claimed_at IS NOT NULL AND v_item.attempt_count > 1\n     AND NOT EXISTS (";
       assert.equal(def.split(from).length, 2, 'the weakening applies exactly once');
-      const weakened = def.replace(from, () => 'AND v_claimed_at IS NOT NULL\n     AND true OR NOT EXISTS (');
+      const weakened = def.replace(from, () => 'AND v_claimed_at IS NOT NULL AND v_item.attempt_count > 1\n     AND true OR NOT EXISTS (');
       await q(weakened);
       let error = null;
       try { await ledgerKeepsPaid(); } catch (e) { error = e; }
       assert.ok(error, 'U2 passed against a ledger-blind refund');
       assert.match(error.message, /keeps the attempt counted/u);
+    });
+    await report.isolated('F1 a heavy caller\'s 2,001 first attempts are all claimed the same UTC day while a retry storm is capped at 2,000 and parks DAILY_BUDGET_EXHAUSTED; a first attempt gives nothing back', async () => {
+      report.note?.(JSON.stringify(await heavyCaller()));
+    });
+    await report.isolated('N4 NEGATIVE CONTROL: a claim that counts first attempts again parks the heavy caller\'s first attempts (F1 detects it)', async () => {
+      await owner();
+      const [{ def }] = await rows('SELECT pg_get_functiondef($1::regprocedure) AS def', [CLAIM]);
+      const from = 'IF v_item.attempt_count > 0 THEN';
+      assert.equal(def.split(from).length, 2, 'the weakening applies exactly once');
+      await q(def.replace(from, () => 'IF v_item.attempt_count >= 0 THEN'));
+      let error = null;
+      try { await heavyCaller(); } catch (e) { error = e; }
+      assert.ok(error, 'F1 passed against a claim that counts first attempts');
+      assert.match(error.message, /first attempt of item/u);
+    });
+    await report.isolated('N5 NEGATIVE CONTROL: a settlement that gives back an uncounted first attempt takes a retry\'s count (F1 detects it)', async () => {
+      await owner();
+      const [{ def }] = await rows('SELECT pg_get_functiondef($1::regprocedure) AS def', [SETTLE]);
+      const gates = ['IF v_item.attempt_count > 1 THEN', 'AND v_claimed_at IS NOT NULL AND v_item.attempt_count > 1'];
+      for (const g of gates) assert.equal(def.split(g).length, 2, `the weakening applies exactly once: ${g}`);
+      const weak = [[gates[0], 'IF true THEN', /a first attempt's RELEASE gives nothing back/u],
+        [gates[1], 'AND v_claimed_at IS NOT NULL', /a first attempt's unpaid settlement gives nothing back/u]];
+      for (const [from, to, expected] of weak) {
+        await owner();
+        await q(def.replace(from, () => to));
+        let error = null;
+        try { await firstAttemptGivesNothingBack(); } catch (e) { error = e; }
+        assert.ok(error, `F1 passed against a settlement without: ${from}`);
+        assert.match(error.message, expected);
+      }
     });
   } finally {
     await q('ROLLBACK');

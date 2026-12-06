@@ -1,7 +1,7 @@
 -- =====================================================================================================================
 -- 0231 — CROSS-TOPIC-KNOWLEDGE-LINKS-01, TASK 6 FINAL PRODUCT OUTCOME CORRECTION, STREAM B (QAN-BL-INTEL-14): A CALL
--- ANALYSIS PROBE THAT PROVABLY REACHED NO PROVIDER DOES NOT SPEND THE PERSON'S DAILY ATTEMPT BUDGET, AND THE CLAIM DECIDES
--- ON THE LOCKED ITEM (NO SECOND CLAIM OF AN ITEM THAT IS NOT DUE).
+-- ANALYSIS PROBE THAT PROVABLY REACHED NO PROVIDER DOES NOT SPEND THE PERSON'S DAILY ATTEMPT BUDGET, AN ITEM'S FIRST
+-- ATTEMPT IS NOT RATIONED BY IT, AND THE CLAIM DECIDES ON THE LOCKED ITEM (NO SECOND CLAIM OF AN ITEM THAT IS NOT DUE).
 --
 -- THE FINDING (read from 0191 / 0221 / 0225 on a real PostgreSQL, verify-migration-0231.mjs B1):
 --   0191's budget (2,000 claims per person per UTC day) is counted at every claim. At the budget the claim parks the head
@@ -23,10 +23,22 @@
 --   is not provably unbilled, so it stays counted; the refund applies to deferred work, a database / network failure
 --   before the request and an accounting refusal.
 --
+-- THE FIRST ATTEMPT (the coordinator's decision under the Task 6 directive "Do not allow an artificial daily attempt
+--   ceiling to silently discard user knowledge. Preserve legitimate resource protections and the approved evaluation cost
+--   authority"): at about 612 items an hour of call (MODELLED), first attempts alone reached 2,000 after about 3.3 hours
+--   of calls a day, and a daily heavy caller's backlog could never drain - knowledge discarded in effect. 0191 introduced
+--   the budget for its retries (L5: "three provider attempts per half, backoff 2 s then 4 s, then PARKED and retried every
+--   5 min within the person's daily budget of the analysis lock class"); nothing in 0191 states that first attempts are a
+--   cost ceiling. So the claim counts an attempt only when the item already has one (attempt_count > 0: a retry, a probe,
+--   a takeover of a lapsed claim); RELEASE and the unpaid refund give back only a counted attempt (attempt_count > 1
+--   after the claim). The budget's size (2,000), its UTC day and its durable DAILY_BUDGET_EXHAUSTED park are unchanged;
+--   the first attempts stay bounded by turn admission (0131), the call's own length and AI-COST-01's ledger and spend
+--   controls. (An item parked by the budget before this migration resumes at its UTC midnight, as it was told.)
+--
 -- UNCHANGED (asserted below and by the verifier): the signature, owner, definer, empty search_path, VOLATILE, service_role
 -- only; 0191's policy (3, 2 s, 300 s, 2000 per day, 2, 120 s); the attempt count, every delay and state of 0225 (P1 - P5,
 -- W1 of verify-migration-0225.mjs), the lock order (the lease row first), NOT_HOLDER, ALREADY_SETTLED, COMPLETE,
--- RELEASE, INTEGRITY_FAILURE; the claim's order, lease, budget count and refusal; the recovery wake.
+-- RELEASE's state, INTEGRITY_FAILURE; the claim's order, lease, a retry's budget count and refusal; the recovery wake.
 --
 -- THE CLAIM RACE (found by the OC-B LOCAL REAL run, 8 people / 3 worker instances, before this migration): 0221's claim
 --   decides due-ness on the head it read BEFORE taking the session lease. A claim that waited on the lease row while
@@ -40,8 +52,9 @@
 -- provider-reachability.ts), so it gets the partial index of its own predicate instead of reading the whole queue.
 --
 -- Forward-only. Verified by verify-migration-0231.mjs (real PostgreSQL, negative controls embedded: 0225's settlement
--- re-installed refunds nothing; a ledger-blind refund gives back a paid attempt; 0221's claim re-installed claims an item
--- that is not due when its lease was released under it, on two connections).
+-- re-installed refunds nothing; a ledger-blind refund gives back a paid attempt; a budget that counts first attempts
+-- again parks a heavy caller's first attempts; 0221's claim re-installed claims an item that is not due when its lease
+-- was released under it, on two connections).
 -- =====================================================================================================================
 
 BEGIN;
@@ -124,8 +137,11 @@ BEGIN
        SET queue_state = 'PENDING', claim_token = NULL, lease_until = NULL, attempt_count = greatest(q.attempt_count - 1, 0)
      WHERE q.session_id = p_session_id AND q.call_id IS NOT DISTINCT FROM p_call_id
        AND q.call_turn_index = p_call_turn_index AND q.half = p_half;
-    UPDATE voice_private.call_analysis_attempt_days d SET attempts = greatest(d.attempts - 1, 0)
-     WHERE d.user_id = v_item.user_id AND d.attempt_day = (clock_timestamp() AT TIME ZONE 'UTC')::date;
+    -- CTKL-01 TASK 6 OC-B (0231): only a counted attempt is given back (an item's first attempt is not counted, below).
+    IF v_item.attempt_count > 1 THEN
+      UPDATE voice_private.call_analysis_attempt_days d SET attempts = greatest(d.attempts - 1, 0)
+       WHERE d.user_id = v_item.user_id AND d.attempt_day = (clock_timestamp() AT TIME ZONE 'UTC')::date;
+    END IF;
     RETURN QUERY SELECT 'SETTLED'::text, 'PENDING'::text, NULL::timestamptz; RETURN;
   END IF;
   IF p_outcome = 'INTEGRITY_FAILURE' THEN
@@ -151,7 +167,8 @@ BEGIN
   -- provider - never reached a provider: AI-COST-01 writes the PENDING row before any request and refuses the request when
   -- it cannot (fail-closed). Any such row, of this claim or of anything else of the person's in that window, keeps the
   -- attempt counted (conservative). The attempt count, the backoff and the parked state are unchanged; the budget is too.
-  IF p_failure_code IN ('PROVIDER_UNREACHABLE', 'DEFERRED', 'TRANSPORT') AND v_claimed_at IS NOT NULL
+  -- Only a counted attempt (a retry or probe: the item's attempt count after its claim is above one) is given back.
+  IF p_failure_code IN ('PROVIDER_UNREACHABLE', 'DEFERRED', 'TRANSPORT') AND v_claimed_at IS NOT NULL AND v_item.attempt_count > 1
      AND NOT EXISTS (SELECT 1 FROM public.ai_provider_calls c
                       WHERE c.user_id = v_item.user_id AND c.started_at >= v_claimed_at
                         AND c.call_state <> 'CANCELLED_BEFORE_PROVIDER'
@@ -187,7 +204,7 @@ ALTER FUNCTION public.server_settle_call_analysis_item_v1(uuid, uuid, integer, t
 REVOKE ALL ON FUNCTION public.server_settle_call_analysis_item_v1(uuid, uuid, integer, text, uuid, text, text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.server_settle_call_analysis_item_v1(uuid, uuid, integer, text, uuid, text, text) TO service_role;
 
--- 2. THE CLAIM (0221's statement; the locked item decides).
+-- 2. THE CLAIM (0221's statement; the locked item decides; an item's first attempt is not counted).
 CREATE OR REPLACE FUNCTION public.server_claim_call_analysis_item_v1(p_session_id uuid, p_claim_token uuid)
 RETURNS TABLE (outcome text, call_id uuid, call_turn_index integer, half text, user_id uuid, turn_id uuid,
                assistant_turn_id uuid, attempt_count integer, next_attempt_at timestamptz, provider_free boolean)
@@ -264,20 +281,28 @@ BEGIN
     RETURN;
   END IF;
   v_day := (clock_timestamp() AT TIME ZONE 'UTC')::date;
-  INSERT INTO voice_private.call_analysis_attempt_days AS d (user_id, attempt_day, attempts)
-  VALUES (v_item.user_id, v_day, 1)
-  ON CONFLICT (user_id, attempt_day) DO UPDATE SET attempts = d.attempts + 1 WHERE d.attempts < policy.daily_attempt_budget
-  RETURNING d.attempts INTO v_attempts;
-  IF v_attempts IS NULL THEN
-    UPDATE voice_private.call_analysis_queue q
-       SET queue_state = 'PARKED', claim_token = NULL, lease_until = NULL, last_failure = 'DAILY_BUDGET_EXHAUSTED',
-           next_attempt_at = ((v_day + 1)::timestamp AT TIME ZONE 'UTC')
-     WHERE q.session_id = p_session_id AND q.call_id IS NOT DISTINCT FROM v_item.call_id
-       AND q.call_turn_index = v_item.call_turn_index AND q.half = v_item.half;
-    PERFORM voice_private.drop_session_semantic_lease_v1(p_session_id, p_claim_token);
-    RETURN QUERY SELECT 'BUDGET_EXHAUSTED'::text, v_item.call_id, v_item.call_turn_index, v_item.half, v_item.user_id, NULL::uuid,
-                        NULL::uuid, v_item.attempt_count, ((v_day + 1)::timestamp AT TIME ZONE 'UTC'), NULL::boolean;
-    RETURN;
+  -- CTKL-01 TASK 6 OC-B (0231): AN ITEM'S FIRST ATTEMPT IS NOT RATIONED. The first claim of an item (no attempt of it
+  -- counted yet: a RELEASE, which started no provider work, gives its attempt back) is the analysis of conversation the
+  -- person actually had; its volume is bounded by turn admission (0131), the call's own length and the AI-COST-01 ledger
+  -- and spend controls, all unchanged. The daily budget bounds what it was introduced for (0191 L5: "then PARKED and
+  -- retried every 5 min within the person's daily budget"): retries and probes, which keep counting against the same
+  -- 2,000 and park DAILY_BUDGET_EXHAUSTED at it, never dropped. The settlement gives back only an attempt that was counted.
+  IF v_item.attempt_count > 0 THEN
+    INSERT INTO voice_private.call_analysis_attempt_days AS d (user_id, attempt_day, attempts)
+    VALUES (v_item.user_id, v_day, 1)
+    ON CONFLICT (user_id, attempt_day) DO UPDATE SET attempts = d.attempts + 1 WHERE d.attempts < policy.daily_attempt_budget
+    RETURNING d.attempts INTO v_attempts;
+    IF v_attempts IS NULL THEN
+      UPDATE voice_private.call_analysis_queue q
+         SET queue_state = 'PARKED', claim_token = NULL, lease_until = NULL, last_failure = 'DAILY_BUDGET_EXHAUSTED',
+             next_attempt_at = ((v_day + 1)::timestamp AT TIME ZONE 'UTC')
+       WHERE q.session_id = p_session_id AND q.call_id IS NOT DISTINCT FROM v_item.call_id
+         AND q.call_turn_index = v_item.call_turn_index AND q.half = v_item.half;
+      PERFORM voice_private.drop_session_semantic_lease_v1(p_session_id, p_claim_token);
+      RETURN QUERY SELECT 'BUDGET_EXHAUSTED'::text, v_item.call_id, v_item.call_turn_index, v_item.half, v_item.user_id, NULL::uuid,
+                          NULL::uuid, v_item.attempt_count, ((v_day + 1)::timestamp AT TIME ZONE 'UTC'), NULL::boolean;
+      RETURN;
+    END IF;
   END IF;
   UPDATE voice_private.call_analysis_queue q
      SET queue_state = 'CLAIMED', claim_token = p_claim_token,
@@ -314,6 +339,12 @@ BEGIN
      OR position('THE LOCKED ITEM DECIDES' IN claim_src) > position('INSERT INTO voice_private.call_analysis_attempt_days' IN claim_src) THEN
     RAISE EXCEPTION '0231: the claim must be 0221''s with the locked-item check only, after the item lock and before the budget';
   END IF;
+  IF position('CTKL-01 TASK 6 OC-B (0231): AN ITEM''S FIRST ATTEMPT IS NOT RATIONED' IN claim_src) = 0
+     OR position('IF v_item.attempt_count > 0 THEN' IN claim_src) = 0
+     OR position('IF v_item.attempt_count > 0 THEN' IN claim_src) > position('INSERT INTO voice_private.call_analysis_attempt_days' IN claim_src)
+     OR position('''DAILY_BUDGET_EXHAUSTED''' IN claim_src) < position('IF v_item.attempt_count > 0 THEN' IN claim_src) THEN
+    RAISE EXCEPTION '0231: the claim counts a retry only, and a retry at the budget still parks DAILY_BUDGET_EXHAUSTED';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid = claim_fn AND p.prosecdef AND p.provolatile = 'v'
                     AND p.proowner = 'postgres'::regrole AND p.proconfig = ARRAY['search_path=""'])
      OR NOT has_function_privilege('service_role', claim_fn, 'EXECUTE')
@@ -323,6 +354,8 @@ BEGIN
   SELECT p.prosrc INTO settle_src FROM pg_proc p WHERE p.oid = fn;
   IF position('CTKL-01 TASK 6 OC-B (0231): A PROBE THE LEDGER PROVES UNPAID' IN settle_src) = 0
      OR position($q$AND c.call_state <> 'CANCELLED_BEFORE_PROVIDER'$q$ IN settle_src) = 0
+     OR position('AND v_claimed_at IS NOT NULL AND v_item.attempt_count > 1' IN settle_src) = 0
+     OR position('only a counted attempt is given back' IN settle_src) = 0
      OR position('CTKL-01 T6-B4 (0225)' IN settle_src) = 0
      OR position('CTKL-01 T6-B R3-2 (0225)' IN settle_src) = 0
      OR position('NOT_HOLDER' IN settle_src) = 0

@@ -630,7 +630,11 @@ async function verifyBehaviour(report) {
       assert.deepEqual(q1.slice(0, 2).map((i) => [i.half, i.state, i.last_failure]),
         [['USER', 'ABANDONED_INTEGRITY', 'FULL_SEMANTIC_BATCH_INTEGRITY'], ['ASSISTANT', 'ABANDONED_INTEGRITY', 'PREDECESSOR_ABANDONED']]);
       assert.equal((await settle(x, 2, 'USER', tok, 'RELEASE')).queue_state, 'PENDING');
-      // The daily budget of the analysis lock class.
+      // The daily budget of the analysis lock class. TASK 6 OC-B re-anchor (declared): since 0231 an item's first attempt is
+      // not counted, so the budget is met by a retry of the item (its first attempt fails first).
+      assert.equal((await claim(x.session, tok)).outcome, 'CLAIMED');
+      assert.equal((await settle(x, 2, 'USER', tok, 'PROVIDER_FAILURE', 'PROVIDER_UNAVAILABLE')).queue_state, 'RETRY_WAIT');
+      await q("UPDATE voice_private.call_analysis_queue SET next_attempt_at = clock_timestamp() - interval '1 second' WHERE call_id = $1 AND call_turn_index = 2 AND half = 'USER'", [x.call]);
       await q("UPDATE voice_private.call_analysis_attempt_days SET attempts = 2000 WHERE user_id = $1", [x.user]);
       const parked = await claim(x.session, tok);
       assert.equal(parked.outcome, 'BUDGET_EXHAUSTED');
