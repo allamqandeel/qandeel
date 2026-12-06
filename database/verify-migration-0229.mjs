@@ -42,6 +42,12 @@
 //   H-N1 NEGATIVE CONTROL: the restatement a no-op - the conversation keeps the corrected fact ACTIVE after the correction
 //   H-N2 COUNTERFACTUAL: beginning the historical capture inside the finalize (the open head) shows the correction BEFORE
 //        the person said it - the reason 0229 positions it at the establishment instead
+//   H-D THE REAL-PROVIDER ORDER (acceptance finding 4d / 7c): the command of a conversation's SECOND message is finalized
+//       before its FIRST exchange is established (the baseline is cut after the command) - K(TC) still shows nothing of
+//       the correction before the command turn's last user position, and it never enters the conversation's baseline
+//   H-N3 NEGATIVE CONTROL: the baseline trigger a no-op - the same order shows the correction from K(1) (the observed defect)
+//   H-E NO PENDING TRIGGER EVENTS: a transaction that commits a USER unit and then ALTERs conversation_units succeeds
+//       (verify-migration-0093 / 0098 do this); COUNTERFACTUAL: the restatement as a DEFERRED constraint trigger fails 55006
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -69,7 +75,8 @@ const CARRY = 'public.memory_carry_correction_label_v1()';
 const COVERAGE_READ = 'public.get_my_memory_compound_coverage_v1(uuid[])';
 const BACKFILL = 'public.memory_backfill_compound_coverage_v1(uuid)';
 const HISTORY = 'public.history_material_in_session_v1()';
-const INTERNALS = [PROPAGATE, FOLLOW, REDERIVE, CARRY, BACKFILL, HISTORY];
+const BASELINE = 'public.history_session_baseline_before_own_commands_v1()';
+const INTERNALS = [PROPAGATE, FOLLOW, REDERIVE, CARRY, BACKFILL, HISTORY, BASELINE];
 const PINS = [
   ['public.memory_settle_covered_compound_v1()', '6bde0463b309aabb35caa8cc39e541dd'],
   ['public.memory_label_stale_v1(text,text,text,text)', '9bdd61644e5e3cd83301fcbb053d3902'],
@@ -271,12 +278,13 @@ async function verifyCatalogue(report) {
     }
     const triggers = await rows(`SELECT tgname, pg_get_triggerdef(oid) AS def FROM pg_trigger
       WHERE tgname IN ('memory_retrieval_profiles_compound_follows_ended', 'memory_control_commands_carry_correction_label',
-                       'conversation_units_memory_command_history') ORDER BY tgname`);
+                       'conversation_units_memory_command_history', 'session_historical_baselines_before_own_commands') ORDER BY tgname`);
     assert.deepEqual(triggers.map((t) => t.def), [
-      "CREATE CONSTRAINT TRIGGER conversation_units_memory_command_history AFTER INSERT ON public.conversation_units DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.source_role = 'USER'::text)) EXECUTE FUNCTION history_material_in_session_v1()",
+      "CREATE TRIGGER conversation_units_memory_command_history AFTER INSERT ON public.conversation_units FOR EACH ROW WHEN ((new.source_role = 'USER'::text)) EXECUTE FUNCTION history_material_in_session_v1()",
       "CREATE TRIGGER memory_control_commands_carry_correction_label AFTER INSERT ON public.memory_control_commands FOR EACH ROW WHEN (((new.kind = 'CORRECT'::text) AND (new.outcome = 'CORRECTED'::text))) EXECUTE FUNCTION memory_carry_correction_label_v1()",
       'CREATE TRIGGER memory_retrieval_profiles_compound_follows_ended AFTER INSERT OR UPDATE OF ended_at ON public.memory_retrieval_profiles FOR EACH ROW WHEN ((new.ended_at IS NOT NULL)) EXECUTE FUNCTION memory_compound_follow_ended_v1()',
-    ], 'the three 0229 triggers');
+      'CREATE TRIGGER session_historical_baselines_before_own_commands BEFORE INSERT ON public.session_historical_baselines FOR EACH ROW EXECUTE FUNCTION history_session_baseline_before_own_commands_v1()',
+    ], 'the four 0229 triggers (none deferred)');
     assert.equal((M0229.match(/CREATE OR REPLACE FUNCTION/gu) ?? []).length, 1, '0229 replaces exactly one function (L1)');
     assert.match(M0229, /CREATE OR REPLACE FUNCTION public\.personal_evidence_standing_v1\(/u, 'the one replacement is L1');
     const start = M0229.indexOf('DO $$', M0229.indexOf('-- 8. DEPLOY GUARD.'));
@@ -807,6 +815,127 @@ async function verifyHistory(report) {
   });
 }
 
+/**
+ * The real-provider order: the conversation's FIRST message is spoken and answered but its exchange is not yet
+ * established (no SP, no baseline) when the person's SECOND message - a correction - is finalized; the first exchange is
+ * established only afterwards (its SP(1) cuts the baseline, after the command), then the command turn's own exchange.
+ */
+async function lateFirstExchange() {
+  const a = await committed(() => residenceAndWork());
+  committedPeople.push(a.P);
+  const c = await committed(async () => {
+    const session = await newSession(a.P);
+    const first = await turn(a.P, session, { content: 'رسالة أولى عادية' });
+    const reply = randomUUID();
+    await owner();
+    await q(`INSERT INTO public.conversation_turns (id, session_id, user_id, role, status, content, created_at, updated_at, completed_at)
+             VALUES ($1, $2, $3, 'ASSISTANT', 'COMPLETED', 'رد عادي', $4, $4, $4)`, [reply, session, a.P, nextInstant()]);
+    return { session, liveHead: 0, first: { userTurn: first.id, assistantTurn: reply } };
+  });
+  const fx = { ...a, c };
+  const correction = await commandTurn(fx, { kind: 'CORRECT', outcome: 'CORRECTED', target: fx.work, content: 'بشتغل في المستشفى.',
+    message: 'أنا مبقتش بشتغل مدرس، بشتغل في المستشفى.' });
+  await owner();
+  assert.equal((await rows('SELECT count(*)::int AS n FROM public.session_historical_baselines WHERE session_id = $1', [c.session]))[0].n, 0,
+    'H-D the command was finalized before the conversation had a baseline');
+  return { fx, turn: correction };
+}
+/** Inside the caller's transaction: the first exchange established now (SP 1, 2 - the baseline is cut), then the command turn's. */
+async function establishLate(run) {
+  const first = { user: await establish(run.fx, run.fx.c.first.userTurn, 'USER', 1), assistant: await establish(run.fx, run.fx.c.first.assistantTurn, 'ASSISTANT', 1) };
+  const lhBefore = run.fx.c.liveHead;
+  const positions = await establishExchangeNow(run.fx, run.turn);
+  return { first, lhBefore, positions };
+}
+
+async function verifyLateBaseline(report) {
+  // The H-A expectations, read inside the caller's transaction.
+  const visibleOnlyFromItsSpeech = async (run, { lhBefore, positions }) => {
+    const last = positions.user.at(-1);
+    assert.ok(lhBefore < positions.user[0], 'the first exchange precedes the command turn');
+    for (let tc = 1; tc < last; tc += 1) {
+      const k = await knownNow(run.fx.P, run.fx.c.session, tc);
+      assert.deepEqual([statusIn(k, run.fx.work), statusIn(k, run.turn.newId), statusIn(k, run.fx.compound)], ['ACTIVE', 'UNKNOWN', 'ACTIVE'],
+        `H-D K(${tc}) before the end of the correcting message (SP ${last}): the old fact ACTIVE, no new fact`);
+    }
+    for (let tc = last; tc <= run.fx.c.liveHead; tc += 1) {
+      const k = await knownNow(run.fx.P, run.fx.c.session, tc);
+      assert.deepEqual([statusIn(k, run.fx.work), statusIn(k, run.turn.newId), statusIn(k, run.fx.compound), statusIn(k, run.fx.residence)],
+        ['SUPERSEDED', 'ACTIVE', 'SUPERSEDED', 'ACTIVE'], `H-D K(${tc}) from the end of the correcting message on: the correction`);
+    }
+  };
+  const attempt = async (run, weakened) => {
+    const reset = run.fx.c.liveHead;
+    await q('BEGIN');
+    try {
+      await owner();
+      if (weakened) await q(weakened);
+      const late = await establishLate(run);
+      await visibleOnlyFromItsSpeech(run, late);
+      await owner();
+      const [{ baseline }] = await rows('SELECT baseline_world_version::text AS baseline FROM public.session_historical_baselines WHERE session_id = $1', [run.fx.c.session]);
+      const [{ wv }] = await rows(`SELECT min(world_version)::text AS wv FROM public.historical_material_events
+                                    WHERE user_id = $1 AND session_id IS NULL AND memory_id = $2`, [run.fx.P, run.turn.newId]);
+      assert.ok(BigInt(baseline) < BigInt(wv), `H-D the baseline (${baseline}) is below the command's world version (${wv})`);
+      return { late, baseline, wv };
+    } finally {
+      await q('ROLLBACK');
+      await owner();
+      run.fx.c.liveHead = reset;
+    }
+  };
+
+  await report.section('H-D the real-provider order: a correction finalized before the first exchange is established is still shown only from its own message', async () => {
+    const run = await lateFirstExchange();
+    const out = await attempt(run, null);
+    evidence.lateBaseline = { first: out.late.first, positions: out.late.positions, baseline: out.baseline, commandWorldVersion: out.wv };
+  });
+
+  await report.section('H-N3 NEGATIVE CONTROL: the baseline trigger a no-op - the correction appears from K(1), before the person said it', async () => {
+    const run = await lateFirstExchange();
+    await owner();
+    const [{ def }] = await rows('SELECT pg_get_functiondef($1::regprocedure) AS def', [BASELINE]);
+    const weakened = normalize(def).replace('BEGIN\n  SELECT min(m.world_version)', 'BEGIN\n  RETURN NEW;\n  SELECT min(m.world_version)');
+    assert.notEqual(weakened, normalize(def), 'the weakening matched nothing, so nothing was proven');
+    let error = null;
+    try { await attempt(run, weakened); } catch (caught) { error = caught; }
+    assert.ok(error, 'the scenario PASSED without the baseline rule: it proves nothing');
+    assert.match(String(error.message), /H-D K\(1\) before the end of the correcting message/u, `failed for the right reason (${error.message})`);
+    await attempt(run, null);
+  });
+
+  await report.section('H-E no pending trigger events: a USER unit then ALTER TABLE conversation_units succeeds; a deferred restatement would fail 55006', async () => {
+    const fx = await historyFixture();
+    const alterAfterUnit = async (deferred) => {
+      const reset = fx.c.liveHead;
+      await q('BEGIN');
+      try {
+        await owner();
+        if (deferred) {
+          await q('DROP TRIGGER conversation_units_memory_command_history ON public.conversation_units');
+          await q(`CREATE CONSTRAINT TRIGGER conversation_units_memory_command_history AFTER INSERT ON public.conversation_units
+                   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.source_role = 'USER') EXECUTE FUNCTION public.history_material_in_session_v1()`);
+        }
+        const t = await turn(fx.P, fx.c.session, { content: 'رسالة' });
+        await establish(fx, t.id, 'USER', 1);
+        await q('ALTER TABLE public.conversation_units DISABLE TRIGGER conversation_units_memory_command_history');
+        await q('ALTER TABLE public.conversation_units ENABLE TRIGGER conversation_units_memory_command_history');
+        return null;
+      } catch (caught) {
+        return caught;
+      } finally {
+        await q('ROLLBACK');
+        await owner();
+        fx.c.liveHead = reset;
+      }
+    };
+    const live = await alterAfterUnit(false);
+    assert.equal(live, null, `H-E the live trigger leaves no pending event (${live?.message ?? ''})`);
+    const counterfactual = await alterAfterUnit(true);
+    assert.ok(counterfactual && counterfactual.code === '55006', `H-E COUNTERFACTUAL: a deferred restatement makes the ALTER fail 55006 (${counterfactual?.code} ${counterfactual?.message ?? ''})`);
+  });
+}
+
 async function removeCommittedPeople() {
   if (committedPeople.length === 0) return;
   await owner();
@@ -845,7 +974,7 @@ runVerifier('0229', async (setStage) => {
   setStage('behaviour');
   await verifyBehaviour(report);
   setStage('history');
-  try { await verifyHistory(report); } finally { await removeCommittedPeople(); }
+  try { await verifyHistory(report); await verifyLateBaseline(report); } finally { await removeCommittedPeople(); }
   report.print();
   console.log(`0229 EVIDENCE ${JSON.stringify(evidence)}`);
   report.assertAllPassed();

@@ -86,13 +86,30 @@
 --    events the command's transaction recorded world-only are re-stated ONCE in that Session, positioned at the command
 --    turn's LAST user position (the whole message has been said), same-SP order 0 (with that unit), with their own world
 --    version (so the latest-status order is the true commit order) and a stable identity derived from the original event
---    ('material-in-session:' || event_id; stated once, at the turn's first establishment): history_material_in_session_v1, a DEFERRED constraint trigger on
---    conversation_units (it runs at the establishment's commit, when every unit of the turn is in place). The command's
---    transaction is identified exactly by its rows: the command row and its material events carry the same transaction
---    timestamp (both default CURRENT_TIMESTAMP) and one world version, the version of the event of the command's own
---    target or result Memory. The world-only original stays (later conversations' baselines read it, as before); nothing
---    is rewritten (the event tables are immutable). A command that changed nothing has no event and nothing is re-stated;
---    an exchange never established leaves the conversation's history exactly as before (never earlier than the speech).
+--    ('material-in-session:' || event_id; stated once, at the turn's first establishment): history_material_in_session_v1, an
+--    ordinary (immediate) AFTER INSERT row trigger on conversation_units that acts on the LAST unit of a USER commit batch
+--    (conversation_unit_commit_batches.unit_count units in place - the establishment inserts a batch's units one statement
+--    at a time, so that is the moment every unit of the message has its position). It is deliberately NOT a deferred
+--    constraint trigger: a deferred row trigger queues a pending event for every USER unit until commit, and any
+--    transaction that then ALTERs conversation_units fails with 55006 (verify-migration-0093 / 0098 do exactly that).
+--    The command's transaction is identified exactly by its rows: the command row and its material events carry the same
+--    transaction timestamp (both default CURRENT_TIMESTAMP) and one world version, the version of the event of the
+--    command's own target or result Memory. The world-only original stays (later conversations' baselines read it, as
+--    before); nothing is rewritten (the event tables are immutable). A command that changed nothing has no event and
+--    nothing is re-stated; an exchange never established leaves the conversation's history exactly as before (never
+--    earlier than the speech).
+--    THE BASELINE OF THE COMMAND'S OWN CONVERSATION (the acceptance stage's finding 4d / 7c, REAL PROVIDER run on bb66689d):
+--    0072 cuts a Session's historical baseline when its SP(1) unit is committed, i.e. when its FIRST exchange is
+--    established - with the real provider tens of seconds after that exchange was spoken and answered. A Memory command
+--    of the conversation's SECOND message (sent as soon as the first reply arrives) is finalized in between, so its
+--    world-only events had a world version at or below the late baseline and entered K(TC) at EVERY position of its own
+--    conversation, from SP 1 - the correction shown before the person said it. THE RULE: a Session's baseline never
+--    includes the world-only events of its OWN Memory commands (they belong to its timeline, re-stated at the command
+--    turn's position above): history_session_baseline_before_own_commands_v1, a BEFORE INSERT trigger on
+--    session_historical_baselines, lowers the cut to just below the earliest such event's world version. Every event at or
+--    above that version was committed after the command's transaction took its version (versions commit in order), so
+--    after the conversation's first message was spoken - nothing that preceded the conversation is lost; a baseline cut
+--    before any command of its conversation is unchanged.
 --
 -- NOT CHANGED: 0228's functions, tables, trigger and capture v6 (md5-pinned below); the L3 core; L2; v4; 0224's fence; the
 -- MEMORY_WRITE templates; the effect result shapes; server_finalize_memory_control_turn_v2; 0072's capture hooks and
@@ -119,7 +136,8 @@ BEGIN
   IF to_regproc('public.memory_propagate_compound_ended_v1') IS NOT NULL OR to_regproc('public.memory_compound_follow_ended_v1') IS NOT NULL
      OR to_regproc('public.memory_label_rederive_name_v1') IS NOT NULL OR to_regproc('public.memory_carry_correction_label_v1') IS NOT NULL
      OR to_regproc('public.get_my_memory_compound_coverage_v1') IS NOT NULL OR to_regproc('public.memory_backfill_compound_coverage_v1') IS NOT NULL
-     OR to_regproc('public.history_material_in_session_v1') IS NOT NULL THEN
+     OR to_regproc('public.history_material_in_session_v1') IS NOT NULL
+     OR to_regproc('public.history_session_baseline_before_own_commands_v1') IS NOT NULL THEN
     RAISE EXCEPTION '0229: none of its objects may exist before this migration';
   END IF;
 END$$;
@@ -440,6 +458,12 @@ BEGIN
   SELECT * INTO cmd FROM public.memory_control_commands c
    WHERE c.source_turn_id = NEW.source_turn_id AND c.user_id = NEW.user_id AND c.session_id = NEW.session_id;
   IF NOT FOUND OR (cmd.target_memory_id IS NULL AND cmd.result_memory_id IS NULL) THEN RETURN NULL; END IF;
+  -- Only once the batch's last unit is in place (the establishment inserts its units one statement at a time).
+  IF EXISTS (SELECT 1 FROM public.conversation_unit_commit_batches b
+              WHERE b.id = NEW.commit_batch_id
+                AND b.unit_count > (SELECT count(*) FROM public.conversation_units u WHERE u.commit_batch_id = NEW.commit_batch_id)) THEN
+    RETURN NULL;
+  END IF;
   -- The command turn's LAST user position: the whole message has been said.
   SELECT max(u.session_position) INTO v_position FROM public.conversation_units u
    WHERE u.source_turn_id = NEW.source_turn_id AND u.session_id = NEW.session_id AND u.user_id = NEW.user_id AND u.source_role = 'USER';
@@ -467,11 +491,31 @@ BEGIN
   END LOOP;
   RETURN NULL;
 END;$$;
-CREATE CONSTRAINT TRIGGER conversation_units_memory_command_history
+CREATE TRIGGER conversation_units_memory_command_history
   AFTER INSERT ON public.conversation_units
-  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW WHEN (NEW.source_role = 'USER')
   EXECUTE FUNCTION public.history_material_in_session_v1();
+
+-- The baseline of the command's own conversation never includes the command's world-only events (header item 7).
+CREATE FUNCTION public.history_session_baseline_before_own_commands_v1() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  v_first bigint;
+BEGIN
+  SELECT min(m.world_version) INTO v_first
+    FROM public.memory_control_commands c
+    JOIN public.historical_material_events m
+      ON m.user_id = c.user_id AND m.session_id IS NULL AND m.created_at = c.created_at
+     AND m.memory_id IN (c.target_memory_id, c.result_memory_id)
+   WHERE c.session_id = NEW.session_id AND c.user_id = NEW.user_id;
+  IF v_first IS NOT NULL AND v_first <= NEW.baseline_world_version THEN
+    NEW.baseline_world_version := v_first - 1;
+  END IF;
+  RETURN NEW;
+END;$$;
+CREATE TRIGGER session_historical_baselines_before_own_commands
+  BEFORE INSERT ON public.session_historical_baselines
+  FOR EACH ROW EXECUTE FUNCTION public.history_session_baseline_before_own_commands_v1();
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 7. OWNERSHIP, LEAST PRIVILEGE AND THE RETIREMENT OF CAPTURE v5.
@@ -483,6 +527,7 @@ ALTER FUNCTION public.memory_carry_correction_label_v1() OWNER TO postgres;
 ALTER FUNCTION public.get_my_memory_compound_coverage_v1(uuid[]) OWNER TO postgres;
 ALTER FUNCTION public.memory_backfill_compound_coverage_v1(uuid) OWNER TO postgres;
 ALTER FUNCTION public.history_material_in_session_v1() OWNER TO postgres;
+ALTER FUNCTION public.history_session_baseline_before_own_commands_v1() OWNER TO postgres;
 REVOKE ALL ON FUNCTION
   public.memory_propagate_compound_ended_v1(uuid,uuid,timestamptz,uuid),
   public.memory_compound_follow_ended_v1(),
@@ -490,7 +535,8 @@ REVOKE ALL ON FUNCTION
   public.memory_carry_correction_label_v1(),
   public.get_my_memory_compound_coverage_v1(uuid[]),
   public.memory_backfill_compound_coverage_v1(uuid),
-  public.history_material_in_session_v1()
+  public.history_material_in_session_v1(),
+  public.history_session_baseline_before_own_commands_v1()
 FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_my_memory_compound_coverage_v1(uuid[]) TO authenticated;
 -- PO-D6: v5 leaves every role (the API calls v6 only).
@@ -526,7 +572,8 @@ DECLARE
     'public.memory_label_rederive_name_v1(text,text,text)'::regprocedure,
     'public.memory_carry_correction_label_v1()'::regprocedure,
     'public.memory_backfill_compound_coverage_v1(uuid)'::regprocedure,
-    'public.history_material_in_session_v1()'::regprocedure];
+    'public.history_material_in_session_v1()'::regprocedure,
+    'public.history_session_baseline_before_own_commands_v1()'::regprocedure];
   f regprocedure;
   l1 text;
 BEGIN
@@ -568,8 +615,10 @@ BEGIN
                    AND t.tgname = 'memories_settle_covered_compound' AND t.tgenabled = 'O')
      OR NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = 'public.conversation_units'::regclass
                    AND t.tgname = 'conversation_units_memory_command_history' AND t.tgenabled = 'O'
-                   AND t.tgdeferrable AND t.tginitdeferred) THEN
-    RAISE EXCEPTION '0229: the four triggers must be in place';
+                   AND NOT t.tgdeferrable AND t.tgconstraint = 0)
+     OR NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = 'public.session_historical_baselines'::regclass
+                   AND t.tgname = 'session_historical_baselines_before_own_commands' AND t.tgenabled = 'O') THEN
+    RAISE EXCEPTION '0229: the five triggers must be in place';
   END IF;
 END$$;
 
