@@ -550,22 +550,31 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
 3. **The heartbeat.** `server_renew_call_analysis_claim_v1` extends the item lease, and the session lease it holds, to now
    + 120 s, never accumulating, and only while the caller holds a live claim (`RENEWED`; otherwise `LOST` — a lapsed claim is
    never revived and stays transferable — or `NOT_FOUND`). The worker beats every 30 s while it processes an item: one
-   short statement, no lock or transaction held between beats; it stops at the first `LOST` and at 600 s, after which the
-   claim lapses into transfer. No session lease or lock spans the provider call.
+   short statement, no lock or transaction held between beats; it stops at the first `LOST` and at the claim bound, after
+   which the claim lapses into transfer. The bound is derived from the configured timeouts of one item's whole provider
+   chain (no literal; 6,164 s with the defaults). The worker stops, and awaits, the heartbeat before it settles, and
+   `0225`'s settlement locks the lease before the item, so renewal and settlement take the same order (no deadlock). A
+   `NOT_HOLDER` after a provider attempt is counted as that attempt's failure (`CALL_ANALYSIS_CLAIM_LOST` recorded), never
+   refunded; a `NOT_HOLDER` before any provider attempt is still released uncounted. No session lease or lock spans the provider call.
 4. **The head of order for a written exchange.** When the exchange would be written, the wrapper refuses
-   `EXCHANGE_OUT_OF_ORDER` (`55000`, nothing written) if the session's head is another open item; a replay is never
+   `EXCHANGE_OUT_OF_ORDER` (`55000`, nothing written) if the session's head is another open item (items without a call
+   are ordered by their user turn); a replay is never
    refused. On the worker path a refusal is an order refusal, released uncounted; on the request path it is handed to the
    durable order (`0221`), which answers `PENDING`.
 5. **The written answer (B5; supersedes C-14.7's "answers like the existing deferral (200, the reply, no temporal)").**
    Every completed typed pair states `semanticEstablishment` `COMPLETED` or `PENDING`. It is a success (201, the route's
    existing status) only when the analysis is durably owned — established, deferred or queued; otherwise 503. The phone
    reads it, shows the reply, re-sends nothing and reports the pending analysis to its catch-up; the idempotent replay
-   answers `PENDING` again with zero provider calls.
+   answers by the queued item's real state with zero provider calls: `COMPLETE` replays the stored analysis (`COMPLETED`),
+   `ABANDONED_INTEGRITY` answers `ABANDONED` (final; the phone waits for nothing), and only a genuinely open item answers
+   `PENDING` (`0226`'s `server_read_text_exchange_analysis_state_v1`, `service_role` only).
 6. **The unpaid parked backoff (`0225`; C-14.7's `PARKED`).** An item parked for an unpaid class (`PROVIDER_UNREACHABLE`,
    `DEFERRED`, `TRANSPORT`) keeps the bounded retries' own doubling, capped at `0191`'s 300 s parked delay, instead of
    `0221`'s fixed 300 s; a paid class still parks the fixed 300 s. Waiting before the next attempt is `WAITING`; each probe
-   is a claim inside `0191`'s existing daily attempt budget; nothing is added to the paid bound. No ceiling is added: a
-   ceiling would drop or coalesce analysis. `PARKED` stays `PENDING` for readiness.
+   is a claim inside `0191`'s existing daily attempt budget (charged to it, not exempted: a probe cannot be proven unpaid
+   at settlement); nothing is added to the paid bound. After a provider commit the worker wakes parked unpaid items
+   (`0225`'s `server_wake_recovered_call_analysis_v1`): each item at most once in its life, at most one signal per scan
+   interval, bounded by the scan limit, no new number. No ceiling is added: a ceiling would drop or coalesce analysis. `PARKED` stays `PENDING` for readiness.
 7. **Visible waiting.** The consumer counts each readiness wait when it starts (`wait_started_<reason>`); the worker host
    counts every settlement by the queue state it left (`CALL_ANALYSIS settle <state>`, `parked` among them) and every
    stopped heartbeat (`claim_heartbeat lost | bound_reached`), content-free.
@@ -579,7 +588,11 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
    three paid attempts; the reply path; Luna and every intelligence setting. M2 is not implemented (QIR-005 §5.2 binds).
 10. **Verified locally (record §19.3).** `verify-migration-0226` 8 / 8 with N1 – N3 and `verify-migration-0225` 7 / 7 with
     its negative control (LOCAL REAL); the two-connection lease proof (LOCAL REAL); the measurement report v2 (MODELLED).
-    The independent review's findings and their round-3 state are the record's §19.3 table (`__B3__`). Stated residuals:
+    The independent review's findings and their round-3 state are the record's §19.3 table: round 3 settles the
+    lease before the item and stops the heartbeat before settlement (no `40P01`), orders call-less exchanges by their user
+    turn, answers a queued exchange by its real state (`ABANDONED` added), derives the claim bound from the configured
+    timeouts and counts a `NOT_HOLDER` after a paid attempt, and adds `0225`'s one-time recovery wake of a parked unpaid
+    item after a provider commit (no new quota; unpaid probes stay inside `0191`'s daily budget). Stated residuals:
     `0222`'s `v2` stays `service_role`-executable for the pinned verifiers (`QAN-BL-INTEL-16`); T7 at LIVE-60
     (`QAN-BL-INTEL-14`). Not yet verified in CI.
 
@@ -742,7 +755,7 @@ open (`QAN-BL-INTEL-17`).**
   session 2) is pending, so they stay open as §5.4 states.
 - **The Task 6 Final Consolidated Completion (2026-12-06; record §19; local, not the closing change).** `QAN-BL-INTEL-13`
   stays ACTIVE, `CRITICAL`, the closure blocker: C-16, C-17 and C-18 answer its criteria 1, 2, 4 – 7 locally and criterion 3
-  only in part (T7 at LIVE-60 unmet, `__B3__`); its evidence pointer names record §19. `QAN-BL-INTEL-07`
+  only in part (T7 at LIVE-60 unmet for one person alone, `QAN-BL-INTEL-14`); its evidence pointer names record §19. `QAN-BL-INTEL-07`
   (`INTEL-SEMANTIC-REVIEW-01`) is untouched. Admitted with an owner and a disposition (BG-06 / BG-08): `QAN-BL-INTEL-14`
   (T7 at LIVE-60), `QAN-BL-INTEL-15` (the deferred AEA optimizations, M2 among them; QIR-005 §5.2 stays binding),
   `QAN-BL-INTEL-16` (the superseded versions C-16 / C-17 leave executable), `QAN-BL-INTEL-17` (D-1 / D-2 and the residuals of
@@ -839,7 +852,7 @@ real-intelligence acceptance — and corrected this amendment as follows. Eviden
     order, the unpaid backoff, `semanticEstablishment`) and C-18 (`0227`: the adaptive meaning supply with the operator gate
     kept, replacing C-11.2), each verified locally. C-19 (`0228`, the D-1 / D-2 memory fix) is a CANDIDATE that binds only if
     the Product Owner approves it at merge (integrated as a candidate; review Y applied). Not claimed: CI on any of these (`__CI__`), the integrated head's
-    full regression (`__REG__`), workstream B's round 3 (`__B3__`), device evidence of `0224` – `0228`. Paid spend under
+    full regression (`__REG__`), device evidence of `0224` – `0228`. Paid spend under
     the USD 1.00 cap: the `usefulness` stage USD 0.017601 (REAL PROVIDER, 36 requests), cumulative 0.146875 (plus Vertex
     0.003275); the `memory` stage NOT RUN. `QAN-BL-INTEL-13` stays the active closure blocker; the Product Owner's decisions
     are listed in record §19.12. Task 7 does not begin.

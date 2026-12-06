@@ -5566,7 +5566,7 @@ authorizes implementation beyond that task's own authorization (BG-07).
   integrated as a candidate, review Y applied). Each verified locally (LOCAL REAL and MODELLED); CI pending the consolidated push (`__CI__`); the integrated
   head's full regression `__REG__`. HONOR session 2 ran in part (DEVICE, on production code `7d6b2f56`: no device evidence
   of `0224` – `0228`; record §19.6). Criteria after this round (record §19.9): MET 1, 2, 5, 6, 10; MET with a stated
-  residual or pending check 4, 7, 9, 11, 12; PARTIAL 3 (T7 at LIVE-60 unmet, `QAN-BL-INTEL-14`, `__B3__`) and 8 (D-1 / D-2).
+  residual or pending check 4, 7, 9, 11, 12; PARTIAL 3 (T7 at LIVE-60 unmet for one person alone, `QAN-BL-INTEL-14`) and 8 (D-1 / D-2).
   Residue admitted with owners: `QAN-BL-INTEL-14` – `QAN-BL-INTEL-20`, `QAN-BL-PROD-13`, `QAN-BL-CI-08` – `QAN-BL-CI-10`.
   The Product Owner's decisions are record §19.12. **This item stays ACTIVE, `CRITICAL`, the Task 6 closure blocker;** it is
   not tombstoned and its closure condition below is unchanged.
@@ -5594,7 +5594,9 @@ pull request). Nothing here authorizes implementation beyond that task's own aut
   the production consumer, dispatcher and permit gate against fakes, measured Luna latencies, a modelled database round
   trip). The cause is a missing recovery signal: an unpaid parked item (`PROVIDER_UNREACHABLE`, `DEFERRED`, `TRANSPORT`)
   waits its backoff after the provider is reachable again, and each unpaid probe is charged to `0191`'s daily budget.
-  Provider latency dominates (the serial chain runs at ρ ≈ 0.93). Workstream B's round 3: `__B3__`.
+  Provider latency dominates (the serial chain runs at ρ ≈ 0.93). Workstream B's round 3 added `0225`'s one-time recovery wake of a parked unpaid item after any provider
+  commit (MODELLED 8 people / 3 instances: lag p95 229 → 166 s, T4 and T6 now pass); one person alone has no other session
+  to send it, so T7 at LIVE-60 stays a named OPEN DEFECT test, target unchanged.
 - **Why not resolved here.** The T7 values came from the v1 model, which resumed a parked item exactly at provider recovery,
   a policy no implementation achieves; whether to keep the target, re-derive it, or add a recovery signal is the Product
   Owner's (PO-B1). It is inside `QAN-BL-INTEL-13`'s criterion 3 and is not moved out of it: it does not relax that blocker
@@ -5640,7 +5642,8 @@ of its pull request). Nothing here authorizes implementation (BG-07).
   execution acquired through `v1` stays unfenced; an old-code instance that joins a fenced execution is shut out of every
   write and burns one delivery attempt). `0226` wraps `0222`'s `v2` coordinators but keeps `v2` `service_role`-executable.
   For a `service_role` caller on those superseded entry points — an old pod during a rolling deploy, a fixture — the claim
-  fence is advisory. Workstream B's round 3: `__B3__`.
+  fence is advisory. Workstream B's round 3 left the grants unchanged (`verify-0222` pins `v2` byte for byte and
+  fixtures seed through it); the exit is to revoke them once every seeder uses the wrappers, deployed migrate-then-drain.
 - **Why not resolved here.** The grants are kept on purpose: the pinned earlier verifiers (`0071`, `0201`, `0220`, `0221`,
   `0222` and the AEA integrity verifier) run those bodies, and revoking them in the same change would strand an old
   instance mid-deploy. The deploy order is migrate, then drain the old pods.
