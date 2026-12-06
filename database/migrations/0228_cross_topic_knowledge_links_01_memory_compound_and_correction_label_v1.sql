@@ -90,14 +90,15 @@ BEGIN
   END IF;
   IF to_regclass('public.memory_compound_coverages') IS NOT NULL OR to_regclass('public.memory_compound_dispositions') IS NOT NULL
      OR to_regproc('public.memory_clause_words_v1') IS NOT NULL OR to_regproc('public.memory_compound_cover_v1') IS NOT NULL
-     OR to_regproc('public.memory_label_grounded_v1') IS NOT NULL OR to_regproc('public.memory_settle_covered_compound_v1') IS NOT NULL
+     OR to_regproc('public.memory_clause_negator_v1') IS NOT NULL OR to_regproc('public.memory_label_occurrence_v1') IS NOT NULL
+     OR to_regproc('public.memory_label_stale_v1') IS NOT NULL OR to_regproc('public.memory_settle_covered_compound_v1') IS NOT NULL
      OR to_regproc('public.complete_post_response_personal_capture_v6') IS NOT NULL THEN
     RAISE EXCEPTION '0228: none of its objects may exist before this migration';
   END IF;
 END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 1. THE WORDS AND THE TWO VERBATIM RULES (internal: owner postgres, no role executes them).
+-- 1. THE WORDS AND THE VERBATIM RULES (internal: owner postgres, no role executes them).
 -- ---------------------------------------------------------------------------------------------------------------------
 -- The words of a text on the 0152 equivalence key (NFKC, the Arabic letter folds, lower case, single spaces), each word
 -- stripped of leading / trailing punctuation (ASCII . ! ? , ; : " ' ( ) [ ] { } - and « » ؟ ، ؛ …); empty words dropped.
@@ -113,55 +114,103 @@ LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE SET search_path='' AS $$
    WHERE x.w <> '';
 $$;
 
--- COVER: the 1-based indexes of the parts that occur in the compound when the parts cover it, NULL otherwise. A part
--- occurs as a contiguous run of whole words; its first word may carry the conjunction proclitic «و». At least two parts
--- occur; no part is as long as the compound; every compound word lies in an occurrence or is a standalone «و» / "and".
+-- NEGATOR: a word (one of memory_clause_words_v1's) that negates what follows it - a closed list of the negation particles
+-- (MSA, Egyptian, English), with an optional «و» / «ف» proclitic, and the Egyptian circumfix م...ش («مبحبش», «مفيش»).
+-- It is used only to REFUSE (a cover, a name): a word wrongly taken for a negator can only make 0228 do less.
+CREATE FUNCTION public.memory_clause_negator_v1(p_word text)
+RETURNS boolean
+LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE SET search_path='' AS $$
+  SELECT p_word = ANY (n.list)
+      OR (char_length(p_word) > 2 AND left(p_word, 1) IN (chr(1608), chr(1601)) AND substr(p_word, 2) = ANY (n.list))
+      OR p_word ~ ('^[' || chr(1608) || chr(1601) || ']?' || chr(1605) || '.+' || chr(1588) || '$')
+      OR p_word ~ '^(do|does|did|is|are|was|were|ca|wo|have|has|had|could|would|should|must|need)n[''’]?t$'
+    FROM (SELECT ARRAY['مش', 'مو', 'ما', 'لا', 'لم', 'لن', 'ليس', 'ليست', 'مب', 'not', 'no', 'never', 'nor', 'neither', 'cannot']
+                 AS list) n;
+$$;
+
+-- COVER: the 1-based indexes of the parts, in the compound's order, when they TILE the compound; NULL otherwise.
+--   * Each part is at least two words and shorter than the compound; at least two different parts; each part once.
+--   * The runs tile the compound in order without gaps or overlaps: the first starts at word 1, each next one right after
+--     the previous run - joined there by the conjunction proclitic «و» on its first word, by one standalone «و» / "and",
+--     or by nothing (a comma is stripped). «و» is read as a joint ONLY at such a run boundary.
+--   * A run after the first contains no further «و»-initial word (such a run may straddle a clause boundary: «وليد»).
+--   * A run holding a negator ends the compound (a negation may scope over what follows: «مش بحب القهوة و الشاي»).
+--   Nothing fuzzy; every refusal only leaves the compound as it is today.
 CREATE FUNCTION public.memory_compound_cover_v1(p_compound text, p_parts text[])
 RETURNS integer[]
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path='' AS $$
 DECLARE
   w text[] := public.memory_clause_words_v1(coalesce(p_compound, ''));
   n integer := coalesce(cardinality(public.memory_clause_words_v1(coalesce(p_compound, ''))), 0);
-  covered boolean[];
+  parts_n integer := coalesce(cardinality(p_parts), 0);
+  reached boolean[];
+  from_pos integer[];
+  via integer[];
   part text[];
   m integer;
-  s integer;
-  k integer;
+  p integer;
   i integer;
+  v integer;
+  st integer;
+  k integer;
+  e integer;
   ok boolean;
-  used integer[] := '{}';
+  negated boolean;
+  inner_joint boolean;
+  path integer[] := '{}';
 BEGIN
-  IF n = 0 OR p_parts IS NULL THEN RETURN NULL; END IF;
-  covered := array_fill(false, ARRAY[n]);
-  FOR i IN 1..coalesce(cardinality(p_parts), 0) LOOP
-    CONTINUE WHEN p_parts[i] IS NULL;
-    part := public.memory_clause_words_v1(p_parts[i]);
-    m := coalesce(cardinality(part), 0);
-    CONTINUE WHEN m = 0 OR m >= n;
-    FOR s IN 1..(n - m + 1) LOOP
-      ok := w[s] = part[1] OR w[s] = (chr(1608) || part[1]);
-      k := 2;
-      WHILE ok AND k <= m LOOP
-        ok := w[s + k - 1] = part[k];
-        k := k + 1;
+  IF n = 0 OR parts_n = 0 THEN RETURN NULL; END IF;
+  reached := array_fill(false, ARRAY[n + 1]);
+  from_pos := array_fill(0, ARRAY[n + 1]);
+  via := array_fill(0, ARRAY[n + 1]);
+  reached[1] := true;
+  FOR p IN 1..n LOOP
+    CONTINUE WHEN NOT reached[p];
+    FOR i IN 1..parts_n LOOP
+      CONTINUE WHEN p_parts[i] IS NULL;
+      part := public.memory_clause_words_v1(p_parts[i]);
+      m := coalesce(cardinality(part), 0);
+      CONTINUE WHEN m < 2 OR m >= n;
+      CONTINUE WHEN p > 1 AND EXISTS (SELECT 1 FROM unnest(part[2:m]) x(t) WHERE left(x.t, 1) = chr(1608) AND char_length(x.t) > 1);
+      negated := EXISTS (SELECT 1 FROM unnest(part) x(t) WHERE public.memory_clause_negator_v1(x.t));
+      -- v = 1: the run starts at p as written; 2: at p, its first word carrying «و»; 3: after one standalone «و» / "and".
+      FOR v IN 1..3 LOOP
+        CONTINUE WHEN v > 1 AND p = 1;
+        CONTINUE WHEN v = 3 AND w[p] NOT IN (chr(1608), 'and');
+        st := CASE WHEN v = 3 THEN p + 1 ELSE p END;
+        CONTINUE WHEN st + m - 1 > n;
+        ok := CASE WHEN v = 2 THEN w[st] = chr(1608) || part[1] ELSE w[st] = part[1] END;
+        k := 2;
+        WHILE ok AND k <= m LOOP
+          ok := w[st + k - 1] = part[k];
+          k := k + 1;
+        END LOOP;
+        CONTINUE WHEN NOT ok;
+        e := st + m;
+        CONTINUE WHEN negated AND e <= n;
+        IF NOT reached[e] THEN
+          reached[e] := true;
+          from_pos[e] := p;
+          via[e] := i;
+        END IF;
       END LOOP;
-      IF ok THEN
-        FOR k IN s..(s + m - 1) LOOP covered[k] := true; END LOOP;
-        IF NOT i = ANY (used) THEN used := used || i; END IF;
-      END IF;
     END LOOP;
   END LOOP;
-  IF cardinality(used) < 2 THEN RETURN NULL; END IF;
-  FOR k IN 1..n LOOP
-    IF NOT covered[k] AND w[k] NOT IN (chr(1608), 'and') THEN RETURN NULL; END IF;
+  IF NOT reached[n + 1] THEN RETURN NULL; END IF;
+  e := n + 1;
+  WHILE e > 1 LOOP
+    path := via[e] || path;
+    e := from_pos[e];
   END LOOP;
-  RETURN used;
+  IF cardinality(path) < 2 OR (SELECT count(DISTINCT x) FROM unnest(path) x) <> cardinality(path) THEN RETURN NULL; END IF;
+  RETURN path;
 END;$$;
 
--- GROUNDED: the label's words occur in the content as a contiguous run of whole words; the first may carry a one-letter
--- proclitic (و ف ب ل ك), the article, or و/ف + article / ب / ل - the API's appearsIn rule on the same folded words.
-CREATE FUNCTION public.memory_label_grounded_v1(p_content text, p_label text)
-RETURNS boolean
+-- OCCURRENCE of a person label in a text: 'AFFIRMED' when its words occur as a contiguous run of whole words (the first may
+-- carry a one-letter proclitic و ف ب ل ك, the article, or و/ف + article / ب / ل - the API's appearsIn rule on the same
+-- folded words) NOT right after a negator; 'NEGATED' when every occurrence follows a negator («لينا مش ليلى»); 'ABSENT'.
+CREATE FUNCTION public.memory_label_occurrence_v1(p_content text, p_label text)
+RETURNS text
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path='' AS $$
 DECLARE
   w text[] := public.memory_clause_words_v1(coalesce(p_content, ''));
@@ -171,13 +220,14 @@ DECLARE
   s integer;
   k integer;
   ok boolean;
+  negated boolean := false;
   prefixes constant text[] := ARRAY['', chr(1608), chr(1601), chr(1576), chr(1604), chr(1603), chr(1575) || chr(1604),
     chr(1608) || chr(1575) || chr(1604), chr(1601) || chr(1575) || chr(1604), chr(1608) || chr(1576), chr(1608) || chr(1604),
     chr(1601) || chr(1576), chr(1601) || chr(1604)];
 BEGIN
   n := coalesce(cardinality(w), 0);
   m := coalesce(cardinality(label), 0);
-  IF m = 0 OR n < m THEN RETURN false; END IF;
+  IF m = 0 OR n < m THEN RETURN 'ABSENT'; END IF;
   FOR s IN 1..(n - m + 1) LOOP
     ok := EXISTS (SELECT 1 FROM unnest(prefixes) p(x) WHERE w[s] = (p.x || label[1]));
     k := 2;
@@ -185,10 +235,27 @@ BEGIN
       ok := w[s + k - 1] = label[k];
       k := k + 1;
     END LOOP;
-    IF ok THEN RETURN true; END IF;
+    CONTINUE WHEN NOT ok;
+    IF s > 1 AND public.memory_clause_negator_v1(w[s - 1]) THEN
+      negated := true;
+    ELSE
+      RETURN 'AFFIRMED';
+    END IF;
   END LOOP;
-  RETURN false;
+  RETURN CASE WHEN negated THEN 'NEGATED' ELSE 'ABSENT' END;
 END;$$;
+
+-- STALE: a name the corrected Memory may NOT carry - one the successor's words do not affirm, and that the corrected
+-- Memory's old words wrote, or that the successor's words or the person's message only negate («... مش ليلى»).
+CREATE FUNCTION public.memory_label_stale_v1(p_new_content text, p_old_content text, p_message text, p_name text)
+RETURNS boolean
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path='' AS $$
+  SELECT p_name IS NOT NULL
+     AND public.memory_label_occurrence_v1(p_new_content, p_name) <> 'AFFIRMED'
+     AND (public.memory_label_occurrence_v1(p_old_content, p_name) <> 'ABSENT'
+          OR public.memory_label_occurrence_v1(p_new_content, p_name) = 'NEGATED'
+          OR public.memory_label_occurrence_v1(p_message, p_name) = 'NEGATED');
+$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. THE TWO PROVENANCE RECORDS (identifiers and keys only; owner-only RLS; immutable; erasure leaves with the Memory).
@@ -209,12 +276,14 @@ CREATE TABLE public.memory_compound_coverages (
 );
 CREATE INDEX memory_compound_coverages_user_idx ON public.memory_compound_coverages (user_id);
 
+-- One row per disposition a compound reached: a DISABLED compound whose fact is then forgotten is FORGOTTEN too.
 CREATE TABLE public.memory_compound_dispositions (
-  compound_memory_id uuid PRIMARY KEY,
+  compound_memory_id uuid NOT NULL,
   user_id uuid NOT NULL,
   cause_memory_id uuid NOT NULL,
   disposition text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT memory_compound_dispositions_pk PRIMARY KEY (compound_memory_id, disposition),
   CONSTRAINT memory_compound_dispositions_coverage_fk FOREIGN KEY (compound_memory_id)
     REFERENCES public.memory_compound_coverages (compound_memory_id) ON DELETE CASCADE,
   CONSTRAINT memory_compound_dispositions_memory_fk FOREIGN KEY (compound_memory_id, user_id)
@@ -242,45 +311,56 @@ REVOKE ALL ON TABLE public.memory_compound_dispositions FROM PUBLIC, anon, authe
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 3. THE COMPOUND FOLLOWS ITS FACTS: one AFTER trigger on the Memory status, for every writer (0171's pattern).
 -- ---------------------------------------------------------------------------------------------------------------------
+-- A covering fact's content leaves the served Memory when it is forgotten (ACTIVE or DISABLED -> DELETED), withdrawn
+-- (ACTIVE -> DISABLED) or corrected (ACTIVE -> SUPERSEDED). The compound follows: FORGOTTEN from ACTIVE or DISABLED,
+-- DISABLED / CORRECTED from ACTIVE - unless another ACTIVE, unexpired Memory of the person still holds the same fact (the
+-- same type, subject and equivalence key: 0152's equivalence), which moves nothing.
 CREATE FUNCTION public.memory_settle_covered_compound_v1() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE
   fact_key text;
+  fact_subject text;
   compound_id uuid;
-  disposition text;
+  v_disposition text;
   done boolean;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.memory_compound_coverages c WHERE c.user_id = NEW.user_id) THEN RETURN NULL; END IF;
   fact_key := public.memory_equivalence_key_v1(OLD.content);
-  disposition := CASE NEW.status WHEN 'DELETED' THEN 'FORGOTTEN' WHEN 'DISABLED' THEN 'DISABLED' ELSE 'CORRECTED' END;
+  fact_subject := coalesce(public.memory_subject_v1(NEW.user_id, NEW.id), 'SELF');
+  v_disposition := CASE NEW.status WHEN 'DELETED' THEN 'FORGOTTEN' WHEN 'DISABLED' THEN 'DISABLED' ELSE 'CORRECTED' END;
   FOR compound_id IN
     SELECT c.compound_memory_id FROM public.memory_compound_coverages c
       JOIN public.memories m ON m.id = c.compound_memory_id AND m.user_id = c.user_id
-     WHERE c.user_id = NEW.user_id AND fact_key = ANY (c.covering_keys) AND m.status = 'ACTIVE' AND c.compound_memory_id <> NEW.id
+     WHERE c.user_id = NEW.user_id AND fact_key = ANY (c.covering_keys) AND c.compound_memory_id <> NEW.id
+       AND (m.status = 'ACTIVE' OR (v_disposition = 'FORGOTTEN' AND m.status = 'DISABLED'))
      ORDER BY c.compound_memory_id
   LOOP
-    -- The fact is still held (a restated or re-confirmed copy, or the successor of a same-key supersede): nothing moves.
     CONTINUE WHEN EXISTS (SELECT 1 FROM public.memories x
-                           WHERE x.user_id = NEW.user_id AND x.status = 'ACTIVE' AND x.id <> compound_id
-                             AND public.memory_equivalence_key_v1(x.content) = fact_key);
-    IF disposition = 'FORGOTTEN' THEN
+                           WHERE x.user_id = NEW.user_id AND x.status = 'ACTIVE' AND x.id <> compound_id AND x.id <> NEW.id
+                             AND (x.expires_at IS NULL OR x.expires_at > CURRENT_TIMESTAMP)
+                             AND x.type = OLD.type
+                             AND public.memory_equivalence_key_v1(x.content) = fact_key
+                             AND coalesce(public.memory_subject_v1(NEW.user_id, x.id), 'SELF') = fact_subject);
+    IF v_disposition = 'FORGOTTEN' THEN
       PERFORM 1 FROM public.server_mark_memory_deleted_v1(NEW.user_id, compound_id);
-      done := true;
-    ELSIF disposition = 'DISABLED' THEN
+      done := EXISTS (SELECT 1 FROM public.memories m WHERE m.id = compound_id AND m.user_id = NEW.user_id AND m.status = 'DELETED');
+    ELSIF v_disposition = 'DISABLED' THEN
       done := EXISTS (SELECT 1 FROM public.server_disable_memory_v1(NEW.user_id, compound_id) d WHERE d.status = 'DISABLED');
     ELSE
       done := public.memory_status_only_supersede_v1(NEW.user_id, compound_id);
     END IF;
     IF done THEN
       INSERT INTO public.memory_compound_dispositions (compound_memory_id, user_id, cause_memory_id, disposition)
-      VALUES (compound_id, NEW.user_id, NEW.id, disposition);
+      VALUES (compound_id, NEW.user_id, NEW.id, v_disposition)
+      ON CONFLICT (compound_memory_id, disposition) DO NOTHING;
     END IF;
   END LOOP;
   RETURN NULL;
 END;$$;
 CREATE TRIGGER memories_settle_covered_compound
   AFTER UPDATE OF status ON public.memories
-  FOR EACH ROW WHEN (OLD.status = 'ACTIVE' AND NEW.status IN ('DELETED','DISABLED','SUPERSEDED'))
+  FOR EACH ROW WHEN ((OLD.status IN ('ACTIVE','DISABLED') AND NEW.status = 'DELETED')
+                     OR (OLD.status = 'ACTIVE' AND NEW.status IN ('DISABLED','SUPERSEDED')))
   EXECUTE FUNCTION public.memory_settle_covered_compound_v1();
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -304,6 +384,17 @@ DECLARE
   v_uncertain text[];
   v_tokens_known boolean;
   v_result text;
+  v_message text;
+  keep integer[];
+  c_ids uuid[] := p_correct_memory_ids;
+  c_new uuid[] := p_correct_new_ids;
+  c_types text[] := p_correct_types;
+  c_contents text[] := p_correct_contents;
+  c_importances double precision[] := p_correct_importances;
+  c_slots text[] := p_correct_slots;
+  c_temporals text[] := p_correct_temporals;
+  c_names text[] := p_correct_person_names;
+  c_relations text[] := p_correct_person_relations;
   i integer;
   given_name text;
   given_relation text;
@@ -313,10 +404,11 @@ DECLARE
   new_name text;
   new_relation text;
   compound record;
-  atomic_ids uuid[];
-  atomic_contents text[];
+  part_ids uuid[];
+  part_contents text[];
   used integer[];
 BEGIN
+  IF NOT public.post_response_owner_fence_v1(p_execution_id, p_attempt, 'UNDERSTANDING_CAPTURE_PROVIDER') THEN RETURN 'NO_OP'; END IF;
   -- The two new arrays: one entry per correction (NULL = not given), each given value 1..40 characters (0173's bound).
   IF coalesce(cardinality(p_correct_person_names), 0) <> correct_count
      OR coalesce(cardinality(p_correct_person_relations), 0) <> correct_count
@@ -324,12 +416,11 @@ BEGIN
                  WHERE l.v IS NOT NULL AND char_length(btrim(l.v)) NOT BETWEEN 1 AND 40) THEN
     RAISE EXCEPTION 'INVALID_UNDERSTANDING_CAPTURE' USING ERRCODE='22023';
   END IF;
-  IF NOT public.post_response_owner_fence_v1(p_execution_id, p_attempt, 'UNDERSTANDING_CAPTURE_PROVIDER') THEN RETURN 'NO_OP'; END IF;
   SELECT * INTO execution_row FROM public.post_response_intelligence_executions e WHERE e.id = p_execution_id;
   -- 0186 E11 for a correction's label, by v4's test for an item's: on a voice turn a label word heard below T_HIGH, or any
   -- label once the turn's words are no longer known, is NOT ACCEPTED. Where v4 refuses the whole capture for an item label
   -- (the dispatcher then retries without the other people's items), the correction itself is kept and only its given label
-  -- is dropped: the successor's label then follows the no-label rule below (the old label, minus a replaced name).
+  -- is dropped: the successor's label then follows the no-label rule below (the old label, minus a stale name).
   labels_given := EXISTS (SELECT 1 FROM unnest(coalesce(p_correct_person_names, '{}') || coalesce(p_correct_person_relations, '{}')) l(v)
                            WHERE l.v IS NOT NULL);
   IF labels_given THEN
@@ -350,24 +441,50 @@ BEGIN
     END IF;
   END IF;
 
+  -- A correction of a COVERED compound in the same call that forgets or corrects one of its covering facts is subsumed:
+  -- it is not passed to v4, and the compound follows its fact (section 3, the disposition row names the cause) - the same
+  -- result whatever the order of the corrections.
+  IF correct_count > 0 THEN
+    keep := ARRAY(SELECT k FROM generate_series(1, correct_count) k
+                   WHERE NOT EXISTS (
+                     SELECT 1 FROM public.memory_compound_coverages c
+                      WHERE c.compound_memory_id = p_correct_memory_ids[k] AND c.user_id = execution_row.user_id
+                        AND c.covering_memory_ids && (coalesce(p_forget_memory_ids, '{}'::uuid[])
+                              || ARRAY(SELECT p_correct_memory_ids[j] FROM generate_series(1, correct_count) j WHERE j <> k)))
+                   ORDER BY k);
+    IF cardinality(keep) < correct_count THEN
+      c_ids := ARRAY(SELECT p_correct_memory_ids[k] FROM unnest(keep) WITH ORDINALITY u(k, o) ORDER BY u.o);
+      c_new := CASE WHEN p_correct_new_ids IS NULL THEN NULL ELSE ARRAY(SELECT p_correct_new_ids[k] FROM unnest(keep) WITH ORDINALITY u(k, o) ORDER BY u.o) END;
+      c_types := CASE WHEN p_correct_types IS NULL THEN NULL ELSE ARRAY(SELECT p_correct_types[k] FROM unnest(keep) WITH ORDINALITY u(k, o) ORDER BY u.o) END;
+      c_contents := CASE WHEN p_correct_contents IS NULL THEN NULL ELSE ARRAY(SELECT p_correct_contents[k] FROM unnest(keep) WITH ORDINALITY u(k, o) ORDER BY u.o) END;
+      c_importances := CASE WHEN p_correct_importances IS NULL THEN NULL ELSE ARRAY(SELECT p_correct_importances[k] FROM unnest(keep) WITH ORDINALITY u(k, o) ORDER BY u.o) END;
+      c_slots := CASE WHEN p_correct_slots IS NULL THEN NULL ELSE ARRAY(SELECT p_correct_slots[k] FROM unnest(keep) WITH ORDINALITY u(k, o) ORDER BY u.o) END;
+      c_temporals := CASE WHEN p_correct_temporals IS NULL THEN NULL ELSE ARRAY(SELECT p_correct_temporals[k] FROM unnest(keep) WITH ORDINALITY u(k, o) ORDER BY u.o) END;
+      c_names := ARRAY(SELECT p_correct_person_names[k] FROM unnest(keep) WITH ORDINALITY u(k, o) ORDER BY u.o);
+      c_relations := ARRAY(SELECT p_correct_person_relations[k] FROM unnest(keep) WITH ORDINALITY u(k, o) ORDER BY u.o);
+      correct_count := cardinality(keep);
+    END IF;
+  END IF;
+
   PERFORM public.post_response_owner_enter_v1(p_execution_id, p_attempt);
   v_result := public.complete_post_response_personal_capture_v4(p_execution_id, p_memory_ids, p_types, p_contents, p_importances,
     p_expires_at, p_slots, p_temporals, p_subjects, p_person_names, p_person_relations, p_index_memory_ids, p_index_slots,
     p_index_temporals, p_term_memory_ids, p_terms, p_reaffirmed_memory_ids, p_ended_memory_ids, p_forget_memory_ids,
-    p_correct_memory_ids, p_correct_new_ids, p_correct_types, p_correct_contents, p_correct_importances, p_correct_slots,
-    p_correct_temporals, p_confirmed_memory_ids);
+    c_ids, c_new, c_types, c_contents, c_importances, c_slots, c_temporals, p_confirmed_memory_ids);
 
   IF v_result = 'COMPLETED' THEN
     -- D-2: the label of every correction v4 applied in this execution (its CORRECT record names target and successor).
+    SELECT t.content INTO v_message FROM public.conversation_turns t
+     WHERE t.id = execution_row.source_turn_id AND t.user_id = execution_row.user_id;
     FOR i IN 1..correct_count LOOP
       CONTINUE WHEN NOT EXISTS (
         SELECT 1 FROM public.background_memory_commands c
          WHERE c.execution_id = p_execution_id AND c.user_id = execution_row.user_id AND c.kind = 'CORRECT'
-           AND c.target_memory_id = p_correct_memory_ids[i] AND c.new_memory_id = p_correct_new_ids[i]);
+           AND c.target_memory_id = c_ids[i] AND c.new_memory_id = c_new[i]);
       -- A label not accepted under E11 above counts as not given.
-      given_name := CASE WHEN labels_given THEN nullif(btrim(p_correct_person_names[i]), '') END;
-      given_relation := CASE WHEN labels_given THEN nullif(btrim(p_correct_person_relations[i]), '') END;
-      successor_subject := public.memory_subject_v1(execution_row.user_id, p_correct_new_ids[i]);
+      given_name := CASE WHEN labels_given THEN nullif(btrim(c_names[i]), '') END;
+      given_relation := CASE WHEN labels_given THEN nullif(btrim(c_relations[i]), '') END;
+      successor_subject := public.memory_subject_v1(execution_row.user_id, c_new[i]);
       IF successor_subject IS DISTINCT FROM 'OTHER' THEN
         -- The user's own fact never carries a person label (0173).
         IF given_name IS NOT NULL OR given_relation IS NOT NULL THEN
@@ -376,34 +493,47 @@ BEGIN
         CONTINUE;
       END IF;
       SELECT * INTO old_label FROM public.memory_person_labels l
-       WHERE l.memory_id = p_correct_memory_ids[i] AND l.user_id = execution_row.user_id;
+       WHERE l.memory_id = c_ids[i] AND l.user_id = execution_row.user_id;
       SELECT m.content INTO old_content FROM public.memories m
-       WHERE m.id = p_correct_memory_ids[i] AND m.user_id = execution_row.user_id;
-      new_name := coalesce(given_name, CASE
+       WHERE m.id = c_ids[i] AND m.user_id = execution_row.user_id;
+      -- A given name is taken unless it is stale; else the old name unless it is stale; else none.
+      new_name := CASE
+        WHEN given_name IS NOT NULL AND NOT public.memory_label_stale_v1(c_contents[i], old_content, v_message, given_name) THEN given_name
         WHEN old_label.person_name IS NOT NULL
-             AND public.memory_label_grounded_v1(old_content, old_label.person_name)
-             AND NOT public.memory_label_grounded_v1(p_correct_contents[i], old_label.person_name) THEN NULL
-        ELSE old_label.person_name END);
+             AND NOT public.memory_label_stale_v1(c_contents[i], old_content, v_message, old_label.person_name) THEN old_label.person_name
+        ELSE NULL END;
       new_relation := coalesce(given_relation, old_label.person_relation);
       IF new_name IS NULL AND new_relation IS NULL THEN
-        DELETE FROM public.memory_person_labels l WHERE l.memory_id = p_correct_new_ids[i] AND l.user_id = execution_row.user_id;
+        DELETE FROM public.memory_person_labels l WHERE l.memory_id = c_new[i] AND l.user_id = execution_row.user_id;
       ELSE
         INSERT INTO public.memory_person_labels AS l (memory_id, user_id, person_name, person_relation, execution_id)
-          VALUES (p_correct_new_ids[i], execution_row.user_id, new_name, new_relation, execution_row.id)
+          VALUES (c_new[i], execution_row.user_id, new_name, new_relation, execution_row.id)
           ON CONFLICT (memory_id) DO UPDATE SET person_name = EXCLUDED.person_name, person_relation = EXCLUDED.person_relation
           WHERE l.user_id = EXCLUDED.user_id AND l.execution_id = EXCLUDED.execution_id;
       END IF;
     END LOOP;
 
-    -- D-1: this turn's atomic facts (the capture's own ACTIVE Memories of this execution) and the coverage of this turn's
-    -- MEMORY_WRITE Memory. The compound stays ACTIVE; it only follows its facts from now on (section 3).
-    SELECT coalesce(array_agg(m.id ORDER BY m.id), '{}'), coalesce(array_agg(m.content ORDER BY m.id), '{}')
-      INTO atomic_ids, atomic_contents
-      FROM public.memories m
-      JOIN public.memory_subject_attributions a ON a.memory_id = m.id AND a.user_id = m.user_id
-     WHERE a.execution_id = p_execution_id AND a.user_id = execution_row.user_id
-       AND a.basis IN ('MODEL_ASSISTED_CAPTURE','MODEL_ASSISTED_RELATION_CAPTURE') AND m.status = 'ACTIVE';
-    IF cardinality(atomic_ids) >= 2 THEN
+    -- D-1: the cover parts are this turn's facts as the capture left them - its own new ACTIVE Memories, and the earlier
+    -- ACTIVE Memories it restated or confirmed (v4's durable result in this transaction: updatedMemoryIds, less the ended
+    -- ones) - never this execution's MEMORY_WRITE Memory. The compound stays ACTIVE; it only follows its facts (section 3).
+    SELECT coalesce(array_agg(x.id ORDER BY x.id), '{}'), coalesce(array_agg(x.content ORDER BY x.id), '{}')
+      INTO part_ids, part_contents
+      FROM (SELECT m.id, m.content FROM public.memories m
+              JOIN public.memory_subject_attributions a ON a.memory_id = m.id AND a.user_id = m.user_id
+             WHERE a.execution_id = p_execution_id AND a.user_id = execution_row.user_id
+               AND a.basis IN ('MODEL_ASSISTED_CAPTURE','MODEL_ASSISTED_RELATION_CAPTURE') AND m.status = 'ACTIVE'
+            UNION
+            SELECT m.id, m.content FROM public.memories m
+             WHERE m.user_id = execution_row.user_id AND m.status = 'ACTIVE'
+               AND (m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)
+               AND m.id IN (SELECT r.id::uuid FROM public.post_response_intelligence_effects e,
+                                   jsonb_array_elements_text(coalesce(e.result_payload -> 'updatedMemoryIds', '[]'::jsonb)) r(id)
+                             WHERE e.execution_id = p_execution_id AND e.effect_key = 'UNDERSTANDING_CAPTURE_PROVIDER')
+               AND NOT m.id = ANY (coalesce(p_ended_memory_ids, '{}'::uuid[]))
+               AND NOT EXISTS (SELECT 1 FROM public.memory_subject_attributions a
+                                WHERE a.memory_id = m.id AND a.user_id = m.user_id AND a.execution_id = p_execution_id
+                                  AND a.basis = 'FIRST_PERSON_CAPTURE')) x;
+    IF cardinality(part_ids) >= 2 THEN
       FOR compound IN
         SELECT m.id, m.content FROM public.memories m
           JOIN public.memory_subject_attributions a ON a.memory_id = m.id AND a.user_id = m.user_id
@@ -411,12 +541,12 @@ BEGIN
            AND m.status = 'ACTIVE'
            AND NOT EXISTS (SELECT 1 FROM public.memory_compound_coverages c WHERE c.compound_memory_id = m.id)
       LOOP
-        used := public.memory_compound_cover_v1(compound.content, atomic_contents);
-        CONTINUE WHEN used IS NULL;
+        used := public.memory_compound_cover_v1(compound.content, part_contents);
+        CONTINUE WHEN used IS NULL OR cardinality(used) > 8;
         INSERT INTO public.memory_compound_coverages (compound_memory_id, user_id, execution_id, covering_memory_ids, covering_keys)
         VALUES (compound.id, execution_row.user_id, p_execution_id,
-                ARRAY(SELECT atomic_ids[u] FROM unnest(used) WITH ORDINALITY AS x(u, o) ORDER BY x.o),
-                ARRAY(SELECT public.memory_equivalence_key_v1(atomic_contents[u]) FROM unnest(used) WITH ORDINALITY AS x(u, o) ORDER BY x.o));
+                ARRAY(SELECT part_ids[u] FROM unnest(used) WITH ORDINALITY AS x(u, o) ORDER BY x.o),
+                ARRAY(SELECT public.memory_equivalence_key_v1(part_contents[u]) FROM unnest(used) WITH ORDINALITY AS x(u, o) ORDER BY x.o));
       END LOOP;
     END IF;
   END IF;
@@ -429,13 +559,17 @@ END;$$;
 -- ---------------------------------------------------------------------------------------------------------------------
 ALTER FUNCTION public.memory_clause_words_v1(text) OWNER TO postgres;
 ALTER FUNCTION public.memory_compound_cover_v1(text,text[]) OWNER TO postgres;
-ALTER FUNCTION public.memory_label_grounded_v1(text,text) OWNER TO postgres;
+ALTER FUNCTION public.memory_clause_negator_v1(text) OWNER TO postgres;
+ALTER FUNCTION public.memory_label_occurrence_v1(text,text) OWNER TO postgres;
+ALTER FUNCTION public.memory_label_stale_v1(text,text,text,text) OWNER TO postgres;
 ALTER FUNCTION public.memory_settle_covered_compound_v1() OWNER TO postgres;
 ALTER FUNCTION public.complete_post_response_personal_capture_v6(uuid,uuid[],text[],text[],double precision[],timestamptz[],text[],text[],text[],text[],text[],uuid[],text[],text[],uuid[],text[],uuid[],uuid[],uuid[],uuid[],uuid[],text[],text[],double precision[],text[],text[],text[],text[],uuid[],integer) OWNER TO postgres;
 REVOKE ALL ON FUNCTION
   public.memory_clause_words_v1(text),
   public.memory_compound_cover_v1(text,text[]),
-  public.memory_label_grounded_v1(text,text),
+  public.memory_clause_negator_v1(text),
+  public.memory_label_occurrence_v1(text,text),
+  public.memory_label_stale_v1(text,text,text,text),
   public.memory_settle_covered_compound_v1(),
   public.complete_post_response_personal_capture_v6(uuid,uuid[],text[],text[],double precision[],timestamptz[],text[],text[],text[],text[],text[],uuid[],text[],text[],uuid[],text[],uuid[],uuid[],uuid[],uuid[],uuid[],text[],text[],double precision[],text[],text[],text[],text[],uuid[],integer)
 FROM PUBLIC, anon, authenticated, service_role;
@@ -450,7 +584,9 @@ DECLARE
   internal constant regprocedure[] := ARRAY[
     'public.memory_clause_words_v1(text)'::regprocedure,
     'public.memory_compound_cover_v1(text,text[])'::regprocedure,
-    'public.memory_label_grounded_v1(text,text)'::regprocedure,
+    'public.memory_clause_negator_v1(text)'::regprocedure,
+    'public.memory_label_occurrence_v1(text,text)'::regprocedure,
+    'public.memory_label_stale_v1(text,text,text,text)'::regprocedure,
     'public.memory_settle_covered_compound_v1()'::regprocedure];
   f regprocedure;
 BEGIN

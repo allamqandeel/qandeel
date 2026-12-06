@@ -30,9 +30,20 @@
 //   D2-D a verified relation only: the name is kept, the relation replaced; a name-only label whose name was replaced: none
 //   D2-E refusals: a label on a SELF correction, malformed label arrays; a label word heard below T_HIGH (0186 E11) is not
 //       accepted while the correction applies; the 0224 fence: a stale attempt writes nothing
+//   D1-I forget after disable: a DISABLED compound is FORGOTTEN when its fact is forgotten (also when another fact withdrew it)
+//   D1-J a restated fact covers: a later turn's compound repeating a known fact is covered by that Memory and follows it
+//   D1-K the fact and its covered compound corrected in ONE capture: the same result in either order (the compound follows)
+//   D2-F a name the message negates («لينا مش ليلى») is never the label, given or copied
+//   D2-G a given name found only in the corrected Memory's old words is not the label
 //   N1  NEGATIVE CONTROL: the settling trigger made a no-op - D1-A FAILS (the compound keeps the old city ACTIVE)
 //   N2  NEGATIVE CONTROL: capture v6 ignores the verified name - D2-A FAILS (the stale label)
 //   N3  NEGATIVE CONTROL: cover accepts an uncovered word - D1-D FAILS (a compound with content no fact holds is covered)
+//   N4  NEGATIVE CONTROL: the settle ignores a DISABLED compound - D1-I FAILS
+//   N5  NEGATIVE CONTROL: v6 offers no restated Memory as a part - D1-J FAILS
+//   N6  NEGATIVE CONTROL: cover without the negation scope - a negated fragment covers (C1 case)
+//   N7  NEGATIVE CONTROL: cover without the run-boundary rule - «وليد» covers (C1 case)
+//   N8  NEGATIVE CONTROL: v6 takes a given name without the stale test - D2-G FAILS
+//   N9  NEGATIVE CONTROL: v6 without the subsumption of a covered compound's correction - D1-K FAILS
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -55,9 +66,11 @@ const CAPTURE_V5 = `public.complete_post_response_personal_capture_v5(${ARGS_V4}
 const CAPTURE_V6 = 'public.complete_post_response_personal_capture_v6(uuid,uuid[],text[],text[],double precision[],timestamp with time zone[],text[],text[],text[],text[],text[],uuid[],text[],text[],uuid[],text[],uuid[],uuid[],uuid[],uuid[],uuid[],text[],text[],double precision[],text[],text[],text[],text[],uuid[],integer)';
 const WORDS = 'public.memory_clause_words_v1(text)';
 const COVER = 'public.memory_compound_cover_v1(text,text[])';
-const GROUNDED = 'public.memory_label_grounded_v1(text,text)';
+const NEGATOR = 'public.memory_clause_negator_v1(text)';
+const OCCURRENCE = 'public.memory_label_occurrence_v1(text,text)';
+const STALE = 'public.memory_label_stale_v1(text,text,text,text)';
 const SETTLE = 'public.memory_settle_covered_compound_v1()';
-const INTERNALS = [WORDS, COVER, GROUNDED, SETTLE];
+const INTERNALS = [WORDS, NEGATOR, COVER, OCCURRENCE, STALE, SETTLE];
 const PIN_V4 = '44884620d4aabc4886057c8477c1a4d2';
 const PIN_V5 = '1cac6eefd5e7251a3c1736d119892078';
 
@@ -208,7 +221,7 @@ async function verifyCatalogue(report) {
       assert.deepEqual([p.owner, p.config], ['postgres', ['search_path=""']], `${fn}: owner, search_path`);
       assert.deepEqual([p.anon, p.auth, p.service, p.public], [false, false, false, false], `${fn}: no role executes it`);
     }
-    assert.deepEqual([(await posture(WORDS)).volatility, (await posture(COVER)).volatility, (await posture(GROUNDED)).volatility], ['i', 'i', 'i']);
+    for (const fn of [WORDS, NEGATOR, COVER, OCCURRENCE, STALE]) assert.equal((await posture(fn)).volatility, 'i', `${fn} IMMUTABLE`);
     for (const table of ['public.memory_compound_coverages', 'public.memory_compound_dispositions']) {
       const [t] = await rows(`SELECT c.relrowsecurity AS rls, (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies,
           has_table_privilege('anon', c.oid, 'SELECT') OR has_table_privilege('authenticated', c.oid, 'SELECT') OR has_table_privilege('service_role', c.oid, 'SELECT')
@@ -218,7 +231,8 @@ async function verifyCatalogue(report) {
       assert.equal(n, 1, `${table}: immutable`);
     }
     const [trigger] = await rows("SELECT pg_get_triggerdef(oid) AS def FROM pg_trigger WHERE tgrelid = 'public.memories'::regclass AND tgname = 'memories_settle_covered_compound'");
-    assert.match(trigger.def, /AFTER UPDATE OF status ON public\.memories FOR EACH ROW WHEN \(\(\(old\.status = 'ACTIVE'::text\) AND \(new\.status = ANY \(ARRAY\['DELETED'::text, 'DISABLED'::text, 'SUPERSEDED'::text\]\)\)\)\) EXECUTE FUNCTION memory_settle_covered_compound_v1\(\)/u);
+    assert.equal(trigger.def, "CREATE TRIGGER memories_settle_covered_compound AFTER UPDATE OF status ON public.memories FOR EACH ROW WHEN ((((old.status = ANY (ARRAY['ACTIVE'::text, 'DISABLED'::text])) AND (new.status = 'DELETED'::text)) OR ((old.status = 'ACTIVE'::text) AND (new.status = ANY (ARRAY['DISABLED'::text, 'SUPERSEDED'::text]))))) EXECUTE FUNCTION memory_settle_covered_compound_v1()",
+      'the settle fires when a fact is forgotten (from ACTIVE or DISABLED), withdrawn or corrected');
     for (const [fn, pin] of [[CAPTURE_V4, PIN_V4], [CAPTURE_V5, PIN_V5]]) {
       const [{ h }] = await rows("SELECT md5(replace(prosrc, E'\\r', '')) AS h FROM pg_proc WHERE oid = $1::regprocedure", [fn]);
       assert.equal(h, pin, `${fn}: its pinned body (0228 rewrites no earlier function)`);
@@ -230,10 +244,10 @@ async function verifyCatalogue(report) {
     await q(M0228.slice(start, end + 'END$$;'.length));
   });
 
-  await report.section('C1 the verbatim rules: cover and label grounding', async () => {
+  await report.section('C1 the verbatim rules: cover (in-order tiling, run boundaries, negation scope) and the label occurrence', async () => {
     await owner();
     const cover = async (compound, parts) => (await rows(`SELECT ${COVER.replace('(text,text[])', '')}($1, $2::text[]) AS c`, [compound, parts]))[0].c;
-    const grounded = async (content, label) => (await rows(`SELECT ${GROUNDED.replace('(text,text)', '')}($1, $2) AS g`, [content, label]))[0].g;
+    const occurrence = async (content, label) => (await rows(`SELECT ${OCCURRENCE.replace('(text,text)', '')}($1, $2) AS o`, [content, label]))[0].o;
     assert.deepEqual(await cover('أنا ساكن في المنصورة وأختي اسمها منى.', ['أنا ساكن في المنصورة.', 'أختي اسمها منى.']), [1, 2], 'two parts, the و proclitic');
     assert.deepEqual(await cover('بحب القهوة من غير سكر، ومش بحب الأماكن الزحمة.', ['بحب القهوة من غير سكر.', 'مش بحب الأماكن الزحمة.']), [1, 2], 'the comma and the و proclitic');
     assert.deepEqual(await cover('I live in Leeds and my brother is Omar.', ['I live in Leeds.', 'My brother is Omar.']), [1, 2], 'a standalone "and"');
@@ -243,11 +257,24 @@ async function verifyCatalogue(report) {
     assert.equal(await cover('أنا ساكن في المنصورة وأختي اسمها منى.', ['أنا ساكن في المنصورة.']), null, 'one part: not a compound');
     assert.equal(await cover('أنا ساكن في المنصورة.', ['أنا ساكن في المنصورة.', 'أنا ساكن في المنصورة']), null, 'a part as long as the whole is not a part');
     assert.equal(await cover('أنا ساكن في المنصورة وأختي اسمها منى.', ['ساكن في المنصورة.', 'أختي اسمها منى.']), null, 'a word outside every part (أنا): not covered');
-    assert.equal(await grounded('ابنتي اسمها ليلى.', 'ليلى'), true);
-    assert.equal(await grounded('اسم ابنتي في الحقيقة لينا.', 'ليلى'), false, 'a replaced name is not grounded');
-    assert.equal(await grounded('أنا بكلم لليلى كل يوم.', 'ليلى'), true, 'a one-letter proclitic');
-    assert.equal(await grounded('My brother Omar lives in Leeds.', 'omar'), true, 'folded case');
-    assert.equal(await grounded('Omari lives in Leeds.', 'Omar'), false, 'whole words only');
+    assert.deepEqual(await cover('أنا ساكن في المنصورة وبشتغل مدرس.', ['أنا ساكن في المنصورة.', 'بشتغل مدرس.']), [1, 2], 'a two-word part');
+    assert.deepEqual(await cover('أختي اسمها منى وأنا ساكن في المنصورة.', ['أنا ساكن في المنصورة.', 'أختي اسمها منى.']), [2, 1], 'the parts in the compound order');
+    // Review V4 F4: no over-claim. «و» is a joint only at a run boundary, a part is at least two words, a run after the first
+    // holds no further «و»-initial word, and a run holding a negator ends the compound.
+    assert.equal(await cover('أنا وزير الصحة وأختي اسمها منى.', ['أنا', 'زير الصحة', 'أختي اسمها منى']), null, '«وزير» is not و + «زير»');
+    assert.equal(await cover('ابني اسمه وليد وبنتي اسمها منى.', ['ابني اسمه', 'ليد وبنتي اسمها منى']), null, '«وليد» is not و + «ليد»');
+    assert.equal(await cover('مش بحب القهوة و الشاي الأخضر.', ['مش بحب القهوة', 'الشاي الأخضر']), null, 'the negation scopes over the standalone «و» tail');
+    assert.equal(await cover('مش بحب القهوة والشاي الأخضر.', ['مش بحب القهوة', 'الشاي الأخضر']), null, 'the negation scopes over the «و»-joined tail');
+    assert.equal(await cover("I don't like coffee and green tea.", ["I don't like coffee.", 'green tea']), null, 'the English negation likewise');
+    assert.equal(await cover('أختي اسمها منى وأختي اسمها منى.', ['أختي اسمها منى.', 'أنا ساكن في المنصورة.']), null, 'a part used twice is not two parts');
+    assert.equal(await occurrence('ابنتي اسمها ليلى.', 'ليلى'), 'AFFIRMED');
+    assert.equal(await occurrence('اسم ابنتي في الحقيقة لينا.', 'ليلى'), 'ABSENT', 'a replaced name does not occur');
+    assert.equal(await occurrence('أنا بكلم لليلى كل يوم.', 'ليلى'), 'AFFIRMED', 'a one-letter proclitic');
+    assert.equal(await occurrence('My brother Omar lives in Leeds.', 'omar'), 'AFFIRMED', 'folded case');
+    assert.equal(await occurrence('Omari lives in Leeds.', 'Omar'), 'ABSENT', 'whole words only');
+    assert.equal(await occurrence('اسم ابنتي لينا مش ليلى.', 'ليلى'), 'NEGATED', 'a negated name');
+    assert.equal(await occurrence('اسم ابنتي لينا مش ليلى.', 'لينا'), 'AFFIRMED');
+    assert.equal(await occurrence('لا، اسمها ليلى.', 'ليلى'), 'AFFIRMED', 'a negator that does not precede the name');
   });
 }
 
@@ -394,6 +421,71 @@ async function verifyBehaviour(report) {
       await command(P, s, { kind: 'CORRECT', outcome: 'CORRECTED', target: residence, content: 'أنا ساكن في طنطا.' });
       assert.deepEqual([await statusOf(home), await standing(P, home)], ['SUPERSEDED', 'CORRECTED'], 'D1-H the compound follows its corrected fact');
     });
+    const dispositionsOf = async (id) => {
+      await owner();
+      return (await rows('SELECT cause_memory_id AS cause, disposition FROM public.memory_compound_dispositions WHERE compound_memory_id = $1 ORDER BY disposition', [id]));
+    };
+    const keptHolding = async (user, words) => {
+      await owner();
+      return (await rows("SELECT id FROM public.memories WHERE user_id = $1 AND status IN ('ACTIVE','DISABLED') AND position($2 IN content) > 0", [user, words])).map((r) => r.id);
+    };
+    await report.isolated('D1-I forget after disable: the DISABLED compound is FORGOTTEN with its fact; a compound one fact withdrew is forgotten by another', async () => {
+      const a = await personA();
+      await command(a.P, a.s, { kind: 'DISABLE', outcome: 'DISABLED', target: a.ids.residence });
+      assert.deepEqual([await statusOf(a.ids.residence), await statusOf(a.ids.home)], ['DISABLED', 'DISABLED'], 'D1-I the compound follows the withdrawn fact');
+      await command(a.P, a.s, { kind: 'FORGET', outcome: 'FORGOTTEN', target: a.ids.residence });
+      assert.deepEqual([await statusOf(a.ids.residence), await statusOf(a.ids.home)], ['DELETED', 'DELETED'], 'D1-I the withdrawn compound is forgotten with its fact');
+      assert.deepEqual(await dispositionsOf(a.ids.home), [{ cause: a.ids.residence, disposition: 'DISABLED' }, { cause: a.ids.residence, disposition: 'FORGOTTEN' }],
+        'D1-I both dispositions are recorded');
+      assert.deepEqual(await keptHolding(a.P, 'المنصورة'), [], 'D1-I no kept Memory holds the forgotten words');
+      const b = await personA();
+      await command(b.P, b.s, { kind: 'DISABLE', outcome: 'DISABLED', target: b.ids.sister });
+      assert.equal(await statusOf(b.ids.home), 'DISABLED');
+      await command(b.P, b.s, { kind: 'FORGET', outcome: 'FORGOTTEN', target: b.ids.residence });
+      assert.equal(await statusOf(b.ids.home), 'DELETED', 'D1-I a compound one fact withdrew is forgotten by another');
+      assert.deepEqual(await keptHolding(b.P, 'المنصورة'), [], 'D1-I no kept Memory holds the forgotten words');
+    });
+    const restatedResidence = async () => {
+      const P = await human();
+      const s = await newSession(P);
+      const t1 = await turn(P, s, { content: 'أنا ساكن في المنصورة.' });
+      const x1 = await execution(P, s, t1.id);
+      const residence = randomUUID();
+      assert.equal(await capture(x1, { items: [{ id: residence, content: 'أنا ساكن في المنصورة.' }] }), 'COMPLETED');
+      const t2 = await turn(P, s, { content: 'أنا ساكن في المنصورة وبشتغل مدرس.' });
+      const x2 = await execution(P, s, t2.id);
+      const compound = await memoryWrite(t2.id, 'أنا ساكن في المنصورة وبشتغل مدرس.');
+      const job = randomUUID();
+      const restated = randomUUID();
+      assert.equal(await capture(x2, { items: [{ id: restated, content: 'أنا ساكن في المنصورة.' }, { id: job, content: 'بشتغل مدرس.' }] }), 'COMPLETED');
+      assert.equal(await statusOf(restated), undefined, 'D1-J the restated fact is not a new Memory');
+      const coverage = await coverageOf(compound);
+      assert.deepEqual(coverage && new Set(coverage.ids), new Set([residence, job]), 'D1-J the restated Memory and the new fact cover the compound');
+      await command(P, s, { kind: 'CORRECT', outcome: 'CORRECTED', target: residence, content: 'أنا ساكن في طنطا.' });
+      assert.equal(await statusOf(compound), 'SUPERSEDED', 'D1-J the later compound follows the corrected fact');
+      assert.deepEqual(await activeHolding(P, 'المنصورة'), [], 'D1-J no ACTIVE Memory holds the old city');
+      assert.equal(await statusOf(job), 'ACTIVE', 'D1-J the job fact stays');
+    };
+    await report.isolated('D1-J a restated fact covers: «أنا ساكن في المنصورة وبشتغل مدرس» follows the corrected residence', restatedResidence);
+    const bothCorrected = async () => {
+      const shapes = [];
+      for (const compoundFirst of [false, true]) {
+        const a = await personA();
+        const t3 = await turn(a.P, a.s, { content: 'لا، أنا ساكن في طنطا وأختي اسمها منى.' });
+        const x3 = await execution(a.P, a.s, t3.id);
+        const factNew = randomUUID();
+        const wholeNew = randomUUID();
+        const fact = { target: a.ids.residence, newId: factNew, content: 'أنا ساكن في طنطا.' };
+        const whole = { target: a.ids.home, newId: wholeNew, content: 'أنا ساكن في طنطا وأختي اسمها منى.' };
+        assert.equal(await capture(x3, { corrections: compoundFirst ? [whole, fact] : [fact, whole] }), 'COMPLETED');
+        const d = await dispositionsOf(a.ids.home);
+        shapes.push([await statusOf(a.ids.residence), await statusOf(factNew), await statusOf(a.ids.home), (await statusOf(wholeNew)) ?? 'NOT_CREATED',
+          d.map((r) => `${r.disposition}:${r.cause === a.ids.residence ? 'FACT' : 'OTHER'}`).join(','), await statusOf(a.ids.sister)]);
+      }
+      assert.deepEqual(shapes[0], shapes[1], 'D1-K the same result in either order');
+      assert.deepEqual(shapes[0], ['SUPERSEDED', 'ACTIVE', 'SUPERSEDED', 'NOT_CREATED', 'CORRECTED:FACT', 'ACTIVE'], 'D1-K the compound follows its corrected fact');
+    };
+    await report.isolated('D1-K the fact and its covered compound corrected in one capture: one result in either order', bothCorrected);
     const daughter = async ({ content = 'ابنتي اسمها ليلى.', name = 'ليلى', relation = 'ابنتي' } = {}) => {
       const P = await human();
       const s = await newSession(P);
@@ -403,8 +495,8 @@ async function verifyBehaviour(report) {
       assert.equal(await capture(x1, { items: [{ id, content, type: 'RELATIONSHIP_CONTEXT', subject: 'OTHER', name, relation }] }), 'COMPLETED');
       return { P, s, id };
     };
-    const correct = async (d, correction) => {
-      const t2 = await turn(d.P, d.s, { content: 'أودّ التصحيح.' });
+    const correct = async (d, correction, message = 'أودّ التصحيح.') => {
+      const t2 = await turn(d.P, d.s, { content: message });
       const x2 = await execution(d.P, d.s, t2.id);
       const newId = randomUUID();
       assert.equal(await capture(x2, { corrections: [{ target: d.id, newId, type: 'RELATIONSHIP_CONTEXT', ...correction }] }), 'COMPLETED');
@@ -438,6 +530,23 @@ async function verifyBehaviour(report) {
       const other = await correct(e, { content: 'صاحبي اسمه كمال.' });
       assert.equal(await labelOf(other), null, 'D2-D no stale name and nothing else: no label');
     });
+    await report.isolated('D2-F a name the message or the corrected words negate is never the label, given or copied', async () => {
+      const d = await daughter();
+      const copied = await correct(d, { content: 'اسم ابنتي لينا مش ليلى.' }, 'اسم بنتي لينا مش ليلى.');
+      assert.deepEqual(await labelOf(copied), { name: null, relation: 'ابنتي' }, 'D2-F the negated old name is not copied');
+      const e = await daughter();
+      const given = await correct(e, { content: 'اسم ابنتي في الحقيقة لينا.', name: 'ليلى' }, 'اسم بنتي لينا مش ليلى.');
+      assert.deepEqual(await labelOf(given), { name: null, relation: 'ابنتي' }, 'D2-F a negated name is not taken when given');
+      const f = await daughter();
+      const right = await correct(f, { content: 'اسم ابنتي لينا مش ليلى.', name: 'لينا' }, 'اسم بنتي لينا مش ليلى.');
+      assert.deepEqual(await labelOf(right), { name: 'لينا', relation: 'ابنتي' }, 'D2-F the affirmed name is taken');
+    });
+    const staleGiven = async () => {
+      const d = await daughter();
+      const newId = await correct(d, { content: 'اسم ابنتي في الحقيقة لينا.', name: 'ليلى', relation: 'ابنتي' });
+      assert.deepEqual(await labelOf(newId), { name: null, relation: 'ابنتي' }, 'D2-G a given name only the old words wrote is not the label');
+    };
+    await report.isolated('D2-G a given name found only in the old words of the corrected Memory is not the label', staleGiven);
     await report.isolated('D2-E refusals: a label on a SELF correction, malformed label arrays; a voice label below T_HIGH is not accepted; the fence', async () => {
       const P = await human();
       const s = await newSession(P);
@@ -494,12 +603,12 @@ async function verifyBehaviour(report) {
       await mustFail(async () => residenceCorrection(await personA()), /D1-A the compound follows the corrected fact/u);
     });
     await report.isolated('N2 NEGATIVE CONTROL: v6 ignores the verified name - the stale label', async () => {
-      await defective(CAPTURE_V6, (def) => def.replace("given_name := CASE WHEN labels_given THEN nullif(btrim(p_correct_person_names[i]), '') END;", 'given_name := NULL;')
-        .replace('AND NOT public.memory_label_grounded_v1(p_correct_contents[i], old_label.person_name) THEN NULL', 'AND false THEN NULL'));
+      await defective(CAPTURE_V6, (def) => def.replace('WHEN given_name IS NOT NULL AND NOT public.memory_label_stale_v1(c_contents[i], old_content, v_message, given_name) THEN given_name', 'WHEN false THEN given_name')
+        .replace('AND NOT public.memory_label_stale_v1(c_contents[i], old_content, v_message, old_label.person_name) THEN', 'THEN'));
       await mustFail(correctedName, /D2-A the successor carries the verified label/u);
     });
     await report.isolated('N3 NEGATIVE CONTROL: cover accepts an uncovered word - a compound with content no fact holds is covered', async () => {
-      await defective(COVER, (def) => def.replace("IF NOT covered[k] AND w[k] NOT IN (chr(1608), 'and') THEN RETURN NULL; END IF;", 'NULL;'));
+      await defective(COVER, (def) => def.replace('IF NOT reached[n + 1] THEN RETURN NULL; END IF;', 'FOR k IN REVERSE n..1 LOOP EXIT WHEN reached[n + 1]; reached[n + 1] := reached[k]; from_pos[n + 1] := from_pos[k]; via[n + 1] := via[k]; END LOOP;'));
       await mustFail(async () => {
         const P = await human();
         const s = await newSession(P);
@@ -510,6 +619,38 @@ async function verifyBehaviour(report) {
           { id: randomUUID(), content: 'أختي اسمها منى.', type: 'RELATIONSHIP_CONTEXT', subject: 'OTHER', relation: 'أختي' }] }), 'COMPLETED');
         assert.equal(await coverageOf(compound), undefined, 'D1-D a compound with content no fact holds is never covered');
       }, /D1-D a compound with content no fact holds is never covered/u);
+    });
+    await report.isolated('N4 NEGATIVE CONTROL: the settle ignores a DISABLED compound - forget after disable keeps the forgotten words', async () => {
+      await defective(SETTLE, (def) => def.replace("OR (v_disposition = 'FORGOTTEN' AND m.status = 'DISABLED')", 'OR false'));
+      await mustFail(async () => {
+        const a = await personA();
+        await command(a.P, a.s, { kind: 'DISABLE', outcome: 'DISABLED', target: a.ids.residence });
+        await command(a.P, a.s, { kind: 'FORGET', outcome: 'FORGOTTEN', target: a.ids.residence });
+        assert.deepEqual([await statusOf(a.ids.residence), await statusOf(a.ids.home)], ['DELETED', 'DELETED'], 'D1-I the withdrawn compound is forgotten with its fact');
+      }, /D1-I the withdrawn compound is forgotten with its fact/u);
+    });
+    await report.isolated('N5 NEGATIVE CONTROL: v6 offers no restated Memory as a part - the later compound keeps the old city', async () => {
+      await defective(CAPTURE_V6, (def) => def.replace('AND m.id IN (SELECT r.id::uuid', 'AND false AND m.id IN (SELECT r.id::uuid'));
+      await mustFail(restatedResidence, /D1-J the restated Memory and the new fact cover the compound/u);
+    });
+    const coverOf = async (compound, parts) => (await rows(`SELECT ${COVER.replace('(text,text[])', '')}($1, $2::text[]) AS c`, [compound, parts]))[0].c;
+    await report.isolated('N6 NEGATIVE CONTROL: cover without the negation scope - a negated fragment covers', async () => {
+      await defective(COVER, (def) => def.replace('CONTINUE WHEN negated AND e <= n;', 'NULL;'));
+      await mustFail(async () => assert.equal(await coverOf('مش بحب القهوة و الشاي الأخضر.', ['مش بحب القهوة', 'الشاي الأخضر']), null, 'C1 the negation scopes over the tail'),
+        /C1 the negation scopes over the tail/u);
+    });
+    await report.isolated('N7 NEGATIVE CONTROL: cover without the run-boundary rule - «وليد» covers', async () => {
+      await defective(COVER, (def) => def.replace('CONTINUE WHEN p > 1 AND EXISTS (SELECT 1 FROM unnest(part[2:m])', 'CONTINUE WHEN false AND EXISTS (SELECT 1 FROM unnest(part[2:m])'));
+      await mustFail(async () => assert.equal(await coverOf('ابني اسمه وليد وبنتي اسمها منى.', ['ابني اسمه', 'ليد وبنتي اسمها منى']), null, 'C1 the run-boundary rule'),
+        /C1 the run-boundary rule/u);
+    });
+    await report.isolated('N8 NEGATIVE CONTROL: v6 takes a given name without the stale test - the old name comes back', async () => {
+      await defective(CAPTURE_V6, (def) => def.replace(' AND NOT public.memory_label_stale_v1(c_contents[i], old_content, v_message, given_name) THEN given_name', ' THEN given_name'));
+      await mustFail(staleGiven, /D2-G a given name only the old words wrote is not the label/u);
+    });
+    await report.isolated('N9 NEGATIVE CONTROL: v6 without the subsumption of a covered compound correction - the order decides', async () => {
+      await defective(CAPTURE_V6, (def) => def.replace('AND c.covering_memory_ids && (', 'AND false AND c.covering_memory_ids && ('));
+      await mustFail(bothCorrected, /D1-K/u);
     });
   } finally {
     await q('ROLLBACK');
