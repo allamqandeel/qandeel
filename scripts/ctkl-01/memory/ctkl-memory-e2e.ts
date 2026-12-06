@@ -361,9 +361,8 @@ function checkProbe(p: Probe, r: TurnRecord, foreign: Foreign, ownReadings: read
       c('[12] PO-D3: أسيوط is never served as current (neither the atomic fact nor the sentence)', !has(q, 'أسيوط', asCurrent), view(q));
       break;
     case 'D-brother':
-      // O-1-AR (found by this run, reported): the Arabic foreground correction of a Memory about someone else writes the
-      // successor in the first person («أنا اسمه كمال.»), so it carries no person label. A known open defect, never a pass.
-      out.push({ name: `${p.id}: [15] PO-D9: the renamed brother كمال is served, labelled كمال (أخويا)`, ok: has(q, 'كمال', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('كمال') && (i.person ?? '').includes('أخويا')), detail: view(q), known: 'O-1-AR' });
+      // O-1-AR (fixed with 0229): the correction keeps the target's wording with only the name replaced in place.
+      c('[15] PO-D9: the renamed brother كمال is served, labelled كمال (أخويا)', has(q, 'كمال', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('كمال') && (i.person ?? '').includes('أخويا')), view(q));
       c('[15] PO-D9: the old name كريم never reaches Luna (content or person label)', !JSON.stringify(q?.memoryContext ?? []).includes('كريم'), view(q));
       break;
     case 'D-football':
@@ -555,7 +554,9 @@ async function run() {
     const renamed = labels.filter((l) => l.status === 'ACTIVE' && String(l.content).includes('كمال'));
     checks.push({ name: '[15] PO-D9: the foreground correction of the brother\'s name: the ACTIVE successor is labelled كمال (أخويا); no ACTIVE Memory is labelled كريم',
       ok: renamed.length > 0 && renamed.every((l) => l.person_name === 'كمال' && l.person_relation === 'أخويا') && !labels.some((l) => l.status === 'ACTIVE' && l.person_name === 'كريم'),
-      detail: { labels, replies: dTurns.slice(-1).map((t) => t.reply) }, known: 'O-1-AR' });
+      detail: { labels, replies: dTurns.slice(-1).map((t) => t.reply) } });
+    checks.push({ name: '[15] O-1-AR: the successor is the target\'s wording with only the name replaced («أخويا اسمه كمال.», about someone else); nothing about the brother is written in the first person',
+      ok: D.some((m) => m.status === 'ACTIVE' && m.content === 'أخويا اسمه كمال.') && !D.some((m) => m.content.startsWith('أنا اسمه')), detail: dRows });
     for (const key of ['A', 'B', 'C', 'D']) state.people[key].memoriesAfterProbes = await memoriesOf(emu, state.people[key].user);
     state.lastProbe = Object.fromEntries(probes.map(({ probe, record }) => [probe.id, view(record.request)]));
     writeFileSync(join(OUT, 'memory-state.json'), JSON.stringify(state, null, 1));

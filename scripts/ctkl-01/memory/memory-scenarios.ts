@@ -152,9 +152,9 @@ export const PERSON_D: Person = { key: 'D', lang: 'EGYPTIAN_ARABIC', sessions: [
     // checkpoint shows the untouched clause (the brother) still served right after.
     { text: 'لا أنا مش ساكن في أسيوط، أنا ساكن في المنيا.' },
     { text: '2', checkpoint: ['D-brother'] },
-    // Case 15 (PO-D9): the foreground correction of the brother's name (a Memory about someone else). FINDING (reported,
-    // carried as the known defect O-1-AR): the Arabic correction grammar is first person only, so the successor's content
-    // becomes «أنا اسمه كمال.» (subject OTHER, no label to re-derive from); 0229's label rule never gets a usable successor.
+    // Case 15 (PO-D9): the foreground correction of the brother's name (a Memory about someone else). O-1-AR (fixed): the
+    // successor is the target's wording with only the name replaced in place, «أخويا اسمه كمال.» (subject OTHER), and
+    // 0229's label rule re-derives كمال (أخويا) from it.
     { text: 'لا مش اسمه كريم، اسمه كمال.' },
   ],
 ] };
