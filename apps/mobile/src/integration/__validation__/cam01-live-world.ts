@@ -15,7 +15,7 @@
  *
  * The script (every topic, name and Reading is SYNTHETIC validation text, never Product copy):
  *   baseline  three topics already known (Work, Family, Health), near the centre;
- *   step 1    topic A established far off the glass      → the guided camera approaches it (THREAD);
+ *   step 1    topic A established at the glass's edge    → the guided camera approaches it (THREAD);
  *   step 2    knowledge added to A                       → HOLD (A is already in view: its own growth shows it);
  *   step 3    topic B, established in ANOTHER conversation, newly visible elsewhere → no formation, no move;
  *   step 4    a relation A–B established                 → reveal both, then (after the hold) follow to B;
@@ -32,7 +32,10 @@ import { sessionPosition } from '../../state';
 import { harness, settle, SESSION_A, type IntegrationHarness } from '../__fixtures__/integration';
 import type { IntegrationSessionRuntime } from '../runtime/integration-runtime';
 
-/** A world unit: topics a quarter of it apart are on the glass together at WORLD; two of them apart are not. */
+/**
+ * A world unit. On a phone at WORLD (scale 1) one glass point is 8192 units, so the glass is about ±1.7 units wide: every
+ * topic below is drawn at WORLD, and A and B are far enough apart that the reveal of their relation is a real zoom out.
+ */
 const STEP = 1_000_000;
 /** Another conversation of the same person (where topic B was established). */
 const OTHER_SESSION = 'ca301000-0000-4000-8000-000000000002';
@@ -54,12 +57,12 @@ const TOPICS: readonly ScriptTopic[] = [
   { id: 'thread-work', x: 0, y: -STEP / 8, name: w('Work (synthetic)', 'العمل (تجريبي)'), establishedSp: 2, visibleFrom: 2 },
   { id: 'thread-family', x: STEP / 4, y: STEP / 10, name: w('Family (synthetic)', 'العائلة (تجريبي)'), establishedSp: 3, visibleFrom: 3 },
   { id: 'thread-health', x: -STEP / 4, y: STEP / 12, name: w('Health (synthetic)', 'الصحة (تجريبي)'), establishedSp: 4, visibleFrom: 4 },
-  // Topic A: established by step 1, far off the glass to the right.
-  { id: 'thread-a', x: 2 * STEP, y: -STEP / 3, name: w('Moving abroad (synthetic)', 'السفر للخارج (تجريبي)'), establishedSp: 7, visibleFrom: 7 },
+  // Topic A: established by step 1, at the right edge of the WORLD glass.
+  { id: 'thread-a', x: STEP * 1.2, y: -STEP * 0.6, name: w('Moving abroad (synthetic)', 'السفر للخارج (تجريبي)'), establishedSp: 7, visibleFrom: 7 },
   // Topic B: established in another conversation; newly visible at step 3, elsewhere (bottom left).
-  { id: 'thread-b', x: -STEP * 1.5, y: STEP, name: w('a personal loss — 1 October (synthetic)', 'خسارة شخصية — 1 أكتوبر (تجريبي)'), establishedSp: null, visibleFrom: 9 },
+  { id: 'thread-b', x: -STEP * 1.2, y: STEP * 0.9, name: w('a personal loss — 1 October (synthetic)', 'خسارة شخصية — 1 أكتوبر (تجريبي)'), establishedSp: null, visibleFrom: 9 },
   // Topic C: established by step 5, above.
-  { id: 'thread-c', x: STEP / 2, y: -STEP * 1.4, name: w('A new job offer (synthetic)', 'عرض عمل جديد (تجريبي)'), establishedSp: 11, visibleFrom: 11 },
+  { id: 'thread-c', x: STEP * 0.3, y: -STEP * 1.8, name: w('A new job offer (synthetic)', 'عرض عمل جديد (تجريبي)'), establishedSp: 11, visibleFrom: 11 },
 ];
 
 /** Knowledge added to A at step 2: one Reading bound to it. */
@@ -76,7 +79,7 @@ export interface Cam01Step {
 }
 
 export const CAM01_STEPS: readonly Cam01Step[] = [
-  { head: 7, label: 'topic A established (far right)', expect: 'approach A' },
+  { head: 7, label: 'topic A established (right edge)', expect: 'approach A' },
   { head: 8, label: 'knowledge added to A', expect: 'hold (A already in view)' },
   { head: 9, label: 'topic B "a personal loss — 1 October" newly visible (other conversation)', expect: 'no move' },
   { head: 10, label: 'relation A–B established', expect: 'reveal A and B, hold, then follow to B' },

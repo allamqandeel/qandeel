@@ -120,8 +120,11 @@ function LiveControls({ live }: { readonly live: Cam01Live }) {
     if (busy.current) return;
     busy.current = true;
     try {
-      const step = await live.next();
-      if (step !== null) { setCommitted(live.committed()); setStepAt(Date.now()); }
+      // The step is committed synchronously (the store ingests before the read is awaited): the readout names it at once.
+      const reading = live.next();
+      setCommitted(live.committed());
+      setStepAt(Date.now());
+      await reading;
     } finally { busy.current = false; }
   }, [live]);
 
