@@ -206,15 +206,26 @@ and that `XAUTOCLAIM` really transferred ownership to the production consumer.
 
 - **F2** a pre-existing `CLAIMED` provider effect — produced by the canonical
   crash window between the durable claim and the typed completion — is
-  RECLAIMED through the real seam and recovers through the existing
-  `QUARANTINED / INDETERMINATE_EFFECT / EFFECT_RECOVERY` fail-safe with **zero
-  new provider calls** and a slot that is never refunded.
+  RECLAIMED through the real seam and, under CROSS-TOPIC-KNOWLEDGE-LINKS-01
+  C-16 (`0224`), recovered ONCE by the fenced current owner (the execution's
+  re-acquired attempt): the Association is requested exactly once more (at most
+  two requests per effect), the turn's outstanding effects run once each, the
+  completed `MEMORY_WRITE` is never replayed, exactly one durable row exists
+  per effect and the spent provider set stays the QIR-005 budget.
+- **F2X** the fail-safe quarantine: when that one recovery is itself
+  interrupted, the next delivery ends `QUARANTINED / INDETERMINATE_EFFECT /
+  ASSOCIATION_PROVIDER_RECOVERY_EXHAUSTED` with **zero new provider calls** and
+  the spent set unchanged — there is no third request. It runs as its own user
+  (Association runs only on fresh evidence); E4 covers both turns.
 - **F3** the canonical post-provider/persistence durable checkpoint is
-  RECLAIMED through the same real seam, and the outstanding Confidence/Gap work
-  completes without replaying Memory, Association, Intent, Candidate, or
-  Hypothesis persistence/version advance.
+  RECLAIMED through the same real seam (for its own user, so its candidate is
+  the user's first and the Confidence work is genuinely outstanding), and the
+  outstanding Confidence/Gap work completes without replaying Memory,
+  Association, Intent, Candidate, or Hypothesis persistence/version advance.
 - **F4** across original delivery plus reclaim/redelivery, each registered
-  provider effect is spent at most once and the total stays at most three.
+  provider effect holds at most one durable row and the spent slot set stays at
+  most three; C-16's one recovery request per effect is the only extra
+  transport. H counts four real reclaims (F2, F2X twice, F3).
 
 The pre-existing `verify:post-response-dispatch:integration` verifier proves raw
 Redis `XAUTOCLAIM` directly; QIR-007 additionally proves the **production
