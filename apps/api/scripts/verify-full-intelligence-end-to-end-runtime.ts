@@ -943,12 +943,27 @@ async function main(): Promise<void> {
     assert.equal(firstHypothesisContext.candidateHypothesisCount, 1);
     assert.equal(firstHypothesisContext.includedHypothesisCount, 1);
     assert.equal(firstHypothesisContext.truncated, false);
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-05, 0218 / 0227): each item now carries its grounding days and Topic, read on
+    // the context's ONE clock - formedOn / lastRevisedOn from the Reading's stored instants, fromConversationOn from its
+    // Session's start. They are derived here from the stored rows in the context's own stated zone, never from a guessed clock.
+    const groundingZone = firstHypothesisContext.timeZone ?? 'UTC';
+    const groundingDay = (instant: string): string => {
+      const part = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: groundingZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(new Date(instant)).map(({ type, value }) => [type, value]));
+      return `${part.year}-${part.month}-${part.day}`;
+    };
+    const [seededInstants] = await db.observer<{ created_at: string; updated_at: string; session_started_at: string }>(
+      `SELECT h.created_at::text AS created_at, h.updated_at::text AS updated_at, s.created_at::text AS session_started_at
+         FROM public.hypotheses h JOIN public.conversation_sessions s ON s.id = $2 WHERE h.id = $1`, [seededHypothesisId, sessionId]);
+    assert.ok(seededInstants, 'the seeded Hypothesis and its Session are readable to the observer');
     assert.deepEqual(firstHypothesisContext.hypotheses, [{
       statement: SEEDED_HYPOTHESIS_STATEMENT, type: 'CAUSAL', domain: 'GENERAL', scope: sessionScope,
       origin: 'SYSTEM_GENERATED', status: 'CANDIDATE', hypothesisVersion: 1,
       currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0,
       assumptions: [SEEDED_HYPOTHESIS_ASSUMPTION], disconfirmingConditions: [],
       confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION', targetVersion: 1 },
+      formedOn: groundingDay(seededInstants!.created_at), lastRevisedOn: groundingDay(seededInstants!.updated_at),
+      fromConversationOn: groundingDay(seededInstants!.session_started_at), topic: null,
     }], 'the seeded Hypothesis is consumed at version 1 with no current-version Confidence');
 
     // Recommendation grounding: real transform, coverage NONE (coverage only —
