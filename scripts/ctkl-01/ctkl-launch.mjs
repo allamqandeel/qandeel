@@ -12,6 +12,17 @@
 //                                                                          the 0223 capture-order check: <dir>/aea-requests.json,
 //                                                                          written by ctkl-aea-luna.ts, one phase per run)
 //                                                                          PAID, inside the USD 1.00 cap
+//   --stages=acceptance --db=<fresh disposable db> [--acceptance-phases=learn,recall,verify] [--acceptance-ceiling-usd=0.35]
+//                                                                          CTKL-01 Task 6 E: the integrated acceptance scenario
+//                                                                          (scripts/ctkl-01/acceptance/): the production AppModule
+//                                                                          with REAL providers over the disposable database, one
+//                                                                          guarded process per phase (learn ends by design at its
+//                                                                          interruption, exit 75; recall is a NEW process; verify
+//                                                                          sends nothing and may be re-run alone). Results in
+//                                                                          <scratch>/<mode>/acceptance/. It must be the only stage.
+//                                                                          Its own ceiling (default USD 0.35, never above the cap)
+//                                                                          refuses any further provider request of the stage once
+//                                                                          its settled spend reaches it.
 //
 // 1. Builds the child's environment from an allow-list (OS basics, the declared qualification mode, MODEL_PROVIDER=openai,
 //    hybrid retrieval ON - READING_EMBEDDINGS=openai and READING_MEANING_DOOR=open, so any production loader in the child
@@ -44,15 +55,25 @@ const modes = ['--guard-test', '--simulated', '--paid'].filter((m) => args.inclu
 if (modes.length !== 1) refuse('usage: --guard-test | --simulated | --paid --confirm-cap-usd=1.00 [--scratch=<dir>] [--stages=embed,reply,roles]');
 const mode = modes[0].slice(2);
 const known = new Set(['--guard-test', '--simulated', '--paid']);
-for (const a of args) if (!known.has(a) && !/^--(?:scratch|stages|confirm-cap-usd)=/u.test(a)) refuse(`unknown argument ${a}`);
+for (const a of args) if (!known.has(a) && !/^--(?:scratch|stages|confirm-cap-usd|db|acceptance-phases|acceptance-ceiling-usd)=/u.test(a)) refuse(`unknown argument ${a}`);
 const scratch = opt('scratch') ?? process.env.CTKL_SCRATCH;
 if (!scratch || !isAbsolute(scratch)) refuse('--scratch=<absolute dir> (or CTKL_SCRATCH) is required');
 const stages = opt('stages') ?? process.env.CTKL_STAGES ?? 'embed,reply,roles';
-if (!/^(?:embed|reply|roles|calibrate|e2e|aea|usefulness|memory)(?:,(?:embed|reply|roles|calibrate|e2e|aea|usefulness|memory))*$/u.test(stages)) refuse('--stages must list embed, reply, roles, calibrate, e2e, aea, usefulness and/or memory');
+if (!/^(?:embed|reply|roles|calibrate|e2e|aea|usefulness|memory|acceptance)(?:,(?:embed|reply|roles|calibrate|e2e|aea|usefulness|memory|acceptance))*$/u.test(stages)) refuse('--stages must list embed, reply, roles, calibrate, e2e, aea, usefulness, memory and/or acceptance');
+// CTKL-01 Task 6 E: the acceptance stage runs alone, on a named disposable database (the driver refuses one that is not fresh).
+const acceptance = stages.split(',').includes('acceptance');
+if (acceptance && stages !== 'acceptance') refuse('--stages=acceptance must be the only stage');
+const acceptanceDb = opt('db');
+if (acceptance && !/^[a-z][a-z0-9]*_[a-z0-9_]+$/u.test(acceptanceDb ?? '')) refuse('--stages=acceptance needs --db=<the fresh disposable database on 127.0.0.1:55561>');
+if (!acceptance && (acceptanceDb !== undefined || opt('acceptance-phases') !== undefined || opt('acceptance-ceiling-usd') !== undefined)) refuse('--db / --acceptance-phases / --acceptance-ceiling-usd belong to --stages=acceptance');
+const acceptanceCeilingUsd = opt('acceptance-ceiling-usd') ?? '0.35';
+if (acceptance && !(/^0\.\d{1,4}$/u.test(acceptanceCeilingUsd) && Number(acceptanceCeilingUsd) > 0)) refuse('--acceptance-ceiling-usd must be a USD figure between 0 and 1 (e.g. 0.35)');
+const acceptancePhases = (opt('acceptance-phases') ?? 'learn,recall,verify').split(',');
+if (acceptance && !/^(?:learn,recall,verify|learn,recall|learn|recall,verify|recall|verify)$/u.test(acceptancePhases.join(','))) refuse('--acceptance-phases must be an ordered subset of learn,recall,verify');
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
-const PASS = /^(?:CTKL_(?:EMBED_DIMS|REPLY_CASES|SWEEP_REPEATS|ROLE_TIMEOUTS|ROLE_REPEATS|ROLE_EFFORTS|MAX_ATTEMPTS)|[A-Z_]+_REASONING_EFFORT|READING_MEANING_DOOR)$/u;
+const PASS = /^(?:CTKL_(?:EMBED_DIMS|REPLY_CASES|SWEEP_REPEATS|ROLE_TIMEOUTS|ROLE_REPEATS|ROLE_EFFORTS|MAX_ATTEMPTS|SIMULATED_DUMP)|[A-Z_]+_REASONING_EFFORT|READING_MEANING_DOOR)$/u;
 const baseEnv = () => {
   const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
   // Hybrid retrieval is ON in every evaluation child; the operator's own READING_MEANING_DOOR (closed = the lexical baseline) wins.
@@ -111,9 +132,24 @@ log(`${mode.toUpperCase()} run; head ${head}; stages ${stages}; cap USD ${CAP_US
 const env = { ...baseEnv(), OPENAI_API_KEY: key, CTKL_SPEND_STATE: spendState, CTKL_RESULT: resultPath, CTKL_REVIEW_PACKET: reviewPath, CTKL_STAGES: stages,
   CTKL_RUN_LABEL: `ctkl01-${mode}-${stamp}`, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}) };
 key = '';
-const child = node(mode === 'simulated' ? [GUARD, SIMULATED] : [GUARD], tsNode, env);
+let code;
+if (acceptance) {
+  // One guarded child per phase, on the SAME spend state (the cap holds across them). The database is reached only through
+  // the guard's declared disposable address (CTKL_DISPOSABLE_DB); the key stays in these children's environment only.
+  const acceptanceDir = join(dir, 'acceptance');
+  mkdirSync(acceptanceDir, { recursive: true });
+  const driver = [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(HERE, 'acceptance', 'ctkl-acceptance.ts')];
+  code = 0;
+  for (const phase of acceptancePhases) {
+    log(`acceptance phase ${phase}`);
+    const phaseEnv = { ...env, CTKL_DISPOSABLE_DB: '127.0.0.1:55561', CTKL_ACCEPTANCE_DB: acceptanceDb, CTKL_ACCEPTANCE_DIR: acceptanceDir, CTKL_ACCEPTANCE_CEILING_USD: acceptanceCeilingUsd, CTKL_RUN_LABEL: `${env.CTKL_RUN_LABEL}-acceptance-${phase}` };
+    const r = node(mode === 'simulated' ? [GUARD, SIMULATED] : [GUARD], [...driver, `--phase=${phase}`], phaseEnv);
+    const designed = phase === 'learn' && r.status === 75 && existsSync(join(acceptanceDir, 'learn-interruption.json'));
+    log(`acceptance phase ${phase} exited ${r.status}${designed ? ' (the designed interruption)' : ''}`);
+    if (!(r.status === 0 || designed)) { code = r.status ?? 1; break; }
+  }
+} else code = node(mode === 'simulated' ? [GUARD, SIMULATED] : [GUARD], tsNode, env).status ?? 1;
 env.OPENAI_API_KEY = '';
-const code = child.status ?? 1;
 
 // Summary: stage costs and the spend totals (numbers only).
 if (existsSync(resultPath)) {
