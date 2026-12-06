@@ -364,7 +364,7 @@ describe('ConversationOrchestratorService', () => {
       triggerClassification: { classification: 'TRIGGER', reason: 'EXPLICIT_WHY_SELF' },
       eligibleEvidence,
     } as never);
-    hypothesisExtraction.extract.mockResolvedValue({ status: 'NOT_AUTHORIZED', reason: 'PROVIDER_TIMEOUT' });
+    hypothesisExtraction.extract.mockResolvedValue({ status: 'NOT_AUTHORIZED', reason: 'PROVIDER_FAILED' });
 
     await expect(orchestrator.orchestrate('token', 'user', userTurn)).resolves.toEqual({
       userTurn: completedUser, assistantTurn: assistant,

@@ -40,6 +40,7 @@ import { DatabasePostResponseBackgroundGate } from '../live-analysis/post-respon
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
 import { DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS } from '../hypothesis/hypothesis-candidate-generator-provider.config';
 import { DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS } from '../hypothesis/hypothesis-intent-extraction-provider.config';
+import { HypothesisIntentExtractionProviderError } from '../hypothesis/hypothesis-intent-extraction-provider.types';
 import { DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS } from '../hypothesis/hypothesis-evidence-association-provider.config';
 import { DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS } from '../personal-understanding/personal-understanding-capture-provider.config';
 
@@ -335,7 +336,7 @@ function buildDispatcher(acct: Accounting, ledger: FakeLedger, profileOf: (turnI
     },
   };
   const extraction = { extract: async (input: { currentTurn: { id: string; sessionId: string } }) => {
-    if (!await acct.provider('10 intent', latency('INTENT', input.currentTurn.id), DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS)) return { status: 'NOT_AUTHORIZED', reason: 'PROVIDER_TIMEOUT' };
+    if (!await acct.provider('10 intent', latency('INTENT', input.currentTurn.id), DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS)) throw new HypothesisIntentExtractionProviderError('TIMEOUT'); /* CTKL-01 Task 6 PO-A1: the real service re-throws a transport failure */
     const sessionId = input.currentTurn.sessionId;
     // A canonical intent the durable recovery accepts (a redelivery recovers it with zero provider calls).
     return { status: 'AUTHORIZED', intent: { problem: { text: 'p', source: 'CURRENT_USER_TURN', sourceTurnId: input.currentTurn.id }, domain: 'GENERAL', scope: { kind: 'CONVERSATION_SESSION', sessionId, serialized: `CONVERSATION_SESSION:${sessionId}` }, evidenceIds: [`memory:${randomUUID()}`] } };

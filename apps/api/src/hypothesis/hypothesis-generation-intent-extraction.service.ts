@@ -60,8 +60,11 @@ export class HypothesisGenerationIntentExtractionService {
       if (!(error instanceof HypothesisIntentExtractionProviderError)) {
         return { status: 'NOT_AUTHORIZED', reason: 'PROVIDER_FAILED' };
       }
-      if (error.code === 'UNAVAILABLE') return { status: 'NOT_AUTHORIZED', reason: 'PROVIDER_UNAVAILABLE' };
-      if (error.code === 'TIMEOUT') return { status: 'NOT_AUTHORIZED', reason: 'PROVIDER_TIMEOUT' };
+      // CTKL-01 Task 6 (PO-A1, 2026-12-06): a TRANSPORT-class failure (the adapter's typed TIMEOUT or UNAVAILABLE) is a
+      // recoverable interruption, not an answer: re-thrown unchanged so the dispatcher's fenced recovery (0224 / 0230)
+      // requests the Intent again within the existing bounds. Refusals, schema / validation failures and any untyped error
+      // stay a durable NOT_AUTHORIZED, exactly as before.
+      if (error.code === 'UNAVAILABLE' || error.code === 'TIMEOUT') throw error;
       if (error.code === 'INVALID_STRUCTURED_OUTPUT') {
         return { status: 'NOT_AUTHORIZED', reason: 'INVALID_PROVIDER_OUTPUT' };
       }

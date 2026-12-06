@@ -1,6 +1,7 @@
 import { AiProviderCallAccountingUnavailableError } from '../ai-usage/ai-provider-call-accounting';
 import { HypothesisCandidateGeneratorError } from '../hypothesis/hypothesis-candidate-generator-provider.types';
 import { HypothesisEvidenceAssociationProviderError } from '../hypothesis/hypothesis-evidence-association-provider.types';
+import { HypothesisIntentExtractionProviderError } from '../hypothesis/hypothesis-intent-extraction-provider.types';
 import { PersonalUnderstandingCaptureProviderError } from '../personal-understanding/personal-understanding.types';
 import { PostResponseDatabaseError } from './post-response-database-error';
 
@@ -24,7 +25,10 @@ export function isRecoverableInterruption(error: unknown): boolean {
   if (error instanceof AiProviderCallAccountingUnavailableError) return true;
   if (error instanceof HypothesisCandidateGeneratorError
     || error instanceof HypothesisEvidenceAssociationProviderError
-    || error instanceof PersonalUnderstandingCaptureProviderError) {
+    || error instanceof PersonalUnderstandingCaptureProviderError
+    // CTKL-01 Task 6 (PO-A1): the Intent extraction now surfaces its transport failures too (it used to settle them as a
+    // durable NOT_AUTHORIZED), as the capture does (it used to settle them as NO_UNDERSTANDING_RECORDED).
+    || error instanceof HypothesisIntentExtractionProviderError) {
     return error.code === 'TIMEOUT' || error.code === 'UNAVAILABLE';
   }
   return false;

@@ -5,9 +5,9 @@ import type {
 } from './hypothesis-generation-intent-authority.types';
 import type { HypothesisTriggerReason } from './hypothesis-generation-trigger-classification.types';
 
+// CTKL-01 Task 6 (PO-A1): PROVIDER_UNAVAILABLE and PROVIDER_TIMEOUT are retired - a transport failure is re-thrown as the
+// provider's typed error (a recoverable interruption), never settled as NOT_AUTHORIZED.
 export type HypothesisGenerationIntentExtractionFailureReason =
-  | 'PROVIDER_UNAVAILABLE'
-  | 'PROVIDER_TIMEOUT'
   | 'INVALID_PROVIDER_OUTPUT'
   | 'PROVIDER_FAILED'
   | 'AUTHORITY_REJECTED'

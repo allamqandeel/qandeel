@@ -73,6 +73,7 @@ import { HypothesisGenerationIntentExtractionService } from '../../../apps/api/s
 import { HypothesisGenerationRequestAssemblerService } from '../../../apps/api/src/hypothesis/hypothesis-generation-request-assembler.service';
 import { HypothesisEvidenceAssociationAuthorityService } from '../../../apps/api/src/hypothesis/hypothesis-evidence-association-authority.service';
 import { HypothesisEvidenceAssociationProviderError } from '../../../apps/api/src/hypothesis/hypothesis-evidence-association-provider.types';
+import { HypothesisIntentExtractionProviderError } from '../../../apps/api/src/hypothesis/hypothesis-intent-extraction-provider.types';
 import { RecommendationGroundingService } from '../../../apps/api/src/recommendation/recommendation-grounding.service';
 import { InteractionPreferencesRepository } from '../../../apps/api/src/interaction-preferences/interaction-preferences.repository';
 import { InteractionPreferencesService } from '../../../apps/api/src/interaction-preferences/interaction-preferences.service';
@@ -156,7 +157,7 @@ function compose(emu: PostgrestEmulator, behaviour: Behaviour = {}) {
     return model('UNDERSTANDING_CAPTURE_PROVIDER', () => ({ facts: [], memories: [], context: [], commands: [] }) as PersonalUnderstandingCaptureOutputV3,
       () => new PersonalUnderstandingCaptureProviderError(behaviour.fail === 'UNDERSTANDING_CAPTURE_PROVIDER' && process.env.OCA_FAIL_CODE ? process.env.OCA_FAIL_CODE as never : 'TIMEOUT'));
   } };
-  const intent = { async extract() { return model('INTENT_PROVIDER', () => ({ reflectiveIntent: false as const })); } };
+  const intent = { async extract() { return model('INTENT_PROVIDER', () => ({ reflectiveIntent: false as const }), () => new HypothesisIntentExtractionProviderError((process.env.OCA_FAIL_CODE || 'TIMEOUT') as never)); } };
   const associationProvider = { async propose() { return model('ASSOCIATION_PROVIDER', () => [], () => new HypothesisEvidenceAssociationProviderError((process.env.OCA_FAIL_CODE || 'TIMEOUT') as never)); } };
   const candidate = { async generate() { throw new Error('OCA: the candidate generator is never reached (no reflective intent)'); } };
   const bgData = new BackgroundIntelligenceDataApiService();
@@ -295,16 +296,25 @@ const CASES: Case[] = [
   { id: 'K8', title: 'INTENT: every instance dies - the bound: the delivery ceiling (0022 attempt 5) ends it, requests bounded', steps: [kill('INTENT_PROVIDER'), kill('INTENT_PROVIDER'), kill('INTENT_PROVIDER'), kill('INTENT_PROVIDER'), {}],
     check: (r) => [...(r.execution.state === 'QUARANTINED' && r.execution.outcome === 'INDETERMINATE_EFFECT' ? [] : [`execution ${JSON.stringify(r.execution)} (expected the ceiling quarantine)`]),
       ...(count(r, 'INTENT_PROVIDER') <= 4 ? [] : [`INTENT requests ${count(r, 'INTENT_PROVIDER')} > 4`]), ...(r.execution.attempt_count === 5 ? [] : ['attempt 5'])] },
-  // K9 records a CONTRACT boundary, not a recovery: the Personal Understanding capture SETTLES a provider failure (CP2 contract
-  // section 7.4 R3, audit PROVIDER_FAILED), so a typed TIMEOUT never reaches C-16's recovery there. Changing that is a product
-  // decision (reported in the Task 6 OC stream A report), so the harness asserts today's contract: one request, nothing recovered.
-  { id: 'K9', title: 'UNDERSTANDING: a typed TIMEOUT (no death) is SETTLED by the capture contract (CP2 7.4 R3) - one request, no recovery', steps: [{ fail: 'UNDERSTANDING_CAPTURE_PROVIDER' }, {}],
-    check: (r) => [...completed(r, ['UNDERSTANDING_CAPTURE_PROVIDER', 'INTENT_PROVIDER']), ...(count(r, 'UNDERSTANDING_CAPTURE_PROVIDER') === 1 ? [] : [`capture requests ${count(r, 'UNDERSTANDING_CAPTURE_PROVIDER')} (expected 1: the contract settles the failure)`]), ...(r.redrives.length === 0 ? [] : ['no re-drive'])] },
+  // K9 RE-ANCHORED (PO-A1, 2026-12-06: "a provider timeout or transport error is a recoverable interruption"): the capture
+  // no longer settles a typed TIMEOUT (CP2 7.4 R3 amended) - it re-throws it, so 0224 recovers it once and 0230 re-drives it.
+  { id: 'K9', title: 'UNDERSTANDING: a typed TIMEOUT twice (no death) - recovered (0224) and re-driven (0230) automatically', steps: [{ fail: 'UNDERSTANDING_CAPTURE_PROVIDER', failCode: 'TIMEOUT' }, { fail: 'UNDERSTANDING_CAPTURE_PROVIDER', failCode: 'TIMEOUT' }, {}],
+    check: (r) => [...completed(r, ['UNDERSTANDING_CAPTURE_PROVIDER', 'INTENT_PROVIDER']), ...(count(r, 'UNDERSTANDING_CAPTURE_PROVIDER') === 3 ? [] : [`capture requests ${count(r, 'UNDERSTANDING_CAPTURE_PROVIDER')} (expected 3)`]),
+      ...(r.redrives.filter((d) => d.origin === 'AUTOMATIC').length === 1 ? [] : [`automatic re-drives ${JSON.stringify(r.redrives)} (expected 1)`])] },
   { id: 'K10', title: 'ASSOCIATION: a DETERMINISTIC failure (INVALID_STRUCTURED_OUTPUT) quarantines at once; a later delivery changes nothing', steps: [{ fail: 'ASSOCIATION_PROVIDER', failCode: 'INVALID_STRUCTURED_OUTPUT' }, {}],
     check: (r) => [...(r.execution.state === 'QUARANTINED' && r.execution.stage === 'ASSOCIATION_PROVIDER' ? [] : [`execution ${JSON.stringify(r.execution)} (expected QUARANTINED at ASSOCIATION_PROVIDER)`]),
       ...(count(r, 'ASSOCIATION_PROVIDER') === 1 ? [] : [`association requests ${count(r, 'ASSOCIATION_PROVIDER')} (expected 1)`]), ...(r.redrives.length === 0 ? [] : ['no re-drive of a deterministic failure'])] },
   { id: 'K11', title: 'ASSOCIATION: a typed TIMEOUT twice (no death) - recovered automatically at the next delivery', steps: [{ fail: 'ASSOCIATION_PROVIDER', failCode: 'TIMEOUT' }, { fail: 'ASSOCIATION_PROVIDER', failCode: 'TIMEOUT' }, {}],
-    check: (r) => [...completed(r, ['ASSOCIATION_PROVIDER', 'INTENT_PROVIDER']), ...(count(r, 'ASSOCIATION_PROVIDER') === 3 ? [] : [`association requests ${count(r, 'ASSOCIATION_PROVIDER')} (expected 3)`])] },
+    check: (r) => [...completed(r, ['ASSOCIATION_PROVIDER', 'INTENT_PROVIDER']), ...(count(r, 'ASSOCIATION_PROVIDER') === 3 ? [] : [`association requests ${count(r, 'ASSOCIATION_PROVIDER')} (expected 3)`])] },  // PO-A1 for the Intent (intent contract section 21 amended): a typed UNAVAILABLE is an interruption, not a NOT_AUTHORIZED.
+  { id: 'K12', title: 'INTENT: a typed UNAVAILABLE twice (no death) - recovered and re-driven automatically, never settled NOT_AUTHORIZED', steps: [{ fail: 'INTENT_PROVIDER', failCode: 'UNAVAILABLE' }, { fail: 'INTENT_PROVIDER', failCode: 'UNAVAILABLE' }, {}],
+    check: (r) => [...completed(r, ['INTENT_PROVIDER']), ...(count(r, 'INTENT_PROVIDER') === 3 ? [] : [`INTENT requests ${count(r, 'INTENT_PROVIDER')} (expected 3)`]),
+      ...(r.redrives.filter((d) => d.origin === 'AUTOMATIC').length === 1 ? [] : [`automatic re-drives ${JSON.stringify(r.redrives)} (expected 1)`])] },
+  // The boundary PO-A1 keeps: a deterministic failure still settles at once - one request, no recovery, no re-drive.
+  { id: 'K13', title: 'INTENT: a DETERMINISTIC failure (INVALID_STRUCTURED_OUTPUT) settles NOT_AUTHORIZED at once - one request, no recovery', steps: [{ fail: 'INTENT_PROVIDER', failCode: 'INVALID_STRUCTURED_OUTPUT' }, {}],
+    check: (r) => [...(r.execution.state === 'SKIPPED' && r.execution.outcome === 'INTENT_NOT_AUTHORIZED' ? [] : [`execution ${JSON.stringify(r.execution)} (expected SKIPPED / INTENT_NOT_AUTHORIZED)`]),
+      ...(count(r, 'INTENT_PROVIDER') === 1 ? [] : [`INTENT requests ${count(r, 'INTENT_PROVIDER')} (expected 1)`]), ...(r.redrives.length === 0 ? [] : ['no re-drive of a deterministic failure'])] },
+  { id: 'K14', title: 'UNDERSTANDING: a DETERMINISTIC failure (PROVIDER_ERROR) is SETTLED by the capture contract (CP2 7.4 R3) - one request, no recovery', steps: [{ fail: 'UNDERSTANDING_CAPTURE_PROVIDER', failCode: 'PROVIDER_ERROR' }, {}],
+    check: (r) => [...completed(r, ['UNDERSTANDING_CAPTURE_PROVIDER', 'INTENT_PROVIDER']), ...(count(r, 'UNDERSTANDING_CAPTURE_PROVIDER') === 1 ? [] : [`capture requests ${count(r, 'UNDERSTANDING_CAPTURE_PROVIDER')} (expected 1: the contract settles the failure)`]), ...(r.redrives.length === 0 ? [] : ['no re-drive'])] },
 ];
 
 function spawnChild(caseDir: string, caseId: string, step: Step): { done: Promise<string[]>; hung: Promise<void>; kill: () => void } {

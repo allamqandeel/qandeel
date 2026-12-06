@@ -398,7 +398,8 @@ export class PostResponseIntelligenceDispatcherService{
  // and nothing is re-proposed or re-written. Otherwise the read-only preparation runs BEFORE any claim, so a database
  // failure there claims nothing and calls no provider (non-terminal, the bounded redelivery retries it); nothing to
  // propose claims nothing at all. Then the QIR-005 law: authorize -> durable claim -> spend -> at most ONE provider
- // transport. A provider failure proposes nothing (the effect still completes, NO_UNDERSTANDING_RECORDED), and the ONE
+ // transport. A deterministic provider failure proposes nothing (the effect still completes, NO_UNDERSTANDING_RECORDED;
+ // CTKL-01 Task 6 PO-A1: a typed TIMEOUT / UNAVAILABLE is re-thrown by propose, an interruption recovered below), and the ONE
  // atomic 0171 command writes every verified Memory, the backfill index and the typed completion together. A
  // transport failure after the claim leaves the effect CLAIMED. CTKL-01 C-16: the next delivery re-runs its ONE provider
  // request once, through the recovery slot (the atomic command means nothing of the interrupted run was written).

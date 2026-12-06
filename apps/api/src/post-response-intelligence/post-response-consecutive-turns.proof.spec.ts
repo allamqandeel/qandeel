@@ -44,6 +44,7 @@ import { DatabasePostResponseBackgroundGate } from '../live-analysis/post-respon
 import { UNGATED_BACKGROUND_PERMITS } from '../live-analysis/background-permits';
 import { DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS } from '../hypothesis/hypothesis-candidate-generator-provider.config';
 import { DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS } from '../hypothesis/hypothesis-intent-extraction-provider.config';
+import { HypothesisIntentExtractionProviderError } from '../hypothesis/hypothesis-intent-extraction-provider.types';
 import { DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS } from '../hypothesis/hypothesis-evidence-association-provider.config';
 import { DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS } from '../personal-understanding/personal-understanding-capture-provider.config';
 
@@ -463,7 +464,7 @@ async function simulate(label: string, scenario: Scenario): Promise<Result> {
     const authority = { authorize: async (event: { subject_user_id: string; subject_session_id: string; subject_turn_id: string }) => { await db(); await db(); await db(); return { outcome: 'AUTHORIZED', context: { userId: event.subject_user_id, sessionId: event.subject_session_id, sourceTurnId: event.subject_turn_id } }; } };
     const extraction = { extract: async (input: { currentTurn: { id: string } }) => {
       called('INTENT', input.currentTurn.id);
-      try { await providerOf(latency('INTENT', input.currentTurn.id), DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS); } catch { return { status: 'NOT_AUTHORIZED', reason: 'PROVIDER_TIMEOUT' }; }
+      try { await providerOf(latency('INTENT', input.currentTurn.id), DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS); } catch { throw new HypothesisIntentExtractionProviderError('TIMEOUT'); /* CTKL-01 Task 6 PO-A1: the real service re-throws a transport failure */ }
       return { status: 'AUTHORIZED', intent: { problem: { text: 'p', source: 'CURRENT_USER_TURN', sourceTurnId: input.currentTurn.id }, domain: 'GENERAL', scope: { kind: 'CONVERSATION_SESSION', sessionId: SESSION, serialized: `CONVERSATION_SESSION:${SESSION}` }, evidenceIds: [INTENT_EVIDENCE] } };
     } };
     const assembler = { assemble: () => ({ status: 'READY', request: { problem: 'p', domain: 'GENERAL', scope: `CONVERSATION_SESSION:${SESSION}`, evidenceIds: [] } }) };

@@ -17,6 +17,7 @@ import { PostResponseDatabaseError } from './post-response-database-error';
 import { HypothesisCandidateGeneratorError } from '../hypothesis/hypothesis-candidate-generator-provider.types';
 import { HypothesisEvidenceAssociationProviderError } from '../hypothesis/hypothesis-evidence-association-provider.types';
 import { PersonalUnderstandingCaptureProviderError } from '../personal-understanding/personal-understanding.types';
+import { HypothesisIntentExtractionProviderError } from '../hypothesis/hypothesis-intent-extraction-provider.types';
 // CTKL-01 C-16 (review F1): the REAL throws. A lost Data API round trip is a typed UNAVAILABLE; a provider's transient
 // failure is its typed TIMEOUT / UNAVAILABLE; its deterministic failure is INVALID_STRUCTURED_OUTPUT / PROVIDER_ERROR.
 const lostRoundTrip=()=>new PostResponseDatabaseError('POST_RESPONSE_DATABASE_UNAVAILABLE','UNAVAILABLE');
@@ -86,7 +87,7 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
  // delivery (non-ACK) instead of quarantining every later effect; nothing downstream runs.
  it('an interrupted association provider is left for the bounded recovery before downstream generation or mutation',async()=>{const s=setup();s.enrichment.evaluateAndWriteMemory.mockResolvedValueOnce({decision:'WRITE',type:'GOAL',memoryId:id.execution,evidenceId:`memory:${id.execution}`});s.association.prepare.mockResolvedValueOnce({status:'PREPARED',snapshot:{} as never});s.association.proposeAndAuthorize.mockRejectedValueOnce(new HypothesisEvidenceAssociationProviderError('TIMEOUT'));await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(false);expect(s.ledger.finish).not.toHaveBeenCalled();expect(s.ledger.completeAssociation).not.toHaveBeenCalled();expect(s.enrichment.evaluateGenerationEligibility).not.toHaveBeenCalled();expect(s.enrichment.generateHypothesisCandidatePlan).not.toHaveBeenCalled();expect(s.enrichment.evaluateHypothesisConfidence).not.toHaveBeenCalled();});
  it('persists the exact canonical authorized intent atomically with completion and only then consumes it',async()=>{const s=eligibleRun(setup());s.extraction.extract.mockResolvedValue({status:'AUTHORIZED',intent:intent()} as never);await s.service.dispatch(JSON.stringify(event()));expect(s.extraction.extract).toHaveBeenCalledTimes(1);expect(s.ledger.claim).toHaveBeenCalledWith(id.execution,'INTENT_PROVIDER',1);expect(s.ledger.completeIntent).toHaveBeenCalledTimes(1);expect(s.ledger.completeIntent).toHaveBeenCalledWith(id.execution,{status:'AUTHORIZED',intent:intent()},1);expect(s.assembler.assemble).toHaveBeenCalledWith(intent());expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',1);});
- it('persists a durable NOT_AUTHORIZED before skipping and carries no provider detail',async()=>{const s=eligibleRun(setup());s.extraction.extract.mockResolvedValue({status:'NOT_AUTHORIZED',reason:'PROVIDER_TIMEOUT'} as never);await s.service.dispatch(JSON.stringify(event()));expect(s.extraction.extract).toHaveBeenCalledTimes(1);expect(s.ledger.completeIntent).toHaveBeenCalledWith(id.execution,{status:'NOT_AUTHORIZED',reason:'PROVIDER_TIMEOUT'},1);expect(s.ledger.completeIntent.mock.invocationCallOrder[0]).toBeLessThan(s.ledger.finish.mock.invocationCallOrder[0]);expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','INTENT_NOT_AUTHORIZED','INTENT',1);expect(s.assembler.assemble).not.toHaveBeenCalled();});
+ it('persists a durable NOT_AUTHORIZED before skipping and carries no provider detail',async()=>{const s=eligibleRun(setup());s.extraction.extract.mockResolvedValue({status:'NOT_AUTHORIZED',reason:'PROVIDER_FAILED'} as never);await s.service.dispatch(JSON.stringify(event()));expect(s.extraction.extract).toHaveBeenCalledTimes(1);expect(s.ledger.completeIntent).toHaveBeenCalledWith(id.execution,{status:'NOT_AUTHORIZED',reason:'PROVIDER_FAILED'},1);expect(s.ledger.completeIntent.mock.invocationCallOrder[0]).toBeLessThan(s.ledger.finish.mock.invocationCallOrder[0]);expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','INTENT_NOT_AUTHORIZED','INTENT',1);expect(s.assembler.assemble).not.toHaveBeenCalled();});
  it('recovers a durably completed AUTHORIZED intent on redelivery without recalling the provider or false-skipping',async()=>{const s=eligibleRun(setup({effects:[{effect_key:'MEMORY_WRITE',state:'COMPLETED',result_code:'NO_FRESH_EVIDENCE',result_reference:null,result_payload:null},intentEffect()]}));await s.service.dispatch(JSON.stringify(event()));expect(s.extraction.extract).not.toHaveBeenCalled();expect(s.ledger.claim).not.toHaveBeenCalledWith(id.execution,'INTENT_PROVIDER',1);expect(s.ledger.completeIntent).not.toHaveBeenCalled();expect(s.assembler.assemble).toHaveBeenCalledWith(intent());expect(s.ledger.finish).not.toHaveBeenCalledWith(id.execution,'SKIPPED','INTENT_NOT_AUTHORIZED','INTENT',1);expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',1);});
  it('replays a durably completed NOT_AUTHORIZED as a deterministic skip without recalling the provider',async()=>{const s=eligibleRun(setup({effects:[{effect_key:'MEMORY_WRITE',state:'COMPLETED',result_code:'NO_FRESH_EVIDENCE',result_reference:null,result_payload:null},intentEffect({result_code:'INTENT_NOT_AUTHORIZED',result_payload:null})]}));await s.service.dispatch(JSON.stringify(event()));expect(s.extraction.extract).not.toHaveBeenCalled();expect(s.assembler.assemble).not.toHaveBeenCalled();expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','INTENT_NOT_AUTHORIZED','INTENT',1);});
  it.each([['a legacy pre-0029 null result',{result_code:null,result_payload:null}],['a malformed authorized payload',{result_payload:{problem:'nope'}}],['a payload recorded for another turn',{result_payload:{...intent(),problem:{...intent().problem,sourceTurnId:'20000000-0000-4000-8000-000000000004'}}}],['an impossible code/payload pairing',{result_code:'INTENT_NOT_AUTHORIZED'}]])('quarantines %s as indeterminate instead of skipping',async(_label,overrides)=>{const s=eligibleRun(setup({effects:[{effect_key:'MEMORY_WRITE',state:'COMPLETED',result_code:'NO_FRESH_EVIDENCE',result_reference:null,result_payload:null},intentEffect(overrides as Record<string,unknown>)]}));await s.service.dispatch(JSON.stringify(event()));expect(s.extraction.extract).not.toHaveBeenCalled();expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','INTENT_RECOVERY',1);expect(s.ledger.finish).not.toHaveBeenCalledWith(id.execution,'SKIPPED','INTENT_NOT_AUTHORIZED','INTENT',1);});
@@ -766,7 +767,7 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
     s.ledger.acquire.mockResolvedValueOnce({id:id.execution,event_id:id.event,user_id:id.user,session_id:id.session,source_turn_id:id.turn,event_version:'2.0',processing_path:'FAST',safety_disposition:'GUIDED',state:'RUNNING',attempt_count:1});return s;},0],
    ['0 - a legitimate NOT_ELIGIBLE exit with no fresh Evidence',(s:ReturnType<typeof setup>)=>s,0],
    ['1 - eligible generation whose durable Intent is NOT_AUTHORIZED',(s:ReturnType<typeof setup>)=>{
-    const run=eligibleRun(s);run.extraction.extract.mockResolvedValue({status:'NOT_AUTHORIZED',reason:'PROVIDER_TIMEOUT'} as never);return run;},1],
+    const run=eligibleRun(s);run.extraction.extract.mockResolvedValue({status:'NOT_AUTHORIZED',reason:'PROVIDER_FAILED'} as never);return run;},1],
    ['2 - Association plus Intent, stopped by a NOT_READY assembly',(s:ReturnType<typeof setup>)=>{
     const run=maximalRun(s);run.assembler.assemble.mockReturnValue({status:'NOT_READY',reason:'MISSING_EVIDENCE'} as never);return run;},2],
   ])('15.2 - a legal conditional path spends %s provider slots',async(_label,arrange,expected)=>{
@@ -861,7 +862,7 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
 
   it('15.9 - Candidate cannot run before an authorized Intent, a READY assembly and a successful HIM context read',async()=>{
    const notAuthorized=eligibleRun(setup());
-   notAuthorized.extraction.extract.mockResolvedValue({status:'NOT_AUTHORIZED',reason:'PROVIDER_TIMEOUT'} as never);
+   notAuthorized.extraction.extract.mockResolvedValue({status:'NOT_AUTHORIZED',reason:'PROVIDER_FAILED'} as never);
    await notAuthorized.service.dispatch(JSON.stringify(event()));
    expect(providerCalls(notAuthorized).candidate).toBe(0);
    expect(claimsFor(notAuthorized,'CANDIDATE_PROVIDER')).toBe(0);
@@ -1191,6 +1192,26 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    else s.ledger.completeUnderstandingCapture.mockRejectedValue(refusedRoundTrip());
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
    expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT',effect,1);});
+  // CTKL-01 Task 6 (PO-A1, 2026-12-06): the Intent extraction and the Personal Understanding capture now SURFACE a typed
+  // transport failure (TIMEOUT / UNAVAILABLE) instead of settling it (NOT_AUTHORIZED / NO_UNDERSTANDING_RECORDED). The
+  // dispatcher reads it as a genuine interruption: non-ACK, nothing durable written, the claim left for the bounded recovery.
+  it.each(['TIMEOUT','UNAVAILABLE'] as const)('Task 6 PO-A1 - a first Intent request that fails with its typed %s is an interruption: non-ACK, no NOT_AUTHORIZED settled',async code=>{
+   const s=eligibleRun(setup());s.extraction.extract.mockRejectedValue(new HypothesisIntentExtractionProviderError(code));
+   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(false);
+   expect(s.extraction.extract).toHaveBeenCalledTimes(1);
+   expect(s.ledger.completeIntent).not.toHaveBeenCalled();
+   expect(s.ledger.finish).not.toHaveBeenCalled();});
+  it.each(['TIMEOUT','UNAVAILABLE'] as const)('Task 6 PO-A1 - a first capture request that fails with its typed %s is an interruption: non-ACK, nothing completed',async code=>{
+   const s=arrangeFresh('UNDERSTANDING_CAPTURE_PROVIDER');s.understanding.propose.mockRejectedValue(new PersonalUnderstandingCaptureProviderError(code));
+   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(false);
+   expect(s.understanding.propose).toHaveBeenCalledTimes(1);
+   expect(s.ledger.completeUnderstandingCapture).not.toHaveBeenCalled();
+   expect(s.ledger.finish).not.toHaveBeenCalled();});
+  it.each(['INVALID_STRUCTURED_OUTPUT','PROVIDER_ERROR'] as const)('Task 6 PO-A1 - a typed deterministic Intent failure %s that reaches the dispatcher is never an interruption: quarantined at once',async code=>{
+   const s=eligibleRun(setup());s.extraction.extract.mockRejectedValue(new HypothesisIntentExtractionProviderError(code));
+   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
+   expect(s.extraction.extract).toHaveBeenCalledTimes(1);
+   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','INTENT_PROVIDER',1);});
   it('C-16 F1 - an untyped error (a validation failure, a malformed answer) is never mistaken for an interruption',async()=>{
    const s=eligibleRun(setup({effects:[memorySkipEffect(),intentEffect(),candidateEffect()]}));
    s.ledger.persistHypothesisGeneration.mockRejectedValue(new Error('POST_RESPONSE_DATABASE_UNAVAILABLE'));
