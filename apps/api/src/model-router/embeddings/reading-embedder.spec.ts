@@ -13,12 +13,12 @@ describe('CTKL-01 Reading embedder (0214)', () => {
     expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'off' })).toBeNull();
     expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai' })).toEqual({
       configuration: { model: OPENAI_EMBEDDING_MODEL, dimensions: DEFAULT_READING_EMBEDDING_DIMENSIONS },
-      meaningDoor: 'CLOSED', queryTimeoutMs: 1_200, indexTimeoutMs: 15_000, indexIntervalMs: 30_000,
+      meaningDoor: 'OPEN', queryTimeoutMs: 1_200, indexTimeoutMs: 15_000, indexIntervalMs: 30_000,
     });
-    // CTKL-01 (C-11.2 as amended by 0227): the meaning door is CLOSED unless an operator opens it (READING_MEANING_DOOR=open);
-    // it has no k to configure - the settings carry none.
+    // CTKL-01 (C-18, the TASK 6 product-outcome correction): with the embedder configured the meaning door is OPEN unless the
+    // operator closes it (READING_MEANING_DOOR=closed, the safety switch); it has no k to configure - the settings carry none.
     expect(Object.keys(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai' }) ?? {})).not.toContain('meaningDoorLimit');
-    for (const [value, door] of [['', 'CLOSED'], ['closed', 'CLOSED'], ['CLOSED', 'CLOSED'], ['open', 'OPEN'], [' Open ', 'OPEN']]) {
+    for (const [value, door] of [['', 'OPEN'], ['  ', 'OPEN'], ['closed', 'CLOSED'], ['CLOSED', 'CLOSED'], [' Closed ', 'CLOSED'], ['open', 'OPEN'], [' Open ', 'OPEN']]) {
       expect(readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: value })?.meaningDoor).toBe(door);
     }
     expect(() => readReadingEmbeddingsSettings({ READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR_LIMIT: '1' })).toThrow(/READING_MEANING_DOOR=open/u);

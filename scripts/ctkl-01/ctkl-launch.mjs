@@ -14,7 +14,9 @@
 //                                                                          PAID, inside the USD 1.00 cap
 //
 // 1. Builds the child's environment from an allow-list (OS basics, the declared qualification mode, MODEL_PROVIDER=openai,
-//    the CTKL_* run settings and any operator `*_REASONING_EFFORT` override). --simulated sets the fake key 'sk-simulated';
+//    hybrid retrieval ON - READING_EMBEDDINGS=openai and READING_MEANING_DOOR=open, so any production loader in the child
+//    exercises the meaning door (TASK 6 product-outcome correction: disabled is not proof) - the CTKL_* run settings and any
+//    operator `*_REASONING_EFFORT` override; an operator may pass READING_MEANING_DOOR=closed for a lexical baseline). --simulated sets the fake key 'sk-simulated';
 //    --paid reads the per-user key FILE into the child's environment only (never printed, logged or written; the variable
 //    holding it is cleared before the child is awaited).
 // 2. --paid refuses unless --confirm-cap-usd=1.00 is given and the cumulative paid spend state (scratch/paid/spend-state.json)
@@ -50,9 +52,11 @@ if (!/^(?:embed|reply|roles|calibrate|e2e|aea|usefulness|memory)(?:,(?:embed|rep
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
-const PASS = /^(?:CTKL_(?:EMBED_DIMS|REPLY_CASES|SWEEP_REPEATS|ROLE_TIMEOUTS|ROLE_REPEATS|ROLE_EFFORTS|MAX_ATTEMPTS)|[A-Z_]+_REASONING_EFFORT)$/u;
+const PASS = /^(?:CTKL_(?:EMBED_DIMS|REPLY_CASES|SWEEP_REPEATS|ROLE_TIMEOUTS|ROLE_REPEATS|ROLE_EFFORTS|MAX_ATTEMPTS)|[A-Z_]+_REASONING_EFFORT|READING_MEANING_DOOR)$/u;
 const baseEnv = () => {
   const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
+  // Hybrid retrieval is ON in every evaluation child; the operator's own READING_MEANING_DOOR (closed = the lexical baseline) wins.
+  Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open' });
   for (const [n, v] of Object.entries(process.env)) if (PASS.test(n)) env[n] = v;
   return Object.assign(env, { NODE_ENV: 'development', TS_NODE_TRANSPILE_ONLY: 'true', MODEL_PROVIDER: 'openai', OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY' });
 };

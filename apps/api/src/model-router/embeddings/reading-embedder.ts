@@ -49,16 +49,20 @@ export interface ReadingEmbedder {
 }
 
 /**
- * CTKL-01 (controlled amendment C-11.2 / QAN-BL-CTX-01, as amended by 0227): the meaning door is CLOSED unless an operator
- * opens it. Closed: no turn is embedded (no per-turn provider call, no cost) and retrieval is exactly the lexical path
- * (state UNCALIBRATED, as before 0227). Open: the turn is embedded and the database decides what the door offers - there is
- * no k to set. The index worker is not gated by it (READING_EMBEDDINGS alone governs the index).
+ * CTKL-01 (controlled amendment C-18, the TASK 6 product-outcome correction): the meaning door is an operational SAFETY
+ * SWITCH. Where an operator configured the embedder (READING_EMBEDDINGS=openai) the door is OPEN by default - the index the
+ * worker builds is the index the reply reads, so a configured embedder always exercises hybrid retrieval (the Product
+ * Owner's 2026-12-06 directive: disabled is not proof). READING_MEANING_DOOR=closed shuts it: no turn is embedded (no per-turn
+ * provider call, no cost) and retrieval is exactly the lexical path (state UNCALIBRATED). Open: the turn is embedded and the
+ * database decides what the door offers - there is no k to set. The index worker is not gated by it (READING_EMBEDDINGS
+ * alone governs the index). Production is unchanged: READING_EMBEDDINGS defaults to off and the embedder is refused in a
+ * production process (requireOpenAIQualification), so there the read is the lexical path (QAN-BL-CTX-01 limb (b)).
  */
 export type ReadingMeaningDoor = 'OPEN' | 'CLOSED';
 
 export interface ReadingEmbeddingsSettings {
   readonly configuration: ReadingEmbeddingConfiguration;
-  /** READING_MEANING_DOOR: open | closed (the default). */
+  /** READING_MEANING_DOOR: open (the default once the embedder is configured) | closed (the safety switch). */
   readonly meaningDoor: ReadingMeaningDoor;
   /** The turn's query embedding: bounded well inside the reply's shared foreground read budget; on expiry, no meaning door. */
   readonly queryTimeoutMs: number;
@@ -104,12 +108,12 @@ export function readReadingEmbeddingsSettings(environment: NodeJS.ProcessEnv): R
   };
 }
 
-/** READING_MEANING_DOOR: absent / empty = closed; open or closed (any case); anything else stops the API. */
+/** READING_MEANING_DOOR: absent / empty = open (the embedder is configured); open or closed (any case); anything else stops the API. */
 function meaningDoorGate(environment: NodeJS.ProcessEnv): ReadingMeaningDoor {
-  const raw = environment.READING_MEANING_DOOR?.trim().toLowerCase() || 'closed';
+  const raw = environment.READING_MEANING_DOOR?.trim().toLowerCase() || 'open';
   if (raw === 'open') return 'OPEN';
   if (raw === 'closed') return 'CLOSED';
-  throw new Error('READING_MEANING_DOOR must be open or closed (unset means closed).');
+  throw new Error('READING_MEANING_DOOR must be open or closed (unset means open; closed is the operational safety switch).');
 }
 
 /**

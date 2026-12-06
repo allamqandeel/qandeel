@@ -33,6 +33,14 @@ server-owned `MODEL_PROVIDER=deepseek`, `DEEPSEEK_API_KEY` and
 `DEEPSEEK_QUALIFICATION_MODE=SYNTHETIC_ONLY` in the ignored local environment before
 starting the API. DeepSeek is qualification-only: it may process synthetic data only, and a
 production process refuses it. Missing, invalid, or incomplete provider configuration fails closed.
+
+Since CROSS-TOPIC-KNOWLEDGE-LINKS-01 the development and evaluation brain is GPT-6 Luna (`MODEL_PROVIDER=openai`,
+`OPENAI_QUALIFICATION_MODE=SYNTHETIC_ONLY`, the key read from `%USERPROFILE%\.qandeel\openai-api-key.txt` by a launcher;
+see the root `.env.example`), and development runs with hybrid retrieval ON: `READING_EMBEDDINGS=openai` (the index worker
+embeds each new Reading with `text-embedding-3-small` at 768 dimensions) and `READING_MEANING_DOOR=open` (each worded reply
+turn is embedded once and the meaning door offers its evidence head). A run with the embedder off proves the lexical path
+only. `READING_MEANING_DOOR=closed` is the operational safety switch: nothing is embedded per turn and retrieval is exactly the
+lexical path. A production process refuses OpenAI, so production retrieval stays lexical.
 The server-owned profile maps the Orchestrator's already-selected path as follows:
 
 | Provider profile | FAST | DEEP | Reasoning |

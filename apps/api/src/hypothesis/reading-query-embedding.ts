@@ -15,7 +15,7 @@ export type ReadingQueryOutcome =
   | { readonly state: 'QUERIED'; readonly query: ReadingContextQuery }
   /** The turn has no words to embed: no meaning door, nothing failed. */
   | { readonly state: 'NO_QUERY' }
-  /** CTKL-01: the meaning door is closed (READING_MEANING_DOOR unset or closed) - nothing is embedded, the lexical path only. */
+  /** CTKL-01: the operator closed the meaning door (READING_MEANING_DOOR=closed, the safety switch) - nothing is embedded, the lexical path only. */
   | { readonly state: 'UNCALIBRATED' }
   | { readonly state: 'DEGRADED' };
 
@@ -26,8 +26,8 @@ export interface ReadingQueryEmbedding {
 
 // CTKL-01 (0227): the query carries no k. 0218's READING_MEANING_DOOR_LIMIT is retired: the door's breadth is the door bound
 // every door has, and what it offers is decided by the database from the evidence it already computes (its margin over the
-// person's own similarity distribution for the turn). Whether the door is open at all stays an operator decision (C-11.2):
-// CLOSED embeds nothing and answers UNCALIBRATED, exactly as an unset limit did before 0227.
+// person's own similarity distribution for the turn). The door is open wherever the embedder is configured; closing it stays
+// an operator decision (C-18, the safety switch): CLOSED embeds nothing and answers UNCALIBRATED, exactly the lexical path.
 export function readingQueryEmbedding(embedder: ReadingEmbedder, timeoutMs: number, door: ReadingMeaningDoor): ReadingQueryEmbedding {
   return {
     configuration: embedder.configuration,
