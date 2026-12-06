@@ -47,9 +47,21 @@
 -- those verifiers re-anchored. No session lease or lock is held across a provider call (the heartbeat is one short
 -- statement every 30 s); 0191's policy is unchanged. Forward-only; 0001 - 0225 are byte-unchanged.
 --
+-- ROUND 3 (independent review; amended in place before merge, declared):
+--   R3-5 SOURCE ORDER OF THE CALL-LESS ITEMS (review MINOR S4): 0221 ordered a session's call-less EXCHANGE items by
+--        their queue index, so an exchange refused EXCHANGE_OUT_OF_ORDER and handed to the order (0221's recovery appends
+--        at the next index) was analysed AFTER a later exchange deferred before it (e0, e2, e1). voice_private.
+--        call_analysis_head_v1 is forward-replaced: call-less items first (unchanged), ordered by their USER turn's
+--        (created_at, id) - the conversation's own order - then the index; a call's items exactly as before. And the
+--        exchange wrapper refuses only when the head PRECEDES the exchange (an open call item, or an earlier written
+--        exchange): an exchange written before a later deferred one commits in its own place instead of being refused.
+--   R3-B5 THE STATE OF A QUEUED WRITTEN EXCHANGE (review MAJOR B5): server_read_text_exchange_analysis_state_v1(user,
+--        session, user turn) answers the queue state of the exchange's EXCHANGE item (or NONE), so a request that is told
+--        ALREADY_QUEUED states COMPLETED (a replay from storage), ABANDONED, or PENDING accurately.
+--
 -- Verified by verify-migration-0226.mjs (real PostgreSQL, negative controls: a fence-less fence re-installed lets the
 -- stale worker commit; a renew that ignores the lease revives a lapsed claim; a wrapper without the head check commits
--- out of order).
+-- out of order; 0221's index-ordered head re-installed analyses e2 before e1).
 -- =====================================================================================================================
 
 BEGIN;
@@ -66,10 +78,30 @@ BEGIN
     RAISE EXCEPTION '0226: 0225''s settlement must be in place';
   END IF;
   IF to_regproc('public.server_renew_call_analysis_claim_v1') IS NOT NULL OR to_regproc('public.server_commit_finalized_exchange_v1') IS NOT NULL
-     OR to_regproc('public.server_commit_call_analysis_half_v1') IS NOT NULL OR to_regproc('voice_private.call_analysis_commit_fence_v1') IS NOT NULL THEN
+     OR to_regproc('public.server_commit_call_analysis_half_v1') IS NOT NULL OR to_regproc('voice_private.call_analysis_commit_fence_v1') IS NOT NULL
+     OR to_regproc('public.server_read_text_exchange_analysis_state_v1') IS NOT NULL THEN
     RAISE EXCEPTION '0226: no 0226 function may exist before this migration';
   END IF;
+  IF position('ORDER BY (q.call_id IS NOT NULL), c.created_at, c.id, q.call_turn_index,' IN (SELECT p.prosrc FROM pg_proc p
+       WHERE p.oid = 'voice_private.call_analysis_head_v1(uuid)'::regprocedure)) = 0 THEN
+    RAISE EXCEPTION '0226: the analysis head in place must be 0221''s';
+  END IF;
 END$$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 0b. R3-5: THE ONE ORDER, IN SOURCE ORDER. 0221's head with one change: a session's call-less items are ordered by their
+--     USER turn's (created_at, id) before the queue index (an item handed to the order late keeps the conversation's
+--     place). Calls and their halves exactly as 0221 / 0191 order them. Owner and grants are kept (CREATE OR REPLACE).
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION voice_private.call_analysis_head_v1(p_session_id uuid) RETURNS voice_private.call_analysis_queue
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT q.* FROM voice_private.call_analysis_queue q LEFT JOIN voice_private.calls c ON c.id = q.call_id
+    LEFT JOIN public.conversation_turns t ON q.call_id IS NULL AND t.id = q.turn_id
+   WHERE q.session_id = p_session_id AND q.queue_state NOT IN ('COMPLETE', 'ABANDONED_INTEGRITY')
+   ORDER BY (q.call_id IS NOT NULL), c.created_at, c.id, t.created_at, t.id, q.call_turn_index,
+            CASE q.half WHEN 'EXCHANGE' THEN 0 WHEN 'USER' THEN 1 ELSE 2 END
+   LIMIT 1;
+$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 1. THE CLAIM'S HEARTBEAT.
@@ -319,6 +351,8 @@ CREATE FUNCTION public.server_commit_finalized_exchange_v1(
 ) LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$
 DECLARE
   v_head voice_private.call_analysis_queue;
+  v_head_turn public.conversation_turns;
+  v_own_turn public.conversation_turns;
 BEGIN
   IF p_session_id IS NULL OR p_user_id IS NULL OR p_user_source_turn_id IS NULL OR p_user_batch_id IS NULL THEN
     RAISE EXCEPTION 'INVALID_COMMIT_IDENTITY' USING ERRCODE='22023';
@@ -331,8 +365,17 @@ BEGIN
   IF public.conversation_full_semantic_batch_state_v1(p_session_id, p_user_id, p_user_source_turn_id, p_user_batch_id) = 'ABSENT' THEN
     v_head := voice_private.call_analysis_head_v1(p_session_id);
     IF v_head.turn_id IS NOT NULL AND NOT (v_head.half = 'EXCHANGE' AND v_head.turn_id = p_user_source_turn_id) THEN
-      RAISE EXCEPTION 'EXCHANGE_OUT_OF_ORDER' USING ERRCODE='55000',
-        DETAIL='A written exchange is established only after every earlier item of its session is settled; nothing was written.';
+      -- CTKL-01 T6-B R3-5 (0226): refused only when the head PRECEDES this exchange (an open call item, or a call-less
+      -- item whose USER turn is earlier): an exchange written before a later queued one commits in its own place.
+      SELECT * INTO v_own_turn FROM public.conversation_turns t WHERE t.id = p_user_source_turn_id;
+      IF v_head.call_id IS NULL THEN
+        SELECT * INTO v_head_turn FROM public.conversation_turns t WHERE t.id = v_head.turn_id;
+      END IF;
+      IF v_head.call_id IS NOT NULL OR v_own_turn.id IS NULL OR v_head_turn.id IS NULL
+         OR (v_head_turn.created_at, v_head_turn.id) < (v_own_turn.created_at, v_own_turn.id) THEN
+        RAISE EXCEPTION 'EXCHANGE_OUT_OF_ORDER' USING ERRCODE='55000',
+          DETAIL='A written exchange is established only after every earlier item of its session is settled; nothing was written.';
+      END IF;
     END IF;
   END IF;
   RETURN QUERY SELECT * FROM public.commit_finalized_exchange_with_full_semantic_chain_v2(
@@ -380,6 +423,20 @@ BEGIN
     p_expected_current_sp,
     p_expected_world_thread_identity_version);
 END;$$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 4b. R3-B5: THE STATE OF A QUEUED WRITTEN EXCHANGE (the person's own; NONE when the order holds no item for it).
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE FUNCTION public.server_read_text_exchange_analysis_state_v1(p_user_id uuid, p_session_id uuid, p_user_turn_id uuid)
+RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT COALESCE((SELECT q.queue_state FROM voice_private.call_analysis_queue q
+                    WHERE q.session_id = p_session_id AND q.user_id = p_user_id AND q.turn_id = p_user_turn_id
+                      AND q.half = 'EXCHANGE' AND q.call_id IS NULL), 'NONE');
+$$;
+ALTER FUNCTION public.server_read_text_exchange_analysis_state_v1(uuid,uuid,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.server_read_text_exchange_analysis_state_v1(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.server_read_text_exchange_analysis_state_v1(uuid,uuid,uuid) TO service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. OWNERSHIP AND LEAST PRIVILEGE: the server channel only; the fence no role's.
@@ -459,6 +516,23 @@ BEGIN
                    p.integrity_confirmations, p.item_lease_seconds] FROM voice_private.call_analysis_policy_v1() p)
      IS DISTINCT FROM ARRAY[3, 2, 300, 2000, 2, 120] THEN
     RAISE EXCEPTION '0226: 0191''s analysis policy is unchanged';
+  END IF;
+  -- R3-5 / R3-B5: the source-ordered head (owner, definer, no role) and the state read (the server channel only).
+  IF position('ORDER BY (q.call_id IS NOT NULL), c.created_at, c.id, t.created_at, t.id, q.call_turn_index,' IN (SELECT p.prosrc FROM pg_proc p
+       WHERE p.oid = 'voice_private.call_analysis_head_v1(uuid)'::regprocedure)) = 0
+     OR NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid = 'voice_private.call_analysis_head_v1(uuid)'::regprocedure AND p.prosecdef
+                       AND p.proowner = 'postgres'::regrole AND p.proconfig = ARRAY['search_path=""'])
+     OR has_function_privilege('service_role', 'voice_private.call_analysis_head_v1(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'voice_private.call_analysis_head_v1(uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'voice_private.call_analysis_head_v1(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION '0226: the analysis head is the source-ordered one, owned by postgres and executable by no role';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid = 'public.server_read_text_exchange_analysis_state_v1(uuid,uuid,uuid)'::regprocedure
+                    AND p.prosecdef AND p.proowner = 'postgres'::regrole AND p.proconfig = ARRAY['search_path=""'])
+     OR NOT has_function_privilege('service_role', 'public.server_read_text_exchange_analysis_state_v1(uuid,uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.server_read_text_exchange_analysis_state_v1(uuid,uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.server_read_text_exchange_analysis_state_v1(uuid,uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION '0226: the queued exchange state read reaches the server channel only';
   END IF;
   SELECT COALESCE(array_agg(DISTINCT n.nspname || '.' || p.proname ORDER BY n.nspname || '.' || p.proname), '{}') INTO writers
     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

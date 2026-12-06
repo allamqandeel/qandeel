@@ -267,7 +267,13 @@ async function verifyCatalogue(report) {
       [3, 2, 300, 2000, 2, 120], '0191\'s L5 / B3 constants unchanged');
     const head = (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [HEAD]))[0].prosrc;
     assert.match(head, /LEFT JOIN voice_private\.calls c ON c\.id = q\.call_id/u);
-    assert.match(head, /ORDER BY \(q\.call_id IS NOT NULL\), c\.created_at, c\.id, q\.call_turn_index,/u);
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B R3-5 (migration 0226; declared): on a chain that carries 0226 the
+    // head orders a session's call-less items by their USER turn (created_at, id) before the index; 0221's own order
+    // (call-less first, then each call as 0191 orders it) is otherwise the same.
+    const sourceOrdered = (await rows("SELECT to_regproc('public.server_read_text_exchange_analysis_state_v1') IS NOT NULL AS x"))[0].x;
+    assert.match(head, sourceOrdered
+      ? /ORDER BY \(q\.call_id IS NOT NULL\), c\.created_at, c\.id, t\.created_at, t\.id, q\.call_turn_index,/u
+      : /ORDER BY \(q\.call_id IS NOT NULL\), c\.created_at, c\.id, q\.call_turn_index,/u);
   });
 }
 

@@ -22,8 +22,23 @@
 -- confirmations, 120 s lease); the claim (it still counts each probe in the daily attempt budget and refuses before
 -- next_attempt_at); NOT_HOLDER, ALREADY_SETTLED, COMPLETE, RELEASE, INTEGRITY_FAILURE, the bounded RETRY_WAIT.
 --
+-- ROUND 3 (independent review; amended in place before merge, declared):
+--   R3-1 THE RECOVERY SIGNAL (review MAJOR, B4): a PARKED item of an unreachable / deferred provider path waited out its
+--        backoff even after the provider was reachable again. server_wake_recovered_call_analysis_v1(limit) is called by
+--        a worker that has just COMMITTED an analysis through the provider (the path is reachable): it pulls the next
+--        attempt of at most p_limit PARKED items whose last failure was PROVIDER_UNREACHABLE or DEFERRED to now, ONCE in
+--        each item's life (recovery_woken_at, a new nullable column). At most one probe per parked item per recovery and
+--        never a busy loop or a paid retry storm: an item that fails again keeps its own backoff. Items only, SKIP LOCKED
+--        (no wait, no lock-order edge). TRANSPORT and DAILY_BUDGET_EXHAUSTED items are not woken (the provider is not
+--        their cause).
+--   R3-2 THE LOCK ORDER (review MINOR S1, 40P01 against the heartbeat): the settlement takes the session lease row FIRST,
+--        then the item - the order of 0191's claim and of 0226's renew - instead of the item, then the lease.
+--   The daily attempt budget is unchanged and still counts every claim, unpaid probes included: 0191 counts attempts, and
+--   an attempt cannot be proven unpaid at its settlement (an unreachable later layer may follow a paid earlier one).
+--
 -- Forward-only. Verified by verify-migration-0225.mjs (real PostgreSQL, with negative controls: 0221's settlement
--- re-installed parks 300 s for the same failure).
+-- re-installed parks 300 s for the same failure; a wake without its once-per-item mark wakes the same item twice; the
+-- settlement that locks the item first deadlocks against the heartbeat).
 -- =====================================================================================================================
 
 BEGIN;
@@ -39,7 +54,10 @@ BEGIN
   END IF;
 END$$;
 
--- 1. THE SETTLEMENT (0221's statement; only the PARKED delay of the unpaid classes differs).
+-- 1a. R3-1: the once-per-item recovery mark (nullable; only the wake below reads or writes it).
+ALTER TABLE voice_private.call_analysis_queue ADD COLUMN recovery_woken_at timestamptz;
+
+-- 1. THE SETTLEMENT (0221's statement; the PARKED delay of the unpaid classes and, R3-2, the lock order differ).
 CREATE OR REPLACE FUNCTION public.server_settle_call_analysis_item_v1(p_session_id uuid, p_call_id uuid, p_call_turn_index integer,
   p_half text, p_claim_token uuid, p_outcome text, p_failure_code text)
 RETURNS TABLE (outcome text, queue_state text, next_attempt_at timestamptz)
@@ -61,6 +79,9 @@ BEGIN
      OR ((p_outcome IN ('PROVIDER_FAILURE', 'INTEGRITY_FAILURE')) <> (p_failure_code IS NOT NULL)) THEN
     RAISE EXCEPTION 'VOICE_REQUEST_INVALID' USING ERRCODE = '22023';
   END IF;
+  -- CTKL-01 T6-B R3-2 (0225): the session lease row FIRST, then the item - the order of 0191's claim and 0226's renew (the
+  -- item first deadlocked against a heartbeat renewing the same claim, 40P01).
+  PERFORM 1 FROM voice_private.session_semantic_leases l WHERE l.session_id = p_session_id FOR UPDATE;
   SELECT * INTO v_item FROM voice_private.call_analysis_queue q
    WHERE q.session_id = p_session_id AND q.call_id IS NOT DISTINCT FROM p_call_id
      AND q.call_turn_index = p_call_turn_index AND q.half = p_half
@@ -141,6 +162,37 @@ ALTER FUNCTION public.server_settle_call_analysis_item_v1(uuid, uuid, integer, t
 REVOKE ALL ON FUNCTION public.server_settle_call_analysis_item_v1(uuid, uuid, integer, text, uuid, text, text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.server_settle_call_analysis_item_v1(uuid, uuid, integer, text, uuid, text, text) TO service_role;
 
+-- 1b. R3-1: THE RECOVERY SIGNAL. Called by a worker that has just committed an analysis through the provider (the worker
+--     bounds how often); it answers the sessions whose PARKED item it woke, so the worker kicks them.
+CREATE FUNCTION public.server_wake_recovered_call_analysis_v1(p_limit integer)
+RETURNS TABLE (session_id uuid)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+#variable_conflict use_column
+BEGIN
+  IF p_limit IS NULL OR p_limit < 1 OR p_limit > 1000 THEN
+    RAISE EXCEPTION 'VOICE_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  -- CTKL-01 T6-B R3-1 (0225): once per item (recovery_woken_at), only the provider-path classes, only a wait still ahead.
+  RETURN QUERY
+  WITH due AS (
+    SELECT q.session_id AS s, q.call_id AS c, q.call_turn_index AS i, q.half AS h
+      FROM voice_private.call_analysis_queue q
+     WHERE q.queue_state = 'PARKED' AND q.last_failure IN ('PROVIDER_UNREACHABLE', 'DEFERRED')
+       AND q.recovery_woken_at IS NULL AND q.next_attempt_at > clock_timestamp()
+     ORDER BY q.next_attempt_at
+     LIMIT p_limit
+     FOR UPDATE SKIP LOCKED)
+  UPDATE voice_private.call_analysis_queue q
+     SET next_attempt_at = clock_timestamp(), recovery_woken_at = clock_timestamp()
+    FROM due
+   WHERE q.session_id = due.s AND q.call_id IS NOT DISTINCT FROM due.c AND q.call_turn_index = due.i AND q.half = due.h
+  RETURNING q.session_id;
+END$$;
+
+ALTER FUNCTION public.server_wake_recovered_call_analysis_v1(integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.server_wake_recovered_call_analysis_v1(integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.server_wake_recovered_call_analysis_v1(integer) TO service_role;
+
 -- 2. POST-GUARD.
 DO $$
 DECLARE
@@ -152,7 +204,10 @@ BEGIN
      OR position($q$WHEN p_failure_code IN ('PROVIDER_UNREACHABLE', 'DEFERRED', 'TRANSPORT')$q$ IN settle_src) = 0
      OR position('ELSE policy.parked_retry_seconds END' IN settle_src) = 0
      OR position('NOT_HOLDER' IN settle_src) = 0
-     OR position('policy.retry_base_seconds * (1 << (v_item.attempt_count - 1))' IN settle_src) = 0 THEN
+     OR position('policy.retry_base_seconds * (1 << (v_item.attempt_count - 1))' IN settle_src) = 0
+     OR position('CTKL-01 T6-B R3-2 (0225)' IN settle_src) = 0
+     OR position('PERFORM 1 FROM voice_private.session_semantic_leases l WHERE l.session_id = p_session_id FOR UPDATE;' IN settle_src)
+        > position('FOR UPDATE;' IN settle_src) THEN
     RAISE EXCEPTION '0225: the settlement must differ from 0221''s only in the unpaid PARKED delay';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid = fn AND p.prosecdef AND p.provolatile = 'v'
@@ -162,6 +217,17 @@ BEGIN
   IF NOT has_function_privilege('service_role', fn, 'EXECUTE')
      OR has_function_privilege('anon', fn, 'EXECUTE') OR has_function_privilege('authenticated', fn, 'EXECUTE') THEN
     RAISE EXCEPTION '0225: the settlement reaches the server channel only';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid = 'public.server_wake_recovered_call_analysis_v1(integer)'::regprocedure AND p.prosecdef
+                    AND p.provolatile = 'v' AND p.proowner = 'postgres'::regrole AND p.proconfig = ARRAY['search_path=""'])
+     OR NOT has_function_privilege('service_role', 'public.server_wake_recovered_call_analysis_v1(integer)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.server_wake_recovered_call_analysis_v1(integer)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.server_wake_recovered_call_analysis_v1(integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION '0225: the recovery signal is a postgres-owned VOLATILE definer for the server channel only';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'voice_private.call_analysis_queue'::regclass
+                    AND a.attname = 'recovery_woken_at' AND NOT a.attnotnull AND NOT a.attisdropped) THEN
+    RAISE EXCEPTION '0225: the recovery mark is one nullable column';
   END IF;
   IF (SELECT ARRAY[p.max_provider_attempts, p.retry_base_seconds, p.parked_retry_seconds, p.daily_attempt_budget,
                    p.integrity_confirmations, p.item_lease_seconds] FROM voice_private.call_analysis_policy_v1() p)

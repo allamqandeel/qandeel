@@ -14,6 +14,13 @@
 //   P5  a stale holder's settlement is NOT_HOLDER and changes nothing; RELEASE refunds (unchanged)
 //   N1  NEGATIVE CONTROL: 0221's settlement re-installed (in the rolled-back transaction) parks the same unpaid failure
 //       300 s - P1 detects the defect this migration corrects
+//   ROUND 3 (the review's B4 recovery signal and S1 lock order):
+//   W1  the recovery signal: a PARKED PROVIDER_UNREACHABLE / DEFERRED item is woken (its next attempt now, the session
+//       answered) ONCE in its life - woken, probed and parked again it keeps its own backoff and is not woken again;
+//       TRANSPORT and RETRY_WAIT items are never woken; the limit holds
+//   L1  the settlement takes the session lease row before the item (the claim's and the heartbeat's order; the
+//       two-connection deadlock proof is t6/b/r3-lock-order-probe.mjs)
+//   N2  NEGATIVE CONTROL: a wake without its once-per-item mark wakes the same item twice (W1 fails)
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -26,6 +33,7 @@ const { q, rows, asRole } = rt;
 const owner = () => asRole('postgres');
 
 const SETTLE = 'public.server_settle_call_analysis_item_v1(uuid,uuid,integer,text,uuid,text,text)';
+const WAKE = 'public.server_wake_recovered_call_analysis_v1(integer)';
 const migration = (name) => readFileSync(new URL(`./migrations/${name}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const M0221 = migration('0221_cross_topic_knowledge_links_01_durable_semantic_recovery_v1.sql');
 function statement(text, head, end) {
@@ -86,6 +94,7 @@ const settle = (session, idx, token, outcome, code = null) =>
   one('SELECT outcome, queue_state, next_attempt_at, extract(epoch FROM next_attempt_at - clock_timestamp())::float8 AS in_s FROM public.server_settle_call_analysis_item_v1($1, NULL, $2, $3, $4, $5, $6)',
     [session, idx, 'EXCHANGE', token, outcome, code]);
 const due = (session) => q("UPDATE voice_private.call_analysis_queue SET next_attempt_at = clock_timestamp() - interval '1 second' WHERE session_id = $1 AND next_attempt_at IS NOT NULL", [session]);
+const wake = async (limit = 50) => (await server('SELECT session_id FROM public.server_wake_recovered_call_analysis_v1($1)', [limit])).map((r) => r.session_id);
 const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) <= 1.5, `${label}: ${actual.toFixed(2)} s, expected about ${expected} s`);
 
 /** Fails the item `n` times with `code`; returns each settlement's (state, delay in seconds). */
@@ -116,6 +125,51 @@ async function verifyCatalogue(report) {
     assert.deepEqual([p.max_provider_attempts, p.retry_base_seconds, p.parked_retry_seconds, p.daily_attempt_budget, p.integrity_confirmations, p.item_lease_seconds],
       [3, 2, 300, 2000, 2, 120]);
   });
+  await report.section('L1 the settlement locks the session lease row before the item; W0 the recovery signal: postgres, definer, empty search_path, VOLATILE, service_role only; one nullable mark column', async () => {
+    await owner();
+    const [fn] = await rows('SELECT p.prosrc FROM pg_proc p WHERE p.oid = $1::regprocedure', [SETTLE]);
+    const lease = fn.prosrc.indexOf('PERFORM 1 FROM voice_private.session_semantic_leases l WHERE l.session_id = p_session_id FOR UPDATE;');
+    const item = fn.prosrc.indexOf('FROM voice_private.call_analysis_queue q');
+    assert.ok(lease > 0 && item > lease, 'the lease row first, then the item');
+    const [w] = await rows(`SELECT p.prosecdef AS definer, p.provolatile AS vol, pg_get_userbyid(p.proowner) AS owner, p.proconfig AS config,
+        has_function_privilege('service_role', p.oid, 'EXECUTE') AS service, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authed,
+        has_function_privilege('anon', p.oid, 'EXECUTE') AS anon FROM pg_proc p WHERE p.oid = $1::regprocedure`, [WAKE]);
+    assert.deepEqual([w.definer, w.vol, w.owner, w.config, w.service, w.authed, w.anon], [true, 'v', 'postgres', ['search_path=""'], true, false, false]);
+    const [col] = await rows("SELECT a.attnotnull AS nn, format_type(a.atttypid, a.atttypmod) AS t FROM pg_attribute a WHERE a.attrelid = 'voice_private.call_analysis_queue'::regclass AND a.attname = 'recovery_woken_at' AND NOT a.attisdropped");
+    assert.deepEqual([col.nn, col.t], [false, 'timestamp with time zone']);
+  });
+}
+
+/** W1: the recovery signal wakes a parked provider-path item once in its life; returns the evidence. */
+async function recoveryWake() {
+  const x = await queuedItem();
+  const parked = await failTimes(x, 3, 'PROVIDER_UNREACHABLE');
+  assert.equal(parked[2][0], 'PARKED');
+  assert.equal((await claim(x.s, randomUUID())).outcome, 'WAITING', 'parked: waiting for its probe');
+  const deferred = await queuedItem();
+  await failTimes(deferred, 3, 'DEFERRED');
+  const transport = await queuedItem();
+  await failTimes(transport, 3, 'TRANSPORT');
+  const retrying = await queuedItem();
+  await failTimes(retrying, 1, 'PROVIDER_UNREACHABLE');
+  const first = await wake();
+  assert.ok(first.includes(x.s) && first.includes(deferred.s), 'the provider-path items are woken');
+  assert.ok(!first.includes(transport.s), 'a TRANSPORT item is not woken (the provider is not its cause)');
+  assert.ok(!first.includes(retrying.s), 'a RETRY_WAIT item is not woken (it is not parked)');
+  const token = randomUUID();
+  const probe = await claim(x.s, token);
+  assert.equal(probe.outcome, 'CLAIMED', 'the woken item is probed now');
+  const again = await settle(x.s, probe.call_turn_index, token, 'PROVIDER_FAILURE', 'PROVIDER_UNREACHABLE');
+  assert.equal(again.queue_state, 'PARKED');
+  near(again.in_s, 16, 'the failed probe keeps its own backoff');
+  const second = await wake();
+  assert.ok(!second.includes(x.s), 'woken once in its life: never a busy loop');
+  assert.equal((await claim(x.s, randomUUID())).outcome, 'WAITING');
+  // the limit
+  const more = [await queuedItem(), await queuedItem()];
+  for (const m of more) await failTimes(m, 3, 'PROVIDER_UNREACHABLE');
+  assert.equal((await wake(1)).length, 1, 'at most the limit');
+  return { woken: first.length, transportWoken: false, secondWake: second.includes(x.s) };
 }
 
 async function verifyBehaviour(report) {
@@ -172,6 +226,20 @@ async function verifyBehaviour(report) {
       await owner();
       const [after] = await rows('SELECT attempt_count FROM voice_private.call_analysis_queue WHERE session_id = $1', [x.s]);
       assert.equal(after.attempt_count, 0);
+    });
+    await report.isolated('W1 the recovery signal: a parked provider-path item is woken once in its life; TRANSPORT and RETRY_WAIT are not; the limit holds', async () => {
+      await recoveryWake();
+    });
+    await report.isolated('N2 NEGATIVE CONTROL: a wake without its once-per-item mark wakes the same item twice (W1 fails)', async () => {
+      await owner();
+      const [{ def }] = await rows('SELECT pg_get_functiondef($1::regprocedure) AS def', [WAKE]);
+      const weakened = def.replace('AND q.recovery_woken_at IS NULL ', '');
+      assert.notEqual(weakened, def, 'the weakening matched nothing');
+      await q(weakened);
+      let error = null;
+      try { await recoveryWake(); } catch (e) { error = e; }
+      assert.ok(error, 'W1 passed against the defect');
+      assert.match(error.message, /woken once in its life/u);
     });
     await report.isolated('N1 NEGATIVE CONTROL: 0221\'s settlement re-installed parks the same unpaid failure 300 s (P1 detects the defect)', async () => {
       await owner();

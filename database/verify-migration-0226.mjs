@@ -21,6 +21,12 @@
 //   N2  NEGATIVE CONTROL: a renew that ignores the lease re-installed - R1's lapsed claim is revived (R1 fails)
 //   N3  NEGATIVE CONTROL: the exchange wrapper without its head check re-installed - H1's exchange commits out of order (H1
 //       fails)
+//   ROUND 3 (the review's S4 and B5):
+//   H2  source order (S4): e0 queued, e2 (newest) deferred behind it, e1's commit refused EXCHANGE_OUT_OF_ORDER and handed
+//       to the order: the order analyses e0, e1, e2 (the conversation's order, not the queue index); and an exchange whose
+//       head is a LATER queued exchange commits in its own place (not refused)
+//   B5  the state of a queued written exchange: NONE (no item, or another person's), PENDING, COMPLETE, ABANDONED_INTEGRITY
+//   N4  NEGATIVE CONTROL: 0221's index-ordered head re-installed - H2 fails (e2 is analysed before e1)
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -47,6 +53,14 @@ const POST_GUARD = (() => {
 })();
 
 const ROUTE = ['FAST', 'RUNTIME_ROUTING_V2_FAST_DEFAULT'];
+const HEAD = 'voice_private.call_analysis_head_v1(uuid)';
+const STATE = 'public.server_read_text_exchange_analysis_state_v1(uuid,uuid,uuid)';
+const HEAD_0221 = (() => {
+  const text = readFileSync(new URL('./migrations/0221_cross_topic_knowledge_links_01_durable_semantic_recovery_v1.sql', import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
+  const start = text.indexOf('CREATE OR REPLACE FUNCTION voice_private.call_analysis_head_v1(');
+  assert.ok(start >= 0, '0221\'s head statement');
+  return text.slice(start, text.indexOf('$$;', start) + 3);
+})();
 const PROVENANCE = ['cu-anchor-mapper-v1', 'stage-1.2-cu-commitment-v1', 'OPENAI', 'gpt-5-mini', 'cu-segmentation-anchored-v1'];
 const FOCUS_PROVENANCE = ['conversational-focus-evaluator-v1', 'stage-1.2-1.3-reference-attention-v1', 'OPENAI', 'gpt-5-mini', 'focus-resolution-anchored-v2', 1];
 const THREAD_PROVENANCE = ['thread-establishment-evaluator-v1', 'stage-1.3-thread-establishment-v1', 'OPENAI', 'gpt-5-mini', 'thread-establishment-evidence-path-v1', 1];
@@ -131,6 +145,8 @@ async function commitExchange(user, session, e, token) {
     JSON.stringify(a.threads), JSON.stringify(a.lifecycles), JSON.stringify(a.live), ...PROVENANCE, ...FOCUS_PROVENANCE, ...THREAD_PROVENANCE,
     ...CONTINUITY_PROVENANCE, LF, t.sp, t.version]);
 }
+const defer = async (user, session, e) => (await one('SELECT public.server_defer_text_exchange_to_analysis_order_v1($1, $2, $3, $4) AS o', [user, session, e.userTurn, e.assistantTurn])).o;
+const stateOf = async (user, session, turn) => (await one('SELECT public.server_read_text_exchange_analysis_state_v1($1, $2, $3) AS x', [user, session, turn])).x;
 const enqueue = async (user, session, e) => (await one('SELECT public.server_enqueue_text_exchange_recovery_v1($1, $2, $3, $4, NULL) AS o', [user, session, e.userTurn, e.assistantTurn])).o;
 const claim = (session, token) => one('SELECT * FROM public.server_claim_call_analysis_item_v1($1, $2)', [session, token]);
 const settle = (session, idx, token, outcome) => one('SELECT * FROM public.server_settle_call_analysis_item_v1($1, NULL, $2, $3, $4, $5, NULL)', [session, idx, 'EXCHANGE', token, outcome]);
@@ -248,7 +264,50 @@ async function headOfOrder() {
   return { outOfOrder: 'EXCHANGE_OUT_OF_ORDER', afterHead: 'COMMITTED', replay: 'REPLAYED' };
 }
 
+/** H2 (S4): the order analyses written exchanges in the conversation's order, whatever order they joined it in. */
+async function sourceOrder() {
+  const { A, s, ex: [e0, e1, e2] } = await world(3, 0);
+  assert.equal(await enqueue(A, s, e0), 'ENQUEUED');
+  assert.equal(await defer(A, s, e2), 'DEFERRED', 'e2 (the newest) deferred behind e0');
+  await refused(() => commitExchange(A, s, e1, null), '55000', /EXCHANGE_OUT_OF_ORDER/u);
+  assert.equal(await enqueue(A, s, e1), 'ENQUEUED', 'the API hands the refused exchange to the order');
+  const name = (turn) => ['e0', 'e1', 'e2'][[e0, e1, e2].findIndex((e) => e.userTurn === turn)];
+  const order = [];
+  for (let i = 0; i < 3; i += 1) {
+    const t = randomUUID();
+    const c = await claim(s, t);
+    assert.equal(c.outcome, 'CLAIMED');
+    order.push(name(c.turn_id));
+    await commitExchange(A, s, [e0, e1, e2].find((e) => e.userTurn === c.turn_id), t);
+    assert.equal((await settle(s, c.call_turn_index, t, 'COMPLETE')).outcome, 'SETTLED');
+  }
+  assert.deepEqual(order, ['e0', 'e1', 'e2'], 'the conversation\'s order, not the queue index');
+  // an earlier exchange whose head is a LATER queued exchange commits in its own place
+  const w = await world(3, 0);
+  assert.equal(await enqueue(w.A, w.s, w.ex[0]), 'ENQUEUED');
+  assert.equal(await defer(w.A, w.s, w.ex[2]), 'DEFERRED');
+  const t0 = randomUUID();
+  const c0 = await claim(w.s, t0);
+  await commitExchange(w.A, w.s, w.ex[0], t0);
+  assert.equal((await settle(w.s, c0.call_turn_index, t0, 'COMPLETE')).outcome, 'SETTLED');
+  const own = await commitExchange(w.A, w.s, w.ex[1], null);
+  assert.equal(typeof own.live_head, 'number', 'e1 commits before the later queued e2');
+  assert.equal(await batches(w.ex[1].userTurn), 1);
+  return { order: order.join(','), earlierBeforeLaterHead: 'COMMITTED' };
+}
+
 async function verifyCatalogue(report) {
+  await report.section('C1 R3: the source-ordered head (postgres, definer, no role) and the queued-exchange state read (service_role only)', async () => {
+    await owner();
+    const [h] = await rows(`SELECT p.prosrc, p.prosecdef AS definer, pg_get_userbyid(p.proowner) AS owner, has_function_privilege('service_role', p.oid, 'EXECUTE') AS service
+        FROM pg_proc p WHERE p.oid = $1::regprocedure`, [HEAD]);
+    assert.match(h.prosrc, /ORDER BY \(q\.call_id IS NOT NULL\), c\.created_at, c\.id, t\.created_at, t\.id, q\.call_turn_index,/u);
+    assert.deepEqual([h.definer, h.owner, h.service], [true, 'postgres', false]);
+    const [r] = await rows(`SELECT p.prosecdef AS definer, pg_get_userbyid(p.proowner) AS owner, p.proconfig AS config,
+        has_function_privilege('service_role', p.oid, 'EXECUTE') AS service, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authed,
+        has_function_privilege('anon', p.oid, 'EXECUTE') AS anon FROM pg_proc p WHERE p.oid = $1::regprocedure`, [STATE]);
+    assert.deepEqual([r.definer, r.owner, r.config, r.service, r.authed, r.anon], [true, 'postgres', ['search_path=""'], true, false, false]);
+  });
   await report.section('C0 the four 0226 functions: postgres, definer, empty search_path, VOLATILE; renew and the fenced commits service_role only, the fence no role; 0226\'s post-guard passes', async () => {
     await owner();
     for (const fn of [RENEW, FENCE, HALF, EXCHANGE]) {
@@ -302,6 +361,28 @@ async function verifyBehaviour(report, evidence) {
       evidence.H1 = await headOfOrder();
     });
 
+    await report.isolated('H2 source order (S4): e0 queued, e2 deferred, e1 refused and handed to the order - analysed e0, e1, e2; an exchange whose head is a later queued one commits in its own place', async () => {
+      evidence.H2 = await sourceOrder();
+    });
+    await report.isolated('B5 the state of a queued written exchange: NONE (no item; another person), PENDING, COMPLETE, ABANDONED_INTEGRITY', async () => {
+      const { A, s, ex: [e1, e2] } = await world(2, 1);
+      assert.equal(await stateOf(A, s, e2.userTurn), 'NONE', 'no item');
+      assert.equal(await stateOf(A, s, e1.userTurn), 'PENDING');
+      const B = await human();
+      assert.equal(await stateOf(B, s, e1.userTurn), 'NONE', 'another person reads nothing of it');
+      const t = randomUUID();
+      const c = await claim(s, t);
+      assert.equal(await stateOf(A, s, e1.userTurn), 'CLAIMED');
+      await commitExchange(A, s, e1, t);
+      assert.equal((await settle(s, c.call_turn_index, t, 'COMPLETE')).outcome, 'SETTLED');
+      assert.equal(await stateOf(A, s, e1.userTurn), 'COMPLETE');
+      assert.equal(await enqueue(A, s, e2), 'ENQUEUED');
+      await owner();
+      await q("UPDATE voice_private.call_analysis_queue SET queue_state = 'ABANDONED_INTEGRITY', settled_at = clock_timestamp() WHERE turn_id = $1", [e2.userTurn]);
+      assert.equal(await stateOf(A, s, e2.userTurn), 'ABANDONED_INTEGRITY');
+      evidence.B5 = ['NONE', 'PENDING', 'CLAIMED', 'COMPLETE', 'ABANDONED_INTEGRITY'];
+    });
+
     // The negative controls install a defective definition (from the live one) and require the scenario to FAIL.
     const defective = async (fn, mutate) => {
       await owner();
@@ -329,6 +410,11 @@ async function verifyBehaviour(report, evidence) {
     await report.isolated('N3 NEGATIVE CONTROL: the exchange wrapper without its head check - H1 fails (an exchange commits out of order)', async () => {
       await defective(EXCHANGE, (d) => d.replace(/  IF public\.conversation_full_semantic_batch_state_v1[\s\S]*?\n  END IF;\n/u, ''));
       evidence.controls.N3 = await mustFail(headOfOrder, /^refused \/EXCHANGE_OUT_OF_ORDER/u);
+    });
+    await report.isolated('N4 NEGATIVE CONTROL: 0221\'s index-ordered head re-installed - H2 fails (e2 is analysed before e1)', async () => {
+      await owner();
+      await q(HEAD_0221);
+      evidence.controls.N4 = await mustFail(sourceOrder, /the conversation's order/u);
     });
   } finally {
     await q('ROLLBACK');
