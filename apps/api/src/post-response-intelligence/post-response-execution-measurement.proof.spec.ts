@@ -295,8 +295,11 @@ interface Scenario {
   readonly noPredecessorRule?: boolean;
   readonly concurrency?: number;
   /** B1 / B2 switches (configuration of the PRODUCTION consumer, or of the model): hold limits, a database round trip, and a
-   * frontier wake (the establishment announcing the person's id on the lane-done channel when its frontier becomes final). */
-  readonly holdLimit?: number; readonly userHoldLimit?: number; readonly dbMs?: number; readonly frontierWake?: boolean;
+   * frontier wake (the establishment announcing the person's id on the lane-done channel when its frontier becomes final).
+   * frontierWake: 'WORKER' (the default, SHIPPED by the T6-B follow-up 2: CallAnalysisWorker.frontierSettled -> the worker
+   * host's publishLaneDone when a worker-owned item settles COMPLETE / ABANDONED_INTEGRITY), false (before: the readiness
+   * backoff only), true (every establishment announces, the written request path included - not shipped). */
+  readonly holdLimit?: number; readonly userHoldLimit?: number; readonly dbMs?: number; readonly frontierWake?: boolean | 'WORKER';
   /** B4 switch (the call-analysis queue's PARKED retry, a database policy - modelled): see `parkedWaitMs`. Default BACKOFF (0226). */
   readonly parkPolicy?: ParkPolicy;
 }
@@ -331,6 +334,8 @@ class Establishment {
   stopped = false;
   /** B1 model switch: called when a turn's frontier becomes final (ESTABLISHED or NEVER). */
   onFrontierFinal: (turn: Turn) => void = () => undefined;
+  /** The shipped frontier wake: only a worker-owned item (call half or durable EXCHANGE) announces when it settles. */
+  onWorkerFrontierFinal: (turn: Turn) => void = () => undefined;
   parkPolicy: ParkPolicy = 'AT_RECOVERY';
   constructor(private readonly rule: CommitRule) {}
   private log(turn: Turn | undefined, kind: EstSegment, start: number): void { if (turn && Date.now() > start) turn.estLog.push({ kind, start, end: Date.now() }); }
@@ -397,11 +402,11 @@ class Establishment {
         const computeStart = Date.now();
         await sleep(turn.plan.cuMs + 6 * DB_MS);
         this.log(turn, 'compute', computeStart);
-        turn.est = 'ABANDONED'; turn.abandonedAt = Date.now(); turn.frontierFinalAt = turn.abandonedAt; this.stats.abandoned++; this.onFrontierFinal(turn); return;
+        turn.est = 'ABANDONED'; turn.abandonedAt = Date.now(); turn.frontierFinalAt = turn.abandonedAt; this.stats.abandoned++; this.onFrontierFinal(turn); this.onWorkerFrontierFinal(turn); return;
       }
       const forced = turn.plan.est === 'PAID_FAIL' && turn.kind === 'LIVE' ? 1 : turn.plan.est === 'PAID_FAIL_3' ? 3 : 0;
       const { providerFree } = await this.compute(turn.sessionId, turn.plan.cuMs, forced, turn);
-      turn.providerFree = providerFree; turn.est = 'DONE'; turn.establishedAt = Date.now(); turn.frontierFinalAt = turn.establishedAt; this.onFrontierFinal(turn);
+      turn.providerFree = providerFree; turn.est = 'DONE'; turn.establishedAt = Date.now(); turn.frontierFinalAt = turn.establishedAt; this.onFrontierFinal(turn); this.onWorkerFrontierFinal(turn);
     };
   }
   /** Turn finalization (the CTC outbox row committed). */
@@ -706,8 +711,11 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
   if (priorConcurrency === undefined) delete process.env.POST_RESPONSE_CONCURRENCY; else process.env.POST_RESPONSE_CONCURRENCY = priorConcurrency;
   if (priorHold[0] === undefined) delete process.env.POST_RESPONSE_HOLD_LIMIT; else process.env.POST_RESPONSE_HOLD_LIMIT = priorHold[0];
   if (priorHold[1] === undefined) delete process.env.POST_RESPONSE_USER_HOLD_LIMIT; else process.env.POST_RESPONSE_USER_HOLD_LIMIT = priorHold[1];
-  // B1 model switch: the frontier wake reaches every connected instance on the lane-done channel, like a delivery's.
-  if (scenario.frontierWake) est.onFrontierFinal = turn => stream.announce(turn.userId);
+  // B1 model switch: the frontier wake reaches every connected instance on the lane-done channel, like a delivery's. SHIPPED
+  // (T6-B follow-up 2): the worker-owned items only; 'true' models the written request path announcing too (not shipped).
+  const wake = scenario.frontierWake ?? 'WORKER';
+  if (wake === true) est.onFrontierFinal = turn => stream.announce(turn.userId);
+  else if (wake === 'WORKER') est.onWorkerFrontierFinal = turn => stream.announce(turn.userId);
 
   // The conversations: finalization (CTC outbox row) -> establishment; the publisher 500 ms later.
   scenario.sessions.forEach(spec => {
@@ -1026,16 +1034,20 @@ const summary = (m: Metrics) => ({
 // The proposed targets (from the numbers of this model; MODELLED, see the report).
 const LIMITS_TEXT: TargetLimits = { drainSec: 240, drainExCeilingSec: 60, staleP95Turns: 3, knowledgeLagP95Sec: 60 };
 const LIMITS_LIVE: TargetLimits = { drainSec: 180, drainExCeilingSec: 180, staleP95Turns: 12, knowledgeLagP95Sec: 135 };
-/** A: the targets each single-person run fails (MODELLED, the corrected PARKED model - 0226 backoff) - pinned; see the report. */
+/** A: the targets each single-person run fails (MODELLED, the corrected PARKED model - 0226 backoff) - pinned; see the report.
+ * Re-anchored by T6-B follow-up 2 (the shipped worker frontier wake): TEXT 60 now meets T7 (its durably recovered items
+ * announce their final frontier instead of waiting out the readiness backoff); LIVE 60 still fails T7. */
 const A_PINNED_FAILING: Record<string, string[]> = {
-  'TEXT 60': ['T7 knowledge availability p95 <= 3 later turns and <= 60 s'],
   'LIVE 60': ['T7 knowledge availability p95 <= 12 later turns and <= 135 s'],
 };
 /** B: the stability / fairness verdict of every configuration as measured (MODELLED) - pinned; see the report. Re-anchored after
  * the defect 1 / 2 fixes (hold limits, lane-done hand-off) and the FIFO correction of the fake reader. Re-anchored again by T6-B2:
  * the per-user share is enforced only when the hold is full, so 8 users / 2 instances no longer sends entries back to the 30 s
  * reclaim (user-hold releases 0) and its interference verdict went from GROWING to none. Re-anchored by T6-B4 (the PARKED model
- * is 0226's backoff, no longer an ideal resume at recovery): 16 users / 3 instances at K=4 - text fair, live still INFLATED. */
+ * is 0226's backoff, no longer an ideal resume at recovery): 16 users / 3 instances at K=4 - text fair, live still INFLATED.
+ * Re-anchored by T6-B follow-up 2 (the shipped worker frontier wake): 16 users / 3 instances at K=4 is over capacity (aggregate
+ * GROWING) and its text verdict moves from fair to INFLATED - the earlier wake-ups move the inflation between text and live
+ * users there, as the B2 sweep found for the share; it remains a capacity residual, fair at K=8 (unchanged). */
 const B_PINNED_VERDICTS: Record<string, string> = {
   '1 users / 1 instance(s) / K=4': 'aggregate stable / interference none / text fair / live fair',
   '1 users / 2 instance(s) / K=4': 'aggregate stable / interference none / text fair / live fair',
@@ -1051,7 +1063,7 @@ const B_PINNED_VERDICTS: Record<string, string> = {
   '8 users / 3 instance(s) / K=4': 'aggregate GROWING / interference none / text fair / live fair',
   '16 users / 1 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
   '16 users / 2 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
-  '16 users / 3 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text fair / live INFLATED',
+  '16 users / 3 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
   '4 users / 1 instance(s) / K=8': 'aggregate GROWING / interference none / text fair / live fair',
   '4 users / 2 instance(s) / K=8': 'aggregate GROWING / interference none / text fair / live fair',
   '8 users / 3 instance(s) / K=8': 'aggregate GROWING / interference none / text fair / live fair',
@@ -1083,6 +1095,12 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
     expect(consumer).toContain('export const POST_RESPONSE_USER_HOLD_LIMIT_DEFAULT = 4;');
     expect(consumer).toContain('if (acked && UUID.test(entry.lane)) void this.redis.publishLaneDone?.(entry.lane)');
     expect(redis).toContain("export const POST_RESPONSE_LANE_DONE_CHANNEL='qandeel:post-response:lane-done:v1';");
+    // T6-B follow-up 2: the model's default frontier wake ('WORKER') is the shipped wiring - the worker announces on
+    // COMPLETE / ABANDONED_INTEGRITY and its host hands it the lane-done publisher.
+    const worker = readFileSync(join(__dirname, '..', 'live-analysis', 'call-analysis.worker.ts'), 'utf8');
+    const host = readFileSync(join(__dirname, '..', 'live-analysis', 'call-analysis-worker.host.ts'), 'utf8');
+    expect(worker).toContain("if (settled.queueState === 'COMPLETE' || settled.queueState === 'ABANDONED_INTEGRITY') this.wakeFrontier(claim.userId);");
+    expect(host).toContain('frontierSettled: laneDoneFrontierWake(this.laneDone),');
     expect([DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS, DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS]).toEqual([8_000, 5_000, 5_000, 10_000]);
     // Reply latency is not on the post-response path: nothing outside the post-response module imports the consumer or the
     // dispatcher, and the text request commits the outbox row before (and independently of) any background work.
@@ -1181,7 +1199,8 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
   });
 
   it('B1. what removing each remaining wait would buy: a frontier wake (software) and fewer / faster database round trips (MODELLED sensitivity)', async () => {
-    const variants: Array<[string, Partial<Scenario>]> = [['shipped', {}], ['frontier wake', { frontierWake: true }], ['db 25 ms', { dbMs: 25 }], ['db 10 ms', { dbMs: 10 }]];
+    // RE-ANCHORED by T6-B follow-up 2: 'shipped' now carries the worker frontier wake; 'no frontier wake' is round 1's shipped.
+    const variants: Array<[string, Partial<Scenario>]> = [['shipped (worker frontier wake)', {}], ['no frontier wake (round 1)', { frontierWake: false }], ['frontier wake on every establishment', { frontierWake: true }], ['db 25 ms', { dbMs: 25 }], ['db 10 ms', { dbMs: 10 }]];
     const profiles = [...mixedSessions(16, 20).filter(x => x.kind === 'LIVE'), sessionPlan('LIVE-30', 'LIVE', 30 * 60_000, 11), sessionPlan('TEXT-30', 'TEXT', 30 * 60_000, 7)];
     const out: Record<string, Record<string, unknown>> = {};
     for (const [name, variant] of variants) {
