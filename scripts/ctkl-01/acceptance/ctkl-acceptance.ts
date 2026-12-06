@@ -282,7 +282,7 @@ async function preflight(emu: PostgrestEmulator): Promise<Json> {
   const git = (a: string[]) => execFileSync('git', ['-C', REPO, ...a], { encoding: 'utf8' }).trim();
   const scenarioSha256 = createHash('sha256').update(readFileSync(join(__dirname, 'acceptance-scenario.ts'))).digest('hex');
   return { fresh: Number(n) === 0, latestMigrationInCode: migrations.at(-1), productionReadsPresent: functions, codeHead: git(['rev-parse', 'HEAD']),
-    workingTreeClean: git(['status', '--porcelain', '--', 'apps', 'database', 'scripts/ctkl-01']) === '', scenarioSha256 };
+    workingTreeClean: git(['status', '--porcelain', '--untracked-files=no', '--', 'apps', 'packages', 'database', 'scripts/ctkl-01']) === '', scenarioSha256 };
 }
 
 // ------------------------------------------------------------------------------------------------ phases
@@ -296,6 +296,8 @@ async function learnOrRecall(): Promise<void> {
   lunaSink = c.luna; streamSink = c.stream;
   const pre = await preflight(c.emu);
   if (PHASE === 'learn' && !pre.fresh) throw new Error(`REFUSED: ${DB} is not fresh`);
+  // Paid evidence belongs to a committed head: no modified tracked file in the product or the harness.
+  if (guard!.mode === 'paid' && !pre.workingTreeClean) throw new Error('REFUSED: the working tree has uncommitted changes; the paid run must name a committed head');
   if (pre.productionReadsPresent.length !== 5) throw new Error(`REFUSED: production reads missing in ${DB}: ${JSON.stringify(pre.productionReadsPresent)}`);
   writeFileSync(join(OUT, `${PHASE}-started.json`), JSON.stringify({ at: new Date().toISOString(), mode: guard!.mode, db: DB, preflight: pre }, null, 1));
   const state: Record<string, PersonState> = PHASE === 'learn' ? {} : JSON.parse(readFileSync(join(OUT, 'people.json'), 'utf8'));

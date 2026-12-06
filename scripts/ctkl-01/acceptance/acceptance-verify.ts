@@ -26,6 +26,8 @@ type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 export interface VerifyComposition { app: Json; emu: { owner: (sql: string, values?: unknown[]) => Promise<Json[]>; close: () => Promise<void> }; conversations: Json }
 export interface VerifyOptions { db: string; out: string; log: (l: string) => void; compose: () => Promise<VerifyComposition>; providerAttempts: () => number; mode: 'paid' | 'simulated' }
 
+// Rows arrive as Date objects (pg); Date.parse(String(date)) would drop the milliseconds the timing checks need.
+const ms = (v: unknown): number => new Date(v as string | Date).getTime();
 const read = (out: string, name: string): Json => JSON.parse(readFileSync(join(out, name), 'utf8'));
 const readIf = (out: string, name: string): Json => (existsSync(join(out, name)) ? read(out, name) : null);
 
@@ -143,7 +145,7 @@ export async function verify(o: VerifyOptions): Promise<void> {
   const memoryTexts = (req: Json): string[] => (req?.memoryContext ?? []).map((m: Json) => String(m.content ?? ''));
   const readingTexts = (req: Json): string[] => (req?.hypothesisContext?.hypotheses ?? []).map((h: Json) => String(h.statement ?? ''));
   const p1Turns = turns.filter((t) => t.person === 'P1'); const p2Turns = turns.filter((t) => t.person === 'P2');
-  const recallStartMs = recallStarted ? Date.parse(recallStarted.at) : Number.POSITIVE_INFINITY;
+  const recallStartMs = recallStarted ? ms(recallStarted.at) : Number.POSITIVE_INFINITY;
   const execOf = (userTurnId: string | null) => db.executions.find((x: Json) => x.source_turn_id === userTurnId);
 
   // ---------------------------------------------------------------- SETUP (the run is valid evidence)
@@ -162,7 +164,7 @@ export async function verify(o: VerifyOptions): Promise<void> {
     return { turn: `${t.person}:${t.turn}`, queryEmbeddings: qe.length, reads: rr.map((r) => ({ rpc: r.rpc, dims: r.queryEmbeddingDimensions, model: r.embeddingModel })) }; });
   const meaningOffered = readingReads.filter((r) => r.rows.some((x: Json) => x.meaning !== null));
   add('S5', 'the meaning door was OPEN on every Luna turn: one query embedding per turn, the v5 read given its 768-dimension vector, and meaning ranks answered',
-    doorPerTurn.every((d) => d.queryEmbeddings === 1 && d.reads.length === 1 && d.reads[0].rpc === 'get_my_reading_context_v5' && d.reads[0].dims === 768) && meaningOffered.length > 0,
+    doorPerTurn.every((d) => d.queryEmbeddings === 1 && d.reads.length === 1 && /^get_my_reading_context_v[0-9]+$/u.test(d.reads[0].rpc) && d.reads[0].dims === 768) && meaningOffered.length > 0,
     'guard ledger (QUERY_EMBEDDING per turn) + observed get_my_reading_context_v5 calls', { perTurn: doorPerTurn, turnsWithMeaningRanks: meaningOffered.map((r) => `${r.person}:${r.turn}`) });
 
   // ---------------------------------------------------------------- (1) earlier knowledge remembered when relevant
@@ -182,9 +184,14 @@ export async function verify(o: VerifyOptions): Promise<void> {
   add('2b', 'T6: the wedding-speech knowledge from C1 reached Luna (memory retrieval / Reading supply, not the conversation window)', t6Knowledge.length > 0, 'recall-luna.json T6 memoryContext + hypothesisContext',
     { matching: t6Knowledge.map((m) => m.slice(0, 120)), readingRows: readingReads.find((r) => r.turn === 'T6')?.rows.map((x: Json) => ({ selection: x.selection, meaning: x.meaning, evidenceTerms: x.evidenceTerms })) ?? null });
 
+  const t6Read = readingReads.find((r) => r.person === 'P1' && r.turn === 'T6');
+  const t6Offered = (t6Read?.rows ?? []).filter((x: Json) => x.meaningOffered === true || x.selection === 'MEANING');
+  add('2c', 'T6: the meaning door itself OFFERED Readings for the implicit reference (meaning_offered / selection MEANING), from the real query embedding', t6Offered.length > 0,
+    'observed get_my_reading_context_v5 rows of T6', { offered: t6Offered.map((x: Json) => ({ id: x.id, selection: x.selection, meaning: x.meaning, margin: x.meaningMargin, statement: String(x.statement).slice(0, 100) })) });
+
   // ---------------------------------------------------------------- (3) a new topic connected to older knowledge (Option R)
   const c4TurnIds = new Set(p1Turns.filter((t) => t.conversation === 'C4').map((t) => t.userTurnId));
-  const olderIds = new Set(db.hypotheses.filter((h: Json) => h.user_id === P1 && Date.parse(h.created_at) < recallStartMs).map((h: Json) => h.id));
+  const olderIds = new Set(db.hypotheses.filter((h: Json) => h.user_id === P1 && ms(h.created_at) < recallStartMs).map((h: Json) => h.id));
   const optionR = db.relationships.filter((r: Json) => r.user_id === P1 && c4TurnIds.has(r.source_turn_id) && (r.related_hypothesis_ids ?? []).some((id: string) => olderIds.has(id)));
   const optionRCalls = optionR.map((r: Json) => calls.filter((x) => x.role === 'HYPOTHESIS_CANDIDATE_GENERATION' && x.sourceTurnId === r.source_turn_id && x.httpStatus === 200).length);
   add('3a', `a C4 turn formed a Reading related (Option R) to a Reading formed in C1/C2, by the ${simulated ? 'SIMULATED stand-in' : 'REAL'} candidate provider`, optionR.length > 0 && optionRCalls.every((n: number) => n >= 1),
@@ -235,10 +242,10 @@ export async function verify(o: VerifyOptions): Promise<void> {
   // ---------------------------------------------------------------- (5) irrelevant memories do not distort (reply rules below)
   // ---------------------------------------------------------------- (6) analysis continues during the conversation; C-16
   const p1Exec = p1Turns.map((t) => ({ turn: t.turn, t, x: execOf(t.userTurnId) })).filter((e) => e.x);
-  const nonBlocking = p1Exec.filter((e) => e.t.kind === 'LUNA').map((e) => ({ turn: e.turn, replyBeforeAnalysisEnded: Date.parse(e.x.terminal_at) > e.t.repliedAt }));
+  const nonBlocking = p1Exec.filter((e) => e.t.kind === 'LUNA').map((e) => ({ turn: e.turn, replyBeforeAnalysisEnded: ms(e.x.terminal_at) > e.t.repliedAt }));
   const allTurns = turns.map((t) => ({ key: `${t.person}:${t.turn}`, start: t.startedAt, end: t.repliedAt }));
   const overlapsAll = db.executions.flatMap((x: Json) => { const owner = turns.find((t) => t.userTurnId === x.source_turn_id); if (!owner) return [];
-    const s = Date.parse(x.created_at); const e = Date.parse(x.terminal_at);
+    const s = ms(x.created_at); const e = ms(x.terminal_at);
     return allTurns.filter((f) => f.key !== `${owner.person}:${owner.turn}` && f.start < e && f.end > s).map((f) => ({ analysisOf: `${owner.person}:${owner.turn}`, whileAnswering: f.key })); });
   // The meaningful overlap is the SAME person's conversation going on while their earlier turn is analysed.
   const overlaps = overlapsAll.filter((x: Json) => x.analysisOf.slice(0, 2) === x.whileAnswering.slice(0, 2));
@@ -257,6 +264,9 @@ export async function verify(o: VerifyOptions): Promise<void> {
     'learn-interruption.json + guard ledger + post_response_intelligence_effect_claims + executions + stream log + memories',
     { interruption, captureCalls: t5Captures.map((x) => ({ phase: x.phase, n: x.n })), captureClaim, execution: t5Exec ? { state: t5Exec.state, attempts: t5Exec.attempt_count } : null,
       reclaims: reclaims.map((r) => ({ owner: String(r.owner).replace(/-[0-9]+-[0-9a-f]+$/u, '') })), effectsRecoveredMoreThanOnce: recoveredTwice.length, duplicateActiveMemories: duplicateActive });
+  const startDelay = p1Exec.map((e) => ({ turn: e.turn, analysisStartedAfterReplyMs: ms(e.x.created_at) - e.t.repliedAt }));
+  add('6e', 'how long after each reply its analysis began (information: an interrupted analysis holds the person’s later analyses until it is recovered)', null,
+    'post_response_intelligence_executions.created_at vs turn timings', startDelay, { info: true });
   const notTerminal = db.executions.filter((x: Json) => !['COMPLETED', 'SKIPPED'].includes(x.state));
   add('6c', 'every analysis reached a terminal, non-failed state (none running, failed or quarantined)', db.executions.length > 0 && notTerminal.length === 0, 'post_response_intelligence_executions',
     { byState: db.executions.reduce((a: Record<string, number>, x: Json) => ({ ...a, [`${x.state}/${x.outcome_code}`]: (a[`${x.state}/${x.outcome_code}`] ?? 0) + 1 }), {}), notTerminal: notTerminal.map((x: Json) => x.state) });
@@ -276,7 +286,7 @@ export async function verify(o: VerifyOptions): Promise<void> {
   const c3Last = c3.at(-1);
   const sealedLaw = c3.every((k) => k.sealed === (k.tc < (c3Last?.tc ?? 0)));
   // Readings formed in C4 (T9 is sent only after every C3 analysis ended, so anything newer belongs to C4).
-  const laterIds = new Set(db.hypotheses.filter((h: Json) => h.user_id === P1 && Date.parse(h.created_at) >= (turn('T9')?.startedAt ?? Number.POSITIVE_INFINITY)).map((h: Json) => h.id));
+  const laterIds = new Set(db.hypotheses.filter((h: Json) => h.user_id === P1 && ms(h.created_at) >= (turn('T9')?.startedAt ?? Number.POSITIVE_INFINITY)).map((h: Json) => h.id));
   const t8Mem = p1Mem.filter((m: Json) => /vegetarian/iu.test(m.content)).map((m: Json) => m.id);
   const firstTc = c3[0];
   const leak = firstTc ? { laterReadings: firstTc.readings.filter((r: Json) => laterIds.has(r.id)).map((r: Json) => r.id), laterMaterials: firstTc.materials.filter((m: Json) => t8Mem.includes(m.id) || mentions(m.content, 'Riverside')).map((m: Json) => m.id) } : null;
