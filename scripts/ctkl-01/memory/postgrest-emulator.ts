@@ -35,12 +35,20 @@ export class PostgrestEmulator {
   readonly census: CensusEntry[] = [];
   readonly refusals: string[] = [];
   readonly errors: string[] = [];
-  private readonly procs = new Map<string, { names: string[]; types: string[]; set: boolean; composite: boolean }>();
+  private readonly procs = new Map<string, { names: string[]; types: string[]; set: boolean; composite: boolean; singleOutColumn: boolean }>();
   private installed = false;
 
-  constructor(connectionString: string) {
-    if (!/^postgres:\/\/postgres:postgres@127\.0\.0\.1:55561\/t6m_[a-z0-9_]+$/u.test(connectionString)) throw new Error('emulator: the disposable t6m_ database on 127.0.0.1:55561 only');
-    this.pool = new Pool({ connectionString, max: 8 });
+  /**
+   * CTKL-01 Task 6 E (the acceptance stage): `passThrough` hands a request to any other origin to the fetch installed BEFORE
+   * this one (scripts/ctkl-01/openai-guard.cjs there: its OpenAI endpoints only, under the spend cap; everything else
+   * refused); without it (the memory harness) every other origin is refused here, as before. `prefixes`: the database name
+   * prefixes this run may use (default t6m_); the cluster is always the disposable 127.0.0.1:55561.
+   */
+  constructor(connectionString: string, private readonly options: { passThrough?: boolean; prefixes?: readonly string[]; poolMax?: number; observe?: (call: { name: string; role: string; sub: string | null; body: Json; value: unknown }) => void } = {}) {
+    const prefixes = options.prefixes ?? ['t6m_'];
+    const m = /^postgres:\/\/postgres:postgres@127\.0\.0\.1:55561\/([a-z][a-z0-9_]*)$/u.exec(connectionString);
+    if (!m || !prefixes.some((p) => /^[a-z][a-z0-9]*_$/u.test(p) && m[1].startsWith(p))) throw new Error(`emulator: a disposable ${prefixes.join(' / ')} database on 127.0.0.1:55561 only`);
+    this.pool = new Pool({ connectionString, max: options.poolMax ?? 8 });
   }
 
   install(): void {
@@ -53,8 +61,9 @@ export class PostgrestEmulator {
     globalThis.fetch = (async (input: unknown, init: Json = {}) => {
       const url = typeof input === 'string' ? input : String((input as Json)?.url ?? input);
       if (!url.startsWith(`${EMULATED_ORIGIN}/rest/v1/`)) {
-        // The only other destination this harness may reach is the provider stand-in, which never uses fetch here.
-        void original;
+        // The memory harness: the only other destination it may reach is the provider stand-in, which never uses fetch here.
+        // The acceptance stage (passThrough): the guard installed before this one decides.
+        if (this.options.passThrough) return original(input as Parameters<typeof fetch>[0], init);
         throw new Error('T6M_NETWORK_FORBIDDEN');
       }
       return this.handle(url.slice(`${EMULATED_ORIGIN}/rest/v1/`.length), init);
@@ -112,6 +121,8 @@ export class PostgrestEmulator {
         ? await this.rpc(id, resource.slice(4), init)
         : await this.table(id, resource, new URLSearchParams(search), init);
       entry.ok = true;
+      // The acceptance stage observes named reads (their arguments and answers) for its evidence; never changes them.
+      if (rpc && this.options.observe) this.options.observe({ name: entry.name, role: id.role, sub: id.sub, body: init.body ? JSON.parse(init.body) : {}, value });
       return new Response(JSON.stringify(value ?? null), { status: 200, headers: { 'content-type': 'application/json' } });
     } catch (error) {
       const e = error as Json;
@@ -133,7 +144,10 @@ export class PostgrestEmulator {
       if (rows.length !== 1) throw new Error(`emulator: ${name} is not exactly one function`);
       const r = rows[0];
       const names = ((r.names ?? []) as string[]).filter((_n, i) => !r.modes || ['i', 'b', 'v'].includes(r.modes[i]));
-      this.procs.set(name, { names, types: r.types, set: r.set, composite: r.composite });
+      // A TABLE / OUT function with ONE output column: `FROM f() r` would make r that column's scalar, not a row (PostgREST
+      // answers [{column: value}]), so such a call is read through a sub-select whose row keeps the column's name.
+      const outColumns = ((r.modes ?? []) as string[]).filter((m) => m === 't' || m === 'o').length;
+      this.procs.set(name, { names, types: r.types, set: r.set, composite: r.composite, singleOutColumn: outColumns === 1 });
     }
     return this.procs.get(name)!;
   }
@@ -151,7 +165,8 @@ export class PostgrestEmulator {
       parts.push(`${key} => $${values.length}::${type}`);
     }
     const call = `public.${name}(${parts.join(', ')})`;
-    const sql = p.set ? `SELECT coalesce(json_agg(r), '[]'::json) AS v FROM ${call} r`
+    const sql = p.set && p.singleOutColumn ? `SELECT coalesce(json_agg(row_to_json(r)), '[]'::json) AS v FROM (SELECT * FROM ${call}) r`
+      : p.set ? `SELECT coalesce(json_agg(r), '[]'::json) AS v FROM ${call} r`
       : p.composite ? `SELECT to_json(r) AS v FROM ${call} r`
         : `SELECT to_json(${call}) AS v`;
     const rows: Json[] = await this.tx(id, (c) => c.query(sql, values).then((r: Json) => r.rows as Json[]));

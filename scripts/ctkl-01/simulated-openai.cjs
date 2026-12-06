@@ -173,6 +173,13 @@ async function simulatedTransport(input, init) {
   const body = JSON.parse(init.body);
   const bodyBytes = Buffer.byteLength(init.body, 'utf8');
   const signal = init.signal ?? undefined;
+  // Diagnostics (simulated mode only; synthetic data only): CTKL_SIMULATED_DUMP=<dir> keeps each request body, so a builder
+  // can be written against the exact request a production adapter sends.
+  if (process.env.CTKL_SIMULATED_DUMP) {
+    const fs = require('node:fs'); const path = require('node:path');
+    fs.mkdirSync(process.env.CTKL_SIMULATED_DUMP, { recursive: true });
+    fs.writeFileSync(path.join(process.env.CTKL_SIMULATED_DUMP, `${Date.now()}-${body.text?.format?.name ?? (url.endsWith('/v1/embeddings') ? 'embeddings' : 'reply')}-${Math.random().toString(36).slice(2, 7)}.json`), init.body);
+  }
   if (url.endsWith('/v1/embeddings')) {
     counts.embeddings += 1;
     const inputs = Array.isArray(body.input) ? body.input : [body.input];

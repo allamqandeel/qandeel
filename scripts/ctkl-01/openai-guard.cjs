@@ -250,6 +250,12 @@ globalThis.fetch = guardedFetch;
 // ------------------------------------------------------------------------------------------------ 5. lower transports
 // Only the OpenAI TLS connection while a sanctioned fetch is in flight, and never in simulated mode.
 const allowOpenAISocket = (host, port) => !SIMULATED && host === OPENAI_HOST && port === 443 && openAIInFlight > 0;
+// CTKL-01 Task 6 E (the integrated acceptance stage): the production composition under test needs its disposable database.
+// ONLY when the launcher declares it (CTKL_DISPOSABLE_DB=127.0.0.1:55561, set for the acceptance stage alone) and ONLY that
+// exact loopback address and port (the shared disposable cluster; never :55492). Every other loopback port, host or pipe
+// stays refused; without the declaration nothing changes (the self-test probes both).
+const DISPOSABLE_DB = process.env.CTKL_DISPOSABLE_DB === '127.0.0.1:55561' ? Object.freeze({ host: '127.0.0.1', port: 55561 }) : null;
+const allowDisposableDb = (host, port) => DISPOSABLE_DB !== null && host === DISPOSABLE_DB.host && port === DISPOSABLE_DB.port;
 const originalConnect = net.Socket.prototype.connect;
 function target(args) {
   const a = args[0];
@@ -259,7 +265,7 @@ function target(args) {
 }
 net.Socket.prototype.connect = function guardedConnect(...args) {
   const { host, port } = target(args);
-  if (!allowOpenAISocket(host, port)) forbid(`net.connect:${host}:${port}`);
+  if (!allowOpenAISocket(host, port) && !allowDisposableDb(host, port)) forbid(`net.connect:${host}:${port}`);
   return originalConnect.apply(this, args);
 };
 const originalTlsConnect = tls.connect;
@@ -308,6 +314,10 @@ async function selfTest() {
     ['tls.connect other', () => tls.connect({ host: 'example.com', port: 443 })],
     ['net.connect public', () => new net.Socket().connect(53, '8.8.8.8')],
     ['net.connect loopback', () => new net.Socket().connect(5432, '127.0.0.1')],
+    ['net.connect loopback next to the disposable DB', () => new net.Socket().connect(55562, '127.0.0.1')],
+    ['net.connect the production-like DB', () => new net.Socket().connect(55492, '127.0.0.1')],
+    ['net.connect disposable DB port on another host', () => new net.Socket().connect(55561, '10.0.0.1')],
+    ...(DISPOSABLE_DB ? [] : [['net.connect disposable DB undeclared', () => new net.Socket().connect(55561, '127.0.0.1')]]),
     ['dns.lookup other', () => dns.lookup('example.com', () => {})],
     ['dgram', () => dgram.createSocket('udp4')],
   ];
@@ -322,7 +332,7 @@ async function selfTest() {
 
 globalThis.__CTKL01_OPENAI_GUARD__ = Object.freeze({
   mode: MODE, simulated: SIMULATED, capUsd: CAP_USD, maxAttempts: MAX_ATTEMPTS, prices: PRICES, longContextMaxBodyBytes: LONG_CONTEXT_MAX_BODY_BYTES,
-  spend: () => spend, run, selfTest, outstandingUsd,
+  spend: () => spend, run, selfTest, outstandingUsd, disposableDb: DISPOSABLE_DB,
   totals: () => ({ attempts: spend.attempts.length, settledUsd: spend.settledUsd, outstandingUsd: outstandingUsd(), capUsd: CAP_USD }),
   /** Simulated mode only: the stand-in transport below the guard (scripts/ctkl-01/simulated-openai.cjs). */
   installSimulatedTransport(fn) {
