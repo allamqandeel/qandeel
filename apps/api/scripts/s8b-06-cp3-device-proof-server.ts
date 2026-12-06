@@ -374,7 +374,10 @@ function placedRecognition(inner: RealtimeRecognition): RealtimeRecognition {
 /** R2: the semantic establishment's RPCs (the S8B-05 CP3 analysis proof's allowlist), beside the server_* functions. */
 // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0222, Addendum D; declared): the repository commits through the v2
 // half and FINAL coordinators (v1 without the Same-SP sequence argument); v1 is executable by no role, so the allowlist names v2.
-const SEMANTIC_RPC = /^(?:commit_conversation_units_call_half_v2|commit_finalized_exchange_with_full_semantic_chain_v2|get_conversation_full_semantic_integrated_batch_snapshot_v1|get_conversation_full_semantic_runtime_context_v1|get_conversation_thread_identity_dossier_page_v1)$/u;
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B (migration 0226; declared): production now commits through the claim-fenced
+// server_commit_call_analysis_half_v1 / server_commit_finalized_exchange_v1 wrappers; their jsonb arguments are encoded as the
+// v2 coordinators' are (a server_* name alone would leave an array of objects a Postgres array literal, 22P02).
+const SEMANTIC_RPC = /^(?:server_commit_call_analysis_half_v1|server_commit_finalized_exchange_v1|commit_conversation_units_call_half_v2|commit_finalized_exchange_with_full_semantic_chain_v2|get_conversation_full_semantic_integrated_batch_snapshot_v1|get_conversation_full_semantic_runtime_context_v1|get_conversation_thread_identity_dossier_page_v1)$/u;
 
 /** A value as PostgREST would pass it: the call RPCs' arrays as they are; the semantic RPCs' as the CP3 proof encodes them. */
 function rpcValue(name: string, v: unknown): unknown {

@@ -293,7 +293,10 @@ const STAGE_OF_RPC: Record<string, string> = {
   get_conversation_full_semantic_integrated_batch_snapshot_v1: 'snapshotRead',
   get_conversation_full_semantic_runtime_context_v1: 'contextRead',
   get_conversation_thread_identity_dossier_page_v1: 'dossierRead',
-  commit_conversation_units_call_half_v2: 'commitRpc',
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B (migration 0226; declared): the worker commits through the claim-fenced
+  // wrappers, so the commit stage is keyed on the names production calls (v2 is now reached only inside them).
+  server_commit_call_analysis_half_v1: 'commitRpc',
+  server_commit_finalized_exchange_v1: 'commitRpc',
 };
 const STAGE_OF_PROVIDER: Record<string, string> = {
   PROVIDER_SEGMENTATION: 'segmentation', PROVIDER_FOCUS: 'focus', PROVIDER_THREAD: 'thread', PROVIDER_CONTINUITY: 'continuity',
