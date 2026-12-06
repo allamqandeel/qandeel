@@ -17,7 +17,10 @@ k = 1 PROVISIONAL by the Product Owner's clarification, the E-C keyset cursor 02
 0217, as C-13; QIR-004 Amendment A3; F-01; §5.10) — THE "PO Decision: F-7 & Analysis Backlog" (2026-12-05; §5.11) — THE
 "Live Intelligence & Analysis Execution Recovery" DECISION AND ITS "Durable Semantic Recovery" CLARIFICATION (2026-12-05;
 the Analysis Execution Architecture as C-14, migrations 0220 – 0222, and the capture source order as C-15, migration
-0223, verified locally; QAN-BL-INTEL-13, ITS MEASUREMENT IN THE RECORD §18.11, THE ACTIVE CLOSURE BLOCKER) — CP-2 DELIVERED LOCALLY IN PART, ITS HONOR DEVICE EVIDENCE PENDING — THE COMMITS AFTER THE REMOTE HEAD bc8c0be1
+0223, verified locally; QAN-BL-INTEL-13, ITS MEASUREMENT IN THE RECORD §18.11, THE ACTIVE CLOSURE BLOCKER) — CP-2 DELIVERED LOCALLY IN PART, HONOR SESSION 2 RUN IN PART (record §19.6) — THE TASK 6
+FINAL CONSOLIDATED COMPLETION (2026-12-06; C-16 migration 0224, C-17 migrations 0225 / 0226 and C-18 migration 0227
+verified locally; C-19, migration 0228, A CANDIDATE THAT BINDS ONLY IF THE PRODUCT OWNER APPROVES IT AT MERGE; §5.12;
+QAN-BL-INTEL-13 STILL THE ACTIVE CLOSURE BLOCKER) — THE COMMITS AFTER THE REMOTE HEAD 4ce17a7b
 NOT PUSHED — NOT MERGED — NOT EFFECTIVE`. It binds only when the CROSS-TOPIC-KNOWLEDGE-LINKS-01 pull request
 merges on the Product Owner's explicit authorization. Until then every provision it amends stays in force as written.
 Every statement below that a limit is removed, an item resolved or an observer unchanged is **conditional on CP-2's
@@ -447,6 +450,218 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
    integrity verifier's S1 / S1c (intention then negation, both orders reach the same outcome), on a fresh chain; recorded
    in the record §18.11. Not yet verified in CI.
 
+### C-16 — A genuinely interrupted post-response effect is recovered once, by its current owner, never blindly (`QAN-BL-INTEL-13`; record §18.11.7 criterion 7, §18.11.8 Q2; the Product Owner's TASK 6 Final Consolidated Completion directive, 2026-12-05/06; `0224`, commits `26150af8` – `ca76cccf`)
+
+1. **Why.** A delivery that died, stalled past the reclaim window or lost its provider or database round trip after a
+   durable claim left the effect `CLAIMED`, and the next delivery quarantined the whole execution `INDETERMINATE_EFFECT`,
+   so every later effect of that turn was never produced (about two turns of knowledge per fault, MODELLED, record
+   §18.11.7). The `0022` ledger did not know which delivery held a claim, so a re-claim could have let a stale delivery
+   complete after a newer one took over.
+2. **Only a genuine interruption is recovered.** Recoverable: the process died or stalled (the next delivery finds the
+   effect `CLAIMED`); the provider's typed `TIMEOUT` or `UNAVAILABLE` (the adapters' own transient classification, never a
+   refused credential or an exhausted balance); the AI-COST accounting unavailable before any request; a lost Data API
+   round trip (`PostResponseDatabaseError` `UNAVAILABLE`: the fetch threw, HTTP 408 / 429 / 502 / 503 / 504, a 5xx with no
+   code, SQLSTATE class `08` / `53` / `57P`, `57014`, `55P03`, `40001`, `40P01`, `PGRST000` – `PGRST003`). Terminal at
+   once, at the effect's own stage, with **no second request**: a provider's `INVALID_STRUCTURED_OUTPUT` or
+   `PROVIDER_ERROR`; any database refusal (`22023`, `55000`, any 4xx); a malformed answer; a validation failure; any
+   untyped error — for Intent, Association, Candidate, Hypothesis persistence, Understanding capture and `MEMORY_WRITE`
+   alike. The decision is made from the typed errors the providers and the Data API boundary already produce
+   (`isRecoverableInterruption`), never from message text. Intent extraction already maps every provider failure to a
+   durable `NOT_AUTHORIZED`, so what can interrupt Intent is its own lost round trip.
+3. **The fence (an owner guard, not a revocation).** The owner of a `RUNNING` execution is its latest acquirer, numbered by
+   `0022` / `0220`'s unchanged acquire (`attempt_count`); that number is the epoch, and no new identity is invented. The
+   application acquires through `acquire_post_response_intelligence_execution_v2`, which runs the unchanged acquire and
+   marks the execution **fenced**. On a fenced execution nothing changes the execution's state, stage or outcome, writes
+   one of its effects, its `MEMORY_WRITE` attribution or its Reading proposals unless the current owner holds the fence
+   inside a fenced command; the unchanged `v1` surface (claim, completions, finish, managed commands, the Memory writer)
+   answers `55000 POST_RESPONSE_EXECUTION_FENCED` / `POST_RESPONSE_EFFECT_FENCED`. Every fenced command is a thin `v2`
+   wrapper (capture `v5`) that takes the caller's attempt and proceeds, under the execution row lock, only while the
+   execution is `RUNNING`, the attempt is current and, for an effect, the effect is `CLAIMED` by that attempt; a stale
+   delivery gets the existing lost-race answer (`false`, `NO_OP` or `OWNER_FENCED`). Every earlier body, grant and md5 pin is
+   unchanged.
+   - **Rolling deploy.** An execution acquired through `v1` stays unfenced with the pre-`0224` semantics, so old code on
+     its own executions works unchanged. Once new code has acquired an execution, an old-code instance that joins it is
+     shut out of every write (`55000`, its delivery not acknowledged and redelivered): it can consume one delivery attempt,
+     never complete, finish or write. New code never acquires through `v1`. The `v1` grants are kept because the earlier
+     verifiers run those bodies and because revoking them would strand an old instance mid-deploy; their retirement is
+     `QAN-BL-INTEL-16`.
+   - **Limits, stated.** The owner token is a transaction-local setting: the guards stop honest stale code, not a hostile
+     `service_role` session on a direct SQL connection (one PostgREST request is one transaction and cannot forge it). The
+     epoch saturates with `0022`'s cap (`LEAST(attempt_count + 1, 5)`), so an interrupted execution at its fifth delivery
+     ends `EFFECT_RECOVERY` instead of recovering.
+   - **Deliberately unfenced.** Each is idempotent, re-derives its rows from committed facts only and writes no effect row
+     and no execution state, so a stale caller produces exactly what the owner would: the `0220` withdrawn-evidence
+     maintenance (`background_reevaluate_withdrawn_hypothesis_evidence_v2`), the `0072` subject-grounding universe build,
+     and the Information Gap synchronization, whose application entry point stays QIR-006's
+     `sync_post_response_information_gaps_v1` (an earlier draft's fenced overload was retired: one engine).
+4. **The bound.** The current owner may take over a `CLAIMED` effect left by an earlier attempt **once**. A provider effect
+   re-runs its ONE request through QIR-005's recovery slot and the AI-COST accounting (a new attempt row);
+   `HYPOTHESIS_PERSISTENCE`, one atomic command, re-runs free. The recovery budget is the size of the v2 provider registry,
+   derived, never a literal. The slot is spent when the durable re-claim succeeds, whether or not a request then leaves
+   (the records cannot tell durably whether a request left before a crash), so the bound is one re-claim per effect: at
+   most two requests per effect per execution, and the AI-COST rows record exactly what was emitted. A second interruption
+   of the same effect answers `RECOVERY_EXHAUSTED`, and the execution ends `QUARANTINED / INDETERMINATE_EFFECT` at
+   `<EFFECT>_RECOVERY_EXHAUSTED`. A claim that cannot be attributed to exactly one earlier attempt keeps the
+   `EFFECT_RECOVERY` quarantine. A `CANDIDATE_PROVIDER` re-claim removes the interrupted plan's `0213` / `0214` Reading
+   proposals; the re-run proposes its own.
+5. **`MEMORY_WRITE` is never replayed blindly; the canonical standing decides.** `0152` commits the Memory and its
+   attribution in one transaction. With no attribution the effect did not commit: it is re-claimed once and the writer
+   re-runs, re-checking the person's state at its own commit (`SUPERSEDED_BY_LATER_COMMAND`, `EQUIVALENT_EXISTS`, the
+   command turn). With an attribution it completes now from the Memory's standing as the one canonical engine states it,
+   `personal_evidence_standing_v1`: `CURRENT` → `FRESH_EVIDENCE_CREATED`; `WITHDRAWN`, `CORRECTED`, `LAPSED`, `NOT_SELF`,
+   `UNATTRIBUTED` or another value → `NO_FRESH_EVIDENCE`, the engine's own value recorded. A forgotten Memory is therefore
+   never handed out as fresh Evidence; an `ENDED` Memory stays `CURRENT`, as on the fresh path and for every evidence
+   reader.
+6. **Exhaustion is observable and recoverable.** At the terminal one content-free operational counter (domain
+   `POST_RESPONSE_EFFECT_RECOVERY`, the effect key, outcome `exhausted`; `reclaimed` on each recovery) stands beside the
+   durable stage; no user, turn or content field. `redrive_post_response_recovery_v1(execution_id, command_id)`
+   (`service_role` only, audited in `post_response_intelligence_recovery_redrives`, idempotent by command id) grants exactly
+   one further bounded recovery: it reopens the execution (`RUNNING`, stage `RECOVERY_REDRIVEN`) under the same epoch and
+   re-arms its outbox event, and the next delivery re-claims under the fence as any recovery does. It answers `REDRIVEN`,
+   `ALREADY_REDRIVEN`, `NOT_EXHAUSTED`, `DELIVERY_CEILING` (the next delivery would reach the fifth attempt) or
+   `EVENT_NOT_REDELIVERABLE`; a command id reused for another execution raises `22023`; at most two re-drives per
+   execution. **There is no automatic re-drive**; adding one is a Product Owner question (record §19.12).
+7. **What C-16 does not change.** GPT-6 Luna, the 10 s HCG, `LIVE_ATTENTION`, the AKC, hybrid retrieval, Option R and the
+   knowledge writers; Same-SP (every write is the existing writer's, at its own commit); Replay, F-5, F-7, `0220`, `0221`,
+   `0222`, `0223`; QIR-006's synchronization entry point; QIR-005's per-execution budget, its per-effect central law (gate →
+   durable claim → spend → one transport, inline at each effect), the no-refund rule and the no-M2 rule. The `0022`
+   tables, CHECKs and outcome domain are unchanged.
+8. **Verified locally (record §19.2).** `verify-migration-0224` 39 / 39 with N1 – N7 (LOCAL REAL; re-run by the independent
+   reviewer); the AEA integrity verifier 24 / 24 with S9a – S9e and N5 – N7 (LOCAL REAL); the dispatcher spec 252 / 252 and
+   the consecutive-turns proof 10 / 10 (MODELLED), with in-place negative controls. Not yet verified in CI.
+
+### C-17 — The analysis claim is fenced, renewed and ordered; an unpaid parked item resumes at the first probe after an outage (`QAN-BL-INTEL-13`; record §18.11.8 Q3 – Q5 and Q7; the Product Owner's TASK 6 Final Consolidated Completion directive; `0225`, `0226`, commits `11cb5a54` – `cad79f92`)
+
+1. **Why.** The directive's bar for a narrow execution-claim lease: it prevents duplicates, preserves causal order, does
+   not block independent writes, supports fencing, heartbeat and transfer, and cannot let a stale worker commit. Round 1
+   (LOCAL REAL, two connections) found the claim short of it: a worker whose claim had lapsed and moved could still commit
+   once when its inputs were current (the settlement was token-fenced, the commit only by its inputs); the 120 s item lease
+   was never renewed; and a written exchange could commit while an earlier item of its session held the head of the order
+   (REACHABLE: the request's deferral releases its lock before the provider calls, and the S3 sweep of an ended call can
+   queue an earlier item first). C-14.4's reading of D-3 is corrected here, not left to the Product Owner.
+2. **The fenced commits (`0226`).** `server_commit_call_analysis_half_v1` and `server_commit_finalized_exchange_v1` wrap
+   `0222`'s `v2` coordinators, which are never edited (C-14.3 stands byte for byte). Each takes the Session clock row first
+   (the lock order is unchanged), then runs `voice_private.call_analysis_commit_fence_v1` (no role executes it), then calls
+   `v2` in the same transaction. The fence refuses `CALL_ANALYSIS_NOT_HOLDER` (`55000`, nothing written) unless the item is
+   settled (`COMPLETE` or `ABANDONED`: `v2` replays or refuses on its own terms) or the caller holds its live claim
+   (`CLAIMED`, the same token, `lease_until` in the future). A written request, which holds no token, may commit only an
+   exchange the order does not hold. The application calls only the wrappers; the worker carries its claim token from the
+   claim to the commit (half, exchange and replay).
+3. **The heartbeat.** `server_renew_call_analysis_claim_v1` extends the item lease, and the session lease it holds, to now
+   + 120 s, never accumulating, and only while the caller holds a live claim (`RENEWED`; otherwise `LOST` — a lapsed claim is
+   never revived and stays transferable — or `NOT_FOUND`). The worker beats every 30 s while it processes an item: one
+   short statement, no lock or transaction held between beats; it stops at the first `LOST` and at 600 s, after which the
+   claim lapses into transfer. No session lease or lock spans the provider call.
+4. **The head of order for a written exchange.** When the exchange would be written, the wrapper refuses
+   `EXCHANGE_OUT_OF_ORDER` (`55000`, nothing written) if the session's head is another open item; a replay is never
+   refused. On the worker path a refusal is an order refusal, released uncounted; on the request path it is handed to the
+   durable order (`0221`), which answers `PENDING`.
+5. **The written answer (B5; supersedes C-14.7's "answers like the existing deferral (200, the reply, no temporal)").**
+   Every completed typed pair states `semanticEstablishment` `COMPLETED` or `PENDING`. It is a success (201, the route's
+   existing status) only when the analysis is durably owned — established, deferred or queued; otherwise 503. The phone
+   reads it, shows the reply, re-sends nothing and reports the pending analysis to its catch-up; the idempotent replay
+   answers `PENDING` again with zero provider calls.
+6. **The unpaid parked backoff (`0225`; C-14.7's `PARKED`).** An item parked for an unpaid class (`PROVIDER_UNREACHABLE`,
+   `DEFERRED`, `TRANSPORT`) keeps the bounded retries' own doubling, capped at `0191`'s 300 s parked delay, instead of
+   `0221`'s fixed 300 s; a paid class still parks the fixed 300 s. Waiting before the next attempt is `WAITING`; each probe
+   is a claim inside `0191`'s existing daily attempt budget; nothing is added to the paid bound. No ceiling is added: a
+   ceiling would drop or coalesce analysis. `PARKED` stays `PENDING` for readiness.
+7. **Visible waiting.** The consumer counts each readiness wait when it starts (`wait_started_<reason>`); the worker host
+   counts every settlement by the queue state it left (`CALL_ANALYSIS settle <state>`, `parked` among them) and every
+   stopped heartbeat (`claim_heartbeat lost | bound_reached`), content-free.
+8. **The consumer (refines C-14.6).** The per-person share of the hold (`POST_RESPONSE_USER_HOLD_LIMIT`) applies only when
+   the hold is full; below capacity no entry is let go to the 30 s reclaim. The defaults (hold 64, share 4) are derived by
+   the measured sweep (record §19.3). When a worker-owned item settles `COMPLETE` or `ABANDONED_INTEGRITY`, the worker host
+   publishes the person's id on `qandeel:post-response:lane-done:v1` (best effort; the readiness backoff stays the
+   fallback).
+9. **What C-17 does not change.** `0222`'s exact-input revalidation and its writer census (restated by `0226`'s post-guard
+   with exactly the two wrappers added); `0191`'s queue order, daily budget, L5 and `RELEASE` refunds; `0221`'s one bound of
+   three paid attempts; the reply path; Luna and every intelligence setting. M2 is not implemented (QIR-005 §5.2 binds).
+10. **Verified locally (record §19.3).** `verify-migration-0226` 8 / 8 with N1 – N3 and `verify-migration-0225` 7 / 7 with
+    its negative control (LOCAL REAL); the two-connection lease proof (LOCAL REAL); the measurement report v2 (MODELLED).
+    The independent review's findings and their round-3 state are the record's §19.3 table (`__B3__`). Stated residuals:
+    `0222`'s `v2` stays `service_role`-executable for the pinned verifiers (`QAN-BL-INTEL-16`); T7 at LIVE-60
+    (`QAN-BL-INTEL-14`). Not yet verified in CI.
+
+### C-18 — The meaning door separates breadth from supply and has no `k`; it stays closed unless an operator opens it (record §18.11.8 Q6; the Product Owner's TASK 6 Final Consolidated Completion directive: no universal fixed `k`; `0227`, `get_my_reading_context_v5`, commits `2531d534` – `1e2257cb`)
+
+1. **Supersedes C-11.2's rank-only door with a limit.** C-11.2 read: "It returns the `k` nearest current Readings by
+   cosine (ties by id); `p_meaning_limit` is 1..64, carried by `READING_MEANING_DOOR_LIMIT`; unset, the door is closed".
+   From `0227` the door has no `k`, and it is **closed unless an operator opens it**: `READING_MEANING_DOOR=open|closed`,
+   unset meaning closed, any other value stopping the API. Closed, no turn is embedded and retrieval is exactly the lexical
+   path (state `UNCALIBRATED`), as `0218` was with `READING_MEANING_DOOR_LIMIT` unset. `READING_MEANING_DOOR_LIMIT` and
+   `READING_MEANING_MIN_SIMILARITY` are retired: the API refuses to start with either. In one line: from "a limit set =
+   open, `k` = the limit" to "the gate open = open; no `k`".
+2. **Open, the turn's words are embedded once and the door:**
+   - **considers** the person's nearest current Readings up to the door bound every door shares (64; the breadth);
+   - **offers** on its own only those whose margin over the person's own similarity distribution for the turn,
+     `(s − mean) / population sd` over all the person's scored current Readings, reaches `sqrt(2 ln n)`; when none does,
+     the single nearest (the supply). "No spread" is decided exactly (`max = min`), so identical vectors offer only the
+     smallest id;
+   - lets a considered Reading that is not offered reach the reply only when another door brings it, where it carries its
+     meaning rank as rank-fusion corroboration; the API refuses a meaning-only, not-offered row. Only offered Readings seed
+     Option R;
+   - reports its saturation (`meaning_scored`, n) when the person has more scored Readings than the bound.
+   C-9.4's fusion and C-10's budget still decide what reaches the reply; there is no similarity floor; Luna judges what it is
+   offered; C-9.5's degradation stands.
+3. **The statistic, stated exactly.** `sqrt(2 ln n)` is the universal threshold, the asymptotic upper envelope of the
+   maximum of n Gaussian background draws (not their expected maximum). It is a heuristic for similarities that are not
+   Gaussian and whose background contains the relevant Readings (masking, a known limitation). It was chosen because at
+   the corpus's n = 170 it coincides with the TRAIN-fitted Z(3.25); its scaling with n is not validated. In practice the
+   rule behaves like `k ≈ 1.2`: HELD-OUT gold recall 0.714 against 0.690 for `k = 1` (within noise), 1.34 Readings offered
+   per turn, 1.33 against 1.00 on unrelated turns (record §19.4). The multi-gold, no-lexical-overlap depth that `k = 8 / 16`
+   reached is not obtained by similarity: corroboration from a topic-sibling door or Retrieval Keys is an open design
+   question (`QAN-BL-INTEL-20`).
+4. **Grants and deploy.** `v5` reaches `authenticated` only; `v4` is revoked from every role in the same migration, the
+   pattern of `0214` / `0215` / `0218` / `0219`: an API process still on `v4` fails closed (`42501`) until it is redeployed
+   and never reads another person's data.
+5. **Cost (AI-COST-01, §3).** Open, every reply turn with words makes one accounted `text-embedding-3-small` call (family
+   `READING_RETRIEVAL_EMBEDDING`, under the reply's attribution, bounded by `READING_EMBEDDING_QUERY_TIMEOUT_MS`, about 10 –
+   40 input tokens); closed, none. `0227` adds no LLM call (about +25 A3 tokens per turn against `k = 1`, LOCAL REAL).
+6. **Evidence (record §19.4).** `verify-migration-0227` 16 / 16 with N1 – N4; the database equals the oracle on 140 / 140
+   queries; `0214`, `0215`, `0218` (re-anchored) and `0219` pass (LOCAL REAL). The paid usefulness run (REAL PROVIDER, n = 19
+   changed turns, one run, a blind rubric): no measurable change in usefulness to Luna and no false association (USD
+   0.017601). Whether to keep this rule, measure a stricter variant offline first, or revert to the nearest alone is the
+   Product Owner's (PO-C6). Not yet verified in CI; `0216`'s pgvector parts are CI's.
+
+### C-19 — CANDIDATE — binds only if the Product Owner approves it at merge: a compound Memory follows its atomic facts, and a corrected name carries its verified label (record §19.5; PO-D1 – PO-D6; `0228`, capture `v6`, branch `t6/d-memory-defects`, commits `4c0073c3`, `93fa1cf8`; not integrated)
+
+**This rule is a candidate. It is not part of what this amendment binds on merge unless the Product Owner approves it
+explicitly at merge; until then S8A-03 CP2 :650, :656, :719 and :797 – :798 stand as written and the defects D-1 / D-2 stay
+open (`QAN-BL-INTEL-17`).** Rebased on the integrated head: `__D2__`.
+
+1. **Why.** Task 6's memory proof (record §19.5) showed two defects reaching Luna. D-1: the deterministic Memory Write
+   Evaluator's clause-joined compound Memory survives a confirmed forget or correct of the capture's atomic copy (the
+   S8A-03 CP2 residual recorded there as "a finding only"). D-2: a capture CORRECT copies the old person label beside the
+   corrected name (S8A-03 CP2 :656, "keeps its owner and person label").
+2. **D-1, coverage + follow (not retirement at capture).** Retiring the compound when the capture records its facts is
+   unsafe: the compound is MEMORY_WRITE's fresh Evidence for the turn and the capture runs before Association, so a
+   retired compound reads `CORRECTED` and is canonically ineligible (proved LOCAL REAL, D1-F). Instead:
+   - **cover (verbatim, conservative):** the capture command records that the same execution's deterministic Memory is
+     covered when its equivalence-key words (`0151`, edge punctuation stripped) are exactly a sequence of at least two
+     contiguous whole-word runs, each equal to the words of one `ACTIVE` atomic fact the capture recorded in the same
+     execution, the first word of a run optionally carrying «و»; every compound word belongs to a run except a standalone
+     «و» / "and"; no run is as long as the compound. No paraphrase, synonym, stemming or threshold;
+   - **follow:** when a covering fact leaves `ACTIVE` for the person's own act, the compound follows in the same
+     transaction with the same meaning (`DELETED` → `FORGOTTEN`, `DISABLED` → `DISABLED`, `SUPERSEDED` → `CORRECTED`,
+     status only); nothing moves while another `ACTIVE` Memory of the person holds the same fact. A database rule on the
+     status change, so it holds for every writer;
+   - records `memory_compound_coverages` and `memory_compound_dispositions` (owner-only, immutable, no client grant,
+     cascading on governed erasure).
+3. **D-2, the verified label.** A correction may carry a `personName` / `personRelation` verified by the same rule as a new
+   item's label (grounded in the person's words; a SELF fact never carries one; on a voice turn `0186`'s E11 rule — a label
+   that fails it is not accepted and the correction still applies). Given, the successor's label is that name / relation;
+   not given, the old label is copied except a name written in the old fact's words and absent from the new ones, which is
+   stale and not copied (the relation is); nothing left, no label. Capture `v6`
+   (`complete_post_response_personal_capture_v6`, `p_correct_person_names`, `p_correct_person_relations`) is C-16's fenced
+   wrapper of `v4` (it keeps `0223`'s source order by calling `v4`); `v5` is retired in the adopting change.
+4. **What stays a finding if adopted.** A compound the person picks directly in a memory-control clarification is settled
+   alone (the clarification should prefer the atomic fact); `ENDED` is not propagated to a compound; a restated,
+   non-verbatim clause covers nothing; the evaluator's patterns are unchanged. Provider, prompt and schema: unchanged.
+5. **Evidence (on D's branch, base `f5259b5d`; LOCAL REAL).** `verify-migration-0228` 17 / 17 with N1 – N3 (6 / 17 under the
+   in-place revert); M's proof run 154 / 154 and restart 157 / 157, against 151 / 154 with A's API restored; regression
+   `verify-0223`, `0224`, `0186`, `0173` and the AEA integrity verifier pass. Rebased: `__D2__`.
+
 ## 3. Amendments to earlier authority (each binds only on merge)
 
 | Authority | Provision | Amended wording |
@@ -465,6 +680,18 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
 | QIR-004 (`docs/integrated-context-budget-conflict-resolution-v1.md`), §4.1 and §11 | §4.1: "The unit is UTF-8 BYTES, never JavaScript `.length` UTF-16 code units." §11: "Hypothesis and Recommendation share ONE package slice of exactly `24576` rendered provider-guidance UTF-8 bytes." | Superseded as the admission unit by that document's own Amendment A3 (`QAN-BL-INTEL-11`, commit `f466bdd8`), whose A3.1 reads: "The admission unit is estimated input tokens of the full serialized request; UTF-8 bytes no longer decide admission." The slice admits by `HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS = 6144`; 24 576 bytes stays its resource ceiling; atomicity is kept. A3 is the authoritative text; this row only locates it for C-10.2. |
 | `0186` (`complete_post_response_personal_capture_v4`, the capture's targets: `0186`:1890, :1910, :2039, :2052, :2064; the read `background_known_memories_v2`, :2096) | The same predicate at each of the five sites: `m.created_at < source_row.created_at` (a target Memory acquired before the capture's source turn was created); a target that fails it is skipped silently | A target is admitted when the Memory's ORIGIN precedes the capture's source turn in source-event order (turn order for a turn origin; the origin's source instant otherwise), by one internal rule shared with `background_known_memories_v2`, so the read shows exactly what the write may act on; a skipped proposed operation is recorded, content-free (`0223`, C-15). Verified locally (record §18.11). The applied migration file is historical text and is not edited. |
 | INTEL-RECOVERY-01 amendment, R-10.3 | "Written path: a written exchange a failure left unanalysed is found again (`server_read_unanalysed_written_exchanges_v1`) and analysed FIRST, in order, when the person sends their next message. Nothing is analysed out of order or with hindsight; there is no timer and no periodic retry." | The next-message path stays. In addition, the request whose establishment failed enqueues the exchange durably on the existing call-analysis queue and the existing worker establishes it without a next message (`0221`, C-14.7), within the same one bound of three paid attempts (R-10.1). There is no new timer: the recovery runs on the existing worker's queue. Nothing is analysed out of order or with hindsight; a recovered exchange commits at its real, later instant. |
+| QIR-005 ([`docs/post-response-intelligence-scheduler-provider-budget-v1.md`](../../../post-response-intelligence-scheduler-provider-budget-v1.md)), §3.3 and §3.4 | §3.4: "A pre-existing `CLAIMED` effect remains an indeterminate state and follows the canonical indeterminate-effect quarantine behaviour. **It is never replayed and its slot is never refunded.**" | §3.4 reads: "A provider effect that an earlier delivery attempt of the same execution left `CLAIMED` is recovered once through §3.5. It is never replayed blindly, and its original slot is never refunded. A `CLAIMED` effect that cannot be attributed to exactly one earlier attempt keeps the canonical indeterminate-effect quarantine (`EFFECT_RECOVERY`): more than one `CLAIMED` effect, a managed effect, or a claim recorded at or after the current attempt." §3.3 gains: "The C-16 recovery (§3.5) is not a refund. The interrupted slot stays spent. A recovery consumes a separate recovery slot." (C-16.4) |
+| QIR-005, a new §3.5 (the bounded recovery allowance) | — (QIR-005 had no recovery of a `CLAIMED` effect) | `POST_RESPONSE_PROVIDER_RECOVERY_BUDGET_V1 = POST_RESPONSE_PROVIDER_EFFECTS_V2.length` (derived; today 4): one recovery slot per registered provider effect, per execution, for its whole lifecycle. Only a genuine interruption reaches it (C-16.2); a typed deterministic failure quarantines at once with no second request. The order: the current owner (fenced by the database) → recovery authorization (the original slot spent, the recovery slot unused, fewer recoveries spent than the budget) → the durable one-time re-claim (`RECLAIMED`, recorded as `recovered_from_attempt`) → the recovery slot permanently spent → at most ONE external provider transport → the typed durable completion, fenced to the attempt holding the claim. Spent recovery slots are rebuilt from the durable ledger, never from process state. The slot is spent at the re-claim whether or not a request follows, so a provider effect makes at most two requests per execution, plus one per audited re-drive (at most two). `HYPOTHESIS_PERSISTENCE` re-runs free. A stale owner's provider answer is discarded, never recorded. |
+| QIR-005 §8 (at-most-once external provider transport) and §9 first bullet | §8: "For each authorized provider-backed effect slot, the maximum number of external provider transport attempts is: 1 … a second call after timeout, or a second call after invalid output." §9: "any pre-existing `CLAIMED` effect at execution recovery → canonical indeterminate-effect quarantine" | §8: at most ONE transport per durable claim; across the whole execution at most TWO per effect — the original and the one C-16 recovery, the second only when the first was genuinely interrupted after its durable claim — and one more per audited operator re-drive. Within one delivery there is still no retry, SDK retry, fallback model or vendor, fan-out, race, second call after timeout or second call after invalid output; a typed invalid output or a definitive provider error is never an interruption. §9: "a pre-existing `CLAIMED` effect at execution recovery → one fenced, bounded C-16 recovery (§3.5); the canonical indeterminate-effect quarantine when the claim cannot be attributed to exactly one earlier attempt, or at the fifth delivery (`0022`'s `MAX_ATTEMPTS` cap)". The per-execution budget, the registry, the central law, the no-refund rule and §5.2 (no M2) are unchanged. QIR-005's document text is not edited by this change; this row is the authoritative statement on merge. |
+| AI-COST-01 ([implementation record](../../../e2e/QANDEEL_AI_COST_01_PROVIDER_NEUTRAL_COST_CREDIT_LEDGER_IMPLEMENTATION_RECORD_v1.md)), §5 census — the four post-response provider rows (intent extraction, evidence association, candidate generation, personal understanding capture), columns "Retries" and "Several billable attempts per logical request?" | "`maxRetries: 0`; QIR-005 allows one slot per durable execution" / "no (one durable slot)" | Each adds: no retry within a delivery; at most one C-16 recovery request per genuinely interrupted durable claim, made by a later delivery after a fenced re-claim, as its own `ai_provider_calls` row numbered by the database like any other attempt; a typed invalid output or definitive provider error is never re-requested. A logical request has at most 2 billable attempts, plus one per audited re-drive. No schema, vocabulary or `track` change. |
+| AI-COST-01, §8 (the API boundary), after "Settlement" | — | **C-16 recovery (post-response).** The interrupted attempt's row keeps the state it reached (`FAILED` with its `0217` termination, or `PENDING` when the process died before settlement — the existing stale-PENDING observable, never rewritten, never refunded). The recovery request goes through `track` exactly as a fresh call; QIR-005 §3.5 authorizes and spends the recovery slot BEFORE the transport. There is no automatic re-drive. **C-18 query embedding.** With `READING_MEANING_DOOR=open`, each reply turn with words makes one accounted `text-embedding-3-small` call (`READING_RETRIEVAL_EMBEDDING`, under the reply's attribution, bounded by `READING_EMBEDDING_QUERY_TIMEOUT_MS`); closed (the default), none. The index worker's per-Reading embedding is governed by `READING_EMBEDDINGS` alone and is unchanged. |
+| `0022` (the post-response ledger): the dispatcher's recovery rule and the acquire the application calls | `effects.some(effect => effect.state === 'CLAIMED')` → `QUARANTINED / INDETERMINATE_EFFECT / EFFECT_RECOVERY`; the application acquires through `acquire_post_response_intelligence_execution_v1` | `interruptedEffect`: recover once (C-16), `<EFFECT>_RECOVERY_EXHAUSTED` on the second interruption. The application acquires through `acquire_post_response_intelligence_execution_v2` (runs `v1`, marks the execution fenced) and calls the fenced `v2` wrappers (capture `v5`) of the `0024` / `0029` / `0031` / `0033` / `0034` / `0035` / `0061` / `0152` / `0186` / `0213` / `0214` / `0223` commands; on a fenced execution the `v1` surface refuses `55000`. Every `v1` body, grant and md5 pin, the `0022` tables, CHECKs and outcome domain are unchanged. QIR-006's synchronization keeps its `v1` entry point (C-16.3). |
+| `0152` W-1 (the writer census of `verify-migration-0152`) | "{v2, background_record_memory_v1, the 0171, 0172, 0173 (and 0186) capture commands, governed erasure}" | Plus `background_record_memory_v2` and `complete_post_response_personal_capture_v5`, C-16's fenced wrappers (a declared re-anchor; capture `v6` only if C-19 is adopted). |
+| `0221` (`server_settle_call_analysis_item_v1`, the settlement of a parked item) | an item parked for any class waits a fixed `0191` parked delay of 300 s before its next attempt | An unpaid class (`PROVIDER_UNREACHABLE`, `DEFERRED`, `TRANSPORT`) keeps the bounded retries' doubling, capped at 300 s (`0225`, forward-replaced under its own signature, C-17.6); a paid class keeps the fixed 300 s. `0221`'s one bound of three paid attempts, `RELEASE` and `BUDGET_EXHAUSTED` are unchanged. |
+| `0222` (`commit_conversation_units_call_half_v2`, `commit_finalized_exchange_with_full_semantic_chain_v2`) as the application's commit | the worker and the written request commit through `v2` directly, fenced by their inputs only | The application commits only through `0226`'s wrappers (`server_commit_call_analysis_half_v1`, `server_commit_finalized_exchange_v1`): the clock row, then the claim-token fence, then `v2` in the same transaction; a written exchange only at the head of its session's order (C-17.2 – C-17.4). `v2`'s body and its writer census are unchanged; `v2` stays `service_role`-executable for the pinned verifiers (`QAN-BL-INTEL-16`). |
+| This amendment's C-11.2 (`0218`) | "It returns the `k` nearest current Readings by cosine (ties by id); `p_meaning_limit` is 1..64, carried by `READING_MEANING_DOOR_LIMIT`; unset, the door is closed and retrieval is exactly the lexical path." | Superseded by C-18 (`0227`, `get_my_reading_context_v5`): no `k`; breadth = the door bound 64, supply = the offered set (margin ≥ `sqrt(2 ln n)`, else the nearest alone); the door is closed unless `READING_MEANING_DOOR=open`; `READING_MEANING_DOOR_LIMIT` is retired and stops the API. "`k = 1` is a PROVISIONAL development calibration result" is answered by C-18; the acquisition policy (keep, a stricter variant, or the nearest alone) stays the Product Owner's (PO-C6). |
+| **CANDIDATE (C-19; binds only if the Product Owner approves it at merge):** S8A-03 CP2 amendment ([`QANDEEL_S8A-03_CP2_PERSONAL_UNDERSTANDING_CONTROLLED_AMENDMENT_v1.0.md`](QANDEEL_S8A-03_CP2_PERSONAL_UNDERSTANDING_CONTROLLED_AMENDMENT_v1.0.md)) :650 and :797 – :798 | :650 "atomic facts win over an overlapping compound one;" :797 – :798 "The deterministic writer's compound Memory. … It is recorded as a finding only." | :650 gains: within one model's answer a choice of facts; across the two writers of one turn a COVERAGE recorded by the capture command and enforced on change, never by retiring the compound at capture time (C-19.2). :797 – :798: resolved by the coverage rule; what stays a finding is C-19.4. Until approved, both stand as written. |
+| **CANDIDATE (C-19; binds only if the Product Owner approves it at merge):** the same amendment :656 and :719 | :656 "a correction's new fact passes the same checks and keeps its owner and person label." :719 "correct (supersede; the successor keeps its subject, its basis and its label)." | :656: "… keeps its owner; its person label by the rule of C-19.3 (a verified name / relation given with the correction; otherwise the old label, except a stale name)." :719: "correct (supersede; the successor keeps its subject and its basis; its label by that rule)"; from `0228` the one capture command is `complete_post_response_personal_capture_v6`. Until approved, both stand as written. |
 
 ## 4. Reconciled with
 
@@ -505,6 +732,24 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
 - `QAN-BL-INTEL-09`, `QAN-BL-INTEL-10`, `QAN-BL-VIS-05`: CP-2's mobile half is delivered locally (commit `d463dd10`: E-C
   on Task 5's PEEK, related Readings, temporal v2 and the knowledge re-read; record §18.10); their device evidence (HONOR
   session 2) is pending, so they stay open as §5.4 states.
+- **The Task 6 Final Consolidated Completion (2026-12-06; record §19; local, not the closing change).** `QAN-BL-INTEL-13`
+  stays ACTIVE, `CRITICAL`, the closure blocker: C-16, C-17 and C-18 answer its criteria 1, 2, 4 – 7 locally and criterion 3
+  only in part (T7 at LIVE-60 unmet, `__B3__`); its evidence pointer names record §19. `QAN-BL-INTEL-07`
+  (`INTEL-SEMANTIC-REVIEW-01`) is untouched. Admitted with an owner and a disposition (BG-06 / BG-08): `QAN-BL-INTEL-14`
+  (T7 at LIVE-60), `QAN-BL-INTEL-15` (the deferred AEA optimizations, M2 among them; QIR-005 §5.2 stays binding),
+  `QAN-BL-INTEL-16` (the superseded versions C-16 / C-17 leave executable), `QAN-BL-INTEL-17` (D-1 / D-2 and the residuals of
+  the C-19 candidate), `QAN-BL-INTEL-18` (O-4: the CP2 §9.3 degraded read against §9.2), `QAN-BL-INTEL-19` (O-2, O-3),
+  `QAN-BL-INTEL-20` (the adaptive-supply follow-ups), `QAN-BL-PROD-13` (the capacity sizing rule), `QAN-BL-CI-08`,
+  `QAN-BL-CI-09` and `QAN-BL-CI-10` (record §19.13). Nothing is tombstoned.
+- `QAN-BL-CTX-01`: still not reopened. Limb (b) is now behind two operator switches: the query embedding exists only with
+  `READING_EMBEDDINGS=openai` AND `READING_MEANING_DOOR=open` (C-18.1, C-18.2; the door's default is closed); it must be
+  re-evaluated before both are enabled for production. Selection stays the reply's internal context, never exposed to a
+  client and never driving the World.
+- `QAN-BL-INTEL-09`, `QAN-BL-INTEL-10`, `QAN-BL-VIS-05`: HONOR session 2 ran in part (record §19.6; DEVICE, FAKE
+  providers, on production code `7d6b2f56`, so no device evidence of `0224` – `0228`): E-C on the current PEEK, the
+  temporal / knowledge re-read on a revision advance, never at a sealed position, the session-less disclosure and the
+  Motion observer passed; Option R live, cross-session, refinement, historical, the live-call supply path and the AEA on a
+  device were NOT RUN, with their reasons. They stay open; their dispositions are the closing change's.
 
 ## 5. The CP-1 Conditional Acceptance (2026-12-03) and the targeted completion (2026-12-04)
 
@@ -579,3 +824,14 @@ real-intelligence acceptance — and corrected this amendment as follows. Eviden
     the `0022` ledger decides its turn as before. Not claimed: the fencing scripts did not run against a real Redis locally
     (CI runs the real consumer). The backlog investigation (commit `ea84938d`; record §18.6) changed nothing in production;
     its M1 finding is C-14 (`QAN-BL-INTEL-13`).
+12. **The Task 6 Final Consolidated Completion (the Product Owner's directive, 2026-12-06).** Six workstreams in separate
+    worktrees, each integrated by the coordinator after an independent review (record §19.1). Delivered as rules: C-16
+    (`0224`, the fenced bounded recovery of a genuinely interrupted post-response effect; QIR-005 §3.3 / §3.4 / §3.5 / §8 /
+    §9 and AI-COST-01 §5 / §8 amended in §3), C-17 (`0225`, `0226`: the claim-token fenced commit, the heartbeat, the head of
+    order, the unpaid backoff, `semanticEstablishment`) and C-18 (`0227`: the adaptive meaning supply with the operator gate
+    kept, replacing C-11.2), each verified locally. C-19 (`0228`, the D-1 / D-2 memory fix) is a CANDIDATE that binds only if
+    the Product Owner approves it at merge (`__D2__`). Not claimed: CI on any of these (`__CI__`), the integrated head's
+    full regression (`__REG__`), workstream B's round 3 (`__B3__`), device evidence of `0224` – `0228`. Paid spend under
+    the USD 1.00 cap: the `usefulness` stage USD 0.017601 (REAL PROVIDER, 36 requests), cumulative 0.146875 (plus Vertex
+    0.003275); the `memory` stage NOT RUN. `QAN-BL-INTEL-13` stays the active closure blocker; the Product Owner's decisions
+    are listed in record §19.12. Task 7 does not begin.
