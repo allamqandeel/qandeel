@@ -28,6 +28,20 @@
 //   D6  capture v5 cannot be executed by the server channel; v6 can
 //   O4  the standing read the degraded Memory retrieval uses: the owner's living state under RLS, nobody else's
 //   N1-N7 NEGATIVE CONTROLS (each installs a weakened function from its live definition and requires the scenario to FAIL)
+//
+// THE HISTORY OF A FOREGROUND MEMORY COMMAND IN ITS OWN CONVERSATION (section 6b). These scenarios need what production
+// has: the command's transaction and the establishment of its turn are SEPARATE, committed transactions (the restatement
+// runs at the establishment's COMMIT and identifies the command's events by their transaction). They therefore commit, on
+// fresh synthetic people, and remove every row of those people at the end (replica mode, as the fixture cleanups do).
+//   H-A CORRECT: K(TC) of the conversation shows the old fact ACTIVE (and no new one) at every position before the command
+//       turn's last user position - also after the command and while its message is only partly committed - and the old
+//       fact SUPERSEDED, the new one ACTIVE and the settled compound SUPERSEDED from that position on; a conversation
+//       that began before the command is unchanged, one that begins after it shows the correction at K(1)
+//   H-B FORGET and DISABLE are restated the same way (DELETED / DISABLED from the command turn's position on)
+//   H-C once: a later batch of the same turn neither adds nor moves anything; a command that changed nothing restates nothing
+//   H-N1 NEGATIVE CONTROL: the restatement a no-op - the conversation keeps the corrected fact ACTIVE after the correction
+//   H-N2 COUNTERFACTUAL: beginning the historical capture inside the finalize (the open head) shows the correction BEFORE
+//        the person said it - the reason 0229 positions it at the establishment instead
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -54,7 +68,8 @@ const REDERIVE = 'public.memory_label_rederive_name_v1(text,text,text)';
 const CARRY = 'public.memory_carry_correction_label_v1()';
 const COVERAGE_READ = 'public.get_my_memory_compound_coverage_v1(uuid[])';
 const BACKFILL = 'public.memory_backfill_compound_coverage_v1(uuid)';
-const INTERNALS = [PROPAGATE, FOLLOW, REDERIVE, CARRY, BACKFILL];
+const HISTORY = 'public.history_material_in_session_v1()';
+const INTERNALS = [PROPAGATE, FOLLOW, REDERIVE, CARRY, BACKFILL, HISTORY];
 const PINS = [
   ['public.memory_settle_covered_compound_v1()', '6bde0463b309aabb35caa8cc39e541dd'],
   ['public.memory_label_stale_v1(text,text,text,text)', '9bdd61644e5e3cd83301fcbb053d3902'],
@@ -255,11 +270,13 @@ async function verifyCatalogue(report) {
       assert.equal(body, pin, `${fn}: its pinned body (0229 rewrites none of 0228's)`);
     }
     const triggers = await rows(`SELECT tgname, pg_get_triggerdef(oid) AS def FROM pg_trigger
-      WHERE tgname IN ('memory_retrieval_profiles_compound_follows_ended', 'memory_control_commands_carry_correction_label') ORDER BY tgname`);
+      WHERE tgname IN ('memory_retrieval_profiles_compound_follows_ended', 'memory_control_commands_carry_correction_label',
+                       'conversation_units_memory_command_history') ORDER BY tgname`);
     assert.deepEqual(triggers.map((t) => t.def), [
+      "CREATE CONSTRAINT TRIGGER conversation_units_memory_command_history AFTER INSERT ON public.conversation_units DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.source_role = 'USER'::text)) EXECUTE FUNCTION history_material_in_session_v1()",
       "CREATE TRIGGER memory_control_commands_carry_correction_label AFTER INSERT ON public.memory_control_commands FOR EACH ROW WHEN (((new.kind = 'CORRECT'::text) AND (new.outcome = 'CORRECTED'::text))) EXECUTE FUNCTION memory_carry_correction_label_v1()",
       'CREATE TRIGGER memory_retrieval_profiles_compound_follows_ended AFTER INSERT OR UPDATE OF ended_at ON public.memory_retrieval_profiles FOR EACH ROW WHEN ((new.ended_at IS NOT NULL)) EXECUTE FUNCTION memory_compound_follow_ended_v1()',
-    ], 'the two 0229 triggers');
+    ], 'the three 0229 triggers');
     assert.equal((M0229.match(/CREATE OR REPLACE FUNCTION/gu) ?? []).length, 1, '0229 replaces exactly one function (L1)');
     assert.match(M0229, /CREATE OR REPLACE FUNCTION public\.personal_evidence_standing_v1\(/u, 'the one replacement is L1');
     const start = M0229.indexOf('DO $$', M0229.indexOf('-- 8. DEPLOY GUARD.'));
@@ -568,6 +585,255 @@ async function verifyBehaviour(report) {
   }
 }
 
+// ------------------------------------------------------------------ the history of a foreground Memory command (6b)
+const committedPeople = [];
+/** One committed transaction; a failure rolls it back and rethrows. */
+async function committed(work) {
+  await owner();
+  await q('BEGIN');
+  try {
+    const out = await work();
+    await owner();
+    await q('COMMIT');
+    return out;
+  } catch (error) {
+    await q('ROLLBACK').catch(() => undefined);
+    await owner();
+    throw error;
+  }
+}
+/** The person's K(TC) of a conversation as id -> status, through the read the product uses (projection v2). Inside a transaction. */
+async function knownNow(P, session, tc) {
+  await asRole('authenticated', P);
+  const [{ materials }] = await rows('SELECT materials FROM public.get_session_historical_projection_v2($1, $2)', [session, tc]);
+  await owner();
+  return new Map(materials.map((m) => [m.id, m.statusAtTc]));
+}
+/** The same, in its own read-only transaction. */
+async function known(P, session, tc) {
+  await q('BEGIN');
+  try {
+    return await knownNow(P, session, tc);
+  } finally {
+    await q('ROLLBACK');
+    await owner();
+  }
+}
+async function inSessionEvents(session) {
+  await owner();
+  return rows(`SELECT memory_id, to_status, session_position, same_sp_event_sequence::int AS seq, world_version::text AS wv
+                 FROM public.historical_material_events WHERE session_id = $1 ORDER BY memory_id, world_version`, [session]);
+}
+/** A covered conversation of one USER and one ASSISTANT message (SP 1, 2), begun now. */
+async function conversation(P) {
+  return committed(() => rt.provisionConversation(P, { turns: 2, unitsPerTurn: 1 }));
+}
+/** The person: the residence + work compound captured (committed), then a conversation that knows it at its baseline. */
+async function historyFixture() {
+  const a = await committed(() => residenceAndWork());
+  committedPeople.push(a.P);
+  const c = await conversation(a.P);
+  return { ...a, c };
+}
+/** The command's own transaction (the request path), committed: the finalize v2 with the person's message as its turn. */
+async function commandTurn(fx, spec) {
+  return committed(async () => {
+    const newId = await command(fx.P, fx.c.session, spec);
+    await owner();
+    const [t] = await rows(`SELECT c.source_turn_id AS user_turn,
+        (SELECT a.id FROM public.conversation_turns a WHERE a.session_id = c.session_id AND a.role = 'ASSISTANT'
+          ORDER BY a.created_at DESC, a.id LIMIT 1) AS assistant_turn
+      FROM public.memory_control_commands c WHERE c.session_id = $1 ORDER BY c.created_at DESC LIMIT 1`, [fx.c.session]);
+    return { newId, userTurn: t.user_turn, assistantTurn: t.assistant_turn };
+  });
+}
+/** The establishment of a turn: `count` committed units of `role` at the next Session Positions (no commit here). */
+async function establish(fx, turnId, role, count) {
+  await owner();
+  const batch = randomUUID();
+  await q(`INSERT INTO public.conversation_unit_commit_batches
+             (id, user_id, session_id, source_turn_id, canonical_fingerprint, source_content_sha256,
+              unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model, segmentation_prompt_version)
+           VALUES ($1, $2, $3, $4, sha256($5::bytea), sha256($5::bytea), $6, 'v1', 'v1', 'PROBE', 'probe', 'v1')`,
+  [batch, fx.P, fx.c.session, turnId, Buffer.from(batch, 'utf8'), count]);
+  const [{ next }] = await rows('SELECT COALESCE(max(ordinal_within_turn) + 1, 0)::int AS next FROM public.conversation_units WHERE source_turn_id = $1', [turnId]);
+  const positions = [];
+  for (let u = 0; u < count; u += 1) {
+    const sp = fx.c.liveHead + 1;
+    const body = `unit ${u + 1} of a synthetic message`;
+    await q(`INSERT INTO public.conversation_units
+               (id, user_id, session_id, source_turn_id, commit_batch_id, source_role, speaker_state, source_modality, ordinal_within_turn,
+                source_span_start, source_span_end, committed_text, source_content_sha256, session_position)
+             VALUES ($1, $2, $3, $4, $5, $6, 'RESOLVED', 'TEXT', $7, 0, $8, $9, sha256(convert_to($9, 'UTF8')), $10)`,
+    [randomUUID(), fx.P, fx.c.session, turnId, batch, role, next + u, [...body].length, body, sp]);
+    await q('UPDATE public.session_semantic_clocks SET current_sp = $2 WHERE session_id = $1', [fx.c.session, sp]);
+    fx.c.liveHead = sp;
+    positions.push(sp);
+  }
+  return positions;
+}
+/** The command turn's exchange (two USER units, one ASSISTANT unit) - committed, or left open for the caller. */
+async function establishExchangeNow(fx, turn) {
+  const user = await establish(fx, turn.userTurn, 'USER', 2);
+  const assistant = await establish(fx, turn.assistantTurn, 'ASSISTANT', 1);
+  return { user, assistant };
+}
+const establishExchange = (fx, turn) => committed(() => establishExchangeNow(fx, turn));
+const statusIn = (k, id) => k.get(id) ?? 'UNKNOWN';
+
+async function verifyHistory(report) {
+  // The correction case, shared by H-A, H-C and the negative control.
+  const corrected = async () => {
+    const fx = await historyFixture();
+    const before = await conversation(fx.P);
+    const lhBefore = fx.c.liveHead;
+    const turn = await commandTurn(fx, { kind: 'CORRECT', outcome: 'CORRECTED', target: fx.work, content: 'بشتغل في المستشفى.',
+      message: 'أنا مبقتش بشتغل مدرس، بشتغل في المستشفى.' });
+    return { fx, before, lhBefore, turn };
+  };
+  /** `read` is known (own transaction) or knownNow (inside the caller's open transaction). */
+  const correctionVisibleOnlyFromItsSpeech = async ({ fx, lhBefore, turn }, positions, read = known) => {
+    const last = positions.user.at(-1);
+    assert.ok(lhBefore < positions.user[0], 'the command was finalized before its units existed');
+    for (let tc = 1; tc < last; tc += 1) {
+      const k = await read(fx.P, fx.c.session, tc);
+      assert.deepEqual([statusIn(k, fx.work), statusIn(k, turn.newId), statusIn(k, fx.compound)], ['ACTIVE', 'UNKNOWN', 'ACTIVE'],
+        `H-A K(${tc}) before the end of the correcting message (SP ${last}): the old fact ACTIVE, no new fact`);
+    }
+    for (let tc = last; tc <= fx.c.liveHead; tc += 1) {
+      const k = await read(fx.P, fx.c.session, tc);
+      assert.deepEqual([statusIn(k, fx.work), statusIn(k, turn.newId), statusIn(k, fx.compound), statusIn(k, fx.residence)],
+        ['SUPERSEDED', 'ACTIVE', 'SUPERSEDED', 'ACTIVE'],
+        `H-A K(${tc}) from the end of the correcting message on: the old fact SUPERSEDED, the new one ACTIVE, the settled compound SUPERSEDED, the untouched fact ACTIVE`);
+    }
+  };
+
+  await report.section('H-A CORRECT: K(TC) of its own conversation changes at the correcting message, never before; other conversations as before', async () => {
+    const run = await corrected();
+    const { fx, before, lhBefore, turn } = run;
+    const k0 = await known(fx.P, fx.c.session, lhBefore);
+    assert.deepEqual([statusIn(k0, fx.work), statusIn(k0, turn.newId)], ['ACTIVE', 'UNKNOWN'], 'H-A after the command, before its establishment: nothing moved in this conversation');
+    assert.deepEqual(await inSessionEvents(fx.c.session), [], 'H-A no in-session material event before the speech is committed');
+    const positions = await establishExchange(fx, turn);
+    await correctionVisibleOnlyFromItsSpeech(run, positions);
+    const events = await inSessionEvents(fx.c.session);
+    assert.ok(events.length >= 3 && events.every((e) => e.session_position === positions.user.at(-1) && e.seq === 0),
+      'H-A every restated event at the last user position of the command turn, same-SP order 0');
+    assert.equal(new Set(events.map((e) => e.wv)).size, 1, 'H-A one world version: the command\'s own transaction');
+    await owner();
+    const [{ n }] = await rows('SELECT count(*)::int AS n FROM public.historical_material_events WHERE user_id = $1 AND session_id IS NULL AND world_version = $2',
+      [fx.P, events[0].wv]);
+    assert.equal(n, events.length, 'H-A the world-only originals are kept, one restatement each');
+    const kb = await known(fx.P, before.session, before.liveHead);
+    assert.deepEqual([statusIn(kb, fx.work), statusIn(kb, turn.newId)], ['ACTIVE', 'UNKNOWN'], 'H-A a conversation begun before the command is unchanged');
+    assert.deepEqual(await inSessionEvents(before.session), [], 'H-A nothing is restated in another conversation');
+    const after = await conversation(fx.P);
+    const ka = await known(fx.P, after.session, 1);
+    assert.deepEqual([statusIn(ka, fx.work), statusIn(ka, turn.newId)], ['SUPERSEDED', 'ACTIVE'], 'H-A the next conversation knows the correction from K(1)');
+    evidence.history = { lhBefore, positions, restated: events.length };
+  });
+
+  await report.section('H-B FORGET and DISABLE are restated the same way, at the command turn\'s position', async () => {
+    for (const [kind, outcome, status] of [['FORGET', 'FORGOTTEN', 'DELETED'], ['DISABLE', 'DISABLED', 'DISABLED']]) {
+      const fx = await historyFixture();
+      const lh = fx.c.liveHead;
+      const turn = await commandTurn(fx, { kind, outcome, target: fx.residence, message: 'انسى موضوع السكن ده.' });
+      assert.equal(statusIn(await known(fx.P, fx.c.session, lh), fx.residence), 'ACTIVE', `H-B ${kind}: before the establishment, ACTIVE`);
+      const positions = await establishExchange(fx, turn);
+      const last = positions.user.at(-1);
+      assert.equal(statusIn(await known(fx.P, fx.c.session, last - 1), fx.residence), 'ACTIVE', `H-B ${kind}: before the end of the message, ACTIVE`);
+      const k = await known(fx.P, fx.c.session, last);
+      assert.deepEqual([statusIn(k, fx.residence), statusIn(k, fx.work)], [status, 'ACTIVE'], `H-B ${kind}: ${status} from the command turn's position, the other fact untouched`);
+    }
+  });
+
+  await report.section('H-C once: a later batch of the same turn changes nothing; a command that changed nothing restates nothing', async () => {
+    const run = await corrected();
+    const positions = await establishExchange(run.fx, run.turn);
+    const first = await inSessionEvents(run.fx.c.session);
+    await committed(() => establish(run.fx, run.turn.userTurn, 'USER', 1));
+    assert.deepEqual(await inSessionEvents(run.fx.c.session), first, 'H-C the later batch neither adds nor moves a restatement');
+    await correctionVisibleOnlyFromItsSpeech(run, positions);
+    const fx = await historyFixture();
+    const turn = await commandTurn(fx, { kind: 'FORGET', outcome: 'TARGET_NOT_FOUND', target: null, message: 'انسى حاجة مش موجودة.' });
+    await establishExchange(fx, turn);
+    assert.deepEqual(await inSessionEvents(fx.c.session), [], 'H-C nothing changed, nothing restated');
+  });
+
+  await report.section('H-N1 NEGATIVE CONTROL: the restatement a no-op - the conversation keeps the corrected fact ACTIVE after the correction', async () => {
+    const run = await corrected();
+    await owner();
+    const [{ def }] = await rows('SELECT pg_get_functiondef($1::regprocedure) AS def', [HISTORY]);
+    const weakened = normalize(def).replace('BEGIN\n  SELECT * INTO cmd', 'BEGIN\n  RETURN NULL;\n  SELECT * INTO cmd');
+    assert.notEqual(weakened, normalize(def), 'the weakening matched nothing, so nothing was proven');
+    const attempt = async (install) => {
+      await q('BEGIN');
+      try {
+        if (install) await q(weakened);
+        const positions = await establishExchangeNow(run.fx, run.turn);
+        await q('SET CONSTRAINTS ALL IMMEDIATE');
+        await correctionVisibleOnlyFromItsSpeech(run, positions, knownNow);
+        return null;
+      } catch (caught) {
+        return caught;
+      } finally {
+        await q('ROLLBACK');
+        await owner();
+        run.fx.c.liveHead = run.lhBefore;
+      }
+    };
+    const error = await attempt(true);
+    assert.ok(error, 'the scenario PASSED without the restatement: it proves nothing');
+    assert.match(String(error.message), /H-A K\(\d+\) from the end of the correcting message on/u, `failed for the right reason (${error.message})`);
+    const control = await attempt(false);
+    assert.equal(control, null, `the same fixture with the real function restates it (${control?.message ?? ''})`);
+  });
+
+  await report.section('H-N2 COUNTERFACTUAL: a capture begun inside the finalize shows the correction before the person said it', async () => {
+    const fx = await historyFixture();
+    const lh = fx.c.liveHead;
+    await q('BEGIN');
+    try {
+      await owner();
+      await rows('SELECT * FROM public.historical_capture_begin_v1($1, $2, false)', [fx.P, fx.c.session]);
+      const newId = await command(fx.P, fx.c.session, { kind: 'CORRECT', outcome: 'CORRECTED', target: fx.work, content: 'بشتغل في المستشفى.' });
+      const k = await knownNow(fx.P, fx.c.session, lh);
+      assert.deepEqual([statusIn(k, fx.work), statusIn(k, newId)], ['SUPERSEDED', 'ACTIVE'],
+        'H-N2 the open-head capture places the correction at the PREVIOUS exchange\'s position (before its speech)');
+    } finally {
+      await q('ROLLBACK');
+      await owner();
+    }
+  });
+}
+
+async function removeCommittedPeople() {
+  if (committedPeople.length === 0) return;
+  await owner();
+  await q('BEGIN');
+  try {
+    await q("SET LOCAL session_replication_role = 'replica'");
+    // The execution-keyed rows (no user_id of their own) first, while their executions still name the people.
+    const executions = 'SELECT id FROM public.post_response_intelligence_executions WHERE user_id = ANY($1::uuid[])';
+    for (const table of ['post_response_intelligence_effect_claims', 'post_response_intelligence_effects', 'post_response_intelligence_fenced_executions']) {
+      await q(`DELETE FROM public.${table} WHERE execution_id IN (${executions})`, [committedPeople]);
+    }
+    await q('DELETE FROM public.runtime_event_outbox WHERE subject_user_id = ANY($1::uuid[])', [committedPeople]);
+    const tables = await rows(`SELECT c.table_schema AS s, c.table_name AS t FROM information_schema.columns c
+      JOIN information_schema.tables b ON b.table_schema = c.table_schema AND b.table_name = c.table_name AND b.table_type = 'BASE TABLE'
+      WHERE c.column_name = 'user_id' AND c.table_schema NOT IN ('auth', 'pg_catalog', 'information_schema')`);
+    for (const { s: schema, t: table } of tables) await q(`DELETE FROM "${schema}"."${table}" WHERE user_id = ANY($1::uuid[])`, [committedPeople]);
+    await q('DELETE FROM public.users WHERE id = ANY($1::uuid[])', [committedPeople]);
+    await q('DELETE FROM auth.users WHERE id = ANY($1::uuid[])', [committedPeople]);
+    await q("SET LOCAL session_replication_role = 'origin'");
+    await q('COMMIT');
+  } catch (error) {
+    await q('ROLLBACK').catch(() => undefined);
+    throw error;
+  }
+  committedPeople.length = 0;
+}
+
 runVerifier('0229', async (setStage) => {
   await rt.client.connect();
   await q("SET lock_timeout = '10s'");
@@ -578,6 +844,8 @@ runVerifier('0229', async (setStage) => {
   try { await verifyCatalogue(report); } finally { await q('ROLLBACK'); await owner(); }
   setStage('behaviour');
   await verifyBehaviour(report);
+  setStage('history');
+  try { await verifyHistory(report); } finally { await removeCommittedPeople(); }
   report.print();
   console.log(`0229 EVIDENCE ${JSON.stringify(evidence)}`);
   report.assertAllPassed();
