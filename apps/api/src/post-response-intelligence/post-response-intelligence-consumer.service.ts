@@ -136,7 +136,8 @@ interface HeldEntry {
  *    is retried in-process;
  *    a terminal dispatch is acknowledged as owner (F-7 fenced ACK); a non-terminal one is retried after a fixed 30 s.
  *  - F-7: every held entry is refreshed every POST_RESPONSE_HEARTBEAT_MS only while this consumer owns it; an entry whose
- *    ownership was lost is dropped silently. The 30 s reclaim stays for the entries of dead consumers.
+ *    ownership was lost is dropped silently. The 30 s reclaim stays for the entries of dead consumers; a consumer whose
+ *    death is PROVEN (its named connection seen live, then closed - Task 6 OC stream A) is taken over at once instead.
  */
 @Injectable()
 export class PostResponseIntelligenceConsumerService implements OnModuleInit, OnModuleDestroy {

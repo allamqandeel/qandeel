@@ -1,7 +1,7 @@
 // CTKL-01 F-7: the Redis adapter of the post-response consumer, against a mock client (no Redis, no network).
 import { hostname } from 'node:os';
 import { createClient } from 'redis';
-import { ACK_IF_OWNER_SCRIPT, POST_RESPONSE_LANE_DONE_CHANNEL, RedisPostResponseConsumer, TOUCH_IF_OWNER_SCRIPT, TOUCH_MANY_IF_OWNER_SCRIPT, postResponseConsumerName } from './redis-post-response-consumer';
+import { ACK_IF_OWNER_SCRIPT, CLAIM_FROM_DEAD_OWNER_SCRIPT, POST_RESPONSE_LANE_DONE_CHANNEL, RedisPostResponseConsumer, TOUCH_IF_OWNER_SCRIPT, TOUCH_MANY_IF_OWNER_SCRIPT, parseClaimReply, postResponseConsumerName } from './redis-post-response-consumer';
 
 // Only connect() creates clients; every other test injects its client.
 jest.mock('redis', () => ({ createClient: jest.fn() }));
@@ -201,5 +201,92 @@ describe('RedisPostResponseConsumer - CTKL-01 AEA measurement defects (batched f
     await expect(disabled.adapter.connect()).rejects.toThrow('REDIS_DISABLED');
     expect(createClient).not.toHaveBeenCalled();
     expect(disabled.adapter.enabled).toBe(false);
+  });
+});
+
+describe('RedisPostResponseConsumer - Task 6 OC stream A: prompt take-over of a PROVEN dead consumer (no idle timer), the 30 s window as fallback', () => {
+  const saved = { stream: process.env.RUNTIME_EVENT_STREAM, group: process.env.POST_RESPONSE_CONSUMER_GROUP, url: process.env.REDIS_URL };
+  beforeEach(() => { delete process.env.RUNTIME_EVENT_STREAM; delete process.env.POST_RESPONSE_CONSUMER_GROUP; (createClient as jest.Mock).mockReset(); });
+  afterAll(() => {
+    for (const [key, value] of [['REDIS_URL', saved.url], ['RUNTIME_EVENT_STREAM', saved.stream], ['POST_RESPONSE_CONSUMER_GROUP', saved.group]] as const) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  function observing() {
+    const { adapter, client } = withClient();
+    const live = { names: ['consumer-under-test', 'peer'] as string[] };
+    const extended = Object.assign(client, {
+      clientList: jest.fn(async () => live.names.map((name) => ({ id: 1, name }))),
+      xPending: jest.fn(async () => ({ pending: 1, firstId: '3-0', lastId: '3-0', consumers: [{ name: 'peer', deliveriesCounter: 1 }] })),
+    });
+    return { adapter, client: extended, live };
+  }
+
+  it('the script checks that the dead consumer still owns the entry before it claims it, in one atomic call', () => {
+    expect(CLAIM_FROM_DEAD_OWNER_SCRIPT.indexOf("redis.call('XPENDING',KEYS[1],ARGV[1],'-','+',1,ARGV[3])")).toBeGreaterThanOrEqual(0);
+    expect(CLAIM_FROM_DEAD_OWNER_SCRIPT.indexOf("redis.call('XPENDING'")).toBeLessThan(CLAIM_FROM_DEAD_OWNER_SCRIPT.indexOf("redis.call('XCLAIM',KEYS[1],ARGV[1],ARGV[2],0,p[1][1])"));
+  });
+
+  it('a consumer SEEN live and then gone (its connection closed) is proven dead: one of its entries is taken over at once, before the 30 s window', async () => {
+    const { adapter, client, live } = observing();
+    await expect(adapter.reclaim()).resolves.toEqual([{ id: '2-0', envelope: 'e2' }]);
+    expect(client.eval).not.toHaveBeenCalled();
+    live.names = ['consumer-under-test'];
+    client.eval.mockResolvedValueOnce([['3-0', ['envelope', 'e3']]]);
+    client.xAutoClaim.mockClear();
+    await expect(adapter.reclaim()).resolves.toEqual([{ id: '3-0', envelope: 'e3' }]);
+    expect(client.eval).toHaveBeenCalledWith(CLAIM_FROM_DEAD_OWNER_SCRIPT, { keys: [STREAM], arguments: [GROUP, 'consumer-under-test', 'peer'] });
+    expect(client.xAutoClaim).not.toHaveBeenCalled();
+  });
+
+  it('a consumer never seen live by this connection is never proven dead (old code, a Redis restart, a death before we connected): the 30 s window only', async () => {
+    const { adapter, client, live } = observing();
+    live.names = ['consumer-under-test'];
+    await expect(adapter.reclaim()).resolves.toEqual([{ id: '2-0', envelope: 'e2' }]);
+    expect(client.eval).not.toHaveBeenCalled();
+    expect(client.xAutoClaim).toHaveBeenCalledWith(STREAM, GROUP, 'consumer-under-test', 30000, '0-0', { COUNT: 1 });
+  });
+
+  it('a dead consumer that holds nothing more is forgotten; an emptied claim falls back to the window', async () => {
+    const { adapter, client, live } = observing();
+    await adapter.reclaim();
+    live.names = ['consumer-under-test'];
+    client.eval.mockResolvedValueOnce([]);
+    await expect(adapter.reclaim()).resolves.toEqual([{ id: '2-0', envelope: 'e2' }]);
+    client.xPending.mockResolvedValue({ pending: 0, firstId: null, lastId: null, consumers: null } as never);
+    client.eval.mockClear();
+    await adapter.reclaim();
+    client.xPending.mockResolvedValue({ pending: 1, firstId: '4-0', lastId: '4-0', consumers: [{ name: 'peer', deliveriesCounter: 1 }] });
+    await adapter.reclaim();
+    expect(client.eval).not.toHaveBeenCalled();
+  });
+
+  it('CLIENT LIST refused (a managed Redis): the fast path is off for this connection, the window still reclaims', async () => {
+    const { adapter, client } = observing();
+    client.clientList.mockRejectedValue(new Error('NOPERM'));
+    await expect(adapter.reclaim()).resolves.toEqual([{ id: '2-0', envelope: 'e2' }]);
+    await expect(adapter.reclaim()).resolves.toEqual([{ id: '2-0', envelope: 'e2' }]);
+    expect(client.clientList).toHaveBeenCalledTimes(1);
+    expect(client.eval).not.toHaveBeenCalled();
+  });
+
+  it('every connection carries the consumer name (the liveness the take-over reads), and a new connection forgets what the old one saw', async () => {
+    process.env.REDIS_URL = 'redis://fake:6379';
+    const client = { isOpen: false, isReady: false, on: jest.fn(), connect: jest.fn(async () => { client.isOpen = true; client.isReady = true; }), xGroupCreate: jest.fn(async () => 'OK'), quit: jest.fn(async () => { client.isOpen = false; client.isReady = false; }), destroy: jest.fn() };
+    (createClient as jest.Mock).mockReturnValue(client);
+    const previous = process.env.POST_RESPONSE_CONSUMER_NAME;
+    process.env.POST_RESPONSE_CONSUMER_NAME = 'consumer-under-test';
+    const adapter = new RedisPostResponseConsumer();
+    if (previous === undefined) delete process.env.POST_RESPONSE_CONSUMER_NAME; else process.env.POST_RESPONSE_CONSUMER_NAME = previous;
+    (adapter as unknown as { observedLive: Set<string> }).observedLive.add('peer');
+    await adapter.connect();
+    expect(createClient).toHaveBeenCalledWith({ url: 'redis://fake:6379', name: 'consumer-under-test' });
+    expect([...(adapter as unknown as { observedLive: Set<string> }).observedLive]).toEqual([]);
+    await adapter.close();
+  });
+
+  it('parseClaimReply keeps only well-formed entries with an envelope', () => {
+    expect(parseClaimReply([['5-0', ['envelope', 'e5']], ['6-0', ['other', 'x']], null, 'junk', ['7-0', 'no-fields']])).toEqual([{ id: '5-0', envelope: 'e5' }]);
+    expect(parseClaimReply(null)).toEqual([]);
   });
 });
