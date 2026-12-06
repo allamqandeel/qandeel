@@ -205,6 +205,11 @@ class DeepSeekTransport {
   }
 }
 
+// How the fake provider's answer settles under F-5: segmentation answers `stop`, every later layer runs out of resources.
+function settledAs(row: { family: string }): string {
+  return row.family === 'CU_SEGMENTATION' ? 'SUCCEEDED_USAGE_REPORTED' : 'FAILED_USAGE_REPORTED';
+}
+
 const checks: string[] = [];
 function check(name: string, ok: boolean, detail: unknown = ''): void {
   const text = typeof detail === 'string' ? detail : JSON.stringify(detail);
@@ -507,8 +512,10 @@ async function main(): Promise<void> {
       b1.map((r) => [r.family, r.session === p.session, r.turn === userItem.turn, r.attempt]));
     check('B1 the chain was admitted past segmentation under the same scope', b1.some((r) => r.family === 'CU_SEGMENTATION') && b1.some((r) => r.family !== 'CU_SEGMENTATION'),
       [...new Set(b1.map((r) => r.family))]);
-    check('B1 every begun attempt settled once with the reported usage (nothing PENDING)',
-      b1.every((r) => r.state === 'SUCCEEDED_USAGE_REPORTED' && r.completeness === 'COMPLETE' && tokens(r) === 111), b1.map((r) => [r.state, r.completeness]));
+    // CTKL-01 F-5 (0217, settle v3): a returned answer is a success only when the provider said it completed, so the later
+    // layer's out-of-resources answer settles FAILED_USAGE_REPORTED with its usage kept; segmentation (`stop`) succeeds.
+    check('B1 every begun attempt settled once with the reported usage (nothing PENDING; the outage FAILED by F-5)',
+      b1.every((r) => r.state === settledAs(r) && r.completeness === 'COMPLETE' && tokens(r) === 111), b1.map((r) => [r.family, r.state, r.completeness]));
     const afterFirst = (await queueOf(p.session)).find((i) => i.item === userItem.item)!;
     check('B1 the layer\'s outage is a counted retry of the item (RETRY_WAIT, attempt 1), never a lost or unattributed one',
       afterFirst.state === 'RETRY_WAIT' && afterFirst.attempts === 1, afterFirst);
@@ -526,8 +533,8 @@ async function main(): Promise<void> {
     check('B2 the recovered item, re-claimed by another worker instance, is attributed exactly as its first attempt (payer, Session, turn)',
       b2.length === b1.length && b2.every((r, k) => r.session === b1[k]!.session && r.turn === b1[k]!.turn && r.family === b1[k]!.family && r.user === p.user),
       b2.map((r) => [r.family, r.session === p.session, r.turn === userItem.turn, r.attempt]));
-    check('B2 the recovery\'s attempts are numbered after the first (0170 counts per source turn)', b2.every((r) => r.attempt === 2) && b2.every((r) => r.state === 'SUCCEEDED_USAGE_REPORTED'),
-      b2.map((r) => [r.attempt, r.state]));
+    check('B2 the recovery\'s attempts are numbered after the first (0170 counts per source turn)', b2.every((r) => r.attempt === 2) && b2.every((r) => r.state === settledAs(r)),
+      b2.map((r) => [r.attempt, r.family, r.state]));
 
     // The boundary itself, as the worker's scope would carry a turn that is not the payer's in that Session.
     const q = await person();
