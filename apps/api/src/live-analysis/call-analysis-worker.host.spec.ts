@@ -54,11 +54,13 @@ describe('CTKL-01 T6-B: the call analysis worker host wiring', () => {
     let bound: unknown = null;
     const signal = { bind: (w: unknown) => { bound = w; } };
     const serviceApi = { rpc: jest.fn(async () => []) };
-    const host = new CallAnalysisWorkerHost(serviceApi as never, {} as never, { acquire: async () => null } as never, {} as never, signal as never,
+    const host = new CallAnalysisWorkerHost(serviceApi as never, {} as never, { acquire: async () => null } as never, {} as never, signal as never, 6_164_000,
       null, { publishLaneDone } as never, { recordOperationalOutcome } as never);
     try {
       host.onModuleInit();
-      const deps = (bound as { deps: { frontierSettled?: (u: string) => void; observe?: (o: unknown) => void } } | null)?.deps;
+      const deps = (bound as { deps: { frontierSettled?: (u: string) => void; observe?: (o: unknown) => void; maxClaimHoldMs?: number } } | null)?.deps;
+      // CTKL-01 T6-B R3: the claim bound ConversationModule derives reaches the worker unchanged.
+      expect(deps?.maxClaimHoldMs).toBe(6_164_000);
       expect(deps?.frontierSettled).toBeDefined();
       deps?.frontierSettled?.(USER);
       expect(publishLaneDone).toHaveBeenCalledWith(USER);

@@ -27,7 +27,7 @@ import type { ThreadIdentityDossier } from '../thread-lifecycle/thread-continuit
 import { ConversationSemanticEstablishmentService } from './conversation-semantic-establishment.service';
 import type { ConversationSemanticRuntimeBoundary } from './conversation-semantic-runtime.repository';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
-import { CallAnalysisWorker } from '../live-analysis/call-analysis.worker';
+import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs } from '../live-analysis/call-analysis.worker';
 import type { CallAnalysisClaim, CallAnalysisStore } from '../live-analysis/call-analysis.repository';
 import { DurableSemanticFrontierRecovery } from '../post-response-intelligence/durable-semantic-frontier-recovery';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
@@ -1780,7 +1780,8 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221) acceptance: a failed disclosure 
     const b = build(h, new TimesOutFirst(SEGMENTS));
     const permits: BackgroundPermitGate = { acquire: jest.fn(async () => ({ waitedMs: 0, release: async () => undefined })) };
     const newWorker = (store: CallAnalysisStore = m.store) => {
-      const worker = new CallAnalysisWorker({ store, semantic: b.service, permits, safety: { settleEndedCallSafety: async () => undefined }, start: 'AT_COMMIT' });
+      const worker = new CallAnalysisWorker({ store, semantic: b.service, permits, safety: { settleEndedCallSafety: async () => undefined }, start: 'AT_COMMIT',
+        maxClaimHoldMs: callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, { segmentationMs: 5_000, focusMs: 8_000, threadMs: 8_000, continuityMs: 8_000, unitsPerHalf: 64 }) });
       (worker as unknown as { stopped: boolean }).stopped = false;
       return worker;
     };

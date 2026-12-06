@@ -70,7 +70,8 @@ import { TemporalDeliveryRepository } from '../src/conversation-unit/temporal-de
 import { HistoricalProjectionRepository } from '../src/historical-projection/historical-projection.repository';
 import { DatabaseBackgroundPermitGate } from '../src/live-analysis/background-permits';
 import { CallAnalysisRepository } from '../src/live-analysis/call-analysis.repository';
-import { CallAnalysisWorker, callAnalysisStart, type CallAnalysisObservation } from '../src/live-analysis/call-analysis.worker';
+import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs, callAnalysisStart, type CallAnalysisObservation } from '../src/live-analysis/call-analysis.worker';
+import { callAnalysisChainTimeouts } from '../src/conversation/conversation.module';
 import { ConversationSemanticEstablishmentService } from '../src/live-focus/conversation-semantic-establishment.service';
 import { ConversationSemanticRuntimeRepository } from '../src/live-focus/conversation-semantic-runtime.repository';
 import { FakeThreadContinuityProvider } from '../src/thread-lifecycle/fake-thread-continuity.provider';
@@ -735,7 +736,7 @@ async function main(): Promise<void> {
     permits,
   );
   const worker = new CallAnalysisWorker({
-    store: new CallAnalysisRepository(serverApi), semantic, permits, safety: replyService, start: callAnalysisStart(),
+    store: new CallAnalysisRepository(serverApi), semantic, permits, safety: replyService, start: callAnalysisStart(), maxClaimHoldMs: callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts()),
     // INTEL-LIVE-01 CP1: the attention settlement, composed as CallAnalysisWorkerHost composes it, only while the lane is ON.
     attentionSettlement: attentionLane ? signallingAttentionSettlement(new CallAttentionRepository(serverApi), attentionLane) : undefined,
     // Ids, counts and outcomes only; the periodic scan's kicks are left out.

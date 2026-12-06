@@ -46,14 +46,14 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { runWithAiUsageAttribution } from '../src/ai-usage/ai-usage-attribution';
 import { productionAiProviderCallAccounting } from '../src/ai-usage/production-ai-provider-call-accounting';
-import { ConversationModule } from '../src/conversation/conversation.module';
+import { ConversationModule, callAnalysisChainTimeouts } from '../src/conversation/conversation.module';
 import { LiveCallReplyService } from '../src/conversation/live-call-reply.service';
 import { SafetyResponseGateService } from '../src/conversation/safety-response-gate.service';
 import type { SupabaseDataApiService } from '../src/conversation/supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from '../src/conversation/supabase-service-role-api.service';
 import { DatabaseBackgroundPermitGate } from '../src/live-analysis/background-permits';
 import { CallAnalysisRepository } from '../src/live-analysis/call-analysis.repository';
-import { CallAnalysisWorker, callAnalysisStart } from '../src/live-analysis/call-analysis.worker';
+import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs, callAnalysisStart } from '../src/live-analysis/call-analysis.worker';
 import { CallAttentionRepository } from '../src/live-attention/call-attention.repository';
 import { productionLiveCallAttention, signallingAttentionSettlement } from '../src/live-attention/live-attention.provider';
 import { ConversationSemanticEstablishmentService } from '../src/live-focus/conversation-semantic-establishment.service';
@@ -464,7 +464,7 @@ async function main(): Promise<void> {
       {} as never, {} as never, {} as never, {} as never, null);
     const worker = () => {
       const instance = new CallAnalysisWorker({
-        store: new CallAnalysisRepository(serverApi), semantic: semantic(), permits, safety: endedCallSafety, start: callAnalysisStart(),
+        store: new CallAnalysisRepository(serverApi), semantic: semantic(), permits, safety: endedCallSafety, start: callAnalysisStart(), maxClaimHoldMs: callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts()),
         attentionSettlement: signallingAttentionSettlement(new CallAttentionRepository(serverApi), lane),
       });
       workers.push(instance);

@@ -12,11 +12,11 @@
 //     PostgREST and PostgreSQL.
 //   - the call's own stores (the 0204 writer, the 0191 queue, the semantic runtime reads), which hold no accounting.
 // Nothing here is a fake evaluator: an evaluator that bypassed the boundary would prove nothing.
-import { ConversationModule } from '../conversation/conversation.module';
+import { ConversationModule, callAnalysisChainTimeouts } from '../conversation/conversation.module';
 import type { ConversationTurn } from '../conversation/conversation.types';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
 import type { CallAnalysisClaim, CallAnalysisSettleOutcome, CallAnalysisStore } from '../live-analysis/call-analysis.repository';
-import { CallAnalysisWorker } from '../live-analysis/call-analysis.worker';
+import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs } from '../live-analysis/call-analysis.worker';
 import { productionLiveCallAttention } from '../live-attention/live-attention.provider';
 import { ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
 import type { ConversationSemanticRuntimeBoundary } from '../live-focus/conversation-semantic-runtime.repository';
@@ -337,6 +337,7 @@ function analysisWorker(claims: CallAnalysisClaim[]) {
   const q = queue(claims);
   const worker = new CallAnalysisWorker({
     store: q.store, semantic, permits: GRANTED, start: 'AT_COMMIT',
+    maxClaimHoldMs: callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts({})),
     safety: { settleEndedCallSafety: async () => undefined },
   });
   (worker as unknown as { stopped: boolean }).stopped = false;
@@ -398,5 +399,13 @@ describe('CALL-ATTR-01 T-1: committed call analysis through the production compo
     expect(network.refusedBegins).toEqual([]);
     expect(network.deepseek).toEqual([]);
     expect(settled).toEqual([{ half: 'USER', outcome: 'PROVIDER_FAILURE' }]);
+  });
+});
+
+describe('CTKL-01 T6-B R3: ConversationModule derives the call-analysis claim bound from the layers\' configured timeouts', () => {
+  it('reads each layer\'s own default, an environment override when it is a positive integer, and the unit batch', () => {
+    expect(callAnalysisChainTimeouts({})).toEqual({ segmentationMs: 5_000, focusMs: 8_000, threadMs: 8_000, continuityMs: 8_000, unitsPerHalf: 64 });
+    expect(callAnalysisChainTimeouts({ FOCUS_RESOLUTION_TIMEOUT_MS: '2000', CU_SEGMENTATION_TIMEOUT_MS: 'x' })).toMatchObject({ segmentationMs: 5_000, focusMs: 2_000 });
+    expect(callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts({}))).toBe(6_164_000);
   });
 });

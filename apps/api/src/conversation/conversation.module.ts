@@ -33,14 +33,19 @@ import { ConversationTemporalController } from './conversation-temporal.controll
 import type { CuSegmentationBinding, CuSegmentationBindingFactory } from '../conversation-unit/conversation-temporal-establishment.service';
 import { TemporalDeliveryRepository } from '../conversation-unit/temporal-delivery.repository';
 import { BrainCuSegmentationProvider } from '../conversation-unit/brain-cu-segmentation.provider';
-import { loadCuSegmentationBrainConfig } from '../conversation-unit/cu-segmentation-provider.config';
+import { DEFAULT_CU_SEGMENTATION_TIMEOUT_MS, loadCuSegmentationBrainConfig } from '../conversation-unit/cu-segmentation-provider.config';
+import { MAX_UNITS_PER_COMMIT_BATCH } from '../conversation-unit/conversation-unit.types';
+import { DEFAULT_FOCUS_RESOLUTION_TIMEOUT_MS } from '../conversational-focus/focus-resolution-provider.config';
+import { DEFAULT_THREAD_ESTABLISHMENT_TIMEOUT_MS } from '../thread-establishment/thread-establishment-provider.config';
+import { DEFAULT_THREAD_CONTINUITY_TIMEOUT_MS } from '../thread-lifecycle/thread-continuity-provider.config';
 import { brainFocusResolutionBinding, type FocusResolutionBindingFactory } from '../conversational-focus/focus-resolution-binding';
 import { brainThreadEstablishmentBinding, type ThreadEstablishmentBindingFactory } from '../thread-establishment/thread-establishment-binding';
 import { brainThreadContinuityBinding, type ThreadContinuityBindingFactory } from '../thread-lifecycle/thread-continuity-binding';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
 import { ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
 import { DatabaseBackgroundPermitGate, UNGATED_BACKGROUND_PERMITS, type BackgroundPermitGate } from '../live-analysis/background-permits';
-import { BACKGROUND_PERMIT_GATE, CallAnalysisWorkerHost } from '../live-analysis/call-analysis-worker.host';
+import { BACKGROUND_PERMIT_GATE, CALL_ANALYSIS_CLAIM_BOUND_MS, CallAnalysisWorkerHost } from '../live-analysis/call-analysis-worker.host';
+import { CALL_ANALYSIS_POLICY, callAnalysisClaimBoundMs, configuredLayerTimeoutMs, type CallAnalysisChainTimeouts } from '../live-analysis/call-analysis.worker';
 import { PostResponseIntelligenceModule } from '../post-response-intelligence/post-response-intelligence.module';
 import { ConversationSemanticRuntimeRepository } from '../live-focus/conversation-semantic-runtime.repository';
 import { ConversationHistoricalProjectionController } from './conversation-historical-projection.controller';
@@ -85,6 +90,20 @@ function brainSegmentationBinding(): CuSegmentationBinding {
 export const FOCUS_RESOLUTION_BINDING_FACTORY = Symbol('FOCUS_RESOLUTION_BINDING_FACTORY');
 export const THREAD_ESTABLISHMENT_BINDING_FACTORY = Symbol('THREAD_ESTABLISHMENT_BINDING_FACTORY');
 export const THREAD_CONTINUITY_BINDING_FACTORY = Symbol('THREAD_CONTINUITY_BINDING_FACTORY');
+
+/**
+ * CTKL-01 T6-B R3: the configured timeouts of one claimed call-analysis item's provider chain, read here - the one wiring
+ * that may reach those layers' directories - for the worker's derived claim bound (callAnalysisClaimBoundMs).
+ */
+export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = process.env): CallAnalysisChainTimeouts {
+  return {
+    segmentationMs: configuredLayerTimeoutMs(environment, 'CU_SEGMENTATION_TIMEOUT_MS', DEFAULT_CU_SEGMENTATION_TIMEOUT_MS),
+    focusMs: configuredLayerTimeoutMs(environment, 'FOCUS_RESOLUTION_TIMEOUT_MS', DEFAULT_FOCUS_RESOLUTION_TIMEOUT_MS),
+    threadMs: configuredLayerTimeoutMs(environment, 'THREAD_ESTABLISHMENT_TIMEOUT_MS', DEFAULT_THREAD_ESTABLISHMENT_TIMEOUT_MS),
+    continuityMs: configuredLayerTimeoutMs(environment, 'THREAD_CONTINUITY_TIMEOUT_MS', DEFAULT_THREAD_CONTINUITY_TIMEOUT_MS),
+    unitsPerHalf: MAX_UNITS_PER_COMMIT_BATCH,
+  };
+}
 
 // S8B-03 (CP1): VoiceModule (the transcription worker and its port binding) is composed here because a committed Voice
 // Note's turn runs through ConversationService (VOICE_NOTE_TURN_RUNNER); its routes and repository arrive re-exported.
@@ -221,6 +240,8 @@ export const THREAD_CONTINUITY_BINDING_FACTORY = Symbol('THREAD_CONTINUITY_BINDI
     },
     LiveCallReplyService,
     // S8B-05 CP3: the Durable Ordered Analysis Worker - Live Analysis DURING the call, one half at a time, in 0191's order.
+    // CTKL-01 T6-B R3: its claim bound, derived from the chain's configured timeouts.
+    { provide: CALL_ANALYSIS_CLAIM_BOUND_MS, useFactory: (): number => callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts()) },
     CallAnalysisWorkerHost,
     // INTEL-LIVE-01 CP1: the call's provisional attention lane - OFF unless LIVE_CALL_PROVISIONAL_ATTENTION is ON; a test
     // process binds none. The host registers it into VoiceModule's LiveCallAttentionBinding at start.

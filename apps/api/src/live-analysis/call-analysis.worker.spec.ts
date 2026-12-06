@@ -2,7 +2,11 @@ import type { ConversationTurn } from '../conversation/conversation.types';
 import { CallHalfOrderError, ConversationSemanticIntegrityError, ConversationSemanticUnavailableError } from '../live-focus/conversation-semantic-runtime.types';
 import type { BackgroundPermitGate } from './background-permits';
 import { CallAnalysisRepository, type CallAnalysisClaim, type CallAnalysisSettleOutcome, type CallAnalysisStore, type UnsettledCallExchange } from './call-analysis.repository';
-import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs, callAnalysisStart, type CallAnalysisObservation, type CallAnalysisWorkerDeps } from './call-analysis.worker';
+import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs, callAnalysisStart, configuredLayerTimeoutMs, type CallAnalysisObservation, type CallAnalysisWorkerDeps } from './call-analysis.worker';
+
+/** The layers' default timeouts and the unit batch (what ConversationModule's callAnalysisChainTimeouts reads with no override). */
+const TEST_CHAIN = { segmentationMs: 5_000, focusMs: 8_000, threadMs: 8_000, continuityMs: 8_000, unitsPerHalf: 64 };
+const TEST_CLAIM_BOUND_MS = callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, TEST_CHAIN);
 
 const SESSION = '33333333-3333-4333-8333-333333333333';
 const USER = '44444444-4444-4444-8444-444444444444';
@@ -51,7 +55,7 @@ function worker(store: CallAnalysisStore, overrides: Partial<CallAnalysisWorkerD
     establishExchange: jest.fn(async () => delivery),
   };
   const safety = { settleEndedCallSafety: jest.fn(async (request: { storeSafety: (d: 'ALLOW' | 'GUIDED' | 'BLOCK') => Promise<void> }) => request.storeSafety('GUIDED')) };
-  const w = new CallAnalysisWorker({ store, semantic, permits, safety, start: 'AFTER_FIRST_AUDIO', observe: (o) => observations.push(o), ...overrides });
+  const w = new CallAnalysisWorker({ store, semantic, permits, safety, start: 'AFTER_FIRST_AUDIO', maxClaimHoldMs: TEST_CLAIM_BOUND_MS, observe: (o) => observations.push(o), ...overrides });
   return { w, observations, permits, semantic, safety, release };
 }
 
@@ -660,28 +664,29 @@ describe('CTKL-01 T6-B (0226): the claim fence, the heartbeat and the frontier w
 
     const bounded = leasedStore();
     const c = worker(bounded);
-    c.semantic.establishCallHalf = slowHalf(bounded, CALL_ANALYSIS_POLICY.maxClaimHoldMs + 50_000) as unknown as jest.Mock;
+    c.semantic.establishCallHalf = slowHalf(bounded, TEST_CLAIM_BOUND_MS + 50_000) as unknown as jest.Mock;
     (c.w as unknown as { stopped: boolean }).stopped = false;
     const long = c.w.drain(SESSION);
-    await jest.advanceTimersByTimeAsync(CALL_ANALYSIS_POLICY.maxClaimHoldMs + 50_000);
+    await jest.advanceTimersByTimeAsync(TEST_CLAIM_BOUND_MS + 50_000);
     await long;
     await c.w.stop();
     // RE-ANCHORED by R3 (review item 7): the bound is DERIVED (callAnalysisClaimBoundMs), no longer the 600 s literal. Every
     // 30 s beat strictly before the bound renews; the first beat at or after it stops - a worker still busy then loses the
     // claim one lease later (transferable). This one committed at bound + 50 s.
-    expect(bounded.renewals).toHaveLength(Math.ceil(CALL_ANALYSIS_POLICY.maxClaimHoldMs / CALL_ANALYSIS_POLICY.heartbeatMs) - 1);
+    expect(bounded.renewals).toHaveLength(Math.ceil(TEST_CLAIM_BOUND_MS / CALL_ANALYSIS_POLICY.heartbeatMs) - 1);
     expect(bounded.commits).toHaveLength(1);
     expect(c.observations.filter((o) => o.kind === 'HEARTBEAT').map((o) => (o as { outcome: string }).outcome)).toEqual(['BOUND_REACHED']);
   });
 
   it('R3 item 7: the claim bound is derived from the configured layer timeouts x the stale-context attempts (no literal of its own)', () => {
     // permit wait + one segmentation + 2 halves x 64 units x (focus + thread + continuity) x (1 + 1 stale-context retry)
-    expect(callAnalysisClaimBoundMs(15_000, {})).toBe(15_000 + 5_000 + 2 * 64 * (8_000 + 8_000 + 8_000) * 2);
-    expect(callAnalysisClaimBoundMs(15_000, { FOCUS_RESOLUTION_TIMEOUT_MS: '2000', THREAD_ESTABLISHMENT_TIMEOUT_MS: '2000', THREAD_CONTINUITY_TIMEOUT_MS: '2000', CU_SEGMENTATION_TIMEOUT_MS: '1000' }))
+    expect(callAnalysisClaimBoundMs(15_000, TEST_CHAIN)).toBe(15_000 + 5_000 + 2 * 64 * (8_000 + 8_000 + 8_000) * 2);
+    expect(callAnalysisClaimBoundMs(15_000, { segmentationMs: 1_000, focusMs: 2_000, threadMs: 2_000, continuityMs: 2_000, unitsPerHalf: 64 }))
       .toBe(15_000 + 1_000 + 2 * 64 * 6_000 * 2);
-    // an unusable value falls back to the layer's default (the layer's own loader refuses it at start)
-    expect(callAnalysisClaimBoundMs(15_000, { FOCUS_RESOLUTION_TIMEOUT_MS: 'x' })).toBe(callAnalysisClaimBoundMs(15_000, {}));
-    expect(CALL_ANALYSIS_POLICY.maxClaimHoldMs).toBe(callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs));
+    // a layer's environment value is used only when it is a positive integer (the layer's own loader refuses it at start)
+    expect(configuredLayerTimeoutMs({ FOCUS_RESOLUTION_TIMEOUT_MS: '2000' }, 'FOCUS_RESOLUTION_TIMEOUT_MS', 8_000)).toBe(2_000);
+    expect(configuredLayerTimeoutMs({ FOCUS_RESOLUTION_TIMEOUT_MS: 'x' }, 'FOCUS_RESOLUTION_TIMEOUT_MS', 8_000)).toBe(8_000);
+    expect(configuredLayerTimeoutMs({}, 'FOCUS_RESOLUTION_TIMEOUT_MS', 8_000)).toBe(8_000);
   });
 
   it('R3 item 4 (review S1): the heartbeat is stopped - its in-flight renewal awaited - BEFORE the item is settled; no LOST is reported after it', async () => {

@@ -52,11 +52,6 @@ import { establishmentIntegrityReason, type ConversationSemanticEstablishmentSer
 import { CallHalfOrderError, ConversationSemanticUnavailableError } from '../live-focus/conversation-semantic-runtime.types';
 import { PAID_SEMANTIC_ATTEMPTS, PROVIDER_FREE_AFTER, semanticFailureClass, type SemanticAnalysisMode, type SemanticFailureClass } from '../live-focus/semantic-failure-class';
 import { MAX_SEMANTIC_STALE_CONTEXT_RETRIES } from '../live-focus/conversation-semantic-runtime.types';
-import { DEFAULT_CU_SEGMENTATION_TIMEOUT_MS } from '../conversation-unit/cu-segmentation-provider.config';
-import { MAX_UNITS_PER_COMMIT_BATCH } from '../conversation-unit/conversation-unit.types';
-import { DEFAULT_FOCUS_RESOLUTION_TIMEOUT_MS } from '../conversational-focus/focus-resolution-provider.config';
-import { DEFAULT_THREAD_ESTABLISHMENT_TIMEOUT_MS } from '../thread-establishment/thread-establishment-provider.config';
-import { DEFAULT_THREAD_CONTINUITY_TIMEOUT_MS } from '../thread-lifecycle/thread-continuity-provider.config';
 import type { LiveCallAnalysisKick, LiveCallAnalysisListener } from '../voice/call-turn/live-call-analysis.signal';
 import type { BackgroundPermitGate } from './background-permits';
 import type { CallAnalysisClaim, CallAnalysisHalf, CallAnalysisSettleOutcome, CallAnalysisStore } from './call-analysis.repository';
@@ -70,7 +65,7 @@ export function callAnalysisStart(environment: NodeJS.ProcessEnv = process.env):
 }
 
 /** A layer's configured timeout: its environment value when it is a positive integer (the layer's own loader validates it at start), else its default. */
-function configuredTimeoutMs(environment: NodeJS.ProcessEnv, name: string, fallback: number): number {
+export function configuredLayerTimeoutMs(environment: NodeJS.ProcessEnv, name: string, fallback: number): number {
   const value = Number(environment[name]);
   return Number.isSafeInteger(value) && value > 0 ? value : fallback;
 }
@@ -81,14 +76,20 @@ function configuredTimeoutMs(environment: NodeJS.ProcessEnv, name: string, fallb
  * every committed unit of both halves (at most MAX_UNITS_PER_COMMIT_BATCH each), the focus, Thread and continuity calls in
  * sequence, each bounded by its configured timeout with zero provider-side retries (the layers' configs), the whole walk
  * repeated once more at most for a stale context (MAX_SEMANTIC_STALE_CONTEXT_RETRIES). The heartbeat keeps a claim alive
- * that long and no longer; a worker still holding it then is stuck, not slow.
+ * that long and no longer; a worker still holding it then is stuck, not slow. The layers' configured timeouts and the unit
+ * batch come from ConversationModule (callAnalysisChainTimeouts), the one wiring that may read those layers' directories.
  */
-export function callAnalysisClaimBoundMs(permitWaitMs: number, environment: NodeJS.ProcessEnv = process.env): number {
-  const segmentation = configuredTimeoutMs(environment, 'CU_SEGMENTATION_TIMEOUT_MS', DEFAULT_CU_SEGMENTATION_TIMEOUT_MS);
-  const perUnit = configuredTimeoutMs(environment, 'FOCUS_RESOLUTION_TIMEOUT_MS', DEFAULT_FOCUS_RESOLUTION_TIMEOUT_MS)
-    + configuredTimeoutMs(environment, 'THREAD_ESTABLISHMENT_TIMEOUT_MS', DEFAULT_THREAD_ESTABLISHMENT_TIMEOUT_MS)
-    + configuredTimeoutMs(environment, 'THREAD_CONTINUITY_TIMEOUT_MS', DEFAULT_THREAD_CONTINUITY_TIMEOUT_MS);
-  return permitWaitMs + segmentation + 2 * MAX_UNITS_PER_COMMIT_BATCH * perUnit * (1 + MAX_SEMANTIC_STALE_CONTEXT_RETRIES);
+export interface CallAnalysisChainTimeouts {
+  readonly segmentationMs: number;
+  readonly focusMs: number;
+  readonly threadMs: number;
+  readonly continuityMs: number;
+  /** The most committed units one half can carry (MAX_UNITS_PER_COMMIT_BATCH). */
+  readonly unitsPerHalf: number;
+}
+export function callAnalysisClaimBoundMs(permitWaitMs: number, chain: CallAnalysisChainTimeouts): number {
+  return permitWaitMs + chain.segmentationMs
+    + 2 * chain.unitsPerHalf * (chain.focusMs + chain.threadMs + chain.continuityMs) * (1 + MAX_SEMANTIC_STALE_CONTEXT_RETRIES);
 }
 
 const PERMIT_WAIT_MS = 15_000;
@@ -112,12 +113,11 @@ export const CALL_ANALYSIS_POLICY = Object.freeze({
    * CTKL-01 T6-B (0226): the claim's heartbeat. Every heartbeatMs the worker extends its live claim to 0191's item lease
    * (120 s) from now - one short statement, no lock or transaction held across the provider call. It stops on the first
    * LOST (the claim lapsed or moved: never revived), before the item is settled (R3: never racing the settlement), and
-   * after maxClaimHoldMs - DERIVED from the configured layer timeouts (callAnalysisClaimBoundMs; R3, no number of its
-   * own): the claim then lapses within one lease and is transferable. A renewal lost in transport is retried at the next
+   * after the worker's maxClaimHoldMs - DERIVED from the configured layer timeouts (callAnalysisClaimBoundMs; R3, no number
+   * of its own; ConversationModule provides it): the claim then lapses within one lease and is transferable. A renewal lost in transport is retried at the next
    * beat, inside the lease's margin.
    */
   heartbeatMs: 30_000,
-  maxClaimHoldMs: callAnalysisClaimBoundMs(PERMIT_WAIT_MS),
   // CTKL-01 T6-B R3 (0225 R3-1): the recovery signal reuses scanLimit (items woken per signal) and scanIntervalMs (at most
   // one signal per instance per interval); it has no number of its own.
 });
@@ -156,6 +156,8 @@ export interface CallAnalysisWorkerDeps {
   readonly permits: BackgroundPermitGate;
   readonly safety: EndedCallSafety;
   readonly start: CallAnalysisStart;
+  /** CTKL-01 T6-B R3: the longest the heartbeat keeps one claim alive (callAnalysisClaimBoundMs; ConversationModule's CALL_ANALYSIS_CLAIM_BOUND_MS). */
+  readonly maxClaimHoldMs: number;
   readonly observe?: (observation: CallAnalysisObservation) => void;
   readonly now?: () => number;
   /** INTEL-LIVE-01 CP1: the attention settlement (0204), present only while the lane is ON. */
@@ -515,7 +517,7 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
     const beat = async (): Promise<void> => {
       timer = null;
       if (stopped) return;
-      if (this.now() - startedAt >= CALL_ANALYSIS_POLICY.maxClaimHoldMs) { end('BOUND_REACHED'); return; }
+      if (this.now() - startedAt >= this.deps.maxClaimHoldMs) { end('BOUND_REACHED'); return; }
       try {
         const renewed = await renew(item);
         if (renewed.outcome !== 'RENEWED') { end('LOST'); return; }

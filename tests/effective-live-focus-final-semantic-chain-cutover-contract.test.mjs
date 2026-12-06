@@ -339,7 +339,11 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   // session's one analysis order as a call-less EXCHANGE item, run later by the existing call analysis worker through the
   // same establishment. It commits no semantic chain; the two coordinators above stay the only writers of one.
   assert.ok(repository.includes("'server_enqueue_text_exchange_recovery_v1'"), 'the repository calls the 0221 recovery enqueue');
-  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 12, 'exactly twelve RPC call sites');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 Task 6 (0226, B5 / review X, 2026-12-06; a declared re-anchor; was: exactly
+  // twelve): the thirteenth call site READS the state of a written exchange already queued by 0221 (COMPLETE replays the
+  // stored analysis, ABANDONED_INTEGRITY answers ABANDONED, otherwise PENDING). A read only: it commits nothing.
+  assert.ok(repository.includes("'server_read_text_exchange_analysis_state_v1'"), 'the repository calls the 0226 queued-exchange state read');
+  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 13, 'exactly thirteen RPC call sites');
   assert.doesNotMatch(productionCode, /commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|with_focus_v1|with_focus_and_thread_v1|with_focus_thread_lifecycle_v1|commit_conversation_units_with_full_semantic_chain_v1/u,
     'no legacy, predecessor or per-batch writer is ever called from the runtime');
   // The T-03A2 delivery reads: the snapshot now comes from the authenticated LF snapshot read; the LF catch-up read exists beside the committed-CU one.
@@ -408,8 +412,11 @@ test('bounded recovery: ONE shared semantic retry over BOTH exact stale tokens, 
   for (const reason of ['PROVIDER_UNAVAILABLE', 'TRANSPORT_UNAVAILABLE', 'STALE_CONTEXT_RETRY_EXHAUSTED']) assert.ok(runtimeTypes.includes(reason));
   // RE-ANCHORED by INTEL-RECOVERY-01 (amendment R-4): 'FAILED' now also names a content-free diagnostics OUTCOME of one
   // analysis (never a turn state). Exactly those three occurrences are set aside; any other 'FAILED' still fails here.
-  const diagnosticsOutcomes = [/'ESTABLISHED' \| 'FAILED' \| 'DEFERRED'/gu, /path, 'FAILED', semanticFailureClass\(classified\)/gu];
-  assert.equal(diagnosticsOutcomes.reduce((n, pattern) => n + (productionCode.match(pattern) ?? []).length, 0), 3, 'the diagnostics outcome appears exactly three times');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 Task 6 (B round 3, review item 7, 2026-12-06; a declared re-anchor; was:
+  // three): a fourth - the worker's claim lost after a paid attempt is that analysis's diagnostics outcome FAILED /
+  // PROVIDER_TIMEOUT (so the paid bound applies to it), never a turn state.
+  const diagnosticsOutcomes = [/'ESTABLISHED' \| 'FAILED' \| 'DEFERRED'/gu, /path, 'FAILED', semanticFailureClass\(classified\)/gu, /path, 'FAILED', 'PROVIDER_TIMEOUT'/gu];
+  assert.equal(diagnosticsOutcomes.reduce((n, pattern) => n + (productionCode.match(pattern) ?? []).length, 0), 4, 'the diagnostics outcome appears exactly four times');
   const withoutDiagnosticsOutcomes = diagnosticsOutcomes.reduce((code, pattern) => code.replace(pattern, ''), productionCode);
   assert.doesNotMatch(withoutDiagnosticsOutcomes, /failTurn|FAILED|regenerat|markFailed/u, 'a technical failure never fails or regenerates a completed turn');
   // The replay / partial gate precedes the context read; the context precedes any provider; the relation gate is first and outside the try.

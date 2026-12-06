@@ -40,7 +40,8 @@ import { CuSegmentationProviderError, type CuSegmentationProvider, type CuSegmen
 import { DatabaseBackgroundPermitGate } from '../src/live-analysis/background-permits';
 import { DatabasePostResponseBackgroundGate } from '../src/live-analysis/post-response-background-gate';
 import { CallAnalysisRepository } from '../src/live-analysis/call-analysis.repository';
-import { CallAnalysisWorker, type CallAnalysisObservation, type CallAnalysisStart } from '../src/live-analysis/call-analysis.worker';
+import { CALL_ANALYSIS_POLICY, CallAnalysisWorker, callAnalysisClaimBoundMs, type CallAnalysisObservation, type CallAnalysisStart } from '../src/live-analysis/call-analysis.worker';
+import { callAnalysisChainTimeouts } from '../src/conversation/conversation.module';
 import { ConversationSemanticEstablishmentService } from '../src/live-focus/conversation-semantic-establishment.service';
 import { ConversationSemanticRuntimeRepository } from '../src/live-focus/conversation-semantic-runtime.repository';
 import { FakeThreadContinuityProvider } from '../src/thread-lifecycle/fake-thread-continuity.provider';
@@ -426,6 +427,7 @@ function analysisWorker(serviceApi: SupabaseServiceRoleApiService, prov: Provide
   };
   return new CallAnalysisWorker({
     store: new CallAnalysisRepository(serviceApi), semantic: measured, permits, safety: endedCallSafety(), start,
+    maxClaimHoldMs: callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts()),
     observe: (o) => { observations.push({ ...o, instance } as unknown as CallAnalysisObservation); onObserve?.(o); },
     now,
   });

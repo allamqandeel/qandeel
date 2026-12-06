@@ -15,6 +15,9 @@ import { CallAnalysisWorker, callAnalysisStart, type CallAnalysisObservation } f
 /** S8B-05 CP3: the shared background permits of this process (A1 §3). */
 export const BACKGROUND_PERMIT_GATE = Symbol('BACKGROUND_PERMIT_GATE');
 
+/** CTKL-01 T6-B R3: the claim bound (callAnalysisClaimBoundMs), derived by ConversationModule from the layers' configured timeouts. */
+export const CALL_ANALYSIS_CLAIM_BOUND_MS = Symbol('CALL_ANALYSIS_CLAIM_BOUND_MS');
+
 /**
  * CTKL-01 T6-B (frontier wake, B1): a live analysis item that settled for good is announced on the post-response lane-done
  * channel, so every instance's consumer re-checks that person's deliveries waiting on their semantic frontier at once
@@ -73,6 +76,7 @@ export class CallAnalysisWorkerHost implements OnModuleInit, OnModuleDestroy {
     @Inject(BACKGROUND_PERMIT_GATE) private readonly permits: BackgroundPermitGate,
     private readonly reply: LiveCallReplyService,
     private readonly signal: LiveCallAnalysisSignal,
+    @Inject(CALL_ANALYSIS_CLAIM_BOUND_MS) private readonly claimBoundMs: number,
     // INTEL-LIVE-01 CP1: present only while the provisional attention lane is ON; its halves are then settled here.
     @Optional() @Inject(LIVE_CALL_ATTENTION) private readonly attention?: LiveCallAttention | null,
     // CTKL-01 T6-B: the post-response lane-done publisher (frontier wake) and the content-free counters (B4).
@@ -88,6 +92,7 @@ export class CallAnalysisWorkerHost implements OnModuleInit, OnModuleDestroy {
       permits: this.permits,
       safety: this.reply,
       start: callAnalysisStart(),
+      maxClaimHoldMs: this.claimBoundMs,
       attentionSettlement: this.attention ? signallingAttentionSettlement(new CallAttentionRepository(this.serviceApi), this.attention) : undefined,
       frontierSettled: laneDoneFrontierWake(this.laneDone),
       observe: callAnalysisTelemetry(this.telemetry),
