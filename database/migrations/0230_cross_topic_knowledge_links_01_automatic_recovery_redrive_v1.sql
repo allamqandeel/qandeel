@@ -48,6 +48,30 @@
 --
 -- WHAT IS UNCHANGED: every 0224 function body, grant and guard; 0022 / 0220 / 0221 / 0222 / 0223 / 0225 / 0226; the operator
 -- re-drive. One column and one constraint are added to 0224's audit table (existing rows are OPERATOR). Forward-only.
+--
+-- SECTION 2 (Task 6 OC stream A, P1, the coordinator's decision of 2026-12-06): THE AUDITED RE-ARM OF AN OUTBOX EVENT
+-- QUARANTINED FOR A TRANSPORT-CLASS PUBLISH FAILURE. 0019 quarantines an event for one of exactly two durable reasons:
+--   INVALID_EVENT          the envelope failed the publisher's validation (poison, before any publish; since this change the
+--                          publisher also quarantines an envelope it cannot serialize here) - NEVER re-armed;
+--   MAX_ATTEMPTS_EXCEEDED  every one of its attempts failed at the publish or at the outbox ack, and each failure was
+--                          recorded by retry_runtime_event, whose 0019 guard accepts only the transport codes
+--                          (TRANSPORT_UNAVAILABLE / TRANSPORT_TIMEOUT / CLAIM_CONFLICT): the transport class - re-armable.
+-- So the two classes ARE distinguishable from durable state. Before this section a MAX_ATTEMPTS_EXCEEDED event stayed
+-- quarantined forever: its turn's background understanding never ran, although Redis came back.
+--   rearm_quarantined_runtime_event_v1(event, command)   the audited operator command (idempotent per command id);
+--   rearm_transport_quarantined_runtime_events_v1(batch) the automatic re-arm, called by the existing publisher supervision
+--                          cycle only when publishing works again (the transport is ready and the cycle's batch published
+--                          with no failure) - never a new scheduler.
+-- THE BOUNDS (reused, none new): each re-arm resets the event's attempts to zero, so it gets exactly the publisher's existing
+-- ceiling (MAX_ATTEMPTS = 5, runtime-event.publisher.ts) before it can quarantine again; an event is re-armed AUTOMATICALLY
+-- at most that same 5 times (automatic_number 1 - 5, a CHECK and a unique index), hence at most 30 publish attempts in its
+-- life without a human; the batch is clamped exactly as 0019's claim_runtime_events clamps it (1 - 100); only events
+-- created at or after 0220's ORDERING EPOCH are re-armed automatically (older rows predate the ordering ledger and "never
+-- block anyone" - 0220 A-1; the operator command can still re-arm one). Publishing is unpaid; whatever the re-published event
+-- causes downstream is bounded exactly as any delivery is (0022's ceiling, QIR-005, 0224 / 0230 and 0191's budget), and a
+-- duplicate delivery (an event whose publish succeeded but whose ack failed) is absorbed by 0022's one execution per event.
+-- A re-armed ConversationTurnCompleted row counts again as a predecessor under 0220 (absent execution, not QUARANTINED), so
+-- the person's later turns still waiting keep turn order behind it.
 -- =====================================================================================================================
 BEGIN;
 
@@ -127,5 +151,109 @@ END;$$;
 ALTER FUNCTION public.redrive_post_response_recovery_automatically_v1(uuid,text,integer) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.redrive_post_response_recovery_automatically_v1(uuid,text,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.redrive_post_response_recovery_automatically_v1(uuid,text,integer) TO service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- SECTION 2. THE AUDITED RE-ARM OF A TRANSPORT-QUARANTINED OUTBOX EVENT (see the header).
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+BEGIN
+  IF to_regprocedure('public.claim_runtime_events(integer,integer,uuid)') IS NULL
+     OR to_regprocedure('voice_private.post_response_ordering_epoch_v1()') IS NULL THEN
+    RAISE EXCEPTION '0230: 0019''s outbox and 0220''s ordering epoch must be in place';
+  END IF;
+END$$;
+
+CREATE TABLE public.runtime_event_outbox_rearms (
+  event_id uuid NOT NULL REFERENCES public.runtime_event_outbox (event_id) ON DELETE CASCADE,
+  rearm_number integer NOT NULL CHECK (rearm_number >= 1),
+  origin text NOT NULL CHECK (origin IN ('OPERATOR', 'AUTOMATIC')),
+  automatic_number integer,
+  command_id uuid UNIQUE,
+  quarantined_attempts integer NOT NULL CHECK (quarantined_attempts >= 0),
+  rearmed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (event_id, rearm_number),
+  -- An operator re-arm carries its command id; an automatic one its number, 1 - 5: the publisher's MAX_ATTEMPTS, reused.
+  CONSTRAINT runtime_event_outbox_rearms_origin_shape_check CHECK (
+    (origin = 'OPERATOR' AND command_id IS NOT NULL AND automatic_number IS NULL)
+    OR (origin = 'AUTOMATIC' AND command_id IS NULL AND automatic_number BETWEEN 1 AND 5))
+);
+CREATE UNIQUE INDEX runtime_event_outbox_rearms_automatic ON public.runtime_event_outbox_rearms (event_id, automatic_number) WHERE origin = 'AUTOMATIC';
+ALTER TABLE public.runtime_event_outbox_rearms OWNER TO postgres;
+ALTER TABLE public.runtime_event_outbox_rearms ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.runtime_event_outbox_rearms FROM PUBLIC, anon, authenticated, service_role;
+
+-- The operator command. REARMED / ALREADY_REARMED (this command id already re-armed this event) / NOT_QUARANTINED /
+-- NOT_TRANSPORT (an INVALID_EVENT poison: never re-armed); a command id reused for another event is refused (22023).
+CREATE FUNCTION public.rearm_quarantined_runtime_event_v1(p_event_id uuid, p_command_id uuid)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  o public.runtime_event_outbox;
+  v_prior uuid;
+  v_number integer;
+BEGIN
+  IF p_event_id IS NULL OR p_command_id IS NULL THEN
+    RAISE EXCEPTION 'INVALID_RUNTIME_EVENT_REARM' USING ERRCODE='22023';
+  END IF;
+  SELECT * INTO o FROM public.runtime_event_outbox x WHERE x.event_id = p_event_id FOR UPDATE;
+  SELECT r.event_id INTO v_prior FROM public.runtime_event_outbox_rearms r WHERE r.command_id = p_command_id;
+  IF FOUND THEN
+    IF v_prior IS DISTINCT FROM p_event_id THEN
+      RAISE EXCEPTION 'RUNTIME_EVENT_REARM_COMMAND_REUSED' USING ERRCODE='22023',
+        DETAIL='A re-arm command id names exactly one event.';
+    END IF;
+    RETURN 'ALREADY_REARMED';
+  END IF;
+  IF o.event_id IS NULL OR o.status <> 'QUARANTINED' THEN RETURN 'NOT_QUARANTINED'; END IF;
+  IF o.last_error_code IS DISTINCT FROM 'MAX_ATTEMPTS_EXCEEDED' THEN RETURN 'NOT_TRANSPORT'; END IF;
+  SELECT COALESCE(max(r.rearm_number), 0) + 1 INTO v_number FROM public.runtime_event_outbox_rearms r WHERE r.event_id = p_event_id;
+  INSERT INTO public.runtime_event_outbox_rearms (event_id, rearm_number, origin, command_id, quarantined_attempts)
+  VALUES (p_event_id, v_number, 'OPERATOR', p_command_id, o.attempt_count);
+  UPDATE public.runtime_event_outbox x
+     SET status = 'RETRY', attempt_count = 0, next_attempt_at = CURRENT_TIMESTAMP, last_error_code = 'TRANSPORT_UNAVAILABLE',
+         updated_at = CURRENT_TIMESTAMP
+   WHERE x.event_id = p_event_id;
+  RETURN 'REARMED';
+END;$$;
+
+-- The automatic re-arm: at most one batch (clamped like claim_runtime_events) of transport-quarantined events created since
+-- 0220's ordering epoch, each below its 5th automatic re-arm, oldest first, skipping rows another caller holds. Returns
+-- how many it re-armed.
+CREATE FUNCTION public.rearm_transport_quarantined_runtime_events_v1(p_batch_size integer)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+  v record;
+  v_number integer;
+  v_automatic integer;
+  v_rearmed integer := 0;
+BEGIN
+  FOR v IN
+    SELECT o.event_id, o.attempt_count FROM public.runtime_event_outbox o
+     WHERE o.status = 'QUARANTINED' AND o.last_error_code = 'MAX_ATTEMPTS_EXCEEDED'
+       AND o.created_at >= voice_private.post_response_ordering_epoch_v1()
+       AND NOT EXISTS (SELECT 1 FROM public.runtime_event_outbox_rearms r
+                        WHERE r.event_id = o.event_id AND r.origin = 'AUTOMATIC' AND r.automatic_number >= 5)
+     ORDER BY o.created_at, o.event_id
+     FOR UPDATE OF o SKIP LOCKED
+     LIMIT LEAST(GREATEST(COALESCE(p_batch_size, 1), 1), 100)
+  LOOP
+    SELECT COALESCE(max(r.rearm_number), 0) + 1, COALESCE(max(r.automatic_number) FILTER (WHERE r.origin = 'AUTOMATIC'), 0) + 1
+      INTO v_number, v_automatic FROM public.runtime_event_outbox_rearms r WHERE r.event_id = v.event_id;
+    IF v_automatic > 5 THEN CONTINUE; END IF;
+    INSERT INTO public.runtime_event_outbox_rearms (event_id, rearm_number, origin, automatic_number, quarantined_attempts)
+    VALUES (v.event_id, v_number, 'AUTOMATIC', v_automatic, v.attempt_count);
+    UPDATE public.runtime_event_outbox x
+       SET status = 'RETRY', attempt_count = 0, next_attempt_at = CURRENT_TIMESTAMP, last_error_code = 'TRANSPORT_UNAVAILABLE',
+           updated_at = CURRENT_TIMESTAMP
+     WHERE x.event_id = v.event_id;
+    v_rearmed := v_rearmed + 1;
+  END LOOP;
+  RETURN v_rearmed;
+END;$$;
+
+ALTER FUNCTION public.rearm_quarantined_runtime_event_v1(uuid,uuid) OWNER TO postgres;
+ALTER FUNCTION public.rearm_transport_quarantined_runtime_events_v1(integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.rearm_quarantined_runtime_event_v1(uuid,uuid), public.rearm_transport_quarantined_runtime_events_v1(integer)
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.rearm_quarantined_runtime_event_v1(uuid,uuid), public.rearm_transport_quarantined_runtime_events_v1(integer) TO service_role;
 
 COMMIT;

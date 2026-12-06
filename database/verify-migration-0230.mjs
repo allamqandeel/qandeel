@@ -28,6 +28,23 @@
 //       that must never re-run)
 //   N4  negative control: without the earlier-attempt comparison a recovery this attempt is running is re-driven (a second
 //       request in the same delivery)
+// SECTION 2 (Task 6 OC stream A, P1): the audited re-arm of a TRANSPORT-quarantined outbox event.
+//   O0  catalogue: both functions (owner postgres, empty search_path, SECURITY DEFINER, service_role only); the audit table
+//       (RLS on, no application role may read it), its shape CHECK and the unique AUTOMATIC index
+//   O1  the operator command: a MAX_ATTEMPTS_EXCEEDED event -> REARMED (RETRY, attempts 0, due now, audited OPERATOR with the
+//       quarantined attempts) and claimable again by the unchanged 0019 claim; the same command -> ALREADY_REARMED; a reused
+//       command id -> 22023; an event that is not quarantined -> NOT_QUARANTINED
+//   O2  poison stays quarantined: an INVALID_EVENT is NOT_TRANSPORT for the operator and skipped by the automatic re-arm
+//   O3  the automatic bound: re-armed, re-quarantined after its attempts, five times (automatic_number 1 - 5); the sixth
+//       automatic call re-arms nothing and the event stays QUARANTINED; the operator can still re-arm it (an audited human
+//       override); a batch is clamped like 0019's claim
+//   O4  only rows created at or after 0220's ordering epoch are re-armed automatically; the operator can re-arm an older one
+//   O5  the table's backstops: automatic_number 6 or 0 -> 23514, an operator row without a command id -> 23514, a second
+//       AUTOMATIC row with the same number -> 23505; the account erasure removes the person's re-arm rows with the event
+//   ON1 negative control: without the transport-class guard the operator re-arms a poison event
+//   ON2 negative control: without the automatic cap (backstop dropped) a sixth automatic re-arm happens
+//   ON3 negative control: without the transport-class filter the automatic re-arm re-arms a poison event
+//   ON4 negative control: without the epoch filter a pre-epoch event is re-armed automatically
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -69,6 +86,10 @@ const AUTO = 'public.redrive_post_response_recovery_automatically_v1(uuid,text,i
 const TABLE = 'public.post_response_intelligence_recovery_redrives';
 const AUTOMATIC_CHECK = 'post_response_intelligence_recovery_redrives_automatic_check';
 const HONOURED_CHECK = 'post_response_intelligence_recovery_redrives_honoured_check';
+const REARM = 'public.rearm_quarantined_runtime_event_v1(uuid,uuid)';
+const AUTO_REARM = 'public.rearm_transport_quarantined_runtime_events_v1(integer)';
+const REARMS = 'public.runtime_event_outbox_rearms';
+const REARM_SHAPE_CHECK = 'runtime_event_outbox_rearms_origin_shape_check';
 
 // ------------------------------------------------------------------ fixtures (synthetic person, session, answered turn)
 async function fixture() {
@@ -161,12 +182,30 @@ async function verifyCatalogue(report) {
     // 0224's table stays as unreachable as 0224 left it.
     for (const role of ['anon', 'authenticated', 'service_role']) assert.equal((await one('SELECT has_table_privilege($1, $2, \'SELECT\') AS ok', [role, TABLE])).ok, false, role);
   });
-  await report.section('G0 forward-only: no CREATE OR REPLACE, no DROP, the only ALTER TABLE is 0224\'s audit table', async () => {
+  await report.section('G0 forward-only: no CREATE OR REPLACE, no DROP, ALTER TABLE only on 0224\'s audit table and section 2\'s own new table', async () => {
     const code = migration.replace(/--[^\n]*/gu, '');
     assert.doesNotMatch(code, /CREATE\s+OR\s+REPLACE/iu);
     assert.doesNotMatch(code, /\bDROP\s/iu);
     const altered = [...code.matchAll(/ALTER\s+TABLE\s+([a-z_.]+)/giu)].map((m) => m[1]);
-    assert.deepEqual([...new Set(altered)], [TABLE]);
+    assert.deepEqual([...new Set(altered)], [TABLE, REARMS]);
+  });
+  await report.section('O0 the two re-arm functions: owner postgres, empty search_path, SECURITY DEFINER, executable by service_role only', async () => {
+    for (const fn of [REARM, AUTO_REARM]) {
+      const p = await one('SELECT pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS definer, p.proconfig AS config FROM pg_proc p WHERE p.oid = $1::regprocedure', [fn]);
+      assert.deepEqual([p.owner, p.definer, p.config], ['postgres', true, ['search_path=""']], fn);
+      for (const [role, expected] of [['anon', false], ['authenticated', false], ['service_role', true]]) {
+        assert.equal((await one('SELECT has_function_privilege($1, $2, \'EXECUTE\') AS ok', [role, fn])).ok, expected, `${fn} ${role}`);
+      }
+      assert.equal((await one('SELECT EXISTS (SELECT 1 FROM pg_proc p, aclexplode(p.proacl) a WHERE p.oid = $1::regprocedure AND a.grantee = 0) AS ok', [fn])).ok, false, `${fn} PUBLIC`);
+    }
+  });
+  await report.section('O0 the re-arm audit table: RLS on, unreadable by every application role, its shape CHECK and unique AUTOMATIC index', async () => {
+    assert.equal((await one('SELECT relrowsecurity AS rls FROM pg_class WHERE oid = $1::regclass', [REARMS])).rls, true);
+    for (const role of ['anon', 'authenticated', 'service_role']) assert.equal((await one('SELECT has_table_privilege($1, $2, \'SELECT\') AS ok', [role, REARMS])).ok, false, role);
+    const constraints = (await rows('SELECT conname FROM pg_constraint WHERE conrelid = $1::regclass ORDER BY 1', [REARMS])).map((r) => r.conname);
+    assert.ok(constraints.includes(REARM_SHAPE_CHECK), REARM_SHAPE_CHECK);
+    const index = await one("SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'runtime_event_outbox_rearms_automatic'");
+    assert.match(index.indexdef, /UNIQUE INDEX .* \(event_id, automatic_number\) WHERE \(origin = 'AUTOMATIC'::text\)/u);
   });
 }
 
@@ -353,6 +392,168 @@ async function verifyBehaviour(report) {
   }
 }
 
+// ------------------------------------------------------------------ O1-O5, ON1-ON4 (section 2; one rolled-back transaction)
+// An answered turn with its ConversationTurnCompleted outbox row (no execution: the event never reached the consumer).
+async function outboxFixture() {
+  const f = { user: randomUUID(), session: randomUUID(), turn: randomUUID(), assistant: randomUUID(), event: randomUUID() };
+  await owner();
+  await q('INSERT INTO auth.users (id) VALUES ($1)', [f.user]);
+  await q("INSERT INTO public.conversation_sessions (id, user_id, status, channel) VALUES ($1, $2, 'ACTIVE', 'TEXT')", [f.session, f.user]);
+  await q('SET ROLE authenticated');
+  await q("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: f.user, role: 'authenticated' })]);
+  await q('SELECT * FROM public.create_user_conversation_turn($1, $2, $3, $4)', [f.turn, f.session, 'synthetic sentence two.', null]);
+  await owner();
+  await svc('SELECT * FROM public.claim_conversation_turn($1, $2, $3, $4, $5)', [f.session, f.user, f.turn, 'FAST', 'RUNTIME_ROUTING_V2_FAST_DEFAULT']);
+  await svc('SELECT * FROM public.finalize_conversation_turn_v2($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+    [f.session, f.user, f.turn, f.assistant, 'synthetic reply two.', 'ALLOW', f.event, null, null, null]);
+  return f;
+}
+// The publisher's own path to a quarantine: the row is IN_FLIGHT under a claim token with the given attempts, then the
+// UNCHANGED 0019 quarantine_runtime_event records the code (MAX_ATTEMPTS_EXCEEDED: transport class; INVALID_EVENT: poison).
+async function quarantine(f, code = 'MAX_ATTEMPTS_EXCEEDED', attempts = 6) {
+  const token = randomUUID();
+  await owner();
+  await q("UPDATE public.runtime_event_outbox SET status = 'IN_FLIGHT', attempt_count = $2, claim_token = $3, claimed_at = clock_timestamp(), lease_expires_at = clock_timestamp() + interval '30 seconds' WHERE event_id = $1", [f.event, attempts, token]);
+  assert.equal((await svcOne('SELECT public.quarantine_runtime_event($1, $2, $3) AS ok', [f.event, token, code])).ok, true);
+}
+const outboxOf = (f) => one('SELECT status, attempt_count, last_error_code, next_attempt_at <= clock_timestamp() AS due FROM public.runtime_event_outbox WHERE event_id = $1', [f.event]);
+const rearm = async (f, command = randomUUID()) => (await svcOne('SELECT public.rearm_quarantined_runtime_event_v1($1, $2) AS r', [f.event, command])).r;
+const autoRearm = async (batch = 100) => (await svcOne('SELECT public.rearm_transport_quarantined_runtime_events_v1($1) AS n', [batch])).n;
+const rearmRows = (f) => rows(`SELECT rearm_number, origin, automatic_number, command_id IS NOT NULL AS has_command, quarantined_attempts FROM ${REARMS} WHERE event_id = $1 ORDER BY rearm_number`, [f.event]);
+const claimedByOutbox = async (f) => (await svc('SELECT event_id, attempt_count FROM public.claim_runtime_events(100, 30, $1)', [randomUUID()])).find((r) => r.event_id === f.event);
+const preEpoch = async (f) => { await owner(); await q("UPDATE public.runtime_event_outbox SET created_at = voice_private.post_response_ordering_epoch_v1() - interval '1 second' WHERE event_id = $1", [f.event]); };
+
+async function verifyOutboxRearm(report) {
+  await q('BEGIN');
+  try {
+    await report.isolated('O1 the operator command: REARMED (RETRY, attempts 0, due, audited OPERATOR), claimable again; idempotent per command; a reused command 22023; NOT_QUARANTINED', async () => {
+      const f = await outboxFixture();
+      assert.equal(await rearm(f), 'NOT_QUARANTINED', 'a PENDING event is not re-armed');
+      await quarantine(f);
+      const command = randomUUID();
+      assert.equal(await rearm(f, command), 'REARMED');
+      const o = await outboxOf(f);
+      assert.deepEqual([o.status, o.attempt_count, o.last_error_code, o.due], ['RETRY', 0, 'TRANSPORT_UNAVAILABLE', true]);
+      assert.deepEqual(await rearmRows(f), [{ rearm_number: 1, origin: 'OPERATOR', automatic_number: null, has_command: true, quarantined_attempts: 6 }]);
+      assert.equal(await rearm(f, command), 'ALREADY_REARMED');
+      const other = await outboxFixture();
+      await quarantine(other);
+      await rejected(() => svc('SELECT public.rearm_quarantined_runtime_event_v1($1, $2)', [other.event, command]), ['22023'], /RUNTIME_EVENT_REARM_COMMAND_REUSED/u);
+      const claimed = await claimedByOutbox(f);
+      assert.equal(claimed?.attempt_count, 1, 'the unchanged 0019 claim takes it with a fresh attempt ceiling');
+      await rejected(() => svc('SELECT public.rearm_quarantined_runtime_event_v1(NULL, $1)', [randomUUID()]), ['22023']);
+    });
+
+    await report.isolated('O2 poison stays quarantined: INVALID_EVENT is NOT_TRANSPORT for the operator and never re-armed automatically', async () => {
+      const f = await outboxFixture();
+      await quarantine(f, 'INVALID_EVENT', 1);
+      assert.equal(await rearm(f), 'NOT_TRANSPORT');
+      await autoRearm();
+      const o = await outboxOf(f);
+      assert.deepEqual([o.status, o.last_error_code], ['QUARANTINED', 'INVALID_EVENT']);
+      assert.deepEqual(await rearmRows(f), []);
+    });
+
+    await report.isolated('O3 the automatic bound: five automatic re-arms (1 - 5), the sixth re-arms nothing; the operator can still override; the batch is clamped', async () => {
+      const f = await outboxFixture();
+      for (let n = 1; n <= 5; n += 1) {
+        await quarantine(f, 'MAX_ATTEMPTS_EXCEEDED', 6);
+        assert.ok((await autoRearm()) >= 1, `automatic re-arm ${n}`);
+        const o = await outboxOf(f);
+        assert.deepEqual([o.status, o.attempt_count], ['RETRY', 0], `re-arm ${n}`);
+      }
+      await quarantine(f, 'MAX_ATTEMPTS_EXCEEDED', 6);
+      await autoRearm();
+      assert.equal((await outboxOf(f)).status, 'QUARANTINED', 'the sixth automatic re-arm did not happen');
+      assert.deepEqual((await rearmRows(f)).map((r) => [r.origin, r.automatic_number]), [1, 2, 3, 4, 5].map((n) => ['AUTOMATIC', n]));
+      assert.equal(await rearm(f), 'REARMED', 'the audited operator override still works');
+      assert.equal((await rearmRows(f)).at(-1).origin, 'OPERATOR');
+      const a = await outboxFixture(); const b = await outboxFixture();
+      await quarantine(a); await quarantine(b);
+      assert.equal(await autoRearm(1), 1, 'a batch of one re-arms one');
+      assert.equal(await autoRearm(0), 1, 'a batch below one is clamped to one (as 0019\'s claim)');
+    });
+
+    await report.isolated('O4 only rows created since 0220\'s ordering epoch are re-armed automatically; the operator can re-arm an older one', async () => {
+      const f = await outboxFixture();
+      await quarantine(f);
+      await preEpoch(f);
+      await autoRearm();
+      assert.equal((await outboxOf(f)).status, 'QUARANTINED');
+      assert.equal(await rearm(f), 'REARMED');
+    });
+
+    await report.isolated('O5 the table backstops (23514 / 23505) and the account erasure removes the person\'s re-arm rows', async () => {
+      const f = await outboxFixture();
+      await quarantine(f);
+      assert.equal(await autoRearm(), 1);
+      await owner();
+      await rejected(() => q(`INSERT INTO ${REARMS} (event_id, rearm_number, origin, automatic_number, quarantined_attempts) VALUES ($1, 9, 'AUTOMATIC', 6, 6)`, [f.event]), ['23514']);
+      await rejected(() => q(`INSERT INTO ${REARMS} (event_id, rearm_number, origin, automatic_number, quarantined_attempts) VALUES ($1, 9, 'AUTOMATIC', 0, 6)`, [f.event]), ['23514']);
+      await rejected(() => q(`INSERT INTO ${REARMS} (event_id, rearm_number, origin, quarantined_attempts) VALUES ($1, 9, 'OPERATOR', 6)`, [f.event]), ['23514']);
+      await rejected(() => q(`INSERT INTO ${REARMS} (event_id, rearm_number, origin, automatic_number, quarantined_attempts) VALUES ($1, 9, 'AUTOMATIC', 1, 6)`, [f.event]), ['23505']);
+      await erase(f.user);
+      assert.equal((await rearmRows(f)).length, 0, 'the erasure took the re-arm rows with the event');
+    });
+
+    const definition = async (fn) => (await one('SELECT pg_get_functiondef($1::regprocedure) AS d', [fn])).d;
+    const install = (text) => q(text);
+    const assertionOnly = (body) => async () => {
+      try { await body(); } catch (error) { if (error instanceof assert.AssertionError) throw error; console.log(`0230 probe fixture error (not a rejection): ${error.message}`); }
+    };
+
+    await report.probe('ON1 negative control: without the transport-class guard the operator re-arms a poison event', {
+      pristine: await definition(REARM),
+      mutate: (text) => text.replace("IF o.last_error_code IS DISTINCT FROM 'MAX_ATTEMPTS_EXCEEDED' THEN RETURN 'NOT_TRANSPORT'; END IF;", ''),
+      apply: install,
+      reject: assertionOnly(async () => {
+        const f = await outboxFixture();
+        await quarantine(f, 'INVALID_EVENT', 1);
+        assert.equal(await rearm(f), 'NOT_TRANSPORT', 'a poison event was re-armed');
+      }),
+    });
+
+    await report.probe('ON2 negative control: without the automatic cap (backstop dropped) a sixth automatic re-arm happens', {
+      pristine: await definition(AUTO_REARM),
+      mutate: (text) => text.replace('IF v_automatic > 5 THEN CONTINUE; END IF;', '').replace("AND r.automatic_number >= 5", "AND r.automatic_number >= 50"),
+      apply: async (text) => { await install(text); await q(`ALTER TABLE ${REARMS} DROP CONSTRAINT ${REARM_SHAPE_CHECK}`); },
+      reject: assertionOnly(async () => {
+        const f = await outboxFixture();
+        for (let n = 1; n <= 6; n += 1) { await quarantine(f, 'MAX_ATTEMPTS_EXCEEDED', 6); await autoRearm(); }
+        assert.equal((await outboxOf(f)).status, 'QUARANTINED', 'a sixth automatic re-arm happened');
+      }),
+    });
+
+    await report.probe('ON3 negative control: without the transport-class filter the automatic re-arm re-arms a poison event', {
+      pristine: await definition(AUTO_REARM),
+      mutate: (text) => text.replace("AND o.last_error_code = 'MAX_ATTEMPTS_EXCEEDED'", ''),
+      apply: install,
+      reject: assertionOnly(async () => {
+        const f = await outboxFixture();
+        await quarantine(f, 'INVALID_EVENT', 1);
+        await autoRearm();
+        assert.equal((await outboxOf(f)).status, 'QUARANTINED', 'a poison event was re-armed automatically');
+      }),
+    });
+
+    await report.probe('ON4 negative control: without the epoch filter a pre-epoch event is re-armed automatically', {
+      pristine: await definition(AUTO_REARM),
+      mutate: (text) => text.replace('AND o.created_at >= voice_private.post_response_ordering_epoch_v1()', ''),
+      apply: install,
+      reject: assertionOnly(async () => {
+        const f = await outboxFixture();
+        await quarantine(f);
+        await preEpoch(f);
+        await autoRearm();
+        assert.equal((await outboxOf(f)).status, 'QUARANTINED', 'a pre-epoch event was re-armed automatically');
+      }),
+    });
+  } finally {
+    await q('ROLLBACK').catch(() => undefined);
+    await owner().catch(() => undefined);
+  }
+}
+
 // ------------------------------------------------------------------ G6 concurrency (two committed connections)
 async function verifyConcurrency(report) {
   await report.section('G6 two connections race the automatic re-drive of the same delivery: one REDRIVEN, the other waits and answers NOT_EXHAUSTED', async () => {
@@ -404,6 +605,8 @@ runVerifier('0230', async (setStage) => {
   await verifyCatalogue(report);
   setStage('behaviour');
   await verifyBehaviour(report);
+  setStage('outbox re-arm');
+  await verifyOutboxRearm(report);
   setStage('concurrency');
   await verifyConcurrency(report);
   report.print();

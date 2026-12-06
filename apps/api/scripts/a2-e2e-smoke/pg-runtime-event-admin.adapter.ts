@@ -39,6 +39,12 @@ export class PgRuntimeEventAdminRepositoryAdapter implements A2Port<RuntimeEvent
     return this.booleanRpc('SELECT public.quarantine_runtime_event($1, $2, $3) AS value', [eventId, claimToken, code]);
   }
 
+  // CTKL-01 Task 6 OC stream A (P1): 0230 section 2's automatic re-arm, through the same canonical function.
+  async rearmTransportQuarantined(batchSize: number): Promise<number> {
+    const rows = await this.db.asRole<{ value: number }>('service_role', 'SELECT public.rearm_transport_quarantined_runtime_events_v1($1) AS value', [batchSize]);
+    return Number(rows[0]?.value ?? 0);
+  }
+
   private async booleanRpc(text: string, values: readonly unknown[]): Promise<boolean> {
     const rows = await this.db.asRole<{ value: boolean }>('service_role', text, values);
     return rows[0]?.value === true;
