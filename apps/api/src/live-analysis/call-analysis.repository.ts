@@ -23,7 +23,9 @@ export type CallAnalysisClaim =
     readonly providerFree: boolean;
   }
   | { readonly outcome: 'IDLE' | 'BUSY' }
-  | { readonly outcome: 'WAITING' | 'BUDGET_EXHAUSTED'; readonly nextAttemptAt: string | null };
+  | { readonly outcome: 'WAITING'; readonly nextAttemptAt: string | null }
+  /** TASK 6 OC-B: the head was parked by the daily attempt budget until `nextAttemptAt` (the next UTC day); its turn index, for the count. */
+  | { readonly outcome: 'BUDGET_EXHAUSTED'; readonly nextAttemptAt: string | null; readonly callTurnIndex: number | null };
 
 export type CallAnalysisSettleOutcome = 'COMPLETE' | 'RELEASE' | 'PROVIDER_FAILURE' | 'INTEGRITY_FAILURE';
 
@@ -104,8 +106,9 @@ export class CallAnalysisRepository implements CallAnalysisStore {
       case 'BUSY':
         return { outcome: row.outcome };
       case 'WAITING':
-      case 'BUDGET_EXHAUSTED':
         return { outcome: row.outcome, nextAttemptAt: row.next_attempt_at };
+      case 'BUDGET_EXHAUSTED':
+        return { outcome: row.outcome, nextAttemptAt: row.next_attempt_at, callTurnIndex: row.call_turn_index };
       default:
         break;
     }

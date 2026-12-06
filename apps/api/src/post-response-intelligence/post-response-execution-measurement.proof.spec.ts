@@ -300,8 +300,8 @@ interface Scenario {
    * host's publishLaneDone when a worker-owned item settles COMPLETE / ABANDONED_INTEGRITY), false (before: the readiness
    * backoff only), true (every establishment announces, the written request path included - not shipped). */
   readonly holdLimit?: number; readonly userHoldLimit?: number; readonly dbMs?: number; readonly frontierWake?: boolean | 'WORKER';
-  /** B4 switch (the call-analysis queue's PARKED retry, a database policy - modelled): see `parkedWaitMs`. Default BACKOFF_WAKE
-   * (0225 R3: the backoff plus the recovery signal). */
+  /** B4 switch (the call-analysis queue's PARKED retry, a database policy - modelled): see `parkedWaitMs`. Default
+   * BACKOFF_EVIDENCE (OC-B, QAN-BL-INTEL-14: the backoff plus the recovery signal on every provider answer). */
   readonly parkPolicy?: ParkPolicy;
 }
 
@@ -316,14 +316,22 @@ interface Scenario {
  *                 worker PROVIDER commit (of any session) after its outage ended, at most one signal per worker scan
  *                 interval (CallAnalysisWorker.signalRecovery -> server_wake_recovered_call_analysis_v1). The wait below is
  *                 its upper bound (no signal); a single-person run has no other session to signal it.
+ *  - BACKOFF_EVIDENCE: TASK 6 OC-B (QAN-BL-INTEL-14, SHIPPED) - the same signal and the same once-per-item wake, sent on the
+ *                 event that actually unblocks a parked provider-path item: ANY answer of the selected brain provider in the
+ *                 instance (the worker's own establishments, the written request's establishment and every post-response
+ *                 provider stage - the person's own frontier work included), through the accounting boundary's settlement
+ *                 (CallAnalysisWorker.providerAnswered). Modelled under the R3 convention: the outage is the provider's, so an
+ *                 answer before the item's outage ended is not evidence (a same-provider call would have failed); the
+ *                 model counts the post-response and establishment calls it models and each turn's reply (the selected provider
+ *                 generates it: replyRouterFor), at the latest instant the reply's settlement can have happened (its close).
  */
-export type ParkPolicy = 'AT_RECOVERY' | 'FIXED_300' | 'BACKOFF' | 'BACKOFF_WAKE';
+export type ParkPolicy = 'AT_RECOVERY' | 'FIXED_300' | 'BACKOFF' | 'BACKOFF_WAKE' | 'BACKOFF_EVIDENCE';
 export function parkedWaitMs(policy: ParkPolicy, outageMs: number): number {
   if (policy === 'AT_RECOVERY' || outageMs <= 0) return outageMs;
   let t = 0;
   for (let attempt = 1; ; attempt += 1) {
     if (t >= outageMs) return t;
-    const wait = attempt < 3 ? 2_000 * 2 ** (attempt - 1) : policy === 'FIXED_300' ? 300_000 : Math.min(300_000, 2_000 * 2 ** (attempt - 1)); // BACKOFF and BACKOFF_WAKE alike
+    const wait = attempt < 3 ? 2_000 * 2 ** (attempt - 1) : policy === 'FIXED_300' ? 300_000 : Math.min(300_000, 2_000 * 2 ** (attempt - 1)); // BACKOFF, BACKOFF_WAKE and BACKOFF_EVIDENCE alike
     t += wait;
   }
 }
@@ -342,13 +350,15 @@ class Establishment {
   /** The shipped frontier wake: only a worker-owned item (call half or durable EXCHANGE) announces when it settles. */
   onWorkerFrontierFinal: (turn: Turn) => void = () => undefined;
   parkPolicy: ParkPolicy = 'AT_RECOVERY';
-  /** BACKOFF_WAKE: the parked items waiting (each woken at most once) and the last signal (one per scan interval). */
+  /** BACKOFF_WAKE / BACKOFF_EVIDENCE: the parked items waiting (each woken at most once) and the last signal (one per scan interval). */
   private readonly parked = new Set<{ readonly readyAt: number; readonly wake: () => void }>();
   private lastRecoverySignalAt = -Infinity;
   constructor(private readonly rule: CommitRule) {}
   /** 0225 R3: a worker PROVIDER commit is the recovery signal; it wakes every parked item whose outage has ended. */
+  /** OC-B (BACKOFF_EVIDENCE): a modelled provider call outside the worker answered (a post-response stage, the written request's establishment). */
+  providerAnswered(): void { if (this.parkPolicy === 'BACKOFF_EVIDENCE') this.signalRecovery(); }
   private signalRecovery(): void {
-    if (this.parkPolicy !== 'BACKOFF_WAKE' || this.parked.size === 0) return;
+    if ((this.parkPolicy !== 'BACKOFF_WAKE' && this.parkPolicy !== 'BACKOFF_EVIDENCE') || this.parked.size === 0) return;
     const now = Date.now();
     if (now - this.lastRecoverySignalAt < WORKER_SCAN_MS) return;
     this.lastRecoverySignalAt = now;
@@ -357,7 +367,7 @@ class Establishment {
   }
   private park(outageMs: number): Promise<void> {
     const bound = parkedWaitMs(this.parkPolicy, outageMs);
-    if (this.parkPolicy !== 'BACKOFF_WAKE') return sleep(bound);
+    if (this.parkPolicy !== 'BACKOFF_WAKE' && this.parkPolicy !== 'BACKOFF_EVIDENCE') return sleep(bound);
     return new Promise<void>((resolve) => {
       const waiter = { readyAt: Date.now() + outageMs, wake: () => { clearTimeout(timer); this.parked.delete(waiter); resolve(); } };
       const timer = setTimeout(waiter.wake, bound);
@@ -461,6 +471,7 @@ class Establishment {
       }
       const { providerFree } = await this.compute(turn.sessionId, turn.plan.cuMs, 0, turn);
       turn.providerFree = providerFree; turn.est = 'DONE'; turn.establishedAt = Date.now(); turn.frontierFinalAt = turn.establishedAt; this.onFrontierFinal(turn);
+      if (!providerFree) this.providerAnswered();
     });
   }
   /** FrontierRecoveryPort at the ceiling: server_enqueue_text_exchange_recovery_v1. */
@@ -521,7 +532,7 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
   const m2 = scenario.m2 ?? 'NONE';
   DB_MS = scenario.dbMs ?? DB_MS_DEFAULT;
   const est = new Establishment(scenario.commitRule ?? 'EXACT_INPUTS');
-  est.parkPolicy = scenario.parkPolicy ?? 'BACKOFF_WAKE';
+  est.parkPolicy = scenario.parkPolicy ?? 'BACKOFF_EVIDENCE';
   const turns: Turn[] = [];
   const byId = new Map<string, Turn>();
   const executions = new Map<string, Execution>();
@@ -655,6 +666,8 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
       if (hidden) turn.m2Branch.hiddenMs += spent; else { await sleep(spent); turn.providerMs += spent; }
       await hold();
       turn.lastProviderEndAt = Date.now();
+      // OC-B: an answered post-response provider call is the accounting boundary's SUCCEEDED settlement (BACKOFF_EVIDENCE).
+      if (latencyMs <= timeoutMs) est.providerAnswered();
       return latencyMs <= timeoutMs;
     };
     const turnOf = (context: { sourceTurnId: string }) => byId.get(context.sourceTurnId)!;
@@ -756,6 +769,9 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
       turns.push(turn); byId.set(turn.id, turn); sessionTurns.push(turn);
       setTimeout(() => {
         const own = finalizedByUser.get(userId) ?? []; own.push(turn); finalizedByUser.set(userId, own);
+        // OC-B (BACKOFF_EVIDENCE): the turn's reply was generated by the selected provider (its SUCCEEDED settlement, counted at the
+        // latest instant it can have happened - the exchange's close / the written reply's commit).
+        est.providerAnswered();
         est.finalized(turn, sessionTurns);
         setTimeout(() => { turn.publishedAt = Date.now(); stream.publish(turn.id, envelopeOf(turn)); }, PUBLISHER_DELAY_MS);
       }, plan.end);
@@ -1067,7 +1083,10 @@ const LIMITS_LIVE: TargetLimits = { drainSec: 180, drainExCeilingSec: 180, stale
  * p95 <= 12 later turns and <= 135 s). It is NOT fixed by the R3 recovery signal - a single person's parked item has no other
  * session to signal its recovery - and the target value stays as set. */
 const A_OPEN_DEFECTS: Record<string, string> = {
-  'LIVE 60': 'T7 knowledge availability p95 <= 12 later turns and <= 135 s',
+  // FIXED by TASK 6 OC-B (QAN-BL-INTEL-14): was 'LIVE 60': 'T7 knowledge availability p95 <= 12 later turns and <= 135 s'
+  // (stale p95 13, lag p95 147.2 s). The exact software wait was the parked item's backoff overshoot after its outage ended
+  // (113 s over eight parks); the recovery signal now fires on the event that unblocks it - an answer of the selected
+  // provider, the person's own reply and post-response stages included - and LIVE 60 meets every target, unchanged.
 };
 /** B: the stability / fairness verdict of every configuration as measured (MODELLED) - pinned; see the report. Re-anchored after
  * the defect 1 / 2 fixes (hold limits, lane-done hand-off) and the FIFO correction of the fake reader. Re-anchored again by T6-B2:
@@ -1132,6 +1151,17 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
     const host = readFileSync(join(__dirname, '..', 'live-analysis', 'call-analysis-worker.host.ts'), 'utf8');
     expect(worker).toContain("if (settled.queueState === 'COMPLETE' || settled.queueState === 'ABANDONED_INTEGRITY') this.wakeFrontier(claim.userId);");
     expect(host).toContain('frontierSettled: laneDoneFrontierWake(this.laneDone),');
+    // TASK 6 OC-B: the model's default PARKED policy (BACKOFF_EVIDENCE) is the shipped wiring - the production accounting
+    // composition tells the process when a provider ANSWERED (SUCCEEDED), the host hands the analysis provider's answers to the
+    // worker, whose recovery signal is no longer tied to its own commit.
+    const production = readFileSync(join(__dirname, '..', 'ai-usage', 'production-ai-provider-call-accounting.ts'), 'utf8');
+    const reachability = readFileSync(join(__dirname, '..', 'ai-usage', 'provider-reachability.ts'), 'utf8');
+    expect(production).toContain('withProviderReachability(new TelemetryService(correlation)),');
+    expect(reachability).toContain("if (outcome === 'SUCCEEDED') providerAnswered(provider);");
+    expect(host).toContain('this.stopListening = providerAnsweredRecovery(this.worker, analysisProvider());');
+    expect(host).toContain('if (answered === provider) worker.providerAnswered();');
+    expect(worker).toMatch(/ providerAnswered\(\): void \{\s+this\.signalRecovery\(\);\s+\}/u);
+    expect(worker).not.toContain("if (outcome === 'COMMITTED' && mode === 'PROVIDER') this.signalRecovery();");
     expect([DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS, DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS]).toEqual([8_000, 5_000, 5_000, 10_000]);
     // Reply latency is not on the post-response path: nothing outside the post-response module imports the consumer or the
     // dispatcher, and the text request commits the outbox row before (and independently of) any background work.
@@ -1269,10 +1299,11 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
     expect([20_000, 45_000, 60_000].map(o => parkedWaitMs('FIXED_300', o))).toEqual([306_000, 306_000, 306_000]);
     expect([20_000, 45_000, 60_000].map(o => parkedWaitMs('BACKOFF', o))).toEqual([30_000, 62_000, 62_000]);
     expect([400_000, 3_600_000].map(o => parkedWaitMs('BACKOFF', o))).toEqual([510_000, 3_810_000]);
-    // BACKOFF_WAKE's wait without a signal is BACKOFF's (its upper bound).
+    // BACKOFF_WAKE's and BACKOFF_EVIDENCE's wait without a signal is BACKOFF's (their upper bound).
     expect([20_000, 45_000, 60_000, 400_000].map(o => parkedWaitMs('BACKOFF_WAKE', o))).toEqual([30_000, 62_000, 62_000, 510_000]);
+    expect([20_000, 45_000, 60_000, 400_000].map(o => parkedWaitMs('BACKOFF_EVIDENCE', o))).toEqual([30_000, 62_000, 62_000, 510_000]);
     const out: Record<string, Record<string, unknown>> = {};
-    for (const policy of ['AT_RECOVERY', 'FIXED_300', 'BACKOFF', 'BACKOFF_WAKE'] as const) {
+    for (const policy of ['AT_RECOVERY', 'FIXED_300', 'BACKOFF', 'BACKOFF_WAKE', 'BACKOFF_EVIDENCE'] as const) {
       const row: Record<string, unknown> = {};
       let t4Fails = 0;
       for (const spec of mixedSessions(16, 20).filter(x => x.kind === 'LIVE')) {
@@ -1289,11 +1320,11 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
     report('B4 park policy', out);
   });
 
-  it('B4b. the R3 recovery signal with several people (8 live users / 3 instances, 30 min): BACKOFF vs BACKOFF_WAKE - T4 / T7, wakes and probes (MODELLED)', async () => {
+  it('B4b. the recovery signal with several people (8 live users / 3 instances, 30 min): BACKOFF vs BACKOFF_WAKE (R3) vs BACKOFF_EVIDENCE (OC-B, shipped) - T4 / T7, wakes and probes (MODELLED)', async () => {
     const sessions = mixedSessions(16, 30).filter(x => x.kind === 'LIVE');
     const out: Record<string, Record<string, unknown>> = {};
     const lagP95: Record<string, number> = {};
-    for (const policy of ['BACKOFF', 'BACKOFF_WAKE'] as const) {
+    for (const policy of ['BACKOFF', 'BACKOFF_WAKE', 'BACKOFF_EVIDENCE'] as const) {
       const r = await simulate({ label: `B4b ${policy}`, sessions, instances: 3, drainMs: 3_600_000, parkPolicy: policy });
       const m = metricsOf(r);
       const t = targets(m, LIMITS_LIVE);
@@ -1311,6 +1342,7 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
     }
     report('B4b recovery signal', out);
     expect(lagP95.BACKOFF_WAKE).toBeLessThanOrEqual(lagP95.BACKOFF);
+    expect(lagP95.BACKOFF_EVIDENCE).toBeLessThanOrEqual(lagP95.BACKOFF_WAKE);
   });
 
   it('B7. long multi-user runs (30 / 60 / 90 min, text and live mixed, multi-instance, 0225 backoff): stability, lag, exactly once (MODELLED)', async () => {

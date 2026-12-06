@@ -7,6 +7,9 @@ import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-
 import { ConversationSemanticEstablishmentService } from '../live-focus/conversation-semantic-establishment.service';
 import { LiveCallAnalysisSignal } from '../voice/call-turn/live-call-analysis.signal';
 import { TelemetryService } from '../observability/telemetry.service';
+import { onProviderAnswered } from '../ai-usage/provider-reachability';
+import type { AiProvider } from '../ai-usage/ai-usage.types';
+import { selectBrainProvider } from '../model-router/brain-provider';
 import { POST_RESPONSE_REDIS_CONSUMER, type PostResponseRedisConsumer } from '../post-response-intelligence/post-response-intelligence.types';
 import type { BackgroundPermitGate } from './background-permits';
 import { CallAnalysisRepository } from './call-analysis.repository';
@@ -52,8 +55,37 @@ export function callAnalysisTelemetry(telemetry?: Pick<TelemetryService, 'record
     } else if (observation.kind === 'RECOVERY_WAKE') {
       // CTKL-01 T6-B R3: one count per recovery signal that woke parked items (never the sessions or how many).
       telemetry.recordOperationalOutcome('CALL_ANALYSIS', 'recovery_wake', 'woken');
+    } else if (observation.kind === 'BUDGET_DEFERRED') {
+      // TASK 6 OC-B: one count per head the daily attempt budget parked until the budget allows (never who, never which turn).
+      telemetry.recordOperationalOutcome('CALL_ANALYSIS', 'claim', 'budget_deferred');
     }
   };
+}
+
+/**
+ * CTKL-01 TASK 6 OC-B (QAN-BL-INTEL-14): the analysis layers' provider, from the ONE brain selection (brain-provider.ts:
+ * every brain role and the reply share it, and a success of the other provider never counts as the selected one's).
+ * Null when no provider is selected (nothing is then listened to: a parked item keeps its own backoff).
+ */
+export function analysisProvider(environment: NodeJS.ProcessEnv = process.env): AiProvider | null {
+  try {
+    return selectBrainProvider(environment);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * CTKL-01 TASK 6 OC-B (QAN-BL-INTEL-14): an answer of the analysis layers' provider anywhere in this process (the
+ * accounting boundary's SUCCEEDED settlement) is the recovery evidence a parked provider-path item waits for: the worker's
+ * rate-bounded recovery signal is sent (0225: each parked item woken once in its life). An answer of another provider is
+ * not evidence. Returns the subscription's removal; nothing is subscribed without a provider.
+ */
+export function providerAnsweredRecovery(worker: Pick<CallAnalysisWorker, 'providerAnswered'>, provider: AiProvider | null): () => void {
+  if (provider === null) return () => undefined;
+  return onProviderAnswered((answered) => {
+    if (answered === provider) worker.providerAnswered();
+  });
 }
 
 /** The worker runs in every API instance except a test process, and can be switched off by configuration. */
@@ -69,6 +101,7 @@ export function callAnalysisWorkerEnabled(environment: NodeJS.ProcessEnv = proce
 @Injectable()
 export class CallAnalysisWorkerHost implements OnModuleInit, OnModuleDestroy {
   private worker: CallAnalysisWorker | null = null;
+  private stopListening: () => void = () => undefined;
 
   constructor(
     private readonly serviceApi: SupabaseServiceRoleApiService,
@@ -99,9 +132,12 @@ export class CallAnalysisWorkerHost implements OnModuleInit, OnModuleDestroy {
     });
     this.signal.bind(this.worker);
     this.worker.start();
+    this.stopListening = providerAnsweredRecovery(this.worker, analysisProvider());
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.stopListening();
+    this.stopListening = () => undefined;
     this.signal.bind(null);
     await this.worker?.stop();
     this.worker = null;

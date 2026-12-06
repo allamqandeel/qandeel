@@ -119,7 +119,8 @@ export const CALL_ANALYSIS_POLICY = Object.freeze({
    */
   heartbeatMs: 30_000,
   // CTKL-01 T6-B R3 (0225 R3-1): the recovery signal reuses scanLimit (items woken per signal) and scanIntervalMs (at most
-  // one signal per instance per interval); it has no number of its own.
+  // one signal per instance per interval); it has no number of its own. TASK 6 OC-B: it is sent when the analysis provider
+  // ANSWERED in this instance (providerAnswered), not only after this worker's own commit.
 });
 
 /** What the worker observed, for measurement only (no words, no content). */
@@ -139,7 +140,12 @@ export type CallAnalysisObservation =
   /** CTKL-01 T6-B (0226): the claim's heartbeat stopped because the claim was LOST, or at its bound. */
   | { readonly kind: 'HEARTBEAT'; readonly sessionId: string; readonly callTurnIndex: number; readonly half: CallAnalysisHalf; readonly outcome: 'LOST' | 'BOUND_REACHED'; readonly at: number }
   /** CTKL-01 T6-B R3 (0225 R3-1): the recovery signal woke parked items of these many sessions (a count, nothing else). */
-  | { readonly kind: 'RECOVERY_WAKE'; readonly sessions: number; readonly at: number };
+  | { readonly kind: 'RECOVERY_WAKE'; readonly sessions: number; readonly at: number }
+  /**
+   * TASK 6 OC-B: the head of this session was refused by the person's daily attempt budget (0191): it is PARKED, durably and
+   * whole, until the budget allows again (the next UTC day), never skipped or dropped. Counted, content-free.
+   */
+  | { readonly kind: 'BUDGET_DEFERRED'; readonly sessionId: string; readonly callTurnIndex: number | null; readonly until: string | null; readonly at: number };
 
 /** S3's one gate after the call ended: the conversation's ONE fold and gate over the given reader (LiveCallReplyService). */
 export interface EndedCallSafety {
@@ -277,6 +283,7 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
           continue;
         }
         if (claim.outcome === 'BUSY') this.later(sessionId, CALL_ANALYSIS_POLICY.busyRetryMs);
+        if (claim.outcome === 'BUDGET_EXHAUSTED') this.deps.observe?.({ kind: 'BUDGET_DEFERRED', sessionId, callTurnIndex: claim.callTurnIndex, until: claim.nextAttemptAt, at: this.now() });
         if (claim.outcome === 'WAITING' || claim.outcome === 'BUDGET_EXHAUSTED') this.laterAt(sessionId, claim.nextAttemptAt);
         break;
       }
@@ -419,14 +426,14 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
       // it was replayed from storage (the CP3 proof measures that replay by its provider calls: zero).
       const delivery = await this.deps.semantic.establishExchange(claim.userId, turn, reply,
         { backgroundPermitHeld: true, mode, analysisPath: 'CALL_EXCHANGE', attempt: claim.attemptCount, claimToken: token });
-      this.established(sessionId, claim, 'COMMITTED', delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), delivery.liveFocusTransitions.length, mode);
+      this.established(sessionId, claim, 'COMMITTED', delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), delivery.liveFocusTransitions.length);
       return null;
     }
     // A call's half always names its call (0221's CHECK); a claim that does not is refused before any provider work.
     if (claim.callId === null) return { outcome: 'INTEGRITY_FAILURE', code: 'CALL_ANALYSIS_ORDER_INVALID' };
     const result = await this.deps.semantic.establishCallHalf(claim.userId, { callId: claim.callId, callTurnIndex: claim.callTurnIndex, half: claim.half }, turn,
       { mode, attempt: claim.attemptCount, claimToken: token });
-    this.established(sessionId, claim, result.outcome, result.delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), result.delivery.liveFocusTransitions.length, mode);
+    this.established(sessionId, claim, result.outcome, result.delivery.committedEvents.reduce((n, e) => n + e.unitCount, 0), result.delivery.liveFocusTransitions.length);
     return null;
   }
 
@@ -443,19 +450,29 @@ export class CallAnalysisWorker implements LiveCallAnalysisListener {
     return latest !== null && PROVIDER_FREE_AFTER.has(latest as SemanticFailureClass) ? 'PROVIDER_FREE' : 'PROVIDER';
   }
 
-  private established(sessionId: string, claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>, outcome: 'COMMITTED' | 'REPLAYED', units: number, transitions: number,
-    mode: SemanticAnalysisMode = 'PROVIDER'): void {
+  private established(sessionId: string, claim: Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>, outcome: 'COMMITTED' | 'REPLAYED', units: number, transitions: number): void {
     this.deps.observe?.({
       kind: 'ESTABLISHED', sessionId, callTurnIndex: claim.callTurnIndex, half: claim.half, outcome, units, liveFocusTransitions: transitions, at: this.now(),
     });
-    if (outcome === 'COMMITTED' && mode === 'PROVIDER') this.signalRecovery();
   }
 
   /**
-   * CTKL-01 T6-B R3 (0225 R3-1): an analysis was just committed through the provider, so its path is reachable: parked
-   * provider-path items need not wait out their backoff. At most one signal per scanIntervalMs from this instance; the
-   * database wakes each parked item at most once in its life; the woken sessions are kicked. Best effort, never awaited by
-   * the item: a lost signal leaves the items to their own backoff.
+   * CTKL-01 TASK 6 OC-B (QAN-BL-INTEL-14): the analysis provider ANSWERED in this instance (the accounting boundary's
+   * SUCCEEDED settlement of that provider, whoever's call it was - this worker's own establishment, the person's own live
+   * reply or post-response stage, another session's work). That is the event a parked provider-path item waits for, so it
+   * is the recovery signal's trigger; before, only this worker's own provider commit sent it, and one person alone - whose
+   * parked head blocks their only session - never had one (T7 at LIVE-60). Synchronous and never failing for the caller;
+   * rate-bounded below.
+   */
+  providerAnswered(): void {
+    this.signalRecovery();
+  }
+
+  /**
+   * CTKL-01 T6-B R3 (0225 R3-1): the provider path is reachable, so parked provider-path items need not wait out their
+   * backoff. At most one signal per scanIntervalMs from this instance; the database wakes each parked item at most once in
+   * its life (a woken item that fails again keeps its own backoff: never a probe loop); the woken sessions are kicked. Best
+   * effort, never awaited by anyone: a lost signal leaves the items to their own backoff.
    */
   private signalRecovery(): void {
     const wake = this.deps.store.wakeRecovered?.bind(this.deps.store);

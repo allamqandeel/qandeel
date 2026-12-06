@@ -433,43 +433,70 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0221): call-less EXCHANGE items of a d
     expect(reclaimed.inputs.map((i) => [i.callId, i.outcome])).toEqual([[null, 'COMPLETE']]);
   });
 
-  // CTKL-01 T6-B R3 (review item 3b, 0225 R3-1): a PROVIDER commit is the recovery signal; parked provider-path items are
-  // woken (once each in their life, by the database), their sessions kicked. At most one signal per scanIntervalMs.
-  it('R3 3b: a PROVIDER commit signals recovery once per scan interval and kicks the woken sessions; a PROVIDER_FREE commit and a failing wake signal nothing / fail nothing', async () => {
+  // CTKL-01 T6-B R3 (review item 3b, 0225 R3-1), RE-ANCHORED by TASK 6 OC-B (QAN-BL-INTEL-14): the recovery signal is sent when
+  // the analysis provider ANSWERED in this instance (providerAnswered, the accounting boundary's SUCCEEDED settlement) - not
+  // only after this worker's own PROVIDER commit, which one person alone never has while their parked head blocks their only
+  // session. Parked provider-path items are woken (once each in their life, by the database), their sessions kicked. At most
+  // one signal per scanIntervalMs. A commit no longer signals by itself (its provider calls are the accounted answers).
+  it('OC-B: a provider answer signals recovery once per scan interval and kicks the woken sessions; a commit alone signals nothing; a failing wake fails nothing', async () => {
     jest.useFakeTimers({ now: 5_000_000, doNotFake: ['setImmediate'] });
     const store = Object.assign(fakeStore([claimed('USER', 1, 'u1'), claimed('ASSISTANT', 1, 'a1')]), {
       wakeRecovered: jest.fn(async (_limit: number) => ['s-woken-1', 's-woken-2']),
     });
     const { w, observations } = worker(store);
     (w as unknown as { stopped: boolean }).stopped = false;
+    // a PROVIDER commit by itself sends nothing (superseded trigger)
     await w.drain(SESSION);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(store.wakeRecovered).not.toHaveBeenCalled();
+    // the provider answered: one signal, the woken sessions kicked
+    w.providerAnswered();
     await jest.advanceTimersByTimeAsync(0);
     expect(store.wakeRecovered).toHaveBeenCalledTimes(1);
     expect(store.wakeRecovered).toHaveBeenCalledWith(CALL_ANALYSIS_POLICY.scanLimit);
     expect(observations.filter((o) => o.kind === 'RECOVERY_WAKE').map((o) => (o as { sessions: number }).sessions)).toEqual([2]);
-    expect(observations.filter((o) => o.kind === 'KICK').map((o) => (o as { sessionId: string }).sessionId)).toEqual(['s-woken-1', 's-woken-2']);
-    // after the interval, the next PROVIDER commit signals again
+    expect(observations.filter((o) => o.kind === 'KICK' && (o as { reason: string }).reason === 'SCAN').map((o) => (o as { sessionId: string }).sessionId)).toEqual(['s-woken-1', 's-woken-2']);
+    // further answers inside the interval are not a second signal (rate bound); after it, the next answer signals again
+    w.providerAnswered();
+    w.providerAnswered();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(store.wakeRecovered).toHaveBeenCalledTimes(1);
     await jest.advanceTimersByTimeAsync(CALL_ANALYSIS_POLICY.scanIntervalMs);
-    (store.claim as jest.Mock).mockImplementationOnce(async () => claimed('USER', 2, 'u1'));
-    await w.drain(SESSION);
+    w.providerAnswered();
+    await jest.advanceTimersByTimeAsync(0);
     expect(store.wakeRecovered).toHaveBeenCalledTimes(2);
     await w.stop();
-
-    const free = Object.assign(fakeStore([{ ...(claimed('USER', 1, 'u1') as Extract<CallAnalysisClaim, { outcome: 'CLAIMED' }>), providerFree: true }]), { wakeRecovered: jest.fn(async () => ['x']) });
-    const f2 = worker(free);
-    (f2.w as unknown as { stopped: boolean }).stopped = false;
-    await f2.w.drain(SESSION);
-    expect(free.wakeRecovered).not.toHaveBeenCalled();
-    await f2.w.stop();
+    // a stopped worker signals nothing
+    w.providerAnswered();
+    expect(store.wakeRecovered).toHaveBeenCalledTimes(2);
 
     const failing = Object.assign(fakeStore([claimed('USER', 1, 'u1')]), { wakeRecovered: jest.fn(async () => { throw new Error('db down'); }) });
     const f3 = worker(failing);
     (f3.w as unknown as { stopped: boolean }).stopped = false;
+    expect(() => f3.w.providerAnswered()).not.toThrow();
     await f3.w.drain(SESSION);
     await jest.advanceTimersByTimeAsync(0);
+    expect(failing.wakeRecovered).toHaveBeenCalledTimes(1);
     expect(failing.settled.map((s) => s.outcome)).toEqual(['RELEASE']);
     await f3.w.stop();
     jest.useRealTimers();
+  });
+
+  // TASK 6 OC-B: the daily attempt budget (0191) parks the head durably until the budget allows; the worker counts that
+  // deferral (content-free), asks again at its time and never skips the item.
+  it('OC-B: a head refused by the daily attempt budget is observed as BUDGET_DEFERRED once, nothing is established or settled, and the session is asked again', async () => {
+    const until = new Date(Date.now() + 3_600_000).toISOString();
+    const store = fakeStore([{ outcome: 'BUDGET_EXHAUSTED', nextAttemptAt: until, callTurnIndex: 7 }]);
+    const { w, semantic, observations } = worker(store);
+    (w as unknown as { stopped: boolean }).stopped = false;
+    await w.drain(SESSION);
+    expect(observations.filter((o) => o.kind === 'BUDGET_DEFERRED')).toEqual([{ kind: 'BUDGET_DEFERRED', sessionId: SESSION, callTurnIndex: 7, until, at: expect.any(Number) }]);
+    expect(semantic.establishCallHalf).not.toHaveBeenCalled();
+    expect(semantic.establishExchange).not.toHaveBeenCalled();
+    expect(store.settled).toEqual([]);
+    // asked again at its time (the timer is bounded by maxTimerMs; the claim then answers WAITING until the budget allows)
+    expect((w as unknown as { timers: Map<string, unknown> }).timers.has(SESSION)).toBe(true);
+    await w.stop();
   });
 
   it('a call half that arrives without its call is refused before any provider work (the database CHECK forbids it)', async () => {

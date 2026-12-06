@@ -70,7 +70,7 @@ const OPERATION_FAILURES=['transport_failure','integrity_failure'] as const;
 const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<string>>>=new Map([
  // CTKL-01 T6-B (B4): the live call analysis worker - each settlement by the queue state it left (PARKED among them) and each
  // claim heartbeat that stopped (lost, or at its bound). Never a person, session, turn, word or failure text.
- ['CALL_ANALYSIS',new Map([['settle',new Set(['pending','claimed','retry_wait','parked','complete','abandoned_integrity'])],['claim_heartbeat',new Set(['lost','bound_reached'])],['recovery_wake',new Set(['woken'])]])],
+ ['CALL_ANALYSIS',new Map([['settle',new Set(['pending','claimed','retry_wait','parked','complete','abandoned_integrity'])],['claim_heartbeat',new Set(['lost','bound_reached'])],['recovery_wake',new Set(['woken'])],['claim',new Set(['budget_deferred'])]])],
  // S6-07 (CP4): the export bundle and its per-photo file route (QAN-BL-PRIV-04). A bundle that is not READY is not_ready; a
  // file whose photos moved since the manifest is superseded_expected; a store with no object for a live key is
  // integrity_failure. Never a person, photo, file name, size or count.
