@@ -21,13 +21,18 @@
 //       a second uncommitted interruption RECOVERY_EXHAUSTED; a committed write is completed from the Memory's standing as
 //       personal_evidence_standing_v1 states it (review F6: the disposition EQUALS the canonical engine's answer, read
 //       directly): CURRENT -> FRESH_EVIDENCE_CREATED, exactly one Memory; DELETED / DISABLED -> WITHDRAWN, SUPERSEDED and a
-//       recorded correction -> CORRECTED, EXPIRED -> LAPSED -> NO_FRESH_EVIDENCE; an ENDED fact stays CURRENT (as for every
-//       evidence reader); also after a second interruption; an attempt reconciling its own committed write records no recovery
+//       recorded correction -> CORRECTED, EXPIRED -> LAPSED -> NO_FRESH_EVIDENCE; an ENDED fact (standing CURRENT) is
+//       recorded ENDED and completed NO_FRESH_EVIDENCE - the conservative recovery rule on top of the one engine (review
+//       R2-PO1); also after a second interruption; an attempt reconciling its own committed write records no recovery
 //   F4  concurrency (two committed connections): a take-over and a stale completion serialize on the execution row; the
 //       stale completion that waited answers false; a stale finish that won first leaves the late joiner a settled execution
 //   F5  the account erasure removes the claims, fenced-execution and re-drive rows with the account's executions
-//   F6  the re-drive (review F3): REDRIVEN reopens an exhausted execution once, clears the effect's used recovery, audits it
-//       and re-arms the outbox event; the next delivery recovers the effect once and completes; idempotent by command id
+//   F6  the re-drive (review F3; round 2 R2-M1 / R2-N3): REDRIVEN records an audited request and re-arms the outbox event
+//       and changes nothing else (the execution stays QUARANTINED); the redelivery's fenced acquire honours it - clears the
+//       effect's used recovery, reopens the execution and joins it as a new attempt (the exhausted attempt is fenced out) -
+//       and that attempt recovers the effect once and completes; REDRIVE_PENDING while a request waits; liveness: an event
+//       the publisher quarantines at its MAX_ATTEMPTS leaves the execution QUARANTINED and the person's later turn is not
+//       held behind it (0220's predecessor rule); idempotent by command id
 //       (ALREADY_REDRIVEN, a reused id for another execution 22023); NOT_EXHAUSTED for a running, completed or otherwise
 //       quarantined execution; DELIVERY_CEILING at attempt 4; EVENT_NOT_REDELIVERABLE for a quarantined outbox event; a
 //       MEMORY_WRITE exhaustion is re-driven through the A2 recovery
@@ -38,6 +43,9 @@
 //       effect hands a forgotten Memory to Association as fresh Evidence (resurrection)
 //   N4  negative control: without the execution guard the stale v1 finish of P1 settles the new owner's execution
 //   N5  negative control: without the fenced-execution branch of the owner check the stale v1 claim + completion of P2 land
+//   N8  negative control: a re-drive that reopens the execution itself (round 2) holds the person's later turn behind an
+//       undeliverable event
+//   N9  negative control: a recovery without the ENDED rule hands an ended Memory out as fresh Evidence
 //   N6  negative control: a recovery that does not ask the canonical standing engine hands a corrected Memory out as fresh
 //   N7  negative control: a re-drive without its delivery ceiling reopens an execution whose next delivery cannot recover
 import assert from 'node:assert/strict';
@@ -150,6 +158,22 @@ const isFenced = async (x) => (await one('SELECT count(*)::int AS n FROM public.
 const executionOf = (x) => one('SELECT state, outcome_code, current_stage, attempt_count, terminal_at FROM public.post_response_intelligence_executions WHERE id = $1', [x]);
 const finishV1 = async (x, state, outcome, stage) => (await svcOne('SELECT public.finish_post_response_intelligence_execution_v1($1, $2, $3, $4) AS ok', [x, state, outcome, stage])).ok;
 const redrive = async (x, command = randomUUID()) => (await svcOne('SELECT public.redrive_post_response_recovery_v1($1, $2) AS r', [x, command])).r;
+// A later answered turn of the SAME person in the same Session (its own event), and 0220's readiness asked for it.
+async function laterTurn(f) {
+  const t = { turn: randomUUID(), assistant: randomUUID(), event: randomUUID() };
+  await q('SET ROLE authenticated');
+  await q("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: f.user, role: 'authenticated' })]);
+  await q('SELECT * FROM public.create_user_conversation_turn($1, $2, $3, $4)', [t.turn, f.session, 'synthetic sentence two.', null]);
+  await owner();
+  await svc('SELECT * FROM public.claim_conversation_turn($1, $2, $3, $4, $5)', [f.session, f.user, t.turn, 'FAST', 'RUNTIME_ROUTING_V2_FAST_DEFAULT']);
+  await svc('SELECT * FROM public.finalize_conversation_turn_v2($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+    [f.session, f.user, t.turn, t.assistant, 'synthetic reply two.', 'ALLOW', t.event, null, null, null]);
+  return t;
+}
+const predecessorOf = async (f, t) => (await svcOne('SELECT * FROM public.server_post_response_readiness_v1($1, $2, $3)', [f.user, f.session, t.turn])).pending_predecessor_turn_id;
+// The publisher giving up on the re-armed event (runtime-event.publisher.ts: its next claim exceeds MAX_ATTEMPTS).
+const publisherQuarantines = (f) => q("UPDATE public.runtime_event_outbox SET status = 'QUARANTINED', published_at = NULL, transport_message_id = NULL, last_error_code = 'MAX_ATTEMPTS_EXCEEDED' WHERE event_id = $1", [f.event]);
+const redriveRow = (command) => one('SELECT execution_id, effect_key, exhausted_at_attempt, interrupted_attempt, honoured_at IS NOT NULL AS honoured, honoured_attempt FROM public.post_response_intelligence_recovery_redrives WHERE command_id = $1', [command]);
 const standing = async (f) => (await one("SELECT public.personal_evidence_standing_v1($1, 'memory:' || $2::text, CURRENT_TIMESTAMP) AS s", [f.user, f.memory])).s;
 const outboxOf = (f) => one('SELECT status, published_at, transport_message_id, next_attempt_at <= CURRENT_TIMESTAMP AS due FROM public.runtime_event_outbox WHERE event_id = $1', [f.event]);
 // The publisher's acknowledgement of the turn's event (0019's ack, as the owner: a published event is what the re-drive re-arms).
@@ -494,18 +518,20 @@ async function verifyBehaviour(report) {
     };
     for (const [event, land] of Object.entries(landed)) {
       const disposition = expected[event];
-      const fresh = disposition === 'CURRENT';
-      await report.isolated(`F3 committed, then ${event} lands before the recovery: the disposition IS the canonical standing (${disposition}), ${fresh ? 'FRESH_EVIDENCE_CREATED (as for every evidence reader)' : 'NO_FRESH_EVIDENCE, never resurrected'}`, async () => {
+      // R2-PO1: an ENDED Memory keeps the standing CURRENT (the one engine is unchanged) but the recovery records ENDED.
+      const recorded = event === 'ENDED' ? 'ENDED' : disposition;
+      const fresh = recorded === 'CURRENT';
+      await report.isolated(`F3 committed, then ${event} lands before the recovery: the canonical standing is ${disposition}, recorded ${recorded}, NO_FRESH_EVIDENCE, never resurrected`, async () => {
         const f = await committedThenInterrupted();
         await land(f);
         const canonical = await standing(f);
         assert.equal(canonical, disposition, 'the canonical engine, asked directly');
         const r = await recover(f.x, 2);
-        assert.deepEqual([r.outcome, r.result_reference, r.disposition], ['COMPLETED', fresh ? `memory:${f.memory}` : null, canonical]);
+        assert.deepEqual([r.outcome, r.result_reference, r.disposition], ['COMPLETED', fresh ? `memory:${f.memory}` : null, recorded]);
         const effect = await effectRow(f.x, 'MEMORY_WRITE');
         assert.deepEqual([effect.result_code, effect.result_reference], fresh ? ['FRESH_EVIDENCE_CREATED', `memory:${f.memory}`] : ['NO_FRESH_EVIDENCE', null]);
         assert.equal(await memoriesOf(f.user), 1 + (f.extraMemories ?? 0), 'nothing was written by the recovery');
-        assert.equal((await claimRow(f.x, 'MEMORY_WRITE')).recovery_disposition, canonical);
+        assert.equal((await claimRow(f.x, 'MEMORY_WRITE')).recovery_disposition, recorded);
       });
     }
 
@@ -519,25 +545,30 @@ async function verifyBehaviour(report) {
     });
 
     // ---------------------------------------------------------------- F6 the re-drive (review F3)
-    await report.isolated('F6 REDRIVEN: an exhausted execution is reopened once, its recovery cleared and audited, its event re-armed; the next delivery recovers and completes', async () => {
+    await report.isolated('F6 REDRIVEN records an audited request and re-arms the event, nothing else; the redelivery\'s fenced acquire honours it as a new attempt, which recovers once and completes', async () => {
       const f = await exhaustedIntent();
       const command = randomUUID();
       assert.equal(await redrive(f.x, command), 'REDRIVEN');
+      // R2-M1: the command changes no execution state - terminal until a delivery reaches it.
       const e = await executionOf(f.x);
-      assert.deepEqual([e.state, e.outcome_code, e.current_stage, e.terminal_at, e.attempt_count], ['RUNNING', null, 'RECOVERY_REDRIVEN', null, 3]);
-      const c = await claimRow(f.x, 'INTENT_PROVIDER');
-      assert.deepEqual([c.claim_attempt, c.recovered_from_attempt, c.recovery_disposition, c.recovered_at], [2, null, null, null]);
-      const audit = await one('SELECT execution_id, effect_key, exhausted_at_attempt, interrupted_attempt FROM public.post_response_intelligence_recovery_redrives WHERE command_id = $1', [command]);
-      assert.deepEqual(Object.values(audit), [f.x, 'INTENT_PROVIDER', 3, 1]);
+      assert.deepEqual([e.state, e.outcome_code, e.current_stage, e.attempt_count], ['QUARANTINED', 'INDETERMINATE_EFFECT', 'INTENT_PROVIDER_RECOVERY_EXHAUSTED', 3]);
+      assert.deepEqual(Object.values(await redriveRow(command)), [f.x, 'INTENT_PROVIDER', 3, 1, false, null]);
+      assert.equal((await claimRow(f.x, 'INTENT_PROVIDER')).recovered_from_attempt, 1, 'the used recovery is cleared only when the request is honoured');
       const o = await outboxOf(f);
       assert.deepEqual([o.status, o.published_at, o.transport_message_id, o.due], ['RETRY', null, null, true]);
       assert.equal(await redrive(f.x, command), 'ALREADY_REDRIVEN', 'idempotent by command id');
-      assert.equal(await redrive(f.x), 'NOT_EXHAUSTED', 'a running execution is not re-driven again');
+      assert.equal(await redrive(f.x), 'REDRIVE_PENDING', 'one pending request per execution');
       assert.equal((await one('SELECT count(*)::int AS n FROM public.post_response_intelligence_recovery_redrives WHERE execution_id = $1', [f.x])).n, 1);
-      // The redelivery: a new attempt, the one ordinary recovery (the QIR-005 slot is re-derived from the cleared row).
-      // The execution reopens under its current epoch: the exhausted attempt already settled it and acknowledged its delivery,
-      // so it has no further step; the redelivery is a NEW attempt and only it runs the recovery.
-      assert.equal((await join(f)).attempt_count, 4);
+      // The redelivery: the fenced acquire honours the request and joins as a NEW attempt (the epoch is bumped, R2-N3).
+      const joined = await join(f);
+      assert.deepEqual([joined.state, joined.current_stage, joined.attempt_count], ['RUNNING', 'RECOVERY_REDRIVEN', 4]);
+      assert.deepEqual(Object.values(await redriveRow(command)), [f.x, 'INTENT_PROVIDER', 3, 1, true, 4]);
+      const c = await claimRow(f.x, 'INTENT_PROVIDER');
+      assert.deepEqual([c.claim_attempt, c.recovered_from_attempt, c.recovery_disposition, c.recovered_at], [2, null, null, null]);
+      // R2-N3: the attempt that ended the execution cannot act in the reopened window.
+      assert.equal(await reclaim(f.x, 'INTENT_PROVIDER', 3), 'FENCED');
+      assert.equal(await finish(f.x, 'COMPLETED', 'COMPLETED', 'DONE', 3), false);
+      assert.equal(await redrive(f.x), 'NOT_EXHAUSTED', 'a running execution is not re-driven again');
       assert.equal(await reclaim(f.x, 'INTENT_PROVIDER', 4), 'RECLAIMED');
       assert.deepEqual(Object.values(await one('SELECT claim_attempt, recovered_from_attempt FROM public.post_response_intelligence_effect_claims WHERE execution_id = $1', [f.x])), [4, 2]);
       assert.equal(await completeIntent(f.x, 4), true);
@@ -569,6 +600,29 @@ async function verifyBehaviour(report) {
       assert.equal((await executionOf(g.x)).state, 'QUARANTINED');
       assert.notEqual((await claimRow(g.x, 'INTENT_PROVIDER')).recovered_from_attempt, null, 'the used recovery stays recorded');
       assert.equal((await one('SELECT count(*)::int AS n FROM public.post_response_intelligence_recovery_redrives WHERE execution_id IN ($1, $2)', [f.x, g.x])).n, 0);
+    });
+
+    const undeliverableRedrive = async () => {
+      const f = await exhaustedIntent();
+      // The original publication used the publisher's last attempt, so the re-armed event can never be delivered.
+      await q('UPDATE public.runtime_event_outbox SET attempt_count = 5 WHERE event_id = $1', [f.event]);
+      const command = randomUUID();
+      assert.equal(await redrive(f.x, command), 'REDRIVEN');
+      const t = await laterTurn(f);
+      assert.equal(await predecessorOf(f, t), null, 'a later turn is not held behind the re-armed, undelivered execution');
+      await publisherQuarantines(f);
+      assert.equal((await executionOf(f.x)).state, 'QUARANTINED');
+      assert.equal(await predecessorOf(f, t), null, 'a later turn is never held behind an execution no delivery can reach');
+      return { f, t, command };
+    };
+    await report.isolated('F6 liveness (R2-M1): an undeliverable re-drive leaves the execution QUARANTINED, the request visibly un-honoured, and the person\'s later turn ready', async () => {
+      const { f, command } = await undeliverableRedrive();
+      assert.deepEqual(Object.values(await redriveRow(command)).slice(4), [false, null]);
+      assert.equal(await redrive(f.x), 'EVENT_NOT_REDELIVERABLE');
+      // The same rule, positively: a RUNNING earlier execution DOES hold the later turn (0220, unchanged).
+      const g = await fixture();
+      const u = await laterTurn(g);
+      assert.equal(await predecessorOf(g, u), g.turn);
     });
 
     await report.isolated('F6 a MEMORY_WRITE exhaustion is re-driven through the A2 recovery: NOT_COMMITTED re-claimed once, the writer runs, FRESH evidence', async () => {
@@ -682,6 +736,26 @@ async function verifyBehaviour(report) {
       reject: assertionOnly(async () => {
         const f = await exhaustedIntent({ at: 4 });
         assert.equal(await redrive(f.x), 'DELIVERY_CEILING', 'the execution was reopened at the ceiling');
+      }),
+    });
+
+    await report.probe('N8 negative control: a re-drive that reopens the execution itself holds the person\'s later turn behind an undeliverable event', {
+      pristine: await definition(REDRIVE),
+      mutate: (text) => text.replace("  -- The execution stays terminal until the re-armed delivery's fenced acquire honours the request (review R2-M1).",
+        "  PERFORM public.post_response_owner_enter_v1(p_execution_id, e.attempt_count);\n  UPDATE public.post_response_intelligence_executions x SET state = 'RUNNING', outcome_code = NULL, current_stage = 'RECOVERY_REDRIVEN', terminal_at = NULL WHERE x.id = p_execution_id;\n  PERFORM public.post_response_owner_leave_v1();"),
+      apply: install,
+      reject: assertionOnly(async () => { await undeliverableRedrive(); }),
+    });
+
+    await report.probe('N9 negative control: a recovery without the ENDED rule hands an ended Memory out as fresh Evidence', {
+      pristine: await definition(RECOVER),
+      mutate: (text) => text.replace('p.ended_at IS NOT NULL', 'false'),
+      apply: install,
+      reject: assertionOnly(async () => {
+        const f = await committedThenInterrupted();
+        await landed.ENDED(f);
+        const r = await recover(f.x, 2);
+        assert.deepEqual([r.outcome, r.result_reference, r.disposition], ['COMPLETED', null, 'ENDED'], 'the ended Memory was handed out');
       }),
     });
 

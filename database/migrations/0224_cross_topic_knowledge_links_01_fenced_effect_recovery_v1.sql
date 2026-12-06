@@ -71,21 +71,35 @@
 --                                        Memory's CURRENT standing as the ONE canonical engine states it
 --                                        (personal_evidence_standing_v1, 0151 / 0152 / 0186 / 0213 - review F6: no second
 --                                        standing engine), never from the interrupted run:
---                                        CURRENT                                          -> FRESH_EVIDENCE_CREATED memory:<id>
+--                                        CURRENT, not ended                               -> FRESH_EVIDENCE_CREATED memory:<id>
+--                                        CURRENT but ENDED (see below)                    -> NO_FRESH_EVIDENCE (disposition ENDED)
 --                                        WITHDRAWN / CORRECTED / LAPSED / NOT_SELF /
 --                                        UNATTRIBUTED / OTHER                             -> NO_FRESH_EVIDENCE
---                                        so a recovered effect can never hand forgotten, withdrawn, corrected, superseded or
---                                        lapsed knowledge to Association as fresh Evidence, and it hands out exactly what the
---                                        fresh path and every evidence reader treat as current (an ENDED fact - 0172, a
---                                        PAST truth the person ended - stays CURRENT evidence there and here). The
---                                        disposition (the canonical standing) is durable.
+--                                        so a recovered effect can never hand forgotten, withdrawn, corrected, superseded,
+--                                        lapsed or ended knowledge to Association as fresh Evidence. ENDED (review R2-PO1):
+--                                        the Product Owner's requirement lists "ended" among what a recovery must never
+--                                        resurrect, so the recovery applies ONE conservative rule on top of the one engine -
+--                                        fresh only when the standing is CURRENT AND the Memory is not ended, the ended state
+--                                        read from its canonical source (0172's memory_retrieval_profiles.ended_at, set only by
+--                                        the person's explicit ending). The standing engine is not re-implemented and still
+--                                        calls an ended fact CURRENT for every other reader; relaxing the recovery to that
+--                                        (ENDED as fresh evidence) is a Product Owner question. The disposition is durable.
 --   * redrive_post_response_recovery_v1 (review F3, the PO's "observable AND recoverable"): an execution that ended at
 --     <EFFECT>_RECOVERY_EXHAUSTED is not silent terminal loss. A service_role operator command, idempotent by its command id
 --     and audited (post_response_intelligence_recovery_redrives), grants exactly ONE further bounded recovery of that effect
---     per call: it reopens the execution under its current epoch, clears that effect's used recovery (the audit row keeps
---     it) and re-arms the turn's outbox event so the existing publisher redelivers it. Every guarantee stays: the fence (the
---     next delivery is a new attempt), the standing re-check (MEMORY_WRITE), the QIR-005 recovery slot and AI-COST row of
---     the one re-run request, and the epoch ceiling (refused when the next delivery would reach attempt 5). Each re-drive
+--     per call. The command itself changes NO execution state (review R2-M1, liveness): it records a durable re-drive
+--     request and re-arms the turn's outbox event so the existing publisher redelivers it. The request is honoured ONLY by
+--     the fenced acquire of that redelivery: under the execution row lock it clears that effect's used recovery (the audit
+--     row keeps it), reopens the execution (RUNNING, stage RECOVERY_REDRIVEN) and then runs 0022 / 0220's acquire, which
+--     bumps the epoch exactly as for any joining delivery (so the attempt that ended the execution can never act in the
+--     reopened window - review R2-N3). Until then the execution stays QUARANTINED, i.e. terminal for 0220's predecessor
+--     rule, so a re-drive whose event is never delivered (the publisher quarantines it at its MAX_ATTEMPTS, or Redis stays
+--     down) can never stall the person's later turns; the un-honoured request stays visible (honoured_at IS NULL) beside the
+--     QUARANTINED outbox row. Every guarantee stays: the fence (the honouring delivery is a new attempt), the standing
+--     re-check (MEMORY_WRITE), the QIR-005 recovery slot and AI-COST row of the one re-run request, and the epoch ceiling
+--     (refused when the honouring delivery would reach attempt 5). One request is pending per execution at a time.
+--     A re-driven turn runs after any later turn of the person that completed meanwhile (an operator's decision); its
+--     knowledge writes stay ordered by the writers' own guards (0152's SUPERSEDED_BY_LATER_COMMAND, the standing re-check). Each re-drive
 --     costs one delivery attempt and is refused at attempt 4, and an exhaustion happens at attempt 2 at the earliest, so one
 --     execution is re-driven at most twice in its life; its provider-request ceiling is the four slots + the four automatic
 --     recovery slots + one per audited re-drive. There is no automatic re-drive (on provider health or otherwise): that is
@@ -139,8 +153,9 @@ CREATE TABLE public.post_response_intelligence_effect_claims (
         AND recovery_disposition IS NOT NULL)),
   CONSTRAINT post_response_intelligence_effect_claims_disposition_check CHECK (recovery_disposition IS NULL OR (
     (effect_key = 'MEMORY_WRITE' AND recovery_disposition IN
-      -- NOT_COMMITTED, or the canonical standing of the committed Memory (personal_evidence_standing_v1's vocabulary).
-      ('NOT_COMMITTED','CURRENT','WITHDRAWN','CORRECTED','LAPSED','NOT_SELF','UNATTRIBUTED','OTHER'))
+      -- NOT_COMMITTED, or the canonical standing of the committed Memory (personal_evidence_standing_v1's vocabulary), or
+      -- ENDED: standing CURRENT but ended by the person, which the recovery never hands out as fresh (review R2-PO1).
+      ('NOT_COMMITTED','CURRENT','WITHDRAWN','CORRECTED','LAPSED','NOT_SELF','UNATTRIBUTED','OTHER','ENDED'))
     OR (effect_key <> 'MEMORY_WRITE' AND recovery_disposition = 'RECLAIMED')))
 );
 ALTER TABLE public.post_response_intelligence_effect_claims OWNER TO postgres;
@@ -168,11 +183,20 @@ CREATE TABLE public.post_response_intelligence_recovery_redrives (
   exhausted_at_attempt integer NOT NULL,
   interrupted_attempt integer NOT NULL,
   redriven_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  -- NULL while the request waits for the redelivery's fenced acquire; then when, and at which attempt, it reopened.
+  honoured_at timestamptz,
+  honoured_attempt integer,
   CONSTRAINT post_response_intelligence_recovery_redrives_key_check CHECK (effect_key IN
     ('MEMORY_WRITE','INTENT_PROVIDER','CANDIDATE_PROVIDER','ASSOCIATION_PROVIDER','HYPOTHESIS_PERSISTENCE','UNDERSTANDING_CAPTURE_PROVIDER')),
   CONSTRAINT post_response_intelligence_recovery_redrives_attempt_check CHECK (
-    exhausted_at_attempt BETWEEN 1 AND 5 AND interrupted_attempt BETWEEN 0 AND 4)
+    exhausted_at_attempt BETWEEN 1 AND 5 AND interrupted_attempt BETWEEN 0 AND 4),
+  CONSTRAINT post_response_intelligence_recovery_redrives_honoured_check CHECK (
+    (honoured_at IS NULL AND honoured_attempt IS NULL)
+    OR (honoured_at IS NOT NULL AND honoured_attempt BETWEEN 2 AND 5 AND honoured_attempt > exhausted_at_attempt))
 );
+-- At most one pending re-drive request per execution.
+CREATE UNIQUE INDEX post_response_intelligence_recovery_redrives_pending
+  ON public.post_response_intelligence_recovery_redrives (execution_id) WHERE honoured_at IS NULL;
 CREATE INDEX post_response_intelligence_recovery_redrives_execution_idx
   ON public.post_response_intelligence_recovery_redrives (execution_id);
 ALTER TABLE public.post_response_intelligence_recovery_redrives OWNER TO postgres;
@@ -297,11 +321,43 @@ CREATE TRIGGER reading_retrieval_key_proposals_fenced
 CREATE FUNCTION public.acquire_post_response_intelligence_execution_v2(p_id uuid, p_event_id uuid, p_user_id uuid, p_session_id uuid,
   p_source_turn_id uuid, p_event_version text, p_processing_path text, p_safety_disposition text)
 RETURNS SETOF public.post_response_intelligence_executions LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE current public.post_response_intelligence_executions;
+DECLARE current public.post_response_intelligence_executions; e public.post_response_intelligence_executions;
+  r public.post_response_intelligence_recovery_redrives;
 BEGIN
+  -- C-16 re-drive (review R2-M1): a pending audited re-drive request is honoured HERE, by the delivery it re-armed, and
+  -- nowhere else - so an execution is never RUNNING without a delivery that reached it. Under the execution row lock:
+  -- the request names this execution, its effect is still CLAIMED with its recovery used, and the joining delivery stays
+  -- under the epoch ceiling; then the used recovery is cleared, the execution reopens, and 0022 / 0220's acquire below
+  -- joins it as a NEW attempt (the epoch is bumped, review R2-N3).
+  SELECT * INTO e FROM public.post_response_intelligence_executions x WHERE x.source_turn_id = p_source_turn_id FOR UPDATE;
+  IF FOUND AND e.state = 'QUARANTINED' AND e.event_id = p_event_id AND e.user_id = p_user_id AND e.session_id = p_session_id
+     AND e.id <> p_id AND e.attempt_count + 1 < 5 THEN
+    SELECT * INTO r FROM public.post_response_intelligence_recovery_redrives d
+     WHERE d.execution_id = e.id AND d.honoured_at IS NULL FOR UPDATE;
+    IF FOUND AND EXISTS (SELECT 1 FROM public.post_response_intelligence_effects f
+                          JOIN public.post_response_intelligence_effect_claims c ON c.execution_id = f.execution_id AND c.effect_key = f.effect_key
+                         WHERE f.execution_id = e.id AND f.effect_key = r.effect_key AND f.state = 'CLAIMED'
+                           AND c.recovered_from_attempt IS NOT NULL) THEN
+      UPDATE public.post_response_intelligence_effect_claims c
+         SET recovered_from_attempt = NULL, recovery_disposition = NULL, recovered_at = NULL
+       WHERE c.execution_id = e.id AND c.effect_key = r.effect_key;
+      PERFORM public.post_response_owner_enter_v1(e.id, e.attempt_count);
+      UPDATE public.post_response_intelligence_executions x
+         SET state = 'RUNNING', outcome_code = NULL, current_stage = 'RECOVERY_REDRIVEN', terminal_at = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE x.id = e.id;
+      PERFORM public.post_response_owner_leave_v1();
+    ELSE
+      r := NULL;
+    END IF;
+  END IF;
   SELECT * INTO current FROM public.acquire_post_response_intelligence_execution_v1(p_id, p_event_id, p_user_id, p_session_id,
     p_source_turn_id, p_event_version, p_processing_path, p_safety_disposition);
   INSERT INTO public.post_response_intelligence_fenced_executions (execution_id) VALUES (current.id) ON CONFLICT DO NOTHING;
+  IF r.command_id IS NOT NULL THEN
+    UPDATE public.post_response_intelligence_recovery_redrives d
+       SET honoured_at = clock_timestamp(), honoured_attempt = current.attempt_count
+     WHERE d.command_id = r.command_id;
+  END IF;
   RETURN NEXT current;
 END;$$;
 
@@ -393,6 +449,12 @@ BEGIN
     -- Committed: decided from durable state alone, so even a second interruption completes here (nothing re-runs), by the
     -- ONE canonical standing engine every evidence reader uses (review F6) - never a second implementation of it.
     v_disposition := public.personal_evidence_standing_v1(v_user, 'memory:' || v_memory::text, CURRENT_TIMESTAMP);
+    -- The PO's conservative recovery rule on top of the one engine (review R2-PO1): a Memory the person ENDED is never
+    -- handed out by a recovery as fresh Evidence. The ended state is read from its canonical source (0172).
+    IF v_disposition = 'CURRENT' AND EXISTS (SELECT 1 FROM public.memory_retrieval_profiles p
+         WHERE p.memory_id = v_memory AND p.user_id = v_user AND p.ended_at IS NOT NULL) THEN
+      v_disposition := 'ENDED';
+    END IF;
   END IF;
   -- The interrupted attempt (kept from an earlier recovery; 0 for a pre-0224 claim). The caller's own claim (an attempt
   -- reconciling its own committed write) is not a recovery and records none.
@@ -409,7 +471,7 @@ BEGIN
   IF v_memory IS NULL THEN
     RETURN QUERY SELECT 'RECLAIMED'::text, NULL::text, v_disposition; RETURN;
   END IF;
-  -- Only a CURRENT Memory is fresh Evidence; any other standing completes with none (0024's two typed results).
+  -- Only a CURRENT, not ended, Memory is fresh Evidence; any other disposition completes with none (0024's two typed results).
   PERFORM public.post_response_owner_enter_v1(p_execution_id, p_attempt);
   IF NOT public.complete_post_response_memory_write_effect_v1(p_execution_id,
        CASE WHEN v_disposition = 'CURRENT' THEN 'FRESH_EVIDENCE_CREATED' ELSE 'NO_FRESH_EVIDENCE' END,
@@ -423,12 +485,14 @@ END;$$;
 -- 4b. THE RE-DRIVE (review F3: the quarantine is observable AND recoverable). An operator command, service_role only, never
 --     called by the application and never automatic. It grants exactly ONE further bounded recovery of the ONE effect whose
 --     recovery was exhausted, per call:
---       REDRIVEN                 the execution is RUNNING again under its current epoch (stage RECOVERY_REDRIVEN), the
---                                effect's used recovery is cleared on its claims row (the audit row keeps it), and the turn's
---                                outbox event is re-armed (PUBLISHED -> RETRY, due now) so the existing publisher redelivers
---                                it; the next delivery is a NEW attempt that recovers the effect once, through every
---                                ordinary guard (the fence, the canonical standing for MEMORY_WRITE, the QIR-005 recovery
---                                slot and its AI-COST row).
+--       REDRIVEN                 a durable re-drive request is recorded (the audit row) and the turn's outbox event is
+--                                re-armed (PUBLISHED -> RETRY, due now) so the existing publisher redelivers it. NOTHING
+--                                else changes here: the execution stays QUARANTINED (terminal for 0220's predecessor rule)
+--                                until the redelivery's fenced acquire honours the request - clears the effect's used
+--                                recovery, reopens the execution and joins it as a NEW attempt that recovers the effect once,
+--                                through every ordinary guard (the fence, the canonical standing for MEMORY_WRITE, the
+--                                QIR-005 recovery slot and its AI-COST row).
+--       REDRIVE_PENDING          an earlier request for this execution is still waiting for its delivery.
 --       ALREADY_REDRIVEN         this command id was applied to this execution already (idempotent; nothing changes).
 --       NOT_EXHAUSTED            the execution did not end at <EFFECT>_RECOVERY_EXHAUSTED with that effect still CLAIMED
 --                                and its recovery used (any other terminal, a RUNNING execution, an unknown execution).
@@ -475,17 +539,14 @@ BEGIN
   IF e.attempt_count + 1 >= 5 THEN RETURN 'DELIVERY_CEILING'; END IF;
   SELECT o.status INTO v_outbox FROM public.runtime_event_outbox o WHERE o.event_id = e.event_id FOR UPDATE;
   IF NOT FOUND OR v_outbox = 'QUARANTINED' THEN RETURN 'EVENT_NOT_REDELIVERABLE'; END IF;
+  IF EXISTS (SELECT 1 FROM public.post_response_intelligence_recovery_redrives d
+              WHERE d.execution_id = p_execution_id AND d.honoured_at IS NULL) THEN
+    RETURN 'REDRIVE_PENDING';
+  END IF;
   INSERT INTO public.post_response_intelligence_recovery_redrives
     (command_id, execution_id, effect_key, exhausted_at_attempt, interrupted_attempt)
   VALUES (p_command_id, p_execution_id, v_effect, e.attempt_count, v_claim.recovered_from_attempt);
-  UPDATE public.post_response_intelligence_effect_claims c
-     SET recovered_from_attempt = NULL, recovery_disposition = NULL, recovered_at = NULL
-   WHERE c.execution_id = p_execution_id AND c.effect_key = v_effect;
-  PERFORM public.post_response_owner_enter_v1(p_execution_id, e.attempt_count);
-  UPDATE public.post_response_intelligence_executions x
-     SET state = 'RUNNING', outcome_code = NULL, current_stage = 'RECOVERY_REDRIVEN', terminal_at = NULL, updated_at = CURRENT_TIMESTAMP
-   WHERE x.id = p_execution_id;
-  PERFORM public.post_response_owner_leave_v1();
+  -- The execution stays terminal until the re-armed delivery's fenced acquire honours the request (review R2-M1).
   IF v_outbox = 'PUBLISHED' THEN
     UPDATE public.runtime_event_outbox o
        SET status = 'RETRY', next_attempt_at = CURRENT_TIMESTAMP, published_at = NULL, transport_message_id = NULL,
