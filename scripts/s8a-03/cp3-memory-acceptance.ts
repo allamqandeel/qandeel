@@ -154,8 +154,8 @@ const AUTHENTICATED_RPC_ALLOWLIST = new Set(['pending_memory_clarification_v1', 
 const SERVICE_ROLE_RPC_ALLOWLIST = new Set(['server_finalize_memory_control_turn_v2', 'claim_conversation_turn', 'finalize_conversation_turn_v2',
   'fail_conversation_turn', 'select_formal_question_opportunity_v1']);
 // S8A-03 CP2 (migration 0171): the two service-role commands of the capture effect, through their production methods.
-const CAPTURE_SERVICE_RPC_ALLOWLIST = new Set(['background_unindexed_memories_v1', 'complete_post_response_personal_capture_v5']);
-const SCALAR_RPC = new Set(['complete_post_response_personal_capture_v5']);
+const CAPTURE_SERVICE_RPC_ALLOWLIST = new Set(['background_unindexed_memories_v1', 'complete_post_response_personal_capture_v6']);
+const SCALAR_RPC = new Set(['complete_post_response_personal_capture_v6']);
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/u;
 const SELECT_LIST = /^[a-z_][a-z0-9_,]*$/u;
 function unsupported(detail: string): never { throw new Error(`CP3_UNSUPPORTED_DATA_API_REQUEST:${detail}`); }
