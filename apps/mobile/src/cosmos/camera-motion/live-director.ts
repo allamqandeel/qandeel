@@ -168,8 +168,11 @@ export interface LiveCameraDirector {
   deliver(items: readonly KnowledgeMotionItem[], context: LiveDirectorContext): GuidedShot | null;
   /** The host's timer reached `dueAt`: the shot to play now, or null. */
   due(context: LiveDirectorContext): GuidedShot | null;
-  /** The host started `shot`, which takes `durationMs` (0: instant). */
-  played(shot: GuidedShot, durationMs: number): void;
+  /**
+   * The host started `shot`, which takes `durationMs` (0: instant). `arrived` false: the owner refused the acts and the
+   * camera did not reach the shot's depth, so nothing is aimed (a later cue about that topic is not mistaken as shown).
+   */
+  played(shot: GuidedShot, durationMs: number, arrived?: boolean): void;
   /** The person took the camera (called before their act). */
   onManual(): void;
   /** The chip: back to GUIDED; the waiting move, if any, to play now (whatever the reading or Reduce Motion: the person asked). */
@@ -220,8 +223,8 @@ export function createLiveCameraDirector({ now, calmGapMs = LIVE_CALM_GAP_MS }: 
       return take(context);
     },
     due(context) { return take(context); },
-    played(shot, durationMs) {
-      aimed = shot.aims;
+    played(shot, durationMs, arrived = true) {
+      aimed = arrived ? shot.aims : null;
       busyUntil = now() + Math.max(0, durationMs);
       // The rest of the same move follows after its own hold (the reveal is given time to be seen), not after the calm gap.
       if (slot !== null && !Number.isFinite(slot.at)) slot.at = busyUntil + (slot.shots[0]?.holdBeforeMs ?? 0);

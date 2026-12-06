@@ -121,6 +121,18 @@ describe('the live director — proportionate, calm, and always yielding to the 
     expect(d.dueAt).toBeNull();
   });
 
+  it('a move the owner refused (the camera never reached its depth) leaves nothing aimed: no hold, no follow from there', () => {
+    const d = director();
+    const approach = d.deliver(items({ kind: 'TOPIC_ESTABLISHED', threadId: 't3' }), context());
+    expect(approach).toMatchObject({ kind: 'APPROACH_TOPIC', aims: 'THREAD:t3' });
+    d.played(approach!, 0, false);
+    expect(d.aimed).toBeNull();
+    clock += LIVE_CALM_GAP_MS;
+    // A correction of t3 is not mistaken as already shown: it is approached again.
+    expect(d.deliver(items({ kind: 'KNOWLEDGE_REVISED', threadId: 't3', readingId: 'r3', bindingId: 'b-r3' }), context()))
+      .toMatchObject({ kind: 'APPROACH_TOPIC', ids: ['THREAD:t3'] });
+  });
+
   it('an event that must not move the camera: a relation withdrawn between two topics already in view, or knowledge merely visible', () => {
     const d = director();
     expect(d.deliver(items({ kind: 'RELATION_WITHDRAWN', a: 't1', b: 't2' }), context())).toBeNull();

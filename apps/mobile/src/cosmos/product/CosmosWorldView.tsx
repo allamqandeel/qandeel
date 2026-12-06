@@ -177,7 +177,10 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   // One director per owner (a new owner is a new world: no move, no mode carried into it), and the view's ONE timer.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the owner on purpose: a new world starts a new director.
   const director = useMemo(() => createLiveCameraDirector({ now }), [owner]);
-  const [chipShown, setChipShown] = useState(false);
+  // Keyed by its director: a new owner brings a new director with nothing waiting, so no chip is carried over.
+  const [chipState, setChipState] = useState<{ readonly of: unknown; readonly shown: boolean }>({ of: null, shown: false });
+  const setChipShown = useCallback((shown: boolean) => setChipState({ of: director, shown }), [director]);
+  const chipShown = chipState.of === director && chipState.shown;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const guide = useRef<{ sync: () => void }>({ sync: () => undefined });
   /** The person takes the camera (before their act): guidance yields until the chip. */
@@ -374,7 +377,9 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     // Only a camera the acts changed reaches the effect above (which must then not settle over the flight).
     flown.current = landed.cx === startCamera.cx && landed.cy === startCamera.cy && landed.scale === startCamera.scale ? null : landed;
     const ms = canvas.current?.flyTo(landed, v.focusY, shot.fixedMs === undefined ? undefined : { durationMs: shot.fixedMs }) ?? 0;
-    return ms;
+    // Arrived: the canonical camera rests at the shot's depth (a framing has none); a refused step leaves nothing aimed.
+    const arrived = shot.rung === null || owner.getSnapshot().rung === target;
+    return { ms, arrived };
   }, [owner]);
   const reducedMotion = useReducedMotion();
   const readingRef = useRef(false);
@@ -391,7 +396,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     };
   }, [owner]);
   useLayoutEffect(() => {
-    const play = (shot: GuidedShot | null) => { if (shot !== null) director.played(shot, playShot(shot)); };
+    const play = (shot: GuidedShot | null) => { if (shot !== null) { const run = playShot(shot); director.played(shot, run.ms, run.arrived); } };
     const sync = () => {
       if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
       setChipShown(guided && director.chipVisible);
@@ -401,11 +406,11 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     };
     guide.current = { sync };
     return () => { if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; } };
-  }, [director, guided, playShot, contextNow]);
+  }, [director, guided, playShot, contextNow, setChipShown]);
   const onChip = useCallback(() => {
     leaveOverview();
     const shot = director.resume(contextNow());
-    if (shot !== null) director.played(shot, playShot(shot));
+    if (shot !== null) { const run = playShot(shot); director.played(shot, run.ms, run.arrived); }
     guide.current.sync();
   }, [director, contextNow, leaveOverview, playShot]);
   // Each snapshot's NEW knowledge (never what was there when this view, or this owner, first stood READY: the stage
@@ -423,7 +428,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     seen.current = { owner, seq: Math.max(known.seq, newest) };
     if (fresh.length === 0) return;
     const shot = director.deliver(fresh, contextNow());
-    if (shot !== null) director.played(shot, playShot(shot));
+    if (shot !== null) { const run = playShot(shot); director.played(shot, run.ms, run.arrived); }
     guide.current.sync();
   }, [guided, ready, motion, owner, director, contextNow, playShot]);
 

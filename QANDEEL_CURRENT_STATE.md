@@ -1,5 +1,18 @@
 # QANDEEL — Current State
 
+> **`COSMOS-CAMERA-MOTION-UNIFICATION-01` — TASK 7 CLOSED / READY FOR PO MERGE DECISION (2026-12-06; [record](docs/e2e/QANDEEL_COSMOS_CAMERA_MOTION_UNIFICATION_01_RECORD_v1.md)).** `RECOVERY-01` Task 7 is closed in this change, the repository's form `CLOSED / READY FOR PO MERGE DECISION`. One Draft pull request, not merged; the Product Owner's merge is the acceptance.
+>
+> - **One camera foundation** (`apps/mobile/src/cosmos/camera-motion/`: the guided path, the shots, the knowledge → shot choreography) now drives Live, the in-app Replay and the exported video. Replay's camera plan is **v1.3** (bit-identical to v1.2 where no new rule applies); its schedule is computed on one reference view, so app and video match.
+> - **Live (Personal world):** committed knowledge (Task 4's motion items) moves the camera calmly, no deeper than THREAD; a newly understood relation is revealed and followed to the related topic; the person's touch always wins; a **Guided view** chip offers a waiting move. CURRENT, Shared and Public are unchanged.
+> - **Replay:** pan and pinch, presentation only, through pause, seek and resume; **Guided view** rejoins. The export never sees the manual camera.
+> - **Task 5's obligations:** rung clip kept; SP evidence nearest the focus; mid-zoom label legibility (record §5).
+> - **Copy Gate:** 2 rows PROPOSED («العرض الموجَّه» / "Guided view"), for the Product Owner's approval.
+> - **Backlog:** 148 items, recounted mechanically: 66 / 10 / 23 / 49 by status. Inherited none; admitted none (record §9).
+> - **`QAN-BL-INTEL-07`** (`INTEL-SEMANTIC-REVIEW-01`) stays a separate CRITICAL open release blocker.
+> - **No** server, provider, memory, voice or identity change; no paid model use; nothing deployed. Tasks 8 – 10 are not started.
+>
+> Not merged.
+
 > **`CROSS-TOPIC-KNOWLEDGE-LINKS-01` — TASK 6 CLOSED / READY FOR PO MERGE DECISION — THE FINAL PRODUCT OUTCOME CORRECTION (2026-12-06; [record](docs/e2e/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md) §20; [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_CONTROLLED_AMENDMENT_v1.0.md) C-20, §5.13).** `RECOVERY-01` Task 6 is closed in this change, the repository's form `CLOSED / READY FOR PO MERGE DECISION`. It is Draft pull request #427, not merged; the Product Owner's merge is the acceptance.
 >
 > **The three outcomes:**

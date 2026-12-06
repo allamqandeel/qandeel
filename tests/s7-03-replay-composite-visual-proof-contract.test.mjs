@@ -387,7 +387,10 @@ const DETECTORS = {
       // free-camera exploration of the knowledge at the selected moment; a declared re-anchor): the STAGE alone may attach
       // the reader's pan / pinch, on the JS thread (`runOnJS(true)`), reporting a camera the world holds as presentation
       // state; the guided camera is still the plan (no other file may attach a gesture, and none a UI-thread camera).
-      const gestureAllowed = name === 'ReplayCosmosStage.tsx' && /\.runOnJS\(true\)/u.test(code) && !/react-native-reanimated|useFrameCallback/u.test(code);
+      // EVERY gesture the stage builds carries `.runOnJS(true)` in its own chain; a composition builds none of its own.
+      const built = [...code.matchAll(/Gesture\.(\w+)\(([^;]*)/gu)].filter((m) => !/^(?:Simultaneous|Race|Exclusive)$/u.test(m[1]));
+      const gestureAllowed = name === 'ReplayCosmosStage.tsx' && built.length > 0 && built.every((m) => /\.runOnJS\(true\)/u.test(m[2]))
+        && !/react-native-reanimated|useFrameCallback/u.test(code);
       if (!gestureAllowed && /GestureDetector|Gesture\.|react-native-gesture-handler|react-native-reanimated|useFrameCallback/u.test(code)) out.push(name + ': no gesture and no UI-thread camera, the guided camera is the plan');
       if (name !== 'ReplayCosmosWorld.tsx' && /Date\.now|performance\.now|requestAnimationFrame/u.test(code)) out.push(name + ': nothing drawn reads a clock but presentation time');
       if (/integration\/runtime|IntegrationRuntime|createHistoricalProjectionCache|projection\.ensure|\.ingest\(|LIVE_HEAD_ADVANCED|commitLiveEdge|conversation-session|owners\/personal|createPersonalCosmosOwner|viewpoint-store|liveFocus/u.test(code)) out.push(name + ': nothing live enters');

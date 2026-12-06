@@ -48,6 +48,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
+import { labelLegibility } from '../camera-motion/legibility';
 import { easeInOutCubic, guidedCameraAt, guidedDurationFor, guidedPath, type GuidedPath } from '../camera-motion/path';
 import type { NasijCamera } from '../core/camera';
 import { rungScale, type Stage, type StageHit, type StageLabel, type WorldKind } from '../core/stage';
@@ -812,9 +813,11 @@ function ArrivingName({ seq, reduced, clock, seqs, ats, children }: {
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
-const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, height, wx, wy, sx, sy, ls, rungs, unheld, motion, arriving }: {
+const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, height, wx, wy, sx, sy, ls, rungs, unheld, motion, arriving, flying }: {
   readonly layout: LabelLayout; readonly origin: Camera3; readonly focusY: number; readonly width: number; readonly height: number;
   readonly motion: MotionValues;
+  /** Task 7: non-zero while a guided fly travels: the layer then follows the shared legibility rule, as the Replay does. */
+  readonly flying: SharedValue<number>;
   /** The mover keys of the topics forming at this rung, by their mark's id. */
   readonly arriving: ReadonlyMap<string, string>;
 } & CameraValues & RungValues) {
@@ -824,7 +827,7 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
     const s = Math.exp(ls.get());
     const sc = s / laid;
     return {
-      opacity: layerAlphaAt(depthOfLs(ls.get()), rungs.get(), unheld.get(), rung),
+      opacity: layerAlphaAt(depthOfLs(ls.get()), rungs.get(), unheld.get(), rung) * (flying.get() !== 0 ? labelLegibility(sc) : 1),
       transform: [
         { translateX: sx.get() + (ox - wx.get()) * s - width / 2 },
         { translateY: sy.get() + (oy - wy.get()) * s + (height / 2 - focusY) * sc - height / 2 },
@@ -1504,7 +1507,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
           </Canvas>
           {size === null ? null : labelLayouts.map((layout) => (
             <LabelLayer key={layout.rung} layout={layout} origin={settled.camera} focusY={settled.focusY} width={size.width} height={size.height}
-              {...camera} rungs={rungs} unheld={unheld} motion={motion} arriving={arriving[layout.rung] ?? NO_ARRIVALS} />
+              {...camera} rungs={rungs} unheld={unheld} motion={motion} arriving={arriving[layout.rung] ?? NO_ARRIVALS} flying={flying} />
           ))}
         </View>
       </GestureDetector>

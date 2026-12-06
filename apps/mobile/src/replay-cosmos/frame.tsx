@@ -39,6 +39,7 @@
 import { Fill, Group, Paragraph, Skia, TextAlign, TextDirection, type SkImage, type SkPaint, type SkParagraph, type SkTextStyle, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
 import type { ReactElement } from 'react';
 
+import { LABEL_LEGIBLE_BAND, LABEL_REST_RATIO, labelLegibility } from '../cosmos/camera-motion/legibility';
 import type { NasijCamera } from '../cosmos/core/camera';
 import { rungScale } from '../cosmos/core/stage';
 import { Lens, PlateFill, RungDraws, VOID } from '../cosmos/skia/parts';
@@ -309,21 +310,8 @@ export function disposeReplayParagraphCache(cache: ReplayParagraphCache): void {
 }
 export const REPLAY_LABEL_WIDTH = LABEL_WIDTH;
 
-/**
- * Task 7: a label layer is laid out for one scale and drawn at `sc` times it while the camera moves. Inside the
- * comfortable band (1 / LABEL_LEGIBLE_BAND ... LABEL_LEGIBLE_BAND) it is drawn as it is; beyond it, it fades smoothly
- * (smoothstep in |ln sc|) and rests from LABEL_REST_RATIO on (either way). PROPOSED (Task 7): 1.5 and 3 - a name drawn
- * half again its size still reads whole; at three times its size it runs off the frame. At rest (sc = 1) it is exactly 1.
- */
-export const LABEL_LEGIBLE_BAND = 1.5;
-export const LABEL_REST_RATIO = 3;
-export function labelLegibility(sc: number): number {
-  const d = Math.abs(Math.log(sc)); const lo = Math.log(LABEL_LEGIBLE_BAND); const hi = Math.log(LABEL_REST_RATIO);
-  if (d <= lo) return 1;
-  if (d >= hi) return 0;
-  const x = (d - lo) / (hi - lo);
-  return 1 - x * x * (3 - 2 * x);
-}
+/** Task 7: the ONE label-legibility rule of COSMOS (`../cosmos/camera-motion/legibility`), re-exported. */
+export { LABEL_LEGIBLE_BAND, LABEL_REST_RATIO, labelLegibility };
 
 function labelPlansOf(key: string, scene: ReplayCosmosScene, stage: ReplayMomentStage, camera: NasijCamera, anchor: NasijCamera, width: number, height: number, alpha: number, cache: ReplayParagraphCache): ReplayLabelLayerPlan[] {
   if (alpha <= 0) return [];
