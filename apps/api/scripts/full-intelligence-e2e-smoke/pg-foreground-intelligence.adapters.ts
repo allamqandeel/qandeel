@@ -28,6 +28,10 @@ const READABLE_TABLES = new Set([
   'confidence_evaluations',
   // IP-IMP-01: the owner's canonical Interaction Preferences record (migration 0153), read once per eligible turn.
   'interaction_preferences',
+  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 Task 6 (0229 / O-4, the S8A-03 CP2 §9.3 amendment): the degraded Memory read reads the
+  // owner's living state (memory_id, temporal, ended_at) of the Memories it would serve, under RLS, so an ended fact is served
+  // HISTORICAL; production reads this table, and when the read fails the degraded selection serves nothing (by design).
+  'memory_retrieval_profiles',
 ]);
 const AUTHENTICATED_RPC_ALLOWLIST = new Set([
   'create_conversation_session_v1',

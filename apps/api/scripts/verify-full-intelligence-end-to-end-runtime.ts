@@ -51,6 +51,7 @@ import type { SupabaseServiceRoleApiService } from '../src/conversation/supabase
 import { MemoryRetrieverService } from '../src/memory/memory-retriever.service';
 import { MemoryRuntimeService } from '../src/memory/memory-runtime.service';
 import { MemoryRepository } from '../src/memory/memory.repository';
+import { MemoryRetrievalIndexRepository } from '../src/memory/memory-retrieval-index.repository';
 import type { MemoryDataApiService } from '../src/memory/memory-data-api.service';
 import { EvidenceService } from '../src/memory/evidence.service';
 import { HimTurnContextSelectionService } from '../src/human-model/him-turn-context-selection.service';
@@ -330,8 +331,12 @@ async function main(): Promise<void> {
     const telemetry = new TelemetryService(correlation);
     const conversationRepository = new ConversationRepository(conversationDataApi, serviceRoleApi, correlation);
     const contextBuilder = new ContextBuilderService(conversationRepository);
+    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 Task 6 (0229 / O-4): composed as production composes it (MemoryModule provides the
+    // retrieval index). Its knowledge-picture and semantic-index reads are not on this smoke's transport allow-list, so they
+    // fail soft exactly as the missing index did before (the CP2 selection is served); the degraded read now establishes each
+    // candidate's standing from memory_retrieval_profiles (an allow-listed table read) and serves nothing when it cannot.
     const memoryRuntime = new MemoryRuntimeService(
-      new MemoryRepository(memoryDataApi));
+      new MemoryRepository(memoryDataApi), new MemoryRetrievalIndexRepository(memoryDataApi));
     const memoryRetriever = new MemoryRetrieverService(memoryRuntime);
     const evidenceService = new EvidenceService(memoryRuntime);
     const himRepository = new HimRepository(memoryDataApi);
