@@ -419,7 +419,9 @@ function analysisWorker(serviceApi: SupabaseServiceRoleApiService, prov: Provide
   );
   // The same service, its two entry points run inside the item's measurement scope (nothing else changes).
   const measured: Pick<ConversationSemanticEstablishmentService, 'establishCallHalf' | 'establishExchange'> = {
-    establishCallHalf: (userId, item, turn) => tracer.item.run({ session: turn.session_id }, () => semantic.establishCallHalf(userId, item, turn)),
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B (migration 0226; declared): the worker's options carry the item's claim
+    // token, which the fenced half commit requires; the measuring wrapper passes them through (it dropped them before).
+    establishCallHalf: (userId, item, turn, options) => tracer.item.run({ session: turn.session_id }, () => semantic.establishCallHalf(userId, item, turn, options)),
     establishExchange: (userId, turn, reply, options) => tracer.item.run({ session: turn.session_id }, () => semantic.establishExchange(userId, turn, reply, options)),
   };
   return new CallAnalysisWorker({
