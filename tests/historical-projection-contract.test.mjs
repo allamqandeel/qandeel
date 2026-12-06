@@ -350,8 +350,10 @@ test('R2: the production A-1 path is the canonical subject-grounding authority e
   assert.deepEqual(rpcOwners, ['apps/api/src/post-response-intelligence/post-response-intelligence.repository.ts'], 'exactly ONE repository reaches the two service_role authority entries');
   const ledger = stripComments(read('apps/api/src/post-response-intelligence/post-response-intelligence.repository.ts'));
   assert.match(ledger, /this\.request<unknown>\('rpc\/build_hypothesis_subject_grounding_universe_v1',\{method:'POST',body:JSON\.stringify\(\{p_execution_id:id\}\)\}\)/u, 'the universe is built from the execution identity alone');
-  assert.match(ledger, /this\.booleanRpc\('complete_post_response_grounded_candidates_v1',\{p_execution_id:id,p_result_code:'VALIDATED_CANDIDATES',p_result_payload:result\.candidates,p_subject_grounding:result\.subjectGroundings\}\)/u, 'the durable VALIDATED result carries the selections the server authorized, through the grounded completion');
-  assert.match(ledger, /this\.booleanRpc\('complete_post_response_candidate_provider_effect_v1',\{p_execution_id:id,p_result_code:'NO_ACCEPTED_CANDIDATES',p_result_payload:null\}\)/u, 'NO_ACCEPTED_CANDIDATES is the frozen completion');
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 C-16 (0224, the fenced effect recovery; declared): the completions enter
+  // their fenced v2, which runs the same earlier command inside the owner fence, and carry the owner's attempt.
+  assert.match(ledger, /this\.booleanRpc\('complete_post_response_grounded_candidates_v2',\{p_execution_id:id,p_result_code:'VALIDATED_CANDIDATES',p_result_payload:result\.candidates,p_subject_grounding:result\.subjectGroundings,p_attempt:attempt\}\)/u, 'the durable VALIDATED result carries the selections the server authorized, through the grounded completion');
+  assert.match(ledger, /this\.booleanRpc\('complete_post_response_candidate_provider_effect_v2',\{p_execution_id:id,p_result_code:'NO_ACCEPTED_CANDIDATES',p_result_payload:null,p_attempt:attempt\}\)/u, 'NO_ACCEPTED_CANDIDATES is the frozen completion');
   assert.match(ledger, /parseSubjectGroundingUniverseResolution\(/u, 'the universe is parsed exactly; corruption is a database failure, never an empty universe');
   // R3: the not-yet-established causal frontier is surfaced as its own stable
   // condition - never rewritten into an empty universe, never into an
@@ -360,7 +362,7 @@ test('R2: the production A-1 path is the canonical subject-grounding authority e
     'R3: only corruption is a database failure; the readiness condition is returned as itself');
   const dispatcher = stripComments(read('apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts'));
   const universeAt = dispatcher.indexOf('await this.ledger.buildSubjectGroundingUniverse(execution.id)');
-  const claimAt = dispatcher.indexOf("await this.ledger.claim(execution.id,'CANDIDATE_PROVIDER')");
+  const claimAt = dispatcher.indexOf("await this.ledger.claim(execution.id,'CANDIDATE_PROVIDER',execution.attempt_count)");
   assert.ok(universeAt > 0 && claimAt > universeAt, 'the universe is built from the durable execution BEFORE the CANDIDATE_PROVIDER claim, never from a caller');
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Analysis Execution Architecture correction, Addendum A-4; the Product
   // Owner's decisions of 2026-12-05; declared): the unestablished-frontier branch now has two exits, both before the budget

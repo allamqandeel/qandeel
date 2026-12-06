@@ -1,5 +1,6 @@
 import test from'node:test';import assert from'node:assert/strict';import{readFileSync,readdirSync}from'node:fs';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+// RE-ANCHORED by CTKL-01 C-16 (0224): every post-response knowledge command carries the owner's attempt (the fence epoch) and enters its fenced v2 RPC.
 const verifier=read('../verify-exact-version-confidence.mjs'),confidenceService=read('../../apps/api/src/hypothesis/confidence.service.ts'),updateService=read('../../apps/api/src/hypothesis/hypothesis-update.service.ts'),policy=read('../../apps/api/src/hypothesis/hypothesis-update.policy.ts'),enrichment=read('../../apps/api/src/background-intelligence/background-intelligence-enrichment.service.ts'),dispatcher=read('../../apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts'),workflow=read('../../.github/workflows/api-ci.yml'),packageJson=read('../../package.json');
 const section=(source,start,end)=>{const from=source.indexOf(start);assert.notEqual(from,-1,`missing ${start}`);const to=end?source.indexOf(end,from):source.length;return source.slice(from,to===-1?source.length:to);};
 
@@ -59,7 +60,7 @@ test('the dispatcher stays A2.3c-isolated and generation Confidence runs only th
  assert.doesNotMatch(dispatcher,/applyAuthorizedHypothesisUpdate|applyHypothesisUpdate|evaluateHypothesisConfidenceVersion|HypothesisUpdateService|apply_hypothesis_evidence_update/u);
  // QAN-AUD-06 removed the swallowing per-target application loop entirely.
  assert.doesNotMatch(dispatcher,/evaluateHypothesisConfidence/u);
- assert.match(dispatcher,/executeConfidenceBatch\(execution\.id\)/u);
+ assert.match(dispatcher,/executeConfidenceBatch\(execution\.id,execution\.attempt_count\)/u);
  assert.match(dispatcher,/CONFIDENCE_BATCH/u);
 });
 

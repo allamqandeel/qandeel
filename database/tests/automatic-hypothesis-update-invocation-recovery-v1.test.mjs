@@ -1,5 +1,6 @@
 import test from'node:test';import assert from'node:assert/strict';import{readFileSync}from'node:fs';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+// RE-ANCHORED by CTKL-01 C-16 (0224): every post-response knowledge command carries the owner's attempt (the fence epoch) and enters its fenced v2 RPC.
 const migration=read('../migrations/0034_automatic_hypothesis_update_invocation_recovery_v1.sql'),verifier=read('../verify-migration-0034.mjs'),module=read('../../apps/api/src/post-response-intelligence/durable-hypothesis-update-batch-result.ts'),types=read('../../apps/api/src/post-response-intelligence/post-response-intelligence.types.ts'),repository=read('../../apps/api/src/post-response-intelligence/post-response-intelligence.repository.ts'),dispatcher=read('../../apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts');
 
 test('0034 adds exactly the managed effect surface: no second ledger, table, column or queue',()=>{
@@ -83,25 +84,25 @@ test('the effect types add the managed key with compile-time claim exclusion',()
  assert.match(types,/ManagedIntelligenceEffect='HYPOTHESIS_UPDATE_BATCH'\|'CONFIDENCE_BATCH'/u);
  assert.match(types,/ClaimableIntelligenceEffect=Exclude<IntelligenceEffect,ManagedIntelligenceEffect>/u);
  assert.match(types,/HypothesisUpdateBatchEffectResultCode/u);
- assert.match(repository,/claim\(id:string,effect:ClaimableIntelligenceEffect\)/u);
+ assert.match(repository,/claim\(id:string,effect:ClaimableIntelligenceEffect,attempt:number\)/u);
 });
 
 test('the repository managed method sends only the execution identity and generated identities',()=>{
- assert.match(repository,/execute_post_response_hypothesis_update_batch_v1/u);
- assert.match(repository,/executeHypothesisUpdateBatch\(id:string,invocationIds:ReadonlyArray<\{updateId:string;confidenceEvaluationId:string\}>\)/u);
+ assert.match(repository,/execute_post_response_hypothesis_update_batch_v2/u);
+ assert.match(repository,/executeHypothesisUpdateBatch\(id:string,invocationIds:ReadonlyArray<\{updateId:string;confidenceEvaluationId:string\}>,attempt:number\)/u);
  const method=repository.split('\n').find(line=>line.includes('async executeHypothesisUpdateBatch'));
  assert.doesNotMatch(method,/userId|sessionId|commands|token|jwt/iu);
 });
 
 test('the dispatcher consumes the durable batch before generation with no token path and no application loop',()=>{
  assert.match(dispatcher,/recoverHypothesisUpdateBatchResult/u);
- assert.match(dispatcher,/executeHypothesisUpdateBatch\(execution\.id,invocationIds\)/u);
+ assert.match(dispatcher,/executeHypothesisUpdateBatch\(execution\.id,invocationIds,owner\)/u);
  assert.match(dispatcher,/HYPOTHESIS_UPDATE_BATCH_RECOVERY/u);
  // Ordering: the managed batch stage sits after Association and before the
  // generation eligibility/provider stages.
- assert.ok(dispatcher.indexOf('recoverAssociationResult')<dispatcher.indexOf('executeHypothesisUpdateBatch(execution.id,invocationIds)'));
- assert.ok(dispatcher.indexOf('executeHypothesisUpdateBatch(execution.id,invocationIds)')<dispatcher.indexOf('evaluateGenerationEligibility'));
- assert.ok(dispatcher.indexOf('executeHypothesisUpdateBatch(execution.id,invocationIds)')<dispatcher.indexOf('generateHypothesisCandidatePlan'));
+ assert.ok(dispatcher.indexOf('recoverAssociationResult')<dispatcher.indexOf('executeHypothesisUpdateBatch(execution.id,invocationIds,owner)'));
+ assert.ok(dispatcher.indexOf('executeHypothesisUpdateBatch(execution.id,invocationIds,owner)')<dispatcher.indexOf('evaluateGenerationEligibility'));
+ assert.ok(dispatcher.indexOf('executeHypothesisUpdateBatch(execution.id,invocationIds,owner)')<dispatcher.indexOf('generateHypothesisCandidatePlan'));
  // No ordinary claim of the managed effect, no process-level update boundary,
  // no foreground service, no token/JWT.
  assert.doesNotMatch(dispatcher,/claim\(execution\.id,'HYPOTHESIS_UPDATE_BATCH'\)/u);

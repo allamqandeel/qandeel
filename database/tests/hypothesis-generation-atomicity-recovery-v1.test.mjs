@@ -1,5 +1,6 @@
 import test from'node:test';import assert from'node:assert/strict';import{readFileSync}from'node:fs';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+// RE-ANCHORED by CTKL-01 C-16 (0224): every post-response knowledge command carries the owner's attempt (the fence epoch) and enters its fenced v2 RPC.
 const migration=read('../migrations/0033_hypothesis_generation_atomicity_recovery_v1.sql'),verifier=read('../verify-migration-0033.mjs'),module=read('../../apps/api/src/post-response-intelligence/durable-generation-result.ts'),types=read('../../apps/api/src/post-response-intelligence/post-response-intelligence.types.ts'),repository=read('../../apps/api/src/post-response-intelligence/post-response-intelligence.repository.ts'),dispatcher=read('../../apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts'),enrichment=read('../../apps/api/src/background-intelligence/background-intelligence-enrichment.service.ts');
 
 test('0033 reuses the canonical result_payload field and adds no ledger, queue or result column of its own',()=>{
@@ -97,8 +98,8 @@ test('the effect types leave no generic effect and extend the result-code vocabu
 });
 
 test('repository routes both generation effects through their dedicated commands only',()=>{
- assert.match(repository,/complete_post_response_candidate_provider_effect_v1/u);
- assert.match(repository,/persist_post_response_hypothesis_generation_v1/u);
+ assert.match(repository,/complete_post_response_candidate_provider_effect_v2/u);
+ assert.match(repository,/persist_post_response_hypothesis_generation_v2/u);
  assert.match(repository,/result\.code==='NO_ACCEPTED_CANDIDATES'[\s\S]+p_result_payload:null[\s\S]+result\.candidates/u);
 });
 
@@ -106,17 +107,17 @@ test('dispatcher generation is sequential, durable, recovery-first, and free of 
  assert.doesNotMatch(dispatcher,/claimBoth|GENERATION_PAIR/u);
  assert.match(dispatcher,/recoverCandidateProviderResult/u);assert.match(dispatcher,/recoverHypothesisPersistenceResult/u);
  assert.match(dispatcher,/CANDIDATE_RECOVERY/u);assert.match(dispatcher,/HYPOTHESIS_PERSISTENCE_RECOVERY/u);
- assert.match(dispatcher,/completeCandidateProvider\(execution\.id,plan\)/u);
- assert.match(dispatcher,/persistHypothesisGeneration\(execution\.id\)/u);
+ assert.match(dispatcher,/completeCandidateProvider\(execution\.id,plan,owner\)/u);
+ assert.match(dispatcher,/persistHypothesisGeneration\(execution\.id,owner\)/u);
  // The application performs no create/attach/link loop and never completes a
  // generation effect generically.
  assert.doesNotMatch(dispatcher,/createSystemHypothesis|attachHypothesisEvidence|linkCompetingHypotheses/u);
  assert.doesNotMatch(dispatcher,/complete\(execution\.id,'CANDIDATE_PROVIDER'\)|complete\(execution\.id,'HYPOTHESIS_PERSISTENCE'\)/u);
  // Candidate stage order: claim, one provider-stage invocation, typed completion.
- assert.ok(dispatcher.indexOf("this.ledger.claim(execution.id,'CANDIDATE_PROVIDER')")<dispatcher.indexOf('generateHypothesisCandidatePlan'));
- assert.ok(dispatcher.indexOf('generateHypothesisCandidatePlan')<dispatcher.indexOf('completeCandidateProvider(execution.id,plan)'));
- assert.ok(dispatcher.indexOf('completeCandidateProvider(execution.id,plan)')<dispatcher.indexOf("this.ledger.claim(execution.id,'HYPOTHESIS_PERSISTENCE')"));
- assert.ok(dispatcher.indexOf("this.ledger.claim(execution.id,'HYPOTHESIS_PERSISTENCE')")<dispatcher.indexOf('persistHypothesisGeneration(execution.id)'));
+ assert.ok(dispatcher.indexOf("this.ledger.claim(execution.id,'CANDIDATE_PROVIDER',execution.attempt_count)")<dispatcher.indexOf('generateHypothesisCandidatePlan'));
+ assert.ok(dispatcher.indexOf('generateHypothesisCandidatePlan')<dispatcher.indexOf('completeCandidateProvider(execution.id,plan,owner)'));
+ assert.ok(dispatcher.indexOf('completeCandidateProvider(execution.id,plan,owner)')<dispatcher.indexOf("this.ledger.claim(execution.id,'HYPOTHESIS_PERSISTENCE',execution.attempt_count)"));
+ assert.ok(dispatcher.indexOf("this.ledger.claim(execution.id,'HYPOTHESIS_PERSISTENCE',execution.attempt_count)")<dispatcher.indexOf('persistHypothesisGeneration(execution.id,owner)'));
 });
 
 test('the provider stage writes zero Hypotheses and only accepted canonical candidates become durable',()=>{

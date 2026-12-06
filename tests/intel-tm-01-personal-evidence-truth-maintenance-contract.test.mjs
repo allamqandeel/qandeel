@@ -45,6 +45,10 @@ const M0219 = '0219_cross_topic_knowledge_links_01_thread_knowledge_keyset_v1.sq
 // L1 - so it CALLS L1 exactly once and the L3 core never, and redefines neither (held to exactly that below; the core itself
 // is still the only writer, and database/verify-migration-0220.mjs E0b pins the body as 0213's with that one block).
 const M0220 = '0220_cross_topic_knowledge_links_01_analysis_execution_v1.sql';
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 C-16 (0224, the fenced effect recovery; declared): the recovery of an
+// interrupted MEMORY_WRITE completes it from the Memory's CANONICAL standing - one call of L1 (one engine, review F6), never
+// the L3 core, and neither is redefined.
+const M0224 = '0224_cross_topic_knowledge_links_01_fenced_effect_recovery_v1.sql';
 const RECORD = 'docs/e2e/QANDEEL_INTEL_TM_01_PERSONAL_EVIDENCE_TRUTH_MAINTENANCE_IMPLEMENTATION_RECORD_v1.md';
 const MARK = ' -- INTEL-TM-01 (0151)';
 const AR = Object.freeze({
@@ -91,7 +95,8 @@ const shipped = Object.freeze({
   m0213: read(`${MIGRATIONS}/${M0213}`),
   m0219: read(`${MIGRATIONS}/${M0219}`),
   m0220: read(`${MIGRATIONS}/${M0220}`),
-  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
+  m0224: read(`${MIGRATIONS}/${M0224}`),
+  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220 && name !== M0224).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
   api: apiSources(),
   mobileApi: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
   mobileCopy: read('apps/mobile/src/understanding/copy.ts'),
@@ -183,6 +188,13 @@ function migrationViolations(world) {
     || (m0220.match(/public\.personal_evidence_standing_v1\(/gu) ?? []).length !== 1
     || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(m0220)) {
     out.push('0220 does more than call L1 once');
+  }
+  // 0224 (CTKL-01 C-16): the MEMORY_WRITE recovery derives its disposition from L1 once, never the L3 core, and redefines neither.
+  const m0224 = code(world.m0224);
+  if ((m0224.match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 0
+    || (m0224.match(/public\.personal_evidence_standing_v1\(/gu) ?? []).length !== 1
+    || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(m0224)) {
+    out.push('0224 does more than call L1 once');
   }
   return out;
 }
