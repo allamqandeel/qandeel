@@ -1857,6 +1857,7 @@ async function main(): Promise<void> {
     assert.deepEqual([...durableProviderSlots(f2EffectsBefore)], ['ASSOCIATION_PROVIDER'],
       'F2: a CLAIMED provider effect permanently spends its slot - it is never refunded');
     const transportsBeforeF2Recovery = backgroundProviderTransports();
+    const f2CensusBefore = await domainCensus(recoveryUserId);
     // The crashed delivery is still PENDING on the real consumer group. Recovery
     // re-enters through the REAL production reclaim seam - XAUTOCLAIM over the
     // ORIGINAL entry - never through a synthetic duplicate stream entry.
@@ -1864,32 +1865,115 @@ async function main(): Promise<void> {
     assert.equal(await f2Cycle.dispatcher.dispatch(f2Reclaimed.envelope), true,
       'F2: the canonical indeterminate-effect recovery resolves terminally on the RECLAIMED original entry');
     await consumer.ack(f2Reclaimed.id);
+    // RE-ANCHORED (CTKL-01 Task 6, C-16 / migration 0224, adopted in direction by the Product Owner 2026-12-06; found by
+    // the local Redis-emulator run of this verifier, stream R - CI never reached this stage on PR #427). Cause: before C-16
+    // a CLAIMED provider effect left by a crash quarantined the WHOLE execution at once (EFFECT_RECOVERY), losing every
+    // later effect of the turn. Production now has the current owner re-claim that one effect ONCE, fenced by the
+    // execution's attempt (acquire v2), and finish the turn; the fail-safe quarantine applies when that one recovery is
+    // interrupted again - F2X below keeps that proof (quarantine, ZERO new provider calls, spent set unchanged). The intent
+    // is asserted exactly, not relaxed: bounded (the Association transport runs at most twice - the original and the ONE
+    // recovery), no blind replay (the completed MEMORY_WRITE stands; no second Memory or execution), exactly one durable row
+    // per effect, and the spent provider set is the QIR-005 budget - none refunded, none extra.
     const f2Recovered = await executionFor(f2TurnId);
-    assert.equal(f2Recovered?.state, 'QUARANTINED', 'F2: the existing fail-safe quarantine semantics are unchanged');
-    assert.equal(f2Recovered?.outcome_code, 'INDETERMINATE_EFFECT');
-    assert.equal(f2Recovered?.current_stage, 'EFFECT_RECOVERY');
-    assert.equal(backgroundProviderTransports(), transportsBeforeF2Recovery,
-      'F2: recovery of a CLAIMED provider effect makes ZERO new provider calls and replays nothing');
-    assert.deepEqual([...durableProviderSlots(await effectRows(String(f2Execution!.id)))], ['ASSOCIATION_PROVIDER'],
+    assert.equal(f2Recovered?.state, 'COMPLETED',
+      'F2: C-16 - the interrupted CLAIMED provider effect is recovered ONCE by the fenced current owner and the turn completes');
+    assert.equal(f2Recovered?.outcome_code, 'COMPLETED');
+    assert.equal(f2Recovered?.current_stage, 'DONE');
+    assert.equal(Number(f2Recovered?.attempt_count), 2,
+      'F2: the recovery ran under the re-acquired (fenced) attempt - the crashed attempt is no longer the owner');
+    assert.equal(f2Cycle.association.callCount, 2,
+      'F2: the interrupted Association effect is requested exactly once more (C-16 bound: at most two requests per effect)');
+    assert.equal(f2Cycle.intent.callCount, 1, 'F2: the later Intent effect, lost before C-16, runs exactly once');
+    assert.equal(f2Cycle.candidate.callCount, 1, 'F2: the later Candidate effect, lost before C-16, runs exactly once');
+    assert.equal(backgroundProviderTransports() - transportsBeforeF2Recovery, 3,
+      'F2: recovery makes exactly the ONE Association recovery request plus the turn\'s outstanding effects - nothing replayed');
+    const f2EffectsAfter = await effectRows(String(f2Execution!.id));
+    for (const effect of new Set(f2EffectsAfter.map((row) => String(row.effect_key)))) {
+      assert.equal(f2EffectsAfter.filter((row) => row.effect_key === effect).length, 1,
+        `F2: exactly one durable ${effect} row across the crash and the recovery`);
+    }
+    assert.ok(f2EffectsAfter.every((row) => row.state === 'COMPLETED'), 'F2: every effect of the recovered turn is COMPLETED');
+    assert.equal(f2EffectsAfter.find((row) => row.effect_key === 'MEMORY_WRITE')?.result_code, 'FRESH_EVIDENCE_CREATED',
+      'F2: the MEMORY_WRITE completed before the crash stands - it is never replayed blindly');
+    const f2CensusAfter = await domainCensus(recoveryUserId);
+    assert.equal(f2CensusAfter.memories, f2CensusBefore.memories, 'F2: recovery wrote no second Memory (no duplicate knowledge)');
+    assert.equal(f2CensusAfter.executions, f2CensusBefore.executions, 'F2: recovery acquired no second execution');
+    assert.equal(durableProviderSlots(f2EffectsAfter).size, POST_RESPONSE_PROVIDER_CALL_BUDGET_V1,
+      'F4: across the crash and the one recovery the lifecycle holds exactly the QIR-005 provider slots - none refunded, none extra');
+
+    // F2X - the fail-safe quarantine (the pre-C-16 F2 intent, kept): the ONE recovery is itself interrupted, so the third
+    // delivery finds the effect CLAIMED again with the recovery spent. It quarantines at <EFFECT>_RECOVERY_EXHAUSTED with
+    // ZERO new provider calls and an unchanged spent set - there is no third request (C-16; only an audited operator
+    // re-drive). Its own user and Session, so the turn's Memory capture is fresh (Association runs only on fresh evidence).
+    const exhaustionUserId = await provisionUser();
+    const sessionExhaustion = randomUUID();
+    await db.setAuthenticatedClaims(exhaustionUserId);
+    assert.equal((await conversationRepository.createSession(ACCESS_TOKEN, sessionExhaustion)).status, 'ACTIVE');
+    const exhaustionSeededHypothesisId = await seedSessionHypothesis(exhaustionUserId, sessionExhaustion);
+    const f2xTurnId = randomUUID();
+    const f2xTurn = await runTurn(exhaustionUserId, sessionExhaustion, f2xTurnId, LEARN_TEXT);
+    const f2xAssistantTurn = f2xTurn.result.assistantTurn!;
+    await db.clearAuthenticatedClaims();
+    const f2xCycle = buildDispatcher(exhaustionSeededHypothesisId);
+    ledgerFaults.failNextAssociationCompletionTransport();
+    const f2xDelivery = await deliverTo(f2xTurnId);
+    await assert.rejects(() => f2xCycle.dispatcher.dispatch(f2xDelivery.envelope), /ASSOCIATION_COMPLETION_TRANSPORT_LOST/u,
+      'F2X anti-vacuity: the first crash window is genuine');
+    ledgerFaults.failNextAssociationCompletionTransport();
+    const f2xFirstReclaim = await reclaimOriginalPendingEntry('F2X', f2xDelivery);
+    await assert.rejects(() => f2xCycle.dispatcher.dispatch(f2xFirstReclaim.envelope), /ASSOCIATION_COMPLETION_TRANSPORT_LOST/u,
+      'F2X anti-vacuity: the ONE recovery request really ran and was itself interrupted after its durable re-claim');
+    assert.equal(ledgerFaults.armed, 0);
+    assert.equal(f2xCycle.association.callCount, 2, 'F2X anti-vacuity: the original request and the one recovery request ran');
+    const f2xExecution = await executionFor(f2xTurnId);
+    const f2xSlotsBefore = [...durableProviderSlots(await effectRows(String(f2xExecution!.id)))];
+    const transportsBeforeF2xExhaustion = backgroundProviderTransports();
+    const f2xSecondReclaim = await reclaimOriginalPendingEntry('F2X', f2xFirstReclaim);
+    assert.equal(await f2xCycle.dispatcher.dispatch(f2xSecondReclaim.envelope), true,
+      'F2X: the exhausted recovery resolves terminally on the RECLAIMED original entry');
+    await consumer.ack(f2xSecondReclaim.id);
+    const f2xExhausted = await executionFor(f2xTurnId);
+    assert.equal(f2xExhausted?.state, 'QUARANTINED', 'F2: the existing fail-safe quarantine semantics are unchanged');
+    assert.equal(f2xExhausted?.outcome_code, 'INDETERMINATE_EFFECT');
+    assert.equal(f2xExhausted?.current_stage, 'ASSOCIATION_PROVIDER_RECOVERY_EXHAUSTED');
+    assert.equal(backgroundProviderTransports(), transportsBeforeF2xExhaustion,
+      'F2: recovery of a CLAIMED provider effect whose one recovery is spent makes ZERO new provider calls and replays nothing');
+    assert.deepEqual([...durableProviderSlots(await effectRows(String(f2xExecution!.id)))], f2xSlotsBefore,
       'F4: the reconstructed spent set is unchanged across the crash and the recovery delivery');
-    // E4 - the finalized response is isolated from the background hard failure.
+    // E4 - the finalized response is isolated from the background work: the F2 recovery AND the F2X hard failure.
     // The canonical assistant turn is re-read through the AUTHENTICATED owner
     // path, so this is the finalized response as the user would see it.
-    await db.setAuthenticatedClaims(recoveryUserId);
-    const f2AssistantAfter = await conversationRepository.findAssistantForSource(
-      ACCESS_TOKEN, sessionRecovery, recoveryUserId, f2TurnId);
-    assert.equal(f2AssistantAfter?.id, f2AssistantTurn.id, 'E4: the finalized assistant turn was not deleted or regenerated');
-    assert.equal(f2AssistantAfter?.content, ASSISTANT_TEXT, 'E4: the finalized response content is not retroactively changed');
-    assert.equal(f2AssistantAfter?.status, 'COMPLETED');
-    assert.equal((await db.observer(
-      "SELECT id FROM public.conversation_turns WHERE source_turn_id = $1 AND role = 'ASSISTANT'", [f2TurnId])).length, 1,
-      'E4: a background hard failure produces no second assistant turn and no second conversational call');
+    for (const [ownerId, sessionId, turnId, assistantTurn] of [
+      [recoveryUserId, sessionRecovery, f2TurnId, f2AssistantTurn],
+      [exhaustionUserId, sessionExhaustion, f2xTurnId, f2xAssistantTurn],
+    ] as const) {
+      await db.setAuthenticatedClaims(ownerId);
+      const assistantAfter = await conversationRepository.findAssistantForSource(ACCESS_TOKEN, sessionId, ownerId, turnId);
+      assert.equal(assistantAfter?.id, assistantTurn.id, 'E4: the finalized assistant turn was not deleted or regenerated');
+      assert.equal(assistantAfter?.content, ASSISTANT_TEXT, 'E4: the finalized response content is not retroactively changed');
+      assert.equal(assistantAfter?.status, 'COMPLETED');
+      assert.equal((await db.observer(
+        "SELECT id FROM public.conversation_turns WHERE source_turn_id = $1 AND role = 'ASSISTANT'", [turnId])).length, 1,
+        'E4: a background hard failure produces no second assistant turn and no second conversational call');
+    }
+    // RE-ANCHORED (CTKL-01 Task 6, C-16 / 0224; found by the local Redis-emulator run, stream R). Cause: F3 shared the
+    // recovery user with F2. Before C-16, F2 quarantined at the Association, so F3's deterministic candidate was the user's
+    // FIRST generated Hypothesis and its Confidence batch had a target. Under C-16 F2 completes and persists that same
+    // candidate first, so F3's identical candidate is not accepted (NO_ACCEPTED_CANDIDATES), no Hypothesis is persisted and
+    // the resumed Confidence batch has NO_CONFIDENCE_TARGETS - F3's checkpoint proof became vacuous. F3 now runs for its own
+    // user and Session, which restores exactly its original precondition (outstanding downstream Confidence work); every
+    // F3 / F4 assertion is unchanged.
+    const checkpointUserId = await provisionUser();
+    const sessionCheckpoint = randomUUID();
+    await db.setAuthenticatedClaims(checkpointUserId);
+    assert.equal((await conversationRepository.createSession(ACCESS_TOKEN, sessionCheckpoint)).status, 'ACTIVE');
+    const checkpointSeededHypothesisId = await seedSessionHypothesis(checkpointUserId, sessionCheckpoint);
 
     // F3 - resume from the canonical post-persistence durable checkpoint.
     const f3TurnId = randomUUID();
-    await runTurn(recoveryUserId, sessionRecovery, f3TurnId, RECOVERY_GENERATION_TEXT);
+    await runTurn(checkpointUserId, sessionCheckpoint, f3TurnId, RECOVERY_GENERATION_TEXT);
     await db.clearAuthenticatedClaims();
-    const f3Cycle = buildDispatcher(recoverySeededHypothesisId);
+    const f3Cycle = buildDispatcher(checkpointSeededHypothesisId);
     ledgerFaults.failNextConfidenceBatchTransport();
     const f3Delivery = await deliverTo(f3TurnId);
     assert.equal(await f3Cycle.dispatcher.dispatch(f3Delivery.envelope), false,
@@ -1908,12 +1992,12 @@ async function main(): Promise<void> {
     assert.equal(f3Checkpoint.some((row) => row.effect_key === 'CONFIDENCE_BATCH'), false,
       'F3 anti-vacuity: the downstream Confidence/Gap work really was still outstanding');
     assert.equal(durableProviderSlots(f3Checkpoint).size, POST_RESPONSE_PROVIDER_CALL_BUDGET_V1);
-    const f3CensusBefore = await domainCensus(recoveryUserId);
+    const f3CensusBefore = await domainCensus(checkpointUserId);
     const f3TransportsBefore = backgroundProviderTransports();
     const f3BrainReadsBefore = pgDataAdapter.himBrainContextSourceReadCount;
     const f3SyncsBefore = pgLedgerAdapter.informationGapSyncCount;
     const [f3SeededBefore] = await db.observer<{ version: number }>(
-      'SELECT version FROM public.hypotheses WHERE id = $1', [recoverySeededHypothesisId]);
+      'SELECT version FROM public.hypotheses WHERE id = $1', [checkpointSeededHypothesisId]);
     // Same seam as F2: the checkpointed delivery is still PENDING, and the REAL
     // production reclaim takes the ORIGINAL entry over. No duplicate is created.
     const f3Reclaimed = await reclaimOriginalPendingEntry('F3', f3Delivery);
@@ -1924,12 +2008,12 @@ async function main(): Promise<void> {
     assert.equal(f3Resumed?.state, 'COMPLETED', 'F3: the downstream Confidence/Gap work completed on resume');
     assert.equal(backgroundProviderTransports(), f3TransportsBefore,
       'F3: the resume replayed NO Association, Intent or Candidate provider - zero additional transports');
-    const f3CensusAfter = await domainCensus(recoveryUserId);
+    const f3CensusAfter = await domainCensus(checkpointUserId);
     assert.equal(f3CensusAfter.memories, f3CensusBefore.memories, 'F3: no Memory write was replayed');
     assert.equal(f3CensusAfter.hypotheses, f3CensusBefore.hypotheses, 'F3: no generated Hypothesis was persisted twice');
     assert.equal(f3CensusAfter.updates, f3CensusBefore.updates, 'F3: no Hypothesis update batch was replayed');
     const [f3SeededAfter] = await db.observer<{ version: number }>(
-      'SELECT version FROM public.hypotheses WHERE id = $1', [recoverySeededHypothesisId]);
+      'SELECT version FROM public.hypotheses WHERE id = $1', [checkpointSeededHypothesisId]);
     assert.equal(f3SeededAfter.version, f3SeededBefore.version, 'F3: no Hypothesis version advance was replayed');
     assert.equal(pgDataAdapter.himBrainContextSourceReadCount, f3BrainReadsBefore,
       'F3: an already-valid durable Brain Context materialization is reused, never recomputed');
@@ -1951,6 +2035,8 @@ async function main(): Promise<void> {
     const providerGeneratingTurns = [
       turn1Id, turn2Id, sessionBTurnId, probeTurnId, turn3Id, turn4Id, guidedTurnId,
       failureSeedTurnId, c2TurnId, c3TurnId, c1TurnId, providerFailureTurnId, f2TurnId, f3TurnId,
+      // CTKL-01 Task 6 (C-16 re-anchor of F2): the F2X exhaustion turn is one more provider-generating turn.
+      f2xTurnId,
       // QIR-007 Addendum A - the cross-context adversarial subsection of C.
       crossContextSeedTurnId, c8TurnId, c5TurnId, c6TurnId, c6NextTurnId, c7TurnId,
     ];
@@ -1979,7 +2065,7 @@ async function main(): Promise<void> {
     }
     assert.equal((await db.observer(
       'SELECT id FROM public.question_candidates WHERE user_id = ANY($1::uuid[])',
-      [[mainUserId, safetyUserId, failureUserId, recoveryUserId]])).length, 0,
+      [[mainUserId, safetyUserId, failureUserId, recoveryUserId, exhaustionUserId, checkpointUserId]])).length, 0,
       'G5/H: Question provider calls = 0 - no automatic Question Candidate was generated anywhere in the run');
     // No canonical bypass: the retired finalization signature is never reached.
     assert.equal(serviceRoleApi.census.attempts(RETIRED_FINALIZATION_RPC), 0,
@@ -1995,8 +2081,9 @@ async function main(): Promise<void> {
     assert.ok(droppedDeliveries.length > 0, 'H anti-vacuity: undispatched deliveries really were observed and acknowledged');
     // The real production reclaim seam ran for BOTH canonical crash/checkpoint
     // recoveries, and every delivery of the whole run is resolved.
-    assert.equal(realReclaimRecoveries, 2,
-      'H: both canonical F2 and F3 recoveries re-entered through the REAL RedisPostResponseConsumer.reclaim()');
+    // CTKL-01 Task 6 (C-16 re-anchor of F2): F2X adds two real reclaims (the one recovery and the exhausted delivery), so 4.
+    assert.equal(realReclaimRecoveries, 4,
+      'H: both canonical F2 and F3 recoveries re-entered through the REAL RedisPostResponseConsumer.reclaim() (and the two F2X reclaims)');
     assert.equal((await redisObserver.xPending(STREAM, GROUP)).pending, 0,
       'H: no Redis delivery is left pending - every reclaimed and duplicate entry was resolved and ACKed');
 
@@ -2011,7 +2098,8 @@ async function main(): Promise<void> {
     ]) assert.ok(emitted.has(recorder), `H anti-vacuity: representative telemetry recorder ${recorder} really fired`);
     const forbiddenLabels = [
       mainUserId, safetyUserId, failureUserId, recoveryUserId, sessionA, sessionB, sessionSafety, sessionFailure,
-      sessionRecovery, turn1Id, turn2Id, turn3Id, turn4Id, boundGapId, boundHypothesisId, mainSeededHypothesisId,
+      sessionRecovery, exhaustionUserId, sessionExhaustion, f2xTurnId, checkpointUserId, sessionCheckpoint,
+      turn1Id, turn2Id, turn3Id, turn4Id, boundGapId, boundHypothesisId, mainSeededHypothesisId,
       execution1Id, LEARN_TEXT, RECALL_TEXT, DEEP_CONFLICT_TEXT, ASSISTANT_TEXT, SEEDED_HYPOTHESIS_STATEMENT,
       GENERATED_CANDIDATE_STATEMENT,
       // QIR-007 Addendum A - the cross-context identities must not become
