@@ -363,7 +363,8 @@ describe('PostResponseIntelligenceRepository fenced recovery transport (0224)', 
     let mock = respond(row('COMPLETED', `memory:${memoryId}`, 'CURRENT'));
     await expect(repo.recoverMemoryWrite(executionId, 2)).resolves.toEqual({ outcome: 'COMPLETED', disposition: 'CURRENT', freshEvidenceId: `memory:${memoryId}` });
     expect(sent(mock)).toEqual([['rpc/recover_post_response_memory_write_v1', { p_execution_id: executionId, p_attempt: 2 }]]);
-    for (const disposition of ['WITHDRAWN', 'CORRECTED', 'LAPSED', 'NOT_SELF', 'UNATTRIBUTED', 'OTHER']) {
+    // ENDED (review R2-PO1): standing CURRENT but ended by the person - completed with no fresh Evidence.
+    for (const disposition of ['WITHDRAWN', 'CORRECTED', 'LAPSED', 'NOT_SELF', 'UNATTRIBUTED', 'OTHER', 'ENDED']) {
       respond(row('COMPLETED', null, disposition));
       await expect(repo.recoverMemoryWrite(executionId, 2)).resolves.toEqual({ outcome: 'COMPLETED', disposition, freshEvidenceId: null });
     }
@@ -374,7 +375,7 @@ describe('PostResponseIntelligenceRepository fenced recovery transport (0224)', 
       await expect(repo.recoverMemoryWrite(executionId, 2)).resolves.toEqual({ outcome });
     }
     // A forgotten / corrected Memory can never come back as fresh Evidence, and nothing malformed is accepted.
-    for (const wrong of [row('COMPLETED', `memory:${memoryId}`, 'WITHDRAWN'), row('COMPLETED', null, 'FORGOTTEN'), row('COMPLETED', null, 'ENDED'), row('COMPLETED', null, 'CURRENT'), row('COMPLETED', 'memory:x', 'CURRENT'),
+    for (const wrong of [row('COMPLETED', `memory:${memoryId}`, 'WITHDRAWN'), row('COMPLETED', null, 'FORGOTTEN'), row('COMPLETED', `memory:${memoryId}`, 'ENDED'), row('COMPLETED', null, 'CURRENT'), row('COMPLETED', 'memory:x', 'CURRENT'),
       row('COMPLETED', null, 'NOT_COMMITTED'), row('RECLAIMED', null, 'CURRENT'), row('RECLAIMED', `memory:${memoryId}`, 'NOT_COMMITTED'),
       row('FENCED', `memory:${memoryId}`, null), row('DONE', null, null), [], null, 'COMPLETED']) {
       mock = respond(wrong);
@@ -436,6 +437,16 @@ describe('PostResponseIntelligenceRepository C-16 transport typing and the fence
   ])('HTTP %s %j is a deterministic REFUSAL: the same request would get the same answer', async (status, body) => {
     answer(status, body);
     await expect(failureOf()).resolves.toBe('REFUSED');
+  });
+
+  // Review R2-N2: the body of a 2xx answer that cannot be read (the deadline aborted it, the connection dropped) or is not
+  // JSON is a LOST round trip - the command may have committed - never a deterministic refusal.
+  it.each([
+    ['the body read aborts', () => Promise.reject(Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' }))],
+    ['the body is not JSON', () => Promise.reject(new SyntaxError('Unexpected token < in JSON'))],
+  ])('a 2xx whose %s is a LOST round trip', async (_label, json) => {
+    globalThis.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json }) as unknown as typeof fetch;
+    await expect(failureOf()).resolves.toBe('UNAVAILABLE');
   });
 
   it('a malformed 2xx answer stays an untyped failure (never an interruption)', async () => {

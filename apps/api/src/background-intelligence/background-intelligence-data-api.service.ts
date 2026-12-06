@@ -330,7 +330,12 @@ export class BackgroundIntelligenceDataApiService {
     }
     if (!response.ok) throw new PostResponseDatabaseError('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE', await postResponseDatabaseFailureOf(response));
     if (response.status === 204) return undefined as T;
-    return response.json() as Promise<T>;
+    // CTKL-01 C-16 (review R2-N2): a 2xx whose body read aborts or is not JSON is a LOST round trip, not a refusal.
+    try {
+      return await response.json() as T;
+    } catch {
+      throw new PostResponseDatabaseError('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE', 'UNAVAILABLE');
+    }
   }
 
   private assertOwnershipContext(context: BackgroundIntelligenceEventContext): void {

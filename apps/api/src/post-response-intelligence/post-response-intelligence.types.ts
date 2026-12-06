@@ -36,7 +36,8 @@ export type ReclaimableIntelligenceEffect=Exclude<RecoverableIntelligenceEffect,
 export const EFFECT_RECLAIM_OUTCOMES=['RECLAIMED','RECOVERY_EXHAUSTED','NOT_CLAIMED','FENCED']as const;
 export type EffectReclaimOutcome=typeof EFFECT_RECLAIM_OUTCOMES[number];
 /** recover_post_response_memory_write_v1 (A2): what the durable state says about an interrupted MEMORY_WRITE. COMPLETED: the write had committed and the effect is now completed from the Memory's CURRENT standing (a fresh Evidence reference only when it is still current); RECLAIMED: nothing committed - this attempt holds the effect and runs the writer again. */
-export const MEMORY_WRITE_RECOVERY_DISPOSITIONS=['NOT_COMMITTED','CURRENT','WITHDRAWN','CORRECTED','LAPSED','NOT_SELF','UNATTRIBUTED','OTHER']as const;
+// ENDED (review R2-PO1): the standing is CURRENT but the person ended the fact - a recovery never hands it out as fresh.
+export const MEMORY_WRITE_RECOVERY_DISPOSITIONS=['NOT_COMMITTED','CURRENT','WITHDRAWN','CORRECTED','LAPSED','NOT_SELF','UNATTRIBUTED','OTHER','ENDED']as const;
 export type MemoryWriteRecoveryDisposition=typeof MEMORY_WRITE_RECOVERY_DISPOSITIONS[number];
 export type MemoryWriteRecovery=
  |{readonly outcome:'COMPLETED';readonly disposition:Exclude<MemoryWriteRecoveryDisposition,'NOT_COMMITTED'>;readonly freshEvidenceId:`memory:${string}`|null}

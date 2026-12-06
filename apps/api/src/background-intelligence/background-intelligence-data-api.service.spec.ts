@@ -2,6 +2,7 @@ import { BackgroundIntelligenceAuthorityService, BackgroundIntelligenceExecution
 import { BackgroundIntelligenceContextFactory, BackgroundIntelligenceEventContext } from './background-intelligence-context.factory';
 import { BackgroundIntelligenceDataApiService, type BackgroundConversationSessionState, type BackgroundConversationTurnState } from './background-intelligence-data-api.service';
 import type { RuntimeEventEnvelope } from '../runtime-events/runtime-event.types';
+import { PostResponseDatabaseError } from '../post-response-intelligence/post-response-database-error';
 
 const IDS={event:'10000000-0000-4000-8000-000000000001',user:'10000000-0000-4000-8000-000000000002',session:'10000000-0000-4000-8000-000000000003',turn:'10000000-0000-4000-8000-000000000004'};
 const event:RuntimeEventEnvelope={event_id:IDS.event,event_type:'ConversationTurnCompleted',event_version:'2.0',occurred_at:'2026-01-01T00:00:00Z',producer:'conversation-service',subject_user_id:IDS.user,subject_session_id:IDS.session,subject_turn_id:IDS.turn,correlation_id:null,causation_id:null,classification:'SENSITIVE',schema_ref:'qandeel.runtime.conversation-turn-completed.v2',payload:{user_id:IDS.user,session_id:IDS.session,source_turn_id:IDS.turn,terminal_status:'COMPLETED',processing_path:'FAST',routing_reason:'FAST_DEFAULT',orchestration_id:null,safety_disposition:'ALLOW'},contains_content:false,retention_class:'OPERATIONAL_EVENT_V1'};
@@ -72,6 +73,8 @@ expect((fetch as jest.Mock).mock.calls[0][0]).toBe('https://database.invalid/res
    await expect(service.readHimConversationSnapshot(forged as ExecutionContext)).rejects.toThrow('BACKGROUND_INTELLIGENCE_AUTHORITY_REQUIRED');
   expect(fetch).not.toHaveBeenCalled();
  });
+ // CTKL-01 C-16 (review R2-N2): a 2xx whose body read aborts or is not JSON is a LOST round trip (typed UNAVAILABLE), never a refusal.
+ it.each([['the body read aborts',Object.assign(new Error('The operation was aborted due to timeout'),{name:'TimeoutError'})],['the body is not JSON',new SyntaxError('Unexpected token < in JSON')]])('C-16: a 2xx whose %s is a typed LOST round trip',async(_label,failure)=>{const service=new BackgroundIntelligenceDataApiService();(fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:()=>Promise.reject(failure)}as unknown as Response);const error=await service.findSession(ownership).catch((e:unknown)=>e);expect(error).toBeInstanceOf(PostResponseDatabaseError);expect((error as PostResponseDatabaseError).failure).toBe('UNAVAILABLE');expect((error as Error).message).toBe('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE');});
  it('keeps service-role credentials internal and failures sanitized',async()=>{const service=new BackgroundIntelligenceDataApiService();(fetch as jest.Mock).mockRejectedValueOnce(new Error('raw secret'));await expect(service.findSession(ownership)).rejects.toThrow('BACKGROUND_INTELLIGENCE_DATABASE_UNAVAILABLE');expect(JSON.stringify(ownership)).not.toContain('SENTINEL_SERVICE_ROLE');});
 
  // INTEL-TM-01: both server reads send only the authority-issued owner, never a credential or a client value.
