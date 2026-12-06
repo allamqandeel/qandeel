@@ -30,16 +30,25 @@
 // ADDS where it crosses a hairline of the same set, which one shared path unites, so a mark is split only while it
 // plays and the rung at rest is exactly the one drawn without motion. The camera's values are never read or written by
 // it; an item already present when the canvas mounts is drawn complete, so a return to the screen replays nothing.
+//
+// COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7). `flyTo` is the guided camera's travel: the presentation
+// camera goes from where it is to the target along the ONE guided path of COSMOS (`../camera-motion/path`, the van
+// Wijk–Nuij curve the Replay and its video also travel), evaluated on the UI thread per frame from one linear progress
+// value (the path carries its own ease). It is registered with the host exactly like a settle: aimed (and the labels laid
+// out, once) at the destination, `onSettled` when it lands. The person always wins: a gesture's first touch stops it
+// where it is, exactly as it stops a settle; a settle (any act of the person's) replaces it; Reduce Motion makes it a
+// jump. The knowledge motion above is untouched: the fly moves only the camera's values, the motion clock never.
 
 import { BlurMask, Canvas, Fill, Group, Line, RoundedRect, useImage, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { AccessibilityInfo, PixelRatio, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  Easing, cancelAnimation, useAnimatedStyle, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withTiming, type SharedValue,
+  Easing, cancelAnimation, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
+import { easeInOutCubic, guidedCameraAt, guidedDurationFor, guidedPath, type GuidedPath } from '../camera-motion/path';
 import type { NasijCamera } from '../core/camera';
 import { rungScale, type Stage, type StageHit, type StageLabel, type WorldKind } from '../core/stage';
 import { Lens, MoverDraws, PlateFill, RungDraws, VOID, type OverdrawMode } from './parts';
@@ -84,11 +93,24 @@ export interface CosmosSettleOptions {
   readonly keepAnchor?: boolean;
 }
 
+/** COSMOS-CAMERA-MOTION-UNIFICATION-01: a guided fly's options. */
+export interface CosmosFlyOptions {
+  /** A fixed duration (ms) instead of the path's own (`guidedDurationFor`, at most `GUIDED_FLY_MAX_MS`). */
+  readonly durationMs?: number;
+}
+/** COSMOS-CAMERA-MOTION-UNIFICATION-01 (Live): the longest a guided fly takes when no duration is given. */
+export const GUIDED_FLY_MAX_MS = 3000;
+
 export interface CosmosCanvasHandle {
   /** Ease the presentation camera to `target`; `focusY` is where the camera's centre is drawn. */
   settleTo(target: NasijCamera, focusY: number, options?: CosmosSettleOptions): void;
   /** The same, without motion (a new world, a first layout). */
   jumpTo(target: NasijCamera, focusY: number): void;
+  /**
+   * COSMOS-CAMERA-MOTION-UNIFICATION-01: travel the presentation camera to `target` along the guided path (see the
+   * header). Returns how long it will take (ms; 0 when it is instant: Reduce Motion, no glass yet, or already there).
+   */
+  flyTo(target: NasijCamera, focusY: number, options?: CosmosFlyOptions): number;
 }
 
 export interface CosmosCanvasProps {
@@ -107,6 +129,11 @@ export interface CosmosCanvasProps {
   readonly opaqueSurface?: boolean;
   /** One completed drag. */
   readonly onPanEnd: (camera: NasijCamera) => void;
+  /**
+   * COSMOS-CAMERA-MOTION-UNIFICATION-01: the fingers have just taken the world (a drag or a pinch began; a tap is not a
+   * gesture here). The host's guided camera yields from this moment, before the gesture ends.
+   */
+  readonly onGestureStart?: () => void;
   /**
    * One completed pinch: the step its ratio asks for (or none), the point the fingers held, and the camera at release.
    * MAP-RECOVERY-01: in the Personal world, `named` is the topic whose DRAWN name the fingers held (the same `labelBodyAt`
@@ -969,6 +996,13 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   const motionLast = useSharedValue(0);
   const motionSeqs = useSharedValue<number[]>(new Array<number>(KNOWLEDGE_SLOTS).fill(-1));
   const motionAts = useSharedValue<number[]>(new Array<number>(KNOWLEDGE_SLOTS).fill(0));
+  // COSMOS-CAMERA-MOTION-UNIFICATION-01: the guided fly — its linear progress (0 → 1), the fly in flight (its host
+  // sequence number; 0: none), its path and where the camera's centre is drawn at its two ends.
+  const flyT = useSharedValue(1);
+  const flying = useSharedValue(0);
+  const flyPath = useSharedValue<GuidedPath | null>(null);
+  const flyFyFrom = useSharedValue(0);
+  const flyFyTo = useSharedValue(0);
   const camera: CameraValues = useMemo(() => ({ wx, wy, sx, sy, ls }), [wx, wy, sx, sy, ls]);
 
   useEffect(() => { rungs.set(stage.layers.length); unheld.set(unheldMaskOf(held)); }, [stage.layers.length, held, rungs, unheld]);
@@ -1032,6 +1066,8 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
 
   // ── UI thread → JS, once per gesture ────────────────────────────────────────────────────────────────────────────
   const interrupt = useCallback(() => host.interrupt(), [host]);
+  /** A gesture took the world: what was in flight is stale, and the host is told (its guided camera yields). */
+  const beginGesture = useCallback(() => { host.interrupt(); host.props().onGestureStart?.(); }, [host]);
   const emitPanEnd = useCallback((cx: number, cy: number, scale: number) => host.props().onPanEnd({ cx, cy, scale }), [host]);
   // MAP-RECOVERY-01 (QRE-01 P13 C-4a): the world point the fingers held (tx, ty) is read against the drawn names exactly
   // as a tap is, so a pinch on a topic's name is a pinch toward that topic. Nothing else of the pinch changes.
@@ -1077,12 +1113,13 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
     scheduleOnUI((cx: number, cy: number, scale: number, fyTo: number, n: number) => {
       'worklet';
       cancelAnimation(sx); cancelAnimation(sy); cancelAnimation(ls); cancelAnimation(fy); cancelAnimation(settleT);
+      flying.set(0); cancelAnimation(flyT);
       wx.set(cx); wy.set(cy); sx.set(vw.get() / 2); sy.set(fyTo); ls.set(Math.log(scale));
       fy.set(fyTo); fyTarget.set(fyTo); settleT.set(1);
       probing.set(0); probeKind.set(0);
       scheduleOnRN(emitSettled, n);
     }, to.cx, to.cy, to.scale, focusY, seq);
-  }, [anchorTo, emitSettled, fy, fyTarget, host, ls, probeKind, probing, settleT, sx, sy, vw, wx, wy]);
+  }, [anchorTo, emitSettled, flyT, flying, fy, fyTarget, host, ls, probeKind, probing, settleT, sx, sy, vw, wx, wy]);
 
   const settle = useCallback((to: Camera3, focusY: number, options?: CosmosSettleOptions) => {
     const now = host.target();
@@ -1100,6 +1137,8 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
         scheduleOnRN(interrupt);
         return;
       }
+      // COSMOS-CAMERA-MOTION-UNIFICATION-01: a settle replaces a guided fly in flight; it starts where the fly had got to.
+      flying.set(0); cancelAnimation(flyT);
       if (!keepAnchor) {
         // Re-anchor to the destination: it then travels in a straight line to the focus point while the scale eases.
         const s = Math.exp(ls.get());
@@ -1153,9 +1192,63 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
         if (finished === true) finish();
       }));
     }, to.cx, to.cy, to.scale, focusY, seq, duration, options?.keepAnchor === true);
-  }, [active, anchorTo, emitProbe, emitSettled, frameCount, frames, fy, fyTarget, host, inputCount, inputs, interrupt, ls, probeKind, probeSkip, probing, reduceMotion, settleT, sx, sy, vw, wx, wy]);
+  }, [active, anchorTo, emitProbe, emitSettled, flyT, flying, frameCount, frames, fy, fyTarget, host, inputCount, inputs, interrupt, ls, probeKind, probeSkip, probing, reduceMotion, settleT, sx, sy, vw, wx, wy]);
 
-  useImperativeHandle(ref, () => ({ settleTo: settle, jumpTo: jump }), [settle, jump]);
+  // ── the guided fly (COSMOS-CAMERA-MOTION-UNIFICATION-01; see the header) ────────────────────────────────────────────
+  /** The camera at progress `p` of the fly in flight, written as a settle's values are: the centre drawn at (vw / 2, fy). */
+  const flyFrame = useCallback((path: GuidedPath, p: number) => {
+    'worklet';
+    const at = guidedCameraAt(path, vw.get(), p);
+    const drawnAt = flyFyFrom.get() + (flyFyTo.get() - flyFyFrom.get()) * easeInOutCubic(Math.min(1, Math.max(0, p)));
+    wx.set(at.cx); wy.set(at.cy); sx.set(vw.get() / 2); sy.set(drawnAt); ls.set(Math.log(at.scale)); fy.set(drawnAt);
+  }, [flyFyFrom, flyFyTo, fy, ls, sx, sy, vw, wx, wy]);
+  // Per frame, on the UI thread, while a fly is in flight: one evaluation of the path. No React, no JS-thread work.
+  useAnimatedReaction(() => flyT.get(), (p) => {
+    const path = flyPath.get();
+    if (flying.get() !== 0 && path !== null) flyFrame(path, p);
+  }, [flyFrame]);
+
+  const fly = useCallback((to: Camera3, focusY: number, options?: CosmosFlyOptions): number => {
+    const width = vw.get();
+    if (reduceMotion || width <= 0) { jump(to, focusY); return 0; }
+    // Where the presentation camera is now (at rest, or wherever a settle had got to), read once.
+    const s = Math.exp(ls.get());
+    const drawnAt = fy.get();
+    const from: Camera3 = { cx: wx.get() + (width / 2 - sx.get()) / s, cy: wy.get() + (drawnAt - sy.get()) / s, scale: s };
+    const still = Math.abs(from.cx - to.cx) * to.scale < 0.5 && Math.abs(from.cy - to.cy) * to.scale < 0.5 && Math.abs(Math.log(to.scale / s)) < 1e-4 && Math.abs(drawnAt - focusY) < 0.5;
+    if (still) { jump(to, focusY); return 0; }
+    const path = guidedPath({ width, height: vh.get() }, from, to);
+    const duration = options?.durationMs ?? Math.min(GUIDED_FLY_MAX_MS, guidedDurationFor(path.S));
+    const seq = host.aim(to, focusY, true);
+    anchorTo(to, focusY);
+    scheduleOnUI((p: GuidedPath, fyFrom: number, fyTo: number, n: number, ms: number) => {
+      'worklet';
+      if (active.get() > 0) {
+        // The fingers are down: the world stays under them (the person's gesture wins), as for a settle.
+        fyTarget.set(fyTo);
+        scheduleOnRN(interrupt);
+        return;
+      }
+      cancelAnimation(sx); cancelAnimation(sy); cancelAnimation(ls); cancelAnimation(fy); cancelAnimation(settleT); cancelAnimation(flyT);
+      settleT.set(1);
+      probing.set(0); probeKind.set(0);
+      flyPath.set(p); flyFyFrom.set(fyFrom); flyFyTo.set(fyTo); fyTarget.set(fyTo);
+      flying.set(n);
+      flyFrame(p, 0);
+      flyT.set(0);
+      flyT.set(withTiming(1, { duration: ms, easing: Easing.linear }, (finished) => {
+        'worklet';
+        // Landed, and still this fly (a gesture, a settle, a jump or a newer fly replaces it): exactly the target.
+        if (finished !== true || flying.get() !== n) return;
+        flying.set(0);
+        flyFrame(p, 1);
+        scheduleOnRN(emitSettled, n);
+      }));
+    }, path, drawnAt, focusY, seq, duration);
+    return duration;
+  }, [active, anchorTo, emitSettled, flyFrame, flyFyFrom, flyFyTo, flyPath, flyT, flying, fy, fyTarget, host, interrupt, jump, ls, probeKind, probing, reduceMotion, settleT, sx, sy, vh, vw, wx, wy]);
+
+  useImperativeHandle(ref, () => ({ settleTo: settle, jumpTo: jump, flyTo: fly }), [settle, jump, fly]);
 
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -1176,11 +1269,13 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
         // A settle in flight stops where it is. `fy` stays where it had got to (the plates must not jump); what the
         // fingers report when they lift is measured against `fyTarget`, where the camera's centre WILL be drawn.
         cancelAnimation(sx); cancelAnimation(sy); cancelAnimation(ls); cancelAnimation(fy); cancelAnimation(settleT);
+        // COSMOS-CAMERA-MOTION-UNIFICATION-01: a guided fly in flight stops where it is, exactly as a settle does.
+        flying.set(0); cancelAnimation(flyT);
         pinched.set(0);
         lsAtGestureStart.set(ls.get());
         // A new measurement begins with the gesture.
         frameCount.set(0); inputCount.set(0); probeSkip.set(1); probeKind.set(0); probing.set(1);
-        scheduleOnRN(interrupt);
+        scheduleOnRN(beginGesture);
       }
       active.set(active.get() + 1);
       if (pendingInput.get() === 0) pendingInput.set(uiNow());
@@ -1247,7 +1342,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
       });
     // The first to activate wins: a drag or a pinch cancels the tap, and a completed tap never becomes a drag.
     return Gesture.Race(Gesture.Simultaneous(pan, pinch), tap);
-  }, [active, emitPanEnd, emitPinchEnd, emitTap, focalLastX, focalLastY, frameCount, fy, fyTarget, inputCount, interrupt, ls, lsAtGestureStart, lsAtPinchStart, pendingInput, pinched, pinching, probeKind, probeSkip, probing, rungs, settleT, sx, sy, vw, wx, wy]);
+  }, [active, beginGesture, emitPanEnd, emitPinchEnd, emitTap, flyT, flying, focalLastX, focalLastY, frameCount, fy, fyTarget, inputCount, ls, lsAtGestureStart, lsAtPinchStart, pendingInput, pinched, pinching, probeKind, probeSkip, probing, rungs, settleT, sx, sy, vw, wx, wy]);
 
   // ── owned Skia resources ────────────────────────────────────────────────────────────────────────────────────────
   // Slice D-1 (2026-11-20): a stage object that compiles to the SAME content (its digest, over sprites, hairlines and

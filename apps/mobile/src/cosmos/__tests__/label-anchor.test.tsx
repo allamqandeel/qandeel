@@ -118,11 +118,12 @@ describe('Slice D-1 — the layout anchor is the camera a settle is aimed at', (
     expect(centres).not.toContain(W / 2);
   });
 
-  it('the source takes the anchor when the settle or the jump is aimed, never on completion', () => {
+  // COSMOS-CAMERA-MOTION-UNIFICATION-01 (Task 7): the guided fly is aimed exactly as the settle and the jump are (3 aims).
+  it('the source takes the anchor when the settle, the jump or the guided fly is aimed, never on completion', () => {
     const source = readFileSync(join(__dirname, '..', 'skia', 'CosmosCanvas.tsx'), 'utf8');
     const emitSettled = source.slice(source.indexOf('const emitSettled = useCallback('), source.indexOf('// ── settle and jump'));
     expect(emitSettled).not.toMatch(/setSettled|anchorTo/u);
-    expect(source.match(/host\.aim\(to, focusY, (?:true|false)\);\s*\n\s*anchorTo\(to, focusY\);/gu)).toHaveLength(2);
+    expect(source.match(/host\.aim\(to, focusY, (?:true|false)\);\s*\n\s*anchorTo\(to, focusY\);/gu)).toHaveLength(3);
   });
 });
 
