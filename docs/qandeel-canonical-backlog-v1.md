@@ -5563,8 +5563,8 @@ authorizes implementation beyond that task's own authorization (BG-07).
   at the head of its session's order (the D-3 interpretation, corrected); an unpaid parked item keeps the bounded doubling
   capped at 300 s; a written pair states `semanticEstablishment`. C-18 (`0227`): the adaptive meaning supply with the
   operator gate kept (the `k = 1` question). The D-1 / D-2 memory fix (`0228`) is a CANDIDATE (`QAN-BL-INTEL-17`;
-  integrated as a candidate, review Y applied). Each verified locally (LOCAL REAL and MODELLED); CI pending the consolidated push (`__CI__`); the integrated
-  head's full regression `__REG__`. HONOR session 2 ran in part (DEVICE, on production code `7d6b2f56`: no device evidence
+  integrated as a candidate, review Y applied). Each verified locally (LOCAL REAL and MODELLED); CI is the consolidated push's (pull request #427); the integrated
+  head's full local regression is record §19.7. HONOR session 2 ran in part (DEVICE, on production code `7d6b2f56`: no device evidence
   of `0224` – `0228`; record §19.6). Criteria after this round (record §19.9): MET 1, 2, 5, 6, 10; MET with a stated
   residual or pending check 4, 7, 9, 11, 12; PARTIAL 3 (T7 at LIVE-60 unmet for one person alone, `QAN-BL-INTEL-14`) and 8 (D-1 / D-2).
   Residue admitted with owners: `QAN-BL-INTEL-14` – `QAN-BL-INTEL-20`, `QAN-BL-PROD-13`, `QAN-BL-CI-08` – `QAN-BL-CI-10`.

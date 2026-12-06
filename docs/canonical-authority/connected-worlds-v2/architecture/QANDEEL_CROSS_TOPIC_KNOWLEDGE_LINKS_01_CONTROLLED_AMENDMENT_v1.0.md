@@ -851,8 +851,8 @@ real-intelligence acceptance — and corrected this amendment as follows. Eviden
     §9 and AI-COST-01 §5 / §8 amended in §3), C-17 (`0225`, `0226`: the claim-token fenced commit, the heartbeat, the head of
     order, the unpaid backoff, `semanticEstablishment`) and C-18 (`0227`: the adaptive meaning supply with the operator gate
     kept, replacing C-11.2), each verified locally. C-19 (`0228`, the D-1 / D-2 memory fix) is a CANDIDATE that binds only if
-    the Product Owner approves it at merge (integrated as a candidate; review Y applied). Not claimed: CI on any of these (`__CI__`), the integrated head's
-    full regression (`__REG__`), device evidence of `0224` – `0228`. Paid spend under
+    the Product Owner approves it at merge (integrated as a candidate; review Y applied). Not claimed: CI on any of these (the consolidated push's runs, pull request #427); the integrated head's
+    full regression is LOCAL REAL only (record §19.7); no device evidence of `0224` – `0228`. Paid spend under
     the USD 1.00 cap: the `usefulness` stage USD 0.017601 (REAL PROVIDER, 36 requests), and the `memory` stage USD 0.001906 (6 requests), cumulative 0.148781 (plus Vertex
     0.003275). `QAN-BL-INTEL-13` stays the active closure blocker; the Product Owner's decisions
     are listed in record §19.12. Task 7 does not begin.

@@ -1862,9 +1862,9 @@ only on merge; the candidate binds only on the Product Owner's approval at merge
 **Labels.** MODELLED: the seeded deterministic measurement and Jest with FAKE providers and a fake clock. LOCAL REAL: the
 disposable PostgreSQL 17.10 cluster on `127.0.0.1:55561`, synthetic data, a fresh chain without `0216` (pgvector is not
 installed locally). REAL PROVIDER: a guard-settled paid call on synthetic data. DEVICE: the Product Owner's HONOR phone.
-CI: GitHub Actions on a pushed head — **none in this section: every CI row is pending the consolidated push (`__CI__`)**.
-Placeholders still to be filled before this section is final: `__B3__` (workstream B's round-3 results), `__D2__` (filled: stream D
-rebased on the integrated head), `__REG__` (the integrated head's full local regression) and `__CI__`.
+CI: GitHub Actions on a pushed head — **none in this section.** This section is part of the consolidated push, so it cannot
+record that push's runs; their identifiers and results are in pull request #427 and the coordinator's final report, and the
+next change to this record carries them.
 
 ### 19.1 The parallel execution map
 
@@ -2204,7 +2204,33 @@ ALI-NX1, Do Not Disturb on; FAKE providers, USD 0; synthetic fixture text only.
   mobile lint PASS; database verifiers in API CI order 264: 228 PASS, 4 FAIL, 4 TIMEOUT, 28 SKIP — every one environmental
   (Redis absent ×5, the ffmpeg 9.0.2 pin, `build:api` under the junction types) plus the `verify-0130` host-clock flake
   (`QAN-BL-CI-09`). **No real failure.**
-- **The integrated head:** the full local regression on the same runner is `__REG__`; CI on the pushed head is `__CI__`.
+- **The integrated head (LOCAL REAL; the same runner, `@qandeel/runtime` mapped, `SKIP_REDIS`, three Jest workers).**
+  - **Pre-run on the first integration snapshot `6364f634`** (every stream, before rounds 3). Its non-environmental
+    failures, each fixed and re-verified: `test:intel-tm-01` and `test:forward-safety-contract` (`0228`'s header named an
+    L1 predicate: `85d7e6f4`); `verify-0183` / `0185` / `0186` (`0226` adds a `voice_private` function: `7297256c`);
+    `prove:live-analysis-synthetic` "136 open items" (the proof's measuring wrapper dropped the claim token: `e1845f4a`).
+    `verify-0134` / `0135` / `prove:qandeel-voice-listen` needed the built API in that worktree (environmental).
+  - **CALL-ATTR-01 T-2** (a PostgREST-line proof the runner skips): 16 / 18 since F-5 (`ae7084a9`, bisected against
+    `937a08b7` 18 / 18). The proof's fake provider answers every layer after segmentation "out of resources", which F-5
+    correctly settles `FAILED_USAGE_REPORTED` with its usage kept; the proof still expected `SUCCEEDED`. Re-anchored on F-5
+    (`297ecfae`): each family's exact settlement, usage, nothing pending, attempt 2 on recovery. 18 / 18.
+  - **The full run on `20365664`** (every round integrated; 2,145 s): database verifiers 229 PASS, 33 SKIP, 2 FAIL (the
+    ffmpeg 9.0.2 pin, as at the baseline); static 101 PASS, 9 FAIL; mobile 33 PASS, 1 FAIL; root, extra and proofs PASS. The
+    static failures were one cause: B round 3's worker imported the segmentation, focus, Thread and continuity directories
+    to derive its claim bound, which six architecture contracts (and the forward-safety mirror of them) allow only to
+    `ConversationModule`; plus two of round 3's own additions the FINAL-chain cutover contract counts. Fixed in `685a952e`:
+    `ConversationModule` reads the chain's configured timeouts and provides the bound (unchanged, 6,164 s with the
+    defaults); two declared re-anchors (the 13th RPC call site is `0226`'s queued-exchange state read; a fourth diagnostics
+    `FAILED` outcome is a claim lost after a paid attempt). The mobile failure was a 5 s timeout of
+    `cosmos-personal-centring.test.ts` under load (COSMOS untouched; 20 / 20 alone). `build:api` under the junction types
+    fails here as at the baseline.
+  - **After `685a952e`** (not the whole runner again): the seven contracts and every root contract reading a changed file
+    (22) pass; `test:forward-safety-contract` 35 / 35; mapped type checks API / scripts / mobile 0 / 0 / 0; API Jest
+    type-checked 378 / 378 suites, 8,627 passed, 1 skipped; on fresh chains `0001` – `0228`: the CP3 live-analysis proof (114
+    checks), CALL-ATTR-01 T-2 18 / 18, INTEL-04 22 / 22, and `verify-0183` / `0185` / `0186` / `0191` / `0194` – `0196` /
+    `0207` / `0220` – `0228` and the AEA integrity verifier, each exit 0.
+- **CI on the pushed head:** the runs of the consolidated push (pull request #427; not recorded in this section, which is
+  part of that push).
 - **Census re-anchors carried by the integration (declared, not weakened):** `verify-migration-0194`, `0195`, `0196` and
   `0207` (their migration-order windows; `0207`'s window `slice(-18)` → `slice(-23)`) and
   `tests/s8b-05-live-call-contract` (`slice(-37)` → `slice(-40)`) name `0224` – `0228` (`6364f634`, each verifier re-run on a
@@ -2232,7 +2258,7 @@ paid call; no key was read by any stream.
 
 "This architecture correction is not complete merely because throughput improves." The twelve criteria, verbatim, with
 their state after Task 6's consolidated completion. MET means met by the evidence named, with its label; CI is pending for
-every row (`__CI__`).
+every row (the consolidated push's runs are reported in pull request #427).
 
 | # | Criterion (verbatim) | State | Evidence | Label |
 |---|---|---|---|---|
@@ -2247,7 +2273,7 @@ every row (`__CI__`).
 | 9 | Historical Replay authority remains intact. | MET locally; DEVICE in part | Same-SP reservation unchanged; recovered effects and exchanges commit at their real, later instant; HONOR session 2: no re-read at a sealed position for 16 s and the Motion REVISE only after «Follow live» (on `d1cb6205`, before `0224` – `0227`); Replay at a sealed position NOT RUN | LOCAL REAL; DEVICE |
 | 10 | Intelligence quality is not reduced to achieve performance gains. | MET | Luna, `medium`, the 10 s HCG, `LIVE_ATTENTION`, AKC, hybrid retrieval, cross-topic and Option R unchanged; no turn dropped or coalesced; M2 not implemented; `0227` behind the operator gate, closed by default, with no measurable usefulness change and no false association (§19.4) | MODELLED; LOCAL REAL; REAL PROVIDER |
 | 11 | The corrected architecture has measured latency and capacity evidence. | MET (MODELLED + LOCAL REAL); DEVICE and CI pending | Measurement report v2 (B1 decomposition, the B grid and sweep, long multi-user runs, cost, the capacity statement); the two-connection lease proof; no device measurement of the AEA | MODELLED; LOCAL REAL |
-| 12 | Existing product functionality and performance remain protected. | MET at the baseline; the integrated head pending | R's baseline on `7d6b2f56`: no real failure (§19.7); each stream's re-runs (§19.2 – §19.5); the integrated head `__REG__`; CI `__CI__` | LOCAL REAL |
+| 12 | Existing product functionality and performance remain protected. | MET locally (CI pending) | R's baseline on `7d6b2f56`: no real failure (§19.7); each stream's re-runs (§19.2 – §19.5); the integrated head's full run on `20365664` and the re-runs after `685a952e` (§19.7): every non-environmental failure found was fixed; CI: pull request #427 | LOCAL REAL |
 
 `QAN-BL-INTEL-13` stays the active closure blocker until every row is MET or the Product Owner disposes of its residual
 (rows 3, 4, 7, 8, 9, 11, 12); Task 7 does not begin on an unresolved foundation.
