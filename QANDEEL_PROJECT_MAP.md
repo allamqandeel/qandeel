@@ -12,7 +12,7 @@
 > - **Authority on merge:** migrations `0213` – `0231` (`0212` is Task 5's) and the controlled amendment's C-1 – C-20.
 > - **Accepted imperfections** (the Final Scope Freeze): record §20.5.
 > - **Not run:** no device testing for closure, by the Product Owner's direction.
-> - **Paid:** cumulative USD 0.296331 of the 1.00 cap (plus Vertex 0.003275), before the final re-run (record §20.7).
+> - **Paid:** cumulative USD 0.543492 of the 1.00 cap (plus Vertex 0.003275), including the final re-run (record §20.7).
 > - **Backlog:** 148 items, recounted mechanically: 66 / 10 / 23 / 49 by status.
 >   - Tombstoned: `QAN-BL-INTEL-09` – `QAN-BL-INTEL-14` and `QAN-BL-INTEL-17` – `QAN-BL-INTEL-19`.
 >   - Re-owned: `QAN-BL-INTEL-16` to Stage 9; `QAN-BL-INTEL-20` and `QAN-BL-VIS-05` to `UNASSIGNED` (`VALIDATION — OPEN`).

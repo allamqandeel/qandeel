@@ -2403,7 +2403,7 @@ Labels: LOCAL REAL, MODELLED, REAL PROVIDER, LOCAL emulator (a RESP emulator sta
 |---|---|---|---|
 | 1 | Qandeel knows its user: retain `0227`, adopt `0228` and fix its residuals, amend O-4 | **PASS** | `0227` retained, with fusion counting only offered rows: gold reciprocal rank 0.693 → 0.747 (LOCAL REAL). `0228` adopted; its residuals and the temporal fix in `0229` (C-20.2, C-20.5). O-4 and the §9.3 amendment (C-20.8). O-2 fixed. Memory end to end (LOCAL REAL): run 204 / 204, restart 206 / 206, degraded 88 / 88. Real Luna: 1a, 1b, 2a / 2b / 2r, 4a / 4b / 4c / 4e / 4f PASS (§20.3) |
 | 2 | It recovers and does not wait unnecessarily: adopt C-16 and C-17, bounded automatic recovery, M2 only if necessary, no daily ceiling silently discarding knowledge | **PASS** | See the five rows below |
-| 3 | Integrated acceptance with real Luna | **PASS, with the accepted margin** | REAL PROVIDER: 27 PASS / 9 FAIL / 3 INFO. The two product failures (4d / 7c) are one defect, fixed in `c889d4e4` and proven LOCAL REAL (§20.2). The other seven are not product failures; none is systematic (§20.3). Final paid re-run: ⟪FINAL-ACCEPTANCE⟫ |
+| 3 | Integrated acceptance with real Luna | **PASS, with the accepted margin** | REAL PROVIDER: 27 PASS / 9 FAIL / 3 INFO. The two product failures (4d / 7c) are one defect, fixed in `c889d4e4` and proven LOCAL REAL (§20.2). The other seven are not product failures; none is systematic (§20.3). Final paid re-run: 26 PASS / 10 FAIL, ceiling-stopped; 4d / 7c PASS under real timing (§20.2). |
 
 Outcome 2, in detail:
 - **Adopted:** C-16 and C-17.
@@ -2446,7 +2446,8 @@ Outcome 2, in detail:
   - `verify-0072` / `0194` / `0195` / `0196` / `0207` / `0228` / `0230` / `0231` exit 0.
   - Database tests 1,358 / 1,358.
 - **The immutable baseline row** of the paid run's database cannot be re-cut, so 4d / 7c are proven by H-D / H-N3, plus
-  the final paid re-run if run: ⟪FINAL-ACCEPTANCE⟫.
+  the final paid re-run, where they PASS under real timing.
+- **The final paid re-run.** REAL PROVIDER on the final code head `c58fbdda` (docs head `8982b7c9`, fresh database `ctkl_accept2`): 26 PASS / 10 FAIL / 3 INFO, stopped by its own USD 0.25 stage ceiling during C4 (S0: 6 requests refused from T11 on). **4d and 7c PASS under real timing** (C3 shows the old workplace ACTIVE and no new fact at tc 1 – 3, and no later Reading or material at any position), so the temporal fix holds end to end; 3r PASS; 1a / 1b / 2b / 4a – 4f / 6c / 7b / 7c / 7d PASS. The new failures are the ceiling or provider judgement, not code: 7a (the three C4 Readings have no focus binding because T11's segmentation was refused by the ceiling; the same head passes 7a in the simulated run and passed it in the first paid run); 6b (the interrupted analysis was reclaimed and recovered exactly once, claim attempt 2, no duplicate, but the recovered intent call chose NOT_AUTHORIZED, so the execution ended SKIPPED, not COMPLETED); 2r (Luna's T6 reply did not name the speech although the sister memory was supplied, 2b PASS; it passed in the first run); 2c / 3a / 3b / 3d (intent authorized few analyses: 13 of 15 SKIPPED/INTENT_NOT_AUTHORIZED, so few Readings existed to offer or relate); S2 / S5 (as §20.3). The simulated run of the same head: 30 PASS / 0 FAIL. No third paid run.
 - **Accepted residual.** Other sessions' events committed between a conversation's first message and its SP(1) commit
   still enter its baseline. That is older speech, never analysis before speech.
 
@@ -2543,7 +2544,7 @@ Each is accepted as a disposition, not deferred to a future task (BG-06). None i
 |---|---|---|---|
 | Up to §19.8 | — | — | 0.148781 (plus Vertex 0.003275) |
 | The integrated acceptance (§20.3; REAL PROVIDER) | 211 | 0.14755 | **0.296331** (plus Vertex 0.003275) |
-| The final re-run | ⟪FINAL-ACCEPTANCE⟫ | ⟪FINAL-ACCEPTANCE⟫ | ⟪FINAL-ACCEPTANCE⟫ |
+| The final re-run (§20.2; REAL PROVIDER, ceiling-stopped) | 217 | 0.247161 | **0.543492** (plus Vertex 0.003275) |
 
 The cap is not reset. The key file was never printed, and no agent made a paid call.
 
