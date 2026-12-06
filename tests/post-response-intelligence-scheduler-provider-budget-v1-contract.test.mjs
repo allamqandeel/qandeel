@@ -380,7 +380,9 @@ function assertPostResponseProviderBudgetContract(world) {
   //    succeeded, and issues its single provider transport only after that.
   for (const effect of PROVIDER_EFFECTS) {
     const authorize = `budget.authorize('${effect}')==='EXHAUSTED'`;
-    const claim = `this.ledger.claim(execution.id,'${effect}')`;
+    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 C-16 (migration 0224, the fenced effect recovery; declared): every
+    // durable claim carries the owner's attempt (the fence epoch). The law itself is unchanged.
+    const claim = `this.ledger.claim(execution.id,'${effect}',execution.attempt_count)`;
     const spend = `budget.spend('${effect}')`;
     const transport = PROVIDER_TRANSPORTS[effect];
     if (count(exe.dispatcher, authorize) !== 1) violated(`exactly one centralized budget gate exists for ${effect}`);
@@ -399,6 +401,15 @@ function assertPostResponseProviderBudgetContract(world) {
     if (count(exe.dispatcher, `budget.recover('${effect}')`) < 1)
       violated(`a durably completed ${effect} is recovered with zero provider replay`);
   }
+  // CTKL-01 C-16: an INTERRUPTED provider effect re-runs at most once through its recovery slot, under the same law: the
+  // recovery gate runs BEFORE the durable re-claim and the recovery slot is spent only AFTER the re-claim succeeded.
+  {
+    const reopen = slice(exe.dispatcher, ' private async reopenProviderEffect(', ' private async reopenPersistence(');
+    const gate = reopen.indexOf("budget.authorizeRecovery(effect)==='EXHAUSTED'");
+    const reclaim = reopen.indexOf('this.ledger.reclaim(execution.id,effect,execution.attempt_count)');
+    const spend = reopen.indexOf('budget.spendRecovery(effect);');
+    if (!(gate >= 0 && gate < reclaim && reclaim < spend)) violated('the recovery slot is authorized BEFORE the durable re-claim and spent only AFTER it succeeded');
+  }
   // The claim is issued by the DISPATCHER, so the budget abstraction can never
   // become a generic workflow engine that runs the work itself.
   if (/ledger|repository|claim\(|fetch\(/iu.test(exe.budgetContract + exe.budgetService))
@@ -408,7 +419,7 @@ function assertPostResponseProviderBudgetContract(world) {
   //    HIM failure can never strand CANDIDATE_PROVIDER in CLAIMED.
   const himRead = exe.dispatcher.indexOf('this.enrichment.readHimHypothesisGenerationContext(context)');
   if (himRead < 0) violated('the HIM Hypothesis-Generation context read still exists on the fresh Candidate path');
-  if (!(himRead < exe.dispatcher.indexOf("this.ledger.claim(execution.id,'CANDIDATE_PROVIDER')")))
+  if (!(himRead < exe.dispatcher.indexOf("this.ledger.claim(execution.id,'CANDIDATE_PROVIDER',execution.attempt_count)")))
     violated('the HIM generation-context read stays BEFORE the Candidate claim');
 
   // 9. The true dependency ordering, read from the ONE dispatch composition
@@ -424,7 +435,7 @@ function assertPostResponseProviderBudgetContract(world) {
     ['Association provider', 'this.completeAssociation(execution,budget,'],
     ['Intent provider', "budget.authorize('INTENT_PROVIDER')"],
     ['Candidate provider', "budget.authorize('CANDIDATE_PROVIDER')"],
-    ['Hypothesis persistence', "this.ledger.claim(execution.id,'HYPOTHESIS_PERSISTENCE')"],
+    ['Hypothesis persistence', "this.ledger.claim(execution.id,'HYPOTHESIS_PERSISTENCE',execution.attempt_count)"],
     ['Confidence batch', 'return this.confidenceBatch(execution,effects,acceptedHypothesisIds);'],
   ];
   let previous = -1;
@@ -724,12 +735,19 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
       }],
       [`the slot was spent BEFORE the durable claim succeeded for ${effect}`, {
         dispatcher: shipped.dispatcher
-          .replace(`this.ledger.claim(execution.id,'${effect}')`, `__CLAIM_${effect}__`)
+          .replace(`this.ledger.claim(execution.id,'${effect}',execution.attempt_count)`, `__CLAIM_${effect}__`)
           .replace(`budget.spend('${effect}');`, '')
           .replace(`budget.authorize('${effect}')==='EXHAUSTED'`, `budget.authorize('${effect}')==='EXHAUSTED'||!budget.spend('${effect}')`)
-          .replace(`__CLAIM_${effect}__`, `this.ledger.claim(execution.id,'${effect}')`),
+          .replace(`__CLAIM_${effect}__`, `this.ledger.claim(execution.id,'${effect}',execution.attempt_count)`),
       }],
     ]),
+    ['the recovery slot was spent BEFORE the durable re-claim succeeded (CTKL-01 C-16)', {
+      dispatcher: shipped.dispatcher.replace('budget.spendRecovery(effect);', '')
+        .replace('const reclaimed=await this.ledger.reclaim(execution.id,effect,', 'budget.spendRecovery(effect);const reclaimed=await this.ledger.reclaim(execution.id,effect,'),
+    }],
+    ['the recovery gate was removed (CTKL-01 C-16)', {
+      dispatcher: shipped.dispatcher.replace("budget.authorizeRecovery(effect)==='EXHAUSTED'", 'false'),
+    }],
     ['the provider budget was reopened per stage instead of per execution', {
       dispatcher: shipped.dispatcher.replace("if(budget.authorize('INTENT_PROVIDER')==='EXHAUSTED')",
         "const budget2=this.providerBudget.open([],execution.processing_path);if(budget2.authorize('INTENT_PROVIDER')==='EXHAUSTED')"),
