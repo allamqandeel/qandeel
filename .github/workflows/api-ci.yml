@@ -1620,6 +1620,24 @@ jobs:
       # read filter removed as the negative controls.
       - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 capture source order (0223) against real PostgreSQL
         run: npm run verify:cross-topic-knowledge-links-01:capture-source-order
+      # CROSS-TOPIC-KNOWLEDGE-LINKS-01 Task 6 (0224 - 0231): each migration's own verifier with its embedded negative controls,
+      # against real PostgreSQL (previously run only locally; registered by the Task 6 Final Product Outcome Correction).
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 fenced recovery of an interrupted post-response effect (C-16) (0224) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:fenced-effect-recovery
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 unpaid PARKED backoff and the recovery wake (C-17) (0225) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:parked-unpaid-backoff
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 analysis claim fence, heartbeat and head of order (C-17) (0226) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:analysis-claim-fence
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 adaptive meaning supply (C-18) (0227) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:adaptive-meaning-supply
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 memory compound coverage and the corrected label (C-19) (0228) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:memory-compound-correction-label
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 memory integrity residuals and a foreground command history (Task 6 outcome correction) (0229) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:memory-integrity-residuals
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 bounded automatic re-drive and outbox re-arm (Task 6 outcome correction) (0230) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:automatic-recovery-redrive
+      - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 unpaid probe refund, locked-item claim and first attempts outside the daily budget (Task 6 outcome correction) (0231) against real PostgreSQL
+        run: npm run verify:cross-topic-knowledge-links-01:unpaid-probe-attempt-refund
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
