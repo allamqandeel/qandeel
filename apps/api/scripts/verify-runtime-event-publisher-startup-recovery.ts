@@ -159,10 +159,17 @@ async function verifyPublisherStartupRecovery(): Promise<void> {
     const readinessAfterFailedStartup: string = publisher.readinessStatus;
     assert(readinessAfterFailedStartup === 'degraded', 'readiness must be degraded after the failed startup connect');
     // Bounded safety guard only — recovery itself is signaled by the ack.
+    // FIXED (CTKL-01 Task 6, stream R; pre-existing since ab22dbd2, found by the local Redis-emulator run and confirmed in
+    // CI run 47613228678's log, where this step printed neither PASS nor FAIL). Cause: the publisher's supervision timer is
+    // unref()'d (correct in production: it must not hold the API process open) and this guard was unref()'d too, so while
+    // the verifier awaited the ack NOTHING held the event loop open: Node exited 0 before the first supervision cycle, and
+    // the recovery half of the proof (reconnect, claim, publish, ack, ordering) never ran. The guard now holds the loop for
+    // at most its 15 s bound and is cleared as soon as the race settles; main() also refuses a silent exit (below).
+    let guard: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
-      const guard = setTimeout(() => reject(new Error('RECOVERY_TIMEOUT')), 15_000); guard.unref();
+      guard = setTimeout(() => reject(new Error('RECOVERY_TIMEOUT')), 15_000);
     });
-    const messageId = await Promise.race([repository.acked, timeout]);
+    const messageId = await Promise.race([repository.acked, timeout]).finally(() => clearTimeout(guard));
     const readinessAfterRecovery: string = publisher.readinessStatus;
     assert(readinessAfterRecovery === 'available', 'readiness must be available after recovery');
     assert(transport.connectAttempts >= 2, 'a scheduled supervision cycle must have retried the connection');
@@ -198,11 +205,21 @@ async function verifyPublisherStartupRecovery(): Promise<void> {
   }
 }
 
+let completed = false;
 async function main(): Promise<void> {
   await verifyTransportRetryability();
   await verifyPublisherStartupRecovery();
+  completed = true;
   console.log('Runtime Event Publisher Startup Recovery: PASS');
 }
+
+// A drained event loop with the proof still awaiting is a FAILURE, never a silent exit 0 (the defect fixed above).
+process.on('exit', (code) => {
+  if (!completed && code === 0) {
+    console.error('Runtime Event Publisher Startup Recovery: FAIL (the event loop drained before the proof completed)');
+    process.exitCode = 1;
+  }
+});
 
 main().catch((error) => {
   const label = error instanceof Error && /^[A-Za-z :_-]{1,120}$/u.test(error.message) ? error.message : 'verification failure';
