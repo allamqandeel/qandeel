@@ -388,9 +388,14 @@ describe('MAP-RECOVERY-01 FIX-2 / FIX-4: established topic relations, through th
   it('the camera frames each relation change at its own position, after the topic shot; close-together events are delayed, never dropped', async () => {
     const { scene } = await replayOf(RELATED_TOPICS, WINDOW);
     const shots = scene.plan.segments.map((s) => `${s.kind}#${s.source.ordinal}:${s.source.ids.map(letter).join(',')}`);
+    // DECLARED RE-ANCHOR (COSMOS-CAMERA-MOTION-UNIFICATION-01, RECOVERY-01 Task 7: FOLLOW to a related topic): A–B is
+    // newly understood at 6 while the camera is aimed at A (its return shot), so after the reveal holds the camera follows
+    // the relation to B at THREAD ('FOLLOW_CONNECTION#6:B'). That is the ONLY difference from the previous pin (the later
+    // shots are the same, only delayed); the corrected (9), multi-relation (12) and withdrawn (14) changes do not follow.
     expect(shots).toEqual([
       'APPROACH_TOPIC#2:A', 'APPROACH_TOPIC#4:B',
       'APPROACH_TOPIC#6:A', 'REVEAL_CONNECTION#6:A,B', // the return to A, then A–B understood
+      'FOLLOW_CONNECTION#6:B', // Task 7: the camera follows the newly understood relation to B
       'REVEAL_CONNECTION#7:R', 'FOLLOW_CONNECTION#7:R',
       'REVEAL_CONNECTION#9:A,B', 'REVEAL_CONNECTION#9:R', 'FOLLOW_CONNECTION#9:R', // A–B corrected, then B's connection
       'APPROACH_TOPIC#10:A',
