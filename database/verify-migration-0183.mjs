@@ -489,6 +489,7 @@ async function verifyCatalogue(report) {
     }
     // RE-ANCHORED by CTKL-01 Addendum D (migrations 0220 / 0221; 0222 adds none): 0220's ordering epoch and 0221's order lock
     // and next index, executable by no role, held to the same rules; verify-migration-0220 / -0221 prove their shape.
+    // RE-ANCHORED by CTKL-01 T6-B (migration 0226): and 0226's commit fence (voiceInternalsCtkl01; verify-migration-0226).
     declared.push(...await voiceInternalsCtkl01(rows));
     const functions = await rows(`SELECT p.oid::regprocedure::text AS sig, n.nspname AS schema, p.proname AS name, p.prosecdef AS definer,
           p.proconfig AS config, pg_get_userbyid(p.proowner) AS owner,

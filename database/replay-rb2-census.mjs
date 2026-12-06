@@ -121,9 +121,13 @@ const CTKL01_INTERNALS = Object.freeze([
   ['0220_cross_topic_knowledge_links_01_analysis_execution_v1.sql', 'voice_private.post_response_ordering_epoch_v1()', 'CREATE FUNCTION voice_private.post_response_ordering_epoch_v1('],
   ['0221_cross_topic_knowledge_links_01_durable_semantic_recovery_v1.sql', 'voice_private.lock_session_analysis_order_v1(uuid,uuid)', 'CREATE FUNCTION voice_private.lock_session_analysis_order_v1('],
   ['0221_cross_topic_knowledge_links_01_durable_semantic_recovery_v1.sql', 'voice_private.next_session_analysis_index_v1(uuid,voice_private.calls)', 'CREATE FUNCTION voice_private.next_session_analysis_index_v1('],
+  // RE-ANCHORED by CTKL-01 T6-B (migration 0226, the claim fence; coordinator-authorized census pin, 2026-12-06): 0226 adds
+  // ONE voice_private internal (the commit fence, executable by no role) and replaces 0221's head in place (not new); 0224,
+  // 0225 and 0227 add none. verify-migration-0226 proves its shape. This list feeds verify-0183 S0b and 0185 / 0186 C0 / C0b.
+  ['0226_cross_topic_knowledge_links_01_analysis_claim_fence_v1.sql', 'voice_private.call_analysis_commit_fence_v1(uuid,uuid,uuid,integer,text,uuid,uuid)', 'CREATE FUNCTION voice_private.call_analysis_commit_fence_v1('],
 ]);
 
-/** The voice_private functions CTKL-01's 0220 and 0221 add that are applied to the database `rows` reads, as regprocedure text. */
+/** The voice_private functions CTKL-01's 0220, 0221 and 0226 add that are applied to the database `rows` reads, as regprocedure text. */
 export async function voiceInternalsCtkl01(rows) {
   const out = [];
   for (const [file, sig, head] of CTKL01_INTERNALS) {
