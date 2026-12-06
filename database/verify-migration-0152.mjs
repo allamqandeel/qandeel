@@ -324,12 +324,19 @@ async function verifyCatalog() {
   // S8B-03 re-anchor (migration 0186): 0186 adds complete_post_response_personal_capture_v4, Open Understanding with the
   // voice rules (E3 / E4 / E5 / E9) - service_role only, under the same lock and rules; v3 now delegates to it with no
   // typed confirmations, so the runtime's one capture path is v4.
+  // CTKL-01 C-16 re-anchor (migration 0224, the fenced effect recovery): 0224 adds two FENCED wrappers that run the same
+  // writers inside the owner fence - background_record_memory_v2 (runs background_record_memory_v1) and
+  // complete_post_response_personal_capture_v5 (runs v4) - service_role only; the runtime calls only the fenced pair. The
+  // wrapped writers are unchanged and keep their grants (their own verifiers still prove them).
   const notesApplied = await voiceNotesApplied(rows);
+  const fencedApplied = (await one("SELECT to_regprocedure('public.background_record_memory_v2(uuid,uuid,text,text,double precision,double precision,timestamptz,integer)') IS NOT NULL AS present")).present;
   assert.deepEqual([...executable].sort(), ['personal_data_private.erase_personal_account_v1', 'public.background_record_memory_v1',
+    ...(fencedApplied ? ['public.background_record_memory_v2'] : []),
     'public.complete_post_response_personal_capture_v1', 'public.complete_post_response_personal_capture_v2',
     'public.complete_post_response_personal_capture_v3', ...(notesApplied ? ['public.complete_post_response_personal_capture_v4'] : []),
+    ...(fencedApplied ? ['public.complete_post_response_personal_capture_v5'] : []),
     'public.server_erase_personal_account_v1', 'public.server_finalize_memory_control_turn_v2'],
-  'the writable set is exactly {v2, background_record_memory_v1, the 0171, 0172, 0173 (and 0186) capture commands, governed erasure}');
+  'the writable set is exactly {v2, background_record_memory_v1, the 0171, 0172, 0173 (and 0186) capture commands, (0224 the two fenced wrappers), governed erasure}');
 
   stage = 'W-1 catalog: CC-M1 is the 0028 L2 body plus exactly one marked line';
   // S8B-03 re-anchor (migration 0186): E1 widens Step A with 'MACHINE_ASR'. Once 0186 is applied the live body is the
