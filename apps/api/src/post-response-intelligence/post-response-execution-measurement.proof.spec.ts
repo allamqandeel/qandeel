@@ -300,7 +300,8 @@ interface Scenario {
    * host's publishLaneDone when a worker-owned item settles COMPLETE / ABANDONED_INTEGRITY), false (before: the readiness
    * backoff only), true (every establishment announces, the written request path included - not shipped). */
   readonly holdLimit?: number; readonly userHoldLimit?: number; readonly dbMs?: number; readonly frontierWake?: boolean | 'WORKER';
-  /** B4 switch (the call-analysis queue's PARKED retry, a database policy - modelled): see `parkedWaitMs`. Default BACKOFF (0225). */
+  /** B4 switch (the call-analysis queue's PARKED retry, a database policy - modelled): see `parkedWaitMs`. Default BACKOFF_WAKE
+   * (0225 R3: the backoff plus the recovery signal). */
   readonly parkPolicy?: ParkPolicy;
 }
 
@@ -311,14 +312,18 @@ interface Scenario {
  *  - FIXED_300:   0221 as shipped - parked at the third failure (~6 s) and asked again 300 s later, whatever the outage.
  *  - BACKOFF:     0225 - an unpaid PARKED retry continues the same doubling (2 s x 2^(attempt-1)) capped at the 300 s
  *                 policy value, so it resumes at the first probe after the outage (no new number).
+ *  - BACKOFF_WAKE: 0225 R3 (SHIPPED) - BACKOFF, and a parked item is woken once in its life by the recovery signal: the first
+ *                 worker PROVIDER commit (of any session) after its outage ended, at most one signal per worker scan
+ *                 interval (CallAnalysisWorker.signalRecovery -> server_wake_recovered_call_analysis_v1). The wait below is
+ *                 its upper bound (no signal); a single-person run has no other session to signal it.
  */
-export type ParkPolicy = 'AT_RECOVERY' | 'FIXED_300' | 'BACKOFF';
+export type ParkPolicy = 'AT_RECOVERY' | 'FIXED_300' | 'BACKOFF' | 'BACKOFF_WAKE';
 export function parkedWaitMs(policy: ParkPolicy, outageMs: number): number {
   if (policy === 'AT_RECOVERY' || outageMs <= 0) return outageMs;
   let t = 0;
   for (let attempt = 1; ; attempt += 1) {
     if (t >= outageMs) return t;
-    const wait = attempt < 3 ? 2_000 * 2 ** (attempt - 1) : policy === 'FIXED_300' ? 300_000 : Math.min(300_000, 2_000 * 2 ** (attempt - 1));
+    const wait = attempt < 3 ? 2_000 * 2 ** (attempt - 1) : policy === 'FIXED_300' ? 300_000 : Math.min(300_000, 2_000 * 2 ** (attempt - 1)); // BACKOFF and BACKOFF_WAKE alike
     t += wait;
   }
 }
@@ -328,7 +333,7 @@ export function parkedWaitMs(policy: ParkPolicy, outageMs: number): number {
  * exchanges and for call-less EXCHANGE recovery items (0221), and the Session Semantic Clock its commits revalidate.
  */
 class Establishment {
-  readonly stats = { clockWrites: 0, staleFromPostResponse: 0, genuineStale: 0, paidReEvaluations: 0, providerFailures: 0, providerFreeUnits: 0, commits: 0, transientFailures: 0, parks: 0, abandoned: 0, adoptedByNextMessage: 0, ceilingRecoveries: 0, ceilingRecoveryAsks: 0 };
+  readonly stats = { clockWrites: 0, staleFromPostResponse: 0, genuineStale: 0, paidReEvaluations: 0, providerFailures: 0, providerFreeUnits: 0, commits: 0, transientFailures: 0, parks: 0, recoveryWakes: 0, recoverySignals: 0, abandoned: 0, adoptedByNextMessage: 0, ceilingRecoveries: 0, ceilingRecoveryAsks: 0 };
   private readonly clocks = new Map<string, { sp: number; seq: number }>();
   private readonly queues = new Map<string, { jobs: Array<() => Promise<void>>; draining: boolean }>();
   stopped = false;
@@ -337,7 +342,28 @@ class Establishment {
   /** The shipped frontier wake: only a worker-owned item (call half or durable EXCHANGE) announces when it settles. */
   onWorkerFrontierFinal: (turn: Turn) => void = () => undefined;
   parkPolicy: ParkPolicy = 'AT_RECOVERY';
+  /** BACKOFF_WAKE: the parked items waiting (each woken at most once) and the last signal (one per scan interval). */
+  private readonly parked = new Set<{ readonly readyAt: number; readonly wake: () => void }>();
+  private lastRecoverySignalAt = -Infinity;
   constructor(private readonly rule: CommitRule) {}
+  /** 0225 R3: a worker PROVIDER commit is the recovery signal; it wakes every parked item whose outage has ended. */
+  private signalRecovery(): void {
+    if (this.parkPolicy !== 'BACKOFF_WAKE' || this.parked.size === 0) return;
+    const now = Date.now();
+    if (now - this.lastRecoverySignalAt < WORKER_SCAN_MS) return;
+    this.lastRecoverySignalAt = now;
+    this.stats.recoverySignals++;
+    for (const waiter of [...this.parked]) if (now >= waiter.readyAt) { this.stats.recoveryWakes++; waiter.wake(); }
+  }
+  private park(outageMs: number): Promise<void> {
+    const bound = parkedWaitMs(this.parkPolicy, outageMs);
+    if (this.parkPolicy !== 'BACKOFF_WAKE') return sleep(bound);
+    return new Promise<void>((resolve) => {
+      const waiter = { readyAt: Date.now() + outageMs, wake: () => { clearTimeout(timer); this.parked.delete(waiter); resolve(); } };
+      const timer = setTimeout(waiter.wake, bound);
+      this.parked.add(waiter);
+    });
+  }
   private log(turn: Turn | undefined, kind: EstSegment, start: number): void { if (turn && Date.now() > start) turn.estLog.push({ kind, start, end: Date.now() }); }
   private clock(session: string) { let c = this.clocks.get(session); if (!c) { c = { sp: 0, seq: 0 }; this.clocks.set(session, c); } return c; }
   /** One clock-advancing post-response write: the Same-SP sequence only (0072); it never moves current_sp or identity. */
@@ -394,7 +420,7 @@ class Establishment {
       if (callLess) await sleep(WORKER_SCAN_MS - (Date.now() % WORKER_SCAN_MS));
       this.log(turn, 'scan', scanStart);
       const parkStart = Date.now();
-      if (turn.plan.parkMs > 0) { turn.est = 'PARKED'; this.stats.parks++; await sleep(parkedWaitMs(this.parkPolicy, turn.plan.parkMs)); }
+      if (turn.plan.parkMs > 0) { turn.est = 'PARKED'; this.stats.parks++; await this.park(turn.plan.parkMs); }
       this.log(turn, 'park', parkStart);
       turn.est = 'WORKER';
       if (turn.plan.est === 'NEVER') {
@@ -407,6 +433,7 @@ class Establishment {
       const forced = turn.plan.est === 'PAID_FAIL' && turn.kind === 'LIVE' ? 1 : turn.plan.est === 'PAID_FAIL_3' ? 3 : 0;
       const { providerFree } = await this.compute(turn.sessionId, turn.plan.cuMs, forced, turn);
       turn.providerFree = providerFree; turn.est = 'DONE'; turn.establishedAt = Date.now(); turn.frontierFinalAt = turn.establishedAt; this.onFrontierFinal(turn); this.onWorkerFrontierFinal(turn);
+      if (!providerFree) this.signalRecovery();
     };
   }
   /** Turn finalization (the CTC outbox row committed). */
@@ -494,7 +521,7 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
   const m2 = scenario.m2 ?? 'NONE';
   DB_MS = scenario.dbMs ?? DB_MS_DEFAULT;
   const est = new Establishment(scenario.commitRule ?? 'EXACT_INPUTS');
-  est.parkPolicy = scenario.parkPolicy ?? 'BACKOFF';
+  est.parkPolicy = scenario.parkPolicy ?? 'BACKOFF_WAKE';
   const turns: Turn[] = [];
   const byId = new Map<string, Turn>();
   const executions = new Map<string, Execution>();
@@ -1034,20 +1061,24 @@ const summary = (m: Metrics) => ({
 // The proposed targets (from the numbers of this model; MODELLED, see the report).
 const LIMITS_TEXT: TargetLimits = { drainSec: 240, drainExCeilingSec: 60, staleP95Turns: 3, knowledgeLagP95Sec: 60 };
 const LIMITS_LIVE: TargetLimits = { drainSec: 180, drainExCeilingSec: 180, staleP95Turns: 12, knowledgeLagP95Sec: 135 };
-/** A: the targets each single-person run fails (MODELLED, the corrected PARKED model - 0225 backoff) - pinned; see the report.
- * Re-anchored by T6-B follow-up 2 (the shipped worker frontier wake): TEXT 60 now meets T7 (its durably recovered items
- * announce their final frontier instead of waiting out the readiness backoff); LIVE 60 still fails T7. */
-const A_PINNED_FAILING: Record<string, string[]> = {
-  'LIVE 60': ['T7 knowledge availability p95 <= 12 later turns and <= 135 s'],
+/** A: RE-ANCHORED by CTKL-01 T6-B R3 (review item 3a): every single-person run must meet EVERY target (the targets are
+ * unchanged and asserted, never pinned as passing). The one known miss is an explicitly named OPEN DEFECT (house precedent:
+ * it.failing, which turns red the day the defect is fixed): the one-person 60-min live call misses T7 (knowledge availability
+ * p95 <= 12 later turns and <= 135 s). It is NOT fixed by the R3 recovery signal - a single person's parked item has no other
+ * session to signal its recovery - and the target value stays as set. */
+const A_OPEN_DEFECTS: Record<string, string> = {
+  'LIVE 60': 'T7 knowledge availability p95 <= 12 later turns and <= 135 s',
 };
 /** B: the stability / fairness verdict of every configuration as measured (MODELLED) - pinned; see the report. Re-anchored after
  * the defect 1 / 2 fixes (hold limits, lane-done hand-off) and the FIFO correction of the fake reader. Re-anchored again by T6-B2:
  * the per-user share is enforced only when the hold is full, so 8 users / 2 instances no longer sends entries back to the 30 s
  * reclaim (user-hold releases 0) and its interference verdict went from GROWING to none. Re-anchored by T6-B4 (the PARKED model
  * is 0225's backoff, no longer an ideal resume at recovery): 16 users / 3 instances at K=4 - text fair, live still INFLATED.
- * Re-anchored by T6-B follow-up 2 (the shipped worker frontier wake): 16 users / 3 instances at K=4 is over capacity (aggregate
- * GROWING) and its text verdict moves from fair to INFLATED - the earlier wake-ups move the inflation between text and live
- * users there, as the B2 sweep found for the share; it remains a capacity residual, fair at K=8 (unchanged). */
+ * Re-anchored by T6-B follow-up 2 (the shipped worker frontier wake): 16 users / 3 instances at K=4 (offered 0.9 per slot)
+ * is INFLATED for text AND live. CORRECTED by R3 (review item 8): the wake did not move inflation from one class to the other -
+ * both worsened in round 2 (max text inflation 10.5 -> 26.8 s, live 147 -> 174 s); with the R3 recovery signal they are
+ * 20.3 s and 135.8 s, still inflated. It is a CAPACITY limit, not a fairness defect: fair while the offered load per slot is
+ * at most about 0.67 (sizing rule: K x instances >= offered load / 0.67); K=8 (0.45) is fair. */
 const B_PINNED_VERDICTS: Record<string, string> = {
   '1 users / 1 instance(s) / K=4': 'aggregate stable / interference none / text fair / live fair',
   '1 users / 2 instance(s) / K=4': 'aggregate stable / interference none / text fair / live fair',
@@ -1165,10 +1196,9 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
         report(`A ${kind} ${minutes}min`, { ...summary(m), recovery: m.recovery, dist: m.dist, worstTurns: m.worstTurns, targets: t, allPass: allPass(t), waits });
         // B1: the decomposition accounts for every millisecond of every turn's lag (no unexplained time).
         expect(waits.unexplainedMsPerTurn).toBeLessThanOrEqual(1);
-        // T6-B4: PINNED, passes and failures alike (as the B grid). With the corrected PARKED model (0225's backoff instead of
-        // resuming exactly at recovery) the 60-min runs exceed the T7 knowledge-availability target set from the earlier,
-        // idealised model; this is reported, never presented as a pass.
-        expect(failing(t)).toEqual(A_PINNED_FAILING[`${kind} ${minutes}`] ?? []);
+        // R3 (3a): every target holds, except the named OPEN DEFECT, which is asserted (failing) in its own test below.
+        const defect = A_OPEN_DEFECTS[`${kind} ${minutes}`];
+        expect(failing(t).filter(name => name !== defect)).toEqual([]);
         // The injected recovery paths really ran.
         if (kind === 'TEXT') { expect(m.recovery.adoptedByNextMessage).toBeGreaterThanOrEqual(1); expect(m.recovery.ceilingRecoveriesScheduled).toBe(1); expect(m.recovery.transientEstablishmentFailures).toBeGreaterThanOrEqual(1); }
         else { expect(m.recovery.providerFreeUnits).toBe(1); expect(m.recovery.paidProviderFailures).toBeGreaterThanOrEqual(3); }
@@ -1179,6 +1209,18 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
         expect(m.recovery.staleFromPostResponse).toBe(0);
       });
     }
+  }
+
+  // OPEN DEFECT (R3, 3a): the target, unchanged, asserted; it.failing passes while the defect stands and fails once it is fixed.
+  for (const [key, target] of Object.entries(A_OPEN_DEFECTS)) {
+    it.failing(`OPEN DEFECT A ${key}: one person's ${key.toLowerCase()} min run meets ${target}`, async () => {
+      const [kind, minutes] = key.split(' ') as ['TEXT' | 'LIVE', string];
+      const spec = sessionPlan(`${kind}-${minutes}`, kind, Number(minutes) * 60_000, kind === 'TEXT' ? 7 : 11);
+      const m = metricsOf(await simulate({ label: `OPEN DEFECT ${spec.label}`, sessions: [spec], instances: 1, drainMs: 900_000 }));
+      const t = targets(m, kind === 'TEXT' ? LIMITS_TEXT : LIMITS_LIVE);
+      report(`OPEN DEFECT A ${key}`, { target, value: t[target], lagSec: m.knowledgeLagSec, staleTurnsAtReply: m.staleTurnsAtReply });
+      expect(failing(t)).toEqual([]);
+    });
   }
 
   // ------------------------------------------------------------------------------- B. multi-user and multi-instance
@@ -1221,14 +1263,16 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
     report('B1 sensitivity', out);
   });
 
-  it('B4. the PARKED retry policy: resume at recovery (model ideal) vs 0221 fixed 300 s vs 0225 backoff (MODELLED)', async () => {
+  it('B4. the PARKED retry policy: resume at recovery (model ideal) vs 0221 fixed 300 s vs 0225 backoff vs 0225 R3 backoff + recovery signal (MODELLED)', async () => {
     // The policy function itself, on the modelled outages (20 - 60 s): FIXED_300 waits 306 s for any of them; BACKOFF waits
     // for the first probe after the outage (probes at 2, 6, 14, 30, 62, 126, 254, 510 s, then every 300 s).
     expect([20_000, 45_000, 60_000].map(o => parkedWaitMs('FIXED_300', o))).toEqual([306_000, 306_000, 306_000]);
     expect([20_000, 45_000, 60_000].map(o => parkedWaitMs('BACKOFF', o))).toEqual([30_000, 62_000, 62_000]);
     expect([400_000, 3_600_000].map(o => parkedWaitMs('BACKOFF', o))).toEqual([510_000, 3_810_000]);
+    // BACKOFF_WAKE's wait without a signal is BACKOFF's (its upper bound).
+    expect([20_000, 45_000, 60_000, 400_000].map(o => parkedWaitMs('BACKOFF_WAKE', o))).toEqual([30_000, 62_000, 62_000, 510_000]);
     const out: Record<string, Record<string, unknown>> = {};
-    for (const policy of ['AT_RECOVERY', 'FIXED_300', 'BACKOFF'] as const) {
+    for (const policy of ['AT_RECOVERY', 'FIXED_300', 'BACKOFF', 'BACKOFF_WAKE'] as const) {
       const row: Record<string, unknown> = {};
       let t4Fails = 0;
       for (const spec of mixedSessions(16, 20).filter(x => x.kind === 'LIVE')) {
@@ -1243,6 +1287,30 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
       out[policy] = row;
     }
     report('B4 park policy', out);
+  });
+
+  it('B4b. the R3 recovery signal with several people (8 live users / 3 instances, 30 min): BACKOFF vs BACKOFF_WAKE - T4 / T7, wakes and probes (MODELLED)', async () => {
+    const sessions = mixedSessions(16, 30).filter(x => x.kind === 'LIVE');
+    const out: Record<string, Record<string, unknown>> = {};
+    const lagP95: Record<string, number> = {};
+    for (const policy of ['BACKOFF', 'BACKOFF_WAKE'] as const) {
+      const r = await simulate({ label: `B4b ${policy}`, sessions, instances: 3, drainMs: 3_600_000, parkPolicy: policy });
+      const m = metricsOf(r);
+      const t = targets(m, LIMITS_LIVE);
+      lagP95[policy] = m.knowledgeLagSec.p95;
+      out[policy] = {
+        lagSec: { p50: m.knowledgeLagSec.p50, p95: m.knowledgeLagSec.p95 }, staleTurnsAtReply: { p50: m.staleTurnsAtReply.p50, p95: m.staleTurnsAtReply.p95 },
+        perUserLagP95: m.perUser.map(u => [u.label, u.lagP95]), parks: m.recovery.parkedItems,
+        recoverySignals: r.establishment.recoverySignals, recoveryWakes: r.establishment.recoveryWakes, failing: failing(t),
+      };
+      expect([m.lost, m.neverTerminal, m.duplicateProviderCalls, m.duplicateKnowledgeWrites, m.orderViolations + m.terminalOrderViolations]).toEqual([0, 0, 0, 0, 0]);
+      // at most one wake per parked item (woken once in its life), never more signals than worker commits
+      expect(r.establishment.recoveryWakes).toBeLessThanOrEqual(r.establishment.parks);
+      if (policy === 'BACKOFF') expect([r.establishment.recoverySignals, r.establishment.recoveryWakes]).toEqual([0, 0]);
+      else expect(r.establishment.recoveryWakes).toBeGreaterThanOrEqual(1);
+    }
+    report('B4b recovery signal', out);
+    expect(lagP95.BACKOFF_WAKE).toBeLessThanOrEqual(lagP95.BACKOFF);
   });
 
   it('B7. long multi-user runs (30 / 60 / 90 min, text and live mixed, multi-instance, 0225 backoff): stability, lag, exactly once (MODELLED)', async () => {
