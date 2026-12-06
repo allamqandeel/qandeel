@@ -3,7 +3,7 @@
  * knowledge (a `CameraCue`) to the guided shots it deserves, or to none (the camera HOLDS).
  *
  * Both surfaces ask it the same question:
- *  - the Replay plan (`replay-cosmos/camera-plan.ts`) derives its cues from consecutive HISTORICAL stages — only what a
+ *  - the Replay camera plan derives its cues from consecutive HISTORICAL stages — only what a
  *    step had disclosed at its own disclosure time — and lays the shots out on presentation time; the video draws the
  *    same plan;
  *  - the live director (`./live-director.ts`) derives its cues from the knowledge QANDEEL has just committed
