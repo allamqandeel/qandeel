@@ -4,6 +4,8 @@
  *
  * Six moments: topics established at 1, 3 and 5; a Reading bound at 4.
  */
+import type { DisclosedThreadRelation } from '@qandeel/runtime';
+import type { StageWords } from '../../cosmos/core/stage';
 import type { MapScene } from '../../map';
 import { canonicalWorldAddress } from '../../map/world';
 import { buildReplayCameraPlan } from '../camera-plan';
@@ -26,8 +28,10 @@ function sceneAt(k: Knowledge, rung: number, tc: number): MapScene {
   }
   return { sessionId: 'SYNTHETIC', tc, liveHead: tc, sealed: true, depth: DEPTHS[rung], objects, homes: [], ungeographic: [] } as unknown as MapScene;
 }
-export const stageOf = (ordinal: number, k: Knowledge, names: Record<string, string> = {}): ReplayMomentStage =>
-  replayMomentStage(ordinal, DEPTHS.map((_, rung) => sceneAt(k, rung, ordinal)), new Map(Object.entries(names)), false);
+// COSMOS-CAMERA-MOTION-UNIFICATION-01 (Task 7, additive): the topics' relations and reopened topics AT this moment, as the
+// Replay discloses them, and each rung's words (absent: none - every existing caller's stage is unchanged).
+export const stageOf = (ordinal: number, k: Knowledge, names: Record<string, string> = {}, relations: readonly DisclosedThreadRelation[] = [], reopened: readonly string[] = [], words: readonly (StageWords | null)[] = []): ReplayMomentStage =>
+  replayMomentStage(ordinal, DEPTHS.map((_, rung) => sceneAt(k, rung, ordinal)), new Map(Object.entries(names)), false, reopened, relations, words);
 
 const T1 = { id: 'a1', x: -0.6, y: -0.4 }; const T2 = { id: 'b2', x: 0.7, y: 0.2 }; const T3 = { id: 'c3', x: -0.1, y: 0.8 };
 const R1 = { id: 'r1', threadId: 'a1', bindingId: 'g1', boundSp: 4 };
