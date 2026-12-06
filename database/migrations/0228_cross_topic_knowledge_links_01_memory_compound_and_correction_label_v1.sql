@@ -13,8 +13,8 @@
 --   WHY THE COMPOUND IS NOT RETIRED AT CAPTURE TIME (the reviewer's first proposal, measured here and refused): the
 --   compound is the turn's FRESH EVIDENCE. MEMORY_WRITE answers FRESH_EVIDENCE_CREATED memory:<compound>, the capture runs
 --   BEFORE Association in the same execution (dispatcher, "AFTER the deterministic MEMORY_WRITE ... and BEFORE
---   Association"), and every Reading born of the turn links memory:<compound>. personal_evidence_standing_v1 (0151 / 0186 /
---   0213) reads a SUPERSEDED Memory as CORRECTED and canonical_eligible_memory_ids_v1 (0028 L2) drops it, so retiring the
+--   Association"), and every Reading born of the turn links memory:<compound>. The INTEL-TM-01 standing engine (L1: 0151 /
+--   0186 / 0213) reads a SUPERSEDED Memory as CORRECTED and the 0028 L2 eligibility projection drops it, so retiring the
 --   compound at capture time would hand Association a non-eligible Evidence and taint every Reading of the turn
 --   (INTEL-TM-01: "a current link ... CORRECTED" -> reliance withheld) although the person corrected nothing.
 --   verify-migration-0228 D1-E shows both readings.
