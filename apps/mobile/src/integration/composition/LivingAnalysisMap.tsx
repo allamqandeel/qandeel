@@ -671,6 +671,10 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
  * Slice D CP3: and, in the same stage after it (exactly as Shared's and Public's), the Detail Sheet over the inspection —
  * PEEK only. The world view and its canvas are never re-keyed by the sheet, and the glass is NOT lifted by the PEEK
  * (no SD-10 lift here): the camera, the semantic zoom and #396's usable centre answer exactly as before.
+ *
+ * COSMOS-CAMERA-MOTION-UNIFICATION-01 (Task 7): this Session-bound stage is the one the live guided camera serves
+ * (`guided`): the knowledge QANDEEL commits may guide the camera, yielding to the person at every moment; the open PEEK is
+ * reading (`reading`), so nothing moves the camera under it. The CURRENT stage below keeps its field camera, unguided.
  */
 function PersonalStage({ owner: seam, glass, store, context, language, driftPaused, onOutcome, composed, home, rail, overviewAct, choice, chrome, registerSheetBack, onAlias, onOpenTopic, busy }: {
   readonly owner: CosmosWorldOwner; readonly glass: ViewportEnvelope; readonly store: CanonicalStore;
@@ -723,7 +727,7 @@ function PersonalStage({ owner: seam, glass, store, context, language, driftPaus
       <CosmosSheetStage expanded={false}>
         <CosmosWorldView owner={owner} world="PERSONAL" language={language} glass={steady} drift={!driftPaused}
           worldLabel={copy.map} zoomInLabel={copy.moreDetail} zoomOutLabel={copy.lessDetail} accessibleMarks={false}
-          home={home} rail={held} overviewAct={overviewAct}>
+          home={home} rail={held} overviewAct={overviewAct} guided reading={open}>
           {context === null || camera === null ? null : (
             <MapAccessibilityLayer store={store} context={context} camera={camera} envelope={steady} onOutcome={onOutcome} language={language} />
           )}
