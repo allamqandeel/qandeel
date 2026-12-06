@@ -18,8 +18,9 @@ import type { SubjectGroundingUniverseResolution } from '../../src/hypothesis/hy
 import { parseInformationGapSyncResult } from '../../src/post-response-intelligence/information-gap-sync-result';
 import type { InformationGapSyncResult } from '../../src/post-response-intelligence/information-gap-sync-result';
 import type { DurableHimBrainContextResult } from '../../src/post-response-intelligence/durable-him-brain-context-result';
-import { CONFIDENCE_BATCH_COMMAND_STATUSES, EFFECT_RECLAIM_OUTCOMES, HIM_BRAIN_CONTEXT_COMMAND_STATUSES } from '../../src/post-response-intelligence/post-response-intelligence.types';
+import { AUTOMATIC_REDRIVE_OUTCOMES, CONFIDENCE_BATCH_COMMAND_STATUSES, EFFECT_RECLAIM_OUTCOMES, HIM_BRAIN_CONTEXT_COMMAND_STATUSES } from '../../src/post-response-intelligence/post-response-intelligence.types';
 import type {
+  AutomaticRedriveOutcome,
   ClaimableIntelligenceEffect,
   ConfidenceBatchCommandStatus,
   EffectReclaimOutcome,
@@ -28,6 +29,7 @@ import type {
   IntelligenceExecution,
   MemoryWriteRecovery,
   ReclaimableIntelligenceEffect,
+  RecoverableIntelligenceEffect,
 } from '../../src/post-response-intelligence/post-response-intelligence.types';
 import { parseMemoryWriteRecovery, parsePostResponseReadiness, type PostResponseIntelligenceRepository } from '../../src/post-response-intelligence/post-response-intelligence.repository';
 import type { PostResponseReadiness } from '../../src/post-response-intelligence/post-response-intelligence.types';
@@ -83,6 +85,18 @@ export class PgPostResponseIntelligenceRepositoryAdapter implements A2Port<PostR
     );
     const value = rows[0]?.value;
     if (typeof value === 'string' && (EFFECT_RECLAIM_OUTCOMES as readonly string[]).includes(value)) return value as EffectReclaimOutcome;
+    throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');
+  }
+
+  // Task 6 OC (0230): the current owner's automatic re-drive of its exhausted effect, the same command production calls.
+  async redriveRecoveryAutomatically(id: string, effect: RecoverableIntelligenceEffect, attempt: number): Promise<AutomaticRedriveOutcome> {
+    const rows = await this.db.asRole<{ value: unknown }>(
+      'service_role',
+      'SELECT public.redrive_post_response_recovery_automatically_v1($1, $2, $3) AS value',
+      [id, effect, attempt],
+    );
+    const value = rows[0]?.value;
+    if (typeof value === 'string' && (AUTOMATIC_REDRIVE_OUTCOMES as readonly string[]).includes(value)) return value as AutomaticRedriveOutcome;
     throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');
   }
 

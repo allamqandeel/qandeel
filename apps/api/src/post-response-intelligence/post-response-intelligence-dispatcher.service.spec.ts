@@ -38,7 +38,10 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
  // enrichment boundary returns for the fresh generation path.
  const himContext=()=>({contractVersion:1 as const,source:'HIM_STRUCTURED_STATE' as const,contextKind:'CONVERSATION_SESSION' as const,metrics:[{metricKey:'hse.stress' as const,knowledgeState:'KNOWN' as const,ordinalCategory:'HIGH' as const},{metricKey:'hse.energy' as const,knowledgeState:'UNKNOWN' as const,ordinalCategory:null},{metricKey:'hse.attention' as const,knowledgeState:'UNKNOWN' as const,ordinalCategory:null}]});
  const emptyHimContext=()=>({...himContext(),metrics:himContext().metrics.map(metric=>({...metric,knowledgeState:'UNKNOWN' as const,ordinalCategory:null}))});
- const setup=(overrides:{effects?:unknown[];state?:string;confidence?:unknown;telemetry?:TelemetryService;understanding?:unknown}={})=>{const rows:unknown[]=[...(overrides.effects??[])];const durableConfidence='confidence'in overrides?overrides.confidence:noConfidenceTargets();const ledger={acquire:jest.fn().mockResolvedValue({id:id.execution,event_id:id.event,user_id:id.user,session_id:id.session,source_turn_id:id.turn,event_version:'2.0',processing_path:'FAST',safety_disposition:'ALLOW',state:overrides.state??'RUNNING',attempt_count:1}),effects:jest.fn().mockImplementation(async()=>[...rows]),claim:jest.fn().mockResolvedValue(true),completeMemory:jest.fn().mockResolvedValue(true),completeIntent:jest.fn().mockResolvedValue(true),completeAssociation:jest.fn().mockResolvedValue(true),buildSubjectGroundingUniverse:jest.fn().mockResolvedValue({status:'ESTABLISHED',universe:{executionId:id.execution,frontierSp:null,entries:[]}}),completeCandidateProvider:jest.fn().mockResolvedValue(true),persistHypothesisGeneration:jest.fn().mockResolvedValue(true),executeHypothesisUpdateBatch:jest.fn().mockResolvedValue(true),executeConfidenceBatch:jest.fn().mockImplementation(async()=>{if(durableConfidence!==null)rows.push(durableConfidence);return'COMPLETED';}),completeHimBrainContextMaterialization:jest.fn().mockResolvedValue('COMPLETED'),syncInformationGaps:jest.fn().mockResolvedValue({status:'NO_INFORMATION_GAPS',gaps:[]}),finish:jest.fn().mockResolvedValue(true),completeUnderstandingCapture:jest.fn().mockResolvedValue('COMPLETED'),reclaim:jest.fn().mockResolvedValue('RECLAIMED'),recoverMemoryWrite:jest.fn().mockResolvedValue({outcome:'RECLAIMED'})}as unknown as jest.Mocked<PostResponseIntelligenceRepository>;const ownership={findSession:jest.fn().mockResolvedValue({id:id.session,status:'ACTIVE',channel:'TEXT'}),findSourceTurn:jest.fn().mockResolvedValue({id:id.turn,session_id:id.session,role:'USER',status:'COMPLETED',source_turn_id:null}),findCompletedAssistant:jest.fn().mockResolvedValue({id:'assistant',session_id:id.session,role:'ASSISTANT',status:'COMPLETED',source_turn_id:id.turn})}as unknown as BackgroundIntelligenceDataApiService;const authority=new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(),ownership);const enrichment={readCanonicalSourceTurn:jest.fn().mockResolvedValue({id:id.turn,session_id:id.session,role:'USER',status:'COMPLETED',source_turn_id:null,content:'Why do I repeat this pattern?',processing_path:'FAST',routing_reason:'FAST_DEFAULT'}),readHimBrainContextMaterialization:jest.fn().mockResolvedValue({code:'NO_HIM_BRAIN_CONTEXT'}),evaluateAndWriteMemory:jest.fn().mockResolvedValue({decision:'SKIP',reason:'NO_SUPPORTED_EXPLICIT_PATTERN'}),evaluateGenerationEligibility:jest.fn().mockResolvedValue({eligibility:{status:'NOT_ELIGIBLE',reason:'NO_TRIGGER'}}),readHimHypothesisGenerationContext:jest.fn().mockResolvedValue(himContext()),generateHypothesisCandidatePlan:jest.fn(),evaluateHypothesisConfidence:jest.fn(),applyAuthorizedHypothesisUpdate:jest.fn()}as unknown as jest.Mocked<BackgroundIntelligenceEnrichmentService>;const extraction={extract:jest.fn()}as unknown as jest.Mocked<HypothesisGenerationIntentExtractionService>;const assembler={assemble:jest.fn()}as unknown as jest.Mocked<HypothesisGenerationRequestAssemblerService>;const generator={generate:jest.fn()}as BoundHypothesisCandidateGenerator;const association={prepare:jest.fn(),proposeAndAuthorize:jest.fn()}as unknown as jest.Mocked<ModelAssistedHypothesisAssociationService>;const budgetTelemetry={recordPostResponseProviderBudget:jest.fn()}as unknown as jest.Mocked<TelemetryService>;const providerBudget=new PostResponseProviderBudgetService(budgetTelemetry);return{ledger,enrichment,association,extraction,assembler,budgetTelemetry,providerBudget,service:new PostResponseIntelligenceDispatcherService(ledger,authority,enrichment,extraction,assembler,generator,association,providerBudget,overrides.telemetry,overrides.understanding as never)};};
+ const setup=(overrides:{effects?:unknown[];state?:string;confidence?:unknown;telemetry?:TelemetryService;understanding?:unknown}={})=>{const rows:unknown[]=[...(overrides.effects??[])];const durableConfidence='confidence'in overrides?overrides.confidence:noConfidenceTargets();const ledger={acquire:jest.fn().mockResolvedValue({id:id.execution,event_id:id.event,user_id:id.user,session_id:id.session,source_turn_id:id.turn,event_version:'2.0',processing_path:'FAST',safety_disposition:'ALLOW',state:overrides.state??'RUNNING',attempt_count:1}),effects:jest.fn().mockImplementation(async()=>[...rows]),claim:jest.fn().mockResolvedValue(true),completeMemory:jest.fn().mockResolvedValue(true),completeIntent:jest.fn().mockResolvedValue(true),completeAssociation:jest.fn().mockResolvedValue(true),buildSubjectGroundingUniverse:jest.fn().mockResolvedValue({status:'ESTABLISHED',universe:{executionId:id.execution,frontierSp:null,entries:[]}}),completeCandidateProvider:jest.fn().mockResolvedValue(true),persistHypothesisGeneration:jest.fn().mockResolvedValue(true),executeHypothesisUpdateBatch:jest.fn().mockResolvedValue(true),executeConfidenceBatch:jest.fn().mockImplementation(async()=>{if(durableConfidence!==null)rows.push(durableConfidence);return'COMPLETED';}),completeHimBrainContextMaterialization:jest.fn().mockResolvedValue('COMPLETED'),syncInformationGaps:jest.fn().mockResolvedValue({status:'NO_INFORMATION_GAPS',gaps:[]}),finish:jest.fn().mockResolvedValue(true),completeUnderstandingCapture:jest.fn().mockResolvedValue('COMPLETED'),reclaim:jest.fn().mockResolvedValue('RECLAIMED'),recoverMemoryWrite:jest.fn().mockResolvedValue({outcome:'RECLAIMED'}),
+  // Task 6 OC (0230): the database's automatic re-drive, modelled faithfully on the in-memory ledger - an effect CLAIMED by an
+  // earlier attempt with its recovery used is re-driven (the used recovery cleared) below the 0022 ceiling; otherwise not.
+  redriveRecoveryAutomatically:jest.fn().mockImplementation(async(_execution:string,effect:string,attempt:number)=>{if(attempt>=5)return'DELIVERY_CEILING';const row=rows.find(candidate=>(candidate as {effect_key?:string}).effect_key===effect) as {state?:string;claim_attempt?:number;recovered_from_attempt?:number|null;recovery_disposition?:string|null}|undefined;if(!row||row.state!=='CLAIMED'||row.recovered_from_attempt==null||(row.claim_attempt??0)>=attempt)return'NOT_EXHAUSTED';row.recovered_from_attempt=null;row.recovery_disposition=null;return'REDRIVEN';})}as unknown as jest.Mocked<PostResponseIntelligenceRepository>;const ownership={findSession:jest.fn().mockResolvedValue({id:id.session,status:'ACTIVE',channel:'TEXT'}),findSourceTurn:jest.fn().mockResolvedValue({id:id.turn,session_id:id.session,role:'USER',status:'COMPLETED',source_turn_id:null}),findCompletedAssistant:jest.fn().mockResolvedValue({id:'assistant',session_id:id.session,role:'ASSISTANT',status:'COMPLETED',source_turn_id:id.turn})}as unknown as BackgroundIntelligenceDataApiService;const authority=new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(),ownership);const enrichment={readCanonicalSourceTurn:jest.fn().mockResolvedValue({id:id.turn,session_id:id.session,role:'USER',status:'COMPLETED',source_turn_id:null,content:'Why do I repeat this pattern?',processing_path:'FAST',routing_reason:'FAST_DEFAULT'}),readHimBrainContextMaterialization:jest.fn().mockResolvedValue({code:'NO_HIM_BRAIN_CONTEXT'}),evaluateAndWriteMemory:jest.fn().mockResolvedValue({decision:'SKIP',reason:'NO_SUPPORTED_EXPLICIT_PATTERN'}),evaluateGenerationEligibility:jest.fn().mockResolvedValue({eligibility:{status:'NOT_ELIGIBLE',reason:'NO_TRIGGER'}}),readHimHypothesisGenerationContext:jest.fn().mockResolvedValue(himContext()),generateHypothesisCandidatePlan:jest.fn(),evaluateHypothesisConfidence:jest.fn(),applyAuthorizedHypothesisUpdate:jest.fn()}as unknown as jest.Mocked<BackgroundIntelligenceEnrichmentService>;const extraction={extract:jest.fn()}as unknown as jest.Mocked<HypothesisGenerationIntentExtractionService>;const assembler={assemble:jest.fn()}as unknown as jest.Mocked<HypothesisGenerationRequestAssemblerService>;const generator={generate:jest.fn()}as BoundHypothesisCandidateGenerator;const association={prepare:jest.fn(),proposeAndAuthorize:jest.fn()}as unknown as jest.Mocked<ModelAssistedHypothesisAssociationService>;const budgetTelemetry={recordPostResponseProviderBudget:jest.fn()}as unknown as jest.Mocked<TelemetryService>;const providerBudget=new PostResponseProviderBudgetService(budgetTelemetry);return{ledger,enrichment,association,extraction,assembler,budgetTelemetry,providerBudget,service:new PostResponseIntelligenceDispatcherService(ledger,authority,enrichment,extraction,assembler,generator,association,providerBudget,overrides.telemetry,overrides.understanding as never)};};
  const intent=()=>({problem:{text:'Why do I repeat this pattern?',source:'CURRENT_USER_TURN' as const,sourceTurnId:id.turn},domain:'GENERAL' as const,scope:{kind:'CONVERSATION_SESSION' as const,sessionId:id.session,serialized:`CONVERSATION_SESSION:${id.session}`},evidenceIds:[`memory:${id.evidence}`]});
  const eligible=()=>({eligibility:{status:'ELIGIBLE',reason:'TRIGGER_AND_EVIDENCE_AVAILABLE'},triggerClassification:{status:'TRIGGERED',reason:'RECURRING_PATTERN'},eligibleEvidence:[{evidenceId:`memory:${id.evidence}`,originatingMemoryId:id.evidence}]});
  const eligibleRun=(s:ReturnType<typeof setup>)=>{s.enrichment.evaluateGenerationEligibility.mockResolvedValue(eligible() as never);s.assembler.assemble.mockReturnValue({status:'READY',request:{problem:intent().problem.text,domain:'GENERAL',scope:intent().scope.serialized,evidenceIds:intent().evidenceIds}} as never);s.enrichment.generateHypothesisCandidatePlan.mockResolvedValue({code:'NO_ACCEPTED_CANDIDATES'} as never);return s;};
@@ -1102,24 +1105,62 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    for(const mock of [s.ledger.claim,s.ledger.completeAssociation,s.ledger.completeIntent,s.ledger.completeCandidateProvider,s.ledger.persistHypothesisGeneration,s.ledger.executeConfidenceBatch,s.ledger.completeUnderstandingCapture])
     for(const call of (mock as jest.Mock).mock.calls)expect(call[call.length-1]).toBe(2);});
 
-  it.each(['UNDERSTANDING_CAPTURE_PROVIDER','ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('C-16 - a recovered %s interrupted AGAIN ends durably at <EFFECT>_RECOVERY_EXHAUSTED with zero provider calls: there is no third request',async effect=>{
+  // Task 6 OC (0230) supersedes "there is no third request": an exhausted effect is RE-DRIVEN automatically by the current
+  // owner's delivery - the database clears the used recovery under the fence - and recovered ONCE more through the same
+  // re-claim and the same QIR-005 recovery slot, reconstructed from the re-read durable ledger.
+  it.each(['UNDERSTANDING_CAPTURE_PROVIDER','ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('Task 6 OC - a recovered %s interrupted AGAIN is re-driven automatically: exactly one more request, and the execution completes',async effect=>{
    const s=arrangeInterrupted(effect,3,1);
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
-   expect(callsOf(s)).toEqual({association:0,intent:0,candidate:0,capture:0});
-   expect(s.ledger.reclaim).not.toHaveBeenCalled();
-   expect(s.ledger.claim).not.toHaveBeenCalled();
-   expect(s.enrichment.readCanonicalSourceTurn).not.toHaveBeenCalled();
-   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT',`${effect}_RECOVERY_EXHAUSTED`,3);});
+   expect(s.ledger.redriveRecoveryAutomatically).toHaveBeenCalledTimes(1);
+   expect(s.ledger.redriveRecoveryAutomatically).toHaveBeenCalledWith(id.execution,effect,3);
+   // The re-drive is decided BEFORE the budget is rebuilt: the effects are re-read once more.
+   expect((s.ledger.effects as jest.Mock).mock.calls.length).toBeGreaterThanOrEqual(2);
+   expect(callsOf(s)[providerKey[effect]]).toBe(1);
+   expect(s.ledger.reclaim).toHaveBeenCalledTimes(1);
+   expect(s.ledger.reclaim).toHaveBeenCalledWith(id.execution,effect,3);
+   expect(decisionsFor(s,'AUTHORIZED').filter(key=>key===effect)).toEqual([effect]);
+   expect(decisionsFor(s,'EXHAUSTED')).toEqual([]);
+   expect(s.ledger.finish).toHaveBeenCalledTimes(1);
+   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',3);});
 
-  it.each(['UNDERSTANDING_CAPTURE_PROVIDER','ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('C-16 - an interruption DURING the recovery of %s ends the execution durably at once (one extra call, never two)',async effect=>{
-   const s=arrangeInterrupted(effect,2);
+  it.each([['DELIVERY_CEILING',true],['NOT_EXHAUSTED',true],['FENCED',false]] as const)('Task 6 OC - the database answers the automatic re-drive %s: no provider request; exhausted durably unless fenced',async(answer,terminal)=>{
+   const s=arrangeInterrupted('INTENT_PROVIDER',3,1);(s.ledger.redriveRecoveryAutomatically as jest.Mock).mockResolvedValue(answer);
+   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
+   expect(providerCalls(s).intent).toBe(0);
+   expect(s.ledger.reclaim).not.toHaveBeenCalled();
+   expect(s.enrichment.readCanonicalSourceTurn).not.toHaveBeenCalled();
+   if(terminal)expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','INTENT_PROVIDER_RECOVERY_EXHAUSTED',3);
+   else expect(s.ledger.finish).not.toHaveBeenCalled();});
+
+  it('Task 6 OC - a database failure of the automatic re-drive is not swallowed (the delivery is retried, nothing is finished)',async()=>{
+   const s=arrangeInterrupted('INTENT_PROVIDER',3,1);(s.ledger.redriveRecoveryAutomatically as jest.Mock).mockRejectedValue(new Error('POST_RESPONSE_DATABASE_UNAVAILABLE'));
+   await expect(s.service.dispatch(JSON.stringify(event()))).rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
+   expect(providerCalls(s).intent).toBe(0);
+   expect(s.ledger.finish).not.toHaveBeenCalled();});
+
+  const interruptDuringRecovery=(s:ReturnType<typeof withCapture>,effect:keyof typeof providerKey)=>{
+   if(effect==='UNDERSTANDING_CAPTURE_PROVIDER')s.ledger.completeUnderstandingCapture.mockRejectedValue(lostRoundTrip());
+   else if(effect==='ASSOCIATION_PROVIDER')s.association.proposeAndAuthorize.mockRejectedValue(new HypothesisEvidenceAssociationProviderError('UNAVAILABLE'));
+   else if(effect==='INTENT_PROVIDER')s.extraction.extract.mockRejectedValue(lostRoundTrip());
+   else s.enrichment.generateHypothesisCandidatePlan.mockRejectedValue(new HypothesisCandidateGeneratorError('UNAVAILABLE'));};
+  // Task 6 OC (0230): an interruption DURING the recovery is left recoverable (non-ACK, the existing delivery cadence) - the
+  // next delivery re-drives it automatically. Only where that next delivery would be 0022's last (attempt 5) does it end now.
+  it.each(['UNDERSTANDING_CAPTURE_PROVIDER','ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('Task 6 OC - an interruption DURING the recovery of %s is left for the next delivery (one extra call, nothing finished)',async effect=>{
+   const s=arrangeInterrupted(effect,2);interruptDuringRecovery(s,effect);
+   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(false);
+   expect(callsOf(s)[providerKey[effect]]).toBe(1);
+   expect(s.ledger.redriveRecoveryAutomatically).not.toHaveBeenCalled();
+   expect(s.ledger.finish).not.toHaveBeenCalled();});
+
+  it.each(['UNDERSTANDING_CAPTURE_PROVIDER','ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('C-16 / Task 6 OC - an interruption DURING the recovery of %s at attempt 4 ends the execution durably at once: no delivery below the ceiling remains',async effect=>{
+   const s=arrangeInterrupted(effect,4);
    if(effect==='UNDERSTANDING_CAPTURE_PROVIDER')s.ledger.completeUnderstandingCapture.mockRejectedValue(lostRoundTrip());
    else if(effect==='ASSOCIATION_PROVIDER')s.association.proposeAndAuthorize.mockRejectedValue(new HypothesisEvidenceAssociationProviderError('UNAVAILABLE'));
    else if(effect==='INTENT_PROVIDER')s.extraction.extract.mockRejectedValue(lostRoundTrip());
    else s.enrichment.generateHypothesisCandidatePlan.mockRejectedValue(new HypothesisCandidateGeneratorError('UNAVAILABLE'));
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
    expect(callsOf(s)[providerKey[effect]]).toBe(1);
-   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT',`${effect}_RECOVERY_EXHAUSTED`,2);});
+   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT',`${effect}_RECOVERY_EXHAUSTED`,4);});
 
   // Review F1: only a GENUINE interruption reaches the recovery. A typed deterministic failure - the provider's
   // INVALID_STRUCTURED_OUTPUT / PROVIDER_ERROR, a database refusal, an untyped error - quarantines at once at the effect's
@@ -1157,12 +1198,19 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','HYPOTHESIS_PERSISTENCE',1);});
   it('C-16 F3 - the exhausted terminal is observable: one content-free counter with the effect, beside the durable stage',async()=>{
    const telemetry={recordOperationalOutcome:jest.fn()} as unknown as TelemetryService;
-   const s=asAttempt(maximalRun(setup({effects:[...before.CANDIDATE_PROVIDER(),interruptedBy('CANDIDATE_PROVIDER',1,null)],confidence:singleTargetConfidence(),telemetry})),2);
+   const s=asAttempt(maximalRun(setup({effects:[...before.CANDIDATE_PROVIDER(),interruptedBy('CANDIDATE_PROVIDER',3,null)],confidence:singleTargetConfidence(),telemetry})),4);
    s.enrichment.generateHypothesisCandidatePlan.mockRejectedValue(new HypothesisCandidateGeneratorError('TIMEOUT'));
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
    const recorded=(telemetry.recordOperationalOutcome as jest.Mock).mock.calls.filter(([domain])=>domain==='POST_RESPONSE_EFFECT_RECOVERY');
    expect(recorded).toEqual([['POST_RESPONSE_EFFECT_RECOVERY','candidate_provider','reclaimed'],['POST_RESPONSE_EFFECT_RECOVERY','candidate_provider','exhausted']]);
-   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','CANDIDATE_PROVIDER_RECOVERY_EXHAUSTED',2);});
+   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','CANDIDATE_PROVIDER_RECOVERY_EXHAUSTED',4);});
+  it('Task 6 OC - the automatic re-drive is observable: one content-free redriven counter with the effect, before the re-claim',async()=>{
+   const telemetry={recordOperationalOutcome:jest.fn()} as unknown as TelemetryService;
+   const s=asAttempt(maximalRun(setup({effects:[...before.CANDIDATE_PROVIDER(),interruptedBy('CANDIDATE_PROVIDER',2,1)],confidence:singleTargetConfidence(),telemetry})),3);
+   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
+   const recorded=(telemetry.recordOperationalOutcome as jest.Mock).mock.calls.filter(([domain])=>domain==='POST_RESPONSE_EFFECT_RECOVERY');
+   expect(recorded).toEqual([['POST_RESPONSE_EFFECT_RECOVERY','candidate_provider','redriven'],['POST_RESPONSE_EFFECT_RECOVERY','candidate_provider','reclaimed']]);
+   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',3);});
 
   it.each([['FENCED',false],['NOT_CLAIMED',false],['RECOVERY_EXHAUSTED',true]] as const)('C-16 - the database answers the re-claim %s: no provider request is made',async(answer,terminal)=>{
    const s=arrangeInterrupted('INTENT_PROVIDER',2);(s.ledger.reclaim as jest.Mock).mockResolvedValue(answer);
@@ -1182,8 +1230,16 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',2);
    const again=asAttempt(maximalRun(setup({effects:[...before.CANDIDATE_PROVIDER(),candidateEffect(),interruptedBy('HYPOTHESIS_PERSISTENCE',2,1)],confidence:singleTargetConfidence()})),3);
    await again.service.dispatch(JSON.stringify(event()));
-   expect(again.ledger.persistHypothesisGeneration).not.toHaveBeenCalled();
-   expect(again.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','HYPOTHESIS_PERSISTENCE_RECOVERY_EXHAUSTED',3);});
+   // Task 6 OC (0230): interrupted again, it is re-driven automatically and re-run once more - still no provider call.
+   expect(again.ledger.redriveRecoveryAutomatically).toHaveBeenCalledWith(id.execution,'HYPOTHESIS_PERSISTENCE',3);
+   expect(providerCalls(again)).toEqual({association:0,intent:0,candidate:0});
+   expect(again.ledger.persistHypothesisGeneration).toHaveBeenCalledWith(id.execution,3);
+   expect(again.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',3);
+   const ceiling=asAttempt(maximalRun(setup({effects:[...before.CANDIDATE_PROVIDER(),candidateEffect(),interruptedBy('HYPOTHESIS_PERSISTENCE',4,3)],confidence:singleTargetConfidence()})),5);
+   await ceiling.service.dispatch(JSON.stringify(event()));
+   expect(ceiling.ledger.persistHypothesisGeneration).not.toHaveBeenCalled();
+   expect(ceiling.ledger.redriveRecoveryAutomatically).not.toHaveBeenCalled();
+   expect(ceiling.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','EFFECT_RECOVERY',5);});
 
   // A2: MEMORY_WRITE is never blindly replayed - the durable outcome decides.
   const memoryInterrupted=(recovery:unknown,recoveredFrom:number|null=null)=>{const s=asAttempt(maximalRun(setup({effects:[interruptedBy('MEMORY_WRITE',1,recoveredFrom)],confidence:singleTargetConfidence()})),recoveredFrom===null?2:3);(s.ledger.recoverMemoryWrite as jest.Mock).mockResolvedValue(recovery);return s;};
@@ -1210,15 +1266,31 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    expect((s.enrichment.evaluateAndWriteMemory as jest.Mock).mock.calls[0][2]).toBe(2);
    expect(s.ledger.completeMemory).toHaveBeenCalledWith(id.execution,expect.objectContaining({decision:'WRITE'}),2);
    expect(claimsFor(s,'MEMORY_WRITE')).toBe(0);});
-  it('C-16 A2 - a recovery interrupted again asks the durable state once more (a committed write still completes), and otherwise ends at MEMORY_WRITE_RECOVERY_EXHAUSTED',async()=>{
+  it('C-16 A2 / Task 6 OC - a recovery interrupted again asks the durable state once more (a committed write still completes); nothing committed is re-driven automatically and decided again',async()=>{
    const committed=memoryInterrupted({outcome:'COMPLETED',disposition:'CURRENT',freshEvidenceId:`memory:${id.evidence}`},1);
    await committed.service.dispatch(JSON.stringify(event()));
    expect(committed.ledger.recoverMemoryWrite).toHaveBeenCalledWith(id.execution,3);
    expect(committed.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',3);
-   const exhausted=memoryInterrupted({outcome:'RECOVERY_EXHAUSTED'},1);
-   await expect(exhausted.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
-   expect(exhausted.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();
-   expect(exhausted.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','MEMORY_WRITE_RECOVERY_EXHAUSTED',3);});
+   expect(committed.ledger.redriveRecoveryAutomatically).not.toHaveBeenCalled();
+   const redriven=memoryInterrupted({outcome:'RECOVERY_EXHAUSTED'},1);
+   (redriven.ledger.recoverMemoryWrite as jest.Mock).mockResolvedValueOnce({outcome:'RECOVERY_EXHAUSTED'}).mockResolvedValueOnce({outcome:'RECLAIMED'});
+   await expect(redriven.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
+   expect(redriven.ledger.redriveRecoveryAutomatically).toHaveBeenCalledWith(id.execution,'MEMORY_WRITE',3);
+   expect(redriven.ledger.recoverMemoryWrite).toHaveBeenCalledTimes(2);
+   // The writer re-runs ONCE, fenced by this attempt; it re-checks the person's state at its own commit (0152).
+   expect(redriven.enrichment.evaluateAndWriteMemory).toHaveBeenCalledTimes(1);
+   expect((redriven.enrichment.evaluateAndWriteMemory as jest.Mock).mock.calls[0][2]).toBe(3);
+   // Where the database refuses the re-drive, the execution ends exhausted and nothing is written.
+   for(const answer of ['DELIVERY_CEILING','NOT_EXHAUSTED'] as const){
+    const refused=memoryInterrupted({outcome:'RECOVERY_EXHAUSTED'},1);(refused.ledger.redriveRecoveryAutomatically as jest.Mock).mockResolvedValue(answer);
+    await expect(refused.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
+    expect(refused.ledger.recoverMemoryWrite).toHaveBeenCalledTimes(1);
+    expect(refused.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();
+    expect(refused.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','MEMORY_WRITE_RECOVERY_EXHAUSTED',3);}
+   const fenced=memoryInterrupted({outcome:'RECOVERY_EXHAUSTED'},1);(fenced.ledger.redriveRecoveryAutomatically as jest.Mock).mockResolvedValue('FENCED');
+   await expect(fenced.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
+   expect(fenced.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();
+   expect(fenced.ledger.finish).not.toHaveBeenCalled();});
   it('C-16 A2 - a stale owner of the recovery (FENCED / NOT_CLAIMED) writes nothing and finishes nothing',async()=>{
    for(const outcome of ['FENCED','NOT_CLAIMED']){
     const s=memoryInterrupted({outcome});

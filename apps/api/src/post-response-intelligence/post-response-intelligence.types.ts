@@ -35,6 +35,11 @@ export type ReclaimableIntelligenceEffect=Exclude<RecoverableIntelligenceEffect,
 /** reclaim_post_response_intelligence_effect_v1: RECLAIMED (this attempt now holds the effect), RECOVERY_EXHAUSTED (the one recovery was used and the effect was interrupted again), NOT_CLAIMED (nothing to take over), FENCED (this attempt is not the current owner). */
 export const EFFECT_RECLAIM_OUTCOMES=['RECLAIMED','RECOVERY_EXHAUSTED','NOT_CLAIMED','FENCED']as const;
 export type EffectReclaimOutcome=typeof EFFECT_RECLAIM_OUTCOMES[number];
+/** CTKL-01 Task 6 OC outcome 2 (0230): redrive_post_response_recovery_automatically_v1 - the current owner's automatic re-drive of its exhausted effect. REDRIVEN: the used recovery was cleared under the fence and audited (origin AUTOMATIC); this delivery now recovers the effect once through the unchanged 0224 commands. FENCED: not the current owner of a RUNNING execution. DELIVERY_CEILING: 0022's last attempt, where nothing is recovered. NOT_EXHAUSTED: nothing to re-drive (or a committed MEMORY_WRITE, which completes from its durable outcome). */
+export const AUTOMATIC_REDRIVE_OUTCOMES=['REDRIVEN','FENCED','DELIVERY_CEILING','NOT_EXHAUSTED']as const;
+export type AutomaticRedriveOutcome=typeof AUTOMATIC_REDRIVE_OUTCOMES[number];
+/** 0022's attempt cap (attempt_count CHECK 1..5, LEAST(attempt_count + 1, 5)): the fence epoch saturates there, so the delivery at this attempt recovers nothing (0224 W F8) and no automatic re-drive is honoured at it (0230). */
+export const POST_RESPONSE_DELIVERY_CEILING=5;
 /** recover_post_response_memory_write_v1 (A2): what the durable state says about an interrupted MEMORY_WRITE. COMPLETED: the write had committed and the effect is now completed from the Memory's CURRENT standing (a fresh Evidence reference only when it is still current); RECLAIMED: nothing committed - this attempt holds the effect and runs the writer again. */
 // ENDED (review R2-PO1): the standing is CURRENT but the person ended the fact - a recovery never hands it out as fresh.
 export const MEMORY_WRITE_RECOVERY_DISPOSITIONS=['NOT_COMMITTED','CURRENT','WITHDRAWN','CORRECTED','LAPSED','NOT_SELF','UNATTRIBUTED','OTHER','ENDED']as const;

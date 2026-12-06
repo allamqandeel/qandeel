@@ -198,6 +198,7 @@ interface Execution { id: string; turnId: string; state: 'RUNNING' | 'COMPLETED'
 class FakeLedger {
   readonly byTurn = new Map<string, Execution>();
   reclaims = 0;
+  automaticRedrives = 0;
   private readonly byId = new Map<string, Execution>();
   private async rpc<T>(work: () => T): Promise<T> { await sleep(DB_MS); return work(); }
   /** CTKL-01 Addendum D: a clock-advancing write - ONE RPC (no lease around it), recorded by `onWrite`. */
@@ -256,6 +257,17 @@ class FakeLedger {
       if (held && held.recoveredFrom !== null) return 'RECOVERY_EXHAUSTED';
       execution.claims.set(key, { claimAttempt: attempt, recoveredFrom: held?.claimAttempt ?? 0 }); this.reclaims++;
       return 'RECLAIMED';
+    }),
+    // Task 6 OC (0230 redrive_post_response_recovery_automatically_v1): the current owner's automatic re-drive of an effect whose
+    // one recovery an EARLIER attempt used; never at the 0022 ceiling; never for a committed Memory write.
+    redriveRecoveryAutomatically: (id: string, key: string, attempt: number) => this.rpc(() => {
+      const execution = this.owner(id, attempt); if (!execution) return 'FENCED';
+      if (attempt >= 5) return 'DELIVERY_CEILING';
+      const held = execution.claims.get(key);
+      if (execution.effects.get(key)?.state !== 'CLAIMED' || !held || held.recoveredFrom === null || held.claimAttempt >= attempt) return 'NOT_EXHAUSTED';
+      if (key === 'MEMORY_WRITE' && execution.memory) return 'NOT_EXHAUSTED';
+      execution.claims.set(key, { claimAttempt: held.claimAttempt, recoveredFrom: null }); this.automaticRedrives++;
+      return 'REDRIVEN';
     }),
     // CTKL-01 C-16 A2 (0224 recover_post_response_memory_write_v1): the durable outcome decides; never a blind replay.
     recoverMemoryWrite: (id: string, attempt: number) => this.rpc(() => {
@@ -371,6 +383,8 @@ interface Result {
   readonly maxCallsPerStageTurn: number;
   /** CTKL-01 C-16: durable re-claims (one per recovered interrupted effect), fenced stale commands, Memories written. */
   readonly recoveries: number;
+  /** Task 6 OC (0230): automatic re-drives of an exhausted recovery (at most two per execution). */
+  readonly automaticRedrives: number;
   readonly fencedRefusals: number;
   readonly memoriesWritten: number;
   readonly deferredByGate: number;
@@ -520,7 +534,7 @@ async function simulate(label: string, scenario: Scenario): Promise<Result> {
     overlappingDispatches,
     duplicateProviderCalls: [...providerCalls.values()].filter(count => count > 1).length,
     maxCallsPerStageTurn: Math.max(0, ...providerCalls.values()),
-    recoveries: ledger.reclaims, fencedRefusals: ledger.fenced.refused, memoriesWritten: ledger.memoriesWritten,
+    recoveries: ledger.reclaims, automaticRedrives: ledger.automaticRedrives, fencedRefusals: ledger.fenced.refused, memoriesWritten: ledger.memoriesWritten,
     deferredByGate,
     maxOutstanding: stream.stats.maxOutstanding,
     maxLagMs: Math.max(...stream.turns.map(turn => (turn.ackedAt ?? Number.POSITIVE_INFINITY) - turn.publishedAt)),
@@ -611,14 +625,18 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
   });
 
   // RE-ANCHORED by CTKL-01 C-16: a timed-out candidate call is an interruption; the next delivery re-runs it ONCE through the
-  // recovery slot. The measured latency is deterministic per turn here, so the one recovery times out too and the turn ends
-  // durably at CANDIDATE_PROVIDER_RECOVERY_EXHAUSTED - exactly two requests, never a third. At 10 s nothing is interrupted.
-  it('the measured GPT-6 Luna latencies: at 5 s the slower candidate calls are recovered once and then end durably (knowledge lost), at 10 s every turn completes', async () => {
+  // recovery slot. RE-ANCHORED by Task 6 OC (0230): a recovery that times out again is re-driven automatically by the next
+  // delivery, at most twice (attempts 3 and 4), and at attempt 4 - where no delivery below 0022's ceiling remains - the
+  // interruption ends the turn durably. The measured latency is deterministic per turn here (every request is slower than
+  // the timeout), so the bound is what is visible: four requests per slow turn, never a fifth, then the same durable end
+  // (knowledge lost). At 10 s nothing is interrupted.
+  it('the measured GPT-6 Luna latencies: at 5 s the slower candidate calls are recovered, re-driven twice and then end durably (four requests, knowledge lost), at 10 s every turn completes', async () => {
     const at5 = await simulate('1 instance, live call, measured latencies, candidate timeout 5 s', { instances: 1, liveCall: true, ...LIVE_CALL, candidateTimeoutMs: 5_000, latency: measured });
     expect(at5.byOutcome).toEqual({ 'COMPLETED/COMPLETED/DONE': 2, 'QUARANTINED/INDETERMINATE_EFFECT/CANDIDATE_PROVIDER_RECOVERY_EXHAUSTED': 4 });
-    expect(at5.maxCallsPerStageTurn).toBe(2);
+    expect(at5.maxCallsPerStageTurn).toBe(4);
     expect(at5.duplicateProviderCalls).toBe(4);
-    expect(at5.recoveries).toBe(4);
+    expect(at5.recoveries).toBe(12);
+    expect(at5.automaticRedrives).toBe(8);
     expect(at5.memoriesWritten).toBe(LIVE_CALL.turns);
     const at10 = await simulate('1 instance, live call, measured latencies, candidate timeout 10 s', { instances: 1, liveCall: true, ...LIVE_CALL, candidateTimeoutMs: 10_000, latency: measured });
     expectNoLossNoOverlap(at10);

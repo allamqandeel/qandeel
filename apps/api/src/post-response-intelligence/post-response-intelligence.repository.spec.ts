@@ -357,6 +357,19 @@ describe('PostResponseIntelligenceRepository fenced recovery transport (0224)', 
     }
   });
 
+  it('Task 6 OC - redriveRecoveryAutomatically (0230): the four typed answers, and a transport failure on anything else', async () => {
+    const repo = new PostResponseIntelligenceRepository();
+    for (const answer of ['REDRIVEN', 'FENCED', 'DELIVERY_CEILING', 'NOT_EXHAUSTED'] as const) {
+      const mock = respond(answer);
+      await expect(repo.redriveRecoveryAutomatically(executionId, 'MEMORY_WRITE', 3)).resolves.toBe(answer);
+      expect(sent(mock)).toEqual([['rpc/redrive_post_response_recovery_automatically_v1', { p_execution_id: executionId, p_effect_key: 'MEMORY_WRITE', p_attempt: 3 }]]);
+    }
+    for (const wrong of ['RECLAIMED', 'REDRIVE_PENDING', true, null, ['REDRIVEN']]) {
+      respond(wrong);
+      await expect(repo.redriveRecoveryAutomatically(executionId, 'INTENT_PROVIDER', 3)).rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
+    }
+  });
+
   it('recoverMemoryWrite: committed -> COMPLETED from the CURRENT standing; not committed -> RECLAIMED; strict otherwise', async () => {
     const repo = new PostResponseIntelligenceRepository();
     const row = (outcome: unknown, result_reference: unknown, disposition: unknown) => [{ outcome, result_reference, disposition }];

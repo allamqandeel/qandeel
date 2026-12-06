@@ -133,10 +133,14 @@ export const POST_RESPONSE_PROVIDER_CALL_BUDGET_V2 = 4;
  * conservative rule: the bound is one re-claim per effect, so at most two requests per effect, never one more); the
  * accounting rows (AI-COST) record what was actually emitted. Like the slots, it is a compile-time constant, scoped to
  * the durable execution, reconstructed from durable state alone (0224's recovered_from_attempt) and never raised at
- * runtime. An effect whose recovery slot is spent and that is interrupted again ends the execution durably (QUARANTINED
- * at <EFFECT>_RECOVERY_EXHAUSTED) - there is no automatic third request. Only an audited operator re-drive
- * (redrive_post_response_recovery_v1) grants that effect one further recovery, one per call, bounded by the delivery
- * ceiling (at most two in an execution's life).
+ * runtime. An effect whose recovery slot is spent and that is interrupted again is RE-DRIVEN by the database (Task 6
+ * OC, 0230): the next delivery's current owner asks redrive_post_response_recovery_automatically_v1, which clears that
+ * used recovery under the fence and audits it, and the budget is then reconstructed from the re-read durable state - so
+ * the one recovery slot is granted again by durable state, never raised here. One re-drive per delivery, only at
+ * attempts 3 and 4 (never at 0022's ceiling 5): at most two in an execution's life, 0224's re-drive bound, hence at most
+ * four requests per provider effect, each an AI-COST row. At the ceiling the execution ends durably (QUARANTINED at
+ * <EFFECT>_RECOVERY_EXHAUSTED or EFFECT_RECOVERY); the audited operator re-drive (redrive_post_response_recovery_v1)
+ * stays the override for an execution that ended so.
  */
 export const POST_RESPONSE_PROVIDER_RECOVERY_BUDGET_V1 = POST_RESPONSE_PROVIDER_EFFECTS_V2.length;
 

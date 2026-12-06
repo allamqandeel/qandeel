@@ -84,10 +84,10 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
  ['PERSONAL_EVIDENCE_TRUTH_MAINTENANCE',new Map([['withdrawal_reevaluate',new Set(['success',...OPERATION_FAILURES])]])],
  // CTKL-01 C-16 (0224, review F3): the bounded recovery of an interrupted post-response effect, one operation per
  // recoverable effect key. reclaimed: this delivery took the effect over once; exhausted: the one recovery was itself
- // interrupted and the execution ended at <EFFECT>_RECOVERY_EXHAUSTED (re-drivable by the operator command). Outcome
- // classes only - never an execution, person, turn, payload or error.
+ // interrupted and the execution ended at <EFFECT>_RECOVERY_EXHAUSTED (re-drivable by the operator command); redriven (0230):
+ // the current owner re-drove its exhausted effect automatically and recovers it once more. Outcome classes only - never an execution, person, turn, payload or error.
  ['POST_RESPONSE_EFFECT_RECOVERY',new Map(['memory_write','intent_provider','candidate_provider','association_provider','hypothesis_persistence','understanding_capture_provider']
-  .map((op):[string,ReadonlySet<string>]=>[op,new Set(['reclaimed','exhausted'])]))],
+  .map((op):[string,ReadonlySet<string>]=>[op,new Set(['reclaimed','exhausted','redriven'])]))],
  // AI-COST-01: the accounting ledger's own health scan (migration 0135 operations summary).
  ['AI_USAGE_ACCOUNTING',new Map([['operations_scan',new Set(['success',...OPERATION_FAILURES])]])],
  // A3-02: the platform dispatcher (migration 0137). Finite outcome classes only - never a user, item, device, token,
