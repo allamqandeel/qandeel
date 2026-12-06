@@ -631,7 +631,9 @@ function attributionViolations(world) {
     || !/const attribution = \{ userId: channel\.userId, sessionId: channel\.sessionId \};\s*return \{ evaluate: \(input, signal\) => runWithAiUsageAttribution\(attribution, \(\) => evaluator\.evaluate\(input, signal\)\) \};/u.test(attention)) {
     out.push('the provisional attention evaluation is not attributed to the call connection\'s payer and Session alone');
   }
-  if (!/return runWithAiUsageAttribution\(\{ userId: claim\.userId, sessionId, sourceTurnId: claim\.turnId \}, \(\) => this\.establishAttributed\(sessionId, claim\)\);/u.test(ts(world.callAnalysisWorker))) {
+  // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 T6-B (migration 0229, the claim-fenced commit; declared): the attributed
+  // establishment also carries the worker's claim token (the commit fence); the attribution itself is unchanged.
+  if (!/return runWithAiUsageAttribution\(\{ userId: claim\.userId, sessionId, sourceTurnId: claim\.turnId \}, \(\) => this\.establishAttributed\(sessionId, claim, token\)\);/u.test(ts(world.callAnalysisWorker))) {
     out.push('the call analysis item is not attributed to its claim\'s payer, Session and turn');
   }
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (the Analysis Execution Architecture correction, Addendum A-4; declared):
@@ -970,7 +972,7 @@ const PLANTED = [
   // CALL-ATTR-01: the two call-path entries the HONOR session found unattributed, and the wrong identities they could carry.
   ['attribution: the provisional attention evaluation is unattributed', 'attributionViolations', () => plant('attentionModule', 'evaluator: attributedEvaluator(parts.evaluator, channel),', 'evaluator: parts.evaluator,')],
   ['attribution: provisional attention invents a source turn', 'attributionViolations', () => plant('attentionModule', 'const attribution = { userId: channel.userId, sessionId: channel.sessionId };', 'const attribution = { userId: channel.userId, sessionId: channel.sessionId, sourceTurnId: channel.callId };')],
-  ['attribution: the call analysis item is unattributed', 'attributionViolations', () => plant('callAnalysisWorker', 'return runWithAiUsageAttribution({ userId: claim.userId, sessionId, sourceTurnId: claim.turnId }, () => this.establishAttributed(sessionId, claim));', 'return this.establishAttributed(sessionId, claim);')],
+  ['attribution: the call analysis item is unattributed', 'attributionViolations', () => plant('callAnalysisWorker', 'return runWithAiUsageAttribution({ userId: claim.userId, sessionId, sourceTurnId: claim.turnId }, () => this.establishAttributed(sessionId, claim, token));', 'return this.establishAttributed(sessionId, claim, token);')],
   ['attribution: the call analysis item is charged to the wrong turn', 'attributionViolations', () => plant('callAnalysisWorker', 'sourceTurnId: claim.turnId }, () => this.establishAttributed', 'sourceTurnId: claim.assistantTurnId ?? claim.turnId }, () => this.establishAttributed')],
 ];
 

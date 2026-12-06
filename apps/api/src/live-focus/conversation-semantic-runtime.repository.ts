@@ -17,7 +17,7 @@
 // any status-only transport error stay what they are. No Home coordinate,
 // LF label, SP or same-SP sequence crosses this boundary as authority.
 
-import { DataApiError, readDataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
+import { DataApiError, readDataApiUpstreamIdentity, type DataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
 import type { ConversationTurn } from '../conversation/conversation.types';
 import type { SemanticFailureClass } from './semantic-failure-class';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
@@ -166,9 +166,14 @@ const EXCHANGE_ORDER: Readonly<Record<string, CallHalfOrderError['reason']>> = {
   CALL_ANALYSIS_NOT_HOLDER: 'NOT_HOLDER',
   EXCHANGE_OUT_OF_ORDER: 'OUT_OF_ORDER',
 };
+/** The upstream identity of a Data API refusal, read in ONE place (the repository's single reader). */
+function upstreamIdentity(error: unknown): DataApiUpstreamIdentity | null {
+  return error instanceof DataApiError ? readDataApiUpstreamIdentity(error) : null;
+}
 function typedExchange(error: unknown): never {
-  if (error instanceof DataApiError) {
-    const { databaseCode, databaseMessage } = readDataApiUpstreamIdentity(error);
+  const identity = upstreamIdentity(error);
+  if (identity) {
+    const { databaseCode, databaseMessage } = identity;
     if (databaseCode === '55000' && databaseMessage !== undefined && Object.hasOwn(EXCHANGE_ORDER, databaseMessage)) {
       throw new CallHalfOrderError(EXCHANGE_ORDER[databaseMessage]);
     }
@@ -176,8 +181,9 @@ function typedExchange(error: unknown): never {
   return typedStale(error);
 }
 function typedCallHalf(error: unknown): never {
-  if (error instanceof DataApiError) {
-    const { databaseCode, databaseMessage } = readDataApiUpstreamIdentity(error);
+  const identity = upstreamIdentity(error);
+  if (identity) {
+    const { databaseCode, databaseMessage } = identity;
     if (databaseCode === '55000' && databaseMessage !== undefined && Object.hasOwn(CALL_HALF_ORDER, databaseMessage)) {
       throw new CallHalfOrderError(CALL_HALF_ORDER[databaseMessage]);
     }
