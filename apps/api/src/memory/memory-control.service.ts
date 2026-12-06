@@ -432,6 +432,7 @@ export class MemoryControlService {
         break;
       }
     }
+    chosen = await this.preferAtomicFact(turn, pending, chosen, now);
 
     if (pending.kind === 'CORRECT') {
       const original = interpretMemoryControl(pending.clarifiedTurnContent) ?? interpretNaturalReversal(pending.clarifiedTurnContent);
@@ -442,6 +443,42 @@ export class MemoryControlService {
       return this.correction(language, chosen, original.replacement, now, current, pending.commandId, negation, original.asSaid);
     }
     return { ...lifecycleChange(pending.kind, language, chosen), ...answering };
+  }
+
+  /**
+   * CTKL-01 0229 (PO-D3): when the person picks a covered compound (MEMORY_WRITE's multi-clause sentence that 0228 records
+   * as covered by the turn's atomic facts), the command acts on the ONE covering fact the original request's words name,
+   * and the compound follows that fact in the same transaction (0228's settle). Acting on the compound alone would leave
+   * the atomic copy of the corrected or forgotten clause ACTIVE. Anything less than one exact match - no coverage, the read
+   * failing, several or no covering facts named - keeps the person's pick, exactly as before.
+   */
+  private async preferAtomicFact(
+    turn: MemoryControlTurn, pending: PendingMemoryClarification, chosen: MemoryRecord, now: Date,
+  ): Promise<MemoryRecord> {
+    const original = pending.kind === 'CORRECT'
+      ? interpretMemoryControl(pending.clarifiedTurnContent) ?? interpretNaturalReversal(pending.clarifiedTurnContent)
+      : interpretMemoryControl(pending.clarifiedTurnContent);
+    let words: string | undefined;
+    let shared: ReadonlySet<string> | undefined;
+    if (pending.kind === 'CORRECT' && original?.kind === 'CORRECT') {
+      words = original.natural === 'BECAME' ? original.replacement : original.previous;
+      shared = new Set([...distinctiveWords(original.previous)].filter((word) => distinctiveWords(original.replacement).has(word)));
+    } else if ((original?.kind === 'FORGET' || original?.kind === 'DISABLE') && original.kind === pending.kind) {
+      words = original.target;
+    }
+    if (!words) return chosen;
+    let owned: MemoryRecord[];
+    try {
+      const covering = (await this.repository.findCompoundCoverage(turn.accessToken, [chosen.id])).get(chosen.id);
+      if (!covering) return chosen;
+      owned = await this.repository.findOwned(turn.accessToken, turn.userId, covering);
+    } catch {
+      return chosen;
+    }
+    const facts = owned.filter((memory) => memory.user_id === turn.userId
+      && memory.id !== chosen.id && (isCurrent(memory, now) || (pending.kind !== 'CORRECT' && memory.status === 'DISABLED')));
+    const resolution = resolveMemoryTarget(words, facts, shared);
+    return resolution.state === 'RESOLVED' ? resolution.memory : chosen;
   }
 }
 

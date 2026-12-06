@@ -34,6 +34,27 @@ export class MemoryControlRepository {
     return (await this.dataApi.request<MemoryRecord[]>(accessToken, `memories?${query}`)).map(withMemorySubject);
   }
 
+  /**
+   * CTKL-01 0229 (PO-D3): the caller's own compound coverage of these Memories (0228), identifiers only - for each one that
+   * is a covered compound, the atomic facts that cover it. An owner read under the caller's token (auth.uid()).
+   */
+  async findCompoundCoverage(accessToken: string, ids: readonly string[]): Promise<Map<string, string[]>> {
+    if (ids.length === 0) return new Map();
+    if (ids.length > 8 || !ids.every((id) => UUID.test(id))) throw new Error('MEMORY_CONTROL_INVALID_IDENTITY');
+    const rows = await this.dataApi.request<Array<{ compound_memory_id: unknown; covering_memory_ids: unknown }>>(
+      accessToken, 'rpc/get_my_memory_compound_coverage_v1', { method: 'POST', body: JSON.stringify({ p_memory_ids: ids }) });
+    if (!Array.isArray(rows)) throw new Error('MEMORY_CONTROL_COVERAGE_INTEGRITY');
+    const coverage = new Map<string, string[]>();
+    for (const row of rows) {
+      if (typeof row?.compound_memory_id !== 'string' || !ids.includes(row.compound_memory_id) || !Array.isArray(row.covering_memory_ids)
+        || row.covering_memory_ids.length < 2 || !row.covering_memory_ids.every((id) => typeof id === 'string' && UUID.test(id))) {
+        throw new Error('MEMORY_CONTROL_COVERAGE_INTEGRITY');
+      }
+      coverage.set(row.compound_memory_id, row.covering_memory_ids as string[]);
+    }
+    return coverage;
+  }
+
   /** The clarification the IMMEDIATELY preceding user turn of this Session received and nobody has answered. */
   async findPendingClarification(accessToken: string, sessionId: string, sourceTurnId: string): Promise<PendingMemoryClarification | undefined> {
     const rows = await this.dataApi.request<Array<{
