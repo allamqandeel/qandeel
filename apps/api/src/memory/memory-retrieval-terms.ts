@@ -45,6 +45,27 @@ export function memoryRetrievalTerms(value: string): string[] {
   return [...stemmedTokens(value, MEMORY_RETRIEVAL_STOP_WORDS)].filter((term) => term.length <= MAX_RETRIEVAL_TERM_LENGTH);
 }
 
+/**
+ * CTKL-01 0229 (O-2): the QUERY terms of a message for the semantic Memory read - its retrieval terms, then, for each word
+ * carrying the lone preposition proclitic «ل» («لأختي», «لصاحبي», «لمراتي»), the term of the word without it, so "for my
+ * sister" meets a Memory indexed under «أختي». Additive only and query-side only: every term memoryRetrievalTerms gives
+ * is still given first, in its order (the persisted index rows and every other reader of the stem are unchanged); the
+ * index side, which compares terms for equality, needs nothing new.
+ */
+export function memoryQueryTerms(value: string): string[] {
+  const terms = new Set(memoryRetrievalTerms(value));
+  for (const token of normalizeArabicComparison(value).match(/[\p{L}\p{N}]+/gu) ?? []) {
+    const bare = LONE_LAM_PROCLITIC.exec(token)?.[1];
+    if (bare === undefined || MEMORY_RETRIEVAL_STOP_WORDS.has(token) || MEMORY_RETRIEVAL_STOP_WORDS.has(bare)) continue;
+    const variant = lightArabicStem(bare);
+    if (variant.length > 1 && variant.length <= MAX_RETRIEVAL_TERM_LENGTH) terms.add(variant);
+  }
+  return [...terms];
+}
+
+/** «ل» + at least three more Arabic letters, not «لل» (the established stem already strips «لل»). */
+const LONE_LAM_PROCLITIC = /^\u{0644}(?!\u{0644})([\u{0600}-\u{06FF}]{3,})$/u;
+
 /** The bounded index terms of one Memory: its own words first, then its semantic keys; duplicates removed. */
 export function memoryIndexTerms(content: string, keys: ReadonlyArray<string>): string[] {
   const terms = new Set(memoryRetrievalTerms(content));

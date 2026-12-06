@@ -2,6 +2,7 @@ import {
   MAX_MEMORY_CONTEXT_CHARACTERS, MAX_SELECTED_MEMORIES, MEMORY_CANDIDATE_LIMIT,
   MemoryRetrieverService, SEMANTIC_CANDIDATE_LIMIT, selectMemories,
 } from './memory-retriever.service';
+import { memoryIndexTerms } from './memory-retrieval-terms';
 import { MemoryRuntimeService } from './memory-runtime.service';
 import type { MemoryRecord } from './memory.types';
 
@@ -188,6 +189,14 @@ describe('MemoryRetrieverService', () => {
       runtime.retrieveSemanticCandidates.mockResolvedValue([row(memory('old', 'بشتغل مهندس في فودافون.', { updated_at: '2020-01-01T00:00:00.000Z' }), 2, 'EMPLOYER')]);
       const served = await retriever.retrieve('user-a', 'token-a', 'فاكر أنا بشتغل فين؟');
       expect(served.map((item) => item.content)).toContain('بشتغل مهندس في فودافون.');
+    });
+
+    it('CTKL-01 0229 O-2: «لأختي» asks the index with the term a Memory about «أختي» is indexed under', async () => {
+      runtime.retrieveSemanticCandidates.mockResolvedValue([row(memory('sister', 'أختي اسمها لينا', { subject: 'OTHER' }), 1)]);
+      const served = await retriever.retrieve('user-a', 'token-a', 'هجيب هدية لأختي');
+      const terms = runtime.retrieveSemanticCandidates.mock.calls[0][2];
+      expect(terms).toEqual(expect.arrayContaining(memoryIndexTerms('أختي', [])));
+      expect(served.map((item) => item.content)).toEqual(['أختي اسمها لينا']);
     });
 
     it('is fail-soft: an index failure serves the recall path alone', async () => {

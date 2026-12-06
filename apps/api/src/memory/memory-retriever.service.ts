@@ -16,7 +16,7 @@ import {
 } from './personal-knowledge.projection';
 import { MemoryRuntimeService } from './memory-runtime.service';
 import { normalizeArabicComparison } from './arabic-text';
-import { lexicalMemoryTokens, MAX_RETRIEVAL_QUERY_TERMS, memoryRetrievalTerms } from './memory-retrieval-terms';
+import { lexicalMemoryTokens, MAX_RETRIEVAL_QUERY_TERMS, memoryQueryTerms, memoryRetrievalTerms } from './memory-retrieval-terms';
 
 export const MEMORY_CANDIDATE_LIMIT = 32;
 export const MAX_SELECTED_MEMORIES = 4;
@@ -69,7 +69,7 @@ export class MemoryRetrieverService {
   // The semantic path is additive and fail-soft: an index failure serves the recall path alone, never an error.
   async retrieve(userId: string, accessToken: string, content: string): Promise<ReadonlyArray<ModelRouterMemoryContext>> {
     const recall = this.shouldRetrieve(content);
-    const terms = memoryRetrievalTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
+    const terms = memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
     const [knowledge, recent, semantic] = await Promise.all([
       this.knowledge(accessToken),
       recall ? this.runtime.listActiveForUser(userId, accessToken, MEMORY_CANDIDATE_LIMIT) : Promise.resolve([]),
