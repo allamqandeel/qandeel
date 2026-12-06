@@ -108,16 +108,47 @@ Evidence classes: **UNIT** (pure logic), **COMPONENT** (React tree, jest), **PIX
 | AC-14 | Audio / export preserved | Replay audio and export suites unchanged and green; lane-B golden re-anchored for the declared FOLLOW only | PASS (COMPONENT, PIXEL) |
 | AC-15 | No responsiveness regression | Mobile presentation only: no server, runtime, provider or migration change; director pure and O(items) per delivery; fly on the UI thread | PASS (structural + PRODUCTION RUNTIME test) |
 | AC-16 | CURRENT / Shared / Public preserved | `guided` passed only on `PersonalStage`; S5-03B / SHARED-VIS / CURRENT suites and goldens unchanged and green | PASS (COMPONENT) |
-| AC-17 | Android + iOS | §7 | §7 |
+| AC-17 | Android + iOS | Android emulator: Live guided script, manual control and chip (EN + AR), Replay free camera and rejoin (EN) — §7.1; pinch, Arabic Replay: NOT TESTED on device. iOS: World Gate and Replay gate (R-FREE-CAMERA) in CI — §7.2 | Android PASS (EMULATOR); iOS per CI on the PR |
 | AC-18 | Imperfections documented | §8 | PASS |
 
 ## 7. Platform validation
 
-*(Filled from the Android emulator proof and the iOS CI gates — see §7.1 and §7.2.)*
+### 7.1 Android (emulator, EMULATOR evidence)
 
-### 7.1 Android (emulator)
+Emulator and APK:
+- AVD `QANDEEL_API36`, 1080 × 2400.
+- APK `cam01-6c86b017` (sha256 `cf6522db…adc65`), built from `852c9d68` plus the validation root.
+- The APK was built **before the review fixes of `3989c408`**. Review fixes M2 (label fade during a fly), M3 and L1 are
+  not in it; jest covers them.
 
-PENDING.
+The validation root (`apps/mobile/src/integration/__validation__/Cam01ProofRoot.tsx`):
+- is selected only with `CAM01_PROOF=1`, and the Product route cannot reach it (29 root contracts, 470 / 470);
+- mounts the production `CosmosWorldView` with `guided` over the production integration runtime;
+- reads a SYNTHETIC in-memory projection, with no network, backend or provider. Every name is marked "(synthetic)" /
+  «(تجريبي)».
+
+Script:
+1. Three known topics.
+2. A established.
+3. Knowledge added to A.
+4. B ("a personal loss — 1 October", from another conversation) becomes visible.
+5. Relation A–B.
+6. C established.
+
+Evidence folder: `E:\QANDEEL_REPORTS\COSMOS-CAMERA-MOTION-UNIFICATION-01\emu\run\`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Live, timed script (EN): approach A at THREAD; hold when knowledge is added; no move when B appears; reveal A and B with the strand at WORLD, hold, then follow to B at THREAD; frame all at the sixth topic; no chip | **PASS** | `cam01-live-en.mp4`, `en-l0 … en-l5*.png` |
+| Live, manual control (EN and AR): a real swipe keeps the camera, no chip; the relation move waits and the chip appears between Back and Overview; tapping the chip plays the reveal and the chip disappears; the next step is guided again | **PASS** | `cam01-manual-{en,ar}.mp4`, `{en,ar}-m0 … m7*.png` |
+| Replay free camera (EN): a pan shows the chip; a second pan, a seek while playing and a pause keep it; the chip rejoins the guided camera and disappears | **PASS** | `cam01-replay-en.mp4`, `en-r0 … en-r6*.png` |
+| Replay pinch | **NOT TESTED** (adb has no two-finger input; jest covers it) | — |
+| Replay in Arabic; Play from paused while the chip is shown | **NOT TESTED** | — |
+
+Limits:
+- The Live scene is `CosmosWorldView` alone, without `LivingAnalysisMap`'s rail and chrome.
+- The host GPU failed mid-session, so the later runs used a headless SwiftShader emulator: slower, same APK.
+- After a manual take, the live follow does not happen. This is by design: taking the camera clears the guided aim.
 
 ### 7.2 iOS (CI simulator gates)
 
@@ -198,9 +229,19 @@ non-guided worlds are unchanged. Fixed in this change:
 - `label-anchor.test.tsx`: the anchor-call count 2 → 3 (the destination anchor of a guided fly).
 - s7-03 contract, tightened after review: every gesture chain in `ReplayCosmosStage` must carry `.runOnJS(true)`.
 
-## 11. Verification
+## 11. Verification (local; GitHub CI on the pull request)
 
-PENDING (filled at the closing change).
+- **Static checks:** `tsc` (mobile): 0 errors. `eslint` on every changed file: 0.
+- **Mobile jest, full run after the review fixes:** 372 suites; 4582 passed, 3 skipped, 1 failed.
+  - The failure is `s4-03-proof-world.test.tsx`: it timed out at 5 s while the emulator loaded the host.
+  - This task does not touch it (Shared World, `guided` false).
+  - Re-run alone it passed 3 / 3, and it passed in the previous full run (372 / 372 suites, 4582 passed).
+- **Targeted jest after merging the validation root:** 201 / 201 camera / Replay tests; 5 / 5 live-guided.
+- **Root contracts:**
+  - full run on `3989c408`: 1973 / 1973 PASS;
+  - after the validation merge, the 29 contracts that govern validation code: 470 / 470 PASS;
+  - `npm run test:task-closure-governance-contract`: 25 / 25 PASS.
+- **Other evidence:** independent review §8.1; Android emulator §7.1; iOS: CI on the pull request (§7.2).
 
 ## 12. Not done (by the directive)
 
