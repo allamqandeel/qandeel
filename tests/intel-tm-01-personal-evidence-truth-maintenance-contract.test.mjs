@@ -49,6 +49,17 @@ const M0220 = '0220_cross_topic_knowledge_links_01_analysis_execution_v1.sql';
 // interrupted MEMORY_WRITE completes it from the Memory's CANONICAL standing - one call of L1 (one engine, review F6), never
 // the L3 core, and neither is redefined.
 const M0224 = '0224_cross_topic_knowledge_links_01_fenced_effect_recovery_v1.sql';
+// RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 Task 6, FINAL PRODUCT OUTCOME CORRECTION (0229, PO-D7; declared): a Controlled
+// Change of the frozen L1 predicate. 0228 makes a covered compound follow its corrected atomic fact (SUPERSEDED), so L1 read
+// it CORRECTED and L3 tainted, for ever, every Reading that cited it - also the Readings about the clauses the person never
+// touched. 0229 re-creates L1 ONCE: 0213 §7c's body plus exactly ONE line marked '-- CTKL-01 0229 PO-D7', placed before the
+// SUPERSEDED line, under which a compound SUPERSEDED with a memory_compound_dispositions CORRECTED row reads OTHER (neutral:
+// never support, never taint), so a Reading's reliance is decided by its own atomic links. Every other standing, condition
+// and order is 0213's; the L3 core is never named; outside the re-creation L1 is named only as the quoted catalogue signature
+// of its pre-guard and deploy guard (never called). Held to exactly that below; verify-migration-0229 proves the behaviour.
+const M0229 = '0229_cross_topic_knowledge_links_01_memory_integrity_residuals_v1.sql';
+const L1_SIGNATURE = "'public.personal_evidence_standing_v1(uuid,text,timestamp with time zone)'";
+const PO_D7 = '-- CTKL-01 0229 PO-D7';
 const RECORD = 'docs/e2e/QANDEEL_INTEL_TM_01_PERSONAL_EVIDENCE_TRUTH_MAINTENANCE_IMPLEMENTATION_RECORD_v1.md';
 const MARK = ' -- INTEL-TM-01 (0151)';
 const AR = Object.freeze({
@@ -96,7 +107,8 @@ const shipped = Object.freeze({
   m0219: read(`${MIGRATIONS}/${M0219}`),
   m0220: read(`${MIGRATIONS}/${M0220}`),
   m0224: read(`${MIGRATIONS}/${M0224}`),
-  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220 && name !== M0224).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
+  m0229: read(`${MIGRATIONS}/${M0229}`),
+  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220 && name !== M0224 && name !== M0229).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
   api: apiSources(),
   mobileApi: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
   mobileCopy: read('apps/mobile/src/understanding/copy.ts'),
@@ -196,6 +208,22 @@ function migrationViolations(world) {
     || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(m0224)) {
     out.push('0224 does more than call L1 once');
   }
+  // 0229 (CTKL-01 Task 6, PO-D7): one re-creation of L1 = 0213 §7c's body plus exactly one marked line; nothing else.
+  const m0229 = world.m0229.replace(/\r\n/gu, '\n');
+  const l1At0229 = m0229.indexOf('CREATE OR REPLACE FUNCTION public.personal_evidence_standing_v1(');
+  const l1Body0229 = l1At0229 < 0 ? '' : m0229.slice(l1At0229, m0229.indexOf('$$;', l1At0229) + 3);
+  const marked0229 = l1Body0229.split('\n').filter((line) => line.includes(PO_D7));
+  if (!l1Body0229 || m0229.indexOf('CREATE OR REPLACE FUNCTION public.personal_evidence_standing_v1(', l1At0229 + 1) >= 0) out.push('0229 does not carry exactly one re-creation of L1');
+  if (marked0229.length !== 1
+    || !/^\s*WHEN m\.status = 'SUPERSEDED' AND EXISTS \(SELECT 1 FROM public\.memory_compound_dispositions d WHERE d\.compound_memory_id = m\.id AND d\.user_id = m\.user_id AND d\.disposition = 'CORRECTED'\) THEN 'OTHER' -- CTKL-01 0229 PO-D7$/u.test(marked0229[0] ?? '')
+    || code(l1Body0229.split('\n').filter((line) => !line.includes(PO_D7)).join('\n')) !== l1Body0213.replace(/\r\n/gu, '\n')) {
+    out.push('0229 changes L1 beyond its one marked PO-D7 line');
+  }
+  const l1Lines = l1Body0229.split('\n');
+  const markedAt = l1Lines.findIndex((line) => line.includes(PO_D7));
+  if (markedAt < 0 || !/WHEN m\.status = 'SUPERSEDED' THEN 'CORRECTED'/u.test(l1Lines[markedAt + 1] ?? '')) out.push('0229 PO-D7 is not placed right before the SUPERSEDED line');
+  const rest0229 = code(m0229.replace(l1Body0229, '')).split(L1_SIGNATURE).join('');
+  if (/personal_evidence_standing_v1|hypothesis_evidence_change_core_v1/u.test(rest0229)) out.push('0229 references the L1 / L3 predicates outside its one Controlled Change');
   return out;
 }
 
@@ -334,6 +362,11 @@ const plant = (key, from, to) => {
 };
 
 const PLANTED = [
+  // CTKL-01 Task 6 (0229, PO-D7): the one marked line, and nothing else of L1 / L3.
+  ['0229 changes another L1 line', 'migrationViolations', () => plant('m0229', "WHEN m.status = 'SUPERSEDED' THEN 'CORRECTED'", "WHEN m.status = 'SUPERSEDED' THEN 'OTHER'")],
+  ['0229 marks a second L1 line', 'migrationViolations', () => plant('m0229', "WHEN m.status IN ('DELETED','DISABLED') THEN 'WITHDRAWN'", "WHEN m.status IN ('DELETED','DISABLED') THEN 'WITHDRAWN' -- CTKL-01 0229 PO-D7")],
+  ['0229 calls the L3 core', 'migrationViolations', () => plant('m0229', 'COMMIT;', 'SELECT public.hypothesis_evidence_change_core_v1(NULL, NULL, NULL, NULL, NULL);\nCOMMIT;')],
+  ['0229 calls L1 outside its re-creation', 'migrationViolations', () => plant('m0229', 'COMMIT;', 'SELECT public.personal_evidence_standing_v1(NULL, NULL, NULL);\nCOMMIT;')],
   ['the bind refusal becomes PT409', 'migrationViolations', () => plant('m0151', "RAISE EXCEPTION 'QUESTION_BINDING_RELIANCE_WITHHELD' USING ERRCODE='42501',", "RAISE EXCEPTION 'QUESTION_BINDING_RELIANCE_WITHHELD' USING ERRCODE='PT409',")],
   ['the bind guard fires on every update', 'migrationViolations', () => plant('m0151', "FOR EACH ROW WHEN (OLD.state = 'SELECTED' AND NEW.state = 'BOUND')", 'FOR EACH ROW')],
   ['a selector reliance line is dropped', 'migrationViolations', () => plant('m0151', MARK, '')],

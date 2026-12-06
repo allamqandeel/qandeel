@@ -331,17 +331,21 @@ async function verifyCatalog() {
   // CTKL-01 Task 6 D re-anchor (migration 0228, CANDIDATE): 0228 adds complete_post_response_personal_capture_v6, v5's
   // fenced shape around the same v4 plus the corrected name's verified label and the compound coverage - service_role
   // only; the runtime's one capture path is v6. v1-v5 are unchanged and keep their grants (the rolling-deploy rule).
+  // CTKL-01 Task 6 FINAL PRODUCT OUTCOME CORRECTION re-anchor (migration 0229, PO-D6): v5 is retired - it leaves every role
+  // (its body is unchanged and md5-pinned by verify-migration-0228 / 0229); v6 stays the one capture path. 0229's presence
+  // is read from the catalogue (it creates get_my_memory_compound_coverage_v1).
   const notesApplied = await voiceNotesApplied(rows);
   const fencedApplied = (await one("SELECT to_regprocedure('public.background_record_memory_v2(uuid,uuid,text,text,double precision,double precision,timestamptz,integer)') IS NOT NULL AS present")).present;
   const labelsApplied = (await one("SELECT to_regproc('public.complete_post_response_personal_capture_v6') IS NOT NULL AS present")).present;
+  const residualsApplied = (await one("SELECT to_regproc('public.get_my_memory_compound_coverage_v1') IS NOT NULL AS present")).present;
   assert.deepEqual([...executable].sort(), ['personal_data_private.erase_personal_account_v1', 'public.background_record_memory_v1',
     ...(fencedApplied ? ['public.background_record_memory_v2'] : []),
     'public.complete_post_response_personal_capture_v1', 'public.complete_post_response_personal_capture_v2',
     'public.complete_post_response_personal_capture_v3', ...(notesApplied ? ['public.complete_post_response_personal_capture_v4'] : []),
-    ...(fencedApplied ? ['public.complete_post_response_personal_capture_v5'] : []),
+    ...(fencedApplied && !residualsApplied ? ['public.complete_post_response_personal_capture_v5'] : []),
     ...(labelsApplied ? ['public.complete_post_response_personal_capture_v6'] : []),
     'public.server_erase_personal_account_v1', 'public.server_finalize_memory_control_turn_v2'],
-  'the writable set is exactly {v2, background_record_memory_v1, the 0171, 0172, 0173 (and 0186) capture commands, (0224 the two fenced wrappers), (0228 capture v6), governed erasure}');
+  'the writable set is exactly {v2, background_record_memory_v1, the 0171, 0172, 0173 (and 0186) capture commands, (0224 the two fenced wrappers, v5 until 0229 retires it), (0228 capture v6), governed erasure}');
 
   stage = 'W-1 catalog: CC-M1 is the 0028 L2 body plus exactly one marked line';
   // S8B-03 re-anchor (migration 0186): E1 widens Step A with 'MACHINE_ASR'. Once 0186 is applied the live body is the
@@ -391,11 +395,19 @@ async function verifyCatalog() {
     // verify-migration-0213. Its presence is read from the catalogue (0213 creates conversation_turn_reading_supplies).
     const knowledgeLinksStanding = name === 'public.personal_evidence_standing_v1'
       && (await one("SELECT to_regclass('public.conversation_turn_reading_supplies') IS NOT NULL AS present")).present;
+    // RE-ANCHORED by CTKL-01 Task 6 FINAL PRODUCT OUTCOME CORRECTION (0229, PO-D7): once 0229 is applied, L1 is 0213's
+    // body plus exactly ONE line marked '-- CTKL-01 0229 PO-D7' (a Controlled Change declared in the INTEL-TM-01 contract
+    // test, pinned by verify-migration-0229); it is compared here with that one line removed.
+    const residualsStanding = name === 'public.personal_evidence_standing_v1'
+      && (await one("SELECT to_regproc('public.get_my_memory_compound_coverage_v1') IS NOT NULL AS present")).present;
+    const liveLines = (await liveBody(signature)).split('\n');
+    if (residualsStanding) assert.equal(liveLines.filter((line) => line.includes('-- CTKL-01 0229 PO-D7')).length, 1, 'L1 carries exactly one 0229 PO-D7 line');
+    const live = residualsStanding ? liveLines.filter((line) => !line.includes('-- CTKL-01 0229 PO-D7')).join('\n') : liveLines.join('\n');
     const expected = knowledgeLinksStanding ? bodyOf(readFileSync(join(MIGRATIONS, '0213_cross_topic_knowledge_links_01_v1.sql'), 'utf8'), name, { replace: true })
       : notesKey && await voiceNotesApplied(rows) ? normalizeBody(notesBody(notesKey))
       : name === 'public.background_record_memory_v1' && await voiceFoundationApplied(rows)
         ? normalizeBody(substitutedBody('background-memory-writer')) : bodyOf(text0152, name, { replace });
-    assert.equal(await liveBody(signature), expected, `${name} is exactly the 0152 body (or its declared 0183 / 0186 / 0213 successor)`);
+    assert.equal(live, expected, `${name} is exactly the 0152 body (or its declared 0183 / 0186 / 0213 successor; 0229 PO-D7: one marked line)`);
   }
   for (const [name, signature] of [
     ['public.reevaluate_withdrawn_hypothesis_evidence_core_v1', 'public.reevaluate_withdrawn_hypothesis_evidence_core_v1(uuid,integer)'],

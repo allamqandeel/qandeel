@@ -199,6 +199,11 @@ const standing = async (user, id) => {
   await owner();
   return (await rows('SELECT public.personal_evidence_standing_v1($1, $2, CURRENT_TIMESTAMP) AS s', [user, `memory:${id}`]))[0].s;
 };
+/** Whether 0229 (the residuals of 0228, PO-D7) is applied: it creates get_my_memory_compound_coverage_v1. */
+const residualsApplied = async () => {
+  await owner();
+  return (await rows("SELECT to_regproc('public.get_my_memory_compound_coverage_v1') IS NOT NULL AS present"))[0].present;
+};
 const eligible = async (user, id) => {
   await owner();
   return (await rows('SELECT $2::uuid = ANY (ARRAY(SELECT x.memory_id FROM public.canonical_eligible_memory_ids_v1($1, CURRENT_TIMESTAMP) x)) AS e', [user, id]))[0].e;
@@ -311,7 +316,11 @@ async function residenceCorrection(a) {
   assert.deepEqual(await dispositionOf(home), { cause: residence, disposition: 'CORRECTED' }, 'D1-A the disposition names its cause');
   assert.deepEqual(await activeHolding(P, 'المنصورة'), [], 'D1-A no ACTIVE Memory holds the old city');
   assert.deepEqual([await statusOf(sister), await statusOf(tantaId)], ['ACTIVE', 'ACTIVE'], 'D1-A the sister\'s fact and the new city stay ACTIVE');
-  assert.equal(await standing(P, home), 'CORRECTED', 'D1-A Readings citing the compound now see it CORRECTED, as the person corrected it');
+  // RE-ANCHORED by CTKL-01 Task 6 FINAL PRODUCT OUTCOME CORRECTION (0229, PO-D7): once 0229 is applied, a compound that
+  // left ACTIVE only by following a CORRECTED fact reads OTHER - never support, never taint - so a Reading's reliance is
+  // decided by its own atomic links (verify-migration-0229 D7). 0229 creates get_my_memory_compound_coverage_v1.
+  assert.equal(await standing(P, home), (await residualsApplied()) ? 'OTHER' : 'CORRECTED',
+    'D1-A Readings citing the compound now see it CORRECTED, as the person corrected it (0229 PO-D7: OTHER, neutral)');
 }
 async function coffeeForget(a) {
   const { P, s, ids: { drinks, coffee, crowds } } = a;
@@ -419,7 +428,7 @@ async function verifyBehaviour(report) {
       assert.deepEqual(coverage && [new Set(coverage.ids), coverage.execution_id], [new Set([residence, sister]), x1], 'D1-H the coverage of the recovered run');
       assert.deepEqual([await standing(P, home), await eligible(P, home)], ['CURRENT', true], 'D1-H the recovered Evidence stays CURRENT');
       await command(P, s, { kind: 'CORRECT', outcome: 'CORRECTED', target: residence, content: 'أنا ساكن في طنطا.' });
-      assert.deepEqual([await statusOf(home), await standing(P, home)], ['SUPERSEDED', 'CORRECTED'], 'D1-H the compound follows its corrected fact');
+      assert.deepEqual([await statusOf(home), await standing(P, home)], ['SUPERSEDED', (await residualsApplied()) ? 'OTHER' : 'CORRECTED'], 'D1-H the compound follows its corrected fact (0229 PO-D7: it reads OTHER)');
     });
     const dispositionsOf = async (id) => {
       await owner();

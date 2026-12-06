@@ -486,7 +486,15 @@ async function verifyCatalogue(report) {
         assert.ok(start >= 0 && m0213.indexOf('CREATE OR REPLACE FUNCTION public.personal_evidence_standing_v1(', start + 1) < 0, 'S0 0213 re-states the leaf exactly once');
         const open = m0213.indexOf('$$', start);
         const body0213 = m0213.slice(open + 2, m0213.indexOf('$$', open + 2));
-        assert.ok(live.some((r) => r.prosrc === body0213), `S0 ${substitution.key}: the live body is 0213's declared successor of the 0186 body`);
+        // RE-ANCHORED by CTKL-01 Task 6 FINAL PRODUCT OUTCOME CORRECTION (0229, PO-D7): once 0229 is applied the leaf is 0213's
+        // body plus exactly ONE line marked '-- CTKL-01 0229 PO-D7' (a Controlled Change declared in the INTEL-TM-01 contract
+        // test, pinned by verify-migration-0229); compared here with that one line removed. 0229 creates
+        // get_my_memory_compound_coverage_v1.
+        const residuals = (await rows("SELECT to_regproc('public.get_my_memory_compound_coverage_v1') IS NOT NULL AS present"))[0].present;
+        const unmarked = (src) => src.replace(/\r\n/gu, '\n').split('\n').filter((line) => !line.includes('-- CTKL-01 0229 PO-D7')).join('\n');
+        assert.ok(live.some((r) => (residuals ? unmarked(r.prosrc) : r.prosrc) === (residuals ? unmarked(body0213) : body0213)
+          && (!residuals || r.prosrc.split('\n').filter((line) => line.includes('-- CTKL-01 0229 PO-D7')).length === 1)),
+        `S0 ${substitution.key}: the live body is 0213's declared successor of the 0186 body${residuals ? ' (plus 0229 PO-D7\'s one marked line)' : ''}`);
         continue;
       }
       // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0223, capture source order, 2026-12-05): once 0223 is applied,
