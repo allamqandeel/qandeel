@@ -1,9 +1,10 @@
-export { REPLAY_COSMOS_FPS, ReplayCosmosWorld, useReplayCosmosImages, type ReplayCosmosWorldProps } from './ReplayCosmosWorld';
-export { REPLAY_COSMOS_TEST_ID, ReplayCosmosStage } from './ReplayCosmosStage';
-export { CAMERA_PLAN_VERSION, buildReplayCameraPlan, cameraAt, planFutureViolations, type CameraSegment, type ReplayCameraPlan, type ReplayView, type ShotKind } from './camera-plan';
+export { REPLAY_COSMOS_FPS, REPLAY_GUIDED_CAMERA_TEST_ID, ReplayCosmosWorld, useReplayCosmosImages, type ReplayCosmosWorldProps } from './ReplayCosmosWorld';
+export { REPLAY_COSMOS_TEST_ID, REPLAY_PAN_TEST_ID, REPLAY_PINCH_TEST_ID, ReplayCosmosStage, type ReplayCameraPhase } from './ReplayCosmosStage';
+export { REPLAY_FREE_RUNGS, REPLAY_REJOIN_MS, panCamera, pinchCamera, rejoinCameraAt, replayFreeView } from './free-camera';
+export { CAMERA_PLAN_VERSION, REPLAY_DEPTH_CEILING, REPLAY_REFERENCE_VIEW, buildReplayCameraPlan, cameraAt, planFutureViolations, type CameraSegment, type ReplayCameraPlan, type ReplayView, type ShotKind } from './camera-plan';
 export {
-  ESTEDAD_FAMILY_MEDIUM, ESTEDAD_FAMILY_REGULAR, READ_HALO_BLUR, READ_LIFT, REPLAY_LABEL_WIDTH, REPLAY_LEADER_ALPHA, REPLAY_UNDERLAY, REPLAY_PLATE_DRAWS, REVEAL_MS, createReplayParagraphCache, disposeReplayParagraphCache, liftTowardWhite, replayCosmosFrame, replayFrameFacts, replayFramePlan,
-  type LabelTypography, type ReplayCosmosScene, type ReplayFrameAttention, type ReplayFrameFacts, type ReplayFrameImages, type ReplayFramePlan, type ReplayFrameStage, type ReplayLabelLayerPlan, type ReplayLabelPlan, type ReplayLeaderPlan, type ReplayVeilPlan, type ReplayParagraphCache, type ReplayPlatePlan, type ReplayRungPlan,
+  ESTEDAD_FAMILY_MEDIUM, ESTEDAD_FAMILY_REGULAR, READ_HALO_BLUR, READ_LIFT, REPLAY_LABEL_WIDTH, REPLAY_LEADER_ALPHA, REPLAY_UNDERLAY, REPLAY_PLATE_DRAWS, REVEAL_MS, LABEL_LEGIBLE_BAND, LABEL_REST_RATIO, createReplayParagraphCache, disposeReplayParagraphCache, evidenceNearestFocus, labelLegibility, liftTowardWhite, replayCosmosFrame, replayCosmosViewFrame, replayFrameFacts, replayFramePlan,
+  type LabelTypography, type ReplayCameraView, type ReplayCosmosScene, type ReplayFrameAttention, type ReplayFrameFacts, type ReplayFrameImages, type ReplayFramePlan, type ReplayFrameStage, type ReplayLabelLayerPlan, type ReplayLabelPlan, type ReplayLeaderPlan, type ReplayVeilPlan, type ReplayParagraphCache, type ReplayPlatePlan, type ReplayRungPlan,
 } from './frame';
 export { replayMomentScenes, type ReplayMomentScenes } from './history';
 export {

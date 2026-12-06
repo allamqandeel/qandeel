@@ -3,8 +3,9 @@
  * over the Replay's ONE historical timeline — the same scene, plan and timeline the video export draws.
  *
  *   `ReplayCosmosStage`  draws `replayCosmosFrame(scene, t)` in a `<Canvas>`: the same element tree the export renders
- *                        offscreen. No gesture is attached: the guided camera is the Replay's, and nothing the reader
- *                        does in the app moves or rewrites it (the live COSMOS camera and its gestures are untouched).
+ *                        offscreen. The guided camera is the Replay's plan, and nothing the reader does moves or
+ *                        rewrites it (the live COSMOS camera and its gestures are untouched). Since Task 7 the reader may
+ *                        explore with a free camera (below), drawn instead of the plan's, in the app only.
  *   `ReplayCosmosWorld`  reads every moment's five depths through the composite controller and the S7-03 adapter
  *                        (`history.ts`), builds the timeline and the plan once they are all answered, and drives t:
  *
@@ -39,22 +40,38 @@
  * production chain. Nothing of it reaches the Lane A timeline, the camera plan or t; without a bound answer with events
  * the scene carries no Lane B and every frame is exactly Lane A's. Its prepared variants are few (`ATTENTION_STAGES_HELD`)
  * and each is released once it is no longer drawn.
+ *
+ * COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7) — the FREE camera: the reader's pan and pinch (the stage's
+ * gesture) put the camera where they want over the knowledge available at t, through the five depths. It is presentation
+ * state held here: it never changes the knowledge (still `knowledgeAt(timeline, t)`), the timeline, t or the plan, and it
+ * cannot reach the export (whose frame takes no camera of the reader's). While it is held the guided plan never moves the
+ * camera; it is kept through pause, resume, seek and a change of moment (it lives as long as the world is drawn). The
+ * labels are laid out at the reader's camera at rest: kept from a gesture's start through the gesture, laid out again at
+ * its end, never per frame. "Guided view" (`GuidedCameraChip`, in the world's own top corner) carries the camera back
+ * along the shared guided path to where the guided camera is NOW (it may be moving), in `REPLAY_REJOIN_MS`, on the
+ * display's frames, then lets go. Reduced Motion: the rejoin is instant, and the IN-APP guided camera cuts to each
+ * segment's target from its start instead of travelling (the export keeps its trajectory: a video is not the reader's
+ * device setting).
  */
 import { useImage } from '@shopify/react-native-skia';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { PixelRatio } from 'react-native';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { PixelRatio, StyleSheet, View } from 'react-native';
 
+import { GuidedCameraChip } from '../cosmos/camera-motion/GuidedCameraChip';
 import { PERSONAL_DEPTHS } from '../cosmos/core/adapters';
+import type { NasijCamera } from '../cosmos/core/camera';
 import { disposePrepared, prepareStage } from '../cosmos/skia/prepare';
 import { presentationMapDigest } from '../original-audio/replay-availability';
 import type { ReplayHistoryMoment, ReplayHistoryVersion } from '../runtime-entry';
 import type { ReplayCompositeController } from '../replay-composite/composite-controller';
 import { replayAttentionKey, replayAttentionLane, replayAttentionMarks, replayAttentionOf, type ReplayAttentionTimeline } from './attention-lane';
-import { buildReplayCameraPlan } from './camera-plan';
-import type { LabelTypography, ReplayCosmosScene, ReplayFrameAttention, ReplayFrameImages, ReplayFrameStage } from './frame';
+import { useReduceMotion } from '../motion/runtime/reduce-motion';
+import { buildReplayCameraPlan, cameraAt } from './camera-plan';
+import type { LabelTypography, ReplayCameraView, ReplayCosmosScene, ReplayFrameAttention, ReplayFrameImages, ReplayFrameStage } from './frame';
+import { REPLAY_REJOIN_MS, rejoinCameraAt } from './free-camera';
 import { replayWorldStages } from './history';
 import { REPLAY_STAGE_AUDIO_LAG_MS, replayPresentationClock, replayStageTime, type ReplayPresentationClock, type ReplayStageClock, type ReplayStageTime } from './presentation-clock';
-import { ReplayCosmosStage } from './ReplayCosmosStage';
+import { ReplayCosmosStage, type ReplayCameraPhase } from './ReplayCosmosStage';
 import { useReplayLabelFaces } from './ReplayLabelCalibrator';
 import { emptyReplayStage, replayAttentionStage, type ReplayMomentStage } from './stages';
 import { replayStageTimeline } from './stage-timeline';
@@ -62,6 +79,8 @@ import { UNRECORDED_AVAILABILITY, type ReplayCosmosMomentInput, type ReplayScope
 
 /** The in-app frame rate the timeline's causal frames are counted at (the video's own; the app redraws per display frame). */
 export const REPLAY_COSMOS_FPS = 30;
+/** Task 7: the Replay's "Guided view" chip (the shared chip, its Replay test id). */
+export const REPLAY_GUIDED_CAMERA_TEST_ID = 'qandeel-replay-guided-camera';
 
 const PLATES = {
   deep: require('../cosmos/assets/personal-deep.jpg') as number,
@@ -116,6 +135,8 @@ export interface ReplayCosmosWorldProps {
   readonly typography: LabelTypography;
   readonly width: number;
   readonly height: number;
+  /** Task 7: the world frame's safe insets, so "Guided view" sits inside them (absent: none). */
+  readonly insets?: { readonly top: number; readonly left: number; readonly right: number };
   readonly accessibilityLabel?: string;
 }
 
@@ -202,8 +223,72 @@ export function ReplayCosmosWorld(props: ReplayCosmosWorldProps) {
   const t = followed !== null && followed.kind !== 'PACED'
     ? scoped(followed.kind === 'END' && !settled ? followed.t - REPLAY_STAGE_AUDIO_LAG_MS : followed.t)
     : pacedRange !== null ? Math.max(0, paced - behind) : scoped(shownWindow?.windowStartMs ?? 0);
+  // Task 7: the free camera (presentation state only).
+  const free = useFreeCamera(scene, t, width, height);
   if (scene === null) return null;
-  return <ReplayCosmosStage scene={scene} images={images} t={t} width={width} height={height} accessibilityLabel={props.accessibilityLabel} />;
+  const insets = props.insets ?? NO_INSETS;
+  return (
+    <View style={{ width, height }}>
+      <ReplayCosmosStage scene={scene} images={images} t={t} width={width} height={height} accessibilityLabel={props.accessibilityLabel} view={free.view} onCamera={free.onCamera} />
+      {!free.held ? null : (
+        <GuidedCameraChip language={rtl ? 'ar' : 'en'} onPress={free.rejoin} testID={REPLAY_GUIDED_CAMERA_TEST_ID}
+          style={[styles.chip, { top: insets.top + CHIP_GAP }, rtl ? { left: insets.left + CHIP_GAP } : { right: insets.right + CHIP_GAP }]} />
+      )}
+    </View>
+  );
+}
+
+const NO_INSETS = { top: 0, left: 0, right: 0 } as const;
+const CHIP_GAP = 8;
+const styles = StyleSheet.create({ chip: { position: 'absolute' } });
+
+/**
+ * Task 7: the reader's free camera and its way back. `view`: what the stage draws instead of the guided camera (null: the
+ * guided camera itself); `held`: the reader holds the camera ("Guided view" is offered); `rejoin`: give it back.
+ */
+export function useFreeCamera(scene: ReplayCosmosScene | null, t: number, width: number, height: number): {
+  readonly view: ReplayCameraView | null; readonly held: boolean; readonly onCamera: (camera: NasijCamera, phase: ReplayCameraPhase) => void; readonly rejoin: () => void;
+} {
+  const reduced = useReduceMotion();
+  // The reader's camera, and the camera its labels are laid out at (its rest: the gesture's start, then its end).
+  const [manual, setManual] = useState<ReplayCameraView | null>(null);
+  // The rejoin in progress: from the reader's camera, since a wall-clock instant (the display's frames time it).
+  const [rejoining, setRejoining] = useState<{ readonly from: NasijCamera; readonly since: number } | null>(null);
+  const [now, setNow] = useState(0);
+  const onCamera = useCallback((camera: NasijCamera, phase: ReplayCameraPhase) => {
+    if (phase === 'START') setRejoining(null);
+    setManual((held) => ({ camera, anchor: phase === 'MOVE' && held !== null ? held.anchor : camera }));
+  }, []);
+  const rejoin = useCallback(() => {
+    if (manual === null) return;
+    if (reduced) { setManual(null); return; }
+    const since = Date.now();
+    setNow(since);
+    setRejoining({ from: manual.camera, since });
+  }, [manual, reduced]);
+  useEffect(() => {
+    if (rejoining === null) return undefined;
+    let frame = 0;
+    const tick = () => {
+      const at = Date.now();
+      // Arrived: the guided camera is the reader's again (the display's frame, not a render, ends the rejoin).
+      if (at - rejoining.since >= REPLAY_REJOIN_MS) { setRejoining(null); setManual(null); return; }
+      setNow(at);
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [rejoining]);
+  const guided = scene === null ? null : cameraAt(scene.plan, t);
+  const travelling = rejoining === null || guided === null ? null : rejoinCameraAt(rejoining.from, guided.camera, { width, height }, now - rejoining.since);
+  // Arrived but not yet let go (until the next display frame): draw the guided camera, not the reader's.
+  const arrived = rejoining !== null && travelling === null;
+  let view: ReplayCameraView | null = null;
+  if (travelling !== null && guided !== null) view = { camera: travelling, anchor: guided.anchor };
+  else if (manual !== null && !arrived) view = manual;
+  // Reduced Motion, in the app alone: the guided camera cuts to its segment's target instead of travelling.
+  else if (reduced && guided !== null) view = { camera: guided.anchor, anchor: guided.anchor };
+  return { view, held: manual !== null && rejoining === null, onCamera, rejoin };
 }
 
 /** INTEL-LIVE-01 CP3: how many prepared Lane B variants are held at once (the stage draws two at most: the reveal's pair). */
