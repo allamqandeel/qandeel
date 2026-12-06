@@ -5562,8 +5562,8 @@ authorizes implementation beyond that task's own authorization (BG-07).
   C-17 (`0225`, `0226`): the analysis claim is fenced at commit, renewed by a heartbeat, and a written exchange commits only
   at the head of its session's order (the D-3 interpretation, corrected); an unpaid parked item keeps the bounded doubling
   capped at 300 s; a written pair states `semanticEstablishment`. C-18 (`0227`): the adaptive meaning supply with the
-  operator gate kept (the `k = 1` question). The D-1 / D-2 memory fix (`0228`) is a CANDIDATE (`QAN-BL-INTEL-17`,
-  `__D2__`). Each verified locally (LOCAL REAL and MODELLED); CI pending the consolidated push (`__CI__`); the integrated
+  operator gate kept (the `k = 1` question). The D-1 / D-2 memory fix (`0228`) is a CANDIDATE (`QAN-BL-INTEL-17`;
+  integrated as a candidate, review Y applied). Each verified locally (LOCAL REAL and MODELLED); CI pending the consolidated push (`__CI__`); the integrated
   head's full regression `__REG__`. HONOR session 2 ran in part (DEVICE, on production code `7d6b2f56`: no device evidence
   of `0224` – `0228`; record §19.6). Criteria after this round (record §19.9): MET 1, 2, 5, 6, 10; MET with a stated
   residual or pending check 4, 7, 9, 11, 12; PARTIAL 3 (T7 at LIVE-60 unmet, `QAN-BL-INTEL-14`, `__B3__`) and 8 (D-1 / D-2).
@@ -5667,17 +5667,17 @@ of its pull request). Nothing here authorizes implementation beyond that task's 
 - **The CANDIDATE fix.** Migration `0228` (capture `v6`; the controlled amendment's C-19, binding only if the Product Owner
   approves it at merge): D-1 by "coverage + follow" (a verbatim coverage recorded by the capture, a status trigger that
   settles the compound when a covering fact leaves `ACTIVE`); D-2 by a verified label on the correction. Retiring the
-  compound at capture was proved unsafe. On D's branch (LOCAL REAL): `verify-migration-0228` 17 / 17 with N1 – N3; the
-  proof run 154 / 154 and restart 157 / 157. Rebased on the integrated head: `__D2__`.
+  compound at capture was proved unsafe. On the integrated head after review Y (LOCAL REAL): `verify-migration-0228`
+  29 / 29 with N1 – N9; `verify-0224` 42 / 42; the proof run 154 / 154 and restart 157 / 157.
 - **Residuals, if the candidate is adopted.** The clarification should prefer the atomic fact when the person picks the
-  compound (PO-D3); `ENDED` is not propagated to a compound (PO-D4); a restated, non-verbatim clause gives no coverage
-  (PO-D5); capture `v5` retired in the adopting change (PO-D6); the evaluator's patterns assessed and not changed; O-1 (a
+  compound (PO-D3); `ENDED` is not propagated to a compound (PO-D4); a paraphrased clause (or an OTHER fact `v4` skips as known)
+  gives no coverage (PO-D5); one clause's change withdraws the whole compound Evidence (PO-D7); no backfill (PO-D8); capture `v5` retired in the adopting change (PO-D6); the evaluator's patterns assessed and not changed; O-1 (a
   foreground correction drops the slot); and only `0173` / `0186` / `0223` insert person labels, so a foreground correction
-  of an OTHER Memory leaves its successor without a label (PLAUSIBLE, review V).
+  of an OTHER Memory leaves its successor without a label (PLAUSIBLE, review V; PO-D9).
 - **Owner.** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` (`RECOVERY-01` Task 6).
 - **Severity.** `HIGH`. A person's correction or forgetting does not fully reach what the model reads.
 - **Status.** `DEFERRED — OWNED`.
-- **Exit criterion.** The Product Owner decides PO-M1 / PO-D1 – PO-D6 and PO-M2; the adopted fix verified on the integrated
+- **Exit criterion.** The Product Owner decides PO-M1 / PO-D1 – PO-D9 and PO-M2; the adopted fix verified on the integrated
   head (and in CI) with the memory proof passing every D-1 / D-2 check; the residuals above disposed of or re-owned at this
   task's closure.
 

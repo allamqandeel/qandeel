@@ -624,11 +624,11 @@ expectation confirmed only by CP-2's integrated evidence (§5.4).
    0.017601). Whether to keep this rule, measure a stricter variant offline first, or revert to the nearest alone is the
    Product Owner's (PO-C6). Not yet verified in CI; `0216`'s pgvector parts are CI's.
 
-### C-19 — CANDIDATE — binds only if the Product Owner approves it at merge: a compound Memory follows its atomic facts, and a corrected name carries its verified label (record §19.5; PO-D1 – PO-D6; `0228`, capture `v6`, branch `t6/d-memory-defects`, commits `4c0073c3`, `93fa1cf8`; not integrated)
+### C-19 — CANDIDATE — binds only if the Product Owner approves it at merge: a compound Memory follows its atomic facts, and a corrected name carries its verified label (record §19.5; PO-D1 – PO-D9; `0228`, capture `v6`; integrated as a candidate, review Y applied in D's round 3, `e5645d3c`)
 
 **This rule is a candidate. It is not part of what this amendment binds on merge unless the Product Owner approves it
 explicitly at merge; until then S8A-03 CP2 :650, :656, :719 and :797 – :798 stand as written and the defects D-1 / D-2 stay
-open (`QAN-BL-INTEL-17`).** Rebased on the integrated head: `__D2__`.
+open (`QAN-BL-INTEL-17`).**
 
 1. **Why.** Task 6's memory proof (record §19.5) showed two defects reaching Luna. D-1: the deterministic Memory Write
    Evaluator's clause-joined compound Memory survives a confirmed forget or correct of the capture's atomic copy (the
@@ -638,29 +638,37 @@ open (`QAN-BL-INTEL-17`).** Rebased on the integrated head: `__D2__`.
    unsafe: the compound is MEMORY_WRITE's fresh Evidence for the turn and the capture runs before Association, so a
    retired compound reads `CORRECTED` and is canonically ineligible (proved LOCAL REAL, D1-F). Instead:
    - **cover (verbatim, conservative):** the capture command records that the same execution's deterministic Memory is
-     covered when its equivalence-key words (`0151`, edge punctuation stripped) are exactly a sequence of at least two
-     contiguous whole-word runs, each equal to the words of one `ACTIVE` atomic fact the capture recorded in the same
-     execution, the first word of a run optionally carrying «و»; every compound word belongs to a run except a standalone
-     «و» / "and"; no run is as long as the compound. No paraphrase, synonym, stemming or threshold;
-   - **follow:** when a covering fact leaves `ACTIVE` for the person's own act, the compound follows in the same
-     transaction with the same meaning (`DELETED` → `FORGOTTEN`, `DISABLED` → `DISABLED`, `SUPERSEDED` → `CORRECTED`,
-     status only); nothing moves while another `ACTIVE` Memory of the person holds the same fact. A database rule on the
+     covered when its equivalence-key words (`0151`, edge punctuation stripped) are exactly an in-order tiling by at least
+     two distinct contiguous whole-word parts of at least two words each, each equal to the words of one `ACTIVE` atomic
+     fact the capture recorded in the same execution or an earlier Memory the capture restated or confirmed (its durable
+     `updatedMemoryIds`); «و» joins only at a part boundary (as a standalone «و» / "and" or the first word's prefix); a
+     negated part only ends the compound; no part is as long as the compound. No paraphrase, synonym, stemming or threshold;
+   - **follow:** when a covering fact is forgotten (from `ACTIVE` or `DISABLED`), disabled or corrected by the person's own
+     act, the compound follows in the same transaction with the same meaning (`DELETED` → `FORGOTTEN`, `DISABLED` →
+     `DISABLED`, `SUPERSEDED` → `CORRECTED`, status only; a `DISABLED` compound is forgotten with its fact); dispositions
+     are keyed by (compound, disposition); nothing moves while another `ACTIVE` Memory of the person holds the same fact. A
+     correction of the compound and of its covering fact in one capture gives one result in either order: the compound's
+     own correction is subsumed and the disposition records the cause. A database rule on the
      status change, so it holds for every writer;
    - records `memory_compound_coverages` and `memory_compound_dispositions` (owner-only, immutable, no client grant,
      cascading on governed erasure).
 3. **D-2, the verified label.** A correction may carry a `personName` / `personRelation` verified by the same rule as a new
    item's label (grounded in the person's words; a SELF fact never carries one; on a voice turn `0186`'s E11 rule — a label
    that fails it is not accepted and the correction still applies). Given, the successor's label is that name / relation;
-   not given, the old label is copied except a name written in the old fact's words and absent from the new ones, which is
-   stale and not copied (the relation is); nothing left, no label. Capture `v6`
+   not given, the old label is copied except a stale name (the relation is). A name is stale, and never the label whether
+   given or copied, when the new words do not affirm it and the old words held it, or when the new words or the message
+   only negate it («لينا مش ليلى»); nothing left, no label. Capture `v6`
    (`complete_post_response_personal_capture_v6`, `p_correct_person_names`, `p_correct_person_relations`) is C-16's fenced
    wrapper of `v4` (it keeps `0223`'s source order by calling `v4`); `v5` is retired in the adopting change.
 4. **What stays a finding if adopted.** A compound the person picks directly in a memory-control clarification is settled
-   alone (the clarification should prefer the atomic fact); `ENDED` is not propagated to a compound; a restated,
-   non-verbatim clause covers nothing; the evaluator's patterns are unchanged. Provider, prompt and schema: unchanged.
-5. **Evidence (on D's branch, base `f5259b5d`; LOCAL REAL).** `verify-migration-0228` 17 / 17 with N1 – N3 (6 / 17 under the
-   in-place revert); M's proof run 154 / 154 and restart 157 / 157, against 151 / 154 with A's API restored; regression
-   `verify-0223`, `0224`, `0186`, `0173` and the AEA integrity verifier pass. Rebased: `__D2__`.
+   alone (the clarification should prefer the atomic fact); `ENDED` is not propagated to a compound; a paraphrased clause,
+   or an OTHER fact `v4` skips as already known, covers nothing; one clause's change withdraws the whole compound Evidence,
+   untouched clauses included (PO-D7); compounds written before `0228` are not backfilled (PO-D8); a foreground correction of
+   an OTHER Memory still leaves no label (PO-D9); the evaluator's patterns are unchanged. Provider, prompt and schema: unchanged.
+5. **Evidence (LOCAL REAL, on the integrated head).** `0228` only creates (it replaces no function and no `0224` object).
+   `verify-migration-0228` 29 / 29 with negative controls N1 – N9 and two in-place reverts failing exactly the expected
+   scenarios; `verify-0224` 42 / 42, `verify-0223` 9 / 9, the AEA integrity verifier and the truth-maintenance contract
+   pass; Jest (type-checked) 41 / 41 suites; M's proof run 154 / 154, restart 157 / 157.
 
 ## 3. Amendments to earlier authority (each binds only on merge)
 
@@ -830,7 +838,7 @@ real-intelligence acceptance — and corrected this amendment as follows. Eviden
     §9 and AI-COST-01 §5 / §8 amended in §3), C-17 (`0225`, `0226`: the claim-token fenced commit, the heartbeat, the head of
     order, the unpaid backoff, `semanticEstablishment`) and C-18 (`0227`: the adaptive meaning supply with the operator gate
     kept, replacing C-11.2), each verified locally. C-19 (`0228`, the D-1 / D-2 memory fix) is a CANDIDATE that binds only if
-    the Product Owner approves it at merge (`__D2__`). Not claimed: CI on any of these (`__CI__`), the integrated head's
+    the Product Owner approves it at merge (integrated as a candidate; review Y applied). Not claimed: CI on any of these (`__CI__`), the integrated head's
     full regression (`__REG__`), workstream B's round 3 (`__B3__`), device evidence of `0224` – `0228`. Paid spend under
     the USD 1.00 cap: the `usefulness` stage USD 0.017601 (REAL PROVIDER, 36 requests), cumulative 0.146875 (plus Vertex
     0.003275); the `memory` stage NOT RUN. `QAN-BL-INTEL-13` stays the active closure blocker; the Product Owner's decisions

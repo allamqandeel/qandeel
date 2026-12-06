@@ -1863,7 +1863,7 @@ only on merge; the candidate binds only on the Product Owner's approval at merge
 disposable PostgreSQL 17.10 cluster on `127.0.0.1:55561`, synthetic data, a fresh chain without `0216` (pgvector is not
 installed locally). REAL PROVIDER: a guard-settled paid call on synthetic data. DEVICE: the Product Owner's HONOR phone.
 CI: GitHub Actions on a pushed head — **none in this section: every CI row is pending the consolidated push (`__CI__`)**.
-Placeholders still to be filled before this section is final: `__B3__` (workstream B's round-3 results), `__D2__` (stream D
+Placeholders still to be filled before this section is final: `__B3__` (workstream B's round-3 results), `__D2__` (filled: stream D
 rebased on the integrated head), `__REG__` (the integrated head's full local regression) and `__CI__`.
 
 ### 19.1 The parallel execution map
@@ -1874,7 +1874,7 @@ rebased on the integrated head), `__REG__` (the integrated head's full local reg
 | C | Group C: adaptive meaning supply | `E:/t6c`, `t6c/adaptive-meaning-supply` | `0227`; the reasoning-context read, the embedder gate, the usefulness stage | V | `2531d534` – `1e2257cb` |
 | A | Group A: C-16 crash recovery | `E:/t6a` | `0224`; the dispatcher, the ledger repository, the provider budget, the fenced Memory writer | W | `26150af8` – `ca76cccf` |
 | B | Group B: B1 – B7 | `E:/t6b` | `0225`, `0226`; the call-analysis worker and its host, the consumer, the measurement | X | `11cb5a54` – `cad79f92`; round 3 `__B3__` |
-| D | the memory defects D-1 / D-2 found by M | `E:/t6d`, `t6/d-memory-defects` (on A's `f5259b5d`) | `0228` (CANDIDATE) | the coordinator | not integrated; rebased `__D2__` |
+| D | the memory defects D-1 / D-2 found by M | `E:/t6d`, `t6/d-memory-defects`, then `t6/d-round3` | `0228` (CANDIDATE) | Y | `cc785bbb` – `093d3e41`; round 3 `03c3d40a` – `e5645d3c` |
 | R | regression baseline and audits | `E:/t6r` (read-only) | `t6/regress.sh`; no repository file | — | none |
 | V, W, X | independent reviews of C + M, A, B | read-only on every worktree | none | — | none |
 | HONOR | CP-2 session 2 | `E:/ctklhonor` at `d1cb6205` (detached, clean) | none in the repository | — | none |
@@ -2095,22 +2095,41 @@ errors (asserted since review M-2). Jest (memory, personal-understanding, intell
   to reach Luna.
 - **D-2, a stale person label.** A capture CORRECT copies the old `memory_person_labels` row (the S8A-03 CP2 contract: "keeps
   its owner and person label"), so Luna reads the label «ليلى (ابنتي)» beside the corrected «…لينا».
-- **The CANDIDATE fix (D; `0228`, capture `v6`; binds only if the Product Owner approves it at merge; PO-D1 – PO-D6).**
+- **The CANDIDATE fix (D; `0228`, capture `v6`; binds only if the Product Owner approves it at merge; PO-D1 – PO-D9).**
   - D found the reviewer's first remedy (retire the compound at capture) **unsafe**: the compound is MEMORY_WRITE's fresh
     Evidence for the turn and the capture runs before Association, so retiring it makes it `CORRECTED` and canonically
     ineligible (proof D1-F, LOCAL REAL: retire-at-capture `['CORRECTED', false]`, `0228` `['CURRENT', true]`).
-  - D-1 "coverage + follow": capture `v6` records a verbatim coverage of the compound by at least two whole-word runs of
-    same-execution atomic facts; a status trigger on `memories` settles the compound when a covering fact leaves `ACTIVE`
-    (forgotten → `FORGOTTEN`, disabled → `DISABLED`, corrected → `CORRECTED`), for every writer; nothing moves while an
-    `ACTIVE` same-key copy still holds the fact.
+  - D-1 "coverage + follow" (after review Y and D's round 3): capture `v6` records a verbatim coverage of the compound by
+    this execution's new atomic facts and the earlier Memories the capture restated or confirmed (its durable
+    `updatedMemoryIds`): an in-order tiling by at least two distinct whole-word parts of at least two words each, «و» joining
+    only at a part boundary, a negated part only at the end. A status trigger on `memories` settles the compound in the same
+    transaction when a covering fact is forgotten (from `ACTIVE` or `DISABLED`), disabled or corrected, for every writer;
+    a `DISABLED` compound is forgotten with its fact; dispositions are keyed by (compound, disposition); nothing moves while
+    an `ACTIVE` same-key copy still holds the fact. A correction of the compound and of its covering fact in one capture
+    gives one result in either order (the compound's own correction is subsumed and the disposition row names the cause).
   - D-2: the correction carries its verified `personName` / `personRelation` (the same grounding as a new item; on voice the
-    `0186` E11 rule drops only the label, never the correction); absent, the old label is copied except a name written in
-    the old words and absent from the new ones.
-  - Evidence on D's branch (LOCAL REAL; base `f5259b5d`): `verify-migration-0228` 17 / 17 with N1 – N3, 6 / 17 under the
-    in-place revert; M's proof run 154 / 154 and restart 157 / 157 with the three known checks now passing, and 151 / 154
-    with A's API restored (exactly the three); Jest red-first then 33 / 33. **Rebased on the integrated head: `__D2__`.**
+    `0186` E11 rule drops only the label, never the correction). A name the new words do not affirm and the old words held,
+    or that the message only negates («لينا مش ليلى»), is never the label, given or copied.
+  - `0228` only CREATEs (it replaces no function and touches no `0224` object): six internal functions (no role), two
+    append-only tables with their indexes and immutability triggers, the `memories_settle_covered_compound` trigger and
+    `complete_post_response_personal_capture_v6` (`service_role`); the `v4` / `v5` bodies are md5-pinned.
+  - Evidence (LOCAL REAL; D's round 3 on the integrated head, fresh chain bootstrap + `0001` – `0228` less `0216`):
+    `verify-migration-0228` 29 / 29 with embedded negative controls N1 – N9 (scenarios D1-I / J / K, D2-F / G for the
+    review's findings), and two in-place reverts of `0228` failing exactly the expected scenarios (restored, md5
+    `82df1c9a` before and after); `verify-migration-0224` 42 / 42; `verify-migration-0223` 9 / 9; the AEA integrity
+    verifier; `test:intel-tm-01-personal-evidence-truth-maintenance-contract` 25 / 25; Jest with type-checking (personal
+    understanding, post-response intelligence, memory) 41 / 41 suites, 1 308 / 1 308 tests; M's proof run 154 / 154,
+    restart 157 / 157, degraded 64 / 66 (the two O-4 checks). The coordinator re-ran `verify-0224` three times, `0228`
+    and the truth-maintenance contract on the integrated head `e5645d3c`: all passed.
+  - **The `verify-0224` F6 failure first attributed to `0228` was a pre-existing flake**, not `0228`: a scenario runs in one
+    transaction, so both turns shared `now()` and `0220`'s readiness order `(created_at, id)` fell to random ids (about one
+    run in two, with or without `0228`). The fixture now makes the later turn strictly later (`03c3d40a`); the verifier's
+    assertions are unchanged.
   - Its residuals if adopted: the clarification should prefer the atomic fact when the person picks the compound (PO-D3);
-    `ENDED` is not propagated to a compound (PO-D4); a restated, non-verbatim clause gives no coverage (PO-D5); capture
+    `ENDED` is not propagated to a compound (PO-D4); a paraphrased clause gives no coverage, and an OTHER-person fact that
+    repeats a known Memory is skipped by `v4` (not restated), so it is no part (PO-D5); one clause's change withdraws the
+    whole compound Evidence, including support for its untouched clauses (PO-D7); no backfill of compounds written
+    before `0228` (PO-D8); a foreground correction of an OTHER Memory still leaves no label (PO-D9); capture
     `v5` is retired in the adopting change (PO-D6); the evaluator's patterns (:203 / :216) were assessed and not changed
     (`«وادي»` begins with «و»; narrowing them loses coverage whenever capture does not run). Carried by `QAN-BL-INTEL-17`.
 - **O-4, the degraded memory read (a contract gap, not an implementation defect; PO-M5).** When the knowledge read fails,
@@ -2170,10 +2189,12 @@ ALI-NX1, Do Not Disturb on; FAKE providers, USD 0; synthetic fixture text only.
   (Redis absent ×5, the ffmpeg 9.0.2 pin, `build:api` under the junction types) plus the `verify-0130` host-clock flake
   (`QAN-BL-CI-09`). **No real failure.**
 - **The integrated head:** the full local regression on the same runner is `__REG__`; CI on the pushed head is `__CI__`.
-- **Census re-anchors the integration must carry (declared, not weakened):** `verify-migration-0194`, `0195`, `0196` and
-  `0207` and `tests/s8b-05-live-call-contract` (their migration-order windows) for `0224` – `0227` (and `0228` if adopted);
-  `verify-0152` W-1 (already re-anchored for `0224`; capture `v6` if `0228` is adopted); `0226`'s post-guard census if a
-  later migration adds a caller of an analysis-context writer.
+- **Census re-anchors carried by the integration (declared, not weakened):** `verify-migration-0194`, `0195`, `0196` and
+  `0207` (their migration-order windows; `0207`'s window `slice(-18)` → `slice(-23)`) and
+  `tests/s8b-05-live-call-contract` (`slice(-37)` → `slice(-40)`) name `0224` – `0228` (`6364f634`, each verifier re-run on a
+  fresh chain); `verify-0152` W-1 names capture `v6`; the `voice_private` function census of `verify-migration-0183` /
+  `0185` / `0186`, which counts that schema's functions, names `0226`'s `call_analysis_commit_fence_v1` (`__B3__`).
+  `0226`'s post-guard census needs a re-anchor only if a later migration adds a caller of an analysis-context writer.
 - **R's audits.** Adapter drift in the root operator harnesses, which no CI step type-checks (`scripts/ci-01/intelligence-reality.ts`
   composes the orchestrator with 21 of its 22 arguments; `scripts/s8a-03/cp3-memory-acceptance.ts` lacks two capture reads),
   and a latent drift list in `apps/api/scripts` and `database/`: `QAN-BL-CI-08`. The verifier pins that break on any new
@@ -2206,7 +2227,7 @@ every row (`__CI__`).
 | 5 | Cross-instance ownership and causal ordering are protected. | MET (residuals stated) | F-7; the readiness predecessor rule; `0220` E7; C-16's fence (`verify-0224` F1, N4 / N5); `0226`'s claim-token fenced commit (stale `NOT_HOLDER`, 0 batches), heartbeat and head of order (`verify-0226` 8 / 8). Residuals: superseded versions still executable (`QAN-BL-INTEL-16`); the append-at-end and heartbeat findings (`__B3__`) | LOCAL REAL; MODELLED |
 | 6 | Ordinary frontier waiting does not exhaust intelligence attempts. | MET | `0220` readiness before acquire; a refused claim consumes nothing (`verify-0225` P4); `0225` adds only unpaid probes inside the existing daily budget (its charging is `__B3__`) | LOCAL REAL; MODELLED |
 | 7 | No knowledge is lost or duplicated in the tested scenarios. | MET in the tested scenarios, pending the Product Owner's approval of C-16 (PO-A0) | C-16: an interrupted effect is recovered once (AEA integrity S9a – S9e, 24 / 24; `verify-0224` 39 / 39); the consecutive-turns proof: stall and kill 6 / 6, at most 2 calls per stage; a second interruption is a durable, counted, re-drivable `RECOVERY_EXHAUSTED`; a deterministic failure quarantines at once (by design); exactly once in every measurement run | LOCAL REAL; MODELLED |
-| 8 | Corrections and knowledge development remain semantically correct. | PARTIAL — `0223` MET; D-1 / D-2 open (candidate `0228`, `__D2__`) | `0223` with its controls and the real-Luna check (§18.13); C-16 completes `MEMORY_WRITE` from the canonical standing (S9b / S9b2). End to end (§19.5): a confirmed correct / forget can leave a compound copy served (D-1) and a corrected name keeps its old label (D-2); the candidate fixes both in M's proof. O-4 (degraded mode) is a contract question | LOCAL REAL; REAL PROVIDER (§18.13) |
+| 8 | Corrections and knowledge development remain semantically correct. | PARTIAL — `0223` MET; D-1 / D-2 fixed by the CANDIDATE `0228` (integrated, review Y round 3 applied; binds only on PO approval) | `0223` with its controls and the real-Luna check (§18.13); C-16 completes `MEMORY_WRITE` from the canonical standing (S9b / S9b2). End to end (§19.5): a confirmed correct / forget can leave a compound copy served (D-1) and a corrected name keeps its old label (D-2); the candidate fixes both in M's proof. O-4 (degraded mode) is a contract question | LOCAL REAL; REAL PROVIDER (§18.13) |
 | 9 | Historical Replay authority remains intact. | MET locally; DEVICE in part | Same-SP reservation unchanged; recovered effects and exchanges commit at their real, later instant; HONOR session 2: no re-read at a sealed position for 16 s and the Motion REVISE only after «Follow live» (on `d1cb6205`, before `0224` – `0227`); Replay at a sealed position NOT RUN | LOCAL REAL; DEVICE |
 | 10 | Intelligence quality is not reduced to achieve performance gains. | MET | Luna, `medium`, the 10 s HCG, `LIVE_ATTENTION`, AKC, hybrid retrieval, cross-topic and Option R unchanged; no turn dropped or coalesced; M2 not implemented; `0227` behind the operator gate, closed by default, with no measurable usefulness change and no false association (§19.4) | MODELLED; LOCAL REAL; REAL PROVIDER |
 | 11 | The corrected architecture has measured latency and capacity evidence. | MET (MODELLED + LOCAL REAL); DEVICE and CI pending | Measurement report v2 (B1 decomposition, the B grid and sweep, long multi-user runs, cost, the capacity statement); the two-connection lease proof; no device measurement of the AEA | MODELLED; LOCAL REAL |
@@ -2273,8 +2294,11 @@ Each item carries the recommendation of the stream that raised it; none is decid
   keep `0227` as integrated, a stricter variant measured offline first, or revert to the nearest alone.
 - **Memory (M, D).** PO-M1 / PO-D1 D-1 by "coverage + follow" (`0228`), not retire-at-capture (proved unsafe). PO-M2 /
   PO-D2 D-2's corrected label rule (a controlled amendment of S8A-03 CP2 :656 / :719). PO-D3 the clarification prefers the
-  atomic fact. PO-D4 `ENDED` propagation to a compound (a living-state rule). PO-D5 a restated, non-verbatim clause gives no
-  coverage. PO-D6 retire capture `v5` in the adopting change. PO-M3 the measured Arabic stemmer study (O-2). PO-M4 the
+  atomic fact. PO-D4 `ENDED` propagation to a compound (a living-state rule). PO-D5 a paraphrased clause (or an OTHER fact `v4` skips as
+  known) gives no coverage. PO-D6 retire capture `v5` in the adopting change. PO-D7 (review Y MAJOR 3) one clause's change
+  withdraws the whole compound Evidence, untouched clauses included: accept, link the atomic facts as co-evidence, or keep the
+  untouched clause's support. PO-D8 no backfill of compounds written before `0228`. PO-D9 a foreground correction of an
+  OTHER Memory still leaves no label. PO-M3 the measured Arabic stemmer study (O-2). PO-M4 the
   clarification copy's dialect (O-3). PO-M5 O-4: amend S8A-03 CP2 §9.3 so a degraded read labels ended items HISTORICAL or
   excludes them (either needs the ended flag on the fallback read: a read change or a migration), or keep it byte for byte.
   The paid `memory` stage (6 requests, about USD 0.01, bound 0.088).
