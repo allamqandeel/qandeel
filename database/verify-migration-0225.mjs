@@ -10,7 +10,9 @@
 //   P3  a paid class at the bound (PROVIDER_TIMEOUT / PROVIDER_REJECTED, should one ever reach it) still parks the fixed
 //       300 s - no paid retry is accelerated
 //   P4  the claim still refuses before next_attempt_at (WAITING), counts every probe in the person's daily attempt budget,
-//       and parks BUDGET_EXHAUSTED at the budget (unchanged)
+//       and parks BUDGET_EXHAUSTED at the budget (unchanged). TASK 6 OC-B re-anchor (declared): its probes are emitted
+//       requests (a PENDING analysis ledger row each), because since 0231 a probe that provably began no provider attempt
+//       gives its daily attempt back (verify-migration-0231.mjs U1)
 //   P5  a stale holder's settlement is NOT_HOLDER and changes nothing; RELEASE refunds (unchanged)
 //   N1  NEGATIVE CONTROL: 0221's settlement re-installed (in the rolled-back transaction) parks the same unpaid failure
 //       300 s - P1 detects the defect this migration corrects
@@ -97,8 +99,18 @@ const due = (session) => q("UPDATE voice_private.call_analysis_queue SET next_at
 const wake = async (limit = 50) => (await server('SELECT session_id FROM public.server_wake_recovered_call_analysis_v1($1)', [limit])).map((r) => r.session_id);
 const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) <= 1.5, `${label}: ${actual.toFixed(2)} s, expected about ${expected} s`);
 
-/** Fails the item `n` times with `code`; returns each settlement's (state, delay in seconds). */
-async function failTimes(x, n, code) {
+/**
+ * A PENDING analysis ledger row of the person's, as AI-COST-01's begin writes it before a provider request (TASK 6 OC-B
+ * re-anchor: since 0231 a probe that began no provider attempt gives its daily attempt back, so P4 - which counts probes
+ * in the budget - makes its probes emitted requests).
+ */
+async function emittedRequest(user) {
+  await owner();
+  await q("INSERT INTO public.ai_provider_calls (id, user_id, provider, requested_model, operation, feature_family, attempt_number, call_state, started_at) VALUES ($1, $2, 'OPENAI', 'fixture-model', 'OPENAI_RESPONSES_CREATE', 'CU_SEGMENTATION', 1, 'PENDING', clock_timestamp())", [randomUUID(), user]);
+}
+
+/** Fails the item `n` times with `code` (each probe an emitted request when `emitted`); returns each settlement's (state, delay in seconds). */
+async function failTimes(x, n, code, { emitted = false } = {}) {
   const out = [];
   for (let i = 0; i < n; i += 1) {
     await owner();
@@ -106,6 +118,7 @@ async function failTimes(x, n, code) {
     const token = randomUUID();
     const c = await claim(x.s, token);
     assert.equal(c.outcome, 'CLAIMED', `attempt ${i + 1} claimed`);
+    if (emitted) await emittedRequest(x.A);
     const r = await settle(x.s, c.call_turn_index, token, 'PROVIDER_FAILURE', code);
     assert.equal(r.outcome, 'SETTLED');
     out.push([r.queue_state, r.in_s]);
@@ -200,7 +213,7 @@ async function verifyBehaviour(report) {
     });
     await report.isolated('P4 the claim refuses before next_attempt_at (WAITING), counts each probe in the daily budget, and parks BUDGET_EXHAUSTED at it', async () => {
       const x = await queuedItem();
-      await failTimes(x, 3, 'PROVIDER_UNREACHABLE');
+      await failTimes(x, 3, 'PROVIDER_UNREACHABLE', { emitted: true });
       const waiting = await claim(x.s, randomUUID());
       assert.equal(waiting.outcome, 'WAITING', 'parked: not before its probe');
       await owner();
