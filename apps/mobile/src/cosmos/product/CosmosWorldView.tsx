@@ -30,7 +30,8 @@
  * person keeps the camera at every moment: every act of theirs (a drag or pinch from its first touch, a double tap, a
  * step, Back, a depth bead, Overview, "nearest") takes it BEFORE it acts, and guidance then never moves it again until
  * they press the one "Guided view" chip; a move that arrives meanwhile, or while they read (an open PEEK, or SESSION and
- * deeper), or under Reduce Motion, waits for that chip. A tap that inspects is reading, not taking the camera. Everything
+ * deeper), or under Reduce Motion, waits for that chip, which is shown only then (taking the camera changes nothing on
+ * the screen by itself). A tap that inspects is reading, not taking the camera. Everything
  * is decided on the JS thread when a snapshot arrives (pure, no await, no network); the fly runs on the UI thread.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -370,9 +371,8 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
       if (far && (startRung === target || shot.rung === null || !shown)) owner.goTo(shot.to.cx, shot.to.cy);
     }
     const landed = owner.getSnapshot().camera;
-    const before = startCamera;
     // Only a camera the acts changed reaches the effect above (which must then not settle over the flight).
-    flown.current = landed.cx === before.cx && landed.cy === before.cy && landed.scale === before.scale ? null : landed;
+    flown.current = landed.cx === startCamera.cx && landed.cy === startCamera.cy && landed.scale === startCamera.scale ? null : landed;
     const ms = canvas.current?.flyTo(landed, v.focusY, shot.fixedMs === undefined ? undefined : { durationMs: shot.fixedMs }) ?? 0;
     return ms;
   }, [owner]);
@@ -494,7 +494,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
           <View style={styles.chip}><Text style={styles.pillText}>{backText}</Text></View>
         </Pressable>
         <View style={styles.spacer} />
-        {/* COSMOS-CAMERA-MOTION-UNIFICATION-01: the one way back to the guided camera, only while the person holds it (or a move waits). */}
+        {/* COSMOS-CAMERA-MOTION-UNIFICATION-01: the one way back to the guided camera, shown only while a move waits for the person. */}
         {guided && chipShown ? <GuidedCameraChip language={language} onPress={onChip} style={styles.overviewPress} /> : null}
         <Pressable testID={COSMOS_OVERVIEW_TEST_ID} accessibilityRole="button" accessibilityLabel={copy.overview} accessibilityState={{ selected: overview }}
           onPress={() => { if (!leaveOverview()) enterOverview(); }} style={[styles.press, styles.overviewPress]}>

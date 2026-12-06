@@ -5,7 +5,8 @@
  * stand-in that records what the view asks of it (settle, jump, fly) and exposes the gesture callbacks the real canvas
  * would call. Proven: without `guided` nothing changes; with it, a delivery of committed knowledge leads to the owner's
  * own canonical act and then ONE fly to the camera the owner holds (no plain settle cutting it short); the person keeps
- * the camera (a gesture's first touch, a drag's end or any control takes it, and a later delivery waits for the chip);
+ * the camera (a gesture's first touch, a drag's end or any control takes it, and a later delivery waits for the chip,
+ * which is shown only while a move waits);
  * the chip plays the waiting move and hides; an open PEEK is reading; only the Session-bound analysis is guided.
  */
 import { readFileSync } from 'node:fs';
@@ -129,11 +130,11 @@ describe('CosmosWorldView — the live guided camera (COSMOS-CAMERA-MOTION-UNIFI
     expect(flies()).toEqual([]);
   });
 
-  it('a gesture\'s first touch takes the camera: a later delivery moves nothing and the chip offers it; the chip plays it and hides', async () => {
+  it('a gesture\'s first touch takes the camera (the screen is unchanged by it); a later delivery moves nothing and the chip offers it; the chip plays it and hides', async () => {
     const { owner, acts, set } = fakeOwner();
     view = await mount(owner, { guided: true });
     await act(async () => { (canvas.props!.onGestureStart as () => void)(); });
-    expect(view.getByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeTruthy();
+    expect(view.queryByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeNull();
     await act(async () => { set({ motion: [established('THREAD:t3')] }); });
     expect(cameraActs(acts)).toEqual([]);
     expect(flies()).toEqual([]);
@@ -145,34 +146,35 @@ describe('CosmosWorldView — the live guided camera (COSMOS-CAMERA-MOTION-UNIFI
     expect(view.queryByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeNull();
   });
 
-  it('a drag, Back and Overview each take the camera before they act; the chip sits in the top row between Back and Overview', async () => {
+  it('Back, a drag\'s end and Overview each take the camera before they act; the chip sits in the top row between Back and Overview', async () => {
     const { owner, acts, set } = fakeOwner({ rung: 1, camera: { cx: 0, cy: 0, scale: 8 } });
     view = await mount(owner, { guided: true });
     await act(async () => { fireEvent.press(view!.getByTestId(COSMOS_BACK_TEST_ID)); });
     expect(acts.map((a) => a.kind)).toContain('back');
+    acts.length = 0;
+    await act(async () => { set({ motion: [established('THREAD:t3')] }); });
+    expect(cameraActs(acts)).toEqual([]);
     const row = view.getByTestId(COSMOS_OVERVIEW_TEST_ID).parent!;
     const ids = (row.children as { props: { testID?: string } }[]).map((c) => c.props.testID).filter((id) => id !== undefined);
     expect(ids.indexOf(GUIDED_CAMERA_CHIP_TEST_ID)).toBeGreaterThan(-1);
     expect(ids.indexOf(GUIDED_CAMERA_CHIP_TEST_ID)).toBeLessThan(ids.indexOf(COSMOS_OVERVIEW_TEST_ID));
     expect(ids.indexOf(GUIDED_CAMERA_CHIP_TEST_ID)).toBeGreaterThan(ids.indexOf(COSMOS_BACK_TEST_ID));
-    // Still the person's: a delivery waits.
-    acts.length = 0;
-    await act(async () => { set({ motion: [established('THREAD:t3')] }); });
-    expect(cameraActs(acts)).toEqual([]);
-    // A drag's end on a fresh view takes it too.
-    await cleanup();
-    const other = fakeOwner();
-    view = await mount(other.owner, { guided: true });
-    await act(async () => { (canvas.props!.onPanEnd as (c: NasijCamera) => void)({ cx: 5, cy: 0, scale: 1 }); });
-    expect(view.getByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeTruthy();
-    await cleanup();
-    const third = fakeOwner();
-    view = await mount(third.owner, { guided: true });
-    await act(async () => { fireEvent.press(view!.getByTestId(COSMOS_OVERVIEW_TEST_ID)); });
-    expect(view.getByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeTruthy();
+    for (const take of [
+      async () => { (canvas.props!.onPanEnd as (c: NasijCamera) => void)({ cx: 5, cy: 0, scale: 1 }); },
+      async () => { fireEvent.press(view!.getByTestId(COSMOS_OVERVIEW_TEST_ID)); },
+    ]) {
+      await cleanup();
+      const other = fakeOwner();
+      view = await mount(other.owner, { guided: true });
+      await act(take);
+      other.acts.length = 0;
+      await act(async () => { other.set({ motion: [established('THREAD:t3')] }); });
+      expect(cameraActs(other.acts)).toEqual([]);
+      expect(view.getByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeTruthy();
+    }
   });
 
-  it('while the person reads (an open PEEK) a move waits for the chip; a tap that inspects is not taking the camera', async () => {
+  it('while the person reads (an open PEEK) a move waits for the chip; a tap is not taking the camera', async () => {
     const { owner, acts, set } = fakeOwner();
     view = await mount(owner, { guided: true, reading: true });
     await act(async () => { set({ motion: [established('THREAD:t3')] }); });
@@ -182,6 +184,9 @@ describe('CosmosWorldView — the live guided camera (COSMOS-CAMERA-MOTION-UNIFI
     const reader = fakeOwner();
     view = await mount(reader.owner, { guided: true });
     await act(async () => { (canvas.props!.onTap as (x: number, y: number, c: NasijCamera) => void)(195, 400, { cx: 0, cy: 0, scale: 1 }); });
+    reader.acts.length = 0;
+    await act(async () => { reader.set({ motion: [established('THREAD:t3')] }); });
+    expect(cameraActs(reader.acts).map((a) => a.kind)).toEqual(['step']);
     expect(view.queryByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeNull();
   });
 
@@ -189,10 +194,11 @@ describe('CosmosWorldView — the live guided camera (COSMOS-CAMERA-MOTION-UNIFI
     const { owner, acts, set } = fakeOwner();
     view = await mount(owner, { guided: true });
     await act(async () => { set({ camera: { cx: 12, cy: 0, scale: 1 } }); });
-    expect(view.getByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeTruthy();
+    expect(view.queryByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeNull();
     await act(async () => { set({ motion: [established('THREAD:t3')] }); });
     expect(cameraActs(acts)).toEqual([]);
     expect(flies()).toEqual([]);
+    expect(view.getByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeTruthy();
   });
 
   it('only the Session-bound Personal analysis is guided: CURRENT, Shared and Public never pass `guided`', () => {

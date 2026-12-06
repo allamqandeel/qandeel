@@ -29,6 +29,8 @@
  * And it HOLDS (no move at all) when the shots are empty, or when what they would show is already comfortably in view
  * at the same depth: development of a topic already on the glass is shown by its own GROW / REVISE motion, not by
  * pulling the camera (proportionality). Only the chip (`resume()`) returns to GUIDED; nothing returns there by itself.
+ * The chip is shown only while a move waits for the person (taking the camera alone shows nothing new: the screen stays
+ * exactly as it was until there is something guidance would show).
  *
  * Pure: no React, no clock of its own (the host injects `now`), no timer (the host schedules one at `dueAt`), no network.
  */
@@ -158,7 +160,7 @@ export interface LiveCameraDirector {
   readonly mode: LiveDirectorMode;
   /** The topic the guided camera's last close-up is aimed at (null: none, several framed, or the person moved it). */
   readonly aimed: string | null;
-  /** The "Guided view" chip is shown: the person holds the camera, or a move waits for them. */
+  /** The "Guided view" chip is shown: a move waits for the person (they hold the camera, read, or Reduce Motion is on). */
   readonly chipVisible: boolean;
   /** When the waiting move may be taken (the injected clock's ms), or null: the host's one timer. */
   readonly dueAt: number | null;
@@ -205,7 +207,7 @@ export function createLiveCameraDirector({ now, calmGapMs = LIVE_CALM_GAP_MS }: 
   return {
     get mode() { return mode; },
     get aimed() { return aimed; },
-    get chipVisible() { return mode === 'MANUAL' || (slot !== null && slot.held); },
+    get chipVisible() { return slot !== null && slot.held; },
     get dueAt() { return slot === null || slot.held || !Number.isFinite(slot.at) ? null : slot.at; },
     deliver(items, context) {
       const cue = cueOfDelivery(items, context.stage);

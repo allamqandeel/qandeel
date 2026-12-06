@@ -142,9 +142,10 @@ describe('the live director — proportionate, calm, and always yielding to the 
   it('the person took the camera: a cue waits (chip shown, no move); the chip returns to GUIDED and plays it', () => {
     const d = director();
     d.onManual();
-    expect([d.mode, d.chipVisible]).toEqual(['MANUAL', true]);
+    // Taking the camera alone shows nothing new: the chip appears once a move waits.
+    expect([d.mode, d.chipVisible]).toEqual(['MANUAL', false]);
     expect(d.deliver(items({ kind: 'TOPIC_ESTABLISHED', threadId: 't3' }), context())).toBeNull();
-    expect(d.dueAt).toBeNull();
+    expect([d.dueAt, d.chipVisible]).toEqual([null, true]);
     clock += 60_000;
     expect(d.due(context())).toBeNull();
     // A newer cue replaces the waiting one (one slot), still without moving.

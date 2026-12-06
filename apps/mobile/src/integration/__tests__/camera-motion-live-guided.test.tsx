@@ -128,8 +128,9 @@ describe('COSMOS-CAMERA-MOTION-UNIFICATION-01 — the live guided camera over th
     await act(async () => { expect(panByTranslation(runtime.store, 40, 0).outcome).toBe('APPLIED'); await flush(); });
     const moved = owner.getSnapshot().camera;
     expect(moved).not.toEqual({ cx: 0, cy: 0, scale: 1 });
-    expect(view!.getByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeTruthy();
+    expect(view!.queryByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeNull();
     await commitTopic(h, read, { id: 'thread-far', x: String(2 * STEP), establishedSp: 7, name: 'Travel' });
     expect([owner.getSnapshot().rung, owner.getSnapshot().camera]).toEqual([0, moved]);
+    expect(view!.getByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeTruthy();
   });
 });
