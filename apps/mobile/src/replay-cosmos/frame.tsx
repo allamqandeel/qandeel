@@ -23,6 +23,18 @@
  * same Lane A stage with the attention state at t (`attentionAt`) folded over it — the scene's own prepared variant —
  * and the facts name that state. Without it (every Replay whose calls attended to nothing, or whose answer is not bound)
  * the frame and its facts are exactly Lane A's.
+ *
+ * COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7):
+ *  - the in-app frame alone may be drawn at the reader's own camera (`replayCosmosViewFrame`, a `ReplayCameraView`): the
+ *    knowledge is still `knowledgeAt(timeline, t)`, only the camera and the labels' anchor are the reader's. The export
+ *    reaches this module through `replayFramePlan` and `replayFrameFacts`, which take no view: a reader's exploration has
+ *    no way into a video;
+ *  - a label layer drawn far from its own scale rests (`labelLegibility`): during a fast WORLD <-> THREAD move the names
+ *    laid out for one depth were drawn magnified (sc = s / layout.scale) and cut at the frame's edges (SEMANTIC-ZOOM-
+ *    RICHNESS-01 record §11.7 / §11.8). Labels at rest (sc = 1) are unchanged; the app and the export agree (one plan);
+ *  - at SP a Replay frame no longer says every Reading's evidence at once: the label pass keeps the evidence words of the
+ *    ONE Reading nearest the visual focus at its anchor (`evidenceNearestFocus`), chosen once per anchor in the cached
+ *    pass, never per frame - as Live says only the inspected Reading's.
  */
 import { Fill, Group, Paragraph, Skia, TextAlign, TextDirection, type SkImage, type SkPaint, type SkParagraph, type SkTextStyle, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
 import type { ReactElement } from 'react';
@@ -31,6 +43,7 @@ import type { NasijCamera } from '../cosmos/core/camera';
 import { rungScale } from '../cosmos/core/stage';
 import { Lens, PlateFill, RungDraws, VOID } from '../cosmos/skia/parts';
 import { BLOOM_LEADER, BLOOM_VEIL, bloomUnderlayElements, bloomUnderlayOf, placeLabels, WORD_LINE_HEIGHT, type BloomVeil, type PlacedLabel } from '../cosmos/skia/CosmosCanvas';
+import type { StageHit, StageLabel } from '../cosmos/core/stage';
 import type { PreparedRung, PreparedStage } from '../cosmos/skia/prepare';
 import { depthOfLs, layerAlphaAt, plateMotions, plateOffsetOf, unheldMaskOf } from '../cosmos/skia/worklets';
 import type { ReplayAttentionPayload, ReplayAttentionTimeline } from './attention-lane';
@@ -133,9 +146,32 @@ function labelPassOf(stage: ReplayMomentStage, anchor: NasijCamera, width: numbe
   const resting = Math.min(list.layers.length - 1, Math.max(0, Math.round(Math.log(anchor.scale) / Math.log(8))));
   const layouts = list.layers.filter((l) => l.labels.length > 0).map((layer) => {
     const scale = layer.rung === resting ? anchor.scale : rungScale(layer.rung);
-    return { rung: layer.rung, scale, labels: placeLabels(layer.labels, layer.rung, scale, anchor, width, height, height / 2, fontScale, rtl, { fit: true, bloom: { reserved: [], focus: { x: width / 2, y: height / 2 }, bright: layer.hits } }) };
+    const labels = evidenceNearestFocus(layer.labels, layer.hits, anchor);
+    return { rung: layer.rung, scale, labels: placeLabels(labels, layer.rung, scale, anchor, width, height, height / 2, fontScale, rtl, { fit: true, bloom: { reserved: [], focus: { x: width / 2, y: height / 2 }, bright: layer.hits } }) };
   }).filter((l) => l.labels.length > 0);
   return { anchor, layouts };
+}
+
+const EVIDENCE_LABEL = /#ev\d+$/u;
+/**
+ * Task 7: a Replay records no inspection, so at the Source Provenance rung the production stage says the evidence of EVERY
+ * Reading (`stage.ts` `evidenceOf`, focus null): the same Material repeated under each Reading that relies on it, and
+ * roots crossing other words. Live says only the inspected Reading's. Here the Reading said is the one whose mark is
+ * nearest the visual focus (Knowledge Bloom's `focus`: the frame's centre, i.e. the anchor's (cx, cy)); a tie goes to the
+ * lower id. Only words are chosen: every mark and root of the stage is still drawn (the prepared rung, unchanged). Labels
+ * carrying no more than one Reading's evidence are returned as they are.
+ */
+export function evidenceNearestFocus(labels: readonly StageLabel[], hits: readonly StageHit[], anchor: NasijCamera): readonly StageLabel[] {
+  const owners = [...new Set(labels.filter((l) => EVIDENCE_LABEL.test(l.id)).map((l) => l.id.replace(EVIDENCE_LABEL, '')))].sort();
+  if (owners.length <= 1) return labels;
+  let chosen: string | null = null; let nearest = Infinity;
+  for (const id of owners) {
+    const hit = hits.find((h) => h.id === id);
+    if (hit === undefined) continue;
+    const d = Math.hypot(hit.x - anchor.cx, hit.y - anchor.cy);
+    if (d < nearest) { nearest = d; chosen = id; }
+  }
+  return labels.filter((l) => !EVIDENCE_LABEL.test(l.id) || l.id.replace(EVIDENCE_LABEL, '') === chosen);
 }
 
 const passes = new WeakMap<ReplayMomentStage, Map<string, LabelPass>>();
@@ -273,6 +309,22 @@ export function disposeReplayParagraphCache(cache: ReplayParagraphCache): void {
 }
 export const REPLAY_LABEL_WIDTH = LABEL_WIDTH;
 
+/**
+ * Task 7: a label layer is laid out for one scale and drawn at `sc` times it while the camera moves. Inside the
+ * comfortable band (1 / LABEL_LEGIBLE_BAND ... LABEL_LEGIBLE_BAND) it is drawn as it is; beyond it, it fades smoothly
+ * (smoothstep in |ln sc|) and rests from LABEL_REST_RATIO on (either way). PROPOSED (Task 7): 1.5 and 3 - a name drawn
+ * half again its size still reads whole; at three times its size it runs off the frame. At rest (sc = 1) it is exactly 1.
+ */
+export const LABEL_LEGIBLE_BAND = 1.5;
+export const LABEL_REST_RATIO = 3;
+export function labelLegibility(sc: number): number {
+  const d = Math.abs(Math.log(sc)); const lo = Math.log(LABEL_LEGIBLE_BAND); const hi = Math.log(LABEL_REST_RATIO);
+  if (d <= lo) return 1;
+  if (d >= hi) return 0;
+  const x = (d - lo) / (hi - lo);
+  return 1 - x * x * (3 - 2 * x);
+}
+
 function labelPlansOf(key: string, scene: ReplayCosmosScene, stage: ReplayMomentStage, camera: NasijCamera, anchor: NasijCamera, width: number, height: number, alpha: number, cache: ReplayParagraphCache): ReplayLabelLayerPlan[] {
   if (alpha <= 0) return [];
   const pass = cachedPass(stage, anchor, width, height, scene.fontScale, scene.rtl);
@@ -280,10 +332,11 @@ function labelPlansOf(key: string, scene: ReplayCosmosScene, stage: ReplayMoment
   const focusX = width / 2; const focusY = height / 2;
   const out: ReplayLabelLayerPlan[] = [];
   for (const layout of pass.layouts) {
-    const opacity = layerAlphaAt(depth, RUNGS, unheld, layout.rung) * alpha;
-    if (opacity <= 0.001) continue;
     // The live LabelLayer's transform, about the view's centre.
     const sc = s / layout.scale;
+    // Task 7: a layer far from its own scale rests (mid-zoom framing).
+    const opacity = layerAlphaAt(depth, RUNGS, unheld, layout.rung) * alpha * labelLegibility(sc);
+    if (opacity <= 0.001) continue;
     const tx = focusX + (pass.anchor.cx - camera.cx) * s - width / 2;
     const ty = focusY + (pass.anchor.cy - camera.cy) * s + (height / 2 - focusY) * sc - height / 2;
     out.push({ key: `${key}:${layout.rung}`, tx, ty, sc, opacity, labels: layout.labels.map((label) => ({ id: label.id, paragraph: paragraphOf(label, scene, cache), left: label.left, top: label.top })),
@@ -304,7 +357,19 @@ function rungPlansOf(key: string, frame: ReplayFrameStage, depth: number, alpha:
  * default; the export passes its own).
  */
 export function replayFramePlan(scene: ReplayCosmosScene, images: ReplayFrameImages, t: number, width: number, height: number, labels = true, driftMs = t, cache: ReplayParagraphCache = paragraphs): ReplayFramePlan {
-  const facts = replayFrameFacts(scene, t);
+  return framePlanAt(scene, images, t, width, height, labels, driftMs, cache, null);
+}
+
+/**
+ * Task 7: the camera the in-app reader holds - drawn at `camera`, labels laid out at `anchor` (the reader's camera at
+ * rest: kept through a gesture, laid out again when it ends, so placement never runs per frame). Presentation state only.
+ */
+export interface ReplayCameraView { readonly camera: NasijCamera; readonly anchor: NasijCamera }
+
+function framePlanAt(scene: ReplayCosmosScene, images: ReplayFrameImages, t: number, width: number, height: number, labels: boolean, driftMs: number, cache: ReplayParagraphCache, view: ReplayCameraView | null): ReplayFramePlan {
+  const guided = replayFrameFacts(scene, t);
+  // The reader's camera replaces the plan's only in how the same knowledge at t is looked at.
+  const facts = view === null ? guided : { ...guided, camera: view.camera, anchor: view.anchor };
   const { camera, anchor } = facts;
   const base = facts.knowledge === null ? scene.empty : scene.stages.get(facts.knowledge) ?? scene.empty;
   const before = facts.previous === null ? (facts.mix < 1 ? scene.empty : null) : scene.stages.get(facts.previous) ?? scene.empty;
@@ -367,6 +432,20 @@ function labelElements(plan: ReplayFramePlan): ReactElement[] {
 export function replayCosmosFrame(scene: ReplayCosmosScene, images: ReplayFrameImages | null, t: number, width: number, height: number, labels = true, driftMs = t): ReactElement {
   if (images === null) return <Fill color={VOID} />;
   const plan = replayFramePlan(scene, images, t, width, height, labels, driftMs);
+  return frameElements(plan, images, width, height, labels);
+}
+
+/**
+ * Task 7: the in-app frame at the reader's own camera (`view`) - the same knowledge at t, the same element tree, only the
+ * camera and the label anchor the reader's. The app's alone: the export draws no element tree, and its plan
+ * (`replayFramePlan`) takes no view.
+ */
+export function replayCosmosViewFrame(scene: ReplayCosmosScene, images: ReplayFrameImages | null, t: number, width: number, height: number, view: ReplayCameraView): ReactElement {
+  if (images === null) return <Fill color={VOID} />;
+  return frameElements(framePlanAt(scene, images, t, width, height, true, t, paragraphs, view), images, width, height, true);
+}
+
+function frameElements(plan: ReplayFramePlan, images: ReplayFrameImages, width: number, height: number, labels: boolean): ReactElement {
   const d = REPLAY_PLATE_DRAWS;
   return (
     <Group>

@@ -5,25 +5,50 @@
  * segments, each justified by ONE disclosure step and aimed only at marks that step (or an earlier one) had already
  * disclosed, and never starting before that step's disclosure time. `cameraAt(plan, t)` is pure: nothing reads a clock,
  * a touch, the export's speed or the reader's pinch, so a seek to t draws what playing to t draws, and the app and the
- * video cannot drift apart. Between segments the camera HOLDS.
+ * video cannot drift apart. Between segments the camera HOLDS. (The reader's own free camera in the app is presentation
+ * state of `ReplayCosmosWorld`, drawn instead of the plan's camera; it never enters, moves or rewrites the plan.)
  *
  * Ported from the REPLAY-LOCAL-02 proof (camera-plan v1, the van Wijk–Nuij path, ρ = √2). The depth vocabulary is the
- * production COSMOS one (scale 8^rung over the Personal rungs). The live COSMOS camera is not touched and never becomes
- * cinematic: this camera exists only in a Replay.
+ * production COSMOS one (scale 8^rung over the Personal rungs).
+ *
+ * COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7), v1.3:
+ *  - the path, the framing and the shot table are the SHARED guided camera (`../cosmos/camera-motion`: `guidedPath`,
+ *    `frameCamera` / `approachCamera`, `shotsForCue`), moved there from v1.2 unchanged, so Live, the Replay and its video
+ *    speak one camera vocabulary. This plan derives each step's cues from consecutive HISTORICAL stages, in v1.2's order
+ *    (the topic, rename or return shot; then the topics' relation changes; then the Reading's appearance), and lays the
+ *    shots out exactly as v1.2 did; held to a frozen v1.2 oracle number for number
+ *    (`__tests__/cosmos-camera-motion-replay.test.ts`);
+ *  - FOLLOW to a related topic (the table's Task 7 rule): ONE relation newly established at a step between the topic the
+ *    camera is aimed at and another drawn topic is framed (REVEAL_CONNECTION), then, after `FOLLOW_HOLD_MS`, approached
+ *    on the OTHER topic at THREAD (FOLLOW_CONNECTION). Both are justified by that step and start no earlier than it;
+ *  - ONE schedule on every surface: which segments exist and their t0 / t1 are timed on the reference view
+ *    (`REPLAY_REFERENCE_VIEW`, the export's 360 × 640), and only the cameras are resolved for the view asked for. A
+ *    duration follows the path length S, which depends on the view's width, so before v1.3 the app (its own frame) and
+ *    the video (360 × 640) could move at different times for the same Replay. The export's own plan is unchanged.
  *
  * PROPOSED (VG-CP2A): every duration, the ease, the framing margins and the shot vocabulary. A Replay records no
  * inspection, so INSPECT_ANALYTICAL (in the proof) is not planned here.
  */
-import { clampScale, type NasijCamera } from '../cosmos/core/camera';
-import { rungScale } from '../cosmos/core/stage';
+import type { NasijCamera } from '../cosmos/core/camera';
+import { shotsForCue, type CameraCue, type CameraSituation } from '../cosmos/camera-motion/choreography';
+import { guidedCameraAt, guidedDurationFor, guidedPath, type GuidedPath } from '../cosmos/camera-motion/path';
+import { frameCamera, ORIGIN_CAMERA, type ShotKind } from '../cosmos/camera-motion/shots';
 import { markOf, marksOf, type ReplayMomentStage } from './stages';
 import type { ReplayCosmosTimeline } from './timeline';
 
-export const CAMERA_PLAN_VERSION = 'REPLAY-COSMOS-01/camera-plan/v1.2 (van Wijk–Nuij, rho √2; vocabulary PROPOSED, VG-CP2A; MAP-RECOVERY-01 M5 rename / return, FIX-4 topic relations)';
-const RUNGS = 5;
+export type { ShotKind };
+
+export const CAMERA_PLAN_VERSION = 'REPLAY-COSMOS-01/camera-plan/v1.3 (COSMOS-CAMERA-MOTION-UNIFICATION-01, RECOVERY-01 Task 7: the shared guided camera, FOLLOW to a related topic, one schedule on the reference view; van Wijk–Nuij, rho √2; vocabulary PROPOSED, VG-CP2A; MAP-RECOVERY-01 M5 rename / return, FIX-4 topic relations)';
 
 export interface ReplayView { readonly width: number; readonly height: number }
-export type ShotKind = 'APPROACH_TOPIC' | 'FRAME_ESTABLISHED_TOPICS' | 'REVEAL_CONNECTION' | 'FOLLOW_CONNECTION' | 'CLOSING_OVERVIEW';
+
+/**
+ * Task 7: the ONE view a Replay's camera schedule is timed on — the exported video's world (`REPLAY_EXPORT_WORLD`,
+ * 360 × 640; equality held by a test, not imported: the export depends on this module, never the reverse).
+ */
+export const REPLAY_REFERENCE_VIEW: ReplayView = Object.freeze({ width: 360, height: 640 });
+/** The deepest rung a Replay's guided shot reaches: SESSION (v1.2's own). */
+export const REPLAY_DEPTH_CEILING = 2;
 
 export interface CameraSegment {
   readonly id: string;
@@ -35,7 +60,7 @@ export interface CameraSegment {
   readonly source: { readonly ordinal: number; readonly atMs: number; readonly ids: readonly string[] };
   readonly from: NasijCamera;
   readonly to: NasijCamera;
-  /** The van Wijk–Nuij path length S (screen-width units). */
+  /** The van Wijk–Nuij path length S (screen-width units) of this segment in the plan's view. */
   readonly pathS: number;
 }
 
@@ -47,38 +72,6 @@ export interface ReplayCameraPlan {
   readonly durationMs: number;
 }
 
-const easeInOutCubic = (x: number): number => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-const MARGIN = 56;
-const ORIGIN_CAMERA: NasijCamera = { cx: 0, cy: 0, scale: 1 };
-
-function frame(view: ReplayView, points: readonly { x: number; y: number }[], maxScale: number): NasijCamera {
-  if (points.length === 0) return ORIGIN_CAMERA;
-  let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity;
-  for (const p of points) { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
-  const w = Math.max(1e-6, maxX - minX); const h = Math.max(1e-6, maxY - minY);
-  const s = Math.min(maxScale, (view.width - 2 * MARGIN) / w, (view.height - 2 * MARGIN - 80) / h);
-  return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 + 12 / s, scale: clampScale(s, RUNGS) };
-}
-const at = (p: { x: number; y: number }, rung: number, yShift = 0): NasijCamera => ({ cx: p.x, cy: p.y + yShift / rungScale(rung), scale: rungScale(rung) });
-
-// van Wijk & Nuij, "Smooth and efficient zooming and panning" (2003).
-const RHO = Math.SQRT2;
-interface Path { readonly S: number; readonly u1: number; at(s: number): { u: number; w: number } }
-function vwnPath(view: ReplayView, a: NasijCamera, b: NasijCamera): Path {
-  const w0 = view.width / a.scale; const w1 = view.width / b.scale; const u1 = Math.hypot(b.cx - a.cx, b.cy - a.cy);
-  const r2 = RHO * RHO; const r4 = r2 * r2;
-  if (u1 < 1e-9 * Math.max(w0, w1)) {
-    const k = w1 > w0 ? 1 : -1; const S = Math.abs(Math.log(w1 / w0)) / RHO;
-    return { S, u1, at: (s) => ({ u: 0, w: w0 * Math.exp(k * RHO * s) }) };
-  }
-  const bb = (wi: number, sign: number) => (w1 * w1 - w0 * w0 + sign * r4 * u1 * u1) / (2 * wi * r2 * u1);
-  const r = (x: number) => Math.log(-x + Math.sqrt(x * x + 1));
-  const R0 = r(bb(w0, 1)); const R1 = r(bb(w1, -1)); const S = (R1 - R0) / RHO;
-  return { S, u1, at: (s) => ({ u: (w0 / r2) * (Math.cosh(R0) * Math.tanh(RHO * s + R0) - Math.sinh(R0)), w: (w0 * Math.cosh(R0)) / Math.cosh(RHO * s + R0) }) };
-}
-/** Duration proportional to the path length (PROPOSED 1 s per unit S), 1.8 s … 6 s. */
-const durationFor = (S: number): number => Math.round(Math.min(6000, Math.max(1800, 1000 * S)));
-
 /** Each Thread mark's label on the stage's WORLD rung: the name the Replay disclosed for it at that moment. */
 const namesOf = (stage: ReplayMomentStage): Map<string, string> =>
   new Map((stage.list.layers[0]?.labels ?? []).filter((l) => l.id.startsWith('THREAD:')).map((l) => [l.id, l.text] as const));
@@ -86,36 +79,63 @@ const namesOf = (stage: ReplayMomentStage): Map<string, string> =>
 const threadPoints = (stage: ReplayMomentStage): { x: number; y: number }[] =>
   marksOf(stage.list).threads.map((id) => markOf(stage.list, 0, id)).filter((p): p is NonNullable<typeof p> => p !== null);
 
+/** What the shot table may aim at on a historical stage: only its own drawn marks (an appearance by its exact hit id). */
+const situationOf = (stage: ReplayMomentStage, view: ReplayView, topics: readonly string[], aimed: string | null): CameraSituation => ({
+  view, topics, aimed, depthCeiling: REPLAY_DEPTH_CEILING,
+  pointOf: (rung, id) => (id.includes('@') ? stage.list.layers[rung]?.hits.find((h) => h.id === id) ?? null : markOf(stage.list, rung, id)),
+});
+
 /**
  * Build the plan. `stages`: the production stage of each ordinal the timeline draws (its opening knowledge included).
- * Rules (PROPOSED vocabulary):
+ * Rules (PROPOSED vocabulary; the shots themselves are `shotsForCue`'s):
  *  - the scope opens framing the topics its opening knowledge holds, at FAR (or the world's origin when it holds none);
  *  - a step that establishes a topic: APPROACH_TOPIC to it at MID; the 3rd, 6th … topic: FRAME_ESTABLISHED_TOPICS;
  *  - a step that binds a Reading to its Thread (the Personal map's one relation): REVEAL_CONNECTION, FOLLOW_CONNECTION;
  *  - MAP-RECOVERY-01 (M5): a step that establishes no topic but RENAMES one (its name as the Replay disclosed it at that
  *    TC changed), or the conversation came back to one (its historical state at that TC says it was reopened):
- *    APPROACH_TOPIC to that topic, unless the camera is already aimed at it. Before, the camera held its last close-up, so a rename (and a return to an earlier
- *    topic) was never on screen at the position it happened — one title for most of a long Replay (and its video);
+ *    APPROACH_TOPIC to that topic, unless the camera is already aimed at it, or this step's Reading is revealed on it;
  *  - MAP-RECOVERY-01 FIX-4 (the Product Owner's D4, 2026-12-02): a step at which a relation between two drawn topics was
  *    understood, corrected (its kind changed) or withdrawn: REVEAL_CONNECTION framing every topic of those relations (the
- *    strand appears, changes or goes while both are on screen), after that step's own topic or rename shot;
+ *    strand appears, changes or goes while both are on screen), after that step's own topic or rename shot; Task 7: ONE
+ *    relation newly understood from the topic aimed at is then FOLLOWed to the related topic after the hold;
  *  - CLOSING_OVERVIEW at FAR once the last step's segments end, if the scope leaves room;
- *  - a segment never starts before its step's disclosure time, nor before the previous segment ends; a segment that
- *    would be cut below 400 ms by the scope's end is not planned (the camera holds instead of jerking).
+ *  - a segment never starts before its step's disclosure time, nor before the previous segment ends (plus its hold); a
+ *    segment that would be cut below 400 ms by the scope's end is not planned (the camera holds instead of jerking).
+ * Timing is the reference view's (`REPLAY_REFERENCE_VIEW`); the cameras are `view`'s.
  */
 export function buildReplayCameraPlan(timeline: ReplayCosmosTimeline, stages: ReadonlyMap<number, ReplayMomentStage>, view: ReplayView): ReplayCameraPlan {
+  const REF = REPLAY_REFERENCE_VIEW;
+  const same = view.width === REF.width && view.height === REF.height;
   const opening = timeline.initialOrdinal === null ? null : stages.get(timeline.initialOrdinal) ?? null;
-  const initial = opening === null ? ORIGIN_CAMERA : frame(view, threadPoints(opening), 1);
+  const openingFrame = (v: ReplayView) => (opening === null ? ORIGIN_CAMERA : frameCamera(v, threadPoints(opening), 1));
+  const initialRef = openingFrame(REF);
+  const initial = same ? initialRef : openingFrame(view);
   const segments: CameraSegment[] = [];
-  let cam = initial; let free = 0; let n = 0;
-  const push = (kind: ShotKind, ordinal: number, atMs: number, ids: string[], to: NasijCamera, fixed?: number): void => {
+  // Two chains of the same shots: the reference view's times every segment, `view`'s is what is drawn.
+  let camRef = initialRef; let cam = initial; let freeAt = 0; let n = 0;
+  const push = (kind: ShotKind, ordinal: number, atMs: number, ids: readonly string[], toRef: NasijCamera, to: NasijCamera, fixed?: number, holdBefore = 0): void => {
+    const free = freeAt + holdBefore;
     const t0 = Math.max(atMs, free);
-    const path = vwnPath(view, cam, to);
-    const t1 = Math.min(timeline.durationMs, t0 + (fixed ?? durationFor(path.S)));
+    const path = guidedPath(REF, camRef, toRef);
+    const t1 = Math.min(timeline.durationMs, t0 + (fixed ?? guidedDurationFor(path.S)));
     if (t1 - t0 < 400) return;
     n += 1;
-    segments.push({ id: `S${n}`, kind, t0, t1, source: { ordinal, atMs, ids }, from: cam, to, pathS: path.S });
-    cam = to; free = t1;
+    segments.push({ id: `S${n}`, kind, t0, t1, source: { ordinal, atMs, ids: [...ids] }, from: cam, to, pathS: same ? path.S : guidedPath(view, cam, to).S });
+    camRef = toRef; cam = to; freeAt = t1;
+  };
+  // The topic the camera's last close-up is aimed at (null: none, or every topic framed).
+  let aimed: string | null = null;
+  /** One cue's shots, asked of the table on both views (a shot's existence, kind and aim never depend on the view). */
+  const play = (cue: CameraCue, stage: ReplayMomentStage, topics: readonly string[], ordinal: number, atMs: number, framed?: readonly string[]): void => {
+    const ref = shotsForCue(cue, situationOf(stage, REF, topics, aimed));
+    const own = same ? ref : shotsForCue(cue, situationOf(stage, view, topics, aimed));
+    ref.forEach((shot, i) => {
+      const drawn = own[i];
+      if (drawn === undefined || drawn.kind !== shot.kind) throw new Error('buildReplayCameraPlan: a guided shot must not depend on the view');
+      // v1.2: a framing of established topics is justified by every topic the step established.
+      push(shot.kind, ordinal, atMs, shot.kind === 'FRAME_ESTABLISHED_TOPICS' && framed !== undefined ? framed : shot.ids, shot.to, drawn.to, shot.fixedMs, shot.holdBeforeMs);
+      aimed = shot.aims;
+    });
   };
   let before = opening === null ? { threads: [] as readonly string[], readings: [] as readonly string[] } : marksOf(opening.list);
   let last: ReplayMomentStage | null = opening;
@@ -124,8 +144,6 @@ export function buildReplayCameraPlan(timeline: ReplayCosmosTimeline, stages: Re
   const relationKey = (r: { a: string; b: string }) => `${r.a}|${r.b}`;
   const relationsOf = (stage: ReplayMomentStage | null) => new Map((stage?.relations ?? []).map((r) => [relationKey(r), r] as const));
   let relationsBefore = relationsOf(opening);
-  // The topic the camera's last close-up is aimed at (null: none, or every topic framed).
-  let aimed: string | null = null;
   for (const step of timeline.steps) {
     const stage = stages.get(step.ordinal);
     if (stage === undefined) continue;
@@ -135,54 +153,38 @@ export function buildReplayCameraPlan(timeline: ReplayCosmosTimeline, stages: Re
     const appearance = readings.length === 0 ? null : stage.list.layers[2]?.hits.find((h) => h.id.split('@')[0] === readings[0]) ?? null;
     const hostId = appearance === null ? undefined : stage.hosts.get(appearance.id);
     const host = hostId === undefined ? null : markOf(stage.list, 2, hostId);
-    if (topics.length > 0) {
-      const count = now.threads.length;
-      if (count >= 3 && count % 3 === 0) {
-        push('FRAME_ESTABLISHED_TOPICS', step.ordinal, step.atMs, topics, frame(view, threadPoints(stage), 1.6));
-        aimed = null;
-      } else {
-        const p = markOf(stage.list, 1, topics[0]);
-        if (p !== null) { push('APPROACH_TOPIC', step.ordinal, step.atMs, [topics[0]], at(p, 1, 26)); aimed = topics[0]; }
-      }
-    } else {
+    if (topics.length > 0) play({ kind: 'TOPIC_ESTABLISHED', topic: topics[0], topicCount: now.threads.length }, stage, now.threads, step.ordinal, step.atMs, topics);
+    else {
       const names = namesOf(stage);
       const renamed = now.threads.find((id) => namesBefore.has(id) && names.has(id) && names.get(id) !== namesBefore.get(id)) ?? null;
       const returned = stage.reopened.find((id) => !reopenedBefore.includes(id)) ?? null;
       const target = renamed ?? returned;
-      // Already aimed at it, or this step's connection is revealed on it anyway: the camera goes there without a detour.
-      const p = target === null || target === aimed || (host !== null && target === hostId) ? null : markOf(stage.list, 1, target);
-      if (target !== null && p !== null) { push('APPROACH_TOPIC', step.ordinal, step.atMs, [target], at(p, 1, 26)); aimed = target; }
+      // This step's connection is revealed on it anyway: the camera goes there without a detour (an aimed topic: the table).
+      if (target !== null && !(host !== null && target === hostId)) play({ kind: renamed !== null ? 'TOPIC_RENAMED' : 'TOPIC_RETURNED', topic: target }, stage, now.threads, step.ordinal, step.atMs);
     }
-    // FIX-4: a relation understood, corrected or withdrawn at this step, between topics drawn now: frame them together.
+    // FIX-4: a relation understood, corrected or withdrawn at this step, between topics drawn now (Task 7: `established`
+    // when the pair was not related before this step).
     const relationsNow = relationsOf(stage);
     const changed = [...new Set([...relationsNow.keys(), ...relationsBefore.keys()])]
       .filter((key) => relationsNow.get(key)?.kind !== relationsBefore.get(key)?.kind)
-      .map((key) => relationsNow.get(key) ?? relationsBefore.get(key))
-      .filter((r): r is NonNullable<typeof r> => r !== undefined && now.threads.includes(r.a) && now.threads.includes(r.b));
-    if (changed.length > 0) {
-      const ends = [...new Set(changed.flatMap((r) => [r.a, r.b]))];
-      const points = ends.map((id) => markOf(stage.list, 0, id)).filter((p): p is NonNullable<typeof p> => p !== null);
-      if (points.length >= 2) { push('REVEAL_CONNECTION', step.ordinal, step.atMs, ends, frame(view, points, 1.6)); aimed = null; }
-    }
-    if (appearance !== null && host !== null) {
-      push('REVEAL_CONNECTION', step.ordinal, step.atMs, [readings[0]], at(host, 2, 10));
-      aimed = hostId ?? null;
-      push('FOLLOW_CONNECTION', step.ordinal, step.atMs, [readings[0]], { cx: (host.x + appearance.x * 2) / 3, cy: (host.y + appearance.y * 2) / 3, scale: rungScale(2) }, 2400);
-    }
+      .map((key) => ({ r: relationsNow.get(key) ?? relationsBefore.get(key), established: !relationsBefore.has(key) }))
+      .filter((c): c is { r: NonNullable<typeof c.r>; established: boolean } => c.r !== undefined && now.threads.includes(c.r.a) && now.threads.includes(c.r.b));
+    if (changed.length > 0) play({ kind: 'RELATION_CHANGED', pairs: changed.map((c) => ({ a: c.r.a, b: c.r.b, established: c.established })) }, stage, now.threads, step.ordinal, step.atMs);
+    if (appearance !== null && host !== null && hostId !== undefined) play({ kind: 'KNOWLEDGE_ADDED', topic: hostId, mark: appearance.id }, stage, now.threads, step.ordinal, step.atMs);
     before = now; last = stage; namesBefore = namesOf(stage); reopenedBefore = stage.reopened; relationsBefore = relationsNow;
   }
   if (last !== null && timeline.steps.length > 0) {
-    const closing = frame(view, threadPoints(last), 1);
-    const room = timeline.durationMs - free;
+    const room = timeline.durationMs - freeAt;
     if (room >= 4000) {
       const step = timeline.steps[timeline.steps.length - 1];
-      push('CLOSING_OVERVIEW', step.ordinal, Math.max(step.atMs, timeline.durationMs - 4000), [], closing);
+      const closingRef = frameCamera(REF, threadPoints(last), 1);
+      push('CLOSING_OVERVIEW', step.ordinal, Math.max(step.atMs, timeline.durationMs - 4000), [], closingRef, same ? closingRef : frameCamera(view, threadPoints(last), 1));
     }
   }
   return { version: CAMERA_PLAN_VERSION, view, initial, segments, durationMs: timeline.durationMs };
 }
 
-const paths = new WeakMap<CameraSegment, Path>();
+const paths = new WeakMap<CameraSegment, GuidedPath>();
 
 /** The camera at scoped time t (ms), and the camera the current segment is aimed at (the label anchor). Pure. */
 export function cameraAt(plan: ReplayCameraPlan, t: number): { readonly camera: NasijCamera; readonly anchor: NasijCamera; readonly segment: CameraSegment | null } {
@@ -191,11 +193,8 @@ export function cameraAt(plan: ReplayCameraPlan, t: number): { readonly camera: 
     if (t < s.t0) break;
     if (t < s.t1) {
       let path = paths.get(s);
-      if (path === undefined) { path = vwnPath(plan.view, s.from, s.to); paths.set(s, path); }
-      const e = easeInOutCubic((t - s.t0) / (s.t1 - s.t0));
-      const { u, w } = path.at(path.S * e);
-      const f = path.u1 > 0 ? u / path.u1 : 0;
-      return { camera: { cx: s.from.cx + (s.to.cx - s.from.cx) * f, cy: s.from.cy + (s.to.cy - s.from.cy) * f, scale: plan.view.width / w }, anchor: s.to, segment: s };
+      if (path === undefined) { path = guidedPath(plan.view, s.from, s.to); paths.set(s, path); }
+      return { camera: guidedCameraAt(path, plan.view.width, (t - s.t0) / (s.t1 - s.t0)), anchor: s.to, segment: s };
     }
     last = s;
   }

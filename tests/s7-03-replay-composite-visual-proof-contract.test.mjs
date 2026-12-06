@@ -383,7 +383,12 @@ const DETECTORS = {
     for (const [name, text] of Object.entries(w.cosmos)) {
       const code = tsCode(text);
       if (/drawAtlas|drawPath|drawPaint|drawRect|MakeRadialGradient|MakeLinearGradient|makeShader/u.test(code)) out.push(name + ': no drawing code of its own (no second engine)');
-      if (/GestureDetector|Gesture\.|react-native-gesture-handler|react-native-reanimated|useFrameCallback/u.test(code)) out.push(name + ': no gesture and no UI-thread camera, the guided camera is the plan');
+      // RE-ANCHORED by COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7, the Product Owner's directive: meaningful
+      // free-camera exploration of the knowledge at the selected moment; a declared re-anchor): the STAGE alone may attach
+      // the reader's pan / pinch, on the JS thread (`runOnJS(true)`), reporting a camera the world holds as presentation
+      // state; the guided camera is still the plan (no other file may attach a gesture, and none a UI-thread camera).
+      const gestureAllowed = name === 'ReplayCosmosStage.tsx' && /\.runOnJS\(true\)/u.test(code) && !/react-native-reanimated|useFrameCallback/u.test(code);
+      if (!gestureAllowed && /GestureDetector|Gesture\.|react-native-gesture-handler|react-native-reanimated|useFrameCallback/u.test(code)) out.push(name + ': no gesture and no UI-thread camera, the guided camera is the plan');
       if (name !== 'ReplayCosmosWorld.tsx' && /Date\.now|performance\.now|requestAnimationFrame/u.test(code)) out.push(name + ': nothing drawn reads a clock but presentation time');
       if (/integration\/runtime|IntegrationRuntime|createHistoricalProjectionCache|projection\.ensure|\.ingest\(|LIVE_HEAD_ADVANCED|commitLiveEdge|conversation-session|owners\/personal|createPersonalCosmosOwner|viewpoint-store|liveFocus/u.test(code)) out.push(name + ': nothing live enters');
       if (/map\/renderer|MapSurface|LivingAnalysisMap|integration\/composition/u.test(code)) out.push(name + ': no reach into the T-04 graphics');

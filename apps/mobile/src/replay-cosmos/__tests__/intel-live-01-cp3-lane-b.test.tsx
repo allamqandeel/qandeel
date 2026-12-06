@@ -299,7 +299,12 @@ describe('CP3 · C1: a Replay without Lane B draws exactly what it drew before C
   // and carry a soft veil (a name, only over a luminous mark or as the focused title); a leader is drawn as two strokes,
   // from a little clear of its mark. On the code without it (1e1a8667) this test yields the
   // previous pin (2a57ef2e…bf93). C1's claim is unaffected: the new pin is again computed with no Lane B.
-  const GOLDEN = '9e665185860cde8914169b2edd923810f1cca905f8e0f88b36edc6263e1db129';
+  // DECLARED RE-ANCHOR (COSMOS-CAMERA-MOTION-UNIFICATION-01, RECOVERY-01 Task 7, mid-zoom label framing): a label layer
+  // drawn far from its own scale now rests (`labelLegibility` in frame.tsx: 1 within x1.5 of its scale, 0 from x3), so the
+  // magnified WORLD names of a WORLD <-> THREAD move are no longer cut at the frame's edges. With only that factor reverted
+  // in place (the v1.3 camera plan and the SP evidence selection kept) this test yields the previous pin (9e665185…b129);
+  // the facts are unchanged (the synthetic plan is v1.2's, number for number). C1's claim is unaffected: no Lane B.
+  const GOLDEN = '7e1093caaf9417313a53ad5d66d488e6327f48a565250f1672b12d41ea52f9c1';
   const goldenScene = (): ReplayCosmosScene => {
     const inputs = [1, 2, 3, 4, 5, 6].map((ordinal) => ({ ordinal, tc: ordinal, windowStartMs: (ordinal - 1) * 4000, windowEndMs: ordinal * 4000, completeAtMs: ordinal * 4000, availability: { kind: 'UNRECORDED' as const } }));
     const r = buildReplayCosmosTimeline(inputs, { kind: 'FULL' }, { fps: 30, mode: 'UNESTABLISHED_PRESENTATION_GUARDS_ONLY', durationMs: 26_000 });

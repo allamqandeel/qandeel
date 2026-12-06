@@ -720,3 +720,55 @@ describe('S7-03 review — a NOT_VIEWABLE analysis while viewing withdraws every
     expect(readerFacing(view.toJSON()).join(' ')).not.toContain('نص قديم');
   });
 });
+
+// COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7): the reader's free camera in the composite's world — presentation
+// state only: the knowledge drawn is still the moment's, it survives a change of moment, and "Guided view" gives it back.
+describe('Task 7 — the free camera in the Replay world', () => {
+  const GUIDED = 'qandeel-replay-guided-camera';
+  const hold = async (camera: { cx: number; cy: number; scale: number }, phase: 'START' | 'MOVE' | 'END') => {
+    await act(async () => { drawn()!.props.onCamera!(camera, phase); });
+  };
+
+  it('a pan / pinch puts the camera where the reader wants; the knowledge stays the moment\'s; it survives a change of moment', async () => {
+    const { view, show } = await mount('main', 3);
+    expect(view.queryByTestId(GUIDED)).toBeNull();
+    expect(drawn()!.props.view).toBeNull();
+    const start = { cx: 0, cy: 0, scale: 1 }; const deep = { cx: 0.01, cy: -0.02, scale: 512 };
+    await hold(start, 'START');
+    await hold(deep, 'MOVE');
+    // During the gesture the labels keep the anchor of its start (no placement per frame).
+    expect(drawn()!.props.view).toEqual({ camera: deep, anchor: start });
+    await hold(deep, 'END');
+    expect(drawn()!.props.view).toEqual({ camera: deep, anchor: deep });
+    const chip = view.getByTestId(GUIDED);
+    expect(chip.props.accessibilityLabel).toBe('العرض الموجَّه');
+    const knowledge = drawn()!.facts.knowledge;
+    expect(knowledge).toBe(3);
+    await show(4);
+    // Another moment: the knowledge follows the presentation, the reader's camera is kept.
+    expect(drawn()!.facts.knowledge).toBe(4);
+    expect(drawn()!.props.view).toEqual({ camera: deep, anchor: deep });
+    expect(view.getByTestId(GUIDED)).toBeTruthy();
+  });
+
+  it('"Guided view" carries the camera back along the guided path, then lets go (instant under Reduced Motion)', async () => {
+    const { view } = await mount('main', 2);
+    const deep = { cx: 0.01, cy: -0.02, scale: 512 };
+    await hold(deep, 'START'); await hold(deep, 'END');
+    await act(async () => { fireEvent.press(view.getByTestId(GUIDED)); });
+    expect(view.queryByTestId(GUIDED)).toBeNull();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
+    await flush();
+    expect(drawn()!.props.view).toBeNull();
+    // Reduced Motion: the rejoin is instant, and the in-app guided camera rests on its target (no travel).
+    (globalThis as { __QANDEEL_TEST_REDUCED_MOTION__?: boolean }).__QANDEEL_TEST_REDUCED_MOTION__ = true;
+    const reduced = await mount('main', 2);
+    await act(async () => { drawn()!.props.onCamera!(deep, 'START'); });
+    await act(async () => { drawn()!.props.onCamera!(deep, 'END'); });
+    await act(async () => { fireEvent.press(reduced.view.getByTestId(GUIDED)); });
+    const after = drawn()!.props;
+    expect(after.view).not.toBeNull();
+    expect(after.view!.camera).toEqual(after.view!.anchor);
+    expect(reduced.view.queryByTestId(GUIDED)).toBeNull();
+  });
+});
