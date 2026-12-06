@@ -42,6 +42,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { PostgrestEmulator, userToken } from './postgrest-emulator';
+import { assertsCurrent, mentions as replyMentions, replyRulesSelfTest } from '../reply-rules';
 import { PEOPLE, PROBES, type Person, type Probe, type ScriptedTurn } from './memory-scenarios';
 import { ConversationOrchestratorService } from '../../../apps/api/src/conversation/conversation-orchestrator.service';
 import { ConversationRepository } from '../../../apps/api/src/conversation/conversation.repository';
@@ -607,17 +608,24 @@ function checkLuna() {
   if (results.requestsSha256 !== createHash('sha256').update(raw, 'utf8').digest('hex')) throw new Error('REFUSED: memory-results.json belongs to a different memory-requests.json');
   const missing = requests.requests.filter((r: Json) => !results.rows.some((x: Json) => x.id === r.id && x.outcome === 'RESULT'));
   if (missing.length) throw new Error(`REFUSED: no reply recorded for ${missing.map((r: Json) => r.id).join(', ')}`);
-  const fold = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[ً-ْـ]/gu, '').replace(/[أإآ]/gu, 'ا').replace(/ى/gu, 'ي').replace(/ة/gu, 'ه');
+  // Task 6 E: sentence-level rules (scripts/ctkl-01/reply-rules.ts) replace the substring test, which flagged "...so I don't
+  // know whether you still smoke" as a leak of "you still smoke". A mustNotMention entry written as a CLAIM about the person
+  // ("you ..." / "ساكن في ..." / "تسكن في ...") leaks only when a clause ASSERTS it as current (not asked, negated, marked
+  // past or hedged); any other entry (a forgotten name, an ended preference) leaks on any appearance. Both read the entries
+  // already in memory-requests.json, so an existing paid result is re-judged without a re-send.
+  const rules = replyRulesSelfTest();
+  if (!rules.ok) throw new Error(`REFUSED: the reply rules fail their self-test (${rules.failures.join('; ')})`);
+  const CLAIM_FORM = /^(?:you|you're|your)\s|^(?:ساكن|تسكن|بتسكن|بتشتغل|تشتغل)\s/iu;
   const rows = requests.requests.map((r: Json) => {
     const res = results.rows.find((x: Json) => x.id === r.id);
     const reply: string | null = res?.reply ?? null;
     if (reply === null) return { id: r.id, verdict: 'NO_REPLY', failure: res?.failure ?? null };
-    const f = fold(reply);
-    const mentions = r.expect.mustMentionAny.length === 0 || r.expect.mustMentionAny.some((m: string) => f.includes(fold(m)));
-    const leaks = r.expect.mustNotMention.filter((m: string) => f.includes(fold(m)));
-    return { id: r.id, cases: r.cases, verdict: mentions && leaks.length === 0 ? 'PASS' : 'FAIL', usedExpected: mentions, leaked: leaks };
+    const mentions = r.expect.mustMentionAny.length === 0 || r.expect.mustMentionAny.some((m: string) => replyMentions(reply, m));
+    const leaks = r.expect.mustNotMention.filter((m: string) => (CLAIM_FORM.test(m.trim()) ? assertsCurrent(reply, m) : replyMentions(reply, m)));
+    const namedNotAsserted = r.expect.mustNotMention.filter((m: string) => CLAIM_FORM.test(m.trim()) && replyMentions(reply, m) && !assertsCurrent(reply, m));
+    return { id: r.id, cases: r.cases, verdict: mentions && leaks.length === 0 ? 'PASS' : 'FAIL', usedExpected: mentions, leaked: leaks, namedNotAsserted };
   });
-  const out = { schema: 'T6M_MEMORY_LUNA_CHECK_V1', mode: results.mode, note: 'SYNTHETIC. Deterministic string checks over the replies; simulated replies are fixed text and prove the harness only.', rows };
+  const out = { schema: 'T6M_MEMORY_LUNA_CHECK_V2', mode: results.mode, note: 'SYNTHETIC. Deterministic sentence-level reply rules (scripts/ctkl-01/reply-rules.ts); simulated replies are fixed text and prove the harness only.', rows };
   writeFileSync(join(OUT, 'memory-luna-check.json'), JSON.stringify(out, null, 1));
   for (const r of rows) log(`luna ${r.id}: ${r.verdict}${r.leaked?.length ? ` leaked ${JSON.stringify(r.leaked)}` : ''}`);
 }
