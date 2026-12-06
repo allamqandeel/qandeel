@@ -328,15 +328,20 @@ async function verifyCatalog() {
   // writers inside the owner fence - background_record_memory_v2 (runs background_record_memory_v1) and
   // complete_post_response_personal_capture_v5 (runs v4) - service_role only; the runtime calls only the fenced pair. The
   // wrapped writers are unchanged and keep their grants (their own verifiers still prove them).
+  // CTKL-01 Task 6 D re-anchor (migration 0228, CANDIDATE): 0228 adds complete_post_response_personal_capture_v6, v5's
+  // fenced shape around the same v4 plus the corrected name's verified label and the compound coverage - service_role
+  // only; the runtime's one capture path is v6. v1-v5 are unchanged and keep their grants (the rolling-deploy rule).
   const notesApplied = await voiceNotesApplied(rows);
   const fencedApplied = (await one("SELECT to_regprocedure('public.background_record_memory_v2(uuid,uuid,text,text,double precision,double precision,timestamptz,integer)') IS NOT NULL AS present")).present;
+  const labelsApplied = (await one("SELECT to_regproc('public.complete_post_response_personal_capture_v6') IS NOT NULL AS present")).present;
   assert.deepEqual([...executable].sort(), ['personal_data_private.erase_personal_account_v1', 'public.background_record_memory_v1',
     ...(fencedApplied ? ['public.background_record_memory_v2'] : []),
     'public.complete_post_response_personal_capture_v1', 'public.complete_post_response_personal_capture_v2',
     'public.complete_post_response_personal_capture_v3', ...(notesApplied ? ['public.complete_post_response_personal_capture_v4'] : []),
     ...(fencedApplied ? ['public.complete_post_response_personal_capture_v5'] : []),
+    ...(labelsApplied ? ['public.complete_post_response_personal_capture_v6'] : []),
     'public.server_erase_personal_account_v1', 'public.server_finalize_memory_control_turn_v2'],
-  'the writable set is exactly {v2, background_record_memory_v1, the 0171, 0172, 0173 (and 0186) capture commands, (0224 the two fenced wrappers), governed erasure}');
+  'the writable set is exactly {v2, background_record_memory_v1, the 0171, 0172, 0173 (and 0186) capture commands, (0224 the two fenced wrappers), (0228 capture v6), governed erasure}');
 
   stage = 'W-1 catalog: CC-M1 is the 0028 L2 body plus exactly one marked line';
   // S8B-03 re-anchor (migration 0186): E1 widens Step A with 'MACHINE_ASR'. Once 0186 is applied the live body is the

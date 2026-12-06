@@ -21,6 +21,9 @@
 //   D1-F WHY NOT AT CAPTURE TIME: retiring the compound when it is recorded would make the turn's fresh Evidence CORRECTED and
 //       drop it from the canonical Evidence projection - with 0228 it stays CURRENT and eligible until a fact really changes
 //   D1-G isolation: another person's identical facts and commands never move this person's compound
+//   D1-H under 0224's recovery law: MEMORY_WRITE committed then interrupted is recovered at attempt 2 from the canonical
+//       standing (CURRENT); the interrupted capture is re-claimed once; the stale attempt 1 is fenced (NO_OP, no coverage);
+//       attempt 2's v6 records the coverage, and the compound still follows its corrected fact
 //   D2-A THE CORRECTED NAME (M's person B): the verified name and relation become the successor's label
 //   D2-B no name given and the correction replaced the name: the stale name is not copied, the relation is
 //   D2-C no name given and the name untouched: the label is copied exactly (today's behaviour)
@@ -108,8 +111,9 @@ async function voiceTurn(user, session, content, uncertain) {
   return t;
 }
 /**
- * A RUNNING execution of the turn, attempt 1: MEMORY_WRITE claimed unfenced (0022), the capture effect claimed through the
- * 0224 fence by attempt 1 (claim v2), exactly what the dispatcher holds when it calls the capture.
+ * A RUNNING, FENCED execution of the turn at attempt 1 (what 0224's fenced acquire v2 leaves: the execution row and its
+ * fenced mark), MEMORY_WRITE and the capture effect both claimed through the 0224 fence by attempt 1 (claim v2) - exactly
+ * what the dispatcher holds when it calls the capture.
  */
 async function execution(user, session, turnId) {
   const id = randomUUID();
@@ -117,14 +121,15 @@ async function execution(user, session, turnId) {
   await q(`INSERT INTO public.post_response_intelligence_executions (id, event_id, user_id, session_id, source_turn_id, event_version, processing_path,
              safety_disposition, state, current_stage, attempt_count) VALUES ($1, $2, $3, $4, $5, '2.0', 'FAST', 'ALLOW', 'RUNNING', 'VERIFIER_0228', 1)`,
   [id, randomUUID(), user, session, turnId]);
-  await q("INSERT INTO public.post_response_intelligence_effects (execution_id, effect_key, state) VALUES ($1, 'MEMORY_WRITE', 'CLAIMED')", [id]);
+  await q('INSERT INTO public.post_response_intelligence_fenced_executions (execution_id) VALUES ($1)', [id]);
+  assert.equal((await one("SELECT public.claim_post_response_intelligence_effect_v2($1, 'MEMORY_WRITE', 1) AS ok", [id])).ok, true, 'the fenced MEMORY_WRITE claim');
   assert.equal((await one("SELECT public.claim_post_response_intelligence_effect_v2($1, 'UNDERSTANDING_CAPTURE_PROVIDER', 1) AS ok", [id])).ok, true, 'the fenced capture claim');
   return id;
 }
-/** The deterministic MEMORY_WRITE of the turn (0152's writer, as the dispatcher's first effect). */
+/** The deterministic MEMORY_WRITE of the turn (0152's writer through 0224's fenced v2, as the dispatcher's first effect). */
 async function memoryWrite(turnId, content, type = 'PERSONAL_FACT') {
   await owner();
-  const [r] = await rows('SELECT outcome, memory_id FROM public.background_record_memory_v1($1, $2, $3, $4, 0.9, 0.65, NULL)', [turnId, randomUUID(), type, content]);
+  const [r] = await rows('SELECT outcome, memory_id FROM public.background_record_memory_v2($1, $2, $3, $4, 0.9, 0.65, NULL, 1)', [turnId, randomUUID(), type, content]);
   assert.equal(r.outcome, 'CREATED', 'the MEMORY_WRITE compound is recorded');
   return r.memory_id;
 }
@@ -363,6 +368,32 @@ async function verifyBehaviour(report) {
     });
 
     /** M's person B: the daughter's name, then its correction through capture v6. */
+    await report.isolated('D1-H under the 0224 recovery law: recovered MEMORY_WRITE, re-claimed capture, the stale attempt fenced', async () => {
+      const P = await human();
+      const s = await newSession(P);
+      const t1 = await turn(P, s, { content: 'أنا ساكن في المنصورة وأختي اسمها منى.' });
+      const x1 = await execution(P, s, t1.id);
+      const home = await memoryWrite(t1.id, 'أنا ساكن في المنصورة وأختي اسمها منى.');
+      // Attempt 1 dies here: the Memory committed, its effect is still CLAIMED, the capture never committed.
+      await owner();
+      await q('UPDATE public.post_response_intelligence_executions SET attempt_count = 2 WHERE id = $1', [x1]);
+      const [recovered] = await rows('SELECT * FROM public.recover_post_response_memory_write_v1($1, 2)', [x1]);
+      assert.deepEqual([recovered.outcome, recovered.result_reference, recovered.disposition], ['COMPLETED', `memory:${home}`, 'CURRENT'],
+        'D1-H MEMORY_WRITE is completed from the canonical standing, never re-run');
+      assert.equal((await one("SELECT public.reclaim_post_response_intelligence_effect_v1($1, 'UNDERSTANDING_CAPTURE_PROVIDER', 2) AS r", [x1])).r, 'RECLAIMED');
+      const residence = randomUUID();
+      const sister = randomUUID();
+      const items = [{ id: residence, content: 'أنا ساكن في المنصورة.' },
+        { id: sister, content: 'أختي اسمها منى.', type: 'RELATIONSHIP_CONTEXT', subject: 'OTHER', name: 'منى', relation: 'أختي' }];
+      assert.equal(await capture(x1, { items, attempt: 1 }), 'NO_OP', 'D1-H the stale attempt 1 is fenced');
+      assert.equal(await coverageOf(home), undefined, 'D1-H the fenced attempt recorded nothing');
+      assert.equal(await capture(x1, { items, attempt: 2 }), 'COMPLETED', 'D1-H the owner (attempt 2) captures');
+      const coverage = await coverageOf(home);
+      assert.deepEqual(coverage && [new Set(coverage.ids), coverage.execution_id], [new Set([residence, sister]), x1], 'D1-H the coverage of the recovered run');
+      assert.deepEqual([await standing(P, home), await eligible(P, home)], ['CURRENT', true], 'D1-H the recovered Evidence stays CURRENT');
+      await command(P, s, { kind: 'CORRECT', outcome: 'CORRECTED', target: residence, content: 'أنا ساكن في طنطا.' });
+      assert.deepEqual([await statusOf(home), await standing(P, home)], ['SUPERSEDED', 'CORRECTED'], 'D1-H the compound follows its corrected fact');
+    });
     const daughter = async ({ content = 'ابنتي اسمها ليلى.', name = 'ليلى', relation = 'ابنتي' } = {}) => {
       const P = await human();
       const s = await newSession(P);

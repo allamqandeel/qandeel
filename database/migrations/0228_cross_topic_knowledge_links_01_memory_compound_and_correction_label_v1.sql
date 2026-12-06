@@ -53,15 +53,22 @@
 --                   words and is no longer written in the successor's words (the correction replaced the name), then none;
 --       relation := the verified relation, else the old relation;
 --   no label row when both are none. With nothing given and the name untouched, today's copy is exactly kept. A label
---   word heard below T_HIGH is refused exactly as v4 refuses an item label (0186 E11).
+--   word heard below T_HIGH (0186 E11, v4's test for an item label) is NOT ACCEPTED: the label counts as not given and the
+--   correction itself still applies (a refusal would be a typed 22023, which 0224's F1 law quarantines at once, and the
+--   dispatcher's voice retry strips only OTHER items).
 --
 -- WHY A WRAPPER (no earlier function is rewritten): v4's live body is pinned by verify-migration-0223 (O1) and 0223's
---   deploy guard allows the source-order rule exactly two callers; v5 is pinned by verify-migration-0224 (F0). v6 checks
---   the 0224 fence, validates the new arrays, runs v4 unchanged in the same transaction and then writes the successor
---   labels and the coverage. A stale label exists only inside that transaction, never in a committed state.
+--   deploy guard allows the source-order rule exactly two callers; v5 (0224) is md5-pinned below. v6 is v5's shape: the
+--   0224 owner fence on UNDERSTANDING_CAPTURE_PROVIDER (NO_OP when not the owner), the owner token entered, v4 unchanged in
+--   the same transaction, then the successor labels and the coverage, the token left. A stale label exists only inside
+--   that transaction, never in a committed state. A re-claimed capture (0224's bounded recovery) re-runs v6 whole: v4's
+--   commit, the labels and the coverage are one transaction, so an interrupted v6 left nothing to repair.
 --
--- NOT CHANGED: v4, v5 (kept granted: verify-migration-0224 F0 pins its grant; the API calls v6 only - retiring v5 is a
---   coordinator decision with that verifier), 0223's source-order helper and read, 0224's fence and recovery, the
+-- SUPERSESSION: v6 supersedes v5 in the application (the API calls v6 only; 0224's reclaim / recover / redrive never call a
+--   capture version). v5 keeps its grant, as v1-v4 keep theirs, by 0224's rolling-deploy rule (an old-code instance keeps
+--   its own semantics until it is replaced; a revoked grant would be a non-transient 42501 that F1 quarantines). Revoking
+--   every superseded capture grant (v1-v5) after the deploy is a separate, proposed cleanup.
+-- NOT CHANGED: v4, v5, 0223's source-order helper and read, 0224's fence, owner guard and recovery law, the
 --   Evidence standing, Association, the MEMORY_WRITE templates, the effect result shapes. Forward-only; 0001-0227 are
 --   byte-unchanged by this migration.
 -- =====================================================================================================================
