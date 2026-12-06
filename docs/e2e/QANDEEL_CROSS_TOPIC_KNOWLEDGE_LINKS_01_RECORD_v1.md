@@ -1,6 +1,11 @@
 # QANDEEL CROSS-TOPIC-KNOWLEDGE-LINKS-01 — Knowledge Across Conversations, Topics and Time: Implementation Record v1
 
-**Status:** `CP-1 CONDITIONALLY ACCEPTED BY THE PRODUCT OWNER (ENGINEERING ONLY; not knowledge, temporal-authority or
+**Status:** `CLOSED / READY FOR PO MERGE DECISION — NOT MERGED / NOT DEPLOYED (Draft pull request #427; the Product Owner's
+merge is the acceptance) — THE FINAL PRODUCT OUTCOME CORRECTION & TASK 6 CLOSURE (2026-12-06; §20): the three outcomes PASS,
+the critical temporal-authority defect and the 0229 regression fixed, C-16 / C-17 / C-19 adopted and C-20 added, the
+backlog reconciled (§20.8)`. CI evidence for this head is in the final report and on pull request #427.
+
+**Lifecycle history (kept as written):** `CP-1 CONDITIONALLY ACCEPTED BY THE PRODUCT OWNER (ENGINEERING ONLY; not knowledge, temporal-authority or
 real-intelligence acceptance; the CP-1 Conditional Acceptance — Final PO Decisions & Targeted Completion Authorization,
 2026-12-03) — CP-1 CHECKPOINT COMMITTED LOCALLY (`cebb5575`) — TARGETED COMPLETION DELIVERED LOCALLY 2026-12-04 (§11 – §14;
 two CP-1 defects fixed; implicit retrieval, same-SP integrity, PG-02 v2 and larger-history proofs on the production
@@ -24,7 +29,8 @@ CROSS-TOPIC-KNOWLEDGE-LINKS-01 — THE TASK 6 FINAL CONSOLIDATED COMPLETION DELI
 C-17 `0225` / `0226`, C-18 `0227` verified locally; the D-1 / D-2 fix `0228` a CANDIDATE that binds only on the Product
 Owner's approval; HONOR CP-2 session 2 run in part; `QAN-BL-INTEL-13` still the active closure blocker) — DRAFT PULL
 REQUEST #427 (pushed head `4ce17a7b`; every later commit local, not pushed) — NOT MERGED — NOT CLOSED`.
-`QAN-BL-INTEL-09`, `QAN-BL-INTEL-10` and `QAN-BL-VIS-05` stay open until CP-2's integrated evidence.
+`QAN-BL-INTEL-09`, `QAN-BL-INTEL-10` and `QAN-BL-VIS-05` stay open until CP-2's integrated evidence. *(History: their
+dispositions are §20.8.)*
 
 **Task (2026-12-03):** `CROSS-TOPIC-KNOWLEDGE-LINKS-01` — `RECOVERY-01` Task 6, under the Product Owner's "Final PO
 Decisions, Controlled Contract Amendment & Parallel Execution Authorization" (2026-12-03), which closed discovery
@@ -41,7 +47,8 @@ Decisions, Controlled Contract Amendment & Parallel Execution Authorization" (20
 
 **Its controlled amendment:**
 [`QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_CONTROLLED_AMENDMENT_v1.0.md`](../canonical-authority/connected-worlds-v2/architecture/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_CONTROLLED_AMENDMENT_v1.0.md)
-(CANDIDATE; binds only on merge). The amendment states the rules (C-1 – C-6) and the re-wordings of INTEL-RECOVERY
+(final for the Product Owner's merge decision; binds only on merge; C-1 – C-20, C-20 being this closure's). The amendment
+first stated the rules (C-1 – C-6) and the re-wordings of INTEL-RECOVERY
 R-12.4, the `0211` relation law, the `0072` wording and Motion K-1.4. This record gives the implementation and the evidence.
 
 ---
@@ -2366,3 +2373,208 @@ Each item carries the recommendation of the stream that raised it; none is decid
   `QAN-BL-VOICE-10` (their dispositions stay the closing change's); `QAN-BL-CTX-01` (limb (b) now names the operator gate,
   amendment §4).
 - **Tombstoned:** none. The task is not closing in this change.
+
+## 20. Final Product Outcome Correction & Task 6 closure (2026-12-06)
+
+**The Product Owner's direction:**
+- *"TASK 6 — Final Product Outcome Correction"* set three outcomes, listed in §20.1.
+- *"Final Scope Freeze"*:
+  - a reasonable margin of non-critical error is accepted;
+  - minor, infrequent semantic and linguistic imperfections are accepted and documented;
+  - the overall user experience is what is evaluated;
+  - no further device or HONOR testing is required for Task 6 closure;
+  - the decision register is not expanded.
+- *The latest direction*:
+  - fix only the confirmed critical temporal-authority defect and the `0229` regression;
+  - distinguish systematic product failures from isolated LLM imperfections (the latter are accepted);
+  - no new architecture and no broad calibration;
+  - no merge without explicit authorization.
+
+**Lifecycle: `CLOSED / READY FOR PO MERGE DECISION`** on Draft pull request #427, not merged. The Product Owner's merge is
+the acceptance.
+
+Rules: the controlled amendment's C-20 (C-16, C-17 and C-19 adopted; C-18 retained).
+
+Labels: LOCAL REAL, MODELLED, REAL PROVIDER, LOCAL emulator (a RESP emulator standing in for Redis).
+
+### 20.1 The three outcomes
+
+| # | Outcome (the Product Owner's words) | Result | Evidence |
+|---|---|---|---|
+| 1 | Qandeel knows its user: retain `0227`, adopt `0228` and fix its residuals, amend O-4 | **PASS** | `0227` retained, with fusion counting only offered rows: gold reciprocal rank 0.693 → 0.747 (LOCAL REAL). `0228` adopted; its residuals and the temporal fix in `0229` (C-20.2, C-20.5). O-4 and the §9.3 amendment (C-20.8). O-2 fixed. Memory end to end (LOCAL REAL): run 204 / 204, restart 206 / 206, degraded 88 / 88. Real Luna: 1a, 1b, 2a / 2b / 2r, 4a / 4b / 4c / 4e / 4f PASS (§20.3) |
+| 2 | It recovers and does not wait unnecessarily: adopt C-16 and C-17, bounded automatic recovery, M2 only if necessary, no daily ceiling silently discarding knowledge | **PASS** | See the five rows below |
+| 3 | Integrated acceptance with real Luna | **PASS, with the accepted margin** | REAL PROVIDER: 27 PASS / 9 FAIL / 3 INFO. The two product failures (4d / 7c) are one defect, fixed in `c889d4e4` and proven LOCAL REAL (§20.2). The other seven are not product failures; none is systematic (§20.3). Final paid re-run: ⟪FINAL-ACCEPTANCE⟫ |
+
+Outcome 2, in detail:
+- **Adopted:** C-16 and C-17.
+- **Bounded automatic recovery:**
+  - `0230` re-drives at attempts 3 / 4, at most 2 per execution, then a durable end at the ceiling;
+  - the proven-dead takeover;
+  - the outbox re-arm;
+  - capture and Intent `TIMEOUT` / `UNAVAILABLE` are recoverable (C-20.3, C-20.4).
+
+  Kill suite 15 / 15 (real two-process); `verify-0230` 25 / 25 (LOCAL REAL).
+- **No unnecessary waiting:** `QAN-BL-INTEL-14` resolved by `0231` and the recovery signal.
+  - MODELLED, LIVE-60: lag p95 147.2 → 123.6 s and stale p95 13 → 10. Every target is met.
+  - LOCAL REAL: the resume after an outage falls from 17.5 s to 5 s for one person, and to under 1 s for 8 people on 3
+    instances.
+- **M2:** not necessary, not implemented.
+- **The daily ceiling:** first attempts are not rationed. A retry over the ceiling is a durable deferral, and nothing is
+  dropped (C-20.6).
+- **Real Luna:** 6a – 6d PASS.
+
+### 20.2 The critical temporal-authority defect (`c889d4e4`, amending the unpushed `0229`)
+
+- **What happened** (REAL PROVIDER, head `bb66689d`).
+  - T7's correction was a foreground Memory command, finalized 55 ms after T6's reply.
+  - T6's semantic establishment committed about 60 s later, behind slow provider calls.
+  - The conversation's `0072` baseline was cut at its SP(1) commit, at world version 13. That is at or above the command's
+    version 10.
+  - So K(TC) showed the correction at tc 1 – 4, before it was said.
+- **The fix.** A BEFORE INSERT trigger on `session_historical_baselines`, `history_session_baseline_before_own_commands_v1`,
+  lowers the cut below the conversation's own Memory commands' world-only events.
+- **The regression fixed in the same commit.** The `0229` §6b restatement trigger was `DEFERRABLE INITIALLY DEFERRED`. Any
+  transaction that inserted a USER unit and then ALTERed `conversation_units` failed `55006`, which made `verify-0093` /
+  `0098` fail. It is now an ordinary AFTER INSERT row trigger acting on the batch's last unit.
+- **Proof (LOCAL REAL).**
+  - `verify-migration-0229` passes with three new checks:
+    - H-D: the exact real-provider order;
+    - H-N3: the negative control, where without the fix the correction shows from K(1);
+    - H-E: an ALTER after an insert succeeds, and the deferred counterfactual fails `55006`.
+  - `verify:public-experience-review-ready-runtime` (`0093`) and `verify:public-continuing-eligibility-visibility-closure`
+    (`0098`) exit 0.
+  - `verify-0072` / `0194` / `0195` / `0196` / `0207` / `0228` / `0230` / `0231` exit 0.
+  - Database tests 1,358 / 1,358.
+- **The immutable baseline row** of the paid run's database cannot be re-cut, so 4d / 7c are proven by H-D / H-N3, plus
+  the final paid re-run if run: ⟪FINAL-ACCEPTANCE⟫.
+- **Accepted residual.** Other sessions' events committed between a conversation's first message and its SP(1) commit
+  still enter its baseline. That is older speech, never analysis before speech.
+
+### 20.3 The integrated acceptance with real Luna
+
+**The run.** REAL PROVIDER on synthetic data, with the production `AppModule`, on head `bb66689d` and database
+`ctkl_accept1`: 27 PASS / 9 FAIL / 3 INFO, 211 requests, USD 0.14755. The stage is `scripts/ctkl-01/acceptance/`, and its
+reply rules are sentence-level and negation-aware. The simulated run of the same stage passed 30 / 30. **No check was
+changed after its result was seen.**
+
+**PASS:**
+- 1a: the corrected workplace reached Luna at T9.
+- 1b: P2's brother was recalled across conversations.
+- 2a / 2b / 2r: the implicit reference was understood.
+- 4a / 4b / 4c / 4e / 4f: the correction was applied without corruption.
+- 6a – 6d: analysis runs alongside the conversation, an interruption was recovered once (C-16), and every analysis ended
+  terminal.
+- 7a / 7b / 7d: the live map and Replay.
+- I1 – I4: isolation and parallel execution.
+- 1r and 5r.
+
+**The nine FAIL, classified:**
+
+| Check | Class | Why |
+|---|---|---|
+| 4d, 7c | PRODUCT DEFECT, fixed | The temporal defect of §20.2 |
+| S2 | PROVIDER LATENCY against designed client budgets | 7 calls were client-aborted: 2 cold `QUERY_EMBEDDING` at about 1 s and 5 `FOCUS_RESOLUTION` at 8 s, retried |
+| S5 | EXPECTED | Those embedding aborts made two first reads lexical by design. Later turns read 768-dim |
+| 2c | EXPECTED / provider judgement | No Reading existed yet at T6, so the meaning door had nothing to offer. The reference was still understood through memory (2b, 2r) |
+| 3a, 3d | CHECK ARTEFACT + provider choice | Option R formed 3 real relationships, linking T11's Readings to T10's Reading `d72984c2`. The check counts as "older" only Readings created before the recall process. The C2 ward-manager Readings were formed during recall by the recovered T5 analysis, by design of the interruption |
+| 3b | Scenario timing + provider choice | The relationships were formed by T11's own analysis, after its reply |
+| 3r | CHECK ARTEFACT | The T11 reply did draw on the older conflict ("The rota clashes with your ward manager could make this particular ward feel especially hard…"). The rule reads "whether" anywhere in the sentence as a hedge. The ward-manager Readings were supplied with meaning ranks 1 – 3 (3c PASS) |
+
+**None is systematic.** Cross-topic linking (2a / 2b / 2r, 3c and the three Option R relationships) and memory retrieval
+across conversations (1a, 1b, 4a – 4f) work in the representative scenarios.
+
+### 20.4 Streams and commits (`27f02ac0..c58fbdda`, 35 commits)
+
+| Stream | Commits | What |
+|---|---|---|
+| C | `7eeae8f6`, `3a700d62`, `8edbc997` | Fusion counts only OFFERED rows (gold reciprocal rank 0.693 → 0.747 on ALL). `0227`'s offered set kept, no migration. The development and evaluation configurations exercise hybrid retrieval; the door is a safety switch |
+| E | `1d155c99`, `8eb621df`, `6394f581`, `e7b5f00c` | The integrated acceptance stage (`scripts/ctkl-01/acceptance/`) with sentence-level, negation-aware reply rules |
+| R | `6f2e25ae`, `6e530a39`, `3d492bcc` | CI smoke and verifier repairs; QIR-007 Scenario F text |
+| B | `7b5192ca`, `b7c6a9c1`, `d8742cb7` | The recovery signal and `0231` |
+| D | `2f0e28fb` (`0229`), `fb45863d` (PO-D3), `9121b9d1` (O-4), `84c9be14` (O-2), `088449d5` (§6b history), `7c38ca50`, `7843e9dc` (O-1-AR), `181cd3c0` | Memory e2e (LOCAL REAL): run 204 / 204, restart 206 / 206, degraded 88 / 88; `verify-0229` 33 / 33 at that point |
+| A | `d0fc11b4`, `d5237153` (`0230`), `2b783b40`, `682f7a3a`, `3fd1beb4`, `4d1148aa`, `649ebca0`, `1696075a`, `4870d689` | The re-drive, the proven-dead takeover, P2 (`TIMEOUT` / `UNAVAILABLE` recoverable), P1 (the outbox re-arm). Kill suite 15 / 15; `verify-0230` 25 / 25 |
+| Integration | `27d60a1d`, `f91b6778`, `bb66689d`, `c889d4e4`, `c58fbdda` | See below |
+
+The integration commits:
+- `27d60a1d`: the smoke checks the Reading's grounding days.
+- `f91b6778`: the census pins carry `0229` – `0231`; API CI runs the `verify-0224` – `0231` steps; QIR-007 F2X.
+- `bb66689d`: the smokes compose the Memory retrieval index as production does. The Full Intelligence and Integrated
+  Brain v2 Redis smokes PASS (LOCAL emulator).
+- `c889d4e4`: the temporal fix (§20.2).
+- `c58fbdda`: a verifier-hazard H2 false match in `verify-0230` is avoided.
+
+### 20.5 Accepted imperfections (the Final Scope Freeze)
+
+Each is accepted as a disposition, not deferred to a future task (BG-06). None is a systematic product failure.
+- **O-2 false strips.** About 17 of 44 measured variants. O-2's lone «ل» is fixed.
+- **O-3.** The memory clarification copy is Modern Standard Arabic for an Egyptian speaker.
+- **An English third-person correction** is not treated as a memory command.
+- **PO-D5.** A paraphrased clause gives no coverage; the coverage rule is verbatim by design.
+- **The PO-D7 residual.** A Reading supported only by a corrected compound keeps no support from it (`OTHER` is neutral). It
+  is not tainted (C-20.5).
+- **The baseline residual of §20.2.** Older speech, never analysis before speech.
+- **The proven-dead takeover** needs a surviving instance; otherwise the 30 s window applies.
+- **A deterministic Redis XADD error** stays re-armable, within `MAX_ATTEMPTS` re-arms per event.
+- **Provider-latency aborts** at the designed client budgets (S2, S5).
+
+### 20.6 `QAN-BL-INTEL-13`: the twelve criteria (§19.9), final
+
+| # | State | Basis |
+|---|---|---|
+| 1, 2, 5, 6, 10 | MET | §19.9, unchanged |
+| 3 | MET | T7 at LIVE-60 met (`QAN-BL-INTEL-14`, MODELLED); LOCAL REAL resume 5 s / under 1 s |
+| 4 | MET below capacity | Sizing is `QAN-BL-PROD-13` (Stage 9) |
+| 7 | MET | C-16 adopted; the `0230` re-drive; kill suite 15 / 15; real Luna 6b – 6d |
+| 8 | MET | `0228` adopted, with `0229`; memory e2e 204 / 204, 206 / 206, 88 / 88; real Luna 4a – 4f once the temporal fix is in |
+| 9 | MET locally; DEVICE in part | Replay authority is held by `0229` H-D / H-N3 and real Luna 7a / 7b / 7d. No further device testing, by the Product Owner's direction |
+| 11 | MET (MODELLED, LOCAL REAL) | No device measurement, by the same direction |
+| 12 | MET locally | CI on pull request #427 |
+
+### 20.7 Not run, and the paid ledger
+
+**Not run, by the Product Owner's direction:**
+- No device or HONOR testing for Task 6 closure.
+- pgvector and real Redis run in CI only. Local Redis results come from a RESP emulator and are labelled LOCAL emulator.
+- M2 is not implemented, because it is not necessary.
+
+**The paid ledger:**
+
+| Stage | Requests | USD | Cumulative of the USD 1.00 cap |
+|---|---|---|---|
+| Up to §19.8 | — | — | 0.148781 (plus Vertex 0.003275) |
+| The integrated acceptance (§20.3; REAL PROVIDER) | 211 | 0.14755 | **0.296331** (plus Vertex 0.003275) |
+| The final re-run | ⟪FINAL-ACCEPTANCE⟫ | ⟪FINAL-ACCEPTANCE⟫ | ⟪FINAL-ACCEPTANCE⟫ |
+
+The cap is not reset. The key file was never printed, and no agent made a paid call.
+
+**CI:** this change is pushed once. Its CI evidence is in the final report and on pull request #427.
+
+### 20.8 Backlog reconciliation (BG-05 / BG-08; the closing change)
+
+| Item | Disposition |
+|---|---|
+| `QAN-BL-INTEL-09` | `CLOSED — TOMBSTONE`. Disclosed live at a stated position with a stated Replay meaning (C-1), shown on HONOR (§19.6 item 5) |
+| `QAN-BL-INTEL-10` | `CLOSED — TOMBSTONE`. `0213`'s anchored law, plus device items 3, 4 and 6 (§19.6); its merge condition is met at merge |
+| `QAN-BL-INTEL-11` | `CLOSED — TOMBSTONE`. QIR-004 A3 |
+| `QAN-BL-INTEL-12` | `CLOSED — TOMBSTONE`. 16 / 16 strict schemas (REAL PROVIDER) |
+| `QAN-BL-INTEL-13` | `CLOSED — TOMBSTONE`. Criteria met, with the Product Owner's accepted margin (§20.6) |
+| `QAN-BL-INTEL-14` | `CLOSED — TOMBSTONE`. Stream B (`7b5192ca`, `0231`); LIVE-60 met |
+| `QAN-BL-INTEL-15` | Stays `OPEN — UNASSIGNED`. M2 not necessary |
+| `QAN-BL-INTEL-16` | Re-owned to Stage 9 (release-readiness gate), `DEFERRED — OWNED`. The revocation must follow a drained hosted deploy |
+| `QAN-BL-INTEL-17` | `CLOSED — TOMBSTONE`. `0228` adopted, with the `0229` residuals |
+| `QAN-BL-INTEL-18` | `CLOSED — TOMBSTONE`. O-4 (`9121b9d1`) and the §9.3 amendment |
+| `QAN-BL-INTEL-19` | `CLOSED — TOMBSTONE`. O-2 fixed (`84c9be14`); the false strips and O-3 accepted (§20.5) |
+| `QAN-BL-INTEL-20` | Re-owned to `UNASSIGNED`, stays `VALIDATION — OPEN`. PO-C1, C3, C5 and C6 settled; PO-C2 depth and scaling remain |
+| `QAN-BL-VIS-05` | Re-owned to `UNASSIGNED`, `VALIDATION — OPEN`. Causes addressed; the long device session was not run, by direction |
+| `QAN-BL-INTEL-08` | Progress only (Stage 9): `0231` stops rationing first attempts |
+| `QAN-BL-VOICE-10` | Progress only: F-01 installed; the TTS capacity stays open |
+| `QAN-BL-CTX-01` | Progress only: limb (b) wording (C-20.7) |
+| `QAN-BL-INTEL-07` | Untouched: `INTEL-SEMANTIC-REVIEW-01` stays a separate open release blocker |
+
+**Admitted:** none. §20.5's items are accepted dispositions, not deferrals (BG-06). The daily budget's sizing belongs to
+`QAN-BL-INTEL-08`.
+
+**The backlog, recounted mechanically:** 148 items; 66 / 10 / 23 / 49 by status (`DEFERRED — OWNED` / `VALIDATION — OPEN`
+/ `OPEN — UNASSIGNED` / `CLOSED — TOMBSTONE`); 2 / 77 / 61 / 8 by severity.
+
+**Task 7** inherits no item from this task.
