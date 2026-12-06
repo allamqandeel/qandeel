@@ -366,7 +366,7 @@ export class PostResponseIntelligenceDispatcherService{
  // outcomes. Transport/database failures are sanitized to FAILED - success is
  // never fabricated from an HTTP outcome.
  private async syncInformationGaps(execution:IntelligenceExecution):Promise<'SYNCED'|'QUARANTINED'|'FAILED'>{
-  try{const result=await this.ledger.syncInformationGaps(execution.id,execution.attempt_count);return result.status==='QUARANTINED'?'QUARANTINED':'SYNCED';}catch{return'FAILED';}}
+  try{const result=await this.ledger.syncInformationGaps(execution.id);return result.status==='QUARANTINED'?'QUARANTINED':'SYNCED';}catch{return'FAILED';}}
  // Result-aware completion for a newly executed ASSOCIATION_PROVIDER effect. The
  // provider is invoked at most once; a successful post-authority outcome persists
  // its typed durable result atomically with completion, and any non-success

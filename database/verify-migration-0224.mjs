@@ -105,7 +105,6 @@ const COMMANDS = [
   'public.execute_post_response_hypothesis_update_batch_v2(uuid,jsonb,integer)',
   'public.execute_post_response_confidence_batch_v2(uuid,integer)',
   'public.complete_post_response_him_brain_context_materialization_v2(uuid,text,jsonb,integer)',
-  'public.sync_post_response_information_gaps_v2(uuid,integer)',
   'public.background_record_memory_v2(uuid,uuid,text,text,double precision,double precision,timestamptz,integer)',
 ];
 const INTERNALS = [
@@ -276,7 +275,6 @@ async function verifyBehaviour(report) {
       assert.equal(await completeMemory(f.x, 'NO_FRESH_EVIDENCE', null, 1), false);
       assert.equal(await finish(f.x, 'COMPLETED', 'COMPLETED', 'DONE', 1), false);
       assert.equal((await write(f, randomUUID(), 1)).outcome, 'OWNER_FENCED');
-      await rejected(() => svc('SELECT public.sync_post_response_information_gaps_v2($1, 1)', [f.x]), ['55000'], /POST_RESPONSE_OWNER_FENCED/u);
       // The current owner cannot complete or write under a claim it does not hold (it must recover it first).
       assert.equal(await completeMemory(f.x, 'NO_FRESH_EVIDENCE', null, 2), false);
       assert.equal((await write(f, randomUUID(), 2)).outcome, 'OWNER_FENCED');

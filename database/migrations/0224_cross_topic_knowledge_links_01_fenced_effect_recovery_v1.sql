@@ -43,7 +43,9 @@
 --     effect row and no execution state, so a stale caller produces exactly what the owner would): the 0220 withdrawn-
 --     evidence maintenance (background_reevaluate_withdrawn_hypothesis_evidence_v2, run once per ALLOW execution before any
 --     effect), the 0072 subject-grounding universe build, and the body of the Information Gap synchronization (0038's "ONE
---     idempotent" command; its v1 entry point stays callable, the application calls it only through the fenced wrapper).
+--     idempotent" command, entered through QIR-006's stable v1 entry point - 0063 made v1 a pure delegation to the
+--     one implementation and fixed the application entry point; it writes Information Gaps and Questions only, none of
+--     the rows the fence guards, so it is called unchanged on a fenced execution).
 --
 -- THE BOUNDED RECOVERY:
 --   * Only a GENUINE interruption reaches it (review F1): the process died or stalled, the provider timed out or was
@@ -664,19 +666,6 @@ BEGIN
   RETURN v_result;
 END;$$;
 
-CREATE FUNCTION public.sync_post_response_information_gaps_v2(p_execution_id uuid, p_attempt integer)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE v_result jsonb;
-BEGIN
-  IF NOT public.post_response_owner_fence_v1(p_execution_id, p_attempt, NULL) THEN
-    RAISE EXCEPTION 'POST_RESPONSE_OWNER_FENCED' USING ERRCODE='55000';
-  END IF;
-  PERFORM public.post_response_owner_enter_v1(p_execution_id, p_attempt);
-  v_result := public.sync_post_response_information_gaps_v1(p_execution_id);
-  PERFORM public.post_response_owner_leave_v1();
-  RETURN v_result;
-END;$$;
-
 -- The post-response Memory writer, fenced: the RUNNING execution of the source turn, MEMORY_WRITE held by the caller's attempt.
 CREATE FUNCTION public.background_record_memory_v2(
   p_source_turn_id uuid, p_memory_id uuid, p_type text, p_content text,
@@ -730,7 +719,6 @@ BEGIN
     'public.execute_post_response_hypothesis_update_batch_v2(uuid,jsonb,integer)',
     'public.execute_post_response_confidence_batch_v2(uuid,integer)',
     'public.complete_post_response_him_brain_context_materialization_v2(uuid,text,jsonb,integer)',
-    'public.sync_post_response_information_gaps_v2(uuid,integer)',
     'public.background_record_memory_v2(uuid,uuid,text,text,double precision,double precision,timestamptz,integer)'
   ] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', f);
@@ -756,7 +744,6 @@ BEGIN
     'public.execute_post_response_hypothesis_update_batch_v2(uuid,jsonb,integer)',
     'public.execute_post_response_confidence_batch_v2(uuid,integer)',
     'public.complete_post_response_him_brain_context_materialization_v2(uuid,text,jsonb,integer)',
-    'public.sync_post_response_information_gaps_v2(uuid,integer)',
     'public.background_record_memory_v2(uuid,uuid,text,text,double precision,double precision,timestamptz,integer)'
   ] LOOP
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', f);

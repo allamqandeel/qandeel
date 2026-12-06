@@ -194,14 +194,14 @@ export class PgPostResponseIntelligenceRepositoryAdapter implements A2Port<PostR
     return (HIM_BRAIN_CONTEXT_COMMAND_STATUSES as readonly string[]).includes(value) ? (value as HimBrainContextCommandStatus) : 'NO_OP';
   }
 
-  async syncInformationGaps(id: string, attempt: number): Promise<InformationGapSyncResult> {
+  async syncInformationGaps(id: string): Promise<InformationGapSyncResult> {
     // Same canonical SQL command and same strict production parser as the
     // production repository; this adapter only substitutes the transport.
     this.informationGapSyncCount += 1;
     const rows = await this.db.asRole<{ value: unknown }>(
       'service_role',
-      'SELECT public.sync_post_response_information_gaps_v2($1, $2) AS value',
-      [id, attempt],
+      'SELECT public.sync_post_response_information_gaps_v1($1) AS value',
+      [id],
     );
     const parsed = parseInformationGapSyncResult(rows[0]?.value);
     if (!parsed) throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');

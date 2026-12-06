@@ -31,13 +31,13 @@ describe('PostResponseIntelligenceRepository.syncInformationGaps', () => {
 
   it('POSTs only the execution identity to the exact narrow RPC with service-role authority', async () => {
     const mock = respond({ status: 'NO_INFORMATION_GAPS', gaps: [] });
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
       .resolves.toEqual({ status: 'NO_INFORMATION_GAPS', gaps: [] });
     expect(mock).toHaveBeenCalledTimes(1);
     const [url, init] = mock.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
-    expect(url).toBe('https://database.example.test/rest/v1/rpc/sync_post_response_information_gaps_v2');
+    expect(url).toBe('https://database.example.test/rest/v1/rpc/sync_post_response_information_gaps_v1');
     expect(init.method).toBe('POST');
-    expect(JSON.parse(init.body as string)).toEqual({ p_execution_id: executionId, p_attempt: 3 });
+    expect(JSON.parse(init.body as string)).toEqual({ p_execution_id: executionId });
     expect(init.headers.apikey).toBe('service-role-test-key');
     expect(init.headers.Authorization).toBe('Bearer service-role-test-key');
     const serialized = JSON.stringify({ url, body: init.body, headers: init.headers });
@@ -53,13 +53,13 @@ describe('PostResponseIntelligenceRepository.syncInformationGaps', () => {
       missingInformationCode: 'UNVERIFIED_ASSUMPTIONS',
     }];
     respond({ status: 'INFORMATION_GAPS_AVAILABLE', gaps });
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
       .resolves.toEqual({ status: 'INFORMATION_GAPS_AVAILABLE', gaps });
   });
 
   it('returns the bounded QUARANTINED result instead of throwing', async () => {
     respond({ status: 'QUARANTINED', reason: 'SOURCE_INTEGRITY_FAILURE' });
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
       .resolves.toEqual({ status: 'QUARANTINED', reason: 'SOURCE_INTEGRITY_FAILURE' });
   });
 
@@ -69,19 +69,19 @@ describe('PostResponseIntelligenceRepository.syncInformationGaps', () => {
     ['a bare boolean', true],
   ])('never trusts HTTP 2xx alone: %s is a sanitized failure', async (_label, body) => {
     respond(body);
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
       .rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
   });
 
   it('sanitizes a non-2xx response', async () => {
     respond({ message: 'permission denied for function sync_post_response_information_gaps_v1' }, false);
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
       .rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
   });
 
   it('sanitizes a transport-level failure', async () => {
     globalThis.fetch = jest.fn().mockRejectedValue(new Error('ECONNREFUSED 10.0.0.1:5432')) as unknown as typeof fetch;
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
       .rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
   });
 
@@ -89,7 +89,7 @@ describe('PostResponseIntelligenceRepository.syncInformationGaps', () => {
     delete process.env.SUPABASE_URL;
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     const mock = respond({ status: 'NO_INFORMATION_GAPS', gaps: [] });
-    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId, 3))
+    await expect(new PostResponseIntelligenceRepository().syncInformationGaps(executionId))
       .rejects.toThrow('POST_RESPONSE_DATABASE_DISABLED');
     expect(mock).not.toHaveBeenCalled();
   });
@@ -272,9 +272,10 @@ describe('post-response takes no session lease: the seven clock-advancing writes
     for (const file of ['post-response-intelligence.repository.ts', '../background-intelligence/background-intelligence-data-api.service.ts', 'post-response-intelligence-consumer.service.ts']) {
       expect(source(file)).not.toMatch(/withSessionWriteLease|runWithPostResponseSession|session-write-lease|semantic_write_lease|session_semantic_lease/u);
     }
-    // RE-ANCHORED by CTKL-01 C-16 (0224): the fenced v5 / v2 commands (each runs the earlier command inside the owner fence).
+    // RE-ANCHORED by CTKL-01 C-16 (0224): the fenced v5 / v2 commands (each runs the earlier command inside the owner fence);
+    // the Information Gap synchronization keeps QIR-006's stable v1 entry point (idempotent, deliberately unfenced).
     for (const rpc of ['complete_post_response_personal_capture_v5', 'execute_post_response_confidence_batch_v2', 'execute_post_response_hypothesis_update_batch_v2',
-      'persist_post_response_hypothesis_generation_v2', 'sync_post_response_information_gaps_v2']) {
+      'persist_post_response_hypothesis_generation_v2', 'sync_post_response_information_gaps_v1']) {
       expect(source('post-response-intelligence.repository.ts')).toMatch(new RegExp(`\\(\\s*'(?:rpc/)?${rpc}'`, 'u'));
     }
   });

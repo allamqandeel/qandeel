@@ -986,7 +986,7 @@ async function scenarioS9a(ctx, { fenced = true } = {}) {
   assert.equal(await claimF(ctx, 'B', x.id, 'HYPOTHESIS_PERSISTENCE', 2), true);
   assert.equal((await anchored(ctx, e, 'S9a Reading', async () => (await one(ctx, 'B', 'SELECT public.persist_post_response_hypothesis_generation_v2($1, 2) AS ok', [x.id])).ok)).out, true);
   assert.equal((await anchored(ctx, e, 'S9a Confidence', async () => (await one(ctx, 'B', 'SELECT public.execute_post_response_confidence_batch_v2($1, 2) AS s', [x.id])).s)).out, 'COMPLETED');
-  await anchored(ctx, e, 'S9a gaps', () => one(ctx, 'B', 'SELECT public.sync_post_response_information_gaps_v2($1, 2) AS g', [x.id]));
+  await anchored(ctx, e, 'S9a gaps', () => one(ctx, 'B', 'SELECT public.sync_post_response_information_gaps_v1($1) AS g', [x.id]));
   assert.equal(await finishF(ctx, 'B', x.id, 2), true);
   assert.equal(await countOf(ctx, 'SELECT count(*)::int AS n FROM public.memories WHERE user_id = $1', [P]), 1, 'S9a exactly one Memory');
   assert.equal(await countOf(ctx, 'SELECT count(*)::int AS n FROM public.hypotheses WHERE user_id = $1', [P]), 1, 'S9a exactly one Reading');

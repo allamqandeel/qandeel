@@ -282,7 +282,8 @@ class FakeLedger {
     executeHypothesisUpdateBatch: () => this.write('execute_post_response_hypothesis_update_batch_v2', () => false),
     executeConfidenceBatch: (id: string, attempt: number) => this.write('execute_post_response_confidence_batch_v2', () => this.insertCompleted(id, 'CONFIDENCE_BATCH', 'NO_CONFIDENCE_TARGETS', attempt) ? 'COMPLETED' : 'NO_OP'),
     completeHimBrainContextMaterialization: (id: string, _result: unknown, attempt: number) => this.rpc(() => this.insertCompleted(id, 'HIM_BRAIN_CONTEXT_MATERIALIZATION', 'NO_HIM_BRAIN_CONTEXT', attempt) ? 'COMPLETED' : 'NO_OP'),
-    syncInformationGaps: (id: string, attempt: number) => this.write('sync_post_response_information_gaps_v2', () => { if (!this.owner(id, attempt)) { this.fenced.refused++; throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE'); } return { status: 'NO_INFORMATION_GAPS', gaps: [] }; }),
+    // QIR-006: the stable v1 entry point; idempotent and deliberately unfenced (0224 header), so it re-derives the same gaps.
+    syncInformationGaps: (_id: string) => this.write('sync_post_response_information_gaps_v1', () => ({ status: 'NO_INFORMATION_GAPS', gaps: [] })),
     finish: (id: string, state: Execution['state'], outcome: string, stage: string, attempt: number) => this.rpc(() => {
       const execution = this.owner(id, attempt); if (!execution) { this.fenced.refused++; return false; }
       execution.state = state; execution.outcome = outcome; execution.stage = stage; return true;

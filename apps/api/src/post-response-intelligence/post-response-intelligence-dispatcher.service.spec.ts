@@ -439,18 +439,18 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
   const gapsAvailable=()=>({status:'INFORMATION_GAPS_AVAILABLE' as const,gaps:[{ordinal:1,informationGapId:'40000000-0000-4000-8000-000000000001',hypothesisId:id.user,targetVersion:5,missingInformationCode:'UNVERIFIED_ASSUMPTIONS' as const}]});
   it('syncs gaps with only the execution identity after a fresh UPDATES_APPLIED batch, BEFORE generation eligibility',async()=>{const s=setup({effects:[memoryWriteEffect(),associationEffect()]});await s.service.dispatch(JSON.stringify(event()));
    expect(s.ledger.syncInformationGaps).toHaveBeenCalledTimes(1);
-   expect(s.ledger.syncInformationGaps).toHaveBeenCalledWith(id.execution,1);
+   expect(s.ledger.syncInformationGaps).toHaveBeenCalledWith(id.execution);
    expect(order(s.ledger.executeHypothesisUpdateBatch)).toBeLessThan(order(s.ledger.syncInformationGaps));
    expect(order(s.ledger.syncInformationGaps)).toBeLessThan(order(s.enrichment.evaluateGenerationEligibility));
    expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE',expect.stringMatching(/^ELIGIBILITY_[A-Z_]+$/u),1);});
   it('syncs gaps after a recovered UPDATES_APPLIED batch with zero batch replay',async()=>{const s=setup({effects:[memoryWriteEffect(),associationEffect(),updateBatchEffect()]});await s.service.dispatch(JSON.stringify(event()));
    expect(s.ledger.executeHypothesisUpdateBatch).not.toHaveBeenCalled();
    expect(s.ledger.syncInformationGaps).toHaveBeenCalledTimes(1);
-   expect(s.ledger.syncInformationGaps).toHaveBeenCalledWith(id.execution,1);
+   expect(s.ledger.syncInformationGaps).toHaveBeenCalledWith(id.execution);
    expect(order(s.ledger.syncInformationGaps)).toBeLessThan(order(s.enrichment.evaluateGenerationEligibility));});
   it('never fabricates a gap from a PENDING_RETRY receipt in app code: the sync call carries only the execution identity',async()=>{const s=setup({effects:[memoryWriteEffect(),associationEffect(),updateBatchEffect({result_payload:[updateReceipt({confidenceStatus:'PENDING_RETRY'})]})]});await s.service.dispatch(JSON.stringify(event()));
    expect(s.ledger.syncInformationGaps).toHaveBeenCalledTimes(1);
-   expect((s.ledger.syncInformationGaps as jest.Mock).mock.calls[0]).toEqual([id.execution,1]);});
+   expect((s.ledger.syncInformationGaps as jest.Mock).mock.calls[0]).toEqual([id.execution]);});
   it('returns false on a post-update sync transport failure with ZERO downstream eligibility, Intent or Candidate provider work',async()=>{const s=eligibleRun(setup({effects:[memoryWriteEffect(),associationEffect()]}));(s.ledger.syncInformationGaps as jest.Mock).mockRejectedValue(new Error('POST_RESPONSE_DATABASE_UNAVAILABLE'));
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(false);
    expect(s.enrichment.evaluateGenerationEligibility).not.toHaveBeenCalled();
@@ -472,7 +472,7 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
   it('orders generation Confidence -> sync -> terminal exactly, and gap availability does not change the terminal outcome',async()=>{const s=eligibleRun(setup({effects:resumed(),confidence:singleTargetConfidence()}));(s.ledger.syncInformationGaps as jest.Mock).mockResolvedValue(gapsAvailable());
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
    expect(s.ledger.syncInformationGaps).toHaveBeenCalledTimes(1);
-   expect(s.ledger.syncInformationGaps).toHaveBeenCalledWith(id.execution,1);
+   expect(s.ledger.syncInformationGaps).toHaveBeenCalledWith(id.execution);
    expect(order(s.ledger.executeConfidenceBatch)).toBeLessThan(order(s.ledger.syncInformationGaps));
    expect(order(s.ledger.syncInformationGaps)).toBeLessThan(order(s.ledger.finish));
    expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',1);});
@@ -1099,7 +1099,7 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    expect(s.ledger.finish).toHaveBeenCalledTimes(1);
    expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',2);
    // Every command this delivery issued carried ITS attempt (the fence epoch).
-   for(const mock of [s.ledger.claim,s.ledger.completeAssociation,s.ledger.completeIntent,s.ledger.completeCandidateProvider,s.ledger.persistHypothesisGeneration,s.ledger.executeConfidenceBatch,s.ledger.syncInformationGaps,s.ledger.completeUnderstandingCapture])
+   for(const mock of [s.ledger.claim,s.ledger.completeAssociation,s.ledger.completeIntent,s.ledger.completeCandidateProvider,s.ledger.persistHypothesisGeneration,s.ledger.executeConfidenceBatch,s.ledger.completeUnderstandingCapture])
     for(const call of (mock as jest.Mock).mock.calls)expect(call[call.length-1]).toBe(2);});
 
   it.each(['UNDERSTANDING_CAPTURE_PROVIDER','ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('C-16 - a recovered %s interrupted AGAIN ends durably at <EFFECT>_RECOVERY_EXHAUSTED with zero provider calls: there is no third request',async effect=>{
