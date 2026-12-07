@@ -81,6 +81,12 @@ export class LiveCallSession {
   private queuedTurn: number | null = null;
   /** VOICE-12: every reply at or below this one was cut on the phone. */
   private cutThrough = -1;
+  /**
+   * RECOVERY-01 Task 9.1 (§9): every reply below this one was closed by the server (a newer USER turn committed, or its
+   * REPLY_END INTERRUPTED). A packet of such a reply is never handed to the engine, even when nothing of it was queued at
+   * the close (it had drained, so there was nothing to cut and the engine's own gate would admit a later chunk).
+   */
+  private closedBelow = 0;
   readonly counters = { staleReplyCuts: 0 };
   /**
    * RB-2 / M-2: the marks the engine is resolving, by a token never reused. A mark's `seq` restarts on every connection, so
@@ -180,6 +186,10 @@ export class LiveCallSession {
         return;
       case 'replyAudio': {
         const { callTurnIndex, chunkSeq, offsetMs, packet } = event.frame;
+        if (callTurnIndex < this.closedBelow) {
+          this.emit({ source: 'session', event: { type: 'replyAdmission', callTurnIndex, chunkSeq, admission: 'LATE_AFTER_CUT' } });
+          return;
+        }
         // A newer reply exists only after its commit closed every older one: what is still queued of those is not played.
         if (this.queuedTurn !== null && callTurnIndex > this.queuedTurn) this.cutClosed(this.queuedTurn, 'NEWER_REPLY');
         const admission = this.engine.enqueueReply(callTurnIndex, chunkSeq, offsetMs, packet);
@@ -188,11 +198,13 @@ export class LiveCallSession {
         return;
       }
       case 'turnCommitted':
+        if (event.message.role === 'USER') this.closedBelow = Math.max(this.closedBelow, event.message.callTurnIndex);
         if (event.message.role === 'USER' && this.queuedTurn !== null && this.queuedTurn < event.message.callTurnIndex) {
           this.cutClosed(this.queuedTurn, 'COMMITTED');
         }
         return;
       case 'replyEnd':
+        if (event.message.deliveryState === 'INTERRUPTED') this.closedBelow = Math.max(this.closedBelow, event.message.callTurnIndex + 1);
         if (event.message.deliveryState === 'INTERRUPTED' && this.queuedTurn !== null && this.queuedTurn <= event.message.callTurnIndex) {
           this.cutClosed(this.queuedTurn, 'REPLY_END');
         }
@@ -250,7 +262,9 @@ export class LiveCallSession {
         this.client.sendAudio(event.captureMs, event.packet);
         return;
       case 'playout':
-        this.audibleTurn = event.callTurnIndex;
+        // §9: a mark of a reply already cut or closed (the platform reports presented frames late) is still sent as heard,
+        // but it never makes QANDEEL audible again (nothing of that reply plays on, and it will report no drain).
+        if (event.callTurnIndex > this.cutThrough && event.callTurnIndex >= this.closedBelow) this.audibleTurn = event.callTurnIndex;
         this.latest = { callTurnIndex: event.callTurnIndex, chunkSeq: event.chunkSeq, playedMs: event.playedMs };
         if (!this.sent || this.sent.callTurnIndex !== event.callTurnIndex || event.playedMs - this.sent.playedMs >= this.playoutIntervalMs) {
           this.flushPlayout('PERIODIC');
