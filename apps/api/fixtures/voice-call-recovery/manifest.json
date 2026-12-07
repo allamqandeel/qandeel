@@ -1,30 +1,30 @@
 {
   "set": "CALL-RECOVERY",
-  "purpose": "CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-VOICE-10): the call recovery lines, pre-recorded once (gemini-3.8-flash-tts, Achird, S-01); never synthesized at run time",
+  "purpose": "CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-VOICE-10): the call recovery lines, pre-recorded once (gemini-3.8-flash-tts, en-us-cruz, the RECOVERY-01 Task 8 identity); never synthesized at run time",
   "state": "INSTALLED",
   "lines": {
     "CALL-R-01": {
       "text": "معلش، حصلت مشكلة في الاتصال لحظة.",
       "file": "call-r-01.wav",
-      "sha256": "51762bd6f1d1704322dd2dcb860be322e1983202a886e13e21908cb3282904c2",
+      "sha256": "d727a657150bfd26b8e6e0eead4ca170b6a35403a6e407b0dca11bab6a1f3723",
       "contentType": "audio/wav"
     },
     "CALL-R-02": {
       "text": "ممكن تكمل، أنا معاك.",
       "file": "call-r-02.wav",
-      "sha256": "db3db0368621e03d3233b029df673c30c7a0188f16a3b72408c0b619f38ac042",
+      "sha256": "0f46c44300f44d47d2651df1c5ee9307af8bf3e8248ec0ded8519aff5fdf7f23",
       "contentType": "audio/wav"
     },
     "CALL-R-03": {
       "text": "في مشكلة مؤقتة، خلينا نحاول تاني.",
       "file": "call-r-03.wav",
-      "sha256": "6ce5ad29d1faba346c107eabd1d25ad626ae097bfa4d3727cc5ac2fd7feea342",
+      "sha256": "0f44d31d118c86c45ecb1a4415f19e801caee72645742d246e6290551fc54db6",
       "contentType": "audio/wav"
     },
     "CALL-R-EN": {
       "text": "The spoken reply couldn't be completed. Writing is available.",
       "file": "call-r-en.wav",
-      "sha256": "674d3c5d7a89876ed2216186edcade8a389d318da265f29ab335d4c9f31e382a",
+      "sha256": "f578b883e0323350c75a8d902729f8781e3c4d0fe806b44cf163e62070e320a8",
       "contentType": "audio/wav"
     }
   }

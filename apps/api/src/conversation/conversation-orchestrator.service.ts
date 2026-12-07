@@ -555,8 +555,8 @@ export class ConversationOrchestratorService {
       const textGuidance = this.behavioralPolicy.buildTextGuidance({
         preferences: interactionPreferences.preferences, safetyGuided: safety.disposition === 'GUIDED',
       });
-      // S8B-04 (CP1, §7.1 / §7.3): a VOICE_NOTE turn's guidance is its own text guidance plus TM-01 (and TM-03 only when
-      // the hint channel is on; CP1: OFF). Every other turn's guidance is exactly the text guidance, byte for byte.
+      // S8B-04 (CP1, §7.3), RECOVERY-01 Task 8: a VOICE_NOTE turn's guidance is its own text guidance plus TM-04 (the brain's
+      // performance direction; TM-01 is retired), and TM-03 only when the hint channel is on (CP1: OFF). Every other turn's guidance is exactly the text guidance, byte for byte.
       const voiceNote = options.modality === 'VOICE_NOTE';
       const behavioralGuidance = voiceNote ? withVoiceNoteChannel(textGuidance, { hints: SPEECH_HINT_POLICY !== 'OFF' }) : textGuidance;
       // ACE-01 (WP2): the request locale from deterministic facts only - an explicit language request in this message,

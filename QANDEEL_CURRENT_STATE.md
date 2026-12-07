@@ -9,13 +9,14 @@
 > - **Live calls:** call replies are no longer CALM-only.
 > - **Unchanged:** streaming, early audio, barge-in, cancellation, Replay / export and historical recordings.
 > - **Open:**
->   - the bounded paid validation (record §8, NOT RUN, awaiting approval);
->   - the Copy Gate (record §6, rows PROPOSED);
->   - the disposition of the inherited `QAN-BL-VOICE-11` (record §9).
-> - **Backlog:** unchanged, 148 items; 66 / 10 / 23 / 49.
+>   - **`QAN-BL-VOICE-11`**: the Product Owner extended Task 8 to it. Its cause is demonstrated and corrected, with a regression test (record §15).
+>     - **The cause:** the proof harness's 400-line scripted recognizer ran out. It was not the barge-in, and the engine is unchanged.
+>     - **Still required:** the physical-device proof. Task 8 is not closable until it passes.
+> - **Done (Final Completion, 2026-12-07):** the Copy Gate is APPROVED (record §6); the paid validation has run (record §8; USD 0.1227 actual, cap 0.30); the API CI census is corrected (record §10); Task 7's #429 is merged as `9277ec39`.
+> - **Backlog:** 148 items; 65 / 11 / 23 / 49 (`QAN-BL-VOICE-11` → `VALIDATION — OPEN`).
 > - **`QAN-BL-INTEL-07`** (`INTEL-SEMANTIC-REVIEW-01`) stays an independent CRITICAL production-release blocker.
 >
-> One Draft pull request (CI unread at hand-off); not merged; not deployed; Task 9 not started.
+> One Draft pull request (#430, rebased on `main` `9277ec39`); not merged; not deployed; Task 9 not started.
 
 > **`COSMOS-CAMERA-MOTION-UNIFICATION-01` — TASK 7 CLOSED / MERGED (2026-12-07; pull request #428 merged as `a0e263a3`; [record](docs/e2e/QANDEEL_COSMOS_CAMERA_MOTION_UNIFICATION_01_RECORD_v1.md) §7.3, §13).** Merged under the Product Owner's conditional merge authorization (Outcome A of the targeted verification): the reviewed head `6c4093d1` unchanged, no CI rerun. The new `main`'s tree is identical to the reviewed head's. Not deployed.
 >

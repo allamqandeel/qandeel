@@ -1,7 +1,8 @@
 # QANDEEL RECOVERY-01 Task 8 — Dynamic Vocal Performance: Controlled Amendment v1.0
 
 **Status:** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (RECOVERY-01 Task 8 Phase B, Authorized
-Implementation Directive, 2026-12-07) — NOT MERGED — NOT EFFECTIVE`.
+Implementation Directive, and the Final Completion & Critical Call Continuity Directive, 2026-12-07) — NOT MERGED — NOT
+EFFECTIVE`.
 It binds only when the Task 8 pull request merges on the Product Owner's explicit authorization. Until then, the provisions
 it names stay in force as written.
 
@@ -41,7 +42,7 @@ Arabic (LANG-01).
 | another tag (`ar-SA`, `ar-LB`, `en`, `fr` …) | the same sentence, naming the language in English (`Intl.DisplayNames`), e.g. "Arabic (Saudi Arabia)", "English" |
 | none, malformed or unnamed | "…in the natural language and dialect of the text." |
 
-The adaptation sentences are **PROPOSED** Copy Gate rows (record §6).
+The adaptation sentences are Copy Gate rows ID-02 and ID-03, **APPROVED** by the Product Owner on 2026-12-07 (record §6).
 
 ## 3. The performance direction (one generation, no second brain)
 
@@ -69,7 +70,7 @@ The adaptation sentences are **PROPOSED** Copy Gate rows (record §6).
   Only for Listen is it kept, in the speech-only store `voice_private.reply_speech_hints.performance` (migration `0232`),
   which is service-role only and default-deny.
 
-The model-facing instruction is **TM-04** (record §6, PROPOSED). It replaces TM-01 on a voice-note turn and is added after
+The model-facing instruction is **TM-04** (record §6, APPROVED 2026-12-07; SP-01, SF-01 and RC-01 likewise). It replaces TM-01 on a voice-note turn and is added after
 TM-02 on a spoken call reply.
 
 ## 4. Historical authenticity
@@ -79,8 +80,13 @@ TM-02 on a spoken call reply.
 - **Older Listen rows.** A stored S8B-04 expression row is converted once by `0232` into a performance with one direction:
   the expression's approved S-0x sentence, verbatim. Listen is transient synthesis, not a recording. Listening to an older
   reply after this change speaks it in Cruz with that sentence as the direction.
-- **Call recovery lines.** The pre-recorded lines (`apps/api/fixtures/voice-call-recovery/`) stay the Achird recordings
-  until the Product Owner approves their paid re-recording (record §8, A).
+- **Call recovery lines.** The pre-recorded lines (`apps/api/fixtures/voice-call-recovery/`) are re-recorded in Cruz
+  with ID-01 / RC-01 under the Product Owner's approval (2026-12-07; record §8 A), pinned by sha256. They are system
+  lines, not a person's historical audio.
+
+- **Call continuity (`QAN-BL-VOICE-11`, extended into Task 8 by the Product Owner).** The demonstrated cause was the
+  proof harness's finite scripted recognizer, not the engine (record §15). This amendment changes no turn lifecycle,
+  barge-in, timeout or interruption rule. The item closes only on the physical-device proof.
 
 ## 5. Unchanged
 

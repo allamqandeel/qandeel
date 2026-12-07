@@ -5,8 +5,8 @@
  * the manifest that pins each by its sha256. The call never synthesizes them at run time (call-failure-line.ts).
  *
  * RECOVERY-01 Task 8: the voice is now `en-us-cruz` and the style QANDEEL's identity for the line's language (Egyptian
- * Arabic, or English for CALL-R-EN) with one fixed calm direction; the six-expression S-01 sentence is retired. Re-recording
- * is a paid run, done only with the Product Owner's approval; until then the installed set stays the Achird recording.
+ * Arabic, or English for CALL-R-EN) with one fixed calm direction; the six-expression S-01 sentence is retired. The set
+ * was re-recorded and installed on 2026-12-07 under the Product Owner's approval (Task 8 Final Completion, part A).
  *
  * Authentication is Application Default Credentials only (no key in any file). Nothing is logged but the line ids, sizes,
  * durations, digests and the provider-reported usage. Usage: QANDEEL_VERTEX_TTS_PROJECT=<project> ts-node this-file <outDir>
