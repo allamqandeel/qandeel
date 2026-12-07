@@ -111,6 +111,11 @@ export interface PublicComposeController {
   back(): void;
   refresh(): void;
   newDraft(): void;
+  /**
+   * RECOVERY-01 Task 9: a new private draft holding words a reply of QANDEEL's suggested, for the reader to review and edit.
+   * Nothing is saved until the reader edits or saves it (no autosave of words they did not write); leaving discards it.
+   */
+  newDraftWith(words: { readonly title: string; readonly text: string }): void;
   openDraft(draftId: string): void;
   setTitle(title: string): void;
   setText(text: string): void;
@@ -427,6 +432,12 @@ export function createPublicComposeController({ transport, isCurrent, newId, for
       ticket += 1;
       publish({ screen: 'EDIT', status: 'READY', preview: null, confirmingDelete: false, notice: 'NONE', saving: 'IDLE', source: null, items: null, itemsStatus: 'IDLE',
         draft: { draftId: newId(), revision: 0, title: '', text: '', section: null, state: 'EDITING', experienceId: null, dirty: false } });
+    },
+    newDraftWith(words) {
+      if (state.busy) return;
+      ticket += 1;
+      publish({ screen: 'EDIT', status: 'READY', preview: null, confirmingDelete: false, notice: 'NONE', saving: 'IDLE', source: null, items: null, itemsStatus: 'IDLE',
+        draft: { draftId: newId(), revision: 0, title: words.title.slice(0, PUBLIC_TOPIC_TITLE_MAX), text: words.text.slice(0, PUBLIC_TOPIC_TEXT_MAX), section: null, state: 'EDITING', experienceId: null, dirty: false } });
     },
     openDraft(draftId) { if (!state.busy) void loadDraft(draftId); },
     setTitle(title) { edit({ title: title.slice(0, PUBLIC_TOPIC_TITLE_MAX) }); },

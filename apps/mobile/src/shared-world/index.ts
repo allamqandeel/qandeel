@@ -5,7 +5,7 @@ export type { SharedCopy } from './copy';
 export { SHARED_COPY_GATE, fill, sharedCopy, worldLabel } from './copy';
 export type { GlobalSwitcherProps, WorldArea } from './GlobalSwitcher';
 export { GLOBAL_SWITCHER_HEIGHT, GLOBAL_SWITCHER_TEST_ID, GlobalSwitcher, globalSwitcherHeight } from './GlobalSwitcher';
-export type { SharedWorldAreaProps } from './SharedWorldArea';
+export type { SharedInviteSuggestion, SharedWorldAreaProps } from './SharedWorldArea';
 export { SHARED_AREA_TEST_ID, SharedWorldArea, isolatedSharedId } from './SharedWorldArea';
 export type {
   SharedAreaState, SharedNotice, SharedPlace, SharedThreadNotice, SharedThreadState, SharedWorldController, SharedWorldControllerOptions,

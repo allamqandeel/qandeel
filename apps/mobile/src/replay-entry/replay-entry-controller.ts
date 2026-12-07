@@ -76,8 +76,12 @@ export interface ReplayConversationSource {
  * AVAILABLE — the entry is drawn.
  */
 export type ReplayEntryStatus = 'UNKNOWN' | 'HIDDEN' | 'RESERVED' | 'AVAILABLE';
-/** What an open act names: the whole conversation, one finished call, or a part (one message, or more). */
-export type ReplayScope = 'WHOLE' | 'PART' | 'CALL';
+/**
+ * What an open act names: the whole conversation, one finished call, or a part (one message, or more). PREPARED
+ * (RECOVERY-01 Task 9) is a part a reply of QANDEEL's prepared, opened by the reader's own tap: its two ends are the range
+ * the server resolved and re-checked, and it is one act of the line (like WHOLE), never a selection.
+ */
+export type ReplayScope = 'WHOLE' | 'PART' | 'CALL' | 'PREPARED';
 /** Where the reader opened it from: the player's way back names it. */
 export type ReplayOpenOrigin = 'CONVERSATION' | 'ANALYSIS';
 
@@ -168,6 +172,11 @@ export interface ReplayEntryController {
   openWhole(origin: ReplayOpenOrigin): void;
   /** One finished call, entire. */
   openCall(callId: string): void;
+  /**
+   * RECOVERY-01 Task 9: the part a reply prepared, between the two turns the server resolved, on the reader's tap. The
+   * server orders the ends and opens exactly what lies between them; it is never opened without the tap.
+   */
+  openPrepared(firstTurnId: string, lastTurnId: string): void;
   /** PART only: the first tap names one message; the second makes the range; a third starts again. */
   toggle(messageId: string): void;
   /** PART only: open the part chosen (one message, or more). */
@@ -477,6 +486,13 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
       selectionGeneration += 1;
       update({ menu: null, selection: null });
       openNew('CALL', 'CONVERSATION', { kind: 'CALL', callId: lower(callId) });
+    },
+    openPrepared(firstTurnId, lastTurnId) {
+      // The capability was re-read by the server when the reader opened the prepared action; the open act checks it again.
+      if (!live() || state.command?.phase === 'OPENING') return;
+      selectionGeneration += 1;
+      update({ menu: null, selection: null });
+      openNew('PREPARED', 'CONVERSATION', { kind: 'PART', firstTurnId: lower(firstTurnId), lastTurnId: lower(lastTurnId) });
     },
     toggle(messageId) {
       const selection = state.selection;

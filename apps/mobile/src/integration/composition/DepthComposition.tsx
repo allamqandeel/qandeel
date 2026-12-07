@@ -101,7 +101,8 @@ import { ActivityEntry, ActivitySurface, AttentionStrip, CallSafeStrip, type Pro
 import { CallLine, useCallSurface, type CallRecordCompanion } from '../../call';
 import { CallRecordListening, createReplayAudioSurface, useVoicePassageSelection } from '../../original-audio';
 import { PermissionEducationSheet } from '../../push';
-import { GlobalSwitcher, globalSwitcherHeight, SharedWorldArea, type WorldArea } from '../../shared-world';
+import { GlobalSwitcher, globalSwitcherHeight, SharedWorldArea, type SharedInviteSuggestion, type WorldArea } from '../../shared-world';
+import { createReplyActionController, ReplyActionLine, type ReplyActionTarget } from '../../reply-action';
 import { PublicWorldArea } from '../../public-world';
 import { PublicShareEntry, usePublicShareSelection } from '../../public-share';
 import { ReplayEntryControl, ReplayEntryMenu, ReplayNoticeLine, useReplaySelection } from '../../replay-entry';
@@ -185,7 +186,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   // A3-01 — Activity, the same kind of local presentation choice; Settings may open over it on its own page.
   const [activityShown, setActivityShown] = useState(false);
   const [returnedFromActivity, setReturnedFromActivity] = useState(false);
-  const [settingsPage, setSettingsPage] = useState<'NOTIFICATIONS' | undefined>(undefined);
+  const [settingsPage, setSettingsPage] = useState<'NOTIFICATIONS' | 'INTERACTION_PREFERENCES' | undefined>(undefined);
   // S4-01 — the area in front: the Personal world, the Shared area or (S5-01) the Public area. A local presentation
   // choice; never persisted, so a restart always lands on the Personal world and no restored value is ever authority.
   const [area, setArea] = useState<WorldArea>('MY_WORLD');
@@ -583,6 +584,94 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
     // Cleared after the effect (as the Public link above is consumed), and only if no newer draft is waiting.
     void Promise.resolve().then(() => setPendingPublicDraft((current) => (current === pendingPublicDraft ? null : current)));
   }, [area, depth, pendingPublicDraft, publicWorld]);
+  // RECOVERY-01 Task 9 (WP-D) — what a reply of QANDEEL's prepared, opened by the reader's tap, through the existing
+  // surfaces only: the server re-checked it now and answered what to open; every invitation, draft, Replay or export keeps
+  // its own confirmation there. A drafted name, purpose, title or text is only ever shown to edit; nothing is sent.
+  const [inviteSuggestion, setInviteSuggestion] = useState<SharedInviteSuggestion | null>(null);
+  const inviteSuggestions = useRef(0);
+  const [pendingPublicWords, setPendingPublicWords] = useState<{ readonly title: string; readonly text: string } | null>(null);
+  useEffect(() => {
+    if (pendingPublicWords === null || area !== 'PUBLIC_WORLD' || depth !== 'CONVERSATION') return;
+    // As for a shared draft above: the area's mount closed the compose controller, so the words are opened after it.
+    publicWorld.compose?.newDraftWith(pendingPublicWords);
+    void Promise.resolve().then(() => setPendingPublicWords((current) => (current === pendingPublicWords ? null : current)));
+  }, [area, depth, pendingPublicWords, publicWorld]);
+  const replayEntryOwner = runtime.replayEntry;
+  const sessionId = runtime.bundle.sessionId;
+  const executeReplyAction = useCallback((target: ReplyActionTarget): boolean => {
+    // An action belongs to the conversation it was prepared in; nothing else is opened in its place.
+    if (target.sessionId.toLowerCase() !== sessionId.toLowerCase()) return false;
+    const text = (key: string): string | null => (typeof target.params[key] === 'string' ? target.params[key] as string : null);
+    if (target.action === 'PUBLIC_DRAFT' && (publicWorld.compose == null || text('title') === null || text('text') === null)) return false;
+    replayPlayer.close();
+    setIntroductionsShown(false);
+    setProposalsShown(false);
+    setActivityShown(false);
+    setReturnedFromActivity(false);
+    setSettingsShown(false);
+    setUnderstandingShown(false);
+    setConversationsShown(false);
+    switch (target.action) {
+      case 'OPEN_CONVERSATIONS':
+        setArea('MY_WORLD');
+        cross('CONVERSATION');
+        openConversations();
+        return true;
+      case 'OPEN_MY_WORLD':
+        setArea('MY_WORLD');
+        cross('ANALYSIS');
+        return true;
+      case 'OPEN_UNDERSTANDING':
+        setArea('MY_WORLD');
+        cross('CONVERSATION');
+        openUnderstanding();
+        return true;
+      case 'OPEN_REPLY_PREFERENCES':
+        setArea('MY_WORLD');
+        cross('CONVERSATION');
+        setReturnedFromSettings(false);
+        setSettingsPage('INTERACTION_PREFERENCES');
+        setSettingsShown(true);
+        return true;
+      case 'OPEN_INTRODUCTIONS':
+        setArea('MY_WORLD');
+        cross('CONVERSATION');
+        openIntroductions();
+        return true;
+      case 'SHARED_WORLD_INVITE':
+        // The invitation at the Shared root, with the suggestion beside it; the reader enters the Shared ID and sends it.
+        cross('CONVERSATION');
+        runtime.sharedWorld.toRoot();
+        inviteSuggestions.current += 1;
+        setInviteSuggestion({ n: inviteSuggestions.current, name: text('name'), purpose: text('purpose') });
+        setArea('SHARED_WORLD');
+        return true;
+      case 'PUBLIC_DRAFT':
+        cross('CONVERSATION');
+        setPendingPublicWords({ title: text('title') ?? '', text: text('text') ?? '' });
+        if (areaRef.current === 'PUBLIC_WORLD') publicWorld.enter();
+        setArea('PUBLIC_WORLD');
+        return true;
+      case 'REPLAY':
+      case 'VIDEO_EXPORT':
+        // The Replay opens in the player; its video is created there, by the reader, as for any Replay.
+        setArea('MY_WORLD');
+        cross('CONVERSATION');
+        if (target.range === null) replayEntryOwner.openWhole('CONVERSATION');
+        else replayEntryOwner.openPrepared(target.range.firstTurnId, target.range.lastTurnId);
+        return true;
+    }
+  }, [sessionId, publicWorld, replayPlayer, cross, openConversations, openUnderstanding, openIntroductions, runtime.sharedWorld, replayEntryOwner]);
+  const executeReplyActionRef = useRef(executeReplyAction);
+  useEffect(() => {
+    executeReplyActionRef.current = executeReplyAction;
+  }, [executeReplyAction]);
+  const replyActionApi = runtime.replyActions ?? null;
+  const replyActions = useMemo(() => (replyActionApi === null ? null : createReplyActionController({
+    api: replyActionApi,
+    execute: (target) => executeReplyActionRef.current(target),
+    isCurrent: () => true,
+  })), [replyActionApi]);
   const publicShare = runtime.publicShare;
   const shareHandoff = useSyncExternalStore(publicShare?.subscribe ?? noSubscribe, () => publicShare?.getState().handoff ?? null);
   useEffect(() => {
@@ -657,8 +746,17 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   const voiceCompanion = voiceSlots.replyCompanion;
   const callCompanion = callSlots.replyCompanion;
   const replyCompanion = useCallback(
-    (exchange: Parameters<typeof callCompanion>[0]) => voiceCompanion?.(exchange) ?? callCompanion(exchange),
-    [voiceCompanion, callCompanion],
+    (exchange: Parameters<typeof callCompanion>[0]) => {
+      const companion = voiceCompanion?.(exchange) ?? callCompanion(exchange);
+      // RECOVERY-01 Task 9: what the reply prepared, beneath it; during a live call it waits, untouched, for the call to end.
+      if (replyActions === null || exchange.replyIntents === undefined || exchange.reply === null) return companion;
+      const prepared = <ReplyActionLine exchange={exchange} controller={replyActions} language={locale.language} suspended={callLive} />;
+      return companion === null ? { text: null, control: prepared } : {
+        text: companion.text,
+        control: companion.control === null ? prepared : <View style={{ rowGap: 4 }}>{companion.control}{prepared}</View>,
+      };
+    },
+    [voiceCompanion, callCompanion, replyActions, locale.language, callLive],
   );
   // The handset stands beside the microphone at the composer's END edge; while a call is up, neither does.
   const composerEnd = callLive ? null : callSlots.composerEnd === null ? voiceSlots.composerEnd : (
@@ -862,6 +960,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
               introductions={runtime.introductionWorlds}
               introductionSharing={runtime.introductionSharing}
               introductionEntry={introductionEntry}
+              inviteSuggestion={inviteSuggestion}
               readerName={readerName}
             />
           </View>

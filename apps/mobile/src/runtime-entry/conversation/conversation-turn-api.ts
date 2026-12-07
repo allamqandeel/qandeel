@@ -71,6 +71,32 @@ export interface ConversationExchangeView {
    * COMPLETE is a reply heard whole; INTERRUPTED is never shown as complete.
    */
   readonly deliveryState?: ConversationCallDeliveryState;
+  /**
+   * RECOVERY-01 Task 9: what QANDEEL's reply prepared for the reader (an action to open, standing preferences it saved),
+   * as the server validated and recorded it — present only beside a reply that exists, additively. Never the reply's words.
+   */
+  readonly replyIntents?: ConversationReplyIntentsView;
+}
+
+/** RECOVERY-01 Task 9 — the action kinds a reply may prepare (the server's ONE capability catalogue; nothing else is shown). */
+export const CONVERSATION_REPLY_ACTION_KINDS = [
+  'OPEN_CONVERSATIONS', 'OPEN_MY_WORLD', 'OPEN_UNDERSTANDING', 'OPEN_REPLY_PREFERENCES', 'OPEN_INTRODUCTIONS',
+  'SHARED_WORLD_INVITE', 'PUBLIC_DRAFT', 'REPLAY', 'VIDEO_EXPORT',
+] as const;
+export type ConversationReplyActionKind = typeof CONVERSATION_REPLY_ACTION_KINDS[number];
+export type ConversationReplyActionState = 'PROPOSED' | 'OPENED' | 'DISMISSED';
+export type ConversationReplyPreferenceOutcome = 'SAVED' | 'UNCHANGED' | 'STALE';
+
+export interface ConversationReplyAction {
+  readonly kind: ConversationReplyActionKind;
+  /** The validated fields (a drafted name, purpose, title or text; a Replay part). Only ever shown as an editable draft. */
+  readonly params: Readonly<Record<string, string | number>>;
+  readonly state: ConversationReplyActionState;
+}
+
+export interface ConversationReplyIntentsView {
+  readonly action: ConversationReplyAction | null;
+  readonly preferences: readonly { readonly field: string; readonly value: string; readonly outcome: ConversationReplyPreferenceOutcome }[];
 }
 
 export type ConversationCallDeliveryState = 'COMPLETE' | 'INTERRUPTED' | 'WITHHELD_TAIL' | 'FAILED';
@@ -270,6 +296,9 @@ export function decodeHistoryResponse(body: unknown): Decoded<ConversationHistor
       if (reply === null || typeof entry.deliveryState !== 'string' || !DELIVERY_STATES.has(entry.deliveryState)) return { ok: false };
       exchange = { ...exchange, deliveryState: entry.deliveryState as ConversationCallDeliveryState };
     }
+    // RECOVERY-01 Task 9: what the reply prepared rides only beside a reply that exists.
+    const intents = reply === null ? undefined : decodeReplyIntents(entry.replyIntents);
+    if (intents !== undefined) exchange = { ...exchange, replyIntents: intents };
     exchanges.push(exchange);
   }
   // S8B-06 CP3 R3: the page's finished calls ride beside its exchanges, additively (a server without them sends none).
@@ -282,6 +311,37 @@ export function decodeHistoryResponse(body: unknown): Decoded<ConversationHistor
     calls.push(call.value);
   }
   return { ok: true, value: { exchanges, hasOlder: body.hasOlder, calls } };
+}
+
+const ACTION_KINDS: ReadonlySet<unknown> = new Set(CONVERSATION_REPLY_ACTION_KINDS);
+const ACTION_STATES: ReadonlySet<unknown> = new Set(['PROPOSED', 'OPENED', 'DISMISSED']);
+const PREFERENCE_OUTCOMES: ReadonlySet<unknown> = new Set(['SAVED', 'UNCHANGED', 'STALE']);
+const PARAM_KEYS: ReadonlySet<string> = new Set(['name', 'purpose', 'title', 'text', 'part', 'exchanges']);
+
+/**
+ * RECOVERY-01 Task 9: the additive `replyIntents`, tolerantly — anything this client does not know (a new kind, an odd
+ * field) is never shown, and never makes the exchange itself unreadable: the reply is the committed truth either way.
+ */
+export function decodeReplyIntents(value: unknown): ConversationReplyIntentsView | undefined {
+  if (!isRecord(value) || !Array.isArray(value.preferences)) return undefined;
+  let action: ConversationReplyAction | null = null;
+  if (value.action !== null) {
+    const raw = value.action;
+    if (!isRecord(raw) || !ACTION_KINDS.has(raw.kind) || !ACTION_STATES.has(raw.state) || !isRecord(raw.params)) return undefined;
+    const params: Record<string, string | number> = {};
+    for (const [key, field] of Object.entries(raw.params)) {
+      if (!PARAM_KEYS.has(key) || !(typeof field === 'string' || (typeof field === 'number' && Number.isInteger(field)))) return undefined;
+      params[key] = field;
+    }
+    action = { kind: raw.kind as ConversationReplyActionKind, params, state: raw.state as ConversationReplyActionState };
+  }
+  const preferences: { field: string; value: string; outcome: ConversationReplyPreferenceOutcome }[] = [];
+  for (const item of value.preferences) {
+    if (!isRecord(item) || !isText(item.field) || !isText(item.value) || !PREFERENCE_OUTCOMES.has(item.outcome)) return undefined;
+    preferences.push({ field: item.field, value: item.value, outcome: item.outcome as ConversationReplyPreferenceOutcome });
+  }
+  if (action === null && preferences.length === 0) return undefined;
+  return { action, preferences };
 }
 
 export class ConversationTurnApiClient {
@@ -326,7 +386,10 @@ export class ConversationTurnApiClient {
     // (the answer itself stays valid: the reply is the server's committed truth either way).
     const analysis = isRecord(body) && decoded.value.reply !== null && ANALYSIS_STATES.has(body.semanticEstablishment)
       ? body.semanticEstablishment as ConversationAnalysisState : undefined;
-    return analysis === undefined ? { kind: 'ANSWERED', exchange: decoded.value } : { kind: 'ANSWERED', exchange: decoded.value, analysis };
+    // RECOVERY-01 Task 9: what the reply prepared, beside the reply only (anything unknown is not shown).
+    const intents = isRecord(body) && decoded.value.reply !== null ? decodeReplyIntents(body.replyIntents) : undefined;
+    const exchange = intents === undefined ? decoded.value : { ...decoded.value, replyIntents: intents };
+    return analysis === undefined ? { kind: 'ANSWERED', exchange } : { kind: 'ANSWERED', exchange, analysis };
   }
 
   /** Read one page of the conversation-so-far. `before` is the oldest user turn the caller holds. */

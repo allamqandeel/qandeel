@@ -121,8 +121,11 @@ export interface SettingsSurfaceProps {
   readonly push?: PushController;
   /** IP-IMP-01: the reader's Interaction Preferences, in QANDEEL & Conversation. Without it, that row is not drawn. */
   readonly interactionPreferences?: InteractionPreferencesController;
-  /** A3-01: open directly on Notifications & Activity (from Activity, or a Direct Entry); Back from it is then Back. */
-  readonly initialPage?: 'NOTIFICATIONS';
+  /**
+   * A3-01: open directly on Notifications & Activity (from Activity, or a Direct Entry); Back from it is then Back.
+   * RECOVERY-01 Task 9: or on Interaction Preferences (a prepared action of QANDEEL's reply, opened by the reader).
+   */
+  readonly initialPage?: 'NOTIFICATIONS' | 'INTERACTION_PREFERENCES';
   /** S8B-03 — «الرسائل الصوتية» (C-44 … C-48), drawn after Privacy & Data. Presentation only. */
   readonly voiceSection?: ReactNode;
   /**
@@ -263,7 +266,8 @@ export function SettingsSurface({ language, insets, onBack, onSignOut, identity,
     privacy?.start();
   }, [privacy]);
 
-  const [changing, setChanging] = useState<Change | null>(initialPage === 'NOTIFICATIONS' && notifications !== undefined ? 'NOTIFICATIONS' : null);
+  const [changing, setChanging] = useState<Change | null>(initialPage === 'NOTIFICATIONS' && notifications !== undefined ? 'NOTIFICATIONS'
+    : initialPage === 'INTERACTION_PREFERENCES' && interactionPreferences !== undefined ? 'INTERACTION_PREFERENCES' : null);
   const committingRef = useRef(false);
   const [returnTo, setReturnTo] = useState<RowKey | null>(null);
   const rowNodes = useRef<Partial<Record<RowKey, View | null>>>({});

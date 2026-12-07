@@ -48,6 +48,7 @@ import type { IntroductionSharingController } from '../introductions/introductio
 import { introductionWorldCopy } from '../introductions/introduction-world-copy';
 import { IntroductionWorldSurface } from '../introductions/IntroductionWorldSurface';
 import { fill, sharedCopy, worldLabel, type SharedCopy } from './copy';
+import { replyActionCopy } from '../reply-action/copy';
 import { sharedLifecycleCopy } from './lifecycle-copy';
 import type { SharedWorldController } from './shared-world-controller';
 import { SharedLivingAnalysis } from './field/SharedLivingAnalysis';
@@ -82,11 +83,24 @@ export interface SharedWorldAreaProps {
    * opens that World's own surface, which reads the server again before drawing anything.
    */
   readonly introductionEntry?: { readonly worldId: string; readonly n: number } | null;
+  /**
+   * RECOVERY-01 Task 9: the reader opened an invitation a reply of QANDEEL's prepared. Each new value opens the invitation
+   * at the root, with the suggested name and purpose shown beside it to edit and keep. They are NEVER sent: the invitation
+   * carries the other person's Shared ID only, and a World's name and purpose are proposed inside it once it begins and
+   * agreed by its members (S4-03). Nothing private enters the World unless the reader writes it there.
+   */
+  readonly inviteSuggestion?: SharedInviteSuggestion | null;
   /** COSMOS-FINAL-01 E-1: the reader's own account Name, for the reader's own speaker badge (shown to the reader only). */
   readonly readerName?: string | null;
 }
 
-export function SharedWorldArea({ controller, language, insets, activity, introductions, introductionSharing, introductionEntry, readerName = null }: SharedWorldAreaProps) {
+export interface SharedInviteSuggestion {
+  readonly n: number;
+  readonly name: string | null;
+  readonly purpose: string | null;
+}
+
+export function SharedWorldArea({ controller, language, insets, activity, introductions, introductionSharing, introductionEntry, inviteSuggestion = null, readerName = null }: SharedWorldAreaProps) {
   const ready = useConversationTypeface();
   const palette = usePalette();
   const copy = sharedCopy(language);
@@ -301,7 +315,7 @@ export function SharedWorldArea({ controller, language, insets, activity, introd
     <>
       {header(copy.sharedWorld, false)}
       <SharedRoot controller={controller} copy={copy} language={language} palette={palette} insets={insets}
-        introductions={introductions} onOpenIntroduction={(worldId) => setIntroduction(worldId)} />
+        introductions={introductions} onOpenIntroduction={(worldId) => setIntroduction(worldId)} inviteSuggestion={inviteSuggestion} />
     </>,
     'qandeel-shared-root',
   );
@@ -316,10 +330,41 @@ function SectionHeading({ text, palette, language }: { readonly text: string; re
   );
 }
 
+/**
+ * RECOVERY-01 Task 9: QANDEEL's suggested name and purpose for the World, editable and selectable, with the line saying
+ * when they are used: proposed inside the World once it begins. They are kept here only while the invitation is open.
+ */
+function SuggestionFields({ language, palette, name, purpose, onName, onPurpose }: {
+  readonly language: ChromeLanguage;
+  readonly palette: ConversationPalette;
+  readonly name: string;
+  readonly purpose: string;
+  readonly onName: (value: string) => void;
+  readonly onPurpose: (value: string) => void;
+}) {
+  const writing = language === 'ar' ? 'rtl' : 'ltr';
+  const words = replyActionCopy(language);
+  const field = {
+    ...typeStyle('body'), color: palette.primary, backgroundColor: palette.field, minHeight: FIELD_MIN_HEIGHT, borderRadius: FIELD_RADIUS,
+    paddingHorizontal: 14, paddingVertical: 9, writingDirection: writing, textAlign: language === 'ar' ? 'right' : 'left',
+  } as const;
+  return (
+    <View testID="qandeel-shared-invite-suggestion" style={{ rowGap: 8, paddingBottom: 6 }}>
+      <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{words.inviteSuggestionNote}</Text>
+      <Text style={{ ...typeStyle('metadata'), color: palette.secondary, writingDirection: writing }}>{words.suggestedName}</Text>
+      <TextInput testID="qandeel-shared-invite-suggested-name" value={name} onChangeText={onName} maxLength={80}
+        accessibilityLabel={words.suggestedName} accessibilityLanguage={language} selectionColor={palette.primary} style={field} />
+      <Text style={{ ...typeStyle('metadata'), color: palette.secondary, writingDirection: writing }}>{words.suggestedPurpose}</Text>
+      <TextInput testID="qandeel-shared-invite-suggested-purpose" value={purpose} onChangeText={onPurpose} maxLength={500} multiline
+        accessibilityLabel={words.suggestedPurpose} accessibilityLanguage={language} selectionColor={palette.primary} style={field} />
+    </View>
+  );
+}
+
 const noSubscription = () => () => undefined;
 const noIntroductions = (): IntroductionWorldsState | null => null;
 
-function SharedRoot({ controller, copy, language, palette, insets, introductions, onOpenIntroduction }: {
+function SharedRoot({ controller, copy, language, palette, insets, introductions, onOpenIntroduction, inviteSuggestion }: {
   readonly controller: SharedWorldController;
   readonly copy: SharedCopy;
   readonly language: ChromeLanguage;
@@ -327,6 +372,7 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
   readonly insets: { readonly right: number; readonly bottom: number; readonly left: number };
   readonly introductions: IntroductionWorldsController | undefined;
   readonly onOpenIntroduction: (worldId: string) => void;
+  readonly inviteSuggestion: SharedInviteSuggestion | null;
 }) {
   const writing = language === 'ar' ? 'rtl' : 'ltr';
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
@@ -345,6 +391,12 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
     : null;
   const root = state.root.data;
   const [inviting, setInviting] = useState(false);
+  // RECOVERY-01 Task 9: each new prepared invitation is taken ONCE, while rendering, and opens the invitation with it.
+  const [takenSuggestion, setTakenSuggestion] = useState<SharedInviteSuggestion | null>(null);
+  if (inviteSuggestion !== null && inviteSuggestion !== takenSuggestion) {
+    setTakenSuggestion(inviteSuggestion);
+    setInviting(true);
+  }
   const lifecycle = sharedLifecycleCopy(language);
   const noticeText = state.notice === 'DECLINED' ? copy.declined : state.notice === 'NOT_OPEN' ? copy.notOpen
     : state.notice === 'ACTION_UNAVAILABLE' ? copy.actionUnavailable : state.notice === 'LEFT' ? lifecycle.left : null;
@@ -373,7 +425,11 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
         <>
           {root.capabilities.invitation ? (
             inviting ? (
-              <InvitePanel controller={controller} copy={copy} language={language} palette={palette} onClose={() => setInviting(false)} />
+              <InvitePanel controller={controller} copy={copy} language={language} palette={palette} suggestion={takenSuggestion}
+                onClose={() => {
+                  setInviting(false);
+                  setTakenSuggestion(null);
+                }} />
             ) : (
               <View style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16 }}>
                 <Control palette={palette} language={language} accessibilityLabel={copy.createWorld} onPress={() => setInviting(true)} testID="qandeel-shared-create"
@@ -486,15 +542,19 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
   );
 }
 
-function InvitePanel({ controller, copy, language, palette, onClose }: {
+function InvitePanel({ controller, copy, language, palette, suggestion = null, onClose }: {
   readonly controller: SharedWorldController;
   readonly copy: SharedCopy;
   readonly language: ChromeLanguage;
   readonly palette: ConversationPalette;
+  readonly suggestion?: SharedInviteSuggestion | null;
   readonly onClose: () => void;
 }) {
   const writing = language === 'ar' ? 'rtl' : 'ltr';
   const [value, setValue] = useState('');
+  // RECOVERY-01 Task 9: the suggested name and purpose, the reader's to edit and keep; never part of the invitation.
+  const [suggestedName, setSuggestedName] = useState(suggestion?.name ?? '');
+  const [suggestedPurpose, setSuggestedPurpose] = useState(suggestion?.purpose ?? '');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -527,6 +587,10 @@ function InvitePanel({ controller, copy, language, palette, onClose }: {
 
   return (
     <View testID="qandeel-shared-invite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, rowGap: 10 }}>
+      {suggestion === null ? null : (
+        <SuggestionFields language={language} palette={palette} name={suggestedName} purpose={suggestedPurpose}
+          onName={setSuggestedName} onPurpose={setSuggestedPurpose} />
+      )}
       <Text ref={labelRef} style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{copy.inviteFieldLabel}</Text>
       {/* A Shared ID is typed left to right in any language (P1 §16; T-14 §5). */}
       <View style={{ direction: 'ltr' }}>

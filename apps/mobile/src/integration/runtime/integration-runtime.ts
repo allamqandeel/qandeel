@@ -58,6 +58,7 @@
  * that tears down (`dispose`) is still not a seam that restores.
  */
 
+import type { ReplyActionApiClient } from '../../runtime-entry/conversation/reply-action-api';
 import { createTemporalPreviewController, type TemporalPreviewController } from '../../temporal-navigation';
 import { createPresentationController, disclosedTrack, type PresentationController } from '../../timeline';
 import { MAP_ACTION_AUTHORITY } from '../../map';
@@ -300,6 +301,11 @@ export interface IntegrationSessionRuntime {
    * reads it when its page is shown; it is retired with the generation.
    */
   readonly interactionPreferences: InteractionPreferencesController;
+  /**
+   * RECOVERY-01 Task 9: what QANDEEL's replies prepared, for THIS identity, on the transport bound to it — opened or set
+   * aside only by the reader. Absent (or null): no prepared action is offered.
+   */
+  readonly replyActions?: ReplyActionApiClient | null;
   /**
    * S6-01: the owner's Introductions preparation, for THIS identity, on the transport bound to it. Its entry reads the
    * availability hint when the Personal world is drawn; it is retired with the generation, so no draft of one account
@@ -795,6 +801,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       privacy: createPrivacyDataController({ transport: entry.accountFor(bundle), isCurrent }),
       understanding: createUnderstandingController({ transport: entry.understandingFor(bundle), isCurrent }),
       interactionPreferences: createInteractionPreferencesController({ transport: entry.interactionPreferencesFor(bundle), isCurrent }),
+      replyActions: entry.replyActionsFor?.(bundle) ?? null,
       introductions: createIntroductionsController({ transport: entry.introductionsFor(bundle), isCurrent }),
       introductionProposals: createProposalsController({ transport: entry.introductionProposalsFor(bundle), isCurrent }),
       // S6-05: the Introduction Worlds; deletion is the existing Shared owner deletion on the Shared transport (R-5).

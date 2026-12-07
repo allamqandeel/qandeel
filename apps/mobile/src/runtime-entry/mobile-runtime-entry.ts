@@ -47,6 +47,7 @@ import { AccountApiClient, LoginIdAvailabilityClient } from './account/account-a
 import { UnderstandingApiClient } from './understanding-api';
 import { ActivityApiClient } from './activity-api';
 import { InteractionPreferencesApiClient } from './interaction-preferences-api';
+import { ReplyActionApiClient } from './conversation/reply-action-api';
 import { IntroductionsApiClient } from './introductions-api';
 import { IntroductionProposalsApiClient } from './introduction-proposals-api';
 import { IntroductionWorldsApiClient } from './introduction-worlds-api';
@@ -180,6 +181,11 @@ export interface MobileRuntimeEntry {
    * to the bundle's own auth generation: a replaced identity's request is refused before it is issued.
    */
   interactionPreferencesFor(bundle: CanonicalRuntimeBundle): InteractionPreferencesApiClient;
+  /**
+   * RECOVERY-01 Task 9 — the prepared-actions client (open / set aside what a reply prepared) for a bundle this coordinator
+   * produced, on the same AC-01 seam bound to the bundle's own auth generation. Optional: absent, no action is offered.
+   */
+  replyActionsFor?(bundle: CanonicalRuntimeBundle): ReplyActionApiClient;
   /**
    * S6-01 — the Introductions preparation client for a bundle this coordinator produced, on the same AC-01 seam bound to
    * the bundle's own auth generation: a replaced identity's request is refused before it is issued.
@@ -433,6 +439,9 @@ export function createMobileRuntimeEntry(options: MobileRuntimeEntryOptions = {}
     },
     interactionPreferencesFor(bundle) {
       return new InteractionPreferencesApiClient({ baseUrl: config.apiBaseUrl, fetch: authorizedFetchFor(bundle.authGeneration) });
+    },
+    replyActionsFor(bundle) {
+      return new ReplyActionApiClient({ baseUrl: config.apiBaseUrl, fetch: authorizedFetchFor(bundle.authGeneration) });
     },
     introductionsFor(bundle) {
       return new IntroductionsApiClient({ baseUrl: config.apiBaseUrl, fetch: authorizedFetchFor(bundle.authGeneration) });
