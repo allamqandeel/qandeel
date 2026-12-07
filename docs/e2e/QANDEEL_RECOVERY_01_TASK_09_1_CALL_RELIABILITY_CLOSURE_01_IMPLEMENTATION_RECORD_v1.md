@@ -1096,7 +1096,8 @@ paid TTS is separately authorized; every tap guarded against heads-up notificati
 | `99062d52` | R-7 (§18.3) |
 | `51f77483` | The measured Gemini elapsed recovery, G0 – G6, and the fake server's `reset()` |
 | `4afecbd3` | Luna R10 / R11 (healthy slow, healthy long) |
-| this change | §18, the backlog progress notes (VOICE-10, VOICE-13, CI-04) and the locators |
+| `e31883b6` | §18, the backlog progress notes (VOICE-10, VOICE-13, CI-04) and the locators |
+| this change | §18.12, the final verification of the stable candidate |
 
 **Scratch integration commits (local only):**
 - `4c09e51b`: the merge.
@@ -1112,4 +1113,29 @@ paid TTS is separately authorized; every tap guarded against heads-up notificati
 
 ### 18.12 Final local verification on the stable candidate
 
-The results are recorded in the closing commit of this section's update. See the next subsection when it is present.
+**Candidate:**
+- Scratch integration `240d468af42f5bd5c139c9fe24896015603baa25`, tree `1e512ba1ec0e63efbf0a890ebc3df0409d16b65c`.
+- It is Task 9's `78e7be55`, plus Task 9.1 through `e31883b6`, plus the seam correction `f9481d63`.
+- The tree was clean before and after the run, and was not edited while it ran.
+- Evidence: `E:/QANDEEL_REPORTS/CALL-RELIABILITY-CLOSURE-01/v1.2/final-240d468a/`.
+- Every run used the deny-all guard, except the named unguarded rerun.
+
+| Check | Result |
+| --- | --- |
+| API typecheck | PASS |
+| Mobile typecheck | PASS |
+| T91-X2 (§18.2) | 12 / 12. First audio 590 – 696 ms on the healthy path. X2-08's end delay is +2 049 ms, with speech not delayed. X2-09's slow read gives first audio at 2 124 ms. X2-10 3 180 ms. X2-12 5 016 ms. X2-11: no packet after the barge-in. |
+| API full Jest suite | 400 suites; 8 909 passed, 1 skipped, 0 failed |
+| Mobile full Jest suite | 382 / 383 suites; 4 632 passed, 3 skipped. The one failing suite did not run: Jest's shared Windows transform cache raised `EPERM` on a rename between workers. Rerun alone, guarded: `surface.test.tsx` 30 / 30. Mobile therefore passes **383 / 383 suites, 4 662 tests**. |
+| Root contracts, guarded | 1 974 tests; 1 962 passed, 12 failed. These are the same 12 guard artefacts in the same 3 files as §17.12: `forward-safety-contract` (10), `qan-inf-03` (expo-doctor fetches) and the `s8b-01` guard self-test. |
+| The 3 files, unguarded | 91 / 91 |
+| `npm run test:task-closure-governance-contract` | 25 / 25 |
+| Guard refusals | 33: 22 `expo-doctor.js` fetches and 11 sockets. No provider host. |
+| Gemini elapsed recovery, Luna transport (§18.6) | 7 / 7 and 14 / 14, on Task 9.1's branch (unchanged by the merge) |
+| Full-chain database proofs (§18.4) | All PASS; guard refusals 0 |
+
+**Not tested locally:**
+- GitHub CI (not authorized);
+- the HONOR and iOS simulator sessions (§18.10);
+- paid validation (§18.9);
+- pgvector's real 0216 (the local shim is used; CI is authoritative).
