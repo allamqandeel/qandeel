@@ -3962,6 +3962,8 @@ Admitted by `S8B-06` CP3 at the Product Owner's Copy Gate approval and final dev
 pull request):* owner `UNASSIGNED` → `CALL-RELIABILITY-CLOSURE-01`, the bounded call reliability task the Product Owner placed after Task 9
 and before Task 10; status `OPEN — UNASSIGNED` → `DEFERRED — OWNED`. Severity, finding and exit criterion are unchanged.
 
+*Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, 2026-12-07; local only, not pushed; not a disposition):* implemented locally ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §2, §4.4): the lease renewal now runs before the ACTIVE STATE, which carries `endsAt` at activation and at a resume, and the phone reads `endsAt` from any STATE. Proven by the real server order (a resume after T-1, manual clock); negative controls fail without the fix. T-5 / T-1, the record (D6) and the end are unchanged. Status unchanged.
+
 ### `QAN-BL-INTEL-05` — Analysis Refusal Handling: a Deterministic Semantic-Establishment Refusal Is Treated as Transient (a Call Item Parks and Retries With No Terminal State; a Written Exchange's Chain Is Silently Skipped)
 
 - **Title / Finding:** both analysis paths treat a deterministic database refusal of a semantic establishment (for example `THREAD_LIFECYCLE_TRANSITIONS_NOT_CANONICAL`, `22023`) as transient. **In a call** the analysis worker classifies it as a provider failure, `TRANSPORT_UNAVAILABLE`, not through `0191`'s integrity class: three attempts, then PARKED, then retried every 300 s within the person's daily attempt budget (then from the next UTC day), with no terminal state, while the Session's ordered analysis waits behind it. **In writing** there is no ordered queue: the refused exchange's semantic chain is never committed, its Thread never exists, and the next exchange takes its positions, with no visible error.
@@ -4746,6 +4748,8 @@ The capacity cause (OVERLOADED) is unchanged. So are this item's required proper
 *Re-owned by `VOICE-RECOVERY`'s closing change at the Product Owner's direction (2026-12-07; effective from the merge of its
 pull request):* owner `UNASSIGNED` → `CALL-RELIABILITY-CLOSURE-01`, the bounded call reliability task the Product Owner placed after Task 9
 and before Task 10; status `OPEN — UNASSIGNED` → `DEFERRED — OWNED`. Severity, finding and exit criterion are unchanged; it stays a mandatory release-readiness blocker.
+
+*Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, 2026-12-07; local only, not pushed; not a disposition):* implemented locally ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §2, §4.3, §5, §8): a shared backoff with jitter honouring Retry-After; call segments retry inside 3 s / 7 s budgets with the slot released between attempts; 429 no longer opens the breaker; the SPEECH line follows speech lost part-way; voice notes record WITHHELD_TAIL when audio stops short; `VOICE_LIVE_CALL_TURN` and `VOICE_LIVE_REPLY` are now in the operational-outcome relation. All values are PROPOSED (candidate amendments A-1, A-2, A-6). Status unchanged; it stays a mandatory release-readiness blocker. Open: the paid validation (record §13, not authorized) and decisions D-T91-2..5.
 
 ### `QAN-BL-MOB-06` — Replay Stage Residual Stalls: 0 – 2 Stage Stalls of 66.6 – 99.9 ms per Playthrough on HONOR During Audio Playback (H-6, Cause Not Established)
 
@@ -7159,6 +7163,8 @@ Tombstoned by `CROSS-TOPIC-KNOWLEDGE-LINKS-01`'s closing change (2026-12-06; BG-
 Admitted by `VOICE-RECOVERY`'s closing change (2026-12-07; effective from the merge of its pull request). Nothing here
 authorizes implementation (BG-07).
 
+*Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, 2026-12-07; local only, not pushed; not a disposition):* implemented locally ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §2, §4.2): the phone treats the server's close (REPLY_END INTERRUPTED, a newer USER commit, or a newer reply after a resume) as a quiet cut through the existing engine cut; no native change. Negative control: the HONOR and resume cases fail without it (500 / 250 stale packets played). Status unchanged. Open: the Product Owner's behaviour decision (record D-T91-1) and the HONOR proof (record §12.1).
+
 ### `QAN-BL-VOICE-13` — iOS Call Start: When the Server Closes the First Socket Before HELLO (`4008 SILENCE`), the App Ends the Call Instead of Reconnecting
 
 - **Origin.** `VOICE-RECOVERY` (`RECOVERY-01` Task 8): the iOS Targeted Gate's ITG-02 on `16596852`, classified from its
@@ -7190,6 +7196,8 @@ authorizes implementation (BG-07).
 
 Admitted by `VOICE-RECOVERY`'s closing change (2026-12-07; effective from the merge of its pull request). Nothing here
 authorizes implementation (BG-07).
+
+*Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, 2026-12-07; local only, not pushed; not a disposition):* the cause is demonstrated and corrected locally ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §2, §4.1): the client set its resume flag when a socket opened, not when the server began the call, so a socket lost before HELLO was retried as a resume of a call 0189 never began (`NOT_FOUND` → 4004 → end). A new socket now begins again until a STATE arrives. Negative control: 5 of 6 tests fail without the fix. Status unchanged. Open: the gate log collector repair and the iOS-simulator proof under load (record §12.2).
 
 ---
 

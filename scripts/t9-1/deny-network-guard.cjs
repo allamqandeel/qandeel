@@ -22,7 +22,9 @@ const isLoopback = (host) => host === undefined || host === null || host === '' 
 function refuse(kind) {
   const log = process.env.T91_GUARD_LOG;
   if (log) {
-    try { fs.appendFileSync(log, `${kind}\n`); } catch { /* the refusal stands */ }
+    // The refusal class and the running script's file name only (never a host, URL, header or body).
+    const script = (process.argv[1] ?? '').split(/[\\/]/u).pop();
+    try { fs.appendFileSync(log, `${kind} ${script}\n`); } catch { /* the refusal stands */ }
   }
   const error = new Error(`T91_NETWORK_GUARD_REFUSED_${kind}`);
   error.code = 'T91_NETWORK_GUARD_REFUSED';

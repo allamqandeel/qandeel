@@ -9,7 +9,7 @@
 > 9.1. Task 9.1 — **`CALL-RELIABILITY-CLOSURE-01`**: must be completed before Task 10.
 >    - Its objective is a smooth, continuous and resilient call experience, not merely closing backlog items. It addresses `QAN-BL-VOICE-10`, `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` by root-cause corrections: stale audio playback, provider failures and connection recovery. It does not rely on future infrastructure upgrades to compensate for software defects.
 >    - It owns `QAN-BL-VOICE-09`, `QAN-BL-VOICE-10` (a release-readiness blocker), `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13`.
->    - Not started.
+>    - IMPLEMENTED LOCALLY / VERIFIED LOCALLY / READY FOR CONTROLLED TASK 9 INTEGRATION — NOT PUSHED — NOT MERGED — NOT CLOSED (2026-12-07; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md)). Next: the Product Owner's decisions, then the controlled integration after Task 9.
 > 10. Task 10 — `QANDEEL-REAL-EXPERIENCE-02`: not started.
 >
 > Tasks 9 and 9.1 each start only on the Product Owner's separate authorization. The approved **AI COST & COMPUTE
