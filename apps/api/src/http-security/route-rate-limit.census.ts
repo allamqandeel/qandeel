@@ -110,6 +110,10 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   // QANDEEL's prepared actions (RECOVERY-01 Task 9, 0233): owner-only; opening answers what to open and executes nothing.
   'POST /qandeel-actions/:sourceTurnId/open': 'AUTHENTICATED',
   'POST /qandeel-actions/:sourceTurnId/dismiss': 'AUTHENTICATED',
+  // v1.1 (D-T9-1): the owner's kept Shared World preparation - kept with their own submitted invitation, listed, settled.
+  'POST /qandeel-actions/:sourceTurnId/prepared-world': 'AUTHENTICATED',
+  'GET /qandeel-actions/prepared-worlds': 'AUTHENTICATED',
+  'POST /qandeel-actions/:sourceTurnId/prepared-world/settle': 'AUTHENTICATED',
 
   // Introductions with QANDEEL - the owner's pre-enrollment preparation (S6-01). Owner-only; nothing enrolls.
   'GET /introductions/availability': 'AUTHENTICATED',

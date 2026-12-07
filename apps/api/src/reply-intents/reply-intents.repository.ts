@@ -16,15 +16,18 @@ export class ReplyIntentsRepository {
     private readonly serviceApi: SupabaseServiceRoleApiService,
   ) {}
 
-  availability(accessToken: string): Promise<unknown> {
-    return this.rpc(accessToken, 'read_my_qandeel_capability_availability_v1', {});
+  /** The gates now, and this conversation's topic names when `sessionId` is the caller's (v1.1). */
+  availability(accessToken: string, sessionId: string | null): Promise<unknown> {
+    return this.rpc(accessToken, 'read_my_qandeel_capability_availability_v1', { p_session_id: sessionId !== null && UUID.test(sessionId) ? sessionId : null });
   }
 
+  /** `expectedVersion`: the Interaction Preferences version the TURN read (0 for no record), as the closed grammar uses. */
   record(userId: string, sourceTurnId: string, action: { kind: string; params: Record<string, string | number> } | null,
-    preferences: readonly { field: string; value: string }[]): Promise<unknown> {
+    preferences: readonly { field: string; value: string; said: string }[], expectedVersion: number): Promise<unknown> {
     if (!UUID.test(userId) || !UUID.test(sourceTurnId)) throw new Error('REPLY_INTENTS_INVALID_IDENTITY');
+    if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0) throw new Error('REPLY_INTENTS_INVALID_VERSION');
     return this.serviceApi.rpc<unknown>('server_record_reply_intents_v1', {
-      p_user_id: userId, p_source_turn_id: sourceTurnId, p_action: action, p_preferences: preferences,
+      p_user_id: userId, p_source_turn_id: sourceTurnId, p_action: action, p_preferences: preferences, p_expected_version: expectedVersion,
     });
   }
 
@@ -39,6 +42,20 @@ export class ReplyIntentsRepository {
 
   dismiss(accessToken: string, sourceTurnId: string): Promise<unknown> {
     return this.rpc(accessToken, 'dismiss_my_reply_action_v1', { p_source_turn_id: sourceTurnId });
+  }
+
+  bindPreparedWorld(accessToken: string, sourceTurnId: string, commandId: string, name: string | null, purpose: string | null): Promise<unknown> {
+    return this.rpc(accessToken, 'bind_my_prepared_world_suggestion_v1', {
+      p_source_turn_id: sourceTurnId, p_command_id: commandId, p_name: name, p_purpose: purpose,
+    });
+  }
+
+  listPreparedWorlds(accessToken: string): Promise<unknown> {
+    return this.rpc(accessToken, 'list_my_prepared_world_suggestions_v1', {});
+  }
+
+  settlePreparedWorld(accessToken: string, sourceTurnId: string, outcome: 'USED' | 'DISMISSED'): Promise<unknown> {
+    return this.rpc(accessToken, 'settle_my_prepared_world_suggestion_v1', { p_source_turn_id: sourceTurnId, p_outcome: outcome });
   }
 
   private rpc(accessToken: string, name: string, body: Record<string, unknown>): Promise<unknown> {

@@ -126,7 +126,10 @@ test('Shared and Public keep Text v1 + their frame as the literal prefix, locale
     ['Shared', shared, 'SHARED_CONVERSATION_FRAME', 'public-world'],
     ['Public', publicInput, 'PUBLIC_QANDEEL_FRAME', 'shared-world'],
   ]) {
-    assert.ok(source.includes(`behavioralGuidance: withWorldNeutralPersonality(\`\${TEXT_V1_BEHAVIORAL_GUIDANCE}\\n\${${frame}}\`, Boolean(safetyGuidance)),`),
+    // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 §9 (2026-12-07; a declared re-anchor): the one composition is withWorldIdentity
+    // (withWorldNeutralPersonality first, then QANDEEL's universal identity and this World's own role; the ACE-01 contract
+    // pins the helper). Previously: withWorldNeutralPersonality directly.
+    assert.ok(source.includes(`behavioralGuidance: withWorldIdentity(\`\${TEXT_V1_BEHAVIORAL_GUIDANCE}\\n\${${frame}}\`, '${name.toUpperCase()}', Boolean(safetyGuidance)),`),
       `${name}: the one composition, Text v1 + its frame first`);
     assert.match(source, /locale: 'und',/u, `${name}: the frozen locale`);
     assert.doesNotMatch(source, /QANDEEL_PERSONALITY_CORE|SAFETY_HUMOUR_SUSPENSION_LINE|TEXT_V2_BEHAVIORAL_GUIDANCE|BehavioralResponsePolicyService|interaction-preference|InteractionPreference|resolveConversationLocale|buildTextGuidance\(/u,

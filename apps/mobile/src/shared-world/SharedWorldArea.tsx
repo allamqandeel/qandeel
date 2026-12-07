@@ -50,6 +50,8 @@ import { IntroductionWorldSurface } from '../introductions/IntroductionWorldSurf
 import { fill, sharedCopy, worldLabel, type SharedCopy } from './copy';
 import { replyActionCopy } from '../reply-action/copy';
 import { sharedLifecycleCopy } from './lifecycle-copy';
+import type { PreparedWorld } from '../runtime-entry';
+import type { PreparedWorldsController } from './prepared-worlds-controller';
 import type { SharedWorldController } from './shared-world-controller';
 import { SharedLivingAnalysis } from './field/SharedLivingAnalysis';
 import { SharedClosedWorld } from './SharedClosedWorld';
@@ -90,6 +92,8 @@ export interface SharedWorldAreaProps {
    * agreed by its members (S4-03). Nothing private enters the World unless the reader writes it there.
    */
   readonly inviteSuggestion?: SharedInviteSuggestion | null;
+  /** RECOVERY-01 Task 9 v1.1: the reader's kept suggestions (WAITING at the root, READY in their World's Manage page). */
+  readonly preparedWorlds?: PreparedWorldsController | null;
   /** COSMOS-FINAL-01 E-1: the reader's own account Name, for the reader's own speaker badge (shown to the reader only). */
   readonly readerName?: string | null;
 }
@@ -98,9 +102,11 @@ export interface SharedInviteSuggestion {
   readonly n: number;
   readonly name: string | null;
   readonly purpose: string | null;
+  /** v1.1: the reply it was prepared beneath; the edited suggestion is kept with the invitation sent (null: not kept). */
+  readonly sourceTurnId?: string | null;
 }
 
-export function SharedWorldArea({ controller, language, insets, activity, introductions, introductionSharing, introductionEntry, inviteSuggestion = null, readerName = null }: SharedWorldAreaProps) {
+export function SharedWorldArea({ controller, language, insets, activity, introductions, introductionSharing, introductionEntry, inviteSuggestion = null, preparedWorlds = null, readerName = null }: SharedWorldAreaProps) {
   const ready = useConversationTypeface();
   const palette = usePalette();
   const copy = sharedCopy(language);
@@ -211,7 +217,7 @@ export function SharedWorldArea({ controller, language, insets, activity, introd
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" testID="qandeel-shared-manage-keyboard">
         {header(lifecycle.manageWorld, true, () => controller.closeManage())}
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingLeft: insets.left, paddingRight: insets.right }}>
-          <SharedManagePage controller={controller} language={language} palette={palette} bottomInset={insets.bottom}
+          <SharedManagePage controller={controller} language={language} palette={palette} bottomInset={insets.bottom} preparedWorlds={preparedWorlds}
             worldName={state.entry.world === null ? null : labelOfWorld(copy, state.entry.world)} />
         </ScrollView>
       </KeyboardAvoidingView>,
@@ -315,7 +321,7 @@ export function SharedWorldArea({ controller, language, insets, activity, introd
     <>
       {header(copy.sharedWorld, false)}
       <SharedRoot controller={controller} copy={copy} language={language} palette={palette} insets={insets}
-        introductions={introductions} onOpenIntroduction={(worldId) => setIntroduction(worldId)} inviteSuggestion={inviteSuggestion} />
+        introductions={introductions} onOpenIntroduction={(worldId) => setIntroduction(worldId)} inviteSuggestion={inviteSuggestion} preparedWorlds={preparedWorlds} />
     </>,
     'qandeel-shared-root',
   );
@@ -362,9 +368,30 @@ function SuggestionFields({ language, palette, name, purpose, onName, onPurpose 
 }
 
 const noSubscription = () => () => undefined;
+
+/** v1.1: one kept suggestion while its invitation waits: what it is, the line saying when it is used, and «ليس الآن». */
+function PreparedWorldRow({ item, language, palette, onSetAside }: {
+  readonly item: PreparedWorld;
+  readonly language: ChromeLanguage;
+  readonly palette: ConversationPalette;
+  readonly onSetAside: () => void;
+}) {
+  const writing = language === 'ar' ? 'rtl' : 'ltr';
+  const words = replyActionCopy(language);
+  return (
+    <View testID={`qandeel-shared-prepared-${item.sourceTurnId}`} style={{ rowGap: 4 }}>
+      {item.name === null ? null : <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{item.name}</Text>}
+      <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{words.preparedWaiting}</Text>
+      <Control palette={palette} language={language} accessibilityLabel={words.dismiss} onPress={onSetAside} testID={`qandeel-shared-prepared-dismiss-${item.sourceTurnId}`}
+        style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, paddingHorizontal: 16, justifyContent: 'center' }}>
+        <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{words.dismiss}</Text>
+      </Control>
+    </View>
+  );
+}
 const noIntroductions = (): IntroductionWorldsState | null => null;
 
-function SharedRoot({ controller, copy, language, palette, insets, introductions, onOpenIntroduction, inviteSuggestion }: {
+function SharedRoot({ controller, copy, language, palette, insets, introductions, onOpenIntroduction, inviteSuggestion, preparedWorlds }: {
   readonly controller: SharedWorldController;
   readonly copy: SharedCopy;
   readonly language: ChromeLanguage;
@@ -373,9 +400,14 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
   readonly introductions: IntroductionWorldsController | undefined;
   readonly onOpenIntroduction: (worldId: string) => void;
   readonly inviteSuggestion: SharedInviteSuggestion | null;
+  readonly preparedWorlds: PreparedWorldsController | null;
 }) {
   const writing = language === 'ar' ? 'rtl' : 'ltr';
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  // v1.1: the kept suggestions, read again each time the root is shown (they live on the server, across restarts).
+  const prepared = useSyncExternalStore(preparedWorlds?.subscribe ?? noSubscription, () => preparedWorlds?.getState().items ?? null);
+  useEffect(() => { preparedWorlds?.refresh(); }, [preparedWorlds]);
+  const waiting = (prepared ?? []).filter((item) => item.worldId === null);
   // S6-05: the reader's own Introduction Worlds, drawn in their own section (and the ended ones among the ended Worlds).
   const introductionState = useSyncExternalStore(introductions?.subscribe ?? noSubscription, introductions?.getState ?? noIntroductions);
   const introductionsOf = (which: 'ACTIVE' | 'ENDED') => introductionState !== null && introductionState.list.status === 'READY'
@@ -425,7 +457,7 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
         <>
           {root.capabilities.invitation ? (
             inviting ? (
-              <InvitePanel controller={controller} copy={copy} language={language} palette={palette} suggestion={takenSuggestion}
+              <InvitePanel controller={controller} copy={copy} language={language} palette={palette} suggestion={takenSuggestion} preparedWorlds={preparedWorlds}
                 onClose={() => {
                   setInviting(false);
                   setTakenSuggestion(null);
@@ -442,6 +474,15 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
             <Text testID="qandeel-shared-not-open" style={{ ...typeStyle('supporting'), color: palette.tertiary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, writingDirection: writing }}>
               {copy.notOpen}
             </Text>
+          )}
+
+          {waiting.length === 0 ? null : (
+            <View testID="qandeel-shared-prepared-waiting" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, rowGap: 6 }}>
+              {waiting.map((item) => (
+                <PreparedWorldRow key={item.sourceTurnId} item={item} language={language} palette={palette}
+                  onSetAside={() => void preparedWorlds?.settle(item.sourceTurnId, 'DISMISSED')} />
+              ))}
+            </View>
           )}
 
           {root.invitations.length > 0 || root.memberRequests.length > 0 ? (
@@ -542,12 +583,13 @@ function SharedRoot({ controller, copy, language, palette, insets, introductions
   );
 }
 
-function InvitePanel({ controller, copy, language, palette, suggestion = null, onClose }: {
+function InvitePanel({ controller, copy, language, palette, suggestion = null, preparedWorlds = null, onClose }: {
   readonly controller: SharedWorldController;
   readonly copy: SharedCopy;
   readonly language: ChromeLanguage;
   readonly palette: ConversationPalette;
   readonly suggestion?: SharedInviteSuggestion | null;
+  readonly preparedWorlds?: PreparedWorldsController | null;
   readonly onClose: () => void;
 }) {
   const writing = language === 'ar' ? 'rtl' : 'ltr';
@@ -574,7 +616,10 @@ function InvitePanel({ controller, copy, language, palette, suggestion = null, o
     busyRef.current = true;
     setBusy(true);
     setMessage(null);
-    const outcome = await controller.invite(value);
+    // v1.1: once the server SUBMITTED the invitation, the edited suggestion is kept with it (never sent with it).
+    const source = suggestion?.sourceTurnId ?? null;
+    const outcome = await controller.invite(value, source === null || preparedWorlds === null ? undefined
+      : (commandId) => void preparedWorlds.keep(source, commandId, { name: suggestedName, purpose: suggestedPurpose }));
     busyRef.current = false;
     if (!mounted.current) return;
     setBusy(false);
@@ -583,7 +628,7 @@ function InvitePanel({ controller, copy, language, palette, suggestion = null, o
     if (outcome === 'SUBMITTED') setValue('');
     setMessage(said);
     AccessibilityInfo.announceForAccessibility(said);
-  }, [controller, copy, value]);
+  }, [controller, copy, value, suggestion, preparedWorlds, suggestedName, suggestedPurpose]);
 
   return (
     <View testID="qandeel-shared-invite" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 16, rowGap: 10 }}>

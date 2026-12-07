@@ -23,6 +23,7 @@ import { CorrelationService } from '../observability/correlation.service';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
 import { ReplyIntentsService } from '../reply-intents/reply-intents.service';
+import type { ReplyIntentsView } from '../reply-intents/reply-intents.types';
 
 // T-03A2 / T-03D: turn handling is TWO distinct technical phases.
 //
@@ -386,16 +387,17 @@ export class ConversationService {
         return { recordingStatus: status, availableUntil: until === null ? null : until.toISOString(), unavailableReason: reason };
       })(),
     })).reverse();
-    // RECOVERY-01 Task 9: what a reply prepared rides beside a SHOWN reply only - a completed reply, and for a live call one
-    // that was delivered completely (an interrupted or withheld reply never offers what its unheard end prepared).
-    const shown = users.filter((turn) => {
-      const reply = replyBySource.get(turn.id);
-      return reply !== undefined && (deliveryByReply.get(reply.id) ?? 'COMPLETE') === 'COMPLETE';
-    }).map((turn) => turn.id);
+    // RECOVERY-01 Task 9: what a reply prepared rides beside a completed reply. Its ACTION only when the reply was delivered
+    // completely (an interrupted or withheld call reply never offers what its unheard end prepared; 0233 refuses to open it
+    // too); a standing-preference change it made is always shown (v1.1), because it was applied and the person must see it.
+    const shown = users.filter((turn) => replyBySource.has(turn.id)).map((turn) => turn.id);
     const intentsBySource = this.replyIntents ? await this.replyIntents.list(accessToken, shown) : new Map();
     const exchanges = users.map((userTurn): ConversationHistoryExchange => {
       const reply = replyBySource.get(userTurn.id);
-      const intents = shown.includes(userTurn.id) ? intentsBySource.get(userTurn.id) : undefined;
+      const listed: ReplyIntentsView | undefined = intentsBySource.get(userTurn.id);
+      const heard = reply !== undefined && (deliveryByReply.get(reply.id) ?? 'COMPLETE') === 'COMPLETE';
+      const intents = listed === undefined ? undefined : heard ? listed
+        : listed.preferences.length > 0 ? { action: null, preferences: listed.preferences } : undefined;
       const voice = voiceByTurn.get(userTurn.id);
       return {
         userTurn: { id: userTurn.id, content: userTurn.content, idempotencyKey: userTurn.idempotency_key, createdAt: userTurn.created_at },

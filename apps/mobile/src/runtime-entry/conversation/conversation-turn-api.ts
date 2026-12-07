@@ -80,18 +80,25 @@ export interface ConversationExchangeView {
 
 /** RECOVERY-01 Task 9 — the action kinds a reply may prepare (the server's ONE capability catalogue; nothing else is shown). */
 export const CONVERSATION_REPLY_ACTION_KINDS = [
-  'OPEN_CONVERSATIONS', 'OPEN_MY_WORLD', 'OPEN_UNDERSTANDING', 'OPEN_REPLY_PREFERENCES', 'OPEN_INTRODUCTIONS',
-  'SHARED_WORLD_INVITE', 'PUBLIC_DRAFT', 'REPLAY', 'VIDEO_EXPORT',
+  'OPEN_CONVERSATIONS', 'OPEN_CONVERSATION', 'OPEN_MY_WORLD', 'OPEN_TOPIC', 'OPEN_UNDERSTANDING', 'OPEN_REPLY_PREFERENCES',
+  'OPEN_INTRODUCTIONS', 'SHARED_WORLD_INVITE', 'PUBLIC_DRAFT', 'REPLAY', 'VIDEO_EXPORT',
 ] as const;
 export type ConversationReplyActionKind = typeof CONVERSATION_REPLY_ACTION_KINDS[number];
 export type ConversationReplyActionState = 'PROPOSED' | 'OPENED' | 'DISMISSED';
-export type ConversationReplyPreferenceOutcome = 'SAVED' | 'UNCHANGED' | 'STALE';
+/** v1.1: UNGROUNDED — the reply's words were not the person's own, so nothing was saved (never shown as saved). */
+export type ConversationReplyPreferenceOutcome = 'SAVED' | 'UNCHANGED' | 'STALE' | 'UNGROUNDED';
+/**
+ * v1.1: what the server found for a named conversation, topic or part when the reply was prepared — RESOLVED, or
+ * UNRESOLVED (a part the person then chooses themselves); null when the kind names nothing.
+ */
+export type ConversationReplyActionResolution = 'RESOLVED' | 'UNRESOLVED' | null;
 
 export interface ConversationReplyAction {
   readonly kind: ConversationReplyActionKind;
   /** The validated fields (a drafted name, purpose, title or text; a Replay part). Only ever shown as an editable draft. */
   readonly params: Readonly<Record<string, string | number>>;
   readonly state: ConversationReplyActionState;
+  readonly resolution: ConversationReplyActionResolution;
 }
 
 export interface ConversationReplyIntentsView {
@@ -315,8 +322,9 @@ export function decodeHistoryResponse(body: unknown): Decoded<ConversationHistor
 
 const ACTION_KINDS: ReadonlySet<unknown> = new Set(CONVERSATION_REPLY_ACTION_KINDS);
 const ACTION_STATES: ReadonlySet<unknown> = new Set(['PROPOSED', 'OPENED', 'DISMISSED']);
-const PREFERENCE_OUTCOMES: ReadonlySet<unknown> = new Set(['SAVED', 'UNCHANGED', 'STALE']);
-const PARAM_KEYS: ReadonlySet<string> = new Set(['name', 'purpose', 'title', 'text', 'part', 'exchanges']);
+const PREFERENCE_OUTCOMES: ReadonlySet<unknown> = new Set(['SAVED', 'UNCHANGED', 'STALE', 'UNGROUNDED']);
+const PARAM_KEYS: ReadonlySet<string> = new Set(['name', 'purpose', 'title', 'text', 'part', 'exchanges', 'topic']);
+const RESOLUTIONS: ReadonlySet<unknown> = new Set(['RESOLVED', 'UNRESOLVED', null]);
 
 /**
  * RECOVERY-01 Task 9: the additive `replyIntents`, tolerantly — anything this client does not know (a new kind, an odd
@@ -328,12 +336,15 @@ export function decodeReplyIntents(value: unknown): ConversationReplyIntentsView
   if (value.action !== null) {
     const raw = value.action;
     if (!isRecord(raw) || !ACTION_KINDS.has(raw.kind) || !ACTION_STATES.has(raw.state) || !isRecord(raw.params)) return undefined;
+    // An older server states no resolution: read as null (it names nothing), never guessed.
+    const resolution = raw.resolution === undefined ? null : raw.resolution;
+    if (!RESOLUTIONS.has(resolution)) return undefined;
     const params: Record<string, string | number> = {};
     for (const [key, field] of Object.entries(raw.params)) {
       if (!PARAM_KEYS.has(key) || !(typeof field === 'string' || (typeof field === 'number' && Number.isInteger(field)))) return undefined;
       params[key] = field;
     }
-    action = { kind: raw.kind as ConversationReplyActionKind, params, state: raw.state as ConversationReplyActionState };
+    action = { kind: raw.kind as ConversationReplyActionKind, params, state: raw.state as ConversationReplyActionState, resolution: resolution as ConversationReplyActionResolution };
   }
   const preferences: { field: string; value: string; outcome: ConversationReplyPreferenceOutcome }[] = [];
   for (const item of value.preferences) {

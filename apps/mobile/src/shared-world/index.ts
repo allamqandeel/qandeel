@@ -12,6 +12,8 @@ export type {
   SharedWorldTransport,
 } from './shared-world-controller';
 export { SHARED_MESSAGE_MAX_LENGTH, createSharedWorldController, mintSharedCommandId } from './shared-world-controller';
+export type { PreparedWorldsController, PreparedWorldsPort, PreparedWorldsState } from './prepared-worlds-controller';
+export { createPreparedWorldsController } from './prepared-worlds-controller';
 export type { SharedConversationCopy } from './conversation-copy';
 export type { SharedLifecycleCopy } from './lifecycle-copy';
 export { SHARED_LIFECYCLE_COPY_GATE, sharedLifecycleCopy } from './lifecycle-copy';

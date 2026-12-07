@@ -584,6 +584,16 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   // M-3) and adds the historical-name resolver. Each READS one Thread by id AND owner, and nothing else of the Thread
   // table: it creates, alters, writes or deletes no Thread / Home row, names no Home and defines no placement; its writes
   // are 0198's alias ledger and its own name-evidence relations (keyed by thread_id). Exempt on exactly those terms.
+  // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 (D-T9-2, the Product Owner's Corrective & Completion Directive v1.1, 2026-12-07;
+  // a declared re-anchor): 0233 grounds a topic the brain named in a reply on the server. Its private resolver READS the
+  // person's own Threads by owner - their names (0198's alias ledger and the semantic names) and where each was discussed
+  // (the focus bindings, the unit results, the establishing position) - and its ledger keeps the resolved thread_id. It
+  // creates, alters, writes or deletes no Thread / Home row, names no Home and defines no placement. Exempt on exactly
+  // those terms; pinned by tests/canonical-home-placement-engine-contract.test.mjs and database/verify-migration-0233.mjs.
+  const TOPICS_MIGRATION = '0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql';
+  const topics = read(`database/migrations/${TOPICS_MIGRATION}`);
+  assert.doesNotMatch(topics, /(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|conversation_thread_homes|thread_home|osdap|home_placement|home_anchor|canonical_spatial|thread_establish|ThreadEstablished/iu,
+    `${TOPICS_MIGRATION} creates, writes or restructures no Thread / Home table and computes no placement`);
   const DIST01_MIGRATION = '0208_s8b_07_replay_dist_01_v1.sql';
   const dist01 = read(`database/migrations/${DIST01_MIGRATION}`);
   assert.doesNotMatch(dist01, /(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.conversation_threads\b|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_threads\b|conversation_thread_homes|thread_home|osdap|home_placement|home_anchor|canonical_spatial|thread_establish|ThreadEstablished/iu,
@@ -715,7 +725,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   assert.equal((keysetRead.match(/conversation_thread_homes/gu) ?? []).length, 1, `${KEYSET_READ_MIGRATION} names the Home table exactly once: E-C's Home JOIN`);
   assert.match(keysetRead, /FROM public\.conversation_threads t\s+JOIN public\.conversation_thread_homes h ON h\.thread_id = t\.id\s+WHERE t\.id = p_thread_id AND t\.user_id = caller/u,
     `${KEYSET_READ_MIGRATION} reads the caller's own topic that has a committed Home`);
-  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  for (const name of migrations.filter((candidate) => candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION && candidate !== TOPICS_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       // (0191's half coordinator checks and reads the World Thread-identity clock exactly as the FINAL 0071 coordinator
       // does - its stale-token contract - and touches no Thread or Home row; that clock's name is all it carries.)

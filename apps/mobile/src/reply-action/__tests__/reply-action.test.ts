@@ -12,19 +12,30 @@ const BASE = TEST_CONFIG.apiBaseUrl;
 const TURN = '22222222-2222-4222-8222-222222222222';
 const FIRST = '44444444-4444-4444-8444-444444444444';
 const LAST = '55555555-5555-4555-8555-555555555555';
+const OTHER = '66666666-6666-4666-8666-666666666666';
+const THREAD = '77777777-7777-4777-8777-777777777777';
+/** v1.1: what the server resolved, none for a kind that names nothing. */
+const NONE = { resolution: null, targetSessionId: null, targetPosition: null, topicId: null } as const;
 const flush = async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); };
 
 describe('the additive replyIntents wire', () => {
-  const intents = { action: { kind: 'SHARED_WORLD_INVITE', params: { name: 'بيتنا' }, state: 'PROPOSED' }, preferences: [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'SAVED' }] };
+  const intents = { action: { kind: 'SHARED_WORLD_INVITE', params: { name: 'بيتنا' }, state: 'PROPOSED', resolution: null }, preferences: [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'SAVED' }] };
 
   it('decodes an action and saved preferences; anything unknown is not shown (never an unreadable exchange)', () => {
     expect(decodeReplyIntents(intents)).toEqual(intents);
     expect(decodeReplyIntents({ action: null, preferences: [] })).toBeUndefined();
+    // v1.1: an older server states no resolution (read as null); a topic part and an UNGROUNDED preference are read.
+    const { resolution: _omitted, ...older } = intents.action;
+    expect(decodeReplyIntents({ ...intents, action: older })).toEqual(intents);
+    const topic = { action: { kind: 'REPLAY', params: { part: 'topic', topic: 'التكلفة' }, state: 'PROPOSED', resolution: 'UNRESOLVED' }, preferences: [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'UNGROUNDED' }] };
+    expect(decodeReplyIntents(topic)).toEqual(topic);
+    expect(decodeReplyIntents({ ...intents, action: { ...intents.action, kind: 'OPEN_TOPIC', params: { topic: 'التكلفة' }, resolution: 'RESOLVED' } })).toBeDefined();
     for (const odd of [
       { ...intents, action: { ...intents.action, kind: 'RUN_SQL' } },
       { ...intents, action: { ...intents.action, params: { url: 'https://example.com' } } },
       { ...intents, action: { ...intents.action, state: 'EXECUTED' } },
       { ...intents, preferences: [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'MAYBE' }] },
+      { ...intents, action: { ...intents.action, resolution: 'GUESSED' } },
       'text', null,
     ]) expect(decodeReplyIntents(odd)).toBeUndefined();
   });
@@ -54,15 +65,21 @@ describe('POST /qandeel-actions/:sourceTurnId/open | dismiss', () => {
 
   it('opens with exactly what the server named; a closed capability, a set-aside action and an unknown one open nothing', async () => {
     const { http, api } = client();
-    http.on('/open', () => ({ status: 200, body: { outcome: 'OPENED', kind: 'REPLAY', params: { part: 'recent', exchanges: 2 }, sessionId: SESSION_A, range: { firstTurnId: FIRST, lastTurnId: LAST } } }));
-    expect(await api.open(TURN)).toEqual({ kind: 'OPEN', action: 'REPLAY', params: { part: 'recent', exchanges: 2 }, sessionId: SESSION_A, range: { firstTurnId: FIRST, lastTurnId: LAST } });
+    const recent = { resolution: 'RESOLVED', targetSessionId: SESSION_A, targetPosition: null, topicId: null } as const;
+    http.on('/open', () => ({ status: 200, body: { outcome: 'OPENED', kind: 'REPLAY', params: { part: 'recent', exchanges: 2 }, sessionId: SESSION_A, ...recent, range: { firstTurnId: FIRST, lastTurnId: LAST } } }));
+    expect(await api.open(TURN)).toEqual({ kind: 'OPEN', sourceTurnId: TURN, action: 'REPLAY', params: { part: 'recent', exchanges: 2 }, sessionId: SESSION_A, ...recent, range: { firstTurnId: FIRST, lastTurnId: LAST } });
     expect(http.calls[0]!.url).toBe(`${BASE}/qandeel-actions/${TURN}/open`);
     expect(http.calls[0]!.method).toBe('POST');
 
     expect(decodeReplyActionOpen({ outcome: 'NOT_AVAILABLE_NOW' })).toEqual({ kind: 'NOT_AVAILABLE_NOW' });
     expect(decodeReplyActionOpen({ outcome: 'DISMISSED' })).toEqual({ kind: 'DISMISSED' });
-    const opened = { outcome: 'OPENED', kind: 'OPEN_MY_WORLD', params: {}, sessionId: SESSION_A, range: null };
-    expect(decodeReplyActionOpen(opened)).toEqual({ kind: 'OPEN', action: 'OPEN_MY_WORLD', params: {}, sessionId: SESSION_A, range: null });
+    const opened = { outcome: 'OPENED', kind: 'OPEN_MY_WORLD', params: {}, sessionId: SESSION_A, ...NONE, range: null };
+    expect(decodeReplyActionOpen(opened)).toEqual({ kind: 'OPEN', action: 'OPEN_MY_WORLD', params: {}, sessionId: SESSION_A, ...NONE, range: null });
+    // v1.1: a topic, in another conversation, at the position the server resolved; an unresolved part names nothing.
+    const topic = { ...opened, kind: 'OPEN_TOPIC', params: { topic: 'التكلفة' }, resolution: 'RESOLVED', targetSessionId: OTHER, targetPosition: 7, topicId: THREAD };
+    expect(decodeReplyActionOpen(topic)).toEqual({ kind: 'OPEN', action: 'OPEN_TOPIC', params: { topic: 'التكلفة' }, sessionId: SESSION_A, resolution: 'RESOLVED', targetSessionId: OTHER, targetPosition: 7, topicId: THREAD, range: null });
+    const part = { ...opened, kind: 'REPLAY', params: { part: 'topic', topic: 'حاجة' }, resolution: 'UNRESOLVED' };
+    expect(decodeReplyActionOpen(part)).toMatchObject({ kind: 'OPEN', resolution: 'UNRESOLVED', range: null, targetSessionId: null });
     for (const odd of [
       { ...opened, kind: 'OPEN_URL' },
       { ...opened, params: { command: 'rm -rf' } },
@@ -70,6 +87,15 @@ describe('POST /qandeel-actions/:sourceTurnId/open | dismiss', () => {
       // A recent part always carries its range; nothing else does.
       { ...opened, kind: 'REPLAY', params: { part: 'recent', exchanges: 2 }, range: null },
       { ...opened, range: { firstTurnId: FIRST, lastTurnId: LAST } },
+      // v1.1: each kind carries exactly what the server resolved for it.
+      { ...topic, resolution: 'UNRESOLVED' },
+      { ...topic, topicId: null },
+      { ...topic, targetSessionId: 'not-a-session' },
+      { ...topic, targetPosition: -1 },
+      { ...part, range: { firstTurnId: FIRST, lastTurnId: LAST } },
+      { ...part, resolution: 'RESOLVED' },
+      { ...opened, resolution: 'RESOLVED' },
+      { ...opened, topicId: THREAD },
     ]) expect(decodeReplyActionOpen(odd)).toEqual({ kind: 'FAILED' });
 
     http.on('/open', () => ({ status: 404, body: { message: 'Unknown action.' } }));
@@ -90,7 +116,7 @@ describe('POST /qandeel-actions/:sourceTurnId/open | dismiss', () => {
 
 describe('the reader-side controller', () => {
   it('opens only on the call, executes once what the server answered, and says when nothing could open', async () => {
-    const target = { kind: 'OPEN' as const, action: 'OPEN_MY_WORLD' as const, params: {}, sessionId: SESSION_A, range: null };
+    const target = { kind: 'OPEN' as const, action: 'OPEN_MY_WORLD' as const, params: {}, sessionId: SESSION_A, ...NONE, range: null };
     const api = { open: jest.fn().mockResolvedValue(target), dismiss: jest.fn().mockResolvedValue(true) };
     const execute = jest.fn().mockReturnValue(true);
     const controller = createReplyActionController({ api, execute, isCurrent: () => true });
@@ -133,7 +159,7 @@ describe('the reader-side controller', () => {
 
   it('a retired generation changes nothing', async () => {
     let current = true;
-    const api = { open: jest.fn().mockResolvedValue({ kind: 'OPEN', action: 'OPEN_MY_WORLD', params: {}, sessionId: SESSION_A, range: null }), dismiss: jest.fn() };
+    const api = { open: jest.fn().mockResolvedValue({ kind: 'OPEN', action: 'OPEN_MY_WORLD', params: {}, sessionId: SESSION_A, ...NONE, range: null }), dismiss: jest.fn() };
     const execute = jest.fn().mockReturnValue(true);
     const controller = createReplyActionController({ api, execute, isCurrent: () => current });
     controller.open(TURN);
@@ -151,7 +177,10 @@ describe('the Copy Gate (RECOVERY-01 Task 9)', () => {
     }
     const rows = [...Object.values(REPLY_ACTION_LABEL_ROWS), ...Object.values(REPLY_ACTION_COPY_ROWS)];
     expect(rows.filter((row) => row.id.startsWith('MOB-T9-')).every((row) => row.status === 'PROPOSED')).toBe(true);
-    expect(REPLY_ACTION_COPY_GATE.proposed).toHaveLength(15);
+    // v1.1: 15 rows + MOB-T9-16 … MOB-T9-23; the rows the directive changed (02, 06, 08, 09, 13) stay PROPOSED.
+    expect(REPLY_ACTION_COPY_GATE.proposed).toHaveLength(23);
+    expect(REPLY_ACTION_LABEL_ROWS.OPEN_MY_WORLD.ar).toBe('فتح عالمي');
+    expect(REPLY_ACTION_LABEL_ROWS.SHARED_WORLD_INVITE.ar).toBe('تجهيز عالم مشترك');
     expect(REPLY_ACTION_COPY_ROWS.notAvailable.status).toBe('APPROVED');
     expect(REPLY_ACTION_COPY_ROWS.failed.status).toBe('APPROVED');
   });

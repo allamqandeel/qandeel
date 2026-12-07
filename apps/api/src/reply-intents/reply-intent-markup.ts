@@ -5,7 +5,8 @@
  * In the same generation as its reply (no other call), the brain may end the reply with lines in two forms (Copy Gate rows
  * ID-T9-04 / ID-T9-05):
  *   [[act:KIND]] or [[act:KIND | field: value | field: value]]   a prepared action (at most one is kept)
- *   [[pref:FIELD=VALUE]]                                          a standing interaction preference the person asked for
+ *   [[pref:FIELD=VALUE | said: words]]                            a standing interaction preference the person asked for,
+ *                                                                 citing the words of their message that ask for it
  * This module is the ONE parser of that channel. It runs on EVERY Personal reply path — typed, voice note and live call —
  * and, on the spoken paths, IN FRONT of the speech parser (speech-markup.ts), so an intent marker is never shown, spoken,
  * stored with the reply, put in the model's history or read by any intelligence.
@@ -31,6 +32,9 @@ const WORD_CHAR = /[\p{L}\p{N}ً-ْٰ]/u;
 const ACTION_KIND = /^[A-Z][A-Z_]{2,39}$/u;
 const FIELD_NAME = /^[a-z][a-z_]{0,23}$/u;
 const PREFERENCE = /^\s*([A-Z][A-Z_]{2,39})\s*=\s*([A-Z][A-Z_]{1,39})\s*$/u;
+const SAID = /^\s*said\s*:(.*)$/u;
+/** The cited words: what the server compares with the person's own message (0233), bounded like its check. */
+export const MAX_SAID_LENGTH = 200;
 
 /** The longest an intent marker may be held while a stream decides it (the longest closed marker is 708). */
 export const REPLY_INTENT_HOLD_LIMIT = 720;
@@ -46,6 +50,8 @@ export interface RawActionIntent {
 export interface RawPreferenceIntent {
   readonly field: string;
   readonly value: string;
+  /** The person's words in this message that ask for the change (v1.1; the server grounds them in the message). */
+  readonly said: string;
 }
 
 export interface ReplyIntents {
@@ -88,10 +94,14 @@ export function parseActionContent(content: string): RawActionIntent | null {
   return { kind, fields };
 }
 
-/** A well-shaped preference marker's content, or null: `FIELD=VALUE`. */
+/** A well-shaped preference marker's content, or null: `FIELD=VALUE | said: words` (words 1..200 characters, trimmed). */
 export function parsePreferenceContent(content: string): RawPreferenceIntent | null {
-  const match = PREFERENCE.exec(content);
-  return match ? { field: match[1], value: match[2] } : null;
+  const bar = content.indexOf('|');
+  if (bar < 0) return null;
+  const match = PREFERENCE.exec(content.slice(0, bar));
+  const said = SAID.exec(content.slice(bar + 1))?.[1].trim() ?? '';
+  if (!match || said === '' || [...said].length > MAX_SAID_LENGTH) return null;
+  return { field: match[1], value: match[2], said };
 }
 
 /** Separates the intent channel from the visible reply. Pure; never throws. `final`: the whole reply is present. */

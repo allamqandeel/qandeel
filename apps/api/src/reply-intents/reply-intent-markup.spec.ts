@@ -32,8 +32,8 @@ describe('reply intent markup', () => {
   });
 
   it('keeps the first action, ignores later ones and keeps at most four preferences', () => {
-    const result = ok('x\n[[act:OPEN_MY_WORLD]]\n[[act:OPEN_UNDERSTANDING]]\n[[pref:HUMOUR=WELCOME]]\n[[pref:REPLY_LENGTH=ALWAYS_BRIEF]]\n'
-      + '[[pref:EXPLANATION_STYLE=DIRECT]]\n[[pref:REPLY_LANGUAGE=ENGLISH]]\n[[pref:HUMOUR=DECLINED]]');
+    const result = ok('x\n[[act:OPEN_MY_WORLD]]\n[[act:OPEN_UNDERSTANDING]]\n[[pref:HUMOUR=WELCOME | said: a]]\n[[pref:REPLY_LENGTH=ALWAYS_BRIEF | said: b]]\n'
+      + '[[pref:EXPLANATION_STYLE=DIRECT | said: c]]\n[[pref:REPLY_LANGUAGE=ENGLISH | said: d]]\n[[pref:HUMOUR=DECLINED | said: e]]');
     expect(result.text).toBe('x');
     expect(result.intents.action).toEqual({ kind: 'OPEN_MY_WORLD', fields: {} });
     expect(result.intents.preferences).toHaveLength(4);
@@ -66,7 +66,13 @@ describe('reply intent markup', () => {
     expect(parseActionContent('REPLAY | part recent')).toBeNull();
     expect(parseActionContent('replay')).toBeNull();
     expect(parseActionContent('OPEN_MY_WORLD | Name: x')).toBeNull();
-    expect(parsePreferenceContent(' REPLY_LANGUAGE = EGYPTIAN_ARABIC ')).toEqual({ field: 'REPLY_LANGUAGE', value: 'EGYPTIAN_ARABIC' });
+    expect(parsePreferenceContent(' REPLY_LANGUAGE = EGYPTIAN_ARABIC | said:  كلمني بالمصري ')).toEqual({ field: 'REPLY_LANGUAGE', value: 'EGYPTIAN_ARABIC', said: 'كلمني بالمصري' });
+    // v1.1: a preference cites the person's words, or it is not one.
+    expect(parsePreferenceContent(' REPLY_LANGUAGE = EGYPTIAN_ARABIC ')).toBeNull();
+    expect(parsePreferenceContent('REPLY_LANGUAGE=EGYPTIAN_ARABIC | said: ')).toBeNull();
+    expect(parsePreferenceContent('REPLY_LANGUAGE=EGYPTIAN_ARABIC | words: كلمني')).toBeNull();
+    expect(parsePreferenceContent(`HUMOUR=DECLINED | said: ${'ا'.repeat(201)}`)).toBeNull();
+    expect(parsePreferenceContent('HUMOUR=DECLINED | said: من غير هزار | لو سمحت')).toEqual({ field: 'HUMOUR', value: 'DECLINED', said: 'من غير هزار | لو سمحت' });
     expect(parsePreferenceContent('REPLY_LANGUAGE')).toBeNull();
   });
 
@@ -82,7 +88,7 @@ describe('reply intent markup', () => {
     const replies = [
       'أهلا يا صاحبي. ده خبر حلو جدا!',
       'Sure, I prepared it.\n[[act:SHARED_WORLD_INVITE | name: Our home]]',
-      'تمام. [[pref:REPLY_LENGTH=ALWAYS_BRIEF]] وكمان [[pref:HUMOUR=DECLINED]]',
+      'تمام. [[pref:REPLY_LENGTH=ALWAYS_BRIEF | said: خليك مختصر]] وكمان [[pref:HUMOUR=DECLINED | said: من غير هزار]]',
       'a [[b]] then [[act:OPEN_MY_WORLD]]',
       'x [[ac',
       'ends with spaces   ',

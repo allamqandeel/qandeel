@@ -154,7 +154,11 @@ export interface SharedWorldController {
   openWorld(worldId: string): void;
   /** Local Back inside the area: from a World to the area's root. */
   toRoot(): void;
-  invite(sharedId: string): Promise<SharedInviteResult['kind']>;
+  /**
+   * RECOVERY-01 Task 9 v1.1: `onSubmitted` learns the command the app sent once the server SUBMITTED it (the inviter has no
+   * invitation id), so a kept suggestion can follow that invitation; nothing else about it is ever learned.
+   */
+  invite(sharedId: string, onSubmitted?: (commandId: string) => void): Promise<SharedInviteResult['kind']>;
   accept(invitationId: string): Promise<void>;
   decline(invitationId: string): Promise<void>;
   dismissNotice(): void;
@@ -517,10 +521,12 @@ export function createSharedWorldController(options: SharedWorldControllerOption
     toRoot() {
       returnToRoot(state.notice);
     },
-    async invite(sharedId) {
+    async invite(sharedId, onSubmitted) {
       const value = sharedId.trim();
       if (inviteCommand === null || inviteCommand.sharedId !== value) inviteCommand = { sharedId: value, commandId: newCommandId() };
-      const result = await transport.invite(inviteCommand.commandId, value);
+      const sent = inviteCommand.commandId;
+      const result = await transport.invite(sent, value);
+      if (result.kind === 'SUBMITTED') onSubmitted?.(sent);
       // A delivered answer ends the act; only a lost one keeps the command for a retry.
       if (result.kind !== 'UNAVAILABLE') inviteCommand = null;
       return result.kind;

@@ -2,22 +2,37 @@
  * RECOVERY-01 Task 9 (WP-D) — the reader's prepared actions: what one of QANDEEL's replies prepared, opened or set aside.
  *
  *   POST /qandeel-actions/:sourceTurnId/open     — OPENED with what to open (re-checked NOW) | NOT_AVAILABLE_NOW | DISMISSED
+ *     v1.1: with what the server resolved when the reply was prepared — the conversation, the topic and its position, or
+ *     the part's range — never a model's id, time or turn; an UNRESOLVED part opens the reader's own choice of part.
  *   POST /qandeel-actions/:sourceTurnId/dismiss  — DISMISSED (idempotent)
+ *   v1.1 (D-T9-1) the Shared World preparation, kept on the server while the invitation waits:
+ *   POST /qandeel-actions/:sourceTurnId/prepared-world         — {commandId, name, purpose}: BOUND (after SUBMITTED)
+ *   GET  /qandeel-actions/prepared-worlds                      — the kept suggestions: WAITING (worldId null) or READY
+ *   POST /qandeel-actions/:sourceTurnId/prepared-world/settle  — {outcome: USED | DISMISSED}: SETTLED (idempotent)
  *
  * Opening executes nothing on the server: it answers what to open, and the app opens it through the existing surface,
  * where every invitation, draft, Replay or export keeps its own confirmation. Nothing here is a URL, a command or a query:
  * an answer this client does not recognize is FAILED, and nothing is opened.
  */
-import { CONVERSATION_REPLY_ACTION_KINDS, type ConversationReplyActionKind } from './conversation-turn-api';
+import { CONVERSATION_REPLY_ACTION_KINDS, type ConversationReplyActionKind, type ConversationReplyActionResolution } from './conversation-turn-api';
 import type { RuntimeHttpFetch } from './conversation-session-api';
 
 export type ReplyActionOpenOutcome =
   | {
     readonly kind: 'OPEN';
+    /** The reply's exchange (its user turn) this action was prepared beneath; set by the client from its own request. */
+    readonly sourceTurnId?: string;
     readonly action: ConversationReplyActionKind;
     readonly params: Readonly<Record<string, string | number>>;
     readonly sessionId: string;
-    /** A Replay or export of the recent part: the range the server resolved when the reply was prepared. */
+    readonly resolution: ConversationReplyActionResolution;
+    /** The conversation the action points to (a conversation, a topic, a resolved part), or null. */
+    readonly targetSessionId: string | null;
+    /** OPEN_CONVERSATION / OPEN_TOPIC: the topic's moment (Session Position) in that conversation. */
+    readonly targetPosition: number | null;
+    /** OPEN_TOPIC / a resolved topic part: the person's own topic. */
+    readonly topicId: string | null;
+    /** A resolved Replay or export part: the range the server resolved when the reply was prepared. */
     readonly range: { readonly firstTurnId: string; readonly lastTurnId: string } | null;
   }
   /** The capability is closed for the reader now; nothing opens. */
@@ -28,6 +43,14 @@ export type ReplyActionOpenOutcome =
   | { readonly kind: 'GONE' }
   | { readonly kind: 'FAILED' };
 
+/** A kept Shared World suggestion: WAITING (`worldId` null) until the World its invitation produced exists and is the reader's. */
+export interface PreparedWorld {
+  readonly sourceTurnId: string;
+  readonly name: string | null;
+  readonly purpose: string | null;
+  readonly worldId: string | null;
+}
+
 export interface ReplyActionApiConfig {
   readonly baseUrl: string;
   readonly fetch: RuntimeHttpFetch;
@@ -35,7 +58,9 @@ export interface ReplyActionApiConfig {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const KINDS: ReadonlySet<unknown> = new Set(CONVERSATION_REPLY_ACTION_KINDS);
-const PARAM_KEYS: ReadonlySet<string> = new Set(['name', 'purpose', 'title', 'text', 'part', 'exchanges']);
+const PARAM_KEYS: ReadonlySet<string> = new Set(['name', 'purpose', 'title', 'text', 'part', 'exchanges', 'topic']);
+const optionalId = (value: unknown): string | null | undefined =>
+  value === null || value === undefined ? null : typeof value === 'string' && UUID.test(value) ? value : undefined;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -51,16 +76,51 @@ export function decodeReplyActionOpen(body: unknown): ReplyActionOpenOutcome {
     params[key] = value;
   }
   let range: { firstTurnId: string; lastTurnId: string } | null = null;
-  if (body.range !== null) {
+  if (body.range !== null && body.range !== undefined) {
     const raw = body.range;
     if (!isRecord(raw) || typeof raw.firstTurnId !== 'string' || typeof raw.lastTurnId !== 'string'
       || !UUID.test(raw.firstTurnId) || !UUID.test(raw.lastTurnId)) return { kind: 'FAILED' };
     range = { firstTurnId: raw.firstTurnId, lastTurnId: raw.lastTurnId };
   }
-  // A recent part always carries its range; nothing else does.
-  const recent = (body.kind === 'REPLAY' || body.kind === 'VIDEO_EXPORT') && params.part === 'recent';
-  if (recent !== (range !== null)) return { kind: 'FAILED' };
-  return { kind: 'OPEN', action: body.kind as ConversationReplyActionKind, params, sessionId: body.sessionId, range };
+  const resolution = body.resolution === undefined ? null : body.resolution;
+  const targetSessionId = optionalId(body.targetSessionId);
+  const topicId = optionalId(body.topicId);
+  const rawPosition = body.targetPosition === undefined ? null : body.targetPosition;
+  if ((resolution !== null && resolution !== 'RESOLVED' && resolution !== 'UNRESOLVED') || targetSessionId === undefined || topicId === undefined
+    || !(rawPosition === null || (typeof rawPosition === 'number' && Number.isSafeInteger(rawPosition) && rawPosition >= 0))) return { kind: 'FAILED' };
+  const targetPosition = rawPosition as number | null;
+  // Each kind carries exactly what the server resolved for it (the 0233 resolution check, read back); anything else is FAILED.
+  const replay = body.kind === 'REPLAY' || body.kind === 'VIDEO_EXPORT';
+  const place = body.kind === 'OPEN_CONVERSATION' || body.kind === 'OPEN_TOPIC';
+  const consistent = place
+    ? resolution === 'RESOLVED' && targetSessionId !== null && targetPosition !== null && topicId !== null && range === null
+    : replay && params.part === 'whole' ? resolution === null && targetSessionId === null && range === null
+      : replay && params.part === 'recent' ? resolution === 'RESOLVED' && targetSessionId === body.sessionId && range !== null && topicId === null
+        : replay && params.part === 'topic'
+          ? (resolution === 'RESOLVED' && targetSessionId !== null && topicId !== null && range !== null)
+            || (resolution === 'UNRESOLVED' && targetSessionId === null && topicId === null && range === null)
+          : resolution === null && targetSessionId === null && targetPosition === null && topicId === null && range === null;
+  if (!consistent) return { kind: 'FAILED' };
+  return {
+    kind: 'OPEN', action: body.kind as ConversationReplyActionKind, params, sessionId: body.sessionId,
+    resolution: resolution as ConversationReplyActionResolution, targetSessionId, targetPosition, topicId, range,
+  };
+}
+
+/** The kept suggestions, or null when the answer is not exactly that shape (nothing is shown then). */
+export function decodePreparedWorlds(body: unknown): readonly PreparedWorld[] | null {
+  if (!Array.isArray(body) || body.length > 20) return null;
+  const out: PreparedWorld[] = [];
+  for (const item of body) {
+    if (!isRecord(item) || typeof item.sourceTurnId !== 'string' || !UUID.test(item.sourceTurnId)) return null;
+    const text = (value: unknown, max: number) => (value === null ? null : typeof value === 'string' && value.length > 0 && [...value].length <= max ? value : undefined);
+    const name = text(item.name, 80);
+    const purpose = text(item.purpose, 500);
+    const worldId = item.worldId === null ? null : typeof item.worldId === 'string' && UUID.test(item.worldId) ? item.worldId : undefined;
+    if (name === undefined || purpose === undefined || worldId === undefined || (name === null && purpose === null)) return null;
+    out.push({ sourceTurnId: item.sourceTurnId, name, purpose, worldId });
+  }
+  return out;
 }
 
 export class ReplyActionApiClient {
@@ -71,7 +131,35 @@ export class ReplyActionApiClient {
     const answer = await this.post(`/qandeel-actions/${sourceTurnId}/open`);
     if (answer.status === 404) return { kind: 'GONE' };
     if (answer.body === undefined) return { kind: 'FAILED' };
-    return decodeReplyActionOpen(answer.body);
+    const decoded = decodeReplyActionOpen(answer.body);
+    return decoded.kind === 'OPEN' ? { ...decoded, sourceTurnId: sourceTurnId.toLowerCase() } : decoded;
+  }
+
+  /**
+   * Keeps the reader's edited suggestion with the invitation command their app just SUBMITTED. True once kept. The
+   * invitation itself never carried it; nothing here sends anything to anyone.
+   */
+  async bindPreparedWorld(sourceTurnId: string, input: { readonly commandId: string; readonly name: string | null; readonly purpose: string | null }): Promise<boolean> {
+    if (!UUID.test(sourceTurnId) || !UUID.test(input.commandId)) return false;
+    const answer = await this.post(`/qandeel-actions/${sourceTurnId}/prepared-world`, input);
+    return isRecord(answer.body) && answer.body.outcome === 'BOUND';
+  }
+
+  /** The kept suggestions, or null when they cannot be read now. */
+  async preparedWorlds(): Promise<readonly PreparedWorld[] | null> {
+    try {
+      const response = await this.config.fetch(`${this.config.baseUrl}/qandeel-actions/prepared-worlds`, { method: 'GET', headers: { Accept: 'application/json' } });
+      return response.ok ? decodePreparedWorlds(await response.json()) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** USED once it became the World's settings proposal; DISMISSED when the reader sets it aside. True once settled. */
+  async settlePreparedWorld(sourceTurnId: string, outcome: 'USED' | 'DISMISSED'): Promise<boolean> {
+    if (!UUID.test(sourceTurnId)) return false;
+    const answer = await this.post(`/qandeel-actions/${sourceTurnId}/prepared-world/settle`, { outcome });
+    return isRecord(answer.body) && answer.body.outcome === 'SETTLED';
   }
 
   /** True once the server holds the action set aside. */
@@ -82,10 +170,10 @@ export class ReplyActionApiClient {
   }
 
   /** The status and the decoded JSON of a 2xx answer (`undefined` otherwise). Never thrown. */
-  private async post(path: string): Promise<{ readonly status: number; readonly body: unknown }> {
+  private async post(path: string, payload: unknown = {}): Promise<{ readonly status: number; readonly body: unknown }> {
     try {
       const response = await this.config.fetch(`${this.config.baseUrl}${path}`, {
-        method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: '{}',
+        method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
       });
       if (!response.ok) return { status: response.status, body: undefined };
       return { status: response.status, body: await response.json() };

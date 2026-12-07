@@ -2245,6 +2245,10 @@ implementation (BG-07).
   plan covers F1 – F5 (Egyptian, humour declined, this-reply-only, always brief, learned-not-saved, reset); it is not run
   yet. The validation set here (the seven reply languages / dialects, brevity, humour and the three explanation styles on
   the production model) stays Stage 8A's and must now include the semantic path.
+- **Progress note (RECOVERY-01 Task 9 v1.1, 2026-12-07; no field changed):**
+  - Task 9's bounded paid run was made (synthetic, `gpt-6-luna`, record §16.5). Preferences were handled correctly in 39 / 40 final streams, and the six new negatives (negated, reported, someone else, ask later, no longer, unsure) saved nothing.
+  - One hypothetical was saved (Q2). A confirm-before-save step is proposed to the Product Owner.
+  - This is Task 9's own case set, not the validation this item requires (seven reply languages / dialects, brevity, humour, explanation styles), which stays open.
 - **Status:** `VALIDATION — OPEN`
 
 Admitted by IP-IMP-01 under BG-06 / BG-08 in its closing change (the contract defers it to Stage 8A by name). Nothing here
@@ -2331,6 +2335,9 @@ Admitted by ACE-01 under BG-06 / BG-08 in its closing change (the contract's Gat
   QANDEEL's identity, initiative and capability knowledge after the personality core ([Task 9 record](e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md) §3 – §4).
   The Golden Conversations suite must be run with it; Task 9's own paid plan (§8, not run yet) covers identity, capability
   truth, initiative restraint and the GUIDED case only, not the thirteen-dimension personality score.
+- **Progress note (RECOVERY-01 Task 9 v1.1, 2026-12-07; no field changed):** that paid run was made (record §16.5 – §16.6:
+  FULL self-knowledge selected, 113 / 118 final streams PASS, non-intervention 76 / 78). It did not score the
+  thirteen-dimension personality suite, so this item stays open as it was.
 - **Status:** `VALIDATION — OPEN`
 
 Admitted by ACE-01 under BG-06 / BG-08 in its closing change (the contract defers it to Stage 8A by name). Nothing here
@@ -9619,6 +9626,20 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
 - **Unchanged:** `QAN-BL-IP-01` (not reopened); `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`), an independent CRITICAL
   release blocker; Task 9.1's items.
 - **Index after this change: unchanged — 150 items; 69 / 10 / 21 / 50 by status, 2 / 77 / 63 / 8 by severity.**
+
+#### Task 9 v1.1 — the Corrective & Completion round (2026-12-07; not the closing change)
+
+- **Lifecycle:** v1.1 implemented on the same Draft pull request (#431). The paid validation was run (USD 0.064891 of 0.10);
+  **not closed** (record §16).
+- **Inherited (BG-05):** none, unchanged.
+- **Progress notes (no field changed):** `QAN-BL-IP-02`, `QAN-BL-ACE-02`; both stay `VALIDATION — OPEN`.
+- **`QAN-BL-CI-04` (no new item):** the iOS lanes of PR #431 are a recurrence of this residue: World 17 en NOT TESTED,
+  Replay SE / 16e C-SEEK-PLAYING NOT TESTED, World SE / 16e cancelled with no runner. They are not classified as
+  infrastructure here; each waits for the Product Owner.
+- **Open at Task 9's closing change (BG-08 / BG-06, decided then, not now):**
+  - the Task 9 limitations the Product Owner does not accept (record §16.8);
+  - two call streams the ≈ 2 s first-token deadline cut. These are evidence for Task 9.1's "provider failures" objective.
+- **Index after this change: unchanged — 150 items.**
 
 ## 8. What is deliberately not in this backlog
 

@@ -1,5 +1,5 @@
 /**
- * RECOVERY-01 Task 9 (WP-B, WP-D) — the ONE catalogue of what QANDEEL can do for the person.
+ * RECOVERY-01 Task 9 (WP-B, WP-D; v1.1 corrective round) — the ONE catalogue of what QANDEEL can do for the person.
  *
  * It is the single source two consumers read, so they can never disagree:
  *   - the model-facing capability knowledge (`renderCapabilityKnowledge`, inside `<qandeel_capabilities>`), and
@@ -10,8 +10,11 @@
  * read per turn from the existing launch authorities (`CapabilityAvailability`, migration 0233's composition of the
  * existing gates). A future service becomes known to QANDEEL by adding one entry here — no personality change.
  *
- * The texts are model-facing English (Copy Gate rows CAP-01 … CAP-12 of the Task 9 implementation record). Nothing here
- * is shown to the person; the action labels the person sees are mobile copy.
+ * Two renderings of the same entries (D-T9-4B): FULL (Copy Gate rows CAP-01 … CAP-12) and COMPACT (rows CAP-C01 … CAP-C12
+ * and CAP-C-VOCAB). Both are separated the same way: first what never changes for a person (what each capability is and
+ * the action vocabulary), then what may change from turn to turn (this person's availability now and this conversation's
+ * topics), so the stable part is a cacheable prefix. Neither selects capabilities per turn: every turn carries all of them
+ * (no keyword selection, no second model call). The texts are model-facing English; nothing here is shown to the person.
  */
 
 /** Every capability id; the order is the order the model reads them in. */
@@ -43,7 +46,7 @@ export interface CapabilityGateReading {
 
 /** The action kinds the brain may prepare. Navigation opens a place; preparation carries drafted, reviewable content. */
 export const QANDEEL_ACTION_KINDS = [
-  'OPEN_CONVERSATIONS', 'OPEN_MY_WORLD', 'OPEN_UNDERSTANDING', 'OPEN_REPLY_PREFERENCES',
+  'OPEN_CONVERSATIONS', 'OPEN_CONVERSATION', 'OPEN_MY_WORLD', 'OPEN_TOPIC', 'OPEN_UNDERSTANDING', 'OPEN_REPLY_PREFERENCES',
   'SHARED_WORLD_INVITE', 'PUBLIC_DRAFT', 'REPLAY', 'VIDEO_EXPORT', 'OPEN_INTRODUCTIONS',
 ] as const;
 export type QandeelActionKind = typeof QANDEEL_ACTION_KINDS[number];
@@ -75,9 +78,23 @@ export interface QandeelActionSpec {
   readonly params: Readonly<Record<string, ActionParamSpec>>;
 }
 
+/**
+ * A topic is named, never identified: the brain writes the name the person uses (or one of this conversation's topics as
+ * listed), and the server resolves it against the person's own topics (0233 `resolve_topic_v1`). The bound is the topic
+ * name's own (0198 / 0210: 1..60).
+ */
+const TOPIC_PARAMS = { topic: { kind: 'TEXT', max: 60, required: true } } as const;
+const REPLAY_PARAMS = {
+  part: { kind: 'CHOICE', values: ['whole', 'recent', 'topic'], required: true },
+  exchanges: { kind: 'COUNT', min: 1, max: 20, required: false },
+  topic: { kind: 'TEXT', max: 60, required: false },
+} as const;
+
 export const QANDEEL_ACTION_SPECS: Readonly<Record<QandeelActionKind, QandeelActionSpec>> = {
   OPEN_CONVERSATIONS: { kind: 'OPEN_CONVERSATIONS', capability: 'CONVERSATION', class: 'NAVIGATION', params: {} },
+  OPEN_CONVERSATION: { kind: 'OPEN_CONVERSATION', capability: 'CONVERSATION', class: 'NAVIGATION', params: TOPIC_PARAMS },
   OPEN_MY_WORLD: { kind: 'OPEN_MY_WORLD', capability: 'MY_WORLD', class: 'NAVIGATION', params: {} },
+  OPEN_TOPIC: { kind: 'OPEN_TOPIC', capability: 'MY_WORLD', class: 'NAVIGATION', params: TOPIC_PARAMS },
   OPEN_UNDERSTANDING: { kind: 'OPEN_UNDERSTANDING', capability: 'UNDERSTANDING', class: 'NAVIGATION', params: {} },
   OPEN_REPLY_PREFERENCES: { kind: 'OPEN_REPLY_PREFERENCES', capability: 'PREFERENCES', class: 'NAVIGATION', params: {} },
   OPEN_INTRODUCTIONS: { kind: 'OPEN_INTRODUCTIONS', capability: 'INTRODUCTIONS', class: 'NAVIGATION', params: {} },
@@ -88,25 +105,22 @@ export const QANDEEL_ACTION_SPECS: Readonly<Record<QandeelActionKind, QandeelAct
   },
   PUBLIC_DRAFT: {
     kind: 'PUBLIC_DRAFT', capability: 'PUBLIC_WORLD', class: 'PREPARATION',
-    // Within the Public compose draft's own bounds (title ≤ 100, text ≤ 5000); the reply line keeps the text shorter.
-    params: { title: { kind: 'TEXT', max: 100, required: true }, text: { kind: 'TEXT', max: 2000, required: true } },
+    // Within the Public compose draft's own bounds (title ≤ 100, text ≤ 5000), and short enough that the marker carrying
+    // it stays one closed marker (≤ 700 characters, one line - reply-intent-markup.ts); the person writes the rest there.
+    params: { title: { kind: 'TEXT', max: 100, required: true }, text: { kind: 'TEXT', max: 500, required: true } },
   },
-  REPLAY: {
-    kind: 'REPLAY', capability: 'REPLAY', class: 'NAVIGATION',
-    params: { part: { kind: 'CHOICE', values: ['whole', 'recent'], required: true }, exchanges: { kind: 'COUNT', min: 1, max: 20, required: false } },
-  },
-  VIDEO_EXPORT: {
-    kind: 'VIDEO_EXPORT', capability: 'VIDEO_EXPORT', class: 'NAVIGATION',
-    params: { part: { kind: 'CHOICE', values: ['whole', 'recent'], required: true }, exchanges: { kind: 'COUNT', min: 1, max: 20, required: false } },
-  },
+  REPLAY: { kind: 'REPLAY', capability: 'REPLAY', class: 'NAVIGATION', params: REPLAY_PARAMS },
+  VIDEO_EXPORT: { kind: 'VIDEO_EXPORT', capability: 'VIDEO_EXPORT', class: 'NAVIGATION', params: REPLAY_PARAMS },
 };
 
 interface CapabilityEntry {
   readonly id: QandeelCapabilityId;
-  /** One model-facing line: what it is, what it does for the person, how it works and how to reach it, its limits. */
+  /** FULL: one model-facing line — what it is, what it does for the person, how it works and how to reach it, its limits. */
   readonly knowledge: string;
-  /** The model-facing description of the actions it offers ('' when none). */
+  /** FULL: the model-facing description of the actions it offers ('' when none). */
   readonly actions: string;
+  /** COMPACT: the same capability in as few words as keep it true (its actions live in the shared vocabulary). */
+  readonly compact: string;
   readonly state: (gates: CapabilityGateReading) => CapabilityState;
 }
 
@@ -116,66 +130,90 @@ const gate = (open: boolean): CapabilityState => (open ? 'AVAILABLE' : 'NOT_AVAI
 const CATALOGUE: readonly CapabilityEntry[] = [
   {
     id: 'CONVERSATION', state: always,
-    knowledge: 'This conversation, in writing or by voice note. Earlier conversations stay in the conversation list and can be continued at any time.',
-    actions: 'OPEN_CONVERSATIONS opens the conversation list.',
+    knowledge: 'This conversation, in writing or by voice note. It is the person\'s own: no one else can join it or write in it (talking together with someone else and you is a Shared World). Earlier conversations stay in the conversation list and can be continued at any time.',
+    actions: 'OPEN_CONVERSATIONS opens the conversation list. OPEN_CONVERSATION, field topic (a topic\'s name, as the person calls it or as this conversation\'s topics are listed below, up to 60 characters), opens the conversation in which that topic was discussed, at that point.',
+    compact: 'this conversation, typed or by voice note, theirs alone (no one else can join it); earlier ones stay in the conversation list.',
   },
   {
     id: 'VOICE_NOTES', state: (g) => gate(g.voiceNotes),
     knowledge: 'The person can speak instead of typing and hear your reply in your own voice; Listen plays any written reply aloud. It needs their one-time consent to record.',
     actions: '',
+    compact: 'speaking instead of typing and hearing your reply in your voice (one-time consent to record).',
   },
   {
     id: 'LIVE_CALL', state: (g) => gate(g.liveCall),
     knowledge: 'A live voice call with you, started from this conversation. What is said keeps forming their map during the call, and the call can be watched again later.',
     actions: '',
+    compact: 'a live voice call with you from this conversation; it keeps forming their map and can be watched again.',
   },
   {
     id: 'MY_WORLD', state: always,
-    knowledge: 'Their living map: the topics you have understood from their conversations, how they connect and develop over time, at five zoom levels; tapping a topic opens its analysis and evidence.',
-    actions: 'OPEN_MY_WORLD opens their map.',
+    knowledge: 'Their World (عالمي): the map of their whole Personal World across all their conversations. It zooms through five levels — the whole World, a topic, a conversation, an idea inside it, and the exact words it came from — so they can go from the big picture to the evidence. Separately, each conversation has its own analysis map that forms as they talk and covers that conversation only.',
+    actions: 'OPEN_MY_WORLD opens their World. OPEN_TOPIC, field topic (as for OPEN_CONVERSATION), opens that topic in their World with its analysis and evidence.',
+    compact: 'their World (عالمي), the map of all their conversations, zooming through five levels: the whole World, a topic, a conversation, an idea, the exact words; each conversation also has its own analysis map, of that conversation only.',
   },
   {
     id: 'UNDERSTANDING', state: always,
     knowledge: 'QANDEEL Understanding (فهم قنديل): your current understanding of the person — themes, important relationships, goals and decisions — each with why you see it that way, the evidence, alternatives and open points. They can talk to you about any item or say they see it differently, which puts it under review.',
     actions: 'OPEN_UNDERSTANDING opens it.',
+    compact: 'QANDEEL Understanding (فهم قنديل), your current understanding of them, each item with its reasons and evidence; they can discuss or dispute any item.',
   },
   {
     id: 'MEMORY', state: always,
     knowledge: 'What you carry forward from what they told you. They can ask you in conversation what you remember, correct something or ask you to forget it; there is no page for editing it.',
     actions: '',
+    compact: 'what you carry forward; they can ask what you remember, correct it or ask you to forget, in conversation only.',
   },
   {
     id: 'PREFERENCES', state: always,
     knowledge: 'Their standing reply preferences — language or dialect, reply length, humour, explanation style — set by asking you or in Settings.',
     actions: 'OPEN_REPLY_PREFERENCES opens them in Settings.',
+    compact: 'their standing reply preferences (language, length, humour, explanation style), by asking you or in Settings.',
   },
   {
     id: 'SHARED_WORLD', state: (g) => gate(g.sharedInvitation && g.sharedBirth),
     knowledge: 'A private space the person shares with people they choose, such as a partner, a family member or a colleague, where they talk together with you and you help each of them be heard. Nothing from this private conversation enters it unless they share it there. It begins when the other person accepts an invitation sent to their Shared ID (each person finds their own in Settings and gives it to the other); the World\'s name and purpose are agreed by its members.',
-    actions: 'SHARED_WORLD_INVITE, optional fields name (up to 80 characters) and purpose (up to 500), opens the invitation with your suggested name and purpose beside it for them to edit and keep; the invitation itself carries only the other person\'s Shared ID, which they enter and send themselves, and the name and purpose are proposed inside the World once it begins.',
+    actions: 'SHARED_WORLD_INVITE, optional fields name (up to 80 characters) and purpose (up to 500), prepares it: the person reviews and edits your suggested name and purpose, enters the other person\'s Shared ID and sends the invitation themselves. The invitation carries only the Shared ID; their prepared name and purpose wait with them, and once the other person accepts they are offered to them as the World\'s settings proposal, for the members to agree on.',
+    compact: 'a private space shared with people they choose, begun when the other person accepts an invitation to their Shared ID; nothing from this conversation enters it unless they share it; its name and purpose are agreed by its members.',
   },
   {
     // Public publishing is closed until the Stage 9 launch decision (PUBLICATION_NOT_OPEN); discussions follow the entry gate.
     id: 'PUBLIC_WORLD', state: (g) => gate(g.publicEntry),
     knowledge: 'Public discussions around topics people publish. Publishing their own topic is not released yet; they can already write a private draft of it.',
-    actions: 'PUBLIC_DRAFT, fields title (up to 100 characters) and text (up to 2000), prepares a private draft they review and edit; nothing is published.',
+    actions: 'PUBLIC_DRAFT, fields title (up to 100 characters) and text (up to 500, one paragraph, the opening the person continues), prepares a private draft they review and edit; nothing is published.',
+    compact: 'public discussions around published topics; publishing their own is not released yet, a private draft is possible.',
   },
   {
     id: 'REPLAY', state: (g) => gate(g.replayCreation),
-    knowledge: 'Watching a conversation again as it unfolded, with the map forming moment by moment: the whole conversation, one call, or a chosen part.',
-    actions: 'REPLAY, field part: whole, or part: recent with exchanges: N (the last N exchanges before this one, 1 to 20), opens it ready to watch.',
+    knowledge: 'Watching a conversation again as it unfolded, with its map forming moment by moment: a whole conversation, one call, or a chosen part.',
+    actions: 'REPLAY, field part: whole (this conversation); or part: recent with exchanges: N (the last N exchanges before this one, 1 to 20); or part: topic with topic: a topic\'s name (where that topic was discussed, in this conversation or another, found by the app in their own conversations). Never write an id, a time or a turn number. When the app cannot find exactly that part, the person chooses it themselves, and you can say so.',
+    compact: 'watching a conversation again with its map forming moment by moment: the whole, its recent exchanges, or the part about one topic.',
   },
   {
     id: 'VIDEO_EXPORT', state: (g) => gate(g.replayCreation),
-    knowledge: 'Turning a Replay into a video to keep or share.',
-    actions: 'VIDEO_EXPORT, the same fields as REPLAY, opens that Replay with its video ready to create.',
+    knowledge: 'Turning a Replay into a video to keep or share. The person starts the video themselves from that Replay; it is made on their phone, and they then choose whether to save it, share it or do nothing with it.',
+    actions: 'VIDEO_EXPORT, the same fields as REPLAY, opens that Replay ready for them to start the video; nothing is made, saved or shared until they do.',
+    compact: 'turning a Replay into a video the person starts themselves, made on their phone, then saved or shared only if they choose.',
   },
   {
     id: 'INTRODUCTIONS', state: (g) => gate(g.introductions),
     knowledge: 'Meeting new people through QANDEEL\'s introductions, private until both sides agree.',
     actions: 'OPEN_INTRODUCTIONS opens it.',
+    compact: 'meeting new people through QANDEEL\'s introductions, private until both sides agree.',
   },
 ];
+
+/**
+ * The COMPACT rendering's action vocabulary (Copy Gate row CAP-C-VOCAB): every kind once, its fields and its effect, with
+ * the rules that matter only when an action is prepared (grounded targets, the Shared continuity, nothing published).
+ */
+export const COMPACT_ACTION_VOCABULARY = [
+  'Actions (KIND fields → what opens):',
+  'OPEN_CONVERSATIONS → the conversation list. OPEN_CONVERSATION topic → the conversation where that topic was discussed. OPEN_MY_WORLD → their World. OPEN_TOPIC topic → that topic in their World. OPEN_UNDERSTANDING. OPEN_REPLY_PREFERENCES → Settings. OPEN_INTRODUCTIONS.',
+  'SHARED_WORLD_INVITE name? (≤80) purpose? (≤500) → they edit your suggestion, enter the other person\'s Shared ID and send it themselves; the invitation carries only the Shared ID; the name and purpose wait with them and become the World\'s settings proposal once it is accepted.',
+  'PUBLIC_DRAFT title (≤100) text (≤500, one paragraph) → a private draft they continue; nothing is published.',
+  'REPLAY part: whole | part: recent exchanges: 1-20 (before this one) | part: topic topic → ready to watch; VIDEO_EXPORT, the same → that Replay, where they start the video themselves. A topic is a name (≤60) as the person says it or as listed below, never an id, a time or a turn number; if the app cannot find exactly that part, the person chooses it.',
+].join('\n');
 
 /**
  * The availability every capability has when the gates could not be read this turn: a gated capability is UNKNOWN (never
@@ -193,15 +231,42 @@ export function capabilityStates(gates: CapabilityGateReading): Readonly<Record<
 /** The data container the knowledge travels in (an internal container: never echoed, never released, never stored). */
 export const CAPABILITY_CONTAINER = 'qandeel_capabilities';
 
+export type CapabilityRendering = 'FULL' | 'COMPACT';
+/** D-T9-4B: the rendering production uses, set by the full-versus-compact comparison recorded in the Task 9 record. */
+export const SELECTED_CAPABILITY_RENDERING: CapabilityRendering = 'FULL';
+
+/** At most this many of this conversation's topics are named (the 0233 availability read returns ≤ 8). */
+export const MAX_TOPICS_NAMED = 8;
+const TOPIC_TEXT = /^[^\u0000-\u001F\u007F-\u009F<>[\]{}«»]{1,60}$/u;
+
 /**
- * The model-facing capability knowledge with this person's current availability, one line per capability:
- *   `ID [STATE] — knowledge Actions: …` (Public adds that publishing is NOT_RELEASED).
+ * The turn-varying tail, after everything stable: this person's availability now, grouped by state in catalogue order,
+ * and the names of this conversation's topics (the person's own data, quoted as data; only well-formed names).
  */
-export function renderCapabilityKnowledge(states: Readonly<Record<QandeelCapabilityId, CapabilityState>>): string {
-  const lines = CATALOGUE.map((entry) => {
-    const state = states[entry.id] ?? 'UNKNOWN';
-    const stateText = entry.id === 'PUBLIC_WORLD' ? `${state}; publishing NOT_RELEASED` : state;
-    return `- ${entry.id} [${stateText}] — ${entry.knowledge}${entry.actions === '' ? '' : ` Actions: ${entry.actions}`}`;
-  });
-  return `<${CAPABILITY_CONTAINER}>\n${lines.join('\n')}\n</${CAPABILITY_CONTAINER}>`;
+function renderTurnState(states: Readonly<Record<QandeelCapabilityId, CapabilityState>>, topics: readonly string[]): string {
+  const ids = (state: CapabilityState): string[] => QANDEEL_CAPABILITY_IDS.filter((id) => (states[id] ?? 'UNKNOWN') === state);
+  const groups = (['AVAILABLE', 'NOT_AVAILABLE', 'UNKNOWN'] as const)
+    .map((state) => [state, ids(state)] as const).filter(([, list]) => list.length > 0)
+    .map(([state, list]) => `${state}: ${list.join(', ')}`);
+  const named = topics.filter((topic) => TOPIC_TEXT.test(topic)).slice(0, MAX_TOPICS_NAMED);
+  return [
+    `For this person now — ${groups.join('; ')}; NOT_RELEASED: publishing on PUBLIC_WORLD.`,
+    named.length === 0 ? 'Topics of this conversation: none yet.' : `Topics of this conversation, newest first: ${named.map((t) => `«${t}»`).join(' · ')}`,
+  ].join('\n');
+}
+
+/**
+ * The model-facing capability knowledge with this person's current availability and this conversation's topics.
+ *   FULL     one line per capability, `- ID — knowledge Actions: …`, then the turn's state.
+ *   COMPACT  one short line per capability, `- ID: …`, the shared action vocabulary, then the turn's state.
+ */
+export function renderCapabilityKnowledge(
+  states: Readonly<Record<QandeelCapabilityId, CapabilityState>>,
+  options: { readonly topics?: readonly string[]; readonly rendering?: CapabilityRendering } = {},
+): string {
+  const rendering = options.rendering ?? SELECTED_CAPABILITY_RENDERING;
+  const stable = rendering === 'FULL'
+    ? CATALOGUE.map((entry) => `- ${entry.id} — ${entry.knowledge}${entry.actions === '' ? '' : ` Actions: ${entry.actions}`}`).join('\n')
+    : `${CATALOGUE.map((entry) => `- ${entry.id}: ${entry.compact}`).join('\n')}\n${COMPACT_ACTION_VOCABULARY}`;
+  return `<${CAPABILITY_CONTAINER}>\n${stable}\n${renderTurnState(states, options.topics ?? [])}\n</${CAPABILITY_CONTAINER}>`;
 }

@@ -1,6 +1,10 @@
 # QANDEEL RECOVERY-01 Task 9 — Identity, Capability Awareness & Personal Adaptation: Controlled Amendment v1.0
 
-**Status:** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (RECOVERY-01 Task 9 Implementation Directive v1.0,
+**Status (v1.1):** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (Implementation Directive v1.0 and Corrective &
+Completion Directive v1.1, 2026-12-07) — v1.1 IMPLEMENTED ON ONE BRANCH — PAID VALIDATION RUN — COPY GATE OPEN — NOT MERGED —
+NOT EFFECTIVE`. §6 records the v1.1 changes and binds over §1 – §4 where it says so; §1 – §5 are kept as the v1.0 text.
+
+**v1.0 status (history):** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (RECOVERY-01 Task 9 Implementation Directive v1.0,
 2026-12-07) — IMPLEMENTED ON ONE BRANCH — COPY GATE OPEN — PAID VALIDATION PLANNED, NOT RUN — NOT MERGED — NOT EFFECTIVE`.
 It binds only when the Task 9 pull request merges on the Product Owner's explicit authorization. Until then, the provisions
 it names stay in force as written.
@@ -35,6 +39,7 @@ the [Task 9 implementation record](../../../e2e/QANDEEL_RECOVERY_01_TASK_09_IDEN
 
 ## 3. Level 2 action preparation (the model proposes, the app validates, the person approves)
 
+- (v1.1: eleven kinds, the Public draft text ≤ 500 and the topic part; see §6.)
 - **Closed vocabulary (nine kinds):** `OPEN_CONVERSATIONS`, `OPEN_MY_WORLD`, `OPEN_UNDERSTANDING`,
   `OPEN_REPLY_PREFERENCES`, `OPEN_INTRODUCTIONS` (navigation); `SHARED_WORLD_INVITE` (name ≤ 80, purpose ≤ 500),
   `PUBLIC_DRAFT` (title ≤ 100, text ≤ 2000), `REPLAY` / `VIDEO_EXPORT` (`part: whole`, or `part: recent` with
@@ -61,7 +66,7 @@ the [Task 9 implementation record](../../../e2e/QANDEEL_RECOVERY_01_TASK_09_IDEN
 
 ## 4. Living understanding (WP-E)
 
-The budgets `MAX_CORE_ITEMS` 10, `MAX_CURRENT_ITEMS` 6 and `PERSONAL_KNOWLEDGE_SOURCE_LIMIT` 120 are **kept**, with the
+(v1.1: `MAX_CORE_ITEMS` is now 14, the groups taking turns; see §6.) The v1.0 text: the budgets `MAX_CORE_ITEMS` 10, `MAX_CURRENT_ITEMS` 6 and `PERSONAL_KNOWLEDGE_SOURCE_LIMIT` 120 are **kept**, with the
 measured evidence in the record §5. One correction: a recalled Memory outside the bounded knowledge read has its standing
 read on its own (the `0229` reader), so an ended fact is served HISTORICAL and a Memory whose standing cannot be read is not
 served (G2). Forgotten Memories stay unreadable.
@@ -72,3 +77,24 @@ served (G2). Forgotten Memories stay unreadable.
   precedence (current request > durable preference > inferred; Safety always first); Task 8's TM-04, the `en-us-cruz`
   voice and the speech channel; Memory's correction and forgetting paths; every launch gate.
 - `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`) stays an independent CRITICAL production-release blocker.
+
+## 6. v1.1 — the Corrective & Completion round (binds over §1 – §4 where stated)
+
+The Product Owner's decisions: D-T9-1 (Shared, continuity required), D-T9-2 (grounded ranges required), D-T9-3 (the
+closed grammar kept), D-T9-4A (learned preferences stay in Living Understanding), D-T9-4B (compact only if quality holds).
+Evidence: the record §16.
+
+| Provision | v1.0 (§1 – §4) | v1.1 |
+|---|---|---|
+| Shared World suggestion | Shown beside the invitation, not sent, not kept | Kept with the person's own invitation once the server SUBMITTED it (`bind_my_prepared_world_suggestion_v1`, 0233). WAITING while pending, declined, cancelled or expired (the inviter learns nothing about the answer through it). Once the World exists and they are a member, it is offered to them alone, prefilled, as the World's settings proposal (0140), sent only by their tap; USED or DISMISSED. Never auto-submitted; nothing private sent |
+| Replay / video part | `whole` or `recent` (1 – 20) | Also `part: topic` with a topic NAME, resolved by the server against the person's own topics (one match, this conversation first; none or several → UNRESOLVED, which opens the person's own part choice). Never a fabricated range or identifier. Export stays the person's act in the player |
+| Navigation kinds | Five | Seven: + `OPEN_CONVERSATION` (the conversation where a named topic was discussed, at that point) and `OPEN_TOPIC` (that topic in My World), both from a topic NAME resolved by the server as above |
+| `PUBLIC_DRAFT` text | ≤ 2000 | **≤ 500**: an action marker is one line of ≤ 700 characters, so 2000 could never travel (measured: drafts withheld). API, 0233 and verifier agree; a spec pins that the longest marker of each kind parses |
+| Live call | The control suspended during the call | A quiet, non-interactive line during the call ("Ready after the call: …"). A call reply's action is listed only once that reply was heard to the end (`reply_delivered_v1`) |
+| Preference `said` | — | Required; saved only when the cited words are the person's own words in this message and ask for the change to last |
+| Shared / Public guidance | Unchanged | The frozen prefix unchanged, followed by QANDEEL's universal identity and that World's role (ID-T9-W1 … W3); nothing Personal. Matching has no model call. `QAN-BL-IP-01` not reopened |
+| Living understanding | `MAX_CORE_ITEMS` 10 | **14**, the four groups taking turns; the byte budget unchanged, no bound removed |
+| Self-knowledge size | FULL | COMPACT built and measured; it lost action quality, so **FULL stays selected**. No second call, no keyword selection |
+
+Copy: every changed or new row is PROPOSED (record §16.4). Unchanged by v1.1: providers and models (Luna,
+text-embedding-3-small, Speechmatics, Gemini TTS, Cruz), every launch gate, publishing NOT_RELEASED, Matching enrollment.

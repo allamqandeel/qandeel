@@ -45,6 +45,7 @@ const TURN = '00000000-0000-4000-8000-000000000202';
 
 import { QANDEEL_PERSONALITY_CORE_V1, QANDEEL_PERSONALITY_CORE_V3_2 as QANDEEL_PERSONALITY_CORE_V3, TEXT_V1_BEHAVIORAL_GUIDANCE, withWorldNeutralPersonality } from './behavioral-response-policy.service';
 import { SafetyResponseGateService } from './safety-response-gate.service';
+import { withWorldIdentity } from '../capabilities/world-identity';
 import { assembleSharedConversationRequest, SHARED_CONVERSATION_FRAME } from '../shared-world/shared-conversation-model-input';
 import { assemblePublicQandeelRequest, PUBLIC_QANDEEL_FRAME } from '../public-world/public-qandeel-model-input';
 import { HUMAN_INTELLIGENCE_PROVIDER_INSTRUCTION_IDS } from '../model-router/human-intelligence-provider-semantics.types';
@@ -308,14 +309,18 @@ describe('ACE-01 — one personality, adaptive natural expression, on the one no
   // only — still no Personal preference, no durable-preference clause and locale und.
   it('(14) Shared and Public model inputs keep frozen Text v1 + their frame as the prefix, then the world-neutral core only; no Personal data, locale und', () => {
     const shared = assembleSharedConversationRequest([{ producer: 'HUMAN', authorName: 'Mona', text: 'صباح الخير يا جماعة' }])!;
-    expect(shared.behavioralGuidance).toBe(withWorldNeutralPersonality(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}`, false));
+    // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 §9 (cross-World identity, 2026-12-07): the frozen world-neutral guidance is
+    // unchanged and still the prefix; the World identity (ID-T9-W1 + the World's role) follows it, before the suspension.
+    expect(shared.behavioralGuidance).toBe(withWorldIdentity(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}`, 'SHARED', false));
+    expect(shared.behavioralGuidance.startsWith(withWorldNeutralPersonality(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}`, false))).toBe(true);
     expect(shared.behavioralGuidance.startsWith(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}\n\n`)).toBe(true);
     expect(shared.locale).toBe('und');
     const publicRequest = assemblePublicQandeelRequest({
       versionId: 'v', meaning: 'm', primaryThemes: [], secondaryThemes: [], content: [], earlierResponses: [], related: [],
       posts: [{ id: 'p', ordinal: 1, invoking: true, text: '@qandeel رأيك؟' }],
     })!;
-    expect(publicRequest.behavioralGuidance).toBe(withWorldNeutralPersonality(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_QANDEEL_FRAME}`, false));
+    expect(publicRequest.behavioralGuidance).toBe(withWorldIdentity(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_QANDEEL_FRAME}`, 'PUBLIC', false));
+    expect(publicRequest.behavioralGuidance.startsWith(withWorldNeutralPersonality(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_QANDEEL_FRAME}`, false))).toBe(true);
     expect(publicRequest.behavioralGuidance.startsWith(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_QANDEEL_FRAME}\n\n`)).toBe(true);
     expect(publicRequest.locale).toBe('und');
     for (const request of [shared, publicRequest]) {

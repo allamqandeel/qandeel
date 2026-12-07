@@ -20,7 +20,8 @@
  * It never adds Memory, Human Intelligence, Hypothesis, Recommendation or Question context: Personal intelligence is
  * not Shared context (S4-02 §1.3). Pure; no I/O.
  */
-import { TEXT_V1_BEHAVIORAL_GUIDANCE, withWorldNeutralPersonality } from '../conversation/behavioral-response-policy.service';
+import { withWorldIdentity } from '../capabilities/world-identity';
+import { TEXT_V1_BEHAVIORAL_GUIDANCE } from '../conversation/behavioral-response-policy.service';
 import { decideFastDeepRoute } from '../intelligence-runtime/fast-deep-runtime-decision-policy-v2';
 import { HISTORY_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import type { ModelRouterContextMessage, ModelRouterRequest } from '../model-router/model-router.types';
@@ -301,7 +302,7 @@ export function assembleSharedConversationRequest(
     task: 'CONVERSATIONAL_RESPONSE',
     path,
     complexity: path === 'DEEP' ? 'HIGH' : 'LOW',
-    behavioralGuidance: withWorldNeutralPersonality(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}`, Boolean(safetyGuidance)),
+    behavioralGuidance: withWorldIdentity(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}`, 'SHARED', Boolean(safetyGuidance)),
     ...(safetyGuidance === undefined ? {} : { safetyGuidance }),
     context,
     locale: 'und',

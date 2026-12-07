@@ -66,6 +66,9 @@ test('§12 — the public barrel is exactly this surface, and the three private 
   // four: ReplyActionApiClient, the prepared-action open / dismiss transport (a plain class); decodeReplyActionOpen and
   // decodeReplyIntents, its two decoders (readers, not copy); CONVERSATION_REPLY_ACTION_KINDS, the closed vocabulary of
   // nine kind names (identifiers, not copy - the words a reader sees are the reply-action Copy Gate rows).
+  // RECOVERY-01 Task 9 v1.1 (the Product Owner's Corrective & Completion Directive v1.1, 2026-12-07, D-T9-1; a declared
+  // re-anchor) added exactly one: decodePreparedWorlds, the strict decoder of the reader's kept Shared World preparations
+  // (a reader, not copy). The closed kind vocabulary now has eleven names (OPEN_CONVERSATION and OPEN_TOPIC, D-T9-2).
   expect(Object.keys(runtimeEntry).sort()).toEqual([
     'AccountApiClient',
     'ActivityApiClient',
@@ -117,6 +120,7 @@ test('§12 — the public barrel is exactly this surface, and the three private 
     'createMobileAuthAuthority',
     'createMobileRuntimeEntry',
     'decodeCallTruth',
+    'decodePreparedWorlds',
     'decodeReplyActionOpen',
     'decodeReplyIntents',
     'decodeSubmitResponse',

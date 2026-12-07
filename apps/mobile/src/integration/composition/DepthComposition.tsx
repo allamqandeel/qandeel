@@ -88,7 +88,7 @@ import {
   DEPTH_CROSSFADE_MS,
   DEPTH_CROSSFADE_REDUCED_MOTION_MS,
   useReduceMotion,
-  ConversationCatalogSurface, ConversationsEntry, type ConversationSwitchOutcome, type ConversationSwitchTarget,
+  ConversationCatalogSurface, ConversationsEntry, type ConversationSwitchOutcome,
 } from '../../conversation';
 import { useVoiceNoteSurface, VoiceNoteSettingsSection } from '../../voice-note';
 import { saveExportVoices } from '../../settings/export-file';
@@ -101,7 +101,7 @@ import { ActivityEntry, ActivitySurface, AttentionStrip, CallSafeStrip, type Pro
 import { CallLine, useCallSurface, type CallRecordCompanion } from '../../call';
 import { CallRecordListening, createReplayAudioSurface, useVoicePassageSelection } from '../../original-audio';
 import { PermissionEducationSheet } from '../../push';
-import { GlobalSwitcher, globalSwitcherHeight, SharedWorldArea, type SharedInviteSuggestion, type WorldArea } from '../../shared-world';
+import { createPreparedWorldsController, GlobalSwitcher, globalSwitcherHeight, SharedWorldArea, type SharedInviteSuggestion, type WorldArea } from '../../shared-world';
 import { createReplyActionController, ReplyActionLine, routeReplyAction, type ReplyActionTarget } from '../../reply-action';
 import { PublicWorldArea } from '../../public-world';
 import { PublicShareEntry, usePublicShareSelection } from '../../public-share';
@@ -111,7 +111,7 @@ import { useReplayVideoEntry } from '../../replay-video';
 import type { DirectEntryDestination, ExportVoiceSet } from '../../runtime-entry';
 import type { ResponsiveInsets } from '../../responsive';
 import type { ProductLocale } from '../locale/product-locale';
-import type { IntegrationSessionRuntime } from '../runtime/integration-runtime';
+import type { IntegrationSessionRuntime, IntegrationSwitchTarget } from '../runtime/integration-runtime';
 import { LivingAnalysisMap } from './LivingAnalysisMap';
 
 export type WorldDepth = 'CONVERSATION' | 'ANALYSIS';
@@ -155,7 +155,7 @@ export interface DepthCompositionProps {
    * COSMOS E-2 corrections, Slice B (the Product Owner's D-2): the integration owner's conversation switch. Without it
    * (a composition rendered on its own) the Conversation offers no conversations entry.
    */
-  readonly onSwitchConversation?: (target: ConversationSwitchTarget) => Promise<ConversationSwitchOutcome>;
+  readonly onSwitchConversation?: (target: IntegrationSwitchTarget) => Promise<ConversationSwitchOutcome>;
 }
 
 export function DepthComposition({ runtime, locale, insets, fontScale, envelope, onSignOut, onSwitchConversation }: DepthCompositionProps) {
@@ -601,6 +601,8 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   const executeReplyAction = useCallback((target: ReplyActionTarget): boolean => {
     // An action belongs to the conversation it was prepared in; nothing else is opened in its place.
     if (target.sessionId.toLowerCase() !== sessionId.toLowerCase()) return false;
+    // v1.1: an action pointing into another conversation opens only where this device can switch conversations.
+    if (target.targetSessionId !== null && target.targetSessionId.toLowerCase() !== sessionId.toLowerCase() && onSwitchConversation === undefined) return false;
     // The reply-action owner maps the action to its surface; this composition only supplies the existing surfaces.
     const personal = (detail?: () => void) => () => {
       setArea('MY_WORLD');
@@ -619,6 +621,20 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
         setConversationsShown(false);
       },
       conversations: personal(openConversations),
+      // v1.1 (D-T9-2): a conversation or a topic the SERVER resolved. This conversation: the reader is returned to it (the
+      // depth owner dispatches nothing - W1A-01 §6); a topic here lands through the analysis landing. Another of the
+      // reader's conversations: the ONE conversation switch, which stands on the moment itself.
+      conversation: ({ sessionId: target, sp }) => {
+        if (target.toLowerCase() === sessionId.toLowerCase()) personal()();
+        else void onSwitchConversation?.({ kind: 'OPEN', sessionId: target, sp });
+      },
+      topic: ({ sessionId: target, sp, threadId }) => {
+        if (target.toLowerCase() === sessionId.toLowerCase()) {
+          runtime.analysisLanding.put({ sessionId: target, sp, threadId, back: null });
+          setArea('MY_WORLD');
+          cross('ANALYSIS');
+        } else void onSwitchConversation?.({ kind: 'OPEN', sessionId: target, sp, land: { sp, threadId, back: null } });
+      },
       myWorld: () => {
         setArea('MY_WORLD');
         cross('ANALYSIS');
@@ -646,24 +662,40 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
         setArea('PUBLIC_WORLD');
       },
       // The Replay opens in the player; its video is created there, by the reader, as for any Replay.
-      replay: (range) => {
+      replay: (range, of) => {
+        if (range !== null && of.toLowerCase() !== sessionId.toLowerCase()) {
+          // A part of another of the reader's conversations: opened there once it is composed (prepared-replay.ts).
+          void onSwitchConversation?.({ kind: 'OPEN', sessionId: of, replay: range });
+          return;
+        }
         setArea('MY_WORLD');
         cross('CONVERSATION');
         if (range === null) replayEntryOwner.openWhole('CONVERSATION');
         else replayEntryOwner.openPrepared(range.firstTurnId, range.lastTurnId);
       },
+      // A part the reply named that the server could not find exactly: the reader chooses it, in this conversation.
+      choosePart: () => {
+        setArea('MY_WORLD');
+        cross('CONVERSATION');
+        replayEntryOwner.choosePart();
+      },
     });
-  }, [sessionId, publicWorld, replayPlayer, cross, openConversations, openUnderstanding, openIntroductions, runtime.sharedWorld, replayEntryOwner]);
-  const executeReplyActionRef = useRef(executeReplyAction);
+  }, [sessionId, publicWorld, replayPlayer, cross, openConversations, openUnderstanding, openIntroductions, runtime.sharedWorld, runtime.store,
+    runtime.analysisLanding, onSwitchConversation, replayEntryOwner]);
+  // v1.1: a prepared part of THIS conversation carried here by a switch, opened once (the server checks it again).
   useEffect(() => {
-    executeReplyActionRef.current = executeReplyAction;
-  }, [executeReplyAction]);
+    const part = runtime.preparedReplay.take(sessionId);
+    if (part !== null) replayEntryOwner.openPrepared(part.firstTurnId, part.lastTurnId);
+  }, [runtime.preparedReplay, sessionId, replayEntryOwner]);
   const replyActionApi = runtime.replyActions ?? null;
-  const replyActions = useMemo(() => (replyActionApi === null ? null : createReplyActionController({
-    api: replyActionApi,
-    execute: (target) => executeReplyActionRef.current(target),
-    isCurrent: () => true,
-  })), [replyActionApi]);
+  const replyActions = useMemo(() => (replyActionApi === null ? null : createReplyActionController({ api: replyActionApi, isCurrent: () => true })), [replyActionApi]);
+  // The composition's current surfaces open what the server answered; bound after render, never read during it.
+  useEffect(() => {
+    replyActions?.bindExecute(executeReplyAction);
+    return () => replyActions?.bindExecute(null);
+  }, [replyActions, executeReplyAction]);
+  // RECOVERY-01 Task 9 v1.1 (D-T9-1): the reader's kept Shared World suggestions, on the same identity-bound transport.
+  const preparedWorlds = useMemo(() => (replyActionApi === null ? null : createPreparedWorldsController({ port: replyActionApi, isCurrent: () => true })), [replyActionApi]);
   const publicShare = runtime.publicShare;
   const shareHandoff = useSyncExternalStore(publicShare?.subscribe ?? noSubscribe, () => publicShare?.getState().handoff ?? null);
   useEffect(() => {
@@ -953,6 +985,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
               introductionSharing={runtime.introductionSharing}
               introductionEntry={introductionEntry}
               inviteSuggestion={inviteSuggestion}
+              preparedWorlds={preparedWorlds}
               readerName={readerName}
             />
           </View>

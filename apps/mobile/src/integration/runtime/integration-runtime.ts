@@ -171,6 +171,7 @@ import { createCallListening, createReplayAudio, createPlaybackOwner, type CallL
 import { createReplayVideoRuntime, type ReplayVideoController } from '../../replay-video';
 import { mintReplayCommandId } from '../../replay-entry';
 import { createAnalysisLandingInbox, type AnalysisLandingInbox } from './analysis-landing';
+import { createPreparedReplayInbox, type PreparedReplayInbox } from './prepared-replay';
 
 /**
  * The three frozen promoted-act authorities, as ONE value.
@@ -228,6 +229,14 @@ function bootstrapWithAuthorities(entry: MobileRuntimeEntry, decision: SessionDe
  * newly made through the conversation catalog.
  */
 export type SessionOrigin = 'FRESH' | 'RESUMED' | 'OPENED' | 'NEW';
+
+/**
+ * RECOVERY-01 Task 9 v1.1 (D-T9-2): the Conversation layer's switch target, widened here - never in that layer, which holds
+ * no Replay code (S7-02) - by the Replay part of the opened conversation a reply prepared, opened once it is composed.
+ */
+export type IntegrationSwitchTarget =
+  | Exclude<ConversationSwitchTarget, { readonly kind: 'OPEN' }>
+  | (Extract<ConversationSwitchTarget, { readonly kind: 'OPEN' }> & { readonly replay?: { readonly firstTurnId: string; readonly lastTurnId: string } });
 
 /** Everything bound to one runtime generation. Replaced as a whole, never field by field. */
 export interface IntegrationSessionRuntime {
@@ -396,6 +405,8 @@ export interface IntegrationSessionRuntime {
   readonly notificationEntries: NotificationEntryInbox;
   /** SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: the one-shot landing a switch carries into the analysis it opens (app-level). */
   readonly analysisLanding: AnalysisLandingInbox;
+  /** RECOVERY-01 Task 9 v1.1: the one-shot prepared Replay part a switch carries into the conversation it belongs to. */
+  readonly preparedReplay: PreparedReplayInbox;
   /**
    * S4-01 — the Shared World area's own state (its root, the World the reader is in, authority-first entry), for THIS
    * identity, on the Shared transport bound to it. It holds nothing of the Personal world; retired with the generation.
@@ -476,7 +487,7 @@ export interface IntegrationRuntime {
    * READY. On a failed switch the phase is the ordinary BOOTSTRAP_FAILED, and the identity's recorded locator (the
    * conversation that was open) is what the next launch recovers.
    */
-  switchConversation(target: ConversationSwitchTarget): Promise<ConversationSwitchOutcome>;
+  switchConversation(target: IntegrationSwitchTarget): Promise<ConversationSwitchOutcome>;
   dispose(): void;
 }
 
@@ -537,6 +548,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
   const notificationEntries = createNotificationEntryInbox();
   // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: held across the switch it rides on (a switch retires the session generation).
   const analysisLanding = createAnalysisLandingInbox();
+  const preparedReplay = createPreparedReplayInbox();
   const unsubscribePush: (() => void)[] = [
     // In front, the in-app law owns the moment (D51): nothing is presented by the OS, and attention re-reads at once.
     pushPlatform.installForegroundPolicy(() => session?.attention.refresh()),
@@ -826,6 +838,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       push,
       notificationEntries,
       analysisLanding,
+      preparedReplay,
       // S4-01: the Shared World area and the reader's Shared ID, on the Shared transport bound to this identity.
       // SHARED-VIS-01: the same identity-bound Shared transport carries the World's Living Analysis field reads.
       sharedWorld: createSharedWorldController({ transport: shared, isCurrent, foreground: entry.foreground, fieldTransport: shared, permissionsTransport: shared }),
@@ -910,7 +923,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
 
   // Slice B: one switch at a time; a second request while one runs is BUSY.
   let switching = false;
-  async function switchConversation(target: ConversationSwitchTarget): Promise<ConversationSwitchOutcome> {
+  async function switchConversation(target: IntegrationSwitchTarget): Promise<ConversationSwitchOutcome> {
     if (disposed || session === null || phase.kind !== 'READY') return 'NOT_READY';
     const state = entry.auth.getState();
     if (state.kind !== 'AUTHENTICATED' || attemptedAuthGeneration !== state.authGeneration) return 'NOT_READY';
@@ -922,6 +935,9 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     // is composed (its first depth is the analysis); a failed switch drops it, so it is never carried into another opening.
     const land = target.kind === 'OPEN' && target.land !== undefined ? target.land : null;
     if (land !== null && target.kind === 'OPEN') analysisLanding.put({ sessionId: target.sessionId, sp: land.sp, threadId: land.threadId, back: land.back });
+    // RECOVERY-01 Task 9 v1.1: so is a prepared Replay part of that conversation, opened once it is composed.
+    const replay = target.kind === 'OPEN' && target.replay !== undefined ? target.replay : null;
+    if (replay !== null && target.kind === 'OPEN') preparedReplay.put({ sessionId: target.sessionId, ...replay });
     let ok = false;
     try {
       const startSequence = session.recovery.writer.status().lastSequence;
@@ -940,6 +956,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     } finally {
       switching = false;
       if (!ok && land !== null) analysisLanding.drop();
+      if (!ok && replay !== null) preparedReplay.drop();
     }
   }
 
@@ -961,6 +978,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     if (state.kind === 'SIGNED_OUT' || state.kind === 'ERROR') notificationEntries.drop();
     // SEMANTIC-ZOOM-RICHNESS-01: nor is a topic's landing.
     if (state.kind === 'SIGNED_OUT' || state.kind === 'ERROR') analysisLanding.drop();
+    if (state.kind === 'SIGNED_OUT' || state.kind === 'ERROR') preparedReplay.drop();
     // S4-04: nor is a Shared World link.
     if (state.kind === 'SIGNED_OUT' || state.kind === 'ERROR') sharedLinks.drop();
     // S5-01: nor is a Public World link.

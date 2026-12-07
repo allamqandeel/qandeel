@@ -15,6 +15,7 @@ import { PublicQandeelGenerator } from '../public-world/public-qandeel-reply.ser
 import {
   PUBLIC_QANDEEL_FRAME, PUBLIC_QANDEEL_RESPONSE_MAX, assemblePublicQandeelRequest, type PublicQandeelContext,
 } from '../public-world/public-qandeel-model-input';
+import { withWorldIdentity } from '../capabilities/world-identity';
 import { SharedConversationReplyGenerator } from '../shared-world/shared-conversation-reply.generator';
 import {
   SHARED_CONVERSATION_FRAME, assembleSharedConversationRequest, separatedSharedContext, type SharedConversationTurn,
@@ -111,7 +112,7 @@ const publicContext = (text: string): PublicQandeelContext => ({
 
 const WORLDS = [
   {
-    world: 'Shared', prefix: SHARED_PREFIX, otherFrame: PUBLIC_QANDEEL_FRAME,
+    world: 'Shared', key: 'SHARED', prefix: SHARED_PREFIX, otherFrame: PUBLIC_QANDEEL_FRAME,
     run: async (text: string) => {
       const { router, calls } = recordingRouter();
       const result = await new SharedConversationReplyGenerator(router, gate).generate({ requesterUserId: REQUESTER, conversation: sharedTurns(text) });
@@ -119,7 +120,7 @@ const WORLDS = [
     },
   },
   {
-    world: 'Public', prefix: PUBLIC_PREFIX, otherFrame: SHARED_CONVERSATION_FRAME,
+    world: 'Public', key: 'PUBLIC', prefix: PUBLIC_PREFIX, otherFrame: SHARED_CONVERSATION_FRAME,
     run: async (text: string) => {
       const { router, calls } = recordingRouter();
       const answer = await new PublicQandeelGenerator(router, gate).generate(publicContext(text), REQUESTER);
@@ -230,7 +231,7 @@ describe('ACE-SP-01 — the world-neutral core is the ONE approved core, derived
   });
 });
 
-describe.each(WORLDS)('ACE-SP-01 — $world World QANDEEL request', ({ world, prefix, otherFrame, run }) => {
+describe.each(WORLDS)('ACE-SP-01 — $world World QANDEEL request', ({ world, key, prefix, otherFrame, run }) => {
   it('ALLOW (FAST): ONE provider call with Text v1 + frame, then the world-neutral core; no suspension line; nothing Personal', async () => {
     expect(evaluate(ALLOW_FAST).disposition).toBe('ALLOW');
     const { calls } = await run(ALLOW_FAST);
@@ -238,8 +239,10 @@ describe.each(WORLDS)('ACE-SP-01 — $world World QANDEEL request', ({ world, pr
     const { request, userId } = calls[0];
     expect(userId).toBe(REQUESTER);
     expect(request.path).toBe('FAST');
-    expect(request.behavioralGuidance).toBe(withWorldNeutralPersonality(prefix, false));
-    expect(request.behavioralGuidance.startsWith(`${prefix}\n\n`)).toBe(true);
+    // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 §9 (cross-World identity, 2026-12-07): the frozen world-neutral guidance is
+    // unchanged and still the prefix; the World identity (ID-T9-W1 + the World's role) follows it, before the suspension.
+    expect(request.behavioralGuidance).toBe(withWorldIdentity(prefix, key, false));
+    expect(request.behavioralGuidance.startsWith(`${withWorldNeutralPersonality(prefix, false)}\n\n`)).toBe(true);
     for (const paragraph of NEUTRAL_V3_1) expect(request.behavioralGuidance.split(paragraph)).toHaveLength(2);
     expect(request.behavioralGuidance).not.toContain(CG_4);
     expect(request.safetyGuidance).toBeUndefined();
@@ -253,7 +256,7 @@ describe.each(WORLDS)('ACE-SP-01 — $world World QANDEEL request', ({ world, pr
     expect(calls).toHaveLength(1);
     // RE-ANCHORED by S8A-05 CP4 (QAN-BL-AI-04 for Public, Controlled Amendment A-5(d)): Public DEEP 25 s; Shared DEEP 10 s.
     expect(calls[0].request).toMatchObject({ path: 'DEEP', complexity: 'HIGH', latencyBudgetMs: world === 'Public' ? 25000 : 10000 });
-    expect(calls[0].request.behavioralGuidance).toBe(withWorldNeutralPersonality(prefix, false));
+    expect(calls[0].request.behavioralGuidance).toBe(withWorldIdentity(prefix, key, false));
   });
 
   it.each(GUIDED_CASES)(`GUIDED ($name): the suspension line appears once, immediately before the Safety block (${world})`, async ({ text, guidance }) => {
@@ -261,7 +264,7 @@ describe.each(WORLDS)('ACE-SP-01 — $world World QANDEEL request', ({ world, pr
     const { calls } = await run(text);
     expect(calls).toHaveLength(1);
     const { request } = calls[0];
-    expect(request.behavioralGuidance).toBe(withWorldNeutralPersonality(prefix, true));
+    expect(request.behavioralGuidance).toBe(withWorldIdentity(prefix, key, true));
     expect(request.behavioralGuidance.endsWith(`\n\n${CG_4}`)).toBe(true);
     expect(request.safetyGuidance).toBe(guidance);
     const rendered = composeServerGuidance(request);
@@ -276,7 +279,7 @@ describe.each(WORLDS)('ACE-SP-01 — $world World QANDEEL request', ({ world, pr
     const { calls } = await run(GUIDED_DEEP);
     expect(calls).toHaveLength(1);
     expect(calls[0].request.path).toBe('DEEP');
-    expect(calls[0].request.behavioralGuidance).toBe(withWorldNeutralPersonality(prefix, true));
+    expect(calls[0].request.behavioralGuidance).toBe(withWorldIdentity(prefix, key, true));
   });
 
   it('BLOCK: zero provider calls; the gate\'s deterministic words, unchanged', async () => {

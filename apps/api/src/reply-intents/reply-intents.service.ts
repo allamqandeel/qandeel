@@ -5,58 +5,90 @@ import {
 } from '../capabilities/qandeel-capability-catalogue';
 import type { ReplyIntents } from './reply-intent-markup';
 import { actionableIntents, validateActionProposal, validatePreferenceChanges } from './reply-intents';
-import type { ActionParamValue, ReplyIntentsView, ReplyPreferenceOutcome } from './reply-intents.types';
+import type { ActionParamValue, ReplyActionResolution, ReplyIntentsView, ReplyPreferenceOutcome } from './reply-intents.types';
 import { ReplyIntentsRepository } from './reply-intents.repository';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const GATE_COLUMNS = ['shared_invitation', 'shared_birth', 'replay_creation', 'voice_notes', 'live_call', 'introductions', 'public_entry'] as const;
+const PREFERENCE_OUTCOMES: readonly ReplyPreferenceOutcome[] = ['SAVED', 'UNCHANGED', 'STALE', 'UNGROUNDED'];
+const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F]/u;
 
 export type CapabilityStates = Readonly<Record<QandeelCapabilityId, CapabilityState>>;
+/** The turn's capability truth: availability now, and this conversation's topic names (newest first, ≤ 8). */
+export interface TurnCapabilities {
+  readonly states: CapabilityStates;
+  readonly topics: readonly string[];
+}
+export const UNREAD_TURN_CAPABILITIES: TurnCapabilities = Object.freeze({ states: unknownCapabilityStates(), topics: Object.freeze([]) as readonly string[] });
+
 /** What to open, after the server re-read the capability now. The app executes it through the existing surfaces only. */
 export type ReplyActionOpenView =
   | {
     readonly outcome: 'OPENED';
     readonly kind: QandeelActionKind;
     readonly params: Readonly<Record<string, ActionParamValue>>;
+    /** The conversation the reply was given in. */
     readonly sessionId: string;
-    /** REPLAY / VIDEO_EXPORT of the recent part: the range the server resolved when the reply was prepared. */
+    /** What the server resolved when the reply was prepared (never the model's): null when the kind names nothing. */
+    readonly resolution: ReplyActionResolution;
+    /** The conversation the action points to (OPEN_CONVERSATION / OPEN_TOPIC, a resolved Replay part). */
+    readonly targetSessionId: string | null;
+    /** OPEN_CONVERSATION / OPEN_TOPIC: the topic's last moment (Session Position) in that conversation. */
+    readonly targetPosition: number | null;
+    /** OPEN_TOPIC / a resolved topic part: the person's own topic. */
+    readonly topicId: string | null;
+    /** A resolved REPLAY / VIDEO_EXPORT part: the range of the Personal Replay's own source turns. */
     readonly range: { readonly firstTurnId: string; readonly lastTurnId: string } | null;
   }
   | { readonly outcome: 'NOT_AVAILABLE_NOW' | 'DISMISSED' | 'UNAVAILABLE' };
 
+/** The person's prepared Shared World suggestion: WAITING (`worldId` null) or READY in the World it now belongs to. */
+export interface PreparedWorldView {
+  readonly sourceTurnId: string;
+  readonly name: string | null;
+  readonly purpose: string | null;
+  readonly worldId: string | null;
+}
+
 /**
  * RECOVERY-01 Task 9 — the capability truth for a Personal turn and the reply intents ledger (migration 0233).
  *
- *   - `capabilities`: the person's availability NOW from the existing gates, read beside the preference read. Fail-soft:
- *     an unreadable answer makes every gated capability UNKNOWN (never AVAILABLE), and the turn goes on.
+ *   - `capabilities`: the person's availability NOW from the existing gates and this conversation's topics, read beside the
+ *     preference read. Fail-soft: an unreadable answer makes every gated capability UNKNOWN (never AVAILABLE) and names no
+ *     topic, and the turn goes on.
  *   - `record`: after the reply is committed, what the reply prepared — validated against the ONE catalogue and this
- *     turn's availability (an action) and the IP-IMP-01 vocabulary (preferences) — through the 0233 writer, which applies
- *     preferences through the 0153 write core. Best effort: the reply is already the person's, so a failure here is never
- *     the turn's failure; nothing is shown that was not recorded.
- *   - `list` / `open` / `dismiss`: the owner's.
+ *     turn's availability (an action) and the IP-IMP-01 vocabulary (preferences) — through the 0233 writer, which resolves
+ *     a named target against the person's own data and applies preferences through the 0153 write core against the version
+ *     the TURN read, only when the cited words are the person's own. Best effort: the reply is already the person's, so a
+ *     failure here is never the turn's failure; nothing is shown that was not recorded.
+ *   - `list` / `open` / `dismiss`, and the Shared World preparation (`bindPreparedWorld` / `preparedWorlds` /
+ *     `settlePreparedWorld`): the owner's.
  * Nothing here logs or stores a reply's words.
  */
 @Injectable()
 export class ReplyIntentsService {
   constructor(private readonly repository: ReplyIntentsRepository) {}
 
-  async capabilities(accessToken: string): Promise<CapabilityStates> {
+  async capabilities(accessToken: string, sessionId: string | null): Promise<TurnCapabilities> {
     try {
-      const gates = decodeGates(await this.repository.availability(accessToken));
-      return gates ? capabilityStates(gates) : unknownCapabilityStates();
+      const rows = await this.repository.availability(accessToken, sessionId);
+      const gates = decodeGates(rows);
+      return gates ? { states: capabilityStates(gates), topics: decodeTopics(rows) } : UNREAD_TURN_CAPABILITIES;
     } catch {
-      return unknownCapabilityStates();
+      return UNREAD_TURN_CAPABILITIES;
     }
   }
 
-  async record(userId: string, sourceTurnId: string, intents: ReplyIntents, states: CapabilityStates, safetyGuided: boolean): Promise<ReplyIntentsView | undefined> {
+  async record(userId: string, sourceTurnId: string, intents: ReplyIntents, states: CapabilityStates, safetyGuided: boolean,
+    expectedVersion: number): Promise<ReplyIntentsView | undefined> {
     const actionable = actionableIntents(intents, safetyGuided);
     const action = actionable.action ? validateActionProposal(actionable.action, states) : null;
     const { changes } = validatePreferenceChanges(actionable.preferences);
     const proposal = action?.ok ? action.proposal : null;
     if (proposal === null && changes.length === 0) return undefined;
     try {
-      const rows = await this.repository.record(userId, sourceTurnId, proposal ? { kind: proposal.kind, params: { ...proposal.params } } : null, changes);
+      const rows = await this.repository.record(userId, sourceTurnId, proposal ? { kind: proposal.kind, params: { ...proposal.params } } : null,
+        changes.map(({ field, value, said }) => ({ field, value, said })), expectedVersion);
       const row = Array.isArray(rows) && rows.length === 1 ? rows[0] as Record<string, unknown> : null;
       if (!row || (row.outcome !== 'RECORDED' && row.outcome !== 'ALREADY_RECORDED')) return undefined;
       return decodeIntentsRow(row) ?? undefined;
@@ -91,14 +123,19 @@ export class ReplyIntentsService {
     if (row.outcome === 'UNAVAILABLE') throw new NotFoundException('Unknown action.');
     const kind = actionKind(row.action_kind);
     const params = decodeParams(row.action_params);
-    const first = row.replay_first_turn_id;
-    const last = row.replay_last_turn_id;
-    if (row.outcome !== 'OPENED' || kind === null || params === null || typeof row.session_id !== 'string'
-      || (first === null) !== (last === null) || (first !== null && (typeof first !== 'string' || typeof last !== 'string'))) {
+    const resolution = decodeResolution(row.resolution);
+    const first = optionalId(row.replay_first_turn_id);
+    const last = optionalId(row.replay_last_turn_id);
+    const targetSessionId = optionalId(row.target_session_id);
+    const topicId = optionalId(row.target_thread_id);
+    const targetPosition = row.target_sp === null ? null : Number.isSafeInteger(row.target_sp) && (row.target_sp as number) >= 0 ? row.target_sp as number : undefined;
+    if (row.outcome !== 'OPENED' || kind === null || params === null || typeof row.session_id !== 'string' || resolution === undefined
+      || first === undefined || last === undefined || (first === null) !== (last === null)
+      || targetSessionId === undefined || topicId === undefined || targetPosition === undefined) {
       throw new ServiceUnavailableException('Action could not be opened.');
     }
-    return { outcome: 'OPENED', kind, params, sessionId: row.session_id,
-      range: typeof first === 'string' && typeof last === 'string' ? { firstTurnId: first, lastTurnId: last } : null };
+    return { outcome: 'OPENED', kind, params, sessionId: row.session_id, resolution, targetSessionId, targetPosition, topicId,
+      range: first !== null && last !== null ? { firstTurnId: first, lastTurnId: last } : null };
   }
 
   async dismiss(accessToken: string, sourceTurnId: string): Promise<{ readonly outcome: 'DISMISSED' }> {
@@ -108,6 +145,48 @@ export class ReplyIntentsService {
     if (outcome === 'UNAVAILABLE') throw new NotFoundException('Unknown action.');
     if (outcome !== 'DISMISSED' && outcome !== 'ALREADY_DISMISSED') throw new ServiceUnavailableException('Action could not be dismissed.');
     return { outcome: 'DISMISSED' };
+  }
+
+  /**
+   * D-T9-1: keeps the person's edited Shared World suggestion with the invitation command their app just sent (the
+   * existing invitation authority sent it; nothing here sends, reveals or creates anything).
+   */
+  async bindPreparedWorld(accessToken: string, sourceTurnId: string, body: unknown): Promise<{ readonly outcome: 'BOUND' }> {
+    const input = decodeBindBody(body);
+    if (!UUID.test(sourceTurnId) || input === null) throw new BadRequestException('Invalid preparation.');
+    const rows = await this.guard(() => this.repository.bindPreparedWorld(accessToken, sourceTurnId, input.commandId, input.name, input.purpose));
+    const outcome = Array.isArray(rows) && rows.length === 1 ? (rows[0] as Record<string, unknown>).outcome : null;
+    if (outcome === 'UNAVAILABLE') throw new NotFoundException('Unknown preparation.');
+    if (outcome !== 'BOUND') throw new ServiceUnavailableException('Preparation could not be kept.');
+    return { outcome: 'BOUND' };
+  }
+
+  /** The person's kept Shared World suggestions: WAITING until the World their invitation produced exists and is theirs. */
+  async preparedWorlds(accessToken: string): Promise<readonly PreparedWorldView[]> {
+    const rows = await this.guard(() => this.repository.listPreparedWorlds(accessToken));
+    if (!Array.isArray(rows)) throw new ServiceUnavailableException('Preparations are unavailable.');
+    const out: PreparedWorldView[] = [];
+    for (const row of rows as Record<string, unknown>[]) {
+      const name = row.name === null || typeof row.name === 'string' ? row.name : undefined;
+      const purpose = row.purpose === null || typeof row.purpose === 'string' ? row.purpose : undefined;
+      const worldId = optionalId(row.world_id);
+      if (typeof row.source_turn_id !== 'string' || !UUID.test(row.source_turn_id) || name === undefined || purpose === undefined || worldId === undefined) {
+        throw new ServiceUnavailableException('Preparations are unavailable.');
+      }
+      out.push({ sourceTurnId: row.source_turn_id, name, purpose, worldId });
+    }
+    return out;
+  }
+
+  /** USED once it became the World's settings proposal, DISMISSED when the person sets it aside. Idempotent. */
+  async settlePreparedWorld(accessToken: string, sourceTurnId: string, body: unknown): Promise<{ readonly outcome: 'SETTLED' }> {
+    const outcome = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).outcome : undefined;
+    if (!UUID.test(sourceTurnId) || (outcome !== 'USED' && outcome !== 'DISMISSED')) throw new BadRequestException('Invalid settlement.');
+    const rows = await this.guard(() => this.repository.settlePreparedWorld(accessToken, sourceTurnId, outcome));
+    const result = Array.isArray(rows) && rows.length === 1 ? (rows[0] as Record<string, unknown>).outcome : null;
+    if (result === 'UNAVAILABLE') throw new NotFoundException('Unknown preparation.');
+    if (result !== 'SETTLED' && result !== 'ALREADY_SETTLED') throw new ServiceUnavailableException('Preparation could not be settled.');
+    return { outcome: 'SETTLED' };
   }
 
   private async guard<T>(work: () => Promise<T>): Promise<T> {
@@ -130,8 +209,38 @@ function decodeGates(rows: unknown): CapabilityGateReading | null {
   };
 }
 
+/** This conversation's topic names; a malformed answer names none (the topics are a help, never a requirement). */
+function decodeTopics(rows: unknown): readonly string[] {
+  const topics = Array.isArray(rows) ? (rows[0] as Record<string, unknown> | undefined)?.topics : undefined;
+  if (!Array.isArray(topics) || topics.length > 8 || !topics.every((t) => typeof t === 'string' && t.length > 0 && t.length <= 60)) return [];
+  return topics as string[];
+}
+
+function decodeBindBody(body: unknown): { commandId: string; name: string | null; purpose: string | null } | null {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+  const { commandId, name, purpose } = body as Record<string, unknown>;
+  const text = (value: unknown, max: number): string | null | undefined => {
+    if (value === null || value === undefined) return null;
+    if (typeof value !== 'string') return undefined;
+    const trimmed = value.trim();
+    if (trimmed === '') return null;
+    return [...trimmed].length <= max && !CONTROL.test(trimmed) ? trimmed : undefined;
+  };
+  const n = text(name, 80);
+  const p = text(purpose, 500);
+  if (typeof commandId !== 'string' || !UUID.test(commandId) || n === undefined || p === undefined || (n === null && p === null)) return null;
+  return { commandId, name: n, purpose: p };
+}
+
 const actionKind = (value: unknown): QandeelActionKind | null =>
   typeof value === 'string' && (QANDEEL_ACTION_KINDS as readonly string[]).includes(value) ? value as QandeelActionKind : null;
+
+/** A uuid, null, or undefined when malformed. */
+const optionalId = (value: unknown): string | null | undefined =>
+  value === null || value === undefined ? null : typeof value === 'string' && UUID.test(value) ? value : undefined;
+
+const decodeResolution = (value: unknown): ReplyActionResolution | undefined =>
+  value === null || value === undefined ? null : value === 'RESOLVED' || value === 'UNRESOLVED' ? value : undefined;
 
 function decodeParams(value: unknown): Record<string, ActionParamValue> | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
@@ -149,16 +258,17 @@ function decodeIntentsRow(row: Record<string, unknown>): ReplyIntentsView | null
     const kind = actionKind(row.action_kind);
     const params = decodeParams(row.action_params);
     const state = row.action_state;
-    if (kind === null || params === null || (state !== 'PROPOSED' && state !== 'OPENED' && state !== 'DISMISSED')) return null;
-    action = { kind, params, state };
+    const resolution = decodeResolution(row.resolution);
+    if (kind === null || params === null || resolution === undefined || (state !== 'PROPOSED' && state !== 'OPENED' && state !== 'DISMISSED')) return null;
+    action = { kind, params, state, resolution };
   }
   const raw = row.preference_outcomes;
   if (!Array.isArray(raw)) return null;
   const preferences: { field: string; value: string; outcome: ReplyPreferenceOutcome }[] = [];
   for (const item of raw as Record<string, unknown>[]) {
     if (typeof item?.field !== 'string' || typeof item.value !== 'string'
-      || (item.outcome !== 'SAVED' && item.outcome !== 'UNCHANGED' && item.outcome !== 'STALE')) return null;
-    preferences.push({ field: item.field, value: item.value, outcome: item.outcome });
+      || !PREFERENCE_OUTCOMES.includes(item.outcome as ReplyPreferenceOutcome)) return null;
+    preferences.push({ field: item.field, value: item.value, outcome: item.outcome as ReplyPreferenceOutcome });
   }
   return { action, preferences };
 }

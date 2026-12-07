@@ -668,6 +668,22 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   // CREATEs the three Option R tables (a turn's Reading supply, a Reading's relationships and the proposal that precedes
   // them), each a Reading's or a turn's own fact — none a Thread / Home table — and their REFERENCES name the Session,
   // the turn, the person, the Reading and the execution; still no Thread.
+  // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 (D-T9-2, the Product Owner's Corrective & Completion Directive v1.1, 2026-12-07;
+  // a declared re-anchor): 0233 grounds a topic the brain named in a reply (a Replay part, a conversation, a topic) on the
+  // server, so its private resolver reads the person's OWN Threads - their names, and where each was established - by owner
+  // (`th.user_id = p_user_id` / `t.user_id = p_user_id`): exactly three mentions of the Thread table, every one such a read.
+  // It CREATEs and ALTERs only its own ledger (qandeel_reply_intents), whose REFERENCES name the person, the Session and the
+  // turn; it creates, alters, writes or deletes no Thread / Home row, references no Thread, names no Home and defines no
+  // placement. Exempt on exactly those terms; pinned by database/verify-migration-0233.mjs.
+  const TOPICS_MIGRATION = '0233_recovery_01_task_09_identity_capabilities_adaptation_v1.sql';
+  const topicsSql = read(`database/migrations/${TOPICS_MIGRATION}`);
+  assert.doesNotMatch(topicsSql, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|REFERENCES public\.conversation_thread|conversation_thread_homes|thread_home|thread_establish|osdap|home_placement|home_anchor|canonical_spatial/iu,
+    `${TOPICS_MIGRATION} creates, writes or restructures no Thread / Home table, references no Thread, names no Home and computes no placement`);
+  assert.deepEqual([...new Set(topicsSql.match(/(?:CREATE|ALTER|DROP)\s+TABLE\s+public\.\w+/gu))], ['CREATE TABLE public.qandeel_reply_intents', 'ALTER TABLE public.qandeel_reply_intents'],
+    `${TOPICS_MIGRATION} creates and alters only its own ledger`);
+  assert.equal((topicsSql.match(/conversation_threads\b/gu) ?? []).length, 3, `${TOPICS_MIGRATION} names the Thread table exactly three times`);
+  assert.equal((topicsSql.match(/FROM public\.conversation_threads (th|t)\b[\s\S]{0,200}?\b\1\.user_id = p_user_id|JOIN public\.conversation_threads th ON th\.id = sn\.thread_id AND th\.user_id = p_user_id/gu) ?? []).length, 3,
+    `${TOPICS_MIGRATION} reads only the person's own Threads, by owner, at each mention`);
   const KNOWLEDGE_LINKS_MIGRATION = '0213_cross_topic_knowledge_links_01_v1.sql';
   const knowledgeLinks = read(`database/migrations/${KNOWLEDGE_LINKS_MIGRATION}`);
   assert.doesNotMatch(knowledgeLinks, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread(?:s|_homes)\b|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread(?:s|_homes)\b|REFERENCES public\.conversation_thread|osdap|home_placement|home_anchor|canonical_spatial/iu,
@@ -789,7 +805,7 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   const fenceContextTables = claimFence.slice(claimFence.indexOf('context_tables constant text[] := ARRAY['), claimFence.indexOf('declared_writers constant text[]'));
   assert.ok(fenceContextTables.length > 0 && fenceContextTables.includes("'conversation_threads'") && fenceContextTables.includes("'conversation_thread_homes'"),
     `${CLAIM_FENCE_MIGRATION} names both only in its writer-census post-guard's context_tables literal`);
-  for (const name of migrations.filter((candidate) => candidate !== CLAIM_FENCE_MIGRATION && candidate !== REVALIDATION_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  for (const name of migrations.filter((candidate) => candidate !== TOPICS_MIGRATION && candidate !== CLAIM_FENCE_MIGRATION && candidate !== REVALIDATION_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       : name === MIGRATION_0191 ? withoutLiveCallRecreations(read(`database/migrations/${name}`)) : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /home_anchor|canonical_spatial|osdap|thread_home|home_placement|conversation_threads/iu, `${name} carries no Home substrate`);

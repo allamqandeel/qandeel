@@ -63,8 +63,8 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
   beforeEach(() => {
     preferenceRead = jest.fn().mockResolvedValue([]);
     replyIntents = {
-      capabilities: jest.fn().mockResolvedValue(capabilityStates({ sharedInvitation: true, sharedBirth: true, replayCreation: true, voiceNotes: false, liveCall: false, introductions: false, publicEntry: false })),
-      record: jest.fn().mockResolvedValue({ action: { kind: 'OPEN_MY_WORLD', params: {}, state: 'PROPOSED' }, preferences: [] }),
+      capabilities: jest.fn().mockResolvedValue({ states: capabilityStates({ sharedInvitation: true, sharedBirth: true, replayCreation: true, voiceNotes: false, liveCall: false, introductions: false, publicEntry: false }), topics: ['مشروع التطبيق'] }),
+      record: jest.fn().mockResolvedValue({ action: { kind: 'OPEN_MY_WORLD', params: {}, state: 'PROPOSED', resolution: null }, preferences: [] }),
     };
     repository = {
       claimTurn: jest.fn().mockImplementation((_s: string, _u: string, _t: string) => Promise.resolve({ ...turnOf('x'), status: 'GENERATING', processing_path: 'FAST', routing_reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' })),
@@ -114,25 +114,27 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
 
   it('the guidance carries who QANDEEL is and this person\'s capability truth, read once per turn', async () => {
     await orchestrator.orchestrate('token', 'user', turnOf('hello'));
-    expect(replyIntents.capabilities).toHaveBeenCalledWith('token');
+    expect(replyIntents.capabilities).toHaveBeenCalledWith('token', SESSION);
     const guidance = dispatched().behavioralGuidance;
     expect(guidance.startsWith(TEXT_V5_BEHAVIORAL_GUIDANCE)).toBe(true);
     expect(guidance).toContain(QANDEEL_IDENTITY_GUIDANCE);
     expect(guidance).toContain(`<${CAPABILITY_CONTAINER}>`);
-    expect(guidance).toContain('- REPLAY [AVAILABLE]');
-    expect(guidance).toContain('- INTRODUCTIONS [NOT_AVAILABLE]');
+    expect(guidance).toContain('For this person now — AVAILABLE: CONVERSATION, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, SHARED_WORLD, REPLAY, VIDEO_EXPORT; NOT_AVAILABLE: VOICE_NOTES, LIVE_CALL, PUBLIC_WORLD, INTRODUCTIONS;');
+    expect(guidance).toContain('Topics of this conversation, newest first: «مشروع التطبيق»');
     // A reply without markers records nothing.
     expect(replyIntents.record).not.toHaveBeenCalled();
   });
 
   it('a reply\'s markers never reach the stored reply; what they prepared is recorded after it and returned with it', async () => {
-    reply('أكيد، جهزتلك خريطتك.\n[[act:OPEN_MY_WORLD]]\n[[pref:HUMOUR=DECLINED]]');
+    reply('أكيد، جهزتلك خريطتك.\n[[act:OPEN_MY_WORLD]]\n[[pref:HUMOUR=DECLINED | said: من غير هزار]]');
     const result = await orchestrator.orchestrate('token', 'user', turnOf('افتحلي خريطتي ومن غير هزار'));
     expect(finalizedContent()).toBe('أكيد، جهزتلك خريطتك.');
     expect(replyIntents.record).toHaveBeenCalledTimes(1);
-    const [user, source, intents, , guided] = replyIntents.record.mock.calls[0];
-    expect([user, source, guided]).toEqual(['user', TURN, false]);
-    expect(intents).toEqual({ action: { kind: 'OPEN_MY_WORLD', fields: {} }, preferences: [{ field: 'HUMOUR', value: 'DECLINED' }] });
+    const [user, source, intents, states, guided, version] = replyIntents.record.mock.calls[0];
+    // v1.1: recorded against the preference version THIS turn read (no record yet: 0), with this turn's availability.
+    expect([user, source, guided, version]).toEqual(['user', TURN, false, 0]);
+    expect(states).toEqual(expect.objectContaining({ SHARED_WORLD: 'AVAILABLE', PUBLIC_WORLD: 'NOT_AVAILABLE' }));
+    expect(intents).toEqual({ action: { kind: 'OPEN_MY_WORLD', fields: {} }, preferences: [{ field: 'HUMOUR', value: 'DECLINED', said: 'من غير هزار' }] });
     expect(replyIntents.record.mock.invocationCallOrder[0]).toBeGreaterThan(repository.finalizeTurn.mock.invocationCallOrder[0]);
     expect(result).toMatchObject({ replyIntents: { action: { kind: 'OPEN_MY_WORLD', state: 'PROPOSED' } } });
   });
@@ -160,7 +162,7 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
   });
 
   it('a closed capability truth still answers; a failed record leaves the reply as it is and shows nothing', async () => {
-    replyIntents.capabilities.mockResolvedValue(capabilityStates({ sharedInvitation: false, sharedBirth: false, replayCreation: false, voiceNotes: false, liveCall: false, introductions: false, publicEntry: false }));
+    replyIntents.capabilities.mockResolvedValue({ states: capabilityStates({ sharedInvitation: false, sharedBirth: false, replayCreation: false, voiceNotes: false, liveCall: false, introductions: false, publicEntry: false }), topics: [] });
     replyIntents.record.mockResolvedValue(undefined);
     reply('تمام.\n[[act:OPEN_MY_WORLD]]');
     const result = await orchestrator.orchestrate('token', 'user', turnOf('x'));

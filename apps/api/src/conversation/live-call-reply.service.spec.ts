@@ -177,17 +177,19 @@ function harness(options: {
 }
 
 describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
-  const capabilities = capabilityStates({ sharedInvitation: false, sharedBirth: false, replayCreation: true, voiceNotes: true, liveCall: true, introductions: false, publicEntry: false });
+  const states = capabilityStates({ sharedInvitation: false, sharedBirth: false, replayCreation: true, voiceNotes: true, liveCall: true, introductions: false, publicEntry: false });
+  const capabilities = { states, topics: ['التكلفة'] };
 
   it('the call\'s guidance carries who QANDEEL is, the call line and this person\'s capability truth', async () => {
     const replyIntents = { capabilities: jest.fn().mockResolvedValue(capabilities), record: jest.fn() };
     const h = harness({ replyIntents });
     expect((await h.reply()).kind).toBe('COMPLETE');
-    expect(replyIntents.capabilities).toHaveBeenCalledWith('token-a');
+    expect(replyIntents.capabilities).toHaveBeenCalledWith('token-a', SESSION);
     const guidance = h.requests[0].behavioralGuidance;
     expect(guidance).toContain(QANDEEL_IDENTITY_GUIDANCE);
     expect(guidance).toContain(QANDEEL_CALL_ACTION_GUIDANCE);
-    expect(guidance).toContain('- REPLAY [AVAILABLE]');
+    expect(guidance).toContain('For this person now — AVAILABLE: CONVERSATION, VOICE_NOTES, LIVE_CALL, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, REPLAY, VIDEO_EXPORT;');
+    expect(guidance).toContain('Topics of this conversation, newest first: «التكلفة»');
     // A reply without markers records nothing.
     expect(replyIntents.record).not.toHaveBeenCalled();
   });
@@ -196,17 +198,18 @@ describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
     const intents = { action: { kind: 'REPLAY', fields: { part: 'recent', exchanges: '2' } }, preferences: [] };
     const replyIntents = { capabilities: jest.fn().mockResolvedValue(capabilities), record: jest.fn().mockResolvedValue(undefined) };
     expect((await harness({ replyIntents, intents }).reply()).kind).toBe('COMPLETE');
-    expect(replyIntents.record).toHaveBeenCalledWith(USER, TURN, intents, capabilities, false);
+    // v1.1: against the preference version this call turn read (no record: 0), with this turn's availability.
+    expect(replyIntents.record).toHaveBeenCalledWith(USER, TURN, intents, states, false, 0);
     const failing = { capabilities: jest.fn().mockResolvedValue(capabilities), record: jest.fn() };
     expect((await harness({ replyIntents: failing, intents, stream: 'THROW' }).reply()).kind).toBe('FAILED');
     expect(failing.record).not.toHaveBeenCalled();
   });
 
   it('an unreadable capability truth never stops the call reply', async () => {
-    const replyIntents = { capabilities: jest.fn().mockResolvedValue(unknownCapabilityStates()), record: jest.fn() };
+    const replyIntents = { capabilities: jest.fn().mockResolvedValue({ states: unknownCapabilityStates(), topics: [] }), record: jest.fn() };
     const h = harness({ replyIntents });
     expect((await h.reply()).kind).toBe('COMPLETE');
-    expect(h.requests[0].behavioralGuidance).toContain('- REPLAY [UNKNOWN]');
+    expect(h.requests[0].behavioralGuidance).toContain('UNKNOWN: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, REPLAY, VIDEO_EXPORT, INTRODUCTIONS;');
   });
 });
 

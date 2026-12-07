@@ -149,6 +149,26 @@ describe('ConversationService.listTurns — the finished calls of the Session (S
     await expect(service.listTurns(USER_ID, TOKEN, SESSION_ID, {})).rejects.toThrow();
     expect(voiceNotes.sessionFinishedCalls).not.toHaveBeenCalled();
   });
+
+  it('RECOVERY-01 Task 9 v1.1: a call reply heard to the end offers its action; a cut-off one only shows the preference it changed', async () => {
+    const [heardTurn, cutTurn, pendingTurn] = [turn(), turn(), turn()];
+    const heardReply = turn({ role: 'ASSISTANT', source_turn_id: heardTurn.id });
+    const cutReply = turn({ role: 'ASSISTANT', source_turn_id: cutTurn.id });
+    repository.findUserTurnsPage.mockResolvedValue([pendingTurn, cutTurn, heardTurn]);
+    repository.findCompletedAssistantsForSources.mockResolvedValue([heardReply, cutReply]);
+    voiceNotes.callReplyDelivery.mockResolvedValue([{ turn_id: heardReply.id, delivery_state: 'COMPLETE' }, { turn_id: cutReply.id, delivery_state: 'INTERRUPTED' }]);
+    const prepared = { action: { kind: 'OPEN_MY_WORLD', params: {}, state: 'PROPOSED', resolution: null }, preferences: [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'SAVED' }] };
+    const replyIntents = { list: jest.fn().mockResolvedValue(new Map([[heardTurn.id, prepared], [cutTurn.id, prepared]])) };
+    const withIntents = new ConversationService(repository, { orchestrate: jest.fn() } as unknown as ConversationOrchestratorService,
+      new CorrelationService(), { establish: jest.fn() } as never, {} as never, voiceNotes as unknown as VoiceNotesRepository, replyIntents as never);
+    const page = await withIntents.listTurns(USER_ID, TOKEN, SESSION_ID, {});
+    // Only exchanges with a completed reply are asked about; an unanswered one has nothing to show.
+    expect(replyIntents.list).toHaveBeenCalledWith(TOKEN, [heardTurn.id, cutTurn.id]);
+    const byTurn = new Map(page.exchanges.map((e) => [e.userTurn.id, e.replyIntents]));
+    expect(byTurn.get(heardTurn.id)).toEqual(prepared);
+    expect(byTurn.get(cutTurn.id)).toEqual({ action: null, preferences: prepared.preferences });
+    expect(byTurn.get(pendingTurn.id)).toBeUndefined();
+  });
 });
 
 describe('VoiceNotesRepository.sessionFinishedCalls — the one finished-call read (0193, forward-extended by 0196 G)', () => {

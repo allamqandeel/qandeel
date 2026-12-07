@@ -51,3 +51,17 @@ describe('RECOVERY-01 Task 9 — the prepared part', () => {
     expect(r.opened).toEqual([]);
   });
 });
+
+describe('RECOVERY-01 Task 9 v1.1 — a part the server could not find exactly', () => {
+  it('opens the reader\'s own choice of part directly: nothing is issued until they choose and confirm', async () => {
+    const r = await rig();
+    r.controller.choosePart();
+    await flush();
+    expect(r.controller.getState().selection).toMatchObject({ scope: 'PART', firstId: null, lastId: null });
+    expect(r.controller.getState().menu).toBeNull();
+    expect(r.transport.commands).toHaveLength(0);
+    // Once a selection is open, a second call changes nothing.
+    r.controller.choosePart();
+    expect(r.transport.commands).toHaveLength(0);
+  });
+});

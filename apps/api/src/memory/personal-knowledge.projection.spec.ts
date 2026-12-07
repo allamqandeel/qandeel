@@ -31,7 +31,9 @@ const contents = (items: readonly ModelRouterMemoryContext[]) => items.map((item
 const bytes = (items: readonly ModelRouterMemoryContext[]) => Buffer.byteLength(renderMemoryContextGuidance(items), 'utf8');
 
 describe('S8A-03 Living Personal Memory - the knowledge picture', () => {
-  it('CORE is identity, family, goals and stated facts, in that priority; CURRENT is states, plans and decisions', () => {
+  // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 §10 (2026-12-07): the four CORE groups take turns (identity, family, goals,
+  // stated facts - each group's best row in every round) instead of each group waiting for every row of the one before.
+  it('CORE is identity, family, goals and stated facts, taking turns in that order; CURRENT is states, plans and decisions', () => {
     const home = row('أنا ساكن في المعادي.', { slot: 'RESIDENCE' });
     const job = row('أنا ممرضة في مستشفى حكومي.', { slot: 'OCCUPATION' });
     const married = row('أنا متجوزة من خمس سنين.', { type: 'RELATIONSHIP_CONTEXT' });
@@ -45,9 +47,9 @@ describe('S8A-03 Living Personal Memory - the knowledge picture', () => {
     const picture = projectPersonalKnowledge([coffee, goal, son, wife, married, job, home, exam, plan, decision]);
     // Equal standing within a group falls back to the id order: home < job, married < wife < son.
     expect(picture.core.flatMap((unit) => unit.items).map((item) => [item.content, item.about, item.tier])).toEqual([
-      [home.content, 'USER', 'CORE'], [job.content, 'USER', 'CORE'],
-      [married.content, 'USER', 'CORE'], [wife.content, 'SOMEONE_ELSE', 'CORE'], [son.content, 'SOMEONE_ELSE', 'CORE'],
-      [goal.content, 'USER', 'CORE'], [coffee.content, 'USER', 'CORE'],
+      [home.content, 'USER', 'CORE'], [married.content, 'USER', 'CORE'], [goal.content, 'USER', 'CORE'], [coffee.content, 'USER', 'CORE'],
+      [job.content, 'USER', 'CORE'], [wife.content, 'SOMEONE_ELSE', 'CORE'],
+      [son.content, 'SOMEONE_ELSE', 'CORE'],
     ]);
     expect(picture.current.flatMap((unit) => unit.items)).toEqual([
       { type: 'TEMPORARY_STATE', content: exam.content, source: 'USER_STATED', about: 'USER', tier: 'CURRENT', stated: '2026-10-22' },

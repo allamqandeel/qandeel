@@ -20,6 +20,11 @@ export interface ReplyActionController {
   stateOf(sourceTurnId: string): ReplyActionLocalState | undefined;
   /** Changes whenever any local state changes (for `useSyncExternalStore`). */
   getVersion(): number;
+  /**
+   * Binds what opens a surface now (the composition's current surfaces), replacing the one bound before; null unbinds.
+   * Without one, an opened answer is said to be not available here, and nothing is opened.
+   */
+  bindExecute(execute: ((target: ReplyActionTarget) => boolean) | null): void;
   subscribe(listener: () => void): () => void;
   open(sourceTurnId: string): void;
   dismiss(sourceTurnId: string): void;
@@ -31,11 +36,12 @@ export interface ReplyActionControllerOptions {
    * Opens what the server answered, through the existing surfaces. Called once per successful open; false when this
    * device has no such surface now (it is then said to be not available, and nothing is opened).
    */
-  readonly execute: (target: ReplyActionTarget) => boolean;
+  readonly execute?: (target: ReplyActionTarget) => boolean;
   readonly isCurrent: () => boolean;
 }
 
 export function createReplyActionController({ api, execute, isCurrent }: ReplyActionControllerOptions): ReplyActionController {
+  let current: ((target: ReplyActionTarget) => boolean) | null = execute ?? null;
   const states = new Map<string, ReplyActionLocalState>();
   const listeners = new Set<() => void>();
   let version = 0;
@@ -49,6 +55,9 @@ export function createReplyActionController({ api, execute, isCurrent }: ReplyAc
   return {
     stateOf: (sourceTurnId) => states.get(sourceTurnId),
     getVersion: () => version,
+    bindExecute(next) {
+      current = next;
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -62,7 +71,7 @@ export function createReplyActionController({ api, execute, isCurrent }: ReplyAc
         (outcome) => {
           if (!isCurrent()) return;
           if (outcome.kind === 'OPEN') {
-            set(sourceTurnId, execute(outcome) ? 'OPENED' : 'NOT_AVAILABLE');
+            set(sourceTurnId, current !== null && current(outcome) ? 'OPENED' : 'NOT_AVAILABLE');
             return;
           }
           set(sourceTurnId, outcome.kind === 'NOT_AVAILABLE_NOW' ? 'NOT_AVAILABLE'

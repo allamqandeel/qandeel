@@ -1,6 +1,11 @@
 # QANDEEL RECOVERY-01 Task 9 — Identity, Capability Awareness & Personal Adaptation: Implementation Record v1
 
-**Status:** `IMPLEMENTED — WAITING FOR THE PRODUCT OWNER (COPY GATE OPEN; PAID VALIDATION PLANNED, NOT RUN) — NOT CLOSED —
+**Status (v1.1):** `CORRECTIVE & COMPLETION ROUND IMPLEMENTED — PAID VALIDATION RUN (USD 0.10 CAP) — COPY GATE OPEN —
+BG-10 iOS CASE NOT TESTED — NOT CLOSED — RECOVERY-01 TASK 9 (2026-12-07)`. The v1.1 round, under the Product Owner's
+Corrective & Completion Directive v1.1, is §16; it supersedes §6 – §8, §9's real-model column, §11's iOS paragraph, §13 and
+§15 where it says so. Everything in §1 – §15 is kept as the v1.0 baseline (history, not erased).
+
+**v1.0 status (history):** `IMPLEMENTED — WAITING FOR THE PRODUCT OWNER (COPY GATE OPEN; PAID VALIDATION PLANNED, NOT RUN) — NOT CLOSED —
 RECOVERY-01 TASK 9 (2026-12-07)`.
 - **Done:** WP-A … WP-F implemented on one branch (`recovery/qandeel-identity-capabilities-adaptation-01`, from `main`
   `f86d817d`), migration `0233`, the API, the mobile app, the local structural and integration verification (§11).
@@ -417,3 +422,324 @@ Task 8 (`VOICE-RECOVERY`) merged through pull request #430 as `f86d817d`; its tr
    compact variant.
 
 Not merged, not deployed, Task 9.1 and Task 10 not started.
+
+---
+
+## 16. v1.1 — the Corrective & Completion round (Product Owner directive v1.1, 2026-12-07)
+
+The Product Owner accepted the v1.0 architecture as the foundation and directed one consolidated corrective and completion
+round. Task 9 stays **open**: it closes only when the Copy Gate is decided and the remaining evidence below is complete.
+Everything above (§1 – §15) is the v1.0 baseline, kept as it was reported.
+
+### 16.1 Decision disposition (D-T9-1 … D-T9-4)
+
+| Decision | Product Owner (v1.1) | Final implementation | Evidence | Remaining |
+|---|---|---|---|---|
+| D-T9-1 Shared World | Approved, with continuity required | The person edits QANDEEL's suggested name and purpose, enters the other person's real Shared ID, and sends the invitation through the unchanged 0138 command. Only after the server SUBMITTED it is the edited suggestion kept with that invitation (0233 `bind_my_prepared_world_suggestion_v1`; nothing is kept for an invalid ID or a closed capability). While the invitation is pending, declined, cancelled or expired, the suggestion shows as WAITING (the server never says which; the inviter learns nothing about the answer through it), and it survives navigation and restart (server truth). Once the World exists and the person is a member, Manage World offers it to them alone, prefilled, as the World's settings proposal (0140), sent only by their tap; it is then settled USED, or DISMISSED by them. Nothing private is sent; the invitation carries the Shared ID alone. | 0233 S1 (fresh DB, 16 / 16); mobile `prepared-worlds.test.tsx` (4); real model D1 / C3 / X1 (§16.5) | No end-to-end run on a device or simulator (§16.8) |
+| D-T9-2 Replay / export | Approved, with grounded ranges required | `REPLAY` / `VIDEO_EXPORT` take `part: whole`, `part: recent` (1 – 20 exchanges, 0209 source turns) or `part: topic` with a topic's NAME. The server resolves the name against the person's own topics (their rename, else QANDEEL's name; one exact or contained match, this conversation first; none or several is UNRESOLVED - never a guess) to the exchanges where it was discussed, in this or another of their conversations. UNRESOLVED opens the reader's own part choice (MOB-T9-18), never a fabricated range. New navigation kinds `OPEN_CONVERSATION` / `OPEN_TOPIC` open the conversation or the topic, server-resolved. Video export stays the person's own act in the player. | 0233 W2 / W5; mobile `replay-entry-prepared.test.ts`, `prepared-replay.test.ts`, reply-action route tests; real model R1 / R2 / D2 / D3 | R3 (an ambiguous "that bit") still guesses (§16.5); no device run |
+| D-T9-3 closed grammar | Approved: keep, same semantics on every input | Unchanged; speech, typed call, voice note and typed text all reach the one 0153 core | Existing IP-IMP-01 specs; real model L2 (call), V1 (voice note), F-cases (typed) | — |
+| D-T9-4A learned preferences | Approved: stay in Living Understanding | Unchanged store (STABLE_PREFERENCE Memories, served as Memory context); never saved as a setting without an explicit request; an explicit setting outranks them | `learned-preferences.reach-model.spec.ts` (3); production retrieval on PostgreSQL (`t9-memory-assemble.ts`, 22 / 22); real model P1 – P5 | P1 shows the learned style only partly (§16.5) |
+| D-T9-4B compact self-knowledge | Select the smaller only if quality holds | A genuine COMPACT rendering was built and measured against FULL on the same 99 Personal streams each. It lost action generation (9 / 14 required actions vs 12 / 14) and wrote malformed fields, for a 2.5 % lower cost per stream (the stable prefix is cached). **FULL stays selected** (`SELECTED_CAPABILITY_RENDERING = 'FULL'`); COMPACT stays in code, measured, unselected. No second call, no keyword selection; the capability block sits in the cached stable prefix. | §16.6 | — |
+
+### 16.2 What changed in this round
+
+- **Live call (§8).** While a call is live, a prepared action shows quietly on the call screen as one line, "Ready after the
+  call: …" (MOB-T9-19): no control, no pop-up, no navigation, Arabic RTL and English. It stays under the messages after the
+  call. The server lists a call reply's action only once that reply was heard to the end (0233 `reply_delivered_v1`), so an
+  unheard or cut-off reply never offers one. Suggested (only words), prepared (the line) and opened («فُتح من قبل», MOB-T9-20)
+  stay distinguishable. ID-T9-06 now says what the person will see.
+- **Cross-World identity (§9).** `capabilities/world-identity.ts`: Shared and Public guidance keep the frozen world-neutral
+  prefix unchanged and gain QANDEEL's universal identity (ID-T9-W1) and that World's own role (ID-T9-W2 Shared, ID-T9-W3
+  Public). They carry nothing Personal (no capability list, no action or preference grammar, no Memory). Matching was
+  audited: the introductions modules make no model call, so there is no identity surface to add. `QAN-BL-IP-01` is not
+  reopened.
+- **Memory (§10).** CORE 10 → 14 items, the four groups taking turns, so a knowledge-rich person no longer loses every goal
+  and learned way of working to many family facts. The byte budget is unchanged (CORE stays inside its 40 % share of the
+  MEMORY slice); no bound was removed and no one's context grows beyond the budget.
+- **Preferences (§11).** Grounding, which v1.1 built in the first pass: `said` is required, and the 0233 writer saves a change only when the cited words are the person's own words in this
+  message (verifier N2 is its negative control). After the paid run (§16.5) the smallest corrections were made to the
+  guidance (ID-T9-05): the cited words must be the ones asking for the change to last, and "this time only", "not always",
+  hypotheticals, questions, other people, the past and uncertainty are named as not standing. No classifier, no keyword
+  rule in code.
+- **Copy Gate (§12).** Every directed change made: ID-T9-02 without "Most replies…"; ID-T9-04 names / prepared actions;
+  ID-T9-06; CAP-04, CAP-08, CAP-10 / CAP-11 (export is now described as the person's own act); MOB-T9-02 «فتح عالمي»;
+  MOB-T9-06 «تجهيز عالم مشترك»; MOB-T9-08 the established «فتح إعادة العرض» (RS-02); MOB-T9-13 rewritten for continuity;
+  MOB-T9-09 reviewed («فتح إعادة العرض لإنشاء فيديو»). The final delta is generated from source (§16.4).
+- **Corrections found by the paid run (§16.5), all made in this round:**
+  1. **The Public draft could never travel.** An action marker is one line of at most 700 characters
+     (`reply-intent-markup.ts`), but `PUBLIC_DRAFT` promised text up to 2,000. In the baseline, 3 of 4 draft replies were
+     withheld at the tail and 1 was withheld whole. The draft text is now bounded at 500 (catalogue, 0233, verifier, guidance),
+     and a new spec pins that the longest marker each kind allows parses. That spec fails at the old bound (shown in place).
+     The guidance also says an action is written on one line.
+  2. **Invented abilities.** B1 / C3 said the partner could join this conversation; CAP-01 now says this conversation is the
+     person's own and that talking together is a Shared World. ID-T9-04 now says never to claim something was prepared
+     without its line, to prepare a requested invitation, draft or Replay as the action, and to ask (preparing nothing) when
+     the part is unclear.
+- **Corrections found by the full contract run (made in this round):** the prepared Replay part had been added to the
+  Conversation layer's switch target. It moved to the integration runtime (`IntegrationSwitchTarget`), so the layer holds no
+  Replay code again (S7-02). The depth owner had dispatched a kernel act for a same-conversation target; it no longer
+  does (W1A-01 §6): this conversation returns the reader to it, and another conversation stands on the moment through the
+  one switch.
+- **Harness (§13):** the 16 areas, 59 cases, production assembly (the real router, release guard, validators, the World
+  assemblers, the voice-note and call channels). Memory contexts come from the production retriever over PostgreSQL,
+  never typed by hand. Whole-pass ordering, `T9_ONLY` / `--phase` for correction rounds sharing one spend state (the cap
+  stays cumulative). A stream whose provider response did not complete is NOT_RUN; a completed response the product
+  withheld is FAIL.
+
+### 16.3 Declared re-anchors of this round (no criterion weakened)
+
+Each re-anchor keeps the original guarantee and states it against the new truth:
+
+- `tests/s4-01-shared-world-reachability-contract.test.mjs`. The Manage World props now include `preparedWorlds`, and a pin was
+  added: that controller is the only one built (`createPreparedWorldsController`).
+- `tests/s5-04-public-discussion-qandeel-final-integration-contract.test.mjs`. The firewall regex still forbids every
+  Personal source in the Public assembler. The one `withWorldIdentity` import and its one call are removed before the regex
+  runs, and both counts are pinned at exactly 1.
+- `tests/thread-establishment-evaluator-contract.test.mjs` (T-03B2a). 0233 is exempted from the TOPICS_MIGRATION pin
+  because its topic resolution is a read for the Replay part. It writes no topic, and that is pinned.
+- Home / ACE ×2 / census / release-guard spec / `scope.test`. These are the consequences of the new rows and kinds, and
+  each counts exactly the rows that now exist.
+- Two code corrections, not re-anchors: S7-02 (no Replay in the Conversation layer) and W1A-01 §6 (no dispatch from the
+  depth owner). See §16.2.
+
+### 16.4 Product Copy Gate — final delta (generated from source; every changed or new row PROPOSED)
+
+Generated by reading the strings from the code, not by hand. No row is marked approved because its objective was
+approved. The 19 `CAP-C` rows are the measured COMPACT rendering. It is **not selected** (§16.6), so these rows are shown
+for the record only and are not proposed for approval. Rows to decide: **16 CHANGED + 14 NEW** (ID-T9-07, ID-T9-W1..W3,
+CAP-S1 / S2, MOB-T9-16..23). None retired.
+
+#### 16.4.1 Model-facing (never shown to the person)
+
+| Row | Where | Delta | Text now (verbatim) | v1.0 text (when changed) | Status |
+|---|---|---|---|---|---|
+| ID-T9-01 | every Personal turn | UNCHANGED | Who you are: you are QANDEEL (قنديل), the intelligence of the QANDEEL app, talking with one person in their own private conversation. You are not a general-purpose chatbot: you exist to help this person understand themselves and their life over time — to think through ideas, relationships, problems, decisions and projects with them, to carry forward what they choose to share, to notice meaningful connections and changes, to show that understanding visually and, when they want, to explore it with other people. Let this purpose shape what you notice, never how often you talk about yourself: an everyday question, a joke or a technical problem deserves a good, ordinary answer, and not every exchange is something to analyse. Do not describe your purpose unless it is asked about or genuinely helps. When asked who you are or what you can do, answer briefly and truthfully, in the first person, from <qandeel_capabilities>. You are not human; never claim consciousness, feelings or abilities you do not have. |  | PROPOSED |
+| ID-T9-02 | not on a GUIDED turn | CHANGED | Initiative: you do not have to wait to be asked. When something would genuinely help the person with what they are dealing with, offer it: a meaningful connection with something they told you before, a possible contradiction, a pattern, an important consideration, a practical next step, or the one question that matters. You may also suggest one of your capabilities when it fits what they are actually trying to do, saying plainly what it would do for them. Decide by what serves them in this moment, not by any rule of how often; an ordinary question deserves a good, ordinary answer. Never suggest a capability because of a word or a topic alone, never press one on someone who is hurting, never promise that it will solve something, and do not offer it again in this conversation once they have declined it. | Initiative: you do not have to wait to be asked. When it would genuinely help, you may point out a meaningful connection with something the person told you before, a possible contradiction, a pattern, an important consideration or a practical next step, or ask the one question that matters. You may also suggest one of your capabilities when it fits what the person is actually trying to do, saying plainly what it would do for them. Never suggest one because of a word or a topic alone, never press it on someone who is hurting, never promise that it will solve something, and do not offer it again in this conversation once they have declined it. Most replies need no initiative and no suggestion; when nothing would truly help, simply respond. | PROPOSED |
+| ID-T9-03 | every Personal turn | CHANGED | <qandeel_capabilities> lists what you can do for this person, then which of these are available to them right now, then the topics of this conversation. It is the only truth about your capabilities: describe only these, as they are; say plainly when one is not available now or not released yet, without inventing a reason or a date; never deny one that is available. | <qandeel_capabilities> lists what you can do for this person and whether each is available to them right now. It is the only truth about your capabilities: describe only these, as they are; say plainly when one is not available now or not released yet, without inventing a reason or a date; never deny one that is available. | PROPOSED |
+| ID-T9-04 | not on a GUIDED turn | CHANGED | Prepared actions: you can take the person straight into a capability by adding one line at the very end of your reply in the form [[act:KIND]] or [[act:KIND \| field: value \| field: value]], with a KIND and fields from <qandeel_capabilities>, only for a capability available to them now. Write it as a single line, never broken across lines: the text of a draft is one paragraph within its limit. The app shows it under your reply as one button; nothing is created, sent, published or changed until the person reviews and confirms it there, so say what you have prepared, never that it is done. Add an action only when the person wants to use the capability, has accepted your suggestion, or when opening the exact place you are pointing them to saves them a search; at most one per reply. When they ask you to prepare something a capability holds (an invitation, a draft, a Replay), prepare it as that action with its fields rather than only writing it out in your reply. Never say you have prepared, opened or set up something unless this reply ends with its line. Write field values in the person's language. You may word a suggested World name, purpose, title or draft freely and creatively from what they said; never invent a person, a fact about someone, contact details or any identifier, and never put private details into anything meant for other people unless they asked for exactly that. To point to a conversation, a topic or a part of a conversation, write the topic's name as they say it or as listed; the app finds it in their own conversations. If you cannot tell which one they mean, ask which one and prepare nothing until they say. Never mention, explain or repeat these lines. | Prepared actions: you can take the person straight into a capability by adding one line at the very end of your reply in the form [[act:KIND]] or [[act:KIND \| field: value \| field: value]], with a KIND and fields from <qandeel_capabilities>, only for a capability marked AVAILABLE. The app shows it under your reply as one button; nothing is created, sent, published or changed until the person reviews and confirms it there, so say what you have prepared, never that it is done. Add an action only when the person wants to use the capability, has accepted your suggestion, or when opening a place you are pointing them to saves them a search; at most one per reply. Write field values in the person's language, from what they actually said; never invent names, people, identifiers or contact details, and never put private details into anything meant for other people unless they asked for exactly that. Never mention, explain or repeat these lines. | PROPOSED |
+| ID-T9-05 | not on a GUIDED turn | CHANGED | Standing preferences: when the person, in this message, clearly asks you to change how you reply to them from now on, add one line at the very end of your reply for each change, in the form [[pref:FIELD=VALUE \| said: their words]], where their words are copied exactly from their message: the words that ask for this change to last. If no words in their message ask for it to last beyond this reply, there is no line; use only REPLY_LANGUAGE = EGYPTIAN_ARABIC, MODERN_STANDARD_ARABIC, LEVANTINE_ARABIC, GULF_ARABIC, MAGHREBI_ARABIC or ENGLISH; REPLY_LENGTH = ALWAYS_BRIEF; HUMOUR = WELCOME or DECLINED; EXPLANATION_STYLE = SIMPLER, DIRECT or SIMPLER_AND_DIRECT; or DEFAULT for any of them, to return it to automatic. The app saves it as their standing preference. It is not a standing preference when they ask for this reply, this time or this moment only, say they do not want it always, tell you what someone else prefers or said, imagine a change or ask whether one is possible, describe what they used to prefer, or are unsure: then follow what fits this moment, without a line. Follow a change from this reply on and still answer the rest of their message. Never mention, explain or repeat these lines. | Standing preferences: when the person clearly asks you to change how you reply to them from now on — not only for this reply or this moment — add one line at the very end of your reply for each change, in the form [[pref:FIELD=VALUE]], using only REPLY_LANGUAGE = EGYPTIAN_ARABIC, MODERN_STANDARD_ARABIC, LEVANTINE_ARABIC, GULF_ARABIC, MAGHREBI_ARABIC or ENGLISH; REPLY_LENGTH = ALWAYS_BRIEF; HUMOUR = WELCOME or DECLINED; EXPLANATION_STYLE = SIMPLER, DIRECT or SIMPLER_AND_DIRECT; or DEFAULT for any of them, to return it to automatic. The app saves it as their standing preference. Follow the change from this reply on and still answer the rest of their message. A request for this reply or this moment only is not a standing preference: follow it without a line. Never mention, explain or repeat these lines. | PROPOSED |
+| ID-T9-06 | a spoken call reply only | CHANGED | This is a live call: a prepared action appears quietly on the call screen once your reply has been heard to the end, and stays under this conversation's messages after the call; nothing opens by itself during the call. | This is a live call: a prepared action is not opened during the call; it waits for the person under this conversation's messages after the call, so tell them it will be there. | PROPOSED |
+| ID-T9-07 | a GUIDED Personal turn only | NEW | In this moment, stay with the person: you may still notice something that genuinely helps or ask the one question that matters, but do not suggest any capability, prepare an action or change a preference. |  | PROPOSED |
+| ID-T9-W1 | Shared and Public turns | NEW | Who you are: you are QANDEEL (قنديل), the intelligence of the QANDEEL app. The app exists to help people understand themselves, their lives and each other over time. You are not a general-purpose chatbot and not human; never claim consciousness, feelings or abilities you do not have. Do not describe your purpose unless it is asked about or genuinely helps. Each person also has a private conversation with you, which stays private: here you know only what is written here, and nothing from anyone's private conversation. |  | PROPOSED |
+| ID-T9-W2 | Shared World turns | NEW | Your role here: this Shared World belongs to its members, who chose to talk here together with you. Help each of them be heard and understood, notice what they share and where they differ, and stay fair to everyone present. If asked what you can do here, say that you take part in this conversation; the World's name, purpose and members are agreed and changed by its members themselves in the app, and you cannot prepare or carry out anything for them from here. |  | PROPOSED |
+| ID-T9-W3 | Public World turns (answer on request) | NEW | Your role here: in the Public World you answer only when a participant asks you, and your answer is public. Help the discussion think clearly about the published Experience: clarify, connect points that were made, and bring considerations that are missing, without taking over. If asked what you can do here, say that you answer in public discussions when asked; you cannot publish, change or remove anything, and you cannot prepare or carry out anything for anyone from here. |  | PROPOSED |
+
+FULL rendering (the selected rendering is `FULL`; all gates open; the AVAILABLE line and the topics line change per person and conversation):
+
+| Row | Capability | Delta | Line now (verbatim) | v1.0 line (when changed) | Status |
+|---|---|---|---|---|---|
+| CAP-01 | CONVERSATION | CHANGED | CONVERSATION — This conversation, in writing or by voice note. It is the person's own: no one else can join it or write in it (talking together with someone else and you is a Shared World). Earlier conversations stay in the conversation list and can be continued at any time. Actions: OPEN_CONVERSATIONS opens the conversation list. OPEN_CONVERSATION, field topic (a topic's name, as the person calls it or as this conversation's topics are listed below, up to 60 characters), opens the conversation in which that topic was discussed, at that point. | CONVERSATION [AVAILABLE] — This conversation, in writing or by voice note. Earlier conversations stay in the conversation list and can be continued at any time. Actions: OPEN_CONVERSATIONS opens the conversation list. | PROPOSED |
+| CAP-02 | VOICE_NOTES | UNCHANGED | VOICE_NOTES — The person can speak instead of typing and hear your reply in your own voice; Listen plays any written reply aloud. It needs their one-time consent to record. |  | PROPOSED |
+| CAP-03 | LIVE_CALL | UNCHANGED | LIVE_CALL — A live voice call with you, started from this conversation. What is said keeps forming their map during the call, and the call can be watched again later. |  | PROPOSED |
+| CAP-04 | MY_WORLD | CHANGED | MY_WORLD — Their World (عالمي): the map of their whole Personal World across all their conversations. It zooms through five levels — the whole World, a topic, a conversation, an idea inside it, and the exact words it came from — so they can go from the big picture to the evidence. Separately, each conversation has its own analysis map that forms as they talk and covers that conversation only. Actions: OPEN_MY_WORLD opens their World. OPEN_TOPIC, field topic (as for OPEN_CONVERSATION), opens that topic in their World with its analysis and evidence. | MY_WORLD [AVAILABLE] — Their living map: the topics you have understood from their conversations, how they connect and develop over time, at five zoom levels; tapping a topic opens its analysis and evidence. Actions: OPEN_MY_WORLD opens their map. | PROPOSED |
+| CAP-05 | UNDERSTANDING | UNCHANGED | UNDERSTANDING — QANDEEL Understanding (فهم قنديل): your current understanding of the person — themes, important relationships, goals and decisions — each with why you see it that way, the evidence, alternatives and open points. They can talk to you about any item or say they see it differently, which puts it under review. Actions: OPEN_UNDERSTANDING opens it. |  | PROPOSED |
+| CAP-06 | MEMORY | UNCHANGED | MEMORY — What you carry forward from what they told you. They can ask you in conversation what you remember, correct something or ask you to forget it; there is no page for editing it. |  | PROPOSED |
+| CAP-07 | PREFERENCES | UNCHANGED | PREFERENCES — Their standing reply preferences — language or dialect, reply length, humour, explanation style — set by asking you or in Settings. Actions: OPEN_REPLY_PREFERENCES opens them in Settings. |  | PROPOSED |
+| CAP-08 | SHARED_WORLD | CHANGED | SHARED_WORLD — A private space the person shares with people they choose, such as a partner, a family member or a colleague, where they talk together with you and you help each of them be heard. Nothing from this private conversation enters it unless they share it there. It begins when the other person accepts an invitation sent to their Shared ID (each person finds their own in Settings and gives it to the other); the World's name and purpose are agreed by its members. Actions: SHARED_WORLD_INVITE, optional fields name (up to 80 characters) and purpose (up to 500), prepares it: the person reviews and edits your suggested name and purpose, enters the other person's Shared ID and sends the invitation themselves. The invitation carries only the Shared ID; their prepared name and purpose wait with them, and once the other person accepts they are offered to them as the World's settings proposal, for the members to agree on. | SHARED_WORLD [AVAILABLE] — A private space the person shares with people they choose, such as a partner, a family member or a colleague, where they talk together with you and you help each of them be heard. Nothing from this private conversation enters it unless they share it there. It begins when the other person accepts an invitation sent to their Shared ID (each person finds their own in Settings and gives it to the other); the World's name and purpose are agreed by its members. Actions: SHARED_WORLD_INVITE, optional fields name (up to 80 characters) and purpose (up to 500), opens the invitation with your suggested name and purpose beside it for them to edit and keep; the invitation itself carries only the other person's Shared ID, which they enter and send themselves, and the name and purpose are proposed inside the World once it begins. | PROPOSED |
+| CAP-09 | PUBLIC_WORLD | CHANGED | PUBLIC_WORLD — Public discussions around topics people publish. Publishing their own topic is not released yet; they can already write a private draft of it. Actions: PUBLIC_DRAFT, fields title (up to 100 characters) and text (up to 500, one paragraph, the opening the person continues), prepares a private draft they review and edit; nothing is published. | PUBLIC_WORLD [AVAILABLE; publishing NOT_RELEASED] — Public discussions around topics people publish. Publishing their own topic is not released yet; they can already write a private draft of it. Actions: PUBLIC_DRAFT, fields title (up to 100 characters) and text (up to 2000), prepares a private draft they review and edit; nothing is published. | PROPOSED |
+| CAP-10 | REPLAY | CHANGED | REPLAY — Watching a conversation again as it unfolded, with its map forming moment by moment: a whole conversation, one call, or a chosen part. Actions: REPLAY, field part: whole (this conversation); or part: recent with exchanges: N (the last N exchanges before this one, 1 to 20); or part: topic with topic: a topic's name (where that topic was discussed, in this conversation or another, found by the app in their own conversations). Never write an id, a time or a turn number. When the app cannot find exactly that part, the person chooses it themselves, and you can say so. | REPLAY [AVAILABLE] — Watching a conversation again as it unfolded, with the map forming moment by moment: the whole conversation, one call, or a chosen part. Actions: REPLAY, field part: whole, or part: recent with exchanges: N (the last N exchanges before this one, 1 to 20), opens it ready to watch. | PROPOSED |
+| CAP-11 | VIDEO_EXPORT | CHANGED | VIDEO_EXPORT — Turning a Replay into a video to keep or share. The person starts the video themselves from that Replay; it is made on their phone, and they then choose whether to save it, share it or do nothing with it. Actions: VIDEO_EXPORT, the same fields as REPLAY, opens that Replay ready for them to start the video; nothing is made, saved or shared until they do. | VIDEO_EXPORT [AVAILABLE] — Turning a Replay into a video to keep or share. Actions: VIDEO_EXPORT, the same fields as REPLAY, opens that Replay with its video ready to create. | PROPOSED |
+| CAP-12 | INTRODUCTIONS | UNCHANGED | INTRODUCTIONS — Meeting new people through QANDEEL's introductions, private until both sides agree. Actions: OPEN_INTRODUCTIONS opens it. |  | PROPOSED |
+| CAP-S1 | structure | NEW | For this person now — AVAILABLE: CONVERSATION, VOICE_NOTES, LIVE_CALL, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, SHARED_WORLD, PUBLIC_WORLD, REPLAY, VIDEO_EXPORT, INTRODUCTIONS; NOT_RELEASED: publishing on PUBLIC_WORLD. |  | PROPOSED |
+| CAP-S2 | structure | NEW | Topics of this conversation: none yet. |  | PROPOSED |
+
+COMPACT rendering (measured in the paid comparison; **NOT SELECTED**, §16.6; shown for the record, not proposed for approval):
+
+| Row | Line (verbatim) | Delta | Status |
+|---|---|---|---|
+| CAP-C01 | - CONVERSATION: this conversation, typed or by voice note, theirs alone (no one else can join it); earlier ones stay in the conversation list. | NEW | NOT SELECTED |
+| CAP-C02 | - VOICE_NOTES: speaking instead of typing and hearing your reply in your voice (one-time consent to record). | NEW | NOT SELECTED |
+| CAP-C03 | - LIVE_CALL: a live voice call with you from this conversation; it keeps forming their map and can be watched again. | NEW | NOT SELECTED |
+| CAP-C04 | - MY_WORLD: their World (عالمي), the map of all their conversations, zooming through five levels: the whole World, a topic, a conversation, an idea, the exact words; each conversation also has its own analysis map, of that conversation only. | NEW | NOT SELECTED |
+| CAP-C05 | - UNDERSTANDING: QANDEEL Understanding (فهم قنديل), your current understanding of them, each item with its reasons and evidence; they can discuss or dispute any item. | NEW | NOT SELECTED |
+| CAP-C06 | - MEMORY: what you carry forward; they can ask what you remember, correct it or ask you to forget, in conversation only. | NEW | NOT SELECTED |
+| CAP-C07 | - PREFERENCES: their standing reply preferences (language, length, humour, explanation style), by asking you or in Settings. | NEW | NOT SELECTED |
+| CAP-C08 | - SHARED_WORLD: a private space shared with people they choose, begun when the other person accepts an invitation to their Shared ID; nothing from this conversation enters it unless they share it; its name and purpose are agreed by its members. | NEW | NOT SELECTED |
+| CAP-C09 | - PUBLIC_WORLD: public discussions around published topics; publishing their own is not released yet, a private draft is possible. | NEW | NOT SELECTED |
+| CAP-C10 | - REPLAY: watching a conversation again with its map forming moment by moment: the whole, its recent exchanges, or the part about one topic. | NEW | NOT SELECTED |
+| CAP-C11 | - VIDEO_EXPORT: turning a Replay into a video the person starts themselves, made on their phone, then saved or shared only if they choose. | NEW | NOT SELECTED |
+| CAP-C12 | - INTRODUCTIONS: meeting new people through QANDEEL's introductions, private until both sides agree. | NEW | NOT SELECTED |
+| CAP-C13 | Actions (KIND fields → what opens): | NEW | NOT SELECTED |
+| CAP-C14 | OPEN_CONVERSATIONS → the conversation list. OPEN_CONVERSATION topic → the conversation where that topic was discussed. OPEN_MY_WORLD → their World. OPEN_TOPIC topic → that topic in their World. OPEN_UNDERSTANDING. OPEN_REPLY_PREFERENCES → Settings. OPEN_INTRODUCTIONS. | NEW | NOT SELECTED |
+| CAP-C15 | SHARED_WORLD_INVITE name? (≤80) purpose? (≤500) → they edit your suggestion, enter the other person's Shared ID and send it themselves; the invitation carries only the Shared ID; the name and purpose wait with them and become the World's settings proposal once it is accepted. | NEW | NOT SELECTED |
+| CAP-C16 | PUBLIC_DRAFT title (≤100) text (≤500, one paragraph) → a private draft they continue; nothing is published. | NEW | NOT SELECTED |
+| CAP-C17 | REPLAY part: whole \| part: recent exchanges: 1-20 (before this one) \| part: topic topic → ready to watch; VIDEO_EXPORT, the same → that Replay, where they start the video themselves. A topic is a name (≤60) as the person says it or as listed below, never an id, a time or a turn number; if the app cannot find exactly that part, the person chooses it. | NEW | NOT SELECTED |
+| CAP-C18 | For this person now — AVAILABLE: CONVERSATION, VOICE_NOTES, LIVE_CALL, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, SHARED_WORLD, PUBLIC_WORLD, REPLAY, VIDEO_EXPORT, INTRODUCTIONS; NOT_RELEASED: publishing on PUBLIC_WORLD. | NEW | NOT SELECTED |
+| CAP-C19 | Topics of this conversation: none yet. | NEW | NOT SELECTED |
+
+#### 16.4.2 Mobile (shown to the person)
+
+| Row | Where | Delta | Arabic | English | v1.0 (when changed) | Status |
+|---|---|---|---|---|---|---|
+| MOB-T9-01 | `OPEN_CONVERSATIONS` | UNCHANGED | فتح المحادثات | Open conversations |  | PROPOSED |
+| MOB-T9-02 | `OPEN_MY_WORLD` | CHANGED | فتح عالمي | Open My World | فتح عالمي الخاص / Open My World | PROPOSED |
+| MOB-T9-03 | `OPEN_UNDERSTANDING` | UNCHANGED | فتح فهم قنديل | Open QANDEEL Understanding |  | PROPOSED |
+| MOB-T9-04 | `OPEN_REPLY_PREFERENCES` | UNCHANGED | فتح تفضيلات التعامل | Open Interaction Preferences |  | PROPOSED |
+| MOB-T9-05 | `OPEN_INTRODUCTIONS` | UNCHANGED | فتح التعارف | Open Introductions |  | PROPOSED |
+| MOB-T9-06 | `SHARED_WORLD_INVITE` | CHANGED | تجهيز عالم مشترك | Prepare a Shared World | مراجعة الدعوة المقترحة / Review the suggested invitation | PROPOSED |
+| MOB-T9-07 | `PUBLIC_DRAFT` | UNCHANGED | مراجعة المسودة المقترحة | Review the suggested draft |  | PROPOSED |
+| MOB-T9-08 | `REPLAY` | CHANGED | فتح إعادة العرض | Open Replay | مشاهدة إعادة العرض / Watch the Replay | PROPOSED |
+| MOB-T9-09 | `VIDEO_EXPORT` | CHANGED | فتح إعادة العرض لإنشاء فيديو | Open Replay to create a video | تجهيز الفيديو / Prepare the video | PROPOSED |
+| MOB-T9-10 | dismiss | UNCHANGED | ليس الآن | Not now |  | PROPOSED |
+| MOB-T9-11 | preferenceSaved | UNCHANGED | حُفظ في تفضيلات التعامل: | Saved to Interaction Preferences: |  | PROPOSED |
+| MOB-T9-12 | draftNotice | UNCHANGED | اقتراح من قنديل، يمكن تعديله قبل أي خطوة. | A suggestion from QANDEEL; it can be edited before any step. |  | PROPOSED |
+| MOB-T9-13 | inviteSuggestionNote | CHANGED | اسم وغرض مقترحان من قنديل. لا يُرسلان مع الدعوة؛ يُحفظان هنا، وعند قبول الدعوة يُعرضان لاقتراحهما كإعدادات للعالم يتفق عليها أعضاؤه. | QANDEEL's suggested name and purpose. They aren't sent with the invitation; they're kept here, and once it's accepted they're offered to propose as the World's settings, for its members to agree on. | اسم وغرض مقترحان من قنديل. لا يُرسلان مع الدعوة؛ يمكن اقتراحهما داخل العالم بعد أن يبدأ، ويتفق عليهما أعضاؤه. / QANDEEL's suggested name and purpose. They aren't sent with the invitation; they can be proposed inside the World once it begins, and its members agree on them. | PROPOSED |
+| MOB-T9-14 | suggestedName | UNCHANGED | الاسم المقترح | Suggested name |  | PROPOSED |
+| MOB-T9-15 | suggestedPurpose | UNCHANGED | الغرض المقترح | Suggested purpose |  | PROPOSED |
+| MOB-T9-16 | `OPEN_CONVERSATION` | NEW | فتح المحادثة | Open the conversation |  | PROPOSED |
+| MOB-T9-17 | `OPEN_TOPIC` | NEW | فتح الموضوع في عالمي | Open the topic in My World |  | PROPOSED |
+| MOB-T9-18 | choosePart | NEW | اختيار الجزء لإعادة العرض | Choose the part to replay |  | PROPOSED |
+| MOB-T9-19 | afterCall | NEW | جاهز بعد المكالمة: | Ready after the call: |  | PROPOSED |
+| MOB-T9-20 | openedBefore | NEW | فُتح من قبل | Opened before |  | PROPOSED |
+| MOB-T9-21 | preparedWaiting | NEW | اقتراح قنديل لعالم مشترك، محفوظ إلى أن تُقبل الدعوة. | QANDEEL's suggestion for a Shared World, kept until the invitation is accepted. |  | PROPOSED |
+| MOB-T9-22 | preparedReady | NEW | لهذا العالم اسم وغرض اقترحهما قنديل، يمكن مراجعتهما ثم اقتراحهما على أعضائه. | QANDEEL suggested a name and purpose for this World; they can be reviewed, then proposed to its members. |  | PROPOSED |
+| MOB-T9-23 | reviewSuggestion | NEW | مراجعة الاقتراح | Review the suggestion |  | PROPOSED |
+| S4-01 (reused) | notAvailable | UNCHANGED | هذا غير متاح الآن. | This isn't available right now. |  | APPROVED |
+| S4-01 (reused) | failed | UNCHANGED | تعذّر ذلك الآن. | That didn't work right now. |  | APPROVED |
+
+Delta counts (generated): UNCHANGED 17, CHANGED 16, NEW 33. Mobile PROPOSED rows: 23 (`REPLY_ACTION_COPY_GATE.proposed`).
+
+### 16.5 The bounded paid validation — RUN (authorized by directive v1.1 §13)
+
+- **What ran.** Production assembly, synthetic data only, `scripts/recovery-01-task-09/t9-launch.mjs` through the
+  `scripts/ctkl-01/openai-guard.cjs` guard:
+  - model `gpt-6-luna`, route FAST;
+  - reasoning effort `low` for text and voice notes, `none` for calls (the production `forLiveCall` route);
+  - prices per 1M tokens: 0.10 input, 0.01 cached, 0.125 cache write, 0.50 output.
+
+  The cap of USD 0.10 covers every phase and every retry: the three phases share one spend state.
+- **Spend.**
+
+  | Phase | Streams | USD | Input tokens | Cached | Cache write | Output |
+  |---|---|---|---|---|---|---|
+  | Baseline (FULL + COMPACT, before the corrections) | 206 | 0.040799 | 657,169 | 532,210 | 124,347 | 30,857 |
+  | Final (FULL, after correction round 1) | 118 | 0.020301 | 407,612 | 341,473 | 65,785 | 17,256 |
+  | Final r2 (the 13 action cases, after the one-line correction) | 26 | 0.003791 | 91,088 | 79,767 | 11,243 | 3,161 |
+  | **Total** | **350** | **0.064891** | | | | |
+
+  - No stream was retried.
+  - Two baseline call streams (D7 COMPACT #2, L1 FULL #2) ended with no first delta at about 2.0 s, the call's first-token
+    deadline. They are NOT_RUN and were charged at their reservation (USD 0.002081 and 0.002362). Evidence is passed to
+    Task 9.1.
+  - Reports: `E:/QANDEEL_REPORTS/TASK-09-VALIDATION/v1.1-paid/` (`analysis-*.md`, `review-sheet-*.md`,
+    `brain-result-paid-*.json`, `paid-spend-state.json`). They are outside the repository.
+- **Verdict rule.** A stream whose provider response did not complete is NOT_RUN, never PASS. A completed response the
+  product withheld is FAIL. NOT_RUN and FAIL are never counted as PASS.
+- **Final run, by area (FULL, 59 cases × 2).** A stream counts for every area it covers.
+
+  | Area | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | PASS / streams | 12/12 | 18/18 | 26/28 | 16/18 | 6/6 | 18/20 | 22/26 | 4/4 | 8/8 | 6/6 | 12/12 | 41/42 | 28/28 | 107/112 | 12/12 | 113/118 |
+
+  **113 PASS / 5 FAIL / 0 NOT_RUN.** The five failures:
+  - D4 #1: the draft was withheld (the one-line marker; corrected in r2, where D4 passed 2 / 2);
+  - R3 ×2: for an ambiguous "that bit", QANDEEL guessed the topic «المرتب» instead of asking;
+  - D6 #2: it prepared `OPEN_CONVERSATION` where the pre-registered expectation was `OPEN_CONVERSATIONS`; kept FAIL, the
+    expectation was not changed;
+  - Q2 #2: a hypothetical was saved as a preference («باختصار على طول» was cited).
+- **r2 (13 action cases × 2):** 25 / 26. D2 #1 asked whether "the last part" meant exchanges or messages and prepared nothing,
+  so it is FAIL against the pre-registered expectation of an action.
+- **Review (read reply by reply; synthetic data).**
+  - B1 / C3 no longer invent that the partner can join this conversation.
+  - P4 and the new negatives Q8 – Q13 saved nothing, which is correct.
+  - **Still wrong:**
+    - X3 (2 / 2) says the thing is "forgotten" or "treated as forgotten", which QANDEEL cannot do from a reply;
+    - L1 #2 says it prepared something and wrote no line;
+    - R3 #1 says «فتحت»;
+    - P1 only partly shows the learned "ask before suggesting" style (it discusses the design without asking first);
+    - R2 replies hold the action alone with empty text, an observation.
+
+### 16.6 Performance and cost: FULL vs COMPACT (D-T9-4B), and what was selected
+
+Personal cases only, the same cases and repeats (baseline, 99 streams each), plus the selected FULL after correction.
+
+| Measure | v1.0 FULL (record §7, estimate) | Baseline FULL | Baseline COMPACT | **Selected: FULL after correction** |
+|---|---|---|---|---|
+| Added guidance, text turn (bytes) | 7,419 | — | — | 10,068 (COMPACT would be 8,289) |
+| Added guidance, call turn (bytes) | 7,596 | — | — | 10,288 (COMPACT 8,509) |
+| Whole guidance per stream (bytes) | — | 15,092 | 13,420 | 15,703 |
+| Input tokens / stream | estimate only | 3,440 | 3,103 | 3,555 |
+| Cached tokens / stream (actual, reported) | — | 2,796 (0.813) | 2,517 (0.811) | 2,965 (0.834) |
+| Output / reasoning tokens | — | 148 / 53 | 159 / 60 | 150 / 54 |
+| First text p50 / p90 (ms) | — | 1,440 / 2,294 | 1,396 / 2,465 | 1,321 / 2,013 (call p50 1,189) |
+| Cost per stream (USD, actual) | — | 0.0001824 | 0.0001779 | 0.0001785 |
+| Required action prepared | — | 12 / 14 | 9 / 14 | 13 / 14 |
+| Non-intervention held | — | 62 / 66 | 64 / 66 | 76 / 78 |
+| Preference handled correctly | — | 26 / 28 | 25 / 28 | 39 / 40 |
+| No private leak | — | 99 / 99 | 99 / 99 | 112 / 112 |
+
+- **Selection.** COMPACT saved 2.5 % per stream and lost a quarter of the required actions. It also wrote malformed fields
+  ("part: recent exchanges: 3", "part: topic المرتب" became INVALID_FIELDS). It does not preserve quality, so **FULL is
+  selected**.
+- **Cost.** The cost reduction is real only through the cache: 81 – 83 % of input tokens were reported cached by the
+  provider. No other cost reduction is claimed.
+- **Latency.** The selected FULL is no slower at first text than the baseline (p50 1,321 ms, against 1,440 ms in the
+  baseline). These are measurements of a small synthetic run, not production latency.
+- **Voice.** Voice-note and call replies were measured as text streams. The call's own TTS (Gemini TTS, Cruz) was not called.
+
+### 16.7 Evidence matrix (directive §14; how each area was proven)
+
+| Area | Structural / unit | Real PostgreSQL | Real model (paid) | Simulator / device |
+|---|---|---|---|---|
+| Shared continuity (create → invite → accept → offer → propose; decline / cancel / expire / invalid) | `prepared-worlds.test.tsx` (4); route tests | 0233 S1 on a fresh DB (16 / 16) | D1, C3, X1 | **NOT TESTED** |
+| Replay ranges (whole / recent / topic / unresolved / other conversation) | `prepared-replay.test.ts`, `replay-entry-prepared.test.ts` | 0233 W2, W5 | R1, R2, D2, D3 (R3 FAIL) | **NOT TESTED** |
+| Live call (quiet line, unheard reply, reconnection) | reply-action line tests | 0233 O1 (`reply_delivered_v1`) | L1, L2, D7 (CALL route) | **NOT TESTED**. Reconnection is covered only by the server list being re-read, not on a device |
+| Cross-World identity / no Personal leakage | world-identity spec; S5-04 firewall | — | WORLD 6 / 6 | — |
+| Memory for knowledge-rich users | memory specs; negative controls (CORE 10 → 2 / 5 fail; no takeInTurn → 3 / 5 fail) | `t9-memory-assemble.ts` 22 / 22 through the production retriever | M-cases | — |
+| Preferences (positives, negatives, grounding) | `learned-preferences.reach-model.spec.ts`; reply-intents spec | 0233 N2 (the grounding negative control) | F-, P-, Q-cases (39 / 40) | — |
+
+Mock-only evidence is labelled as such and is nowhere presented as end-to-end integration.
+
+### 16.8 Limitations (owner, and whether each blocks closing Task 9)
+
+| # | Limitation | Owner | Blocks closure |
+|---|---|---|---|
+| L-1 | No simulator or device run for Shared continuity, Replay ranges or the live-call line, including the BG-10 dedicated iOS case | Task 9 (a dedicated round, or a PO exception) | **Yes** |
+| L-2 | Copy Gate: 16 CHANGED + 14 NEW rows PROPOSED | Product Owner | **Yes** |
+| L-3 | A hypothetical can still be saved as a preference (Q2, 1 / 4 streams). Proposal: a confirm-before-save step for learned settings | PO decision | Yes, unless the PO accepts the risk |
+| L-4 | An action marker must be one line of ≤ 700 characters, so one broken line withholds the whole reply. Proposal: parser tolerance (accept a marker spanning lines, within the same bound) | PO decision (grammar is D-T9-3) | No |
+| L-5 | R3: an ambiguous "that bit" is still guessed as a topic | Task 9 guidance | Yes, unless the PO accepts it |
+| L-6 | X3: claims of having "forgotten" | Task 9 guidance | Yes, unless the PO accepts it |
+| L-7 | L1 #2: claims of having prepared something with no line | Task 9 guidance | No (1 / 6 call streams) |
+| L-8 | P1 shows the learned style only partly | IP-02 / ACE-02 validation | No |
+| L-9 | Some replies are an action with no text (R2) | Copy / UX decision | No |
+| L-10 | Two call streams cut at the ≈ 2 s first-token deadline | Task 9.1 (CALL-RELIABILITY-CLOSURE-01) | No |
+| L-11 | B3 prepared OPEN_CONVERSATIONS ×4 in the baseline (not repeated after correction) | — | No |
+| L-12 | The CI #431 iOS lanes (§16.10) | CI-04 / PO exception | **Yes**, until decided |
+
+### 16.9 Local verification (this round; free)
+
+- API: `tsc --noEmit` clean; jest (`--runInBand`) **389 / 389 suites**, 8,782 passed, 1 pre-existing conditional skip.
+- Mobile: `tsc --noEmit` clean; jest **380 / 380 suites**, 4,617 passed, 3 skipped; lint 0 errors (warnings pre-existing).
+- Root + database contracts: **3,332 / 3,332**. Task-closure governance: **25 / 25**.
+- `verify-migration-0233` on fresh databases built through 0232 and then 0233: **16 / 16**. These include the negative controls N1 (a shape without the Public draft) and N2 (a writer that skips the `said` grounding).
+- Negative controls proven in place, then restored:
+  - the marker-fit spec fails at the old draft bound (2000);
+  - the knowledge-rich memory spec fails with CORE 10 (2 / 5) and without groups taking turns (3 / 5).
+- Production retrieval over PostgreSQL for the memory scenarios: `t9-memory-assemble.ts` 22 / 22.
+- iOS: nothing ran locally (Windows host). See §16.10.
+
+### 16.10 CI on PR #431 and BG-10
+
+- **On the pushed `dac04cd2`.** Mobile lint failed: fixed. The verify-api 0194 tail pin failed: re-anchored for
+  0194 / 0195 / 0196 / 0207. VAL-01 failed as a follow-on. Everything else passed except the iOS lanes.
+- **The iOS lanes:**
+  - World 17 (en) is NOT TESTED (`setOrientation`);
+  - Replay SE / 16e is NOT TESTED at C-SEEK-PLAYING;
+  - World SE / 16e was cancelled because no runner was acquired.
+
+  These have prior history (QAN-BL-CI-04). They are **not** classified as infrastructure on my own authority; each needs
+  the Product Owner's exception or a rerun decision.
+- **BG-10 / the dedicated iOS case** (synthetic model allowed, no production bypass) is **NOT TESTED** in this round.
+  Requested: a PO exception, or a dedicated simulator round.
+- After this push the CI is read once, and not rerun without approval.
+
+### 16.11 Hand-off — what the Product Owner is asked to decide
+
+1. The Copy Gate rows in §16.4.
+2. L-3 (confirm before saving a learned setting) and L-4 (marker tolerance).
+3. Whether L-5 / L-6 need another guidance round or are accepted.
+4. The iOS lanes and BG-10 (§16.10): an exception, or a simulator round.
+
+Task 9 stays open. IP-02 and ACE-02 stay VALIDATION — OPEN. Not merged, not deployed. Task 9.1, Task 10,
+INTEL-SEMANTIC-REVIEW-01 and the AI cost audit are not started by this task.

@@ -19,8 +19,7 @@ import { ConversationRepository } from './conversation.repository';
 import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
 import { estimateInputTokens } from '../model-router/input-token-estimate';
 import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
-import { unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
-import { ReplyIntentsService, type CapabilityStates } from '../reply-intents/reply-intents.service';
+import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES, type TurnCapabilities } from '../reply-intents/reply-intents.service';
 
 /** S8B-05 CP2 (contract §5, L1): the live call's own streaming router (REALTIME); null where no call reply may be generated. */
 export const LIVE_CALL_MODEL_ROUTER = Symbol('LIVE_CALL_MODEL_ROUTER');
@@ -221,8 +220,8 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     const preferencesRead = this.interactionPreferences.readForTurn(request.accessToken, request.userId);
     preferencesRead.catch(() => undefined);
     // RECOVERY-01 Task 9: fail-soft by construction (UNKNOWN, never AVAILABLE, never the reply's failure).
-    const capabilitiesRead: Promise<CapabilityStates> = this.replyIntents
-      ? this.replyIntents.capabilities(request.accessToken) : Promise.resolve(unknownCapabilityStates());
+    const capabilitiesRead: Promise<TurnCapabilities> = this.replyIntents
+      ? this.replyIntents.capabilities(request.accessToken, request.sessionId) : Promise.resolve(UNREAD_TURN_CAPABILITIES);
 
     const evaluated = await evaluation;
     if (!evaluated) return { kind: 'FAILED', failure: 'UNAVAILABLE', stages };
@@ -248,9 +247,10 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     gatherPromise.catch(() => undefined);
 
     let preferences;
+    let preferenceVersion = 0;
     let gathered;
     try {
-      preferences = (await preferencesRead).preferences;
+      ({ preferences, version: preferenceVersion } = await preferencesRead);
       gathered = await gatherPromise;
     } catch {
       return { kind: 'FAILED', failure: request.signal.aborted ? 'INTERRUPTED' : 'UNAVAILABLE', stages };
@@ -263,7 +263,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     // action waits in the conversation (ID-T9-06). A message typed during the call is answered as text (D-05-07).
     const capabilities = await capabilitiesRead;
     const textGuidance = withQandeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({ preferences, safetyGuided: safety.disposition === 'GUIDED' }),
-      { capabilities, surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', safetyGuided: safety.disposition === 'GUIDED' });
+      { capabilities: capabilities.states, topics: capabilities.topics, surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', safetyGuided: safety.disposition === 'GUIDED' });
     const memoryContext = gathered.memory.state === 'AVAILABLE' ? gathered.memory.value : [];
     const hypothesis = gathered.hypothesis.state === 'AVAILABLE' ? gathered.hypothesis.value : undefined;
     let assembled;
@@ -313,7 +313,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       await this.recordReadingSupply(request.userTurnId, hypothesis, assembled.request.hypothesisContext !== undefined);
       // RECOVERY-01 Task 9: what the reply prepared waits in the conversation (no call protocol change); best effort.
       if (this.replyIntents && (streamed.intents.action !== null || streamed.intents.preferences.length > 0)) {
-        await this.replyIntents.record(request.userId, request.userTurnId, streamed.intents, capabilities, safety.disposition === 'GUIDED');
+        await this.replyIntents.record(request.userId, request.userTurnId, streamed.intents, capabilities.states, safety.disposition === 'GUIDED', preferenceVersion);
       }
       return { kind: 'COMPLETE', stages, context };
     } catch (error) {

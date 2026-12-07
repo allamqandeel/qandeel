@@ -177,6 +177,8 @@ export interface ReplayEntryController {
    * server orders the ends and opens exactly what lies between them; it is never opened without the tap.
    */
   openPrepared(firstTurnId: string, lastTurnId: string): void;
+  /** RECOVERY-01 Task 9 v1.1: start choosing a part directly (a part a reply named that the server could not find exactly). */
+  choosePart(): void;
   /** PART only: the first tap names one message; the second makes the range; a third starts again. */
   toggle(messageId: string): void;
   /** PART only: open the part chosen (one message, or more). */
@@ -493,6 +495,10 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
       selectionGeneration += 1;
       update({ menu: null, selection: null });
       openNew('PREPARED', 'CONVERSATION', { kind: 'PART', firstTurnId: lower(firstTurnId), lastTurnId: lower(lastTurnId) });
+    },
+    choosePart() {
+      if (!live() || state.status !== 'AVAILABLE' || state.selection !== null || state.command?.phase === 'OPENING') return;
+      enterPart();
     },
     toggle(messageId) {
       const selection = state.selection;

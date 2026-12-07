@@ -47,9 +47,14 @@ import { InteractionPreferencesService } from '../interaction-preferences/intera
 import { interpretInteractionPreferenceCommand } from '../interaction-preferences/interaction-preference-command.interpreter';
 import { resolveConversationLocale } from './conversation-turn-locale';
 import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
-import { unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
 import { assertNoReplyIntentMarkup, ReplyIntentLeakError, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
-import { ReplyIntentsService, type CapabilityStates } from '../reply-intents/reply-intents.service';
+import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES, type CapabilityStates, type TurnCapabilities } from '../reply-intents/reply-intents.service';
+
+/** RECOVERY-01 Task 9 v1.1: what recording a reply's intents needs from its turn (availability, the preference version read). */
+interface ReplyIntentTurn {
+  readonly states: CapabilityStates;
+  readonly preferenceVersion: number;
+}
 import type { ReplyIntentsView } from '../reply-intents/reply-intents.types';
 
 // QHIA-005 amendment (PR #164), generalized by QHIA-014A: the ONE shared
@@ -289,8 +294,8 @@ export class ConversationOrchestratorService {
       // RECOVERY-01 Task 9: the person's capability availability NOW (0233, the existing gates composed), launched beside the
       // preference read. Fail-soft by construction: an unreadable answer is UNKNOWN for every gated capability, never
       // AVAILABLE, and never the turn's failure.
-      const capabilitiesPromise: Promise<CapabilityStates> = this.replyIntents
-        ? this.replyIntents.capabilities(accessToken) : Promise.resolve(unknownCapabilityStates());
+      const capabilitiesPromise: Promise<TurnCapabilities> = this.replyIntents
+        ? this.replyIntents.capabilities(accessToken, userTurn.session_id) : Promise.resolve(UNREAD_TURN_CAPABILITIES);
       // QIR-003: the frozen Human Intelligence foreground lane is LAUNCHED
       // HERE - byte-identical inside - and is no longer awaited inline. Its
       // ONE barrier, its shared 300 ms wait class, its zero-required-wait
@@ -576,10 +581,13 @@ export class ConversationOrchestratorService {
       // RECOVERY-01 Task 9 (WP-A/B/C/D/F): QANDEEL's self-knowledge follows the Behavioral Runtime's text guidance - who it
       // is, initiative, capability truth with this person's availability, prepared actions and standing preferences (a
       // Safety GUIDED turn: identity and capability truth only, the humour suspension still last).
-      const capabilities = await capabilitiesPromise;
+      // v1.1: this conversation's topics travel with the knowledge (a Replay part or a target is named, then grounded by the
+      // server); the reply's intents are recorded against the preference version THIS turn read (the closed grammar's rule).
+      const turnCapabilities = await capabilitiesPromise;
+      const capabilities: ReplyIntentTurn = { states: turnCapabilities.states, preferenceVersion: interactionPreferences.version };
       const textGuidance = withQandeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({
         preferences: interactionPreferences.preferences, safetyGuided: safety.disposition === 'GUIDED',
-      }), { capabilities, surface: options.modality === 'VOICE_NOTE' ? 'VOICE_NOTE' : 'TEXT', safetyGuided: safety.disposition === 'GUIDED' });
+      }), { capabilities: turnCapabilities.states, topics: turnCapabilities.topics, surface: options.modality === 'VOICE_NOTE' ? 'VOICE_NOTE' : 'TEXT', safetyGuided: safety.disposition === 'GUIDED' });
       // S8B-04 (CP1, §7.3), RECOVERY-01 Task 8: a VOICE_NOTE turn's guidance is its own text guidance plus TM-04 (the brain's
       // performance direction; TM-01 is retired), and TM-03 only when the hint channel is on (CP1: OFF). Every other turn's guidance is exactly the text guidance, byte for byte.
       const voiceNote = options.modality === 'VOICE_NOTE';
@@ -728,10 +736,10 @@ export class ConversationOrchestratorService {
    * RECOVERY-01 Task 9: after the reply is committed, what it prepared is validated and recorded (0233). Best effort: the
    * reply is already the person's, so a failure here never fails the turn; nothing unrecorded is ever shown.
    */
-  private async recordReplyIntents(userId: string, sourceTurnId: string, intents: ReplyIntents, capabilities: CapabilityStates,
+  private async recordReplyIntents(userId: string, sourceTurnId: string, intents: ReplyIntents, capabilities: ReplyIntentTurn,
     safetyGuided: boolean): Promise<ReplyIntentsView | undefined> {
     if (!this.replyIntents || (intents.action === null && intents.preferences.length === 0)) return undefined;
-    const view = await this.replyIntents.record(userId, sourceTurnId, intents, capabilities, safetyGuided);
+    const view = await this.replyIntents.record(userId, sourceTurnId, intents, capabilities.states, safetyGuided, capabilities.preferenceVersion);
     this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'record', view ? 'success' : 'transport_failure');
     return view;
   }
@@ -800,7 +808,7 @@ export class ConversationOrchestratorService {
 
   private async streamVoiceNoteReply(live: LiveReplySink, request: ModelRouterRequest, disposition: 'ALLOW' | 'GUIDED', path: ProcessingPath,
     accessToken: string, userId: string, userTurn: ConversationTurn, claimed: ConversationTurn, questionBindingId: string | undefined,
-    hypothesisResult: HypothesisReasoningContextResult | undefined, capabilities: CapabilityStates): Promise<OrchestratedTurnResult> {
+    hypothesisResult: HypothesisReasoningContextResult | undefined, capabilities: ReplyIntentTurn): Promise<OrchestratedTurnResult> {
     let releasedText = '';
     const streamed = await this.engine('model_router', path, () => this.router.stream!(request, {
       safetyGuided: disposition === 'GUIDED',

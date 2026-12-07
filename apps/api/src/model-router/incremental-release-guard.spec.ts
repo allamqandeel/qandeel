@@ -197,7 +197,7 @@ describe('IncrementalReleaseGuard (S8B-04 CP2, D-S2)', () => {
 // spoken, the visible reply equals the non-streaming path's (intents, then speech), and the intents arrive with COMPLETE.
 describe('IncrementalReleaseGuard — the reply intent channel (RECOVERY-01 Task 9)', () => {
   const withIntents = '[[speech:ar-EG | warm]]\nتمام، جهزتلك دعوة تراجعها قبل ما تبعتها. قولّي لو عايز تغيّر الاسم.\n'
-    + '[[act:SHARED_WORLD_INVITE | name: بيتنا | purpose: ترتيبات البيت]]\n[[pref:REPLY_LENGTH=ALWAYS_BRIEF]]';
+    + '[[act:SHARED_WORLD_INVITE | name: بيتنا | purpose: ترتيبات البيت]]\n[[pref:REPLY_LENGTH=ALWAYS_BRIEF | said: خليك مختصر على طول]]';
 
   it('never releases an intent marker or a part of one, at any chunking, and hands the intents over with COMPLETE', () => {
     for (const size of [1, 2, 3, 7, 16, 64]) {
@@ -209,7 +209,8 @@ describe('IncrementalReleaseGuard — the reply intent channel (RECOVERY-01 Task
       expect(outcome.text).toBe('تمام، جهزتلك دعوة تراجعها قبل ما تبعتها. قولّي لو عايز تغيّر الاسم.');
       expect(outcome.intents).toEqual({
         action: { kind: 'SHARED_WORLD_INVITE', fields: { name: 'بيتنا', purpose: 'ترتيبات البيت' } },
-        preferences: [{ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF' }],
+        // v1.1 (D-T9-3): a preference marker carries the person's own words, which the 0233 writer grounds.
+        preferences: [{ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF', said: 'خليك مختصر على طول' }],
       });
     }
   });
