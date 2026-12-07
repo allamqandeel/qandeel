@@ -1,13 +1,14 @@
 # QANDEEL RECOVERY-01 Task 9.1 — `CALL-RELIABILITY-CLOSURE-01`: Implementation Record v1
 
-**Status:** `IMPLEMENTED LOCALLY / VERIFIED LOCALLY / READY FOR CONTROLLED TASK 9 INTEGRATION — NOT PUSHED — NOT MERGED — NOT CLOSED` (2026-12-07).
+**Status:** `LOCALLY IMPLEMENTED / LOCALLY VERIFIED / READY FOR CONTROLLED INTEGRATION — NOT PUSHED — NOT MERGED — NOT CLOSED` (2026-12-07; Directive v1.1, Addendum v1.1-A and the T91-X1 evidence review in §17).
 
 This is a candidate record. It is not a closure (BG-09). Nothing in it binds until the Product Owner accepts it and the
 change is integrated after Task 9.
 
 - **Branch:** `recovery/call-reliability-closure-01`, in the worktree `E:\t91call`, from `main` `f86d817d` (Task 8's merge).
 - **Commits:** local only (§16). Not pushed; no pull request; no GitHub CI started.
-- **Authority:** the Product Owner's *Parallel Local Implementation Directive v1.0* (2026-12-07). It authorizes local
+- **Authority:** the Product Owner's *Parallel Local Implementation Directive v1.0* (2026-12-07), then *Directive v1.1*,
+  *Addendum v1.1-A* and *TASK 9.1 — T91-X1 EVIDENCE REVIEW* (§17), all under the same limits. It authorizes local
   audit, local implementation, free local tests, local commits and this record. It does not authorize:
   - a push, a pull request, a merge or a deployment;
   - a hosted migration;
@@ -277,6 +278,8 @@ The slot-release test (VOICE-10) had **no** negative control run, so the claim r
 
 ## 9. Overlap register
 
+Updated against Task 9's committed head `cf0ebb4b` in §17.10.
+
 | With | Where | Nature | Handling |
 | --- | --- | --- | --- |
 | Task 9 (`dac04cd2`) | `apps/api/src/observability/telemetry.service.ts` | Both add entries to `OPERATIONAL_OUTCOMES` (Task 9 after `VOICE_REPLY_CHANNEL`, Task 9.1 at `VOICE_LIVE_CALL`). | `git merge-tree --write-tree dac04cd2 1b27d6fa`: **clean** (no conflict). Re-run `voice-live-call-telemetry.spec.ts` after integration. |
@@ -287,6 +290,8 @@ The slot-release test (VOICE-10) had **no** negative control run, so the claim r
 | Task 10 | — | Not started. Nothing of Task 10 is touched. | — |
 
 ## 10. Candidate controlled amendments (none binds until accepted)
+
+A-9 … A-14 (Directive v1.1 and the T91-X1 evidence review) are in §17.9.
 
 - **A-1 (S8B-04 §9.3):** the speech retry policy:
   - exponential backoff with equal jitter (base 1 s, cap 4 s);
@@ -305,6 +310,9 @@ The slot-release test (VOICE-10) had **no** negative control run, so the claim r
 - **A-8 (PROD-OPS-01 relation):** the three live domains are added to the operational-outcome relation, exactly as emitted.
 
 ## 11. Copy Gate requirements (PROPOSED)
+
+Superseded in part by §17.7: CG-T91-2 is now row V91-01 (implemented, unapproved), CG-T91-3 is row V91-02, and
+rows V91-03 and the CALL-R-01 review are added.
 
 | ID | Item | New words or audio? |
 | --- | --- | --- |
@@ -346,6 +354,8 @@ shown, not LCE-20. The unit tests already cover the real server order.
 
 ## 13. Paid real-provider validation proposal (proposal only; nothing run)
 
+Replaced by §17.6: the USD 0.30 estimate below was too low, and the Luna stall-rate run (A) is added.
+
 - **Goal:** measure, on the real Vertex route (`gemini-3.8-flash-tts`, `en-us-cruz`):
   - the 429 rate under the new pacing;
   - the recovery rate within the 3 s / 7 s budgets;
@@ -364,6 +374,8 @@ shown, not LCE-20. The unit tests already cover the real server order.
 - Task 9's paid authorization is **not** used.
 
 ## 14. Product Owner decisions requested
+
+D-X1-1 … D-X1-3 and D-T91-6′ are added in §17.8.
 
 | ID | Decision |
 | --- | --- |
@@ -388,7 +400,8 @@ closing change after integration:
 | `QAN-BL-VOICE-13` | `VALIDATION — OPEN` | The log collector repair; the iOS simulator proof under load (§12.2) |
 
 **Residuals: candidates for admission at the closing change (BG-06 / BG-08).** None is admitted yet; each is named here
-so that none survives only in this record.
+so that none survives only in this record. R-1 … R-6 are addressed locally and R-7 is diagnosed (§17.2); each keeps
+its admission-or-tombstone decision for the closing change.
 
 | ID | Residual |
 | --- | --- |
@@ -413,5 +426,279 @@ so that none survives only in this record.
 | `1b27d6fa` | Declared contract re-anchors, provider-free specs, deny-all guard, metrics reporter |
 | this change | This record, the backlog progress notes and the locators |
 
-Nothing is pushed. The next step is the Product Owner's: decisions D-T91-1..7, then the controlled integration after
-Task 9.
+The v1.1 commits are in §17.11.
+
+Nothing is pushed. The next step is the Product Owner's: decisions D-T91-1..7 and §17.8, then the controlled
+integration after Task 9.
+
+## 17. Directive v1.1, Addendum v1.1-A and the T91-X1 evidence review
+
+**Authority:** the Product Owner's *Task 9.1 Directive v1.1* with *Addendum v1.1-A*, and *TASK 9.1 — T91-X1 EVIDENCE
+REVIEW* (all 2026-12-07). The same limits hold: local work only; no push, PR, merge, deployment, hosted migration or
+paid provider request; Task 9's worktree, database and paid authorization untouched. Every run below used the deny-all
+network guard (`scripts/t9-1/deny-network-guard.cjs`). Its refusal logs under `guard/` are empty: nothing tried to
+leave 127.0.0.1.
+
+### 17.1 T91-X1 — the live call's brain deadline and its recovery
+
+**The evidence** (Task 9's handoff `TASK-09-VALIDATION/t91-x1-handoff/`, content-free; summarised by
+`t91-x1-review/handoff-stats.cjs`). 22 live-route attempts on GPT-6 Luna through `OpenAIModelRouter.forLiveCall` in
+Task 9's evaluation harness (router level, not a live call):
+
+| | n | Result |
+| --- | --- | --- |
+| Completed | 20 | headers p50 336 ms; **first answer delta p50 512 / p90 931 / max 1 275 ms**; none above 2 000 ms; whole reply max 2 021 ms |
+| Not completed | 2 (n 135, n 163) | headers at 325 / 331 ms, then **no delta** until the 2 000 ms first-token bound; `ModelRouterProviderError:UNKNOWN`, 1 attempt; ledger settled at its reservation (USD 0.00208 / 0.00236) |
+
+The two failures are **stalls**, not slow replies: 1 700 ms with no text after the headers, on prompts whose other
+repeat answered normally. Raising the bound (the earlier proposal: 4 000 / 7 000 ms) only lengthens the silence before
+a stalled request is given up. It also leaves no time for a second request (after a 4 000 ms stall, 3 000 ms remain).
+Task 8's "2 884 ms" was *time to first released text*, a single noisy sample, not the router's first delta. That
+proposal is **withdrawn**.
+
+**Reproduced on the actual router and transport** before the correction:
+- The reproduction uses `OpenAIModelRouter.forLiveCall` → the accounted stream → the **real OpenAI SDK 6.49.0** → a
+  **real socket** to a loopback Responses endpoint (`testing/loopback-openai-responses.server.ts`).
+- **R0:** the SDK itself: an abort after the headers ends `for await` silently, with no throw and no terminal event.
+- **`NC-X1R-pre-fix-reproduction`:** the three corrections reverted in place, at the 2 000 / 5 000 ms bounds. The
+  handoff's sequence (headers at 329 ms, no delta) ends at 2 004 ms as **UNKNOWN**, with 1 request. A caller's
+  cancellation also reads UNKNOWN.
+- On the production call path (I1), the person hears **CALL-R-02** «ممكن تكمل، أنا معاك.» instead of the reply.
+
+**The correction** (PROPOSED; candidate amendment A-9):
+1. **The bounds stay** at 2 000 ms first token and 5 000 ms whole (`OPENAI_LIVE_CALL`, `CALL_CONTEXT_POLICY.latencyBudgetMs`).
+2. **The authoritative abort cause is kept** even when the SDK ends the stream without throwing:
+   - **router:** `abortedAttemptFailure`, from `a0f9f4b0`;
+   - **ledger:** new. An attempt that came back unterminated *after the caller's own abort* settles `TIMED_OUT` or
+     `CANCELLED` by the abort's noted cause, never `UNTERMINATED`. `UNTERMINATED` stays the provider's own unexplained end.
+3. **A first-token stall is retried once** (`retryDecision`):
+   - **What counts as a stall:** the first-token bound expired with *no answer text*. It is marked
+     `ProviderFailure.firstTokenStall`.
+   - **The retry is a fresh request,** inside the same 5 000 ms budget. It is taken only when a full first-token window
+     (2 000 ms) remains after the pause; the pause is the SDK default, 375 – 500 ms.
+   - **Never retried:** a DEADLINE, a stream that had started, an interruption, a refusal, a permanent failure or an unknown
+     end.
+   - **At most two attempts in all,** a transient failure included.
+   - **Telemetry:** `first_token_retried` and `first_token_final` are counted apart from `timeout`, so the stall rate is
+     measurable against S8B-01's 1 % rule.
+4. **Both reply routers share the rule.** DeepSeek's live call (2 000 / 5 000 ms) inherits it; see D-X1-2.
+
+**The five endings, told apart** through the real SDK and socket (`openai-live-call.transport.t91-x1.spec.ts`, 12 cases):
+
+| Ending | Router outcome | Retried | Ledger |
+| --- | --- | --- | --- |
+| First-token stall (headers, no text; or no headers) | TIMEOUT (stall) | **once** | `FAILED/TIMED_OUT` |
+| Deadline after partial content | WITHHELD_TAIL (released part kept) | no | `FAILED/TIMED_OUT` (output) |
+| Provider refusal: HTTP 400 / an incomplete content-filter Response / the model's refusal words | PERMANENT / REFUSAL / COMPLETE (refused) | no | `FAILED` / `FAILED` / `SUCCEEDED/REFUSED` |
+| Genuine unknown end (the provider closes without a terminal event; nobody aborted) | UNKNOWN | no | `FAILED/UNTERMINATED` |
+| User cancellation (also during the retry pause) | INTERRUPTED | no | `FAILED/CANCELLED` |
+| Reply supersession (the next committed turn closes the reply) | INTERRUPTED (the same caller signal) | no | `FAILED/CANCELLED` |
+
+An abort ends the attempt at once. The provider's side saw the socket close 16 – 18 ms after the router's abort (R1,
+R7). On the bare SDK it saw it 438 ms after (R0).
+
+**The production live-call integration proof** (`live-call-turn.brain-transport.t91-x1.spec.ts`). Whole calls ran on
+the production turn engine and the production `LiveCallReplyService`, with the router the live call composes, over the
+real SDK and socket. Real clock, production bounds.
+
+| Case | Result |
+| --- | --- |
+| I1 stall before any content | The fresh request answers. COMPLETE, **no line**. First audio 3 157 ms after the commit (healthy turns: 659 / 611 ms). Each sentence synthesized once. Ledger `TIMED_OUT` then `SUCCEEDED`. |
+| I2 partial content, then a stall | The released sentence is spoken once and kept (WITHHELD_TAIL at 5 016 ms). No retry, no line. Ledger `TIMED_OUT` (output). |
+| I3 the fresh request stalls too | **CALL-R-03** (the TIMEOUT line, never CALL-R-02) at 4 520 ms. The next turn is answered. |
+| I4 supersession while stalled | The next commit closes the stalled reply (INTERRUPTED). No retry, no line, no audio. Ledger `CANCELLED`. |
+| I5 barge-in after partial content | The reply stops (INTERRUPTED). What was spoken stands. Nothing is retried or spoken twice. |
+
+Every case checks:
+- one commit per utterance;
+- at most one REPLY_END per exchange, with one close each;
+- one ledger row per provider attempt;
+- every released sentence synthesized exactly once.
+
+There are **no duplicate speech and no duplicate committed turns.**
+
+**Latency and accounting impact** (`t91-x1-review/impact.cjs`):
+
+| | Before (UNKNOWN) | Earlier proposal (4 000 / 7 000) | Corrected |
+| --- | --- | --- | --- |
+| A healthy reply | unchanged | unchanged | unchanged (no healthy first delta was near 2 000 ms) |
+| One stall | CALL-R-02 at ~2 000 ms, no answer | CALL-R-03 at ~4 000 ms, no answer | **the answer**: first delta ~3 000 ms typical; slowest observed 3 775 ms; whole reply ≤ 4 521 ms < 5 000 |
+| Two stalls | — | — | CALL-R-03 at ~4 500 ms |
+| Ledger per stall | the aborted attempt at reservation (~USD 0.0022) | the same | the same, **plus one attempt**: typical USD 0.00015 (cached 0.00007); worst, a second stall at reservation, USD 0.0024 |
+| Expected added cost per turn | — | — | at the observed stall rate 2 / 22 (95 % CI 1.1 – 29 %): USD 0.000014 typical, 0.00021 worst; at the CI's upper end, 0.000044 / 0.00069 |
+
+The aborted attempt is settled at its reservation because its usage is unknown; that is the ledger's conservative
+rule, not OpenAI's bill. The stall rate rests on 22 attempts, and the paid validation (§17.6, A) is what measures it.
+
+**Tests and negative controls** (in-place revert, all restored):
+- `NC-X1R-silent-abort-unknown`: 7 fail; TIMEOUT and INTERRUPTED read UNKNOWN.
+- `NC-X1R-stall-not-retried`: 6 fail; the stall ends the reply.
+- `NC-X1R-ledger-unterminated`: 5 fail.
+- `NC-X1R-pre-fix-reproduction`: 11 fail; the person hears CALL-R-02.
+
+The fake-clock spec `openai-live-call-deadline.t91-x1.spec.ts` was re-based on 2 000 / 5 000 with the stall retry (16
+cases). It covers the mixed case: a transient failure and then a stall still make two attempts.
+
+### 17.2 Residuals R-1 … R-7
+
+| ID | Status | Commit | Proof |
+| --- | --- | --- | --- |
+| R-1 | Done: `VOICE_LIVE_NOTE` in the operational-outcome relation, exactly as emitted | `ced18427` | exact-relation spec; NC-R1 |
+| R-2 | Done: Listen and voice notes give the slot back during a backoff; 0188's two attempts unchanged | `b38a8c82` | `reply-listen.service.r2.spec.ts`, 3 voice-note cases; NC-R2 ×3 |
+| R-3 | Done: a segment at or past the audio's end is never retried (the in-flight attempt may finish: recorded for the cost audit) | `02798a78` | call and voice-note pre / post wait; NC-R3 ×3 |
+| R-4 | Done in code: the voice reply says its audio stopped short (row **V91-01**, PROPOSED, Copy Gate) | `fec22f28` | view and state tests; NC-R4 ×3 |
+| R-5 | Done: a connection lost while CONNECTING holds the call; the same phone resumes it inside 15 s; the authority ends it FAILED otherwise | `100a7fd3` | API / mobile specs; **real PostgreSQL 5 / 5** (§17.4) |
+| R-6 | Done: a resume that finds a max-length end carries `endsAt` | `100a7fd3` | specs; **real PostgreSQL** (0193 read, grants) |
+| R-7 | Diagnosed, not changed: `getpwuid_r` is a benign simulator warning; the collector's real symptom is zero entries from `log show --start`. The patch belongs to `QAN-BL-CI-04` | — | `r7-ios-log-collector-diagnosis.md` |
+
+### 17.3 Addendum v1.1-A, items 1 – 3: what each budget bounds
+
+- **Speech, per segment.** The *backoff budget* (3 000 ms for a reply's first segment, 7 000 ms later) bounds when the
+  last retry may **start**: elapsed + its pause ≤ budget. It does not bound the request itself. Each request has its own
+  whole bound, `segmentTimeoutMs(text)` = ⌈0.57 × ⌈chars / 10⌉ s⌉ + 2 s. Admission adds at most its 1 000 ms queue
+  wait. So a segment's **maximum elapsed time** is budget + 1 000 + `segmentTimeoutMs`. For a 60-character first
+  segment that is 3 000 + 1 000 + 5 420 = 9 420 ms; the success path adds nothing.
+- **Cancellation.** Any wait (backoff, admission queue, retry pause) ends at the reply's abort: barge-in, supersession,
+  the call ending, or a voice note cancelled. No attempt follows an abort.
+- **Results.** An outcome that cannot be known (TIMEOUT, UNKNOWN, a failure after audio) is never retried. A request
+  that may have been billed is never sent twice.
+- **Retry-After against the budget.** A Retry-After above 4 s is not taken: no request is sent inside the provider's
+  back-off. A shorter one is honoured only if it still fits the budget; otherwise the segment fails at once.
+- **Concurrency and no storm.**
+  - At most 4 attempts per segment.
+  - At most 4 in flight per instance, with 8 queued.
+  - Pauses are jittered, so retries of concurrent replies spread out.
+  - A 429 never opens the breaker (A-2).
+  - A *permanent* failure (401 / 403 / 404, or a 429 naming a per-day quota or disabled billing; `363898d6`, D-T91-4) is
+    never retried and does count toward the breaker. A dead account stops being asked within one breaker window.
+  - Proven with two concurrent calls on one admission, and on the production breaker limits (T91-X4, `e25918ef`).
+- **The brain** (§17.1) is bounded by its own 5 000 ms whole budget, with at most two attempts.
+
+### 17.4 The other v1.1 items
+
+- **T91-X3 / R-5 and R-6 on real PostgreSQL (§10).**
+  - **Cluster:** Task 9.1's own throw-away PostgreSQL 17 cluster on 127.0.0.1, migrated to 0215. Task 9's database,
+    port and process were not touched.
+  - **R-5:** 5 / 5. A repeated begin is the same call. A held CONNECTING call resumes on epoch 2, and epoch 1 cannot
+    activate. Past the connect deadline the resume is answered ENDED FAILED. The sweeper ends a call that is never
+    resumed. Another device cannot resume it.
+  - **R-6:** 0193's read has the repository's columns and types, and the right grants (service_role only).
+  - **Method:** one rolled-back transaction each. Scripts in `db-proof/scripts/`.
+- **§9 VOICE-12 across epochs.** 9 phone-side cases across a drop and resume. They found and fixed two defects (`5cd4c157`).
+- **§11 long run and T91-X4:**
+  - breaker open and recovery at production limits;
+  - brain TIMEOUT and UNKNOWN;
+  - a barge-in during a backoff;
+  - two-call fairness (`e25918ef`).
+- **Addendum 5.** The quiet cut and the heard marks are §9's cases.
+- **Addendum 6, startup authority.** The server's call state (0189) decides; the phone's socket does not (R-5, A-5).
+- **Addendum 8, evidence precision.**
+  - Every fault above is **injected** by a controlled substitute. Only §17.1's latencies of healthy replies come from
+    real provider traffic (Task 9's paid run, read-only).
+  - Heap use was **not measured**.
+
+### 17.5 T91-X2 — integration with Task 9 (plan only; Task 9's parser is not changed here)
+
+Checked against Task 9's committed head `cf0ebb4b`, after integration:
+1. **The intent marker hold against call First Audio.** Task 9's release guard may hold text behind an unclosed intent
+   marker (v1.2: `REPLY_INTENT_HOLD_LIMIT` 2 420). Test: a call reply opening with a marker that closes late, then never
+   closes. First Audio stays inside its budget, and the held text is released or withheld, never spoken twice.
+2. **The capabilities read before generation.** It runs before the router's clock starts, so it adds to First Audio
+   but not to the first-token bound. Measure it in the I1 harness.
+3. **The self-knowledge prompt's growth against the first token.** Re-run I1 – I5 and the handoff statistics script
+   with Task 9's guidance (16 KB requests in the handoff) once integrated.
+4. **Intents only on COMPLETE.** A retried stall (I1) records its intents once; a WITHHELD_TAIL (I2) records none.
+5. **Telemetry.** Both tasks add to `OPERATIONAL_OUTCOMES`: Task 9 its reply-channel entries, Task 9.1
+   `first_token_retried` and `first_token_final` under `MODEL_PROVIDER_ATTEMPT`. Additive; re-run the telemetry spec.
+
+### 17.6 Paid validation proposal (replaces §13's estimate; nothing run, nothing authorized)
+
+- **A — the Luna stall rate.**
+  - **Run:** 300 live-route attempts at the production bounds, through the corrected router.
+  - **Cost:** about USD 0.0024 each at reservation (worst case). **Cap USD 0.75.**
+  - **What it measures:** the stall rate with its rule-of-three bound (0 stalls in 300 means < 1 %), and the retry's
+    success rate.
+- **B — Gemini TTS pacing (§13's goals).**
+  - **Run:** 3 calls × 20 exchanges × 3 – 6 segments, which is 180 – 360 requests.
+  - **Attempt cap:** 400, at about USD 0.0032 list each. **Cap USD 1.28.**
+- **C — A and B together:** a shared cap of about **USD 1.00**.
+- **Stop conditions:**
+  - the cap is reached;
+  - any 401 / 403 / quota;
+  - a stall rate above 5 % in the first 100 attempts;
+  - any request outside the host allowlist.
+- §13's USD 0.30 was too low for B.
+
+### 17.7 Copy Gate rows (PROPOSED; none approved)
+
+| Row | Where | Arabic | English |
+| --- | --- | --- | --- |
+| V91-01 | A voice reply whose audio stopped short (R-4; implemented, unapproved) | «توقّف الصوت قبل نهاية الرد. الرد كامل مكتوب أعلاه.» | "The audio stopped before the end of the reply. The full reply is written above." |
+| V91-02 | A call that could not start (VOICE-13; not implemented) | «تعذّر بدء المكالمة. يمكنك المحاولة مرة أخرى أو المتابعة كتابةً.» | "The call couldn't start. You can try again or keep going in writing." |
+| V91-03 | A connection lost and not restored (not implemented; the option is to keep LCE-20) | «انقطع الاتصال ولم نتمكن من استعادته. يمكنك بدء مكالمة جديدة أو المتابعة كتابةً.» | "The connection was lost and couldn't be restored. You can start a new call or keep going in writing." |
+| CALL-R-01 (review) | The SPEECH line also plays when the network is healthy and the voice provider failed | current: «معلش، حصلت مشكلة في الاتصال لحظة.»; alternative: «معلش، حصلت مشكلة عندي لحظة.» (needs new recorded audio) | — |
+
+### 17.8 Product Owner decisions added
+
+| ID | Decision |
+| --- | --- |
+| D-X1-1 | The first-token stall retry (A-9): one fresh request inside the 5 000 ms budget, bounds unchanged. It replaces the withdrawn 4 000 / 7 000 ms proposal. |
+| D-X1-2 | Whether DeepSeek's live call keeps the shared rule (implemented) or the retry is limited to Luna. |
+| D-X1-3 | The paid validation A / B / C (§17.6) and its caps. |
+| D-T91-6′ | The Copy Gate rows V91-01 … 03 and the CALL-R-01 review (§17.7). |
+
+### 17.9 Candidate controlled amendments added
+
+- **A-9:** the CTKL-01 §5 rule "a TIMEOUT is never retried" gains one exception: a first-token stall (§17.1). The
+  router's bounds are unchanged.
+- **A-10:** an AI provider attempt that comes back unterminated after the caller's own abort is settled by the abort's
+  cause (`TIMED_OUT` / `CANCELLED`), not `UNTERMINATED`.
+- **A-11:** a connection lost while CONNECTING holds the call for its connect deadline (R-5; 0189 unchanged).
+- **A-12:** a speech failure that names a dead account is permanent: never retried, and counted toward the breaker
+  (D-T91-4).
+- **A-13:** the phone never plays a closed reply's audio, and never becomes audible from a cut reply's late mark (§9).
+- **A-14:** a segment at or past the audio's end is never retried (R-3). Listen and voice notes do not hold the slot
+  through a backoff (R-2).
+
+### 17.10 Overlap register against Task 9's committed head `cf0ebb4b` (directive §12; replaces §9's `dac04cd2` rows)
+
+- **Merge check:** `git merge-tree --write-tree cf0ebb4b 21911fd9` is **clean** (no conflicts).
+- **Trial merge:** `a5505a05`, a scratch worktree, local and never pushed.
+  - API typecheck passes.
+  - The model-router, ai-usage, live-call-reply, call-turn and observability suites pass: **43 suites, 642 / 642**.
+    This includes the T91-X1 transport and live-call proofs and Task 9's own tests.
+- **Root contracts:** on the earlier trial merge, the 3 files that failed under the deny-all guard pass unguarded
+  (91 / 91).
+- **Task 9's v1.2 work:** uncommitted in `E:\t9id`, and **not** in these checks. It is the post-merge checklist's
+  first item.
+
+| File touched by both | Nature | Handling at integration |
+| --- | --- | --- |
+| `openai-model-router.ts`, `deepseek-model-router.ts` | Task 9 adds `intents` to the COMPLETE result. Task 9.1 changes the failure telemetry call and keeps the abort classification. | Different hunks, both additive. A stalled attempt has no text, so it has no intents (T91-X2 item 4). |
+| `live-call-reply.service.ts` | Task 9 changes the call's conversation (intents, capabilities). Task 9.1 changes only `CALL_CONTEXT_POLICY.latencyBudgetMs` and its comment (5 000, as on main). | Clean. Re-run I1 – I5 on the merge. |
+| `telemetry.service.ts` | Both add to `OPERATIONAL_OUTCOMES` (Task 9: reply channel; Task 9.1: `VOICE_LIVE_*`, `first_token_*`). | Clean; the telemetry suites pass on the merge. |
+| `tests/s8b-05-live-call-contract.test.mjs` | Task 9 widens the migration window (0233). Task 9.1 re-anchors the failure-line assertion. | Different hunks. |
+| Backlog, `QANDEEL_CURRENT_STATE.md`, `QANDEEL_PROJECT_MAP.md`, `QANDEEL_PRODUCT_ROADMAP.md` | Each task edits its own lines. | Clean auto-merge. Re-check after Task 9's closing change. |
+
+**Post-merge checklist** (the integration change, after Task 9 merges):
+1. Re-merge with Task 9's *final* head, which includes its v1.2 working tree. Re-run T91-X2 items 1 – 5 (§17.5), in
+   particular the intent-marker hold (`REPLY_INTENT_HOLD_LIMIT`) against call First Audio, and I1 – I5.
+2. Run the full guarded API, mobile and root suites on the merge.
+3. Run `npm run test:task-closure-governance-contract`.
+4. Record the merge's SHA in this record.
+
+### 17.11 v1.1 commits
+
+| Commit | Content |
+| --- | --- |
+| `a0f9f4b0` | T91-X1, first form: the abort-cause classification (kept); the 4 000 / 7 000 bounds (withdrawn by the next T91-X1 commit) |
+| `ced18427` | R-1 |
+| `b38a8c82` | R-2 |
+| `100a7fd3` | T91-X3 / R-5, R-6 |
+| `e25918ef` | T91-X4 and §11 |
+| `02798a78` | R-3 |
+| `fec22f28` | R-4 |
+| `5cd4c157` | §9 VOICE-12 across epochs |
+| `363898d6` | D-T91-4 permanent failures |
+| `21911fd9` | T91-X1 evidence review: the corrected policy, the ledger cause, the real-transport and live-call proofs (§17.1) |
+| this change | This record's §17, the backlog progress notes and the locators |
