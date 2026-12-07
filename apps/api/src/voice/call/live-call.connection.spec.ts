@@ -498,7 +498,11 @@ describe('S8B-05 CP1 one live call connection (protocol v1 over the call authori
     s.clock.advance(3000);
     await settle();
     expect(silent.transport.closed?.code).toBe(LIVE_CALL_CLOSE.SILENCE);
-    // A call lost while CONNECTING ends FAILED (by the authority), never ACTIVE.
+    // RE-ANCHORED by RECOVERY-01 Task 9.1 (R-5; was: ended FAILED at once): a call lost while CONNECTING is held for the
+    // same phone's resume, never ACTIVE, and ends FAILED by the authority at its connect deadline when no phone returns.
+    expect(s.authority.calls.get(CALL)).toMatchObject({ state: 'CONNECTING', epoch: 1 });
+    expect(s.signals).toContain('suspend:connecting_held');
+    s.authority.expireConnecting();
     expect(s.authority.calls.get(CALL)).toMatchObject({ state: 'ENDED', endReason: 'FAILED' });
   });
 
@@ -584,5 +588,150 @@ describe('S8B-05 CP1 one live call connection (protocol v1 over the call authori
     expect(stream.push(Buffer.alloc(640), 0)).toBeUndefined();
     expect(await stream.playout({ callTurnIndex: 0, chunkSeq: 0, playedMs: 20 })).toBe('IGNORED');
     expect(stream.close()).toBeUndefined();
+  });
+});
+
+// RECOVERY-01 Task 9.1 (T91-X3 / R-5): a connection lost after the server began the call and before its first ACTIVE.
+// Each boundary of the start: no call, HELLO accepted (CONNECTING sent, maybe never received), the first audio (ACTIVE
+// sent, maybe never received). The authority (0189: an idempotent begin, epochs, a resume that keeps CONNECTING) decides;
+// the connection only stops ending a never-ACTIVE call on a lost socket.
+describe('RECOVERY-01 Task 9.1 (T91-X3 / R-5): startup loss after the begin, before the first ACTIVE', () => {
+  const lostAfterBegin = async (h: Harness) => {
+    const first = h.connect();
+    first.connection.onText(hello());
+    await settle();
+    expect(first.transport.last('STATE')).toMatchObject({ state: 'CONNECTING', epoch: 1 });
+    first.connection.onTransportClosed();
+    await settle();
+    return first;
+  };
+
+  it('lost before HELLO: no call exists, nothing is held', async () => {
+    const h = harness();
+    const { connection } = h.connect();
+    connection.onTransportClosed();
+    await settle();
+    expect(h.authority.calls.size).toBe(0);
+  });
+
+  it('CONNECTING sent but never received: the phone begins again, the authority answers the SAME call (epoch 1), no second call, and it activates', async () => {
+    const h = harness();
+    await lostAfterBegin(h);
+    expect(h.authority.calls.get(CALL)).toMatchObject({ state: 'CONNECTING', epoch: 1 });
+    const again = h.connect();
+    again.connection.onText(hello(false));
+    await settle();
+    expect(again.transport.last('STATE')).toMatchObject({ state: 'CONNECTING', epoch: 1 });
+    await audio(h, again.connection, 1, 0, 1, 0, 0);
+    expect(again.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 1 });
+    expect(h.authority.calls.size).toBe(1);
+  });
+
+  it('CONNECTING received, then lost: the resume continues the same call CONNECTING on epoch 2, it activates, and the old epoch is fenced', async () => {
+    const h = harness();
+    const first = await lostAfterBegin(h);
+    const second = h.connect();
+    second.connection.onText(hello(true));
+    await settle();
+    expect(second.transport.last('STATE')).toMatchObject({ state: 'CONNECTING', epoch: 2 });
+    // A late frame of the lost connection (epoch 1) neither activates nor writes.
+    first.connection.onBinary(encodeAudioFrame({ epoch: 1, seq: 0, captureMs: 0, packet: PACKETS[0]! }));
+    await settle();
+    expect(h.authority.calls.get(CALL)).toMatchObject({ state: 'CONNECTING', epoch: 2 });
+    await audio(h, second.connection, 2, 0, 1, 0, 0);
+    expect(second.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 2 });
+    expect(await h.authority.activate({ userId: USER, callId: CALL, epoch: 1 })).toMatchObject({ outcome: 'FENCED' });
+    expect(h.authority.calls.size).toBe(1);
+  });
+
+  it('lost and never back: the authority ends it FAILED at its connect deadline; a late resume is told ENDED FAILED (truthful), never a new call', async () => {
+    const h = harness();
+    await lostAfterBegin(h);
+    h.authority.expireConnecting();
+    const late = h.connect();
+    late.connection.onText(hello(true));
+    await settle();
+    expect(late.transport.last('STATE')).toMatchObject({ state: 'ENDED', endReason: 'FAILED', endsAt: null });
+    expect(late.transport.closed?.code).toBe(LIVE_CALL_CLOSE.NORMAL);
+    expect(h.authority.calls.size).toBe(1);
+  });
+
+  it('a lost CONNECTING call never overrides the person’s end: END on the resumed connection ends it USER_ENDED', async () => {
+    const h = harness();
+    await lostAfterBegin(h);
+    const second = h.connect();
+    second.connection.onText(hello(true));
+    await settle();
+    second.connection.onText(JSON.stringify({ type: 'END', msgId: 1 }));
+    await settle();
+    expect(h.authority.calls.get(CALL)).toMatchObject({ state: 'ENDED', endReason: 'USER_ENDED' });
+    // An ended call stays ended: a later resume is told its one reason.
+    expect(await h.authority.resume({ userId: USER, callId: CALL, clientInstanceId: PHONE })).toMatchObject({ outcome: 'ENDED', callState: 'USER_ENDED' });
+  });
+
+  it('ACTIVE sent and then lost (the phone may not have it): an ACTIVE call is suspended as before and resumes ACTIVE on epoch 2', async () => {
+    const h = harness();
+    const first = await activeCall(h);
+    first.connection.onTransportClosed();
+    await settle();
+    expect(h.authority.calls.get(CALL)!.state).toBe('RECONNECTING');
+    const second = h.connect();
+    second.connection.onText(hello(true));
+    await settle();
+    expect(second.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 2 });
+    expect(h.authority.calls.size).toBe(1);
+  });
+
+  it('another person’s connection cannot resume, read or end the held CONNECTING call', async () => {
+    const h = harness();
+    await lostAfterBegin(h);
+    const stranger = h.connect({ userId: OTHER });
+    stranger.connection.onText(hello(true));
+    await settle();
+    expect(stranger.transport.of('STATE')).toEqual([]);
+    expect(h.authority.calls.get(CALL)).toMatchObject({ state: 'CONNECTING', epoch: 1 });
+  });
+});
+
+// RECOVERY-01 Task 9.1 (R-6): a resume that finds the call ENDED is told why, and an end at the maximum length is told so.
+describe('RECOVERY-01 Task 9.1 (R-6): a resume that finds the call ended', () => {
+  const endedWhileAway = async (h: Harness, reason: string, atMaxLength: boolean) => {
+    const first = await activeCall(h);
+    first.connection.onTransportClosed();
+    await settle();
+    h.authority.finish(h.authority.calls.get(CALL)!, reason, atMaxLength);
+  };
+
+  it('SERVER_ENDED at the maximum length: the ENDED STATE carries endsAt at that end (the phone says MAX_LENGTH, not «توقفت»)', async () => {
+    const h = harness();
+    await endedWhileAway(h, 'SERVER_ENDED', true);
+    const back = h.connect();
+    back.connection.onText(hello(true));
+    await settle();
+    expect(back.transport.last('STATE')).toMatchObject({ state: 'ENDED', endReason: 'SERVER_ENDED', endsAt: '2026-11-02T11:00:00.000Z' });
+  });
+
+  it('SERVER_ENDED before the maximum: no endsAt (a stop, truthfully); USER_ENDED and PEER_LOST_AFTER_GRACE carry their own reason', async () => {
+    for (const reason of ['SERVER_ENDED', 'USER_ENDED', 'PEER_LOST_AFTER_GRACE']) {
+      const h = harness();
+      await endedWhileAway(h, reason, false);
+      const back = h.connect();
+      back.connection.onText(hello(true));
+      await settle();
+      expect(back.transport.last('STATE')).toMatchObject({ state: 'ENDED', endReason: reason, endsAt: null });
+    }
+  });
+
+  it('nothing is disclosed to a connection naming another session, or of another person', async () => {
+    const h = harness();
+    await endedWhileAway(h, 'SERVER_ENDED', true);
+    const wrongSession = h.connect();
+    wrongSession.connection.onText(JSON.stringify({ type: 'HELLO', v: 1, callId: CALL, sessionId: '00000000-0000-4000-8000-0000000000b9', clientInstanceId: PHONE, resume: true }));
+    await settle();
+    expect(wrongSession.transport.last('STATE')).toMatchObject({ state: 'ENDED', endsAt: null });
+    const stranger = h.connect({ userId: OTHER });
+    stranger.connection.onText(hello(true));
+    await settle();
+    expect(stranger.transport.of('STATE')).toEqual([]);
   });
 });

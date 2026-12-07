@@ -125,6 +125,8 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
  ['VOICE_LIVE_CALL',new Map([...['begin','activate','resume','suspend','end','lease','truth','upgrade'].map((op):[string,ReadonlySet<string>]=>[op,new Set(['success','refused_expected','overloaded',...OPERATION_FAILURES])]),['connection',new Set(['fenced','violation','overloaded',...OPERATION_FAILURES])],['sweep',new Set(['success',...OPERATION_FAILURES])],
    // RECOVERY-01 Task 9.1 (WP-E): the clock marks (S8B-07 CP1-A) emitted under this domain and were dropped - a mark's slot
    // write and an echo the server could not use. Never a mark, instant, call or byte.
+   // RECOVERY-01 Task 9.1 (R-5): a CONNECTING call whose connection was lost is held for its resume, not suspended.
+   ['suspend',new Set(['success','refused_expected','overloaded','connecting_held',...OPERATION_FAILURES])],
    ['clock_slot',new Set(['success','skipped_busy','transport_failure'])],['clock_echo',new Set(['noclock','dropped_unknown','dropped_expired','dropped_order'])]])],
  // RECOVERY-01 Task 9.1 (WP-E): the call's turn engine and its reply (S8B-05 CP2 / CP3) emitted these and every one was
  // dropped, so a call's speech failures were invisible. The relation is exactly what the code emits: a commit, a

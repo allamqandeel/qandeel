@@ -351,3 +351,40 @@ describe('QAN-BL-VOICE-13 — a socket lost before the call began is retried as 
     expect(sockets[1]!.controls().map((m) => m.type)).toEqual(['HELLO', 'END']);
   });
 });
+
+/**
+ * RECOVERY-01 Task 9.1 (T91-X3 / R-5): the server now holds a CONNECTING call whose socket was lost (it no longer ends it
+ * FAILED at once), so the phone's resume is answered CONNECTING on a new epoch; past the connect deadline it is answered
+ * ENDED FAILED. The phone continues the same call, or ends with that reason; it never begins a second call.
+ */
+describe('RECOVERY-01 Task 9.1 (R-5) — a socket lost after the call began and before its first ACTIVE', () => {
+  it('the resume is answered CONNECTING on epoch 2: the same call continues, audio goes out on epoch 2, then ACTIVE', () => {
+    const { client, sockets, timers, events } = begun();
+    client.sendAudio(0, packet(0));
+    sockets[0]!.drop(1006);
+    timers.advance(250);
+    sockets[1]!.open();
+    expect(sockets[1]!.texts()[0]).toMatchObject({ type: 'HELLO', callId: CALL_ID, resume: true });
+    sockets[1]!.server(state({ state: 'CONNECTING', epoch: 2 }));
+    expect(client.callState).toBe('CONNECTING');
+    expect(client.currentEpoch).toBe(2);
+    client.sendAudio(20, packet(1));
+    expect(sockets[1]!.audio().every((f) => f.epoch === 2)).toBe(true);
+    expect(sockets[1]!.audio().length).toBeGreaterThan(0);
+    sockets[1]!.server(state({ state: 'ACTIVE', epoch: 2, resumeFromCaptureMs: 0 }));
+    expect(client.callState).toBe('ACTIVE');
+    expect(events.some((e) => e.type === 'ended')).toBe(false);
+    expect(sockets.every((s) => s.texts().filter((m) => m.type === 'HELLO').every((m) => m.callId === CALL_ID))).toBe(true);
+  });
+
+  it('past the connect deadline the resume is answered ENDED FAILED: the phone ends with that reason, no new begin', () => {
+    const { sockets, timers, events } = begun();
+    sockets[0]!.drop(1006);
+    timers.advance(250);
+    sockets[1]!.open();
+    sockets[1]!.server(state({ state: 'ENDED', epoch: null, endReason: 'FAILED' }));
+    expect(events.at(-1)).toEqual({ type: 'ended', reason: 'FAILED' });
+    timers.advance(60_000);
+    expect(sockets).toHaveLength(2);
+  });
+});

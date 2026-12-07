@@ -371,7 +371,16 @@ export class LiveCallConnection {
     if (resumed.outcome === 'ENDED') {
       this.deps.signal('resume', 'refused_expected');
       this.ended = true;
-      this.send(this.state_('ENDED', (resumed.callState as CallEndReason | null) ?? null));
+      const reason = (resumed.callState as CallEndReason | null) ?? null;
+      // RECOVERY-01 Task 9.1 (R-6): SERVER_ENDED is the server's own end and does not say which; a phone that comes back to
+      // a call the server ended at its maximum length would count from its own ACTIVE and could say «توقفت». The call's
+      // history (0193, the person's own calls in this session only) says whether it ended at the maximum; then the ENDED
+      // STATE carries `endsAt` at that end, as the end at the maximum does on the connection that held the call.
+      if (reason === 'SERVER_ENDED') {
+        const finished = await this.deps.store.readFinishedCall({ userId: this.userId, sessionId: hello.sessionId, callId: hello.callId }).catch(() => null);
+        if (finished?.atMaxLength) this.endsAt = Date.parse(finished.endedAt);
+      }
+      this.send(this.state_('ENDED', reason));
       return this.shut(LIVE_CALL_CLOSE.NORMAL, 'ENDED');
     }
     if (resumed.outcome !== 'RESUMED' || resumed.epoch === null) return this.refuseAndClose(REFUSAL_OF[resumed.outcome] ?? 'UNAVAILABLE', 'resume');
@@ -725,18 +734,27 @@ export class LiveCallConnection {
 
   /**
    * The connection is lost (the socket went, silence, an expired token, a violation, overload). The call is not ended:
-   * what was received is flushed, then the call is suspended (ACTIVE → RECONNECTING for the grace; a CONNECTING call ends
-   * FAILED, by the authority). A fenced or ended call is left as it is.
+   * what was received is flushed, then the call is suspended (ACTIVE → RECONNECTING for the grace). A fenced or ended call
+   * is left as it is.
+   *
+   * RECOVERY-01 Task 9.1 (R-5, PROPOSED): a CONNECTING call is no longer suspended. 0189's suspend ends a never-ACTIVE call
+   * FAILED at once, so a phone that lost its socket between the begin and its first audio could never come back: its
+   * resume found the call ENDED. The call is left CONNECTING instead, exactly as when this server dies: the same phone
+   * resumes it inside its connect deadline (0189's resume keeps a CONNECTING call CONNECTING, with a new epoch, so the old
+   * connection is fenced and no second call exists), and a phone that never comes back is ended FAILED by the authority
+   * at that deadline (the sweeper, a resume or the person's next begin). No migration, and 0189 unchanged.
    */
   private async lose(code: number | null, reason: string): Promise<void> {
     if (this.phase === 'CLOSED') return;
     const holding = (this.phase === 'ACTIVE' || this.phase === 'CONNECTING') && !this.fenced && !this.ended && this.epoch !== null;
     const active = this.phase === 'ACTIVE';
     this.phase = 'CLOSING';
-    if (holding) {
+    if (holding && !active) {
+      this.deps.signal('suspend', 'connecting_held');
+    } else if (holding) {
       // S8B-05 CP4: the utterance in progress and the turns waiting are committed (and the open exchange's Safety stored)
       // while the tracks are still open, so the next connection, on any instance, closes the exchange and loses no word.
-      if (active) await this.speech?.drain().catch(() => undefined);
+      await this.speech?.drain().catch(() => undefined);
       await this.closeTracks();
       const suspended = await this.deps.store.suspend({ userId: this.userId, callId: this.callId!, epoch: this.epoch! }).catch(() => null);
       this.deps.signal('suspend', suspended ? (suspended.outcome === 'SUSPENDED' ? 'success' : 'refused_expected') : 'transport_failure');

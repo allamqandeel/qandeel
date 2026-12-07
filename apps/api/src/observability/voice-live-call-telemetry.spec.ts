@@ -13,6 +13,7 @@ const F = ['transport_failure', 'integrity_failure'];
 const LEGAL: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   VOICE_LIVE_CALL: {
     ...Object.fromEntries(['begin', 'activate', 'resume', 'suspend', 'end', 'lease', 'truth', 'upgrade'].map((op) => [op, ['success', 'refused_expected', 'overloaded', ...F]])),
+    suspend: ['success', 'refused_expected', 'overloaded', 'connecting_held', ...F],
     connection: ['fenced', 'violation', 'overloaded', ...F],
     sweep: ['success', ...F],
     clock_slot: ['success', 'skipped_busy', 'transport_failure'],
