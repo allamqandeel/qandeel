@@ -1,5 +1,3 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { CorrelationService } from '../../observability/correlation.service';
 import { TelemetryService } from '../../observability/telemetry.service';
 import { plainPerformance } from '../../speech-rendering/speech-performance';
@@ -272,10 +270,7 @@ describe('RECOVERY-01 Task 9.1 (WP-E) - a long synthetic call with every owned f
       heapDeltaBytes: process.memoryUsage().heapUsed - heapBefore, signals,
     };
     expect(commitLatency[commitLatency.length - 1]!).toBeLessThan(1_000);
-    const dir = process.env.QANDEEL_T91_REPORT_DIR;
-    if (dir) {
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, 'long-run-metrics.json'), JSON.stringify(metrics, null, 2));
-    }
+    // Handed out only to an operator's reporter (scripts/t9-1/long-run-report.setup.cjs); a plain run writes nothing.
+    (globalThis as { __T91_LONG_RUN_REPORT__?: (m: unknown) => void }).__T91_LONG_RUN_REPORT__?.(metrics);
   });
 });

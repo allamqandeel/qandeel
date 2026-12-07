@@ -608,8 +608,14 @@ test('F-01 recovery: the call plays its pinned recovery recordings (Listen F-01 
   assert.match(line, /if \(cause === 'INTERRUPTED'\) return null;/u, 'the person interrupting hears no line');
   assert.match(codeOnly(read('apps/api/src/voice/voice.module.ts')), /provide: LIVE_CALL_FAILURE_LINE, useFactory: \(\) => callFailureLine\(loadCallRecoveryLines\(\)\)/u);
   const reply = codeOnly(read(`${CALL_TURN_DIR}call-reply.ts`));
-  assert.match(reply, /if \(this\.interrupted \|\| this\.closed \|\| this\.emitted\.length > 0 \|\| this\.failurePackets\.length > 0\) return;/u,
-    'once, never after reply audio, never over a closed exchange');
+  // RE-ANCHORED by RECOVERY-01 Task 9.1 (2026-12-07; a declared re-anchor, QAN-BL-VOICE-10): speech lost part-way is no
+  // longer left as silence - the SPEECH line follows the spoken audio. A line after reply audio is that case alone: the two
+  // callers are the finish's, and only a failed segment reaches the second; a generation failure after audio plays none.
+  assert.match(reply, /if \(this\.interrupted \|\| this\.closed \|\| this\.failurePackets\.length > 0\) return;/u,
+    'once, never over a closed or interrupted exchange');
+  assert.match(reply, /if \(producedMs === 0\) this\.sendFailureLine\(this\.generation === 'FAILED' \? this\.generationFailure \?\? 'UNKNOWN' : 'SPEECH'\);\n\s*else if \(this\.segmentFailed\) this\.sendFailureLine\('SPEECH'\);/u,
+    'after reply audio, only the SPEECH line of a segment that could not be synthesized');
+  assert.equal(reply.match(/this\.sendFailureLine\(/gu)?.length, 2, 'the finish is the only caller');
   assert.match(codeOnly(read(`${CALL_TURN_DIR}live-call-turn.engine.ts`)), /if \(this\.endpointer\.state !== 'IDLE' \|\| this\.backlog\.length > 0 \|\| this\.finals\.length > 0\) \{/u,
     'never over a person already speaking again');
   for (const path of files(CALL_TURN_DIR).filter((p) => !p.endsWith('.spec.ts') && !p.includes('/testing/'))) {

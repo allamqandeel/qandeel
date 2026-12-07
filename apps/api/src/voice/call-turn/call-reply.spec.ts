@@ -8,7 +8,12 @@ import type { ListenSynthesisRoute } from '../listen/listen-synthesis.route';
 import { SpeechAdmissionGuard } from '../speech-admission.guard';
 import { speechRetryDelayMs } from '../speech-retry.policy';
 import { SpeechSynthesisFailure } from '../speech-synthesis.adapter';
-import { VERTEX_SPEECH_LIMITS } from '../vertex-speech/vertex-speech.config';
+
+/**
+ * The production retry limits, quoted (a call spec imports no provider adapter); vertex-speech.adapter.spec.ts pins the
+ * route's own VERTEX_SPEECH_LIMITS to these values.
+ */
+const PRODUCTION_RETRY_LIMITS = { retryBaseMs: 1_000, retryCapMs: 4_000, retryAfterMaxMs: 4_000 };
 
 const FIRST = 'أهلًا بك، سعيد بسماع صوتك.';
 const SECOND = 'كيف كان يومك حتى الآن؟';
@@ -275,7 +280,7 @@ describe('RECOVERY-01 Task 9.1 QAN-BL-VOICE-10 — speech capacity and segment r
       waits,
       now: () => t,
       extra: { now: () => t, sleep: async (ms: number) => { waits.push(ms); t += ms; } },
-      route: { retryDelayMs: (retry: number, retryAfterMs: number | null) => speechRetryDelayMs(VERTEX_SPEECH_LIMITS, retry, retryAfterMs, random) },
+      route: { retryDelayMs: (retry: number, retryAfterMs: number | null) => speechRetryDelayMs(PRODUCTION_RETRY_LIMITS, retry, retryAfterMs, random) },
     };
   }
 

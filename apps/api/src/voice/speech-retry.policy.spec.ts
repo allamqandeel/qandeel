@@ -1,8 +1,8 @@
 import { abortableDelay, speechRetryDelayMs } from './speech-retry.policy';
-import { VERTEX_SPEECH_LIMITS } from './vertex-speech/vertex-speech.config';
 
 describe('RECOVERY-01 Task 9.1 (QAN-BL-VOICE-10) — the speech retry policy', () => {
-  const limits = VERTEX_SPEECH_LIMITS;
+  // The production values, quoted (only voice.module.ts imports the Vertex route); vertex-speech.adapter.spec.ts pins them.
+  const limits = { retryBaseMs: 1_000, retryCapMs: 4_000, retryAfterMaxMs: 4_000 };
 
   it('backs off exponentially with equal jitter: 0.5–1 s, 1–2 s, 2–4 s, then capped at 2–4 s', () => {
     const low = (retry: number) => speechRetryDelayMs(limits, retry, null, () => 0);
