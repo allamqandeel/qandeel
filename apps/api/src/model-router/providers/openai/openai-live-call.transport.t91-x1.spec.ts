@@ -242,4 +242,37 @@ describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call brain through the real
     expect(released[0]!.atMs).toBeGreaterThanOrEqual(1_850);
     expect(ledger(h.settled)).toEqual(['SUCCEEDED/COMPLETED/output']);
   });
+
+  // RECOVERY-01 Task 9.1 (v1.2 §7): the healthy slow and the healthy long reply, beside the stall. No behaviour change.
+  const steady = (sentences: number): LoopbackBehaviour => ({
+    kind: 'stream', headersAfterMs: 330, steps: [
+      { waitMs: 1_570 }, { event: loopbackTextDelta('One. ') },
+      ...Array.from({ length: sentences }, (_, i) => [{ waitMs: 560 }, { event: loopbackTextDelta(`Part ${i + 2}. `) }]).flat(),
+      { event: loopbackCompleted },
+    ],
+  });
+
+  it('R10. a healthy slow reply - first token at 1 900 ms, a sentence every 560 ms, done at ~4 700 ms - is whole: one request, every sentence released as it came', async () => {
+    server.next(steady(5));
+    const h = liveCallRouter();
+    const { result, requests, released, endedMs } = await reply(h);
+    expect(result?.kind).toBe('COMPLETE');
+    expect(requests).toHaveLength(1);
+    expect(released[0]!.atMs).toBeGreaterThanOrEqual(1_850);
+    expect(released.length).toBeGreaterThanOrEqual(4); // streamed, not buffered to the end
+    expect(endedMs).toBeLessThan(5_000);
+    expect(ledger(h.settled)).toEqual(['SUCCEEDED/COMPLETED/output']);
+  });
+
+  it('R11. LIMITATION: a healthy reply still streaming at the whole bound (5 000 ms) is cut there - what was released stands (WITHHELD_TAIL), the rest is never said, never a retry', async () => {
+    server.next(steady(8)); // would finish at ~6 400 ms
+    const h = liveCallRouter();
+    const { result, requests, released, endedMs } = await reply(h);
+    expect(result).toMatchObject({ kind: 'WITHHELD_TAIL' });
+    expect(requests).toHaveLength(1);
+    expect(near(endedMs, 5_000)).toBe(true);
+    expect(released.map((r) => r.piece).join(' ')).toContain('One.');
+    expect(released.map((r) => r.piece).join(' ')).not.toContain('Part 9.');
+    expect(ledger(h.settled)).toEqual(['FAILED/TIMED_OUT/output']);
+  });
 });
