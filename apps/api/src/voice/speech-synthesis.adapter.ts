@@ -86,6 +86,12 @@ export class SpeechSynthesisFailure extends Error {
     readonly providerReached: boolean,
     /** RECOVERY-01 Task 9.1 (VOICE-10): the provider's Retry-After on a refusal (429 / 503), in ms; null when it sent none. */
     readonly retryAfterMs: number | null = null,
+    /**
+     * RECOVERY-01 Task 9.1 (D-T91-4): an account, quota, billing or configuration state that the NEXT request meets too
+     * (401 / 403, 404, a 429 naming a per-day quota or disabled billing). Never retried; it counts toward the breaker, so a
+     * dead account stops being asked within one breaker window instead of on every segment of every call.
+     */
+    readonly permanent: boolean = false,
   ) {
     super(`SPEECH_SYNTHESIS_${kind}`);
     this.name = 'SpeechSynthesisFailure';
@@ -97,12 +103,15 @@ export class SpeechSynthesisFailure extends Error {
    * and a second paid attempt could duplicate it (I-7).
    */
   get retryable(): boolean {
-    return !this.audioStarted && RETRYABLE_BEFORE_AUDIO.has(this.kind);
+    return !this.audioStarted && !this.permanent && RETRYABLE_BEFORE_AUDIO.has(this.kind);
   }
 
-  /** Whether it counts toward the circuit breaker (capacity or system errors, §9.3), never a refusal or a cancel. */
+  /**
+   * Whether it counts toward the circuit breaker (capacity or system errors, §9.3, and a permanent account or configuration
+   * failure, D-T91-4), never a per-request refusal, a pacing 429 or a cancel.
+   */
   get capacityOrSystem(): boolean {
-    return CAPACITY_OR_SYSTEM.has(this.kind);
+    return CAPACITY_OR_SYSTEM.has(this.kind) || this.permanent;
   }
 }
 

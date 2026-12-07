@@ -352,6 +352,23 @@ describe('RECOVERY-01 Task 9.1 QAN-BL-VOICE-10 — speech capacity and segment r
     }
   });
 
+  it('RECOVERY-01 Task 9.1 (D-T91-4): a 429 that names a per-day quota (permanent) is never retried; a pacing 429 is', async () => {
+    const dead = paced(() => 0);
+    const h = await exchange({ script: [new SpeechSynthesisFailure('OVERLOADED', false, true, null, true)] }, dead.extra, dead.route);
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(() => h.ends().length === 1);
+    expect(h.adapter.requests).toHaveLength(1);
+    expect(dead.waits).toEqual([]);
+    expect(h.ends()[0]).toMatchObject({ deliveryState: 'FAILED' });
+    const pacing = paced(() => 0);
+    const p = await exchange({ script: [new SpeechSynthesisFailure('OVERLOADED', false, true)] }, pacing.extra, pacing.route);
+    p.reply.release(FIRST, CALM);
+    p.reply.generationEnded('COMPLETE');
+    await until(p.finished);
+    expect(p.adapter.requests).toHaveLength(2);
+  });
+
   it('the instance’s admission slot is free during the backoff (another reply may use it), and is taken again for the retry', async () => {
     const admission = new SpeechAdmissionGuard({ maxInFlight: 1, maxQueued: 0, maxQueueWaitMs: 10, breakerErrors: 5, breakerWindowMs: 60_000, breakerOpenMs: 30_000 });
     let resume!: () => void;

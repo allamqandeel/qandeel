@@ -71,6 +71,43 @@ describe('S8B-04 Vertex speech adapter', () => {
     expect(server.calls).toBe(1);
   });
 
+  describe('RECOVERY-01 Task 9.1 (D-T91-4): a permanent account or configuration failure is told from the provider’s pacing', () => {
+    const quotaDay = { error: { code: 429, status: 'RESOURCE_EXHAUSTED', details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'RATE_LIMIT_EXCEEDED', metadata: { quota_limit: 'GenerateContentRequestsPerDayPerProjectPerModel' } }] } };
+    const quotaMinute = { error: { code: 429, status: 'RESOURCE_EXHAUSTED', details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'RATE_LIMIT_EXCEEDED', metadata: { quota_limit: 'GenerateContentRequestsPerMinutePerProjectPerModel' } }] } };
+    const billing = { error: { code: 429, status: 'RESOURCE_EXHAUSTED', details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'BILLING_DISABLED' }] } };
+
+    it.each([
+      ['a per-day quota 429', { kind: 'status', status: 429, body: quotaDay }, 'OVERLOADED', true],
+      ['a disabled-billing 429', { kind: 'status', status: 429, body: billing }, 'OVERLOADED', true],
+      ['a per-minute (pacing) 429', { kind: 'status', status: 429, body: quotaMinute }, 'OVERLOADED', false],
+      ['a bare 429', { kind: 'status', status: 429 }, 'OVERLOADED', false],
+      ['401', { kind: 'status', status: 401 }, 'UNAUTHORIZED', true],
+      ['403', { kind: 'status', status: 403 }, 'UNAUTHORIZED', true],
+      ['404 (the model or route is not there)', { kind: 'status', status: 404 }, 'REJECTED', true],
+      ['400 (this request)', { kind: 'status', status: 400 }, 'REJECTED', false],
+      ['503', { kind: 'status', status: 503 }, 'UNAVAILABLE', false],
+    ] as const)('%s → %s, permanent %s', async (_name, behaviour, kind, permanent) => {
+      server.next(behaviour as never);
+      const f = await failure(run());
+      expect([f.kind, f.permanent]).toEqual([kind, permanent]);
+      // Permanent: never retried, and counted toward the breaker; a pacing 429 is retried and never counted.
+      if (permanent) expect([f.retryable, f.capacityOrSystem]).toEqual([false, true]);
+      if (kind === 'OVERLOADED' && !permanent) expect([f.retryable, f.capacityOrSystem]).toEqual([true, false]);
+      expect(server.calls).toBe(1);
+    });
+
+    it('five permanent failures open the breaker (a dead account stops being asked); five pacing 429s do not', () => {
+      let now = 0;
+      const guard = new SpeechAdmissionGuard({ maxInFlight: 4, maxQueued: 8, maxQueueWaitMs: 1_000, breakerErrors: 5, breakerWindowMs: 60_000, breakerOpenMs: 30_000 }, () => now);
+      for (let i = 0; i < 5; i += 1) guard.recordFailure(new SpeechSynthesisFailure('OVERLOADED', false, true));
+      expect(guard.circuitOpen).toBe(false);
+      for (let i = 0; i < 5; i += 1) guard.recordFailure(new SpeechSynthesisFailure('OVERLOADED', false, true, null, true));
+      expect(guard.circuitOpen).toBe(true);
+      now = 30_001;
+      expect(guard.circuitOpen).toBe(false);
+    });
+  });
+
   it('RECOVERY-01 Task 9.1: a 429 / 503 carries the provider’s Retry-After; any other refusal and no header carry none', async () => {
     server.next({ kind: 'status', status: 429, retryAfter: '2' }, { kind: 'status', status: 503, retryAfter: '1' },
       { kind: 'status', status: 400, retryAfter: '5' }, { kind: 'status', status: 429 });

@@ -83,11 +83,13 @@ export class VertexSpeechAdapter implements SpeechSynthesisAdapter {
         throw fail('NETWORK');
       }
       if (!response.ok) {
-        await response.body?.cancel().catch(() => undefined);
         const kind = statusKind(response.status);
+        // RECOVERY-01 Task 9.1 (D-T91-4): the next request would meet the same account or configuration state.
+        const permanent = reason === null && (kind === 'UNAUTHORIZED' || response.status === 404 || (kind === 'OVERLOADED' && await exhaustedForTheDay(response)));
+        await response.body?.cancel().catch(() => undefined);
         // RECOVERY-01 Task 9.1 (VOICE-10): the provider's own pacing, read from the header only (never from the body).
         const retryAfterMs = kind === 'OVERLOADED' || kind === 'UNAVAILABLE' ? parseRetryAfterMs(response.headers.get('retry-after'), Date.now()) : null;
-        throw new SpeechSynthesisFailure(reason ?? kind, audioStarted, true, reason === null ? retryAfterMs : null);
+        throw new SpeechSynthesisFailure(reason ?? kind, audioStarted, true, reason === null ? retryAfterMs : null, permanent);
       }
       if (!response.body) throw fail('MALFORMED');
       const reader = response.body.getReader();
@@ -197,6 +199,32 @@ export function parseRetryAfterMs(value: string | null, nowMs: number): number |
   if (/^\d{1,9}$/u.test(text)) return Number(text) * 1000;
   const at = /[a-z]/iu.test(text) ? Date.parse(text) : Number.NaN;
   return Number.isFinite(at) ? Math.max(0, at - nowMs) : null;
+}
+
+/**
+ * RECOVERY-01 Task 9.1 (D-T91-4): a 429 is the provider's pacing (retried, never the breaker's) UNLESS its error names a
+ * per-day quota or disabled billing, which the next request meets too. At most 8 KiB of the provider's own error JSON is
+ * read, matched for those markers only, and dropped: never logged, never kept. Unreadable is the ordinary pacing 429.
+ */
+async function exhaustedForTheDay(response: Response): Promise<boolean> {
+  const reader = response.body?.getReader();
+  if (!reader) return false;
+  const parts: Uint8Array[] = [];
+  let bytes = 0;
+  try {
+    while (bytes < 8_192) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      bytes += value.length;
+    }
+  } catch {
+    return false;
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  const text = new TextDecoder('utf-8').decode(Buffer.concat(parts).subarray(0, 8_192));
+  return /per[ _-]?day|BILLING_DISABLED/iu.test(text);
 }
 
 export function statusKind(status: number): SpeechSynthesisFailureKind {
