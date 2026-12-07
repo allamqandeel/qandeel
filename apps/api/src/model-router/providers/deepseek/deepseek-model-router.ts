@@ -296,7 +296,10 @@ export class DeepSeekModelRouter implements ModelRouter {
     // ended because of the abort is classified by the abort's cause, never as UNKNOWN (openai-model-router.ts).
     const aborted = finish !== 'stop' ? abortedAttemptFailure(abortCause) : null;
     if (aborted) return withheld('PROVIDER_FAILED', usage, aborted);
-    if (finish !== 'stop') return withheld('TRUNCATED', usage, { kind: finish === 'content_filter' ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null });
+    // RECOVERY-01 Task 9.1 (T91-X2): the output bound reached inside an unclosed intent marker cut the intent channel only
+    // (openai-model-router.ts): the words before it are the whole reply.
+    const boundInIntent = finish === 'length' && guard.endsInsideIntentMarker;
+    if (finish !== 'stop' && !boundInIntent) return withheld('TRUNCATED', usage, { kind: finish === 'content_filter' ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null });
     let outcome: IncrementalReleaseOutcome;
     try {
       outcome = guard.end();

@@ -29,7 +29,7 @@
 // Deterministic, provider-neutral, log-free; it keeps nothing after the turn. Not a content classifier.
 import { SENTENCE_END } from '../speech-rendering/arabic-text';
 import { SpeechMarkupStream, type SpeechHintCandidate } from '../speech-rendering/speech-markup';
-import { ReplyIntentStream, type ReplyIntents } from '../reply-intents/reply-intent-markup';
+import { ReplyIntentStream, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
 import type { SpeechPerformance } from '../speech-rendering/speech-performance';
 import {
   collapse,
@@ -114,6 +114,17 @@ export class IncrementalReleaseGuard {
       performance: { ...performance, directions: performance.directions.filter((d) => d.at < this.released) },
       hints: hints.filter((hint) => hint.at <= this.released),
     };
+  }
+
+  /**
+   * RECOVERY-01 Task 9.1 (T91-X2): the reply so far ends inside an intent marker that was opened at a word boundary and
+   * never closed. Under the intent channel's rule 3 everything from that opener on is internal, so the visible reply is
+   * already whole: an output bound reached there cut the intent channel, never the words. Read only by a router whose
+   * stream stopped at its output bound.
+   */
+  get endsInsideIntentMarker(): boolean {
+    const whole = stripReplyIntentMarkup(this.raw, { final: true });
+    return whole.kind === 'OK' && whole.counts.truncatedTail === 1;
   }
 
   /** One model delta; returns the newly released piece ('' when nothing new may leave the server). */

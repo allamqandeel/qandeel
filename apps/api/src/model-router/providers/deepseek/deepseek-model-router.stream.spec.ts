@@ -215,6 +215,21 @@ describe('DeepSeekModelRouter.stream (S8B-04 CP2, D-S2)', () => {
     await expect(unfinished.run()).rejects.toBeInstanceOf(ModelRouterProviderError);
   });
 
+  it('RECOVERY-01 Task 9.1 (T91-X2): a length stop inside an unclosed intent marker completes the words before it; inside the words it stays TRUNCATED', async () => {
+    const inMarker = harness({ chunks: streamOf(`${REPLY}\n[[act:PUBLIC_DRAFT | title: يومي | text: كان يومًا`, 3, 'length') });
+    const completed = await inMarker.run();
+    expect(completed).toMatchObject({ kind: 'COMPLETE', intents: { action: null, rejectedActions: 1 } });
+    if (completed.kind === 'COMPLETE') {
+      expect(completed.text).toBe(REPLY.slice(REPLY.indexOf('\n') + 1));
+      expect(inMarker.pieces.join('') + completed.tail).toBe(completed.text);
+    }
+    // An opener inside a word stays Task 9's fail-closed case; a length stop in the words stays TRUNCATED.
+    const inWord = harness({ chunks: streamOf(`${REPLY}كلمة[[act:PUBLIC_DRAFT | title: يومي`, 3, 'length') });
+    expect(await inWord.run()).toMatchObject({ kind: 'WITHHELD_TAIL', reason: 'TRUNCATED' });
+    const inWords = harness({ chunks: streamOf(REPLY.slice(0, -6), 3, 'length') });
+    expect(await inWords.run()).toMatchObject({ kind: 'WITHHELD_TAIL', reason: 'TRUNCATED' });
+  });
+
   it('a provider failure mid-stream after a release is WITHHELD_TAIL PROVIDER_FAILED, settled FAILED with unknown usage', async () => {
     const h = harness({ chunks: streamOf(REPLY, 3), failAfter: AFTER_FIRST_RELEASE });
     const result = await h.run();

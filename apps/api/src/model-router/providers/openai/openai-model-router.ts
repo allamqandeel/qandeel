@@ -268,7 +268,10 @@ export class OpenAIModelRouter implements ModelRouter {
       // abort's cause (first token or deadline: TIMEOUT; the caller's signal: INTERRUPTED), never as UNKNOWN.
       const aborted = abortedAttemptFailure(abortCause);
       if (aborted) return withheld('PROVIDER_FAILED', usage, aborted);
-      return withheld('TRUNCATED', usage, { kind: completion.incomplete_details?.reason === 'content_filter' ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null });
+      // RECOVERY-01 Task 9.1 (T91-X2): the output bound reached INSIDE an unclosed intent marker cut the intent channel only;
+      // the words before it are the whole reply (Task 9's rule 3), so they are completed, never withheld.
+      const boundInIntent = completion.incomplete_details?.reason === 'max_output_tokens' && guard.endsInsideIntentMarker;
+      if (!boundInIntent) return withheld('TRUNCATED', usage, { kind: completion.incomplete_details?.reason === 'content_filter' ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null });
     }
     let outcome: IncrementalReleaseOutcome;
     try {
