@@ -1,6 +1,6 @@
 import { isAllowedLiveCallUrl, LiveCallClient, type LiveCallClientEvent } from '../live-call-client';
 import { LIVE_CALL_PROTOCOL } from '../live-call-protocol';
-import { CALL_ID, CLIENT_ID, ManualTimers, packet, reply, SESSION_ID, socketRecorder, state } from '../__fixtures__/live-call-test-kit';
+import { CALL_ID, CLIENT_ID, ManualTimers, packet, refuseConnection, reply, SESSION_ID, socketRecorder, state } from '../__fixtures__/live-call-test-kit';
 
 const URL_WSS = 'wss://api.example.test/voice/calls/connect';
 
@@ -235,5 +235,119 @@ describe('S8B-06 CP1 — the live-call client over the frozen protocol', () => {
     kit.sockets[0]!.drop(4001);
     kit.timers.advance(250);
     expect(kit.sockets[1]!.headers).toEqual({ Authorization: 'Bearer tok-2' });
+  });
+});
+
+/**
+ * RECOVERY-01 Task 9.1 — QAN-BL-VOICE-13: a socket that closed before the server began the call.
+ *
+ * `authority` answers each HELLO the way the call authority (0189) and `LiveCallConnection.hello` do: a resume of a call
+ * the server never began is NOT_FOUND (REFUSED + 4004, terminal on the phone); a begin of the same call is idempotent.
+ */
+function authority(socket: ReturnType<typeof setup>['sockets'][number], known: { begun: boolean }): void {
+  const hello = socket.texts().find((m) => m.type === 'HELLO')!;
+  if (hello.resume === true && !known.begun) return refuseConnection(socket, 'NOT_FOUND');
+  known.begun = true;
+  socket.server(state({ state: 'CONNECTING', epoch: 1 }));
+}
+
+describe('QAN-BL-VOICE-13 — a socket lost before the call began is retried as a begin, inside the grace', () => {
+  it('negative control: the HONOR loss (4008 before any STATE) begins again instead of asking to resume a call that does not exist', () => {
+    const { client, sockets, timers, events } = setup();
+    const known = { begun: false };
+    client.connect();
+    sockets[0]!.open();
+    expect(sockets[0]!.texts()[0]).toMatchObject({ type: 'HELLO', resume: false });
+    // The HELLO never reached the server's begin: it closed the connection on its HELLO timer (4008), no STATE was sent.
+    sockets[0]!.drop(4008);
+    timers.advance(250);
+    expect(sockets).toHaveLength(2);
+    sockets[1]!.open();
+    expect(sockets[1]!.texts()[0]).toMatchObject({ type: 'HELLO', callId: CALL_ID, clientInstanceId: CLIENT_ID, resume: false });
+    authority(sockets[1]!, known);
+    expect(events.some((e) => e.type === 'ended')).toBe(false);
+    expect(client.callState).toBe('CONNECTING');
+    expect(client.currentEpoch).toBe(1);
+  });
+
+  it('a socket that fails to open at all is retried as a begin too, and a loss AFTER the call began still resumes', () => {
+    const { client, sockets, timers, events } = setup();
+    const known = { begun: false };
+    client.connect();
+    sockets[0]!.drop(1006); // never opened
+    timers.advance(250);
+    sockets[1]!.open();
+    sockets[1]!.drop(1006); // opened, HELLO sent, no STATE
+    timers.advance(500);
+    sockets[2]!.open();
+    expect(sockets[2]!.texts()[0]).toMatchObject({ resume: false });
+    authority(sockets[2]!, known);
+    sockets[2]!.drop(1006); // the call has begun now: the next connection resumes it
+    timers.advance(1000);
+    sockets[3]!.open();
+    expect(sockets[3]!.texts()[0]).toMatchObject({ resume: true });
+    authority(sockets[3]!, known);
+    expect(events.some((e) => e.type === 'ended')).toBe(false);
+  });
+
+  it('a refusal is still terminal before the call began (no loop), and the grace still bounds the retries', () => {
+    const refused = setup();
+    refused.client.connect();
+    refused.sockets[0]!.open();
+    refuseConnection(refused.sockets[0]!, 'CONSENT_REQUIRED');
+    refused.timers.advance(60_000);
+    expect(refused.sockets).toHaveLength(1);
+    expect(refused.events.at(-1)).toEqual({ type: 'ended', reason: 'CONSENT_REQUIRED' });
+
+    const silent = setup();
+    silent.client.connect();
+    for (let i = 0; i < 40; i += 1) {
+      silent.sockets.at(-1)!.open();
+      silent.sockets.at(-1)!.drop(4008);
+      silent.timers.advance(2000);
+    }
+    expect(silent.events.at(-1)).toEqual({ type: 'ended', reason: 'LOST' });
+    expect(silent.sockets.length).toBeLessThanOrEqual(18);
+    expect(silent.sockets.every((s) => s.texts()[0]?.resume !== true)).toBe(true);
+  });
+
+  it('a hang-up while the retry waits opens no new socket and ends the call on the phone at once', () => {
+    const { client, sockets, timers, events } = setup();
+    client.connect();
+    sockets[0]!.open();
+    sockets[0]!.drop(4008);
+    client.end();
+    expect(events.at(-1)).toEqual({ type: 'ended', reason: 'LOST' });
+    timers.advance(60_000);
+    expect(sockets).toHaveLength(1);
+  });
+
+  it('a hang-up while the HELLO is unanswered sends END once the call begins; if that socket is lost, no new socket opens', () => {
+    const delivered = setup();
+    delivered.client.connect();
+    delivered.sockets[0]!.open();
+    delivered.client.end();
+    delivered.sockets[0]!.server(state({ state: 'CONNECTING', epoch: 1 }));
+    expect(delivered.sockets[0]!.controls().map((m) => m.type)).toEqual(['HELLO', 'END']);
+
+    const lost = setup();
+    lost.client.connect();
+    lost.sockets[0]!.open();
+    lost.client.end();
+    lost.sockets[0]!.drop(1006);
+    lost.timers.advance(60_000);
+    expect(lost.sockets).toHaveLength(1);
+    expect(lost.events.at(-1)).toEqual({ type: 'ended', reason: 'LOST' });
+  });
+
+  it('a hang-up of a call that has begun still resumes to deliver END (the server ends it, not its grace)', () => {
+    const { client, sockets, timers } = begun();
+    sockets[0]!.drop(1006);
+    client.end();
+    timers.advance(250);
+    sockets[1]!.open();
+    expect(sockets[1]!.texts()[0]).toMatchObject({ resume: true });
+    sockets[1]!.server(state({ state: 'CONNECTING', epoch: 2 }));
+    expect(sockets[1]!.controls().map((m) => m.type)).toEqual(['HELLO', 'END']);
   });
 });
