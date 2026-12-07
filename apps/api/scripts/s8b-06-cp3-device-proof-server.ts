@@ -567,6 +567,13 @@ function instrumentRefusals(): void {
     evidence('connection-lose', { code: args[0] ?? null, reason: args[1] ?? null, phase: this.phase ?? null, epoch: this.epoch ?? null });
     return lose.apply(this, args);
   };
+  // RECOVERY-01 Task 9.1 (R-7): every close the SERVER chose (a refusal, a failed call, a call ended elsewhere, the normal
+  // ENDED close) with its code, reason, phase and epoch: the terminal reason of a call the phone could not report.
+  const shut = proto.shut!;
+  proto.shut = function (this: { phase?: string; epoch?: number | null }, ...args: unknown[]) {
+    evidence('connection-shut', { code: args[0] ?? null, reason: args[1] ?? null, phase: this.phase ?? null, epoch: this.epoch ?? null });
+    return shut.apply(this, args);
+  };
 }
 
 async function main(): Promise<void> {
@@ -1049,6 +1056,19 @@ async function main(): Promise<void> {
       return { id: callCommand.id };
     }
 
+    /**
+     * RECOVERY-01 Task 9.1 (R-7): the app's own account of its call, as the proof root's trace reports each change of the
+     * CallOwner (`s806cp3-call-trace.ts`): the stage, the notice, whether the end was unchosen, the phone's clock. Closed
+     * enumerations only; never a person, a word or a byte.
+     */
+    @Post('call/trace')
+    traceCall(@Query('seq') seq: string, @Query('stage') stage: string, @Query('notice') notice: string, @Query('stopped') stopped: string, @Query('at') at: string) {
+      if (!/^[0-9]{1,6}$/u.test(seq ?? '') || !/^[0-9]{1,15}$/u.test(at ?? '') || !/^(?:YES|NO)$/u.test(stopped ?? '')
+        || !/^[A-Z_]{1,32}$/u.test(stage ?? '') || !/^[A-Z_]{1,32}$/u.test(notice ?? '')) throw new HttpException('seq, stage, notice, stopped and at', 400);
+      evidence('client-call', { seq: Number(seq), stage, notice, stopped: stopped === 'YES', phoneAt: Number(at) });
+      return { seq: Number(seq) };
+    }
+
     /** INTEL-LIVE-01 CP1: what 0204 recorded of THIS proof's latest call, in counts only (never a label or a word). */
     @Get('attention')
     async attention() {
@@ -1106,8 +1126,10 @@ async function main(): Promise<void> {
     });
   const liveCalls = app.get(LiveCallService);
   const signalled = liveCalls.signal.bind(liveCalls);
+  // RECOVERY-01 Task 9.1 (R-7): every outcome of the call's lifecycle (upgrade, begin, resume, activate, fenced, suspend,
+  // end, lease, violation, overload) as the production code signals it - closed enumerations, never a person or a word.
   liveCalls.signal = (operation: string, outcome: string) => {
-    if (operation.startsWith('clock_')) evidence('clock-signal', { operation, outcome });
+    evidence(operation.startsWith('clock_') ? 'clock-signal' : 'call-signal', { operation, outcome });
     signalled(operation, outcome);
   };
   const port = Number(process.env.PORT ?? 8806);

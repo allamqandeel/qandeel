@@ -13,6 +13,9 @@
  *
  * INTEL-LIVE-01 CP2: it also mounts the attention probe (`s806cp3-attention-probe.ts`), OFF unless the proof server asks
  * for it: it only watches the session's call layer and a mirror of the Personal COSMOS owner, and reports instants.
+ *
+ * RECOVERY-01 Task 9.1 (R-7): it also mounts the call trace (`s806cp3-call-trace.ts`): each change of the CallOwner's
+ * stage, notice and unchosen end, posted to the proof server, so the gate can tell what the app decided about a call.
  */
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -25,6 +28,7 @@ import { createIntegrationRuntime, type IntegrationRuntime } from '../../integra
 import { createEphemeralProductRecoveryStorage } from '../../recovery';
 import { followAttentionProbe } from './s806cp3-attention-probe';
 import { followProofCallCommands } from './s806cp3-call-commands';
+import { followProofCallTrace } from './s806cp3-call-trace';
 import { createS806Cp3ProofWorld } from './s806cp3-proof-world';
 
 function buildProofRuntime(): IntegrationRuntime {
@@ -50,6 +54,13 @@ function ProofRuntime() {
         return phase.kind === 'READY' ? phase.runtime.call : null;
       },
     });
+    // RECOVERY-01 Task 9.1 (R-7): the app's own account of each call (stage, notice, an unchosen end) for the gate.
+    const stopTrace = followProofCallTrace({
+      owner: () => {
+        const phase = runtime.getPhase();
+        return phase.kind === 'READY' ? phase.runtime.call : null;
+      },
+    });
     const stopProbe = followAttentionProbe({
       runtime: () => {
         const phase = runtime.getPhase();
@@ -58,6 +69,7 @@ function ProofRuntime() {
     });
     return () => {
       stopProbe();
+      stopTrace();
       stopCommands();
       runtime.dispose();
     };

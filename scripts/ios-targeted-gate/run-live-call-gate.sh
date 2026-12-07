@@ -145,6 +145,7 @@ start_client_diagnostics() {
   # The app's log is read ONCE, when the run ends (collect_client_log), never streamed: run 45601664395 measured a live
   # `log stream` at about a third of a core (diagnosticd and log) on a host with no idle CPU.
   CLIENT_LOG_FROM="$(date '+%Y-%m-%d %H:%M:%S')"
+  CLIENT_LOG_T0="$(date +%s)"
   # epoch seconds, host load average, the app's pid, %CPU and RSS (KiB)
   ( while :; do pid="$(pgrep -x QANDEEL | head -n 1)"
       printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$(sysctl -n vm.loadavg)" "${pid:--}" "$([ -n "$pid" ] && ps -o %cpu=,rss= -p "$pid" | tr -s ' ')"
@@ -157,12 +158,27 @@ client_snapshot() {
   top -l 2 -s 1 -n 12 -o cpu -stats pid,command,cpu,mem > "$OUT/client/$1-top.txt" 2>&1 || true
   { echo; echo '# the largest resident processes'; ps -axm -o rss,pcpu,comm | head -n 16; } >> "$OUT/client/$1-top.txt" 2>&1 || true
 }
-# collect_client_log: the app's unified log (default level and above) from before ITG-01 on, read once at the end of the run.
+# collect_client_log: the app's unified log from before ITG-01 on, read once at the end of the run.
+# RECOVERY-01 Task 9.1 (R-7, QAN-BL-CI-04): five runs returned ZERO entries (the file held only the simulator's benign
+# `getpwuid_r` warning). The window is now relative (`--last`, the World gate's working form) and INFO is included (React
+# Native's console is os_log INFO in subsystem com.facebook.react.log; the bundle-id message clause matched nothing). The
+# warning goes to app-log.err, and app-log.status records the exit, the entry count and the window, so zero entries read
+# as zero entries, never as a failed collector; a SpringBoard canary proves the simulator's log store was readable. The app
+# logs nothing of its own on the call path (by design): its account of a call is the proof root's call trace (`client-call`
+# evidence), and the server's is its lifecycle evidence (`call-signal`, `connection-shut`, `connection-lose`).
 CLIENT_LOG_FROM=""
+CLIENT_LOG_T0=""
 collect_client_log() {
   [ -n "$CLIENT_LOG_FROM" ] && [ -d "$OUT/client" ] || return 0
-  $BOUND --seconds 180 --label client-log --out "$OUT" --quiet -- xcrun simctl spawn "$UDID" log show --style compact --start "$CLIENT_LOG_FROM" \
-    --predicate 'process == "QANDEEL" OR eventMessage CONTAINS[c] "com.qandeel.mobile"' > "$OUT/client/app-log.txt" 2>&1 || true
+  local minutes=$(( ( $(date +%s) - CLIENT_LOG_T0 ) / 60 + 2 ))
+  $BOUND --seconds 180 --label client-log --out "$OUT" --quiet -- xcrun simctl spawn "$UDID" log show --style compact --info --last "${minutes}m" \
+    --predicate 'process == "QANDEEL" OR subsystem == "com.facebook.react.log"' > "$OUT/client/app-log.txt" 2> "$OUT/client/app-log.err"
+  local status=$?
+  local entries
+  entries="$(grep -c '^20' "$OUT/client/app-log.txt" 2>/dev/null)"
+  printf 'exit %s\nentries %s\nwindow %sm\n' "$status" "${entries:-0}" "$minutes" > "$OUT/client/app-log.status"
+  $BOUND --seconds 60 --label client-log-canary --out "$OUT" --quiet -- xcrun simctl spawn "$UDID" log show --style compact --last 1m \
+    --predicate 'process == "SpringBoard"' 2>/dev/null | head -n 3 > "$OUT/client/app-log.canary.txt" || true
 }
 # ITG-03's recovery record: the server's own connection-loss lines.
 losses() { grep -c '"kind":"connection-lose"' "$EVENTS" 2>/dev/null || true; }

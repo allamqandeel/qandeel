@@ -23,6 +23,7 @@ const SERVER = 'apps/api/scripts/s8b-06-cp3-device-proof-server.ts';
 const COMMANDS = 'apps/mobile/src/voice-call/__validation__/s806cp3-call-commands.ts';
 const ROOT = 'apps/mobile/src/voice-call/__validation__/S806Cp3ProofRoot.tsx';
 const PROBE = 'apps/mobile/src/voice-call/__validation__/s806cp3-attention-probe.ts';
+const TRACE = 'apps/mobile/src/voice-call/__validation__/s806cp3-call-trace.ts';
 const CHECKS = 'scripts/ios-targeted-gate/attention-checks.mjs';
 const FLOWS = ['itg-call-launch.yaml', 'itg-call-tap.yaml', 'itg-call-visible.yaml', 'itg-call-gone.yaml'];
 const CASES = ['ITG-01', 'ITG-02', 'ITG-03', 'ITG-07', 'ITG-08', 'ITG-04', 'ITG-09', 'ITG-05', 'ITG-06'];
@@ -35,6 +36,7 @@ const tree = () => ({
   commands: read(COMMANDS),
   root: read(ROOT),
   probe: read(PROBE),
+  trace: read(TRACE),
   checks: read(CHECKS),
   flows: FLOWS.map((f) => read(`apps/mobile/.maestro/${f}`)).join('\n---\n'),
 });
@@ -45,7 +47,7 @@ function prPaths(workflow) {
   return block ? [...block[1].matchAll(/-\s+'([^']+)'/gu)].map((m) => m[1]) : [];
 }
 
-export function violations({ gate, runner, world, server, flows, commands, root, probe, checks }) {
+export function violations({ gate, runner, world, server, flows, commands, root, probe, checks, trace }) {
   const out = [];
   const s = server;
   const paths = prPaths(gate);
@@ -86,8 +88,22 @@ export function violations({ gate, runner, world, server, flows, commands, root,
   if (!/\[ "\$TURN" -ne 2 \] \|\| fail ITG-03 "a second connection loss/u.test(r)) out.push('a second connection loss does not fail ITG-03');
   if (!/if \[ -n "\$RECOVERED" \]; then\n\s+record ITG-03 "PASS AFTER RECOVERY"/u.test(r)) out.push('a recovered ITG-03 is not recorded PASS AFTER RECOVERY');
   if (!/wait_turn 120 03-attempt-1 "\$BEFORE"/u.test(r) || !/> "\$OUT\/host\/03-loss-1\.jsonl"/u.test(r)) out.push('the first attempt\'s evidence is not kept');
-  if (!/^start_client_diagnostics$/mu.test(r) || !/log show --style compact --start "\$CLIENT_LOG_FROM"/u.test(r) || !/^\s+collect_client_log$/mu.test(r)
+  // RECOVERY-01 Task 9.1 (R-7, QAN-BL-CI-04): the relative window with INFO (five runs read zero entries with --start and the
+  // default level), the React Native subsystem, the warning apart from the log, and a status that counts the entries.
+  if (!/^start_client_diagnostics$/mu.test(r) || !/log show --style compact --info --last "\$\{minutes\}m"/u.test(r) || !/^\s+collect_client_log$/mu.test(r)
     || !/client_snapshot "failure-\$1"/u.test(r)) out.push('the client-side diagnostics are missing');
+  if (!r.includes('--predicate \'process == "QANDEEL" OR subsystem == "com.facebook.react.log"\' > "$OUT/client/app-log.txt" 2> "$OUT/client/app-log.err"')
+    || !r.includes('printf \'exit %s\\nentries %s\\nwindow %sm\\n\' "$status" "${entries:-0}" "$minutes" > "$OUT/client/app-log.status"')) {
+    out.push('the client log does not keep its warning apart and count its entries');
+  }
+  // R-7: the call's lifecycle from both sides, as closed enumerations: the server's signals and the closes it chose, and
+  // the app's own stage, notice and unchosen end (the proof root's trace, on the loopback only).
+  if (!s.includes("evidence(operation.startsWith('clock_') ? 'clock-signal' : 'call-signal', { operation, outcome });")) out.push('the call\'s lifecycle signals are not recorded');
+  if (!/evidence\('connection-shut', \{ code: args\[0\] \?\? null, reason: args\[1\] \?\? null, phase: this\.phase \?\? null, epoch: this\.epoch \?\? null \}\)/u.test(s)) out.push('a close the server chose is not recorded with its reason and epoch');
+  if (!s.includes("@Post('call/trace')") || !s.includes("evidence('client-call', { seq: Number(seq), stage, notice, stopped: stopped === 'YES', phoneAt: Number(at) });")
+    || !s.includes("|| !/^[A-Z_]{1,32}$/u.test(stage ?? '') || !/^[A-Z_]{1,32}$/u.test(notice ?? '')) throw new HttpException")) out.push('the app\'s call trace is not received, or not as closed enumerations');
+  if (!/const stopTrace = followProofCallTrace\(\{/u.test(root ?? '') || !/stopTrace\(\);/u.test(root ?? '')) out.push('the call trace is not mounted in the proof root');
+  if (!(trace ?? '').includes('${PROOF_CALL_COMMANDS_BASE}/proof/call/trace?seq=') || /console\./u.test(trace ?? '')) out.push('the call trace does not report to the loopback proof server only');
   // Run 45612961224: ITG-02's tap reached the app and nothing followed, with no client evidence. They start before ITG-01.
   if (!/\nstart_client_diagnostics\nflow itg-call-launch\.yaml launch /u.test(r) || !/\( while :; do pid="\$\(pgrep -x QANDEEL \| head -n 1\)"/u.test(r)) {
     out.push('the client-side diagnostics do not cover the run from ITG-01');
@@ -334,6 +350,13 @@ test('each refusal is real: planted regressions are caught', () => {
     ['the follower dropped from the proof root', plant('root', 'const stopCommands = followProofCallCommands({', 'const stopCommands = (({}) => () => undefined)({')],
     ['the loss epoch dropped', plant('server', ', epoch: this.epoch ?? null });', ' });')],
     ['the app log streamed again', plant('runner', '  CLIENT_LOG_FROM="$(date', '  xcrun simctl spawn "$UDID" log stream --style compact &\n  CLIENT_LOG_FROM="$(date')],
+    ['the client log without INFO', plant('runner', 'log show --style compact --info --last', 'log show --style compact --last')],
+    ['the client log warning mixed into the log again', plant('runner', '> "$OUT/client/app-log.txt" 2> "$OUT/client/app-log.err"', '> "$OUT/client/app-log.txt" 2>&1')],
+    ['the lifecycle signals dropped', plant('server', "evidence(operation.startsWith('clock_') ? 'clock-signal' : 'call-signal', { operation, outcome });", "if (operation.startsWith('clock_')) evidence('clock-signal', { operation, outcome });")],
+    ["the server's closes unrecorded", plant('server', "evidence('connection-shut', {", "void ('connection-shut', {")],
+    ['the trace dropped from the proof root', plant('root', 'const stopTrace = followProofCallTrace({', 'const stopTrace = (({}) => () => undefined)({')],
+    ['the trace sent off the loopback', plant('trace', '${PROOF_CALL_COMMANDS_BASE}/proof/call/trace?seq=', 'http://10.0.2.2:8806/proof/call/trace?seq=')],
+    ['the trace accepting free text', plant('server', "|| !/^[A-Z_]{1,32}$/u.test(stage ?? '') || !/^[A-Z_]{1,32}$/u.test(notice ?? '')) throw new HttpException", "|| false) throw new HttpException")],
     ['the server type-checked beside the simulator', plant('runner', '/bin.js" --transpile-only --project', '/bin.js" --project')],
     ['transpile-only without a type-check', plant('gate', '        run: node node_modules/typescript/bin/tsc -p apps/api/tsconfig.scripts.json --noEmit', '        run: true')],
     ['Spotlight left indexing', plant('gate', '        run: sudo mdutil -a -i off', '        run: true')],
