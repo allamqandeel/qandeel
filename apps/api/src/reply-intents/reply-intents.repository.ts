@@ -21,13 +21,17 @@ export class ReplyIntentsRepository {
     return this.rpc(accessToken, 'read_my_qandeel_capability_availability_v1', { p_session_id: sessionId !== null && UUID.test(sessionId) ? sessionId : null });
   }
 
-  /** `expectedVersion`: the Interaction Preferences version the TURN read (0 for no record), as the closed grammar uses. */
+  /**
+   * `expectedVersion`: the Interaction Preferences version the TURN read (0 for no record), kept with the proposals and
+   * compared on the person's confirmation. `actionAttempted` (v1.2, FIX-5): the reply tried to prepare an action.
+   */
   record(userId: string, sourceTurnId: string, action: { kind: string; params: Record<string, string | number> } | null,
-    preferences: readonly { field: string; value: string; said: string }[], expectedVersion: number): Promise<unknown> {
+    preferences: readonly { field: string; value: string; said: string }[], expectedVersion: number, actionAttempted: boolean): Promise<unknown> {
     if (!UUID.test(userId) || !UUID.test(sourceTurnId)) throw new Error('REPLY_INTENTS_INVALID_IDENTITY');
     if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0) throw new Error('REPLY_INTENTS_INVALID_VERSION');
     return this.serviceApi.rpc<unknown>('server_record_reply_intents_v1', {
       p_user_id: userId, p_source_turn_id: sourceTurnId, p_action: action, p_preferences: preferences, p_expected_version: expectedVersion,
+      p_action_attempted: actionAttempted,
     });
   }
 
@@ -42,6 +46,15 @@ export class ReplyIntentsRepository {
 
   dismiss(accessToken: string, sourceTurnId: string): Promise<unknown> {
     return this.rpc(accessToken, 'dismiss_my_reply_action_v1', { p_source_turn_id: sourceTurnId });
+  }
+
+  /** v1.2 (FIX-1): the person confirms, or sets aside, the preferences a reply proposed. */
+  confirmPreferences(accessToken: string, sourceTurnId: string): Promise<unknown> {
+    return this.rpc(accessToken, 'confirm_my_reply_preferences_v1', { p_source_turn_id: sourceTurnId });
+  }
+
+  dismissPreferences(accessToken: string, sourceTurnId: string): Promise<unknown> {
+    return this.rpc(accessToken, 'dismiss_my_reply_preferences_v1', { p_source_turn_id: sourceTurnId });
   }
 
   bindPreparedWorld(accessToken: string, sourceTurnId: string, commandId: string, name: string | null, purpose: string | null): Promise<unknown> {

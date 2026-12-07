@@ -121,7 +121,7 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
  ['VOICE_REPLY_CHANNEL',new Map([['separate',new Set(['success','malformed','leak'])],['record',new Set(['success',...OPERATION_FAILURES])]])],
  // RECOVERY-01 Task 9: the reply intent channel (a prepared action, standing preferences) - separated by its one parser, and
  // recorded after the reply. Never a person, turn, kind, value or word.
- ['REPLY_INTENTS',new Map([['separate',new Set(['success','malformed','leak'])],['record',new Set(['success',...OPERATION_FAILURES])]])],
+ ['REPLY_INTENTS',new Map([['separate',new Set(['success','malformed','leak','rejected'])],['record',new Set(['success',...OPERATION_FAILURES])]])],
  ['VOICE_LISTEN',new Map([...['start','synthesis','audio','cancel'].map((op):[string,ReadonlySet<string>]=>[op,new Set(['success','replayed','in_progress','refused_expected','overloaded','provider_failure',...OPERATION_FAILURES])]),['sweep',new Set(['success',...OPERATION_FAILURES])]])],
  // S8B-05 (CP1): the live call (0189) - its commands, its lease, its connection's endings and the call sweep. A fenced
  // connection, a protocol violation and an overload are the connection's own outcomes. Never a person, call, epoch, word or byte.

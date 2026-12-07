@@ -86,7 +86,11 @@ export const CONVERSATION_REPLY_ACTION_KINDS = [
 export type ConversationReplyActionKind = typeof CONVERSATION_REPLY_ACTION_KINDS[number];
 export type ConversationReplyActionState = 'PROPOSED' | 'OPENED' | 'DISMISSED';
 /** v1.1: UNGROUNDED — the reply's words were not the person's own, so nothing was saved (never shown as saved). */
-export type ConversationReplyPreferenceOutcome = 'SAVED' | 'UNCHANGED' | 'STALE' | 'UNGROUNDED';
+/**
+ * v1.2 (FIX-1): PROPOSED — offered beneath the reply, nothing changed until the reader confirms it; DISMISSED — set aside.
+ * SAVED / UNCHANGED / STALE are what the reader's confirmation did (STALE: Settings changed since; not applied).
+ */
+export type ConversationReplyPreferenceOutcome = 'PROPOSED' | 'SAVED' | 'UNCHANGED' | 'STALE' | 'DISMISSED' | 'UNGROUNDED';
 /**
  * v1.1: what the server found for a named conversation, topic or part when the reply was prepared — RESOLVED, or
  * UNRESOLVED (a part the person then chooses themselves); null when the kind names nothing.
@@ -101,9 +105,17 @@ export interface ConversationReplyAction {
   readonly resolution: ConversationReplyActionResolution;
 }
 
+export interface ConversationReplyPreference {
+  readonly field: string;
+  readonly value: string;
+  readonly outcome: ConversationReplyPreferenceOutcome;
+}
+
 export interface ConversationReplyIntentsView {
   readonly action: ConversationReplyAction | null;
-  readonly preferences: readonly { readonly field: string; readonly value: string; readonly outcome: ConversationReplyPreferenceOutcome }[];
+  readonly preferences: readonly ConversationReplyPreference[];
+  /** v1.2 (FIX-5): the reply tried to prepare an action and nothing was prepared. Present only when true. */
+  readonly notPrepared?: true;
 }
 
 export type ConversationCallDeliveryState = 'COMPLETE' | 'INTERRUPTED' | 'WITHHELD_TAIL' | 'FAILED';
@@ -322,7 +334,7 @@ export function decodeHistoryResponse(body: unknown): Decoded<ConversationHistor
 
 const ACTION_KINDS: ReadonlySet<unknown> = new Set(CONVERSATION_REPLY_ACTION_KINDS);
 const ACTION_STATES: ReadonlySet<unknown> = new Set(['PROPOSED', 'OPENED', 'DISMISSED']);
-const PREFERENCE_OUTCOMES: ReadonlySet<unknown> = new Set(['SAVED', 'UNCHANGED', 'STALE', 'UNGROUNDED']);
+const PREFERENCE_OUTCOMES: ReadonlySet<unknown> = new Set(['PROPOSED', 'SAVED', 'UNCHANGED', 'STALE', 'DISMISSED', 'UNGROUNDED']);
 const PARAM_KEYS: ReadonlySet<string> = new Set(['name', 'purpose', 'title', 'text', 'part', 'exchanges', 'topic']);
 const RESOLUTIONS: ReadonlySet<unknown> = new Set(['RESOLVED', 'UNRESOLVED', null]);
 
@@ -346,13 +358,24 @@ export function decodeReplyIntents(value: unknown): ConversationReplyIntentsView
     }
     action = { kind: raw.kind as ConversationReplyActionKind, params, state: raw.state as ConversationReplyActionState, resolution: resolution as ConversationReplyActionResolution };
   }
-  const preferences: { field: string; value: string; outcome: ConversationReplyPreferenceOutcome }[] = [];
-  for (const item of value.preferences) {
+  const preferences = decodeReplyPreferences(value.preferences);
+  if (preferences === undefined) return undefined;
+  // v1.2 (FIX-5): "not prepared" stands only with no action (both at once is never shown).
+  const notPrepared = value.notPrepared === true && action === null;
+  if (value.notPrepared !== undefined && value.notPrepared !== true) return undefined;
+  if (action === null && preferences.length === 0 && !notPrepared) return undefined;
+  return notPrepared ? { action, preferences, notPrepared: true } : { action, preferences };
+}
+
+/** The reply's preferences with what each did, or undefined when anything is not exactly that shape. */
+export function decodeReplyPreferences(value: unknown): ConversationReplyPreference[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const preferences: ConversationReplyPreference[] = [];
+  for (const item of value) {
     if (!isRecord(item) || !isText(item.field) || !isText(item.value) || !PREFERENCE_OUTCOMES.has(item.outcome)) return undefined;
     preferences.push({ field: item.field, value: item.value, outcome: item.outcome as ConversationReplyPreferenceOutcome });
   }
-  if (action === null && preferences.length === 0) return undefined;
-  return { action, preferences };
+  return preferences;
 }
 
 export class ConversationTurnApiClient {

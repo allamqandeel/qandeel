@@ -14,7 +14,10 @@
  * where every invitation, draft, Replay or export keeps its own confirmation. Nothing here is a URL, a command or a query:
  * an answer this client does not recognize is FAILED, and nothing is opened.
  */
-import { CONVERSATION_REPLY_ACTION_KINDS, type ConversationReplyActionKind, type ConversationReplyActionResolution } from './conversation-turn-api';
+import {
+  CONVERSATION_REPLY_ACTION_KINDS, decodeReplyPreferences,
+  type ConversationReplyActionKind, type ConversationReplyActionResolution, type ConversationReplyPreference,
+} from './conversation-turn-api';
 import type { RuntimeHttpFetch } from './conversation-session-api';
 
 export type ReplyActionOpenOutcome =
@@ -99,6 +102,9 @@ export function decodeReplyActionOpen(body: unknown): ReplyActionOpenOutcome {
         : replay && params.part === 'topic'
           ? (resolution === 'RESOLVED' && targetSessionId !== null && topicId !== null && range !== null)
             || (resolution === 'UNRESOLVED' && targetSessionId === null && topicId === null && range === null)
+          // v1.2 (FIX-3): the reader's reference did not say which part: no range, the reader chooses it.
+          : replay && params.part === 'choose'
+            ? resolution === 'UNRESOLVED' && targetSessionId === null && targetPosition === null && topicId === null && range === null
           : resolution === null && targetSessionId === null && targetPosition === null && topicId === null && range === null;
   if (!consistent) return { kind: 'FAILED' };
   return {
@@ -122,6 +128,11 @@ export function decodePreparedWorlds(body: unknown): readonly PreparedWorld[] | 
   }
   return out;
 }
+
+/** v1.2 (FIX-1): the reader's decision on a reply's proposed preferences, as the server answered it. */
+export type ReplyPreferencesSettlement =
+  | { readonly kind: 'SETTLED'; readonly preferences: readonly ConversationReplyPreference[] }
+  | { readonly kind: 'GONE' | 'FAILED' };
 
 export class ReplyActionApiClient {
   constructor(private readonly config: ReplyActionApiConfig) {}
@@ -160,6 +171,21 @@ export class ReplyActionApiClient {
     if (!UUID.test(sourceTurnId)) return false;
     const answer = await this.post(`/qandeel-actions/${sourceTurnId}/prepared-world/settle`, { outcome });
     return isRecord(answer.body) && answer.body.outcome === 'SETTLED';
+  }
+
+  /**
+   * v1.2 (FIX-1): the reader confirms (`confirm`) or sets aside (`dismiss`) the preferences a reply proposed. SETTLED with
+   * what each now is (the server's answer, never assumed); GONE when there is nothing to settle; FAILED otherwise.
+   */
+  async settlePreferences(sourceTurnId: string, decision: 'confirm' | 'dismiss'): Promise<ReplyPreferencesSettlement> {
+    if (!UUID.test(sourceTurnId)) return { kind: 'GONE' };
+    const answer = await this.post(`/qandeel-actions/${sourceTurnId}/preferences/${decision}`);
+    if (answer.status === 404) return { kind: 'GONE' };
+    if (!isRecord(answer.body)) return { kind: 'FAILED' };
+    const expected = decision === 'confirm' ? 'CONFIRMED' : 'DISMISSED';
+    const preferences = decodeReplyPreferences(answer.body.preferences);
+    if ((answer.body.outcome !== expected && answer.body.outcome !== 'ALREADY_SETTLED') || preferences === undefined) return { kind: 'FAILED' };
+    return { kind: 'SETTLED', preferences };
   }
 
   /** True once the server holds the action set aside. */

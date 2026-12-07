@@ -1,8 +1,13 @@
 # QANDEEL RECOVERY-01 Task 9 — Identity, Capability Awareness & Personal Adaptation: Controlled Amendment v1.0
 
-**Status (v1.1):** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (Implementation Directive v1.0 and Corrective &
+**Status (v1.2):** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (Implementation Directive v1.0, Corrective &
+Completion Directive v1.1 and Final Targeted Correction & Acceptance Directive v1.2, 2026-12-07) — v1.2 IMPLEMENTED ON ONE
+BRANCH — TARGETED PAID VALIDATION RUN — COPY GATE OPEN — NOT MERGED — NOT EFFECTIVE`. §7 records the v1.2 changes and binds
+over §1 – §4 and §6 where it says so; §6 is kept as the v1.1 text and §1 – §5 as the v1.0 text.
+
+**v1.1 status (history):** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (Implementation Directive v1.0 and Corrective &
 Completion Directive v1.1, 2026-12-07) — v1.1 IMPLEMENTED ON ONE BRANCH — PAID VALIDATION RUN — COPY GATE OPEN — NOT MERGED —
-NOT EFFECTIVE`. §6 records the v1.1 changes and binds over §1 – §4 where it says so; §1 – §5 are kept as the v1.0 text.
+NOT EFFECTIVE`.
 
 **v1.0 status (history):** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (RECOVERY-01 Task 9 Implementation Directive v1.0,
 2026-12-07) — IMPLEMENTED ON ONE BRANCH — COPY GATE OPEN — PAID VALIDATION PLANNED, NOT RUN — NOT MERGED — NOT EFFECTIVE`.
@@ -98,3 +103,21 @@ Evidence: the record §16.
 
 Copy: every changed or new row is PROPOSED (record §16.4). Unchanged by v1.1: providers and models (Luna,
 text-embedding-3-small, Speechmatics, Gemini TTS, Cruz), every launch gate, publishing NOT_RELEASED, Matching enrollment.
+
+## 7. v1.2 — the Final Targeted Correction round (binds over §1 – §4 and §6 where stated)
+
+The Product Owner's directive v1.2 (2026-12-07). Accepted and not reopened: Shared continuity, the prepared settings
+proposal, grounded Replay, navigation, the quiet call line, the universal identity, the Matching audit, CORE 14, FULL
+self-knowledge. Evidence: the record §17.
+
+| Provision | v1.1 (§6) | v1.2 |
+|---|---|---|
+| A semantic preference (`[[pref:…]]`) | Saved when the cited words are the person's own and ask for the change to last | **Never saved by the reply.** Grounded → PROPOSED, shown beneath the reply; saved only when the person confirms it there (`confirm_my_reply_preferences_v1`, through the one 0153 core against the turn's preference version: SAVED / UNCHANGED / STALE, exactly once); dismissed → DISMISSED; ungrounded → never shown. Values from the closed set only (`preference_value_ok_v1`). The exact-phrase closed grammar (IP-IMP-01 CA-1) stays direct |
+| An invalid marker | One broken line withholds the whole reply | A marker opener at a word boundary whose marker is invalid ends the reply there: the reply before it is released; the marker is rejected (never executed, persisted, shown, spoken or remembered; content-free `rejected` telemetry). An opener inside a word stays MALFORMED (fail closed) |
+| `PUBLIC_DRAFT` text | ≤ 500, one paragraph | **≤ 2,000, paragraphs allowed** (never a `|` or a bracket); marker content ≤ 2,400, hold ≤ 2,420 |
+| Replay / video part | whole, recent, or a topic name resolved by the server | Also `part: choose` (UNRESOLVED, no range: the person chooses). A `part: topic` whose topic the person's own message does not name becomes `choose` in the writer; a topic the reply picked is never presented as resolved. A resolved topic keeps the person's own name for it |
+| Memory claims | — | Remember / correct / forget stay the deterministic memory control's (before the model; words from the committed outcome). A model reply never says or promises that something was remembered, corrected or forgotten (CAP-06) |
+| "Prepared" claims | — | An attempted action the app could not prepare is recorded and shown as "nothing was prepared" (`action_not_prepared`); the reply's words never say ready, opened, saved or done. No buffering, no extra model call, no text replacement |
+
+Copy: the changed and new rows are PROPOSED (record §17.4). Unchanged by v1.2: providers and models, the live-call bounds
+(Task 9.1's), every launch gate, publishing NOT_RELEASED, Matching.

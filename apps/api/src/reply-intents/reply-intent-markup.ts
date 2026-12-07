@@ -11,13 +11,16 @@
  * and, on the spoken paths, IN FRONT of the speech parser (speech-markup.ts), so an intent marker is never shown, spoken,
  * stored with the reply, put in the model's history or read by any intelligence.
  *
- * The same certainty rules as the speech channel (S8B-04 CP1 brief C, RECOVERY-01 Task 8):
+ * The certainty rules (S8B-04 CP1 brief C, RECOVERY-01 Task 8), as v1.2 (FIX-2) narrowed rule 3:
  *   1. Only a marker PROVEN to be one is removed: an exact opener (`[[act:` / `[[pref:`, case sensitive), content of
- *      1–700 characters with no line break or bracket, and its own `]]`. Any other `[[` is the reply's own text.
+ *      1–2400 characters with no bracket (v1.2: line breaks allowed, so a drafted text may have paragraphs), and its own
+ *      `]]`. Any other `[[` is the reply's own text.
  *   2. A removal never merges two words: a marker with a letter or digit on both sides makes the reply MALFORMED.
- *   3. An opener left without its closing fails CLOSED (MALFORMED: the caller withholds the reply exactly like any other
- *      withheld output — nothing stored or shown, no extra call, no substitute wording) — except the one certain case: an
- *      opener at the very END of the whole reply (the stream ended inside the marker). It is removed and yields nothing.
+ *   3. v1.2: an opener that is never proven a marker (no closing, too long, a bracket inside) ENDS the visible reply when it
+ *      stands at a word boundary: the opener and everything after it are internal and removed, nothing of it is acted on
+ *      (it counts as a rejected marker), and the reply before it is delivered. The intent channel only ever ends a reply,
+ *      so what follows an opener is never released as text. An opener INSIDE a word still fails CLOSED (MALFORMED: the
+ *      caller withholds the reply exactly like any other withheld output) — there the boundary itself is uncertain.
  *   4. What a removal takes: the marker and ONE horizontal space before it; a marker alone on its line takes the line.
  * The parser reads the marker's SHAPE only. Whether a kind, field or value is acceptable is decided afterwards by the
  * validators against the capability catalogue and the preference vocabulary (reply-intents.ts); an unusable marker is
@@ -25,8 +28,10 @@
  */
 
 const OPENERS = ['[[act:', '[[pref:'] as const;
-const CLOSED_MARKER = /\[\[(act|pref):([^[\]\r\n]{1,700})\]\]/gu;
-const CLOSED_MARKER_AT = /^\[\[(?:act|pref):[^[\]\r\n]{1,700}\]\]/u;
+/** The longest marker content (v1.2: a Public draft's title 100 and text 2000, with the kind and its separators). */
+export const MAX_MARKER_CONTENT = 2400;
+const CLOSED_MARKER = /\[\[(act|pref):([^[\]]{1,2400})\]\]/gu;
+const CLOSED_MARKER_AT = /^\[\[(?:act|pref):[^[\]]{1,2400}\]\]/u;
 const ANY_OPENER = /\[\[(?:act|pref):/u;
 const WORD_CHAR = /[\p{L}\p{N}ً-ْٰ]/u;
 const ACTION_KIND = /^[A-Z][A-Z_]{2,39}$/u;
@@ -36,8 +41,8 @@ const SAID = /^\s*said\s*:(.*)$/u;
 /** The cited words: what the server compares with the person's own message (0233), bounded like its check. */
 export const MAX_SAID_LENGTH = 200;
 
-/** The longest an intent marker may be held while a stream decides it (the longest closed marker is 708). */
-export const REPLY_INTENT_HOLD_LIMIT = 720;
+/** The longest an intent marker may be held while a stream decides it (the longest closed marker is 2408). */
+export const REPLY_INTENT_HOLD_LIMIT = 2420;
 /** At most this many preference markers are kept from one reply (one per preference field). */
 export const MAX_PREFERENCE_MARKERS = 4;
 
@@ -58,6 +63,11 @@ export interface ReplyIntents {
   /** The first well-shaped action marker, or null (later ones are removed and ignored). */
   readonly action: RawActionIntent | null;
   readonly preferences: readonly RawPreferenceIntent[];
+  /**
+   * v1.2 (FIX-5): action markers the reply wrote that could not be used (ill-shaped, or a tail never proven a marker).
+   * With no usable action, the app tells the person that nothing was prepared, rather than leave a claim standing.
+   */
+  readonly rejectedActions?: number;
 }
 
 export interface ReplyIntentCounts {
@@ -152,19 +162,18 @@ export function stripReplyIntentMarkup(raw: string, options: { readonly final?: 
   let truncatedTail = 0;
   const leftover = out.search(ANY_OPENER);
   if (leftover >= 0) {
-    // Rule 3: the one certain unclosed case is an opener at the very end of the WHOLE reply, with nothing after it that
-    // could not belong to a marker (no line break, no bracket).
-    const tail = out.slice(leftover);
-    const lastOpener = Math.max(...OPENERS.map((o) => out.lastIndexOf(o)));
-    if (!final || lastOpener !== leftover || /[\r\n[\]]/u.test(tail.slice(2))) return { kind: 'MALFORMED', reason: 'UNCLOSED_MARKER' };
-    out = out.slice(0, leftover).replace(/[ \t]*(\r?\n)?[ \t]*$/u, '');
+    // Rule 3 (v1.2): an opener at a word boundary ends the visible reply; inside a word, the boundary is uncertain.
+    if (!final || isWordChar(leftover > 0 ? out[leftover - 1] : undefined)) return { kind: 'MALFORMED', reason: 'UNCLOSED_MARKER' };
+    if (out.startsWith('[[act:', leftover)) ignoredActions += 1;
+    else ignoredPreferences += 1;
+    out = out.slice(0, leftover).replace(/\s+$/u, '');
     truncatedTail = 1;
     markers += 1;
   }
   return {
     kind: 'OK',
     text: out,
-    intents: { action, preferences },
+    intents: ignoredActions > 0 ? { action, preferences, rejectedActions: ignoredActions } : { action, preferences },
     counts: { markers, ignoredActions, ignoredPreferences, truncatedTail },
   };
 }

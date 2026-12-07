@@ -20,6 +20,7 @@ import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-
 import { estimateInputTokens } from '../model-router/input-token-estimate';
 import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
 import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES, type TurnCapabilities } from '../reply-intents/reply-intents.service';
+import { actionAttempted } from '../reply-intents/reply-intents';
 
 /** S8B-05 CP2 (contract §5, L1): the live call's own streaming router (REALTIME); null where no call reply may be generated. */
 export const LIVE_CALL_MODEL_ROUTER = Symbol('LIVE_CALL_MODEL_ROUTER');
@@ -312,7 +313,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       // fail-soft: the reply stands. Retrieval forms nothing; the record is read only once the half completed.
       await this.recordReadingSupply(request.userTurnId, hypothesis, assembled.request.hypothesisContext !== undefined);
       // RECOVERY-01 Task 9: what the reply prepared waits in the conversation (no call protocol change); best effort.
-      if (this.replyIntents && (streamed.intents.action !== null || streamed.intents.preferences.length > 0)) {
+      if (this.replyIntents && (actionAttempted(streamed.intents) || streamed.intents.preferences.length > 0)) {
         await this.replyIntents.record(request.userId, request.userTurnId, streamed.intents, capabilities.states, safety.disposition === 'GUIDED', preferenceVersion);
       }
       return { kind: 'COMPLETE', stages, context };

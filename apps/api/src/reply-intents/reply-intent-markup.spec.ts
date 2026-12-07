@@ -43,15 +43,23 @@ describe('reply intent markup', () => {
   it('removes a malformed marker shape and acts on nothing', () => {
     const result = ok('x [[act:open world]] [[pref:humour]]');
     expect(result.text).toBe('x');
-    expect(result.intents).toEqual({ action: null, preferences: [] });
+    // v1.2 (FIX-5): the unusable action is counted on the intents, so the app can say nothing was prepared.
+    expect(result.intents).toEqual({ action: null, preferences: [], rejectedActions: 1 });
     expect(result.counts.ignoredActions).toBe(1);
     expect(result.counts.ignoredPreferences).toBe(1);
   });
 
-  it('fails closed on a marker inside a word and on an unclosed opener before the end', () => {
+  it('fails closed on a marker inside a word, on an unclosed opener inside a word and on an undecided prefix', () => {
     expect(stripReplyIntentMarkup('ab[[act:OPEN_MY_WORLD]]cd')).toEqual({ kind: 'MALFORMED', reason: 'MARKER_INSIDE_WORD' });
-    expect(stripReplyIntentMarkup('x [[act:OPEN_MY_WORLD\nmore')).toEqual({ kind: 'MALFORMED', reason: 'UNCLOSED_MARKER' });
+    expect(stripReplyIntentMarkup('ab[[act:OPEN_MY_WORLD\nmore')).toEqual({ kind: 'MALFORMED', reason: 'UNCLOSED_MARKER' });
     expect(stripReplyIntentMarkup('x [[act:OPEN_MY_WORLD', { final: false })).toEqual({ kind: 'MALFORMED', reason: 'UNCLOSED_MARKER' });
+  });
+
+  it('v1.2: an unclosed opener at a word boundary ends the reply: the reply before it stands, nothing of it is used', () => {
+    const result = ok('x [[act:OPEN_MY_WORLD\nmore');
+    expect(result.text).toBe('x');
+    expect(result.intents).toEqual({ action: null, preferences: [], rejectedActions: 1 });
+    expect(result.counts).toEqual({ markers: 1, ignoredActions: 1, ignoredPreferences: 0, truncatedTail: 1 });
   });
 
   it('drops an opener left unclosed at the very end of the whole reply (the stream ended inside it)', () => {
@@ -59,6 +67,7 @@ describe('reply intent markup', () => {
     expect(result.text).toBe('تمام.');
     expect(result.counts.truncatedTail).toBe(1);
     expect(result.intents.action).toBeNull();
+    expect(result.intents.rejectedActions).toBe(1);
   });
 
   it('parses action and preference content by shape only', () => {

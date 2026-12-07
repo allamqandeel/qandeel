@@ -6,7 +6,17 @@
 -- docs/e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md; the controlled amendment
 -- is docs/canonical-authority/connected-worlds-v2/architecture/
 -- QANDEEL_RECOVERY-01_TASK-09_IDENTITY_CAPABILITIES_ADAPTATION_CONTROLLED_AMENDMENT_v1.0.md. This migration was never merged
--- or applied anywhere; the v1.1 corrective round revised it in place (record §16).
+-- or applied anywhere; the v1.1 corrective round revised it in place (record §16), and so did the v1.2 Final Targeted
+-- Correction (the Product Owner's directive v1.2, 2026-12-07; record §17):
+--   * FIX-1: a standing preference a reply proposes is never applied by the writer: it is PROPOSED, offered beneath the
+--     reply, and applied only by the person's confirmation (confirm_my_reply_preferences_v1, the one 0153 core, against
+--     the version the TURN read), or set aside (dismiss_my_reply_preferences_v1). The exact IP-IMP-01 phrases stay direct.
+--   * FIX-2: the Public draft's text is 1..2000 characters again, with paragraphs (line breaks only).
+--   * FIX-3: a Replay / video part may be `choose` (the reference did not say which: the person chooses); a topic part
+--     whose topic the person's own message does not name becomes `choose` (never a topic the reply picked); a resolved
+--     topic is kept under the person's own name for it.
+--   * FIX-5: an action the reply tried to prepare but that could not be prepared is recorded as NOT PREPARED, so the
+--     person is told so instead of being left with the reply's claim.
 --
 -- ## What is added
 --
@@ -29,10 +39,10 @@
 --        * a named topic → that topic (the person's rename, else QANDEEL's name; one exact or contained match, this
 --          conversation's topics first; never a guess: none or several is UNRESOLVED) → its units' turns in the
 --          conversation it was discussed in → the Replay range of those exchanges, or that conversation and moment;
---      and applies each preference through the ONE write core interaction_preference_private.apply_v1 (0153),
---      version-checked against the version the TURN read (the same compare-and-set the IP-IMP-01 command path uses, so a
---      Settings choice made after the person's message is never overwritten), and only when the words the reply cites
---      ("said") are the person's own words in THIS message.
+--      and records each preference as PROPOSED only when the words the reply cites ("said") are the person's own words in
+--      THIS message (v1.2: applied only on the person's confirmation, through the ONE write core
+--      interaction_preference_private.apply_v1 (0153), version-checked against the version the TURN read — the same
+--      compare-and-set the IP-IMP-01 command path uses, so a Settings choice made since is never overwritten).
 --   D. The owner's doors (by token): list_my_reply_intents_v1 (bounded), open_my_reply_action_v1 (re-reads availability
 --      NOW, and on a live call refuses an action whose reply was not delivered completely), dismiss_my_reply_action_v1,
 --      and the Shared preparation's doors: bind (after the invitation was sent), list (WAITING, or the World id once it
@@ -198,9 +208,29 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = '' AS $$
      AND (p_value #>> '{}') !~ '[[:cntrl:]<>{}\[\]]';
 $$;
 
+-- v1.2 (FIX-2): a text that may hold paragraphs — line breaks (LF) and no other control character or bracket.
+CREATE FUNCTION qandeel_reply_intent_private.multiline_text_ok_v1(p_value jsonb, p_max integer) RETURNS boolean
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = '' AS $$
+  SELECT p_value IS NOT NULL AND pg_catalog.jsonb_typeof(p_value) = 'string'
+     AND char_length(p_value #>> '{}') BETWEEN 1 AND p_max
+     AND (p_value #>> '{}') = pg_catalog.btrim(p_value #>> '{}', E' \n')
+     AND pg_catalog.translate(p_value #>> '{}', E'\n', ' ') !~ '[[:cntrl:]<>{}\[\]]';
+$$;
+
 CREATE FUNCTION qandeel_reply_intent_private.keys_v1(p_params jsonb) RETURNS integer
 LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = '' AS $$
   SELECT count(*)::integer FROM pg_catalog.jsonb_object_keys(p_params);
+$$;
+
+-- v1.2 (FIX-1): the writer no longer applies a preference (the person's confirmation does, through 0153), so it refuses
+-- an unknown value itself: 0153 apply_v1's closed set, word for word (the verifier holds the two equal).
+CREATE FUNCTION qandeel_reply_intent_private.preference_value_ok_v1(p_field text, p_value text) RETURNS boolean
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = '' AS $$
+  SELECT coalesce(((p_field = 'REPLY_LENGTH' AND p_value IN ('DEFAULT', 'ALWAYS_BRIEF'))
+       OR (p_field = 'REPLY_LANGUAGE' AND p_value IN ('DEFAULT', 'EGYPTIAN_ARABIC', 'MODERN_STANDARD_ARABIC',
+             'LEVANTINE_ARABIC', 'GULF_ARABIC', 'MAGHREBI_ARABIC', 'ENGLISH'))
+       OR (p_field = 'HUMOUR' AND p_value IN ('DEFAULT', 'WELCOME', 'DECLINED'))
+       OR (p_field = 'EXPLANATION_STYLE' AND p_value IN ('DEFAULT', 'SIMPLER', 'DIRECT', 'SIMPLER_AND_DIRECT'))), false);
 $$;
 
 CREATE FUNCTION qandeel_reply_intent_private.action_valid_v1(p_kind text, p_params jsonb) RETURNS boolean
@@ -219,9 +249,11 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = '' AS $$
        WHEN p_kind = 'PUBLIC_DRAFT'
          THEN qandeel_reply_intent_private.keys_v1(p_params) = 2
           AND qandeel_reply_intent_private.text_ok_v1(p_params -> 'title', 100)
-          AND qandeel_reply_intent_private.text_ok_v1(p_params -> 'text', 500)
+          AND qandeel_reply_intent_private.multiline_text_ok_v1(p_params -> 'text', 2000)
        WHEN p_kind IN ('REPLAY', 'VIDEO_EXPORT')
          THEN (p_params = '{"part": "whole"}'::jsonb)
+           -- v1.2 (FIX-3): the person's reference does not say which part: they choose it themselves.
+           OR (p_params = '{"part": "choose"}'::jsonb)
            OR (qandeel_reply_intent_private.keys_v1(p_params) = 2
                AND p_params ->> 'part' = 'recent'
                AND pg_catalog.jsonb_typeof(p_params -> 'exchanges') = 'number'
@@ -276,7 +308,14 @@ CREATE TABLE public.qandeel_reply_intents (
   shared_purpose text,
   shared_command_ids uuid[] NOT NULL DEFAULT ARRAY[]::uuid[],
   shared_state text,
+  -- v1.2 (FIX-1): a preference the reply proposed is PROPOSED until the person confirms it (then SAVED / UNCHANGED /
+  -- STALE through the 0153 core) or sets it aside (DISMISSED); UNGROUNDED is never offered. `preference_version`: the
+  -- Interaction Preferences version the TURN read, against which a confirmation is compared (a newer change wins).
   preference_outcomes jsonb NOT NULL DEFAULT '[]'::jsonb,
+  preference_version integer,
+  -- v1.2 (FIX-5): the reply tried to prepare an action that could not be prepared (an unusable marker, a target that
+  -- names nothing certain): the person is told nothing was prepared, rather than left with the reply's claim.
+  action_not_prepared boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT qandeel_reply_intents_pk PRIMARY KEY (source_turn_id),
@@ -302,6 +341,8 @@ CREATE TABLE public.qandeel_reply_intents (
          AND target_thread_id IS NOT NULL AND replay_first_turn_id IS NULL
       WHEN action_kind IN ('REPLAY', 'VIDEO_EXPORT') AND action_params ->> 'part' = 'whole'
         THEN resolution IS NULL AND target_session_id IS NULL AND replay_first_turn_id IS NULL
+      WHEN action_kind IN ('REPLAY', 'VIDEO_EXPORT') AND action_params ->> 'part' = 'choose'
+        THEN resolution = 'UNRESOLVED' AND target_session_id IS NULL AND target_thread_id IS NULL AND replay_first_turn_id IS NULL
       WHEN action_kind IN ('REPLAY', 'VIDEO_EXPORT') AND action_params ->> 'part' = 'recent'
         THEN resolution = 'RESOLVED' AND target_session_id = session_id AND replay_first_turn_id IS NOT NULL
          AND target_thread_id IS NULL
@@ -323,9 +364,12 @@ CREATE TABLE public.qandeel_reply_intents (
       ELSE shared_state IS NULL AND shared_name IS NULL AND shared_purpose IS NULL AND cardinality(shared_command_ids) = 0
     END),
   CONSTRAINT qandeel_reply_intents_preferences_check CHECK (
-    pg_catalog.jsonb_typeof(preference_outcomes) = 'array' AND pg_catalog.jsonb_array_length(preference_outcomes) <= 4),
+    pg_catalog.jsonb_typeof(preference_outcomes) = 'array' AND pg_catalog.jsonb_array_length(preference_outcomes) <= 4
+    AND (pg_catalog.jsonb_array_length(preference_outcomes) = 0) = (preference_version IS NULL)
+    AND (preference_version IS NULL OR preference_version >= 0)),
+  CONSTRAINT qandeel_reply_intents_not_prepared_check CHECK (NOT action_not_prepared OR action_kind IS NULL),
   CONSTRAINT qandeel_reply_intents_not_empty_check CHECK (
-    action_kind IS NOT NULL OR pg_catalog.jsonb_array_length(preference_outcomes) > 0)
+    action_kind IS NOT NULL OR action_not_prepared OR pg_catalog.jsonb_array_length(preference_outcomes) > 0)
 );
 CREATE INDEX qandeel_reply_intents_session_idx ON public.qandeel_reply_intents (session_id, user_id);
 CREATE INDEX qandeel_reply_intents_user_idx ON public.qandeel_reply_intents (user_id);
@@ -338,10 +382,14 @@ CREATE INDEX qandeel_reply_intents_shared_idx ON public.qandeel_reply_intents (u
 --    p_action: null, or {"kind": KIND, "params": {...}}; p_preferences: an array of at most 4 {"field", "value", "said"}
 --    with distinct fields; p_expected_version: the Interaction Preferences version the TURN read (0 for no record). The
 --    API validated both against the catalogue and the 0153 vocabulary; they are re-checked here.
+--    v1.2: p_action_attempted — the reply wrote an action marker the API could not use (FIX-5). A preference is never
+--    applied here: a grounded one is PROPOSED, for the person to confirm (FIX-1).
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE FUNCTION public.server_record_reply_intents_v1(
-  p_user_id uuid, p_source_turn_id uuid, p_action jsonb, p_preferences jsonb, p_expected_version integer)
-RETURNS TABLE (outcome text, action_kind text, action_params jsonb, action_state text, resolution text, preference_outcomes jsonb)
+  p_user_id uuid, p_source_turn_id uuid, p_action jsonb, p_preferences jsonb, p_expected_version integer,
+  p_action_attempted boolean DEFAULT false)
+RETURNS TABLE (outcome text, action_kind text, action_params jsonb, action_state text, resolution text, preference_outcomes jsonb,
+               action_not_prepared boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_turn public.conversation_turns;
@@ -359,11 +407,11 @@ DECLARE
   v_words text;
   v_outcomes jsonb := '[]'::jsonb;
   v_pref jsonb;
-  v_expected integer := p_expected_version;
-  v_applied text;
-  v_version integer;
+  v_not_prepared boolean := p_action IS NULL AND coalesce(p_action_attempted, false);
+  v_name text;
 BEGIN
   IF p_user_id IS NULL OR p_source_turn_id IS NULL OR p_expected_version IS NULL OR p_expected_version < 0
+     OR p_action_attempted IS NULL
      OR (p_action IS NOT NULL AND (pg_catalog.jsonb_typeof(p_action) <> 'object'
          OR qandeel_reply_intent_private.keys_v1(p_action) <> 2
          OR pg_catalog.jsonb_typeof(p_action -> 'kind') <> 'string'
@@ -374,10 +422,11 @@ BEGIN
                  WHERE pg_catalog.jsonb_typeof(e.p) <> 'object'
                     OR qandeel_reply_intent_private.keys_v1(e.p) <> 3
                     OR pg_catalog.jsonb_typeof(e.p -> 'field') <> 'string' OR pg_catalog.jsonb_typeof(e.p -> 'value') <> 'string'
+                    OR NOT qandeel_reply_intent_private.preference_value_ok_v1(e.p ->> 'field', e.p ->> 'value')
                     OR NOT qandeel_reply_intent_private.text_ok_v1(e.p -> 'said', 200))
      OR (SELECT count(DISTINCT e.p ->> 'field') FROM pg_catalog.jsonb_array_elements(p_preferences) e(p))
         <> pg_catalog.jsonb_array_length(p_preferences)
-     OR (p_action IS NULL AND pg_catalog.jsonb_array_length(p_preferences) = 0) THEN
+     OR (p_action IS NULL AND pg_catalog.jsonb_array_length(p_preferences) = 0 AND NOT p_action_attempted) THEN
     RAISE EXCEPTION 'QANDEEL_REPLY_INTENTS_INVALID' USING ERRCODE = '22023';
   END IF;
 
@@ -395,14 +444,14 @@ BEGIN
                       AND EXISTS (SELECT 1 FROM public.conversation_turns a
                                    WHERE a.source_turn_id = p_source_turn_id AND a.user_id = p_user_id
                                      AND a.role = 'ASSISTANT' AND a.status = 'COMPLETED') END) THEN
-    RETURN QUERY SELECT 'SOURCE_NOT_READY'::text, NULL::text, NULL::jsonb, NULL::text, NULL::text, NULL::jsonb; RETURN;
+    RETURN QUERY SELECT 'SOURCE_NOT_READY'::text, NULL::text, NULL::jsonb, NULL::text, NULL::text, NULL::jsonb, NULL::boolean; RETURN;
   END IF;
 
   -- First write wins: a retry answers what was recorded and changes nothing.
   SELECT * INTO v_row FROM public.qandeel_reply_intents r WHERE r.source_turn_id = p_source_turn_id;
   IF FOUND THEN
     RETURN QUERY SELECT 'ALREADY_RECORDED'::text, v_row.action_kind, v_row.action_params, v_row.action_state,
-                        v_row.resolution, v_row.preference_outcomes;
+                        v_row.resolution, v_row.preference_outcomes, v_row.action_not_prepared;
     RETURN;
   END IF;
 
@@ -428,10 +477,19 @@ BEGIN
       INTO v_first, v_last;
     -- Nothing before this exchange: there is no range to prepare; the action is not recorded.
     IF v_first IS NULL OR v_last IS NULL THEN
-      v_kind := NULL; v_params := NULL; v_first := NULL; v_last := NULL;
+      v_kind := NULL; v_params := NULL; v_first := NULL; v_last := NULL; v_not_prepared := true;
     ELSE
       v_target_session := v_turn.session_id; v_resolution := 'RESOLVED';
     END IF;
+  END IF;
+
+  -- v1.2 (FIX-3): a Replay / video part is a topic only when the person's own message names it — the same grounding the
+  -- preferences use (the words compared as norm_v1 reads them). A topic the reply chose for a reference that did not name
+  -- one ("that part") is never presented as resolved: the person chooses the part themselves.
+  IF v_kind IN ('REPLAY', 'VIDEO_EXPORT') AND v_params ->> 'part' = 'topic'
+     AND (char_length(qandeel_reply_intent_private.norm_v1(v_params ->> 'topic')) < 2
+          OR strpos(qandeel_reply_intent_private.norm_v1(v_turn.content), qandeel_reply_intent_private.norm_v1(v_params ->> 'topic')) = 0) THEN
+    v_params := '{"part": "choose"}'::jsonb;
   END IF;
 
   -- A named topic (OPEN_CONVERSATION / OPEN_TOPIC, or the part of a Replay): the ONE topic it means, in the person's data.
@@ -463,6 +521,7 @@ BEGIN
       -- A target that names nothing certain is not prepared at all (the brain was told to ask instead).
       IF v_target_thread IS NULL OR v_target_sp IS NULL THEN
         v_kind := NULL; v_params := NULL; v_target_session := NULL; v_target_sp := NULL; v_target_thread := NULL;
+        v_not_prepared := true;
       ELSE
         v_resolution := 'RESOLVED';
       END IF;
@@ -473,40 +532,49 @@ BEGIN
     ELSE
       v_resolution := 'RESOLVED';
     END IF;
+    -- v1.2 (FIX-3): a resolved topic is shown by the person's own name for it (their rename, else QANDEEL's), never by
+    -- the words the reply used: what the person sees beneath the reply is what the server resolved.
+    IF v_kind IS NOT NULL AND v_resolution = 'RESOLVED' AND v_target_thread IS NOT NULL THEN
+      SELECT pg_catalog.btrim(pg_catalog.left(n.name, 60)) INTO v_name
+        FROM qandeel_reply_intent_private.topic_names_v1(p_user_id) n WHERE n.thread_id = v_target_thread;
+      IF qandeel_reply_intent_private.text_ok_v1(pg_catalog.to_jsonb(v_name), 60) THEN
+        v_params := pg_catalog.jsonb_set(v_params, '{topic}', pg_catalog.to_jsonb(v_name));
+      END IF;
+    END IF;
+  END IF;
+  -- v1.2 (FIX-3): the person said a part without saying which: no range, the person chooses it.
+  IF v_kind IN ('REPLAY', 'VIDEO_EXPORT') AND v_params ->> 'part' = 'choose' THEN
+    v_resolution := 'UNRESOLVED';
   END IF;
 
-  -- Each standing preference through the ONE write core, compare-and-set against the version the TURN read, and only
-  -- when the words the reply cites are the person's own words in this message.
+  -- v1.2 (FIX-1): a standing preference the reply proposed is never applied here. It is PROPOSED — offered to the person
+  -- beneath the reply, applied only by their confirmation (confirm_my_reply_preferences_v1, the 0153 core, against the
+  -- version this TURN read) — and only when the words the reply cites are the person's own words in this message.
   v_words := qandeel_reply_intent_private.norm_v1(v_turn.content);
   FOR v_pref IN SELECT e.p FROM pg_catalog.jsonb_array_elements(p_preferences) e(p) LOOP
     v_said := qandeel_reply_intent_private.norm_v1(v_pref ->> 'said');
-    IF char_length(v_said) < 2 OR strpos(v_words, v_said) = 0 THEN
-      v_outcomes := v_outcomes || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
-        'field', v_pref ->> 'field', 'value', v_pref ->> 'value', 'outcome', 'UNGROUNDED'));
-      CONTINUE;
-    END IF;
-    SELECT c.outcome, c.version INTO v_applied, v_version
-      FROM interaction_preference_private.apply_v1(p_user_id, v_pref ->> 'field', v_pref ->> 'value', v_expected) c;
-    IF v_applied = 'SAVED' THEN v_expected := v_version; END IF;
     v_outcomes := v_outcomes || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
-      'field', v_pref ->> 'field', 'value', v_pref ->> 'value', 'outcome', v_applied));
+      'field', v_pref ->> 'field', 'value', v_pref ->> 'value',
+      'outcome', CASE WHEN char_length(v_said) < 2 OR strpos(v_words, v_said) = 0 THEN 'UNGROUNDED' ELSE 'PROPOSED' END));
   END LOOP;
 
-  IF v_kind IS NULL AND pg_catalog.jsonb_array_length(v_outcomes) = 0 THEN
-    RETURN QUERY SELECT 'NOTHING_RECORDED'::text, NULL::text, NULL::jsonb, NULL::text, NULL::text, '[]'::jsonb; RETURN;
+  IF v_kind IS NULL AND NOT v_not_prepared AND pg_catalog.jsonb_array_length(v_outcomes) = 0 THEN
+    RETURN QUERY SELECT 'NOTHING_RECORDED'::text, NULL::text, NULL::jsonb, NULL::text, NULL::text, '[]'::jsonb, false; RETURN;
   END IF;
   INSERT INTO public.qandeel_reply_intents (source_turn_id, user_id, session_id, action_kind, action_params,
                                             target_session_id, target_sp, target_thread_id,
                                             replay_first_turn_id, replay_last_turn_id, resolution, action_state,
-                                            preference_outcomes)
+                                            preference_outcomes, preference_version, action_not_prepared)
   VALUES (p_source_turn_id, p_user_id, v_turn.session_id, v_kind, v_params,
           CASE WHEN v_kind IS NULL THEN NULL ELSE v_target_session END,
           CASE WHEN v_kind IN ('OPEN_CONVERSATION', 'OPEN_TOPIC') THEN v_target_sp END,
           CASE WHEN v_kind IS NULL THEN NULL ELSE v_target_thread END,
           v_first, v_last, CASE WHEN v_kind IS NULL THEN NULL ELSE v_resolution END,
-          CASE WHEN v_kind IS NULL THEN NULL ELSE 'PROPOSED' END, v_outcomes);
+          CASE WHEN v_kind IS NULL THEN NULL ELSE 'PROPOSED' END, v_outcomes,
+          CASE WHEN pg_catalog.jsonb_array_length(v_outcomes) > 0 THEN p_expected_version END,
+          v_kind IS NULL AND v_not_prepared);
   RETURN QUERY SELECT 'RECORDED'::text, v_kind, v_params, CASE WHEN v_kind IS NULL THEN NULL ELSE 'PROPOSED' END,
-                      CASE WHEN v_kind IS NULL THEN NULL ELSE v_resolution END, v_outcomes;
+                      CASE WHEN v_kind IS NULL THEN NULL ELSE v_resolution END, v_outcomes, v_kind IS NULL AND v_not_prepared;
 END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -525,7 +593,7 @@ $$;
 
 CREATE FUNCTION public.list_my_reply_intents_v1(p_source_turn_ids uuid[])
 RETURNS TABLE (source_turn_id uuid, action_kind text, action_params jsonb, action_state text, resolution text,
-               preference_outcomes jsonb)
+               preference_outcomes jsonb, action_not_prepared boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_user uuid := (SELECT auth.uid());
@@ -535,7 +603,8 @@ BEGIN
     RAISE EXCEPTION 'QANDEEL_REPLY_INTENTS_INVALID' USING ERRCODE = '22023';
   END IF;
   RETURN QUERY
-    SELECT r.source_turn_id, r.action_kind, r.action_params, r.action_state, r.resolution, r.preference_outcomes
+    SELECT r.source_turn_id, r.action_kind, r.action_params, r.action_state, r.resolution, r.preference_outcomes,
+           r.action_not_prepared
       FROM public.qandeel_reply_intents r
      WHERE r.user_id = v_user AND r.source_turn_id = ANY (p_source_turn_ids)
      ORDER BY r.source_turn_id;
@@ -596,6 +665,77 @@ BEGIN
   UPDATE public.qandeel_reply_intents r SET action_state = 'DISMISSED', updated_at = CURRENT_TIMESTAMP
    WHERE r.source_turn_id = p_source_turn_id;
   RETURN QUERY SELECT 'DISMISSED'::text;
+END$$;
+
+-- v1.2 (FIX-1): the person confirms the standing preferences one reply proposed, or sets them aside. Confirming applies
+-- each PROPOSED one, once, through the ONE 0153 write core, compared with the version the TURN read: a change the person
+-- made since (in Settings or by the exact phrases) is never overwritten — that preference is STALE. A call reply's
+-- proposal is confirmable only once that reply was heard to the end. A second confirmation changes nothing.
+CREATE FUNCTION public.confirm_my_reply_preferences_v1(p_source_turn_id uuid)
+RETURNS TABLE (outcome text, preference_outcomes jsonb)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_user uuid := (SELECT auth.uid());
+  v_row public.qandeel_reply_intents;
+  v_item jsonb;
+  v_out jsonb := '[]'::jsonb;
+  v_expected integer;
+  v_applied text;
+  v_version integer;
+BEGIN
+  IF v_user IS NULL THEN RAISE EXCEPTION 'QANDEEL_AUTHENTICATION_REQUIRED' USING ERRCODE = '42501'; END IF;
+  IF p_source_turn_id IS NULL THEN RAISE EXCEPTION 'QANDEEL_REPLY_INTENTS_INVALID' USING ERRCODE = '22023'; END IF;
+  SELECT * INTO v_row FROM public.qandeel_reply_intents r
+   WHERE r.source_turn_id = p_source_turn_id AND r.user_id = v_user FOR UPDATE;
+  IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(v_row.preference_outcomes) e(i)
+                               WHERE e.i ->> 'outcome' IN ('PROPOSED', 'SAVED', 'UNCHANGED', 'STALE', 'DISMISSED'))
+     OR NOT qandeel_reply_intent_private.reply_delivered_v1(v_user, p_source_turn_id) THEN
+    RETURN QUERY SELECT 'UNAVAILABLE'::text, NULL::jsonb; RETURN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(v_row.preference_outcomes) e(i) WHERE e.i ->> 'outcome' = 'PROPOSED') THEN
+    RETURN QUERY SELECT 'ALREADY_SETTLED'::text, v_row.preference_outcomes; RETURN;
+  END IF;
+  v_expected := v_row.preference_version;
+  FOR v_item IN SELECT e.i FROM pg_catalog.jsonb_array_elements(v_row.preference_outcomes) WITH ORDINALITY e(i, n) ORDER BY e.n LOOP
+    IF v_item ->> 'outcome' = 'PROPOSED' THEN
+      SELECT c.outcome, c.version INTO v_applied, v_version
+        FROM interaction_preference_private.apply_v1(v_user, v_item ->> 'field', v_item ->> 'value', v_expected) c;
+      -- One confirmation applies all of this reply's proposals: each SAVED one moves the expected version on.
+      IF v_applied = 'SAVED' THEN v_expected := v_version; END IF;
+      v_item := pg_catalog.jsonb_set(v_item, '{outcome}', pg_catalog.to_jsonb(v_applied));
+    END IF;
+    v_out := v_out || pg_catalog.jsonb_build_array(v_item);
+  END LOOP;
+  UPDATE public.qandeel_reply_intents r SET preference_outcomes = v_out, updated_at = CURRENT_TIMESTAMP
+   WHERE r.source_turn_id = p_source_turn_id;
+  RETURN QUERY SELECT 'CONFIRMED'::text, v_out;
+END$$;
+
+CREATE FUNCTION public.dismiss_my_reply_preferences_v1(p_source_turn_id uuid)
+RETURNS TABLE (outcome text, preference_outcomes jsonb)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_user uuid := (SELECT auth.uid());
+  v_row public.qandeel_reply_intents;
+  v_out jsonb;
+BEGIN
+  IF v_user IS NULL THEN RAISE EXCEPTION 'QANDEEL_AUTHENTICATION_REQUIRED' USING ERRCODE = '42501'; END IF;
+  IF p_source_turn_id IS NULL THEN RAISE EXCEPTION 'QANDEEL_REPLY_INTENTS_INVALID' USING ERRCODE = '22023'; END IF;
+  SELECT * INTO v_row FROM public.qandeel_reply_intents r
+   WHERE r.source_turn_id = p_source_turn_id AND r.user_id = v_user FOR UPDATE;
+  IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(v_row.preference_outcomes) e(i)
+                               WHERE e.i ->> 'outcome' <> 'UNGROUNDED') THEN
+    RETURN QUERY SELECT 'UNAVAILABLE'::text, NULL::jsonb; RETURN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(v_row.preference_outcomes) e(i) WHERE e.i ->> 'outcome' = 'PROPOSED') THEN
+    RETURN QUERY SELECT 'ALREADY_SETTLED'::text, v_row.preference_outcomes; RETURN;
+  END IF;
+  SELECT pg_catalog.jsonb_agg(CASE WHEN e.i ->> 'outcome' = 'PROPOSED'
+                                   THEN pg_catalog.jsonb_set(e.i, '{outcome}', '"DISMISSED"'::jsonb) ELSE e.i END ORDER BY e.n)
+    INTO v_out FROM pg_catalog.jsonb_array_elements(v_row.preference_outcomes) WITH ORDINALITY e(i, n);
+  UPDATE public.qandeel_reply_intents r SET preference_outcomes = v_out, updated_at = CURRENT_TIMESTAMP
+   WHERE r.source_turn_id = p_source_turn_id;
+  RETURN QUERY SELECT 'DISMISSED'::text, v_out;
 END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -709,7 +849,9 @@ BEGIN
     'qandeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)',
     'qandeel_reply_intent_private.availability_v1()',
     'qandeel_reply_intent_private.text_ok_v1(jsonb,integer)',
+    'qandeel_reply_intent_private.multiline_text_ok_v1(jsonb,integer)',
     'qandeel_reply_intent_private.keys_v1(jsonb)',
+    'qandeel_reply_intent_private.preference_value_ok_v1(text,text)',
     'qandeel_reply_intent_private.action_valid_v1(text,jsonb)',
     'qandeel_reply_intent_private.action_available_v1(text)',
     'qandeel_reply_intent_private.reply_delivered_v1(uuid,uuid)',
@@ -720,7 +862,9 @@ BEGIN
     'public.bind_my_prepared_world_suggestion_v1(uuid,uuid,text,text)',
     'public.list_my_prepared_world_suggestions_v1()',
     'public.settle_my_prepared_world_suggestion_v1(uuid,text)',
-    'public.server_record_reply_intents_v1(uuid,uuid,jsonb,jsonb,integer)'] LOOP
+    'public.confirm_my_reply_preferences_v1(uuid)',
+    'public.dismiss_my_reply_preferences_v1(uuid)',
+    'public.server_record_reply_intents_v1(uuid,uuid,jsonb,jsonb,integer,boolean)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', fn);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
     FOREACH r IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
@@ -737,12 +881,14 @@ BEGIN
       'public.dismiss_my_reply_action_v1(uuid)',
       'public.bind_my_prepared_world_suggestion_v1(uuid,uuid,text,text)',
       'public.list_my_prepared_world_suggestions_v1()',
-      'public.settle_my_prepared_world_suggestion_v1(uuid,text)'] LOOP
+      'public.settle_my_prepared_world_suggestion_v1(uuid,text)',
+      'public.confirm_my_reply_preferences_v1(uuid)',
+      'public.dismiss_my_reply_preferences_v1(uuid)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', fn);
     END LOOP;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
-    GRANT EXECUTE ON FUNCTION public.server_record_reply_intents_v1(uuid,uuid,jsonb,jsonb,integer) TO service_role;
+    GRANT EXECUTE ON FUNCTION public.server_record_reply_intents_v1(uuid,uuid,jsonb,jsonb,integer,boolean) TO service_role;
   END IF;
 END$$;
 
@@ -763,7 +909,7 @@ BEGIN
   END IF;
   -- G2. The writer is service_role's only; the owner doors are authenticated's only.
   IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('anon', 'authenticated')
-              AND has_function_privilege(r.rolname, 'public.server_record_reply_intents_v1(uuid,uuid,jsonb,jsonb,integer)', 'EXECUTE'))
+              AND has_function_privilege(r.rolname, 'public.server_record_reply_intents_v1(uuid,uuid,jsonb,jsonb,integer,boolean)', 'EXECUTE'))
      OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = 'anon'
                  AND (has_function_privilege(r.rolname, 'public.read_my_qandeel_capability_availability_v1(uuid)', 'EXECUTE')
                       OR has_function_privilege(r.rolname, 'public.open_my_reply_action_v1(uuid)', 'EXECUTE')
@@ -771,7 +917,9 @@ BEGIN
                       OR has_function_privilege(r.rolname, 'public.list_my_reply_intents_v1(uuid[])', 'EXECUTE')
                       OR has_function_privilege(r.rolname, 'public.bind_my_prepared_world_suggestion_v1(uuid,uuid,text,text)', 'EXECUTE')
                       OR has_function_privilege(r.rolname, 'public.list_my_prepared_world_suggestions_v1()', 'EXECUTE')
-                      OR has_function_privilege(r.rolname, 'public.settle_my_prepared_world_suggestion_v1(uuid,text)', 'EXECUTE'))) THEN
+                      OR has_function_privilege(r.rolname, 'public.settle_my_prepared_world_suggestion_v1(uuid,text)', 'EXECUTE')
+                      OR has_function_privilege(r.rolname, 'public.confirm_my_reply_preferences_v1(uuid)', 'EXECUTE')
+                      OR has_function_privilege(r.rolname, 'public.dismiss_my_reply_preferences_v1(uuid)', 'EXECUTE'))) THEN
     RAISE EXCEPTION 'RECOVERY-01 Task 9: a reply intents function is granted beyond its role';
   END IF;
   -- G3. The account erasure covers the ledger.

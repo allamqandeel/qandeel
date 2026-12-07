@@ -56,7 +56,10 @@ describe('reply intent validators', () => {
       ['SHARED_WORLD_INVITE', { sharedId: 'QX-1234' }],
       ['SHARED_WORLD_INVITE', { name: 'x <b>' }],
       ['PUBLIC_DRAFT', { title: 'عنوان' }],
-      ['PUBLIC_DRAFT', { title: 'عنوان', text: 'a'.repeat(501) }],
+      // v1.2 (FIX-2): the 2000-character draft restored; one more is refused, and only a line break is allowed in it.
+      ['PUBLIC_DRAFT', { title: 'عنوان', text: 'a'.repeat(2001) }],
+      ['PUBLIC_DRAFT', { title: 'عنوان', text: 'سطر\tبعده' }],
+      ['PUBLIC_DRAFT', { title: 'عنوان\nتاني', text: 'نص' }],
       ['REPLAY', { part: 'recent' }],
       ['REPLAY', { part: 'whole', exchanges: '2' }],
       ['REPLAY', { part: 'recent', exchanges: '21' }],

@@ -4,13 +4,26 @@ import {
   type CapabilityGateReading, type CapabilityState, type QandeelActionKind, type QandeelCapabilityId,
 } from '../capabilities/qandeel-capability-catalogue';
 import type { ReplyIntents } from './reply-intent-markup';
-import { actionableIntents, validateActionProposal, validatePreferenceChanges } from './reply-intents';
-import type { ActionParamValue, ReplyActionResolution, ReplyIntentsView, ReplyPreferenceOutcome } from './reply-intents.types';
+import { actionAttempted, actionableIntents, validateActionProposal, validatePreferenceChanges } from './reply-intents';
+import type {
+  ActionParamValue, ReplyActionResolution, ReplyIntentsView, ReplyPreferenceOutcome, ReplyPreferenceView, ReplyPreferencesSettledView,
+} from './reply-intents.types';
 import { ReplyIntentsRepository } from './reply-intents.repository';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const GATE_COLUMNS = ['shared_invitation', 'shared_birth', 'replay_creation', 'voice_notes', 'live_call', 'introductions', 'public_entry'] as const;
-const PREFERENCE_OUTCOMES: readonly ReplyPreferenceOutcome[] = ['SAVED', 'UNCHANGED', 'STALE', 'UNGROUNDED'];
+const PREFERENCE_OUTCOMES: readonly ReplyPreferenceOutcome[] = ['PROPOSED', 'SAVED', 'UNCHANGED', 'STALE', 'DISMISSED', 'UNGROUNDED'];
+/** v1.2 (FIX-5): an attempted action whose record could not be written: the person is told nothing was prepared. */
+const NOT_PREPARED: ReplyIntentsView = Object.freeze({ action: null, preferences: Object.freeze([]) as readonly ReplyPreferenceView[], notPrepared: true });
+
+/**
+ * What `record` did: NONE (the reply prepared and proposed nothing), RECORDED (the ledger's view), or FAILED (the write
+ * failed: an attempted action is shown as NOT prepared, never as prepared; a preference proposal is not shown).
+ */
+export type RecordedReplyIntents =
+  | { readonly outcome: 'NONE' }
+  | { readonly outcome: 'RECORDED'; readonly view: ReplyIntentsView }
+  | { readonly outcome: 'FAILED'; readonly view?: ReplyIntentsView };
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F]/u;
 
 export type CapabilityStates = Readonly<Record<QandeelCapabilityId, CapabilityState>>;
@@ -58,9 +71,12 @@ export interface PreparedWorldView {
  *     topic, and the turn goes on.
  *   - `record`: after the reply is committed, what the reply prepared — validated against the ONE catalogue and this
  *     turn's availability (an action) and the IP-IMP-01 vocabulary (preferences) — through the 0233 writer, which resolves
- *     a named target against the person's own data and applies preferences through the 0153 write core against the version
- *     the TURN read, only when the cited words are the person's own. Best effort: the reply is already the person's, so a
- *     failure here is never the turn's failure; nothing is shown that was not recorded.
+ *     a named target against the person's own data and keeps each preference as a PROPOSAL (v1.2, FIX-1) when the cited
+ *     words are the person's own. Best effort: the reply is already the person's, so a failure here is never the turn's
+ *     failure; nothing is shown as prepared or proposed that was not recorded (v1.2, FIX-5: an action the reply tried to
+ *     prepare and that was not recorded is shown as not prepared).
+ *   - `confirmPreferences` / `dismissPreferences` (v1.2, FIX-1): the person's own decision on a reply's proposals; the
+ *     confirmation applies them through the 0153 write core against the version the TURN read, exactly once.
  *   - `list` / `open` / `dismiss`, and the Shared World preparation (`bindPreparedWorld` / `preparedWorlds` /
  *     `settlePreparedWorld`): the owner's.
  * Nothing here logs or stores a reply's words.
@@ -80,20 +96,23 @@ export class ReplyIntentsService {
   }
 
   async record(userId: string, sourceTurnId: string, intents: ReplyIntents, states: CapabilityStates, safetyGuided: boolean,
-    expectedVersion: number): Promise<ReplyIntentsView | undefined> {
+    expectedVersion: number): Promise<RecordedReplyIntents> {
     const actionable = actionableIntents(intents, safetyGuided);
+    const attempted = actionAttempted(actionable);
     const action = actionable.action ? validateActionProposal(actionable.action, states) : null;
     const { changes } = validatePreferenceChanges(actionable.preferences);
     const proposal = action?.ok ? action.proposal : null;
-    if (proposal === null && changes.length === 0) return undefined;
+    if (!attempted && changes.length === 0) return { outcome: 'NONE' };
+    const failed: RecordedReplyIntents = attempted ? { outcome: 'FAILED', view: NOT_PREPARED } : { outcome: 'FAILED' };
     try {
       const rows = await this.repository.record(userId, sourceTurnId, proposal ? { kind: proposal.kind, params: { ...proposal.params } } : null,
-        changes.map(({ field, value, said }) => ({ field, value, said })), expectedVersion);
+        changes.map(({ field, value, said }) => ({ field, value, said })), expectedVersion, attempted);
       const row = Array.isArray(rows) && rows.length === 1 ? rows[0] as Record<string, unknown> : null;
-      if (!row || (row.outcome !== 'RECORDED' && row.outcome !== 'ALREADY_RECORDED')) return undefined;
-      return decodeIntentsRow(row) ?? undefined;
+      if (!row || (row.outcome !== 'RECORDED' && row.outcome !== 'ALREADY_RECORDED')) return failed;
+      const view = decodeIntentsRow(row);
+      return view ? { outcome: 'RECORDED', view } : failed;
     } catch {
-      return undefined;
+      return failed;
     }
   }
 
@@ -145,6 +164,28 @@ export class ReplyIntentsService {
     if (outcome === 'UNAVAILABLE') throw new NotFoundException('Unknown action.');
     if (outcome !== 'DISMISSED' && outcome !== 'ALREADY_DISMISSED') throw new ServiceUnavailableException('Action could not be dismissed.');
     return { outcome: 'DISMISSED' };
+  }
+
+  /** v1.2 (FIX-1): the person confirms the preferences a reply proposed: each applied once, never over a newer choice. */
+  confirmPreferences(accessToken: string, sourceTurnId: string): Promise<ReplyPreferencesSettledView> {
+    return this.settlePreferences(sourceTurnId, 'CONFIRMED', () => this.repository.confirmPreferences(accessToken, sourceTurnId));
+  }
+
+  /** v1.2 (FIX-1): the person sets the proposals aside; nothing changes. */
+  dismissPreferences(accessToken: string, sourceTurnId: string): Promise<ReplyPreferencesSettledView> {
+    return this.settlePreferences(sourceTurnId, 'DISMISSED', () => this.repository.dismissPreferences(accessToken, sourceTurnId));
+  }
+
+  private async settlePreferences(sourceTurnId: string, done: 'CONFIRMED' | 'DISMISSED', work: () => Promise<unknown>): Promise<ReplyPreferencesSettledView> {
+    if (!UUID.test(sourceTurnId)) throw new BadRequestException('Unknown proposal.');
+    const rows = await this.guard(work);
+    const row = Array.isArray(rows) && rows.length === 1 ? rows[0] as Record<string, unknown> : null;
+    if (row?.outcome === 'UNAVAILABLE') throw new NotFoundException('Unknown proposal.');
+    const preferences = row ? decodePreferences(row.preference_outcomes) : null;
+    if (!row || (row.outcome !== done && row.outcome !== 'ALREADY_SETTLED') || preferences === null) {
+      throw new ServiceUnavailableException('Proposal could not be settled.');
+    }
+    return { outcome: row.outcome === 'ALREADY_SETTLED' ? 'ALREADY_SETTLED' : done, preferences };
   }
 
   /**
@@ -262,13 +303,19 @@ function decodeIntentsRow(row: Record<string, unknown>): ReplyIntentsView | null
     if (kind === null || params === null || resolution === undefined || (state !== 'PROPOSED' && state !== 'OPENED' && state !== 'DISMISSED')) return null;
     action = { kind, params, state, resolution };
   }
-  const raw = row.preference_outcomes;
+  const preferences = decodePreferences(row.preference_outcomes);
+  const notPrepared = row.action_not_prepared;
+  if (preferences === null || (notPrepared !== undefined && typeof notPrepared !== 'boolean') || (notPrepared === true && action !== null)) return null;
+  return notPrepared === true ? { action, preferences, notPrepared: true } : { action, preferences };
+}
+
+function decodePreferences(raw: unknown): ReplyPreferenceView[] | null {
   if (!Array.isArray(raw)) return null;
-  const preferences: { field: string; value: string; outcome: ReplyPreferenceOutcome }[] = [];
+  const preferences: ReplyPreferenceView[] = [];
   for (const item of raw as Record<string, unknown>[]) {
     if (typeof item?.field !== 'string' || typeof item.value !== 'string'
       || !PREFERENCE_OUTCOMES.includes(item.outcome as ReplyPreferenceOutcome)) return null;
     preferences.push({ field: item.field, value: item.value, outcome: item.outcome as ReplyPreferenceOutcome });
   }
-  return { action, preferences };
+  return preferences;
 }

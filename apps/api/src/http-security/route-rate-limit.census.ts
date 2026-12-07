@@ -114,6 +114,9 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'POST /qandeel-actions/:sourceTurnId/prepared-world': 'AUTHENTICATED',
   'GET /qandeel-actions/prepared-worlds': 'AUTHENTICATED',
   'POST /qandeel-actions/:sourceTurnId/prepared-world/settle': 'AUTHENTICATED',
+  // v1.2 (FIX-1): the owner confirms or sets aside a reply's proposed preferences - nothing is saved without confirming.
+  'POST /qandeel-actions/:sourceTurnId/preferences/confirm': 'AUTHENTICATED',
+  'POST /qandeel-actions/:sourceTurnId/preferences/dismiss': 'AUTHENTICATED',
 
   // Introductions with QANDEEL - the owner's pre-enrollment preparation (S6-01). Owner-only; nothing enrolls.
   'GET /introductions/availability': 'AUTHENTICATED',

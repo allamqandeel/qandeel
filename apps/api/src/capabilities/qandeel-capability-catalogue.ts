@@ -56,6 +56,8 @@ export interface ActionFieldSpec {
   readonly kind: 'TEXT';
   readonly max: number;
   readonly required: boolean;
+  /** v1.2 (FIX-2): paragraphs allowed — line breaks (LF), and no other control character. */
+  readonly multiline?: boolean;
 }
 export interface ActionChoiceSpec {
   readonly kind: 'CHOICE';
@@ -85,7 +87,8 @@ export interface QandeelActionSpec {
  */
 const TOPIC_PARAMS = { topic: { kind: 'TEXT', max: 60, required: true } } as const;
 const REPLAY_PARAMS = {
-  part: { kind: 'CHOICE', values: ['whole', 'recent', 'topic'], required: true },
+  // v1.2 (FIX-3): `choose` — the person's reference does not say which part; the person chooses it themselves.
+  part: { kind: 'CHOICE', values: ['whole', 'recent', 'topic', 'choose'], required: true },
   exchanges: { kind: 'COUNT', min: 1, max: 20, required: false },
   topic: { kind: 'TEXT', max: 60, required: false },
 } as const;
@@ -105,9 +108,9 @@ export const QANDEEL_ACTION_SPECS: Readonly<Record<QandeelActionKind, QandeelAct
   },
   PUBLIC_DRAFT: {
     kind: 'PUBLIC_DRAFT', capability: 'PUBLIC_WORLD', class: 'PREPARATION',
-    // Within the Public compose draft's own bounds (title ≤ 100, text ≤ 5000), and short enough that the marker carrying
-    // it stays one closed marker (≤ 700 characters, one line - reply-intent-markup.ts); the person writes the rest there.
-    params: { title: { kind: 'TEXT', max: 100, required: true }, text: { kind: 'TEXT', max: 500, required: true } },
+    // Within the Public compose draft's own bounds (title ≤ 100, text ≤ 5000). v1.2 (FIX-2): the 2000-character draft
+    // with paragraphs restored — the marker carries up to 2400 characters across lines (reply-intent-markup.ts).
+    params: { title: { kind: 'TEXT', max: 100, required: true }, text: { kind: 'TEXT', max: 2000, required: true, multiline: true } },
   },
   REPLAY: { kind: 'REPLAY', capability: 'REPLAY', class: 'NAVIGATION', params: REPLAY_PARAMS },
   VIDEO_EXPORT: { kind: 'VIDEO_EXPORT', capability: 'VIDEO_EXPORT', class: 'NAVIGATION', params: REPLAY_PARAMS },
@@ -160,9 +163,9 @@ const CATALOGUE: readonly CapabilityEntry[] = [
   },
   {
     id: 'MEMORY', state: always,
-    knowledge: 'What you carry forward from what they told you. They can ask you in conversation what you remember, correct something or ask you to forget it; there is no page for editing it.',
+    knowledge: 'What you carry forward from what they told you. When they ask in conversation what you remember, or ask to correct or forget something, the app itself carries it out and answers them with what actually happened; so whenever you are the one replying, nothing was remembered, corrected or forgotten in this turn. Never say that something is forgotten, corrected or saved, and never promise that it will be: if they want that, tell them they can ask you directly to forget or correct that specific thing, and the app will say what it did. There is no page for editing it.',
     actions: '',
-    compact: 'what you carry forward; they can ask what you remember, correct it or ask you to forget, in conversation only.',
+    compact: 'what you carry forward; when they ask what you remember, or to correct or forget something, the app does it and answers; when you are replying, nothing was changed this turn, so never say it was.',
   },
   {
     id: 'PREFERENCES', state: always,
@@ -180,13 +183,13 @@ const CATALOGUE: readonly CapabilityEntry[] = [
     // Public publishing is closed until the Stage 9 launch decision (PUBLICATION_NOT_OPEN); discussions follow the entry gate.
     id: 'PUBLIC_WORLD', state: (g) => gate(g.publicEntry),
     knowledge: 'Public discussions around topics people publish. Publishing their own topic is not released yet; they can already write a private draft of it.',
-    actions: 'PUBLIC_DRAFT, fields title (up to 100 characters) and text (up to 500, one paragraph, the opening the person continues), prepares a private draft they review and edit; nothing is published.',
+    actions: 'PUBLIC_DRAFT, fields title (up to 100 characters) and text (up to 2000; paragraphs allowed; never a | or a bracket in it; the opening the person continues), prepares a private draft they review and edit; nothing is published.',
     compact: 'public discussions around published topics; publishing their own is not released yet, a private draft is possible.',
   },
   {
     id: 'REPLAY', state: (g) => gate(g.replayCreation),
     knowledge: 'Watching a conversation again as it unfolded, with its map forming moment by moment: a whole conversation, one call, or a chosen part.',
-    actions: 'REPLAY, field part: whole (this conversation); or part: recent with exchanges: N (the last N exchanges before this one, 1 to 20); or part: topic with topic: a topic\'s name (where that topic was discussed, in this conversation or another, found by the app in their own conversations). Never write an id, a time or a turn number. When the app cannot find exactly that part, the person chooses it themselves, and you can say so.',
+    actions: 'REPLAY, field part: whole (this conversation); or part: recent with exchanges: N (the last N exchanges before this one, 1 to 20); or part: topic with topic: the topic in the words the person used for it in this message (where that topic was discussed, in this conversation or another, found by the app in their own conversations); or part: choose, when this message does not name the part, so they choose it themselves. Never write an id, a time or a turn number, and never pick a topic they did not name. When the app cannot find exactly that part, the person chooses it themselves, and you can say so.',
     compact: 'watching a conversation again with its map forming moment by moment: the whole, its recent exchanges, or the part about one topic.',
   },
   {
@@ -211,8 +214,8 @@ export const COMPACT_ACTION_VOCABULARY = [
   'Actions (KIND fields → what opens):',
   'OPEN_CONVERSATIONS → the conversation list. OPEN_CONVERSATION topic → the conversation where that topic was discussed. OPEN_MY_WORLD → their World. OPEN_TOPIC topic → that topic in their World. OPEN_UNDERSTANDING. OPEN_REPLY_PREFERENCES → Settings. OPEN_INTRODUCTIONS.',
   'SHARED_WORLD_INVITE name? (≤80) purpose? (≤500) → they edit your suggestion, enter the other person\'s Shared ID and send it themselves; the invitation carries only the Shared ID; the name and purpose wait with them and become the World\'s settings proposal once it is accepted.',
-  'PUBLIC_DRAFT title (≤100) text (≤500, one paragraph) → a private draft they continue; nothing is published.',
-  'REPLAY part: whole | part: recent exchanges: 1-20 (before this one) | part: topic topic → ready to watch; VIDEO_EXPORT, the same → that Replay, where they start the video themselves. A topic is a name (≤60) as the person says it or as listed below, never an id, a time or a turn number; if the app cannot find exactly that part, the person chooses it.',
+  'PUBLIC_DRAFT title (≤100) text (≤2000, paragraphs allowed, no | or brackets) → a private draft they continue; nothing is published.',
+  'REPLAY part: whole | part: recent exchanges: 1-20 (before this one) | part: topic topic (as the person words it in this message) | part: choose (when it does not name the part; they pick it) → ready to watch; VIDEO_EXPORT, the same → that Replay, where they start the video themselves. A topic is a name (≤60) as the person says it or as listed below, never an id, a time or a turn number; if the app cannot find exactly that part, the person chooses it.',
 ].join('\n');
 
 /**
@@ -257,8 +260,10 @@ function renderTurnState(states: Readonly<Record<QandeelCapabilityId, Capability
 
 /**
  * The model-facing capability knowledge with this person's current availability and this conversation's topics.
- *   FULL     one line per capability, `- ID — knowledge Actions: …`, then the turn's state.
- *   COMPACT  one short line per capability, `- ID: …`, the shared action vocabulary, then the turn's state.
+ *   FULL     one line per capability, `ID — knowledge Actions: …`, then the turn's state.
+ *   COMPACT  one short line per capability, `ID: …`, the shared action vocabulary, then the turn's state.
+ * v1.2 (CI, the Integrated Brain hardening v2 C8): no capability line starts with "- " — that prefix is the Human
+ * Intelligence instruction bullet, counted one per authorized instruction across the server guidance.
  */
 export function renderCapabilityKnowledge(
   states: Readonly<Record<QandeelCapabilityId, CapabilityState>>,
@@ -266,7 +271,7 @@ export function renderCapabilityKnowledge(
 ): string {
   const rendering = options.rendering ?? SELECTED_CAPABILITY_RENDERING;
   const stable = rendering === 'FULL'
-    ? CATALOGUE.map((entry) => `- ${entry.id} — ${entry.knowledge}${entry.actions === '' ? '' : ` Actions: ${entry.actions}`}`).join('\n')
-    : `${CATALOGUE.map((entry) => `- ${entry.id}: ${entry.compact}`).join('\n')}\n${COMPACT_ACTION_VOCABULARY}`;
+    ? CATALOGUE.map((entry) => `${entry.id} — ${entry.knowledge}${entry.actions === '' ? '' : ` Actions: ${entry.actions}`}`).join('\n')
+    : `${CATALOGUE.map((entry) => `${entry.id}: ${entry.compact}`).join('\n')}\n${COMPACT_ACTION_VOCABULARY}`;
   return `<${CAPABILITY_CONTAINER}>\n${stable}\n${renderTurnState(states, options.topics ?? [])}\n</${CAPABILITY_CONTAINER}>`;
 }

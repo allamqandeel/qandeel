@@ -86,4 +86,96 @@ describe('ReplyActionLine', () => {
     const none = await render(<ReplyActionLine exchange={unchanged} controller={controller().controller} language="ar" suspended={false} />);
     expect(none.toJSON()).toBeNull();
   });
+
+  describe('v1.2 (FIX-1) a proposed preference changes nothing until the reader saves it', () => {
+    const offered = withIntents({ action: null, preferences: [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'PROPOSED' }] });
+    const id = offered.userTurn.id;
+    const copy = replyActionCopy('ar');
+    function settling(answer: Promise<unknown>) {
+      const api = { open: jest.fn(), dismiss: jest.fn(), settlePreferences: jest.fn().mockReturnValue(answer) };
+      return { api, controller: createReplyActionController({ api: api as never, execute: () => true, isCurrent: () => true }) };
+    }
+
+    it('offers it with «حفظ» and «ليس الآن», never «حُفظ» before the server answered', async () => {
+      let answer!: (value: unknown) => void;
+      const { api, controller: c } = settling(new Promise((resolve) => { answer = resolve; }));
+      const view = await render(<ReplyActionLine exchange={offered} controller={c} language="ar" suspended={false} />);
+      expect(view.getByText(`${copy.preferenceProposed} الفكاهة: بدون فكاهة`)).toBeTruthy();
+      expect(view.queryByTestId(`qandeel-reply-preference-saved-${id}`)).toBeNull();
+      await act(async () => {
+        fireEvent.press(view.getByTestId(`qandeel-reply-preference-save-${id}`));
+        await flush();
+      });
+      expect(api.settlePreferences).toHaveBeenCalledWith(id, 'confirm');
+      // Pending: still not said to be saved, and a second tap sends nothing.
+      expect(view.queryByTestId(`qandeel-reply-preference-saved-${id}`)).toBeNull();
+      await act(async () => {
+        fireEvent.press(view.getByTestId(`qandeel-reply-preference-save-${id}`));
+        await flush();
+      });
+      expect(api.settlePreferences).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        answer({ kind: 'SETTLED', preferences: [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'SAVED' }] });
+        await flush();
+      });
+      expect(view.getByText(`${copy.preferenceSaved} الفكاهة: بدون فكاهة`)).toBeTruthy();
+      expect(view.queryByTestId(`qandeel-reply-preference-save-${id}`)).toBeNull();
+    });
+
+    it('a newer Settings choice that stood is said so; setting it aside, or a failure, says nothing is saved', async () => {
+      const stale = settling(Promise.resolve({ kind: 'SETTLED', preferences: [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'STALE' }] }));
+      const view = await render(<ReplyActionLine exchange={offered} controller={stale.controller} language="ar" suspended={false} />);
+      await act(async () => {
+        fireEvent.press(view.getByTestId(`qandeel-reply-preference-save-${id}`));
+        await flush();
+      });
+      expect(view.getByText(copy.preferenceStale)).toBeTruthy();
+      expect(view.queryByTestId(`qandeel-reply-preference-saved-${id}`)).toBeNull();
+
+      const aside = settling(Promise.resolve({ kind: 'SETTLED', preferences: [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'DISMISSED' }] }));
+      const set = await render(<ReplyActionLine exchange={offered} controller={aside.controller} language="ar" suspended={false} />);
+      await act(async () => {
+        fireEvent.press(set.getByTestId(`qandeel-reply-preference-dismiss-${id}`));
+        await flush();
+      });
+      expect(aside.api.settlePreferences).toHaveBeenCalledWith(id, 'dismiss');
+      expect(set.toJSON()).toBeNull();
+
+      const failing = settling(Promise.resolve({ kind: 'FAILED' }));
+      const failed = await render(<ReplyActionLine exchange={offered} controller={failing.controller} language="en" suspended={false} />);
+      await act(async () => {
+        fireEvent.press(failed.getByTestId(`qandeel-reply-preference-save-${id}`));
+        await flush();
+      });
+      expect(failed.getByText(replyActionCopy('en').failed)).toBeTruthy();
+      expect(failed.queryByTestId(`qandeel-reply-preference-saved-${id}`)).toBeNull();
+      // Still offered: the reader may try again.
+      expect(failed.getByTestId(`qandeel-reply-preference-save-${id}`)).toBeTruthy();
+    });
+
+    it('on a live call, the proposal is a quiet line without a control; an ungrounded one is never offered', async () => {
+      const { controller: c } = settling(Promise.resolve({ kind: 'FAILED' }));
+      const view = await render(<ReplyActionLine exchange={offered} controller={c} language="ar" suspended />);
+      expect(view.getByTestId(`qandeel-reply-preference-proposed-${id}`)).toBeTruthy();
+      expect(view.queryByTestId(`qandeel-reply-preference-save-${id}`)).toBeNull();
+      const ungrounded = withIntents({ action: null, preferences: [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'UNGROUNDED' }] });
+      expect((await render(<ReplyActionLine exchange={ungrounded} controller={c} language="ar" suspended={false} />)).toJSON()).toBeNull();
+    });
+  });
+
+  it('v1.2 (FIX-5): an action the reply tried and could not prepare is said not to be prepared, with no control', async () => {
+    const tried = withIntents({ action: null, preferences: [], notPrepared: true });
+    const view = await render(<ReplyActionLine exchange={tried} controller={controller().controller} language="ar" suspended={false} />);
+    expect(view.getByText(replyActionCopy('ar').notPrepared)).toBeTruthy();
+    expect(view.queryByTestId(`qandeel-reply-action-open-${tried.userTurn.id}`)).toBeNull();
+    const call = await render(<ReplyActionLine exchange={tried} controller={controller().controller} language="en" suspended />);
+    expect(call.getByText(replyActionCopy('en').notPrepared)).toBeTruthy();
+  });
+
+  it('v1.2 (FIX-3): a part the reader chooses is offered as their choice, never as a resolved part', async () => {
+    const chosen = withIntents({ action: { kind: 'VIDEO_EXPORT', params: { part: 'choose' }, state: 'PROPOSED', resolution: 'UNRESOLVED' }, preferences: [] });
+    const view = await render(<ReplyActionLine exchange={chosen} controller={controller().controller} language="ar" suspended={false} />);
+    expect(view.getByText(replyActionCopy('ar').choosePart)).toBeTruthy();
+    expect(view.queryByText(replyActionCopy('ar').label.VIDEO_EXPORT)).toBeNull();
+  });
 });

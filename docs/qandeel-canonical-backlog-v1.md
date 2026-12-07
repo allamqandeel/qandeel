@@ -2249,6 +2249,7 @@ implementation (BG-07).
   - Task 9's bounded paid run was made (synthetic, `gpt-6-luna`, record §16.5). Preferences were handled correctly in 39 / 40 final streams, and the six new negatives (negated, reported, someone else, ask later, no longer, unsure) saved nothing.
   - One hypothetical was saved (Q2). A confirm-before-save step is proposed to the Product Owner.
   - This is Task 9's own case set, not the validation this item requires (seven reply languages / dialects, brevity, humour, explanation styles), which stays open.
+- **Progress note (RECOVERY-01 Task 9 v1.2, 2026-12-07; no field changed):** on the Product Owner's directive v1.2 (record §17.2 FIX-1), a semantic standing request is no longer saved by the reply: it is PROPOSED and saved only when the person confirms it beneath the reply, through the same 0153 core and precedence (a newer Settings choice stands, STALE). The exact-phrase closed grammar stays direct. The validation this item requires is unchanged and stays open; it must now include the confirmation step.
 - **Status:** `VALIDATION — OPEN`
 
 Admitted by IP-IMP-01 under BG-06 / BG-08 in its closing change (the contract defers it to Stage 8A by name). Nothing here
@@ -2338,6 +2339,7 @@ Admitted by ACE-01 under BG-06 / BG-08 in its closing change (the contract's Gat
 - **Progress note (RECOVERY-01 Task 9 v1.1, 2026-12-07; no field changed):** that paid run was made (record §16.5 – §16.6:
   FULL self-knowledge selected, 113 / 118 final streams PASS, non-intervention 76 / 78). It did not score the
   thirteen-dimension personality suite, so this item stays open as it was.
+- **Progress note (RECOVERY-01 Task 9 v1.2, 2026-12-07; no field changed):** Task 9's L-8 (a learned "ask before suggesting" style shown only partly, P1) is recorded as **PARTIAL** and left to this item's validation (record §17.3). The v1.2 targeted paid run did not score the thirteen-dimension suite.
 - **Status:** `VALIDATION — OPEN`
 
 Admitted by ACE-01 under BG-06 / BG-08 in its closing change (the contract defers it to Stage 8A by name). Nothing here

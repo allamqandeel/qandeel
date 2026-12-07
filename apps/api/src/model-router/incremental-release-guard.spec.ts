@@ -230,6 +230,7 @@ describe('IncrementalReleaseGuard — the reply intent channel (RECOVERY-01 Task
 
   it('a stream cut inside the final marker drops it and keeps the reply', () => {
     const { outcome } = stream('تمام، ده المطلوب.\n[[act:REPLAY | part: rec', 5);
-    expect(outcome).toEqual(expect.objectContaining({ kind: 'COMPLETE', text: 'تمام، ده المطلوب.', intents: { action: null, preferences: [] } }));
+    // v1.2 (FIX-5): the lost action is counted, so the app can say nothing was prepared.
+    expect(outcome).toEqual(expect.objectContaining({ kind: 'COMPLETE', text: 'تمام، ده المطلوب.', intents: { action: null, preferences: [], rejectedActions: 1 } }));
   });
 });

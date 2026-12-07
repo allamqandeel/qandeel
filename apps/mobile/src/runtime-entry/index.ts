@@ -106,10 +106,11 @@ export type {
   ConversationReplyActionState,
   ConversationReplyIntentsView,
   ConversationReplyPreferenceOutcome,
+  ConversationReplyPreference,
 } from './conversation/conversation-turn-api';
-export type { PreparedWorld, ReplyActionApiConfig, ReplyActionOpenOutcome } from './conversation/reply-action-api';
+export type { PreparedWorld, ReplyActionApiConfig, ReplyActionOpenOutcome, ReplyPreferencesSettlement } from './conversation/reply-action-api';
 export { ReplyActionApiClient, decodePreparedWorlds, decodeReplyActionOpen } from './conversation/reply-action-api';
-export { CONVERSATION_HISTORY_PAGE_LIMIT, CONVERSATION_REPLY_ACTION_KINDS, ConversationTurnApiClient, decodeReplyIntents, decodeSubmitResponse } from './conversation/conversation-turn-api';
+export { CONVERSATION_HISTORY_PAGE_LIMIT, CONVERSATION_REPLY_ACTION_KINDS, ConversationTurnApiClient, decodeReplyIntents, decodeReplyPreferences, decodeSubmitResponse } from './conversation/conversation-turn-api';
 // CTKL-01 (D-CTKL-05): the phone's IANA zone, read by the call owner for the call's upgrade header (the turn transport
 // reads it inside this layer).
 export { deviceTimeZone } from './conversation/device-time-zone';

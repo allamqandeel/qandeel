@@ -8,6 +8,8 @@ import { ReplyIntentsService } from './reply-intents.service';
  *
  *   POST /qandeel-actions/:sourceTurnId/open     — OPENED with what to open (re-checked NOW) | NOT_AVAILABLE_NOW | DISMISSED
  *   POST /qandeel-actions/:sourceTurnId/dismiss  — DISMISSED (idempotent)
+ *   POST /qandeel-actions/:sourceTurnId/preferences/confirm  — v1.2 (FIX-1): CONFIRMED with what each did | ALREADY_SETTLED
+ *   POST /qandeel-actions/:sourceTurnId/preferences/dismiss  — v1.2 (FIX-1): DISMISSED, nothing changed | ALREADY_SETTLED
  *   POST /qandeel-actions/:sourceTurnId/prepared-world          — {commandId, name, purpose}: BOUND (v1.1, D-T9-1)
  *   POST /qandeel-actions/:sourceTurnId/prepared-world/settle   — {outcome: USED | DISMISSED}: SETTLED (idempotent)
  *   GET  /qandeel-actions/prepared-worlds        — the kept Shared World suggestions, WAITING or READY in their World
@@ -37,6 +39,18 @@ export class ReplyIntentsController {
   @HttpCode(200)
   dismiss(@Req() request: AuthenticatedRequest, @Param('sourceTurnId') sourceTurnId: string) {
     return this.intents.dismiss(request.authenticatedUser.accessToken, sourceTurnId);
+  }
+
+  @Post(':sourceTurnId/preferences/confirm')
+  @HttpCode(200)
+  confirmPreferences(@Req() request: AuthenticatedRequest, @Param('sourceTurnId') sourceTurnId: string) {
+    return this.intents.confirmPreferences(request.authenticatedUser.accessToken, sourceTurnId);
+  }
+
+  @Post(':sourceTurnId/preferences/dismiss')
+  @HttpCode(200)
+  dismissPreferences(@Req() request: AuthenticatedRequest, @Param('sourceTurnId') sourceTurnId: string) {
+    return this.intents.dismissPreferences(request.authenticatedUser.accessToken, sourceTurnId);
   }
 
   @Post(':sourceTurnId/prepared-world')

@@ -20,7 +20,9 @@ describe('QANDEEL self-knowledge', () => {
     const lines = text.split('\n');
     expect(lines[0]).toBe(`<${CAPABILITY_CONTAINER}>`);
     expect(lines.at(-1)).toBe(`</${CAPABILITY_CONTAINER}>`);
-    expect(lines.slice(1, -3).map((line) => /^- ([A-Z_]+) — /u.exec(line)?.[1])).toEqual([...QANDEEL_CAPABILITY_IDS]);
+    expect(lines.slice(1, -3).map((line) => /^([A-Z_]+) — /u.exec(line)?.[1])).toEqual([...QANDEEL_CAPABILITY_IDS]);
+    // v1.2: never the Human Intelligence instruction bullet (the hardening v2 C8 counts those across the guidance).
+    expect(lines.filter((line) => line.startsWith('- '))).toEqual([]);
     expect(lines.at(-3)).toBe('For this person now — AVAILABLE: CONVERSATION, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, REPLAY, VIDEO_EXPORT; '
       + 'NOT_AVAILABLE: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, INTRODUCTIONS; NOT_RELEASED: publishing on PUBLIC_WORLD.');
     expect(lines.at(-2)).toBe('Topics of this conversation, newest first: «مشروع التطبيق» · «التكلفة»');
@@ -30,7 +32,8 @@ describe('QANDEEL self-knowledge', () => {
     const states = capabilityStates({ ...closed, replayCreation: true });
     const text = renderCapabilityKnowledge(states, { rendering: 'COMPACT' });
     const lines = text.split('\n');
-    expect(lines.slice(1, 1 + QANDEEL_CAPABILITY_IDS.length).map((line) => /^- ([A-Z_]+): /u.exec(line)?.[1])).toEqual([...QANDEEL_CAPABILITY_IDS]);
+    expect(lines.slice(1, 1 + QANDEEL_CAPABILITY_IDS.length).map((line) => /^([A-Z_]+): /u.exec(line)?.[1])).toEqual([...QANDEEL_CAPABILITY_IDS]);
+    expect(lines.filter((line) => line.startsWith('- '))).toEqual([]);
     expect(text).toContain(`\n${COMPACT_ACTION_VOCABULARY}\n`);
     expect(lines.at(-2)).toBe('Topics of this conversation: none yet.');
     expect(lines.at(-3)).toBe(renderCapabilityKnowledge(states, { rendering: 'FULL' }).split('\n').at(-3));

@@ -64,7 +64,7 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
     preferenceRead = jest.fn().mockResolvedValue([]);
     replyIntents = {
       capabilities: jest.fn().mockResolvedValue({ states: capabilityStates({ sharedInvitation: true, sharedBirth: true, replayCreation: true, voiceNotes: false, liveCall: false, introductions: false, publicEntry: false }), topics: ['مشروع التطبيق'] }),
-      record: jest.fn().mockResolvedValue({ action: { kind: 'OPEN_MY_WORLD', params: {}, state: 'PROPOSED', resolution: null }, preferences: [] }),
+      record: jest.fn().mockResolvedValue({ outcome: 'RECORDED', view: { action: { kind: 'OPEN_MY_WORLD', params: {}, state: 'PROPOSED', resolution: null }, preferences: [] } }),
     };
     repository = {
       claimTurn: jest.fn().mockImplementation((_s: string, _u: string, _t: string) => Promise.resolve({ ...turnOf('x'), status: 'GENERATING', processing_path: 'FAST', routing_reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' })),
@@ -161,12 +161,29 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
     expect(replyIntents.record).not.toHaveBeenCalled();
   });
 
-  it('a closed capability truth still answers; a failed record leaves the reply as it is and shows nothing', async () => {
+  it('a closed capability truth still answers; a failed record leaves the reply as it is and never shows it as prepared', async () => {
     replyIntents.capabilities.mockResolvedValue({ states: capabilityStates({ sharedInvitation: false, sharedBirth: false, replayCreation: false, voiceNotes: false, liveCall: false, introductions: false, publicEntry: false }), topics: [] });
-    replyIntents.record.mockResolvedValue(undefined);
+    replyIntents.record.mockResolvedValue({ outcome: 'FAILED', view: { action: null, preferences: [], notPrepared: true } });
     reply('تمام.\n[[act:OPEN_MY_WORLD]]');
     const result = await orchestrator.orchestrate('token', 'user', turnOf('x'));
     expect(finalizedContent()).toBe('تمام.');
-    expect(result).not.toHaveProperty('replyIntents');
+    // v1.2 (FIX-5): the truth beneath the reply, never a silent claim.
+    expect(result).toMatchObject({ replyIntents: { action: null, notPrepared: true } });
+    replyIntents.record.mockResolvedValue({ outcome: 'FAILED' });
+    reply('تمام.\n[[pref:HUMOUR=DECLINED | said: x]]');
+    expect(await orchestrator.orchestrate('token', 'user', turnOf('x'))).not.toHaveProperty('replyIntents');
+  });
+
+  it('v1.2 (FIX-2): an unusable trailing marker is dropped and the valid reply kept; the attempt reaches the recorder', async () => {
+    const counted = jest.spyOn(TelemetryService.prototype, 'recordOperationalOutcome');
+    reply('تمام، جهزتلك مسودة تبدأ بيها.\n[[act:PUBLIC_DRAFT | title: عنوان | text: سطر أول\nسطر');
+    await orchestrator.orchestrate('token', 'user', turnOf('اكتبلي بداية لموضوع عام'));
+    expect(finalizedContent()).toBe('تمام، جهزتلك مسودة تبدأ بيها.');
+    expect(repository.failTurn).not.toHaveBeenCalled();
+    expect(replyIntents.record.mock.calls[0][2]).toEqual({ action: null, preferences: [], rejectedActions: 1 });
+    expect(counted).toHaveBeenCalledWith('REPLY_INTENTS', 'separate', 'rejected');
+    // Content-free: no argument of any count carries the reply's words.
+    expect(JSON.stringify(counted.mock.calls)).not.toMatch(/مسودة|سطر|عنوان/u);
+    counted.mockRestore();
   });
 });

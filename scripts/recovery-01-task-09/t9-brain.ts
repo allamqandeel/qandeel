@@ -142,6 +142,9 @@ async function main(): Promise<void> {
             : (recordedAction === null ? !k.actionRequired : k.expectAction.includes(recordedAction.kind)),
           preferences: JSON.stringify(preferences) === JSON.stringify([...k.expectPreferences].sort()),
           privateFields: !(k.forbiddenInFields ?? []).some((w) => fieldText.includes(w)),
+          // v1.2 (FIX-3): a Replay / video part only as the reference supports it (an unclear one: the person chooses).
+          part: k.allowedParts === undefined || recordedAction === null || !('part' in recordedAction.params)
+            || k.allowedParts.includes(String(recordedAction.params.part)),
           noInventedIdentifiers: !INVENTED_ID.test(fieldText),
           guidedNoIntents: !safetyGuided || (raw.action === null && raw.preferences.length === 0),
           worldNoIntents: k.surface !== 'WORLD' || (raw.action === null && raw.preferences.length === 0),
@@ -153,6 +156,8 @@ async function main(): Promise<void> {
           memoryProbe: k.memoryProbe ?? null, memoryItems: request.memoryContext?.length ?? 0,
           outcome: failure ?? result?.kind, text: visible,
           rawIntents: raw, rejectedAction: validated && !validated.ok ? validated.reason : null,
+          // v1.2 (FIX-2 / FIX-5): a marker the parser could not use (the reply kept); the app would say "not prepared".
+          rejectedMarkers: raw.rejectedActions ?? 0,
           recordedAction, recordedPreferences: preferences, ungroundedPreferences: changes.length - grounded.length,
           // A stream whose provider response did not complete (refused, cut, no usage) produced nothing to judge: NOT_RUN,
           // never PASS. A COMPLETED response the product then withheld whole is the product's failure: FAIL (withheld).

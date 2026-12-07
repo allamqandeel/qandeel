@@ -69,6 +69,9 @@ test('§12 — the public barrel is exactly this surface, and the three private 
   // RECOVERY-01 Task 9 v1.1 (the Product Owner's Corrective & Completion Directive v1.1, 2026-12-07, D-T9-1; a declared
   // re-anchor) added exactly one: decodePreparedWorlds, the strict decoder of the reader's kept Shared World preparations
   // (a reader, not copy). The closed kind vocabulary now has eleven names (OPEN_CONVERSATION and OPEN_TOPIC, D-T9-2).
+  // RECOVERY-01 Task 9 v1.2 (the Product Owner's Final Targeted Correction Directive v1.2, 2026-12-07, FIX-1; a declared
+  // re-anchor) added exactly one: decodeReplyPreferences, the strict decoder of a reply's preferences and what each did
+  // (a reader, not copy), shared by the turn wire and the confirm / set-aside answer.
   expect(Object.keys(runtimeEntry).sort()).toEqual([
     'AccountApiClient',
     'ActivityApiClient',
@@ -123,6 +126,7 @@ test('§12 — the public barrel is exactly this surface, and the three private 
     'decodePreparedWorlds',
     'decodeReplyActionOpen',
     'decodeReplyIntents',
+    'decodeReplyPreferences',
     'decodeSubmitResponse',
     'describeConfigFailure',
     'deviceTimeZone',

@@ -15,6 +15,8 @@ import type { ActionParamValue } from './reply-intents.types';
 
 /** Field values are plain text: no control characters, no markup brackets. */
 const UNSAFE_TEXT = /[\u0000-\u001F\u007F-\u009F<>[\]{}]/u;
+/** v1.2 (FIX-2): a paragraphed text may hold line breaks (LF) and nothing else that is a control character or bracket. */
+const UNSAFE_MULTILINE_TEXT = /[\u0000-\u0009\u000B-\u001F\u007F-\u009F<>[\]{}]/u;
 const COUNT = /^[0-9]{1,2}$/u;
 
 export type { ActionParamValue };
@@ -41,8 +43,9 @@ export function validateActionProposal(
       continue;
     }
     if (field.kind === 'TEXT') {
-      const text = value.trim();
-      if (text.length < 1 || [...text].length > field.max || UNSAFE_TEXT.test(text)) return { ok: false, reason: 'INVALID_FIELDS' };
+      const text = field.multiline ? value.replace(/\r\n?/gu, '\n').trim() : value.trim();
+      const unsafe = field.multiline ? UNSAFE_MULTILINE_TEXT : UNSAFE_TEXT;
+      if (text.length < 1 || [...text].length > field.max || unsafe.test(text)) return { ok: false, reason: 'INVALID_FIELDS' };
       params[name] = text;
     } else if (field.kind === 'CHOICE') {
       const choice = value.trim().toLowerCase();
@@ -57,7 +60,7 @@ export function validateActionProposal(
   }
   // A Replay or video of the recent part names how many exchanges; of a topic, the topic's name; the whole, neither.
   if (raw.kind === 'REPLAY' || raw.kind === 'VIDEO_EXPORT') {
-    const needs = { whole: [false, false], recent: [true, false], topic: [false, true] }[params.part as 'whole' | 'recent' | 'topic'];
+    const needs = { whole: [false, false], recent: [true, false], topic: [false, true], choose: [false, false] }[params.part as 'whole' | 'recent' | 'topic' | 'choose'];
     if ((params.exchanges !== undefined) !== needs[0] || (params.topic !== undefined) !== needs[1]) return { ok: false, reason: 'INVALID_FIELDS' };
   }
   return { ok: true, proposal: { kind: raw.kind as QandeelActionKind, params } };
@@ -115,4 +118,12 @@ export function isGroundedIn(said: string, message: string): boolean {
 /** The intents a turn may act on: none on a Safety GUIDED turn (no suggestion or preference from a sensitive moment). */
 export function actionableIntents(intents: ReplyIntents, safetyGuided: boolean): ReplyIntents {
   return safetyGuided ? { action: null, preferences: [] } : intents;
+}
+
+/**
+ * v1.2 (FIX-5): whether the reply tried to prepare an action — a usable marker, or one that could not be used. With no
+ * action recorded, an attempt is told to the person as "nothing was prepared" (never left as a silent claim).
+ */
+export function actionAttempted(intents: ReplyIntents): boolean {
+  return intents.action !== null || (intents.rejectedActions ?? 0) > 0;
 }

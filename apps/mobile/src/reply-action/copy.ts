@@ -5,7 +5,8 @@
  * mark gender, the row uses a noun or a passive form instead. Each row names what opens, never how it was decided.
  *
  *   APPROVED  — an existing Product Owner approval reused verbatim (its source named on the row);
- *   PROPOSED  — new in Task 9, not approved (Copy Gate rows MOB-T9-01 … MOB-T9-23 of the Task 9 implementation record).
+ *   PROPOSED  — new in Task 9, not approved (Copy Gate rows MOB-T9-01 … MOB-T9-27 of the Task 9 implementation record;
+ *               MOB-T9-24 … 27 added by the v1.2 Final Targeted Correction).
  *               v1.1 rows changed at the Product Owner's direction (MOB-T9-02, -06, -08, -09, -13) stay PROPOSED: the
  *               directive approved their objective, not yet their final words.
  *
@@ -27,6 +28,7 @@ interface Row {
 
 const T9 = 'RECOVERY-01 Task 9; PROPOSED, not approved';
 const T9_1 = 'RECOVERY-01 Task 9 v1.1 (PO directive §12, 2026-12-07); PROPOSED, not approved';
+const T9_2 = 'RECOVERY-01 Task 9 v1.2 (PO directive v1.2 §3 / §7, 2026-12-07); PROPOSED, not approved';
 
 export const REPLY_ACTION_LABEL_ROWS = Object.freeze({
   OPEN_CONVERSATIONS: { id: 'MOB-T9-01', ar: 'فتح المحادثات', en: 'Open conversations', status: 'PROPOSED', source: T9 },
@@ -45,8 +47,16 @@ export const REPLY_ACTION_LABEL_ROWS = Object.freeze({
 
 export const REPLY_ACTION_COPY_ROWS = Object.freeze({
   dismiss: { id: 'MOB-T9-10', ar: 'ليس الآن', en: 'Not now', status: 'PROPOSED', source: T9 },
-  /** Before the field and value names, which are the APPROVED IP-IMP-01 rows. */
+  /** Before the field and value names, which are the APPROVED IP-IMP-01 rows. Only after the reader's confirmation (v1.2). */
   preferenceSaved: { id: 'MOB-T9-11', ar: 'حُفظ في تفضيلات التعامل:', en: 'Saved to Interaction Preferences:', status: 'PROPOSED', source: T9 },
+  /** v1.2 (FIX-1): before the field and value names of a preference the reply proposed; nothing is changed yet. */
+  preferenceProposed: { id: 'MOB-T9-24', ar: 'اقتراح لتفضيلات التعامل:', en: 'Suggested for Interaction Preferences:', status: 'PROPOSED', source: T9_2 },
+  /** v1.2 (FIX-1): the control that saves it (beside «ليس الآن», MOB-T9-10). */
+  savePreference: { id: 'MOB-T9-25', ar: 'حفظ', en: 'Save', status: 'PROPOSED', source: T9_2 },
+  /** v1.2 (FIX-1): the confirmation came after a newer Settings choice, which stands. */
+  preferenceStale: { id: 'MOB-T9-26', ar: 'لم يُحفظ: تغيّرت تفضيلات التعامل بعد هذا الاقتراح.', en: 'Not saved: Interaction Preferences changed after this suggestion.', status: 'PROPOSED', source: T9_2 },
+  /** v1.2 (FIX-5): the reply tried to prepare something, and nothing was prepared. */
+  notPrepared: { id: 'MOB-T9-27', ar: 'لم يُجهَّز شيء من هذا الرد.', en: 'Nothing was prepared from this reply.', status: 'PROPOSED', source: T9_2 },
   draftNotice: { id: 'MOB-T9-12', ar: 'اقتراح من قنديل، يمكن تعديله قبل أي خطوة.', en: 'A suggestion from QANDEEL; it can be edited before any step.', status: 'PROPOSED', source: T9 },
   inviteSuggestionNote: {
     id: 'MOB-T9-13',
@@ -80,6 +90,10 @@ export interface ReplyActionCopy {
   readonly label: Readonly<Record<ConversationReplyActionKind, string>>;
   readonly dismiss: string;
   readonly preferenceSaved: string;
+  readonly preferenceProposed: string;
+  readonly savePreference: string;
+  readonly preferenceStale: string;
+  readonly notPrepared: string;
   readonly draftNotice: string;
   readonly inviteSuggestionNote: string;
   readonly suggestedName: string;

@@ -56,6 +56,7 @@ interface ReplyIntentTurn {
   readonly preferenceVersion: number;
 }
 import type { ReplyIntentsView } from '../reply-intents/reply-intents.types';
+import { actionAttempted } from '../reply-intents/reply-intents';
 
 // QHIA-005 amendment (PR #164), generalized by QHIA-014A: the ONE shared
 // maximum foreground orchestration time spent waiting for OPTIONAL Human
@@ -721,6 +722,8 @@ export class ConversationOrchestratorService {
       this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'separate', 'malformed');
       throw new ReplyIntentMalformedError();
     }
+    // v1.2 (FIX-2): an unusable trailing marker was dropped and the reply before it kept (counted by class, never text).
+    if (parsed.counts.truncatedTail > 0) this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'separate', 'rejected');
     const text = parsed.counts.markers > 0 ? parsed.text.trimEnd() : parsed.text;
     try {
       assertNoReplyIntentMarkup(text);
@@ -734,14 +737,16 @@ export class ConversationOrchestratorService {
 
   /**
    * RECOVERY-01 Task 9: after the reply is committed, what it prepared is validated and recorded (0233). Best effort: the
-   * reply is already the person's, so a failure here never fails the turn; nothing unrecorded is ever shown.
+   * reply is already the person's, so a failure here never fails the turn; nothing unrecorded is ever shown as prepared.
+   * v1.2 (FIX-5): an action the reply tried to prepare that was not prepared — or whose record failed — comes back as
+   * `notPrepared`, so the app states the truth beneath the reply.
    */
   private async recordReplyIntents(userId: string, sourceTurnId: string, intents: ReplyIntents, capabilities: ReplyIntentTurn,
     safetyGuided: boolean): Promise<ReplyIntentsView | undefined> {
-    if (!this.replyIntents || (intents.action === null && intents.preferences.length === 0)) return undefined;
-    const view = await this.replyIntents.record(userId, sourceTurnId, intents, capabilities.states, safetyGuided, capabilities.preferenceVersion);
-    this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'record', view ? 'success' : 'transport_failure');
-    return view;
+    if (!this.replyIntents || (!actionAttempted(intents) && intents.preferences.length === 0)) return undefined;
+    const recorded = await this.replyIntents.record(userId, sourceTurnId, intents, capabilities.states, safetyGuided, capabilities.preferenceVersion);
+    if (recorded.outcome !== 'NONE') this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'record', recorded.outcome === 'RECORDED' ? 'success' : 'transport_failure');
+    return recorded.outcome === 'NONE' ? undefined : recorded.view;
   }
 
   /**

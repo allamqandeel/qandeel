@@ -21,6 +21,15 @@ const flush = async () => { for (let i = 0; i < 10; i += 1) await Promise.resolv
 describe('the additive replyIntents wire', () => {
   const intents = { action: { kind: 'SHARED_WORLD_INVITE', params: { name: 'بيتنا' }, state: 'PROPOSED', resolution: null }, preferences: [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'SAVED' }] };
 
+  it('v1.2: a proposed or set-aside preference and "not prepared" are read; "not prepared" never beside an action', () => {
+    const proposed = { action: null, preferences: [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'PROPOSED' }, { field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF', outcome: 'DISMISSED' }] };
+    expect(decodeReplyIntents(proposed)).toEqual(proposed);
+    expect(decodeReplyIntents({ action: null, preferences: [], notPrepared: true })).toEqual({ action: null, preferences: [], notPrepared: true });
+    expect(decodeReplyIntents({ ...intents, notPrepared: true })).toEqual(intents);
+    expect(decodeReplyIntents({ action: null, preferences: [], notPrepared: 'yes' })).toBeUndefined();
+    expect(decodeReplyIntents({ action: null, preferences: [], notPrepared: false })).toBeUndefined();
+  });
+
   it('decodes an action and saved preferences; anything unknown is not shown (never an unreadable exchange)', () => {
     expect(decodeReplyIntents(intents)).toEqual(intents);
     expect(decodeReplyIntents({ action: null, preferences: [] })).toBeUndefined();
@@ -105,6 +114,33 @@ describe('POST /qandeel-actions/:sourceTurnId/open | dismiss', () => {
     expect(await api.open('not-a-turn')).toEqual({ kind: 'GONE' });
   });
 
+  it('v1.2 (FIX-3): a part the reader chooses opens with no range, as their own choice; anything else is FAILED', async () => {
+    const chosen = { outcome: 'OPENED', kind: 'VIDEO_EXPORT', params: { part: 'choose' }, sessionId: SESSION_A, ...NONE, resolution: 'UNRESOLVED', range: null };
+    expect(decodeReplyActionOpen(chosen)).toMatchObject({ kind: 'OPEN', action: 'VIDEO_EXPORT', resolution: 'UNRESOLVED', range: null, targetSessionId: null, topicId: null });
+    for (const odd of [{ ...chosen, resolution: 'RESOLVED' }, { ...chosen, range: { firstTurnId: FIRST, lastTurnId: LAST } }, { ...chosen, targetSessionId: OTHER },
+      { ...chosen, topicId: THREAD }, { ...chosen, resolution: null }]) expect(decodeReplyActionOpen(odd)).toEqual({ kind: 'FAILED' });
+  });
+
+  it('v1.2 (FIX-1): confirms or sets aside a reply\'s proposed preferences; what each now is, is the server\'s answer', async () => {
+    const { http, api } = client();
+    const saved = [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'SAVED' }];
+    http.on('/preferences/confirm', () => ({ status: 200, body: { outcome: 'CONFIRMED', preferences: saved } }));
+    expect(await api.settlePreferences(TURN, 'confirm')).toEqual({ kind: 'SETTLED', preferences: saved });
+    expect(http.calls[0]!.url).toBe(`${BASE}/qandeel-actions/${TURN}/preferences/confirm`);
+    expect(http.calls[0]!.method).toBe('POST');
+    http.on('/preferences/dismiss', () => ({ status: 200, body: { outcome: 'DISMISSED', preferences: [{ ...saved[0], outcome: 'DISMISSED' }] } }));
+    expect(await api.settlePreferences(TURN, 'dismiss')).toEqual({ kind: 'SETTLED', preferences: [{ ...saved[0], outcome: 'DISMISSED' }] });
+    http.on('/preferences/confirm', () => ({ status: 200, body: { outcome: 'ALREADY_SETTLED', preferences: saved } }));
+    expect(await api.settlePreferences(TURN, 'confirm')).toEqual({ kind: 'SETTLED', preferences: saved });
+    for (const body of [{ outcome: 'DISMISSED', preferences: saved }, { outcome: 'CONFIRMED', preferences: [{ ...saved[0], outcome: 'APPLIED' }] }, { outcome: 'CONFIRMED' }]) {
+      http.on('/preferences/confirm', () => ({ status: 200, body }));
+      expect(await api.settlePreferences(TURN, 'confirm')).toEqual({ kind: 'FAILED' });
+    }
+    http.on('/preferences/confirm', () => ({ status: 404, body: { message: 'Unknown proposal.' } }));
+    expect(await api.settlePreferences(TURN, 'confirm')).toEqual({ kind: 'GONE' });
+    expect(await api.settlePreferences('not-a-turn', 'confirm')).toEqual({ kind: 'GONE' });
+  });
+
   it('sets an action aside, idempotently', async () => {
     const { http, api } = client();
     http.on('/dismiss', () => ({ status: 200, body: { outcome: 'DISMISSED' } }));
@@ -178,7 +214,8 @@ describe('the Copy Gate (RECOVERY-01 Task 9)', () => {
     const rows = [...Object.values(REPLY_ACTION_LABEL_ROWS), ...Object.values(REPLY_ACTION_COPY_ROWS)];
     expect(rows.filter((row) => row.id.startsWith('MOB-T9-')).every((row) => row.status === 'PROPOSED')).toBe(true);
     // v1.1: 15 rows + MOB-T9-16 … MOB-T9-23; the rows the directive changed (02, 06, 08, 09, 13) stay PROPOSED.
-    expect(REPLY_ACTION_COPY_GATE.proposed).toHaveLength(23);
+    // v1.2: + MOB-T9-24 … MOB-T9-27 (preference confirmation, not prepared), PROPOSED.
+    expect(REPLY_ACTION_COPY_GATE.proposed).toHaveLength(27);
     expect(REPLY_ACTION_LABEL_ROWS.OPEN_MY_WORLD.ar).toBe('فتح عالمي');
     expect(REPLY_ACTION_LABEL_ROWS.SHARED_WORLD_INVITE.ar).toBe('تجهيز عالم مشترك');
     expect(REPLY_ACTION_COPY_ROWS.notAvailable.status).toBe('APPROVED');

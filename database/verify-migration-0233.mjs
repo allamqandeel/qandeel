@@ -27,9 +27,14 @@
 //       request's own exchange excluded), another conversation's when it was discussed only there, the person's rename
 //       winning; an ambiguous or unknown name is UNRESOLVED for a Replay (the person chooses) and not prepared at all for
 //       a conversation / topic target; another person's topic is never found
-//   W3  preferences through the 0153 write core, compare-and-set against the version the TURN read: SAVED, UNCHANGED,
-//       chained in one call; a Settings change after the turn read makes the reply's change STALE (never overwritten);
-//       words the person did not say in this message are UNGROUNDED and change nothing
+//   W3  v1.2 (FIX-1): a reply's preference is PROPOSED and changes nothing until the person confirms it; confirming applies
+//       each one ONCE through the 0153 write core, chained, against the version the TURN read (SAVED, UNCHANGED); a
+//       Settings change made since makes it STALE (never overwritten); dismissing changes nothing; words the person did
+//       not say in this message are UNGROUNDED and never offered; another person, or an unheard call reply, confirms nothing
+//   W6  v1.2 (FIX-5): an action the reply tried to prepare that could not be prepared is recorded NOT PREPARED (an unusable
+//       marker, nothing before this exchange, a target naming nothing certain) and listed so
+//   W7  v1.2 (FIX-3): part `choose` is UNRESOLVED with no range; a topic the person's message does not name becomes
+//       `choose` (never one the reply picked); a resolved topic is kept under the person's own name
 //   O1  open / dismiss: the owner opens (PROPOSED → OPENED, re-openable), a closed capability is NOT_AVAILABLE_NOW, a
 //       dismissed action stays dismissed, another person reaches nothing, and a live-call reply that was not delivered
 //       completely opens nothing
@@ -39,8 +44,11 @@
 //       another person's command bind or reveal nothing
 //   L1  the list: the owner's own rows only, bounded
 //   E1  deleting the exchange's turn deletes its row
-//   N1  NEGATIVE CONTROL: a shape without the Public draft's text bound accepts 501 characters (P1 fails)
-//   N2  NEGATIVE CONTROL: a writer that skips the "said" grounding saves a preference the person never asked for (W3 fails)
+//   N1  NEGATIVE CONTROL: a shape without the Public draft's text bound accepts 2001 characters (P1 fails)
+//   N2  NEGATIVE CONTROL: a writer that skips the "said" grounding offers a preference the person never asked for (W3 fails)
+//   N3  NEGATIVE CONTROL: a confirmation compared with the version NOW instead of the TURN's overwrites a newer Settings
+//       choice (W3 fails)
+//   N4  NEGATIVE CONTROL: a writer without the topic grounding presents a topic the person never named as resolved (W7 fails)
 import assert from 'node:assert/strict';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -56,18 +64,23 @@ const M0233 = read('./migrations/0233_recovery_01_task_09_identity_capabilities_
 const CATALOGUE = read('../apps/api/src/capabilities/qandeel-capability-catalogue.ts');
 
 const TABLE = 'public.qandeel_reply_intents';
-const WRITER = 'public.server_record_reply_intents_v1(uuid,uuid,jsonb,jsonb,integer)';
+const WRITER = 'public.server_record_reply_intents_v1(uuid,uuid,jsonb,jsonb,integer,boolean)';
 const DOORS = ['public.read_my_qandeel_capability_availability_v1(uuid)', 'public.list_my_reply_intents_v1(uuid[])',
   'public.open_my_reply_action_v1(uuid)', 'public.dismiss_my_reply_action_v1(uuid)',
   'public.bind_my_prepared_world_suggestion_v1(uuid,uuid,text,text)', 'public.list_my_prepared_world_suggestions_v1()',
-  'public.settle_my_prepared_world_suggestion_v1(uuid,text)'];
+  'public.settle_my_prepared_world_suggestion_v1(uuid,text)', 'public.confirm_my_reply_preferences_v1(uuid)',
+  'public.dismiss_my_reply_preferences_v1(uuid)'];
 const PRIVATE = ['qandeel_reply_intent_private.norm_v1(text)', 'qandeel_reply_intent_private.topic_names_v1(uuid)',
   'qandeel_reply_intent_private.topic_positions_v1(uuid,uuid)', 'qandeel_reply_intent_private.resolve_topic_v1(uuid,uuid,text)',
   'qandeel_reply_intent_private.availability_v1()', 'qandeel_reply_intent_private.text_ok_v1(jsonb,integer)',
+  'qandeel_reply_intent_private.multiline_text_ok_v1(jsonb,integer)', 'qandeel_reply_intent_private.preference_value_ok_v1(text,text)',
   'qandeel_reply_intent_private.keys_v1(jsonb)', 'qandeel_reply_intent_private.action_valid_v1(text,jsonb)',
   'qandeel_reply_intent_private.action_available_v1(text)', 'qandeel_reply_intent_private.reply_delivered_v1(uuid,uuid)'];
 const NAVIGATION = ['OPEN_CONVERSATIONS', 'OPEN_MY_WORLD', 'OPEN_UNDERSTANDING', 'OPEN_REPLY_PREFERENCES', 'OPEN_INTRODUCTIONS'];
-const NOTHING = { outcome: 'NOTHING_RECORDED', action_kind: null, action_params: null, action_state: null, resolution: null, preference_outcomes: [] };
+const NOTHING = { outcome: 'NOTHING_RECORDED', action_kind: null, action_params: null, action_state: null, resolution: null, preference_outcomes: [], action_not_prepared: false };
+/** v1.2 (FIX-5): what an attempted action that could not be prepared records. */
+const NOT_PREPARED = { outcome: 'RECORDED', action_kind: null, action_params: null, action_state: null, resolution: null, preference_outcomes: [], action_not_prepared: true };
+const STMT_CONFIRM = () => statement(M0233, 'CREATE FUNCTION public.confirm_my_reply_preferences_v1(', 'END$$;\n');
 
 function statement(text, head, end) {
   const start = text.indexOf(head);
@@ -123,9 +136,11 @@ async function person() {
   return { user, session };
 }
 const said = (p, words = 'من دلوقتي') => ({ ...p, said: words });
-const write = async (user, source, action, preferences = [], version = 0) =>
-  (await server('SELECT * FROM public.server_record_reply_intents_v1($1, $2, $3::jsonb, $4::jsonb, $5)',
-    [user, source, action === null ? null : JSON.stringify(action), JSON.stringify(preferences), version]))[0];
+const write = async (user, source, action, preferences = [], version = 0, attempted = false) =>
+  (await server('SELECT * FROM public.server_record_reply_intents_v1($1, $2, $3::jsonb, $4::jsonb, $5, $6)',
+    [user, source, action === null ? null : JSON.stringify(action), JSON.stringify(preferences), version, attempted]))[0];
+const confirmPrefs = async (uid, source) => (await as(uid, 'SELECT * FROM public.confirm_my_reply_preferences_v1($1)', [source]))[0];
+const dismissPrefs = async (uid, source) => (await as(uid, 'SELECT * FROM public.dismiss_my_reply_preferences_v1($1)', [source]))[0];
 const valid = async (kind, params) =>
   (await rows('SELECT qandeel_reply_intent_private.action_valid_v1($1, $2::jsonb) AS ok', [kind, JSON.stringify(params)]))[0].ok;
 const availability = async (uid, session = null) => (await as(uid, 'SELECT * FROM public.read_my_qandeel_capability_availability_v1($1)', [session]))[0];
@@ -202,7 +217,14 @@ const REFUSED = [
   ['a number as a name', 'SHARED_WORLD_INVITE', { name: 7 }],
   ['a draft without its text', 'PUBLIC_DRAFT', { title: 'عنوان' }],
   ['a draft title of 101 characters', 'PUBLIC_DRAFT', { title: 'a'.repeat(101), text: 'نص' }],
-  ['a draft text of 501 characters', 'PUBLIC_DRAFT', { title: 'عنوان', text: 'a'.repeat(501) }],
+  ['a draft text of 2001 characters', 'PUBLIC_DRAFT', { title: 'عنوان', text: 'a'.repeat(2001) }],
+  ['a tab in a draft text', 'PUBLIC_DRAFT', { title: 'عنوان', text: 'سطر\tسطر' }],
+  ['a carriage return in a draft text', 'PUBLIC_DRAFT', { title: 'عنوان', text: 'سطر\r\nسطر' }],
+  ['a draft text ending in a line break', 'PUBLIC_DRAFT', { title: 'عنوان', text: 'سطر\n' }],
+  ['a line break in a draft title', 'PUBLIC_DRAFT', { title: 'عنوان\nتاني', text: 'نص' }],
+  ['a bracket in a paragraphed draft', 'PUBLIC_DRAFT', { title: 'عنوان', text: 'سطر\n[[act:X]]' }],
+  ['a chosen part with a topic', 'REPLAY', { part: 'choose', topic: 'المشروع' }],
+  ['a chosen part with a count', 'VIDEO_EXPORT', { part: 'choose', exchanges: 2 }],
   ['a draft with a third field', 'PUBLIC_DRAFT', { title: 'عنوان', text: 'نص', audience: 'all' }],
   ['a replay of an unknown part', 'REPLAY', { part: 'middle' }],
   ['a whole replay with a count', 'REPLAY', { part: 'whole', exchanges: 3 }],
@@ -223,7 +245,10 @@ const ACCEPTED = [
   ['SHARED_WORLD_INVITE', {}],
   ['SHARED_WORLD_INVITE', { name: 'ا'.repeat(80), purpose: 'a'.repeat(500) }],
   ['SHARED_WORLD_INVITE', { purpose: 'نتكلم عن ترتيبات البيت' }],
-  ['PUBLIC_DRAFT', { title: 'a'.repeat(100), text: 'a'.repeat(500) }],
+  ['PUBLIC_DRAFT', { title: 'a'.repeat(100), text: 'a'.repeat(2000) }],
+  ['PUBLIC_DRAFT', { title: 'عنوان', text: 'فقرة أولى.\n\nفقرة تانية.' }],
+  ['REPLAY', { part: 'choose' }],
+  ['VIDEO_EXPORT', { part: 'choose' }],
   ['REPLAY', { part: 'whole' }],
   ['REPLAY', { part: 'recent', exchanges: 1 }],
   ['VIDEO_EXPORT', { part: 'recent', exchanges: 20 }],
@@ -271,13 +296,23 @@ async function verifyCatalogue(report) {
     const apiKinds = [...block.matchAll(/'([A-Z_]+)'/gu)].map((m) => m[1]).sort();
     const sqlKinds = [...new Set([...STMT_SHAPE.matchAll(/'([A-Z][A-Z_]+)'/gu)].map((m) => m[1]))].sort();
     assert.deepEqual(sqlKinds, apiKinds, 'C1 the same kinds');
-    for (const [field, max] of [['name', 80], ['purpose', 500], ['title', 100], ['text', 500], ['topic', 60]]) {
+    for (const [field, max] of [['name', 80], ['purpose', 500], ['title', 100], ['text', 2000], ['topic', 60]]) {
       assert.match(CATALOGUE, new RegExp(`${field}: \\{ kind: 'TEXT', max: ${max},`, 'u'), `C1 the API bounds ${field} at ${max}`);
       assert.match(STMT_SHAPE, new RegExp(`p_params -> '${field}', ${max}\\)`, 'u'), `C1 the migration bounds ${field} at ${max}`);
     }
     assert.match(CATALOGUE, /exchanges: \{ kind: 'COUNT', min: 1, max: 20,/u, 'C1 the API bounds exchanges at 1..20');
     assert.match(STMT_SHAPE, /BETWEEN 1 AND 20\)/u, 'C1 the migration bounds exchanges at 1..20');
-    assert.match(CATALOGUE, /values: \['whole', 'recent', 'topic'\]/u, 'C1 the API parts');
+    assert.match(CATALOGUE, /values: \['whole', 'recent', 'topic', 'choose'\]/u, 'C1 the API parts');
+    assert.match(CATALOGUE, /text: \{ kind: 'TEXT', max: 2000, required: true, multiline: true \}/u, 'C1 the API draft text takes paragraphs');
+    assert.match(STMT_SHAPE, /multiline_text_ok_v1\(p_params -> 'text', 2000\)/u, 'C1 so does the migration\'s');
+    // v1.2: the writer's own preference-value check is 0153 apply_v1's closed set, word for word.
+    const M0153 = read('./migrations/0153_interaction_preferences_v1.sql');
+    const closedSet = (text, head) => {
+      const at = text.indexOf(head);
+      assert.ok(at >= 0, `C1 ${head}`);
+      return text.slice(at + head.length, text.indexOf("'SIMPLER_AND_DIRECT')))", at) + 23).replace(/\s+/gu, ' ');
+    };
+    assert.equal(closedSet(M0233, "((p_field = 'REPLY_LENGTH'"), closedSet(M0153, "((p_field = 'REPLY_LENGTH'"), 'C1 the reply writer refuses exactly what 0153 refuses');
   });
 }
 
@@ -335,10 +370,10 @@ async function verifyBehaviour(report) {
       const { userTurn } = await exchange(user, session);
       const invite = { kind: 'SHARED_WORLD_INVITE', params: { name: 'بيتنا', purpose: 'ترتيبات البيت' } };
       assert.deepEqual(await write(user, userTurn, invite), { outcome: 'RECORDED', action_kind: 'SHARED_WORLD_INVITE',
-        action_params: invite.params, action_state: 'PROPOSED', resolution: null, preference_outcomes: [] });
+        action_params: invite.params, action_state: 'PROPOSED', resolution: null, preference_outcomes: [], action_not_prepared: false });
       const again = await write(user, userTurn, { kind: 'OPEN_MY_WORLD', params: {} }, [said({ field: 'HUMOUR', value: 'WELCOME' }, 'سؤال')]);
       assert.deepEqual(again, { outcome: 'ALREADY_RECORDED', action_kind: 'SHARED_WORLD_INVITE', action_params: invite.params,
-        action_state: 'PROPOSED', resolution: null, preference_outcomes: [] }, 'W1 the first write stands');
+        action_state: 'PROPOSED', resolution: null, preference_outcomes: [], action_not_prepared: false }, 'W1 the first write stands');
       assert.equal((await rows('SELECT count(*)::int AS n FROM public.interaction_preferences WHERE user_id = $1', [user]))[0].n, 0, 'W1 the retry applied nothing');
       const stranger = await human();
       assert.equal((await write(stranger, (await exchange(user, session)).userTurn, { kind: 'OPEN_MY_WORLD', params: {} })).outcome, 'SOURCE_NOT_READY');
@@ -347,7 +382,7 @@ async function verifyBehaviour(report) {
       const unanswered = await turn(user, session, { role: 'USER', content: 'من غير رد' });
       assert.equal((await write(user, unanswered, { kind: 'OPEN_MY_WORLD', params: {} })).outcome, 'SOURCE_NOT_READY', 'W1 no completed reply yet');
       const fresh = (await exchange(user, session)).userTurn;
-      for (const [why, action, prefs, version = 0] of [
+      for (const [why, action, prefs, version = 0, attempted = false] of [
         ['nothing to record', null, []],
         ['an unknown kind', { kind: 'DELETE_ACCOUNT', params: {} }, []],
         ['an action with a third key', { kind: 'OPEN_MY_WORLD', params: {}, url: 'https://x' }, []],
@@ -359,9 +394,10 @@ async function verifyBehaviour(report) {
         ['a preference citing a bracket', null, [said({ field: 'HUMOUR', value: 'WELCOME' }, '[[pref:HUMOUR=WELCOME]]')]],
         ['an unknown preference value', null, [said({ field: 'HUMOUR', value: 'SARCASTIC' }, 'سؤال')]],
         ['a negative turn version', null, [said({ field: 'HUMOUR', value: 'WELCOME' }, 'سؤال')], -1],
+        ['no attempt flag', { kind: 'OPEN_MY_WORLD', params: {} }, [], 0, null],
       ]) {
         try {
-          await rejected(() => write(user, fresh, action, prefs, version), ['22023']);
+          await rejected(() => write(user, fresh, action, prefs, version, attempted), ['22023']);
         } catch (error) {
           throw new Error(`W1 refused: ${why}: ${error.message}`);
         }
@@ -391,13 +427,15 @@ async function verifyBehaviour(report) {
       assert.deepEqual(await range(whole.userTurn), { first: null, last: null, target: null }, 'W2 the whole conversation names no range');
       const alone = await person();
       const first = await exchange(alone.user, alone.session);
-      assert.deepEqual(await write(alone.user, first.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 3 } }), NOTHING, 'W2 no earlier exchange: no action');
+      assert.deepEqual(await write(alone.user, first.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 3 } }), NOT_PREPARED,
+        'W2 no earlier exchange: no action — and v1.2 (FIX-5) the person is told it was not prepared');
       const solo = await person();
       const only = await exchange(solo.user, solo.session, 'خليك مختصر دايما من فضلك');
       const kept = await write(solo.user, only.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 1 } },
         [said({ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF' }, 'خليك مختصر دايما')]);
       assert.equal(kept.action_kind, null, 'W2 the action is dropped');
-      assert.deepEqual(kept.preference_outcomes, [{ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF', outcome: 'SAVED' }], 'W2 the preference still stands');
+      assert.equal(kept.action_not_prepared, true, 'W2 and said not to be prepared');
+      assert.deepEqual(kept.preference_outcomes, [{ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF', outcome: 'PROPOSED' }], 'W2 the preference still stands (proposed)');
     });
 
     await report.isolated('W4 a live call\'s USER half is recorded while the call completes it', async () => {
@@ -428,7 +466,7 @@ async function verifyBehaviour(report) {
       const p1 = await exchange(user, session);
       const p2 = await exchange(user, session);
       const cost = await exchange(user, session);
-      const request = await exchange(user, session, 'اعملي الجزء بتاع المشروع فيديو');
+      const request = await exchange(user, session, 'اعملي الجزء بتاع مشروعي الجديد فيديو');
       const at = async (ex, sp) => ({ session, sp, cu: await unit(user, session, ex.userTurn, sp) });
       const u1 = await at(open1, 1);
       const u2 = await at(p1, 2);
@@ -450,8 +488,9 @@ async function verifyBehaviour(report) {
       await topic(stranger.user, { session: stranger.session, sp: 1, cu: await unit(stranger.user, stranger.session, sx.userTurn, 1) }, [], { name: 'سر الغريب' });
 
       // The request is `request`'s own exchange: the range must exclude it even though the topic layer attended it.
+      // v1.2 (FIX-3): the person's message names the topic (a topic it does not name becomes the person's choice, W7).
       const replayOf = async (topicName, kind = 'VIDEO_EXPORT', source = null) => {
-        const ask = source ?? (await exchange(user, session)).userTurn;
+        const ask = source ?? (await exchange(user, session, `عايز أشوف الجزء بتاع ${topicName} تاني`)).userTurn;
         const recorded = await write(user, ask, { kind, params: { part: 'topic', topic: topicName } });
         return { recorded, r: await row(ask) };
       };
@@ -459,10 +498,13 @@ async function verifyBehaviour(report) {
       assert.equal(recorded.resolution, 'RESOLVED');
       assert.deepEqual([r.target_session_id, r.target_thread_id, r.replay_first_turn_id, r.replay_last_turn_id],
         [session, project, p1.userTurn, p2.reply], 'W5 the project\'s exchanges, from its first to its last, the request excluded');
+      assert.equal(r.action_params.topic, 'مشروعي الجديد');
       ({ r } = await replayOf('مشروع التطبيق', 'REPLAY'));
       assert.equal(r.target_thread_id, project, 'W5 QANDEEL\'s own name still finds it');
+      assert.deepEqual(r.action_params, { part: 'topic', topic: 'مشروعي الجديد' }, 'W7 v1.2: kept under the person\'s own name, not the reply\'s words');
       ({ r } = await replayOf('مشروعي', 'REPLAY'));
       assert.equal(r.target_thread_id, project, 'W5 a name contained in the topic\'s name finds it when it is the only one');
+      assert.equal(r.action_params.topic, 'مشروعي الجديد', 'W7 the resolved name, not the fragment the reply wrote');
       ({ r } = await replayOf('رحلة الصيف'));
       assert.deepEqual([r.target_session_id, r.target_thread_id, r.replay_first_turn_id, r.replay_last_turn_id],
         [elsewhere, travel, e1.userTurn, e2.reply], 'W5 another conversation\'s part');
@@ -477,7 +519,7 @@ async function verifyBehaviour(report) {
       const a2 = await exchange(user, amb);
       await topic(user, { session: amb, sp: 1, cu: await unit(user, amb, a1.userTurn, 1) }, [], { name: 'خطة الجيم' });
       await topic(user, { session: amb, sp: 2, cu: await unit(user, amb, a2.userTurn, 2) }, [], { name: 'خطة الأكل' });
-      const ambAsk = await exchange(user, amb);
+      const ambAsk = await exchange(user, amb, 'اعملي فيديو من جزء الخطة');
       assert.equal((await write(user, ambAsk.userTurn, { kind: 'REPLAY', params: { part: 'topic', topic: 'خطة' } })).resolution, 'UNRESOLVED', 'W5 ambiguity is not resolved by a guess');
       // A conversation / topic target: resolved to the conversation and its moment, or not prepared at all.
       const nav = await exchange(user, session);
@@ -489,37 +531,98 @@ async function verifyBehaviour(report) {
       const topicRow = await row(topicNav.userTurn);
       assert.deepEqual([topicRow.target_session_id, topicRow.target_sp], [session, 4], 'W5 a topic of this conversation, here');
       const lost = await exchange(user, session);
-      assert.deepEqual(await write(user, lost.userTurn, { kind: 'OPEN_TOPIC', params: { topic: 'سر الغريب' } }), NOTHING,
-        'W5 a target naming nothing certain is not prepared');
+      assert.deepEqual(await write(user, lost.userTurn, { kind: 'OPEN_TOPIC', params: { topic: 'سر الغريب' } }), NOT_PREPARED,
+        'W5 a target naming nothing certain is not prepared (and v1.2 FIX-5 says so)');
+      // W7 (FIX-3): a topic the person's message does not name — the reply picked one of their real topics for "that
+      // part" — is never presented as resolved: it is the person's choice, with no range.
+      const vague = await exchange(user, session, 'اعملي فيديو من الحتة ديك');
+      const picked = await write(user, vague.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'التكلفة' } });
+      assert.deepEqual([picked.resolution, picked.action_params], ['UNRESOLVED', { part: 'choose' }], 'W7 a topic the person never named is not resolved');
+      const vagueRow = await row(vague.userTurn);
+      assert.deepEqual([vagueRow.target_thread_id, vagueRow.replay_first_turn_id], [null, null], 'W7 and no range is kept');
+      // The same topic, named by the person: resolved.
+      const named = await exchange(user, session, 'اعملي فيديو من جزء التكلفة');
+      assert.equal((await write(user, named.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'التكلفة' } })).resolution, 'RESOLVED');
+      // W7 (FIX-3): the person's reference did not say which part: no range, the person chooses it.
+      const which = await exchange(user, session, 'اعملي فيديو من الحتة ديك');
+      const chosen = await write(user, which.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'choose' } });
+      assert.deepEqual([chosen.action_kind, chosen.resolution, chosen.action_params], ['VIDEO_EXPORT', 'UNRESOLVED', { part: 'choose' }]);
+      const chosenRow = await row(which.userTurn);
+      assert.deepEqual([chosenRow.target_session_id, chosenRow.target_thread_id, chosenRow.replay_first_turn_id], [null, null, null], 'W7 no range is invented');
+      await setGate('REPLAY', 'PERSONAL_REPLAY', true);
+      const chosenOpen = await open(user, which.userTurn);
+      await setGate('REPLAY', 'PERSONAL_REPLAY', false);
+      assert.deepEqual([chosenOpen.outcome, chosenOpen.resolution, chosenOpen.replay_first_turn_id], ['OPENED', 'UNRESOLVED', null], 'W7 it opens as the person\'s own choice');
     });
 
-    await report.isolated('W3 preferences: the one write core, the turn\'s own version, the person\'s own words', async () => {
+    await report.isolated('W3 v1.2 preferences: proposed, then the person\'s confirmation through the one write core, once', async () => {
       const { user, session } = await person();
-      const record = async () => (await rows(`SELECT reply_language, humour, explanation_style, version
-                                                FROM public.interaction_preferences WHERE user_id = $1`, [user]))[0];
+      const record = async () => (await rows(`SELECT reply_language, humour, explanation_style, reply_length, version
+                                                FROM public.interaction_preferences WHERE user_id = $1`, [user]))[0] ?? null;
       const a = await exchange(user, session, 'من فضلك من دلوقتي كلمني بالمصري ومن غير هزار');
       const two = [said({ field: 'REPLY_LANGUAGE', value: 'EGYPTIAN_ARABIC' }, 'كلمني بالمصري'), said({ field: 'HUMOUR', value: 'DECLINED' }, 'من غير هزار')];
-      assert.deepEqual((await write(user, a.userTurn, null, two, 0)).preference_outcomes,
-        two.map(({ field, value }) => ({ field, value, outcome: 'SAVED' })), 'W3 two changes chained from the turn\'s version');
-      assert.deepEqual(await record(), { reply_language: 'EGYPTIAN_ARABIC', humour: 'DECLINED', explanation_style: 'DEFAULT', version: 2 });
+      const proposed = two.map(({ field, value }) => ({ field, value, outcome: 'PROPOSED' }));
+      assert.deepEqual((await write(user, a.userTurn, null, two, 0)).preference_outcomes, proposed, 'W3 proposed, not applied');
+      assert.equal(await record(), null, 'W3 a pending proposal changes no authoritative preference');
+      assert.equal((await row(a.userTurn)).preference_version, 0, 'W3 the turn\'s version is kept with it');
+      const stranger = await human();
+      assert.equal((await confirmPrefs(stranger, a.userTurn)).outcome, 'UNAVAILABLE', 'W3 another person confirms nothing');
+      assert.equal((await dismissPrefs(stranger, a.userTurn)).outcome, 'UNAVAILABLE', 'W3 or dismisses anything');
+      const confirmed = await confirmPrefs(user, a.userTurn);
+      assert.deepEqual(confirmed, { outcome: 'CONFIRMED', preference_outcomes: two.map(({ field, value }) => ({ field, value, outcome: 'SAVED' })) },
+        'W3 both applied on confirmation, chained from the turn\'s version');
+      assert.deepEqual(await record(), { reply_language: 'EGYPTIAN_ARABIC', humour: 'DECLINED', explanation_style: 'DEFAULT', reply_length: 'DEFAULT', version: 2 });
+      assert.deepEqual((await confirmPrefs(user, a.userTurn)).outcome, 'ALREADY_SETTLED', 'W3 a second confirmation');
+      assert.equal((await record()).version, 2, 'W3 changes nothing: applied exactly once');
+      assert.equal((await dismissPrefs(user, a.userTurn)).outcome, 'ALREADY_SETTLED', 'W3 a confirmed proposal is not dismissed after');
+      // UNCHANGED, then DEFAULT returns the field to automatic (a diacritic in the message does not matter).
       const b = await exchange(user, session, 'خلاص رجّع اللغة زي ما كانت، والهزار برضه لأ');
-      assert.deepEqual((await write(user, b.userTurn, null,
-        [said({ field: 'HUMOUR', value: 'DECLINED' }, 'والهزار برضه لأ'), said({ field: 'REPLY_LANGUAGE', value: 'DEFAULT' }, 'رجع اللغة زي ما كانت')], 2)).preference_outcomes,
-      [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'UNCHANGED' }, { field: 'REPLY_LANGUAGE', value: 'DEFAULT', outcome: 'SAVED' }],
-      'W3 UNCHANGED, then DEFAULT returns the field to automatic (a diacritic in the message does not matter)');
-      assert.deepEqual(await record(), { reply_language: 'DEFAULT', humour: 'DECLINED', explanation_style: 'DEFAULT', version: 3 });
-      // The person changes Settings AFTER the turn read version 3: the reply's change must not overwrite it.
+      await write(user, b.userTurn, null, [said({ field: 'HUMOUR', value: 'DECLINED' }, 'والهزار برضه لأ'), said({ field: 'REPLY_LANGUAGE', value: 'DEFAULT' }, 'رجع اللغة زي ما كانت')], 2);
+      assert.deepEqual((await confirmPrefs(user, b.userTurn)).preference_outcomes,
+        [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'UNCHANGED' }, { field: 'REPLY_LANGUAGE', value: 'DEFAULT', outcome: 'SAVED' }]);
+      assert.deepEqual(await record(), { reply_language: 'DEFAULT', humour: 'DECLINED', explanation_style: 'DEFAULT', reply_length: 'DEFAULT', version: 3 });
+      // Dismissed: nothing changes, and it cannot be confirmed after.
+      const d = await exchange(user, session, 'من النهارده خليك مختصر على طول');
+      await write(user, d.userTurn, null, [said({ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF' }, 'خليك مختصر على طول')], 3);
+      assert.deepEqual(await dismissPrefs(user, d.userTurn), { outcome: 'DISMISSED', preference_outcomes: [{ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF', outcome: 'DISMISSED' }] });
+      assert.equal((await confirmPrefs(user, d.userTurn)).outcome, 'ALREADY_SETTLED', 'W3 a dismissed proposal is not applied after');
+      assert.deepEqual(await record(), { reply_language: 'DEFAULT', humour: 'DECLINED', explanation_style: 'DEFAULT', reply_length: 'DEFAULT', version: 3 }, 'W3 dismissal changes nothing');
+      // The person changes Settings AFTER the turn read version 3: confirming the older proposal must not overwrite it.
       const c = await exchange(user, session, 'اشرحلي ببساطة على طول');
+      await write(user, c.userTurn, null, [said({ field: 'EXPLANATION_STYLE', value: 'SIMPLER' }, 'اشرحلي ببساطة')], 3);
       await owner();
       await rows('SELECT * FROM interaction_preference_private.apply_v1($1, $2, $3, $4)', [user, 'EXPLANATION_STYLE', 'DIRECT', 3]);
-      assert.deepEqual((await write(user, c.userTurn, null, [said({ field: 'EXPLANATION_STYLE', value: 'SIMPLER' }, 'اشرحلي ببساطة')], 3)).preference_outcomes,
+      assert.deepEqual((await confirmPrefs(user, c.userTurn)).preference_outcomes,
         [{ field: 'EXPLANATION_STYLE', value: 'SIMPLER', outcome: 'STALE' }], 'W3 a newer Settings choice is never overwritten');
       assert.equal((await record()).explanation_style, 'DIRECT');
-      // Words the person did not say in this message: nothing changes.
-      const d = await exchange(user, session, 'مراتي بتحب الردود المختصرة');
-      const ungrounded = await write(user, d.userTurn, null, [said({ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF' }, 'خليك مختصر دايما')], 4);
+      // Words the person did not say in this message: UNGROUNDED, never offered, never confirmable.
+      const e = await exchange(user, session, 'مراتي بتحب الردود المختصرة');
+      const ungrounded = await write(user, e.userTurn, null, [said({ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF' }, 'خليك مختصر دايما')], 4);
       assert.deepEqual(ungrounded.preference_outcomes, [{ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF', outcome: 'UNGROUNDED' }]);
-      assert.deepEqual(await record(), { reply_language: 'DEFAULT', humour: 'DECLINED', explanation_style: 'DIRECT', version: 4 }, 'W3 an ungrounded change changes nothing');
+      assert.equal((await confirmPrefs(user, e.userTurn)).outcome, 'UNAVAILABLE', 'W3 an ungrounded change is not confirmable');
+      assert.equal((await record()).version, 4, 'W3 and changes nothing');
+      // A live call: a proposal of a reply the person did not hear to the end is not confirmable; a heard one is.
+      for (const [delivery, expected] of [['INTERRUPTED', 'UNAVAILABLE'], ['COMPLETE', 'CONFIRMED']]) {
+        const ex = await exchange(user, session, 'من دلوقتي كلمني بالفصحى');
+        await write(user, ex.userTurn, null, [said({ field: 'REPLY_LANGUAGE', value: 'MODERN_STANDARD_ARABIC' }, 'كلمني بالفصحى')], 4);
+        await delivered(user, session, ex.reply, delivery);
+        assert.equal((await confirmPrefs(user, ex.userTurn)).outcome, expected, `W3 a call reply ${delivery} → ${expected}`);
+      }
+      assert.equal((await record()).reply_language, 'MODERN_STANDARD_ARABIC');
+    });
+
+    await report.isolated('W6 v1.2 an action the reply tried to prepare that could not be prepared is said so', async () => {
+      const { user, session } = await person();
+      const tried = await exchange(user, session);
+      assert.deepEqual(await write(user, tried.userTurn, null, [], 0, true), NOT_PREPARED, 'W6 an unusable marker');
+      assert.equal((await open(user, tried.userTurn)).outcome, 'UNAVAILABLE', 'W6 nothing opens');
+      const listed = await as(user, 'SELECT * FROM public.list_my_reply_intents_v1($1::uuid[])', [[tried.userTurn]]);
+      assert.deepEqual(listed.map((r) => [r.action_kind, r.action_not_prepared]), [[null, true]], 'W6 listed as not prepared');
+      const withAction = await exchange(user, session);
+      assert.equal((await write(user, withAction.userTurn, { kind: 'OPEN_MY_WORLD', params: {} }, [], 0, true)).action_not_prepared, false,
+        'W6 a usable action is prepared whatever else the reply wrote');
+      const quiet = await exchange(user, session);
+      await rejected(() => write(user, quiet.userTurn, null, [], 0, false), ['22023']);
     });
 
     await report.isolated('O1 open and dismiss: the owner\'s, re-checked now, a dismissal final, an unheard call reply never', async () => {
@@ -665,7 +768,7 @@ async function verifyBehaviour(report) {
       await write(b.user, theirs.userTurn, { kind: 'OPEN_MY_WORLD', params: {} });
       const listed = await as(a.user, 'SELECT * FROM public.list_my_reply_intents_v1($1::uuid[])', [[mine.userTurn, theirs.userTurn]]);
       assert.deepEqual(listed, [{ source_turn_id: mine.userTurn, action_kind: 'OPEN_MY_WORLD', action_params: {}, action_state: 'PROPOSED',
-        resolution: null, preference_outcomes: [] }]);
+        resolution: null, preference_outcomes: [], action_not_prepared: false }]);
       await asRole('authenticated', a.user);
       await rejected(() => rows('SELECT * FROM public.list_my_reply_intents_v1($1::uuid[])', [Array.from({ length: 101 }, () => randomUUID())]), ['22023']);
       await owner();
@@ -680,25 +783,53 @@ async function verifyBehaviour(report) {
       assert.equal((await rows(`SELECT count(*)::int AS n FROM ${TABLE} WHERE source_turn_id = $1`, [userTurn]))[0].n, 0);
     });
 
-    await report.isolated('N1 NEGATIVE CONTROL: without the Public draft\'s text bound 501 characters are accepted', async () => {
+    await report.isolated('N1 NEGATIVE CONTROL: without the Public draft\'s text bound 2001 characters are accepted', async () => {
       const weakened = STMT_SHAPE.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION')
-        .replace("qandeel_reply_intent_private.text_ok_v1(p_params -> 'text', 500)", "qandeel_reply_intent_private.text_ok_v1(p_params -> 'text', 100000)");
+        .replace("qandeel_reply_intent_private.multiline_text_ok_v1(p_params -> 'text', 2000)", "qandeel_reply_intent_private.multiline_text_ok_v1(p_params -> 'text', 100000)");
       assert.notEqual(weakened, STMT_SHAPE.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION'), 'N1 the bound was removed');
       await owner();
       await q(weakened);
-      assert.equal(await valid('PUBLIC_DRAFT', { title: 'عنوان', text: 'a'.repeat(501) }), true, 'N1 P1 would fail');
+      assert.equal(await valid('PUBLIC_DRAFT', { title: 'عنوان', text: 'a'.repeat(2001) }), true, 'N1 P1 would fail');
     });
 
     await report.isolated('N2 NEGATIVE CONTROL: a writer without the "said" grounding saves what the person never asked for', async () => {
-      const grounding = 'IF char_length(v_said) < 2 OR strpos(v_words, v_said) = 0 THEN';
+      const grounding = 'CASE WHEN char_length(v_said) < 2 OR strpos(v_words, v_said) = 0 THEN';
       assert.equal(STMT_WRITER.split(grounding).length, 2, 'N2 the grounding is in the writer exactly once');
-      const weakened = STMT_WRITER.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION').replace(grounding, 'IF false THEN');
+      const weakened = STMT_WRITER.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION').replace(grounding, 'CASE WHEN false THEN');
       await owner();
       await q(weakened);
       const { user, session } = await person();
       const quoted = await exchange(user, session, 'مراتي بتحب الردود المختصرة');
       assert.equal((await write(user, quoted.userTurn, null, [said({ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF' }, 'خليك مختصر دايما')])).preference_outcomes[0].outcome,
-        'SAVED', 'N2 W3 would fail: the quoted preference became the person\'s own');
+        'PROPOSED', 'N2 W3 would fail: the quoted preference is offered as the person\'s own');
+    });
+
+    await report.isolated('N3 NEGATIVE CONTROL: a confirmation compared with the version NOW overwrites a newer Settings choice', async () => {
+      const turnVersion = 'v_expected := v_row.preference_version;';
+      const confirm = STMT_CONFIRM();
+      assert.equal(confirm.split(turnVersion).length, 2, 'N3 the turn\'s version is used exactly once');
+      await owner();
+      await q(confirm.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION').replace(turnVersion,
+        'v_expected := coalesce((SELECT p.version FROM public.interaction_preferences p WHERE p.user_id = v_user), 0);'));
+      const { user, session } = await person();
+      const c = await exchange(user, session, 'اشرحلي ببساطة على طول');
+      await write(user, c.userTurn, null, [said({ field: 'EXPLANATION_STYLE', value: 'SIMPLER' }, 'اشرحلي ببساطة')], 0);
+      await owner();
+      await rows('SELECT * FROM interaction_preference_private.apply_v1($1, $2, $3, $4)', [user, 'EXPLANATION_STYLE', 'DIRECT', 0]);
+      assert.equal((await confirmPrefs(user, c.userTurn)).preference_outcomes[0].outcome, 'SAVED', 'N3 W3 would fail: the newer choice was overwritten');
+    });
+
+    await report.isolated('N4 NEGATIVE CONTROL: without the topic grounding, a topic the person never named is presented as resolved', async () => {
+      const grounding = "OR strpos(qandeel_reply_intent_private.norm_v1(v_turn.content), qandeel_reply_intent_private.norm_v1(v_params ->> 'topic')) = 0) THEN";
+      assert.equal(STMT_WRITER.split(grounding).length, 2, 'N4 the topic grounding is in the writer exactly once');
+      await owner();
+      await q(STMT_WRITER.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION').replace(grounding, 'OR false) THEN'));
+      const { user, session } = await person();
+      const first = await exchange(user, session);
+      await topic(user, { session, sp: 1, cu: await unit(user, session, first.userTurn, 1) }, [], { name: 'التكلفة' });
+      const vague = await exchange(user, session, 'اعملي فيديو من الحتة ديك');
+      assert.equal((await write(user, vague.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'التكلفة' } })).resolution, 'RESOLVED',
+        'N4 W7 would fail: the reply\'s pick became the person\'s part');
     });
   } finally {
     await q('ROLLBACK');

@@ -6,8 +6,12 @@ import type { QandeelActionKind } from '../capabilities/qandeel-capability-catal
  */
 export type ActionParamValue = string | number;
 export type ReplyActionState = 'PROPOSED' | 'OPENED' | 'DISMISSED';
-/** UNGROUNDED (v1.1): the words the reply cited are not in the person's message, so nothing was changed. */
-export type ReplyPreferenceOutcome = 'SAVED' | 'UNCHANGED' | 'STALE' | 'UNGROUNDED';
+/**
+ * UNGROUNDED (v1.1): the words the reply cited are not in the person's message, so nothing was changed.
+ * v1.2 (FIX-1): PROPOSED — offered to the person, nothing changed until they confirm it; DISMISSED — set aside, nothing
+ * changed. SAVED / UNCHANGED / STALE are what the person's confirmation did (STALE: Settings changed since; not applied).
+ */
+export type ReplyPreferenceOutcome = 'PROPOSED' | 'SAVED' | 'UNCHANGED' | 'STALE' | 'DISMISSED' | 'UNGROUNDED';
 /**
  * What the server resolved a named target to when the reply was prepared (v1.1): RESOLVED (a conversation / topic / range
  * of the person's own), UNRESOLVED (a Replay part it could not find with certainty: the person chooses it), or null (a
@@ -22,5 +26,18 @@ export interface ReplyIntentsView {
     readonly state: ReplyActionState;
     readonly resolution: ReplyActionResolution;
   } | null;
-  readonly preferences: readonly { readonly field: string; readonly value: string; readonly outcome: ReplyPreferenceOutcome }[];
+  readonly preferences: readonly ReplyPreferenceView[];
+  /**
+   * v1.2 (FIX-5): the reply tried to prepare an action and nothing was prepared (an unusable marker, a target naming
+   * nothing certain, nothing before this exchange, or the record could not be written). Present only when true.
+   */
+  readonly notPrepared?: true;
+}
+
+export interface ReplyPreferenceView { readonly field: string; readonly value: string; readonly outcome: ReplyPreferenceOutcome }
+
+/** v1.2 (FIX-1): what the person's confirmation or dismissal of a reply's proposed preferences did. */
+export interface ReplyPreferencesSettledView {
+  readonly outcome: 'CONFIRMED' | 'DISMISSED' | 'ALREADY_SETTLED';
+  readonly preferences: readonly ReplyPreferenceView[];
 }

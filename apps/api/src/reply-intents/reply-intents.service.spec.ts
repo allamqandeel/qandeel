@@ -24,6 +24,8 @@ describe('ReplyIntentsService', () => {
       bindPreparedWorld: jest.fn().mockResolvedValue([{ outcome: 'BOUND' }]),
       listPreparedWorlds: jest.fn().mockResolvedValue([]),
       settlePreparedWorld: jest.fn().mockResolvedValue([{ outcome: 'SETTLED' }]),
+      confirmPreferences: jest.fn(),
+      dismissPreferences: jest.fn(),
       ...overrides,
     };
     return { repository, intents: new ReplyIntentsService(repository as unknown as ReplyIntentsRepository) };
@@ -49,31 +51,76 @@ describe('ReplyIntentsService', () => {
   it('records only what validates, against the version the TURN read, and nothing on a GUIDED turn', async () => {
     const { repository, intents } = service();
     const raw = { action: { kind: 'OPEN_MY_WORLD', fields: {} }, preferences: [said('HUMOUR', 'DECLINED'), said('TONE', 'X')] };
-    expect(await intents.record(USER, TURN, raw, open, false, 7)).toEqual({ action: { kind: 'OPEN_MY_WORLD', params: {}, state: 'PROPOSED', resolution: null }, preferences: [] });
-    expect(repository.record).toHaveBeenCalledWith(USER, TURN, { kind: 'OPEN_MY_WORLD', params: {} }, [said('HUMOUR', 'DECLINED')], 7);
+    expect(await intents.record(USER, TURN, raw, open, false, 7)).toEqual({ outcome: 'RECORDED',
+      view: { action: { kind: 'OPEN_MY_WORLD', params: {}, state: 'PROPOSED', resolution: null }, preferences: [] } });
+    expect(repository.record).toHaveBeenCalledWith(USER, TURN, { kind: 'OPEN_MY_WORLD', params: {} }, [said('HUMOUR', 'DECLINED')], 7, true);
     repository.record.mockClear();
-    expect(await intents.record(USER, TURN, raw, open, true, 7)).toBeUndefined();
-    expect(await intents.record(USER, TURN, { action: { kind: 'SHARED_WORLD_INVITE', fields: {} }, preferences: [] }, unknownCapabilityStates(), false, 0)).toBeUndefined();
+    expect(await intents.record(USER, TURN, raw, open, true, 7)).toEqual({ outcome: 'NONE' });
+    expect(await intents.record(USER, TURN, { action: null, preferences: [said('TONE', 'X')] }, open, false, 0)).toEqual({ outcome: 'NONE' });
     expect(repository.record).not.toHaveBeenCalled();
   });
 
-  it('shows the writer\'s outcomes as they are: UNGROUNDED and STALE changed nothing; an UNRESOLVED part stays one', async () => {
-    const row = { outcome: 'RECORDED', action_kind: 'VIDEO_EXPORT', action_params: { part: 'topic', topic: 'المشروع' }, action_state: 'PROPOSED', resolution: 'UNRESOLVED',
-      preference_outcomes: [{ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF', outcome: 'UNGROUNDED' }, { field: 'HUMOUR', value: 'DECLINED', outcome: 'STALE' }] };
-    const raw = { action: { kind: 'VIDEO_EXPORT', fields: { part: 'topic', topic: 'المشروع' } }, preferences: [said('REPLY_LENGTH', 'ALWAYS_BRIEF'), said('HUMOUR', 'DECLINED')] };
-    expect(await service({ record: jest.fn().mockResolvedValue([row]) }).intents.record(USER, TURN, raw, open, false, 2)).toEqual({
-      action: { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'المشروع' }, state: 'PROPOSED', resolution: 'UNRESOLVED' },
-      preferences: [{ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF', outcome: 'UNGROUNDED' }, { field: 'HUMOUR', value: 'DECLINED', outcome: 'STALE' }],
-    });
+  it('v1.2 (FIX-5): an action the reply tried to prepare and could not is recorded and shown as NOT prepared', async () => {
+    const notPreparedRow = { outcome: 'RECORDED', action_kind: null, action_params: null, action_state: null, resolution: null, preference_outcomes: [], action_not_prepared: true };
+    const { repository, intents } = service({ record: jest.fn().mockResolvedValue([notPreparedRow]) });
+    // A capability that is not available now, and a marker the parser could not use: both are attempts.
+    for (const raw of [{ action: { kind: 'SHARED_WORLD_INVITE', fields: {} }, preferences: [] }, { action: null, preferences: [], rejectedActions: 1 }]) {
+      expect(await intents.record(USER, TURN, raw, unknownCapabilityStates(), false, 0)).toEqual({ outcome: 'RECORDED', view: { action: null, preferences: [], notPrepared: true } });
+      expect(repository.record).toHaveBeenLastCalledWith(USER, TURN, null, [], 0, true);
+    }
+    // A Safety GUIDED turn says nothing of an attempt.
+    expect(await intents.record(USER, TURN, { action: null, preferences: [], rejectedActions: 1 }, open, true, 0)).toEqual({ outcome: 'NONE' });
+    // The record failing: an attempted action is shown as NOT prepared — never as prepared — and preferences are not shown.
+    const failing = service({ record: jest.fn().mockRejectedValue(new Error('down')) }).intents;
+    expect(await failing.record(USER, TURN, { action: { kind: 'OPEN_MY_WORLD', fields: {} }, preferences: [] }, open, false, 0))
+      .toEqual({ outcome: 'FAILED', view: { action: null, preferences: [], notPrepared: true } });
+    expect(await failing.record(USER, TURN, { action: null, preferences: [said('HUMOUR', 'DECLINED')] }, open, false, 0)).toEqual({ outcome: 'FAILED' });
+    // A row claiming both an action and "not prepared" is malformed, never shown as either.
+    const both = service({ record: jest.fn().mockResolvedValue([{ ...notPreparedRow, action_kind: 'OPEN_MY_WORLD', action_params: {}, action_state: 'PROPOSED' }]) }).intents;
+    expect(await both.record(USER, TURN, { action: { kind: 'OPEN_MY_WORLD', fields: {} }, preferences: [] }, open, false, 0))
+      .toEqual({ outcome: 'FAILED', view: { action: null, preferences: [], notPrepared: true } });
   });
 
-  it('a failed or refused write is never shown', async () => {
+  it('v1.2 (FIX-1): proposals are confirmed or set aside by the person; what each did is the server\'s answer', async () => {
+    const confirmed = [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'SAVED' }, { field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF', outcome: 'STALE' }];
+    const { repository, intents } = service({ confirmPreferences: jest.fn().mockResolvedValue([{ outcome: 'CONFIRMED', preference_outcomes: confirmed }]) });
+    expect(await intents.confirmPreferences('token', TURN)).toEqual({ outcome: 'CONFIRMED', preferences: confirmed });
+    expect(repository.confirmPreferences).toHaveBeenCalledWith('token', TURN);
+    const settled = [{ field: 'HUMOUR', value: 'DECLINED', outcome: 'DISMISSED' }];
+    expect(await service({ dismissPreferences: jest.fn().mockResolvedValue([{ outcome: 'DISMISSED', preference_outcomes: settled }]) }).intents
+      .dismissPreferences('token', TURN)).toEqual({ outcome: 'DISMISSED', preferences: settled });
+    expect(await service({ confirmPreferences: jest.fn().mockResolvedValue([{ outcome: 'ALREADY_SETTLED', preference_outcomes: settled }]) }).intents
+      .confirmPreferences('token', TURN)).toEqual({ outcome: 'ALREADY_SETTLED', preferences: settled });
+    await expect(service({ confirmPreferences: jest.fn().mockResolvedValue([{ outcome: 'UNAVAILABLE', preference_outcomes: null }]) }).intents
+      .confirmPreferences('token', TURN)).rejects.toBeInstanceOf(NotFoundException);
+    for (const broken of [[{ outcome: 'DISMISSED', preference_outcomes: settled }], [{ outcome: 'CONFIRMED', preference_outcomes: [{ field: 'HUMOUR', value: 'X', outcome: 'APPLIED' }] }], []]) {
+      await expect(service({ confirmPreferences: jest.fn().mockResolvedValue(broken) }).intents.confirmPreferences('token', TURN))
+        .rejects.toBeInstanceOf(ServiceUnavailableException);
+    }
+    await expect(service({ confirmPreferences: jest.fn().mockRejectedValue(new Error('down')) }).intents.confirmPreferences('token', TURN))
+      .rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(intents.confirmPreferences('token', 'not-a-uuid')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('shows the writer\'s outcomes as they are: UNGROUNDED changes nothing, a proposal waits; an UNRESOLVED part stays one', async () => {
+    const row = { outcome: 'RECORDED', action_kind: 'VIDEO_EXPORT', action_params: { part: 'topic', topic: 'المشروع' }, action_state: 'PROPOSED', resolution: 'UNRESOLVED',
+      preference_outcomes: [{ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF', outcome: 'UNGROUNDED' }, { field: 'HUMOUR', value: 'DECLINED', outcome: 'PROPOSED' }],
+      action_not_prepared: false };
+    const raw = { action: { kind: 'VIDEO_EXPORT', fields: { part: 'topic', topic: 'المشروع' } }, preferences: [said('REPLY_LENGTH', 'ALWAYS_BRIEF'), said('HUMOUR', 'DECLINED')] };
+    expect(await service({ record: jest.fn().mockResolvedValue([row]) }).intents.record(USER, TURN, raw, open, false, 2)).toEqual({ outcome: 'RECORDED', view: {
+      action: { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'المشروع' }, state: 'PROPOSED', resolution: 'UNRESOLVED' },
+      preferences: [{ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF', outcome: 'UNGROUNDED' }, { field: 'HUMOUR', value: 'DECLINED', outcome: 'PROPOSED' }],
+    } });
+  });
+
+  it('a failed or refused write is never shown as prepared (v1.2: it is shown as not prepared)', async () => {
     const raw = { action: { kind: 'OPEN_MY_WORLD', fields: {} }, preferences: [] };
     for (const answer of [Promise.reject(new Error('down')), Promise.resolve([{ outcome: 'SOURCE_NOT_READY' }]),
       Promise.resolve([{ outcome: 'RECORDED', action_kind: 'DROP_TABLE', action_params: {}, action_state: 'PROPOSED', resolution: null, preference_outcomes: [] }]),
       Promise.resolve([{ outcome: 'RECORDED', action_kind: 'OPEN_MY_WORLD', action_params: {}, action_state: 'PROPOSED', resolution: 'GUESSED', preference_outcomes: [] }])]) {
       answer.catch(() => undefined);
-      expect(await service({ record: jest.fn().mockReturnValue(answer) }).intents.record(USER, TURN, raw, open, false, 0)).toBeUndefined();
+      expect(await service({ record: jest.fn().mockReturnValue(answer) }).intents.record(USER, TURN, raw, open, false, 0))
+        .toEqual({ outcome: 'FAILED', view: { action: null, preferences: [], notPrepared: true } });
     }
   });
 
