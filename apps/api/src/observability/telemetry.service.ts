@@ -122,7 +122,26 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
  ['VOICE_LISTEN',new Map([...['start','synthesis','audio','cancel'].map((op):[string,ReadonlySet<string>]=>[op,new Set(['success','replayed','in_progress','refused_expected','overloaded','provider_failure',...OPERATION_FAILURES])]),['sweep',new Set(['success',...OPERATION_FAILURES])]])],
  // S8B-05 (CP1): the live call (0189) - its commands, its lease, its connection's endings and the call sweep. A fenced
  // connection, a protocol violation and an overload are the connection's own outcomes. Never a person, call, epoch, word or byte.
- ['VOICE_LIVE_CALL',new Map([...['begin','activate','resume','suspend','end','lease','truth','upgrade'].map((op):[string,ReadonlySet<string>]=>[op,new Set(['success','refused_expected','overloaded',...OPERATION_FAILURES])]),['connection',new Set(['fenced','violation','overloaded',...OPERATION_FAILURES])],['sweep',new Set(['success',...OPERATION_FAILURES])]])],
+ ['VOICE_LIVE_CALL',new Map([...['begin','activate','resume','suspend','end','lease','truth','upgrade'].map((op):[string,ReadonlySet<string>]=>[op,new Set(['success','refused_expected','overloaded',...OPERATION_FAILURES])]),['connection',new Set(['fenced','violation','overloaded',...OPERATION_FAILURES])],['sweep',new Set(['success',...OPERATION_FAILURES])],
+   // RECOVERY-01 Task 9.1 (WP-E): the clock marks (S8B-07 CP1-A) emitted under this domain and were dropped - a mark's slot
+   // write and an echo the server could not use. Never a mark, instant, call or byte.
+   ['clock_slot',new Set(['success','skipped_busy','transport_failure'])],['clock_echo',new Set(['noclock','dropped_unknown','dropped_expired','dropped_order'])]])],
+ // RECOVERY-01 Task 9.1 (WP-E): the call's turn engine and its reply (S8B-05 CP2 / CP3) emitted these and every one was
+ // dropped, so a call's speech failures were invisible. The relation is exactly what the code emits: a commit, a
+ // recognition, a barge-in, a reply's synthesis and its bounded retries (QAN-BL-VOICE-10), its authority settlement, the
+ // QANDEEL track and the spoken failure line. Never a person, call, turn, word, segment, duration or provider text.
+ ['VOICE_LIVE_CALL_TURN',new Map([['open',new Set(['not_configured'])],['attention',new Set(['integrity_failure'])],
+   ['commit',new Set(['success','no_speech','held_safety_unsettled','held_at_close','refused_expected',...OPERATION_FAILURES])],
+   ['recognition',new Set(['refused_expected','provider_failure','transport_failure'])],['echo',new Set(['excluded'])],['resume',new Set(['inherited_safety_settled'])],
+   ['drain',new Set(['success','incomplete','safety_unsettled'])],['barge_in',new Set(['success','refused_expected','transport_failure'])],
+   ['synthesis',new Set(['success','refused_expected','overloaded','aborted','provider_failure','transport_failure'])],
+   ['synthesis_retry',new Set(['scheduled','admission_wait','recovered','exhausted'])],
+   ['finish',new Set(['unavailable'])],['close',new Set(['unavailable','safety_unsettled','transport_failure'])],['qandeel_track',new Set(['integrity_failure'])],
+   ['failure_line',new Set(['played','played_after_speech','none','not_applicable','person_speaking'])]])],
+ // RECOVERY-01 Task 9.1 (WP-E): the voice note's live reply (S8B-04 CP2) - the same gap. Never a person, reply, segment or word.
+ ['VOICE_LIVE_REPLY',new Map([['open',new Set(['success','refused_expected','transport_failure'])],['status',new Set(['transport_failure'])],
+   ['stream',new Set(['success','replayed','aborted','transport_failure'])],['cancel',new Set(['success','transport_failure'])],
+   ['synthesis',new Set(['success','refused_expected','overloaded','listener_gone','provider_failure','transport_failure'])]])],
  // S6-07 (CP2): the forward dispatcher (migration 0166). A forward is success; a proposal another act moved first is
  // superseded_expected; one the core or its seam did not clear, or with no single conclusion, is blocked_expected; a held
  // pair is retry_expected; a held integrity refusal is integrity_failure. Never a person, proposal, view or count.
