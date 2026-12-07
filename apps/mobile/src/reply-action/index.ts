@@ -3,3 +3,5 @@ export type { ReplyActionCopy, ReplyActionCopyStatus } from './copy';
 export { createReplyActionController } from './reply-action-controller';
 export type { ReplyActionController, ReplyActionControllerOptions, ReplyActionLocalState, ReplyActionTarget } from './reply-action-controller';
 export { ReplyActionLine } from './ReplyActionLine';
+export { routeReplyAction } from './reply-action-route';
+export type { ReplyActionSurfaces } from './reply-action-route';

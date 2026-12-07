@@ -102,7 +102,7 @@ import { CallLine, useCallSurface, type CallRecordCompanion } from '../../call';
 import { CallRecordListening, createReplayAudioSurface, useVoicePassageSelection } from '../../original-audio';
 import { PermissionEducationSheet } from '../../push';
 import { GlobalSwitcher, globalSwitcherHeight, SharedWorldArea, type SharedInviteSuggestion, type WorldArea } from '../../shared-world';
-import { createReplyActionController, ReplyActionLine, type ReplyActionTarget } from '../../reply-action';
+import { createReplyActionController, ReplyActionLine, routeReplyAction, type ReplyActionTarget } from '../../reply-action';
 import { PublicWorldArea } from '../../public-world';
 import { PublicShareEntry, usePublicShareSelection } from '../../public-share';
 import { ReplayEntryControl, ReplayEntryMenu, ReplayNoticeLine, useReplaySelection } from '../../replay-entry';
@@ -601,66 +601,58 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   const executeReplyAction = useCallback((target: ReplyActionTarget): boolean => {
     // An action belongs to the conversation it was prepared in; nothing else is opened in its place.
     if (target.sessionId.toLowerCase() !== sessionId.toLowerCase()) return false;
-    const text = (key: string): string | null => (typeof target.params[key] === 'string' ? target.params[key] as string : null);
-    if (target.action === 'PUBLIC_DRAFT' && (publicWorld.compose == null || text('title') === null || text('text') === null)) return false;
-    replayPlayer.close();
-    setIntroductionsShown(false);
-    setProposalsShown(false);
-    setActivityShown(false);
-    setReturnedFromActivity(false);
-    setSettingsShown(false);
-    setUnderstandingShown(false);
-    setConversationsShown(false);
-    switch (target.action) {
-      case 'OPEN_CONVERSATIONS':
-        setArea('MY_WORLD');
-        cross('CONVERSATION');
-        openConversations();
-        return true;
-      case 'OPEN_MY_WORLD':
+    // The reply-action owner maps the action to its surface; this composition only supplies the existing surfaces.
+    const personal = (detail?: () => void) => () => {
+      setArea('MY_WORLD');
+      cross('CONVERSATION');
+      detail?.();
+    };
+    return routeReplyAction(target, {
+      prepare: () => {
+        replayPlayer.close();
+        setIntroductionsShown(false);
+        setProposalsShown(false);
+        setActivityShown(false);
+        setReturnedFromActivity(false);
+        setSettingsShown(false);
+        setUnderstandingShown(false);
+        setConversationsShown(false);
+      },
+      conversations: personal(openConversations),
+      myWorld: () => {
         setArea('MY_WORLD');
         cross('ANALYSIS');
-        return true;
-      case 'OPEN_UNDERSTANDING':
-        setArea('MY_WORLD');
-        cross('CONVERSATION');
-        openUnderstanding();
-        return true;
-      case 'OPEN_REPLY_PREFERENCES':
-        setArea('MY_WORLD');
-        cross('CONVERSATION');
+      },
+      understanding: personal(openUnderstanding),
+      replyPreferences: personal(() => {
         setReturnedFromSettings(false);
         setSettingsPage('INTERACTION_PREFERENCES');
         setSettingsShown(true);
-        return true;
-      case 'OPEN_INTRODUCTIONS':
-        setArea('MY_WORLD');
-        cross('CONVERSATION');
-        openIntroductions();
-        return true;
-      case 'SHARED_WORLD_INVITE':
+      }),
+      introductions: personal(openIntroductions),
+      sharedInvite: (suggestion) => {
         // The invitation at the Shared root, with the suggestion beside it; the reader enters the Shared ID and sends it.
         cross('CONVERSATION');
         runtime.sharedWorld.toRoot();
         inviteSuggestions.current += 1;
-        setInviteSuggestion({ n: inviteSuggestions.current, name: text('name'), purpose: text('purpose') });
+        setInviteSuggestion({ n: inviteSuggestions.current, ...suggestion });
         setArea('SHARED_WORLD');
-        return true;
-      case 'PUBLIC_DRAFT':
+      },
+      canDraftPublic: () => publicWorld.compose != null,
+      publicDraft: (words) => {
         cross('CONVERSATION');
-        setPendingPublicWords({ title: text('title') ?? '', text: text('text') ?? '' });
+        setPendingPublicWords(words);
         if (areaRef.current === 'PUBLIC_WORLD') publicWorld.enter();
         setArea('PUBLIC_WORLD');
-        return true;
-      case 'REPLAY':
-      case 'VIDEO_EXPORT':
-        // The Replay opens in the player; its video is created there, by the reader, as for any Replay.
+      },
+      // The Replay opens in the player; its video is created there, by the reader, as for any Replay.
+      replay: (range) => {
         setArea('MY_WORLD');
         cross('CONVERSATION');
-        if (target.range === null) replayEntryOwner.openWhole('CONVERSATION');
-        else replayEntryOwner.openPrepared(target.range.firstTurnId, target.range.lastTurnId);
-        return true;
-    }
+        if (range === null) replayEntryOwner.openWhole('CONVERSATION');
+        else replayEntryOwner.openPrepared(range.firstTurnId, range.lastTurnId);
+      },
+    });
   }, [sessionId, publicWorld, replayPlayer, cross, openConversations, openUnderstanding, openIntroductions, runtime.sharedWorld, replayEntryOwner]);
   const executeReplyActionRef = useRef(executeReplyAction);
   useEffect(() => {

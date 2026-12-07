@@ -12,9 +12,10 @@
 /** A sentence / clause boundary that VA-2's incremental release guard may release at. */
 export const CHUNK_BOUNDARY = /[.!?؟،؛:\n]/u;
 
-// Mirrored from model-output-release-guard.ts (pinned by the S8B-01 root contract).
+// Mirrored from model-output-release-guard.ts (pinned by the S8B-01 root contract). RECOVERY-01 Task 9 added
+// qandeel_capabilities there; it is mirrored here.
 export const INTERNAL_CONTAINERS = ['user_memory_context', 'him_reasoning_context', 'him_brain_context',
-  'hypothesis_reasoning_context', 'recommendation_grounding_context', 'question_context', 'shared_attribution_notes', 'think'];
+  'hypothesis_reasoning_context', 'recommendation_grounding_context', 'question_context', 'shared_attribution_notes', 'qandeel_capabilities', 'think'];
 const INTERNAL_CONTAINER_TAG = new RegExp(`<\\s*/?\\s*(?:${INTERNAL_CONTAINERS.join('|')})\\s*>`, 'iu');
 const UNREADABLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F�]/u;
 export const GUIDANCE_ECHO_MIN_LENGTH = 48;

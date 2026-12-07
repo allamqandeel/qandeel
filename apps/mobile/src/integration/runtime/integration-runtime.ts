@@ -58,7 +58,6 @@
  * that tears down (`dispose`) is still not a seam that restores.
  */
 
-import type { ReplyActionApiClient } from '../../runtime-entry/conversation/reply-action-api';
 import { createTemporalPreviewController, type TemporalPreviewController } from '../../temporal-navigation';
 import { createPresentationController, disclosedTrack, type PresentationController } from '../../timeline';
 import { MAP_ACTION_AUTHORITY } from '../../map';
@@ -79,6 +78,7 @@ import {
   type MobilePublicConfigFailure,
   type MobileRuntimeEntry,
   type MobileRuntimeEntryOptions,
+  type ReplyActionApiClient,
 } from '../../runtime-entry';
 import {
   attachRecoveryWriter,
