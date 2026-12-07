@@ -41,6 +41,14 @@ const LEGAL: Readonly<Record<string, Readonly<Record<string, readonly string[]>>
     cancel: ['success', 'transport_failure'],
     synthesis: ['success', 'refused_expected', 'overloaded', 'listener_gone', 'provider_failure', 'transport_failure'],
   },
+  // R-1: the live voice note's transcript.
+  VOICE_LIVE_NOTE: {
+    open: ['success', 'refused_expected', 'provider_failure', 'transport_failure'],
+    cancel: ['success'],
+    append: ['unusable'],
+    finish: ['success', 'not_found', 'gap', 'too_long', 'recognizer_failed', 'missing_chunks', 'no_speech', 'low_band', 'duration_mismatch', 'finalize_timeout'],
+    close: ['transport_failure'],
+  },
 };
 
 const legalKeys = (): string[] => Object.entries(LEGAL).flatMap(([d, ops]) => Object.entries(ops).flatMap(([op, outcomes]) => outcomes.map((o) => `${d}|${op}|${o}`)));
@@ -53,7 +61,7 @@ const harness = () => {
 };
 
 const VOICE = join(__dirname, '..', 'voice');
-const EMITTERS: ReadonlyArray<readonly [string, string]> = [['call', 'VOICE_LIVE_CALL'], ['call-turn', 'VOICE_LIVE_CALL_TURN'], ['live-reply', 'VOICE_LIVE_REPLY']];
+const EMITTERS: ReadonlyArray<readonly [string, string]> = [['call', 'VOICE_LIVE_CALL'], ['call-turn', 'VOICE_LIVE_CALL_TURN'], ['live-reply', 'VOICE_LIVE_REPLY'], ['live-note', 'VOICE_LIVE_NOTE']];
 
 const sources = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name);
@@ -78,10 +86,14 @@ const DERIVED: readonly string[] = [
   'VOICE_LIVE_CALL_TURN|synthesis_retry|scheduled', 'VOICE_LIVE_CALL_TURN|synthesis_retry|admission_wait',
   // live-reply.service.ts guarded(op): status, stream and cancel.
   ...['status', 'stream', 'cancel'].map((op) => `VOICE_LIVE_REPLY|${op}|transport_failure`),
+  // R-1: live-voice-note.service.ts close(): finish carries an unusable transcript's reason, lower-cased - every member of
+  // LiveUnusableReason, read from the source so a new reason the relation does not hold fails.
+  ...[...(/export type LiveUnusableReason = ([^;]+);/u.exec(readFileSync(join(VOICE, 'live-note', 'live-voice-note.service.ts'), 'utf8'))?.[1] ?? '')
+    .matchAll(/'([A-Z_]+)'/gu)].map(([, reason]) => `VOICE_LIVE_NOTE|finish|${reason!.toLowerCase()}`),
 ];
 
-describe('RECOVERY-01 Task 9.1 (WP-E) - the live call operational outcomes', () => {
-  it('emits exactly the legal relation for the three live domains and drops every other combination', () => {
+describe('RECOVERY-01 Task 9.1 (WP-E, R-1) - the live call and live voice note operational outcomes', () => {
+  it('emits exactly the legal relation for the four live domains and drops every other combination', () => {
     const { telemetry, add } = harness();
     const operations = [...new Set(Object.values(LEGAL).flatMap((ops) => Object.keys(ops))), 'drop_table'];
     const outcomes = [...new Set(Object.values(LEGAL).flatMap((ops) => Object.values(ops).flat())), 'ERROR: duplicate key', 'success_with_text'];
@@ -100,6 +112,7 @@ describe('RECOVERY-01 Task 9.1 (WP-E) - the live call operational outcomes', () 
     // The scan must have found the emitters, or it proves nothing.
     expect(sent.filter((key) => key.startsWith('VOICE_LIVE_CALL_TURN|')).length).toBeGreaterThan(30);
     expect(sent.filter((key) => key.startsWith('VOICE_LIVE_REPLY|')).length).toBeGreaterThan(10);
+    expect(sent.filter((key) => key.startsWith('VOICE_LIVE_NOTE|')).length).toBeGreaterThanOrEqual(19);
     expect(sent.filter((key) => !legal.has(key))).toEqual([]);
   });
 

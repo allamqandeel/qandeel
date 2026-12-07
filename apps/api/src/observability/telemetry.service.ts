@@ -142,6 +142,11 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
  ['VOICE_LIVE_REPLY',new Map([['open',new Set(['success','refused_expected','transport_failure'])],['status',new Set(['transport_failure'])],
    ['stream',new Set(['success','replayed','aborted','transport_failure'])],['cancel',new Set(['success','transport_failure'])],
    ['synthesis',new Set(['success','refused_expected','overloaded','listener_gone','provider_failure','transport_failure'])]])],
+ // RECOVERY-01 Task 9.1 (R-1): the live voice note's transcript (S8B-03 CP1) emitted under this domain and every signal was
+ // dropped. Its opening, cancel, an unusable chunk, the finish (success or the unusable reason, lower-cased) and a close
+ // the store could not record. Never a person, note, word, chunk or duration.
+ ['VOICE_LIVE_NOTE',new Map([['open',new Set(['success','refused_expected','provider_failure','transport_failure'])],['cancel',new Set(['success'])],['append',new Set(['unusable'])],
+   ['finish',new Set(['success','not_found','gap','too_long','recognizer_failed','missing_chunks','no_speech','low_band','duration_mismatch','finalize_timeout'])],['close',new Set(['transport_failure'])]])],
  // S6-07 (CP2): the forward dispatcher (migration 0166). A forward is success; a proposal another act moved first is
  // superseded_expected; one the core or its seam did not clear, or with no single conclusion, is blocked_expected; a held
  // pair is retry_expected; a held integrity refusal is integrity_failure. Never a person, proposal, view or count.
