@@ -107,6 +107,10 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'GET /interaction-preferences/legacy-review': 'AUTHENTICATED',
   'POST /interaction-preferences/legacy-review': 'AUTHENTICATED',
 
+  // QANDEEL's prepared actions (RECOVERY-01 Task 9, 0233): owner-only; opening answers what to open and executes nothing.
+  'POST /qandeel-actions/:sourceTurnId/open': 'AUTHENTICATED',
+  'POST /qandeel-actions/:sourceTurnId/dismiss': 'AUTHENTICATED',
+
   // Introductions with QANDEEL - the owner's pre-enrollment preparation (S6-01). Owner-only; nothing enrolls.
   'GET /introductions/availability': 'AUTHENTICATED',
   'GET /introductions/preparation': 'AUTHENTICATED',

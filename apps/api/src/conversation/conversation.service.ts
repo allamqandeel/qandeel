@@ -22,6 +22,7 @@ import { ConversationSemanticEstablishmentService } from '../live-focus/conversa
 import { CorrelationService } from '../observability/correlation.service';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
+import { ReplyIntentsService } from '../reply-intents/reply-intents.service';
 
 // T-03A2 / T-03D: turn handling is TWO distinct technical phases.
 //
@@ -94,7 +95,9 @@ function isTurnAdmissionLimited(error: unknown): boolean {
 
 @Injectable()
 export class ConversationService {
-  constructor(private readonly repository: ConversationRepository, private readonly orchestrator: ConversationOrchestratorService,private readonly correlation:CorrelationService,private readonly semantic: ConversationSemanticEstablishmentService, private readonly turnWork: ConversationTurnWorkRepository, @Optional() private readonly voiceNotes?: VoiceNotesRepository) {}
+  constructor(private readonly repository: ConversationRepository, private readonly orchestrator: ConversationOrchestratorService,private readonly correlation:CorrelationService,private readonly semantic: ConversationSemanticEstablishmentService, private readonly turnWork: ConversationTurnWorkRepository, @Optional() private readonly voiceNotes?: VoiceNotesRepository,
+    // RECOVERY-01 Task 9: what each shown reply prepared; absent (tests), history carries none.
+    @Optional() private readonly replyIntents?: ReplyIntentsService) {}
 
   // userId stays in the signature for the authenticated controller contract,
   // but it is never serialized as mutation authority: the database derives the
@@ -383,8 +386,16 @@ export class ConversationService {
         return { recordingStatus: status, availableUntil: until === null ? null : until.toISOString(), unavailableReason: reason };
       })(),
     })).reverse();
+    // RECOVERY-01 Task 9: what a reply prepared rides beside a SHOWN reply only - a completed reply, and for a live call one
+    // that was delivered completely (an interrupted or withheld reply never offers what its unheard end prepared).
+    const shown = users.filter((turn) => {
+      const reply = replyBySource.get(turn.id);
+      return reply !== undefined && (deliveryByReply.get(reply.id) ?? 'COMPLETE') === 'COMPLETE';
+    }).map((turn) => turn.id);
+    const intentsBySource = this.replyIntents ? await this.replyIntents.list(accessToken, shown) : new Map();
     const exchanges = users.map((userTurn): ConversationHistoryExchange => {
       const reply = replyBySource.get(userTurn.id);
+      const intents = shown.includes(userTurn.id) ? intentsBySource.get(userTurn.id) : undefined;
       const voice = voiceByTurn.get(userTurn.id);
       return {
         userTurn: { id: userTurn.id, content: userTurn.content, idempotencyKey: userTurn.idempotency_key, createdAt: userTurn.created_at },
@@ -399,6 +410,7 @@ export class ConversationService {
         replyState: reply ? 'COMPLETED' : userTurn.status === 'FAILED' ? 'FAILED' : 'PENDING',
         assistantTurn: reply ? { id: reply.id, content: reply.content, createdAt: reply.created_at } : null,
         ...(reply && deliveryByReply.has(reply.id) ? { deliveryState: deliveryByReply.get(reply.id)! } : {}),
+        ...(intents ? { replyIntents: intents } : {}),
       };
     });
     return { exchanges, hasOlder, ...(calls.length > 0 ? { calls } : {}) };

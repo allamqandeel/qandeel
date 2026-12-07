@@ -76,7 +76,20 @@ export class MemoryRetrieverService {
       terms.length > 0 ? this.semantic(userId, accessToken, terms) : Promise.resolve([]),
     ]);
     if (knowledge === undefined) return recall || terms.length > 0 ? this.degraded(accessToken, content, recent, semantic) : [];
-    return composeMemoryContext(content, knowledge, recent, semantic);
+    // RECOVERY-01 Task 9 (WP-E, G2): the knowledge read is bounded (PERSONAL_KNOWLEDGE_SOURCE_LIMIT), so a recalled Memory
+    // can lie outside it - and then its standing was unknown, and an ended fact could be served as if it still held. Its
+    // standing is read on its own (the 0229 reader, only for those Memories, only when there are any); if that read fails,
+    // those Memories are not served (the 0229 rule: never a Memory whose standing cannot be established).
+    const covered = new Set(knowledge.map((row) => row.id));
+    const uncovered = [...new Set([...recent.map((memory) => memory.id), ...semantic.map((row) => row.memory.id)])].filter((id) => !covered.has(id));
+    if (uncovered.length === 0) return composeMemoryContext(content, knowledge, recent, semantic);
+    let historical: Set<string>;
+    try {
+      historical = await this.runtime.readHistoricalMemoryIds(accessToken, uncovered);
+    } catch {
+      return composeMemoryContext(content, knowledge, recent.filter((memory) => covered.has(memory.id)), semantic.filter((row) => covered.has(row.memory.id)));
+    }
+    return composeMemoryContext(content, knowledge, recent, semantic, historical);
   }
 
   /**
@@ -133,6 +146,8 @@ export function composeMemoryContext(
   knowledge: ReadonlyArray<PersonalKnowledgeSource>,
   recent: ReadonlyArray<MemoryRecord>,
   semantic: ReadonlyArray<SemanticMemoryCandidate>,
+  /** RECOVERY-01 Task 9 (G2): Memories outside the knowledge read whose own standing read found them PAST or ended. */
+  uncoveredHistorical: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<ModelRouterMemoryContext> {
   const picture = projectPersonalKnowledge(knowledge);
   const room = MEMORY_BUDGET_BYTES - memoryContextFixedBytes();
@@ -158,7 +173,7 @@ export function composeMemoryContext(
   const ordered = [...picture.core, ...picture.current].filter((unit) => served.has(unit));
   const servedIds = new Set(ordered.flatMap((unit) => unit.ids));
   const recalled = selectMemories(query, recent, semantic, {
-    exclude: servedIds, historical: picture.historical, tier: 'RECALLED', maxBytes: room - used,
+    exclude: servedIds, historical: new Set([...picture.historical, ...uncoveredHistorical]), tier: 'RECALLED', maxBytes: room - used,
   });
   // Open Understanding (0173): a recalled SOMEONE_ELSE item names its person too (the label read with the knowledge rows).
   const people = new Map<string, string>(knowledge.flatMap((row) => { const person = personOf(row); return person ? [[`${row.type}\u0000${row.content}`, person] as const] : []; }));

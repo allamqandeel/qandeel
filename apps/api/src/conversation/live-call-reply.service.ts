@@ -18,6 +18,9 @@ import { SupabaseDataApiService } from './supabase-data-api.service';
 import { ConversationRepository } from './conversation.repository';
 import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
 import { estimateInputTokens } from '../model-router/input-token-estimate';
+import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
+import { unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { ReplyIntentsService, type CapabilityStates } from '../reply-intents/reply-intents.service';
 
 /** S8B-05 CP2 (contract §5, L1): the live call's own streaming router (REALTIME); null where no call reply may be generated. */
 export const LIVE_CALL_MODEL_ROUTER = Symbol('LIVE_CALL_MODEL_ROUTER');
@@ -171,6 +174,9 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     // half exactly as for a written turn (record_turn_reading_supply_v2; the half is a GENERATING USER turn while its reply
     // streams). Optional: a runtime without it (unit tests) records nothing.
     @Optional() @Inject(ConversationRepository) private readonly readingSupply: Pick<ConversationRepository, 'recordReadingSupply'> | null = null,
+    // RECOVERY-01 Task 9: the capability truth and the reply intents ledger; absent (unit tests), every gated capability is
+    // UNKNOWN and nothing a call reply prepares is recorded (its markers are still removed by the release guard).
+    @Optional() private readonly replyIntents: ReplyIntentsService | null = null,
   ) {}
 
   onModuleInit(): void {
@@ -214,6 +220,9 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     const evaluation = this.evaluateSafety(request);
     const preferencesRead = this.interactionPreferences.readForTurn(request.accessToken, request.userId);
     preferencesRead.catch(() => undefined);
+    // RECOVERY-01 Task 9: fail-soft by construction (UNKNOWN, never AVAILABLE, never the reply's failure).
+    const capabilitiesRead: Promise<CapabilityStates> = this.replyIntents
+      ? this.replyIntents.capabilities(request.accessToken) : Promise.resolve(unknownCapabilityStates());
 
     const evaluated = await evaluation;
     if (!evaluated) return { kind: 'FAILED', failure: 'UNAVAILABLE', stages };
@@ -250,7 +259,11 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     mark('context_ready');
 
     const { messages, currentUserContent } = foldCallExchanges([...retrieval.exchanges, ...window.exchanges], request.content);
-    const textGuidance = this.behavioralPolicy.buildTextGuidance({ preferences, safetyGuided: safety.disposition === 'GUIDED' });
+    // RECOVERY-01 Task 9: QANDEEL's self-knowledge after the text guidance; a spoken call reply also learns that a prepared
+    // action waits in the conversation (ID-T9-06). A message typed during the call is answered as text (D-05-07).
+    const capabilities = await capabilitiesRead;
+    const textGuidance = withQandeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({ preferences, safetyGuided: safety.disposition === 'GUIDED' }),
+      { capabilities, surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', safetyGuided: safety.disposition === 'GUIDED' });
     const memoryContext = gathered.memory.state === 'AVAILABLE' ? gathered.memory.value : [];
     const hypothesis = gathered.hypothesis.state === 'AVAILABLE' ? gathered.hypothesis.value : undefined;
     let assembled;
@@ -298,6 +311,10 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       // CTKL-01 CP-2 (D-CTKL-11): only a COMPLETE reply, only the Readings the FINAL request carried (the QIR-004 rule), and
       // fail-soft: the reply stands. Retrieval forms nothing; the record is read only once the half completed.
       await this.recordReadingSupply(request.userTurnId, hypothesis, assembled.request.hypothesisContext !== undefined);
+      // RECOVERY-01 Task 9: what the reply prepared waits in the conversation (no call protocol change); best effort.
+      if (this.replyIntents && (streamed.intents.action !== null || streamed.intents.preferences.length > 0)) {
+        await this.replyIntents.record(request.userId, request.userTurnId, streamed.intents, capabilities, safety.disposition === 'GUIDED');
+      }
       return { kind: 'COMPLETE', stages, context };
     } catch (error) {
       mark('generation_end');

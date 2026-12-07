@@ -49,6 +49,14 @@ import { assembleSharedConversationRequest, SHARED_CONVERSATION_FRAME } from '..
 import { assemblePublicQandeelRequest, PUBLIC_QANDEEL_FRAME } from '../public-world/public-qandeel-model-input';
 import { HUMAN_INTELLIGENCE_PROVIDER_INSTRUCTION_IDS } from '../model-router/human-intelligence-provider-semantics.types';
 import { INTERACTION_PREFERENCE_VALUES } from '../interaction-preferences/interaction-preferences.types';
+import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
+import { unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
+
+// RECOVERY-01 Task 9 RE-ANCHOR: the Personal guidance is now the Behavioral Runtime's text guidance followed by QANDEEL's
+// self-knowledge (identity, initiative, capability truth, prepared actions, standing preferences, and the capability
+// knowledge - UNKNOWN for every gated capability here: this harness has no ReplyIntentsService). Byte-exact as before; the ONE personality core is still exactly once, in the text guidance.
+const withSelf = (guidance: string, safetyGuided = false, surface: 'TEXT' | 'VOICE_NOTE' = 'TEXT') =>
+  withQandeelSelfKnowledge(guidance, { capabilities: unknownCapabilityStates(), surface, safetyGuided });
 
 describe('ACE-01 — one personality, adaptive natural expression, on the one normalized provider request', () => {
   const turnOf = (content: string): ConversationTurn => ({
@@ -121,7 +129,7 @@ describe('ACE-01 — one personality, adaptive natural expression, on the one no
   it('(1) every Personal request carries the ONE personality core exactly once, after the frozen Text v1, in the Mandatory Core', async () => {
     await orchestrator.orchestrate('token', 'user', turnOf('hello'));
     const request = dispatched();
-    expect(request.behavioralGuidance).toBe(TEXT_V5_BEHAVIORAL_GUIDANCE);
+    expect(request.behavioralGuidance).toBe(withSelf(TEXT_V5_BEHAVIORAL_GUIDANCE));
     expect(request.behavioralGuidance.startsWith(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n\n${QANDEEL_PERSONALITY_CORE_V3}`)).toBe(true);
     const rendered = composeServerGuidance(request);
     expect(rendered.split(QANDEEL_PERSONALITY_CORE_V3)).toHaveLength(2);
@@ -142,7 +150,7 @@ describe('ACE-01 — one personality, adaptive natural expression, on the one no
     expect(router.generate).toHaveBeenCalledTimes(messages.length);
     const guidance = router.generate.mock.calls.map(([request]) => (request as ModelRouterRequest).behavioralGuidance);
     expect(new Set(guidance).size).toBe(1);
-    expect(guidance[0]).toBe(TEXT_V5_BEHAVIORAL_GUIDANCE);
+    expect(guidance[0]).toBe(withSelf(TEXT_V5_BEHAVIORAL_GUIDANCE));
     // Each request has the same fields: the conversation differs, no tone field exists.
     const keys = router.generate.mock.calls.map(([request]) => Object.keys(request as object).sort().join(','));
     expect(new Set(keys).size).toBe(1);
@@ -225,7 +233,7 @@ describe('ACE-01 — one personality, adaptive natural expression, on the one no
     memoryRetrieve.mockResolvedValue([{ type: 'STABLE_PREFERENCE', content: 'أنا بحب الهزار وبحب الكلام بالإنجليزي.', source: 'CONVERSATION', about: 'USER' }]);
     await orchestrator.orchestrate('token', 'user', turnOf('صباح الخير'));
     const request = dispatched();
-    expect(request.behavioralGuidance).toBe(TEXT_V5_BEHAVIORAL_GUIDANCE);
+    expect(request.behavioralGuidance).toBe(withSelf(TEXT_V5_BEHAVIORAL_GUIDANCE));
     expect(request.locale).toBe('ar');
     expect(request.memoryContext).toHaveLength(1);
     const rendered = composeServerGuidance(request);

@@ -67,6 +67,14 @@ import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.types';
 import { HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import { DEFAULT_INTERACTION_PREFERENCES } from '../interaction-preferences/interaction-preferences.types';
+import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
+import { unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
+
+// RECOVERY-01 Task 9 RE-ANCHOR: the Personal guidance is now the Behavioral Runtime's text guidance followed by QANDEEL's
+// self-knowledge (identity, initiative, capability truth, prepared actions, standing preferences, and the capability
+// knowledge - UNKNOWN for every gated capability here: this harness has no ReplyIntentsService). Byte-exact as before.
+const withSelf = (guidance: string, safetyGuided = false, surface: 'TEXT' | 'VOICE_NOTE' = 'TEXT') =>
+  withQandeelSelfKnowledge(guidance, { capabilities: unknownCapabilityStates(), surface, safetyGuided });
 
 describe('ConversationOrchestratorService', () => {
   let repository: jest.Mocked<ConversationRepository>;
@@ -339,7 +347,7 @@ describe('ConversationOrchestratorService', () => {
     expect(memoryWriter.evaluateAndWrite).not.toHaveBeenCalled();
     expect(hypothesisEligibility.evaluateWithContext).not.toHaveBeenCalled();
     expect(router.generate).toHaveBeenCalledWith(expect.objectContaining({
-      modality: 'TEXT', path: 'FAST', behavioralGuidance: 'server-owned policy',
+      modality: 'TEXT', path: 'FAST', behavioralGuidance: withSelf('server-owned policy'),
       context: [{ role: 'USER', content: 'hello' }], humanIntelligence: expectedEnvelope(),
     }));
     expect(behavioralPolicy.buildTextGuidance).toHaveBeenCalledTimes(1);

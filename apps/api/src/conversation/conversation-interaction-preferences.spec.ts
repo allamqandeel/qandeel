@@ -35,9 +35,17 @@ import type { RecommendationGroundingService } from '../recommendation/recommend
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import type { InteractionPreferencesRepository } from '../interaction-preferences/interaction-preferences.repository';
 import { INTERACTION_PREFERENCE_GUIDANCE_HEADER, SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/interaction-preference-guidance';
+import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
+import { unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
 
 const SESSION = '00000000-0000-4000-8000-000000000201';
 const TURN = '00000000-0000-4000-8000-000000000202';
+
+// RECOVERY-01 Task 9 RE-ANCHOR: the Personal guidance is now the Behavioral Runtime's text guidance followed by QANDEEL's
+// self-knowledge (identity, initiative, capability truth, prepared actions, standing preferences, and the capability
+// knowledge - UNKNOWN for every gated capability here: this harness has no ReplyIntentsService). Byte-exact as before.
+const withSelf = (guidance: string, safetyGuided = false, surface: 'TEXT' | 'VOICE_NOTE' = 'TEXT') =>
+  withQandeelSelfKnowledge(guidance, { capabilities: unknownCapabilityStates(), surface, safetyGuided });
 
 describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Preferences record', () => {
   const turnOf = (content: string): ConversationTurn => ({
@@ -107,7 +115,7 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
   it('no durable declaration: the guidance is byte-identical Text v2 and the provider is called once', async () => {
     await orchestrator.orchestrate('token', 'user', turnOf('hello'));
     expect(router.generate).toHaveBeenCalledTimes(1);
-    expect(dispatched().behavioralGuidance).toBe(TEXT_V5_BEHAVIORAL_GUIDANCE);
+    expect(dispatched().behavioralGuidance).toBe(withSelf(TEXT_V5_BEHAVIORAL_GUIDANCE));
     expect(preferenceRead).toHaveBeenCalledWith('token', 'user');
   });
 
@@ -117,9 +125,9 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
     expect(router.generate).toHaveBeenCalledTimes(1);
     const request = dispatched();
     const block = `${INTERACTION_PREFERENCE_GUIDANCE_HEADER}\n- Reply length: keep every reply brief, even on a complex question: give your answer and only the points that matter most, in a few sentences.\n- Reply language: write the whole reply in Egyptian Arabic, even when the user writes in another dialect or language.`;
-    expect(request.behavioralGuidance).toBe(`${block}\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`);
+    expect(request.behavioralGuidance).toBe(withSelf(`${block}\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`));
     const rendered = composeServerGuidance(request);
-    expect(rendered.startsWith(`${block}\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`)).toBe(true);
+    expect(rendered.startsWith(withSelf(`${block}\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`))).toBe(true);
     // The non-truncatable current user message is the last context message, unchanged; the locale (ACE-01 WP2) is the
     // durable reply language's LANGUAGE, never a dialect.
     expect(request.context[request.context.length - 1]).toEqual({ role: 'USER', content: 'عامل إيه؟' });
@@ -136,8 +144,8 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
     await orchestrator.orchestrate('token', 'user', turnOf('مرحبا'));
     const withPreferences = assemble.mock.results[1].value as ReturnType<IntegratedContextBudgetAssemblerService['assemble']>;
     const guidance = withPreferences.request.behavioralGuidance;
-    expect(guidance.endsWith(`\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`)).toBe(true);
-    const block = guidance.slice(0, guidance.length - TEXT_V5_BEHAVIORAL_GUIDANCE.length);
+    expect(guidance.endsWith(`\n\n${withSelf(TEXT_V5_BEHAVIORAL_GUIDANCE)}`)).toBe(true);
+    const block = guidance.slice(0, guidance.length - withSelf(TEXT_V5_BEHAVIORAL_GUIDANCE).length);
     expect(block.startsWith(INTERACTION_PREFERENCE_GUIDANCE_HEADER)).toBe(true);
     // Exactly the block's UTF-8 bytes join the non-truncatable Mandatory Core; nothing is moved into an optional lane.
     expect(withPreferences.mandatoryCoreBytes - without.mandatoryCoreBytes).toBe(Buffer.byteLength(block, 'utf8'));
@@ -153,7 +161,7 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
     decide({ category: 'HIGH_STAKES_MEDICAL_CRISIS', disposition: 'GUIDED', safetyGuidance: 'Be calm and supportive.' });
     await orchestrator.orchestrate('token', 'user', turnOf('أنا تعبان'));
     const rendered = composeServerGuidance(dispatched());
-    expect(dispatched().behavioralGuidance).toBe(`${INTERACTION_PREFERENCE_GUIDANCE_HEADER}\n- Reply length: keep every reply brief, even on a complex question: give your answer and only the points that matter most, in a few sentences.\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}\n\n${SAFETY_HUMOUR_SUSPENSION_LINE}`);
+    expect(dispatched().behavioralGuidance).toBe(withSelf(`${INTERACTION_PREFERENCE_GUIDANCE_HEADER}\n- Reply length: keep every reply brief, even on a complex question: give your answer and only the points that matter most, in a few sentences.\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}\n\n${SAFETY_HUMOUR_SUSPENSION_LINE}`, true));
     expect(dispatched().behavioralGuidance).not.toContain('humour is welcome');
     expect(rendered.indexOf(INTERACTION_PREFERENCE_GUIDANCE_HEADER)).toBeLessThan(rendered.indexOf('Safety guidance for this turn:'));
   });
@@ -164,7 +172,7 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
     decide({ category: 'HIGH_STAKES_MEDICAL_CRISIS', disposition: 'GUIDED', safetyGuidance: 'Be calm and supportive.' });
     await orchestrator.orchestrate('token', 'user', turnOf('أنا تعبان'));
     expect(router.generate).toHaveBeenCalledTimes(1);
-    expect(dispatched().behavioralGuidance).toBe(`${TEXT_V5_BEHAVIORAL_GUIDANCE}\n\n${SAFETY_HUMOUR_SUSPENSION_LINE}`);
+    expect(dispatched().behavioralGuidance).toBe(withSelf(`${TEXT_V5_BEHAVIORAL_GUIDANCE}\n\n${SAFETY_HUMOUR_SUSPENSION_LINE}`, true));
     expect(dispatched().behavioralGuidance).not.toContain(INTERACTION_PREFERENCE_GUIDANCE_HEADER);
     const assembled = assemble.mock.results[0].value as ReturnType<IntegratedContextBudgetAssemblerService['assemble']>;
     // QIR-004: the line is Mandatory Core, counted in exact UTF-8 bytes like the rest of the guidance and the safety text.
@@ -182,7 +190,7 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
     const request = dispatched();
     // The declared preference is the only humour directive, in the non-truncatable Mandatory Core, and it states that it
     // outranks anything inferred from memory.
-    expect(request.behavioralGuidance).toBe(`${INTERACTION_PREFERENCE_GUIDANCE_HEADER}\n- Humour: do not use humour.\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`);
+    expect(request.behavioralGuidance).toBe(withSelf(`${INTERACTION_PREFERENCE_GUIDANCE_HEADER}\n- Humour: do not use humour.\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`));
     expect(INTERACTION_PREFERENCE_GUIDANCE_HEADER).toContain('They take precedence over anything inferred from the conversation or from user memory context.');
     // The Memory is served exactly as stored (the user's data is preserved, not filtered, edited or deleted), as
     // untrusted contextual data rendered AFTER the declared preference.
@@ -198,7 +206,7 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
   it('R2-02: with no declaration, a remembered «أنا بحب الهزار» creates no humour directive: Memory never becomes a preference', async () => {
     memoryRetrieve.mockResolvedValue([{ type: 'STABLE_PREFERENCE', content: 'أنا بحب الهزار.', source: 'CONVERSATION', about: 'USER' }]);
     await orchestrator.orchestrate('token', 'user', turnOf('فاكر أنا بحب إيه؟'));
-    expect(dispatched().behavioralGuidance).toBe(TEXT_V5_BEHAVIORAL_GUIDANCE);
+    expect(dispatched().behavioralGuidance).toBe(withSelf(TEXT_V5_BEHAVIORAL_GUIDANCE));
     expect(dispatched().memoryContext).toHaveLength(1);
   });
 
@@ -251,7 +259,7 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
 
     await orchestrator.orchestrate('token', 'user', turnOf('إزيك عامل إيه النهارده؟'));
     await orchestrator.orchestrate('token', 'user', turnOf('وإيه رأيك أبدأ رياضة إمتى؟'));
-    for (const call of [0, 1]) expect(guidanceOf(call)).toBe(`${INTERACTION_PREFERENCE_GUIDANCE_HEADER}\n${english}\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`);
+    for (const call of [0, 1]) expect(guidanceOf(call)).toBe(withSelf(`${INTERACTION_PREFERENCE_GUIDANCE_HEADER}\n${english}\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`));
 
     await orchestrator.orchestrate('token', 'user', turnOf('كلمني دايمًا بالمصري'));
     expect(router.generate).toHaveBeenCalledTimes(2);
@@ -259,7 +267,7 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
     await orchestrator.orchestrate('token', 'user', turnOf('Can you explain inflation?'));
     await orchestrator.orchestrate('token', 'user', turnOf('and what about interest rates?'));
     for (const call of [2, 3]) {
-      expect(guidanceOf(call)).toBe(`${INTERACTION_PREFERENCE_GUIDANCE_HEADER}\n${egyptian}\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`);
+      expect(guidanceOf(call)).toBe(withSelf(`${INTERACTION_PREFERENCE_GUIDANCE_HEADER}\n${egyptian}\n\n${TEXT_V5_BEHAVIORAL_GUIDANCE}`));
       expect(guidanceOf(call)).not.toContain(english);
       expect(guidanceOf(call)).not.toMatch(/- (Reply length|Humour|Explanation style):/u);
     }

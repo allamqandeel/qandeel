@@ -274,3 +274,45 @@ describe('S8A-03 Open Understanding - person labels (0173, CP2 amendment §10)',
     expect(memoryContextFixedBytes()).toBeGreaterThanOrEqual(Buffer.byteLength(MEMORY_PERSON_GUIDANCE, 'utf8'));
   });
 });
+
+// RECOVERY-01 Task 9 (WP-E, G2): the knowledge read is bounded, so a recalled Memory can lie outside it. Its standing is
+// then read on its own; an ended fact is served HISTORICAL, and one whose standing cannot be read is not served at all.
+describe('RECOVERY-01 Task 9 - the standing of a recalled Memory outside the knowledge read (G2)', () => {
+  const outside = row('أنا مدير المبيعات في شركة النور.');
+  const inside = row('أنا ساكن في المعادي.', { slot: 'RESIDENCE' });
+  const runtime = (historical: () => Promise<Set<string>>) => ({
+    listActiveForUser: jest.fn().mockResolvedValue([record(outside)]),
+    retrieveSemanticCandidates: jest.fn().mockResolvedValue([]),
+    readPersonalKnowledgeSources: jest.fn().mockResolvedValue([inside]),
+    readHistoricalMemoryIds: jest.fn(historical),
+  });
+  const ask = 'فاكر شغلي في شركة النور؟';
+
+  it('reads the standing of exactly the uncovered Memories and serves an ended one HISTORICAL', async () => {
+    const r = runtime(async () => new Set([outside.id]));
+    const context = await new MemoryRetrieverService(r as unknown as MemoryRuntimeService).retrieve('user-a', 'token-a', ask);
+    expect(r.readHistoricalMemoryIds).toHaveBeenCalledWith('token-a', [outside.id]);
+    expect(context.find((item) => item.content === outside.content)).toEqual(expect.objectContaining({ tier: 'RECALLED', standing: 'HISTORICAL' }));
+  });
+
+  it('serves a still-current uncovered Memory without the HISTORICAL label', async () => {
+    const r = runtime(async () => new Set());
+    const context = await new MemoryRetrieverService(r as unknown as MemoryRuntimeService).retrieve('user-a', 'token-a', ask);
+    const item = context.find((entry) => entry.content === outside.content);
+    expect(item).toEqual(expect.objectContaining({ tier: 'RECALLED' }));
+    expect(item?.standing).toBeUndefined();
+  });
+
+  it('never serves an uncovered Memory whose standing cannot be read', async () => {
+    const r = runtime(async () => { throw new Error('down'); });
+    const context = await new MemoryRetrieverService(r as unknown as MemoryRuntimeService).retrieve('user-a', 'token-a', ask);
+    expect(contents(context)).not.toContain(outside.content);
+    expect(contents(context)).toContain(inside.content);
+  });
+
+  it('makes no extra read when every candidate is inside the knowledge read', async () => {
+    const r = { ...runtime(async () => new Set()), listActiveForUser: jest.fn().mockResolvedValue([record(inside)]) };
+    await new MemoryRetrieverService(r as unknown as MemoryRuntimeService).retrieve('user-a', 'token-a', 'فاكر ساكن فين؟');
+    expect(r.readHistoricalMemoryIds).not.toHaveBeenCalled();
+  });
+});
