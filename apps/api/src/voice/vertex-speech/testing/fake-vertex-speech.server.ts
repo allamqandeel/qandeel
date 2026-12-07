@@ -42,6 +42,13 @@ export class FakeVertexSpeechServer {
     return this;
   }
 
+  /** RECOVERY-01 Task 9.1: drops what is still queued and ends any held response, so one case's leftovers never answer the next. */
+  reset(): this {
+    this.script.length = 0;
+    for (const response of this.open) response.destroy();
+    return this;
+  }
+
   async start(): Promise<string> {
     this.server = createServer((request, response) => void this.handle(request, response));
     await new Promise<void>((resolve) => this.server!.listen(0, '127.0.0.1', resolve));
