@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { SpeechSynthesisFailure, type SpeechSynthesisRequest, type SpeechSynthesisSession, type SynthesizedChunk } from '../speech-synthesis.adapter';
 import type { ListenSynthesisRoute } from '../listen/listen-synthesis.route';
 import { WAV_HEADER_BYTES } from '../listen/wav';
+import { composeSpeechStyle, plainPerformance } from '../../speech-rendering/speech-performance';
 import {
   LIVE_REPLY_FIRST_CONNECT_GRACE_MS, LiveReplyService, type AudioStreamSink, type LiveReplySink,
 } from './live-reply.service';
@@ -12,7 +13,7 @@ const OTHER = '22222222-2222-4222-8222-222222222222';
 const SESSION = '33333333-3333-4333-8333-333333333333';
 const TURN = '44444444-4444-4444-8444-444444444444';
 const ASSISTANT = '55555555-5555-4555-8555-555555555555';
-const SPEECH = { expression: 'CALM' as const, hints: [] };
+const SPEECH = { performance: plainPerformance(false), hints: [] };
 const S0 = 'أهلًا بك، سعيد أنك كتبت لي اليوم.';
 const S1 = 'كيف كان يومك في العمل؟';
 const S2 = 'أخبرني بما حدث معك بالتفصيل.';
@@ -30,11 +31,12 @@ type Plan = { parts?: number; delayMs?: number; fail?: SpeechSynthesisFailure; f
 
 class FakeRoute {
   calls: string[] = [];
+  styles: (string | null)[] = [];
   plans: Plan[] = [];
   private ordinal = 0;
   readonly admission = { enter: async () => () => undefined, recordFailure: () => undefined };
   readonly model = 'gemini-3.8-flash-tts';
-  readonly voiceId = 'Achird';
+  readonly voiceId = 'en-us-cruz';
   segmentTimeoutMs() { return 10_000; }
   retryDelayMs() { return 1; }
   readonly adapter = {
@@ -42,6 +44,7 @@ class FakeRoute {
     supportsHints: true,
     synthesize: (request: SpeechSynthesisRequest): SpeechSynthesisSession => {
       this.calls.push(request.text);
+      this.styles.push(request.hint);
       const plan = this.plans.shift() ?? {};
       const value = (this.ordinal += 1);
       let finish: (r: unknown) => void = () => undefined;
@@ -57,7 +60,7 @@ class FakeRoute {
           await tick(plan.delayMs ?? 2);
           yield { sequence: k, audio: Buffer.alloc(4800, value), contentType: 'audio/pcm' };
         }
-        finish({ operation: 'GEMINI_SPEECH_GENERATION', voiceId: 'Achird', hintApplied: true, pcmSampleRate: 24000, usage: { completeness: 'COMPLETE', inputTokens: 10, audioOutputTokens: 20, source: 'PROVIDER_REPORTED' } });
+        finish({ operation: 'GEMINI_SPEECH_GENERATION', voiceId: 'en-us-cruz', hintApplied: true, pcmSampleRate: 24000, usage: { completeness: 'COMPLETE', inputTokens: 10, audioOutputTokens: 20, source: 'PROVIDER_REPORTED' } });
       })();
       return { chunks, result } as unknown as SpeechSynthesisSession;
     },
@@ -160,6 +163,24 @@ describe('LiveReplyService (S8B-04 CP2, D-S3 + single stream)', () => {
     const status = await service.status(USER, reply.replyId, 1000);
     expect(status).toEqual({ state: 'COMPLETE', audio: { final: true, durationMs: 300 * 3 }, assistantTurnId: ASSISTANT, text: `${S0} ${S1} ${S2}` });
     expect(store.finished).toMatchObject({ state: 'COMPLETE', segmentCount: 3, audioMs: 900, assistantTurnId: ASSISTANT });
+  });
+
+  it('RECOVERY-01 Task 8: each sentence is spoken with the direction in effect over it; a piece\'s carried direction starts it', async () => {
+    const { route, service } = setup();
+    const reply = await openReply(service);
+    const listener = new MemorySink();
+    const streaming = service.stream(USER, reply.replyId, listener);
+    // One released piece of two sentences, the second under a later direction (offsets in the piece).
+    reply.release(`${S0} ${S1}`, { performance: { language: 'ar-EG', directions: [{ at: 0, text: 'bright' }, { at: S0.length + 1, text: 'curious, lighter' }], sensitive: false }, hints: [] });
+    // The next piece, with a leading space: its carried direction applies from its first word.
+    reply.release(` ${S2}`, { performance: { language: 'ar-EG', directions: [{ at: 0, text: 'curious, lighter' }], sensitive: false }, hints: [] });
+    reply.end({ kind: 'COMPLETE', assistantTurnId: ASSISTANT });
+    await streaming;
+    expect(route.calls).toEqual([S0, S1, S2]);
+    expect(route.styles).toEqual([
+      composeSpeechStyle('ar-EG', 'bright', false), composeSpeechStyle('ar-EG', 'curious, lighter', false), composeSpeechStyle('ar-EG', 'curious, lighter', false)]);
+    // The spoken text never carries the direction.
+    for (const text of route.calls) expect(text).not.toMatch(/bright|curious|Delivery|\[\[/u);
   });
 
   it('a replay of a finished reply is the stored audio with a known length and starts no provider work', async () => {

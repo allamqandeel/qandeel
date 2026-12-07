@@ -1,5 +1,22 @@
 # QANDEEL — Current State
 
+> **`VOICE-RECOVERY` — RECOVERY-01 TASK 8, DYNAMIC VOCAL PERFORMANCE WITH GEMINI — IMPLEMENTED, CANDIDATE, NOT CLOSED (2026-12-07; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_08_DYNAMIC_VOCAL_PERFORMANCE_IMPLEMENTATION_RECORD_v1.md); [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_RECOVERY-01_TASK-08_DYNAMIC_VOCAL_PERFORMANCE_CONTROLLED_AMENDMENT_v1.0.md), candidate, binds on merge).** Phase A is accepted by the Product Owner: the voice `en-us-cruz`, the compact identity (Sample 08) and Probe 06. Phase B, under the Authorized Implementation Directive of 2026-12-07:
+>
+> - **Voice:** `en-us-cruz` replaces Achird on the one Vertex route.
+> - **Identity:** verbatim for Egyptian Arabic; for other languages only its linguistic sentence is adapted (record §3).
+> - **Performance:** the six expressions (TM-01, S-01 … S-06) are retired. The main brain writes concise performance directions in the same generation (TM-04): no extra call, no classifier.
+> - **Separation:** directions are separated from the visible and spoken text and kept only in the speech-only Listen store (migration `0232`).
+> - **Live calls:** call replies are no longer CALM-only.
+> - **Unchanged:** streaming, early audio, barge-in, cancellation, Replay / export and historical recordings.
+> - **Open:**
+>   - the bounded paid validation (record §8, NOT RUN, awaiting approval);
+>   - the Copy Gate (record §6, rows PROPOSED);
+>   - the disposition of the inherited `QAN-BL-VOICE-11` (record §9).
+> - **Backlog:** unchanged, 148 items; 66 / 10 / 23 / 49.
+> - **`QAN-BL-INTEL-07`** (`INTEL-SEMANTIC-REVIEW-01`) stays an independent CRITICAL production-release blocker.
+>
+> One Draft pull request (CI unread at hand-off); not merged; not deployed; Task 9 not started.
+
 > **`COSMOS-CAMERA-MOTION-UNIFICATION-01` — TASK 7 CLOSED / MERGED (2026-12-07; pull request #428 merged as `a0e263a3`; [record](docs/e2e/QANDEEL_COSMOS_CAMERA_MOTION_UNIFICATION_01_RECORD_v1.md) §7.3, §13).** Merged under the Product Owner's conditional merge authorization (Outcome A of the targeted verification): the reviewed head `6c4093d1` unchanged, no CI rerun. The new `main`'s tree is identical to the reviewed head's. Not deployed.
 >
 > - **Product Owner decisions:** the Copy Gate APPROVED («العرض الموجَّه» / "Guided view" and their accessibility hints); review L10 ACCEPTED (guided acts go through T-07's canonical navigation; Back after a guided move is one depth up, proven on the production runtime).

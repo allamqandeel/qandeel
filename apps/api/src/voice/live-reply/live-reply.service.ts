@@ -1,14 +1,11 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { TelemetryService } from '../../observability/telemetry.service';
-import {
-  MAX_SEGMENTS, SPEECH_HINT_POLICY, SPEECH_STYLE_SENTENCES, toStoredHints, validateSpeechHints,
-  type SpeechExpression, type SpeechHintCandidate,
-} from '../../speech-rendering';
+import { MAX_SEGMENTS, type SpeechHintCandidate, type SpeechPerformance } from '../../speech-rendering';
 import { SpeechAdmissionRefused } from '../speech-admission.guard';
 import { SpeechSynthesisFailure, type SpeechSynthesisUsage } from '../speech-synthesis.adapter';
 import { LISTEN_SYNTHESIS_ROUTE, type ListenSynthesisRoute } from '../listen/listen-synthesis.route';
-import { REPLY_SPEECH_LEASE_SECONDS, REPLY_SPEECH_MAX_AUDIO_BYTES, speechSegments } from '../listen/reply-listen.service';
+import { releasedSegments, REPLY_SPEECH_LEASE_SECONDS, REPLY_SPEECH_MAX_AUDIO_BYTES } from '../listen/reply-listen.service';
 import { WAV_HEADER_BYTES } from '../listen/wav';
 import { LIVE_REPLY_STORE, type LiveReplyState, type LiveReplyStore, type LiveSegmentAttemptOutcome } from './live-reply.store';
 
@@ -30,7 +27,8 @@ const BUSY_RETRY_MS = 4000;
 const KEEP_FINISHED_MS = 60_000;
 
 export interface ReleasedSpeech {
-  readonly expression: SpeechExpression;
+  /** RECOVERY-01 Task 8: the brain's performance for this piece (directions at offsets in it). */
+  readonly performance: SpeechPerformance;
   /** Hint candidates with offsets in the released piece. */
   readonly hints: readonly SpeechHintCandidate[];
 }
@@ -285,9 +283,7 @@ class LiveReply implements LiveReplySink {
     this.text += piece;
     this.wake();
     if (this.cancelled) return;
-    const candidates = speech.hints.map((hint) => ({ word: hint.word, at: hint.at }));
-    const hints = toStoredHints(validateSpeechHints(piece.trim(), candidates, SPEECH_HINT_POLICY === 'OFF' ? 'OFF' : 'B_ALL').hints);
-    const segments = speechSegments(piece.trim(), hints);
+    const segments = releasedSegments(piece, speech);
     if (segments === 'NOTHING_TO_SPEAK') return;
     if (typeof segments === 'string') {
       // A piece that cannot be spoken faithfully ends the audio here: speech never skips a sentence.
@@ -295,8 +291,7 @@ class LiveReply implements LiveReplySink {
       this.signalOutcome('synthesis', 'refused_expected');
       return;
     }
-    const style = SPEECH_STYLE_SENTENCES[speech.expression].style;
-    for (const text of segments) {
+    for (const { text, style } of segments) {
       if (this.queue.length >= MAX_SEGMENTS) {
         this.stopAt = Math.min(this.stopAt, MAX_SEGMENTS);
         break;

@@ -1,9 +1,15 @@
 import {
-  assertNoSpeechMarkup, SpeechMarkupLeakError, SpeechMarkupStream, stripSpeechMarkup, type SpeechMarkupResult,
+  assertNoSpeechMarkup, SPEECH_MARKUP_HOLD_LIMIT, SpeechMarkupLeakError, SpeechMarkupStream, stripSpeechMarkup,
+  type SpeechMarkupResult,
 } from './speech-markup';
+import { PERFORMANCE_DIRECTION_MAX_CHARS, plainPerformance } from './speech-performance';
 import { arabicWords } from './arabic-text';
 
-/** S8B-04 CP1, contract v1.2 §7.4 as narrowed by the Product Owner's CP1 brief item C (fail closed). */
+/**
+ * S8B-04 CP1, contract v1.2 §7.4 as narrowed by the Product Owner's CP1 brief item C (fail closed). RE-ANCHORED by
+ * RECOVERY-01 Task 8: the delivery line carries the reply's language and a performance direction instead of one of six
+ * expressions, and a later `[[speech:DIRECTION]]` applies from where it stands; the hint markers are unchanged.
+ */
 
 const strip = (raw: string, safetyGuided = false): SpeechMarkupResult => stripSpeechMarkup(raw, { safetyGuided });
 const ok = (raw: string, safetyGuided = false) => {
@@ -35,23 +41,44 @@ const CLEAN_TEXTS = [
 ];
 
 describe('S8B-04 speech markup — goldens (G)', () => {
-  it('reads the delivery line and removes it with its line break', () => {
-    const r = ok('[[speech:PLAYFUL]]\nيا سلام عليك!');
+  it('reads the opening line (language and direction) and removes it with its line break', () => {
+    const r = ok('[[speech:ar-EG | warm, an easy smile, unhurried]]\nيا سلام عليك!');
     expect(r.text).toBe('يا سلام عليك!');
-    expect(r.expression).toBe('PLAYFUL');
-    expect(r.counts.deliveryLine).toBe(true);
+    expect(r.performance).toEqual({ language: 'ar-EG', directions: [{ at: 0, text: 'warm, an easy smile, unhurried' }], sensitive: false });
+    expect(r.counts).toMatchObject({ deliveryLine: true, directions: 1, ignoredDirections: 0, languageDeclared: true });
   });
 
-  it('accepts the delivery line followed by a space or the end', () => {
-    expect(ok('[[speech:JOY]] مبروك!').text).toBe('مبروك!');
-    expect(ok('[[speech:JOY]]').text).toBe('');
+  it('accepts the opening line followed by a space or the end, with or without a language, the tag in its usual case', () => {
+    expect(ok('[[speech:bright]] مبروك!')).toMatchObject({ text: 'مبروك!', performance: { language: null, directions: [{ at: 0, text: 'bright' }] } });
+    expect(ok('[[speech:en|calm]]')).toMatchObject({ text: '', performance: { language: 'en', directions: [{ at: 0, text: 'calm' }] } });
+    expect(ok('[[speech:AR-eg | calm]]\nتمام.').performance.language).toBe('ar-EG');
+    expect(ok('[[speech:zh-hant-tw | calm]]\nتمام.').performance.language).toBe('zh-hant-TW');
   });
 
-  it('defaults to CALM without a delivery line', () => {
+  it('is the identity alone without any direction', () => {
     const r = ok('أهلًا، عامل إيه؟');
-    expect(r.expression).toBe('CALM');
+    expect(r.performance).toEqual(plainPerformance(false));
     expect(r.text).toBe('أهلًا، عامل إيه؟');
     expect(r.counts.markers).toBe(0);
+  });
+
+  it('a later direction applies from where it stands; only an opening one declares the language', () => {
+    const r = ok('[[speech:ar-EG | bright]]\nمبروك! [[speech:en | softer, slower]] بس خلي بالك.');
+    expect(r.text).toBe('مبروك! بس خلي بالك.');
+    expect(r.performance.language).toBe('ar-EG');
+    expect(r.performance.directions).toEqual([{ at: 0, text: 'bright' }, { at: 'مبروك!'.length, text: 'softer, slower' }]);
+    const lateOnly = ok('مبروك! [[speech:ar-EG | softer]] يا بطل.');
+    expect(lateOnly.performance).toEqual({ language: null, directions: [{ at: 'مبروك!'.length, text: 'softer' }], sensitive: false });
+    const own = ok('[[speech:x]]\nأ.\n[[speech:y]]\nب.');
+    expect(own).toMatchObject({ text: 'أ.\nب.', performance: { directions: [{ at: 0, text: 'x' }, { at: 3, text: 'y' }] } });
+  });
+
+  it('two directions at the same place: the later one stands', () => {
+    expect(ok('[[speech:one]]\n[[speech:two]]\nأ.').performance.directions).toEqual([{ at: 0, text: 'two' }]);
+  });
+
+  it('never reads, classifies or rewrites what a direction says (beyond collapsing its whitespace)', () => {
+    expect(ok('[[speech:  JOY,   but  quietly ]]\nتمام.').performance.directions).toEqual([{ at: 0, text: 'JOY, but quietly' }]);
   });
 
   it('removes a hint marker after a sentence with one horizontal space, and keeps the hint candidate', () => {
@@ -77,15 +104,24 @@ describe('S8B-04 speech markup — goldens (G)', () => {
     }
   });
 
-  it('removes a misplaced or unknown-valued delivery marker and falls back to CALM', () => {
-    const r = ok('[[speech:JOY]]\nمبروك! [[speech:PLAYFUL]] يا بطل.');
-    expect(r.text).toBe('مبروك! يا بطل.');
-    expect(r.expression).toBe('CALM');
-    expect(r.counts.misplacedDelivery).toBe(1);
-    const u = ok('[[speech:ANGRY]]\nتمام.');
-    expect(u.text).toBe('تمام.');
-    expect(u.expression).toBe('CALM');
-    expect(u.counts.unknownDelivery).toBe(1);
+  it('removes an unusable direction without applying it, and every direction after the fourth', () => {
+    for (const bad of ['   ', 'a|b|c', '<prosody>', 'x'.repeat(PERFORMANCE_DIRECTION_MAX_CHARS + 1)]) {
+      const r = ok(`[[speech:${bad}]]\nتمام.`);
+      expect(r.text).toBe('تمام.');
+      expect(r.performance.directions).toEqual([]);
+      expect(r.counts.ignoredDirections).toBe(1);
+    }
+    const five = ok('[[speech:one]]\nأ. [[speech:two]] ب. [[speech:three]] ج. [[speech:four]] د. [[speech:five]] ه.');
+    expect(five.text).toBe('أ. ب. ج. د. ه.');
+    expect(five.performance.directions.map((d) => d.text)).toEqual(['one', 'two', 'three', 'four']);
+    expect(five.counts).toMatchObject({ directions: 4, ignoredDirections: 1 });
+  });
+
+  it('a well-formed but unknown tag is kept; text before the bar that is no tag is not a language', () => {
+    expect(ok('[[speech:xx-YY | calm]]\nتمام.').performance.language).toBe('xx-YY');
+    const named = ok('[[speech:Egyptian | calm]]\nتمام.');
+    expect(named.performance).toEqual({ language: null, directions: [], sensitive: false });
+    expect(named.counts.ignoredDirections).toBe(1);
   });
 
   it('removes a stream cut inside a final hint marker (the one certain unclosed case), without a hint', () => {
@@ -109,8 +145,9 @@ describe('S8B-04 speech markup — goldens (G)', () => {
     for (const t of [
       '[[say:[[say:القِدْر]]]] تمام.',
       'تمام. [[say:two words]]',
-      '[[speech:calm]]\nتمام.',
+      `[[speech:${'a'.repeat(141)}]]\nتمام.`,
       'تمام. [[speech:]]',
+      '[[speech:calm\nbright]]\nتمام.',
       'تمام. [[say:]]',
       `تمام. [[say:${'ب'.repeat(61)}]]`,
     ]) {
@@ -118,15 +155,16 @@ describe('S8B-04 speech markup — goldens (G)', () => {
     }
   });
 
-  it('applies the Safety constraint: GUIDED never yields PLAYFUL or JOY (AC-06)', () => {
-    expect(ok('[[speech:PLAYFUL]]\nتمام.', true).expression).toBe('CALM');
-    expect(ok('[[speech:JOY]]\nتمام.', true).expression).toBe('CALM');
-    expect(ok('[[speech:EMPATHY]]\nتمام.', true).expression).toBe('EMPATHY');
+  it('applies the Safety constraint as the fixed sensitive line: a GUIDED turn is sensitive whatever the direction (AC-06)', () => {
+    expect(ok('[[speech:ar-EG | teasing, playful]]\nتمام.', true).performance).toEqual({
+      language: 'ar-EG', directions: [{ at: 0, text: 'teasing, playful' }], sensitive: true });
+    expect(ok('تمام.', true).performance).toEqual(plainPerformance(true));
+    expect(ok('[[speech:gentle]]\nتمام.', false).performance.sensitive).toBe(false);
   });
 
-  it('keeps every marker under the guidance-echo guard length (48)', () => {
-    expect('[[speech:SURPRISE]]'.length).toBeLessThan(48);
-    expect('[[say:القِدْر|عُمْري]]'.length).toBeLessThan(48);
+  it('a stream can hold the longest closed marker', () => {
+    expect(`[[speech:${'a'.repeat(140)}]]`.length).toBeLessThanOrEqual(SPEECH_MARKUP_HOLD_LIMIT);
+    expect('[[say:القِدْر|عُمْري]]'.length).toBeLessThan(SPEECH_MARKUP_HOLD_LIMIT);
   });
 
   it('the tripwire removes nothing and fires on any opener', () => {
@@ -147,8 +185,8 @@ function insertValid(text: string, rand: () => number): string {
     if (sentenceEnd && rand() < 0.6) out += ` [[say:${HINTS[Math.floor(rand() * HINTS.length)]}]]`;
   }
   const lead = rand();
-  if (lead < 0.4) return `[[speech:CALM]]\n${out}`;
-  if (lead < 0.6) return `[[speech:SERIOUS]] ${out}`;
+  if (lead < 0.4) return `[[speech:ar-EG | warm, relaxed]]\n${out}`;
+  if (lead < 0.6) return `[[speech:steady and clear]] ${out}`;
   return out;
 }
 
@@ -226,6 +264,7 @@ describe('S8B-04 speech markup — properties (P-a … P-f)', () => {
       'طبخت الأرز في القدر الكبير. [[say:القِدْر',
       '[[say: وبعدين رحنا البيت.',
       '[[speech:EMPATHY]]\nأنا معاك. [[say:عُمْري]]\n[[say:مِلْك]]\nتمام.',
+      '[[speech:ar-EG | bright, quick]]\nمبروك! [[speech:softer, slower]] بس خلي بالك. [[speech:warm again]]\nيلا.',
       'نص [[wiki]] و [ و [[ و ]] عادي.',
     ];
     for (const s of samples) {

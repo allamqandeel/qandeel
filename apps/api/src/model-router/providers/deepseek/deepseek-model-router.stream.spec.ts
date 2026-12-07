@@ -1,6 +1,6 @@
 // S8B-04 CP2 (Fast Voice Path, D-S2): the streamed VOICE NOTE reply. A fake streaming client only: no network, no
 // DeepSeek call, no paid call.
-import { ModelRouterProviderError, composeServerGuidance, type ModelRouterRequest } from '../../model-router.types';
+import { ModelRouterProviderError, composeServerGuidance, type ModelRouterReleasedSpeech, type ModelRouterRequest } from '../../model-router.types';
 import { releaseModelOutput } from '../../model-output-release-guard';
 import { stripSpeechMarkup } from '../../../speech-rendering/speech-markup';
 import { DeepSeekModelRouter } from './deepseek-model-router';
@@ -16,7 +16,11 @@ import { runWithAiUsageAttribution } from '../../../ai-usage/ai-usage-attributio
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const ECHO = 'Keep ordinary conversation concise and never lecture the person about anything at all.';
-const REPLY = '[[speech:JOY]]\nأهلًا بك! سعيد أنك كتبت لي اليوم. كيف كان يومك؟ أخبرني بما حدث.';
+const REPLY = '[[speech:ar-EG | bright, glad, an easy smile]]\nأهلًا بك! سعيد أنك كتبت لي اليوم. كيف كان يومك؟ أخبرني بما حدث.';
+// The chunk (3 characters each) after which the first sentence has been released: the old 15-character delivery line
+// plus 12 chunks, moved by the longer RECOVERY-01 Task 8 opening line (language and direction) so the failure still
+// comes after a release.
+const AFTER_FIRST_RELEASE = 12 + Math.ceil((REPLY.indexOf('\n') - '[[speech:JOY]]'.length) / 3);
 const USAGE = { prompt_tokens: 40, prompt_cache_hit_tokens: 10, prompt_cache_miss_tokens: 30, completion_tokens: 12 };
 
 const request = (path: 'FAST' | 'DEEP' = 'FAST', latencyBudgetMs = 3_000): ModelRouterRequest => ({
@@ -92,17 +96,19 @@ function harness(script: Script) {
   const unusedCreate = jest.fn();
   const router = new DeepSeekModelRouter(config, { chat: { completions: { create: unusedCreate } } }, undefined, streaming);
   const pieces: string[] = [];
+  const speeches: ModelRouterReleasedSpeech[] = [];
   const run = (options: { safetyGuided?: boolean; signal?: AbortSignal; onRelease?: (piece: string) => void } = {}, req = request()) =>
     runWithAiUsageAttribution({ userId: USER }, () => router.stream(req, {
       safetyGuided: options.safetyGuided ?? false,
       signal: options.signal,
-      onRelease: (piece) => {
+      onRelease: (piece, speech) => {
         events.push(`release:${piece}`);
         pieces.push(piece);
+        speeches.push(speech);
         options.onRelease?.(piece);
       },
     }));
-  return { run, create, unusedCreate, events, pieces, begun, settled, track };
+  return { run, create, unusedCreate, speeches, events, pieces, begun, settled, track };
 }
 
 /** What the non-streaming path stores for this full candidate (the whole-candidate guard, then the markup parser). */
@@ -153,7 +159,9 @@ describe('DeepSeekModelRouter.stream (S8B-04 CP2, D-S2)', () => {
     if (result.kind !== 'COMPLETE') return;
     expect(result.text).toBe(stored(REPLY));
     expect(h.pieces.join('') + result.tail).toBe(result.text);
-    expect(result.expression).toBe('JOY');
+    expect(result.performance).toEqual({ language: 'ar-EG', directions: [{ at: 0, text: 'bright, glad, an easy smile' }], sensitive: false });
+    // RECOVERY-01 Task 8: each piece carries the performance in effect over it (the opening direction, carried to 0).
+    for (const speech of h.speeches) expect(speech.performance).toEqual({ language: 'ar-EG', directions: [{ at: 0, text: 'bright, glad, an easy smile' }], sensitive: false });
     expect(result.routingMetadata).toEqual({ path: 'FAST' });
     expect(h.pieces.length).toBeGreaterThan(0);
     const firstRelease = h.events.findIndex((event) => event.startsWith('release:'));
@@ -208,7 +216,7 @@ describe('DeepSeekModelRouter.stream (S8B-04 CP2, D-S2)', () => {
   });
 
   it('a provider failure mid-stream after a release is WITHHELD_TAIL PROVIDER_FAILED, settled FAILED with unknown usage', async () => {
-    const h = harness({ chunks: streamOf(REPLY, 3), failAfter: 12 });
+    const h = harness({ chunks: streamOf(REPLY, 3), failAfter: AFTER_FIRST_RELEASE });
     const result = await h.run();
     expect(result).toMatchObject({ kind: 'WITHHELD_TAIL', reason: 'PROVIDER_FAILED', usage: { inputTokens: null, outputTokens: null } });
     if (result.kind === 'WITHHELD_TAIL') expect(result.released).toBe(h.pieces.join(''));
@@ -231,7 +239,7 @@ describe('DeepSeekModelRouter.stream (S8B-04 CP2, D-S2)', () => {
 
   it('an external abort stops the stream: after a release it is WITHHELD_TAIL PROVIDER_FAILED', async () => {
     const external = new AbortController();
-    const h = harness({ chunks: streamOf(REPLY, 3), hangAfter: 12 });
+    const h = harness({ chunks: streamOf(REPLY, 3), hangAfter: AFTER_FIRST_RELEASE });
     const result = await h.run({ signal: external.signal, onRelease: () => external.abort() });
     expect(result).toMatchObject({ kind: 'WITHHELD_TAIL', reason: 'PROVIDER_FAILED' });
     expect(h.create.mock.calls[0][1].signal.aborted).toBe(true);
@@ -262,11 +270,11 @@ describe('DeepSeekModelRouter.stream (S8B-04 CP2, D-S2)', () => {
     expect(h.settled).toEqual([expect.objectContaining({ outcome: 'FAILED' })]);
   });
 
-  it('a GUIDED turn releases nothing early: the whole reply comes back as the tail, CALM', async () => {
+  it('a GUIDED turn releases nothing early: the whole reply comes back as the tail, with the Safety line', async () => {
     const h = harness({ chunks: streamOf(REPLY) });
     const result = await h.run({ safetyGuided: true });
     expect(h.pieces).toEqual([]);
-    expect(result).toMatchObject({ kind: 'COMPLETE', expression: 'CALM' });
+    expect(result).toMatchObject({ kind: 'COMPLETE', performance: { sensitive: true } });
     if (result.kind === 'COMPLETE') expect(result.tail).toBe(result.text);
   });
 

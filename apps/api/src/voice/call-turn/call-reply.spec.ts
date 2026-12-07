@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { composeSpeechStyle, plainPerformance } from '../../speech-rendering/speech-performance';
 import { CallReply, callRetrievalTerms, type CallReplyEvent } from './call-reply';
 import { InMemoryCallTurnStore } from './testing/in-memory-call-turn-store';
 import { FakeCallSynthesis, fakeCallSynthesisRoute, type FakeCallSynthesisOptions } from './testing/fake-call-synthesis';
@@ -6,7 +7,7 @@ import { FakeCallTurnChannel } from './testing/fake-call-turn-channel';
 
 const FIRST = 'أهلًا بك، سعيد بسماع صوتك.';
 const SECOND = 'كيف كان يومك حتى الآن؟';
-const CALM = { expression: 'CALM' as const, hints: [] };
+const CALM = { performance: plainPerformance(false), hints: [] };
 
 const commitInput = (content: string) => ({
   userId: 'u', callId: 'c', epoch: 1, turnId: randomUUID(), commitId: randomUUID(), channel: 'SPEECH' as const, content, band: 'HIGH' as const, anchorStartMs: 0, anchorEndMs: 20,
@@ -70,6 +71,17 @@ describe('S8B-05 CP2 a call reply: synthesis, REPLY_AUDIO, PLAYOUT truth and the
     // A confirmation after the close changes nothing.
     expect(await h.reply.playout({ chunkSeq: 0, playedMs: 20 })).toBe('IGNORED');
     expect(h.events.some((e) => e.kind === 'LATE' && e.what === 'PLAYOUT')).toBe(true);
+  });
+
+  it('RECOVERY-01 Task 8: each piece is synthesized with the style of the direction in effect over it (the same cut as Listen)', async () => {
+    const h = await exchange();
+    h.reply.release(FIRST, { performance: { language: 'ar-EG', directions: [{ at: 0, text: 'warm, unhurried' }], sensitive: false }, hints: [] });
+    h.reply.release(SECOND, { performance: { language: 'ar-EG', directions: [{ at: 0, text: 'lighter, a smile' }], sensitive: true }, hints: [] });
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    expect(h.adapter.requests.map((r) => r.hint)).toEqual([
+      composeSpeechStyle('ar-EG', 'warm, unhurried', false), composeSpeechStyle('ar-EG', 'lighter, a smile', true)]);
+    expect(h.adapter.requests.map((r) => r.text).join(' ')).not.toMatch(/warm|lighter|Delivery|\[\[/u);
   });
 
   it('INTERRUPTED by the next turn (N1): only the pieces whose audio was wholly heard become the reply text', async () => {

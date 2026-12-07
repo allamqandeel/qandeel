@@ -2,7 +2,7 @@
  * S8B-04 (CP1, VA-11R "What reaches Google", I-3 / I-4, AC-10) — the request body, a CLOSED allowlist. Exactly:
  *
  *   { contents: [{ role: 'user', parts: [{ text, speechMetadata: { style } }] }],
- *     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { voice: 'Achird' } } } }
+ *     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { voice: 'en-us-cruz' } } } }
  *
  * `text` is the speech-only rendering of QANDEEL's own reply segment; `style` is one approved sentence (S-01 … S-06) and
  * rides only in `speechMetadata`, never inside `text`. Nothing else is ever added: no user identifier, user recording,

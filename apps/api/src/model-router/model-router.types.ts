@@ -7,7 +7,7 @@ import type { HypothesisReasoningContext, HypothesisReasoningItem } from '../hyp
 import { RECOMMENDATION_ACTIONABLE_MISSING_INFORMATION_CODES, type RecommendationGroundingContext } from '../recommendation/recommendation-grounding.types';
 import type { QuestionContextV1 } from '../question/question-context.types';
 import type { SpeechHintCandidate } from '../speech-rendering/speech-markup';
-import type { SpeechExpression } from '../speech-rendering/speech-styles';
+import type { SpeechPerformance } from '../speech-rendering/speech-performance';
 import type { ModelOutputWithheldReason } from './model-output-release-guard';
 import type { ModelProviderFailureKind } from './provider-failure';
 import { inputTokenUnits } from './input-token-estimate';
@@ -115,7 +115,8 @@ export interface ModelRouterResult {
  * receives each released piece synchronously and in order while the model is still writing; it never receives the tail.
  */
 export interface ModelRouterReleasedSpeech {
-  readonly expression: SpeechExpression;
+  /** RECOVERY-01 Task 8: the brain's performance for THIS piece (directions at offsets in it; the one in effect at 0). */
+  readonly performance: SpeechPerformance;
   readonly hints: readonly SpeechHintCandidate[];
 }
 
@@ -123,7 +124,7 @@ export interface ModelRouterStreamOptions {
   /** The turn's Safety disposition is GUIDED: early release is off (the guard's own rule). */
   readonly safetyGuided: boolean;
   /**
-   * `speech`: the expression and the hint candidates of the released text so far, with offsets in THIS piece (a hint of
+   * `speech`: the performance and the hint candidates of the released text so far, with offsets in THIS piece (a hint of
    * an earlier piece is not repeated), so a piece spoken early carries its sentences' hints.
    */
   readonly onRelease: (piece: string, speech: ModelRouterReleasedSpeech) => void;
@@ -149,7 +150,8 @@ export type ModelRouterStreamResult =
     kind: 'COMPLETE';
     text: string;
     tail: string;
-    expression: SpeechExpression;
+    /** The whole reply's performance, offsets in `text`. */
+    performance: SpeechPerformance;
     hints: readonly SpeechHintCandidate[];
     routingMetadata: { path: ProcessingPath };
     usage: ModelRouterStreamUsage;

@@ -3,8 +3,8 @@
  * reader of the environment under `apps/api/src/voice/` (beside `speechmatics/`).
  *
  * What is NOT configurable (I-5, VA-11R): the host `aiplatform.googleapis.com`, the method `streamGenerateContent`, the
- * location `global`, the model `gemini-3.8-flash-tts` and the voice `Achird`. One route, no fallback; changing any of them
- * is a controlled change, not a setting. The only override of the base URL is a plain-http LOOPBACK test server (the fake
+ * location `global`, the model `gemini-3.8-flash-tts` and the voice `en-us-cruz` (RECOVERY-01 Task 8). One route, no
+ * fallback; changing any of them is a controlled change, not a setting. The only override of the base URL is a plain-http LOOPBACK test server (the fake
  * Vertex server); any other value refuses to start.
  *
  * Authentication is Application Default Credentials only (no API key exists on this route). Without a project the port is
@@ -14,7 +14,8 @@
  * measurement of Google's capacity.
  */
 export const VERTEX_SPEECH_MODEL = 'gemini-3.8-flash-tts';
-export const VERTEX_SPEECH_VOICE = 'Achird';
+/** RECOVERY-01 Task 8: Gemini TTS's `en-us-cruz` (male, low pitch), approved by the Product Owner on 2026-12-07; it replaced Achird. */
+export const VERTEX_SPEECH_VOICE = 'en-us-cruz';
 export const VERTEX_SPEECH_LOCATION = 'global';
 export const VERTEX_SPEECH_BASE_URL = 'https://aiplatform.googleapis.com';
 export const VERTEX_SPEECH_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';

@@ -5,8 +5,9 @@
 // receive and on what the turn stores. Proven here:
 //   - a typed turn's guidance is byte-identical to Text v5, its output is stored exactly as generated (even when it holds
 //     `[[say:` or `[[speech:`), and the speech channel is never touched;
-//   - a VOICE_NOTE turn's guidance is Text v5 + TM-01 exactly (TM-03 is off in CP1), its valid markers are separated, the
-//     visible text is what is stored, and the expression (GUIDED: never PLAYFUL / JOY) and validated hints are recorded;
+//   - a VOICE_NOTE turn's guidance is Text v5 + TM-04 exactly (TM-03 is off in CP1; TM-04 replaced TM-01 in RECOVERY-01
+//     Task 8), its valid markers are separated, the visible text is what is stored, and the performance (the brain's
+//     language and directions, never stored with the reply; GUIDED: the Safety line) and validated hints are recorded;
 //   - a reply whose markers cannot be separated with certainty fails the turn closed: no finalize, no extra provider
 //     call, no substitute reply, the canonical failure path (failTurn + 503);
 //   - a failure to record the channel never fails the committed turn.
@@ -31,7 +32,7 @@ import type { ConversationRepository } from './conversation.repository';
 import type { ConversationTurn } from './conversation.types';
 import type { ContextBuilder } from './context-builder.types';
 import {
-  BehavioralResponsePolicyService, TEXT_V5_BEHAVIORAL_GUIDANCE, VOICE_DELIVERY_LINE_GUIDANCE_TM_01,
+  BehavioralResponsePolicyService, TEXT_V5_BEHAVIORAL_GUIDANCE, VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04,
   VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03, VOICE_SPOKEN_REPLY_GUIDANCE_TM_02, withSpokenCallReply, withVoiceNoteChannel,
 } from './behavioral-response-policy.service';
 import type { SafetyResponseGate, SafetyResponseGateResult } from './safety-response-gate.types';
@@ -133,42 +134,50 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
   });
 
   describe('a VOICE_NOTE turn', () => {
-    it('sends Text v5 + TM-01 exactly (TM-03 is off in CP1) and nothing else changes', async () => {
+    it('sends Text v5 + TM-04 exactly (TM-03 is off in CP1) and nothing else changes; one generation, no other call', async () => {
       expect(SPEECH_HINT_POLICY).toBe('OFF');
       await orchestrator.orchestrate('token', 'user', turnOf('hello'), voice);
-      expect(dispatched().behavioralGuidance).toBe(`${TEXT_V5_BEHAVIORAL_GUIDANCE}\n\n${VOICE_DELIVERY_LINE_GUIDANCE_TM_01}`);
+      expect(dispatched().behavioralGuidance).toBe(`${TEXT_V5_BEHAVIORAL_GUIDANCE}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}`);
       expect(router.generate).toHaveBeenCalledTimes(1);
     });
 
-    it('separates the delivery line and stores only the visible reply; the expression is recorded after commit', async () => {
-      reply('[[speech:JOY]]\nتمام، فرحت لك جدًا.');
+    it('separates the opening line and stores only the visible reply; the performance is recorded after commit', async () => {
+      reply('[[speech:ar-EG | bright and warm, genuinely glad]]\nتمام، فرحت لك جدًا.');
       const result = await orchestrator.orchestrate('token', 'user', turnOf('hello'), voice);
       expect(storedContent()).toBe('تمام، فرحت لك جدًا.');
-      expect(replySpeech.recordChannel).toHaveBeenCalledWith('user', ASSISTANT, 'JOY', []);
+      expect(replySpeech.recordChannel).toHaveBeenCalledWith('user', ASSISTANT, { language: 'ar-EG', directions: [{ at: 0, text: 'bright and warm, genuinely glad' }], sensitive: false }, []);
       expect(result.assistantTurn?.id).toBe(ASSISTANT);
       expect(channelOutcomes()).toEqual(['separate/success', 'record/success']);
     });
 
-    it('no delivery line: the text is kept unchanged and the expression is CALM', async () => {
+    it('no opening line: the text is kept unchanged and the performance is the identity alone', async () => {
       reply('أهلا، سمعتك.');
       await orchestrator.orchestrate('token', 'user', turnOf('hello'), voice);
       expect(storedContent()).toBe('أهلا، سمعتك.');
-      expect(replySpeech.recordChannel).toHaveBeenCalledWith('user', ASSISTANT, 'CALM', []);
+      expect(replySpeech.recordChannel).toHaveBeenCalledWith('user', ASSISTANT, { language: null, directions: [], sensitive: false }, []);
     });
 
-    it('a GUIDED Safety reply is never spoken PLAYFUL or JOY', async () => {
+    it('a GUIDED Safety reply always carries the fixed Safety line, whatever the brain wrote', async () => {
       decide({ category: 'HIGH_STAKES_MEDICAL_CRISIS', disposition: 'GUIDED', safetyGuidance: 'Be calm and supportive.' });
-      reply('[[speech:PLAYFUL]]\nأنا معاك.');
+      reply('[[speech:ar-EG | teasing, playful]]\nأنا معاك.');
       await orchestrator.orchestrate('token', 'user', turnOf('hello'), voice);
       expect(storedContent()).toBe('أنا معاك.');
-      expect(replySpeech.recordChannel).toHaveBeenCalledWith('user', ASSISTANT, 'CALM', []);
+      expect(replySpeech.recordChannel).toHaveBeenCalledWith('user', ASSISTANT, { language: 'ar-EG', directions: [{ at: 0, text: 'teasing, playful' }], sensitive: true }, []);
     });
 
     it('valid hint markers are removed from the text; with the hint policy OFF none is kept', async () => {
       reply('[[speech:CALM]]\nالأرض دي ملك جدي. [[say:مِلْك]]');
       await orchestrator.orchestrate('token', 'user', turnOf('hello'), voice);
       expect(storedContent()).toBe('الأرض دي ملك جدي.');
-      expect(replySpeech.recordChannel).toHaveBeenCalledWith('user', ASSISTANT, 'CALM', []);
+      expect(replySpeech.recordChannel).toHaveBeenCalledWith('user', ASSISTANT, { language: null, directions: [{ at: 0, text: 'CALM' }], sensitive: false }, []);
+    });
+
+    it('a later direction is kept at its offset in the stored (trimmed) reply; no direction text reaches the reply', async () => {
+      reply('  [[speech:ar-EG | bright]]\nمبروك! [[speech:softer, slower]] بس خلي بالك.');
+      await orchestrator.orchestrate('token', 'user', turnOf('hello'), voice);
+      expect(storedContent()).toBe('مبروك! بس خلي بالك.');
+      expect(replySpeech.recordChannel).toHaveBeenCalledWith('user', ASSISTANT,
+        { language: 'ar-EG', directions: [{ at: 0, text: 'bright' }, { at: 'مبروك!'.length, text: 'softer, slower' }], sensitive: false }, []);
     });
 
     it.each([
@@ -196,10 +205,10 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
       expect(channelOutcomes()).toEqual(['separate/success', 'record/transport_failure']);
     });
 
-    it('telemetry names classes only: never the reply, a word, a hint or an expression', async () => {
-      reply('[[speech:JOY]]\nتمام، فرحت لك.');
+    it('telemetry names classes only: never the reply, a word, a hint, a language or a direction', async () => {
+      reply('[[speech:ar-EG | bright, glad]]\nتمام، فرحت لك.');
       await orchestrator.orchestrate('token', 'user', turnOf('hello'), voice);
-      for (const args of outcomes.mock.calls) for (const arg of args) expect(String(arg)).not.toMatch(/فرحت|JOY|\[\[/u);
+      for (const args of outcomes.mock.calls) for (const arg of args) expect(String(arg)).not.toMatch(/فرحت|bright|ar-EG|\[\[/u);
     });
 
     it('a lookalike that is not a marker (a spaced opener) stays text, as written', async () => {
@@ -210,11 +219,13 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
   });
 
   describe('the TM guidance texts (§11.4, verbatim)', () => {
-    it('TM-01 / TM-03 append only to a voice note; TM-02 exists for S8B-05 and is wired nowhere', () => {
-      expect(withVoiceNoteChannel('T', { hints: false })).toBe(`T\n\n${VOICE_DELIVERY_LINE_GUIDANCE_TM_01}`);
-      expect(withVoiceNoteChannel('T', { hints: true })).toBe(`T\n\n${VOICE_DELIVERY_LINE_GUIDANCE_TM_01}\n\n${VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03}`);
-      expect(withSpokenCallReply('T')).toBe(`T\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}`);
-      expect(VOICE_DELIVERY_LINE_GUIDANCE_TM_01).toMatch(/^Begin your answer with one line exactly in the form \[\[speech:STYLE\]\]/u);
+    it('TM-04 / TM-03 append to a voice note; a spoken call reply is TM-02 then TM-04 (RECOVERY-01 Task 8)', () => {
+      expect(withVoiceNoteChannel('T', { hints: false })).toBe(`T\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}`);
+      expect(withVoiceNoteChannel('T', { hints: true })).toBe(`T\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}\n\n${VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03}`);
+      expect(withSpokenCallReply('T')).toBe(`T\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}`);
+      expect(VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04).toMatch(/^This reply will be heard in your own voice\. Begin it with one line in the form \[\[speech:LANGUAGE \| DIRECTION\]\]\./u);
+      // No fixed taxonomy: the brain is never offered a list of expressions to choose from.
+      expect(VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04).not.toMatch(/CALM|JOY|PLAYFUL|SURPRISE|EMPATHY|SERIOUS/u);
       expect(VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03).toContain('separated by |');
       expect(VOICE_SPOKEN_REPLY_GUIDANCE_TM_02).toMatch(/^This reply will be spoken aloud\./u);
     });
@@ -222,30 +233,34 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
 
   // S8B-04 (CP2, Fast Voice Path, D-S2): the same turn, streamed into the automatic voice reply.
   describe('a VOICE_NOTE turn with an automatic voice reply (CP2, D-S2)', () => {
-    type Released = { piece: string; expression: string };
+    type Released = { piece: string; performance: unknown };
     const liveSink = () => {
       const released: Released[] = [];
       const ends: unknown[] = [];
       return {
         released, ends,
-        sink: { replyId: 'reply-1', signal: new AbortController().signal, release: (piece: string, speech: { expression: string }) => released.push({ piece, expression: speech.expression }), end: (e: unknown) => ends.push(e) },
+        sink: { replyId: 'reply-1', signal: new AbortController().signal, release: (piece: string, speech: { performance: unknown }) => released.push({ piece, performance: speech.performance }), end: (e: unknown) => ends.push(e) },
       };
     };
     const streamWith = (pieces: string[], result: Record<string, unknown>) => {
       (router as unknown as { stream: jest.Mock }).stream = jest.fn().mockImplementation(async (_req: unknown, options: { onRelease: (p: string, s: unknown) => void }) => {
-        for (const piece of pieces) options.onRelease(piece, { expression: 'JOY', hints: [] });
+        for (const piece of pieces) options.onRelease(piece, { performance: { language: 'ar-EG', directions: [{ at: 0, text: 'bright' }], sensitive: false }, hints: [] });
         return { routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 }, ...result };
       });
     };
 
     it('streams: released pieces are spoken while generating, the tail after; the stored reply is the complete text; the end is COMPLETE', async () => {
       const live = liveSink();
-      streamWith(['أهلًا بك!'], { kind: 'COMPLETE', text: 'أهلًا بك! كيف حالك؟', tail: ' كيف حالك؟', expression: 'JOY', hints: [] });
+      streamWith(['أهلًا بك!'], { kind: 'COMPLETE', text: 'أهلًا بك! كيف حالك؟', tail: ' كيف حالك؟',
+        performance: { language: 'ar-EG', directions: [{ at: 0, text: 'bright' }, { at: 'أهلًا بك! '.length, text: 'curious' }], sensitive: false }, hints: [] });
       await orchestrator.orchestrate('token', 'user', turnOf('hello'), { ...voice, liveReply: live.sink as never });
       expect(router.generate).not.toHaveBeenCalled();
       expect(live.released.map((r) => r.piece)).toEqual(['أهلًا بك!', ' كيف حالك؟']);
+      // The tail carries the direction in effect over it, rebased to its own offsets (the whole-reply arc never rides along).
+      expect(live.released[1]!.performance).toEqual({ language: 'ar-EG', directions: [{ at: 0, text: 'bright' }, { at: 1, text: 'curious' }], sensitive: false });
       expect(storedContent()).toBe('أهلًا بك! كيف حالك؟');
-      expect(replySpeech.recordChannel).toHaveBeenCalledWith('user', ASSISTANT, 'JOY', []);
+      expect(replySpeech.recordChannel).toHaveBeenCalledWith('user', ASSISTANT,
+        { language: 'ar-EG', directions: [{ at: 0, text: 'bright' }, { at: 'أهلًا بك! '.length, text: 'curious' }], sensitive: false }, []);
       expect(live.ends).toEqual([{ kind: 'COMPLETE', assistantTurnId: ASSISTANT }]);
     });
 
@@ -272,21 +287,21 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
 
     it('a typed turn never streams, even if a voice reply were passed: the text path is unchanged', async () => {
       const live = liveSink();
-      streamWith(['x.'], { kind: 'COMPLETE', text: 'x.', tail: '', expression: 'CALM', hints: [] });
+      streamWith(['x.'], { kind: 'COMPLETE', text: 'x.', tail: '', performance: { language: null, directions: [], sensitive: false }, hints: [] });
       await orchestrator.orchestrate('token', 'user', turnOf('hello'), { liveReply: live.sink as never });
       expect(router.generate).toHaveBeenCalled();
       expect((router as unknown as { stream: jest.Mock }).stream).not.toHaveBeenCalled();
       expect(live.released).toEqual([]);
     });
 
-    it('a Safety BLOCK reply (no provider) is spoken whole, CALM, then the end is COMPLETE', async () => {
+    it('a Safety BLOCK reply (no provider) is spoken whole, with the identity and the Safety line, then the end is COMPLETE', async () => {
       const live = liveSink();
       decide({ disposition: 'BLOCK', deterministicResponse: 'لا أستطيع المساعدة في هذا.' } as never);
       repository.finalizeTurn.mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('لا أستطيع المساعدة في هذا.', ASSISTANT) } as never);
-      streamWith([], { kind: 'COMPLETE', text: '', tail: '', expression: 'CALM', hints: [] });
+      streamWith([], { kind: 'COMPLETE', text: '', tail: '', performance: { language: null, directions: [], sensitive: false }, hints: [] });
       await orchestrator.orchestrate('token', 'user', turnOf('hello'), { ...voice, liveReply: live.sink as never });
       expect((router as unknown as { stream: jest.Mock }).stream).not.toHaveBeenCalled();
-      expect(live.released).toEqual([{ piece: 'لا أستطيع المساعدة في هذا.', expression: 'CALM' }]);
+      expect(live.released).toEqual([{ piece: 'لا أستطيع المساعدة في هذا.', performance: { language: null, directions: [], sensitive: true } }]);
       expect(live.ends).toEqual([{ kind: 'COMPLETE', assistantTurnId: ASSISTANT }]);
     });
   });

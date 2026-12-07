@@ -1638,6 +1638,11 @@ jobs:
         run: npm run verify:cross-topic-knowledge-links-01:automatic-recovery-redrive
       - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 unpaid probe refund, locked-item claim and first attempts outside the daily budget (Task 6 outcome correction) (0231) against real PostgreSQL
         run: npm run verify:cross-topic-knowledge-links-01:unpaid-probe-attempt-refund
+      # RECOVERY-01 Task 8 (0232): the speech channel of a voice-note reply keeps the brain's performance (language,
+      # directions, Safety) instead of six fixed expressions - the shape, the v2 writer, the read, the one conversion of
+      # existing rows, the v1 writer retired; the two weakened definitions as the negative controls.
+      - name: Verify RECOVERY-01 Task 8 dynamic vocal performance channel (0232) against real PostgreSQL
+        run: npm run verify:voice-recovery-01:dynamic-vocal-performance
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

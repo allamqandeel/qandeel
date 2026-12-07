@@ -3,8 +3,8 @@
  * stays behind this abstraction.
  *
  * S8B-04 (CP1, contract v1.2 §9.1) corrects the earlier note: the production adapter is the Google Cloud (Vertex AI)
- * route, `aiplatform.googleapis.com` `streamGenerateContent`, model `gemini-3.8-flash-tts`, voice `Achird` (one route, no
- * fallback; VA-11R). It lives in `voice/vertex-speech/`; this port gains the classified failure below.
+ * route, `aiplatform.googleapis.com` `streamGenerateContent`, model `gemini-3.8-flash-tts`, voice `en-us-cruz` (Achird
+ * until RECOVERY-01 Task 8) (one route, no fallback; VA-11R). It lives in `voice/vertex-speech/`; this port gains the classified failure below.
  *
  * What every adapter reports:
  *   - the audio as ordered chunks, so the caller can begin playback before synthesis ends (and stop it: barge-in is the

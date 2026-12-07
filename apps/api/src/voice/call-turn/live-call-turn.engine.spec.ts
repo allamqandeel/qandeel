@@ -1,4 +1,5 @@
 import { LiveCallConversationBinding, type LiveCallConversation, type LiveCallReplyFailure, type LiveCallReplyOutcome, type LiveCallReplyRequest } from './live-call-conversation.port';
+import { plainPerformance } from '../../speech-rendering/speech-performance';
 import { LiveCallTurnEngine, type CallTurnObservation } from './live-call-turn.engine';
 import { InMemoryCallTurnStore } from './testing/in-memory-call-turn-store';
 import { FakeCallSynthesis, fakeCallSynthesisRoute } from './testing/fake-call-synthesis';
@@ -55,7 +56,7 @@ function harness(script: Array<string | FakeCallLine>, options: {
         for (const piece of REPLY) {
           if (request.signal.aborted) return { kind: 'WITHHELD_TAIL', stages: {} };
           order.push('release');
-          request.release(piece, { expression: 'CALM', hints: [] });
+          request.release(piece, { performance: plainPerformance(false), hints: [] });
           await new Promise((resolve) => setTimeout(resolve, 5));
         }
         return { kind: 'COMPLETE', stages: { first_release: 1 } };

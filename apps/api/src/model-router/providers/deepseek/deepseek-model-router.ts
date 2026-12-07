@@ -12,6 +12,7 @@ import {
 } from '../../model-router.types';
 import { releaseModelOutput } from '../../model-output-release-guard';
 import { IncrementalReleaseGuard, type IncrementalReleaseOutcome } from '../../incremental-release-guard';
+import { slicePerformance } from '../../../speech-rendering/speech-performance';
 import { loadDeepSeekLiveCallConfig, loadDeepSeekModelRouterConfig, type DeepSeekModelRouterConfig } from './deepseek-model-router.config';
 import { createDeepSeekClient } from './deepseek-client';
 import { TelemetryService } from '../../../observability/telemetry.service';
@@ -254,9 +255,9 @@ export class DeepSeekModelRouter implements ModelRouter {
       const before = guard.releasedText.length;
       const piece = guard.push(content);
       if (piece.length > 0) {
-        const { expression, hints } = guard.releasedSpeech;
+        const { performance, hints } = guard.releasedSpeech;
         options.onRelease(piece, {
-          expression,
+          performance: slicePerformance(performance, before, guard.releasedText.length),
           hints: hints.filter((hint) => hint.at > before).map((hint) => ({ word: hint.word, at: hint.at - before })),
         });
       }
@@ -299,7 +300,7 @@ export class DeepSeekModelRouter implements ModelRouter {
     }
     switch (outcome.kind) {
       case 'COMPLETE':
-        return { kind: 'RESULT', result: { kind: 'COMPLETE', text: outcome.text, tail: outcome.tail, expression: outcome.expression, hints: outcome.hints, routingMetadata, usage } };
+        return { kind: 'RESULT', result: { kind: 'COMPLETE', text: outcome.text, tail: outcome.tail, performance: outcome.performance, hints: outcome.hints, routingMetadata, usage } };
       case 'WITHHELD_TAIL':
         return { kind: 'RESULT', result: { kind: 'WITHHELD_TAIL', released: outcome.released, reason: outcome.reason, routingMetadata, usage } };
       default:

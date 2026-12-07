@@ -25,8 +25,8 @@ import { LiveCallAttentionBinding, type LiveCallAttention, type LiveCallAttentio
  */
 export const LIVE_CALL_RECOGNITION = Symbol('LIVE_CALL_RECOGNITION');
 /**
- * The call's reply synthesis: the Listen route's model, voice (Achird), limits and admission, over the call's own keep-alive
- * transport (L1). Null without a configured project: a committed turn is then not answered.
+ * The call's reply synthesis: the Listen route's model, voice (`en-us-cruz`, RECOVERY-01 Task 8), limits and admission,
+ * over the call's own keep-alive transport (L1). Null without a configured project: a committed turn is then not answered.
  */
 export const LIVE_CALL_SYNTHESIS_ROUTE = Symbol('LIVE_CALL_SYNTHESIS_ROUTE');
 

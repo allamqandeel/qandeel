@@ -207,24 +207,30 @@ export class BehavioralResponsePolicyService implements BehavioralResponsePolicy
   }
 }
 
-// S8B-04 (CP1, contract v1.2 §7.1 / §11.4; VA-7 "with its exact text") — the model-facing voice texts, Copy Gate rows TM-01,
-// TM-02 and TM-03 APPROVED by the Product Owner for CP1 (2026-11-01), verbatim. They are appended to a VOICE_NOTE turn's
-// guidance only; every other turn's guidance is exactly what buildTextGuidance returns (§7.3). TM-03 is appended only when
-// the hint policy is not OFF (CP1: OFF until P-1). TM-02 is the spoken-call version S8B-05 consumes; nothing calls it in
-// S8B-04.
-export const VOICE_DELIVERY_LINE_GUIDANCE_TM_01 = 'Begin your answer with one line exactly in the form [[speech:STYLE]], where STYLE is one of CALM, JOY, PLAYFUL, SURPRISE, EMPATHY or SERIOUS: the delivery that best fits how this reply would sound if spoken aloud. Prefer CALM unless the moment clearly calls for another. Never mention or explain this line. Then write your reply as usual.';
+// S8B-04 (CP1, contract v1.2 §7.1 / §11.4; VA-7 "with its exact text") — the model-facing voice texts, Copy Gate rows TM-02
+// and TM-03 APPROVED by the Product Owner for CP1 (2026-11-01), verbatim. TM-03 is appended only when the hint policy is not
+// OFF (CP1: OFF until P-1). TM-01 (the delivery line, one of six fixed expressions) is RETIRED by RECOVERY-01 Task 8 and
+// superseded by TM-04 below; it stays history in the S8B-04 record and is in no code path.
+//
+// RECOVERY-01 Task 8 (Dynamic Vocal Performance) — TM-04, Copy Gate row PROPOSED in the Task 8 implementation record: the
+// brain, in the SAME generation as the reply (no other call), writes the reply's language and a short performance direction
+// before it and, where its delivery really changes, a fresh direction before a later sentence. The parser removes every such
+// line from the text (it is never shown, spoken, stored with the reply or read by any intelligence); the speech route turns
+// each into the `speechMetadata.style` of the sentences it governs. TM-04 is appended to a VOICE_NOTE turn's guidance and to
+// a live call's SPEECH-channel guidance; every other turn's guidance is exactly what buildTextGuidance returns (§7.3).
+export const VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04 = 'This reply will be heard in your own voice. Begin it with one line in the form [[speech:LANGUAGE | DIRECTION]]. LANGUAGE is the tag of the language you are about to write the reply in: ar-EG for Egyptian Arabic, ar for Modern Standard Arabic, another Arabic dialect\'s tag such as ar-SA, ar-LB or ar-MA, en for English, or the tag of any other language. DIRECTION is a short note in English, at most twelve words, on how you would say the opening aloud in this moment: its energy, pace, pitch, emphasis, pauses and feeling. Write it fresh for this reply. If your delivery should clearly change later in the reply, put a line [[speech:DIRECTION]] right before the sentence where it changes, at most three times, and only when the meaning or feeling really shifts. Never mention, explain or repeat these lines. Then write your reply as usual.';
 export const VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03 = 'Right after any sentence of your reply that contains a word you intend in its less common reading, one a reader would likely misread without vowel marks in a way that changes the meaning, add a marker in the form [[say:WORD]], writing that word exactly as it appears in the sentence with only the diacritics needed for the intended reading. Do not mark a word used in its usual reading. Mark at most two words in a sentence, separated by |. Mark a word only when you are certain of its intended reading; if you are not certain, mark nothing. Never mark the name of a person or a place. Never mention or explain these markers.';
 export const VOICE_SPOKEN_REPLY_GUIDANCE_TM_02 = 'This reply will be spoken aloud. Keep it short and easy to follow by ear: plain sentences, with no lists, headings, markdown, links or symbols. Say numbers, dates and times the way they are spoken. End at a natural point; the user may interrupt at any time.';
 
-/** A VOICE_NOTE turn's guidance: the turn's own text guidance, then TM-01, then TM-03 when the hint channel is on. */
+/** A VOICE_NOTE turn's guidance: the turn's own text guidance, then TM-04, then TM-03 when the hint channel is on. */
 export function withVoiceNoteChannel(textGuidance: string, options: { readonly hints: boolean }): string {
   const voice = options.hints
-    ? `${VOICE_DELIVERY_LINE_GUIDANCE_TM_01}\n\n${VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03}`
-    : VOICE_DELIVERY_LINE_GUIDANCE_TM_01;
+    ? `${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}\n\n${VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03}`
+    : VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04;
   return `${textGuidance}\n\n${voice}`;
 }
 
-/** VA-7 (S8B-05 consumes it; not wired in S8B-04): a spoken call reply's guidance, the text guidance then TM-02. */
+/** VA-7: a spoken call reply's guidance, the text guidance, then TM-02, then (RECOVERY-01 Task 8) TM-04. */
 export function withSpokenCallReply(textGuidance: string): string {
-  return `${textGuidance}\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}`;
+  return `${textGuidance}\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}`;
 }
