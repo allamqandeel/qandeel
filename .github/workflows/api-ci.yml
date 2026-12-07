@@ -1643,6 +1643,11 @@ jobs:
       # existing rows, the v1 writer retired; the two weakened definitions as the negative controls.
       - name: Verify RECOVERY-01 Task 8 dynamic vocal performance channel (0232) against real PostgreSQL
         run: npm run verify:voice-recovery-01:dynamic-vocal-performance
+      # RECOVERY-01 Task 9 (0233): the capability availability composed of the existing gates, and the ONE ledger of what a
+      # reply prepared - the action shape, the first-write-wins writer, the Replay range, preferences through the 0153 core,
+      # the owner's open / dismiss / list; the weakened shape as the negative control.
+      - name: Verify RECOVERY-01 Task 9 capability availability and reply intents ledger (0233) against real PostgreSQL
+        run: npm run verify:recovery-01:identity-capabilities-adaptation
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
