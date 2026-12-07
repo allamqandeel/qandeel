@@ -18,6 +18,10 @@
  *   - leaving (a human exit right: never behind the governance capability) and ending the World, each behind a calm
  *     confirmation that states the consequence BEFORE the act.
  *
+ *   - RECOVERY-01 Task 9 v1.1 (D-T9-1): a name and purpose QANDEEL suggested privately to THIS reader and kept with the
+ *     invitation that produced this World — offered here, to the reader only, as a settings proposal prefilled for them
+ *     to review, edit and send (or set aside). It is never sent by itself and no other member sees it until proposed.
+ *
  *   - S8A-04 CP3-C: «ما سمحت به هنا» / "What you've allowed here" — the reader's OWN permissions for their own knowledge in
  *     this World (`./permissions`, the CP3 Copy Gate's words).
  *
@@ -28,10 +32,12 @@ import { AccessibilityInfo, Text, TextInput, View, findNodeHandle } from 'react-
 
 import { Control, MIN_TARGET, typeStyle, type ConversationPalette } from '../conversation';
 import type { ChromeLanguage } from '../orientation-chrome';
+import { replyActionCopy } from '../reply-action/copy';
 import type { SharedLifecycleMember, SharedProposal } from '../runtime-entry';
 import { fill, sharedCopy } from './copy';
 import { sharedLifecycleCopy, type SharedLifecycleCopy } from './lifecycle-copy';
 import { SharedPermissionsSection } from './permissions/SharedPermissions';
+import type { PreparedWorldsController } from './prepared-worlds-controller';
 import type { SharedManageNotice, SharedWorldController } from './shared-world-controller';
 
 const ROW_START = 24;
@@ -45,7 +51,8 @@ export const SHARED_HISTORY_PACKAGE_MAX = 20;
 const BOUNDS = { name: 80, description: 500, topic: 120 } as const;
 
 type Panel =
-  | { readonly kind: 'SETTINGS' }
+  /** `prepared`: the kept suggestion this proposal was prefilled from (settled USED once proposed). */
+  | { readonly kind: 'SETTINGS'; readonly prepared?: { readonly sourceTurnId: string; readonly name: string | null; readonly purpose: string | null } }
   | { readonly kind: 'ADD' }
   | { readonly kind: 'REMOVE'; readonly member: SharedLifecycleMember }
   | { readonly kind: 'SHARE'; readonly member: SharedLifecycleMember }
@@ -54,6 +61,8 @@ type Panel =
 
 /** A template with two placeholders ({0}, {1}). */
 const fillTwo = (template: string, first: string, second: string): string => fill(template, first).replace('{1}', second);
+
+const noPrepared = () => () => undefined;
 
 const noticeOf = (copy: SharedLifecycleCopy, notice: SharedManageNotice): string | null => {
   switch (notice) {
@@ -101,13 +110,15 @@ function Action({ label, onPress, palette, language, testID, busy = false, empha
   );
 }
 
-export function SharedManagePage({ controller, language, palette, bottomInset, worldName = null }: {
+export function SharedManagePage({ controller, language, palette, bottomInset, worldName = null, preparedWorlds = null }: {
   readonly controller: SharedWorldController;
   readonly language: ChromeLanguage;
   readonly palette: ConversationPalette;
   readonly bottomInset: number;
   /** The World's label as the reader sees it (its committed name, else its members' Names): CP3-C's {world}. */
   readonly worldName?: string | null;
+  /** RECOVERY-01 Task 9 v1.1: the reader's kept suggestions (the READY one for this World is offered here). */
+  readonly preparedWorlds?: PreparedWorldsController | null;
 }) {
   const copy = sharedLifecycleCopy(language);
   const writing = language === 'ar' ? 'rtl' : 'ltr';
@@ -119,6 +130,10 @@ export function SharedManagePage({ controller, language, palette, bottomInset, w
   const rows = useRef(new Map<string, View | null>());
   const rowRef = useCallback((key: string) => (node: View | null) => { rows.current.set(key, node); }, []);
   const said = noticeOf(copy, manage.notice);
+  useSyncExternalStore(preparedWorlds?.subscribe ?? noPrepared, () => preparedWorlds?.getState().items ?? null);
+  useEffect(() => { preparedWorlds?.refresh(); }, [preparedWorlds, manage.worldId]);
+  const ready = preparedWorlds === null || manage.worldId === null ? null : preparedWorlds.readyFor(manage.worldId);
+  const words = replyActionCopy(language);
   useEffect(() => {
     if (said !== null) AccessibilityInfo.announceForAccessibility(said);
   }, [said]);
@@ -183,11 +198,26 @@ export function SharedManagePage({ controller, language, palette, bottomInset, w
           <Action label={copy.proposeChange} onPress={() => open({ kind: 'SETTINGS' }, 'settings')} palette={palette} language={language} testID="qandeel-shared-propose-settings" rowRef={rowRef('settings')} />
         </View>
       ) : null}
+      {governance && ready !== null && panel?.kind !== 'SETTINGS' ? (
+        <View testID="qandeel-shared-prepared-ready" style={{ paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 8, rowGap: 6 }}>
+          <Text style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{words.preparedReady}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 6, marginStart: -16 }}>
+            <Action label={words.reviewSuggestion} emphasis onPress={() => open({ kind: 'SETTINGS', prepared: ready }, 'settings')} palette={palette} language={language}
+              testID="qandeel-shared-prepared-review" rowRef={rowRef('prepared')} />
+            <Action label={words.dismiss} onPress={() => void preparedWorlds?.settle(ready.sourceTurnId, 'DISMISSED')} palette={palette} language={language}
+              testID="qandeel-shared-prepared-dismiss" />
+          </View>
+        </View>
+      ) : null}
       {governance && panel?.kind === 'SETTINGS' ? (
-        <SettingsForm copy={copy} language={language} palette={palette} current={data.settings} busy={busy}
+        <SettingsForm copy={copy} language={language} palette={palette} busy={busy}
+          current={panel.prepared === undefined ? data.settings : {
+            name: panel.prepared.name ?? data.settings.name, description: panel.prepared.purpose ?? data.settings.description, topic: data.settings.topic,
+          }}
           onCancel={close}
           onSend={async (values) => {
             const result = await controller.proposeSettings(values);
+            if (result === 'PROPOSED' && panel.prepared !== undefined) void preparedWorlds?.settle(panel.prepared.sourceTurnId, 'USED');
             if (result === 'PROPOSED' || result === 'UNCHANGED') close();
           }} />
       ) : null}

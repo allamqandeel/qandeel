@@ -2239,6 +2239,17 @@ implementation (BG-07).
 - **Required future properties (validation set):** each of the seven reply languages / dialects, `ALWAYS_BRIEF`, `WELCOME`
   / `DECLINED` (and GUIDED suspension), and the three explanation styles evaluated on the production model, with the
   current-request precedence; none of the seven is removed without a Product decision.
+- **Progress note (RECOVERY-01 Task 9, 2026-12-07; no field changed):** Task 9 adds a second way into the same
+  preferences: the main brain recognises an explicit standing request semantically, in the same generation, and it is
+  applied through the one 0153 write core with the IP-IMP-01 precedence ([Task 9 record](e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md) §4.6). Its bounded paid
+  plan covers F1 – F5 (Egyptian, humour declined, this-reply-only, always brief, learned-not-saved, reset); it is not run
+  yet. The validation set here (the seven reply languages / dialects, brevity, humour and the three explanation styles on
+  the production model) stays Stage 8A's and must now include the semantic path.
+- **Progress note (RECOVERY-01 Task 9 v1.1, 2026-12-07; no field changed):**
+  - Task 9's bounded paid run was made (synthetic, `gpt-6-luna`, record §16.5). Preferences were handled correctly in 39 / 40 final streams, and the six new negatives (negated, reported, someone else, ask later, no longer, unsure) saved nothing.
+  - One hypothetical was saved (Q2). A confirm-before-save step is proposed to the Product Owner.
+  - This is Task 9's own case set, not the validation this item requires (seven reply languages / dialects, brevity, humour, explanation styles), which stays open.
+- **Progress note (RECOVERY-01 Task 9 v1.2, 2026-12-07; no field changed):** on the Product Owner's directive v1.2 (record §17.2 FIX-1), a semantic standing request is no longer saved by the reply: it is PROPOSED and saved only when the person confirms it beneath the reply, through the same 0153 core and precedence (a newer Settings choice stands, STALE). The exact-phrase closed grammar stays direct. The validation this item requires is unchanged and stays open; it must now include the confirmation step.
 - **Status:** `VALIDATION — OPEN`
 
 Admitted by IP-IMP-01 under BG-06 / BG-08 in its closing change (the contract defers it to Stage 8A by name). Nothing here
@@ -2321,6 +2332,14 @@ Admitted by ACE-01 under BG-06 / BG-08 in its closing change (the contract's Gat
   - The DEEP replies were long (about 470 answer tokens) and used Markdown bold and bullets. Their fit on the mobile
     surface is a behaviour decision for this validation.
   - The FAST replies were otherwise brief, asked one question at a time and carried a three-turn context.
+- **Progress note (RECOVERY-01 Task 9, 2026-12-07; no field changed):** the Personal guidance now also carries
+  QANDEEL's identity, initiative and capability knowledge after the personality core ([Task 9 record](e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md) §3 – §4).
+  The Golden Conversations suite must be run with it; Task 9's own paid plan (§8, not run yet) covers identity, capability
+  truth, initiative restraint and the GUIDED case only, not the thirteen-dimension personality score.
+- **Progress note (RECOVERY-01 Task 9 v1.1, 2026-12-07; no field changed):** that paid run was made (record §16.5 – §16.6:
+  FULL self-knowledge selected, 113 / 118 final streams PASS, non-intervention 76 / 78). It did not score the
+  thirteen-dimension personality suite, so this item stays open as it was.
+- **Progress note (RECOVERY-01 Task 9 v1.2, 2026-12-07; no field changed):** Task 9's L-8 (a learned "ask before suggesting" style shown only partly, P1) is recorded as **PARTIAL** and left to this item's validation (record §17.3). The v1.2 targeted paid run did not score the thirteen-dimension suite.
 - **Status:** `VALIDATION — OPEN`
 
 Admitted by ACE-01 under BG-06 / BG-08 in its closing change (the contract defers it to Stage 8A by name). Nothing here
@@ -4494,6 +4513,19 @@ The status is unchanged.
     recorded as exceptions (S-LAND, S-FAR-TAP and an XCTest setup failure on iPhone 17; the SE `p-door` hang; one flaky
     X-PAN-ZOOMED). S-TAP, S-EXPANDED, S-SOURCES and S-CONV-ENTRY now pass on iPhone 17 ar and en.
   - On the Task 8 pull request, iPhone 17 en S-LAND failed with the same signature (landscape expansion not taken).
+- **Progress note (`RECOVERY-01` Task 9, the Product Owner's "Final CI Disposition & Closure Preparation", 2026-12-07; no
+  field changed; [record §18.4.1](e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md)).**
+  - On Task 9's head `a4f6a96e` (run 47891311898), iPhone 17 ar: of the 16 World-gate cases, 5 PASS, 0 FAIL and 11 NOT
+    TESTED (S-FAR-TAP through P-LAND), after `s-worlds` (`timed-text`) exit 1: "the Shared Fixture Map World did not
+    open". Launches then timed out (exit 124).
+  - The same eleven, after the same opening failure, occurred before Task 9 on Task 8's `16596852` (run 47771626572, job
+    146469296214).
+  - Approved as exception EX-T9-02: a recurring test-execution limitation with no demonstrated Task 9 regression. It does
+    not establish that every Arabic interaction passed.
+  - The iPhone SE / 16e lane was cancelled with no runner acquired (EX-T9-03). Its evidence is lost, as this item's title
+    says.
+  - The iOS Replay gate's three lanes on the same head were also cancelled with no runner (EX-T9-01). That is runner
+    capacity, not a test defect, so it is not admitted as an item and is not `QAN-BL-CI-06`'s.
 
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
@@ -9594,6 +9626,35 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
 - **Unchanged:** `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`), an independent CRITICAL release blocker, is not
   touched.
 - **Index after this change: 150 items; 69 / 10 / 21 / 50 by status, 2 / 77 / 63 / 8 by severity.**
+
+### RECOVERY-01 Task 9 — Identity, Capability Awareness & Personal Adaptation (2026-12-07; implemented, waiting for the Product Owner; not the closing change)
+
+- **Lifecycle:** implemented on one Draft pull request; **not closed** — the Copy Gate is open and the bounded paid
+  validation is planned, not run ([record](e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md)).
+- **Inherited (BG-05):** none; no item is owned by Task 9.
+- **Reviewed at the directive's request — progress notes (no field changed):** `QAN-BL-IP-02` and `QAN-BL-ACE-02`; both stay
+  `VALIDATION — OPEN`, owned by Stage 8A (record §12).
+- **Admitted (BG-06):** none. The paid validation is Task 9's own obligation; the byte-measured Arabic budget is a deliberate
+  QIR-004 property (record §5).
+- **Task 8:** `VOICE-RECOVERY` merged through pull request #430 as `f86d817d` (tree equal to the reviewed head
+  `3c972e70`): `CLOSED / MERGED`.
+- **Unchanged:** `QAN-BL-IP-01` (not reopened); `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`), an independent CRITICAL
+  release blocker; Task 9.1's items.
+- **Index after this change: unchanged — 150 items; 69 / 10 / 21 / 50 by status, 2 / 77 / 63 / 8 by severity.**
+
+#### Task 9 v1.1 — the Corrective & Completion round (2026-12-07; not the closing change)
+
+- **Lifecycle:** v1.1 implemented on the same Draft pull request (#431). The paid validation was run (USD 0.064891 of 0.10);
+  **not closed** (record §16).
+- **Inherited (BG-05):** none, unchanged.
+- **Progress notes (no field changed):** `QAN-BL-IP-02`, `QAN-BL-ACE-02`; both stay `VALIDATION — OPEN`.
+- **`QAN-BL-CI-04` (no new item):** the iOS lanes of PR #431 are a recurrence of this residue: World 17 en NOT TESTED,
+  Replay SE / 16e C-SEEK-PLAYING NOT TESTED, World SE / 16e cancelled with no runner. They are not classified as
+  infrastructure here; each waits for the Product Owner.
+- **Open at Task 9's closing change (BG-08 / BG-06, decided then, not now):**
+  - the Task 9 limitations the Product Owner does not accept (record §16.8);
+  - two call streams the ≈ 2 s first-token deadline cut. These are evidence for Task 9.1's "provider failures" objective.
+- **Index after this change: unchanged — 150 items.**
 
 ## 8. What is deliberately not in this backlog
 

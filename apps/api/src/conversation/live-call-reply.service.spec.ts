@@ -19,6 +19,8 @@ import type { SupabaseDataApiService } from './supabase-data-api.service';
 import {
   boundRetrieved, CALL_CONTEXT_POLICY, EARLIER_UNANSWERED_LABEL, NOW_LABEL, deferredLiveCallRouter, estimateCallTokens, foldCallExchanges, LiveCallReplyService, retrievalAsk, selectCallWindow,
 } from './live-call-reply.service';
+import { capabilityStates, unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { QANDEEL_CALL_ACTION_GUIDANCE, QANDEEL_IDENTITY_GUIDANCE } from '../capabilities/qandeel-self-knowledge';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const SESSION = '22222222-2222-4222-8222-222222222222';
@@ -98,6 +100,8 @@ describe('S8B-05 CP2 the call context window (C2 + D-05-08) and the empty-reply 
 function harness(options: {
   safety?: Partial<SafetyResponseGateResult>; realGate?: boolean; window?: unknown[]; retrieval?: unknown[]; retrievalDelayMs?: number; storeFails?: boolean; stream?: 'COMPLETE' | 'THROW' | ModelProviderFailureKind; windowFails?: number;
   hypothesis?: unknown; readingSupply?: { recordReadingSupply: jest.Mock };
+  // RECOVERY-01 Task 9: the capability read and the ledger, and what the COMPLETE reply's markers carried.
+  replyIntents?: { capabilities: jest.Mock; record: jest.Mock }; intents?: unknown;
 } = {}) {
   const correlation = new CorrelationService();
   const telemetry = new TelemetryService(correlation);
@@ -144,13 +148,13 @@ function harness(options: {
       return {
         kind: 'COMPLETE' as const, text: 'أهلًا بك. كيف حالك؟', tail: 'كيف حالك؟',
         performance: { language: 'ar-EG', directions: [{ at: 0, text: 'warm' }, { at: 10, text: 'curious, lighter' }], sensitive: false },
-        hints: [], routingMetadata: { path: 'FAST' as const }, usage: { inputTokens: 1, outputTokens: 1 },
+        hints: [], intents: (options.intents ?? { action: null, preferences: [] }) as never, routingMetadata: { path: 'FAST' as const }, usage: { inputTokens: 1, outputTokens: 1 },
       };
     }),
   };
   const binding = new LiveCallConversationBinding();
   const service = new LiveCallReplyService(binding, dataApi, safety, new BehavioralResponsePolicyService(), preferences, gatherer,
-    new IntegratedContextBudgetAssemblerService(telemetry), router, options.readingSupply as never);
+    new IntegratedContextBudgetAssemblerService(telemetry), router, options.readingSupply as never, options.replyIntents as never);
   const order: string[] = [];
   const released: string[] = [];
   const speeches: LiveCallReleasedSpeech[] = [];
@@ -171,6 +175,43 @@ function harness(options: {
   };
   return { service, binding, dataApi, paths, safety, router, requests, streamOptions, memoryRetrieve, hypothesisBuild, order, released, speeches, reply };
 }
+
+describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
+  const states = capabilityStates({ sharedInvitation: false, sharedBirth: false, replayCreation: true, voiceNotes: true, liveCall: true, introductions: false, publicEntry: false });
+  const capabilities = { states, topics: ['التكلفة'] };
+
+  it('the call\'s guidance carries who QANDEEL is, the call line and this person\'s capability truth', async () => {
+    const replyIntents = { capabilities: jest.fn().mockResolvedValue(capabilities), record: jest.fn() };
+    const h = harness({ replyIntents });
+    expect((await h.reply()).kind).toBe('COMPLETE');
+    expect(replyIntents.capabilities).toHaveBeenCalledWith('token-a', SESSION);
+    const guidance = h.requests[0].behavioralGuidance;
+    expect(guidance).toContain(QANDEEL_IDENTITY_GUIDANCE);
+    expect(guidance).toContain(QANDEEL_CALL_ACTION_GUIDANCE);
+    expect(guidance).toContain('For this person now — AVAILABLE: CONVERSATION, VOICE_NOTES, LIVE_CALL, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, REPLAY, VIDEO_EXPORT;');
+    expect(guidance).toContain('Topics of this conversation, newest first: «التكلفة»');
+    // A reply without markers records nothing.
+    expect(replyIntents.record).not.toHaveBeenCalled();
+  });
+
+  it('records what the COMPLETE reply prepared for the call\'s USER half, after it; never for a failed reply', async () => {
+    const intents = { action: { kind: 'REPLAY', fields: { part: 'recent', exchanges: '2' } }, preferences: [] };
+    const replyIntents = { capabilities: jest.fn().mockResolvedValue(capabilities), record: jest.fn().mockResolvedValue(undefined) };
+    expect((await harness({ replyIntents, intents }).reply()).kind).toBe('COMPLETE');
+    // v1.1: against the preference version this call turn read (no record: 0), with this turn's availability.
+    expect(replyIntents.record).toHaveBeenCalledWith(USER, TURN, intents, states, false, 0);
+    const failing = { capabilities: jest.fn().mockResolvedValue(capabilities), record: jest.fn() };
+    expect((await harness({ replyIntents: failing, intents, stream: 'THROW' }).reply()).kind).toBe('FAILED');
+    expect(failing.record).not.toHaveBeenCalled();
+  });
+
+  it('an unreadable capability truth never stops the call reply', async () => {
+    const replyIntents = { capabilities: jest.fn().mockResolvedValue({ states: unknownCapabilityStates(), topics: [] }), record: jest.fn() };
+    const h = harness({ replyIntents });
+    expect((await h.reply()).kind).toBe('COMPLETE');
+    expect(h.requests[0].behavioralGuidance).toContain('UNKNOWN: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, REPLAY, VIDEO_EXPORT, INTRODUCTIONS;');
+  });
+});
 
 describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
   const context = { contractVersion: 1 as const, source: 'QANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 2, includedHypothesisCount: 1, truncated: true, hypotheses: [{ statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'USER_PROPOSED' as const, status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0, assumptions: [], disconfirmingConditions: [], confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 } }] };

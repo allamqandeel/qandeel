@@ -4,7 +4,7 @@
 // (migration 0172 personal_knowledge_sources_v1), so a correction, a forget, a disable or an expiry is reflected the
 // moment it happens and nothing derived from a withdrawn Memory can survive it. Pure: no I/O, no model, no clock.
 //
-//   CORE     what the user told QANDEEL about who they are, present on every turn, in priority order:
+//   CORE     what the user told QANDEEL about who they are, present on every turn, from four groups:
 //              1. their current facts with a slot (home, work, employer, study, marital status, smoking) - two or more
 //                 in one slot are ONE UNSETTLED unit, served whole or not at all (CP2 R1);
 //              2. their family and relationships: their own relationship statements, their own facts that name their
@@ -12,6 +12,10 @@
 //                 which stay about that person (SOMEONE_ELSE) and are never the user's own fact;
 //              3. their goals;
 //              4. their other stated facts and preferences, slot or not.
+//            RECOVERY-01 Task 9 v1.1 §10: the groups take turns (each group's best-standing row, then each group's next,
+//            group 1 first in every round), so a person with many family facts no longer loses every goal and preference
+//            to them while the bytes go unused; a group with fewer rows leaves its turns to the others, so nothing is
+//            reserved for an empty group. The byte budget fills in the same order, so byte pressure also falls evenly.
 //   CURRENT  their stated states, plans and decisions, last stated first, with the date they last stated it. Not
 //            mentioning one again never ends it; only the user's explicit ending does (0172 ENDED -> PAST).
 //   Never here: anything PAST or ended (still recallable, marked HISTORICAL), an unattributed Memory, someone else's
@@ -24,8 +28,12 @@ import type { PersonalKnowledgeSource } from './memory.types';
 
 /** The most rows one knowledge read returns (0172 caps it at 120); its order drops the least central rows first. */
 export const PERSONAL_KNOWLEDGE_SOURCE_LIMIT = 120;
-/** Item bounds of the two always-present tiers. The byte budget may serve fewer; it never serves more. */
-export const MAX_CORE_ITEMS = 10;
+/**
+ * Item bounds of the two always-present tiers. The byte budget may serve fewer; it never serves more. RECOVERY-01 Task 9
+ * v1.1 §10: CORE 10 -> 14, measured: a knowledge-rich person's fourteen CORE items render in about 2.3 KB, inside CORE's
+ * 40 % share of the unchanged MEMORY slice (2,454 B), where ten left goals and preferences out with 69 % of the slice unused.
+ */
+export const MAX_CORE_ITEMS = 14;
 export const MAX_CURRENT_ITEMS = 6;
 
 export type KnowledgeTier = 'CORE' | 'CURRENT';
@@ -75,7 +83,7 @@ export function projectPersonalKnowledge(rows: readonly PersonalKnowledgeSource[
   const core: KnowledgeUnit[] = [];
   const placed = new Set<string>();
   let coreItems = 0;
-  for (const row of [...slotted, ...family, ...goals, ...other]) {
+  for (const row of takeInTurn([slotted, family, goals, other])) {
     if (placed.has(row.id)) continue;
     // An UNSETTLED current fact is never served alone: every other UNSETTLED Memory of its slot comes with it, or none -
     // so a slot with any member this picture may not show (not stated by the user) is not served here at all.
@@ -109,6 +117,21 @@ export function projectPersonalKnowledge(rows: readonly PersonalKnowledgeSource[
     }));
 
   return { core, current, historical };
+}
+
+/**
+ * Each group's first row, then each group's second, and so on, groups in their fixed order within every round. A row in
+ * more than one group (a slotted fact is also a stated fact) belongs to its first group only, so no turn is spent on it twice.
+ */
+function takeInTurn<T>(groups: readonly (readonly T[])[]): T[] {
+  const seen = new Set<T>();
+  const own = groups.map((group) => group.filter((row) => !seen.has(row) && seen.add(row)));
+  const out: T[] = [];
+  const rounds = Math.max(0, ...own.map((group) => group.length));
+  for (let round = 0; round < rounds; round += 1) {
+    for (const group of own) if (round < group.length) out.push(group[round]);
+  }
+  return out;
 }
 
 /** Restated more often first, then stated more recently, then more important; the id breaks ties. */

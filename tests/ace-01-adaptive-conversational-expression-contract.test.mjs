@@ -23,6 +23,7 @@ const locale = await read('apps/api/src/conversation/conversation-turn-locale.ts
 const orchestrator = await read('apps/api/src/conversation/conversation-orchestrator.service.ts');
 const shared = await read('apps/api/src/shared-world/shared-conversation-model-input.ts');
 const publicInput = await read('apps/api/src/public-world/public-qandeel-model-input.ts');
+const worldIdentity = await read('apps/api/src/capabilities/world-identity.ts');
 const evalTypes = await read('apps/api/src/brain-eval/brain-eval.types.ts');
 const suites = await read('apps/api/src/brain-eval/brain-eval.suites.ts');
 const golden = await read('apps/api/src/brain-eval/brain-eval.golden.suite.ts');
@@ -88,11 +89,28 @@ test('the frozen Text v1 lines are byte-identical and stay the unchanged prefix 
   for (const line of FROZEN_TEXT_V1) assert.ok(v1.includes(`'${line}'`), `frozen v1 line present: ${line.slice(0, 40)}`);
   assert.equal((v1.match(/^\s+'/gmu) ?? []).length, FROZEN_TEXT_V1.length);
   for (const [name, source, frame] of [['Shared', shared, 'SHARED_CONVERSATION_FRAME'], ['Public', publicInput, 'PUBLIC_QANDEEL_FRAME']]) {
-    assert.match(source, /import \{ TEXT_V1_BEHAVIORAL_GUIDANCE, withWorldNeutralPersonality \} from '\.\.\/conversation\/behavioral-response-policy\.service';/u, `${name} imports Text v1 and the world-neutral helper only`);
-    assert.ok(source.includes(`behavioralGuidance: withWorldNeutralPersonality(\`\${TEXT_V1_BEHAVIORAL_GUIDANCE}\\n\${${frame}}\`, Boolean(safetyGuidance)),`), `${name} keeps Text v1 + its frame as the literal prefix`);
+    // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 §9 (the Product Owner's Corrective & Completion Directive v1.1, 2026-12-07; a
+    // declared re-anchor): the one pure World helper is now withWorldIdentity, which composes withWorldNeutralPersonality
+    // FIRST (Text v1 + the frame stay the unchanged prefix) and then appends QANDEEL's universal identity and this World's
+    // own role (pinned below and by capabilities/world-identity.spec.ts). Previously: withWorldNeutralPersonality directly.
+    assert.match(source, /import \{ TEXT_V1_BEHAVIORAL_GUIDANCE \} from '\.\.\/conversation\/behavioral-response-policy\.service';/u, `${name} imports Text v1 from the policy`);
+    assert.match(source, /import \{ withWorldIdentity \} from '\.\.\/capabilities\/world-identity';/u, `${name} imports the one World helper`);
+    assert.ok(source.includes(`behavioralGuidance: withWorldIdentity(\`\${TEXT_V1_BEHAVIORAL_GUIDANCE}\\n\${${frame}}\`, '${name.toUpperCase()}', Boolean(safetyGuidance)),`), `${name} keeps Text v1 + its frame as the literal prefix`);
     assert.doesNotMatch(source, /TEXT_V2_BEHAVIORAL_GUIDANCE|QANDEEL_PERSONALITY_CORE|BehavioralResponsePolicyService|interaction-preference|resolveConversationLocale/u, `${name} receives no Personal guidance, preference or locale authority`);
     assert.match(source, /locale: 'und',/u, `${name} keeps its frozen locale`);
   }
+});
+
+// RECOVERY-01 Task 9 v1.1 §9: the World helper keeps the world-neutral composition first, the suspension line last, and
+// imports nothing Personal (no self-knowledge, no capability catalogue, no preference, no Memory).
+test('the World identity helper keeps the world-neutral prefix first and imports nothing Personal (RECOVERY-01 Task 9 v1.1)', () => {
+  assert.ok(worldIdentity.includes('const guidance = `${withWorldNeutralPersonality(worldPrefix, false)}\\n\\n${QANDEEL_WORLD_IDENTITY_GUIDANCE}\\n\\n${ROLE[world]}`;'), 'the world-neutral composition first, then identity and role');
+  assert.ok(worldIdentity.includes('return safetyGuided ? `${guidance}\\n\\n${SAFETY_HUMOUR_SUSPENSION_LINE}` : guidance;'), 'the suspension line last, only when guided');
+  assert.deepEqual(worldIdentity.match(/^import .*$/gmu), [
+    "import { withWorldNeutralPersonality } from '../conversation/behavioral-response-policy.service';",
+    "import { SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/interaction-preference-guidance';",
+  ], 'it imports the world-neutral helper and the suspension line only');
+  assert.doesNotMatch(worldIdentity, /qandeel-self-knowledge|qandeel-capability-catalogue|memory|Memory|await |process\.env|fetch\(/u, 'pure, and nothing Personal');
 });
 
 test('P3 / P5: no persona registry, tone engine, sentiment classifier, second prompt or extra provider call', () => {

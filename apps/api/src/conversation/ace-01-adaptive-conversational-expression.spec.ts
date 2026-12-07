@@ -45,10 +45,19 @@ const TURN = '00000000-0000-4000-8000-000000000202';
 
 import { QANDEEL_PERSONALITY_CORE_V1, QANDEEL_PERSONALITY_CORE_V3_2 as QANDEEL_PERSONALITY_CORE_V3, TEXT_V1_BEHAVIORAL_GUIDANCE, withWorldNeutralPersonality } from './behavioral-response-policy.service';
 import { SafetyResponseGateService } from './safety-response-gate.service';
+import { withWorldIdentity } from '../capabilities/world-identity';
 import { assembleSharedConversationRequest, SHARED_CONVERSATION_FRAME } from '../shared-world/shared-conversation-model-input';
 import { assemblePublicQandeelRequest, PUBLIC_QANDEEL_FRAME } from '../public-world/public-qandeel-model-input';
 import { HUMAN_INTELLIGENCE_PROVIDER_INSTRUCTION_IDS } from '../model-router/human-intelligence-provider-semantics.types';
 import { INTERACTION_PREFERENCE_VALUES } from '../interaction-preferences/interaction-preferences.types';
+import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
+import { unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
+
+// RECOVERY-01 Task 9 RE-ANCHOR: the Personal guidance is now the Behavioral Runtime's text guidance followed by QANDEEL's
+// self-knowledge (identity, initiative, capability truth, prepared actions, standing preferences, and the capability
+// knowledge - UNKNOWN for every gated capability here: this harness has no ReplyIntentsService). Byte-exact as before; the ONE personality core is still exactly once, in the text guidance.
+const withSelf = (guidance: string, safetyGuided = false, surface: 'TEXT' | 'VOICE_NOTE' = 'TEXT') =>
+  withQandeelSelfKnowledge(guidance, { capabilities: unknownCapabilityStates(), surface, safetyGuided });
 
 describe('ACE-01 — one personality, adaptive natural expression, on the one normalized provider request', () => {
   const turnOf = (content: string): ConversationTurn => ({
@@ -121,7 +130,7 @@ describe('ACE-01 — one personality, adaptive natural expression, on the one no
   it('(1) every Personal request carries the ONE personality core exactly once, after the frozen Text v1, in the Mandatory Core', async () => {
     await orchestrator.orchestrate('token', 'user', turnOf('hello'));
     const request = dispatched();
-    expect(request.behavioralGuidance).toBe(TEXT_V5_BEHAVIORAL_GUIDANCE);
+    expect(request.behavioralGuidance).toBe(withSelf(TEXT_V5_BEHAVIORAL_GUIDANCE));
     expect(request.behavioralGuidance.startsWith(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n\n${QANDEEL_PERSONALITY_CORE_V3}`)).toBe(true);
     const rendered = composeServerGuidance(request);
     expect(rendered.split(QANDEEL_PERSONALITY_CORE_V3)).toHaveLength(2);
@@ -142,7 +151,7 @@ describe('ACE-01 — one personality, adaptive natural expression, on the one no
     expect(router.generate).toHaveBeenCalledTimes(messages.length);
     const guidance = router.generate.mock.calls.map(([request]) => (request as ModelRouterRequest).behavioralGuidance);
     expect(new Set(guidance).size).toBe(1);
-    expect(guidance[0]).toBe(TEXT_V5_BEHAVIORAL_GUIDANCE);
+    expect(guidance[0]).toBe(withSelf(TEXT_V5_BEHAVIORAL_GUIDANCE));
     // Each request has the same fields: the conversation differs, no tone field exists.
     const keys = router.generate.mock.calls.map(([request]) => Object.keys(request as object).sort().join(','));
     expect(new Set(keys).size).toBe(1);
@@ -225,7 +234,7 @@ describe('ACE-01 — one personality, adaptive natural expression, on the one no
     memoryRetrieve.mockResolvedValue([{ type: 'STABLE_PREFERENCE', content: 'أنا بحب الهزار وبحب الكلام بالإنجليزي.', source: 'CONVERSATION', about: 'USER' }]);
     await orchestrator.orchestrate('token', 'user', turnOf('صباح الخير'));
     const request = dispatched();
-    expect(request.behavioralGuidance).toBe(TEXT_V5_BEHAVIORAL_GUIDANCE);
+    expect(request.behavioralGuidance).toBe(withSelf(TEXT_V5_BEHAVIORAL_GUIDANCE));
     expect(request.locale).toBe('ar');
     expect(request.memoryContext).toHaveLength(1);
     const rendered = composeServerGuidance(request);
@@ -300,14 +309,18 @@ describe('ACE-01 — one personality, adaptive natural expression, on the one no
   // only — still no Personal preference, no durable-preference clause and locale und.
   it('(14) Shared and Public model inputs keep frozen Text v1 + their frame as the prefix, then the world-neutral core only; no Personal data, locale und', () => {
     const shared = assembleSharedConversationRequest([{ producer: 'HUMAN', authorName: 'Mona', text: 'صباح الخير يا جماعة' }])!;
-    expect(shared.behavioralGuidance).toBe(withWorldNeutralPersonality(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}`, false));
+    // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 §9 (cross-World identity, 2026-12-07): the frozen world-neutral guidance is
+    // unchanged and still the prefix; the World identity (ID-T9-W1 + the World's role) follows it, before the suspension.
+    expect(shared.behavioralGuidance).toBe(withWorldIdentity(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}`, 'SHARED', false));
+    expect(shared.behavioralGuidance.startsWith(withWorldNeutralPersonality(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}`, false))).toBe(true);
     expect(shared.behavioralGuidance.startsWith(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${SHARED_CONVERSATION_FRAME}\n\n`)).toBe(true);
     expect(shared.locale).toBe('und');
     const publicRequest = assemblePublicQandeelRequest({
       versionId: 'v', meaning: 'm', primaryThemes: [], secondaryThemes: [], content: [], earlierResponses: [], related: [],
       posts: [{ id: 'p', ordinal: 1, invoking: true, text: '@qandeel رأيك؟' }],
     })!;
-    expect(publicRequest.behavioralGuidance).toBe(withWorldNeutralPersonality(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_QANDEEL_FRAME}`, false));
+    expect(publicRequest.behavioralGuidance).toBe(withWorldIdentity(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_QANDEEL_FRAME}`, 'PUBLIC', false));
+    expect(publicRequest.behavioralGuidance.startsWith(withWorldNeutralPersonality(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_QANDEEL_FRAME}`, false))).toBe(true);
     expect(publicRequest.behavioralGuidance.startsWith(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_QANDEEL_FRAME}\n\n`)).toBe(true);
     expect(publicRequest.locale).toBe('und');
     for (const request of [shared, publicRequest]) {

@@ -5,13 +5,15 @@ export type { SharedCopy } from './copy';
 export { SHARED_COPY_GATE, fill, sharedCopy, worldLabel } from './copy';
 export type { GlobalSwitcherProps, WorldArea } from './GlobalSwitcher';
 export { GLOBAL_SWITCHER_HEIGHT, GLOBAL_SWITCHER_TEST_ID, GlobalSwitcher, globalSwitcherHeight } from './GlobalSwitcher';
-export type { SharedWorldAreaProps } from './SharedWorldArea';
+export type { SharedInviteSuggestion, SharedWorldAreaProps } from './SharedWorldArea';
 export { SHARED_AREA_TEST_ID, SharedWorldArea, isolatedSharedId } from './SharedWorldArea';
 export type {
   SharedAreaState, SharedNotice, SharedPlace, SharedThreadNotice, SharedThreadState, SharedWorldController, SharedWorldControllerOptions,
   SharedWorldTransport,
 } from './shared-world-controller';
 export { SHARED_MESSAGE_MAX_LENGTH, createSharedWorldController, mintSharedCommandId } from './shared-world-controller';
+export type { PreparedWorldsController, PreparedWorldsPort, PreparedWorldsState } from './prepared-worlds-controller';
+export { createPreparedWorldsController } from './prepared-worlds-controller';
 export type { SharedConversationCopy } from './conversation-copy';
 export type { SharedLifecycleCopy } from './lifecycle-copy';
 export { SHARED_LIFECYCLE_COPY_GATE, sharedLifecycleCopy } from './lifecycle-copy';

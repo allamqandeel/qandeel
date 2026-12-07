@@ -46,6 +46,17 @@ import { MemoryControlService } from '../memory/memory-control.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import { interpretInteractionPreferenceCommand } from '../interaction-preferences/interaction-preference-command.interpreter';
 import { resolveConversationLocale } from './conversation-turn-locale';
+import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
+import { assertNoReplyIntentMarkup, ReplyIntentLeakError, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
+import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES, type CapabilityStates, type TurnCapabilities } from '../reply-intents/reply-intents.service';
+
+/** RECOVERY-01 Task 9 v1.1: what recording a reply's intents needs from its turn (availability, the preference version read). */
+interface ReplyIntentTurn {
+  readonly states: CapabilityStates;
+  readonly preferenceVersion: number;
+}
+import type { ReplyIntentsView } from '../reply-intents/reply-intents.types';
+import { actionAttempted } from '../reply-intents/reply-intents';
 
 // QHIA-005 amendment (PR #164), generalized by QHIA-014A: the ONE shared
 // maximum foreground orchestration time spent waiting for OPTIONAL Human
@@ -112,6 +123,14 @@ interface VoiceReplyChannel {
   readonly hints: readonly StoredSpeechHint[];
 }
 
+/** RECOVERY-01 Task 9: a reply whose intent markers could not be separated with certainty, or with nothing else left. */
+export class ReplyIntentMalformedError extends Error {
+  constructor() {
+    super('REPLY_INTENT_MALFORMED');
+    this.name = 'ReplyIntentMalformedError';
+  }
+}
+
 /** A voice-note reply whose speech markers could not be separated with certainty (S8B-04 CP1, item C3). No text. */
 export class SpeechMarkupMalformedError extends Error {
   constructor() {
@@ -149,6 +168,9 @@ export class ConversationOrchestratorService {
     @Optional() private readonly voiceNotes?: VoiceNotesRepository,
     // S8B-04 (CP1): where a voice-note reply's speech channel (performance + validated hints) is kept; absent, nothing is kept.
     @Optional() private readonly replySpeech?: ReplySpeechRepository,
+    // RECOVERY-01 Task 9: the capability truth and the reply intents ledger; absent (tests), every gated capability is
+    // UNKNOWN and nothing a reply prepares is recorded (its markers are still removed).
+    @Optional() private readonly replyIntents?: ReplyIntentsService,
   ) {}
 
   async orchestrate(accessToken: string, userId: string, userTurn: ConversationTurn, options: OrchestrateOptions = {}): Promise<OrchestratedTurnResult> {
@@ -270,6 +292,11 @@ export class ConversationOrchestratorService {
       // failure path with zero provider calls. The swallow handler only prevents an unhandled rejection meanwhile.
       const interactionPreferencesPromise = this.engine('interaction_preferences',selection.path,()=>this.interactionPreferences.readForTurn(accessToken, userId));
       interactionPreferencesPromise.catch(() => undefined);
+      // RECOVERY-01 Task 9: the person's capability availability NOW (0233, the existing gates composed), launched beside the
+      // preference read. Fail-soft by construction: an unreadable answer is UNKNOWN for every gated capability, never
+      // AVAILABLE, and never the turn's failure.
+      const capabilitiesPromise: Promise<TurnCapabilities> = this.replyIntents
+        ? this.replyIntents.capabilities(accessToken, userTurn.session_id) : Promise.resolve(UNREAD_TURN_CAPABILITIES);
       // QIR-003: the frozen Human Intelligence foreground lane is LAUNCHED
       // HERE - byte-identical inside - and is no longer awaited inline. Its
       // ONE barrier, its shared 300 ms wait class, its zero-required-wait
@@ -552,9 +579,16 @@ export class ConversationOrchestratorService {
       // Mandatory Core, the ONE composeServerGuidance). All DEFAULT leaves the guidance exactly the Personal Text v2
       // (ACE-01: frozen Text v1 + the approved personality core).
       const interactionPreferences = await interactionPreferencesPromise;
-      const textGuidance = this.behavioralPolicy.buildTextGuidance({
+      // RECOVERY-01 Task 9 (WP-A/B/C/D/F): QANDEEL's self-knowledge follows the Behavioral Runtime's text guidance - who it
+      // is, initiative, capability truth with this person's availability, prepared actions and standing preferences (a
+      // Safety GUIDED turn: identity and capability truth only, the humour suspension still last).
+      // v1.1: this conversation's topics travel with the knowledge (a Replay part or a target is named, then grounded by the
+      // server); the reply's intents are recorded against the preference version THIS turn read (the closed grammar's rule).
+      const turnCapabilities = await capabilitiesPromise;
+      const capabilities: ReplyIntentTurn = { states: turnCapabilities.states, preferenceVersion: interactionPreferences.version };
+      const textGuidance = withQandeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({
         preferences: interactionPreferences.preferences, safetyGuided: safety.disposition === 'GUIDED',
-      });
+      }), { capabilities: turnCapabilities.states, topics: turnCapabilities.topics, surface: options.modality === 'VOICE_NOTE' ? 'VOICE_NOTE' : 'TEXT', safetyGuided: safety.disposition === 'GUIDED' });
       // S8B-04 (CP1, §7.3), RECOVERY-01 Task 8: a VOICE_NOTE turn's guidance is its own text guidance plus TM-04 (the brain's
       // performance direction; TM-01 is retired), and TM-03 only when the hint channel is on (CP1: OFF). Every other turn's guidance is exactly the text guidance, byte for byte.
       const voiceNote = options.modality === 'VOICE_NOTE';
@@ -621,7 +655,7 @@ export class ConversationOrchestratorService {
       });
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
-        assembled.request.questionContext !== undefined && questionForeground?.state === 'SELECTED' ? questionForeground.bindingId : undefined, hypothesisResult);
+        assembled.request.questionContext !== undefined && questionForeground?.state === 'SELECTED' ? questionForeground.bindingId : undefined, hypothesisResult, capabilities);
       const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));
       // QIR-004 Fix 01: `consumed` is authorized by the FINAL NORMALIZED
       // REQUEST the provider actually received - never by the pre-budget
@@ -644,11 +678,14 @@ export class ConversationOrchestratorService {
       // never passes through the parser and is stored exactly as generated. A reply whose markers cannot be separated
       // with certainty throws into the existing failure path below (the turn fails, nothing is stored or shown, no extra
       // model call, no substitute wording).
-      const voiceReply = voiceNote ? this.separateVoiceNoteChannel(candidate.content, safety.disposition === 'GUIDED') : null;
+      // RECOVERY-01 Task 9: the reply's intent channel is separated FIRST, on every path (typed included), by its ONE
+      // parser; a reply without markers is unchanged byte for byte. Uncertain markers fail the turn closed (no text).
+      const separated = this.separateReplyIntents(candidate.content);
+      const voiceReply = voiceNote ? this.separateVoiceNoteChannel(separated.text, safety.disposition === 'GUIDED') : null;
       await this.recordReadingSupply(userTurn, hypothesisResult, assembled.request.hypothesisContext !== undefined);
       const finalized = await this.repository.finalizeTurn({
         sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id,
-        assistantTurnId: randomUUID(), content: voiceReply ? voiceReply.text : candidate.content, safetyDisposition: safety.disposition,
+        assistantTurnId: randomUUID(), content: voiceReply ? voiceReply.text : separated.text, safetyDisposition: safety.disposition,
         // QIR-006: the reservation is BOUND when and only when the sanitized
         // QuestionContext actually survived final provider-request assembly -
         // authorized by the FINAL NORMALIZED REQUEST the provider received,
@@ -661,8 +698,9 @@ export class ConversationOrchestratorService {
       });
       if (!finalized) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
       if (voiceReply) await this.recordVoiceReplyChannel(userId, finalized.assistantTurn.id, voiceReply);
+      const replyIntents = await this.recordReplyIntents(userId, userTurn.id, separated.intents, capabilities, safety.disposition === 'GUIDED');
       this.telemetry.recordTurnOutcome('completed',selection.path);
-      return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn };
+      return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
     } catch {
       options.liveReply?.end({ kind: 'FAILED' });
       this.telemetry.recordTurnOutcome('failed',selection.path);
@@ -670,6 +708,45 @@ export class ConversationOrchestratorService {
       throw new ServiceUnavailableException('Conversation generation failed.');
     }};
     if(!this.correlation.current())return execute();this.correlation.bindCanonical(claimed.session_id,claimed.id);return this.correlation.withOrchestration(execute);
+  }
+
+  /**
+   * RECOVERY-01 Task 9: the visible reply and its intent channel. A reply without markers is returned unchanged; with
+   * markers, the visible text is what the one parser leaves (its trailing whitespace trimmed). Throws (into the turn's
+   * failure path) when the markers cannot be separated with certainty, when nothing visible is left, or when the
+   * tripwire finds an opener the parser left. Counted by class only; never the text.
+   */
+  private separateReplyIntents(raw: string): { readonly text: string; readonly intents: ReplyIntents } {
+    const parsed = stripReplyIntentMarkup(raw, { final: true });
+    if (parsed.kind !== 'OK' || parsed.text.trim() === '') {
+      this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'separate', 'malformed');
+      throw new ReplyIntentMalformedError();
+    }
+    // v1.2 (FIX-2): an unusable trailing marker was dropped and the reply before it kept (counted by class, never text).
+    if (parsed.counts.truncatedTail > 0) this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'separate', 'rejected');
+    const text = parsed.counts.markers > 0 ? parsed.text.trimEnd() : parsed.text;
+    try {
+      assertNoReplyIntentMarkup(text);
+    } catch (error) {
+      if (error instanceof ReplyIntentLeakError) this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'separate', 'leak');
+      throw error;
+    }
+    if (parsed.counts.markers > 0) this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'separate', 'success');
+    return { text, intents: parsed.intents };
+  }
+
+  /**
+   * RECOVERY-01 Task 9: after the reply is committed, what it prepared is validated and recorded (0233). Best effort: the
+   * reply is already the person's, so a failure here never fails the turn; nothing unrecorded is ever shown as prepared.
+   * v1.2 (FIX-5): an action the reply tried to prepare that was not prepared — or whose record failed — comes back as
+   * `notPrepared`, so the app states the truth beneath the reply.
+   */
+  private async recordReplyIntents(userId: string, sourceTurnId: string, intents: ReplyIntents, capabilities: ReplyIntentTurn,
+    safetyGuided: boolean): Promise<ReplyIntentsView | undefined> {
+    if (!this.replyIntents || (!actionAttempted(intents) && intents.preferences.length === 0)) return undefined;
+    const recorded = await this.replyIntents.record(userId, sourceTurnId, intents, capabilities.states, safetyGuided, capabilities.preferenceVersion);
+    if (recorded.outcome !== 'NONE') this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'record', recorded.outcome === 'RECORDED' ? 'success' : 'transport_failure');
+    return recorded.outcome === 'NONE' ? undefined : recorded.view;
   }
 
   /**
@@ -736,7 +813,7 @@ export class ConversationOrchestratorService {
 
   private async streamVoiceNoteReply(live: LiveReplySink, request: ModelRouterRequest, disposition: 'ALLOW' | 'GUIDED', path: ProcessingPath,
     accessToken: string, userId: string, userTurn: ConversationTurn, claimed: ConversationTurn, questionBindingId: string | undefined,
-    hypothesisResult: HypothesisReasoningContextResult | undefined): Promise<OrchestratedTurnResult> {
+    hypothesisResult: HypothesisReasoningContextResult | undefined, capabilities: ReplyIntentTurn): Promise<OrchestratedTurnResult> {
     let releasedText = '';
     const streamed = await this.engine('model_router', path, () => this.router.stream!(request, {
       safetyGuided: disposition === 'GUIDED',
@@ -773,8 +850,9 @@ export class ConversationOrchestratorService {
       }
       await this.recordVoiceReplyChannel(userId, finalized.assistantTurn.id, channel);
       live.end({ kind: 'COMPLETE', assistantTurnId: finalized.assistantTurn.id });
+      const replyIntents = await this.recordReplyIntents(userId, userTurn.id, streamed.intents, capabilities, disposition === 'GUIDED');
       this.telemetry.recordTurnOutcome('completed', path);
-      return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn };
+      return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
     }
     const kept = releasedText.trim();
     const reason = streamed.kind === 'WITHHELD_TAIL' ? streamed.reason : 'MARKUP_MALFORMED';

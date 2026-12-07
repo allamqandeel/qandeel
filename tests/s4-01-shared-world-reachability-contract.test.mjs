@@ -80,7 +80,18 @@ test('4 — the Global Switcher carries the S4-01 destinations (and, since S5-01
   // a counter) — still nothing of the Personal world.
   // RE-ANCHORED by COSMOS-FINAL-01 E-1 (PO UI-Polish Addendum, 2026-11-20): and the reader's own account Name, whose
   // initials mark the reader's own speaker badge (shown to the reader only) — an account fact, still nothing of the Personal world.
-  assert.deepEqual(props, ['controller', 'language', 'insets', 'activity', 'introductions', 'introductionSharing', 'introductionEntry', 'readerName'], 'no store, Session, camera, focus or time is handed over');
+  // RE-ANCHORED by RECOVERY-01 Task 9 (2026-12-07; a declared re-anchor, decision D-T9-1): and the reader's own invitation
+  // suggestion (a counter, a name and a purpose QANDEEL suggested in the reader's private reply, shown only to the reader
+  // beside the invite panel, editable and never sent) - opened only by the reader's tap; no store, Session, camera, focus
+  // or time, and nothing of the Personal world reaches another member.
+  // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 (2026-12-07; a declared re-anchor, D-T9-1 completed): and the reader's own kept
+  // suggestions (preparedWorlds: the same name and purpose, now kept on the server with the invitation the reader sent and
+  // offered to the reader alone, prefilled, in the World it produced) - read and settled by the reader's own calls; no
+  // store, Session, camera, focus or time, and nothing of the Personal world reaches another member.
+  assert.deepEqual(props, ['controller', 'language', 'insets', 'activity', 'introductions', 'introductionSharing', 'introductionEntry', 'inviteSuggestion', 'preparedWorlds', 'readerName'], 'no store, Session, camera, focus or time is handed over');
+  assert.match(area, /preparedWorlds=\{preparedWorlds\}/u);
+  assert.match(depth, /const preparedWorlds = useMemo\(\(\) => \(replyActionApi === null \? null : createPreparedWorldsController\(\{ port: replyActionApi, isCurrent: \(\) => true \}\)\), \[replyActionApi\]\);/u, 'the reader\'s own reply-action port, nothing else');
+  assert.match(area, /inviteSuggestion=\{inviteSuggestion\}/u);
   assert.match(area, /readerName=\{readerName\}/u);
   assert.match(depth, /const readerName = useSyncExternalStore\(runtime\.account\.subscribe, \(\) => runtime\.account\.getState\(\)\.displayName\);/u, 'the reader Name is the account Name, nothing else');
   assert.match(area, /introductions=\{runtime\.introductionWorlds\}/u);

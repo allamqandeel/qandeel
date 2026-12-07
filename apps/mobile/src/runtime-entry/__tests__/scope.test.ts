@@ -62,10 +62,21 @@ test('§12 — the public barrel is exactly this surface, and the three private 
   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 D-CTKL-05 (the decided time zone, a CP-2 obligation; a declared re-anchor) added exactly one:
   // deviceTimeZone, the phone's IANA zone or null (a guarded runtime read, not copy), so the call owner sends it in the live
   // call's upgrade header through this barrel (T-12P); the turn transport reads it inside this layer.
+  // RECOVERY-01 Task 9 (the Product Owner's Implementation Directive v1.0, 2026-12-07; a declared re-anchor) added exactly
+  // four: ReplyActionApiClient, the prepared-action open / dismiss transport (a plain class); decodeReplyActionOpen and
+  // decodeReplyIntents, its two decoders (readers, not copy); CONVERSATION_REPLY_ACTION_KINDS, the closed vocabulary of
+  // nine kind names (identifiers, not copy - the words a reader sees are the reply-action Copy Gate rows).
+  // RECOVERY-01 Task 9 v1.1 (the Product Owner's Corrective & Completion Directive v1.1, 2026-12-07, D-T9-1; a declared
+  // re-anchor) added exactly one: decodePreparedWorlds, the strict decoder of the reader's kept Shared World preparations
+  // (a reader, not copy). The closed kind vocabulary now has eleven names (OPEN_CONVERSATION and OPEN_TOPIC, D-T9-2).
+  // RECOVERY-01 Task 9 v1.2 (the Product Owner's Final Targeted Correction Directive v1.2, 2026-12-07, FIX-1; a declared
+  // re-anchor) added exactly one: decodeReplyPreferences, the strict decoder of a reply's preferences and what each did
+  // (a reader, not copy), shared by the turn wire and the confirm / set-aside answer.
   expect(Object.keys(runtimeEntry).sort()).toEqual([
     'AccountApiClient',
     'ActivityApiClient',
     'CONVERSATION_HISTORY_PAGE_LIMIT',
+    'CONVERSATION_REPLY_ACTION_KINDS',
     'CallTruthApiClient',
     'ConversationCatalogApiClient',
     'ConversationSessionApiClient',
@@ -97,6 +108,7 @@ test('§12 — the public barrel is exactly this surface, and the three private 
     'PushApiClient',
     'ReplayApiClient',
     'ReplayHistoryApiClient',
+    'ReplyActionApiClient',
     'SIGN_UP_METADATA_KEYS',
     'SUPABASE_AUTH_OPTIONS',
     'SharedWorldApiClient',
@@ -111,6 +123,10 @@ test('§12 — the public barrel is exactly this surface, and the three private 
     'createMobileAuthAuthority',
     'createMobileRuntimeEntry',
     'decodeCallTruth',
+    'decodePreparedWorlds',
+    'decodeReplyActionOpen',
+    'decodeReplyIntents',
+    'decodeReplyPreferences',
     'decodeSubmitResponse',
     'describeConfigFailure',
     'deviceTimeZone',
@@ -145,8 +161,8 @@ test('P55/P57 — the layer exports no React component and no reader-facing copy
     // and S4-01's Shared World transport, and S5-01's Public World transport, and S5-02's Public authoring transport.
     // S6-05's Introduction World transport is a plain class too, and so are S6-06's sharing and continuation transports.
     // S7-02's Replay entry transport is a plain class too, and so is S7-03's read-only Replay history transport, and S7-04's
-    // Replay lifecycle transport.
-    if (['ConversationSessionApiClient', 'ConversationTurnApiClient', 'AccountApiClient', 'LoginIdAvailabilityClient', 'UnderstandingApiClient', 'ActivityApiClient', 'PushApiClient', 'SharedWorldApiClient', 'PublicWorldApiClient', 'PublicAuthoringApiClient', 'InteractionPreferencesApiClient', 'IntroductionsApiClient', 'IntroductionProposalsApiClient', 'IntroductionWorldsApiClient', 'IntroductionSharingApiClient', 'IntroductionContinuationApiClient', 'IntroductionAlertsApiClient', 'IntroductionsEnrollmentApiClient', 'ReplayApiClient', 'ReplayHistoryApiClient', 'CallTruthApiClient', 'ConversationCatalogApiClient', 'CurrentPersonalWorldApiClient'].includes(name)) continue;
+    // Replay lifecycle transport. RECOVERY-01 Task 9's prepared-action transport is a plain class too.
+    if (['ConversationSessionApiClient', 'ConversationTurnApiClient', 'AccountApiClient', 'LoginIdAvailabilityClient', 'UnderstandingApiClient', 'ActivityApiClient', 'PushApiClient', 'SharedWorldApiClient', 'PublicWorldApiClient', 'PublicAuthoringApiClient', 'InteractionPreferencesApiClient', 'IntroductionsApiClient', 'IntroductionProposalsApiClient', 'IntroductionWorldsApiClient', 'IntroductionSharingApiClient', 'IntroductionContinuationApiClient', 'IntroductionAlertsApiClient', 'IntroductionsEnrollmentApiClient', 'ReplayApiClient', 'ReplayHistoryApiClient', 'CallTruthApiClient', 'ConversationCatalogApiClient', 'CurrentPersonalWorldApiClient', 'ReplyActionApiClient'].includes(name)) continue;
     expect(name[0]).toBe(name[0].toLowerCase());
   }
   // The only strings the layer exports are config KEY NAMES and client option flags — never a

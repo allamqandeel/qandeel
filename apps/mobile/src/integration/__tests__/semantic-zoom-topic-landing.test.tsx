@@ -354,3 +354,32 @@ describe('E-B — the topic\'s conversations', () => {
     expect(analysisCopy('en').conversationsMore).toBe('More');
   });
 });
+
+describe('RECOVERY-01 Task 9 v1.1 — a prepared Replay part rides the SAME switch seam', () => {
+  const PART = { firstTurnId: '33333333-3333-4333-8333-333333333333', lastTurnId: '44444444-4444-4444-8444-444444444444' };
+  function serve(h: IntegrationHarness, refuse: boolean) {
+    const sessionOf = (url: string) => url.match(/\/conversation\/sessions\/([^/?]+)/u)?.[1] ?? SESSION_A;
+    h.http.on('/temporal', (request) => (refuse && sessionOf(request.url) === SESSION_B ? { status: 500, body: {} } : { status: 200, body: snapshot({ sessionId: sessionOf(request.url), liveHead: 4 }) }));
+    h.http.on('/temporal/events', (request) => ({ status: 200, body: { sessionId: sessionOf(request.url), events: [] } }));
+    h.http.on('/temporal/live-focus-events', (request) => ({ status: 200, body: { sessionId: sessionOf(request.url), events: [] } }));
+  }
+  it('is held for the conversation it belongs to (and only that one); a failed switch drops it', async () => {
+    const h = await harness();
+    harnesses.push(h);
+    serve(h, false);
+    await expect(h.runtime.switchConversation({ kind: 'OPEN', sessionId: SESSION_B, replay: PART })).resolves.toBe('SWITCHED');
+    await settle();
+    const opened = h.ready();
+    expect(opened.bundle.sessionId).toBe(SESSION_B);
+    expect(opened.preparedReplay.take(SESSION_A)).toBeNull();
+    expect(opened.preparedReplay.take(SESSION_B)).toEqual({ sessionId: SESSION_B, ...PART });
+
+    const g = await harness();
+    harnesses.push(g);
+    serve(g, true);
+    const inbox = g.ready().preparedReplay;
+    await expect(g.runtime.switchConversation({ kind: 'OPEN', sessionId: SESSION_B, replay: PART })).resolves.toBe('FAILED');
+    await settle();
+    expect(inbox.take(SESSION_B)).toBeNull();
+  });
+});
