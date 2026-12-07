@@ -1,6 +1,6 @@
 # QANDEEL RECOVERY-01 Task 9.1 — `CALL-RELIABILITY-CLOSURE-01`: Implementation Record v1
 
-**Status:** `LOCALLY IMPLEMENTED / LOCALLY VERIFIED / READY FOR CONTROLLED INTEGRATION — NOT PUSHED — NOT MERGED — NOT CLOSED` (2026-12-07; Directive v1.1, Addendum v1.1-A and the T91-X1 evidence review in §17).
+**Status:** `LOCALLY INTEGRATED CANDIDATE / LOCALLY VERIFIED / READY FOR OFFICIAL POST-TASK-9 INTEGRATION AND AUTHORIZED FINAL VALIDATION — NOT PUSHED — NOT MERGED — NOT CLOSED` (2026-12-08; Directive v1.2 in §18; earlier rounds in §17).
 
 This is a candidate record. It is not a closure (BG-09). Nothing in it binds until the Product Owner accepts it and the
 change is integrated after Task 9.
@@ -738,3 +738,378 @@ to `conversation/`, and both contracts now pass.
 - the iOS simulator proof (VOICE-13, §12.2), which needs `QAN-BL-CI-04`;
 - paid validation (§17.6);
 - GitHub CI, which is not started from this branch.
+
+## 18. Directive v1.2 — parallel integration preparation and final validation (2026-12-08)
+
+**Authority:** *TASK 9.1 — PARALLEL INTEGRATION PREPARATION & FINAL VALIDATION DIRECTIVE v1.2* (2026-12-07).
+
+**It authorizes:**
+- a local scratch integration;
+- read-only inspection of Task 9;
+- targeted local corrections;
+- local database-backed verification;
+- free local tests;
+- local commits and documentation.
+
+**It does not authorize:** push, a pull request, integration into `main`, merge, deployment, hosted migrations, paid
+requests, GitHub CI, physical devices, or Task 10.
+
+**Baselines:**
+- Task 9.1 `e1b689ce`.
+- Task 9's closing head `78e7be550efb915101015b7da0561697aaebfa81` (Draft PR #431). It was rechecked read-only on
+  2026-12-08: the worktree is clean, and the pull request's head is unchanged.
+- Task 9's branch, worktree, database (port 55561), processes and files were not touched.
+
+Evidence is in `E:/QANDEEL_REPORTS/CALL-RELIABILITY-CLOSURE-01/v1.2/`. Every run used the deny-all network guard, except
+the unguarded reruns named in §18.12. No provider was reachable, and no paid request was made.
+
+### 18.1 Integration against `78e7be55` (directive §2)
+
+**Scratch integration:**
+- Branch `scratch/t91-int-78e7be55`, in a scratchpad worktree, local only and never pushed.
+- The merge of `e1b689ce` into `78e7be55` is clean (`4c09e51b`).
+- The integration-only correction is `f9481d63` (§18.2). The later Task 9.1 commits (§18.11) are merged on top.
+
+**Shared files.** `git merge-tree --write-tree 78e7be55 <Task 9.1 head>` is clean. These 9 files are touched by both
+tasks:
+
+| File touched by both | Textual | Semantic review |
+| --- | --- | --- |
+| `live-call-reply.service.ts` | Clean | Task 9 adds the capabilities read, guidance and intents. Task 9.1 changes only `latencyBudgetMs` (5 000). The capabilities read runs **before** the router's clock, so it adds to First Audio, not to the first-token bound (X2-09). |
+| `openai-model-router.ts`, `deepseek-model-router.ts` | Clean | Task 9's `intents` appear only on COMPLETE. Task 9.1's stall retry and abort classification produce no text, and so no intents (X2-10, X2-12). **One semantic defect at the seam, corrected (§18.2).** |
+| `telemetry.service.ts` | Clean | Both add entries to `OPERATIONAL_OUTCOMES`; the additions do not collide. The telemetry suites pass on the merge. |
+| `tests/s8b-05-live-call-contract.test.mjs` | Clean | Task 9 widens the migration window to 0233. Task 9.1 re-anchors the failure line. The hunks are separate. |
+| Backlog, `QANDEEL_CURRENT_STATE.md`, `QANDEEL_PROJECT_MAP.md`, `QANDEEL_PRODUCT_ROADMAP.md` | Clean | Each task edits its own lines. Task 9.1's v1.2 note under `QAN-BL-CI-04` sits before Task 8's note there, because Task 9 appends at that section's end. The merge stays clean (checked). |
+
+**Other areas the directive names:**
+- **The release guard.** Task 9's `ReplyIntentStream` sits in front of `SpeechMarkupStream`; Task 9.1 does not change
+  the guard. The guard's hold limit (`REPLY_INTENT_HOLD_LIMIT` 2 420) is checked against call First Audio in X2-03 and
+  X2-04.
+- **Action and preference markers** (X2-01 … X2-07).
+- **Cancellation and supersession** (X2-11; the T91-X1 transport R7, R8).
+- **Audio release and playback.** Task 8's performance hints flow unchanged through the merged adapter (X2 and the Task 8
+  suites).
+- **Migration 0233.** It sits on the chain after 0232 and is verified (§18.4).
+
+### 18.2 T91-X2 on the combined production path (directive §3)
+
+**Test file:** `apps/api/src/conversation/live-call-reply-intents.t91-x2.spec.ts`, scratch integration only. It needs
+Task 9's code, so it lives on the scratch branch.
+
+**What it runs:**
+- the real `ReplyIntentsService` over a fake repository, which can delay or fail availability and recording;
+- the live call's `OpenAIModelRouter.forLiveCall`;
+- the real OpenAI SDK;
+- a loopback provider on 127.0.0.1.
+
+**Defect found and corrected (`f9481d63`).** A reply whose 160-token output bound fell **inside** an unclosed
+`[[act:…]]` / `[[pref:…]]` marker came back incomplete. Both routers treated that as TRUNCATED, so the reply ended
+WITHHELD_TAIL and its complete, valid words before the marker were not spoken.
+- **The correction:** `IncrementalReleaseGuard.endsInsideIntentMarker`, used only when the stop reason is the output
+  bound (OpenAI `max_output_tokens`; DeepSeek `length`). In that case the router completes the words before the marker.
+  Task 9's rule 3 (an unclosed opener ends the visible reply) drops the marker itself, and the ledger keeps the true
+  cause (`FAILED/INCOMPLETE`).
+- **Unchanged:** a `content_filter` stop, and a bound reached in the words themselves, stay WITHHELD_TAIL.
+- **Negative control `NC-X2-06`:** with the correction reverted in place, X2-06 and the DeepSeek case fail (2 failures).
+- **Where it belongs:** the correction depends on Task 9's code. It becomes part of Task 9.1's official post-Task-9
+  integration change (§18.11).
+
+| Case | Requirement | Result |
+| --- | --- | --- |
+| X2-01 | A valid action does not interrupt the conversation | PASS. First audio is 692 ms plain and 605 ms with an action. One record. |
+| X2-02 – 04 | A malformed, incomplete or late-closing marker does not unnecessarily suppress speech, and never leaks | PASS. First audio is 600 – 646 ms. No marker reaches a synthesis request, the stored (heard) text that analysis, Replay and Export read, or the phone's channel. |
+| X2-05 | A marker opener inside a word | WITHHELD_TAIL. The words after it are lost, by Task 9's design (MALFORMED). No record. The next turn is COMPLETE. **Reported, not changed** (Task 9's parser). |
+| X2-06 | The output bound falls inside a marker | PASS after `f9481d63`: COMPLETE, both sentences heard, the cut action rejected, and the ledger shows `FAILED/INCOMPLETE`. |
+| X2-07 | A failed action does not block the next turn | PASS. The next turn's first audio is 613 ms. |
+| X2-08 | A slow preference or action record does not stall the call | PASS. A 2 s record delay moves only the reply's **end** (+2 033 ms). Speech is not delayed, and the next turn is unaffected. |
+| X2-09 | A slow, then failing, capability read | PASS. A 1 500 ms read gives first audio at 2 184 ms. A failed read never fails the reply. With the read failed, a gated action (introductions) is never prepared, and the speech stays whole. **Risk:** the read is bounded only by the data API's 5 s timeout (PROPOSED option P-X2-1, §18.7). |
+| X2-10 | A first-token stall, then an action | PASS. First audio is 3 167 ms. Exactly one record (no duplicate from the retry). |
+| X2-11 | Barge-in after the reply was generated with an action | PASS. The reply is INTERRUPTED and no audio follows the barge-in. The record exists, but 0233's `reply_delivered_v1` answers UNAVAILABLE for an INTERRUPTED reply, so the action cannot be opened (§18.4). |
+| X2-12 | Partial text, then a stall | PASS. WITHHELD_TAIL at 5 013 ms. No record. |
+| — | A valid delivered action survives a reconnect | PASS by composition. 0233's gate reads the stored delivery state, not the connection (0233 verifier, §18.4). The closure proof's X3 / X4 keep a resumed call's replies whole. |
+| — | Replay grounding and `said` | PASS. Task 9's R3a `said` range grounding is unchanged by the merge (Task 9's suites pass on the merge). Speech receives only the visible text, so `said` and heard text cannot diverge through a marker. |
+| — | Task 8's vocal performance | PASS. The Task 8 suites pass on the merge, and X2-01 asserts that the delivery hint still directs the first piece, with and without an action. |
+
+**Latency:**
+- No model call and no buffering are added: a marker is held only by Task 9's existing guard.
+- First released text equals first audio in every X2 case: 595 – 692 ms on the healthy path.
+- Streaming continuity is unchanged.
+- Completion is delayed only by an awaited intent record (X2-08).
+- Cancellation stays immediate (X2-11).
+
+### 18.3 R-7 — the iOS gate's log collector (`99062d52`, under `QAN-BL-CI-04`; directive §4)
+
+**The correction** (the smallest one, with no change to the app's behaviour):
+- `scripts/ios-targeted-gate/run-live-call-gate.sh` reads the app's own process with `log show --style compact --info
+  --last <n>m`. It writes `app-log.status` (exit code, entries and window) and a SpringBoard canary. An empty log is now
+  distinguishable from a silent app, and from a collector failure.
+- The proof server (`s8b-06-cp3-device-proof-server.ts`) records:
+  - every connection close (`connection-shut`: code, reason, phase, epoch);
+  - every lifecycle signal (`call-signal` / `clock-signal`);
+  - the app's own call trace (`POST /proof/call/trace`).
+- The trace endpoint accepts only:
+  - a sequence number;
+  - a time;
+  - `stopped` YES / NO;
+  - a stage and a notice matching `^[A-Z_]{1,32}$`.
+
+  It carries no conversation text.
+- The app side is `apps/mobile/src/voice-call/__validation__/s806cp3-call-trace.ts`, mounted only by the proof root.
+  - It posts each change of the call owner in order.
+  - It drops a failed post.
+  - It never blocks the call.
+
+**The states the evidence now tells apart:**
+
+| State | How |
+| --- | --- |
+| Failure before HELLO | `connection-shut` with phase CONNECTING and no ACTIVE in the trace |
+| Failure after server creation | the begin signal, then `connection-shut` |
+| CONNECTING interruption | `call-signal suspend connecting_held` |
+| ACTIVE interruption | `suspend success` |
+| Reconnect / resume | the trace shows RECONNECTING, then ACTIVE; `resume` signal; new epoch |
+| Refusal | `refused_expected`; the stage reaches IDLE with a notice |
+| Fencing | 4003 close with the old epoch |
+| Intentional termination | the trace's `stopped: NO` plus the end signal |
+| Terminal reason | the notice and the close code |
+
+**Contract.** `tests/intel-live-01-ios-targeted-gate-contract.test.mjs` re-anchors the collector and adds seven plants:
+- a client log without INFO;
+- a warning mixed into the log;
+- lifecycle signals dropped;
+- closes not recorded;
+- the trace dropped;
+- the trace off loopback;
+- the trace accepting free text.
+
+Result: 7 / 7, and the trace's mobile test 3 / 3. **No assertion was weakened, and no CI was run.** The procedure under
+load is §18.10.
+
+### 18.4 Database lifecycle and migration (directive §5, §6)
+
+**The cluster.** A process-owned, disposable PostgreSQL 17 cluster on a free loopback port. It is not Task 9's. The
+combined candidate's whole chain 0001 – 0233 was applied, with 0216 through the local-only shim (pgvector is absent
+locally; CI is authoritative for 0216). Harness: `db-proof-v12.sh`. Guard refusals: 0.
+
+| Check | Result |
+| --- | --- |
+| Verifiers 0188 – 0193, 0195, 0196, 0201 – 0210, 0232, **0233** | 20 / 20 PASS |
+| R-5 probe (held CONNECTING, resume, deadline, sweeper, other device) | 5 / 5 PASS |
+| R-6 probe (0193 finished-call read: signature, columns, service_role only) | PASS |
+| S8B-05 live-call proof P1 – P8 (resume, grace, fencing, lease, writer fence) | PASS |
+| S8B-05 CP2 spoken-turn proof S1 – S10 (five delivery cases, heard = recorded, one ledger row per attempt, minute 1 recalled at minute 55) | PASS |
+| S8B-05 CP4 closure proof X1 – X10 (barge-in, drain across a drop, cross-instance resume, 60-minute end, one order and Export, recovery line on the QANDEEL track, erasure) | PASS |
+| S8B-05 CP3 live-analysis proof (analysis order, one worker per session, no duplicate batch, Safety recovery across a real process restart) | PASS, 48 checks (rerun on a fresh cluster, below) |
+
+The first live-analysis run stopped at its R4 child process. The deny-all guard scrubs `DATABASE_URL` in every process,
+and the harness's preload had removed the loopback URL it passes on. That is a harness defect, not a product failure:
+every scenario before R4 passed. The preload now keeps the loopback URL for child processes. On a fresh cluster with the same chain, the rerun passed all 48 checks, R4's four
+included (`db-proof-live-analysis/`).
+
+**Directive §5 requirements:**
+
+| Requirement | Evidence | Kind |
+| --- | --- | --- |
+| USER / QANDEEL exchange integrity | S2, X7 (one order, every turn once), 0233 verifier | Automated |
+| Audio track ordering, heard marks | S5, X1, X6 (heard = recorded; QANDEEL packets stored = confirmed) | Automated |
+| No duplicate turns or speech | X3, X4, X5, P7 | Automated |
+| Partial persistence | S2 (INTERRUPTED, WITHHELD_TAIL), X6 | Automated |
+| Recovery-audio attribution | X8: the line is on the QANDEEL track, the reply FAILED with heard 0 | Automated |
+| Recording across reconnect | P2, P5 (a RECONNECTION gap; the track stays contiguous), X3 | Automated |
+| Analysis continuity | the live-analysis proof: 48 checks, including R4 across a real process restart | Automated |
+| Replay availability and sync | verifiers 0201 – 0210 (Replay schema and reads) | Automated, schema level. **NOT TESTED** on a device. |
+| Export integrity | X7 (export of the call's order) | Automated. **NOT TESTED** on a device. |
+
+The recovery line's attribution lives in the QANDEEL track and in telemetry (`CALL-R-01` … `03`). No database column
+names the line, and none is added.
+
+**R-5, the durable mechanism (directive §6):**
+- **What is involved.** Application code only, in `apps/api/src/voice/call/live-call.connection.ts` (`lose()`):
+  1. A connection lost while CONNECTING no longer calls `server_suspend_call_v1`. 0189's suspend ends a never-ACTIVE
+     call FAILED. The connection signals `suspend connecting_held` and leaves the call CONNECTING.
+  2. The same phone resumes it through `server_resume_call_v1`. 0189 keeps a CONNECTING call CONNECTING on a new epoch,
+     so the old connection is fenced. The repeated `server_begin_call_v1` is idempotent (R5-DB-1).
+  3. A phone that never returns is ended FAILED at the connect deadline by `server_sweep_calls_v1`, by a resume, or by
+     the person's next begin (R5-DB-3, -4).
+- **R-6** uses 0193's `server_read_session_finished_calls_v1` unchanged.
+- **Merged migrations modified:** none. The only `database/` file Task 9.1 touches is the proof script
+  `prove-0187-listen-fake-vertex.mjs`; one line follows the retry policy's shortest wait. 0189 is byte-identical to `main`.
+- **Fresh versus already-migrated database:** identical behaviour. The change is application code over unchanged
+  functions, so a fresh chain and an already-migrated database expose the same functions. The probes ran on a fresh
+  chain; production's functions are the same.
+- **A new migration:** not needed. None is proposed. 0234 stays free.
+
+### 18.5 Recording, analysis, Replay and Export (directive §5)
+
+- **Automated:** §18.4's table.
+- **Device evidence:** none in v1.2 (not authorized). §18.10 combines the device checks into one HONOR session and one
+  iOS simulator session.
+
+### 18.6 Reliability, latency and resources (directive §7)
+
+**Luna (the live call's brain).** No behaviour change: 2 000 ms to the first token, 5 000 ms whole, and one retry of a
+first-token stall. Through the real SDK and socket (`openai-live-call.transport.t91-x1.spec.ts`, 14 / 14):
+
+| Case | Outcome |
+| --- | --- |
+| Stall (headers, no token) | Retried once at 2 000 ms. Answered inside 5 000 ms (R1); TIMEOUT at ~4 500 ms if both attempts stall (R2, R3). |
+| Healthy slow first token (1 900 ms) | COMPLETE, no retry (R9). |
+| Healthy slow reply, finishing at ~4 700 ms | COMPLETE, streamed sentence by sentence (R10, new). |
+| Healthy longer reply, still streaming at 5 000 ms | **Limitation:** cut at 5 000 ms. What was released stands (WITHHELD_TAIL, ledger `TIMED_OUT/output`); no retry (R11, new). |
+| Partial, then interruption | WITHHELD_TAIL at 5 000 ms, never retried (R4). |
+| Cancellation | INTERRUPTED at once, socket closed (R7, R8). |
+| Supersession | The same caller signal (the conversation proof). |
+| Refusal | PERMANENT / REFUSAL never retried; the model's own refusal words are its answer (R5, R5′). |
+
+**Limitations:**
+- A healthy reply longer than 5 000 ms is cut (R11). The 160-token bound makes this rare. The real-traffic p90 of the
+  first delta is 931 ms.
+- A stall after the first token is not retried.
+- The retry is **not** extended to DeepSeek. D-X1-2 stays open, and there is no provider-specific evidence.
+
+**Gemini TTS: the measured elapsed recovery.** `call-speech-recovery-elapsed.t91-v12.spec.ts` (`51f77483`), 7 / 7. It
+runs the real `VertexSpeechAdapter` against a loopback fake, with the production admission, bounds and pauses. The times
+are from the reply's text to the first packet or to the recovery line:
+
+| Case | Requests | First packet / line |
+| --- | --- | --- |
+| G0 healthy | 2 | first packet 55 ms |
+| G1 fast 503s, longest pauses | 4 | line 1 059 ms; next reply COMPLETE |
+| G1 fast 503s, shortest pauses | 6 | line 1 570 ms. The 5th 503 opens the breaker, so the next reply says the line at once with **0** requests (no stranded call). |
+| G2 429 with Retry-After 2 s | 3 | spoken at 2 041 ms |
+| G3 hung provider (no first byte) | 2 | line 2 015 ms (FIRST_BYTE_TIMEOUT, not retried) |
+| G4 admission full for 6 s | 0 | line 2 876 – 3 953 ms (two runs) |
+| G5 a later segment lost | 2 | first sentence 17 ms, line 2 028 ms |
+| G6 audio starts, then outruns its bound | 2 | first packet 926 ms; line at 4 290 ms = `segmentTimeoutMs` (4 280) + 10; WITHHELD_TAIL |
+
+**Conclusion.** The theoretical 9.42 s (§17.3) is not reached by any injected case, because TIMEOUT and
+FIRST_BYTE_TIMEOUT are never retried.
+- **The measured worst case:** audio that starts and then stalls, which ends at the segment's own whole bound (G6).
+- **The longest silence before the line:** ~4 s (G4, G6).
+- Prolonged recovery never leaves the person in silence indefinitely, and never strands the call: the next reply is
+  answered in every case.
+
+**Resources:**
+- Abort → socket close: 8 – 47 ms through the router (R1, R7), and 422 – 441 ms for the bare SDK (R0).
+- The admission never exceeded 4 running / 8 queued.
+- Heap was **not measured**.
+
+### 18.7 Consolidated decision package (directive §8)
+
+**Numbering reconciled:**
+- D-T91-1 … 7 (§14) stand.
+- D-T91-6 is superseded by D-T91-6′.
+- D-T91-7 (§13's paid validation) is superseded by D-X1-3, which this section consolidates as D-V12-1.
+- The amendments A-1 … A-14 are unchanged.
+
+| ID | Decision requested | Recommendation |
+| --- | --- | --- |
+| D-T91-1 | VOICE-12: the phone silently stops a reply the server closed (A-4, A-13) | Accept |
+| D-T91-2 | The tail line after spoken audio (A-6, CG-T91-1) | Accept |
+| D-T91-3 | Speech retry values and budgets (A-1); measured worst line ~4 s (§18.6) | Accept |
+| D-T91-4 | 429 outside the breaker; dead-account failures permanent (A-2, A-12) | Accept |
+| D-T91-5 | Segment coalescing | Defer (not implemented) |
+| D-T91-6′ | Copy Gate rows V91-01 … 03 and CALL-R-01 (§18.8) | PO wording decision |
+| D-X1-1 | The Luna first-token stall retry (A-9) | Accept |
+| D-X1-2 | DeepSeek keeps the shared retry, or the retry is limited to Luna | Limit to Luna until DeepSeek evidence exists (needs a one-line change; not made) |
+| D-V12-1 (was D-T91-7 / D-X1-3) | The consolidated paid plan (§18.9) and its one hard cap | PO decision |
+| D-V12-2 (new) | P-X2-1: bound the capability read on the live call (e.g. 800 ms, then proceed without gated actions) | PO decision; not implemented |
+| D-V12-3 (new) | Whether X2-05 (an in-word opener withholds the rest) is acceptable Task 9 behaviour on calls | Task 9's owner; not changed here |
+
+**Candidate amendments:** A-1 … A-14 as listed in §10 and §17.9. v1.2 adds no amendment. The integration correction
+(§18.2) is inside Task 9's own contract: rule 3 already drops an unclosed marker.
+
+### 18.8 Copy Gate wording (PROPOSED; none approved; no new audio recorded)
+
+| Row | Arabic | English |
+| --- | --- | --- |
+| V91-01 (visible; implemented, unapproved) | «توقّف الصوت قبل نهاية الرد. الرد كامل مكتوب أعلاه.» | "The audio stopped before the end of the reply. The full reply is written above." |
+| V91-02 (visible; not implemented) | «تعذّر بدء المكالمة. يمكنك المحاولة مرة أخرى أو المتابعة كتابةً.» | "The call couldn't start. You can try again or keep going in writing." |
+| V91-03 (visible; not implemented; the alternative is to keep LCE-20) | «انقطع الاتصال ولم نتمكن من استعادته. يمكنك بدء مكالمة جديدة أو المتابعة كتابةً.» | "The connection was lost and couldn't be restored. You can start a new call or keep going in writing." |
+| CALL-R-01 (spoken; review) | current: «معلش، حصلت مشكلة في الاتصال لحظة.» → proposed: «معلش، حصلت مشكلة عندي لحظة.» | proposed English line: "Sorry, something went wrong on my side for a moment." (English calls today say CALL-R-EN, F-01's "The spoken reply couldn't be completed. Writing is available.") |
+
+- The proposed CALL-R-01 does not blame the person's connection. It is also true when the voice provider failed on a
+  healthy network.
+- V91-03 names the connection only where the connection was in fact lost.
+- Adopting either spoken line needs newly recorded audio, which needs separate authorization. None was recorded.
+
+### 18.9 Consolidated paid plan (PROPOSED; nothing run; supersedes §17.6)
+
+**What C was.** §17.6's C was an **alternative** packaging of A and B, not an additional run. A and B overlap in nothing:
+A exercises the brain, and B exercises speech. C's USD 1.00 shared cap was below A's and B's worst cases together
+(USD 2.00), so it could have stopped B part-way. C is withdrawn. The plan is one session in two phases under one hard cap.
+
+| | Phase A — Luna stall rate | Phase B — Gemini TTS pacing |
+| --- | --- | --- |
+| Count | 300 live-route attempts, production bounds | 3 calls × 20 exchanges, 3 – 6 segments (180 – 360 requests); attempt cap 400 |
+| Pacing | One at a time, ≥ 3 s apart, in three blocks of 100 with a check after each (~20 min) | One call at a time, one exchange every ~8 s, production segment concurrency 2 (~8 min) |
+| Expected cost | ≈ USD 0.05 (300 × ~USD 0.00015 typical, plus stalled attempts) | ≈ USD 0.30 (60 replies × ~USD 0.0046, Task 8's measured per-reply speech, plus retries) |
+| Worst cost | USD 0.72 (300 × USD 0.0024 at reservation) | USD 1.28 (400 × USD 0.0032 list) |
+| Subcap | USD 0.75 | USD 1.25 |
+
+**Hard cap: USD 2.00 for the whole session**, enforced in a preload before any byte leaves. Expected total ≈ USD 0.35.
+
+**Stop conditions:**
+- the hard cap or a phase subcap is reached;
+- any 401 / 403 / quota / billing error;
+- any request outside the host allowlist;
+- any breaker opening in B;
+- more than 5 stalls in A's first 100 (a review point, not an assumed rate).
+
+**The 2 / 22 sample.** The earlier observation (2 stalls in 22; 95 % CI 1.1 – 29 %) is **not** used as a rate. 300
+attempts make either outcome informative:
+- zero stalls bounds the rate below 1 %;
+- a rate near 9 % would be measured to roughly ± 3 %.
+
+**Also:** Task 9's paid authorization is not used. No execution is requested here.
+
+### 18.10 Device and iOS procedures (prepared; not run; the phone is not requested)
+
+**Session 1 — HONOR, one sitting** (dev build of the integrated candidate; synthetic recognizer; fake synthesis unless
+paid TTS is separately authorized; every tap guarded against heads-up notifications):
+1. **VOICE-12** (§12.1): 10 commits without a phone barge-in. No closed reply plays, and `staleReplyCut` equals the
+   server-side closes.
+2. **Cross-epoch cancellation:** drop Wi-Fi mid-reply, resume, then commit. The old epoch's audio never plays (A-13).
+3. **Recording and heard marks:** after steps 1 – 2, the QANDEEL track equals the confirmed packets, and Replay shows the
+   heard text only.
+4. **Action markers:** ask QANDEEL to open My World and to change a preference.
+   - The words are spoken whole.
+   - No marker text is shown, spoken or replayed.
+   - The action is offered only after a COMPLETE reply. Repeat with a barge-in: the action is not offered.
+5. **Evidence:** screen recording, content-free logcat counters, the server's heard marks and the 0233 delivery read.
+
+**Session 2 — iOS simulator under load** (CI-04's gate with R-7; GitHub simulator run only when authorized):
+1. Load the host (CPU stress to load average ≥ 100), or delay HELLO by more than 3 s with the silence-window test hook.
+2. Start 20 calls. The pass conditions are §12.2's, read from `app-log.status`, `connection-shut`, `call-signal` and the
+   call trace (§18.3).
+3. In the same run:
+   - one refusal (the call ends, with the notice);
+   - one intentional end (`stopped: NO`);
+   - one ACTIVE drop and resume.
+
+### 18.11 Commits and the post-Task-9 integration plan (directive §11)
+
+**v1.2 commits on `recovery/call-reliability-closure-01`:**
+
+| Commit | Content |
+| --- | --- |
+| `99062d52` | R-7 (§18.3) |
+| `51f77483` | The measured Gemini elapsed recovery, G0 – G6, and the fake server's `reset()` |
+| `4afecbd3` | Luna R10 / R11 (healthy slow, healthy long) |
+| this change | §18, the backlog progress notes (VOICE-10, VOICE-13, CI-04) and the locators |
+
+**Scratch integration commits (local only):**
+- `4c09e51b`: the merge.
+- `f9481d63`: the T91-X2 spec, plus the output-bound-inside-a-marker correction.
+- Then the merge of the commits above.
+
+**Plan after Task 9 merges (no CI churn):**
+1. Merge Task 9.1's head into the new `main`, and carry `f9481d63`'s correction and spec into that same change.
+2. Compare the tree with the scratch candidate's tree. If they are equal, the verification in §18.12 stands. If they are
+   not, rerun the full suites on the new tree before any push.
+3. Run the governance contract.
+4. Push once. Read CI once. Rerun nothing without approval.
+
+### 18.12 Final local verification on the stable candidate
+
+The results are recorded in the closing commit of this section's update. See the next subsection when it is present.

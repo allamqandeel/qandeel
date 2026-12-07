@@ -4493,6 +4493,15 @@ admitted. The Product Owner accepted it as an exception for Task 7's merge only:
   app must show S-FAR-TAP, S-TAP, S-EXPANDED, S-SOURCES, S-CONV-ENTRY and S-LAND passing on iPhone 17 in both ar and en.
 The status is unchanged.
 
+- **Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, Directive v1.2, 2026-12-08; local only, not
+  pushed; no field changed; ownership unchanged; [record §18.3](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md)).**
+  - The live-call gate's client log collector read zero entries from `log show --start`. It now reads the app's
+    process with `--info --last` and writes an exit / entry-count status file and a SpringBoard canary, so an empty log
+    is told apart from a silent app.
+  - The proof server records each connection close (code, phase, epoch), each lifecycle signal, and the app's own call
+    trace (stage, notice, an unchosen end; closed enumerations, loopback only).
+  - No assertion was weakened; the gate's contract gains seven plants. No CI run. No new item: `QAN-BL-VOICE-13` keeps
+    the call-start defect.
 - **Progress note (`VOICE-RECOVERY` (`RECOVERY-01` Task 8, the Final Completion & Critical Call Continuity Directive, 2026-12-07; effective from the merge of its pull request); no field changed).**
   - Pull request #429 (Task 7's post-merge closure) was merged as `9277ec39` with the World gate's remaining cases
     recorded as exceptions (S-LAND, S-FAR-TAP and an XCTest setup failure on iPhone 17; the SE `p-door` hang; one flaky
@@ -4754,6 +4763,8 @@ and before Task 10; status `OPEN — UNASSIGNED` → `DEFERRED — OWNED`. Sever
 *Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, 2026-12-07; local only, not pushed; not a disposition):* implemented locally ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §2, §4.3, §5, §8): a shared backoff with jitter honouring Retry-After; call segments retry inside 3 s / 7 s budgets with the slot released between attempts; 429 no longer opens the breaker; the SPEECH line follows speech lost part-way; voice notes record WITHHELD_TAIL when audio stops short; `VOICE_LIVE_CALL_TURN` and `VOICE_LIVE_REPLY` are now in the operational-outcome relation. All values are PROPOSED (candidate amendments A-1, A-2, A-6). Status unchanged; it stays a mandatory release-readiness blocker. Open: the paid validation (record §13, not authorized) and decisions D-T91-2..5.
 
 *Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, Directive v1.1 and the T91-X1 evidence review, 2026-12-07; local only, not pushed; not a disposition):* the speech recovery is extended locally ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §17.2 – §17.4): a segment past the audio's end is never retried (R-3); Listen and voice notes give their slot back during a backoff (R-2); a dead-account failure (401 / 403 / 404, a per-day-quota or billing 429) is permanent, never retried and counted toward the breaker (D-T91-4); the breaker's open period and two-call fairness are proven at production limits (T91-X4). The call's brain keeps 2 000 / 5 000 ms and replaces a first-token stall with one fresh request (T91-X1, A-9), proven through the real OpenAI SDK and a real socket on the production call path; the earlier 4 000 / 7 000 ms proposal is withdrawn. All PROPOSED. Status unchanged; it stays a mandatory release-readiness blocker. Open: D-T91-2..5, D-X1-1..3 and the paid validation (record §17.6, not authorized).
+
+*Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, Directive v1.2, 2026-12-08; local only, not pushed; not a disposition):* the elapsed speech recovery was measured on the production route (the real adapter, admission, bounds and pauses against a loopback provider; [record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §18.6). In every injected case the recovery line arrived 1.0 – 4.3 s after the reply's text, inside §17.3's theoretical 9.42 s, because a timed-out request is never retried. A breaker opened by repeated failures makes the next reply say the line at once, with no provider request. No call was left silent or stranded. Status unchanged; the paid validation stays unauthorized.
 
 ### `QAN-BL-MOB-06` — Replay Stage Residual Stalls: 0 – 2 Stage Stalls of 66.6 – 99.9 ms per Playthrough on HONOR During Audio Playback (H-6, Cause Not Established)
 
@@ -7206,6 +7217,8 @@ authorizes implementation (BG-07).
 *Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, 2026-12-07; local only, not pushed; not a disposition):* the cause is demonstrated and corrected locally ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §2, §4.1): the client set its resume flag when a socket opened, not when the server began the call, so a socket lost before HELLO was retried as a resume of a call 0189 never began (`NOT_FOUND` → 4004 → end). A new socket now begins again until a STATE arrives. Negative control: 5 of 6 tests fail without the fix. Status unchanged. Open: the gate log collector repair and the iOS-simulator proof under load (record §12.2).
 
 *Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, Directive v1.1 and the T91-X1 evidence review, 2026-12-07; local only, not pushed; not a disposition):* a connection lost while the call is CONNECTING now holds the call for its 15 s connect deadline, so the same phone resumes it; a phone that never returns is ended FAILED by the authority (R-5; [Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §17.2, §17.4; 0189 unchanged, proven on real PostgreSQL 5 / 5). The gate log collector's `getpwuid_r` is a benign warning; its real symptom (zero entries) is diagnosed for `QAN-BL-CI-04` (R-7). Status unchanged. Open: the iOS-simulator proof under load.
+
+*Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, Directive v1.2, 2026-12-08; local only, not pushed; not a disposition):* the iOS Targeted Gate's evidence can now tell how a call started, failed, resumed and ended (R-7). The collector correction is recorded under `QAN-BL-CI-04`, whose ownership is unchanged (record §18.3). The simulator proof under load is prepared (record §18.10), not run. Status unchanged.
 
 ---
 
