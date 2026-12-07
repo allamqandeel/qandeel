@@ -4467,6 +4467,22 @@ status is unchanged.
     landed where touched.
 The status is unchanged.
 
+*Progress note (`COSMOS-CAMERA-MOTION-UNIFICATION-01`, `RECOVERY-01` Task 7, merged as `a0e263a3` under the Product
+Owner's conditional merge authorization, 2026-12-07; [record](e2e/QANDEEL_COSMOS_CAMERA_MOTION_UNIFICATION_01_RECORD_v1.md)
+§7.3):* the World gate on the reviewed head `6c4093d1` (run 47693588083) is this item's residue, so no new item is
+admitted. The Product Owner accepted it as an exception for Task 7's merge only:
+- **iPhone 17 ar:** S-TAP FAIL ("tap 1 neither opened the detail sheet nor disclosed a deeper depth", tap 1 at 113,395);
+  S-EXPANDED, S-SOURCES and S-CONV-ENTRY NOT TESTED. The same tap point passed in three earlier jobs; Maestro logged
+  `GL pipe is running in software mode` during that tap. S-LAND passed, with the sheet expanded in landscape.
+- **iPhone 17 en:** an INFRASTRUCTURE simulator-boot event; S-FAR-TAP and S-LAND NOT TESTED ("the Shared Fixture Map World
+  did not open"); the XCUITest gesture step CANCELLED at the job's time bound. Its other 14 cases reported PASS; the job
+  is not counted as a clean gate pass.
+- **Supporting evidence, not an iOS pass:** the same five Shared cases passed on the Android emulator in ar and en with a
+  proof build of `6c4093d1`, and the tap path is unchanged by the task.
+- **Carried obligation (this item's reopen condition):** the next iOS World Gate run on a change that touches the mobile
+  app must show S-FAR-TAP, S-TAP, S-EXPANDED, S-SOURCES, S-CONV-ENTRY and S-LAND passing on iPhone 17 in both ar and en.
+The status is unchanged.
+
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
 - **Title / Finding:** the teardown of `apps/api/scripts/s8b-05-cp2-spoken-turn-synthetic-proof.ts`
@@ -9379,8 +9395,12 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
 
 ### `COSMOS-CAMERA-MOTION-UNIFICATION-01` — the closing change (`RECOVERY-01` Task 7, the Product Owner's Authorized Implementation Directive, 2026-12-06; effective from the merge of its pull request)
 
-- **Lifecycle:** `CLOSED / READY FOR PO MERGE DECISION` on one Draft pull request, not merged. The Product Owner's merge is
-  the acceptance ([record](e2e/QANDEEL_COSMOS_CAMERA_MOTION_UNIFICATION_01_RECORD_v1.md)).
+- **Lifecycle:** `CLOSED / MERGED` — pull request #428 merged as `a0e263a3` on 2026-12-07 under the Product Owner's
+  conditional merge authorization (the reviewed head `6c4093d1`, unchanged; not deployed). It was `CLOSED / READY FOR PO
+  MERGE DECISION` before ([record](e2e/QANDEEL_COSMOS_CAMERA_MOTION_UNIFICATION_01_RECORD_v1.md)).
+- **Post-merge closure change (2026-12-07):** the Copy Gate's two Guided view rows APPROVED; review L10 ACCEPTED (guided acts
+  go through T-07's canonical navigation), with its production-runtime Back test; the iOS World gate exception recorded
+  under `QAN-BL-CI-04` (no new item). No recount change.
 - **Inherited (BG-05):** none. Task 6's closing change left Task 7 no item.
 - **Task 5's camera obligations** (roadmap obligations, not backlog items; the SEMANTIC-ZOOM-RICHNESS-01 record §11.5,
   §11.7, §11.8): the rung clip kept; Replay's evidence selection at SP done; the video's mid-zoom label framing done
@@ -9391,10 +9411,10 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
   - the Replay free camera resets when the world unmounts;
   - FULL scope approaches an old topic at its first disclosure (v1.2, unchanged);
   - the Replay rejoin runs on the JS thread;
-  - the two Guided view Copy Gate rows are PROPOSED, for the Product Owner's approval on the pull request;
+  - the two Guided view Copy Gate rows were PROPOSED (APPROVED by the Product Owner on 2026-12-07);
   - pinch through adb is not testable on the emulator;
   - the tuning constants are PROPOSED values;
-  - the independent review's LOW findings L2 – L8 (record §8 item 9), and L10 stated for the Product Owner's decision.
+  - the independent review's LOW findings L2 – L8 (record §8 item 9), and L10 (ACCEPTED by the Product Owner on 2026-12-07).
   A live guided move on a physical phone during a real call falls inside `QANDEEL-REAL-EXPERIENCE-02`'s existing scope
   (NAV-05's live natural call), so no second item.
 - **Unchanged:** `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`), a separate CRITICAL open release blocker, not touched;
@@ -9492,7 +9512,7 @@ Inherited after T-12 closure reconciliation:
 | `PUB-REV-01 — Published Topic Revisions & Version-Continuous Public Discussion` | `QAN-BL-PUB-REV-01` (`PRE-LAUNCH BLOCKER`; admitted by S8A-05's closing change at the Product Owner's designation, 2026-10-27; must be done and tested before Stage 9 opens production publishing) |
 | `LA-VIS-01 — Living Analysis graphics-only fidelity upgrade` | none — no item names it; `QAN-BL-VIS-01` observed and left `OPEN — UNASSIGNED` (not closed by LA-VIS-01); `QAN-BL-CW-03` left `DEFERRED — OWNED`, unchanged; none admitted |
 | `CROSS-TOPIC-KNOWLEDGE-LINKS-01 — Knowledge Across Conversations, Topics and Time` | `QAN-BL-INTEL-09` (admitted by `LIVE-KNOWLEDGE-MOTION-01`; included in this contract, D-CTKL-01). *CP-1 (2026-12-03; local; effective from the merge of its pull request):* admitted `QAN-BL-INTEL-10`; evidence appended to `QAN-BL-CTX-01`; `QAN-BL-VIS-05` is re-owned to `CTKL-01/SRS` at `SEMANTIC-ZOOM-RICHNESS-01`'s closure (D-CTKL-02). *Targeted completion (2026-12-04; local; the Product Owner's CP-1 Conditional Acceptance, engineering only):* evidence appended to `QAN-BL-CTX-01` (the retrieval portion addressed, the residual with its owner), `QAN-BL-INTEL-09` and `QAN-BL-INTEL-10` (conditional; open until CP-2's integrated evidence); none admitted, none tombstoned. *Overnight Review (2026-12-05; local):* admitted `QAN-BL-INTEL-11` and `QAN-BL-INTEL-12`. *Final Corrective Execution and the Analysis Execution Architecture correction (2026-12-05; local; not the closing change):* admitted `QAN-BL-INTEL-13` (CRITICAL — ACTIVE TASK 6 CLOSURE BLOCKER — OWNED BY CROSS-TOPIC-KNOWLEDGE-LINKS-01); `QAN-BL-INTEL-11` re-owned to this task (QIR-004 Amendment A3); none tombstoned. *Task 6 Final Consolidated Completion (2026-12-06; local; not the closing change):* admitted `QAN-BL-INTEL-14` – `QAN-BL-INTEL-20`, `QAN-BL-PROD-13` and `QAN-BL-CI-08` – `QAN-BL-CI-10`; evidence appended to `QAN-BL-INTEL-13`, which stays ACTIVE (CRITICAL, the Task 6 closure blocker); none tombstoned. *The closing change (2026-12-06; Draft PR #427, effective from its merge):* tombstoned `QAN-BL-INTEL-09` – `QAN-BL-INTEL-14` and `QAN-BL-INTEL-17` – `QAN-BL-INTEL-19`; re-owned `QAN-BL-INTEL-16` (Stage 9), `QAN-BL-INTEL-20` and `QAN-BL-VIS-05` (`UNASSIGNED`, `VALIDATION — OPEN`); `QAN-BL-INTEL-15` stays `OPEN — UNASSIGNED`; none admitted; `QAN-BL-INTEL-07` untouched |
-| `COSMOS-CAMERA-MOTION-UNIFICATION-01 — One Camera Foundation for Live, Replay and Exported Video` (`RECOVERY-01` Task 7) | none (Task 6's closing change left Task 7 no item). *The closing change (2026-12-06; one Draft pull request, effective from its merge):* none admitted, none tombstoned, none re-owned; Task 5's three camera obligations dispositioned (record §5); `QAN-BL-INTEL-07` untouched |
+| `COSMOS-CAMERA-MOTION-UNIFICATION-01 — One Camera Foundation for Live, Replay and Exported Video` (`RECOVERY-01` Task 7) | none (Task 6's closing change left Task 7 no item). *The closing change (2026-12-06; one Draft pull request, effective from its merge):* none admitted, none tombstoned, none re-owned; Task 5's three camera obligations dispositioned (record §5); `QAN-BL-INTEL-07` untouched. *Merged as `a0e263a3` (PR #428, 2026-12-07); the post-merge closure change adds a progress note to `QAN-BL-CI-04` (the iOS World gate exception) and changes no count* |
 | `PROD-RETRY-01 — Data API 40001 Retry Hazard Closure` | `QAN-BL-PROD-06` — scope amended and resolved in the repository (migration `0150`); re-owned by its closing change to `HOSTED-DEPLOY-01` (not tombstoned: `0150` is not deployed); admitted `QAN-BL-PROD-07` |
 | `HOSTED-DEPLOY-01 — Hosted Database Catch-up Deployment & Data API Retry Gate` | `QAN-BL-PROD-06` — the hosted deployment gate; closes only on evidence read on the hosted project itself; `QAN-BL-PROD-08` (admitted by S6-06 CP1; listed here by ACCT-DEL-01); `QAN-BL-PROD-09` (admitted by ACCT-DEL-01's closing change, 2026-10-17, at the Product Owner's direction: a **mandatory condition** — no World opens in production without an automated, fail-closed account-deletion coverage check read on the hosted project); `QAN-BL-PROD-10` (admitted by S6-07's closing change, 2026-10-18: a photo object lost from the store blocks its owner's export bundle); `QAN-BL-PROD-11` (admitted by S8B-07 CP1-B, 2026-11-08; listed here by S8B-07 R-5; narrowed by R-5 to the `TRANSIENT_HANDOVER_DEGRADED` receiver and its alert); `QAN-BL-PROD-12` (admitted by S8B-07 R-5, 2026-11-09: V-24b under CP2-A's real video load, V-35b, Replay / Live Voice pool isolation and the Replay pool's general alerts) |
 | `PROD-RETRY-02 — Post-v16 Data API Retry Semantics` | `QAN-BL-PROD-07` |

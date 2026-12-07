@@ -1,8 +1,12 @@
 # QANDEEL COSMOS-CAMERA-MOTION-UNIFICATION-01 — One Camera Foundation for Live, Replay and Exported Video: Implementation Record v1
 
-**Status:** `CLOSED / READY FOR PO MERGE DECISION — NOT MERGED / NOT DEPLOYED (one Draft pull request; the Product Owner's
-merge is the acceptance) — RECOVERY-01 TASK 7 (2026-12-06): WP-A, WP-B and WP-C delivered on one branch; the backlog
-reconciled (§9); CI evidence for the pushed head is in the final report and on the pull request.`
+**Status:** `CLOSED / MERGED — NOT DEPLOYED — RECOVERY-01 TASK 7: pull request #428 merged as a0e263a3 on 2026-12-07 under
+the Product Owner's conditional merge authorization (the reviewed head 6c4093d1, unchanged); the Copy Gate APPROVED, review
+L10 ACCEPTED, the iOS World gate exception recorded (§7.3); the post-merge closure change is §13.`
+
+**Lifecycle history (kept as written):** `CLOSED / READY FOR PO MERGE DECISION — NOT MERGED / NOT DEPLOYED (one Draft pull
+request; the Product Owner's merge is the acceptance) — RECOVERY-01 TASK 7 (2026-12-06): WP-A, WP-B and WP-C delivered on
+one branch; the backlog reconciled (§9); CI evidence for the pushed head is in the final report and on the pull request.`
 
 **Task (2026-12-06):** `COSMOS-CAMERA-MOTION-UNIFICATION-01` — `RECOVERY-01` Task 7, under the Product Owner's "Authorized
 Implementation Directive" of 2026-12-06 (baseline `main` `4c4102dc`). Branch `map/cosmos-camera-motion-unification-01`.
@@ -161,6 +165,42 @@ Limits:
 - **Live guidance on iOS:** the proof worlds have no live motion source, so a guided move is NOT TESTED on iOS; it is
   covered by the PRODUCTION RUNTIME jest test.
 
+### 7.3 CI results on the reviewed head `6c4093d1` and the accepted exception (2026-12-07)
+
+Recorded as actual results; nothing here is a PASS unless it says PASS. Evidence and links: the pre-merge comment on pull
+request #428 (2026-12-07).
+- **API CI:** PASS. **Mobile CI:** PASS (Android and iOS smoke, the fast mobile contract gate).
+- **iOS Replay gate:** PASS on iPhone 17 ar, iPhone 17 en and SE/16e en, with **R-FREE-CAMERA PASS ×3**.
+- **iOS World gate, SE/16e en:** PASS.
+- **iOS World gate, iPhone 17 ar** (job 146221500375):
+  - **S-TAP FAIL** — "tap 1 neither opened the detail sheet nor disclosed a deeper depth" (tap 1 at 113,395, still Far).
+  - **S-EXPANDED, S-SOURCES, S-CONV-ENTRY NOT TESTED** (they depend on S-TAP).
+  - **The Arabic S-LAND follow-up carried from PR #427: PASS** (the sheet expanded in landscape, «تصغير التفاصيل»).
+  - Every other case PASS; the XCUITest gesture step `TEST EXECUTE SUCCEEDED`.
+- **iOS World gate, iPhone 17 en** (job 146221500397): an INFRASTRUCTURE simulator-boot event; **S-FAR-TAP and S-LAND NOT
+  TESTED** ("the Shared Fixture Map World did not open"); the XCUITest gesture step **CANCELLED** at the job's time bound.
+  Its other 14 cases reported PASS (S-TAP, S-EXPANDED, S-SOURCES and S-CONV-ENTRY among them); the job is not counted as a
+  clean gate pass.
+
+**Targeted verification (the Product Owner's directive of 2026-12-07; GitHub CI not restarted):**
+- **S-TAP diagnosis:** the same node core passed in jobs 145803660049, 145967705583 and 146078085788; the screenshots before
+  and after tap 1 are identical; Maestro logged `GL pipe is running in software mode` during that tap only. A lagging
+  simulator can carry a touch past the tap gesture's 400 ms `maxDuration`.
+- **Code against `main`:** the tap gesture and handler are unchanged; the Shared surface never passes `guided`, so
+  `takeCamera` / `onGestureStart` are inert there; `beginGesture` only interrupts a fly Shared cannot have; the label
+  legibility factor applies only while flying.
+- **Targeted Shared jest:** 28 / 28 suites, 326 tests PASS.
+- **L10:** the production-runtime test added in §13 (4 / 4 in its file).
+- **Android emulator (EMULATOR evidence, not iOS):** a proof build of `6c4093d1` (sha256 `d8a15360…`), the gate's deep link,
+  fixture World and node finder: S-FAR-TAP, S-TAP (two taps Far → Mid → Near, then the sheet), S-EXPANDED, S-SOURCES (first
+  row «أنت» / "You") and S-CONV-ENTRY all PASS, in ar and in en.
+
+**Accepted exception (the Product Owner, 2026-12-07):** the iPhone 17 ar and en World gate results above, for this merge
+only. Scope: the Shared World entry and detail-sheet path on iPhone 17. Branch protection, acceptance criteria and test
+coverage are unchanged. **Carried obligation:** the next iOS World Gate run on a change touching the mobile app must show
+S-FAR-TAP, S-TAP, S-EXPANDED, S-SOURCES, S-CONV-ENTRY and S-LAND passing on iPhone 17 in both ar and en; recorded under
+`QAN-BL-CI-04` (progress note), no new item.
+
 ## 8. Remaining imperfections and their disposition (AC-18)
 
 All are non-critical under the directive's §15 stop rule; none is a deferral to a named future task unless stated.
@@ -173,9 +213,8 @@ All are non-critical under the directive's §15 stop rule; none is a deferral to
    unchanged). Accepted.
 4. **The Replay rejoin runs on the JS thread** (700 ms via `requestAnimationFrame`), not as a worklet. Accepted: brief, and
    cancelled by any new gesture.
-5. **Copy Gate open (merge condition):** «العرض الموجَّه» / "Guided view" and their accessibility hints are PROPOSED
-   (`camera-motion/copy.ts`, 2 rows); the chip is mounted in production code, so the Product Owner's approval of these
-   two rows is a condition of merge, requested on the pull request.
+5. **Copy Gate — CLOSED, APPROVED by the Product Owner on 2026-12-07:** «العرض الموجَّه» / "Guided view" and their
+   accessibility hints (`camera-motion/copy.ts`, 2 rows; its gate constant updated in §13).
 6. **Live guidance has no physical-device or iOS run**; a real call that commits knowledge on a phone is the scope of
    `QANDEEL-REAL-EXPERIENCE-02` (already holding NAV-05's live natural call), so no new item is admitted.
 7. **Pinch through adb is NOT TESTED** on the emulator (adb has no two-finger input); pinch is covered by component tests.
@@ -187,9 +226,10 @@ All are non-critical under the directive's §15 stop rule; none is a deferral to
    the 8-point pan activation window (L5, a race settles already had); a Replay gesture re-renders the frame on the JS
    thread (L6, no per-frame budget evidence); the Replay free camera neither springs back to a rung nor is bounded
    (L7); the Replay chip is placed by language, not by layout direction (L8, the CosmosProofRoot convention).
-10. **For the Product Owner's decision (review L10):** guided acts go through the owner's canonical acts, so the T-07
-    journey and history record them like the person's ZOOM_SEMANTIC / PAN acts. This is what "through the owner's
-    canonical acts" implies; it is stated here so it is a conscious choice.
+10. **Review L10 — ACCEPTED by the Product Owner on 2026-12-07:** guided acts go through the owner's canonical acts, so the
+    T-07 journey and history record them like the person's ZOOM_SEMANTIC / PAN acts. The targeted test (§13) proves they
+    are camera acts only (never an inspection or a direct jump, so they never begin or end a journey), Back is exactly one
+    depth up, and guidance does not take the camera back.
 
 ### 8.1 Independent review
 
@@ -206,8 +246,8 @@ non-guided worlds are unchanged. Fixed in this change:
 - **L1 — stale chip after an owner change.** The chip state is keyed by its director.
 - **L9 — loose contract exemption.** The s7-03 contract now requires `.runOnJS(true)` in every gesture chain the stage
   builds (proved to fail when one chain lacks it).
-- **M1 — Copy Gate.** Not a code defect: the two rows stay PROPOSED and **closing the Copy Gate is a merge condition**
-  stated on the pull request (item 5 above).
+- **M1 — Copy Gate.** Not a code defect: the two rows were PROPOSED and closing the Copy Gate was a merge condition; the
+  Product Owner approved them on 2026-12-07 (item 5 above).
 
 ## 9. Backlog reconciliation (BG-08)
 
@@ -245,5 +285,27 @@ non-guided worlds are unchanged. Fixed in this change:
 
 ## 12. Not done (by the directive)
 
-No merge, no branch-protection change, no deployment; Tasks 8–10 not started; no Luna / provider / embedding / memory /
+No merge by the task itself (the Product Owner authorized it, §13), no branch-protection change, no deployment; Tasks 8–10
+not started; no Luna / provider / embedding / memory /
 voice / identity change; no new rendering engine, cinematic editor or visual redesign.
+
+## 13. Merge and post-merge closure (2026-12-07)
+
+- **Merge:** pull request #428 squash-merged as `a0e263a3` (parent `4c4102dc`) at 2026-12-07T01:38Z, under the Product
+  Owner's "Final Targeted Verification & Conditional Merge Authorization" (Outcome A). The reviewed head `6c4093d1` was
+  merged unchanged (Option A): no pre-merge push, no CI rerun. **Independent check of the new `main`:** its tree
+  (`67e2f2a4`) is identical to `6c4093d1`'s, so `main` is exactly the reviewed and CI-tested tree. Branch protection
+  unchanged (none is configured on `main`).
+- **Product Owner decisions:** Copy Gate APPROVED (§8 item 5); L10 ACCEPTED (§8 item 10); the iOS World gate exception
+  accepted (§7.3).
+- **The closure change itself:**
+  - `apps/mobile/src/integration/__tests__/camera-motion-live-guided.test.tsx`: the L10 test — after a guided move, Back is
+    one depth up and guided acts are camera acts only (production runtime; 4 / 4 in the file).
+  - `camera-motion/copy.ts`: the Copy Gate constant states CLOSED with both rows approved (no copy text changed).
+  - This record, the backlog (`QAN-BL-CI-04` progress note, the Task 7 entry and lifecycle row), Current State, the
+    Project Map and the Product Roadmap. Backlog count unchanged: 148 items; 66 / 10 / 23 / 49; 2 / 77 / 61 / 8.
+- **Remaining validation obligations:** the iPhone 17 Shared World cases (§7.3, `QAN-BL-CI-04`); live guidance on a
+  physical phone during a real call (`QANDEEL-REAL-EXPERIENCE-02`); pinch on a device; the Arabic Replay free camera on a
+  device. `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`) stays an independent CRITICAL production-release blocker.
+- **Next:** Task 8 — Dynamic Voice Performance with Gemini (the roadmap's VOICE step), not started; it starts only on the
+  Product Owner's explicit authorization.

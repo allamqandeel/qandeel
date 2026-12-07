@@ -8,10 +8,11 @@
  * owner's own act, centred where the owner's target centring puts it; nothing at all moves without `guided`; and after the
  * person has taken the camera the next commit moves nothing until they ask.
  */
-import { act, cleanup, render, type RenderResult } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 
 import { project } from '../../cosmos/core/camera';
-import { CosmosWorldView, createPersonalCosmosOwner, usableCentre, viewOf, type CosmosWorldOwner } from '../../cosmos/product';
+import { COSMOS_BACK_TEST_ID, CosmosWorldView, createPersonalCosmosOwner, usableCentre, viewOf, type CosmosWorldOwner } from '../../cosmos/product';
+import type { MapActionOutcome } from '../../map/outcome';
 import { GUIDED_CAMERA_CHIP_TEST_ID } from '../../cosmos/camera-motion/GuidedCameraChip';
 import { mapProjectionRequest } from '../../map';
 import { panByTranslation, viewportEnvelope } from '../../map/camera';
@@ -62,7 +63,7 @@ afterEach(async () => {
 
 const flush = async () => { for (let n = 0; n < 6; n += 1) await settle(); };
 
-async function live() {
+async function live(onOutcome?: (outcome: MapActionOutcome) => void) {
   const h = await harness({ liveHead: server.liveHead, projection });
   harnesses.push(h);
   const signal = createManualForegroundSignal('ACTIVE');
@@ -71,7 +72,7 @@ async function live() {
     ...base, foreground: signal,
     liveDriver: { ...base.liveDriver, getStatus: () => ({ ...base.liveDriver.getStatus(), foreground: signal.current(), consecutiveFailures: 0 }) },
   };
-  const owner = createPersonalCosmosOwner({ runtime, language: 'en' });
+  const owner = createPersonalCosmosOwner({ runtime, language: 'en', onOutcome });
   owners.push(owner);
   owner.setGlass(GLASS);
   const read = async () => {
@@ -132,5 +133,27 @@ describe('COSMOS-CAMERA-MOTION-UNIFICATION-01 — the live guided camera over th
     await commitTopic(h, read, { id: 'thread-far', x: String(2 * STEP), establishedSp: 7, name: 'Travel' });
     expect([owner.getSnapshot().rung, owner.getSnapshot().camera]).toEqual([0, moved]);
     expect(view!.getByTestId(GUIDED_CAMERA_CHIP_TEST_ID)).toBeTruthy();
+  });
+
+  // Review finding L10 (PO targeted verification, 2026-12-07): guided acts are the owner's canonical acts, so they reach
+  // T-07's journey like the person's. They must not make Back surprising: the stage's Back is ONE depth up from where the
+  // camera now is (never a history replay), and a guided move is never an inspection (it cannot begin or end a journey).
+  it('after a guided move, Back is one depth up from where guidance put the camera; guided acts are camera acts only', async () => {
+    const outcomes: MapActionOutcome[] = [];
+    const { h, owner, read } = await live((outcome) => outcomes.push(outcome));
+    await mount(owner, true);
+    await commitTopic(h, read, { id: 'thread-far', x: String(2 * STEP), establishedSp: 7, name: 'Travel' });
+    expect(owner.getSnapshot().rung).toBe(1);
+    // Every act guidance made is a camera act (a semantic step or a pan): none inspects, none is a direct jump.
+    const acts = outcomes.flatMap((o) => (o.outcome === 'APPLIED' && o.entry !== null ? [o.entry.act] : []));
+    expect(acts.length).toBeGreaterThan(0);
+    for (const a of acts) expect(['ZOOM_SEMANTIC', 'PAN']).toContain(a);
+    expect(owner.getSnapshot().inspectedId ?? null).toBeNull();
+    // The person presses Back: exactly one depth up (WORLD), and guidance does not take the camera back.
+    await act(async () => { fireEvent.press(view!.getByTestId(COSMOS_BACK_TEST_ID)); await flush(); });
+    expect(owner.getSnapshot().rung).toBe(0);
+    const after = owner.getSnapshot().camera;
+    await act(async () => { await flush(); });
+    expect([owner.getSnapshot().rung, owner.getSnapshot().camera]).toEqual([0, after]);
   });
 });

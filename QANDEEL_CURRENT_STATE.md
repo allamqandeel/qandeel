@@ -1,5 +1,14 @@
 # QANDEEL — Current State
 
+> **`COSMOS-CAMERA-MOTION-UNIFICATION-01` — TASK 7 CLOSED / MERGED (2026-12-07; pull request #428 merged as `a0e263a3`; [record](docs/e2e/QANDEEL_COSMOS_CAMERA_MOTION_UNIFICATION_01_RECORD_v1.md) §7.3, §13).** Merged under the Product Owner's conditional merge authorization (Outcome A of the targeted verification): the reviewed head `6c4093d1` unchanged, no CI rerun. The new `main`'s tree is identical to the reviewed head's. Not deployed.
+>
+> - **Product Owner decisions:** the Copy Gate APPROVED («العرض الموجَّه» / "Guided view" and their accessibility hints); review L10 ACCEPTED (guided acts go through T-07's canonical navigation; Back after a guided move is one depth up, proven on the production runtime).
+> - **Accepted iOS World gate exception (this merge only; actual results kept):** iPhone 17 ar — S-TAP FAIL, S-EXPANDED / S-SOURCES / S-CONV-ENTRY NOT TESTED; iPhone 17 en — INFRASTRUCTURE simulator boot, S-FAR-TAP / S-LAND NOT TESTED, XCUITest step CANCELLED. The Android emulator passes of the same cases (ar + en) are supporting evidence, not an iOS pass.
+> - **Carried obligation:** the next iOS World Gate run on a mobile change must pass the iPhone 17 Shared World cases in ar and en (`QAN-BL-CI-04` progress note; no new item). Live guidance on a physical phone during a real call stays with `QANDEEL-REAL-EXPERIENCE-02`.
+> - **Backlog:** unchanged, 148 items; 66 / 10 / 23 / 49 by status.
+> - **`QAN-BL-INTEL-07`** (`INTEL-SEMANTIC-REVIEW-01`) stays an independent CRITICAL production-release blocker.
+> - **Next:** Task 8 — Dynamic Voice Performance with Gemini (VOICE), not started; it starts only on the Product Owner's explicit authorization.
+
 > **`COSMOS-CAMERA-MOTION-UNIFICATION-01` — TASK 7 CLOSED / READY FOR PO MERGE DECISION (2026-12-06; [record](docs/e2e/QANDEEL_COSMOS_CAMERA_MOTION_UNIFICATION_01_RECORD_v1.md)).** `RECOVERY-01` Task 7 is closed in this change, the repository's form `CLOSED / READY FOR PO MERGE DECISION`. One Draft pull request, not merged; the Product Owner's merge is the acceptance.
 >
 > - **One camera foundation** (`apps/mobile/src/cosmos/camera-motion/`: the guided path, the shots, the knowledge → shot choreography) now drives Live, the in-app Replay and the exported video. Replay's camera plan is **v1.3** (bit-identical to v1.2 where no new rule applies); its schedule is computed on one reference view, so app and video match.
@@ -11,7 +20,7 @@
 > - **`QAN-BL-INTEL-07`** (`INTEL-SEMANTIC-REVIEW-01`) stays a separate CRITICAL open release blocker.
 > - **No** server, provider, memory, voice or identity change; no paid model use; nothing deployed. Tasks 8 – 10 are not started.
 >
-> Not merged.
+> Not merged. *(Superseded 2026-12-07: merged as `a0e263a3`, above.)*
 
 > **`CROSS-TOPIC-KNOWLEDGE-LINKS-01` — TASK 6 CLOSED / READY FOR PO MERGE DECISION — THE FINAL PRODUCT OUTCOME CORRECTION (2026-12-06; [record](docs/e2e/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_RECORD_v1.md) §20; [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_CROSS_TOPIC_KNOWLEDGE_LINKS_01_CONTROLLED_AMENDMENT_v1.0.md) C-20, §5.13).** `RECOVERY-01` Task 6 is closed in this change, the repository's form `CLOSED / READY FOR PO MERGE DECISION`. It is Draft pull request #427, not merged; the Product Owner's merge is the acceptance.
 >
