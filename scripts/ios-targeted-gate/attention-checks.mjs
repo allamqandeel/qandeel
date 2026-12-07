@@ -16,8 +16,10 @@
 //   cosmos <sinceAt>           after <sinceAt>: the production Personal owner (the probe's mirror) compiled a stage with a mark
 //                              whose digest differs from the last stage it compiled without one
 //   cleanup <sinceAt>          the phone holds no mark and its latest stage has none; its last mark left either with the
-//                              database's latest event (open set empty) or, after <sinceAt> (the end), with the call no
-//                              longer ACTIVE - never dropped while ACTIVE without that event
+//                              database's latest event (open set empty), with the database's own earlier event (the lane
+//                              SENT, by the time the phone applied it, a frame at exactly that seq leaving nothing open),
+//                              or, after <sinceAt> (the end), with the call no longer ACTIVE - never dropped while ACTIVE
+//                              without such an event
 import { readFileSync } from 'node:fs';
 
 const [file, attentionFile, check, ...args] = process.argv.slice(2);
@@ -103,14 +105,25 @@ switch (check) {
     const removal = lastHolding < 0 ? null : rows[lastHolding + 1] ?? null;
     const byDatabase = removal !== null && removal.row === 'applied' && removal.seq > rows[lastHolding].seq
       && removal.seq === a.lastSeq && openTotal(a) === 0;
+    // RECOVERY-01 Task 9.1 (QAN-BL-CI-11): the database's own removal need not be its LATEST event. Later events may open
+    // and close marks while ITG-08 withholds their frames, so the phone never holds them. The removal is the database's
+    // when the lane SENT, on the call's connection and no later than the phone applied it, a frame at exactly the removal's
+    // seq that leaves nothing open: a STATE with 0 entries, or an EVENT WITHDRAW / EXPIRED. A drop with no such frame, a
+    // frame that still held entries, a tick with no new seq, a frame sent after the drop and a kept mark all still fail.
+    const frame = removal === null || removal.row !== 'applied' || removal.seq <= rows[lastHolding].seq ? undefined
+      : sent('STATE').concat(sent('EVENT')).find((e) => e.seq === removal.seq && e.sentAt <= when(removal)
+        && ((e.frame === 'STATE' && e.entries === 0) || (e.frame === 'EVENT' && (e.op === 'WITHDRAW' || e.op === 'EXPIRED'))));
+    const byEarlierEvent = !byDatabase && frame !== undefined;
     const byEnd = removal !== null && removal.stage !== 'ACTIVE' && when(removal) > sinceAt;
     const how = lastHolding < 0 ? 'never held a mark'
       : removal === null ? `still holds the mark(s) seen at seq ${rows[lastHolding].seq}`
         : byDatabase ? `its last mark left with the database's latest event (seq ${removal.seq}, open ${openTotal(a)}) at the call's ${removal.stage}, ${fromEnd(removal)}`
+          : byEarlierEvent ? `its last mark left with the database's event at seq ${removal.seq} (${frame.frame}${frame.op ? ` ${frame.op}` : `, ${frame.entries} entries`}, `
+            + `sent on epoch ${frame.epoch} ${when(removal) - frame.sentAt} ms before applied; lastSeq ${a.lastSeq}, open ${openTotal(a)}) at the call's ${removal.stage}, ${fromEnd(removal)}`
           : byEnd ? `its last mark was dropped at the call's ${removal.stage}, ${fromEnd(removal)}`
-            : `its last mark was dropped at the call's ${removal.stage} at seq ${removal.seq} (${removal.row}) without the database's latest event (lastSeq ${a.lastSeq}, open ${openTotal(a)})`;
+            : `its last mark was dropped at the call's ${removal.stage} at seq ${removal.seq} (${removal.row}) without the database's latest event (lastSeq ${a.lastSeq}, open ${openTotal(a)}) or a frame the lane sent at that seq leaving nothing open`;
     const phone = last === null ? 'applied nothing' : `holds ${last.marks} mark(s), ${how}`;
-    done(last !== null && last.marks === 0 && stage !== null && stage.marks === 0 && (lastHolding < 0 || byDatabase || byEnd),
+    done(last !== null && last.marks === 0 && stage !== null && stage.marks === 0 && (lastHolding < 0 || byDatabase || byEarlierEvent || byEnd),
       `phone: ${phone}; stage: ${stage === null ? 'never compiled' : `${stage.digest} with ${stage.marks} mark(s)`}`);
     break;
   }

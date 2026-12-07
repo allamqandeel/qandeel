@@ -414,3 +414,51 @@ test("ITG-09's cleanup check correlates the actual mark removal, and still refus
     removeHarnessMirror(mirror);
   }
 });
+
+// RECOVERY-01 Task 9.1 (QAN-BL-CI-11; Task 9 record §18.4.3, run 47917666161 on 78e7be55): the USER half's settlement
+// expired the last mark at seq 6 (the lane SENT a STATE with 0 entries on the live connection; the phone applied it 6 ms
+// later). Seq 7 – 9 were opened and closed while ITG-08 withheld their frames, and seq 10 expired again after the restore,
+// so the removal was the database's own but not its LATEST event, and the check refused it. A removal is now also the
+// database's when the lane SENT, no later than the phone applied it, a frame at exactly that seq that leaves nothing open.
+test("ITG-09's cleanup accepts the database's own earlier removal only with the frame that made it, and still refuses every drop without one", () => {
+  const END = 2_000_000;
+  const mirror = createHarnessMirror('qandeel-itg09-earlier-');
+  const checker = fileURLToPath(new URL(`../${CHECKS}`, import.meta.url));
+  const row = (kind, phoneAt, seq, marks, stage, at = phoneAt + 80) => ({ at, kind: 'probe', row: kind, phoneAt, seq, marks, digest: kind === 'digest' ? `d${marks}` : null, stage });
+  const frame = (seq, sentAt, extra) => ({ at: sentAt, kind: 'attention-sent', epoch: 4, sentAt, seq, delivery: 'SENT', ...extra });
+  const removedAt = END - 64_000;
+  const before = [row('applied', END - 80_000, 5, 1, 'ACTIVE'), row('tick', END - 70_000, 5, 1, 'ACTIVE')];
+  const after = [row('applied', removedAt, 6, 0, 'ACTIVE'), row('tick', END - 20_000, 6, 0, 'ACTIVE'), row('tick', END - 3_000, 10, 0, 'ACTIVE'),
+    row('tick', END + 650, 10, 0, 'ENDING'), row('digest', END + 5_900, 0, 0, 'IDLE')];
+  const emptied = frame(6, removedAt - 6, { frame: 'STATE', entries: 0 });
+  const attention = { lastSeq: 10, open: [] };
+  const run = (name, rows) => {
+    writeFileSync(join(mirror, `${name}.jsonl`), rows.map((r) => JSON.stringify(r)).join('\n'));
+    writeFileSync(join(mirror, `${name}.json`), JSON.stringify(attention));
+    const r = spawnSync(process.execPath, [checker, `${name}.jsonl`, `${name}.json`, 'cleanup', String(END)], { cwd: mirror, encoding: 'utf8' });
+    return { ok: r.status === 0, out: `${r.stdout}${r.stderr}`.trim() };
+  };
+  try {
+    const state = run('state', [...before, emptied, ...after]);
+    assert.ok(state.ok, `the database's own earlier removal is not a premature drop: ${state.out}`);
+    assert.match(state.out, /left with the database's event at seq 6 \(STATE, 0 entries, sent on epoch 4 6 ms before applied; lastSeq 10, open 0\)/u);
+    const expired = run('expired', [...before, frame(6, removedAt - 6, { frame: 'EVENT', op: 'EXPIRED', track: 'USER' }), ...after]);
+    assert.ok(expired.ok, `an EVENT EXPIRED at the removal's seq is the database's removal: ${expired.out}`);
+    for (const [what, frames] of [
+      ['no frame at the removal seq', []],
+      ['a frame that still held an entry', [{ ...emptied, entries: 1 }]],
+      ['a frame sent after the phone dropped the mark', [{ ...emptied, sentAt: removedAt + 5_000, at: removedAt + 5_000 }]],
+      ['a frame the lane withheld', [{ ...emptied, delivery: 'WITHHELD' }]],
+      ['a frame that opens (EVENT SET)', [frame(6, removedAt - 6, { frame: 'EVENT', op: 'SET', track: 'USER' })]],
+      ['an emptying frame at another seq', [{ ...emptied, seq: 7 }]],
+    ]) {
+      const r = run(what.replace(/\W+/gu, '-'), [...before, ...frames, ...after]);
+      assert.ok(!r.ok, `${what} must be refused: ${r.out}`);
+    }
+    // The drop as a tick with no new seq stays refused even with the emptying frame present.
+    const tick = run('tick', [...before, emptied, row('tick', removedAt, 5, 0, 'ACTIVE'), ...after.slice(1)]);
+    assert.ok(!tick.ok, `a tick drop with no new seq must be refused: ${tick.out}`);
+  } finally {
+    removeHarnessMirror(mirror);
+  }
+});
