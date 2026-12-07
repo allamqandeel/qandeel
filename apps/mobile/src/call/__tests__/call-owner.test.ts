@@ -303,6 +303,34 @@ describe('S8B-06 CP3 — the end: chosen or not (J3), and the record (J7)', () =
     kit.socket.server(state({ state: 'ENDED', epoch: 1, endReason: 'SERVER_ENDED' }));
     expect(kit.owner.getState()).toMatchObject({ notice: 'STOPPED', unchosenEnds: 1 });
   });
+
+  // RECOVERY-01 Task 9.1 (QAN-BL-VOICE-09): the app reopened inside the last minute. Its count from ACTIVE started late and
+  // no CALL_ENDING is repeated to a resumed connection; the server's own ENDED carries the `endsAt` its end was scheduled by.
+  it('QAN-BL-VOICE-09: a late rejoin with no CALL_ENDING still says MAX_LENGTH, from the ENDED STATE’s endsAt', async () => {
+    const kit = await active(); // the reopened app: its ACTIVE STATE (an older server's order) carried no endsAt
+    kit.timers.advance(40_000);
+    const endsAt = new Date(kit.timers.now()).toISOString();
+    kit.socket.server(state({ state: 'ENDED', epoch: 1, endReason: 'SERVER_ENDED', endsAt }));
+    expect(kit.owner.getState()).toMatchObject({ notice: 'MAX_LENGTH', unchosenEnds: 1, record: { stopped: false } });
+  });
+
+  it('QAN-BL-VOICE-09: the resumed ACTIVE STATE’s endsAt (the corrected server order) is the limit too', async () => {
+    const kit = await active();
+    kit.timers.advance(10_000);
+    const endsAt = new Date(kit.timers.now() + 30_000).toISOString();
+    kit.socket.server(state({ state: 'ACTIVE', epoch: 1, startedAt: new Date(0).toISOString(), endsAt }));
+    kit.timers.advance(30_000);
+    kit.socket.server(state({ state: 'ENDED', epoch: 1, endReason: 'SERVER_ENDED' }));
+    expect(kit.owner.getState()).toMatchObject({ notice: 'MAX_LENGTH', unchosenEnds: 1 });
+  });
+
+  it('QAN-BL-VOICE-09 counter-test: an ENDED STATE whose endsAt is minutes away is not the limit', async () => {
+    const kit = await active();
+    kit.timers.advance(40_000);
+    const endsAt = new Date(kit.timers.now() + 20 * 60_000).toISOString();
+    kit.socket.server(state({ state: 'ENDED', epoch: 1, endReason: 'SERVER_ENDED', endsAt }));
+    expect(kit.owner.getState()).toMatchObject({ notice: 'STOPPED', unchosenEnds: 1, record: { stopped: true } });
+  });
 });
 
 describe('S8B-06 CP3 — D-05-07 T1: typed during the call', () => {

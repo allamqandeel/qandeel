@@ -377,7 +377,9 @@ export function createCallOwner(options: CallOwnerOptions): CallOwner {
   function onClient(event: LiveCallClientEvent): void {
     switch (event.type) {
       case 'state':
-        if (event.message.state !== 'ENDED' && event.message.endsAt !== null) {
+        // QAN-BL-VOICE-09: the ENDED STATE's too - the server's end at its maximum carries the `endsAt` it was scheduled by,
+        // which a phone that came back after T-1 (no CALL_ENDING is repeated, its own count started late) has from nothing else.
+        if (event.message.endsAt !== null) {
           const at = Date.parse(event.message.endsAt);
           if (Number.isFinite(at)) endsAtMs = at;
         }

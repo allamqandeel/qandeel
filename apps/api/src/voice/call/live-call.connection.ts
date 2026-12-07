@@ -392,10 +392,13 @@ export class LiveCallConnection {
     this.openMedia(tracks.recordingId, tracks);
     this.phase = 'ACTIVE';
     this.resumedGap = true;
-    this.sendState('ACTIVE');
-    this.startMarks();
+    // QAN-BL-VOICE-09: the lease renewal reads the call's `endsAt` first, so the resumed STATE carries it: a connection that
+    // resumes after T-1 gets no CALL_ENDING (each is sent only while ahead), and the phone's own trigger reads this one.
     this.armLease();
     await this.renewLease();
+    if (this.phase !== 'ACTIVE') return;
+    this.sendState('ACTIVE');
+    this.startMarks();
   }
 
   /** The connection of the same person and phone that holds this call on this instance, if any. */
@@ -490,13 +493,14 @@ export class LiveCallConnection {
       this.openMedia(activated.recordingId, { userTrackEndMs: 0, userNextSegment: 0, qandeelTrackEndMs: 0, qandeelNextSegment: 0 });
       this.phase = 'ACTIVE';
       this.deps.signal('activate', 'success');
+      // QAN-BL-VOICE-09: the lease renewal reads the call's `endsAt` first, so the ACTIVE STATE carries it.
+      await this.renewLease();
+      if (this.phase !== 'ACTIVE') return;
       this.sendState('ACTIVE');
       // The activation adopted the session's unestablished pre-call exchanges (0191): their analysis may start now. A kick,
       // synchronous and in memory; never awaited, never a database call.
       this.deps.analysisKick?.(this.sessionId!);
       this.startMarks();
-      await this.renewLease();
-      if (this.phase !== 'ACTIVE') return;
     }
     const writer = this.writer!;
     // Order within the connection: seq rises by one; a lower seq is a resend (dropped), a jump is a violation.

@@ -513,6 +513,45 @@ describe('S8B-05 CP1 one live call connection (protocol v1 over the call authori
     expect(h.authority.calls.get(CALL)!.endReason).toBe('SERVER_ENDED');
   });
 
+  // RECOVERY-01 Task 9.1 (QAN-BL-VOICE-09): the phone tells the 60-minute end from a stop by the server's `endsAt`, which
+  // every STATE carries (the phone's local trigger re-schedules T-5 / T-1 from it). The ACTIVE STATE went out before the
+  // lease renewal that reads `endsAt`, so it carried null - and a connection that resumes after T-1 gets no CALL_ENDING.
+  it('QAN-BL-VOICE-09: the ACTIVE STATE carries endsAt, at the activation and at a resume after T-1 (no warning is repeated)', async () => {
+    const h = harness();
+    const endsAt = new Date(h.clock.now() + 62_000).toISOString();
+    h.authority.endsAt = endsAt;
+    const first = await activeCall(h);
+    expect(first.transport.of('STATE').find((m) => m.state === 'ACTIVE')).toMatchObject({ endsAt });
+    await idle(h, first.connection, 3000);
+    expect(first.transport.of('CALL_ENDING')).toEqual([{ type: 'CALL_ENDING', endsInMs: 60_000 }]);
+    first.connection.onTransportClosed();
+    await settle();
+    h.clock.advance(20_000); // the app reopens 39 s before the end, after T-1
+
+    const second = h.connect();
+    second.connection.onText(hello(true));
+    await settle();
+    expect(second.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 2, endsAt });
+    await idle(h, second.connection, 40_000);
+    expect(second.transport.of('CALL_ENDING')).toEqual([]); // T-5 / T-1 stay where the policy put them
+    expect(second.transport.last('STATE')).toMatchObject({ state: 'ENDED', endReason: 'SERVER_ENDED', endsAt });
+    expect(h.authority.calls.get(CALL)!.endReason).toBe('SERVER_ENDED');
+  });
+
+  it('QAN-BL-VOICE-09: a resume the lease renewal finds fenced sends no ACTIVE STATE', async () => {
+    const h = harness();
+    const first = await activeCall(h);
+    first.connection.onTransportClosed();
+    await settle();
+    const second = h.connect();
+    const heartbeat = h.authority.heartbeat.bind(h.authority);
+    h.authority.heartbeat = async (input) => { await heartbeat(input); return { outcome: 'FENCED' as const, callState: 'ACTIVE' as const, endsAt: null }; };
+    second.connection.onText(hello(true));
+    await settle();
+    expect(second.transport.of('STATE').filter((m) => m.state === 'ACTIVE')).toEqual([]);
+    expect(second.transport.closed?.code).toBe(LIVE_CALL_CLOSE.FENCED);
+  });
+
   it('ends the call FAILED when the recording refuses the audio (consent withdrawn mid-call)', async () => {
     const h = harness();
     const { connection, transport } = await activeCall(h);
