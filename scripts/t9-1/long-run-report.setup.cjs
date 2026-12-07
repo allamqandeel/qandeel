@@ -9,5 +9,7 @@ globalThis.__T91_LONG_RUN_REPORT__ = (metrics) => {
   const dir = process.env.T91_REPORT_DIR;
   if (!dir) return;
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'long-run-metrics.json'), `${JSON.stringify(metrics, null, 2)}\n`);
+  // A named scenario (the directive v1.1 runs) gets its own file; the first long run keeps its name.
+  const scenario = metrics && typeof metrics.scenario === 'string' ? metrics.scenario.replace(/[^A-Za-z0-9_-]/gu, '') : null;
+  writeFileSync(join(dir, scenario ? `metrics-${scenario}.json` : 'long-run-metrics.json'), `${JSON.stringify(metrics, null, 2)}\n`);
 };
