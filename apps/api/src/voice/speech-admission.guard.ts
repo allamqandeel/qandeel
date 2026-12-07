@@ -42,6 +42,11 @@ export class SpeechAdmissionGuard {
     return this.now() < this.openUntil;
   }
 
+  /** RECOVERY-01 Task 9.1 (VOICE-10): how long the open breaker still refuses (0 when closed). */
+  get openForMs(): number {
+    return Math.max(0, this.openUntil - this.now());
+  }
+
   /** A slot, or an immediate refusal (open breaker, full queue) or one after the bounded wait. */
   async enter(): Promise<ReleaseSlot> {
     if (this.circuitOpen) throw new SpeechAdmissionRefused('CIRCUIT_OPEN');

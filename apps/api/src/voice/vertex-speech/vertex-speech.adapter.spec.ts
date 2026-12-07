@@ -1,5 +1,5 @@
 import { collectSpeechPcm, SpeechSynthesisFailure } from '../speech-synthesis.adapter';
-import { VertexSpeechAdapter } from './vertex-speech.adapter';
+import { parseRetryAfterMs, VertexSpeechAdapter } from './vertex-speech.adapter';
 import {
   loadVertexSpeechConfig, segmentTimeoutMs, VERTEX_SPEECH_LIMITS, VERTEX_SPEECH_MODEL, VERTEX_SPEECH_VOICE, vertexSpeechEndpoint,
 } from './vertex-speech.config';
@@ -69,6 +69,16 @@ describe('S8B-04 Vertex speech adapter', () => {
     const f = await failure(run());
     expect([f.kind, f.audioStarted, f.providerReached, f.retryable]).toEqual([kind, false, true, retryable]);
     expect(server.calls).toBe(1);
+  });
+
+  it('RECOVERY-01 Task 9.1: a 429 / 503 carries the provider’s Retry-After; any other refusal and no header carry none', async () => {
+    server.next({ kind: 'status', status: 429, retryAfter: '2' }, { kind: 'status', status: 503, retryAfter: '1' },
+      { kind: 'status', status: 400, retryAfter: '5' }, { kind: 'status', status: 429 });
+    expect((await failure(run())).retryAfterMs).toBe(2000);
+    expect((await failure(run())).retryAfterMs).toBe(1000);
+    expect((await failure(run())).retryAfterMs).toBeNull();
+    expect((await failure(run())).retryAfterMs).toBeNull();
+    expect(server.calls).toBe(4);
   });
 
   it('a connection broken after audio started is INTERRUPTED and never retryable', async () => {
@@ -147,8 +157,23 @@ describe('S8B-04 Vertex speech configuration', () => {
   it('the segment bound is 0.57 × its longest audio + 2 s; the PROPOSED limits are as recorded', () => {
     expect(segmentTimeoutMs('x'.repeat(240))).toBe(Math.ceil(0.57 * 24 * 1000) + 2000);
     expect(segmentTimeoutMs('أهلا')).toBe(570 + 2000);
+    // RE-ANCHORED by RECOVERY-01 Task 9.1 (QAN-BL-VOICE-10, candidate controlled amendment to §9.3; was retryJitterMinMs 200,
+    // retryJitterMaxMs 600): the retry is the policy's backoff with equal jitter from 1 s, capped at 4 s, and a Retry-After
+    // of at most 4 s.
     expect(VERTEX_SPEECH_LIMITS).toMatchObject({ firstByteTimeoutMs: 2000, maxInFlight: 4, maxQueued: 8, maxQueueWaitMs: 1000,
-      breakerErrors: 5, breakerWindowMs: 60000, breakerOpenMs: 30000, retryJitterMinMs: 200, retryJitterMaxMs: 600 });
+      breakerErrors: 5, breakerWindowMs: 60000, breakerOpenMs: 30000, retryBaseMs: 1000, retryCapMs: 4000, retryAfterMaxMs: 4000 });
+    expect(VERTEX_SPEECH_LIMITS).not.toHaveProperty('retryJitterMinMs');
+  });
+
+  it('RECOVERY-01 Task 9.1: Retry-After is read as delay-seconds or an HTTP-date, from the header only', () => {
+    const now = Date.parse('2026-12-07T10:00:00Z');
+    expect(parseRetryAfterMs(null, now)).toBeNull();
+    expect(parseRetryAfterMs('2', now)).toBe(2000);
+    expect(parseRetryAfterMs(' 0 ', now)).toBe(0);
+    expect(parseRetryAfterMs('Mon, 07 Dec 2026 10:00:03 GMT', now)).toBe(3000);
+    expect(parseRetryAfterMs('Mon, 07 Dec 2026 09:59:00 GMT', now)).toBe(0);
+    expect(parseRetryAfterMs('2026', now)).toBe(2_026_000); // delay-seconds; the policy then declines so long a wait
+    for (const bad of ['', '-1', '1.5', 'soon', '12:00']) expect(parseRetryAfterMs(bad, now)).toBeNull();
   });
 });
 
@@ -174,10 +199,16 @@ describe('S8B-04 admission and circuit breaker (AC-11)', () => {
     const guard = new SpeechAdmissionGuard(limits, () => now);
     for (let i = 0; i < 5; i += 1) guard.recordFailure(new SpeechSynthesisFailure('REJECTED', false, true));
     expect(guard.circuitOpen).toBe(false);
-    for (let i = 0; i < 3; i += 1) guard.recordFailure(new SpeechSynthesisFailure('OVERLOADED', false, true));
+    // RE-ANCHORED by RECOVERY-01 Task 9.1 (QAN-BL-VOICE-10, candidate controlled amendment to §9.3; was three OVERLOADED):
+    // a 429 is the provider's pacing, answered by the retry's backoff, and no longer opens the breaker; a 5xx still does.
+    for (let i = 0; i < 5; i += 1) guard.recordFailure(new SpeechSynthesisFailure('OVERLOADED', false, true));
+    expect(guard.circuitOpen).toBe(false);
+    for (let i = 0; i < 3; i += 1) guard.recordFailure(new SpeechSynthesisFailure('UNAVAILABLE', false, true));
     expect(guard.circuitOpen).toBe(true);
+    expect(guard.openForMs).toBe(500);
     await expect(guard.enter()).rejects.toEqual(new SpeechAdmissionRefused('CIRCUIT_OPEN'));
     now = 501;
+    expect(guard.openForMs).toBe(0);
     expect(guard.circuitOpen).toBe(false);
     await expect(guard.enter()).resolves.toEqual(expect.any(Function));
   });

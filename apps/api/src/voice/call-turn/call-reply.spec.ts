@@ -4,6 +4,11 @@ import { CallReply, callRetrievalTerms, type CallReplyEvent } from './call-reply
 import { InMemoryCallTurnStore } from './testing/in-memory-call-turn-store';
 import { FakeCallSynthesis, fakeCallSynthesisRoute, type FakeCallSynthesisOptions } from './testing/fake-call-synthesis';
 import { FakeCallTurnChannel } from './testing/fake-call-turn-channel';
+import type { ListenSynthesisRoute } from '../listen/listen-synthesis.route';
+import { SpeechAdmissionGuard } from '../speech-admission.guard';
+import { speechRetryDelayMs } from '../speech-retry.policy';
+import { SpeechSynthesisFailure } from '../speech-synthesis.adapter';
+import { VERTEX_SPEECH_LIMITS } from '../vertex-speech/vertex-speech.config';
 
 const FIRST = 'أهلًا بك، سعيد بسماع صوتك.';
 const SECOND = 'كيف كان يومك حتى الآن؟';
@@ -22,7 +27,7 @@ async function until(condition: () => boolean, ms = 3_000): Promise<void> {
   }
 }
 
-async function exchange(synthesis: FakeCallSynthesisOptions = {}, extra: Partial<ConstructorParameters<typeof CallReply>[0]> = {}) {
+async function exchange(synthesis: FakeCallSynthesisOptions = {}, extra: Partial<ConstructorParameters<typeof CallReply>[0]> = {}, route: Partial<ListenSynthesisRoute> = {}) {
   const store = new InMemoryCallTurnStore();
   const channel = new FakeCallTurnChannel();
   channel.captureMs = 5_000;
@@ -32,7 +37,7 @@ async function exchange(synthesis: FakeCallSynthesisOptions = {}, extra: Partial
   const committed = await store.commit(commitInput('مرحبا'));
   await store.storeSafety({ callTurnIndex: committed.callTurnIndex!, disposition: 'ALLOW' });
   const reply = new CallReply({
-    store, route: fakeCallSynthesisRoute(adapter), channel, signal: (op, outcome) => signals.push(`${op}:${outcome}`), observe: (e) => events.push(e), now: Date.now,
+    store, route: fakeCallSynthesisRoute(adapter, route), channel, signal: (op, outcome) => signals.push(`${op}:${outcome}`), observe: (e) => events.push(e), now: Date.now,
     ...extra,
   }, committed.callTurnIndex!);
   const finished = () => store.calls.includes('finishGeneration');
@@ -255,5 +260,174 @@ describe('CTKL-01 QAN-BL-VOICE-10 a call reply that produced no speech is never 
     expect(delays).toEqual([250, 500, 1_000, 2_000, 4_000]);
     expect(h.channel.replyAudio).toHaveLength(3);
     expect(h.ends()).toEqual([]);
+  });
+});
+
+describe('RECOVERY-01 Task 9.1 QAN-BL-VOICE-10 — speech capacity and segment recovery in a call reply', () => {
+  const OVERLOADED = () => new SpeechSynthesisFailure('OVERLOADED', false, true);
+  const line = (n: number) => ({ id: 'CALL-R-01' as const, packets: Array.from({ length: n }, (_, i) => Buffer.from([0xf0, i + 1])) });
+
+  /** A virtual clock that moves only by the waits the reply takes, and the route's real policy at its slowest jitter. */
+  function paced(random = () => 0.999_999) {
+    let t = 0;
+    const waits: number[] = [];
+    return {
+      waits,
+      now: () => t,
+      extra: { now: () => t, sleep: async (ms: number) => { waits.push(ms); t += ms; } },
+      route: { retryDelayMs: (retry: number, retryAfterMs: number | null) => speechRetryDelayMs(VERTEX_SPEECH_LIMITS, retry, retryAfterMs, random) },
+    };
+  }
+
+  it('negative control (HONOR, 2026-11-27): a 429 burst on the first segment is recovered by the backoff, not lost after one quick retry', async () => {
+    const p = paced();
+    const h = await exchange({ script: [OVERLOADED(), OVERLOADED()] }, p.extra, p.route);
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    expect([...h.store.ledger.values()].map((r) => r.outcome)).toEqual(['FAILED', 'FAILED', 'SUCCEEDED']);
+    expect(p.waits).toEqual([999, 1999]); // 0.5–1 s, then 1–2 s: inside the first segment's 3 s
+    expect(h.channel.replyAudio.length).toBeGreaterThan(0);
+    expect(h.events.some((e) => e.kind === 'FAILURE_LINE')).toBe(false);
+    expect(h.signals.filter((s) => s.startsWith('synthesis_retry:'))).toEqual(['synthesis_retry:scheduled', 'synthesis_retry:scheduled', 'synthesis_retry:recovered']);
+  });
+
+  it('the first segment stops at its 3 s budget and the person hears the SPEECH line; no attempt is made past it', async () => {
+    const p = paced();
+    const asked: string[] = [];
+    const h = await exchange({ script: () => OVERLOADED() }, { ...p.extra, failureLine: (cause) => { asked.push(cause); return line(4); } }, p.route);
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(() => h.ends().length === 1);
+    expect(h.adapter.requests).toHaveLength(3);
+    expect(p.waits).toEqual([999, 1999]);
+    expect(asked).toEqual(['SPEECH']);
+    expect(h.ends()[0]).toMatchObject({ deliveryState: 'FAILED', chunks: 4 });
+    expect(h.signals).toContain('synthesis_retry:exhausted');
+  });
+
+  it('a later segment, prepared while the one before it plays, has 7 s: four attempts at most', async () => {
+    const p = paced();
+    const h = await exchange({ script: (text) => (text.includes('يومك') ? OVERLOADED() : null) }, p.extra, p.route);
+    h.reply.release(FIRST, CALM);
+    h.reply.release(SECOND, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    expect(h.adapter.requests.filter((r) => r.text.includes('يومك'))).toHaveLength(4);
+    expect(p.waits).toEqual([999, 1999, 3999]);
+  });
+
+  it('honours Retry-After as the wait, and makes no retry when it asks for longer than the policy waits', async () => {
+    const short = paced(() => 0);
+    const a = await exchange({ script: [new SpeechSynthesisFailure('OVERLOADED', false, true, 2_500)] }, short.extra, short.route);
+    a.reply.release(FIRST, CALM);
+    a.reply.generationEnded('COMPLETE');
+    await until(a.finished);
+    expect(short.waits).toEqual([2_500]);
+    expect([...a.store.ledger.values()].map((r) => r.outcome)).toEqual(['FAILED', 'SUCCEEDED']);
+
+    const long = paced(() => 0);
+    const b = await exchange({ script: [new SpeechSynthesisFailure('OVERLOADED', false, true, 30_000)] }, long.extra, long.route);
+    b.reply.release(FIRST, CALM);
+    b.reply.generationEnded('COMPLETE');
+    await until(() => b.ends().length === 1);
+    expect(b.adapter.requests).toHaveLength(1);
+    expect(b.ends()[0]).toMatchObject({ deliveryState: 'FAILED' });
+  });
+
+  it('never retries what may not be retried: a refusal, a timeout, a denied credential', async () => {
+    for (const failure of [new SpeechSynthesisFailure('REJECTED', false, true), new SpeechSynthesisFailure('TIMEOUT', false, true),
+      new SpeechSynthesisFailure('UNAUTHORIZED', false, true)]) {
+      const p = paced();
+      const h = await exchange({ script: [failure] }, p.extra, p.route);
+      h.reply.release(FIRST, CALM);
+      h.reply.generationEnded('COMPLETE');
+      await until(() => h.ends().length === 1);
+      expect(h.adapter.requests).toHaveLength(1);
+    }
+  });
+
+  it('the instance’s admission slot is free during the backoff (another reply may use it), and is taken again for the retry', async () => {
+    const admission = new SpeechAdmissionGuard({ maxInFlight: 1, maxQueued: 0, maxQueueWaitMs: 10, breakerErrors: 5, breakerWindowMs: 60_000, breakerOpenMs: 30_000 });
+    let resume!: () => void;
+    const backingOff = new Promise<void>((resolve) => { resume = resolve; });
+    let waiting = false;
+    const h = await exchange({ script: [OVERLOADED()] }, { sleep: async () => { waiting = true; await backingOff; } }, { admission, retryDelayMs: () => 600 });
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(() => waiting);
+    const other = await admission.enter(); // refused QUEUE_FULL if the backing-off segment still held the one slot
+    other();
+    resume();
+    await until(h.finished);
+    expect([...h.store.ledger.values()].map((r) => r.outcome)).toEqual(['FAILED', 'SUCCEEDED']);
+  });
+
+  it('a backoff ends at once when the reply is interrupted: no later attempt, no further ledger row', async () => {
+    let waiting = false;
+    const h = await exchange({ script: [OVERLOADED()] }, { sleep: () => { waiting = true; return new Promise<void>(() => undefined); } }, { retryDelayMs: () => 600 });
+    h.reply.release(FIRST, CALM);
+    await until(() => waiting);
+    h.reply.interrupt(1_000);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(h.adapter.requests).toHaveLength(1);
+    expect([...h.store.ledger.values()].map((r) => r.outcome)).toEqual(['FAILED']);
+  });
+
+  it('an open breaker is waited out inside the budget (it reached no provider and wrote nothing), then the segment is made', async () => {
+    const p = paced();
+    const admission = new SpeechAdmissionGuard({ maxInFlight: 4, maxQueued: 8, maxQueueWaitMs: 1_000, breakerErrors: 1, breakerWindowMs: 60_000, breakerOpenMs: 1_500 }, p.now);
+    admission.recordFailure(new SpeechSynthesisFailure('UNAVAILABLE', false, true));
+    const h = await exchange({}, p.extra, { ...p.route, admission });
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    expect(p.waits[0]).toBe(1_500);
+    expect([...h.store.ledger.values()].map((r) => r.outcome)).toEqual(['SUCCEEDED']);
+    expect(h.signals).toEqual(expect.arrayContaining(['synthesis:overloaded', 'synthesis_retry:admission_wait', 'synthesis_retry:recovered']));
+  });
+
+  it('speech lost part-way: the SPEECH line follows the spoken audio (chunkSeq continuing), heard on the QANDEEL track, never stored as the reply', async () => {
+    const asked: string[] = [];
+    const h = await exchange({ script: (text) => (text.includes('يومك') ? new SpeechSynthesisFailure('REJECTED', false, true) : null) },
+      { failureLine: (cause) => { asked.push(cause); return line(5); } });
+    h.reply.release(FIRST, CALM);
+    h.reply.release(SECOND, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    const spoken = h.ex().segments.find((s) => s.seq === 0)!.endMs / 20;
+    expect(asked).toEqual(['SPEECH']);
+    expect(h.channel.replyAudio).toHaveLength(spoken + 5);
+    expect(h.channel.replyAudio.map((p) => [p.chunkSeq, p.offsetMs])).toEqual(Array.from({ length: spoken + 5 }, (_, i) => [i, i * 20]));
+    expect(h.channel.replyAudio.slice(spoken).map((p) => p.packet[0])).toEqual([0xf0, 0xf0, 0xf0, 0xf0, 0xf0]);
+    expect(h.signals).toContain('failure_line:played_after_speech');
+    // The phone's marks: one inside the reply, then the line's last packet.
+    await h.reply.playout({ chunkSeq: 3, playedMs: 80 });
+    expect(await h.reply.playout({ chunkSeq: spoken + 4, playedMs: (spoken + 5) * 20 })).toBe('APPLIED');
+    await until(() => h.ends().length === 1);
+    expect(h.ends()[0]).toMatchObject({ deliveryState: 'WITHHELD_TAIL', chunks: spoken + 5 });
+    expect(h.ex().closed).toMatchObject({ deliveryState: 'WITHHELD_TAIL', heardMarkMs: spoken * 20, text: FIRST, reason: 'PLAYED_OUT' });
+    // Reply packets at their instants from the reply's clock start (its first mark: capture 5 000 + 20 - 80), then the
+    // line's right after them, with no hole and no overlap.
+    expect(h.channel.qandeel.filter((q) => q.kind === 'PACKET').map((q) => (q as { clockMs: number }).clockMs))
+      .toEqual(Array.from({ length: spoken + 5 }, (_, i) => 4_940 + i * 20));
+  });
+
+  it('no line after speech when the person is already speaking again; none for a brain-withheld tail', async () => {
+    const speaking = await exchange({ script: (text) => (text.includes('يومك') ? new SpeechSynthesisFailure('REJECTED', false, true) : null) },
+      { failureLine: () => null });
+    speaking.reply.release(FIRST, CALM);
+    speaking.reply.release(SECOND, CALM);
+    speaking.reply.generationEnded('COMPLETE');
+    await until(speaking.finished);
+    expect(speaking.signals).toContain('failure_line:none');
+    expect(speaking.events.some((e) => e.kind === 'FAILURE_LINE')).toBe(false);
+
+    const asked: string[] = [];
+    const withheld = await exchange({}, { failureLine: (cause) => { asked.push(cause); return line(2); } });
+    withheld.reply.release(FIRST, CALM);
+    withheld.reply.generationEnded('WITHHELD_TAIL');
+    await until(withheld.finished);
+    expect(asked).toEqual([]);
   });
 });

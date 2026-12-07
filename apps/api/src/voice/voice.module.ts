@@ -39,6 +39,7 @@ import { LISTEN_SYNTHESIS_ROUTE, type ListenSynthesisRoute } from './listen/list
 import { ReplyListenController } from './listen/reply-listen.controller';
 import { ReplyListenService } from './listen/reply-listen.service';
 import { SpeechAdmissionGuard } from './speech-admission.guard';
+import { speechRetryDelayMs } from './speech-retry.policy';
 import { AdcAccessTokenSource } from './vertex-speech/vertex-speech.auth';
 import { VertexSpeechAdapter } from './vertex-speech/vertex-speech.adapter';
 import {
@@ -84,14 +85,13 @@ import {
       useFactory: (): ListenSynthesisRoute | null => {
         const config = loadVertexSpeechConfig();
         if (!config.projectId) return null;
-        const { retryJitterMinMs: min, retryJitterMaxMs: max } = VERTEX_SPEECH_LIMITS;
         return {
           adapter: new VertexSpeechAdapter({ ...config, projectId: config.projectId }, new AdcAccessTokenSource()),
           admission: new SpeechAdmissionGuard(VERTEX_SPEECH_LIMITS),
           model: VERTEX_SPEECH_MODEL,
           voiceId: VERTEX_SPEECH_VOICE,
           segmentTimeoutMs,
-          retryDelayMs: () => min + Math.floor(Math.random() * (max - min + 1)),
+          retryDelayMs: (retry, retryAfterMs) => speechRetryDelayMs(VERTEX_SPEECH_LIMITS, retry, retryAfterMs),
         };
       },
     },

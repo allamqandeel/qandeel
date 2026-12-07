@@ -1,3 +1,5 @@
+import type { SpeechRetryLimits } from '../speech-retry.policy';
+
 /**
  * S8B-04 (CP1, contract v1.2 §5 / §9.1 / §9.3) — the Google Cloud TTS route's configuration, the second (and only other)
  * reader of the environment under `apps/api/src/voice/` (beside `speechmatics/`).
@@ -20,12 +22,10 @@ export const VERTEX_SPEECH_LOCATION = 'global';
 export const VERTEX_SPEECH_BASE_URL = 'https://aiplatform.googleapis.com';
 export const VERTEX_SPEECH_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 
-export interface VertexSpeechLimits {
+export interface VertexSpeechLimits extends SpeechRetryLimits {
   readonly firstByteTimeoutMs: number;
   readonly segmentRtf: number;
   readonly segmentSlackMs: number;
-  readonly retryJitterMinMs: number;
-  readonly retryJitterMaxMs: number;
   readonly maxInFlight: number;
   readonly maxQueued: number;
   readonly maxQueueWaitMs: number;
@@ -40,9 +40,14 @@ export const VERTEX_SPEECH_LIMITS: VertexSpeechLimits = Object.freeze({
   /** The whole segment: RTF p95 0.57 × the segment's longest audio + 2 s (§9.9); measured in P-1. */
   segmentRtf: 0.57,
   segmentSlackMs: 2_000,
-  /** One more attempt, before any audio only, after 200–600 ms of jitter. */
-  retryJitterMinMs: 200,
-  retryJitterMaxMs: 600,
+  /**
+   * RECOVERY-01 Task 9.1 (VOICE-10; was one more attempt after 200–600 ms of jitter): a retry before any audio waits
+   * 0.5–1 s, then 1–2 s, then 2–4 s (`speech-retry.policy.ts`), and at least the provider's Retry-After, up to 4 s. How
+   * many attempts fit is each path's own: a voice note 2 (0188), Listen 2, a call reply's segment its budget (`call-reply.ts`).
+   */
+  retryBaseMs: 1_000,
+  retryCapMs: 4_000,
+  retryAfterMaxMs: 4_000,
   /** Per instance: 4 running, 8 queued, at most 1 s of queueing. */
   maxInFlight: 4,
   maxQueued: 8,

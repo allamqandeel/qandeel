@@ -174,10 +174,12 @@ export class ReplyListenService {
         const failure = error instanceof SpeechSynthesisFailure ? error : new SpeechSynthesisFailure('MALFORMED', true, true);
         route.admission.recordFailure(failure);
         const outcome = failure.providerReached ? 'FAILED' : 'CANCELLED_BEFORE_PROVIDER';
-        const retry = failure.retryable && attempt < MAX_ATTEMPTS;
+        // RECOVERY-01 Task 9.1 (VOICE-10): the route's backoff, and no retry when the provider asks for a longer wait.
+        const delay = failure.retryable && attempt < MAX_ATTEMPTS ? route.retryDelayMs(attempt, failure.retryAfterMs) : null;
+        const retry = delay !== null;
         const failed = await this.guarded('synthesis', () => this.repository.failSynthesis(userId, callId, outcome, 'ABSENT', {}, !retry));
         if (retry && failed.outcome === 'RETRYABLE') {
-          await new Promise((resolve) => setTimeout(resolve, route.retryDelayMs()));
+          await new Promise((resolve) => setTimeout(resolve, delay));
           const next = randomUUID();
           const begun = await this.guarded('synthesis', () => this.repository.retrySynthesis(userId, listenId, segmentIndex, callId, next, route.model, REPLY_SPEECH_LEASE_SECONDS));
           if (begun.outcome === 'RETRY_BEGUN') {

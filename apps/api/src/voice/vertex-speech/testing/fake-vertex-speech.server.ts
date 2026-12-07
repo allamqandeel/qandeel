@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
  */
 export type FakeVertexBehaviour =
   | { readonly kind: 'ok'; readonly chunks?: number; readonly chunkBytes?: number; readonly usage?: 'complete' | 'absent'; readonly delayMs?: number }
-  | { readonly kind: 'status'; readonly status: number }
+  | { readonly kind: 'status'; readonly status: number; readonly retryAfter?: string }
   | { readonly kind: 'hang' }
   | { readonly kind: 'firstByteAfter'; readonly ms: number }
   | { readonly kind: 'dropAfterAudio' }
@@ -74,7 +74,9 @@ export class FakeVertexSpeechServer {
     })}\n\n`;
     switch (behaviour.kind) {
       case 'status':
-        response.writeHead(behaviour.status, { 'Content-Type': 'application/json' });
+        response.writeHead(behaviour.status, {
+          'Content-Type': 'application/json', ...(behaviour.retryAfter !== undefined ? { 'Retry-After': behaviour.retryAfter } : {}),
+        });
         response.end(JSON.stringify({ error: { code: behaviour.status, status: 'FAKE' } }));
         return;
       case 'hang':

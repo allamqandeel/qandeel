@@ -71,13 +71,21 @@ export type SpeechSynthesisFailureKind = 'OVERLOADED' | 'UNAVAILABLE' | 'NETWORK
   | 'FIRST_BYTE_TIMEOUT' | 'TIMEOUT' | 'INTERRUPTED' | 'EMPTY' | 'MALFORMED' | 'TOO_LARGE' | 'CANCELLED' | 'CREDENTIALS';
 
 const RETRYABLE_BEFORE_AUDIO: ReadonlySet<SpeechSynthesisFailureKind> = new Set(['OVERLOADED', 'UNAVAILABLE', 'NETWORK']);
-const CAPACITY_OR_SYSTEM: ReadonlySet<SpeechSynthesisFailureKind> = new Set(['OVERLOADED', 'UNAVAILABLE', 'NETWORK', 'FIRST_BYTE_TIMEOUT', 'TIMEOUT', 'INTERRUPTED']);
+/**
+ * RECOVERY-01 Task 9.1 (QAN-BL-VOICE-10, candidate controlled amendment to §9.3): OVERLOADED (429) no longer counts toward
+ * the breaker. A 429 is the provider's own pacing, answered by the retry policy's backoff and its Retry-After. Counted, a
+ * burst of five opened the breaker and silenced every call, Listen and voice note on the instance for 30 s (Task 8: 12 of
+ * 54 paced requests were 429). The rate stays bounded by admission (4 in flight per instance).
+ */
+const CAPACITY_OR_SYSTEM: ReadonlySet<SpeechSynthesisFailureKind> = new Set(['UNAVAILABLE', 'NETWORK', 'FIRST_BYTE_TIMEOUT', 'TIMEOUT', 'INTERRUPTED']);
 
 export class SpeechSynthesisFailure extends Error {
   constructor(
     readonly kind: SpeechSynthesisFailureKind,
     readonly audioStarted: boolean,
     readonly providerReached: boolean,
+    /** RECOVERY-01 Task 9.1 (VOICE-10): the provider's Retry-After on a refusal (429 / 503), in ms; null when it sent none. */
+    readonly retryAfterMs: number | null = null,
   ) {
     super(`SPEECH_SYNTHESIS_${kind}`);
     this.name = 'SpeechSynthesisFailure';

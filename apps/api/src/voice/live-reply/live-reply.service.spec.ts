@@ -212,7 +212,9 @@ describe('LiveReplyService (S8B-04 CP2, D-S3 + single stream)', () => {
     await tick(10);
     expect(route.calls).toHaveLength(0);
     expect(store.admits).toHaveLength(0);
-    expect(store.finished).toMatchObject({ state: 'COMPLETE', segmentCount: 0, audioMs: 0 });
+    // RE-ANCHORED by RECOVERY-01 Task 9.1 (QAN-BL-VOICE-10, voice-note truthfulness; was state COMPLETE): the stream's state
+    // describes its AUDIO, and it holds none of the text's segment: the audio's tail is withheld, the text stays the record.
+    expect(store.finished).toMatchObject({ state: 'WITHHELD_TAIL', segmentCount: 0, audioMs: 0 });
   });
 
   it('on the last millisecond of the grace the same reply still starts its synthesis (the clock above is what stops it)', async () => {
@@ -270,7 +272,9 @@ describe('LiveReplyService (S8B-04 CP2, D-S3 + single stream)', () => {
     const s1Calls = store.admits.filter((a) => a.index === 1).map((a) => a.callId);
     expect(s1Calls).toHaveLength(1);
     expect(store.settled.get(s1Calls[0]!)).toBe('UNKNOWN');
-    expect(store.finished).toMatchObject({ state: 'COMPLETE', segmentCount: 1, audioMs: 200 });
+    // RE-ANCHORED by RECOVERY-01 Task 9.1 (QAN-BL-VOICE-10, voice-note truthfulness; was state COMPLETE): one of three segments
+    // was spoken, so the stream is WITHHELD_TAIL - a COMPLETE here claimed audio the person never received.
+    expect(store.finished).toMatchObject({ state: 'WITHHELD_TAIL', segmentCount: 1, audioMs: 200 });
     // The stream stopped at the failed segment's start of failure: S0's audio plus what S1 had already sent.
     expect(listener.ended).toBe(true);
   });

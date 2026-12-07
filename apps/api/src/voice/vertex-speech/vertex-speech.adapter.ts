@@ -84,7 +84,10 @@ export class VertexSpeechAdapter implements SpeechSynthesisAdapter {
       }
       if (!response.ok) {
         await response.body?.cancel().catch(() => undefined);
-        throw fail(statusKind(response.status));
+        const kind = statusKind(response.status);
+        // RECOVERY-01 Task 9.1 (VOICE-10): the provider's own pacing, read from the header only (never from the body).
+        const retryAfterMs = kind === 'OVERLOADED' || kind === 'UNAVAILABLE' ? parseRetryAfterMs(response.headers.get('retry-after'), Date.now()) : null;
+        throw new SpeechSynthesisFailure(reason ?? kind, audioStarted, true, reason === null ? retryAfterMs : null);
       }
       if (!response.body) throw fail('MALFORMED');
       const reader = response.body.getReader();
@@ -182,6 +185,18 @@ function readUsage(usage: VertexUsage): SpeechSynthesisUsage {
   const audio = audioDetail ? count(audioDetail.tokenCount) : count(usage.candidatesTokenCount);
   return input === null || audio === null ? { completeness: 'ABSENT' }
     : { completeness: 'COMPLETE', inputTokens: input, audioOutputTokens: audio, source: 'PROVIDER_REPORTED' };
+}
+
+/**
+ * RECOVERY-01 Task 9.1 (VOICE-10): an HTTP Retry-After (RFC 9110 §10.2.3: delay-seconds or an HTTP-date) in ms from `nowMs`;
+ * null when absent or unreadable. Never negative; the caller decides whether so long a wait still fits its budget.
+ */
+export function parseRetryAfterMs(value: string | null, nowMs: number): number | null {
+  if (value === null) return null;
+  const text = value.trim();
+  if (/^\d{1,9}$/u.test(text)) return Number(text) * 1000;
+  const at = /[a-z]/iu.test(text) ? Date.parse(text) : Number.NaN;
+  return Number.isFinite(at) ? Math.max(0, at - nowMs) : null;
 }
 
 export function statusKind(status: number): SpeechSynthesisFailureKind {

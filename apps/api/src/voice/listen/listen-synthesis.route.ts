@@ -16,6 +16,9 @@ export interface ListenSynthesisRoute {
   readonly voiceId: string;
   /** The whole bound of one segment's attempt. */
   segmentTimeoutMs(spokenText: string): number;
-  /** The jitter before the one allowed retry. */
-  retryDelayMs(): number;
+  /**
+   * RECOVERY-01 Task 9.1 (VOICE-10): the wait before retry `retry` (1 for the first), at least the provider's Retry-After;
+   * null when that Retry-After is longer than the policy waits (no retry). `speech-retry.policy.ts`.
+   */
+  retryDelayMs(retry: number, retryAfterMs: number | null): number | null;
 }

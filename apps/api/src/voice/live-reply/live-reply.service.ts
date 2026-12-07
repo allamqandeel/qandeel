@@ -490,10 +490,12 @@ class LiveReply implements LiveReplySink {
           }
           return fail();
         }
-        const retry = outcome.retryable && attempt < MAX_ATTEMPTS && !this.cancelled;
+        // RECOVERY-01 Task 9.1 (VOICE-10): the route's backoff, and no retry when the provider asks for a longer wait.
+        const delay = outcome.retryable && attempt < MAX_ATTEMPTS && !this.cancelled ? this.route.retryDelayMs(attempt, outcome.retryAfterMs) : null;
+        const retry = delay !== null;
         const failed = await this.store.failSegment({ userId: this.userId, callId, outcome: outcome.ledger, final: !retry }).catch(() => 'FAILED' as const);
         if (retry && failed === 'RETRYABLE') {
-          await new Promise((resolve) => setTimeout(resolve, this.route.retryDelayMs()));
+          await new Promise((resolve) => setTimeout(resolve, delay));
           const nextCall = randomUUID();
           const begun = await this.store.retrySegment({
             userId: this.userId, replyId: this.replyId, index: production.index, previousCallId: callId, callId: nextCall,
@@ -526,7 +528,7 @@ class LiveReply implements LiveReplySink {
   /** One provider attempt; chunks reach the listeners as they arrive. */
   private async attempt(production: Production, segment: { text: string; style: string }): Promise<
     | { kind: 'PRODUCED'; usage: SpeechSynthesisUsage }
-    | { kind: 'FAILED'; retryable: boolean; ledger: LiveSegmentAttemptOutcome }> {
+    | { kind: 'FAILED'; retryable: boolean; retryAfterMs: number | null; ledger: LiveSegmentAttemptOutcome }> {
     const controller = new AbortController();
     try {
       const session = this.route.adapter.synthesize({
@@ -558,6 +560,7 @@ class LiveReply implements LiveReplySink {
       return {
         kind: 'FAILED',
         retryable: failure.retryable && production.bytes === 0,
+        retryAfterMs: failure.retryAfterMs,
         ledger: !failure.providerReached ? 'CANCELLED_BEFORE_PROVIDER' : failure.audioStarted || production.bytes > 0 ? 'UNKNOWN' : 'FAILED',
       };
     } finally {
@@ -574,8 +577,12 @@ class LiveReply implements LiveReplySink {
     while (segmentCount < this.productions.length && this.productions[segmentCount]?.settled === 'READY' && segmentCount < this.stopAt) segmentCount += 1;
     const audioBytes = this.productions.slice(0, segmentCount).reduce((sum, p) => sum + p.bytes, 0);
     const end = this.ended;
+    // RECOVERY-01 Task 9.1 (QAN-BL-VOICE-10): the stream's state describes its AUDIO. A complete text whose audio stops
+    // short (a segment's synthesis failed, or the listener left before the rest was made) is WITHHELD_TAIL, never COMPLETE:
+    // the stream holds `segmentCount` of the text's segments.
+    const audioShort = segmentCount < this.queue.length;
     // A cancel describes the AUDIO (the phone stopped listening); the text's own outcome is the conversation's.
-    const state: Exclude<LiveReplyState, 'STREAMING'> = this.cancelled ? 'CANCELLED' : end?.kind === 'COMPLETE' ? 'COMPLETE'
+    const state: Exclude<LiveReplyState, 'STREAMING'> = this.cancelled ? 'CANCELLED' : end?.kind === 'COMPLETE' ? (audioShort ? 'WITHHELD_TAIL' : 'COMPLETE')
       : end?.kind === 'WITHHELD_TAIL' ? 'WITHHELD_TAIL' : end?.kind === 'FAILED' ? 'FAILED' : 'CANCELLED';
     const assistantTurnId = end && end.kind !== 'FAILED' ? end.assistantTurnId : null;
     this.finalized = { state, segmentCount, audioMs: Math.round(audioBytes / BYTES_PER_MS), assistantTurnId };
