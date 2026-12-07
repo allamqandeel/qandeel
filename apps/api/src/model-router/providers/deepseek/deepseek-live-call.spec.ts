@@ -71,21 +71,22 @@ describe('S8B-05 CP2 the live call REALTIME router (DeepSeek Flash, VA-1 / VA-4)
     expect(h.settled).toEqual([expect.objectContaining({ outcome: 'SUCCEEDED' })]);
   });
 
-  it('no first token within the budget aborts the stream: nothing released, the reply fails, the ledger row is settled once', async () => {
+  it('no first token within the budget aborts the stream: nothing released, ONE fresh attempt (T91-X1 first-token stall), then the reply fails; one ledger row per attempt', async () => {
     const h = harness('NEVER', 40);
     const started = Date.now();
     await expect(h.run()).rejects.toBeInstanceOf(ModelRouterProviderError);
     expect(Date.now() - started).toBeLessThan(2_000);
-    expect(h.settled).toHaveLength(1);
-    expect(h.settled[0]!.outcome).not.toBe('SUCCEEDED');
+    expect(h.create).toHaveBeenCalledTimes(2);
+    expect(h.settled).toHaveLength(2);
+    expect(h.settled.map((r) => r.outcome)).not.toContain('SUCCEEDED');
   });
 
-  it('RECOVERY-01 Task 9.1 (T91-X1): a first-token abort the SDK swallows (the stream just ends) is a TIMEOUT, never UNKNOWN', async () => {
+  it('RECOVERY-01 Task 9.1 (T91-X1): a first-token abort the SDK swallows (the stream just ends) is a TIMEOUT stall, never UNKNOWN: retried once, then TIMEOUT', async () => {
     const h = harness('NEVER', 40, true);
     const failure = await h.run().then(() => null, (error: unknown) => (error instanceof ModelRouterProviderError ? error.failure : 'OTHER'));
     expect(failure).toBe('TIMEOUT');
-    expect(h.create).toHaveBeenCalledTimes(1);
-    expect(h.settled).toHaveLength(1);
+    expect(h.create).toHaveBeenCalledTimes(2);
+    expect(h.settled.map((r) => r.end?.termination)).toEqual(['TIMED_OUT', 'TIMED_OUT']);
   });
 
   it('the client takes the call\'s own keep-alive fetch (L1) and otherwise the SDK default', async () => {

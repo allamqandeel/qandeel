@@ -133,7 +133,7 @@ export class DeepSeekModelRouter implements ModelRouter {
       const outcome = await this.generateOnce(request, deadline - Date.now());
       if (outcome.kind === 'RESULT') return outcome.result;
       const decision = retryDecision({ failure: outcome.failure, attempt, answerStarted: false, remainingMs: deadline - Date.now() });
-      this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure.kind, decision.retry));
+      this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure, decision.retry));
       if (!decision.retry) throw new ModelRouterProviderError(undefined, outcome.failure.kind);
       await pause(decision.delayMs);
     }
@@ -207,7 +207,7 @@ export class DeepSeekModelRouter implements ModelRouter {
         failure: outcome.failure, attempt, answerStarted: outcome.answerStarted, remainingMs: deadline - Date.now(),
         firstTokenTimeoutMs: this.config.firstTokenTimeoutMs,
       });
-      this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure.kind, decision.retry));
+      this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure, decision.retry));
       if (!decision.retry) throw new ModelRouterProviderError(undefined, outcome.failure.kind);
       // An interruption during the pause ends it at once: no second attempt, and the failure is the interruption.
       if (!(await pause(decision.delayMs, options.signal))) throw new ModelRouterProviderError(undefined, 'INTERRUPTED');

@@ -117,7 +117,7 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
  // the store is replayed. Never a person, turn, listen, segment, word, hint, expression or byte.
  // CTKL-01 (§5, 2026-12-05): a conversational provider attempt that failed - by kind, and whether the ONE bounded retry
  // was taken - and a model refusal released as the answer. Never a person, turn, prompt, word, status text or header.
- ['MODEL_PROVIDER_ATTEMPT',new Map([['fail',new Set(['transient_retried','transient_final','permanent','timeout','interrupted','refusal','unknown'])],['answer',new Set(['refusal_released'])]])],
+ ['MODEL_PROVIDER_ATTEMPT',new Map([['fail',new Set(['transient_retried','transient_final','first_token_retried','first_token_final','permanent','timeout','interrupted','refusal','unknown'])],['answer',new Set(['refusal_released'])]])],
  ['VOICE_REPLY_CHANNEL',new Map([['separate',new Set(['success','malformed','leak'])],['record',new Set(['success',...OPERATION_FAILURES])]])],
  ['VOICE_LISTEN',new Map([...['start','synthesis','audio','cancel'].map((op):[string,ReadonlySet<string>]=>[op,new Set(['success','replayed','in_progress','refused_expected','overloaded','provider_failure',...OPERATION_FAILURES])]),['sweep',new Set(['success',...OPERATION_FAILURES])]])],
  // S8B-05 (CP1): the live call (0189) - its commands, its lease, its connection's endings and the call sweep. A fenced

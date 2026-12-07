@@ -226,13 +226,20 @@ describe('CTKL-01 §6 the 12-scenario deterministic failure-injection proof (liv
     expect(second.m.totalMs).toBeLessThan(1_000);
   });
 
-  it('S4 timeout (no first token inside its bound): never retried - the provider may already have billed it', async () => {
+  // RECOVERY-01 Task 9.1 (T91-X1 evidence review; declared re-anchor, candidate amendment A-9): a first-token STALL - the
+  // bound expired with no answer text - is replaced by ONE fresh request inside the same budget. It was "never retried".
+  // A stall that repeats is TIMEOUT after the two attempts; a deadline after the answer started is never retried.
+  it('S4 first-token stall (no first token inside its bound): ONE fresh attempt answers; a repeated stall is TIMEOUT after two', async () => {
     const config = { ...liveConfig, firstTokenTimeoutMs: 150 };
     const h = providerHarness([{ events: [], hang: true }, { events: streamOf(REPLY) }], config);
-    const { error, m } = await measure('S4 first-token timeout', h, stream(h, 5_000));
-    expect(error).toBeInstanceOf(ModelRouterProviderError);
-    expect(m).toMatchObject({ attempts: 1, retries: 0, ledgerRows: 1, failureKind: 'TIMEOUT' });
-    expect(m.totalMs).toBeLessThan(1_000);
+    const { result, m } = await measure('S4 first-token stall, recovered', h, stream(h, 5_000));
+    expect(result).toMatchObject({ kind: 'COMPLETE' });
+    expect(m).toMatchObject({ attempts: 2, retries: 1, ledgerRows: 2, ledgerOutcomes: ['FAILED', 'SUCCEEDED'], duplicatePieces: false });
+    const twice = providerHarness([{ events: [], hang: true }, { events: [], hang: true }, { events: streamOf(REPLY) }], config);
+    const again = await measure('S4 first-token stall, repeated', twice, stream(twice, 5_000));
+    expect(again.error).toBeInstanceOf(ModelRouterProviderError);
+    expect(again.m).toMatchObject({ attempts: 2, retries: 1, ledgerRows: 2, failureKind: 'TIMEOUT' });
+    expect(again.m.totalMs).toBeLessThan(1_500);
   });
 
   it('S5 refusal: the model\'s own words are the answer - one attempt, no retry, no bypass, no substitute', async () => {

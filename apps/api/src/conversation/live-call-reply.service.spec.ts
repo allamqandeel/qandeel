@@ -234,7 +234,7 @@ describe('S8B-05 CP2 the LIVE_CALL REALTIME reply (contract §5, §10)', () => {
     // RECOVERY-01 Task 8: the spoken reply's guidance is TM-02 then TM-04 (the performance direction); never TM-03.
     expect(request.behavioralGuidance.endsWith(`\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}`)).toBe(true);
     expect(request.behavioralGuidance).not.toContain(VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03);
-    expect([request.path, request.latencyBudgetMs]).toEqual(['FAST', 7_000]);
+    expect([request.path, request.latencyBudgetMs]).toEqual(['FAST', 5_000]);
     expect(h.paths).toEqual(['rpc/call_context_exchanges_v1', 'rpc/call_turn_retrieval_v1']);
     // The released piece, then the unreleased tail, each with the performance in effect over it (the tail's own).
     expect(h.released).toEqual(['أهلًا بك. ', 'كيف حالك؟']);

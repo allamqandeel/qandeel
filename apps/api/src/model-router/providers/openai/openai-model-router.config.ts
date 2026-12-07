@@ -20,17 +20,14 @@ export interface OpenAIModelRouterConfig {
   firstTokenTimeoutMs?: number;
 }
 
-// RECOVERY-01 Task 9.1 (T91-X1; PROPOSED, controlled configuration, S8B-01 VA-4): GPT-6 Luna's own live-call bounds.
-// The 2 000 / 5 000 ms bounds above were derived for DeepSeek Flash (S8B-01 §9.3: 2.2 × its measured first-token p95 of
-// 903 ms; "a failure bound, not a speed lever"; an abort rate above 1 % of turns is a finding) and copied to Luna
-// unchanged. Luna's measured first output is slower: Task 8 single samples to 2 884 ms, Task 9 FULL first text
-// p50 1 321 / p90 2 013 ms, and CTKL-01's HONOR turn plus Task 9's live-route streams aborted at about 2 s after the
-// headers. At 2 000 ms about one healthy reply in ten is aborted and the person hears the recovery line instead of an
-// answer. First token 4 000 ms (about 2 × the measured p90, above the slowest observed sample); whole 7 000 ms (the same
-// 3 000 ms generation allowance after the first token). A first-token abort stays TIMEOUT and is never retried. The paid
-// validation (record §13, A) measures the abort rate against the 1 % rule before these values are confirmed. DeepSeek
-// keeps its own measured bounds.
-export const OPENAI_LIVE_CALL = { maxOutputTokens: 160, timeoutMs: 7_000, firstTokenTimeoutMs: 4_000 } as const;
+// RECOVERY-01 Task 9.1 (T91-X1 evidence review, 2026-12-07): the live call's bounds stay 2 000 ms to the first answer
+// text and 5 000 ms whole. Task 9's 22 live-route attempts on GPT-6 Luna (handoff, content-free): the 20 that completed had
+// their first delta at p50 512 / p90 931 / max 1 275 ms, none near 2 000; the 2 that failed had headers at ~330 ms and then
+// no delta for 1 700 ms - stalls, not slow replies. A longer bound only lengthens the silence before a stalled request is
+// given up. The correction is the recovery: a first-token stall is retried ONCE inside the same 5 000 ms budget
+// (provider-failure.ts `retryDecision`, PROPOSED controlled amendment), so a stalled first request is replaced by a fresh one
+// at ~2 400 ms instead of ending the reply.
+export const OPENAI_LIVE_CALL = { maxOutputTokens: 160, timeoutMs: 5_000, firstTokenTimeoutMs: 2_000 } as const;
 
 export function loadOpenAILiveCallConfig(environment: NodeJS.ProcessEnv = process.env): OpenAIModelRouterConfig {
   const apiKey = requireOpenAIQualification(environment, 'the live call reply');

@@ -1,11 +1,13 @@
-// RECOVERY-01 Task 9.1 (T91-X1): the live call's brain deadlines on GPT-6 Luna at the PRODUCTION bounds
+// RECOVERY-01 Task 9.1 (T91-X1, evidence review): the live call's brain deadlines on GPT-6 Luna at the PRODUCTION bounds
 // (OPENAI_LIVE_CALL, CALL_CONTEXT_POLICY.latencyBudgetMs), by controlled substitution: a scripted fake provider behind the
 // real accounted stream (one ledger row per attempt), the real router, the real release guard and the real failure
 // classification, on Jest's fake clock. No network, no OpenAI call, no paid call.
 //
 // What each bound limits (record §17):
 // - first token: from the request to the first answer delta. Headers alone do not stop it. Cleared by the first answer
-//   text, so there is no inter-token inactivity bound.
+//   text, so there is no inter-token inactivity bound. Its expiry with no answer text is a first-token STALL: one fresh
+//   attempt follows inside the same budget when a full first-token window remains.
+// The same cases through the real SDK and a real socket: openai-live-call.transport.t91-x1.spec.ts.
 // - whole: min(request budget, router ceiling), per attempt and across the attempts.
 // - external: the caller's signal (barge-in, a call that ends or drops).
 import { APIConnectionError, APIError, APIUserAbortError } from 'openai';
@@ -107,64 +109,56 @@ function harness(attempts: readonly Attempt[], config: OpenAIModelRouterConfig =
 const failureKind = (error: unknown) => (error instanceof ModelRouterProviderError ? error.failure : 'NOT_A_PROVIDER_ERROR');
 
 describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call brain deadlines on GPT-6 Luna, at the production bounds', () => {
-  beforeEach(() => { jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'], now: 1_000_000 }); });
-  afterEach(() => { jest.useRealTimers(); });
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'], now: 1_000_000 });
+    jest.spyOn(Math, 'random').mockReturnValue(0); // the SDK's default first-retry pause at its longest: 500 ms
+  });
+  afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
 
-  it('the bounds: 4 000 ms to the first token, 7 000 ms whole, through a 7 000 ms call budget', () => {
-    expect(OPENAI_LIVE_CALL).toEqual({ maxOutputTokens: 160, timeoutMs: 7_000, firstTokenTimeoutMs: 4_000 });
-    expect(CALL_CONTEXT_POLICY.latencyBudgetMs).toBe(7_000);
+  it('the bounds: 2 000 ms to the first token, 5 000 ms whole, through a 5 000 ms call budget', () => {
+    expect(OPENAI_LIVE_CALL).toEqual({ maxOutputTokens: 160, timeoutMs: 5_000, firstTokenTimeoutMs: 2_000 });
+    expect(CALL_CONTEXT_POLICY.latencyBudgetMs).toBe(5_000);
   });
 
-  it('1. headers, then the first token after the OLD 2 000 ms bound (2 500 ms): the reply completes, one attempt', async () => {
-    const h = harness([firstTokenAfter(2_500)]);
-    const { result, attempts } = await h.run();
+  it('1. a first token later than 2 000 ms is a stall: the attempt ends at 2 000 ms and ONE fresh attempt (first token at 600 ms) answers at 3 100 ms', async () => {
+    const h = harness([firstTokenAfter(2_500), firstTokenAfter(600)]);
+    const { result, attempts, opened } = await h.run();
     expect(result?.kind).toBe('COMPLETE');
-    expect(attempts).toBe(1);
-    expect(h.released[0]!.at).toBe(2_500);
-    expect(h.settled.map((r) => r.outcome)).toEqual(['SUCCEEDED']);
+    expect([attempts, opened]).toEqual([2, [0, 2_500]]);
+    expect(h.released[0]!.at).toBe(3_100);
+    expect(h.settled.map((r) => `${r.outcome}/${r.end?.termination}`)).toEqual(['FAILED/TIMED_OUT', 'SUCCEEDED/COMPLETED']);
   });
 
-  it('1′. the same reply at the OLD bound (2 000 ms) is aborted as TIMEOUT: the defect T91-X1 corrects', async () => {
-    const old = { ...loadOpenAILiveCallConfig(ENV), timeoutMs: 5_000, firstTokenTimeoutMs: 2_000 };
-    const h = harness([firstTokenAfter(2_500)], old);
+  it('2. headers and no token ever, twice: TIMEOUT at 4 500 ms (2 000 + 500 + 2 000), two attempts, never a third; each row settled not-succeeded', async () => {
+    const h = harness([NO_TOKEN_EVER, NO_TOKEN_EVER, firstTokenAfter(100)]);
     const { error, endedAtMs, attempts } = await h.run();
     expect(failureKind(error)).toBe('TIMEOUT');
-    expect([endedAtMs, attempts, h.released.length]).toEqual([2_000, 1, 0]);
-  });
-
-  it('2. headers and no token ever: TIMEOUT at exactly 4 000 ms, never retried, one ledger row settled not-succeeded', async () => {
-    const h = harness([NO_TOKEN_EVER]);
-    const { error, endedAtMs, attempts } = await h.run();
-    expect(failureKind(error)).toBe('TIMEOUT');
-    expect([endedAtMs, attempts, h.released.length]).toEqual([4_000, 1, 0]);
-    expect(h.settled).toHaveLength(1);
-    expect(h.settled[0]!.outcome).not.toBe('SUCCEEDED');
+    expect([endedAtMs, attempts, h.released.length]).toEqual([4_500, 2, 0]);
+    expect(h.settled.map((r) => r.end?.termination)).toEqual(['TIMED_OUT', 'TIMED_OUT']);
   });
 
   it('3. a transient disconnect before the first token is retried once, and the retry answers', async () => {
     const h = harness([{ reject: connectionReset(), afterMs: 300 }, firstTokenAfter(900)]);
     const { result, attempts, opened } = await h.run();
     expect(result?.kind).toBe('COMPLETE');
-    expect(attempts).toBe(2);
-    // The SDK's default first-retry pause (0.375 – 0.5 s) after the 300 ms failure.
-    expect(opened[1]).toBeGreaterThanOrEqual(675);
-    expect(opened[1]).toBeLessThanOrEqual(800);
+    expect([attempts, opened]).toEqual([2, [0, 800]]);
     expect(h.settled.map((r) => r.outcome)).toEqual([expect.not.stringMatching(/^SUCCEEDED$/u), 'SUCCEEDED']);
   });
 
-  it('4. a slow first token (3 900 ms), then a normal stream: complete, nothing duplicated', async () => {
-    const h = harness([firstTokenAfter(3_900)]);
-    const { result } = await h.run();
+  it('4. a slow but healthy first token (1 900 ms, above the slowest measured 1 275 ms), then a normal stream: one attempt, nothing duplicated', async () => {
+    const h = harness([firstTokenAfter(1_900)]);
+    const { result, attempts } = await h.run();
     expect(result?.kind).toBe('COMPLETE');
+    expect(attempts).toBe(1);
     expect(h.released.map((r) => r.piece).join('')).not.toContain('[[speech');
     expect(new Set(h.released.map((r) => r.piece)).size).toBe(h.released.length);
   });
 
-  it('5. a pause after valid output: the first-token bound no longer applies; the whole bound keeps the released part (WITHHELD_TAIL at 7 000 ms)', async () => {
+  it('5. a pause after valid output: the first-token bound no longer applies and nothing is retried; the whole bound keeps the released part (WITHHELD_TAIL at 5 000 ms)', async () => {
     const h = harness([{ steps: [{ wait: 1_000 }, { event: textDelta(FIRST) }, { hang: true }] }]);
     const { result, endedAtMs, attempts } = await h.run();
     expect(result).toMatchObject({ kind: 'WITHHELD_TAIL', reason: 'PROVIDER_FAILED' });
-    expect([endedAtMs, attempts]).toEqual([7_000, 1]);
+    expect([endedAtMs, attempts]).toEqual([5_000, 1]);
     expect(h.released.length).toBeGreaterThan(0);
   });
 
@@ -188,43 +182,48 @@ describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call brain deadlines on GPT
     expect([endedAtMs, attempts]).toEqual([1_200, 1]);
   });
 
-  it('8. the call drops while the brain is waiting (the turn\'s signal aborts): the attempt ends then, no retry, no orphan ledger row', async () => {
-    const h = harness([firstTokenAfter(3_000)]);
+  it('8. the call drops during the stall\'s retry pause (2 000 – 2 500 ms): the pause ends then, no second attempt, no orphan ledger row', async () => {
+    const h = harness([firstTokenAfter(3_000), firstTokenAfter(100)]);
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 2_200);
-    const { error, endedAtMs } = await h.run(controller.signal);
+    const { error, endedAtMs, attempts } = await h.run(controller.signal);
     expect(failureKind(error)).toBe('INTERRUPTED');
-    expect(endedAtMs).toBe(2_200);
+    expect([endedAtMs, attempts]).toEqual([2_200, 1]);
     expect(h.settled).toHaveLength(1);
     expect(h.released).toEqual([]);
   });
 
-  it('9. retry recovery after a 503 with Retry-After 400 ms that leaves a full first-token window', async () => {
-    const h = harness([{ reject: http(503, { 'retry-after-ms': '400' }), afterMs: 2_500 }, firstTokenAfter(1_000)]);
+  it('9. retry recovery after a 503 with Retry-After 1 000 ms that leaves a full first-token window', async () => {
+    const h = harness([{ reject: http(503, { 'retry-after-ms': '1000' }), afterMs: 1_500 }, firstTokenAfter(1_000)]);
     const { result, opened } = await h.run();
     expect(result?.kind).toBe('COMPLETE');
-    expect(opened).toEqual([0, 2_900]);
+    expect(opened).toEqual([0, 2_500]);
   });
 
-  it('9′. an attempt that starts just inside the budget is still bounded by the whole budget: worst case 7 000 ms', async () => {
-    // Failed at 2 600 ms, paused 400 ms: 4 000 ms remain, exactly the first-token bound, so one retry is allowed; it never
-    // answers and ends at the request's 7 000 ms deadline (its first-token bound and the remaining budget coincide).
-    const h = harness([{ reject: http(503, { 'retry-after-ms': '400' }), afterMs: 2_600 }, NO_TOKEN_EVER]);
+  it('9′. an attempt that starts just inside the budget is still bounded by the whole budget: worst case 5 000 ms', async () => {
+    // Failed at 1 600 ms, paused 1 400 ms: 2 000 ms remain, exactly the first-token bound, so one retry is allowed; it
+    // never answers and ends at the request's 5 000 ms deadline (its first-token bound and the remaining budget coincide).
+    const h = harness([{ reject: http(503, { 'retry-after-ms': '1400' }), afterMs: 1_600 }, NO_TOKEN_EVER]);
     const { error, endedAtMs, opened } = await h.run();
     expect(failureKind(error)).toBe('TIMEOUT');
     expect(opened).toEqual([0, 3_000]);
-    expect(endedAtMs).toBe(7_000);
+    expect(endedAtMs).toBe(5_000);
   });
 
-  it('10. exhausted recovery: no window left for a full first-token wait → no retry; two transient failures → one retry only', async () => {
-    const late = harness([{ reject: http(503, { 'retry-after-ms': '400' }), afterMs: 2_700 }, firstTokenAfter(100)]);
+  it('10. exhausted recovery: no window left for a full first-token wait → no retry; two failures → one retry only', async () => {
+    const late = harness([{ reject: http(503, { 'retry-after-ms': '1400' }), afterMs: 1_700 }, firstTokenAfter(100)]);
     const first = await late.run();
     expect(failureKind(first.error)).toBe('TRANSIENT');
-    expect([first.attempts, first.endedAtMs]).toEqual([1, 2_700]);
+    expect([first.attempts, first.endedAtMs]).toEqual([1, 1_700]);
     const twice = harness([{ reject: connectionReset(), afterMs: 100 }, { reject: connectionReset(), afterMs: 100 }, firstTokenAfter(100)]);
     const second = await twice.run();
     expect(failureKind(second.error)).toBe('TRANSIENT');
     expect(second.attempts).toBe(2);
+    // A transient failure, then a stall: still two attempts in all (the stall is not a third chance).
+    const mixed = harness([{ reject: connectionReset(), afterMs: 100 }, NO_TOKEN_EVER, firstTokenAfter(100)]);
+    const third = await mixed.run();
+    expect(failureKind(third.error)).toBe('TIMEOUT');
+    expect(third.attempts).toBe(2);
   });
 
   it('10′. a Retry-After longer than the budget is honoured by NOT retrying (no request inside the provider\'s back-off)', async () => {
@@ -235,11 +234,18 @@ describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call brain deadlines on GPT
   });
 
   it('11. the conversation continues after a failure: the next reply on the same router answers normally', async () => {
-    const h = harness([NO_TOKEN_EVER, firstTokenAfter(600)]);
+    const h = harness([NO_TOKEN_EVER, NO_TOKEN_EVER, firstTokenAfter(600)]);
     const failed = await h.run();
     expect(failureKind(failed.error)).toBe('TIMEOUT');
     const next = await h.run();
     expect(next.result?.kind).toBe('COMPLETE');
-    expect(h.settled.map((r) => r.outcome)).toEqual([expect.not.stringMatching(/^SUCCEEDED$/u), 'SUCCEEDED']);
+    expect(h.settled.map((r) => r.outcome)).toEqual(['FAILED', 'FAILED', 'SUCCEEDED']);
+  });
+
+  it('12. a deadline is never a stall: an answer that started and then hangs ends at the whole bound and is never retried', async () => {
+    const h = harness([{ steps: [{ wait: 300 }, { event: textDelta('أهلًا') }, { hang: true }] }, firstTokenAfter(100)]);
+    const { error, attempts, endedAtMs } = await h.run();
+    expect(failureKind(error)).toBe('TIMEOUT');
+    expect([attempts, endedAtMs]).toEqual([1, 5_000]);
   });
 });

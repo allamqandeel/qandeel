@@ -12,7 +12,10 @@ import type { ModelRouterStreamResult } from './model-router.types';
 //   PERMANENT    authentication, permission, configuration or quota (HTTP 400 / 401 / 403 / 404 / 422, or the
 //                `insufficient_quota` code): another attempt cannot succeed and is never made.
 //   TIMEOUT      the request ran out of its own time (the latency deadline, the first-token bound, the SDK timeout). The
-//                provider may already have worked (and billed) on it, so it is never retried: no duplicate cost.
+//                provider may already have worked (and billed) on it, so it is not retried - with ONE exception
+//                (RECOVERY-01 Task 9.1, T91-X1, PROPOSED controlled amendment): a FIRST-TOKEN STALL, where the first-token
+//                bound expired before any answer text, is retried once inside the same budget (`firstTokenStall`). The
+//                stalled attempt produced nothing (nothing released, spoken or committed); the retry is a fresh request.
 //   INTERRUPTED  the caller's own signal (the person barged in, the call ended): never retried, nothing is replayed.
 //   REFUSAL      the model declined to answer. Never retried, never bypassed, never substituted.
 //   UNKNOWN      anything else (a stream that ended without its terminal event, an unrecognised error). Not retried.
@@ -26,6 +29,8 @@ export interface ProviderFailure {
   readonly kind: ModelProviderFailureKind;
   /** The provider's own retry guidance (Retry-After / retry-after-ms), when it gave one. */
   readonly retryAfterMs: number | null;
+  /** TIMEOUT only: the router's first-token bound expired before any answer text arrived (T91-X1). */
+  readonly firstTokenStall?: true;
 }
 
 const TRANSIENT_STATUSES = new Set([408, 409, 429]);
@@ -33,7 +38,8 @@ const QUOTA_CODE = 'insufficient_quota';
 
 export function classifyProviderFailure(error: unknown, abortCause: ProviderAbortCause, now: number = Date.now()): ProviderFailure {
   if (abortCause === 'EXTERNAL') return { kind: 'INTERRUPTED', retryAfterMs: null };
-  if (abortCause === 'DEADLINE' || abortCause === 'FIRST_TOKEN') return { kind: 'TIMEOUT', retryAfterMs: null };
+  if (abortCause === 'FIRST_TOKEN') return { kind: 'TIMEOUT', retryAfterMs: null, firstTokenStall: true };
+  if (abortCause === 'DEADLINE') return { kind: 'TIMEOUT', retryAfterMs: null };
   if (error instanceof APIUserAbortError) return { kind: 'INTERRUPTED', retryAfterMs: null };
   if (error instanceof APIConnectionTimeoutError) return { kind: 'TIMEOUT', retryAfterMs: null };
   if (error instanceof APIConnectionError) return { kind: 'TRANSIENT', retryAfterMs: null };
@@ -85,7 +91,9 @@ export function defaultFirstRetryDelayMs(random: () => number = Math.random): nu
 export const MAX_PROVIDER_ATTEMPTS = 2;
 
 /**
- * Whether ONE more attempt is allowed after a failed attempt: only a TRANSIENT failure, only before anything of the answer
+ * Whether ONE more attempt is allowed after a failed attempt: only a TRANSIENT failure or a first-token stall (T91-X1:
+ * the first-token bound expired with no answer text; a stalled request is replaced, never resumed), only before anything
+ * of the answer
  * arrived (no released text, no delta: nothing is ever replayed and no generated output is paid twice), only while
  * attempts remain, and only when the pause the provider asked for (or the SDK's default) still leaves the next attempt
  * time inside the request's own latency budget - at least the first-token bound when one is configured.
@@ -98,7 +106,8 @@ export function retryDecision(input: {
   firstTokenTimeoutMs?: number;
   random?: () => number;
 }): { retry: true; delayMs: number } | { retry: false } {
-  if (input.failure.kind !== 'TRANSIENT' || input.answerStarted || input.attempt >= MAX_PROVIDER_ATTEMPTS) return { retry: false };
+  const retryable = input.failure.kind === 'TRANSIENT' || (input.failure.kind === 'TIMEOUT' && input.failure.firstTokenStall === true);
+  if (!retryable || input.answerStarted || input.attempt >= MAX_PROVIDER_ATTEMPTS) return { retry: false };
   const delayMs = input.failure.retryAfterMs ?? defaultFirstRetryDelayMs(input.random);
   const windowMs = input.remainingMs - delayMs;
   if (windowMs <= 0 || (input.firstTokenTimeoutMs !== undefined && windowMs < input.firstTokenTimeoutMs)) return { retry: false };
@@ -121,8 +130,12 @@ export type StreamAttemptOutcome =
   | { readonly kind: 'RESULT'; readonly result: ModelRouterStreamResult }
   | { readonly kind: 'FAILED'; readonly failure: ProviderFailure; readonly answerStarted: boolean };
 
-/** The content-free telemetry outcome of a failed attempt (MODEL_PROVIDER_ATTEMPT / fail). */
-export function providerFailureOutcome(kind: ModelProviderFailureKind, retried: boolean): string {
-  if (kind === 'TRANSIENT') return retried ? 'transient_retried' : 'transient_final';
-  return kind.toLowerCase();
+/**
+ * The content-free telemetry outcome of a failed attempt (MODEL_PROVIDER_ATTEMPT / fail). A first-token stall is counted
+ * apart from a deadline (T91-X1), so the live call's stall rate is measurable against S8B-01's 1 % rule.
+ */
+export function providerFailureOutcome(failure: ProviderFailure, retried: boolean): string {
+  if (failure.kind === 'TRANSIENT') return retried ? 'transient_retried' : 'transient_final';
+  if (failure.firstTokenStall === true) return retried ? 'first_token_retried' : 'first_token_final';
+  return failure.kind.toLowerCase();
 }
