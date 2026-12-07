@@ -28,7 +28,7 @@ async function until(condition: () => boolean, ms = 3000): Promise<void> {
 }
 
 /** A segment's fake PCM: `parts` chunks of 4800 bytes (100 ms each), each byte = the segment's ordinal. */
-type Plan = { parts?: number; delayMs?: number; fail?: SpeechSynthesisFailure; failAfter?: number };
+type Plan = { parts?: number; delayMs?: number; fail?: SpeechSynthesisFailure; failAfter?: number; failDelayMs?: number };
 
 class FakeRoute {
   calls: string[] = [];
@@ -55,6 +55,7 @@ class FakeRoute {
         const parts = plan.parts ?? 3;
         for (let k = 0; k < parts; k += 1) {
           if (plan.fail && (plan.failAfter ?? 0) === k) {
+            if (plan.failDelayMs) await tick(plan.failDelayMs);
             fail(plan.fail);
             throw plan.fail;
           }
@@ -418,5 +419,58 @@ describe('RECOVERY-01 Task 9.1 (R-2): a voice note holds its speech slot for one
     free();
     reply.end({ kind: 'COMPLETE', assistantTurnId: ASSISTANT });
     await streaming;
+  });
+});
+
+describe('RECOVERY-01 Task 9.1 (R-3): a voice note never retries a segment that can no longer be heard', () => {
+  function tracked(backoffMs: number) {
+    const route = new FakeRoute();
+    Object.assign(route, { retryDelayMs: () => backoffMs });
+    const store = new FakeStore();
+    const finals: { callId: string; final: boolean }[] = [];
+    const fail = store.failSegment.bind(store);
+    store.failSegment = async (input) => { finals.push({ callId: input.callId, final: input.final }); return fail(input); };
+    const service = new LiveReplyService(store, route as unknown as ListenSynthesisRoute);
+    return { route, store, service, finals };
+  }
+
+  it('an earlier segment already failed: the later one fails retryably and is settled final at once (no RETRYABLE write, no backoff, no retry)', async () => {
+    const { route, store, service, finals } = tracked(1);
+    route.plans = [
+      { parts: 1, fail: new SpeechSynthesisFailure('REJECTED', false, true), failAfter: 0 }, // S0: final at once
+      { parts: 1, fail: new SpeechSynthesisFailure('UNAVAILABLE', false, true), failAfter: 0, failDelayMs: 40 }, // S1: retryable, later
+      { parts: 1 },
+    ];
+    const reply = await openReply(service);
+    const streaming = service.stream(USER, reply.replyId, new MemorySink());
+    reply.release(S0, SPEECH);
+    reply.release(` ${S1}`, SPEECH);
+    reply.end({ kind: 'COMPLETE', assistantTurnId: ASSISTANT });
+    await streaming;
+    await tick(60);
+    expect(route.calls).toHaveLength(2);
+    expect(store.retries).toEqual([]);
+    expect(finals.map((f) => f.final)).toEqual([true, true]);
+    expect(store.finished).toMatchObject({ segmentCount: 0 });
+  });
+
+  it('the earlier segment fails during the later one’s backoff: the wait ends without a retry and the attempt is made final', async () => {
+    const { route, store, service, finals } = tracked(200);
+    route.plans = [
+      { parts: 1, fail: new SpeechSynthesisFailure('REJECTED', false, true), failAfter: 0, failDelayMs: 100 }, // S0: final, at 100 ms
+      { parts: 1, fail: new SpeechSynthesisFailure('UNAVAILABLE', false, true), failAfter: 0 }, // S1: retryable at once -> backoff 200 ms
+      { parts: 1 },
+    ];
+    const reply = await openReply(service);
+    const streaming = service.stream(USER, reply.replyId, new MemorySink());
+    reply.release(S0, SPEECH);
+    reply.release(` ${S1}`, SPEECH);
+    reply.end({ kind: 'COMPLETE', assistantTurnId: ASSISTANT });
+    await streaming;
+    await tick(300);
+    expect(route.calls).toHaveLength(2);
+    expect(store.retries).toEqual([]);
+    expect(finals.map((f) => f.final)).toEqual([false, true, true]);
+    expect(store.finished).toMatchObject({ segmentCount: 0 });
   });
 });

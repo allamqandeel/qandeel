@@ -386,9 +386,12 @@ export class CallReply {
     const startedAt = this.deps.now();
     const budgetMs = production.index === 0 ? CALL_SPEECH_RETRY.firstSegmentBudgetMs : CALL_SPEECH_RETRY.laterSegmentBudgetMs;
     let retried = false;
+    // RECOVERY-01 Task 9.1 (R-3): a segment at or past the audio's end (an earlier segment failed) can never be spoken, so
+    // it is never attempted again: no paid retry for audio nobody will hear. Its attempt already running is left to end.
+    const unneeded = () => production.index >= this.stopAt;
     // The next attempt, when one is allowed and its wait still ends inside the budget; the wait ends early at the abort.
     const backOff = async (attempt: number, retryAfterMs: number | null, cause: 'scheduled' | 'admission_wait'): Promise<boolean> => {
-      if (attempt >= CALL_SPEECH_RETRY.maxAttempts || this.signal.aborted) return false;
+      if (attempt >= CALL_SPEECH_RETRY.maxAttempts || this.signal.aborted || unneeded()) return false;
       const delay = route.retryDelayMs(attempt, retryAfterMs);
       if (delay === null || this.deps.now() - startedAt + delay > budgetMs) return false;
       retried = true;
@@ -397,7 +400,7 @@ export class CallReply {
       return !this.signal.aborted;
     };
     for (let attempt = 1; ; attempt += 1) {
-      if (this.signal.aborted) return fail();
+      if (this.signal.aborted || unneeded()) return fail();
       let release: () => void;
       try {
         release = await route.admission.enter();
@@ -431,8 +434,8 @@ export class CallReply {
         return;
       }
       if (outcome.retryable && await backOff(attempt, outcome.retryAfterMs, 'scheduled')) continue;
-      if (outcome.retryable && !this.signal.aborted) this.deps.signal('synthesis_retry', 'exhausted');
-      this.deps.signal('synthesis', this.signal.aborted ? 'aborted' : 'provider_failure');
+      if (outcome.retryable && !this.signal.aborted && !unneeded()) this.deps.signal('synthesis_retry', 'exhausted');
+      this.deps.signal('synthesis', this.signal.aborted || unneeded() ? 'aborted' : 'provider_failure');
       return fail();
     }
   }

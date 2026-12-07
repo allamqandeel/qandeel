@@ -487,7 +487,9 @@ class LiveReply implements LiveReplySink {
           return fail();
         }
         // RECOVERY-01 Task 9.1 (VOICE-10): the route's backoff, and no retry when the provider asks for a longer wait.
-        const delay = outcome.retryable && attempt < MAX_ATTEMPTS && !this.cancelled ? this.route.retryDelayMs(attempt, outcome.retryAfterMs) : null;
+        // R-3: a segment at or past the audio's end (an earlier one failed) is never retried: nobody would hear it.
+        const delay = outcome.retryable && attempt < MAX_ATTEMPTS && !this.cancelled && production.index < this.stopAt
+          ? this.route.retryDelayMs(attempt, outcome.retryAfterMs) : null;
         const retry = delay !== null;
         const failed = await this.store.failSegment({ userId: this.userId, callId, outcome: outcome.ledger, final: !retry }).catch(() => 'FAILED' as const);
         if (retry && failed === 'RETRYABLE') {
@@ -497,7 +499,7 @@ class LiveReply implements LiveReplySink {
           release();
           release = null;
           await abortableDelay(delay, this.controller.signal);
-          release = this.cancelled ? null : await this.enterSlot();
+          release = this.cancelled || production.index >= this.stopAt ? null : await this.enterSlot();
           if (!release) {
             await this.store.failSegment({ userId: this.userId, callId, outcome: outcome.ledger, final: true }).catch(() => undefined);
             return fail();

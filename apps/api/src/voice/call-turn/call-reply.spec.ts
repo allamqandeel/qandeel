@@ -436,3 +436,26 @@ describe('RECOVERY-01 Task 9.1 QAN-BL-VOICE-10 — speech capacity and segment r
     expect(asked).toEqual([]);
   });
 });
+
+describe('RECOVERY-01 Task 9.1 (R-3): no paid retry for a segment that can no longer be spoken', () => {
+  it('the first segment fails for good; the second, already running, fails retryably later and is NOT attempted again', async () => {
+    const order: number[] = [];
+    let attempt = 0;
+    const h = await exchange({
+      // The first segment's attempt fails at once; the second's (already pipelined) fails 30 ms later.
+      firstByteMs: () => { attempt += 1; order.push(attempt); return attempt === 1 ? 0 : 30; },
+      script: (text) => (text.includes('أهلًا') ? new SpeechSynthesisFailure('REJECTED', false, true) : new SpeechSynthesisFailure('OVERLOADED', false, true)),
+    }, { failureLine: () => null });
+    h.reply.release(FIRST, CALM);
+    h.reply.release(SECOND, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const second = h.adapter.requests.filter((r) => r.text.includes('يومك'));
+    expect(second).toHaveLength(1);
+    expect(h.adapter.requests).toHaveLength(2);
+    expect(h.signals).not.toContain('synthesis_retry:scheduled');
+    expect(h.signals).not.toContain('synthesis_retry:exhausted');
+    expect(h.ends()[0]).toMatchObject({ deliveryState: 'FAILED' });
+  });
+});
