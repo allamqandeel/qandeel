@@ -154,7 +154,11 @@ const FROZEN = [
   // knowledge revision ahead of the held projection's `revision.worldVersion` - never on a poll, never on a mere retrieval, D-CTKL-11), and the CURRENT PEEK lists the
   // focused topic's Readings (E-C, `TopicKnowledgeList`) after its conversations (E-B), inside Task 5's existing PEEK - no new screen; no Replay surface mounts or reads
   // this composition. Previous pin 0802b8d6.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', 'bc7268377336d6a3c6c9761aa83822d0d245efaf0fe65dfde6708584c825fe27'],
+  // COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7, Work Package B) RE-ANCHOR (apps/mobile/src/integration/composition/LivingAnalysisMap.tsx) - the Product Owner's
+  // Task 7 directive (unify COSMOS camera motion across Live, Replay and Export; a declared re-anchor): the Session-bound Personal stage passes `guided` and `reading={open}`
+  // to its CosmosWorldView, so committed knowledge may guide the live camera while the person keeps it (an open PEEK is reading); the CURRENT stage is unchanged and
+  // unguided. No Replay surface mounts or reads this composition. Previous pin bc726837.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '95c6da289c07f1c71dd62b626b6848329de92d048c81f1e2814ff0e260a33e90'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
@@ -379,7 +383,15 @@ const DETECTORS = {
     for (const [name, text] of Object.entries(w.cosmos)) {
       const code = tsCode(text);
       if (/drawAtlas|drawPath|drawPaint|drawRect|MakeRadialGradient|MakeLinearGradient|makeShader/u.test(code)) out.push(name + ': no drawing code of its own (no second engine)');
-      if (/GestureDetector|Gesture\.|react-native-gesture-handler|react-native-reanimated|useFrameCallback/u.test(code)) out.push(name + ': no gesture and no UI-thread camera, the guided camera is the plan');
+      // RE-ANCHORED by COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7, the Product Owner's directive: meaningful
+      // free-camera exploration of the knowledge at the selected moment; a declared re-anchor): the STAGE alone may attach
+      // the reader's pan / pinch, on the JS thread (`runOnJS(true)`), reporting a camera the world holds as presentation
+      // state; the guided camera is still the plan (no other file may attach a gesture, and none a UI-thread camera).
+      // EVERY gesture the stage builds carries `.runOnJS(true)` in its own chain; a composition builds none of its own.
+      const built = [...code.matchAll(/Gesture\.(\w+)\(([^;]*)/gu)].filter((m) => !/^(?:Simultaneous|Race|Exclusive)$/u.test(m[1]));
+      const gestureAllowed = name === 'ReplayCosmosStage.tsx' && built.length > 0 && built.every((m) => /\.runOnJS\(true\)/u.test(m[2]))
+        && !/react-native-reanimated|useFrameCallback/u.test(code);
+      if (!gestureAllowed && /GestureDetector|Gesture\.|react-native-gesture-handler|react-native-reanimated|useFrameCallback/u.test(code)) out.push(name + ': no gesture and no UI-thread camera, the guided camera is the plan');
       if (name !== 'ReplayCosmosWorld.tsx' && /Date\.now|performance\.now|requestAnimationFrame/u.test(code)) out.push(name + ': nothing drawn reads a clock but presentation time');
       if (/integration\/runtime|IntegrationRuntime|createHistoricalProjectionCache|projection\.ensure|\.ingest\(|LIVE_HEAD_ADVANCED|commitLiveEdge|conversation-session|owners\/personal|createPersonalCosmosOwner|viewpoint-store|liveFocus/u.test(code)) out.push(name + ': nothing live enters');
       if (/map\/renderer|MapSurface|LivingAnalysisMap|integration\/composition/u.test(code)) out.push(name + ': no reach into the T-04 graphics');

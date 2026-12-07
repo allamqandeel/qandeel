@@ -134,7 +134,11 @@ test('the in-app Replay draws K1V + F2; the frozen-hold drift and the two-second
   assert.match(frame, /const shadows = \[halo, halo, glow\];/u);
   assert.match(frame, /export const READ_LIFT = 0\.6;/u);
   assert.match(frame, /labels = true, driftMs = t\): ReactElement \{/u, 'the app\'s drift clock is presentation time');
-  assert.match(read('apps/mobile/src/replay-cosmos/ReplayCosmosStage.tsx'), /\{replayCosmosFrame\(scene, images, t, width, height\)\}/u, 'the app passes no drift clock of its own');
+  // RE-ANCHORED by COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7; declared): the stage draws the guided frame,
+  // or the same frame at the reader's free camera (`replayCosmosViewFrame`, whose drift clock is t) - neither passes a
+  // drift clock of its own. Previous pin: /\{replayCosmosFrame\(scene, images, t, width, height\)\}/u.
+  assert.match(read('apps/mobile/src/replay-cosmos/ReplayCosmosStage.tsx'), /\{view === null \? replayCosmosFrame\(scene, images, t, width, height\) : replayCosmosViewFrame\(scene, images, t, width, height, view\)\}/u, 'the app passes no drift clock of its own');
+  assert.match(frame, /return frameElements\(framePlanAt\(scene, images, t, width, height, true, t, paragraphs, view\), images, width, height, true\);/u, 'the free camera\'s frame keeps presentation time as its drift clock');
   const schedule = read('apps/mobile/src/replay-cosmos/export-schedule.ts');
   assert.match(schedule, /export const CLOSING_HOLD_MS = 2000;/u);
   assert.match(schedule, /if \(!reuse && previous !== null\) drawn \+= 1;/u);

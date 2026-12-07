@@ -1,0 +1,7 @@
+# COSMOS-CAMERA-MOTION-UNIFICATION-01 (Task 7) iOS Replay gate: wait (up to MS ms) until no element whose id is ID is visible.
+appId: com.qandeel.mobile
+---
+- extendedWaitUntil:
+    notVisible:
+      id: "${ID}"
+    timeout: ${MS}

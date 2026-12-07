@@ -219,7 +219,18 @@ test('iOS gate: the proof build only behind its flag; three BG-10 cells; pinned 
   // The results file: sourced, one row per case, and validated against the exact case set before it is judged.
   assert.match(gate, /^\. "\$HERE\/results\.sh"$/mu);
   assert.doesNotMatch(gate, /^(say|result)\(\)/mu);
-  assert.match(gate, /^CASES=\(J-OPEN-ACTION J-PART-EXACT J-OPENS-PART J-OPENS-WHOLE C-TIMELINE C-PLAY-THROUGH C-SEEK-PLAYING C-SEEK-HELD C-SEEK-BEFORE-PLAY IOS-NATIVE-AUDIO\)$/mu);
+  // COSMOS-CAMERA-MOTION-UNIFICATION-01 RE-ANCHOR (2026-12-06; RECOVERY-01 Task 7, the Replay's free camera): the case set
+  // gains R-FREE-CAMERA after J-OPENS-WHOLE, judged inside the whole conversation's player before its readout is read.
+  // Previous pin: CASES=(J-OPEN-ACTION J-PART-EXACT J-OPENS-PART J-OPENS-WHOLE C-TIMELINE … IOS-NATIVE-AUDIO).
+  assert.match(gate, /^CASES=\(J-OPEN-ACTION J-PART-EXACT J-OPENS-PART J-OPENS-WHOLE R-FREE-CAMERA C-TIMELINE C-PLAY-THROUGH C-SEEK-PLAYING C-SEEK-HELD C-SEEK-BEFORE-PLAY IOS-NATIVE-AUDIO\)$/mu);
+  // R-FREE-CAMERA: a pan on the stage shows the chip, the chip is still there 3 s later, and one tap on it makes it go;
+  // its precondition (the stage under the pan's literal points) is NOT TESTED, never PASS; its row follows J-OPENS-WHOLE.
+  assert.match(gate, /shot w-player; free_camera w-free; sent="\$\(sent_open w-sent\)"/u);
+  assert.match(gate, /FREE_RESULT=PASS; FREE_DETAIL=/u);
+  assert.match(gate, /FREE_RESULT=FAIL; FREE_DETAIL="the chip went away by itself within 3 s/u);
+  assert.match(gate, /FREE_RESULT='NOT TESTED'; FREE_DETAIL='precondition: /u);
+  assert.match(gate, /\nfi\nresult R-FREE-CAMERA "\$FREE_RESULT" "\$FREE_DETAIL"\n/u);
+  assert.match(flow('stage-pan.yaml'), /start: "25%,28%"\n\s*end: "65%,28%"/u);
   // REPLAY-RECOVERY-01: a part is proven sent as exactly the two chosen ends, and no Save is offered.
   assert.match(gate, /\[ "\$sent" = 'open=PART:0001-0004' \]; then result J-PART-EXACT PASS /u);
   assert.match(gate, /\[ "\$action" = "\$RS02" \] && \[ "\$save" = none \]; then result J-OPEN-ACTION PASS /u);

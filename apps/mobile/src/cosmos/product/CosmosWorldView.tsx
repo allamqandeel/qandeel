@@ -22,12 +22,27 @@
  * along the bottom edge: the Personal timeline rail), `acts` (the compact contextual controls, in a row under the top
  * row) and `home` (the canonical act behind the Back chip at the first rung, away from the centre: the Personal
  * world's T-07 Return to World; without it the chip pans to the centre, as the fields do). The view decides nothing more.
+ *
+ * COSMOS-CAMERA-MOTION-UNIFICATION-01 (RECOVERY-01 Task 7): `guided` (the Session-bound Personal analysis only; off by
+ * default, and off nothing changes) lets the knowledge QANDEEL has just committed guide the camera, calmly, through the
+ * owner's OWN canonical acts: the live director (`../camera-motion/live-director`) picks at most one move per delivery,
+ * the owner's step / pan decides where the camera rests, and the stage then flies there along the guided path. The
+ * person keeps the camera at every moment: every act of theirs (a drag or pinch from its first touch, a double tap, a
+ * step, Back, a depth bead, Overview, "nearest") takes it BEFORE it acts, and guidance then never moves it again until
+ * they press the one "Guided view" chip; a move that arrives meanwhile, or while they read (an open PEEK, or SESSION and
+ * deeper), or under Reduce Motion, waits for that chip, which is shown only then (taking the camera changes nothing on
+ * the screen by itself). A tap that inspects is reading, not taking the camera. Everything
+ * is decided on the JS thread when a snapshot arrives (pure, no await, no network); the fly runs on the UI thread.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { envelopeCenter, type ScreenPoint, type ViewportEnvelope } from '../../map/camera';
 import type { ChromeLanguage } from '../../orientation-chrome';
+import { GuidedCameraChip } from '../camera-motion/GuidedCameraChip';
+import type { GuidedShot } from '../camera-motion/choreography';
+import { LIVE_READING_RUNG, canonicalRungOf, comfortablyInView, createLiveCameraDirector, screenPointOf, type LiveDirectorContext } from '../camera-motion/live-director';
 import { absenceOf, type NasijAbsence } from '../core/absence';
 import { zoomAbout, type NasijCamera } from '../core/camera';
 import type { WorldKind } from '../core/stage';
@@ -132,10 +147,17 @@ export interface CosmosWorldViewProps {
   readonly overviewAct?: ReactNode;
   /** Slice C: the canonical act behind the Back chip at the first rung, away from the centre (Personal: T-07 Return to World). */
   readonly home?: () => void;
+  /**
+   * COSMOS-CAMERA-MOTION-UNIFICATION-01: the live guided camera (see the header). Default false: nothing changes. Only the
+   * Session-bound Personal analysis sets it; CURRENT, Shared and Public never do.
+   */
+  readonly guided?: boolean;
+  /** With `guided`: the person is reading (the host's open PEEK). Absent: an inspected object is reading. */
+  readonly reading?: boolean;
   readonly testID?: string;
 }
 
-export function CosmosWorldView({ owner, world, language, glass, drift = true, worldLabel, zoomInLabel, zoomOutLabel, accessibleMarks = true, children, rail = null, overviewAct = null, home, testID = COSMOS_WORLD_VIEW_TEST_ID }: CosmosWorldViewProps) {
+export function CosmosWorldView({ owner, world, language, glass, drift = true, worldLabel, zoomInLabel, zoomOutLabel, accessibleMarks = true, children, rail = null, overviewAct = null, home, guided = false, reading, testID = COSMOS_WORLD_VIEW_TEST_ID }: CosmosWorldViewProps) {
   const snapshot = useSyncExternalStore(owner.subscribe, owner.getSnapshot);
   const copy = useMemo(() => cosmosProductCopy(language), [language]);
   const rtl = language === 'ar';
@@ -151,6 +173,23 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   const overviewRef = useRef(false);
   const overview = overviewOn;
 
+  // COSMOS-CAMERA-MOTION-UNIFICATION-01 (only with `guided`; see the header and the guided block below).
+  // One director per owner (a new owner is a new world: no move, no mode carried into it), and the view's ONE timer.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the owner on purpose: a new world starts a new director.
+  const director = useMemo(() => createLiveCameraDirector({ now }), [owner]);
+  // Keyed by its director: a new owner brings a new director with nothing waiting, so no chip is carried over.
+  const [chipState, setChipState] = useState<{ readonly of: unknown; readonly shown: boolean }>({ of: null, shown: false });
+  const setChipShown = useCallback((shown: boolean) => setChipState({ of: director, shown }), [director]);
+  const chipShown = chipState.of === director && chipState.shown;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const guide = useRef<{ sync: () => void }>({ sync: () => undefined });
+  /** The person takes the camera (before their act): guidance yields until the chip. */
+  const takeCamera = useCallback(() => {
+    if (!guided) return;
+    director.onManual();
+    guide.current.sync();
+  }, [director, guided]);
+
   // A world's first READY stage: the camera is placed, not animated.
   const placed = useRef<CosmosWorldOwner | null>(null);
   useEffect(() => {
@@ -161,12 +200,28 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
 
   // The canonical camera moved (an act just answered, a restore, a glass change): ease the stage to it.
   const keepAnchor = useRef(false);
+  /** COSMOS-CAMERA-MOTION-UNIFICATION-01: the canonical camera a guided move is already flying the stage to. */
+  const flown = useRef<NasijCamera | null>(null);
+  /** The canonical camera this view last saw for its owner: a change that guidance did not make is the person's act. */
+  const canonicalSeen = useRef<{ owner: CosmosWorldOwner; camera: NasijCamera } | null>(null);
   const { cx, cy, scale } = snapshot.camera;
   useEffect(() => {
-    if (placed.current !== owner || overviewRef.current) return;
+    if (placed.current !== owner) return;
+    const flying = flown.current;
+    flown.current = null;
+    const ours = flying !== null && flying.cx === cx && flying.cy === cy && flying.scale === scale;
+    // COSMOS-CAMERA-MOTION-UNIFICATION-01: any canonical move guidance did not make — an act from a route this view does
+    // not relay (the accessible Map's actions, the PEEK's "Go to this place", T-07's Return) — is the person's: guidance
+    // yields to it exactly as to a gesture. The first sight of an owner's camera is not a move.
+    const seen = canonicalSeen.current;
+    canonicalSeen.current = { owner, camera: { cx, cy, scale } };
+    if (!ours && seen !== null && seen.owner === owner && (seen.camera.cx !== cx || seen.camera.cy !== cy || seen.camera.scale !== scale)) takeCamera();
+    if (overviewRef.current) return;
+    // A guided move's own change: the stage is already flying there; a plain settle would cut the flight short.
+    if (ours) { keepAnchor.current = false; return; }
     canvas.current?.settleTo({ cx, cy, scale }, focusY, { keepAnchor: keepAnchor.current });
     keepAnchor.current = false;
-  }, [cx, cy, scale, focusY, owner]);
+  }, [cx, cy, scale, focusY, owner, takeCamera]);
 
   /** After an act: settle at once to whatever the authority now holds (also when the act moved nothing). */
   const settleNow = useCallback((aboutFingers = false) => {
@@ -183,6 +238,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     return true;
   }, [settleNow]);
   const enterOverview = useCallback(() => {
+    takeCamera();
     const at = owner.getSnapshot();
     const v = viewOf(glassRef.current);
     const bounds = at.list.bounds;
@@ -193,15 +249,16 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     overviewRef.current = true;
     setOverviewOn(true);
     canvas.current?.settleTo(framed, v.focusY);
-  }, [owner]);
+  }, [owner, takeCamera]);
   // A new owner starts from its own camera: no overview is carried into it.
   useEffect(() => () => { overviewRef.current = false; }, [owner]);
 
   const onPanEnd = useCallback((released: NasijCamera) => {
+    takeCamera();
     if (leaveOverview()) return;
     owner.pan(released);
     settleNow();
-  }, [leaveOverview, owner, settleNow]);
+  }, [leaveOverview, owner, settleNow, takeCamera]);
   // A pinch ends ABOUT THE FINGERS (Product Owner finding, 2026-11-15): the pan part of the gesture is committed first,
   // at the current rung's scale with the fingers' point still under the fingers, then the step is asked for with the
   // fingers as its focal; the settle keeps the anchor in every case. Nothing canonical is decided here.
@@ -229,6 +286,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   const onDepthRailLayout = useCallback((event: LayoutChangeEvent) => { const next = boxOf(event); setDepthRailBox((current) => (sameBox(current, next) ? current : next)); }, []);
   const onRegisterLayout = useCallback((event: LayoutChangeEvent) => { const next = boxOf(event); setRegisterBox((current) => (sameBox(current, next) ? current : next)); }, []);
   const onPinchEnd = useCallback((direction: 'IN' | 'OUT' | null, fx: number, fy: number, released: NasijCamera, named: string | null = null) => {
+    takeCamera();
     if (leaveOverview()) return;
     const at = owner.getSnapshot();
     const atRung = zoomAbout(released, viewOf(glassRef.current), fx, fy, at.camera.scale);
@@ -238,20 +296,20 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     const aim = usableCentre(glassRef.current, controlsBottom.current, railTop.current);
     const result = owner.step(direction, { x: fx, y: fy }, atRung, aim, named);
     settleNow(result.applied ? result.aboutFingers : true);
-  }, [leaveOverview, owner, settleNow]);
+  }, [leaveOverview, owner, settleNow, takeCamera]);
   const lastTap = useRef(0);
   const onTap = useCallback((x: number, y: number, released: NasijCamera) => {
     if (leaveOverview()) return; // entity taps are disabled in the overview: the tap only returns
     const result = owner.tap(x, y, released);
     if (result === 'NONE') {
       const at = now();
-      if (at - lastTap.current < DOUBLE_TAP_MS) { lastTap.current = 0; const stepped = owner.step('IN', { x, y }, released); settleNow(stepped.aboutFingers); return; }
+      if (at - lastTap.current < DOUBLE_TAP_MS) { lastTap.current = 0; takeCamera(); const stepped = owner.step('IN', { x, y }, released); settleNow(stepped.aboutFingers); return; }
       lastTap.current = at;
     } else lastTap.current = 0;
     settleNow();
-  }, [leaveOverview, owner, settleNow]);
+  }, [leaveOverview, owner, settleNow, takeCamera]);
 
-  const stepBy = useCallback((direction: 'IN' | 'OUT') => { leaveOverview(); owner.step(direction, null, null); settleNow(); }, [leaveOverview, owner, settleNow]);
+  const stepBy = useCallback((direction: 'IN' | 'OUT') => { takeCamera(); leaveOverview(); owner.step(direction, null, null); settleNow(); }, [leaveOverview, owner, settleNow, takeCamera]);
   const zoomIn = useCallback(() => stepBy('IN'), [stepBy]);
   const zoomOut = useCallback(() => stepBy('OUT'), [stepBy]);
   const activate = useCallback((id: string) => { if (leaveOverview()) return; owner.focus(id); settleNow(); }, [leaveOverview, owner, settleNow]);
@@ -259,6 +317,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   // At the first rung, away from the centre, the chip is the host's canonical act when it has one (Slice C, D-3: the
   // Personal RETURN_WORLD, recorded and observed like every T-07 act); otherwise the pan to the centre.
   const back = useCallback(() => {
+    takeCamera();
     if (leaveOverview()) return;
     const at = owner.getSnapshot();
     if (!owner.back() && at.rung === 0) {
@@ -266,8 +325,9 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
       else owner.goTo(0, 0);
     }
     settleNow();
-  }, [leaveOverview, owner, settleNow, home]);
+  }, [leaveOverview, owner, settleNow, home, takeCamera]);
   const toRung = useCallback((rung: number) => {
+    takeCamera();
     leaveOverview();
     let at = owner.getSnapshot().rung;
     while (at > rung) {
@@ -277,8 +337,100 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
       at = next;
     }
     settleNow();
-  }, [leaveOverview, owner, settleNow]);
-  const toNearest = useCallback((x: number, y: number) => { leaveOverview(); owner.goTo(x, y); settleNow(); }, [leaveOverview, owner, settleNow]);
+  }, [leaveOverview, owner, settleNow, takeCamera]);
+  const toNearest = useCallback((x: number, y: number) => { takeCamera(); leaveOverview(); owner.goTo(x, y); settleNow(); }, [leaveOverview, owner, settleNow, takeCamera]);
+
+  // ── COSMOS-CAMERA-MOTION-UNIFICATION-01: the live guided camera (only with `guided`; see the header) ────────────────
+  /** One guided move: the owner's own canonical acts decide where the camera rests; the stage then flies there. */
+  const playShot = useCallback((shot: GuidedShot) => {
+    const v = viewOf(glassRef.current);
+    const target = canonicalRungOf(shot);
+    const subject = shot.aims ?? shot.ids[0] ?? null;
+    let at = owner.getSnapshot();
+    const startRung = at.rung;
+    const startCamera = at.camera;
+    // Deeper: one step IN at a time, toward the subject as drawn now (the owner's own target centring, PO 2026-11-16 §18).
+    while (at.rung < target) {
+      const p = subject === null ? null : screenPointOf(at.list, at.rung, subject, at.camera, v);
+      const aim = usableCentre(glassRef.current, controlsBottom.current, railTop.current);
+      const stepped = owner.step('IN', p ?? aim, at.camera, aim, subject);
+      const next = owner.getSnapshot();
+      if (!stepped.applied || next.rung === at.rung) break;
+      at = next;
+    }
+    // Shallower: one step OUT at a time.
+    while (at.rung > target) {
+      const stepped = owner.step('OUT', null, null);
+      const next = owner.getSnapshot();
+      if (!stepped.applied || next.rung === at.rung) break;
+      at = next;
+    }
+    // At the shot's depth: a framing, or a move at the same depth, is a pan to the shot's centre; a step that did not bring
+    // the subject comfortably into view (a deeper rung not held, say) is followed by that pan too.
+    if (at.rung === target) {
+      const band = { top: controlsBottom.current ?? glassRef.current.insetTop, bottom: railTop.current ?? glassRef.current.height - glassRef.current.insetBottom };
+      const shown = subject !== null && shot.rung !== null && comfortablyInView({ stage: at.list, rung: at.rung, camera: at.camera, view: v, band, reading: false, reducedMotion: false }, subject);
+      const far = Math.hypot(at.camera.cx - shot.to.cx, at.camera.cy - shot.to.cy) * at.camera.scale >= 0.5;
+      if (far && (startRung === target || shot.rung === null || !shown)) owner.goTo(shot.to.cx, shot.to.cy);
+    }
+    const landed = owner.getSnapshot().camera;
+    // Only a camera the acts changed reaches the effect above (which must then not settle over the flight).
+    flown.current = landed.cx === startCamera.cx && landed.cy === startCamera.cy && landed.scale === startCamera.scale ? null : landed;
+    const ms = canvas.current?.flyTo(landed, v.focusY, shot.fixedMs === undefined ? undefined : { durationMs: shot.fixedMs }) ?? 0;
+    // Arrived: the canonical camera rests at the shot's depth (a framing has none); a refused step leaves nothing aimed.
+    const arrived = shot.rung === null || owner.getSnapshot().rung === target;
+    return { ms, arrived };
+  }, [owner]);
+  const reducedMotion = useReducedMotion();
+  const readingRef = useRef(false);
+  const reducedRef = useRef(false);
+  useLayoutEffect(() => { reducedRef.current = reducedMotion; }, [reducedMotion]);
+  useLayoutEffect(() => { readingRef.current = reading ?? (snapshot.inspectedId ?? null) !== null; }, [reading, snapshot.inspectedId]);
+  const contextNow = useCallback((): LiveDirectorContext => {
+    const at = owner.getSnapshot();
+    const g = glassRef.current;
+    return {
+      stage: at.list, rung: at.rung, camera: at.camera, view: viewOf(g),
+      band: { top: controlsBottom.current ?? g.insetTop, bottom: railTop.current ?? g.height - g.insetBottom },
+      reading: readingRef.current || at.rung >= LIVE_READING_RUNG, reducedMotion: reducedRef.current,
+    };
+  }, [owner]);
+  useLayoutEffect(() => {
+    const play = (shot: GuidedShot | null) => { if (shot !== null) { const run = playShot(shot); director.played(shot, run.ms, run.arrived); } };
+    const sync = () => {
+      if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
+      setChipShown(guided && director.chipVisible);
+      const due = director.dueAt;
+      if (!guided || due === null) return;
+      timer.current = setTimeout(() => { timer.current = null; play(director.due(contextNow())); sync(); }, Math.max(0, due - now()));
+    };
+    guide.current = { sync };
+    return () => { if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; } };
+  }, [director, guided, playShot, contextNow, setChipShown]);
+  const onChip = useCallback(() => {
+    leaveOverview();
+    const shot = director.resume(contextNow());
+    if (shot !== null) { const run = playShot(shot); director.played(shot, run.ms, run.arrived); }
+    guide.current.sync();
+  }, [director, contextNow, leaveOverview, playShot]);
+  // Each snapshot's NEW knowledge (never what was there when this view, or this owner, first stood READY: the stage
+  // already draws that complete), once the stage is placed.
+  const seen = useRef<{ owner: CosmosWorldOwner; seq: number } | null>(null);
+  const motion = snapshot.motion;
+  const ready = snapshot.status === 'READY';
+  useEffect(() => {
+    if (!guided || !ready || placed.current !== owner) return;
+    const items = motion ?? [];
+    const newest = items.reduce((m, item) => Math.max(m, item.seq), 0);
+    const known = seen.current;
+    if (known === null || known.owner !== owner) { seen.current = { owner, seq: newest }; return; }
+    const fresh = items.filter((item) => item.seq > known.seq);
+    seen.current = { owner, seq: Math.max(known.seq, newest) };
+    if (fresh.length === 0) return;
+    const shot = director.deliver(fresh, contextNow());
+    if (shot !== null) { const run = playShot(shot); director.played(shot, run.ms, run.arrived); }
+    guide.current.sync();
+  }, [guided, ready, motion, owner, director, contextNow, playShot]);
 
   const unplacedCount = snapshot.unplaced.length;
   const labelReserved = useMemo(
@@ -313,6 +465,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
         mode="FULL"
         drift={drift}
         onPanEnd={onPanEnd}
+        onGestureStart={guided ? takeCamera : undefined}
         onPinchEnd={onPinchEnd}
         onTap={onTap}
         accessibilityLabel={`${worldLabel} · ${names[snapshot.rung] ?? ''}`}
@@ -346,6 +499,8 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
           <View style={styles.chip}><Text style={styles.pillText}>{backText}</Text></View>
         </Pressable>
         <View style={styles.spacer} />
+        {/* COSMOS-CAMERA-MOTION-UNIFICATION-01: the one way back to the guided camera, shown only while a move waits for the person. */}
+        {guided && chipShown ? <GuidedCameraChip language={language} onPress={onChip} style={styles.overviewPress} /> : null}
         <Pressable testID={COSMOS_OVERVIEW_TEST_ID} accessibilityRole="button" accessibilityLabel={copy.overview} accessibilityState={{ selected: overview }}
           onPress={() => { if (!leaveOverview()) enterOverview(); }} style={[styles.press, styles.overviewPress]}>
           <View style={[styles.chip, overview && styles.chipOn]}><Text style={[styles.pillText, overview && styles.goldText]}>{copy.overview}</Text></View>
