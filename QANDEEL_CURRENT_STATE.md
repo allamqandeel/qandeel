@@ -1,5 +1,18 @@
 # QANDEEL — Current State
 
+> **RECOVERY-01 TASK 9 — IDENTITY, CAPABILITY AWARENESS & PERSONAL ADAPTATION — IMPLEMENTED, WAITING FOR THE PRODUCT OWNER (2026-12-07; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md); [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_RECOVERY-01_TASK-09_IDENTITY_CAPABILITIES_ADAPTATION_CONTROLLED_AMENDMENT_v1.0.md), candidate, binds on merge).** One branch, `recovery/qandeel-identity-capabilities-adaptation-01` from `main` `f86d817d`; one Draft pull request; migration `0233`. Not closed, not merged, not deployed.
+>
+> - **Identity (WP-A):** QANDEEL's self-knowledge follows the Behavioral Runtime's text guidance on every Personal turn (typed, voice note, call): who it is, never human or conscious, no scripted introduction. Text v5, TM-04 and Shared / Public inputs are unchanged.
+> - **Capability awareness (WP-B):** ONE catalogue (`apps/api/src/capabilities/`) feeds the model's knowledge and the action validator; availability is read per turn from the existing gates (`0233`), UNKNOWN never AVAILABLE.
+> - **Initiative (WP-C):** model-decided in the same generation; no classifier, no keyword; nothing on a Safety GUIDED turn.
+> - **Prepared actions (WP-D):** nine closed kinds as in-band markers, parsed by one stream, validated twice, recorded once (`qandeel_reply_intents`), opened only by the person into the existing surface. Shared World adapted to its real lifecycle (the invitation carries only the Shared ID; the suggested name and purpose are shown, editable, not sent — D-T9-1). Nothing opens during a call.
+> - **Living understanding (WP-E):** the budgets measured and kept; a recalled Memory outside the bounded knowledge read now has its standing read (G2).
+> - **Preferences (WP-F):** explicit standing requests recognised semantically, applied through the one 0153 write core with its precedence; situational ones followed, not saved.
+> - **Waiting for the Product Owner:** the Copy Gate (ID-T9-01 … 06, CAP-01 … 12, MOB-T9-01 … 15, all PROPOSED); the paid validation, planned (USD 0.10 cap, GPT-6 Luna, synthetic) and **not run**; decisions D-T9-1 … D-T9-4.
+> - **Backlog:** 150 items, unchanged; `QAN-BL-IP-02` and `QAN-BL-ACE-02` reviewed (progress notes; both stay `VALIDATION — OPEN`, Stage 8A).
+> - **Task 8 reconciled:** `VOICE-RECOVERY` is `CLOSED / MERGED` — pull request #430 merged as `f86d817d`, whose tree equals the reviewed head `3c972e70`.
+> - **`QAN-BL-INTEL-07`** (`INTEL-SEMANTIC-REVIEW-01`) stays an independent CRITICAL production-release blocker. Task 9.1 (`CALL-RELIABILITY-CLOSURE-01`) and Task 10 are not started.
+
 > **`VOICE-RECOVERY` — RECOVERY-01 TASK 8, DYNAMIC VOCAL PERFORMANCE WITH GEMINI — CLOSED / READY FOR PO MERGE DECISION (2026-12-07; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_08_DYNAMIC_VOCAL_PERFORMANCE_IMPLEMENTATION_RECORD_v1.md); [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_RECOVERY-01_TASK-08_DYNAMIC_VOCAL_PERFORMANCE_CONTROLLED_AMENDMENT_v1.0.md), candidate, binds on merge).** Phase A is accepted by the Product Owner: the voice `en-us-cruz`, the compact identity (Sample 08) and Probe 06. Phase B, under the Authorized Implementation Directive of 2026-12-07:
 >
 > - **Voice:** `en-us-cruz` replaces Achird on the one Vertex route.

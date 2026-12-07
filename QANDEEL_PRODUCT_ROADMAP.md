@@ -1,5 +1,13 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-07, `RECOVERY-01` — Task 9 implemented on its branch, waiting for the Product Owner (status only; no sequencing change).**
+> 1 – 8: Tasks 1 – 8 CLOSED / MERGED (Task 8, `VOICE-RECOVERY`, through pull request #430 as `f86d817d`).
+> 9. Task 9 — **Identity, Capability Awareness & Personal Adaptation**: implemented under the Implementation Directive v1.0 (2026-12-07) on one Draft pull request ([record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md)). It waits for the Product Owner's Copy Gate, the authorization of its bounded paid validation (planned, not run) and decisions D-T9-1 … D-T9-4; it merges only on the Product Owner's explicit authorization.
+> 9.1. Task 9.1 — `CALL-RELIABILITY-CLOSURE-01`: not started; must be completed before Task 10.
+> 10. Task 10 — `QANDEEL-REAL-EXPERIENCE-02`: not started.
+>
+> Unchanged: Luna, OpenAI `text-embedding-3-small`, Speechmatics and Gemini TTS (`en-us-cruz`); the AI COST & COMPUTE EFFICIENCY AUDIT phase; `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`) an independent CRITICAL production-release blocker; no production deployment.
+
 > **2026-12-07, `RECOVERY-01` — Task 8 closed; the Product Owner's sequencing adds `CALL-RELIABILITY-CLOSURE-01`.**
 > 1 – 7: Tasks 1 – 7 CLOSED / MERGED.
 > 8. VOICE — `VOICE-RECOVERY`: `CLOSED`, merge authorized by the Product Owner (pull request #430).

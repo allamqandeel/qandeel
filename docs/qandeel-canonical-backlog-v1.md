@@ -2239,6 +2239,12 @@ implementation (BG-07).
 - **Required future properties (validation set):** each of the seven reply languages / dialects, `ALWAYS_BRIEF`, `WELCOME`
   / `DECLINED` (and GUIDED suspension), and the three explanation styles evaluated on the production model, with the
   current-request precedence; none of the seven is removed without a Product decision.
+- **Progress note (RECOVERY-01 Task 9, 2026-12-07; no field changed):** Task 9 adds a second way into the same
+  preferences: the main brain recognises an explicit standing request semantically, in the same generation, and it is
+  applied through the one 0153 write core with the IP-IMP-01 precedence ([Task 9 record](e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md) §4.6). Its bounded paid
+  plan covers F1 – F5 (Egyptian, humour declined, this-reply-only, always brief, learned-not-saved, reset); it is not run
+  yet. The validation set here (the seven reply languages / dialects, brevity, humour and the three explanation styles on
+  the production model) stays Stage 8A's and must now include the semantic path.
 - **Status:** `VALIDATION — OPEN`
 
 Admitted by IP-IMP-01 under BG-06 / BG-08 in its closing change (the contract defers it to Stage 8A by name). Nothing here
@@ -2321,6 +2327,10 @@ Admitted by ACE-01 under BG-06 / BG-08 in its closing change (the contract's Gat
   - The DEEP replies were long (about 470 answer tokens) and used Markdown bold and bullets. Their fit on the mobile
     surface is a behaviour decision for this validation.
   - The FAST replies were otherwise brief, asked one question at a time and carried a three-turn context.
+- **Progress note (RECOVERY-01 Task 9, 2026-12-07; no field changed):** the Personal guidance now also carries
+  QANDEEL's identity, initiative and capability knowledge after the personality core ([Task 9 record](e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md) §3 – §4).
+  The Golden Conversations suite must be run with it; Task 9's own paid plan (§8, not run yet) covers identity, capability
+  truth, initiative restraint and the GUIDED case only, not the thirteen-dimension personality score.
 - **Status:** `VALIDATION — OPEN`
 
 Admitted by ACE-01 under BG-06 / BG-08 in its closing change (the contract defers it to Stage 8A by name). Nothing here
@@ -9594,6 +9604,21 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
 - **Unchanged:** `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`), an independent CRITICAL release blocker, is not
   touched.
 - **Index after this change: 150 items; 69 / 10 / 21 / 50 by status, 2 / 77 / 63 / 8 by severity.**
+
+### RECOVERY-01 Task 9 — Identity, Capability Awareness & Personal Adaptation (2026-12-07; implemented, waiting for the Product Owner; not the closing change)
+
+- **Lifecycle:** implemented on one Draft pull request; **not closed** — the Copy Gate is open and the bounded paid
+  validation is planned, not run ([record](e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md)).
+- **Inherited (BG-05):** none; no item is owned by Task 9.
+- **Reviewed at the directive's request — progress notes (no field changed):** `QAN-BL-IP-02` and `QAN-BL-ACE-02`; both stay
+  `VALIDATION — OPEN`, owned by Stage 8A (record §12).
+- **Admitted (BG-06):** none. The paid validation is Task 9's own obligation; the byte-measured Arabic budget is a deliberate
+  QIR-004 property (record §5).
+- **Task 8:** `VOICE-RECOVERY` merged through pull request #430 as `f86d817d` (tree equal to the reviewed head
+  `3c972e70`): `CLOSED / MERGED`.
+- **Unchanged:** `QAN-BL-IP-01` (not reopened); `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`), an independent CRITICAL
+  release blocker; Task 9.1's items.
+- **Index after this change: unchanged — 150 items; 69 / 10 / 21 / 50 by status, 2 / 77 / 63 / 8 by severity.**
 
 ## 8. What is deliberately not in this backlog
 
