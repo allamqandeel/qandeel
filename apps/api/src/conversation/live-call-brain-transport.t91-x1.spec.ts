@@ -1,31 +1,32 @@
-import { AiProviderCallAccounting, type AiProviderCallSettleRecord } from '../../ai-usage/ai-provider-call-accounting';
-import { BehavioralResponsePolicyService } from '../../conversation/behavioral-response-policy.service';
-import { LiveCallReplyService } from '../../conversation/live-call-reply.service';
-import { SafetyResponseGateService } from '../../conversation/safety-response-gate.service';
-import type { SupabaseDataApiService } from '../../conversation/supabase-data-api.service';
-import type { HypothesisReasoningContextService } from '../../hypothesis/hypothesis-reasoning-context.service';
-import { BoundedForegroundIntelligenceGathererService } from '../../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { IntegratedContextBudgetAssemblerService } from '../../intelligence-runtime/integrated-context-budget-assembler.service';
-import type { InteractionPreferencesRepository } from '../../interaction-preferences/interaction-preferences.repository';
-import { InteractionPreferencesService } from '../../interaction-preferences/interaction-preferences.service';
-import type { MemoryRetrieverService } from '../../memory/memory-retriever.service';
-import { OpenAIModelRouter } from '../../model-router/providers/openai/openai-model-router';
+import { AiProviderCallAccounting, type AiProviderCallSettleRecord } from '../ai-usage/ai-provider-call-accounting';
+import { BehavioralResponsePolicyService } from './behavioral-response-policy.service';
+import { LiveCallReplyService } from './live-call-reply.service';
+import { SafetyResponseGateService } from './safety-response-gate.service';
+import type { SupabaseDataApiService } from './supabase-data-api.service';
+import type { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
+import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
+import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
+import type { InteractionPreferencesRepository } from '../interaction-preferences/interaction-preferences.repository';
+import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
+import type { MemoryRetrieverService } from '../memory/memory-retriever.service';
+import { OpenAIModelRouter } from '../model-router/providers/openai/openai-model-router';
 import {
   LoopbackOpenAIResponses, loopbackCompleted, loopbackTextDelta, type LoopbackBehaviour,
-} from '../../model-router/providers/openai/testing/loopback-openai-responses.server';
-import { CorrelationService } from '../../observability/correlation.service';
-import { TelemetryService } from '../../observability/telemetry.service';
-import type { LiveCallSpeechStream } from '../call/live-call-speech.port';
-import type { CallFailureLine, CallRecoveryLineId } from './call-failure-line';
-import { LiveCallConversationBinding } from './live-call-conversation.port';
-import { LiveCallTurnEngine } from './live-call-turn.engine';
-import { FakeCallRecognizer, numberedCallLines } from './testing/fake-call-recognizer';
-import { FakeCallSynthesis, fakeCallSynthesisRoute } from './testing/fake-call-synthesis';
-import { FakeCallTurnChannel } from './testing/fake-call-turn-channel';
-import { InMemoryCallTurnStore } from './testing/in-memory-call-turn-store';
+} from '../model-router/providers/openai/testing/loopback-openai-responses.server';
+import { CorrelationService } from '../observability/correlation.service';
+import { TelemetryService } from '../observability/telemetry.service';
+import type { LiveCallSpeechStream } from '../voice/call/live-call-speech.port';
+import type { CallFailureLine, CallRecoveryLineId } from '../voice/call-turn/call-failure-line';
+import { LiveCallConversationBinding } from '../voice/call-turn/live-call-conversation.port';
+import { LiveCallTurnEngine } from '../voice/call-turn/live-call-turn.engine';
+import { FakeCallRecognizer, numberedCallLines } from '../voice/call-turn/testing/fake-call-recognizer';
+import { FakeCallSynthesis, fakeCallSynthesisRoute } from '../voice/call-turn/testing/fake-call-synthesis';
+import { FakeCallTurnChannel } from '../voice/call-turn/testing/fake-call-turn-channel';
+import { InMemoryCallTurnStore } from '../voice/call-turn/testing/in-memory-call-turn-store';
 
 /**
- * RECOVERY-01 Task 9.1 (T91-X1 evidence review): the production live-call integration proof. Whole calls on the production
+ * RECOVERY-01 Task 9.1 (T91-X1 evidence review): the production live-call integration proof. It lives beside the live
+ * call's conversation, not under voice/, because it composes the router with the call engine (voice/ stays provider-free). Whole calls on the production
  * turn engine and the production reply service (Safety, context, guidance, the release guard) with the router the live
  * call composes - `OpenAIModelRouter.forLiveCall` over the real OpenAI SDK and a real socket - and only the provider (a
  * loopback endpoint), the speech provider, the recognizer, the store and the phone replaced. Real clock, production bounds

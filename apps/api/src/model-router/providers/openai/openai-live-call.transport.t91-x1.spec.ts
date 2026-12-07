@@ -9,7 +9,7 @@
 //   genuine unknown end  the provider closes without a terminal event → UNKNOWN, never retried
 //   user cancellation    the caller's signal (barge-in, a call ending) → INTERRUPTED, never retried
 //   reply supersession   the next committed turn closes the reply: the same caller signal (proven on the call itself in
-//                        live-call-turn.brain-transport.t91-x1.spec.ts)
+//                        conversation/live-call-brain-transport.t91-x1.spec.ts)
 import OpenAI from 'openai';
 import { CorrelationService } from '../../../observability/correlation.service';
 import { TelemetryService } from '../../../observability/telemetry.service';

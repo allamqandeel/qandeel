@@ -497,7 +497,9 @@ proposal is **withdrawn**.
 An abort ends the attempt at once. The provider's side saw the socket close 16 – 18 ms after the router's abort (R1,
 R7). On the bare SDK it saw it 438 ms after (R0).
 
-**The production live-call integration proof** (`live-call-turn.brain-transport.t91-x1.spec.ts`). Whole calls ran on
+**The production live-call integration proof** (`apps/api/src/conversation/live-call-brain-transport.t91-x1.spec.ts`;
+it sits beside the live call's conversation, not under `voice/`, because it composes the router with the call engine, and
+the S8B-02 / S8B-05 boundary contracts keep `voice/` provider-free and environment-free). Whole calls ran on
 the production turn engine and the production `LiveCallReplyService`, with the router the live call composes, over the
 real SDK and socket. Real clock, production bounds.
 
