@@ -33,7 +33,7 @@ function nonStreaming(raw: string, safetyGuided = false): string {
 }
 
 describe('IncrementalReleaseGuard (S8B-04 CP2, D-S2)', () => {
-  const reply = '[[speech:JOY]]\nأهلًا بك! سعيد أنك كتبت لي اليوم. كيف كان يومك؟ أخبرني بما حدث.';
+  const reply = '[[speech:ar-EG | bright, glad, an easy smile]]\nأهلًا بك! سعيد أنك كتبت لي اليوم. كيف كان يومك؟ أخبرني بما حدث.';
 
   it('releases whole sentences in order, and the released pieces plus the tail are exactly the non-streaming text', () => {
     for (const size of [1, 2, 3, 5, 8, 13, 64]) {
@@ -42,7 +42,7 @@ describe('IncrementalReleaseGuard (S8B-04 CP2, D-S2)', () => {
       if (outcome.kind !== 'COMPLETE') return;
       expect(pieces.join('') + outcome.tail).toBe(nonStreaming(reply));
       expect(outcome.text).toBe(nonStreaming(reply));
-      expect(outcome.expression).toBe('JOY');
+      expect(outcome.performance).toEqual({ language: 'ar-EG', directions: [{ at: 0, text: 'bright, glad, an easy smile' }], sensitive: false });
       for (const piece of pieces) {
         expect(piece).not.toContain('[[');
         expect(piece).not.toContain(']]');
@@ -70,14 +70,14 @@ describe('IncrementalReleaseGuard (S8B-04 CP2, D-S2)', () => {
     }
   });
 
-  it('does not release early on a GUIDED (Safety) turn: the reply is released whole at the end, CALM', () => {
+  it('does not release early on a GUIDED (Safety) turn: the reply is released whole at the end, with the Safety line', () => {
     const { guard, pieces, outcome } = stream(reply, 3, true);
     expect(pieces).toEqual([]);
     expect(guard.earlyReleaseStop).toBe('SAFETY_GUIDED');
     expect(outcome.kind).toBe('COMPLETE');
     if (outcome.kind === 'COMPLETE') {
       expect(outcome.tail).toBe(nonStreaming(reply, true));
-      expect(outcome.expression).toBe('CALM');
+      expect(outcome.performance).toEqual({ language: 'ar-EG', directions: [{ at: 0, text: 'bright, glad, an easy smile' }], sensitive: true });
     }
   });
 
@@ -143,19 +143,24 @@ describe('IncrementalReleaseGuard (S8B-04 CP2, D-S2)', () => {
     expect(guard.push(`[[speech:CALM]]\n${clause}، ثم`)).toBe(`${clause}،`);
   });
 
-  it('a released piece carries the expression and the hints its sentences already have, as the one parser reads them', () => {
+  it('a released piece carries the directions and the hints its sentences already have, as the one parser reads them', () => {
     const guard = new IncrementalReleaseGuard({ serverGuidance: GUIDANCE, safetyGuided: false });
-    expect(guard.push('[[speech:JOY]]\nقرأت الكتاب [[say:الكِتاب]] أمس. ثم ')).toBe('قرأت الكتاب أمس.');
+    expect(guard.push('[[speech:ar-EG | bright]]\nقرأت الكتاب [[say:الكِتاب]] أمس. [[speech:softer]] ثم ')).toBe('قرأت الكتاب أمس.');
     const early = guard.releasedSpeech;
-    expect(early.expression).toBe('JOY');
+    // RECOVERY-01 Task 8: the later direction stands after the released text; it is not this piece's.
+    expect(early.performance).toEqual({ language: 'ar-EG', directions: [{ at: 0, text: 'bright' }], sensitive: false });
     expect(early.hints).toHaveLength(1);
     expect(early.hints[0]!.word).toBe('الكِتاب');
     expect(early.hints[0]!.at).toBeLessThanOrEqual(guard.releasedText.length);
-    const whole = stripSpeechMarkup('[[speech:JOY]]\nقرأت الكتاب [[say:الكِتاب]] أمس. ثم نمت.', { safetyGuided: false });
+    const whole = stripSpeechMarkup('[[speech:ar-EG | bright]]\nقرأت الكتاب [[say:الكِتاب]] أمس. [[speech:softer]] ثم نمت.', { safetyGuided: false });
     if (whole.kind !== 'OK') throw new Error('malformed');
     expect(early.hints).toEqual(whole.hints);
-    // A GUIDED turn's expression is constrained exactly as the parser constrains it, before anything is released.
-    expect(new IncrementalReleaseGuard({ serverGuidance: GUIDANCE, safetyGuided: true }).releasedSpeech.expression).toBe('CALM');
+    // The next piece: the later direction is decided before its sentence leaves, at its offset in the whole text.
+    expect(guard.push('نمت. وبعدين')).toBe(' ثم نمت.');
+    expect(guard.releasedSpeech.performance.directions).toEqual([{ at: 0, text: 'bright' }, { at: 'قرأت الكتاب أمس.'.length, text: 'softer' }]);
+    // A GUIDED turn carries the Safety line before anything is released.
+    expect(new IncrementalReleaseGuard({ serverGuidance: GUIDANCE, safetyGuided: true }).releasedSpeech.performance)
+      .toEqual({ language: null, directions: [], sensitive: true });
   });
 
   it('random chunkings of many replies keep the prefix invariant and equal the non-streaming text', () => {

@@ -87,6 +87,15 @@ async function server(sql, values = []) {
   return result;
 }
 const one = async (sql, values = []) => (await server(sql, values))[0];
+// RE-ANCHORED by RECOVERY-01 Task 8 (migration 0232): the v1 channel writer (the six expressions) is retired - revoked from
+// every role, its body unchanged. Once 0232 is applied this verifier still proves what that body does, called as its owner;
+// verify-migration-0232 proves the v2 writer the API now calls.
+let performanceApplied = false;
+const channelV1 = async (sql, values = []) => {
+  if (!performanceApplied) return one(sql, values);
+  await owner();
+  return (await rows(sql, values))[0];
+};
 async function human() {
   const id = randomUUID();
   await rt.provisionHumans([id]);
@@ -207,7 +216,8 @@ async function verifyCatalogue(report) {
       assert.equal(f.to_public, false, `C0b ${sig} not PUBLIC`);
       for (const role of ['anon', 'authenticated', 'service_role']) {
         const [{ allowed }] = await rows('SELECT has_function_privilege($1, $2, \'EXECUTE\') AS allowed', [role, sig]);
-        assert.equal(allowed, role === 'service_role' && DEFINERS.includes(sig), `C0b ${role} on ${sig}`);
+        const retired = performanceApplied && sig === 'public.server_record_reply_speech_channel_v1(uuid,uuid,text,jsonb)';
+        assert.equal(allowed, role === 'service_role' && DEFINERS.includes(sig) && !retired, `C0b ${role} on ${sig}`);
       }
     }
     for (const [sig, volatility] of [['voice_private.reply_listen_policy_v1()', 'i'], ['voice_private.reply_speech_hints_valid_v1(jsonb)', 'i']]) {
@@ -253,7 +263,7 @@ async function verifyBehaviour(report) {
     await report.isolated('V-H the speech channel: once per voice-note reply, never for a typed reply or another user, validated', async () => {
       const { user, session, reply } = await ready();
       const record = (u, r, e = 'PLAYFUL', h = [{ offset: 14, word: 'القِدْر' }]) =>
-        one('SELECT * FROM public.server_record_reply_speech_channel_v1($1, $2, $3, $4::jsonb)', [u, r, e, JSON.stringify(h)]);
+        channelV1('SELECT * FROM public.server_record_reply_speech_channel_v1($1, $2, $3, $4::jsonb)', [u, r, e, JSON.stringify(h)]);
       assert.equal((await record(user, reply)).outcome, 'RECORDED');
       assert.equal((await record(user, reply, 'CALM', [])).outcome, 'ALREADY_RECORDED');
       const [kept] = await rows('SELECT expression, hints FROM voice_private.reply_speech_hints WHERE assistant_turn_id = $1', [reply]);
@@ -335,7 +345,7 @@ async function verifyBehaviour(report) {
 
     await report.isolated('V-A admission: one ledger row with the segment, repeats free, the per-user bound, gate and consent re-read', async () => {
       const { user, session, reply } = await ready();
-      await one(`SELECT * FROM public.server_record_reply_speech_channel_v1($1, $2, 'EMPATHY', '[{"offset":14,"word":"القِدْر"}]'::jsonb)`, [user, reply]);
+      await channelV1(`SELECT * FROM public.server_record_reply_speech_channel_v1($1, $2, 'EMPATHY', '[{"offset":14,"word":"القِدْر"}]'::jsonb)`, [user, reply]);
       const listen = randomUUID();
       await start(user, reply, listen, 3);
       const call = randomUUID();
@@ -493,7 +503,7 @@ async function verifyBehaviour(report) {
       // Account erasure.
       const keep = randomUUID();
       await start(user, reply, keep, 1);
-      await one(`SELECT * FROM public.server_record_reply_speech_channel_v1($1, $2, 'CALM', '[]'::jsonb)`, [user, reply]);
+      await channelV1(`SELECT * FROM public.server_record_reply_speech_channel_v1($1, $2, 'CALM', '[]'::jsonb)`, [user, reply]);
       await owner();
       const [del] = await rows(`INSERT INTO personal_data_private.account_deletions (user_id, command_id, status, requested_at, final_at)
           VALUES ($1, gen_random_uuid(), 'SCHEDULED', clock_timestamp() - interval '8 days', clock_timestamp() - interval '1 day') RETURNING id`, [user]);
@@ -590,6 +600,7 @@ runVerifier('0187', async (setStage) => {
   await q("SET statement_timeout = '120s'");
   const report = createScenarioReport('0187', { query: q, restore: () => owner() });
   if (await fastVoiceApplied(rows)) currentConsentVersion = VOICE_CONSENT_V3;
+  [{ applied: performanceApplied }] = await rows("SELECT to_regprocedure('public.server_record_reply_speech_channel_v2(uuid,uuid,jsonb,jsonb)') IS NOT NULL AS applied");
   const humans = [randomUUID()];
   setStage('catalogue');
   await verifyCatalogue(report);

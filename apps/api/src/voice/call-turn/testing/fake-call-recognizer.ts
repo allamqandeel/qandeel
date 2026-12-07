@@ -20,6 +20,18 @@ export type FakeCallLine = FakeCallFinal | readonly FakeCallFinal[];
  */
 export type FakeCallScript = readonly FakeCallLine[] | (() => FakeCallLine | undefined);
 
+/**
+ * VOICE-RECOVERY (QAN-BL-VOICE-11): the device proofs' numbered synthetic line source, shared by every recognition session
+ * of the proof's process (a reconnect or a new call goes on counting). It has no end. The proof servers' 400-line array did:
+ * every finalize() after line 400 was ANSWERED with no FINAL words, which the engine rightly takes as nothing recognized, so
+ * no turn committed again until the process restarted (LIVE-KNOWLEDGE-MOTION-01 HONOR P6, misread as a barge-in stall).
+ */
+export function numberedCallLines(options: { readonly from?: number; readonly prefix?: string } = {}): () => FakeCallFinal {
+  const prefix = options.prefix ?? 'جملة اختبارية رقم';
+  let next = options.from ?? 1;
+  return () => ({ text: `${prefix} ${next++}` });
+}
+
 /** An INTERIM the fake emits while audio arrives: a test proves it never leaves the engine. */
 export const FAKE_CALL_INTERIM = 'INTERIM-NEVER-COMMITTED';
 

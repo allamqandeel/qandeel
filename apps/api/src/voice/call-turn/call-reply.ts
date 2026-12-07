@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { memoryRetrievalTerms } from '../../memory/memory-retrieval-terms';
-import { SPEECH_HINT_POLICY, SPEECH_STYLE_SENTENCES, toStoredHints, validateSpeechHints } from '../../speech-rendering';
 import { DOWNLINK_OPUS, OpusPacketEncoder } from '../call/codec/opus-codec';
 import { AUDIO_PACKET_MS } from '../call/live-call.protocol';
 import type { LiveCallTurnChannel, PlayoutVerdict } from '../call/live-call-speech.port';
 import type { ListenSynthesisRoute } from '../listen/listen-synthesis.route';
-import { REPLY_SPEECH_MAX_AUDIO_BYTES, speechSegments } from '../listen/reply-listen.service';
+import { releasedSegments, REPLY_SPEECH_MAX_AUDIO_BYTES } from '../listen/reply-listen.service';
 import { WAV_HEADER_BYTES } from '../listen/wav';
 import { SpeechAdmissionRefused } from '../speech-admission.guard';
 import { SpeechSynthesisFailure, type SpeechSynthesisUsage } from '../speech-synthesis.adapter';
@@ -88,7 +87,8 @@ const floor20 = (ms: number) => Math.floor(ms / AUDIO_PACKET_MS) * AUDIO_PACKET_
  * S8B-05 CP2 (contract §6 – §8) — QANDEEL's spoken reply of ONE call exchange, from the released text to the recording.
  *
  *   - Each released piece is rendered for speech as Listen renders a reply and cut into segments; each segment is
- *     synthesized (Gemini TTS, the Achird voice of the one route), at most two at a time, in order. Every attempt is one
+ *     synthesized (Gemini TTS, the one route's voice, `en-us-cruz` since RECOVERY-01 Task 8), at most two at a time, in
+ *     order, each with the style of the performance direction its sentence falls under. Every attempt is one
  *     ledger row on the exchange's USER turn (AI-COST-01, 0190 `server_begin_call_reply_speech_v1`); a known failure before
  *     any audio may be retried once; an UNKNOWN outcome or a failure after audio never is.
  *   - The PCM 24 kHz becomes Opus 24 kHz, 20 ms packets, sent as REPLY_AUDIO in order (chunkSeq = packet index, offsetMs =
@@ -201,9 +201,7 @@ export class CallReply {
   // ------------------------------------------------------------------ generation side
   release(piece: string, speech: LiveCallReleasedSpeech): void {
     if (this.generation || this.signal.aborted || piece.trim() === '') return;
-    const candidates = speech.hints.map((hint) => ({ word: hint.word, at: hint.at }));
-    const hints = toStoredHints(validateSpeechHints(piece.trim(), candidates, SPEECH_HINT_POLICY === 'OFF' ? 'OFF' : 'B_ALL').hints);
-    const segments = speechSegments(piece.trim(), hints);
+    const segments = releasedSegments(piece, speech);
     if (segments === 'NOTHING_TO_SPEAK') return;
     if (typeof segments === 'string' || this.pieceTexts.length >= MAX_PIECES || piece.length > 2000) {
       // A piece that cannot be spoken faithfully ends the audio here.
@@ -214,8 +212,7 @@ export class CallReply {
     }
     const pieceIndex = this.pieceTexts.length;
     this.pieceTexts.push(piece);
-    const style = SPEECH_STYLE_SENTENCES[speech.expression].style;
-    segments.forEach((text, i) => this.segments.push({ text, style, piece: pieceIndex, first: i === 0, last: i === segments.length - 1 }));
+    segments.forEach(({ text, style }, i) => this.segments.push({ text, style, piece: pieceIndex, first: i === 0, last: i === segments.length - 1 }));
     this.pump();
     this.wake();
   }

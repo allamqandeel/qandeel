@@ -1,5 +1,27 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-07, `RECOVERY-01` — Task 8 closed; the Product Owner's sequencing adds `CALL-RELIABILITY-CLOSURE-01`.**
+> 1 – 7: Tasks 1 – 7 CLOSED / MERGED.
+> 8. VOICE — `VOICE-RECOVERY`: `CLOSED`, merge authorized by the Product Owner (pull request #430).
+>    - `QAN-BL-VOICE-11` is tombstoned on the HONOR proof.
+>    - The iOS exceptions EX-T8-1 / EX-T8-2 are accepted for `16596852` only.
+> 9. Task 9 — IDENTITY & PREFERENCES: not started.
+> 9.1. Task 9.1 — **`CALL-RELIABILITY-CLOSURE-01`**: must be completed before Task 10.
+>    - Its objective is a smooth, continuous and resilient call experience, not merely closing backlog items. It addresses `QAN-BL-VOICE-10`, `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` by root-cause corrections: stale audio playback, provider failures and connection recovery. It does not rely on future infrastructure upgrades to compensate for software defects.
+>    - It owns `QAN-BL-VOICE-09`, `QAN-BL-VOICE-10` (a release-readiness blocker), `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13`.
+>    - Not started.
+> 10. Task 10 — `QANDEEL-REAL-EXPERIENCE-02`: not started.
+>
+> Tasks 9 and 9.1 each start only on the Product Owner's separate authorization. The approved **AI COST & COMPUTE
+> EFFICIENCY AUDIT** phase is preserved before customer cost calculations and commercial pricing.
+>
+> Unchanged:
+> - `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`) stays an independent CRITICAL production-release blocker.
+> - Every outstanding validation obligation is preserved, including Task 7's carried iOS World gate obligation (`QAN-BL-CI-04`).
+> - No production deployment.
+
+> **2026-12-07, `RECOVERY-01` — Task 8 closed on its branch, ready for the Product Owner's merge decision (status only; no sequencing change).** 1 – 7: Tasks 1 – 7 CLOSED / MERGED. 8. VOICE — **Dynamic Voice Performance with Gemini** (`VOICE-RECOVERY`): Phase A accepted (`en-us-cruz`, the compact identity); Phase B implemented on one branch as a candidate ([record](docs/e2e/QANDEEL_RECOVERY_01_TASK_08_DYNAMIC_VOCAL_PERFORMANCE_IMPLEMENTATION_RECORD_v1.md)). Final Completion (2026-12-07): the Copy Gate is approved and the paid validation has run. `QAN-BL-VOICE-11`, extended into Task 8 by the Product Owner, has its cause corrected, and **its physical-device proof passed** on the Product Owner's HONOR (tombstoned). Task 8 is `CLOSED / READY FOR PO MERGE DECISION`. It merges only on the Product Owner's explicit authorization. 9. IDENTITY & PREFERENCES; 10. `QANDEEL-REAL-EXPERIENCE-02` — not started. Gemini TTS (now the `en-us-cruz` voice), Speechmatics, Luna and OpenAI `text-embedding-3-small` are kept. `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`) stays an independent CRITICAL production-release blocker.
+
 > **2026-12-07, `RECOVERY-01` — Task 7 merged (status only; no sequencing change).** 1 – 7: Tasks 1 – 7 CLOSED / MERGED; Task 7, `COSMOS-CAMERA-MOTION-UNIFICATION-01`, merged through pull request #428 as `a0e263a3` under the Product Owner's conditional merge authorization, with the iOS World gate exception and its carried iPhone 17 Shared World obligation recorded ([record](docs/e2e/QANDEEL_COSMOS_CAMERA_MOTION_UNIFICATION_01_RECORD_v1.md) §7.3, §13; `QAN-BL-CI-04`). 8. VOICE — **Dynamic Voice Performance with Gemini** (`VOICE-RECOVERY`), the next task, not started; 9. IDENTITY & PREFERENCES; 10. `QANDEEL-REAL-EXPERIENCE-02` — not started; each starts only on the Product Owner's explicit authorization. Luna, OpenAI `text-embedding-3-small`, Speechmatics and Gemini TTS are kept. `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`) stays an independent CRITICAL production-release blocker; the Stage 8 / Stage 9 obligations are unchanged.
 
 > **2026-12-06, `RECOVERY-01` — Task 7 (status only; no sequencing change).** 1 – 6: Tasks 1 – 6 CLOSED / MERGED. 7. **`COSMOS-CAMERA-MOTION-UNIFICATION-01`: implemented under the Product Owner's Authorized Implementation Directive (2026-12-06) and closed as `CLOSED / READY FOR PO MERGE DECISION` on one Draft pull request** ([record](docs/e2e/QANDEEL_COSMOS_CAMERA_MOTION_UNIFICATION_01_RECORD_v1.md)); it merges only on the Product Owner's explicit authorization. Task 5's camera obligations are dispositioned (record §5). 8. VOICE — `VOICE-RECOVERY`; 9. IDENTITY & PREFERENCES; 10. `QANDEEL-REAL-EXPERIENCE-02` — not started; each starts only on the Product Owner's explicit authorization. Luna, OpenAI `text-embedding-3-small`, Speechmatics and Gemini TTS are kept. `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`) stays a CRITICAL release blocker; the Stage 8 / Stage 9 obligations are unchanged.

@@ -374,18 +374,18 @@ describe('S8B-02 CP2 — the ASR / TTS ports: deterministic fakes in the ledger\
 
   it('TTS: ordered chunks, the voice used, hints honoured only when supported, INPUT_TOKEN + AUDIO_OUTPUT_TOKEN as reported', async () => {
     const adapter = new FakeSpeechSynthesisAdapter();
-    const session = adapter.synthesize({ text: 'أهلا. كيف حالك؟ تمام', voiceId: 'Achird', hint: 'warm', signal: new AbortController().signal });
+    const session = adapter.synthesize({ text: 'أهلا. كيف حالك؟ تمام', voiceId: 'en-us-cruz', hint: 'warm', signal: new AbortController().signal });
     const chunks: number[] = [];
     for await (const chunk of session.chunks) chunks.push(chunk.sequence);
     const result = await session.result;
     expect(chunks).toEqual([0, 1, 2]);
-    expect(result).toEqual({ operation: 'GEMINI_SPEECH_GENERATION', voiceId: 'Achird', hintApplied: false,
+    expect(result).toEqual({ operation: 'GEMINI_SPEECH_GENERATION', voiceId: 'en-us-cruz', hintApplied: false,
       usage: { completeness: 'COMPLETE', source: 'PROVIDER_REPORTED', inputTokens: Math.ceil(Buffer.byteLength('أهلا. كيف حالك؟ تمام') / 4), audioOutputTokens: 75 } });
     expect([...AI_VOICE_COMPLETE_USAGE_KINDS[result.operation]].sort()).toEqual(['AUDIO_OUTPUT_TOKEN', 'INPUT_TOKEN']);
     for (const kind of AI_VOICE_COMPLETE_USAGE_KINDS[result.operation]) expect(AI_LEDGER_USAGE_KINDS).toContain(kind);
     expect(AI_USAGE_SOURCES).toContain(result.usage.completeness === 'COMPLETE' ? result.usage.source : 'PROVIDER_REPORTED');
     const controller = new AbortController();
-    const stopped = adapter.synthesize({ text: 'واحد. اثنان.', voiceId: 'Achird', hint: null, signal: controller.signal });
+    const stopped = adapter.synthesize({ text: 'واحد. اثنان.', voiceId: 'en-us-cruz', hint: null, signal: controller.signal });
     for await (const _chunk of stopped.chunks) controller.abort();
     expect((await stopped.result).usage).toEqual({ completeness: 'ABSENT' });
   });

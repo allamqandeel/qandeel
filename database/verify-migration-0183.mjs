@@ -48,7 +48,7 @@ import { liveCallHalvesApplied, substitutedBody as liveCallHalfBody, voiceIntern
 import { replayRecoveryApplied, replayRecoverySuccessor, substitutedBody as replayRecoveryBody } from './replay-recovery-0209-substitutions.mjs';
 import { liveCallTextTurnApplied, voiceInternals0192 } from './live-call-0192-substitutions.mjs';
 import { transientMediaApplied, voiceInternals0196 } from './transient-media-0196-census.mjs';
-import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207, voiceInternalsCtkl01 } from './replay-rb2-census.mjs';
+import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207, voiceInternalsCtkl01, voiceInternals0232, serverDefiners0232 } from './replay-rb2-census.mjs';
 
 // S8B-03 re-anchor (migration 0186): the approved consent text 0186 installs, and the one current text after any run.
 const NOTES_CONSENT_VERSION = 'VOICE_RECORDING_V1';
@@ -491,6 +491,11 @@ async function verifyCatalogue(report) {
     // and next index, executable by no role, held to the same rules; verify-migration-0220 / -0221 prove their shape.
     // RE-ANCHORED by CTKL-01 T6-B (migration 0226): and 0226's commit fence (voiceInternalsCtkl01; verify-migration-0226).
     declared.push(...await voiceInternalsCtkl01(rows));
+    // RE-ANCHORED by RECOVERY-01 Task 8 (migration 0232, 2026-12-07; a declared re-anchor): 0232's performance validator
+    // (voice_private, executable by no role) and its two server_* definers (service_role only) are named and held to the
+    // same rules - postgres-owned, search_path pinned, PUBLIC revoked, the role matrix below. 0187's v1 writer, retired to
+    // no role by 0232, is not an S0b function (verify-migration-0232 N1 / N2 and verify-migration-0187 C0b prove it).
+    declared.push(...await voiceInternals0232(rows), ...await serverDefiners0232(rows));
     const functions = await rows(`SELECT p.oid::regprocedure::text AS sig, n.nspname AS schema, p.proname AS name, p.prosecdef AS definer,
           p.proconfig AS config, pg_get_userbyid(p.proowner) AS owner,
           EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0) AS to_public

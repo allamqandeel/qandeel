@@ -8,8 +8,11 @@ import type { MemoryRetrieverService } from '../memory/memory-retriever.service'
 import type { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
 import { ModelRouterProviderError, type ModelRouter, type ModelRouterRequest, type ModelRouterStreamOptions } from '../model-router/model-router.types';
 import type { ModelProviderFailureKind } from '../model-router/provider-failure';
-import { LiveCallConversationBinding, type LiveCallReplyRequest } from '../voice/call-turn/live-call-conversation.port';
-import { BehavioralResponsePolicyService, VOICE_SPOKEN_REPLY_GUIDANCE_TM_02, VOICE_DELIVERY_LINE_GUIDANCE_TM_01 } from './behavioral-response-policy.service';
+import { LiveCallConversationBinding, type LiveCallReleasedSpeech, type LiveCallReplyRequest } from '../voice/call-turn/live-call-conversation.port';
+import {
+  BehavioralResponsePolicyService, VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04, VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03,
+  VOICE_SPOKEN_REPLY_GUIDANCE_TM_02,
+} from './behavioral-response-policy.service';
 import { SafetyResponseGateService } from './safety-response-gate.service';
 import type { SafetyResponseGate, SafetyResponseGateResult } from './safety-response-gate.types';
 import type { SupabaseDataApiService } from './supabase-data-api.service';
@@ -137,8 +140,12 @@ function harness(options: {
       streamOptions.push(opts);
       if (options.stream === 'THROW') throw new Error('provider');
       if (options.stream !== undefined && options.stream !== 'COMPLETE') throw new ModelRouterProviderError('Model generation failed.', options.stream);
-      opts.onRelease('أهلًا بك. ', { expression: 'CALM', hints: [] });
-      return { kind: 'COMPLETE' as const, text: 'أهلًا بك. كيف حالك؟', tail: 'كيف حالك؟', expression: 'CALM' as const, hints: [], routingMetadata: { path: 'FAST' as const }, usage: { inputTokens: 1, outputTokens: 1 } };
+      opts.onRelease('أهلًا بك. ', { performance: { language: 'ar-EG', directions: [{ at: 0, text: 'warm' }], sensitive: false }, hints: [] });
+      return {
+        kind: 'COMPLETE' as const, text: 'أهلًا بك. كيف حالك؟', tail: 'كيف حالك؟',
+        performance: { language: 'ar-EG', directions: [{ at: 0, text: 'warm' }, { at: 10, text: 'curious, lighter' }], sensitive: false },
+        hints: [], routingMetadata: { path: 'FAST' as const }, usage: { inputTokens: 1, outputTokens: 1 },
+      };
     }),
   };
   const binding = new LiveCallConversationBinding();
@@ -146,6 +153,7 @@ function harness(options: {
     new IntegratedContextBudgetAssemblerService(telemetry), router, options.readingSupply as never);
   const order: string[] = [];
   const released: string[] = [];
+  const speeches: LiveCallReleasedSpeech[] = [];
   const reply = (content = 'فاكر رقم الرحلة اللي قلتلك عليه؟', extra: Partial<LiveCallReplyRequest> = {}) => {
     const request: LiveCallReplyRequest = {
       userId: USER, sessionId: SESSION, callId: CALL, callTurnIndex: 6, userTurnId: TURN, content, accessToken: 'token-a', signal: new AbortController().signal,
@@ -153,14 +161,15 @@ function harness(options: {
         order.push(`safety:${disposition}`);
         if (options.storeFails) throw new Error('down');
       },
-      release: (piece) => {
+      release: (piece, speech) => {
         order.push('release');
         released.push(piece);
+        speeches.push(speech);
       },
     };
     return service.reply({ ...request, ...extra });
   };
-  return { service, binding, dataApi, paths, safety, router, requests, streamOptions, memoryRetrieve, hypothesisBuild, order, released, reply };
+  return { service, binding, dataApi, paths, safety, router, requests, streamOptions, memoryRetrieve, hypothesisBuild, order, released, speeches, reply };
 }
 
 describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
@@ -222,12 +231,14 @@ describe('S8B-05 CP2 the LIVE_CALL REALTIME reply (contract §5, §10)', () => {
     const request = h.requests[0]!;
     // The retrieved exchange comes first, before the window, in call order; the current turn is last.
     expect(request.context.map((m) => m.content)).toEqual(['رحلة رقمها 4471 بكرة', 'سجلتها', ...context.map((m) => m.content)]);
-    expect(request.behavioralGuidance.endsWith(`\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}`)).toBe(true);
-    expect(request.behavioralGuidance).not.toContain(VOICE_DELIVERY_LINE_GUIDANCE_TM_01);
+    // RECOVERY-01 Task 8: the spoken reply's guidance is TM-02 then TM-04 (the performance direction); never TM-03.
+    expect(request.behavioralGuidance.endsWith(`\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}`)).toBe(true);
+    expect(request.behavioralGuidance).not.toContain(VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03);
     expect([request.path, request.latencyBudgetMs]).toEqual(['FAST', 5_000]);
     expect(h.paths).toEqual(['rpc/call_context_exchanges_v1', 'rpc/call_turn_retrieval_v1']);
-    // The released piece, then the unreleased tail.
+    // The released piece, then the unreleased tail, each with the performance in effect over it (the tail's own).
     expect(h.released).toEqual(['أهلًا بك. ', 'كيف حالك؟']);
+    expect(h.speeches.map((x) => x.performance.directions)).toEqual([[{ at: 0, text: 'warm' }], [{ at: 0, text: 'curious, lighter' }]]);
     expect(outcome.context).toMatchObject({ windowExchanges: 2, retrievedExchanges: 1, retrieval: 'HIT' });
     expect(outcome.stages.first_release).toBeGreaterThanOrEqual(0);
   });
@@ -294,12 +305,13 @@ describe('S8B-05 CP2 the LIVE_CALL REALTIME reply (contract §5, §10)', () => {
     expect(h.router.stream).not.toHaveBeenCalled();
   });
 
-  it('BLOCK: the deterministic response is spoken whole and CALM, with no provider call, no retrieval and no Memory', async () => {
+  it('BLOCK: the deterministic response is spoken whole with the Safety line, with no provider call, no retrieval and no Memory', async () => {
     const h = harness({ safety: { disposition: 'BLOCK', category: 'SELF_HARM_OR_SUICIDE', deterministicResponse: 'أنا هنا معك.' } });
     const outcome = await h.reply();
     expect(outcome.kind).toBe('COMPLETE');
     expect(h.order).toEqual(['safety:BLOCK', 'release']);
     expect(h.released).toEqual(['أنا هنا معك.']);
+    expect(h.speeches[0]!.performance).toEqual({ language: null, directions: [], sensitive: true });
     expect(h.router.stream).not.toHaveBeenCalled();
     expect(h.memoryRetrieve).not.toHaveBeenCalled();
     expect(h.paths).toEqual(['rpc/call_context_exchanges_v1']);

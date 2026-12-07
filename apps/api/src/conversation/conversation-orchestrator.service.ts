@@ -1,8 +1,8 @@
 import { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
 import { ReplySpeechRepository } from '../voice-media/reply-speech.repository';
 import {
-  assertNoSpeechMarkup, SPEECH_HINT_POLICY, SpeechMarkupLeakError, stripSpeechMarkup, toStoredHints, validateSpeechHints,
-  type SpeechExpression, type SpeechHintCandidate, type StoredSpeechHint,
+  assertNoSpeechMarkup, plainPerformance, slicePerformance, SPEECH_HINT_POLICY, SpeechMarkupLeakError, stripSpeechMarkup,
+  toStoredHints, validateSpeechHints, type SpeechHintCandidate, type SpeechPerformance, type StoredSpeechHint,
 } from '../speech-rendering';
 import { withVoiceNoteChannel } from './behavioral-response-policy.service';
 import { randomUUID } from 'node:crypto';
@@ -107,7 +107,8 @@ export interface OrchestrateOptions {
 
 interface VoiceReplyChannel {
   readonly text: string;
-  readonly expression: SpeechExpression;
+  /** RECOVERY-01 Task 8: the brain's performance, directions at offsets in `text` (kept speech-only, for Listen). */
+  readonly performance: SpeechPerformance;
   readonly hints: readonly StoredSpeechHint[];
 }
 
@@ -146,7 +147,7 @@ export class ConversationOrchestratorService {
     private readonly interactionPreferences: InteractionPreferencesService,
     // S8B-03 (CP1, E8): the voice source of a Memory command; absent (tests, no voice module), every turn is typed.
     @Optional() private readonly voiceNotes?: VoiceNotesRepository,
-    // S8B-04 (CP1): where a voice-note reply's speech channel (expression + validated hints) is kept; absent, nothing is kept.
+    // S8B-04 (CP1): where a voice-note reply's speech channel (performance + validated hints) is kept; absent, nothing is kept.
     @Optional() private readonly replySpeech?: ReplySpeechRepository,
   ) {}
 
@@ -215,7 +216,7 @@ export class ConversationOrchestratorService {
         });
         if (!finalized) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
         this.telemetry.recordTurnOutcome('blocked',selection.path);
-        this.speakWhole(options.liveReply, finalized.assistantTurn);
+        this.speakWhole(options.liveReply, finalized.assistantTurn, true);
         return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn };
       }
       // W3-MEGA-M (E2E-D-13): an explicit conversational Memory request (P1 §9) - what QANDEEL remembers, remember,
@@ -554,8 +555,8 @@ export class ConversationOrchestratorService {
       const textGuidance = this.behavioralPolicy.buildTextGuidance({
         preferences: interactionPreferences.preferences, safetyGuided: safety.disposition === 'GUIDED',
       });
-      // S8B-04 (CP1, §7.1 / §7.3): a VOICE_NOTE turn's guidance is its own text guidance plus TM-01 (and TM-03 only when
-      // the hint channel is on; CP1: OFF). Every other turn's guidance is exactly the text guidance, byte for byte.
+      // S8B-04 (CP1, §7.3), RECOVERY-01 Task 8: a VOICE_NOTE turn's guidance is its own text guidance plus TM-04 (the brain's
+      // performance direction; TM-01 is retired), and TM-03 only when the hint channel is on (CP1: OFF). Every other turn's guidance is exactly the text guidance, byte for byte.
       const voiceNote = options.modality === 'VOICE_NOTE';
       const behavioralGuidance = voiceNote ? withVoiceNoteChannel(textGuidance, { hints: SPEECH_HINT_POLICY !== 'OFF' }) : textGuidance;
       // ACE-01 (WP2): the request locale from deterministic facts only - an explicit language request in this message,
@@ -682,12 +683,12 @@ export class ConversationOrchestratorService {
       this.telemetry.recordOperationalOutcome('VOICE_REPLY_CHANNEL', 'separate', 'malformed');
       throw new SpeechMarkupMalformedError();
     }
-    return this.voiceNoteChannel(parsed.text, parsed.expression, parsed.hints);
+    return this.voiceNoteChannel(parsed.text, parsed.performance, parsed.hints);
   }
 
   /** The visible reply and its validated hints from the one parser's reading (whole or streamed). Same checks, same throws. */
-  private voiceNoteChannel(text: string, expression: SpeechExpression, parsedHints: readonly SpeechHintCandidate[]): VoiceReplyChannel {
-    const parsed = { text, expression, hints: parsedHints };
+  private voiceNoteChannel(text: string, performance: SpeechPerformance, parsedHints: readonly SpeechHintCandidate[]): VoiceReplyChannel {
+    const parsed = { text, performance, hints: parsedHints };
     const visible = parsed.text.trim();
     if (visible === '') {
       this.telemetry.recordOperationalOutcome('VOICE_REPLY_CHANNEL', 'separate', 'malformed');
@@ -703,7 +704,9 @@ export class ConversationOrchestratorService {
     const candidates = parsed.hints.map((h) => ({ word: h.word, at: Math.max(0, h.at - lead) }));
     const hints = validateSpeechHints(visible, candidates, SPEECH_HINT_POLICY === 'OFF' ? 'OFF' : 'B_ALL').hints;
     this.telemetry.recordOperationalOutcome('VOICE_REPLY_CHANNEL', 'separate', 'success');
-    return { text: visible, expression: parsed.expression, hints: toStoredHints(hints) };
+    // The stored reply is trimmed: the directions move with it (one in the leading whitespace starts the reply).
+    const trimmed = slicePerformance(parsed.performance, lead, lead + visible.length);
+    return { text: visible, performance: trimmed, hints: toStoredHints(hints) };
   }
 
   /**
@@ -746,7 +749,7 @@ export class ConversationOrchestratorService {
     let channel: VoiceReplyChannel | null = null;
     if (streamed.kind === 'COMPLETE') {
       try {
-        channel = this.voiceNoteChannel(streamed.text, streamed.expression, streamed.hints);
+        channel = this.voiceNoteChannel(streamed.text, streamed.performance, streamed.hints);
       } catch (error) {
         if (releasedText === '') throw error;
       }
@@ -755,7 +758,7 @@ export class ConversationOrchestratorService {
       const tailStart = streamed.text.length - streamed.tail.length;
       if (streamed.tail.trim() !== '') {
         live.release(streamed.tail, {
-          expression: streamed.expression,
+          performance: slicePerformance(streamed.performance, tailStart, streamed.text.length),
           hints: streamed.hints.filter((hint) => hint.at > tailStart).map((hint) => ({ word: hint.word, at: hint.at - tailStart })),
         });
       }
@@ -788,21 +791,25 @@ export class ConversationOrchestratorService {
     return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn };
   }
 
-  /** A reply QANDEEL wrote without the provider (Safety BLOCK, a Memory or preference command): spoken whole, CALM. */
-  private speakWhole(live: LiveReplySink | undefined, assistantTurn: ConversationTurn): void {
+  /**
+   * A reply QANDEEL wrote without the provider (Safety BLOCK, a Memory or preference command): spoken whole, with the
+   * identity alone (there is no brain direction); a Safety BLOCK reply carries the Safety line.
+   */
+  private speakWhole(live: LiveReplySink | undefined, assistantTurn: ConversationTurn, sensitive = false): void {
     if (!live) return;
-    live.release(assistantTurn.content, { expression: 'CALM', hints: [] });
+    live.release(assistantTurn.content, { performance: plainPerformance(sensitive), hints: [] });
     live.end({ kind: 'COMPLETE', assistantTurnId: assistantTurn.id });
   }
 
   /**
-   * S8B-04 (CP1, §7.1): keeps the reply's expression and validated hints for Listen, after the reply is committed. Best
-   * effort: the reply is already the user's, so a failure here never fails the turn; Listen then speaks it CALM, unhinted.
+   * S8B-04 (CP1, §7.1), RECOVERY-01 Task 8: keeps the reply's performance and validated hints for Listen, after the reply
+   * is committed. Best effort: the reply is already the user's, so a failure here never fails the turn; Listen then speaks
+   * it with the identity alone, unhinted.
    */
   private async recordVoiceReplyChannel(userId: string, assistantTurnId: string, reply: VoiceReplyChannel): Promise<void> {
     if (!this.replySpeech) return;
     try {
-      await this.replySpeech.recordChannel(userId, assistantTurnId, reply.expression, reply.hints);
+      await this.replySpeech.recordChannel(userId, assistantTurnId, reply.performance, reply.hints);
       this.telemetry.recordOperationalOutcome('VOICE_REPLY_CHANNEL', 'record', 'success');
     } catch {
       this.telemetry.recordOperationalOutcome('VOICE_REPLY_CHANNEL', 'record', 'transport_failure');

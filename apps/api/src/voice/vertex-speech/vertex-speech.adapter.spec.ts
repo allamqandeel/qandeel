@@ -39,7 +39,7 @@ describe('S8B-04 Vertex speech adapter', () => {
     server.next({ kind: 'ok', chunks: 3, chunkBytes: 960 });
     const { pcm, result } = await run();
     expect(pcm.length).toBe(2880);
-    expect(result).toEqual({ operation: 'GEMINI_SPEECH_GENERATION', voiceId: 'Achird', hintApplied: true, pcmSampleRate: 24000,
+    expect(result).toEqual({ operation: 'GEMINI_SPEECH_GENERATION', voiceId: 'en-us-cruz', hintApplied: true, pcmSampleRate: 24000,
       usage: { completeness: 'COMPLETE', inputTokens: 41, audioOutputTokens: 75, source: 'PROVIDER_REPORTED' } });
     expect(server.calls).toBe(1);
   });
@@ -106,7 +106,7 @@ describe('S8B-04 Vertex speech adapter', () => {
 
   it('no credentials: CREDENTIALS, the provider is never reached', async () => {
     const broke = new VertexSpeechAdapter({ projectId: 'qandeel-test-01', baseUrl: 'http://127.0.0.1:9' }, { accessToken: () => Promise.reject(new Error('x')) });
-    const f = await failure(collectSpeechPcm(broke.synthesize({ text: 'أهلا', voiceId: 'Achird', hint: STYLE, signal: new AbortController().signal }), 1024));
+    const f = await failure(collectSpeechPcm(broke.synthesize({ text: 'أهلا', voiceId: 'en-us-cruz', hint: STYLE, signal: new AbortController().signal }), 1024));
     expect([f.kind, f.providerReached]).toEqual(['CREDENTIALS', false]);
     expect(server.calls).toBe(0);
   });
@@ -118,7 +118,7 @@ describe('S8B-04 Vertex speech adapter', () => {
 
   it('refuses another voice or a missing style before anything is sent', () => {
     expect(() => adapter.synthesize({ text: 'x', voiceId: 'Kore', hint: STYLE, signal: new AbortController().signal })).toThrow('VERTEX_SPEECH_REQUEST_INVALID');
-    expect(() => adapter.synthesize({ text: 'x', voiceId: 'Achird', hint: null, signal: new AbortController().signal })).toThrow('VERTEX_SPEECH_REQUEST_INVALID');
+    expect(() => adapter.synthesize({ text: 'x', voiceId: 'en-us-cruz', hint: null, signal: new AbortController().signal })).toThrow('VERTEX_SPEECH_REQUEST_INVALID');
   });
 
   it('a failure carries its class only: never the text, the token or a body', async () => {

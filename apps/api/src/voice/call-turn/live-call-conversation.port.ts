@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { SpeechExpression, SpeechHintCandidate } from '../../speech-rendering';
+import type { SpeechHintCandidate, SpeechPerformance } from '../../speech-rendering';
 
 /**
  * S8B-05 CP2 (contract §5, "Voice owns audio; the Orchestrator owns generation") — what the call turn engine asks of the
@@ -11,7 +11,8 @@ import type { SpeechExpression, SpeechHintCandidate } from '../../speech-renderi
  * committed turn is not answered and its exchange is left to the call's own close.
  */
 export interface LiveCallReleasedSpeech {
-  readonly expression: SpeechExpression;
+  /** RECOVERY-01 Task 8: the brain's performance for this piece (directions at offsets in it). */
+  readonly performance: SpeechPerformance;
   readonly hints: readonly SpeechHintCandidate[];
 }
 

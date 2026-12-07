@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
-import type { SpeechExpression } from '../speech-rendering/speech-styles';
+import { toStoredPerformance, type SpeechPerformance } from '../speech-rendering/speech-performance';
 
 /**
  * S8B-04 (CP1, migration 0187) — a voice-note reply's speech channel and Listen, on the server channel only
@@ -9,14 +9,14 @@ import type { SpeechExpression } from '../speech-rendering/speech-styles';
  * the listen's shape and expiry, the in-flight bound, the attempt bound and every state and ledger transition; nothing
  * here caches an answer, and nothing here is logged. No text column is ever written: the reply is read from its turn.
  */
-export type ReplySpeechExpression = SpeechExpression;
 export interface StoredReplyHint { readonly offset: number; readonly word: string }
 export type ReplyEligibilityRefusal = 'NOT_FOUND' | 'NOT_VOICE_REPLY' | 'NOT_AVAILABLE_NOW' | 'CONSENT_REQUIRED';
 export type RecordChannelOutcome = 'RECORDED' | 'ALREADY_RECORDED' | 'NOT_VOICE_REPLY';
 export interface ReplyForListenRow {
   readonly outcome: ReplyEligibilityRefusal | 'ELIGIBLE';
   readonly content: string | null;
-  readonly expression: ReplySpeechExpression | null;
+  /** 0187's column, superseded by the performance (0232); returned by the v1 reads and never used. */
+  readonly expression: string | null;
   readonly hints: StoredReplyHint[] | null;
 }
 export interface StartListenRow {
@@ -31,7 +31,8 @@ export interface AdmitSynthesisRow {
   readonly segment_count: number | null;
   readonly renderer_version: string | null;
   readonly content: string | null;
-  readonly expression: ReplySpeechExpression | null;
+  /** 0187's column, superseded by the performance (0232); returned by the v1 admission and never used. */
+  readonly expression: string | null;
   readonly hints: StoredReplyHint[] | null;
 }
 export type UsageCompleteness = 'COMPLETE' | 'ABSENT';
@@ -64,10 +65,16 @@ export class ReplySpeechRepository {
     return rows[0]!;
   }
 
-  recordChannel(userId: string, assistantTurnId: string, expression: ReplySpeechExpression, hints: readonly StoredReplyHint[]) {
-    return this.first<{ outcome: RecordChannelOutcome }>('server_record_reply_speech_channel_v1', {
-      p_user_id: userId, p_assistant_turn_id: assistantTurnId, p_expression: expression, p_hints: hints,
+  /** RECOVERY-01 Task 8 (0232): the reply's performance and validated hints. v1 (the six expressions) is retired. */
+  recordChannel(userId: string, assistantTurnId: string, performance: SpeechPerformance, hints: readonly StoredReplyHint[]) {
+    return this.first<{ outcome: RecordChannelOutcome }>('server_record_reply_speech_channel_v2', {
+      p_user_id: userId, p_assistant_turn_id: assistantTurnId, p_performance: toStoredPerformance(performance), p_hints: hints,
     });
+  }
+
+  /** RECOVERY-01 Task 8 (0232): the owner's reply's stored performance, or null (none kept). Free; reads no audio. */
+  readPerformance(userId: string, assistantTurnId: string) {
+    return this.first<{ performance: unknown }>('server_read_reply_speech_performance_v1', { p_user_id: userId, p_assistant_turn_id: assistantTurnId });
   }
 
   readForListen(userId: string, assistantTurnId: string) {

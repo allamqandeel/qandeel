@@ -4,6 +4,7 @@ import { BoundedForegroundIntelligenceGathererService } from '../intelligence-ru
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import { ModelRouterProviderError, type ModelRouter, type ModelRouterContextMessage } from '../model-router/model-router.types';
+import { plainPerformance, slicePerformance } from '../speech-rendering/speech-performance';
 import { callRetrievalTerms } from '../voice/call-turn/call-reply';
 import {
   LiveCallConversationBinding, type LiveCallConversation, type LiveCallReleasedSpeech, type LiveCallReplyOutcome, type LiveCallReplyRequest,
@@ -226,7 +227,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     mark('safety_stored');
     if (request.signal.aborted) return { kind: 'FAILED', failure: 'INTERRUPTED', stages };
     if (safety.disposition === 'BLOCK') {
-      request.release(safety.deterministicResponse!, { expression: 'CALM', hints: [] });
+      request.release(safety.deterministicResponse!, { performance: plainPerformance(true), hints: [] });
       return { kind: 'COMPLETE', stages, context: { windowExchanges: window.exchanges.length, retrievedExchanges: 0, estimatedTokens: 0 } };
     }
 
@@ -290,7 +291,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       if (streamed.tail.trim() !== '' && !request.signal.aborted) {
         const tailStart = streamed.text.length - streamed.tail.length;
         release(streamed.tail, {
-          expression: streamed.expression,
+          performance: slicePerformance(streamed.performance, tailStart, streamed.text.length),
           hints: streamed.hints.filter((hint) => hint.at > tailStart).map((hint) => ({ word: hint.word, at: hint.at - tailStart })),
         });
       }

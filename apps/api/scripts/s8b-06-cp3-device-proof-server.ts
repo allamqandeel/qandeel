@@ -112,7 +112,7 @@ import { LiveCallAttentionBinding } from '../src/voice/call-turn/live-call-atten
 import { LiveCallConversationBinding } from '../src/voice/call-turn/live-call-conversation.port';
 import { LiveCallTurnEngine, type CallTurnObservation } from '../src/voice/call-turn/live-call-turn.engine';
 import { fakeCallSynthesisRoute } from '../src/voice/call-turn/testing/fake-call-synthesis';
-import { FakeCallRecognizer, type FakeCallLine, type FakeCallScript } from '../src/voice/call-turn/testing/fake-call-recognizer';
+import { FakeCallRecognizer, numberedCallLines, type FakeCallScript } from '../src/voice/call-turn/testing/fake-call-recognizer';
 import { CORPUS, type Scenario } from './intel-live-01/corpus';
 import type { RealtimeRecognition } from '../src/voice/live-note/live-voice-note.service';
 import {
@@ -617,10 +617,15 @@ async function main(): Promise<void> {
   replyService.onModuleInit();
   // The scripted recognizer: each end of an utterance is the next numbered synthetic line (never the person's words).
   const scenario: Scenario | null = scenarioOf(process.env.PROOF_ATTENTION_SCENARIO);
-  const numbered: FakeCallLine[] = Array.from({ length: 400 }, (_, i) => ({ text: `جملة اختبارية رقم ${i + 1}` }));
+  // QAN-BL-VOICE-11 (RECOVERY-01 Task 8): the source has no end. The former 400-line array ran out, and every utterance after
+  // it was answered with no words, so no turn committed until a restart (HONOR P6). PROOF_NUMBERED_FROM (default 1) lets a
+  // device proof start just below the old boundary and cross it within a few turns.
+  const numberedFrom = Number(process.env.PROOF_NUMBERED_FROM ?? '1');
+  if (!Number.isSafeInteger(numberedFrom) || numberedFrom < 1) throw new Error('PROOF_NUMBERED_FROM must be a positive integer');
+  const numbered = numberedCallLines({ from: numberedFrom });
   // INTEL-LIVE-01 CP2: under a corpus scenario, a FINAL answers the scenario segments spoken since the last one (see
   // spokenSegments); any other utterance (`/proof/speak`) the next numbered line, counted across sessions.
-  let numberedNext = 0;
+  let numberedNext = numberedFrom - 1;
   const script: FakeCallScript = scenario === null ? numbered : () => {
     if (spokenSegments.length > 0) {
       const texts = spokenSegments.splice(0);
@@ -629,7 +634,7 @@ async function main(): Promise<void> {
     }
     numberedNext += 1;
     evidence('scripted-final', { segments: 0, numbered: numberedNext });
-    return numbered[numberedNext - 1];
+    return numbered();
   };
   const recognizer = new FakeCallRecognizer(script, { finalDelayMs: 150 });
   const recognition: RealtimeRecognition = placedRecognition({ openStream: (request) => recognizer.openStream(request) });

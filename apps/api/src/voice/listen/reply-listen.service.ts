@@ -5,8 +5,9 @@ import {
 import { randomUUID } from 'node:crypto';
 import { TelemetryService } from '../../observability/telemetry.service';
 import {
-  DEFAULT_SPEECH_EXPRESSION, fromStoredHints, isSpeechExpression, MAX_SEGMENTS, PRODUCTION_RENDER_PROFILE, renderSpeech,
-  SPEECH_RENDERER_VERSION, SPEECH_STYLE_SENTENCES, spokenAlignmentViolations, type StoredSpeechHint,
+  composeSpeechStyle, fromStoredHints, fromStoredPerformance, MAX_SEGMENTS, performanceParts, PRODUCTION_RENDER_PROFILE,
+  renderSpeech, slicePerformance, SPEECH_HINT_POLICY, SPEECH_RENDERER_VERSION, spokenAlignmentViolations, toStoredHints,
+  validateSpeechHints, type SpeechHintCandidate, type SpeechPerformance, type StoredSpeechHint,
 } from '../../speech-rendering';
 import {
   ReplySpeechRepository, type ReplyEligibilityRefusal, type SpeechUsageForLedger, type StoredReplyHint,
@@ -60,7 +61,8 @@ export class ReplyListenService {
     if (!this.route) return this.refuse('start', new ServiceUnavailableException({ outcome: 'NOT_AVAILABLE_NOW' }));
     const reply = await this.guarded('start', () => this.repository.readForListen(userId, turnId));
     if (reply.outcome !== 'ELIGIBLE') return this.refuse('start', eligibilityRefusal(reply.outcome));
-    const segments = speechSegments(reply.content ?? '', reply.hints ?? []);
+    const performance = await this.storedPerformance('start', userId, turnId, reply.content ?? '');
+    const segments = performedSegments(reply.content ?? '', reply.hints ?? [], performance);
     if (typeof segments === 'string') return this.refuse('start', new UnprocessableEntityException({ outcome: segments }));
     const row = await this.guarded('start', () => this.repository.startListen(userId, turnId, listenId, segments.length, SPEECH_RENDERER_VERSION));
     switch (row.outcome) {
@@ -114,18 +116,25 @@ export class ReplyListenService {
           return this.refuse('synthesis', eligibilityRefusal(admitted.outcome));
       }
       // The route's turn must be the listen's turn, and the listen must be of this renderer; otherwise nothing is sent.
-      const segments = admitted.assistant_turn_id === turnId && admitted.renderer_version === SPEECH_RENDERER_VERSION
-        ? speechSegments(admitted.content ?? '', admitted.hints ?? []) : 'LISTEN_MISMATCH';
+      const matches = admitted.assistant_turn_id === turnId && admitted.renderer_version === SPEECH_RENDERER_VERSION;
+      const performance = matches ? await this.storedPerformance('synthesis', userId, turnId, admitted.content ?? '').catch(() => null) : null;
+      const segments = matches && performance ? performedSegments(admitted.content ?? '', admitted.hints ?? [], performance) : 'LISTEN_MISMATCH';
       if (typeof segments === 'string' || segments.length !== admitted.segment_count) {
         await this.guarded('synthesis', () => this.repository.failSynthesis(userId, callId, 'CANCELLED_BEFORE_PROVIDER', 'ABSENT', {}, true));
         this.signal('synthesis', 'refused_expected');
         return { segmentIndex, state: 'FAILED' };
       }
-      const expression = isSpeechExpression(admitted.expression) ? admitted.expression : DEFAULT_SPEECH_EXPRESSION;
-      return await this.runAttempts(route, userId, listenId, segmentIndex, callId, segments[segmentIndex]!, SPEECH_STYLE_SENTENCES[expression].style);
+      const segment = segments[segmentIndex]!;
+      return await this.runAttempts(route, userId, listenId, segmentIndex, callId, segment.text, segment.style);
     } finally {
       release();
     }
+  }
+
+  /** RECOVERY-01 Task 8: the reply's stored performance (0232); none kept, or unreadable as one, is the identity alone. */
+  private async storedPerformance(op: Op, userId: string, turnId: string, content: string): Promise<SpeechPerformance> {
+    const row = await this.guarded(op, () => this.repository.readPerformance(userId, turnId));
+    return fromStoredPerformance(row.performance, content.length);
   }
 
   async audio(userId: string, turnId: string, listenId: string, index: string): Promise<Buffer> {
@@ -225,6 +234,52 @@ export class ReplyListenService {
       // Observability is best-effort.
     }
   }
+}
+
+export interface PerformedSegment {
+  /** The spoken text of the segment (speech-only; never stored or logged). */
+  readonly text: string;
+  /** Its `speechMetadata.style`: QANDEEL's identity, the brain's direction for its part, the Safety line. */
+  readonly style: string;
+}
+
+/**
+ * RECOVERY-01 Task 8 — the ONE cut of a reply (Listen) or a released piece (the voice-note reply, the live call) into
+ * spoken segments with their styles: the text is first cut where the brain's directions start applying
+ * (`performanceParts`; a sentence is never split), then each part is rendered and segmented exactly as before
+ * (`speechSegments`). A reply with no direction gives exactly the segments it gave before. Pure; the same text, hints and
+ * performance always give the same segments.
+ */
+export function performedSegments(content: string, stored: readonly StoredReplyHint[], performance: SpeechPerformance):
+readonly PerformedSegment[] | 'NOTHING_TO_SPEAK' | 'TOO_LONG_TO_LISTEN' | 'NOT_ALIGNED' {
+  const out: PerformedSegment[] = [];
+  for (const part of performanceParts(content, performance.directions)) {
+    const raw = content.slice(part.start, part.end);
+    const start = part.start + (raw.length - raw.trimStart().length);
+    const text = raw.trim();
+    // A hint names the end of its sentence: it belongs to the part that sentence is in.
+    const hints = stored.filter((h) => h.offset > start && h.offset <= start + text.length).map((h) => ({ ...h, offset: h.offset - start }));
+    const segments = speechSegments(text, hints);
+    if (segments === 'NOTHING_TO_SPEAK') continue;
+    if (typeof segments === 'string') return segments;
+    const style = composeSpeechStyle(performance.language, part.direction, performance.sensitive);
+    for (const segment of segments) out.push({ text: segment, style });
+  }
+  if (out.length === 0) return 'NOTHING_TO_SPEAK';
+  return out.length > MAX_SEGMENTS ? 'TOO_LONG_TO_LISTEN' : out;
+}
+
+/**
+ * RECOVERY-01 Task 8 — a piece released while the reply streams (the voice-note reply, the live call), cut exactly as
+ * Listen cuts a reply: its hints validated on the spoken (trimmed) piece, its performance moved with the trim.
+ */
+export function releasedSegments(piece: string, speech: { readonly performance: SpeechPerformance; readonly hints: readonly SpeechHintCandidate[] }):
+ReturnType<typeof performedSegments> {
+  const text = piece.trim();
+  const lead = piece.length - piece.trimStart().length;
+  const candidates = speech.hints.map((hint) => ({ word: hint.word, at: hint.at }));
+  const hints = toStoredHints(validateSpeechHints(text, candidates, SPEECH_HINT_POLICY === 'OFF' ? 'OFF' : 'B_ALL').hints);
+  return performedSegments(text, hints, slicePerformance(speech.performance, lead, lead + text.length));
 }
 
 /** The reply's spoken segments, or why it cannot be listened to. Pure; the same reply always gives the same segments. */

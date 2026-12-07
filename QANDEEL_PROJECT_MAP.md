@@ -1,5 +1,26 @@
 # QANDEEL — Project Map
 
+> **`VOICE-RECOVERY` — RECOVERY-01 TASK 8, DYNAMIC VOCAL PERFORMANCE WITH GEMINI — CLOSED / READY FOR PO MERGE DECISION (2026-12-07; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_08_DYNAMIC_VOCAL_PERFORMANCE_IMPLEMENTATION_RECORD_v1.md); [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_RECOVERY-01_TASK-08_DYNAMIC_VOCAL_PERFORMANCE_CONTROLLED_AMENDMENT_v1.0.md), candidate, binds on merge).** Phase A is accepted by the Product Owner: the voice `en-us-cruz`, the compact identity (Sample 08) and Probe 06. Phase B, under the Authorized Implementation Directive of 2026-12-07:
+>
+> - **Voice:** `en-us-cruz` replaces Achird on the one Vertex route.
+> - **Identity:** verbatim for Egyptian Arabic; for other languages only its linguistic sentence is adapted (record §3).
+> - **Performance:** the six expressions (TM-01, S-01 … S-06) are retired. The main brain writes concise performance directions in the same generation (TM-04): no extra call, no classifier.
+> - **Separation:** directions are separated from the visible and spoken text and kept only in the speech-only Listen store (migration `0232`).
+> - **Live calls:** call replies are no longer CALM-only.
+> - **Unchanged:** streaming, early audio, barge-in, cancellation, Replay / export and historical recordings.
+> - **`QAN-BL-VOICE-11` — TOMBSTONED.** The Product Owner extended Task 8 to it.
+>   - **The cause:** the proof harness's 400-line scripted recognizer ran out. It was not the barge-in, and the engine is unchanged (record §15).
+>   - **The physical-device proof passed** on the Product Owner's HONOR (record §15.5). One server process, no restart, ran four calls past line 400. They included 9 barge-ins in the Product Owner's voice (consecutive ones, and near the end of a reply), exchanges closed before their first audio, and two socket drops with resumed turns. Every exchange closed, and the recordings and Replay are intact.
+> - **Admitted (each `MEDIUM`; owned by `CALL-RELIABILITY-CLOSURE-01`):** `QAN-BL-VOICE-12`, a reply that the next commit closes without a phone barge-in keeps playing (record §15.6); `QAN-BL-VOICE-13`, on iOS a call whose first socket is closed before HELLO ends instead of reconnecting (record §14).
+> - **Diagnosed, not redesigned:** what a speech segment lost after the retry does to the person (record §16; a `QAN-BL-VOICE-10` progress note).
+> - **CI on `16596852`:** iOS Targeted Gate ITG-02 and the iPhone 17 ar World gate failed. Neither is caused by Task 8 (record §14): ITG-02 was host starvation delaying the HELLO (it gave `QAN-BL-VOICE-13`), and ar was Maestro stalls with every executed case passing. The Product Owner accepted them under BG-10 as head-specific exceptions EX-T8-1 / EX-T8-2. Their FAIL / NOT TESTED outcomes stand. The iPhone SE cell passed.
+> - **Task 9.1 — `CALL-RELIABILITY-CLOSURE-01`** (the Product Owner, 2026-12-07): after Task 9, and it must be completed before Task 10. Its objective is a smooth, continuous and resilient call experience, not merely closing backlog items. It addresses `QAN-BL-VOICE-10`, `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` by root-cause corrections: stale audio playback, provider failures and connection recovery. It does not rely on future infrastructure upgrades to compensate for software defects. It owns `QAN-BL-VOICE-09`, `QAN-BL-VOICE-10` (a release-readiness blocker), `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13`. Not started.
+> - **Done (Final Completion, 2026-12-07):** the Copy Gate is APPROVED (record §6); the paid validation has run (record §8; USD 0.1227 actual, cap 0.30); the API CI census is corrected (record §10); Task 7's #429 is merged as `9277ec39`.
+> - **Backlog:** 150 items; 69 / 10 / 21 / 50 (`QAN-BL-VOICE-11` tombstoned; `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` admitted; four call items re-owned).
+> - **`QAN-BL-INTEL-07`** (`INTEL-SEMANTIC-REVIEW-01`) stays an independent CRITICAL production-release blocker.
+>
+> One pull request (#430, rebased on `main` `9277ec39`). The Product Owner authorized its merge once the final local checks pass. Not deployed; Task 9 not started.
+
 > **`COSMOS-CAMERA-MOTION-UNIFICATION-01` — TASK 7 CLOSED / MERGED (2026-12-07; pull request #428 merged as `a0e263a3`; [record](docs/e2e/QANDEEL_COSMOS_CAMERA_MOTION_UNIFICATION_01_RECORD_v1.md) §7.3, §13).** Merged under the Product Owner's conditional merge authorization (Outcome A of the targeted verification): the reviewed head `6c4093d1` unchanged, no CI rerun. The new `main`'s tree is identical to the reviewed head's. Not deployed.
 >
 > - **Product Owner decisions:** the Copy Gate APPROVED («العرض الموجَّه» / "Guided view" and their accessibility hints); review L10 ACCEPTED (guided acts go through T-07's canonical navigation; Back after a guided move is one depth up, proven on the production runtime).

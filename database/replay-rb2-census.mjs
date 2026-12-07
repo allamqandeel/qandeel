@@ -137,3 +137,46 @@ export async function voiceInternalsCtkl01(rows) {
   }
   return out;
 }
+
+// RECOVERY-01 Task 8 (migration 0232, Dynamic Vocal Performance; RE-ANCHORED after PR #430's verify-api run, where 0183 S0b
+// found it unnamed): 0232 adds ONE voice_private internal, the performance validator (IMMUTABLE, search_path pinned,
+// executable by no role; the table's CHECK calls it), and two public server_* definers (the v2 channel writer and the
+// performance read, service_role only). It retires 0187's v1 writer to no role. verify-migration-0232 proves their shape;
+// this list feeds verify-0183 S0b (all three, held to S0b's rules) and 0185 / 0186 C0 / C0b (the internal). Each name is
+// checked against 0232's text and its ACL block, so the census cannot drift from the migration.
+export const MIGRATION_0232 = '0232_voice_recovery_01_task_08_dynamic_vocal_performance_v1.sql';
+const VOICE_RECOVERY_01_INTERNALS = Object.freeze(['voice_private.reply_speech_performance_valid_v1(jsonb)']);
+const VOICE_RECOVERY_01_DEFINERS = Object.freeze([
+  'public.server_record_reply_speech_channel_v2(uuid,uuid,jsonb,jsonb)',
+  'public.server_read_reply_speech_performance_v1(uuid,uuid)',
+]);
+
+function aclNames0232() {
+  const text = readFileSync(new URL(MIGRATION_0232, MIGRATIONS), 'utf8');
+  const acl = text.indexOf('  FOREACH fn IN ARRAY ARRAY[');
+  return [...text.slice(acl, text.indexOf('] LOOP', acl)).matchAll(/'([a-z_]+\.[a-z_0-9]+\([^']*\))'/gu)].map((m) => m[1]);
+}
+
+async function applied0232(rows, sigs) {
+  const text = readFileSync(new URL(MIGRATION_0232, MIGRATIONS), 'utf8');
+  const named = aclNames0232();
+  const out = [];
+  for (const sig of sigs) {
+    const head = `CREATE FUNCTION ${sig.replace(/\(.*$/u, '')}(`;
+    if (!text.includes(head) || !named.includes(sig)) throw new Error(`${MIGRATION_0232} no longer creates and names ${sig}`);
+    const [{ applied }] = await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [sig]);
+    if (applied) out.push(sig);
+  }
+  return out;
+}
+
+/** The voice_private functions 0232 adds that are applied to the database `rows` reads, as regprocedure text. */
+export async function voiceInternals0232(rows) {
+  if (created(MIGRATION_0232).length !== VOICE_RECOVERY_01_INTERNALS.length) throw new Error(`${MIGRATION_0232} creates other voice_private functions`);
+  return applied0232(rows, VOICE_RECOVERY_01_INTERNALS);
+}
+
+/** The public server_* definers 0232 adds that are applied, as regprocedure text (service_role only). */
+export async function serverDefiners0232(rows) {
+  return applied0232(rows, VOICE_RECOVERY_01_DEFINERS);
+}

@@ -26,7 +26,7 @@
 // Deterministic, provider-neutral, log-free; it keeps nothing after the turn. Not a content classifier.
 import { SENTENCE_END } from '../speech-rendering/arabic-text';
 import { SpeechMarkupStream, type SpeechHintCandidate } from '../speech-rendering/speech-markup';
-import type { SpeechExpression } from '../speech-rendering/speech-styles';
+import type { SpeechPerformance } from '../speech-rendering/speech-performance';
 import {
   collapse,
   ModelOutputWithheldError,
@@ -53,7 +53,7 @@ export type IncrementalReleaseOutcome =
     readonly text: string;
     /** The part of `text` that was not released while streaming (released now). */
     readonly tail: string;
-    readonly expression: SpeechExpression;
+    readonly performance: SpeechPerformance;
     readonly hints: readonly SpeechHintCandidate[];
   }
   | {
@@ -96,12 +96,15 @@ export class IncrementalReleaseGuard {
   }
 
   /**
-   * The expression and the hint candidates of the released text (offsets in `releasedText`), as the one parser reads the
-   * decided prefix; a released piece is spoken with them. Validation against each sentence stays the caller's (CP1 rule).
+   * The performance (RECOVERY-01 Task 8) and the hint candidates of the released text (offsets in `releasedText`), as the
+   * one parser reads the decided prefix; a released piece is spoken with them. Validation against each sentence stays the caller's (CP1 rule).
    */
-  get releasedSpeech(): { readonly expression: SpeechExpression; readonly hints: readonly SpeechHintCandidate[] } {
-    const { expression, hints } = this.markup.prefix;
-    return { expression, hints: hints.filter((hint) => hint.at <= this.released) };
+  get releasedSpeech(): { readonly performance: SpeechPerformance; readonly hints: readonly SpeechHintCandidate[] } {
+    const { performance, hints } = this.markup.prefix;
+    return {
+      performance: { ...performance, directions: performance.directions.filter((d) => d.at < this.released) },
+      hints: hints.filter((hint) => hint.at <= this.released),
+    };
   }
 
   /** One model delta; returns the newly released piece ('' when nothing new may leave the server). */
@@ -146,7 +149,7 @@ export class IncrementalReleaseGuard {
     if (whole.kind !== 'OK') return fail('MARKUP_MALFORMED');
     // Every piece pushed is a prefix of the parser's whole text (SpeechMarkupStream's contract); checked, not assumed.
     if (!whole.text.startsWith(released)) return fail('MARKUP_MALFORMED');
-    return { kind: 'COMPLETE', text: whole.text, tail: whole.text.slice(released.length), expression: whole.expression, hints: whole.hints };
+    return { kind: 'COMPLETE', text: whole.text, tail: whole.text.slice(released.length), performance: whole.performance, hints: whole.hints };
   }
 
   private stop(reason: EarlyReleaseStop): string {

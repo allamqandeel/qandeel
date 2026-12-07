@@ -18,8 +18,10 @@
 //   L08  DELETE removes the segments; the TTL makes the store unreadable at its instant and the sweeper deletes it
 //   L09  refusals before anything is written or sent: a typed reply, another human, the gate closed, consent withdrawn
 //   L10  every request body was exactly the allowlist, carried no user, session or turn identity, and the style rode only
-//        in speechMetadata; the expression recorded with the reply chose the style; nothing was written to the recordings
-//        or the object store, and every provider call has exactly one ledger row
+//        in speechMetadata; the performance recorded with the reply chose each segment's style (RE-ANCHORED by RECOVERY-01
+//        Task 8, migration 0232: QANDEEL's identity for the reply's language with the brain's direction for the part the
+//        segment is in - two directions, two different styles - in the en-us-cruz voice); nothing was written to the
+//        recordings or the object store, and every provider call has exactly one ledger row
 //
 // It needs DATABASE_URL (0187 applied) and a built API. Every fixture is removed afterwards; the gate is restored exactly.
 import assert from 'node:assert/strict';
@@ -42,13 +44,13 @@ const pg = require('pg');
 const { ReplySpeechRepository } = require('../apps/api/dist/voice-media/reply-speech.repository.js');
 const { ReplySpeechSweepWorker } = require('../apps/api/dist/voice-media/reply-speech-sweep.worker.js');
 const { SupabaseServiceRoleApiService } = require('../apps/api/dist/conversation/supabase-service-role-api.service.js');
-const { ReplyListenService, speechSegments } = require('../apps/api/dist/voice/listen/reply-listen.service.js');
+const { ReplyListenService, performedSegments } = require('../apps/api/dist/voice/listen/reply-listen.service.js');
 const { SpeechAdmissionGuard } = require('../apps/api/dist/voice/speech-admission.guard.js');
 const { VertexSpeechAdapter } = require('../apps/api/dist/voice/vertex-speech/vertex-speech.adapter.js');
 const { segmentTimeoutMs, VERTEX_SPEECH_LIMITS, VERTEX_SPEECH_MODEL, VERTEX_SPEECH_VOICE } = require('../apps/api/dist/voice/vertex-speech/vertex-speech.config.js');
 const { jsonPaths, VERTEX_SPEECH_REQUEST_PATHS } = require('../apps/api/dist/voice/vertex-speech/vertex-speech.request.js');
 const { FakeVertexSpeechServer } = require('../apps/api/dist/voice/vertex-speech/testing/fake-vertex-speech.server.js');
-const { SPEECH_STYLE_SENTENCES } = require('../apps/api/dist/speech-rendering/speech-styles.js');
+const { QANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC } = require('../apps/api/dist/speech-rendering/speech-performance.js');
 
 const rt = createPersonalReplayRuntime(databaseUrl);
 const { q, rows, asRole } = rt;
@@ -56,13 +58,19 @@ const owner = () => asRole('postgres');
 // Two sentences, long enough for two segments (the first ~120 characters, then the rest).
 const REPLY = 'طبخت الأرز في القدر الكبير، وبعدين قعدنا نتكلم عن الرحلة اللي جاية وإزاي هنرتب كل حاجة قبلها بيومين على الأقل. '
   + 'وفي الآخر اتفقنا إننا نتقابل يوم الخميس الساعة ستة، ونكمل الكلام على العشا لو الجو كان حلو والطريق فاضي.';
+// RECOVERY-01 Task 8: the brain's performance kept with the reply - a direction for each sentence.
+const PERFORMANCE = {
+  language: 'ar-EG', sensitive: false,
+  directions: [{ at: 0, text: 'relaxed and warm, telling a friend about the evening' },
+    { at: REPLY.indexOf('وفي'), text: 'brighter and a little quicker, looking forward to Thursday' }],
+};
 
 // ------------------------------------------------------------------ transports
 /** service_role over a pool: each definer by name, its arguments named; bytea and timestamps encoded as PostgREST does. */
 function databaseTransport(pool) {
   return {
     async rpc(name, body) {
-      if (!/^server_[a-z0-9_]+_v1$/u.test(name)) throw new Error('not a server definer');
+      if (!/^server_[a-z0-9_]+_v[0-9]+$/u.test(name)) throw new Error('not a server definer');
       const keys = Object.keys(body);
       const values = keys.map((k) => (body[k] !== null && typeof body[k] === 'object' ? JSON.stringify(body[k]) : body[k]));
       const client = await pool.connect();
@@ -252,10 +260,14 @@ try {
   await grantCurrent(B);
   const reply = await exchange(A, sessionA);
   const typedReply = await exchange(A, sessionA, false);
-  assert.equal((await repository.recordChannel(A, reply, 'JOY', [])).outcome, 'RECORDED');
+  assert.equal((await repository.recordChannel(A, reply, PERFORMANCE, [])).outcome, 'RECORDED');
   const storeBefore = await before();
-  const expected = speechSegments(REPLY, []);
+  const expected = performedSegments(REPLY, [], PERFORMANCE);
   assert.ok(Array.isArray(expected) && expected.length === 2, `the proof reply renders into two segments (got ${JSON.stringify(expected)})`);
+  for (const [i, segment] of expected.entries()) {
+    assert.equal(segment.style, `${QANDEEL_VOICE_IDENTITY_EGYPTIAN_ARABIC}\n\nDelivery for this part of the reply: ${PERFORMANCE.directions[i].text}`,
+      'each part is spoken with QANDEEL\'s identity and its own direction');
+  }
 
   stage = 'scenarios';
   const listenId = randomUUID();
@@ -385,10 +397,11 @@ try {
       const text = JSON.stringify(request.body);
       for (const id of identities) assert.equal(text.includes(id), false, 'no identity reaches the provider');
       const part = request.body.contents[0].parts[0];
-      assert.equal(part.speechMetadata.style, SPEECH_STYLE_SENTENCES.JOY.style, 'the expression recorded with the reply chose S-02');
-      assert.equal(part.text.includes(part.speechMetadata.style), false, 'the style never rides in the spoken text');
-      assert.ok(expected.includes(part.text), 'the spoken text is one of the reply\'s rendered segments');
-      assert.equal(request.body.generationConfig.speechConfig.voiceConfig.voice, 'Achird');
+      const segment = expected.find((s) => s.text === part.text);
+      assert.ok(segment, 'the spoken text is one of the reply\'s rendered segments');
+      assert.equal(part.speechMetadata.style, segment.style, 'the performance recorded with the reply chose the segment\'s style');
+      assert.equal(part.text.includes('Delivery for this part') || part.text.includes('[['), false, 'no direction rides in the spoken text');
+      assert.equal(request.body.generationConfig.speechConfig.voiceConfig.voice, 'en-us-cruz');
     }
     assert.deepEqual(await before(), storeBefore, 'nothing written to the recordings, the objects or the erasure queue');
     // Every provider call has exactly one ledger row; the one extra row is L07's admission that crashed before any call.

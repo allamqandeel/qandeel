@@ -21,7 +21,11 @@ import { arabicNumberSpans } from './spoken-numbers';
  * deterministic; sub-millisecond on a segment (PA-8).
  */
 
-export const SPEECH_RENDERER_VERSION = 'S8B-04-SR-v1';
+/**
+ * The version of the cut a Listen is admitted under. RECOVERY-01 Task 8 (v2): the renderer is unchanged, but a reply is now cut
+ * first where the brain's performance directions apply (`performedSegments`), so a Listen started under v1 is not continued.
+ */
+export const SPEECH_RENDERER_VERSION = 'RECOVERY-01-T8-SR-v2';
 
 export interface RenderProfile {
   readonly numbers: boolean;

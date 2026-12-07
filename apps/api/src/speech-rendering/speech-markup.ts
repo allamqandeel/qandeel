@@ -1,20 +1,22 @@
 import { stripDiacritics, arabicWords, SENTENCE_END } from './arabic-text';
 import {
-  constrainSpeechExpression, DEFAULT_SPEECH_EXPRESSION, isSpeechExpression, type SpeechExpression,
-} from './speech-styles';
+  isLanguageTag, MAX_PERFORMANCE_DIRECTIONS, normalizeDirection, plainPerformance, type PerformanceDirection, type SpeechPerformance,
+} from './speech-performance';
 
 /**
  * S8B-04 (CP1, contract v1.2 §7.4 as narrowed by the Product Owner's CP1 brief, item C) — the speech channel of a
  * voice-note reply, separated from the words the person sees.
  *
- * The model writes two kinds of marker into its own reply: the delivery line `[[speech:STYLE]]` first (TM-01) and, when
- * the hint policy asks for them (TM-03), `[[say:WORD]]` after a sentence. This module is the ONE parser
- * (`stripSpeechMarkup`). It is called for VOICE_NOTE replies only; a typed turn's reply never passes through it.
+ * The model writes two kinds of marker into its own reply: the performance direction `[[speech:LANGUAGE | DIRECTION]]`
+ * first and, where its delivery changes, `[[speech:DIRECTION]]` before a later sentence (RECOVERY-01 Task 8, TM-04; it
+ * supersedes the S8B-04 delivery line `[[speech:STYLE]]` with its six fixed values), and, when the hint policy asks for
+ * them (TM-03), `[[say:WORD]]` after a sentence. This module is the ONE parser (`stripSpeechMarkup`). It is called for
+ * spoken replies only (a voice note's, a live call's); a typed turn's reply never passes through it.
  *
  * The rule (Product Owner, CP1 brief C):
  *   1. Only a marker that is PROVEN to be one is removed: one of the two exact openers (`[[say:` / `[[speech:`, case
  *      sensitive), content in its own format (§7.4: a hint is 1–60 characters with no space, line break or bracket; a
- *      delivery value is `[A-Z_]{1,16}`) and its own closing `]]`. Both delimiters bound it, so removing it can never
+ *      direction is 1–140 characters with no line break or bracket) and its own closing `]]`. Both delimiters bound it, so removing it can never
  *      take a word of the reply with it. Any other `[[` (a `[[wiki]]`, a `[[ say:`, a `[[Say:`) and any lone `]]` are
  *      the reply's own text and are never touched. An opener whose content is not in its format is not separated.
  *   2. A removal never merges two words: a marker with a letter or digit on both sides cannot be separated with certainty.
@@ -27,23 +29,27 @@ import {
  *      stream ended inside the marker. It yields no hint.
  *
  * What a removal takes: the marker, plus ONE horizontal space before it; a marker alone on its line takes the line and
- * its line break. The delivery line counts only when it opens the reply and is followed by a line break, a space or the
- * end; any other delivery marker, or an unknown value, is removed and the expression is CALM.
+ * its line break. A direction applies from where it stands (see `performanceParts`); the reply's LANGUAGE is read only
+ * from a direction written before any visible word. A direction that is not usable (empty, too long, a forbidden
+ * character) is removed and simply not applied; after MAX_PERFORMANCE_DIRECTIONS, further directions are removed and
+ * ignored. What a direction says is never read, classified or rewritten here.
  *
  * `assertNoSpeechMarkup` is the tripwire before a turn is finalized: the parser removes every opener itself, so an opener
  * found there is a defect of the parser, and the turn fails (counted, never with the text).
  */
 
 const OPENERS = ['[[say:', '[[speech:'] as const;
-const CLOSED_MARKER = /\[\[(?:say:([^\s[\]]{1,60})|speech:([A-Z_]{1,16}))\]\]/gu;
-const CLOSED_MARKER_AT = /^\[\[(?:say:[^\s[\]]{1,60}|speech:[A-Z_]{1,16})\]\]/u;
-const DELIVERY_LINE = /^\[\[speech:([A-Z_]{1,16})\]\]([ \t]*\r?\n|[ \t]+|$)/u;
+const CLOSED_MARKER = /\[\[(?:say:([^\s[\]]{1,60})|speech:([^[\]\r\n]{1,140}))\]\]/gu;
+const CLOSED_MARKER_AT = /^\[\[(?:say:[^\s[\]]{1,60}|speech:[^[\]\r\n]{1,140})\]\]/u;
+const DELIVERY_LINE = /^\[\[speech:([^[\]\r\n]{1,140})\]\]([ \t]*\r?\n|[ \t]+|$)/u;
+/** A direction's optional leading language tag: `ar-EG | warm, unhurried`. */
+const TAGGED_DIRECTION = /^\s*([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2})\s*\|(.*)$/su;
 const ANY_OPENER = /\[\[(?:say|speech):/u;
 const TAIL_TOKEN = /^\[\[say:([ء-يً-ْٰ|]{1,60})[ \t]*$/u;
 const WORD_CHAR = /[\p{L}\p{N}ً-ْٰ]/u;
 
-/** The longest a marker can be held while a stream decides it (§7.4 streaming; the longest closed marker is 68). */
-export const SPEECH_MARKUP_HOLD_LIMIT = 80;
+/** The longest a marker can be held while a stream decides it (§7.4 streaming; the longest closed marker is 152). */
+export const SPEECH_MARKUP_HOLD_LIMIT = 160;
 
 export interface SpeechHintCandidate {
   /** The marker's content exactly as written (validated later against its sentence; see speech-hints.ts). */
@@ -55,8 +61,10 @@ export interface SpeechHintCandidate {
 export interface SpeechMarkupCounts {
   readonly markers: number;
   readonly deliveryLine: boolean;
-  readonly unknownDelivery: number;
-  readonly misplacedDelivery: number;
+  /** Directions applied, and those removed without being applied (not usable, or beyond the bound). */
+  readonly directions: number;
+  readonly ignoredDirections: number;
+  readonly languageDeclared: boolean;
   readonly truncatedTail: number;
 }
 
@@ -67,14 +75,15 @@ export type SpeechMarkupResult =
     readonly kind: 'OK';
     /** The words the person sees and the conversation stores. */
     readonly text: string;
-    readonly expression: SpeechExpression;
+    /** The brain's performance: its language, its directions (offsets in `text`) and the turn's Safety constraint. */
+    readonly performance: SpeechPerformance;
     readonly hints: readonly SpeechHintCandidate[];
     readonly counts: SpeechMarkupCounts;
   }
   | { readonly kind: 'MALFORMED'; readonly reason: SpeechMarkupMalformed };
 
 export interface StripSpeechMarkupOptions {
-  /** The turn's Safety disposition is GUIDED: PLAYFUL / JOY become CALM (AC-06). */
+  /** The turn's Safety disposition is GUIDED: the performance carries the fixed Safety line (`sensitive`). */
   readonly safetyGuided: boolean;
   /** The whole reply is present (the end-of-reply rule applies). A stream passes false for its safe prefixes. */
   readonly final?: boolean;
@@ -105,15 +114,24 @@ export function stripSpeechMarkup(raw: string, options: StripSpeechMarkupOptions
   const final = options.final ?? true;
   let source = raw;
   let deliveryLine = false;
-  let expression: SpeechExpression = DEFAULT_SPEECH_EXPRESSION;
-  let unknownDelivery = 0;
-  let misplacedDelivery = 0;
+  let language: string | null = null;
+  const directions: PerformanceDirection[] = [];
+  let ignoredDirections = 0;
+  // One direction marker's content at `at` in the visible text; `opening` when no visible word precedes it.
+  const direction = (content: string, at: number, opening: boolean): void => {
+    const tagged = TAGGED_DIRECTION.exec(content);
+    const tag = tagged ? canonicalTag(tagged[1]) : null;
+    if (opening && language === null && tag !== null && isLanguageTag(tag)) language = tag;
+    const text = normalizeDirection(tagged ? tagged[2] : content);
+    if (text === null || directions.length >= MAX_PERFORMANCE_DIRECTIONS) ignoredDirections += 1;
+    else if (directions.length > 0 && directions[directions.length - 1]!.at === at) directions[directions.length - 1] = { at, text };
+    else directions.push({ at, text });
+  };
 
   const line = DELIVERY_LINE.exec(source);
   if (line) {
     deliveryLine = true;
-    if (isSpeechExpression(line[1])) expression = line[1];
-    else unknownDelivery += 1;
+    direction(line[1], 0, true);
     source = source.slice(line[0].length);
   }
 
@@ -147,7 +165,7 @@ export function stripSpeechMarkup(raw: string, options: StripSpeechMarkupOptions
     out += gap;
     markers += 1;
     if (match[1] !== undefined) hints.push({ word: match[1], at: out.length });
-    else misplacedDelivery += 1;
+    else direction(match[2], out.length, out.trim() === '');
     cursor = next;
   }
   out += source.slice(cursor);
@@ -165,13 +183,12 @@ export function stripSpeechMarkup(raw: string, options: StripSpeechMarkupOptions
     markers += 1;
   }
 
-  if (misplacedDelivery > 0 || unknownDelivery > 0) expression = DEFAULT_SPEECH_EXPRESSION;
   return {
     kind: 'OK',
     text: out,
-    expression: constrainSpeechExpression(expression, options.safetyGuided),
+    performance: { language, directions, sensitive: options.safetyGuided },
     hints,
-    counts: { markers, deliveryLine, unknownDelivery, misplacedDelivery, truncatedTail },
+    counts: { markers, deliveryLine, directions: directions.length, ignoredDirections, languageDeclared: language !== null, truncatedTail },
   };
 }
 
@@ -197,17 +214,18 @@ export function assertNoSpeechMarkup(text: string): void {
 export class SpeechMarkupStream {
   private acc = '';
   private emitted = 0;
-  private decided: { readonly expression: SpeechExpression; readonly hints: readonly SpeechHintCandidate[] } | null = null;
+  private decided: { readonly performance: SpeechPerformance; readonly hints: readonly SpeechHintCandidate[] } | null = null;
   overHold = false;
 
   constructor(private readonly options: { readonly safetyGuided: boolean }) {}
 
   /**
-   * S8B-04 (CP2): the expression and hint candidates of the decided prefix (the same parser's reading of the text pushed
-   * so far), so a piece spoken before the reply is complete carries the hints its sentences already have.
+   * S8B-04 (CP2), RECOVERY-01 Task 8: the performance and hint candidates of the decided prefix (the same parser's reading
+   * of the text pushed so far), so a piece spoken before the reply is complete carries the directions and hints its
+   * sentences already have. A direction precedes the sentence it governs, so it is decided before that sentence leaves.
    */
-  get prefix(): { readonly expression: SpeechExpression; readonly hints: readonly SpeechHintCandidate[] } {
-    return this.decided ?? { expression: constrainSpeechExpression(DEFAULT_SPEECH_EXPRESSION, this.options.safetyGuided), hints: [] };
+  get prefix(): { readonly performance: SpeechPerformance; readonly hints: readonly SpeechHintCandidate[] } {
+    return this.decided ?? { performance: plainPerformance(this.options.safetyGuided), hints: [] };
   }
 
   push(chunk: string): string {
@@ -215,7 +233,7 @@ export class SpeechMarkupStream {
     const cut = safeCut(this.acc);
     if (this.acc.length - cut > SPEECH_MARKUP_HOLD_LIMIT && ANY_OPENER.test(this.acc.slice(cut))) this.overHold = true;
     const prefix = stripSpeechMarkup(this.acc.slice(0, cut), { ...this.options, final: false });
-    if (prefix.kind === 'OK') this.decided = { expression: prefix.expression, hints: prefix.hints };
+    if (prefix.kind === 'OK') this.decided = { performance: prefix.performance, hints: prefix.hints };
     if (prefix.kind !== 'OK' || prefix.text.length <= this.emitted) return '';
     const piece = prefix.text.slice(this.emitted);
     this.emitted = prefix.text.length;
@@ -225,6 +243,11 @@ export class SpeechMarkupStream {
   end(): SpeechMarkupResult {
     return stripSpeechMarkup(this.acc, { ...this.options, final: true });
   }
+}
+
+/** A language tag in its usual case: `ar-eg` → `ar-EG`, `EN` → `en`. */
+function canonicalTag(tag: string): string {
+  return tag.split('-').map((part, i) => (i === 0 ? part.toLowerCase() : part.length === 2 ? part.toUpperCase() : part)).join('-');
 }
 
 /** The longest prefix of `acc` whose stripped text no later input can change. */

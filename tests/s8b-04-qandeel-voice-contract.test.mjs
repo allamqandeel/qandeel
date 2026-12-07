@@ -110,16 +110,25 @@ test('the record carries every CP1 and CP2 Copy Gate row APPROVED and states S8B
   assert.match(read(AMENDMENT), /90 days/u);
 });
 
-test('TM-01 … TM-03 and S-01 … S-06 are verbatim in the code', () => {
+// RE-ANCHORED by RECOVERY-01 Task 8 (Dynamic Vocal Performance, 2026-12-07; a declared re-anchor): TM-01 (the delivery
+// line, one of six expressions) and S-01 … S-06 (the six style sentences) are SUPERSEDED - they stay APPROVED history in the
+// S8B-04 record, and are in no code path: the brain writes a free performance direction (TM-04) and the speech route
+// composes QANDEEL's identity with it. The six sentences survive verbatim only in 0232's one conversion of stored rows,
+// which verify-migration-0232 (C1) pins to these record rows. TM-02 and TM-03 are unchanged and verbatim.
+test('TM-02 and TM-03 are verbatim in the code; TM-01 and S-01 … S-06 are history, in no code path (RECOVERY-01 Task 8)', () => {
   const rows = approvedRows();
   const policy = read(POLICY);
-  assert.equal(constant(policy, 'VOICE_DELIVERY_LINE_GUIDANCE_TM_01'), rows.get('TM-01').a);
   assert.equal(constant(policy, 'VOICE_SPOKEN_REPLY_GUIDANCE_TM_02'), rows.get('TM-02').a);
   assert.equal(constant(policy, 'VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03'), rows.get('TM-03').a);
-  const styles = read('apps/api/src/speech-rendering/speech-styles.ts');
-  const inCode = [...styles.matchAll(/(CALM|JOY|PLAYFUL|SURPRISE|EMPATHY|SERIOUS): \{ id: '(S-\d{2})', style: '((?:[^'\\]|\\')*)' \}/gu)];
-  assert.deepEqual(inCode.map((m) => m[2]), ids('S', 6));
-  for (const [, expression, id, style] of inCode) assert.deepEqual([expression, unescape(style)], [rows.get(id).a, rows.get(id).b], `${id} is verbatim`);
+  assert.doesNotMatch(codeOnly(policy), /VOICE_DELIVERY_LINE_GUIDANCE_TM_01/u, 'TM-01 is retired');
+  assert.equal(policy.includes(rows.get('TM-01').a), false, 'TM-01\'s text is in no code');
+  assert.throws(() => read('apps/api/src/speech-rendering/speech-styles.ts'), /ENOENT/u, 'the six-expression module is gone');
+  for (const path of files('apps/api/src').filter((p) => !p.endsWith('.spec.ts'))) {
+    const code = codeOnly(read(path));
+    for (const id of ids('S', 6)) assert.equal(code.includes(rows.get(id).b), false, `${path}: ${id} is in no code path`);
+  }
+  const conversion = read('database/migrations/0232_voice_recovery_01_task_08_dynamic_vocal_performance_v1.sql');
+  for (const id of ids('S', 6)) assert.ok(conversion.includes(`WHEN '${rows.get(id).a}' THEN '${rows.get(id).b}'`), `0232 converts ${id} verbatim`);
 });
 
 test('K-01 … K-15 (V2): the code equals the record, 0187 installs exactly it under the guarded digests; V2 and V1 stay history', () => {
@@ -237,10 +246,11 @@ test('0187 is forward-only, one transaction, opens no voice gate, and its verifi
   assert.equal(read('apps/api/src/voice-media/reply-speech.repository.ts').includes('server_set'), false);
 });
 
-test('the ONE speech route: Google Cloud through ADC, gemini-3.8-flash-tts, Achird, a closed request body, no key, no fallback', () => {
+test('the ONE speech route: Google Cloud through ADC, gemini-3.8-flash-tts, en-us-cruz, a closed request body, no key, no fallback', () => {
   const config = read('apps/api/src/voice/vertex-speech/vertex-speech.config.ts');
   assert.match(config, /VERTEX_SPEECH_MODEL = 'gemini-3\.8-flash-tts'/u);
-  assert.match(config, /VERTEX_SPEECH_VOICE = 'Achird'/u);
+  // RE-ANCHORED by RECOVERY-01 Task 8 (2026-12-07; a declared re-anchor): the one voice is en-us-cruz (was Achird).
+  assert.match(config, /VERTEX_SPEECH_VOICE = 'en-us-cruz'/u);
   assert.match(config, /VERTEX_SPEECH_LOCATION = 'global'/u);
   assert.match(config, /VERTEX_SPEECH_BASE_URL = 'https:\/\/aiplatform\.googleapis\.com'/u);
   assert.match(config, /QANDEEL_VERTEX_TTS_PROJECT/u);
@@ -288,7 +298,9 @@ test('Listen: the paid command is a POST; the GET reads the store only; one admi
   }
 });
 
-test('TM-01 on VOICE_NOTE turns only, TM-03 only with the hint policy on (CP1 OFF), TM-02 only on the live call reply, lexicon disabled', () => {
+// RE-ANCHORED by RECOVERY-01 Task 8 (2026-12-07; a declared re-anchor): TM-04 (the performance direction) replaced TM-01 on a
+// VOICE_NOTE turn, and a spoken call reply now takes TM-02 then TM-04 (withSpokenCallReply), so calls are no longer CALM.
+test('TM-04 on VOICE_NOTE turns and spoken call replies, TM-03 only with the hint policy on (CP1 OFF), TM-02 only on the live call reply, lexicon disabled', () => {
   const api = files('apps/api/src').filter((p) => !p.endsWith('.spec.ts'));
   const voiceNoteCallers = api.filter((p) => /modality: 'VOICE_NOTE'/u.test(codeOnly(read(p))));
   assert.deepEqual(voiceNoteCallers, ['apps/api/src/conversation/conversation.service.ts'], 'only the Voice Note runner passes VOICE_NOTE');
@@ -309,7 +321,9 @@ test('TM-01 on VOICE_NOTE turns only, TM-03 only with the hint policy on (CP1 OF
   // RE-ANCHORED by S8B-05 CP4 (was: TM-02 on every call reply): a turn typed during the call is answered in text (D-05-07),
   // so it takes the turn's text guidance alone; every spoken call turn still takes TM-02, in that one place.
   assert.match(callReply, /behavioralGuidance: request\.channel === 'TEXT' \? textGuidance : withSpokenCallReply\(textGuidance\)/u);
-  assert.doesNotMatch(callReply, /withVoiceNoteChannel|VOICE_DELIVERY_LINE_GUIDANCE_TM_01/u, 'the call reply adds no TM-01');
+  assert.doesNotMatch(callReply, /withVoiceNoteChannel|VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03/u, 'the call reply adds no voice-note channel and no TM-03');
+  assert.match(codeOnly(read(POLICY)), /return `\$\{textGuidance\}\\n\\n\$\{VOICE_SPOKEN_REPLY_GUIDANCE_TM_02\}\\n\\n\$\{VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04\}`;/u,
+    'a spoken call reply is the text guidance, TM-02, then TM-04');
   const orchestrator = codeOnly(read('apps/api/src/conversation/conversation-orchestrator.service.ts'));
   assert.match(orchestrator, /voiceNote \? withVoiceNoteChannel\(textGuidance, \{ hints: SPEECH_HINT_POLICY !== 'OFF' \}\) : textGuidance/u);
   assert.match(read('apps/api/src/speech-rendering/speech-hints.ts'), /export const SPEECH_HINT_POLICY: SpeechHintPolicy = 'OFF';/u);

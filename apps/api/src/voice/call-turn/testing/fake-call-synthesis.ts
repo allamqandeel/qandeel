@@ -82,7 +82,7 @@ export function fakeCallSynthesisRoute(adapter: SpeechSynthesisAdapter = new Fak
     adapter,
     admission: new SpeechAdmissionGuard(FAKE_ADMISSION_LIMITS),
     model: 'gemini-tts-fake',
-    voiceId: 'Achird',
+    voiceId: 'en-us-cruz',
     segmentTimeoutMs: () => 10_000,
     retryDelayMs: () => 0,
   };
