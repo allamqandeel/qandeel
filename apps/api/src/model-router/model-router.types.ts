@@ -8,6 +8,7 @@ import { RECOMMENDATION_ACTIONABLE_MISSING_INFORMATION_CODES, type Recommendatio
 import type { QuestionContextV1 } from '../question/question-context.types';
 import type { SpeechHintCandidate } from '../speech-rendering/speech-markup';
 import type { SpeechPerformance } from '../speech-rendering/speech-performance';
+import type { ReplyIntents } from '../reply-intents/reply-intent-markup';
 import type { ModelOutputWithheldReason } from './model-output-release-guard';
 import type { ModelProviderFailureKind } from './provider-failure';
 import { inputTokenUnits } from './input-token-estimate';
@@ -153,6 +154,8 @@ export type ModelRouterStreamResult =
     /** The whole reply's performance, offsets in `text`. */
     performance: SpeechPerformance;
     hints: readonly SpeechHintCandidate[];
+    /** RECOVERY-01 Task 9: the reply's intent channel, separated from `text` by the one parser. */
+    intents: ReplyIntents;
     routingMetadata: { path: ProcessingPath };
     usage: ModelRouterStreamUsage;
   }

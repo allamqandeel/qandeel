@@ -10,13 +10,16 @@
 //     UNREADABLE, INTERNAL_CONTAINER, and no unclosed `<`;
 //   - GUIDANCE_ECHO holdback: the longest suffix of the accumulated text that occurs inside any server-authored sentence
 //     stays withheld, so a verbatim echo can never be partly released; a full echo is detected while still withheld;
-//   - the speech markup goes through the ONE parser's stream (SpeechMarkupStream): a marker, or a part of one, is never
-//     released; a piece is released only from text no later chunk can change;
+//   - the reply intent markup (RECOVERY-01 Task 9: a prepared action, a standing preference) goes through ITS one parser's
+//     stream (ReplyIntentStream) first, and what it lets through goes through the speech markup's one parser's stream
+//     (SpeechMarkupStream): a marker of either channel, or a part of one, is never released; a piece is released only
+//     from text no later chunk can change;
 //   - early release is OFF for a turn whose Safety disposition is GUIDED, and it stops for good (the reply is then
 //     released whole at the end, or not at all) as soon as it cannot stay safe: a check fails, the markup is held past
-//     its limit, or a `<` stays open past its limit. "If safe early release is not possible, wait for the complete reply."
+//     its limit (either channel's), or a `<` stays open past its limit. "If safe early release is not possible, wait for the complete reply."
 //
-// At the end the WHOLE candidate passes the unchanged whole-candidate guard and the unchanged markup parser. Then:
+// At the end the WHOLE candidate passes the unchanged whole-candidate guard, then the intent parser, then the unchanged
+// speech markup parser. Then:
 //   - COMPLETE: the visible reply is exactly what the non-streaming path stores (byte for byte); `tail` is the part not
 //     released yet;
 //   - WITHHELD_TAIL: the whole failed AFTER something was released — the released prefix is kept as what it is (it may
@@ -26,6 +29,7 @@
 // Deterministic, provider-neutral, log-free; it keeps nothing after the turn. Not a content classifier.
 import { SENTENCE_END } from '../speech-rendering/arabic-text';
 import { SpeechMarkupStream, type SpeechHintCandidate } from '../speech-rendering/speech-markup';
+import { ReplyIntentStream, type ReplyIntents } from '../reply-intents/reply-intent-markup';
 import type { SpeechPerformance } from '../speech-rendering/speech-performance';
 import {
   collapse,
@@ -55,6 +59,8 @@ export type IncrementalReleaseOutcome =
     readonly tail: string;
     readonly performance: SpeechPerformance;
     readonly hints: readonly SpeechHintCandidate[];
+    /** RECOVERY-01 Task 9: the reply's intent channel (never part of `text`); validated by the caller. */
+    readonly intents: ReplyIntents;
   }
   | {
     readonly kind: 'WITHHELD_TAIL';
@@ -74,6 +80,9 @@ export class IncrementalReleaseGuard {
   private visible = '';
   private released = 0;
   private stopped: EarlyReleaseStop | null;
+  private readonly intents = new ReplyIntentStream();
+  /** What the intent parser has let through so far (the speech parser's input). */
+  private intentVisible = '';
   private readonly markup: SpeechMarkupStream;
   private readonly sentences: readonly string[];
   private readonly longestSentence: number;
@@ -110,9 +119,11 @@ export class IncrementalReleaseGuard {
   /** One model delta; returns the newly released piece ('' when nothing new may leave the server). */
   push(delta: string): string {
     this.raw += delta;
-    this.visible += this.markup.push(delta);
+    const passed = this.intents.push(delta);
+    this.intentVisible += passed;
+    this.visible += this.markup.push(passed);
     if (this.stopped !== null) return '';
-    if (this.markup.overHold) return this.stop('MARKUP_HELD');
+    if (this.markup.overHold || this.intents.overHold) return this.stop('MARKUP_HELD');
     if (UNREADABLE.test(this.visible) || INTERNAL_CONTAINER_HINT.test(this.visible)) return this.stop('CHECK_FAILED');
 
     let limit = this.visible.length;
@@ -145,11 +156,15 @@ export class IncrementalReleaseGuard {
       if (error instanceof ModelOutputWithheldError) return fail(error.reason);
       throw error;
     }
+    // The intent channel first: what it held back now reaches the speech parser, which then decides the whole.
+    const separated = this.intents.end();
+    if (separated.kind !== 'OK' || !separated.text.startsWith(this.intentVisible)) return fail('MARKUP_MALFORMED');
+    this.markup.push(separated.text.slice(this.intentVisible.length));
     const whole = this.markup.end();
     if (whole.kind !== 'OK') return fail('MARKUP_MALFORMED');
     // Every piece pushed is a prefix of the parser's whole text (SpeechMarkupStream's contract); checked, not assumed.
     if (!whole.text.startsWith(released)) return fail('MARKUP_MALFORMED');
-    return { kind: 'COMPLETE', text: whole.text, tail: whole.text.slice(released.length), performance: whole.performance, hints: whole.hints };
+    return { kind: 'COMPLETE', text: whole.text, tail: whole.text.slice(released.length), performance: whole.performance, hints: whole.hints, intents: separated.intents };
   }
 
   private stop(reason: EarlyReleaseStop): string {

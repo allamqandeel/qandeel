@@ -26,6 +26,7 @@ import { ObservabilityModule } from '../observability/observability.module';
 import { HypothesisModule } from '../hypothesis/hypothesis.module';
 import { RecommendationModule } from '../recommendation/recommendation.module';
 import { InteractionPreferencesModule } from '../interaction-preferences/interaction-preferences.module';
+import { ReplyIntentsModule } from '../reply-intents/reply-intents.module';
 import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { QuestionForegroundSelectionService } from '../question/question-foreground-selection.service';
@@ -109,7 +110,8 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
 // Note's turn runs through ConversationService (VOICE_NOTE_TURN_RUNNER); its routes and repository arrive re-exported.
 @Module({
   // CTKL-01 T6-B: PostResponseIntelligenceModule for its lane-done publisher (the live analysis worker's frontier wake).
-  imports: [ModelRouterModule, MemoryModule, HimModule, HypothesisModule, RecommendationModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule, PostResponseIntelligenceModule],
+  // RECOVERY-01 Task 9: ReplyIntentsModule for QANDEEL's capability truth and the reply intents ledger (Personal only).
+  imports: [ModelRouterModule, MemoryModule, HimModule, HypothesisModule, RecommendationModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule, PostResponseIntelligenceModule, ReplyIntentsModule],
   // QHIA-011A: the explicit session context activation entry is its own
   // authenticated controller. It is a separate product command surface, never
   // part of create-turn input and never reached from a normal turn.

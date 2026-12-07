@@ -91,7 +91,14 @@ test('4 — the Public QANDEEL context firewall, structurally', () => {
   assert.match(context, /SELECT 'RELATED'::text, NULL::text, row_number\(\) OVER \(ORDER BY o\.other_id\)::bigint, NULL::uuid, ve\.meaning/u,
     'the minimum relation fact: the reviewed meaning, never the related Experience\'s content');
   const assembler = code(`${API}/public-qandeel-model-input.ts`);
-  assert.doesNotMatch(assembler, /shared-conversation-model-input|memory|human-intelligence|hypothesis|matching|introduction|connected-worlds|account|identity/iu);
+  // RE-ANCHORED by RECOVERY-01 Task 9 v1.1 §9 (2026-12-07; a declared re-anchor): the assembler imports the one pure World
+  // helper, capabilities/world-identity (QANDEEL's own universal identity and this World's role - no person's identity;
+  // it imports nothing Personal, pinned by the ACE-01 contract). Only that exact import line and the helper's one call
+  // name are removed before the scan.
+  const WORLD_IDENTITY_IMPORT = "import { withWorldIdentity } from '../capabilities/world-identity';";
+  assert.equal(assembler.split(WORLD_IDENTITY_IMPORT).length - 1, 1, 'the World identity helper is imported exactly once');
+  assert.equal(assembler.split('withWorldIdentity(').length - 1, 1, 'and called exactly once');
+  assert.doesNotMatch(assembler.replace(WORLD_IDENTITY_IMPORT, '').replace('withWorldIdentity(', '('), /shared-conversation-model-input|memory|human-intelligence|hypothesis|matching|introduction|connected-worlds|account|identity/iu);
   const service = code(`${API}/public-qandeel-reply.service.ts`);
   assert.match(service, /runWithAiUsageAttribution\(\{ userId: requesterUserId \}, \(\) => this\.router\.generate\(request\)\)/u, 'AI-COST-01');
   assert.match(service, /@Inject\(MODEL_ROUTER\)/u, 'the provider-neutral Model Router');

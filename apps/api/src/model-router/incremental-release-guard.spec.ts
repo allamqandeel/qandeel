@@ -192,3 +192,45 @@ describe('IncrementalReleaseGuard (S8B-04 CP2, D-S2)', () => {
     }
   });
 });
+
+// RECOVERY-01 Task 9: the reply intent channel runs IN FRONT of the speech parser: an intent marker is never released or
+// spoken, the visible reply equals the non-streaming path's (intents, then speech), and the intents arrive with COMPLETE.
+describe('IncrementalReleaseGuard — the reply intent channel (RECOVERY-01 Task 9)', () => {
+  const withIntents = '[[speech:ar-EG | warm]]\nتمام، جهزتلك دعوة تراجعها قبل ما تبعتها. قولّي لو عايز تغيّر الاسم.\n'
+    + '[[act:SHARED_WORLD_INVITE | name: بيتنا | purpose: ترتيبات البيت]]\n[[pref:REPLY_LENGTH=ALWAYS_BRIEF | said: خليك مختصر على طول]]';
+
+  it('never releases an intent marker or a part of one, at any chunking, and hands the intents over with COMPLETE', () => {
+    for (const size of [1, 2, 3, 7, 16, 64]) {
+      const { pieces, outcome } = stream(withIntents, size);
+      expect(pieces.join('')).not.toMatch(/\[\[|act:|pref:/u);
+      expect(outcome.kind).toBe('COMPLETE');
+      if (outcome.kind !== 'COMPLETE') continue;
+      expect(pieces.join('') + outcome.tail).toBe(outcome.text);
+      expect(outcome.text).toBe('تمام، جهزتلك دعوة تراجعها قبل ما تبعتها. قولّي لو عايز تغيّر الاسم.');
+      expect(outcome.intents).toEqual({
+        action: { kind: 'SHARED_WORLD_INVITE', fields: { name: 'بيتنا', purpose: 'ترتيبات البيت' } },
+        // v1.1 (D-T9-3): a preference marker carries the person's own words, which the 0233 writer grounds.
+        preferences: [{ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF', said: 'خليك مختصر على طول' }],
+      });
+    }
+  });
+
+  it('a reply without intent markers is decided exactly as before, with no intents', () => {
+    const plain = 'أهلًا بك! سعيد أنك كتبت لي اليوم. كيف كان يومك؟';
+    const { pieces, outcome } = stream(plain, 3);
+    expect(outcome).toEqual(expect.objectContaining({ kind: 'COMPLETE', text: nonStreaming(plain), intents: { action: null, preferences: [] } }));
+    if (outcome.kind === 'COMPLETE') expect(pieces.join('') + outcome.tail).toBe(plain);
+  });
+
+  it('an intent marker inside a word fails closed (nothing substituted)', () => {
+    const { outcome } = stream('جملة أولى كاملة هنا. ثم كلمة[[act:OPEN_MY_WORLD]]ملتصقة.', 4);
+    expect(outcome.kind === 'WITHHELD_TAIL' || outcome.kind === 'WITHHELD').toBe(true);
+    if (outcome.kind !== 'COMPLETE') expect(outcome.reason).toBe('MARKUP_MALFORMED');
+  });
+
+  it('a stream cut inside the final marker drops it and keeps the reply', () => {
+    const { outcome } = stream('تمام، ده المطلوب.\n[[act:REPLAY | part: rec', 5);
+    // v1.2 (FIX-5): the lost action is counted, so the app can say nothing was prepared.
+    expect(outcome).toEqual(expect.objectContaining({ kind: 'COMPLETE', text: 'تمام، ده المطلوب.', intents: { action: null, preferences: [], rejectedActions: 1 } }));
+  });
+});

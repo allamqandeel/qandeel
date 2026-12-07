@@ -278,7 +278,7 @@ export class OpenAIModelRouter implements ModelRouter {
     }
     switch (outcome.kind) {
       case 'COMPLETE':
-        return { kind: 'RESULT', result: { kind: 'COMPLETE', text: outcome.text, tail: outcome.tail, performance: outcome.performance, hints: outcome.hints, routingMetadata, usage } };
+        return { kind: 'RESULT', result: { kind: 'COMPLETE', text: outcome.text, tail: outcome.tail, performance: outcome.performance, hints: outcome.hints, intents: outcome.intents, routingMetadata, usage } };
       case 'WITHHELD_TAIL':
         return { kind: 'RESULT', result: { kind: 'WITHHELD_TAIL', released: outcome.released, reason: outcome.reason, routingMetadata, usage } };
       default:

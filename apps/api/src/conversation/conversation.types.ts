@@ -1,4 +1,5 @@
 import type { ConversationTemporalDelivery } from '@qandeel/runtime';
+import type { ReplyIntentsView } from '../reply-intents/reply-intents.types';
 
 export type SessionStatus = 'ACTIVE' | 'IDLE' | 'CLOSED' | 'EXPIRED';
 export type TurnStatus =
@@ -110,6 +111,11 @@ export interface OrchestratedTurnResult {
    */
   temporal?: ConversationTemporalDelivery;
   /**
+   * RECOVERY-01 Task 9: what the reply prepared - at most one action for the person to open or dismiss, and the outcomes
+   * of the standing preferences it saved - when it prepared anything and it was recorded. Additive; absent otherwise.
+   */
+  replyIntents?: ReplyIntentsView;
+  /**
    * CTKL-01 T6-B5 (PO Q5): the state of the exchange's semantic establishment, stated on every completed USER + ASSISTANT
    * pair. COMPLETED: established now (or replayed from storage) and `temporal` carries it. PENDING: the database's analysis
    * order durably owns the exchange (a deferral behind open items, or a failed establishment durably queued); the reply is
@@ -155,6 +161,8 @@ export interface ConversationHistoryExchange {
    * WITHHELD_TAIL and FAILED replies are not complete answers (an empty one is never shown as a bubble, S8B-06).
    */
   deliveryState?: 'COMPLETE' | 'INTERRUPTED' | 'WITHHELD_TAIL' | 'FAILED';
+  /** RECOVERY-01 Task 9: what a shown reply prepared (never for an unshown or not completely delivered call reply). */
+  replyIntents?: ReplyIntentsView;
 }
 
 /**

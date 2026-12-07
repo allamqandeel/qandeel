@@ -20,6 +20,8 @@ const INTERNAL_CONTAINERS = [
   'question_context',
   // S8A-02 CP2 (CA-S3): the Shared attribution notes container; a reply that exposes it is withheld.
   'shared_attribution_notes',
+  // RECOVERY-01 Task 9: QANDEEL's capability knowledge with this person's availability; a reply that exposes it is withheld.
+  'qandeel_capabilities',
   'think',
 ] as const;
 const INTERNAL_CONTAINER_TAG = new RegExp(`<\\s*/?\\s*(?:${INTERNAL_CONTAINERS.join('|')})\\s*>`, 'iu');

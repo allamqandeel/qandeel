@@ -71,6 +71,51 @@ export interface ConversationExchangeView {
    * COMPLETE is a reply heard whole; INTERRUPTED is never shown as complete.
    */
   readonly deliveryState?: ConversationCallDeliveryState;
+  /**
+   * RECOVERY-01 Task 9: what QANDEEL's reply prepared for the reader (an action to open, standing preferences it saved),
+   * as the server validated and recorded it — present only beside a reply that exists, additively. Never the reply's words.
+   */
+  readonly replyIntents?: ConversationReplyIntentsView;
+}
+
+/** RECOVERY-01 Task 9 — the action kinds a reply may prepare (the server's ONE capability catalogue; nothing else is shown). */
+export const CONVERSATION_REPLY_ACTION_KINDS = [
+  'OPEN_CONVERSATIONS', 'OPEN_CONVERSATION', 'OPEN_MY_WORLD', 'OPEN_TOPIC', 'OPEN_UNDERSTANDING', 'OPEN_REPLY_PREFERENCES',
+  'OPEN_INTRODUCTIONS', 'SHARED_WORLD_INVITE', 'PUBLIC_DRAFT', 'REPLAY', 'VIDEO_EXPORT',
+] as const;
+export type ConversationReplyActionKind = typeof CONVERSATION_REPLY_ACTION_KINDS[number];
+export type ConversationReplyActionState = 'PROPOSED' | 'OPENED' | 'DISMISSED';
+/** v1.1: UNGROUNDED — the reply's words were not the person's own, so nothing was saved (never shown as saved). */
+/**
+ * v1.2 (FIX-1): PROPOSED — offered beneath the reply, nothing changed until the reader confirms it; DISMISSED — set aside.
+ * SAVED / UNCHANGED / STALE are what the reader's confirmation did (STALE: Settings changed since; not applied).
+ */
+export type ConversationReplyPreferenceOutcome = 'PROPOSED' | 'SAVED' | 'UNCHANGED' | 'STALE' | 'DISMISSED' | 'UNGROUNDED';
+/**
+ * v1.1: what the server found for a named conversation, topic or part when the reply was prepared — RESOLVED, or
+ * UNRESOLVED (a part the person then chooses themselves); null when the kind names nothing.
+ */
+export type ConversationReplyActionResolution = 'RESOLVED' | 'UNRESOLVED' | null;
+
+export interface ConversationReplyAction {
+  readonly kind: ConversationReplyActionKind;
+  /** The validated fields (a drafted name, purpose, title or text; a Replay part). Only ever shown as an editable draft. */
+  readonly params: Readonly<Record<string, string | number>>;
+  readonly state: ConversationReplyActionState;
+  readonly resolution: ConversationReplyActionResolution;
+}
+
+export interface ConversationReplyPreference {
+  readonly field: string;
+  readonly value: string;
+  readonly outcome: ConversationReplyPreferenceOutcome;
+}
+
+export interface ConversationReplyIntentsView {
+  readonly action: ConversationReplyAction | null;
+  readonly preferences: readonly ConversationReplyPreference[];
+  /** v1.2 (FIX-5): the reply tried to prepare an action and nothing was prepared. Present only when true. */
+  readonly notPrepared?: true;
 }
 
 export type ConversationCallDeliveryState = 'COMPLETE' | 'INTERRUPTED' | 'WITHHELD_TAIL' | 'FAILED';
@@ -270,6 +315,9 @@ export function decodeHistoryResponse(body: unknown): Decoded<ConversationHistor
       if (reply === null || typeof entry.deliveryState !== 'string' || !DELIVERY_STATES.has(entry.deliveryState)) return { ok: false };
       exchange = { ...exchange, deliveryState: entry.deliveryState as ConversationCallDeliveryState };
     }
+    // RECOVERY-01 Task 9: what the reply prepared rides only beside a reply that exists.
+    const intents = reply === null ? undefined : decodeReplyIntents(entry.replyIntents);
+    if (intents !== undefined) exchange = { ...exchange, replyIntents: intents };
     exchanges.push(exchange);
   }
   // S8B-06 CP3 R3: the page's finished calls ride beside its exchanges, additively (a server without them sends none).
@@ -282,6 +330,52 @@ export function decodeHistoryResponse(body: unknown): Decoded<ConversationHistor
     calls.push(call.value);
   }
   return { ok: true, value: { exchanges, hasOlder: body.hasOlder, calls } };
+}
+
+const ACTION_KINDS: ReadonlySet<unknown> = new Set(CONVERSATION_REPLY_ACTION_KINDS);
+const ACTION_STATES: ReadonlySet<unknown> = new Set(['PROPOSED', 'OPENED', 'DISMISSED']);
+const PREFERENCE_OUTCOMES: ReadonlySet<unknown> = new Set(['PROPOSED', 'SAVED', 'UNCHANGED', 'STALE', 'DISMISSED', 'UNGROUNDED']);
+const PARAM_KEYS: ReadonlySet<string> = new Set(['name', 'purpose', 'title', 'text', 'part', 'exchanges', 'topic']);
+const RESOLUTIONS: ReadonlySet<unknown> = new Set(['RESOLVED', 'UNRESOLVED', null]);
+
+/**
+ * RECOVERY-01 Task 9: the additive `replyIntents`, tolerantly — anything this client does not know (a new kind, an odd
+ * field) is never shown, and never makes the exchange itself unreadable: the reply is the committed truth either way.
+ */
+export function decodeReplyIntents(value: unknown): ConversationReplyIntentsView | undefined {
+  if (!isRecord(value) || !Array.isArray(value.preferences)) return undefined;
+  let action: ConversationReplyAction | null = null;
+  if (value.action !== null) {
+    const raw = value.action;
+    if (!isRecord(raw) || !ACTION_KINDS.has(raw.kind) || !ACTION_STATES.has(raw.state) || !isRecord(raw.params)) return undefined;
+    // An older server states no resolution: read as null (it names nothing), never guessed.
+    const resolution = raw.resolution === undefined ? null : raw.resolution;
+    if (!RESOLUTIONS.has(resolution)) return undefined;
+    const params: Record<string, string | number> = {};
+    for (const [key, field] of Object.entries(raw.params)) {
+      if (!PARAM_KEYS.has(key) || !(typeof field === 'string' || (typeof field === 'number' && Number.isInteger(field)))) return undefined;
+      params[key] = field;
+    }
+    action = { kind: raw.kind as ConversationReplyActionKind, params, state: raw.state as ConversationReplyActionState, resolution: resolution as ConversationReplyActionResolution };
+  }
+  const preferences = decodeReplyPreferences(value.preferences);
+  if (preferences === undefined) return undefined;
+  // v1.2 (FIX-5): "not prepared" stands only with no action (both at once is never shown).
+  const notPrepared = value.notPrepared === true && action === null;
+  if (value.notPrepared !== undefined && value.notPrepared !== true) return undefined;
+  if (action === null && preferences.length === 0 && !notPrepared) return undefined;
+  return notPrepared ? { action, preferences, notPrepared: true } : { action, preferences };
+}
+
+/** The reply's preferences with what each did, or undefined when anything is not exactly that shape. */
+export function decodeReplyPreferences(value: unknown): ConversationReplyPreference[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const preferences: ConversationReplyPreference[] = [];
+  for (const item of value) {
+    if (!isRecord(item) || !isText(item.field) || !isText(item.value) || !PREFERENCE_OUTCOMES.has(item.outcome)) return undefined;
+    preferences.push({ field: item.field, value: item.value, outcome: item.outcome as ConversationReplyPreferenceOutcome });
+  }
+  return preferences;
 }
 
 export class ConversationTurnApiClient {
@@ -326,7 +420,10 @@ export class ConversationTurnApiClient {
     // (the answer itself stays valid: the reply is the server's committed truth either way).
     const analysis = isRecord(body) && decoded.value.reply !== null && ANALYSIS_STATES.has(body.semanticEstablishment)
       ? body.semanticEstablishment as ConversationAnalysisState : undefined;
-    return analysis === undefined ? { kind: 'ANSWERED', exchange: decoded.value } : { kind: 'ANSWERED', exchange: decoded.value, analysis };
+    // RECOVERY-01 Task 9: what the reply prepared, beside the reply only (anything unknown is not shown).
+    const intents = isRecord(body) && decoded.value.reply !== null ? decodeReplyIntents(body.replyIntents) : undefined;
+    const exchange = intents === undefined ? decoded.value : { ...decoded.value, replyIntents: intents };
+    return analysis === undefined ? { kind: 'ANSWERED', exchange } : { kind: 'ANSWERED', exchange, analysis };
   }
 
   /** Read one page of the conversation-so-far. `before` is the oldest user turn the caller holds. */

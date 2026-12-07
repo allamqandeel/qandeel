@@ -22,7 +22,8 @@
  * rendered that way (`branchBlock`); the older whole-discussion shape stays for the evaluation fixtures that build it.
  * The roles are derived by the database from Public Identities and are never names; the frame above is unchanged.
  */
-import { TEXT_V1_BEHAVIORAL_GUIDANCE, withWorldNeutralPersonality } from '../conversation/behavioral-response-policy.service';
+import { withWorldIdentity } from '../capabilities/world-identity';
+import { TEXT_V1_BEHAVIORAL_GUIDANCE } from '../conversation/behavioral-response-policy.service';
 import { decideFastDeepRoute } from '../intelligence-runtime/fast-deep-runtime-decision-policy-v2';
 import { HISTORY_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import type { ModelRouterRequest } from '../model-router/model-router.types';
@@ -157,7 +158,7 @@ export function assemblePublicQandeelRequest(context: PublicQandeelContext, safe
     task: 'CONVERSATIONAL_RESPONSE',
     path,
     complexity: path === 'DEEP' ? 'HIGH' : 'LOW',
-    behavioralGuidance: withWorldNeutralPersonality(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_QANDEEL_FRAME}`, Boolean(safetyGuidance)),
+    behavioralGuidance: withWorldIdentity(`${TEXT_V1_BEHAVIORAL_GUIDANCE}\n${PUBLIC_QANDEEL_FRAME}`, 'PUBLIC', Boolean(safetyGuidance)),
     ...(safetyGuidance === undefined ? {} : { safetyGuidance }),
     context: [{ role: 'USER', content: `${context.topic === undefined ? experienceBlock(context) : topicBlock(context)}\n\n${discussion}` }],
     locale: 'und',
