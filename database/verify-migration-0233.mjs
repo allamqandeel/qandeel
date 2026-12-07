@@ -33,8 +33,10 @@
 //       not say in this message are UNGROUNDED and never offered; another person, or an unheard call reply, confirms nothing
 //   W6  v1.2 (FIX-5): an action the reply tried to prepare that could not be prepared is recorded NOT PREPARED (an unusable
 //       marker, nothing before this exchange, a target naming nothing certain) and listed so
-//   W7  v1.2 (FIX-3): part `choose` is UNRESOLVED with no range; a topic the person's message does not name becomes
-//       `choose` (never one the reply picked); a resolved topic is kept under the person's own name
+//   W7  v1.2 (FIX-3): part `choose` is UNRESOLVED with no range; a resolved topic is kept under the person's own name.
+//       Closure (R3a): a recent or topic part is grounded in the person's message — the words the reply cites (`said`,
+//       contextual references included) or the topic's name — else it becomes `choose`; the cited words are not kept;
+//       a range of more exchanges than the conversation holds becomes `choose` (never an invented range)
 //   O1  open / dismiss: the owner opens (PROPOSED → OPENED, re-openable), a closed capability is NOT_AVAILABLE_NOW, a
 //       dismissed action stays dismissed, another person reaches nothing, and a live-call reply that was not delivered
 //       completely opens nothing
@@ -48,7 +50,9 @@
 //   N2  NEGATIVE CONTROL: a writer that skips the "said" grounding offers a preference the person never asked for (W3 fails)
 //   N3  NEGATIVE CONTROL: a confirmation compared with the version NOW instead of the TURN's overwrites a newer Settings
 //       choice (W3 fails)
-//   N4  NEGATIVE CONTROL: a writer without the topic grounding presents a topic the person never named as resolved (W7 fails)
+//   N4  NEGATIVE CONTROL: a writer without the grounding presents a part the person's words never pointed to as resolved
+//       (W7 fails)
+//   N5  NEGATIVE CONTROL: a writer without the conversation-size bound turns a count nobody said into a range (W2 fails)
 import assert from 'node:assert/strict';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -235,6 +239,11 @@ const REFUSED = [
   ['a count as text', 'REPLAY', { part: 'recent', exchanges: '3' }],
   ['a topic part without its topic', 'REPLAY', { part: 'topic' }],
   ['a topic part with a count', 'VIDEO_EXPORT', { part: 'topic', topic: 'المشروع', exchanges: 2 }],
+  ['cited words on a chosen part', 'REPLAY', { part: 'choose', said: 'الحتة ديك' }],
+  ['cited words on the whole', 'VIDEO_EXPORT', { part: 'whole', said: 'المحادثة كلها' }],
+  ['cited words over 200', 'REPLAY', { part: 'recent', exchanges: 2, said: 'ا'.repeat(201) }],
+  ['cited words as a number', 'REPLAY', { part: 'topic', topic: 'المشروع', said: 3 }],
+  ['empty cited words', 'REPLAY', { part: 'recent', exchanges: 2, said: '' }],
   ['a turn id instead of a topic', 'REPLAY', { part: 'turns', first: randomUUID() }],
   ['params as an array', 'OPEN_MY_WORLD', []],
 ];
@@ -253,6 +262,8 @@ const ACCEPTED = [
   ['REPLAY', { part: 'recent', exchanges: 1 }],
   ['VIDEO_EXPORT', { part: 'recent', exchanges: 20 }],
   ['VIDEO_EXPORT', { part: 'topic', topic: 'مقارنة الفكرتين' }],
+  ['REPLAY', { part: 'recent', exchanges: 3, said: 'ا'.repeat(200) }],
+  ['VIDEO_EXPORT', { part: 'topic', topic: 'المرتب', said: 'الجزء بتاع الفلوس' }],
 ];
 
 // ------------------------------------------------------------------ catalogue
@@ -410,8 +421,8 @@ async function verifyBehaviour(report) {
       const { user, session } = await person();
       const earlier = [];
       for (let i = 0; i < 3; i += 1) earlier.push(await exchange(user, session));
-      const here = await exchange(user, session);
-      const recorded = await write(user, here.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 2 } });
+      const here = await exchange(user, session, 'عايز أشوف آخر رسالتين تاني');
+      const recorded = await write(user, here.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 2, said: 'آخر رسالتين' } });
       assert.equal(recorded.outcome, 'RECORDED');
       assert.equal(recorded.resolution, 'RESOLVED');
       const range = async (source) => {
@@ -419,19 +430,37 @@ async function verifyBehaviour(report) {
         return { first: r.replay_first_turn_id, last: r.replay_last_turn_id, target: r.target_session_id };
       };
       assert.deepEqual(await range(here.userTurn), { first: earlier[1].userTurn, last: earlier[2].reply, target: session }, 'W2 the two exchanges before this one');
-      const more = await exchange(user, session);
-      await write(user, more.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'recent', exchanges: 20 } });
-      assert.deepEqual(await range(more.userTurn), { first: earlier[0].userTurn, last: here.reply, target: session }, 'W2 fewer than N gives what exists');
+      assert.deepEqual((await row(here.userTurn)).action_params, { part: 'recent', exchanges: 2 }, 'W2 the cited words are evidence only, not kept');
+      // Closure (R3a): a count larger than this conversation holds is one nobody said (v1.1 gave "what exists", which
+      // presented an invented range as the person's): the person chooses the part.
+      const more = await exchange(user, session, 'اعملي فيديو من آخر عشرين رسالة');
+      const tooMany = await write(user, more.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'recent', exchanges: 20, said: 'آخر عشرين رسالة' } });
+      assert.deepEqual([tooMany.resolution, tooMany.action_params], ['UNRESOLVED', { part: 'choose' }], 'W2 more exchanges than exist is the person\'s choice');
+      assert.deepEqual(await range(more.userTurn), { first: null, last: null, target: null }, 'W2 and no range is invented');
+      const all = await exchange(user, session, 'اعملي فيديو من آخر خمس رسايل');
+      await write(user, all.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'recent', exchanges: 5, said: 'آخر خمس رسايل' } });
+      assert.deepEqual(await range(all.userTurn), { first: earlier[0].userTurn, last: more.reply, target: session }, 'W2 exactly what exists is a range');
+      // Closure (R3a): a range the person's words do not point to — no cited words, or words not in their message — is theirs to choose.
+      const vague = await exchange(user, session, 'عايز أشوف الجزء ده تاني');
+      assert.deepEqual((await write(user, vague.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 4 } })).action_params, { part: 'choose' },
+        'W2 a range with no cited words is not prepared as a range');
+      const elsewhere = await exchange(user, session, 'عايز أشوف الجزء ده تاني');
+      assert.deepEqual((await write(user, elsewhere.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 2, said: 'آخر رسالتين' } })).action_params,
+        { part: 'choose' }, 'W2 cited words that are not the person\'s are not grounding');
+      // A contextual reference the person made is grounding (the reply judges what it means; the words must be theirs).
+      const just = await exchange(user, session, 'عايز أشوف اللي لسه قايلينه ده تاني');
+      const justNow = await write(user, just.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 1, said: 'اللي لسه قايلينه' } });
+      assert.deepEqual([justNow.resolution, (await range(just.userTurn)).first], ['RESOLVED', elsewhere.userTurn], 'W2 a contextual reference resolves');
       const whole = await exchange(user, session);
       await write(user, whole.userTurn, { kind: 'REPLAY', params: { part: 'whole' } });
       assert.deepEqual(await range(whole.userTurn), { first: null, last: null, target: null }, 'W2 the whole conversation names no range');
       const alone = await person();
-      const first = await exchange(alone.user, alone.session);
-      assert.deepEqual(await write(alone.user, first.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 3 } }), NOT_PREPARED,
+      const first = await exchange(alone.user, alone.session, 'عايز أشوف آخر تلات رسايل');
+      assert.deepEqual(await write(alone.user, first.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 3, said: 'آخر تلات رسايل' } }), NOT_PREPARED,
         'W2 no earlier exchange: no action — and v1.2 (FIX-5) the person is told it was not prepared');
       const solo = await person();
-      const only = await exchange(solo.user, solo.session, 'خليك مختصر دايما من فضلك');
-      const kept = await write(solo.user, only.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 1 } },
+      const only = await exchange(solo.user, solo.session, 'خليك مختصر دايما من فضلك واعرضلي آخر رسالة');
+      const kept = await write(solo.user, only.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 1, said: 'آخر رسالة' } },
         [said({ field: 'REPLY_LENGTH', value: 'ALWAYS_BRIEF' }, 'خليك مختصر دايما')]);
       assert.equal(kept.action_kind, null, 'W2 the action is dropped');
       assert.equal(kept.action_not_prepared, true, 'W2 and said not to be prepared');
@@ -446,12 +475,12 @@ async function verifyBehaviour(report) {
       await q(`INSERT INTO voice_private.calls (id, user_id, session_id, client_instance_id, state, connection_epoch, connect_deadline, seat_lease_until)
                VALUES ($1, $2, $3, $4, 'CONNECTING', 1, clock_timestamp() + interval '1 minute', clock_timestamp() + interval '1 minute')`,
       [call, user, session, randomUUID()]);
-      const half = await turn(user, session, { role: 'USER', content: 'سؤال في المكالمة', status: 'GENERATING' });
+      const half = await turn(user, session, { role: 'USER', content: 'اعرضلي آخر رسالة في المكالمة', status: 'GENERATING' });
       await q(`INSERT INTO public.conversation_call_turns (turn_id, user_id, session_id, call_id, call_turn_index, turn_role, turn_channel)
                VALUES ($1, $2, $3, $4, 1, 'USER', 'SPEECH')`, [half, user, session, call]);
       const stranger = await human();
       assert.equal((await write(stranger, half, { kind: 'OPEN_MY_WORLD', params: {} })).outcome, 'SOURCE_NOT_READY', 'W4 not another person\'s half');
-      const recorded = await write(user, half, { kind: 'REPLAY', params: { part: 'recent', exchanges: 1 } });
+      const recorded = await write(user, half, { kind: 'REPLAY', params: { part: 'recent', exchanges: 1, said: 'آخر رسالة' } });
       assert.equal(recorded.outcome, 'RECORDED', `W4 the call half is recorded: ${JSON.stringify(recorded)}`);
       assert.equal(recorded.action_state, 'PROPOSED');
       const typedPending = await turn(user, session, { role: 'USER', content: 'لسه', status: 'GENERATING' });
@@ -533,8 +562,8 @@ async function verifyBehaviour(report) {
       const lost = await exchange(user, session);
       assert.deepEqual(await write(user, lost.userTurn, { kind: 'OPEN_TOPIC', params: { topic: 'سر الغريب' } }), NOT_PREPARED,
         'W5 a target naming nothing certain is not prepared (and v1.2 FIX-5 says so)');
-      // W7 (FIX-3): a topic the person's message does not name — the reply picked one of their real topics for "that
-      // part" — is never presented as resolved: it is the person's choice, with no range.
+      // W7 (FIX-3, closure R3a): a topic the person's words do not point to — the reply picked one of their real topics,
+      // naming it nowhere in their message and citing nothing of theirs — is never presented as resolved.
       const vague = await exchange(user, session, 'اعملي فيديو من الحتة ديك');
       const picked = await write(user, vague.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'التكلفة' } });
       assert.deepEqual([picked.resolution, picked.action_params], ['UNRESOLVED', { part: 'choose' }], 'W7 a topic the person never named is not resolved');
@@ -543,6 +572,13 @@ async function verifyBehaviour(report) {
       // The same topic, named by the person: resolved.
       const named = await exchange(user, session, 'اعملي فيديو من جزء التكلفة');
       assert.equal((await write(user, named.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'التكلفة' } })).resolution, 'RESOLVED');
+      // Closure (R3a): a contextual reference to it, cited in the person's own words, is grounding too — no literal name needed.
+      const money = await exchange(user, session, 'اعملي فيديو من الجزء بتاع الفلوس');
+      const byWords = await write(user, money.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'التكلفة', said: 'الجزء بتاع الفلوس' } });
+      assert.deepEqual([byWords.resolution, byWords.action_params], ['RESOLVED', { part: 'topic', topic: 'التكلفة' }], 'W7 a contextual reference resolves, its words not kept');
+      const borrowed = await exchange(user, session, 'اعملي فيديو من الحتة ديك');
+      assert.deepEqual((await write(user, borrowed.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'التكلفة', said: 'جزء التكلفة' } })).action_params,
+        { part: 'choose' }, 'W7 words the person did not write are not grounding');
       // W7 (FIX-3): the person's reference did not say which part: no range, the person chooses it.
       const which = await exchange(user, session, 'اعملي فيديو من الحتة ديك');
       const chosen = await write(user, which.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'choose' } });
@@ -628,8 +664,8 @@ async function verifyBehaviour(report) {
     await report.isolated('O1 open and dismiss: the owner\'s, re-checked now, a dismissal final, an unheard call reply never', async () => {
       const { user, session } = await person();
       await exchange(user, session);
-      const replay = await exchange(user, session);
-      await write(user, replay.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 1 } });
+      const replay = await exchange(user, session, 'عايز أشوف آخر رسالة');
+      await write(user, replay.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 1, said: 'آخر رسالة' } });
       await setGate('REPLAY', 'PERSONAL_REPLAY', false);
       assert.equal((await open(user, replay.userTurn)).outcome, 'NOT_AVAILABLE_NOW', 'O1 a closed capability does not open');
       assert.equal((await row(replay.userTurn)).action_state, 'PROPOSED');
@@ -819,17 +855,29 @@ async function verifyBehaviour(report) {
       assert.equal((await confirmPrefs(user, c.userTurn)).preference_outcomes[0].outcome, 'SAVED', 'N3 W3 would fail: the newer choice was overwritten');
     });
 
-    await report.isolated('N4 NEGATIVE CONTROL: without the topic grounding, a topic the person never named is presented as resolved', async () => {
-      const grounding = "OR strpos(qandeel_reply_intent_private.norm_v1(v_turn.content), qandeel_reply_intent_private.norm_v1(v_params ->> 'topic')) = 0) THEN";
-      assert.equal(STMT_WRITER.split(grounding).length, 2, 'N4 the topic grounding is in the writer exactly once');
+    await report.isolated('N4 NEGATIVE CONTROL: without the grounding, a part the person\'s words never pointed to is presented as resolved', async () => {
+      const grounding = "IF (char_length(qandeel_reply_intent_private.norm_v1(v_params ->> 'said')) >= 2";
+      assert.equal(STMT_WRITER.split(grounding).length, 2, 'N4 the grounding is in the writer exactly once');
       await owner();
-      await q(STMT_WRITER.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION').replace(grounding, 'OR false) THEN'));
+      await q(STMT_WRITER.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION').replace(grounding, 'IF true OR (false'));
       const { user, session } = await person();
       const first = await exchange(user, session);
       await topic(user, { session, sp: 1, cu: await unit(user, session, first.userTurn, 1) }, [], { name: 'التكلفة' });
       const vague = await exchange(user, session, 'اعملي فيديو من الحتة ديك');
       assert.equal((await write(user, vague.userTurn, { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'التكلفة' } })).resolution, 'RESOLVED',
         'N4 W7 would fail: the reply\'s pick became the person\'s part');
+    });
+
+    await report.isolated('N5 NEGATIVE CONTROL: without the conversation-size bound, a count nobody said becomes a range', async () => {
+      const bound = "ELSIF (v_params ->> 'exchanges')::integer > v_available THEN";
+      assert.equal(STMT_WRITER.split(bound).length, 2, 'N5 the bound is in the writer exactly once');
+      await owner();
+      await q(STMT_WRITER.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION').replace(bound, 'ELSIF false THEN'));
+      const { user, session } = await person();
+      for (let i = 0; i < 3; i += 1) await exchange(user, session);
+      const here = await exchange(user, session, 'عايز أشوف الجزء ده تاني');
+      assert.equal((await write(user, here.userTurn, { kind: 'REPLAY', params: { part: 'recent', exchanges: 4, said: 'الجزء ده' } })).resolution, 'RESOLVED',
+        'N5 W2 would fail: an invented count of 4 over 3 exchanges became a range');
     });
   } finally {
     await q('ROLLBACK');

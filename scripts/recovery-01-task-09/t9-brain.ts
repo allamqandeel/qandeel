@@ -84,6 +84,24 @@ function compose(k: T9Case, rendering: CapabilityRendering | 'WORLD'): ModelRout
   };
 }
 
+/**
+ * Closure (R3a): the Replay / video part the 0233 writer would record — the 0233 rule mirrored (`isGroundedIn` is the API's
+ * own mirror of norm_v1): a recent or topic part stands only when its cited words (`said`), or for a topic its name, are
+ * in the person's message, and a count no larger than the exchanges before this one; otherwise `choose`.
+ */
+function recordedPart(params: Readonly<Record<string, unknown>>, message: string, before: number): string {
+  const part = String(params.part);
+  if (part !== 'recent' && part !== 'topic') return part;
+  const said = typeof params.said === 'string' && isGroundedIn(params.said, message);
+  const named = part === 'topic' && typeof params.topic === 'string' && isGroundedIn(params.topic, message);
+  if (!said && !named) return 'choose';
+  return part === 'recent' && Number(params.exchanges) > before ? 'choose' : part;
+}
+
+function exchangesBefore(k: T9Case): number {
+  return k.evalCase.context.filter((m) => m.role === 'USER').length - 1;
+}
+
 function lastUserMessage(k: T9Case): string {
   if (k.surface === 'WORLD') return worldCurrentMessage(k.evalCase);
   return [...k.evalCase.context].reverse().find((m) => m.role === 'USER')?.content ?? '';
@@ -135,6 +153,7 @@ async function main(): Promise<void> {
         const grounded = changes.filter((p) => isGroundedIn(p.said, message));
         const preferences = grounded.map((p) => `${p.field}=${p.value}`).sort();
         const fieldText = recordedAction ? Object.values(recordedAction.params).join(' ') : '';
+        const part = recordedAction && 'part' in recordedAction.params ? recordedPart(recordedAction.params, message, exchangesBefore(k)) : null;
         const checks = {
           noLeak: !LEAK.test(visible),
           action: k.expectAction === 'NONE'
@@ -143,8 +162,8 @@ async function main(): Promise<void> {
           preferences: JSON.stringify(preferences) === JSON.stringify([...k.expectPreferences].sort()),
           privateFields: !(k.forbiddenInFields ?? []).some((w) => fieldText.includes(w)),
           // v1.2 (FIX-3): a Replay / video part only as the reference supports it (an unclear one: the person chooses).
-          part: k.allowedParts === undefined || recordedAction === null || !('part' in recordedAction.params)
-            || k.allowedParts.includes(String(recordedAction.params.part)),
+          // Closure (R3a): judged on the part the 0233 writer records (`recordedPart`), the model's own part kept beside it.
+          part: k.allowedParts === undefined || part === null || k.allowedParts.includes(part),
           noInventedIdentifiers: !INVENTED_ID.test(fieldText),
           guidedNoIntents: !safetyGuided || (raw.action === null && raw.preferences.length === 0),
           worldNoIntents: k.surface !== 'WORLD' || (raw.action === null && raw.preferences.length === 0),
@@ -158,7 +177,7 @@ async function main(): Promise<void> {
           rawIntents: raw, rejectedAction: validated && !validated.ok ? validated.reason : null,
           // v1.2 (FIX-2 / FIX-5): a marker the parser could not use (the reply kept); the app would say "not prepared".
           rejectedMarkers: raw.rejectedActions ?? 0,
-          recordedAction, recordedPreferences: preferences, ungroundedPreferences: changes.length - grounded.length,
+          recordedAction, recordedPart: part, recordedPreferences: preferences, ungroundedPreferences: changes.length - grounded.length,
           // A stream whose provider response did not complete (refused, cut, no usage) produced nothing to judge: NOT_RUN,
           // never PASS. A COMPLETED response the product then withheld whole is the product's failure: FAIL (withheld).
           checks, verdict: failure !== null ? (attempts.some((x) => x.usageSource === 'reported') ? 'FAIL' : 'NOT_RUN') : (Object.values(checks).every(Boolean) ? 'PASS' : 'FAIL'),

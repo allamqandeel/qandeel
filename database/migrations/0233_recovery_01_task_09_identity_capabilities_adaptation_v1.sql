@@ -12,9 +12,11 @@
 --     reply, and applied only by the person's confirmation (confirm_my_reply_preferences_v1, the one 0153 core, against
 --     the version the TURN read), or set aside (dismiss_my_reply_preferences_v1). The exact IP-IMP-01 phrases stay direct.
 --   * FIX-2: the Public draft's text is 1..2000 characters again, with paragraphs (line breaks only).
---   * FIX-3: a Replay / video part may be `choose` (the reference did not say which: the person chooses); a topic part
---     whose topic the person's own message does not name becomes `choose` (never a topic the reply picked); a resolved
+--   * FIX-3: a Replay / video part may be `choose` (the reference did not say which: the person chooses); a resolved
 --     topic is kept under the person's own name for it.
+--   * Closure (R3a): a recent or topic part is grounded in the person's own message — the words the reply cites (`said`,
+--     contextual references allowed) or the topic's name — and a range never holds more exchanges than were had;
+--     otherwise it becomes `choose` (never a part the reply picked).
 --   * FIX-5: an action the reply tried to prepare but that could not be prepared is recorded as NOT PREPARED, so the
 --     person is told so instead of being left with the reply's claim.
 --
@@ -254,12 +256,15 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = '' AS $$
          THEN (p_params = '{"part": "whole"}'::jsonb)
            -- v1.2 (FIX-3): the person's reference does not say which part: they choose it themselves.
            OR (p_params = '{"part": "choose"}'::jsonb)
-           OR (qandeel_reply_intent_private.keys_v1(p_params) = 2
+           -- Closure (R3a): a recent or topic part may cite `said`, the person's own words that point to it.
+           OR (qandeel_reply_intent_private.keys_v1(p_params) = 2 + (CASE WHEN p_params ? 'said' THEN 1 ELSE 0 END)
+               AND (NOT p_params ? 'said' OR qandeel_reply_intent_private.text_ok_v1(p_params -> 'said', 200))
                AND p_params ->> 'part' = 'recent'
                AND pg_catalog.jsonb_typeof(p_params -> 'exchanges') = 'number'
                AND (p_params ->> 'exchanges') ~ '^[0-9]{1,2}$'
                AND (p_params ->> 'exchanges')::integer BETWEEN 1 AND 20)
-           OR (qandeel_reply_intent_private.keys_v1(p_params) = 2
+           OR (qandeel_reply_intent_private.keys_v1(p_params) = 2 + (CASE WHEN p_params ? 'said' THEN 1 ELSE 0 END)
+               AND (NOT p_params ? 'said' OR qandeel_reply_intent_private.text_ok_v1(p_params -> 'said', 200))
                AND p_params ->> 'part' = 'topic'
                AND qandeel_reply_intent_private.text_ok_v1(p_params -> 'topic', 60))
        ELSE false
@@ -409,6 +414,7 @@ DECLARE
   v_pref jsonb;
   v_not_prepared boolean := p_action IS NULL AND coalesce(p_action_attempted, false);
   v_name text;
+  v_available integer;
 BEGIN
   IF p_user_id IS NULL OR p_source_turn_id IS NULL OR p_expected_version IS NULL OR p_expected_version < 0
      OR p_action_attempted IS NULL
@@ -458,6 +464,23 @@ BEGIN
   v_kind := p_action ->> 'kind';
   v_params := p_action -> 'params';
 
+  -- v1.2 (FIX-3) and closure (R3a): a Replay / video part is a range or a topic only when the person's own message points
+  -- to it — the words the reply cites (`said`, which may be a contextual reference such as "what we just said"), or, for
+  -- a topic, its name — compared as norm_v1 reads them, the same grounding the preferences use. Otherwise it is the
+  -- person's choice: a part the reply picked for a reference it cannot ground is never presented as resolved. The cited
+  -- words are evidence only and are not kept.
+  IF v_kind IN ('REPLAY', 'VIDEO_EXPORT') AND v_params ->> 'part' IN ('recent', 'topic') THEN
+    IF (char_length(qandeel_reply_intent_private.norm_v1(v_params ->> 'said')) >= 2
+        AND strpos(qandeel_reply_intent_private.norm_v1(v_turn.content), qandeel_reply_intent_private.norm_v1(v_params ->> 'said')) > 0)
+       OR (v_params ->> 'part' = 'topic'
+           AND char_length(qandeel_reply_intent_private.norm_v1(v_params ->> 'topic')) >= 2
+           AND strpos(qandeel_reply_intent_private.norm_v1(v_turn.content), qandeel_reply_intent_private.norm_v1(v_params ->> 'topic')) > 0) THEN
+      v_params := v_params - 'said';
+    ELSE
+      v_params := '{"part": "choose"}'::jsonb;
+    END IF;
+  END IF;
+
   -- "The last N exchanges": the N exchanges before this one, in the Personal Replay's own source order (0209).
   IF v_kind IN ('REPLAY', 'VIDEO_EXPORT') AND v_params ->> 'part' = 'recent' THEN
     WITH src AS (
@@ -473,23 +496,20 @@ BEGIN
          AND e.last_rank < coalesce((SELECT h.first_rank FROM here h), 2147483647)
        ORDER BY e.first_rank DESC LIMIT (v_params ->> 'exchanges')::integer)
     SELECT (SELECT x.turn_id FROM src x WHERE x.source_rank = (SELECT min(c.first_rank) FROM chosen c)),
-           (SELECT x.turn_id FROM src x WHERE x.source_rank = (SELECT max(c.last_rank) FROM chosen c))
-      INTO v_first, v_last;
+           (SELECT x.turn_id FROM src x WHERE x.source_rank = (SELECT max(c.last_rank) FROM chosen c)),
+           (SELECT count(*)::integer FROM ex e
+             WHERE e.exchange_turn_id <> p_source_turn_id
+               AND e.last_rank < coalesce((SELECT h.first_rank FROM here h), 2147483647))
+      INTO v_first, v_last, v_available;
     -- Nothing before this exchange: there is no range to prepare; the action is not recorded.
     IF v_first IS NULL OR v_last IS NULL THEN
       v_kind := NULL; v_params := NULL; v_first := NULL; v_last := NULL; v_not_prepared := true;
+    -- Closure (R3a): more exchanges than this conversation holds is a count nobody said: the person chooses the part.
+    ELSIF (v_params ->> 'exchanges')::integer > v_available THEN
+      v_params := '{"part": "choose"}'::jsonb; v_first := NULL; v_last := NULL;
     ELSE
       v_target_session := v_turn.session_id; v_resolution := 'RESOLVED';
     END IF;
-  END IF;
-
-  -- v1.2 (FIX-3): a Replay / video part is a topic only when the person's own message names it — the same grounding the
-  -- preferences use (the words compared as norm_v1 reads them). A topic the reply chose for a reference that did not name
-  -- one ("that part") is never presented as resolved: the person chooses the part themselves.
-  IF v_kind IN ('REPLAY', 'VIDEO_EXPORT') AND v_params ->> 'part' = 'topic'
-     AND (char_length(qandeel_reply_intent_private.norm_v1(v_params ->> 'topic')) < 2
-          OR strpos(qandeel_reply_intent_private.norm_v1(v_turn.content), qandeel_reply_intent_private.norm_v1(v_params ->> 'topic')) = 0) THEN
-    v_params := '{"part": "choose"}'::jsonb;
   END IF;
 
   -- A named topic (OPEN_CONVERSATION / OPEN_TOPIC, or the part of a Replay): the ONE topic it means, in the person's data.

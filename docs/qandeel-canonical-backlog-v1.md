@@ -4513,6 +4513,19 @@ The status is unchanged.
     recorded as exceptions (S-LAND, S-FAR-TAP and an XCTest setup failure on iPhone 17; the SE `p-door` hang; one flaky
     X-PAN-ZOOMED). S-TAP, S-EXPANDED, S-SOURCES and S-CONV-ENTRY now pass on iPhone 17 ar and en.
   - On the Task 8 pull request, iPhone 17 en S-LAND failed with the same signature (landscape expansion not taken).
+- **Progress note (`RECOVERY-01` Task 9, the Product Owner's "Final CI Disposition & Closure Preparation", 2026-12-07; no
+  field changed; [record §18.4.1](e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md)).**
+  - On Task 9's head `a4f6a96e` (run 47891311898), iPhone 17 ar: of the 16 World-gate cases, 5 PASS, 0 FAIL and 11 NOT
+    TESTED (S-FAR-TAP through P-LAND), after `s-worlds` (`timed-text`) exit 1: "the Shared Fixture Map World did not
+    open". Launches then timed out (exit 124).
+  - The same eleven, after the same opening failure, occurred before Task 9 on Task 8's `16596852` (run 47771626572, job
+    146469296214).
+  - Approved as exception EX-T9-02: a recurring test-execution limitation with no demonstrated Task 9 regression. It does
+    not establish that every Arabic interaction passed.
+  - The iPhone SE / 16e lane was cancelled with no runner acquired (EX-T9-03). Its evidence is lost, as this item's title
+    says.
+  - The iOS Replay gate's three lanes on the same head were also cancelled with no runner (EX-T9-01). That is runner
+    capacity, not a test defect, so it is not admitted as an item and is not `QAN-BL-CI-06`'s.
 
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 

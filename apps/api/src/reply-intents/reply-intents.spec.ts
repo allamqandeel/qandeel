@@ -43,6 +43,11 @@ describe('reply intent validators', () => {
       .toEqual({ ok: true, proposal: { kind: 'VIDEO_EXPORT', params: { part: 'whole' } } });
     expect(validateActionProposal({ kind: 'VIDEO_EXPORT', fields: { part: 'topic', topic: 'الجزء بتاع المشروع' } }, all))
       .toEqual({ ok: true, proposal: { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'الجزء بتاع المشروع' } } });
+    // Closure (R3a): a recent or topic part may cite the person's words that point to it (the 0233 writer grounds them).
+    expect(validateActionProposal({ kind: 'REPLAY', fields: { part: 'recent', exchanges: '1', said: 'اللي لسه قايلينه' } }, all))
+      .toEqual({ ok: true, proposal: { kind: 'REPLAY', params: { part: 'recent', exchanges: 1, said: 'اللي لسه قايلينه' } } });
+    expect(validateActionProposal({ kind: 'VIDEO_EXPORT', fields: { part: 'topic', topic: 'المرتب', said: 'الجزء بتاع الفلوس' } }, all))
+      .toEqual({ ok: true, proposal: { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'المرتب', said: 'الجزء بتاع الفلوس' } } });
   });
 
   it('refuses an unknown kind, a capability not AVAILABLE now and invalid fields — never an id, a time or a range', () => {
@@ -76,6 +81,11 @@ describe('reply intent validators', () => {
       ['OPEN_CONVERSATION', {}],
       ['OPEN_CONVERSATION', { topic: 'x', session: '00000000-0000-4000-8000-000000000001' }],
       ['OPEN_TOPIC', { topic: '[[act:X]]' }],
+      // Closure (R3a): cited words only on a recent or topic part, and within their bound.
+      ['REPLAY', { part: 'whole', said: 'المحادثة كلها' }],
+      ['VIDEO_EXPORT', { part: 'choose', said: 'الحتة ديك' }],
+      ['REPLAY', { part: 'recent', exchanges: '2', said: 'ا'.repeat(201) }],
+      ['OPEN_TOPIC', { topic: 'المرتب', said: 'المرتب' }],
     ];
     for (const [kind, fields] of invalid) expect([kind, fields, validateActionProposal({ kind, fields }, all)]).toEqual([kind, fields, { ok: false, reason: 'INVALID_FIELDS' }]);
   });

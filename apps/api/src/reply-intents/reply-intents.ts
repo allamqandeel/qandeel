@@ -58,10 +58,12 @@ export function validateActionProposal(
       params[name] = count;
     }
   }
-  // A Replay or video of the recent part names how many exchanges; of a topic, the topic's name; the whole, neither.
+  // A Replay or video of the recent part names how many exchanges; of a topic, the topic's name; the whole, neither. Only
+  // a recent or topic part cites the person's words (`said`), which the 0233 writer grounds.
   if (raw.kind === 'REPLAY' || raw.kind === 'VIDEO_EXPORT') {
     const needs = { whole: [false, false], recent: [true, false], topic: [false, true], choose: [false, false] }[params.part as 'whole' | 'recent' | 'topic' | 'choose'];
     if ((params.exchanges !== undefined) !== needs[0] || (params.topic !== undefined) !== needs[1]) return { ok: false, reason: 'INVALID_FIELDS' };
+    if (params.said !== undefined && !(needs[0] || needs[1])) return { ok: false, reason: 'INVALID_FIELDS' };
   }
   return { ok: true, proposal: { kind: raw.kind as QandeelActionKind, params } };
 }

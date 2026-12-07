@@ -91,6 +91,9 @@ const REPLAY_PARAMS = {
   part: { kind: 'CHOICE', values: ['whole', 'recent', 'topic', 'choose'], required: true },
   exchanges: { kind: 'COUNT', min: 1, max: 20, required: false },
   topic: { kind: 'TEXT', max: 60, required: false },
+  // Closure (R3a): the person's own words in this message that point to a recent or topic part (contextual references
+  // allowed); the 0233 writer resolves the part only when they are in the message, and does not keep them.
+  said: { kind: 'TEXT', max: 200, required: false },
 } as const;
 
 export const QANDEEL_ACTION_SPECS: Readonly<Record<QandeelActionKind, QandeelActionSpec>> = {
@@ -189,7 +192,7 @@ const CATALOGUE: readonly CapabilityEntry[] = [
   {
     id: 'REPLAY', state: (g) => gate(g.replayCreation),
     knowledge: 'Watching a conversation again as it unfolded, with its map forming moment by moment: a whole conversation, one call, or a chosen part.',
-    actions: 'REPLAY, field part: whole (this conversation); or part: recent with exchanges: N (the last N exchanges before this one, 1 to 20); or part: topic with topic: the topic in the words the person used for it in this message (where that topic was discussed, in this conversation or another, found by the app in their own conversations); or part: choose, when this message does not name the part, so they choose it themselves. Never write an id, a time or a turn number, and never pick a topic they did not name. When the app cannot find exactly that part, the person chooses it themselves, and you can say so.',
+    actions: 'REPLAY, field part: whole (this conversation); or part: recent with exchanges: N (the last N exchanges before this one, 1 to 20, never more than you have had); or part: topic with topic: that topic\'s name, as they say it or as listed (where that topic was discussed, in this conversation or another, found by the app in their own conversations). With recent or topic, add said: the person\'s own words in this message that point to that part, exactly as they wrote them, such as "the last three messages", "what we just said" or "the money part"; the app prepares the part only when those words are in their message. Use part: choose when their words could mean more than one part or you cannot tell which, so they choose it themselves. Never write an id, a time or a turn number, and never pick a part their words do not point to. When the app cannot find exactly that part, the person chooses it themselves, and you can say so.',
     compact: 'watching a conversation again with its map forming moment by moment: the whole, its recent exchanges, or the part about one topic.',
   },
   {
@@ -215,7 +218,7 @@ export const COMPACT_ACTION_VOCABULARY = [
   'OPEN_CONVERSATIONS → the conversation list. OPEN_CONVERSATION topic → the conversation where that topic was discussed. OPEN_MY_WORLD → their World. OPEN_TOPIC topic → that topic in their World. OPEN_UNDERSTANDING. OPEN_REPLY_PREFERENCES → Settings. OPEN_INTRODUCTIONS.',
   'SHARED_WORLD_INVITE name? (≤80) purpose? (≤500) → they edit your suggestion, enter the other person\'s Shared ID and send it themselves; the invitation carries only the Shared ID; the name and purpose wait with them and become the World\'s settings proposal once it is accepted.',
   'PUBLIC_DRAFT title (≤100) text (≤2000, paragraphs allowed, no | or brackets) → a private draft they continue; nothing is published.',
-  'REPLAY part: whole | part: recent exchanges: 1-20 (before this one) | part: topic topic (as the person words it in this message) | part: choose (when it does not name the part; they pick it) → ready to watch; VIDEO_EXPORT, the same → that Replay, where they start the video themselves. A topic is a name (≤60) as the person says it or as listed below, never an id, a time or a turn number; if the app cannot find exactly that part, the person chooses it.',
+  'REPLAY part: whole | part: recent exchanges: 1-20 (before this one) | part: topic topic, each with said: the person\'s own words that point to it | part: choose (when their words could mean more than one part; they pick it) → ready to watch; VIDEO_EXPORT, the same → that Replay, where they start the video themselves. A topic is a name (≤60) as the person says it or as listed below, never an id, a time or a turn number; if the app cannot find exactly that part, the person chooses it.',
 ].join('\n');
 
 /**

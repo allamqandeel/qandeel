@@ -2,8 +2,9 @@
 
 **Status (v1.2):** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (Implementation Directive v1.0, Corrective &
 Completion Directive v1.1 and Final Targeted Correction & Acceptance Directive v1.2, 2026-12-07) — v1.2 IMPLEMENTED ON ONE
-BRANCH — TARGETED PAID VALIDATION RUN — COPY GATE OPEN — NOT MERGED — NOT EFFECTIVE`. §7 records the v1.2 changes and binds
-over §1 – §4 and §6 where it says so; §6 is kept as the v1.1 text and §1 – §5 as the v1.0 text.
+BRANCH — TARGETED PAID VALIDATION RUN — FINAL CLOSURE PREPARATION DONE — COPY GATE OPEN — NOT MERGED — NOT EFFECTIVE`. §7
+records the v1.2 changes and §8 the closure preparation; each binds over the earlier sections where it says so; §6 is kept as
+the v1.1 text and §1 – §5 as the v1.0 text.
 
 **v1.1 status (history):** `CANDIDATE CONTROLLED AMENDMENT — PRODUCT OWNER AUTHORIZED (Implementation Directive v1.0 and Corrective &
 Completion Directive v1.1, 2026-12-07) — v1.1 IMPLEMENTED ON ONE BRANCH — PAID VALIDATION RUN — COPY GATE OPEN — NOT MERGED —
@@ -121,3 +122,15 @@ self-knowledge. Evidence: the record §17.
 
 Copy: the changed and new rows are PROPOSED (record §17.4). Unchanged by v1.2: providers and models, the live-call bounds
 (Task 9.1's), every launch gate, publishing NOT_RELEASED, Matching.
+
+## 8. Final closure preparation (binds over §7 where stated)
+
+The Product Owner's "Task 9 — Final Closure Preparation" (2026-12-07). Evidence: the record §18.
+
+| Provision | v1.2 (§7) | Closure |
+|---|---|---|
+| Replay / video part | A `part: topic` whose topic the person's message does not name becomes `choose` | A `part: recent` or `part: topic` cites `said`, the person's own words in this message that point to it (contextual references allowed, not only a topic name). The 0233 writer resolves it only when those words, or for a topic its name, are in the message (`norm_v1`), and a range never holds more exchanges than were had. Otherwise it is `part: choose` (UNRESOLVED, no range). The words are not stored |
+| Memory claims | CAP-06 | Unchanged; its truth sentence is pinned by a spec. No §17.2 forgetting requirement is left unproven by the existing authoritative tests (record §18.2) |
+
+Copy: ID-T9-04 and CAP-10 changed again (PROPOSED). The complete gate is in the record §18.3. Unchanged: providers and
+models, the live-call bounds and retry policy (Task 9.1's), every launch gate, Matching.

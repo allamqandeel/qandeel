@@ -50,6 +50,15 @@ describe('QANDEEL self-knowledge', () => {
     for (const id of QANDEEL_CAPABILITY_IDS) expect(shut[id] === 'AVAILABLE').toBe(ungated.has(id));
   });
 
+  // Closure (FIX-4): the original false success ("I forgot it") — a reply never claims or promises a Memory mutation; the
+  // app's own command (0128) carries it out and answers with what actually happened.
+  it('MEMORY: the reply never says or promises that something is forgotten, corrected or saved', () => {
+    const line = renderCapabilityKnowledge(capabilityStates(closed), { rendering: 'FULL' }).split('\n').find((l) => l.startsWith('MEMORY — '));
+    expect(line).toContain('the app itself carries it out and answers them with what actually happened');
+    expect(line).toContain('whenever you are the one replying, nothing was remembered, corrected or forgotten in this turn');
+    expect(line).toContain('Never say that something is forgotten, corrected or saved, and never promise that it will be');
+  });
+
   it('names every action kind in the knowledge the brain reads, in both renderings', () => {
     for (const rendering of RENDERINGS) {
       const text = renderCapabilityKnowledge(capabilityStates(closed), { rendering });
