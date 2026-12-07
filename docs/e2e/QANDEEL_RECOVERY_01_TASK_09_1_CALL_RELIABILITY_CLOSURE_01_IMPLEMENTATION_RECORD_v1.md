@@ -703,4 +703,38 @@ Checked against Task 9's committed head `cf0ebb4b`, after integration:
 | `5cd4c157` | §9 VOICE-12 across epochs |
 | `363898d6` | D-T91-4 permanent failures |
 | `21911fd9` | T91-X1 evidence review: the corrected policy, the ledger cause, the real-transport and live-call proofs (§17.1) |
-| this change | This record's §17, the backlog progress notes and the locators |
+| `9e5f82e6` | This record's §17, the backlog progress notes and the locators |
+| `b9296f5b` | The live-call brain proof moves to `apps/api/src/conversation/`, out of `voice/`, where the S8B-05 and S8B-02 boundary contracts forbid router and network code |
+| this change | §17.12, the final local verification |
+
+### 17.12 Final local verification (directive §17)
+
+Every run below used the deny-all network guard, except the one unguarded rerun named in the table. No provider was
+reachable, and no paid request was made. Evidence is in `E:/QANDEEL_REPORTS/CALL-RELIABILITY-CLOSURE-01/final-9e5f82e6/` and `final-b9296f5b/`.
+
+| Check | Head | Result |
+| --- | --- | --- |
+| API typecheck and full Jest suite (guarded) | `9e5f82e6` | 389 suites; 8 801 passed, 1 skipped, 0 failed |
+| Mobile full Jest suite (guarded) | `9e5f82e6` | 375 suites; 4 620 passed, 3 skipped, 0 failed |
+| The moved live-call proof, `conversation/live-call-brain-transport.t91-x1.spec.ts` | `b9296f5b` | 5 / 5 |
+| Root contracts, `node --test tests/*.test.mjs` (guarded) | `b9296f5b` | 1 973 tests; 1 961 passed, 12 failed. All 12 are guard artefacts (below). |
+| The 3 files behind the 12, rerun **unguarded** | `b9296f5b` | 91 / 91 |
+| `npm run test:task-closure-governance-contract` | `b9296f5b` | 25 / 25 |
+| Guard refusals | `b9296f5b` | 33: 22 `expo-doctor.js` fetches, 11 sockets. None is a provider; Task 9.1's code made none. |
+
+**The 12 guarded root failures, all in 3 files:**
+- `qan-inf-03` runs `expo-doctor`, which fetches.
+- `s8b-01-voice-bench-harness` contains a guard self-test, "every non-loopback destination is refused", that conflicts
+  with this guard.
+- `forward-safety-contract` mirrors the repository and re-runs those same contracts (10 cases).
+
+**Correction found by this verification.** At `9e5f82e6` the root run had 14 failures. The 2 extra failures were real:
+the S8B-05 contract "voice/call/ stays provider-free" and the S8B-02 "CP2 boundary" contract both failed, because the
+live-call proof sat under `voice/call-turn/` and imports the router and a loopback server. `b9296f5b` moved the proof
+to `conversation/`, and both contracts now pass.
+
+**Not tested locally:**
+- the HONOR device proof (VOICE-12, §12.1);
+- the iOS simulator proof (VOICE-13, §12.2), which needs `QAN-BL-CI-04`;
+- paid validation (§17.6);
+- GitHub CI, which is not started from this branch.
