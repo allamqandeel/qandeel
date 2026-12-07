@@ -35,8 +35,13 @@ export const CALL_CONTEXT_POLICY = {
   retrievalTimeoutMs: 80,
   retrievalMaxExchanges: 2,
   retrievalMaxBytes: 1_536,
-  /** The REALTIME request's whole budget (VA-4); the router also holds its own 5 000 ms ceiling and 2 000 ms first token. */
-  latencyBudgetMs: 5_000,
+  /**
+   * The REALTIME request's whole budget (VA-4); each router also holds its own ceiling and first-token bound (Luna 7 000 /
+   * 4 000 ms, DeepSeek 5 000 / 2 000 ms) through min(this budget, its ceiling). RECOVERY-01 Task 9.1 (T91-X1, PROPOSED):
+   * 7 000 ms, so Luna's first-token bound can be reached; Luna's one-retry window is unchanged (a transient failure is
+   * retried only when it fails and pauses within the first 3 000 ms, as before).
+   */
+  latencyBudgetMs: 7_000,
 } as const;
 
 /** The recall cues of A1 §4: with one of them, one shared term is enough to retrieve an earlier exchange. */

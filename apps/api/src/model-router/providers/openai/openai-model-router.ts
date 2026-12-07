@@ -26,6 +26,7 @@ import {
 } from '../../../ai-usage/accounted-provider-clients';
 import { runWithAiUsageProcessingPath } from '../../../ai-usage/ai-usage-attribution';
 import {
+  abortedAttemptFailure,
   classifyProviderFailure,
   pause,
   providerFailureOutcome,
@@ -261,6 +262,12 @@ export class OpenAIModelRouter implements ModelRouter {
     const usage = responseUsage(completion);
     if (completion.refused === true) this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'answer', 'refusal_released');
     if (completion.status !== 'completed') {
+      // RECOVERY-01 Task 9.1 (T91-X1): once the headers have arrived, the SDK's stream iterator ENDS SILENTLY when this
+      // router's own controller aborts it (openai core/streaming.js returns on an AbortError), so the stream comes back
+      // without its terminal event instead of throwing. That stream ended because of the abort: it is classified by the
+      // abort's cause (first token or deadline: TIMEOUT; the caller's signal: INTERRUPTED), never as UNKNOWN.
+      const aborted = abortedAttemptFailure(abortCause);
+      if (aborted) return withheld('PROVIDER_FAILED', usage, aborted);
       return withheld('TRUNCATED', usage, { kind: completion.incomplete_details?.reason === 'content_filter' ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null });
     }
     let outcome: IncrementalReleaseOutcome;

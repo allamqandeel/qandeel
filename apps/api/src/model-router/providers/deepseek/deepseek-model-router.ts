@@ -26,6 +26,7 @@ import {
 } from '../../../ai-usage/accounted-provider-clients';
 import { runWithAiUsageProcessingPath } from '../../../ai-usage/ai-usage-attribution';
 import {
+  abortedAttemptFailure,
   classifyProviderFailure,
   pause,
   providerFailureOutcome,
@@ -291,6 +292,10 @@ export class DeepSeekModelRouter implements ModelRouter {
     const usage = streamedUsage(completion);
     // One complete answer only: a filtered, truncated or resource-starved stream is never a complete reply.
     const finish = completion.choices[0]?.finish_reason;
+    // RECOVERY-01 Task 9.1 (T91-X1): the same SDK stream iterator ends silently on this router's own abort; a stream that
+    // ended because of the abort is classified by the abort's cause, never as UNKNOWN (openai-model-router.ts).
+    const aborted = finish !== 'stop' ? abortedAttemptFailure(abortCause) : null;
+    if (aborted) return withheld('PROVIDER_FAILED', usage, aborted);
     if (finish !== 'stop') return withheld('TRUNCATED', usage, { kind: finish === 'content_filter' ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null });
     let outcome: IncrementalReleaseOutcome;
     try {

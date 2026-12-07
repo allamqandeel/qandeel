@@ -46,6 +46,15 @@ export function classifyProviderFailure(error: unknown, abortCause: ProviderAbor
   return { kind: 'UNKNOWN', retryAfterMs: null };
 }
 
+/**
+ * RECOVERY-01 Task 9.1 (T91-X1): the failure of an attempt whose stream ENDED (without throwing) after the router's own
+ * controller aborted it - the SDK's stream iterator returns silently on an abort once the headers have arrived. Null when
+ * the router did not abort it (a stream that truly ended without its terminal event stays UNKNOWN).
+ */
+export function abortedAttemptFailure(abortCause: ProviderAbortCause): ProviderFailure | null {
+  return abortCause === null ? null : classifyProviderFailure(undefined, abortCause);
+}
+
 /** The provider's retry guidance: `retry-after-ms`, else `retry-after` in seconds or as an HTTP date. Null when absent. */
 export function retryAfterMs(headers: unknown, now: number = Date.now()): number | null {
   const read = (name: string): string | null => {
