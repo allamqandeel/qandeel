@@ -7,6 +7,7 @@ import {
   LIVE_REPLY_FIRST_CONNECT_GRACE_MS, LiveReplyService, type AudioStreamSink, type LiveReplySink,
 } from './live-reply.service';
 import type { LiveReplyStore, LiveSegmentAttemptOutcome, StoredLiveReply } from './live-reply.store';
+import { SpeechAdmissionGuard } from '../speech-admission.guard';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
@@ -345,5 +346,77 @@ describe('LiveReplyService (S8B-04 CP2, D-S3 + single stream)', () => {
     const idle = Date.now();
     await service.status(USER, reply.replyId, 150, { textLength: S0.length, final: false, exchange: false });
     expect(Date.now() - idle).toBeGreaterThanOrEqual(140);
+  });
+});
+
+describe('RECOVERY-01 Task 9.1 (R-2): a voice note holds its speech slot for one attempt, never through a backoff', () => {
+  const LIMITS = { maxInFlight: 1, maxQueued: 0, maxQueueWaitMs: 0, breakerErrors: 100, breakerWindowMs: 60_000, breakerOpenMs: 30_000 };
+
+  function guarded(backoffMs: number) {
+    const route = new FakeRoute();
+    const guard = new SpeechAdmissionGuard(LIMITS);
+    Object.assign(route, { admission: guard, retryDelayMs: () => backoffMs });
+    const store = new FakeStore();
+    const finals: { callId: string; final: boolean }[] = [];
+    const fail = store.failSegment.bind(store);
+    store.failSegment = async (input) => { finals.push({ callId: input.callId, final: input.final }); return fail(input); };
+    const service = new LiveReplyService(store, route as unknown as ListenSynthesisRoute);
+    return { route, guard, store, service, finals };
+  }
+  const beforeAudio = () => new SpeechSynthesisFailure('UNAVAILABLE', false, true);
+
+  it('during the backoff another synthesis takes the only slot at once; the retry then takes it back and is spoken', async () => {
+    const { route, guard, store, service } = guarded(300);
+    route.plans = [{ parts: 1, fail: beforeAudio(), failAfter: 0 }, { parts: 1 }];
+    const reply = await openReply(service);
+    const listener = new MemorySink();
+    const streaming = service.stream(USER, reply.replyId, listener);
+    reply.release(S0, SPEECH);
+    reply.end({ kind: 'COMPLETE', assistantTurnId: ASSISTANT });
+    await until(() => store.settled.size === 1);
+    // In the backoff: the one slot is free (no head-of-line blocking of a Listen, a call or another note).
+    const other = await guard.enter();
+    other();
+    await streaming;
+    expect(store.retries.map((r) => r.index)).toEqual([0]);
+    expect(store.finished).toMatchObject({ state: 'COMPLETE', segmentCount: 1 });
+  });
+
+  it('a slot refused when the backoff ends: the settled attempt is made final and the audio stops there (no third attempt, no hang)', async () => {
+    const { route, guard, store, service, finals } = guarded(150);
+    route.plans = [{ parts: 1, fail: beforeAudio(), failAfter: 0 }, { parts: 1 }];
+    const reply = await openReply(service);
+    const listener = new MemorySink();
+    const streaming = service.stream(USER, reply.replyId, listener);
+    reply.release(S0, SPEECH);
+    reply.end({ kind: 'COMPLETE', assistantTurnId: ASSISTANT });
+    await until(() => store.settled.size === 1);
+    const held = await guard.enter(); // someone else holds the only slot through the end of the backoff
+    await streaming;
+    held();
+    expect(store.retries).toEqual([]);
+    expect(finals.map((f) => f.final)).toEqual([false, true]);
+    // The text is complete and none of it was spoken: WITHHELD_TAIL with nothing heard (VOICE-10 voice-note truthfulness).
+    expect(store.finished).toMatchObject({ state: 'WITHHELD_TAIL', segmentCount: 0, audioMs: 0 });
+  });
+
+  it('a cancel during the backoff ends the wait at once: no retry, the attempt final, the slot free', async () => {
+    const { route, guard, store, service, finals } = guarded(10_000);
+    route.plans = [{ parts: 1, fail: beforeAudio(), failAfter: 0 }, { parts: 1 }];
+    const reply = await openReply(service);
+    const listener = new MemorySink();
+    const streaming = service.stream(USER, reply.replyId, listener);
+    reply.release(S0, SPEECH);
+    await until(() => store.settled.size === 1);
+    const started = Date.now();
+    await service.cancel(USER, reply.replyId);
+    await until(() => finals.length === 2, 1_000);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(store.retries).toEqual([]);
+    expect(finals.map((f) => f.final)).toEqual([false, true]);
+    const free = await guard.enter();
+    free();
+    reply.end({ kind: 'COMPLETE', assistantTurnId: ASSISTANT });
+    await streaming;
   });
 });

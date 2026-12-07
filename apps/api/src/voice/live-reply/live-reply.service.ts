@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { TelemetryService } from '../../observability/telemetry.service';
 import { MAX_SEGMENTS, type SpeechHintCandidate, type SpeechPerformance } from '../../speech-rendering';
 import { SpeechAdmissionRefused } from '../speech-admission.guard';
+import { abortableDelay } from '../speech-retry.policy';
 import { SpeechSynthesisFailure, type SpeechSynthesisUsage } from '../speech-synthesis.adapter';
 import { LISTEN_SYNTHESIS_ROUTE, type ListenSynthesisRoute } from '../listen/listen-synthesis.route';
 import { releasedSegments, REPLY_SPEECH_LEASE_SECONDS, REPLY_SPEECH_MAX_AUDIO_BYTES } from '../listen/reply-listen.service';
@@ -468,13 +469,8 @@ class LiveReply implements LiveReplySink {
       production.settled = 'FAILED';
       this.stopAt = Math.min(this.stopAt, production.index);
     };
-    let release: () => void;
-    try {
-      release = await this.route.admission.enter();
-    } catch (error) {
-      if (error instanceof SpeechAdmissionRefused) this.signalOutcome('synthesis', 'overloaded');
-      return fail();
-    }
+    let release = await this.enterSlot();
+    if (!release) return fail();
     try {
       let callId = randomUUID();
       const admitted = await this.admit(production.index, callId, segment.text.length);
@@ -495,7 +491,17 @@ class LiveReply implements LiveReplySink {
         const retry = delay !== null;
         const failed = await this.store.failSegment({ userId: this.userId, callId, outcome: outcome.ledger, final: !retry }).catch(() => 'FAILED' as const);
         if (retry && failed === 'RETRYABLE') {
-          await new Promise((resolve) => setTimeout(resolve, delay));
+          // RECOVERY-01 Task 9.1 (R-2): the instance's slot is held for one attempt only, never through the backoff (another
+          // reply, a Listen or a call may use it meanwhile), and a cancel ends the wait at once. The slot is taken again
+          // before the retry; refused (full, or the breaker opened), or cancelled meanwhile, the settled attempt is final.
+          release();
+          release = null;
+          await abortableDelay(delay, this.controller.signal);
+          release = this.cancelled ? null : await this.enterSlot();
+          if (!release) {
+            await this.store.failSegment({ userId: this.userId, callId, outcome: outcome.ledger, final: true }).catch(() => undefined);
+            return fail();
+          }
           const nextCall = randomUUID();
           const begun = await this.store.retrySegment({
             userId: this.userId, replyId: this.replyId, index: production.index, previousCallId: callId, callId: nextCall,
@@ -510,7 +516,17 @@ class LiveReply implements LiveReplySink {
         return fail();
       }
     } finally {
-      release();
+      release?.();
+    }
+  }
+
+  /** The instance's speech slot, or null when it is refused (full, or the breaker is open). */
+  private async enterSlot(): Promise<(() => void) | null> {
+    try {
+      return await this.route.admission.enter();
+    } catch (error) {
+      if (error instanceof SpeechAdmissionRefused) this.signalOutcome('synthesis', 'overloaded');
+      return null;
     }
   }
 
