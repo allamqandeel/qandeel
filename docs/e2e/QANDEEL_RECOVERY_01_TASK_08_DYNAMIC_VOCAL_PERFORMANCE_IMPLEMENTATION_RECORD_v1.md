@@ -1,13 +1,23 @@
 # QANDEEL RECOVERY-01 Task 8 — Dynamic Vocal Performance with Gemini: Implementation Record v1
 
-**Status:** `IMPLEMENTED — CANDIDATE, NOT CLOSED — RECOVERY-01 TASK 8 FINAL COMPLETION (2026-12-07)`.
+**Status:** `CLOSED / READY FOR PO MERGE DECISION — RECOVERY-01 TASK 8 (2026-12-07)`. The Product Owner's merge is the
+acceptance.
 - **Done:**
   - the Copy Gate is CLOSED (§6);
   - the bounded paid validation has run (§8; USD 0.1227 actual, ≤ 0.2845 bound, cap 0.30);
   - the API CI census failure is corrected (§10);
-  - `QAN-BL-VOICE-11`'s cause is demonstrated and corrected, with a regression test (§15).
-- **Open:** `QAN-BL-VOICE-11`'s physical-device proof (§15.5). Task 8 is not closable until it passes.
+  - `QAN-BL-VOICE-11`'s cause is demonstrated and corrected, with a regression test (§15);
+  - its physical-device proof **passed** on the Product Owner's HONOR phone (§15.5), and the item is tombstoned (§9).
+- **Admitted:** `QAN-BL-VOICE-12`, the proof's own finding (§15.6), and `QAN-BL-VOICE-13`, the iOS call start that ends
+  instead of reconnecting when its first socket is closed before HELLO (§14).
+- **Diagnosed, not redesigned:** what a segment lost after the retry does to the person (§16, `QAN-BL-VOICE-10`).
 - **Pull request:** one Draft pull request (#430), rebased on `main` `9277ec39`. Not merged; not deployed.
+- **CI:** two iOS jobs failed on `16596852`. Neither is caused by Task 8 (§14). The Product Owner accepted them under BG-10
+  as head-specific exceptions EX-T8-1 and EX-T8-2. Their FAIL and NOT TESTED outcomes stand.
+- **Merge:** the Product Owner authorized the merge of #430 once the final local checks pass (2026-12-07).
+- **Call reliability:** `QAN-BL-VOICE-09`, `-10`, `-12` and `-13` are owned by Task 9.1, `CALL-RELIABILITY-CLOSURE-01`. It
+  comes after Task 9 and must be completed before Task 10. Its goal is a smooth, continuous and resilient call, reached
+  by root-cause corrections (§9).
 
 **Task:** `VOICE-RECOVERY` — `RECOVERY-01` Task 8, "Dynamic Voice Performance with Gemini".
 - **Phase A** (2026-12-07): the Product Owner accepted `en-us-cruz`, the compact identity (Sample 08), and Probe 06
@@ -263,18 +273,28 @@ in the worst case.
   #1). In production that is a gap in the spoken reply. This is provider capacity, already `QAN-BL-VOICE-10`, and its
   evidence is added there (§9).
 
-## 9. Backlog reconciliation (BG-08; this change is NOT the closing change)
+## 9. Backlog reconciliation (BG-08; the closing change)
 
 - **Inherited:** `QAN-BL-VOICE-11`. The Product Owner extended Task 8 to it as a mandatory completion blocker (Final
   Completion directive §5).
-  - Its cause is demonstrated and corrected (§15).
-  - Status: `DEFERRED — OWNED` → `VALIDATION — OPEN`.
-  - **The physical-device proof is outstanding.** It is not waived, and Task 8 does not close before it.
+  - Its cause was demonstrated and corrected (§15.2 – §15.4).
+  - The physical-device proof passed (§15.5).
+  - **Tombstoned** (`VALIDATION — OPEN` before).
+- **Admitted (BG-06):** `QAN-BL-VOICE-12` (`MEDIUM`, `OPEN — UNASSIGNED`). A reply that the next commit closes without a
+  phone barge-in keeps playing, and later replies queue behind it (§15.6). It is pre-existing, and its owner is the
+  Product Owner's decision.
+- **Admitted (BG-06):** `QAN-BL-VOICE-13` (`MEDIUM`, `OPEN — UNASSIGNED`). On iOS, a call whose first socket the server
+  closes before HELLO (`4008 SILENCE`) ended instead of reconnecting (§14, ITG-02 on `16596852`). It is pre-existing.
 - **Progress notes (no field changed):**
-  - `QAN-BL-VOICE-10`: the paid validation's OVERLOADED evidence (§8 C).
+  - `QAN-BL-VOICE-10`: the paid validation's OVERLOADED evidence (§8 C), and the diagnosis in §16.
   - `QAN-BL-CI-04`: #429's exceptions, and #430's iPhone 17 en S-LAND.
-- **Admitted: none.** The paid validation's findings are this task's own limitations (§12).
-- **Index after this change:** 148 items; 65 / 11 / 23 / 49 by status, 2 / 77 / 61 / 8 by severity.
+- **Not admitted, with the reason:**
+  - the paid validation's findings are this task's own limitations (§12);
+  - the proof bearer's 10-minute lifetime is a limit of the proof setup, not product behaviour (§15.6).
+- **Re-owned at the Product Owner's direction (2026-12-07):** `QAN-BL-VOICE-09`, `QAN-BL-VOICE-10`, `QAN-BL-VOICE-12` and
+  `QAN-BL-VOICE-13` → `CALL-RELIABILITY-CLOSURE-01` (`DEFERRED — OWNED`). That bounded task comes after Task 9 and before
+  Task 10. It is established as an owner only, and starts on the Product Owner's authorization.
+- **Index after this change:** 150 items; 69 / 10 / 21 / 50 by status, 2 / 77 / 63 / 8 by severity.
 - **Unchanged:** `QAN-BL-INTEL-07`.
 
 ## 10. Declared re-anchors (no criterion weakened)
@@ -346,7 +366,15 @@ exactly `0232` after `0231`; for `0207`, `slice(-26)` becomes `slice(-27)`.
 | jest `src/voice/call-turn` (after the proof-server change) | 5 / 5 suites, 71 / 71 |
 | `tsc -p tsconfig.scripts.json --noEmit` (incl. the proof server and the new spec) | clean |
 
-**GitHub CI:** read once after the single push (§14).
+**The physical-device proof (2026-12-07, HONOR):** PASS. See §15.5.
+
+**The closing change (local, documentation only):**
+- Root contract tests `node --test tests/*.test.mjs`: **1973 / 1973** on the closing documents.
+- After the Task 9.1 wording: `npm run test:task-closure-governance-contract` **25 / 25**, and the forward-safety and VAL-01
+  contracts **59 / 59**.
+- A mechanical recount of the §4 index gives 150 items: 69 / 10 / 21 / 50.
+
+**GitHub CI:** read once after each single push (§14).
 
 ## 12. Limitations (recorded, not extended)
 
@@ -378,9 +406,9 @@ exactly `0232` after `0231`; for `0207`, `slice(-26)` becomes `slice(-27)`.
   - no provider migration and no Speechmatics change;
   - no regeneration of historical audio;
   - no Task 9.
-- **Not yet done:** no merge and no deployment.
+- **Not yet done:** no merge and no deployment. Task 9 not begun.
 
-## 14. Hand-off (2026-12-07, Final Completion)
+## 14. Hand-off (2026-12-07, the closing change)
 
 - **Task 7 dependency closed.**
   - Pull request #429 was squash-merged as `9277ec39`, whose tree is identical to `3818d096`.
@@ -388,9 +416,50 @@ exactly `0232` after `0231`; for `0207`, `slice(-26)` becomes `slice(-27)`.
     [the PR comment](https://github.com/allamqandeel/qandeel/pull/429#issuecomment-7474141600): tool stalls,
     knock-ons, and one flaky measurement; none caused by #429. No CI rerun was used.
   - Task 8 is rebased with `git rebase --onto origin/main 3818d096`. Task 7's closure is neither lost nor duplicated.
-- **Pushed once** to Draft pull request #430. CI is read once.
-- **Waiting:** `QAN-BL-VOICE-11`'s physical-device proof (§15.5), on the Product Owner's phone.
-- **Not done:** no merge without the Product Owner's explicit authorization; no deployment; Task 9 not begun.
+- **CI on the Final Completion head `16596852` (read once):**
+  - **PASS:** verify-api (the `0183` S0b census fixed); Validation evidence (VAL-01), both jobs; the fast mobile
+    contract gate; the World gate impact plan; the iOS World gate on iPhone 17 en.
+  - **FAIL: iOS Targeted Gate, ITG-02.** The start command was executed, but the server held no ACTIVE call within 60 s.
+    So ITG-03 – ITG-09 are NOT TESTED; none failed. Not caused by Task 8:
+    - the change has no `apps/mobile` diff and no change to the call-start path;
+    - on `ad7bae85` the gate passed 9 / 9. Since then the only changes are the proof server's numbered source, which is
+      unused under the gate's scenario `d`, and one comment;
+    - the same ITG-02 failure message occurred on `69c9ece0` (`MAP-RECOVERY-01`, 2026-12-03) and passed on the next head;
+    - the Product Owner accepted it once as EX-1 (`INTEL-RECOVERY-01`, record §12.7), with "the live-call startup
+      concern" preserved;
+    - the HONOR proof started four calls through the same start command on one server.
+    **Classified from the run's evidence** (artifact `16040981215`, downloaded with the Product Owner's approval and only
+    read):
+    - The phone took the start command (STARTED, PREPARING), read the call truth and the capability, and reached
+      CONNECTING.
+    - Its socket reached the server, but no HELLO arrived within the server's 3 s silence window. The server closed it
+      with `4008 SILENCE` in `AWAIT_HELLO`, before any call existed.
+    - Within 0.6 s the app was IDLE: its probe ticks stopped and it re-read history. It made no reconnection attempt, so
+      the server never held a call.
+    - The runner was starved at that moment: load average 190 – 250, with 61 – 71 stuck processes.
+    - **The trigger is environmental:** host starvation delayed the client's HELLO past 3 s.
+    - **Not caused by Task 8:** there is no mobile diff, and the server's call connection is unchanged since Task 6
+      (`4c4102dc`).
+    - **Pre-existing and not established:** why the app ended the call instead of reconnecting within its 30 s grace. The
+      app's own log was not captured, because the gate's collector failed (`getpwuid_r`).
+    - **Admitted** as `QAN-BL-VOICE-13` (§9). It also gives "the live-call startup concern" of EX-1 an owner-able item.
+  - **FAIL: iOS World gate, iPhone 17 ar.** It is a tool stall, not a product failure.
+    - Every case that ran passed: P-TAP-RAIL, P-TAP, F1-RESOLVED, P-PAN, P-PAN-RAIL, and every native XCUITest, including
+      the Shared and Public taps.
+    - After `s-worlds` (exit 1), every Maestro launch timed out (exit 124). So the Shared, Public and empty-World cases
+      are NOT TESTED, with no FAIL row.
+    - It is `QAN-BL-CI-04`'s pattern, seen on `main` (`a0e263a3`) and other branches. The cell passed on `ad7bae85`, and
+      the mobile code is unchanged.
+  - **PASS:** the iPhone SE cell (it completed at 09:36 UTC, after a long run within `QAN-BL-CI-04`'s time budget).
+  - **BG-10:** a failing required iOS validation is neither closed nor merge-ready without the Product Owner's explicit
+    approval. **The Product Owner accepted both (2026-12-07)**: EX-T8-1 (ITG-02) and EX-T8-2 (World gate, iPhone 17 ar),
+    for head `16596852` only. Their actual FAIL and NOT TESTED outcomes stand, and no case is reclassified. The iOS evidence for Task 8's changed code is `ad7bae85`'s ITG 9 / 9 PASS and World gate ar
+    PASS; the call code and the mobile code are unchanged since.
+- **The closing change is pushed once** to pull request #430 (documentation only). By the Product Owner's instruction, no
+  expensive CI run is repeated for it, and no documentation-only green run stands in for the failures above.
+- **The carried iOS obligation** from Task 7 (`QAN-BL-CI-04`: the next World gate run on a mobile change must pass the
+  iPhone 17 Shared World cases in ar and en) stays carried. Task 8 has no mobile change.
+- **Merge:** authorized by the Product Owner (2026-12-07) once the final local checks pass. No deployment; Task 9 not begun.
   `QAN-BL-INTEL-07` is untouched.
 
 ## 15. `QAN-BL-VOICE-11` — the P6 "barge-in stall": demonstrated cause, correction, proof
@@ -465,34 +534,105 @@ are unchanged.
     | 9 | every commit within 1000 ms of its commit silence (no production code changed) |
     | 10 | the barge-in onset recorded, the heard mark equal to the confirmed playout, and the QANDEEL track holding exactly the heard packets with the next reply appended |
 
-### 15.5 Outstanding: the physical-device proof (required; not waived)
+### 15.5 The physical-device proof — PASSED (2026-12-07)
 
-Run on the Product Owner's phone, with the repository's device-proof server and `PROOF_NUMBERED_FROM=395`, so the call
-crosses the old line-400 boundary. Note the server's PID first.
+**Setup.**
+- **Phone:** the Product Owner's HONOR (ALI-NX1), over USB with `adb reverse`. A hands-free proof APK was built from the
+  worktree at `16596852` (package `com.qandeel.mobile.t8honor`, SHA-256 `a4b41a9d…37a4`) and uninstalled afterwards.
+- **Server:** the repository's device-proof server (`apps/api/scripts/s8b-06-cp3-device-proof-server.ts`), with
+  `PROOF_NUMBERED_FROM=395`, on a throwaway local PostgreSQL 17 database. Replay's launch capability was enabled on
+  that database with the operator function `replay_private.set_replay_launch_capability_v1`, as the verifiers do.
+- **Calls:** started and ended by the proof's own call command, with no tap on the phone.
+- **Interruptions:** the phone's own barge-in detection needs a real voice, so the Product Owner spoke over QANDEEL in
+  calls 3 and 4. The server's synthetic speech (`/proof/speak`) drove calls 1 and 2.
+- **Connection loss:** `/proof/drop` cut the sockets.
+- **Evidence:** outside the repository, at `E:/QANDEEL_REPORTS/TASK-08-VOICE-11-HONOR/`. It holds counts, states and
+  events only, no words and no audio.
 
-**The steps**
-1. **In one call:**
-   - speak, then speak over QANDEEL about 1 s into its reply;
-   - speak over it again just before a reply ends;
-   - speak over it right after a turn commits, before any audio;
-   - make two barge-ins in a row.
-2. **Connection loss:** speak over a reply, switch airplane mode on for 5 s, let the call resume, then speak.
-3. **New call:** end the call, start a new one, and speak twice.
+**Server PID:** 17468 before (10:12:52) and 17468 after (11:27:24). One process, no restart. The scripted source answered
+lines 395 – 426, so the old line-400 boundary was crossed in call 1's sixth turn, and every later turn committed.
 
-**Passes if**
-- Every `BARGE_IN k RECORDED` is followed by `COMMITTED k+1 closed:INTERRUPTED` and `REPLY_END k INTERRUPTED`.
-- Turns keep committing past line 400.
-- The PID is unchanged (no restart).
-- `voice_private.call_exchanges` shows each barged row `INTERRUPTED`, its heard mark ≤ produced, and at most one open row.
-- `voice_private.call_analysis_queue` holds no non-terminal item once the call has ended and settled.
-- The recording and Replay of the call hold the heard audio only.
+| Call | What was exercised | Result |
+|---|---|---|
+| 1 | Baseline turn; synthetic speech over replies | The baseline reply played out COMPLETE (12 000 / 12 000 ms). Replies closed by the next commit are `INTERRUPTED` at the heard mark. It also gave the `QAN-BL-VOICE-12` observation (§15.6) |
+| 2 | Speech right after a commit; a socket drop during speech; then more turns | The early reply closed `INTERRUPTED` while still GENERATING (heard = the playout mark 1 740, produced 0; 0192:122). After the drop the call resumed on epoch 2, an exchange closed before its first audio (heard 0), and the next turns committed and played out COMPLETE |
+| 3 | The Product Owner's voice: single, consecutive and early barge-ins | 7 phone barge-ins RECORDED (k2, k4 – k9), including two runs of three in a row. Each was followed by `COMMITTED k+1 closed: INTERRUPTED` and `REPLY_END k INTERRUPTED`. The last reply played out COMPLETE |
+| 4 | The Product Owner's voice near the end of a reply, a socket drop 0.8 s after the barge-in, then more speech | Barge-in at 9.74 s of 12 s, then the drop. The person's words still committed (k2), and k2 closed before its first audio (heard 0). The call resumed on epoch 2. A second near-end barge-in landed at 10.94 s (k3), and the final reply played out COMPLETE |
 
-`QAN-BL-VOICE-11` is tombstoned, and Task 8 may close, only on this evidence.
+**Database and Replay** (read after every call had ended):
 
-### 15.6 Residual risk (recorded)
+| Call | End | Epochs | Exchanges (open) | Delivery | Analysis queue | Recording | QANDEEL track = Σ heard | Replay |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `USER_ENDED` | 2 | 10 (0) | 4 COMPLETE, 6 INTERRUPTED | 20 COMPLETE | STORED, 0 overlaps, 0 gaps | 53 740 = 53 740 ms | OPENED, 16 moments |
+| 2 | `USER_ENDED` | 2 | 6 (0) | 3 / 3 | 12 COMPLETE | STORED, 0 / 0 | 39 440 = 39 440 ms | OPENED, 11 |
+| 3 | `USER_ENDED` | 1 | 11 (0) | 3 / 8 | 22 COMPLETE | STORED, 0 / 0 | 46 780 = 46 780 ms | OPENED, 22 |
+| 4 | `USER_ENDED` | 2 | 4 (0) | 1 / 3 | 8 COMPLETE | STORED, 0 / 0 | 32 680 = 32 680 ms | OPENED, 7 |
+
+- **Replay was opened as the person.** The selection RPC ran as the person, under their own role and claims, in a
+  transaction that was then rolled back.
+- **The Replay results:**
+  - no moment omitted, and no voice unavailable;
+  - the ASSISTANT moments are exactly the exchanges with heard > 0;
+  - the recording holds the heard audio only.
+- **Call 1's second epoch** is the proof bearer's 10-minute lifetime (`4001 TOKEN_EXPIRED`, §15.6). It is not a dropped
+  turn.
+
+**Criteria (the script's, as run).**
+- Every phone `BARGE_IN k RECORDED` was followed by the next commit closing k `INTERRUPTED`.
+- Turns kept committing past line 400.
+- The PID is unchanged.
+- Every barged row is `INTERRUPTED`. Its heard mark is ≤ produced, or equals the playout mark when the exchange closed
+  while still GENERATING (0192:122).
+- No exchange stayed open, and no analysis item is non-terminal.
+- The recording and Replay hold the heard audio only.
+
+**Result:** PASS. `QAN-BL-VOICE-11` is tombstoned (§9).
+
+### 15.6 Residual risk and the proof's findings (recorded)
+
+- **`QAN-BL-VOICE-12` (admitted).** In call 1, a television in the room and the synthetic speech committed turns without
+  the phone registering a barge-in.
+  - The server closed each previous exchange `INTERRUPTED`. The phone kept playing that reply's audio that was already
+    delivered, because `REPLY_END` is not a cut on the phone.
+  - The next replies queued behind it: later exchanges closed with heard 0, and one 12 s reply took 23.5 s to play out
+    (late-playout events for k5 – k9).
+  - This is pre-existing (S8B-05 / S8B-06). Task 8 did not change it, under the directive.
+- **Ambient sound commits turns.** A television's speech is speech to the endpointer. That is expected, and is recorded
+  only because it shaped call 1.
+- **The proof bearer expires after 10 minutes.** The proof bearer is not a JWT, so the connection uses the fallback
+  lifetime and closes with `4001 TOKEN_EXPIRED`, and the proof root has no refresh. This is a limit of the proof setup
+  only.
 
 - **An empty FINAL is silent.** A FINAL with no words, such as noise, produces no turn and no logged observation. That is
   why P6 looked like a stall.
 - **Proof harnesses should log the engine's signals.** Future proof harnesses should log the engine's
   `VOICE_LIVE_CALL_TURN` signals. In production these are dropped by the operational-outcome allowlist, as already
   recorded under `QAN-BL-VOICE-10`. No engine change was made.
+
+## 16. `QAN-BL-VOICE-10` — what the person experiences when a segment is lost after the retry (diagnosis only)
+
+The Product Owner asked for a diagnosis, not a redesign. Nothing was changed. These are read from the code at `16596852`:
+`apps/api/src/voice/call-turn/call-reply.ts`, `apps/api/src/voice/live-reply/live-reply.service.ts` and
+`apps/api/src/voice/voice.module.ts`. The overload rates are §8 C's.
+
+- **Retry.** A segment gets at most two attempts. The second waits 200 – 600 ms of jitter in production (the paid
+  validation used 4 s). There is no retry once audio of that segment has started, or after an `UNKNOWN` outcome.
+- **Call, nothing of the reply spoken yet** (`producedMs = 0`).
+  - The recovery line (F-01, pinned prerecorded `en-us-cruz` audio, installed by `CROSS-TOPIC-KNOWLEDGE-LINKS-01`) plays
+    at once.
+  - The exchange closes `FAILED` with heard 0, and the conversation shows «تعذّر إكمال رد قنديل.».
+  - The person hears an apology instead of an answer, and may repeat themselves.
+- **Call, a later segment lost.**
+  - The audio stops at the lost segment (`stopAt`), and later segments are not spoken.
+  - No recovery line plays, because F-01 plays only when nothing was spoken.
+  - The reply closes `WITHHELD_TAIL`.
+  - The visible reply stays whole, so it says more than was heard, and nothing tells the person that the voice stopped
+    early. To the person it sounds like QANDEEL stopped mid-thought.
+- **Voice note.** The spoken reply is shorter than its text, and the voice-note route has no recovery line.
+- **Operator view.** In production the `VOICE_LIVE_CALL_TURN` / `VOICE_LIVE_REPLY` signals are dropped by the
+  operational-outcome allowlist, so these losses are invisible to an operator.
+- **Scale (§8 C).** About 1 segment in 15 was lost after one retry at the paid validation's pacing. A two- or
+  three-segment reply is therefore at real risk under load. The cause is provider capacity (OVERLOADED), not the request.
+
+This diagnosis changes no field of `QAN-BL-VOICE-10`, and it adds a progress note there. Any remedy, such as a line for
+a stopped tail or a marker in the visible text, is a product decision for the Product Owner.

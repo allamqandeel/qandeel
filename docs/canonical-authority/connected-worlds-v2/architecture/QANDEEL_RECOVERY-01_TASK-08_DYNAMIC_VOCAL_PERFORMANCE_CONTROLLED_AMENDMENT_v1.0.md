@@ -86,7 +86,8 @@ TM-02 on a spoken call reply.
 
 - **Call continuity (`QAN-BL-VOICE-11`, extended into Task 8 by the Product Owner).** The demonstrated cause was the
   proof harness's finite scripted recognizer, not the engine (record §15). This amendment changes no turn lifecycle,
-  barge-in, timeout or interruption rule. The item closes only on the physical-device proof.
+  barge-in, timeout or interruption rule. The physical-device proof passed on the Product Owner's HONOR (record §15.5),
+  and the item is tombstoned.
 
 ## 5. Unchanged
 
