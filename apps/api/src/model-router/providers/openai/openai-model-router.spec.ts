@@ -143,12 +143,18 @@ describe('OpenAI qualification configuration', () => {
     expect(() => loadOpenAIModelRouterConfig({ OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY' })).toThrow('OPENAI_API_KEY is required for the configured model router.');
   });
 
-  it('the live call: 160 answer tokens, 5 000 ms whole and 2 000 ms to the first token (Task 9.1 T91-X1 evidence review: kept; a stall is retried instead), no reasoning, behind the same gate', () => {
-    expect(OPENAI_LIVE_CALL).toEqual({ maxOutputTokens: 160, timeoutMs: 5_000, firstTokenTimeoutMs: 2_000 });
+  it('the live call (v1.4, QAN-BL-VOICE-15): 320 speech + 1 000 action-completion answer tokens, 2 000 ms to the first token, a 1 500 ms stall bound and a 15 000 ms ceiling, no reasoning, behind the same gate', () => {
+    expect(OPENAI_LIVE_CALL).toEqual({
+      maxOutputTokens: 1_320, timeoutMs: 15_000, firstTokenTimeoutMs: 2_000,
+      completion: { speechTokens: 320, actionReserveTokens: 1_000, stallTimeoutMs: 1_500 },
+    });
     const live = loadOpenAILiveCallConfig({ ...qualified, NODE_ENV: 'development' });
     expect(live.resolveModel('DEEP')).toEqual({ model: 'gpt-6-luna', reasoningEffort: 'none' });
-    expect(live.maxOutputTokens).toEqual({ FAST: 160, DEEP: 160 });
-    expect([live.timeoutMs, live.firstTokenTimeoutMs, live.maxRetries]).toEqual([5_000, 2_000, 0]);
+    expect(live.maxOutputTokens).toEqual({ FAST: 1_320, DEEP: 1_320 });
+    expect([live.timeoutMs, live.firstTokenTimeoutMs, live.maxRetries]).toEqual([15_000, 2_000, 0]);
+    expect(live.completion).toEqual({ speechTokens: 320, actionReserveTokens: 1_000, stallTimeoutMs: 1_500 });
+    // The Personal reply router has no live-call completion policy: its bounds are unchanged.
+    expect(loadOpenAIModelRouterConfig({ ...qualified, NODE_ENV: 'development' }).completion).toBeUndefined();
     expect(loadOpenAILiveCallConfig({ ...qualified, OPENAI_LIVE_CALL_REASONING_EFFORT: 'low' }).resolveModel('FAST')).toEqual({ model: 'gpt-6-luna', reasoningEffort: 'low' });
     expect(() => loadOpenAILiveCallConfig({ ...qualified, NODE_ENV: 'production' })).toThrow('qualification-only');
     expect(() => loadOpenAILiveCallConfig({ ...qualified, OPENAI_QUALIFICATION_MODE: '' })).toThrow('SYNTHETIC_ONLY');

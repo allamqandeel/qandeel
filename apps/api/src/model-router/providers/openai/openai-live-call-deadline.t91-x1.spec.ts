@@ -3,12 +3,18 @@
 // real accounted stream (one ledger row per attempt), the real router, the real release guard and the real failure
 // classification, on Jest's fake clock. No network, no OpenAI call, no paid call.
 //
-// What each bound limits (record §17):
+// What each bound limits (record §17; Directive v1.4 §2, QAN-BL-VOICE-15, record §20):
 // - first token: from the request to the first answer delta. Headers alone do not stop it. Cleared by the first answer
-//   text, so there is no inter-token inactivity bound. Its expiry with no answer text is a first-token STALL: one fresh
-//   attempt follows inside the same budget when a full first-token window remains.
+//   text. Its expiry with no answer text is a first-token STALL: one fresh attempt follows inside the same budget when a
+//   full first-token window remains.
+// - stall (v1.4): after the first answer text, 1 500 ms with no new text is a stall (TIMEOUT, never retried); a reply
+//   that is still writing is never cut by time before the attempt's 15 000 ms ceiling.
+// - speech / action (v1.4): the words may use 320 answer deltas before the intent channel opens (BOUND, like the
+//   provider's own bound); the action line then has its own 1 000-token reserve (the provider's bound is 1 320).
+// - the call budget (5 000 ms): whether the one stall retry may START; an attempt is bounded by its first-token, stall and
+//   ceiling bounds.
+// - message end (v1.4, QAN-BL-VOICE-14): once the reply's one message has ended, the router stops reading at once.
 // The same cases through the real SDK and a real socket: openai-live-call.transport.t91-x1.spec.ts.
-// - whole: min(request budget, router ceiling), per attempt and across the attempts.
 // - external: the caller's signal (barge-in, a call that ends or drops).
 import { APIConnectionError, APIError, APIUserAbortError } from 'openai';
 import { ModelRouterProviderError, type ModelRouterRequest } from '../../model-router.types';
@@ -115,8 +121,11 @@ describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call brain deadlines on GPT
   });
   afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
 
-  it('the bounds: 2 000 ms to the first token, 5 000 ms whole, through a 5 000 ms call budget', () => {
-    expect(OPENAI_LIVE_CALL).toEqual({ maxOutputTokens: 160, timeoutMs: 5_000, firstTokenTimeoutMs: 2_000 });
+  it('the bounds (v1.4): 2 000 ms to the first token, a 1 500 ms stall bound, 320 speech + 1 000 action tokens, a 15 000 ms ceiling, through a 5 000 ms call budget', () => {
+    expect(OPENAI_LIVE_CALL).toEqual({
+      maxOutputTokens: 1_320, timeoutMs: 15_000, firstTokenTimeoutMs: 2_000,
+      completion: { speechTokens: 320, actionReserveTokens: 1_000, stallTimeoutMs: 1_500 },
+    });
     expect(CALL_CONTEXT_POLICY.latencyBudgetMs).toBe(5_000);
   });
 
@@ -154,12 +163,13 @@ describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call brain deadlines on GPT
     expect(new Set(h.released.map((r) => r.piece)).size).toBe(h.released.length);
   });
 
-  it('5. a pause after valid output: the first-token bound no longer applies and nothing is retried; the whole bound keeps the released part (WITHHELD_TAIL at 5 000 ms)', async () => {
+  it('5. a pause after valid output: the first-token bound no longer applies and nothing is retried; the stall bound keeps the released part (WITHHELD_TAIL 1 500 ms after the last text)', async () => {
     const h = harness([{ steps: [{ wait: 1_000 }, { event: textDelta(FIRST) }, { hang: true }] }]);
     const { result, endedAtMs, attempts } = await h.run();
     expect(result).toMatchObject({ kind: 'WITHHELD_TAIL', reason: 'PROVIDER_FAILED' });
-    expect([endedAtMs, attempts]).toEqual([5_000, 1]);
+    expect([endedAtMs, attempts]).toEqual([2_500, 1]);
     expect(h.released.length).toBeGreaterThan(0);
+    expect(h.settled.map((r) => r.end?.termination)).toEqual(['TIMED_OUT']);
   });
 
   it('6. a stream that ends without its terminal event: nothing released → FAILED (UNKNOWN, not retried); released → WITHHELD_TAIL', async () => {
@@ -242,10 +252,114 @@ describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call brain deadlines on GPT
     expect(h.settled.map((r) => r.outcome)).toEqual(['FAILED', 'FAILED', 'SUCCEEDED']);
   });
 
-  it('12. a deadline is never a stall: an answer that started and then hangs ends at the whole bound and is never retried', async () => {
+  it('12. a started answer that then hangs is a stall AFTER output: it ends at the stall bound and is never retried', async () => {
     const h = harness([{ steps: [{ wait: 300 }, { event: textDelta('أهلًا') }, { hang: true }] }, firstTokenAfter(100)]);
     const { error, attempts, endedAtMs } = await h.run();
     expect(failureKind(error)).toBe('TIMEOUT');
-    expect([attempts, endedAtMs]).toEqual([1, 5_000]);
+    expect([attempts, endedAtMs]).toEqual([1, 1_800]);
+  });
+
+  // Directive v1.4 §2 (QAN-BL-VOICE-15): progress is not a stall; the speech and action budgets are separate.
+  const sentence = (i: number) => `جملة رقم ${i} في الشرح. `;
+  const steady = (count: number, gapMs: number, tail: Step[] = [{ event: completed }]): Attempt =>
+    ({ steps: [...Array.from({ length: count }, (_, i): Step[] => [{ wait: gapMs }, { event: textDelta(sentence(i)) }]).flat(), ...tail] });
+
+  it('13. a healthy reply still writing past the 5 000 ms target is NOT cut: text every 1 400 ms until 8 400 ms completes whole', async () => {
+    const h = harness([steady(6, 1_400)]);
+    const { result, endedAtMs, attempts } = await h.run();
+    expect(result?.kind).toBe('COMPLETE');
+    expect([endedAtMs, attempts]).toEqual([8_400, 1]);
+    expect(result?.kind === 'COMPLETE' ? result.text : '').toBe(Array.from({ length: 6 }, (_, i) => sentence(i)).join(''));
+  });
+
+  it('14. continuation is bounded: a reply still writing at the 15 000 ms ceiling ends there, its released sentences kept, never retried', async () => {
+    const h = harness([steady(40, 1_000)]);
+    const { result, endedAtMs, attempts } = await h.run(undefined, 30_000);
+    expect(result).toMatchObject({ kind: 'WITHHELD_TAIL', reason: 'PROVIDER_FAILED' });
+    expect([endedAtMs, attempts]).toEqual([15_000, 1]);
+    expect(h.released.map((r) => r.piece).join('')).toContain(sentence(12).trim());
+    expect(h.released.map((r) => r.piece).join('')).not.toContain(sentence(14).trim());
+  });
+
+  it('15. the speech budget: the 321st answer delta before any intent line ends the reply like the provider bound (TRUNCATED, ledger INCOMPLETE); the delta past it is never used', async () => {
+    // Deltas 1–320 are "كلمة", every tenth ending a sentence; from the 321st on, "زيادة": never used.
+    const words = Array.from({ length: 400 }, (_, i): Step => ({ event: textDelta(`${i < 320 ? 'كلمة' : 'زيادة'}${i % 10 === 9 ? '. ' : ' '}`) }));
+    const spaced = words.flatMap((step): Step[] => [{ wait: 5 }, step]);
+    const h = harness([{ steps: [...spaced, { event: completed }] }]);
+    const { result, attempts } = await h.run();
+    expect(result).toMatchObject({ kind: 'WITHHELD_TAIL', reason: 'TRUNCATED' });
+    expect(attempts).toBe(1);
+    const heard = h.released.map((r) => r.piece).join('');
+    // The released sentences stand (the 32nd ends on delta 320, whose trailing space was still held): 31 whole sentences.
+    expect(heard.split('كلمة').length - 1).toBe(310);
+    expect(heard).not.toContain('زيادة');
+    expect(h.settled.map((r) => r.end?.termination)).toEqual(['INCOMPLETE']);
+    // Events already buffered in the same network chunk (the terminal event among them) may still arrive after the stop:
+    // the reply is still decided by the stop (TRUNCATED, nothing past the budget used); the ledger keeps the provider's own report.
+    const buffered = harness([{ steps: [...words, { event: completed }] }]);
+    const again = await buffered.run();
+    expect(again.result).toMatchObject({ kind: 'WITHHELD_TAIL', reason: 'TRUNCATED' });
+    expect(buffered.released.map((r) => r.piece).join('')).not.toContain('زيادة');
+    expect(buffered.settled.map((r) => r.end?.termination)).toEqual(['COMPLETED']);
+  });
+
+  it('16. the action-completion budget: words within the speech budget, then an action line longer than the rest of it, completes with its action', async () => {
+    const words = Array.from({ length: 300 }, (_, i): Step => ({ event: textDelta(i % 10 === 9 ? 'كلمة. ' : 'كلمة ') }));
+    const line = ['\n[[act:PUBLIC_DRAFT | title: مسودة | text: ', ...Array.from({ length: 200 }, () => 'سطر '), 'أخير]]'];
+    const h = harness([{ steps: [...words, ...line.map((piece): Step => ({ event: textDelta(piece) })), { event: completed }] }]);
+    const { result } = await h.run();
+    expect(result?.kind).toBe('COMPLETE');
+    if (result?.kind !== 'COMPLETE') return;
+    expect(result.intents.action?.kind).toBe('PUBLIC_DRAFT');
+    expect(result.text).not.toMatch(/\[\[|act:/u);
+  });
+
+  it('17. a stall inside the action line keeps the whole words and states that nothing was prepared (no silent claim), never retried', async () => {
+    const h = harness([{ steps: [{ event: textDelta('هجهزلك مسودة تراجعها.') }, { event: textDelta('\n[[act:PUBLIC_DRAFT | title: س') }, { hang: true }] }]);
+    const { result, endedAtMs, attempts } = await h.run();
+    expect(result?.kind).toBe('COMPLETE');
+    if (result?.kind !== 'COMPLETE') return;
+    expect([endedAtMs, attempts]).toEqual([1_500, 1]);
+    expect(result.text).toBe('هجهزلك مسودة تراجعها.');
+    expect(result.intents).toEqual({ action: null, preferences: [], rejectedActions: 1 });
+  });
+
+  it('18. barge-in during the action line is an interruption, never a completed reply', async () => {
+    const h = harness([{ steps: [{ event: textDelta('تمام.') }, { event: textDelta('\n[[act:OPEN_MY_WORLD') }, { hang: true }] }]);
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 700);
+    const { result, error, endedAtMs } = await h.run(controller.signal);
+    expect(result === null ? failureKind(error) : result.kind).not.toBe('COMPLETE');
+    expect(endedAtMs).toBe(700);
+  });
+});
+
+// Directive v1.4 §1 (QAN-BL-VOICE-14): the router reads the reply's one message only.
+describe('RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-14) — the router stops at the end of the reply\'s message', () => {
+  beforeEach(() => { jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'], now: 1_000_000 }); });
+  afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
+
+  it('the C05#4 shape: words, a valid action line, a closing role token and a restarted reply: the words and the action are kept, nothing after is read or heard', async () => {
+    const after: Step[] = [{ event: textDelta('[[/assistant]] (analysis: internal') }, { wait: 50 }, { event: textDelta(' more internal text.\n[[speech:ar-EG | Warm,') }, { hang: true }];
+    const h = harness([{ steps: [{ event: textDelta(FIRST) }, { event: textDelta(SECOND) }, { event: textDelta('\n[[act:SHARED_WORLD_INVITE | name: إخوة | purpose: كلام]]\n') }, ...after] }]);
+    const { result, endedAtMs } = await h.run();
+    expect(result?.kind).toBe('COMPLETE');
+    if (result?.kind !== 'COMPLETE') return;
+    expect(endedAtMs).toBe(0);
+    expect(result.intents.action).toEqual({ kind: 'SHARED_WORLD_INVITE', fields: { name: 'إخوة', purpose: 'كلام' } });
+    const heard = h.released.map((r) => r.piece).join('') + result.tail;
+    expect(heard).not.toMatch(/assistant|analysis|internal|\[\[|\]\]/u);
+    expect(heard.trim()).toBe(result.text.trim());
+    expect(h.settled.map((r) => r.end?.termination)).toEqual(['CANCELLED']);
+  });
+
+  it('the C04#7 shape: an inline action with a glued escaped channel token and a repeated reply: the first message only, its action once', async () => {
+    const h = harness([{ steps: [{ event: textDelta('ممكن تجرّب التعارف. [[act:OPEN_INTRODUCTIONS]]') }, { event: textDelta('\\|final\n[[speech:ar-EG | x]]\nممكن تجرّب التعارف. [[act:OPEN_INTRODUCTIONS]]') }, { hang: true }] }]);
+    const { result } = await h.run();
+    expect(result?.kind).toBe('COMPLETE');
+    if (result?.kind !== 'COMPLETE') return;
+    expect(result.text).toBe('ممكن تجرّب التعارف.');
+    expect(result.intents.action).toEqual({ kind: 'OPEN_INTRODUCTIONS', fields: {} });
+    expect(h.released.map((r) => r.piece).join('') + result.tail).not.toMatch(/final|\|/u);
   });
 });

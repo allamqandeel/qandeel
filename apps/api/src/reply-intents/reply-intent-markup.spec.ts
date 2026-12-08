@@ -1,5 +1,5 @@
 import {
-  assertNoReplyIntentMarkup, parseActionContent, parsePreferenceContent, REPLY_INTENT_HOLD_LIMIT, ReplyIntentLeakError,
+  assertNoReplyIntentMarkup, findMessageEnd, parseActionContent, parsePreferenceContent, REPLY_INTENT_HOLD_LIMIT, ReplyIntentLeakError,
   ReplyIntentStream, stripReplyIntentMarkup,
 } from './reply-intent-markup';
 
@@ -124,6 +124,91 @@ describe('reply intent markup', () => {
       const stream = new ReplyIntentStream();
       stream.push(`x [[act:REPLAY | part: ${'a'.repeat(REPLY_INTENT_HOLD_LIMIT)}`);
       expect(stream.overHold).toBe(true);
+    });
+  });
+
+  // RECOVERY-01 Task 9.1, Directive v1.4 §1 (QAN-BL-VOICE-14): rule 5, the reply is ONE message, ended by structure only.
+  describe('rule 5: where the message ends', () => {
+    // The provider's own outputs (synthetic conversations, captured in the v1.3 paid runs), byte for byte.
+    const C05_4 = '[[speech:ar-EG | Warm, clear, conversational pace, with a gentle emphasis on “أخويا”]]\nأيوه، تقدر تعمل عالم مشترك مع أخوك. هجهز لك اقتراحًا للاسم والغرض تراجعه، وبعدها تضيف معرّفه وتبعت الدعوة بنفسك.  \n[[act:SHARED_WORLD_INVITE | name: مساحة مشتركة بين الإخوة | purpose: مساحة خاصة نتكلم فيها سوا ونشارك الأفكار والمواضيع اللي تهمنا]]\n[[/assistant]] (analysis: Wait action line prescribed, speech instruction says line at beginning and don\'t repeat. Need action syntax. final)\n \n[[speech:ar-EG | Warm,';
+    const C04_7 = '[[speech:ar-EG | Warm, easygoing, unhurried; emphasize that meeting stays private.]]\nممكن تجرّب التعارف من خلال قنديل؛ هيساعدك تقابل ناس جديدة بشكل خاص، والتعارف يفضل خاص لحد ما الطرفين يوافقوا. [[act:OPEN_INTRODUCTIONS]]\\|final\n[[speech:ar-EG | Warm, easygoing, unhurried; emphasize that meeting stays private.]]\nممكن تجرّب التعارف من خلال قنديل؛ هيساعدك تقابل ناس جديدة بشكل خاص، والتعارف يفضل خاص لحد ما الطرفين يوافقوا. [[act:OPEN_INTRODUCTIONS]]\\|final\n[[speech:ar';
+    const SAID_C05 = 'أيوه، تقدر تعمل عالم مشترك مع أخوك. هجهز لك اقتراحًا للاسم والغرض تراجعه، وبعدها تضيف معرّفه وتبعت الدعوة بنفسك.';
+    const SAID_C04 = 'ممكن تجرّب التعارف من خلال قنديل؛ هيساعدك تقابل ناس جديدة بشكل خاص، والتعارف يفضل خاص لحد ما الطرفين يوافقوا.';
+
+    it('C05#4: a closing role token after the action line ends the message; the words and the VALID action are kept, the cut restart is outside', () => {
+      const result = ok(C05_4);
+      expect(result.beyond).toEqual({ boundary: 'PROTOCOL_DELIMITER', at: C05_4.indexOf('[[/assistant]]') });
+      expect(result.text.trim()).toBe(`[[speech:ar-EG | Warm, clear, conversational pace, with a gentle emphasis on “أخويا”]]\n${SAID_C05}`);
+      expect(result.intents).toEqual({ action: { kind: 'SHARED_WORLD_INVITE', fields: { name: 'مساحة مشتركة بين الإخوة', purpose: 'مساحة خاصة نتكلم فيها سوا ونشارك الأفكار والمواضيع اللي تهمنا' } }, preferences: [] });
+    });
+
+    it('C04#7: an escaped channel token glued to the inline action ends the message; the repeated reply is outside and its action is never read twice', () => {
+      const result = ok(C04_7);
+      expect(result.beyond?.boundary).toBe('GLUED_RESIDUE');
+      expect(result.text).toBe(`[[speech:ar-EG | Warm, easygoing, unhurried; emphasize that meeting stays private.]]\n${SAID_C04}`);
+      expect(result.intents.action).toEqual({ kind: 'OPEN_INTRODUCTIONS', fields: {} });
+      expect(result.text).not.toMatch(/final|\\/u);
+    });
+
+    it('the end block: content on a line after an action line is outside the message (meta text, a restarted reply), whatever its words', () => {
+      for (const after of ['^(Oops capability irrelevant. Remove action.', 'نص عادي بعد السطر', '[[speech:ar-EG | warm]]\nتاني', '[][]', 'Plain English.']) {
+        const result = ok(`الكلام.\n[[act:OPEN_MY_WORLD]] \n${after}`);
+        expect(result.text.trim()).toBe('الكلام.');
+        expect(result.beyond?.boundary).toBe('AFTER_END_BLOCK');
+        expect(result.intents.action).toEqual({ kind: 'OPEN_MY_WORLD', fields: {} });
+      }
+      // A residue glued to the marker on its own line.
+      expect(ok('الكلام. [[act:OPEN_INTRODUCTIONS]][][]').text).toBe('الكلام.');
+    });
+
+    it('the end block is the prescribed lines: further intent lines after it are read; a cut last line is rule 3', () => {
+      const result = ok('تمام.\n[[act:OPEN_MY_WORLD]]\n[[pref:HUMOUR=DECLINED | said: من غير هزار]]\n\n[[pref:REPLY_LENGTH=ALWAYS_BRIEF | said: خليك مختصر]]');
+      expect(result.beyond).toBeUndefined();
+      expect(result.text).toBe('تمام.');
+      expect(result.intents.preferences).toHaveLength(2);
+      const cut = ok('هجهزلك مسودة.\n[[act:PUBLIC_DRAFT | title: س | text: أول سطر\nتاني سطر');
+      expect(cut.text).toBe('هجهزلك مسودة.');
+      expect(cut.intents).toEqual({ action: null, preferences: [], rejectedActions: 1 });
+    });
+
+    it('no false promise: an action written only after the message ended is never prepared, and it is counted so the app says nothing was prepared', () => {
+      const result = ok('هجهزلك الدعوة.\n[[/assistant]]\n[[act:SHARED_WORLD_INVITE | name: x | purpose: y]]');
+      expect(result.text.trim()).toBe('هجهزلك الدعوة.');
+      expect(result.intents).toEqual({ action: null, preferences: [], rejectedActions: 1 });
+      expect(ok('Hi. <|end|><|start|>assistant [[act:OPEN_MY_WORLD]]').intents).toEqual({ action: null, preferences: [], rejectedActions: 1 });
+    });
+
+    it('natural text is never suppressed: brackets, pipes and angles in prose, words after an inline marker, a draft\'s paragraphs', () => {
+      for (const raw of ['a [[wiki]] link', 'a | b and x < y > z', 'array[] and {x}', 'see [[ b ]] here', '[[speech:ar | calm]] then more', 'C:\\path\\x', 'one\n\ntwo [[act]] three', 'x [[/ y']) {
+        const result = ok(raw);
+        expect([raw, result.text, result.beyond]).toEqual([raw, raw, undefined]);
+      }
+      expect(ok('Done. [[pref:HUMOUR=DECLINED | said: no jokes]] More words, then.\nAnother paragraph.').text).toBe('Done. More words, then.\nAnother paragraph.');
+      const draft = ok('خلّيتها مسودة تراجعها.\n[[act:PUBLIC_DRAFT | title: عنوان | text: فقرة أولى.\n\nفقرة تانية.]]');
+      expect(draft.beyond).toBeUndefined();
+      expect(draft.intents.action).toEqual({ kind: 'PUBLIC_DRAFT', fields: { title: 'عنوان', text: 'فقرة أولى.\n\nفقرة تانية.' } });
+    });
+
+    it('a protocol delimiter ends a message with no intent marker too, at a word or not', () => {
+      expect(ok('كلام كامل. [[/assistant]] كلام داخلي').text).toBe('كلام كامل. ');
+      expect(ok('كلام<|channel|>final').text).toBe('كلام');
+      expect(findMessageEnd('plain reply.')).toBeNull();
+    });
+
+    it('fragmented: every chunking agrees with the whole parse, emits only prefixes of it, never a protocol shape, and stops at the end', () => {
+      const replies = [C05_4, C04_7, 'الكلام.\n[[act:OPEN_MY_WORLD]] \n^(Oops remove.[[speech:ar-EG | x]]\nالكلام.', 'كلام كامل. [[/assistant]] داخلي', 'كلام<|end|>', 'ok [[act:OPEN_MY_WORLD]][][]', 'x < y and a [[wiki]] then <|'];
+      for (const raw of replies) {
+        const whole = stripReplyIntentMarkup(raw, { final: true });
+        for (const size of [1, 2, 3, 4, 5, 7, 13, 64]) {
+          const stream = new ReplyIntentStream();
+          let released = '';
+          for (let i = 0; i < raw.length; i += size) released += stream.push(raw.slice(i, i + size));
+          expect(stream.end()).toEqual(whole);
+          if (whole.kind === 'OK') expect(whole.text.startsWith(released)).toBe(true);
+          expect(released).not.toMatch(/\[\[\/|<\||\\\||\[\]|analysis|Oops/u);
+          expect(stream.messageEnded).toBe(whole.kind === 'OK' && whole.beyond !== undefined && raw !== 'x < y and a [[wiki]] then <|');
+        }
+      }
     });
   });
 });

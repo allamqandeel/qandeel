@@ -22,8 +22,13 @@ import type { ModelRouterStreamResult } from './model-router.types';
 
 export type ModelProviderFailureKind = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'INTERRUPTED' | 'REFUSAL' | 'UNKNOWN';
 
-/** Why the router's own controller aborted an attempt (null: it did not). */
-export type ProviderAbortCause = 'DEADLINE' | 'FIRST_TOKEN' | 'EXTERNAL' | null;
+/**
+ * Why the router's own controller aborted an attempt (null: it did not). RECOVERY-01 Task 9.1 v1.4: BOUND - the live call's
+ * speech budget was reached before the intent channel opened (live-reply-completion.ts; ended like the provider's own
+ * output bound); MESSAGE_END - the reply's one message had ended (the intent channel's rule 5), so nothing more the model
+ * wrote could reach the person. Neither is a failure of the provider; each router decides the reply from its guard.
+ */
+export type ProviderAbortCause = 'DEADLINE' | 'FIRST_TOKEN' | 'EXTERNAL' | 'BOUND' | 'MESSAGE_END' | null;
 
 export interface ProviderFailure {
   readonly kind: ModelProviderFailureKind;
@@ -40,6 +45,8 @@ export function classifyProviderFailure(error: unknown, abortCause: ProviderAbor
   if (abortCause === 'EXTERNAL') return { kind: 'INTERRUPTED', retryAfterMs: null };
   if (abortCause === 'FIRST_TOKEN') return { kind: 'TIMEOUT', retryAfterMs: null, firstTokenStall: true };
   if (abortCause === 'DEADLINE') return { kind: 'TIMEOUT', retryAfterMs: null };
+  // The router's own completion stops (v1.4): never retried (the answer had started), decided by the router from its guard.
+  if (abortCause === 'BOUND' || abortCause === 'MESSAGE_END') return { kind: 'UNKNOWN', retryAfterMs: null };
   if (error instanceof APIUserAbortError) return { kind: 'INTERRUPTED', retryAfterMs: null };
   if (error instanceof APIConnectionTimeoutError) return { kind: 'TIMEOUT', retryAfterMs: null };
   if (error instanceof APIConnectionError) return { kind: 'TRANSIENT', retryAfterMs: null };
@@ -138,4 +145,33 @@ export function providerFailureOutcome(failure: ProviderFailure, retried: boolea
   if (failure.kind === 'TRANSIENT') return retried ? 'transient_retried' : 'transient_final';
   if (failure.firstTokenStall === true) return retried ? 'first_token_retried' : 'first_token_final';
   return failure.kind.toLowerCase();
+}
+
+/**
+ * RECOVERY-01 Task 9.1 (T91-X1 / T91-X2, Directive v1.4 QAN-BL-VOICE-14 / 15): how a streamed reply that did NOT end with
+ * the provider's own completed event is decided - the ONE rule both routers apply.
+ *   - MESSAGE_END: the router stopped reading because the reply's one message had ended: the reply is whole.
+ *   - an output bound (the provider's own, or the live call's speech budget, BOUND): whole only when the words had already
+ *     ended (inside the intent channel, or after the message's end); otherwise TRUNCATED, the released sentences standing.
+ *   - a stall or the ceiling (DEADLINE) after the message had already ended cut nothing the person hears: whole. Otherwise
+ *     the abort's own failure (TIMEOUT; the caller's signal: INTERRUPTED - barge-in is never completed).
+ *   - a stream that ended without its terminal event for no abort of the router's: TRUNCATED (a content filter: REFUSAL).
+ */
+export function decideStoppedStream(input: {
+  readonly abortCause: ProviderAbortCause;
+  /** The provider reported its own output bound (OpenAI `max_output_tokens`, DeepSeek `length`). */
+  readonly providerBound: boolean;
+  readonly contentFilter: boolean;
+  /** The release guard: the words were whole when the stream stopped (`messageWholeAtBound`). */
+  readonly messageWhole: boolean;
+}): { readonly complete: true } | { readonly complete: false; readonly reason: 'TRUNCATED' | 'PROVIDER_FAILED'; readonly failure: ProviderFailure } {
+  const { abortCause, messageWhole } = input;
+  if (abortCause === 'MESSAGE_END') return { complete: true };
+  if (abortCause === 'BOUND' || (abortCause === null && input.providerBound)) {
+    return messageWhole ? { complete: true } : { complete: false, reason: 'TRUNCATED', failure: { kind: 'UNKNOWN', retryAfterMs: null } };
+  }
+  if (abortCause === 'DEADLINE' && messageWhole) return { complete: true };
+  const aborted = abortedAttemptFailure(abortCause);
+  if (aborted) return { complete: false, reason: 'PROVIDER_FAILED', failure: aborted };
+  return { complete: false, reason: 'TRUNCATED', failure: { kind: input.contentFilter ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null } };
 }

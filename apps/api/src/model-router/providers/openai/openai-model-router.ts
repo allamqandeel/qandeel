@@ -12,6 +12,7 @@ import {
 } from '../../model-router.types';
 import { releaseModelOutput } from '../../model-output-release-guard';
 import { IncrementalReleaseGuard, type IncrementalReleaseOutcome } from '../../incremental-release-guard';
+import { LiveReplyProgress } from '../../live-reply-completion';
 import { slicePerformance } from '../../../speech-rendering/speech-performance';
 import { loadOpenAILiveCallConfig, loadOpenAIModelRouterConfig, type OpenAIModelRouterConfig } from './openai-model-router.config';
 import { createOpenAIClient, openAIMaxOutputTokens, type OpenAIResponseShape, type OpenAIResponsesClient, type OpenAIResponsesRequest } from './openai-client';
@@ -26,8 +27,8 @@ import {
 } from '../../../ai-usage/accounted-provider-clients';
 import { runWithAiUsageProcessingPath } from '../../../ai-usage/ai-usage-attribution';
 import {
-  abortedAttemptFailure,
   classifyProviderFailure,
+  decideStoppedStream,
   pause,
   providerFailureOutcome,
   retryDecision,
@@ -195,7 +196,10 @@ export class OpenAIModelRouter implements ModelRouter {
     const streamingClient = this.streamingClient;
     if (!streamingClient) throw new ModelRouterProviderError();
     const modelConfiguration = this.config.resolveModel(request.path);
-    const timeout = Math.max(1, Math.min(budgetMs, this.config.timeoutMs));
+    const policy = this.config.completion;
+    // RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-15): with a dynamic completion policy the latency budget decides only whether
+    // an attempt may START (the one stall retry); a started reply is bounded by its stall timer and the attempt's ceiling.
+    const timeout = policy !== undefined ? this.config.timeoutMs : Math.max(1, Math.min(budgetMs, this.config.timeoutMs));
     const controller = new AbortController();
     let abortCause: ProviderAbortCause = null;
     const abortFor = (cause: Exclude<ProviderAbortCause, null>) => {
@@ -204,6 +208,7 @@ export class OpenAIModelRouter implements ModelRouter {
       controller.abort();
     };
     const timer = setTimeout(() => abortFor('DEADLINE'), timeout);
+    const progress = policy === undefined ? undefined : new LiveReplyProgress(policy, () => abortFor('DEADLINE'));
     let firstToken = this.config.firstTokenTimeoutMs === undefined ? undefined : setTimeout(() => abortFor('FIRST_TOKEN'), this.config.firstTokenTimeoutMs);
     const abortOnExternal = () => abortFor('EXTERNAL');
     if (options.signal?.aborted) abortFor('EXTERNAL');
@@ -220,10 +225,20 @@ export class OpenAIModelRouter implements ModelRouter {
     };
 
     const onDelta = (content: string): void => {
+      // A stopped attempt reads nothing more (the transport may still deliver a delta already in flight).
+      if (abortCause !== null) return;
       if (content.length > 0) answerStarted = true;
       if (firstToken !== undefined && content.length > 0) {
         clearTimeout(firstToken);
         firstToken = undefined;
+      }
+      if (content.length > 0 && progress !== undefined) {
+        progress.progress();
+        // v1.4 (QAN-BL-VOICE-15): the words' own budget; once the intent channel is open, only the action reserve is spent.
+        if (progress.beforeDelta(guard.intentChannelOpened) === 'BOUND') {
+          abortFor('BOUND');
+          return;
+        }
       }
       const before = guard.releasedText.length;
       const piece = guard.push(content);
@@ -234,9 +249,12 @@ export class OpenAIModelRouter implements ModelRouter {
           hints: hints.filter((hint) => hint.at > before).map((hint) => ({ word: hint.word, at: hint.at - before })),
         });
       }
+      // v1.4 (QAN-BL-VOICE-14): the reply's one message has ended; what the model writes after it never reaches the person,
+      // so it is not read (nor paid for, nor waited on): the reply completes at once.
+      if (guard.messageEnded) abortFor('MESSAGE_END');
     };
 
-    let completion: OpenAIStreamedResponse;
+    let completion: OpenAIStreamedResponse | undefined;
     try {
       const call = () => streamingClient.stream(
         { ...this.requestBody(request, serverGuidance, modelConfiguration), stream: true, stream_options: { include_obfuscation: false } },
@@ -250,28 +268,35 @@ export class OpenAIModelRouter implements ModelRouter {
         })
         : await call();
     } catch (error) {
-      const failure = classifyProviderFailure(error, abortCause);
       controller.abort();
-      return withheld('PROVIDER_FAILED', UNKNOWN_USAGE, failure);
+      // v1.4: a throw caused by the router's own completion stop (or a stall after the message had ended) is decided below.
+      const routerStop = abortCause === 'MESSAGE_END' || abortCause === 'BOUND' || (abortCause === 'DEADLINE' && guard.messageWholeAtBound);
+      if (!routerStop) return withheld('PROVIDER_FAILED', UNKNOWN_USAGE, classifyProviderFailure(error, abortCause));
     } finally {
       clearTimeout(timer);
       if (firstToken !== undefined) clearTimeout(firstToken);
+      progress?.dispose();
       options.signal?.removeEventListener('abort', abortOnExternal);
     }
 
-    const usage = responseUsage(completion);
-    if (completion.refused === true) this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'answer', 'refusal_released');
-    if (completion.status !== 'completed') {
+    const usage = completion === undefined ? UNKNOWN_USAGE : responseUsage(completion);
+    if (completion?.refused === true) this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'answer', 'refusal_released');
+    // v1.4: the speech budget's stop is decided by its cause even when events already buffered in the same network chunk
+    // (the terminal event among them) still arrived after the abort: the words past the budget were never used.
+    if (abortCause === 'BOUND' || completion?.status !== 'completed') {
       // RECOVERY-01 Task 9.1 (T91-X1): once the headers have arrived, the SDK's stream iterator ENDS SILENTLY when this
       // router's own controller aborts it (openai core/streaming.js returns on an AbortError), so the stream comes back
-      // without its terminal event instead of throwing. That stream ended because of the abort: it is classified by the
-      // abort's cause (first token or deadline: TIMEOUT; the caller's signal: INTERRUPTED), never as UNKNOWN.
-      const aborted = abortedAttemptFailure(abortCause);
-      if (aborted) return withheld('PROVIDER_FAILED', usage, aborted);
-      // RECOVERY-01 Task 9.1 (T91-X2): the output bound reached INSIDE an unclosed intent marker cut the intent channel only;
-      // the words before it are the whole reply (Task 9's rule 3), so they are completed, never withheld.
-      const boundInIntent = completion.incomplete_details?.reason === 'max_output_tokens' && guard.endsInsideIntentMarker;
-      if (!boundInIntent) return withheld('TRUNCATED', usage, { kind: completion.incomplete_details?.reason === 'content_filter' ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null });
+      // without its terminal event instead of throwing; it is decided by the abort's cause, never as UNKNOWN. T91-X2 and
+      // v1.4 (QAN-BL-VOICE-14 / 15): a bound, a stall or the router's own stop that came when the words were already whole
+      // (inside the intent channel, or after the message's end) cut nothing the person hears: the reply completes with its
+      // valid action (decideStoppedStream, the one rule both routers apply).
+      const decision = decideStoppedStream({
+        abortCause,
+        providerBound: completion?.incomplete_details?.reason === 'max_output_tokens',
+        contentFilter: completion?.incomplete_details?.reason === 'content_filter',
+        messageWhole: guard.messageWholeAtBound,
+      });
+      if (!decision.complete) return withheld(decision.reason, usage, decision.failure);
     }
     let outcome: IncrementalReleaseOutcome;
     try {

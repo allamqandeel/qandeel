@@ -1,6 +1,6 @@
 import { isUplinkPacket, OpusPacketDecoder } from './codec/opus-codec';
 import {
-  decodeAudioFrame, encodeReplyAudioFrame, encodeServerMessage, LIVE_CALL_CLOSE, LIVE_CALL_LIMITS, parseClientMessage, type CallEndReason,
+  AUDIO_PACKET_MS, decodeAudioFrame, encodeReplyAudioFrame, encodeServerMessage, LIVE_CALL_CLOSE, LIVE_CALL_LIMITS, parseClientMessage, type CallEndReason,
   type CallState, type ClientMessage, type RefusalReason, type ServerMessage,
 } from './live-call.protocol';
 import type { LiveCallSpeechSink, LiveCallSpeechStream, LiveCallTurnChannel, ReplyAudioPacket } from './live-call-speech.port';
@@ -15,6 +15,8 @@ import {
 import type { LiveCallAttentionDelivery, LiveCallAttentionDisclosure } from '../call-turn/live-call-attention.port';
 import type { LiveCallStore, TrackState } from './live-call.store';
 import { UserTrackWriter, type CallSegmentMedia, type WriterFailure } from './recording/user-track-writer';
+
+type HeartbeatAnswer = Awaited<ReturnType<LiveCallStore['heartbeat']>>;
 
 /** What a connection needs from its socket (the RFC 6455 gateway, or a test double). */
 export interface CallTransport {
@@ -151,7 +153,11 @@ class Bucket {
 export class LiveCallConnection {
   private phase: Phase = 'AWAIT_HELLO';
   private inbox: Promise<void> = Promise.resolve();
+  /** Control messages and the connection's own work waiting in the inbox (bounded by frameBurst). */
   private queued = 0;
+  /** RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-16): audio frames waiting in the inbox, and their bytes (their own bounds). */
+  private queuedAudio = 0;
+  private queuedAudioBytes = 0;
   private callId: string | null = null;
   private clientInstanceId: string | null = null;
   private epoch: number | null = null;
@@ -217,7 +223,7 @@ export class LiveCallConnection {
 
   // ------------------------------------------------------------------ inbound
   onText(text: string): void {
-    if (!this.admit(true)) return;
+    if (!this.admit(true, 0)) return;
     const message = this.v3 ? parseClientMessageV3(text) : this.v2 ? parseClientMessageV2(text) : parseClientMessage(text);
     if (!message) {
       this.violation();
@@ -227,8 +233,14 @@ export class LiveCallConnection {
   }
 
   onBinary(frame: Buffer): void {
-    if (!this.admit(false)) return;
-    this.enqueue(() => this.handleAudio(frame));
+    if (!this.admit(false, frame.length)) return;
+    this.queuedAudio += 1;
+    this.queuedAudioBytes += frame.length;
+    this.enqueue(() => {
+      this.queuedAudio -= 1;
+      this.queuedAudioBytes -= frame.length;
+      return this.handleAudio(frame);
+    }, true);
   }
 
   /** The socket closed or failed underneath (not by this object). */
@@ -237,7 +249,7 @@ export class LiveCallConnection {
     this.enqueue(() => this.lose(null, ''));
   }
 
-  private admit(control: boolean): boolean {
+  private admit(control: boolean, bytes: number): boolean {
     if (this.phase === 'CLOSING' || this.phase === 'CLOSED') return false;
     const now = this.deps.clock.now();
     this.lastInboundAt = now;
@@ -245,18 +257,24 @@ export class LiveCallConnection {
       this.overloaded();
       return false;
     }
-    // At most three seconds of audio may wait behind one database answer (an activation, a takeover).
-    if (this.queued >= LIVE_CALL_LIMITS.frameBurst) {
+    // RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-16): each class waits under its own bound. Control messages: frameBurst items.
+    // Audio: the time it covers (one packet is AUDIO_PACKET_MS) and its bytes - the resend window plus the longest the
+    // connection's own bounded database work can stand in front of it (LIVE_CALL_LIMITS.maxQueuedAudioMs), so a slow but
+    // answering database never closes the call; audio that outlasts every bounded wait still does (4005, recoverable).
+    const full = control
+      ? this.queued >= LIVE_CALL_LIMITS.frameBurst
+      : (this.queuedAudio + 1) * AUDIO_PACKET_MS > LIVE_CALL_LIMITS.maxQueuedAudioMs || this.queuedAudioBytes + bytes > LIVE_CALL_LIMITS.maxQueuedAudioBytes;
+    if (full) {
       this.overloaded();
       return false;
     }
     return true;
   }
 
-  private enqueue(work: () => Promise<void>): void {
-    this.queued += 1;
+  private enqueue(work: () => Promise<void>, audio = false): void {
+    if (!audio) this.queued += 1;
     this.inbox = this.inbox.then(async () => {
-      this.queued -= 1;
+      if (!audio) this.queued -= 1;
       if (this.phase === 'CLOSED') return;
       try {
         await work();
@@ -596,11 +614,24 @@ export class LiveCallConnection {
   }
 
   // ------------------------------------------------------------------ lease, silence, token, length
+  /**
+   * RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-16): the periodic renewal's database answer is awaited BESIDE the inbox, never
+   * in it, so the person's audio keeps being taken while the database is slow. Only its consequence (fenced, ended
+   * elsewhere, the end schedule, the next renewal) joins the inbox, in order, and only for the epoch it renewed. One
+   * renewal at a time: the next is armed only after this one's consequence.
+   */
   private armLease(): void {
     this.arm('lease', LIVE_CALL_LIMITS.leaseRenewalMs, () => {
-      this.enqueue(async () => {
-        await this.renewLease();
-        if (this.phase === 'ACTIVE' || this.phase === 'CONNECTING') this.armLease();
+      const epoch = this.epoch;
+      const callId = this.callId;
+      if (epoch === null || callId === null || (this.phase !== 'ACTIVE' && this.phase !== 'CONNECTING')) return;
+      void this.deps.store.heartbeat({ userId: this.userId, callId, epoch }).catch(() => null).then((beat) => {
+        this.enqueue(async () => {
+          if (this.epoch !== epoch || (this.phase !== 'ACTIVE' && this.phase !== 'CONNECTING')) return;
+          if (this.writerFailure()) return this.writerFailed();
+          await this.applyBeat(beat);
+          if (this.phase === 'ACTIVE' || this.phase === 'CONNECTING') this.armLease();
+        });
       });
     });
   }
@@ -609,6 +640,10 @@ export class LiveCallConnection {
     if (this.epoch === null || this.callId === null) return;
     if (this.writerFailure()) return this.writerFailed();
     const beat = await this.deps.store.heartbeat({ userId: this.userId, callId: this.callId, epoch: this.epoch }).catch(() => null);
+    return this.applyBeat(beat);
+  }
+
+  private async applyBeat(beat: HeartbeatAnswer | null): Promise<void> {
     if (!beat) {
       this.deps.signal('lease', 'transport_failure');
       return; // the lease (20 s) outlives a missed renewal; the next one tries again

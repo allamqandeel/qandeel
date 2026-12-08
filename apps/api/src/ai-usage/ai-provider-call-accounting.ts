@@ -92,9 +92,11 @@ const COMPLETED_END: AiProviderCallEnd = Object.freeze({ termination: 'COMPLETED
 
 /**
  * Why a caller aborted its own attempt (the routers note it on their controller's signal before aborting): its deadline
- * (DEADLINE, FIRST_TOKEN) ends TIMED_OUT; anything else - the person interrupting, the turn cancelled - ends CANCELLED.
+ * (DEADLINE, FIRST_TOKEN) ends TIMED_OUT; the live call's speech budget (BOUND, RECOVERY-01 Task 9.1 v1.4) ends INCOMPLETE,
+ * exactly as the provider's own output bound does; anything else - the person interrupting, the turn cancelled, the router
+ * stopping a stream whose reply had already ended (MESSAGE_END) - ends CANCELLED.
  */
-export type ProviderAbortNote = 'DEADLINE' | 'FIRST_TOKEN' | 'EXTERNAL';
+export type ProviderAbortNote = 'DEADLINE' | 'FIRST_TOKEN' | 'EXTERNAL' | 'BOUND' | 'MESSAGE_END';
 const ABORT_NOTES = new WeakMap<AbortSignal, ProviderAbortNote>();
 
 export function noteProviderAbortCause(signal: AbortSignal, cause: ProviderAbortNote): void {
@@ -120,6 +122,7 @@ export function markCallerStopped(error: unknown): unknown {
 /** The caller's abort, by its noted cause: its own deadline or first-token bound, or a cancellation. */
 function abortTermination(signal: AbortSignal): AiProviderCallTermination {
   const note = ABORT_NOTES.get(signal);
+  if (note === 'BOUND') return 'INCOMPLETE';
   return note === 'DEADLINE' || note === 'FIRST_TOKEN' ? 'TIMED_OUT' : 'CANCELLED';
 }
 

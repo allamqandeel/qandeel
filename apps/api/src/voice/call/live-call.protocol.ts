@@ -68,6 +68,20 @@ export const LIVE_CALL_LIMITS = Object.freeze({
   /** Inbound frames per second (50 audio + control) with a burst allowance. */
   framesPerSecond: 100,
   frameBurst: 150,
+  /**
+   * RECOVERY-01 Task 9.1, Directive v1.4 §3 (QAN-BL-VOICE-16): the most audio that may wait, in order, behind the
+   * connection's own database work. Before v1.4 audio and control shared one 150-item bound ("three seconds"), and the
+   * phone's resume resend alone (resendBufferMs, ~100 frames) left about one second for a database answer: a slow answer
+   * (1.0 – 1.3 s on a loaded host) closed healthy resumed connections 4005 in a cascade. The bound is now derived from what
+   * can actually block the audio path: the resend window plus the longest the connection's own database work can take in
+   * front of audio - the activation's two call-authority answers in sequence (activate, then the lease read whose `endsAt`
+   * the ACTIVE STATE carries), each bounded by the server RPC timeout (5 000 ms) - so a recoverable database delay never
+   * closes the call; only audio that keeps arriving past every bounded wait does. The periodic lease renewal no longer
+   * waits in front of audio at all (its answer is awaited beside it).
+   */
+  maxQueuedAudioMs: 2000 + 2 * 5000,
+  /** The memory bound of that waiting audio, whatever its packets' size (D-C1 packets are a few hundred bytes at most). */
+  maxQueuedAudioBytes: 512 * 1024,
   /** Control (text) messages per second. */
   controlPerSecond: 20,
   /** USER audio received but not yet acknowledged STORED, per connection. */

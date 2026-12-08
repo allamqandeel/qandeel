@@ -230,7 +230,7 @@ describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call\'s brain on the produc
     await call.close();
   });
 
-  it('I2: partial content, then a stall - the released sentence is spoken once and kept (WITHHELD_TAIL); no retry, no line', async () => {
+  it('I2: partial content, then a stall - the released sentence is spoken once and kept (WITHHELD_TAIL); no retry, no line; v1.4: the stall bound ends it 1 500 ms after the last text', async () => {
     const call = new Call(200);
     provider.next(partialThenStall(200));
     const k = await call.utter();
@@ -242,8 +242,9 @@ describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call\'s brain on the produc
     expect(call.lineOf(k)).toBeNull();
     expect(call.synthesized()).toEqual({ T200A: 1 });
     expect(call.ledger()).toEqual(['FAILED/TIMED_OUT/output']);
-    expect(endedMs).toBeGreaterThanOrEqual(4_900);
-    expect(endedMs).toBeLessThan(6_000);
+    // Last text at ~570 ms after the request; the v1.4 stall bound (1 500 ms) ends the attempt at ~2 070 ms (was 5 000 ms whole).
+    expect(endedMs).toBeGreaterThanOrEqual(2_000);
+    expect(endedMs).toBeLessThan(3_000);
     provider.next(answers(201));
     const next = await call.utter();
     await call.playOut(next);

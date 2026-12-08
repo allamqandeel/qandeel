@@ -95,8 +95,11 @@ afterAll(() => { console.log(`T91-X1 abort → socket close (ms after the abort)
 describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call brain through the real OpenAI SDK and a real socket', () => {
   jest.setTimeout(30_000);
 
-  it('the production bounds and budget: 2 000 ms to the first token, 5 000 ms whole, a 5 000 ms call budget', () => {
-    expect(OPENAI_LIVE_CALL).toEqual({ maxOutputTokens: 160, timeoutMs: 5_000, firstTokenTimeoutMs: 2_000 });
+  it('the production bounds and budget (v1.4): 2 000 ms to the first token, a 1 500 ms stall bound, a 15 000 ms ceiling, 320 + 1 000 answer tokens, a 5 000 ms call budget', () => {
+    expect(OPENAI_LIVE_CALL).toEqual({
+      maxOutputTokens: 1_320, timeoutMs: 15_000, firstTokenTimeoutMs: 2_000,
+      completion: { speechTokens: 320, actionReserveTokens: 1_000, stallTimeoutMs: 1_500 },
+    });
     expect(CALL_CONTEXT_POLICY.latencyBudgetMs).toBe(5_000);
   });
 
@@ -162,14 +165,14 @@ describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call brain through the real
     expect(ledger(h.settled)).toEqual(['FAILED/TIMED_OUT/none', 'SUCCEEDED/COMPLETED/output']);
   });
 
-  it('R4. after partial content: the first sentence is released, then the provider stalls; the whole bound (5 000 ms) keeps the released part (WITHHELD_TAIL), never a retry', async () => {
+  it('R4. after partial content: the first sentence is released, then the provider stalls; the stall bound (1 500 ms after the last text, v1.4) keeps the released part (WITHHELD_TAIL), never a retry', async () => {
     server.next({ kind: 'stream', headersAfterMs: 300, steps: [{ waitMs: 200 }, { event: loopbackTextDelta(FIRST) }, { event: loopbackTextDelta('How was') }, { hang: true }] });
     const h = liveCallRouter();
     const { result, endedMs, released, requests } = await reply(h);
     expect(result).toMatchObject({ kind: 'WITHHELD_TAIL', reason: 'PROVIDER_FAILED' });
     expect(released.map((r) => r.piece).join('')).toBe(FIRST.trim());
     expect(requests).toHaveLength(1);
-    expect(near(endedMs, 5_000)).toBe(true);
+    expect(near(endedMs, 2_000)).toBe(true);
     expect(ledger(h.settled)).toEqual(['FAILED/TIMED_OUT/output']);
   });
 
@@ -264,15 +267,15 @@ describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call brain through the real
     expect(ledger(h.settled)).toEqual(['SUCCEEDED/COMPLETED/output']);
   });
 
-  it('R11. LIMITATION: a healthy reply still streaming at the whole bound (5 000 ms) is cut there - what was released stands (WITHHELD_TAIL), the rest is never said, never a retry', async () => {
-    server.next(steady(8)); // would finish at ~6 400 ms
+  it('R11. v1.4 (QAN-BL-VOICE-15; was a LIMITATION): a healthy reply still streaming past the 5 000 ms target is NOT cut - every sentence is said, one request', async () => {
+    server.next(steady(8)); // finishes at ~6 400 ms
     const h = liveCallRouter();
     const { result, requests, released, endedMs } = await reply(h);
-    expect(result).toMatchObject({ kind: 'WITHHELD_TAIL' });
+    expect(result?.kind).toBe('COMPLETE');
     expect(requests).toHaveLength(1);
-    expect(near(endedMs, 5_000)).toBe(true);
-    expect(released.map((r) => r.piece).join(' ')).toContain('One.');
-    expect(released.map((r) => r.piece).join(' ')).not.toContain('Part 9.');
-    expect(ledger(h.settled)).toEqual(['FAILED/TIMED_OUT/output']);
+    expect(near(endedMs, 6_380, 400)).toBe(true);
+    const said = released.map((r) => r.piece).join(' ') + (result?.kind === 'COMPLETE' ? result.tail : '');
+    for (const part of ['One.', 'Part 2.', 'Part 9.']) expect(said).toContain(part);
+    expect(ledger(h.settled)).toEqual(['SUCCEEDED/COMPLETED/output']);
   });
 });
