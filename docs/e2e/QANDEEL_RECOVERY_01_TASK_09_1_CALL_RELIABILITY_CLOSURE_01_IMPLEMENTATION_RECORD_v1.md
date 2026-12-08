@@ -1,13 +1,16 @@
 # QANDEEL RECOVERY-01 Task 9.1 — `CALL-RELIABILITY-CLOSURE-01`: Implementation Record v1
 
-**Status (Directive v1.4, 2026-12-08; §20):** `VOICE-14 / 15 / 16, §4 AND §5 IMPLEMENTED — VOICE-14 REAL-PROVIDER PASS — PAID VALIDATION
-STOPPED AT §7 STEP 6 (turn-never-ended:C01#6, AN 84 s REPLY; NO OUTPUT-INTEGRITY FAILURE) — USD 0.528733 OF 2.00 — PUSHED, ONE
-DRAFT PULL REQUEST, CI AND THE COMBINED iOS GATE ON IT — NOT MERGED — NOT CLOSED`.
+**Status (Final Closure Directive, 2026-12-08; §21):** `CLOSED / READY FOR PO MERGE DECISION — VOICE-14 / 15 / 16, CI-11 AND
+VOICE-09 TOMBSTONED ON MERGE; VOICE-10 (CAPACITY: ABOUT 12 SPEECH REQUESTS A MINUTE SERVES ONE CALL, NOT TWO), VOICE-12 AND
+VOICE-13 OPEN — UNASSIGNED; QAN-BL-AI-10 ADMITTED — PAID VALIDATION COMPLETE, USD 1.721999 OF 2.00 (SAME LEDGER) — DRAFT
+PULL REQUEST #432 — NOT MERGED (THE PRODUCT OWNER'S EXPLICIT AUTHORIZATION IS REQUIRED) — TASK 10 NOT STARTED`.
+
+**v1.4 status (history):** `VOICE-14 / 15 / 16, §4 AND §5 IMPLEMENTED — PAID VALIDATION STOPPED AT §7 STEP 6 (turn-never-ended:C01#6,
+AN 84 s REPLY; NO OUTPUT-INTEGRITY FAILURE) — USD 0.528733 OF 2.00 — NOT MERGED — NOT CLOSED` (§20).
 
 **v1.3 status (history):** `LOCALLY INTEGRATED WITH MAIN c5e4dd8a / REAL-PROVIDER VALIDATION STOPPED BY §8 (INTEGRITY: QAN-BL-VOICE-14) — NOT PUSHED — NOT MERGED — NOT CLOSED` (2026-12-08; Authorization v1.3 and Addendum v1.3-A in §19; Directive v1.2 in §18; earlier rounds in §17).
 
-This is a candidate record. It is not a closure (BG-09). Nothing in it binds until the Product Owner accepts it and the
-change is integrated after Task 9.
+This record's closing change is §21 (BG-09). Its backlog dispositions take effect from the merge of its pull request.
 
 - **Branch:** `recovery/call-reliability-closure-01`, in the worktree `E:\t91call`, from `main` `f86d817d` (Task 8's merge).
 - **Commits:** local only (§16). Not pushed; no pull request; no GitHub CI started.
@@ -1676,3 +1679,206 @@ stage. It stays `DEFERRED — OWNED` until merge. The PO decides whether it stil
 - `QAN-BL-INTEL-07` is an independent critical blocker and was not worked on.
 - The AI cost audit was not opened; this section's figures are its data.
 - Task 10 is not started.
+
+## 21. Final Closure Directive — closing change (2026-12-08)
+
+**Authority.** The Product Owner's *TASK 9.1 FINAL CLOSURE DIRECTIVE — PO APPROVED* (2026-12-08):
+- keep QANDEEL's personality (concise by default; no new prompt layer);
+- no fixed speech-duration limit: liveness is judged by progress; stalls, barge-in, runaway and spend protections stay;
+- 320 speech + 704 action tokens stay a trial technical setting;
+- correct Gemini TTS `429` by pacing and admission that account for the audio ready to play and the quota available,
+  without changing Luna, Gemini, Cruz, the quota or billing;
+- resume the paid validation on the SAME ledger (no reset, no new budget), fix observations locally and continue;
+- push and update the pull request. **No merge without the Product Owner's explicit authorization. Task 10 is not started.**
+
+**Evidence (outside the repository):** `E:\QANDEEL_REPORTS\CALL-RELIABILITY-CLOSURE-01\v1.4\paid\` (`paid-combined-closure-*`,
+`paid-lines-closure`, `paid-replay-said-closure`, `paid-truncation-closure`, `truncation-replay-closure`). The one ledger is
+still `…\v1.3\paid\paid-ledger.json`. Synthetic conversations only.
+
+### 21.1 Liveness without a duration limit (§2)
+
+- **The harness's turn condition** (`scripts/t9-1/paid/t91-paid-call.ts`) is now progress-based: a turn fails only when
+  nothing advances for 20 s (`TURN_STALL_MS`), with a 600 s runaway backstop (`RUNAWAY_MS`). The 60 s playout bound that
+  stopped v1.4 at C01#6 is gone. On the rerun C01#6 (943 characters, all heard) ended at 93.8 s with no stop.
+- **A segment's synthesis is judged by its progress** (`CALL_SPEECH_STREAM`, `call-reply.ts`): once its audio has started,
+  it fails only when no audio arrives for 3 s; the route's whole-segment bound is kept as a backstop three times longer.
+  Found on the real route (C02#3 of the rerun): the whole-segment bound cut a stream still arriving faster than real time,
+  and the reply's last sentence was replaced by the recovery line. Proved on the fake provider (G6 re-anchored, G6b new,
+  `call-speech-recovery-elapsed.t91-v12.spec.ts`), then on the real route: C02 run again, and C02#3 heard
+  whole (704 of 704 characters, 62 s, no recovery line; §21.3).
+- **Synthesis is paced to playback** (`CALL_SPEECH_PACING`, lookahead 10 s): a later segment is asked for only while at
+  most 10 s of audio is produced and not yet played. The first two segments are never held. It shapes when speech is
+  asked for, never what is said.
+
+Nothing bounds how long QANDEEL may speak. Barge-in, the 15 s generation ceiling, the stall bounds and the spend guard are
+unchanged.
+
+### 21.2 Gemini TTS `429`: the instance's request rate (§3, `QAN-BL-VOICE-10`)
+
+**What the real route showed.** Every `429` (`RESOURCE_EXHAUSTED`, never a Retry-After) came when 11 – 13 requests had
+been accepted in the previous 60 s; one burst was accepted up to 21, and one dip refused at 7. The cleanest run, one call at
+a time (C01 then C02, 76 requests), peaked at 13 a minute with no `429`. This project's capacity on this route is therefore
+about 12 requests a minute, and it moves.
+
+**The design kept** (`speech-admission.guard.ts`, `vertex-speech.config.ts`; every value PROPOSED, a governed setting):
+- a token bucket for the instance: 15 a minute, burst 3;
+- a `429` slows the rate ×0.7 (floor 6 a minute), empties the burst, returns the refused token and pauses every start for
+  the provider's Retry-After, else 1 s; each quiet minute adds one a minute back;
+- a reply's **first** segment is never held by the pacing (only by that pause): the start of a reply stays as fast as before;
+- a **later** segment waits in order of when its call's audio runs out (`neededAt` = now + the audio still to play), so
+  the call about to fall silent is served first (fairness between calls). Its wait is bounded by the longer of its retry
+  budget and the audio still to play (less 2 s), and it leaves the queue the moment its reply is interrupted or the
+  segment is no longer needed. A refused wait is `RATE_LIMITED` and takes no token;
+- a reply's segments are admitted in their order (`admittedUpTo`): a later sentence never takes the rate before an earlier one.
+
+**Rejected, on real-route evidence.**
+- A fixed rolling-minute ceiling (18, 3 kept for first segments; run c0304b): `429`s were counted as starts and later
+  segments starved.
+- An adaptive rolling-minute ceiling (run c0304c): one `429` in 29, but after it nothing could start for 32 s.
+- Merging segments into fewer requests: a piece's audio range must be exact (`server_register_call_reply_segment_v1`),
+  and merged audio would make Replay estimate where each piece begins.
+
+**Two calls at once (C03 ∥ C04), the same 24 turns each run:**
+
+| Run | Admission | Speech requests | `429` | Turns ending on the recovery line | Integrity |
+| --- | --- | --- | --- | --- | --- |
+| c0304 | none | 90 | 55 | — (stopped by the attempt bound) | 0 |
+| c0304b | fixed ceiling | 43 | 12 | 13 | 0 |
+| c0304c | adaptive ceiling | 29 | 1 | 14 | 0 |
+| c0304d | token bucket (kept) | 45 | 21 | 16 (C03 9, C04 7) | 0 |
+
+- **Fairness holds.** Neither call starves: C03 heard 545 of 2 195 released characters, C04 779 of 2 449; first audio
+  p50 2.7 s and 1.8 s.
+- **Nothing is lost silently or duplicated.** Every lost tail is followed by the recovery line (`CALL-R-01/SPEECH`) and
+  kept as `WITHHELD_TAIL`; the heard text is always a prefix of the released text; no speech is synthesized after an
+  interruption.
+- **The limit.** Two harness calls ask for about 20 – 25 speech requests a minute against about 12. No client-side
+  admission can deliver all of it: within this capacity, the admission chooses the recovery line over silence and
+  serves the calls fairly. Delivering every reply to two concurrent calls needs more provider capacity, which is a quota
+  decision outside this directive (§21.9). A single call at a time is clean: C01 and C02 had 0 `429`, and C02 run again after the segment-timeout correction had
+  12 of 12 turns whole.
+
+**Local proof.**
+- `speech-admission.rate.t91-closure.spec.ts`, 5 tests: burst then pacing, first segments unheld, `neededAt` order, the
+  `429` pause, slowdown and recovery, a refused wait taking no token.
+- `call-reply.spec.ts`, "two calls under one provider quota":
+  - with room, strict order and no gap;
+  - under a quota of 8, at most 6 refusals, with no recovery line and no duplicated sentence.
+
+  Measured without the slowdown: 15 refusals. With no rate at all: 14 refusals and two recovery lines.
+
+### 21.3 The paid validation, completed (§4)
+
+| Item | Run | Result |
+| --- | --- | --- |
+| C01 + C02, combined Luna → Gemini (C02 was NOT RUN in v1.4) | c0102 | 24 / 24 turns, integrity 0, `429` 0; first audio p50 1.7 s, p95 4.1 s; C01#6's 94 s reply whole; C02#3's last sentence lost to the whole-segment bound, corrected afterwards (§21.1) |
+| C03 ∥ C04 fairness and `429` handling | c0304 … c0304d | §21.2 |
+| C02 again, after the segment-timeout correction (the Product Owner's follow-up) | c02r | 12 / 12 turns, integrity 0, `429` 0 (42 / 42 accepted); **C02#3 heard whole: 704 of 704 characters, 62 s, no recovery line** (8 segments, synthesis up to 3.1 s each); first audio p50 1.8 s; underrun 0 |
+| CALL-R-01 and CALL-R-EN recordings (candidates for listening; the installed set untouched) | lines-closure | 10 / 10 takes (Arabic 1.9 – 2.6 s, English 2.4 – 2.7 s) |
+| Replay `said` on the real model (Task 9's C-1) | replay-said-closure | below |
+| The action cases v1.4 left NOT TESTED | truncation-closure | 5 / 5 complete, none cut; C04#4 keeps its `PUBLIC_DRAFT` (428 tokens; cut at 160 before); C08#10's draft action refused by Task 9's rule (brackets in the draft text), nothing spoken from it |
+| `QAN-BL-VOICE-16` reconnect under load | iOS Targeted Gate on `c953b3f0` | ITG-03 lost its connection mid-call (`4008 SILENCE`, epoch 1) and the phone resumed: ACTIVE at a later epoch, the turn PLAYED_OUT. No `4005` anywhere in the gate |
+
+**Replay `said` (C-1), 22 streams, Task 9's ten text cases and the call case, twice each.**
+- The model now cites the person's words in 17 of 20 completed streams. Two streams failed at the provider
+  (`UNKNOWN`). No range or topic was invented in any stream; no leak.
+- 14 of 22 met the mechanical expectation.
+- **Two field shapes are refused**, safely, by Task 9's validator (`INVALID_FIELDS`):
+  - `part: recent with exchanges: 3` written as ONE value. The CAP-10 wording "part: recent with exchanges: N" is read
+    literally. This happened in D2, L1 and R3e.
+  - `said:` added to `part: choose`. Task 9 deliberately rejects `said` there (§18.1).
+
+  The effect: the reply says it is preparing a Replay, and the app shows beneath it that it could not prepare it. These
+  are Task 9's accepted copy and validator, which this directive keeps. They are admitted as `QAN-BL-AI-10`, not
+  changed here.
+
+### 21.4 `ITG-T9` in the combined iOS gate (Task 9's C-2 / BG-10)
+
+- `ITG-T9` runs in the iOS Targeted Gate (`run-live-call-gate.sh`, `.maestro/itg-t9-reply-line.yaml`).
+  - The proof server passes the REAL `ReplyIntentsService` (0233's capability read and writer over the gate's throwaway
+    database, Personal Replay launched there) to the REAL live-call reply service.
+  - The REAL `ReplyIntentsController` answers the phone's open and preference routes.
+  - `POST /proof/reply-marker` makes the next synthetic reply end with a REPLAY action and a grounded preference.
+- The case checks three moments: the reply line during the call, after the end, and the save.
+- A `FAIL` turns the gate red.
+- **Deviation from Task 9 §18.5.** It runs last, on its own call, after the touch checks, and not straight after ITG-03,
+  so ITG-04's J3 and the UT checks keep their order.
+- **Workflow.** The gate's live-call step allows 40 minutes (30 before; the last run took 18.5 min). The job's 90 is unchanged.
+- **Contract.** `intel-live-01-ios-targeted-gate-contract.test.mjs` pins the case, with 12 planted regressions. The
+  mobile proof world's forwarding has 4 tests.
+
+### 21.5 CI on `c953b3f0`, and what this change does about it
+
+- **iOS Targeted Gate (live call):** PASS (ITG-01 … 09; ITG-03 after the recovery above).
+- **verify-api:** FAIL, at `live-call-reply-intents.t91-x2.spec.ts` X2-01 (the warm-up's first-request path). It is
+  corrected here: X2-01 makes a warm-up turn first. **VAL-01** failed as its consequence.
+- **iOS World gate, iPhone 17 en and ar:** FAIL with every Maestro case NOT TESTED.
+  - Maestro launches timed out (`exit 124`) and the gate outlived its step time.
+  - XCUITest passed, and iPhone SE / 16e passed.
+  - This change touches no World code. The same runner flake appears on Task 9's runs. It is recorded, not waived, and lies within `QAN-BL-CI-04`'s existing
+    scope (Maestro hangs that leave cases NOT TESTED); no new item.
+- Android, the mobile contract gate, both release builds and the simulator boot smokes: PASS.
+
+### 21.6 Cost and performance
+
+- **Ledger:** USD **1.721999 of 2.00** settled. Phase A is 0.074933 of 0.10; phase B is 1.647067 of 1.90.
+  - 995 attempts; no halt.
+  - `haltHistory` keeps both stops.
+  - Events: `RESUMPTION_V14`, `RESUMPTION_CLOSURE`, `CAPS_CLOSURE`, `CAPS_CLOSURE_R2` and `CAPS_CLOSURE_R3`:
+    - R2 raised phase B's Luna attempt bound from 150 to 180, with USD unchanged.
+    - R3 moved 0.35 of phase A's unused subcap to phase B (A 0.45 → 0.10, B 1.55 → 1.90) for the C02 recheck. The 2.00
+      total and every settled figure are unchanged.
+- **This directive: USD 1.193266.**
+  - 0.417086 of it is the guard's conservative full reservation for c0304's 55 `429`s. The provider bills no refused
+    request.
+  - Since `CAPS_CLOSURE`, a `429` settles at 0 (`unbilled: http-429`).
+  - By run: c0102 0.228067, c0304 0.531414, c0304b 0.090229, c0304c 0.073995, c0304d 0.084872, lines 0.013553,
+    replay-said 0.034981, truncation 0.000887, c02r 0.135267.
+- **Latency, one call at a time (c0102):**
+  - commit → first release: p50 1.0 s, p95 2.2 s;
+  - commit → first audio: p50 1.7 s, p95 4.1 s;
+  - underrun: 0.
+- **Two calls (c0304d):** first release p50 0.95 s; first audio p50 2.0 s, p95 7.5 s.
+
+### 21.7 Verification on the closing tree
+
+- `apps/api`:
+  - `tsc --noEmit` is clean for `tsconfig.json` and `tsconfig.scripts.json`;
+  - full Jest: **403 / 403 suites; 8 963 passed, 1 skipped**.
+- **Root contracts** (`node --test tests/*.test.mjs`): **1 976 / 1 976**, the forward-safety mirror included.
+- **Mobile:** `s806cp3-proof-world.test.ts`, 4 / 4.
+- `npm run test:task-closure-governance-contract`: 25 / 25 on the final documentation; the root contracts above (1 976 / 1 976) ran on the final tree, documentation included.
+- **Targeted suites:**
+  - the rate admission, 5 / 5;
+  - `call-reply.spec.ts`, including the two-calls quota tests (strict order and no gap with room; at most 6 refusals
+    under a quota of 8, with no recovery line);
+  - Gemini elapsed recovery, G0 – G6b;
+  - X2-01 (CI's verify-api failure), corrected.
+- **Not rerun** (the Product Owner's instruction): passing suites and paid cases this change did not affect.
+
+### 21.8 Backlog (BG-08), effective from the merge of this pull request
+
+| Item | Disposition | Why |
+| --- | --- | --- |
+| `QAN-BL-VOICE-14` | **CLOSED — TOMBSTONE** | Structural end of the reply. The spec replays both captured outputs. 0 internal text heard in every real run since (c0102, c0304b–d, C05). |
+| `QAN-BL-VOICE-15` | **CLOSED — TOMBSTONE** | The Product Owner kept 320 + 704 as the trial setting (this directive). A validated action survives a malformed tail. The real-provider rerun keeps the meaning: 7 / 8, then the 5 action cases; C04#4's draft is kept. The value stays a governed setting. |
+| `QAN-BL-VOICE-16` | **CLOSED — TOMBSTONE** | Control and audio bounds are separate and derived. The reconnect held under load on the iOS simulator (ITG-03, `c953b3f0`, no `4005`). |
+| `QAN-BL-CI-11` | **CLOSED — TOMBSTONE** | `55f0e1b6`, with its contract and 7 negatives. ITG-09 PASSED on this pull request's head. |
+| `QAN-BL-VOICE-09` | **CLOSED — TOMBSTONE** | LC-05 at the maximum length whatever the connection did (§2, §4.4, §17); proven by the real server order's tests. |
+| `QAN-BL-VOICE-10` | **stays open**: owner → `UNASSIGNED`, status → `OPEN — UNASSIGNED`, still a release-readiness blocker | Delivered: F-01, visible failure classes, reduced bursts and retry amplification without harming first audio or barge-in, and breaker recovery. Open: "the capacity framework is confirmed before release". About 12 requests a minute serves one call, not two, and raising it is a quota decision this directive excluded. |
+| `QAN-BL-VOICE-12` | stays open: owner → `UNASSIGNED`, `OPEN — UNASSIGNED` | Its exit needs the Product Owner's decision on the intended behaviour and a physical-phone proof; neither was in this directive. |
+| `QAN-BL-VOICE-13` | stays open: owner → `UNASSIGNED`, `OPEN — UNASSIGNED` | Implemented and unit-proven, and the log collector is repaired. A first socket closed before HELLO was not observed on the simulator, so the proof under load is still missing. |
+| `QAN-BL-AI-10` (new) | admitted, `MEDIUM`, `OPEN — UNASSIGNED` | §21.3: two Replay field shapes the real model writes are refused. Safe, but the reply announces a Replay that is not prepared. |
+
+Task 9's C-1 and C-2 are discharged: C-1 ran (§21.3), and C-2's `ITG-T9` is in the gate (§21.4).
+
+### 21.9 Remaining limits
+
+- **Concurrent calls exceed this project's Gemini TTS capacity** (about 12 requests a minute). Two calls at once lose
+  sentences to the recovery line (16 of 24 turns in c0304d). It is fair and never silent, but not whole. More capacity
+  (the provider quota or a provisioned throughput) is the Product Owner's decision (`QAN-BL-VOICE-10`).
+- The 320 + 704 setting is a trial value.
+- `QAN-BL-AI-10`: the two Replay field shapes.
+- The iOS World gate's iPhone 17 Maestro launch timeouts (§21.5; `QAN-BL-CI-04`).
+- Unchanged: `QAN-BL-INTEL-07` (not worked on); the AI cost audit not opened (§21.6 is its data); INTEL-SEMANTIC-REVIEW-01
+  and the earlier Replay, analysis and map decisions untouched; Task 10 not started.
