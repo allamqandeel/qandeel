@@ -25,7 +25,10 @@ const ROOT = 'apps/mobile/src/voice-call/__validation__/S806Cp3ProofRoot.tsx';
 const PROBE = 'apps/mobile/src/voice-call/__validation__/s806cp3-attention-probe.ts';
 const TRACE = 'apps/mobile/src/voice-call/__validation__/s806cp3-call-trace.ts';
 const CHECKS = 'scripts/ios-targeted-gate/attention-checks.mjs';
-const FLOWS = ['itg-call-launch.yaml', 'itg-call-tap.yaml', 'itg-call-visible.yaml', 'itg-call-gone.yaml'];
+const FLOWS = ['itg-call-launch.yaml', 'itg-call-tap.yaml', 'itg-call-visible.yaml', 'itg-call-gone.yaml', 'itg-t9-reply-line.yaml'];
+// RECOVERY-01 Task 9 (ITG-T9; Task 9 record §18.5): the reply line's case, its proof-world forwarding and its flow.
+const PROOF_WORLD = 'apps/mobile/src/voice-call/__validation__/s806cp3-proof-world.ts';
+const T9_FLOW = 'apps/mobile/.maestro/itg-t9-reply-line.yaml';
 const CASES = ['ITG-01', 'ITG-02', 'ITG-03', 'ITG-07', 'ITG-08', 'ITG-04', 'ITG-09', 'ITG-05', 'ITG-06'];
 
 const tree = () => ({
@@ -38,6 +41,7 @@ const tree = () => ({
   probe: read(PROBE),
   trace: read(TRACE),
   checks: read(CHECKS),
+  proofWorld: read(PROOF_WORLD),
   flows: FLOWS.map((f) => read(`apps/mobile/.maestro/${f}`)).join('\n---\n'),
 });
 
@@ -47,7 +51,7 @@ function prPaths(workflow) {
   return block ? [...block[1].matchAll(/-\s+'([^']+)'/gu)].map((m) => m[1]) : [];
 }
 
-export function violations({ gate, runner, world, server, flows, commands, root, probe, checks, trace }) {
+export function violations({ gate, runner, world, server, flows, commands, root, probe, checks, trace, proofWorld }) {
   const out = [];
   const s = server;
   const paths = prPaths(gate);
@@ -78,7 +82,14 @@ export function violations({ gate, runner, world, server, flows, commands, root,
   if (!/half_state === "COMPLETE"/u.test(r) || !/\["USER", "QANDEEL"\]\.every/u.test(r)) out.push('ITG-05 does not require both tracks settled');
   if (!/end_reason === "USER_ENDED"/u.test(r)) out.push('ITG-04 does not require USER_ENDED');
   // PO 2026-11-25, option 1: ONE recorded repeat of ITG-03's spoken turn, only after a server-confirmed loss before PLAYED_OUT.
-  if ((r.match(/-X POST "\$SERVER\/proof\/speak\?/gu) ?? []).length !== 2) out.push('ITG-03 arms the stimulus other than once plus the one recovery repeat');
+  // RECOVERY-01 Task 9 (ITG-T9): its own call arms the stimulus once more, so the runner arms it exactly three times: twice
+  // in ITG-03 (its turn and the one recovery repeat) and once in ITG-T9.
+  const speaks = (text) => (code(text).match(/-X POST "\$SERVER\/proof\/speak\?/gu) ?? []).length;
+  const itg03 = runner.slice(runner.indexOf('# ITG-03 — one turn'), runner.indexOf('# ITG-07 — protocol v3'));
+  const t9At = runner.indexOf('\n# ITG-T9 — RECOVERY-01');
+  const itgT9 = t9At >= 0 ? runner.slice(t9At) : '';
+  if (speaks(itg03) !== 2 || speaks(runner) !== 3) out.push('ITG-03 arms the stimulus other than once plus the one recovery repeat');
+  if (speaks(itgT9) !== 1) out.push('ITG-T9 arms the stimulus other than once');
   const lossAt = r.indexOf('if [ "$TURN" -eq 2 ]; then');
   const repeatAt = r.indexOf('wait_turn 120 03-repeat "$BEFORE"');
   const elseAt = r.indexOf('\nelse\n', repeatAt);
@@ -171,6 +182,35 @@ export function violations({ gate, runner, world, server, flows, commands, root,
     if (!s.includes("return { on: process.env.PROOF_PROBE === 'ON',")) out.push('the proof server turns the probe on by default');
     if (!s.includes('if (heldEpochs.has(channel.epoch)) {') || !s.includes('else for (const epoch of openEpochs) heldEpochs.add(epoch);')) out.push('the hold is not limited to the connections open when it was asked');
   }
+  // RECOVERY-01 Task 9 (ITG-T9; Task 9 record §18.5, Task 9.1 record §19.9): the reply line on iOS against the REAL 0233
+  // writer, on a call of its own after every other verdict (it needs two taps), recorded among the cases, read from the
+  // database before the call, before the tap and after it, with each flow phase run once and never repeated.
+  {
+    const t = code(itgT9);
+    if (!/^CASES="[^"\n]* ITG-T9"$/mu.test(r) || !/record ITG-T9 PASS /u.test(t)) out.push('ITG-T9 is not recorded among the cases');
+    if (t9At < 0 || t9At < runner.indexOf('\nui_touch\n') || r.lastIndexOf('\nexit 0\n') < r.indexOf('record ITG-T9 PASS ')) out.push('ITG-T9 does not run after every other verdict');
+    const phases = ['in-call', 'after-end', 'save'].map((p) => t.indexOf(`flow itg-t9-reply-line.yaml t9-${p} -e PHASE=${p} `));
+    if (phases.some((at, i) => at < 0 || (i > 0 && at < phases[i - 1])) || t.split('flow itg-t9-reply-line.yaml ').length !== 4) out.push('ITG-T9 does not run its three phases once each, in order');
+    const at = (s) => t.indexOf(s);
+    const steps = [at('wait_json 10 read_intents t9-01-before '), at('call_command start t9-02-command'), at('-X POST "$SERVER/proof/reply-marker"'),
+      at('wait_json 30 read_intents t9-07-recorded '), at('call_command end t9-08-command'), at('read_intents > "$OUT/host/t9-10-before-tap.json"'),
+      at('flow itg-t9-reply-line.yaml t9-save '), at('wait_json 30 read_intents t9-12-saved ')];
+    if (steps.some((i, k) => i < 0 || (k > 0 && i < steps[k - 1]))) out.push('ITG-T9 does not read the database before its call, after the turn, before the tap and after it');
+    if (!t.includes('s.rows.length === 0 && s.preferences === null') || !t.includes('outcome: "PROPOSED" }])\'')
+      || (t.match(/&& \$T9_PROPOSED && s\.preferences === null/gu) ?? []).length !== 2
+      || !t.includes('outcome: \\"SAVED\\" }])') || !t.includes('s.preferences.replyLength === \\"ALWAYS_BRIEF\\"')) out.push('ITG-T9 does not require nothing saved before the tap and the row SAVED after it');
+    if (!t.includes('[ "$T9_PLAYED" -ne 2 ] || fail ITG-T9 ') || /retry|--repeat/u.test(t)) out.push('ITG-T9 repeats after a flake');
+    const w = code(proofWorld ?? '');
+    if (!w.includes("if (method === 'POST' && REPLY_ACTION_ROUTE.test(path)) return true;") || !/\\\/\(\?:open\|preferences\\\/confirm\)\$\/u;/u.test(w)) {
+      out.push('the proof world does not forward exactly the reply line\'s open and preference confirmation');
+    }
+    if (!s.includes('new IntegratedContextBudgetAssemblerService(telemetry), router, null, replyIntents);') || !/ConversationHistoricalProjectionController, ReplyIntentsController\]/u.test(s)) {
+      out.push('the proof server does not pass the REAL reply intents service to the call reply and serve its REAL controller');
+    }
+    if (!s.includes("@Post('reply-marker')") || !s.includes('`\\n[[act:REPLAY | part: choose]]${said === null ? \'\' : `\\n[[pref:REPLY_LENGTH=ALWAYS_BRIEF | said: ${said}]]`}`')) {
+      out.push('the proof server does not mark the next reply with the part to choose and one grounded preference');
+    }
+  }
   // Run 45601664395 (PO, 2026-11-25): the harness's own load on a runner with no idle CPU and 129 MB free.
   if (/log stream/u.test(r)) out.push('the runner streams the app log during the cases (measured at about a third of a core)');
   if (!/ts-node\/dist\/bin\.js" --transpile-only --project/u.test(r) || !/run: node node_modules\/typescript\/bin\/tsc -p apps\/api\/tsconfig\.scripts\.json --noEmit/u.test(g)) {
@@ -252,6 +292,28 @@ test('the flows tap controls the production call surfaces still carry', () => {
   assert.match(runner, /-e ID=qandeel-call-entry -e WAIT_ID=qandeel-call-rail:end/u);
   assert.match(runner, /-e ID=qandeel-depth-to-conversation -e WAIT_ID=qandeel-call-entry/u);
   assert.match(runner, /flow itg-call-gone\.yaml end /u);
+});
+
+test("ITG-T9's flow reads the reply line's own testIDs and words, and the proof server marks with the parser's own grammar", () => {
+  const flow = read(T9_FLOW);
+  const line = read('apps/mobile/src/reply-action/ReplyActionLine.tsx');
+  const copy = read('apps/mobile/src/reply-action/copy.ts');
+  for (const id of ['qandeel-reply-action-in-call-', 'qandeel-reply-action-open-', 'qandeel-reply-preference-proposed-', 'qandeel-reply-preference-save-', 'qandeel-reply-preference-saved-']) {
+    assert.ok(line.includes(`testID={\`${id}\${id}\`}`) || line.includes(`\`${id}\${id}\``), `the reply line draws ${id}`);
+    assert.ok(flow.includes(`id: ${id}\${TURN}`), `the flow reads ${id}`);
+  }
+  for (const [key, words] of [['choosePart', 'اختيار الجزء لإعادة العرض'], ['savePreference', 'حفظ'], ['preferenceSaved', 'حُفظ في تفضيلات التعامل:'], ['preferenceProposed', 'اقتراح لتفضيلات التعامل:']]) {
+    assert.ok(copy.includes(`${key}: { id: '`) && copy.includes(`ar: '${words}'`), `${key} is «${words}» in the reply line's copy`);
+    assert.ok(code(flow).includes(words), `the flow reads «${words}»`);
+  }
+  assert.match(read('apps/mobile/src/conversation/AnalysisReturnBar.tsx'), /testID="qandeel-depth-to-conversation"/u);
+  assert.ok(!/clearState|retry:|hideKeyboard/u.test(code(flow)), 'the flow clears, retries or hides nothing');
+  assert.match(code(flow), /assertTrue: \$\{PHASE == 'in-call' \|\| PHASE == 'after-end' \|\| PHASE == 'save'\}/u, 'an unknown phase fails instead of passing empty');
+  // The marker the proof server writes is one the ONE parser reads: an action of a known kind and a well-shaped preference.
+  const markup = read('apps/api/src/reply-intents/reply-intent-markup.ts');
+  assert.match(markup, /const OPENERS = \['\[\[act:', '\[\[pref:'\] as const;/u);
+  assert.match(read('apps/api/src/capabilities/qandeel-capability-catalogue.ts'), /part: \{ kind: 'CHOICE', values: \['whole', 'recent', 'topic', 'choose'\], required: true \}/u);
+  assert.match(read('apps/api/src/interaction-preferences/interaction-preferences.types.ts'), /REPLY_LENGTH: \['DEFAULT', 'ALWAYS_BRIEF'\]/u);
 });
 
 test('ITG-04 asserts the approved end (S8B-06 CP3 J3): the call line goes and the Analysis stays; UT-1 taps back to the entry', () => {
@@ -363,6 +425,18 @@ test('each refusal is real: planted regressions are caught', () => {
     ['the settlement dropped', plant('server', 'attentionSettlement: attentionLane ? signallingAttentionSettlement(new CallAttentionRepository(serverApi), attentionLane) : undefined,', '')],
     ['the API re-added to the World gate', plant('world', "      - 'packages/**'\n", "      - 'packages/**'\n      - 'apps/api/**'\n")],
     ['a World gate suite removed', plant('world', 'run: npm run test:cosmos-ios-world-gate-composition-contract', 'run: true')],
+    ['ITG-T9 dropped from the cases', plant('runner', 'ITG-06 ITG-T9"', 'ITG-06"')],
+    ['ITG-T9 not reading the database before the tap', plant('runner', 'read_intents > "$OUT/host/t9-10-before-tap.json"', 'true')],
+    ['ITG-T9 accepting a preference saved before the tap', plant('runner', 's.rows.length === 0 && s.preferences === null', 's.rows.length === 0')],
+    ['ITG-T9 not requiring the row SAVED', plant('runner', 'outcome: \\"SAVED\\" }])', 'outcome: \\"PROPOSED\\" }])')],
+    ['ITG-T9 repeating its turn after a loss', plant('runner', '[ "$T9_PLAYED" -ne 2 ] || fail ITG-T9 ', '[ "$T9_PLAYED" -ne 2 ] || true || fail ITG-T9 ')],
+    ['ITG-T9 a phase repeated', plant('runner', 'FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-save ', 'FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-save -e PHASE=save || FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-save ')],
+    ['ITG-T9 speaking twice', plant('runner', '  if curl -s -m 5 -f -X POST "$SERVER/proof/speak?ms=1500" > "$OUT/host/t9-05-speak.json"', '  curl -s -X POST "$SERVER/proof/speak?ms=1500"\n  if curl -s -m 5 -f -X POST "$SERVER/proof/speak?ms=1500" > "$OUT/host/t9-05-speak.json"')],
+    ['the call reply without the real reply intents service', plant('server', 'router, null, replyIntents);', 'router);')],
+    ['the reply intents controller not served', plant('server', 'ConversationHistoricalProjectionController, ReplyIntentsController]', 'ConversationHistoricalProjectionController]')],
+    ['the reply marker ungrounded', plant('server', '| said: ${said}]]', '| said: anything]]')],
+    ['the proof world not forwarding the confirmation', plant('proofWorld', "  if (method === 'POST' && REPLY_ACTION_ROUTE.test(path)) return true;\n", '')],
+    ['the proof world forwarding every reply action', plant('proofWorld', '\\/(?:open|preferences\\/confirm)$/u;', '\\/.*$/u;')],
   ]) {
     assert.notDeepEqual(violations(mutated), [], `${what} must be refused`);
   }

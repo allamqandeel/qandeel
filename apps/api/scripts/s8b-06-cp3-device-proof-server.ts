@@ -34,6 +34,15 @@
  * frames are never withheld); `/proof/attention` also counts the open subjects per track; and each clock-mark outcome
  * the live-call service signals is recorded (`clock-signal`: operation and outcome only).
  *
+ * RECOVERY-01 Task 9 (ITG-T9; Task 9 record §18.5, Task 9.1 record §19.9): the REAL ReplyIntentsService (0233's
+ * capability read and reply intents ledger, over THIS database) is passed to the REAL LiveCallReplyService, and the REAL
+ * ReplyIntentsController answers the proof person's open / preference routes. The conversation stand-in's history carries
+ * each exchange's `replyIntents` by the ConversationService's own rule. `POST /proof/reply-marker` makes the NEXT
+ * synthetic reply end with `[[act:REPLAY | part: choose]]` and one `[[pref:REPLY_LENGTH=ALWAYS_BRIEF | said: …]]` citing
+ * the words of the scripted recognizer's FINAL that turn answers, so the REAL writer grounds them; `GET /proof/reply-intents`
+ * reads what 0233 recorded for the proof person (kinds, states and outcomes only, never a word). Personal Replay is launched
+ * in THIS throwaway database (the 0169 operator act), so the prepared part is AVAILABLE to the capability read.
+ *
  * Host-only control routes (`/proof/*`, loopback, no bearer) let the operator read the evidence (the call, its exchanges,
  * its tracks), move THIS fixture call's start so its 60 minutes end soon (T-5 / T-1 / MAX_LENGTH), as the CP4 proof, and
  * set THIS throwaway database's realtime capacity (0 for the CAPACITY_FULL case, then back to the shipped 2).
@@ -112,7 +121,13 @@ import { LiveCallAttentionBinding } from '../src/voice/call-turn/live-call-atten
 import { LiveCallConversationBinding } from '../src/voice/call-turn/live-call-conversation.port';
 import { LiveCallTurnEngine, type CallTurnObservation } from '../src/voice/call-turn/live-call-turn.engine';
 import { fakeCallSynthesisRoute } from '../src/voice/call-turn/testing/fake-call-synthesis';
-import { FakeCallRecognizer, numberedCallLines, type FakeCallScript } from '../src/voice/call-turn/testing/fake-call-recognizer';
+import {
+  FakeCallRecognizer, numberedCallLines, type FakeCallFinal, type FakeCallLine, type FakeCallScript,
+} from '../src/voice/call-turn/testing/fake-call-recognizer';
+import { ReplyIntentsController } from '../src/reply-intents/reply-intents.controller';
+import { ReplyIntentsRepository } from '../src/reply-intents/reply-intents.repository';
+import { ReplyIntentsService } from '../src/reply-intents/reply-intents.service';
+import type { ReplyIntentsView } from '../src/reply-intents/reply-intents.types';
 import { CORPUS, type Scenario } from './intel-live-01/corpus';
 import type { RealtimeRecognition } from '../src/voice/live-note/live-voice-note.service';
 import {
@@ -386,7 +401,8 @@ function rpcValue(name: string, v: unknown): unknown {
     return Array.isArray(v) && v.length > 0 && v.every((e) => typeof e === 'string') ? v : v !== null && typeof v === 'object' ? JSON.stringify(v) : v;
   }
   // INTEL-LIVE-01 CP1: 0204's writer takes its events as jsonb (an array of objects), as PostgREST sends any JSON value.
-  if (name === 'server_record_call_attention_evaluation_v1') return v !== null && typeof v === 'object' ? JSON.stringify(v) : v;
+  // RECOVERY-01 Task 9 (ITG-T9): so does 0233's writer its preferences (p_preferences jsonb, an array of objects).
+  if (name === 'server_record_call_attention_evaluation_v1' || name === 'server_record_reply_intents_v1') return v !== null && typeof v === 'object' ? JSON.stringify(v) : v;
   return v !== null && typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : v;
 }
 
@@ -458,6 +474,38 @@ class PgOwnerDataApi {
 type ProofReplyFailure = 'TRANSIENT' | 'PERMANENT' | 'TIMEOUT' | 'SPEECH';
 const proofReplyFailure: { kind: ProofReplyFailure | null } = { kind: null };
 
+/**
+ * RECOVERY-01 Task 9 (ITG-T9): `POST /proof/reply-marker` arms it; the NEXT reply streamed takes it, once. The words its
+ * preference marker cites are the scripted recognizer's latest FINAL, which is the turn that reply answers (kept here,
+ * never logged).
+ */
+const proofReplyMarker: { armed: boolean } = { armed: false };
+const lastScriptedFinal: { text: string | null } = { text: null };
+
+/**
+ * The scripted FINAL's leading words that a marker can cite as they are (0233 grounds them in the turn's own words): whole
+ * words, none carrying a control character, a bracket or the marker's bar, at most 120 characters; null when none.
+ */
+function citableWords(text: string | null): string | null {
+  if (text === null) return null;
+  const words: string[] = [];
+  for (const word of text.trim().split(/\s+/u)) {
+    if (/[\u0000-\u001F\u007F-\u009F<>[\]{}|]/u.test(word) || [...[...words, word].join(' ')].length > 120) break;
+    words.push(word);
+  }
+  const said = words.join(' ');
+  return [...said].length >= 2 ? said : null;
+}
+
+/** The end block the armed reply carries (rule 5b of reply-intent-markup.ts: intent markers, each on its own line). */
+function replyMarkerTail(final: string | null): { text: string; grounded: boolean } {
+  const said = citableWords(final);
+  return {
+    text: `\n[[act:REPLAY | part: choose]]${said === null ? '' : `\n[[pref:REPLY_LENGTH=ALWAYS_BRIEF | said: ${said}]]`}`,
+    grounded: said !== null,
+  };
+}
+
 /** The synthetic DeepSeek: one fixed proof reply per turn, streamed in three pieces (fixture text, not a model's). */
 class SyntheticDeepSeek {
   private k = 0;
@@ -479,6 +527,12 @@ class SyntheticDeepSeek {
     });
     const content = (text: string) => ({ choices: [{ index: 0, delta: { content: text }, finish_reason: null }] });
     const neverAnswers = proofReplyFailure.kind === 'TIMEOUT';
+    // RECOVERY-01 Task 9 (ITG-T9): the armed marker goes to the next reply that is streamed (a failed one is no reply).
+    const marker = proofReplyMarker.armed && !neverAnswers ? replyMarkerTail(lastScriptedFinal.text) : null;
+    if (marker !== null) {
+      proofReplyMarker.armed = false;
+      evidence('reply-marker', { step: 'consumed', reply: k, grounded: marker.grounded });
+    }
     async function* stream(): AsyncGenerator<Record<string, unknown>> {
       // TIMEOUT: no first token ever comes; the router's own first-token bound ends it.
       if (neverAnswers) await wait(600_000);
@@ -488,6 +542,10 @@ class SyntheticDeepSeek {
       yield content(' الصوت الذي تسمعه نغمة مولدة وليس صوت قنديل،');
       await wait(120);
       yield content(' ويمكنك مقاطعتها بالكلام أو بإرسال رسالة مكتوبة في أي وقت.');
+      if (marker !== null) {
+        await wait(120);
+        yield content(marker.text);
+      }
       yield { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] };
       yield { choices: [], usage: { prompt_tokens: 200, completion_tokens: 40 } };
     }
@@ -605,6 +663,9 @@ async function main(): Promise<void> {
     await sql("SELECT * FROM voice_private.set_voice_launch_capability_v1($1, 'ENABLED', 'SATISFIED', 's8b-06-cp3-device-proof', 'local synthetic device proof')", [scope]);
   }
   await serverApi.rpc('server_grant_voice_recording_consent_v1', { p_user_id: PROOF_USER, p_command_id: randomUUID(), p_consent_version: VOICE_CONSENT_V3 });
+  // RECOVERY-01 Task 9 (ITG-T9): Personal Replay launched in THIS throwaway database (0169's operator act, the ONLY way its
+  // gate changes), so a prepared Replay part is AVAILABLE to 0233's capability read. The proof app reaches no Replay route.
+  await sql("SELECT * FROM replay_private.set_replay_launch_capability_v1('PERSONAL_REPLAY', 'ENABLED', 'SATISFIED', 's8b-06-cp3-device-proof', 'local synthetic device proof: ITG-T9')");
 
   // ---------------------------------------------------------------- the composition: real services, three fake providers
   const telemetry = new TelemetryService(correlation);
@@ -618,9 +679,12 @@ async function main(): Promise<void> {
     { build: async () => ({ coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as HypothesisReasoningContextService,
     correlation, telemetry,
   );
+  // RECOVERY-01 Task 9 (ITG-T9): the REAL capability read and reply intents ledger (0233) over THIS database, composed as
+  // ReplyIntentsModule composes it: the owner's reads by the proof bearer, the writer as service_role.
+  const replyIntents = new ReplyIntentsService(new ReplyIntentsRepository(ownerApi, serverApi));
   const replyService = new LiveCallReplyService(binding, ownerApi, new SafetyResponseGateService(), new BehavioralResponsePolicyService(),
     new InteractionPreferencesService({ read: async () => [] } as unknown as InteractionPreferencesRepository), gatherer,
-    new IntegratedContextBudgetAssemblerService(telemetry), router);
+    new IntegratedContextBudgetAssemblerService(telemetry), router, null, replyIntents);
   replyService.onModuleInit();
   // The scripted recognizer: each end of an utterance is the next numbered synthetic line (never the person's words).
   const scenario: Scenario | null = scenarioOf(process.env.PROOF_ATTENTION_SCENARIO);
@@ -633,7 +697,7 @@ async function main(): Promise<void> {
   // INTEL-LIVE-01 CP2: under a corpus scenario, a FINAL answers the scenario segments spoken since the last one (see
   // spokenSegments); any other utterance (`/proof/speak`) the next numbered line, counted across sessions.
   let numberedNext = numberedFrom - 1;
-  const script: FakeCallScript = scenario === null ? numbered : () => {
+  const source: () => FakeCallLine | undefined = scenario === null ? numbered : () => {
     if (spokenSegments.length > 0) {
       const texts = spokenSegments.splice(0);
       evidence('scripted-final', { segments: texts.length, numbered: null });
@@ -642,6 +706,14 @@ async function main(): Promise<void> {
     numberedNext += 1;
     evidence('scripted-final', { segments: 0, numbered: numberedNext });
     return numbered();
+  };
+  // RECOVERY-01 Task 9 (ITG-T9): the latest FINAL's words are kept (in memory only) for the armed reply marker to cite.
+  const script: FakeCallScript = () => {
+    const line = source();
+    const finals: readonly FakeCallFinal[] = line === undefined ? [] : 'text' in line ? [line] : line;
+    const last = finals[finals.length - 1];
+    if (last !== undefined) lastScriptedFinal.text = last.text;
+    return line;
   };
   const recognizer = new FakeCallRecognizer(script, { finalDelayMs: 150 });
   const recognition: RealtimeRecognition = placedRecognition({ openStream: (request) => recognizer.openStream(request) });
@@ -809,14 +881,24 @@ async function main(): Promise<void> {
     // (the newest page: open at the newest end, from its oldest turn when an older page exists).
     const callRows = await notesRepository.sessionFinishedCalls(PROOF_USER, PROOF_SESSION, hasOlder ? iso(page[0].created_at) : null, null);
     const calls = callRows.map((c) => ({ callId: c.call_id, startedAt: iso(c.started_at), endedAt: iso(c.ended_at), endReason: c.end_reason, atMaxLength: c.at_max_length === true })).reverse();
+    // RECOVERY-01 Task 9 (ITG-T9): what a reply prepared rides beside a completed reply, read through the REAL service with
+    // the proof bearer, by ConversationService's own rule: the ACTION only when the reply was heard to the end, a proposed
+    // preference always.
+    const shown = page.map((u) => String(u.id)).filter((id) => bySource.has(id));
+    const intentsBySource = await replyIntents.list(PROOF_BEARER, shown);
     return {
       exchanges: page.map((u) => {
         const reply = bySource.get(String(u.id));
+        const listed: ReplyIntentsView | undefined = intentsBySource.get(String(u.id));
+        const heard = reply !== undefined && (deliveryOf.get(String(reply.id)) ?? 'COMPLETE') === 'COMPLETE';
+        const intents = listed === undefined ? undefined : heard ? listed
+          : listed.preferences.length > 0 ? { action: null, preferences: listed.preferences } : undefined;
         return {
           userTurn: { id: u.id, content: u.content, idempotencyKey: u.idempotency_key, createdAt: iso(u.created_at) },
           replyState: reply ? 'COMPLETED' : u.status === 'FAILED' ? 'FAILED' : 'PENDING',
           assistantTurn: reply ? { id: reply.id, content: reply.content, createdAt: iso(reply.created_at) } : null,
           ...(reply && deliveryOf.has(String(reply.id)) ? { deliveryState: deliveryOf.get(String(reply.id)) } : {}),
+          ...(intents ? { replyIntents: intents } : {}),
         };
       }),
       hasOlder,
@@ -831,7 +913,7 @@ async function main(): Promise<void> {
     async history(@Param('sessionId') sessionId: string, @Query('limit') limit?: string) {
       if (sessionId !== PROOF_SESSION) throw new HttpException('not found', 404);
       const page = await exchanges(Math.min(Number(limit ?? 30) || 30, 100));
-      evidence('history', { exchanges: page.exchanges.length, calls: page.calls?.length ?? 0 });
+      evidence('history', { exchanges: page.exchanges.length, calls: page.calls?.length ?? 0, replyIntents: page.exchanges.filter((e) => 'replyIntents' in e).length });
       return page;
     }
 
@@ -982,6 +1064,38 @@ async function main(): Promise<void> {
       return { kind: proofReplyFailure.kind };
     }
 
+    /**
+     * RECOVERY-01 Task 9 (ITG-T9): the NEXT synthetic reply ends with `[[act:REPLAY | part: choose]]` and one
+     * `[[pref:REPLY_LENGTH=ALWAYS_BRIEF | said: …]]` citing the words of the scripted FINAL it answers (see replyMarkerTail).
+     * Armed once; the reply that takes it records `reply-marker` `consumed`. Nothing is written here.
+     */
+    @Post('reply-marker')
+    replyMarker() {
+      if (proofReplyMarker.armed) throw new HttpException('a reply marker is already armed', 409);
+      proofReplyMarker.armed = true;
+      evidence('reply-marker', { step: 'armed' });
+      return { armed: true };
+    }
+
+    /**
+     * RECOVERY-01 Task 9 (ITG-T9): what 0233 recorded for THIS proof person, each row by its exchange's USER turn and the
+     * call it belongs to: the action's kind, part, state and resolution, and each preference's field, value and outcome
+     * (closed enumerations; the cited words are never kept by 0233), and the person's Interaction Preferences record.
+     */
+    @Get('reply-intents')
+    async replyIntentsRead() {
+      const rows = await sql(`SELECT r.source_turn_id AS "sourceTurnId", ct.call_id AS "callId", r.action_kind AS "actionKind",
+          r.action_params ->> 'part' AS part, r.action_state AS "actionState", r.resolution, r.action_not_prepared AS "notPrepared",
+          r.preference_version AS "preferenceVersion",
+          coalesce((SELECT jsonb_agg(jsonb_build_object('field', x.e ->> 'field', 'value', x.e ->> 'value', 'outcome', x.e ->> 'outcome') ORDER BY x.n)
+                      FROM jsonb_array_elements(r.preference_outcomes) WITH ORDINALITY x(e, n)), '[]'::jsonb) AS preferences
+          FROM public.qandeel_reply_intents r LEFT JOIN public.conversation_call_turns ct ON ct.turn_id = r.source_turn_id
+          WHERE r.user_id = $1 ORDER BY r.created_at, r.source_turn_id`, [PROOF_USER]);
+      const record = (await sql(`SELECT reply_length AS "replyLength", reply_language AS "replyLanguage", humour, explanation_style AS "explanationStyle",
+          version FROM public.interaction_preferences WHERE user_id = $1`, [PROOF_USER]))[0] ?? null;
+      return { rows, preferences: record, markerArmed: proofReplyMarker.armed };
+    }
+
     /** INTEL-LIVE-01 CP2: cuts every live-call socket now (a network loss); the phone resumes on a new connection. */
     @Post('drop')
     drop() {
@@ -1090,8 +1204,11 @@ async function main(): Promise<void> {
 
   @Module({
     controllers: [LiveCallTruthController, VoiceNotesController, ProofConversationController, ProofControlController,
-      ConversationTemporalController, ConversationHistoricalProjectionController],
+      ConversationTemporalController, ConversationHistoricalProjectionController, ReplyIntentsController],
     providers: [
+      // RECOVERY-01 Task 9 (ITG-T9): the REAL reply intents controller (open, dismiss, the preference confirm / dismiss)
+      // over the same service the call reply records through.
+      { provide: ReplyIntentsService, useValue: replyIntents },
       // R2: the REAL temporal and historical-projection controllers, over the owner's channel, as the API composes them.
       { provide: TemporalDeliveryRepository, useValue: observed('temporal', new TemporalDeliveryRepository(ownerApi)) },
       { provide: HistoricalProjectionRepository, useValue: observed('historical-projection', new HistoricalProjectionRepository(ownerApi)) },

@@ -186,7 +186,9 @@ jobs:
           cp -R "$RUNNER_TEMP/maestro-dist/maestro/." "$HOME/.maestro/"
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Prove the live call on the iOS simulator
-        timeout-minutes: 30
+        # RECOVERY-01 Task 9.1 (closure): 30 -> 40 for ITG-T9, a call of its own after the UI touch checks (about 3 - 6 min);
+        # the last run of this step took 18.5 min. The job keeps its 90 min.
+        timeout-minutes: 40
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
         run: bash scripts/ios-targeted-gate/run-live-call-gate.sh "$IOS_APP_PATH" "$RUNNER_TEMP/itg" "$IOS_SIM_UDID"

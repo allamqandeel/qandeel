@@ -1,0 +1,70 @@
+# RECOVERY-01 Task 9 (record §18.5, BG-10; Task 9.1 record §19.9) — iOS Targeted Gate case ITG-T9: the reply line beneath
+# a live-call reply, against the REAL 0233 writer of the proof server. VALIDATION ONLY. Driven by
+# scripts/ios-targeted-gate/run-live-call-gate.sh, once per PHASE, with the gate's database read between the phases:
+#   in-call    during the call, once the reply has played out: the door back to the Conversation (a tap, when the call
+#              left the reader on the Analysis), then the QUIET
+#              in-call line (never a control) naming the prepared part, «جاهز بعد المكالمة: اختيار الجزء لإعادة العرض»
+#   after-end  after End (the end command, no touch): the reply line with «اختيار الجزء لإعادة العرض», the proposed
+#              preference and «حفظ»; nothing is said saved yet
+#   save       a tap on «حفظ»; «حُفظ في تفضيلات التعامل:» appears only with the server's answer, and «حفظ» goes
+# Every string and testID is the reply line's own (apps/mobile/src/reply-action/ReplyActionLine.tsx, copy.ts). It never
+# retries, clears no state and hides nothing. Input: PREFIX, PHASE, TURN (the exchange's USER turn id), SHOT.
+appId: com.qandeel.mobile
+---
+- assertTrue: ${PHASE == 'in-call' || PHASE == 'after-end' || PHASE == 'save'}
+- runFlow:
+    when:
+      true: ${PHASE == 'in-call'}
+    commands:
+      # The call opens on the Analysis (G1.2): its door back to the Conversation, where the line is drawn.
+      - runFlow:
+          when:
+            visible:
+              id: qandeel-depth-to-conversation
+          commands:
+            - tapOn:
+                id: qandeel-depth-to-conversation
+      - extendedWaitUntil:
+          visible:
+            id: qandeel-reply-action-in-call-${TURN}
+            text: ".*اختيار الجزء لإعادة العرض.*"
+          timeout: 60000
+      - assertNotVisible:
+          id: qandeel-reply-action-open-${TURN}
+      - assertNotVisible:
+          id: qandeel-reply-preference-save-${TURN}
+- runFlow:
+    when:
+      true: ${PHASE == 'after-end'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: qandeel-reply-action-open-${TURN}
+            text: "اختيار الجزء لإعادة العرض"
+          timeout: 60000
+      - assertVisible:
+          id: qandeel-reply-preference-proposed-${TURN}
+          text: "اقتراح لتفضيلات التعامل:.*"
+      - assertVisible:
+          id: qandeel-reply-preference-save-${TURN}
+          text: "حفظ"
+      - assertNotVisible:
+          id: qandeel-reply-preference-saved-${TURN}
+      - assertNotVisible:
+          id: qandeel-reply-action-in-call-${TURN}
+- runFlow:
+    when:
+      true: ${PHASE == 'save'}
+    commands:
+      - assertNotVisible:
+          id: qandeel-reply-preference-saved-${TURN}
+      - tapOn:
+          id: qandeel-reply-preference-save-${TURN}
+      - extendedWaitUntil:
+          visible:
+            id: qandeel-reply-preference-saved-${TURN}
+            text: "حُفظ في تفضيلات التعامل:.*"
+          timeout: 30000
+      - assertNotVisible:
+          id: qandeel-reply-preference-save-${TURN}
+- takeScreenshot: ${PREFIX}-${SHOT}

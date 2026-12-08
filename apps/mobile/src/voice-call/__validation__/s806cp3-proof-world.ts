@@ -32,9 +32,20 @@ export const S806CP3_PROOF_CONFIG: MobilePublicConfig = Object.freeze({
 
 const respond = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
-/** The routes the proof server answers: the call, its truth, the voice capability, the history and written turns, and the Analysis's reads. */
+/**
+ * RECOVERY-01 Task 9 (ITG-T9): a reply's prepared action opened, and the preferences it proposed confirmed, by the proof
+ * server's REAL reply intents controller (the reply line's own client, `reply-action-api.ts`). What a reply prepared is
+ * read with the history (`replyIntents`), which the proof server already answers.
+ */
+const REPLY_ACTION_ROUTE = /^\/qandeel-actions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:open|preferences\/confirm)$/u;
+
+/**
+ * The routes the proof server answers: the call, its truth, the voice capability, the history and written turns, the
+ * Analysis's reads, and a reply's prepared action and proposed preferences (open, confirm).
+ */
 function served(path: string, method: string): boolean {
   if (path.startsWith('/voice/')) return true;
+  if (method === 'POST' && REPLY_ACTION_ROUTE.test(path)) return true;
   const session = `/conversation/sessions/${S806CP3_PROOF_SESSION}`;
   if (method === 'GET' && (path === `${session}/temporal` || path.startsWith(`${session}/temporal/`) || path === `${session}/historical-projection`)) return true;
   return path === `${session}/turns` && (method === 'GET' || method === 'POST');
