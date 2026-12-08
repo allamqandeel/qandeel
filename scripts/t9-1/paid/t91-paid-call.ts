@@ -351,6 +351,14 @@ interface TurnRow {
   heardIsPrefixOfReleased: boolean | null; markupInHeard: boolean;
 }
 
+/**
+ * A turn has stalled when nothing progresses for this long: above the product's own longest legitimate silence (the 15 s
+ * generation ceiling before a recovery line; a later speech segment's 7 s retry budget, which pacing keeps ahead of
+ * playback). RUNAWAY_MS is the harness's backstop only.
+ */
+const TURN_STALL_MS = 20_000;
+const RUNAWAY_MS = 600_000;
+
 class CallDriver {
   readonly store = new InMemoryCallTurnStore();
   readonly channel: FakeCallTurnChannel;
@@ -366,6 +374,7 @@ class CallDriver {
   readonly bargeInAt = new Map<number, { at: number; packets: number; outcome: string }>();
   readonly underrun = new Map<number, number>();
   readonly played = new Map<number, number>();
+  readonly playFailure = new Map<number, 'stalled' | 'runaway'>();
   private readonly commitWaiters: Array<(k: number) => void> = [];
 
   constructor(private readonly world: World, readonly conv: Conversation) {
@@ -432,11 +441,22 @@ class CallDriver {
     }
   }
 
-  async playUntil(k: number, condition: () => boolean, limitMs = 60_000): Promise<boolean> {
+  /**
+   * Task 9.1 closure (PO Final Closure Directive §2): plays reply k in real time until `condition`. It fails only when the
+   * turn stops PROGRESSING - no packet arrives and none plays for `stallMs` (a stall, a fault, an unfinished playout) -
+   * never because the reply is long: how long QANDEEL speaks is the conversation's, not a timer's. RUNAWAY_MS is only the
+   * harness's backstop against a reply that never ends (it is not a duration policy). The reason is kept in `playFailure`.
+   */
+  async playUntil(k: number, condition: () => boolean, stallMs = TURN_STALL_MS): Promise<boolean> {
     const t0 = Date.now();
+    let progressAt = t0;
+    let seen = -1;
     for (let i = 0; ; i += 1) {
       if (condition()) return true;
-      if (Date.now() - t0 > limitMs) return false;
+      const progress = this.audioOf(k).length + (this.played.get(k) ?? 0);
+      if (progress !== seen) { seen = progress; progressAt = Date.now(); }
+      if (Date.now() - progressAt > stallMs) { this.playFailure.set(k, 'stalled'); return false; }
+      if (Date.now() - t0 > RUNAWAY_MS) { this.playFailure.set(k, 'runaway'); return false; }
       this.playTick(k);
       await sleep(t0 + (i + 1) * 20 - Date.now());
     }
@@ -495,8 +515,8 @@ async function runConversation(world: World, conv: Conversation): Promise<{ rows
       const t0 = Date.now();
       await call.playUntil(k, () => call.endAt.has(k) || (call.firstAudioAt.has(k) && Date.now() - Math.max(t0, call.firstAudioAt.get(k)!) >= 600), 30_000);
     } else {
-      const ended = await call.playUntil(k, () => call.endAt.has(k), 60_000);
-      if (!ended) { stop(`integrity:turn-never-ended:${conv.id}#${k}`); }
+      const ended = await call.playUntil(k, () => call.endAt.has(k));
+      if (!ended) { stop(`integrity:turn-${call.playFailure.get(k) ?? 'stalled'}:${conv.id}#${k}`); }
       await sleep(300);
     }
     previous = k; previousTag = line.tag;

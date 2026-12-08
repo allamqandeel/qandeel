@@ -46,11 +46,36 @@ const dgram = require('node:dgram');
 const LUNA = Object.freeze({ input: 0.10, cachedInput: 0.01, cacheWrite: 0.125, output: 0.50 });
 const TTS = Object.freeze({ input: 1.00, audio: 18.00, audioTokensPerSecond: 25 });
 const HARD_CAP_USD = 2.00;
-const SUBCAP_USD = Object.freeze({ A: 0.75, B: 1.25 });
+const SUBCAP_USD_V13 = Object.freeze({ A: 0.75, B: 1.25 });
+// CLOSURE (Final Closure Directive §4/§5; documented before execution): the USD subcaps are redistributed, the 2.00 total
+// unchanged - A 0.75 -> 0.45 (A had spent 0.039064; its remaining work, Replay `said` and five short cases, needs < 0.05),
+// B 1.25 -> 1.55 (B reached its subcap on the concurrent pair, mostly through 429 answers settled at their reservations).
+// From then on a 429 answer (RESOURCE_EXHAUSTED: nothing generated, not billed) is settled at 0, marked `unbilled`; every
+// earlier settlement stays as recorded. Written once as the event CAPS_CLOSURE, only with --closure-caps.
+const SUBCAP_USD_CLOSURE = Object.freeze({ A: 0.45, B: 1.55 });
+let SUBCAP_USD = SUBCAP_USD_V13;
 const ATTEMPT_CAP_V13 = Object.freeze({ A: Object.freeze({ luna: 300, tts: 0 }), B: Object.freeze({ luna: 150, tts: 400 }) });
 const ATTEMPT_CAP = Object.freeze({ A: Object.freeze({ luna: 330, tts: 0 }), B: Object.freeze({ luna: 120, tts: 400 }) });
+// CLOSURE: the attempt caps are runaway bounds, not budget (the USD caps above are). Sized to the closure's remaining work:
+// phase B Luna back to its v1.3 150 (the concurrent pair again, 24 turns, plus the recovery lines), speech 400 -> 520.
+const ATTEMPT_CAP_CLOSURE = Object.freeze({ A: Object.freeze({ luna: 330, tts: 0 }), B: Object.freeze({ luna: 150, tts: 520 }) });
+// CLOSURE R2 (same day): the three C03 ∥ C04 runs the 429 fix needed used phase B's Luna attempts (146 / 150); one more
+// pair (24 turns) needs 180. Runaway bound only; the USD caps are unchanged. Written once as CAPS_CLOSURE_R2 (--closure-caps2).
+const ATTEMPT_CAP_CLOSURE_R2 = Object.freeze({ A: Object.freeze({ luna: 330, tts: 0 }), B: Object.freeze({ luna: 180, tts: 520 }) });
+// CLOSURE R3 (same day, the Product Owner's follow-up: re-verify C02#3 after the segment-timeout correction): phase A's
+// remaining work is done (USD 0.074933 settled), so 0.35 of its unused subcap moves to phase B. The 2.00 total, the ledger
+// and every settled figure are unchanged; no new budget. Phase B's runaway bounds grow by one conversation (C02, 12 turns).
+// Written once as CAPS_CLOSURE_R3 (--closure-caps3).
+const SUBCAP_USD_CLOSURE_R3 = Object.freeze({ A: 0.1, B: 1.9 });
+const ATTEMPT_CAP_CLOSURE_R3 = Object.freeze({ A: Object.freeze({ luna: 330, tts: 0 }), B: Object.freeze({ luna: 200, tts: 580 }) });
+let ACTIVE_ATTEMPT_CAP = ATTEMPT_CAP;
 const V14_AUTHORITY = 'PO Directive v1.4 (2026-12-08) §7: Task 9.1 corrective execution; same ledger, no reset, no new budget';
 const AUTH_CAP = 60;
+// CLOSURE RESUMPTION (the Product Owner's Task 9.1 Final Closure Directive, 2026-12-08, §4): the SAME ledger and caps, no reset,
+// no new budget (USD 1.471267 left at the v1.4 stop). The v1.4 stop of phase B ("stop:integrity:turn-never-ended:C01#6",
+// after attempt 504) is kept in haltHistory; the resumption is a NEW event (events[]), written once, only with
+// --closure-resume. The harness's liveness condition it stopped on is corrected (progress, not playout length) before it.
+const CLOSURE_AUTHORITY = 'PO Task 9.1 Final Closure Directive (2026-12-08) §4: resume the stopped validation; same ledger, no reset, no new budget';
 // Addendum v1.3-A item A (the Replay `said` check, stage replay-said, phase A only): Task 9's text cases run on the PRODUCTION
 // text route (FAST: 1 024 answer tokens + OpenAI's 25 000 reasoning reserve at effort low = 26 024), which no other stage uses.
 const REPLAY_SAID = process.env.T91_STAGE === 'replay-said';
@@ -96,6 +121,8 @@ if (fs.existsSync(statePath)) {
   ledger = JSON.parse(fs.readFileSync(statePath, 'utf8'));
   if (ledger.schema !== 'T91_PAID_LEDGER_V1') throw new Error('T91_PAID_GUARD: the state is not a Task 9.1 ledger');
   if (ledger.mode !== MODE) throw new Error(`T91_PAID_GUARD: the ledger belongs to a ${ledger.mode} run, not ${MODE}`);
+  if (JSON.stringify(ledger.subcapUsd) === JSON.stringify(SUBCAP_USD_CLOSURE)) SUBCAP_USD = SUBCAP_USD_CLOSURE;
+  else if (JSON.stringify(ledger.subcapUsd) === JSON.stringify(SUBCAP_USD_CLOSURE_R3)) SUBCAP_USD = SUBCAP_USD_CLOSURE_R3;
   if (ledger.hardCapUsd !== HARD_CAP_USD || JSON.stringify(ledger.subcapUsd) !== JSON.stringify(SUBCAP_USD)) throw new Error('T91_PAID_GUARD: the ledger caps differ from the authorized caps');
   const resumed = (ledger.events ?? []).some((e) => e.type === 'RESUMPTION_V14' || e.type === 'CREATED_V14');
   if (!resumed) {
@@ -110,8 +137,47 @@ if (fs.existsSync(statePath)) {
     }];
     ledger.halted = { A: null, B: null };
     ledger.attemptCap = ATTEMPT_CAP;
+  } else if (JSON.stringify(ledger.attemptCap) === JSON.stringify(ATTEMPT_CAP_CLOSURE) && SUBCAP_USD === SUBCAP_USD_CLOSURE) {
+    ACTIVE_ATTEMPT_CAP = ATTEMPT_CAP_CLOSURE;
+    if (process.env.T91_CLOSURE_CAPS2 === '1') {
+      ledger.events = [...(ledger.events ?? []), { type: 'CAPS_CLOSURE_R2', at: new Date().toISOString(), authority: 'PO Task 9.1 Final Closure Directive (2026-12-08) §4/§5: attempt bound only, USD caps unchanged',
+        priorAttemptCap: ledger.attemptCap, attemptCap: ATTEMPT_CAP_CLOSURE_R2, settledUsdAt: { ...ledger.settledUsd }, attemptsAt: ledger.attempts.length }];
+      ledger.attemptCap = ATTEMPT_CAP_CLOSURE_R2;
+      ACTIVE_ATTEMPT_CAP = ATTEMPT_CAP_CLOSURE_R2;
+    }
+  } else if (JSON.stringify(ledger.attemptCap) === JSON.stringify(ATTEMPT_CAP_CLOSURE_R2) && SUBCAP_USD === SUBCAP_USD_CLOSURE) {
+    ACTIVE_ATTEMPT_CAP = ATTEMPT_CAP_CLOSURE_R2;
+    if (process.env.T91_CLOSURE_CAPS3 === '1') {
+      if (ledger.settledUsd.A > SUBCAP_USD_CLOSURE_R3.A) throw new Error('T91_PAID_GUARD: phase A already spent more than its R3 subcap');
+      ledger.events = [...(ledger.events ?? []), { type: 'CAPS_CLOSURE_R3', at: new Date().toISOString(), authority: 'PO Task 9.1 closure follow-up (2026-12-08): re-verify C02#3; same 2.00 total, no additional budget',
+        priorSubcapUsd: SUBCAP_USD_CLOSURE, subcapUsd: SUBCAP_USD_CLOSURE_R3, priorAttemptCap: ledger.attemptCap, attemptCap: ATTEMPT_CAP_CLOSURE_R3, settledUsdAt: { ...ledger.settledUsd }, attemptsAt: ledger.attempts.length }];
+      ledger.subcapUsd = SUBCAP_USD_CLOSURE_R3;
+      ledger.attemptCap = ATTEMPT_CAP_CLOSURE_R3;
+      SUBCAP_USD = SUBCAP_USD_CLOSURE_R3;
+      ACTIVE_ATTEMPT_CAP = ATTEMPT_CAP_CLOSURE_R3;
+    }
+  } else if (JSON.stringify(ledger.attemptCap) === JSON.stringify(ATTEMPT_CAP_CLOSURE_R3) && SUBCAP_USD === SUBCAP_USD_CLOSURE_R3) {
+    ACTIVE_ATTEMPT_CAP = ATTEMPT_CAP_CLOSURE_R3;
   } else if (JSON.stringify(ledger.attemptCap) !== JSON.stringify(ATTEMPT_CAP)) {
     throw new Error('T91_PAID_GUARD: the ledger caps differ from the authorized caps');
+  }
+  if (process.env.T91_CLOSURE_CAPS === '1' && SUBCAP_USD === SUBCAP_USD_V13) {
+    if (ledger.settledUsd.A > SUBCAP_USD_CLOSURE.A) throw new Error('T91_PAID_GUARD: phase A already spent more than its closure subcap');
+    ledger.events = [...(ledger.events ?? []), { type: 'CAPS_CLOSURE', at: new Date().toISOString(), authority: 'PO Task 9.1 Final Closure Directive (2026-12-08) §4: same 2.00 total, no additional budget',
+      priorSubcapUsd: SUBCAP_USD_V13, subcapUsd: SUBCAP_USD_CLOSURE, priorAttemptCap: ledger.attemptCap, attemptCap: ATTEMPT_CAP_CLOSURE, settledUsdAt: { ...ledger.settledUsd }, attemptsAt: ledger.attempts.length, unbilled429: true }];
+    ledger.subcapUsd = SUBCAP_USD_CLOSURE;
+    ledger.attemptCap = ATTEMPT_CAP_CLOSURE;
+    ACTIVE_ATTEMPT_CAP = ATTEMPT_CAP_CLOSURE;
+    SUBCAP_USD = SUBCAP_USD_CLOSURE;
+  }
+  if (process.env.T91_CLOSURE_RESUME === '1' && !(ledger.events ?? []).some((e) => e.type === 'RESUMPTION_CLOSURE')) {
+    const at = new Date().toISOString();
+    ledger.haltHistory = [...(ledger.haltHistory ?? []), ...['A', 'B'].filter((p) => ledger.halted[p]).map((p) => ({ phase: p, ...ledger.halted[p] }))];
+    ledger.events = [...(ledger.events ?? []), {
+      type: 'RESUMPTION_CLOSURE', at, authority: CLOSURE_AUTHORITY, priorHalted: { ...ledger.halted }, attemptCap: ledger.attemptCap,
+      settledUsdAtResumption: { ...ledger.settledUsd }, attemptsAtResumption: ledger.attempts.length,
+    }];
+    ledger.halted = { A: null, B: null };
   }
   for (const a of ledger.attempts) {
     if (!a.settled) { a.settled = true; a.actualUsd = a.reservationUsd; a.usageSource = 'unsettled-at-crash'; ledger.settledUsd[a.phase] += a.reservationUsd; }
@@ -182,7 +248,7 @@ const inFlight = { luna: 0, tts: 0, auth: 0 };
 
 function admit(provider, reservationUsd, detail) {
   if (ledger.halted[PHASE]) forbid(`halted:${ledger.halted[PHASE].reason}`);
-  if (countOf(PHASE, provider) >= ATTEMPT_CAP[PHASE][provider]) forbid(`attempt-cap:${PHASE}:${provider}`);
+  if (countOf(PHASE, provider) >= ACTIVE_ATTEMPT_CAP[PHASE][provider]) forbid(`attempt-cap:${PHASE}:${provider}`);
   if (ledger.settledUsd[PHASE] + outstandingUsd(PHASE) + reservationUsd > SUBCAP_USD[PHASE]) forbid(`subcap:${PHASE}`);
   if (totalSettled() + outstandingUsd() + reservationUsd > HARD_CAP_USD) forbid('hard-cap');
   const attempt = { n: ledger.attempts.length + 1, run: run.label, phase: PHASE, provider, startedAt: new Date().toISOString(), ...detail,
@@ -261,7 +327,7 @@ async function lunaFetch(input, init, body, send) {
     let text = ''; try { text = await response.clone().text(); } catch { /* unreadable */ }
     try { const j = JSON.parse(text); attempt.providerError = { type: String(j?.error?.type ?? '').slice(0, 60), code: String(j?.error?.code ?? '').slice(0, 60) }; } catch { /* not JSON */ }
     haltOnStatus(response.status, 'luna', text);
-    settle(null, null);
+    if (response.status === 429 && (SUBCAP_USD === SUBCAP_USD_CLOSURE || SUBCAP_USD === SUBCAP_USD_CLOSURE_R3)) { attempt.unbilled = 'http-429'; settle(null, 0); } else settle(null, null);
     return response;
   }
   if (attempt.stream && /text\/event-stream/iu.test(response.headers.get('content-type') ?? '') && response.body) {
@@ -310,7 +376,7 @@ async function ttsFetch(input, init, body, send) {
     let text = ''; try { text = await response.clone().text(); } catch { /* unreadable */ }
     try { const j = JSON.parse(text); attempt.providerError = { status: String(j?.error?.status ?? '').slice(0, 60), code: int(j?.error?.code) }; } catch { /* not JSON */ }
     haltOnStatus(response.status, 'tts', text);
-    settle(null, null);
+    if (response.status === 429 && (SUBCAP_USD === SUBCAP_USD_CLOSURE || SUBCAP_USD === SUBCAP_USD_CLOSURE_R3)) { attempt.unbilled = 'http-429'; settle(null, 0); } else settle(null, null);
     return response;
   }
   if (!response.body) { settle(null, null); return response; }
@@ -465,7 +531,7 @@ async function selfTest() {
 }
 
 globalThis.__T91_PAID_GUARD__ = Object.freeze({
-  mode: MODE, simulated: SIMULATED, phase: PHASE, hardCapUsd: HARD_CAP_USD, subcapUsd: SUBCAP_USD, attemptCap: ATTEMPT_CAP, ttsUrl: TTS_URL, lunaUrl: LUNA_URL,
+  mode: MODE, simulated: SIMULATED, phase: PHASE, hardCapUsd: HARD_CAP_USD, subcapUsd: SUBCAP_USD, attemptCap: ACTIVE_ATTEMPT_CAP, ttsUrl: TTS_URL, lunaUrl: LUNA_URL,
   ledger: () => ledger, run, selfTest, halt,
   /** Labels an attempt with content-free fields (stage, conversation, turn, kind); never text. */
   annotate: (n, fields) => {

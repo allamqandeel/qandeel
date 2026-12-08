@@ -66,7 +66,7 @@ if (mode === 'paid') {
 }
 const env = {
   ...base, OPENAI_API_KEY: key, OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', MODEL_PROVIDER: 'openai', QANDEEL_VERTEX_TTS_PROJECT: PROJECT,
-  T91_PAID_STATE: ledgerPath ?? join(root, `${mode}-ledger.json`), T91_CASES: cases, ...(process.argv.includes('--v14-resume') ? { T91_V14_RESUME: '1' } : {}), T91_PAID_PHASE: phase, T91_PAID_LABEL: `${stage}${opt('label') ? `-${opt('label')}` : ''}`,
+  T91_PAID_STATE: ledgerPath ?? join(root, `${mode}-ledger.json`), T91_CASES: cases, ...(process.argv.includes('--v14-resume') ? { T91_V14_RESUME: '1' } : {}), ...(process.argv.includes('--closure-resume') ? { T91_CLOSURE_RESUME: '1' } : {}), ...(process.argv.includes('--closure-caps') ? { T91_CLOSURE_CAPS: '1' } : {}), ...(process.argv.includes('--closure-caps2') ? { T91_CLOSURE_CAPS2: '1' } : {}), ...(process.argv.includes('--closure-caps3') ? { T91_CLOSURE_CAPS3: '1' } : {}), T91_PAID_PHASE: phase, T91_PAID_LABEL: `${stage}${opt('label') ? `-${opt('label')}` : ''}`,
   T91_STAGE: stage, T91_OUT: out, T91_ONLY: only, T91_DIAG_FROM: diagFrom, T91_DIAG_T: dT ?? '50', T91_DIAG_L: dL ?? '70', T91_DIAG_C: dC ?? '20', T91_DIAG_K: dK ?? '12',
   TS_NODE_TRANSPILE_ONLY: 'false', ...(mode === 'simulated' ? { T91_PAID_SIMULATED: '1' } : {}),
   ...(stage === 'replay-said' ? { T9_BRAIN_RESULT: join(out, `brain-result-${mode}-replay-said.json`), T9_REPEATS: '2', T9_RENDERINGS: 'FULL',
