@@ -5,7 +5,7 @@ import { LIVE_REPLY_CEILING_MS, LIVE_REPLY_COMPLETION, liveReplyOutputTokens, ty
 
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the OpenAI reply router's configuration, the same bounds the DeepSeek
 // router carries (the Product Owner's measured budgets: Personal FAST 10 s and DEEP 25 s through min(request budget, this
-// ceiling); the live call: 160 tokens and its own whole and first-token bounds, OPENAI_LIVE_CALL below). The output
+// ceiling); the live call: its own bounds, OPENAI_LIVE_CALL below, as Task 9.1 v1.4 §2 sets them). The output
 // bounds are ANSWER bounds; the router adds OpenAI's documented reasoning reserve when the path reasons (`openAIMaxOutputTokens`).
 export const OPENAI_MAX_OUTPUT_TOKENS = { FAST: 1024, DEEP: 2800 } as const satisfies Record<ProcessingPath, number>;
 export const OPENAI_PROVIDER_TIMEOUT_MS = 25_000;

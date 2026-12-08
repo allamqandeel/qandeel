@@ -62,7 +62,7 @@ interface Harness {
   drains: string[];
   /** CTKL-01 (D-CTKL-05): every channel the speech sink was opened with. */
   channels: LiveCallTurnChannel[];
-  connect: (opts?: { userId?: string; tokenExpiresAt?: number; registry?: LiveCallRegistry; timeZone?: string }) => { connection: LiveCallConnection; transport: FakeTransport };
+  connect: (opts?: { userId?: string; tokenExpiresAt?: number; registry?: LiveCallRegistry; timeZone?: string; warmProvider?: () => void }) => { connection: LiveCallConnection; transport: FakeTransport };
 }
 
 function harness(authenticate: (authorization: string) => Promise<{ userId: string }> = async () => ({ userId: USER })): Harness {
@@ -103,6 +103,7 @@ function harness(authenticate: (authorization: string) => Promise<{ userId: stri
         store: authority, media: authority, speech, authenticate, registry: opts.registry ?? registry, clock,
         signal: (op, outcome) => void signals.push(`${op}:${outcome}`),
         analysisKick: (sessionId) => void kicks.push(sessionId),
+        ...(opts.warmProvider ? { warmProvider: opts.warmProvider } : {}),
       }, '', opts.timeZone);
       return { connection, transport };
     },
@@ -902,5 +903,37 @@ describe('RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-16): a slow but answering data
     expect(b.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 1 });
     expect(h.pushedBy.get(`${CALL2}#1`)).toEqual(run(0, 300));
     expect(h.authority.calls.get(CALL2)!.state).toBe('ACTIVE');
+  });
+});
+
+// RECOVERY-01 Task 9.1, Directive v1.4 §5: the call's provider connections are opened when the call starts, never awaited.
+describe('RECOVERY-01 Task 9.1 v1.4 §5: the provider warm-up at call start', () => {
+  it('warms once when the call begins and once when it resumes; nothing before HELLO', async () => {
+    const warmed: number[] = [];
+    const warmProvider = () => void warmed.push(1);
+    const h = harness();
+    const { connection } = h.connect({ warmProvider });
+    expect(warmed).toHaveLength(0);
+    connection.onText(hello());
+    await settle();
+    expect(warmed).toHaveLength(1);
+    await audio(h, connection, 1, 0, 1, 0, 0);
+    connection.onTransportClosed();
+    await settle();
+    const again = h.connect({ warmProvider });
+    again.connection.onText(hello(true));
+    await settle();
+    expect(again.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 2 });
+    expect(warmed).toHaveLength(2);
+  });
+
+  it('a warm-up that throws is never the call’s concern', async () => {
+    const h = harness();
+    const { connection, transport } = h.connect({ warmProvider: () => { throw new Error('no provider configured'); } });
+    connection.onText(hello());
+    await settle();
+    await audio(h, connection, 1, 0, 1, 0, 0);
+    expect(transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 1 });
+    expect(transport.closed).toBeNull();
   });
 });

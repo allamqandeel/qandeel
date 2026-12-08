@@ -59,6 +59,8 @@ export interface CallConnectionDeps {
   readonly analysisKick?: (sessionId: string) => void;
   /** RB-2 / M-2 (protocol v2 only): the instance's clock-mark slots. */
   readonly clockMarks?: LiveCallClockMarks;
+  /** RECOVERY-01 Task 9.1 v1.4 §5: opens the call's provider connections when the call starts; never awaited. */
+  readonly warmProvider?: () => void;
 }
 
 /** The connections this instance holds, by call: a resume here takes over from the older one (it is fenced). */
@@ -375,6 +377,7 @@ export class LiveCallConnection {
       this.epoch = begun.epoch;
       this.phase = 'CONNECTING';
       this.deps.signal('begin', 'success');
+      this.warmProvider();
       this.sendState('CONNECTING');
       this.armLease();
       return;
@@ -407,6 +410,7 @@ export class LiveCallConnection {
     this.epoch = resumed.epoch;
     this.startedAt = resumed.startedAt;
     this.deps.signal('resume', 'success');
+    this.warmProvider();
     if (resumed.callState === 'CONNECTING') {
       this.phase = 'CONNECTING';
       this.sendState('CONNECTING');
@@ -426,6 +430,15 @@ export class LiveCallConnection {
     if (this.phase !== 'ACTIVE') return;
     this.sendState('ACTIVE');
     this.startMarks();
+  }
+
+  /** v1.4 §5: fire and forget; a warm-up that throws is ignored (it is never the call's concern). */
+  private warmProvider(): void {
+    try {
+      this.deps.warmProvider?.();
+    } catch {
+      // ignored
+    }
   }
 
   /** The connection of the same person and phone that holds this call on this instance, if any. */

@@ -59,6 +59,8 @@ export interface LiveCallReplyOutcome {
     readonly retrievedExchanges: number;
     /** In-call retrieval (A1 §4): HIT / NONE / NOT_ASKED, or TIMEOUT / FAILED (skipped without error, counted). */
     readonly retrieval?: 'HIT' | 'NONE' | 'NOT_ASKED' | 'TIMEOUT' | 'FAILED';
+    /** RECOVERY-01 Task 9.1 v1.4 §4: where the turn's capability truth came from (READ / LAST_KNOWN_GOOD / UNREAD). */
+    readonly capabilities?: 'READ' | 'LAST_KNOWN_GOOD' | 'UNREAD';
     readonly estimatedTokens: number;
   };
 }

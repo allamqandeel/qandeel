@@ -101,3 +101,46 @@ export function liveCallFetch(): typeof fetch {
   processLiveCallFetch ??= liveCallKeepAliveFetch();
   return processLiveCallFetch;
 }
+
+/**
+ * RECOVERY-01 Task 9.1, Directive v1.4 §5 — the call's provider connections are opened when the call starts, so its first
+ * reply and its first synthesis do not pay the connection setup. Evidence (2026-12-08, this host, unauthenticated HEAD,
+ * six cold and six warm each): the speech host's cold setup took 775 – 798 ms against 147 – 156 ms warm; the brain's
+ * 152 – 207 ms against 49 – 53 ms. v1.3's only two first-token stalls (2 of 273) were the process's very first request.
+ *
+ * What it is: one unauthenticated `HEAD /` per origin over the call's own keep-alive agent. No credential, no body, no
+ * model, nothing the provider can bill; the response is read and dropped so the socket returns to the pool warm. Never
+ * awaited by the call (it adds no delay), bounded by `timeoutMs`, at most once per origin per `minIntervalMs` (below the
+ * pool's idle timeout, so a warm socket is not re-warmed), https origins only; every failure is ignored.
+ */
+export const LIVE_CALL_WARM_UP = Object.freeze({ timeoutMs: 3_000, minIntervalMs: 20_000 });
+
+const lastWarmUp = new Map<string, number>();
+
+/** Starts the warm-up of each origin not warmed recently; returns the origins it started (evidence, tests). */
+export function liveCallWarmUp(origins: readonly string[], fetchImpl: typeof fetch = liveCallFetch(), now: () => number = Date.now): string[] {
+  const started: string[] = [];
+  for (const origin of new Set(origins)) {
+    let url: URL;
+    try {
+      url = new URL(origin);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== 'https:' || url.origin !== origin) continue;
+    const at = now();
+    const last = lastWarmUp.get(origin);
+    if (last !== undefined && at - last < LIVE_CALL_WARM_UP.minIntervalMs) continue;
+    lastWarmUp.set(origin, at);
+    started.push(origin);
+    void fetchImpl(`${origin}/`, { method: 'HEAD', signal: AbortSignal.timeout(LIVE_CALL_WARM_UP.timeoutMs) })
+      .then((response) => response.arrayBuffer())
+      .catch(() => undefined);
+  }
+  return started;
+}
+
+/** Tests only: forget when each origin was last warmed. */
+export function resetLiveCallWarmUpForTests(): void {
+  lastWarmUp.clear();
+}

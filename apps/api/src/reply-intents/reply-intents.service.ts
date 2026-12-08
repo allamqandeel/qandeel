@@ -9,6 +9,7 @@ import type {
   ActionParamValue, ReplyActionResolution, ReplyIntentsView, ReplyPreferenceOutcome, ReplyPreferenceView, ReplyPreferencesSettledView,
 } from './reply-intents.types';
 import { ReplyIntentsRepository } from './reply-intents.repository';
+import { DataApiError } from '../conversation/supabase-data-api.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const GATE_COLUMNS = ['shared_invitation', 'shared_birth', 'replay_creation', 'voice_notes', 'live_call', 'introductions', 'public_entry'] as const;
@@ -33,6 +34,15 @@ export interface TurnCapabilities {
   readonly topics: readonly string[];
 }
 export const UNREAD_TURN_CAPABILITIES: TurnCapabilities = Object.freeze({ states: unknownCapabilityStates(), topics: Object.freeze([]) as readonly string[] });
+
+/**
+ * RECOVERY-01 Task 9.1, Directive v1.4 §4 — what one capability read gave: READ (the person's own answer, decoded), REFUSED
+ * (the Data API refused the caller - 401 / 403 - or answered something that is not a valid reading: nothing about this
+ * person may be assumed from it), or FAILED (the read did not complete: a transport failure, a server error, a timeout).
+ */
+export type CapabilityReadOutcome =
+  | { readonly outcome: 'READ'; readonly capabilities: TurnCapabilities }
+  | { readonly outcome: 'REFUSED' | 'FAILED' };
 
 /** What to open, after the server re-read the capability now. The app executes it through the existing surfaces only. */
 export type ReplyActionOpenView =
@@ -86,13 +96,20 @@ export class ReplyIntentsService {
   constructor(private readonly repository: ReplyIntentsRepository) {}
 
   async capabilities(accessToken: string, sessionId: string | null): Promise<TurnCapabilities> {
+    const read = await this.readCapabilities(accessToken, sessionId);
+    return read.outcome === 'READ' ? read.capabilities : UNREAD_TURN_CAPABILITIES;
+  }
+
+  /** The same read, saying why it gave nothing (v1.4 §4: only a FAILED read may fall back to a recent reading). */
+  async readCapabilities(accessToken: string, sessionId: string | null): Promise<CapabilityReadOutcome> {
+    let rows: unknown;
     try {
-      const rows = await this.repository.availability(accessToken, sessionId);
-      const gates = decodeGates(rows);
-      return gates ? { states: capabilityStates(gates), topics: decodeTopics(rows) } : UNREAD_TURN_CAPABILITIES;
-    } catch {
-      return UNREAD_TURN_CAPABILITIES;
+      rows = await this.repository.availability(accessToken, sessionId);
+    } catch (error) {
+      return { outcome: error instanceof DataApiError && (error.status === 401 || error.status === 403) ? 'REFUSED' : 'FAILED' };
     }
+    const gates = decodeGates(rows);
+    return gates ? { outcome: 'READ', capabilities: { states: capabilityStates(gates), topics: decodeTopics(rows) } } : { outcome: 'REFUSED' };
   }
 
   async record(userId: string, sourceTurnId: string, intents: ReplyIntents, states: CapabilityStates, safetyGuided: boolean,
