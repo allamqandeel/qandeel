@@ -349,6 +349,10 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-CI-10` | Interrupted `forward-safety-contract` Mirrors in `%TEMP%` Hold Junctions to the Shared `node_modules`; Removing Them Naively Can Delete the Shared Tree | `UNASSIGNED` | `LOW` | `OPEN — UNASSIGNED` |
 | `QAN-BL-VOICE-12` | Live Call: A Reply Closed by the Next Commit Without a Phone Barge-In Keeps Playing, and Later Replies Queue Behind It | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-13` | iOS Call Start: When the Server Closes the First Socket Before HELLO (`4008 SILENCE`), the App Ends the Call Instead of Reconnecting | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CI-11` | iOS Targeted Gate ITG-09: the Cleanup Check Accepts a Database Removal Only as the Database's Latest Event, So a Legitimate Earlier Settlement Expiry Fails When Later Events Opened and Closed During ITG-08's Withheld Frames | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-VOICE-14` | Live Call: the Release Guard Releases the Provider's Internal-Channel Text (`[[/assistant]] (analysis: …`, `|final`), Which Is Then Spoken | `CALL-RELIABILITY-CLOSURE-01` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-VOICE-15` | Live Call: the 160-Token Answer Bound Cuts the Person's Meaning and Prepared Actions; a Malformed Tail Discards a Valid Earlier Action | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-VOICE-16` | Live Call: a Resumed Connection Is Closed `4005 OVERLOADED` When the Phone's Resend Burst Queues Behind a Slow Database Answer | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `DEFERRED — OWNED` |
 
 ---
 
@@ -7252,26 +7256,151 @@ authorizes implementation (BG-07).
 
 *Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, Directive v1.2, 2026-12-08; local only, not pushed; not a disposition):* the iOS Targeted Gate's evidence can now tell how a call started, failed, resumed and ended (R-7). The collector correction is recorded under `QAN-BL-CI-04`, whose ownership is unchanged (record §18.3). The simulator proof under load is prepared (record §18.10), not run. Status unchanged.
 
+### `QAN-BL-CI-11` — iOS Targeted Gate ITG-09: the Cleanup Check Accepts a Database Removal Only as the Database's Latest Event, So a Legitimate Earlier Settlement Expiry Fails When Later Events Opened and Closed During ITG-08's Withheld Frames
+
+- **Origin.** `RECOVERY-01` Task 9's closing head `78e7be55`, iOS Targeted Gate run 47917666161: ITG-09 FAIL, ITG-05 and
+  ITG-06 NOT TESTED ([Task 9 record](e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md)
+  §19.2, EX-T9-05). Admitted under BG-06 by `CALL-RELIABILITY-CLOSURE-01`'s integration with main `c5e4dd8a`, to which the
+  Product Owner assigned it (Addendum v1.3-A, 2026-12-08).
+- **Finding.** The USER half's settlement expired the last mark at seq 6: the lane SENT a STATE with 0 entries on the
+  call's live connection and the phone applied it 6 ms later. Seq 7 – 9 were opened and closed while ITG-08 withheld their
+  frames, and seq 10 expired again after the restore. The check compared the removal with the database's LATEST seq (10)
+  only, so it refused a removal that was the database's own. The verdict depended on a race: on `a4f6a96e` the restore
+  reached the phone before the next settlement, and ITG-09 passed.
+- **No application defect is shown.** The phone never held a mark the database had not opened, dropped none it had not
+  closed, matched the database at every seq it received (ITG-07 and ITG-08 PASS) and ended with 0 marks.
+- **Anti-duplication.** Checked against `QAN-BL-CI-01` … `CI-10` and `QAN-BL-VOICE-09` … `16`. None holds the attention
+  check. `QAN-BL-VOICE-13` (4008 at call start) and `QAN-BL-VOICE-16` (the 4005 that delayed this restore) are not this.
+- **Owner.** `CALL-RELIABILITY-CLOSURE-01` (the Product Owner's assignment, Addendum v1.3-A).
+- **Severity.** `MEDIUM`. A validation false negative, but it can block merges and, if waived by habit, mask a real
+  premature removal.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.**
+  - The check accepts a removal only when the lane SENT, on the call's connection and no later than the phone applied it,
+    a frame at exactly that seq that leaves nothing open (a STATE with 0 entries, or an EVENT WITHDRAW / EXPIRED).
+  - Every existing failure is kept: a drop with no such frame, a frame that still held entries, a tick drop with no new
+    seq, a frame sent after the drop, a kept mark; the latest-event and end rules are unchanged.
+  - The gate's contract pins it, and the change reaches `main` with the gate run on its owner's head.
+
+Admitted by `CALL-RELIABILITY-CLOSURE-01`'s integration with main `c5e4dd8a` (2026-12-08; local, effective from the merge
+of its pull request). Nothing here authorizes implementation beyond the Product Owner's Addendum v1.3-A (BG-07).
+
+*Progress note (`CALL-RELIABILITY-CLOSURE-01`, Addendum v1.3-A, 2026-12-08; local only, not pushed; not a disposition):* the
+correction is made locally (`55f0e1b6`, `scripts/ios-targeted-gate/attention-checks.mjs`;
+[Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §19.6). The new
+contract test fails without it and passes with it (8 / 8); the failing artifact turns MET, the passing artifact and three
+earlier ITG-09 artifacts stay MET, and seven planted negatives stay NOT MET. The item stays open until the gate runs on
+this task's head (no CI is authorized now).
+
+### `QAN-BL-VOICE-14` — Live Call: the Release Guard Releases the Provider's Internal-Channel Text (`[[/assistant]] (analysis: …`, `\|final`), Which Is Then Spoken
+
+- **Origin.** `CALL-RELIABILITY-CLOSURE-01`, the Product Owner's Real Provider Validation Authorization v1.3 (2026-12-08):
+  Phase B's combined Luna → Gemini run, conversation C05, turn 4 (§8's integrity stop), and Phase A's C04#7
+  ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §19.4).
+- **Finding.**
+  - **Provider output.** GPT-6 Luna (reasoning `none`) wrote, after a valid `[[act:SHARED_WORLD_INVITE …]]` line, the
+    text `[[/assistant]] (analysis: Wait action line prescribed, …)` and began a second `[[speech:` reply. In C04#7 it
+    wrote `\|final` twice. The prompt contains neither.
+  - **Parsers.** The intent parser removed the valid marker and left the rest as text; nothing recognises an unknown
+    `[[…]]` token or a pipe-delimited channel token as internal.
+  - **Release guard.** It released `[[/assistant]] (analysis: …` as an ordinary sentence. The offline replay of the
+    captured output through the production guard reproduces it byte for byte at delta sizes 1, 4 and 16.
+  - **Rendering.** The piece was sent to Gemini TTS and played: the harness heard English meta-reasoning in an Egyptian
+    Arabic reply.
+  - **The prepared action was lost.** The 160-token cut left the second `[[speech:` unclosed, so the end was
+    `WITHHELD_TAIL` / `MARKUP_MALFORMED` with no intents, and the Shared World the reply promised was never prepared
+    (`QAN-BL-VOICE-15`).
+- **Anti-duplication.** Checked against every `QAN-BL-VOICE-*` item and tombstone, `QAN-BL-INTEL-07` (semantic review) and
+  the release guard's own items. None holds an internal-channel leak through the live-call guard.
+- **Owner.** `CALL-RELIABILITY-CLOSURE-01`.
+- **Severity.** `HIGH`. The person hears internal text; one occurrence in 36 combined turns and one more, not heard, in
+  273 Phase A replies. Whether it is a production-release blocker is the Product Owner's decision.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.**
+  - A structural correction (not a keyword list): an unrecognised `[[…]]` token, a closing role token or a
+    pipe-delimited channel token is internal markup; the reply is released only up to it, and nothing after it is spoken.
+  - The spec replays both captured outputs; legitimate text (brackets in prose, a draft's paragraphs) is not suppressed.
+  - A real-provider rerun of the affected stage, under the Product Owner's authorization, hears no internal text.
+
+Admitted by `CALL-RELIABILITY-CLOSURE-01`'s integration with main `c5e4dd8a` (2026-12-08; local, effective from the merge
+of its pull request). Nothing here authorizes implementation (BG-07).
+
+### `QAN-BL-VOICE-15` — Live Call: the 160-Token Answer Bound Cuts the Person's Meaning and Prepared Actions; a Malformed Tail Discards a Valid Earlier Action
+
+- **Origin.** `CALL-RELIABILITY-CLOSURE-01`, Authorization v1.3 §4 and Addendum v1.3-A §3
+  ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §19.3).
+- **Finding.**
+  - 13 of 273 Phase A replies reached 160 tokens. Sentence-boundary truncation kept them grammatical, but in 8 the
+    person's intended meaning was lost (a plan cut after two steps; an example, a conclusion, a third item missing).
+  - The same 12 "longer answer" requests at 480 tokens: 9 of 12 exceed 160; the other 58 measured turns never do
+    (max 153).
+  - A prepared-action line competes with the spoken budget: four `PUBLIC_DRAFT` markers were cut (a spoken promise with
+    nothing prepared).
+  - When the cut leaves a speech marker unclosed, the end is `MARKUP_MALFORMED` and a VALID earlier action line is
+    discarded with it (C05#4).
+- **Owner.** `CALL-RELIABILITY-CLOSURE-01`.
+- **Severity.** `MEDIUM`.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The Product Owner decides the bound (PROPOSED: about 320 tokens inside the unchanged 5 s whole
+  budget; or 400 with 6 s) and the action line's own handling; a validated action is not discarded by a malformed tail
+  after it; a real-provider rerun shows the meaning kept. Nothing is changed before that decision.
+
+Admitted by `CALL-RELIABILITY-CLOSURE-01`'s integration with main `c5e4dd8a` (2026-12-08; local, effective from the merge
+of its pull request). Nothing here authorizes implementation (BG-07).
+
+### `QAN-BL-VOICE-16` — Live Call: a Resumed Connection Is Closed `4005 OVERLOADED` When the Phone's Resend Burst Queues Behind a Slow Database Answer
+
+- **Origin.** `CALL-RELIABILITY-CLOSURE-01`, Addendum v1.3-A item D: the epoch-5 loss in Task 9's ITG-09 run 47917666161
+  ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §19.7).
+- **Finding (bounded investigation, the artifacts on disk; no new execution).**
+  - The trigger is `live-call.connection.ts` `admit()`'s queue bound: at most `frameBurst` (150) work items, "three seconds
+    of audio", may wait behind one database answer. Epoch 5 reached ACTIVE and was closed 0.47 s later; epoch 6 was
+    closed the same way 8 s later; the run logged 165 refusals.
+  - The phone resends up to 2 s of audio (`resendBufferMs`, about 100 frames) on resume, so only about 1 s of margin
+    remains for the database answer. The proof server's database answers took 1.0 – 1.3 s then, on a runner whose
+    1-minute load average was 140 – 190.
+  - It recurs: 4 of the 11 live-call ITG artifacts on disk show `4005`, including the PASSING `a4f6a96e` run (epoch 2)
+    and two heads from before Task 9.
+- **Classification.** Application back-pressure triggered by host pressure: the bound works as designed, but its margin
+  against a resume burst is small enough that host pressure alone closes healthy resumed connections in a cascade.
+  Simulator pressure is not separable from host pressure in these artifacts. Not a Task 9 regression. **Not resolved.**
+- **Owner.** `CALL-RELIABILITY-CLOSURE-01`.
+- **Severity.** `MEDIUM`. On a slow server a person's reconnect can fail several times before it holds.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** Either the bound accounts for the resend burst (for example, resent frames counted against the
+  resend window rather than the database queue) or the Product Owner accepts the margin; a reconnect under load is proven
+  on the iOS simulator.
+
+Admitted by `CALL-RELIABILITY-CLOSURE-01`'s integration with main `c5e4dd8a` (2026-12-08; local, effective from the merge
+of its pull request). Nothing here authorizes implementation (BG-07).
+
 ---
 
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 69 |
+| `DEFERRED — OWNED` | 73 |
 | `VALIDATION — OPEN` | 10 |
 | `OPEN — UNASSIGNED` | 21 |
 | `CLOSED — TOMBSTONE` | 50 |
-| **Total** | **150** |
+| **Total** | **154** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 77 |
-| `MEDIUM` | 63 |
+| `HIGH` | 78 |
+| `MEDIUM` | 66 |
 | `LOW` | 8 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`CALL-RELIABILITY-CLOSURE-01` (`RECOVERY-01` Task 9.1), its integration with main `c5e4dd8a` under the Product
+Owner's Addendum v1.3-A, 2026-12-08; local, effective from the merge of its pull request):* 154 items. Admitted under
+BG-06, each `DEFERRED — OWNED` by `CALL-RELIABILITY-CLOSURE-01`: `QAN-BL-CI-11` (`MEDIUM`; assigned by the Product
+Owner), `QAN-BL-VOICE-14` (`HIGH`), `QAN-BL-VOICE-15` (`MEDIUM`) and `QAN-BL-VOICE-16` (`MEDIUM`). None tombstoned or
+re-owned. Counted mechanically from the §4 index, one row per ID (the four `OPEN-*` rows included): 73 / 10 / 21 / 50 by
+status, 2 / 78 / 66 / 8 by severity.
 
 *Recount (`VOICE-RECOVERY` (`RECOVERY-01` Task 8), its closing change, 2026-12-07; effective from the merge of its pull
 request):* 150 items. `QAN-BL-VOICE-11` is tombstoned (`VALIDATION — OPEN` before). `QAN-BL-VOICE-12` and
@@ -9778,7 +9907,7 @@ Inherited after T-12 closure reconciliation:
 | `CROSS-TOPIC-KNOWLEDGE-LINKS-01 — Knowledge Across Conversations, Topics and Time` | `QAN-BL-INTEL-09` (admitted by `LIVE-KNOWLEDGE-MOTION-01`; included in this contract, D-CTKL-01). *CP-1 (2026-12-03; local; effective from the merge of its pull request):* admitted `QAN-BL-INTEL-10`; evidence appended to `QAN-BL-CTX-01`; `QAN-BL-VIS-05` is re-owned to `CTKL-01/SRS` at `SEMANTIC-ZOOM-RICHNESS-01`'s closure (D-CTKL-02). *Targeted completion (2026-12-04; local; the Product Owner's CP-1 Conditional Acceptance, engineering only):* evidence appended to `QAN-BL-CTX-01` (the retrieval portion addressed, the residual with its owner), `QAN-BL-INTEL-09` and `QAN-BL-INTEL-10` (conditional; open until CP-2's integrated evidence); none admitted, none tombstoned. *Overnight Review (2026-12-05; local):* admitted `QAN-BL-INTEL-11` and `QAN-BL-INTEL-12`. *Final Corrective Execution and the Analysis Execution Architecture correction (2026-12-05; local; not the closing change):* admitted `QAN-BL-INTEL-13` (CRITICAL — ACTIVE TASK 6 CLOSURE BLOCKER — OWNED BY CROSS-TOPIC-KNOWLEDGE-LINKS-01); `QAN-BL-INTEL-11` re-owned to this task (QIR-004 Amendment A3); none tombstoned. *Task 6 Final Consolidated Completion (2026-12-06; local; not the closing change):* admitted `QAN-BL-INTEL-14` – `QAN-BL-INTEL-20`, `QAN-BL-PROD-13` and `QAN-BL-CI-08` – `QAN-BL-CI-10`; evidence appended to `QAN-BL-INTEL-13`, which stays ACTIVE (CRITICAL, the Task 6 closure blocker); none tombstoned. *The closing change (2026-12-06; Draft PR #427, effective from its merge):* tombstoned `QAN-BL-INTEL-09` – `QAN-BL-INTEL-14` and `QAN-BL-INTEL-17` – `QAN-BL-INTEL-19`; re-owned `QAN-BL-INTEL-16` (Stage 9), `QAN-BL-INTEL-20` and `QAN-BL-VIS-05` (`UNASSIGNED`, `VALIDATION — OPEN`); `QAN-BL-INTEL-15` stays `OPEN — UNASSIGNED`; none admitted; `QAN-BL-INTEL-07` untouched |
 | `COSMOS-CAMERA-MOTION-UNIFICATION-01 — One Camera Foundation for Live, Replay and Exported Video` (`RECOVERY-01` Task 7) | none (Task 6's closing change left Task 7 no item). *The closing change (2026-12-06; one Draft pull request, effective from its merge):* none admitted, none tombstoned, none re-owned; Task 5's three camera obligations dispositioned (record §5); `QAN-BL-INTEL-07` untouched. *Merged as `a0e263a3` (PR #428, 2026-12-07); the post-merge closure change adds a progress note to `QAN-BL-CI-04` (the iOS World gate exception) and changes no count* |
 | `VOICE-RECOVERY — Dynamic Vocal Performance with Gemini` (`RECOVERY-01` Task 8) | `QAN-BL-VOICE-11` (owned since `LIVE-KNOWLEDGE-MOTION-01`; extended into Task 8 by the Product Owner, 2026-12-07). *Final Completion (2026-12-07; Draft PR #430, not closed):* cause demonstrated and corrected (the proof harness's finite scripted source), `DEFERRED — OWNED` → `VALIDATION — OPEN`; physical-device proof outstanding; progress notes on `QAN-BL-VOICE-10` and `QAN-BL-CI-04`; none admitted. *The closing change (2026-12-07; #430, effective from its merge):* `QAN-BL-VOICE-11` tombstoned on the physical-device proof (record §15.5); `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` admitted (each `MEDIUM`); `QAN-BL-VOICE-09`, `-10`, `-12` and `-13` owned by `CALL-RELIABILITY-CLOSURE-01` at the Product Owner's direction; iOS exceptions EX-T8-1 / EX-T8-2 accepted for `16596852` (BG-10); a diagnosis progress note on `QAN-BL-VOICE-10`; `QAN-BL-INTEL-07` untouched |
-| `CALL-RELIABILITY-CLOSURE-01 — Live Call Reliability Closure` (`RECOVERY-01` Task 9.1: after Task 9, completed before Task 10; established by the Product Owner, 2026-12-07) | `QAN-BL-VOICE-09`, `QAN-BL-VOICE-10` (a mandatory release-readiness blocker), `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13`, each `DEFERRED — OWNED` by it from `VOICE-RECOVERY`'s closing change. Its objective is a smooth, continuous and resilient call experience, not merely closing backlog items. It addresses `QAN-BL-VOICE-10`, `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` by root-cause corrections: stale audio playback, provider failures and connection recovery. It does not rely on future infrastructure upgrades to compensate for software defects. It starts only on the Product Owner's explicit authorization; nothing here authorizes implementation (BG-07) |
+| `CALL-RELIABILITY-CLOSURE-01 — Live Call Reliability Closure` (`RECOVERY-01` Task 9.1: after Task 9, completed before Task 10; established by the Product Owner, 2026-12-07) | `QAN-BL-VOICE-09`, `QAN-BL-VOICE-10` (a mandatory release-readiness blocker), `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13`, each `DEFERRED — OWNED` by it from `VOICE-RECOVERY`'s closing change; `QAN-BL-CI-11` (assigned by the Product Owner, Addendum v1.3-A), `QAN-BL-VOICE-14`, `QAN-BL-VOICE-15` and `QAN-BL-VOICE-16`, admitted by it (2026-12-08). Its objective is a smooth, continuous and resilient call experience, not merely closing backlog items. It addresses `QAN-BL-VOICE-10`, `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` by root-cause corrections: stale audio playback, provider failures and connection recovery. It does not rely on future infrastructure upgrades to compensate for software defects. It starts only on the Product Owner's explicit authorization; nothing here authorizes implementation (BG-07) |
 | `PROD-RETRY-01 — Data API 40001 Retry Hazard Closure` | `QAN-BL-PROD-06` — scope amended and resolved in the repository (migration `0150`); re-owned by its closing change to `HOSTED-DEPLOY-01` (not tombstoned: `0150` is not deployed); admitted `QAN-BL-PROD-07` |
 | `HOSTED-DEPLOY-01 — Hosted Database Catch-up Deployment & Data API Retry Gate` | `QAN-BL-PROD-06` — the hosted deployment gate; closes only on evidence read on the hosted project itself; `QAN-BL-PROD-08` (admitted by S6-06 CP1; listed here by ACCT-DEL-01); `QAN-BL-PROD-09` (admitted by ACCT-DEL-01's closing change, 2026-10-17, at the Product Owner's direction: a **mandatory condition** — no World opens in production without an automated, fail-closed account-deletion coverage check read on the hosted project); `QAN-BL-PROD-10` (admitted by S6-07's closing change, 2026-10-18: a photo object lost from the store blocks its owner's export bundle); `QAN-BL-PROD-11` (admitted by S8B-07 CP1-B, 2026-11-08; listed here by S8B-07 R-5; narrowed by R-5 to the `TRANSIENT_HANDOVER_DEGRADED` receiver and its alert); `QAN-BL-PROD-12` (admitted by S8B-07 R-5, 2026-11-09: V-24b under CP2-A's real video load, V-35b, Replay / Live Voice pool isolation and the Replay pool's general alerts) |
 | `PROD-RETRY-02 — Post-v16 Data API Retry Semantics` | `QAN-BL-PROD-07` |

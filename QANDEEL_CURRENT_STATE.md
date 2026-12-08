@@ -1,5 +1,16 @@
 # QANDEEL — Current State
 
+> **RECOVERY-01 TASK 9.1 — `CALL-RELIABILITY-CLOSURE-01` — LOCALLY INTEGRATED WITH MAIN `c5e4dd8a`; REAL-PROVIDER VALIDATION STOPPED BY ITS INTEGRITY CONDITION (2026-12-08; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §19).** Branch `recovery/call-reliability-closure-01`, local only: not pushed, no pull request, no CI, not merged, not closed.
+>
+> - **Task 9 is merged** via PR #431 as `c5e4dd8a` (tree identical to the reviewed `78e7be55`); its post-merge reconciliation is its record's §19 (EX-T9-01 / 04 / 05, the 51 accepted Copy Gate rows, ledger USD 0.094331 of 0.10).
+> - **Integration:** main merged without conflicts; with the seam correction carried, the tree equals the verified candidate `ba9526a4`, so the v1.2 evidence is reused.
+> - **Paid validation (Authorization v1.3):** USD 0.305297 of 2.00. Phase A: 273 Luna attempts. Phase B: 36 combined Luna → Gemini Cruz turns in Egyptian Arabic. It stopped on §8's integrity condition: the provider's internal-channel text was released and spoken (`QAN-BL-VOICE-14`, `HIGH`).
+> - **The bounds:** keep 2 s and 5 s; the 160-token bound loses meaning (`QAN-BL-VOICE-15`). All proposals are PROPOSED; nothing is changed.
+> - **NOT RUN after the stop:** the two-call fairness pair, the recovery-line recordings and the Replay `said` real-model check (prepared; 22 streams).
+> - **ITG-09's checker** corrected locally (`QAN-BL-CI-11`, not weakened). The `4005 OVERLOADED` loss was investigated and is unresolved (`QAN-BL-VOICE-16`).
+> - **The combined iOS run** (`ITG-T9` + call reliability) is prepared, not run.
+> - `QAN-BL-INTEL-07` stays an independent CRITICAL production-release blocker. Task 10 is not started.
+
 > **RECOVERY-01 TASK 9 — IDENTITY, CAPABILITY AWARENESS & PERSONAL ADAPTATION — v1.2 FINAL TARGETED CORRECTION ROUND IMPLEMENTED, TARGETED PAID VALIDATION RUN, WAITING FOR THE PRODUCT OWNER (2026-12-07; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md); [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_RECOVERY-01_TASK-09_IDENTITY_CAPABILITIES_ADAPTATION_CONTROLLED_AMENDMENT_v1.0.md), candidate, binds on merge).** One branch, `recovery/qandeel-identity-capabilities-adaptation-01` from `main` `f86d817d`; one Draft pull request; migration `0233`. Not closed, not merged, not deployed.
 >
 > - **Identity (WP-A):** QANDEEL's self-knowledge follows the Behavioral Runtime's text guidance on every Personal turn (typed, voice note, call): who it is, never human or conscious, no scripted introduction. Text v5, TM-04 and Shared / Public inputs are unchanged.

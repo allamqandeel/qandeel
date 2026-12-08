@@ -1,6 +1,6 @@
 # QANDEEL RECOVERY-01 Task 9.1 — `CALL-RELIABILITY-CLOSURE-01`: Implementation Record v1
 
-**Status:** `LOCALLY INTEGRATED CANDIDATE / LOCALLY VERIFIED / READY FOR OFFICIAL POST-TASK-9 INTEGRATION AND AUTHORIZED FINAL VALIDATION — NOT PUSHED — NOT MERGED — NOT CLOSED` (2026-12-08; Directive v1.2 in §18; earlier rounds in §17).
+**Status:** `LOCALLY INTEGRATED WITH MAIN c5e4dd8a / REAL-PROVIDER VALIDATION STOPPED BY §8 (INTEGRITY: QAN-BL-VOICE-14) — NOT PUSHED — NOT MERGED — NOT CLOSED` (2026-12-08; Authorization v1.3 and Addendum v1.3-A in §19; Directive v1.2 in §18; earlier rounds in §17).
 
 This is a candidate record. It is not a closure (BG-09). Nothing in it binds until the Product Owner accepts it and the
 change is integrated after Task 9.
@@ -1139,3 +1139,234 @@ paid TTS is separately authorized; every tap guarded against heads-up notificati
 - the HONOR and iOS simulator sessions (§18.10);
 - paid validation (§18.9);
 - pgvector's real 0216 (the local shim is used; CI is authoritative).
+
+## 19. Authorization v1.3 (real-provider validation) and Addendum v1.3-A (integration with the new main), 2026-12-08
+
+**Authority.**
+- The Product Owner's *Task 9.1 — Real Provider Validation Authorization v1.3* (2026-12-08): controlled paid validation
+  on the isolated combined candidate, at most USD 2.00 cumulative (phase A, Luna: 300 attempts, USD 0.75; phase B, Gemini
+  and the combined path: USD 1.25), with §8's stop conditions.
+- *Addendum v1.3-A* (2026-12-08): Task 9 merged via PR #431 as `c5e4dd8a`. It authorizes the official local integration
+  with that main, the targeted ITG-09 checker correction (`QAN-BL-CI-11`, assigned to this task), a bounded
+  investigation of the `4005 OVERLOADED` loss, local verification, this documentation reconciliation, and the
+  preparation (not the execution) of the combined iOS verification.
+- **Not authorized and not done:** a push, a pull request, GitHub CI, a physical device, a merge or a deployment, any
+  spend beyond USD 2.00, a change to the production model limits or retry policy, and Task 10.
+
+Evidence: `E:\QANDEEL_REPORTS\CALL-RELIABILITY-CLOSURE-01\v1.3\` (`paid\paid-ledger.json` is the one ledger;
+`paid\paid-analysis.json` is the analysis; `capability-read\`; `sim\`). Synthetic conversations only.
+
+### 19.1 Official local integration with main `c5e4dd8a` (Addendum §5)
+
+- `9ef9521f` merges `c5e4dd8a` (tree `bf615029`, identical to Task 9's reviewed `78e7be55`) into this branch. There
+  were no conflicts.
+- `abe326b6` carries the seam correction `f9481d63` (T91-X2).
+- **The tree of `abe326b6` equals the verified scratch candidate `ba9526a4`, file for file** (`git rev-parse` of both
+  trees). `ba9526a4` is `240d468a` (§18.12) plus §18.12's text. The executable trees `apps/` (`cbc4ed0f`) and
+  `database/` (`7b94d667`) are those §18.12 verified and v1.3 measured. **§18.12's evidence is therefore reused, not
+  repeated.**
+- Then: `55f0e1b6` (ITG-09, §19.6), `19aa7f00` (the operator harness, `scripts/t9-1/paid/`, never a CI step) and this
+  documentation change.
+- **Rerun because affected:** the attention contract suites (21 / 21) and the gate contract (8 / 8, the new test failing
+  without the change), and `npm run test:task-closure-governance-contract` (§19.12). Nothing else changed.
+
+### 19.2 The paid ledger, and the stop
+
+| | Phase A (Luna) | Phase B (Gemini + combined) | Total |
+| --- | --- | --- | --- |
+| Settled (USD) | 0.035719 of 0.75 | 0.269579 of 1.25 | **0.305297 of 2.00** |
+| Attempts | Luna 273 of 300 | Luna 37 of 150; speech 92 of 400 | 402 |
+| Halted | no | **yes, at attempt 402** | |
+
+- Every request was reserved before it was sent; unknown usage (aborts) is settled at the reservation. Token refreshes:
+  2 (free, counted). Guard refusals during the paid runs: 0. The self-test refused 21 / 21 forbidden destinations.
+- **§8's integrity stop fired** in phase B, on C05 turn 4: internal markup reached a speech request and was heard
+  (§19.4). The guard halted phase B in the ledger. **The stop is treated as a stop of all paid execution;** the ledger
+  was not reset and no cap was raised.
+- **NOT RUN because of the stop:** C03 and C04 of the combined run (the concurrent pair, so fairness between two calls is
+  NOT TESTED on the real provider), the recovery-line recordings (§19.11), and the Replay `said` real-model check
+  (§19.8).
+
+### 19.3 Phase A — Luna on the live-call route; the 2 s, 5 s and 160-token bounds (v1.3 §3, §4)
+
+**Run.** The production router (`OpenAIModelRouter.forLiveCall` over `liveCallFetch()`), production guidance, the real
+release guard and the real reply-intent path, over 10 synthetic Egyptian Arabic calls (C01 – C10, 12 lines each: ordinary,
+explanation, capability, preference, longer answer, barge-in and supersession lines), speech recognised by the real
+endpointing, synthesis faked. 120 turns, 121 attempts.
+
+| Measure (ms) | p50 | p90 | p95 | max |
+| --- | ---: | ---: | ---: | ---: |
+| Headers | 294 | 494 | 741 | 1 065 |
+| First answer text | 455 | 660 | 787 | 1 289 |
+| Complete | 1 116 | — | 1 792 | 1 930 |
+| Commit → first release | 795 | — | 1 298 | 1 827 |
+
+- Outcomes: COMPLETE 109, WITHHELD_TAIL 10, FAILED 1 (C01#1: both attempts stalled at 2 012 ms with no headers, the
+  process's first request; the recovery line played). Barge-in 8 applied, 2 ignored, 0 packets after. Context ready
+  ≤ 18 ms. Heard text was always a prefix of the released text.
+- **Diagnostics (152 replays of the same bodies):** T (no first-token deadline, 50): first text p95 710, max 956 ms.
+  L (480 tokens, 70). C (capability block removed, 20): input 4 636 → 2 295 tokens, first text unchanged within 14 ms.
+  K (a cold connection per request, 12): first text p50 602, max 973 ms.
+- **Capability read** (0233 `read_my_qandeel_capability_availability_v1`, real PostgreSQL 17, every gate open, 300
+  calls each): typical person p50 1.15 / p95 1.34 / max 2.55 ms; heavy (60 topics) p95 2.57 ms. The data API hop is
+  not measurable locally.
+
+**The bounds (all PROPOSED; nothing changed; Addendum §8):**
+- **2 s to the first answer text: keep.** Warm p95 0.79 s; cold p95 below 1 s. The only two stalls in 273 attempts were
+  the process's very first request. PROPOSED: open the live-call connection to the provider when the call starts.
+- **5 s whole: keep.** Never reached at 160 tokens.
+- **160 tokens: change (PO decision).** 13 of 273 replies reached it. Sentence-boundary truncation kept them
+  grammatical, but **the person's meaning was lost in 8** (a plan cut after two steps, an example, a conclusion, a third
+  item missing). At 480 tokens, 9 of the 12 "longer answer" requests exceed 160 and the other 58 turns never do (max
+  153); 272 tokens complete in about 2.8 s and 388 in 3.3 s. PROPOSED: about 320 tokens inside the unchanged 5 s, or 400
+  with 6 s. Also: a prepared-action line competes with the spoken budget (four `PUBLIC_DRAFT` markers were cut, the
+  promise spoken and nothing prepared). Admitted as `QAN-BL-VOICE-15`.
+- **The one-for-one delay of a slow capability read** (T91-X2 X2-09: a 1.5 s read gave first audio at 2 124 ms): the
+  read is on the reply's path and is bounded only by the data API's 5 s timeout. Its own cost is about 1 – 3 ms (above),
+  so the delay appears only when the data API is slow or failing. PROPOSED (option P-X2-1; nothing changed): bound the
+  read at a few hundred milliseconds and, past it, reply that turn with the capabilities UNREAD (the existing
+  unknown-state rendering), never without capability awareness by design.
+
+### 19.4 Integrity: the provider's internal-channel text reaches speech (Addendum §3; `QAN-BL-VOICE-14`)
+
+Two captured replies, each replayed offline through the production release guard and both parsers
+(`scripts/t9-1/paid/t91-final-repro.ts`; identical output at delta sizes 1, 4 and 16):
+
+| | C04#7 (phase A) | C05#4 (phase B, the stop) |
+| --- | --- | --- |
+| Provider output | `\|final` twice, then the reply repeated; "final" is not in the prompt | after a valid `[[act:SHARED_WORLD_INVITE …]]`: `[[/assistant]] (analysis: Wait action line prescribed, …)`, then a second `[[speech:` |
+| Intent parser | removed the marker; left `\|final` as text | removed the marker; left the rest as text |
+| Release guard | released `…يوافقوا.\|final` (no existing check covers a pipe-delimited token) | released `[[/assistant]] (analysis: …` as a sentence |
+| Rendering | would be spoken; not heard here (barge-in) | **synthesized and heard** |
+| End | `WITHHELD_TAIL`, `MARKUP_MALFORMED` | `WITHHELD_TAIL`, `MARKUP_MALFORMED`, intents null: the promised Shared World was never prepared |
+
+- **PROPOSED correction (not implemented; no keyword rule):** treat an unrecognised `[[…]]` token, a closing role token
+  and a pipe-delimited channel token structurally, as internal markup, and release only up to it. Separately, a
+  validated action line should not be discarded by a malformed tail after it (`QAN-BL-VOICE-15`).
+- Other Task 9 findings in the texts: C08#10's draft was rejected because it held placeholder brackets; C08#9 promised a
+  draft without a marker.
+
+### 19.5 Phase B — Gemini TTS Cruz through the real route, and the combined path in Egyptian Arabic (v1.3 §5, §6)
+
+C01, C02 and C05 ran (36 turns) before the stop. Real Luna, then real Gemini TTS (`en-us-cruz`) through
+`VertexSpeechAdapter` over `liveCallFetch()`, the production admission guard and breaker, with real-time playout.
+
+| Measure (ms) | p50 | p90 | p95 | max |
+| --- | ---: | ---: | ---: | ---: |
+| Speech: first audio byte | 646 | 808 | 920 | 1 823 |
+| Speech: complete | 1 937 | 2 612 | 2 851 | 3 441 |
+| Commit → first audio | 1 523 | 2 817 | 3 672 | 4 476 |
+| End of speech → first audio | 2 354 | 3 655 | 4 496 | 5 291 |
+
+| v1.3 item | Result |
+| --- | --- |
+| First Audio on the real route | Real-provider PASS (36 turns; 0 underrun) |
+| Overload (429), Retry-After | NOT TESTED on the real provider: 0 of 92 requests answered 429 and none carried Retry-After; no deliberate overload was authorized. Local fault-injection PASS (§17, §18.6) |
+| Permanent failures | NOT TESTED on the real provider (none occurred); local fault-injection PASS |
+| Breaker | never opened (0 errors) |
+| Admission release, cancellation | Real-provider PASS: 2 speech requests cancelled by barge-in, settled, the admission released; 4 barge-ins applied, 0 packets after |
+| A first-token stall | Real-provider PASS: one stall retried within the reply and recovered (COMPLETE) |
+| Partial-audio recovery, continuation | NOT TESTED on the real provider (no mid-stream failure occurred); local fault-injection PASS |
+| Fairness between two calls | NOT RUN (C03 ∥ C04, stopped by §8) |
+| Combined path, Egyptian Arabic | PARTIAL: 35 of 36 turns clean; C05#4 failed integrity (§19.4) |
+
+The first-byte bound of speech (2 000 ms) held, but its maximum was 1 823 ms: **keep, and watch the margin** (PROPOSED).
+
+### 19.6 ITG-09's checker (`QAN-BL-CI-11`, Addendum item C)
+
+`55f0e1b6` makes the `cleanup` check exact: a removal is also the database's own when the lane SENT, no later than the
+phone applied it, a frame at exactly the removal's seq that leaves nothing open (a STATE with 0 entries, or an EVENT
+WITHDRAW / EXPIRED). The latest-event and end rules are unchanged.
+
+| Evidence | Before | After |
+| --- | --- | --- |
+| `78e7be55` run 47917666161 (artifact `40d57e1b`) | NOT MET | MET (seq 6, STATE 0 entries, epoch 4, 6 ms before applied) |
+| `a4f6a96e` (`1fddff30`) and three earlier ITG-09 artifacts | MET | MET |
+| 7 planted negatives (no frame, frame still open, tick drop, frame after drop, kept mark, withheld frame, opening frame) | NOT MET | NOT MET |
+| New contract test (2 accepted shapes, 7 refusals) | fails | 8 / 8 |
+
+Protection against an actual premature removal is kept; no assertion was weakened. The gate is not run (no CI).
+
+### 19.7 The epoch-5 `4005 OVERLOADED` (Addendum item D; `QAN-BL-VOICE-16`)
+
+- **The trigger:** `live-call.connection.ts` `admit()` (line 250 on that head): at most `frameBurst` (150) items may wait
+  behind one database answer. Epoch 5 became ACTIVE and was closed 0.47 s later; epoch 6 the same way about 8 s later;
+  165 refusals in the run.
+- **Why:** on resume the phone resends up to 2 s of audio (`resendBufferMs`, about 100 frames). This leaves about 1 s of
+  margin before the bound for the first database answer, which took 1.0 – 1.3 s then. The runner's 1-minute load average
+  was 140 – 190.
+- **Recurrence:** 4 of the 11 live-call ITG artifacts on disk show `4005`, including the passing `a4f6a96e` run.
+- **Classification:** application back-pressure triggered by host pressure; simulator and host pressure are not
+  separable in this evidence; not a Task 9 regression. **Not resolved**, and not resolved by ITG-09's correction. The
+  remedy (counting resent frames against the resend window, or the Product Owner accepting the margin) is left to the
+  owner's next step.
+
+### 19.8 Replay `said` grounding on the real model (Addendum item A; Task 9 C-1)
+
+- **Reconciled plan:** Task 9's closure plan (10 Replay text cases × 2) plus its live-call Replay case L1 × 2 = **22
+  streams**. It uses Task 9's own runner and verdict rule unchanged (`t9-brain.ts`, `recordedPart`), on the production
+  text route, under this task's ledger (`--stage=replay-said`, phase A). That is 22 of the 27 phase A Luna attempts left,
+  with an expected cost of about USD 0.003 against USD 0.71 left in phase A. It covers explicit (D2, R1, R3c, L1a, L1),
+  contextual (R3e, R3f, R3d) and ambiguous (R3a, R3, R3b) references.
+- **Proven free:** the simulated run passed all 22 streams through the guard, the shim and the runner. The stand-in is
+  not a model, so its verdicts mean nothing about quality.
+- **Real model: NOT RUN.** §8's stop (§19.2) came first. It is one command on the Product Owner's word, within the
+  current caps:
+  `node scripts/t9-1/paid/t91-paid-launch.mjs --mode=paid --po-authorized=2026-12-08 --stage=replay-said --out=<the paid root>`.
+- Phase A's own evidence (C05#11 prepared a REPLAY) is kept as context only. It is a call case, not a grounding proof.
+
+### 19.9 The combined iOS verification (Addendum item B; prepared, NOT RUN)
+
+One run of the existing iOS Targeted Gate (iPhone 17, iOS 26.5, Arabic) carries both tasks. Nothing is run until
+authorized.
+
+1. **Task 9's `ITG-T9`** (Task 9 record §18.5, unchanged), after ITG-03:
+   - the proof server passes the real `ReplyIntentsService` over its fresh database (0233), and `POST /proof/reply-marker`
+     ends the next synthetic reply with `[[act:REPLAY | part: choose]]` and one grounded `[[pref:REPLY_LENGTH=ALWAYS_BRIEF | said: …]]`;
+   - `itg-t9-reply-line.yaml` checks:
+     - the quiet in-call line;
+     - after End: the reply line «اختيار الجزء لإعادة العرض» (choose-part);
+     - the proposed preference; then «حفظ» → «حُفظ في تفضيلات التعامل:» only after the server's answer, with the row SAVED.
+2. **Delivery and approval authority:** nothing is created or saved before the tap. The database is read before and after.
+3. **Task 9.1's call reliability** (§18.10 session 2), in the same run:
+   - a refusal with its notice;
+   - an intentional end;
+   - an ACTIVE drop and resume. Read `4005` (§19.7) from `connection-lose`.
+   - ITG-09 with `55f0e1b6`'s checker.
+4. **Results:** PASS / FAIL / NOT TESTED per case in `results.tsv`; no retry of a flake.
+
+### 19.10 Task 9's inherited obligations — dispositions (Addendum §4, §6)
+
+| Obligation | Disposition |
+| --- | --- |
+| C-1, the Replay `said` real-model check | Owned here; prepared and proven free; real model NOT RUN (§19.8) |
+| C-2 / BG-10, `ITG-T9` | Owned here; prepared as the combined iOS run (§19.9); NOT RUN (not authorized) |
+| `QAN-BL-CI-11` (ITG-09 checker) | Admitted and owned here; corrected locally (§19.6); open until the gate runs |
+| EX-T9-01, EX-T9-04, EX-T9-05 | Preserved as recorded in Task 9's record §19 (ITG-09 FAIL and ITG-05 / 06 NOT TESTED kept; English World 7 PASS / 1 FAIL / 8 NOT TESTED kept) |
+| The 51 Copy Gate rows | Preserved, accepted by the Product Owner (Task 9 record §19) |
+| `4005 OVERLOADED` | Investigated (§19.7); unresolved; `QAN-BL-VOICE-16` |
+| Task 9's paid ledger | Final at USD 0.094331 of 0.10; nothing was spent under it |
+| `QAN-BL-INTEL-07`, INTEL-SEMANTIC-REVIEW-01 | Unchanged: an independent critical production-release blocker |
+| The AI cost and compute audit | Unchanged: before customer cost calculations and pricing |
+
+### 19.11 Recovery lines (v1.3 §7): NOT RUN
+
+The `lines` stage (CALL-R-01 «معلش، حصلت مشكلة عندي لحظة.» and the English "Sorry, something went wrong on my side for a
+moment.", 5 takes each, candidates only) is phase B and was stopped by §8. No production asset was replaced.
+
+### 19.12 Verification, commits and what is open
+
+- **Local verification (free):** the attention contract suites 21 / 21; the gate contract 8 / 8 (the new test fails
+  without `55f0e1b6`); the real ITG-09 artifacts and the 7 negatives (§19.6); `npm run test:task-closure-governance-contract`
+  on the final tree.
+- **Commits (local, not pushed):** `9ef9521f`, `abe326b6`, `55f0e1b6`, `19aa7f00` and this documentation change.
+- **Backlog (BG-06):** `QAN-BL-CI-11`, `QAN-BL-VOICE-14` (`HIGH`), `QAN-BL-VOICE-15` and `QAN-BL-VOICE-16` admitted,
+  `DEFERRED — OWNED` by this task (154 items).
+- **Product Owner decisions requested:**
+  - `QAN-BL-VOICE-14`: authorize the structural release-guard correction and one bounded real-provider rerun of the
+    affected stage; and decide whether it blocks the release;
+  - the 160-token bound (`QAN-BL-VOICE-15`);
+  - after the stop, whether to run the Replay `said` check (§19.8) and the recovery-line recordings (§19.11) within the
+    remaining caps;
+  - CI and the combined iOS run (§19.9);
+  - the push and the pull request.
