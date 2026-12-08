@@ -7,6 +7,9 @@
 #   after-end  after End (the end command, no touch): the reply line with «اختيار الجزء لإعادة العرض», the proposed
 #              preference and «حفظ»; nothing is said saved yet
 #   save       a tap on «حفظ»; «حُفظ في تفضيلات التعامل:» appears only with the server's answer, and «حفظ» goes
+# Each text is the line's own words in EITHER language (Arabic | English, from copy.ts): run 48054846756 ran an English
+# simulator against Arabic-only text. The in-call door is a synthetic touch DURING a call, which the simulator can drop
+# (record INTEL-LIVE-01, runs 4 - 6; QAN-BL-CI-12): this flow does not repeat it.
 # Every string and testID is the reply line's own (apps/mobile/src/reply-action/ReplyActionLine.tsx, copy.ts). It never
 # retries, clears no state and hides nothing. Input: PREFIX, PHASE, TURN (the exchange's USER turn id), SHOT.
 appId: com.qandeel.mobile
@@ -27,7 +30,7 @@ appId: com.qandeel.mobile
       - extendedWaitUntil:
           visible:
             id: qandeel-reply-action-in-call-${TURN}
-            text: ".*اختيار الجزء لإعادة العرض.*"
+            text: ".*(اختيار الجزء لإعادة العرض|Choose the part to replay).*"
           timeout: 60000
       - assertNotVisible:
           id: qandeel-reply-action-open-${TURN}
@@ -40,14 +43,14 @@ appId: com.qandeel.mobile
       - extendedWaitUntil:
           visible:
             id: qandeel-reply-action-open-${TURN}
-            text: "اختيار الجزء لإعادة العرض"
+            text: "(اختيار الجزء لإعادة العرض|Choose the part to replay)"
           timeout: 60000
       - assertVisible:
           id: qandeel-reply-preference-proposed-${TURN}
-          text: "اقتراح لتفضيلات التعامل:.*"
+          text: "(اقتراح لتفضيلات التعامل:|Suggested for Interaction Preferences:).*"
       - assertVisible:
           id: qandeel-reply-preference-save-${TURN}
-          text: "حفظ"
+          text: "(حفظ|Save)"
       - assertNotVisible:
           id: qandeel-reply-preference-saved-${TURN}
       - assertNotVisible:
@@ -63,7 +66,7 @@ appId: com.qandeel.mobile
       - extendedWaitUntil:
           visible:
             id: qandeel-reply-preference-saved-${TURN}
-            text: "حُفظ في تفضيلات التعامل:.*"
+            text: "(حُفظ في تفضيلات التعامل:|Saved to Interaction Preferences:).*"
           timeout: 30000
       - assertNotVisible:
           id: qandeel-reply-preference-save-${TURN}

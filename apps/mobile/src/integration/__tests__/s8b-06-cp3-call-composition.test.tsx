@@ -205,6 +205,34 @@ describe('S8B-06 CP3 — the call over DepthComposition', () => {
     h.dispose();
   });
 
+  it('Task 9.1 ITG-T9: during a call the band’s own control returns the Analysis to the Conversation; the call goes on', async () => {
+    const { h, view, sockets, platform } = await withCall();
+    await fireEvent.press(view.getByTestId(CALL_ENTRY_TEST_ID));
+    await settled();
+    const socket = sockets[0]!;
+    await act(async () => {
+      socket.open();
+      await settle();
+    });
+    const server = serverOf(socket);
+    await act(async () => {
+      server({ state: 'CONNECTING', epoch: 1 });
+      server({ state: 'ACTIVE', epoch: 1, startedAt: new Date().toISOString() });
+      await settle();
+    });
+    await laidOut(view, 'analysis');
+    expect(view.queryAllByTestId(/^qandeel-depth-(conversation|analysis)$/u).map((l) => l.props.testID)).toEqual(['qandeel-depth-analysis']);
+    // The press the iOS gate's ITG-T9 makes: the band's own control, not system Back.
+    await fireEvent.press(view.getByTestId('qandeel-depth-to-conversation'));
+    await laidOut(view, 'conversation');
+    expect(view.getByTestId('qandeel-conversation')).toBeTruthy();
+    expect(view.queryAllByTestId(/^qandeel-depth-(conversation|analysis)$/u).map((l) => l.props.testID)).toEqual(['qandeel-depth-conversation']);
+    expect(h.ready().call.getState().stage).toBe('ACTIVE');
+    expect(socket.controls().map((m) => m.type)).not.toContain('END');
+    expect(platform.endCalls).toEqual([]);
+    h.dispose();
+  });
+
   it('F-E: a refusal that comes before the Analysis is drawn still returns the reader to the Conversation, with the notice', async () => {
     const { h, view, sockets } = await withCall();
     // The start and the server's refusal inside ONE act: the owner's CONNECTING (G1.2: to the Analysis) and its refused

@@ -302,10 +302,14 @@ test("ITG-T9's flow reads the reply line's own testIDs and words, and the proof 
     assert.ok(line.includes(`testID={\`${id}\${id}\`}`) || line.includes(`\`${id}\${id}\``), `the reply line draws ${id}`);
     assert.ok(flow.includes(`id: ${id}\${TURN}`), `the flow reads ${id}`);
   }
-  for (const [key, words] of [['choosePart', 'اختيار الجزء لإعادة العرض'], ['savePreference', 'حفظ'], ['preferenceSaved', 'حُفظ في تفضيلات التعامل:'], ['preferenceProposed', 'اقتراح لتفضيلات التعامل:']]) {
-    assert.ok(copy.includes(`${key}: { id: '`) && copy.includes(`ar: '${words}'`), `${key} is «${words}» in the reply line's copy`);
-    assert.ok(code(flow).includes(words), `the flow reads «${words}»`);
+  // Run 48054846756 (d5bd6c87): the simulator's UI was English and the flow read Arabic only, so ITG-T9 failed on the
+  // language, not on the line. Each phase accepts the line's own words in EITHER language, both from its copy, each as one
+  // alternation of the same element's text — never a looser pattern.
+  for (const [key, words, english] of [['choosePart', 'اختيار الجزء لإعادة العرض', 'Choose the part to replay'], ['savePreference', 'حفظ', 'Save'], ['preferenceSaved', 'حُفظ في تفضيلات التعامل:', 'Saved to Interaction Preferences:'], ['preferenceProposed', 'اقتراح لتفضيلات التعامل:', 'Suggested for Interaction Preferences:']]) {
+    assert.ok(copy.includes(`${key}: { id: '`) && copy.includes(`ar: '${words}', en: '${english}'`), `${key} is «${words}» / '${english}' in the reply line's copy`);
+    assert.ok(code(flow).includes(`(${words}|${english})`), `the flow reads «${words}» or '${english}', as one alternation`);
   }
+  assert.ok(!/text: "\.[*+]"/u.test(code(flow)), 'no text pattern matches anything');
   assert.match(read('apps/mobile/src/conversation/AnalysisReturnBar.tsx'), /testID="qandeel-depth-to-conversation"/u);
   assert.ok(!/clearState|retry:|hideKeyboard/u.test(code(flow)), 'the flow clears, retries or hides nothing');
   assert.match(code(flow), /assertTrue: \$\{PHASE == 'in-call' \|\| PHASE == 'after-end' \|\| PHASE == 'save'\}/u, 'an unknown phase fails instead of passing empty');
