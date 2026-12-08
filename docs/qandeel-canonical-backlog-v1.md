@@ -10029,8 +10029,9 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
 
 ### `CALL-RELIABILITY-CLOSURE-01` — Call Reliability Closure (`RECOVERY-01` Task 9.1, the closing change under the Product Owner's Final Closure Directive, 2026-12-08; effective from the merge of its pull request)
 
-- **Lifecycle:** `CLOSED / READY FOR PO MERGE DECISION`. There is one Draft pull request (#432); it is not merged, and the
-  Product Owner's explicit authorization is required. Task 10 is not started
+- **Lifecycle:** `CLOSED / MERGED`. Pull request #432 was merged as `2fd1dd22` (2026-12-08), whose tree equals the
+  reviewed head `870e4e2c`. The merge was made under the Product Owner's conditional authorization, with the documented
+  exceptions EX-T91-01 … 03. Task 10 is not started
   ([record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §21).
 - **Paid validation:** complete, USD 1.721999 of 2.00 on the same ledger (record §21.6).
 - **Inherited (BG-05 / BG-08), each disposed of (record §21.8):**
