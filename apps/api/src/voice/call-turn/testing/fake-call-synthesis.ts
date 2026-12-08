@@ -35,13 +35,13 @@ export interface FakeCallSynthesisOptions {
 export class FakeCallSynthesis implements SpeechSynthesisAdapter {
   readonly provider = 'GEMINI' as const;
   readonly supportsHints = true;
-  readonly requests: Array<{ text: string; hint: string | null }> = [];
+  readonly requests: Array<{ text: string; hint: string | null; timeoutMs?: number }> = [];
   private attempts = 0;
 
   constructor(private readonly options: FakeCallSynthesisOptions = {}) {}
 
   synthesize(request: SpeechSynthesisRequest): SpeechSynthesisSession {
-    this.requests.push({ text: request.text, hint: request.hint });
+    this.requests.push({ text: request.text, hint: request.hint, timeoutMs: request.timeoutMs });
     this.attempts += 1;
     const script = this.options.script;
     const scripted = typeof script === 'function' ? script(request.text, this.attempts) : script?.[this.attempts - 1] ?? null;

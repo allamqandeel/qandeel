@@ -28,6 +28,25 @@ const FRAME_BYTES = (REPLY_SAMPLE_RATE * AUDIO_PACKET_MS * 2) / 1000;
 export const CALL_SPEECH_RETRY = Object.freeze({ maxAttempts: 4, firstSegmentBudgetMs: 3_000, laterSegmentBudgetMs: 7_000 });
 /** At most two segments synthesize at once (the next one is prepared while the current one plays). */
 const SEGMENT_CONCURRENCY = 2;
+/**
+ * RECOVERY-01 Task 9.1 (closure, QAN-BL-VOICE-10 / -15: Gemini TTS answered 429 to bursts). Synthesis is paced to playback:
+ * a later segment starts only while the audio produced and not yet played is at most `lookaheadMs`. The first two
+ * segments are never held (the start of the reply is as fast as before). 10 s covers a later segment's whole retry budget
+ * (7 s) plus a slow synthesis (p95 2.9 s on the real route), so pacing adds no gap; a long reply then asks for speech at the
+ * pace it is heard instead of all at once, and a reply the person interrupts has at most that much audio made for nothing.
+ * Played time is the time since the first packet was sent (never a stall waiting for a confirmation). It shapes WHEN a
+ * segment is asked for, never what is said or how much. `rateMarginMs`: a later segment waiting for the instance's request
+ * rate (`speech-admission.guard.ts`) may wait while more than this much audio is still to play before it.
+ */
+export const CALL_SPEECH_PACING = Object.freeze({ lookaheadMs: 10_000, rateMarginMs: 2_000 });
+/**
+ * RECOVERY-01 Task 9.1 (closure; the real route, C02#3): a segment's synthesis is judged by its PROGRESS. Once its audio
+ * has started, it fails only when no audio arrives for `stallMs`; the route's whole-segment bound (RTF 0.57 × its audio
+ * + 2 s, which cut a stream still delivering faster than real time, and with it the reply's last sentence) is kept only
+ * as a backstop, `wholeBackstopFactor` times longer. The first byte keeps the route's own 2 s bound. Pacing keeps the
+ * audio ahead of playback, so a slow but progressing stream is heard whole instead of replaced by the recovery line.
+ */
+export const CALL_SPEECH_STREAM = Object.freeze({ stallMs: 3_000, wholeBackstopFactor: 3 });
 /** The bounds of what one call reply keeps for the QANDEEL track (64 registered pieces, 0190's policy). */
 const MAX_PIECES = 64;
 const MAX_TERMS = 64;
@@ -134,10 +153,15 @@ export class CallReply {
   private emitEnded = false;
   private finishing = false;
   private finished: { readonly state: GenerationEnd; readonly producedMs: number } | null = null;
+  /** The highest segment index admitted so far (a segment asks for admission only after the one before it was admitted). */
+  private admittedUpTo = -1;
   private registrations: Promise<void> = Promise.resolve();
   private registrationFailed = false;
   private markMs = 0;
   private clockStartMs: number | null = null;
+  /** Pacing (CALL_SPEECH_PACING): when the first packet was sent, and a pending re-check. */
+  private firstSentAt: number | null = null;
+  private paceWaiting = false;
   private written = 0;
   private closing = false;
   private closedState: DeliveryState | null = null;
@@ -359,13 +383,35 @@ export class CallReply {
     });
   }
 
+  /**
+   * Audio produced and not yet played (CALL_SPEECH_PACING), by the clock since the first packet was sent: the phone plays
+   * in real time, so this never counts less as played than was (a late or paused playout only makes synthesis earlier).
+   */
+  private unplayedMs(): number {
+    const played = this.firstSentAt === null ? 0 : this.deps.now() - this.firstSentAt;
+    return Math.max(0, this.producedMs - played);
+  }
+
   private pump(): void {
     while (this.running < SEGMENT_CONCURRENCY && this.next < this.segments.length && this.next < this.stopAt && !this.signal.aborted) {
+      const ahead = this.next < SEGMENT_CONCURRENCY ? 0 : this.unplayedMs();
+      if (ahead > CALL_SPEECH_PACING.lookaheadMs) {
+        // Asked for again once that much has been heard (or confirmed earlier); one pending re-check at a time.
+        if (!this.paceWaiting) {
+          this.paceWaiting = true;
+          void this.pause(ahead - CALL_SPEECH_PACING.lookaheadMs).then(() => {
+            this.paceWaiting = false;
+            this.pump();
+          });
+        }
+        return;
+      }
       const index = this.next;
       this.next += 1;
       const production: Production = { index, chunks: [], bytes: 0, settled: null, listeners: new Set() };
       this.productions[index] = production;
       this.running += 1;
+      this.wake();
       void this.produce(production, this.segments[index]!).finally(() => {
         this.running -= 1;
         for (const listener of [...production.listeners]) listener();
@@ -383,7 +429,8 @@ export class CallReply {
       this.stopAt = Math.min(this.stopAt, production.index);
     };
     const { route, store, channel } = this.deps;
-    const startedAt = this.deps.now();
+    // Time waited for the instance's request rate is not the segment's retry budget (nothing was asked of the provider).
+    let startedAt = this.deps.now();
     const budgetMs = production.index === 0 ? CALL_SPEECH_RETRY.firstSegmentBudgetMs : CALL_SPEECH_RETRY.laterSegmentBudgetMs;
     let retried = false;
     // RECOVERY-01 Task 9.1 (R-3): a segment at or past the audio's end (an earlier segment failed) can never be spoken, so
@@ -402,10 +449,46 @@ export class CallReply {
     for (let attempt = 1; ; attempt += 1) {
       if (this.signal.aborted || unneeded()) return fail();
       let release: () => void;
+      // The reply's speech is asked for in its order: a segment waits for admission only once the one before it was
+      // admitted, so a later segment never takes the instance's rate ahead of an earlier one (an earlier segment that
+      // fails ends the audio there, and this one is then unneeded).
+      while (attempt === 1 && production.index > this.admittedUpTo + 1) {
+        if (this.signal.aborted || unneeded()) return fail();
+        await this.waitChange();
+      }
+      const asked = this.deps.now();
       try {
-        release = await route.admission.enter();
+        // RECOVERY-01 Task 9.1 (closure, VOICE-10): the instance's request rate. The first segment may use the starts kept
+        // for first segments and waits at most its own budget; a later one waits at most the longer of its budget and the
+        // audio still to play before it (less a margin for its own first byte), so a wait is heard as no gap.
+        const remaining = Math.max(0, budgetMs - (asked - startedAt));
+        const first = production.index === 0;
+        // The wait ends the moment the reply is gone or this segment is no longer needed (an earlier one failed).
+        const admissionWait = new AbortController();
+        const leaveWhenUnneeded = () => { if (this.signal.aborted || unneeded()) admissionWait.abort(); };
+        this.waiters.add(leaveWhenUnneeded);
+        this.signal.addEventListener('abort', leaveWhenUnneeded, { once: true });
+        try {
+          release = await route.admission.enter({
+            first, neededInMs: first ? 0 : this.unplayedMs(), signal: admissionWait.signal,
+            maxRateWaitMs: first ? remaining : Math.max(remaining, this.unplayedMs() - CALL_SPEECH_PACING.rateMarginMs),
+          });
+        } finally {
+          this.waiters.delete(leaveWhenUnneeded);
+          this.signal.removeEventListener('abort', leaveWhenUnneeded);
+        }
+        startedAt += this.deps.now() - asked;
+        if (production.index > this.admittedUpTo) {
+          this.admittedUpTo = production.index;
+          this.wake();
+        }
       } catch (error) {
         if (!(error instanceof SpeechAdmissionRefused)) return fail();
+        if (error.refusal === 'RATE_LIMITED') {
+          this.deps.signal('synthesis', this.signal.aborted || unneeded() ? 'aborted' : 'overloaded');
+          if (retried && !this.signal.aborted) this.deps.signal('synthesis_retry', 'exhausted');
+          return fail();
+        }
         this.deps.signal('synthesis', 'overloaded');
         const openForMs = error.refusal === 'CIRCUIT_OPEN' ? route.admission.openForMs : null;
         if (await backOff(attempt, openForMs, 'admission_wait')) continue;
@@ -413,6 +496,11 @@ export class CallReply {
         return fail();
       }
       let outcome: Awaited<ReturnType<CallReply['attempt']>>;
+      // A reply interrupted (or a segment made unneeded) while it waited asks nothing of the provider.
+      if (this.signal.aborted || unneeded()) {
+        release();
+        return fail();
+      }
       // The instance's slot is held for one attempt only, never through a backoff (another reply may use it meanwhile).
       try {
         const providerCallId = randomUUID();
@@ -470,14 +558,23 @@ export class CallReply {
     const controller = new AbortController();
     const onAbort = () => controller.abort();
     this.signal.addEventListener('abort', onAbort, { once: true });
+    let stallTimer: ReturnType<typeof setTimeout> | undefined;
+    let stalled = false;
     try {
       const route = this.deps.route;
       const session = route.adapter.synthesize({
-        text: segment.text, voiceId: route.voiceId, hint: segment.style, signal: controller.signal, timeoutMs: route.segmentTimeoutMs(segment.text),
+        text: segment.text, voiceId: route.voiceId, hint: segment.style, signal: controller.signal,
+        timeoutMs: route.segmentTimeoutMs(segment.text) * CALL_SPEECH_STREAM.wholeBackstopFactor,
       });
       let started = false;
+      const watchStall = () => {
+        clearTimeout(stallTimer);
+        stallTimer = setTimeout(() => { stalled = true; controller.abort(); }, CALL_SPEECH_STREAM.stallMs);
+      };
       try {
         for await (const chunk of session.chunks) {
+          if (stalled) throw new SpeechSynthesisFailure('TIMEOUT', true, true);
+          watchStall();
           if (this.signal.aborted) {
             this.deps.observe({ kind: 'LATE', callTurnIndex: this.callTurnIndex, what: 'CHUNK' });
             throw new SpeechSynthesisFailure('CANCELLED', started, true);
@@ -490,13 +587,16 @@ export class CallReply {
           production.chunks.push(chunk.audio);
           for (const listener of [...production.listeners]) listener();
         }
+        clearTimeout(stallTimer);
+        if (stalled) throw new SpeechSynthesisFailure('TIMEOUT', true, true);
         const result = await session.result;
         if (!started) throw new SpeechSynthesisFailure('EMPTY', false, true);
         if ((result.pcmSampleRate ?? REPLY_SAMPLE_RATE) !== REPLY_SAMPLE_RATE) throw new SpeechSynthesisFailure('MALFORMED', true, true);
         return { kind: 'PRODUCED', usage: result.usage };
       } catch (error) {
         void session.result.catch(() => undefined);
-        throw error;
+        // The stall watchdog's own abort surfaces from the adapter as a cancellation: it is the segment's TIMEOUT.
+        throw stalled && !this.signal.aborted ? new SpeechSynthesisFailure('TIMEOUT', true, true) : error;
       }
     } catch (error) {
       const failure = error instanceof SpeechSynthesisFailure ? error : new SpeechSynthesisFailure('MALFORMED', true, true);
@@ -508,6 +608,7 @@ export class CallReply {
         ledger: !failure.providerReached ? 'CANCELLED_BEFORE_PROVIDER' : failure.audioStarted || production.bytes > 0 ? 'UNKNOWN' : 'FAILED',
       };
     } finally {
+      clearTimeout(stallTimer);
       this.signal.removeEventListener('abort', onAbort);
       controller.abort();
     }
@@ -583,7 +684,10 @@ export class CallReply {
     if (this.signal.aborted) return;
     const chunkSeq = this.emitted.length;
     this.emitted.push(packet);
-    if (chunkSeq === 0) this.deps.observe({ kind: 'FIRST_AUDIO', callTurnIndex: this.callTurnIndex, at: this.deps.now() });
+    if (chunkSeq === 0) {
+      this.firstSentAt = this.deps.now();
+      this.deps.observe({ kind: 'FIRST_AUDIO', callTurnIndex: this.callTurnIndex, at: this.firstSentAt });
+    }
     this.deps.channel.sendReplyAudio({ callTurnIndex: this.callTurnIndex, chunkSeq, offsetMs: chunkSeq * AUDIO_PACKET_MS, packet });
   }
 

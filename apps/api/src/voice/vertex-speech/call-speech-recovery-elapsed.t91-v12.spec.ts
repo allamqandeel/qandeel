@@ -7,6 +7,7 @@ import type { ListenSynthesisRoute } from '../listen/listen-synthesis.route';
 import type { LiveCallSpeechStream } from '../call/live-call-speech.port';
 import type { CallFailureLine, CallRecoveryLineId } from '../call-turn/call-failure-line';
 import { LiveCallConversationBinding, type LiveCallConversation, type LiveCallReplyOutcome } from '../call-turn/live-call-conversation.port';
+import { CALL_SPEECH_STREAM } from '../call-turn/call-reply';
 import { LiveCallTurnEngine } from '../call-turn/live-call-turn.engine';
 import { FakeCallRecognizer, numberedCallLines } from '../call-turn/testing/fake-call-recognizer';
 import { FakeCallTurnChannel } from '../call-turn/testing/fake-call-turn-channel';
@@ -199,19 +200,37 @@ describe('RECOVERY-01 Task 9.1 v1.2 §7 — the call reply\'s speech recovery, a
     }
   });
 
-  it('G6: audio starts, then the stream outruns the segment\'s whole bound - what was heard stands, the line follows at the bound', async () => {
+  // RE-ANCHORED by Task 9.1's Final Closure Directive (2026-12-08, §2 / §3): a segment is judged by its PROGRESS
+  // (CALL_SPEECH_STREAM). A stream that keeps delivering is no longer cut at the route's whole bound (the real route lost
+  // C02#3's last sentence that way while it streamed faster than real time); the bound stays only as a 3× backstop, which
+  // this runaway stream (60 chunks, one every 900 ms) still meets. A stream that STOPS is G6b.
+  it('G6: audio starts, then the stream keeps delivering past the old whole bound of the segment - it is not cut until the 3× backstop', async () => {
     const call = new Call();
-    // First audio after 900 ms, then a chunk every 900 ms: longer than segmentTimeoutMs(FIRST) (never retried after audio).
     server.reset().next({ kind: 'ok', chunks: 60, delayMs: 900 }, OK);
     const t = await call.turn();
+    const backstop = segmentTimeoutMs(FIRST) * CALL_SPEECH_STREAM.wholeBackstopFactor;
     expect(call.lineOf(t.k)).toBe('CALL-R-01');
     expect(t.firstPacketMs).toBeLessThan(2_000);
-    expect(t.lineMs!).toBeGreaterThanOrEqual(segmentTimeoutMs(FIRST) - 100);
-    expect(t.lineMs!).toBeLessThan(segmentTimeoutMs(FIRST) + 1_000);
+    expect(t.lineMs!).toBeGreaterThanOrEqual(backstop - 100);
+    expect(t.lineMs!).toBeLessThan(backstop + 1_000);
     server.reset().next(OK, OK);
     const next = await call.turn();
     expect(call.state(next.k)).toBe('COMPLETE');
-    metrics.G6 = { reply: t, state: call.state(t.k), boundMs: segmentTimeoutMs(FIRST), next: next.firstPacketMs };
+    metrics.G6 = { reply: t, state: call.state(t.k), boundMs: segmentTimeoutMs(FIRST) * CALL_SPEECH_STREAM.wholeBackstopFactor, next: next.firstPacketMs };
+    await call.close();
+  });
+
+  it('G6b: audio starts, then the stream stops delivering - the line follows CALL_SPEECH_STREAM.stallMs after the last audio', async () => {
+    const call = new Call();
+    server.reset().next({ kind: 'ok', chunks: 3, delayMs: 100, gapAfterFirstMs: 6_000 }, OK);
+    const t = await call.turn();
+    expect(call.lineOf(t.k)).toBe('CALL-R-01');
+    expect(t.lineMs!).toBeGreaterThanOrEqual(t.firstPacketMs + CALL_SPEECH_STREAM.stallMs - 100);
+    expect(t.lineMs!).toBeLessThan(t.firstPacketMs + CALL_SPEECH_STREAM.stallMs + 1_000);
+    server.reset().next(OK, OK);
+    const next = await call.turn();
+    expect(call.state(next.k)).toBe('COMPLETE');
+    metrics.G6b = { reply: t, stallMs: CALL_SPEECH_STREAM.stallMs };
     await call.close();
   });
 

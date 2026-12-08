@@ -1,3 +1,4 @@
+import type { SpeechRateLimits } from '../speech-admission.guard';
 import type { SpeechRetryLimits } from '../speech-retry.policy';
 
 /**
@@ -32,6 +33,7 @@ export interface VertexSpeechLimits extends SpeechRetryLimits {
   readonly breakerErrors: number;
   readonly breakerWindowMs: number;
   readonly breakerOpenMs: number;
+  readonly rate: SpeechRateLimits;
 }
 
 export const VERTEX_SPEECH_LIMITS: VertexSpeechLimits = Object.freeze({
@@ -56,6 +58,13 @@ export const VERTEX_SPEECH_LIMITS: VertexSpeechLimits = Object.freeze({
   breakerErrors: 5,
   breakerWindowMs: 60_000,
   breakerOpenMs: 30_000,
+  /**
+   * RECOVERY-01 Task 9.1 (closure; VOICE-10): speech requests are paced at 15 a minute (3 back to back); a 429 slows the
+   * pace by 30 % (never below 6 a minute) and pauses every start for the provider's Retry-After, or 1 s when it names none
+   * (the first retry's own backoff is 0.5 – 1 s); each quiet minute adds one a minute back. A reply's first segment is never
+   * held by the pace. The real route's capacity moved between 11 and 21 accepted a minute. `speech-admission.guard.ts`.
+   */
+  rate: Object.freeze({ perMinute: 15, minPerMinute: 6, burst: 3, overloadedFactor: 0.7, overloadedCooldownMs: 1_000 }),
 });
 
 export interface VertexSpeechConfig {

@@ -246,6 +246,10 @@ describe('RECOVERY-01 Task 9.1 (T91-X2) — Task 9\'s reply intents on the live 
 
   it('X2-01: a valid action at the end - spoken exactly as without it, the same first audio; recorded once; no marker anywhere', async () => {
     const call = new Call(100);
+    // A first turn warms the process (its first socket, its first SSE parse), so the two turns compared below are both
+    // warm: the comparison is between the action and no action, not between a cold and a warm turn. Same ±150 ms bound.
+    provider.next(reply(99));
+    await call.turn();
     provider.next(reply(100));
     const plain = await call.turn();
     provider.next(reply(101, ACT));
@@ -254,14 +258,14 @@ describe('RECOVERY-01 Task 9.1 (T91-X2) — Task 9\'s reply intents on the live 
     expect([call.state(plain.k), call.state(withAction.k)]).toEqual(['COMPLETE', 'COMPLETE']);
     expect(call.heardText(withAction.k)).toContain('T101A');
     expect(call.heardText(withAction.k)).toContain('T101B');
-    expect(call.synthesized()).toEqual({ T100A: 1, T100B: 1, T101A: 1, T101B: 1 });
+    expect(call.synthesized()).toEqual({ T99A: 1, T99B: 1, T100A: 1, T100B: 1, T101A: 1, T101B: 1 });
     // Task 8: the delivery line still directs the first piece of both replies (a performance hint, never spoken).
     const hints = call.synthesis.requests.filter((r) => /T10[01]A/u.test(r.text)).map((r) => r.hint);
     expect(hints[0]).not.toBeNull();
     expect(hints[1]).toEqual(hints[0]);
     expect(call.records).toEqual([{ action: { kind: 'OPEN_MY_WORLD', params: {} }, preferences: [], attempted: true, at: expect.any(Number) }]);
     call.expectNoMarkup();
-    call.expectNoDuplicates(2);
+    call.expectNoDuplicates(3);
     // The marker after the last sentence does not hold the reply's speech back.
     expect(Math.abs(withAction.firstAudioMs - plain.firstAudioMs)).toBeLessThan(150);
     metrics.X2_01 = { plain, withAction };

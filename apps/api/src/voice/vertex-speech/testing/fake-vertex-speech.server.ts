@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
  * so a test can prove the body allowlist and that no paid call was repeated. It never sends anything anywhere.
  */
 export type FakeVertexBehaviour =
-  | { readonly kind: 'ok'; readonly chunks?: number; readonly chunkBytes?: number; readonly usage?: 'complete' | 'absent'; readonly delayMs?: number }
+  | { readonly kind: 'ok'; readonly chunks?: number; readonly chunkBytes?: number; readonly usage?: 'complete' | 'absent'; readonly delayMs?: number; readonly gapAfterFirstMs?: number }
   | { readonly kind: 'status'; readonly status: number; readonly retryAfter?: string; readonly body?: unknown }
   | { readonly kind: 'hang' }
   | { readonly kind: 'firstByteAfter'; readonly ms: number }
@@ -120,6 +120,7 @@ export class FakeVertexSpeechServer {
         const count = behaviour.chunks ?? 3;
         for (let i = 0; i < count; i += 1) {
           if (behaviour.delayMs) await new Promise((r) => setTimeout(r, behaviour.delayMs));
+          if (i === 1 && behaviour.gapAfterFirstMs) await new Promise((r) => setTimeout(r, behaviour.gapAfterFirstMs));
           if (response.destroyed) return;
           response.write(audioEvent(behaviour.chunkBytes ?? 960, i));
         }
