@@ -20,6 +20,11 @@ export interface FakeCallSynthesisOptions {
   readonly charsPerChunk?: number;
   /** The first N attempts fail before any audio (a retryable provider failure). */
   readonly failFirst?: number;
+  /**
+   * RECOVERY-01 Task 9.1: per attempt, in the order attempts are made: a failure before any audio, or null (it produces).
+   * Attempts past the script produce. A function draws it from the attempt's text (a failure of one segment only).
+   */
+  readonly script?: ReadonlyArray<SpeechSynthesisFailure | null> | ((text: string, attempt: number) => SpeechSynthesisFailure | null);
 }
 
 /**
@@ -30,15 +35,17 @@ export interface FakeCallSynthesisOptions {
 export class FakeCallSynthesis implements SpeechSynthesisAdapter {
   readonly provider = 'GEMINI' as const;
   readonly supportsHints = true;
-  readonly requests: Array<{ text: string; hint: string | null }> = [];
+  readonly requests: Array<{ text: string; hint: string | null; timeoutMs?: number }> = [];
   private attempts = 0;
 
   constructor(private readonly options: FakeCallSynthesisOptions = {}) {}
 
   synthesize(request: SpeechSynthesisRequest): SpeechSynthesisSession {
-    this.requests.push({ text: request.text, hint: request.hint });
+    this.requests.push({ text: request.text, hint: request.hint, timeoutMs: request.timeoutMs });
     this.attempts += 1;
-    const fail = this.attempts <= (this.options.failFirst ?? 0);
+    const script = this.options.script;
+    const scripted = typeof script === 'function' ? script(request.text, this.attempts) : script?.[this.attempts - 1] ?? null;
+    const fail = scripted ?? (this.attempts <= (this.options.failFirst ?? 0) ? new SpeechSynthesisFailure('UNAVAILABLE', false, true) : null);
     const count = Math.max(1, Math.ceil(request.text.length / (this.options.charsPerChunk ?? 6)));
     const sleep = (ms: number) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
     let settle!: (result: SpeechSynthesisResult) => void;
@@ -52,9 +59,8 @@ export class FakeCallSynthesis implements SpeechSynthesisAdapter {
         async *[Symbol.asyncIterator]() {
           await sleep(typeof options.firstByteMs === 'function' ? options.firstByteMs() : (options.firstByteMs ?? 0));
           if (fail) {
-            const failure = new SpeechSynthesisFailure('UNAVAILABLE', false, true);
-            reject(failure);
-            throw failure;
+            reject(fail);
+            throw fail;
           }
           let produced = 0;
           for (let i = 0; i < count; i += 1) {
@@ -77,7 +83,7 @@ export class FakeCallSynthesis implements SpeechSynthesisAdapter {
   }
 }
 
-export function fakeCallSynthesisRoute(adapter: SpeechSynthesisAdapter = new FakeCallSynthesis()): ListenSynthesisRoute {
+export function fakeCallSynthesisRoute(adapter: SpeechSynthesisAdapter = new FakeCallSynthesis(), over: Partial<ListenSynthesisRoute> = {}): ListenSynthesisRoute {
   return {
     adapter,
     admission: new SpeechAdmissionGuard(FAKE_ADMISSION_LIMITS),
@@ -85,5 +91,6 @@ export function fakeCallSynthesisRoute(adapter: SpeechSynthesisAdapter = new Fak
     voiceId: 'en-us-cruz',
     segmentTimeoutMs: () => 10_000,
     retryDelayMs: () => 0,
+    ...over,
   };
 }

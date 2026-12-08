@@ -26,6 +26,7 @@ import {
 } from '../../../ai-usage/accounted-provider-clients';
 import { runWithAiUsageProcessingPath } from '../../../ai-usage/ai-usage-attribution';
 import {
+  decideStoppedStream,
   classifyProviderFailure,
   pause,
   providerFailureOutcome,
@@ -132,7 +133,7 @@ export class DeepSeekModelRouter implements ModelRouter {
       const outcome = await this.generateOnce(request, deadline - Date.now());
       if (outcome.kind === 'RESULT') return outcome.result;
       const decision = retryDecision({ failure: outcome.failure, attempt, answerStarted: false, remainingMs: deadline - Date.now() });
-      this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure.kind, decision.retry));
+      this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure, decision.retry));
       if (!decision.retry) throw new ModelRouterProviderError(undefined, outcome.failure.kind);
       await pause(decision.delayMs);
     }
@@ -206,7 +207,7 @@ export class DeepSeekModelRouter implements ModelRouter {
         failure: outcome.failure, attempt, answerStarted: outcome.answerStarted, remainingMs: deadline - Date.now(),
         firstTokenTimeoutMs: this.config.firstTokenTimeoutMs,
       });
-      this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure.kind, decision.retry));
+      this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure, decision.retry));
       if (!decision.retry) throw new ModelRouterProviderError(undefined, outcome.failure.kind);
       // An interruption during the pause ends it at once: no second attempt, and the failure is the interruption.
       if (!(await pause(decision.delayMs, options.signal))) throw new ModelRouterProviderError(undefined, 'INTERRUPTED');
@@ -247,6 +248,8 @@ export class DeepSeekModelRouter implements ModelRouter {
 
     // Synchronous and in order; an onRelease that throws ends the stream as a provider failure.
     const onDelta = (content: string): void => {
+      // A stopped attempt reads nothing more (the transport may still deliver a delta already in flight).
+      if (abortCause !== null) return;
       if (content.length > 0) answerStarted = true;
       if (firstToken !== undefined && content.length > 0) {
         clearTimeout(firstToken);
@@ -261,9 +264,11 @@ export class DeepSeekModelRouter implements ModelRouter {
           hints: hints.filter((hint) => hint.at > before).map((hint) => ({ word: hint.word, at: hint.at - before })),
         });
       }
+      // RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-14): the reply's one message has ended; nothing more is read (openai-model-router.ts).
+      if (guard.messageEnded) abortFor('MESSAGE_END');
     };
 
-    let completion: DeepSeekStreamedCompletion;
+    let completion: DeepSeekStreamedCompletion | undefined;
     try {
       const call = () => streamingClient.stream(
         { ...this.requestBody(request, serverGuidance, modelConfiguration), stream: true, stream_options: { include_usage: true } },
@@ -279,19 +284,26 @@ export class DeepSeekModelRouter implements ModelRouter {
         })
         : await call();
     } catch (error) {
-      const failure = classifyProviderFailure(error, abortCause);
       controller.abort();
-      return withheld('PROVIDER_FAILED', UNKNOWN_USAGE, failure);
+      // v1.4: a throw caused by the router's own stop at the message's end is decided below (openai-model-router.ts).
+      const routerStop = abortCause === 'MESSAGE_END' || (abortCause === 'DEADLINE' && guard.messageWholeAtBound);
+      if (!routerStop) return withheld('PROVIDER_FAILED', UNKNOWN_USAGE, classifyProviderFailure(error, abortCause));
     } finally {
       clearTimeout(timer);
       if (firstToken !== undefined) clearTimeout(firstToken);
       options.signal?.removeEventListener('abort', abortOnExternal);
     }
 
-    const usage = streamedUsage(completion);
+    const usage = completion === undefined ? UNKNOWN_USAGE : streamedUsage(completion);
     // One complete answer only: a filtered, truncated or resource-starved stream is never a complete reply.
-    const finish = completion.choices[0]?.finish_reason;
-    if (finish !== 'stop') return withheld('TRUNCATED', usage, { kind: finish === 'content_filter' ? 'REFUSAL' : 'UNKNOWN', retryAfterMs: null });
+    const finish = completion?.choices[0]?.finish_reason;
+    // RECOVERY-01 Task 9.1 (T91-X1 / T91-X2, v1.4 QAN-BL-VOICE-14): a stream that did not stop on its own is decided by the
+    // ONE rule both routers apply (provider-failure.ts decideStoppedStream): the abort's cause, and whether the words were
+    // already whole (inside the intent channel, or after the message's end) when it stopped.
+    if (finish !== 'stop') {
+      const decision = decideStoppedStream({ abortCause, providerBound: finish === 'length', contentFilter: finish === 'content_filter', messageWhole: guard.messageWholeAtBound });
+      if (!decision.complete) return withheld(decision.reason, usage, decision.failure);
+    }
     let outcome: IncrementalReleaseOutcome;
     try {
       outcome = guard.end();

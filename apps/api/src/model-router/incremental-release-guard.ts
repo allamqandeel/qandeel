@@ -18,8 +18,11 @@
 //     released whole at the end, or not at all) as soon as it cannot stay safe: a check fails, the markup is held past
 //     its limit (either channel's), or a `<` stays open past its limit. "If safe early release is not possible, wait for the complete reply."
 //
-// At the end the WHOLE candidate passes the unchanged whole-candidate guard, then the intent parser, then the unchanged
-// speech markup parser. Then:
+// At the end the WHOLE message passes the unchanged whole-candidate guard, then the intent parser, then the unchanged
+// speech markup parser. RECOVERY-01 Task 9.1 (QAN-BL-VOICE-14): the message is what the intent parser's rule 5 finds the
+// model wrote for this reply; what it wrote after the message's end (a role or channel token, a restarted reply, text after
+// the end block) is never released, so it is not judged either, and a corrupted tail cannot take a valid action with it.
+// Then:
 //   - COMPLETE: the visible reply is exactly what the non-streaming path stores (byte for byte); `tail` is the part not
 //     released yet;
 //   - WITHHELD_TAIL: the whole failed AFTER something was released — the released prefix is kept as what it is (it may
@@ -29,7 +32,7 @@
 // Deterministic, provider-neutral, log-free; it keeps nothing after the turn. Not a content classifier.
 import { SENTENCE_END } from '../speech-rendering/arabic-text';
 import { SpeechMarkupStream, type SpeechHintCandidate } from '../speech-rendering/speech-markup';
-import { ReplyIntentStream, type ReplyIntents } from '../reply-intents/reply-intent-markup';
+import { ReplyIntentStream, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
 import type { SpeechPerformance } from '../speech-rendering/speech-performance';
 import {
   collapse,
@@ -47,6 +50,7 @@ export const OPEN_ANGLE_HOLD_LIMIT = 80;
 const UNREADABLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F�]/u;
 const INTERNAL_CONTAINER_HINT = /<\s*\/?\s*[a-z_]+\s*>/iu;
 const CLAUSE_END = /[،,؛;:]/u;
+const INTENT_OPENER = /\[\[(?:act|pref):/u;
 
 export type EarlyReleaseStop = 'SAFETY_GUIDED' | 'CHECK_FAILED' | 'MARKUP_HELD' | 'OPEN_ANGLE' | 'GUIDANCE_ECHO';
 
@@ -86,6 +90,7 @@ export class IncrementalReleaseGuard {
   private readonly markup: SpeechMarkupStream;
   private readonly sentences: readonly string[];
   private readonly longestSentence: number;
+  private intentOpened = false;
 
   constructor(private readonly options: IncrementalReleaseOptions) {
     this.markup = new SpeechMarkupStream({ safetyGuided: options.safetyGuided });
@@ -116,9 +121,39 @@ export class IncrementalReleaseGuard {
     };
   }
 
+  /**
+   * RECOVERY-01 Task 9.1 (T91-X2, QAN-BL-VOICE-14): the visible reply was already whole when the stream stopped at its
+   * output bound: the reply ends inside an intent marker opened at a word boundary and never closed (the intent channel's
+   * rule 3: everything from that opener on is internal), or the message had already ended (its rule 5: a protocol
+   * delimiter, the end block, a glued residue) and the bound cut only what came after it. Either way the bound cut the
+   * intent channel or text outside the reply, never the words. Read only by a router whose stream stopped at its bound.
+   */
+  get messageWholeAtBound(): boolean {
+    const whole = stripReplyIntentMarkup(this.raw, { final: true });
+    return whole.kind === 'OK' && (whole.counts.truncatedTail === 1 || whole.beyond !== undefined);
+  }
+
+  /**
+   * RECOVERY-01 Task 9.1 (QAN-BL-VOICE-14): the reply's one message has ended (the intent channel's rule 5): nothing more
+   * the model writes can reach the person, so a router may stop reading and complete the reply at once.
+   */
+  get messageEnded(): boolean {
+    return this.intents.messageEnded;
+  }
+
+  /**
+   * RECOVERY-01 Task 9.1 (QAN-BL-VOICE-15): the model has begun its intent channel (an `[[act:` or `[[pref:` opener). The
+   * words the person hears are written before it ("one line at the very end of your reply"), so from here a router spends
+   * the action-completion budget, never the speech budget.
+   */
+  get intentChannelOpened(): boolean {
+    return this.intentOpened;
+  }
+
   /** One model delta; returns the newly released piece ('' when nothing new may leave the server). */
   push(delta: string): string {
     this.raw += delta;
+    if (!this.intentOpened && INTENT_OPENER.test(this.raw.slice(Math.max(0, this.raw.length - delta.length - 7)))) this.intentOpened = true;
     const passed = this.intents.push(delta);
     this.intentVisible += passed;
     this.visible += this.markup.push(passed);
@@ -150,14 +185,15 @@ export class IncrementalReleaseGuard {
     const released = this.releasedText;
     const fail = (reason: ModelOutputWithheldReason | 'MARKUP_MALFORMED'): IncrementalReleaseOutcome =>
       released.length > 0 ? { kind: 'WITHHELD_TAIL', released, reason } : { kind: 'WITHHELD', reason };
+    // The intent channel first (its rule 5 decides where the message ends); the whole message then passes the unchanged guard.
+    const separated = this.intents.end();
     try {
-      releaseModelOutput(this.raw, this.options.serverGuidance);
+      releaseModelOutput(separated.kind === 'OK' && separated.beyond !== undefined ? this.raw.slice(0, separated.beyond.at) : this.raw, this.options.serverGuidance);
     } catch (error) {
       if (error instanceof ModelOutputWithheldError) return fail(error.reason);
       throw error;
     }
-    // The intent channel first: what it held back now reaches the speech parser, which then decides the whole.
-    const separated = this.intents.end();
+    // What the intent channel held back now reaches the speech parser, which then decides the whole.
     if (separated.kind !== 'OK' || !separated.text.startsWith(this.intentVisible)) return fail('MARKUP_MALFORMED');
     this.markup.push(separated.text.slice(this.intentVisible.length));
     const whole = this.markup.end();

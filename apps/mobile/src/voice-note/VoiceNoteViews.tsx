@@ -808,6 +808,11 @@ export function VoiceReplyControl({ session, turnId, language }: {
           {voiceNoteText('T2-06', language)}
         </Text>
       ) : null}
+      {item.phase === 'ENDED' && item.audioShort ? (
+        <Text testID={`${testID}-short`} accessibilityLiveRegion="polite" accessibilityLanguage={language} style={lineStyle}>
+          {voiceNoteText('V91-01', language)}
+        </Text>
+      ) : null}
     </View>
   );
 }

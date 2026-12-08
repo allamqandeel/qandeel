@@ -13,6 +13,14 @@
  *
  * The server decides what the cut means (S8B-05 CP2–CP4); the phone never claims a barge-in succeeded on the server.
  *
+ * RECOVERY-01 Task 9.1 (QAN-BL-VOICE-12) — the server's close is also a cut. A committed USER turn closes every older
+ * exchange at the heard mark the server holds (N1), and the stored reply is only what was heard. Audio of a closed reply
+ * that is still queued on the phone is therefore never played: the phone cuts it, quietly (no BARGE_IN, it is not the
+ * person speaking), at TURN_COMMITTED of a newer turn, at REPLY_END INTERRUPTED, and - when a resumed connection never
+ * saw either - before the first packet of a newer reply is queued. A reply's own end (COMPLETE, WITHHELD_TAIL, FAILED with
+ * its recovery line) is never a cut, and a cut always lands on the reply now queued, never on the one that follows it
+ * (the engine cuts its newest admitted reply, and the next reply's audio arrives only after its commit).
+ *
  * S8B-06 CP2 — a HOLD (another call took the audio: the engine released the microphone and paused the speaker) is a MUTED
  * hole in the frozen protocol, with no new event: MUTE at the first frame the engine did not produce, UNMUTE at the frame
  * where its capture clock continues, so the server's USER track records an honest MUTED gap (the server accepts the clock
@@ -32,7 +40,11 @@ export type LiveCallSessionEvent =
   | { readonly source: 'session'; readonly event: { readonly type: 'playoutSent'; readonly callTurnIndex: number; readonly chunkSeq: number; readonly playedMs: number; readonly cause: 'PERIODIC' | 'DRAINED' | 'CUT' } }
   | { readonly source: 'session'; readonly event: { readonly type: 'bargeInSent'; readonly callTurnIndex: number; readonly captureMs: number } }
   | { readonly source: 'session'; readonly event: { readonly type: 'muteSent'; readonly muted: boolean; readonly captureMs: number; readonly cause: 'PERSON' | 'HOLD' } }
-  | { readonly source: 'session'; readonly event: { readonly type: 'holdBeforeActive' } };
+  | { readonly source: 'session'; readonly event: { readonly type: 'holdBeforeActive' } }
+  /** QAN-BL-VOICE-12: the queued audio of reply `callTurnIndex`, which the server had closed, was cut and not played. */
+  | { readonly source: 'session'; readonly event: { readonly type: 'staleReplyCut'; readonly callTurnIndex: number; readonly cause: StaleReplyCause } };
+
+export type StaleReplyCause = 'COMMITTED' | 'REPLY_END' | 'NEWER_REPLY';
 
 export interface LiveCallSessionOptions extends Omit<LiveCallClientOptions, 'onEvent'> {
   readonly engine: VoiceCallEngine;
@@ -63,8 +75,19 @@ export class LiveCallSession {
   private endSent = false;
   /** CP3: the reply the engine last reported heard, until it drains or is cut (QANDEEL is audible). */
   private audibleTurn: number | null = null;
-  /** CP3: the local cut asked for a typed message (T1): its forced barge-in sends no BARGE_IN. */
-  private textCuts = 0;
+  /** The local cuts asked for a typed message (CP3, T1) or a closed reply (VOICE-12): their forced barge-ins send no BARGE_IN. */
+  private quietCuts = 0;
+  /** VOICE-12: the newest reply the engine admitted audio of that may still be queued (until it drains or is cut). */
+  private queuedTurn: number | null = null;
+  /** VOICE-12: every reply at or below this one was cut on the phone. */
+  private cutThrough = -1;
+  /**
+   * RECOVERY-01 Task 9.1 (§9): every reply below this one was closed by the server (a newer USER turn committed, or its
+   * REPLY_END INTERRUPTED). A packet of such a reply is never handed to the engine, even when nothing of it was queued at
+   * the close (it had drained, so there was nothing to cut and the engine's own gate would admit a later chunk).
+   */
+  private closedBelow = 0;
+  readonly counters = { staleReplyCuts: 0 };
   /**
    * RB-2 / M-2: the marks the engine is resolving, by a token never reused. A mark's `seq` restarts on every connection, so
    * an answer is sent only on the connection that asked; any other is dropped (it could certify a later mark too early).
@@ -118,7 +141,10 @@ export class LiveCallSession {
    */
   sendText(clientTurnId: string, text: string): number | null {
     if (this.ended || this.disposed) return null;
-    if (this.audibleTurn !== null && this.engine.cutReply?.() === true) this.textCuts += 1;
+    if (this.audibleTurn !== null && this.quietCut()) {
+      this.cutThrough = Math.max(this.cutThrough, this.audibleTurn, this.queuedTurn ?? -1);
+      this.queuedTurn = null;
+    }
     this.audibleTurn = null;
     this.flushPlayout('CUT');
     return this.client.sendText(clientTurnId, text);
@@ -160,10 +186,29 @@ export class LiveCallSession {
         return;
       case 'replyAudio': {
         const { callTurnIndex, chunkSeq, offsetMs, packet } = event.frame;
+        if (callTurnIndex < this.closedBelow) {
+          this.emit({ source: 'session', event: { type: 'replyAdmission', callTurnIndex, chunkSeq, admission: 'LATE_AFTER_CUT' } });
+          return;
+        }
+        // A newer reply exists only after its commit closed every older one: what is still queued of those is not played.
+        if (this.queuedTurn !== null && callTurnIndex > this.queuedTurn) this.cutClosed(this.queuedTurn, 'NEWER_REPLY');
         const admission = this.engine.enqueueReply(callTurnIndex, chunkSeq, offsetMs, packet);
+        if (admission === 'ACCEPT') this.queuedTurn = Math.max(this.queuedTurn ?? -1, callTurnIndex);
         this.emit({ source: 'session', event: { type: 'replyAdmission', callTurnIndex, chunkSeq, admission } });
         return;
       }
+      case 'turnCommitted':
+        if (event.message.role === 'USER') this.closedBelow = Math.max(this.closedBelow, event.message.callTurnIndex);
+        if (event.message.role === 'USER' && this.queuedTurn !== null && this.queuedTurn < event.message.callTurnIndex) {
+          this.cutClosed(this.queuedTurn, 'COMMITTED');
+        }
+        return;
+      case 'replyEnd':
+        if (event.message.deliveryState === 'INTERRUPTED') this.closedBelow = Math.max(this.closedBelow, event.message.callTurnIndex + 1);
+        if (event.message.deliveryState === 'INTERRUPTED' && this.queuedTurn !== null && this.queuedTurn <= event.message.callTurnIndex) {
+          this.cutClosed(this.queuedTurn, 'REPLY_END');
+        }
+        return;
       case 'connection':
         if (event.phase === 'OPEN') {
           this.connection += 1;
@@ -217,7 +262,9 @@ export class LiveCallSession {
         this.client.sendAudio(event.captureMs, event.packet);
         return;
       case 'playout':
-        this.audibleTurn = event.callTurnIndex;
+        // §9: a mark of a reply already cut or closed (the platform reports presented frames late) is still sent as heard,
+        // but it never makes QANDEEL audible again (nothing of that reply plays on, and it will report no drain).
+        if (event.callTurnIndex > this.cutThrough && event.callTurnIndex >= this.closedBelow) this.audibleTurn = event.callTurnIndex;
         this.latest = { callTurnIndex: event.callTurnIndex, chunkSeq: event.chunkSeq, playedMs: event.playedMs };
         if (!this.sent || this.sent.callTurnIndex !== event.callTurnIndex || event.playedMs - this.sent.playedMs >= this.playoutIntervalMs) {
           this.flushPlayout('PERIODIC');
@@ -225,14 +272,18 @@ export class LiveCallSession {
         return;
       case 'replyDrained':
         if (this.audibleTurn === event.callTurnIndex) this.audibleTurn = null;
+        if (this.queuedTurn === event.callTurnIndex) this.queuedTurn = null;
         this.flushPlayout('DRAINED');
         return;
       case 'bargeIn':
         if (event.action !== 'STOP') return;
         this.audibleTurn = null;
-        // The cut a typed message asked for: its mark already went out ahead of TEXT_TURN; it is not the person speaking.
-        if (event.forced && this.textCuts > 0) {
-          this.textCuts -= 1;
+        this.cutThrough = Math.max(this.cutThrough, event.callTurnIndex);
+        if (this.queuedTurn !== null && this.queuedTurn <= this.cutThrough) this.queuedTurn = null;
+        // The cut a typed message asked for (its mark already went out ahead of TEXT_TURN) or a closed reply's (the server
+        // holds its close): it is not the person speaking.
+        if (event.forced && this.quietCuts > 0) {
+          this.quietCuts -= 1;
           return;
         }
         this.onCut(event);
@@ -258,6 +309,29 @@ export class LiveCallSession {
       }
       default:
     }
+  }
+
+  /**
+   * VOICE-12: the engine's local cut of reply `callTurnIndex`, which the server has closed. The engine cuts its newest
+   * admitted reply, which is this one (`queuedTurn`). No PLAYOUT and no BARGE_IN: the server's close already fixed what
+   * was heard, and a later mark of a closed reply is only counted late.
+   */
+  private cutClosed(callTurnIndex: number, cause: StaleReplyCause): void {
+    if (callTurnIndex <= this.cutThrough) return;
+    this.cutThrough = callTurnIndex;
+    this.queuedTurn = null;
+    this.audibleTurn = null;
+    if (!this.quietCut()) return;
+    this.counters.staleReplyCuts += 1;
+    this.emit({ source: 'session', event: { type: 'staleReplyCut', callTurnIndex, cause } });
+  }
+
+  /** The engine's local cut, its forced barge-in announced as quiet first (an engine may report it before returning). */
+  private quietCut(): boolean {
+    this.quietCuts += 1;
+    if (this.engine.cutReply?.() === true) return true;
+    this.quietCuts -= 1;
+    return false;
   }
 
   private onCut(event: EngineBargeIn): void {

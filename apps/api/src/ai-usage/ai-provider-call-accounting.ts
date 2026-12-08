@@ -92,9 +92,11 @@ const COMPLETED_END: AiProviderCallEnd = Object.freeze({ termination: 'COMPLETED
 
 /**
  * Why a caller aborted its own attempt (the routers note it on their controller's signal before aborting): its deadline
- * (DEADLINE, FIRST_TOKEN) ends TIMED_OUT; anything else - the person interrupting, the turn cancelled - ends CANCELLED.
+ * (DEADLINE, FIRST_TOKEN) ends TIMED_OUT; the live call's speech budget (BOUND, RECOVERY-01 Task 9.1 v1.4) ends INCOMPLETE,
+ * exactly as the provider's own output bound does; anything else - the person interrupting, the turn cancelled, the router
+ * stopping a stream whose reply had already ended (MESSAGE_END) - ends CANCELLED.
  */
-export type ProviderAbortNote = 'DEADLINE' | 'FIRST_TOKEN' | 'EXTERNAL';
+export type ProviderAbortNote = 'DEADLINE' | 'FIRST_TOKEN' | 'EXTERNAL' | 'BOUND' | 'MESSAGE_END';
 const ABORT_NOTES = new WeakMap<AbortSignal, ProviderAbortNote>();
 
 export function noteProviderAbortCause(signal: AbortSignal, cause: ProviderAbortNote): void {
@@ -117,14 +119,18 @@ export function markCallerStopped(error: unknown): unknown {
   return error;
 }
 
+/** The caller's abort, by its noted cause: its own deadline or first-token bound, or a cancellation. */
+function abortTermination(signal: AbortSignal): AiProviderCallTermination {
+  const note = ABORT_NOTES.get(signal);
+  if (note === 'BOUND') return 'INCOMPLETE';
+  return note === 'DEADLINE' || note === 'FIRST_TOKEN' ? 'TIMED_OUT' : 'CANCELLED';
+}
+
 /** How an attempt that threw ended: the caller's abort (its deadline or a cancellation), the provider's report, the transport. */
 function thrownTermination(error: unknown, signal: AbortSignal | undefined): AiProviderCallTermination {
   if (error instanceof AiProviderReportedFailure) return 'PROVIDER_FAILED';
   if (error !== null && typeof error === 'object' && CALLER_STOPPED.has(error)) return 'CANCELLED';
-  if (signal?.aborted) {
-    const note = ABORT_NOTES.get(signal);
-    return note === 'DEADLINE' || note === 'FIRST_TOKEN' ? 'TIMED_OUT' : 'CANCELLED';
-  }
+  if (signal?.aborted) return abortTermination(signal);
   const name = (error as { name?: unknown } | null)?.name;
   if (typeof name === 'string' && /timeout/iu.test(name)) return 'TIMED_OUT';
   if (typeof name === 'string' && /abort/iu.test(name)) return 'CANCELLED';
@@ -223,6 +229,11 @@ export class AiProviderCallAccounting {
     } catch {
       end = { termination: 'PROVIDER_FAILED', outputReceived: safelyTrue(outputReceived) };
     }
+    // RECOVERY-01 Task 9.1 (T91-X1): a stream that came back without its terminal event AFTER the caller's own abort ended
+    // because of that abort (the OpenAI SDK's iterator returns silently on an abort once the headers have arrived): its
+    // row records the abort's cause (TIMED_OUT for a deadline or a first-token bound, CANCELLED otherwise), exactly as an
+    // attempt that threw on the same abort - never UNTERMINATED, which stays the provider's own unexplained end.
+    if (end.termination === 'UNTERMINATED' && signal?.aborted) end = { ...end, termination: abortTermination(signal) };
     await settle(aiProviderCallEndOutcome(end), usage, end);
     return value;
   }

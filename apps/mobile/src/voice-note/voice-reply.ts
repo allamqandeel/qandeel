@@ -36,6 +36,12 @@ export interface VoiceReplyItem {
   readonly phase: VoiceReplyPhase;
   /** The reply has finished being produced and its whole length is known. */
   readonly final: boolean;
+  /**
+   * RECOVERY-01 Task 9.1 (R-4): the reply's audio stops before its text ends (the server's final state is WITHHELD_TAIL or
+   * FAILED with some audio). Once the voice has played to that end the bubble says so, so the text never claims more was
+   * heard. A CANCELLED reply is not marked: the reader stopped it, and its audio may be whole.
+   */
+  readonly audioShort: boolean;
 }
 
 export interface VoiceReplyState {
@@ -222,7 +228,7 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
     if (view.finalDurationMs !== null && !entry.known.final) {
       entry.known = { ...entry.known, final: true };
       entry.finalDurationMs = view.finalDurationMs;
-      set(turnId, { final: true });
+      set(turnId, { final: true, audioShort: view.finalDurationMs > 0 && (view.state === 'WITHHELD_TAIL' || view.state === 'FAILED') });
       // No audio at all: nothing to play (the text stays).
       if (view.finalDurationMs === 0) {
         releasePlayer(turnId);
@@ -295,7 +301,7 @@ export function createVoiceReplies(options: VoiceRepliesOptions): VoiceReplies {
       held.set(turnId, {
         replyId, known: NOTHING_KNOWN, finalDurationMs: null, polling: false, abort: null, player: null, token: 0, loadTimer: null, stopped: false,
       });
-      state = { replies: { ...state.replies, [turnId]: { turnId, replyId, text: '', phase: 'PREPARING', final: false } } };
+      state = { replies: { ...state.replies, [turnId]: { turnId, replyId, text: '', phase: 'PREPARING', final: false, audioShort: false } } };
       for (const listener of Array.from(listeners)) listener();
       void poll(turnId);
       // It speaks by itself only while the reader is looking at it.

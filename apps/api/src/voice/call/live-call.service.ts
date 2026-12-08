@@ -8,6 +8,7 @@ import { LIVE_CALL_SPEECH_SINK, type LiveCallSpeechSink } from './live-call-spee
 import { LiveCallClockMarks, type ClockSlotStore } from './live-call.clock-marks';
 import { LiveCallConnection, LiveCallRegistry, REAL_CLOCK, type CallClock, type CallTransport } from './live-call.connection';
 import { LIVE_CALL_STORE, type CallTruth, type LiveCallStore } from './live-call.store';
+import { LIVE_CALL_PROVIDER_WARM_UP, type LiveCallProviderWarmUp } from './live-call-warm-up';
 
 /** The sweep runs this often (the shortest lapse it recovers is a 15 s connect timeout or a 20 s seat lease). */
 export const LIVE_CALL_SWEEP_MS = 5000;
@@ -41,6 +42,8 @@ export class LiveCallService implements OnModuleInit, OnModuleDestroy {
     private readonly auth: SupabaseAuthService,
     @Optional() private readonly telemetry?: TelemetryService,
     @Optional() private readonly analysis?: LiveCallAnalysisSignal,
+    // RECOVERY-01 Task 9.1 v1.4 §5: bound only in the running application.
+    @Optional() @Inject(LIVE_CALL_PROVIDER_WARM_UP) private readonly warmUp?: LiveCallProviderWarmUp,
   ) {
     const slots = store as LiveCallStore & Partial<ClockSlotStore>;
     this.clockMarks = typeof slots.clockSlot === 'function'
@@ -88,6 +91,7 @@ export class LiveCallService implements OnModuleInit, OnModuleDestroy {
       signal: (operation, outcome) => this.signal(operation, outcome),
       analysisKick: (sessionId) => this.analysis?.kick(sessionId, 'CALL_ACTIVATED'),
       clockMarks: this.clockMarks ?? undefined,
+      ...(this.warmUp ? { warmProvider: this.warmUp } : {}),
     }, accessToken, timeZone);
     this.live.set(connection, userId);
     return { connection, forget: () => void this.live.delete(connection) };

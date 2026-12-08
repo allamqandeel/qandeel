@@ -57,6 +57,15 @@ export class LiveCallRepository implements LiveCallStore, ClockSlotStore {
     return { outcome: row.outcome };
   }
 
+  async readFinishedCall(input: { userId: string; sessionId: string; callId: string }) {
+    const rows = await this.rows<{ call_id: unknown; ended_at: unknown; at_max_length: unknown }>('server_read_session_finished_calls_v1', {
+      p_user_id: input.userId, p_session_id: input.sessionId, p_ended_from: null, p_ended_before: null,
+    });
+    const row = rows.find((r) => r.call_id === input.callId);
+    const endedAt = row ? toText(row.ended_at) : null;
+    return row && endedAt !== null && typeof row.at_max_length === 'boolean' ? { endedAt, atMaxLength: row.at_max_length } : null;
+  }
+
   async resume(input: { userId: string; callId: string; clientInstanceId: string }) {
     const row = await this.first<{ outcome: ResumeOutcome; call_state: unknown; connection_epoch: unknown; started_at: unknown; recording_id: unknown }>(
       'server_resume_call_v1', { p_user_id: input.userId, p_call_id: input.callId, p_client_instance_id: input.clientInstanceId },

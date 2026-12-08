@@ -22,6 +22,19 @@
  *      so what follows an opener is never released as text. An opener INSIDE a word still fails CLOSED (MALFORMED: the
  *      caller withholds the reply exactly like any other withheld output) — there the boundary itself is uncertain.
  *   4. What a removal takes: the marker and ONE horizontal space before it; a marker alone on its line takes the line.
+ *   5. RECOVERY-01 Task 9.1 (QAN-BL-VOICE-14): the reply is ONE message, and the parser finds where it ends by the protocol's
+ *      own structure (never by what words say). Everything from the message's end on is outside the reply: it is never
+ *      shown, spoken, stored or put in history, and no marker in it is acted on (an action opener there only counts as a
+ *      rejected action, so an action the reply promised is never left as a silent claim). The message ends at the first of:
+ *        a. a chat-protocol delimiter: a closing role token `[[/` or a special token `<|` directly followed by a letter.
+ *           Neither is ever a word of a reply; a `[[wiki]]`, a lone `[[`, a `|` or a `<` in prose stay text;
+ *        b. the end block: an intent marker that ends its line is the "one line at the very end of your reply" the guidance
+ *           prescribes, so after it only further intent markers may follow; the first other content ends the message (an
+ *           inline marker with words after it on its own line stays inline, rule 4);
+ *        c. a glued residue: a markup character (a bracket, brace, angle, pipe, backslash, caret, tilde or backtick)
+ *           directly after a marker's closing `]]` (`[[act:X]]\|final`, `[[act:X]][][]`); words and punctuation after a
+ *           marker stay the reply's own (rule 4).
+ *      The words before the end are the reply; the markers in it are read and removed exactly as rules 1–4 say.
  * The parser reads the marker's SHAPE only. Whether a kind, field or value is acceptable is decided afterwards by the
  * validators against the capability catalogue and the preference vocabulary (reply-intents.ts); an unusable marker is
  * removed all the same and simply not acted on (counted).
@@ -34,6 +47,11 @@ const CLOSED_MARKER = /\[\[(act|pref):([^[\]]{1,2400})\]\]/gu;
 const CLOSED_MARKER_AT = /^\[\[(?:act|pref):[^[\]]{1,2400}\]\]/u;
 const ANY_OPENER = /\[\[(?:act|pref):/u;
 const WORD_CHAR = /[\p{L}\p{N}ً-ْٰ]/u;
+/** Rule 5a: a closing role token or a special token, by its opening shape (decided as soon as the letter after it arrives). */
+const PROTOCOL_DELIMITER = /\[\[\/\p{L}|<\|\p{L}/u;
+const DELIMITER_OPENERS = ['[[/', '<|'] as const;
+/** Rule 5c: a markup character (bracket, brace, angle, pipe, backslash, caret, tilde, backtick) glued to a marker's closing. */
+const MARKUP_CHAR = /[[\]{}<>|\\^~`]/u;
 const ACTION_KIND = /^[A-Z][A-Z_]{2,39}$/u;
 const FIELD_NAME = /^[a-z][a-z_]{0,23}$/u;
 const PREFERENCE = /^\s*([A-Z][A-Z_]{2,39})\s*=\s*([A-Z][A-Z_]{1,39})\s*$/u;
@@ -79,8 +97,23 @@ export interface ReplyIntentCounts {
 
 export type ReplyIntentMalformed = 'UNCLOSED_MARKER' | 'MARKER_INSIDE_WORD';
 
+/** Rule 5: which structure ended the message, and where it ends in the raw reply. */
+export type ReplyMessageBoundary = 'PROTOCOL_DELIMITER' | 'AFTER_END_BLOCK' | 'GLUED_RESIDUE';
+export interface ReplyMessageEnd {
+  readonly boundary: ReplyMessageBoundary;
+  /** The raw offset where the message ends: `raw.slice(0, at)` is all of the reply the model wrote for this message. */
+  readonly at: number;
+}
+
 export type ReplyIntentResult =
-  | { readonly kind: 'OK'; readonly text: string; readonly intents: ReplyIntents; readonly counts: ReplyIntentCounts }
+  | {
+    readonly kind: 'OK';
+    readonly text: string;
+    readonly intents: ReplyIntents;
+    readonly counts: ReplyIntentCounts;
+    /** Rule 5: present only when content after the message's end was removed. */
+    readonly beyond?: ReplyMessageEnd;
+  }
   | { readonly kind: 'MALFORMED'; readonly reason: ReplyIntentMalformed };
 
 export const NO_REPLY_INTENTS: ReplyIntents = Object.freeze({ action: null, preferences: Object.freeze([]) as readonly RawPreferenceIntent[] });
@@ -115,8 +148,10 @@ export function parsePreferenceContent(content: string): RawPreferenceIntent | n
 }
 
 /** Separates the intent channel from the visible reply. Pure; never throws. `final`: the whole reply is present. */
-export function stripReplyIntentMarkup(raw: string, options: { readonly final?: boolean } = {}): ReplyIntentResult {
+export function stripReplyIntentMarkup(whole: string, options: { readonly final?: boolean } = {}): ReplyIntentResult {
   const final = options.final ?? true;
+  const messageEnd = findMessageEnd(whole, final);
+  const raw = messageEnd === null ? whole : whole.slice(0, messageEnd.at);
   let out = '';
   let cursor = 0;
   let markers = 0;
@@ -170,12 +205,47 @@ export function stripReplyIntentMarkup(raw: string, options: { readonly final?: 
     truncatedTail = 1;
     markers += 1;
   }
+  // Rule 5: nothing beyond the message is read; an action opener there is only counted, so a claim is never left silent.
+  // The message's own whitespace stays exactly as rules 1–4 leave it (a stream has already passed it on; callers trim).
+  if (messageEnd !== null) ignoredActions += whole.slice(messageEnd.at).split('[[act:').length - 1;
   return {
     kind: 'OK',
     text: out,
     intents: ignoredActions > 0 ? { action, preferences, rejectedActions: ignoredActions } : { action, preferences },
     counts: { markers, ignoredActions, ignoredPreferences, truncatedTail },
+    ...(messageEnd === null ? {} : { beyond: messageEnd }),
   };
+}
+
+/**
+ * Rule 5: where the reply's one message ends, or null when all of `raw` is the message. Reads the protocol's structure only:
+ * the delimiter shapes (5a), the end block after a marker that ends its line (5b) and a residue glued to a marker (5c).
+ * `final`: the whole reply is present (a stream's prefix is cut by its safeCut before any undecided shape).
+ */
+export function findMessageEnd(raw: string, final = true): ReplyMessageEnd | null {
+  const delimiter = raw.search(PROTOCOL_DELIMITER);
+  const limit = delimiter >= 0 ? delimiter : raw.length;
+  let block = false;
+  let previousEnd = 0;
+  for (const match of raw.slice(0, limit).matchAll(CLOSED_MARKER)) {
+    if (block) {
+      const content = raw.slice(previousEnd, match.index).search(/\S/u);
+      if (content >= 0) return { boundary: 'AFTER_END_BLOCK', at: previousEnd + content };
+    }
+    const end = match.index + match[0].length;
+    if (end < limit && MARKUP_CHAR.test(raw[end])) return { boundary: 'GLUED_RESIDUE', at: end };
+    if (!block && /^[ \t]*\r?\n/u.test(raw.slice(end, limit))) block = true;
+    previousEnd = end;
+  }
+  if (block) {
+    const rest = raw.slice(previousEnd, limit);
+    const content = rest.search(/\S/u);
+    // An intent opener left unclosed after the block is the block's own last line (rule 3 decides it); anything else ends it.
+    const opener = content >= 0 && rest.slice(content).search(ANY_OPENER) === 0;
+    const partial = content >= 0 && !final && OPENERS.some((o) => o.startsWith(rest.slice(content)));
+    if (content >= 0 && !opener && !partial) return { boundary: 'AFTER_END_BLOCK', at: previousEnd + content };
+  }
+  return delimiter >= 0 ? { boundary: 'PROTOCOL_DELIMITER', at: delimiter } : null;
 }
 
 /** Thrown by the tripwire before a reply is finalized. It carries no text. */
@@ -199,13 +269,22 @@ export function assertNoReplyIntentMarkup(text: string): void {
 export class ReplyIntentStream {
   private acc = '';
   private emitted = 0;
+  /** Rule 5: the message has ended; nothing pushed after it can reach the visible reply. */
+  private ended = false;
+
+  /** Rule 5: the message has ended (decided on what has arrived): nothing more the model writes can be part of the reply. */
+  get messageEnded(): boolean {
+    return this.ended;
+  }
   overHold = false;
 
   push(chunk: string): string {
     this.acc += chunk;
+    if (this.ended) return '';
     const cut = safeCut(this.acc);
     if (this.acc.length - cut > REPLY_INTENT_HOLD_LIMIT && ANY_OPENER.test(this.acc.slice(cut))) this.overHold = true;
     const prefix = stripReplyIntentMarkup(this.acc.slice(0, cut), { final: false });
+    if (prefix.kind === 'OK' && prefix.beyond !== undefined) this.ended = true;
     if (prefix.kind !== 'OK' || prefix.text.length <= this.emitted) return '';
     const piece = prefix.text.slice(this.emitted);
     this.emitted = prefix.text.length;
@@ -222,13 +301,19 @@ export class ReplyIntentStream {
   }
 }
 
+/** Rule 5a: `rest` (at the end of what has arrived) may still become a delimiter: its letter has not arrived yet. */
+const delimiterUndecided = (rest: string): boolean => DELIMITER_OPENERS.some((o) => rest.length <= o.length && o.startsWith(rest));
+
 /** The longest prefix of `acc` whose stripped text no later input can change. */
 function safeCut(acc: string): number {
   let cut = acc.length;
+  // A `<` at the very end may open a special token (rule 5a); it is held until the next character decides it.
+  const angle = acc.lastIndexOf('<');
+  if (angle >= 0 && delimiterUndecided(acc.slice(angle))) cut = angle;
   for (let j = acc.indexOf('['); j >= 0 && j < cut; j = acc.indexOf('[', j + 1)) {
     const rest = acc.slice(j);
     const partial = OPENERS.some((o) => rest.length < o.length && o.startsWith(rest));
-    let unresolved = partial;
+    let unresolved = partial || delimiterUndecided(rest);
     if (!partial && OPENERS.some((o) => rest.startsWith(o))) {
       const closed = CLOSED_MARKER_AT.exec(rest);
       // A closed marker is decided once the character after it is known (the line and in-word rules read it).

@@ -25,6 +25,9 @@ export const REPLY_SPEECH_LEASE_SECONDS = 60;
 /** §9.3: one retry at most (two attempts), each its own ledger row. */
 const MAX_ATTEMPTS = 2;
 
+/** RECOVERY-01 Task 9.1 (R-2): the instance speech slot a synthesis holds, or null while it waits out a backoff. */
+interface SpeechSlot { release: (() => void) | null }
+
 export type SegmentState = 'READY' | 'IN_PROGRESS' | 'FAILED';
 type Op = 'start' | 'synthesis' | 'audio' | 'cancel';
 type Outcome = 'success' | 'replayed' | 'in_progress' | 'refused_expected' | 'overloaded' | 'provider_failure' | 'transport_failure';
@@ -85,9 +88,10 @@ export class ReplyListenService {
     const route = this.route;
     if (!route) return this.refuse('synthesis', new ServiceUnavailableException({ outcome: 'NOT_AVAILABLE_NOW' }));
     // The instance's slot is taken BEFORE the database admits, so a full queue or an open breaker writes nothing.
-    let release: () => void;
+    // RECOVERY-01 Task 9.1 (R-2): held for one attempt at a time; runAttempts gives it back during a backoff.
+    const slot: SpeechSlot = { release: null };
     try {
-      release = await route.admission.enter();
+      slot.release = await route.admission.enter();
     } catch (error) {
       if (error instanceof SpeechAdmissionRefused) {
         this.signal('synthesis', 'overloaded');
@@ -125,9 +129,19 @@ export class ReplyListenService {
         return { segmentIndex, state: 'FAILED' };
       }
       const segment = segments[segmentIndex]!;
-      return await this.runAttempts(route, userId, listenId, segmentIndex, callId, segment.text, segment.style);
+      return await this.runAttempts(route, slot, userId, listenId, segmentIndex, callId, segment.text, segment.style);
     } finally {
-      release();
+      slot.release?.();
+    }
+  }
+
+  /** RECOVERY-01 Task 9.1 (R-2): the slot again after a backoff, or null when the instance refuses it (full, or breaker open). */
+  private async retakeSlot(route: ListenSynthesisRoute): Promise<(() => void) | null> {
+    try {
+      return await route.admission.enter();
+    } catch (error) {
+      if (error instanceof SpeechAdmissionRefused) this.signal('synthesis', 'overloaded');
+      return null;
     }
   }
 
@@ -163,7 +177,7 @@ export class ReplyListenService {
     this.signal('cancel', 'success');
   }
 
-  private async runAttempts(route: ListenSynthesisRoute, userId: string, listenId: string, segmentIndex: number, firstCall: string,
+  private async runAttempts(route: ListenSynthesisRoute, slot: SpeechSlot, userId: string, listenId: string, segmentIndex: number, firstCall: string,
     text: string, style: string): Promise<{ segmentIndex: number; state: SegmentState }> {
     let callId = firstCall;
     for (let attempt = 1; ; attempt += 1) {
@@ -174,10 +188,21 @@ export class ReplyListenService {
         const failure = error instanceof SpeechSynthesisFailure ? error : new SpeechSynthesisFailure('MALFORMED', true, true);
         route.admission.recordFailure(failure);
         const outcome = failure.providerReached ? 'FAILED' : 'CANCELLED_BEFORE_PROVIDER';
-        const retry = failure.retryable && attempt < MAX_ATTEMPTS;
+        // RECOVERY-01 Task 9.1 (VOICE-10): the route's backoff, and no retry when the provider asks for a longer wait.
+        const delay = failure.retryable && attempt < MAX_ATTEMPTS ? route.retryDelayMs(attempt, failure.retryAfterMs) : null;
+        const retry = delay !== null;
         const failed = await this.guarded('synthesis', () => this.repository.failSynthesis(userId, callId, outcome, 'ABSENT', {}, !retry));
         if (retry && failed.outcome === 'RETRYABLE') {
-          await new Promise((resolve) => setTimeout(resolve, route.retryDelayMs()));
+          // RECOVERY-01 Task 9.1 (R-2): the instance's slot is not held through the backoff (another reply, Listen or call
+          // may use it meanwhile); it is taken again before the retry, and when refused the settled attempt is made final.
+          slot.release?.();
+          slot.release = null;
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          slot.release = await this.retakeSlot(route);
+          if (!slot.release) {
+            await this.guarded('synthesis', () => this.repository.failSynthesis(userId, callId, outcome, 'ABSENT', {}, true));
+            return { segmentIndex, state: 'FAILED' };
+          }
           const next = randomUUID();
           const begun = await this.guarded('synthesis', () => this.repository.retrySynthesis(userId, listenId, segmentIndex, callId, next, route.model, REPLY_SPEECH_LEASE_SECONDS));
           if (begun.outcome === 'RETRY_BEGUN') {

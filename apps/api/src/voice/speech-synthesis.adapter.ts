@@ -71,13 +71,27 @@ export type SpeechSynthesisFailureKind = 'OVERLOADED' | 'UNAVAILABLE' | 'NETWORK
   | 'FIRST_BYTE_TIMEOUT' | 'TIMEOUT' | 'INTERRUPTED' | 'EMPTY' | 'MALFORMED' | 'TOO_LARGE' | 'CANCELLED' | 'CREDENTIALS';
 
 const RETRYABLE_BEFORE_AUDIO: ReadonlySet<SpeechSynthesisFailureKind> = new Set(['OVERLOADED', 'UNAVAILABLE', 'NETWORK']);
-const CAPACITY_OR_SYSTEM: ReadonlySet<SpeechSynthesisFailureKind> = new Set(['OVERLOADED', 'UNAVAILABLE', 'NETWORK', 'FIRST_BYTE_TIMEOUT', 'TIMEOUT', 'INTERRUPTED']);
+/**
+ * RECOVERY-01 Task 9.1 (QAN-BL-VOICE-10, candidate controlled amendment to §9.3): OVERLOADED (429) no longer counts toward
+ * the breaker. A 429 is the provider's own pacing, answered by the retry policy's backoff and its Retry-After. Counted, a
+ * burst of five opened the breaker and silenced every call, Listen and voice note on the instance for 30 s (Task 8: 12 of
+ * 54 paced requests were 429). The rate stays bounded by admission (4 in flight per instance).
+ */
+const CAPACITY_OR_SYSTEM: ReadonlySet<SpeechSynthesisFailureKind> = new Set(['UNAVAILABLE', 'NETWORK', 'FIRST_BYTE_TIMEOUT', 'TIMEOUT', 'INTERRUPTED']);
 
 export class SpeechSynthesisFailure extends Error {
   constructor(
     readonly kind: SpeechSynthesisFailureKind,
     readonly audioStarted: boolean,
     readonly providerReached: boolean,
+    /** RECOVERY-01 Task 9.1 (VOICE-10): the provider's Retry-After on a refusal (429 / 503), in ms; null when it sent none. */
+    readonly retryAfterMs: number | null = null,
+    /**
+     * RECOVERY-01 Task 9.1 (D-T91-4): an account, quota, billing or configuration state that the NEXT request meets too
+     * (401 / 403, 404, a 429 naming a per-day quota or disabled billing). Never retried; it counts toward the breaker, so a
+     * dead account stops being asked within one breaker window instead of on every segment of every call.
+     */
+    readonly permanent: boolean = false,
   ) {
     super(`SPEECH_SYNTHESIS_${kind}`);
     this.name = 'SpeechSynthesisFailure';
@@ -89,12 +103,15 @@ export class SpeechSynthesisFailure extends Error {
    * and a second paid attempt could duplicate it (I-7).
    */
   get retryable(): boolean {
-    return !this.audioStarted && RETRYABLE_BEFORE_AUDIO.has(this.kind);
+    return !this.audioStarted && !this.permanent && RETRYABLE_BEFORE_AUDIO.has(this.kind);
   }
 
-  /** Whether it counts toward the circuit breaker (capacity or system errors, §9.3), never a refusal or a cancel. */
+  /**
+   * Whether it counts toward the circuit breaker (capacity or system errors, §9.3, and a permanent account or configuration
+   * failure, D-T91-4), never a per-request refusal, a pacing 429 or a cancel.
+   */
   get capacityOrSystem(): boolean {
-    return CAPACITY_OR_SYSTEM.has(this.kind);
+    return CAPACITY_OR_SYSTEM.has(this.kind) || this.permanent;
   }
 }
 

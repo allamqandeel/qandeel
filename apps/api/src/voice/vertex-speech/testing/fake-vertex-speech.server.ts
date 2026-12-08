@@ -8,8 +8,8 @@ import type { AddressInfo } from 'node:net';
  * so a test can prove the body allowlist and that no paid call was repeated. It never sends anything anywhere.
  */
 export type FakeVertexBehaviour =
-  | { readonly kind: 'ok'; readonly chunks?: number; readonly chunkBytes?: number; readonly usage?: 'complete' | 'absent'; readonly delayMs?: number }
-  | { readonly kind: 'status'; readonly status: number }
+  | { readonly kind: 'ok'; readonly chunks?: number; readonly chunkBytes?: number; readonly usage?: 'complete' | 'absent'; readonly delayMs?: number; readonly gapAfterFirstMs?: number }
+  | { readonly kind: 'status'; readonly status: number; readonly retryAfter?: string; readonly body?: unknown }
   | { readonly kind: 'hang' }
   | { readonly kind: 'firstByteAfter'; readonly ms: number }
   | { readonly kind: 'dropAfterAudio' }
@@ -39,6 +39,13 @@ export class FakeVertexSpeechServer {
   /** Queues behaviours for the next requests, in order. */
   next(...behaviours: FakeVertexBehaviour[]): this {
     this.script.push(...behaviours);
+    return this;
+  }
+
+  /** RECOVERY-01 Task 9.1: drops what is still queued and ends any held response, so one case's leftovers never answer the next. */
+  reset(): this {
+    this.script.length = 0;
+    for (const response of this.open) response.destroy();
     return this;
   }
 
@@ -74,8 +81,10 @@ export class FakeVertexSpeechServer {
     })}\n\n`;
     switch (behaviour.kind) {
       case 'status':
-        response.writeHead(behaviour.status, { 'Content-Type': 'application/json' });
-        response.end(JSON.stringify({ error: { code: behaviour.status, status: 'FAKE' } }));
+        response.writeHead(behaviour.status, {
+          'Content-Type': 'application/json', ...(behaviour.retryAfter !== undefined ? { 'Retry-After': behaviour.retryAfter } : {}),
+        });
+        response.end(JSON.stringify(behaviour.body ?? { error: { code: behaviour.status, status: 'FAKE' } }));
         return;
       case 'hang':
         return;
@@ -111,6 +120,7 @@ export class FakeVertexSpeechServer {
         const count = behaviour.chunks ?? 3;
         for (let i = 0; i < count; i += 1) {
           if (behaviour.delayMs) await new Promise((r) => setTimeout(r, behaviour.delayMs));
+          if (i === 1 && behaviour.gapAfterFirstMs) await new Promise((r) => setTimeout(r, behaviour.gapAfterFirstMs));
           if (response.destroyed) return;
           response.write(audioEvent(behaviour.chunkBytes ?? 960, i));
         }

@@ -245,7 +245,8 @@ try {
     model: VERTEX_SPEECH_MODEL,
     voiceId: VERTEX_SPEECH_VOICE,
     segmentTimeoutMs,
-    retryDelayMs: () => VERTEX_SPEECH_LIMITS.retryJitterMinMs,
+    // RECOVERY-01 Task 9.1 (VOICE-10): the retry policy's shortest first wait (was the old 200 ms jitter floor).
+    retryDelayMs: () => VERTEX_SPEECH_LIMITS.retryBaseMs / 2,
   };
   const listen = new ReplyListenService(repository, route);
   const before = async () => { await owner(); return (await rows(`SELECT (SELECT count(*) FROM voice_private.recordings)::int AS r, (SELECT count(*) FROM voice_private.recording_objects)::int AS o,

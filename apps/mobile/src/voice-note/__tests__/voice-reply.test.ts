@@ -229,3 +229,41 @@ describe('S8B-04 CP2 — the automatic voice reply', () => {
     expect(h.players).toHaveLength(1);
   });
 });
+
+describe('RECOVERY-01 Task 9.1 (R-4) — a reply whose audio stops before its text ends', () => {
+  async function playedToEnd(view: Parameters<typeof status>[0]) {
+    const h = harness();
+    h.replies.start(TURN, REPLY);
+    await h.flush();
+    h.players[0]!.report({ playing: true, positionMs: 100 });
+    await h.answer(status({ exchange: ANSWER, ...view }));
+    return h;
+  }
+
+  it('WITHHELD_TAIL with some audio: marked short, and it rests at the end of what exists (replay plays the same audio)', async () => {
+    const h = await playedToEnd({ state: 'WITHHELD_TAIL', finalDurationMs: 1200 });
+    expect(h.item()).toMatchObject({ final: true, audioShort: true, phase: 'PLAYING' });
+    h.players[0]!.report({ playing: true, positionMs: 1180 });
+    expect(h.item()).toMatchObject({ phase: 'ENDED', audioShort: true });
+    await h.replies.toggle(TURN);
+    await h.flush();
+    expect(h.players).toHaveLength(2);
+    expect(h.players[1]!.url).toBe(h.players[0]!.url);
+  });
+
+  it('FAILED with some audio is short; COMPLETE, CANCELLED and a reply with no audio at all are not', async () => {
+    expect((await playedToEnd({ state: 'FAILED', finalDurationMs: 800 })).item()!.audioShort).toBe(true);
+    expect((await playedToEnd({ state: 'COMPLETE', finalDurationMs: 2400 })).item()!.audioShort).toBe(false);
+    expect((await playedToEnd({ state: 'CANCELLED', finalDurationMs: 900 })).item()!.audioShort).toBe(false);
+    const silent = await playedToEnd({ state: 'WITHHELD_TAIL', finalDurationMs: 0 });
+    expect(silent.item()).toMatchObject({ phase: 'FAILED', audioShort: false });
+  });
+
+  it('before the final state is known nothing is marked', async () => {
+    const h = harness();
+    h.replies.start(TURN, REPLY);
+    await h.flush();
+    await h.answer(status({ text: 'طبخت الأرز.' }));
+    expect(h.item()!.audioShort).toBe(false);
+  });
+});

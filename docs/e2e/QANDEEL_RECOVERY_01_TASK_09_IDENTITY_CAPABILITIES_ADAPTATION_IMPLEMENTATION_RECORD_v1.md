@@ -1,5 +1,13 @@
 # QANDEEL RECOVERY-01 Task 9 — Identity, Capability Awareness & Personal Adaptation: Implementation Record v1
 
+**Status (post-merge; recorded by Task 9.1 under the Product Owner's Directive v1.4 §9, 2026-12-08):** `MERGED VIA PR #431 AS
+c5e4dd8a (2026-12-08) — NOT DEPLOYED — NOT REOPENED — C-3 COPY GATE (51 ROWS) ACCEPTED — C-1 (THE REPLAY `said` REAL-MODEL
+CHECK) AND C-2 / BG-10 (`ITG-T9`) DISCHARGED BY TASK 9.1'S CLOSING CHANGE (C-1 RUN ON THE REAL MODEL, FINDINGS
+`QAN-BL-AI-10`; C-2 BY THE DOCUMENTED EXCEPTION EX-T91-01: `ITG-T9` RAN ON `d5bd6c87` AND FAILED ON THE HARNESS, SO THE
+REPLY LINE HAS NO iOS UI PROOF YET, `QAN-BL-CI-12`; TASK 9.1 RECORD §21.4, §21.10) — ITG-09 FAIL KEPT (EX-T9-05; CHECKER FALSE NEGATIVE, `QAN-BL-CI-11`)`.
+The post-merge reconciliation is §19. The status lines below are the pre-merge history and are kept as written; nothing
+not executed is recorded as passed.
+
 **Status (closure preparation):** `FINAL CLOSURE PREPARATION DONE — R3a CORRECTED IN THE WRITER (LOCAL PROOF; THE REAL-MODEL CHECK
 BLOCKED BY THE USD 0.10 CAP) — FIX-4 EVIDENCE MAPPED — CI EXCEPTIONS EX-T9-01 … 03 APPROVED — COPY GATE OPEN (51 ROWS) — BG-10 PROCEDURE PREPARED, NOT RUN —
 NOT CLOSED
@@ -1470,3 +1478,53 @@ L-3, L-4, L-7, L-8, L-9, L-10 and L-13 are unchanged from §17.11.
 - **The merge, only on explicit approval.** Not merged, not deployed.
 
 Task 9.1 continues independently. Task 10, INTEL-SEMANTIC-REVIEW-01 and the AI cost audit are not started by this task.
+
+## 19. Post-merge reconciliation (recorded by Task 9.1 under the Product Owner's Addendum v1.3-A, 2026-12-08)
+
+This section is documentation only. It records what happened after §18, as the Product Owner's Addendum v1.3-A §6 directs,
+in Task 9.1's consolidated integration change. It rewrites no earlier result.
+
+### 19.1 The merge
+
+Task 9 was **merged via PR #431 as `c5e4dd8ab34ee63aa753cf3eb1e77fbaa8af05da`** (tree `bf6150292c69164ac30cf4c3ade495c2ec8f1fd7`,
+identical to the reviewed closing head `78e7be55`). Not deployed. Task 9's paid ledger is final at **USD 0.094331 of 0.10**
+(439 attempts); nothing more is spent under it.
+
+### 19.2 ITG-09 on `78e7be55` (EX-T9-05)
+
+- **Kept:** iOS Targeted Gate run 47917666161: ITG-09 **FAIL**; ITG-05 and ITG-06 **NOT TESTED** (not reached); ITG-01 – 04,
+  07 and 08 PASS.
+- **Demonstrated cause:** a validation-checker false negative.
+  - The USER half's settlement expired the last mark at seq 6. The lane SENT a STATE with 0 entries on the live epoch 4,
+    and the phone applied it 6 ms later.
+  - Seq 7 – 9 opened and closed while ITG-08 withheld their frames.
+  - The cleanup check accepted a removal only as the database's LATEST event (seq 10).
+  - Reproduced offline: the failing artifact is NOT MET, the passing `a4f6a96e` artifact MET.
+- **No application defect is shown**, and Task 9 touched no voice, attention, mobile call or proof-server file between
+  `f86d817d` and `78e7be55`.
+- **Owner of the correction:** `QAN-BL-CI-11`, assigned by the Product Owner to Task 9.1 (corrected locally there, Task
+  9.1 record §19.6).
+- **Not resolved by it:** the `4005 OVERLOADED` loss of epoch 5 that delayed the restore (`QAN-BL-VOICE-16`, Task 9.1
+  record §19.7).
+
+### 19.3 The English World lane on `78e7be55` (EX-T9-04)
+
+- **Kept:** iOS World gate, iPhone 17 English, run 47917666129: 7 PASS / 1 FAIL (S-TAP) / 8 NOT TESTED; 15 / 15 native
+  PASS.
+- **Disposition:** the recurring `QAN-BL-CI-04` signatures (S-TAP; "the Personal Analysis did not open"). The lane was
+  16 / 16 on `a4f6a96e` with byte-identical gate inputs, and Arabic and SE / 16e were 16 / 16 on this head. It is a
+  test-execution limitation with no demonstrated Task 9 regression. It does not establish that every English interaction
+  passed.
+- **EX-T9-01** carries forward (the Replay gate's lanes cancelled; no step ran).
+
+### 19.4 The remaining obligations, and their owner
+
+| Obligation | Status |
+| --- | --- |
+| C-1: the real-model Replay `said` check (§18.1) | Owned by Task 9.1; prepared as 22 streams within its authorized ledger; real model NOT RUN (Task 9.1 record §19.8). L-5 and L-14 stay as §18.8 records them. *Discharged by Task 9.1's closing change (2026-12-08):* run on the real model (Task 9.1 record §21.3); its finding, two refused field shapes, is admitted as `QAN-BL-AI-10` |
+| C-2 / BG-10: `ITG-T9` (§18.5) | Owned by Task 9.1's combined iOS verification; prepared, NOT RUN (Task 9.1 record §19.9). *Discharged by Task 9.1's closing change (2026-12-08):* `ITG-T9` added to the iOS Targeted Gate (Task 9.1 record §21.4). It ran on `d5bd6c87` and FAILED on the harness (an Arabic-only flow on an English simulator; a dropped synthetic touch); discharged by the documented exception EX-T91-01, not by a pass (Task 9.1 record §21.10; `QAN-BL-CI-12`) |
+| C-3: the 51 Copy Gate rows (§18.3) | Accepted by the Product Owner (Addendum v1.3-A); preserved as worded |
+| C-4: CI exceptions | EX-T9-01 carried forward; EX-T9-04 and EX-T9-05 as above |
+
+`QAN-BL-INTEL-07` (INTEL-SEMANTIC-REVIEW-01) remains an independent critical production-release blocker. The AI cost and
+compute audit remains before customer cost calculations and pricing. Task 10 is not started.

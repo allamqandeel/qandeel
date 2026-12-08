@@ -46,6 +46,26 @@ export class InMemoryCallAuthority implements LiveCallStore, CallSegmentMedia {
   failNextWrites: { outcome: string; count: number; landed: boolean } | null = null;
   recordingState = 'RECORDING';
   private seq = 0;
+  /**
+   * RECOVERY-01 Task 9.1, Directive v1.4 §3 (VOICE-16) — fault injection: a held operation answers only when released,
+   * exactly like a slow database that still answers (the real calls are bounded by the 5 000 ms RPC timeout).
+   */
+  private readonly held = new Map<string, Promise<void>>();
+  /** Calls of each held-capable operation so far. */
+  readonly opCount = new Map<string, number>();
+
+  /** Hold every later call of `op` until the returned release is called. */
+  hold(op: 'activate' | 'heartbeat' | 'resume' | 'write'): () => void {
+    let release!: () => void;
+    this.held.set(op, new Promise<void>((resolve) => { release = resolve; }));
+    return () => { this.held.delete(op); release(); };
+  }
+
+  private async gate(op: string): Promise<void> {
+    this.opCount.set(op, (this.opCount.get(op) ?? 0) + 1);
+    const held = this.held.get(op);
+    if (held) await held;
+  }
 
   private seats(): number {
     return [...this.calls.values()].filter((c) => c.state !== 'ENDED').length;
@@ -58,7 +78,12 @@ export class InMemoryCallAuthority implements LiveCallStore, CallSegmentMedia {
 
   async begin(input: { userId: string; sessionId: string; callId: string; clientInstanceId: string }) {
     const existing = this.calls.get(input.callId);
-    if (existing) return { outcome: 'COMMAND_CONFLICT' as const, epoch: null };
+    // 0189: a begin repeated for the same CONNECTING call of the same phone (epoch 1) is that call again; anything else conflicts.
+    if (existing) {
+      const same = existing.userId === input.userId && existing.sessionId === input.sessionId && existing.instance === input.clientInstanceId
+        && existing.state === 'CONNECTING' && existing.epoch === 1;
+      return same ? { outcome: 'BEGUN' as const, epoch: 1 } : { outcome: 'COMMAND_CONFLICT' as const, epoch: null };
+    }
     if (!this.consent) return { outcome: 'CONSENT_REQUIRED' as const, epoch: null };
     if ([...this.calls.values()].some((c) => c.userId === input.userId && c.state !== 'ENDED')) return { outcome: 'ALREADY_IN_CALL' as const, epoch: null };
     if (this.seats() >= this.capacity) return { outcome: 'CAPACITY_FULL' as const, epoch: null };
@@ -70,6 +95,7 @@ export class InMemoryCallAuthority implements LiveCallStore, CallSegmentMedia {
   }
 
   async activate(input: { userId: string; callId: string; epoch: number }) {
+    await this.gate('activate');
     const call = this.own(input.userId, input.callId);
     if (!call) return { outcome: 'NOT_FOUND' as const, startedAt: null, recordingId: null };
     if (call.state === 'ENDED') return { outcome: 'ENDED' as const, startedAt: null, recordingId: null };
@@ -83,6 +109,7 @@ export class InMemoryCallAuthority implements LiveCallStore, CallSegmentMedia {
   }
 
   async heartbeat(input: { userId: string; callId: string; epoch: number }) {
+    await this.gate('heartbeat');
     const call = this.own(input.userId, input.callId);
     if (!call) return { outcome: 'NOT_FOUND' as const, callState: null, endsAt: null };
     if (call.state === 'ENDED') return { outcome: 'ENDED' as const, callState: call.endReason, endsAt: null };
@@ -102,6 +129,7 @@ export class InMemoryCallAuthority implements LiveCallStore, CallSegmentMedia {
   }
 
   async resume(input: { userId: string; callId: string; clientInstanceId: string }) {
+    await this.gate('resume');
     const call = this.own(input.userId, input.callId);
     const none = { callState: null, epoch: null, startedAt: null, recordingId: null };
     if (!call) return { outcome: 'NOT_FOUND' as const, ...none };
@@ -121,9 +149,24 @@ export class InMemoryCallAuthority implements LiveCallStore, CallSegmentMedia {
     return { outcome: 'ENDED' as const, endReason: input.reason };
   }
 
-  finish(call: MemoryCall, reason: string): void {
+  /** RECOVERY-01 Task 9.1 (R-6): when each ended call ended and whether at the maximum length (0193's read). */
+  readonly finished = new Map<string, { endedAt: string; atMaxLength: boolean }>();
+
+  async readFinishedCall(input: { userId: string; sessionId: string; callId: string }) {
+    const call = this.own(input.userId, input.callId);
+    if (!call || call.sessionId !== input.sessionId || call.state !== 'ENDED' || call.startedAt === null) return null;
+    return this.finished.get(input.callId) ?? null;
+  }
+
+  /** 0189's sweeper (and a resume past it): a CONNECTING call past its connect deadline ends FAILED. */
+  expireConnecting(): void {
+    for (const call of this.calls.values()) if (call.state === 'CONNECTING') this.finish(call, 'FAILED');
+  }
+
+  finish(call: MemoryCall, reason: string, atMaxLength = false): void {
     call.state = 'ENDED';
     call.endReason = reason;
+    if (call.startedAt !== null) this.finished.set(call.id, { endedAt: new Date(Date.UTC(2026, 10, 2, 11, 0, 0)).toISOString(), atMaxLength });
     if (call.recordingId) this.recordingState = 'STORED';
   }
 
@@ -172,6 +215,7 @@ export class InMemoryCallAuthority implements LiveCallStore, CallSegmentMedia {
 
   async writeCallSegment(_userId: string, recordingId: string, track: 'USER' | 'QANDEEL', segmentIndex: number, clockStartMs: number,
     clockEndMs: number, body: Readable, byteSize: number, _signal: AbortSignal, connectionEpoch: number): Promise<{ outcome: string }> {
+    await this.gate('write');
     if (this.recordingState === 'RECORDING' && this.fenced(recordingId, connectionEpoch)) return { outcome: 'FENCED' };
     const parts: Buffer[] = [];
     for await (const part of body) parts.push(part as Buffer);

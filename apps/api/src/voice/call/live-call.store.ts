@@ -47,6 +47,11 @@ export interface LiveCallStore {
   sweep(limit: number): Promise<number>;
   truth(userId: string): Promise<CallTruth>;
   readTracks(input: { userId: string; callId: string }): Promise<TrackState | null>;
+  /**
+   * RECOVERY-01 Task 9.1 (R-6): an ENDED call of this person in this session as its history records it (0193's read: the
+   * person's own calls only, by user and session). Null when the session holds no such ended call.
+   */
+  readFinishedCall(input: { userId: string; sessionId: string; callId: string }): Promise<{ endedAt: string; atMaxLength: boolean } | null>;
   /** A gap where the track ends, for the connection holding `epoch` (0189's fenced entry: FENCED once it moved on). */
   recordGap(input: { userId: string; recordingId: string; epoch: number; track: 'USER' | 'QANDEEL'; startMs: number; endMs: number; kind: GapKind }): Promise<string>;
 }

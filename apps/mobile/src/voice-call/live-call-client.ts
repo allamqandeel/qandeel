@@ -8,8 +8,11 @@
  *   - **Upgrade:** `wss://…/voice/calls/connect`, no query, subprotocol `qandeel.live-call.v1`, `Authorization: Bearer`.
  *     A plain `ws://` URL is refused unless the caller passes `insecureLoopbackForProof` AND the host is the loopback —
  *     the device proof's local fake gateway only; there is no production fallback to cleartext.
- *   - **HELLO** first and once per connection: `resume: false` the first time, `true` on every reconnection, with the same
- *     `callId` and `clientInstanceId`. HEARTBEAT every `heartbeatIntervalMs` while the socket is open.
+ *   - **HELLO** first and once per connection: `resume: false` until the server has begun the call (a STATE CONNECTING or
+ *     ACTIVE reached the phone), `true` on every connection after that, with the same `callId` and `clientInstanceId`.
+ *     HEARTBEAT every `heartbeatIntervalMs` while the socket is open. (QAN-BL-VOICE-13: a socket lost before any STATE is
+ *     retried as a begin, which the call authority makes idempotent for the same call, never as a resume of a call the
+ *     server may never have begun, which it refuses NOT_FOUND.)
  *   - **AUDIO:** each packet the engine produces gets the next `seq` (per call, +1 per packet produced) and keeps its
  *     capture-clock instant; muted audio is not produced at all (no seq). Packets are sent with the connection epoch the
  *     latest STATE named.
@@ -20,7 +23,8 @@
  *     and a hole older than the log becomes the server's honest RECONNECTION gap.
  *   - **REPLY_AUDIO:** accepted only with the current connection epoch; anything else is dropped and counted.
  *   - **Reconnect:** a lost socket is not an end. The client reconnects with backoff inside the server's 30 s grace; it
- *     stops on STATE ENDED, FENCED (4003), a refusal (4004), or when the grace has passed.
+ *     stops on STATE ENDED, FENCED (4003), a refusal (4004), or when the grace has passed. After the person hangs up, a
+ *     call the server never began ends on the phone at once: no socket is opened to begin a call only to end it.
  *
  * Nothing here logs, stores or inspects audio.
  */
@@ -147,7 +151,10 @@ export class LiveCallClient {
   private heartbeat: unknown = null;
   private retry: unknown = null;
   private attempt = 0;
-  private everConnected = false;
+  /** QAN-BL-VOICE-13: the server has begun this call (a STATE CONNECTING / ACTIVE arrived), so a new connection resumes. */
+  private begun = false;
+  /** The person hung up (END is in the log). */
+  private ending = false;
   private lostAt: number | null = null;
   private epoch: number | null = null;
   private awaitingState = false;
@@ -241,6 +248,10 @@ export class LiveCallClient {
 
   end(): void {
     if (this.ended) return;
+    this.ending = true;
+    // QAN-BL-VOICE-13: a call the server never began, with no connection to carry END, ends here. A connection whose HELLO
+    // is still unanswered carries END after its STATE (the server may already have begun the call).
+    if (!this.begun && this.socket === null) return this.finish('LOST');
     this.control({ type: 'END', msgId: this.takeMsgId() });
   }
 
@@ -281,10 +292,9 @@ export class LiveCallClient {
       return;
     }
     this.socket = socket;
-    const resume = this.everConnected;
+    const resume = this.begun;
     socket.onopen = () => {
       if (this.socket !== socket) return;
-      this.everConnected = true;
       this.resuming = resume;
       this.v2 = this.options.offerClockMarks === true && socket.protocol === LIVE_CALL_PROTOCOL_V2;
       this.v3 = this.options.offerAttention === true && socket.protocol === LIVE_CALL_PROTOCOL_V3;
@@ -370,7 +380,10 @@ export class LiveCallClient {
     const wasAwaiting = this.awaitingState;
     this.awaitingState = false;
     this.lostAt = null;
-    if (message.state === 'CONNECTING' || message.state === 'ACTIVE') this.callState = message.state;
+    if (message.state === 'CONNECTING' || message.state === 'ACTIVE') {
+      this.callState = message.state;
+      this.begun = true;
+    }
     this.options.onEvent({ type: 'state', message, resumed: this.resuming });
     if (wasAwaiting) this.replay(message.lastMsgId, message.state === 'ACTIVE' ? message.resumeFromCaptureMs : 0);
   }
@@ -429,6 +442,7 @@ export class LiveCallClient {
     this.options.onEvent({ type: 'connection', phase: 'LOST', closeCode: code, attempt: this.attempt });
     if (code === LIVE_CALL_CLOSE.FENCED) return this.finish('FENCED');
     if (code === LIVE_CALL_CLOSE.REFUSED) return this.finish(this.lastRefusal ?? 'REFUSED');
+    if (this.ending && !this.begun) return this.finish('LOST');
     const now = this.timers.now();
     this.lostAt ??= now;
     if (now - this.lostAt > this.graceMs) return this.finish('LOST');

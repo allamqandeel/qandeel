@@ -1,5 +1,10 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-08, `RECOVERY-01` — status only; no sequencing change.**
+> - Task 9 was merged via PR #431 as `c5e4dd8a`.
+> - Task 9.1 (`CALL-RELIABILITY-CLOSURE-01`) is `CLOSED / READY FOR PO MERGE DECISION` under the Product Owner's Final Closure Directive ([record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §21). The Product Owner then authorized its merge with documented exceptions EX-T91-01 … 03 (record §21.10), every remaining CI failure being the test environment's or the harness's; `QAN-BL-CI-12` (`ITG-T9`'s harness) is admitted. `QAN-BL-VOICE-10` (live-call TTS capacity: about 12 Gemini TTS requests a minute serves one call, not two) stays open and unassigned, a mandatory release-readiness blocker. *(Earlier the same day: in progress under Directive v1.4, record §20.)*
+> - Task 10 is not started.
+
 > **2026-12-07, `RECOVERY-01` — Task 9's final closure preparation done (record §18), waiting for the Product Owner's closure decisions C-1 … C-4 and the merge (status only; no sequencing change).**
 > 1 – 8: Tasks 1 – 8 CLOSED / MERGED (Task 8, `VOICE-RECOVERY`, through pull request #430 as `f86d817d`).
 > 9. Task 9 — **Identity, Capability Awareness & Personal Adaptation**: implemented under the Implementation Directive v1.0 (2026-12-07) on one Draft pull request ([record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md)). It waits for the Product Owner's Copy Gate, the authorization of its bounded paid validation (planned, not run) and decisions D-T9-1 … D-T9-4; it merges only on the Product Owner's explicit authorization. *v1.1 (same day):* the decisions were made and the Corrective & Completion round is implemented, with the paid validation run (USD 0.064891 of 0.10). It still waits for the Copy Gate, the limitations it names and the iOS / BG-10 decision; not closed, not merged. *v1.2 (same day):* the five targeted fixes of the Final Targeted Correction & Acceptance Directive are implemented and a targeted paid run made (cumulative USD 0.078927 of 0.10); it waits for the Copy Gate delta, the iOS / BG-10 decision and the merge decision; not closed, not merged.
@@ -17,7 +22,7 @@
 > 9.1. Task 9.1 — **`CALL-RELIABILITY-CLOSURE-01`**: must be completed before Task 10.
 >    - Its objective is a smooth, continuous and resilient call experience, not merely closing backlog items. It addresses `QAN-BL-VOICE-10`, `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` by root-cause corrections: stale audio playback, provider failures and connection recovery. It does not rely on future infrastructure upgrades to compensate for software defects.
 >    - It owns `QAN-BL-VOICE-09`, `QAN-BL-VOICE-10` (a release-readiness blocker), `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13`.
->    - Not started.
+>    - IMPLEMENTED LOCALLY / VERIFIED LOCALLY / READY FOR CONTROLLED TASK 9 INTEGRATION — NOT PUSHED — NOT MERGED — NOT CLOSED (2026-12-07; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md)). Next: the Product Owner's decisions, then the controlled integration after Task 9.
 > 10. Task 10 — `QANDEEL-REAL-EXPERIENCE-02`: not started.
 >
 > Tasks 9 and 9.1 each start only on the Product Owner's separate authorization. The approved **AI COST & COMPUTE

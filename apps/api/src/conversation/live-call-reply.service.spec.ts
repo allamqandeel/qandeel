@@ -19,7 +19,7 @@ import type { SupabaseDataApiService } from './supabase-data-api.service';
 import {
   boundRetrieved, CALL_CONTEXT_POLICY, EARLIER_UNANSWERED_LABEL, NOW_LABEL, deferredLiveCallRouter, estimateCallTokens, foldCallExchanges, LiveCallReplyService, retrievalAsk, selectCallWindow,
 } from './live-call-reply.service';
-import { capabilityStates, unknownCapabilityStates } from '../capabilities/qandeel-capability-catalogue';
+import { capabilityStates } from '../capabilities/qandeel-capability-catalogue';
 import { QANDEEL_CALL_ACTION_GUIDANCE, QANDEEL_IDENTITY_GUIDANCE } from '../capabilities/qandeel-self-knowledge';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -101,7 +101,7 @@ function harness(options: {
   safety?: Partial<SafetyResponseGateResult>; realGate?: boolean; window?: unknown[]; retrieval?: unknown[]; retrievalDelayMs?: number; storeFails?: boolean; stream?: 'COMPLETE' | 'THROW' | ModelProviderFailureKind; windowFails?: number;
   hypothesis?: unknown; readingSupply?: { recordReadingSupply: jest.Mock };
   // RECOVERY-01 Task 9: the capability read and the ledger, and what the COMPLETE reply's markers carried.
-  replyIntents?: { capabilities: jest.Mock; record: jest.Mock }; intents?: unknown;
+  replyIntents?: { readCapabilities: jest.Mock; record: jest.Mock }; intents?: unknown;
 } = {}) {
   const correlation = new CorrelationService();
   const telemetry = new TelemetryService(correlation);
@@ -181,10 +181,10 @@ describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
   const capabilities = { states, topics: ['التكلفة'] };
 
   it('the call\'s guidance carries who QANDEEL is, the call line and this person\'s capability truth', async () => {
-    const replyIntents = { capabilities: jest.fn().mockResolvedValue(capabilities), record: jest.fn() };
+    const replyIntents = { readCapabilities: jest.fn().mockResolvedValue({ outcome: 'READ', capabilities }), record: jest.fn() };
     const h = harness({ replyIntents });
     expect((await h.reply()).kind).toBe('COMPLETE');
-    expect(replyIntents.capabilities).toHaveBeenCalledWith('token-a', SESSION);
+    expect(replyIntents.readCapabilities).toHaveBeenCalledWith('token-a', SESSION);
     const guidance = h.requests[0].behavioralGuidance;
     expect(guidance).toContain(QANDEEL_IDENTITY_GUIDANCE);
     expect(guidance).toContain(QANDEEL_CALL_ACTION_GUIDANCE);
@@ -196,20 +196,47 @@ describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
 
   it('records what the COMPLETE reply prepared for the call\'s USER half, after it; never for a failed reply', async () => {
     const intents = { action: { kind: 'REPLAY', fields: { part: 'recent', exchanges: '2' } }, preferences: [] };
-    const replyIntents = { capabilities: jest.fn().mockResolvedValue(capabilities), record: jest.fn().mockResolvedValue(undefined) };
+    const replyIntents = { readCapabilities: jest.fn().mockResolvedValue({ outcome: 'READ', capabilities }), record: jest.fn().mockResolvedValue(undefined) };
     expect((await harness({ replyIntents, intents }).reply()).kind).toBe('COMPLETE');
     // v1.1: against the preference version this call turn read (no record: 0), with this turn's availability.
     expect(replyIntents.record).toHaveBeenCalledWith(USER, TURN, intents, states, false, 0);
-    const failing = { capabilities: jest.fn().mockResolvedValue(capabilities), record: jest.fn() };
+    const failing = { readCapabilities: jest.fn().mockResolvedValue({ outcome: 'READ', capabilities }), record: jest.fn() };
     expect((await harness({ replyIntents: failing, intents, stream: 'THROW' }).reply()).kind).toBe('FAILED');
     expect(failing.record).not.toHaveBeenCalled();
   });
 
   it('an unreadable capability truth never stops the call reply', async () => {
-    const replyIntents = { capabilities: jest.fn().mockResolvedValue({ states: unknownCapabilityStates(), topics: [] }), record: jest.fn() };
+    const replyIntents = { readCapabilities: jest.fn().mockResolvedValue({ outcome: 'FAILED' }), record: jest.fn() };
     const h = harness({ replyIntents });
     expect((await h.reply()).kind).toBe('COMPLETE');
     expect(h.requests[0].behavioralGuidance).toContain('UNKNOWN: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, REPLAY, VIDEO_EXPORT, INTRODUCTIONS;');
+  });
+
+  // RECOVERY-01 Task 9.1 v1.4 §4: a slow Data API never holds the first words for its own delay.
+  it('v1.4 §4: a capability read that does not answer within its bound is UNREAD for the turn (UNKNOWN, never AVAILABLE) and the reply goes on', async () => {
+    let answer!: (value: unknown) => void;
+    const replyIntents = { readCapabilities: jest.fn(() => new Promise((resolve) => { answer = resolve; })), record: jest.fn() };
+    const h = harness({ replyIntents });
+    const started = Date.now();
+    const outcome = await h.reply();
+    expect(outcome.kind).toBe('COMPLETE');
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(outcome.context?.capabilities).toBe('UNREAD');
+    expect(h.requests[0].behavioralGuidance).toContain('UNKNOWN: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, REPLAY, VIDEO_EXPORT, INTRODUCTIONS;');
+    expect(h.requests[0].behavioralGuidance).not.toContain('«التكلفة»');
+    answer({ outcome: 'READ', capabilities });
+  });
+
+  it('v1.4 §4: after a read, a late or failed read of the SAME person and conversation uses that recent reading; a refusal never does', async () => {
+    const replyIntents = { readCapabilities: jest.fn().mockResolvedValueOnce({ outcome: 'READ', capabilities }).mockResolvedValueOnce({ outcome: 'FAILED' }).mockResolvedValueOnce({ outcome: 'REFUSED' }).mockResolvedValueOnce({ outcome: 'FAILED' }), record: jest.fn() };
+    const h = harness({ replyIntents });
+    expect((await h.reply()).context?.capabilities).toBe('READ');
+    expect((await h.reply()).context?.capabilities).toBe('LAST_KNOWN_GOOD');
+    expect(h.requests[1].behavioralGuidance).toContain('Topics of this conversation, newest first: «التكلفة»');
+    expect((await h.reply()).context?.capabilities).toBe('UNREAD');
+    // The refusal dropped the kept reading: the next failed read is UNREAD too.
+    expect((await h.reply()).context?.capabilities).toBe('UNREAD');
+    expect(h.requests[3].behavioralGuidance).toContain('UNKNOWN: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, REPLAY, VIDEO_EXPORT, INTRODUCTIONS;');
   });
 });
 

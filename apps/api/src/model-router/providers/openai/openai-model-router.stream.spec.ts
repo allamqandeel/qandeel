@@ -334,22 +334,22 @@ describe('S8B-05 CP2 the live call REALTIME router on GPT-6 Luna (VA-1 / VA-4)',
     return { run, create, settled };
   }
 
-  it('sends 160 answer tokens with no reasoning (no reserve), and a first token inside its budget completes', async () => {
+  it('sends 320 speech + 704 action-completion answer tokens with no reasoning (no reserve) and the 15 000 ms ceiling (v1.4, QAN-BL-VOICE-15), and a first token inside its budget completes', async () => {
     const h = live(10);
     const result = await h.run();
     expect(result.kind).toBe('COMPLETE');
     const [body, options] = h.create.mock.calls[0]!;
-    expect(body).toMatchObject({ model: 'gpt-6-luna', max_output_tokens: 160, reasoning: { effort: 'none' }, store: false, stream: true });
-    expect(options).toMatchObject({ timeout: 5_000, maxRetries: 0 });
+    expect(body).toMatchObject({ model: 'gpt-6-luna', max_output_tokens: 1_024, reasoning: { effort: 'none' }, store: false, stream: true });
+    expect(options).toMatchObject({ timeout: 15_000, maxRetries: 0 });
     expect(h.settled).toEqual([expect.objectContaining({ outcome: 'SUCCEEDED', usage: { completeness: 'COMPLETE', quantities: { INPUT_TOKEN: 9, CACHE_READ_INPUT_TOKEN: 0, CACHE_WRITE_INPUT_TOKEN: 0, OUTPUT_TOKEN: 4 } } })]);
   });
 
-  it('no first token within the budget aborts the stream: nothing released, the reply fails, the ledger row is settled once', async () => {
+  it('no first token within the budget aborts the stream: nothing released, ONE fresh attempt (T91-X1 stall), then the reply fails; one ledger row per attempt', async () => {
     const h = live('NEVER', 40);
     const started = Date.now();
     await expect(h.run()).rejects.toBeInstanceOf(ModelRouterProviderError);
     expect(Date.now() - started).toBeLessThan(2_000);
-    expect(h.settled).toHaveLength(1);
-    expect(h.settled[0]!.outcome).not.toBe('SUCCEEDED');
+    expect(h.settled).toHaveLength(2);
+    expect(h.settled.map((r) => r.outcome)).not.toContain('SUCCEEDED');
   });
 });

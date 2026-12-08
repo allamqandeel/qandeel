@@ -1,7 +1,8 @@
 import { readOggOpus } from './codec/ogg-opus';
-import { LiveCallConnection, LiveCallRegistry, tokenDeadline, type CallTransport } from './live-call.connection';
+import { LIVE_CALL_ADMISSION, LiveCallConnection, LiveCallRegistry, tokenDeadline, type CallTransport } from './live-call.connection';
 import { NULL_LIVE_CALL_SPEECH_SINK, type LiveCallSpeechSink, type LiveCallTurnChannel, type PlayoutVerdict, type TextTurnVerdict } from './live-call-speech.port';
-import { encodeAudioFrame, LIVE_CALL_CLOSE } from './live-call.protocol';
+import { SERVICE_ROLE_RPC_DEFAULT_TIMEOUT_MS } from '../../conversation/supabase-service-role-api.service';
+import { AUDIO_PACKET_MS, encodeAudioFrame, LIVE_CALL_CLOSE, LIVE_CALL_LIMITS } from './live-call.protocol';
 import { InMemoryCallAuthority, ManualClock } from './testing/in-memory-call-authority';
 import { syntheticUplinkPackets } from './testing/synthetic-voice';
 
@@ -50,6 +51,8 @@ interface Harness {
   signals: string[];
   kicks: string[];
   pushed: number[];
+  /** RECOVERY-01 Task 9.1 v1.4 (VOICE-16): the capture instants pushed, per call and epoch (`callId#epoch`). */
+  pushedBy: Map<string, number[]>;
   playouts: Array<{ callTurnIndex: number; chunkSeq: number; playedMs: number }>;
   verdict: { value: PlayoutVerdict };
   /** S8B-05 CP4: what the speech stream was given, and the call's state when it was drained. */
@@ -59,7 +62,7 @@ interface Harness {
   drains: string[];
   /** CTKL-01 (D-CTKL-05): every channel the speech sink was opened with. */
   channels: LiveCallTurnChannel[];
-  connect: (opts?: { userId?: string; tokenExpiresAt?: number; registry?: LiveCallRegistry; timeZone?: string }) => { connection: LiveCallConnection; transport: FakeTransport };
+  connect: (opts?: { userId?: string; tokenExpiresAt?: number; registry?: LiveCallRegistry; timeZone?: string; warmProvider?: () => void }) => { connection: LiveCallConnection; transport: FakeTransport };
 }
 
 function harness(authenticate: (authorization: string) => Promise<{ userId: string }> = async () => ({ userId: USER })): Harness {
@@ -69,6 +72,7 @@ function harness(authenticate: (authorization: string) => Promise<{ userId: stri
   const signals: string[] = [];
   const kicks: string[] = [];
   const pushed: number[] = [];
+  const pushedBy = new Map<string, number[]>();
   const playouts: Harness['playouts'] = [];
   const verdict: Harness['verdict'] = { value: 'IGNORED' };
   const bargeIns: Harness['bargeIns'] = [];
@@ -78,7 +82,12 @@ function harness(authenticate: (authorization: string) => Promise<{ userId: stri
   const channels: LiveCallTurnChannel[] = [];
   const speech: LiveCallSpeechSink = {
     open: (channel) => (channels.push(channel), {
-      push: (_pcm, captureMs) => void pushed.push(captureMs),
+      push: (_pcm, captureMs) => {
+        pushed.push(captureMs);
+        const key = `${channel.callId}#${channel.epoch}`;
+        if (!pushedBy.has(key)) pushedBy.set(key, []);
+        pushedBy.get(key)!.push(captureMs);
+      },
       playout: async (input) => { playouts.push(input); return verdict.value; },
       bargeIn: async (input) => { bargeIns.push(input); return 'APPLIED'; },
       textTurn: async (input) => { texts.push(input); return textVerdict.value; },
@@ -87,13 +96,14 @@ function harness(authenticate: (authorization: string) => Promise<{ userId: stri
     }),
   };
   return {
-    authority, clock, registry, signals, kicks, pushed, playouts, verdict, bargeIns, texts, textVerdict, drains, channels,
+    authority, clock, registry, signals, kicks, pushed, pushedBy, playouts, verdict, bargeIns, texts, textVerdict, drains, channels,
     connect: (opts = {}) => {
       const transport = new FakeTransport();
       const connection = new LiveCallConnection(transport, opts.userId ?? USER, opts.tokenExpiresAt ?? clock.now() + 3_600_000, {
         store: authority, media: authority, speech, authenticate, registry: opts.registry ?? registry, clock,
         signal: (op, outcome) => void signals.push(`${op}:${outcome}`),
         analysisKick: (sessionId) => void kicks.push(sessionId),
+        ...(opts.warmProvider ? { warmProvider: opts.warmProvider } : {}),
       }, '', opts.timeZone);
       return { connection, transport };
     },
@@ -498,7 +508,11 @@ describe('S8B-05 CP1 one live call connection (protocol v1 over the call authori
     s.clock.advance(3000);
     await settle();
     expect(silent.transport.closed?.code).toBe(LIVE_CALL_CLOSE.SILENCE);
-    // A call lost while CONNECTING ends FAILED (by the authority), never ACTIVE.
+    // RE-ANCHORED by RECOVERY-01 Task 9.1 (R-5; was: ended FAILED at once): a call lost while CONNECTING is held for the
+    // same phone's resume, never ACTIVE, and ends FAILED by the authority at its connect deadline when no phone returns.
+    expect(s.authority.calls.get(CALL)).toMatchObject({ state: 'CONNECTING', epoch: 1 });
+    expect(s.signals).toContain('suspend:connecting_held');
+    s.authority.expireConnecting();
     expect(s.authority.calls.get(CALL)).toMatchObject({ state: 'ENDED', endReason: 'FAILED' });
   });
 
@@ -511,6 +525,45 @@ describe('S8B-05 CP1 one live call connection (protocol v1 over the call authori
     await idle(h, connection, 60_000);
     expect(transport.last('STATE')).toMatchObject({ state: 'ENDED', endReason: 'SERVER_ENDED' });
     expect(h.authority.calls.get(CALL)!.endReason).toBe('SERVER_ENDED');
+  });
+
+  // RECOVERY-01 Task 9.1 (QAN-BL-VOICE-09): the phone tells the 60-minute end from a stop by the server's `endsAt`, which
+  // every STATE carries (the phone's local trigger re-schedules T-5 / T-1 from it). The ACTIVE STATE went out before the
+  // lease renewal that reads `endsAt`, so it carried null - and a connection that resumes after T-1 gets no CALL_ENDING.
+  it('QAN-BL-VOICE-09: the ACTIVE STATE carries endsAt, at the activation and at a resume after T-1 (no warning is repeated)', async () => {
+    const h = harness();
+    const endsAt = new Date(h.clock.now() + 62_000).toISOString();
+    h.authority.endsAt = endsAt;
+    const first = await activeCall(h);
+    expect(first.transport.of('STATE').find((m) => m.state === 'ACTIVE')).toMatchObject({ endsAt });
+    await idle(h, first.connection, 3000);
+    expect(first.transport.of('CALL_ENDING')).toEqual([{ type: 'CALL_ENDING', endsInMs: 60_000 }]);
+    first.connection.onTransportClosed();
+    await settle();
+    h.clock.advance(20_000); // the app reopens 39 s before the end, after T-1
+
+    const second = h.connect();
+    second.connection.onText(hello(true));
+    await settle();
+    expect(second.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 2, endsAt });
+    await idle(h, second.connection, 40_000);
+    expect(second.transport.of('CALL_ENDING')).toEqual([]); // T-5 / T-1 stay where the policy put them
+    expect(second.transport.last('STATE')).toMatchObject({ state: 'ENDED', endReason: 'SERVER_ENDED', endsAt });
+    expect(h.authority.calls.get(CALL)!.endReason).toBe('SERVER_ENDED');
+  });
+
+  it('QAN-BL-VOICE-09: a resume the lease renewal finds fenced sends no ACTIVE STATE', async () => {
+    const h = harness();
+    const first = await activeCall(h);
+    first.connection.onTransportClosed();
+    await settle();
+    const second = h.connect();
+    const heartbeat = h.authority.heartbeat.bind(h.authority);
+    h.authority.heartbeat = async (input) => { await heartbeat(input); return { outcome: 'FENCED' as const, callState: 'ACTIVE' as const, endsAt: null }; };
+    second.connection.onText(hello(true));
+    await settle();
+    expect(second.transport.of('STATE').filter((m) => m.state === 'ACTIVE')).toEqual([]);
+    expect(second.transport.closed?.code).toBe(LIVE_CALL_CLOSE.FENCED);
   });
 
   it('ends the call FAILED when the recording refuses the audio (consent withdrawn mid-call)', async () => {
@@ -545,5 +598,343 @@ describe('S8B-05 CP1 one live call connection (protocol v1 over the call authori
     expect(stream.push(Buffer.alloc(640), 0)).toBeUndefined();
     expect(await stream.playout({ callTurnIndex: 0, chunkSeq: 0, playedMs: 20 })).toBe('IGNORED');
     expect(stream.close()).toBeUndefined();
+  });
+});
+
+// RECOVERY-01 Task 9.1 (T91-X3 / R-5): a connection lost after the server began the call and before its first ACTIVE.
+// Each boundary of the start: no call, HELLO accepted (CONNECTING sent, maybe never received), the first audio (ACTIVE
+// sent, maybe never received). The authority (0189: an idempotent begin, epochs, a resume that keeps CONNECTING) decides;
+// the connection only stops ending a never-ACTIVE call on a lost socket.
+describe('RECOVERY-01 Task 9.1 (T91-X3 / R-5): startup loss after the begin, before the first ACTIVE', () => {
+  const lostAfterBegin = async (h: Harness) => {
+    const first = h.connect();
+    first.connection.onText(hello());
+    await settle();
+    expect(first.transport.last('STATE')).toMatchObject({ state: 'CONNECTING', epoch: 1 });
+    first.connection.onTransportClosed();
+    await settle();
+    return first;
+  };
+
+  it('lost before HELLO: no call exists, nothing is held', async () => {
+    const h = harness();
+    const { connection } = h.connect();
+    connection.onTransportClosed();
+    await settle();
+    expect(h.authority.calls.size).toBe(0);
+  });
+
+  it('CONNECTING sent but never received: the phone begins again, the authority answers the SAME call (epoch 1), no second call, and it activates', async () => {
+    const h = harness();
+    await lostAfterBegin(h);
+    expect(h.authority.calls.get(CALL)).toMatchObject({ state: 'CONNECTING', epoch: 1 });
+    const again = h.connect();
+    again.connection.onText(hello(false));
+    await settle();
+    expect(again.transport.last('STATE')).toMatchObject({ state: 'CONNECTING', epoch: 1 });
+    await audio(h, again.connection, 1, 0, 1, 0, 0);
+    expect(again.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 1 });
+    expect(h.authority.calls.size).toBe(1);
+  });
+
+  it('CONNECTING received, then lost: the resume continues the same call CONNECTING on epoch 2, it activates, and the old epoch is fenced', async () => {
+    const h = harness();
+    const first = await lostAfterBegin(h);
+    const second = h.connect();
+    second.connection.onText(hello(true));
+    await settle();
+    expect(second.transport.last('STATE')).toMatchObject({ state: 'CONNECTING', epoch: 2 });
+    // A late frame of the lost connection (epoch 1) neither activates nor writes.
+    first.connection.onBinary(encodeAudioFrame({ epoch: 1, seq: 0, captureMs: 0, packet: PACKETS[0]! }));
+    await settle();
+    expect(h.authority.calls.get(CALL)).toMatchObject({ state: 'CONNECTING', epoch: 2 });
+    await audio(h, second.connection, 2, 0, 1, 0, 0);
+    expect(second.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 2 });
+    expect(await h.authority.activate({ userId: USER, callId: CALL, epoch: 1 })).toMatchObject({ outcome: 'FENCED' });
+    expect(h.authority.calls.size).toBe(1);
+  });
+
+  it('lost and never back: the authority ends it FAILED at its connect deadline; a late resume is told ENDED FAILED (truthful), never a new call', async () => {
+    const h = harness();
+    await lostAfterBegin(h);
+    h.authority.expireConnecting();
+    const late = h.connect();
+    late.connection.onText(hello(true));
+    await settle();
+    expect(late.transport.last('STATE')).toMatchObject({ state: 'ENDED', endReason: 'FAILED', endsAt: null });
+    expect(late.transport.closed?.code).toBe(LIVE_CALL_CLOSE.NORMAL);
+    expect(h.authority.calls.size).toBe(1);
+  });
+
+  it('a lost CONNECTING call never overrides the person’s end: END on the resumed connection ends it USER_ENDED', async () => {
+    const h = harness();
+    await lostAfterBegin(h);
+    const second = h.connect();
+    second.connection.onText(hello(true));
+    await settle();
+    second.connection.onText(JSON.stringify({ type: 'END', msgId: 1 }));
+    await settle();
+    expect(h.authority.calls.get(CALL)).toMatchObject({ state: 'ENDED', endReason: 'USER_ENDED' });
+    // An ended call stays ended: a later resume is told its one reason.
+    expect(await h.authority.resume({ userId: USER, callId: CALL, clientInstanceId: PHONE })).toMatchObject({ outcome: 'ENDED', callState: 'USER_ENDED' });
+  });
+
+  it('ACTIVE sent and then lost (the phone may not have it): an ACTIVE call is suspended as before and resumes ACTIVE on epoch 2', async () => {
+    const h = harness();
+    const first = await activeCall(h);
+    first.connection.onTransportClosed();
+    await settle();
+    expect(h.authority.calls.get(CALL)!.state).toBe('RECONNECTING');
+    const second = h.connect();
+    second.connection.onText(hello(true));
+    await settle();
+    expect(second.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 2 });
+    expect(h.authority.calls.size).toBe(1);
+  });
+
+  it('another person’s connection cannot resume, read or end the held CONNECTING call', async () => {
+    const h = harness();
+    await lostAfterBegin(h);
+    const stranger = h.connect({ userId: OTHER });
+    stranger.connection.onText(hello(true));
+    await settle();
+    expect(stranger.transport.of('STATE')).toEqual([]);
+    expect(h.authority.calls.get(CALL)).toMatchObject({ state: 'CONNECTING', epoch: 1 });
+  });
+});
+
+// RECOVERY-01 Task 9.1 (R-6): a resume that finds the call ENDED is told why, and an end at the maximum length is told so.
+describe('RECOVERY-01 Task 9.1 (R-6): a resume that finds the call ended', () => {
+  const endedWhileAway = async (h: Harness, reason: string, atMaxLength: boolean) => {
+    const first = await activeCall(h);
+    first.connection.onTransportClosed();
+    await settle();
+    h.authority.finish(h.authority.calls.get(CALL)!, reason, atMaxLength);
+  };
+
+  it('SERVER_ENDED at the maximum length: the ENDED STATE carries endsAt at that end (the phone says MAX_LENGTH, not «توقفت»)', async () => {
+    const h = harness();
+    await endedWhileAway(h, 'SERVER_ENDED', true);
+    const back = h.connect();
+    back.connection.onText(hello(true));
+    await settle();
+    expect(back.transport.last('STATE')).toMatchObject({ state: 'ENDED', endReason: 'SERVER_ENDED', endsAt: '2026-11-02T11:00:00.000Z' });
+  });
+
+  it('SERVER_ENDED before the maximum: no endsAt (a stop, truthfully); USER_ENDED and PEER_LOST_AFTER_GRACE carry their own reason', async () => {
+    for (const reason of ['SERVER_ENDED', 'USER_ENDED', 'PEER_LOST_AFTER_GRACE']) {
+      const h = harness();
+      await endedWhileAway(h, reason, false);
+      const back = h.connect();
+      back.connection.onText(hello(true));
+      await settle();
+      expect(back.transport.last('STATE')).toMatchObject({ state: 'ENDED', endReason: reason, endsAt: null });
+    }
+  });
+
+  it('nothing is disclosed to a connection naming another session, or of another person', async () => {
+    const h = harness();
+    await endedWhileAway(h, 'SERVER_ENDED', true);
+    const wrongSession = h.connect();
+    wrongSession.connection.onText(JSON.stringify({ type: 'HELLO', v: 1, callId: CALL, sessionId: '00000000-0000-4000-8000-0000000000b9', clientInstanceId: PHONE, resume: true }));
+    await settle();
+    expect(wrongSession.transport.last('STATE')).toMatchObject({ state: 'ENDED', endsAt: null });
+    const stranger = h.connect({ userId: OTHER });
+    stranger.connection.onText(hello(true));
+    await settle();
+    expect(stranger.transport.of('STATE')).toEqual([]);
+  });
+});
+
+// RECOVERY-01 Task 9.1, Directive v1.4 §3 (QAN-BL-VOICE-16, 4005 OVERLOADED). v1.3's real calls closed healthy resumed
+// connections 4005: the phone's resend after a resume (about 100 frames) and the live audio (50 frames a second) waited in
+// one 150-item inbox behind the connection's own database answers (the activation, the periodic lease renewal), and an
+// answer of 1.0 – 1.3 s on a loaded host was enough. The fault injection below holds the in-memory authority's answers
+// exactly as a slow database that still answers would; the invariants are the Directive's: no avoidable termination, no
+// silent loss, no duplicate, in order, bounded, no storm, no cross-call interference, and a refusal that stays recoverable.
+const CALL2 = '00000000-0000-4000-8000-0000000000c2';
+
+/** Frames sent at once, no time passing: the phone's resend of what it kept after a resume. */
+async function burst(connection: LiveCallConnection, epoch: number, from: number, count: number, seq0: number, capture0: number) {
+  for (let i = 0; i < count; i += 1) {
+    connection.onBinary(encodeAudioFrame({ epoch, seq: seq0 + i, captureMs: capture0 + i * AUDIO_PACKET_MS, packet: PACKETS[(from + i) % PACKETS.length]! }));
+  }
+  await settle();
+}
+
+const run = (from: number, count: number) => Array.from({ length: count }, (_, i) => from + i * AUDIO_PACKET_MS);
+
+/** The USER track as stored: its segments in order cover the audio once, with only declared gaps between them. */
+const userTrack = (h: Harness) => {
+  const segments = h.authority.segments.filter((s) => s.track === 'USER').sort((a, b) => a.index - b.index);
+  return { segments, indexes: segments.map((s) => s.index), spans: segments.map((s) => [s.startMs, s.endMs]) };
+};
+
+describe('RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-16): a slow but answering database never closes a healthy call', () => {
+  it('the audio bound is derived, not raised: the resend window plus the activation’s two database answers at the server RPC timeout', () => {
+    expect(LIVE_CALL_ADMISSION.callAuthorityAnswerMs).toBe(SERVICE_ROLE_RPC_DEFAULT_TIMEOUT_MS);
+    expect(LIVE_CALL_ADMISSION.maxQueuedAudioMs).toBe(LIVE_CALL_LIMITS.resendBufferMs + 2 * SERVICE_ROLE_RPC_DEFAULT_TIMEOUT_MS);
+    // Control messages keep their own, unchanged bound.
+    expect(LIVE_CALL_LIMITS.frameBurst).toBe(150);
+  });
+
+  it('slow activation: 6 s of live audio behind an activation that answers late — no 4005, every frame taken once, in order', async () => {
+    const h = harness();
+    const { connection, transport } = h.connect();
+    connection.onText(hello());
+    await settle();
+    const release = h.authority.hold('activate');
+    await audio(h, connection, 1, 0, 300, 0, 0);
+    expect(transport.of('REFUSED')).toEqual([]);
+    expect(h.pushedBy.get(`${CALL}#1`)).toBeUndefined(); // nothing is taken before the call is ACTIVE
+    release();
+    await settle();
+    await settle();
+    expect(transport.closed).toBeNull();
+    expect(transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 1 });
+    expect(h.pushedBy.get(`${CALL}#1`)).toEqual(run(0, 300));
+    expect(h.authority.opCount.get('activate')).toBe(1); // asked once: no retry
+  });
+
+  it('slow periodic lease renewal, three times in a row: the audio is taken in real time while each renewal waits, one renewal at a time', async () => {
+    const h = harness();
+    const { connection, transport } = await activeCall(h);
+    let sent = 1;
+    for (let round = 0; round < 3; round += 1) {
+      const asked = h.authority.opCount.get('heartbeat') ?? 0;
+      const release = h.authority.hold('heartbeat');
+      await audio(h, connection, 1, sent, 300, sent, sent * AUDIO_PACKET_MS);
+      sent += 300;
+      // The renewal fell due and is waiting; the audio did not wait behind it.
+      expect(h.authority.opCount.get('heartbeat')).toBe(asked + 1);
+      expect(h.pushedBy.get(`${CALL}#1`)).toEqual(run(0, sent));
+      release();
+      await settle();
+    }
+    expect(transport.of('REFUSED')).toEqual([]);
+    expect(transport.closed).toBeNull();
+    expect(h.authority.calls.get(CALL)!.state).toBe('ACTIVE');
+  });
+
+  it('resume after a slow resume, with the phone’s resend and live audio under a slow renewal: no 4005, nothing lost, nothing stored twice', async () => {
+    const h = harness();
+    const first = await activeCall(h);
+    await audio(h, first.connection, 1, 1, 599, 1, AUDIO_PACKET_MS); // 12 s: one segment is written
+    first.connection.onTransportClosed();
+    await settle();
+    expect(h.authority.calls.get(CALL)!.state).toBe('RECONNECTING');
+    const second = h.connect();
+    const releaseResume = h.authority.hold('resume');
+    second.connection.onText(hello(true));
+    h.clock.advance(1_300);
+    await settle();
+    releaseResume();
+    await settle();
+    const state = second.transport.last('STATE')!;
+    expect(state).toMatchObject({ state: 'ACTIVE', epoch: 2 });
+    const from = state.resumeFromCaptureMs as number;
+    // The phone resends what it kept (resendBufferMs) at once, then goes on live while a renewal answers late.
+    const resend = LIVE_CALL_LIMITS.resendBufferMs / AUDIO_PACKET_MS;
+    const releaseBeat = h.authority.hold('heartbeat');
+    await burst(second.connection, 2, from / AUDIO_PACKET_MS, resend, 0, from);
+    await audio(h, second.connection, 2, from / AUDIO_PACKET_MS + resend, 300, resend, from + resend * AUDIO_PACKET_MS);
+    expect(second.transport.of('REFUSED')).toEqual([]);
+    expect(h.pushedBy.get(`${CALL}#2`)).toEqual(run(from, resend + 300));
+    releaseBeat();
+    await settle();
+    second.connection.onText(JSON.stringify({ type: 'END', msgId: 1 }));
+    await settle();
+    expect(second.transport.closed?.code).toBe(LIVE_CALL_CLOSE.NORMAL);
+    // The stored USER track: one copy of each instant, contiguous across the resume.
+    const { indexes, spans } = userTrack(h);
+    expect(indexes).toEqual(indexes.map((_, i) => i));
+    expect(spans[0]![0]).toBe(0);
+    for (let i = 1; i < spans.length; i += 1) expect(spans[i]![0]).toBe(spans[i - 1]![1]);
+    expect(spans.at(-1)![1]).toBe(from + (resend + 300) * AUDIO_PACKET_MS);
+  });
+
+  it('pressure past every bounded wait is still refused: frame 601 behind a held activation is OVERLOADED (bounded), once, and the call is recoverable', async () => {
+    const h = harness();
+    const { connection, transport } = h.connect();
+    connection.onText(hello());
+    await settle();
+    const release = h.authority.hold('activate');
+    const bound = LIVE_CALL_ADMISSION.maxQueuedAudioMs / AUDIO_PACKET_MS;
+    await audio(h, connection, 1, 0, bound, 0, 0);
+    expect(transport.of('REFUSED')).toEqual([]);
+    await audio(h, connection, 1, bound, 50, bound, bound * AUDIO_PACKET_MS);
+    expect(transport.of('REFUSED')).toEqual([{ type: 'REFUSED', reason: 'OVERLOADED', msgId: null }]);
+    expect(h.signals.filter((s) => s === 'connection:overloaded')).toHaveLength(1);
+    release();
+    await settle();
+    await settle();
+    expect(transport.closed?.code).toBe(LIVE_CALL_CLOSE.OVERLOADED);
+    // Recoverable: the same phone resumes the same call; no second call.
+    const again = h.connect();
+    again.connection.onText(hello(true));
+    await settle();
+    expect(again.transport.last('STATE')).toMatchObject({ epoch: 2 });
+    expect(again.transport.closed).toBeNull();
+    expect(h.authority.calls.size).toBe(1);
+  });
+
+  it('two concurrent calls are isolated: one refused under its own pressure, the other unaffected and complete', async () => {
+    const h = harness();
+    const a = h.connect();
+    const b = h.connect({ userId: OTHER });
+    a.connection.onText(hello());
+    b.connection.onText(hello(false, CALL2));
+    await settle();
+    const release = h.authority.hold('activate');
+    // Both calls' activations answer late; A's phone also floods past its bound, B's sends 6 s of live audio.
+    for (let i = 0; i < 300; i += 1) {
+      h.clock.advance(AUDIO_PACKET_MS);
+      a.connection.onBinary(encodeAudioFrame({ epoch: 1, seq: i, captureMs: i * AUDIO_PACKET_MS, packet: PACKETS[i]! }));
+      b.connection.onBinary(encodeAudioFrame({ epoch: 1, seq: i, captureMs: i * AUDIO_PACKET_MS, packet: PACKETS[i]! }));
+      if (i % 25 === 24) await settle();
+    }
+    await burst(a.connection, 1, 300, 400, 300, 300 * AUDIO_PACKET_MS);
+    expect(a.transport.last('REFUSED')).toMatchObject({ reason: 'OVERLOADED' });
+    expect(b.transport.of('REFUSED')).toEqual([]);
+    release();
+    await settle();
+    await settle();
+    expect(a.transport.closed?.code).toBe(LIVE_CALL_CLOSE.OVERLOADED);
+    expect(b.transport.closed).toBeNull();
+    expect(b.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 1 });
+    expect(h.pushedBy.get(`${CALL2}#1`)).toEqual(run(0, 300));
+    expect(h.authority.calls.get(CALL2)!.state).toBe('ACTIVE');
+  });
+});
+
+// RECOVERY-01 Task 9.1, Directive v1.4 §5: the call's provider connections are opened when the call starts, never awaited.
+describe('RECOVERY-01 Task 9.1 v1.4 §5: the provider warm-up at call start', () => {
+  it('warms once when the call begins and once when it resumes; nothing before HELLO', async () => {
+    const warmed: number[] = [];
+    const warmProvider = () => void warmed.push(1);
+    const h = harness();
+    const { connection } = h.connect({ warmProvider });
+    expect(warmed).toHaveLength(0);
+    connection.onText(hello());
+    await settle();
+    expect(warmed).toHaveLength(1);
+    await audio(h, connection, 1, 0, 1, 0, 0);
+    connection.onTransportClosed();
+    await settle();
+    const again = h.connect({ warmProvider });
+    again.connection.onText(hello(true));
+    await settle();
+    expect(again.transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 2 });
+    expect(warmed).toHaveLength(2);
+  });
+
+  it('a warm-up that throws is never the call’s concern', async () => {
+    const h = harness();
+    const { connection, transport } = h.connect({ warmProvider: () => { throw new Error('no provider configured'); } });
+    connection.onText(hello());
+    await settle();
+    await audio(h, connection, 1, 0, 1, 0, 0);
+    expect(transport.last('STATE')).toMatchObject({ state: 'ACTIVE', epoch: 1 });
+    expect(transport.closed).toBeNull();
   });
 });

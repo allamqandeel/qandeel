@@ -62,6 +62,17 @@
 #   ITG-05 attention  the provisional attention lane evaluated and wrote both tracks (SET events) and settled both halves
 #                     COMPLETE at the call's end; no write failed
 #   ITG-06 stability  the app is still running and no crash report names it
+#   ITG-T9 reply line RECOVERY-01 Task 9 (record §18.5, BG-10; Task 9.1 record §19.9): on a call of its own, a reply the
+#                     proof server marked (`/proof/reply-marker`: a prepared Replay part to choose and one grounded
+#                     REPLY_LENGTH proposal) is recorded by the REAL 0233 writer; once it played out, the quiet in-call line
+#                     names the part; after End the reply line offers «اختيار الجزء لإعادة العرض» and the proposed
+#                     preference with «حفظ»; a tap on «حفظ» saves it, said only with the server's answer, and the database
+#                     row says SAVED. The database is read before the call, after the turn and before the tap: nothing is
+#                     created or saved before the tap. It runs LAST (after the UI touch checks): the line is drawn in the
+#                     Conversation only, which a call leaves for the Analysis (G1.2), so it needs two taps (the door back, and
+#                     «حفظ»); inside ITG-03's call they would move the reader before ITG-04's J3 check and the UI touch checks'
+#                     first tap. So no verdict above depends on it. Its FAIL ends the run red like any functional case; a
+#                     flake is recorded as it is, never repeated.
 #
 # NOT proven here: the real microphone, echo cancellation, CallKit, Bluetooth, a physical iPhone (a separate future
 # requirement), and the COSMOS World (the World gate's, when its own inputs change). Kept in <out-dir>: every screenshot,
@@ -87,7 +98,7 @@ EVENTS="$OUT/host/server-events.jsonl"
 printf 'case\tresult\tdetail\n' > "$RESULTS"
 : > "$SUMMARY"
 : > "$EVENTS"
-CASES="ITG-01 ITG-02 ITG-03 ITG-07 ITG-08 ITG-04 ITG-09 ITG-05 ITG-06"
+CASES="ITG-01 ITG-02 ITG-03 ITG-07 ITG-08 ITG-04 ITG-09 ITG-05 ITG-06 ITG-T9"
 RECORDED=" "
 note() { echo "$1" | tee -a "$SUMMARY"; }
 record() {
@@ -137,6 +148,10 @@ call_command() {
 }
 read_state() { curl -s -m 5 "$SERVER/proof/state" || echo '{}'; }
 read_attention() { curl -s -m 5 "$SERVER/proof/attention" || echo '{}'; }
+# ITG-T9: what 0233 recorded for the proof person (kinds, states, outcomes; never a word) and their Interaction Preferences.
+read_intents() { curl -s -m 5 "$SERVER/proof/reply-intents" || echo '{}'; }
+# json_at <file> <JavaScript expression over the parsed body `s`>: the value, or nothing.
+json_at() { node -e 'try { const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const v = eval(process.argv[2]); if (v !== undefined && v !== null) process.stdout.write(String(v)); } catch {}' "$1" "$2" 2>/dev/null; }
 # Client-side diagnostics (PO, 2026-11-25): evidence only, never a verdict, and nothing here can fail a case. They start
 # before ITG-01 (run 45612961224: ITG-02's tap reached the app and nothing followed, with no client evidence), so the
 # app's pid is looked up on every tick: ITG-01's launch replaces the app process.
@@ -145,6 +160,7 @@ start_client_diagnostics() {
   # The app's log is read ONCE, when the run ends (collect_client_log), never streamed: run 45601664395 measured a live
   # `log stream` at about a third of a core (diagnosticd and log) on a host with no idle CPU.
   CLIENT_LOG_FROM="$(date '+%Y-%m-%d %H:%M:%S')"
+  CLIENT_LOG_T0="$(date +%s)"
   # epoch seconds, host load average, the app's pid, %CPU and RSS (KiB)
   ( while :; do pid="$(pgrep -x QANDEEL | head -n 1)"
       printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$(sysctl -n vm.loadavg)" "${pid:--}" "$([ -n "$pid" ] && ps -o %cpu=,rss= -p "$pid" | tr -s ' ')"
@@ -157,12 +173,27 @@ client_snapshot() {
   top -l 2 -s 1 -n 12 -o cpu -stats pid,command,cpu,mem > "$OUT/client/$1-top.txt" 2>&1 || true
   { echo; echo '# the largest resident processes'; ps -axm -o rss,pcpu,comm | head -n 16; } >> "$OUT/client/$1-top.txt" 2>&1 || true
 }
-# collect_client_log: the app's unified log (default level and above) from before ITG-01 on, read once at the end of the run.
+# collect_client_log: the app's unified log from before ITG-01 on, read once at the end of the run.
+# RECOVERY-01 Task 9.1 (R-7, QAN-BL-CI-04): five runs returned ZERO entries (the file held only the simulator's benign
+# `getpwuid_r` warning). The window is now relative (`--last`, the World gate's working form) and INFO is included (React
+# Native's console is os_log INFO in subsystem com.facebook.react.log; the bundle-id message clause matched nothing). The
+# warning goes to app-log.err, and app-log.status records the exit, the entry count and the window, so zero entries read
+# as zero entries, never as a failed collector; a SpringBoard canary proves the simulator's log store was readable. The app
+# logs nothing of its own on the call path (by design): its account of a call is the proof root's call trace (`client-call`
+# evidence), and the server's is its lifecycle evidence (`call-signal`, `connection-shut`, `connection-lose`).
 CLIENT_LOG_FROM=""
+CLIENT_LOG_T0=""
 collect_client_log() {
   [ -n "$CLIENT_LOG_FROM" ] && [ -d "$OUT/client" ] || return 0
-  $BOUND --seconds 180 --label client-log --out "$OUT" --quiet -- xcrun simctl spawn "$UDID" log show --style compact --start "$CLIENT_LOG_FROM" \
-    --predicate 'process == "QANDEEL" OR eventMessage CONTAINS[c] "com.qandeel.mobile"' > "$OUT/client/app-log.txt" 2>&1 || true
+  local minutes=$(( ( $(date +%s) - CLIENT_LOG_T0 ) / 60 + 2 ))
+  $BOUND --seconds 180 --label client-log --out "$OUT" --quiet -- xcrun simctl spawn "$UDID" log show --style compact --info --last "${minutes}m" \
+    --predicate 'process == "QANDEEL" OR subsystem == "com.facebook.react.log"' > "$OUT/client/app-log.txt" 2> "$OUT/client/app-log.err"
+  local status=$?
+  local entries
+  entries="$(grep -c '^20' "$OUT/client/app-log.txt" 2>/dev/null)"
+  printf 'exit %s\nentries %s\nwindow %sm\n' "$status" "${entries:-0}" "$minutes" > "$OUT/client/app-log.status"
+  $BOUND --seconds 60 --label client-log-canary --out "$OUT" --quiet -- xcrun simctl spawn "$UDID" log show --style compact --last 1m \
+    --predicate 'process == "SpringBoard"' 2>/dev/null | head -n 3 > "$OUT/client/app-log.canary.txt" || true
 }
 # ITG-03's recovery record: the server's own connection-loss lines.
 losses() { grep -c '"kind":"connection-lose"' "$EVENTS" 2>/dev/null || true; }
@@ -433,9 +464,9 @@ if ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -Eiq 'qandeel'; 
 record ITG-06 PASS "the app is still running; no crash report names it"
 
 if [ -n "$RECOVERED" ]; then
-  note "iOS Targeted Gate (live call): every functional case passed, with recovery: ITG-03 PASS AFTER RECOVERY (an unresolved interruption: $RECOVERED)"
+  note "iOS Targeted Gate (live call): ITG-01 – ITG-09 passed, with recovery: ITG-03 PASS AFTER RECOVERY (an unresolved interruption: $RECOVERED); ITG-T9 runs last"
 else
-  note "iOS Targeted Gate (live call): every functional case PASS"
+  note "iOS Targeted Gate (live call): ITG-01 – ITG-09 PASS; ITG-T9 runs last"
 fi
 
 # UI touch — SEPARATE from the functional cases above, which all passed: real taps through the simulator's synthetic touch
@@ -467,4 +498,71 @@ ui_touch() {
 }
 ui_touch
 note "UI touch (separate; not functional evidence): $(tail -n +2 "$UI_TOUCH" | cut -f1,2 | tr '\t' ' ' | paste -sd ',' - | sed 's/,/, /g')"
+
+# ITG-T9 — RECOVERY-01 Task 9's reply line on iOS (record §18.5; see the header for why it runs last, on its own call).
+# Each step's evidence is kept in host/t9-*; each flow phase takes its screenshot (shots/itg-t9-*). Nothing repeats.
+# A call the UI touch checks left open is ended first by the end command (End's own call), so ITG-T9 starts from no call.
+OPEN_CALL="$(read_state | node -e 'let s = ""; process.stdin.on("data", (d) => { s += d; }).on("end", () => { try { const j = JSON.parse(s); if (j.call && j.call.state !== "ENDED") process.stdout.write(String(j.call.id)); } catch {} });')"
+if [ -n "$OPEN_CALL" ]; then
+  { call_command end t9-00-close-open-call && wait_json 60 read_state t9-00-closed 's => s.call != null && s.call.state === "ENDED"'; } \
+    || { untested "a call left open by the UI touch checks did not end (host/t9-00-close-open-call.jsonl); ITG-T9's own call was not started"; exit 1; }
+fi
+read_state > "$OUT/host/t9-00-state.json"
+T9_PREVIOUS="$(json_at "$OUT/host/t9-00-state.json" 's.call && s.call.id')"
+# Before anything: 0233 holds nothing for the proof person, who has no Interaction Preferences record, and no marker is armed.
+wait_json 10 read_intents t9-01-before 's => Array.isArray(s.rows) && s.rows.length === 0 && s.preferences === null && s.markerArmed === false' \
+  || fail ITG-T9 "before its call, 0233 already held a reply intent, the proof person had Interaction Preferences or a marker was armed (host/t9-01-before.json)"
+mic_ready before-t9 || fail ITG-T9 "the microphone authorization was not in place before ITG-T9's start command ($(cat "$OUT/host/mic-before-t9.txt"))"
+call_command start t9-02-command \
+  || fail ITG-T9 "the app did not take and execute ITG-T9's start command within 30 s (host/t9-02-command.jsonl)"
+wait_json 60 read_state t9-03-call-active "s => s.call != null && s.call.id !== \"$T9_PREVIOUS\" && s.call.state === \"ACTIVE\"" \
+  || fail ITG-T9 "ITG-T9's start command was executed, but the server holds no new ACTIVE call (host/t9-03-call-active.json)"
+T9_CALL="$(json_at "$OUT/host/t9-03-call-active.json" 's.call.id')"
+curl -s -m 5 -f -X POST "$SERVER/proof/reply-marker" > "$OUT/host/t9-04-marker.json" || fail ITG-T9 "the server refused /proof/reply-marker"
+# The stimulus is armed ONCE, as soon as the call's uplink is open (the server answers 409 until it is).
+BEFORE="$(losses)"
+SPOKE=1
+for _ in $(seq 1 15); do
+  if curl -s -m 5 -f -X POST "$SERVER/proof/speak?ms=1500" > "$OUT/host/t9-05-speak.json"; then SPOKE=0; break; fi
+  sleep 2
+done
+[ "$SPOKE" -eq 0 ] || fail ITG-T9 "no uplink opened on ITG-T9's call within 30 s"
+wait_turn 120 t9-06-played-out "$BEFORE"
+T9_PLAYED=$?
+[ "$T9_PLAYED" -ne 2 ] || fail ITG-T9 "the connection was lost before the marked reply PLAYED_OUT ($(loss_detail "$BEFORE")); recorded as it is, never repeated"
+[ "$T9_PLAYED" -eq 0 ] || fail ITG-T9 "the marked reply was not PLAYED_OUT within 120 s (host/t9-06-played-out.json)"
+xcrun simctl io "$UDID" screenshot "$OUT/shots/itg-t9-0-played-out.png" >/dev/null 2>&1 || true
+grep '"kind":"reply-marker"' "$EVENTS" > "$OUT/host/t9-06-marker.jsonl" 2>/dev/null || true
+grep -q '"step":"consumed".*"grounded":true' "$OUT/host/t9-06-marker.jsonl" \
+  || fail ITG-T9 "the reply did not take the armed marker with words to cite (host/t9-06-marker.jsonl)"
+# After the turn: ONE row, of THIS call's exchange: the part to choose PROPOSED and UNRESOLVED, the preference PROPOSED
+# (grounded in the turn's own words), and still no Interaction Preferences record: nothing is saved before the tap.
+T9_ROW='s.rows[0].actionKind === "REPLAY" && s.rows[0].part === "choose" && s.rows[0].resolution === "UNRESOLVED" && s.rows[0].notPrepared === false'
+T9_PROPOSED='JSON.stringify(s.rows[0].preferences) === JSON.stringify([{ field: "REPLY_LENGTH", value: "ALWAYS_BRIEF", outcome: "PROPOSED" }])'
+wait_json 30 read_intents t9-07-recorded "s => Array.isArray(s.rows) && s.rows.length === 1 && s.rows[0].callId === \"$T9_CALL\" && $T9_ROW && s.rows[0].actionState === \"PROPOSED\" && $T9_PROPOSED && s.preferences === null" \
+  || fail ITG-T9 "0233 did not record exactly the marked reply's part to choose and its proposed preference, unsaved, for this call (host/t9-07-recorded.json)"
+T9_TURN="$(json_at "$OUT/host/t9-07-recorded.json" 's.rows[0].sourceTurnId')"
+FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-in-call -e PHASE=in-call -e TURN="$T9_TURN" -e SHOT=t9-1-in-call \
+  || fail ITG-T9 "during the call, after the door back to the Conversation, the quiet in-call line naming the part was not drawn (or a control was)"
+call_command end t9-08-command \
+  || fail ITG-T9 "the app did not take and execute ITG-T9's end command within 30 s (host/t9-08-command.jsonl)"
+wait_json 60 read_state t9-09-call-ended "s => s.call != null && s.call.id === \"$T9_CALL\" && s.call.state === \"ENDED\" && s.call.end_reason === \"USER_ENDED\"" \
+  || fail ITG-T9 "the server did not end ITG-T9's call USER_ENDED (host/t9-09-call-ended.json)"
+FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-after-end -e PHASE=after-end -e TURN="$T9_TURN" -e SHOT=t9-2-after-end \
+  || fail ITG-T9 "after End, the reply line did not offer «اختيار الجزء لإعادة العرض» and the proposed preference with «حفظ», unsaved"
+# Before the tap: still PROPOSED, no record, and no confirmation was ever asked of the server.
+T9_CONFIRM="\"path\":\"/qandeel-actions/$T9_TURN/preferences/confirm\""
+read_intents > "$OUT/host/t9-10-before-tap.json"
+node -e "const s = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')); process.exit(s.rows.length === 1 && s.rows[0].sourceTurnId === \"$T9_TURN\" && $T9_PROPOSED && s.preferences === null ? 0 : 1)" "$OUT/host/t9-10-before-tap.json" 2>/dev/null \
+  || fail ITG-T9 "before the tap on «حفظ», the preference was no longer only proposed (host/t9-10-before-tap.json)"
+[ "$(grep -c "$T9_CONFIRM" "$EVENTS" 2>/dev/null)" = "0" ] || fail ITG-T9 "the server was asked to confirm the preference before the tap"
+FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-save -e PHASE=save -e TURN="$T9_TURN" -e SHOT=t9-3-saved \
+  || fail ITG-T9 "after the tap on «حفظ», «حُفظ في تفضيلات التعامل:» was not drawn, or «حفظ» stayed"
+# After the tap: the server answered the ONE confirmation, and the row says SAVED, with the record holding the value.
+grep '"kind":"http"' "$EVENTS" | grep "$T9_CONFIRM" > "$OUT/host/t9-11-confirm.jsonl" 2>/dev/null || true
+[ "$(grep -c . "$OUT/host/t9-11-confirm.jsonl")" = "1" ] && grep -q '"status":200' "$OUT/host/t9-11-confirm.jsonl" \
+  || fail ITG-T9 "the confirmation did not reach the server exactly once, answered 200 (host/t9-11-confirm.jsonl)"
+wait_json 30 read_intents t9-12-saved "s => s.rows.length === 1 && s.rows[0].sourceTurnId === \"$T9_TURN\" && $T9_ROW && s.rows[0].actionState === \"PROPOSED\" && JSON.stringify(s.rows[0].preferences) === JSON.stringify([{ field: \"REPLY_LENGTH\", value: \"ALWAYS_BRIEF\", outcome: \"SAVED\" }]) && s.preferences !== null && s.preferences.replyLength === \"ALWAYS_BRIEF\"" \
+  || fail ITG-T9 "after the server's answer, the database row does not say SAVED with the record holding ALWAYS_BRIEF (host/t9-12-saved.json)"
+record ITG-T9 PASS "a marked call reply was recorded by the REAL 0233 writer (a part to choose, UNRESOLVED; REPLY_LENGTH ALWAYS_BRIEF PROPOSED, grounded; nothing saved); once it played out the quiet in-call line named the part; after End the reply line offered «اختيار الجزء لإعادة العرض» and the proposal with «حفظ»; the tap's one confirmation was answered 200, «حُفظ في تفضيلات التعامل:» was drawn, and the row says SAVED (host/t9-*, shots/itg-t9-*)"
 exit 0

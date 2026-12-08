@@ -1,9 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { composeSpeechStyle, plainPerformance } from '../../speech-rendering/speech-performance';
-import { CallReply, callRetrievalTerms, type CallReplyEvent } from './call-reply';
+import { CALL_SPEECH_PACING, CALL_SPEECH_STREAM, CallReply, callRetrievalTerms, type CallReplyEvent } from './call-reply';
 import { InMemoryCallTurnStore } from './testing/in-memory-call-turn-store';
 import { FakeCallSynthesis, fakeCallSynthesisRoute, type FakeCallSynthesisOptions } from './testing/fake-call-synthesis';
 import { FakeCallTurnChannel } from './testing/fake-call-turn-channel';
+import type { ListenSynthesisRoute } from '../listen/listen-synthesis.route';
+import { SpeechAdmissionGuard } from '../speech-admission.guard';
+import { speechRetryDelayMs } from '../speech-retry.policy';
+import { SpeechSynthesisFailure } from '../speech-synthesis.adapter';
+
+/**
+ * The production retry limits, quoted (a call spec imports no provider adapter); vertex-speech.adapter.spec.ts pins the
+ * route's own VERTEX_SPEECH_LIMITS to these values.
+ */
+const PRODUCTION_RETRY_LIMITS = { retryBaseMs: 1_000, retryCapMs: 4_000, retryAfterMaxMs: 4_000 };
 
 const FIRST = 'أهلًا بك، سعيد بسماع صوتك.';
 const SECOND = 'كيف كان يومك حتى الآن؟';
@@ -22,7 +32,7 @@ async function until(condition: () => boolean, ms = 3_000): Promise<void> {
   }
 }
 
-async function exchange(synthesis: FakeCallSynthesisOptions = {}, extra: Partial<ConstructorParameters<typeof CallReply>[0]> = {}) {
+async function exchange(synthesis: FakeCallSynthesisOptions = {}, extra: Partial<ConstructorParameters<typeof CallReply>[0]> = {}, route: Partial<ListenSynthesisRoute> = {}) {
   const store = new InMemoryCallTurnStore();
   const channel = new FakeCallTurnChannel();
   channel.captureMs = 5_000;
@@ -32,7 +42,7 @@ async function exchange(synthesis: FakeCallSynthesisOptions = {}, extra: Partial
   const committed = await store.commit(commitInput('مرحبا'));
   await store.storeSafety({ callTurnIndex: committed.callTurnIndex!, disposition: 'ALLOW' });
   const reply = new CallReply({
-    store, route: fakeCallSynthesisRoute(adapter), channel, signal: (op, outcome) => signals.push(`${op}:${outcome}`), observe: (e) => events.push(e), now: Date.now,
+    store, route: fakeCallSynthesisRoute(adapter, route), channel, signal: (op, outcome) => signals.push(`${op}:${outcome}`), observe: (e) => events.push(e), now: Date.now,
     ...extra,
   }, committed.callTurnIndex!);
   const finished = () => store.calls.includes('finishGeneration');
@@ -256,4 +266,381 @@ describe('CTKL-01 QAN-BL-VOICE-10 a call reply that produced no speech is never 
     expect(h.channel.replyAudio).toHaveLength(3);
     expect(h.ends()).toEqual([]);
   });
+});
+
+describe('RECOVERY-01 Task 9.1 QAN-BL-VOICE-10 — speech capacity and segment recovery in a call reply', () => {
+  const OVERLOADED = () => new SpeechSynthesisFailure('OVERLOADED', false, true);
+  const line = (n: number) => ({ id: 'CALL-R-01' as const, packets: Array.from({ length: n }, (_, i) => Buffer.from([0xf0, i + 1])) });
+
+  /** A virtual clock that moves only by the waits the reply takes, and the route's real policy at its slowest jitter. */
+  function paced(random = () => 0.999_999) {
+    let t = 0;
+    const waits: number[] = [];
+    return {
+      waits,
+      now: () => t,
+      extra: { now: () => t, sleep: async (ms: number) => { waits.push(ms); t += ms; } },
+      route: { retryDelayMs: (retry: number, retryAfterMs: number | null) => speechRetryDelayMs(PRODUCTION_RETRY_LIMITS, retry, retryAfterMs, random) },
+    };
+  }
+
+  it('negative control (HONOR, 2026-11-27): a 429 burst on the first segment is recovered by the backoff, not lost after one quick retry', async () => {
+    const p = paced();
+    const h = await exchange({ script: [OVERLOADED(), OVERLOADED()] }, p.extra, p.route);
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    expect([...h.store.ledger.values()].map((r) => r.outcome)).toEqual(['FAILED', 'FAILED', 'SUCCEEDED']);
+    expect(p.waits).toEqual([999, 1999]); // 0.5–1 s, then 1–2 s: inside the first segment's 3 s
+    expect(h.channel.replyAudio.length).toBeGreaterThan(0);
+    expect(h.events.some((e) => e.kind === 'FAILURE_LINE')).toBe(false);
+    expect(h.signals.filter((s) => s.startsWith('synthesis_retry:'))).toEqual(['synthesis_retry:scheduled', 'synthesis_retry:scheduled', 'synthesis_retry:recovered']);
+  });
+
+  it('the first segment stops at its 3 s budget and the person hears the SPEECH line; no attempt is made past it', async () => {
+    const p = paced();
+    const asked: string[] = [];
+    const h = await exchange({ script: () => OVERLOADED() }, { ...p.extra, failureLine: (cause) => { asked.push(cause); return line(4); } }, p.route);
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(() => h.ends().length === 1);
+    expect(h.adapter.requests).toHaveLength(3);
+    expect(p.waits).toEqual([999, 1999]);
+    expect(asked).toEqual(['SPEECH']);
+    expect(h.ends()[0]).toMatchObject({ deliveryState: 'FAILED', chunks: 4 });
+    expect(h.signals).toContain('synthesis_retry:exhausted');
+  });
+
+  it('a later segment, prepared while the one before it plays, has 7 s: four attempts at most', async () => {
+    const p = paced();
+    const h = await exchange({ script: (text) => (text.includes('يومك') ? OVERLOADED() : null) }, p.extra, p.route);
+    h.reply.release(FIRST, CALM);
+    h.reply.release(SECOND, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    expect(h.adapter.requests.filter((r) => r.text.includes('يومك'))).toHaveLength(4);
+    expect(p.waits).toEqual([999, 1999, 3999]);
+  });
+
+  it('honours Retry-After as the wait, and makes no retry when it asks for longer than the policy waits', async () => {
+    const short = paced(() => 0);
+    const a = await exchange({ script: [new SpeechSynthesisFailure('OVERLOADED', false, true, 2_500)] }, short.extra, short.route);
+    a.reply.release(FIRST, CALM);
+    a.reply.generationEnded('COMPLETE');
+    await until(a.finished);
+    expect(short.waits).toEqual([2_500]);
+    expect([...a.store.ledger.values()].map((r) => r.outcome)).toEqual(['FAILED', 'SUCCEEDED']);
+
+    const long = paced(() => 0);
+    const b = await exchange({ script: [new SpeechSynthesisFailure('OVERLOADED', false, true, 30_000)] }, long.extra, long.route);
+    b.reply.release(FIRST, CALM);
+    b.reply.generationEnded('COMPLETE');
+    await until(() => b.ends().length === 1);
+    expect(b.adapter.requests).toHaveLength(1);
+    expect(b.ends()[0]).toMatchObject({ deliveryState: 'FAILED' });
+  });
+
+  it('never retries what may not be retried: a refusal, a timeout, a denied credential', async () => {
+    for (const failure of [new SpeechSynthesisFailure('REJECTED', false, true), new SpeechSynthesisFailure('TIMEOUT', false, true),
+      new SpeechSynthesisFailure('UNAUTHORIZED', false, true)]) {
+      const p = paced();
+      const h = await exchange({ script: [failure] }, p.extra, p.route);
+      h.reply.release(FIRST, CALM);
+      h.reply.generationEnded('COMPLETE');
+      await until(() => h.ends().length === 1);
+      expect(h.adapter.requests).toHaveLength(1);
+    }
+  });
+
+  it('RECOVERY-01 Task 9.1 (D-T91-4): a 429 that names a per-day quota (permanent) is never retried; a pacing 429 is', async () => {
+    const dead = paced(() => 0);
+    const h = await exchange({ script: [new SpeechSynthesisFailure('OVERLOADED', false, true, null, true)] }, dead.extra, dead.route);
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(() => h.ends().length === 1);
+    expect(h.adapter.requests).toHaveLength(1);
+    expect(dead.waits).toEqual([]);
+    expect(h.ends()[0]).toMatchObject({ deliveryState: 'FAILED' });
+    const pacing = paced(() => 0);
+    const p = await exchange({ script: [new SpeechSynthesisFailure('OVERLOADED', false, true)] }, pacing.extra, pacing.route);
+    p.reply.release(FIRST, CALM);
+    p.reply.generationEnded('COMPLETE');
+    await until(p.finished);
+    expect(p.adapter.requests).toHaveLength(2);
+  });
+
+  it('the instance’s admission slot is free during the backoff (another reply may use it), and is taken again for the retry', async () => {
+    const admission = new SpeechAdmissionGuard({ maxInFlight: 1, maxQueued: 0, maxQueueWaitMs: 10, breakerErrors: 5, breakerWindowMs: 60_000, breakerOpenMs: 30_000 });
+    let resume!: () => void;
+    const backingOff = new Promise<void>((resolve) => { resume = resolve; });
+    let waiting = false;
+    const h = await exchange({ script: [OVERLOADED()] }, { sleep: async () => { waiting = true; await backingOff; } }, { admission, retryDelayMs: () => 600 });
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(() => waiting);
+    const other = await admission.enter(); // refused QUEUE_FULL if the backing-off segment still held the one slot
+    other();
+    resume();
+    await until(h.finished);
+    expect([...h.store.ledger.values()].map((r) => r.outcome)).toEqual(['FAILED', 'SUCCEEDED']);
+  });
+
+  it('a backoff ends at once when the reply is interrupted: no later attempt, no further ledger row', async () => {
+    let waiting = false;
+    const h = await exchange({ script: [OVERLOADED()] }, { sleep: () => { waiting = true; return new Promise<void>(() => undefined); } }, { retryDelayMs: () => 600 });
+    h.reply.release(FIRST, CALM);
+    await until(() => waiting);
+    h.reply.interrupt(1_000);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(h.adapter.requests).toHaveLength(1);
+    expect([...h.store.ledger.values()].map((r) => r.outcome)).toEqual(['FAILED']);
+  });
+
+  it('an open breaker is waited out inside the budget (it reached no provider and wrote nothing), then the segment is made', async () => {
+    const p = paced();
+    const admission = new SpeechAdmissionGuard({ maxInFlight: 4, maxQueued: 8, maxQueueWaitMs: 1_000, breakerErrors: 1, breakerWindowMs: 60_000, breakerOpenMs: 1_500 }, p.now);
+    admission.recordFailure(new SpeechSynthesisFailure('UNAVAILABLE', false, true));
+    const h = await exchange({}, p.extra, { ...p.route, admission });
+    h.reply.release(FIRST, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    expect(p.waits[0]).toBe(1_500);
+    expect([...h.store.ledger.values()].map((r) => r.outcome)).toEqual(['SUCCEEDED']);
+    expect(h.signals).toEqual(expect.arrayContaining(['synthesis:overloaded', 'synthesis_retry:admission_wait', 'synthesis_retry:recovered']));
+  });
+
+  it('speech lost part-way: the SPEECH line follows the spoken audio (chunkSeq continuing), heard on the QANDEEL track, never stored as the reply', async () => {
+    const asked: string[] = [];
+    const h = await exchange({ script: (text) => (text.includes('يومك') ? new SpeechSynthesisFailure('REJECTED', false, true) : null) },
+      { failureLine: (cause) => { asked.push(cause); return line(5); } });
+    h.reply.release(FIRST, CALM);
+    h.reply.release(SECOND, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    const spoken = h.ex().segments.find((s) => s.seq === 0)!.endMs / 20;
+    expect(asked).toEqual(['SPEECH']);
+    expect(h.channel.replyAudio).toHaveLength(spoken + 5);
+    expect(h.channel.replyAudio.map((p) => [p.chunkSeq, p.offsetMs])).toEqual(Array.from({ length: spoken + 5 }, (_, i) => [i, i * 20]));
+    expect(h.channel.replyAudio.slice(spoken).map((p) => p.packet[0])).toEqual([0xf0, 0xf0, 0xf0, 0xf0, 0xf0]);
+    expect(h.signals).toContain('failure_line:played_after_speech');
+    // The phone's marks: one inside the reply, then the line's last packet.
+    await h.reply.playout({ chunkSeq: 3, playedMs: 80 });
+    expect(await h.reply.playout({ chunkSeq: spoken + 4, playedMs: (spoken + 5) * 20 })).toBe('APPLIED');
+    await until(() => h.ends().length === 1);
+    expect(h.ends()[0]).toMatchObject({ deliveryState: 'WITHHELD_TAIL', chunks: spoken + 5 });
+    expect(h.ex().closed).toMatchObject({ deliveryState: 'WITHHELD_TAIL', heardMarkMs: spoken * 20, text: FIRST, reason: 'PLAYED_OUT' });
+    // Reply packets at their instants from the reply's clock start (its first mark: capture 5 000 + 20 - 80), then the
+    // line's right after them, with no hole and no overlap.
+    expect(h.channel.qandeel.filter((q) => q.kind === 'PACKET').map((q) => (q as { clockMs: number }).clockMs))
+      .toEqual(Array.from({ length: spoken + 5 }, (_, i) => 4_940 + i * 20));
+  });
+
+  it('no line after speech when the person is already speaking again; none for a brain-withheld tail', async () => {
+    const speaking = await exchange({ script: (text) => (text.includes('يومك') ? new SpeechSynthesisFailure('REJECTED', false, true) : null) },
+      { failureLine: () => null });
+    speaking.reply.release(FIRST, CALM);
+    speaking.reply.release(SECOND, CALM);
+    speaking.reply.generationEnded('COMPLETE');
+    await until(speaking.finished);
+    expect(speaking.signals).toContain('failure_line:none');
+    expect(speaking.events.some((e) => e.kind === 'FAILURE_LINE')).toBe(false);
+
+    const asked: string[] = [];
+    const withheld = await exchange({}, { failureLine: (cause) => { asked.push(cause); return line(2); } });
+    withheld.reply.release(FIRST, CALM);
+    withheld.reply.generationEnded('WITHHELD_TAIL');
+    await until(withheld.finished);
+    expect(asked).toEqual([]);
+  });
+});
+
+describe('RECOVERY-01 Task 9.1 (R-3): no paid retry for a segment that can no longer be spoken', () => {
+  it('the first segment fails for good; the second, already running, fails retryably later and is NOT attempted again', async () => {
+    const order: number[] = [];
+    let attempt = 0;
+    const h = await exchange({
+      // The first segment's attempt fails at once; the second's (already pipelined) fails 30 ms later.
+      firstByteMs: () => { attempt += 1; order.push(attempt); return attempt === 1 ? 0 : 30; },
+      script: (text) => (text.includes('أهلًا') ? new SpeechSynthesisFailure('REJECTED', false, true) : new SpeechSynthesisFailure('OVERLOADED', false, true)),
+    }, { failureLine: () => null });
+    h.reply.release(FIRST, CALM);
+    h.reply.release(SECOND, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const second = h.adapter.requests.filter((r) => r.text.includes('يومك'));
+    expect(second).toHaveLength(1);
+    expect(h.adapter.requests).toHaveLength(2);
+    expect(h.signals).not.toContain('synthesis_retry:scheduled');
+    expect(h.signals).not.toContain('synthesis_retry:exhausted');
+    expect(h.ends()[0]).toMatchObject({ deliveryState: 'FAILED' });
+  });
+});
+
+describe('RECOVERY-01 Task 9.1 closure — speech is asked for at the pace it is heard (Gemini 429 bursts on long replies)', () => {
+  /** Six sentences of about 4 s of audio each (the fake makes 40 ms per 0.25 character). */
+  const SENTENCES = Array.from({ length: 6 }, (_, i) => `جملة رقم ${i + 1} من رد طويل.`);
+
+  function virtualClock() {
+    let t = 0;
+    return { now: () => t, extra: { now: () => t, sleep: async (ms: number) => { t += ms; } } };
+  }
+
+  it('a long reply: the first two segments at once, every later one only while at most 10 s are produced and unheard; all spoken once', async () => {
+    const clock = virtualClock();
+    const asked: Array<{ at: number; unheardMs: number }> = [];
+    let reply: CallReply | null = null;
+    const h = await exchange({
+      charsPerChunk: 0.25,
+      script: () => { asked.push({ at: clock.now(), unheardMs: reply!.producedMs - clock.now() }); return null; },
+    }, clock.extra);
+    reply = h.reply;
+    for (const sentence of SENTENCES) h.reply.release(sentence, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished, 10_000);
+    expect(h.adapter.requests).toHaveLength(SENTENCES.length);
+    expect(new Set(h.adapter.requests.map((r) => r.text)).size).toBe(SENTENCES.length);
+    expect(asked.slice(0, 2).map((a) => a.at)).toEqual([0, 0]);
+    // Decided at the lookahead; by the time the provider is asked, the one segment still synthesizing beside it (about
+    // 4 s here) may have added its audio: never more.
+    for (const a of asked.slice(2)) expect(a.unheardMs).toBeLessThanOrEqual(CALL_SPEECH_PACING.lookaheadMs + 4_000);
+    // Paced, not burst: the last segment is asked for after the person has heard part of the reply.
+    expect(asked[asked.length - 1]!.at).toBeGreaterThan(0);
+    expect(h.events.some((e) => e.kind === 'FAILURE_LINE')).toBe(false);
+    const sent = h.channel.replyAudio.length;
+    await h.play(0, sent);
+    await until(() => h.ends().length === 1);
+    expect(h.ends()[0]).toMatchObject({ deliveryState: 'COMPLETE', chunks: sent });
+    expect(h.ex().closed).toMatchObject({ text: SENTENCES.join('') });
+  });
+
+  it('a confirmed playout is never needed: with no confirmation at all the reply still finishes (played time follows the clock)', async () => {
+    const clock = virtualClock();
+    const h = await exchange({ charsPerChunk: 0.25 }, clock.extra);
+    for (const sentence of SENTENCES) h.reply.release(sentence, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished, 10_000);
+    expect(h.adapter.requests).toHaveLength(SENTENCES.length);
+  });
+
+  it('interrupted while paced: no segment is asked for after the barge-in (no audio made for nothing)', async () => {
+    const clock = virtualClock();
+    const h = await exchange({ charsPerChunk: 0.25 }, { now: clock.now });
+    for (const sentence of SENTENCES) h.reply.release(sentence, CALM);
+    h.reply.generationEnded('COMPLETE');
+    // Real time does not move the virtual clock: the reply holds at its lookahead.
+    await until(() => h.adapter.requests.length >= 3 && h.channel.replyAudio.length >= 300);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const before = h.adapter.requests.length;
+    expect(before).toBeLessThan(SENTENCES.length);
+    const next = await h.store.commit(commitInput('لحظة'));
+    h.reply.closedBy(next.closed!.deliveryState);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(h.reply.signal.aborted).toBe(true);
+    expect(h.adapter.requests).toHaveLength(before);
+  });
+
+});
+
+describe('RECOVERY-01 Task 9.1 closure — a speech segment is judged by its progress, not by a total timer (C02#3)', () => {
+  const SHORT = 'مرحبًا يا صديقي.';
+  const line = (n: number) => ({ id: 'CALL-R-01' as const, packets: Array.from({ length: n }, (_, i) => Buffer.from([0xf0, i + 1])) });
+
+  it('a slow stream that keeps delivering is heard whole: the route bound is only a 3× backstop, and 2.5 s gaps are kept', async () => {
+    const h = await exchange({ chunkMs: 2_500 });
+    h.reply.release(SHORT, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished, 15_000);
+    expect(h.adapter.requests).toHaveLength(1);
+    expect(h.adapter.requests[0]!.timeoutMs).toBe(10_000 * CALL_SPEECH_STREAM.wholeBackstopFactor);
+    const sent = h.channel.replyAudio.length;
+    await h.play(0, sent);
+    await until(() => h.ends().length === 1);
+    expect(h.ends()[0]).toMatchObject({ deliveryState: 'COMPLETE' });
+    expect(h.events.some((e) => e.kind === 'FAILURE_LINE')).toBe(false);
+  }, 20_000);
+
+  it('a stream that stops delivering for 3 s after its audio began is a TIMEOUT: not retried, the recovery line follows the speech', async () => {
+    const asked: string[] = [];
+    const h = await exchange({ chunkMs: 3_600 }, { failureLine: (cause) => { asked.push(cause); return line(3); } });
+    h.reply.release(SHORT, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(() => asked.length === 1 && h.finished(), 15_000);
+    expect(h.adapter.requests).toHaveLength(1);
+    expect(asked).toEqual(['SPEECH']);
+    expect(h.signals).toContain('synthesis:provider_failure');
+  }, 20_000);
+});
+
+describe('RECOVERY-01 Task 9.1 closure — two calls under one provider quota (the C03 ∥ C04 429 storm)', () => {
+  /** A provider that answers 429 past `quota` requests in any `windowMs` (a refused request does not count), as Gemini TTS did. */
+  function quotaProvider(quota: number, windowMs: number) {
+    const accepted: number[] = [];
+    const refused: string[] = [];
+    const asked: Array<{ text: string; at: number }> = [];
+    const script = (text: string) => {
+      const now = Date.now();
+      asked.push({ text, at: now });
+      while (accepted.length > 0 && now - accepted[0]! >= windowMs) accepted.shift();
+      if (accepted.length >= quota) {
+        refused.push(text);
+        return new SpeechSynthesisFailure('OVERLOADED', false, true);
+      }
+      accepted.push(now);
+      return null;
+    };
+    return { script, refused, asked };
+  }
+  const RATE_LIMITS = {
+    maxInFlight: 4, maxQueued: 8, maxQueueWaitMs: 1_000, breakerErrors: 5, breakerWindowMs: 60_000, breakerOpenMs: 30_000,
+    // The real proportions, 1.5 s standing for a minute: 15 a "minute" (600 a real minute), 3 back to back, floor 6.
+    rate: { perMinute: 600, minPerMinute: 240, burst: 3, overloadedFactor: 0.7, overloadedCooldownMs: 200 },
+  };
+  const A = Array.from({ length: 12 }, (_, i) => `الجملة ${i + 1} من المكالمة الأولى.`);
+  const B = Array.from({ length: 8 }, (_, i) => `الجملة ${i + 1} من المكالمة الثانية.`);
+
+  async function pair(limits: ConstructorParameters<typeof SpeechAdmissionGuard>[0], quota = 24) {
+    const provider = quotaProvider(quota, 1_500);
+    const admission = new SpeechAdmissionGuard(limits);
+    const retryDelayMs = (retry: number, retryAfterMs: number | null) => speechRetryDelayMs({ retryBaseMs: 100, retryCapMs: 400, retryAfterMaxMs: 400 }, retry, retryAfterMs);
+    const lines: string[] = [];
+    const failureLine = (cause: string) => { lines.push(cause); return { id: 'CALL-R-01' as const, packets: [Buffer.from([0xf0, 1])] }; };
+    const a = await exchange({ script: provider.script }, { failureLine }, { admission, retryDelayMs });
+    const b = await exchange({ script: provider.script }, { failureLine }, { admission, retryDelayMs });
+    for (const sentence of A) a.reply.release(sentence, CALM);
+    a.reply.generationEnded('COMPLETE');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const bReleasedAt = Date.now();
+    for (const sentence of B) b.reply.release(sentence, CALM);
+    b.reply.generationEnded('COMPLETE');
+    await until(() => a.finished() && b.finished(), 25_000);
+    return { a, b, provider, lines, bReleasedAt };
+  }
+
+  it('paced by the instance rate: no 429 at all, every segment of both calls asked for once and spoken, the second call starts at once', async () => {
+    const { a, b, provider, lines, bReleasedAt } = await pair(RATE_LIMITS);
+    expect(provider.refused).toEqual([]);
+    expect(lines).toEqual([]);
+    expect(a.adapter.requests.map((r) => r.text)).toEqual(A);
+    expect(b.adapter.requests.map((r) => r.text)).toEqual(B);
+    for (const h of [a, b]) expect(h.signals.filter((x) => x.startsWith('synthesis') && x !== 'synthesis:success')).toEqual([]);
+    // Paced, not refused: the 20 segments were spread out (15 a "minute" of 1.5 s, 3 back to back).
+    const asked = provider.asked.map((x) => x.at);
+    expect(Math.max(...asked) - Math.min(...asked)).toBeGreaterThanOrEqual(1_000);
+    // The second call's first segment is never held by the pacing: it did not wait behind the first call's long reply.
+    const bFirst = provider.asked.find((x) => x.text === B[0])!;
+    expect(bFirst.at - bReleasedAt).toBeLessThan(150);
+  }, 20_000);
+
+  it('a provider capacity BELOW the configured rate (it moves): 429s slow the pace, no storm follows, both calls are spoken whole', async () => {
+    const { a, b, provider, lines } = await pair(RATE_LIMITS, 8);
+    expect(provider.refused.length).toBeGreaterThan(0);
+    // Measured: 5 (no slowdown on a 429: 15; no rate at all: 14 and two recovery lines).
+    expect(provider.refused.length).toBeLessThanOrEqual(6);
+    expect(lines).toEqual([]);
+    // Every segment spoken; a refused attempt is retried (the same text again), never a different order or a loss.
+    expect(a.adapter.requests.map((r) => r.text).filter((t, i, all) => all.indexOf(t) === i)).toEqual(A);
+    expect(b.adapter.requests.map((r) => r.text).filter((t, i, all) => all.indexOf(t) === i)).toEqual(B);
+    for (const h of [a, b]) expect(h.events.some((e) => e.kind === 'FAILURE_LINE')).toBe(false);
+  }, 40_000);
 });

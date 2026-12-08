@@ -1,6 +1,6 @@
 import { isUplinkPacket, OpusPacketDecoder } from './codec/opus-codec';
 import {
-  decodeAudioFrame, encodeReplyAudioFrame, encodeServerMessage, LIVE_CALL_CLOSE, LIVE_CALL_LIMITS, parseClientMessage, type CallEndReason,
+  AUDIO_PACKET_MS, decodeAudioFrame, encodeReplyAudioFrame, encodeServerMessage, LIVE_CALL_CLOSE, LIVE_CALL_LIMITS, parseClientMessage, type CallEndReason,
   type CallState, type ClientMessage, type RefusalReason, type ServerMessage,
 } from './live-call.protocol';
 import type { LiveCallSpeechSink, LiveCallSpeechStream, LiveCallTurnChannel, ReplyAudioPacket } from './live-call-speech.port';
@@ -15,6 +15,27 @@ import {
 import type { LiveCallAttentionDelivery, LiveCallAttentionDisclosure } from '../call-turn/live-call-attention.port';
 import type { LiveCallStore, TrackState } from './live-call.store';
 import { UserTrackWriter, type CallSegmentMedia, type WriterFailure } from './recording/user-track-writer';
+
+type HeartbeatAnswer = Awaited<ReturnType<LiveCallStore['heartbeat']>>;
+
+/**
+ * RECOVERY-01 Task 9.1, Directive v1.4 §3 (QAN-BL-VOICE-16): the server's own admission of audio waiting in a connection's
+ * inbox. Not a protocol limit (LIVE_CALL_LIMITS is frozen and the phone's twin is unchanged; 4005 OVERLOADED keeps its
+ * meaning). Before v1.4 audio and control shared one 150-item bound (frameBurst, "three seconds"), and the phone's resend
+ * after a resume (resendBufferMs, about 100 frames) left about one second for a database answer: an answer of 1.0 - 1.3 s
+ * on a loaded host closed healthy resumed connections 4005 in a cascade. The audio bound is now derived from what can
+ * actually stand in front of audio: the resend window plus the activation's two call-authority answers in sequence
+ * (activate, then the lease read whose `endsAt` the ACTIVE STATE carries), each bounded by the server RPC timeout
+ * (SERVICE_ROLE_RPC_DEFAULT_TIMEOUT_MS, 5 000 ms). A slow but answering database never closes the call; audio that keeps
+ * arriving past every bounded wait still does. The periodic lease renewal no longer waits in front of audio at all.
+ */
+export const LIVE_CALL_ADMISSION = Object.freeze({
+  /** The server RPC timeout that bounds each call-authority answer (pinned to SERVICE_ROLE_RPC_DEFAULT_TIMEOUT_MS by test). */
+  callAuthorityAnswerMs: 5_000,
+  maxQueuedAudioMs: LIVE_CALL_LIMITS.resendBufferMs + 2 * 5_000,
+  /** The memory bound of that waiting audio, whatever its packets' size. */
+  maxQueuedAudioBytes: 512 * 1024,
+});
 
 /** What a connection needs from its socket (the RFC 6455 gateway, or a test double). */
 export interface CallTransport {
@@ -57,6 +78,8 @@ export interface CallConnectionDeps {
   readonly analysisKick?: (sessionId: string) => void;
   /** RB-2 / M-2 (protocol v2 only): the instance's clock-mark slots. */
   readonly clockMarks?: LiveCallClockMarks;
+  /** RECOVERY-01 Task 9.1 v1.4 §5: opens the call's provider connections when the call starts; never awaited. */
+  readonly warmProvider?: () => void;
 }
 
 /** The connections this instance holds, by call: a resume here takes over from the older one (it is fenced). */
@@ -151,7 +174,11 @@ class Bucket {
 export class LiveCallConnection {
   private phase: Phase = 'AWAIT_HELLO';
   private inbox: Promise<void> = Promise.resolve();
+  /** Control messages and the connection's own work waiting in the inbox (bounded by frameBurst). */
   private queued = 0;
+  /** RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-16): audio frames waiting in the inbox, and their bytes (their own bounds). */
+  private queuedAudio = 0;
+  private queuedAudioBytes = 0;
   private callId: string | null = null;
   private clientInstanceId: string | null = null;
   private epoch: number | null = null;
@@ -217,7 +244,7 @@ export class LiveCallConnection {
 
   // ------------------------------------------------------------------ inbound
   onText(text: string): void {
-    if (!this.admit(true)) return;
+    if (!this.admit(true, 0)) return;
     const message = this.v3 ? parseClientMessageV3(text) : this.v2 ? parseClientMessageV2(text) : parseClientMessage(text);
     if (!message) {
       this.violation();
@@ -227,8 +254,14 @@ export class LiveCallConnection {
   }
 
   onBinary(frame: Buffer): void {
-    if (!this.admit(false)) return;
-    this.enqueue(() => this.handleAudio(frame));
+    if (!this.admit(false, frame.length)) return;
+    this.queuedAudio += 1;
+    this.queuedAudioBytes += frame.length;
+    this.enqueue(() => {
+      this.queuedAudio -= 1;
+      this.queuedAudioBytes -= frame.length;
+      return this.handleAudio(frame);
+    }, true);
   }
 
   /** The socket closed or failed underneath (not by this object). */
@@ -237,7 +270,7 @@ export class LiveCallConnection {
     this.enqueue(() => this.lose(null, ''));
   }
 
-  private admit(control: boolean): boolean {
+  private admit(control: boolean, bytes: number): boolean {
     if (this.phase === 'CLOSING' || this.phase === 'CLOSED') return false;
     const now = this.deps.clock.now();
     this.lastInboundAt = now;
@@ -245,18 +278,24 @@ export class LiveCallConnection {
       this.overloaded();
       return false;
     }
-    // At most three seconds of audio may wait behind one database answer (an activation, a takeover).
-    if (this.queued >= LIVE_CALL_LIMITS.frameBurst) {
+    // RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-16): each class waits under its own bound. Control messages: frameBurst items.
+    // Audio: the time it covers (one packet is AUDIO_PACKET_MS) and its bytes - the resend window plus the longest the
+    // connection's own bounded database work can stand in front of it (LIVE_CALL_ADMISSION.maxQueuedAudioMs), so a slow but
+    // answering database never closes the call; audio that outlasts every bounded wait still does (4005, recoverable).
+    const full = control
+      ? this.queued >= LIVE_CALL_LIMITS.frameBurst
+      : (this.queuedAudio + 1) * AUDIO_PACKET_MS > LIVE_CALL_ADMISSION.maxQueuedAudioMs || this.queuedAudioBytes + bytes > LIVE_CALL_ADMISSION.maxQueuedAudioBytes;
+    if (full) {
       this.overloaded();
       return false;
     }
     return true;
   }
 
-  private enqueue(work: () => Promise<void>): void {
-    this.queued += 1;
+  private enqueue(work: () => Promise<void>, audio = false): void {
+    if (!audio) this.queued += 1;
     this.inbox = this.inbox.then(async () => {
-      this.queued -= 1;
+      if (!audio) this.queued -= 1;
       if (this.phase === 'CLOSED') return;
       try {
         await work();
@@ -357,6 +396,7 @@ export class LiveCallConnection {
       this.epoch = begun.epoch;
       this.phase = 'CONNECTING';
       this.deps.signal('begin', 'success');
+      this.warmProvider();
       this.sendState('CONNECTING');
       this.armLease();
       return;
@@ -371,7 +411,16 @@ export class LiveCallConnection {
     if (resumed.outcome === 'ENDED') {
       this.deps.signal('resume', 'refused_expected');
       this.ended = true;
-      this.send(this.state_('ENDED', (resumed.callState as CallEndReason | null) ?? null));
+      const reason = (resumed.callState as CallEndReason | null) ?? null;
+      // RECOVERY-01 Task 9.1 (R-6): SERVER_ENDED is the server's own end and does not say which; a phone that comes back to
+      // a call the server ended at its maximum length would count from its own ACTIVE and could say «توقفت». The call's
+      // history (0193, the person's own calls in this session only) says whether it ended at the maximum; then the ENDED
+      // STATE carries `endsAt` at that end, as the end at the maximum does on the connection that held the call.
+      if (reason === 'SERVER_ENDED') {
+        const finished = await this.deps.store.readFinishedCall({ userId: this.userId, sessionId: hello.sessionId, callId: hello.callId }).catch(() => null);
+        if (finished?.atMaxLength) this.endsAt = Date.parse(finished.endedAt);
+      }
+      this.send(this.state_('ENDED', reason));
       return this.shut(LIVE_CALL_CLOSE.NORMAL, 'ENDED');
     }
     if (resumed.outcome !== 'RESUMED' || resumed.epoch === null) return this.refuseAndClose(REFUSAL_OF[resumed.outcome] ?? 'UNAVAILABLE', 'resume');
@@ -380,6 +429,7 @@ export class LiveCallConnection {
     this.epoch = resumed.epoch;
     this.startedAt = resumed.startedAt;
     this.deps.signal('resume', 'success');
+    this.warmProvider();
     if (resumed.callState === 'CONNECTING') {
       this.phase = 'CONNECTING';
       this.sendState('CONNECTING');
@@ -392,10 +442,22 @@ export class LiveCallConnection {
     this.openMedia(tracks.recordingId, tracks);
     this.phase = 'ACTIVE';
     this.resumedGap = true;
-    this.sendState('ACTIVE');
-    this.startMarks();
+    // QAN-BL-VOICE-09: the lease renewal reads the call's `endsAt` first, so the resumed STATE carries it: a connection that
+    // resumes after T-1 gets no CALL_ENDING (each is sent only while ahead), and the phone's own trigger reads this one.
     this.armLease();
     await this.renewLease();
+    if (this.phase !== 'ACTIVE') return;
+    this.sendState('ACTIVE');
+    this.startMarks();
+  }
+
+  /** v1.4 §5: fire and forget; a warm-up that throws is ignored (it is never the call's concern). */
+  private warmProvider(): void {
+    try {
+      this.deps.warmProvider?.();
+    } catch {
+      // ignored
+    }
   }
 
   /** The connection of the same person and phone that holds this call on this instance, if any. */
@@ -490,13 +552,14 @@ export class LiveCallConnection {
       this.openMedia(activated.recordingId, { userTrackEndMs: 0, userNextSegment: 0, qandeelTrackEndMs: 0, qandeelNextSegment: 0 });
       this.phase = 'ACTIVE';
       this.deps.signal('activate', 'success');
+      // QAN-BL-VOICE-09: the lease renewal reads the call's `endsAt` first, so the ACTIVE STATE carries it.
+      await this.renewLease();
+      if (this.phase !== 'ACTIVE') return;
       this.sendState('ACTIVE');
       // The activation adopted the session's unestablished pre-call exchanges (0191): their analysis may start now. A kick,
       // synchronous and in memory; never awaited, never a database call.
       this.deps.analysisKick?.(this.sessionId!);
       this.startMarks();
-      await this.renewLease();
-      if (this.phase !== 'ACTIVE') return;
     }
     const writer = this.writer!;
     // Order within the connection: seq rises by one; a lower seq is a resend (dropped), a jump is a violation.
@@ -583,11 +646,24 @@ export class LiveCallConnection {
   }
 
   // ------------------------------------------------------------------ lease, silence, token, length
+  /**
+   * RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-16): the periodic renewal's database answer is awaited BESIDE the inbox, never
+   * in it, so the person's audio keeps being taken while the database is slow. Only its consequence (fenced, ended
+   * elsewhere, the end schedule, the next renewal) joins the inbox, in order, and only for the epoch it renewed. One
+   * renewal at a time: the next is armed only after this one's consequence.
+   */
   private armLease(): void {
     this.arm('lease', LIVE_CALL_LIMITS.leaseRenewalMs, () => {
-      this.enqueue(async () => {
-        await this.renewLease();
-        if (this.phase === 'ACTIVE' || this.phase === 'CONNECTING') this.armLease();
+      const epoch = this.epoch;
+      const callId = this.callId;
+      if (epoch === null || callId === null || (this.phase !== 'ACTIVE' && this.phase !== 'CONNECTING')) return;
+      void this.deps.store.heartbeat({ userId: this.userId, callId, epoch }).catch(() => null).then((beat) => {
+        this.enqueue(async () => {
+          if (this.epoch !== epoch || (this.phase !== 'ACTIVE' && this.phase !== 'CONNECTING')) return;
+          if (this.writerFailure()) return this.writerFailed();
+          await this.applyBeat(beat);
+          if (this.phase === 'ACTIVE' || this.phase === 'CONNECTING') this.armLease();
+        });
       });
     });
   }
@@ -596,6 +672,10 @@ export class LiveCallConnection {
     if (this.epoch === null || this.callId === null) return;
     if (this.writerFailure()) return this.writerFailed();
     const beat = await this.deps.store.heartbeat({ userId: this.userId, callId: this.callId, epoch: this.epoch }).catch(() => null);
+    return this.applyBeat(beat);
+  }
+
+  private async applyBeat(beat: HeartbeatAnswer | null): Promise<void> {
     if (!beat) {
       this.deps.signal('lease', 'transport_failure');
       return; // the lease (20 s) outlives a missed renewal; the next one tries again
@@ -721,18 +801,27 @@ export class LiveCallConnection {
 
   /**
    * The connection is lost (the socket went, silence, an expired token, a violation, overload). The call is not ended:
-   * what was received is flushed, then the call is suspended (ACTIVE → RECONNECTING for the grace; a CONNECTING call ends
-   * FAILED, by the authority). A fenced or ended call is left as it is.
+   * what was received is flushed, then the call is suspended (ACTIVE → RECONNECTING for the grace). A fenced or ended call
+   * is left as it is.
+   *
+   * RECOVERY-01 Task 9.1 (R-5, PROPOSED): a CONNECTING call is no longer suspended. 0189's suspend ends a never-ACTIVE call
+   * FAILED at once, so a phone that lost its socket between the begin and its first audio could never come back: its
+   * resume found the call ENDED. The call is left CONNECTING instead, exactly as when this server dies: the same phone
+   * resumes it inside its connect deadline (0189's resume keeps a CONNECTING call CONNECTING, with a new epoch, so the old
+   * connection is fenced and no second call exists), and a phone that never comes back is ended FAILED by the authority
+   * at that deadline (the sweeper, a resume or the person's next begin). No migration, and 0189 unchanged.
    */
   private async lose(code: number | null, reason: string): Promise<void> {
     if (this.phase === 'CLOSED') return;
     const holding = (this.phase === 'ACTIVE' || this.phase === 'CONNECTING') && !this.fenced && !this.ended && this.epoch !== null;
     const active = this.phase === 'ACTIVE';
     this.phase = 'CLOSING';
-    if (holding) {
+    if (holding && !active) {
+      this.deps.signal('suspend', 'connecting_held');
+    } else if (holding) {
       // S8B-05 CP4: the utterance in progress and the turns waiting are committed (and the open exchange's Safety stored)
       // while the tracks are still open, so the next connection, on any instance, closes the exchange and loses no word.
-      if (active) await this.speech?.drain().catch(() => undefined);
+      await this.speech?.drain().catch(() => undefined);
       await this.closeTracks();
       const suspended = await this.deps.store.suspend({ userId: this.userId, callId: this.callId!, epoch: this.epoch! }).catch(() => null);
       this.deps.signal('suspend', suspended ? (suspended.outcome === 'SUSPENDED' ? 'success' : 'refused_expected') : 'transport_failure');

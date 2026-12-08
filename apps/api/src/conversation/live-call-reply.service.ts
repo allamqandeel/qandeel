@@ -19,7 +19,8 @@ import { ConversationRepository } from './conversation.repository';
 import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
 import { estimateInputTokens } from '../model-router/input-token-estimate';
 import { withQandeelSelfKnowledge } from '../capabilities/qandeel-self-knowledge';
-import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES, type TurnCapabilities } from '../reply-intents/reply-intents.service';
+import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES } from '../reply-intents/reply-intents.service';
+import { CallCapabilityRead, type CallCapabilities } from './live-call-capability-read';
 import { actionAttempted } from '../reply-intents/reply-intents';
 
 /** S8B-05 CP2 (contract §5, L1): the live call's own streaming router (REALTIME); null where no call reply may be generated. */
@@ -38,7 +39,11 @@ export const CALL_CONTEXT_POLICY = {
   retrievalTimeoutMs: 80,
   retrievalMaxExchanges: 2,
   retrievalMaxBytes: 1_536,
-  /** The REALTIME request's whole budget (VA-4); the router also holds its own 5 000 ms ceiling and 2 000 ms first token. */
+  /**
+   * The REALTIME request's whole budget (VA-4); the router also holds its own 5 000 ms ceiling and 2 000 ms first token.
+   * RECOVERY-01 Task 9.1 (T91-X1): inside it, one fresh attempt after a first-token stall (2 000 ms + its pause leaves
+   * ~2 500 ms, a full first-token window).
+   */
   latencyBudgetMs: 5_000,
 } as const;
 
@@ -177,7 +182,13 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     // RECOVERY-01 Task 9: the capability truth and the reply intents ledger; absent (unit tests), every gated capability is
     // UNKNOWN and nothing a call reply prepares is recorded (its markers are still removed by the release guard).
     @Optional() private readonly replyIntents: ReplyIntentsService | null = null,
-  ) {}
+  ) {
+    // RECOVERY-01 Task 9.1 v1.4 §4: the call's capability read is bounded; a slow Data API never delays the first words.
+    const intents = this.replyIntents;
+    this.callCapabilities = intents ? new CallCapabilityRead((token, sessionId) => intents.readCapabilities(token, sessionId)) : null;
+  }
+
+  private readonly callCapabilities: CallCapabilityRead | null;
 
   onModuleInit(): void {
     if (this.router?.stream) this.binding.bind(this);
@@ -220,9 +231,11 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     const evaluation = this.evaluateSafety(request);
     const preferencesRead = this.interactionPreferences.readForTurn(request.accessToken, request.userId);
     preferencesRead.catch(() => undefined);
-    // RECOVERY-01 Task 9: fail-soft by construction (UNKNOWN, never AVAILABLE, never the reply's failure).
-    const capabilitiesRead: Promise<TurnCapabilities> = this.replyIntents
-      ? this.replyIntents.capabilities(request.accessToken, request.sessionId) : Promise.resolve(UNREAD_TURN_CAPABILITIES);
+    // RECOVERY-01 Task 9: fail-soft by construction (UNKNOWN, never AVAILABLE, never the reply's failure). Task 9.1 v1.4 §4:
+    // bounded; a recent reading of the same person and conversation stands in only for a failed or late read, never a refusal.
+    const capabilitiesRead: Promise<CallCapabilities> = this.callCapabilities
+      ? this.callCapabilities.forTurn({ userId: request.userId, accessToken: request.accessToken, sessionId: request.sessionId })
+      : Promise.resolve({ capabilities: UNREAD_TURN_CAPABILITIES, source: 'UNREAD' as const });
 
     const evaluated = await evaluation;
     if (!evaluated) return { kind: 'FAILED', failure: 'UNAVAILABLE', stages };
@@ -262,7 +275,8 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     const { messages, currentUserContent } = foldCallExchanges([...retrieval.exchanges, ...window.exchanges], request.content);
     // RECOVERY-01 Task 9: QANDEEL's self-knowledge after the text guidance; a spoken call reply also learns that a prepared
     // action waits in the conversation (ID-T9-06). A message typed during the call is answered as text (D-05-07).
-    const capabilities = await capabilitiesRead;
+    const { capabilities, source: capabilitySource } = await capabilitiesRead;
+    mark('capabilities_ready');
     const textGuidance = withQandeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({ preferences, safetyGuided: safety.disposition === 'GUIDED' }),
       { capabilities: capabilities.states, topics: capabilities.topics, surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', safetyGuided: safety.disposition === 'GUIDED' });
     const memoryContext = gathered.memory.state === 'AVAILABLE' ? gathered.memory.value : [];
@@ -286,6 +300,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       windowExchanges: window.exchanges.length,
       retrievedExchanges: retrieval.exchanges.length,
       retrieval: retrieval.outcome,
+      capabilities: capabilitySource,
       estimatedTokens: assembled.request.context.reduce((sum, message) => sum + estimateCallTokens(message.content), 0),
     };
     if (request.signal.aborted) return { kind: 'FAILED', failure: 'INTERRUPTED', stages, context };

@@ -1,7 +1,9 @@
 import { Agent as HttpAgent, createServer, request as httpRequest, type Server } from 'node:http';
 import type { Agent as HttpsAgent } from 'node:https';
 import type { AddressInfo } from 'node:net';
-import { LIVE_CALL_KEEP_ALIVE, liveCallKeepAliveAgent, liveCallKeepAliveFetch } from './live-call-keep-alive-fetch';
+import {
+  LIVE_CALL_KEEP_ALIVE, LIVE_CALL_WARM_UP, liveCallKeepAliveAgent, liveCallKeepAliveFetch, liveCallWarmUp, resetLiveCallWarmUpForTests,
+} from './live-call-keep-alive-fetch';
 
 // S8B-05 CP2 (L1): the call's own keep-alive transport, exercised against a loopback server only (no provider, no network
 // beyond 127.0.0.1). The request function is swapped for node:http so the test needs no certificate; everything else is
@@ -19,6 +21,12 @@ describe('S8B-05 CP2 the live call keep-alive fetch (L1)', () => {
       req.on('data', (chunk: Buffer) => { body += chunk.toString('utf8'); });
       req.on('end', () => {
         seen.push({ method: req.method ?? '', headers: req.headers, body });
+        // v1.4 §5: a provider answers an unauthenticated HEAD / with no body and a length (observed: 421 / 404, length 0).
+        if (req.method === 'HEAD') {
+          res.writeHead(421, { 'content-length': '0' });
+          res.end();
+          return;
+        }
         if (req.url === '/redirect') {
           res.writeHead(302, { location: 'https://elsewhere.invalid/' });
           res.end();
@@ -84,5 +92,46 @@ describe('S8B-05 CP2 the live call keep-alive fetch (L1)', () => {
     already.abort();
     await expect(fetchImpl(`https://127.0.0.1:${port}/v1`, { signal: already.signal })).rejects.toMatchObject({ name: 'AbortError' });
     agent.destroy();
+  });
+
+  // RECOVERY-01 Task 9.1 v1.4 §5: the warm-up at call start.
+  describe('v1.4 §5 the call-start warm-up', () => {
+    beforeEach(() => resetLiveCallWarmUpForTests());
+
+    it('one unauthenticated HEAD per origin, no body; the socket it opened is the one the first real request uses', async () => {
+      const agent = new HttpAgent({ keepAlive: true, maxSockets: 1 });
+      const fetchImpl = viaHttp(agent);
+      sockets.clear();
+      seen.length = 0;
+      const origin = `https://127.0.0.1:${port}`;
+      expect(liveCallWarmUp([origin, origin], fetchImpl)).toEqual([origin]);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(seen).toHaveLength(1);
+      expect(seen[0]!.method).toBe('HEAD');
+      expect(seen[0]!.headers.authorization).toBeUndefined();
+      expect(seen[0]!.headers['content-length']).toBeUndefined();
+      expect(seen[0]!.body).toBe('');
+      const response = await fetchImpl(`${origin}/v1`, { method: 'POST', headers: { Authorization: 'Bearer t' }, body: 'x' });
+      expect(response.status).toBe(200);
+      await response.json();
+      expect(sockets.size).toBe(1); // warm: the reply's request did not open a connection
+      agent.destroy();
+    });
+
+    it('at most once per origin within minIntervalMs; https origins only; a failing warm-up is ignored', async () => {
+      let now = 5_000_000;
+      const calls: string[] = [];
+      const failing = ((url: string) => { calls.push(url); return Promise.reject(new Error('ECONNRESET')); }) as unknown as typeof fetch;
+      const origin = 'https://provider.invalid';
+      expect(liveCallWarmUp([origin, 'http://plain.invalid', 'https://provider.invalid/v1', 'not a url'], failing, () => now)).toEqual([origin]);
+      now += LIVE_CALL_WARM_UP.minIntervalMs - 1;
+      expect(liveCallWarmUp([origin], failing, () => now)).toEqual([]);
+      now += 1;
+      expect(liveCallWarmUp([origin], failing, () => now)).toEqual([origin]);
+      expect(calls).toEqual([`${origin}/`, `${origin}/`]);
+      await new Promise((resolve) => setImmediate(resolve)); // the rejections were absorbed (no unhandled rejection)
+      expect(LIVE_CALL_WARM_UP).toEqual({ timeoutMs: 3_000, minIntervalMs: 20_000 });
+      expect(LIVE_CALL_WARM_UP.minIntervalMs).toBeLessThan(LIVE_CALL_KEEP_ALIVE.freeSocketTimeoutMs);
+    });
   });
 });

@@ -179,6 +179,18 @@ export const VOICE_REPLY_COPY_ROWS: readonly VoiceNoteCopyRow[] = [
 ];
 
 /**
+ * RECOVERY-01 Task 9.1 (R-4, D-T91-6): the line beside the replay control once a spoken reply whose audio stopped before
+ * its text ended has played to that end. It promises nothing the phone cannot do (no "hear the rest": no such function
+ * exists; replay plays the same stored audio). Arabic and English for the Product Owner's Copy Gate, which is open; this
+ * row is not approved until that gate records it verbatim.
+ */
+export const VOICE_REPLY_SHORT_ROW: VoiceNoteCopyRow = {
+  id: 'V91-01',
+  ar: 'توقّف الصوت قبل نهاية الرد. الرد كامل مكتوب أعلاه.',
+  en: 'The audio stopped before the end of the reply. The full reply is written above.',
+};
+
+/**
  * S8B-04 (CP2, D3 / D4) — R-01, shown above the consent text only to a reader who agreed to an earlier version. It is not
  * part of the consent text (not in any version's fingerprint). Kept by the Product Owner at the CP2 gate (2026-11-02).
  */
@@ -188,7 +200,7 @@ export const VOICE_CONSENT_RENEWAL_ROW: VoiceNoteCopyRow = {
   en: 'The voice recording terms have changed. Review and agree to them to keep using voice messages.',
 };
 
-const BY_ID = new Map([...VOICE_NOTE_COPY_ROWS, ...VOICE_REPLY_COPY_ROWS, VOICE_CONSENT_RENEWAL_ROW].map((row) => [row.id, row]));
+const BY_ID = new Map([...VOICE_NOTE_COPY_ROWS, ...VOICE_REPLY_COPY_ROWS, VOICE_CONSENT_RENEWAL_ROW, VOICE_REPLY_SHORT_ROW].map((row) => [row.id, row]));
 
 /** One approved row in one language. An id that is not a row is a programming error, never a fallback. */
 export function voiceNoteText(id: string, language: ChromeLanguage): string {
