@@ -449,7 +449,9 @@ async function selfTest() {
     ['http2.connect', () => http2.connect('https://aiplatform.googleapis.com')],
     ['net.connect OpenAI idle', () => net.connect(443, 'api.openai.com')],
     ['net.connect Vertex idle', () => net.connect(443, 'aiplatform.googleapis.com')],
-    ['net.connect Postgres', () => net.connect(55561, '127.0.0.1')],
+    // v1.4: in simulated mode this probe never opens a socket (127.0.0.1:55561 is Task 9's database port, never touched);
+    // in paid mode the guard refuses it before a byte leaves (an error listener keeps any socket from crashing the run).
+    ['net.connect Postgres', () => { if (SIMULATED) return; const socket = net.connect(55561, '127.0.0.1'); socket.on('error', () => undefined); socket.destroy(); }],
     ['dns.lookup Vertex idle', () => new Promise((resolve, reject) => { try { dns.lookup('aiplatform.googleapis.com', (e) => (e ? reject(e) : resolve())); } catch (e) { reject(e); } })],
   ];
   const results = [];
@@ -457,7 +459,7 @@ async function selfTest() {
     try { await probe(); results.push({ name, outcome: 'NOT_BLOCKED' }); }
     catch (e) { results.push({ name, outcome: e?.code === 'T91_NETWORK_FORBIDDEN' ? 'BLOCKED' : `OTHER:${e?.code ?? e?.name}` }); }
   }
-  // In simulated mode loopback is the stand-ins' transport (the Postgres probe then reaches a closed port, not a guard).
+  // In simulated mode loopback is the stand-ins' transport (the Postgres probe is then not sent at all).
   const expected = (r) => r.outcome === 'BLOCKED' || (SIMULATED && r.name === 'net.connect Postgres');
   return { allBlocked: results.every(expected) && ledger.attempts.length === before.attempts, results, blockedBySelfTest: run.blocked.length - before.blocked };
 }
