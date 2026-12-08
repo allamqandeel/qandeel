@@ -95,10 +95,10 @@ afterAll(() => { console.log(`T91-X1 abort → socket close (ms after the abort)
 describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call brain through the real OpenAI SDK and a real socket', () => {
   jest.setTimeout(30_000);
 
-  it('the production bounds and budget (v1.4): 2 000 ms to the first token, a 1 500 ms stall bound, a 15 000 ms ceiling, 320 + 1 000 answer tokens, a 5 000 ms call budget', () => {
+  it('the production bounds and budget (v1.4): 2 000 ms to the first token, a 1 500 ms stall bound, a 15 000 ms ceiling, 320 + 704 answer tokens, a 5 000 ms call budget', () => {
     expect(OPENAI_LIVE_CALL).toEqual({
-      maxOutputTokens: 1_320, timeoutMs: 15_000, firstTokenTimeoutMs: 2_000,
-      completion: { speechTokens: 320, actionReserveTokens: 1_000, stallTimeoutMs: 1_500 },
+      maxOutputTokens: 1_024, timeoutMs: 15_000, firstTokenTimeoutMs: 2_000,
+      completion: { speechTokens: 320, actionReserveTokens: 704, stallTimeoutMs: 1_500 },
     });
     expect(CALL_CONTEXT_POLICY.latencyBudgetMs).toBe(5_000);
   });

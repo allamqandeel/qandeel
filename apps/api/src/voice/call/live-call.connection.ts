@@ -18,6 +18,25 @@ import { UserTrackWriter, type CallSegmentMedia, type WriterFailure } from './re
 
 type HeartbeatAnswer = Awaited<ReturnType<LiveCallStore['heartbeat']>>;
 
+/**
+ * RECOVERY-01 Task 9.1, Directive v1.4 §3 (QAN-BL-VOICE-16): the server's own admission of audio waiting in a connection's
+ * inbox. Not a protocol limit (LIVE_CALL_LIMITS is frozen and the phone's twin is unchanged; 4005 OVERLOADED keeps its
+ * meaning). Before v1.4 audio and control shared one 150-item bound (frameBurst, "three seconds"), and the phone's resend
+ * after a resume (resendBufferMs, about 100 frames) left about one second for a database answer: an answer of 1.0 - 1.3 s
+ * on a loaded host closed healthy resumed connections 4005 in a cascade. The audio bound is now derived from what can
+ * actually stand in front of audio: the resend window plus the activation's two call-authority answers in sequence
+ * (activate, then the lease read whose `endsAt` the ACTIVE STATE carries), each bounded by the server RPC timeout
+ * (SERVICE_ROLE_RPC_DEFAULT_TIMEOUT_MS, 5 000 ms). A slow but answering database never closes the call; audio that keeps
+ * arriving past every bounded wait still does. The periodic lease renewal no longer waits in front of audio at all.
+ */
+export const LIVE_CALL_ADMISSION = Object.freeze({
+  /** The server RPC timeout that bounds each call-authority answer (pinned to SERVICE_ROLE_RPC_DEFAULT_TIMEOUT_MS by test). */
+  callAuthorityAnswerMs: 5_000,
+  maxQueuedAudioMs: LIVE_CALL_LIMITS.resendBufferMs + 2 * 5_000,
+  /** The memory bound of that waiting audio, whatever its packets' size. */
+  maxQueuedAudioBytes: 512 * 1024,
+});
+
 /** What a connection needs from its socket (the RFC 6455 gateway, or a test double). */
 export interface CallTransport {
   sendText(text: string): void;
@@ -261,11 +280,11 @@ export class LiveCallConnection {
     }
     // RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-16): each class waits under its own bound. Control messages: frameBurst items.
     // Audio: the time it covers (one packet is AUDIO_PACKET_MS) and its bytes - the resend window plus the longest the
-    // connection's own bounded database work can stand in front of it (LIVE_CALL_LIMITS.maxQueuedAudioMs), so a slow but
+    // connection's own bounded database work can stand in front of it (LIVE_CALL_ADMISSION.maxQueuedAudioMs), so a slow but
     // answering database never closes the call; audio that outlasts every bounded wait still does (4005, recoverable).
     const full = control
       ? this.queued >= LIVE_CALL_LIMITS.frameBurst
-      : (this.queuedAudio + 1) * AUDIO_PACKET_MS > LIVE_CALL_LIMITS.maxQueuedAudioMs || this.queuedAudioBytes + bytes > LIVE_CALL_LIMITS.maxQueuedAudioBytes;
+      : (this.queuedAudio + 1) * AUDIO_PACKET_MS > LIVE_CALL_ADMISSION.maxQueuedAudioMs || this.queuedAudioBytes + bytes > LIVE_CALL_ADMISSION.maxQueuedAudioBytes;
     if (full) {
       this.overloaded();
       return false;

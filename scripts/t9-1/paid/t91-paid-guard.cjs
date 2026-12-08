@@ -21,6 +21,14 @@
 // breaker opening, an integrity defect) halts the phase in the ledger; every later request of that phase is refused.
 // Bodies are read only for their byte length, model, max_output_tokens and the text length to be spoken; usage numbers and
 // timings are recorded; no text, prompt, header, key or token is logged or stored.
+//
+// v1.4 RESUMPTION (Product Owner Directive v1.4, 2026-12-08, §7): the SAME ledger, no reset, no new budget, the same USD caps
+// (2.00; A 0.75; B 1.25). The original stop of phase B ("stop:integrity:C05:markup-in-heard:4", after attempt 402) is kept
+// in the ledger (haltHistory) with its evidence; the resumption is a NEW auditable event (events[]), written once, only when
+// the launcher passes --v14-resume. Documented before execution, the attempt caps are REDISTRIBUTED between the phases, the
+// totals unchanged (Luna 450, speech 400): A Luna 300 -> 330, B Luna 150 -> 120 (at the stop A had 27 Luna attempts left
+// and B 113; v1.4's phase A work needs about 46, phase B's about 65). The live-call request bound follows v1.4 §2:
+// max_output_tokens <= 1 024 (320 speech + 704 action reserve); the reservation uses the request's own bound as before.
 const fs = require('node:fs');
 const path = require('node:path');
 const net = require('node:net');
@@ -39,12 +47,14 @@ const LUNA = Object.freeze({ input: 0.10, cachedInput: 0.01, cacheWrite: 0.125, 
 const TTS = Object.freeze({ input: 1.00, audio: 18.00, audioTokensPerSecond: 25 });
 const HARD_CAP_USD = 2.00;
 const SUBCAP_USD = Object.freeze({ A: 0.75, B: 1.25 });
-const ATTEMPT_CAP = Object.freeze({ A: Object.freeze({ luna: 300, tts: 0 }), B: Object.freeze({ luna: 150, tts: 400 }) });
+const ATTEMPT_CAP_V13 = Object.freeze({ A: Object.freeze({ luna: 300, tts: 0 }), B: Object.freeze({ luna: 150, tts: 400 }) });
+const ATTEMPT_CAP = Object.freeze({ A: Object.freeze({ luna: 330, tts: 0 }), B: Object.freeze({ luna: 120, tts: 400 }) });
+const V14_AUTHORITY = 'PO Directive v1.4 (2026-12-08) §7: Task 9.1 corrective execution; same ledger, no reset, no new budget';
 const AUTH_CAP = 60;
 // Addendum v1.3-A item A (the Replay `said` check, stage replay-said, phase A only): Task 9's text cases run on the PRODUCTION
 // text route (FAST: 1 024 answer tokens + OpenAI's 25 000 reasoning reserve at effort low = 26 024), which no other stage uses.
 const REPLAY_SAID = process.env.T91_STAGE === 'replay-said';
-const LUNA_MAX_OUTPUT = REPLAY_SAID ? 26_024 : 600;
+const LUNA_MAX_OUTPUT = REPLAY_SAID ? 26_024 : 1_024;
 const LUNA_EFFORTS = REPLAY_SAID ? ['none', 'low'] : ['none'];
 const LONG_CONTEXT_MAX_BODY_BYTES = 272_000;
 const OPENAI_HOST = 'api.openai.com';
@@ -79,13 +89,30 @@ process.on('exit', () => { try { fs.unlinkSync(lockPath); } catch { /* already g
 let ledger = {
   schema: 'T91_PAID_LEDGER_V1', mode: MODE, hardCapUsd: HARD_CAP_USD, subcapUsd: SUBCAP_USD, attemptCap: ATTEMPT_CAP,
   settledUsd: { A: 0, B: 0 }, halted: { A: null, B: null }, attempts: [], auth: 0, runs: [],
+  // A ledger created under v1.4 (a simulated rehearsal) starts with the v1.4 caps; the paid ledger is the v1.3 one, resumed.
+  events: [{ type: 'CREATED_V14', at: new Date().toISOString(), authority: V14_AUTHORITY }],
 };
 if (fs.existsSync(statePath)) {
   ledger = JSON.parse(fs.readFileSync(statePath, 'utf8'));
   if (ledger.schema !== 'T91_PAID_LEDGER_V1') throw new Error('T91_PAID_GUARD: the state is not a Task 9.1 ledger');
   if (ledger.mode !== MODE) throw new Error(`T91_PAID_GUARD: the ledger belongs to a ${ledger.mode} run, not ${MODE}`);
-  if (ledger.hardCapUsd !== HARD_CAP_USD || JSON.stringify(ledger.subcapUsd) !== JSON.stringify(SUBCAP_USD)
-    || JSON.stringify(ledger.attemptCap) !== JSON.stringify(ATTEMPT_CAP)) throw new Error('T91_PAID_GUARD: the ledger caps differ from the authorized caps');
+  if (ledger.hardCapUsd !== HARD_CAP_USD || JSON.stringify(ledger.subcapUsd) !== JSON.stringify(SUBCAP_USD)) throw new Error('T91_PAID_GUARD: the ledger caps differ from the authorized caps');
+  const resumed = (ledger.events ?? []).some((e) => e.type === 'RESUMPTION_V14' || e.type === 'CREATED_V14');
+  if (!resumed) {
+    if (JSON.stringify(ledger.attemptCap) !== JSON.stringify(ATTEMPT_CAP_V13)) throw new Error('T91_PAID_GUARD: the ledger caps differ from the authorized caps');
+    if (process.env.T91_V14_RESUME !== '1') throw new Error('T91_PAID_GUARD: this v1.3 ledger is resumed only with --v14-resume (Directive v1.4 §7); nothing was sent');
+    // The resumption event: the original stop is kept, never rewritten; the caps are redistributed as documented above.
+    const at = new Date().toISOString();
+    ledger.haltHistory = [...(ledger.haltHistory ?? []), ...['A', 'B'].filter((p) => ledger.halted[p]).map((p) => ({ phase: p, ...ledger.halted[p] }))];
+    ledger.events = [...(ledger.events ?? []), {
+      type: 'RESUMPTION_V14', at, authority: V14_AUTHORITY, priorHalted: { ...ledger.halted }, priorAttemptCap: ledger.attemptCap, attemptCap: ATTEMPT_CAP,
+      settledUsdAtResumption: { ...ledger.settledUsd }, attemptsAtResumption: ledger.attempts.length, lunaMaxOutput: 1_024,
+    }];
+    ledger.halted = { A: null, B: null };
+    ledger.attemptCap = ATTEMPT_CAP;
+  } else if (JSON.stringify(ledger.attemptCap) !== JSON.stringify(ATTEMPT_CAP)) {
+    throw new Error('T91_PAID_GUARD: the ledger caps differ from the authorized caps');
+  }
   for (const a of ledger.attempts) {
     if (!a.settled) { a.settled = true; a.actualUsd = a.reservationUsd; a.usageSource = 'unsettled-at-crash'; ledger.settledUsd[a.phase] += a.reservationUsd; }
   }

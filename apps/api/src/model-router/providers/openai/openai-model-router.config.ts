@@ -36,7 +36,7 @@ export interface OpenAIModelRouterConfig {
 //
 // RECOVERY-01 Task 9.1, Directive v1.4 §2 (QAN-BL-VOICE-15, 2026-12-08): the fixed 160-token answer bound and the fixed
 // 5 000 ms whole-reply abort are replaced by the dynamic completion (live-reply-completion.ts): 320 speech tokens (an
-// evaluable trial value) plus a 1 000-token action-completion reserve as the provider's bound, a 1 500 ms stall bound after
+// evaluable trial value) plus a 704-token action-completion reserve as the provider's bound, a 1 500 ms stall bound after
 // the first text and a 15 000 ms attempt ceiling. 2 000 ms to the first text is unchanged; 2 s / 5 s stay the measured targets.
 export const OPENAI_LIVE_CALL = {
   maxOutputTokens: liveReplyOutputTokens(LIVE_REPLY_COMPLETION),

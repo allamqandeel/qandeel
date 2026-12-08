@@ -10,6 +10,11 @@
 // ONE ledger per mode for every stage: <out root>/<mode>-ledger.json, so the USD 2.00 cap and the phase subcaps are cumulative.
 // The OpenAI key is read from its one file into the child's environment only (never printed, logged or written). Vertex uses
 // Application Default Credentials (no key file named). OPENAI_LIVE_CALL_REASONING_EFFORT is NOT passed: production's `none`.
+//
+// v1.4 (Directive v1.4, 2026-12-08, §7): [--ledger=<absolute ledger path>] names the ONE ledger explicitly (the v1.3 paid ledger
+// is resumed, never copied or reset) so the v1.4 out directories can live apart from it; [--v14-resume] lets the guard write
+// the resumption event on that ledger (once). Stage truncation (phase A): the v1.3 request bodies of --cases, replayed at the
+// v1.4 provider bound with every SSE event recorded, for the local SSE replay through the production router.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -26,8 +31,8 @@ const mode = opt('mode');
 const stage = opt('stage');
 const root = opt('out');
 if (!['simulated', 'paid'].includes(mode ?? '')) refuse('--mode=simulated|paid');
-const STAGE_PHASE = { luna: 'A', 'luna-diag': 'A', 'replay-said': 'A', combined: 'B', lines: 'B' };
-if (!['selftest', ...Object.keys(STAGE_PHASE)].includes(stage ?? '')) refuse('--stage=selftest|luna|luna-diag|replay-said|combined|lines');
+const STAGE_PHASE = { luna: 'A', 'luna-diag': 'A', 'replay-said': 'A', truncation: 'A', combined: 'B', lines: 'B' };
+if (!['selftest', ...Object.keys(STAGE_PHASE)].includes(stage ?? '')) refuse('--stage=selftest|luna|luna-diag|replay-said|truncation|combined|lines');
 const phase = stage === 'selftest' ? opt('phase') : STAGE_PHASE[stage];
 if (!['A', 'B'].includes(phase ?? '')) refuse('selftest needs --phase=A|B');
 if (!root || !isAbsolute(root) || resolve(root).toLowerCase().startsWith(REPO.toLowerCase())) refuse('--out must be an absolute directory outside the repository');
@@ -36,7 +41,11 @@ if (mode === 'paid' && opt('po-authorized') !== AUTHORIZATION) refuse(`a paid ru
 const only = opt('only') ?? '';
 if (only && !/^(C\d\d)(,C\d\d)*$/u.test(only)) refuse('--only=C01,C02');
 const diagFrom = opt('diag-from') ?? '';
-if (stage === 'luna-diag' && (!isAbsolute(diagFrom) || !existsSync(join(diagFrom, 'bodies')))) refuse('--diag-from=<the phase A luna out directory>');
+if ((stage === 'luna-diag' || stage === 'truncation') && (!isAbsolute(diagFrom) || !existsSync(join(diagFrom, 'bodies')))) refuse('--diag-from=<the phase A luna out directory>');
+const cases = opt('cases') ?? '';
+if (stage === 'truncation' && !/^C\d\d#\d{1,2}(,C\d\d#\d{1,2})*$/u.test(cases)) refuse('--cases=C01#6,C02#3,...');
+const ledgerPath = opt('ledger');
+if (ledgerPath !== undefined && (!isAbsolute(ledgerPath) || !ledgerPath.endsWith(`${mode}-ledger.json`) || !existsSync(ledgerPath))) refuse(`--ledger must name an existing ${mode}-ledger.json by absolute path`);
 const [dT, dL, dC, dK] = (opt('diag') ?? '50,70,20,12').split(',');
 // The Task 9 closure plan's 10 text cases (record §18.1, brain-result-paid-closure.json) plus the live-call Replay case L1.
 const REPLAY_CASES = ['T9-R1-replay-topic-ar-eg', 'T9-D2-replay-recent-ar-eg', 'T9-R3-ambiguous-part-ar-eg', 'T9-L1-call-replay-ar-eg',
@@ -57,7 +66,7 @@ if (mode === 'paid') {
 }
 const env = {
   ...base, OPENAI_API_KEY: key, OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', MODEL_PROVIDER: 'openai', QANDEEL_VERTEX_TTS_PROJECT: PROJECT,
-  T91_PAID_STATE: join(root, `${mode}-ledger.json`), T91_PAID_PHASE: phase, T91_PAID_LABEL: `${stage}${opt('label') ? `-${opt('label')}` : ''}`,
+  T91_PAID_STATE: ledgerPath ?? join(root, `${mode}-ledger.json`), T91_CASES: cases, ...(process.argv.includes('--v14-resume') ? { T91_V14_RESUME: '1' } : {}), T91_PAID_PHASE: phase, T91_PAID_LABEL: `${stage}${opt('label') ? `-${opt('label')}` : ''}`,
   T91_STAGE: stage, T91_OUT: out, T91_ONLY: only, T91_DIAG_FROM: diagFrom, T91_DIAG_T: dT ?? '50', T91_DIAG_L: dL ?? '70', T91_DIAG_C: dC ?? '20', T91_DIAG_K: dK ?? '12',
   TS_NODE_TRANSPILE_ONLY: 'false', ...(mode === 'simulated' ? { T91_PAID_SIMULATED: '1' } : {}),
   ...(stage === 'replay-said' ? { T9_BRAIN_RESULT: join(out, `brain-result-${mode}-replay-said.json`), T9_REPEATS: '2', T9_RENDERINGS: 'FULL',

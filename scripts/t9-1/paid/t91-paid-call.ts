@@ -7,8 +7,8 @@
  * What runs is PRODUCTION code, composed as the live call composes it:
  *   - LiveCallTurnEngine + LiveCallReplyService (Safety gate, behavioural policy, preferences, the bounded foreground gatherer,
  *     the ONE context budget assembler, Task 9's ReplyIntentsService, QANDEEL's self-knowledge and capability knowledge);
- *   - OpenAIModelRouter.forLiveCall over the production keep-alive transport liveCallFetch() (160 tokens, first token 2 s,
- *     whole 5 s, the CTKL-01 bounded retry), every request through the guard's wrap();
+ *   - OpenAIModelRouter.forLiveCall over the production keep-alive transport liveCallFetch() (v1.4: the production LIVE_REPLY_COMPLETION - 320 speech + 704 action-reserve tokens, first token 2 s, 1.5 s stall,
+ *     15 s ceiling - and the CTKL-01 bounded retry), every request through the guard's wrap();
  *   - phase B: the production speech route exactly as voice.module.ts builds it (VertexSpeechAdapter over liveCallFetch(),
  *     ADC, ONE shared SpeechAdmissionGuard(VERTEX_SPEECH_LIMITS), segmentTimeoutMs, speechRetryDelayMs), Cruz voice, and the
  *     installed recovery lines (callFailureLine(loadCallRecoveryLines())).
@@ -18,7 +18,7 @@
  * (EMPTY), the preference and reply-intent repositories (recorded; DB behaviour proven separately). Phase A's speech is the
  * deterministic fake (Luna is the subject); phase B's is real.
  *
- * T91_STAGE: selftest | luna (phase A) | luna-diag (phase A) | combined (phase B) | lines (phase B).
+ * T91_STAGE: selftest | luna (phase A) | luna-diag (phase A) | truncation (phase A, v1.4) | combined (phase B) | lines (phase B).
  * Nothing secret is printed or written: no key, token or header. The synthetic texts (prompts and replies) are written to
  * the out directory (outside the repository) because the 160-token and meaning-loss review needs them.
  */
@@ -93,7 +93,7 @@ const STAGE = process.env.T91_STAGE ?? '';
 const OUT = process.env.T91_OUT ?? '';
 if (!isAbsolute(OUT)) throw new Error('T91: T91_OUT must be absolute');
 mkdirSync(OUT, { recursive: true });
-const STAGE_PHASE: Record<string, 'A' | 'B'> = { selftest: G.phase, luna: 'A', 'luna-diag': 'A', combined: 'B', lines: 'B' };
+const STAGE_PHASE: Record<string, 'A' | 'B'> = { selftest: G.phase, luna: 'A', 'luna-diag': 'A', truncation: 'A', combined: 'B', lines: 'B' };
 if (!(STAGE in STAGE_PHASE)) throw new Error(`T91: unknown stage ${STAGE}`);
 if (STAGE_PHASE[STAGE] !== G.phase) throw new Error(`T91: stage ${STAGE} belongs to phase ${STAGE_PHASE[STAGE]}, the guard runs ${G.phase}`);
 const ONLY = new Set((process.env.T91_ONLY ?? '').split(',').filter(Boolean));
@@ -672,6 +672,69 @@ async function stageDiag(): Promise<void> {
   log({ diag: 'done', ran, totals: G!.totals() });
 }
 
+/**
+ * Directive v1.4 §2 / §7 (stage truncation, phase A): the v1.3 request bodies of the named turns (T91_CASES; the 13 turns
+ * the 160-token bound cut, the promised-draft turns and the integrity turns) replayed ONCE each at the v1.4 provider bound
+ * (1 024 = 320 speech + 704 action reserve), with every SSE event and its time recorded. Nothing is decided here: the
+ * local SSE replay (t91-truncation-replay.ts) streams each recording through the PRODUCTION live-call router (its speech
+ * bound, stall bound, ceiling, message end and release guard), so v1.3's and v1.4's outcomes are compared on the same input.
+ * The only abort here is the attempt's 15 s ceiling (LIVE_REPLY_CEILING_MS).
+ */
+async function stageTruncation(): Promise<void> {
+  const from = process.env.T91_DIAG_FROM ?? '';
+  if (!isAbsolute(from) || !existsSync(join(from, 'bodies'))) throw new Error('T91: T91_DIAG_FROM must name the phase A luna out directory');
+  const wanted = (process.env.T91_CASES ?? '').split(',').filter(Boolean);
+  if (wanted.length === 0) throw new Error('T91: T91_CASES names no turn');
+  const firstBody = new Map<string, { n: number; conv: string; turn: number; body: string }>();
+  for (const name of readdirSync(join(from, 'bodies')).sort()) {
+    const b = JSON.parse(readFileSync(join(from, 'bodies', name), 'utf8')) as { n: number; conv: string; turn: number; body: string };
+    const key = `${b.conv}#${b.turn}`;
+    if (b.body && !firstBody.has(key)) firstBody.set(key, b);
+  }
+  const client = createOpenAIClient({ apiKey: process.env.OPENAI_API_KEY ?? '', timeoutMs: 20_000 }, tagged(G!.wrap(liveCallFetch()), 'luna'));
+  let ran = 0;
+  for (const source of wanted) {
+    if (capStop()) break;
+    const b = firstBody.get(source);
+    if (!b) { jsonl('truncation-sse.jsonl', { source, skipped: 'no-v1.3-body' }); continue; }
+    const body = JSON.parse(b.body) as Record<string, unknown> & { max_output_tokens?: number };
+    const v13MaxOutput = body.max_output_tokens ?? null;
+    body.max_output_tokens = 1_024;
+    const s: Scope = { conv: b.conv, turn: b.turn, kind: 'truncation-v14' };
+    const row = await scope.run(s, async () => {
+      const t0 = performance.now(); const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 15_000);
+      const events: Array<{ t: number; event: Record<string, unknown> }> = [];
+      let error: string | null = null; let headersAt: number | null = null;
+      const before = G!.attemptCount();
+      try {
+        const stream = await client.responses.create({ ...body, stream: true } as never, { signal: controller.signal, timeout: 20_000, maxRetries: 0 }) as unknown as AsyncIterable<{ type: string; delta?: string; response?: { status?: string; incomplete_details?: { reason?: string } | null; usage?: unknown } }>;
+        headersAt = performance.now() - t0;
+        for await (const event of stream) {
+          const t = Math.round(performance.now() - t0);
+          if (event.type === 'response.output_text.delta' || event.type === 'response.refusal.delta') events.push({ t, event: { type: event.type, delta: event.delta ?? '' } });
+          else if (event.type === 'response.completed' || event.type === 'response.incomplete' || event.type === 'response.failed') {
+            events.push({ t, event: { type: event.type, response: { status: event.response?.status ?? null, incomplete_details: event.response?.incomplete_details ?? null, usage: event.response?.usage ?? null } } });
+          } else events.push({ t, event: { type: event.type } });
+        }
+      } catch (e) { error = (e as Error)?.name ?? 'Error'; } finally { clearTimeout(timer); }
+      const n = G!.attemptCount() > before ? G!.attemptCount() : null;
+      const attempt = n ? G!.ledger().attempts[n - 1] : undefined;
+      const terminal = events.find((e) => typeof e.event.response === 'object')?.event.response as { status?: string; incomplete_details?: { reason?: string } | null; usage?: { output_tokens?: number } } | undefined;
+      const deltas = events.filter((e) => e.event.type === 'response.output_text.delta');
+      return {
+        source, tag: null as string | null, n, v13MaxOutput, maxOutput: 1_024, error, headersMs: attempt?.headersMs ?? (headersAt === null ? null : Math.round(headersAt)),
+        firstDeltaMs: deltas[0]?.t ?? null, lastDeltaMs: deltas.at(-1)?.t ?? null, totalMs: Math.round(performance.now() - t0),
+        deltaCount: deltas.length, outputTokens: terminal?.usage?.output_tokens ?? null, status: terminal?.status ?? null, incomplete: terminal?.incomplete_details?.reason ?? null,
+        maxGapMs: deltas.slice(1).reduce((m, d, i) => Math.max(m, d.t - deltas[i]!.t), 0), events,
+      };
+    });
+    jsonl('truncation-sse.jsonl', row);
+    ran += 1;
+    await sleep(150);
+  }
+  log({ truncation: 'done', ran, totals: G!.totals() });
+}
+
 /** CALL-R-01 / CALL-R-EN replacement CANDIDATES (§7): the existing recording mechanism, written for listening only. */
 const RECOVERY_DIRECTION = 'calm, steady and reassuring, brief and unhurried';
 const ALTERNATIVE_DIRECTION = 'warm and grounded, natural and brief, a light matter-of-fact apology, never dramatic';
@@ -719,6 +782,7 @@ async function main(): Promise<void> {
   if (STAGE === 'selftest') await stageSelftest();
   if (STAGE === 'luna') await stageConversations(false, { sequential: CONVERSATIONS.map((c) => c.id), concurrent: [] });
   if (STAGE === 'luna-diag') await stageDiag();
+  if (STAGE === 'truncation') await stageTruncation();
   if (STAGE === 'combined') await stageConversations(true, { sequential: ['C01', 'C02', 'C05'], concurrent: [['C03', 'C04']] });
   if (STAGE === 'lines') await stageLines();
   // Let the last settlements land before the ledger is read.

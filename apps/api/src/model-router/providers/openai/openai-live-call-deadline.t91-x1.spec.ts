@@ -10,7 +10,7 @@
 // - stall (v1.4): after the first answer text, 1 500 ms with no new text is a stall (TIMEOUT, never retried); a reply
 //   that is still writing is never cut by time before the attempt's 15 000 ms ceiling.
 // - speech / action (v1.4): the words may use 320 answer deltas before the intent channel opens (BOUND, like the
-//   provider's own bound); the action line then has its own 1 000-token reserve (the provider's bound is 1 320).
+//   provider's own bound); the action line then has its own 704-token reserve (the provider's bound is 1 024).
 // - the call budget (5 000 ms): whether the one stall retry may START; an attempt is bounded by its first-token, stall and
 //   ceiling bounds.
 // - message end (v1.4, QAN-BL-VOICE-14): once the reply's one message has ended, the router stops reading at once.
@@ -121,10 +121,10 @@ describe('RECOVERY-01 Task 9.1 (T91-X1) — the live call brain deadlines on GPT
   });
   afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
 
-  it('the bounds (v1.4): 2 000 ms to the first token, a 1 500 ms stall bound, 320 speech + 1 000 action tokens, a 15 000 ms ceiling, through a 5 000 ms call budget', () => {
+  it('the bounds (v1.4): 2 000 ms to the first token, a 1 500 ms stall bound, 320 speech + 704 action tokens, a 15 000 ms ceiling, through a 5 000 ms call budget', () => {
     expect(OPENAI_LIVE_CALL).toEqual({
-      maxOutputTokens: 1_320, timeoutMs: 15_000, firstTokenTimeoutMs: 2_000,
-      completion: { speechTokens: 320, actionReserveTokens: 1_000, stallTimeoutMs: 1_500 },
+      maxOutputTokens: 1_024, timeoutMs: 15_000, firstTokenTimeoutMs: 2_000,
+      completion: { speechTokens: 320, actionReserveTokens: 704, stallTimeoutMs: 1_500 },
     });
     expect(CALL_CONTEXT_POLICY.latencyBudgetMs).toBe(5_000);
   });

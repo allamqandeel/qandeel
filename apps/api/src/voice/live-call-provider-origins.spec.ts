@@ -1,4 +1,4 @@
-import { liveCallProviderOrigins } from './live-call-warm-up';
+import { liveCallProviderOrigins } from './live-call-provider-origins';
 
 // RECOVERY-01 Task 9.1 v1.4 §5: what a call warms - the selected brain (no provider change) and the bound speech origin.
 describe('v1.4 §5 the live call provider origins', () => {

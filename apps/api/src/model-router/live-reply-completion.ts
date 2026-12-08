@@ -16,8 +16,14 @@
 //
 // Evidence (v1.3 Phase A diagnostics, 126 real Luna replies at a 480-token bound, content-free): the answer rate was
 // p10 112 / p50 131 / min 92 tokens per second; the "longer answer" requests needed 132 – 388 tokens, two exceeded 480; the
-// other turns never needed more than 153. A Prepared Action line is at most 2 408 characters (MAX_MARKER_CONTENT), about
-// 1 000 tokens at the measured p10 of 2.39 characters per token.
+// other turns never needed more than 153. The 27 action lines of v1.3 measured at most 919 characters (about 385 tokens at
+// the measured p10 of 2.39 characters per token).
+//
+// Why 704: the frozen context budget (QIR-004 A3) reserves FAST's output at 1 024 answer tokens (+ the reasoning reserve) and
+// the live call assembles on FAST, so the live call's provider bound may not exceed the text reply's own: 320 + 704 = 1 024.
+// 704 tokens hold about 1 680 characters at p10 - 1.8 times the longest observed action line. A line longer than that (the
+// marker may hold up to MAX_MARKER_CONTENT characters) reaches the provider's bound unfinished, and an unfinished action is
+// never executed (rule 5 / VOICE-14: the words before it stand). That case is recorded, not hidden.
 
 export interface LiveReplyCompletion {
   /** Answer tokens for the words the person hears (the provider's text deltas before the intent channel opens). */
@@ -28,12 +34,12 @@ export interface LiveReplyCompletion {
   readonly stallTimeoutMs: number;
 }
 
-export const LIVE_REPLY_COMPLETION: LiveReplyCompletion = Object.freeze({ speechTokens: 320, actionReserveTokens: 1_000, stallTimeoutMs: 1_500 });
+export const LIVE_REPLY_COMPLETION: LiveReplyCompletion = Object.freeze({ speechTokens: 320, actionReserveTokens: 704, stallTimeoutMs: 1_500 });
 
 /**
- * The attempt's ceiling: 320 speech tokens and a 1 000-token action line at the slowest measured rate (92 tokens/s, about
- * 14.3 s) after the 2 s first-text bound would exceed it only for a reply that is both maximal and slow; such a reply ends
- * at the ceiling with its released sentences kept (and its action kept when the message was already whole).
+ * The attempt's ceiling: a maximal reply (320 speech tokens and a 704-token action line) at the slowest measured rate
+ * (92 tokens/s, about 11.1 s) after the 2 s first-text bound ends inside it; a reply that still reaches the ceiling (a slower
+ * provider) ends there with its released sentences kept (and its action kept when the message was already whole).
  */
 export const LIVE_REPLY_CEILING_MS = 15_000;
 

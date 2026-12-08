@@ -1,5 +1,5 @@
 import { readOggOpus } from './codec/ogg-opus';
-import { LiveCallConnection, LiveCallRegistry, tokenDeadline, type CallTransport } from './live-call.connection';
+import { LIVE_CALL_ADMISSION, LiveCallConnection, LiveCallRegistry, tokenDeadline, type CallTransport } from './live-call.connection';
 import { NULL_LIVE_CALL_SPEECH_SINK, type LiveCallSpeechSink, type LiveCallTurnChannel, type PlayoutVerdict, type TextTurnVerdict } from './live-call-speech.port';
 import { SERVICE_ROLE_RPC_DEFAULT_TIMEOUT_MS } from '../../conversation/supabase-service-role-api.service';
 import { AUDIO_PACKET_MS, encodeAudioFrame, LIVE_CALL_CLOSE, LIVE_CALL_LIMITS } from './live-call.protocol';
@@ -772,7 +772,8 @@ const userTrack = (h: Harness) => {
 
 describe('RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-16): a slow but answering database never closes a healthy call', () => {
   it('the audio bound is derived, not raised: the resend window plus the activation’s two database answers at the server RPC timeout', () => {
-    expect(LIVE_CALL_LIMITS.maxQueuedAudioMs).toBe(LIVE_CALL_LIMITS.resendBufferMs + 2 * SERVICE_ROLE_RPC_DEFAULT_TIMEOUT_MS);
+    expect(LIVE_CALL_ADMISSION.callAuthorityAnswerMs).toBe(SERVICE_ROLE_RPC_DEFAULT_TIMEOUT_MS);
+    expect(LIVE_CALL_ADMISSION.maxQueuedAudioMs).toBe(LIVE_CALL_LIMITS.resendBufferMs + 2 * SERVICE_ROLE_RPC_DEFAULT_TIMEOUT_MS);
     // Control messages keep their own, unchanged bound.
     expect(LIVE_CALL_LIMITS.frameBurst).toBe(150);
   });
@@ -858,7 +859,7 @@ describe('RECOVERY-01 Task 9.1 v1.4 (QAN-BL-VOICE-16): a slow but answering data
     connection.onText(hello());
     await settle();
     const release = h.authority.hold('activate');
-    const bound = LIVE_CALL_LIMITS.maxQueuedAudioMs / AUDIO_PACKET_MS;
+    const bound = LIVE_CALL_ADMISSION.maxQueuedAudioMs / AUDIO_PACKET_MS;
     await audio(h, connection, 1, 0, bound, 0, 0);
     expect(transport.of('REFUSED')).toEqual([]);
     await audio(h, connection, 1, bound, 50, bound, bound * AUDIO_PACKET_MS);
