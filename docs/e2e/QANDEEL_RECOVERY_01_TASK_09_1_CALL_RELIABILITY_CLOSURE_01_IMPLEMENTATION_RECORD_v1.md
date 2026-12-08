@@ -1548,7 +1548,7 @@ moment.", 5 takes each, candidates only) is phase B and was stopped by §8. No p
 | Actions, completion, back-pressure, capability, warm-up | the specs above, PASS |
 | Replay `said` (22 streams through the guard, shim and runner, simulated) | PASS (the stand-in is not a model) |
 | Barge-in | unchanged paths; C05#10 on the real path: applied, 0 packets after |
-| Forward safety | §20.10 |
+| Forward safety | PASS, inside the root contract run: 1 975 / 1 975 (§20.10) |
 
 The old tree-equivalence argument (§19.1) is not used as proof for v1.4: every affected suite was rerun on the v1.4 tree.
 
@@ -1626,8 +1626,16 @@ and recorded on the pull request, not here. **No merge without the Product Owner
 
 ### 20.10 Verification on the v1.4 tree
 
-- **`apps/api`.** `tsc --noEmit` clean. The full Jest run's result and the root contract suites' result are reported
-  with the pull request (the forward-safety suite's mirror tests need the full repository mirror; §20.12).
+- **`apps/api`.**
+  - `tsc --noEmit` is clean.
+  - The full Jest run passed: 402 / 402 suites; 8 950 passed, 1 skipped, of 8 951.
+  - It ran before the warm-up's placement fix (§20.5). The suites that fix touched were run again afterwards (54 / 54):
+    the brain origin, the connection and the keep-alive transport.
+- **Root contract suites** (`node --test tests/*.test.mjs`, after that fix): **1 975 / 1 975**, the forward-safety
+  mirror included.
+  - Before the fix, the same run had 11 failures: the S8B-02 voice foundation contract, and the forward-safety tests
+    that replay it.
+  - `npm run test:task-closure-governance-contract`: 25 / 25 on the final documentation.
 - **Suites touched by v1.4.** All pass: reply intents, release guard, model router (OpenAI and DeepSeek), live-call
   deadline and transport, live call connection, capability read, live-call reply, keep-alive fetch and provider
   origins.
