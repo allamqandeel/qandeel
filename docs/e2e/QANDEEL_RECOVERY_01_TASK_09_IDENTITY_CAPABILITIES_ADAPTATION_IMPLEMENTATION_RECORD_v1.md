@@ -3,7 +3,8 @@
 **Status (post-merge; recorded by Task 9.1 under the Product Owner's Directive v1.4 §9, 2026-12-08):** `MERGED VIA PR #431 AS
 c5e4dd8a (2026-12-08) — NOT DEPLOYED — NOT REOPENED — C-3 COPY GATE (51 ROWS) ACCEPTED — C-1 (THE REPLAY `said` REAL-MODEL
 CHECK) AND C-2 / BG-10 (`ITG-T9`) DISCHARGED BY TASK 9.1'S CLOSING CHANGE (C-1 RUN ON THE REAL MODEL, FINDINGS
-`QAN-BL-AI-10`; C-2 `ITG-T9` ADDED TO THE iOS TARGETED GATE; TASK 9.1 RECORD §21) — ITG-09 FAIL KEPT (EX-T9-05; CHECKER FALSE NEGATIVE, `QAN-BL-CI-11`)`.
+`QAN-BL-AI-10`; C-2 BY THE DOCUMENTED EXCEPTION EX-T91-01: `ITG-T9` RAN ON `d5bd6c87` AND FAILED ON THE HARNESS, SO THE
+REPLY LINE HAS NO iOS UI PROOF YET, `QAN-BL-CI-12`; TASK 9.1 RECORD §21.4, §21.10) — ITG-09 FAIL KEPT (EX-T9-05; CHECKER FALSE NEGATIVE, `QAN-BL-CI-11`)`.
 The post-merge reconciliation is §19. The status lines below are the pre-merge history and are kept as written; nothing
 not executed is recorded as passed.
 
@@ -1521,7 +1522,7 @@ identical to the reviewed closing head `78e7be55`). Not deployed. Task 9's paid 
 | Obligation | Status |
 | --- | --- |
 | C-1: the real-model Replay `said` check (§18.1) | Owned by Task 9.1; prepared as 22 streams within its authorized ledger; real model NOT RUN (Task 9.1 record §19.8). L-5 and L-14 stay as §18.8 records them. *Discharged by Task 9.1's closing change (2026-12-08):* run on the real model (Task 9.1 record §21.3); its finding, two refused field shapes, is admitted as `QAN-BL-AI-10` |
-| C-2 / BG-10: `ITG-T9` (§18.5) | Owned by Task 9.1's combined iOS verification; prepared, NOT RUN (Task 9.1 record §19.9). *Discharged by Task 9.1's closing change (2026-12-08):* `ITG-T9` added to the iOS Targeted Gate (Task 9.1 record §21.4) |
+| C-2 / BG-10: `ITG-T9` (§18.5) | Owned by Task 9.1's combined iOS verification; prepared, NOT RUN (Task 9.1 record §19.9). *Discharged by Task 9.1's closing change (2026-12-08):* `ITG-T9` added to the iOS Targeted Gate (Task 9.1 record §21.4). It ran on `d5bd6c87` and FAILED on the harness (an Arabic-only flow on an English simulator; a dropped synthetic touch); discharged by the documented exception EX-T91-01, not by a pass (Task 9.1 record §21.10; `QAN-BL-CI-12`) |
 | C-3: the 51 Copy Gate rows (§18.3) | Accepted by the Product Owner (Addendum v1.3-A); preserved as worded |
 | C-4: CI exceptions | EX-T9-01 carried forward; EX-T9-04 and EX-T9-05 as above |
 

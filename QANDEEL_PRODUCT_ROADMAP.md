@@ -2,7 +2,7 @@
 
 > **2026-12-08, `RECOVERY-01` — status only; no sequencing change.**
 > - Task 9 was merged via PR #431 as `c5e4dd8a`.
-> - Task 9.1 (`CALL-RELIABILITY-CLOSURE-01`) is `CLOSED / READY FOR PO MERGE DECISION` under the Product Owner's Final Closure Directive ([record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §21). It is Draft PR #432, not merged; the merge needs the Product Owner's explicit authorization. `QAN-BL-VOICE-10` (live-call TTS capacity: about 12 Gemini TTS requests a minute serves one call, not two) stays open and unassigned, a mandatory release-readiness blocker. *(Earlier the same day: in progress under Directive v1.4, record §20.)*
+> - Task 9.1 (`CALL-RELIABILITY-CLOSURE-01`) is `CLOSED / READY FOR PO MERGE DECISION` under the Product Owner's Final Closure Directive ([record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §21). The Product Owner then authorized its merge with documented exceptions EX-T91-01 … 03 (record §21.10), every remaining CI failure being the test environment's or the harness's; `QAN-BL-CI-12` (`ITG-T9`'s harness) is admitted. `QAN-BL-VOICE-10` (live-call TTS capacity: about 12 Gemini TTS requests a minute serves one call, not two) stays open and unassigned, a mandatory release-readiness blocker. *(Earlier the same day: in progress under Directive v1.4, record §20.)*
 > - Task 10 is not started.
 
 > **2026-12-07, `RECOVERY-01` — Task 9's final closure preparation done (record §18), waiting for the Product Owner's closure decisions C-1 … C-4 and the merge (status only; no sequencing change).**

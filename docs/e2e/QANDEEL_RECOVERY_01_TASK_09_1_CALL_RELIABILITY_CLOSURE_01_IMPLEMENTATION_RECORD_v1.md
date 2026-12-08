@@ -1,6 +1,10 @@
 # QANDEEL RECOVERY-01 Task 9.1 — `CALL-RELIABILITY-CLOSURE-01`: Implementation Record v1
 
-**Status (Final Closure Directive, 2026-12-08; §21):** `CLOSED / READY FOR PO MERGE DECISION — VOICE-14 / 15 / 16, CI-11 AND
+**Status (the Product Owner's conditional merge authorization, 2026-12-08; §21.10):** `CLOSED — MERGE AUTHORIZED WITH DOCUMENTED
+EXCEPTIONS EX-T91-01 … 03 (EVERY REMAINING CI FAILURE IS THE TEST ENVIRONMENT'S OR THE HARNESS'S; NO APP DEFECT FOUND);
+QAN-BL-CI-12 ADMITTED (ITG-T9 HARNESS)`.
+
+**Status at the closing change (Final Closure Directive, 2026-12-08; §21; history):** `CLOSED / READY FOR PO MERGE DECISION — VOICE-14 / 15 / 16, CI-11 AND
 VOICE-09 TOMBSTONED ON MERGE; VOICE-10 (CAPACITY: ABOUT 12 SPEECH REQUESTS A MINUTE SERVES ONE CALL, NOT TWO), VOICE-12 AND
 VOICE-13 OPEN — UNASSIGNED; QAN-BL-AI-10 ADMITTED — PAID VALIDATION COMPLETE, USD 1.721999 OF 2.00 (SAME LEDGER) — DRAFT
 PULL REQUEST #432 — NOT MERGED (THE PRODUCT OWNER'S EXPLICIT AUTHORIZATION IS REQUIRED) — TASK 10 NOT STARTED`.
@@ -1869,8 +1873,11 @@ about 12 requests a minute, and it moves.
 | `QAN-BL-VOICE-12` | stays open: owner → `UNASSIGNED`, `OPEN — UNASSIGNED` | Its exit needs the Product Owner's decision on the intended behaviour and a physical-phone proof; neither was in this directive. |
 | `QAN-BL-VOICE-13` | stays open: owner → `UNASSIGNED`, `OPEN — UNASSIGNED` | Implemented and unit-proven, and the log collector is repaired. A first socket closed before HELLO was not observed on the simulator, so the proof under load is still missing. |
 | `QAN-BL-AI-10` (new) | admitted, `MEDIUM`, `OPEN — UNASSIGNED` | §21.3: two Replay field shapes the real model writes are refused. Safe, but the reply announces a Replay that is not prepared. |
+| `QAN-BL-CI-12` (new, §21.10) | admitted, `MEDIUM`, `OPEN — UNASSIGNED` | `ITG-T9`'s first run: the flow reads Arabic only on an English simulator, and its in-call door is a synthetic touch the simulator dropped; `UT-3` waits for what J3 never draws. A correction is prepared on a side branch; the navigation needs the Product Owner's decision. |
 
-Task 9's C-1 and C-2 are discharged: C-1 ran (§21.3), and C-2's `ITG-T9` is in the gate (§21.4).
+Task 9's C-1 and C-2 are discharged: C-1 ran (§21.3). C-2 ("run `ITG-T9`, or a documented exception") is discharged by
+the documented exception EX-T91-01 (§21.10): `ITG-T9` ran and FAILED on the harness. It is NOT a pass: Task 9's reply line
+has no iOS UI proof yet (`QAN-BL-CI-12`).
 
 ### 21.9 Remaining limits
 
@@ -1879,6 +1886,89 @@ Task 9's C-1 and C-2 are discharged: C-1 ran (§21.3), and C-2's `ITG-T9` is in 
   (the provider quota or a provisioned throughput) is the Product Owner's decision (`QAN-BL-VOICE-10`).
 - The 320 + 704 setting is a trial value.
 - `QAN-BL-AI-10`: the two Replay field shapes.
-- The iOS World gate's iPhone 17 Maestro launch timeouts (§21.5; `QAN-BL-CI-04`).
+- The iOS World gate's iPhone 17 Maestro launch timeouts (§21.5; `QAN-BL-CI-04`), and on `d5bd6c87` S-LAND,
+  X-PAN-ZOOMED and X-PAN-AFTER-PINCH (§21.10, EX-T91-03; `QAN-BL-CI-04`).
+- `ITG-T9` FAIL and `UT-3` FAIL on `d5bd6c87` (§21.10, EX-T91-01 / 02; `QAN-BL-CI-12`): Task 9's reply line has no iOS UI
+  proof yet; its server-side recording and the app's in-call return are proven otherwise.
 - Unchanged: `QAN-BL-INTEL-07` (not worked on); the AI cost audit not opened (§21.6 is its data); INTEL-SEMANTIC-REVIEW-01
   and the earlier Replay, analysis and map decisions untouched; Task 10 not started.
+
+### 21.10 The merge gate on `d5bd6c87`: the Product Owner's conditional authorization and the documented exceptions
+
+**Authority.** The Product Owner (2026-12-08), after reviewing the GitHub evidence on `d5bd6c87`:
+- verify locally that the return to the Conversation works and that the reply line appears;
+- correct the test's language and navigation if the problem is shown to be the harness's;
+- review the World gate's S-LAND, X-PAN-ZOOMED and X-PAN-AFTER-PINCH against earlier runs;
+- do not reopen Task 9.1 or the paid tests;
+- **if every remaining failure is shown to be the test environment's or the harness's, not the app's code, the merge is
+  authorized with documented exceptions; if a real app defect is shown, no merge before it is corrected;**
+- no new full CI cycle only for a harness correction; no FAIL or NOT TESTED is recorded as PASS.
+
+**CI on `d5bd6c87` (run 48054846756 and its siblings), as it is:**
+
+| Check | Result |
+| --- | --- |
+| API CI (verify-api, VAL-01), Mobile CI, Android, release builds, boot smokes | PASS |
+| iOS Targeted Gate, ITG-01 … ITG-09 | PASS; ITG-03 **PASS AFTER RECOVERY** (a `4008` at epoch 3, the one recorded exception); no `4005` |
+| iOS Targeted Gate, `ITG-T9` | **FAIL** (EX-T91-01) |
+| UI touch checks (separate; never a verdict) | UT-1 PASS, UT-2 PASS, **UT-3 FAIL** (EX-T91-02) |
+| iOS World gate, iPhone 17 en | PASS |
+| iOS World gate, iPhone SE / 16e en | **FAIL**: S-LAND, X-PAN-ZOOMED (EX-T91-03) |
+| iOS World gate, iPhone 17 ar | **FAIL**: X-PAN-AFTER-PINCH (EX-T91-03) |
+
+**EX-T91-01 — `ITG-T9` FAIL: the harness and the simulator's touch delivery, not the app.**
+- **What passed.** The proof server's REAL writer recorded the prepared action and the preference
+  (`host/t9-07-recorded.json`: a REPLAY with `part: choose`, `PROPOSED`, `UNRESOLVED`; `REPLY_LENGTH` `ALWAYS_BRIEF`
+  `PROPOSED`), and the reply was heard whole (`t9-06-played-out`).
+- **The language (the harness).** Every text the flow waits for is Arabic only. The simulator ran English (the band read
+  "Conversation, the call continues"), so even a drawn line could never match.
+- **The navigation (the simulator, below the app).** The flow tapped the band's door at 78, 86, on "‹ Conversation", 2:24
+  into the call. The flow's own simulator log covers the tap (12:48:26.873 – 27.343):
+  - backboardd took the touch-down (`contact 2 presence: touching`);
+  - it then skipped ten events of that path (`didn't see a previous touch down or range-in event for pathIndex:2;
+    skipping event`);
+  - when the synthetic digitizer detached, the contact was still `touching; locked`, and the path was cancelled
+    (`canceling paths`).
+
+  The app received a cancelled touch, so React Native's Pressable fired no `onPress`, and the reader stayed on the
+  Analysis (the hierarchy and the screenshot). This is the mechanism the INTEL-LIVE-01 record documents for runs 4 – 6,
+  for which the Product Owner made the functional cases touchless (2026-11-25).
+- **The app path, proven locally.** A component test over the real composition, owner and controller
+  (`s8b-06-cp3-call-composition`, "during a call the band's own control returns the Analysis to the Conversation; the
+  call goes on") passes. Negative control, by in-place revert: with the control's handler disconnected it fails
+  (`Unable to find … qandeel-depth-conversation`); restored, it passes. Android's system Back, which calls the same
+  `cross('CONVERSATION')`, was already covered (R1).
+- **The correction, prepared and not merged.** Branch `ci/itg-t9-harness-correction` (`ad33b437`; no pull request, so
+  no CI was started):
+  - the flow reads each text as one Arabic | English alternation, from `copy.ts`;
+  - the gate contract pins both languages and refuses a match-anything text (planted: the Arabic-only flow and a `.*`
+    text each fail it; the contract passes 9 / 9);
+  - the component test above.
+
+  The in-call navigation itself is not corrected. The Product Owner withdrew the one repeat of a dropped tap in favour of
+  touchless steps, and no touchless way to the Conversation exists without a validation seam into the depth composition.
+  That choice is the Product Owner's (`QAN-BL-CI-12`).
+- **What this does not prove.** Task 9's reply line has no iOS UI proof yet, in any of its three moments.
+
+**EX-T91-02 — `UT-3` FAIL: the harness.**
+- `UT-3` taps End on the second call (opened by `UT-2`'s tap, which G1.2 takes to the Analysis), then waits for the call
+  entry. The person's own End leaves them on the Analysis (J3), where the entry is never drawn. This is the expectation
+  ITG-04 corrected after run 45571644129.
+- The server ended that call `USER_ENDED`. It failed identically on `c953b3f0`. The UI touch checks change no exit
+  status by design.
+
+**EX-T91-03 — the World gate's three cases: the test environment, not the app.** `c953b3f0` → `d5bd6c87` changes no
+World file (`itg-t9-reply-line.yaml` and the proof world's forwarding only), and no World code is in this pull request.
+
+| Case (cell) | On `d5bd6c87` | The same World code on `c953b3f0` (run 48027334347) | Elsewhere |
+| --- | --- | --- | --- |
+| S-LAND (SE / 16e) | FAIL. Maestro's landscape expansion tap (`sl-lx`) timed out (`exit 124`), so the expansion was never asked for. Every placement check read "inside": the handle in landscape and in portrait again. | PASS | The same signature on #430's iPhone 17 en (`QAN-BL-CI-04`) |
+| X-PAN-ZOOMED (SE / 16e) | FAIL: measured 0, −35 for a 0, −60 drag; worst pair 26 pt; 5 pairs | PASS | The same five-star measurement (0, −35; worst 26 pt) on main `f86d817d` (run 47798808449) |
+| X-PAN-AFTER-PINCH (17 ar) | FAIL: median −106, 0 for −120, 0, as on passing runs; worst pair 72 pt. One pair (144 at 201, 475 → 151, 457) moved −50, −18 while the others moved −106, 0. | PASS | PASS in every other run compared where it ran (10 runs, 2026-12-05 … 08) |
+
+They fall within `QAN-BL-CI-04` (progress note added); no new item.
+
+**Verdict.** No real app defect was found. Every remaining failure is the test environment's (the simulator's touch
+delivery, Maestro timeouts, a pan measurement) or the harness's (`ITG-T9`'s language, `UT-3`'s expectation). Under the
+Product Owner's authorization, pull request #432 is merged with EX-T91-01 … 03. No case is recorded as PASS that did not
+pass. Task 9.1 is not reopened, the paid tests are not rerun, and Task 10 is not started.

@@ -354,6 +354,7 @@ This supersedes COSMOS-FINAL-01's backend trigger scope for the World Gate (COSM
 | `QAN-BL-VOICE-15` | Live Call: the 160-Token Answer Bound Cuts the Person's Meaning and Prepared Actions; a Malformed Tail Discards a Valid Earlier Action | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-16` | Live Call: a Resumed Connection Is Closed `4005 OVERLOADED` When the Phone's Resend Burst Queues Behind a Slow Database Answer | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-AI-10` | Replay / Video Action Field Shapes the Real Model Writes Are Refused: `part: recent with exchanges: N` as One Value, and `said` on `part: choose`; the Reply Announces a Replay That Is Not Prepared | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-CI-12` | iOS Targeted Gate `ITG-T9`: the Flow Reads Arabic Only on an English Simulator, Its In-Call Return to the Conversation Is a Synthetic Touch the Simulator Drops, and `UT-3` Waits for What J3 Never Draws | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 
 ---
 
@@ -4549,6 +4550,18 @@ The status is unchanged.
     says.
   - The iOS Replay gate's three lanes on the same head were also cancelled with no runner (EX-T9-01). That is runner
     capacity, not a test defect, so it is not admitted as an item and is not `QAN-BL-CI-06`'s.
+- **Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, the Product Owner's conditional merge
+  authorization, 2026-12-08; no field changed; [record §21.10](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md), EX-T91-03).**
+  On pull request #432's head `d5bd6c87` (run 48054846756), with no World file changed since `c953b3f0`, where all three
+  passed on both cells (run 48027334347):
+  - iPhone 17 en: PASS.
+  - iPhone SE / 16e en, S-LAND: FAIL. The landscape expansion tap's Maestro flow timed out (`exit 124`), so the
+    expansion was never asked for. Every placement check read "inside". It is the signature #430 had.
+  - iPhone SE / 16e en, X-PAN-ZOOMED: FAIL, measured 0, −35 for 0, −60 (worst pair 26 pt). It is the same five-star
+    measurement as main `f86d817d`'s SE run (47798808449).
+  - iPhone 17 ar, X-PAN-AFTER-PINCH: FAIL. The median was −106, 0 for −120, 0, as on passing runs; the worst pair was
+    72 pt, from one pair that moved −50, −18 while the others moved −106, 0.
+  - Recorded as exceptions, not waived. Pull request #432 was merged under the Product Owner's authorization with them.
 
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
@@ -7506,6 +7519,59 @@ Tombstoned under BG-08 ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL
 Admitted by `CALL-RELIABILITY-CLOSURE-01`'s closing change (2026-12-08; effective from the merge of its pull request,
 Draft #432). Nothing here authorizes implementation (BG-07).
 
+### `QAN-BL-CI-12` — iOS Targeted Gate `ITG-T9`: the Flow Reads Arabic Only on an English Simulator, Its In-Call Return to the Conversation Is a Synthetic Touch the Simulator Drops, and `UT-3` Waits for What J3 Never Draws
+
+- **Origin.** `CALL-RELIABILITY-CLOSURE-01` (`RECOVERY-01` Task 9.1): `ITG-T9`'s first run, the iOS Targeted Gate on
+  `d5bd6c87` (run 48054846756, 2026-12-08)
+  ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §21.10,
+  EX-T91-01 / 02). Admitted under BG-06 at the Product Owner's conditional merge authorization (2026-12-08), after the
+  identifier was checked free.
+- **Finding.**
+  - What passed. The proof server's REAL writer recorded the prepared action and the preference, and the reply was
+    heard whole.
+  - **The language.** Every text `itg-t9-reply-line.yaml` waits for is Arabic only. The simulator ran English.
+  - **The navigation.** The in-call door (`qandeel-depth-to-conversation`) is a synthetic touch during a live call, and
+    it was dropped. backboardd took the touch-down, skipped the path's next ten events and cancelled the path while it
+    was still touching. Pressable fired no `onPress`, and the reader stayed on the Analysis. It is the mechanism the
+    INTEL-LIVE-01 record documents for runs 4 – 6.
+  - **The app path is proven otherwise.** A component test over the real composition shows the band's control
+    returning the Analysis to the Conversation during an ACTIVE call, with the call going on. Its negative control
+    fails with the handler disconnected.
+  - **`UT-3`** (a separate touch check, never a verdict) waits for the call entry after an in-call End, which J3 leaves
+    on the Analysis. ITG-04 corrected the same expectation after run 45571644129. It failed on `c953b3f0` and
+    `d5bd6c87`; the server ended the call `USER_ENDED`.
+  - So Task 9's reply line has no iOS UI proof, in any of its three moments (in the call, after the end, the save).
+- **Prepared, not merged.** Branch `ci/itg-t9-harness-correction` (`ad33b437`; no pull request, no CI):
+  - each text is one Arabic | English alternation, from `copy.ts`;
+  - the gate contract pins both languages and refuses a match-anything text (two planted regressions caught);
+  - the component test above.
+- **Why not current work.**
+  - The Product Owner directed (2026-12-08) that no new full CI cycle be started for a harness correction.
+  - The navigation needs a decision this task cannot make. The Product Owner withdrew the one repeat of a dropped tap
+    in favour of touchless functional steps (INTEL-LIVE-01, 2026-11-25). No touchless way to the Conversation exists
+    without a validation seam into the depth composition.
+- **Anti-duplication.** Checked against:
+  - `QAN-BL-CI-04` (the World gate's Maestro hangs; a different gate);
+  - `QAN-BL-CI-11` (ITG-09's cleanup; tombstoned) and `QAN-BL-CI-01` … `CI-10`;
+  - `QAN-BL-VOICE-13` (a call-start defect);
+  - the INTEL-LIVE-01 record's touch-drop findings (recorded there, never admitted as an item).
+
+  None holds `ITG-T9`'s language, its in-call navigation or `UT-3`'s expectation.
+- **Owner.** `UNASSIGNED` — no owner is named, and none is invented (BG-02).
+- **Severity.** `MEDIUM`. The gate is red on every run that reaches `ITG-T9`, and the reply line has no iOS UI proof.
+  The server-side recording and the app's in-call return are proven otherwise.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.**
+  1. The Product Owner chooses the in-call navigation. Options include a validation-only, touchless way to the
+     Conversation, or one repeat of the door tap only when the flow's own backboardd log (which covers the tap) shows
+     the drop.
+  2. `UT-3` waits for what J3 draws.
+  3. The prepared branch lands with both.
+  4. An iOS Targeted Gate run shows `ITG-T9` PASS in all three phases.
+
+Admitted by `CALL-RELIABILITY-CLOSURE-01` at the Product Owner's conditional merge authorization (2026-12-08; effective
+from the merge of pull request #432). Nothing here authorizes implementation (BG-07).
+
 ---
 
 ## 7. Counts at this baseline
@@ -7514,18 +7580,24 @@ Draft #432). Nothing here authorizes implementation (BG-07).
 | --- | ---: |
 | `DEFERRED — OWNED` | 65 |
 | `VALIDATION — OPEN` | 10 |
-| `OPEN — UNASSIGNED` | 25 |
+| `OPEN — UNASSIGNED` | 26 |
 | `CLOSED — TOMBSTONE` | 55 |
-| **Total** | **155** |
+| **Total** | **156** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 78 |
-| `MEDIUM` | 67 |
+| `MEDIUM` | 68 |
 | `LOW` | 8 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`CALL-RELIABILITY-CLOSURE-01` (`RECOVERY-01` Task 9.1), at the Product Owner's conditional merge authorization,
+2026-12-08; effective from the merge of pull request #432):* 156 items (155 before). Admitted under BG-06 (1):
+`QAN-BL-CI-12` (`MEDIUM`, `OPEN — UNASSIGNED`). None tombstoned or re-owned; no severity changed. Counted mechanically
+from the §4 index, one row per ID (the four `OPEN-*` rows included): 65 / 10 / 26 / 55 by status, 2 / 78 / 68 / 8 by
+severity.
 
 *Recount (`CALL-RELIABILITY-CLOSURE-01` (`RECOVERY-01` Task 9.1), its closing change under the Product Owner's Final
 Closure Directive, 2026-12-08; effective from the merge of its pull request, Draft #432):* 155 items (154 before).
@@ -9985,7 +10057,9 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
   [Task 9 record](e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md) §19.4),
   discharged:**
   - C-1, the real-model Replay `said` check: run (record §21.3). Its finding is admitted as `QAN-BL-AI-10`.
-  - C-2 / BG-10, `ITG-T9`: added to the iOS Targeted Gate (record §21.4).
+  - C-2 / BG-10, `ITG-T9` ("run it, or a documented exception"): added to the iOS Targeted Gate (record §21.4). It ran on
+    `d5bd6c87` and FAILED on the harness, so C-2 is discharged by the documented exception EX-T91-01, not by a pass
+    (record §21.10). The reply line's iOS UI proof is `QAN-BL-CI-12`'s.
 - **Admitted (BG-06):** `QAN-BL-AI-10` (`MEDIUM`, `OPEN — UNASSIGNED`): two Replay field shapes the real model writes
   are refused; safe, but the reply announces a Replay that is not prepared.
 - **Not admitted, with the reason:** the 320 + 704 value is a governed trial setting, not a deferral. The iOS World
@@ -9993,7 +10067,14 @@ branch `map/live-knowledge-motion-01`, not pushed; effective from the merge of i
   `QAN-BL-CI-04`'s existing scope (Maestro hangs leave cases NOT TESTED), so no new item.
 - **Unchanged:** `QAN-BL-INTEL-07` (`INTEL-SEMANTIC-REVIEW-01`), an independent CRITICAL release blocker, not worked on;
   every other item keeps its status, severity and owner.
-- **Index after this change: 155 items; 65 / 10 / 25 / 55 by status, 2 / 78 / 67 / 8 by severity.**
+- **The merge gate (the Product Owner's conditional authorization, 2026-12-08; record §21.10).** On `d5bd6c87`:
+  - API CI and Mobile CI passed; ITG-01 … 09 passed (ITG-03 after its one recorded recovery).
+  - The remaining failures are the test environment's or the harness's, and no app defect was found:
+    - EX-T91-01 `ITG-T9`;
+    - EX-T91-02 `UT-3`;
+    - EX-T91-03, the World gate's S-LAND, X-PAN-ZOOMED and X-PAN-AFTER-PINCH (`QAN-BL-CI-04`, progress note).
+  - Admitted under BG-06: `QAN-BL-CI-12` (`MEDIUM`, `OPEN — UNASSIGNED`).
+- **Index after this change: 156 items; 65 / 10 / 26 / 55 by status, 2 / 78 / 68 / 8 by severity.**
 
 ## 8. What is deliberately not in this backlog
 
