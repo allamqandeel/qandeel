@@ -1,5 +1,11 @@
 # QANDEEL RECOVERY-01 Task 9 — Identity, Capability Awareness & Personal Adaptation: Implementation Record v1
 
+**Status (post-merge; recorded by Task 9.1 under the Product Owner's Directive v1.4 §9, 2026-12-08):** `MERGED VIA PR #431 AS
+c5e4dd8a (2026-12-08) — NOT DEPLOYED — NOT REOPENED — C-3 COPY GATE (51 ROWS) ACCEPTED — C-1 (THE REPLAY `said` REAL-MODEL
+CHECK) AND C-2 / BG-10 (`ITG-T9`) OWNED BY TASK 9.1, NOT RUN — ITG-09 FAIL KEPT (EX-T9-05; CHECKER FALSE NEGATIVE, `QAN-BL-CI-11`)`.
+The post-merge reconciliation is §19. The status lines below are the pre-merge history and are kept as written; nothing
+not executed is recorded as passed.
+
 **Status (closure preparation):** `FINAL CLOSURE PREPARATION DONE — R3a CORRECTED IN THE WRITER (LOCAL PROOF; THE REAL-MODEL CHECK
 BLOCKED BY THE USD 0.10 CAP) — FIX-4 EVIDENCE MAPPED — CI EXCEPTIONS EX-T9-01 … 03 APPROVED — COPY GATE OPEN (51 ROWS) — BG-10 PROCEDURE PREPARED, NOT RUN —
 NOT CLOSED

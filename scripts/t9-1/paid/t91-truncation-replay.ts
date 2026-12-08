@@ -48,6 +48,9 @@ for (const line of readFileSync(join(v13Dir, 'luna-texts.jsonl'), 'utf8').split(
   v13Texts.set(`${String(row.conv)}#${String(row.k)}`, row);
 }
 
+/** v1.3's warm first-text p95 was 0.79 s; a stream slower than this to its first event is replayed from here. */
+const FIRST_TEXT_NORMAL_MS = 500;
+
 const request: ModelRouterRequest = {
   task: 'CONVERSATIONAL_RESPONSE', path: 'FAST', complexity: 'LOW', behavioralGuidance: 'replay', context: [{ role: 'USER', content: 'replay' }],
   locale: 'ar', modality: 'TEXT', latencyBudgetMs: CALL_CONTEXT_POLICY.latencyBudgetMs, costBudget: 'LOW', safetyLevel: 'STANDARD',
@@ -61,17 +64,25 @@ async function main(): Promise<void> {
   try {
     for (const r of recorded) {
       if (r.skipped || r.events.length === 0) { rows.push({ source: r.source, skipped: r.skipped ?? 'no-events', error: r.error }); continue; }
-      // The recorded stream, with its own timing: headers when the provider sent them, then each event at its own time.
-      const headersAfterMs = Math.max(0, Math.min(r.headersMs ?? r.events[0]!.t, r.events[0]!.t));
+      // The recorded stream, with its own timing: headers when the provider sent them, then each event at its own time. The
+      // CONTENT decision (speech bound, stall, message end, release guard) is what this replay judges; a stream whose first
+      // text came later than FIRST_TEXT_NORMAL_MS (the process's cold first requests) has only that first wait shifted to it
+      // - every later gap is kept as recorded - and its real first-text time is reported beside the outcome, not hidden.
+      const recordedFirst = r.events[0]!.t;
+      const shift = recordedFirst > FIRST_TEXT_NORMAL_MS ? recordedFirst - FIRST_TEXT_NORMAL_MS : 0;
+      const headersAfterMs = Math.max(0, Math.min(r.headersMs ?? recordedFirst, recordedFirst) - shift);
       const steps: LoopbackStep[] = [];
       let at = headersAfterMs;
-      for (const { t, event } of r.events) {
+      for (const { t: recordedT, event } of r.events) {
+        const t = recordedT - shift;
         if (t > at) steps.push({ waitMs: t - at });
         at = Math.max(at, t);
         steps.push({ event });
       }
       server.reset();
       server.next({ kind: 'stream', headersAfterMs, steps });
+      // A second request (a retry) has no recording: it is refused, never answered by the loopback's default reply.
+      server.next({ kind: 'status', status: 503 }, { kind: 'status', status: 503 });
       const settled: AiProviderCallSettleRecord[] = [];
       const accounting = new AiProviderCallAccounting({ begin: async () => undefined, settle: async (record) => { settled.push(record); } });
       const router = OpenAIModelRouter.forLiveCall(new TelemetryService(new CorrelationService()), accounting, server.fetch);
@@ -94,13 +105,13 @@ async function main(): Promise<void> {
         heardChars: [...heard].length, endedMs,
         action: result?.kind === 'COMPLETE' ? (result.intents.action?.kind ?? null) : null,
         rejectedActions: result?.kind === 'COMPLETE' ? result.intents.rejectedActions : null,
-        ledger: settled.map((s) => `${s.outcome}/${s.end?.termination ?? '-'}`),
+        ledger: settled.map((s) => `${s.outcome}/${s.end?.termination ?? '-'}`), requests: server.requests.length,
       };
       const before = v13Turns.get(r.source);
       const beforeText = v13Texts.get(r.source);
       const v13 = before ? { outcome: before.outcome, failure: before.failure, heardChars: before.heardChars, intent: before.intent ?? null } : null;
       rows.push({
-        source: r.source, v13MaxOutput: 160, v14MaxOutput: OPENAI_LIVE_CALL.maxOutputTokens, provider: { status: r.status, incomplete: r.incomplete, outputTokens: r.outputTokens, deltaCount: r.deltaCount, maxGapMs: r.maxGapMs, firstDeltaMs: r.firstDeltaMs, totalMs: r.totalMs },
+        source: r.source, firstEventShiftedMs: shift, v13MaxOutput: 160, v14MaxOutput: OPENAI_LIVE_CALL.maxOutputTokens, provider: { status: r.status, incomplete: r.incomplete, outputTokens: r.outputTokens, deltaCount: r.deltaCount, maxGapMs: r.maxGapMs, firstDeltaMs: r.firstDeltaMs, totalMs: r.totalMs },
         v13, v14,
       });
       texts.push(JSON.stringify({ source: r.source, v13Heard: beforeText?.heard ?? null, v13Intent: beforeText?.intent ?? null, v14Heard: heard, v14Action: result?.kind === 'COMPLETE' ? result.intents.action ?? null : null }));

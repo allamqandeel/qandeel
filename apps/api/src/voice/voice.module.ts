@@ -16,7 +16,7 @@ import { LiveCallAttentionBinding } from './call-turn/live-call-attention.port';
 import { LIVE_CALL_RECOGNITION, LIVE_CALL_SYNTHESIS_ROUTE, LiveCallTurnEngine } from './call-turn/live-call-turn.engine';
 import { liveCallFetch, liveCallWarmUp } from '../http-transport/live-call-keep-alive-fetch';
 import { LIVE_CALL_PROVIDER_WARM_UP, type LiveCallProviderWarmUp } from './call/live-call-warm-up';
-import { liveCallProviderOrigins } from './live-call-provider-origins';
+import { replyBrainOrigin } from '../model-router/reply-router.factory';
 import { LiveCallTruthController } from './call/live-call-truth.controller';
 import { LiveCallRepository } from './call/live-call.repository';
 import { LiveCallService } from './call/live-call.service';
@@ -164,7 +164,15 @@ import {
     // files; null while they are NOT_INSTALLED.
     { provide: LIVE_CALL_FAILURE_LINE, useFactory: () => callFailureLine(loadCallRecoveryLines()) },
     // RECOVERY-01 Task 9.1 v1.4 §5: the call's provider connections are opened when a call starts (no paid request).
-    { provide: LIVE_CALL_PROVIDER_WARM_UP, useFactory: (): LiveCallProviderWarmUp => () => void liveCallWarmUp(liveCallProviderOrigins(process.env)) },
+    // Task 9.1 v1.4 §5: a call that begins or resumes warms the selected brain's origin and, when bound, the speech origin
+    // (read when the call begins, like the router: composing it reads nothing; a failure is the warm-up's alone).
+    {
+      provide: LIVE_CALL_PROVIDER_WARM_UP,
+      useFactory: (): LiveCallProviderWarmUp => () => {
+        const speech = loadVertexSpeechConfig();
+        void liveCallWarmUp([replyBrainOrigin(), ...(speech.projectId ? [speech.baseUrl] : [])]);
+      },
+    },
     LiveCallTurnEngine,
     { provide: LIVE_CALL_SPEECH_SINK, useExisting: LiveCallTurnEngine },
     LiveCallService,

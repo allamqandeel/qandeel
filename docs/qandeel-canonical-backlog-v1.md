@@ -4802,6 +4802,13 @@ and before Task 10; status `OPEN — UNASSIGNED` → `DEFERRED — OWNED`. Sever
 
 *Progress note (`CALL-RELIABILITY-CLOSURE-01`, `RECOVERY-01` Task 9.1, Directive v1.2, 2026-12-08; local only, not pushed; not a disposition):* the elapsed speech recovery was measured on the production route (the real adapter, admission, bounds and pauses against a loopback provider; [record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §18.6). In every injected case the recovery line arrived 1.0 – 4.3 s after the reply's text, inside §17.3's theoretical 9.42 s, because a timed-out request is never retried. A breaker opened by repeated failures makes the next reply say the line at once, with no provider request. No call was left silent or stranded. Status unchanged; the paid validation stays unauthorized.
 
+*Progress (Task 9.1 Directive v1.4, 2026-12-08; [Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §20.2):* the real provider answered `429` for the first time in these runs, 9 of 68 speech requests in bursts on long replies.
+- **Real-provider PASS: bounded backoff and the recovery line.** In C01#6, five `429`s were recovered within the reply.
+  In C05#8, four were not recovered; the approved recovery line played, with no silent loss, the breaker stayed closed,
+  and no retry storm occurred.
+- **NOT TESTED:** Retry-After, because none was sent.
+- **Still open:** pacing speech requests against the per-minute quota.
+
 ### `QAN-BL-MOB-06` — Replay Stage Residual Stalls: 0 – 2 Stage Stalls of 66.6 – 99.9 ms per Playthrough on HONOR During Audio Playback (H-6, Cause Not Established)
 
 - **Title / Finding:** on HONOR ALI-NX1 (the CP2-A.1 corrected build `5417d12f`), the Replay's COSMOS stage layer shows
@@ -7325,6 +7332,18 @@ this task's head (no CI is authorized now).
 Admitted by `CALL-RELIABILITY-CLOSURE-01`'s integration with main `c5e4dd8a` (2026-12-08; local, effective from the merge
 of its pull request). Nothing here authorizes implementation (BG-07).
 
+*Progress (Directive v1.4, 2026-12-08; [Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §20.1; effective from the merge of the task's pull request):* the
+structural correction is implemented. A reply is one message: it ends at a protocol delimiter, at the end of an intent
+block, or at glued markup residue. Nothing after the end is heard or executed, and a validated action is no longer
+discarded by a malformed tail.
+- **Local:** over 310 captured replies at three chunkings, protocol text in heard went from 2 to 0 and the actions kept
+  from 18 to 20.
+- **Real provider:** PASS on the affected stage. Across 16 truncation streams plus 18 combined Luna → Gemini turns, no
+  internal text was heard, and C05#4 prepares `SHARED_WORLD_INVITE`.
+
+The exit criteria are met on the branch. The status stays `DEFERRED — OWNED` until merge. Whether the item blocks
+release is the Product Owner's decision.
+
 ### `QAN-BL-VOICE-15` — Live Call: the 160-Token Answer Bound Cuts the Person's Meaning and Prepared Actions; a Malformed Tail Discards a Valid Earlier Action
 
 - **Origin.** `CALL-RELIABILITY-CLOSURE-01`, Authorization v1.3 §4 and Addendum v1.3-A §3
@@ -7347,6 +7366,18 @@ of its pull request). Nothing here authorizes implementation (BG-07).
 
 Admitted by `CALL-RELIABILITY-CLOSURE-01`'s integration with main `c5e4dd8a` (2026-12-08; local, effective from the merge
 of its pull request). Nothing here authorizes implementation (BG-07).
+
+*Progress (Directive v1.4, 2026-12-08; [Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §20.2):* the Product Owner set 320 speech tokens as a trial value.
+- **Implemented.** Speech is bounded at 320 tokens, and a separate 704-token action reserve brings the provider bound to
+  1 024, inside the frozen QIR-004 FAST budget. Stall is distinguished from progress, and a validated action is kept.
+- **Real-provider results.** 7 of 8 meaning-loss cases now complete in at most 4.0 s. C01#6 is still cut by the speech
+  bound. 5 action cases are NOT TESTED because the model wrote no marker.
+- **New evidence for the decision.**
+  - One "longer answer" took 84 s of speech: 909 characters in 18 segments.
+  - Long replies met Gemini TTS `429` bursts: 9 of 68 speech requests. One reply ended on the recovery line
+    (`QAN-BL-VOICE-10`).
+- **Open.** The status stays `DEFERRED — OWNED`. The 320-token value is not made permanent; deciding it is the Product
+  Owner's call.
 
 ### `QAN-BL-VOICE-16` — Live Call: a Resumed Connection Is Closed `4005 OVERLOADED` When the Phone's Resend Burst Queues Behind a Slow Database Answer
 
@@ -7373,6 +7404,14 @@ of its pull request). Nothing here authorizes implementation (BG-07).
 
 Admitted by `CALL-RELIABILITY-CLOSURE-01`'s integration with main `c5e4dd8a` (2026-12-08; local, effective from the merge
 of its pull request). Nothing here authorizes implementation (BG-07).
+
+*Progress (Directive v1.4, 2026-12-08; [Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §20.3):* corrected locally, without raising any bound.
+- Control and audio are admitted under separate bounds. Audio is bounded by time — the resend window plus two database
+  answers at the RPC timeout, 12 s — and by 512 KB.
+- The periodic lease renewal is awaited beside the inbox.
+- Local fault-injection PASS covers five properties: no avoidable termination, no loss, no duplicates, a still-bounded
+  queue, and no cross-call interference.
+- The status stays `DEFERRED — OWNED` until a reconnect under load is proven on the iOS simulator.
 
 ---
 

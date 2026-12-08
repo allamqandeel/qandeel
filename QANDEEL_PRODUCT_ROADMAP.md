@@ -1,5 +1,10 @@
 # QANDEEL — Product Roadmap
 
+> **2026-12-08, `RECOVERY-01` — status only; no sequencing change.**
+> - Task 9 was merged via PR #431 as `c5e4dd8a`.
+> - Task 9.1 (`CALL-RELIABILITY-CLOSURE-01`) is in progress under the Product Owner's Directive v1.4 ([record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §20). It is a Draft pull request, not merged, and it must be completed before Task 10.
+> - Task 10 is not started.
+
 > **2026-12-07, `RECOVERY-01` — Task 9's final closure preparation done (record §18), waiting for the Product Owner's closure decisions C-1 … C-4 and the merge (status only; no sequencing change).**
 > 1 – 8: Tasks 1 – 8 CLOSED / MERGED (Task 8, `VOICE-RECOVERY`, through pull request #430 as `f86d817d`).
 > 9. Task 9 — **Identity, Capability Awareness & Personal Adaptation**: implemented under the Implementation Directive v1.0 (2026-12-07) on one Draft pull request ([record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md)). It waits for the Product Owner's Copy Gate, the authorization of its bounded paid validation (planned, not run) and decisions D-T9-1 … D-T9-4; it merges only on the Product Owner's explicit authorization. *v1.1 (same day):* the decisions were made and the Corrective & Completion round is implemented, with the paid validation run (USD 0.064891 of 0.10). It still waits for the Copy Gate, the limitations it names and the iOS / BG-10 decision; not closed, not merged. *v1.2 (same day):* the five targeted fixes of the Final Targeted Correction & Acceptance Directive are implemented and a targeted paid run made (cumulative USD 0.078927 of 0.10); it waits for the Copy Gate delta, the iOS / BG-10 decision and the merge decision; not closed, not merged.

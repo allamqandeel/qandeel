@@ -1,6 +1,10 @@
 # QANDEEL RECOVERY-01 Task 9.1 — `CALL-RELIABILITY-CLOSURE-01`: Implementation Record v1
 
-**Status:** `LOCALLY INTEGRATED WITH MAIN c5e4dd8a / REAL-PROVIDER VALIDATION STOPPED BY §8 (INTEGRITY: QAN-BL-VOICE-14) — NOT PUSHED — NOT MERGED — NOT CLOSED` (2026-12-08; Authorization v1.3 and Addendum v1.3-A in §19; Directive v1.2 in §18; earlier rounds in §17).
+**Status (Directive v1.4, 2026-12-08; §20):** `VOICE-14 / 15 / 16, §4 AND §5 IMPLEMENTED — VOICE-14 REAL-PROVIDER PASS — PAID VALIDATION
+STOPPED AT §7 STEP 6 (turn-never-ended:C01#6, AN 84 s REPLY; NO OUTPUT-INTEGRITY FAILURE) — USD 0.528733 OF 2.00 — PUSHED, ONE
+DRAFT PULL REQUEST, CI AND THE COMBINED iOS GATE ON IT — NOT MERGED — NOT CLOSED`.
+
+**v1.3 status (history):** `LOCALLY INTEGRATED WITH MAIN c5e4dd8a / REAL-PROVIDER VALIDATION STOPPED BY §8 (INTEGRITY: QAN-BL-VOICE-14) — NOT PUSHED — NOT MERGED — NOT CLOSED` (2026-12-08; Authorization v1.3 and Addendum v1.3-A in §19; Directive v1.2 in §18; earlier rounds in §17).
 
 This is a candidate record. It is not a closure (BG-09). Nothing in it binds until the Product Owner accepts it and the
 change is integrated after Task 9.
@@ -1370,3 +1374,297 @@ moment.", 5 takes each, candidates only) is phase B and was stopped by §8. No p
     remaining caps;
   - CI and the combined iOS run (§19.9);
   - the push and the pull request.
+
+## 20. Directive v1.4 — corrective execution (2026-12-08)
+
+**Authority.**
+- The Product Owner's *Task 9.1 CALL-RELIABILITY-CLOSURE-01 — PO Decision & Corrective Execution v1.4* (2026-12-08):
+  - correct `QAN-BL-VOICE-14`, `QAN-BL-VOICE-15` (320 tokens as an evaluable trial value) and `QAN-BL-VOICE-16`;
+  - bound the capability read (§4) and warm the provider at call start (§5);
+  - verify locally before paying (§6), then resume real-provider validation on the SAME ledger in a fixed order, stopping
+    if integrity fails (§7);
+  - keep ITG-09 unweakened (§8); show Task 9's true post-merge state (§9);
+  - push, open a Draft pull request, and run CI and the combined iOS gate (§10).
+- **Not authorized and not done:** a merge, a deployment, a new budget or ledger reset, a provider change, and Task 10.
+- **Evidence (outside the repository):** `E:\QANDEEL_REPORTS\CALL-RELIABILITY-CLOSURE-01\v1.4\`, made of:
+  - `integrity\`, the 310-reply corpus before and after;
+  - `paid\`, the stages and the SSE replay;
+  - `sim\`, the simulated rehearsals.
+
+  The one ledger is still `…\v1.3\paid\paid-ledger.json`, and its copy at the v1.3 stop is `paid\ledger-at-v1.3-stop.json`.
+  Synthetic conversations only.
+
+### 20.1 `QAN-BL-VOICE-14` — the reply is one message (§1)
+
+- **Root cause.** The intent parser and the release guard treated everything after a valid action line as more reply
+  text. The provider's own channel tokens were therefore released as sentences and spoken:
+  - a closing role token, followed by its reasoning (`[[/assistant]] (analysis: …`);
+  - a pipe-delimited channel token (`|final`).
+
+  Because the parser then saw a second, unclosed `[[speech:`, the whole reply ended `MARKUP_MALFORMED`, and the VALID
+  earlier action was discarded with it.
+- **Correction (structural; no word list; nothing in the prompt changed).** Rule 5 of the intent parser: a reply is ONE
+  message. It ends at the first of three things:
+  - a protocol delimiter (`[[/` + letter, or `<|` + letter);
+  - the end of an intent block, followed by anything but another intent line;
+  - glued markup residue.
+
+  After the end, nothing is heard, spoken or read, and an action line found there is counted as rejected, never
+  executed. An action is executed only when its line is complete and validated. A malformed tail after a validated
+  action no longer discards it. The release guard holds a possible delimiter until it is decided, and both routers stop
+  at `MESSAGE_END`. Luna's thinking and speech are not restricted: this corrects how the application handles the
+  output, not the model.
+- **Local proof (§6).** The 310 captured real replies (v1.3 phase A and phase B) were replayed through the production
+  parser and guard at delta sizes 1, 4 and 16:
+
+  | Measure | Before | After |
+  | --- | --- | --- |
+  | Protocol text in heard | 2 (C04#7, C05#4) | **0** |
+  | Results that differ between chunkings | 0 | 0 |
+  | Actions kept | 18 | **20** (C05#4 `SHARED_WORLD_INVITE`, C04#7 `OPEN_INTRODUCTIONS`) |
+  | Heard text equal to the Replay text | 310 / 310 | 310 / 310 |
+
+  306 of 310 replies are byte-identical. In the other two (C03#3, C04#8), the same action is kept and only the internal
+  tail is gone.
+- **Real provider (§7 step 1).** Real-provider PASS:
+  - **The 16 integrity and truncation cases.** The v1.3 request bodies were sent again (stage `truncation`, USD 0.003345)
+    and each recorded SSE stream was replayed through the production router (`t91-truncation-replay.ts`, below).
+    0 protocol text in heard; C05#4 → 99 characters + `SHARED_WORLD_INVITE`; C04#7 → 134 characters + `OPEN_INTRODUCTIONS`;
+    C05#7 keeps `PUBLIC_DRAFT`.
+  - **The combined Luna → Gemini Cruz path.** C05 (12 turns) and C01 (6 turns): 0 markup in heard, in a speech request
+    or in a commit; heard is always a prefix of the released text. **C05#4 now speaks its reply and prepares the Shared
+    World** (332 characters, `SHARED_WORLD_INVITE`).
+- **The SSE replay's timing.** When a recorded stream's first event came later than 500 ms (the process's cold
+  requests: C05#4 2 599 ms, C04#7 1 740 ms, C04#4 948 ms, C03#7 839 ms), only that first wait is shifted to 500 ms. Every
+  later gap is replayed as recorded, and the real first-event time is reported beside the outcome
+  (`firstEventShiftedMs`). Without the shift, the router's 2 s first-token deadline retried, and a retry has no
+  recording. A second request is now refused with 503 and never answered by the loopback's default reply. Each of the
+  16 replays made exactly one request.
+
+### 20.2 `QAN-BL-VOICE-15` — dynamic completion (§2)
+
+- **Correction.** `LiveReplyCompletion` sets four bounds:
+  - **Speech:** a bound of 320 tokens (the PO's trial value), cut at a sentence boundary.
+  - **Action reserve:** a separate 704 tokens, so a prepared action never competes with speech.
+  - **Provider maximum:** 1 024, which equals the frozen QIR-004 FAST output reserve. The v1.4 first draft's
+    320 + 1 000 broke QIR-004's budget invariant (26 320 > 26 024). The reserve was therefore fitted to the frozen
+    budget: the longest action line in 310 replies is 919 characters, about 385 tokens. The contract was not raised.
+  - **Timing:** a stall bound of 1.5 s, distinct from progress; a 15 s ceiling; the 2 s first-token deadline; the 5 s
+    budget, which gates only a retry's start. No retry loop: one retry, only before any text.
+
+  One rule, `decideStoppedStream`, is shared by both routers.
+- **Before / after** on the same 16 bodies (real provider, the production router):
+
+  | Case group | v1.3 (160) | v1.4 (320 + reserve) |
+  | --- | --- | --- |
+  | The 8 meaning-loss cases | 8 `WITHHELD_TAIL` | **7 COMPLETE** (C02#3, C02#5, C03#3, C05#8, C06#5, C09#2, C09#5); C01#6 still cut by the speech bound (566 output tokens wanted; 819 characters heard, a sentence end) |
+  | The truncated draft / action cases | 4 `PUBLIC_DRAFT` cut; C05#4's action lost | C05#7 keeps `PUBLIC_DRAFT`; C05#4 and C04#7 keep theirs. C04#4, C04#5, C03#7, C08#9 and C08#10 wrote no action marker in this run, so it is **NOT TESTED** for them (a model choice; nothing was cut) |
+  | Whole reply (generation) | ≤ 1.9 s at 160 | Complete replies end ≤ 4.0 s (C09#2: 881 characters, 4 017 ms); C01#6's speech bound at 4 031 ms. All are inside 5 s |
+
+- **Free diagnostic (v1.3 bodies at 480 tokens, already paid in v1.3).** 8 of 70 "longer answer" replies exceed 160
+  tokens; 3 exceed 320 (C01#6 and C03#3 at 480 or more; C04#4 at 388).
+- **What the trial value means for a call (evidence for the PO; §2 "no permanent increase without the evidence").**
+  - **C01#6 on the real combined path** (the "longer answer" line): 909 characters, 18 speech segments, **84 s of
+    spoken audio**.
+  - **Gemini TTS rate limit.** Long replies make speech requests in bursts. In C05#8 (589 characters, 13 segments) the
+    14th speech request within about 55 s was answered `429` four times. The adapter's bounded backoff retried, then
+    the call played the CALL-R-01 recovery line (`WITHHELD_TAIL`, heard 527 of 589, no silent loss). In C01#6, five
+    `429`s were recovered by backoff, and all 909 characters were heard.
+  - Across the two combined runs, 9 of 68 speech requests were answered `429` (0 of 92 in v1.3 at 160 tokens).
+  - **The 320-token value is NOT made permanent.** That decision is the PO's, on this evidence.
+
+### 20.3 `QAN-BL-VOICE-16` — the `4005 OVERLOADED` (§3)
+
+- **Root cause (§19.7).** One bound, `frameBurst` (150 items), counted control messages and audio frames together
+  behind one database answer. A resume's resend (about 100 frames) left about 1 s of margin.
+- **Correction (the bound is derived, not raised).** Control and audio are admitted under separate bounds:
+  - Control stays at `frameBurst`.
+  - Audio is bounded by time: the resend window plus two database answers at the server's RPC timeout, that is
+    2 000 + 2 × 5 000 = 12 000 ms. It is also bounded at 512 KB.
+
+  The periodic lease renewal is awaited BESIDE the inbox, so audio is taken in real time while it waits. Only its
+  consequence is enqueued, and it is checked against the epoch. The constants are server-only
+  (`LIVE_CALL_ADMISSION`). The frozen `LIVE_CALL_LIMITS` shared with the phone is unchanged (its contract pins it).
+- **Fault injection (Local fault-injection PASS; 6 tests).** The in-memory authority's `hold(op)` delays activation,
+  renewal, resume or write.
+
+  | Invariant | Test |
+  | --- | --- |
+  | No avoidable termination | 6 s of live audio behind a late activation, with no 4005 |
+  | Bounded queue, no retry storm | three slow renewals in a row, one renewal at a time |
+  | No silent loss, no duplicates | resume after a slow resume, with the resend and live audio: nothing lost, nothing stored twice |
+  | Still bounded | frame 601 behind a held activation: OVERLOADED, once, and the call recoverable |
+  | No cross-call interference | two concurrent calls: one refused under its own pressure, the other complete |
+
+  The `4005` under real host pressure is proven only on the iOS gate (§20.9).
+
+### 20.4 §4 — the bounded capability read
+
+- **Correction.** `CallCapabilityRead.forTurn` gives each turn's capability read its own outcome:
+  - **Bound:** 250 ms. Evidence: the healthy read's p95 is 1.3 to 2.6 ms, and the pre-provider stage's p99 is 8 ms.
+  - **On FAILED or late:** the last-known-good reading is used only if it is valid (a decoded READ), recent (at most
+    30 s old) and safe (the same verified person and the same conversation). Otherwise the turn is UNREAD: every gated
+    capability is UNKNOWN, never AVAILABLE.
+  - **On REFUSED:** a 401 / 403 or an invalid answer gives UNREAD and drops the kept reading. The cache never stands in
+    for a permission.
+  - **Late answers:** a late answer still refreshes or drops the kept reading.
+  - **Size:** at most 512 people are kept.
+
+  The source (`READ` / `LAST_KNOWN_GOOD` / `UNREAD`) travels in the turn's context. A prepared action is still
+  re-validated when it is opened. Nothing is logged.
+- **Local PASS (12 tests).** Covers normal, slow, failing, refused, stale, another conversation, recovery after a late
+  answer, and the LRU bound, plus 2 reply-service tests in which a slow read no longer delays the first release.
+  Real-provider: all 18 combined turns read `READ`. Slow and failing reads are NOT TESTED on the real Data API.
+
+### 20.5 §5 — the provider warm-up at call start
+
+- **Evidence.** v1.3's only first-token stalls were the process's first requests, and the cold first text was about
+  1 s.
+- **Correction.**
+  - **The request.** One unauthenticated `HEAD /` per https origin (the brain, plus Vertex when a project is set), sent
+    over the call's keep-alive agent.
+  - **Limits.** At most once per 20 s per origin; never awaited; failures swallowed.
+  - **When.** Fired after a call begins and after it resumes, never before HELLO.
+  - **What it does not do.** No paid request, no added delay, no provider change.
+  - **Placement.** It is bound only in `VoiceModule`, so `voice/call` imports no provider. The brain's origin comes from the
+    one selection (`replyBrainOrigin`, beside `replyRouterFor`), and the speech origin from the Vertex configuration.
+    Nothing under `voice/` reads the environment, which keeps the S8B-02 contract.
+  - **A contract break, found and corrected.** The first v1.4 placement (`voice/live-call-provider-origins.ts`) read
+    `process.env` and imported the Vertex configuration. That broke the S8B-02 voice foundation contract, and with it
+    the forward-safety mirror (8 tests). It was moved as above, and no contract was changed.
+- **Local PASS (7 tests).** The socket is reused by the next request; a throwing warm-up never reaches the call; the
+  origin follows the one brain selection, and an unselected brain warms nothing.
+  Real-provider: **NOT TESTED**, because the harness builds its own call, outside `VoiceModule`.
+- **Observation.** The first turn of each combined run had first audio at 5.0 to 6.0 s although its text was ready by
+  1.5 s. The speech request's own first byte was at most 1.0 s, so the gap is consistent with the process's first
+  Vertex access token, which a connection warm-up does not cover. It is measured, not changed.
+
+### 20.6 §6 — local verification before paying
+
+| Check | Result |
+| --- | --- |
+| SSE replay through the production router (16 recorded real streams) | PASS: 1 request each; outcomes above |
+| Integrity corpus, 310 replies × 3 chunkings | PASS (§20.1) |
+| Actions, completion, back-pressure, capability, warm-up | the specs above, PASS |
+| Replay `said` (22 streams through the guard, shim and runner, simulated) | PASS (the stand-in is not a model) |
+| Barge-in | unchanged paths; C05#10 on the real path: applied, 0 packets after |
+| Forward safety | §20.10 |
+
+The old tree-equivalence argument (§19.1) is not used as proof for v1.4: every affected suite was rerun on the v1.4 tree.
+
+### 20.7 §7 — the paid validation, and the stop
+
+**Ledger.** It is the same file and was not reset:
+- The guard wrote `RESUMPTION_V14`, once, at attempt 402. It records the authority, the halt it resumed from, the prior
+  and new caps, and the settled amounts at resumption.
+- `haltHistory` keeps the v1.3 halt (`stop:integrity:C05:markup-in-heard:4`, attempt 402).
+- **Phase-cap redistribution** was documented in the guard before execution. Total attempts are unchanged. Luna attempts
+  went from A 300 / B 150 to A 330 / B 120; USD subcaps stayed at A 0.75 / B 1.25; the hard cap stayed at 2.00.
+
+| | Phase A | Phase B | Total |
+| --- | --- | --- | --- |
+| Settled at v1.3's stop | 0.035719 | 0.269579 | 0.305297 |
+| Settled now | 0.039064 | 0.489669 | **0.528733 of 2.00** |
+| Remaining | 0.710936 | 0.760331 | **1.471267** |
+| Attempts | Luna 289 / 330 | Luna 55 / 120; speech 160 / 400 | 504 |
+
+The v1.4 runs were:
+
+| Run | Requests | Cost (USD) |
+| --- | --- | --- |
+| `truncation-v14` | 16 Luna | 0.003345 |
+| `combined-v14-c05` | 12 Luna + 40 speech | 0.126387 |
+| `combined-v14-c0102` | 6 Luna + 28 speech | 0.093703 |
+
+Guard refusals: 0. No hidden requests.
+
+**Order and results:**
+
+| §7 step | Result |
+| --- | --- |
+| 1. C05#4 and the integrity cases | **Real-provider PASS** (§20.1) |
+| 2. Truncation | **Real-provider PASS** for 7 of 8 meaning cases and the kept actions; C01#6 PARTIAL (speech bound); the 5 marker-less action cases NOT TESTED (§20.2) |
+| 3. C03 ∥ C04 (fairness) | **NOT RUN** |
+| 4. CALL-R-01 and the English line | **NOT RUN** (the recovery line itself played correctly on the real path in C05#8) |
+| 5. Replay `said` (22 streams) | **NOT RUN** |
+| 6. Combined Luna → Gemini | **PARTIAL:** C05 12 / 12 and C01 6 / 6 clean; C02 NOT RUN |
+| 7. Arabic and Cruz | **PARTIAL:** 18 Egyptian Arabic turns on Cruz; no English call turn ran |
+
+**The stop.** The combined run halted on the harness's own integrity condition `turn-never-ended:C01#6` (attempt 504;
+`halted.B` in the ledger):
+- The condition is "a reply's playout has not ended 60 s after it began". C01#6 is the "longer answer" line: 909
+  characters, all heard, no markup, `WITHHELD_TAIL` by the speech bound. It ended at 85.8 s, because its audio is 84 s
+  long.
+- No output-integrity property failed. The 60 s condition was written for 160-token replies.
+- **It is treated as §7's stop.** Changing the condition would relax a test condition to fit the implementation, and
+  clearing a guard halt is a resumption. Both are the PO's decision. Steps 3 to 7 were therefore not continued.
+
+**To resume (one command per step, on the PO's word, within the remaining caps).** Pass
+`--ledger=<the one ledger> --po-authorized=2026-12-08`, with `--v14-resume` if the guard asks for it again, to these
+stages:
+- `--stage=combined --only=C02`, then `--only=C03,C04`;
+- `--stage=lines`;
+- `--stage=replay-said`.
+
+The PO also decides whether the 60 s liveness condition should follow the reply's own audio length.
+
+**Latency on the real combined path (18 turns):**
+- Commit → first release: p50 905 ms, p95 1 587 ms.
+- Commit → first audio: p50 1 536 ms; p95 5 976 ms (the two first turns: 5 049 and 5 976 ms, §20.5).
+- Speech first byte: p50 596 to 611 ms, max 1 001 ms.
+- Underrun: 0.
+
+### 20.8 ITG-09 (`QAN-BL-CI-11`, §8)
+
+`55f0e1b6` is unchanged and unweakened (§19.6). Its contract test is part of this push. The gate runs in CI on the pull
+request (§20.9).
+
+### 20.9 Push, pull request, CI and iOS (§10)
+
+The branch is pushed as one Draft pull request. CI and the combined iOS gate (§19.9) run there; their results are read
+and recorded on the pull request, not here. **No merge without the Product Owner's explicit authorization.**
+
+### 20.10 Verification on the v1.4 tree
+
+- **`apps/api`.** `tsc --noEmit` clean. The full Jest run's result and the root contract suites' result are reported
+  with the pull request (the forward-safety suite's mirror tests need the full repository mirror; §20.12).
+- **Suites touched by v1.4.** All pass: reply intents, release guard, model router (OpenAI and DeepSeek), live-call
+  deadline and transport, live call connection, capability read, live-call reply, keep-alive fetch and provider
+  origins.
+- **Contracts kept.** `LIVE_CALL_LIMITS` is literal and equal to the phone's. `voice/call` imports no provider.
+  QIR-004's FAST budget is unchanged at 26 024.
+
+### 20.11 Commits
+
+- `4a875f35`: VOICE-14 / 15 / 16.
+- `dda71b32`: §4 and §5.
+- `4a3fdac3`: 1 024, contracts kept, v1.4 paid tooling.
+- `7f242724`: the guard's simulated self-test never connects; the SSE replay.
+- The replay's timing correction and this documentation change.
+
+### 20.12 What is open, and the decisions requested
+
+**`QAN-BL-VOICE-14`.** Its exit criteria are met on the branch, both locally and on the real provider for the affected
+stage. It stays `DEFERRED — OWNED` until merge. The PO decides whether it still blocks release once merged.
+
+**`QAN-BL-VOICE-15`.** The PO decides:
+- the 320-token trial value, given 84 s monologues and the 429 bursts;
+- whether a spoken reply should also have a time or segment bound;
+- whether speech requests should be paced against the provider's per-minute quota (with `QAN-BL-VOICE-10`).
+
+**`QAN-BL-VOICE-16`.** Locally corrected. Its exit criterion still needs the reconnect under load on the iOS simulator.
+
+**§7.** The PO decides whether to resume steps 3 to 7, and how the liveness condition should be defined.
+
+**Not run, and not recorded as passed:**
+- fairness on the real provider;
+- the recovery-line recordings;
+- the Replay `said` real-model check;
+- an English call turn;
+- the warm-up on the real provider;
+- slow and failing capability reads on the real Data API.
+
+**Unchanged:**
+- `QAN-BL-INTEL-07` is an independent critical blocker and was not worked on.
+- The AI cost audit was not opened; this section's figures are its data.
+- Task 10 is not started.

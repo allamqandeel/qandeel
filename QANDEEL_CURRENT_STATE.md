@@ -1,5 +1,13 @@
 # QANDEEL — Current State
 
+> **RECOVERY-01 TASK 9.1 — `CALL-RELIABILITY-CLOSURE-01` — DIRECTIVE v1.4 CORRECTIVE EXECUTION: `QAN-BL-VOICE-14` / `-15` / `-16`, THE BOUNDED CAPABILITY READ AND THE CALL-START WARM-UP IMPLEMENTED; PAID VALIDATION STOPPED AT §7 STEP 6 (2026-12-08; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §20).** Branch `recovery/call-reliability-closure-01`, pushed as one Draft pull request; CI and the combined iOS gate run there. Not merged, not closed.
+>
+> - **`QAN-BL-VOICE-14`:** the reply is one message, ended structurally (no word list). In 310 captured replies, protocol text in heard went from 2 to 0 and the actions kept from 18 to 20. Real-provider PASS: C05#4 now prepares its Shared World.
+> - **`QAN-BL-VOICE-15`:** 320 speech tokens (a trial value, not permanent) plus a 704-token action reserve, inside the frozen 1 024 / QIR-004 budget. 7 of 8 meaning-loss cases now complete. Evidence for the PO: one longer answer is 84 s of speech, and long replies met Gemini `429` bursts.
+> - **`QAN-BL-VOICE-16`:** control and audio are admitted under separate, derived bounds. Local fault-injection PASS (6 invariants); the iOS proof is pending.
+> - **Paid (same ledger, resumed by the event `RESUMPTION_V14`):** USD 0.528733 of 2.00. It halted on the harness's 60 s turn-liveness condition (C01#6, 84 s of audio, all heard). Fairness, the recovery lines, Replay `said` and C02 are NOT RUN and wait for the Product Owner.
+> - `QAN-BL-INTEL-07` stays an independent CRITICAL production-release blocker. Task 10 is not started.
+
 > **RECOVERY-01 TASK 9.1 — `CALL-RELIABILITY-CLOSURE-01` — LOCALLY INTEGRATED WITH MAIN `c5e4dd8a`; REAL-PROVIDER VALIDATION STOPPED BY ITS INTEGRITY CONDITION (2026-12-08; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §19).** Branch `recovery/call-reliability-closure-01`, local only: not pushed, no pull request, no CI, not merged, not closed.
 >
 > - **Task 9 is merged** via PR #431 as `c5e4dd8a` (tree identical to the reviewed `78e7be55`); its post-merge reconciliation is its record's §19 (EX-T9-01 / 04 / 05, the 51 accepted Copy Gate rows, ledger USD 0.094331 of 0.10).
@@ -11,6 +19,8 @@
 > - **The combined iOS run** (`ITG-T9` + call reliability) is prepared, not run.
 > - `QAN-BL-INTEL-07` stays an independent CRITICAL production-release blocker. Task 10 is not started.
 
+> **RECOVERY-01 TASK 9 — MERGED VIA PR #431 AS `c5e4dd8a` (2026-12-08; not deployed; post-merge state: its record's banner and §19; C-1 and C-2 owned by Task 9.1, NOT RUN). The entry below is its pre-merge history, kept as written.**
+>
 > **RECOVERY-01 TASK 9 — IDENTITY, CAPABILITY AWARENESS & PERSONAL ADAPTATION — v1.2 FINAL TARGETED CORRECTION ROUND IMPLEMENTED, TARGETED PAID VALIDATION RUN, WAITING FOR THE PRODUCT OWNER (2026-12-07; [record](docs/e2e/QANDEEL_RECOVERY_01_TASK_09_IDENTITY_CAPABILITIES_ADAPTATION_IMPLEMENTATION_RECORD_v1.md); [controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_RECOVERY-01_TASK-09_IDENTITY_CAPABILITIES_ADAPTATION_CONTROLLED_AMENDMENT_v1.0.md), candidate, binds on merge).** One branch, `recovery/qandeel-identity-capabilities-adaptation-01` from `main` `f86d817d`; one Draft pull request; migration `0233`. Not closed, not merged, not deployed.
 >
 > - **Identity (WP-A):** QANDEEL's self-knowledge follows the Behavioral Runtime's text guidance on every Personal turn (typed, voice note, call): who it is, never human or conscious, no scripted introduction. Text v5, TM-04 and Shared / Public inputs are unchanged.
