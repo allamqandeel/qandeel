@@ -12,6 +12,11 @@ import { AppState, Dimensions, StyleSheet, Text } from 'react-native';
 import type { IntegrationRuntime } from '../../integration/runtime/integration-runtime';
 
 const counters = { touches: 0, lastTouchAt: 0, frames: 0, maxLagMs: 0, errors: 0, lastError: '' };
+const notes: string[] = [];
+/** A content-free event line (a native start code, a path and its status) for the next report. */
+export function noteDiag(line: string): void {
+  if (notes.length < 40) notes.push(`${Date.now() % 1000000}:${line.slice(0, 160)}`);
+}
 let phaseOf: (() => string) | null = null;
 
 /** The root view's `onTouchStart`: counts a touch React received. */
@@ -48,7 +53,7 @@ export function T11Diagnostics({ apiBaseUrl }: { readonly apiBaseUrl: string }) 
       const row = {
         n: (sequence += 1), touches: counters.touches, sinceTouchMs: counters.lastTouchAt ? Date.now() - counters.lastTouchAt : null,
         fps: counters.frames, maxLagMs: counters.maxLagMs, phase: phaseOf?.() ?? 'NO_RUNTIME', app: AppState.currentState,
-        errors: counters.errors, lastError: counters.lastError, w: Math.round(window.width), h: Math.round(window.height),
+        errors: counters.errors, lastError: counters.lastError, notes: notes.splice(0, notes.length), w: Math.round(window.width), h: Math.round(window.height),
       };
       setLine(`t${row.touches} f${row.fps} l${row.maxLagMs} ${row.phase}`);
       counters.frames = 0; counters.maxLagMs = 0;
