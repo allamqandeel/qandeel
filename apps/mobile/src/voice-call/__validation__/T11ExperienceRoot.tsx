@@ -17,12 +17,14 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { loadCallDevice } from '../../call';
 import { PRODUCT_ROOT_TEST_ID, RuntimePhaseSurface } from '../../integration/composition/ProductRoot';
 import { createIntegrationRuntime, type IntegrationRuntime } from '../../integration/runtime/integration-runtime';
+import { bindDiagnosticsRuntime, noteRootTouch, T11Diagnostics } from './t11-diagnostics';
 import { createExperienceWorld, readExperiencePairing, type ExperiencePairing } from './t11-experience-world';
 
 function buildRuntime(pairing: ExperiencePairing): IntegrationRuntime {
   const world = createExperienceWorld(pairing);
   const built = createIntegrationRuntime({ config: world.config, authPort: world.auth, httpFetch: world.fetch, callDevice: loadCallDevice() });
   if (!built.ok) throw new Error(`the experience runtime could not be built: ${built.phase.detail}`);
+  bindDiagnosticsRuntime(built.runtime);
   return built.runtime;
 }
 
@@ -41,9 +43,10 @@ export function T11ExperienceRoot() {
   const [pairing] = useState<ExperiencePairing | null>(() => readExperiencePairing());
   return (
     <GestureHandlerRootView style={styles.root}>
-      <View style={styles.root} testID={PRODUCT_ROOT_TEST_ID}>
+      <View style={styles.root} testID={PRODUCT_ROOT_TEST_ID} onTouchStart={noteRootTouch}>
         <StatusBar style="auto" />
         {pairing ? <ExperienceRuntime pairing={pairing} /> : <Text style={styles.unpaired}>QANDEEL iOS experience build: not paired.</Text>}
+        {pairing ? <T11Diagnostics apiBaseUrl={pairing.apiBaseUrl} /> : null}
       </View>
     </GestureHandlerRootView>
   );
